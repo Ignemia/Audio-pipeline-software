@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import threading
 import time
-from typing import TYPE_CHECKING
 
 import numpy as np
 
@@ -20,6 +19,7 @@ from src.audio.audio_engine_service.utils import (
     Audio_Retire_Worker,
     Audio_Run_At_Audio_Priority,
 )
+from src.audio.browser_audio_stream_service import BrowserAudioStreamService
 from src.audio.dual_track_recorder_service import DualTrackRecorderService
 from src.audio.enums import AudioEngineStatus
 from src.audio.hardware_output_bus import HardwareOutputBus
@@ -39,9 +39,6 @@ from src.dsp_math import (
     StreamingResampler,
 )
 from src.visualizer import TelemetryCollectorService
-
-if TYPE_CHECKING:
-    from src.api import BrowserAudioStreamService
 
 
 class AudioEngineService:

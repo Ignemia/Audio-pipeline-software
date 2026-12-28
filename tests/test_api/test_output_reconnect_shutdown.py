@@ -5,8 +5,7 @@ from typing import Any
 
 import pytest
 
-from src.api import OutputReconnectSupervisor, OutputRoutingConstants
-from src.audio import OutputSinkJsonKeys, OutputSinkState
+from src.audio import OutputSinkJsonKeys, OutputSinkState, ReconnectConstants, ReconnectSupervisor
 from src.config import SettingsJsonKeys
 from tests.support.output_routing_rig import OutputRoutingRig
 
@@ -23,7 +22,7 @@ class TestOutputReconnectShutdown:
     def s_CountReconnectThreads() -> int:
         """Return how many live threads carry the reconnect thread name."""
         try:
-            name = OutputRoutingConstants.RECONNECT_THREAD_NAME
+            name = ReconnectConstants.OUTPUT_THREAD_NAME
             return sum(1 for t in threading.enumerate() if t.name == name and t.is_alive())
         except Exception:
             raise
@@ -92,7 +91,7 @@ class TestOutputReconnectShutdown:
                     entered.set()
                     return rig.m_ctrl.m_retry_failed()
 
-                sup = OutputReconnectSupervisor(retry_pass, 0.01, 0.05)
+                sup = ReconnectSupervisor(retry_pass, 0.01, 0.05)
                 with rig.m_lock:
                     monkeypatch.setattr(discovery, "m_get_output_devices", slow_outputs)
                     assert sup.m_start()
@@ -131,7 +130,7 @@ class TestOutputReconnectShutdown:
                 release.wait(JOIN_TIMEOUT_S)
                 return 0
 
-            sup = OutputReconnectSupervisor(retry_pass, 0.01, 0.05)
+            sup = ReconnectSupervisor(retry_pass, 0.01, 0.05)
             try:
                 assert sup.m_start()
                 assert entered.wait(JOIN_TIMEOUT_S)

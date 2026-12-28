@@ -7,11 +7,11 @@ from src.api.api_route import ApiRoute
 from src.api.api_route_constants import ApiRouteConstants
 from src.api.api_router import ApiRouter
 from src.api.base_api_controller import BaseApiController
-from src.api.browser_audio_stream_service import BrowserAudioStreamService
 from src.api.controller_constants import ControllerConstants
 from src.api.enums import HttpMethod
 from src.audio import (
     AudioEngineService,
+    BrowserAudioStreamService,
     DeviceDiscoveryService,
     DualTrackRecorderService,
     RecordingManifest,

@@ -1,6 +1,6 @@
 """Exports for BrowserAudioStreamService."""
 
-from src.api.browser_audio_stream_service.browser_audio_stream_service import (
+from src.audio.browser_audio_stream_service.browser_audio_stream_service import (
     BrowserAudioStreamService,
 )
 

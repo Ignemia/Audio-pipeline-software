@@ -6,7 +6,6 @@ from pathlib import Path
 from typing import cast
 
 from src.api.api_router import ApiRouter
-from src.api.browser_audio_stream_service import BrowserAudioStreamService
 from src.api.enums import HttpServerStatus
 from src.api.host_origin_guard import HostOriginGuard
 from src.api.http_server_constants import HttpServerConstants
@@ -16,6 +15,7 @@ from src.api.spectrum_stream_service import SpectrumStreamService
 from src.api.static_asset_service import StaticAssetService
 from src.api.telemetry_stream_service import TelemetryStreamService
 from src.api.vad_hook_broadcaster_service import VadHookBroadcasterService
+from src.audio import BrowserAudioStreamService
 from src.common import RepositoryRoot
 from src.dsp_core import ServiceResult, StatusCode
 

@@ -11,7 +11,6 @@ from typing import Any
 from main import DefaultPipelineCatalog
 from src.api import (
     ApiRouter,
-    BrowserAudioStreamService,
     DeviceController,
     EngineControlController,
     GraphController,
@@ -29,6 +28,7 @@ from src.api import (
 from src.audio import (
     AudioEngineConfig,
     AudioEngineService,
+    BrowserAudioStreamService,
     DeviceDiscoveryService,
     DualTrackRecorderService,
     LoopbackReferenceService,

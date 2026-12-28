@@ -2,11 +2,11 @@
 
 from collections.abc import Callable
 
-from src.api.output_routing_constants import OutputRoutingConstants
+from src.audio.reconnect_constants import ReconnectConstants
 from src.common import WorkerThread
 
 
-class OutputReconnectSupervisor:
+class ReconnectSupervisor:
     """Runs a reconnect pass on a daemon thread, backing off while passes have work to do.
 
     retry_pass performs one pass (over the output sinks or the microphone) and returns how many
@@ -25,21 +25,21 @@ class OutputReconnectSupervisor:
     def __init__(
         self,
         retry_pass: Callable[[], int],
-        base_interval_s: float = OutputRoutingConstants.RECONNECT_BASE_INTERVAL_S,
-        max_interval_s: float = OutputRoutingConstants.RECONNECT_MAX_INTERVAL_S,
-        thread_name: str = OutputRoutingConstants.RECONNECT_THREAD_NAME,
+        base_interval_s: float = ReconnectConstants.BASE_INTERVAL_S,
+        max_interval_s: float = ReconnectConstants.MAX_INTERVAL_S,
+        thread_name: str = ReconnectConstants.OUTPUT_THREAD_NAME,
     ) -> None:
         """Bind the reconnect pass, the backoff bounds and the thread name."""
         try:
             self.__m_worker: WorkerThread = WorkerThread(thread_name, self.__m_run)
             self.__m_retry_pass: Callable[[], int] = retry_pass
             self.__m_base_s: float = max(
-                OutputRoutingConstants.RECONNECT_MIN_INTERVAL_S, float(base_interval_s)
+                ReconnectConstants.MIN_INTERVAL_S, float(base_interval_s)
             )
             self.__m_max_s: float = max(self.__m_base_s, float(max_interval_s))
             self.__m_wait_s: float = self.__m_base_s
         except Exception as exc:
-            raise RuntimeError(f"Failed initializing OutputReconnectSupervisor: {exc}") from exc
+            raise RuntimeError(f"Failed initializing ReconnectSupervisor: {exc}") from exc
         finally:
             pass
 
@@ -65,7 +65,7 @@ class OutputReconnectSupervisor:
     def __m_backed_off(self) -> float:
         """Return the present wait stretched by the backoff factor, up to the maximum."""
         try:
-            stretched = self.__m_wait_s * OutputRoutingConstants.RECONNECT_BACKOFF_FACTOR
+            stretched = self.__m_wait_s * ReconnectConstants.BACKOFF_FACTOR
             return min(self.__m_max_s, stretched)
         except Exception:
             return self.__m_max_s
@@ -93,7 +93,7 @@ class OutputReconnectSupervisor:
         finally:
             pass
 
-    def m_stop(self, timeout_s: float = OutputRoutingConstants.RECONNECT_STOP_TIMEOUT_S) -> bool:
+    def m_stop(self, timeout_s: float = ReconnectConstants.STOP_TIMEOUT_S) -> bool:
         """Stop the thread and wait for it; False when a pass is still in flight."""
         try:
             return self.__m_worker.m_stop(timeout_s).m_is_ok()

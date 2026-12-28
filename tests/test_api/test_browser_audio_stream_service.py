@@ -2,7 +2,7 @@
 
 import numpy as np
 
-from src.api import BrowserAudioStreamService
+from src.audio import BrowserAudioStreamService
 
 
 class TestBrowserAudioStreamService:

@@ -9,6 +9,7 @@ from pathlib import Path
 import numpy as np
 
 from src.api import AudioStreamConstants
+from src.audio import BrowserStreamConstants
 from src.dsp_core import NodeImplementationStatus
 from src.dsp_nodes.passthrough import PassthroughAudioNode
 from tests.support.live_api_harness import LiveApiHarness
@@ -112,8 +113,8 @@ class TestPhase2LiveHttpApi:
             conn.request("GET", AudioStreamConstants.ROUTE_MONITOR_STREAM)
             resp = conn.getresponse()
             assert resp.status == 200
-            assert resp.getheader(AudioStreamConstants.HEADER_SAMPLE_RATE) == "48000"
-            assert resp.getheader(AudioStreamConstants.HEADER_FORMAT) == "f32le"
+            assert resp.getheader(BrowserStreamConstants.HEADER_SAMPLE_RATE) == "48000"
+            assert resp.getheader(BrowserStreamConstants.HEADER_FORMAT) == "f32le"
 
             for blk in range(4):
                 t = (np.arange(128, dtype=np.float32) + blk * 128) / 48000.0

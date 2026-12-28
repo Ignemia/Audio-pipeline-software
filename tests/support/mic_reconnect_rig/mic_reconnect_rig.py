@@ -4,8 +4,7 @@ import threading
 from collections.abc import Callable
 from pathlib import Path
 
-from src.api import InputReconnectPass
-from src.audio import AudioEngineService, DeviceDiscoveryService
+from src.audio import AudioEngineService, DeviceDiscoveryService, InputReconnectPass
 from src.config import InMemorySettingsRepository, PipelineStateStoreService
 from src.dsp_graph import AudioGraphService
 from tests.support.engine_stack import EngineStack
@@ -35,7 +34,9 @@ class MicReconnectRig:
             self.m_pass: InputReconnectPass = InputReconnectPass(
                 engine=self.m_engine,
                 discovery=self.m_discovery,
-                state_store=self.m_store,
+                get_saved_mic_name=lambda: self.m_store.m_get_document_snapshot()
+                .m_get_global_settings()
+                .m_get_input_device_name(),
                 run_refresh=self.__m_run_refresh,
                 is_shut_down=lambda: self.m_shut_down,
                 write_lock=threading.RLock(),

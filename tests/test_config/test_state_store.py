@@ -5,10 +5,10 @@ import time
 from pathlib import Path
 
 from main import DefaultPipelineCatalog
-from src.api import BrowserAudioStreamService
 from src.audio import (
     AudioEngineConfig,
     AudioEngineService,
+    BrowserAudioStreamService,
     BufferSizePreset,
     DeviceDiscoveryService,
     DualTrackRecorderService,

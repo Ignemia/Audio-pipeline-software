@@ -83,7 +83,7 @@ The rules of the codebase (one class per directory and file, where module-level 
 | **Telemetry publisher** | `TelemetryStreamService` | server start | server stop | yes | 30 Hz telemetry stream |
 | **Spectrum publisher** | `SpectrumStreamService` | first viewer | last viewer leaves, or server stop | yes | Live spectrum (section 6b) |
 | **Speech hook broadcaster** | `VadHookBroadcasterService` | server start | server stop | yes | Push-to-talk events |
-| **`output-reconnect`** and **`input-reconnect`** | two `OutputReconnectSupervisor` | app start | app stop | yes | Reconnect passes (table below) |
+| **`output-reconnect`** and **`input-reconnect`** | two `ReconnectSupervisor` | app start | app stop | yes | Reconnect passes (table below) |
 | **Model download** | `ModelDownloadService` | a download request | with the download | yes | Fetches and checks a model |
 | **Settings flush timer** | `PipelineStateStoreService` (`DebouncedFlushTimer`) | a settings change | fires once, or `m_shutdown` | yes | Saves the settings file |
 | **Log writer and probes** | `DiagnosticsBootstrapper` (`RuntimeLog`, engine status, telemetry trace, debug capture) | app start (the trace and capture threads only with `--telemetry`) | app stop, the log writer last | yes | Section 6c |
@@ -102,8 +102,8 @@ The threads that carry audio (DSP worker, speaker capture, speech detector and d
 | `FillLevelDriftController` | `src/dsp_math/fill_level_drift_controller/` | PI loop on the smoothed ring fill → resampling step ratio, ±0.5 % clamp; `m_get_hold_ratio` / `m_reseed_fill` for the start-up and stall guards |
 | `OutputRoutingSettings` | `src/config/output_routing_settings/` | Persisted `master_output_device`, `monitor_output_target`, `user_virtual_outputs` inside `GlobalSettingsModel` |
 | `OutputRoutingController` | `src/api/output_routing_controller/` | `GET/PUT /api/output-routing`; resolves names to device indices and opens/closes sinks (idempotent; a recording device reports `error`). Applied at startup, after a buffer size change (`PUT /api/global`), after settings replace/reset/import (`SettingsController` `on_hydrated`) and around `POST /api/devices/refresh` (`DeviceController` `refresh_guard` → `m_run_refresh`: close → scan → re-open, re-opening even if the scan raises). Shares the launcher's write gate (`threading.RLock`) with `SettingsController` (replace/reset/import), so routing writes, refresh and reconnect never interleave across request threads. `m_retry_failed` is the reconnect pass. `m_shutdown` (launcher `m_stop`) closes both sinks under the gate and turns every later apply/retry into a no-op, so nothing re-opens during teardown. Supplies the virtual classifier to `DeviceController` (AEC list filtering) |
-| `OutputReconnectSupervisor` | `src/api/output_reconnect_supervisor/` | Daemon thread (`output-reconnect`) started after the saved routing is applied: runs `OutputRoutingController.m_retry_failed` every 2 s; the wait doubles up to 30 s after any pass that attempted a reconnect (a flapping device backs off) and resets after a quiet pass. Re-opens sinks whose open failed or whose device stopped the stream; never retries recording devices or missing devices. Keeps its thread reference until the thread exits, so `m_start` never runs a second thread beside one that is still finishing |
-| `InputReconnectPass` | `src/api/input_reconnect_pass/` | Microphone watchdog and reconnect (`KD-017`), run by a second `OutputReconnectSupervisor` thread (`input-reconnect`). Two passes without a new processed block stop the engine with `AudioEngineStatus.INPUT_LOST`; while lost, each pass refreshes PortAudio through `OutputRoutingController.m_run_refresh`, finds the mic by name and restarts the engine on its new index. Constants in `InputReconnectConstants` (`src/api/input_reconnect_constants/`). PortAudio is re-initialised only while no stream is open (`PortAudioLibrary.LOCK`, `SoundDeviceManagedStream.s_HasOpenStream`); otherwise the refresh is refused. An engine start fails when the microphone stream does not start, and a failed change of the engine whose old microphone does not start again either ends in `INPUT_LOST`, so this pass keeps trying |
+| `ReconnectSupervisor` | `src/audio/reconnect_supervisor/` | Daemon thread (`output-reconnect`) started after the saved routing is applied: runs `OutputRoutingController.m_retry_failed` every 2 s; the wait doubles up to 30 s after any pass that attempted a reconnect (a flapping device backs off) and resets after a quiet pass. Re-opens sinks whose open failed or whose device stopped the stream; never retries recording devices or missing devices. Keeps its thread reference until the thread exits, so `m_start` never runs a second thread beside one that is still finishing |
+| `InputReconnectPass` | `src/audio/input_reconnect_pass/` | Microphone watchdog and reconnect (`KD-017`), run by a second `ReconnectSupervisor` thread (`input-reconnect`). Two passes without a new processed block stop the engine with `AudioEngineStatus.INPUT_LOST`; while lost, each pass refreshes PortAudio through `OutputRoutingController.m_run_refresh`, finds the mic by name and restarts the engine on its new index. Constants in `InputReconnectConstants` (`src/audio/input_reconnect_constants/`). PortAudio is re-initialised only while no stream is open (`PortAudioLibrary.LOCK`, `SoundDeviceManagedStream.s_HasOpenStream`); otherwise the refresh is refused. An engine start fails when the microphone stream does not start, and a failed change of the engine whose old microphone does not start again either ends in `INPUT_LOST`, so this pass keeps trying |
 
 ### Single-Writer Node Command Path (`INodeCommandExecutor`)
 
@@ -529,22 +529,23 @@ simply-voice/
     ├── app_metadata/           # AppMetadata: name and version of the application
     ├── package_info_base/      # PackageInfoBase: base of the package descriptors
     ├── version_constants/      # VersionConstants: the release version
-    ├── api/                    # one class per directory (56): HttpControlServerService, SimplyVoiceHttpRequestHandler, ApiRouter, controllers (also denoise, model and profile), ModelDownloadService, SSE/stream services, HostOriginGuard, DebugController
+    ├── api/                    # one class per directory (52): HttpControlServerService, SimplyVoiceHttpRequestHandler, ApiRouter, controllers (also denoise, model and profile), ModelDownloadService, SSE/stream services, HostOriginGuard, DebugController
     │   api_package_info, api_response_keys, api_route, api_route_constants, api_router, audio_stream_constants,
-    │   base_api_controller, base_sse_stream_service, browser_audio_stream_service, controller_constants, debug_controller,
+    │   base_api_controller, base_sse_stream_service, controller_constants, debug_controller,
     │   debug_route_constants, denoise_controller, device_controller, engine_control_controller, eq_preset_controller, graph_controller,
     │   graph_edge_parser, graph_edge_parser_constants, health_controller, host_origin_guard,
     │   http_control_server_service, http_server_constants, http_status_mapper, i_recording_file_resolver,
-    │   i_sse_stream_service, input_reconnect_constants, input_reconnect_pass, mime_type_catalog, model_controller,
-    │   model_download_constants, model_download_record, model_download_service, output_reconnect_supervisor, output_routing_constants, output_routing_controller,
+    │   i_sse_stream_service, mime_type_catalog, model_controller,
+    │   model_download_constants, model_download_record, model_download_service, output_routing_constants, output_routing_controller,
     │   profile_controller, recording_controller, simply_voice_http_request_handler, settings_controller,
     │   settings_layout_updater, spectrum_stream_constants, spectrum_stream_service,
     │   sse_client_channel, sse_client_registry, sse_packet_serializer, sse_stream_constants, static_asset_service, telemetry_controller,
     │   telemetry_stream_constants, telemetry_stream_packet_keys, telemetry_stream_service, vad_health_reporter,
     │   vad_hook_broadcaster_service, vad_hook_constants, vad_hook_controller
-    ├── audio/                  # one class per directory (58): engine, devices, streams, loopback, recorder, hardware output bus, Float32WavFileWriter (debug captures)
+    ├── audio/                  # one class per directory (64): engine, devices, streams, loopback, recorder, hardware output bus, Float32WavFileWriter (debug captures)
     │   audio_device_info, audio_engine_config, audio_engine_constants, audio_engine_json_keys, audio_engine_service,
-    │   audio_package_info,
+    │   audio_package_info, browser_audio_stream_service, browser_stream_constants,
+    │   input_reconnect_constants, input_reconnect_pass, reconnect_constants, reconnect_supervisor,
     │   command_executor_constants, device_constants, device_discovery_service, device_json_keys,
     │   dual_track_recorder_service, float32_wav_file_writer, hardware_output_bus, hardware_output_stream_service,
     │   i_audio_backend_provider, i_audio_stream_factory, i_loopback_stream, i_loopback_stream_factory,

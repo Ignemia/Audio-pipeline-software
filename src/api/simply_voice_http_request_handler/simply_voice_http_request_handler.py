@@ -10,7 +10,6 @@ from typing import Any, ClassVar
 from src.api.api_route_constants import ApiRouteConstants
 from src.api.api_router import ApiRouter
 from src.api.audio_stream_constants import AudioStreamConstants
-from src.api.browser_audio_stream_service import BrowserAudioStreamService
 from src.api.enums import HttpMethod
 from src.api.host_origin_guard import HostOriginGuard
 from src.api.http_server_constants import HttpServerConstants
@@ -23,6 +22,7 @@ from src.api.static_asset_service import StaticAssetService
 from src.api.telemetry_stream_constants import TelemetryStreamConstants
 from src.api.telemetry_stream_service import TelemetryStreamService
 from src.api.vad_hook_constants import VadHookConstants
+from src.audio import BrowserAudioStreamService
 from src.diagnostics import ApiActionLogger, RuntimeEventCategory
 from src.dsp_core import DspBaseConstants, ServiceResult, StatusCode
 

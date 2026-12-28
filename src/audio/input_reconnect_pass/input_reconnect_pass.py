@@ -3,22 +3,18 @@
 import threading
 from collections.abc import Callable
 
-from src.api.input_reconnect_constants import InputReconnectConstants
-from src.audio import (
-    AudioDeviceDirection,
-    AudioDeviceInfo,
-    AudioEngineService,
-    AudioEngineStatus,
-    DeviceDiscoveryService,
-)
-from src.config import PipelineStateStoreService, SettingsJsonKeys
+from src.audio.audio_device_info import AudioDeviceInfo
+from src.audio.audio_engine_service import AudioEngineService
+from src.audio.device_discovery_service import DeviceDiscoveryService
+from src.audio.enums import AudioDeviceDirection, AudioEngineStatus
+from src.audio.input_reconnect_constants import InputReconnectConstants
 from src.diagnostics import RuntimeEventCategory, RuntimeLog
 
 
 class InputReconnectPass:
     """Detects a microphone that stopped delivering audio and reopens it when it returns.
 
-    Run by an OutputReconnectSupervisor thread. While the engine runs, a pass compares the
+    Run by an ReconnectSupervisor thread. While the engine runs, a pass compares the
     processed-block counter with the previous pass; STALL_CONFIRM_CHECKS passes without a new
     block mean the stream died (unplugged, disabled, taken over), so the engine is stopped
     with status INPUT_LOST. While INPUT_LOST, each pass re-initialises PortAudio through
@@ -31,16 +27,16 @@ class InputReconnectPass:
         self,
         engine: AudioEngineService,
         discovery: DeviceDiscoveryService,
-        state_store: PipelineStateStoreService,
+        get_saved_mic_name: Callable[[], str],
         run_refresh: Callable[[Callable[[], object]], object],
         is_shut_down: Callable[[], bool],
         write_lock: threading.RLock,
     ) -> None:
-        """Bind the engine, device discovery, saved settings and the shared write gate."""
+        """Bind the engine, device discovery, saved mic name and the shared write gate."""
         try:
             self.__m_engine: AudioEngineService = engine
             self.__m_discovery: DeviceDiscoveryService = discovery
-            self.__m_state_store: PipelineStateStoreService = state_store
+            self.__m_get_saved_mic_name: Callable[[], str] = get_saved_mic_name
             self.__m_run_refresh: Callable[[Callable[[], object]], object] = run_refresh
             self.__m_is_shut_down: Callable[[], bool] = is_shut_down
             self.__m_lock: threading.RLock = write_lock
@@ -104,9 +100,7 @@ class InputReconnectPass:
         """Return the configured microphone index and the saved microphone name."""
         try:
             idx = self.__m_engine.m_get_config().m_get_input_device_index()
-            glob = self.__m_state_store.m_get_state_dict().get(SettingsJsonKeys.GLOBAL)
-            name = glob.get(SettingsJsonKeys.INPUT_DEVICE_NAME) if isinstance(glob, dict) else None
-            return (idx, name.strip() if isinstance(name, str) else "")
+            return (idx, self.__m_get_saved_mic_name().strip())
         except Exception:
             return (None, "")
         finally:

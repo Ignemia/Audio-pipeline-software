@@ -4,7 +4,6 @@ import threading
 
 from main import DefaultPipelineCatalog
 from src.api import (
-    BrowserAudioStreamService,
     DeviceController,
     EngineControlController,
     OutputRoutingController,
@@ -13,6 +12,7 @@ from src.api import (
 from src.audio import (
     AudioEngineConfig,
     AudioEngineService,
+    BrowserAudioStreamService,
     DeviceDiscoveryService,
     DualTrackRecorderService,
     INodeCommandExecutor,

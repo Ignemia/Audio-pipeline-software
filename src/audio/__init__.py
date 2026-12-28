@@ -6,6 +6,8 @@ from src.audio.audio_engine_constants import AudioEngineConstants
 from src.audio.audio_engine_json_keys import AudioEngineJsonKeys
 from src.audio.audio_engine_service import AudioEngineService
 from src.audio.audio_package_info import AudioPackageInfo
+from src.audio.browser_audio_stream_service import BrowserAudioStreamService
+from src.audio.browser_stream_constants import BrowserStreamConstants
 from src.audio.command_executor_constants import CommandExecutorConstants
 from src.audio.device_constants import DeviceConstants
 from src.audio.device_discovery_service import DeviceDiscoveryService
@@ -32,6 +34,8 @@ from src.audio.i_loopback_stream import ILoopbackStream
 from src.audio.i_loopback_stream_factory import ILoopbackStreamFactory
 from src.audio.i_managed_audio_stream import IManagedAudioStream
 from src.audio.i_node_command_executor import INodeCommandExecutor
+from src.audio.input_reconnect_constants import InputReconnectConstants
+from src.audio.input_reconnect_pass import InputReconnectPass
 from src.audio.loopback_capture_link import LoopbackCaptureLink
 from src.audio.loopback_client_handles import LoopbackClientHandles
 from src.audio.loopback_device_info import LoopbackDeviceInfo
@@ -48,6 +52,8 @@ from src.audio.output_sink_status import OutputSinkStatus
 from src.audio.packet_timing_snapshot import PacketTimingSnapshot
 from src.audio.pending_command import PendingCommand
 from src.audio.port_audio_library import PortAudioLibrary
+from src.audio.reconnect_constants import ReconnectConstants
+from src.audio.reconnect_supervisor import ReconnectSupervisor
 from src.audio.recorder_constants import RecorderConstants
 from src.audio.recording_manifest import RecordingManifest
 from src.audio.recording_manifest_keys import RecordingManifestKeys
@@ -96,6 +102,8 @@ __all__ = [
     "AudioEngineService",
     "AudioEngineStatus",
     "AudioPackageInfo",
+    "BrowserAudioStreamService",
+    "BrowserStreamConstants",
     "BufferSizePreset",
     "CommandExecutorConstants",
     "DeviceConstants",
@@ -111,6 +119,8 @@ __all__ = [
     "ILoopbackStreamFactory",
     "IManagedAudioStream",
     "INodeCommandExecutor",
+    "InputReconnectConstants",
+    "InputReconnectPass",
     "LoopbackCaptureLink",
     "LoopbackCaptureState",
     "LoopbackDeviceInfo",
@@ -124,6 +134,8 @@ __all__ = [
     "MonitorOutputTarget",
     "PendingCommand",
     "PortAudioLibrary",
+    "ReconnectConstants",
+    "ReconnectSupervisor",
     "RecorderConstants",
     "RecorderStatus",
     "RecordingManifest",

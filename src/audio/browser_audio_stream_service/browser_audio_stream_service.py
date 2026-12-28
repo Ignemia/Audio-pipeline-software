@@ -11,9 +11,9 @@ import threading
 
 import numpy as np
 
-from src.api.audio_stream_constants import AudioStreamConstants
-from src.audio import RingBufferMetrics, SpscRingBuffer
+from src.audio.browser_stream_constants import BrowserStreamConstants
 from src.dsp_core import DspBaseConstants
+from src.dsp_math import RingBufferMetrics, SpscRingBuffer
 
 
 class BrowserAudioStreamService:
@@ -22,13 +22,13 @@ class BrowserAudioStreamService:
     def __init__(
         self,
         sample_rate: int = DspBaseConstants.DEFAULT_SAMPLE_RATE,
-        ring_capacity: int = AudioStreamConstants.MONITOR_RING_CAPACITY,
-        chunk_frames: int = AudioStreamConstants.STREAM_CHUNK_FRAMES,
+        ring_capacity: int = BrowserStreamConstants.MONITOR_RING_CAPACITY,
+        chunk_frames: int = BrowserStreamConstants.STREAM_CHUNK_FRAMES,
     ) -> None:
         """Initialize monitor ring buffer, scratch array, and client synchronization."""
         try:
             self.m_sample_rate: int = sample_rate
-            self.__m_chunk_frames: int = max(AudioStreamConstants.MIN_CHUNK_FRAMES, chunk_frames)
+            self.__m_chunk_frames: int = max(BrowserStreamConstants.MIN_CHUNK_FRAMES, chunk_frames)
             self.__m_pcm_ring: SpscRingBuffer = SpscRingBuffer(capacity=ring_capacity)
             self.__m_read_scratch: np.ndarray = np.zeros(self.__m_chunk_frames, dtype=np.float32)
             self.__m_silence_bytes: bytes = np.zeros(self.__m_chunk_frames, dtype="<f4").tobytes()
@@ -69,7 +69,7 @@ class BrowserAudioStreamService:
         try:
             return self.__m_chunk_frames
         except Exception:
-            return AudioStreamConstants.STREAM_CHUNK_FRAMES
+            return BrowserStreamConstants.STREAM_CHUNK_FRAMES
         finally:
             pass
 
@@ -223,9 +223,9 @@ class BrowserAudioStreamService:
         """Return HTTP headers describing the live f32le PCM audio stream."""
         try:
             return {
-                AudioStreamConstants.HEADER_SAMPLE_RATE: str(self.m_sample_rate),
-                AudioStreamConstants.HEADER_CHANNELS: str(AudioStreamConstants.CHANNEL_COUNT),
-                AudioStreamConstants.HEADER_FORMAT: AudioStreamConstants.SAMPLE_FORMAT,
+                BrowserStreamConstants.HEADER_SAMPLE_RATE: str(self.m_sample_rate),
+                BrowserStreamConstants.HEADER_CHANNELS: str(BrowserStreamConstants.CHANNEL_COUNT),
+                BrowserStreamConstants.HEADER_FORMAT: BrowserStreamConstants.SAMPLE_FORMAT,
             }
         except Exception:
             return {}

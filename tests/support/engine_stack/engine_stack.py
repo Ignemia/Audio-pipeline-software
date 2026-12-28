@@ -6,8 +6,12 @@ from pathlib import Path
 
 import numpy as np
 
-from src.api import BrowserAudioStreamService
-from src.audio import AudioEngineConfig, AudioEngineService, DualTrackRecorderService
+from src.audio import (
+    AudioEngineConfig,
+    AudioEngineService,
+    BrowserAudioStreamService,
+    DualTrackRecorderService,
+)
 from src.dsp_graph import AudioGraphService, AudioPipelineService, GraphEdge
 from src.dsp_nodes.passthrough import PassthroughAudioNode
 from src.visualizer import TelemetryCollectorService

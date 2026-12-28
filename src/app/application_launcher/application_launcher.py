@@ -9,16 +9,12 @@ from typing import ClassVar
 from src import AppMetadata
 from src.api import (
     ApiRouter,
-    BrowserAudioStreamService,
     DeviceController,
     EngineControlController,
     GraphController,
     HealthController,
     HostOriginGuard,
     HttpControlServerService,
-    InputReconnectConstants,
-    InputReconnectPass,
-    OutputReconnectSupervisor,
     OutputRoutingController,
     RecordingController,
     SpectrumStreamService,
@@ -44,9 +40,13 @@ from src.app.voice_delay_reporter import VoiceDelayReporter
 from src.audio import (
     AudioEngineConfig,
     AudioEngineService,
+    BrowserAudioStreamService,
     DeviceDiscoveryService,
     DualTrackRecorderService,
     IAudioStreamFactory,
+    InputReconnectConstants,
+    InputReconnectPass,
+    ReconnectSupervisor,
 )
 from src.common import RepositoryRoot
 from src.config import (
@@ -160,18 +160,20 @@ class ApplicationLauncher:
                 state_store=self.__m_state_store,
                 write_lock=self.__m_write_lock,
             )
-            self.__m_reconnect: OutputReconnectSupervisor = OutputReconnectSupervisor(
+            self.__m_reconnect: ReconnectSupervisor = ReconnectSupervisor(
                 self.__m_output_routing.m_retry_failed
             )
             self.__m_input_pass: InputReconnectPass = InputReconnectPass(
                 engine=self.__m_engine,
                 discovery=self.__m_discovery,
-                state_store=self.__m_state_store,
+                get_saved_mic_name=lambda: self.__m_state_store.m_get_document_snapshot()
+                .m_get_global_settings()
+                .m_get_input_device_name(),
                 run_refresh=self.__m_output_routing.m_run_refresh,
                 is_shut_down=self.__m_output_routing.m_is_shut_down,
                 write_lock=self.__m_write_lock,
             )
-            self.__m_input_reconnect: OutputReconnectSupervisor = OutputReconnectSupervisor(
+            self.__m_input_reconnect: ReconnectSupervisor = ReconnectSupervisor(
                 self.__m_input_pass.m_run, thread_name=InputReconnectConstants.THREAD_NAME
             )
             self.__m_routes_wired: bool = self.__m_wire_api_controllers()

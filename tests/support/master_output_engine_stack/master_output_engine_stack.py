@@ -5,10 +5,10 @@ from pathlib import Path
 
 import numpy as np
 
-from src.api import BrowserAudioStreamService
 from src.audio import (
     AudioEngineConfig,
     AudioEngineService,
+    BrowserAudioStreamService,
     DualTrackRecorderService,
     MonitorOutputTarget,
 )

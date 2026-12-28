@@ -4,8 +4,12 @@ import threading
 
 import pytest
 
-from src.api import BrowserAudioStreamService
-from src.audio import AudioEngineConstants, AudioEngineService, LoopbackReferenceService
+from src.audio import (
+    AudioEngineConstants,
+    AudioEngineService,
+    BrowserAudioStreamService,
+    LoopbackReferenceService,
+)
 from src.audio.wasapi_loopback_constants import WasapiLoopbackConstants
 from src.dsp_graph import AudioGraphService, AudioPipelineService
 from src.dsp_nodes.speech_gate.speech_gate_constants import SpeechGateConstants

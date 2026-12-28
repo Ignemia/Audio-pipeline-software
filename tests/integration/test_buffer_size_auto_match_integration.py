@@ -8,10 +8,10 @@ import numpy as np
 import pytest
 
 from main import DefaultPipelineCatalog
-from src.api import BrowserAudioStreamService
 from src.audio import (
     AudioEngineConfig,
     AudioEngineService,
+    BrowserAudioStreamService,
     BufferSizePreset,
     DeviceDiscoveryService,
     DeviceJsonKeys,

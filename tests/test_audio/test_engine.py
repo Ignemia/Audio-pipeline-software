@@ -6,11 +6,11 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from src.api import BrowserAudioStreamService
 from src.audio import (
     AudioEngineConfig,
     AudioEngineService,
     AudioEngineStatus,
+    BrowserAudioStreamService,
     BufferSizePreset,
     DualTrackRecorderService,
     RecordingManifestKeys,
