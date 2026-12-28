@@ -61,10 +61,15 @@ class BypassTestConstants:
         NodeIds.EQ,
     )
 
+    # NODE_IDS are the nodes of the integration runs; the meter control covers every case.
+    CONTROL_IDS: tuple[str, ...] = tuple(dict.fromkeys(case[0] for case in NODE_CASES))
+
     # Parameters that make a node change the sound enough to hear a hard switch.
     AUDIBLE_PARAMS: ClassVar[dict[str, dict[str, object]]] = {
         NodeIds.GATE: {"lookaheadMs": 20.0},
         NodeIds.EQ: {"gains": EQ_BOOST_DB},
+        NodeIds.INPUT: {"trim": 3.0},
+        NodeIds.OUTPUT: {"gain": 1.5, "outputCap": 0.0},
     }
 
     WARM_S: float = 0.5

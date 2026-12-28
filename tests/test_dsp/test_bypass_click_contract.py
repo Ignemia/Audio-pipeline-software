@@ -148,7 +148,7 @@ class TestBypassClickContract:
         finally:
             pass
 
-    @pytest.mark.parametrize("node_id", B.NODE_IDS)
+    @pytest.mark.parametrize("node_id", B.CONTROL_IDS)
     def test_t_byp_22_the_meter_hears_a_hard_switch(self, node_id: str) -> None:
         """T-BYP-22: control: the same node with HardBypassSwitch fails the T-BYP-14 limit."""
         try:
