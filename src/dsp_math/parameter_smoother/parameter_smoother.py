@@ -54,7 +54,6 @@ class ParameterSmoother:
             self.__m_b[0] = one_minus_alpha
             self.__m_a[0] = DspConstants.UNITY
             self.__m_a[1] = -self.__m_alpha
-            self.__m_zi[0] = self.__m_alpha * self.__m_current
             return True
         except Exception:
             return False
@@ -67,7 +66,6 @@ class ParameterSmoother:
             self.__m_target = float(target)
             if immediate or self.__m_smooth_ms <= DspConstants.ZERO:
                 self.__m_current = self.__m_target
-                self.__m_zi[0] = self.__m_alpha * self.__m_current
             return True
         except Exception:
             return False
@@ -115,7 +113,6 @@ class ParameterSmoother:
         try:
             self.__m_current = float(value)
             self.__m_target = float(value)
-            self.__m_zi[0] = self.__m_alpha * self.__m_current
             return True
         except Exception:
             return False
@@ -134,7 +131,6 @@ class ParameterSmoother:
                 self.__m_current = self.__m_target + (self.__m_current - self.__m_target) * decay
                 if self.m_is_settled():
                     self.__m_current = self.__m_target
-            self.__m_zi[0] = self.__m_alpha * self.__m_current
             return self.__m_current
         except Exception:
             return self.__m_current
@@ -148,15 +144,13 @@ class ParameterSmoother:
                 return count <= 0
             if self.__m_smooth_ms <= DspConstants.ZERO or self.m_is_settled():
                 self.__m_current = self.__m_target
-                self.__m_zi[0] = self.__m_alpha * self.__m_current
                 dst[:count] = np.float32(self.__m_target)
                 return True
             if self.__m_ones_scratch.shape[0] < count:
                 self.__m_ones_scratch = np.ones(count, dtype=np.float64)
             step_in = self.__m_ones_scratch[:count] * self.__m_target
             self.__m_zi[0] = self.__m_alpha * self.__m_current
-            ramp, zf = signal.lfilter(self.__m_b, self.__m_a, step_in, zi=self.__m_zi)
-            self.__m_zi[0] = float(zf[0])
+            ramp, _ = signal.lfilter(self.__m_b, self.__m_a, step_in, zi=self.__m_zi)
             self.__m_current = float(ramp[count - 1])
             np.copyto(dst[:count], ramp, casting="unsafe")
             return True
