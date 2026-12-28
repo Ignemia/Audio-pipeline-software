@@ -2,11 +2,7 @@
 
 import numpy as np
 
-from src.dsp_output_controls import (
-    GeometryFadePhase,
-    GeometryFadeSequencer,
-    LevelStageConstants,
-)
+from src.dsp_output_controls import GeometryFadePhase, GeometryFadeSequencer, SafetyLimiterConstants
 from tests.support.geometry_fade_test_constants import GeometryFadeTestConstants
 
 
@@ -198,7 +194,7 @@ class TestGeometryFadeSequencer:
                 fade.m_configure(sample_rate=GeometryFadeTestConstants.RATE, fade_ms=0.0)
                 is True
             )
-            assert fade.m_get_fade_ms() == LevelStageConstants.LIMITER_MIN_GEOMETRY_FADE_MS
+            assert fade.m_get_fade_ms() == SafetyLimiterConstants.MIN_GEOMETRY_FADE_MS
             assert (
                 fade.m_get_fade_samples() == GeometryFadeTestConstants.MIN_FADE_RAMP_SAMPLES
             )
@@ -245,9 +241,9 @@ class TestGeometryFadeSequencer:
         """Verify default constructor honors LIMITER_GEOMETRY_FADE_MS."""
         try:
             fade = GeometryFadeSequencer()
-            assert fade.m_get_fade_ms() == LevelStageConstants.LIMITER_GEOMETRY_FADE_MS
+            assert fade.m_get_fade_ms() == SafetyLimiterConstants.GEOMETRY_FADE_MS
             assert fade.m_get_fade_samples() == round(
-                LevelStageConstants.LIMITER_GEOMETRY_FADE_MS * 48000.0 / 1000.0
+                SafetyLimiterConstants.GEOMETRY_FADE_MS * 48000.0 / 1000.0
             )
         except Exception:
             raise

@@ -2,7 +2,7 @@
 
 from src.dsp_core import ServiceResult
 from src.dsp_math import DspUnitConverter, DspValueValidator
-from src.dsp_output_controls.level_stage_constants import LevelStageConstants
+from src.dsp_output_controls.safety_limiter_constants import SafetyLimiterConstants
 
 
 def Limiter_Parse_Ceiling(value: object) -> ServiceResult[float]:
@@ -10,9 +10,9 @@ def Limiter_Parse_Ceiling(value: object) -> ServiceResult[float]:
     try:
         return DspValueValidator.s_ParseFiniteFloat(
             value,
-            LevelStageConstants.LIMITER_MIN_CEILING_DB,
-            LevelStageConstants.LIMITER_MAX_CEILING_DB,
-            LevelStageConstants.LIMITER_MSG_INVALID_CEILING,
+            SafetyLimiterConstants.MIN_CEILING_DB,
+            SafetyLimiterConstants.MAX_CEILING_DB,
+            SafetyLimiterConstants.MSG_INVALID_CEILING,
         )
     except Exception as exc:
         return ServiceResult.s_Err(str(exc))
@@ -25,9 +25,9 @@ def Limiter_Parse_Release(value: object) -> ServiceResult[float]:
     try:
         return DspValueValidator.s_ParseFiniteFloat(
             value,
-            LevelStageConstants.LIMITER_MIN_RELEASE_MS,
-            LevelStageConstants.LIMITER_MAX_RELEASE_MS,
-            LevelStageConstants.LIMITER_MSG_INVALID_RELEASE,
+            SafetyLimiterConstants.MIN_RELEASE_MS,
+            SafetyLimiterConstants.MAX_RELEASE_MS,
+            SafetyLimiterConstants.MSG_INVALID_RELEASE,
         )
     except Exception as exc:
         return ServiceResult.s_Err(str(exc))
@@ -40,9 +40,9 @@ def Limiter_Parse_Lookahead(value: object) -> ServiceResult[float]:
     try:
         return DspValueValidator.s_ParseFiniteFloat(
             value,
-            LevelStageConstants.LIMITER_MIN_LOOKAHEAD_MS,
-            LevelStageConstants.LIMITER_MAX_LOOKAHEAD_MS,
-            LevelStageConstants.LIMITER_MSG_INVALID_LOOKAHEAD,
+            SafetyLimiterConstants.MIN_LOOKAHEAD_MS,
+            SafetyLimiterConstants.MAX_LOOKAHEAD_MS,
+            SafetyLimiterConstants.MSG_INVALID_LOOKAHEAD,
         )
     except Exception as exc:
         return ServiceResult.s_Err(str(exc))
@@ -55,9 +55,9 @@ def Limiter_Parse_Hold(value: object) -> ServiceResult[float]:
     try:
         return DspValueValidator.s_ParseFiniteFloat(
             value,
-            LevelStageConstants.LIMITER_MIN_HOLD_MS,
-            LevelStageConstants.LIMITER_MAX_HOLD_MS,
-            LevelStageConstants.LIMITER_MSG_INVALID_HOLD,
+            SafetyLimiterConstants.MIN_HOLD_MS,
+            SafetyLimiterConstants.MAX_HOLD_MS,
+            SafetyLimiterConstants.MSG_INVALID_HOLD,
         )
     except Exception as exc:
         return ServiceResult.s_Err(str(exc))
@@ -70,16 +70,16 @@ def Limiter_Release_Coeffs(release_ms: float, sample_rate: int) -> tuple[float, 
     try:
         a_fast = DspUnitConverter.s_TimeMsToCoeff(release_ms, sample_rate)
         slow_ms = max(
-            LevelStageConstants.LIMITER_PDR_SLOW_MIN_MS,
+            SafetyLimiterConstants.PDR_SLOW_MIN_MS,
             min(
-                LevelStageConstants.LIMITER_PDR_SLOW_MAX_MS,
-                LevelStageConstants.LIMITER_PDR_SLOW_MULT * release_ms,
+                SafetyLimiterConstants.PDR_SLOW_MAX_MS,
+                SafetyLimiterConstants.PDR_SLOW_MULT * release_ms,
             ),
         )
         a_slow = DspUnitConverter.s_TimeMsToCoeff(slow_ms, sample_rate)
         charge_ms = max(
-            LevelStageConstants.LIMITER_PDR_CHARGE_MIN_MS,
-            LevelStageConstants.LIMITER_PDR_CHARGE_RATIO * release_ms,
+            SafetyLimiterConstants.PDR_CHARGE_MIN_MS,
+            SafetyLimiterConstants.PDR_CHARGE_RATIO * release_ms,
         )
         a_charge = DspUnitConverter.s_TimeMsToCoeff(charge_ms, sample_rate)
         return (a_fast, a_slow, a_charge)

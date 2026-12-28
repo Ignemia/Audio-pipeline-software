@@ -14,8 +14,8 @@ from src.dsp_math import (
     TruePeakOversampler,
 )
 from src.dsp_output_controls.geometry_fade_sequencer import GeometryFadeSequencer
-from src.dsp_output_controls.level_stage_constants import LevelStageConstants
 from src.dsp_output_controls.limiter_scratch_bank import LimiterScratchBank
+from src.dsp_output_controls.safety_limiter_constants import SafetyLimiterConstants
 
 
 def Limiter_Apply_Release(
@@ -96,7 +96,7 @@ def Limiter_Run_Block(
             bank.m_peak_db_buf[:num_samples],
             DspPrimitiveConstants.EPSILON,
             DspBaseConstants.SILENCE_DBFS,
-            LevelStageConstants.LIMITER_PEAK_CEIL_DB,
+            SafetyLimiterConstants.PEAK_CEIL_DB,
         )
         ceiling_smoother.m_fill_ramp(bank.m_ceil_db_buf[:num_samples], num_samples)
         np.subtract(

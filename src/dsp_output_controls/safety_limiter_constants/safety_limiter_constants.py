@@ -1,0 +1,35 @@
+"""Constants of the SafetyLimiter and the parts it is built from."""
+
+
+class SafetyLimiterConstants:
+    """Ranges, defaults, release timing, geometry fade and error texts of the limiter."""
+
+    MIN_CEILING_DB: float = -12.0
+    MAX_CEILING_DB: float = 0.0
+    DEFAULT_CEILING_DB: float = -1.0
+    MIN_RELEASE_MS: float = 10.0
+    MAX_RELEASE_MS: float = 500.0
+    DEFAULT_RELEASE_MS: float = 35.0
+    MIN_LOOKAHEAD_MS: float = 0.5
+    MAX_LOOKAHEAD_MS: float = 5.0
+    DEFAULT_LOOKAHEAD_MS: float = 1.5
+    MIN_HOLD_MS: float = 0.0
+    MAX_HOLD_MS: float = 5.0
+    DEFAULT_HOLD_MS: float = 0.5
+    DEFAULT_SMOOTH_MS: float = 5.0
+    MIN_TP_HOLD_SAMPLES: int = 4
+    MIN_HOLD_SAMPLES: int = 1
+    PDR_SLOW_MULT: float = 5.0
+    PDR_SLOW_MIN_MS: float = 100.0
+    PDR_SLOW_MAX_MS: float = 500.0
+    PDR_CHARGE_RATIO: float = 0.8
+    PDR_CHARGE_MIN_MS: float = 35.0
+    ACTIVE_GR_THRESHOLD_DB: float = -0.05
+    PEAK_CEIL_DB: float = 48.0
+    MAX_DELAY_SAMPLES: int = 2048
+    GEOMETRY_FADE_MS: float = 1.0
+    MIN_GEOMETRY_FADE_MS: float = 0.5
+    MSG_INVALID_CEILING: str = "ceiling_db must be finite within [-12.0, 0.0]"
+    MSG_INVALID_RELEASE: str = "release_ms must be finite within [10.0, 500.0]"
+    MSG_INVALID_LOOKAHEAD: str = "lookahead_ms must be finite within [0.5, 5.0]"
+    MSG_INVALID_HOLD: str = "hold_ms must be finite within [0.0, 5.0]"

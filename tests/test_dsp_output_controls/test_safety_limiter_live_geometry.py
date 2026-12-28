@@ -4,7 +4,7 @@ from collections.abc import Callable
 
 import numpy as np
 
-from src.dsp_output_controls import GeometryFadePhase, LevelStageConstants, SafetyLimiter
+from src.dsp_output_controls import GeometryFadePhase, SafetyLimiter, SafetyLimiterConstants
 from tests.support.live_geometry_constants import LiveGeometryConstants
 from tests.test_dsp_output_controls.utils import (
     Limiter_Make_Tone,
@@ -142,7 +142,7 @@ class TestSafetyLimiterLiveGeometry:
             assert self.c_WarmUp(limiter, sig) is True
             assert limiter.m_is_geometry_transition_active() is False
             assert (
-                limiter.m_get_geometry_fade_ms() == LevelStageConstants.LIMITER_GEOMETRY_FADE_MS
+                limiter.m_get_geometry_fade_ms() == SafetyLimiterConstants.GEOMETRY_FADE_MS
             )
             assert limiter.m_get_latency_samples() == LiveGeometryConstants.FAST_LATENCY_SAMPLES
 

@@ -5,7 +5,7 @@ References:
 - docs/dsp_research/limiter_node_validation.md (§1-§3)
 """
 
-from src.dsp_output_controls import LevelStageConstants
+from src.dsp_output_controls import SafetyLimiterConstants
 
 
 class LimiterConstants:
@@ -13,21 +13,21 @@ class LimiterConstants:
 
     DEFAULT_NAME: str = "Peak Limiter"
 
-    MIN_CEILING_DB: float = LevelStageConstants.LIMITER_MIN_CEILING_DB
-    MAX_CEILING_DB: float = LevelStageConstants.LIMITER_MAX_CEILING_DB
-    DEFAULT_CEILING_DB: float = LevelStageConstants.LIMITER_DEFAULT_CEILING_DB
+    MIN_CEILING_DB: float = SafetyLimiterConstants.MIN_CEILING_DB
+    MAX_CEILING_DB: float = SafetyLimiterConstants.MAX_CEILING_DB
+    DEFAULT_CEILING_DB: float = SafetyLimiterConstants.DEFAULT_CEILING_DB
 
-    MIN_RELEASE_MS: float = LevelStageConstants.LIMITER_MIN_RELEASE_MS
-    MAX_RELEASE_MS: float = LevelStageConstants.LIMITER_MAX_RELEASE_MS
-    DEFAULT_RELEASE_MS: float = LevelStageConstants.LIMITER_DEFAULT_RELEASE_MS
+    MIN_RELEASE_MS: float = SafetyLimiterConstants.MIN_RELEASE_MS
+    MAX_RELEASE_MS: float = SafetyLimiterConstants.MAX_RELEASE_MS
+    DEFAULT_RELEASE_MS: float = SafetyLimiterConstants.DEFAULT_RELEASE_MS
 
-    MIN_LOOKAHEAD_MS: float = LevelStageConstants.LIMITER_MIN_LOOKAHEAD_MS
-    MAX_LOOKAHEAD_MS: float = LevelStageConstants.LIMITER_MAX_LOOKAHEAD_MS
-    DEFAULT_LOOKAHEAD_MS: float = LevelStageConstants.LIMITER_DEFAULT_LOOKAHEAD_MS
+    MIN_LOOKAHEAD_MS: float = SafetyLimiterConstants.MIN_LOOKAHEAD_MS
+    MAX_LOOKAHEAD_MS: float = SafetyLimiterConstants.MAX_LOOKAHEAD_MS
+    DEFAULT_LOOKAHEAD_MS: float = SafetyLimiterConstants.DEFAULT_LOOKAHEAD_MS
 
-    MIN_HOLD_MS: float = LevelStageConstants.LIMITER_MIN_HOLD_MS
-    MAX_HOLD_MS: float = LevelStageConstants.LIMITER_MAX_HOLD_MS
-    DEFAULT_HOLD_MS: float = LevelStageConstants.LIMITER_DEFAULT_HOLD_MS
+    MIN_HOLD_MS: float = SafetyLimiterConstants.MIN_HOLD_MS
+    MAX_HOLD_MS: float = SafetyLimiterConstants.MAX_HOLD_MS
+    DEFAULT_HOLD_MS: float = SafetyLimiterConstants.DEFAULT_HOLD_MS
 
     DEFAULT_TRUE_PEAK: bool = True
     DEFAULT_AUTO_RELEASE: bool = True

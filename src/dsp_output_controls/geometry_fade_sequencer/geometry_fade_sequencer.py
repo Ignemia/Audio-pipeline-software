@@ -5,7 +5,7 @@ import numpy as np
 from src.dsp_core import DspBaseConstants
 from src.dsp_math import DspConstants, DspUnitConverter, ScratchBuffer
 from src.dsp_output_controls.enums import GeometryFadePhase
-from src.dsp_output_controls.level_stage_constants import LevelStageConstants
+from src.dsp_output_controls.safety_limiter_constants import SafetyLimiterConstants
 
 
 class GeometryFadeSequencer:
@@ -16,12 +16,12 @@ class GeometryFadeSequencer:
     def __init__(
         self,
         sample_rate: int = DspBaseConstants.DEFAULT_SAMPLE_RATE,
-        fade_ms: float = LevelStageConstants.LIMITER_GEOMETRY_FADE_MS,
+        fade_ms: float = SafetyLimiterConstants.GEOMETRY_FADE_MS,
     ) -> None:
         """Initialize ramp buffers and configure initial fade duration."""
         try:
             self.__m_sample_rate: int = DspBaseConstants.DEFAULT_SAMPLE_RATE
-            self.__m_fade_ms: float = LevelStageConstants.LIMITER_GEOMETRY_FADE_MS
+            self.__m_fade_ms: float = SafetyLimiterConstants.GEOMETRY_FADE_MS
             self.__m_fade_samples: int = self.MIN_FADE_SAMPLES
             self.__m_phase: GeometryFadePhase = GeometryFadePhase.IDLE
             self.__m_remaining: int = 0
@@ -50,7 +50,7 @@ class GeometryFadeSequencer:
                 return False
             self.__m_sample_rate = sample_rate
             self.__m_fade_ms = max(
-                LevelStageConstants.LIMITER_MIN_GEOMETRY_FADE_MS, float(fade_ms)
+                SafetyLimiterConstants.MIN_GEOMETRY_FADE_MS, float(fade_ms)
             )
             self.__m_fade_samples = max(
                 self.MIN_FADE_SAMPLES,
@@ -186,7 +186,7 @@ class GeometryFadeSequencer:
         try:
             return self.__m_fade_ms
         except Exception:
-            return LevelStageConstants.LIMITER_GEOMETRY_FADE_MS
+            return SafetyLimiterConstants.GEOMETRY_FADE_MS
         finally:
             pass
 

@@ -17,6 +17,7 @@ from src.dsp_output_controls.safety_limiter.utils import (
     Limiter_Parse_Release,
     Limiter_Release_Coeffs,
 )
+from src.dsp_output_controls.safety_limiter_constants import SafetyLimiterConstants
 
 
 class SafetyLimiter(ILevelStage):
@@ -25,20 +26,20 @@ class SafetyLimiter(ILevelStage):
     def __init__(
         self,
         sample_rate: int = DspBaseConstants.DEFAULT_SAMPLE_RATE,
-        ceiling_db: float = LevelStageConstants.LIMITER_DEFAULT_CEILING_DB,
-        release_ms: float = LevelStageConstants.LIMITER_DEFAULT_RELEASE_MS,
-        lookahead_ms: float = LevelStageConstants.LIMITER_DEFAULT_LOOKAHEAD_MS,
-        hold_ms: float = LevelStageConstants.LIMITER_DEFAULT_HOLD_MS,
+        ceiling_db: float = SafetyLimiterConstants.DEFAULT_CEILING_DB,
+        release_ms: float = SafetyLimiterConstants.DEFAULT_RELEASE_MS,
+        lookahead_ms: float = SafetyLimiterConstants.DEFAULT_LOOKAHEAD_MS,
+        hold_ms: float = SafetyLimiterConstants.DEFAULT_HOLD_MS,
         true_peak: bool = True,
         auto_release: bool = True,
-        smooth_ms: float = LevelStageConstants.LIMITER_DEFAULT_SMOOTH_MS,
+        smooth_ms: float = SafetyLimiterConstants.DEFAULT_SMOOTH_MS,
         capacity: int = LevelStageConstants.INITIAL_RAMP_CAPACITY,
     ) -> None:
         """Initialize lookahead brickwall limiter and pre-allocated state."""
         try:
             self.__m_sample_rate: int = DspBaseConstants.DEFAULT_SAMPLE_RATE
-            self.__m_ceiling_db: float = LevelStageConstants.LIMITER_DEFAULT_CEILING_DB
-            self.__m_release_ms: float = LevelStageConstants.LIMITER_DEFAULT_RELEASE_MS
+            self.__m_ceiling_db: float = SafetyLimiterConstants.DEFAULT_CEILING_DB
+            self.__m_release_ms: float = SafetyLimiterConstants.DEFAULT_RELEASE_MS
             self.__m_auto_release: bool = auto_release
             self.__m_smooth_ms: float = max(DspConstants.ZERO, float(smooth_ms))
             self.__m_capacity: int = max(1, capacity)
@@ -342,7 +343,7 @@ class SafetyLimiter(ILevelStage):
         try:
             return self.__m_ceiling_db
         except Exception:
-            return LevelStageConstants.LIMITER_DEFAULT_CEILING_DB
+            return SafetyLimiterConstants.DEFAULT_CEILING_DB
         finally:
             pass
 
@@ -351,7 +352,7 @@ class SafetyLimiter(ILevelStage):
         try:
             return self.__m_release_ms
         except Exception:
-            return LevelStageConstants.LIMITER_DEFAULT_RELEASE_MS
+            return SafetyLimiterConstants.DEFAULT_RELEASE_MS
         finally:
             pass
 
@@ -360,7 +361,7 @@ class SafetyLimiter(ILevelStage):
         try:
             return self.__m_geom.m_lookahead_ms
         except Exception:
-            return LevelStageConstants.LIMITER_DEFAULT_LOOKAHEAD_MS
+            return SafetyLimiterConstants.DEFAULT_LOOKAHEAD_MS
         finally:
             pass
 
@@ -369,7 +370,7 @@ class SafetyLimiter(ILevelStage):
         try:
             return self.__m_geom.m_hold_ms
         except Exception:
-            return LevelStageConstants.LIMITER_DEFAULT_HOLD_MS
+            return SafetyLimiterConstants.DEFAULT_HOLD_MS
         finally:
             pass
 
@@ -405,7 +406,7 @@ class SafetyLimiter(ILevelStage):
         try:
             return self.__m_geom.m_fade.m_get_fade_ms()
         except Exception:
-            return LevelStageConstants.LIMITER_GEOMETRY_FADE_MS
+            return SafetyLimiterConstants.GEOMETRY_FADE_MS
         finally:
             pass
 
@@ -462,7 +463,7 @@ class SafetyLimiter(ILevelStage):
         try:
             return (
                 self.__m_last_gain_reduction_db
-                < LevelStageConstants.LIMITER_ACTIVE_GR_THRESHOLD_DB
+                < SafetyLimiterConstants.ACTIVE_GR_THRESHOLD_DB
             )
         except Exception:
             return False

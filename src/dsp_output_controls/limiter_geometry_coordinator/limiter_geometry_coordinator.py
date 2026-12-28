@@ -10,7 +10,7 @@ from src.dsp_math import (
 )
 from src.dsp_output_controls.enums import GeometryFadePhase
 from src.dsp_output_controls.geometry_fade_sequencer import GeometryFadeSequencer
-from src.dsp_output_controls.level_stage_constants import LevelStageConstants
+from src.dsp_output_controls.safety_limiter_constants import SafetyLimiterConstants
 
 
 class LimiterGeometryCoordinator:
@@ -39,10 +39,10 @@ class LimiterGeometryCoordinator:
                 span_samples=0, initial_value=DspConstants.ZERO, capacity=capacity
             )
             self.m_delay: CircularDelayLine = CircularDelayLine(
-                LevelStageConstants.LIMITER_MAX_DELAY_SAMPLES
+                SafetyLimiterConstants.MAX_DELAY_SAMPLES
             )
             self.m_fade: GeometryFadeSequencer = GeometryFadeSequencer(
-                sample_rate, LevelStageConstants.LIMITER_GEOMETRY_FADE_MS
+                sample_rate, SafetyLimiterConstants.GEOMETRY_FADE_MS
             )
         except Exception as exc:
             raise RuntimeError("Failed to initialize LimiterGeometryCoordinator") from exc
@@ -63,9 +63,9 @@ class LimiterGeometryCoordinator:
         try:
             hold_raw = DspUnitConverter.s_MsToSamples(self.m_hold_ms, self.m_sample_rate)
             floor = (
-                LevelStageConstants.LIMITER_MIN_TP_HOLD_SAMPLES
+                SafetyLimiterConstants.MIN_TP_HOLD_SAMPLES
                 if self.m_true_peak
-                else LevelStageConstants.LIMITER_MIN_HOLD_SAMPLES
+                else SafetyLimiterConstants.MIN_HOLD_SAMPLES
             )
             return self.m_compute_span() + 1 + max(floor, hold_raw)
         except Exception:
@@ -95,7 +95,7 @@ class LimiterGeometryCoordinator:
         """Reconfigure rate-dependent fade, windows, and delay line."""
         try:
             self.m_sample_rate = sample_rate
-            self.m_fade.m_configure(sample_rate, LevelStageConstants.LIMITER_GEOMETRY_FADE_MS)
+            self.m_fade.m_configure(sample_rate, SafetyLimiterConstants.GEOMETRY_FADE_MS)
             self.m_geometry_pending = False
             self.m_reconfigure_windows()
             self.m_min_win.m_configure(self.m_min_window_len)
@@ -104,7 +104,7 @@ class LimiterGeometryCoordinator:
             )
             self.m_delay.m_configure(
                 max(
-                    LevelStageConstants.LIMITER_MAX_DELAY_SAMPLES,
+                    SafetyLimiterConstants.MAX_DELAY_SAMPLES,
                     self.m_span_samples + TruePeakOversampler.GROUP_DELAY_SAMPLES + 1,
                 )
             )

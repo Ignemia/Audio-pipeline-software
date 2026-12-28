@@ -11,6 +11,7 @@ from src.dsp_output_controls.level_stage_constants import LevelStageConstants
 from src.dsp_output_controls.limiter_geometry_coordinator import LimiterGeometryCoordinator
 from src.dsp_output_controls.limiter_scratch_bank import LimiterScratchBank
 from src.dsp_output_controls.safety_limiter import SafetyLimiter
+from src.dsp_output_controls.safety_limiter_constants import SafetyLimiterConstants
 
 __all__ = [
     "LevelStageConstants",
@@ -24,4 +25,5 @@ __all__ = [
     "LimiterGeometryCoordinator",
     "LimiterScratchBank",
     "SafetyLimiter",
+    "SafetyLimiterConstants",
 ]
