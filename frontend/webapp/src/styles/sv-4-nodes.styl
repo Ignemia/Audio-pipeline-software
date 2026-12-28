@@ -1,0 +1,357 @@
+// The graph: node cards, pins, wires and the right-click menu.
+
+.ra-canvas-bg {
+  background-image: radial-gradient(circle, var(--bg-grid-dots) 1px, transparent 1px);
+}
+
+.ra-nodes-flow-container, .ra-wires-svg {
+  min-width: 1146px;
+  min-height: 600px;
+}
+
+.ra-wire-path {
+  stroke-width: 2;
+  filter: drop-shadow(0 0 4px var(--glow-signal));
+}
+
+.ra-audio-node {
+  width: 240px;
+  height: 150px;
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-card);
+  background: var(--bg-surface);
+  box-shadow: 0 8px 18px rgba(0, 0, 0, 0.3);
+}
+
+.ra-audio-node.is-selected {
+  border-color: var(--accent);
+}
+
+.ra-node-header {
+  gap: 4px;
+  height: 44px;
+  padding: 0 9px 0 7px;
+  border-bottom: 0;
+  border-radius: 17px 17px 0 0;
+  color: var(--text-on-tile);
+}
+
+.ra-node-header--io {
+  background: var(--category-io);
+}
+
+.ra-node-header--dynamics {
+  background: var(--category-dynamics);
+}
+
+.ra-node-header--echo {
+  background: var(--category-echo);
+}
+
+.ra-node-header--filter {
+  background: var(--category-filter);
+}
+
+.ra-node-header--ai {
+  background: var(--category-ai);
+}
+
+.ra-node-title-group {
+  gap: 8px;
+  min-width: 0;
+}
+
+.ra-node-title {
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 18px;
+  // A long badge leaves less room: the name then takes two lines, it is never cut off
+  white-space: normal;
+}
+
+// Filled: this node is heard in the monitor
+.ra-node-monitor-btn, .ra-node-monitor-btn.is-monitored {
+  position: static;
+  flex: none;
+  width: 34px;
+  height: 34px;
+  border: 2px solid var(--text-on-tile);
+  box-shadow: none;
+  color: var(--text-on-tile);
+}
+
+.ra-node-monitor-btn {
+  background: transparent;
+}
+
+.ra-node-monitor-btn.is-monitored {
+  background: var(--text-primary);
+}
+
+.ra-node-monitor-btn.is-monitored .ra-hp-cups {
+  fill: currentColor;
+}
+
+.ra-node-monitor-btn:hover:not(.is-locked) {
+  border-color: var(--text-on-tile);
+  background: token-mix('text-primary', 45%);
+  color: var(--text-on-tile);
+  transform: none;
+}
+
+.ra-node-badge, .ra-node-locked-badge, .ra-node-fault-badge {
+  display: flex;
+  flex: none;
+  align-items: center;
+  height: 22px;
+  margin: 0;
+  padding: 0 9px;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: var(--bg-window);
+  color: var(--text-secondary);
+  font-size: 11px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.ra-node-badge.is-wide, .ra-node-fault-badge.is-wide {
+  padding: 0 6px;
+  font-size: 9.5px;
+  letter-spacing: -0.2px;
+}
+
+.ra-node-badge.ra-badge-active {
+  color: var(--text-success);
+}
+
+.ra-node-badge.ra-badge-accent {
+  color: var(--text-info);
+}
+
+.ra-node-badge.ra-badge-warning {
+  border: 0;
+  background: var(--bg-window);
+}
+
+.ra-node-fault-badge.is-recovered, .ra-node-fault-badge.is-failing, .ra-node-fault-badge.is-bypassed {
+  background: var(--bg-window);
+}
+
+.ra-node-body {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  padding: 12px 14px 14px;
+}
+
+.ra-node-param-row {
+  gap: 8px;
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: 13px;
+  line-height: 18px;
+  white-space: nowrap;
+}
+
+.ra-node-param-val {
+  overflow: hidden;
+  color: var(--text-primary);
+  font-size: 13.5px;
+  font-weight: 700;
+  text-align: right;
+  text-overflow: ellipsis;
+}
+
+.ra-node-param-val.is-long {
+  font-size: 11.5px;
+  letter-spacing: -0.2px;
+}
+
+// A second line and no more, so that the rows stay above the level bar
+// Text set to the right hangs the dots of a clamp past its edge: they get a character of the card's padding
+.ra-node-param-val.is-wrapped {
+  margin-right: -1ch;
+  white-space: normal;
+}
+
+// On the text inside: the value itself is a flex item, and on one of those the dots of a clamp are not drawn
+.ra-node-param-val.is-wrapped > .ra-node-param-text {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  padding-right: 1ch;
+}
+
+.ra-node-meter {
+  inset: auto 14px 7px;
+  height: 4px;
+  border-radius: var(--radius-pill);
+}
+
+.ra-node-meter__fill {
+  height: 4px;
+  border-radius: var(--radius-pill);
+}
+
+// Pins: square in, round out
+.ra-pin {
+  border-color: var(--border-signal);
+  background: var(--bg-port);
+}
+
+.ra-pin-in, .ra-pin-shape-square {
+  width: 12px;
+  height: 12px;
+}
+
+.ra-pin-out, .ra-pin-shape-circle {
+  width: 14px;
+  height: 14px;
+}
+
+// Small window: the whole graph at once
+.is-compact .ra-nodes-flow-container, .is-compact .ra-wires-svg {
+  min-width: 0;
+  min-height: 0;
+}
+
+.is-compact .ra-audio-node {
+  width: 150px;
+  height: 92px;
+  border-radius: 12px;
+}
+
+.is-compact .ra-node-header {
+  gap: 4px;
+  height: 26px;
+  padding: 0 5px 0 4px;
+  border-radius: 11px 11px 0 0;
+}
+
+.is-compact .ra-node-title-group {
+  gap: 4px;
+}
+
+.is-compact .ra-node-title {
+  font-size: 9px;
+  letter-spacing: -0.2px;
+  line-height: 11px;
+}
+
+.is-compact .ra-node-monitor-btn, .is-compact .ra-node-monitor-btn.is-monitored {
+  width: 18px;
+  height: 18px;
+  border-width: 1px;
+}
+
+.is-compact .ra-hp-icon {
+  width: 10px;
+  height: 10px;
+}
+
+.is-compact .ra-node-badge, .is-compact .ra-node-locked-badge, .is-compact .ra-node-fault-badge {
+  height: 14px;
+  padding: 0 2px;
+  font-size: 8px;
+}
+
+.is-compact .ra-node-body {
+  gap: 2px;
+  padding: 5px 7px;
+}
+
+.is-compact .ra-node-param-row, .is-compact .ra-node-param-val {
+  gap: 4px;
+  font-size: 9.5px;
+  line-height: 15px;
+}
+
+// The small card has one extra line: once a row has taken it, a later long one stays on one line.
+// A row that is long only by the words the small window hides keeps its size.
+.is-compact .ra-node-param-val.is-long:not(.is-long-by-extra), .is-compact .ra-node-param-row:has(.is-wrapped) ~ .ra-node-param-row .ra-node-param-val.is-wrapped {
+  white-space: nowrap;
+  font-size: 8px;
+  letter-spacing: -0.5px;
+}
+
+.is-compact .ra-node-param-row:has(.is-wrapped) ~ .ra-node-param-row .ra-node-param-val.is-wrapped > .ra-node-param-text {
+  display: inline;
+}
+
+.is-compact .ra-node-param-extra {
+  display: none;
+}
+
+.is-compact .ra-node-meter {
+  inset: auto 8px 4px;
+  height: 3px;
+}
+
+.is-compact .ra-round-btn, .is-compact .ra-btn-add-node {
+  width: 32px;
+  height: 32px;
+}
+
+.is-compact .ra-graph-actions, .is-compact .ra-add-node-wrapper {
+  bottom: 6px;
+}
+
+// Above the buttons the labels would lie on the cards: they sit beside them, in the free strip.
+$label-gap = 6px
+$record-label-room = 84px // wide enough for "Stop 00:00"
+
+.is-compact .ra-graph-actions .ra-round-btn__label {
+  top: 50%;
+  bottom: auto;
+  translate: 0 -50%;
+}
+
+// Each label stands directly left of its own button.
+.is-compact .ra-graph-actions .ra-round-btn--monitor .ra-round-btn__label,
+.is-compact .ra-graph-actions .ra-round-btn.is-recording .ra-round-btn__label {
+  right: "calc(100% + %s)" % $label-gap;
+}
+
+// The headphones move left while the recording time needs the place between the buttons.
+.is-compact .ra-graph-actions .ra-round-btn.is-recording {
+  margin-left: $record-label-room;
+}
+
+// Right-click menu (provisional)
+.ra-context-menu {
+  position: fixed;
+  z-index: 1200;
+  min-width: 190px;
+  padding: 6px 0;
+  overflow: hidden;
+  border: 1px solid var(--border-strong);
+  border-radius: 17px;
+  background: var(--bg-control);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.5);
+}
+
+.ra-context-menu__item {
+  display: block;
+  width: 100%;
+  height: 28px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--text-primary);
+  font: 500 11.5px/28px var(--font-ui);
+  text-align: left;
+  cursor: pointer;
+}
+
+.ra-context-menu__item:hover, .ra-context-menu__item:focus-visible {
+  outline: none;
+  background: var(--accent);
+  color: var(--text-on-tile);
+}
+
+.ra-context-menu__item.is-danger:not(:hover):not(:focus-visible) {
+  color: var(--text-danger);
+}

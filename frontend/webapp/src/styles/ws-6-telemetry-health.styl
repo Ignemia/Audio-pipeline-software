@@ -10,20 +10,21 @@
 }
 
 .ra-btn-gate-calibrate {
-  background: rgba(56, 189, 248, 0.14);
-  border: 1px solid rgba(56, 189, 248, 0.48);
-  color: #bae6fd;
-  border-radius: 7px;
-  padding: 4px 10px;
-  font-size: 10.5px;
-  font-weight: 700;
+  background: token-mix('accent-sky', 14%);
+  border: 1px solid token-mix('accent-sky', 48%);
+  color: var(--accent-sky);
+  box-sizing: border-box;
+  height: 24px;
+  padding: 0 14px;
+  font: 600 9.5px var(--font-ui);
+  white-space: nowrap;
   cursor: pointer;
   transition: background 0.15s ease, border-color 0.15s ease;
 }
 
 .ra-btn-gate-calibrate:hover:not(:disabled) {
-  background: rgba(56, 189, 248, 0.25);
-  border-color: rgba(56, 189, 248, 0.78);
+  background: token-mix('accent-sky', 25%);
+  border-color: token-mix('accent-sky', 78%);
 }
 
 .ra-btn-gate-calibrate:disabled {
@@ -37,9 +38,9 @@
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  background: rgba(17, 205, 239, 0.1);
-  border: 1px solid rgba(17, 205, 239, 0.38);
-  color: #a5f3fc;
+  background: token-mix('accent-cyan', 10%);
+  border: 1px solid token-mix('accent-cyan', 38%);
+  color: var(--accent-cyan);
   border-radius: 8px;
   padding: 7px 11px;
   font-size: 11px;
@@ -59,15 +60,12 @@
  * ========================================================================= */
 
 .ra-telem-pill.ra-pill-lufs {
-  border-color: rgba(196, 181, 253, 0.32);
-  color: #c4b5fd;
+  border-color: token-mix('accent', 32%);
 }
 
 .ra-dsp-live-card {
   grid-column: span 2;
-  background: rgba(12, 16, 26, 0.78);
   border: 1px solid var(--border);
-  border-radius: 10px;
   padding: 10px 12px;
 }
 
@@ -89,13 +87,9 @@
 }
 
 .ra-dsp-live-pill {
-  background: rgba(17, 23, 36, 0.9);
-  border: 1px solid rgba(148, 163, 184, 0.2);
-  border-radius: 7px;
-  padding: 6px 8px;
+  border: 1px solid token-mix('text-muted-soft', 20%);
   display: flex;
   flex-direction: column;
-  gap: 2px;
 }
 
 .ra-dsp-live-pill-label {
@@ -111,162 +105,79 @@
   font-family: var(--font-mono);
   font-size: 11px;
   font-weight: 700;
-  color: #e2e8f0;
-}
-
-/* Global DSP health indicator (top bar) */
-
-.ra-dsp-health-pill {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  background: rgba(16, 20, 29, 0.92);
-  border: 1px solid var(--border);
-  color: var(--text-muted);
-  padding: 4px 10px;
-  border-radius: 999px;
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 0.2px;
-  cursor: help;
-}
-
-.ra-dsp-health-dot {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  flex-shrink: 0;
-  background: #64748b;
-}
-
-.ra-dsp-health-pill.is-ok {
-  background: rgba(45, 206, 137, 0.12);
-  border-color: rgba(45, 206, 137, 0.5);
-  color: #a7f3d0;
-}
-
-.ra-dsp-health-pill.is-ok .ra-dsp-health-dot {
-  background: #2dce89;
-  box-shadow: 0 0 8px rgba(45, 206, 137, 0.7);
-}
-
-.ra-dsp-health-pill.is-warn {
-  background: rgba(250, 204, 21, 0.14);
-  border-color: rgba(250, 204, 21, 0.55);
-  color: #fde68a;
-}
-
-.ra-dsp-health-pill.is-warn .ra-dsp-health-dot {
-  background: #facc15;
-  box-shadow: 0 0 8px rgba(250, 204, 21, 0.7);
-}
-
-.ra-dsp-health-pill.is-degraded {
-  background: rgba(245, 54, 92, 0.16);
-  border-color: rgba(245, 54, 92, 0.6);
-  color: #fecdd3;
-}
-
-.ra-dsp-health-pill.is-degraded .ra-dsp-health-dot {
-  background: #f5365c;
-  box-shadow: 0 0 9px rgba(245, 54, 92, 0.85);
-  animation: recPulse 1s infinite alternate;
+  color: var(--accent-sky);
 }
 
 /* Per-node circuit-breaker badges */
 
 .ra-audio-node.ra-node-faulted {
-  border-color: rgba(250, 204, 21, 0.55);
+  border-color: token-mix('status-yellow', 55%);
 }
 
 .ra-audio-node.ra-node-fault-bypassed {
-  border-color: rgba(245, 54, 92, 0.65);
+  border-color: token-mix('status-danger', 65%);
   opacity: 0.72;
 }
 
 .ra-node-fault-badge {
-  display: inline-block;
-  margin-left: 6px;
-  font-size: 9px;
-  font-weight: 800;
-  border-radius: 4px;
-  padding: 1px 5px;
   text-transform: uppercase;
   cursor: help;
-  background: rgba(51, 65, 85, 0.75);
-  border: 1px solid rgba(148, 163, 184, 0.4);
-  color: #cbd5e1;
 }
 
 .ra-node-fault-badge.is-recovered {
-  background: rgba(250, 204, 21, 0.15);
-  border-color: rgba(250, 204, 21, 0.45);
-  color: #facc15;
+  border-color: token-mix('status-yellow', 45%);
+  color: var(--status-yellow);
 }
 
 .ra-node-fault-badge.is-failing {
-  background: rgba(251, 146, 60, 0.18);
-  border-color: rgba(251, 146, 60, 0.6);
-  color: #fed7aa;
+  border-color: token-mix('status-warning', 60%);
+  color: var(--status-warning);
 }
 
 .ra-node-fault-badge.is-bypassed {
-  background: rgba(245, 54, 92, 0.2);
-  border-color: rgba(245, 54, 92, 0.7);
-  color: #fecdd3;
-}
-
-/* ===== Task 21-001A: Settings Export / Import report dialog ===== */
-
-.ra-settings-io-actions {
-  display: flex;
-  gap: 6px;
-  flex-shrink: 0;
+  border-color: token-mix('status-danger', 70%);
+  color: var(--status-danger);
 }
 
 .ra-import-report-summary {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
   margin-bottom: 10px;
 }
 
 .ra-import-chip {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  padding: 4px 10px;
-  border-radius: 999px;
   font-size: 11px;
   font-weight: 700;
   border: 1px solid var(--border);
-  background: rgba(255, 255, 255, 0.04);
+  background: token-mix('text-on-accent', 4%);
   color: var(--text-muted);
 }
 
 .ra-import-chip .ra-import-chip-count {
-  font-family: monospace;
+  font-family: var(--font-mono);
   font-size: 12px;
 }
 
 .ra-import-chip.ra-import-applied {
-  border-color: rgba(45, 206, 137, 0.5);
-  color: #2dce89;
+  border-color: token-mix('status-success', 50%);
+  color: var(--status-success);
 }
 
 .ra-import-chip.ra-import-clamped {
-  border-color: rgba(250, 204, 21, 0.5);
-  color: #facc15;
+  border-color: token-mix('status-yellow', 50%);
+  color: var(--status-yellow);
 }
 
 .ra-import-chip.ra-import-rejected {
-  border-color: rgba(245, 54, 92, 0.55);
-  color: #f5365c;
+  border-color: token-mix('status-danger', 55%);
+  color: var(--status-danger);
 }
 
 .ra-import-chip.ra-import-skipped {
-  border-color: rgba(17, 205, 239, 0.45);
-  color: #11cdef;
+  border-color: token-mix('accent-cyan', 45%);
+  color: var(--accent-cyan);
 }
 
 .ra-import-report-notes {
@@ -280,7 +191,6 @@
 
 .ra-import-report-group {
   border: 1px solid var(--border);
-  border-radius: 6px;
   margin-bottom: 8px;
   overflow: hidden;
 }
@@ -290,11 +200,11 @@
   justify-content: space-between;
   gap: 8px;
   padding: 6px 10px;
-  background: rgba(255, 255, 255, 0.05);
+  background: token-mix('text-on-accent', 5%);
   font-size: 11px;
   font-weight: 700;
   color: var(--text-muted);
-  font-family: monospace;
+  font-family: var(--font-mono);
 }
 
 .ra-import-report-rows {
@@ -307,7 +217,7 @@
   grid-template-columns: minmax(140px, 1.4fr) 82px minmax(64px, 1fr) minmax(64px, 1fr) 2fr;
   gap: 8px;
   padding: 5px 10px;
-  border-top: 1px solid rgba(255, 255, 255, 0.05);
+  border-top: 1px solid token-mix('text-on-accent', 5%);
   font-size: 10.5px;
   align-items: baseline;
 }
@@ -318,7 +228,7 @@
 }
 
 .ra-import-report-row .ra-import-path {
-  font-family: monospace;
+  font-family: var(--font-mono);
   color: var(--text-muted);
 }
 
@@ -329,31 +239,25 @@
 }
 
 .ra-import-action.ra-import-applied {
-  color: #2dce89;
+  color: var(--status-success);
 }
 
 .ra-import-action.ra-import-clamped {
-  color: #facc15;
+  color: var(--status-yellow);
 }
 
 .ra-import-action.ra-import-rejected {
-  color: #f5365c;
+  color: var(--status-danger);
 }
 
 .ra-import-action.ra-import-skipped {
-  color: #11cdef;
+  color: var(--accent-cyan);
 }
 
 /* Node card live strip: peak level (input/output) or speech gate open/closed */
 
-.ra-audio-node.has-meter {
-  border-bottom-width: 0;
-}
-
 .ra-node-meter {
   position: absolute;
-  inset: 0;
-  border-radius: 0 0 7px 7px;
   overflow: hidden;
   pointer-events: none;
 }
@@ -363,11 +267,10 @@
   left: 0;
   right: 0;
   bottom: 0;
-  height: 3px;
 }
 
 .ra-node-meter--level .ra-node-meter__fill {
-  background: linear-gradient(90deg, #2dce89 0%, #2dce89 60%, #facc15 80%, #f5365c 100%);
+  background: var(--status-success);
   clip-path: inset(0 100% 0 0);
   transition: clip-path 0.08s linear;
 }

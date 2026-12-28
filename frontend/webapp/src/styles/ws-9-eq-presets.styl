@@ -8,7 +8,6 @@
   gap: 6px
   background: var(--surface)
   border: 1px solid var(--border)
-  border-radius: 6px
   padding: 8px 12px
 
   &__row
@@ -21,6 +20,16 @@
   &__select
     flex: 1 1 140px
     min-width: 0
+
+  // Never narrower than its own title and number; the preset list gives up the room.
+  &__hidden
+    flex: 0 0 auto
+    min-width: max-content
+
+  // Its names need more than the box, which stands at the right end of the line.
+  &__hidden::picker(select)
+    width: max-content
+    position-area: block-end span-inline-start
 
   // The label and its buttons wrap to the next line together.
   &__pitch
@@ -66,8 +75,7 @@
     max-width: 280px
     background: var(--bg-input)
     border: 1px solid var(--border-hover)
-    border-radius: 5px
-    color: #fff
+    color: var(--text-on-accent)
     font-size: 11.5px
     padding: 4px 8px
     outline: none

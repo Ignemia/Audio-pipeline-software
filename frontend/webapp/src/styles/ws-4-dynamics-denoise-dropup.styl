@@ -2,9 +2,8 @@
 .ra-scream-meter-lane {
   position: relative;
   height: 28px;
-  background: #090c12;
+  background: var(--bg-inset);
   border: 1px solid var(--border);
-  border-radius: 6px;
   overflow: hidden;
 }
 
@@ -14,7 +13,7 @@
   bottom: 3px;
   left: 0;
   width: 70%;
-  background: linear-gradient(90deg, #3b82f6 0%, #10b981 50%, #f59e0b 80%, #ef4444 100%);
+  background: var(--status-green-bright);
   border-radius: 4px;
   opacity: 0.88;
   transition: width 0.05s ease;
@@ -25,8 +24,8 @@
   top: 0;
   bottom: 0;
   width: 3px;
-  background: #ef4444;
-  box-shadow: 0 0 10px #ef4444;
+  background: var(--status-red);
+  box-shadow: var(--status-red) 0px 0px 10px;
   z-index: 2;
   transition: left 0.1s ease;
 }
@@ -34,9 +33,7 @@
 .ra-scream-ceiling-tag {
   position: absolute;
   top: -1px;
-  transform: translateX(-50%);
-  background: #ef4444;
-  color: #fff;
+  background: var(--status-red);
   font-size: 9px;
   font-weight: 800;
   padding: 1px 4px;
@@ -49,10 +46,9 @@
   font-size: 10px;
   font-weight: 800;
   padding: 3px 8px;
-  border-radius: 10px;
-  background: rgba(239, 68, 68, 0.18);
-  color: #f87171;
-  border: 1px solid rgba(239, 68, 68, 0.4);
+  background: token-mix('status-red', 18%);
+  color: var(--status-danger);
+  border: 1px solid token-mix('status-red', 40%);
   font-family: var(--font-mono);
   display: inline-flex;
   align-items: center;
@@ -61,9 +57,8 @@
 }
 
 .ra-scream-blocked-badge.is-active {
-  background: #ef4444;
-  color: #fff;
-  box-shadow: 0 0 14px rgba(239, 68, 68, 0.7);
+  background: var(--status-red);
+  box-shadow: token-mix('status-red', 70%) 0px 0px 14px;
   animation: screamPulse 0.35s ease;
 }
 
@@ -81,113 +76,30 @@
 
 .ra-lim-reaction-btn {
   flex: 1;
-  background: #151a24;
+  background: var(--bg-surface);
   border: 1px solid var(--border);
   color: var(--text-muted);
   font-size: 11px;
   padding: 6px 10px;
-  border-radius: 5px;
   cursor: pointer;
   text-align: center;
   transition: all 0.15s;
 }
 
 .ra-lim-reaction-btn:hover {
-  background: #1d2535;
-  color: #fff;
+  background: var(--bg-control);
+  color: var(--text-on-accent);
 }
 
 .ra-lim-reaction-btn.is-active {
-  background: rgba(69, 123, 247, 0.22);
+  background: token-mix('accent-sky', 22%);
   border-color: var(--accent);
-  color: #fff;
+  color: var(--text-on-accent);
   font-weight: 700;
 }
 
-/* =========================================================================
- * Hardware Setup Tier Selector & AI Denoise Advisory Banners
- * ========================================================================= */
-
-.ra-ribbon-hw-group {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  background: rgba(255, 255, 255, 0.04);
-  padding: 3px 8px;
-  border-radius: 6px;
-  border: 1px solid rgba(255, 255, 255, 0.08);
-}
-
-.ra-ribbon-hw-btn {
-  background: #141822;
-  border: 1px solid var(--border);
-  border-radius: 4px;
-  color: var(--text-muted);
-  font-size: 11px;
-  font-weight: 600;
-  padding: 3px 8px;
-  cursor: pointer;
-  transition: all 0.15s;
-}
-
-.ra-ribbon-hw-btn:hover {
-  background: #1e2637;
-  color: #fff;
-  border-color: var(--border-hover);
-}
-
-.ra-ribbon-hw-btn.is-active {
-  background: var(--accent);
-  border-color: var(--accent-light);
-  color: #fff;
-  box-shadow: 0 0 10px rgba(94, 114, 228, 0.4);
-}
-
-.ra-hw-spec-pill {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  background: #161c28;
-  border: 1px solid var(--border);
-  border-radius: 20px;
-  padding: 4px 10px;
-  font-size: 11px;
-  font-weight: 600;
-  color: var(--text-main);
-  cursor: pointer;
-  transition: all 0.15s;
-}
-
-.ra-hw-spec-pill:hover {
-  border-color: var(--accent);
-  background: #1c2436;
-}
-
-.ra-hw-dot {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-}
-
-.ra-hw-dot.ra-dot-high {
-  background: #4ade80;
-  box-shadow: 0 0 6px #4ade80;
-}
-
-.ra-hw-dot.ra-dot-mid {
-  background: #38bdf8;
-  box-shadow: 0 0 6px #38bdf8;
-}
-
-.ra-hw-dot.ra-dot-budget {
-  background: #facc15;
-  box-shadow: 0 0 6px #facc15;
-}
-
 .ra-badge-warning {
-  background: rgba(250, 204, 21, 0.15) !important;
-  color: #facc15 !important;
-  border: 1px solid rgba(250, 204, 21, 0.4) !important;
+  color: var(--status-yellow) !important;
 }
 
 /* =========================================================================
@@ -198,59 +110,6 @@
   display: none !important;
 }
 
-/* Node Remove Button */
-
-.ra-node-remove-btn {
-  position: absolute;
-  top: 5px;
-  right: 5px;
-  width: 17px;
-  height: 17px;
-  border-radius: 50%;
-  background: rgba(255, 255, 255, 0.08);
-  border: 1px solid rgba(255, 255, 255, 0.16);
-  color: var(--text-muted);
-  font-size: 13px;
-  line-height: 1;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  cursor: pointer;
-  opacity: 0;
-  transition: all 0.15s ease;
-  z-index: 6;
-}
-
-.ra-audio-node:hover .ra-node-remove-btn {
-  opacity: 0.85;
-}
-
-.ra-node-remove-btn:hover {
-  opacity: 1 !important;
-  background: rgba(239, 68, 68, 0.25);
-  border-color: #ef4444;
-  color: #fff;
-  transform: scale(1.1);
-}
-
-/* 5-Column Grid Layout when ANC Nodes are added */
-
-.ra-nodes-flow-container.has-anc {
-  grid-template-columns: repeat(5, 190px);
-  gap: 36px 36px;
-}
-
-@media (max-width: 1150px) {
-  .ra-nodes-flow-container.has-anc {
-    grid-template-columns: repeat(3, 190px);
-  }
-}
-
-.ra-app-window.is-compact .ra-nodes-flow-container.has-anc {
-  grid-template-columns: repeat(5, 142px);
-  gap: 12px 14px;
-}
-
 /* 2-Input Pin Architecture on ANC Filter */
 
 .ra-node-two-in .ra-pin-in-main {
@@ -258,82 +117,8 @@
 }
 
 .ra-node-two-in .ra-pin-in-anc {
-  border-color: #f59e0b;
-  box-shadow: 0 0 6px rgba(245, 158, 11, 0.6);
-}
-
-/* Default / Left Dock */
-
-.ra-node-two-in .ra-pin-in-main:not([class*="pin-dock-"]),
-.ra-node-two-in .ra-pin-in-main.ra-pin-dock-left {
-  top: 28%;
-  bottom: auto;
-  left: -6px;
-  right: auto;
-  transform: translateY(-50%);
-}
-
-.ra-node-two-in .ra-pin-in-anc:not([class*="pin-dock-"]),
-.ra-node-two-in .ra-pin-in-anc.ra-pin-dock-left {
-  top: 72%;
-  bottom: auto;
-  left: -6px;
-  right: auto;
-  transform: translateY(-50%);
-}
-
-/* Right Dock */
-
-.ra-node-two-in .ra-pin-in-main.ra-pin-dock-right {
-  top: 28%;
-  bottom: auto;
-  right: -6px;
-  left: auto;
-  transform: translateY(-50%);
-}
-
-.ra-node-two-in .ra-pin-in-anc.ra-pin-dock-right {
-  top: 72%;
-  bottom: auto;
-  right: -6px;
-  left: auto;
-  transform: translateY(-50%);
-}
-
-/* Top Dock */
-
-.ra-node-two-in .ra-pin-in-main.ra-pin-dock-top {
-  top: -6px;
-  bottom: auto;
-  left: 32%;
-  right: auto;
-  transform: translateX(-50%);
-}
-
-.ra-node-two-in .ra-pin-in-anc.ra-pin-dock-top {
-  top: -6px;
-  bottom: auto;
-  left: 68%;
-  right: auto;
-  transform: translateX(-50%);
-}
-
-/* Bottom Dock */
-
-.ra-node-two-in .ra-pin-in-main.ra-pin-dock-bottom {
-  bottom: -6px;
-  top: auto;
-  left: 32%;
-  right: auto;
-  transform: translateX(-50%);
-}
-
-.ra-node-two-in .ra-pin-in-anc.ra-pin-dock-bottom {
-  bottom: -6px;
-  top: auto;
-  left: 68%;
-  right: auto;
-  transform: translateX(-50%);
+  border-color: var(--status-amber);
+  box-shadow: token-mix('status-amber', 60%) 0px 0px 6px;
 }
 
 .ra-node-two-in .ra-pin-in-main::before {
@@ -357,7 +142,7 @@
   top: -2px;
   font-size: 8.5px;
   font-weight: 700;
-  color: #f59e0b;
+  color: var(--status-amber);
   white-space: nowrap;
   pointer-events: none;
   opacity: 0;
@@ -372,76 +157,28 @@
 /* Distinct Wire Color for ANC Ambient Reference */
 
 .ra-wire-path.ra-wire-anc {
-  stroke: #f59e0b !important;
+  stroke: var(--status-amber) !important;
   stroke-dasharray: 6 3;
-  filter: drop-shadow(0 0 4px rgba(245, 158, 11, 0.5));
-}
-
-/* ANC Dots & Badges */
-
-.ra-dot-anc-in {
-  background: #f59e0b;
-  box-shadow: 0 0 6px #f59e0b;
-}
-
-.ra-dot-anc {
-  background: #38bdf8;
-  box-shadow: 0 0 6px #38bdf8;
+  filter: drop-shadow(token-mix('status-amber', 50%) 0px 0px 4px);
 }
 
 .ra-badge-anc {
-  background: rgba(245, 158, 11, 0.15);
-  color: #f59e0b;
-  border: 1px solid rgba(245, 158, 11, 0.4);
+  background: token-mix('status-amber', 15%);
+  color: var(--status-amber);
+  border: 1px solid token-mix('status-amber', 40%);
 }
 
 .ra-badge-anc-filter {
-  background: rgba(56, 189, 248, 0.15);
-  color: #38bdf8;
-  border: 1px solid rgba(56, 189, 248, 0.4);
+  background: token-mix('accent-sky', 15%);
+  color: var(--accent-sky);
+  border: 1px solid token-mix('accent-sky', 40%);
 }
 
 /* Floating Bottom-Left Add Node Button & Drop-up Wrapper */
 
 .ra-add-node-wrapper {
   position: absolute;
-  bottom: 16px;
-  left: 16px;
   z-index: 120;
-}
-
-.ra-btn-add-node {
-  width: 44px;
-  height: 44px;
-  border-radius: 50%;
-  background: var(--bg-panel);
-  border: 1px solid var(--border);
-  color: #38bdf8;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  cursor: pointer;
-  box-shadow: 0 4px 18px rgba(0, 0, 0, 0.45);
-  transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
-  font-size: 22px;
-  font-weight: 600;
-  line-height: 1;
-}
-
-.ra-btn-add-node:hover {
-  background: #1a2233;
-  border-color: #38bdf8;
-  color: #fff;
-  transform: scale(1.08);
-  box-shadow: 0 0 16px rgba(56, 189, 248, 0.35);
-}
-
-.ra-btn-add-node.is-open {
-  background: #222d42;
-  border-color: #38bdf8;
-  color: #fff;
-  transform: rotate(45deg);
-  box-shadow: 0 0 16px rgba(56, 189, 248, 0.5);
 }
 
 /* Drop-up Menu */
@@ -451,16 +188,13 @@
   bottom: 56px;
   left: 0;
   width: 350px;
-  background: rgba(15, 19, 29, 0.97);
   backdrop-filter: blur(20px);
   border: 1px solid var(--border-hover);
-  border-radius: 12px;
-  box-shadow: 0 18px 48px rgba(0, 0, 0, 0.75), 0 0 0 1px rgba(255, 255, 255, 0.05);
+  box-shadow: rgba(0, 0, 0, 0.75) 0px 18px 48px, token-mix('text-on-accent', 5%) 0px 0px 0px 1px;
   padding: 14px;
   display: none;
   flex-direction: column;
   gap: 7px;
-  max-height: 480px;
   overflow-y: auto;
   animation: dropupSlideUp 0.18s cubic-bezier(0.16, 1, 0.3, 1);
   z-index: 130;
@@ -484,7 +218,7 @@
 .ra-dropup-title {
   font-size: 13px;
   font-weight: 700;
-  color: #fff;
+  color: var(--text-on-accent);
   letter-spacing: 0.3px;
 }
 
@@ -510,21 +244,14 @@
   justify-content: space-between;
   gap: 10px;
   padding: 8px 10px;
-  background: #141824;
   border: 1px solid var(--border);
-  border-radius: 7px;
   cursor: pointer;
   transition: all 0.15s ease;
 }
 
 .ra-dropup-item:hover:not(.ra-disabled) {
-  background: #1c2335;
+  background: var(--bg-control);
   border-color: var(--border-hover);
-}
-
-.ra-dropup-item.ra-in-canvas {
-  background: rgba(56, 189, 248, 0.05);
-  border-color: rgba(56, 189, 248, 0.25);
 }
 
 .ra-dropup-item.ra-disabled {
@@ -536,12 +263,10 @@
 .ra-dropup-item-left {
   display: flex;
   align-items: center;
-  gap: 10px;
   flex: 1;
 }
 
 .ra-dropup-icon {
-  font-size: 18px;
   line-height: 1;
 }
 
@@ -554,7 +279,7 @@
 .ra-dropup-item-name {
   font-size: 11.5px;
   font-weight: 700;
-  color: #fff;
+  color: var(--text-on-accent);
   display: flex;
   align-items: center;
   gap: 6px;
@@ -564,28 +289,26 @@
   font-size: 8.5px;
   font-weight: 800;
   padding: 1px 5px;
-  border-radius: 4px;
 }
 
 .ra-tag-anc {
-  background: rgba(245, 158, 11, 0.2);
-  color: #f59e0b;
+  background: token-mix('status-amber', 20%);
+  color: var(--status-amber);
 }
 
 .ra-tag-two-in {
-  background: rgba(56, 189, 248, 0.2);
-  color: #38bdf8;
+  background: token-mix('accent-sky', 20%);
+  color: var(--accent-sky);
 }
 
 .ra-dropup-item-desc {
   font-size: 10px;
-  color: #94a3b8;
+  color: var(--text-muted-soft);
   line-height: 1.3;
 }
 
 .ra-dropup-action-btn {
   padding: 4px 9px;
-  border-radius: 4px;
   font-size: 10.5px;
   font-weight: 700;
   cursor: pointer;
@@ -595,12 +318,30 @@
 }
 
 /* AI Denoise panel and first-start dialog */
-.ra-param-card--wide {
-  grid-column: span 2;
+
+.ra-param-label-row--spaced > .ra-param-name-wrap {
+  margin-top: 10px;
 }
 
-.ra-param-label-row--spaced {
-  margin-top: 10px;
+/* A model and its state in one line; the download button on the line below */
+.ra-denoise-model-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  margin-top: 4px;
+  font-size: 12px;
+}
+
+// The title already keeps its distance to the first model.
+.ra-param-label-row + .ra-denoise-model-row {
+  margin-top: 0;
+}
+
+.ra-denoise-model-row.has-download {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 5px;
 }
 
 .ra-param-label-row.ra-check-row,
@@ -614,6 +355,10 @@
 
 .ra-form-hint.is-warning {
   color: var(--warning);
+}
+
+.ra-denoise-failed-line {
+  display: block;
 }
 
 .ra-command {
@@ -631,12 +376,8 @@
 
 .ra-seg-opt-btn.ra-denoise-download-btn {
   flex: 0 0 auto;
+  align-self: flex-start;
   min-width: 110px;
-}
-
-.ra-btn-secondary.ra-modal-close-btn {
-  padding: 2px 8px;
-  font-size: 13px;
 }
 
 .ra-align-start {

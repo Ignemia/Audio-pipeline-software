@@ -1,0 +1,422 @@
+// Inside a node's settings: sub-tabs, two-line choices and the parts only one node has.
+.ra-subtabs {
+  grid-column: 1 / -1;
+}
+
+.ra-subtabs__row {
+  display: flex;
+  gap: 4px;
+}
+
+.ra-subtabs__tab {
+  min-width: 112px;
+  height: 34px;
+  padding: 0 20px;
+  border: 0;
+  border-radius: 14px 14px 0 0;
+  background: var(--bg-control);
+  color: var(--text-secondary);
+  font: 700 12px var(--font-ui);
+  cursor: pointer;
+}
+
+.ra-subtabs__tab[aria-selected="true"] {
+  background: var(--accent);
+  color: var(--text-on-tile);
+}
+
+.ra-subtabs__tab:focus-visible {
+  outline: 2px solid var(--accent-light);
+  outline-offset: 2px;
+}
+
+.ra-subtabs__panel {
+  --text-dim: var(--text-secondary);
+  --text-muted: var(--text-secondary);
+  box-sizing: border-box;
+  margin: 0;
+  padding: 12px;
+  align-content: start;
+  border: 2px solid var(--accent);
+  border-radius: 0 18px 18px 18px;
+  background: var(--bg-control);
+}
+
+.ra-subtabs__panel .ra-param-card {
+  background: var(--bg-chip);
+}
+
+.ra-param-card--wide, .ra-subtabs__panel > .ra-param-card:only-child {
+  grid-column: 1 / -1;
+}
+
+.ra-param-card--accent {
+  border-color: var(--accent);
+}
+
+.ra-param-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.ra-param-scale {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 4px;
+  color: var(--text-dim);
+  font-size: 9.5px;
+}
+
+.ra-two-line {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  min-width: 0;
+  height: auto;
+  padding: 9px 8px;
+  border-radius: 14px;
+  font-size: 11.5px;
+  line-height: 1.25;
+}
+
+.ra-two-line small {
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  white-space: nowrap;
+}
+
+.ra-target-vol-pills {
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.ra-target-vol-pills--grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+}
+
+.ra-hpf-curve {
+  aspect-ratio: 358 / 138;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--bg-inset);
+  overflow: hidden;
+}
+
+.ra-hpf-curve canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+// Many settings on one page
+.ra-node-dialog .ra-modal-header {
+  height: 41px;
+}
+
+// As tall as the app window allows
+.ra-node-overlay {
+  padding: 8px;
+}
+
+.ra-node-dialog {
+  max-height: 100%;
+}
+
+.ra-node-dialog .ra-modal-body {
+  gap: 16px;
+  padding: 13px 20px;
+}
+
+.ra-node-dialog .ra-modal-footer {
+  height: 42px;
+}
+
+.ra-node-preset-bar {
+  flex: none;
+  padding: 6px 6px 6px 16px;
+  border-color: transparent;
+  background: var(--bg-surface);
+}
+
+.ra-node-preset-bar .ra-preset-select {
+  height: 26px;
+  color: var(--text-on-accent);
+  font-size: 11.5px;
+}
+
+.ra-node-preset-bar .ra-preset-bar-label {
+  filter: saturate(0.55) brightness(1.15);
+}
+
+// Echo cancellation has the most to show: tighter, so that its live card stays above the tabs
+.ra-node-dialog:has(.ra-aec-diag-card) {
+  .ra-modal-body {
+    gap: 8px;
+    padding-top: 8px;
+    padding-bottom: 8px;
+  }
+
+  .ra-param-grid {
+    gap: 10px;
+  }
+
+  .ra-subtabs__panel {
+    row-gap: 8px;
+  }
+
+  .ra-aec-diag-card .ra-aec-diag-pill {
+    padding-top: 5px;
+    padding-bottom: 5px;
+  }
+}
+
+// Live cards
+.ra-gate-live-header > span:first-child {
+  margin-right: auto;
+}
+
+.ra-gate-live-header > :last-child {
+  margin-left: 8px;
+}
+
+.ra-gate-live-header--next {
+  margin-top: 10px;
+}
+
+.ra-live-value, .ra-io-meter-metrics {
+  display: inline-flex;
+  align-items: center;
+  box-sizing: border-box;
+  height: 22px;
+  padding: 0 14px;
+  border-radius: var(--radius-pill);
+  background: var(--bg-control);
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  white-space: nowrap;
+}
+
+.ra-live-value {
+  color: var(--text-primary);
+}
+
+.ra-io-meter-metrics {
+  gap: 16px;
+  margin-left: auto;
+  color: var(--text-secondary);
+}
+
+.ra-io-meter-metrics strong {
+  color: var(--text-primary);
+}
+
+.ra-live-value:has(+ .ra-live-value) {
+  padding-right: 8px;
+  border-radius: var(--radius-pill) 0 0 var(--radius-pill);
+}
+
+.ra-live-value + .ra-live-value {
+  padding-left: 8px;
+  border-radius: 0 var(--radius-pill) var(--radius-pill) 0;
+}
+
+.ra-io-meter-track, .ra-gate-live-track, .ra-normalizer-meter-lane, .ra-scream-meter-lane {
+  border-radius: var(--radius-pill);
+}
+
+.ra-aec-diag-pill, .ra-dsp-live-pill {
+  gap: 5px;
+}
+
+.ra-aec-diag-pill .ra-diag-led.ra-diag-led {
+  align-self: flex-start;
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+  font-size: 11px;
+}
+
+.ra-aec-diag-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.ra-aec-diag-actions__hint {
+  color: var(--text-dim);
+  font-size: 10px;
+}
+
+.ra-btn-echo-burst {
+  flex: none;
+}
+
+.ra-gate-live-meter-card .ra-aec-loop-warning {
+  margin-top: 8px;
+}
+
+.ra-level-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--text-secondary);
+  font-size: 10.5px;
+  white-space: nowrap;
+}
+
+.ra-level-row .ra-scream-meter-lane {
+  flex: 1;
+}
+
+.ra-level-row__track {
+  flex: 1;
+  height: 10px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-pill);
+  background: var(--bg-inset);
+  overflow: hidden;
+}
+
+.ra-level-row__fill {
+  height: 100%;
+  border-radius: var(--radius-pill);
+  background: var(--status-success);
+}
+
+.ra-level-row__value {
+  min-width: 58px;
+  font-family: var(--font-mono);
+  text-align: right;
+}
+
+// Left of its line, so that a ceiling near 0 dB stays inside the lane
+.ra-scream-ceiling-tag {
+  right: 3px;
+  transform: none;
+  white-space: nowrap;
+}
+
+// Equalizer
+.ra-eq-preset-bar .ra-preset-select, .ra-eq-preset-bar__select {
+  height: 26px;
+}
+
+.ra-node-dialog .ra-form-select {
+  font-weight: 400;
+}
+
+.ra-text-warn {
+  color: var(--status-warning);
+}
+
+// A message of one line is still as high as its round sign, with some air above it
+.ra-node-dialog .ra-param-card > .ra-aec-loop-warning {
+  box-sizing: border-box;
+  min-height: 60px;
+  margin-top: 4px;
+}
+
+// The name alone needs less room above its control than a name with a value below the control
+.ra-node-dialog .ra-param-card:not(:has(.ra-param-val)) {
+  > .ra-param-label-row > .ra-param-name-wrap {
+    margin-bottom: 4px;
+  }
+
+  > .ra-seg-options {
+    margin-top: 0;
+  }
+}
+
+// Noise Gate, Basic: few choices, with more room
+// The small window keeps the choices close under their name
+.ra-seg-options--roomy:not(.is-compact *) {
+  padding-top: 4px;
+}
+
+.ra-seg-options--roomy {
+  gap: 10px;
+
+  .ra-two-line {
+    padding: 10px;
+    font-size: 12px;
+  }
+}
+
+// Boxes too narrow for device and curve names: these lists are as wide as they need, at least as the box.
+.ra-aec-ref-select::picker(select), .ra-eq-curve-select::picker(select) {
+  width: max-content;
+}
+
+// In Advanced the box is in the right column: its list hangs on the right edge.
+.ra-param-card:not(.ra-param-card--wide) > .ra-aec-ref-select::picker(select) {
+  position-area: block-end span-inline-start;
+}
+
+// The second line of a choice in the button's own letters
+.ra-seg-options--detect .ra-two-line small, .ra-lim-reaction-btn.ra-two-line small {
+  font-family: var(--font-ui);
+  font-size: 10px;
+}
+
+.ra-seg-options--detect .ra-two-line {
+  padding: 8px;
+  font-size: 11px;
+}
+
+// Yell clamp and microphone spacing: a small note under the control
+.ra-form-hint.ra-param-note {
+  margin-top: 4px;
+  line-height: 1.2;
+  color: var(--text-dim);
+  font-size: 9.5px;
+}
+
+// ANC filter: no badge has an edge
+.ra-anc-flow-badge {
+  border: 0;
+}
+
+// Small window and sub-tabs: a live card is a card of the panel, not darker than it
+.ra-subtabs__panel :is(.ra-io-live-meter-card, .ra-aec-diag-card, .ra-gate-live-meter-card, .ra-vocal-normalizer-card,
+  .ra-scream-guard-card, .ra-dsp-live-card, .ra-anc-diagram-card) {
+  background: var(--bg-chip);
+}
+
+.ra-subtabs__panel :is(.ra-aec-diag-pill, .ra-dsp-live-pill, .ra-live-value, .ra-io-meter-metrics) {
+  background: token-mix('text-primary', 8%, 'bg-chip');
+}
+
+// Display switches of the equalizer
+.has-spectrum-switch .ra-mode-switch-wrap {
+  border-radius: 6px;
+}
+
+.has-spectrum-switch .ra-mode-switch-btn {
+  border-radius: 4px;
+}
+
+// Record and Review: the pointer whitens the text, without an edge
+.ra-node-dialog .ra-modal-header .ra-live-pill-btn:hover:not(.is-recording) {
+  border-color: transparent;
+  color: var(--text-on-accent);
+}
+
+// Noise Gate detection: the sidechain's three sliders in one row
+.ra-gate-sidechain-row {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: 1.25fr 1fr 1fr;
+  gap: 14px;
+}
+
+// A checkbox stays on the line of its text
+.ra-param-card > .ra-param-label-row.ra-check-row {
+  display: flex;
+}
