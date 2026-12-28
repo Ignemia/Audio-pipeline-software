@@ -74,7 +74,7 @@ A filled monitor button means the node is heard in the monitor. `LOCKED` or a fa
 | A node | Open settings, Turn off / Turn on, Add to monitor / Remove from monitor, Disconnect, Remove |
 | Empty canvas | Add node, Auto-Arrange, Reset Wires |
 
-- Mic Input and Virtual Output cannot be removed. Nodes locked by the test environment have no menu. **Disconnect** is missing when a node has no wires.
+- Mic Input and Virtual Output cannot be removed. Locked nodes have no menu. **Disconnect** is missing when a node has no wires.
 - **Turn off** / **Turn on** is saved like the switch in the dialog and sets the application preset to Custom.
 - The menu closes on Escape, Tab, a click elsewhere, scrolling and a change of view. The arrow keys move through it.
 - It replaces the × button on the cards. `constants/contextMenu.ts` decides the entries, `workstation/contextMenu.ts` runs them and `ContextMenu.vue` only draws them, so the final design can replace it alone.
@@ -323,6 +323,7 @@ The workstation supports dual-microphone acoustic cancellation for high-noise en
   - Input 2 (`pin-in-anc`): Room noise reference stream.
   - Output (`pin-out`): Real-time acoustic phase subtraction clean vocal stream.
 - **Dependency Guard**: `ANC Filter` cannot be added to the canvas unless `ANC Mic Input` is active.
+- **Locked until M17**: neither node is implemented yet, so neither can be added, wired or monitored.
 - **Visual Cable Identity**: The ANC reference cable is rendered in `--status-amber` with animated dashed line styling.
 
 ---
@@ -331,7 +332,7 @@ The workstation supports dual-microphone acoustic cancellation for high-noise en
 
 A circular floating `+` button in the bottom-left canvas corner opens the add node menu (`constants/addNodeMenu.ts`):
 - **Audio Processing Nodes**: Categorized list of all available filters with active badges and one-click add/remove toggles.
-- **Not available**: nodes that cannot be added now, with the reason. The ANC Filter needs the ANC Mic Input; nodes locked by the test environment are here too.
+- **Not available**: nodes that cannot be added now, with the reason. Filters that are not implemented yet (ANC Mic Input, ANC Filter) show **Locked** here, with or without `--test-env`.
 - **Canvas & Graph Tools**:
   - **`📐 Auto-Arrange`**: Automatically aligns nodes into clean, logical signal tiers with standardized spacing.
   - **`🔄 Reset Wires`**: Restores optimal default DAG patch cables with zero spaghetti crossing.
@@ -477,7 +478,7 @@ Node ids used on the canvas (`input`, `aec`, `gate`, `denoise`, `hpf`, `comp`, `
 
 **Write path, latency & failure semantics**: no mutating call is applied on the HTTP thread. `PUT /api/nodes/<id>` (including non-persisting `"preview": true` slider drags), `POST /api/graph/edges`, `POST /api/audition`, `POST /api/nodes/gate/calibrate` and the node/global propagation of `PUT /api/global` are queued to the DSP worker through `INodeCommandExecutor` and applied between audio blocks, so a response returns only after the live pipeline accepted the change (submitter bound `0.25 s` by default, `2.0 s` per step while settings hydrate). A stopped engine runs the same commands inline, so GUI behaviour is identical before `Start`. A rejected parameter batch rolls the node back by value and answers HTTP `400`; an executor timeout answers HTTP `500`. `PUT /api/settings` and `POST /api/settings/reset` persist the document *first* and then hydrate, so an HTTP `500` there means "document saved, runtime not applied" (`hydration.nodes_applied = false` plus `hydration.warnings`) and the client should retry rather than discard its state. `POST /api/settings/import` takes the **stricter** order (§9.1): `hydrate_runtime()` first, `replace_document()` only if the worker accepted — so an HTTP `500` from an import means nothing was written to disk and the store revision is unchanged, and the response still carries the per-field report for the user to read. When a change gets no answer at all, the page says "The app does not answer. Your change was not saved." and a changed wire goes back; for a preview (a slider drag, Cancel) it says only "The app does not answer.".
 
-**Implemented-only environment (Settings Schema V9)**: `environment.implemented_only`, `environment.implemented_nodes` and `environment.locked_nodes` from `GET /api/state` drive the canvas locks (`applyEnvironmentState()` / `isNodeLocked()`). Under `--test-env` / `--implemented-only` the default chain is `input -> gate -> aec -> hpf -> speech_gate -> eq -> limiter -> comp -> output` (`eq` joined in M14; older V3 documents are migrated onto the V4 chain only when their saved graph still matches the untouched V3 test-env topology).
+**Locked nodes (Settings Schema V9)**: `environment.locked_nodes` from `GET /api/state` drives the canvas locks in every mode (`applyEnvironmentState()` / `isNodeLocked()`); `environment.implemented_only` is true only in the test environment. Under `--test-env` / `--implemented-only` the default chain is `input -> gate -> aec -> hpf -> speech_gate -> eq -> limiter -> comp -> output` (`eq` joined in M14; older V3 documents are migrated onto the V4 chain only when their saved graph still matches the untouched V3 test-env topology).
 
 **Guard**: `tests/test_api/test_gui_contract.py` scans `frontend/webapp/src` TS and Vue files for `/api/...` string literals and fails if any is not served by the backend routes. After editing the webapp, run `npm run check:standards`, `npm run typecheck` and `npm run build` in `frontend/`.
 

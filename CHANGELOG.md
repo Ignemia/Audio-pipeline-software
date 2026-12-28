@@ -11,6 +11,12 @@ once Phase 3 is fully implemented.
 
 # Unreleased
 
+## Filters that are not built yet
+
+- **ANC Mic Input** and **ANC Filter** are locked without `--test-env` too: they do nothing to the sound, so they can no
+  longer be added, wired or monitored. A saved or imported setup that used them keeps the rest of its chain and their
+  stored values.
+
 ## Setup and settings folder
 
 - `setup.ps1` / `setup.sh` also download the AI Denoise models, about 31 MB with the speech model, so a fresh checkout is
