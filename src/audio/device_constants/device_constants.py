@@ -2,14 +2,11 @@
 
 from typing import ClassVar
 
-from src.audio.enums import HostApiType
-
 
 class DeviceConstants:
     """Encapsulated probing rates, channel limits, and host API priority constants."""
 
     PROBE_RATES_HZ: ClassVar[tuple[int, ...]] = (48000, 44100, 16000)
-    PREFERRED_HOST_API: str = HostApiType.WASAPI.value
     PROBE_CHANNELS: int = 1
     DEFAULT_SAMPLE_RATE_FALLBACK: int = 48000
     INVALID_DEVICE_INDEX: int = -1

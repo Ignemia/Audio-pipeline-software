@@ -17,7 +17,6 @@ class MasterOutputConstants:
     CALLBACK_SCRATCH_FRAMES: int = 8192
     OUT_SCRATCH_MARGIN: int = 64
     PUSH_CHUNK_FRAMES: int = 256
-    WASAPI_HOST_TOKEN: str = "WASAPI"
     LATENCY_HINT: str = "low"
     STATE_NONE: str = "none"
     STATE_STREAMING: str = "streaming"

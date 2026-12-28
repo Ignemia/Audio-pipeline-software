@@ -6,6 +6,8 @@ from typing import Any
 import numpy as np
 
 from src.audio.audio_engine_constants import AudioEngineConstants
+from src.audio.device_json_keys import DeviceJsonKeys
+from src.audio.enums import HostApiType
 from src.audio.i_audio_stream_factory import IAudioStreamFactory
 from src.audio.i_managed_audio_stream import IManagedAudioStream
 from src.audio.master_output_constants import MasterOutputConstants
@@ -54,7 +56,11 @@ class SoundDeviceStreamFactory(IAudioStreamFactory):
             if target_idx is None:
                 return AudioEngineConstants.CHANNEL_COUNT
             dev_info = sd_mod.query_devices(target_idx)
-            return int(dev_info.get("max_input_channels", AudioEngineConstants.CHANNEL_COUNT))
+            return int(
+                dev_info.get(
+                    DeviceJsonKeys.MAX_INPUT_CHANNELS, AudioEngineConstants.CHANNEL_COUNT
+                )
+            )
         except Exception:
             return AudioEngineConstants.CHANNEL_COUNT
         finally:
@@ -136,8 +142,9 @@ class SoundDeviceStreamFactory(IAudioStreamFactory):
         """Return WasapiSettings(auto_convert=True) for WASAPI devices so shared mode resamples."""
         try:
             info = sd_mod.query_devices(device_index)
-            host = sd_mod.query_hostapis(int(info.get("hostapi", 0)))
-            if MasterOutputConstants.WASAPI_HOST_TOKEN not in str(host.get("name", "")):
+            host = sd_mod.query_hostapis(int(info.get(DeviceJsonKeys.HOST_API_RAW, 0)))
+            host_name = str(host.get(DeviceJsonKeys.NAME, ""))
+            if HostApiType.s_FromName(host_name) != HostApiType.WASAPI:
                 return None
             return sd_mod.WasapiSettings(auto_convert=True)
         except Exception:

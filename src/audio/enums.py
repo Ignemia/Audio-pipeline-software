@@ -21,6 +21,20 @@ class HostApiType(Enum):
     MME = "MME"
     OTHER = "Other"
 
+    @staticmethod
+    def s_FromName(raw_name: str) -> "HostApiType":
+        """Map a raw PortAudio host API name to its member, OTHER when unknown."""
+        try:
+            lowered = raw_name.lower()
+            for member in HostApiType:
+                if member.value.lower() == lowered:
+                    return member
+            return HostApiType.OTHER
+        except Exception:
+            return HostApiType.OTHER
+        finally:
+            pass
+
 
 class RecorderStatus(Enum):
     """Lifecycle states of DualTrackRecorderService."""

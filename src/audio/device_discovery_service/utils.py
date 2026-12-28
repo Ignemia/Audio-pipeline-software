@@ -4,20 +4,6 @@ from src.audio.device_json_keys import DeviceJsonKeys
 from src.audio.enums import AudioDeviceDirection, HostApiType
 
 
-def Audio_Normalize_Host_Api(raw_name: str) -> HostApiType:
-    """Map raw PortAudio host API string to HostApiType enum."""
-    try:
-        lowered = raw_name.lower()
-        for member in HostApiType:
-            if member.value.lower() == lowered:
-                return member
-        return HostApiType.OTHER
-    except Exception:
-        return HostApiType.OTHER
-    finally:
-        pass
-
-
 def Audio_Select_Preferred_Host_Api_Index(
     host_apis: list[dict[str, object]],
     preferred_api: HostApiType,

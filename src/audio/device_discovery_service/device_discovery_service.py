@@ -4,7 +4,6 @@ from src.audio.audio_device_info import AudioDeviceInfo
 from src.audio.device_constants import DeviceConstants
 from src.audio.device_discovery_service.utils import (
     Audio_Classify_Direction,
-    Audio_Normalize_Host_Api,
     Audio_Select_Preferred_Host_Api_Index,
 )
 from src.audio.device_json_keys import DeviceJsonKeys
@@ -127,7 +126,7 @@ class DeviceDiscoveryService:
                     if 0 <= raw_api_idx < len(host_apis)
                     else HostApiType.OTHER.value
                 )
-                host_enum = Audio_Normalize_Host_Api(api_name)
+                host_enum = HostApiType.s_FromName(api_name)
                 direction = Audio_Classify_Direction(max_in, max_out)
                 default_sr = int(
                     float(
