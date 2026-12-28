@@ -93,16 +93,23 @@ class PeakLimiterNode(AudioNode, ILatencyReportingNode):
         finally:
             pass
 
-    def __m_apply_reaction_mode_defaults(self, mode: LimiterReactionMode) -> bool:
-        """Apply the timing triple of the mode to SafetyLimiter and parameter store."""
+    def __m_switch_reaction_mode(self, mode: LimiterReactionMode) -> bool:
+        """Set the times of another mode; the mode is shown only if all of them were taken."""
         try:
+            if mode == self.__m_reaction_mode:
+                return True
             timing = LimiterConstants.TIMINGS[mode]
-            self.__m_safety_limiter.m_set_release_ms(timing.m_release_ms)
-            self.__m_safety_limiter.m_set_lookahead_ms(timing.m_lookahead_ms)
-            self.__m_safety_limiter.m_set_hold_ms(timing.m_hold_ms)
+            results = [
+                self.__m_safety_limiter.m_set_release_ms(timing.m_release_ms),
+                self.__m_safety_limiter.m_set_lookahead_ms(timing.m_lookahead_ms),
+                self.__m_safety_limiter.m_set_hold_ms(timing.m_hold_ms),
+            ]
+            if any(result.m_is_err() for result in results):
+                return False
             self.m_parameters[LimiterParamKeys.RELEASE] = timing.m_release_ms
             self.m_parameters[LimiterParamKeys.LOOKAHEAD] = timing.m_lookahead_ms
             self.m_parameters[LimiterParamKeys.HOLD_MS] = timing.m_hold_ms
+            self.__m_reaction_mode = mode
             return True
         except Exception:
             return False
@@ -168,15 +175,16 @@ class PeakLimiterNode(AudioNode, ILatencyReportingNode):
             if validation.m_is_err():
                 return validation
             forwarded = params
-            if parsed_mode != self.__m_reaction_mode:
-                if self.__m_is_timing_echo(params):
-                    forwarded = {
-                        key: value
-                        for key, value in params.items()
-                        if key not in LimiterParamKeys.TIMING_KEYS
-                    }
-                self.__m_apply_reaction_mode_defaults(parsed_mode)
-                self.__m_reaction_mode = parsed_mode
+            if parsed_mode != self.__m_reaction_mode and self.__m_is_timing_echo(params):
+                forwarded = {
+                    key: value
+                    for key, value in params.items()
+                    if key not in LimiterParamKeys.TIMING_KEYS
+                }
+            if not self.__m_switch_reaction_mode(parsed_mode):
+                return ServiceResult.s_Err(
+                    LimiterConstants.MSG_REACTION_MODE_NOT_SET, code=StatusCode.ERROR, data=False
+                )
             return super().m_apply_parameter_batch(forwarded, enabled=enabled, mode=mode)
         except Exception as exc:
             return ServiceResult.s_Err(
@@ -228,9 +236,12 @@ class PeakLimiterNode(AudioNode, ILatencyReportingNode):
 
             if param_name == LimiterParamKeys.REACTION_MODE:
                 parsed_mode = cast(LimiterReactionMode, parsed.m_get_data())
-                if parsed_mode != self.__m_reaction_mode:
-                    self.__m_apply_reaction_mode_defaults(parsed_mode)
-                    self.__m_reaction_mode = parsed_mode
+                if not self.__m_switch_reaction_mode(parsed_mode):
+                    return ServiceResult.s_Err(
+                        LimiterConstants.MSG_REACTION_MODE_NOT_SET,
+                        code=StatusCode.ERROR,
+                        data=False,
+                    )
                 return super().m_set_parameter(param_name, parsed_mode.value)
 
             return super().m_set_parameter(param_name, value)

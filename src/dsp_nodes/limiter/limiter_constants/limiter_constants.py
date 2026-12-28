@@ -54,4 +54,5 @@ class LimiterConstants:
     INITIAL_SCRATCH_CAPACITY: int = DspBaseConstants.MAX_BLOCK_SAMPLES
 
     MSG_INVALID_REACTION_MODE: str = "reactionMode must be 'fast' or 'smooth'"
+    MSG_REACTION_MODE_NOT_SET: str = "The limiter did not take the reaction mode times"
 

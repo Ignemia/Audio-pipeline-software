@@ -5,12 +5,12 @@ from collections.abc import Callable
 import numpy as np
 import pytest
 
-from src.dsp_core import AudioNode, NodeConfigMode
+from src.dsp_core import AudioNode, NodeConfigMode, ServiceResult
 from src.dsp_math import BiquadSosCascade, DspUnitConverter, ParameterSmoother
 from src.dsp_nodes.compressor import CompressorNode, CompressorSidechainFilter
 from src.dsp_nodes.eq import EqDesigner, EqFilterBank
 from src.dsp_nodes.eq.eq_parameter_config import EqParameterConfig
-from src.dsp_nodes.limiter import PeakLimiterNode
+from src.dsp_nodes.limiter import LimiterParamKeys, LimiterReactionMode, PeakLimiterNode
 from src.dsp_nodes.mic_input import MicInputNode
 from src.dsp_nodes.virtual_output import VirtualOutputNode
 from src.dsp_output_controls import CeilingCap, GainStage, SafetyLimiter
@@ -89,6 +89,31 @@ class TestNodeHelperFailures:
             assert bank.m_can_take(design) is True
             with pytest.raises(RuntimeError):
                 bank.m_apply(design)
+        except Exception:
+            raise
+        finally:
+            pass
+
+    @pytest.mark.parametrize("batch", [False, True])
+    def test_reaction_mode_is_not_shown_without_its_times(
+        self, monkeypatch: pytest.MonkeyPatch, batch: bool
+    ) -> None:
+        """A refused time leaves the old mode in place and is reported."""
+        try:
+            node = PeakLimiterNode()
+            monkeypatch.setattr(
+                SafetyLimiter,
+                "m_set_release_ms",
+                lambda *_args: ServiceResult.s_Err("refused"),
+            )
+            key, value = LimiterParamKeys.REACTION_MODE, LimiterReactionMode.SMOOTH.value
+            done = (
+                node.m_apply_parameter_batch({key: value})
+                if batch
+                else node.m_set_parameter(key, value)
+            )
+            assert done.m_is_err()
+            assert node.m_get_all_parameters()[key] == LimiterReactionMode.FAST.value
         except Exception:
             raise
         finally:
