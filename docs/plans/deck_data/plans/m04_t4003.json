@@ -2136,9 +2136,9 @@
     },
     {
       "id": "T-4003-39",
-      "file": "tests/test_diagnostics/test_runtime_event_categorizer.py",
-      "name": "test_categories_by_path_prefix",
-      "verifies": "API path to category table and the unlogged polling GETs.",
+      "file": "tests/test_api/test_api_route_log_fields.py",
+      "name": "test_presets_and_profiles_are_settings",
+      "verifies": "Log category and polled flag given where each route is registered.",
       "threshold": "",
       "status": "written"
     },

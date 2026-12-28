@@ -1,1 +1,1 @@
-{"class_id":400,"class_name":"FilterKind","file":"src/dsp_math/enums.py","methods":{}}
+{"class_id":400,"class_name":"ClockDriftConstants","file":"src/dsp_math/clock_drift_constants/clock_drift_constants.py","methods":{}}
