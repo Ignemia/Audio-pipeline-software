@@ -45,7 +45,9 @@ class ApiRouteConstants:
     ROUTE_EQ_PRESETS: str = "/api/eq/presets"
     ROUTE_EQ_PRESET_ITEM: str = "/api/eq/presets/<preset_id>"
     PARAM_PRESET_ID: str = "preset_id"
-    MSG_PAYLOAD_TOO_LARGE: str = "JSON payload exceeds maximum 1 MiB limit"
+    MSG_PAYLOAD_TOO_LARGE: str = (
+        f"JSON payload exceeds maximum {MAX_BODY_BYTES // 1_048_576} MiB limit"
+    )
     MSG_JSON_OBJECT_REQUIRED: str = "JSON body root must be an object"
     MSG_MALFORMED_JSON: str = "Malformed JSON request payload"
     MSG_NON_FINITE_JSON: str = "JSON payload cannot contain NaN or Infinity"

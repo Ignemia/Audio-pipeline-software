@@ -14,7 +14,7 @@ class DebugRouteConstants:
     MARK_MAX_CHARS: int = 500
     DEFAULT_CAPTURE_SECONDS: float = 5.0
     MSG_STATUS: str = "Debug probe status"
-    MSG_MARK_REQUIRED: str = "note is required (1-500 characters)"
+    MSG_MARK_REQUIRED: str = f"note is required (1-{MARK_MAX_CHARS} characters)"
     MSG_TAPS_REQUIRED: str = "taps must be a list of node ids (plus optional 'raw')"
     MSG_SECONDS_NUMBER: str = "seconds must be a number"
     MSG_CAPTURE_ARMED: str = "Capture armed; poll GET /api/debug/samples/<capture_id>"

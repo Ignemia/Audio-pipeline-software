@@ -28,6 +28,8 @@ class VadHookConstants:
     MSG_STATUS: str = "VAD hook status"
     MSG_TEST_SENT: str = "Test edge broadcast"
     MSG_ACTIVE_BOOL: str = "active must be a boolean"
-    MSG_HOLD_RANGE: str = "hold_ms must be an integer from 0 to 5000"
+    MSG_HOLD_RANGE: str = (
+        f"hold_ms must be an integer from {TEST_HOLD_MIN_MS} to {TEST_HOLD_MAX_MS}"
+    )
     MSG_CAPACITY: str = "VAD hook client limit reached"
     MSG_UNAVAILABLE: str = "VAD hook unavailable"

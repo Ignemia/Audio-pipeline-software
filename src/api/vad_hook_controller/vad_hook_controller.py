@@ -50,7 +50,7 @@ class VadHookController(BaseApiController):
     def m_post_test(
         self, _params: dict[str, str], payload: dict[str, object]
     ) -> ServiceResult[dict[str, object]]:
-        """Broadcast a synthetic edge (active bool, hold_ms 0..5000, default 500, 0 = keep held)."""
+        """Broadcast a synthetic edge (active, hold_ms in TEST_HOLD_* limits, 0 = keep held)."""
         try:
             active = payload.get(K.KEY_ACTIVE)
             if not isinstance(active, bool):
