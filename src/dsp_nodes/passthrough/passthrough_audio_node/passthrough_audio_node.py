@@ -23,7 +23,6 @@ class PassthroughAudioNode(AudioNode):
         node_id: str,
         name: str,
         sample_rate: int = DspBaseConstants.DEFAULT_SAMPLE_RATE,
-        default_gain_db: float = DspConstants.ZERO,
         implementation_status: NodeImplementationStatus = NodeImplementationStatus.PASSTHROUGH_STUB,
     ) -> None:
         """Initialize passthrough placeholder node with optional gain and output cap."""
@@ -59,7 +58,7 @@ class PassthroughAudioNode(AudioNode):
                 if node_id == NodeIds.OUTPUT
                 else PassthroughConstants.PARAM_GAIN_DB
             )
-            gain_res = self.m_set_parameter(gain_key, default_gain_db)
+            gain_res = self.m_set_parameter(gain_key, DspConstants.ZERO)
             if gain_res.m_is_err():
                 raise ValueError(gain_res.m_get_message())
             if self.__m_cap_enabled:
