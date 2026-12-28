@@ -266,6 +266,12 @@ button:focus-visible, select:focus-visible, input:focus-visible {
   outline-offset: 2px;
 }
 
+// A control that cannot be used. The buttons of the add-node menu fade with their row.
+button:disabled:not(.ra-dropup-action-btn), select:disabled {
+  opacity: var(--opacity-disabled);
+  cursor: default;
+}
+
 // Cards
 .ra-param-card, .ra-io-live-meter-card, .ra-aec-diag-card, .ra-gate-live-meter-card, .ra-vocal-normalizer-card,
 .ra-scream-guard-card, .ra-dsp-live-card, .ra-overarching-preset-card, .ra-anc-diagram-card {
