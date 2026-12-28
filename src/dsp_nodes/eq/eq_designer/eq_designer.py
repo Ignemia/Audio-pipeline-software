@@ -62,7 +62,9 @@ class EqDesigner:
                     manual = np.asarray(settings.m_slope_manual, dtype=bool)
                     positions, used = EqBandLayout.s_HandlePositions(frequencies, kept, manual)
                 sos = EqDesigner.c_Sections(positions, used, fit_hz, goal, weights, sample_rate)
-                sos = EqRemovalDesigner.s_Append(sos, frequencies[kept], removed, sample_rate)
+                sos = EqRemovalDesigner.s_AppendOrSilence(
+                    sos, frequencies[kept], removed, sample_rate
+                )
             if not np.all(np.isfinite(sos)):
                 return ServiceResult.s_Err(
                     "EQ design produced non-finite coefficients", StatusCode.ERROR
