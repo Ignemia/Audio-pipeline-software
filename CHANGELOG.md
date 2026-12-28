@@ -112,6 +112,7 @@ Findings and priorities: `docs/reviews/full_tree_review/` (branch `review/full-t
   Messages no longer block the buttons below them.
 - **Compare** is a tab of the app. A dialog you opened stays open behind it with its changes. The old `review.html` address
   forwards to it. While a recording plays, the live monitor in the browser pauses.
+- In **Compare** the key that switches between A and B is now **T**, no longer **Tab**.
 - Window sizes, simulated PCs and the preset and mode labels appear only with `--test-env`.
 - **Basic** and **Advanced** in a node's settings are now tabs below the title.
 - A node's settings are grouped in smaller tabs, such as Detection and Timing. In a small window the live values are a tab too,
