@@ -264,13 +264,13 @@ The dynamic range compressor controls vocal consistency using a **Log-Domain Fee
 2. **Dual Level Detection (`CompressorLevelDetector`)**:
    - **Downward path**: Causal `lfilter` exponential RMS ($\tau_{\text{rms}} = 10\text{ ms}$) or Peak ($20\log_{10}\max(|x_{\text{sc}}|, \varepsilon)$) yielding $x_{G,\text{down}}[n]$.
    - **Upward path (Basic Mode only)**: Independent slow RMS ($\tau_{\text{rms,up}} = 28\text{ ms}$) yielding $L_{\text{rms,up}}[n]$, strictly eliminating the zero-crossing AM distortion inherent to instantaneous $|x[n]|$.
-3. **Downward $C^1$ Quadratic Soft-Knee Gain Computer (`SoftKneeGainComputer`)**:
+3. **Downward $C^1$ Quadratic Soft-Knee Gain Computer (`SoftKneeCurve`, `src/dsp_math`)**:
    $$y_G(x_G) = \begin{cases}
    x_G, & 2(x_G - T) < -W \\
    x_G + \dfrac{\left(\frac{1}{R} - 1\right)\left(x_G - T + \frac{W}{2}\right)^2}{2W}, & 2|x_G - T| \le W \\
    T + \dfrac{x_G - T}{R}, & 2(x_G - T) > W
    \end{cases}$$
-   with non-negative demand $x_L[n] = \max(0.0, \, x_G[n] - y_G(x_G[n]))$ and explicit $W = 0$ hard-knee / $R = 1$ bypass guards. Both gain computers write into the caller's output and take an optional caller-owned `scratch` (input dtype) and boolean `mask`; `CompressorNode` passes preallocated `m_gc_tmp_buf` / `m_gc_mask`, so the per-block path allocates nothing. Results are bit-identical to the former `np.where` form (`tests/test_dsp/test_soft_knee_scratch.py`).
+   with non-negative demand $x_L[n] = \max(0.0, \, x_G[n] - y_G(x_G[n]))$ and explicit $W = 0$ hard-knee / $R = 1$ bypass guards. Both the knee curve and the upward booster (`SoftKneeGainComputer`) write into the caller's output and take an optional caller-owned `scratch` (input dtype) and boolean `mask`; `CompressorNode` passes preallocated `m_gc_tmp_buf` / `m_gc_mask`, so the per-block path allocates nothing. Results are bit-identical to the former `np.where` form (`tests/test_dsp/test_soft_knee_scratch.py`).
 4. **Noise-Safe Three-Zone Upward Compression (`SoftKneeGainComputer`, Basic Mode)**:
    Acts *below* $T_{\text{up}}$ (e.g. `-24 dBFS`) in Basic Mode (turned off `0.0 dB` in Advanced Mode):
    - $G_{\text{up,raw}}(L_{\text{rms}}) = \min\!\left(G_{\text{up,max}}, \; \left(1 - \frac{1}{R_{\text{up}}}\right)\max(0, \, T_{\text{up}} - L_{\text{rms}})\right)$ for $L_{\text{rms}} < T_{\text{up}}$,
@@ -286,7 +286,7 @@ The dynamic range compressor controls vocal consistency using a **Log-Domain Fee
    - `targetVol` ($tv \in [-12, +12]\text{ dB}$) offsets `-18 dBFS` nominal auto-makeup: $G_{\text{makeup}} = \operatorname{clamp}(0.75\cdot \text{GR}_{\text{down}}(-18.0) + 1.5 + tv, \, 0, \, 18)$.
 7. **Gain Application & ITU-R BS.1770-4 K-Weighted Metering (`KWeightingLoudnessMeter`)**:
    $$G_{\text{total,dB}}[n] = -y_L[n] + G_{\text{up,smooth}}[n] + G_{\text{makeup}}[n], \qquad y[n] = x_{\text{del}}[n] \cdot 10^{G_{\text{total,dB}}[n]/20}$$
-   Streams `momentary_lufs` ($L_K$ over a `400 ms` K-weighted energy window), `gain_reduction_db` ($\le 0$), `whisper_boost_db` ($\ge 0$), and live transfer curve points.
+   Streams `momentary_lufs` ($L_K$ over a `400 ms` K-weighted energy window), `gain_reduction_db` ($\le 0$) and `whisper_boost_db` ($\ge 0$).
 
 ### 6.2 As-Built Reset, Mode Resolution & Upward-Detector Continuity (M12 Task 12-002B)
 

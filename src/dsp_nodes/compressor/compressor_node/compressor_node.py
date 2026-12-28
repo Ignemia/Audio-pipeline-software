@@ -23,6 +23,7 @@ from src.dsp_math import (
     LevelMeter,
     ParameterSmoother,
     ParametricCrossfader,
+    SoftKneeCurve,
 )
 from src.dsp_nodes.compressor.compressor_ballistics_smoother import CompressorBallisticsSmoother
 from src.dsp_nodes.compressor.compressor_constants import CompressorConstants
@@ -152,15 +153,6 @@ class CompressorNode(AudioNode, ILatencyReportingNode):
             return DspUnitConverter.s_MsToSamples(self.__m_cfg.m_lookahead_ms, self.m_sample_rate)
         except Exception:
             return 0
-        finally:
-            pass
-
-    def m_get_transfer_curve(self) -> list[list[float]]:
-        """Return static [input_dbfs, output_dbfs] transfer curve for active mode."""
-        try:
-            return SoftKneeGainComputer.s_SampleTransferCurve(self.__m_resolve_active_profile())
-        except Exception:
-            return []
         finally:
             pass
 
@@ -396,7 +388,7 @@ class CompressorNode(AudioNode, ILatencyReportingNode):
                 bank.m_sc_buf, bank.m_down_db_buf, block_length
             ) != block_length:
                 raise RuntimeError("level detector failed")
-            SoftKneeGainComputer.s_ComputeDownwardGrInto(
+            SoftKneeCurve.s_ReductionInto(
                 bank.m_down_db_buf, bank.m_gr_target_buf, block_length,
                 profile.m_thresh_db, profile.m_ratio, profile.m_knee_db,
                 bank.m_gc_tmp_buf, bank.m_gc_mask,

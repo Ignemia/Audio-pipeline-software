@@ -61,6 +61,7 @@ from src.dsp_math.scratch_buffer_set import ScratchBufferSet
 from src.dsp_math.silence_sleep_controller import SilenceSleepController
 from src.dsp_math.sliding_window_min import SlidingWindowMin
 from src.dsp_math.smoothed_high_pass_cascade import SmoothedHighPassCascade
+from src.dsp_math.soft_knee_curve import SoftKneeCurve
 from src.dsp_math.sos_response_evaluator import SosResponseEvaluator
 from src.dsp_math.spsc_ring_buffer import SpscRingBuffer
 from src.dsp_math.stft_frame_processor import StftFrameProcessor
@@ -125,6 +126,7 @@ __all__ = [
     "SleepState",
     "SosResponseEvaluator",
     "EqSectionDesigner",
+    "SoftKneeCurve",
     "CurveKnots",
     "ICurveInterpolator",
     "CurveInterpolatorFactory",

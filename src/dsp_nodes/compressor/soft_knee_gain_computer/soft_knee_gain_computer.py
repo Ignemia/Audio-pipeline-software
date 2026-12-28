@@ -1,67 +1,15 @@
-"""C1 quadratic soft-knee downward GR, 3-zone upward lift, and transfer curve sampler."""
+"""3-zone upward lift below the threshold."""
 
 import math
 
 import numpy as np
 
-from src.dsp_core import DspBaseConstants
 from src.dsp_math import DspConstants
 from src.dsp_nodes.compressor.compressor_constants import CompressorConstants
-from src.dsp_nodes.compressor.effective_compressor_profile import EffectiveCompressorProfile
 
 
 class SoftKneeGainComputer:
-    """Stateless vectorized C1 soft-knee downward gain computer & 3-zone upward booster."""
-
-    @staticmethod
-    def s_ComputeDownwardGrInto(
-        x_db: np.ndarray,
-        out_gr: np.ndarray,
-        block_length: int,
-        thresh_db: float,
-        ratio: float,
-        knee_db: float,
-        scratch: np.ndarray,
-        mask: np.ndarray,
-    ) -> int:
-        """Compute downward GR demand x_L[n] >= 0 into out_gr[:block_length] without allocating.
-
-        out_gr must not alias x_db. out_gr and scratch have the dtype of x_db and mask is
-        bool; all need >= block_length samples.
-        """
-        try:
-            if block_length <= 0:
-                return 0
-            if ratio <= DspConstants.UNITY:
-                out_gr[:block_length].fill(DspConstants.ZERO)
-                return block_length
-            inv_slope = DspConstants.UNITY - (DspConstants.UNITY / float(ratio))
-            work, tmp, selected = out_gr[:block_length], scratch[:block_length], mask[:block_length]
-            np.subtract(x_db[:block_length], float(thresh_db), out=work)
-            if knee_db <= DspConstants.ZERO:
-                np.greater(work, DspConstants.ZERO, out=selected)
-                np.multiply(inv_slope, work, out=work)
-                np.logical_not(selected, out=selected)
-                np.copyto(work, DspConstants.ZERO, where=selected)
-            else:
-                half_w = DspConstants.HALF * float(knee_db)
-                two_w = 2.0 * float(knee_db)
-                np.add(work, half_w, out=tmp)
-                np.square(tmp, out=tmp)
-                np.multiply(inv_slope, tmp, out=tmp)
-                np.divide(tmp, two_w, out=tmp)
-                np.less(work, -half_w, out=selected)
-                np.copyto(tmp, DspConstants.ZERO, where=selected)
-                np.greater(work, half_w, out=selected)
-                np.logical_not(selected, out=selected)
-                np.multiply(inv_slope, work, out=work)
-                np.copyto(work, tmp, where=selected)
-            np.maximum(work, DspConstants.ZERO, out=work)
-            return block_length
-        except Exception as exc:
-            raise RuntimeError(f"Downward GR calculation failed: {exc}") from exc
-        finally:
-            pass
+    """Stateless vectorized 3-zone upward booster."""
 
     @staticmethod
     def s_ComputeUpwardBoostInto(
@@ -80,7 +28,7 @@ class SoftKneeGainComputer:
         """Compute 3-zone raised-cosine upward boost (>= 0 dB) into out_up[:block_length].
 
         Nothing is allocated. out_up must not alias rms_db; scratch and mask are as in
-        s_ComputeDownwardGrInto.
+        SoftKneeCurve.s_ReductionInto.
         """
         try:
             if block_length <= 0:
@@ -115,83 +63,3 @@ class SoftKneeGainComputer:
             raise RuntimeError(f"Upward boost calculation failed: {exc}") from exc
         finally:
             pass
-
-    @staticmethod
-    def s_ComputeNominalGrDb(
-        thresh_db: float,
-        ratio: float,
-        knee_db: float,
-        ref_db: float = CompressorConstants.NOMINAL_SPEECH_REF_DBFS,
-    ) -> float:
-        """Compute exact scalar downward gain reduction (dB >= 0) at reference level."""
-        try:
-            if ratio <= DspConstants.UNITY:
-                return DspConstants.ZERO
-            inv_slope = DspConstants.UNITY - (DspConstants.UNITY / float(ratio))
-            delta = float(ref_db) - float(thresh_db)
-            if knee_db <= DspConstants.ZERO:
-                return (
-                    max(DspConstants.ZERO, inv_slope * delta)
-                    if delta > DspConstants.ZERO
-                    else DspConstants.ZERO
-                )
-            half_w = DspConstants.HALF * float(knee_db)
-            if delta < -half_w:
-                return DspConstants.ZERO
-            if delta > half_w:
-                return max(DspConstants.ZERO, inv_slope * delta)
-            return max(
-                DspConstants.ZERO,
-                inv_slope
-                * ((delta + half_w) ** 2)
-                / (2.0 * float(knee_db)),
-            )
-        except Exception:
-            return DspConstants.ZERO
-        finally:
-            pass
-
-    @staticmethod
-    def s_SampleTransferCurve(
-        profile: EffectiveCompressorProfile,
-        num_points: int = CompressorConstants.CURVE_POINTS,
-    ) -> list[list[float]]:
-        """Sample static input->output transfer curve in dBFS for UI visualization."""
-        try:
-            decimals = DspBaseConstants.TELEMETRY_DECIMALS
-            point_count = max(2, num_points)
-            x_vals = np.linspace(
-                CompressorConstants.CURVE_MIN_DB,
-                CompressorConstants.CURVE_MAX_DB,
-                point_count,
-                dtype=np.float64,
-            )
-            gain_reduction = np.zeros(point_count, dtype=np.float64)
-            upward_boost = np.zeros(point_count, dtype=np.float64)
-            scratch = np.zeros(point_count, dtype=np.float64)
-            mask = np.zeros(point_count, dtype=np.bool_)
-            SoftKneeGainComputer.s_ComputeDownwardGrInto(
-                x_vals, gain_reduction, point_count,
-                profile.m_thresh_db, profile.m_ratio, profile.m_knee_db,
-                scratch, mask,
-            )
-            SoftKneeGainComputer.s_ComputeUpwardBoostInto(
-                x_vals,
-                upward_boost,
-                point_count,
-                profile.m_upward_max_db,
-                profile.m_upward_ratio,
-                CompressorConstants.UPWARD_THRESH_DB,
-                scratch=scratch,
-                mask=mask,
-            )
-            y_vals = x_vals - gain_reduction + upward_boost + profile.m_makeup_db
-            return [
-                [round(float(x_vals[i]), decimals), round(float(y_vals[i]), decimals)]
-                for i in range(point_count)
-            ]
-        except Exception:
-            return []
-        finally:
-            pass
-

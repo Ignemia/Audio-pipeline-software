@@ -2,7 +2,7 @@
 
 import numpy as np
 
-from src.dsp_math import EqSectionKind
+from src.dsp_math import DspUnitConverter, EqSectionKind
 from src.dsp_nodes.eq.eq_constants import EqConstants
 from src.dsp_nodes.eq.eq_settings import EqSettings
 
@@ -18,7 +18,7 @@ class EqBandLayout:
             spacing = 0.5 * (np.r_[steps[:1], steps] + np.r_[steps, steps[-1:]])
             few = len(spacing) < EqConstants.FEW_BANDS_LIMIT
             scale = EqConstants.FEW_BELL_Q_SCALE if few else EqConstants.BELL_Q_SCALE
-            qualities = scale * 2.0 ** (spacing / 2.0) / (2.0**spacing - 1.0)
+            qualities = DspUnitConverter.s_OctaveBandwidthToQ(spacing, scale)
             qualities[0] = qualities[-1] = EqConstants.FEW_SHELF_Q if few else EqConstants.SHELF_Q
             return qualities
         except Exception as exc:

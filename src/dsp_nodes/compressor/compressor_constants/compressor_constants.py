@@ -99,9 +99,6 @@ class CompressorConstants:
     LEVEL_FLOOR_DB: float = DspBaseConstants.SILENCE_DBFS
     ACTIVE_GR_THRESHOLD_DB: float = 0.05
     ACTIVE_UPWARD_THRESHOLD_DB: float = 0.05
-    CURVE_MIN_DB: float = -60.0
-    CURVE_MAX_DB: float = 0.0
-    CURVE_POINTS: int = 61
     MIN_TAPER_SPAN_DB: float = 1e-6  # keeps the upward taper division finite
 
     MSG_INVALID_THRESH: str = (

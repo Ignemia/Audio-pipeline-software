@@ -6,6 +6,7 @@ from typing import Any
 
 import pytest
 
+from src.dsp_math import SoftKneeCurve
 from src.dsp_nodes.aec import AecParamKeys
 from src.dsp_nodes.aec.aec_parameter_config import AecParameterConfig
 from src.dsp_nodes.compressor import (
@@ -13,7 +14,6 @@ from src.dsp_nodes.compressor import (
     CompressorDetectMode,
     CompressorMacroMapper,
     CompressorPresetCatalog,
-    SoftKneeGainComputer,
 )
 from src.dsp_nodes.limiter import LimiterConstants, LimiterPresetCatalog, LimiterReactionMode
 from src.dsp_nodes.speech_gate import SpeechGatePresetCatalog
@@ -142,7 +142,9 @@ class TestWebappDynamicsParity:
                     assert abs(shown[key] - value) <= ROUNDING_STEP, (sample, key)
                 assert shown["whisperBoost"] == profile.m_upward_max_db, sample
             for sample, shown_db in zip(GAIN_SAMPLES, page["gains"], strict=True):
-                expected = SoftKneeGainComputer.s_ComputeNominalGrDb(*sample)
+                expected = SoftKneeCurve.s_ReductionDb(
+                    *sample, CompressorConstants.NOMINAL_SPEECH_REF_DBFS
+                )
                 assert shown_db == pytest.approx(expected), sample
             assert page["yellTames"] == list(YELL_TAME_STEPS)
             for mode, prefix in (("fast", "FAST"), ("smooth", "SMOOTH")):

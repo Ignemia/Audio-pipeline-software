@@ -23,6 +23,16 @@ class DspUnitConverter:
             pass
 
     @staticmethod
+    def s_OctaveBandwidthToQ(octaves: np.ndarray, scale: float) -> np.ndarray:
+        """Return scale times the Q of a band that is that many octaves wide."""
+        try:
+            return scale * 2.0 ** (octaves / 2.0) / (2.0**octaves - 1.0)
+        except Exception as exc:
+            raise RuntimeError("DspUnitConverter.s_OctaveBandwidthToQ failed") from exc
+        finally:
+            pass
+
+    @staticmethod
     def s_LinearToDb(
         linear: float,
         floor_db: float = DspPrimitiveConstants.DEFAULT_FLOOR_DB,

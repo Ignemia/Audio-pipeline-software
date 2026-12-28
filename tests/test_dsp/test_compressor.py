@@ -9,7 +9,7 @@ from scipy.io import wavfile
 
 from src.dsp_cli import NodeCliRunner
 from src.dsp_core import DspBaseConstants, NodeConfigMode, TelemetryKeys
-from src.dsp_math import DspUnitConverter, LevelMeter
+from src.dsp_math import DspUnitConverter, LevelMeter, SoftKneeCurve
 from src.dsp_nodes.compressor import (
     CompressorBallisticsSmoother,
     CompressorConstants,
@@ -109,7 +109,7 @@ class TestCompressorNode:
             x = np.linspace(-40.0, 0.0, 40001, dtype=np.float64)
             gr = np.zeros_like(x)
             scratch, mask = np.zeros_like(x), np.zeros(x.shape[0], dtype=np.bool_)
-            written = SoftKneeGainComputer.s_ComputeDownwardGrInto(
+            written = SoftKneeCurve.s_ReductionInto(
                 x, gr, x.shape[0], -20.0, 3.5, 6.0, scratch, mask
             )
             assert written == x.shape[0]
@@ -120,13 +120,13 @@ class TestCompressorNode:
             assert abs(float(dy[-1]) - (1.0 / 3.5)) < 1e-6
 
             gr_hard = np.zeros(3, dtype=np.float64)
-            SoftKneeGainComputer.s_ComputeDownwardGrInto(
+            SoftKneeCurve.s_ReductionInto(
                 np.array([-25.0, -20.0, -10.0]), gr_hard, 3, -20.0, 4.0, 0.0, scratch, mask
             )
             np.testing.assert_allclose(gr_hard, [0.0, 0.0, 7.5], atol=1e-9)
 
             gr_unity = np.ones(3, dtype=np.float64)
-            SoftKneeGainComputer.s_ComputeDownwardGrInto(
+            SoftKneeCurve.s_ReductionInto(
                 np.array([-25.0, -10.0, 0.0]), gr_unity, 3, -20.0, 1.0, 6.0, scratch, mask
             )
             np.testing.assert_array_equal(gr_unity, np.zeros(3))
@@ -153,7 +153,7 @@ class TestCompressorNode:
                 gr = np.zeros_like(lv)
                 up = np.zeros_like(lv)
                 scratch, mask = np.zeros_like(lv), np.zeros(lv.shape[0], dtype=np.bool_)
-                SoftKneeGainComputer.s_ComputeDownwardGrInto(
+                SoftKneeCurve.s_ReductionInto(
                     lv,
                     gr,
                     lv.shape[0],
@@ -288,7 +288,7 @@ class TestCompressorNode:
             profile = CompressorMacroMapper.s_ResolveBasic(
                 whisper_boost_db=0.0, yell_tame_pct=45.0, target_vol_db=0.0
             )
-            gr18 = SoftKneeGainComputer.s_ComputeNominalGrDb(
+            gr18 = SoftKneeCurve.s_ReductionDb(
                 profile.m_thresh_db, profile.m_ratio, profile.m_knee_db, -18.0
             )
             out18 = -18.0 - gr18 + profile.m_makeup_db
@@ -309,7 +309,6 @@ class TestCompressorNode:
             assert node.m_get_latency_samples() == 0
             assert node.m_set_parameter(CompressorParamKeys.LOOKAHEAD, 2.0).m_is_ok()
             assert node.m_get_latency_samples() == 96
-            assert len(node.m_get_transfer_curve()) == 61
         except Exception:
             raise
         finally:

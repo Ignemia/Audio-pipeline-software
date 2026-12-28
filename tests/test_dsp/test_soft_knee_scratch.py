@@ -3,6 +3,7 @@
 import numpy as np
 import pytest
 
+from src.dsp_math import SoftKneeCurve
 from src.dsp_nodes.compressor import SoftKneeGainComputer
 from tests.support.review_fix_constants import ReviewFixConstants
 
@@ -26,7 +27,7 @@ class TestSoftKneeScratch:
                 cold = np.zeros(n + ReviewFixConstants.GC_PAD)
                 scratch = rng.uniform(size=n + ReviewFixConstants.GC_PAD)
                 mask = rng.uniform(size=n + ReviewFixConstants.GC_PAD) > 0.5
-                SoftKneeGainComputer.s_ComputeDownwardGrInto(
+                SoftKneeCurve.s_ReductionInto(
                     x,
                     hot,
                     n,
@@ -36,7 +37,7 @@ class TestSoftKneeScratch:
                     scratch,
                     mask,
                 )
-                SoftKneeGainComputer.s_ComputeDownwardGrInto(
+                SoftKneeCurve.s_ReductionInto(
                     x,
                     cold,
                     n,

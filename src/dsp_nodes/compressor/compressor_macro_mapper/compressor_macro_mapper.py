@@ -1,9 +1,8 @@
 """Decoupled Basic-mode macro mapper and Advanced-mode profile resolver."""
 
-from src.dsp_math import DspConstants
+from src.dsp_math import DspConstants, SoftKneeCurve
 from src.dsp_nodes.compressor.compressor_constants import CompressorConstants
 from src.dsp_nodes.compressor.effective_compressor_profile import EffectiveCompressorProfile
-from src.dsp_nodes.compressor.soft_knee_gain_computer import SoftKneeGainComputer
 
 
 class CompressorMacroMapper:
@@ -42,11 +41,11 @@ class CompressorMacroMapper:
             upward_ratio = DspConstants.UNITY + (
                 CompressorConstants.BASIC_UPWARD_RATIO_SLOPE * boost_db
             )
-            gr_ref = SoftKneeGainComputer.s_ComputeNominalGrDb(
+            gr_ref = SoftKneeCurve.s_ReductionDb(
                 thresh_db=thresh_db,
                 ratio=ratio,
                 knee_db=knee_db,
-                ref_db=CompressorConstants.NOMINAL_SPEECH_REF_DBFS,
+                level_db=CompressorConstants.NOMINAL_SPEECH_REF_DBFS,
             )
             raw_makeup = (
                 CompressorConstants.BASIC_MAKEUP_GR_WEIGHT * gr_ref
