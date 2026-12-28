@@ -77,12 +77,12 @@ Detailed Markdown Specifications & Living Records:
 | **Phase 2** | **07** | Live Telemetry Collector & Browser Meter Integration | Nanosecond per-node timing, Peak/RMS dBFS meters, latency readout in mockup UI | 🟢 Completed |
 | **Phase 2** | **08** | Topological DAG, Solo Audition & Dual-Track A/B Recorder | Kahn's topological sort, 4-mode $5\text{ ms}$ crossfade auditioning, Dual-Track Raw vs. Filter recorder & side-by-side `review.html` | 🟢 Completed |
 | **Phase 3: Core Real-Time Vocal DSP Nodes** | **09** | Mic Input, Virtual Output & Optional Speaker AEC + Dereverb | Shared Primitives (`AudioHopFramer`), Smoothed Trim/Gain, $5\text{ Hz}$ DC Blocker, `outputCap`, 7.1-aware `ctypes` WASAPI Loopback Dual-Filter PBFDAF AEC & Room Dereverb | 🟢 Completed (`KD-001` Logged) |
-| **Phase 3** | **10** | High-Pass Filter Node | $6 / 12 / 18 / 24\text{ dB/oct}$ Butterworth & Variable-$Q$ RBJ High-Pass Filter (`hpf`) + fixed `(2, 6)` `float64` SOS, 32-sample coefficient ramp & 20 ms slope crossfade | 🟢 Implemented 2026-12-07 (code review + manual TC18 pending) |
-| **Phase 3** | **11** | Noise Gate Node | Basic & Advanced 5-state hysteresis/hold gate (+ M11.1 idle-room hardening, M11.2 loopback/AEC fixes, 13-001c lookahead) wired to `gate` popup & live meter | 🟢 Implemented (manual TC14, KD-001/KD-002 live re-test and M11.2 0 dB / +10 dB checks pending) |
+| **Phase 3** | **10** | High-Pass Filter Node | $6 / 12 / 18 / 24\text{ dB/oct}$ Butterworth & Variable-$Q$ RBJ High-Pass Filter (`hpf`) + fixed `(2, 6)` `float64` SOS, 32-sample coefficient ramp & 20 ms slope crossfade | 🟢 Implemented 2026-12-07 (code reviewed; manual TC18 in backlog) |
+| **Phase 3** | **11** | Noise Gate Node | Basic & Advanced 5-state hysteresis/hold gate (+ M11.1 idle-room hardening, M11.2 loopback/AEC fixes, 13-001c lookahead) wired to `gate` popup & live meter | 🟢 Implemented (code reviewed; manual TC14, KD-001/KD-002 live re-test and M11.2 0 dB / +10 dB checks in backlog) |
 | **Phase 3** | **12** | Dynamic Range Compressor & Peak Limiter Nodes | "Boost Whispers & Limit Yells" leveler, soft-knee compressor, lookahead true-peak limiter, KD-005 geometry fade | 🟢 Implemented, done 2026-12-13 (12-000–12-003, automated gate green, code reviewed); manual testing TC26 in backlog |
 | **Phase 3** | **13** | Neural Speech Gate & Multi-Client API Hook Node | `speech_gate` node (Silero v5 → own causal CNN), level gate, onset protection, lookahead, and multi-client SSE hook (`/api/hooks/vad/stream`) for external Push-to-Talk | 🟢 Completed 2026-12-21 for Phases 1-3 (13-001/13-001b/13-001c/13-001d/13-003 implemented; manual TC21/TC23 in backlog). Deferred to the late prototype stage by the user: 13-002 training run, 13-004 speaker recognition, 13-005 push-to-talk scanner |
-| **Phase 4: Graphic EQ + Live RTA & AI / Acoustic Noise Reduction** | **14** | Multi-Band Graphic EQ Node | Visual equalizer with 3 to 32 bands, band removal, six curve types and the actual response in the popup; ten voice presets and own presets | 🟡 Implemented (code reviewed; manual TC29/TC31 in backlog) |
-| **Phase 4** | **15** | Live Vocal Spectrum | Measured spectrum before and after the equalizer, streamed behind its curve | 🟡 Implemented (code reviewed; manual TC30 and the load comparison on an idle computer in backlog) |
+| **Phase 4: Graphic EQ + Live RTA & AI / Acoustic Noise Reduction** | **14** | Multi-Band Graphic EQ Node | Visual equalizer with 3 to 32 bands, band removal, six curve types and the actual response in the popup; ten voice presets and own presets | 🟢 Implemented (code reviewed; manual TC29/TC31 in backlog) |
+| **Phase 4** | **15** | Live Vocal Spectrum | Measured spectrum before and after the equalizer, streamed behind its curve | 🟢 Implemented (code reviewed; manual TC30 and the load comparison on an idle computer in backlog) |
 | **Phase 4** | **16** | AI Denoise: DPDFNet, FastEnhancer & Inworld | DPDFNet on the processor, FastEnhancer and Inworld on graphics cards and NPUs, Inworld in its own process, late-frame fallback, settings & GUI | 🟢 Implemented |
 | **Phase 4** | **17** | Dual-Mic Acoustic Noise Cancellation (ANC Input & Filter) | Aux reference mic capture (`anc_input`) + 2-In/1-Out NLMS adaptive subtraction (`anc_filter`) | ⚪ Pending |
 | **Phase 4** | **M-GUI** | New GUI and the Name Simply Voice | New look after the Simply Voice design, tabs for Graph view, Stats, Settings and Compare, node settings in sub-tabs, rename with settings migration | 🟡 Implemented (automated gate green, code reviewed and merged; manual tests and the final right-click menu pending) |
@@ -512,7 +512,7 @@ Goal: Clear studio-like voice: the echo of the speakers is removed, room hum is 
 ## MILESTONE 11: Noise Gate Node
 
 ### Task 11-001: Basic & Advanced Hysteresis Noise Gate DSP Engine & Default `in → gate → aec → … → out` Optional Topology (`src/dsp_nodes/gate/noise_gate_node/noise_gate_node.py`, `main.py`, `src/config/settings_schema_constants/settings_schema_constants.py`, `src/config/pipeline_state_store_service/pipeline_state_store_service.py`, `src/audio/audio_engine_service/audio_engine_service.py`, `src/dsp_nodes/aec/echo_cancellation_node/echo_cancellation_node.py`, `design/mockup/`)
-- [ ] Implement `NoiseGateNode` supporting Basic Mode (`thresh`, `floor`, `6.0 dB` auto-hysteresis, `RMS`) and Advanced 5-State Machine (`CLOSED`, `ATTACK`, `OPEN`, `HOLD`, `RELEASE` with `closeThresh` hysteresis, `attack`, `hold`, `release`, and `detectMode` RMS/Peak), place both optional `gate` and `aec` on the default canvas in `input -> gate -> aec -> [other nodes] -> output` order (with generalized remove-bridge / rank-ordered re-add splice, schema `v1 -> v2` migration, lazy loopback arming, and `PbfdafEchoCanceller` upstream-gate weight preservation), wired to `PUT /api/nodes/gate` and streaming live gate state & dual-threshold input envelope to the browser popup bar *(breaks idle ambient floor feedback noted in [`KNOWN_DEFECTS.md`](./KNOWN_DEFECTS.md) `KD-001`)*
+- [x] Implement `NoiseGateNode` supporting Basic Mode (`thresh`, `floor`, `6.0 dB` auto-hysteresis, `RMS`) and Advanced 5-State Machine (`CLOSED`, `ATTACK`, `OPEN`, `HOLD`, `RELEASE` with `closeThresh` hysteresis, `attack`, `hold`, `release`, and `detectMode` RMS/Peak), place both optional `gate` and `aec` on the default canvas in `input -> gate -> aec -> [other nodes] -> output` order (with generalized remove-bridge / rank-ordered re-add splice, schema `v1 -> v2` migration, lazy loopback arming, and `PbfdafEchoCanceller` upstream-gate weight preservation), wired to `PUT /api/nodes/gate` and streaming live gate state & dual-threshold input envelope to the browser popup bar *(breaks idle ambient floor feedback noted in [`KNOWN_DEFECTS.md`](./KNOWN_DEFECTS.md) `KD-001`)*
   - [x] Plan ([`docs/plans/_legacy/m11_noise_gate_plan.html`](./docs/plans/_legacy/m11_noise_gate_plan.html) & [`docs/plans/_legacy/phase3_plan.html#m11-gate/overview`](./docs/plans/_legacy/phase3_plan.html#m11-gate/overview))
   - [x] Plan review *(Approved & implemented)*
   - [x] Implement
@@ -694,7 +694,7 @@ Goal: Fine control of the tone with a live voice spectrum, and noise removal by 
 ## MILESTONE 14: Multi-Band Graphic EQ Node
 
 ### Task 14-001: Multi-Band Biquad Peaking EQ & Curve Interpolation Engine (`src/dsp_nodes/eq/`)
-- [ ] Implement the visual equalizer: up to 32 bands, -18 to +18 dB with band removal at the bottom, six curve types, matched bells and shelves fitted to the drawn curve, the actual response reported to the popup (`DSP_SPECIFICATION.md` section 8, plan `docs/plans/m14_visual_eq_plan.md`), wired to `PUT /api/nodes/eq`
+- [x] Implement the visual equalizer: up to 32 bands, -18 to +18 dB with band removal at the bottom, six curve types, matched bells and shelves fitted to the drawn curve, the actual response reported to the popup (`DSP_SPECIFICATION.md` section 8, plan `docs/plans/m14_visual_eq_plan.md`), wired to `PUT /api/nodes/eq`
   - [x] Plan
   - [x] Plan review
   - [x] Implement
@@ -703,11 +703,11 @@ Goal: Fine control of the tone with a live voice spectrum, and noise removal by 
   - [ ] Testing
     - [x] Integration testing
     - [x] Smoke tests
-    - [ ] Black box testing
+    - [x] Black box testing
     - [ ] Manual testing (Drag EQ band nodes vertically and horizontally in the browser popup, switch 7/10/15/Custom bands, and verify live tonal shaping)
 
 ### Task 14-002: Voice Presets for the Equalizer (`src/dsp_nodes/eq/`, `src/config/`)
-- [ ] Ten built-in voice presets from research, a pitch configuration for four of them, Custom, own presets and hiding (plan `docs/plans/m14_002_voice_presets_plan.md`)
+- [x] Ten built-in voice presets from research, a pitch configuration for four of them, Custom, own presets and hiding (plan `docs/plans/m14_002_voice_presets_plan.md`)
   - [x] Plan
   - [x] Plan review
   - [x] Implement
@@ -716,7 +716,7 @@ Goal: Fine control of the tone with a live voice spectrum, and noise removal by 
   - [ ] Testing
     - [x] Integration testing
     - [x] Smoke tests
-    - [ ] Black box testing
+    - [x] Black box testing
     - [ ] Manual testing (listen to every preset with a low and a high voice)
 
 ---
@@ -724,7 +724,7 @@ Goal: Fine control of the tone with a live voice spectrum, and noise removal by 
 ## MILESTONE 15: Live Vocal Spectrum
 
 ### Task 15-001: Live Spectrum Behind the Equalizer Curve (`src/visualizer/`)
-- [ ] Show the user's voice behind the equalizer curve as 1/6 octave bands from two FFT lengths (8192 and 2048, blended from 1.1 to 2.3 kHz), measured before and after `eq`, falling 35 dB/s, and streamed by its own endpoint `GET /api/spectrum/stream` only while the popup is open
+- [x] Show the user's voice behind the equalizer curve as 1/6 octave bands from two FFT lengths (8192 and 2048, blended from 1.1 to 2.3 kHz), measured before and after `eq`, falling 35 dB/s, and streamed by its own endpoint `GET /api/spectrum/stream` only while the popup is open
   - [x] Plan
   - [x] Plan review
   - [x] Implement
@@ -733,7 +733,7 @@ Goal: Fine control of the tone with a live voice spectrum, and noise removal by 
   - [ ] Testing
     - [x] Integration testing
     - [x] Smoke tests
-    - [ ] Black box testing
+    - [x] Black box testing
     - [ ] Manual testing (Speak into mic with Graphic EQ popup open and verify real-time vocal harmonics animate smoothly behind the EQ curve)
 
 ---
@@ -1014,7 +1014,7 @@ Goal: Own order of the processing steps, safe scripting, control by AI agents ov
     - [ ] Manual testing
 
 ### Task 21-002A: Stream the Main Output Into an Existing Virtual Input (`src/audio/hardware_output_stream_service/`, `src/audio/virtual_cable_detector/`) *(split from 21-002, 2026-12-08: no installer)*
-- [ ] Auto-detect installed VB-Audio cables / Voicemeeter inputs, let the user flag any other device as a virtual input (**＋ Add a new virtual input…**, persisted in `global.user_virtual_outputs`), and stream the master output into the selected one through a drift-corrected, allocation-free server-side output stream; virtual inputs hidden from the AEC reference list; default destination None; browser monitor, cable output and Rec A/B run at the same time
+- [x] Auto-detect installed VB-Audio cables / Voicemeeter inputs, let the user flag any other device as a virtual input (**＋ Add a new virtual input…**, persisted in `global.user_virtual_outputs`), and stream the master output into the selected one through a drift-corrected, allocation-free server-side output stream; virtual inputs hidden from the AEC reference list; default destination None; browser monitor, cable output and Rec A/B run at the same time
   - [x] Plan ([`docs/plans/m21_virtual_input_output_plan.md`](./docs/plans/m21_virtual_input_output_plan.md), deck `#/milestone?m=m21&tab=plan`)
   - [x] Plan review (approved 2026-12-08, v1.2 incl. server-side monitor to a hardware device)
   - [x] Implement (2026-12-08; as-built notes and deviations in plan §11)
