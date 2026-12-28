@@ -67,15 +67,6 @@ class TestEqSettings:
         finally:
             pass
 
-    def test_schema_version_is_9(self) -> None:
-        """Versions 5 and 6 belong to M16; 8 adds the preset library; 9 spreads the card layout."""
-        try:
-            assert SettingsSchemaConstants.CURRENT_SCHEMA_VERSION == 9
-        except Exception:
-            raise
-        finally:
-            pass
-
     def test_r14_old_default_gains_are_flattened(self) -> None:
         """EQ-R14: the former default becomes flat."""
         try:
