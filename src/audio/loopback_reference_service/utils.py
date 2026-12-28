@@ -4,6 +4,7 @@ import numpy as np
 
 from src.audio.loopback_device_info import LoopbackDeviceInfo
 from src.audio.loopback_packet import LoopbackPacket
+from src.audio.loopback_sync_constants import LoopbackSyncConstants
 from src.audio.spsc_ring_buffer import SpscRingBuffer
 from src.audio.wasapi_loopback_constants import WasapiLoopbackConstants
 from src.dsp_math import (
@@ -30,7 +31,7 @@ def Audio_Resolve_Qpc_Timestamp(
                 return (qpc_s - new_offset, True, new_offset)
             local_qpc = qpc_s - offset_s
             new_offset = offset_s
-            if abs(local_qpc - pkt.m_arrival_s) > WasapiLoopbackConstants.QPC_REANCHOR_DRIFT_S:
+            if abs(local_qpc - pkt.m_arrival_s) > LoopbackSyncConstants.QPC_REANCHOR_DRIFT_S:
                 new_offset = qpc_s - pkt.m_arrival_s
             return (qpc_s - new_offset, True, new_offset)
         return (pkt.m_effective_timestamp_s(), anchored, offset_s)
@@ -177,9 +178,9 @@ def Audio_Pull_Unperiodic_Compat(
                 dst[:count] = DspConstants.ZERO
                 return (False, src_scratch)
             unit = max(count, block_size)
-            max_queued = WasapiLoopbackConstants.MAX_FILL_BLOCKS * unit
+            max_queued = LoopbackSyncConstants.MAX_FILL_BLOCKS * unit
             if avail > max_queued:
-                target_queued = max(count, WasapiLoopbackConstants.TARGET_FILL_BLOCKS * unit)
+                target_queued = max(count, LoopbackSyncConstants.TARGET_FILL_BLOCKS * unit)
                 ring.m_skip(avail - target_queued)
             scratch = ScratchBuffer.s_Ensure(src_scratch, count)
             ring.m_read_into(scratch[:count])

@@ -6,7 +6,7 @@ from src.dsp_core import DspBaseConstants
 
 
 class WasapiLoopbackConstants:
-    """Core Audio COM identifiers, vtable slot indices, status keys, and timing constants."""
+    """Core Audio COM identifiers, vtable slot indices, audio formats, and timing constants."""
 
     CLSID_MM_DEVICE_ENUMERATOR: str = "{BCDE0395-E52F-467C-8E3D-C4579291692E}"
     IID_IMM_DEVICE_ENUMERATOR: str = "{A95664D2-9614-4F35-A746-DE8DB63617E6}"
@@ -37,8 +37,6 @@ class WasapiLoopbackConstants:
     HNS_PER_SEC: float = 10_000_000.0
     HNS_TO_NS: int = 100
     NS_TO_SEC: float = 1e-9
-    QPC_REANCHOR_DRIFT_S: float = 0.050
-    SRC_SCRATCH_INIT_CAPACITY: int = 2048
     VT_LPWSTR: int = 31
 
     WAVE_FORMAT_IEEE_FLOAT: int = 3
@@ -53,13 +51,9 @@ class WasapiLoopbackConstants:
     DEFAULT_ENDPOINT_ID: str = DspBaseConstants.DEFAULT_SPEAKER_ID
     DEFAULT_FRIENDLY_NAME: str = "OS Default Speaker Output"
     FALLBACK_CHANNELS: int = 2
-    RING_CAPACITY: int = 65536
     MAX_PACKET_FRAMES: int = 1920
-    MIN_BLOCK_SIZE: int = 32
     DEFAULT_BLOCK_ALIGN: int = 8
     STEREO_HALF: float = 0.5
-    TARGET_FILL_BLOCKS: int = 2
-    MAX_FILL_BLOCKS: int = 4
     SIGNAL_PEAK_THRESHOLD: float = 1e-4
     CHANNEL_ACTIVE_RMS: float = 1e-6
     MIN_DOWNMIX_CLIP: float = -1.0
@@ -108,24 +102,6 @@ class WasapiLoopbackConstants:
     SLOT_ARC_GET_BUFFER: int = 3
     SLOT_ARC_RELEASE_BUFFER: int = 4
 
-    KEY_ID: str = "endpoint_id"
-    KEY_NAME: str = "name"
-    KEY_SAMPLE_RATE: str = "sample_rate"
-    KEY_CHANNELS: str = "channels"
-    KEY_IS_DEFAULT: str = "is_default"
-    KEY_ENABLED: str = "enabled"
-    KEY_STATE: str = "state"
-    KEY_HAS_SIGNAL: str = "has_signal"
-    KEY_LEVEL_DBFS: str = "level_dbfs"
-    KEY_DRIFT_PPM: str = "drift_ppm"
-    KEY_FILL_MS: str = "fill_ms"
-    KEY_TARGET_FILL_MS: str = "target_fill_ms"
-    KEY_UNDERRUN_COUNT: str = "underrun_count"
-    KEY_HARD_SKIP_COUNT: str = "hard_skip_count"
-    KEY_DISCONTINUITY_COUNT: str = "discontinuity_count"
-    KEY_EVENT_DRIVEN: str = "event_driven"
-    KEY_SILENT_KEEPER_ACTIVE: str = "silent_keeper_active"
-    KEY_PRIMED: str = "primed"
     MSG_LOOPBACK_UPDATED: str = "Loopback reference target updated"
     MSG_LOOPBACK_OPENED: str = "WASAPI loopback opened"
     MSG_SILENT_KEEPER_STARTED: str = "WASAPI silent render keeper active"

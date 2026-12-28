@@ -13,7 +13,7 @@ from src.audio import (
     DeviceDiscoveryService,
     DeviceJsonKeys,
     HardwareOutputStreamService,
-    MasterOutputConstants,
+    OutputSinkJsonKeys,
 )
 from src.config import GlobalSettingsModel, SettingsJsonKeys
 from src.dsp_graph import AudioGraphService, AudioPipelineService, GraphEdge
@@ -135,9 +135,9 @@ class TestBufferSizePresets:
                 t_cb += dev / rate
 
             status = svc.m_get_status_dict()
-            assert status[MasterOutputConstants.KEY_OVERRUNS] == 0, status
-            assert status[MasterOutputConstants.KEY_UNDERRUNS] == 0, status
-            assert status[MasterOutputConstants.KEY_HARD_SKIPS] == 0, status
+            assert status[OutputSinkJsonKeys.OVERRUNS] == 0, status
+            assert status[OutputSinkJsonKeys.UNDERRUNS] == 0, status
+            assert status[OutputSinkJsonKeys.HARD_SKIPS] == 0, status
         except Exception:
             raise
         finally:

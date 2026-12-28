@@ -10,6 +10,7 @@ import pytest
 
 from src.audio import (
     LoopbackCaptureState,
+    LoopbackJsonKeys,
     LoopbackPacket,
     LoopbackReferenceService,
     WasapiComVtableCaller,
@@ -78,7 +79,7 @@ class TestLoopbackReopen:
     def c_State(service: LoopbackReferenceService) -> object:
         """Return the capture state that GET /api/state reports."""
         try:
-            return service.m_get_status_dict()[WasapiLoopbackConstants.KEY_STATE]
+            return service.m_get_status_dict()[LoopbackJsonKeys.STATE]
         except Exception:
             raise
         finally:

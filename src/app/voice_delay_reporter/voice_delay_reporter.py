@@ -3,7 +3,7 @@
 import math
 
 from src.app.chain_delay_reporter import ChainDelayReporter
-from src.audio import AudioEngineService, MasterOutputConstants
+from src.audio import AudioEngineService, MasterOutputConstants, OutputSinkJsonKeys
 from src.diagnostics import RuntimeLog
 from src.dsp_core import ServiceResult, StatusCode
 from src.dsp_math import DspConstants
@@ -125,10 +125,10 @@ class VoiceDelayReporter:
         try:
             keys = MasterOutputConstants
             sink = self.__m_engine.m_output_bus.m_get_master().m_get_status_dict()
-            if sink.get(keys.KEY_STATE) != keys.STATE_STREAMING:
+            if sink.get(OutputSinkJsonKeys.STATE) != keys.STATE_STREAMING:
                 return 0.0
-            fill_ms = float(sink[keys.KEY_FILL_MS])
-            device_ms = float(sink[keys.KEY_DEVICE_LATENCY_MS])
+            fill_ms = float(sink[OutputSinkJsonKeys.FILL_MS])
+            device_ms = float(sink[OutputSinkJsonKeys.DEVICE_LATENCY_MS])
             if not VoiceDelayReporter.c_IsValidMs(fill_ms) or not VoiceDelayReporter.c_IsValidMs(
                 device_ms
             ):

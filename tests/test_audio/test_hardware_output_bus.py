@@ -2,7 +2,7 @@
 
 import numpy as np
 
-from src.audio import HardwareOutputBus, MasterOutputConstants
+from src.audio import HardwareOutputBus, OutputSinkJsonKeys
 from tests.support.mock_audio_stream_factory import MockAudioStreamFactory
 
 RATE = 48000
@@ -25,8 +25,8 @@ class TestHardwareOutputBus:
             assert bus.m_get_monitor().m_audio_callback(out, BLOCK, None, None) is False
             status = bus.m_get_status_dict()
             assert set(status) == {
-                MasterOutputConstants.KEY_MASTER,
-                MasterOutputConstants.KEY_MONITOR,
+                OutputSinkJsonKeys.MASTER,
+                OutputSinkJsonKeys.MONITOR,
             }
             assert bus.m_close_all()
             assert not bus.m_get_master().m_is_active()

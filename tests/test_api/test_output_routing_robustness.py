@@ -6,7 +6,7 @@ import numpy as np
 import pytest
 
 from src.api import OutputRoutingConstants
-from src.audio import MasterOutputConstants
+from src.audio import MasterOutputConstants, OutputSinkJsonKeys
 from src.config import OutputRoutingSettings, SettingsJsonKeys
 from tests.support.output_routing_rig import OutputRoutingRig
 
@@ -27,7 +27,7 @@ class TestOutputRoutingRobustness:
             assert data is not None
             status = data[OutputRoutingConstants.KEY_STATUS]
             assert isinstance(status, dict)
-            sink = status[K.KEY_MASTER]
+            sink = status[OutputSinkJsonKeys.MASTER]
             assert isinstance(sink, dict)
             return sink
         except Exception:
@@ -76,7 +76,7 @@ class TestOutputRoutingRobustness:
                 worker.join(5.0)
                 assert put_done.is_set()
                 assert self.s_SavedMaster(rig) == CABLE
-                assert self.s_Master(rig)[K.KEY_STATE] == K.STATE_STREAMING
+                assert self.s_Master(rig)[OutputSinkJsonKeys.STATE] == K.STATE_STREAMING
             finally:
                 rig.m_close()
         except Exception:
@@ -100,7 +100,7 @@ class TestOutputRoutingRobustness:
                     rig.m_ctrl.m_run_refresh(failing_scan)
                 assert first is not None and first.m_closed
                 assert rig.m_factory.m_last_output_stream is not first
-                assert self.s_Master(rig)[K.KEY_STATE] == K.STATE_STREAMING
+                assert self.s_Master(rig)[OutputSinkJsonKeys.STATE] == K.STATE_STREAMING
             finally:
                 rig.m_close()
         except Exception:
@@ -126,8 +126,8 @@ class TestOutputRoutingRobustness:
                     payload[SettingsJsonKeys.USER_VIRTUAL_OUTPUTS] = [name]
                 rig.m_put(payload)
                 master = self.s_Master(rig)
-                assert master[K.KEY_STATE] == state
-                assert master[K.KEY_DEVICE] == name
+                assert master[OutputSinkJsonKeys.STATE] == state
+                assert master[OutputSinkJsonKeys.DEVICE] == name
                 sink = rig.m_engine.m_output_bus.m_get_master()
                 assert not sink.m_is_retryable()
             finally:
@@ -155,9 +155,9 @@ class TestOutputRoutingRobustness:
                 assert stream.m_closed
                 assert sink.m_is_retryable()
                 master = self.s_Master(rig)
-                assert master[K.KEY_STATE] == K.STATE_ERROR
-                assert master[K.KEY_MESSAGE] == K.MSG_STREAM_STOPPED
-                assert master[K.KEY_DEVICE] == CABLE
+                assert master[OutputSinkJsonKeys.STATE] == K.STATE_ERROR
+                assert master[OutputSinkJsonKeys.MESSAGE] == K.MSG_STREAM_STOPPED
+                assert master[OutputSinkJsonKeys.DEVICE] == CABLE
                 assert sink.m_push_block(np.zeros(256, dtype=np.float32)) == 0
             finally:
                 rig.m_close()
@@ -181,7 +181,7 @@ class TestOutputRoutingRobustness:
                     assert rig.m_ctrl.m_retry_failed() == 0
                 assert rig.m_ctrl.m_retry_failed() == 1
                 assert len(rig.m_factory.m_output_opens) == opens + 1
-                assert self.s_Master(rig)[K.KEY_STATE] == K.STATE_STREAMING
+                assert self.s_Master(rig)[OutputSinkJsonKeys.STATE] == K.STATE_STREAMING
                 assert rig.m_ctrl.m_retry_failed() == 0
                 rig.m_put(
                     {
@@ -190,7 +190,7 @@ class TestOutputRoutingRobustness:
                     }
                 )
                 assert rig.m_ctrl.m_retry_failed() == 0
-                assert self.s_Master(rig)[K.KEY_STATE] == K.STATE_ERROR
+                assert self.s_Master(rig)[OutputSinkJsonKeys.STATE] == K.STATE_ERROR
             finally:
                 rig.m_close()
         except Exception:
@@ -206,12 +206,12 @@ class TestOutputRoutingRobustness:
                 cable_idx = len(rig.m_backend.m_devices) - 1
                 rig.m_factory.m_fail_device_indices.add(cable_idx)
                 rig.m_put({SettingsJsonKeys.MASTER_OUTPUT_DEVICE: CABLE})
-                assert self.s_Master(rig)[K.KEY_STATE] == K.STATE_ERROR
+                assert self.s_Master(rig)[OutputSinkJsonKeys.STATE] == K.STATE_ERROR
                 assert rig.m_ctrl.m_retry_failed() == 1
-                assert self.s_Master(rig)[K.KEY_STATE] == K.STATE_ERROR
+                assert self.s_Master(rig)[OutputSinkJsonKeys.STATE] == K.STATE_ERROR
                 rig.m_factory.m_fail_device_indices.discard(cable_idx)
                 assert rig.m_ctrl.m_retry_failed() == 1
-                assert self.s_Master(rig)[K.KEY_STATE] == K.STATE_STREAMING
+                assert self.s_Master(rig)[OutputSinkJsonKeys.STATE] == K.STATE_STREAMING
                 assert rig.m_ctrl.m_retry_failed() == 0
             finally:
                 rig.m_close()

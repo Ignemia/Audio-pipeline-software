@@ -5,9 +5,9 @@ import time
 import numpy as np
 
 from src.audio import (
+    LoopbackJsonKeys,
     LoopbackPacket,
     LoopbackReferenceService,
-    WasapiLoopbackConstants,
     WasapiLoopbackStream,
 )
 from src.dsp_graph import AudioGraphService, AudioPipelineService, AuditionSelection, GraphEdge
@@ -72,7 +72,7 @@ class TestLoopbackReferenceService:
             assert has_sig is True
             assert svc.m_ring.m_available_read() <= 6 * 128
             assert float(np.mean(dst)) > 0.5
-            level_dbfs = svc.m_get_status_dict()[WasapiLoopbackConstants.KEY_LEVEL_DBFS]
+            level_dbfs = svc.m_get_status_dict()[LoopbackJsonKeys.LEVEL_DBFS]
             assert float(str(level_dbfs)) > -30.0
             svc.m_stop()
         except Exception:

@@ -1,6 +1,6 @@
 """Read-only clock-drift, buffer-fill, and WASAPI transport diagnostic snapshot."""
 
-from src.audio.wasapi_loopback_constants import WasapiLoopbackConstants
+from src.audio.loopback_json_keys import LoopbackJsonKeys
 from src.dsp_math import DspConstants
 
 
@@ -39,15 +39,15 @@ class LoopbackDiagnostics:
         """Serialize diagnostic metrics cleanly for GET /api/state."""
         try:
             return {
-                WasapiLoopbackConstants.KEY_DRIFT_PPM: round(self.m_drift_ppm, 2),
-                WasapiLoopbackConstants.KEY_FILL_MS: round(self.m_fill_ms, 2),
-                WasapiLoopbackConstants.KEY_TARGET_FILL_MS: round(self.m_target_fill_ms, 2),
-                WasapiLoopbackConstants.KEY_UNDERRUN_COUNT: self.m_underrun_count,
-                WasapiLoopbackConstants.KEY_HARD_SKIP_COUNT: self.m_hard_skip_count,
-                WasapiLoopbackConstants.KEY_DISCONTINUITY_COUNT: self.m_discontinuity_count,
-                WasapiLoopbackConstants.KEY_EVENT_DRIVEN: self.m_event_driven,
-                WasapiLoopbackConstants.KEY_SILENT_KEEPER_ACTIVE: self.m_silent_keeper_active,
-                WasapiLoopbackConstants.KEY_PRIMED: self.m_primed,
+                LoopbackJsonKeys.DRIFT_PPM: round(self.m_drift_ppm, 2),
+                LoopbackJsonKeys.FILL_MS: round(self.m_fill_ms, 2),
+                LoopbackJsonKeys.TARGET_FILL_MS: round(self.m_target_fill_ms, 2),
+                LoopbackJsonKeys.UNDERRUN_COUNT: self.m_underrun_count,
+                LoopbackJsonKeys.HARD_SKIP_COUNT: self.m_hard_skip_count,
+                LoopbackJsonKeys.DISCONTINUITY_COUNT: self.m_discontinuity_count,
+                LoopbackJsonKeys.EVENT_DRIVEN: self.m_event_driven,
+                LoopbackJsonKeys.SILENT_KEEPER_ACTIVE: self.m_silent_keeper_active,
+                LoopbackJsonKeys.PRIMED: self.m_primed,
             }
         except Exception:
             return {}

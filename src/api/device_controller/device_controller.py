@@ -13,10 +13,10 @@ from src.api.output_routing_constants import OutputRoutingConstants
 from src.audio import (
     DeviceDiscoveryService,
     DeviceJsonKeys,
+    LoopbackJsonKeys,
     LoopbackReferenceService,
     VirtualCableDetector,
     VirtualOutputSource,
-    WasapiLoopbackConstants,
 )
 from src.dsp_core import ServiceResult
 
@@ -83,7 +83,7 @@ class DeviceController(BaseApiController):
                 payload[ApiResponseKeys.PLAYBACK_OUTPUTS] = [
                     dev.m_to_dict()
                     for dev in self.__m_loopback.m_list_devices()
-                    if dev.m_to_dict().get(WasapiLoopbackConstants.KEY_NAME) not in virtual_names
+                    if dev.m_to_dict().get(LoopbackJsonKeys.NAME) not in virtual_names
                 ]
             return payload
         except Exception:

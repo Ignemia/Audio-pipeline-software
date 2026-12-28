@@ -5,7 +5,7 @@ Guards follow docs/dsp_research/loopback_clock_sync.md section 4.
 
 import numpy as np
 
-from src.audio import HardwareOutputStreamService, MasterOutputConstants
+from src.audio import HardwareOutputStreamService, MasterOutputConstants, OutputSinkJsonKeys
 from tests.support.mock_audio_stream_factory import MockAudioStreamFactory
 from tests.support.virtual_clock import VirtualClock
 
@@ -36,9 +36,9 @@ class TestHardwareOutputStreamGuards:
         """Drain with device callbacks and no new audio; return calls until the next underrun."""
         try:
             out = np.zeros((DEV, 2), dtype=np.float32)
-            start = svc.m_get_status_dict()[K.KEY_UNDERRUNS]
+            start = svc.m_get_status_dict()[OutputSinkJsonKeys.UNDERRUNS]
             calls = 0
-            while svc.m_get_status_dict()[K.KEY_UNDERRUNS] == start and calls < 1000:
+            while svc.m_get_status_dict()[OutputSinkJsonKeys.UNDERRUNS] == start and calls < 1000:
                 svc.m_audio_callback(out, DEV, None, None)
                 calls += 1
             return calls
@@ -71,7 +71,7 @@ class TestHardwareOutputStreamGuards:
                     svc.m_audio_callback(out, DEV, None, None)
                 t_cb += DEV / RATE
                 if t_cb >= stall[0]:
-                    drift = abs(float(svc.m_get_status_dict()[K.KEY_DRIFT_PPM]))
+                    drift = abs(float(svc.m_get_status_dict()[OutputSinkJsonKeys.DRIFT_PPM]))
                     worst = max(worst, drift)
             return worst
         except Exception:
@@ -98,7 +98,7 @@ class TestHardwareOutputStreamGuards:
             svc = self.s_Open()
             for _ in range(100):
                 svc.m_push_block(np.full(BLOCK, 0.1, dtype=np.float32))
-            assert float(svc.m_get_status_dict()[K.KEY_DRIFT_PPM]) == 0.0
+            assert float(svc.m_get_status_dict()[OutputSinkJsonKeys.DRIFT_PPM]) == 0.0
         except Exception:
             raise
         finally:
@@ -110,10 +110,10 @@ class TestHardwareOutputStreamGuards:
             svc = self.s_Open()
             worst = self.s_Run(svc, 5.0, (3.0, 0.06), device=False)
             status = svc.m_get_status_dict()
-            assert status[K.KEY_UNDERRUNS] == 1, status
-            assert status[K.KEY_HARD_SKIPS] == 0, status
+            assert status[OutputSinkJsonKeys.UNDERRUNS] == 1, status
+            assert status[OutputSinkJsonKeys.HARD_SKIPS] == 0, status
             assert worst < 400.0, worst
-            assert abs(float(status[K.KEY_FILL_MS]) - K.TARGET_FILL_MS) < 3.0, status
+            assert abs(float(status[OutputSinkJsonKeys.FILL_MS]) - K.TARGET_FILL_MS) < 3.0, status
             assert self.s_CallsUntilUnderrun(svc) <= 4
         except Exception:
             raise
@@ -126,8 +126,8 @@ class TestHardwareOutputStreamGuards:
             svc = self.s_Open()
             worst = self.s_Run(svc, 5.0, (3.0, 0.15), device=True)
             status = svc.m_get_status_dict()
-            assert status[K.KEY_HARD_SKIPS] == 1, status
-            assert status[K.KEY_UNDERRUNS] == 0, status
+            assert status[OutputSinkJsonKeys.HARD_SKIPS] == 1, status
+            assert status[OutputSinkJsonKeys.UNDERRUNS] == 0, status
             assert worst < 1000.0, worst
             assert self.s_CallsUntilUnderrun(svc) <= 4
         except Exception:
@@ -166,9 +166,10 @@ class TestHardwareOutputStreamGuards:
                 t_cb = n_cb * DEV / dev_rate
                 if t_cb > 15.0:
                     status = svc.m_get_status_dict()
-                    worst = max(worst, abs(float(status[K.KEY_DRIFT_PPM]) + ppm))
+                    worst = max(worst, abs(float(status[OutputSinkJsonKeys.DRIFT_PPM]) + ppm))
             status = svc.m_get_status_dict()
-            assert status[K.KEY_UNDERRUNS] == 0 and status[K.KEY_HARD_SKIPS] == 0, status
+            assert status[OutputSinkJsonKeys.UNDERRUNS] == 0, status
+            assert status[OutputSinkJsonKeys.HARD_SKIPS] == 0, status
             assert worst < 50.0, worst
         except Exception:
             raise

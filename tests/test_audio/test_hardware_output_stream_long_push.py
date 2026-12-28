@@ -9,7 +9,7 @@ from typing import Any
 
 import numpy as np
 
-from src.audio import HardwareOutputStreamService, MasterOutputConstants
+from src.audio import HardwareOutputStreamService, MasterOutputConstants, OutputSinkJsonKeys
 from tests.support.mock_audio_stream_factory import MockAudioStreamFactory
 from tests.support.virtual_clock import VirtualClock
 
@@ -54,10 +54,10 @@ class TestHardwareOutputStreamLongPush:
         """T-HOS-14: push 2048, a 250 ms device stall fires one hard skip, no overrun/underrun."""
         try:
             status = self.s_Run(2048, 0.25)
-            assert status[K.KEY_HARD_SKIPS] == 1, status
-            assert status[K.KEY_OVERRUNS] == 0, status
-            assert status[K.KEY_UNDERRUNS] == 0, status
-            assert float(status[K.KEY_FILL_MS]) < 80.0, status
+            assert status[OutputSinkJsonKeys.HARD_SKIPS] == 1, status
+            assert status[OutputSinkJsonKeys.OVERRUNS] == 0, status
+            assert status[OutputSinkJsonKeys.UNDERRUNS] == 0, status
+            assert float(status[OutputSinkJsonKeys.FILL_MS]) < 80.0, status
         except Exception:
             raise
         finally:
@@ -67,9 +67,9 @@ class TestHardwareOutputStreamLongPush:
         """T-HOS-15: push 4096 (a quarter of the ring), a 150 ms stall fires one hard skip."""
         try:
             status = self.s_Run(4096, 0.15)
-            assert status[K.KEY_HARD_SKIPS] == 1, status
-            assert status[K.KEY_OVERRUNS] == 0, status
-            assert status[K.KEY_UNDERRUNS] == 0, status
+            assert status[OutputSinkJsonKeys.HARD_SKIPS] == 1, status
+            assert status[OutputSinkJsonKeys.OVERRUNS] == 0, status
+            assert status[OutputSinkJsonKeys.UNDERRUNS] == 0, status
         except Exception:
             raise
         finally:
@@ -80,9 +80,9 @@ class TestHardwareOutputStreamLongPush:
         try:
             for push in (2048, 4096):
                 status = self.s_Run(push, 0.0)
-                assert status[K.KEY_HARD_SKIPS] == 0, (push, status)
-                assert status[K.KEY_OVERRUNS] == 0, (push, status)
-                assert status[K.KEY_UNDERRUNS] == 0, (push, status)
+                assert status[OutputSinkJsonKeys.HARD_SKIPS] == 0, (push, status)
+                assert status[OutputSinkJsonKeys.OVERRUNS] == 0, (push, status)
+                assert status[OutputSinkJsonKeys.UNDERRUNS] == 0, (push, status)
         except Exception:
             raise
         finally:

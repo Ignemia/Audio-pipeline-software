@@ -1,8 +1,8 @@
-"""Server-side hardware output stream sizing, state names and status keys (Task 21-002A)."""
+"""Server-side hardware output stream sizing, state names and messages (Task 21-002A)."""
 
 
 class MasterOutputConstants:
-    """Server-side hardware output stream sizing, state names and status keys."""
+    """Server-side hardware output stream sizing, state names and messages."""
 
     OUTPUT_CHANNELS: int = 2
     MONO_CHANNELS: int = 1
@@ -22,20 +22,6 @@ class MasterOutputConstants:
     STATE_STREAMING: str = "streaming"
     STATE_MISSING: str = "missing"
     STATE_ERROR: str = "error"
-    KEY_DEVICE: str = "device"
-    KEY_DEVICE_INDEX: str = "device_index"
-    KEY_STATE: str = "state"
-    KEY_MESSAGE: str = "message"
-    KEY_DRIFT_PPM: str = "drift_ppm"
-    KEY_FILL_MS: str = "fill_ms"
-    KEY_DEVICE_LATENCY_MS: str = "device_latency_ms"
-    KEY_UNDERRUNS: str = "underruns"
-    KEY_OVERRUNS: str = "overruns"
-    KEY_HARD_SKIPS: str = "hard_skips"
-    KEY_DROPPED_BLOCKS: str = "dropped_blocks"
-    KEY_RETRYABLE: str = "retryable"
-    KEY_MASTER: str = "master"
-    KEY_MONITOR: str = "monitor"
     MSG_OPENED: str = "Hardware output stream opened"
     MSG_CLOSED: str = "Hardware output stream closed"
     MSG_NOT_OPEN: str = "Output streams are not supported by this stream factory"

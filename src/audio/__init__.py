@@ -3,6 +3,7 @@
 from src.audio.audio_device_info import AudioDeviceInfo
 from src.audio.audio_engine_config import AudioEngineConfig
 from src.audio.audio_engine_constants import AudioEngineConstants
+from src.audio.audio_engine_json_keys import AudioEngineJsonKeys
 from src.audio.audio_engine_service import AudioEngineService
 from src.audio.audio_package_info import AudioPackageInfo
 from src.audio.command_executor_constants import CommandExecutorConstants
@@ -34,11 +35,14 @@ from src.audio.inline_command_executor import InlineCommandExecutor
 from src.audio.loopback_capture_link import LoopbackCaptureLink
 from src.audio.loopback_device_info import LoopbackDeviceInfo
 from src.audio.loopback_diagnostics import LoopbackDiagnostics
+from src.audio.loopback_json_keys import LoopbackJsonKeys
 from src.audio.loopback_packet import LoopbackPacket
 from src.audio.loopback_reference_service import LoopbackReferenceService
+from src.audio.loopback_sync_constants import LoopbackSyncConstants
 from src.audio.loopback_target import LoopbackTarget
 from src.audio.loopback_target_resolver import LoopbackTargetResolver
 from src.audio.master_output_constants import MasterOutputConstants
+from src.audio.output_sink_json_keys import OutputSinkJsonKeys
 from src.audio.packet_timing_snapshot import PacketTimingSnapshot
 from src.audio.pending_command import PendingCommand
 from src.audio.recorder_constants import RecorderConstants
@@ -67,6 +71,10 @@ from src.audio.wave_format_extensible_struct import WaveFormatExtensibleStruct
 from src.audio.worker_command_executor import WorkerCommandExecutor
 
 __all__ = [
+    "AudioEngineJsonKeys",
+    "LoopbackSyncConstants",
+    "OutputSinkJsonKeys",
+    "LoopbackJsonKeys",
     "Float32WavFileWriter",
     "AudioDeviceDirection",
     "AudioDeviceInfo",

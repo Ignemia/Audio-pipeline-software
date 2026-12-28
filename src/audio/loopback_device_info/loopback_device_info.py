@@ -1,5 +1,6 @@
 """Immutable descriptor of a Windows playback endpoint eligible for WASAPI loopback."""
 
+from src.audio.loopback_json_keys import LoopbackJsonKeys
 from src.audio.wasapi_loopback_constants import WasapiLoopbackConstants
 from src.dsp_core import DspBaseConstants
 
@@ -67,11 +68,11 @@ class LoopbackDeviceInfo:
         """Serialize descriptor for GET /api/devices playback_outputs array."""
         try:
             return {
-                WasapiLoopbackConstants.KEY_ID: self.__m_endpoint_id,
-                WasapiLoopbackConstants.KEY_NAME: self.m_name,
-                WasapiLoopbackConstants.KEY_SAMPLE_RATE: self.m_sample_rate,
-                WasapiLoopbackConstants.KEY_CHANNELS: self.__m_channels,
-                WasapiLoopbackConstants.KEY_IS_DEFAULT: self.__m_is_default,
+                LoopbackJsonKeys.ID: self.__m_endpoint_id,
+                LoopbackJsonKeys.NAME: self.m_name,
+                LoopbackJsonKeys.SAMPLE_RATE: self.m_sample_rate,
+                LoopbackJsonKeys.CHANNELS: self.__m_channels,
+                LoopbackJsonKeys.IS_DEFAULT: self.__m_is_default,
             }
         except Exception:
             return {}

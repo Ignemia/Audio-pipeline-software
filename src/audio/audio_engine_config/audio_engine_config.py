@@ -1,6 +1,7 @@
 """Immutable validated configuration snapshot for AudioEngineService."""
 
 from src.audio.audio_engine_constants import AudioEngineConstants
+from src.audio.audio_engine_json_keys import AudioEngineJsonKeys
 from src.audio.enums import BufferSizePreset, MonitorOutputTarget
 from src.dsp_core import DspBaseConstants, ServiceResult, StatusCode
 
@@ -185,13 +186,13 @@ class AudioEngineConfig:
         """Serialize active engine configuration for GET /api/state."""
         try:
             return {
-                "input_device_index": self.__m_input_device_index,
-                "sample_rate": self.__m_sample_rate,
-                "input_sample_rate": self.__m_input_sample_rate,
-                "buffer_size": self.__m_buffer_size.value,
-                "deadline_us": round(self.m_get_deadline_us(), 2),
-                "monitor_target": self.__m_monitor_target.value,
-                "monitor_enabled": self.__m_monitor_enabled,
+                AudioEngineJsonKeys.INPUT_DEVICE_INDEX: self.__m_input_device_index,
+                AudioEngineJsonKeys.SAMPLE_RATE: self.__m_sample_rate,
+                AudioEngineJsonKeys.INPUT_SAMPLE_RATE: self.__m_input_sample_rate,
+                AudioEngineJsonKeys.BUFFER_SIZE: self.__m_buffer_size.value,
+                AudioEngineJsonKeys.DEADLINE_US: round(self.m_get_deadline_us(), 2),
+                AudioEngineJsonKeys.MONITOR_TARGET: self.__m_monitor_target.value,
+                AudioEngineJsonKeys.MONITOR_ENABLED: self.__m_monitor_enabled,
             }
         except Exception:
             return {}

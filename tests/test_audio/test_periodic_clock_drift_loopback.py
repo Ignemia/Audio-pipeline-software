@@ -5,9 +5,9 @@ import math
 import numpy as np
 
 from src.audio import (
+    LoopbackJsonKeys,
     LoopbackReferenceService,
     PacketTimingSnapshot,
-    WasapiLoopbackConstants,
 )
 from src.dsp_core import NodeConfigMode
 from src.dsp_nodes.aec import EchoCancellationNode
@@ -127,8 +127,8 @@ class TestPeriodicClockDriftLoopbackAndAec:
             assert diag.m_underrun_count == 0
             assert diag.m_hard_skip_count == 0
             assert abs(diag.m_drift_ppm - ppm) < 25.0
-            assert WasapiLoopbackConstants.KEY_DRIFT_PPM in status
-            assert WasapiLoopbackConstants.KEY_UNDERRUN_COUNT in status
+            assert LoopbackJsonKeys.DRIFT_PPM in status
+            assert LoopbackJsonKeys.UNDERRUN_COUNT in status
             assert true_erle_db > 25.0, (
                 f"Expected >25 dB ERLE with Step 1 ASRC, got {true_erle_db:.1f} dB"
             )

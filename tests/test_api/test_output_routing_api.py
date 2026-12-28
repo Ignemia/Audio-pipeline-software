@@ -1,7 +1,7 @@
 """OutputRoutingController + DeviceController virtual-input annotations (Task 21-002A)."""
 
 from src.api import DeviceController, OutputRoutingConstants
-from src.audio import MasterOutputConstants, MonitorOutputTarget
+from src.audio import MonitorOutputTarget, OutputSinkJsonKeys
 from src.config import SettingsJsonKeys
 from tests.support.output_routing_rig import OutputRoutingRig
 
@@ -41,8 +41,8 @@ class TestOutputRoutingApi:
                 data = rig.m_put({SettingsJsonKeys.MASTER_OUTPUT_DEVICE: CABLE})
                 status = data[OutputRoutingConstants.KEY_STATUS]
                 assert isinstance(status, dict)
-                master = status[MasterOutputConstants.KEY_MASTER]
-                assert master[MasterOutputConstants.KEY_STATE] == "streaming"
+                master = status[OutputSinkJsonKeys.MASTER]
+                assert master[OutputSinkJsonKeys.STATE] == "streaming"
                 assert rig.m_factory.m_output_opens[-1][3] == 2
                 glob = rig.m_store.m_get_document_snapshot().m_get_global_settings()
                 assert glob.m_get_output_routing().m_get_master_output_device() == CABLE
@@ -50,7 +50,7 @@ class TestOutputRoutingApi:
                 status = data[OutputRoutingConstants.KEY_STATUS]
                 assert isinstance(status, dict)
                 assert (
-                    status[MasterOutputConstants.KEY_MASTER][MasterOutputConstants.KEY_STATE]
+                    status[OutputSinkJsonKeys.MASTER][OutputSinkJsonKeys.STATE]
                     == "none"
                 )
             finally:
@@ -69,7 +69,7 @@ class TestOutputRoutingApi:
                 status = data[OutputRoutingConstants.KEY_STATUS]
                 assert isinstance(status, dict)
                 assert (
-                    status[MasterOutputConstants.KEY_MASTER][MasterOutputConstants.KEY_STATE]
+                    status[OutputSinkJsonKeys.MASTER][OutputSinkJsonKeys.STATE]
                     == "missing"
                 )
                 data = rig.m_put({SettingsJsonKeys.MASTER_OUTPUT_DEVICE: "VB-Cable In"})
@@ -97,9 +97,9 @@ class TestOutputRoutingApi:
                 )
                 status = data[OutputRoutingConstants.KEY_STATUS]
                 assert isinstance(status, dict)
-                mon = status[MasterOutputConstants.KEY_MONITOR]
-                assert mon[MasterOutputConstants.KEY_DEVICE] == PHONES
-                assert mon[MasterOutputConstants.KEY_STATE] == "streaming"
+                mon = status[OutputSinkJsonKeys.MONITOR]
+                assert mon[OutputSinkJsonKeys.DEVICE] == PHONES
+                assert mon[OutputSinkJsonKeys.STATE] == "streaming"
                 rig.m_put({SettingsJsonKeys.MONITOR_OUTPUT_TARGET: "browser"})
                 assert rig.m_engine.m_get_config().m_get_monitor_target() == (
                     MonitorOutputTarget.BROWSER_PAGE

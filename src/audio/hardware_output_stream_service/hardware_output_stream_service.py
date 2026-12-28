@@ -11,6 +11,7 @@ import numpy as np
 from src.audio.i_audio_stream_factory import IAudioStreamFactory
 from src.audio.i_managed_audio_stream import IManagedAudioStream
 from src.audio.master_output_constants import MasterOutputConstants
+from src.audio.output_sink_json_keys import OutputSinkJsonKeys
 from src.dsp_core import ServiceResult, StatusCode
 from src.dsp_math import (
     ConsumerPhaseFillEstimator,
@@ -476,22 +477,22 @@ class HardwareOutputStreamService:
                 message = MasterOutputConstants.MSG_STREAM_STOPPED
                 retryable = True
             return {
-                MasterOutputConstants.KEY_DEVICE: self.__m_device_name,
-                MasterOutputConstants.KEY_DEVICE_INDEX: self.__m_device_index,
-                MasterOutputConstants.KEY_STATE: state,
-                MasterOutputConstants.KEY_MESSAGE: message,
-                MasterOutputConstants.KEY_RETRYABLE: retryable,
-                MasterOutputConstants.KEY_DRIFT_PPM: round(self.__m_ctrl.m_get_drift_ppm(), 2),
-                MasterOutputConstants.KEY_FILL_MS: round(self.__m_ctrl.m_get_fill_ms(), 2),
-                MasterOutputConstants.KEY_DEVICE_LATENCY_MS: (
+                OutputSinkJsonKeys.DEVICE: self.__m_device_name,
+                OutputSinkJsonKeys.DEVICE_INDEX: self.__m_device_index,
+                OutputSinkJsonKeys.STATE: state,
+                OutputSinkJsonKeys.MESSAGE: message,
+                OutputSinkJsonKeys.RETRYABLE: retryable,
+                OutputSinkJsonKeys.DRIFT_PPM: round(self.__m_ctrl.m_get_drift_ppm(), 2),
+                OutputSinkJsonKeys.FILL_MS: round(self.__m_ctrl.m_get_fill_ms(), 2),
+                OutputSinkJsonKeys.DEVICE_LATENCY_MS: (
                     round(stream.m_get_latency_ms(), 2) if stream is not None else DspConstants.ZERO
                 ),
-                MasterOutputConstants.KEY_UNDERRUNS: self.__m_ring.m_get_underrun_count(),
-                MasterOutputConstants.KEY_OVERRUNS: self.__m_ring.m_get_overrun_count(),
-                MasterOutputConstants.KEY_HARD_SKIPS: self.__m_hard_skips,
-                MasterOutputConstants.KEY_DROPPED_BLOCKS: self.__m_dropped_blocks,
+                OutputSinkJsonKeys.UNDERRUNS: self.__m_ring.m_get_underrun_count(),
+                OutputSinkJsonKeys.OVERRUNS: self.__m_ring.m_get_overrun_count(),
+                OutputSinkJsonKeys.HARD_SKIPS: self.__m_hard_skips,
+                OutputSinkJsonKeys.DROPPED_BLOCKS: self.__m_dropped_blocks,
             }
         except Exception:
-            return {MasterOutputConstants.KEY_STATE: MasterOutputConstants.STATE_ERROR}
+            return {OutputSinkJsonKeys.STATE: MasterOutputConstants.STATE_ERROR}
         finally:
             pass

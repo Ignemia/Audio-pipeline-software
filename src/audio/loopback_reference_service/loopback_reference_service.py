@@ -11,6 +11,7 @@ from src.audio.i_loopback_stream_factory import ILoopbackStreamFactory
 from src.audio.loopback_capture_link import LoopbackCaptureLink
 from src.audio.loopback_device_info import LoopbackDeviceInfo
 from src.audio.loopback_diagnostics import LoopbackDiagnostics
+from src.audio.loopback_json_keys import LoopbackJsonKeys
 from src.audio.loopback_packet import LoopbackPacket
 from src.audio.loopback_reference_service.utils import (
     Audio_Prime_Drift_If_Ready,
@@ -19,6 +20,7 @@ from src.audio.loopback_reference_service.utils import (
     Audio_Resolve_Friendly_Name,
     Audio_Resolve_Qpc_Timestamp,
 )
+from src.audio.loopback_sync_constants import LoopbackSyncConstants
 from src.audio.packet_timing_snapshot import PacketTimingSnapshot
 from src.audio.spsc_ring_buffer import SpscRingBuffer
 from src.audio.wasapi_loopback_constants import WasapiLoopbackConstants
@@ -52,7 +54,7 @@ class LoopbackReferenceService:
             self.__m_block_size: int = block_size
             self.__m_src_sample_rate: int = sample_rate
             self.m_ring: SpscRingBuffer = SpscRingBuffer(
-                capacity=WasapiLoopbackConstants.RING_CAPACITY
+                capacity=LoopbackSyncConstants.RING_CAPACITY
             )
             self.__m_timing_dll: PacketTimingDll = PacketTimingDll(
                 sample_rate=sample_rate, packet_frames=block_size
@@ -67,7 +69,7 @@ class LoopbackReferenceService:
                 src_rate=sample_rate, dst_rate=sample_rate
             )
             self.__m_src_scratch: np.ndarray = np.zeros(
-                WasapiLoopbackConstants.SRC_SCRATCH_INIT_CAPACITY, dtype=np.float32
+                LoopbackSyncConstants.SRC_SCRATCH_INIT_CAPACITY, dtype=np.float32
             )
             self.__m_lock: threading.RLock = threading.RLock()
             self.__m_link: LoopbackCaptureLink | None = None
@@ -170,7 +172,7 @@ class LoopbackReferenceService:
         try:
             with self.__m_lock:
                 self.__m_target_sample_rate = max(DspBaseConstants.MIN_SAMPLE_RATE, sample_rate)
-                self.__m_block_size = max(WasapiLoopbackConstants.MIN_BLOCK_SIZE, block_size)
+                self.__m_block_size = max(LoopbackSyncConstants.MIN_BLOCK_SIZE, block_size)
                 if self.__m_capture_state == LoopbackCaptureState.OFF:
                     return self.__m_reset_sync_state(self.__m_target_sample_rate, period_frames=0)
                 self.m_stop()
@@ -476,16 +478,16 @@ class LoopbackReferenceService:
         """Serialize loopback capture state and clock-sync diagnostics for GET /api/state."""
         try:
             status: dict[str, object] = {
-                WasapiLoopbackConstants.KEY_ENABLED: self.m_enabled,
-                WasapiLoopbackConstants.KEY_STATE: self.__m_capture_state.value,
-                WasapiLoopbackConstants.KEY_ID: self.__m_active_endpoint,
-                WasapiLoopbackConstants.KEY_NAME: self.__m_active_device_name,
-                WasapiLoopbackConstants.KEY_HAS_SIGNAL: self.__m_has_signal,
-                WasapiLoopbackConstants.KEY_LEVEL_DBFS: round(self.__m_last_level_dbfs, 2),
+                LoopbackJsonKeys.ENABLED: self.m_enabled,
+                LoopbackJsonKeys.STATE: self.__m_capture_state.value,
+                LoopbackJsonKeys.ID: self.__m_active_endpoint,
+                LoopbackJsonKeys.NAME: self.__m_active_device_name,
+                LoopbackJsonKeys.HAS_SIGNAL: self.__m_has_signal,
+                LoopbackJsonKeys.LEVEL_DBFS: round(self.__m_last_level_dbfs, 2),
             }
             status.update(self.m_get_diagnostics().m_to_dict())
             return status
         except Exception:
-            return {WasapiLoopbackConstants.KEY_ENABLED: False}
+            return {LoopbackJsonKeys.ENABLED: False}
         finally:
             pass

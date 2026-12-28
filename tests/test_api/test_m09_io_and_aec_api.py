@@ -5,7 +5,7 @@ from pathlib import Path
 from typing import Any
 
 from src.api import ApiResponseKeys
-from src.audio import WasapiLoopbackConstants
+from src.audio import LoopbackJsonKeys
 from src.config import (
     EnvironmentJsonKeys,
     SettingsJsonKeys,
@@ -29,12 +29,12 @@ class TestM09IoAndAecApi:
             assert code == 200
             outputs = devs["data"][ApiResponseKeys.PLAYBACK_OUTPUTS]
             assert isinstance(outputs, list) and len(outputs) == 2
-            assert outputs[0][WasapiLoopbackConstants.KEY_ID] == "{mock-render-spk}"
+            assert outputs[0][LoopbackJsonKeys.ID] == "{mock-render-spk}"
 
             code_st, st0 = h.m_request_json("GET", "/api/state")
             assert code_st == 200
             lb0 = st0["data"][ApiResponseKeys.LOOPBACK]
-            assert lb0[WasapiLoopbackConstants.KEY_ENABLED] is False
+            assert lb0[LoopbackJsonKeys.ENABLED] is False
 
             code_lb, lb_resp = h.m_request_json(
                 "POST",
@@ -42,8 +42,8 @@ class TestM09IoAndAecApi:
                 {ApiResponseKeys.DEVICE_ID: "{mock-render-usb}", SettingsJsonKeys.ENABLED: True},
             )
             assert code_lb == 200
-            assert lb_resp["data"][WasapiLoopbackConstants.KEY_ENABLED] is True
-            assert lb_resp["data"][WasapiLoopbackConstants.KEY_ID] == "{mock-render-usb}"
+            assert lb_resp["data"][LoopbackJsonKeys.ENABLED] is True
+            assert lb_resp["data"][LoopbackJsonKeys.ID] == "{mock-render-usb}"
 
             code_bad, _ = h.m_request_json(
                 "POST",
@@ -58,7 +58,7 @@ class TestM09IoAndAecApi:
                 {ApiResponseKeys.DEVICE_ID: "default", SettingsJsonKeys.ENABLED: False},
             )
             assert code_off == 200
-            assert off_resp["data"][WasapiLoopbackConstants.KEY_ENABLED] is False
+            assert off_resp["data"][LoopbackJsonKeys.ENABLED] is False
         except Exception:
             raise
         finally:
@@ -285,7 +285,7 @@ class TestM09IoAndAecApi:
             assert aec_params[AecParamKeys.TAIL_MS] == 192.0
             assert aec_params[AecParamKeys.DEREVERB_ENABLED] is True
             assert (
-                h.m_loopback_service.m_get_status_dict()[WasapiLoopbackConstants.KEY_ID]
+                h.m_loopback_service.m_get_status_dict()[LoopbackJsonKeys.ID]
                 == "{mock-render-usb}"
             )
             assert h.m_loopback_service.m_is_enabled() is True

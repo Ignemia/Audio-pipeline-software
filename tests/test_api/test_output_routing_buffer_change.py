@@ -7,7 +7,7 @@ import pytest
 
 from src.api import ApiRouteConstants, ApiRouter, HttpMethod
 from src.app import AppLaunchOptions, ApplicationLauncher
-from src.audio import DeviceDiscoveryService, MasterOutputConstants
+from src.audio import DeviceDiscoveryService, MasterOutputConstants, OutputSinkJsonKeys
 from src.config import SettingsJsonKeys
 from tests.support.failing_command_executor import FailingCommandExecutor
 from tests.support.mock_audio_backend_provider import MockAudioBackendProvider
@@ -72,7 +72,7 @@ class TestOutputRoutingBufferChange:
                 while owed >= PERIOD:
                     sink.m_audio_callback(out, PERIOD, None, None)
                     owed -= PERIOD
-            return int(sink.m_get_status_dict()[K.KEY_UNDERRUNS])
+            return int(sink.m_get_status_dict()[OutputSinkJsonKeys.UNDERRUNS])
         except Exception:
             raise
         finally:
