@@ -42,7 +42,10 @@ class CandidateLog:
                 note = {"kind": "gru", "generation": generation, "place": place,
                         "error": round(float(child.m_error), 4), "origin": child.m_origin,
                         "dev_auc": 0.0, "facts": {}}  # only the error is measured here
-                view = Formant_Gru_View(child.m_values["gru"], child.m_values["head"], note)
+                view = Formant_Gru_View(
+                    child.m_values["gru"], child.m_values["head"], note,
+                    child.m_values.get("traits", 0),
+                )
                 path = home / f"{generation:04d}-{place:02d}.json"
                 self.s_Keep(path.with_suffix(self.VALUES), child)
                 EvolutionRunFolder.s_Write(path, json.dumps({**view, **note}).encode("utf-8"))

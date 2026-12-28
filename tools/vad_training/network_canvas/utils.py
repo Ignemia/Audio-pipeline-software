@@ -67,7 +67,8 @@ def Network_From_Model(model: dict[str, Any]) -> dict[str, Any]:
             nodes.append(
                 {"id": Node_Id(inputs + index), "layer": layer,
                  "memory": HOP_MS / leak[index] if leak else None,
-                 "bias": bias[index] if bias else 0.0, "gated": index in gated}
+                 "bias": bias[index] if bias else 0.0, "gated": index in gated,
+                 "name": model.get("names", {}).get(str(inputs + index), "")}
             )
         links = [
             {"source": Node_Id(source), "target": Node_Id(inputs + target), "weight": weight,

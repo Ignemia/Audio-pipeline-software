@@ -27,7 +27,8 @@ def Run_Network_Size(model: dict[str, Any]) -> dict[str, int] | None:
             feeds = [inputs, *widths[:-1]]
             sizes = zip(feeds, widths, strict=True)
             links = sum(3 * width * (feed + width) for feed, width in sizes)
-            return {"neurons": sum(widths), "links": links + widths[-1] * outputs}
+            return {"neurons": sum(widths),
+                    "links": links + widths[-1] * int(model.get("read", outputs))}
         return {"neurons": len(model["layers"]) - outputs, "links": len(model["links"])}
     except (KeyError, TypeError, ValueError) as exc:
         return AppLog.s_Expected(exc, None)

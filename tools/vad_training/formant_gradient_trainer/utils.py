@@ -10,9 +10,11 @@ import numpy as np
 from src.dsp_core import VoiceKind
 from src.dsp_nodes.formant_vad import FormantVadConstants as N
 from tools.app_log import AppLog
+from tools.vad_training.answer_neurons import AnswerNeurons
 from tools.vad_training.evolution_run_folder import EvolutionRunFolder
 from tools.vad_training.formant_neat_trainer.utils import Formant_Write_Model
 from tools.vad_training.formant_training_constants import FormantTrainingConstants as K
+from tools.vad_training.gru_converter import GruConverter
 from tools.vad_training.population_evaluator.utils import Population_Genome_Weights
 from tools.vad_training.training_rating import TrainingRating
 from tools.vad_training.training_rating.utils import (
@@ -102,11 +104,13 @@ def Formant_Pace(start: float, step: int, used: float) -> float:
 
 
 def Formant_Gru_View(
-    gru: dict[str, Any], head: dict[str, Any], note: dict[str, Any]
+    gru: dict[str, Any], head: dict[str, Any], note: dict[str, Any], traits: int | None = 0
 ) -> dict[str, Any]:
     """Describe a GRU for the monitor: each unit's main (candidate) links and the output links.
 
     The two gates that decide how much a unit remembers are left out of the drawing.
+    A GRU with trait units (traits of them) is drawn as it decides: the units speak to the
+    trait units, those open the gate as GruStack does, and no other output is shown.
     """
     try:
         def Main(name: str) -> np.ndarray:
@@ -117,6 +121,10 @@ def Formant_Gru_View(
         count = sum(1 for name in gru if name.startswith("weight_ih"))
         outward = head["weight"].detach().cpu().numpy()
         matrices, shown = [outward], [np.arange(outward.shape[0])]
+        traits = traits or 0
+        if traits:
+            gate = np.array([[1.0] + [-1.0] * (traits - 1)]) * GruConverter.GATE
+            matrices, shown = [outward[1 : 1 + traits], gate], [np.arange(traits), np.arange(1)]
         for layer in reversed(range(count)):  # keep the units the next layer listens to most
             weight = np.abs(matrices[0][shown[0]]).sum(axis=0)
             shown.insert(0, np.sort(np.argsort(-weight)[:DRAWN_UNITS]))
@@ -139,7 +147,12 @@ def Formant_Gru_View(
                           for column, value in mine[: max(3, round(0.4 * len(mine)))]]
         return {
             "inputs": inputs,
-            "outputs": outward.shape[0],
+            "outputs": len(shown[-1]),
+            "read": outward.shape[0],  # rows of the last layer, for the size of the GRU
+            "names": {
+                str(starts[count] + place): title
+                for place, title in enumerate(list(AnswerNeurons.TITLES.values())[:traits])
+            },
             "layers": [level for level, members in enumerate(shown) for _ in members],
             "links": links,
             "units": [count, outward.shape[1]],

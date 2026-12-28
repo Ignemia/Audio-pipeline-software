@@ -424,7 +424,7 @@ class FormantGradientTrainer:
             self.__m_stale = 0 if error < self.__m_kept[0] else self.__m_stale + 1
             if error < self.__m_kept[0]:
                 self.__m_kept = error, (now := stack.m_values())
-                view = Formant_Gru_View(now["gru"], now["head"], {"kind": "gru"})
+                view = Formant_Gru_View(now["gru"], now["head"], {"kind": "gru"}, now.get("traits"))
                 GenerationLeader(self.__m_link, self.__m_generation, 1).m_add([view], [shown])
             if error < self.__m_best:
                 self.__m_best = error
@@ -491,7 +491,7 @@ class FormantGradientTrainer:
             partial = path.with_suffix(".tmp")
             self.__m_torch.save({**values, "mean": mean, "std": std, "note": note}, partial)
             self.__m_link.s_Swap(partial, path)
-            view = Formant_Gru_View(values["gru"], values["head"], note)
+            view = Formant_Gru_View(values["gru"], values["head"], note, values.get("traits", 0))
             self.__m_link.s_Write(self.__m_folder / self.VIEW, json.dumps(view).encode("utf-8"))
             return str(path)
         except Exception:
