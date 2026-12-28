@@ -6,6 +6,7 @@ from src.common.file_digest import FileDigest
 from src.common.file_digest_cache import FileDigestCache
 from src.common.json_number import JsonNumber
 from src.common.node_id_normalizer import NodeIdNormalizer
+from src.common.periodic_worker import PeriodicWorker
 from src.common.preset_catalog import PresetCatalog
 from src.common.repository_root import RepositoryRoot
 from src.common.service_action_cli import ServiceActionCli
@@ -19,6 +20,7 @@ __all__ = [
     "FileDigestCache",
     "JsonNumber",
     "NodeIdNormalizer",
+    "PeriodicWorker",
     "PresetCatalog",
     "RepositoryRoot",
     "ServiceActionCli",

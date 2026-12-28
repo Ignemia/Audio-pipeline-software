@@ -589,9 +589,9 @@ simply-voice/
     │   inference_device_info, inworld_child_main, inworld_child_process, inworld_hop_handler, inworld_runtime_locator,
     │   inworld_runtime_probe, inworld_runtime_state, mlx_hop_handler, mlx_runtime_locator, model_asset_catalog,
     │   model_asset_locator, model_asset_spec, npu_probe, onnx_session_host, shared_hop_channel, windows_ml_catalog
-    ├── common/                 # one class per directory (11): General helpers without audio: threads, files, downloads, tool commands
-    │   atomic_file_writer, file_digest, file_digest_cache, json_number, node_id_normalizer, preset_catalog, repository_root, service_action_cli,
-    │   verified_file_fetcher, visible_command_runner, worker_thread
+    ├── common/                 # one class per directory (12): General helpers without audio: threads, files, downloads, tool commands
+    │   atomic_file_writer, file_digest, file_digest_cache, json_number, node_id_normalizer, periodic_worker, preset_catalog, repository_root,
+    │   service_action_cli, verified_file_fetcher, visible_command_runner, worker_thread
     ├── win32/                  # one class per directory (11): Windows calls through ctypes; safe to import on every system
     │   audio_thread_priority, com_guard_constants, com_method_caller, d3dkmt_open_adapter_struct,
     │   d3dkmt_query_adapter_struct, dxgi_adapter_desc_struct, graphics_kernel, guid_struct,

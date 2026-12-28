@@ -3,7 +3,7 @@
 import time
 from collections.abc import Callable, Sequence
 
-from src.common import WorkerThread
+from src.common import PeriodicWorker
 from src.diagnostics.diagnostics_constants import DiagnosticsConstants
 from src.diagnostics.dsp_event_drain import DspEventDrain
 from src.diagnostics.enums import RuntimeEventCategory, RuntimeLogSeverity
@@ -34,8 +34,9 @@ class EngineStatusProbe:
         try:
             self.__m_watchers: list[IProbeWatcher] = list(watchers)
             self.__m_drain: DspEventDrain | None = drain
-            self.__m_interval_s: float = max(0.005, interval_s)
-            self.__m_worker: WorkerThread = WorkerThread(self.THREAD_NAME, self.__m_run)
+            self.__m_worker: PeriodicWorker = PeriodicWorker(
+                self.THREAD_NAME, max(0.005, interval_s), self.m_poll_once
+            )
             self.__m_read_clock_s: Callable[[], float] = read_clock_s
             # per failing watcher: when it may be reported again, and the failures since then
             self.__m_failures: dict[IProbeWatcher, tuple[float, int]] = {}
@@ -97,17 +98,6 @@ class EngineStatusProbe:
                 "Engine status probe poll failed", RuntimeEventCategory.PROBE, exc=exc
             )
             return 0
-        finally:
-            pass
-
-    def __m_run(self) -> bool:
-        """Thread body: poll until stopped."""
-        try:
-            while not self.__m_worker.m_wait_for_stop(self.__m_interval_s):
-                self.m_poll_once()
-            return True
-        except Exception:
-            return False
         finally:
             pass
 

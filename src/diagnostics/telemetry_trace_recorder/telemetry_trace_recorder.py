@@ -9,7 +9,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
-from src.common import WorkerThread
+from src.common import PeriodicWorker
 from src.diagnostics.diagnostics_constants import DiagnosticsConstants
 from src.diagnostics.enums import RuntimeEventCategory
 from src.diagnostics.process_load_sample import ProcessLoadSample
@@ -38,7 +38,6 @@ class TelemetryTraceRecorder:
             self.__m_source: ITelemetryPacketSource = source
             self.__m_dir: Path = trace_dir
             self.__m_read_load: Callable[[], ProcessLoadSample | None] | None = read_load
-            self.__m_period_s: float = 1.0 / max(0.1, rate_hz)
             self.__m_max_bytes: int = max(1, max_bytes)
             self.__m_recent: deque[dict[str, Any]] = deque(maxlen=max(1, recent_capacity))
             self.__m_lock: threading.Lock = threading.Lock()
@@ -46,7 +45,9 @@ class TelemetryTraceRecorder:
             self.__m_size: int = 0
             self.__m_capped: bool = False
             self.__m_last_stamp: int = -1
-            self.__m_worker: WorkerThread = WorkerThread(self.THREAD_NAME, self.__m_run)
+            self.__m_worker: PeriodicWorker = PeriodicWorker(
+                self.THREAD_NAME, 1.0 / max(0.1, rate_hz), self.__m_record_latest
+            )
             self.__m_stamp: str = run_stamp or RuntimeLog.s_MakeStamp()
         except Exception:
             raise
@@ -138,12 +139,10 @@ class TelemetryTraceRecorder:
         finally:
             pass
 
-    def __m_run(self) -> bool:
-        """Thread body: poll at the configured rate until stopped."""
+    def __m_record_latest(self) -> bool:
+        """Thread step: record the newest packet with the present time."""
         try:
-            while not self.__m_worker.m_wait_for_stop(self.__m_period_s):
-                self.m_poll_once(time.perf_counter_ns())
-            return True
+            return self.m_poll_once(time.perf_counter_ns())
         except Exception:
             return False
         finally:

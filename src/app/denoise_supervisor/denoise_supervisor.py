@@ -11,7 +11,7 @@ from src.app.game_warning_policy import GameWarningPolicy
 from src.app.game_warning_service import GameWarningService
 from src.app.game_warning_window import GameWarningWindow
 from src.app.running_game_detector import RunningGameDetector
-from src.common import WorkerThread
+from src.common import PeriodicWorker
 from src.diagnostics import RuntimeLog
 from src.dsp_core import AudioNode, IDenoiseStatusSource, IFixedModelNode, NodeIds
 from src.dsp_nodes.denoise import DenoiseEngineId, DenoiseParamKeys
@@ -55,8 +55,11 @@ class DenoiseSupervisor:
                 disable_warning=buttons.m_disable_warning,
                 use_smaller_model=buttons.m_use_smaller_model,
             )
-            self.__m_thread: WorkerThread = WorkerThread(
-                AppRestartConstants.SUPERVISOR_THREAD_NAME, self.__m_run, is_daemon=False
+            self.__m_thread: PeriodicWorker = PeriodicWorker(
+                AppRestartConstants.SUPERVISOR_THREAD_NAME,
+                GameWarningConstants.POLL_INTERVAL_S,
+                self.__m_tick_when_running,
+                is_daemon=False,
             )
             self.__m_refused: tuple[object, ...] | None = None
             self.__m_refusal: str = ""  # why the refused choice could not restart
@@ -85,13 +88,10 @@ class DenoiseSupervisor:
         finally:
             pass
 
-    def __m_run(self) -> bool:
-        """Thread body."""
+    def __m_tick_when_running(self) -> bool:
+        """Thread step: look only while the app runs."""
         try:
-            while not self.__m_thread.m_wait_for_stop(GameWarningConstants.POLL_INTERVAL_S):
-                if self.__m_launcher.m_is_running():
-                    self.m_tick()
-            return True
+            return self.__m_launcher.m_is_running() and self.m_tick()
         except Exception:
             return False
         finally:

@@ -11,7 +11,7 @@ from typing import Any
 
 import numpy as np
 
-from src.common import WorkerThread
+from src.common import PeriodicWorker
 from src.diagnostics.debug_retention_policy import DebugRetentionPolicy
 from src.diagnostics.debug_sample_manifest import DebugSampleManifest
 from src.diagnostics.diagnostics_constants import DiagnosticsConstants
@@ -59,7 +59,6 @@ class DebugSampleCaptureService(IAudioTapSink):
             self.__m_min_seconds: float = min_seconds
             self.__m_max_seconds: float = max_seconds
             self.__m_margin_s: float = margin_s
-            self.__m_poll_s: float = poll_s
             self.__m_retention_bytes: int = retention_bytes
             preroll_s = max(0.0, log_preroll_s)
             self.__m_log_preroll_ns: int = int(preroll_s * DspBaseConstants.NS_PER_SEC)
@@ -72,7 +71,9 @@ class DebugSampleCaptureService(IAudioTapSink):
             self.__m_start_mono_ns: int = 0
             self.__m_start_wall_ns: int = 0
             self.__m_lock: threading.Lock = threading.Lock()
-            self.__m_worker: WorkerThread = WorkerThread(self.THREAD_NAME, self.__m_run)
+            self.__m_worker: PeriodicWorker = PeriodicWorker(
+                self.THREAD_NAME, poll_s, self.m_poll_once
+            )
             self.__m_telemetry_provider: TelemetryProvider | None = None
             self.__m_log_provider: LogWindowProvider | None = None
             self.__m_rate_provider: Callable[[], int] | None = None
@@ -341,17 +342,6 @@ class DebugSampleCaptureService(IAudioTapSink):
             if job is None:
                 return False
             return self.__m_finish(*job)
-        except Exception:
-            return False
-        finally:
-            pass
-
-    def __m_run(self) -> bool:
-        """Thread body: poll until stopped."""
-        try:
-            while not self.__m_worker.m_wait_for_stop(self.__m_poll_s):
-                self.m_poll_once()
-            return True
         except Exception:
             return False
         finally:
