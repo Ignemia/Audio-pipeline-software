@@ -1,7 +1,6 @@
 """The traits of a round, and the library of traits with a name."""
 
 from collections.abc import Callable
-from pathlib import Path
 from typing import Any
 
 from tools.vad_training.monitor_theme import MonitorTheme as T
@@ -10,14 +9,14 @@ from tools.vad_training.shown_schemes import ShownSchemes
 from tools.vad_training.torch_module_host import TorchModuleHost
 from tools.vad_training.trait import Trait
 from tools.vad_training.trait_library import TraitLibrary
-from tools.vad_training.trait_pool import TraitPool
+from tools.vad_training.trait_store import TraitStore
 from tools.vad_training.trait_words import TraitWords
 
 
 class TraitView:
     """Left the traits, clearest first; right what the picked one is, and its name."""
 
-    ROUND: str = "This round"
+    ROUND: str = "This runner"
     LIBRARY: str = "Library"
     COLUMNS: tuple[tuple[str, int], ...] = (
         ("Trait", 148), ("For", 82), ("", 22), ("Points", 52), ("Have it", 52))
@@ -31,18 +30,18 @@ class TraitView:
     WAIT_MS: int = 500  # after the last key
 
     def __init__(
-        self, parent: Any, library: TraitLibrary, on_pick: Callable[[Trait], Any],
+        self, parent: Any, library: TraitLibrary, on_pick: Callable[[Trait | None], Any],
         on_change: Callable[[], Any],
     ) -> None:
         """Build it; the owner places m_frame. on_change is called when names have changed."""
         try:
             ui: Any = TorchModuleHost().m_require("customtkinter")
             self.m_library: TraitLibrary = library
-            self.__m_on_pick: Callable[[Trait], Any] = on_pick
+            self.__m_on_pick: Callable[[Trait | None], Any] = on_pick
             self.__m_on_change: Callable[[], Any] = on_change
             self.__m_lines: dict[str, dict[str, Any]] = {}
             self.__m_origin: tuple[str, str] = ("", "")
-            self.__m_folder: Path = Path()
+            self.__m_column: str = ""  # the runner whose traits are shown
             self.__m_picked: str = ""
             self.__m_later: str = ""
             self.m_frame: Any = ui.CTkFrame(parent, fg_color="transparent")
@@ -53,7 +52,12 @@ class TraitView:
                 selected_hover_color=T.ACCENT_LIGHT, unselected_color=T.RAISED)
             self.m_side.set(self.ROUND)
             self.m_side.grid(row=0, column=0, sticky="w", padx=(6, 0), pady=(0, 4))
-            self.m_list: PickList = PickList(self.m_frame, self.COLUMNS, self.m_pick)
+            self.m_close: Any = ui.CTkButton(
+                self.m_frame, text="Close", command=lambda: self.m_pick(""), width=60,
+                height=24, font=T.s_Font(11), fg_color=T.RAISED, hover_color=T.BORDER,
+                text_color=T.TEXT)
+            self.m_close.grid(row=0, column=0, sticky="e", pady=(0, 4))
+            self.m_list: PickList = PickList(self.m_frame, self.COLUMNS, self.m_pick, True)
             self.m_list.m_table.configure(height=self.LINES)
             self.m_list.m_frame.grid(row=1, column=0, sticky="nsew")
             right = ui.CTkFrame(self.m_frame, fg_color="transparent")
@@ -86,20 +90,35 @@ class TraitView:
         """Show the round or the library."""
         try:
             self.m_side.set(side)
-            self.__m_picked = ""
+            self.__m_drop_pick()
             return self.m_draw()
         except Exception:
             return False
         finally:
             pass
 
-    def m_show(self, folder: Path, sound: str, place: str) -> bool:
-        """Follow a training; sound and place say in the library where a trait is from."""
+    def __m_drop_pick(self) -> bool:
+        """Nothing is picked any more: the name field and the marks in the drawing go."""
         try:
-            folder = TraitPool.s_Folder(folder)
-            if folder != self.__m_folder and self.m_side.get() == self.ROUND:
-                self.__m_picked = ""
-            self.__m_folder, self.__m_origin = folder, (sound, place)
+            if not self.__m_picked:
+                return False
+            self.__m_picked = ""
+            self.m_name.delete(0, "end")
+            self.__m_on_pick(None)
+            return True
+        except Exception:
+            return False
+        finally:
+            pass
+
+    def m_show(self, column: str, sound: str, place: str) -> bool:
+        """Show a runner's traits; sound and place say in the library where one is from."""
+        try:
+            if column != self.__m_column:
+                self.m_save()  # what was typed for one of the runner before
+                if self.m_side.get() == self.ROUND:
+                    self.__m_drop_pick()
+            self.__m_column, self.__m_origin = column, (sound, place)
             return self.m_draw()
         except Exception:
             return False
@@ -113,15 +132,15 @@ class TraitView:
             if self.m_side.get() == self.LIBRARY:
                 self.__m_lines = named
             else:
-                known = TraitPool.s_Read(self.__m_folder)
                 self.__m_lines = {}
-                for trait in known["traits"]:
-                    own = TraitLibrary.s_Id(trait, known["times"])
+                for trait, times in TraitStore.s_All(
+                        TraitStore.s_File(self.m_library.m_root, self.__m_column)):
+                    own = TraitLibrary.s_Id(trait, times)
                     self.__m_lines[own] = {
-                        "name": named.get(own, {}).get("name", ""), "times": known["times"],
+                        "name": named.get(own, {}).get("name", ""), "times": times,
                         "trait": trait, "sound": self.__m_origin[0], "round": self.__m_origin[1]}
             if self.__m_picked not in self.__m_lines:
-                self.__m_picked = ""
+                self.__m_drop_pick()
             most = ShownSchemes.c_Stage.m_most()
             self.m_list.m_show([(own, (
                 line["name"] or TraitWords.s_Short(line["trait"], line["times"]),
@@ -148,7 +167,7 @@ class TraitView:
             self.m_words.configure(text=text, text_color=T.WARNING if problem else T.MUTED)
             for widget, there in (
                 (self.m_name, line is not None), (self.m_state, line is not None),
-                (self.m_drop, bool(line and line["name"]))):
+                (self.m_drop, bool(line and line["name"])), (self.m_close, line is not None)):
                 (widget.grid if there else widget.grid_remove)()
             self.m_state.configure(text=self.KEPT if line and line["name"] else self.UNNAMED)
             return line is not None
@@ -158,9 +177,13 @@ class TraitView:
             pass
 
     def m_pick(self, own: str) -> bool:
-        """A trait was clicked."""
+        """A trait was clicked; "": it is closed."""
         try:
             self.m_save()  # what was typed for another one
+            if not own:
+                self.__m_drop_pick()
+                self.m_draw()
+                return True
             line = self.__m_lines[own]
             self.__m_picked = own
             self.m_name.delete(0, "end")

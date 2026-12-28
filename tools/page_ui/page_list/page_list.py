@@ -172,6 +172,18 @@ class PageList(PageWidget):
         finally:
             pass
 
+    def m_identify_row(self, y: float) -> str:
+        """Return the name of the line at this height, "" when there is none."""
+        try:
+            if y < self.m_top():
+                return ""
+            place = self.m_first + int((y - self.m_top()) // self.m_line())
+            return self.m_names[place] if place < len(self.m_names) else ""
+        except Exception:
+            raise
+        finally:
+            pass
+
     def m_mouse(self, kind: str, event: PageEvent) -> bool:
         """Select a line, or move by the wheel."""
         try:

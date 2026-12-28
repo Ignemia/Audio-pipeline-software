@@ -79,10 +79,10 @@ class DrawnNetwork:
         finally:
             pass
 
-    def m_mark(self, trait: Trait) -> bool:
+    def m_mark(self, trait: Trait | None) -> bool:
         """Mark the neurons that carry a trait; none when the network has it not."""
         try:
-            found = TraitReader.s_Of(self.__m_now[0], [trait])
+            found = [] if trait is None else TraitReader.s_Of(self.__m_now[0], [trait])
             return self.m_neurons(found[0][1] if found else ())
         except Exception:
             return False

@@ -271,6 +271,7 @@ class ModelsPage:
             self.__m_place()
             if entry is None:
                 self.__m_lists.m_show(None, [])
+                self.__m_charts.m_traits.m_show(column, RestartButton.s_Title(column), "")
                 self.__m_charts.m_progress.m_show([])
                 self.__m_charts.m_scores.m_show([])
                 self.__m_drawing.m_none(
@@ -288,8 +289,7 @@ class ModelsPage:
             elif name == self.WINNERS:
                 self.__m_charts.m_scores.m_show(self.__m_records, self.__m_generation)
             elif name == RunCharts.TRAITS:
-                self.__m_charts.m_traits.m_show(
-                    Path(entry["folder"]), RestartButton.s_Title(column), row["name"])
+                self.__m_charts.m_traits.m_show(column, RestartButton.s_Title(column), row["name"])
             elif not self.__m_is_gru():
                 again, self.__m_drawn = self.__m_drawn != name, name
                 return self.__m_charts.m_crowd.m_show(row, self.__m_records, again)

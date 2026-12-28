@@ -20,6 +20,7 @@ class TraitLibrary:
     def __init__(self, root: Path) -> None:
         """Bind the specialists' folder; nothing is written before something is saved."""
         try:
+            self.m_root: Path = Path(root)  # the specialists' folder
             self.__m_path: Path = Path(root) / self.FILE
         except TypeError as exc:
             raise RuntimeError("Failed to initialize TraitLibrary") from exc

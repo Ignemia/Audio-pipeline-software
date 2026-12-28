@@ -29,7 +29,7 @@ class RunCharts:
         on_step: Callable[[int], Any], on_generation: Callable[[int], Any],
         on_network: Callable[[Any, str, str], Any],
         on_gru: Callable[[str, str, dict[str, Any]], Any], root: Path,
-        on_trait: Callable[[Trait], Any], on_named: Callable[[], Any],
+        on_trait: Callable[[Trait | None], Any], on_named: Callable[[], Any],
     ) -> None:
         """Build all of them; the switch goes into this row, the chart below it.
 

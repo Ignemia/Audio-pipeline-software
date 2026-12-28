@@ -43,6 +43,34 @@ class TraitStore:
         finally:
             pass
 
+    @staticmethod
+    def s_File(root: Path, column: str) -> Path:
+        """Return the file of a sound in the specialists' folder."""
+        try:
+            return Path(root) / TraitStore.FOLDER / f"{column}.json"
+        except TypeError as exc:
+            raise ValueError(f"no such folder: {exc}") from exc
+        finally:
+            pass
+
+    @staticmethod
+    def s_All(path: Path) -> list[tuple[Trait, tuple[float, ...]]]:
+        """Return every trait of a file with its lookback, for the window."""
+        try:
+            found = []
+            raw = StepFolder.s_Json(Path(path)) or {}
+            for one in raw.get(TraitStore.ENTRIES, []):
+                try:
+                    times = tuple(float(time) for time in one.get("times", ()))
+                    found.append((Trait.s_FromDict(one), times))
+                except (AttributeError, TypeError, ValueError):
+                    continue
+            return found
+        except (AttributeError, TypeError, OSError):
+            return []
+        finally:
+            pass
+
     def __m_entries(self) -> list[dict[str, Any]]:
         """Return all stored entries."""
         try:

@@ -29,6 +29,16 @@ class TestPages:
         finally:
             pass
 
+    def test_trait_viewer(self) -> None:
+        """Traits are picked and closed by clicks on this layer too, which the app uses."""
+        try:
+            last = PageLayer.s_Run("tests/test_tools/test_traits.py", "-k", "in_the_window")
+            assert "passed" in last and "skipped" not in last, last
+        except Exception:
+            raise
+        finally:
+            pass
+
     @pytest.mark.parametrize("name", ["use_window", "use_sizes"])
     def test_window(self, name: str) -> None:
         """The whole window: with the mouse and the keys, and in other sizes."""

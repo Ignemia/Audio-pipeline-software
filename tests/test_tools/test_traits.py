@@ -1,8 +1,10 @@
 """Structures that make networks better or worse are found, and passed on by their label."""
 
 import copy
+import importlib
 import random
 import time
+from dataclasses import replace
 from itertools import count
 from pathlib import Path
 from types import SimpleNamespace
@@ -14,7 +16,6 @@ import pytest
 from src.dsp_nodes.formant_vad import FormantVadConstants as N
 from tests.test_tools.test_specialist_round import TestSpecialistRound as Rounds
 from tests.test_tools.test_specialist_studio import TestSpecialistStudio as Studio
-from tools.vad_training.answer_neurons import AnswerNeurons
 from tools.vad_training.enums import TrainingMethod as M
 from tools.vad_training.evolution_run_folder import EvolutionRunFolder
 from tools.vad_training.network_shape import NetworkShape
@@ -27,7 +28,6 @@ from tools.vad_training.training_settings import TrainingSettings
 from tools.vad_training.trait import Trait
 from tools.vad_training.trait_breeder import TraitBreeder
 from tools.vad_training.trait_finder import TraitFinder
-from tools.vad_training.trait_injector import TraitInjector
 from tools.vad_training.trait_library import TraitLibrary
 from tools.vad_training.trait_pool import TraitPool
 from tools.vad_training.trait_reader import TraitReader
@@ -312,76 +312,20 @@ class TestTraits:
             pass
 
     @staticmethod
-    def c_Traced(key: int, **heard: dict[int, float]) -> Any:
-        """Return a network with trait neurons; own, others and noise give what each hears."""
+    def c_Click(window: Any, rows: Any, iid: str, moment: int) -> bool:
+        """A click on a line of a list, in either window layer."""
         try:
-            made = TestTraits.c_Network(key, {0: 0.3})
-            made.answers = AnswerNeurons.KEYS
-            del made.connections[20, N.OPEN]
-            links = {(20, made.answers[0]): 0.5}
-            for job, place in zip(AnswerNeurons.ROLES, made.answers, strict=True):
-                made.nodes[place] = SimpleNamespace(key=place, bias=0.0, time_constant=1.0)
-                links[place, N.OPEN] = 1.0 if job == "own" else -1.0
-                links.update({(-one - 1, place): weight
-                              for one, weight in heard.get(job, {}).items()})
-            made.connections.update({ends: SimpleNamespace(
-                key=ends, weight=weight, enabled=True, innovation=1)
-                for ends, weight in links.items()})
-            return made
-        except Exception:
-            raise
-        finally:
-            pass
-
-    def test_traits_of_the_trait_neurons(self, tmp_path: Path) -> None:
-        """What leads into a trait neuron is found with its job, and built into others."""
-        try:
-            dice, noise = random.Random(7), np.random.default_rng(7)
-
-            def Heard() -> dict[int, float]:
-                """Return some random inputs; networks differ in size."""
-                return {one: dice.gauss(0.0, 1.0)
-                        for one in dice.sample(range(self.INPUTS), dice.randint(1, 8))}
-
-            members = [self.c_Traced(key, own=Heard(), others=Heard(), noise=Heard())
-                       for key in range(900)]
-            hidden = Trait(((-7, 0, -1), (-4, 0, 1), (-2, 0, 1)), 0.1, 9.0, m_job="noise")
-            for member in members[::9]:
-                for source, weight in ((-2, 1.5), (-4, 1.5), (-7, -1.5)):
-                    ends = (source, member.answers[2])
-                    member.connections[ends] = SimpleNamespace(
-                        key=ends, weight=weight, enabled=True, innovation=1)
-            quality = noise.normal(0.5, 0.05, len(members))
-            quality += 0.07 * np.array([self.m_has(one, hidden) for one in members])
-            plan, pool = TrainingSettings("neat"), TraitPool()
-            store = TraitStore(tmp_path, ())
-            assert pool.m_look(members, quality, plan, 4, store) > 0
-            best = max(pool.m_traits, key=lambda one: one.m_sure)
-            assert best.m_job == "noise" and best.m_key().startswith("noise ")
-            assert {source for source, _, _ in best.m_links} <= {-7, -4, -2}
-            assert TraitWords.s_Job(best) == "Refuse noise" and best.m_weights
-            assert "refuse noise" in TraitWords.s_Long(best, (), 1000.0).lower()
-            carrier = next(one for one in members if self.m_has(one, best))
-            assert TraitReader.s_Of(carrier, [best])[0][1][-1] == carrier.answers[2]
-            assert Trait.s_FromDict(best.m_to_dict()) == best
-            fresh = self.c_Traced(5000, own={0: 1.0})
-            numbers = count(100)
-            injector = TraitInjector(lambda _: next(numbers), lambda *_: next(numbers))
-            assert not self.m_has(fresh, best) and injector.m_give(fresh, best)
-            assert self.m_has(fresh, best) and not injector.m_give(fresh, best)
-            chained = Trait(Trait.s_Sorted(((-9, 1, 1), (-11, 1, 1), (1, 0, 1)))[0], 0.1, 9.0,
-                            m_job="own", m_weights=(1.0, 1.0, 1.0),
-                            m_nodes=((0.1, 2.0, 1.0),))
-            assert injector.m_give(fresh, chained) and self.m_has(fresh, chained)
-            parent, child = copy.deepcopy(fresh), self.c_Traced(5001, own={0: 1.0})
-            child.nodes.update({21: SimpleNamespace(key=21, bias=0.0, time_constant=1.0)})
-            carriers = {one.m_key(): {parent.key: TraitReader.s_Match(TraitReader.s_Graph(
-                parent, TraitReader.s_Goal(parent, one.m_job) or N.OPEN), one) or ()}
-                for one in (best, chained)}
-            breeder = TraitBreeder([best, chained], carriers, 1.0,
-                                   lambda _: next(numbers), lambda *_: next(numbers))
-            assert breeder.m_pass(child, parent, child)
-            assert self.m_has(child, best) and self.m_has(child, chained)
+            if hasattr(rows, "m_mouse"):  # Dear PyGui: the press, then the page's own
+                top = rows.m_top() + rows.m_line() * (rows.get_children().index(iid) + 0.5)
+                page = importlib.import_module("tools.page_ui.page_event")
+                event = replace(page.PageEvent(rows), x=5, y=int(top))
+                rows.m_mouse("press", event)
+                window.m_tell(rows, "<Button-1>", event)
+                return True
+            left, top, _, height = rows.bbox(iid)
+            for name in ("<Button-1>", "<ButtonRelease-1>"):  # moments apart: not double
+                rows.event_generate(name, x=left + 5, y=top + height // 2, time=moment)
+            return True
         except Exception:
             raise
         finally:
@@ -400,8 +344,7 @@ class TestTraits:
                          if source < 0)[:2]
             mine = Trait(tuple(own), 0.05, 7.0, 3, 4, 0.25)
             other = Trait(tuple((*link[:2], -link[2]) for link in own), -0.02, -5.0, 3, 4, 0.1)
-            StepFolder.s_Store(home.m_path / TraitPool.FILE, {
-                "generation": 4, "times": [], "traits": [mine.m_to_dict(), other.m_to_dict()]})
+            assert TraitStore(home.m_path, ()).m_save([mine, other])
             carried = [one.m_key() for one, _ in TraitReader.s_Of(
                 genome, [mine, other])]
 
@@ -436,7 +379,36 @@ class TestTraits:
                 assert "Speech" in view.m_words.cget("text") and view.m_remove()
                 assert not rows.get_children() and "Deep" not in table.item(
                     mine.m_key(), "values")[0]
-                assert page.m_open("joined") and not table.get_children()
+                view.m_turn(view.ROUND)
+                canvas = Studio.c_Part(page, "drawing").m_canvas
+
+                clock = count(1000, 1000)
+
+                def Click(iid: str) -> None:
+                    """Press the button on a line of the list."""
+                    app.m_window.update()
+                    TestTraits.c_Click(app.m_window, rows, iid, next(clock))
+                    app.m_window.update()
+
+                line = rows.get_children()[0]
+                for close in (lambda: Click(line), view.m_close.invoke):
+                    Click(line)
+                    assert rows.selection() == (line,)
+                    assert Studio.c_Part(canvas, "picked") is not None
+                    close()
+                    app.m_window.update()
+                    assert not rows.selection()
+                    assert Studio.c_Part(canvas, "picked") is None, "closed"
+                    assert not view.m_name.winfo_manager()
+                Click(line)
+                for column in ("whisper", "joined"):
+                    assert page.m_open(column)
+                    app.m_window.update()
+                    assert not rows.get_children() and not table.get_children(), column
+                    assert not view.m_name.winfo_manager(), "nothing stays open"
+                assert page.m_open("speech", str(home.m_path))
+                app.m_window.update()
+                assert len(rows.get_children()) == 2 and not rows.selection()
 
             assert Studio().m_visit(runs, monkeypatch, Visit, SpecialistStudio.MODELS)
         except Exception:

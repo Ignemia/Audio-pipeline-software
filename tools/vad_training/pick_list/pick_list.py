@@ -20,7 +20,8 @@ class PickList:
     }
 
     def __init__(
-        self, parent: Any, columns: tuple[tuple[str, int], ...], on_pick: Callable[[str], Any]
+        self, parent: Any, columns: tuple[tuple[str, int], ...], on_pick: Callable[[str], Any],
+        unpick: bool = False,
     ) -> None:
         """Build the list; columns are (title, width), the first one stretches."""
         try:
@@ -55,6 +56,8 @@ class PickList:
             table.configure(yscrollcommand=Moved)
             self.m_table.grid(row=0, column=0, sticky="nsew")
             self.m_table.bind("<<TreeviewSelect>>", self.__m_clicked)
+            if unpick:  # a click on the picked line closes it; on_pick gets ""
+                self.m_table.bind("<Button-1>", self.__m_again)
         except Exception as exc:
             raise RuntimeError(f"Failed to initialize PickList: {exc}") from exc
         finally:
@@ -81,6 +84,20 @@ class PickList:
             return True
         except Exception:
             return False
+        finally:
+            pass
+
+    def __m_again(self, event: Any) -> str | None:
+        """A button went down on the list."""
+        try:
+            if not self.__m_picked or self.m_table.identify_row(event.y) != self.__m_picked:
+                return None
+            self.__m_picked = ""
+            self.m_table.selection_set(())
+            self.__m_on_pick("")
+            return "break"
+        except Exception:
+            return None
         finally:
             pass
 
