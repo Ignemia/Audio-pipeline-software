@@ -37,7 +37,7 @@ class TestSchemaV3ToV4Migration:
             assert data.c_EdgePairs(migrated) == data.V4_TEST_ENV_EDGES
             assert data.c_ParamsOf(migrated, "comp") == data.COMP_DEFAULTS
             assert data.c_ParamsOf(migrated, "limiter") == data.LIMITER_DEFAULTS
-            assert migrated[SettingsJsonKeys.LAYOUT] == raw[SettingsJsonKeys.LAYOUT]
+            assert migrated[SettingsJsonKeys.LAYOUT] == data.SPREAD_LAYOUT
         except Exception:
             raise
         finally:

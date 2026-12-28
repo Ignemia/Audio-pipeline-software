@@ -16,6 +16,7 @@ class MockManagedStream(IManagedAudioStream):
             self.__m_callback = callback
             self.__m_active: bool = False
             self.m_closed: bool = False
+            self.m_latency_ms: float = 0.0
         except Exception:
             raise
         finally:
@@ -56,6 +57,15 @@ class MockManagedStream(IManagedAudioStream):
         """Return active flag."""
         try:
             return self.__m_active
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def m_get_latency_ms(self) -> float:
+        """Return the delay the test has set."""
+        try:
+            return self.m_latency_ms
         except Exception:
             raise
         finally:

@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { bandFrequencies, bandLists, clampBandFrequency, spokenHz, typedFrequency } from '../src/workstation/eqMath.ts';
-import { dbToY, handleEnd, hzToRatio, nearestItem, parseResponse, plotCursor, ratioToHz, slopeAt, slopeFromPointer, withSlope, yToDb } from '../src/workstation/eqView.ts';
+import { dbToY, gainLabelY, handleEnd, hzToRatio, nearestItem, parseResponse, plotCursor, ratioToHz, slopeAt, slopeFromPointer, withSlope, yToDb } from '../src/workstation/eqView.ts';
 
 test('a new band count gives lists of one length on the spec frequencies', () => {
   const lists = bandLists(bandFrequencies(10), [6, 6, 6, 6, 6, 6, 6, 6, 6, 6], 15);
@@ -34,6 +34,11 @@ test('the plot maps 20 Hz to 20 kHz on a log axis and plus or minus 18 dB inside
   assert.equal(dbToY(0, 200), 100);
   assert.ok(dbToY(18, 200) > 0 && dbToY(-18, 200) < 200);
   assert.ok(Math.abs(yToDb(dbToY(-7.5, 200), 200) + 7.5) < 1e-9);
+});
+
+test('the top gain label stays inside a low plot', () => {
+  assert.equal(gainLabelY(18, 60, 10), 10);
+  assert.equal(gainLabelY(0, 200, 10), 98);
 });
 
 test('a response is accepted only when its lists match', () => {

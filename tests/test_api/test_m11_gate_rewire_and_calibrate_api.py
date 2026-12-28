@@ -148,7 +148,7 @@ class TestM11GateRewireAndCalibrateApi:
                 "Hard Mute (-80 dB)",
                 "input-mic-select",
                 "handleInputMicChange",
-                'id="btn-review-ab"',
+                "elementId: 'btn-review-ab'",
                 'id="popup-review-btn"',
                 'id="kpi-mic"',
                 "input_device_name",

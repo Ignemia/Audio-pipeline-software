@@ -60,6 +60,27 @@ class TestPlanMarkdownParser:
         finally:
             pass
 
+    def test_a_milestone_may_have_a_name_instead_of_a_number(self, tmp_path: Path) -> None:
+        """M-GUI gets its own id, label, status and tasks, in the order of the file."""
+        try:
+            assert self.c_WritePlan(tmp_path, 1)
+            plan = tmp_path / "POC_DEVELOPMENT_PLAN.md"
+            row = f"| **Phase 1** | **M-GUI** | G | fg | {YELLOW} Review pending |\n"
+            section = "\n## MILESTONE M-GUI: G\n### Task GUI-001: Look\n- [x] Done"
+            plan.write_text(row + plan.read_text(encoding="utf-8") + section, encoding="utf-8")
+            data = PlanMarkdownParser(tmp_path).m_parse_plan()
+            milestones, phases = data["milestones"], data["phases"]
+            assert isinstance(milestones, list) and isinstance(phases, list)
+            assert [m["label"] for m in milestones] == ["M01", "M02", "M03", "M04", "M-GUI"]
+            named = milestones[-1]
+            assert (named["id"], named["status"], named["focus"]) == ("m-gui", "in_progress", "fg")
+            assert (named["tasks"][0]["id"], named["done_tasks"]) == ("GUI-001", 1)
+            assert phases[0]["milestone_ids"][-1] == "m-gui"
+        except Exception:
+            raise
+        finally:
+            pass
+
     def test_deliverables_are_not_truncated(self, tmp_path: Path) -> None:
         """A task with 20 checkbox items keeps all 20 deliverables."""
         try:

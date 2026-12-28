@@ -19,7 +19,7 @@ class TestAppMetadata:
     def test_app_identity(self) -> None:
         """Verify application name, description, and version strings."""
         try:
-            assert self._metadata.m_get_name() == "ResonantAudio"
+            assert self._metadata.m_get_name() == "Simply Voice"
             assert (
                 self._metadata.m_get_description()
                 == "Real-Time Modular Microphone Audio Processing Pipeline"

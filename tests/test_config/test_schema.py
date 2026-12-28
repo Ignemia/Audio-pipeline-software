@@ -207,10 +207,10 @@ class TestSettingsSchema:
                 ("comp", "limiter"),
                 ("limiter", "output"),
             ]
-            assert doc_te.m_get_node_positions()["node-aec"].m_get_x() == 520.0
-            assert doc_te.m_get_node_positions()["node-aec"].m_get_y() == 70.0
-            assert doc_te.m_get_node_positions()["node-gate"].m_get_x() == 300.0
-            assert doc_te.m_get_node_positions()["node-gate"].m_get_y() == 70.0
+            assert doc_te.m_get_node_positions()["node-aec"].m_get_x() == 647.6
+            assert doc_te.m_get_node_positions()["node-aec"].m_get_y() == 40.0
+            assert doc_te.m_get_node_positions()["node-gate"].m_get_x() == 376.9
+            assert doc_te.m_get_node_positions()["node-gate"].m_get_y() == 40.0
 
             v1_full: dict[str, object] = {
                 SettingsJsonKeys.SCHEMA_VERSION: 1,
@@ -253,8 +253,8 @@ class TestSettingsSchema:
             assert doc_custom is not None
             assert doc_custom.m_get_active_nodes() == ["input", "gate", "output"]
             assert len(doc_custom.m_get_edges()) == 2
-            assert doc_custom.m_get_node_positions()["node-gate"].m_get_x() == 333.0
-            assert doc_custom.m_get_node_positions()["node-gate"].m_get_y() == 144.0
+            assert doc_custom.m_get_node_positions()["node-gate"].m_get_x() == 417.5
+            assert doc_custom.m_get_node_positions()["node-gate"].m_get_y() == 127.0
         except Exception:
             raise
         finally:
@@ -316,8 +316,8 @@ class TestSettingsSchema:
                 ("comp", "limiter"),
                 ("limiter", "output"),
             ]
-            assert doc_def.m_get_node_positions()["node-aec"].m_get_x() == 520.0
-            assert doc_def.m_get_node_positions()["node-gate"].m_get_x() == 300.0
+            assert doc_def.m_get_node_positions()["node-aec"].m_get_x() == 647.6
+            assert doc_def.m_get_node_positions()["node-gate"].m_get_x() == 376.9
             gate_params = doc_def.m_get_nodes()["gate"].m_get_params()
             assert gate_params["thresh"] == -48.0
             assert gate_params["floor"] == -40
@@ -360,7 +360,7 @@ class TestSettingsSchema:
                 ("input", "gate"),
                 ("gate", "output"),
             ]
-            assert doc_cust.m_get_node_positions()["node-gate"].m_get_x() == 310.0
+            assert doc_cust.m_get_node_positions()["node-gate"].m_get_x() == 389.2
             cust_gate = doc_cust.m_get_nodes()["gate"].m_get_params()
             assert cust_gate["thresh"] == -39.0
             assert cust_gate["sidechainEnabled"] is True

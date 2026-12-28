@@ -28,7 +28,7 @@ class TestSpeechGateSettings:
         try:
             M13PlanLoader.s_Require(K.MODULE_NODES, "SpeechGateNode")
             current = SettingsSchemaConstants.CURRENT_SCHEMA_VERSION
-            assert current == SettingsSchemaConstants.SCHEMA_V8
+            assert current == SettingsSchemaConstants.SCHEMA_V9
         except Exception:
             raise
         finally:

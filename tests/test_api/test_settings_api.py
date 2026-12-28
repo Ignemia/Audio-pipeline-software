@@ -1,5 +1,7 @@
 """End-to-end HTTP restart persistence, non-dropout updates, CLI flags, and Launcher tests."""
 
+import json
+import urllib.request
 from pathlib import Path
 
 from main import (
@@ -215,6 +217,10 @@ class TestSettingsPersistenceApi:
             try:
                 assert launcher.m_start().m_is_ok()
                 assert launcher.m_is_engine_running(), "engine must run from startup"
+                state_url = f"http://127.0.0.1:{free_port}/api/state"
+                with urllib.request.urlopen(state_url, timeout=10) as reply:
+                    state = json.loads(reply.read())
+                assert state.get("data", state)["voice_delay_ms"] > 0
                 assert launcher.m_get_state_store().m_update_ui_window(720, 480).m_is_ok()
             finally:
                 assert launcher.m_stop().m_is_ok()

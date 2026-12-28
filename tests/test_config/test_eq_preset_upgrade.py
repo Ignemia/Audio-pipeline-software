@@ -46,7 +46,8 @@ class TestSchema8Upgrade:
             result = SettingsSchemaMigrator.s_Migrate(document)
             data: Any = result.m_get_data()
             assert result.m_is_ok()
-            assert data[SettingsJsonKeys.SCHEMA_VERSION] == 8
+            version = data[SettingsJsonKeys.SCHEMA_VERSION]
+            assert version == SettingsSchemaConstants.CURRENT_SCHEMA_VERSION
             assert SECTION not in data  # an import of an old file must not unhide anything
             return data[SettingsJsonKeys.NODES]
         except Exception:
@@ -102,7 +103,8 @@ class TestSchema8Upgrade:
             rig = Rig(tmp_path)
             assert rig.m_equalizer().m_get_active_preset() is None
             assert rig.m_equalizer().m_get_params()["gains"] == [2.0] * 10
-            assert rig.m_file()[SettingsJsonKeys.SCHEMA_VERSION] == 8
+            version = rig.m_file()[SettingsJsonKeys.SCHEMA_VERSION]
+            assert version == SettingsSchemaConstants.CURRENT_SCHEMA_VERSION
             assert rig.m_file()[SECTION] == {"own": [], "hidden": []}
         except Exception:
             raise

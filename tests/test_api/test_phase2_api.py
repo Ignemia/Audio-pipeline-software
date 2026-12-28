@@ -55,7 +55,8 @@ class TestPhase2LiveHttpApi:
                 f"http://127.0.0.1:{h.m_port}{js_match.group(1)}", timeout=5
             ) as r_js:
                 assert r_js.status == 200
-                assert len(r_js.read()) > 500
+                # The old address only forwards to the Compare tab.
+                assert b"index.html" in r_js.read()
         except Exception:
             raise
         finally:

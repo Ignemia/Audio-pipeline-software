@@ -20,7 +20,7 @@ from tests.architecture.standards_validator.standards_violation import Standards
 
 
 class PythonStandardsScanner:
-    """Scans Python files against ResonantAudio's strict OOP & control-flow standards."""
+    """Scans Python files against Simply Voice's strict OOP & control-flow standards."""
 
     __RE_STATIC: re.Pattern[str] = re.compile(r"^s_[A-Z][A-Za-z0-9]*$")
     __RE_CLASS_STATIC: re.Pattern[str] = re.compile(r"^c_[A-Z][A-Za-z0-9]*$")

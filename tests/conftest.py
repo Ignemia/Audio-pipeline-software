@@ -12,7 +12,7 @@ from src.dsp_inference import ModelAssetCatalog, ModelAssetLocator
 
 @pytest.fixture(scope="session", autouse=True)
 def Isolate_Debug_Directory(tmp_path_factory: pytest.TempPathFactory) -> Iterator[Path]:
-    """Point RESONANT_AUDIO_DEBUG_DIR at a temporary directory for the whole test session."""
+    """Point SIMPLY_VOICE_DEBUG_DIR at a temporary directory for the whole test session."""
     previous = os.environ.get(DiagnosticsConstants.ENV_DEBUG_DIR)
     try:
         debug_dir = tmp_path_factory.mktemp("debug_probes")

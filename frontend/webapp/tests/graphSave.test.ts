@@ -1,0 +1,43 @@
+// The graph follows the server: what it refuses does not stay on screen, what it takes leaves the preset.
+import assert from 'node:assert/strict';
+import { beforeEach, test } from 'node:test';
+import { answers, requests, settle, writes } from './appHarness.ts';
+
+const { bridge, globalState, graphEdges, nodeStates } = await import('../src/workstation/wsState.ts');
+const { disconnectNode, setNodeBypassed } = await import('../src/workstation/wsGraph.ts');
+
+beforeEach(async () => {
+  await settle();
+  bridge.online = true;
+  globalState.activeOverarching = 'close_balanced';
+  nodeStates.gate.bypassed = false;
+  for (const key of Object.keys(answers)) delete answers[key];
+  requests.length = 0;
+});
+
+test('a node switched off leaves the application preset', async () => {
+  await setNodeBypassed('gate', true);
+  await settle();
+  assert.equal(nodeStates.gate.bypassed, true);
+  assert.equal(globalState.activeOverarching, 'custom');
+  const preset = writes().find((request) => request.path === '/api/global');
+  assert.equal(preset?.body?.active_overarching, 'custom');
+});
+
+test('a refused switch changes neither the node nor the preset', async () => {
+  answers['PUT /api/nodes/gate'] = { isRefused: true };
+  await setNodeBypassed('gate', true);
+  await settle();
+  assert.equal(nodeStates.gate.bypassed, false);
+  assert.equal(globalState.activeOverarching, 'close_balanced');
+  assert.deepEqual(writes().map((request) => request.path), ['/api/nodes/gate']);
+});
+
+test('refused wires come back', async () => {
+  answers['POST /api/graph/edges'] = { isRefused: true };
+  const before = graphEdges.value.map((wire) => wire.id);
+  disconnectNode('gate');
+  assert.ok(graphEdges.value.length < before.length);
+  await settle();
+  assert.deepEqual(graphEdges.value.map((wire) => wire.id), before);
+});

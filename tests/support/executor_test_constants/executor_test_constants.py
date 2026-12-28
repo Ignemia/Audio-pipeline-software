@@ -12,5 +12,5 @@ class ExecutorTestConstants:
     PRODUCERS: int = 4
     PER_PRODUCER: int = 25
     RESULT_OK: str = "done"
-    RESULT_THREAD_NAME: str = "ResonantAudioTestDrainThread"
+    RESULT_THREAD_NAME: str = "SimplyVoiceTestDrainThread"
     MSG_BOOM: str = "boom"
