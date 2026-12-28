@@ -44,6 +44,7 @@ from src.dsp_core.node_meta import NodeMeta
 from src.dsp_core.node_registry import NodeRegistry
 from src.dsp_core.node_registry_constants import NodeRegistryConstants
 from src.dsp_core.node_telemetry import NodeTelemetry
+from src.dsp_core.response_curve import ResponseCurve
 from src.dsp_core.service_result import ServiceResult
 from src.dsp_core.service_result_keys import ServiceResultKeys
 from src.dsp_core.telemetry_keys import TelemetryKeys
@@ -87,6 +88,7 @@ __all__ = [
     "IBypassTransition",
     "IReferenceAwareNode",
     "IResponseCurveNode",
+    "ResponseCurve",
     "IAsyncWorkerNode",
     "IDenoiseStatusSource",
     "IFixedModelNode",

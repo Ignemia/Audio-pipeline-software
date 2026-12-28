@@ -111,8 +111,8 @@ class TestSpectrumVoiceSamples:
             freqs, before, after = self.c_Pictures(
                 SpectrumRig(node), SampleAudio.s_Named(name, CLIP_S)
             )
-            drawn_hz = np.asarray(report["freqs_hz"], dtype=np.float64)
-            drawn_db = np.asarray(report["response_db"], dtype=np.float64)
+            drawn_hz = np.asarray(report.m_freqs_hz, dtype=np.float64)
+            drawn_db = np.asarray(report.m_response_db, dtype=np.float64)
             drawn = np.interp(np.log(freqs), np.log(drawn_hz), drawn_db)
             shift = Ref.s_MedianShift(before, after)
             measured = (freqs >= 200.0) & ~np.isnan(shift)

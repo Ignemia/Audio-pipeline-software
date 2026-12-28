@@ -12,6 +12,7 @@ from src.dsp_core import (
     IResponseCurveNode,
     NodeIds,
     NodeImplementationStatus,
+    ResponseCurve,
     ServiceResult,
     StatusCode,
 )
@@ -146,7 +147,7 @@ class EqNode(AudioNode, IAsyncWorkerNode, IResponseCurveNode):
         finally:
             pass
 
-    def m_get_response_curve(self) -> ServiceResult[dict[str, object]]:
+    def m_get_response_curve(self) -> ServiceResult[ResponseCurve]:
         """Report for the current settings, computed on the caller's thread and cached."""
         try:
             consistent = self.__m_config.m_check_consistency({})

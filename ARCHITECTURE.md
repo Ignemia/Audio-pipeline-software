@@ -361,8 +361,8 @@ Two logging lanes, one log. Nothing in `src/` used `logging` before this task.
    (`EqGainFitter`, `EqSectionDesigner`); `EqRemovalDesigner` adds elliptic band-stops for removed bands.
 3. `EqDesignSlot` publishes the design; `EqFilterBank` crossfades to it over 20 ms. The A/B audition copy
    reads the same slot.
-4. `IResponseCurveNode.m_get_response_curve` reports the drawn and actual lines (`EqResponseReporter` computes and
-   keeps the newest report), which the API adds to the node state as `response`.
+4. `IResponseCurveNode.m_get_response_curve` reports the drawn and actual lines as a `ResponseCurve` (`EqResponseReporter` computes and
+   keeps the newest report), which the API turns into JSON and adds to the node state as `response`.
 5. A bypass fades through `BypassCrossfader`, like in the other nodes.
 
 **Preset library (Task 14-002).** `EqPresetCatalog` holds the built-in curves. Own presets and hidden built-in ones are in the section `eq_presets` of the settings file (schema 8). `EqPresetSectionReader` reads that section for loading and for import, `EqCurveImportRules` keeps an imported equalizer curve and its preset name together, `EqPresetRules` checks names and curves, and `EqPresetLibraryService` makes and saves every change in one step. `EqPresetController` serves it:
@@ -565,7 +565,7 @@ simply-voice/
     │   dsp_event_catalog, dsp_event_ring, dsp_log, dsp_object_ring, float_param_spec, hard_bypass_switch,
     │   i_async_worker_node, i_audio_tap_sink, i_bypass_transition, i_calibratable, i_denoise_status_source,
     │   i_dsp_log_sink, i_fixed_model_node, i_gate_state_source, i_latency_reporting_node, i_loopback_consumer,
-    │   i_node_factory, i_reference_aware_node, i_response_curve_node, i_upstream_gate_aware, i_voice_activity_source,
+    │   i_node_factory, i_reference_aware_node, i_response_curve_node, response_curve, i_upstream_gate_aware, i_voice_activity_source,
     │   node_fault_constants, node_fault_state, node_ids, node_meta, node_registry, node_registry_constants,
     │   node_telemetry, service_result, service_result_keys, telemetry_keys, vad_status_keys, voice_activity_event
     ├── dsp_math/               # one class per directory (63): the single source of DSP math: constants and conversions, level meter and

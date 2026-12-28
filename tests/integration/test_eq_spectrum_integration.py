@@ -69,8 +69,8 @@ class TestEqSpectrumIntegration:
             assert isinstance(equalizer, IResponseCurveNode)
             report = equalizer.m_get_response_curve().m_get_data()
             assert report is not None
-            drawn_hz = np.asarray(report["freqs_hz"], dtype=np.float64)
-            drawn_db = np.asarray(report["response_db"], dtype=np.float64)
+            drawn_hz = np.asarray(report.m_freqs_hz, dtype=np.float64)
+            drawn_db = np.asarray(report.m_response_db, dtype=np.float64)
             drawn = np.interp(np.log(freqs), np.log(drawn_hz), drawn_db)
             heard = ~np.isnan(shift)
             low, shaped = heard & (freqs < self.LOW_HZ), heard & (freqs > self.CURVE_FROM_HZ)
