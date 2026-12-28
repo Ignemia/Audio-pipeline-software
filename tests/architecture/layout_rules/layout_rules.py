@@ -137,6 +137,8 @@ class LayoutRules:
                 "IoNodeParamKeys",
                 "IoNodeTelemetryKeys",
                 "IoPresetCatalog",
+                "InputPresetId",
+                "OutputPresetId",
             }
         ),
         "limiter": frozenset(
