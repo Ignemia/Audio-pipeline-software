@@ -337,7 +337,9 @@ class ImportFieldDomain:
         try:
             bounds = self.m_get_bounds()
             if bounds is not None:
-                return ImportDomainMessages.BOUNDS_TEMPLATE.format(lo=bounds[0], hi=bounds[1])
+                return ImportDomainMessages.BOUNDS_TEMPLATE.format(
+                    minimum=bounds[0], maximum=bounds[1]
+                )
             if self.__m_kind == ImportFieldKind.ENUM:
                 return ImportDomainMessages.MEMBERS_TEMPLATE.format(
                     members=", ".join(str(member) for member in self.__m_members)
