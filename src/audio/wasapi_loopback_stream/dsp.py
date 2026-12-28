@@ -26,8 +26,10 @@ def Audio_Decode_Loopback_Bytes(
                 * WasapiLoopbackConstants.SCALE_INT16
             )
         elif bits_per_sample == WasapiLoopbackConstants.BITS_24:
-            byte_count = frames * channels * 3
-            packed_bytes = np.frombuffer(raw, dtype=np.uint8, count=byte_count).reshape(-1, 3)
+            byte_count = frames * channels * WasapiLoopbackConstants.BYTES_PER_INT24
+            packed_bytes = np.frombuffer(raw, dtype=np.uint8, count=byte_count).reshape(
+                -1, WasapiLoopbackConstants.BYTES_PER_INT24
+            )
             signed = (
                 packed_bytes[:, 0].astype(np.int32)
                 | (packed_bytes[:, 1].astype(np.int32) << 8)
@@ -42,22 +44,16 @@ def Audio_Decode_Loopback_Bytes(
         else:
             return np.zeros(frames, dtype=np.float32)
 
-        if channels == 1:
+        if channels == WasapiLoopbackConstants.MONO_CHANNELS:
             return arr
         shaped = arr.reshape(frames, channels)
-        if channels == 2:
+        if channels == WasapiLoopbackConstants.STEREO_CHANNELS:
             return (WasapiLoopbackConstants.STEREO_HALF * (shaped[:, 0] + shaped[:, 1])).astype(
                 np.float32, copy=False
             )
-        if channels == 6:
-            weights = np.asarray(WasapiLoopbackConstants.ITU_DOWNMIX_6CH, dtype=np.float32)
-            return np.clip(
-                shaped @ weights,
-                WasapiLoopbackConstants.MIN_DOWNMIX_CLIP,
-                WasapiLoopbackConstants.MAX_DOWNMIX_CLIP,
-            ).astype(np.float32, copy=False)
-        if channels == 8:
-            weights = np.asarray(WasapiLoopbackConstants.ITU_DOWNMIX_8CH, dtype=np.float32)
+        surround_weights = WasapiLoopbackConstants.SURROUND_DOWNMIX_WEIGHTS.get(channels)
+        if surround_weights is not None:
+            weights = np.asarray(surround_weights, dtype=np.float32)
             return np.clip(
                 shaped @ weights,
                 WasapiLoopbackConstants.MIN_DOWNMIX_CLIP,
@@ -66,7 +62,8 @@ def Audio_Decode_Loopback_Bytes(
 
         ch_rms = LevelMeter.s_RmsPerChannel(shaped)
         active_cnt = max(
-            2, int(np.count_nonzero(ch_rms > WasapiLoopbackConstants.CHANNEL_ACTIVE_RMS))
+            WasapiLoopbackConstants.MIN_ACTIVE_CHANNELS,
+            int(np.count_nonzero(ch_rms > WasapiLoopbackConstants.CHANNEL_ACTIVE_RMS)),
         )
         return np.clip(
             np.sum(shaped, axis=1, dtype=np.float32) / np.float32(active_cnt),
