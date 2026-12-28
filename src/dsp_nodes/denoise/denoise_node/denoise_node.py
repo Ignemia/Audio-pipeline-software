@@ -343,12 +343,12 @@ class DenoiseNode(
             pass
 
     def m_prepare_resume(self) -> int:
-        """Switched on again: start afresh and stay hidden until the voice is through."""
+        """Switched on again: forget old audio, stay hidden until the voice is through."""
         try:
             if not self.__m_ready:
                 return 0
             self.__m_rest.m_reset()
-            self.__m_stream.m_restart_stream()
+            self.__m_stream.m_restart_stream(clear_model=False)
             return self.m_get_latency_samples()
         except Exception:
             return 0

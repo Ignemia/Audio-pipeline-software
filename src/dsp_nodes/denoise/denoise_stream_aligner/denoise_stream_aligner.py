@@ -92,7 +92,7 @@ class DenoiseStreamAligner:
         """First block, a larger block or a new stability buffer: the delay changes."""
         try:
             if self.__m_block > 0:
-                self.__m_worker.m_restart_stream()
+                self.__m_worker.m_restart_stream(clear_model=False, is_mid_voice=True)
                 self.__m_mixer.m_request_declick()
             self.__m_block = max(self.__m_block, sample_count)
             self.__m_lag = self.__m_worker.m_get_lag(self.__m_block, stability_ms)

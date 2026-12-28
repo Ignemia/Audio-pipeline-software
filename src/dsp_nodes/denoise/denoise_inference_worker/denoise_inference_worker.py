@@ -64,6 +64,7 @@ class DenoiseInferenceWorker:
             self.__m_stream_start: int = 0  # where the wanted stream begins in the input ring
             self.__m_position: int = 0
             self.__m_base: int = 0
+            self.__m_first_voice: int = 0  # output before it is only the start-up of the model
             self.__m_missing: bool = False
             self.__m_missed: int = 0
             self.__m_seen_missed: int = 0
@@ -178,18 +179,22 @@ class DenoiseInferenceWorker:
         finally:
             pass
 
-    def m_restart_stream(self, clear_model: bool = True) -> bool:
+    def m_restart_stream(self, clear_model: bool = True, is_mid_voice: bool = False) -> bool:
         """Audio thread: forget everything queued; the next block starts a new stream.
 
         Blocks that arrive before the engine is ready for it wait in the input ring.
 
-        clear_model False keeps what the model has learned about the room noise.
+        clear_model False keeps what the model has learned about the voice and the room noise; a
+        model that starts afresh in the middle of a word swallows its next syllable. is_mid_voice:
+        the microphone goes on without a break, so the silence that a model gives out until its
+        first input is through must not replace the voice; m_pull skips it.
         """
         try:
             self.__m_clear_model = self.__m_clear_model or clear_model
             self.__m_stream_start = self.__m_input.m_get_write_position()
             self.__m_wanted_stream += 1
             self.__m_position = 0
+            self.__m_first_voice = self.m_get_core_delay() if is_mid_voice else 0
             self.__m_missing = False
             if not self.m_is_running():
                 self.__m_begin_stream()
@@ -224,7 +229,7 @@ class DenoiseInferenceWorker:
         """Audio thread: queue one block, also while the engine prepares a new stream."""
         try:
             if self.__m_input.m_available_write() < sample_count:
-                self.m_restart_stream()
+                self.m_restart_stream(clear_model=False, is_mid_voice=True)
                 self.__m_missing = True
                 return 0
             self.__m_position += sample_count
@@ -238,7 +243,8 @@ class DenoiseInferenceWorker:
         """Audio thread: write the block that is lag samples old; returns its usable length."""
         try:
             start = self.__m_position - sample_count - lag
-            if self.__m_wanted_stream != self.__m_done_stream or start < 0:
+            is_starting = self.__m_wanted_stream != self.__m_done_stream
+            if is_starting or start < self.__m_first_voice:
                 return 0
             target = self.__m_base + start
             ready = min(sample_count, self.__m_output.m_get_write_position() - target)
