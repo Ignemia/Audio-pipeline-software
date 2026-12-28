@@ -471,7 +471,7 @@ A listener on a call hears "random bursts of clicking sounds" from the app's vir
 
 #### Resolution
 - **Fixed in Task 6-004** ([`docs/plans/m06_monitor_output_device_plan.md`](./docs/plans/m06_monitor_output_device_plan.md) v1.1): `MonitorOutputDeviceCatalog` lists real `audiooutput` devices (`enumerateDevices()`, with a one-click **Show device names** permission request), `BrowserAudioMonitorPlayer.setOutputDevice()` applies `AudioContext.setSinkId()` on every context creation and live on **OK**, and `wsMonitorOutput.ts` re-applies the saved label on settings load/import/reset and on `devicechange`. The device label stays the persisted value (no server change). A missing device or a rejected `setSinkId` plays on the OS default with one toast; Firefox/Safari disable the dropdown with a note.
-- Verified by the frontend gate (`check:standards`, `typecheck`, `build`); live check pending in `MANUAL_TESTING_PLAN.md` Test Case 19.
+- Verified by the frontend gate (`check:standards`, `typecheck`, `build`); verified live by the user 2026-12-12 (`MANUAL_TESTING_PLAN.md` Test Case 19).
 
 ---
 
@@ -518,7 +518,7 @@ A listener on a call hears "random bursts of clicking sounds" from the app's vir
 - Use a 48 kHz / 44.1 kHz mic, or a 64/128-sample buffer with a 16 kHz mic.
 
 #### Planned Resolution Path
-- After Phase 5: live test with Bluetooth HFP mics (Test Case 20 step 10), scale the priming level and target with the push length, and re-measure once `KD-010` lands.
+- After Phase 5: live test with Bluetooth HFP mics (Test Case 20 step 10), scale the priming level and target with the push length, and re-measure with the fill estimator of `KD-010` (resolved 2026-12-09).
 
 ---
 
@@ -543,7 +543,7 @@ A listener on a call hears "random bursts of clicking sounds" from the app's vir
 - None needed for speech. Avoid heavy CPU load on the server while streaming.
 
 #### Planned Resolution Path
-- After Phase 5: P-only acquisition or conditional integration, a target calibrated per device period and push length, and a latency/tolerance decision on the 20 ms target. Re-measure once `KD-010` lands.
+- After Phase 5: P-only acquisition or conditional integration, a target calibrated per device period and push length, and a latency/tolerance decision on the 20 ms target. Re-measure with the fill estimator of `KD-010` (resolved 2026-12-09).
 
 ---
 
