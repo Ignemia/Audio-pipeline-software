@@ -22,6 +22,7 @@ from src.dsp_nodes.denoise import (
     DenoisePriorityController,
     MlxInworldEngine,
 )
+from src.win32 import ProcessHandle
 from tests.support.denoise_harness import DenoiseHarness
 from tests.support.fake_denoise_engine import FakeDenoiseEngine
 from tests.support.fake_denoise_engine_factory import FakeDenoiseEngineFactory
@@ -55,11 +56,12 @@ class TestStallsAndRestarts:
         size = InferenceConstants.INWORLD_BLOCK_SAMPLES
         parent, child = SharedHopChannel(size), SharedHopChannel(size)
         server: threading.Thread | None = None
+        app = ProcessHandle(os.getpid(), ProcessHandle.ACCESS_SYNCHRONIZE)
         try:
             assert handler.m_warm_up().m_is_ok()
             assert child.m_attach(str(parent.m_create().m_get_data())).m_is_ok()
             child.m_set_status(HopChannelStatus.READY, 0)
-            server = threading.Thread(target=child.m_serve, args=(handler, os.getpid()))
+            server = threading.Thread(target=child.m_serve, args=(handler, app))
             server.start()
             noise = np.random.default_rng(1).standard_normal(30 * size).astype(np.float32)
             out = np.zeros_like(noise)
@@ -81,6 +83,7 @@ class TestStallsAndRestarts:
             parent.m_request_stop()
             if server is not None:
                 server.join(5.0)
+            app.m_close()
             child.m_close()
             parent.m_close()
 

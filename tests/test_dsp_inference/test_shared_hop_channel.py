@@ -12,7 +12,10 @@ from unittest.mock import Mock
 import numpy as np
 import pytest
 
-from src.dsp_inference import HopChannelStatus, SharedHopChannel
+from src.dsp_core import ServiceResult
+from src.dsp_inference import HopChannelStatus, InworldChildExit, SharedHopChannel
+from src.dsp_inference.inworld_child_main import InworldChildMain
+from src.win32 import ProcessHandle
 from tests.support.echo_hop_handler import EchoHopHandler
 
 SUPPORT = Path(__file__).resolve().parents[1] / "support"
@@ -71,14 +74,16 @@ class TestSharedHopChannel:
         handler = EchoHopHandler(0.0)
         ended: list[bool] = []
 
+        app = ProcessHandle(os.getpid(), ProcessHandle.ACCESS_SYNCHRONIZE)
+
         def serve() -> bool:
             """Run the child's loop and keep its answer."""
-            ended.append(child.m_serve(handler, os.getpid()))
+            ended.append(child.m_serve(handler, app))
             return True
 
         try:
             assert child.m_attach(str(parent.m_create().m_get_data())).m_is_ok()
-            assert not child.m_serve(handler, 0)  # no handle to the parent
+            assert not child.m_serve(handler, ProcessHandle(0))  # no handle to the parent
             assert child.m_set_status(HopChannelStatus.READY)
             server = threading.Thread(target=serve, daemon=True)
             server.start()
@@ -97,8 +102,29 @@ class TestSharedHopChannel:
         except Exception:
             raise
         finally:
+            app.m_close()
             child.m_close()
             parent.m_close()
+
+    def test_child_opens_the_app_before_the_warm_up(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        """The handle exists before the slow part, and is what the loop watches."""
+        try:
+            steps = Mock()
+            steps.channel.return_value.m_attach.return_value = ServiceResult.s_Ok(True, "")
+            steps.handler.return_value.m_warm_up.return_value = ServiceResult.s_Ok(True, "")
+            module = "src.dsp_inference.inworld_child_main.inworld_child_main."
+            monkeypatch.setattr(module + "SharedHopChannel", steps.channel)
+            monkeypatch.setattr(module + "InworldHopHandler", steps.handler)
+            monkeypatch.setattr(module + "ProcessHandle", steps.app)
+            assert InworldChildMain.s_Serve("hops", 1234) == InworldChildExit.OK
+            names = [name for name, _, _ in steps.mock_calls]
+            assert names.index("app") < names.index("handler().m_warm_up")
+            watched = steps.channel.return_value.m_serve.call_args.args[1]
+            assert watched is steps.app.return_value
+        except Exception:
+            raise
+        finally:
+            pass
 
     def test_child_exits_with_parent(self) -> None:
         """Killing the parent ends the child."""

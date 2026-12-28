@@ -7,6 +7,7 @@ from src.dsp_inference.enums import HopChannelStatus, InworldChildExit
 from src.dsp_inference.inference_constants import InferenceConstants
 from src.dsp_inference.inworld_hop_handler import InworldHopHandler
 from src.dsp_inference.shared_hop_channel import SharedHopChannel
+from src.win32 import ProcessHandle
 
 
 class InworldChildMain:
@@ -38,7 +39,10 @@ class InworldChildMain:
     def s_Serve(channel_name: str, parent_pid: int) -> InworldChildExit:
         """Attach to the parent's channel, warm up and answer hops until the parent is done."""
         channel = SharedHopChannel(InferenceConstants.INWORLD_BLOCK_SAMPLES)
+        parent: ProcessHandle | None = None
         try:
+            # Opened before the warm-up of up to two minutes: the app's id may be reused.
+            parent = ProcessHandle(parent_pid, ProcessHandle.ACCESS_SYNCHRONIZE)
             handler = InworldHopHandler()
             attached = channel.m_attach(channel_name)
             if attached.m_is_err():
@@ -51,7 +55,7 @@ class InworldChildMain:
                 return InworldChildExit.NOT_READY
             print(ready.m_get_message(), flush=True)
             channel.m_set_status(HopChannelStatus.READY, handler.m_get_delay_samples())
-            if not channel.m_serve(handler, parent_pid):
+            if not channel.m_serve(handler, parent):
                 return InworldChildExit.FAILED
             return InworldChildExit.OK
         except Exception as exc:
@@ -59,6 +63,8 @@ class InworldChildMain:
             channel.m_set_status(HopChannelStatus.FAILED)
             return InworldChildExit.NOT_READY
         finally:
+            if parent is not None:
+                parent.m_close()
             channel.m_close()
 
     @staticmethod

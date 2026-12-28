@@ -213,9 +213,12 @@ class SharedHopChannel:
         finally:
             pass
 
-    def m_serve(self, handler: IHopHandler, parent_pid: int) -> bool:
-        """Child: answer hops until the end; True when the parent said stop or exited."""
-        parent = ProcessHandle(parent_pid, ProcessHandle.ACCESS_SYNCHRONIZE)
+    def m_serve(self, handler: IHopHandler, parent: ProcessHandle) -> bool:
+        """Child: answer hops until the end; True when the parent said stop or exited.
+
+        parent is the caller's handle to the app, opened before anything that takes long, so
+        that Windows cannot give the app's id to another program in between.
+        """
         try:
             parent_handle = parent.m_get_value()
             if parent_handle is None:
@@ -250,7 +253,7 @@ class SharedHopChannel:
             self.m_set_status(HopChannelStatus.FAILED)
             return False
         finally:
-            parent.m_close()
+            pass
 
     def m_request_stop(self) -> bool:
         """Parent: tell the child to exit."""
