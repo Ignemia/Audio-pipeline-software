@@ -1,5 +1,6 @@
 """Drift-corrected server-side output stream feeding one playback device (Task 21-002A)."""
 
+import math
 import threading
 import time
 from collections.abc import Callable
@@ -335,8 +336,8 @@ class HardwareOutputStreamService:
                 if self.__m_primed
                 else self.__m_ctrl.m_get_hold_ratio()
             )
-            chunks = -(-total // MasterOutputConstants.PUSH_CHUNK_FRAMES)
-            step = -(-total // chunks)
+            chunks = math.ceil(total / MasterOutputConstants.PUSH_CHUNK_FRAMES)
+            step = math.ceil(total / chunks)
             queued = 0
             for start in range(0, total, step):
                 queued += self.__m_render_locked(block[start : start + step], ratio)
