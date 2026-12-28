@@ -7,7 +7,6 @@ from src.api.input_reconnect_constants import InputReconnectConstants
 from src.audio import (
     AudioDeviceDirection,
     AudioDeviceInfo,
-    AudioEngineConfig,
     AudioEngineService,
     AudioEngineStatus,
     DeviceDiscoveryService,
@@ -208,14 +207,7 @@ class InputReconnectPass:
                     if device.m_supports_rate(std_rate)
                     else device.m_get_supported_rates()[0]
                 )
-            new_cfg = AudioEngineConfig(
-                input_device_index=device.m_get_index(),
-                sample_rate=std_rate,
-                input_sample_rate=in_rate,
-                buffer_size=cfg.m_get_buffer_size_preset(),
-                monitor_target=cfg.m_get_monitor_target(),
-                monitor_enabled=cfg.m_is_monitor_enabled(),
-            )
+            new_cfg = cfg.m_with(input_device_index=device.m_get_index(), input_sample_rate=in_rate)
             res = self.__m_engine.m_reconfigure(new_cfg)
             if res.m_is_ok() and self.__m_engine.m_is_running():
                 return True

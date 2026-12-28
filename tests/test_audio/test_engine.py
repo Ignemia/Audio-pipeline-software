@@ -4,6 +4,7 @@ import time
 from pathlib import Path
 
 import numpy as np
+import pytest
 
 from src.api import BrowserAudioStreamService
 from src.audio import (
@@ -207,6 +208,29 @@ class TestAudioEngineService:
 
             stream.m_reset()
             assert stream.m_is_session_current(s2) is False
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_config_copy_keeps_every_value_that_is_not_changed(self) -> None:
+        """m_with replaces the named values only and refuses a name that does not exist."""
+        try:
+            config = AudioEngineConfig(
+                input_device_index=3,
+                sample_rate=48000,
+                input_sample_rate=44100,
+                buffer_size=BufferSizePreset.SAFE,
+                monitor_enabled=True,
+            )
+            moved = config.m_with(input_device_index=None)
+
+            assert moved.m_get_input_device_index() is None
+            assert moved.m_get_input_sample_rate() == 44100
+            assert moved.m_get_buffer_size_preset() == BufferSizePreset.SAFE
+            assert moved.m_is_monitor_enabled() is True
+            with pytest.raises(RuntimeError):
+                config.m_with(buffer_sise=BufferSizePreset.SAFE)
         except Exception:
             raise
         finally:

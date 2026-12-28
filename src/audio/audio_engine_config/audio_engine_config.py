@@ -1,5 +1,7 @@
 """Immutable validated configuration snapshot for AudioEngineService."""
 
+from typing import Any
+
 from src.audio.audio_engine_constants import AudioEngineConstants
 from src.audio.audio_engine_json_keys import AudioEngineJsonKeys
 from src.audio.enums import BufferSizePreset, MonitorOutputTarget
@@ -107,17 +109,31 @@ class AudioEngineConfig:
         finally:
             pass
 
+    def m_with(self, **changes: Any) -> "AudioEngineConfig":
+        """Return a copy with the named constructor values replaced; every other one is kept.
+
+        An unknown name raises, so that a mistyped change is not lost without a sign.
+        """
+        try:
+            values: dict[str, Any] = {
+                "input_device_index": self.__m_input_device_index,
+                "sample_rate": self.__m_sample_rate,
+                "input_sample_rate": self.__m_input_sample_rate,
+                "buffer_size": self.__m_buffer_size,
+                "monitor_target": self.__m_monitor_target,
+                "monitor_enabled": self.__m_monitor_enabled,
+            }
+            values.update(changes)
+            return AudioEngineConfig(**values)
+        except Exception as exc:
+            raise RuntimeError(f"Failed copying AudioEngineConfig: {exc}") from exc
+        finally:
+            pass
+
     def m_with_monitoring(self, enabled: bool) -> "AudioEngineConfig":
         """Return a new AudioEngineConfig with updated monitor_enabled flag."""
         try:
-            return AudioEngineConfig(
-                input_device_index=self.__m_input_device_index,
-                sample_rate=self.__m_sample_rate,
-                input_sample_rate=self.__m_input_sample_rate,
-                buffer_size=self.__m_buffer_size,
-                monitor_target=self.__m_monitor_target,
-                monitor_enabled=enabled,
-            )
+            return self.m_with(monitor_enabled=enabled)
         except Exception:
             return self
         finally:
@@ -126,14 +142,7 @@ class AudioEngineConfig:
     def m_with_monitor_target(self, target: MonitorOutputTarget) -> "AudioEngineConfig":
         """Return a new AudioEngineConfig routing the monitor to target (browser or hardware)."""
         try:
-            return AudioEngineConfig(
-                input_device_index=self.__m_input_device_index,
-                sample_rate=self.__m_sample_rate,
-                input_sample_rate=self.__m_input_sample_rate,
-                buffer_size=self.__m_buffer_size,
-                monitor_target=target,
-                monitor_enabled=self.__m_monitor_enabled,
-            )
+            return self.m_with(monitor_target=target)
         except Exception:
             return self
         finally:

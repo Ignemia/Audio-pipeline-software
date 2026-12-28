@@ -263,12 +263,10 @@ class EngineControlController(BaseApiController):
                 else cur.m_is_monitor_enabled()
             )
 
-            new_cfg = AudioEngineConfig(
+            new_cfg = cur.m_with(
                 input_device_index=dev_idx,
-                sample_rate=cur.m_get_sample_rate(),
                 input_sample_rate=in_rate,
                 buffer_size=buffer_preset,
-                monitor_target=cur.m_get_monitor_target(),
                 monitor_enabled=mon_enabled,
             )
 

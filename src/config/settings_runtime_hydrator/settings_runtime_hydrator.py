@@ -3,7 +3,6 @@
 from collections.abc import Callable
 
 from src.audio import (
-    AudioEngineConfig,
     AudioEngineService,
     DeviceDiscoveryService,
     INodeCommandExecutor,
@@ -297,7 +296,7 @@ class SettingsRuntimeHydrator:
 
             cur_engine_cfg = self.__m_engine.m_get_config()
             target_monitor = cur_engine_cfg.m_is_monitor_enabled() if preserve_monitor else False
-            engine_cfg = AudioEngineConfig(
+            engine_cfg = cur_engine_cfg.m_with(
                 input_device_index=dev_idx,
                 sample_rate=global_cfg.m_get_sample_rate(),
                 input_sample_rate=in_rate,
