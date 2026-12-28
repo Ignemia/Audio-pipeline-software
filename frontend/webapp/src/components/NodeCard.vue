@@ -66,8 +66,6 @@ function pinClasses(pin: PinClass): Record<string, boolean> {
     'ra-pin-in-main': pin === 'pin-in-main',
     'ra-pin-in-anc': pin === 'pin-in-anc',
     'ra-pin-out': pin === 'pin-out',
-    'ra-pin-shape-square': isIn,
-    'ra-pin-shape-circle': !isIn,
     [`ra-pin-dock-${dock ? dock.side : isIn ? 'left' : 'right'}`]: true,
     'ra-pin-active': props.activePin === pin,
     'ra-pin-target-hover': props.hoverPin === pin,
