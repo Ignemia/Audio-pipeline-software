@@ -690,7 +690,7 @@ Goal: Fine control of the tone with a live voice spectrum, and noise removal by 
     - [x] Integration testing
     - [x] Smoke tests
     - [x] Black box testing
-    - [x] Manual testing (Drag EQ band nodes vertically and horizontally in the browser popup, switch 7/10/15/Custom bands, and verify live tonal shaping) *(deferred to [`BACKLOG.md`](./BACKLOG.md))*
+    - [x] Manual testing (Drag EQ band nodes vertically and horizontally in the browser popup, change the number of bands from 3 to 32, and verify live tonal shaping) *(deferred to [`BACKLOG.md`](./BACKLOG.md))*
 
 ### Task 14-002: Voice Presets for the Equalizer (`src/dsp_nodes/eq/`, `src/config/`)
 - [x] Ten built-in voice presets from research, a pitch configuration for four of them, Custom, own presets and hiding (plan `docs/plans/m14_002_voice_presets_plan.md`)
@@ -825,7 +825,7 @@ Plan v2.3 for Tasks 16-004 to 16-007 (approved, implemented and automatically te
 
 ## MILESTONE 17: Dual-Mic Acoustic Noise Cancellation (ANC Input & ANC Filter)
 
-### Task 17-001: Auxiliary Reference Mic Capture & NLMS Adaptive Subtraction (`src/dsp_nodes/anc_input/node.py`, `src/dsp_nodes/anc_filter/node.py`)
+### Task 17-001: Auxiliary Reference Mic Capture & NLMS Adaptive Subtraction (`src/dsp_nodes/anc_input/`, `src/dsp_nodes/anc_filter/`)
 - [ ] Implement `AncMicInputNode` (secondary ambient microphone stream, `trim` dB, fractional/sample `delayComp` $0.0\text{–}20.0\text{ ms}$ distance compensation, `phaseInvert`) and 2-Input/1-Output `AncFilterNode` (NLMS adaptive phase cancellation, `strength`, `depthDb`, `phaseAlign`, `leakProtect` double-talk voice bleed guard, `filterBand`, `filterOrder`, `muStep`) wired to `PUT /api/nodes/anc_input` and `PUT /api/nodes/anc_filter`
   - [ ] Plan
   - [ ] Plan review
@@ -836,7 +836,7 @@ Plan v2.3 for Tasks 16-004 to 16-007 (approved, implemented and automatically te
     - [ ] Integration testing
     - [ ] Smoke tests
     - [ ] Black box testing
-    - [ ] Manual testing (Add `ANC Mic Input` and `ANC Filter` via the `+` menu in the browser mockup, configure delay/strength, and verify live cancellation telemetry)
+    - [ ] Manual testing (Add `ANC Mic Input` and `ANC Filter` via the `+` menu in the webapp, configure delay/strength, and verify live cancellation telemetry)
 
 ---
 
@@ -915,8 +915,8 @@ Goal: Own order of the processing steps, safe scripting, control by AI agents ov
 
 ## MILESTONE 18: Multi-Instance Custom Node Spawning & Pipeline Reordering
 
-### Task 18-001: Dynamic Node Factory & Custom Node Wizard Backend (`src/dsp_nodes/default_node_catalog/default_node_catalog.py` (registry-based; no separate factory))
-- [ ] Implement `NodeFactoryService` supporting `POST /api/nodes/spawn` and `DELETE /api/nodes/<node_id>` to back the mockup's `+` Add Node drop-up menu and **"✨ Create Custom Node..."** wizard (cloning base DSP archetypes or multi-instance nodes with isolated filter states, custom names, badges, and default parameters)
+### Task 18-001: Dynamic Node Factory & Custom Node Wizard Backend (`src/dsp_nodes/default_node_catalog/`, registry-based: no separate factory)
+- [ ] Implement node spawning through the node registry and catalog, supporting `POST /api/nodes/spawn` and `DELETE /api/nodes/<node_id>` to back the webapp's `+` Add Node menu and **"✨ Create Custom Node..."** wizard (cloning base DSP archetypes or multi-instance nodes with isolated filter states, custom names, badges, and default parameters)
   - [ ] Plan
   - [ ] Plan review
   - [ ] Implement
@@ -932,7 +932,7 @@ Goal: Own order of the processing steps, safe scripting, control by AI agents ov
 
 ## MILESTONE 19: Programmable Python Script Node Sandbox
 
-### Task 19-001: User Script Context API & Fault-Isolated Custom DSP Node (`src/scripting/api.py`, `src/dsp_nodes/custom_node/node.py`)
+### Task 19-001: User Script Context API & Fault-Isolated Custom DSP Node (`src/scripting/`, `src/dsp_nodes/custom_node/`)
 - [ ] Define `UserScriptContext` giving custom user Python scripts safe access to audio buffer processing (`process(samples, sample_rate)`), built-in DSP primitives (Biquad filters, envelope followers, delay lines, FFT), and declarative UI parameter registration (`add_slider`, `add_toggle`, `add_dropdown`) rendered dynamically in the browser node popup via `POST /api/scripts/reload`
   - [ ] Plan
   - [ ] Plan review
@@ -949,8 +949,8 @@ Goal: Own order of the processing steps, safe scripting, control by AI agents ov
 
 ## MILESTONE 20: Embedded MCP Server Connector for AI Agent Control
 
-### Task 20-001: Model Context Protocol (MCP) Server Service (`src/mcp/server.py`)
-- [ ] Implement an embedded MCP server exposing Simply Voice's live state and controls as MCP Tools & Resources (`get_graph_topology`, `spawn_node`, `remove_node`, `connect_nodes`, `get_node_parameters`, `set_node_parameter`, `get_live_telemetry`, `create_custom_script_node`), synchronized with both the `AudioGraph` and the browser mockup GUI
+### Task 20-001: Model Context Protocol (MCP) Server Service (`src/mcp/`)
+- [ ] Implement an embedded MCP server exposing Simply Voice's live state and controls as MCP Tools & Resources (`get_graph_topology`, `spawn_node`, `remove_node`, `connect_nodes`, `get_node_parameters`, `set_node_parameter`, `get_live_telemetry`, `create_custom_script_node`), synchronized with both the `AudioGraph` and the webapp
   - [ ] Plan
   - [ ] Plan review
   - [ ] Implement
@@ -960,7 +960,7 @@ Goal: Own order of the processing steps, safe scripting, control by AI agents ov
     - [ ] Integration testing
     - [ ] Smoke tests
     - [ ] Black box testing
-    - [ ] Manual testing (Invoke MCP tools from an agent client and watch the browser mockup nodes, wires, and sliders update live)
+    - [ ] Manual testing (Invoke MCP tools from an agent client and watch the nodes, wires, and sliders of the webapp update live)
 
 ---
 
@@ -986,7 +986,7 @@ Goal: Own order of the processing steps, safe scripting, control by AI agents ov
     - [x] Black box testing *(live HTTP harness: 200 + report, 400 only for a future `schema_version`, 405 on the wrong verb, 404 on an unknown sub-path, 500 + report with the store revision unchanged when the worker refuses)*
     - [x] Manual testing *(user live-verified on `--test-env` 2026-12-04: exported the real settings, imported a hand-edited partial file, the report was correct and only the intended values changed — recorded as Test Case 17 in [`MANUAL_TESTING_PLAN.md`](./MANUAL_TESTING_PLAN.md))*
 
-### Task 21-001: Shareable Named Preset Libraries (`src/config/presets.py`)
+### Task 21-001: Shareable Named Preset Libraries (`src/config/`)
 - [ ] Serialize and deserialize shareable named workstation preset packs (`presets/*.json` with node instances, custom nodes, links, 2D canvas positions, parameters, and script paths) via `GET /api/presets` and `POST /api/presets/save` *(Note: automatic local user settings persistence `settings.json` was pulled forward into Milestone 03, and the manual file-transfer half of this task — audio-only settings export plus tolerant partial import — was pulled forward and landed as **Task 21-001A** on 2026-12-04. What remains here is the shareable **named preset library** (`presets/*.json`, `GET /api/presets`, `POST /api/presets/save`) on top of that transfer layer.)*
   - [ ] Plan
   - [ ] Plan review
@@ -1012,7 +1012,7 @@ Goal: Own order of the processing steps, safe scripting, control by AI agents ov
     - [x] Manual testing (Test Case 20: Discord / OBS receive the voice from `CABLE Output` or Voicemeeter) *(deferred to [`BACKLOG.md`](./BACKLOG.md))*
 
 ### Task 21-002B: Bundled Virtual Cable Silent Installer (`installer/setup_virtual_cable.py`) *(deferred, 2026-12-08)*
-- [ ] Report driver status in the Global Settings badge and wire `POST /api/devices/install-virtual-cable` to launch `VBCABLE_Setup_x64.exe -i -h` with UAC elevation and refresh devices on completion (detection and routing ship in 21-002A)
+- [ ] Report driver status in a badge on the Settings tab and wire `POST /api/devices/install-virtual-cable` to launch `VBCABLE_Setup_x64.exe -i -h` with UAC elevation and refresh devices on completion (detection and routing ship in 21-002A)
   - [ ] Plan
   - [ ] Plan review
   - [ ] Implement
@@ -1035,7 +1035,7 @@ Goal: Own order of the processing steps, safe scripting, control by AI agents ov
     - [ ] Manual testing
 
 ### Task 21-003: Standalone Windows Bundle & App-Mode Launcher (`installer/build_package.py`)
-- [ ] Package the Python HTTP server, DSP engine, ONNX models, `design/mockup/` GUI assets, and bundled Virtual Cable installer via PyInstaller, launching the mockup automatically in a borderless desktop app-mode window (`pywebview` / Edge `--app=http://127.0.0.1:<port>`)
+- [ ] Package the Python HTTP server, DSP engine, ONNX models, the built webapp (`frontend/webapp/dist/`), and bundled Virtual Cable installer via PyInstaller, launching the app automatically in a borderless desktop app-mode window (`pywebview` / Edge `--app=http://127.0.0.1:<port>`)
   - [ ] Plan
   - [ ] Plan review
   - [ ] Implement
