@@ -4,7 +4,6 @@
 class VadHookConstants:
     """Routes, event names, timing and capacity constants of the VAD hook (plan 13-003)."""
 
-    ROUTE_PREFIX: str = "/api/hooks"
     ROUTE_VAD_STREAM: str = "/api/hooks/vad/stream"
     ROUTE_VAD_STATUS: str = "/api/hooks/vad/status"
     ROUTE_VAD_TEST: str = "/api/hooks/vad/test"

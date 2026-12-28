@@ -14,5 +14,4 @@ class AudioStreamConstants:
     HEADER_FORMAT: str = "X-Audio-Format"
     ROUTE_MONITOR_STREAM: str = "/api/audio/monitor/stream"
     IDLE_POLL_SECONDS: float = 0.002
-    BYTES_PER_FLOAT32: int = 4
     CHUNK_TERMINATOR: bytes = b"0\r\n\r\n"

@@ -4,7 +4,6 @@
 class DebugRouteConstants:
     """Routes and messages of the /api/debug endpoints."""
 
-    ROUTE_PREFIX: str = "/api/debug"
     ROUTE_STATUS: str = "/api/debug/status"
     ROUTE_LOG_TAIL: str = "/api/debug/log/tail"
     ROUTE_LOG_TAIL_LINES: str = "/api/debug/log/tail/<lines>"
