@@ -1,16 +1,22 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue';
 import { SETTINGS_ONE_PAGE, SETTINGS_SECTIONS, type SettingsSection } from '../constants/settingsLayout';
+import type { ConfigMode } from '../types/pipeline';
 import { discardSettings, saveSettings } from '../workstation/settingsSession';
 import { globalTemp, selectGlobalMode } from '../workstation/wsGlobalPopup';
 import { tabPanelAttrs } from '../workstation/tabStep';
 import { ui, windowSize } from '../workstation/wsState';
+import ChoiceRow from './ChoiceRow.vue';
 import SettingsBuffer from './SettingsBuffer.vue';
 import SettingsDevices from './SettingsDevices.vue';
 import SettingsPresets from './SettingsPresets.vue';
 import SettingsStorageCard from './SettingsStorageCard.vue';
 import TabRow from './TabRow.vue';
 
+const MODE_CHOICES: { id: ConfigMode; label: string; elementId: string }[] = [
+  { id: 'basic', label: 'Basic', elementId: 'card-mode-basic' },
+  { id: 'adv', label: 'Advanced', elementId: 'card-mode-adv' },
+];
 const section = ref<SettingsSection>('preset');
 const isAdvanced = computed(() => globalTemp.mode === 'adv');
 /** A small window shows one section at a time, so nothing needs scrolling. */
@@ -31,10 +37,8 @@ const panelOf = (id: SettingsSection): Record<string, string> => tabPanelAttrs(h
   <main id="page-settings" class="ra-settings-page" :class="{ 'has-tabs': hasTabs }">
     <div class="ra-settings-top">
       <span>Detail level</span>
-      <div id="settings-mode-toggle" class="ra-segmented-pill" role="group" aria-label="Detail level">
-        <button id="card-mode-basic" type="button" class="ra-segmented-pill__btn" :class="{ 'is-active': !isAdvanced }" :aria-pressed="!isAdvanced" @click="selectGlobalMode('basic')">Basic</button>
-        <button id="card-mode-adv" type="button" class="ra-segmented-pill__btn" :class="{ 'is-active': isAdvanced }" :aria-pressed="isAdvanced" @click="selectGlobalMode('adv')">Advanced</button>
-      </div>
+      <ChoiceRow id="settings-mode-toggle" class="ra-choice-row--track" aria-label="Detail level" :options="MODE_CHOICES"
+        :active="globalTemp.mode" @select="selectGlobalMode" />
       <div class="ra-settings-top__save">
         <span id="settings-save-hint" class="ra-settings-top__hint">OK saves your settings changes. Cancel discards them.</span>
         <button type="button" class="ra-btn-secondary" @click="discardSettings()">Cancel</button>

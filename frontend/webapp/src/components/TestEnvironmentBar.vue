@@ -7,6 +7,7 @@ import type { HardwareTier } from '../types/pipeline';
 import { openAppTab } from '../workstation/useAppTab';
 import { cycleHardwareTier, setHardwareTier, setWindowSize } from '../workstation/wsGraph';
 import { bridge, globalState, windowSize } from '../workstation/wsState';
+import ChoiceRow from './ChoiceRow.vue';
 
 const SIZES = [
   { id: 'btn-size-720', width: WIN_BOUNDS.MIN_W, height: WIN_BOUNDS.MIN_H },
@@ -19,7 +20,16 @@ const TIERS: { id: string; tier: HardwareTier; label: string; title: string }[] 
   { id: 'btn-hw-high', tier: 'high', label: 'High-Tier Rig', title: 'Simulate a high-tier PC (Ryzen 7/9, Core i7/i9)' },
 ];
 
-const isSize = (width: number, height: number): boolean => windowSize.width === width && windowSize.height === height;
+const SIZE_CHOICES = SIZES.map((size) => ({ id: size.id, elementId: size.id, label: `${size.width} × ${size.height}` }));
+const TIER_CHOICES = TIERS.map(({ id, tier, label, title }) => ({ id: tier, elementId: id, label, title }));
+
+const activeSize = computed((): string | null =>
+  SIZES.find((size) => windowSize.width === size.width && windowSize.height === size.height)?.id ?? null);
+
+function pickSize(id: string): void {
+  const size = SIZES.find((entry) => entry.id === id);
+  if (size) setWindowSize(size.width, size.height);
+}
 const tierLabel = computed(() => TIERS.find((option) => option.tier === globalState.hardwareTier)?.label ?? 'High-Tier Rig');
 const presetLabel = computed(() => OVERARCHING_PRESETS[globalState.activeOverarching]?.label ?? 'Mic Close · Balanced');
 const envLabel = computed(() => bridge.environment.label || 'Implemented-Only Test Env');
@@ -30,13 +40,10 @@ const envLabel = computed(() => bridge.environment.label || 'Implemented-Only Te
     <span id="top-bar-env-pill" class="ra-test-bar__env" title="Only filters that are really implemented can be used.">
       <span id="top-bar-env-label">{{ envLabel }}</span>
     </span>
-    <div class="ra-test-bar__group" role="group" aria-label="Window size">
-      <button v-for="size in SIZES" :id="size.id" :key="size.id" type="button" class="ra-test-bar__btn" :class="{ 'is-active': isSize(size.width, size.height) }" @click="setWindowSize(size.width, size.height)">{{ size.width }} × {{ size.height }}</button>
-    </div>
+    <ChoiceRow aria-label="Window size" :options="SIZE_CHOICES" :active="activeSize" @select="pickSize" />
     <span id="ribbon-dim-badge" class="ra-test-bar__size" title="Drag the edges or corners of the window to resize it">{{ windowSize.width }} × {{ windowSize.height }} px</span>
-    <div class="ra-test-bar__group" role="group" aria-label="Simulated PC" title="Preview how latency hints adapt to other PCs. Noise removal always uses your real graphics card.">
-      <button v-for="option in TIERS" :id="option.id" :key="option.id" type="button" class="ra-test-bar__btn" :class="{ 'is-active': globalState.hardwareTier === option.tier }" :title="option.title" @click="setHardwareTier(option.tier)">{{ option.label }}</button>
-    </div>
+    <ChoiceRow aria-label="Simulated PC" title="Preview how latency hints adapt to other PCs. Noise removal always uses your real graphics card."
+      :options="TIER_CHOICES" :active="globalState.hardwareTier" @select="setHardwareTier" />
     <button id="top-bar-hw-pill" type="button" class="ra-test-bar__btn" title="Click for the next simulated PC" @click="cycleHardwareTier()">
       <span id="top-bar-hw-label">PC: {{ tierLabel }}</span>
     </button>

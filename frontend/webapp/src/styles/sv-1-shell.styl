@@ -330,12 +330,8 @@
   color: var(--text-success);
 }
 
-.ra-test-bar__group {
-  display: flex;
-  gap: 4px;
-}
-
-.ra-test-bar__btn {
+// One pill button for the tester's bar and for every row of choices (ChoiceRow.vue)
+.ra-test-bar__btn, .ra-choice-row__btn {
   height: 24px;
   padding: 0 12px;
   border: 0;
@@ -347,11 +343,30 @@
   cursor: pointer;
 }
 
-.ra-test-bar__btn:hover {
+.ra-test-bar__btn:hover, .ra-choice-row__btn:hover {
   color: var(--text-primary);
 }
 
-.ra-test-bar__btn.is-active {
+.ra-choice-row {
+  display: flex;
+  gap: 4px;
+}
+
+// On a track, as on the Settings page: one pill with equally wide choices in it.
+.ra-choice-row--track {
+  gap: 0;
+  padding: 2px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-pill);
+  background: var(--bg-control);
+}
+
+.ra-choice-row--track .ra-choice-row__btn {
+  width: 104px;
+  background: transparent;
+}
+
+.ra-choice-row__btn.is-active {
   background: var(--accent);
   color: var(--text-on-tile);
 }
