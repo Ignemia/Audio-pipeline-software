@@ -12,6 +12,7 @@ import { restoreUnlessSaved } from './savedChange';
 import { onGraphTopologyChanged } from './wsAudition';
 import { applyHydratedSettings, micDeviceIndex, showToast } from './wsBridge';
 import { refillSettings } from './settingsSession';
+import { isAncEdge } from './wireGeometry';
 import { apiCall, dataOf, isSuccess, messageOf } from './wsHttp';
 import { refreshOutputRouting } from './wsOutputRouting';
 import { closeReplacedNodePopup } from './wsPopup';
@@ -161,7 +162,7 @@ function edgesPayload(edges: GraphEdge[]): Array<Record<string, unknown>> {
     fromPin: e.fromPin,
     toNode: toDomNodeId(e.toNode),
     toPin: e.toPin,
-    ...(e.isAnc ? { isAnc: true } : {}),
+    ...(isAncEdge(e) ? { isAnc: true } : {}),
   }));
 }
 

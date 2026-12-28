@@ -165,6 +165,6 @@ export function createDefaultNodePositions(): NodePositionMap {
 
 export function createDefaultGraphEdges(): GraphEdge[] {
   return DEFAULT_CHAIN.slice(1).map((toNode, index): GraphEdge => (
-    { id: `def_${index + 1}`, fromNode: DEFAULT_CHAIN[index], fromPin: 'pin-out', toNode, toPin: 'pin-in', isAnc: false }
+    { id: `def_${index + 1}`, fromNode: DEFAULT_CHAIN[index], fromPin: 'pin-out', toNode, toPin: 'pin-in' }
   ));
 }

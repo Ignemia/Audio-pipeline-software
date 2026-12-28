@@ -3,7 +3,8 @@ import { computed } from 'vue';
 import type { NodeId, NodeMeta, NodePosition } from '../types/pipeline';
 import type { CardRow, CardView } from '../workstation/nodeCardStats';
 import type { NodeFaultState } from '../workstation/dspHealthSummary';
-import type { PinClass, PinDock } from '../workstation/wireGeometry';
+import type { PinId } from '../types/pipeline';
+import type { PinDock } from '../workstation/wireGeometry';
 import { pinsForLayout } from '../workstation/wireGeometry';
 import { toDomNodeId } from '../workstation/wsState';
 
@@ -21,15 +22,15 @@ const props = defineProps<{
   faultState: NodeFaultState;
   faultBadge: string;
   faultTooltip: string;
-  docks: Partial<Record<PinClass, PinDock>>;
-  activePin: PinClass | null;
-  hoverPin: PinClass | null;
+  docks: Partial<Record<PinId, PinDock>>;
+  activePin: PinId | null;
+  hoverPin: PinId | null;
 }>();
 
 const emit = defineEmits<{
   (e: 'open', shiftKey: boolean): void;
   (e: 'toggle-monitor', id: NodeId): void;
-  (e: 'pin-down', pin: PinClass, ev: PointerEvent): void;
+  (e: 'pin-down', pin: PinId, ev: PointerEvent): void;
 }>();
 
 /** Characters that fit one row in the normal size. */
@@ -39,7 +40,7 @@ const CARD_ROWS = 3;
 /** A badge with more characters is set tighter, so that the name of the node stays whole. */
 const WIDE_BADGE = 10;
 
-const PIN_TITLES: Record<string, Partial<Record<PinClass, string>>> = {
+const PIN_TITLES: Record<string, Partial<Record<PinId, string>>> = {
   anc_input: { 'pin-out': 'Ambient Reference Audio Stream' },
   anc_filter: {
     'pin-in-main': 'Input 1: Main Vocal Stream',
@@ -58,7 +59,7 @@ function valueClasses(row: CardRow): Record<string, boolean> {
   return { 'is-long': isLong && !hasFreeRow, 'is-long-by-extra': shown <= LONG_ROW, 'is-wrapped': isLong && hasFreeRow };
 }
 
-function pinClasses(pin: PinClass): Record<string, boolean> {
+function pinClasses(pin: PinId): Record<string, boolean> {
   const dock = props.docks[pin];
   const isIn = pin !== 'pin-out';
   return {

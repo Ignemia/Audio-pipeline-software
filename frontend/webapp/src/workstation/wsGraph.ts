@@ -1,7 +1,7 @@
 // Canvas graph editing: connect and remove edges, add, remove and toggle nodes,
 // auto-arrange, default wiring.
 import { createDefaultNodePositions } from '../constants/pipelineDefaults';
-import type { GraphEdge, NodeId } from '../types/pipeline';
+import type { GraphEdge, InputPin, NodeId, PinId } from '../types/pipeline';
 import { applyWhenSaved } from './savedChange';
 import { showToast } from './wsBridge';
 import { layoutPositionsPayload, markPresetCustom, syncGraphEdges, syncLayout, syncNodeParams } from './wsSync';
@@ -16,21 +16,18 @@ import {
   nodeStates,
 } from './wsState';
 
-/** An input pin of a card. */
-type InPin = GraphEdge['toPin'];
-
 /** A copy of the wires, to go back to. */
 function cloneEdges(): GraphEdge[] {
   return graphEdges.value.map((graphEdge) => ({ ...graphEdge }));
 }
 
 /** A wire from the output of one node to an input of another. */
-function edge(id: string, fromNode: NodeId, toNode: NodeId, toPin: InPin, isAnc = false): GraphEdge {
-  return { id, fromNode, fromPin: 'pin-out', toNode, toPin, isAnc };
+function edge(id: string, fromNode: NodeId, toNode: NodeId, toPin: InputPin): GraphEdge {
+  return { id, fromNode, fromPin: 'pin-out', toNode, toPin };
 }
 
 /** Wire two nodes; the wire replaces the one in that input. */
-export function connectNodes(fromNode: NodeId, fromPin: string, toNode: NodeId, toPin: InPin): boolean {
+export function connectNodes(fromNode: NodeId, fromPin: PinId, toNode: NodeId, toPin: InputPin): boolean {
   if (fromNode === toNode) return false;
   if (isNodeLocked(fromNode) || isNodeLocked(toNode)) {
     showToast('Cannot wire a filter that is not implemented yet.', 'error');
@@ -38,9 +35,8 @@ export function connectNodes(fromNode: NodeId, fromPin: string, toNode: NodeId, 
   }
   const previousEdges = cloneEdges();
   const next = graphEdges.value.filter((graphEdge) => !(graphEdge.toNode === toNode && graphEdge.toPin === toPin));
-  const isAnc = toPin === 'pin-in-anc' || fromNode === 'anc_input';
   const edgeId = `edge_${Date.now()}_${Math.random().toString(36).substr(2, 4)}`;
-  next.push({ id: edgeId, fromNode, fromPin, toNode, toPin, isAnc });
+  next.push({ id: edgeId, fromNode, fromPin, toNode, toPin });
   graphEdges.value = next;
   void syncGraphEdges(previousEdges);
   return true;
@@ -91,7 +87,7 @@ export function resetDefaultWiring(): void {
     rebuilt.push(edge(`e_${i + 1}`, chain[i], successor, successor === 'anc_filter' ? 'pin-in-main' : 'pin-in'));
   }
   if (isAvailable('anc_input') && isAvailable('anc_filter')) {
-    rebuilt.push(edge('e-anc-ref', 'anc_input', 'anc_filter', 'pin-in-anc', true));
+    rebuilt.push(edge('e-anc-ref', 'anc_input', 'anc_filter', 'pin-in-anc'));
   }
   graphEdges.value = rebuilt;
   void syncGraphEdges(previousEdges, previousActiveNodes);
@@ -106,7 +102,7 @@ function addAncFilterWiring(edges: GraphEdge[]): GraphEdge[] {
     next.push(edge(`e_${Date.now()}_1`, 'input', 'anc_filter', 'pin-in-main'));
   }
   if (isNodeActive('anc_input') && !next.some((graphEdge) => graphEdge.toNode === 'anc_filter' && graphEdge.toPin === 'pin-in-anc')) {
-    next.push(edge(`e_${Date.now()}_2`, 'anc_input', 'anc_filter', 'pin-in-anc', true));
+    next.push(edge(`e_${Date.now()}_2`, 'anc_input', 'anc_filter', 'pin-in-anc'));
   }
   if (!next.some((graphEdge) => graphEdge.fromNode === 'anc_filter')) {
     next.push(edge(`e_${Date.now()}_3`, 'anc_filter', firstDownstream, 'pin-in'));
@@ -181,7 +177,7 @@ export function removeNode(type: NodeId): void {
     const incomingEdge = bridgeFrom;
     const outgoingEdge = bridgeTo;
     if (isNodeActive(incomingEdge.fromNode) && isNodeActive(outgoingEdge.toNode) && !next.some((graphEdge) => graphEdge.fromNode === incomingEdge.fromNode && graphEdge.toNode === outgoingEdge.toNode)) {
-      next.push({ id: `e_${Date.now()}_${type}_br`, fromNode: incomingEdge.fromNode, fromPin: incomingEdge.fromPin || 'pin-out', toNode: outgoingEdge.toNode, toPin: outgoingEdge.toPin || 'pin-in', isAnc: false });
+      next.push({ id: `e_${Date.now()}_${type}_br`, fromNode: incomingEdge.fromNode, fromPin: incomingEdge.fromPin, toNode: outgoingEdge.toNode, toPin: outgoingEdge.toPin });
     }
   }
   if (type === 'anc_input' && isNodeActive('anc_filter')) {

@@ -163,10 +163,9 @@ export function applyHydratedSettings(
     if (Array.isArray(graphSec.edges)) {
       graphEdges.value = (graphSec.edges as Array<Record<string, string>>).map((edge, idx): GraphEdge => {
         const toNode = fromDomNodeId(edge.target_id);
-        const isAnc = edge.target_port === 'anc' || edge.source_id === 'anc_input';
         let toPin: GraphEdge['toPin'] = 'pin-in';
         if (toNode === 'anc_filter') toPin = edge.target_port === 'anc' ? 'pin-in-anc' : 'pin-in-main';
-        return { id: `hydrated_e_${idx + 1}`, fromNode: fromDomNodeId(edge.source_id), fromPin: 'pin-out', toNode, toPin, isAnc };
+        return { id: `hydrated_e_${idx + 1}`, fromNode: fromDomNodeId(edge.source_id), fromPin: 'pin-out', toNode, toPin };
       });
     }
 

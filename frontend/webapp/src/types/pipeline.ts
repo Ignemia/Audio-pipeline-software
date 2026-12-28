@@ -48,14 +48,18 @@ export interface GlobalState {
   buffer: string;
 }
 
+/** The pins that take a wire in. */
+export type InputPin = 'pin-in' | 'pin-in-main' | 'pin-in-anc';
+/** The pins of a card. */
+export type PinId = InputPin | 'pin-out';
+
 /** One wire between two nodes. */
 export interface GraphEdge {
   id: string;
   fromNode: NodeId;
-  fromPin: string;
+  fromPin: PinId;
   toNode: NodeId;
-  toPin: 'pin-in' | 'pin-in-main' | 'pin-in-anc';
-  isAnc: boolean;
+  toPin: InputPin;
 }
 
 /** Place of a card on the canvas. */

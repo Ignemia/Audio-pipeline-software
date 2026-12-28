@@ -2,7 +2,7 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { NODE_CATALOG_META } from '../constants/pipelineDefaults';
 import { CANVAS_MARGIN_PX, DRAG_CLICK_GUARD_MS, DRAG_THRESHOLD_PX } from '../constants/canvasConstants';
-import type { GraphEdge, NodeId, NodePosition } from '../types/pipeline';
+import type { InputPin, NodeId, NodePosition, PinId } from '../types/pipeline';
 import { getAppliedMonitorNodeIds, toggleGeneralMonitorNode } from '../workstation/wsAudition';
 import { showToast } from '../workstation/wsBridge';
 import { nodeFaultBadgeText, nodeFaultState, nodeFaultTooltip, summarizeDspHealth } from '../workstation/dspHealthSummary';
@@ -35,7 +35,7 @@ import {
   resolveEdgeDockSides,
   tempWireTargetSide,
   type DockSide,
-  type PinClass,
+  isAncEdge,
   type PinDockMap,
 } from '../workstation/wireGeometry';
 import ContextMenu from './ContextMenu.vue';
@@ -50,8 +50,8 @@ const containerRef = ref<HTMLElement | null>(null);
 const docks = ref<PinDockMap>({});
 const wires = ref<WireDraw[]>([]);
 const tempWire = ref<TempWire | null>(null);
-const activePin = ref<{ node: NodeId; pin: PinClass } | null>(null);
-const hoverPin = ref<{ node: NodeId; pin: PinClass } | null>(null);
+const activePin = ref<{ node: NodeId; pin: PinId } | null>(null);
+const hoverPin = ref<{ node: NodeId; pin: PinId } | null>(null);
 const clickConnect = ref<ConnectState | null>(null);
 const draggingId = ref<NodeId | null>(null);
 let resizeObs: ResizeObserver | null = null;
@@ -59,7 +59,7 @@ let drawQueued = false;
 let stopActivePointer: (() => void) | null = null;
 
 const nodePinMap = computed(() => {
-  const out: Partial<Record<NodeId, PinClass[]>> = {};
+  const out: Partial<Record<NodeId, PinId[]>> = {};
   for (const id of ALL_CANVAS_NODES) out[id] = pinsForLayout(NODE_CATALOG_META[id].pins);
   return out;
 });
@@ -89,7 +89,7 @@ function visibleRect(id: NodeId): DOMRect | null {
   return el && !el.classList.contains('is-hidden') ? el.getBoundingClientRect() : null;
 }
 
-function pinCenter(id: NodeId, pin: PinClass, svgRect: DOMRect): { x: number; y: number } | null {
+function pinCenter(id: NodeId, pin: PinId, svgRect: DOMRect): { x: number; y: number } | null {
   const el = nodeEl(id)?.querySelector<HTMLElement>(`[data-pin="${pin}"]`);
   if (!el) return null;
   const r = el.getBoundingClientRect();
@@ -109,14 +109,14 @@ async function drawWires(): Promise<void> {
     const r1 = visibleRect(e.fromNode);
     const r2 = visibleRect(e.toNode);
     if (!r1 || !r2) continue;
-    const fp = normalizePin(nodePinMap.value[e.fromNode] || [], e.fromPin as PinClass);
+    const fp = normalizePin(nodePinMap.value[e.fromNode] || [], e.fromPin);
     const tp = normalizePin(nodePinMap.value[e.toNode] || [], e.toPin);
     if (!fp || !tp) continue;
     const p1 = pinCenter(e.fromNode, fp, svgRect);
     const p2 = pinCenter(e.toNode, tp, svgRect);
     if (!p1 || !p2) continue;
     const { fromSide, toSide } = resolveEdgeDockSides(r1, r2);
-    out.push({ id: e.id, d: computeAdaptiveWireBezier(p1.x, p1.y, fromSide, p2.x, p2.y, toSide), isAnc: Boolean(e.isAnc) });
+    out.push({ id: e.id, d: computeAdaptiveWireBezier(p1.x, p1.y, fromSide, p2.x, p2.y, toSide), isAnc: isAncEdge(e) });
   }
   wires.value = out;
 }
@@ -136,11 +136,11 @@ const tempPath = computed(() => {
   return computeAdaptiveWireBezier(t.x1, t.y1, t.fromSide, t.x2, t.y2, tempWireTargetSide(t.x2 - t.x1, t.y2 - t.y1));
 });
 
-function pinFromPoint(x: number, y: number, excludeNode: NodeId): { node: NodeId; pin: PinClass } | null {
+function pinFromPoint(x: number, y: number, excludeNode: NodeId): { node: NodeId; pin: PinId } | null {
   const hovered = document.elementFromPoint(x, y);
   const pinEl = hovered?.closest<HTMLElement>('.ra-pin');
   if (!pinEl) return null;
-  const pin = pinEl.dataset.pin as PinClass;
+  const pin = pinEl.dataset.pin as PinId;
   const node = pinEl.closest<HTMLElement>('.ra-audio-node')?.dataset.nodeId as NodeId | undefined;
   if (!node || pin === 'pin-out' || node === excludeNode) return null;
   return { node, pin };
@@ -176,7 +176,7 @@ function enterClickConnect(fromNode: NodeId, isAnc: boolean): void {
   window.addEventListener('pointermove', onClickConnectMove);
 }
 
-function onPinDown(nodeId: NodeId, pin: PinClass, ev: PointerEvent): void {
+function onPinDown(nodeId: NodeId, pin: PinId, ev: PointerEvent): void {
   if (ev.button !== 0) return;
   ev.stopPropagation();
   if (isNodeLocked(nodeId)) {
@@ -210,7 +210,7 @@ function onPinDown(nodeId: NodeId, pin: PinClass, ev: PointerEvent): void {
       cleanup();
       if (hasMoved) {
         const target = pinFromPoint(u.clientX, u.clientY, nodeId);
-        if (target) connectNodes(nodeId, 'pin-out', target.node, target.pin as GraphEdge['toPin']);
+        if (target) connectNodes(nodeId, 'pin-out', target.node, target.pin as InputPin);
         activePin.value = null;
         tempWire.value = null;
       } else if (clickConnect.value && clickConnect.value.fromNode === nodeId) {
@@ -226,7 +226,7 @@ function onPinDown(nodeId: NodeId, pin: PinClass, ev: PointerEvent): void {
     return;
   }
   if (clickConnect.value) {
-    if (nodeId !== clickConnect.value.fromNode) connectNodes(clickConnect.value.fromNode, 'pin-out', nodeId, pin as GraphEdge['toPin']);
+    if (nodeId !== clickConnect.value.fromNode) connectNodes(clickConnect.value.fromNode, 'pin-out', nodeId, pin as InputPin);
     cancelClickConnect();
     return;
   }

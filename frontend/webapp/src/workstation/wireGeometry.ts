@@ -1,10 +1,8 @@
 // Adaptive docking of several edges on one pin, and cable routing.
-import type { GraphEdge, NodeId } from '../types/pipeline';
+import type { GraphEdge, NodeId, NodePinLayout, PinId } from '../types/pipeline';
 
 /** Side of a card a wire leaves or enters. */
 export type DockSide = 'left' | 'right' | 'top' | 'bottom';
-/** The pins of a card. */
-export type PinClass = 'pin-in' | 'pin-in-main' | 'pin-in-anc' | 'pin-out';
 
 /** Where a pin sits on its card. */
 export interface PinDock {
@@ -13,7 +11,7 @@ export interface PinDock {
 }
 
 /** The pin places of all cards. */
-export type PinDockMap = Partial<Record<NodeId, Partial<Record<PinClass, PinDock>>>>;
+export type PinDockMap = Partial<Record<NodeId, Partial<Record<PinId, PinDock>>>>;
 
 export const VERTICAL_DISPLACEMENT_THRESHOLD = 90;
 export const VERTICAL_RATIO_WEIGHT = 0.38;
@@ -21,8 +19,13 @@ const MIN_CABLE_TENSION = 15;
 const MAX_CABLE_TENSION = 120;
 const TENSION_DISTANCE_FACTOR = 0.4;
 
+/** True for a wire of the noise reference for the ANC filter. */
+export function isAncEdge({ fromNode, toPin }: Pick<GraphEdge, 'fromNode' | 'toPin'>): boolean {
+  return toPin === 'pin-in-anc' || fromNode === 'anc_input';
+}
+
 /** True for a pin that takes a wire in. */
-export function isInputPin(pin: PinClass): boolean {
+export function isInputPin(pin: PinId): boolean {
   return pin !== 'pin-out';
 }
 
@@ -37,7 +40,7 @@ export function resolveEdgeDockSides(sourceRect: DOMRect | null, targetRect: DOM
 }
 
 /** Order of pins that share a side. */
-function pinPriority(pin: PinClass): number {
+function pinPriority(pin: PinId): number {
   if (pin === 'pin-in-main') return 0;
   if (pin === 'pin-in-anc') return 1;
   return isInputPin(pin) ? 0 : 2;
@@ -63,7 +66,7 @@ function dockStyle(side: DockSide, pct: number): Record<string, string> {
 }
 
 /** 'pin-in' on a node with two inputs means its main input. */
-export function normalizePin(pins: PinClass[], pin: PinClass): PinClass | null {
+export function normalizePin(pins: PinId[], pin: PinId): PinId | null {
   if (pins.includes(pin)) return pin;
   if (pin === 'pin-in' && pins.includes('pin-in-main')) return 'pin-in-main';
   return null;
@@ -71,7 +74,7 @@ export function normalizePin(pins: PinClass[], pin: PinClass): PinClass | null {
 
 /** Place every pin on the side that faces its wires. */
 export function computePinDocks(
-  nodePins: Partial<Record<NodeId, PinClass[]>>,
+  nodePins: Partial<Record<NodeId, PinId[]>>,
   edges: GraphEdge[],
   rectOf: (id: NodeId) => DOMRect | null
 ): PinDockMap {
@@ -80,7 +83,7 @@ export function computePinDocks(
     const sourceRect = rectOf(graphEdge.fromNode);
     const targetRect = rectOf(graphEdge.toNode);
     if (!sourceRect || !targetRect) continue;
-    const fromPin = normalizePin(nodePins[graphEdge.fromNode] || [], graphEdge.fromPin as PinClass);
+    const fromPin = normalizePin(nodePins[graphEdge.fromNode] || [], graphEdge.fromPin);
     const toPin = normalizePin(nodePins[graphEdge.toNode] || [], graphEdge.toPin);
     if (!fromPin || !toPin) continue;
     const { fromSide, toSide } = resolveEdgeDockSides(sourceRect, targetRect);
@@ -88,13 +91,13 @@ export function computePinDocks(
     assigned.set(`${graphEdge.toNode}|${toPin}`, toSide);
   }
   const out: PinDockMap = {};
-  for (const [nodeId, pins] of Object.entries(nodePins) as Array<[NodeId, PinClass[]]>) {
-    const groups: Record<DockSide, PinClass[]> = { left: [], right: [], top: [], bottom: [] };
+  for (const [nodeId, pins] of Object.entries(nodePins) as Array<[NodeId, PinId[]]>) {
+    const groups: Record<DockSide, PinId[]> = { left: [], right: [], top: [], bottom: [] };
     for (const pin of pins) {
       const side = assigned.get(`${nodeId}|${pin}`) || (isInputPin(pin) ? 'left' : 'right');
       groups[side].push(pin);
     }
-    const nodeDocks: Partial<Record<PinClass, PinDock>> = {};
+    const nodeDocks: Partial<Record<PinId, PinDock>> = {};
     for (const side of Object.keys(groups) as DockSide[]) {
       const list = groups[side];
       if (list.length === 0) continue;
@@ -143,7 +146,7 @@ export function tempWireTargetSide(dx: number, dy: number): DockSide {
 }
 
 /** The pins a card of this layout has. */
-export function pinsForLayout(layout: string): PinClass[] {
+export function pinsForLayout(layout: NodePinLayout): PinId[] {
   if (layout === 'out') return ['pin-out'];
   if (layout === 'in') return ['pin-in'];
   if (layout === 'two-in') return ['pin-in-main', 'pin-in-anc', 'pin-out'];
