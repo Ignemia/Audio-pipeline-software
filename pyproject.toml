@@ -60,3 +60,6 @@ show_error_codes = true
 python-version = "3.12"
 python-platform = "win32"
 search-path = ["."]
+# The gate (0 errors, 0 warnings): with these, "pyrefly check ." fails on warnings by itself.
+enabled-ignores = ["pyre"]
+min-severity = "warn"

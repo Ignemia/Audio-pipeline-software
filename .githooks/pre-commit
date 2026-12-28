@@ -31,21 +31,8 @@ echo "[pre-commit] Running Ruff (must pass with 0 errors and 0 warnings)..."
 run_tool ruff check .
 
 echo "[pre-commit] Running Pyrefly (must pass with 0 errors and 0 warnings)..."
-TMP_REPORT="$(mktemp)"
-trap 'rm -f "$TMP_REPORT"' EXIT
-
-run_tool pyrefly check \
-    --python-interpreter-path "$PYTHON_BIN" \
-    --enabled-ignores pyre \
-    --output-format min-text \
-    -o "$TMP_REPORT" \
-    .
-
-if grep -qE "^(ERROR|WARN) " "$TMP_REPORT"; then
-    cat "$TMP_REPORT" >&2
-    echo "[pre-commit] FAILED: Pyrefly reported errors or warnings. Fix them before committing." >&2
-    exit 1
-fi
+# pyproject.toml makes warnings fail too.
+run_tool pyrefly check --python-interpreter-path "$PYTHON_BIN" --output-format min-text .
 
 echo "[pre-commit] Running architecture & coding standards checks..."
 "$PYTHON_BIN" -m pytest tests/architecture/ -q
