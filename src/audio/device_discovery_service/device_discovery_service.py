@@ -12,7 +12,7 @@ from src.audio.i_audio_backend_provider import IAudioBackendProvider
 from src.audio.sound_device_backend_provider import SoundDeviceBackendProvider
 from src.audio.virtual_cable_detector import VirtualCableDetector
 from src.common import JsonNumber
-from src.dsp_core import ServiceResult, StatusCode
+from src.dsp_core import DspBaseConstants, ServiceResult, StatusCode
 
 
 class DeviceDiscoveryService:
@@ -144,7 +144,7 @@ class DeviceDiscoveryService:
                         str(
                             raw.get(
                                 DeviceJsonKeys.DEFAULT_SAMPLERATE,
-                                DeviceConstants.DEFAULT_SAMPLE_RATE_FALLBACK,
+                                DspBaseConstants.DEFAULT_SAMPLE_RATE,
                             )
                         )
                     )

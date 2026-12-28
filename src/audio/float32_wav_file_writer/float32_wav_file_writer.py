@@ -6,6 +6,7 @@ from pathlib import Path
 import numpy as np
 
 from src.audio.recorder_constants import RecorderConstants
+from src.audio.wasapi_loopback_constants import WasapiLoopbackConstants
 from src.common import AtomicFileWriter
 from src.dsp_core import ServiceResult, StatusCode
 
@@ -13,7 +14,6 @@ from src.dsp_core import ServiceResult, StatusCode
 class Float32WavFileWriter:
     """Atomic .tmp + replace writer; WavTrackWriter stays the PCM16 recorder."""
 
-    WAVE_FORMAT_IEEE_FLOAT: int = 3
     BITS_PER_SAMPLE: int = 32
     BYTES_PER_SAMPLE: int = 4
     FMT_CHUNK_SIZE: int = 18
@@ -37,7 +37,7 @@ class Float32WavFileWriter:
             block_align = Float32WavFileWriter.CHANNELS * Float32WavFileWriter.BYTES_PER_SAMPLE
             fmt = struct.pack(
                 "<HHIIHHH",
-                Float32WavFileWriter.WAVE_FORMAT_IEEE_FLOAT,
+                WasapiLoopbackConstants.WAVE_FORMAT_IEEE_FLOAT,
                 Float32WavFileWriter.CHANNELS,
                 sample_rate,
                 sample_rate * block_align,

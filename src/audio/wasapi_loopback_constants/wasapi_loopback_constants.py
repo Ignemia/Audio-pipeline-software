@@ -56,8 +56,6 @@ class WasapiLoopbackConstants:
     STEREO_HALF: float = 0.5
     SIGNAL_PEAK_THRESHOLD: float = 1e-4
     CHANNEL_ACTIVE_RMS: float = 1e-6
-    MIN_DOWNMIX_CLIP: float = -1.0
-    MAX_DOWNMIX_CLIP: float = 1.0
     MONO_CHANNELS: int = 1
     STEREO_CHANNELS: int = 2
     BYTES_PER_INT24: int = 3

@@ -8,7 +8,6 @@ class DeviceConstants:
 
     PROBE_RATES_HZ: ClassVar[tuple[int, ...]] = (48000, 44100, 16000)
     PROBE_CHANNELS: int = 1
-    DEFAULT_SAMPLE_RATE_FALLBACK: int = 48000
     INVALID_DEVICE_INDEX: int = -1
     MSG_SCAN_OK: str = "Hardware audio device scan completed"
     MSG_NO_BACKEND: str = "Audio backend sounddevice is unavailable"

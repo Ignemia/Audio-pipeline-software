@@ -13,8 +13,6 @@ class RecorderConstants:
     WAV_CHANNELS: int = 1
     WAV_SAMPLE_WIDTH_BYTES: int = 2
     INT16_MAX_SCALE: float = 32767.0
-    CLIP_MIN: float = -1.0
-    CLIP_MAX: float = 1.0
     RAW_SUFFIX: str = "_raw.wav"
     PROCESSED_SUFFIX: str = "_processed.wav"
     META_SUFFIX: str = "_meta.json"

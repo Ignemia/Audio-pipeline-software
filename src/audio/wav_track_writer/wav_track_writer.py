@@ -8,6 +8,7 @@ import numpy as np
 
 from src.audio.recorder_constants import RecorderConstants
 from src.dsp_core import ServiceResult, StatusCode
+from src.dsp_math import ResamplerConstants
 
 
 class WavTrackWriter:
@@ -64,7 +65,7 @@ class WavTrackWriter:
     def c_Float32ToPcm16Bytes(samples: np.ndarray) -> bytes:
         """Clamp float32 [-1.0, +1.0] samples and encode as signed int16 bytes."""
         try:
-            clipped = np.clip(samples, RecorderConstants.CLIP_MIN, RecorderConstants.CLIP_MAX)
+            clipped = np.clip(samples, ResamplerConstants.MIN_CLIP, ResamplerConstants.MAX_CLIP)
             scaled = np.rint(clipped * RecorderConstants.INT16_MAX_SCALE).astype("<i2")
             return scaled.tobytes()
         except Exception:

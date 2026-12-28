@@ -3,7 +3,7 @@
 import numpy as np
 
 from src.audio.wasapi_loopback_constants import WasapiLoopbackConstants
-from src.dsp_math import LevelMeter
+from src.dsp_math import LevelMeter, ResamplerConstants
 
 
 def Audio_Decode_Loopback_Bytes(
@@ -56,8 +56,8 @@ def Audio_Decode_Loopback_Bytes(
             weights = np.asarray(surround_weights, dtype=np.float32)
             return np.clip(
                 shaped @ weights,
-                WasapiLoopbackConstants.MIN_DOWNMIX_CLIP,
-                WasapiLoopbackConstants.MAX_DOWNMIX_CLIP,
+                ResamplerConstants.MIN_CLIP,
+                ResamplerConstants.MAX_CLIP,
             ).astype(np.float32, copy=False)
 
         ch_rms = LevelMeter.s_RmsPerChannel(shaped)
@@ -67,8 +67,8 @@ def Audio_Decode_Loopback_Bytes(
         )
         return np.clip(
             np.sum(shaped, axis=1, dtype=np.float32) / np.float32(active_cnt),
-            WasapiLoopbackConstants.MIN_DOWNMIX_CLIP,
-            WasapiLoopbackConstants.MAX_DOWNMIX_CLIP,
+            ResamplerConstants.MIN_CLIP,
+            ResamplerConstants.MAX_CLIP,
         ).astype(np.float32, copy=False)
     except Exception:
         return np.zeros(max(0, frames), dtype=np.float32)
