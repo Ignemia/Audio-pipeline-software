@@ -8,12 +8,13 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from src.dsp_nodes.aec import DoubleTalkDetector, EchoCancellationNode
+from src.dsp_nodes.aec import AecParamKeys, DoubleTalkDetector, EchoCancellationNode
 from src.dsp_nodes.gate import GateParamKeys, NoiseGateNode
+from src.dsp_nodes.io_common import IoNodeParamKeys
 from src.dsp_nodes.mic_input import MicInputNode
 from src.dsp_nodes.virtual_output import VirtualOutputNode
 from tests.support.sample_audio import SampleAudio
-from tests.test_dsp.utils import Aec_Run_Speaker_Loop
+from tests.test_dsp.utils import Aec_Run_Speaker_Loop, Dsp_Set_Node_Params
 
 
 class TestAecClosedLoopFeedback:
@@ -49,15 +50,25 @@ class TestAecClosedLoopFeedback:
             burst = np.concatenate([speech, np.zeros(int(3.0 * sr), dtype=np.float32)])
 
             inp = MicInputNode(sample_rate=sr)
-            inp.m_set_parameter("trim", 5.0)
+            Dsp_Set_Node_Params(inp, {IoNodeParamKeys.TRIM: 5.0})
             gate = NoiseGateNode(sample_rate=sr)
-            gate.m_set_parameter("thresh", -40.0)
-            gate.m_set_parameter("closeThresh", -48.0)
+            Dsp_Set_Node_Params(
+                gate,
+                {
+                    GateParamKeys.THRESH: -40.0,
+                    GateParamKeys.CLOSE_THRESH: -48.0,
+                },
+            )
             aec = EchoCancellationNode(sample_rate=sr)
-            aec.m_set_parameter("aecStrength", 75.0)
-            aec.m_set_parameter("dereverbEnabled", False)
+            Dsp_Set_Node_Params(
+                aec,
+                {
+                    AecParamKeys.AEC_STRENGTH: 75.0,
+                    AecParamKeys.DEREVERB_ENABLED: False,
+                },
+            )
             outn = VirtualOutputNode(sample_rate=sr)
-            outn.m_set_parameter("outputCap", 0.0)
+            Dsp_Set_Node_Params(outn, {IoNodeParamKeys.OUTPUT_CAP: 0.0})
 
             def process_block(mic: np.ndarray, ref: np.ndarray, has_ref: bool) -> np.ndarray:
                 """Mic input, gate, echo canceller, output."""
@@ -139,16 +150,26 @@ class TestAecClosedLoopFeedback:
 
             for trim_db in (0.0, 5.0):
                 inp = MicInputNode(sample_rate=sr)
-                inp.m_set_parameter("trim", trim_db)
+                Dsp_Set_Node_Params(inp, {IoNodeParamKeys.TRIM: trim_db})
                 aec = EchoCancellationNode(sample_rate=sr)
-                aec.m_set_parameter("aecStrength", 75.0)
-                aec.m_set_parameter("dereverbEnabled", False)
+                Dsp_Set_Node_Params(
+                    aec,
+                    {
+                        AecParamKeys.AEC_STRENGTH: 75.0,
+                        AecParamKeys.DEREVERB_ENABLED: False,
+                    },
+                )
                 gate = NoiseGateNode(sample_rate=sr)
-                gate.m_set_parameter(GateParamKeys.THRESH, -48.0)
-                gate.m_set_parameter(GateParamKeys.CLOSE_THRESH, -54.0)
-                gate.m_set_parameter(GateParamKeys.FLOOR, -80.0)
+                Dsp_Set_Node_Params(
+                    gate,
+                    {
+                        GateParamKeys.THRESH: -48.0,
+                        GateParamKeys.CLOSE_THRESH: -54.0,
+                        GateParamKeys.FLOOR: -80.0,
+                    },
+                )
                 outn = VirtualOutputNode(sample_rate=sr)
-                outn.m_set_parameter("outputCap", 0.0)
+                Dsp_Set_Node_Params(outn, {IoNodeParamKeys.OUTPUT_CAP: 0.0})
 
                 process_block = partial(self.c_AecThenGate, inp, aec, gate, outn)
                 out_sig = Aec_Run_Speaker_Loop(mic_scenario, sr, 128, process_block)

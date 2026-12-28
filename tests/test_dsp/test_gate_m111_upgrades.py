@@ -260,8 +260,13 @@ class TestNoiseGateM111Upgrades:
 
             raw_v = SampleAudio.s_Named("speaker_2_clean", 14.4)
             gate_v = NoiseGateNode()
-            gate_v.m_set_parameter(GateParamKeys.THRESH, -48.0)
-            gate_v.m_set_parameter(GateParamKeys.CLOSE_THRESH, -54.0)
+            Dsp_Set_Node_Params(
+                gate_v,
+                {
+                    GateParamKeys.THRESH: -48.0,
+                    GateParamKeys.CLOSE_THRESH: -54.0,
+                },
+            )
             out_v = np.zeros(len(raw_v) - (len(raw_v) % 256), dtype=np.float32)
             for idx in range(0, len(out_v), 256):
                 out_v[idx : idx + 256] = gate_v.m_process(raw_v[idx : idx + 256])

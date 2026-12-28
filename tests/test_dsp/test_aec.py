@@ -7,8 +7,12 @@ import numpy as np
 
 from src.dsp_core import NodeConfigMode, NodeImplementationStatus, StatusCode
 from src.dsp_math import StreamingResampler
-from src.dsp_nodes.aec import EchoCancellationNode
-from tests.test_dsp.utils import Aec_Apply_Sparse_Rir, Aec_Make_Far_End_Signal
+from src.dsp_nodes.aec import AecParamKeys, EchoCancellationNode
+from tests.test_dsp.utils import (
+    Aec_Apply_Sparse_Rir,
+    Aec_Make_Far_End_Signal,
+    Dsp_Set_Node_Params,
+)
 
 
 class TestEchoCancellationNode:
@@ -20,19 +24,19 @@ class TestEchoCancellationNode:
             aec = EchoCancellationNode(sample_rate=48000)
             assert aec.m_get_implementation_status() == NodeImplementationStatus.IMPLEMENTED
             assert (
-                aec.m_set_parameter("cancelSpeakerLoop", "yes").m_get_code()
+                aec.m_set_parameter(AecParamKeys.CANCEL_SPEAKER_LOOP, "yes").m_get_code()
                 == StatusCode.INVALID_PARAMETER
             )
-            assert aec.m_set_parameter("tailMs", 500.0).m_is_err()
-            assert aec.m_set_parameter("delayMode", "turbo").m_is_err()
-            assert aec.m_set_parameter("manualDelayMs", 400.0).m_is_err()
-            assert aec.m_set_parameter("roomRt60Ms", 50.0).m_is_err()
+            assert aec.m_set_parameter(AecParamKeys.TAIL_MS, 500.0).m_is_err()
+            assert aec.m_set_parameter(AecParamKeys.DELAY_MODE, "turbo").m_is_err()
+            assert aec.m_set_parameter(AecParamKeys.MANUAL_DELAY_MS, 400.0).m_is_err()
+            assert aec.m_set_parameter(AecParamKeys.ROOM_RT60_MS, 50.0).m_is_err()
 
             aec.m_set_config_mode(NodeConfigMode.ADVANCED)
-            assert aec.m_set_parameter("tailMs", 160.0).m_is_ok()
-            assert aec.m_set_parameter("delayMode", "manual").m_is_ok()
-            assert aec.m_set_parameter("manualDelayMs", 45.0).m_is_ok()
-            assert aec.m_set_parameter("dereverbEnabled", True).m_is_ok()
+            assert aec.m_set_parameter(AecParamKeys.TAIL_MS, 160.0).m_is_ok()
+            assert aec.m_set_parameter(AecParamKeys.DELAY_MODE, "manual").m_is_ok()
+            assert aec.m_set_parameter(AecParamKeys.MANUAL_DELAY_MS, 45.0).m_is_ok()
+            assert aec.m_set_parameter(AecParamKeys.DEREVERB_ENABLED, True).m_is_ok()
         except Exception:
             raise
         finally:
@@ -42,8 +46,13 @@ class TestEchoCancellationNode:
         """Verify GCC-PHAT estimates 110 ms echo delay and PBFDAF cancels >= 20 dB ERLE."""
         try:
             aec = EchoCancellationNode(sample_rate=48000)
-            aec.m_set_parameter("resDepthDb", 18.0)
-            aec.m_set_parameter("stepSize", 0.55)
+            Dsp_Set_Node_Params(
+                aec,
+                {
+                    AecParamKeys.RES_DEPTH_DB: 18.0,
+                    AecParamKeys.STEP_SIZE: 0.55,
+                },
+            )
             n_total = 48000 * 2
             ref = Aec_Make_Far_End_Signal(n_total, seed=7)
             mic_echo = Aec_Apply_Sparse_Rir(ref, delay_samples=5280)
@@ -76,8 +85,13 @@ class TestEchoCancellationNode:
         """Verify DTD triggers and preserves near-end vocal clarity over far-end echo."""
         try:
             aec = EchoCancellationNode(sample_rate=48000)
-            aec.m_set_parameter("dtdSensitivity", 0.70)
-            aec.m_set_parameter("resDepthDb", 0.0)
+            Dsp_Set_Node_Params(
+                aec,
+                {
+                    AecParamKeys.DTD_SENSITIVITY: 0.70,
+                    AecParamKeys.RES_DEPTH_DB: 0.0,
+                },
+            )
             n_train = 48000
             ref = Aec_Make_Far_End_Signal(n_train, seed=11)
             echo_only = Aec_Apply_Sparse_Rir(ref, delay_samples=480)
@@ -120,10 +134,10 @@ class TestEchoCancellationNode:
         """Verify late exponential room tail is suppressed by >= 4.0 dB."""
         try:
             aec = EchoCancellationNode(sample_rate=48000)
-            assert aec.m_set_parameter("cancelSpeakerLoop", False).m_is_ok()
-            assert aec.m_set_parameter("dereverbEnabled", True).m_is_ok()
-            assert aec.m_set_parameter("dereverbStrength", 85.0).m_is_ok()
-            assert aec.m_set_parameter("roomRt60Ms", 550.0).m_is_ok()
+            assert aec.m_set_parameter(AecParamKeys.CANCEL_SPEAKER_LOOP, False).m_is_ok()
+            assert aec.m_set_parameter(AecParamKeys.DEREVERB_ENABLED, True).m_is_ok()
+            assert aec.m_set_parameter(AecParamKeys.DEREVERB_STRENGTH, 85.0).m_is_ok()
+            assert aec.m_set_parameter(AecParamKeys.ROOM_RT60_MS, 550.0).m_is_ok()
 
             rng = np.random.default_rng(99)
             n_total = 48000
@@ -160,7 +174,7 @@ class TestEchoCancellationNode:
             aec = EchoCancellationNode(sample_rate=48000)
             clone = aec.m_create_audition_clone()
             assert isinstance(clone, EchoCancellationNode)
-            assert clone.m_set_parameter("dereverbEnabled", True).m_is_ok()
+            assert clone.m_set_parameter(AecParamKeys.DEREVERB_ENABLED, True).m_is_ok()
             assert aec.m_get_parameter("dereverbEnabled").m_get_data() is False
 
             poison = np.array([float("nan"), float("inf")] + [0.1] * 126, dtype=np.float32)
@@ -187,7 +201,7 @@ class TestEchoCancellationNode:
         try:
             for mode_label, blk_pattern in [("resamp_44100", None), ("ultra_low_64", 64)]:
                 aec = EchoCancellationNode(sample_rate=48000)
-                aec.m_set_parameter("dereverbEnabled", True)
+                Dsp_Set_Node_Params(aec, {AecParamKeys.DEREVERB_ENABLED: True})
                 rs = StreamingResampler(44100, 48000)
                 src_sr = 44100 if blk_pattern is None else 48000
                 n_src = src_sr
@@ -229,8 +243,8 @@ class TestEchoCancellationNode:
         """Verify toggling ref_active avoids STFT bypass latency discontinuities."""
         try:
             aec = EchoCancellationNode(sample_rate=48000)
-            assert aec.m_set_parameter("dereverbEnabled", False).m_is_ok()
-            assert aec.m_set_parameter("resDepthDb", 18.0).m_is_ok()
+            assert aec.m_set_parameter(AecParamKeys.DEREVERB_ENABLED, False).m_is_ok()
+            assert aec.m_set_parameter(AecParamKeys.RES_DEPTH_DB, 18.0).m_is_ok()
 
             n_blocks = 80
             n_total = n_blocks * 128
@@ -261,7 +275,7 @@ class TestEchoCancellationNode:
         """Verify Basic mode batch update enforces macro-controlled internal parameters."""
         try:
             aec = EchoCancellationNode(sample_rate=48000)
-            assert aec.m_set_parameter("aecStrength", 0.0).m_is_ok()
+            assert aec.m_set_parameter(AecParamKeys.AEC_STRENGTH, 0.0).m_is_ok()
             res = aec.m_apply_parameter_batch(
                 {"stepSize": 0.80, "resDepthDb": 30.0},
                 mode=NodeConfigMode.BASIC,
@@ -291,8 +305,13 @@ class TestEchoCancellationNode:
         """Verify 50 blocks of gated silence do not wash out converged adaptive filter weights."""
         try:
             aec = EchoCancellationNode(sample_rate=48000)
-            aec.m_set_parameter("resDepthDb", 18.0)
-            aec.m_set_parameter("stepSize", 0.55)
+            Dsp_Set_Node_Params(
+                aec,
+                {
+                    AecParamKeys.RES_DEPTH_DB: 18.0,
+                    AecParamKeys.STEP_SIZE: 0.55,
+                },
+            )
             n_train = 48000 * 2
             n_gated = 50 * 128
             n_resume = 24 * 128

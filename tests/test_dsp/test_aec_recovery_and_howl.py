@@ -6,12 +6,17 @@ import numpy as np
 
 from src.dsp_nodes.aec import (
     AecOperatingState,
+    AecParamKeys,
     AecTelemetryKeys,
     ClosedLoopHowlSuppressor,
     EchoCancellationNode,
     SpectralPostFilterService,
 )
-from tests.test_dsp.utils import Aec_Apply_Sparse_Rir, Aec_Make_Far_End_Signal
+from tests.test_dsp.utils import (
+    Aec_Apply_Sparse_Rir,
+    Aec_Make_Far_End_Signal,
+    Dsp_Set_Node_Params,
+)
 
 
 class TestAecRecoveryAndHowl:
@@ -71,9 +76,14 @@ class TestAecRecoveryAndHowl:
             steady_noise = (0.004 * rng.standard_normal(sr * 3)).astype(np.float32)
 
             aec = EchoCancellationNode(sample_rate=sr)
-            aec.m_set_parameter("cancelSpeakerLoop", False)
-            aec.m_set_parameter("dereverbEnabled", True)
-            aec.m_set_parameter("dereverbStrength", 100.0)
+            Dsp_Set_Node_Params(
+                aec,
+                {
+                    AecParamKeys.CANCEL_SPEAKER_LOOP: False,
+                    AecParamKeys.DEREVERB_ENABLED: True,
+                    AecParamKeys.DEREVERB_STRENGTH: 100.0,
+                },
+            )
 
             out_steady = np.concatenate(
                 [
@@ -231,7 +241,7 @@ class TestAecRecoveryAndHowl:
             ).astype(np.float32)
             mic_dt = echo_dt + near_v
             aec_dt = EchoCancellationNode(sample_rate=sr)
-            aec_dt.m_set_parameter("resDepthDb", 0.0)
+            Dsp_Set_Node_Params(aec_dt, {AecParamKeys.RES_DEPTH_DB: 0.0})
             jumps = 0
             outs_dt: list[np.ndarray] = []
             for idx in range(0, len(ref_dt), 128):
