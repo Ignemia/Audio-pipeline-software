@@ -3,6 +3,7 @@
 import { reactive, ref } from 'vue';
 import { compareHash } from '../constants/appTabs';
 import {
+  DEFAULT_CHAIN,
   SETTINGS_SCHEMA_FALLBACK_VERSION,
   WIN_BOUNDS,
   createDefaultGlobalState,
@@ -34,9 +35,7 @@ export interface ToastLink {
 export const nodeStates = reactive(createDefaultNodeStates());
 export const globalState = reactive(createDefaultGlobalState());
 export const nodePositions = reactive<NodePositionMap>(createDefaultNodePositions());
-export const activeNodes = reactive<Set<NodeId>>(
-  new Set<NodeId>(['input', 'gate', 'aec', 'hpf', 'speech_gate', 'denoise', 'eq', 'limiter', 'comp', 'output'])
-);
+export const activeNodes = reactive<Set<NodeId>>(new Set<NodeId>(DEFAULT_CHAIN));
 export const graphEdges = ref<GraphEdge[]>(createDefaultGraphEdges());
 
 export const windowSize = reactive({ width: WIN_BOUNDS.DEFAULT_W as number, height: WIN_BOUNDS.DEFAULT_H as number });

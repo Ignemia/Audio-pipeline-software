@@ -47,6 +47,9 @@ export const CANONICAL_MAIN_CHAIN: readonly NodeId[] = [
   'output',
 ];
 
+/** The nodes of a new setup, in signal order. */
+export const DEFAULT_CHAIN: readonly NodeId[] = CANONICAL_MAIN_CHAIN.filter((id) => id !== 'anc_filter');
+
 export const NODE_CATALOG_META: Record<NodeId, NodeMeta> = {
   input: { id: 'input', title: 'Mic Input', cardTitle: 'Mic Input', category: 'io', pins: 'out', removable: false },
   anc_input: { id: 'anc_input', title: 'ANC Mic Input', cardTitle: 'ANC Mic Input', category: 'io', pins: 'out', removable: true },
@@ -162,15 +165,7 @@ export function createDefaultNodePositions(): NodePositionMap {
 }
 
 export function createDefaultGraphEdges(): GraphEdge[] {
-  return [
-    { id: 'def_1', fromNode: 'input', fromPin: 'pin-out', toNode: 'gate', toPin: 'pin-in', isAnc: false },
-    { id: 'def_2', fromNode: 'gate', fromPin: 'pin-out', toNode: 'aec', toPin: 'pin-in', isAnc: false },
-    { id: 'def_3', fromNode: 'aec', fromPin: 'pin-out', toNode: 'hpf', toPin: 'pin-in', isAnc: false },
-    { id: 'def_4', fromNode: 'hpf', fromPin: 'pin-out', toNode: 'speech_gate', toPin: 'pin-in', isAnc: false },
-    { id: 'def_5', fromNode: 'speech_gate', fromPin: 'pin-out', toNode: 'denoise', toPin: 'pin-in', isAnc: false },
-    { id: 'def_6', fromNode: 'denoise', fromPin: 'pin-out', toNode: 'eq', toPin: 'pin-in', isAnc: false },
-    { id: 'def_7', fromNode: 'eq', fromPin: 'pin-out', toNode: 'limiter', toPin: 'pin-in', isAnc: false },
-    { id: 'def_8', fromNode: 'limiter', fromPin: 'pin-out', toNode: 'comp', toPin: 'pin-in', isAnc: false },
-    { id: 'def_9', fromNode: 'comp', fromPin: 'pin-out', toNode: 'output', toPin: 'pin-in', isAnc: false },
-  ];
+  return DEFAULT_CHAIN.slice(1).map((toNode, index): GraphEdge => (
+    { id: `def_${index + 1}`, fromNode: DEFAULT_CHAIN[index], fromPin: 'pin-out', toNode, toPin: 'pin-in', isAnc: false }
+  ));
 }
