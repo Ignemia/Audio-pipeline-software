@@ -244,17 +244,17 @@ The dynamic range compressor controls vocal consistency using a **Log-Domain Fee
 | **`thresh`** | dBFS | `[-60.0, 0.0]` | `-20.0 dBFS` | Advanced direct / Basic macro-derived |
 | **`ratio`** | Ratio:1 | `[1.0, 20.0]` | `3.5 : 1` | Advanced direct / Basic macro-derived |
 | **`knee`** | dB | `[0.0, 20.0]` | `6.0 dB` | $C^1$ quadratic soft-knee width (`0` = hard knee) |
-| **`attack`** | ms | `[1.0, 100.0]` | `12.0 ms` | Exponential $1 - 1/e$ $\tau_A$ (`[CL-1]`) |
-| **`release`** | ms | `[20.0, 1000.0]` | `100.0 ms` | Fast release $\tau_R$ (dual-stage PDR adds `4.5×` slow branch) |
+| **`attack`** | ms | `[0.5, 100.0]` | `12.0 ms` | Exponential $1 - 1/e$ $\tau_A$ (`[CL-1]`) |
+| **`release`** | ms | `[10.0, 1000.0]` | `100.0 ms` | Fast release $\tau_R$ (dual-stage PDR adds `4.5×` slow branch) |
 | **`lookahead`** | ms | `[0.0, 5.0]` | `0.0 ms` | Default `0.0 ms` when followed by `PeakLimiterNode` |
-| **`makeup`** | dB | `[0.0, 30.0]` | `+2.5 dB` | Calibrated to `-18 dBFS` nominal GR (`balanced`) |
+| **`makeup`** | dB | `[-12.0, 24.0]` | `+2.5 dB` | Calibrated to `-18 dBFS` nominal GR (`balanced`) |
 | **`detectMode`** | Enum | `RMS` \| `Peak` | `"RMS"` | Downward detector (`10 ms` IIR RMS vs. `\|x\|`) |
 | **`rmsWindowMs`** | ms | `[2.0, 30.0]` | `10.0 ms` | C-speed `lfilter` RMS integration window |
 | **`sidechainHpfHz`** | Hz | `[0.0, 250.0]` | `100.0 Hz` | 2nd-order Butterworth `SC-HPF` (`0` = bypass) |
 | **`autoRelease`** | bool | `True` \| `False` | `True` | Dual-stage parallel-RC program-dependent release |
 | **`whisperBoost`** | dB | `[0.0, 12.0]` | `+4.5 dB` | Basic upward compression ceiling (`0 dB` in Advanced mode) |
 | **`yellTame`** | % | `[0.0, 100.0]` | `45%` | Basic downward macro |
-| **`targetVol`** | dB | `[-12.0, +6.0]` | `0.0 dB` | Basic nominal loudness offset around `-16.5 dBFS` (`~-16 LUFS`) |
+| **`targetVol`** | dB | `[-12.0, +12.0]` | `0.0 dB` | Basic nominal loudness offset around `-16.5 dBFS` (`~-16 LUFS`) |
 
 ### 6.1 Log-Domain Feed-Forward Signal Flow & Decoupled Uniform Leveling
 1. **Sidechain High-Pass Filtering (`CompressorSidechainFilter`)**:
@@ -281,7 +281,7 @@ The dynamic range compressor controls vocal consistency using a **Log-Domain Fee
    - `yellTame` ($yt \in [0, 100]\%$) drives downward compression ($T_{\text{down}} = -16 - 0.06\,yt$, $R_{\text{down}} = 2 + 2(yt/100) + 4(yt/100)^2$, $\tau_A = 22 - 18(yt/100)\text{ ms}$).
    - `whisperBoost` ($wb \in [0, 12]\text{ dB}$) drives pure upward compression ($G_{\text{up,max}} = wb$, $R_{\text{up}} = 1 + 0.20\,wb$, $T_{\text{up}} = -24\text{ dBFS}$).
    - Measured whisper lift (`KD-018`, reference chain settings, whisper `-38 dBFS` against speech `-18 dBFS`): the whisper comes out `13.8 / 11.3 / 7.7\text{ dB}` below speech at `whisperBoost 4.5 / 7 / 12`; a limit of 24 dB would only reach `5.9\text{ dB}` while lifting room noise inside speech windows by `23\text{ dB}`, so the range stays `[0, 12]`.
-   - `targetVol` ($tv \in [-12, +6]\text{ dB}$) offsets `-18 dBFS` nominal auto-makeup: $G_{\text{makeup}} = \operatorname{clamp}(0.75\cdot \text{GR}_{\text{down}}(-18.0) + 1.5 + tv, \, 0, \, 18)$.
+   - `targetVol` ($tv \in [-12, +12]\text{ dB}$) offsets `-18 dBFS` nominal auto-makeup: $G_{\text{makeup}} = \operatorname{clamp}(0.75\cdot \text{GR}_{\text{down}}(-18.0) + 1.5 + tv, \, 0, \, 18)$.
 7. **Gain Application & ITU-R BS.1770-4 K-Weighted Metering (`KWeightingLoudnessMeter`)**:
    $$G_{\text{total,dB}}[n] = -y_L[n] + G_{\text{up,smooth}}[n] + G_{\text{makeup}}[n], \qquad y[n] = x_{\text{del}}[n] \cdot 10^{G_{\text{total,dB}}[n]/20}$$
    Streams `momentary_lufs` ($L_K$ over a `400 ms` K-weighted energy window), `gain_reduction_db` ($\le 0$), `whisper_boost_db` ($\ge 0$), and live transfer curve points.
