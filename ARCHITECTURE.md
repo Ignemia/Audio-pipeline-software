@@ -9,30 +9,17 @@ Simply Voice is designed as a **real-time audio processing pipeline** with a str
 2. **Modular Node Pipeline**: Every DSP block (Gate, Compressor, EQ, Denoise) implements a uniform interface, allowing nodes to be dynamically reordered, bypassed, or soloed without stopping audio streams.
 3. **Rust Prototyping Parity**: The Python codebase mimics the structural conventions, thread synchronization models, and ownership semantics of modern audio Rust (e.g. `cpal`, `rtrb`, `crossbeam`).
 4. **Visual-First Ergonomics**: Visualizers (RTA spectrum, peak meters, gain reduction) receive downsampled telemetry via dedicated lock-free queues to keep UI rendering completely isolated from audio computation.
-5. **Strict SOLID OOP & Microservices Design**: Every domain responsibility is isolated into a single-responsibility service class with explicit interfaces, zero procedural functions, zero raw magic numbers/strings, and mandatory explicit return values on every method.
+5. **Strict SOLID OOP & Microservices Design**: Every domain responsibility is isolated into a single-responsibility service class with explicit interfaces, named constants instead of raw numbers and strings, and an explicit return value on every method.
 
 ---
 
 ## 1.1 Strict SOLID OOP & Microservices Rules
 
-The entire codebase adheres to a strict **Object-Oriented Microservices** pattern:
+The rules of the codebase (one class per directory and file, where module-level helper functions may live, Extended Hungarian notation, explicit return types, the `try`/`except`/`finally` control flow, line limits) are written in [`AGENTS.md`](./AGENTS.md). That file is binding and this one does not repeat it; `tests/architecture/` enforces the rules.
 
-1. **Everything Is a Class**:
-   - No module-level standalone functions are permitted.
-   - Domain logic is partitioned into decoupled services (`DeviceDiscoveryService`, `VirtualCableInstallerService`, `AudioStreamService`, `GraphTopologyService`, `AuditionRouterService`, `TelemetryService`, `SpectrumAnalyzerService`, `McpConnectorService`, etc.).
-   - All constants, magic numbers, UI strings, and formulas are encapsulated inside dedicated `Enum` classes, `Constants` classes, or `Formula` utility classes.
-2. **Every Method Has an Explicit Output (No `-> None`)**:
-   - Every method (aside from Python's `__init__`) must return an explicit typed value.
-   - Commands, state mutators, setters, and lifecycle hooks return `bool` (indicating operation success/failure) or a typed `ServiceResult` data object. This eliminates silent failures and maps directly to Rust's `Result<T, E>`.
-3. **SOLID Principles Enforcement**:
-   - **S (Single Responsibility)**: Each class handles a single cohesive responsibility. If a class handles both DSP math and parameter validation, it is split into two classes.
-   - **O (Open/Closed)**: Services and DSP nodes can be extended without modifying existing orchestrators.
-   - **L (Liskov Substitution)**: Any `IAudioNode` or service implementation is 100% substitutable for its abstract base class.
-   - **I (Interface Segregation)**: Lean, role-specific abstract base classes (`IAudioNode`, `ITelemetryProvider`, `IUiComponent`).
-   - **D (Dependency Inversion)**: Microservices depend strictly on abstract interfaces injected via constructors.
-4. **Interactive Plan Gate & Live As-Built Sync (`Plan` $\rightarrow$ `Plan review` $\rightarrow$ `Implement` $\rightarrow$ `Sync`)**:
-   - Before any phase/milestone/class is implemented, its complete design blueprint—interactive UML class graphs, method signatures with explicit return types, enums, string catalogs, magic numbers, algorithms, formulas, and line-numbered pseudocode—is generated in `docs/plans/`.
-   - Immediately upon implementation and test verification, the phase plan HTML, `docs/plans/overarching_plan.html`, and `docs/plans/index.html` are updated (`data-status="done"`, reconciled UML JSON, final constants, and passing test counts) so the plans stay strictly synchronized as live as-built architecture documentation.
+- **Services**: each responsibility is one class with explicit inputs and outputs, for example `AudioEngineService`, `AudioGraphService`, `AudioPipelineService`, `DeviceDiscoveryService`, `HardwareOutputBus`, `PipelineStateStoreService`, `TelemetryCollectorService` and `SpectrumAnalyzerService`.
+- **Interfaces**: services depend on small abstract base classes handed to their constructors, for example `INodeCommandExecutor`, `ITelemetryPacketSource`, `ILevelStage`, `ICalibratable` and `IResponseCurveNode`.
+- **Plan gate** (`Plan` $\rightarrow$ `Plan review` $\rightarrow$ `Implement` $\rightarrow$ `Sync`): the plan of a milestone (`docs/deck_data/plans/<milestone_id>.json`, shown in the Plan tab of the documentation deck) is approved before any code is written, and the deck data and documents are brought up to date once the tests pass. Older HTML plans are kept in [`docs/plans/_legacy/`](./docs/plans/_legacy/).
 
 ---
 
