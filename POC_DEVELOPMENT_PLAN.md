@@ -116,6 +116,8 @@ Everything below is **not** covered by automated tests and has no dated verified
 
 # PHASE 1: Foundation, HTTP Control Server & Live Mockup Bridge
 
+Goal: Reliable start on the own computer, saved audio settings, and controls in the desktop interface that act on the audio engine at once.
+
 > **Names in finished tasks** are the names as of that time (for example `src/dsp`, `StateController`, `NodeController`, `PresetController`, `keys.py`, `modes.py`; `design/mockup/` is now `design/mockup_legacy/`).
 
 ## MILESTONE 01: Project Scaffolding, Dev Toolchain & Base Contracts
@@ -289,6 +291,8 @@ Everything below is **not** covered by automated tests and has no dated verified
 
 # PHASE 2: Hardware Audio I/O, Ring Buffers & DAG Routing Engine
 
+Goal: Choice of the real microphone and headphones, very short delay when listening in the browser, safe signal wiring, and side-by-side listening to the raw and the processed voice.
+
 ## MILESTONE 05: Hardware Audio Device Enumeration Service
 
 ### Task 5-001: Hardware Audio Device Discovery & `/api/devices` Endpoint (`src/audio/device_discovery_service/device_discovery_service.py`)
@@ -415,6 +419,8 @@ Everything below is **not** covered by automated tests and has no dated verified
 ---
 
 # PHASE 3: Core Real-Time Vocal DSP Nodes
+
+Goal: Clear studio-like voice: the echo of the speakers is removed, room hum is shut out, quiet speech is raised, and clipping is prevented.
 
 ## MILESTONE 09: Mic Input, Virtual Output & Optional Speaker AEC / Dereverb
 
@@ -683,6 +689,8 @@ Everything below is **not** covered by automated tests and has no dated verified
 
 # PHASE 4: Graphic EQ + Live RTA Spectrum & AI / Acoustic Noise Reduction
 
+Goal: Fine control of the tone with a live voice spectrum, and noise removal by a neural network or two microphones against loud keyboards and building noise.
+
 ## MILESTONE 14: Multi-Band Graphic EQ Node
 
 ### Task 14-001: Multi-Band Biquad Peaking EQ & Curve Interpolation Engine (`src/dsp_nodes/eq/`)
@@ -916,6 +924,8 @@ Plan: [`docs/plans/new_gui_simply_voice_plan.md`](./docs/plans/new_gui_simply_vo
 ---
 
 # PHASE 5: Extensibility, MCP Agent Control & Packaging
+
+Goal: Own order of the processing steps, safe scripting, control by AI agents over MCP, automatic setup of a virtual cable, and a packaged desktop app.
 
 ## MILESTONE 18: Multi-Instance Custom Node Spawning & Pipeline Reordering
 

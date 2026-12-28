@@ -19,14 +19,6 @@ const phase = computed(
 const phaseMilestones = computed(() =>
   phase.value ? props.milestones.filter((m) => m.phase_id === phase.value.id) : []
 );
-
-const NON_TECH_OUTCOMES: Record<number, string> = {
-  1: 'Establishes reliable local workstation startup, automated persistence of user audio preferences, and instant feedback controls between the desktop UI and the audio engine.',
-  2: 'Delivers real hardware microphone/headphone selection, ultra-low-latency browser monitoring, signal safety wiring, and side-by-side Raw vs. Processed A/B auditioning.',
-  3: 'Brings studio vocal clarity: automatic speaker echo cancellation (AEC), responsive noise gating against room hum, whisper boosting compression, and brickwall clip prevention.',
-  4: 'Adds surgical tone sculpting with live 80-bar voice spectrum metering and neural/dual-mic noise separation for loud mechanical keyboards or construction ambiance.',
-  5: 'Unlocks custom graph reordering, safe sandbox scripting, AI agent control over MCP, virtual cable auto-setup, and standalone desktop packaging.',
-};
 </script>
 
 <template>
@@ -41,7 +33,7 @@ const NON_TECH_OUTCOMES: Record<number, string> = {
     <section class="ra-deck-hero">
       <div>
         <h2>Phase {{ phase.number }}: {{ phase.title }}</h2>
-        <p style="margin-top: 8px; line-height: 1.55">{{ NON_TECH_OUTCOMES[phase.number] ?? phase.goal }}</p>
+        <p style="margin-top: 8px; line-height: 1.55">{{ phase.goal }}</p>
       </div>
       <RaPillBadge :label="`${phase.done_count}/${phase.total_count} Milestones Complete`" tone="accent" />
     </section>

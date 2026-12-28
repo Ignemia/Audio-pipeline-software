@@ -81,6 +81,24 @@ class TestPlanMarkdownParser:
         finally:
             pass
 
+    def test_a_phase_goal_is_read_from_its_goal_line(self, tmp_path: Path) -> None:
+        """The goal is the 'Goal:' line under the phase heading, not a copy of the title."""
+        try:
+            assert self.c_WritePlan(tmp_path, 1)
+            plan = tmp_path / "POC_DEVELOPMENT_PLAN.md"
+            text = plan.read_text(encoding="utf-8")
+            without_goal = PlanMarkdownParser(tmp_path).m_parse_plan()["phases"]
+            assert isinstance(without_goal, list) and without_goal[0]["goal"] == ""
+            goal_line = "# PHASE 1: P\n\nGoal: A clear voice."
+            plan.write_text(text.replace("# PHASE 1: P", goal_line), encoding="utf-8")
+            phases = PlanMarkdownParser(tmp_path).m_parse_plan()["phases"]
+            assert isinstance(phases, list)
+            assert (phases[0]["title"], phases[0]["goal"]) == ("P", "A clear voice.")
+        except Exception:
+            raise
+        finally:
+            pass
+
     def test_deliverables_are_not_truncated(self, tmp_path: Path) -> None:
         """A task with 20 checkbox items keeps all 20 deliverables."""
         try:

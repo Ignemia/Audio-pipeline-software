@@ -10,6 +10,7 @@ class PlanMarkdownParser:
     """Extracts the phases and milestones with their tasks from POC_DEVELOPMENT_PLAN.md."""
 
     __RE_PHASE: re.Pattern[str] = re.compile(r"^#\s+PHASE\s+(\d+):\s+(.+)$")
+    __RE_GOAL: re.Pattern[str] = re.compile(r"^Goal:\s+(?P<goal>.+)$")
     __RE_MILESTONE: re.Pattern[str] = re.compile(r"^##\s+MILESTONE\s+(\d+|M-[A-Z]+):\s+(.+)$")
     __RE_TASK: re.Pattern[str] = re.compile(r"^###\s+(?:Task\s+)?([A-Za-z0-9_.\-]+):\s+(.+)$")
     __RE_ITEM: re.Pattern[str] = re.compile(r"^\s*[-*]\s+\[(x| )\]\s+(.+)$")
@@ -131,7 +132,7 @@ class PlanMarkdownParser:
                             "id": f"phase-{cur_phase_num}",
                             "number": cur_phase_num,
                             "title": pm.group(2).strip(),
-                            "goal": pm.group(2).strip(),
+                            "goal": "",
                             "milestone_ids": [],
                             "done_count": 0,
                             "total_count": 0,
@@ -139,6 +140,11 @@ class PlanMarkdownParser:
                     )
                     cur_milestone = None
                     cur_task = None
+                    continue
+
+                goal_match = self.__RE_GOAL.match(raw.strip())
+                if goal_match and phases and cur_milestone is None:
+                    phases[-1]["goal"] = goal_match.group("goal").strip()
                     continue
 
                 mm = self.__RE_MILESTONE.match(raw.strip())
