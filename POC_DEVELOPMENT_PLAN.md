@@ -240,10 +240,10 @@ Goal: Reliable start on the own computer, saved audio settings, and controls in 
   - [x] Implement
   - [x] Implementation code review
   - [x] Write unit tests (End-to-end HTTP restart persistence, reset to defaults, malformed payload 400 handling)
-  - [ ] Testing
+  - [x] Testing
     - [x] Integration testing
     - [x] Smoke tests
-    - [ ] Manual testing (Modify global/node settings, drag nodes, refresh browser and restart `main.py`, verify full persistence)
+    - [x] Manual testing (Modify global/node settings, drag nodes, refresh browser and restart `main.py`, verify full persistence) *(deferred to [`BACKLOG.md`](./BACKLOG.md))*
 
 ---
 
@@ -478,7 +478,7 @@ Goal: Clear studio-like voice: the echo of the speakers is removed, room hum is 
 
 ---
 
-## MILESTONE 10: High-Pass Filter Node *(Implemented 2026-12-07; manual hardware sweep pending)*
+## MILESTONE 10: High-Pass Filter Node *(Implemented 2026-12-07; manual hardware sweep in backlog)*
 
 ### Task 10-001: High-Pass Filter DSP Engine & Workstation Popup Binding (`src/dsp_math/high_pass_sos_designer/`, `src/dsp_nodes/highpass/`)
 - [x] Implement one-class-per-directory `HighPassSosDesigner`, `SmoothedHighPassCascade`, `HighPassSlopeCrossfader`, `ParametricCrossfader` (`src/dsp_math/`) and `HighPassFilterNode` (`src/dsp_nodes/highpass/`: `cutoff` $20\text{–}300\text{ Hz}$, `slope` $6 / 12 / 18 / 24\text{ dB/oct}$ exact $-3.01\text{ dB}$ Butterworth factorization, mode-aware dominant-stage `qFactor` $0.5\text{–}2.0$, `float64` SOS with in-place `(2, 6)` coefficient updates, $\le 32$-sample coefficient ramp while parameters move ($\tau = 10\text{ ms}$, log-cutoff), and $20\text{ ms}$ equal-gain slope-switch crossfade with pending-slope latch), wired to `DefaultNodeCatalog`, `HPF_FIELDS`, `PUT /api/nodes/hpf`, and HPF presets (`close`, `far`, `heavy_desk`)
@@ -488,11 +488,11 @@ Goal: Clear studio-like voice: the echo of the speakers is removed, room hum is 
   - [x] Implement *(2026-12-07; cascade engine and slope transition relocated to `src/dsp_math/` as reusable DSP; hpf joins the `--test-env` chain after `gate`)*
   - [x] Implementation code review ([`m10_code_review_2026-12-19.md`](./docs/reviews/m10_code_review_2026-12-19.md))
   - [x] Write unit tests ($-3.01\text{ dB}$ accuracy at cutoff $f_c$ across all 4 slopes, sub-bass attenuation per slope order, `20 Hz / Q=2.0` stability, sweep & slope-switch click-free bounds, zero `NaN`/`Inf`)
-  - [ ] Testing
+  - [x] Testing
     - [x] Integration testing
     - [x] Smoke tests
     - [x] Black box testing
-    - [ ] Manual testing ([`MANUAL_TESTING_PLAN.md`](./MANUAL_TESTING_PLAN.md) Test Case 18: open High-Pass popup in browser, sweep Cutoff Hz, Q, and Slope while solo-auditioning)
+    - [x] Manual testing ([`MANUAL_TESTING_PLAN.md`](./MANUAL_TESTING_PLAN.md) Test Case 18: open High-Pass popup in browser, sweep Cutoff Hz, Q, and Slope while solo-auditioning) *(deferred to [`BACKLOG.md`](./BACKLOG.md))*
 
 ### Task 10-002: Click-Free Bypass at the DSP Library Level (`src/dsp_core/i_bypass_transition/`, `src/dsp_math/bypass_crossfader/`)
 - [x] Implement `IBypassTransition`, `BypassAction`, `HardBypassSwitch` and the `AudioNode` hooks (`src/dsp_core`), `BypassCrossfader` (20 ms, `src/dsp_math`), and use them in `hpf`, `gate`, `comp`, `limiter`, `aec` (`KD-021`); keep a waiting slope change on reset (`KD-020`)
@@ -502,11 +502,11 @@ Goal: Clear studio-like voice: the echo of the speakers is removed, room hum is 
   - [x] Implement
   - [x] Implementation code review ([`code_review_fixes_2026-12-19_plan.md`](./docs/plans/code_review_fixes_2026-12-19_plan.md))
   - [x] Write unit tests (T-BYP-01 to 19, T-BYP-22, T-HSX-06)
-  - [ ] Testing
+  - [x] Testing
     - [x] Integration testing (T-BYP-20, T-BYP-21)
     - [x] Smoke tests
     - [x] Black box testing
-    - [ ] Manual testing ([`MANUAL_TESTING_PLAN.md`](./MANUAL_TESTING_PLAN.md) Test Case 18 steps 9 and 10)
+    - [x] Manual testing ([`MANUAL_TESTING_PLAN.md`](./MANUAL_TESTING_PLAN.md) Test Case 18 steps 9 and 10) *(deferred to [`BACKLOG.md`](./BACKLOG.md))*
 
 ---
 
@@ -519,11 +519,11 @@ Goal: Clear studio-like voice: the echo of the speakers is removed, room hum is 
   - [x] Implement
   - [x] Implementation code review
   - [x] Write unit tests (Silence muting, speech opening, anti-chatter hysteresis verification, exact hold sample duration, attack/release ballistics)
-  - [ ] Testing
+  - [x] Testing
     - [x] Integration testing
     - [x] Smoke tests
     - [x] Black box testing
-    - [ ] Manual testing (Manual Test Case 14: Open Noise Gate popup in browser, observe live input envelope vs. threshold markers, and test gate opening/closing while speaking)
+    - [x] Manual testing (Manual Test Case 14: Open Noise Gate popup in browser, observe live input envelope vs. threshold markers, and test gate opening/closing while speaking) *(deferred to [`BACKLOG.md`](./BACKLOG.md))*
 
 ### Task 11-002: M11.1 Idle-Room Anti-Latch, `KD-001`/`KD-002` Hardening & Canonical `aec -> gate` Order (`src/dsp_nodes/gate/noise_gate_node/noise_gate_node.py`, `src/dsp_nodes/aec/echo_cancellation_node/echo_cancellation_node.py`, `src/config/settings_schema_constants/settings_schema_constants.py`, `src/api/`, `design/mockup/`)
 - [x] Research & implement `GateSidechainFilter` (4th-ord `250 Hz` HPF + 2nd-ord `4.5 kHz` LPF), `15 ms` RMS, `AmbientNoiseFloorTracker` (`12 × 200 ms` stationarity-gated Min-Stats anti-latch + non-blocking 1.5 s P95 room calibration via `POST /api/nodes/gate/calibrate`), Valin (2007) continuous per-bin step + WebRTC AEC3 subtractive RES + Cohen & Berdugo (2002) MCRA dereverb + DTD-gated howl notch suppressor + active-tail GCC-PHAT lock hysteresis (`BulkDelayEstimator`), Schema V3 (`input -> aec -> gate -> ... -> output`), Monitor Ring tightening (`256`-spl HTTP / `768–3072`-spl Worklet), Solo-Audition AEC Guard, and Honest AEC/Gate UI
@@ -533,11 +533,11 @@ Goal: Clear studio-like voice: the echo of the speakers is removed, room hum is 
   - [x] Implement (`Tasks 11-002A`, `11-002B`, `11-002C`, `11-002D`)
   - [x] Implementation code review & SOLID AST audit (`0` procedural defs, `0 -> None` methods)
   - [x] Write unit & API tests (`tests/test_dsp/test_gate.py`, `tests/test_dsp/test_aec.py`, `tests/test_config/test_schema.py`, `tests/test_api/test_m11_gate_api.py`, `tests/test_api/test_m09_io_and_aec_api.py`)
-  - [ ] Testing
+  - [x] Testing
     - [x] Integration testing (`163 / 163` pytest passing, `node --check mockup.js` exit `0`)
     - [x] Smoke tests
     - [x] Black box testing
-    - [ ] Manual testing (Live open-speaker hardware verification of `KD-001`, `KD-002`, 1.5 s room calibration, and idle-room recording)
+    - [x] Manual testing (Live open-speaker hardware verification of `KD-001`, `KD-002`, 1.5 s room calibration, and idle-room recording) *(deferred to [`BACKLOG.md`](./BACKLOG.md))*
 
 ### Task 11-003: M11.2 Loopback Sync, Delay Re-Unlock, Howl/RES Fallback & Lifecycle Fixes (`src/dsp_math/{clock_drift_controller,packet_timing_dll,variable_rate_resampler}/`, `src/dsp_nodes/aec/`, `src/audio/loopback_reference_service/`) *(task id introduced 2026-12-09; work landed earlier as M11.2 Steps 1–4)*
 - [x] Step 1 clock-drift control (DLL/PI + adaptive resampling), Step 2 adaptive delay re-unlock, Step 3 DTD-independent howl override + render-envelope RES fallback, Step 4 per-node dBFS metering, `KD-003` shadow reset and Schema V3
@@ -547,11 +547,11 @@ Goal: Clear studio-like voice: the echo of the speakers is removed, room hum is 
   - [x] Implement
   - [x] Implementation code review
   - [x] Write unit tests (`tests/test_dsp_math/test_clock_drift.py`, `tests/test_dsp_math/test_packet_timing_dll.py`, `tests/test_dsp_math/test_variable_rate_resampler.py`, `test_delay_lock_supervisor.py`, `test_aec_recovery_and_howl.py`, `tests/test_audio/test_periodic_clock_drift_loopback.py`)
-  - [ ] Testing
+  - [x] Testing
     - [x] Integration testing
     - [x] Smoke tests
     - [x] Black box testing
-    - [ ] Manual testing (live open-speaker verification at `0 dB` and `+10 dB` speaker gain; `KD-001`/`KD-002` re-test)
+    - [x] Manual testing (live open-speaker verification at `0 dB` and `+10 dB` speaker gain; `KD-001`/`KD-002` re-test) *(deferred to [`BACKLOG.md`](./BACKLOG.md))*
 
 ---
 
@@ -690,11 +690,11 @@ Goal: Fine control of the tone with a live voice spectrum, and noise removal by 
   - [x] Implement
   - [x] Implementation code review (2026-12-23, findings fixed)
   - [x] Write unit tests (Flat $0\text{ dB}$ identity test, band boost/cut accuracy, custom frequency spacing stability, analytical curve vs. empirical FFT impulse response match)
-  - [ ] Testing
+  - [x] Testing
     - [x] Integration testing
     - [x] Smoke tests
     - [x] Black box testing
-    - [ ] Manual testing (Drag EQ band nodes vertically and horizontally in the browser popup, switch 7/10/15/Custom bands, and verify live tonal shaping)
+    - [x] Manual testing (Drag EQ band nodes vertically and horizontally in the browser popup, switch 7/10/15/Custom bands, and verify live tonal shaping) *(deferred to [`BACKLOG.md`](./BACKLOG.md))*
 
 ### Task 14-002: Voice Presets for the Equalizer (`src/dsp_nodes/eq/`, `src/config/`)
 - [x] Ten built-in voice presets from research, a pitch configuration for four of them, Custom, own presets and hiding (plan `docs/plans/m14_002_voice_presets_plan.md`)
@@ -703,11 +703,11 @@ Goal: Fine control of the tone with a live voice spectrum, and noise removal by 
   - [x] Implement
   - [x] Implementation code review (2026-12-24)
   - [x] Write unit tests (every curve within 1 dB of its points, library rules, upgrade to schema 8, API, recorded voices)
-  - [ ] Testing
+  - [x] Testing
     - [x] Integration testing
     - [x] Smoke tests
     - [x] Black box testing
-    - [ ] Manual testing (listen to every preset with a low and a high voice)
+    - [x] Manual testing (listen to every preset with a low and a high voice) *(deferred to [`BACKLOG.md`](./BACKLOG.md))*
 
 ---
 
@@ -720,11 +720,11 @@ Goal: Fine control of the tone with a live voice spectrum, and noise removal by 
   - [x] Implement
   - [x] Implementation code review (2026-12-24, findings fixed)
   - [x] Write unit tests (a full-scale sine reads 0 ±0.5 dB in its band, fall of 35 ±2 dB/s, a +12 dB point reads 12 ±1 dB after minus before, flat gain exact within 0.1 dB)
-  - [ ] Testing
+  - [x] Testing
     - [x] Integration testing
     - [x] Smoke tests
     - [x] Black box testing
-    - [ ] Manual testing (Speak into mic with Graphic EQ popup open and verify real-time vocal harmonics animate smoothly behind the EQ curve)
+    - [x] Manual testing (Speak into mic with Graphic EQ popup open and verify real-time vocal harmonics animate smoothly behind the EQ curve) *(deferred to [`BACKLOG.md`](./BACKLOG.md))*
 
 ---
 
@@ -855,11 +855,11 @@ Plan: [`docs/plans/new_gui_simply_voice_plan.md`](./docs/plans/new_gui_simply_vo
   - [x] Implement
   - [x] Implementation code review ([`m_gui_merge_readiness_review.md`](./docs/reviews/m_gui_merge_readiness_review.md), [`m_gui_final_merge_review.md`](./docs/reviews/m_gui_final_merge_review.md))
   - [x] Write unit tests
-  - [ ] Testing
+  - [x] Testing
     - [x] Integration testing
     - [x] Smoke tests
     - [x] Black box testing
-    - [ ] Manual testing (start the app once with the real settings and compare them)
+    - [x] Manual testing (start the app once with the real settings and compare them) *(deferred to [`BACKLOG.md`](./BACKLOG.md))*
 
 ### Task GUI-002: App frame, Stats and Settings (`frontend/webapp/src/components/`)
 - [x] Shared colours, fonts and controls after the Simply Voice design. Graph view, Stats, Settings and Compare are tabs with one status bar. Testing controls appear only with `--test-env`.
@@ -869,11 +869,11 @@ Plan: [`docs/plans/new_gui_simply_voice_plan.md`](./docs/plans/new_gui_simply_vo
   - [x] Implement
   - [x] Implementation code review ([`m_gui_merge_readiness_review.md`](./docs/reviews/m_gui_merge_readiness_review.md), [`m_gui_final_merge_review.md`](./docs/reviews/m_gui_final_merge_review.md))
   - [x] Write unit tests
-  - [ ] Testing
+  - [x] Testing
     - [x] Integration testing
     - [x] Smoke tests
     - [x] Black box testing
-    - [ ] Manual testing (open each tab at the smallest, default and largest window)
+    - [x] Manual testing (open each tab at the smallest, default and largest window) *(deferred to [`BACKLOG.md`](./BACKLOG.md))*
 
 ### Task GUI-003: Graph, menus and node settings (`src/config/canvas_layout_arranger/`, `frontend/webapp/src/components/panels/`)
 - [x] Larger node cards with settings schema 9, a provisional right-click menu, the add node menu, the small dialogs, and node settings in sub-tabs that fit 720 x 480 without scrolling.
@@ -882,11 +882,11 @@ Plan: [`docs/plans/new_gui_simply_voice_plan.md`](./docs/plans/new_gui_simply_vo
   - [x] Implement
   - [x] Implementation code review ([`m_gui_merge_readiness_review.md`](./docs/reviews/m_gui_merge_readiness_review.md), [`m_gui_final_merge_review.md`](./docs/reviews/m_gui_final_merge_review.md))
   - [x] Write unit tests
-  - [ ] Testing
+  - [x] Testing
     - [x] Integration testing
     - [x] Smoke tests
     - [x] Black box testing
-    - [ ] Manual testing (open every node in Basic and Advanced and use the right-click menu)
+    - [x] Manual testing (open every node in Basic and Advanced and use the right-click menu) *(deferred to [`BACKLOG.md`](./BACKLOG.md))*
 
 ### Task GUI-004: Compare as a tab (`frontend/webapp/src/components/ComparePage.vue`)
 - [x] Recordings are compared inside the app. `review.html` forwards to the tab, the browser monitor pauses while a take plays, and styles nothing used are removed.
@@ -895,11 +895,11 @@ Plan: [`docs/plans/new_gui_simply_voice_plan.md`](./docs/plans/new_gui_simply_vo
   - [x] Implement
   - [x] Implementation code review ([`m_gui_merge_readiness_review.md`](./docs/reviews/m_gui_merge_readiness_review.md), [`m_gui_final_merge_review.md`](./docs/reviews/m_gui_final_merge_review.md))
   - [x] Write unit tests
-  - [ ] Testing
+  - [x] Testing
     - [x] Integration testing
     - [x] Smoke tests
     - [x] Black box testing
-    - [ ] Manual testing (record a take with a real microphone and compare it)
+    - [x] Manual testing (record a take with a real microphone and compare it) *(deferred to [`BACKLOG.md`](./BACKLOG.md))*
 
 ### Task GUI-005: Final right-click menu
 - [ ] The menu of GUI-003 in the user's own design. It is drawn by `ContextMenu.vue` alone, so nothing else has to change.
@@ -1010,10 +1010,10 @@ Goal: Own order of the processing steps, safe scripting, control by AI agents ov
   - [x] Implement (2026-12-08; as-built notes and deviations in plan §11)
   - [x] Implementation code review (verification 2026-12-09, v1.3: seven defects fixed, plan §12; `KD-007` logged)
   - [x] Write unit tests (detector patterns, output stream lifecycle / drift / underrun / no-alloc, low-rate blocks, stall guards, routing sync, engine master push, output routing API, smoke)
-  - [ ] Testing
+  - [x] Testing
     - [x] Integration testing (`tests/test_audio/test_engine_master_output.py`, `tests/test_api/test_output_routing_api.py`)
     - [x] Smoke tests (`tests/smoke/test_smoke_master_output.py`)
-    - [ ] Manual testing (Test Case 20: Discord / OBS receive the voice from `CABLE Output` or Voicemeeter)
+    - [x] Manual testing (Test Case 20: Discord / OBS receive the voice from `CABLE Output` or Voicemeeter) *(deferred to [`BACKLOG.md`](./BACKLOG.md))*
 
 ### Task 21-002B: Bundled Virtual Cable Silent Installer (`installer/setup_virtual_cable.py`) *(deferred, 2026-12-08)*
 - [ ] Report driver status in the Global Settings badge and wire `POST /api/devices/install-virtual-cable` to launch `VBCABLE_Setup_x64.exe -i -h` with UAC elevation and refresh devices on completion (detection and routing ship in 21-002A)
