@@ -104,25 +104,27 @@ class CompressorLevelDetector:
             work = self.__m_work_f64[:count]
             np.copyto(work, sidechain[:count], casting="unsafe")
             if self.__m_mode == CompressorDetectMode.PEAK:
-                DspUnitConverter.s_AmpToDbInto(
+                if not DspUnitConverter.s_AmpToDbInto(
                     work,
                     out_db[:count],
                     DspPrimitiveConstants.EPSILON,
                     CompressorConstants.LEVEL_FLOOR_DB,
                     CompressorConstants.LEVEL_CEIL_DB,
-                )
+                ):
+                    raise RuntimeError("peak level conversion failed")
                 return count
             np.square(work, out=work)
             power, final_state = signal.lfilter(
                 self.__m_b_down, self.__m_a_down, work, zi=self.__m_zi_down
             )
             self.__m_zi_down[:] = final_state
-            DspUnitConverter.s_PowerToDbInto(
+            if not DspUnitConverter.s_PowerToDbInto(
                 power,
                 DspPrimitiveConstants.EPSILON,
                 CompressorConstants.LEVEL_FLOOR_DB,
                 CompressorConstants.LEVEL_CEIL_DB,
-            )
+            ):
+                raise RuntimeError("RMS level conversion failed")
             np.copyto(out_db[:count], power, casting="unsafe")
             return count
         except Exception as exc:
@@ -146,12 +148,13 @@ class CompressorLevelDetector:
                 self.__m_b_up, self.__m_a_up, work, zi=self.__m_zi_up
             )
             self.__m_zi_up[:] = final_state
-            DspUnitConverter.s_PowerToDbInto(
+            if not DspUnitConverter.s_PowerToDbInto(
                 power,
                 DspPrimitiveConstants.EPSILON,
                 CompressorConstants.LEVEL_FLOOR_DB,
                 CompressorConstants.LEVEL_CEIL_DB,
-            )
+            ):
+                raise RuntimeError("RMS level conversion failed")
             np.copyto(out_db[:count], power, casting="unsafe")
             return count
         except Exception as exc:

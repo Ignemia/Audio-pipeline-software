@@ -378,17 +378,19 @@ class CompressorNode(AudioNode, ILatencyReportingNode):
             profile = self.__m_resolve_active_profile()
             self.__m_delay_sound(sanitized, block_length)
             self.__m_sc_filter.m_process_into(sanitized, bank.m_sc_buf, block_length)
-            self.__m_detector.m_detect_downward_db_into(
+            if self.__m_detector.m_detect_downward_db_into(
                 bank.m_sc_buf, bank.m_down_db_buf, block_length
-            )
+            ) != block_length:
+                raise RuntimeError("level detector failed")
             SoftKneeGainComputer.s_ComputeDownwardGrInto(
                 bank.m_down_db_buf, bank.m_gr_target_buf, block_length,
                 profile.m_thresh_db, profile.m_ratio, profile.m_knee_db,
                 bank.m_gc_tmp_buf, bank.m_gc_mask,
             )
-            self.__m_detector.m_detect_upward_rms_db_into(
+            if self.__m_detector.m_detect_upward_rms_db_into(
                 bank.m_sc_buf, bank.m_up_db_buf, block_length
-            )
+            ) != block_length:
+                raise RuntimeError("level detector failed")
             if profile.m_upward_max_db > DspConstants.ZERO:
                 SoftKneeGainComputer.s_ComputeUpwardBoostInto(
                     bank.m_up_db_buf, bank.m_up_target_buf, block_length,
@@ -404,13 +406,16 @@ class CompressorNode(AudioNode, ILatencyReportingNode):
                 bank.m_gr_target_buf, bank.m_up_target_buf,
                 bank.m_gr_smooth_buf, bank.m_up_smooth_buf, block_length,
             )
-            self.__m_mk_smoother.m_fill_ramp(bank.m_mk_buf[:block_length], block_length)
+            if not self.__m_mk_smoother.m_fill_ramp(bank.m_mk_buf[:block_length], block_length):
+                raise RuntimeError("makeup ramp failed")
 
             total_gain_db = bank.m_total_gain_db_buf[:block_length]
             np.negative(bank.m_gr_smooth_buf[:block_length], out=total_gain_db)
             np.add(total_gain_db, bank.m_up_smooth_buf[:block_length], out=total_gain_db)
             np.add(total_gain_db, bank.m_mk_buf[:block_length], out=total_gain_db)
-            DspUnitConverter.s_DbToLinearInto(total_gain_db, bank.m_gain_lin_buf[:block_length])
+            gain_linear = bank.m_gain_lin_buf[:block_length]
+            if not DspUnitConverter.s_DbToLinearInto(total_gain_db, gain_linear):
+                raise RuntimeError("gain conversion failed")
             np.multiply(
                 bank.m_delayed_buf[:block_length],
                 bank.m_gain_lin_buf[:block_length],

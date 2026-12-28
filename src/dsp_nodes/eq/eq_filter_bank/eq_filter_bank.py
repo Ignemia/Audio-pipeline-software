@@ -50,11 +50,13 @@ class EqFilterBank:
                 return False
             gain = DspUnitConverter.s_DbToLinear(design.m_output_gain_db)
             if not self.__m_primed:
-                self.__m_current.m_set_sos(design.m_sos)
+                if not self.__m_current.m_set_sos(design.m_sos):
+                    return False
                 self.__m_current.m_reset()
                 self.__m_current_gain = gain
             else:
-                self.__m_next.m_set_sos(design.m_sos)
+                if not self.__m_next.m_set_sos(design.m_sos):
+                    return False
                 self.__m_next.m_reset()
                 self.__m_next_gain = gain
                 self.__m_warmup_left = DspUnitConverter.s_MsToSamples(
@@ -157,7 +159,8 @@ class EqFilterBank:
             self.__m_sample_rate = sample_rate
             self.__m_design = None
             no_sections = np.empty((0, BiquadSosCascade.SOS_COLUMNS), dtype=np.float64)
-            self.__m_current.m_set_sos(no_sections)
+            if not self.__m_current.m_set_sos(no_sections):
+                return False
             self.__m_current_gain = 1.0
             self.__m_warmup_left = 0
             self.__m_fader.m_configure(sample_rate, EqConstants.CROSSFADE_MS)
