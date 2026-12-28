@@ -200,13 +200,7 @@ class InputReconnectPass:
         try:
             cfg = self.__m_engine.m_get_config()
             std_rate = cfg.m_get_sample_rate()
-            in_rate = cfg.m_get_input_sample_rate()
-            if device.m_get_supported_rates():
-                in_rate = (
-                    std_rate
-                    if device.m_supports_rate(std_rate)
-                    else device.m_get_supported_rates()[0]
-                )
+            in_rate = device.m_pick_rate(std_rate) or cfg.m_get_input_sample_rate()
             new_cfg = cfg.m_with(input_device_index=device.m_get_index(), input_sample_rate=in_rate)
             res = self.__m_engine.m_reconfigure(new_cfg)
             if res.m_is_ok() and self.__m_engine.m_is_running():

@@ -1,6 +1,6 @@
 """Device lookup and saved parameter helpers for SettingsRuntimeHydrator."""
 
-from src.audio import AudioDeviceDirection, AudioDeviceInfo, DeviceDiscoveryService
+from src.audio import AudioDeviceDirection, DeviceDiscoveryService
 from src.config.eq_preset_library_constants import EqPresetLibraryConstants
 from src.config.global_settings_model import GlobalSettingsModel
 from src.config.node_settings_model import NodeSettingsModel
@@ -8,19 +8,6 @@ from src.config.state_store_constants import StateStoreConstants
 from src.config.user_settings_document import UserSettingsDocument
 from src.dsp_core import AudioNode, NodeIds
 from src.dsp_graph import AudioGraphService
-
-
-def Config_Pick_Device_Rate(device: AudioDeviceInfo, target_rate: int) -> int:
-    """Select target_rate if device supports it, else device's first probed rate."""
-    try:
-        if device.m_supports_rate(target_rate):
-            return target_rate
-        rates = device.m_get_supported_rates()
-        return rates[0] if rates else target_rate
-    except Exception:
-        return target_rate
-    finally:
-        pass
 
 
 def Config_Resolve_Saved_Input_Device(
@@ -47,7 +34,7 @@ def Config_Resolve_Saved_Input_Device(
                 ):
                     return (
                         dev.m_get_index(),
-                        Config_Pick_Device_Rate(dev, target_rate),
+                        dev.m_pick_rate(target_rate) or target_rate,
                         None,
                     )
             by_name = discovery.m_find_device_by_name(
@@ -57,7 +44,7 @@ def Config_Resolve_Saved_Input_Device(
             if by_name is not None:
                 return (
                     by_name.m_get_index(),
-                    Config_Pick_Device_Rate(by_name, target_rate),
+                    by_name.m_pick_rate(target_rate) or target_rate,
                     None,
                 )
         elif saved_idx is not None:
@@ -65,7 +52,7 @@ def Config_Resolve_Saved_Input_Device(
             if by_idx is not None and by_idx.m_is_input_capable():
                 return (
                     by_idx.m_get_index(),
-                    Config_Pick_Device_Rate(by_idx, target_rate),
+                    by_idx.m_pick_rate(target_rate) or target_rate,
                     None,
                 )
 
@@ -80,7 +67,7 @@ def Config_Resolve_Saved_Input_Device(
         if def_in is not None:
             return (
                 def_in.m_get_index(),
-                Config_Pick_Device_Rate(def_in, target_rate),
+                def_in.m_pick_rate(target_rate) or target_rate,
                 warning,
             )
         return (None, target_rate, warning)

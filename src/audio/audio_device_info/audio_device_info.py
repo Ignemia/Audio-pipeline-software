@@ -92,6 +92,17 @@ class AudioDeviceInfo:
         finally:
             pass
 
+    def m_pick_rate(self, wanted_rate_hz: int) -> int | None:
+        """Return wanted_rate_hz if supported, else the first supported rate; None if unknown."""
+        try:
+            if self.m_supports_rate(wanted_rate_hz):
+                return wanted_rate_hz
+            return self.__m_supported_rates[0] if self.__m_supported_rates else None
+        except Exception:
+            return None
+        finally:
+            pass
+
     def m_is_input_capable(self) -> bool:
         """Return True if this device exposes at least one input channel."""
         try:

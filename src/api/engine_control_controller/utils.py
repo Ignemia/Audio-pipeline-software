@@ -53,12 +53,7 @@ def Api_Resolve_Input_Device(
             dev_name = found.m_get_name()
             host_api = found.m_get_host_api().value
             recommended_buf = found.m_get_recommended_buffer_size(std_rate)
-            if found.m_get_supported_rates():
-                in_rate = (
-                    std_rate
-                    if found.m_supports_rate(std_rate)
-                    else found.m_get_supported_rates()[0]
-                )
+            in_rate = found.m_pick_rate(std_rate) or in_rate
         elif mic_name:
             dev_name = mic_name
         elif raw_idx is not None:
