@@ -28,7 +28,7 @@ function phaseTone(phase: PhaseSummary): PillTone {
         <p class="ra-text-dim">
           Live AST-synchronized documentation deck tracking {{ metadata.phase_count }} Phases, {{ metadata.milestone_count }} Milestones, Class UML, Function Flowcharts, and Module Data Flows.
         </p>
-        <div class="ra-flex-row" style="margin-top: 10px">
+        <div class="ra-flex-row ra-flex-row--below">
           <RaPillBadge :label="`${metadata.phase_count} Phases`" tone="accent" />
           <RaPillBadge :label="`${metadata.milestone_count} Milestones`" tone="ok" />
           <RaPillBadge :label="`${metadata.class_count} AST Classes`" tone="neutral" />
@@ -45,7 +45,7 @@ function phaseTone(phase: PhaseSummary): PillTone {
         class="ra-deck-card is-clickable"
         @click="emit('navigate', { page: 'phase', p: phase.id })"
       >
-        <div class="ra-flex-row" style="justify-content: space-between">
+        <div class="ra-flex-row ra-flex-row--between">
           <strong>Phase {{ phase.number }}</strong>
           <RaPillBadge
             :label="`${phase.done_count} / ${phase.total_count} Done`"

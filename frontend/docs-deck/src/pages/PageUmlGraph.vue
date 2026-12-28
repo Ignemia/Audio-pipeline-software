@@ -82,7 +82,7 @@ const umlCoords = computed(() => layoutUmlNeighbours(activeClass.value, props.cl
     </aside>
 
     <section v-if="activeClass" class="ra-uml-canvas-wrap">
-      <div class="ra-flex-row" style="justify-content: space-between; flex-wrap: wrap">
+      <div class="ra-flex-row ra-flex-row--between ra-flex-row--wrap">
         <div>
           <h3>{{ activeClass.name }}</h3>
           <span class="ra-text-dim ra-mono">{{ activeClass.file }}:{{ activeClass.line }} · {{ activeClass.doc }}</span>
@@ -129,7 +129,7 @@ const umlCoords = computed(() => layoutUmlNeighbours(activeClass.value, props.cl
 
       <div>
         <strong>Methods — Click Any Function to Render Live AST Control-Flow Graph</strong>
-        <div class="ra-flex-row" style="flex-wrap: wrap; margin-top: 8px">
+        <div class="ra-flex-row ra-flex-row--wrap ra-flex-row--below">
           <button
             v-for="m in activeClass.methods"
             :key="m.name"

@@ -20,7 +20,7 @@ const emit = defineEmits<{
 
 <template>
   <article class="ra-deck-card ra-plan-card">
-    <div class="ra-flex-row" style="justify-content: space-between">
+    <div class="ra-flex-row ra-flex-row--between">
       <strong>{{ cls.name }}</strong>
       <div class="ra-flex-row">
         <RaPillBadge :label="cls.stereotype" tone="accent" />

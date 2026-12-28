@@ -22,7 +22,7 @@ const emit = defineEmits<{
       :class="{ 'is-selected': activeStep === step.id }"
       @click="emit('select-step', activeStep === step.id ? undefined : step.id)"
     >
-      <div class="ra-flex-row" style="justify-content: space-between">
+      <div class="ra-flex-row ra-flex-row--between">
         <strong>{{ step.id }} · {{ step.title }}</strong>
         <div class="ra-flex-row">
           <RaPillBadge :label="step.layer" tone="accent" />

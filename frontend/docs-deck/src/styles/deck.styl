@@ -38,6 +38,39 @@
   gap 16px
   background linear-gradient(135deg, rgba(94, 114, 228, 0.14), rgba(17, 205, 239, 0.06)), var(--ra-bg-node)
 
+.ra-deck-hero__note
+  margin-top 6px
+
+.ra-deck-hero__goal
+  margin-top 8px
+  line-height 1.55
+
+.ra-flex-row--between
+  justify-content space-between
+
+.ra-flex-row--wrap
+  flex-wrap wrap
+
+.ra-flex-row--below
+  margin-top 8px
+
+.ra-deck-select
+  max-width 420px
+  &.ra-deck-select--short
+    max-width 220px
+
+.ra-task-list
+  padding-left 16px
+  display flex
+  flex-direction column
+  gap 4px
+  font-size 12px
+
+.ra-task-list__item
+  color var(--ra-text-muted)
+  &.is-done
+    color var(--ra-success)
+
 .ra-deck-grid
   display grid
   grid-template-columns repeat(auto-fit, minmax(280px, 1fr))

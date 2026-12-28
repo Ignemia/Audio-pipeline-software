@@ -24,8 +24,8 @@ const phaseMilestones = computed(() =>
 
 <template>
   <div v-if="phase" class="ra-ctrl-stack">
-    <div class="ra-flex-row" style="justify-content: space-between">
-      <select class="ra-field-input" style="max-width: 340px" :value="phase.id" @change="emit('navigate', { page: 'phase', p: ($event.target as HTMLSelectElement).value })">
+    <div class="ra-flex-row ra-flex-row--between">
+      <select class="ra-field-input ra-deck-select" :value="phase.id" @change="emit('navigate', { page: 'phase', p: ($event.target as HTMLSelectElement).value })">
         <option v-for="ph in phases" :key="ph.id" :value="ph.id">Phase {{ ph.number }}: {{ ph.title }}</option>
       </select>
       <button type="button" class="ra-btn ra-btn--sm" @click="emit('navigate', { page: 'main' })">Back to Main Hub</button>
@@ -34,7 +34,7 @@ const phaseMilestones = computed(() =>
     <section class="ra-deck-hero">
       <div>
         <h2>Phase {{ phase.number }}: {{ phase.title }}</h2>
-        <p style="margin-top: 8px; line-height: 1.55">{{ phase.goal }}</p>
+        <p class="ra-deck-hero__goal">{{ phase.goal }}</p>
       </div>
       <RaPillBadge :label="`${phase.done_count}/${phase.total_count} Milestones Complete`" tone="accent" />
     </section>

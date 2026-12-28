@@ -20,7 +20,7 @@ const STATUS_TONE: Record<MilestoneDetail['status'], PillTone> = {
 
 <template>
   <article class="ra-deck-card is-clickable" @click="emit('open', milestone.id)">
-    <div class="ra-flex-row" style="justify-content: space-between">
+    <div class="ra-flex-row ra-flex-row--between">
       <span class="ra-mono">{{ milestone.label }} · {{ milestone.phase_id }}</span>
       <RaPillBadge :label="milestone.status" :tone="STATUS_TONE[milestone.status]" />
     </div>

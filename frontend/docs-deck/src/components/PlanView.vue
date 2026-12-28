@@ -109,7 +109,7 @@ const statusTone = computed<PillTone>(() => (doc.value ? STATUS_TONE[doc.value.s
       </button>
     </div>
     <section class="ra-deck-card">
-      <div class="ra-flex-row" style="justify-content: space-between">
+      <div class="ra-flex-row ra-flex-row--between">
         <strong>{{ doc.task_id }} · {{ doc.title }}</strong>
         <div class="ra-flex-row">
           <RaPillBadge :label="`v${doc.version}`" tone="neutral" />

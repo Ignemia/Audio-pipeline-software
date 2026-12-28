@@ -29,10 +29,9 @@ const milestone = computed(
 
 <template>
   <div v-if="milestone" class="ra-ctrl-stack">
-    <div class="ra-flex-row" style="justify-content: space-between">
+    <div class="ra-flex-row ra-flex-row--between">
       <select
-        class="ra-field-input"
-        style="max-width: 420px"
+        class="ra-field-input ra-deck-select"
         :value="milestone.id"
         @change="emit('navigate', { page: 'milestone', m: ($event.target as HTMLSelectElement).value, tab: activeTab })"
       >
@@ -44,7 +43,7 @@ const milestone = computed(
     <section class="ra-deck-hero">
       <div>
         <h2>Milestone {{ milestone.label }} — {{ milestone.title }}</h2>
-        <p class="ra-text-dim" style="margin-top: 6px">{{ milestone.focus }}</p>
+        <p class="ra-text-dim ra-deck-hero__note">{{ milestone.focus }}</p>
       </div>
       <RaPillBadge
         :label="`${milestone.done_tasks}/${milestone.total_tasks} Tasks Done`"
@@ -74,18 +73,19 @@ const milestone = computed(
 
     <div v-else class="ra-deck-grid">
       <article v-for="task in milestone.tasks" :key="task.id" class="ra-deck-card">
-        <div class="ra-flex-row" style="justify-content: space-between">
+        <div class="ra-flex-row ra-flex-row--between">
           <strong>{{ task.id }}: {{ task.title }}</strong>
           <RaPillBadge
             :label="`${task.done}/${task.total}`"
             :tone="task.total > 0 && task.done === task.total ? 'ok' : 'neutral'"
           />
         </div>
-        <ul style="padding-left: 16px; display: flex; flex-direction: column; gap: 4px; font-size: 12px">
+        <ul class="ra-task-list">
           <li
             v-for="(d, i) in task.deliverables"
             :key="i"
-            :style="{ color: d.done ? 'var(--ra-success)' : 'var(--ra-text-muted)' }"
+            class="ra-task-list__item"
+            :class="{ 'is-done': d.done }"
           >
             {{ d.done ? '[x]' : '[ ]' }} {{ d.text }}
           </li>
