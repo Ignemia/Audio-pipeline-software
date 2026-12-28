@@ -4,6 +4,7 @@ import ctypes
 import sys
 import threading
 from collections.abc import Callable
+from ctypes import wintypes
 
 from src.app.game_warning_constants import GameWarningConstants
 
@@ -62,15 +63,15 @@ class GlobalHotkeyListener:
             return False
         user = ctypes.WinDLL("user32")
         try:
-            message = (ctypes.c_uint64 * 8)()  # larger than MSG (48 bytes)
+            message = wintypes.MSG()
             user.PeekMessageW(ctypes.byref(message), None, 0, 0, 0)  # creates the queue
             self.__m_thread_id = int(ctypes.WinDLL("kernel32").GetCurrentThreadId())
             for key in self.__m_actions:
                 user.RegisterHotKey(None, key, self.__m_modifiers, key)
             self.__m_ready.set()
             while user.GetMessageW(ctypes.byref(message), None, 0, 0) > 0:
-                action = self.__m_actions.get(int(message[2]))
-                if int(message[1]) & 0xFFFFFFFF == self.MESSAGE_HOTKEY and action is not None:
+                action = self.__m_actions.get(message.wParam)  # the id is the key code
+                if message.message == self.MESSAGE_HOTKEY and action is not None:
                     action()
             return True
         except Exception:

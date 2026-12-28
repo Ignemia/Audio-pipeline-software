@@ -128,7 +128,8 @@ class FakeWindowsDesktop:
     def __m_window_area(self, window: Any, area: Any) -> int:
         """Write the window rectangle."""
         try:
-            area._obj[:] = self.m_area
+            rect = area._obj
+            rect.left, rect.top, rect.right, rect.bottom = self.m_area
             return 1 if window else 0
         except Exception:
             raise

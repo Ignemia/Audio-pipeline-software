@@ -4,6 +4,7 @@ import ctypes
 import math
 import sys
 import time
+from ctypes import wintypes
 
 from src.app.enums import GameWarningAction
 from src.app.game_warning_constants import GameWarningConstants
@@ -118,10 +119,10 @@ class GameWarningMessageHandler:
     def __m_find_hovered(self) -> int | None:
         """The button under the mouse."""
         try:
-            place = (ctypes.c_long * 2)()
-            self.__m_user.GetCursorPos(place)
-            self.__m_user.ScreenToClient(ctypes.c_void_p(self.__m_window), place)
-            return self.__m_painter.m_find_button(place[0], place[1])
+            place = wintypes.POINT()
+            self.__m_user.GetCursorPos(ctypes.byref(place))
+            self.__m_user.ScreenToClient(ctypes.c_void_p(self.__m_window), ctypes.byref(place))
+            return self.__m_painter.m_find_button(place.x, place.y)
         except Exception:
             return None
         finally:

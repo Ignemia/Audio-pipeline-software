@@ -3,6 +3,7 @@
 import ctypes
 import os
 import sys
+from ctypes import wintypes
 
 from src.app.game_warning_constants import GameWarningConstants
 from src.win32 import ProcessHandle
@@ -68,10 +69,11 @@ class GameActivityProbe:
             style = user.GetWindowLongW(ctypes.c_void_p(window), GameActivityProbe.STYLE_INDEX)
             if style & GameActivityProbe.STYLE_CAPTION == GameActivityProbe.STYLE_CAPTION:
                 return False
-            area = (ctypes.c_long * 4)()
-            # MONITORINFO: size, monitor RECT, work RECT, flags; a RECT is left, top, right, bottom
+            area = wintypes.RECT()
+            # MONITORINFO: size, monitor RECT, work RECT, flags
             info = (ctypes.c_long * 10)()
             info[0] = ctypes.sizeof(info)
+            screen = wintypes.RECT.from_buffer(info, ctypes.sizeof(ctypes.c_long))  # monitor RECT
             monitor = user.MonitorFromWindow(
                 ctypes.c_void_p(window), GameActivityProbe.MONITOR_NEAREST
             )
@@ -79,10 +81,8 @@ class GameActivityProbe:
                 return False
             if not user.GetMonitorInfoW(ctypes.c_void_p(monitor), ctypes.byref(info)):
                 return False
-            screen_left, screen_top, screen_right, screen_bottom = info[1:5]
-            left, top, right, bottom = area[:]
-            covers_left_top = left <= screen_left and top <= screen_top
-            return covers_left_top and right >= screen_right and bottom >= screen_bottom
+            covers_left_top = area.left <= screen.left and area.top <= screen.top
+            return covers_left_top and area.right >= screen.right and area.bottom >= screen.bottom
         except Exception:
             return False
         finally:

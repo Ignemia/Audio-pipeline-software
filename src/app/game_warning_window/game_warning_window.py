@@ -4,6 +4,7 @@ import ctypes
 import sys
 import threading
 from collections.abc import Callable
+from ctypes import wintypes
 
 from src.app.enums import GameWarningAction
 from src.app.game_warning_constants import GameWarningConstants
@@ -111,7 +112,7 @@ class GameWarningWindow:
             user.ShowWindow(ctypes.c_void_p(window), self.SHOW_WITHOUT_FOCUS)
             self.__m_window = window
             ready.set()
-            received = (ctypes.c_uint64 * 8)()  # larger than MSG (48 bytes)
+            received = wintypes.MSG()
             while attached and user.GetMessageW(ctypes.byref(received), None, 0, 0) > 0:
                 user.DispatchMessageW(ctypes.byref(received))
             if self.__m_window == window:

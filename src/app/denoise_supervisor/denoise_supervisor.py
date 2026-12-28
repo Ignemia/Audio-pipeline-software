@@ -25,7 +25,7 @@ class DenoiseSupervisor:
     """
 
     NODE_ID: str = NodeIds.DENOISE
-    CHOICES: tuple[str, str] = (DenoiseParamKeys.MODEL, DenoiseParamKeys.DEVICE)
+    RESTART_PARAM_KEYS: tuple[str, str] = (DenoiseParamKeys.MODEL, DenoiseParamKeys.DEVICE)
 
     def __init__(
         self,
@@ -194,9 +194,9 @@ class DenoiseSupervisor:
                 return None
             saved = settings.m_get_params()
             live = node.m_get_all_parameters() if isinstance(node, AudioNode) else {}
-            choice = tuple(saved.get(key, live.get(key)) for key in self.CHOICES)
-            needed = node.m_is_restart_required(str(choice[0]), str(choice[1]))
-            return choice if needed else None
+            model, device = (saved.get(key, live.get(key)) for key in self.RESTART_PARAM_KEYS)
+            needed = node.m_is_restart_required(str(model), str(device))
+            return (model, device) if needed else None
         except Exception:
             return None
         finally:
