@@ -1,6 +1,7 @@
 """Centralized schema versions, filenames, bounds, defaults, and diagnostic messages."""
 
 from src import AppMetadata
+from src.audio import BufferSizePreset
 from src.dsp_core import NodeIds
 from src.dsp_nodes.eq import EqConstants
 
@@ -77,8 +78,9 @@ class SettingsSchemaConstants:
         f"Settings file was created by a newer {AppMetadata.NAME} schema version"
     )
     MSG_INVALID_ROOT: str = "Settings payload root must be a JSON object"
-    MSG_INVALID_BUFFER: str = (
-        "Unsupported buffer size; expected 64, 128, 256, 512, 1024, 2048, 4096, or 8192"
+    MSG_INVALID_BUFFER: str = "Unsupported buffer size; expected {}, or {}".format(
+        ", ".join(str(preset.value) for preset in list(BufferSizePreset)[:-1]),
+        list(BufferSizePreset)[-1].value,
     )
     MSG_INVALID_SAMPLE_RATE: str = "Sample rate outside supported DSP bounds"
     MSG_INVALID_APP_MODE: str = "Unsupported app_mode; expected 'basic' or 'adv'"

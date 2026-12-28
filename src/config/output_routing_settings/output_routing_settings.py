@@ -9,10 +9,7 @@ from src.dsp_core import ServiceResult, StatusCode
 class OutputRoutingSettings:
     """Master-output destination (D5 default None = ''), monitor target and user virtual inputs."""
 
-    MONITOR_TARGETS: tuple[str, ...] = (
-        MonitorOutputTarget.BROWSER_PAGE.value,
-        MonitorOutputTarget.HARDWARE_DEVICE.value,
-    )
+    MONITOR_TARGETS: tuple[str, ...] = tuple(target.value for target in MonitorOutputTarget)
     KEYS: tuple[str, ...] = (
         SettingsJsonKeys.MASTER_OUTPUT_DEVICE,
         SettingsJsonKeys.MONITOR_OUTPUT_TARGET,

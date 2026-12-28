@@ -133,7 +133,6 @@ class MonitorOutputTarget(Enum):
 
     BROWSER_PAGE = "browser"
     HARDWARE_DEVICE = "hardware"
-    DISABLED = "disabled"
 
 
 class VirtualOutputSource(Enum):
