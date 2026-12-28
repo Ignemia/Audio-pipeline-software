@@ -1,7 +1,9 @@
 // Draws a take: mono peak envelope, middle line and playhead on a HiDPI canvas.
 import { ReviewConstants } from './ReviewConstants.ts';
 
+/** Draws the waveform of a track. */
 export class WaveformRenderer {
+  /** Draw the track, the played part in its colour; false without a canvas. */
   static draw(canvas: HTMLCanvasElement | null, audioBuffer: AudioBuffer | null, progressRatio: number, strokeColor: string): boolean {
     if (!canvas) return false;
     const dpr = window.devicePixelRatio || 1;

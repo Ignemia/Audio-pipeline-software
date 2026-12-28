@@ -79,6 +79,7 @@ export async function refreshEqResponse(): Promise<void> {
   if (!eqResponse.value) takeEqResponse(data);
 }
 
+/** The global settings one request can change; `silent` saves without a toast. */
 export interface GlobalSyncPayload {
   buffer?: string | number;
   mic?: string;
@@ -91,6 +92,7 @@ export interface GlobalSyncPayload {
   silent?: boolean;
 }
 
+/** Save global settings and take over the block size the app answers with. */
 export async function syncGlobalSettings(payload: GlobalSyncPayload): Promise<boolean> {
   if (!bridge.online) return false;
   try {
@@ -126,12 +128,14 @@ export async function syncGlobalSettings(payload: GlobalSyncPayload): Promise<bo
   }
 }
 
+/** The card places as the app saves them. */
 export function layoutPositionsPayload(): Record<string, { x: number; y: number }> {
   const out: Record<string, { x: number; y: number }> = {};
   for (const [nid, pos] of Object.entries(nodePositions)) out[toDomNodeId(nid)] = { x: pos.x, y: pos.y };
   return out;
 }
 
+/** Save card places or window size. */
 export async function syncLayout(payload: Record<string, unknown>): Promise<boolean> {
   if (!bridge.online || bridge.isHydrating) return false;
   try {
@@ -142,6 +146,7 @@ export async function syncLayout(payload: Record<string, unknown>): Promise<bool
   }
 }
 
+/** The wires as the app takes them. */
 function edgesPayload(edges: GraphEdge[]): Array<Record<string, unknown>> {
   return edges.map((e) => ({
     id: e.id,
@@ -153,6 +158,7 @@ function edgesPayload(edges: GraphEdge[]): Array<Record<string, unknown>> {
   }));
 }
 
+/** Save the whole page's settings at once. */
 export async function syncFullSettingsSnapshot(): Promise<boolean> {
   if (!bridge.online) return false;
   try {
@@ -203,6 +209,7 @@ export async function syncFullSettingsSnapshot(): Promise<boolean> {
   }
 }
 
+/** Put the app back to its factory settings and show them. */
 export async function resetAllSettings(): Promise<boolean> {
   if (!bridge.online) {
     showToast(APP_NOT_RUNNING_TOAST.replace('{action}', 'reset the settings'), 'error');
@@ -235,12 +242,14 @@ export async function resetAllSettings(): Promise<boolean> {
   }
 }
 
+/** Send the wiring; a refused one is taken back. */
 export async function syncGraphEdges(
   previousEdges: GraphEdge[],
   previousActiveNodes: NodeId[] | null = null,
 ): Promise<boolean> {
   onGraphTopologyChanged();
   if (!bridge.online) return false;
+  /** Send the wiring once. */
   const send = async (): Promise<boolean> => {
     try {
       const res = await apiCall('POST', '/api/graph/edges', {
@@ -264,6 +273,7 @@ export async function syncGraphEdges(
   });
 }
 
+/** Send the values of one node. */
 async function putNodeParams(nodeId: NodeId, body: Record<string, unknown>): Promise<boolean> {
   try {
     const res = await apiCall('PUT', `/api/nodes/${encodeURIComponent(nodeId)}`, body);
@@ -316,9 +326,15 @@ function sendPreview(nodeId: NodeId, snapshot: NodeBaseState): void {
 const eqThrottle = createThrottle<NodeBaseState>(
   (snapshot) => sendPreview('eq', snapshot),
   EQ_DRAG_INTERVAL_MS,
-  { now: () => performance.now(), schedule: (run, delayMs) => void window.setTimeout(run, delayMs) }
+  {
+    /** The time the throttle counts in. */
+    now: () => performance.now(),
+    /** The timer of the throttle. */
+    schedule: (run, delayMs) => void window.setTimeout(run, delayMs),
+  }
 );
 
+/** Drop the previews that still wait. */
 export function cancelNodePreview(): boolean {
   if (previewTimerId) window.clearTimeout(previewTimerId);
   previewTimerId = null;
@@ -334,6 +350,7 @@ export function flushNodePreview(): void {
   eqThrottle.flush();
 }
 
+/** Let the app play a value that is still being changed. */
 export function scheduleNodePreview(nodeId: NodeId | null, stateObj: NodeBaseState | null): boolean {
   if (!bridge.online || !nodeId || !stateObj) return false;
   const snapshot = deepCopy(stateObj);
@@ -349,6 +366,7 @@ export function scheduleNodePreview(nodeId: NodeId | null, stateObj: NodeBaseSta
   return true;
 }
 
+/** Choose the speaker the echo canceller listens to. */
 export async function syncLoopbackDevice(deviceId: string, enabled = true): Promise<boolean> {
   if (!bridge.online) return false;
   try {
@@ -363,6 +381,7 @@ export async function syncLoopbackDevice(deviceId: string, enabled = true): Prom
   }
 }
 
+/** Measure the room and take the gate levels the app finds. */
 export async function calibrateGateRoomFloor(): Promise<boolean> {
   if (!bridge.online) {
     showToast(APP_NOT_RUNNING_TOAST.replace('{action}', 'calibrate the room'), 'error');

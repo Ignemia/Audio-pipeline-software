@@ -10,11 +10,13 @@ export function enterSettings(): void {
   else openSettingsDraft();
 }
 
+/** Apply the changes and go back to the graph. */
 export function saveSettings(): void {
   applySettingsDraft();
   openAppTab('graph');
 }
 
+/** Drop the changes and go back to the graph. */
 export function discardSettings(): void {
   cancelSettingsDraft();
   openAppTab('graph');

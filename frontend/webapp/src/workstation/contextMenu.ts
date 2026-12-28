@@ -12,6 +12,7 @@ export const contextMenu = reactive<{ target: MenuTarget | null; items: MenuItem
   target: null, items: [], x: 0, y: 0,
 });
 
+/** The entries the menu shows for what was clicked. */
 function itemsOf(target: MenuTarget): MenuItem[] {
   if (target.kind === 'canvas') return menuItemsFor(null);
   const { id } = target;
@@ -24,6 +25,7 @@ function itemsOf(target: MenuTarget): MenuItem[] {
   });
 }
 
+/** Close the menu. */
 export function closeContextMenu(): void {
   contextMenu.target = null;
 }
@@ -35,13 +37,16 @@ export function openContextMenu(target: MenuTarget, x: number, y: number): void 
 }
 
 const NODE_ACTIONS: Partial<Record<MenuAction, (id: NodeId) => unknown>> = {
+  /** Open the settings of the node. */
   open: (id) => openNodePopup(id),
+  /** Turn the node on or off. */
   power: (id) => setNodeBypassed(id, !nodeStates[id].bypassed),
   monitor: toggleGeneralMonitorNode,
   disconnect: disconnectNode,
   remove: removeNode,
 };
 const CANVAS_ACTIONS: Partial<Record<MenuAction, () => void>> = {
+  /** Open the list of nodes to add. */
   add: () => {
     ui.dropupOpen = true;
   },
@@ -49,6 +54,7 @@ const CANVAS_ACTIONS: Partial<Record<MenuAction, () => void>> = {
   resetWiring: resetDefaultWiring,
 };
 
+/** Close the menu and do what was picked. */
 export function runMenuAction(action: MenuAction): void {
   const target = contextMenu.target;
   closeContextMenu();

@@ -1,13 +1,17 @@
 // Live monitor playback in the browser.
 // Streams float32 mono PCM from /api/audio/monitor/stream into an AudioWorklet ring buffer,
 // falling back to scheduled AudioBufferSourceNodes when AudioWorklet is unavailable.
+/** Told why the monitor stream ended on its own. */
 type StreamEndedHandler = (reason: string) => void;
+/** Told which output could not be opened. */
 type SinkFallbackHandler = (requestedId: string) => void;
+/** An audio context that can be sent to a chosen output; not in the DOM types yet. */
 interface SinkCapableAudioContext extends AudioContext {
   setSinkId(sinkId: string): Promise<void>;
   readonly sinkId: unknown; // string, or AudioSinkInfo for { type: 'none' }
 }
 
+/** Plays the live monitor stream of the app in this page. */
 export class BrowserAudioMonitorPlayer {
   static SAMPLE_RATE = 48000;
   static BYTES_PER_SAMPLE = 4;
@@ -151,6 +155,7 @@ registerProcessor('monitor-ring-processor', MonitorRingProcessor);
   private onSinkFallback: SinkFallbackHandler | null = null;
   private sinkQueue: Promise<boolean> = Promise.resolve(true); // sink changes run one at a time
 
+  /** Take the block size of the app; false for a number that cannot be one. */
   public setEngineBufferSize(samples: number): boolean {
     if (!Number.isFinite(samples) || samples <= 0) return false;
     this.engineBufferSize = Math.round(samples);
@@ -160,27 +165,33 @@ registerProcessor('monitor-ring-processor', MonitorRingProcessor);
     return true;
   }
 
+  /** True between start and stop, or until the stream ends. */
   public isPlaying(): boolean {
     return this.active;
   }
 
+  /** The id of the output in use; empty for the default. */
   public getOutputDevice(): string {
     return this.appliedSinkId;
   }
 
+  /** Set who is told when the chosen output cannot be opened. */
   public setSinkFallbackHandler(handler: SinkFallbackHandler | null): boolean {
     this.onSinkFallback = handler;
     return true;
   }
 
+  /** Choose the output to play on. */
   public async setOutputDevice(sinkId: string): Promise<boolean> {
     if (sinkId !== this.sinkId) this.failedSinkId = ''; // a new choice may report its own failure
     this.sinkId = sinkId;
     return this.applySinkId(); // no open context: stored, applied by the next prepareAudioContext()
   }
 
-  // Serialized so ctx.sinkId is never stale: a pending setSinkId always finishes before the next
-  // request compares against it, and the last queued request always reflects the latest choice.
+  /**
+   * Serialized so ctx.sinkId is never stale: a pending setSinkId always finishes before the next
+   * request compares against it, and the last queued request always reflects the latest choice.
+   */
   private applySinkId(): Promise<boolean> {
     this.sinkQueue = this.sinkQueue.then(
       () => this.applySinkIdNow(),
@@ -189,6 +200,7 @@ registerProcessor('monitor-ring-processor', MonitorRingProcessor);
     return this.sinkQueue;
   }
 
+  /** Send the context to the chosen output; the default when that fails. */
   private async applySinkIdNow(): Promise<boolean> {
     const ctx = this.audioCtx as SinkCapableAudioContext | null;
     if (!ctx || ctx.state === 'closed' || typeof ctx.setSinkId !== 'function') return true;
@@ -219,6 +231,7 @@ registerProcessor('monitor-ring-processor', MonitorRingProcessor);
     }
   }
 
+  /** Make and resume the audio context and its worklet; needs a click of the user. */
   public async prepareAudioContext(preferredRate: number = BrowserAudioMonitorPlayer.SAMPLE_RATE): Promise<boolean> {
     const targetRate = Number.isFinite(preferredRate) && preferredRate >= 8000 ? preferredRate : BrowserAudioMonitorPlayer.SAMPLE_RATE;
     if (!this.audioCtx || this.audioCtx.state === 'closed') {
@@ -265,6 +278,7 @@ registerProcessor('monitor-ring-processor', MonitorRingProcessor);
     return true;
   }
 
+  /** Stop reading the stream. */
   private abortStreamReader(): boolean {
     this.active = false;
     if (this.abortController) {
@@ -278,6 +292,7 @@ registerProcessor('monitor-ring-processor', MonitorRingProcessor);
     return true;
   }
 
+  /** Play the stream from this address. */
   public async start(streamUrl = '/api/audio/monitor/stream', onStreamEnded: StreamEndedHandler | null = null): Promise<boolean> {
     this.abortStreamReader();
     await this.prepareAudioContext(this.streamSampleRate);
@@ -292,6 +307,7 @@ registerProcessor('monitor-ring-processor', MonitorRingProcessor);
     return true;
   }
 
+  /** Read the stream and hand on its samples until it ends or is stopped. */
   private async consumeStream(streamUrl: string, signal: AbortSignal): Promise<boolean> {
     let leftover = new Uint8Array(0);
     let endedUnexpectedly = false;
@@ -350,6 +366,7 @@ registerProcessor('monitor-ring-processor', MonitorRingProcessor);
     return true;
   }
 
+  /** Play one block of samples, through the worklet or as a buffer of its own. */
   private scheduleChunk(floatSamples: Float32Array): boolean {
     if (!this.active || !this.audioCtx || floatSamples.length === 0) return false;
     if (this.workletReady && this.workletNode) {
@@ -372,6 +389,7 @@ registerProcessor('monitor-ring-processor', MonitorRingProcessor);
     return true;
   }
 
+  /** Stop playing and close the audio context. */
   public async stop(): Promise<boolean> {
     this.abortStreamReader();
     this.onStreamEnded = null;

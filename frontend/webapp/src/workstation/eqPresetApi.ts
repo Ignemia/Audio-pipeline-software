@@ -6,6 +6,7 @@ import { list, record, text } from './apiValues.ts';
 import type { EqPresetCurve, EqPresetLibrary } from './eqPresets.ts';
 import { apiCall, dataOf, isSuccess, messageOf } from './wsHttp.ts';
 
+/** The answer of a preset request: the new library, or why not. */
 export type LibraryReply =
   | { ok: true; library: EqPresetLibrary; savedId: string }
   | { ok: false; error: string };

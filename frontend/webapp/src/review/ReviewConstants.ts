@@ -10,6 +10,7 @@ export interface ReviewTrackInfo {
   timeId?: string;
 }
 
+/** Addresses, tracks and timings of the Compare page. */
 export class ReviewConstants {
   static API_RECORDINGS = '/api/recordings';
   static SWITCH_RAMP_SEC = 0.005;

@@ -2,6 +2,7 @@
 import { HpfUiConstants } from '../constants/dspUiConstants.ts';
 import { HPF_THEME } from './eqTheme.ts';
 
+/** Draw the sketch of the high-pass for this cutoff. */
 export function drawHpfCurve(canvas: HTMLCanvasElement | null, cutoff = HpfUiConstants.DEFAULT_CUTOFF_HZ): void {
   const parent = canvas ? canvas.parentElement : null;
   const ctx = canvas ? canvas.getContext('2d') : null;

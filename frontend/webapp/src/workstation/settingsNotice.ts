@@ -5,7 +5,7 @@ import { apiCall, dataOf, isSuccess } from './wsHttp';
 
 const SEEN_KEY = 'ra.settings.notice';
 
-// Marks the notice as seen; true for the first claim only.
+/** Marks the notice as seen; true for the first claim only. */
 function claimNotice(notice: string): boolean {
   try {
     if (window.localStorage.getItem(SEEN_KEY) === notice) return false;

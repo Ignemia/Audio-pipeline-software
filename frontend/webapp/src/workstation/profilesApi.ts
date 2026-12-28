@@ -11,6 +11,7 @@ import { closeReplacedNodePopup } from './wsPopup';
 export const PROFILES_URL = '/api/profiles';
 export const PROFILE_SKIPPED = 'skipped';
 
+/** One answer to what the app is used for. */
 export interface UsageProfile {
   id: string;
   title: string;
@@ -49,14 +50,14 @@ export async function openProfiles(): Promise<boolean> {
   return true;
 }
 
-// Called once after the first load; asks only when the question was never answered.
+/** Called once after the first load; asks only when the question was never answered. */
 export async function askOnFirstStart(): Promise<boolean> {
   const isFirst = (await loadProfiles()) && profileStore.current === '';
   if (isFirst) profileStore.open = true;
   return isFirst;
 }
 
-// Closing without a choice counts as "keep my settings", so the question does not come back.
+/** Closing without a choice counts as "keep my settings", so the question does not come back. */
 export async function closeProfiles(): Promise<boolean> {
   profileStore.open = false;
   if (profileStore.current !== '') return true;

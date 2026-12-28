@@ -1,8 +1,12 @@
+/** Level of detail of the settings. */
 export type ConfigMode = 'basic' | 'adv';
 export const HARDWARE_TIERS = ['budget', 'mid', 'high'] as const;
+/** Class of the computer that is assumed. */
 export type HardwareTier = (typeof HARDWARE_TIERS)[number];
+/** What the speech gate hears now. */
 export type VoiceActivityState = 'SILENT' | 'ONSET_DEBOUNCE' | 'ACTIVE' | 'HANGOVER';
 
+/** The nodes of the pipeline. */
 export type NodeId =
   | 'input'
   | 'anc_input'
@@ -17,6 +21,7 @@ export type NodeId =
   | 'limiter'
   | 'output';
 
+/** Settings of one node, as the page holds them. */
 export interface NodeBaseState {
   mode?: ConfigMode;
   bypassed: boolean;
@@ -24,8 +29,10 @@ export interface NodeBaseState {
   [key: string]: unknown;
 }
 
+/** The settings of every node. */
 export type NodeStateMap = Record<NodeId, NodeBaseState>;
 
+/** Settings that belong to no node. */
 export interface GlobalState {
   appMode: ConfigMode;
   activeOverarching: string;
@@ -36,6 +43,7 @@ export interface GlobalState {
   buffer: string;
 }
 
+/** One wire between two nodes. */
 export interface GraphEdge {
   id: string;
   fromNode: NodeId;
@@ -45,13 +53,16 @@ export interface GraphEdge {
   isAnc: boolean;
 }
 
+/** Place of a card on the canvas. */
 export interface NodePosition {
   x: number;
   y: number;
 }
 
+/** The places of all cards. */
 export type NodePositionMap = Record<NodeId, NodePosition>;
 
+/** Which environment the app runs in, and which nodes it locks. */
 export interface EnvironmentState {
   mode: string;
   label: string;
@@ -60,11 +71,13 @@ export interface EnvironmentState {
   locked_nodes: string[];
 }
 
+/** What is monitored. */
 export interface AuditionState {
   mode: string;
   selected_node_ids: string[];
 }
 
+/** An audio device as the app lists it. */
 export interface AudioDeviceItem {
   index: number;
   name: string;
@@ -83,6 +96,7 @@ export interface AudioDeviceItem {
   recommended_buffer_size?: number | null;
 }
 
+/** Which filters failed, as the app reports it. */
 export interface DspHealthState {
   degraded: boolean;
   consecutive_errors: number;
@@ -92,11 +106,13 @@ export interface DspHealthState {
   total_failures: number;
 }
 
+/** Which pins a card has. */
 export type NodePinLayout = 'out' | 'in' | 'in-out' | 'two-in';
 
 /** Decides the colour of the card header. */
 export type NodeCategory = 'io' | 'dynamics' | 'echo' | 'filter' | 'ai';
 
+/** Fixed facts about a node. */
 export interface NodeMeta {
   id: NodeId;
   title: string;
@@ -106,6 +122,7 @@ export interface NodeMeta {
   removable: boolean;
 }
 
+/** What an import of settings did. */
 export interface SettingsImportReport {
   summary: string;
   notes: string[];

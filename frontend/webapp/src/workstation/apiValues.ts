@@ -1,9 +1,11 @@
 // Safe reads of values that came from the server: a wrong type becomes a fallback, never an error.
+/** The value if it is a finite number, else the fallback. */
 export const num = (value: unknown, fallback = 0): number =>
   typeof value === 'number' && Number.isFinite(value) ? value : fallback;
 /** The value when it is a number, else null. */
 export const numOrNull = (value: unknown): number | null =>
   typeof value === 'number' && Number.isFinite(value) ? value : null;
+/** The value if it is a text, else the fallback. */
 export const text = (value: unknown, fallback = ''): string => (typeof value === 'string' ? value : fallback);
 /** The value when it is an object, else an empty one. */
 export const record = (value: unknown): Record<string, unknown> =>

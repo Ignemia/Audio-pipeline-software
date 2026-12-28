@@ -47,6 +47,7 @@ const telemetryStream = new TelemetryStreamClient();
 let pendingPacket: Record<string, unknown> | null = null;
 let packetFrameId: number | null = null;
 
+/** Show a short message. */
 export function showToast(message: string, variant: ToastVariant = 'plain', durationMs = TOAST_DEFAULT_MS, link: ToastLink | null = null): boolean {
   ui.toast.message = String(message);
   ui.toast.variant = variant;
@@ -59,12 +60,14 @@ export function showToast(message: string, variant: ToastVariant = 'plain', dura
   return true;
 }
 
+/** Say in the status bar that there is no app. */
 export function setOfflineBadge(label: string): boolean {
   bridge.isOffline = true;
   bridge.offlineText = label;
   return true;
 }
 
+/** Take over the environment and drop locked nodes from the monitor. */
 export function applyEnvironmentState(env: EnvironmentState | null | undefined): boolean {
   if (!env || typeof env !== 'object') return false;
   bridge.environment = env;
@@ -74,23 +77,27 @@ export function applyEnvironmentState(env: EnvironmentState | null | undefined):
   return true;
 }
 
+/** The app's number of a microphone; null when it is not listed. */
 export function micDeviceIndex(name: string): number | null {
   const dev = bridge.inputDevices.find((d) => d.name === name);
   return dev ? dev.index : null;
 }
 
+/** The block size that suits a microphone; null when the app names none. */
 export function micRecommendedBufferSize(name: string): number | null {
   const dev = bridge.inputDevices.find((d) => d.name === name);
   const rec = dev?.recommended_buffer_size;
   return typeof rec === 'number' && Number.isFinite(rec) && rec > 0 ? rec : null;
 }
 
+/** The delay of a microphone itself; null when the app names none. */
 export function micDefaultLatencyMs(name: string): number | null {
   const dev = bridge.inputDevices.find((d) => d.name === name);
   const lat = dev?.default_input_latency_ms;
   return typeof lat === 'number' && Number.isFinite(lat) && lat > 0 ? lat : null;
 }
 
+/** Find the saved microphone in the list, or take the default one. */
 function resolveHydratedMic(g: Record<string, unknown>, engineInputIndex: number | null = null): void {
   const devices = bridge.inputDevices;
   if (devices.length === 0) return;
@@ -106,6 +113,7 @@ function resolveHydratedMic(g: Record<string, unknown>, engineInputIndex: number
   nodeStates.input.dev = match.name;
 }
 
+/** Take the saved settings over into the page. */
 export function applyHydratedSettings(
   settings: Record<string, unknown> | null,
   status: Record<string, unknown> | null,
@@ -187,6 +195,7 @@ export function applyHydratedSettings(
   }
 }
 
+/** Read the devices and pick a microphone. */
 export async function loadDevices(): Promise<boolean> {
   try {
     const res = await apiCall('GET', '/api/devices');
@@ -206,12 +215,14 @@ export async function loadDevices(): Promise<boolean> {
   }
 }
 
+/** Keep the health report of the filters. */
 export function applyDspHealth(health: unknown, errors: unknown): boolean {
   bridge.latestDspHealth = health && typeof health === 'object' ? (health as Record<string, unknown>) : null;
   bridge.latestDspErrors = errors && typeof errors === 'object' ? (errors as Record<string, unknown>) : null;
   return true;
 }
 
+/** Read everything the app holds now. */
 export async function loadInitialState(): Promise<boolean> {
   try {
     const res = await apiCall('GET', '/api/state');
@@ -251,6 +262,7 @@ export async function loadInitialState(): Promise<boolean> {
   }
 }
 
+/** Read how many takes there are. */
 export async function refreshRecordingCount(): Promise<number> {
   try {
     const res = await apiCall('GET', '/api/recordings');
@@ -263,6 +275,7 @@ export async function refreshRecordingCount(): Promise<number> {
   }
 }
 
+/** Say when the microphone stream stops and when it is back. */
 function noteEngineStatus(raw: unknown): boolean {
   const status = (typeof raw === 'string' ? raw : '') as EngineStatus | '';
   if (status === ENGINE_INPUT_LOST && lastEngineStatus !== ENGINE_INPUT_LOST) {
@@ -274,7 +287,7 @@ function noteEngineStatus(raw: unknown): boolean {
   return true;
 }
 
-// "Don't warn me again" can be pressed in the game-start window; a stale page must not undo it.
+/** "Don't warn me again" can be pressed in the game-start window; a stale page must not undo it. */
 function noteGameWarning(settings: unknown): boolean {
   const global = settings && typeof settings === 'object' ? (settings as Record<string, unknown>).global : null;
   const enabled = global && typeof global === 'object' ? (global as Record<string, unknown>).game_warning : null;
@@ -282,7 +295,7 @@ function noteGameWarning(settings: unknown): boolean {
   return typeof enabled === 'boolean';
 }
 
-// Remembers the server's process id; true when it changed, which means the app restarted.
+/** Remembers the server's process id; true when it changed, which means the app restarted. */
 function noteServerInstance(raw: unknown): boolean {
   if (typeof raw !== 'number') return false;
   const restarted = serverInstance !== null && serverInstance !== raw;
@@ -290,7 +303,7 @@ function noteServerInstance(raw: unknown): boolean {
   return restarted;
 }
 
-// After a restart (new denoise model): show the new process's settings, not our old ones.
+/** After a restart (new denoise model): show the new process's settings, not our old ones. */
 async function reloadAfterRestart(): Promise<boolean> {
   bridge.isHydrating = true;
   try {
@@ -306,7 +319,7 @@ async function reloadAfterRestart(): Promise<boolean> {
   }
 }
 
-// What a health poll carries besides the health itself.
+/** What a health poll carries besides the health itself. */
 async function applyHealthPoll(data: Record<string, unknown>): Promise<boolean> {
   noteEngineStatus(data.engine_status);
   noteGameWarning(data.settings);
@@ -314,12 +327,13 @@ async function applyHealthPoll(data: Record<string, unknown>): Promise<boolean> 
   return noteServerInstance(data.instance) ? reloadAfterRestart() : false;
 }
 
-// Without an answer the last delay is no longer known to be true; it is typed into OBS.
+/** Without an answer the last delay is no longer known to be true; it is typed into OBS. */
 function forgetVoiceDelay(): boolean {
   bridge.voiceDelayText = NO_VALUE;
   return false;
 }
 
+/** Read the state of the app again, as the regular poll. */
 export async function refreshDspHealth(): Promise<boolean> {
   if (!bridge.online) return false;
   try {
@@ -333,6 +347,7 @@ export async function refreshDspHealth(): Promise<boolean> {
   }
 }
 
+/** Show one packet of live values. */
 export function applyTelemetryPacket(d: Record<string, unknown>): boolean {
   bridge.latestTelemetry = d;
   bridge.telemetryAtMs = performance.now();
@@ -345,6 +360,7 @@ export function applyTelemetryPacket(d: Record<string, unknown>): boolean {
   return true;
 }
 
+/** Ask once for the live values. */
 async function pollTelemetry(): Promise<boolean> {
   try {
     const res = await apiCall('GET', '/api/telemetry/snapshot');
@@ -356,6 +372,7 @@ async function pollTelemetry(): Promise<boolean> {
   }
 }
 
+/** Ask for the live values regularly. */
 export function startTelemetryPolling(): boolean {
   if (telemetryTimerId) return true;
   telemetryTimerId = window.setInterval(() => void pollTelemetry(), TELEMETRY_POLL_MS);
@@ -363,13 +380,17 @@ export function startTelemetryPolling(): boolean {
   return true;
 }
 
+/** Stop asking. */
 export function stopTelemetryPolling(): boolean {
   if (telemetryTimerId) window.clearInterval(telemetryTimerId);
   telemetryTimerId = null;
   return true;
 }
 
-// Stream packets arrive at 30 Hz; render at most once per animation frame so Vue never queues stale frames.
+/**
+ * Stream packets arrive at 30 Hz; render at most once per animation frame so Vue never queues stale
+ * frames.
+ */
 function onStreamPacket(d: Record<string, unknown>): boolean {
   stopTelemetryPolling();
   pendingPacket = d;
@@ -382,12 +403,14 @@ function onStreamPacket(d: Record<string, unknown>): boolean {
   return true;
 }
 
+/** Receive live values by stream, or by asking where that does not work. */
 function startTelemetryTransport(): boolean {
   stopTelemetryPolling();
   if (!telemetryStream.start(onStreamPacket, () => void startTelemetryPolling())) return startTelemetryPolling();
   return true;
 }
 
+/** Connect to the app and load its state. */
 export async function initBridge(): Promise<boolean> {
   bridge.isHydrating = true;
   try {
@@ -414,6 +437,7 @@ export async function initBridge(): Promise<boolean> {
   }
 }
 
+/** Stop all polls, streams and watchers. */
 export function disposeBridge(): boolean {
   telemetryStream.stop();
   stopTelemetryPolling();

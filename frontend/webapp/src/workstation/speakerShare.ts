@@ -1,5 +1,6 @@
 // Two sounds at once cannot be compared: the live monitor waits while another one plays.
 
+/** A monitor that can wait while another sound plays. */
 export interface PausableMonitor {
   isMonitorPlaying: () => boolean;
   pauseMonitor: () => Promise<void>;
@@ -11,6 +12,7 @@ export function createSpeakerShare(monitor: PausableMonitor): (isOtherPlaying: b
   let isPaused = false;
   let queue: Promise<void> = Promise.resolve();
   return (isOtherPlaying: boolean): Promise<void> => {
+    /** Pause or resume the monitor until it matches what is wanted. */
     const step = async (): Promise<void> => {
       if (isOtherPlaying && !isPaused && monitor.isMonitorPlaying()) {
         isPaused = true;

@@ -21,6 +21,7 @@ import type {
   NodePositionMap,
 } from '../types/pipeline';
 
+/** What is monitored: the mode and its nodes. */
 export interface AuditionSelection {
   mode: string;
   selected_node_ids: string[];
@@ -30,6 +31,7 @@ export interface AuditionSelection {
 /** How a toast looks; 'plain' has no colour of its own. */
 export type ToastVariant = 'plain' | 'success' | 'error';
 
+/** A link shown inside a toast. */
 export interface ToastLink {
   href: string;
   text: string;
@@ -106,26 +108,31 @@ export const reviewHref = ref(compareHash());
 
 export { ALL_CANVAS_NODES, CANONICAL_MAIN_CHAIN } from '../constants/pipelineDefaults';
 
+/** The element id of a node. */
 export function toDomNodeId(canonicalId: string): string {
   if (!canonicalId) return '';
   if (canonicalId.startsWith('node-')) return canonicalId;
   return `node-${canonicalId.replace(/_/g, '-')}`;
 }
 
+/** The node of an element id. */
 export function fromDomNodeId(domId: string): NodeId {
   const stripped = domId.startsWith('node-') ? domId.slice(5) : domId;
   return stripped.replace(/-/g, '_') as NodeId;
 }
 
+/** True when the node is on the canvas. */
 export function isNodeActive(type: NodeId): boolean {
   return activeNodes.has(type);
 }
 
+/** True when this environment locks the node. */
 export function isNodeLocked(nodeId: string): boolean {
   const locked = bridge.environment?.locked_nodes;
   return Array.isArray(locked) && locked.includes(nodeId);
 }
 
+/** A copy that shares nothing with the value. */
 export function deepCopy<T>(value: T): T {
   return JSON.parse(JSON.stringify(value)) as T;
 }

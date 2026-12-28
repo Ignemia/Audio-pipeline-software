@@ -1,6 +1,7 @@
 // Ask the server again at a fixed interval, for as long as somebody looks at the answer.
 import { onBeforeUnmount, onMounted } from 'vue';
 
+/** A repeated task that can be started and stopped. */
 export interface Poller {
   start: () => void;
   stop: () => void;
@@ -22,7 +23,7 @@ export function createPoller(task: () => unknown, intervalMs: number): Poller {
   return { start, stop };
 }
 
-// In a component: ask once when it opens, then regularly until it closes.
+/** In a component: ask once when it opens, then regularly until it closes. */
 export function usePolling(task: () => unknown, intervalMs: number, isWanted: () => boolean = () => true): void {
   const poller = createPoller(task, intervalMs);
   onMounted(() => {

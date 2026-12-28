@@ -5,8 +5,10 @@ import { apiCall, dataOf, isSuccess, messageOf } from './wsHttp';
 export const MODELS_URL = '/api/models';
 
 const DOWNLOAD_STATES = ['idle', 'running', 'done', 'failed'] as const;
+/** How far the download of a model file is. */
 export type DownloadState = (typeof DOWNLOAD_STATES)[number];
 
+/** What the app knows about one model file. */
 export interface ModelFileStatus {
   state: DownloadState;
   present: boolean;
@@ -49,7 +51,7 @@ export async function fetchModelFile(modelId: string): Promise<ModelFileStatus |
   }
 }
 
-// Every model file by its id, in one request; empty when the server does not answer.
+/** Every model file by its id, in one request; empty when the server does not answer. */
 export async function fetchModelFiles(): Promise<Map<string, ModelFileStatus>> {
   try {
     const res = await apiCall('GET', MODELS_URL);
@@ -60,7 +62,7 @@ export async function fetchModelFiles(): Promise<Map<string, ModelFileStatus>> {
   }
 }
 
-// Returns what went wrong, or an empty text.
+/** Returns what went wrong, or an empty text. */
 export async function requestModelDownload(modelId: string): Promise<string> {
   try {
     const res = await apiCall('POST', `${MODELS_URL}/${modelId}/download`);

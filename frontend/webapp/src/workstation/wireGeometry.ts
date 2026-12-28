@@ -1,14 +1,18 @@
 // Adaptive docking of several edges on one pin, and cable routing.
 import type { GraphEdge, NodeId } from '../types/pipeline';
 
+/** Side of a card a wire leaves or enters. */
 export type DockSide = 'left' | 'right' | 'top' | 'bottom';
+/** The pins of a card. */
 export type PinClass = 'pin-in' | 'pin-in-main' | 'pin-in-anc' | 'pin-out';
 
+/** Where a pin sits on its card. */
 export interface PinDock {
   side: DockSide;
   style: Record<string, string>;
 }
 
+/** The pin places of all cards. */
 export type PinDockMap = Partial<Record<NodeId, Partial<Record<PinClass, PinDock>>>>;
 
 export const VERTICAL_DISPLACEMENT_THRESHOLD = 90;
@@ -17,10 +21,12 @@ const MIN_CABLE_TENSION = 15;
 const MAX_CABLE_TENSION = 120;
 const TENSION_DISTANCE_FACTOR = 0.4;
 
+/** True for a pin that takes a wire in. */
 export function isInputPin(pin: PinClass): boolean {
   return pin !== 'pin-out';
 }
 
+/** The sides two cards face each other with. */
 export function resolveEdgeDockSides(r1: DOMRect | null, r2: DOMRect | null): { fromSide: DockSide; toSide: DockSide } {
   if (!r1 || !r2) return { fromSide: 'right', toSide: 'left' };
   const dx = r2.left + r2.width / 2 - (r1.left + r1.width / 2);
@@ -30,12 +36,14 @@ export function resolveEdgeDockSides(r1: DOMRect | null, r2: DOMRect | null): { 
   return dx >= 0 ? { fromSide: 'right', toSide: 'left' } : { fromSide: 'left', toSide: 'right' };
 }
 
+/** Order of pins that share a side. */
 function pinPriority(pin: PinClass): number {
   if (pin === 'pin-in-main') return 0;
   if (pin === 'pin-in-anc') return 1;
   return isInputPin(pin) ? 0 : 2;
 }
 
+/** Places along a side for this many pins, in percent. */
 function slotsFor(count: number): number[] {
   if (count === 2) return [28, 72];
   if (count === 3) return [22, 50, 78];
@@ -54,13 +62,14 @@ function dockStyle(side: DockSide, pct: number): Record<string, string> {
   return { bottom: '0', left: `${pct}%`, translate: '-50% 50%' };
 }
 
-// 'pin-in' on a node with two inputs means its main input.
+/** 'pin-in' on a node with two inputs means its main input. */
 export function normalizePin(pins: PinClass[], pin: PinClass): PinClass | null {
   if (pins.includes(pin)) return pin;
   if (pin === 'pin-in' && pins.includes('pin-in-main')) return 'pin-in-main';
   return null;
 }
 
+/** Place every pin on the side that faces its wires. */
 export function computePinDocks(
   nodePins: Partial<Record<NodeId, PinClass[]>>,
   edges: GraphEdge[],
@@ -100,6 +109,7 @@ export function computePinDocks(
   return out;
 }
 
+/** The SVG path of a wire between two pins. */
 export function computeAdaptiveWireBezier(x1: number, y1: number, side1: DockSide, x2: number, y2: number, side2: DockSide): string {
   const dist = Math.hypot(x2 - x1, y2 - y1);
   let tension = Math.min(Math.max(dist * TENSION_DISTANCE_FACTOR, MIN_CABLE_TENSION), MAX_CABLE_TENSION);
@@ -119,10 +129,12 @@ export function computeAdaptiveWireBezier(x1: number, y1: number, side1: DockSid
   else if (side2 === 'right') cp2x += tension;
   else if (side2 === 'top') cp2y -= tension;
   else if (side2 === 'bottom') cp2y += tension;
+  /** A coordinate with one digit. */
   const f = (n: number): string => n.toFixed(1);
   return `M ${f(x1)} ${f(y1)} C ${f(cp1x)} ${f(cp1y)}, ${f(cp2x)} ${f(cp2y)}, ${f(x2)} ${f(y2)}`;
 }
 
+/** Side the loose end of a wire being drawn points to. */
 export function tempWireTargetSide(dx: number, dy: number): DockSide {
   if (Math.abs(dy) >= VERTICAL_DISPLACEMENT_THRESHOLD && Math.abs(dy) >= Math.abs(dx) * VERTICAL_RATIO_WEIGHT) {
     return dy > 0 ? 'top' : 'bottom';
@@ -130,6 +142,7 @@ export function tempWireTargetSide(dx: number, dy: number): DockSide {
   return dx >= 0 ? 'left' : 'right';
 }
 
+/** The pins a card of this layout has. */
 export function pinsForLayout(layout: string): PinClass[] {
   if (layout === 'out') return ['pin-out'];
   if (layout === 'in') return ['pin-in'];

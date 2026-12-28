@@ -3,10 +3,12 @@
 // AEC node has a speaker reference to converge on. Pauses and resumes browser monitoring around it.
 import type { PausableMonitor } from '../workstation/speakerShare';
 
+/** The monitor the echo test plays beside; it is told when the test starts and ends. */
 export interface AecBurstMonitorHost extends PausableMonitor {
   onBurstStateChange(playing: boolean): void;
 }
 
+/** Plays a short sound through the speakers, so that the echo canceller has an echo to remove. */
 export class AecEchoTestBurstPlayer {
   static DURATION_SEC = 2.5;
   static SAMPLE_RATE = 48000;
@@ -29,12 +31,15 @@ export class AecEchoTestBurstPlayer {
   private resumeMonitorAfter = false;
   private sources: AudioBufferSourceNode[] = [];
 
+  /** Takes the monitor that waits while the test plays. */
   constructor(private readonly host: AecBurstMonitorHost) {}
 
+  /** True while the test sound plays. */
   public isPlaying(): boolean {
     return this.active;
   }
 
+  /** Start the test sound; a second call stops it. */
   public async playBurst(): Promise<boolean> {
     if (this.active) {
       await this.stop();
@@ -99,6 +104,7 @@ export class AecEchoTestBurstPlayer {
     return true;
   }
 
+  /** Stop the test sound and let the monitor go on. */
   public async stop(): Promise<boolean> {
     if (this.stopTimerId) {
       window.clearTimeout(this.stopTimerId);

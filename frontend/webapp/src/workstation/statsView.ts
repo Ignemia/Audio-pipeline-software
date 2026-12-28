@@ -10,6 +10,7 @@ import { withMinusSign } from './minusSign.ts';
 export const NO_VALUE = '—';
 const DC_OFFSET_DIGITS = 6;
 
+/** One line of a tile. */
 export interface StatsRow {
   name: string;
   /** What the name means, for people who do not work with sound. */
@@ -17,6 +18,7 @@ export interface StatsRow {
   value: string;
 }
 
+/** One tile of the Stats page. */
 export interface StatsTile {
   id: string;
   title: string;
@@ -30,6 +32,7 @@ export interface StatsTile {
   rows: StatsRow[];
 }
 
+/** What the Stats page is made from. */
 export interface StatsInput {
   telemetry: Record<string, unknown> | null;
   /** The stream into the virtual input. */
@@ -39,6 +42,7 @@ export interface StatsInput {
   isAnswering?: boolean;
 }
 
+/** The values one node reports. */
 type Values = Record<string, unknown>;
 
 /** A number with its unit, or a dash. */
@@ -54,6 +58,7 @@ function large(value: unknown, unit: string, digits = 1, sign = ''): { value: st
   return { value: text, unit: text === NO_VALUE ? '' : unit };
 }
 
+/** A loudness as text, or a dash. */
 function loudness(value: unknown): string {
   return numOrNull(value) === null ? NO_VALUE : lufsText(value);
 }
@@ -81,6 +86,7 @@ function howlText(metrics: Values): string {
   return notched > 0 ? `Notching (${notched})` : 'Clear';
 }
 
+/** The tile of the echo canceller. */
 function echoTile(metrics: Values): StatsTile {
   const measured = numOrNull(metrics[AecUiConstants.TELEM_LOOPBACK_DBFS]) !== null;
   const isIdle = measured && (!metrics[AecUiConstants.TELEM_LOOPBACK_ACTIVE] || metrics[AecUiConstants.TELEM_STATE] === AecUiConstants.STATE_IDLE);
@@ -116,9 +122,12 @@ function explainGaps(tiles: StatsTile[], input: StatsInput): StatsTile[] {
   });
 }
 
+/** All tiles of the Stats page for the newest packet. */
 export function buildStatsTiles({ telemetry, stream, isRunning, isAnswering = true }: StatsInput): StatsTile[] {
   const nodes = record(telemetry?.node_metrics);
+  /** What the app reports about a running node; nothing for one that is not running. */
   const node = (id: NodeId): Values => (isRunning(id) ? record(nodes[id]) : {});
+  /** The own values of a running node. */
   const custom = (id: NodeId): Values => (isRunning(id) ? nodeCustomMetrics(telemetry, id) ?? {} : {});
   const input = node('input');
   const output = node('output');

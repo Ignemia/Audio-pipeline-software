@@ -2,8 +2,10 @@
 // per-node fault badge states. Fail-safe on bad payloads.
 import { DspHealthUiConstants } from '../constants/dspUiConstants';
 
+/** How a filter is doing. */
 export type NodeFaultState = 'ok' | 'recovered' | 'failing' | 'bypassed';
 
+/** The health report of the app, checked and in one shape. */
 export interface DspHealthSummary {
   degraded: boolean;
   consecutive: number;
@@ -14,6 +16,7 @@ export interface DspHealthSummary {
   lastError: string;
 }
 
+/** What the health mark of the status bar shows. */
 export interface HealthPillView {
   visible: boolean;
   stateClass: string;
@@ -21,12 +24,14 @@ export interface HealthPillView {
   title: string;
 }
 
+/** The non-empty texts of a list in the report. */
 function stringList(health: Record<string, unknown>, key: string): string[] {
   const raw = health[key];
   if (!Array.isArray(raw)) return [];
   return raw.filter((e): e is string => typeof e === 'string' && e.length > 0);
 }
 
+/** Read the report; null when there is none. */
 export function summarizeDspHealth(
   health: Record<string, unknown> | null,
   errors: Record<string, unknown> | null
@@ -47,6 +52,7 @@ export function summarizeDspHealth(
   };
 }
 
+/** The faulted filters by node. */
 function faultMap(summary: DspHealthSummary | null): Map<string, Record<string, unknown>> {
   const map = new Map<string, Record<string, unknown>>();
   if (!summary) return map;
@@ -59,6 +65,7 @@ function faultMap(summary: DspHealthSummary | null): Map<string, Record<string, 
   return map;
 }
 
+/** How the filter of this node is doing. */
 export function nodeFaultState(summary: DspHealthSummary | null, nodeId: string): NodeFaultState {
   if (!summary) return 'ok';
   if (summary.bypassed.includes(nodeId)) return 'bypassed';
@@ -69,6 +76,7 @@ export function nodeFaultState(summary: DspHealthSummary | null, nodeId: string)
   return 'ok';
 }
 
+/** The explanation shown on a faulted card. */
 export function nodeFaultTooltip(summary: DspHealthSummary | null, nodeId: string): string {
   const entry = faultMap(summary).get(nodeId);
   const total = Number(entry ? entry[DspHealthUiConstants.KEY_TOTAL_FAILURES] : 0) || 0;
@@ -85,6 +93,7 @@ export function nodeFaultTooltip(summary: DspHealthSummary | null, nodeId: strin
   return lastError ? `${headline}\nLast error: ${lastError}` : headline;
 }
 
+/** The text of the mark on a faulted card. */
 export function nodeFaultBadgeText(state: NodeFaultState): string {
   if (state === 'recovered') return DspHealthUiConstants.BADGE_RECOVERED;
   if (state === 'failing') return DspHealthUiConstants.BADGE_FAULT;
@@ -92,6 +101,7 @@ export function nodeFaultBadgeText(state: NodeFaultState): string {
   return '';
 }
 
+/** The health mark for this report; hidden without one. */
 export function healthPillView(summary: DspHealthSummary | null): HealthPillView {
   if (!summary) {
     return { visible: false, stateClass: '', label: DspHealthUiConstants.LABEL_HEALTHY, title: DspHealthUiConstants.TOOLTIP_UNKNOWN };

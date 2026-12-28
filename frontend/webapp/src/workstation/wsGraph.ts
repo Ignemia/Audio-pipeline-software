@@ -19,16 +19,20 @@ import {
   windowSize,
 } from './wsState';
 
+/** An input pin of a card. */
 type InPin = GraphEdge['toPin'];
 
+/** A copy of the wires, to go back to. */
 function cloneEdges(): GraphEdge[] {
   return graphEdges.value.map((e) => ({ ...e }));
 }
 
+/** A wire from the output of one node to an input of another. */
 function edge(id: string, fromNode: NodeId, toNode: NodeId, toPin: InPin, isAnc = false): GraphEdge {
   return { id, fromNode, fromPin: 'pin-out', toNode, toPin, isAnc };
 }
 
+/** Wire two nodes; the wire replaces the one in that input. */
 export function connectNodes(fromNode: NodeId, fromPin: string, toNode: NodeId, toPin: InPin): boolean {
   if (fromNode === toNode) return false;
   if (isNodeLocked(fromNode) || isNodeLocked(toNode)) {
@@ -45,6 +49,7 @@ export function connectNodes(fromNode: NodeId, fromPin: string, toNode: NodeId, 
   return true;
 }
 
+/** Remove one wire. */
 export function removeEdge(edgeId: string): void {
   const previousEdges = cloneEdges();
   graphEdges.value = graphEdges.value.filter((e) => e.id !== edgeId);
@@ -71,14 +76,17 @@ export async function setNodeBypassed(id: NodeId, bypassed: boolean): Promise<vo
   );
 }
 
+/** Put the cards back to their first places. */
 export function autoArrangeNodes(): void {
   Object.assign(nodePositions, createDefaultNodePositions());
   if (!bridge.isHydrating) void syncLayout({ node_positions: layoutPositionsPayload() });
 }
 
+/** Wire the nodes on the canvas in the usual order. */
 export function resetDefaultWiring(): void {
   const previousEdges = cloneEdges();
   const previousActiveNodes = Array.from(activeNodes);
+  /** True for a node on the canvas that is not locked. */
   const isAvailable = (nid: NodeId): boolean => isNodeActive(nid) && !isNodeLocked(nid);
   const chain = CANONICAL_MAIN_CHAIN.filter(isAvailable);
   const rebuilt: GraphEdge[] = [];
@@ -93,6 +101,7 @@ export function resetDefaultWiring(): void {
   void syncGraphEdges(previousEdges, previousActiveNodes);
 }
 
+/** Wires of a newly added ANC filter. */
 function addAncFilterWiring(edges: GraphEdge[]): GraphEdge[] {
   let next = edges;
   const firstDownstream: NodeId = isNodeActive('gate') ? 'gate' : isNodeActive('aec') ? 'aec' : 'output';
@@ -109,10 +118,12 @@ function addAncFilterWiring(edges: GraphEdge[]): GraphEdge[] {
   return next;
 }
 
+/** Wire a newly added node into the chain. */
 function addChainNodeWiring(type: NodeId, edges: GraphEdge[]): GraphEdge[] {
   let next = edges;
   const chain = CANONICAL_MAIN_CHAIN;
   const idx = chain.indexOf(type);
+  /** True for a node on the canvas that is not locked. */
   const usable = (nid: NodeId): boolean => isNodeActive(nid) && !isNodeLocked(nid);
   let pred: NodeId | null = null;
   for (let i = idx - 1; i >= 0; i--) if (usable(chain[i])) { pred = chain[i]; break; }
@@ -135,6 +146,7 @@ function addChainNodeWiring(type: NodeId, edges: GraphEdge[]): GraphEdge[] {
   return next;
 }
 
+/** Add a node to the canvas and wire it. */
 export function addNode(type: NodeId): void {
   if (isNodeLocked(type)) {
     showToast(`'${type}' is locked: it is not implemented yet.`, 'error');
@@ -152,6 +164,7 @@ export function addNode(type: NodeId): void {
   void syncGraphEdges(previousEdges, previousActiveNodes);
 }
 
+/** Remove a node and close the gap in the chain. */
 export function removeNode(type: NodeId): void {
   if (type === 'input' || type === 'output') return;
   const previousEdges = cloneEdges();
@@ -185,6 +198,7 @@ export function removeNode(type: NodeId): void {
   void syncGraphEdges(previousEdges, previousActiveNodes);
 }
 
+/** Add the node, or remove it if it is there. */
 export function toggleNode(type: NodeId): void {
   if (isNodeLocked(type)) {
     showToast(`'${type}' is locked: it is not implemented yet.`, 'error');
@@ -194,23 +208,27 @@ export function toggleNode(type: NodeId): void {
   else addNode(type);
 }
 
+/** Set the size of the window within its limits. */
 export function setWindowSize(w: number, h: number, skipSync = false): void {
   windowSize.width = Math.max(WIN_BOUNDS.MIN_W, Math.min(WIN_BOUNDS.MAX_W, Math.round(w)));
   windowSize.height = Math.max(WIN_BOUNDS.MIN_H, Math.min(WIN_BOUNDS.MAX_H, Math.round(h)));
   if (!skipSync && !bridge.isHydrating) void syncLayout({ ui: { width: windowSize.width, height: windowSize.height } });
 }
 
+/** Switch between the largest and the usual window size. */
 export function toggleMaxWindow(): void {
   if (windowSize.width === WIN_BOUNDS.MAX_W && windowSize.height === WIN_BOUNDS.MAX_H) setWindowSize(WIN_BOUNDS.DEFAULT_W, WIN_BOUNDS.DEFAULT_H);
   else setWindowSize(WIN_BOUNDS.MAX_W, WIN_BOUNDS.MAX_H);
 }
 
+/** Choose the assumed class of computer. */
 export function setHardwareTier(tier: HardwareTier, skipSync = false): void {
   if (!HARDWARE_TIERS.includes(tier)) return;
   globalState.hardwareTier = tier;
   if (!skipSync && !bridge.isHydrating) void syncGlobalSettings({ hardware_tier: tier, silent: true });
 }
 
+/** Go on to the next class of computer. */
 export function cycleHardwareTier(): void {
   const current = globalState.hardwareTier || 'high';
   setHardwareTier(HARDWARE_TIERS[(HARDWARE_TIERS.indexOf(current) + 1) % HARDWARE_TIERS.length]);

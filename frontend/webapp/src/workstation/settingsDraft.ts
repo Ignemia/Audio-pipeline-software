@@ -1,6 +1,7 @@
 // The values on the Settings page before OK, and what survives looking at another view.
 import type { ConfigMode } from '../types/pipeline.ts';
 
+/** The values of the Settings page before OK. */
 export interface SettingsDraft {
   mode: ConfigMode;
   overarching: string;

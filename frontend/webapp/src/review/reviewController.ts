@@ -34,6 +34,7 @@ let rafId: number | null = null;
 let releaseCount = 0; // a take that is still loading when Compare is left is dropped
 let loadSerial = 0; // monotonic id invalidating stale take loads even for the same recording_id
 
+/** The audio context of the page, made on first use and resumed. */
 function ensureAudioContext(): AudioContext {
   if (!audioCtx) {
     const w = window as unknown as { webkitAudioContext?: typeof AudioContext };
@@ -52,11 +53,13 @@ function ensureAudioContext(): AudioContext {
   return audioCtx;
 }
 
+/** Set the listening volume. */
 export function setVolume(value: string): void {
   review.volume = value;
   if (masterGain && audioCtx) masterGain.gain.setTargetAtTime(parseFloat(value), audioCtx.currentTime, 0.01);
 }
 
+/** Read the list of takes and select one, the preferred one if it is there. */
 export async function refreshTakes(preferredId: string | null = null): Promise<boolean> {
   const visit = releaseCount;
   try {
@@ -82,6 +85,7 @@ export async function refreshTakes(preferredId: string | null = null): Promise<b
   }
 }
 
+/** Delete a take and show the list without it. */
 export async function deleteTake(recId: string): Promise<boolean> {
   try {
     const res = await fetch(`${ReviewConstants.API_RECORDINGS}/${encodeURIComponent(recId)}`, { method: 'DELETE' });
@@ -99,8 +103,10 @@ export async function deleteTake(recId: string): Promise<boolean> {
   }
 }
 
+/** True while this take is still the selected one. */
 const isChosen = (take: RecordingTake): boolean => review.selectedTake?.recording_id === take.recording_id;
 
+/** Drop the loaded sound; a load that is still running no longer counts. */
 function clearLoadedAudio(): void {
   loadSerial += 1;
   rawBuffer = null;
@@ -110,6 +116,7 @@ function clearLoadedAudio(): void {
   renderWaveforms();
 }
 
+/** Select a take and load both of its tracks. */
 export async function selectTake(take: RecordingTake): Promise<boolean> {
   stopPlayback(true);
   clearLoadedAudio();
@@ -146,11 +153,13 @@ export async function selectTake(take: RecordingTake): Promise<boolean> {
   }
 }
 
+/** Length of the shorter track; zero while nothing is loaded. */
 export function getDurationSec(): number {
   if (!rawBuffer || !procBuffer) return 0;
   return Math.min(rawBuffer.duration, procBuffer.duration);
 }
 
+/** Where the playback is now, in seconds. */
 function getCurrentPositionSec(): number {
   const duration = getDurationSec();
   if (duration <= 0) return 0;
@@ -160,12 +169,14 @@ function getCurrentPositionSec(): number {
   return Math.min(pos, duration);
 }
 
+/** Choose which of the two tracks is heard. */
 export function setActiveTrack(track: ReviewTrack): boolean {
   review.activeTrack = track;
   applyTrackGains(false);
   return true;
 }
 
+/** Turn the heard track up and the other down, at once or with a short ramp. */
 function applyTrackGains(immediate: boolean): boolean {
   if (!audioCtx || !gainA || !gainB) return false;
   const targetA = review.activeTrack === ReviewConstants.TRACK_A ? 1.0 : 0.0;
@@ -181,6 +192,7 @@ function applyTrackGains(immediate: boolean): boolean {
   return true;
 }
 
+/** Play, or pause where the sound is. */
 export function togglePlay(): boolean {
   if (review.isPlaying) {
     offsetSec = getCurrentPositionSec();
@@ -191,6 +203,7 @@ export function togglePlay(): boolean {
   return review.isPlaying;
 }
 
+/** Start both tracks together at the kept position. */
 function startPlayback(): boolean {
   const duration = getDurationSec();
   if (!rawBuffer || !procBuffer || duration <= 0 || !gainA || !gainB) return false;
@@ -226,6 +239,7 @@ function startPlayback(): boolean {
   return true;
 }
 
+/** Stop both tracks, and go back to the start if asked. */
 export function stopPlayback(resetToZero: boolean): boolean {
   teardownSources();
   review.isPlaying = false;
@@ -244,6 +258,7 @@ export function releaseAudio(): void {
   if (audioCtx && audioCtx.state === 'running') void audioCtx.suspend();
 }
 
+/** Jump to a position in seconds. */
 export function seekTo(targetSec: number): boolean {
   offsetSec = Math.max(0, Math.min(getDurationSec(), targetSec));
   if (review.isPlaying) startPlayback();
@@ -254,6 +269,7 @@ export function seekTo(targetSec: number): boolean {
   return true;
 }
 
+/** Switch repeating on or off. */
 export function toggleLoop(): boolean {
   review.isLooping = !review.isLooping;
   if (rawSource) rawSource.loop = review.isLooping;
@@ -261,6 +277,7 @@ export function toggleLoop(): boolean {
   return review.isLooping;
 }
 
+/** Stop and drop the two sound sources. */
 function teardownSources(): void {
   for (const src of [rawSource, procSource]) {
     if (!src) continue;
@@ -276,8 +293,10 @@ function teardownSources(): void {
   procSource = null;
 }
 
+/** Draw the position on every frame while the sound plays. */
 function scheduleRaf(): void {
   cancelRaf();
+  /** Draw one frame and ask for the next. */
   const tick = (): void => {
     updateTimeReadout();
     renderWaveforms();
@@ -286,6 +305,7 @@ function scheduleRaf(): void {
   rafId = requestAnimationFrame(tick);
 }
 
+/** Stop drawing frames. */
 function cancelRaf(): void {
   if (rafId !== null) {
     cancelAnimationFrame(rafId);
@@ -293,11 +313,13 @@ function cancelRaf(): void {
   }
 }
 
+/** Take position and length over into the page. */
 function updateTimeReadout(): void {
   review.positionSec = getCurrentPositionSec();
   review.durationSec = getDurationSec();
 }
 
+/** Draw both waveforms with the playback position. */
 export function renderWaveforms(): void {
   const dur = getDurationSec();
   const ratio = dur > 0 ? getCurrentPositionSec() / dur : 0;

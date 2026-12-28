@@ -21,14 +21,17 @@ export const outputRouting = reactive({
   addOpen: false,
 });
 
+/** A device list of an answer; empty when it is none. */
 function asDevices(raw: unknown): ServerAudioDevice[] {
   return Array.isArray(raw) ? (raw as ServerAudioDevice[]) : [];
 }
 
+/** The state of a stream in an answer; null without one. */
 function asSink(raw: unknown): SinkStatus | null {
   return raw && typeof raw === 'object' ? (raw as SinkStatus) : null;
 }
 
+/** Take the routing of an answer over. */
 function applyRouting(data: Record<string, unknown>): boolean {
   outputRouting.masterDevice = typeof data.master_output_device === 'string' ? data.master_output_device : '';
   outputRouting.monitorTarget = data.monitor_output_target === 'hardware' ? 'hardware' : 'browser';
@@ -41,6 +44,7 @@ function applyRouting(data: Record<string, unknown>): boolean {
   return true;
 }
 
+/** Read the output routing. */
 export async function loadOutputRouting(): Promise<boolean> {
   try {
     const res = await apiCall('GET', ROUTE);
@@ -51,6 +55,7 @@ export async function loadOutputRouting(): Promise<boolean> {
   }
 }
 
+/** Read the devices of the app's computer. */
 export async function loadServerDevices(): Promise<boolean> {
   try {
     const res = await apiCall('GET', '/api/devices');
@@ -64,6 +69,7 @@ export async function loadServerDevices(): Promise<boolean> {
   }
 }
 
+/** Change the output routing. */
 export async function putOutputRouting(patch: OutputRoutingPayload): Promise<boolean> {
   try {
     const res = await apiCall('PUT', ROUTE, patch);
@@ -80,6 +86,7 @@ export async function putOutputRouting(patch: OutputRoutingPayload): Promise<boo
   }
 }
 
+/** Choose the virtual input the voice goes to, and say how it went. */
 export async function setMasterDestination(name: string): Promise<boolean> {
   const ok = await putOutputRouting({ master_output_device: name });
   if (!ok) return false;
@@ -90,6 +97,7 @@ export async function setMasterDestination(name: string): Promise<boolean> {
   return state === 'streaming' || !name;
 }
 
+/** Mark a device as a virtual input, and choose it if asked. */
 export async function flagVirtualInput(name: string, select: boolean): Promise<boolean> {
   const flags = outputRouting.userFlags.includes(name) ? outputRouting.userFlags : [...outputRouting.userFlags, name];
   const ok = await putOutputRouting({ user_virtual_outputs: flags });
@@ -98,6 +106,7 @@ export async function flagVirtualInput(name: string, select: boolean): Promise<b
   return select ? setMasterDestination(name) : true;
 }
 
+/** Take that mark away again. */
 export async function unflagVirtualInput(name: string): Promise<boolean> {
   const flags = outputRouting.userFlags.filter((n) => n !== name);
   const patch: OutputRoutingPayload = { user_virtual_outputs: flags };
@@ -107,20 +116,24 @@ export async function unflagVirtualInput(name: string): Promise<boolean> {
   return ok;
 }
 
+/** Choose where the monitor plays. */
 export async function setMonitorRoute(target: MonitorTarget, deviceName: string): Promise<boolean> {
   const patch: OutputRoutingPayload = { monitor_output_target: target };
   if (target === 'hardware') patch.monitor_device_name = deviceName;
   return putOutputRouting(patch);
 }
 
+/** True when the app plays the monitor itself. */
 export function isServerMonitor(): boolean {
   return outputRouting.monitorTarget === 'hardware';
 }
 
+/** The name of the device the app monitors on. */
 export function monitorTargetLabel(): string {
   return outputRouting.monitor?.device || outputRouting.monitorDevice || 'server default output';
 }
 
+/** Read the routing and the devices. */
 export async function refreshOutputRouting(): Promise<boolean> {
   const [a, b] = await Promise.all([loadOutputRouting(), loadServerDevices()]);
   return a && b;

@@ -43,6 +43,7 @@ function currentSettings(): SettingsDraft {
   };
 }
 
+/** Fill the Settings page and read the device lists again. */
 function showSettings(shown: SettingsDraft, fresh: SettingsDraft): void {
   ui.help = null;
   Object.assign(globalTemp, shown);
@@ -67,10 +68,12 @@ export function refreshSettingsDraft(): void {
 export const MONITOR_BROWSER_PREFIX = 'browser|';
 export const MONITOR_SERVER_PREFIX = 'server|';
 
+/** The monitor choice as one value: where it plays and on which device. */
 export function monitorChoiceOf(server: boolean, name: string): string {
   return (server ? MONITOR_SERVER_PREFIX : MONITOR_BROWSER_PREFIX) + name;
 }
 
+/** Send the monitor to the chosen place and device. */
 async function applyMonitorChoice(choice: string): Promise<boolean> {
   const server = choice.startsWith(MONITOR_SERVER_PREFIX);
   const name = choice.slice((server ? MONITOR_SERVER_PREFIX : MONITOR_BROWSER_PREFIX).length);
@@ -93,15 +96,18 @@ function applyGameWarning(): void {
   void syncGlobalSettings({ game_warning: globalTemp.gameWarning, silent: true });
 }
 
+/** Choose the level of detail. */
 export function selectGlobalMode(mode: ConfigMode): void {
   globalTemp.mode = mode;
 }
 
+/** Choose a preset for the whole chain. */
 export function onSelectGlobalOverarching(presetKey: string): void {
   globalTemp.overarching = presetKey;
   globalTemp.presetChanged = true;
 }
 
+/** Choose a microphone, with the block size that suits it. */
 export function onSelectGlobalMic(micName: string): void {
   globalTemp.mic = micName;
   const rec = micRecommendedBufferSize(micName);
@@ -119,6 +125,7 @@ export function onSelectGlobalMic(micName: string): void {
   }
 }
 
+/** Choose the block size by hand. */
 export function setGlobalTempBuffer(bufferSamples: string): void {
   globalTemp.buffer = bufferSamples;
   globalTemp.bufferAutoMatched = false;
@@ -128,6 +135,7 @@ export function setGlobalTempBuffer(bufferSamples: string): void {
 let globalApplySerial = 0;
 let pendingFullSnapshot = false;
 
+/** OK: put the chosen values in use. */
 export function applySettingsDraft(): void {
   const serial = ++globalApplySerial;
   if (globalTemp.mode !== globalState.appMode) adoptDetailLevel(globalTemp.mode);
@@ -187,6 +195,7 @@ async function loadChainEqualizer(presetId: string, serial: number): Promise<boo
   return loaded;
 }
 
+/** Save the values, everything after a preset. */
 function finishGlobalApply(shouldApplyPreset: boolean): void {
   if (shouldApplyPreset) {
     void syncFullSettingsSnapshot();
@@ -203,6 +212,7 @@ function finishGlobalApply(shouldApplyPreset: boolean): void {
   }
 }
 
+/** Drop the changes. */
 export function cancelSettingsDraft(): void {
   Object.assign(globalTemp, filledWith);
   ui.globalOpen = false;

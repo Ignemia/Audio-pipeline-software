@@ -11,6 +11,7 @@ import { player } from './wsTransport';
 const catalog = new MonitorOutputDeviceCatalog();
 const MISSING_KEY = 'ra.monitorOutput.missingLabel'; // per-tab: a reload must not repeat the same missing-device toast
 
+/** The missing monitor device already reported in this tab. */
 function readReportedMissing(): string {
   try {
     return window.sessionStorage.getItem(MISSING_KEY) ?? '';
@@ -19,6 +20,7 @@ function readReportedMissing(): string {
   }
 }
 
+/** Remember which missing device was reported. */
 function writeReportedMissing(label: string): boolean {
   try {
     if (label) window.sessionStorage.setItem(MISSING_KEY, label);
@@ -36,6 +38,7 @@ export const monitorOutput = reactive({
   missingLabel: readReportedMissing(), // label already reported as missing; suppresses repeat toasts across reloads
 });
 
+/** Read the outputs of the browser. */
 export async function refreshMonitorOutputs(): Promise<boolean> {
   const listing = await catalog.listOutputs();
   monitorOutput.devices = listing.devices;
@@ -43,6 +46,7 @@ export async function refreshMonitorOutputs(): Promise<boolean> {
   return true;
 }
 
+/** Ask for access so that the device names show. */
 export async function grantMonitorOutputLabels(): Promise<boolean> {
   await catalog.requestLabels();
   await refreshMonitorOutputs();
@@ -54,6 +58,7 @@ export async function grantMonitorOutputLabels(): Promise<boolean> {
   return true;
 }
 
+/** Play the monitor on the output with this name. */
 export async function applyMonitorOutput(label: string): Promise<boolean> {
   if (!monitorOutput.routingSupported || isServerMonitor()) return false; // server monitor: no browser sink
   await refreshMonitorOutputs();
@@ -70,6 +75,7 @@ export async function applyMonitorOutput(label: string): Promise<boolean> {
   return player.setOutputDevice(sinkId);
 }
 
+/** Follow outputs that come and go; returns the function that stops it. */
 export function initMonitorOutputWatcher(): () => void {
   player.setSinkFallbackHandler(() => {
     showToast('Could not open the selected monitor device; playing on the OS default.', 'error', TOAST_LONG_MS);

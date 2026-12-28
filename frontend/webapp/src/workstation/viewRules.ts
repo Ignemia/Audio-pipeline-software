@@ -6,8 +6,10 @@ export function showsGraph(tab: AppTab): boolean {
   return tab === 'graph';
 }
 
+/** What the Escape key closes. */
 export type EscapeTarget = 'help' | 'profiles' | 'addVirtualInput' | 'importReport' | 'graph' | 'settings' | 'nothing';
 
+/** What is open when Escape is pressed. */
 export interface EscapeFacts {
   tab: AppTab;
   hasHelp: boolean;

@@ -9,6 +9,7 @@ import { eqPresetName } from './eqPresets';
 import { withMinusSign } from './minusSign';
 import { outputRouting } from './wsOutputRouting';
 
+/** One line of values on a card. */
 export interface CardRow {
   label: string;
   value: string;
@@ -18,9 +19,10 @@ export interface CardRow {
   extra?: string;
 }
 
-// Bottom-of-card live strip: a peak level bar (input/output) or a solid gate open/closed bar.
+/** Bottom-of-card live strip: a peak level bar (input/output) or a solid gate open/closed bar. */
 export type CardMeter = { kind: 'level'; percent: number } | { kind: 'gate'; open: boolean | null };
 
+/** What a node card shows. */
 export interface CardView {
   badge: string;
   badgeClass: string;
@@ -32,7 +34,7 @@ export interface CardView {
 
 const LEVEL_FLOOR_DBFS = -80.0;
 
-// Same peak source and -80..0 dBFS scale as the popup IoLiveMeter.
+/** Same peak source and -80..0 dBFS scale as the popup IoLiveMeter. */
 function levelPercent(telem: Record<string, unknown>, key: 'input' | 'output'): number {
   const map = (telem.node_metrics as Record<string, Record<string, unknown>>) || {};
   const m = map[key] || {};
@@ -44,8 +46,10 @@ function levelPercent(telem: Record<string, unknown>, key: 'input' | 'output'): 
 /** One decimal place, as shown on a card. */
 const fixed = (value: number): string => withMinusSign(value.toFixed(1));
 
+/** A number with its plus sign. */
 const signed = (v: number): string => `${v > 0 ? '+' : ''}${fixed(v)}`;
 
+/** The card of the echo canceller. */
 function aecView(s: NodeBaseState): CardView {
   const loopOn = s.cancelSpeakerLoop !== false;
   const revOn = Boolean(s.dereverbEnabled);
@@ -227,7 +231,7 @@ export function buildCardView(type: NodeId, s: NodeBaseState): CardView {
   }
 }
 
-// Lays the values of the latest telemetry over the card of a node.
+/** Lays the values of the latest telemetry over the card of a node. */
 export function applyTelemetryToCard(type: NodeId, view: CardView, s: NodeBaseState, telem: Record<string, unknown> | null): CardView {
   if (!telem) return view;
   const metrics = (telem.node_metrics as Record<string, Record<string, unknown>>) || {};

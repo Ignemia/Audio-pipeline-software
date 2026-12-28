@@ -6,8 +6,10 @@ import type { NodeBaseState, NodeId } from '../types/pipeline.ts';
 import { withMinusSign } from '../workstation/minusSign.ts';
 import { buildCardView } from '../workstation/nodeCardStats.ts';
 
+/** The settings of one node as a take saved them. */
 type Params = Record<string, unknown>;
 
+/** True when the saved settings hold a value for this key. */
 const has = (params: Params, key: string): boolean => params[key] !== undefined && params[key] !== null && params[key] !== '';
 
 /** False when the node was switched off or bypassed while the take was recorded. */

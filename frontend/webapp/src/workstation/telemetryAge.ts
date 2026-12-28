@@ -9,6 +9,7 @@ export function useTelemetryFreshness(packetMs: () => number): ComputedRef<boole
   const nowMs = ref(performance.now());
   const shownMs = ref(0);
   let wasFreshWhenHidden = false;
+  /** Note when the page is hidden or comes back. */
   function onVisibility(): void {
     const now = performance.now();
     const next = updateVisibilityGrace(document.hidden, packetMs(), now, TELEMETRY_STALE_MS, wasFreshWhenHidden);

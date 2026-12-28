@@ -12,8 +12,10 @@ const NEWER_SCHEMA = /newer .*schema version/; // the refusal text of the server
 
 /** What an import did with a field, in the order of the report; mirrors ImportAction of the app. */
 export const IMPORT_ACTIONS = ['applied', 'clamped', 'rejected', 'skipped'] as const;
+/** One result of an imported field. */
 export type ImportAction = (typeof IMPORT_ACTIONS)[number];
 
+/** Addresses, limits and texts of settings export and import. */
 export class SettingsTransferConstants {
   static EXPORT_ENDPOINT = '/api/settings/export';
   static IMPORT_ENDPOINT = '/api/settings/import';
@@ -47,6 +49,7 @@ export class SettingsTransferConstants {
   };
 }
 
+/** One field of the import report. */
 export interface ImportReportRow {
   path: string;
   action: string;
@@ -55,18 +58,21 @@ export interface ImportReportRow {
   reason: string;
 }
 
+/** The fields of one part of the settings. */
 export interface ImportReportGroup {
   title: string;
   section: string;
   rows: ImportReportRow[];
 }
 
+/** A value as the report shows it. */
 function formatValue(value: unknown): string {
   if (value === null || value === undefined) return '—';
   if (typeof value === 'object') return Array.isArray(value) ? 'array' : 'object';
   return String(value);
 }
 
+/** How many fields had each result. */
 export function buildReportChips(report: Record<string, unknown> | null): Array<{ action: ImportAction; label: string; count: number }> {
   const counts = ((report && report.summary) as Record<string, unknown>) || {};
   return IMPORT_ACTIONS.map((action) => ({
@@ -76,11 +82,13 @@ export function buildReportChips(report: Record<string, unknown> | null): Array<
   }));
 }
 
+/** The remarks of the report. */
 export function buildReportNotes(report: Record<string, unknown> | null): string[] {
   const notes = report ? report.notes : null;
   return Array.isArray(notes) ? notes.map((n) => String(n ?? '')) : [];
 }
 
+/** The report's fields grouped by part of the settings. */
 export function buildReportGroups(report: Record<string, unknown> | null): ImportReportGroup[] {
   const entries = report && Array.isArray(report.entries) ? (report.entries as Array<Record<string, unknown>>) : [];
   const order: string[] = [];
@@ -107,6 +115,7 @@ export function buildReportGroups(report: Record<string, unknown> | null): Impor
   return order.map((k) => grouped.get(k)!);
 }
 
+/** Let the browser save a text as a file. */
 function triggerBrowserDownload(text: string, filename: string, mime: string): boolean {
   try {
     const blob = new Blob([text], { type: mime });
@@ -124,6 +133,7 @@ function triggerBrowserDownload(text: string, filename: string, mime: string): b
   }
 }
 
+/** Save the settings of the app as a file. */
 export async function exportSettings(): Promise<boolean> {
   if (!bridge.online) {
     showToast(SettingsTransferConstants.OFFLINE_HINT, 'error', TOAST_NORMAL_MS);
@@ -146,6 +156,7 @@ export async function exportSettings(): Promise<boolean> {
   }
 }
 
+/** Check a settings file, send it to the app and show the report. */
 export async function importSettingsFile(file: File | null): Promise<boolean> {
   if (!bridge.online) {
     showToast(SettingsTransferConstants.OFFLINE_HINT, 'error', TOAST_NORMAL_MS);

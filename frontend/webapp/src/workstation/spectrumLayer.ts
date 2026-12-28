@@ -12,11 +12,13 @@ const LABEL_Y = 9;
 const LABEL_RIGHT = 6;
 const LABEL_GAP = 8;
 
+/** One measured spectrum and which side of the equalizer it is from. */
 export interface SpectrumSeries {
   side: 'after' | 'before';
   levels: number[];
 }
 
+/** A place on the plot. */
 export interface PlotPoint { x: number; y: number }
 
 /** Height of a level on the spectrum's scale; levels outside it are cut here, only for drawing. */
@@ -65,7 +67,7 @@ function fillUnder(ctx: CanvasRenderingContext2D, points: PlotPoint[], height: n
   ctx.fill();
 }
 
-// Top right corner: the grid's labels are on the left edge and along the bottom.
+/** Top right corner: the grid's labels are on the left edge and along the bottom. */
 function drawNames(ctx: CanvasRenderingContext2D, width: number): void {
   ctx.font = PLOT_SMALL_FONT;
   ctx.textAlign = 'right';

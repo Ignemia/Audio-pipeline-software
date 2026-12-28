@@ -1,10 +1,12 @@
 // Minimal fetch wrapper for the app's API: no-store GETs, JSON bodies.
+/** The answer to one request. */
 export interface ApiResult {
   ok: boolean;
   status: number;
   json: Record<string, unknown> | null;
 }
 
+/** Send one request and read its JSON answer. */
 export async function apiCall(method: string, path: string, body?: unknown): Promise<ApiResult> {
   const init: RequestInit = { method, cache: 'no-store' };
   if (body !== undefined) {
@@ -21,15 +23,18 @@ export async function apiCall(method: string, path: string, body?: unknown): Pro
   return { ok: res.ok, status: res.status, json };
 }
 
+/** The data of an answer; null without one. */
 export function dataOf(result: ApiResult): Record<string, unknown> | null {
   const d = result.json ? result.json.data : null;
   return d && typeof d === 'object' ? (d as Record<string, unknown>) : null;
 }
 
+/** True when the app says the request worked. */
 export function isSuccess(result: ApiResult): boolean {
   return Boolean(result.json && result.json.success);
 }
 
+/** The reason the app gives, or the fallback. */
 export function messageOf(result: ApiResult, fallback: string): string {
   const m = result.json ? result.json.message : null;
   return typeof m === 'string' && m ? m : fallback;

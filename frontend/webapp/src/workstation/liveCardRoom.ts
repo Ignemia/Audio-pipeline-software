@@ -7,6 +7,7 @@ const BODY = '#popup-node-body';
 const PANELS = '[role=tabpanel]';
 const LIVE_PANEL = '#subtab-panel-live';
 
+/** The number of a CSS length; zero when there is none. */
 const parsePx = (value: string): number => Number.parseFloat(value) || 0;
 
 /** Height of a tab panel, also of one that is hidden at the moment. */

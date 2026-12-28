@@ -1,8 +1,12 @@
 // Server-side output routing (Task 21-002A): master destination, server monitor, virtual inputs.
+/** Who said that a device is a virtual input: the app's detection or the user. */
 export type VirtualSource = 'auto' | 'user';
+/** Where the monitor plays: in this page, or on a device of the app. */
 export type MonitorTarget = 'browser' | 'hardware';
+/** State of a stream into a device. */
 export type SinkState = 'none' | 'streaming' | 'missing' | 'error';
 
+/** An audio device of the computer the app runs on. */
 export interface ServerAudioDevice {
   index: number;
   name: string;
@@ -10,6 +14,7 @@ export interface ServerAudioDevice {
   virtual_source?: VirtualSource | null;
 }
 
+/** What the app reports about one of its output streams. */
 export interface SinkStatus {
   device: string;
   device_index: number;
@@ -24,6 +29,7 @@ export interface SinkStatus {
   retryable: boolean;
 }
 
+/** The parts of the output routing that a change can send. */
 export interface OutputRoutingPayload {
   master_output_device?: string;
   monitor_output_target?: MonitorTarget;

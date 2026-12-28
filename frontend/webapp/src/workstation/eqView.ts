@@ -9,6 +9,7 @@ const HALF_HEIGHT_USED = 0.42;
 export const PLOT_SPAN_DB = EQ_MAX_DB / HALF_HEIGHT_USED;
 export const PLOT_MARGIN = 12;
 
+/** The drawn and the actual curve of the equalizer, as the app answers. */
 export interface EqResponse {
   freqs: number[];
   target: number[];

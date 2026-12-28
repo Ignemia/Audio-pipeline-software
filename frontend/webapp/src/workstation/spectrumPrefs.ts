@@ -6,6 +6,7 @@ export const VIEW_AB_KEY = 'ra.eqSpectrum.viewAb';
 const OFF = 'off';
 const ON = 'on';
 
+/** Where a choice is kept; the browser's storage or a test's. */
 export type ChoiceStorage = Pick<Storage, 'getItem' | 'setItem'>;
 
 /** The storage of this browser; reading it may throw when it is blocked. */

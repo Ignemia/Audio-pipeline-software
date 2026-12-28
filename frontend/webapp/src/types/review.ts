@@ -1,4 +1,5 @@
 // GET /api/recordings take payload, as shown on the Compare page.
+/** One node as a take saved it. */
 export interface SnapshotNodeInfo {
   enabled?: boolean;
   params?: Record<string, unknown>;
@@ -7,6 +8,7 @@ export interface SnapshotNodeInfo {
 /** One of the two recorded tracks: the raw microphone or what came out of the filters. */
 export type ReviewTrack = 'raw' | 'proc';
 
+/** One recorded take. */
 export interface RecordingTake {
   recording_id: string;
   created_iso?: string;

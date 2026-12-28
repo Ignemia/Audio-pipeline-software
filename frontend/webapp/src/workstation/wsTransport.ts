@@ -13,17 +13,21 @@ import { bridge, globalState, reviewHref } from './wsState';
 export const player = new BrowserAudioMonitorPlayer();
 let recTimerId: number | null = null;
 
+/** Take over whether the monitor player plays. */
 export function syncPlayerFlag(): void {
   bridge.playerPlaying = player.isPlaying();
 }
 
 /** Lets another sound of the app play alone: the echo test, or a take in Compare. */
 const monitorHost: PausableMonitor = {
+  /** True while the monitor plays in this page. */
   isMonitorPlaying: () => bridge.monitorEnabled && player.isPlaying(),
+  /** Let the monitor wait. */
   pauseMonitor: async () => {
     await player.stop();
     syncPlayerFlag();
   },
+  /** Let the monitor play again if it still should. */
   resumeMonitorIfAllowed: async () => {
     if (bridge.monitorEnabled && !isServerMonitor() && !player.isPlaying()) {
       await player.start('/api/audio/monitor/stream', (reason) => handleMonitorStreamEnded(reason));
@@ -37,6 +41,7 @@ export const shareSpeakers = createSpeakerShare(monitorHost);
 
 export const burstPlayer = new AecEchoTestBurstPlayer({
   ...monitorHost,
+  /** Show whether the echo test plays. */
   onBurstStateChange: (playing) => {
     bridge.burstPlaying = playing;
   },
@@ -53,6 +58,7 @@ export const monitorButton = computed(() => {
 export const recordLabel = computed(() => (bridge.isRecording ? bridge.recLabel || 'Stop 0:00' : 'Rec A/B'));
 export const popupRecordLabel = computed(() => (bridge.isRecording ? bridge.recLabel || 'Stop 0:00' : 'Rec Solo A/B'));
 
+/** The stream ended on its own: say why. */
 export function handleMonitorStreamEnded(reason: string): boolean {
   if (!bridge.isRecording) {
     bridge.monitorEnabled = false;
@@ -62,6 +68,7 @@ export function handleMonitorStreamEnded(reason: string): boolean {
   return true;
 }
 
+/** Switch live monitoring on or off. */
 export async function toggleMonitor(): Promise<boolean> {
   if (!bridge.online) {
     showToast(APP_NOT_RUNNING_TOAST.replace('{action}', 'listen live'), 'error');
@@ -105,8 +112,10 @@ export async function toggleMonitor(): Promise<boolean> {
   }
 }
 
+/** Count the recording time on the button. */
 function startRecTimer(): void {
   stopRecTimer();
+  /** Write the time recorded so far. */
   const tick = (): void => {
     const sec = Math.floor((Date.now() - bridge.recStartEpochMs) / 1000);
     const mins = Math.floor(sec / 60);
@@ -116,12 +125,14 @@ function startRecTimer(): void {
   recTimerId = window.setInterval(tick, 250);
 }
 
+/** Stop counting. */
 function stopRecTimer(): void {
   if (recTimerId) window.clearInterval(recTimerId);
   recTimerId = null;
   bridge.recLabel = '';
 }
 
+/** Start or stop an A/B recording. */
 export async function toggleRecord(): Promise<boolean> {
   if (!bridge.online) {
     showToast(APP_NOT_RUNNING_TOAST.replace('{action}', 'record'), 'error');

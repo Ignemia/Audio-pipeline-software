@@ -13,10 +13,12 @@ import { burstPlayer, player } from './wsTransport';
 
 let inputPopupPriorBuffer: string | null = null;
 
+/** Close the help box. */
 export function closeHelp(): void {
   ui.help = null;
 }
 
+/** Open the help of a setting beside its button. */
 export function showHelp(ev: MouseEvent, key: string): void {
   ev.stopPropagation();
   closeHelp();
@@ -26,10 +28,12 @@ export function showHelp(ev: MouseEvent, key: string): void {
   ui.help = { key, anchor: { left, top, bottom } };
 }
 
+/** Draw the dialog's body again. */
 function rerender(): void {
   popup.renderKey += 1;
 }
 
+/** Switch the dialog between Basic and Advanced. */
 export function setNodeConfigMode(mode: ConfigMode): void {
   closeHelp();
   popup.configMode = mode;
@@ -40,6 +44,7 @@ export function setNodeConfigMode(mode: ConfigMode): void {
   }
 }
 
+/** Set the echo canceller's values from its Basic strength. */
 export function applyAecBasicMacros(s: NodeBaseState): boolean {
   const pct = Math.max(0, Math.min(100, Number(s.aecStrength ?? AecMacroUiConstants.DEFAULT_STRENGTH_PCT)));
   s.aecStrength = pct;
@@ -56,6 +61,7 @@ export function applyAecBasicMacros(s: NodeBaseState): boolean {
   return true;
 }
 
+/** Take the strength of the slider. */
 export function handleAecStrengthInput(rawVal: string): void {
   const s = popup.tempState;
   if (!s) return;
@@ -63,6 +69,7 @@ export function handleAecStrengthInput(rawVal: string): void {
   if (popup.configMode !== 'adv') applyAecBasicMacros(s);
 }
 
+/** The switches of one dialog that still wait for an answer. */
 interface ToggleQueue {
   tail: Promise<void>;
   open: number;
@@ -83,9 +90,11 @@ function stateForToggle(s: NodeBaseState, key: string, value: unknown, queue: To
   return body;
 }
 
-// Every PUT sends the whole popup state, so a value the backend rejected must not stay in it:
-// it would make every later edit and Apply fail too. Toggles are therefore sent one at a time,
-// and a rejection undoes only its own toggle (KD-038, KD-048).
+/**
+ * Every PUT sends the whole popup state, so a value the backend rejected must not stay in it: it
+ * would make every later edit and Apply fail too. Toggles are therefore sent one at a time, and a
+ * rejection undoes only its own toggle (KD-038, KD-048).
+ */
 async function sendToggle(type: NodeId, s: NodeBaseState, key: string, value: unknown, queue: ToggleQueue): Promise<void> {
   const ok = queue.cancelled || (await syncNodeParams(type, stateForToggle(s, key, value, queue), true));
   const left = (queue.waiting.get(key) ?? 1) - 1;
@@ -107,6 +116,7 @@ async function sendToggle(type: NodeId, s: NodeBaseState, key: string, value: un
   if (queue.open === 0) scheduleNodePreview(type, s);
 }
 
+/** Set a switch and send it after those before it. */
 function queueToggle(type: NodeId, s: NodeBaseState, key: string, value: unknown): void {
   const queue = toggleQueues.get(s) ?? {
     tail: Promise.resolve(),
@@ -131,6 +141,7 @@ function whenTogglesSettled(s: NodeBaseState | null, action: () => void): void {
   else void queue.tail.then(() => whenTogglesSettled(s, action));
 }
 
+/** A choice made in the dialog. */
 export function applyPopupToggle(key: string, value: unknown): boolean {
   const s = popup.tempState;
   if (!s) return false;
@@ -147,6 +158,7 @@ export function applyPopupToggle(key: string, value: unknown): boolean {
   return true;
 }
 
+/** Fill the dialog with a preset of the node. */
 export function applyNodePreset(presetKey: string): void {
   const type = popup.nodeType;
   const s = popup.tempState;
@@ -159,16 +171,19 @@ export function applyNodePreset(presetKey: string): void {
   scheduleNodePreview(type, s);
 }
 
+/** A value changed by hand: no preset is chosen any more. */
 export function clearPresetSelection(): void {
   if (popup.tempState) popup.tempState._activePreset = null;
 }
 
+/** Fill the compressor's Basic values that are not set yet. */
 export function deriveCompSimpleFromDsp(s: NodeBaseState): void {
   if (s.whisperBoost === undefined) s.whisperBoost = CompressorUiConstants.DEFAULT_WHISPER_BOOST_DB;
   if (s.yellTame === undefined) s.yellTame = CompressorMacroUiMapper.yellTameFromRatio(Number(s.ratio ?? CompressorUiConstants.DEFAULT_RATIO));
   if (s.targetVol === undefined) s.targetVol = CompressorUiConstants.DEFAULT_TARGET_VOL_DB;
 }
 
+/** Set the compressor's values from the Basic ones. */
 function applyCompSimpleMacros(s: NodeBaseState): void {
   const resolved = CompressorMacroUiMapper.resolveBasic(
     Number(s.whisperBoost ?? CompressorUiConstants.DEFAULT_WHISPER_BOOST_DB),
@@ -183,6 +198,7 @@ function applyCompSimpleMacros(s: NodeBaseState): void {
   s.makeup = resolved.makeup;
 }
 
+/** Take one Basic value of the compressor. */
 export function handleCompMacro(key: 'whisperBoost' | 'yellTame' | 'targetVol', val: string | number): void {
   const s = popup.tempState;
   if (!s) return;
@@ -191,6 +207,7 @@ export function handleCompMacro(key: 'whisperBoost' | 'yellTame' | 'targetVol', 
   clearPresetSelection();
 }
 
+/** Take the limiter's highest level. */
 export function handleLimiterCeiling(val: string | number): boolean {
   const s = popup.tempState;
   if (!s) return false;
@@ -199,6 +216,7 @@ export function handleLimiterCeiling(val: string | number): boolean {
   return true;
 }
 
+/** Choose how fast the limiter reacts. */
 export function setLimiterReaction(mode: string): boolean {
   const s = popup.tempState;
   if (!s) return false;
@@ -210,6 +228,7 @@ export function setLimiterReaction(mode: string): boolean {
   return applyPopupToggle('reactionMode', nextMode);
 }
 
+/** Open the settings of a node. */
 export function openNodePopup(type: NodeId): void {
   if (ui.justDraggedNode) return;
   if (isNodeLocked(type)) {
@@ -233,16 +252,19 @@ export function openNodePopup(type: NodeId): void {
   rerender();
 }
 
+/** Turn the node on or off inside the dialog. */
 export function togglePopupBypass(): void {
   if (!popup.tempState) return;
   popup.tempState.bypassed = !popup.tempState.bypassed;
   scheduleNodePreview(popup.nodeType, popup.tempState);
 }
 
+/** Title of the open dialog. */
 export function popupTitle(): string {
   return popup.nodeType ? `${NODE_CATALOG_META[popup.nodeType].title} Settings` : 'Node Settings';
 }
 
+/** Close the dialog and go back to the general monitor. */
 function closeNodeModal(): void {
   if (burstPlayer.isPlaying()) void burstPlayer.stop();
   ui.selectedNodeId = null;
@@ -303,6 +325,7 @@ export function adoptInputDevice(newMic: string | null): boolean {
   return true;
 }
 
+/** OK in the dialog. */
 export function applyNodePopup(): void {
   closeHelp();
   const s = popup.tempState;
@@ -312,6 +335,7 @@ export function applyNodePopup(): void {
   });
 }
 
+/** Save what the dialog holds and close it. */
 function commitNodePopup(): void {
   const type = popup.nodeType;
   const s = popup.tempState;
@@ -329,6 +353,7 @@ function commitNodePopup(): void {
   closeNodeModal();
 }
 
+/** Cancel: put the values from before back. */
 export function cancelNodePopup(): void {
   closeHelp();
   const type = popup.nodeType;
@@ -359,6 +384,7 @@ export function cancelNodePopup(): void {
   if (type) closeNodeModal();
 }
 
+/** Choose a microphone in the Mic Input dialog. */
 export function handleInputMicChange(micName: string): void {
   if (popup.tempState) popup.tempState.dev = micName;
   globalState.mic = micName;
@@ -367,6 +393,7 @@ export function handleInputMicChange(micName: string): void {
   if (popup.tempState) void syncNodeParams('input', popup.tempState, true);
 }
 
+/** A value of the dialog changed: let the app preview it. */
 export function onPopupBodyMutated(): void {
   if (bridge.online && popup.nodeType && popup.tempState) scheduleNodePreview(popup.nodeType, popup.tempState);
 }

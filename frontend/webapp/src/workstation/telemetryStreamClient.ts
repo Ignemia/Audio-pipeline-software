@@ -5,6 +5,7 @@ export const STREAM_ERROR_LIMIT = 3;
 export const STREAM_RETRY_MS = 10000;
 export const STREAM_EVENT_NAME = 'telemetry';
 
+/** The wrapper of one telemetry packet. */
 export interface TelemetryEnvelope {
   v: number;
   seq: number;
@@ -13,8 +14,10 @@ export interface TelemetryEnvelope {
   rta: unknown;
 }
 
+/** Takes one telemetry packet. */
 export type TelemetryPacketHandler = (packet: Record<string, unknown>) => void;
 
+/** Receives the live values of the app as an event stream. */
 export class TelemetryStreamClient {
   private source: EventSource | null = null;
   private onPacket: TelemetryPacketHandler | null = null;
@@ -23,12 +26,14 @@ export class TelemetryStreamClient {
   private connected = false;
   private running = false;
   private retryTimerId: number | null = null;
+  /** Close the stream while the page is hidden and open it again after. */
   private readonly onVisibility = (): void => {
     if (!this.running) return;
     if (document.hidden) this.closeSource();
     else if (this.source === null && this.retryTimerId === null) this.open();
   };
 
+  /** Open the stream; false where the browser has no event streams. */
   public start(onPacket: TelemetryPacketHandler, onFallback: () => void): boolean {
     if (typeof EventSource === 'undefined') return false;
     this.stop();
@@ -41,6 +46,7 @@ export class TelemetryStreamClient {
     return true;
   }
 
+  /** Close the stream for good. */
   public stop(): boolean {
     this.running = false;
     document.removeEventListener('visibilitychange', this.onVisibility);
@@ -49,10 +55,12 @@ export class TelemetryStreamClient {
     return true;
   }
 
+  /** True while packets can arrive. */
   public isConnected(): boolean {
     return this.connected;
   }
 
+  /** Read one message; null when it is not a packet. */
   public static parseEnvelope(raw: string): TelemetryEnvelope | null {
     try {
       const env = JSON.parse(raw) as Partial<TelemetryEnvelope>;
@@ -63,6 +71,7 @@ export class TelemetryStreamClient {
     }
   }
 
+  /** Open a new stream and listen to it. */
   private open(): boolean {
     this.closeSource();
     const source = new EventSource(TELEMETRY_STREAM_URL);
@@ -83,6 +92,7 @@ export class TelemetryStreamClient {
     return true;
   }
 
+  /** Give the stream up for now, tell the caller and try again later. */
   private fallBack(): boolean {
     this.closeSource();
     this.errors = 0;
@@ -95,6 +105,7 @@ export class TelemetryStreamClient {
     return true;
   }
 
+  /** Close the open stream. */
   private closeSource(): boolean {
     if (this.source !== null) {
       this.source.close();
@@ -104,6 +115,7 @@ export class TelemetryStreamClient {
     return true;
   }
 
+  /** Drop the waiting retry. */
   private clearRetry(): boolean {
     if (this.retryTimerId !== null) window.clearTimeout(this.retryTimerId);
     this.retryTimerId = null;

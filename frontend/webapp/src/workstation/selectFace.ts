@@ -44,6 +44,7 @@ export function noteListShape(select: HTMLSelectElement): boolean {
 
 /** `v-select-face` on a `<select>`. Browsers that draw their own list keep their own face too. */
 export const selectFace: Directive<HTMLSelectElement> = {
+  /** Give the list a face that shows its choice. */
   mounted(select) {
     if (!CSS.supports('appearance', 'base-select')) return;
     const face = document.createElement('button');
@@ -55,6 +56,7 @@ export const selectFace: Directive<HTMLSelectElement> = {
     select.addEventListener('keydown', () => noteListShape(select));
     showChoice(select);
   },
+  /** Show the choice again after the list changed. */
   updated(select) {
     showChoice(select);
   },

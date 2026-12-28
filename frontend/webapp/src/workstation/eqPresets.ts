@@ -7,8 +7,10 @@ import { DEFAULT_CURVE_TYPE, isEqCurveType, type EqCurveType } from '../constant
 import type { NodeBaseState } from '../types/pipeline.ts';
 import { bandFrequencies, type EqBandLists } from './eqMath.ts';
 
+/** The bands of a preset with the shape of its curve. */
 export interface EqPresetCurve extends EqBandLists { curveType: EqCurveType }
 
+/** A preset that comes with the app. */
 export interface EqBuiltinPreset {
   id: string;
   title: string;
@@ -17,10 +19,13 @@ export interface EqBuiltinPreset {
   curves: Partial<Record<VoicePitch, number[]>>;
 }
 
+/** A preset the user saved. */
 export interface EqOwnPreset { id: string; title: string; hidden: boolean; curve: EqPresetCurve }
 
+/** All presets for the band frequencies in use. */
 export interface EqPresetLibrary { frequencies: number[]; presets: EqBuiltinPreset[]; own: EqOwnPreset[] }
 
+/** A preset picked from the list, as its parts. */
 export interface PresetKey { own: boolean; id: string; pitch: VoicePitch | null }
 
 /** What the bar shows about the active preset. */
@@ -34,10 +39,13 @@ export interface ActivePreset {
   pitch: VoicePitch | null;
 }
 
+/** One entry of the preset list. */
 export interface PresetOptionItem { value: string; title: string }
 
+/** The preset list: built-in ones and the user's own. */
 export interface PresetOptions { builtins: PresetOptionItem[]; own: PresetOptionItem[] }
 
+/** An own preset the user hid. */
 export interface HiddenPreset { id: string; title: string }
 
 /** True for a known pitch name. */
@@ -208,6 +216,7 @@ export function settleActivePreset(state: NodeBaseState, library: EqPresetLibrar
   return true;
 }
 
+/** The equalizer and the library a preset action works on. */
 export interface GuardedPreset { state: NodeBaseState; library: EqPresetLibrary }
 
 /**

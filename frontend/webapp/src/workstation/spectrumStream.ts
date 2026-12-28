@@ -14,6 +14,7 @@ export const SPECTRUM_FALL_STEP_MS = Math.round(1000 / SPECTRUM_RATE_HZ);
 export const SPECTRUM_FALL_STEP_DB = SPECTRUM_FALL_DB_PER_S / SPECTRUM_RATE_HZ;
 const SOURCE_CLOSED = 2; // EventSource.CLOSED: the browser will not retry by itself
 
+/** One measurement of the spectrum. */
 export interface SpectrumFrame {
   seq: number;
   active: boolean;
@@ -22,6 +23,7 @@ export interface SpectrumFrame {
   after: number[];
 }
 
+/** What has to hold for the spectrum to be streamed. */
 export interface SpectrumConditions {
   eqPopupOpen: boolean;
   showSpectrum: boolean;
@@ -29,6 +31,7 @@ export interface SpectrumConditions {
   hidden: boolean;
 }
 
+/** The part of an event stream that is used here. */
 export interface SpectrumSource {
   readonly readyState: number;
   onopen: ((ev: Event) => unknown) | null;
@@ -37,6 +40,7 @@ export interface SpectrumSource {
   close(): void;
 }
 
+/** Stream and timers, given from outside. */
 export interface SpectrumStreamDeps {
   openSource(url: string): SpectrumSource | null;
   setTimer(run: () => void, delayMs: number): number;
@@ -165,7 +169,7 @@ export class SpectrumStream {
     return true;
   }
 
-  // Without messages the picture falls to nothing instead of freezing (RTA-R10).
+  /** Without messages the picture falls to nothing instead of freezing (RTA-R10). */
   private armStale(delayMs: number): void {
     if (this.staleTimer !== null) this.deps.clearTimer(this.staleTimer);
     this.staleTimer = this.deps.setTimer(() => {

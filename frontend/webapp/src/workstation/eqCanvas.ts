@@ -5,8 +5,11 @@ import { formatHz } from './eqMath';
 import { EQ_THEME, PLOT_POINT_FONT, PLOT_SMALL_FONT, PLOT_SMALL_TEXT_PX } from './eqTheme';
 import { dbToY, gainLabelY, handleEnd, slopeAt, xOfHz, type EqResponse } from './eqView';
 
+/** Place of one band on the plot. */
 export interface EqPoint { x: number; y: number; index: number }
+/** Place of a slope handle beside its band. */
 export interface EqHandle extends EqPoint { side: number }
+/** What the equalizer plot is drawn from. */
 export interface EqDrawInput {
   gains: number[];
   frequencies: number[];
@@ -17,6 +20,7 @@ export interface EqDrawInput {
   hovered: number;
   dragged: number;
 }
+/** Where the points and handles were drawn, for dragging them. */
 export interface EqDrawResult { points: EqPoint[]; handles: EqHandle[] }
 
 const GRID_STEP_DB = 6;

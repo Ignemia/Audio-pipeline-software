@@ -1,6 +1,7 @@
 // Pure gain rules of the equalizer popup (DSP_SPECIFICATION 8.1 and 8.3).
 import { EQ_MAX_DB } from '../constants/eqLimits.ts';
 
+/** A mark for a band at the bottom of the plot. */
 export type GainTag = 'HP' | 'LP' | 'CUT';
 
 const STEPS_PER_DB = 10;

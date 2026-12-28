@@ -7,8 +7,11 @@ import { isWithoutAudio, SpectrumStream, wantsSpectrumStream } from './spectrumS
 import { bridge, popup } from './wsState';
 
 export const spectrumStream = new SpectrumStream({
+  /** Open the event stream; null where the browser has none. */
   openSource: (url) => (typeof EventSource === 'undefined' ? null : new EventSource(url)),
+  /** Run once after the delay. */
   setTimer: (run, delayMs) => window.setTimeout(run, delayMs),
+  /** Drop a waiting run. */
   clearTimer: (id) => window.clearTimeout(id),
 });
 
