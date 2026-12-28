@@ -1,5 +1,6 @@
 """Streams synchronized mono 16-bit PCM WAV pairs strictly on the background writer thread."""
 
+import contextlib
 import wave
 from pathlib import Path
 
@@ -33,21 +34,24 @@ class WavTrackWriter:
         try:
             raw_path.parent.mkdir(parents=True, exist_ok=True)
             raw_w = wave.open(str(raw_path), "wb")  # noqa: SIM115
+            self.__m_raw_wav = raw_w  # held at once, so that a later failure can close it
             raw_w.setnchannels(RecorderConstants.WAV_CHANNELS)
             raw_w.setsampwidth(RecorderConstants.WAV_SAMPLE_WIDTH_BYTES)
             raw_w.setframerate(sample_rate)
 
             proc_w = wave.open(str(proc_path), "wb")  # noqa: SIM115
+            self.__m_proc_wav = proc_w
             proc_w.setnchannels(RecorderConstants.WAV_CHANNELS)
             proc_w.setsampwidth(RecorderConstants.WAV_SAMPLE_WIDTH_BYTES)
             proc_w.setframerate(sample_rate)
 
-            self.__m_raw_wav = raw_w
-            self.__m_proc_wav = proc_w
             self.__m_frames_written = 0
             return ServiceResult.s_Ok(True, "WAV pair opened")
         except OSError as exc:
             self.m_close_pair()
+            for half_opened in (raw_path, proc_path):
+                with contextlib.suppress(OSError):
+                    half_opened.unlink(missing_ok=True)
             return ServiceResult.s_Err(
                 f"Failed to open WAV files: {exc}", code=StatusCode.ERROR, data=False
             )

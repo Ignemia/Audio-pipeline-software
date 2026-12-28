@@ -6,6 +6,7 @@ import wave
 from pathlib import Path
 
 import numpy as np
+import pytest
 
 from src.audio import (
     DualTrackRecorderService,
@@ -13,6 +14,7 @@ from src.audio import (
     RecordingManifestKeys,
     TrackKind,
 )
+from src.audio.wav_track_writer import WavTrackWriter
 from src.dsp_graph import AuditionSelection
 
 
@@ -120,6 +122,31 @@ class TestDualTrackRecorderService:
             assert payload[RecordingManifestKeys.SAMPLE_RATE] == 48000
             assert payload[RecordingManifestKeys.RAW_PEAK_DBFS] == -120.0
             assert payload[RecordingManifestKeys.RAW_RMS_DBFS] == -20.0
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_second_track_that_cannot_open_leaves_no_file_behind(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """A half-opened pair is closed and removed, so no empty take stays on disk."""
+        try:
+            raw_path = tmp_path / "take_raw.wav"
+            proc_path = tmp_path / "take_processed.wav"
+            real_open = wave.open
+
+            def open_only_the_raw_track(path: str, mode: str) -> object:
+                """Refuse the processed file, as a full disk would."""
+                if path == str(proc_path):
+                    raise OSError("disk full")
+                return real_open(path, mode)
+
+            monkeypatch.setattr(wave, "open", open_only_the_raw_track)
+            writer = WavTrackWriter()
+            opened = writer.m_open_pair(raw_path=raw_path, proc_path=proc_path, sample_rate=48000)
+            assert opened.m_is_err()
+            assert not raw_path.exists()
         except Exception:
             raise
         finally:
