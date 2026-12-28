@@ -124,8 +124,7 @@ class PythonAstScanner:
         try:
             rel = py_path.relative_to(self.__m_repo_root).as_posix()
             mod_name = self.__m_module_name_from_rel(rel)
-            depth = 3 if mod_name.startswith("src.dsp_nodes.") else 2
-            top_mod = "main" if mod_name == "main" else ".".join(mod_name.split(".")[:depth])
+            top_mod = self.__m_top_module(mod_name)
 
             tree = ast.parse(py_path.read_text(encoding="utf-8"), filename=rel)
             imported_syms, imported_mods = self.__m_collect_imports(tree)
@@ -196,6 +195,16 @@ class PythonAstScanner:
         finally:
             pass
 
+    def __m_top_module(self, dotted_name: str) -> str:
+        """Return the module of the deck that a dotted name belongs to (one per DSP node)."""
+        try:
+            depth = 3 if dotted_name.startswith("src.dsp_nodes.") else 2
+            return ".".join(dotted_name.split(".")[:depth])
+        except Exception:
+            return dotted_name
+        finally:
+            pass
+
     def __m_collect_imports(self, tree: ast.Module) -> tuple[list[str], set[str]]:
         """Extract imported symbol names and top-level src/tools module targets."""
         symbols: list[str] = []
@@ -204,14 +213,13 @@ class PythonAstScanner:
             for node in ast.walk(tree):
                 if isinstance(node, ast.ImportFrom) and node.module:
                     if node.module.startswith(("src", "tools", "main")):
-                        depth = 3 if node.module.startswith("src.dsp_nodes.") else 2
-                        mods.add(".".join(node.module.split(".")[:depth]))
+                        mods.add(self.__m_top_module(node.module))
                     for alias in node.names:
                         symbols.append(alias.name)
                 elif isinstance(node, ast.Import):
                     for alias in node.names:
                         if alias.name.startswith(("src", "tools", "main")):
-                            mods.add(".".join(alias.name.split(".")[:2]))
+                            mods.add(self.__m_top_module(alias.name))
             return symbols, mods
         except Exception:
             return [], set()

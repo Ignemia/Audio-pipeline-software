@@ -34,3 +34,17 @@ class TestPythonAstScanner:
             raise
         finally:
             pass
+
+    def test_a_plain_import_of_a_node_counts_for_that_node(self, tmp_path: Path) -> None:
+        """'import src.dsp_nodes.eq' is an input of the eq module, not of all nodes."""
+        try:
+            (tmp_path / "src").mkdir()
+            source = "import src.dsp_nodes.eq\n\n\nclass Meter:\n    pass\n"
+            (tmp_path / "src" / "meter.py").write_text(source, encoding="utf-8")
+            bundle = PythonAstScanner(tmp_path).m_scan()["modules_bundle"]
+            assert isinstance(bundle, dict)
+            assert bundle["modules"][0]["inputs"] == ["src.dsp_nodes.eq"]
+        except Exception:
+            raise
+        finally:
+            pass
