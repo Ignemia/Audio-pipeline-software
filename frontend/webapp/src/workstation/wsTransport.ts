@@ -3,7 +3,7 @@ import { computed } from 'vue';
 import { AecEchoTestBurstPlayer } from '../audio/AecEchoBurstPlayer';
 import { BrowserAudioMonitorPlayer } from '../audio/MonitorRingWorklet';
 import { compareHash } from '../constants/appTabs';
-import { TOAST_RECORDING_LINK_MS } from '../constants/toastConstants';
+import { APP_NOT_RUNNING_TOAST, TOAST_RECORDING_LINK_MS } from '../constants/toastConstants';
 import { createSpeakerShare, type PausableMonitor } from './speakerShare';
 import { refreshRecordingCount, showToast } from './wsBridge';
 import { isServerMonitor, monitorTargetLabel } from './wsOutputRouting';
@@ -69,7 +69,7 @@ export function handleMonitorStreamEnded(reason: string): boolean {
 
 export async function toggleMonitor(): Promise<boolean> {
   if (!bridge.online) {
-    showToast('Start the Python backend (python main.py -w 8765 -hl) for live browser monitoring.', 'error');
+    showToast(APP_NOT_RUNNING_TOAST.replace('{action}', 'listen live'), 'error');
     return false;
   }
   const server = isServerMonitor();
@@ -129,7 +129,7 @@ function stopRecTimer(): void {
 
 export async function toggleRecord(): Promise<boolean> {
   if (!bridge.online) {
-    showToast('Start the Python backend to capture synchronized Raw + Filter WAV takes.', 'error');
+    showToast(APP_NOT_RUNNING_TOAST.replace('{action}', 'record'), 'error');
     return false;
   }
   if (!bridge.isRecording) {

@@ -98,6 +98,6 @@ test('a room calibration that cannot run says so', async () => {
   assert.equal(ui.toast.message, 'Room calibration request failed.');
   bridge.online = false;
   assert.equal(await calibrateGateRoomFloor(), false);
-  assert.match(ui.toast.message, /requires the live DSP backend/);
+  assert.match(ui.toast.message, /^The app is not running\. Start it to calibrate the room\.$/);
   assert.equal(bridge.calibrating, false);
 });

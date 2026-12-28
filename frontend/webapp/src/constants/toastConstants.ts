@@ -8,4 +8,6 @@ export const TOAST_MIC_LOST_MS = 8000; // the microphone stopped: the user has t
 export const TOAST_RECORDING_LINK_MS = 6500; // long enough to press the link to the new recording
 
 export const NO_ANSWER_TOAST = 'The app does not answer. Your change was not saved.'; // the request of a save failed
+// An action that needs the app while it is not there; {action} names it.
+export const APP_NOT_RUNNING_TOAST = 'The app is not running. Start it to {action}.';
 export const NO_ANSWER_PREVIEW_TOAST = 'The app does not answer.'; // the request of a preview failed: nothing was to be saved

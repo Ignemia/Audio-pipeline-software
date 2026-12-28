@@ -78,13 +78,13 @@ test('a refused import shows the reason of the server', async () => {
   assert.deepEqual(toast(), ['Import refused: Failed to fetch', 'error']);
 });
 
-test('without the server, export and import say how to start it', async () => {
+test('without the server, export and import say that it is not running', async () => {
   bridge.online = false;
   const asked = serverAnswers({ success: true });
   for (const act of [exportSettings, () => importSettingsFile(chosen('{}'))]) {
     ui.toast.message = '';
     assert.equal(await act(), false);
-    assert.match(ui.toast.message, /Start the Python backend/);
+    assert.match(ui.toast.message, /^The app is not running\. Start it to export or import settings\.$/);
   }
   assert.deepEqual(asked, []);
 });

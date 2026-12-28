@@ -1,5 +1,5 @@
 // First-start question "What do you mostly do?": the choices, the saved answer and applying one.
-import { TOAST_LONG_MS, TOAST_NORMAL_MS } from '../constants/toastConstants';
+import { APP_NOT_RUNNING_TOAST, TOAST_LONG_MS, TOAST_NORMAL_MS } from '../constants/toastConstants';
 import { reactive } from 'vue';
 import { fetchDenoiseStatus } from './denoiseApi';
 import { refillSettings } from './settingsSession';
@@ -42,7 +42,7 @@ async function loadProfiles(): Promise<boolean> {
 /** Show the question, or a message when the app does not answer. */
 export async function openProfiles(): Promise<boolean> {
   if (!(await loadProfiles())) {
-    showToast('The app is not running. Start it to choose a profile.', 'error');
+    showToast(APP_NOT_RUNNING_TOAST.replace('{action}', 'choose a profile'), 'error');
     return false;
   }
   profileStore.open = true;

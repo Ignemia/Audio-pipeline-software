@@ -3,7 +3,7 @@
 import { ref } from 'vue';
 import { GateUiConstants } from '../constants/dspUiConstants';
 import { DEFAULT_SPEAKER_ID } from '../constants/pipelineDefaults';
-import { NO_ANSWER_PREVIEW_TOAST, NO_ANSWER_TOAST, TOAST_BRIEF_MS, TOAST_LONG_MS } from '../constants/toastConstants';
+import { APP_NOT_RUNNING_TOAST, NO_ANSWER_PREVIEW_TOAST, NO_ANSWER_TOAST, TOAST_BRIEF_MS, TOAST_LONG_MS } from '../constants/toastConstants';
 import type { GraphEdge, NodeBaseState, NodeId } from '../types/pipeline';
 import { createThrottle } from './eqThrottle';
 import { parseResponse, type EqResponse } from './eqView';
@@ -209,7 +209,7 @@ export async function syncFullSettingsSnapshot(): Promise<boolean> {
 
 export async function resetAllSettings(): Promise<boolean> {
   if (!bridge.online) {
-    showToast('Start the Python backend to reset persisted settings.', 'error');
+    showToast(APP_NOT_RUNNING_TOAST.replace('{action}', 'reset the settings'), 'error');
     return false;
   }
   try {
@@ -374,7 +374,7 @@ export async function syncLoopbackDevice(deviceId: string, enabled = true): Prom
 
 export async function calibrateGateRoomFloor(): Promise<boolean> {
   if (!bridge.online) {
-    showToast('Room calibration requires the live DSP backend.', 'error');
+    showToast(APP_NOT_RUNNING_TOAST.replace('{action}', 'calibrate the room'), 'error');
     return false;
   }
   bridge.calibrating = true;

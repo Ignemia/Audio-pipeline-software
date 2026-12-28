@@ -1,6 +1,6 @@
 // Settings export and import, with the import report as a view model for
 // ImportReportModal.vue.
-import { TOAST_BRIEF_MS, TOAST_LONG_MS, TOAST_NORMAL_MS } from '../constants/toastConstants';
+import { APP_NOT_RUNNING_TOAST, TOAST_BRIEF_MS, TOAST_LONG_MS, TOAST_NORMAL_MS } from '../constants/toastConstants';
 import { applyHydratedSettings, showToast } from './wsBridge';
 import { apiCall, dataOf, isSuccess, messageOf } from './wsHttp';
 import { refillSettings } from './settingsSession';
@@ -17,7 +17,7 @@ export class SettingsTransferConstants {
   static MIME_JSON = 'application/json';
   static FALLBACK_FILENAME = 'simplyvoice-settings.json';
   static DOWNLOAD_REVOCATION_MS = 1000;
-  static OFFLINE_HINT = 'Start the Python backend (python main.py) to export or import settings files.';
+  static OFFLINE_HINT = APP_NOT_RUNNING_TOAST.replace('{action}', 'export or import settings');
   static EXPORT_HINT = 'Saves the audio setup (global settings, node parameters, wiring, layout) as a JSON file';
   static ACTION_ORDER = ['applied', 'clamped', 'rejected', 'skipped'];
   static ACTION_LABELS: Record<string, string> = { applied: 'Applied', clamped: 'Clamped', rejected: 'Rejected', skipped: 'Skipped' };
