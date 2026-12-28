@@ -10,6 +10,11 @@ class ICalibratable(ABC):
     """A node supporting non-blocking room/environment calibration."""
 
     @abstractmethod
+    def m_get_default_calibration_ms(self) -> float:
+        """Return how long a calibration measures when the caller names no length."""
+        ...
+
+    @abstractmethod
     def m_start_calibration(self, duration_ms: float) -> ServiceResult[bool]:
         """Validate duration_ms and begin non-blocking calibration."""
         ...

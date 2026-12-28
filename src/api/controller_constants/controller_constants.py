@@ -31,4 +31,5 @@ class ControllerConstants:
     MSG_GRAPH_CYCLE_IN_SETTINGS: str = "Settings graph contains a feedback cycle"
     MSG_INVALID_NODE_PARAM_IN_SETTINGS: str = "Invalid parameter value for node"
     MSG_SELF_LOOP_IN_SETTINGS: str = "Settings graph cannot contain self-loop edges"
+    MSG_CAL_DURATION_NOT_NUMBER: str = "Room calibration duration_ms must be a number"
     MSG_GATE_CAL_NOT_FOUND: str = "Noise Gate node not found or invalid"

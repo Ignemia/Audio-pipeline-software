@@ -38,7 +38,6 @@ from src.dsp_graph import (
     AuditionSelection,
     GraphJsonKeys,
 )
-from src.dsp_nodes.gate import GateConstants
 
 
 class GraphController(BaseApiController):
@@ -454,15 +453,17 @@ class GraphController(BaseApiController):
                     code=StatusCode.INVALID_PARAMETER,
                 )
 
+            calibratable: ICalibratable = node
             duration = JsonNumber.s_Float(
-                payload.get(ApiResponseKeys.DURATION_MS, GateConstants.CAL_DEFAULT_MS)
+                payload.get(
+                    ApiResponseKeys.DURATION_MS, calibratable.m_get_default_calibration_ms()
+                )
             )
             if duration is None:
                 return ServiceResult.s_Err(
-                    GateConstants.MSG_INVALID_CAL_DURATION,
+                    ControllerConstants.MSG_CAL_DURATION_NOT_NUMBER,
                     code=StatusCode.INVALID_PARAMETER,
                 )
-            calibratable: ICalibratable = node
             start_res = self.__m_executor.m_execute(
                 lambda: calibratable.m_start_calibration(duration_ms=duration)
             )

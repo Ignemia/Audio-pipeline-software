@@ -18,12 +18,10 @@ from src.audio import (
     RecordingManifestKeys,
     TrackKind,
 )
-from src.common import JsonNumber
 from src.config import SettingsJsonKeys
 from src.diagnostics import RuntimeEventCategory
-from src.dsp_core import NodeIds, ServiceResult, StatusCode, TelemetryKeys
+from src.dsp_core import IEchoReductionSource, NodeIds, ServiceResult, StatusCode
 from src.dsp_graph import AudioPipelineService, GraphConstants
-from src.dsp_nodes.aec import AecTelemetryKeys
 from src.dsp_nodes.io_common import IoNodeParamKeys
 
 
@@ -197,10 +195,12 @@ class RecordingController(BaseApiController):
             loopback_name = ""
             aec_res = self.__m_pipeline.m_get_graph().m_get_node(NodeIds.AEC)
             aec_node = aec_res.m_get_data()
-            if aec_res.m_is_ok() and aec_node is not None and aec_node.m_is_enabled():
-                custom = aec_node.m_get_telemetry().m_to_dict().get(TelemetryKeys.CUSTOM_METRICS)
-                if isinstance(custom, dict):
-                    aec_erle = JsonNumber.s_Float(custom.get(AecTelemetryKeys.ERLE_DB))
+            if (
+                aec_res.m_is_ok()
+                and isinstance(aec_node, IEchoReductionSource)
+                and aec_node.m_is_enabled()
+            ):
+                aec_erle = aec_node.m_get_echo_reduction_db()
                 loopback_name = (
                     self.__m_engine.m_get_loopback_service().m_get_active_device_name()
                 )

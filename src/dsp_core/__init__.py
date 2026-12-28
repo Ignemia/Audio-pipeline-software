@@ -29,6 +29,7 @@ from src.dsp_core.i_bypass_transition import IBypassTransition
 from src.dsp_core.i_calibratable import ICalibratable
 from src.dsp_core.i_denoise_status_source import IDenoiseStatusSource
 from src.dsp_core.i_dsp_log_sink import IDspLogSink
+from src.dsp_core.i_echo_reduction_source import IEchoReductionSource
 from src.dsp_core.i_fixed_model_node import IFixedModelNode
 from src.dsp_core.i_gate_state_source import IGateStateSource
 from src.dsp_core.i_latency_reporting_node import ILatencyReportingNode
@@ -70,6 +71,7 @@ __all__ = [
     "NodeRegistry",
     "NodeRegistryConstants",
     "ICalibratable",
+    "IEchoReductionSource",
     "CalibrationResult",
     "ILoopbackConsumer",
     "StatusCode",

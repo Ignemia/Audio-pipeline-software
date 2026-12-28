@@ -232,6 +232,15 @@ class NoiseGateNode(AudioNode, ICalibratable, ILatencyReportingNode):
         finally:
             pass
 
+    def m_get_default_calibration_ms(self) -> float:
+        """Return how long a calibration measures when the caller names no length."""
+        try:
+            return GateConstants.CAL_DEFAULT_MS
+        except Exception:
+            return 0.0
+        finally:
+            pass
+
     def m_start_calibration(
         self,
         duration_ms: float = GateConstants.CAL_DEFAULT_MS,

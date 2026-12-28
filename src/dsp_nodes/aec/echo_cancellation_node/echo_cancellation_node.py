@@ -2,10 +2,12 @@
 
 import numpy as np
 
+from src.common import JsonNumber
 from src.dsp_core import (
     AudioNode,
     BypassAction,
     DspBaseConstants,
+    IEchoReductionSource,
     ILatencyReportingNode,
     ILoopbackConsumer,
     IReferenceAwareNode,
@@ -14,6 +16,7 @@ from src.dsp_core import (
     NodeImplementationStatus,
     ServiceResult,
     StatusCode,
+    TelemetryKeys,
 )
 from src.dsp_math import (
     AudioHopFramer,
@@ -24,6 +27,7 @@ from src.dsp_math import (
 from src.dsp_nodes.aec.aec_constants import AecConstants
 from src.dsp_nodes.aec.aec_parameter_config import AecParameterConfig
 from src.dsp_nodes.aec.aec_scratch_bank import AecScratchBank
+from src.dsp_nodes.aec.aec_telemetry_keys import AecTelemetryKeys
 from src.dsp_nodes.aec.bulk_delay_estimator import BulkDelayEstimator
 from src.dsp_nodes.aec.double_talk_detector import DoubleTalkDetector
 from src.dsp_nodes.aec.echo_cancellation_node.utils import (
@@ -41,7 +45,7 @@ from src.dsp_nodes.aec.spectral_post_filter_service import SpectralPostFilterSer
 
 
 class EchoCancellationNode(
-    AudioNode, IReferenceAwareNode, ILoopbackConsumer, ILatencyReportingNode
+    AudioNode, IReferenceAwareNode, ILoopbackConsumer, ILatencyReportingNode, IEchoReductionSource
 ):
     """Combined Speaker-to-Mic AEC (WASAPI Loopback PBFDAF) and toggleable Room Dereverb node."""
 
@@ -170,6 +174,18 @@ class EchoCancellationNode(
             return self.__m_cfg.m_is_dereverb_effective()
         except Exception:
             return False
+        finally:
+            pass
+
+    def m_get_echo_reduction_db(self) -> float | None:
+        """Return the echo reduction of the last published telemetry, or None."""
+        try:
+            custom = self.m_get_telemetry().m_to_dict().get(TelemetryKeys.CUSTOM_METRICS)
+            if not isinstance(custom, dict):
+                return None
+            return JsonNumber.s_Float(custom.get(AecTelemetryKeys.ERLE_DB))
+        except Exception:
+            return None
         finally:
             pass
 
