@@ -18,7 +18,7 @@ const totalHelp = computed(() => delayHelp(outputRouting.master?.state === 'stre
     <div id="live-telemetry-pill" class="ra-app-status__live">
       <span v-if="isOffline || bridge.isRecording" id="live-backend-dot" class="ra-live-dot" :class="`ra-${bridge.backendDot}`"></span>
       <span id="live-telemetry-text" class="ra-app-status__values">
-        <template v-if="isOffline">{{ bridge.telemetryText }}</template>
+        <template v-if="isOffline">{{ bridge.offlineText }}</template>
         <template v-else>
           <span tabindex="0" :title="outputHelp" :aria-description="outputHelp">Output <b>{{ bridge.outputPeakText }}</b></span>
           <span tabindex="0" :title="filterHelp" :aria-description="filterHelp">Filter time <b class="is-time">{{ bridge.dspTimeText }}</b></span>

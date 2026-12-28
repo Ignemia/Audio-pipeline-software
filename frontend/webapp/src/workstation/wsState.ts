@@ -74,7 +74,7 @@ export const bridge = reactive({
   recCount: 0,
   latestRecordingId: null as string | null,
   backendDot: 'dot-offline',
-  telemetryText: 'Offline',
+  offlineText: 'Offline',
   outputPeakText: '',
   dspTimeText: '',
   voiceDelayText: '', // total delay, unlike dspTimeText

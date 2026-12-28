@@ -58,7 +58,7 @@ export function showToast(message: string, variant = '', durationMs = 3600, link
 
 export function setOfflineBadge(label: string): boolean {
   bridge.backendDot = 'dot-offline';
-  bridge.telemetryText = label;
+  bridge.offlineText = label;
   return true;
 }
 
