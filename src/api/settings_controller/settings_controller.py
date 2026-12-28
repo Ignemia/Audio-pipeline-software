@@ -201,12 +201,8 @@ class SettingsController(BaseApiController):
     ) -> ServiceResult[dict[str, object]]:
         """Validate strictly, replace document, re-hydrate runtime, and persist immediately."""
         try:
-            raw_doc = (
-                payload[ApiResponseKeys.SETTINGS]
-                if ApiResponseKeys.SETTINGS in payload
-                and isinstance(payload[ApiResponseKeys.SETTINGS], dict)
-                else payload
-            )
+            raw_settings = payload.get(ApiResponseKeys.SETTINGS)
+            raw_doc = raw_settings if isinstance(raw_settings, dict) else payload
             if not isinstance(raw_doc, dict):
                 return ServiceResult.s_Err(
                     SettingsSchemaConstants.MSG_INVALID_ROOT,

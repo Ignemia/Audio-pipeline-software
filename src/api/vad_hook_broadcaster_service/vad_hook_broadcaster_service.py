@@ -50,7 +50,6 @@ class VadHookBroadcasterService(BaseSseStreamService):
             self.__m_active: dict[str, bool] = {}
             self.__m_last_seq: dict[str, int] = {}
             self.__m_last_event_s: float = -1.0
-            self.__m_test_seq: int = 0
             self.__m_test_release_s: float = -1.0
         except Exception:
             raise
@@ -208,7 +207,7 @@ class VadHookBroadcasterService(BaseSseStreamService):
         """Broadcast a synthetic PTT test edge; an active edge auto-releases after hold_ms."""
         try:
             with self.__m_lock:
-                self.__m_test_seq = self.__m_last_seq.get(VadHookConstants.TEST_NODE_ID, 0) + 1
+                test_seq = self.__m_last_seq.get(VadHookConstants.TEST_NODE_ID, 0) + 1
                 hold_s = hold_ms / DspBaseConstants.MS_PER_SEC
                 self.__m_test_release_s = (
                     time.monotonic() + hold_s if active and hold_ms > 0 else -1.0
@@ -216,7 +215,7 @@ class VadHookBroadcasterService(BaseSseStreamService):
                 event = VoiceActivityEvent(
                     active=active,
                     probability=1.0 if active else 0.0,
-                    seq=self.__m_test_seq,
+                    seq=test_seq,
                     state=VoiceActivityState.ACTIVE if active else VoiceActivityState.SILENT,
                     reason=VoiceActivityReason.TEST,
                     backend="test",

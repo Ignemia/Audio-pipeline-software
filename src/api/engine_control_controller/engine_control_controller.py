@@ -239,10 +239,8 @@ class EngineControlController(BaseApiController):
                 or SettingsJsonKeys.BUFFER_SIZE in payload
             )
             if has_buf:
-                raw_buf = (
-                    payload[SettingsJsonKeys.BUFFER_ALIAS]
-                    if SettingsJsonKeys.BUFFER_ALIAS in payload
-                    else payload[SettingsJsonKeys.BUFFER_SIZE]
+                raw_buf = payload.get(
+                    SettingsJsonKeys.BUFFER_ALIAS, payload.get(SettingsJsonKeys.BUFFER_SIZE)
                 )
                 parsed_buf = NumericClampHelper.s_ParseInt(raw_buf)
                 preset = BufferSizePreset.s_FromInt(parsed_buf) if parsed_buf is not None else None
@@ -270,11 +268,9 @@ class EngineControlController(BaseApiController):
             device_changed = dev_idx != cur.m_get_input_device_index()
             if not has_buf and device_changed and recommended_buf is not None:
                 buffer_preset = recommended_buf
+            raw_monitor = payload.get(ApiResponseKeys.MONITOR_ENABLED)
             mon_enabled = (
-                bool(payload[ApiResponseKeys.MONITOR_ENABLED])
-                if ApiResponseKeys.MONITOR_ENABLED in payload
-                and isinstance(payload[ApiResponseKeys.MONITOR_ENABLED], bool)
-                else cur.m_is_monitor_enabled()
+                raw_monitor if isinstance(raw_monitor, bool) else cur.m_is_monitor_enabled()
             )
 
             new_cfg = cur.m_with(

@@ -338,14 +338,7 @@ class GraphController(BaseApiController):
                 )
 
             node_params_now = node.m_get_all_parameters()
-            param_updates: dict[str, object] = {
-                key_str: node_params_now.get(key_str, val)
-                for key_str, val in filtered_params.items()
-            }
-            for derived_key in node_params_now:
-                if derived_key not in param_updates:
-                    param_updates[derived_key] = node_params_now[derived_key]
-            return ServiceResult.s_Ok(param_updates)
+            return ServiceResult.s_Ok({**filtered_params, **node_params_now})
         except Exception as exc:
             return ServiceResult.s_Err(f"Node update apply failed: {exc}")
         finally:

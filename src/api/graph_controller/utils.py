@@ -99,17 +99,17 @@ def Api_Parse_Node_Update_Inputs(
     """Extract (next_enabled, parsed_mode, filtered_params, raw_params) from node payload."""
     try:
         next_enabled: bool | None = None
-        if SettingsJsonKeys.BYPASSED in payload and isinstance(
-            payload[SettingsJsonKeys.BYPASSED], bool
-        ):
-            next_enabled = not payload[SettingsJsonKeys.BYPASSED]
+        raw_bypassed = payload.get(SettingsJsonKeys.BYPASSED)
+        if isinstance(raw_bypassed, bool):
+            next_enabled = not raw_bypassed
         raw_enabled = payload.get(SettingsJsonKeys.ENABLED)
         if isinstance(raw_enabled, bool):
             next_enabled = raw_enabled
 
         parsed_mode: NodeConfigMode | None = None
-        if SettingsJsonKeys.MODE in payload and isinstance(payload[SettingsJsonKeys.MODE], str):
-            parsed_mode = GlobalSettingsModel.s_TryParseMode(payload[SettingsJsonKeys.MODE])
+        raw_mode = payload.get(SettingsJsonKeys.MODE)
+        if isinstance(raw_mode, str):
+            parsed_mode = GlobalSettingsModel.s_TryParseMode(raw_mode)
             if parsed_mode is None:
                 return ServiceResult.s_Err(
                     SettingsSchemaConstants.MSG_INVALID_APP_MODE,
