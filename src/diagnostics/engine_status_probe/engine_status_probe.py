@@ -1,11 +1,12 @@
 """Runs the watchers every ENGINE_PROBE_INTERVAL_S, so faults of the audio side are logged."""
 
-from collections.abc import Sequence
+import time
+from collections.abc import Callable, Sequence
 
 from src.common import WorkerThread
 from src.diagnostics.diagnostics_constants import DiagnosticsConstants
 from src.diagnostics.dsp_event_drain import DspEventDrain
-from src.diagnostics.enums import RuntimeEventCategory
+from src.diagnostics.enums import RuntimeEventCategory, RuntimeLogSeverity
 from src.diagnostics.i_probe_watcher import IProbeWatcher
 from src.diagnostics.runtime_log import RuntimeLog
 
@@ -27,6 +28,7 @@ class EngineStatusProbe:
         watchers: Sequence[IProbeWatcher],
         interval_s: float = DiagnosticsConstants.ENGINE_PROBE_INTERVAL_S,
         drain: DspEventDrain | None = None,
+        read_clock_s: Callable[[], float] = time.monotonic,
     ) -> None:
         """Bind the watchers; the first poll of each only records (and logs) its baseline."""
         try:
@@ -34,6 +36,9 @@ class EngineStatusProbe:
             self.__m_drain: DspEventDrain | None = drain
             self.__m_interval_s: float = max(0.005, interval_s)
             self.__m_worker: WorkerThread = WorkerThread(self.THREAD_NAME, self.__m_run)
+            self.__m_read_clock_s: Callable[[], float] = read_clock_s
+            # per failing watcher: when it may be reported again, and the failures since then
+            self.__m_failures: dict[IProbeWatcher, tuple[float, int]] = {}
         except Exception:
             raise
         finally:
@@ -44,6 +49,29 @@ class EngineStatusProbe:
         try:
             self.__m_watchers.append(watcher)
             return True
+        except Exception:
+            return False
+        finally:
+            pass
+
+    def __m_report_failure(self, watcher: IProbeWatcher, exc: Exception) -> bool:
+        """Write a watcher's failure, at most once per PROBE_REPEAT_INTERVAL_S while it lasts."""
+        try:
+            now_s = self.__m_read_clock_s()
+            next_s, unreported = self.__m_failures.get(watcher, (0.0, 0))
+            if now_s < next_s:
+                self.__m_failures[watcher] = (next_s, unreported + 1)
+                return False
+            next_s = now_s + DiagnosticsConstants.PROBE_REPEAT_INTERVAL_S
+            self.__m_failures[watcher] = (next_s, 0)
+            return RuntimeLog.s_Write(
+                RuntimeLogSeverity.ERROR,
+                "Engine status probe poll failed",
+                RuntimeEventCategory.PROBE,
+                {"unreported_since_last": unreported},
+                exc,
+                location=DiagnosticsConstants.PROBE_LOCATION,
+            )
         except Exception:
             return False
         finally:
@@ -62,9 +90,7 @@ class EngineStatusProbe:
                 try:
                     logged += watcher.m_poll()
                 except Exception as exc:
-                    RuntimeLog.s_Error(
-                        "Engine status probe poll failed", RuntimeEventCategory.PROBE, exc=exc
-                    )
+                    self.__m_report_failure(watcher, exc)
             return logged
         except Exception as exc:
             RuntimeLog.s_Error(

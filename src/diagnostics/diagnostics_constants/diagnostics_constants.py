@@ -69,4 +69,6 @@ class DiagnosticsConstants:
     TAIL_DEFAULT_LINES: int = 200
     TAIL_MAX_LINES: int = 2000
     ENGINE_PROBE_INTERVAL_S: float = 0.25
+    PROBE_REPEAT_INTERVAL_S: float = 10.0  # an error that goes on is written this often
+    PROBE_LOCATION: str = "engine:0 status-probe"  # its errors are not about the probe's code
     RT_EVENT_MAX_PER_S: int = 10

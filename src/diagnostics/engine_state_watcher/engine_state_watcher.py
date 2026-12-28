@@ -2,9 +2,12 @@
 
 from __future__ import annotations
 
+import time
+from collections.abc import Callable
 from typing import Any
 
-from src.diagnostics.enums import RuntimeEventCategory
+from src.diagnostics.diagnostics_constants import DiagnosticsConstants
+from src.diagnostics.enums import RuntimeEventCategory, RuntimeLogSeverity
 from src.diagnostics.i_engine_status_view import IEngineStatusView
 from src.diagnostics.i_probe_watcher import IProbeWatcher
 from src.diagnostics.runtime_log import RuntimeLog
@@ -13,9 +16,13 @@ from src.diagnostics.runtime_log import RuntimeLog
 class EngineStateWatcher(IProbeWatcher):
     """New DSP errors and a failed status are ERROR; the other changes are INFO."""
 
-    def __init__(self, view: IEngineStatusView) -> None:
+    def __init__(
+        self, view: IEngineStatusView, read_clock_s: Callable[[], float] = time.monotonic
+    ) -> None:
         """Bind the engine view; the first poll records the baseline."""
         try:
+            self.__m_read_clock_s: Callable[[], float] = read_clock_s
+            self.__m_next_error_s: float = 0.0
             self.__m_view: IEngineStatusView = view
             self.__m_baseline: bool = False
             self.__m_status: str = ""
@@ -24,6 +31,37 @@ class EngineStateWatcher(IProbeWatcher):
             self.__m_loopback: bool = False
         except Exception:
             raise
+        finally:
+            pass
+
+    def __m_log_errors(self, errors: int) -> int:
+        """Report DSP errors, at most once per PROBE_REPEAT_INTERVAL_S while they go on.
+
+        ``new`` counts every error since the last entry, so none gets lost.
+        """
+        try:
+            if errors <= self.__m_errors:
+                self.__m_errors = errors  # a restarted engine counts from zero again
+                return 0
+            now_s = self.__m_read_clock_s()
+            if now_s < self.__m_next_error_s:
+                return 0
+            RuntimeLog.s_Write(
+                RuntimeLogSeverity.ERROR,
+                "New DSP error(s) in the audio engine",
+                RuntimeEventCategory.ENGINE,
+                {
+                    "new": errors - self.__m_errors,
+                    "total": errors,
+                    "last": self.__m_view.m_get_last_dsp_error(),
+                },
+                location=DiagnosticsConstants.PROBE_LOCATION,
+            )
+            self.__m_errors = errors
+            self.__m_next_error_s = now_s + DiagnosticsConstants.PROBE_REPEAT_INTERVAL_S
+            return 1
+        except Exception as exc:
+            raise RuntimeError(f"DSP errors could not be reported: {exc}") from exc
         finally:
             pass
 
@@ -40,16 +78,9 @@ class EngineStateWatcher(IProbeWatcher):
             logged = 0
             if not self.__m_baseline:
                 RuntimeLog.s_Info("engine baseline", engine, status=status, config=config)
+                self.__m_errors = errors
             else:
-                if errors > self.__m_errors:
-                    RuntimeLog.s_Error(
-                        "New DSP error(s) in the audio engine",
-                        engine,
-                        new=errors - self.__m_errors,
-                        total=errors,
-                        last=view.m_get_last_dsp_error(),
-                    )
-                    logged += 1
+                logged += self.__m_log_errors(errors)
                 if status != self.__m_status:
                     message = f"engine status {self.__m_status} -> {status}"
                     if state.m_is_failed():
@@ -66,7 +97,7 @@ class EngineStateWatcher(IProbeWatcher):
                     logged += 1
             self.__m_baseline = True
             self.__m_status, self.__m_config = status, config
-            self.__m_errors, self.__m_loopback = errors, loopback
+            self.__m_loopback = loopback
             return logged
         except Exception as exc:
             raise RuntimeError(f"Engine state could not be read: {exc}") from exc

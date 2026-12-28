@@ -9,6 +9,7 @@ from src.audio import AudioEngineStatus, OutputSinkState, OutputSinkStatus
 from src.diagnostics import (
     DeadlineWatcher,
     DeviceFactsWatcher,
+    DiagnosticsConstants,
     EngineStateWatcher,
     EngineStatusProbe,
     IProbeWatcher,
@@ -101,6 +102,37 @@ class TestEngineStatusProbe:
             RuntimeLog.s_Flush()
             text = self.c_Text(logs)
             assert "engine status RUNNING -> INPUT_LOST" in text and "ERROR" in text
+        except Exception:
+            raise
+        finally:
+            RuntimeLog.s_Shutdown()
+
+    def test_errors_that_go_on_are_not_written_at_every_poll(self, tmp_path: Path) -> None:
+        """One entry per interval, without the probe's stack; the count covers the whole gap."""
+        try:
+            logs = tmp_path / "logs"
+            RuntimeLog.s_Configure(False, logs, flush_interval_s=300.0)
+            view = FakeEngineStatusView()
+            clock_s = [100.0]
+            broken = create_autospec(IProbeWatcher, instance=True)
+            broken.m_poll.side_effect = ValueError("source broke")
+            probe = EngineStatusProbe(
+                [EngineStateWatcher(view, lambda: clock_s[0]), broken],
+                read_clock_s=lambda: clock_s[0],
+            )
+            probe.m_poll_once()
+            for _ in range(8):
+                view.m_errors += 1
+                clock_s[0] += 0.25
+                probe.m_poll_once()
+            clock_s[0] += DiagnosticsConstants.PROBE_REPEAT_INTERVAL_S
+            assert probe.m_poll_once() == 1
+            RuntimeLog.s_Flush()
+            text = self.c_Text(logs)
+            assert text.count("New DSP error(s)") == 2
+            assert "new=1" in text and "new=7" in text
+            assert text.count("Engine status probe poll failed") == 2
+            assert "test_engine_status_probe" not in text  # no call stack of the caller
         except Exception:
             raise
         finally:
