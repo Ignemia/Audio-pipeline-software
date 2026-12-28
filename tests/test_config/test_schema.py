@@ -1,5 +1,7 @@
 """Unit tests for versioned settings schema, bounds clamping, defaults parity, and migration."""
 
+from typing import Any
+
 import pytest
 
 from src.audio import BufferSizePreset
@@ -21,6 +23,7 @@ from src.config import (
 )
 from src.dsp_core import NodeConfigMode, StatusCode
 from src.dsp_graph import GraphEdge
+from tests.support.eq_preset_library_rig import EqPresetLibraryRig
 from tests.support.strict_refusal_cases import StrictRefusalCases
 
 
@@ -61,14 +64,28 @@ class TestSettingsSchema:
         """Verify strict round-trip serialization and lenient partial global fallback."""
         try:
             doc = DefaultSettingsFactory.s_CreateDefaultDocument()
-            raw = doc.m_to_dict()
+            raw: dict[str, Any] = doc.m_to_dict()
+            raw["global"]["buffer_size"] = 256
+            raw["nodes"]["gate"]["params"]["thresh"] = -31.0
+            raw["layout"]["node_positions"]["node-gate"] = {"x": 12.0, "y": 34.0}
+            raw["ui"]["window_width"] = 1500
+            raw["eq_presets"] = {
+                "own": [
+                    {
+                        "id": "p-mine",
+                        "title": "My Voice",
+                        "hidden": False,
+                        "curve": EqPresetLibraryRig.s_Curve(),
+                    }
+                ],
+                "hidden": ["radio"],
+            }
+            assert raw != doc.m_to_dict()
             parsed_res = UserSettingsDocument.s_FromDict(raw, strict=True)
             assert parsed_res.m_is_ok()
             parsed = parsed_res.m_get_data()
             assert parsed is not None
-            assert parsed.m_to_dict()[SettingsJsonKeys.GLOBAL] == raw[SettingsJsonKeys.GLOBAL]
-            assert parsed.m_to_dict()[SettingsJsonKeys.GRAPH] == raw[SettingsJsonKeys.GRAPH]
-            assert parsed.m_to_dict()[SettingsJsonKeys.UI] == raw[SettingsJsonKeys.UI]
+            assert parsed.m_to_dict() == raw
 
             partial_bad = {
                 SettingsJsonKeys.GLOBAL: {
