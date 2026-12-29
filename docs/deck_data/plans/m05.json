@@ -31,7 +31,7 @@
       "methods": [
         {
           "name": "m_scan_devices",
-          "signature": "(force_refresh: bool=False) -> ServiceResult[list[AudioDeviceInfo]]",
+          "signature": "() -> ServiceResult[list[AudioDeviceInfo]]",
           "doc": "Query backend, filter to preferred host API, probe sample rates, and cache."
         },
         {
@@ -56,7 +56,7 @@
         },
         {
           "name": "m_find_device_by_name",
-          "signature": "(name: str, direction: AudioDeviceDirection=AudioDeviceDirection.INPUT) -> ServiceResult[AudioDeviceInfo]",
+          "signature": "(name: str, direction: AudioDeviceDirection=AudioDeviceDirection.INPUT, host_api: str='') -> ServiceResult[AudioDeviceInfo]",
           "doc": "Find first matching device by exact or substring name for direction."
         },
         {
@@ -77,48 +77,22 @@
       "change": "existing",
       "layer": "audio",
       "module": "src/audio/audio_device_info/audio_device_info.py",
-      "doc": "Immutable descriptor representing a single hardware audio endpoint.",
-      "attributes": [],
+      "doc": "Immutable descriptor representing a single hardware audio endpoint. Its values are public attributes; the getters were removed later.",
+      "attributes": [
+        "m_index: int",
+        "m_name: str",
+        "m_host_api: HostApiType",
+        "m_direction: AudioDeviceDirection",
+        "m_max_input_channels: int",
+        "m_max_output_channels: int",
+        "m_supported_rates: tuple[int, ...]",
+        "m_is_default: bool"
+      ],
       "methods": [
         {
-          "name": "m_get_index",
-          "signature": "() -> int",
-          "doc": "Return backend device index."
-        },
-        {
-          "name": "m_get_name",
-          "signature": "() -> str",
-          "doc": "Return human-readable endpoint name."
-        },
-        {
-          "name": "m_get_host_api",
-          "signature": "() -> HostApiType",
-          "doc": "Return normalized host API enum."
-        },
-        {
-          "name": "m_get_direction",
-          "signature": "() -> AudioDeviceDirection",
-          "doc": "Return INPUT, OUTPUT, or DUPLEX direction."
-        },
-        {
-          "name": "m_get_max_input_channels",
-          "signature": "() -> int",
-          "doc": "Return maximum supported input channel count."
-        },
-        {
-          "name": "m_get_max_output_channels",
-          "signature": "() -> int",
-          "doc": "Return maximum supported output channel count."
-        },
-        {
-          "name": "m_get_supported_rates",
-          "signature": "() -> tuple[int, ...]",
-          "doc": "Return probed supported sample rates in Hz."
-        },
-        {
-          "name": "m_is_default",
-          "signature": "() -> bool",
-          "doc": "Return True if this device is the OS default for its direction."
+          "name": "m_to_dict",
+          "signature": "() -> dict[str, object]",
+          "doc": "Serialize device metadata to a JSON-safe dictionary."
         }
       ]
     },
@@ -138,7 +112,7 @@
         },
         {
           "name": "m_query_devices",
-          "signature": "() -> list[dict[str, object]]",
+          "signature": "() -> ServiceResult[list[dict[str, object]]]",
           "doc": "Return PortAudio device records."
         },
         {
@@ -174,34 +148,15 @@
       "change": "existing",
       "layer": "audio",
       "module": "src/audio/loopback_device_info/loopback_device_info.py",
-      "doc": "Descriptor of a Windows playback endpoint eligible for WASAPI loopback capture.",
-      "attributes": [],
+      "doc": "Descriptor of a Windows playback endpoint eligible for WASAPI loopback capture. Its values are public attributes; the getters were removed later.",
+      "attributes": [
+        "m_endpoint_id: str",
+        "m_name: str",
+        "m_sample_rate: int | None",
+        "m_channels: int | None",
+        "m_is_default: bool"
+      ],
       "methods": [
-        {
-          "name": "m_get_endpoint_id",
-          "signature": "() -> str",
-          "doc": "Return Windows MMDevice endpoint string ID."
-        },
-        {
-          "name": "m_get_name",
-          "signature": "() -> str",
-          "doc": "Return friendly endpoint name."
-        },
-        {
-          "name": "m_get_sample_rate",
-          "signature": "() -> int",
-          "doc": "Return native mix sample rate in Hz."
-        },
-        {
-          "name": "m_get_channels",
-          "signature": "() -> int",
-          "doc": "Return native mix channel count."
-        },
-        {
-          "name": "m_is_default",
-          "signature": "() -> bool",
-          "doc": "Return True if this is the OS default render endpoint."
-        },
         {
           "name": "m_to_dict",
           "signature": "() -> dict[str, object]",
@@ -358,7 +313,7 @@
     },
     {
       "id": "D2",
-      "text": "Open: manual real-device dropdown check is TC7 step 5; POC checkbox ticked per MTP TC7 verified note."
+      "text": "Done: manual real-device dropdown check is TC7 step 5; POC checkbox ticked per MTP TC7 verified note."
     }
   ]
 }

@@ -123,19 +123,9 @@
       "change": "existing",
       "layer": "dsp_math",
       "module": "src/dsp_math/audio_format_adapter/audio_format_adapter.py",
-      "doc": "Converts hardware int16/int24/stereo audio into sanitized mono float32.",
+      "doc": "Converts hardware int16/int24/stereo audio into sanitized mono float32. s_SanitizeNonFinite was replaced by SampleSanitizer.s_SanitizeNonFinite; s_DownmixToMono is now the internal c_DownmixToMono and s_DownmixInto.",
       "attributes": [],
       "methods": [
-        {
-          "name": "s_SanitizeNonFinite",
-          "signature": "(samples: np.ndarray) -> np.ndarray",
-          "doc": "Replace any NaN or +/-Inf values with 0.0 and clamp within [-1.0, +1.0]."
-        },
-        {
-          "name": "s_DownmixToMono",
-          "signature": "(samples: np.ndarray) -> np.ndarray",
-          "doc": "Downmix multi-channel (N, C) audio to 1D mono float32 by channel averaging."
-        },
         {
           "name": "s_Int24BytesToFloat32",
           "signature": "(raw_bytes: bytes) -> np.ndarray",
@@ -143,8 +133,13 @@
         },
         {
           "name": "s_ToFloat32Mono",
-          "signature": "(raw_samples: np.ndarray, sample_type: InputSampleType=InputSampleType.FLOAT32) -> np.ndarray",
+          "signature": "(raw_samples: np.ndarray) -> np.ndarray",
           "doc": "Convert integer or float multi-channel buffer into sanitized mono float32."
+        },
+        {
+          "name": "s_DownmixInto",
+          "signature": "(samples: np.ndarray, mono: np.ndarray) -> int",
+          "doc": "Average the channels of (N, C) float32 audio into mono without allocating; returns N."
         }
       ]
     },
@@ -154,7 +149,7 @@
       "change": "existing",
       "layer": "audio",
       "module": "src/audio/audio_engine_service/audio_engine_service.py",
-      "doc": "Real-time audio engine orchestrating capture, SPSC transport, DSP worker, and monitoring.",
+      "doc": "Real-time audio engine orchestrating capture, SPSC transport, DSP worker, and monitoring. m_get_negotiated_input_block_size was removed later.",
       "attributes": [],
       "methods": [
         {
@@ -176,11 +171,6 @@
           "name": "m_get_blocks_processed",
           "signature": "() -> int",
           "doc": "Return cumulative number of audio blocks processed by the DSP worker."
-        },
-        {
-          "name": "m_get_negotiated_input_block_size",
-          "signature": "() -> int",
-          "doc": "Return frames per block actually delivered by hardware callback."
         },
         {
           "name": "m_get_command_executor",
@@ -224,9 +214,9 @@
       "name": "BrowserAudioStreamService",
       "stereotype": "class",
       "change": "existing",
-      "layer": "api",
-      "module": "src/api/browser_audio_stream_service/browser_audio_stream_service.py",
-      "doc": "Feeds monitor audio from the DSP worker to the browser page over chunked f32le HTTP.",
+      "layer": "audio",
+      "module": "src/audio/browser_audio_stream_service/browser_audio_stream_service.py",
+      "doc": "Feeds monitor audio from the DSP worker to the browser page over chunked f32le HTTP. It moved later from src/api to src/audio; m_get_chunk_frames and the recording mute of the monitor were removed.",
       "attributes": [],
       "methods": [
         {
@@ -238,21 +228,6 @@
           "name": "m_set_sample_rate",
           "signature": "(sample_rate: int) -> bool",
           "doc": "Update advertised sample rate and flush ring buffer."
-        },
-        {
-          "name": "m_get_chunk_frames",
-          "signature": "() -> int",
-          "doc": "Return default frame count per HTTP PCM chunk."
-        },
-        {
-          "name": "m_set_recording_mute",
-          "signature": "(muted: bool) -> bool",
-          "doc": "Suppress live monitor playback while A/B recording is active."
-        },
-        {
-          "name": "m_is_muted_for_recording",
-          "signature": "() -> bool",
-          "doc": "Return True when live browser monitor playback is muted for recording."
         },
         {
           "name": "m_begin_session",
@@ -268,6 +243,22 @@
           "name": "m_invalidate_sessions",
           "signature": "() -> int",
           "doc": "Invalidate any active HTTP stream listeners so idle threads terminate promptly."
+        }
+      ]
+    },
+    {
+      "name": "SampleSanitizer",
+      "stereotype": "class",
+      "change": "existing",
+      "layer": "dsp_math",
+      "module": "src/dsp_math/sample_sanitizer/sample_sanitizer.py",
+      "doc": "Replaces samples that are not finite numbers before they reach a filter or a device.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "s_SanitizeNonFinite",
+          "signature": "(samples: np.ndarray) -> np.ndarray",
+          "doc": "Replace any NaN or +/-Inf values with 0.0 and clamp within [-1.0, +1.0]."
         }
       ]
     }
@@ -302,6 +293,12 @@
       "dst": "SpscRingBuffer",
       "kind": "uses",
       "label": ""
+    },
+    {
+      "src": "AudioFormatAdapter",
+      "dst": "SampleSanitizer",
+      "kind": "uses",
+      "label": "cleans samples that are not finite"
     }
   ],
   "sequences": [
@@ -375,7 +372,7 @@
       "layer": "audio",
       "files": [
         "src/audio/audio_engine_service/audio_engine_service.py",
-        "src/api/browser_audio_stream_service/browser_audio_stream_service.py"
+        "src/audio/browser_audio_stream_service/browser_audio_stream_service.py"
       ],
       "tests": [
         "T-M06-03",
@@ -429,7 +426,7 @@
     },
     {
       "id": "D3",
-      "text": "Open: manual monitor check (POC L320) ticked per MTP TC7/TC8 verified notes."
+      "text": "Done: manual monitor check (POC L320) ticked per MTP TC7/TC8 verified notes."
     }
   ]
 }

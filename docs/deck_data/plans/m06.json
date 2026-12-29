@@ -95,11 +95,10 @@
       "stereotype": "class",
       "change": "edit",
       "layer": "webapp",
-      "module": "frontend/webapp/src/audio/MonitorRingWorklet.ts",
-      "doc": "Live monitor player; gains a stored sink id applied after every AudioContext creation.",
+      "module": "frontend/webapp/src/audio/BrowserAudioMonitorPlayer.ts",
+      "doc": "Live monitor player; gains a stored sink id applied after every AudioContext creation. The plan named MonitorRingWorklet.ts; the sink choice is now in MonitorSinkRouter and applySinkId is gone.",
       "attributes": [
-        "private sinkId: string = ''",
-        "private onSinkFallback: ((requestedId: string) => void) | null"
+        "private readonly sinks: MonitorSinkRouter"
       ],
       "methods": [
         {
@@ -116,11 +115,6 @@
           "name": "setSinkFallbackHandler",
           "signature": "(handler: SinkFallbackHandler | null): boolean",
           "doc": "Set who is told when the chosen output cannot be opened."
-        },
-        {
-          "name": "applySinkId",
-          "signature": "(): Promise<boolean>",
-          "doc": "Private: send the context to the chosen output, one request after the other."
         },
         {
           "name": "prepareAudioContext",
@@ -163,12 +157,12 @@
       ]
     },
     {
-      "name": "wsGlobalPopup",
+      "name": "settingsEdit",
       "stereotype": "constants",
       "change": "edit",
       "layer": "webapp",
-      "module": "frontend/webapp/src/workstation/wsGlobalPopup.ts",
-      "doc": "openSettingsDraft fills the Settings tab; applySettingsDraft applies the chosen output.",
+      "module": "frontend/webapp/src/workstation/settingsEdit.ts",
+      "doc": "Replaced wsGlobalPopup: openSettingsDraft fills the Settings tab; applySettingsDraft applies the chosen output.",
       "attributes": [],
       "methods": [
         {
@@ -232,16 +226,25 @@
       "methods": []
     },
     {
-      "name": "ws-3-eq-forms.styl",
+      "name": "inputs.styl",
       "stereotype": "constants",
       "change": "edit",
       "layer": "webapp",
-      "module": "frontend/webapp/src/styles/ws-3-eq-forms.styl",
-      "doc": "Adds .ra-form-hint for the device-names and unsupported-browser notes.",
+      "module": "frontend/webapp/src/styles/inputs.styl",
+      "doc": "Replaced ws-3-eq-forms.styl: the notes about device names and unsupported browsers are .ra-hint (.ra-form-hint was removed).",
       "attributes": [
-        ".ra-form-hint",
-        ".ra-form-hint .ra-btn-secondary"
+        ".ra-hint"
       ],
+      "methods": []
+    },
+    {
+      "name": "MonitorSinkRouter",
+      "stereotype": "class",
+      "change": "existing",
+      "layer": "webapp",
+      "module": "frontend/webapp/src/audio/MonitorSinkRouter.ts",
+      "doc": "Keeps the choice of an output over audio contexts that come and go; falls back to the default output when it cannot be opened.",
+      "attributes": [],
       "methods": []
     }
   ],
@@ -265,7 +268,7 @@
       "label": "setOutputDevice"
     },
     {
-      "src": "wsGlobalPopup",
+      "src": "settingsEdit",
       "dst": "wsMonitorOutput",
       "kind": "uses",
       "label": "apply / refresh"
@@ -284,9 +287,15 @@
     },
     {
       "src": "RaSettingsDevices",
-      "dst": "wsGlobalPopup",
+      "dst": "settingsEdit",
       "kind": "uses",
       "label": "OK"
+    },
+    {
+      "src": "BrowserAudioMonitorPlayer",
+      "dst": "MonitorSinkRouter",
+      "kind": "composes",
+      "label": "sink choice"
     }
   ],
   "sequences": [
@@ -295,7 +304,7 @@
       "title": "Apply on OK",
       "participants": [
         "RaSettingsDevices",
-        "wsGlobalPopup",
+        "settingsEdit",
         "wsMonitorOutput",
         "MonitorOutputDeviceCatalog",
         "BrowserAudioMonitorPlayer"
@@ -303,12 +312,12 @@
       "messages": [
         {
           "from": "RaSettingsDevices",
-          "to": "wsGlobalPopup",
+          "to": "settingsEdit",
           "text": "applySettingsDraft()",
           "note": "phones synced to server as before"
         },
         {
-          "from": "wsGlobalPopup",
+          "from": "settingsEdit",
           "to": "wsMonitorOutput",
           "text": "applyMonitorOutput(name)",
           "note": ""
@@ -337,7 +346,8 @@
       "id": "start",
       "title": "Monitor start",
       "participants": [
-        "BrowserAudioMonitorPlayer"
+        "BrowserAudioMonitorPlayer",
+        "MonitorSinkRouter"
       ],
       "messages": [
         {
@@ -348,8 +358,8 @@
         },
         {
           "from": "BrowserAudioMonitorPlayer",
-          "to": "BrowserAudioMonitorPlayer",
-          "text": "applySinkId()",
+          "to": "MonitorSinkRouter",
+          "text": "attach(audioCtx)",
           "note": "before worklet connect"
         }
       ]
@@ -369,21 +379,22 @@
     },
     {
       "id": "S2",
-      "title": "BrowserAudioMonitorPlayer.setOutputDevice / applySinkId",
+      "title": "BrowserAudioMonitorPlayer.setOutputDevice / MonitorSinkRouter",
       "layer": "webapp",
       "files": [
-        "frontend/webapp/src/audio/MonitorRingWorklet.ts"
+        "frontend/webapp/src/audio/BrowserAudioMonitorPlayer.ts",
+        "frontend/webapp/src/audio/MonitorSinkRouter.ts"
       ],
       "tests": [],
       "gate": "npm run typecheck"
     },
     {
       "id": "S3",
-      "title": "wsMonitorOutput; hook into wsGlobalPopup and wsBridge",
+      "title": "wsMonitorOutput; hook into settingsEdit and wsBridge",
       "layer": "webapp",
       "files": [
         "frontend/webapp/src/workstation/wsMonitorOutput.ts",
-        "frontend/webapp/src/workstation/wsGlobalPopup.ts",
+        "frontend/webapp/src/workstation/settingsEdit.ts",
         "frontend/webapp/src/workstation/wsBridge.ts"
       ],
       "tests": [],
@@ -396,7 +407,7 @@
       "files": [
         "frontend/webapp/src/components/RaSettingsDevices.vue",
         "frontend/webapp/src/constants/pipelineDefaults.ts",
-        "frontend/webapp/src/styles/ws-3-eq-forms.styl",
+        "frontend/webapp/src/styles/inputs.styl",
         "frontend/webapp/src/workstation/wsTransport.ts"
       ],
       "tests": [
