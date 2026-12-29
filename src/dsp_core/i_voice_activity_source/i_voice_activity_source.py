@@ -28,7 +28,11 @@ class IVoiceActivitySource(ABC):
 
     @abstractmethod
     def m_release_vad(self, reason: VoiceActivityReason) -> bool:
-        """DSP thread: publish active:false now when the node stops being processed."""
+        """DSP thread: the node stops being processed; publish active:false now.
+
+        The node also drops its decision and the audio it still holds, so it comes back closed
+        and empty and neither presses again nor replays (KD-036).
+        """
         ...
 
     @abstractmethod
