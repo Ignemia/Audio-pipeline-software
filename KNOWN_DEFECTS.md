@@ -19,6 +19,7 @@ This document tracks verified real-world defects, acoustic corner cases, and def
 | `KD-076` | High | Open | The Compressor Raises the Voice After the Limiter, and the Output Cuts the Peaks Off |
 | `KD-077` | Medium | Open | A Failed Block in a Node Is Replaced by the Raw Input Without a Fade or the Right Delay |
 | `KD-078` | Medium | Open | Key and Mouse Clicks Pass While the Speech Gate Is Open |
+| `KD-079` | Critical | Open | Audio, API and Web Page Are Not Independent Layers |
 | `KD-008` | Low | Deferred | Low-Rate (8/16 kHz) Microphones: Output Sink Start-Up Excursion and Extra Latency With Long Blocks |
 | `KD-009` | Low | Deferred | Output Sink Start-Up and Stall Transients (Drift Excursion, Slow Settling, ~15 ms Stall Tolerance) |
 | `KD-061` | Medium | Open | Echo Canceller Resets Itself on the New Test Speech in the Closed-Loop Test |
@@ -42,6 +43,47 @@ Because live speaker-to-mic loop stability improves monotonically as we fix cloc
 ---
 
 ## Active Defects
+
+### `KD-079` — Audio, API and Web Page Are Not Independent Layers
+
+- **Status**: `Open` (2026-12-29)
+- **Severity**: `Critical` (architecture; milestone of its own, priority 10 of 10; root of `KD-068`)
+- **Component**: process structure (`main.py`, `src/app/`), `src/api/`, `src/audio/`, `src/dsp_graph/`, `src/config/`, `frontend/webapp/`
+- **Reported During**: maintainer's requirement, 2026-12-29
+
+#### Required Architecture
+1. **Backend.** Everything that relates to audio. A standalone program that runs without any API or frontend, and the process with the highest priority of the whole application.
+2. **API.** Connected to the backend's configuration and application settings and to nothing else; a change through this layer changes only those. Two of them:
+   - a local API with a message interface, for frontends that do not run in a browser;
+   - a web API with FastAPI, for the web page.
+3. **Frontend.** A separate small application that only lets the user send API requests. Today the web page; later also Dear PyGui and Rust frontends.
+
+The one exception for sound: if no hardware device is chosen for the monitor, the frontend may play it (today in the browser window). With a device chosen, the backend plays the monitor there directly and nothing goes through a frontend.
+
+#### Observed Behavior
+- Backend, API and page server are threads of one Python process, so they share one interpreter lock and one priority. A web or telemetry thread can stop all sound (`KD-068`).
+- `src/api` imports audio and graph code directly: `src/audio` in 12 files, `src/dsp_graph` in 13, `src/dsp_nodes` in 4, `src/visualizer` in 5.
+- API requests act on live audio objects (start and stop of the engine, Solo, recording, calibration), not only on settings.
+- The other direction is clean: no file in `src/audio`, `src/dsp_graph`, `src/dsp_nodes` or `src/config` imports `src/api`.
+
+#### Technical Root Cause
+- The proof of concept grew from one HTTP server around the engine. There is no contract between the layers that could cross a process border: controllers hold references to engine and graph objects.
+
+#### Questions the Plan Must Answer
+- How do actions that are not settings travel (record, Solo, calibrate, refresh devices, restart)? As requested states in the configuration, or as a small set of commands?
+- How do meters, spectrum, status, device lists and errors reach the API without the audio threads ever waiting for a reader?
+- How does the monitor sound reach a frontend when no device is chosen?
+- Who owns the settings file, and what happens when the API or a frontend starts, stops or crashes while sound is running?
+- Which layer do the tray, hotkeys and the game warning belong to?
+
+#### Workaround
+- None for the structure. For the sound: see `KD-068`.
+
+#### Planned Resolution Path
+- Research and plan in review round 7, together with FastAPI and Pydantic; then a milestone of its own with the maintainer's approval. No part of it in the running fix rounds.
+- Until then no new code in `src/api` may reach into `src/audio`, `src/dsp_graph` or `src/dsp_nodes`.
+
+---
 
 ### Highest Priority: Clicking Bursts Heard on Calls (`KD-068` – `KD-078`, logged 2026-12-28)
 
