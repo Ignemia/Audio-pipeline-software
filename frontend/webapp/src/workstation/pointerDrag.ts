@@ -16,8 +16,16 @@ export interface PointerDragHandlers {
   onCancel(hasMoved: boolean): void;
 }
 
+/** Runs one drag at a time. */
+export interface DragSlot {
+  /** Follow the pointer; a drag that still runs is cancelled. */
+  start(ev: PointerEvent, handlers: PointerDragHandlers): void;
+  /** Cancel a running drag. */
+  stop(): void;
+}
+
 /** Follow the pointer that went down with `start`; the returned function cancels a running drag. */
-export function startPointerDrag(start: PointerEvent, { onMove, onDrop, onCancel }: PointerDragHandlers): () => void {
+function startPointerDrag(start: PointerEvent, { onMove, onDrop, onCancel }: PointerDragHandlers): () => void {
   let hasMoved = false;
   let isOver = false;
   const move = (ev: PointerEvent): void => {
@@ -45,4 +53,16 @@ export function startPointerDrag(start: PointerEvent, { onMove, onDrop, onCancel
   window.addEventListener('pointerup', drop);
   window.addEventListener('pointercancel', cancel);
   return cancel;
+}
+
+/** A place for one drag, so that two presses never move two things. */
+export function createDragSlot(): DragSlot {
+  let cancelRunning: (() => void) | null = null;
+  return {
+    start(ev, handlers) {
+      cancelRunning?.();
+      cancelRunning = startPointerDrag(ev, handlers);
+    },
+    stop: () => cancelRunning?.(),
+  };
 }

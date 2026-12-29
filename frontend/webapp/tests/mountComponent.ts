@@ -90,6 +90,34 @@ export class PageNode {
     return this.findAll(selectors);
   }
 
+  querySelector(selectors: string): PageNode | null {
+    return this.findAll(selectors)[0] ?? null;
+  }
+
+  /** The element itself or the nearest one around it that matches. */
+  closest(selector: string): PageNode | null {
+    return this.matches(selector) ? this : this.parent?.closest(selector) ?? null;
+  }
+
+  /** The data attributes by their names in a script. */
+  get dataset(): Record<string, string> {
+    const names = Object.keys(this.attrs).filter((name) => name.startsWith('data-'));
+    return Object.fromEntries(names.map((name) => [name.slice(5).replace(/-(\w)/g, (_dash, letter) => letter.toUpperCase()), String(this.attrs[name])]));
+  }
+
+  get classList(): { contains: (name: string) => boolean } {
+    return { contains: (name) => this.matches(`.${name}`) };
+  }
+
+  /** Everything on this page is in the top left corner and has no size. */
+  getBoundingClientRect(): object {
+    return { left: 0, top: 0, right: 0, bottom: 0, width: 0, height: 0 };
+  }
+
+  get offsetParent(): PageNode | null {
+    return this.parent;
+  }
+
   /** Send an event to the element and up through its parents; false when something prevented its default. */
   fire(type: string, fields: Record<string, unknown> = {}): boolean {
     let isStopped = false;
