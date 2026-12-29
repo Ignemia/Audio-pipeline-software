@@ -7,11 +7,11 @@ from tools.docs_extractor.enums import ClassEdgeKind
 class ClassEdgeBuilder:
     """Turns base classes and imported names into relations between known classes."""
 
-    def m_build(self, classes: list[ClassRecord]) -> list[tuple[int, int, ClassEdgeKind]]:
+    def m_build(self, classes: list[ClassRecord]) -> list[tuple[str, str, ClassEdgeKind]]:
         """Return each relation once as (from, to, kind), in the order of the classes."""
         try:
             id_by_name = {record.m_name: record.m_class_id for record in classes}
-            edges: dict[tuple[int, int, ClassEdgeKind], None] = {}
+            edges: dict[tuple[str, str, ClassEdgeKind], None] = {}
             for record in classes:
                 for names, kind in (
                     (record.m_bases, ClassEdgeKind.INHERITS),

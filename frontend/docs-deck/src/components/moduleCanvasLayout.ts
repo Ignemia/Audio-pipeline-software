@@ -127,7 +127,7 @@ interface ExpandedContent {
 }
 
 /** Lays out a module's classes in a grid, relative to the module origin. */
-function layoutClassGrid(mod: ModuleEntry, byId: Map<number, DecodedClass>): ExpandedContent {
+function layoutClassGrid(mod: ModuleEntry, byId: Map<string, DecodedClass>): ExpandedContent {
   const list = mod.class_ids
     .map((id) => byId.get(id))
     .filter((cls): cls is DecodedClass => Boolean(cls))

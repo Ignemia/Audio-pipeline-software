@@ -18,7 +18,7 @@ const props = defineProps<{
 }>();
 
 const emit = defineEmits<{
-  (e: 'open-uml', classId: number): void;
+  (e: 'open-uml', classId: string): void;
   (e: 'pick-task', taskId: string): void;
 }>();
 
@@ -82,7 +82,7 @@ watch(
 watch(() => doc.value?.task_id, resetSelection);
 
 const codeIdByName = computed(() => {
-  const map = new Map<string, number>();
+  const map = new Map<string, string>();
   for (const c of props.codeClasses) if (!map.has(c.name)) map.set(c.name, c.id);
   return map;
 });

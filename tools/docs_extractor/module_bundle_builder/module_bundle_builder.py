@@ -11,7 +11,7 @@ class ModuleBundleBuilder:
         """Return the columns of the map, the layer order and every module by name."""
         try:
             imports: dict[str, set[str]] = {}
-            class_ids: dict[str, list[int]] = {}
+            class_ids: dict[str, list[str]] = {}
             for file in files:
                 imports.setdefault(file.m_module, set()).update(file.m_imported_modules)
                 own_ids = class_ids.setdefault(file.m_module, [])

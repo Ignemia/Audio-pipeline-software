@@ -10,11 +10,11 @@ const CHANGE_TONE: Record<PlanChange, PillTone> = {
 
 defineProps<{
   cls: PlanClass;
-  codeClassId?: number;
+  codeClassId?: string;
 }>();
 
 const emit = defineEmits<{
-  (e: 'open-uml', classId: number): void;
+  (e: 'open-uml', classId: string): void;
 }>();
 </script>
 

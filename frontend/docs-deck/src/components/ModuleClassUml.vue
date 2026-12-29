@@ -7,7 +7,7 @@ defineProps<{
 }>();
 
 const emit = defineEmits<{
-  (e: 'open-class', classId: number): void;
+  (e: 'open-class', classId: string): void;
 }>();
 </script>
 

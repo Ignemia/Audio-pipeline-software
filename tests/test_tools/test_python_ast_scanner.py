@@ -34,6 +34,23 @@ class TestPythonAstScanner:
         finally:
             pass
 
+    def test_a_new_class_does_not_move_the_others(self, tmp_path: Path) -> None:
+        """A class is addressed by its name, so a second one of that name is an error."""
+        try:
+            (tmp_path / "src").mkdir()
+            (tmp_path / "src" / "meter.py").write_text("class Meter:\n    pass\n", encoding="utf-8")
+            (tmp_path / "src" / "amp.py").write_text("class Amp:\n    pass\n", encoding="utf-8")
+            files = PythonAstScanner(tmp_path).m_scan()
+            ids = [record.m_class_id for file in files for record in file.m_classes]
+            assert ids == ["Amp", "Meter"]
+            (tmp_path / "src" / "new.py").write_text("class METER:\n    pass\n", encoding="utf-8")
+            with pytest.raises(RuntimeError, match="two classes are named METER"):
+                PythonAstScanner(tmp_path).m_scan()
+        except Exception:
+            raise
+        finally:
+            pass
+
     def test_an_unreadable_part_names_its_file(
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
     ) -> None:

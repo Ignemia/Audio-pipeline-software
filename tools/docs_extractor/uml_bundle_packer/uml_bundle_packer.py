@@ -17,7 +17,7 @@ class UmlBundlePacker:
             for kind in ClassEdgeKind:
                 strings.m_intern(kind)
             edges = [
-                [source, target, strings.m_intern(kind)]
+                [strings.m_intern(text) for text in (source, target, kind)]
                 for source, target, kind in ClassEdgeBuilder().m_build(classes)
             ]
             return {"strings": strings.m_values(), "classes": packed, "edges": edges}
@@ -30,7 +30,7 @@ class UmlBundlePacker:
         """Return one class in the field order that the page (deckLoader.ts) reads by position.
 
         id, name, module, file, line, docstring, bases, methods; a method is
-        [name, signature, doc]. Texts and bases are positions in the string table.
+        [name, signature, doc]. Everything but the line is a position in the string table.
         """
         try:
             bases = [strings.m_intern(base) for base in record.m_bases]
@@ -39,7 +39,7 @@ class UmlBundlePacker:
                 for item in record.m_methods
             ]
             return [
-                record.m_class_id,
+                strings.m_intern(record.m_class_id),
                 strings.m_intern(record.m_name),
                 strings.m_intern(record.m_module),
                 strings.m_intern(record.m_file),

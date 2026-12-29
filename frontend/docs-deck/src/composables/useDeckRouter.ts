@@ -9,7 +9,6 @@ export function parseNavHash(rawHash: string): NavState {
   const [pagePart, queryPart] = clean.split('?');
   const page: DeckPageId = VALID_PAGES.has(pagePart as DeckPageId) ? (pagePart as DeckPageId) : 'main';
   const params = new URLSearchParams(queryPart ?? '');
-  const clsRaw = params.get('cls');
   const tabRaw = params.get('tab');
   const tab = MILESTONE_TABS.find((id) => id === tabRaw);
   return {
@@ -19,7 +18,7 @@ export function parseNavHash(rawHash: string): NavState {
     m: params.get('m') ?? undefined,
     task: params.get('task') ?? undefined,
     mod: params.get('mod') ?? undefined,
-    cls: clsRaw !== null && Number.isFinite(Number(clsRaw)) ? Number(clsRaw) : undefined,
+    cls: params.get('cls') ?? undefined,
     fn: params.get('fn') ?? undefined,
   };
 }
@@ -31,7 +30,7 @@ export function encodeNavHash(nav: NavState): string {
   if (nav.m) params.set('m', nav.m);
   if (nav.task) params.set('task', nav.task);
   if (nav.mod) params.set('mod', nav.mod);
-  if (nav.cls !== undefined) params.set('cls', String(nav.cls));
+  if (nav.cls) params.set('cls', nav.cls);
   if (nav.fn) params.set('fn', nav.fn);
   if (nav.tab) params.set('tab', nav.tab);
   const qs = params.toString();

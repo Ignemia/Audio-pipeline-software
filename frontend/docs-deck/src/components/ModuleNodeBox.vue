@@ -13,7 +13,7 @@ const props = defineProps<{
 const emit = defineEmits<{
   (e: 'toggle', moduleName: string): void;
   (e: 'hover', moduleName: string | null): void;
-  (e: 'open-class', classId: number): void;
+  (e: 'open-class', classId: string): void;
 }>();
 
 const displayName = computed(() => truncate(props.box.mod.module, 30));

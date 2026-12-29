@@ -22,7 +22,7 @@ const props = defineProps<{
 }>();
 
 const emit = defineEmits<{
-  (e: 'navigate', target: { page: DeckPageId; mod?: string; cls?: number }): void;
+  (e: 'navigate', target: { page: DeckPageId; mod?: string; cls?: string }): void;
 }>();
 
 const canvas = ref<InstanceType<typeof PanZoomCanvas> | null>(null);
@@ -93,7 +93,7 @@ function toggle(name: string): void {
 }
 
 /** Go to the page of a class, unless the click only ended a drag. */
-function openClass(classId: number): void {
+function openClass(classId: string): void {
   if (wasDrag()) return;
   emit('navigate', { page: 'uml', cls: classId });
 }

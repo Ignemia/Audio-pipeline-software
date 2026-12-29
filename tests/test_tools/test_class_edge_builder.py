@@ -9,11 +9,11 @@ class TestClassEdgeBuilder:
 
     @staticmethod
     def c_Record(
-        class_id: int, name: str, bases: tuple[str, ...] = (), imports: tuple[str, ...] = ()
+        name: str, bases: tuple[str, ...] = (), imports: tuple[str, ...] = ()
     ) -> ClassRecord:
         """Return a class without methods."""
         try:
-            return ClassRecord(class_id, name, "src.x", "src/x.py", 1, "", bases, (), imports)
+            return ClassRecord(name, name, "src.x", "src/x.py", 1, "", bases, (), imports)
         except Exception:
             raise
         finally:
@@ -23,12 +23,12 @@ class TestClassEdgeBuilder:
         """Unknown names, the class itself and repeated imports add nothing."""
         try:
             records = [
-                self.c_Record(0, "Meter"),
-                self.c_Record(1, "Peak", ("Meter", "ABC"), ("Meter", "Meter", "ABC", "Peak")),
+                self.c_Record("Meter"),
+                self.c_Record("Peak", ("Meter", "ABC"), ("Meter", "Meter", "ABC", "Peak")),
             ]
             assert ClassEdgeBuilder().m_build(records) == [
-                (1, 0, ClassEdgeKind.INHERITS),
-                (1, 0, ClassEdgeKind.USES),
+                ("Peak", "Meter", ClassEdgeKind.INHERITS),
+                ("Peak", "Meter", ClassEdgeKind.USES),
             ]
         except Exception:
             raise

@@ -49,7 +49,7 @@ export interface UmlPicture {
 }
 
 /** One relation between two classes per direction; "inherits" stands for "uses" as well. */
-function relationsOf(classId: number, edges: DecodedEdge[]): DecodedEdge[] {
+function relationsOf(classId: string, edges: DecodedEdge[]): DecodedEdge[] {
   const byPair = new Map<string, DecodedEdge>();
   for (const edge of edges) {
     if (edge.srcId !== classId && edge.dstId !== classId) continue;

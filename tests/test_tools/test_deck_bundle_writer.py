@@ -27,7 +27,7 @@ class TestDeckBundleWriter:
             ]
             assert stale.is_file()
             assert writer.m_remove_stale_cfg(files) == 1
-            assert [path.name for path in stale.parent.iterdir()] == ["0.json"]
+            assert [path.name for path in stale.parent.iterdir()] == ["Meter.json"]
         except Exception:
             raise
         finally:
@@ -39,7 +39,8 @@ class TestDeckBundleWriter:
             for package in ("audio", "brandnew"):
                 folder = tmp_path / "src" / package
                 folder.mkdir(parents=True)
-                (folder / "meter.py").write_text("class Meter:\n    pass\n", encoding="utf-8")
+                source = f"class {package.title()}:\n    pass\n"
+                (folder / "meter.py").write_text(source, encoding="utf-8")
             drifts = DeckBundleWriter(tmp_path).m_verify_ast_sync(
                 PythonAstScanner(tmp_path).m_scan()
             )

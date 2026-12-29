@@ -6,34 +6,34 @@ import './deckHarness.ts';
 
 const { useClassCfg } = await import('../src/composables/useClassCfg.ts');
 
-const bundleOf = (id: number) => ({ class_id: id, class_name: `C${id}`, file: '', methods: {} });
+const bundleOf = (id: string) => ({ class_id: id, class_name: id, file: '', methods: {} });
 
 test('a late answer for the class chosen before is dropped', async () => {
-  const chosen = ref(1);
-  const answers = new Map<number, () => void>();
-  const load = (id: number) =>
+  const chosen = ref('A');
+  const answers = new Map<string, () => void>();
+  const load = (id: string) =>
     new Promise<ReturnType<typeof bundleOf>>((done) => answers.set(id, () => done(bundleOf(id))));
   const { cfgBundle, cfgLoading } = useClassCfg(() => chosen.value, load);
-  chosen.value = 2;
+  chosen.value = 'B';
   await nextTick();
-  answers.get(2)?.();
+  answers.get('B')?.();
   await new Promise((done) => setImmediate(done));
-  answers.get(1)?.();
+  answers.get('A')?.();
   await new Promise((done) => setImmediate(done));
-  assert.equal(cfgBundle.value?.class_id, 2);
+  assert.equal(cfgBundle.value?.class_id, 'B');
   assert.equal(cfgLoading.value, false);
 });
 
 test('a failed load leaves no flowchart of another class and says why', async () => {
-  const chosen = ref(1);
-  const load = async (id: number) => {
-    if (id === 2) throw new Error('not there');
+  const chosen = ref('A');
+  const load = async (id: string) => {
+    if (id === 'B') throw new Error('not there');
     return bundleOf(id);
   };
   const { cfgBundle, cfgError } = useClassCfg(() => chosen.value, load);
   await new Promise((done) => setImmediate(done));
-  assert.equal(cfgBundle.value?.class_id, 1);
-  chosen.value = 2;
+  assert.equal(cfgBundle.value?.class_id, 'A');
+  chosen.value = 'B';
   await new Promise((done) => setImmediate(done));
   assert.equal(cfgBundle.value, null);
   assert.match(cfgError.value, /not there/);

@@ -26,7 +26,7 @@ const props = defineProps<{
 const emit = defineEmits<{
   (
     e: 'navigate',
-    target: { page: DeckPageId; m?: string; tab?: MilestoneTabId; task?: string; cls?: number }
+    target: { page: DeckPageId; m?: string; tab?: MilestoneTabId; task?: string; cls?: string }
   ): void;
 }>();
 

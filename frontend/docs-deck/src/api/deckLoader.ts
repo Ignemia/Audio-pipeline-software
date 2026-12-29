@@ -24,17 +24,17 @@ export interface StandardizedDeckEnvelope {
   layerOrder: string[];
 }
 
-const cfgCache = new Map<number, ClassCfgBundle>();
+const cfgCache = new Map<string, ClassCfgBundle>();
 
 /**
- * Field order of a packed class, written by position by python_ast_scanner.py:
- * id, name, module, file, line, docstring, bases, methods. Names, texts and bases are positions
- * in the string table; a method is [name, signature, doc].
+ * Field order of a packed class, written by position by uml_bundle_packer.py:
+ * id, name, module, file, line, docstring, bases, methods. Everything but the line
+ * is a position in the string table; a method is [name, signature, doc].
  */
 function decodeUmlBundle(raw: RawUmlBundle): { classes: DecodedClass[]; edges: DecodedEdge[] } {
   const strings = raw.strings;
-  const classes: DecodedClass[] = raw.classes.map(([id, nameIdx, modIdx, fileIdx, line, docIdx, basesIdx, methods]) => ({
-    id,
+  const classes: DecodedClass[] = raw.classes.map(([idIdx, nameIdx, modIdx, fileIdx, line, docIdx, basesIdx, methods]) => ({
+    id: strings[idIdx] ?? '',
     name: strings[nameIdx] ?? '',
     module: strings[modIdx] ?? '',
     file: strings[fileIdx] ?? '',
@@ -47,9 +47,9 @@ function decodeUmlBundle(raw: RawUmlBundle): { classes: DecodedClass[]; edges: D
       doc: strings[methodDocIdx] ?? '',
     })),
   }));
-  const edges: DecodedEdge[] = raw.edges.map(([srcId, dstId, kindIdx]) => ({
-    srcId,
-    dstId,
+  const edges: DecodedEdge[] = raw.edges.map(([srcIdx, dstIdx, kindIdx]) => ({
+    srcId: strings[srcIdx] ?? '',
+    dstId: strings[dstIdx] ?? '',
     kind: (strings[kindIdx] ?? 'uses') as ClassEdgeKind,
   }));
   return { classes, edges };
@@ -84,7 +84,7 @@ export async function loadDeckEnvelope(): Promise<StandardizedDeckEnvelope> {
 }
 
 /** The flowcharts of one class, fetched when first asked for and then kept. */
-export async function loadClassCfgLazy(classId: number): Promise<ClassCfgBundle> {
+export async function loadClassCfgLazy(classId: string): Promise<ClassCfgBundle> {
   const hit = cfgCache.get(classId);
   if (hit) return hit;
   const loaded = await getDeckJson<ClassCfgBundle>(

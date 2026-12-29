@@ -13,7 +13,8 @@ export interface NavState {
   m?: string;
   task?: string;
   mod?: string;
-  cls?: number;
+  /** The name of a class. */
+  cls?: string;
   fn?: string;
 }
 
@@ -76,7 +77,8 @@ export interface DecodedMethodMeta {
 }
 
 export interface DecodedClass {
-  id: number;
+  /** Names the class in the address and its flowchart file; other classes do not change it. */
+  id: string;
   name: string;
   module: string;
   file: string;
@@ -101,8 +103,8 @@ export type CfgNodeKind =
   | 'exit';
 
 export interface DecodedEdge {
-  srcId: number;
-  dstId: number;
+  srcId: string;
+  dstId: string;
   kind: ClassEdgeKind;
 }
 
@@ -112,7 +114,7 @@ export interface ModuleEntry {
   /** Position of the module's column in ModulesBundle.columns; -1 for a package without one. */
   column: number;
   inputs: string[];
-  class_ids: number[];
+  class_ids: string[];
 }
 
 export interface ModulesBundle {
@@ -130,7 +132,7 @@ export interface CfgMethodDoc {
 }
 
 export interface ClassCfgBundle {
-  class_id: number;
+  class_id: string;
   class_name: string;
   file: string;
   methods: Record<string, CfgMethodDoc>;

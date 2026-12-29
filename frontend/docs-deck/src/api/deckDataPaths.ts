@@ -11,8 +11,8 @@ export const DECK_DATA_PATHS = {
 } as const;
 
 /** Address of the control-flow chunk of one class. */
-export function classCfgPath(classId: number): string {
-  return `${DECK_DATA_ROOT}cfg/${classId}.json`;
+export function classCfgPath(classId: string): string {
+  return `${DECK_DATA_ROOT}cfg/${encodeURIComponent(classId)}.json`;
 }
 
 /** Address of a file the plan index names, relative to the deck data folder. */

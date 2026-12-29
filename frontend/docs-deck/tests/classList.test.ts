@@ -6,7 +6,7 @@ import './deckHarness.ts';
 const { groupByLayer, matchesClass } = await import('../src/components/classList.ts');
 
 const cls = (name: string, module: string, doc: string, ...methods: string[]) => ({
-  id: 0,
+  id: name,
   name,
   module,
   file: '',

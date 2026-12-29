@@ -26,14 +26,27 @@ class PythonAstScanner:
     def m_scan(self) -> list[FileRecord]:
         """Return the records of all files under the configured roots, in path order."""
         try:
-            files: list[FileRecord] = []
-            class_count = 0
-            for py_path in self.__m_collect_python_files():
-                files.append(self.__m_parse_file(py_path, class_count))
-                class_count += len(files[-1].m_classes)
+            files = [self.__m_parse_file(path) for path in self.__m_collect_python_files()]
+            self.__m_require_unique_ids(files)
             return files
         except Exception as exc:
             raise RuntimeError(f"Python AST scan failed: {exc}") from exc
+        finally:
+            pass
+
+    def __m_require_unique_ids(self, files: list[FileRecord]) -> bool:
+        """Raise if two classes would share an address or, whatever the case, a file name."""
+        try:
+            file_by_id: dict[str, str] = {}
+            for record in (record for file in files for record in file.m_classes):
+                key = record.m_class_id.casefold()
+                if key in file_by_id:
+                    places = f"{file_by_id[key]}, {record.m_file}"
+                    raise ValueError(f"two classes are named {record.m_class_id}: {places}")
+                file_by_id[key] = record.m_file
+            return True
+        except Exception:
+            raise
         finally:
             pass
 
@@ -59,17 +72,16 @@ class PythonAstScanner:
         finally:
             pass
 
-    def __m_parse_file(self, py_path: Path, first_class_id: int) -> FileRecord:
+    def __m_parse_file(self, py_path: Path) -> FileRecord:
         """Parse one Python file and record its imports and top-level classes."""
         try:
             rel = py_path.relative_to(self.__m_repo_root).as_posix()
             module = self.__m_top_module(self.__m_module_name_from_rel(rel))
             tree = ast.parse(py_path.read_text(encoding="utf-8"), filename=rel)
             imported_names, imported_modules = self.__m_collect_imports(tree)
-            class_nodes = [node for node in tree.body if isinstance(node, ast.ClassDef)]
             classes = tuple(
                 ClassRecord(
-                    m_class_id=class_id,
+                    m_class_id=node.name,
                     m_name=node.name,
                     m_module=module,
                     m_file=rel,
@@ -79,7 +91,8 @@ class PythonAstScanner:
                     m_methods=self.__m_read_methods(node),
                     m_imported_names=imported_names,
                 )
-                for class_id, node in enumerate(class_nodes, start=first_class_id)
+                for node in tree.body
+                if isinstance(node, ast.ClassDef)
             )
             return FileRecord(module, imported_modules, classes)
         except Exception as exc:

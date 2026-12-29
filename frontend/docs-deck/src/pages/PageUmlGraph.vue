@@ -13,12 +13,12 @@ const props = defineProps<{
   classes: DecodedClass[];
   edges: DecodedEdge[];
   modules: ModuleEntry[];
-  selectedClassId?: number;
+  selectedClassId?: string;
   selectedFnName?: string;
 }>();
 
 const emit = defineEmits<{
-  (e: 'navigate', target: { page: DeckPageId; cls?: number; fn?: string; mod?: string }): void;
+  (e: 'navigate', target: { page: DeckPageId; cls?: string; fn?: string; mod?: string }): void;
 }>();
 
 const search = ref('');
@@ -33,9 +33,11 @@ const filteredClasses = computed(() =>
 );
 const classGroups = computed(() => groupByLayer(filteredClasses.value, props.modules));
 
-const activeClass = computed(
-  () => props.classes.find((c) => c.id === props.selectedClassId) ?? classGroups.value[0]?.classes[0] ?? null
-);
+/** The class of the address, or the first of the list when the address names none. */
+const activeClass = computed(() => {
+  if (props.selectedClassId) return props.classes.find((c) => c.id === props.selectedClassId) ?? null;
+  return classGroups.value[0]?.classes[0] ?? null;
+});
 
 const { cfgBundle, cfgLoading, cfgError } = useClassCfg(() => activeClass.value?.id);
 
@@ -52,7 +54,7 @@ const filterText = computed(() => {
 });
 
 /** The address of a class page: its first function is the one shown. */
-function classTarget(cls: DecodedClass): { page: DeckPageId; cls: number; fn?: string } {
+function classTarget(cls: DecodedClass): { page: DeckPageId; cls: string; fn?: string } {
   return { page: 'uml', cls: cls.id, fn: cls.methods[0]?.name };
 }
 </script>
@@ -132,6 +134,9 @@ function classTarget(cls: DecodedClass): { page: DeckPageId; cls: number; fn?: s
         v-else-if="cfgBundle && activeMethodName && cfgBundle.methods[activeMethodName]"
         :cfg="cfgBundle.methods[activeMethodName]"
       />
+    </section>
+    <section v-else-if="selectedClassId" class="ra-uml-canvas-wrap">
+      <p role="alert">There is no class "{{ selectedClassId }}" any more. Choose one from the list.</p>
     </section>
     <section v-else class="ra-uml-canvas-wrap">
       <p>No class found for {{ filterText }}.</p>
