@@ -5,10 +5,11 @@ import { computed } from 'vue';
 import type { NodeBaseState, NodeId } from '../../types/pipeline';
 import {
   DENOISE_DEMANDING, DENOISE_LIMIT_MAX_DB, DENOISE_LIMIT_MIN_DB, DENOISE_PRESETS, DENOISE_STABILITY_MAX_MS,
-  DENOISE_DEFAULT_LIMIT_DB, DENOISE_FALLBACK_ENGINE, denoisePresetFor, denoiseStrengthText, type DenoisePresetId,
+  DENOISE_FALLBACK_ENGINE, denoisePresetFor, denoiseStrengthText, type DenoisePresetId,
 } from '../../constants/denoiseConstants';
 import { denoiseStore, refreshDenoiseStatus } from '../../workstation/denoiseStore';
 import { usePolling } from '../../workstation/polling';
+import { settingsOf } from '../../workstation/nodeSettings';
 import { applyPopupToggle, clearPresetSelection } from '../../workstation/wsPopup';
 import { priorityEffect, priorityWhy } from './denoiseCopy';
 import { findDevice, modelsFor } from './denoiseDevices';
@@ -20,19 +21,21 @@ import ParamSlider from './ParamSlider.vue';
 import SubTabs from './SubTabs.vue';
 
 const props = defineProps<{ type: NodeId; nodeState: NodeBaseState; adv: boolean }>();
-const limit = computed(() => Number(props.nodeState.limit ?? DENOISE_DEFAULT_LIMIT_DB));
-const stability = computed(() => Number(props.nodeState.stabilityMs ?? 0));
-const device = computed(() => String(props.nodeState.device ?? 'auto'));
+/** The settings to show; changes are written to the node's state. */
+const settings = computed(() => settingsOf('denoise', props.nodeState));
+const limit = computed(() => settings.value.limit);
+const stability = computed(() => settings.value.stabilityMs);
+const device = computed(() => settings.value.device);
 // Automatic may have fallen back to another model, so the running one counts when it is on this device.
 const engine = computed(() => {
-  if (props.nodeState.model !== 'auto') return String(props.nodeState.model);
+  if (settings.value.model !== 'auto') return settings.value.model;
   const node = denoiseStore.status?.node;
   if (node?.engine && (device.value === 'auto' || findDevice(denoiseStore.status, device.value)?.key === node.device)) return node.engine;
   return modelsFor(denoiseStore.status, device.value)[0] ?? DENOISE_FALLBACK_ENGINE;
 });
 const onGameCard = computed(() => Boolean(findDevice(denoiseStore.status, device.value)?.used_by_games));
 const demanding = computed(() => DENOISE_DEMANDING.includes(engine.value));
-const priorityOn = computed(() => (props.nodeState.gpuPriority === 'on' || (props.nodeState.gpuPriority !== 'off' && demanding.value)));
+const priorityOn = computed(() => settings.value.gpuPriority === 'on' || (settings.value.gpuPriority !== 'off' && demanding.value));
 const priorityRefused = computed(() => (priorityOn.value ? denoiseStore.status?.node.gpu_priority_message ?? '' : ''));
 usePolling(refreshDenoiseStatus, DENOISE_POLL_MS);
 
@@ -55,7 +58,7 @@ function setPreset(id: DenoisePresetId, presetLimit: number): void {
 <template>
   <div class="ra-param-grid">
     <SubTabs :type="type" :adv="adv" :extra-tab="!adv && onGameCard ? PERFORMANCE_TAB : undefined">
-      <template #live><DenoiseLiveCard :adv="adv" :is-muted="nodeState.failPolicy === 'mute'" /></template>
+      <template #live><DenoiseLiveCard :adv="adv" :is-muted="settings.failPolicy === 'mute'" /></template>
       <template #processing>
         <DenoiseDeviceCard :node-state="nodeState" />
         <ParamSlider class="ra-param-card--wide" :slider="{
@@ -65,7 +68,7 @@ function setPreset(id: DenoisePresetId, presetLimit: number): void {
         }" @change="setLimit($event)">
           <template #above>
             <div class="ra-seg-options" role="group" aria-label="Strength">
-              <button v-for="preset in DENOISE_PRESETS" :key="preset.id" :id="`btn-denoise-preset-${preset.id}`" class="ra-seg-opt-btn" :class="{ 'is-active': nodeState.preset === preset.id }" :aria-pressed="nodeState.preset === preset.id" @click="setPreset(preset.id, preset.limit)">{{ preset.label }}</button>
+              <button v-for="preset in DENOISE_PRESETS" :key="preset.id" :id="`btn-denoise-preset-${preset.id}`" class="ra-seg-opt-btn" :class="{ 'is-active': settings.preset === preset.id }" :aria-pressed="settings.preset === preset.id" @click="setPreset(preset.id, preset.limit)">{{ preset.label }}</button>
             </div>
           </template>
         </ParamSlider>
@@ -79,14 +82,14 @@ function setPreset(id: DenoisePresetId, presetLimit: number): void {
             <input id="chk-denoise-priority" type="checkbox" :checked="priorityOn" @change="applyPopupToggle('gpuPriority', ($event.target as HTMLInputElement).checked ? 'on' : 'off')">
             <span>Prioritize denoise on GPU scheduler</span>
           </label>
-          <div v-if="nodeState.gpuPriority === 'auto'" id="denoise-priority-why" class="ra-form-hint">{{ priorityWhy(demanding) }}</div>
+          <div v-if="settings.gpuPriority === 'auto'" id="denoise-priority-why" class="ra-form-hint">{{ priorityWhy(demanding) }}</div>
           <div id="denoise-priority-effect" class="ra-form-hint">{{ priorityEffect(priorityOn) }}</div>
           <div v-if="priorityRefused" id="denoise-priority-refused" class="ra-form-hint" :title="priorityRefused">Windows did not allow this, so your game goes first.</div>
         </div>
         <template v-if="adv">
           <ParamChoice label="When the PC can't keep up" help="denoise_fail"
             :options="[{ value: 'dry', label: 'Let my mic through' }, { value: 'mute', label: 'Mute' }]"
-            :value="nodeState.failPolicy === 'mute' ? 'mute' : 'dry'" @change="applyPopupToggle('failPolicy', $event)" />
+            :value="settings.failPolicy === 'mute' ? 'mute' : 'dry'" @change="applyPopupToggle('failPolicy', $event)" />
           <ParamSlider :slider="{
             inputId: 'slider-denoise-stability', label: 'Extra stability buffer', help: 'denoise_stability',
             spokenLabel: 'Extra stability buffer in milliseconds', value: stability, min: 0,

@@ -1,22 +1,23 @@
 <script setup lang="ts">
+import { computed } from 'vue';
 import { ANC_REFERENCE_MICS } from '../../constants/ancChoices';
 import { AncUiConstants } from '../../constants/ancUiConstants';
 import type { NodeBaseState, NodeId } from '../../types/pipeline';
+import { settingsOf } from '../../workstation/nodeSettings';
 import { applyPopupToggle, setNodeConfigMode } from '../../workstation/wsPopup';
 import HelpBtn from './HelpBtn.vue';
 import ParamChoice from './ParamChoice.vue';
 import ParamSlider from './ParamSlider.vue';
 import SubTabs from './SubTabs.vue';
 import { signedText } from '../../workstation/minusSign';
-import { numberOr } from '../../workstation/apiValues';
 
 const props = defineProps<{ type: NodeId; nodeState: NodeBaseState; adv: boolean }>();
-/** The name of the saved reference microphone. */
-const deviceName = (): string => String(props.nodeState.dev ?? '');
+/** The settings to show; changes are written to the node's state. */
+const settings = computed(() => settingsOf('anc_input', props.nodeState));
 /** The delay compensation in samples at the app's rate. */
-const delaySamples = (): number => Math.round(numberOr(props.nodeState.delayComp) * AncUiConstants.SAMPLES_PER_MS);
+const delaySamples = (): number => Math.round(settings.value.delayComp * AncUiConstants.SAMPLES_PER_MS);
 /** How far apart the microphones are for the delay compensation to fit, in centimetres. */
-const spacingCm = (): number => numberOr(props.nodeState.delayComp) * AncUiConstants.SOUND_CM_PER_MS;
+const spacingCm = (): number => settings.value.delayComp * AncUiConstants.SOUND_CM_PER_MS;
 /** Write a slider's number into the node. */
 function setNum(key: string, value: number): void {
   props.nodeState[key] = value;
@@ -32,28 +33,28 @@ function setNum(key: string, value: number): void {
             <span class="ra-param-name-wrap"><span>Ambient Noise Reference Microphone</span><HelpBtn help-key="anc_input_dev" /></span>
           </div>
           <select v-select-face aria-label="Ambient Noise Reference Microphone" class="ra-form-select" @change="nodeState.dev = ($event.target as HTMLSelectElement).value">
-            <option v-for="mic in ANC_REFERENCE_MICS" :key="mic.value" :value="mic.value" :selected="deviceName().includes(mic.match)">{{ mic.label }}</option>
+            <option v-for="mic in ANC_REFERENCE_MICS" :key="mic.value" :value="mic.value" :selected="settings.dev.includes(mic.match)">{{ mic.label }}</option>
           </select>
         </div>
         <ParamSlider class="ra-param-card--wide" :slider="{
-          id: 'val-ancin-trim', label: 'Ambient Gain Trim', help: 'anc_input_trim', value: numberOr(nodeState.trim),
-          ...AncUiConstants.TRIM_SLIDER, text: `${signedText(numberOr(nodeState.trim))} dB`
+          id: 'val-ancin-trim', label: 'Ambient Gain Trim', help: 'anc_input_trim', value: settings.trim,
+          ...AncUiConstants.TRIM_SLIDER, text: `${signedText(settings.trim)} dB`
         }" @change="setNum('trim', $event)" />
       </template>
       <template #alignment>
         <ParamSlider class="ra-param-card--wide" :slider="{
           id: 'val-ancin-delay', label: 'Physical Delay Compensation', help: 'anc_input_delay',
-          value: numberOr(nodeState.delayComp), ...AncUiConstants.DELAY_COMP_SLIDER,
-          text: `${numberOr(nodeState.delayComp).toFixed(1)} ms`
+          value: settings.delayComp, ...AncUiConstants.DELAY_COMP_SLIDER,
+          text: `${settings.delayComp.toFixed(1)} ms`
         }" @change="setNum('delayComp', $event)">
           <div class="ra-form-hint ra-param-note">
             Est. Mic Spacing: <strong id="val-ancin-dist" class="ra-param-note__value">{{ (spacingCm() / 100).toFixed(2) }}m (~{{ Math.round(spacingCm()) }}cm)</strong>
           </div>
         </ParamSlider>
         <ParamChoice class="ra-param-card--wide" label="Polarity Inversion" help="anc_polarity"
-          :text="nodeState.phaseInvert ? '180° Inverted' : '0° Normal'"
+          :text="settings.phaseInvert ? '180° Inverted' : '0° Normal'"
           :options="[{ value: false, label: '0° In-Phase (Standard)' }, { value: true, label: '180° Inverted (Hardware Reversal)' }]"
-          :value="Boolean(nodeState.phaseInvert)" @change="applyPopupToggle('phaseInvert', $event)" />
+          :value="settings.phaseInvert" @change="applyPopupToggle('phaseInvert', $event)" />
       </template>
     </SubTabs>
   </div>
@@ -65,7 +66,7 @@ function setNum(key: string, value: number): void {
             <span class="ra-param-name-wrap"><span>Hardware Sensor Device</span><HelpBtn help-key="anc_device" /></span>
           </div>
           <select v-select-face aria-label="Hardware Sensor Device" class="ra-form-select" @change="nodeState.dev = ($event.target as HTMLSelectElement).value">
-            <option v-for="mic in ANC_REFERENCE_MICS" :key="mic.value" :value="mic.value" :selected="deviceName().includes(mic.match)">{{ mic.shortLabel }}</option>
+            <option v-for="mic in ANC_REFERENCE_MICS" :key="mic.value" :value="mic.value" :selected="settings.dev.includes(mic.match)">{{ mic.shortLabel }}</option>
           </select>
         </div>
         <div class="ra-param-card ra-param-card--wide">

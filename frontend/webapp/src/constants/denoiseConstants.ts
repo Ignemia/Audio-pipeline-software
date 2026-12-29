@@ -45,8 +45,7 @@ export const DENOISE_PRESETS = [
 /** A strength preset; 'custom' stands for any other strength. */
 export type DenoisePresetId = (typeof DENOISE_PRESETS)[number]['id'];
 
-// Shown until the node has reported its own values; equal to the backend defaults.
-export const DENOISE_DEFAULT_LIMIT_DB = 28;
+// Shown until the node has reported its own model; equal to the backend's choice.
 export const DENOISE_FALLBACK_ENGINE = 'dpdfnet8';
 
 /** The parameter values a preset sets. */

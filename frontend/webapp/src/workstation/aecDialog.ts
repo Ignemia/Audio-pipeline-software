@@ -2,11 +2,12 @@
 import { clampNumber } from '../../../shared/src/types/common.ts';
 import { AecMacroUiConstants } from '../constants/aecMacroUiConstants.ts';
 import type { NodeBaseState } from '../types/pipeline';
+import { settingsOf } from './nodeSettings';
 import { popup } from './wsState';
 
 /** Set the echo canceller's values from its Basic strength; at 0 % the double-talk sensitivity stays, as in the app. */
 export function applyAecBasicMacros(nodeState: NodeBaseState): boolean {
-  const pct = clampNumber(Number(nodeState.aecStrength ?? AecMacroUiConstants.DEFAULT_STRENGTH_PCT), 0, 100);
+  const pct = clampNumber(settingsOf('aec', nodeState).aecStrength, 0, 100);
   nodeState.aecStrength = pct;
   if (pct <= 0) {
     nodeState.stepSize = AecMacroUiConstants.STEP_SIZE_BASE;

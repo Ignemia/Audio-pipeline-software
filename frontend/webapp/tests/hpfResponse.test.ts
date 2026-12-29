@@ -40,6 +40,6 @@ test('the neutral Q gives 3 dB less at the cutoff, and the strongest resonance s
 // node --test cannot load a component, so what redraws the curve is checked in its source.
 test('the panel redraws for each setting and for a new size', () => {
   const panel = readFileSync(new URL('../src/components/panels/PanelHpf.vue', import.meta.url), 'utf8');
-  assert.match(panel, /watch\(\(\) => \[props\.nodeState\.cutoff, props\.nodeState\.slope, props\.nodeState\.qFactor\], redraw\)/);
+  assert.match(panel, /watch\(\(\) => \[settings\.value\.cutoff, settings\.value\.slope, settings\.value\.qFactor\], redraw\)/);
   assert.match(panel, /new ResizeObserver\(redraw\)/);
 });

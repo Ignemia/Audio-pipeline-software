@@ -1,9 +1,10 @@
 <script setup lang="ts">
-import { onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import type { NodeBaseState, NodeId } from '../../types/pipeline';
 import { HPF_CUTOFF_CHOICES } from '../../constants/basicChoices';
 import { HpfUiConstants, type HpfSlope } from '../../constants/hpfUiConstants';
 import { drawHpfCurve } from '../../workstation/hpfCanvas';
+import { settingsOf } from '../../workstation/nodeSettings';
 import { applyPopupToggle } from '../../workstation/wsPopup';
 import HelpBtn from './HelpBtn.vue';
 import ParamChoice from './ParamChoice.vue';
@@ -11,6 +12,8 @@ import ParamSlider from './ParamSlider.vue';
 import { inputValue } from '../../workstation/inputEvents';
 
 const props = defineProps<{ type: NodeId; nodeState: NodeBaseState; adv: boolean }>();
+/** The settings to show; changes are written to the node's state. */
+const settings = computed(() => settingsOf('hpf', props.nodeState));
 const canvas = ref<HTMLCanvasElement | null>(null);
 const SLOPES: readonly { value: HpfSlope; label: string }[] = [
   { value: HpfUiConstants.SLOPE_ORDER_1, label: '6 dB/oct (1st Order Gentle)' },
@@ -28,8 +31,8 @@ function setQ(q: number): void {
 
 /** Draw the response curve, which only Advanced shows. */
 function redraw(): void {
-  const { cutoff, slope, qFactor } = props.nodeState;
-  drawHpfCurve(canvas.value, Number(cutoff), String(slope), Number(qFactor ?? HpfUiConstants.NEUTRAL_Q));
+  const { cutoff, slope, qFactor } = settings.value;
+  drawHpfCurve(canvas.value, cutoff, slope, qFactor);
 }
 
 // Reports the first size as well, so it also draws the curve when Advanced opens.
@@ -47,32 +50,32 @@ onMounted(() => {
 });
 onBeforeUnmount(() => observer?.disconnect());
 watch(canvas, observeCurve);
-watch(() => [props.nodeState.cutoff, props.nodeState.slope, props.nodeState.qFactor], redraw);
+watch(() => [settings.value.cutoff, settings.value.slope, settings.value.qFactor], redraw);
 </script>
 
 <template>
   <div v-if="!adv" class="ra-param-stack">
-    <ParamChoice label="Desk Rumble &amp; Plosive Filter" help="hpf_cutoff" text-id="val-hpf-basic" :text="`${nodeState.cutoff} Hz`"
-      :options="HPF_CUTOFF_CHOICES" :value="Number(nodeState.cutoff)" @change="applyPopupToggle('cutoff', $event)" />
+    <ParamChoice label="Desk Rumble &amp; Plosive Filter" help="hpf_cutoff" text-id="val-hpf-basic" :text="`${settings.cutoff} Hz`"
+      :options="HPF_CUTOFF_CHOICES" :value="settings.cutoff" @change="applyPopupToggle('cutoff', $event)" />
   </div>
 
   <div v-else class="ra-param-stack">
     <div class="ra-hpf-curve"><canvas id="hpf-canvas" ref="canvas"></canvas></div>
     <div class="ra-param-grid">
       <ParamSlider :slider="{
-        id: 'val-hpf-cut', label: 'Cutoff Frequency', help: 'hpf_cutoff', value: Number(nodeState.cutoff),
-        ...HpfUiConstants.CUTOFF_SLIDER, text: `${nodeState.cutoff} Hz`
+        id: 'val-hpf-cut', label: 'Cutoff Frequency', help: 'hpf_cutoff', value: settings.cutoff,
+        ...HpfUiConstants.CUTOFF_SLIDER, text: `${settings.cutoff} Hz`
       }" @change="nodeState.cutoff = $event" />
       <ParamSlider :slider="{
-        id: 'val-hpf-q', label: 'Q Resonance Factor', help: 'hpf_q', value: Number(nodeState.qFactor ?? HpfUiConstants.NEUTRAL_Q),
-        ...HpfUiConstants.Q_SLIDER, text: Number(nodeState.qFactor ?? HpfUiConstants.NEUTRAL_Q).toFixed(3)
+        id: 'val-hpf-q', label: 'Q Resonance Factor', help: 'hpf_q', value: settings.qFactor,
+        ...HpfUiConstants.Q_SLIDER, text: settings.qFactor.toFixed(3)
       }" @change="setQ($event)" />
       <div class="ra-param-card ra-param-card--wide">
         <div class="ra-param-label-row">
           <span class="ra-param-name-wrap"><span>Filter Slope</span><HelpBtn help-key="hpf_slope" /></span>
         </div>
         <select v-select-face aria-label="Filter Slope" class="ra-form-select" @change="nodeState.slope = inputValue($event)">
-          <option v-for="o in SLOPES" :key="o.value" :value="o.value" :selected="nodeState.slope === o.value">{{ o.label }}</option>
+          <option v-for="o in SLOPES" :key="o.value" :value="o.value" :selected="settings.slope === o.value">{{ o.label }}</option>
         </select>
       </div>
     </div>

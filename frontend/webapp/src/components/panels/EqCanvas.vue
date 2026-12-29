@@ -3,6 +3,7 @@
 // spectrum is drawn on its own canvas behind, outside Vue's reactivity (M-15).
 import { computed, onBeforeUnmount, onMounted, ref, watch, watchEffect } from 'vue';
 import { EqCurveTypes } from '../../constants/eqCurveTypes';
+import type { EqSettings } from '../../types/nodeSettings';
 import type { NodeBaseState } from '../../types/pipeline';
 import { connection } from '../../workstation/connection';
 import { drawEqCanvas, type EqHandle, type EqPoint } from '../../workstation/eqCanvas';
@@ -10,6 +11,7 @@ import { snapGain } from '../../workstation/eqGeometry';
 import { clampBandFrequency } from '../../workstation/eqMath';
 import { plotNotice } from '../../workstation/eqPlotNotice';
 import { HANDLE_MIN_HZ_RATIO, nearestItem, PLOT_MARGIN, plotCursor, ratioToHz, slopeFromPointer, withSlope, yToDb } from '../../workstation/eqView';
+import { settingsOf } from '../../workstation/nodeSettings';
 import { spectrumStatus, spectrumStream } from '../../workstation/spectrumFeed';
 import { outputGainInSpectrum, paintSpectrumLayer } from '../../workstation/spectrumLayer';
 import { spectrumPrefs } from '../../workstation/spectrumPrefs';
@@ -18,6 +20,8 @@ import { eqResponse, eqResponseFailed } from '../../workstation/eqResponseStore'
 import { flushNodePreview, scheduleNodePreview } from '../../workstation/nodeParamQueue';
 
 const props = defineProps<{ nodeState: NodeBaseState; adv: boolean }>();
+/** The settings to show; changes are written to the node's state. */
+const settings = computed(() => settingsOf('eq', props.nodeState));
 const canvas = ref<HTMLCanvasElement | null>(null);
 const dragged = ref(-1);
 const hovered = ref(-1);
@@ -53,7 +57,7 @@ const notice = computed(() => plotNotice({
 }));
 
 /** One of the per-band lists of the settings, empty when missing. */
-const list = (key: string): number[] => (Array.isArray(props.nodeState[key]) ? (props.nodeState[key] as number[]) : []);
+const list = (key: keyof Pick<EqSettings, 'gains' | 'frequencies' | 'slopes' | 'slopeManual'>): number[] => (Array.isArray(props.nodeState[key]) ? (props.nodeState[key] as number[]) : []);
 
 watchEffect(() => {
   void resized.value;
@@ -63,7 +67,7 @@ watchEffect(() => {
     slopes: [...list('slopes')],
     slopeManual: [...list('slopeManual')],
     response: eqResponse.value,
-    showHandles: props.adv && props.nodeState.curveType === EqCurveTypes.HANDLES,
+    showHandles: props.adv && settings.value.curveType === EqCurveTypes.HANDLES,
     hovered: hovered.value,
     dragged: dragged.value,
   });
@@ -89,7 +93,7 @@ function itemAt(x: number, y: number): EqPoint | EqHandle | null {
 
 /** What a drag of a point may change now; Shift keeps the frequency. */
 function freedom(e: PointerEvent): { gain: boolean; frequency: boolean } {
-  return { gain: !props.nodeState.lockVertical, frequency: props.adv && props.nodeState.lockHorizontal === false && !e.shiftKey };
+  return { gain: !settings.value.lockVertical, frequency: props.adv && !settings.value.lockHorizontal && !e.shiftKey };
 }
 
 /** Mouse pointer for what lies under it. */

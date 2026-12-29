@@ -4,7 +4,7 @@ import { LimiterUiConstants } from './limiterUiConstants.ts';
 import { DEFAULT_CURVE_TYPE } from './eqCurveTypes.ts';
 import { DEFAULT_BANDS, NAMED_BANDS } from './eqLimits.ts';
 import { MONITOR_DEFAULT_LABEL } from './monitorOutput.ts';
-import type { AecSettings, GateSettings, SpeechGateSettings } from '../types/nodeSettings.ts';
+import type { TypedNodeSettings } from '../types/nodeSettings.ts';
 import type { GlobalState, GraphEdge, NodeId, NodeMeta, NodePositionMap, NodeStateMap } from '../types/pipeline.ts';
 
 export const SETTINGS_SCHEMA_FALLBACK_VERSION = 9;
@@ -77,7 +77,7 @@ export function createDefaultNodeStates(): NodeStateMap {
       delayMode: 'auto', manualDelayMs: 0, stepSize: 0.45, dtdSensitivity: 0.55, resDepthDb: 18,
       gainFloorDb: -24, dereverbEnabled: false, dereverbStrength: 45, roomRt60Ms: 450, earlyReflectMs: 32,
       divergenceGuard: true, bypassed: false,
-    } satisfies AecSettings,
+    },
     anc_input: { mode: 'basic', dev: 'Realtek Audio (Rear Ambient Mic)', trim: 0.0, delayComp: 2.5, phaseInvert: false, bypassed: false },
     anc_filter: {
       mode: 'basic', strength: 85, depthDb: -18.0, phaseAlign: 0.0, leakProtect: 45,
@@ -87,13 +87,13 @@ export function createDefaultNodeStates(): NodeStateMap {
       mode: 'basic', thresh: -48.0, closeThresh: -54.0, attack: 2.0, hold: 150, release: 200, floor: -40,
       detectMode: 'RMS', rmsWindowMs: 15.0, sidechainEnabled: true, sidechainHpfHz: 250.0, sidechainLpfHz: 4500.0,
       autoFloorMargin: true, lookaheadMs: 20, bypassed: false,
-    } satisfies GateSettings,
+    },
     speech_gate: {
       mode: 'basic', preset: 'conversation', sensitivity: 50, gateMode: 'gate', failPolicy: 'fail_open',
       backend: 'silero_onnx', onThresh: 0.5, offThresh: 0.35, onsetMs: 40, hangoverMs: 300, minHoldMs: 150,
       singingOpensGate: false, pttReleaseAlign: true, lookaheadMs: 120, attackMs: 5, releaseMs: 40,
       smoothMs: 20, floorDb: -120, minLevelDb: -50, modelPath: '', bypassed: false,
-    } satisfies SpeechGateSettings,
+    },
     denoise: {
       mode: 'basic', model: 'auto', limit: 28, preset: 'balanced', failPolicy: 'dry', stabilityMs: 0,
       device: 'auto', gpuPriority: 'auto', bypassed: false,
@@ -135,7 +135,7 @@ export function createDefaultNodeStates(): NodeStateMap {
       bypassed: false,
     },
     output: { dest: 'VB-Cable In', gain: 0.0, outputCap: 0.0, gainSmoothMs: 5.0, bypassed: false },
-  };
+  } satisfies TypedNodeSettings;
 }
 
 /** The global settings the page starts with. */

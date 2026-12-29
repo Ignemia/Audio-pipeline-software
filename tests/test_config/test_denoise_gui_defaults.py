@@ -81,7 +81,6 @@ class TestDenoiseGuiDefaults:
             page = WebappModuleRunner.s_Evaluate(MODEL_TABLE_SCRIPT)
             assert tuple(page["engines"]) == DenoiseParameterConfig.USER_ENGINES
 
-            assert f"DENOISE_DEFAULT_LIMIT_DB = {DenoiseConstants.DEFAULT_LIMIT_DB:g};" in constants
             fallback = DenoiseModelMatrix.PROCESSOR_MODELS[0].value
             assert f"DENOISE_FALLBACK_ENGINE = '{fallback}';" in constants
 

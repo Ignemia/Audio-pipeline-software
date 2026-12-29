@@ -3,8 +3,8 @@ import { computed } from 'vue';
 import { LimiterPresetUiCatalog } from '../../constants/limiterPresetUiCatalog';
 import { LimiterUiConstants } from '../../constants/limiterUiConstants';
 import type { NodeBaseState, NodeId } from '../../types/pipeline';
-import { num } from '../../workstation/apiValues';
 import { handleLimiterCeiling, setLimiterReaction } from '../../workstation/limiterDialog';
+import { settingsOf } from '../../workstation/nodeSettings';
 import { applyPopupToggle } from '../../workstation/wsPopup';
 import ChipLabel from './ChipLabel.vue';
 import HelpBtn from './HelpBtn.vue';
@@ -16,17 +16,20 @@ import LimiterLiveCard from './LimiterLiveCard.vue';
 import { reactionText } from '../../workstation/limiterReaction';
 
 const props = defineProps<{ type: NodeId; nodeState: NodeBaseState; adv: boolean }>();
+/** The settings to show; changes are written to the node's state. */
+const settings = computed(() => settingsOf('limiter', props.nodeState));
 
-const ceil = computed(() => (props.nodeState.ceiling !== undefined ? Number(props.nodeState.ceiling) : LimiterUiConstants.DEFAULT_CEILING_DB));
+const ceil = computed(() => settings.value.ceiling);
+/** The reaction in use; a state without one is judged by its release time. */
 const reactionMode = computed(() => {
-  if (props.nodeState.reactionMode) return String(props.nodeState.reactionMode);
-  return Number(props.nodeState.release) <= LimiterUiConstants.FAST_RELEASE_MS + LimiterUiConstants.REACTION_GUESS_MARGIN_MS ? LimiterUiConstants.REACTION_FAST : LimiterUiConstants.REACTION_SMOOTH;
+  if (props.nodeState.reactionMode) return settings.value.reactionMode;
+  return settings.value.release <= LimiterUiConstants.FAST_RELEASE_MS + LimiterUiConstants.REACTION_GUESS_MARGIN_MS ? LimiterUiConstants.REACTION_FAST : LimiterUiConstants.REACTION_SMOOTH;
 });
-const release = computed(() => num(props.nodeState.release, LimiterUiConstants.DEFAULT_RELEASE_MS));
-const lookahead = computed(() => num(props.nodeState.lookahead, LimiterUiConstants.DEFAULT_LOOKAHEAD_MS));
-const holdMs = computed(() => num(props.nodeState.holdMs, LimiterUiConstants.DEFAULT_HOLD_MS));
-const truePeak = computed(() => props.nodeState.truePeak !== false);
-const autoRel = computed(() => props.nodeState.autoRelease !== false);
+const release = computed(() => settings.value.release);
+const lookahead = computed(() => settings.value.lookahead);
+const holdMs = computed(() => settings.value.holdMs);
+const truePeak = computed(() => settings.value.truePeak);
+const autoRel = computed(() => settings.value.autoRelease);
 const reactionLabel = computed(() => reactionText(reactionMode.value, release.value));
 </script>
 
@@ -34,7 +37,7 @@ const reactionLabel = computed(() => reactionText(reactionMode.value, release.va
   <div v-if="!adv" class="ra-param-grid">
     <SubTabs :type="type" :adv="adv">
       <template #live>
-        <LimiterGuardCard :ceiling="ceil" :lookahead="lookahead" :is-bypassed="Boolean(nodeState.bypassed)" />
+        <LimiterGuardCard :ceiling="ceil" :lookahead="lookahead" :is-bypassed="settings.bypassed" />
       </template>
       <template #main>
         <ParamSlider :slider="{

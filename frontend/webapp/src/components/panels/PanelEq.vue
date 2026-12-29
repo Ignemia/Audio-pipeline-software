@@ -6,6 +6,7 @@ import { BAND_COUNT_CHOICES, DEFAULT_BANDS, EQ_MAX_DB, MAX_BANDS, MIN_BANDS } fr
 import type { NodeBaseState, NodeId } from '../../types/pipeline';
 import { gainTag, gainTagTitle, snapGain } from '../../workstation/eqGeometry';
 import { bandFrequencies, bandLists, clampBandFrequency, formatHz, spokenHz, typedBandCount, typedFrequency } from '../../workstation/eqMath';
+import { settingsOf } from '../../workstation/nodeSettings';
 import { onPopupBodyMutated } from '../../workstation/wsPopup';
 import { redrawPopup } from '../../workstation/wsState';
 import EqCanvas from './EqCanvas.vue';
@@ -13,6 +14,8 @@ import HelpBtn from './HelpBtn.vue';
 import { signedText } from '../../workstation/minusSign';
 
 const props = defineProps<{ type: NodeId; nodeState: NodeBaseState; adv: boolean }>();
+/** The settings to show; changes are written to the node's state. */
+const settings = computed(() => settingsOf('eq', props.nodeState));
 
 const BAND_COUNT_TITLE = `Type number of EQ bands (${MIN_BANDS} to ${MAX_BANDS})`;
 const GAIN_TITLE = `Click to type exact dB value (-${EQ_MAX_DB} to +${EQ_MAX_DB})`;
@@ -27,9 +30,9 @@ const freqs = computed(() => {
   const saved = props.nodeState.frequencies;
   return Array.isArray(saved) && saved.length === count.value ? (saved as number[]) : bandFrequencies(count.value);
 });
-const curveType = computed(() => (isEqCurveType(props.nodeState.curveType) ? props.nodeState.curveType : DEFAULT_CURVE_TYPE));
-const hLocked = computed(() => props.nodeState.lockHorizontal !== false);
-const vLocked = computed(() => Boolean(props.nodeState.lockVertical));
+const curveType = computed(() => (isEqCurveType(settings.value.curveType) ? settings.value.curveType : DEFAULT_CURVE_TYPE));
+const hLocked = computed(() => settings.value.lockHorizontal);
+const vLocked = computed(() => settings.value.lockVertical);
 
 /** The gain of a band; 0 when it has none. */
 const gainAt = (i: number): number => (gains.value[i] !== undefined ? gains.value[i] : 0);
@@ -116,12 +119,12 @@ function onFreqBlur(ev: Event, i: number): void {
 
 /** Lock or unlock dragging sideways. */
 function toggleH(): void {
-  props.nodeState.lockHorizontal = props.nodeState.lockHorizontal === false;
+  props.nodeState.lockHorizontal = !hLocked.value;
 }
 
 /** Lock or unlock dragging up and down. */
 function toggleV(): void {
-  props.nodeState.lockVertical = !props.nodeState.lockVertical;
+  props.nodeState.lockVertical = !vLocked.value;
 }
 </script>
 
@@ -186,10 +189,10 @@ function toggleV(): void {
 
     <label class="ra-eq-band-label">
       Output gain
-      <input type="range" class="ra-eq-output-slider" :min="-EQ_MAX_DB" :max="EQ_MAX_DB" step="0.1" :value="Number(nodeState.outGain) || 0"
-        aria-label="Output gain" :aria-valuetext="`${signedText(Number(nodeState.outGain) || 0)} dB`"
+      <input type="range" class="ra-eq-output-slider" :min="-EQ_MAX_DB" :max="EQ_MAX_DB" step="0.1" :value="settings.outGain"
+        aria-label="Output gain" :aria-valuetext="`${signedText(settings.outGain)} dB`"
         @input="nodeState.outGain = Number(target($event).value)">
-      {{ signedText(Number(nodeState.outGain) || 0) }} dB
+      {{ signedText(settings.outGain) }} dB
     </label>
 
     <div class="ra-eq-faders-row">

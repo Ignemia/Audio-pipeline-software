@@ -15,6 +15,3 @@ export const recordOrNull = (value: unknown): Record<string, unknown> | null =>
   value && typeof value === 'object' ? (value as Record<string, unknown>) : null;
 /** The value as a list of objects; empty when it is no list. */
 export const list = (value: unknown): Record<string, unknown>[] => (Array.isArray(value) ? value.map(record) : []);
-/** A node's value as a number; the fallback when the node has none. */
-export const numberOr = (value: unknown, fallback = 0): number =>
-  value === undefined || value === null ? fallback : Number(value);
