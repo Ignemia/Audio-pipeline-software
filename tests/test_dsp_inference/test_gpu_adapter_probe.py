@@ -7,6 +7,7 @@ from typing import Any
 
 import pytest
 
+from src.dsp_core import DspBaseConstants
 from src.dsp_inference import (
     GpuAdapterInfo,
     GpuAdapterProbe,
@@ -65,7 +66,7 @@ class TestGpuAdapterProbe:
                 description.VendorId = vendor
                 description.DeviceId = device
                 description.SubSysId = subsystem
-                description.DedicatedVideoMemory = memory_mb * InferenceConstants.BYTES_PER_MB
+                description.DedicatedVideoMemory = memory_mb * DspBaseConstants.BYTES_PER_MB
                 description.LuidLow = pointer.value
                 description.Flags = flags
                 return 0

@@ -1,7 +1,6 @@
 """Preselects a model for a device, and says which free device is worth a try."""
 
 from src.dsp_inference import (
-    InferenceConstants,
     InferenceDevice,
     InferenceDeviceInfo,
     InferenceDeviceKey,
@@ -60,9 +59,7 @@ class DenoiseHardwareAdvisor:
             cards = [
                 item
                 for item in devices
-                if item.m_is_graphics()
-                and not item.m_is_game_card
-                and item.m_memory_mb >= InferenceConstants.SEPARATE_CARD_MB
+                if item.m_is_separate_card() and not item.m_is_game_card
             ]
             if cards:
                 return max(cards, key=lambda item: item.m_memory_mb)

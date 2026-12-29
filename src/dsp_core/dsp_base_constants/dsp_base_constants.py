@@ -12,5 +12,6 @@ class DspBaseConstants:
     TAP_RAW_ID: str = "raw"
     DEFAULT_SPEAKER_ID: str = "default"  # loopback id: follow the Windows default speaker
     LATE_PERCENTILE: float = 99.0  # "p99": the slowest one percent of compute times
+    BYTES_PER_MB: int = 1024 * 1024
     SILENCE_DBFS: float = -120.0
     REFERENCE_SIGNAL_PEAK: float = 1e-4  # a far-end block with a higher peak carries a signal

@@ -4,7 +4,7 @@ import ctypes
 import sys
 from typing import Any
 
-from src.dsp_core import DspLog
+from src.dsp_core import DspBaseConstants, DspLog
 from src.dsp_inference.enums import GpuVendor
 from src.dsp_inference.gpu_adapter_info import GpuAdapterInfo
 from src.dsp_inference.gpu_bus_locator import GpuBusLocator
@@ -74,7 +74,7 @@ class GpuAdapterProbe:
                 index,
                 str(desc.Description).strip(),
                 GpuAdapterProbe.c_VendorFromPciId(desc.VendorId),
-                int(desc.DedicatedVideoMemory // InferenceConstants.BYTES_PER_MB),
+                int(desc.DedicatedVideoMemory // DspBaseConstants.BYTES_PER_MB),
                 f"{desc.VendorId:04x}-{desc.DeviceId:04x}-{desc.SubSysId:08x}",
                 GpuBusLocator.s_Locate(desc.LuidLow, desc.LuidHigh),
             )

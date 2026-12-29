@@ -3,13 +3,13 @@
 import ctypes
 import sys
 
+from src.dsp_core import DspBaseConstants
 from src.win32.memory_status_ex_struct import MemoryStatusExStruct
 
 
 class ComputerFacts:
     """Needs no administrator rights; a value that cannot be read is 0 or empty."""
 
-    BYTES_PER_MB: int = 1024 * 1024
     PROCESSOR_KEY: str = r"HARDWARE\DESCRIPTION\System\CentralProcessor\0"
     PROCESSOR_NAME_VALUE: str = "ProcessorNameString"
     # SYSTEM_LOGICAL_PROCESSOR_INFORMATION_EX, one record per core: relationship and size of the
@@ -28,7 +28,7 @@ class ComputerFacts:
             status.Length = ctypes.sizeof(status)
             if not ctypes.WinDLL("kernel32").GlobalMemoryStatusEx(ctypes.byref(status)):
                 return 0
-            return int(status.TotalPhys // ComputerFacts.BYTES_PER_MB)
+            return int(status.TotalPhys // DspBaseConstants.BYTES_PER_MB)
         except Exception:
             return 0
         finally:

@@ -10,6 +10,7 @@ from unittest.mock import MagicMock
 
 import pytest
 
+from src.dsp_core import DspBaseConstants
 from src.win32 import ComputerFacts
 
 
@@ -58,8 +59,8 @@ class TestComputerFacts:
             try:
                 status = pointer._obj  # ctypes.byref keeps the structure here
                 assert status.Length == self.MEMORY_STATUS_BYTES
-                status.TotalPhys = self.TOTAL_MB * ComputerFacts.BYTES_PER_MB
-                status.AvailPhys = ComputerFacts.BYTES_PER_MB
+                status.TotalPhys = self.TOTAL_MB * DspBaseConstants.BYTES_PER_MB
+                status.AvailPhys = DspBaseConstants.BYTES_PER_MB
                 return answer
             except Exception:
                 raise

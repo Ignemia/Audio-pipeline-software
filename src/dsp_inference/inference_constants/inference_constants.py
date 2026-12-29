@@ -246,4 +246,3 @@ class InferenceConstants:
     DXGI_FLAG_SOFTWARE: int = 2
     DXGI_IID_FACTORY1: str = "770aae78-f26f-4dba-a829-253c83d1b387"
     DXGI_MAX_ADAPTERS: int = 16
-    BYTES_PER_MB: int = 1024 * 1024

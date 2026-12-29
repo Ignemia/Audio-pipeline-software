@@ -56,7 +56,7 @@ class InferenceDeviceCatalog:
             if not playing:
                 return None
             first = min(playing, key=lambda card: card.m_index)
-            if first.m_vram_mb >= InferenceConstants.SEPARATE_CARD_MB:
+            if first.m_is_separate_card():
                 return first
             return max(playing, key=lambda card: card.m_vram_mb)
         except Exception:

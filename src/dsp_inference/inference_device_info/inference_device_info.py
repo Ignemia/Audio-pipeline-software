@@ -1,6 +1,7 @@
 """One thing in this computer that can run a model."""
 
 from src.dsp_inference.enums import GpuVendor, InferenceDevice, InferenceDeviceKey
+from src.dsp_inference.gpu_adapter_info import GpuAdapterInfo
 from src.dsp_inference.inference_constants import InferenceConstants
 
 
@@ -49,6 +50,15 @@ class InferenceDeviceInfo:
         """Return True for a graphics card, built-in graphics included."""
         try:
             return self.m_kind in (InferenceDevice.DIRECTML, InferenceDevice.APPLE_GPU)
+        except Exception:
+            return False
+        finally:
+            pass
+
+    def m_is_separate_card(self) -> bool:
+        """Return True for a separate graphics card, False for built-in graphics."""
+        try:
+            return self.m_is_graphics() and GpuAdapterInfo.s_IsSeparateMemory(self.m_memory_mb)
         except Exception:
             return False
         finally:

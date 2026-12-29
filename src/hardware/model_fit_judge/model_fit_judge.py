@@ -5,7 +5,6 @@ import math
 from src.dsp_core import ModelSpeedResult
 from src.dsp_inference import (
     GpuVendor,
-    InferenceConstants,
     InferenceDevice,
     InferenceDeviceInfo,
 )
@@ -80,9 +79,8 @@ class ModelFitJudge:
                     and device.m_memory_mb >= large_mb * HardwareConstants.USABLE_CARD_SHARE
                 )
                 return ModelFit.GOOD if is_enough and not device.m_is_game_card else ModelFit.TIGHT
-            is_separate = device.m_memory_mb >= InferenceConstants.SEPARATE_CARD_MB
             is_light = model == DenoiseEngineId.FASTENHANCER_S
-            return ModelFit.GOOD if is_separate or is_light else ModelFit.TIGHT
+            return ModelFit.GOOD if device.m_is_separate_card() or is_light else ModelFit.TIGHT
         except Exception:
             return ModelFit.UNKNOWN
         finally:
