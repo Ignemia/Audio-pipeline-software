@@ -1,6 +1,7 @@
 """WindowsMlCatalog and the NPU installer with scripted packages; nothing is downloaded."""
 
 import re
+import sys
 from types import SimpleNamespace
 from typing import Any
 from unittest.mock import Mock
@@ -132,11 +133,12 @@ class TestWindowsMlCatalog:
     @pytest.mark.parametrize("trouble", [1, OSError("pip is gone"), KeyboardInterrupt()])
     @pytest.mark.parametrize("is_online", [True, False])
     def test_installer_says_whether_the_packages_are_back(
-        self, trouble: int | BaseException, is_online: bool
+        self, monkeypatch: pytest.MonkeyPatch, trouble: int | BaseException, is_online: bool
     ) -> None:
         """After a failed, broken or interrupted step; offline the repair command is named."""
         try:
             commands: list[str] = []
+            monkeypatch.setattr(sys, "executable", "C:/my apps/python.exe")
 
             def run(command: list[str]) -> int:
                 """Fail in the middle of the swap, and offline while putting it back."""
@@ -152,7 +154,8 @@ class TestWindowsMlCatalog:
             assert result.m_is_err() and commands[-1].endswith("requirements.txt")
             message = result.m_get_message()
             assert (NpuRuntimeInstaller.MSG_RESTORED in message) is is_online
-            assert message.endswith(commands[-1]) is not is_online
+            repair = '& "C:/my apps/python.exe" -m pip install -r '
+            assert (repair in message) is not is_online
         except Exception:
             raise
         finally:

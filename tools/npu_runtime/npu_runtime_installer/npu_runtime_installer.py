@@ -1,5 +1,6 @@
 """Swap in Microsoft's Windows ML packages and fetch Intel's NPU part (user command only)."""
 
+import subprocess
 import sys
 from collections.abc import Callable
 from pathlib import Path
@@ -23,7 +24,7 @@ class NpuRuntimeInstaller:
     MSG_RESTORED: str = "the normal packages were put back"
     MSG_NOT_RESTORED: str = (
         "the normal packages could not be put back, so noise removal and the speech model cannot "
-        "run. Repair it with: {command}"
+        "run. Repair it in PowerShell with: & {command}"
     )
     MSG_INTERRUPTED: str = "stopped by the user"
     MSG_REMOVED: str = "NPU support removed"
@@ -110,7 +111,8 @@ class NpuRuntimeInstaller:
         try:
             outcome = self.MSG_RESTORED
             if self.m_remove().m_is_err():
-                outcome = self.MSG_NOT_RESTORED.format(command=" ".join(self.__m_normal_step()))
+                command = subprocess.list2cmdline(self.__m_normal_step())  # quotes its paths
+                outcome = self.MSG_NOT_RESTORED.format(command=command)
             message = f"{RuntimeInstallSteps.MSG_STEP_FAILED}: {reason}; {outcome}"
             return ServiceResult.s_Err(message, StatusCode.ERROR, False)
         except Exception as exc:
