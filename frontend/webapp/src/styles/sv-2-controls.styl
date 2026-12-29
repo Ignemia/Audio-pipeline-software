@@ -272,6 +272,12 @@ button:disabled:not(.ra-dropup-action-btn), select:disabled {
   cursor: default;
 }
 
+// A command to run elsewhere and the place of the settings can be marked and copied; the page itself cannot.
+.ra-command, .ra-storage-card__path {
+  cursor: text;
+  user-select: text;
+}
+
 // Cards
 .ra-param-card, .ra-live-card, .ra-vocal-normalizer-card, .ra-scream-guard-card, .ra-overarching-preset-card,
 .ra-anc-diagram-card {
