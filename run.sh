@@ -67,18 +67,21 @@ PORT=""
 TEST_ENV=0
 FORCE_SETUP=0
 FOLLOW=0
-EXTRA=""
 FLAGS_GIVEN=0
-while [ $# -gt 0 ]; do
-    case "$1" in
+# What is left in "$@" after this loop are the extra main.py arguments, each still one word.
+words_left=$#
+while [ "$words_left" -gt 0 ]; do
+    word=$1; shift; words_left=$((words_left - 1))
+    case "$word" in
         --test-env) TEST_ENV=1; FLAGS_GIVEN=1 ;;
-        --port) shift; PORT=${1:-}; FLAGS_GIVEN=1 ;;
+        --port)
+            PORT=${1:-}; FLAGS_GIVEN=1
+            [ "$words_left" -gt 0 ] && { shift; words_left=$((words_left - 1)); } ;;
         --setup) FORCE_SETUP=1 ;;
         --follow) FOLLOW=1 ;;
         --) ;;
-        *) EXTRA="$EXTRA $1"; FLAGS_GIVEN=1 ;;
+        *) set -- "$@" "$word"; FLAGS_GIVEN=1 ;;
     esac
-    shift
 done
 
 # ---------- helpers ----------
@@ -155,9 +158,9 @@ show_status() {
     if [ -f "$ARGS_FILE" ]; then port=$(sed -n 's/^port=//p' "$ARGS_FILE"); fi
     echo "Status : running (pid $(echo $pids | tr '\n' ' '))"
     if [ -f "$ARGS_FILE" ]; then
-        use_test=$(sed -n 's/^test_env=//p' "$ARGS_FILE")
-        more=$(sed -n 's/^extra=//p' "$ARGS_FILE")
-        echo "Flags  : main.py $(main_args_of "$port" "$use_test" "$more")"
+        test_flag=$(sed -n 's/^test_env=1$/ --test-env/p' "$ARGS_FILE")
+        more=$(sed -n 's/^arg=/ /p' "$ARGS_FILE" | tr -d '\n')
+        echo "Flags  : main.py -w $port -hl$test_flag$more"
     else echo "Flags  : unknown (started outside run.sh)"; fi
     if health=$(http_get "$(base_url "$port")/api/health"); then
         healthy_text=True; gate_text=$(speech_gate_backend "$health")
@@ -169,15 +172,9 @@ show_status() {
     echo "Logs   : ./run.sh logs   ($LOG_FILE)"
 }
 
-main_args_of() {
-    # The arguments main.py gets for a port, the test flag and the extra arguments.
-    all="-w $1 -hl"
-    [ "$2" = 1 ] && all="$all --test-env"
-    echo "$all$3"
-}
-
 start_server() {
-    port=$1; use_test=$2; more=$3
+    # $1: port, $2: 1 for --test-env, the rest: extra main.py arguments.
+    port=$1; use_test=$2; shift 2
     if [ -n "$(server_pids)" ]; then info "Server is already running. Use: ./run.sh restart"; show_status; return 0; fi
     if setup_needed; then
         info "Running setup.sh (dependencies or models changed / missing)..."
@@ -185,18 +182,20 @@ start_server() {
     fi
     healthy "$port" && die "Port $port already answers; another server is running there. Stop it or use --port."
 
-    main_args=$(main_args_of "$port" "$use_test" "$more")
-
     mkdir -p "$STATE_DIR"
+    {
+        printf 'port=%s\ntest_env=%s\n' "$port" "$use_test"
+        for word in "$@"; do printf 'arg=%s\n' "$word"; done
+    } > "$ARGS_FILE"
+    [ "$use_test" = 1 ] && set -- --test-env "$@"
+    set -- -w "$port" -hl "$@"
     [ -f "$LOG_FILE" ] && mv -f "$LOG_FILE" "$LOG_FILE.1"
     cd "$ROOT" || die "cannot enter $ROOT"
-    # shellcheck disable=SC2086
-    PYTHONUNBUFFERED=1 nohup "$(venv_python)" "$MAIN_PY" $main_args > "$LOG_FILE" 2>&1 &
+    PYTHONUNBUFFERED=1 nohup "$(venv_python)" "$MAIN_PY" "$@" > "$LOG_FILE" 2>&1 &
     pid=$!
     echo "$pid" > "$PID_FILE"
-    printf 'port=%s\ntest_env=%s\nextra=%s\n' "$port" "$use_test" "$more" > "$ARGS_FILE"
 
-    info "Starting: python main.py $main_args"
+    info "Starting: python main.py $*"
     waited=0
     while [ "$waited" -lt $((START_TIMEOUT_S * POLLS_PER_S)) ]; do
         if healthy "$port"; then printf '\033[32mServer is up: %s\033[0m\n' "$(base_url "$port")"; show_status; return 0; fi
@@ -212,18 +211,24 @@ start_server() {
 # ---------- dispatch ----------
 case "$COMMAND" in
     start)
-        start_server "${PORT:-$DEFAULT_PORT}" "$TEST_ENV" "$EXTRA" ;;
+        start_server "${PORT:-$DEFAULT_PORT}" "$TEST_ENV" "$@" ;;
     stop)
         stop_server ;;
     restart)
-        port=${PORT:-$DEFAULT_PORT}; use_test=$TEST_ENV; more=$EXTRA
+        port=${PORT:-$DEFAULT_PORT}; use_test=$TEST_ENV
         if [ "$FLAGS_GIVEN" -eq 0 ] && [ -f "$ARGS_FILE" ]; then
             port=$(sed -n 's/^port=//p' "$ARGS_FILE")
             use_test=$(sed -n 's/^test_env=//p' "$ARGS_FILE")
-            more=$(sed -n 's/^extra=//p' "$ARGS_FILE")
+            while IFS= read -r line; do
+                case "$line" in
+                    arg=*) set -- "$@" "${line#arg=}" ;;
+                    # Written before each argument had its own line: words split at spaces.
+                    extra=*) set -f; for word in ${line#extra=}; do set -- "$@" "$word"; done; set +f ;;
+                esac
+            done < "$ARGS_FILE"
         fi
         stop_server
-        start_server "$port" "$use_test" "$more" ;;
+        start_server "$port" "$use_test" "$@" ;;
     status)
         show_status ;;
     logs)
