@@ -1,5 +1,7 @@
 """Helper functions for PipelineStateStoreService."""
 
+from typing import TypeVar
+
 from src.config.default_settings_factory import DefaultSettingsFactory
 from src.config.environment_constants import EnvironmentConstants
 from src.config.global_settings_model import GlobalSettingsModel
@@ -8,9 +10,27 @@ from src.config.runtime_environment_policy import RuntimeEnvironmentPolicy
 from src.config.settings_json_keys import SettingsJsonKeys
 from src.config.settings_schema_constants import SettingsSchemaConstants
 from src.config.settings_schema_migrator import SettingsSchemaMigrator
+from src.config.state_store_constants import StateStoreConstants
 from src.config.user_settings_document import UserSettingsDocument
 from src.dsp_core import ServiceResult, StatusCode
 from src.dsp_graph import AudioGraphService, AuditionSelection, GraphConstants
+
+ResultData = TypeVar("ResultData")
+
+
+def Config_Failed(
+    action: str,
+    exc: Exception,
+    data: ResultData | None = None,
+    code: StatusCode = StatusCode.ERROR,
+) -> ServiceResult[ResultData]:
+    """Return the error of an unexpected failure, with what was tried in front."""
+    try:
+        return ServiceResult.s_Err(f"{action}: {exc}", code=code, data=data)
+    except Exception:
+        return ServiceResult.s_Err(action, code=code, data=data)
+    finally:
+        pass
 
 
 def Config_Create_Environment_Default_Document(
@@ -96,7 +116,7 @@ def Config_Apply_Global_Patch(
         next_doc = document.m_with_updates(global_settings=next_global, nodes=nodes)
         return ServiceResult.s_Ok((next_doc, next_global))
     except Exception as exc:
-        return ServiceResult.s_Err(f"{exc}", code=StatusCode.ERROR)
+        return Config_Failed(StateStoreConstants.MSG_GLOBAL_FAILED, exc)
     finally:
         pass
 
@@ -119,7 +139,9 @@ def Config_Merge_Node_Positions_Map(
             merged[dom_key] = pos_obj
         return ServiceResult.s_Ok(merged)
     except Exception as exc:
-        return ServiceResult.s_Err(f"{exc}", code=StatusCode.INVALID_PARAMETER)
+        return Config_Failed(
+            StateStoreConstants.MSG_POSITIONS_FAILED, exc, code=StatusCode.INVALID_PARAMETER
+        )
     finally:
         pass
 
@@ -146,6 +168,8 @@ def Config_Migrate_And_Parse_Document(
             return ServiceResult.s_Err(doc_res.m_get_message(), code=doc_res.m_get_code())
         return ServiceResult.s_Ok(parsed_doc)
     except Exception as exc:
-        return ServiceResult.s_Err(f"{exc}", code=StatusCode.INVALID_PARAMETER)
+        return Config_Failed(
+            StateStoreConstants.MSG_REPLACE_FAILED, exc, code=StatusCode.INVALID_PARAMETER
+        )
     finally:
         pass

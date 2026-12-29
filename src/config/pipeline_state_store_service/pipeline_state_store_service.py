@@ -14,6 +14,7 @@ from src.config.pipeline_state_store_service.utils import (
     Config_Apply_Global_Patch,
     Config_Create_Environment_Default_Document,
     Config_Drop_Locked_Nodes,
+    Config_Failed,
     Config_Merge_Node_Positions_Map,
     Config_Migrate_And_Parse_Document,
 )
@@ -208,7 +209,7 @@ class PipelineStateStoreService:
                     return ServiceResult.s_Err(flushed.m_get_message(), code=flushed.m_get_code())
                 return ServiceResult.s_Ok(self.__m_document.m_clone(), changed.m_get_message())
         except Exception as exc:
-            return ServiceResult.s_Err(f"{exc}", code=StatusCode.ERROR)
+            return Config_Failed(StateStoreConstants.MSG_UPDATE_FAILED, exc)
         finally:
             pass
 
@@ -235,7 +236,7 @@ class PipelineStateStoreService:
                     next_global.m_clone(), StateStoreConstants.MSG_GLOBAL_UPDATED
                 )
         except Exception as exc:
-            return ServiceResult.s_Err(f"{exc}", code=StatusCode.ERROR)
+            return Config_Failed(StateStoreConstants.MSG_GLOBAL_FAILED, exc)
         finally:
             pass
 
@@ -276,7 +277,7 @@ class PipelineStateStoreService:
                     )
                 return ServiceResult.s_Ok(updated.m_clone(), StateStoreConstants.MSG_NODE_UPDATED)
         except Exception as exc:
-            return ServiceResult.s_Err(f"{exc}", code=StatusCode.ERROR)
+            return Config_Failed(StateStoreConstants.MSG_NODE_FAILED, exc)
         finally:
             pass
 
@@ -306,7 +307,7 @@ class PipelineStateStoreService:
                     )
                 return ServiceResult.s_Ok(True, StateStoreConstants.MSG_GRAPH_UPDATED)
         except Exception as exc:
-            return ServiceResult.s_Err(f"{exc}", code=StatusCode.ERROR, data=False)
+            return Config_Failed(StateStoreConstants.MSG_GRAPH_FAILED, exc, data=False)
         finally:
             pass
 
@@ -320,7 +321,7 @@ class PipelineStateStoreService:
                 self.__m_schedule_debounced_flush_locked()
                 return ServiceResult.s_Ok(deduped, StateStoreConstants.MSG_LAYOUT_UPDATED)
         except Exception as exc:
-            return ServiceResult.s_Err(f"{exc}", code=StatusCode.ERROR)
+            return Config_Failed(StateStoreConstants.MSG_ACTIVE_NODES_FAILED, exc)
         finally:
             pass
 
@@ -354,7 +355,7 @@ class PipelineStateStoreService:
                     StateStoreConstants.MSG_LAYOUT_UPDATED,
                 )
         except Exception as exc:
-            return ServiceResult.s_Err(f"{exc}", code=StatusCode.ERROR)
+            return Config_Failed(StateStoreConstants.MSG_POSITIONS_FAILED, exc)
         finally:
             pass
 
@@ -373,7 +374,7 @@ class PipelineStateStoreService:
                     )
                 return ServiceResult.s_Ok(True, StateStoreConstants.MSG_AUDITION_UPDATED)
         except Exception as exc:
-            return ServiceResult.s_Err(f"{exc}", code=StatusCode.ERROR, data=False)
+            return Config_Failed(StateStoreConstants.MSG_AUDITION_FAILED, exc, data=False)
         finally:
             pass
 
@@ -387,7 +388,7 @@ class PipelineStateStoreService:
                 self.__m_schedule_debounced_flush_locked()
                 return ServiceResult.s_Ok(ui_cfg, StateStoreConstants.MSG_LAYOUT_UPDATED)
         except Exception as exc:
-            return ServiceResult.s_Err(f"{exc}", code=StatusCode.ERROR)
+            return Config_Failed(StateStoreConstants.MSG_UI_WINDOW_FAILED, exc)
         finally:
             pass
 
@@ -416,7 +417,7 @@ class PipelineStateStoreService:
                     self.__m_document.m_clone(), StateStoreConstants.MSG_REPLACED
                 )
         except Exception as exc:
-            return ServiceResult.s_Err(f"{exc}", code=StatusCode.ERROR)
+            return Config_Failed(StateStoreConstants.MSG_REPLACE_FAILED, exc)
         finally:
             pass
 
@@ -439,7 +440,7 @@ class PipelineStateStoreService:
                     self.__m_document.m_clone(), StateStoreConstants.MSG_RESET_OK
                 )
         except Exception as exc:
-            return ServiceResult.s_Err(f"{exc}", code=StatusCode.ERROR)
+            return Config_Failed(StateStoreConstants.MSG_RESET_FAILED, exc)
         finally:
             pass
 
@@ -463,7 +464,7 @@ class PipelineStateStoreService:
                 self.__m_last_saved_iso = now_iso
                 return ServiceResult.s_Ok(True, StateStoreConstants.MSG_FLUSHED)
         except Exception as exc:
-            return ServiceResult.s_Err(f"{exc}", code=StatusCode.ERROR, data=False)
+            return Config_Failed(StateStoreConstants.MSG_FLUSH_FAILED, exc, data=False)
         finally:
             pass
 
@@ -476,6 +477,6 @@ class PipelineStateStoreService:
                     return self.m_flush_now()
                 return ServiceResult.s_Ok(True, StateStoreConstants.MSG_SHUTDOWN_OK)
         except Exception as exc:
-            return ServiceResult.s_Err(f"{exc}", code=StatusCode.ERROR, data=False)
+            return Config_Failed(StateStoreConstants.MSG_SHUTDOWN_FAILED, exc, data=False)
         finally:
             pass

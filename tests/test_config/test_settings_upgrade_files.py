@@ -167,3 +167,23 @@ class TestSettingsUpgradeFiles:
             raise
         finally:
             pass
+
+    def test_a_save_that_fails_unexpectedly_names_the_action(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """A bare "disk gone" would not say what was being tried."""
+        try:
+            repo = LocalJsonSettingsRepository(config_dir=tmp_path)
+            store = PipelineStateStoreService(repository=repo)
+
+            def Broken_Save(_document: object) -> None:
+                """Fail as an unexpected error inside saving would."""
+                raise OSError("disk gone")
+
+            monkeypatch.setattr(repo, "m_save", Broken_Save)
+            result = store.m_flush_now()
+            assert result.m_get_message() == f"{StateStoreConstants.MSG_FLUSH_FAILED}: disk gone"
+        except Exception:
+            raise
+        finally:
+            pass
