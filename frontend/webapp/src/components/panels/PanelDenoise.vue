@@ -5,7 +5,7 @@ import { computed } from 'vue';
 import type { NodeBaseState, NodeId } from '../../types/pipeline';
 import {
   DENOISE_DEMANDING, DENOISE_LIMIT_MAX_DB, DENOISE_LIMIT_MIN_DB, DENOISE_PRESETS, DENOISE_STABILITY_MAX_MS,
-  DENOISE_FALLBACK_ENGINE, denoisePresetFor, denoiseStrengthText, type DenoisePresetId,
+  DENOISE_FALLBACK_ENGINE, denoisePresetFor, denoisePresetValues, denoiseStrengthText, type DenoisePresetId,
 } from '../../constants/denoiseConstants';
 import { denoiseStore, refreshDenoiseStatus } from '../../workstation/denoiseStore';
 import { usePolling } from '../../workstation/polling';
@@ -13,12 +13,15 @@ import { settingsOf } from '../../workstation/nodeSettings';
 import { applyPopupToggle, clearPresetSelection } from '../../workstation/wsPopup';
 import { priorityEffect, priorityWhy } from './denoiseCopy';
 import { findDevice, modelsFor } from './denoiseDevices';
+import ChoiceRow from '../ChoiceRow.vue';
 import DenoiseDeviceCard from './DenoiseDeviceCard.vue';
 import DenoiseLiveCard from './DenoiseLiveCard.vue';
 import DenoiseModelCard from './DenoiseModelCard.vue';
 import ParamChoice from './ParamChoice.vue';
 import ParamSlider from './ParamSlider.vue';
 import SubTabs from './SubTabs.vue';
+
+const STRENGTH_CHOICES = DENOISE_PRESETS.map(({ id, label }) => ({ value: id, label, id: `btn-denoise-preset-${id}` }));
 
 const props = defineProps<{ type: NodeId; nodeState: NodeBaseState; adv: boolean }>();
 /** The settings to show; changes are written to the node's state. */
@@ -47,8 +50,9 @@ function setLimit(value: number): void {
 }
 
 /** Apply one of the strength presets. */
-function setPreset(id: DenoisePresetId, presetLimit: number): void {
-  props.nodeState.limit = presetLimit;
+function setPreset(id: DenoisePresetId | 'custom'): void {
+  if (id === 'custom') return; // it has no button
+  props.nodeState.limit = denoisePresetValues(id).limit;
   clearPresetSelection();
   applyPopupToggle('preset', id);
 }
@@ -67,9 +71,8 @@ function setPreset(id: DenoisePresetId, presetLimit: number): void {
           step: 1, text: denoiseStrengthText(limit)
         }" @change="setLimit($event)">
           <template #above>
-            <div class="ra-seg-options" role="group" aria-label="Strength">
-              <button v-for="preset in DENOISE_PRESETS" :key="preset.id" :id="`btn-denoise-preset-${preset.id}`" class="ra-seg-opt-btn" :class="{ 'is-active': settings.preset === preset.id }" :aria-pressed="settings.preset === preset.id" @click="setPreset(preset.id, preset.limit)">{{ preset.label }}</button>
-            </div>
+            <ChoiceRow class="ra-seg-options" button-class="ra-seg-opt-btn" aria-label="Strength" :options="STRENGTH_CHOICES"
+              :value="settings.preset" @change="setPreset($event)" />
           </template>
         </ParamSlider>
       </template>

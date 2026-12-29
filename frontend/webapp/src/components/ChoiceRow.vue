@@ -1,29 +1,34 @@
-<script setup lang="ts" generic="Id extends string">
-// A row of choices with one of them picked. The caller names the row and may give it a modifier class.
-export interface ChoiceItem<Id extends string = string> {
-  id: Id;
+<script setup lang="ts" generic="Value extends string | number | boolean">
+// The buttons of one choice, with one of them picked: the only place that decides which button is highlighted and says
+// so to a screen reader. The caller names the row (aria-label) and gives it its class.
+import ChipLabel from './panels/ChipLabel.vue';
+
+/** One button. */
+export interface ChoiceOption<Choice> {
+  value: Choice;
   label: string;
   /** Element id of the button. */
-  elementId: string;
+  id?: string;
   title?: string;
+  /** The class while it is picked, when it is not `is-active`. */
+  activeClass?: string;
 }
 
-defineProps<{ options: readonly ChoiceItem<Id>[]; active: Id | null }>();
-defineEmits<{ (e: 'select', id: Id): void }>();
+withDefaults(defineProps<{
+  options: readonly ChoiceOption<Value>[];
+  value: Value | null;
+  buttonClass?: string;
+  /** The brackets of a label take a second line. */
+  isTwoLine?: boolean;
+}>(), { buttonClass: 'ra-choice-row__btn' });
+const emit = defineEmits<{ change: [value: Value] }>();
 </script>
 
 <template>
-  <div class="ra-choice-row" role="group">
-    <button
-      v-for="option in options"
-      :id="option.elementId"
-      :key="option.id"
-      type="button"
-      class="ra-choice-row__btn"
-      :class="{ 'is-active': option.id === active }"
-      :aria-pressed="option.id === active"
-      :title="option.title"
-      @click="$emit('select', option.id)"
-    >{{ option.label }}</button>
+  <div role="group">
+    <button v-for="option in options" :id="option.id" :key="String(option.value)" type="button"
+      :class="[buttonClass, { 'ra-two-line': isTwoLine, [option.activeClass ?? 'is-active']: option.value === value }]"
+      :aria-pressed="option.value === value" :title="option.title" @click="emit('change', option.value)"
+    ><ChipLabel v-if="isTwoLine" :text="option.label" /><template v-else>{{ option.label }}</template></button>
   </div>
 </template>

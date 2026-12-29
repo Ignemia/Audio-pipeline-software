@@ -23,8 +23,8 @@ const TIERS: { id: string; tier: HardwareTier; label: string; title: string }[] 
   { id: 'btn-hw-high', tier: 'high', label: 'High-Tier Rig', title: 'Simulate a high-tier PC (Ryzen 7/9, Core i7/i9)' },
 ];
 
-const SIZE_CHOICES = SIZES.map((size) => ({ id: size.id, elementId: size.id, label: `${size.width} × ${size.height}` }));
-const TIER_CHOICES = TIERS.map(({ id, tier, label, title }) => ({ id: tier, elementId: id, label, title }));
+const SIZE_CHOICES = SIZES.map((size) => ({ value: size.id, id: size.id, label: `${size.width} × ${size.height}` }));
+const TIER_CHOICES = TIERS.map(({ id, tier, label, title }) => ({ value: tier, id, label, title }));
 
 const activeSize = computed((): string | null =>
   SIZES.find((size) => windowSize.width === size.width && windowSize.height === size.height)?.id ?? null);
@@ -44,10 +44,10 @@ const envLabel = computed(() => appFacts.environment.label || TEST_ENVIRONMENT_N
     <span id="top-bar-env-pill" class="ra-test-bar__env" title="Only filters that are really implemented can be used.">
       <span id="top-bar-env-label">{{ envLabel }}</span>
     </span>
-    <ChoiceRow aria-label="Window size" :options="SIZE_CHOICES" :active="activeSize" @select="pickSize" />
+    <ChoiceRow class="ra-choice-row" aria-label="Window size" :options="SIZE_CHOICES" :value="activeSize" @change="pickSize" />
     <span id="ribbon-dim-badge" class="ra-test-bar__size" title="Drag the edges or corners of the window to resize it">{{ windowSize.width }} × {{ windowSize.height }} px</span>
-    <ChoiceRow aria-label="Simulated PC" title="Preview how latency hints adapt to other PCs. Noise removal always uses your real graphics card."
-      :options="TIER_CHOICES" :active="globalState.hardwareTier" @select="setHardwareTier" />
+    <ChoiceRow class="ra-choice-row" aria-label="Simulated PC" title="Preview how latency hints adapt to other PCs. Noise removal always uses your real graphics card."
+      :options="TIER_CHOICES" :value="globalState.hardwareTier" @change="setHardwareTier" />
     <button id="top-bar-hw-pill" type="button" class="ra-test-bar__btn" title="Click for the next simulated PC" @click="cycleHardwareTier()">
       <span id="top-bar-hw-label">PC: {{ tierLabel }}</span>
     </button>

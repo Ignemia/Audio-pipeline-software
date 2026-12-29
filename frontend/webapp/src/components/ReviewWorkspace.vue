@@ -13,6 +13,7 @@ import { heardNameOf } from '../workstation/auditionLabel';
 import { tabPanelAttrs } from '../workstation/tabStep';
 import { isNarrowCompare, isSplitCompare } from '../workstation/windowLayout';
 import { hashOf } from '../constants/appTabs';
+import ChoiceRow from './ChoiceRow.vue';
 import ReviewDetails from './ReviewDetails.vue';
 import ReviewTrackCard from './ReviewTrackCard.vue';
 import TabRow, { type TabItem } from './TabRow.vue';
@@ -30,6 +31,10 @@ const isA = computed(() => review.activeTrack === ReviewConstants.TRACK_A);
 const heard = computed(() => heardNameOf(take.value?.audition_mode, take.value?.selected_node_ids, take.value?.audition_label));
 const target = computed(() => heard.value || 'Monitored Sound');
 const trackBName = computed(() => `${heard.value || 'Monitored Sound'}${take.value && isTestTake(take.value) ? ` · [${TEST_ENVIRONMENT_TAG}]` : ''}`);
+const trackChoices = computed(() => [
+  { value: ReviewConstants.TRACK_A, label: 'A · Raw Mic Input', id: 'btn-listen-a', activeClass: 'is-active-a' },
+  { value: ReviewConstants.TRACK_B, label: `B · ${target.value}`, id: 'btn-listen-b', title: target.value, activeClass: 'is-active-b' },
+]);
 /** True while the part is on the page. */
 const shows = (id: ReviewPart): boolean => !isSplitCompare.value || part.value === id;
 /** The attributes of a part that is shown as a tab panel. */
@@ -71,10 +76,8 @@ const panelOf = (id: ReviewPart): Record<string, string> => tabPanelAttrs(isSpli
           </button>
         </div>
 
-        <div class="ra-ab-switcher">
-          <button id="btn-listen-a" type="button" class="ra-ab-btn" :class="{ 'is-active-a': isA }" :aria-pressed="isA" @click="comparePlayer.setActiveTrack(ReviewConstants.TRACK_A)">A · Raw Mic Input</button>
-          <button id="btn-listen-b" type="button" class="ra-ab-btn" :class="{ 'is-active-b': !isA }" :aria-pressed="!isA" :title="target" @click="comparePlayer.setActiveTrack(ReviewConstants.TRACK_B)">B · {{ target }}</button>
-        </div>
+        <ChoiceRow class="ra-ab-switcher" aria-label="Track you hear" button-class="ra-ab-btn" :options="trackChoices"
+          :value="review.activeTrack" @change="comparePlayer.setActiveTrack($event)" />
 
         <label class="ra-vol-wrap">
           <span>Volume</span>

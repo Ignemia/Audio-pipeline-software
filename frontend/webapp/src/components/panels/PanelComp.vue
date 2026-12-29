@@ -12,7 +12,7 @@ import { settingsOf } from '../../workstation/nodeSettings';
 import { applyPopupToggle } from '../../workstation/wsPopup';
 import CompLiveCard from './CompLiveCard.vue';
 import CompNormalizerCard from './CompNormalizerCard.vue';
-import ChipLabel from './ChipLabel.vue';
+import ChoiceRow from '../ChoiceRow.vue';
 import SliderScale from './SliderScale.vue';
 import ParamChoice from './ParamChoice.vue';
 import ParamSlider from './ParamSlider.vue';
@@ -59,17 +59,9 @@ const detMode = computed(() => (settings.value.detectMode === CompressorUiConsta
           help: 'comp_target_vol', value: targetVolume, min: CompressorUiConstants.MIN_TARGET_VOL_DB,
           max: CompressorUiConstants.MAX_TARGET_VOL_DB, step: 0.5, text: `${signedText(targetVolume)} dB`
         }" @change="handleCompMacro('targetVol', $event)">
-          <div class="ra-target-vol-pills" role="group" aria-label="Target Output Volume (What Others Hear)">
-            <button
-              v-for="p in COMP_TARGET_VOL_CHOICES"
-              :key="p.value"
-              type="button"
-              class="ra-seg-opt-btn ra-seg-opt-btn--tinted ra-two-line"
-              :class="{ 'is-active': targetVolume === p.value }" :aria-pressed="targetVolume === p.value"
-              :data-val="p.value"
-              @click="handleCompMacro('targetVol', p.value)"
-            ><ChipLabel :text="p.label" /></button>
-          </div>
+          <ChoiceRow class="ra-target-vol-pills" button-class="ra-seg-opt-btn ra-seg-opt-btn--tinted" is-two-line
+            aria-label="Target Output Volume (What Others Hear)" :options="COMP_TARGET_VOL_CHOICES" :value="targetVolume"
+            @change="handleCompMacro('targetVol', $event)" />
         </ParamSlider>
       </template>
     </SubTabs>

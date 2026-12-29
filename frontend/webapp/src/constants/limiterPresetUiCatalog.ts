@@ -42,10 +42,10 @@ export class LimiterPresetUiCatalog {
   };
 
   // Distinct ceilings of LimiterPresetCatalog.PRESETS, deepest first.
-  static CEILING_CHIPS: Array<{ db: number; label: string }> = [
-    { db: -3.0, label: 'Headphones (-3.0 dBFS)' },
-    { db: -1.5, label: 'Opus / Discord (-1.5 dBFS)' },
-    { db: -1.0, label: 'Gamer / Broadcast (-1.0 dBFS)' },
-    { db: -0.3, label: 'Loud Max (-0.3 dBFS)' }
+  static CEILING_CHIPS: Array<{ value: number; label: string }> = [
+    { value: -3.0, label: 'Headphones (-3.0 dBFS)' },
+    { value: -1.5, label: 'Opus / Discord (-1.5 dBFS)' },
+    { value: -1.0, label: 'Gamer / Broadcast (-1.0 dBFS)' },
+    { value: -0.3, label: 'Loud Max (-0.3 dBFS)' }
   ];
 }

@@ -6,7 +6,7 @@ import type { NodeBaseState, NodeId } from '../../types/pipeline';
 import { handleLimiterCeiling, setLimiterReaction } from '../../workstation/limiterDialog';
 import { settingsOf } from '../../workstation/nodeSettings';
 import { applyPopupToggle } from '../../workstation/wsPopup';
-import ChipLabel from './ChipLabel.vue';
+import ChoiceRow from '../ChoiceRow.vue';
 import HelpBtn from './HelpBtn.vue';
 import ParamChoice from './ParamChoice.vue';
 import ParamSlider from './ParamSlider.vue';
@@ -14,6 +14,11 @@ import SubTabs from './SubTabs.vue';
 import LimiterGuardCard from './LimiterGuardCard.vue';
 import LimiterLiveCard from './LimiterLiveCard.vue';
 import { reactionText } from '../../workstation/limiterReaction';
+
+const REACTION_CHOICES = [
+  { value: LimiterUiConstants.REACTION_FAST, label: 'Fast (Gaming / Screams)' },
+  { value: LimiterUiConstants.REACTION_SMOOTH, label: 'Smooth (Radio / Podcast)' },
+];
 
 const props = defineProps<{ type: NodeId; nodeState: NodeBaseState; adv: boolean }>();
 /** The settings to show; changes are written to the node's state. */
@@ -45,20 +50,16 @@ const reactionLabel = computed(() => reactionText(reactionMode.value, release.va
           value: ceil, min: LimiterUiConstants.MIN_CEILING_DB, max: LimiterUiConstants.MAX_CEILING_DB, step: 0.1,
           text: `${ceil.toFixed(1)} dBFS`
         }" @change="handleLimiterCeiling($event)">
-          <div class="ra-target-vol-pills ra-target-vol-pills--grid" role="group" aria-label="Maximum Scream Ceiling">
-            <button v-for="chip in LimiterPresetUiCatalog.CEILING_CHIPS" :key="chip.db" type="button" class="ra-seg-opt-btn ra-seg-opt-btn--tinted ra-lim-chip-btn ra-two-line"
-              :class="{ 'is-active': ceil === chip.db }" :aria-pressed="ceil === chip.db" :data-val="chip.db" @click="handleLimiterCeiling(chip.db)"><ChipLabel :text="chip.label" /></button>
-          </div>
+          <ChoiceRow class="ra-target-vol-pills ra-target-vol-pills--grid" button-class="ra-seg-opt-btn ra-seg-opt-btn--tinted" is-two-line
+            aria-label="Maximum Scream Ceiling" :options="LimiterPresetUiCatalog.CEILING_CHIPS" :value="ceil" @change="handleLimiterCeiling($event)" />
         </ParamSlider>
         <div class="ra-param-card">
           <div class="ra-param-label-row">
             <span class="ra-param-name-wrap"><span>Yell Clamp Reaction &amp; Recovery</span><HelpBtn help-key="lim_reaction" /></span>
             <span id="val-lim-reaction" class="ra-param-val ra-param-val--below">{{ reactionLabel }}</span>
           </div>
-          <div class="ra-lim-reaction-group" role="group" aria-label="Yell Clamp Reaction &amp; Recovery">
-            <button type="button" class="ra-seg-opt-btn ra-seg-opt-btn--tinted ra-two-line" :class="{ 'is-active': reactionMode === LimiterUiConstants.REACTION_FAST }" :aria-pressed="reactionMode === LimiterUiConstants.REACTION_FAST" :data-mode="LimiterUiConstants.REACTION_FAST" @click="setLimiterReaction(LimiterUiConstants.REACTION_FAST)"><ChipLabel text="Fast (Gaming / Screams)" /></button>
-            <button type="button" class="ra-seg-opt-btn ra-seg-opt-btn--tinted ra-two-line" :class="{ 'is-active': reactionMode === LimiterUiConstants.REACTION_SMOOTH }" :aria-pressed="reactionMode === LimiterUiConstants.REACTION_SMOOTH" :data-mode="LimiterUiConstants.REACTION_SMOOTH" @click="setLimiterReaction(LimiterUiConstants.REACTION_SMOOTH)"><ChipLabel text="Smooth (Radio / Podcast)" /></button>
-          </div>
+          <ChoiceRow class="ra-lim-reaction-group" button-class="ra-seg-opt-btn ra-seg-opt-btn--tinted" is-two-line
+            aria-label="Yell Clamp Reaction &amp; Recovery" :options="REACTION_CHOICES" :value="reactionMode" @change="setLimiterReaction($event)" />
           <div class="ra-form-hint ra-param-note">
             {{ reactionMode === LimiterUiConstants.REACTION_FAST ? 'Instantly resets after a loud yell so following quiet words are not swallowed.' : 'Gently fades out after sustained loud speech for seamless radio tone.' }}
           </div>
