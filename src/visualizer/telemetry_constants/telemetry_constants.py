@@ -7,7 +7,10 @@ class TelemetryConstants:
     """Encapsulated ballistics, queue capacity, and timing conversion constants."""
 
     DECAY_RATE_DB_PER_SEC: float = 60.0
-    EMIT_INTERVAL_MS: float = 16.6
+    PAGE_RATE_HZ: float = 30.0  # how often the page's telemetry stream reads the newest packet
+    # Two packets per read: a reader that drifts against the audio blocks still finds a new one.
+    PACKETS_PER_READ: int = 2
+    EMIT_INTERVAL_MS: float = DspBaseConstants.MS_PER_SEC / (PAGE_RATE_HZ * PACKETS_PER_READ)
     MAX_WINDOW_NS: int = DspBaseConstants.NS_PER_SEC
     PERCENT_MAX: float = 100.0
     MSG_NO_PACKET: str = "No telemetry packets available yet"

@@ -2,13 +2,15 @@
 
 from http import HTTPStatus
 
+from src.visualizer.telemetry_constants import TelemetryConstants
+
 
 class TelemetryStreamConstants:
     """Route, event names, timing and capacity constants of the SSE telemetry stream."""
 
     ROUTE_TELEMETRY_STREAM: str = "/api/telemetry/stream"
     ROUTE_TELEMETRY_STREAM_STATUS: str = "/api/telemetry/stream/status"
-    STREAM_RATE_HZ: float = 30.0
+    STREAM_RATE_HZ: float = TelemetryConstants.PAGE_RATE_HZ
     MAX_CLIENTS: int = 8
     SLOW_CLIENT_TIMEOUT_S: float = 5.0
     EVENT_NAME: str = "telemetry"
