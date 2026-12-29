@@ -38,7 +38,16 @@ test('the default places are the same on both sides', () => {
 test('the canvas is as wide as the last column of the default places and a card', () => {
   const columns = Object.values(page).map((place) => place.x);
   const card = Number(cardStyle.match(/^  width: (\d+)px;/m)?.[1]);
-  const sheet = read('../src/styles/wires.styl');
-  const canvas = sheet.match(/\.ra-wires \{[^}]*?\n  min-width: (\d+)px;/)?.[1];
+  const canvas = read('../src/styles/tokens.styl').match(/^  --canvas-min-width: (\d+)px;/m)?.[1];
   assert.equal(Number(canvas), Math.max(...columns) + card);
+});
+
+test('the wires and the room of the cards take the size of the canvas from the same tokens', () => {
+  for (const [name, selector] of [['wires', '.ra-wires'], ['graph', '.ra-graph__nodes']]) {
+    const sheet = read(`../src/styles/${name}.styl`);
+    const rule = sheet.slice(sheet.indexOf(`\n${selector} {`)).split('}')[0];
+    for (const side of ['width', 'height']) {
+      assert.ok(rule.includes(`min-${side}: var(--canvas-min-${side});`), `${selector} ${side}`);
+    }
+  }
 });
