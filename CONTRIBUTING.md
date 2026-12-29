@@ -119,7 +119,12 @@ npm --prefix frontend run check:standards
 npm --prefix frontend run typecheck
 npm --prefix frontend test
 python tools/frontend_builder/__init__.py
+
+# After a change to the look: does something scroll, overlap or get cut off? (about 20 s, by hand, not in CI)
+npm --prefix frontend run check:layout
 ```
+
+`check:layout` opens the built webapp in the Edge or Chrome of this computer, without a window, with an empty profile and sample answers: no app and no sound device. It installs nothing and is skipped without a browser. A folder as argument (`-- <folder>`) gets a picture of every place with a problem.
 
 ### Conventions
 - **One Class Per Directory & File**: Every class lives in `<subsystem>/<class_snake_case>/<class_snake_case>.py` (1 class, no more, no less) with `__init__.py` (re-export/docs, plus CLI entry for DSP modules) and optional supporting `utils.py`, `connector.py`, `api.py`, `dsp.py`, `constants.py`, or `enums.py` (related `Enum`s only).

@@ -1125,8 +1125,8 @@
     },
     {
       "id": "T-GUI-21",
-      "file": "frontend/webapp/tests/settingsNoScroll.test.ts",
-      "name": "the Advanced notice stays low, so the one page fits at 1100 x 800",
+      "file": "frontend/webapp/layout-check/checkLayout.ts",
+      "name": "npm --prefix frontend run check:layout, by hand: every page and dialog at 720 x 480, 960 x 580 and 1600 x 900",
       "verifies": "Settings does not scroll.",
       "threshold": "exact",
       "status": "written"

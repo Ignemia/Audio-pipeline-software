@@ -1,0 +1,67 @@
+// Serves the built page with the sample answers of the tests, so that no app and no sound device is needed.
+import { existsSync, readFileSync } from 'node:fs';
+import { createServer, type Server, type ServerResponse } from 'node:http';
+import type { AddressInfo } from 'node:net';
+import { extname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+export const BUILT_PAGE = fileURLToPath(new URL('../dist', import.meta.url));
+const SAMPLES_FILE = new URL('../tests/apiSamples.json', import.meta.url);
+const TYPES: Record<string, string> = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.woff2': 'font/woff2' };
+const TELEMETRY_PATH = '/api/telemetry/stream';
+export const TELEMETRY_EVERY_MS = 250;
+
+export interface WindowSize { width: number; height: number }
+
+interface SavedSettings { global: Record<string, unknown>; graph: Record<string, unknown>; layout: Record<string, unknown>; ui: Record<string, unknown> }
+type Sample = { data: Record<string, unknown> & { settings?: SavedSettings; graph?: Record<string, unknown> } };
+
+const samples = JSON.parse(readFileSync(SAMPLES_FILE, 'utf8')) as Record<string, Sample>;
+/** Every node, so that every dialog can be opened. */
+const NODES = Object.keys((samples['GET /api/state'].data.settings as unknown as { nodes: object }).nodes);
+const EVERY_NODE = {
+  active_nodes: NODES,
+  edges: NODES.slice(1).map((node, i) => ({ source_id: NODES[i], target_id: node, target_port: 'main' })),
+  audition: { mode: 'multi', selected_node_ids: [] },
+};
+
+/** The answer to a request, from the samples; the saved window has the size that is checked. */
+function answerTo(key: string, size: WindowSize): object {
+  const known = Object.keys(samples).find((name) => name.replace(/[{}]/g, '') === key);
+  const data = structuredClone(known ? samples[known].data : {});
+  if (key === 'GET /api/profiles') data.current = (data.profiles as Array<{ id: string }>)[0].id; // the question of the first start is answered
+  if (data.settings?.ui) {
+    Object.assign(data.settings, { graph: EVERY_NODE, layout: { node_positions: {} } });
+    data.settings.ui = { window_width: size.width, window_height: size.height };
+  }
+  return { success: true, code: 'OK', message: '', data };
+}
+
+function sendTelemetry(answer: ServerResponse): void {
+  answer.writeHead(200, { 'content-type': 'text/event-stream' });
+  let count = 0;
+  const send = (): void => {
+    const data = { ...samples['GET /api/telemetry/snapshot'].data, timestamp_ns: ++count };
+    answer.write(`id: ${count}\nevent: telemetry\ndata: ${JSON.stringify({ v: 1, seq: count, t_ns: count, data })}\n\n`);
+  };
+  send();
+  const timer = setInterval(send, TELEMETRY_EVERY_MS);
+  answer.on('close', () => clearInterval(timer));
+}
+
+/** The server and its address; `size` is read at every request. */
+export async function servePage(size: WindowSize): Promise<{ server: Server; address: string }> {
+  const server = createServer((request, answer) => {
+    const { pathname } = new URL(request.url ?? '/', 'http://localhost');
+    if (pathname === TELEMETRY_PATH) return void sendTelemetry(answer);
+    if (pathname.startsWith('/api/')) {
+      answer.writeHead(200, { 'content-type': 'application/json' });
+      return void answer.end(JSON.stringify(answerTo(`${request.method} ${pathname}`, size)));
+    }
+    const file = join(BUILT_PAGE, pathname === '/' ? 'index.html' : pathname);
+    if (!existsSync(file)) return void answer.writeHead(404).end();
+    answer.writeHead(200, { 'content-type': TYPES[extname(file)] ?? 'application/octet-stream' }).end(readFileSync(file));
+  });
+  await new Promise<void>((done) => server.listen(0, '127.0.0.1', done));
+  return { server, address: `http://127.0.0.1:${(server.address() as AddressInfo).port}/` };
+}
