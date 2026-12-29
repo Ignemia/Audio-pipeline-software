@@ -8,6 +8,7 @@ import { AncUiConstants } from '../constants/ancUiConstants.ts';
 import type { GateState, NodeBaseState, NodeId, SpeechGateNodeState } from '../types/pipeline';
 import { num, numOrNull, record, text } from './apiValues';
 import { aecWords, detectorName, SAVED_ROW_TEXTS, type SavedValues } from './cardValueTexts';
+import { CompressorMacroUiMapper } from './compressorMacroUiMapper';
 import type { DenoiseHealth } from './denoiseApi';
 import { denoiseStore } from './denoiseStore';
 import { eqPresetName } from './eqPresets';
@@ -211,7 +212,7 @@ function hpfView(nodeState: NodeBaseState): CardView {
 /** The card of the compressor. */
 function compView(nodeState: NodeBaseState): CardView {
   return {
-    badge: `${num(nodeState.ratio).toFixed(1)}:1`,
+    badge: `${num(CompressorMacroUiMapper.running(nodeState).ratio).toFixed(1)}:1`,
     badgeClass: 'ra-badge-active',
     badgeId: 'stat-comp-badge',
     rows: [

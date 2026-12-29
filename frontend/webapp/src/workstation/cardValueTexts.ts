@@ -2,6 +2,7 @@
 // Pure: nothing live is read, so a saved take can only show what was saved.
 import type { VadBackendId } from '../types/pipeline.ts';
 import { num } from './apiValues.ts';
+import { CompressorMacroUiMapper } from './compressorMacroUiMapper.ts';
 import { numberText } from './minusSign.ts';
 
 /** The saved settings of one node. */
@@ -47,8 +48,8 @@ export const SAVED_ROW_TEXTS: Record<string, (saved: SavedValues) => string> = {
   'stat-sgate-lookahead': (saved) => `${num(saved.lookaheadMs, 120)} ms`,
   'stat-hpf-cutoff': (saved) => `${saved.cutoff} Hz`,
   'stat-hpf-slope': (saved) => String(saved.slope),
-  'stat-comp-thresh': (saved) => decibels(saved.thresh),
-  'stat-comp-makeup': (saved) => decibels(saved.makeup, true),
+  'stat-comp-thresh': (saved) => decibels(CompressorMacroUiMapper.running(saved).thresh),
+  'stat-comp-makeup': (saved) => decibels(CompressorMacroUiMapper.running(saved).makeup, true),
   'stat-lim-ceil': (saved) => numberText(num(saved.ceiling), { unit: 'dBFS' }),
   'stat-lim-rel': (saved) => `${saved.release} ms`,
   'stat-out-gain': outputGainText,

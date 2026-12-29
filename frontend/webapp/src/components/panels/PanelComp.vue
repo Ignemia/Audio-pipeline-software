@@ -4,6 +4,7 @@ import { COMP_TARGET_VOL_CHOICES } from '../../constants/basicChoices';
 import { CompressorUiConstants } from '../../constants/compressorUiConstants';
 import type { NodeBaseState, NodeId } from '../../types/pipeline';
 import { num } from '../../workstation/apiValues';
+import { CompressorMacroUiMapper } from '../../workstation/compressorMacroUiMapper';
 import { applyPopupToggle, deriveCompSimpleFromDsp, handleCompMacro } from '../../workstation/wsPopup';
 import CompLiveCard from './CompLiveCard.vue';
 import CompNormalizerCard from './CompNormalizerCard.vue';
@@ -19,6 +20,8 @@ deriveCompSimpleFromDsp(props.nodeState);
 const whisperBoost = computed(() => num(props.nodeState.whisperBoost, CompressorUiConstants.DEFAULT_WHISPER_BOOST_DB));
 const yellTame = computed(() => num(props.nodeState.yellTame, CompressorUiConstants.DEFAULT_YELL_TAME_PCT));
 const targetVolume = computed(() => num(props.nodeState.targetVol, CompressorUiConstants.DEFAULT_TARGET_VOL_DB));
+/** The ratio in use; a preset stores another one for Advanced. */
+const runningRatio = computed(() => num(CompressorMacroUiMapper.running(props.nodeState).ratio));
 const detMode = computed(() => (props.nodeState.detectMode === CompressorUiConstants.DETECT_MODE_PEAK ? CompressorUiConstants.DETECT_MODE_PEAK : CompressorUiConstants.DETECT_MODE_RMS));
 
 /** A whisper boost in one word. */
@@ -54,7 +57,7 @@ function yellWord(amountPct: number): string {
         <div class="ra-param-card">
           <div class="ra-param-label-row">
             <span class="ra-param-name-wrap"><span>Limit Yells (Ear Saver)</span><HelpBtn help-key="comp_yell_tame" /></span>
-            <span id="val-comp-yt" class="ra-param-val ra-param-val--below">{{ num(nodeState.ratio).toFixed(1) }}:1 ({{ yellWord(yellTame) }})</span>
+            <span id="val-comp-yt" class="ra-param-val ra-param-val--below">{{ runningRatio.toFixed(1) }}:1 ({{ yellWord(yellTame) }})</span>
           </div>
           <input type="range" class="ra-param-slider" :min="CompressorUiConstants.MIN_YELL_TAME_PCT" :max="CompressorUiConstants.MAX_YELL_TAME_PCT" step="5" :value="yellTame" @input="handleCompMacro('yellTame', inputValue($event))">
           <div class="ra-param-scale">

@@ -2,6 +2,7 @@
 // (CompressorMacroMapper.s_ResolveBasic) and dsp_math/soft_knee_curve.
 import { clampNumber } from '../../../shared/src/types/common.ts';
 import { CompressorUiConstants } from '../constants/compressorUiConstants.ts';
+import { num } from './apiValues.ts';
 
 export class CompressorMacroUiMapper {
   // Decoupled Basic-mode macro mapping (CompressorConstants BASIC_*)
@@ -89,6 +90,22 @@ export class CompressorMacroUiMapper {
       yellTame,
       targetVol: targetVolume
     };
+  }
+
+  /**
+   * The settings as the node runs them. In Basic it works threshold, ratio, attack and makeup out of the
+   * Basic values, so what is stored for Advanced, by a preset for example, is not what is heard.
+   */
+  static running(state: Record<string, unknown>): Record<string, unknown> {
+    if (state.mode !== 'basic' || typeof state.yellTame !== 'number') return state;
+    const { thresh, ratio, attack, makeup } = CompressorMacroUiMapper.resolveBasic(
+      num(state.whisperBoost, CompressorUiConstants.DEFAULT_WHISPER_BOOST_DB),
+      state.yellTame,
+      num(state.targetVol, CompressorUiConstants.DEFAULT_TARGET_VOL_DB),
+      num(state.knee, CompressorUiConstants.DEFAULT_KNEE_DB),
+      num(state.release, CompressorUiConstants.DEFAULT_RELEASE_MS)
+    );
+    return { ...state, thresh, ratio, attack, makeup };
   }
 
   /**
