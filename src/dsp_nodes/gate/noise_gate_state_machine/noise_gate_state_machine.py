@@ -52,10 +52,10 @@ class NoiseGateStateMachine:
     ) -> bool:
         """Update attack/release coefficients, hold sample count, and attenuation floor."""
         try:
-            sr = max(DspBaseConstants.MIN_SAMPLE_RATE, sample_rate)
-            self.__m_alpha_atk = DspUnitConverter.s_TimeMsToCoeff(float(attack_ms), sr)
-            self.__m_alpha_rel = DspUnitConverter.s_TimeMsToCoeff(float(release_ms), sr)
-            self.__m_hold_samples = DspUnitConverter.s_MsToSamples(hold_ms, sr)
+            rate_hz = max(DspBaseConstants.MIN_SAMPLE_RATE, sample_rate)
+            self.__m_alpha_atk = DspUnitConverter.s_TimeMsToCoeff(float(attack_ms), rate_hz)
+            self.__m_alpha_rel = DspUnitConverter.s_TimeMsToCoeff(float(release_ms), rate_hz)
+            self.__m_hold_samples = DspUnitConverter.s_MsToSamples(hold_ms, rate_hz)
             if float(floor_db) <= GateConstants.MUTE_SNAP_DB:
                 self.__m_floor_linear = DspConstants.ZERO
             else:

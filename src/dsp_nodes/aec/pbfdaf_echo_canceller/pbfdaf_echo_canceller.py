@@ -42,13 +42,14 @@ class PbfdafEchoCanceller:
             self.__m_w_shadow: np.ndarray = np.zeros(
                 (default_p, AecConstants.PBFDAF_BINS), dtype=np.complex64
             )
-            self.__m_sxx: np.ndarray = (
+            # Smoothed power per bin: of the reference (Sxx), the error (See), the echo (Syy).
+            self.__m_ref_power: np.ndarray = (
                 np.ones(AecConstants.PBFDAF_BINS, dtype=np.float32) * AecConstants.NLMS_REG_DELTA
             )
-            self.__m_see: np.ndarray = (
+            self.__m_error_power: np.ndarray = (
                 np.ones(AecConstants.PBFDAF_BINS, dtype=np.float32) * AecConstants.VALIN_SPEC_INIT
             )
-            self.__m_syy: np.ndarray = (
+            self.__m_echo_power: np.ndarray = (
                 np.ones(AecConstants.PBFDAF_BINS, dtype=np.float32) * AecConstants.VALIN_SPEC_INIT
             )
             self.__m_leak_est: float = AecConstants.VALIN_LEAK_INIT
@@ -76,11 +77,11 @@ class PbfdafEchoCanceller:
     def m_configure(self, sample_rate: int, tail_ms: float) -> bool:
         """Compute partition count P for tail_ms and preserve compatible partitions."""
         try:
-            sr = max(DspBaseConstants.MIN_SAMPLE_RATE, sample_rate)
+            rate_hz = max(DspBaseConstants.MIN_SAMPLE_RATE, sample_rate)
             t_ms = DspUnitConverter.s_Clamp(
                 float(tail_ms), AecConstants.MIN_TAIL_MS, AecConstants.MAX_TAIL_MS
             )
-            samples_per_ms = float(sr) / DspBaseConstants.MS_PER_SEC
+            samples_per_ms = float(rate_hz) / DspBaseConstants.MS_PER_SEC
             needed = math.ceil((t_ms * samples_per_ms) / float(AecConstants.PBFDAF_BLOCK_SIZE))
             new_p = DspUnitConverter.s_Clamp(
                 needed, AecConstants.MIN_PARTITIONS, AecConstants.MAX_PARTITIONS
@@ -142,9 +143,9 @@ class PbfdafEchoCanceller:
         try:
             self.__m_weights.fill(0.0)
             self.__m_w_shadow.fill(0.0)
-            self.__m_sxx.fill(AecConstants.NLMS_REG_DELTA)
-            self.__m_see.fill(AecConstants.VALIN_SPEC_INIT)
-            self.__m_syy.fill(AecConstants.VALIN_SPEC_INIT)
+            self.__m_ref_power.fill(AecConstants.NLMS_REG_DELTA)
+            self.__m_error_power.fill(AecConstants.VALIN_SPEC_INIT)
+            self.__m_echo_power.fill(AecConstants.VALIN_SPEC_INIT)
             self.__m_leak_est = AecConstants.VALIN_LEAK_INIT
             self.__m_err_padded.fill(DspConstants.ZERO)
             self.__m_mic_energy_erle = DspPrimitiveConstants.EPSILON
@@ -214,14 +215,14 @@ class PbfdafEchoCanceller:
             inst_syy = np.real(echo_bg_spec * np.conj(echo_bg_spec)).astype(
                 np.float32, copy=False
             )
-            self.__m_see = OnePoleSmoother.s_Blend(
-                self.__m_see, inst_see, AecConstants.VALIN_SPEC_SMOOTH
+            self.__m_error_power = OnePoleSmoother.s_Blend(
+                self.__m_error_power, inst_see, AecConstants.VALIN_SPEC_SMOOTH
             )
-            self.__m_syy = OnePoleSmoother.s_Blend(
-                self.__m_syy, inst_syy, AecConstants.VALIN_SPEC_SMOOTH
+            self.__m_echo_power = OnePoleSmoother.s_Blend(
+                self.__m_echo_power, inst_syy, AecConstants.VALIN_SPEC_SMOOTH
             )
-            yy_tot = float(np.sum(self.__m_syy))
-            ee_tot = float(np.sum(self.__m_see))
+            yy_tot = float(np.sum(self.__m_echo_power))
+            ee_tot = float(np.sum(self.__m_error_power))
             if yy_tot > AecConstants.VALIN_YY_MIN_SUM:
                 inst_eta = min(
                     AecConstants.VALIN_ETA_MAX,
@@ -243,24 +244,24 @@ class PbfdafEchoCanceller:
                 AecConstants.VALIN_COLD_GAIN_MAX,
             )
             echo_pow_proxy = np.maximum(
-                self.__m_syy,
+                self.__m_echo_power,
                 (inst_pow / float(p_count)) * (AecConstants.VALIN_COLD_PROXY_HALF * g_cold),
             )
             scale = AecConstants.VALIN_COLD_FLOOR_SCALE
             res_echo_est = self.__m_leak_est * echo_pow_proxy + scale * (
-                self.__m_sxx / float(p_count)
+                self.__m_ref_power / float(p_count)
             )
             mu_k = np.minimum(
                 mu_cap,
                 AecConstants.VALIN_STEP_SCALE
                 * res_echo_est
-                / (np.maximum(inst_see, self.__m_see) + AecConstants.VALIN_SEE_EPS),
+                / (np.maximum(inst_see, self.__m_error_power) + AecConstants.VALIN_SEE_EPS),
             ).astype(np.float32, copy=False)
             reg_floor = max(
                 AecConstants.NLMS_REG_DELTA,
-                AecConstants.NLMS_REG_FRACTION * float(np.mean(self.__m_sxx)),
+                AecConstants.NLMS_REG_FRACTION * float(np.mean(self.__m_ref_power)),
             )
-            norm_step = (mu_k / (self.__m_sxx + reg_floor)).astype(np.float32, copy=False)
+            norm_step = (mu_k / (self.__m_ref_power + reg_floor)).astype(np.float32, copy=False)
             weighted_err = err_spec * norm_step
             self.__m_w_shadow *= np.float32(DspConstants.UNITY - AecConstants.NLMS_LEAK)
             self.__m_w_shadow += np.conj(x_ordered) * weighted_err[np.newaxis, :]
@@ -324,19 +325,19 @@ class PbfdafEchoCanceller:
             e_err_fg = LevelMeter.s_Power(err_fg)
             e_err_bg = LevelMeter.s_Power(err_bg)
 
-            d = AecConstants.ERLE_SMOOTH_DECAY
+            erle_smoothing = AecConstants.ERLE_SMOOTH_DECAY
             if (
                 e_ref > AecConstants.DTD_MIN_REF_ENERGY
                 and e_mic > AecConstants.ENERGY_ACTIVE_FLOOR
             ):
                 self.__m_mic_energy_erle = OnePoleSmoother.s_Blend(
-                    self.__m_mic_energy_erle, e_mic, d
+                    self.__m_mic_energy_erle, e_mic, erle_smoothing
                 )
                 self.__m_err_energy_erle = OnePoleSmoother.s_Blend(
-                    self.__m_err_energy_erle, e_err_fg, d
+                    self.__m_err_energy_erle, e_err_fg, erle_smoothing
                 )
                 self.__m_bg_err_smooth = OnePoleSmoother.s_Blend(
-                    self.__m_bg_err_smooth, e_err_bg, d
+                    self.__m_bg_err_smooth, e_err_bg, erle_smoothing
                 )
 
             if (
@@ -367,8 +368,8 @@ class PbfdafEchoCanceller:
             inst_pow = np.sum(np.real(x_ordered * np.conj(x_ordered)), axis=0).astype(
                 np.float32, copy=False
             )
-            self.__m_sxx = (
-                AecConstants.SXX_DECAY * self.__m_sxx
+            self.__m_ref_power = (
+                AecConstants.SXX_DECAY * self.__m_ref_power
                 + (DspConstants.UNITY - AecConstants.SXX_DECAY) * inst_pow
             )
             self.__m_adapt_shadow(
@@ -432,9 +433,9 @@ class PbfdafEchoCanceller:
     ) -> float:
         """Run PBFDAF across arbitrary multiples/sub-multiples of 128 samples."""
         try:
-            n = int(mic_blk.shape[0])
+            block_length = int(mic_blk.shape[0])
             blk = AecConstants.PBFDAF_BLOCK_SIZE
-            if n == blk:
+            if block_length == blk:
                 return self.__m_process_hop(
                     mic_blk,
                     aligned_ref,
@@ -448,7 +449,7 @@ class PbfdafEchoCanceller:
 
             offset = 0
             last_erle = self.__m_erle_db
-            while offset + blk <= n:
+            while offset + blk <= block_length:
                 last_erle = self.__m_process_hop(
                     mic_blk[offset : offset + blk],
                     aligned_ref[offset : offset + blk],
@@ -460,9 +461,10 @@ class PbfdafEchoCanceller:
                     has_ref=has_ref,
                 )
                 offset += blk
-            if offset < n:
-                np.copyto(err_out[offset:n], mic_blk[offset:n], casting="unsafe")
-                echo_out[offset:n] = DspConstants.ZERO
+            if offset < block_length:
+                rest = slice(offset, block_length)
+                np.copyto(err_out[rest], mic_blk[rest], casting="unsafe")
+                echo_out[rest] = DspConstants.ZERO
             return last_erle
         except Exception as exc:
             raise RuntimeError(f"PBFDAF block failed: {exc}") from exc

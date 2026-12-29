@@ -29,20 +29,20 @@ def Aec_Compute_Gcc_Phat_Peak(
             + DspPrimitiveConstants.EPSILON
         )
         weighted = cross / np.maximum(mag, floor)
-        cc = FftEngine.s_Irfft(weighted, n=n_fft)
+        correlation = FftEngine.s_Irfft(weighted, n=n_fft)
 
-        search_len = min(max_delay_samples + 1, cc.shape[0])
-        search = cc[:search_len]
+        search_len = min(max_delay_samples + 1, correlation.shape[0])
+        search = correlation[:search_len]
         peak_idx = int(np.argmax(search))
         peak_val = float(search[peak_idx])
         if peak_val <= DspPrimitiveConstants.EPSILON:
             return None
 
-        nb = AecConstants.CORR_NEIGHBORHOOD_SAMPLES
-        lo = max(0, peak_idx - nb)
-        hi = min(search_len, peak_idx + nb + 1)
-        sq_sum = LevelMeter.s_Energy(search) - LevelMeter.s_Energy(search[lo:hi])
-        count_other = max(1, search_len - (hi - lo))
+        neighbourhood = AecConstants.CORR_NEIGHBORHOOD_SAMPLES
+        peak_start = max(0, peak_idx - neighbourhood)
+        peak_end = min(search_len, peak_idx + neighbourhood + 1)
+        sq_sum = LevelMeter.s_Energy(search) - LevelMeter.s_Energy(search[peak_start:peak_end])
+        count_other = max(1, search_len - (peak_end - peak_start))
         noise_rms = math.sqrt(max(DspPrimitiveConstants.EPSILON, sq_sum / float(count_other)))
         return (peak_idx, peak_val / noise_rms)
     except Exception:

@@ -259,16 +259,16 @@ class HighPassFilterNode(AudioNode):
     def m_process_core(self, audio_buffer: np.ndarray) -> np.ndarray:
         """Filter one block and publish telemetry."""
         try:
-            n = int(audio_buffer.shape[0])
-            if n <= 0:
+            block_length = int(audio_buffer.shape[0])
+            if block_length <= 0:
                 return audio_buffer
-            cap = max(n, HpfConstants.INITIAL_SCRATCH_CAPACITY)
+            cap = max(block_length, HpfConstants.INITIAL_SCRATCH_CAPACITY)
             self.__m_in_buf = ScratchBuffer.s_Ensure(self.__m_in_buf, cap)
             self.__m_out_buf = ScratchBuffer.s_Ensure(self.__m_out_buf, cap)
-            src = self.__m_in_buf[:n]
-            out = self.__m_out_buf[:n]
+            src = self.__m_in_buf[:block_length]
+            out = self.__m_out_buf[:block_length]
             SampleSanitizer.s_SanitizeInto(audio_buffer, src)
-            self.__m_fader.m_process_into(src, out, n)
+            self.__m_fader.m_process_into(src, out, block_length)
             self.__m_primed = True
             Hpf_Publish_Telemetry(
                 self.m_telemetry,

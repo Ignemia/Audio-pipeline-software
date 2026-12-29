@@ -435,17 +435,17 @@ class SpectralPostFilterService:
         keep_path: stay on the path of the last block, so that the delay does not jump.
         """
         try:
-            n = int(err_blk.shape[0])
+            block_length = int(err_blk.shape[0])
             aec_in_use = stft_required if stft_required is not None else aec_active
             if not keep_path:
                 self.__m_uses_stft = self.__m_is_stft_used(aec_in_use)
             if not self.__m_uses_stft:
-                np.copyto(out_blk[:n], err_blk[:n], casting="unsafe")
+                np.copyto(out_blk[:block_length], err_blk[:block_length], casting="unsafe")
                 self.__m_dereverb_reduction_db = DspConstants.ZERO
                 return DspConstants.ZERO
 
             hop = DspPrimitiveConstants.DEFAULT_STFT_HOP
-            if n == hop:
+            if block_length == hop:
                 return self.__m_process_hop(
                     err_blk,
                     echo_est,
@@ -458,7 +458,7 @@ class SpectralPostFilterService:
 
             offset = 0
             last_red = self.__m_dereverb_reduction_db
-            while offset + hop <= n:
+            while offset + hop <= block_length:
                 ref_slice = (
                     aligned_ref[offset : offset + hop]
                     if aligned_ref is not None and aligned_ref.shape[0] >= offset + hop
@@ -474,8 +474,9 @@ class SpectralPostFilterService:
                     linear_erle_db=linear_erle_db,
                 )
                 offset += hop
-            if offset < n:
-                np.copyto(out_blk[offset:n], err_blk[offset:n], casting="unsafe")
+            if offset < block_length:
+                rest = slice(offset, block_length)
+                np.copyto(out_blk[rest], err_blk[rest], casting="unsafe")
             return last_red
         except Exception as exc:
             raise RuntimeError(f"SpectralPostFilter block failed: {exc}") from exc

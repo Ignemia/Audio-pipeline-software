@@ -44,18 +44,18 @@ class StationaryPsdTracker:
     ) -> bool:
         """Update MCRA stationary noise floor and write transient excess into transient_out."""
         try:
-            b = AecConstants.POST_BINS
-            psd_v = psd_smooth[:b]
+            bin_count = AecConstants.POST_BINS
+            psd_v = psd_smooth[:bin_count]
             if not self.__m_primed:
                 np.copyto(self.__m_noise_psd, psd_v, casting="unsafe")
                 self.__m_min_tracker.m_prime(psd_v)
                 self.__m_primed = True
             else:
                 self.__m_min_tracker.m_update(psd_v, AecConstants.MCRA_SUBWIN_HOPS)
-                sr_ratio = psd_v / (
+                power_ratio = psd_v / (
                     self.__m_min_tracker.m_get_minimum() + DspPrimitiveConstants.EPSILON
                 )
-                indicator = (sr_ratio > AecConstants.MCRA_DELTA).astype(np.float32, copy=False)
+                indicator = (power_ratio > AecConstants.MCRA_DELTA).astype(np.float32, copy=False)
                 self.__m_mcra_p = OnePoleSmoother.s_Blend(
                     self.__m_mcra_p, indicator, AecConstants.MCRA_ALPHA_P
                 )
@@ -68,9 +68,9 @@ class StationaryPsdTracker:
             np.subtract(
                 psd_v,
                 np.float32(AecConstants.MCRA_EXCESS_GAMMA) * self.__m_noise_psd,
-                out=transient_out[:b],
+                out=transient_out[:bin_count],
             )
-            np.maximum(transient_out[:b], DspConstants.ZERO, out=transient_out[:b])
+            np.maximum(transient_out[:bin_count], DspConstants.ZERO, out=transient_out[:bin_count])
             return True
         except Exception as exc:
             raise RuntimeError(f"StationaryPsdTracker update failed: {exc}") from exc

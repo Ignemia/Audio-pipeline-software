@@ -407,8 +407,8 @@ class NoiseGateNode(AudioNode, ICalibratable, ILatencyReportingNode):
     def m_process_core(self, audio_buffer: np.ndarray) -> np.ndarray:
         """Sanitize input, filter sidechain, track floor, run gate FSM, and emit telemetry."""
         try:
-            n = int(audio_buffer.shape[0])
-            if n <= 0 or not self.__m_bank.m_ensure(n):
+            block_length = int(audio_buffer.shape[0])
+            if block_length <= 0 or not self.__m_bank.m_ensure(block_length):
                 return audio_buffer
             was_open = self.__m_state_machine.m_is_open()
             calibrated_pair = Gate_Run_Block(
@@ -438,7 +438,7 @@ class NoiseGateNode(AudioNode, ICalibratable, ILatencyReportingNode):
                 DspLog.s_RtEvent(
                     DspEventCode.GATE_OPENED if is_open else DspEventCode.GATE_CLOSED,
                     self.m_log_slot,
-                    float(self.__m_bank.m_env_db_buf[n - 1]),
+                    float(self.__m_bank.m_env_db_buf[block_length - 1]),
                     self.__m_cfg.m_thresh_db,
                 )
             if self.__m_delay_samples > 0 or self.__m_latency_published:
@@ -455,7 +455,7 @@ class NoiseGateNode(AudioNode, ICalibratable, ILatencyReportingNode):
                 self.m_parameters[GateParamKeys.CLOSE_THRESH] = calibrated_pair[1]
                 self.m_bump_param_version()
                 self.__m_pending_cal_persist = calibrated_pair
-            return self.__m_bank.m_out_buf[:n]
+            return self.__m_bank.m_out_buf[:block_length]
         except Exception as exc:
             raise RuntimeError(f"NoiseGateNode processing failed: {exc}") from exc
         finally:

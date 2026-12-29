@@ -26,12 +26,12 @@ class GateLevelDetector:
         """Initialize Peak/RMS level detector and scratch buffers."""
         try:
             self.__m_mode: GateDetectMode = mode
-            self.__m_b: np.ndarray = np.array([DspConstants.UNITY], dtype=np.float64)
-            self.__m_a: np.ndarray = np.array(
+            self.__m_rms_numerator: np.ndarray = np.array([DspConstants.UNITY], dtype=np.float64)
+            self.__m_rms_denominator: np.ndarray = np.array(
                 [DspConstants.UNITY, DspConstants.ZERO],
                 dtype=np.float64,
             )
-            self.__m_zi: np.ndarray = np.zeros(1, dtype=np.float64)
+            self.__m_rms_state: np.ndarray = np.zeros(1, dtype=np.float64)
             self.__m_sq_scratch: np.ndarray = np.zeros(
                 GateConstants.INITIAL_SCRATCH_CAPACITY,
                 dtype=np.float64,
@@ -70,13 +70,13 @@ class GateLevelDetector:
     ) -> bool:
         """Configure sample rate, detector mode, and one-pole RMS averaging coefficients."""
         try:
-            sr = max(DspBaseConstants.MIN_SAMPLE_RATE, sample_rate)
+            rate_hz = max(DspBaseConstants.MIN_SAMPLE_RATE, sample_rate)
             win_ms = max(DspConstants.ZERO, float(rms_window_ms))
             self.__m_mode = mode
-            alpha = DspUnitConverter.s_TimeMsToCoeff(win_ms, sr)
-            self.__m_b[0] = DspConstants.UNITY - alpha
-            self.__m_a[0] = DspConstants.UNITY
-            self.__m_a[1] = -alpha
+            alpha = DspUnitConverter.s_TimeMsToCoeff(win_ms, rate_hz)
+            self.__m_rms_numerator[0] = DspConstants.UNITY - alpha
+            self.__m_rms_denominator[0] = DspConstants.UNITY
+            self.__m_rms_denominator[1] = -alpha
             return True
         except Exception:
             return False
@@ -86,7 +86,7 @@ class GateLevelDetector:
     def m_reset(self) -> bool:
         """Clear RMS power integrator state."""
         try:
-            self.__m_zi.fill(DspConstants.ZERO)
+            self.__m_rms_state.fill(DspConstants.ZERO)
             return True
         except Exception:
             return False
@@ -123,8 +123,10 @@ class GateLevelDetector:
 
             sq_view = self.__m_sq_scratch[:count]
             np.multiply(src_view, src_view, out=sq_view, casting="unsafe")
-            power, zf = signal.lfilter(self.__m_b, self.__m_a, sq_view, zi=self.__m_zi)
-            self.__m_zi[0] = float(zf[0])
+            power, final_state = signal.lfilter(
+                self.__m_rms_numerator, self.__m_rms_denominator, sq_view, zi=self.__m_rms_state
+            )
+            self.__m_rms_state[0] = float(final_state[0])
             DspUnitConverter.s_PowerToDbInto(
                 power,
                 power,

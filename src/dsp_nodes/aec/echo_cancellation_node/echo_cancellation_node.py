@@ -111,11 +111,11 @@ class EchoCancellationNode(
     def m_set_reference_buffer(self, ref_buffer: np.ndarray, has_signal: bool) -> bool:
         """Bind single-popped speaker loopback buffer without allocating on RT path."""
         try:
-            n = int(ref_buffer.shape[0])
-            if not self.__m_bank.m_ensure(n):
+            block_length = int(ref_buffer.shape[0])
+            if not self.__m_bank.m_ensure(block_length):
                 return False
             SampleSanitizer.s_SanitizeInto(ref_buffer, self.__m_bank.m_ref_buf)
-            self.__m_ref_len = n
+            self.__m_ref_len = block_length
             self.__m_ref_active = has_signal
             return True
         except Exception:
@@ -403,8 +403,8 @@ class EchoCancellationNode(
         Both features off means untouched sound; that switch is blended like a bypass.
         """
         try:
-            n = int(audio_buffer.shape[0])
-            if n <= 0:
+            block_length = int(audio_buffer.shape[0])
+            if block_length <= 0:
                 return audio_buffer
             aec_on = self.m_is_aec_effective()
             derev_on = self.m_is_dereverb_effective()
@@ -430,15 +430,15 @@ class EchoCancellationNode(
                 )
             self.__m_was_aec_on = aec_on
 
-            if not self.__m_bank.m_ensure(n):
+            if not self.__m_bank.m_ensure(block_length):
                 return audio_buffer
             SampleSanitizer.s_SanitizeInto(audio_buffer, self.__m_bank.m_mic_clean)
-            if self.__m_ref_len < n:
-                self.__m_bank.m_ref_buf[:n].fill(DspConstants.ZERO)
-            ref_slice = self.__m_bank.m_ref_buf[:n]
+            if self.__m_ref_len < block_length:
+                self.__m_bank.m_ref_buf[:block_length].fill(DspConstants.ZERO)
+            ref_slice = self.__m_bank.m_ref_buf[:block_length]
 
             hop = AecConstants.PBFDAF_BLOCK_SIZE
-            self.__m_is_framed = n != hop or not self.__m_framer.m_is_clean_aligned()
+            self.__m_is_framed = block_length != hop or not self.__m_framer.m_is_clean_aligned()
             if not self.__m_is_framed:
                 erle_db, derev_db = self.__m_run_hop_pipeline(
                     mic_hop=self.__m_bank.m_mic_clean[:hop], ref_hop=ref_slice[:hop],
@@ -448,8 +448,8 @@ class EchoCancellationNode(
                 )
             else:
                 erle_db, derev_db = Aec_Held_Db(self.__m_pbfdaf, self.__m_post, aec_on, derev_on)
-                for start in range(0, n, AecConstants.HOP_QUEUE_STEP_SAMPLES):
-                    count = min(AecConstants.HOP_QUEUE_STEP_SAMPLES, n - start)
+                for start in range(0, block_length, AecConstants.HOP_QUEUE_STEP_SAMPLES):
+                    count = min(AecConstants.HOP_QUEUE_STEP_SAMPLES, block_length - start)
                     stop = start + count
                     pushed = self.__m_framer.m_push_pair(
                         self.__m_bank.m_mic_clean[start:stop], ref_slice[start:stop], count
@@ -473,7 +473,8 @@ class EchoCancellationNode(
                 aec_effective=aec_on, erle_db=erle_db, derev_db=derev_db, post=self.__m_post,
                 delay_est=self.__m_delay_est, dtd=self.__m_dtd, pbfdaf=self.__m_pbfdaf,
             )
-            return self.__m_switch_fade.m_finish_block(audio_buffer, self.__m_bank.m_out_buf[:n])
+            processed = self.__m_bank.m_out_buf[:block_length]
+            return self.__m_switch_fade.m_finish_block(audio_buffer, processed)
         except Exception as exc:
             raise RuntimeError(f"EchoCancellationNode processing failed: {exc}") from exc
         finally:

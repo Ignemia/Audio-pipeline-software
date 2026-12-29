@@ -47,26 +47,27 @@ class GateSidechainFilter(SwitchableSosFilter):
     ) -> bool:
         """Design float64 Butterworth SOS cascade for vocal sidechain detection."""
         try:
-            sr = max(DspBaseConstants.MIN_SAMPLE_RATE, sample_rate)
-            nyq = float(sr) * DspConstants.HALF
+            rate_hz = max(DspBaseConstants.MIN_SAMPLE_RATE, sample_rate)
+            nyq = float(rate_hz) * DspConstants.HALF
             hpf_ceiling = min(
                 GateConstants.MAX_SIDECHAIN_HPF_HZ, nyq * GateConstants.SIDECHAIN_NYQ_HPF_CAP
             )
-            hp = DspUnitConverter.s_Clamp(
+            highpass_edge_hz = DspUnitConverter.s_Clamp(
                 float(hpf_hz), GateConstants.MIN_SIDECHAIN_HPF_HZ, hpf_ceiling
             )
-            lp_min = max(
-                GateConstants.MIN_SIDECHAIN_LPF_HZ, hp + GateConstants.SIDECHAIN_MIN_BAND_GAP_HZ
+            lowpass_min_hz = max(
+                GateConstants.MIN_SIDECHAIN_LPF_HZ,
+                highpass_edge_hz + GateConstants.SIDECHAIN_MIN_BAND_GAP_HZ,
             )
             lpf_ceiling = min(
                 GateConstants.MAX_SIDECHAIN_LPF_HZ, nyq * GateConstants.SIDECHAIN_NYQ_LPF_CAP
             )
-            lp = DspUnitConverter.s_Clamp(float(lpf_hz), lp_min, lpf_ceiling)
+            lowpass_edge_hz = DspUnitConverter.s_Clamp(float(lpf_hz), lowpass_min_hz, lpf_ceiling)
             sos_hp = BiquadDesigner.s_ButterSos(
-                FilterKind.HIGHPASS, GateConstants.SIDECHAIN_HPF_ORDER, hp / nyq
+                FilterKind.HIGHPASS, GateConstants.SIDECHAIN_HPF_ORDER, highpass_edge_hz / nyq
             )
             sos_lp = BiquadDesigner.s_ButterSos(
-                FilterKind.LOWPASS, GateConstants.SIDECHAIN_LPF_ORDER, lp / nyq
+                FilterKind.LOWPASS, GateConstants.SIDECHAIN_LPF_ORDER, lowpass_edge_hz / nyq
             )
             sections = np.vstack([sos_hp, sos_lp])
             return self.m_set_sections(sections) and self.m_set_active(enabled)

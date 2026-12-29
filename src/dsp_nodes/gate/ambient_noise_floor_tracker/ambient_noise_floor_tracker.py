@@ -49,13 +49,13 @@ class AmbientNoiseFloorTracker:
     def m_configure(self, sample_rate: int) -> bool:
         """Update sub-window lengths and startup guard for sample_rate."""
         try:
-            sr = max(DspBaseConstants.MIN_SAMPLE_RATE, sample_rate)
-            self.m_sample_rate = sr
+            rate_hz = max(DspBaseConstants.MIN_SAMPLE_RATE, sample_rate)
+            self.m_sample_rate = rate_hz
             self.__m_sub_len = max(
-                1, DspUnitConverter.s_MsToSamples(GateConstants.FLOOR_SUBWIN_MS, sr)
+                1, DspUnitConverter.s_MsToSamples(GateConstants.FLOOR_SUBWIN_MS, rate_hz)
             )
             self.__m_prime_samples = max(
-                1, DspUnitConverter.s_MsToSamples(GateConstants.FLOOR_STARTUP_PRIME_MS, sr)
+                1, DspUnitConverter.s_MsToSamples(GateConstants.FLOOR_STARTUP_PRIME_MS, rate_hz)
             )
             return True
         except Exception:

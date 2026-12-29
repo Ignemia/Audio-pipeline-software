@@ -12,26 +12,29 @@ class ClosedLoopHowlSuppressor:
     def __init__(self) -> None:
         """Pre-allocate cumulative-sum, harmonic PHPR index bounds, and persistence arrays."""
         try:
-            b = AecConstants.POST_BINS
-            self.__m_streak: np.ndarray = np.zeros(b, dtype=np.int32)
-            self.__m_emergency_streak: np.ndarray = np.zeros(b, dtype=np.int32)
-            self.__m_prev_psd: np.ndarray = np.zeros(b, dtype=np.float32)
-            self.__m_cs_buf: np.ndarray = np.zeros(b + 1, dtype=np.float64)
-            idx_k = np.arange(b, dtype=np.int32)
-            self.__m_lo: np.ndarray = np.maximum(0, idx_k - AecConstants.HOWL_OUTER_RADIUS)
-            self.__m_hi: np.ndarray = np.minimum(b, idx_k + AecConstants.HOWL_OUTER_RADIUS + 1)
-            self.__m_in_lo: np.ndarray = np.maximum(0, idx_k - AecConstants.HOWL_INNER_RADIUS)
-            self.__m_in_hi: np.ndarray = np.minimum(
-                b, idx_k + AecConstants.HOWL_INNER_RADIUS + 1
+            bin_count = AecConstants.POST_BINS
+            self.__m_streak: np.ndarray = np.zeros(bin_count, dtype=np.int32)
+            self.__m_emergency_streak: np.ndarray = np.zeros(bin_count, dtype=np.int32)
+            self.__m_prev_psd: np.ndarray = np.zeros(bin_count, dtype=np.float32)
+            self.__m_cs_buf: np.ndarray = np.zeros(bin_count + 1, dtype=np.float64)
+            idx_k = np.arange(bin_count, dtype=np.int32)
+            outer, inner = AecConstants.HOWL_OUTER_RADIUS, AecConstants.HOWL_INNER_RADIUS
+            self.__m_outer_start: np.ndarray = np.maximum(0, idx_k - outer)
+            self.__m_outer_end: np.ndarray = np.minimum(bin_count, idx_k + outer + 1)
+            self.__m_inner_start: np.ndarray = np.maximum(0, idx_k - inner)
+            self.__m_inner_end: np.ndarray = np.minimum(bin_count, idx_k + inner + 1)
+            outer_width = self.__m_outer_end - self.__m_outer_start
+            inner_width = self.__m_inner_end - self.__m_inner_start
+            self.__m_nb_cnt: np.ndarray = np.maximum(1, outer_width - inner_width).astype(
+                np.float32
             )
-            self.__m_nb_cnt: np.ndarray = np.maximum(
-                1,
-                (self.__m_hi - self.__m_lo) - (self.__m_in_hi - self.__m_in_lo),
-            ).astype(np.float32)
-            self.__m_h2_valid: np.ndarray = (idx_k >= 2) & ((2 * idx_k + 1) < b)
-            self.__m_h2_k: np.ndarray = np.where(self.__m_h2_valid, 2 * idx_k, 0).astype(np.int32)
-            self.__m_h2_m1: np.ndarray = np.maximum(0, self.__m_h2_k - 1).astype(np.int32)
-            self.__m_h2_p1: np.ndarray = np.minimum(b - 1, self.__m_h2_k + 1).astype(np.int32)
+            self.__m_has_harmonic: np.ndarray = (idx_k >= 2) & ((2 * idx_k + 1) < bin_count)
+            harmonic = np.where(self.__m_has_harmonic, 2 * idx_k, 0).astype(np.int32)
+            self.__m_harmonic_bin: np.ndarray = harmonic
+            self.__m_harmonic_below: np.ndarray = np.maximum(0, harmonic - 1).astype(np.int32)
+            self.__m_harmonic_above: np.ndarray = np.minimum(bin_count - 1, harmonic + 1).astype(
+                np.int32
+            )
             self.__m_howl_bins_attenuated: int = 0
         except Exception as exc:
             raise RuntimeError(f"Failed initializing ClosedLoopHowlSuppressor: {exc}") from exc
@@ -71,9 +74,9 @@ class ClosedLoopHowlSuppressor:
     ) -> int:
         """Compute per-bin howl notch gain via standard and DTD-independent 5-criteria path."""
         try:
-            b = AecConstants.POST_BINS
-            out_gain[:b].fill(DspConstants.UNITY)
-            p_view = psd_raw[:b]
+            bin_count = AecConstants.POST_BINS
+            out_gain[:bin_count].fill(DspConstants.UNITY)
+            p_view = psd_raw[:bin_count]
             if not has_ref:
                 self.__m_streak = np.maximum(0, self.__m_streak - 1)
                 self.__m_emergency_streak = np.maximum(0, self.__m_emergency_streak - 1)
@@ -85,9 +88,9 @@ class ClosedLoopHowlSuppressor:
             self.__m_cs_buf[0] = DspConstants.ZERO
             np.cumsum(p_view, dtype=np.float64, out=self.__m_cs_buf[1:])
 
-            nb_sum = (self.__m_cs_buf[self.__m_hi] - self.__m_cs_buf[self.__m_lo]) - (
-                self.__m_cs_buf[self.__m_in_hi] - self.__m_cs_buf[self.__m_in_lo]
-            )
+            outer_sum = self.__m_cs_buf[self.__m_outer_end] - self.__m_cs_buf[self.__m_outer_start]
+            inner_sum = self.__m_cs_buf[self.__m_inner_end] - self.__m_cs_buf[self.__m_inner_start]
+            nb_sum = outer_sum - inner_sum
             nb_mean = (nb_sum / self.__m_nb_cnt).astype(
                 np.float32, copy=False
             ) + DspPrimitiveConstants.EPSILON
@@ -106,16 +109,16 @@ class ClosedLoopHowlSuppressor:
             else:
                 self.__m_streak = np.maximum(0, self.__m_streak - 1)
 
-            h2_peak = (
+            harmonic_peak = (
                 np.maximum(
-                    p_view[self.__m_h2_m1],
-                    np.maximum(p_view[self.__m_h2_k], p_view[self.__m_h2_p1]),
+                    p_view[self.__m_harmonic_below],
+                    np.maximum(p_view[self.__m_harmonic_bin], p_view[self.__m_harmonic_above]),
                 )
                 + DspPrimitiveConstants.EPSILON
             )
-            phpr = p_view / h2_peak
+            phpr = p_view / harmonic_peak
             is_harmonic_speech = (
-                self.__m_h2_valid
+                self.__m_has_harmonic
                 & (phpr < AecConstants.HOWL_EMERGENCY_PHPR_LINEAR)
                 & (p_view < AecConstants.HOWL_EMERGENCY_CLIP_OVERRIDE_POWER)
             )
@@ -145,7 +148,7 @@ class ClosedLoopHowlSuppressor:
                     np.float32(DspConstants.UNITY)
                     / np.sqrt(np.maximum(np.float32(DspConstants.UNITY), pnpr)),
                 )
-                np.copyto(out_gain[:b], notch, where=active)
+                np.copyto(out_gain[:bin_count], notch, where=active)
             return count
         except Exception as exc:
             raise RuntimeError(f"ClosedLoopHowlSuppressor gain failed: {exc}") from exc

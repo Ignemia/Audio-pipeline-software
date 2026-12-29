@@ -48,14 +48,14 @@ class BulkDelayEstimator:
     def m_configure(self, sample_rate: int) -> bool:
         """Resize circular delay bounds for sample_rate."""
         try:
-            sr = max(DspBaseConstants.MIN_SAMPLE_RATE, sample_rate)
-            self.m_sample_rate = sr
+            rate_hz = max(DspBaseConstants.MIN_SAMPLE_RATE, sample_rate)
+            self.m_sample_rate = rate_hz
             self.__m_max_delay_samples = max(
                 AecConstants.PBFDAF_BLOCK_SIZE,
-                DspUnitConverter.s_MsToSamples(AecConstants.MAX_DELAY_MS, sr),
+                DspUnitConverter.s_MsToSamples(AecConstants.MAX_DELAY_MS, rate_hz),
             )
             self.__m_delay_line.m_configure(max_delay_samples=self.__m_max_delay_samples)
-            self.__m_lock_supervisor.m_configure(sample_rate=sr)
+            self.__m_lock_supervisor.m_configure(sample_rate=rate_hz)
             return self.m_reset()
         except Exception:
             return False
@@ -260,19 +260,20 @@ class BulkDelayEstimator:
     ) -> int:
         """Track reference/mic histories and output delay-aligned reference block."""
         try:
-            n = int(ref_in.shape[0])
-            if n <= 0:
+            block_length = int(ref_in.shape[0])
+            if block_length <= 0:
                 return 0
             hist_len = self.__m_ref_hist.shape[0]
-            if n >= hist_len:
-                np.copyto(self.__m_ref_hist, ref_in[n - hist_len : n], casting="unsafe")
-                np.copyto(self.__m_mic_hist, mic_in[n - hist_len : n], casting="unsafe")
+            if block_length >= hist_len:
+                newest = slice(block_length - hist_len, block_length)
+                np.copyto(self.__m_ref_hist, ref_in[newest], casting="unsafe")
+                np.copyto(self.__m_mic_hist, mic_in[newest], casting="unsafe")
             else:
-                keep = hist_len - n
-                self.__m_ref_hist[:keep] = self.__m_ref_hist[n:]
-                self.__m_ref_hist[keep:] = ref_in[:n]
-                self.__m_mic_hist[:keep] = self.__m_mic_hist[n:]
-                self.__m_mic_hist[keep:] = mic_in[:n]
+                keep = hist_len - block_length
+                self.__m_ref_hist[:keep] = self.__m_ref_hist[block_length:]
+                self.__m_ref_hist[keep:] = ref_in[:block_length]
+                self.__m_mic_hist[:keep] = self.__m_mic_hist[block_length:]
+                self.__m_mic_hist[keep:] = mic_in[:block_length]
 
             if auto_mode:
                 blk_ref_e = LevelMeter.s_Power(ref_in)

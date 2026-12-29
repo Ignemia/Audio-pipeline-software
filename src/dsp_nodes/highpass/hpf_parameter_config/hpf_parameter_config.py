@@ -12,7 +12,7 @@ class HpfParameterConfig:
 
     __m_cutoff_hz: float
     __m_slope: HpfSlopeOrder
-    __m_q: float
+    __m_q_factor: float
 
     def __init__(self) -> None:
         """Start at the calibrated defaults."""
@@ -73,7 +73,7 @@ class HpfParameterConfig:
                 self.__m_cutoff_hz = canonical
                 return True
             if key == HpfParamKeys.Q_FACTOR and isinstance(canonical, float):
-                self.__m_q = canonical
+                self.__m_q_factor = canonical
                 return True
             if key == HpfParamKeys.SLOPE:
                 slope = HpfSlopeOrder.c_TryFromInput(canonical)
@@ -108,7 +108,7 @@ class HpfParameterConfig:
     def m_get_q_factor(self) -> float:
         """Return the stored (user) qFactor."""
         try:
-            return self.__m_q
+            return self.__m_q_factor
         except Exception:
             return HpfConstants.DEFAULT_Q_FACTOR
         finally:
@@ -118,7 +118,7 @@ class HpfParameterConfig:
         """Return Butterworth Q in Basic Mode, the stored qFactor in Advanced Mode."""
         try:
             if mode == NodeConfigMode.ADVANCED:
-                return self.__m_q
+                return self.__m_q_factor
             return HighPassSosDesigner.BUTTERWORTH_Q
         except Exception:
             return HighPassSosDesigner.BUTTERWORTH_Q
@@ -130,7 +130,7 @@ class HpfParameterConfig:
         try:
             self.__m_cutoff_hz = HpfConstants.DEFAULT_CUTOFF_HZ
             self.__m_slope = HpfConstants.DEFAULT_SLOPE
-            self.__m_q = HpfConstants.DEFAULT_Q_FACTOR
+            self.__m_q_factor = HpfConstants.DEFAULT_Q_FACTOR
             return True
         except Exception:
             return False
@@ -143,7 +143,7 @@ class HpfParameterConfig:
             return {
                 HpfParamKeys.CUTOFF: self.__m_cutoff_hz,
                 HpfParamKeys.SLOPE: self.__m_slope.value,
-                HpfParamKeys.Q_FACTOR: self.__m_q,
+                HpfParamKeys.Q_FACTOR: self.__m_q_factor,
             }
         except Exception:
             return {}

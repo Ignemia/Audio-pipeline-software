@@ -84,11 +84,11 @@ def Gate_Run_Block(
     pre-open); D = 0 keeps the original zero-latency path bit-identical.
     """
     try:
-        n = int(audio_buffer.shape[0])
+        block_length = int(audio_buffer.shape[0])
         SampleSanitizer.s_SanitizeInto(audio_buffer, sanitized_buf)
-        sidechain_filter.m_process_into(sanitized_buf, sc_buf, n)
-        peak_env_db = detector.m_detect_dbfs_into(sc_buf, env_db_buf, n)
-        amb_floor_db = floor_tracker.m_update_block(env_db_buf, n)
+        sidechain_filter.m_process_into(sanitized_buf, sc_buf, block_length)
+        peak_env_db = detector.m_detect_dbfs_into(sc_buf, env_db_buf, block_length)
+        amb_floor_db = floor_tracker.m_update_block(env_db_buf, block_length)
         calibrated_pair = floor_tracker.m_consume_calibrated_thresholds()
         active_thresh = calibrated_pair[0] if calibrated_pair is not None else thresh_db
         active_close = (
@@ -100,13 +100,15 @@ def Gate_Run_Block(
             active_thresh, active_close, auto_floor_margin
         )
         end_state = state_machine.m_compute_gain_envelope(
-            env_db_buf, open_eff, close_eff, gain_buf, n
+            env_db_buf, open_eff, close_eff, gain_buf, block_length
         )
         if delay_samples > 0:
-            delay_line.m_write_and_read(sanitized_buf[:n], delayed_buf[:n], delay_samples)
-            np.multiply(delayed_buf[:n], gain_buf[:n], out=out_buf[:n])
+            delayed = delayed_buf[:block_length]
+            delay_line.m_write_and_read(sanitized_buf[:block_length], delayed, delay_samples)
+            np.multiply(delayed, gain_buf[:block_length], out=out_buf[:block_length])
         else:
-            np.multiply(sanitized_buf[:n], gain_buf[:n], out=out_buf[:n])
+            dry = sanitized_buf[:block_length]
+            np.multiply(dry, gain_buf[:block_length], out=out_buf[:block_length])
         Gate_Publish_Telemetry(
             telemetry=telemetry,
             end_state=end_state,
