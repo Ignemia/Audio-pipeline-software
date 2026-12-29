@@ -115,7 +115,7 @@ class TestHydrationFailures:
         """The warning says that the microphone could not be looked up."""
         try:
             discovery = MagicMock()
-            discovery.m_get_input_devices.side_effect = RuntimeError("driver gone")
+            discovery.m_get_default_input.side_effect = RuntimeError("driver gone")
 
             found = SavedInputDeviceResolver(discovery).m_resolve(GlobalSettingsModel())
 
