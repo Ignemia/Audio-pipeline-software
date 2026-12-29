@@ -17,6 +17,9 @@ from src.config import (
 )
 from src.config.saved_input_device_resolver import SavedInputDeviceResolver
 from src.dsp_core import NodeIds, StatusCode
+from src.dsp_nodes.eq.eq_design_worker import EqDesignWorker
+from src.dsp_nodes.eq.eq_param_keys import EqParamKeys
+from src.dsp_nodes.eq.eq_settings import EqSettings
 from src.dsp_nodes.limiter import LimiterConstants, LimiterParamKeys
 from src.dsp_nodes.speech_gate import SpeechGatePresetCatalog
 from tests.support.mock_audio_backend_provider import MockAudioBackendProvider
@@ -55,6 +58,44 @@ class TestHydrationFailures:
             )
 
             assert result.m_get_data() == [f"{NodeIds.HPF}: {reason}"]
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_a_loaded_curve_is_the_only_one_designed(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        """No flat curve is asked for while the defaults are put back before the saved values."""
+        try:
+            graph = DefaultPipelineCatalog.s_BuildGraph()
+            hydrator = SettingsRuntimeHydrator(
+                MagicMock(), graph, MagicMock(), MagicMock(), command_executor=MagicMock()
+            )
+            node = graph.m_get_node(NodeIds.EQ).m_get_data()
+            assert node is not None
+            assert node.m_set_parameter(EqParamKeys.GAINS, [-6.0] * 10).m_is_ok()
+            saved = node.m_get_all_parameters()
+            mode = node.m_get_config_mode()
+            assert node.m_set_parameter(EqParamKeys.GAINS, [3.0] * 10).m_is_ok()
+            designed: list[EqSettings] = []
+
+            def record_design(_worker: object, settings: EqSettings, _sample_rate: int) -> bool:
+                """Note what a design was asked for."""
+                try:
+                    designed.append(settings)
+                    return True
+                except Exception:
+                    raise
+                finally:
+                    pass
+
+            monkeypatch.setattr(EqDesignWorker, "m_submit", record_design)
+
+            result = hydrator.m_apply_node_settings(
+                {NodeIds.EQ: NodeSettingsModel(NodeIds.EQ, mode=mode, params=saved)}, mode
+            )
+
+            assert result.m_is_ok() and node.m_get_all_parameters() == saved
+            assert len(designed) == 1
         except Exception:
             raise
         finally:

@@ -4,6 +4,7 @@ from src.config.node_settings_model import NodeSettingsModel
 from src.config.state_store_constants import StateStoreConstants
 from src.dsp_core import (
     AudioNode,
+    IDeferrableDesignNode,
     ILinkedParameterNode,
     IVoiceModelHost,
     NodeConfigMode,
@@ -55,6 +56,8 @@ class SavedNodeSettingsApplier:
             for live_node in self.__m_graph.m_get_all_nodes():
                 nid = live_node.m_get_node_id()
                 try:
+                    if isinstance(live_node, IDeferrableDesignNode):
+                        live_node.m_defer_design()  # not of the defaults that are cleared to
                     node_cfg = doc_nodes.get(nid)
                     cleared = live_node.m_clear_parameters()
                     was_reset = live_node.m_reset()
@@ -70,6 +73,9 @@ class SavedNodeSettingsApplier:
                 except Exception as exc:
                     failed = True
                     rejected.append(f"{nid}: {exc}")
+                finally:
+                    if isinstance(live_node, IDeferrableDesignNode):
+                        live_node.m_resume_design()
             if failed:
                 return ServiceResult.s_Err(
                     StateStoreConstants.MSG_NODE_PARAMS_NOT_APPLIED,

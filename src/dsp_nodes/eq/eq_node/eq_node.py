@@ -9,6 +9,7 @@ from src.dsp_core import (
     DspBaseConstants,
     DspLog,
     IAsyncWorkerNode,
+    IDeferrableDesignNode,
     ILinkedParameterNode,
     IResponseCurveNode,
     NodeIds,
@@ -30,7 +31,9 @@ from src.dsp_nodes.eq.eq_response_reporter import EqResponseReporter
 from src.dsp_nodes.eq.eq_settings import EqSettings
 
 
-class EqNode(AudioNode, IAsyncWorkerNode, IResponseCurveNode, ILinkedParameterNode):
+class EqNode(
+    AudioNode, IAsyncWorkerNode, IResponseCurveNode, ILinkedParameterNode, IDeferrableDesignNode
+):
     """Orchestrates parameters, design and filtering; DSP lives in src/dsp_math."""
 
     def __init__(
@@ -51,6 +54,7 @@ class EqNode(AudioNode, IAsyncWorkerNode, IResponseCurveNode, ILinkedParameterNo
             self.__m_requested: tuple[EqSettings, int] | None = None
             self.__m_request_lock: threading.Lock = threading.Lock()
             self.__m_follower: bool = followed_slot is not None
+            self.__m_is_deferred: bool = False  # a load is running: design only at its end
             self.__m_in_buf: np.ndarray = np.zeros(EqConstants.SCRATCH_CAPACITY, dtype=np.float32)
             self.__m_out_buf: np.ndarray = np.zeros(EqConstants.SCRATCH_CAPACITY, dtype=np.float32)
             super().__init__(
@@ -90,9 +94,31 @@ class EqNode(AudioNode, IAsyncWorkerNode, IResponseCurveNode, ILinkedParameterNo
     def m_on_parameters_changed(self) -> bool:
         """A single change or the end of a batch asks for a new design."""
         try:
+            if self.__m_is_deferred:
+                return False
             return self.__m_request_design() == EqRequestOutcome.SUBMITTED
         except Exception as exc:
             DspLog.s_Error("EQ design failed", self.m_node_id, exc=exc)
+            return False
+        finally:
+            pass
+
+    def m_defer_design(self) -> bool:
+        """Ask for no design until m_resume_design; the last one stays in use."""
+        try:
+            self.__m_is_deferred = True
+            return True
+        except Exception:
+            return False
+        finally:
+            pass
+
+    def m_resume_design(self) -> bool:
+        """Design the present settings if they need it; True if that was asked for."""
+        try:
+            self.__m_is_deferred = False
+            return self.m_on_parameters_changed()
+        except Exception:
             return False
         finally:
             pass
@@ -186,7 +212,7 @@ class EqNode(AudioNode, IAsyncWorkerNode, IResponseCurveNode, ILinkedParameterNo
         """Restore defaults before hydration."""
         try:
             reset = self.__m_config.m_reset_defaults()
-            cleared = super().m_clear_parameters()  # asks for the design of the defaults
+            cleared = super().m_clear_parameters()  # asks for a design unless deferred
             self.m_parameters.update(self.__m_config.m_snapshot_params())
             return cleared and reset
         except Exception:

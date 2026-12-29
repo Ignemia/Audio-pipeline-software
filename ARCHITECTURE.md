@@ -587,7 +587,7 @@ simply-voice/
     │                           #   the fault circuit breaker, node bypass and the logging lanes and debug tap of section 6c (depends on nothing)
     │   audio_node, audio_node_constants, calibration_result, decoded_dsp_event, denoise_status, denoise_status_keys, dsp_base_constants, dsp_component_registry, dsp_deferred_log_queue, dsp_error_text, dsp_event,
     │   dsp_event_catalog, dsp_event_ring, dsp_log, dsp_log_entry, float_param_spec, hard_bypass_switch,
-    │   i_async_worker_node, i_audio_tap_sink, i_bypass_transition, i_calibratable, i_denoise_status_source, i_echo_reduction_source,
+    │   i_async_worker_node, i_audio_tap_sink, i_bypass_transition, i_calibratable, i_deferrable_design_node, i_denoise_status_source, i_echo_reduction_source,
     │   i_dsp_log_sink, i_fixed_model_node, i_gate_state_source, i_latency_reporting_node, i_linked_parameter_node, i_loopback_consumer,
     │   i_node_factory, i_node_parameter_rules, i_reference_aware_node, i_response_curve_node, response_curve, i_upstream_gate_aware, i_voice_activity_source, i_voice_model_host, i_prepared_voice_detector,
     │   model_speed_result, node_fault_constants, node_fault_state, node_ids, node_meta, node_parameter_store, node_registry, node_registry_constants,

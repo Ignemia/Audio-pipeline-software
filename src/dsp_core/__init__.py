@@ -32,6 +32,7 @@ from src.dsp_core.i_async_worker_node import IAsyncWorkerNode
 from src.dsp_core.i_audio_tap_sink import IAudioTapSink
 from src.dsp_core.i_bypass_transition import IBypassTransition
 from src.dsp_core.i_calibratable import ICalibratable
+from src.dsp_core.i_deferrable_design_node import IDeferrableDesignNode
 from src.dsp_core.i_denoise_status_source import IDenoiseStatusSource
 from src.dsp_core.i_dsp_log_sink import IDspLogSink
 from src.dsp_core.i_echo_reduction_source import IEchoReductionSource
@@ -112,6 +113,7 @@ __all__ = [
     "IResponseCurveNode",
     "ResponseCurve",
     "IAsyncWorkerNode",
+    "IDeferrableDesignNode",
     "IDenoiseStatusSource",
     "IFixedModelNode",
     "ILatencyReportingNode",
