@@ -3,7 +3,6 @@
 export interface MonitorOutputDevice {
   deviceId: string;
   label: string;
-  groupId: string;
 }
 
 /** The outputs the browser reports. */

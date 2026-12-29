@@ -21,7 +21,7 @@ export function pickDefaultInputDevice(devices: AudioDeviceItem[]): AudioDeviceI
 
 /** How a microphone is named in the list. */
 export function micDeviceLabel(dev: AudioDeviceItem): string {
-  const devRates = Array.isArray(dev.rates) ? dev.rates : Array.isArray(dev.supported_rates) ? dev.supported_rates : [];
+  const devRates = Array.isArray(dev.rates) ? dev.rates : [];
   const rates = devRates.length > 0 ? `${(devRates[0] / 1000).toFixed(devRates[0] % 1000 === 0 ? 0 : 1)} kHz` : APP_SAMPLE_RATE_LABEL;
   return `[${dev.host_api}] ${dev.name} (${rates})${dev.is_default ? ' ★' : ''}`;
 }
@@ -33,6 +33,6 @@ export function micOptionsFor(devices: AudioDeviceItem[]): MicOption[] {
 
 /** True when the microphone offers only telephone sample rates. */
 export function isLowQualityMic(dev: AudioDeviceItem | undefined): boolean {
-  const rates = dev?.supported_rates ?? dev?.rates ?? [];
+  const rates = dev?.rates ?? [];
   return rates.length > 0 && Math.max(...rates) <= LOW_QUALITY_MAX_HZ;
 }

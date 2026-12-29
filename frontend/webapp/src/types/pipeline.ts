@@ -94,13 +94,9 @@ export interface AudioDeviceItem {
   endpoint_id?: string;
   is_default?: boolean;
   is_virtual?: boolean;
-  channels?: number;
   sample_rate?: number;
-  is_loopback?: boolean;
-  backend?: string;
   host_api?: string;
   rates?: number[];
-  supported_rates?: number[];
   default_input_latency_ms?: number | null;
   recommended_buffer_size?: number | null;
 }

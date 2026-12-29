@@ -21,7 +21,7 @@ export class MonitorOutputDeviceCatalog {
       const outputs = (await navigator.mediaDevices.enumerateDevices()).filter((d) => d.kind === 'audiooutput');
       const devices = outputs
         .filter((d) => d.deviceId !== '' && d.label !== '' && !MonitorOutputDeviceCatalog.PSEUDO_IDS.includes(d.deviceId))
-        .map((d) => ({ deviceId: d.deviceId, label: d.label, groupId: d.groupId }));
+        .map((d) => ({ deviceId: d.deviceId, label: d.label }));
       this.disambiguateLabels(devices);
       return { devices, labelsHidden: outputs.length > 0 && outputs.every((d) => d.label === '') };
     } catch {

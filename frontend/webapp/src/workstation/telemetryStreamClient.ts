@@ -25,7 +25,6 @@ export class TelemetryStreamClient {
   private onPacket: TelemetryPacketHandler | null = null;
   private onFallback: (() => void) | null = null;
   private errors = 0;
-  private connected = false;
   private running = false;
   /** Close the stream while the page is hidden and open it again after. */
   private readonly onVisibility = (): void => {
@@ -70,13 +69,7 @@ export class TelemetryStreamClient {
     this.running = false;
     document.removeEventListener('visibilitychange', this.onVisibility);
     this.connection.stop();
-    this.connected = false;
     return true;
-  }
-
-  /** True while packets can arrive. */
-  public isConnected(): boolean {
-    return this.connected;
   }
 
   /** Read one message; null when it is not a packet. */
@@ -95,14 +88,12 @@ export class TelemetryStreamClient {
     const env = TelemetryStreamClient.parseEnvelope(raw);
     if (env === null || this.onPacket === null) return false;
     this.errors = 0;
-    this.connected = true;
     this.onPacket(env.data);
     return true;
   }
 
   /** Count a failure; true when the stream is given up for now, after the caller was told. */
   private noteError(isClosedForGood: boolean): boolean {
-    this.connected = false;
     this.errors += 1;
     // Closed means the server refused the stream (403/503): no browser retry, so fall back at once.
     if (!isClosedForGood && this.errors < STREAM_ERROR_LIMIT) return false;
@@ -114,7 +105,6 @@ export class TelemetryStreamClient {
   /** Close the open stream. */
   private closeSource(): boolean {
     this.connection.close();
-    this.connected = false;
     return true;
   }
 }
