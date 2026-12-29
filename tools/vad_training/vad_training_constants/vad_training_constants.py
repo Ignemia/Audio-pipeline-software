@@ -2,14 +2,16 @@
 
 from pathlib import Path
 
+from src.dsp_nodes.speech_gate import ResonantCnnConstants
+
 
 class VadTrainingConstants:
-    """Shared literals; the runtime-side geometry lives in ResonantCnnConstants (src)."""
+    """Shared literals; the audio geometry is the one of the runtime (ResonantCnnConstants)."""
 
-    SAMPLE_RATE: int = 16000
-    HOP_SAMPLES: int = 320
-    FRAME_SAMPLES: int = 512
-    N_MELS: int = 64
+    SAMPLE_RATE: int = ResonantCnnConstants.SAMPLE_RATE
+    HOP_SAMPLES: int = ResonantCnnConstants.HOP_SAMPLES
+    FRAME_SAMPLES: int = ResonantCnnConstants.FRAME_SAMPLES
+    N_MELS: int = ResonantCnnConstants.N_MELS
     SEGMENT_FRAMES: int = 100
     SHIPPABLE_LICENSES: frozenset[str] = frozenset({"CC0-1.0", "CC-BY-4.0", "CC-BY-3.0"})
     FSD50K_SOURCE: str = "FSD50K"

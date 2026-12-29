@@ -42,7 +42,11 @@ class VadDataset:
             self.__m_loader: Callable[[str], np.ndarray] = loader
             self.__m_seed: int = seed
             self.__m_per_entry: int = max(1, items_per_entry)
-            self.__m_mel: MelFilterbank = MelFilterbank()
+            self.__m_mel: MelFilterbank = MelFilterbank(
+                sample_rate=VadTrainingConstants.SAMPLE_RATE,
+                n_fft=VadTrainingConstants.FRAME_SAMPLES,
+                n_mels=VadTrainingConstants.N_MELS,
+            )
             self.__m_epoch: int = 0
             self.__m_is_train: bool = split == "train"
             self.__m_items: list[ManifestEntry] = [

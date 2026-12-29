@@ -32,7 +32,11 @@ class ResonantCnnRunner(VadModelRunner):
         """Pre-allocate the frame ring, feature vectors and the (injectable) session host."""
         try:
             self.__m_host: OnnxSessionHost = host if host is not None else OnnxSessionHost()
-            self.__m_mel: MelFilterbank = MelFilterbank()
+            self.__m_mel: MelFilterbank = MelFilterbank(
+                sample_rate=ResonantCnnConstants.SAMPLE_RATE,
+                n_fft=ResonantCnnConstants.FRAME_SAMPLES,
+                n_mels=ResonantCnnConstants.N_MELS,
+            )
             self.__m_cmvn: StreamingCmvn = StreamingCmvn(ResonantCnnConstants.N_MELS)
             self.__m_frame: np.ndarray = np.zeros(
                 ResonantCnnConstants.FRAME_SAMPLES, dtype=np.float32
