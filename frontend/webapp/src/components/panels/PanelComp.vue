@@ -30,7 +30,6 @@ const targetVolume = computed(() => num(props.nodeState.targetVol, CompressorUiC
 const detMode = computed(() => (props.nodeState.detectMode === CompressorUiConstants.DETECT_MODE_PEAK ? CompressorUiConstants.DETECT_MODE_PEAK : CompressorUiConstants.DETECT_MODE_RMS));
 
 // Animation of the Basic mode level normalizer.
-const SILENCE_DB = -60;
 const barWidth = ref('');
 const levelText = ref('');
 const livePill = ref<string | null>(null);
@@ -42,7 +41,7 @@ let animTime = 0;
 /** The level the display shows: the compressor's own, else the output's, else silence. */
 function outputLevel(reading: Metrics | null, telem: Record<string, unknown>): number {
   if (reading && typeof reading.output_dbfs === 'number') return reading.output_dbfs;
-  return typeof telem.output_rms_dbfs === 'number' ? telem.output_rms_dbfs : SILENCE_DB;
+  return typeof telem.output_rms_dbfs === 'number' ? telem.output_rms_dbfs : CompressorUiConstants.METER_FLOOR_DB;
 }
 
 /** A whisper boost in one word. */
@@ -65,8 +64,9 @@ function frame(): void {
     const compReading = compMetrics(telem);
     const fullReading = compReading && Object.keys(compReading).length > 0 ? compReading : null;
     const outDb = outputLevel(fullReading, telem);
-    levelText.value = outDb <= SILENCE_DB ? SILENCE_TEXT : `${outDb.toFixed(1)} dB`;
-    barWidth.value = `${Math.round(levelPercent(outDb, SILENCE_DB))}%`;
+    const floorDb = CompressorUiConstants.METER_FLOOR_DB;
+    levelText.value = outDb <= floorDb ? SILENCE_TEXT : `${outDb.toFixed(1)} dB`;
+    barWidth.value = `${Math.round(levelPercent(outDb, floorDb))}%`;
     if (fullReading) {
       const boost = fullReading[CompressorUiConstants.TELEM_WHISPER_BOOST_DB];
       if (typeof boost === 'number') liveWhisper.value = `+${boost.toFixed(1)} dB`;

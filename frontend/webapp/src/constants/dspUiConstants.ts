@@ -132,6 +132,9 @@ export class CompressorUiConstants {
   static DETECT_MODE_RMS = 'RMS';
   static DETECT_MODE_PEAK = 'Peak';
 
+  /** The level display of Basic: its bar starts here, and at or below it the text says silence. */
+  static METER_FLOOR_DB = -60.0;
+
   // CompressorTelemetryKeys consumed by the popup readouts
   static TELEM_INPUT_DBFS = 'input_dbfs';
   static TELEM_OUTPUT_DBFS = 'output_dbfs';
