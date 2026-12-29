@@ -8,5 +8,3 @@ class LoopbackSyncConstants:
     SRC_SCRATCH_INIT_CAPACITY: int = 2048
     RING_CAPACITY: int = 65536
     MIN_BLOCK_SIZE: int = 32
-    TARGET_FILL_BLOCKS: int = 2
-    MAX_FILL_BLOCKS: int = 4

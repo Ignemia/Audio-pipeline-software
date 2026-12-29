@@ -78,8 +78,9 @@ class ILoopbackStream(ABC):
         finally:
             pass
 
+    @abstractmethod
     def m_get_device_period_frames(self) -> int:
-        """Return native engine period in source frames (>0 for hardware, 0 for mocks)."""
+        """Return how many source frames the speaker delivers at a time."""
         try:
             return 0
         except Exception:

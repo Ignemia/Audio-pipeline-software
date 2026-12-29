@@ -11,9 +11,9 @@ class ScriptedLoopbackStream(ILoopbackStream):
     """Hands out queued packets; once dead, every read is an error, as in WASAPI."""
 
     def __init__(
-        self, period_frames: int = 0, can_start: bool = True, sample_rate: int = 48000
+        self, period_frames: int = 480, can_start: bool = True, sample_rate: int = 48000
     ) -> None:
-        """Create a living stream; period_frames > 0 selects the clock-matched path."""
+        """Create a living stream that delivers period_frames at a time."""
         try:
             self.m_packets: deque[LoopbackPacket] = deque()
             self.m_is_dead: bool = False

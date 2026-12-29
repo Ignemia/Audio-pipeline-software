@@ -23,7 +23,6 @@ class TestLoopbackRearmRace:
 
     HELPERS: tuple[str, ...] = (
         "Audio_Pull_Periodic_Resampled",
-        "Audio_Pull_Unperiodic_Compat",
         "Audio_Prime_Drift_If_Ready",
     )
 

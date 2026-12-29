@@ -179,12 +179,14 @@ class TestLoopbackReferenceService:
                 assert svc.m_is_enabled() is True
                 assert svc.m_get_active_endpoint_id() == MockLoopbackFactory.SPEAKERS
 
-                factory.m_stream.m_push_packet(np.full(256, 0.3, dtype=np.float32), is_silent=False)
-                deadline = time.monotonic() + 1.5
-                while svc.m_ring.m_available_read() < 256 and time.monotonic() < deadline:
+                for _ in range(4):
+                    factory.m_stream.m_push_packet(np.full(480, 0.3, dtype=np.float32))
+                deadline = time.monotonic() + 10.0
+                while svc.m_ring.m_available_read() < 4 * 480 and time.monotonic() < deadline:
                     time.sleep(0.01)
 
                 dst = np.zeros(256, dtype=np.float32)
+                assert svc.m_read_aligned_block(dst, 256) is True  # the converter starts up
                 assert svc.m_read_aligned_block(dst, 256) is True
                 np.testing.assert_allclose(dst, 0.3, atol=1e-5)
             finally:

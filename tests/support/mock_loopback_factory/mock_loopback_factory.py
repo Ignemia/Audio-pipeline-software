@@ -16,8 +16,8 @@ class MockLoopbackFactory(ILoopbackStreamFactory):
     SPEAKERS: str = "{mock-render-spk}"
     INTERFACE: str = "{mock-render-usb}"
 
-    def __init__(self, sample_rate: int = 48000, period_frames: int = 0) -> None:
-        """Streams run at ``sample_rate``; a period above 0 behaves like a real device."""
+    def __init__(self, sample_rate: int = 48000, period_frames: int = 480) -> None:
+        """Streams run at ``sample_rate`` and deliver ``period_frames`` at a time."""
         try:
             self.m_can_open: bool = True
             self.m_can_start: bool = True

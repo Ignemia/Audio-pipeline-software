@@ -16,7 +16,6 @@ from src.audio.loopback_packet import LoopbackPacket
 from src.audio.loopback_reference_service.utils import (
     Audio_Prime_Drift_If_Ready,
     Audio_Pull_Periodic_Resampled,
-    Audio_Pull_Unperiodic_Compat,
     Audio_Resolve_Friendly_Name,
     Audio_Resolve_Qpc_Timestamp,
 )
@@ -77,7 +76,6 @@ class LoopbackReferenceService:
             self.m_thread: threading.Thread | None = None
             self.m_stop_event: threading.Event = threading.Event()
             self.__m_enabled: bool = False
-            self.__m_periodic_mode: bool = False
             self.__m_packet_frames: int = block_size
             self.__m_drift_unit_frames: int = block_size
             self.m_pkt_seq: int = 0
@@ -140,7 +138,6 @@ class LoopbackReferenceService:
         """
         try:
             self.__m_src_sample_rate = max(DspBaseConstants.MIN_SAMPLE_RATE, src_rate)
-            self.__m_periodic_mode = period_frames > 0
             self.__m_packet_frames = period_frames if period_frames > 0 else self.__m_block_size
             self.__m_drift_unit_frames = self.__m_block_size
             self.m_pkt_seq = 0
@@ -411,19 +408,8 @@ class LoopbackReferenceService:
                 return self.__m_publish_level(None)
 
             self.__m_ingest_producer_timing()
-            if self.__m_periodic_mode:
-                t_now = time.perf_counter() if now_s is None else float(now_s)
-                return self.__m_read_periodic_asrc(dst=dst, count=count, now_s=t_now)
-
-            ok, self.__m_src_scratch = Audio_Pull_Unperiodic_Compat(
-                self.m_ring,
-                self.__m_var_resampler,
-                self.__m_src_scratch,
-                dst,
-                count,
-                self.__m_block_size,
-            )
-            return self.__m_publish_level(dst[:count] if ok else None)
+            t_now = time.perf_counter() if now_s is None else float(now_s)
+            return self.__m_read_periodic_asrc(dst=dst, count=count, now_s=t_now)
         except Exception:
             return False
         finally:

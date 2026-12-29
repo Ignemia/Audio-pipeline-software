@@ -11,9 +11,9 @@ class MockLoopbackStream(ILoopbackStream):
     """Deterministic speaker packet source for loopback thread & drift tests."""
 
     def __init__(
-        self, sample_rate: int = 48000, period_frames: int = 0, can_start: bool = True
+        self, sample_rate: int = 48000, period_frames: int = 480, can_start: bool = True
     ) -> None:
-        """Initialize mock loopback packet queue; a period above 0 behaves like a real device."""
+        """Start with an empty packet queue and the period of a real 48 kHz speaker."""
         try:
             self.m_sample_rate: int = sample_rate
             self.__m_period_frames: int = period_frames
@@ -79,7 +79,7 @@ class MockLoopbackStream(ILoopbackStream):
             pass
 
     def m_get_device_period_frames(self) -> int:
-        """Return the emulated WASAPI period in frames; 0 means unknown."""
+        """Return the emulated WASAPI period in frames."""
         try:
             return self.__m_period_frames
         except Exception:

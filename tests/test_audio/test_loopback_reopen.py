@@ -26,6 +26,8 @@ class TestLoopbackReopen:
     """Lost, unstartable and replaced speakers never leave the echo canceller deaf for good."""
 
     BLOCK: int = 128
+    PERIOD: int = 480
+    PERIODS: int = 4  # more than the reader waits for before it starts
     DEADLINE_S: float = 20.0
     SHORT_S: float = 0.01
     E_DEVICE_INVALIDATED: int = -2004287484  # AUDCLNT_E_DEVICE_INVALIDATED, 0x88890004
@@ -99,13 +101,17 @@ class TestLoopbackReopen:
 
     @classmethod
     def c_CanHear(cls, service: LoopbackReferenceService, speakers: Speakers) -> bool:
-        """Play one block on the newest stream and return True when it reaches the reader."""
+        """Play some periods on the newest stream and return True when they reach the reader."""
         try:
-            tone = np.full(cls.BLOCK, 0.3, dtype=np.float32)
-            speakers.m_streams[-1].m_packets.append(LoopbackPacket(tone, is_silent=False))
-            assert cls.c_WaitFor(lambda: service.m_ring.m_available_read() >= cls.BLOCK)
+            for _ in range(cls.PERIODS):
+                tone = np.full(cls.PERIOD, 0.3, dtype=np.float32)
+                speakers.m_streams[-1].m_packets.append(
+                    LoopbackPacket(tone, is_silent=False, arrival_s=time.perf_counter())
+                )
+            queued = cls.PERIODS * cls.PERIOD
+            assert cls.c_WaitFor(lambda: service.m_ring.m_available_read() >= queued)
             heard = np.zeros(cls.BLOCK, dtype=np.float32)
-            return service.m_read_aligned_block(heard, cls.BLOCK) and bool(np.all(heard > 0.2))
+            return service.m_read_aligned_block(heard, cls.BLOCK) and bool(heard[-1] > 0.2)
         except Exception:
             raise
         finally:

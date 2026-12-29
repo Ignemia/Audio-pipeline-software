@@ -17,7 +17,7 @@ class ScriptedLoopbackFactory(ILoopbackStreamFactory):
         CABLE: "CABLE Input (VB-Audio Virtual Cable)",
     }
 
-    def __init__(self, period_frames: int = 0) -> None:
+    def __init__(self, period_frames: int = 480) -> None:
         """Start with the headset as the default speaker and everything working."""
         try:
             self.m_is_plugged_in: bool = True
