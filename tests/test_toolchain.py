@@ -29,15 +29,6 @@ class TestToolchainConfiguration:
         finally:
             pass
 
-    def test_pyproject_toml_exists(self) -> None:
-        """Verify that pyproject.toml exists and is a readable file."""
-        try:
-            assert self._config_path.is_file()
-        except Exception:
-            raise
-        finally:
-            pass
-
     def test_pyproject_contains_required_tool_tables(self) -> None:
         """Verify that all required tool tables exist in parsed TOML."""
         try:
@@ -46,6 +37,7 @@ class TestToolchainConfiguration:
             assert project["name"] == ToolchainConstants.EXPECTED_PROJECT_NAME
             assert project["version"] == AppMetadata.VERSION
             assert project["requires-python"] == ToolchainConstants.EXPECTED_PYTHON_REQ
+            assert "dependencies" not in project, "the package lists live in requirements*.txt"
 
             assert "tool" in self._parsed
             tool = self._parsed["tool"]
@@ -61,6 +53,7 @@ class TestToolchainConfiguration:
 
             assert "pyrefly" in tool
             assert tool["pyrefly"]["min-severity"] == "warn"
+            assert tool["pyrefly"]["enabled-ignores"] == ["pyre"]
             assert (
                 tool["pyrefly"]["python-version"]
                 == f"{AppMetadata.MIN_PYTHON_MAJOR}.{AppMetadata.MIN_PYTHON_MINOR}"
@@ -70,12 +63,15 @@ class TestToolchainConfiguration:
         finally:
             pass
 
-    def test_python_requirement_matches_app_metadata(self) -> None:
-        """Verify the Python requirement in pyproject.toml matches AppMetadata minimums."""
+    def test_ruff_leaves_the_naming_rules_off(self) -> None:
+        """pep8-naming (N) conflicts with the Hungarian notation and stays unselected."""
         try:
-            req_string = self._parsed["project"]["requires-python"]
-            expected = f">={AppMetadata.MIN_PYTHON_MAJOR}.{AppMetadata.MIN_PYTHON_MINOR}"
-            assert req_string == expected
+            ruff = self._parsed["tool"]["ruff"]
+            tables = (ruff, ruff["lint"])
+            keys = ("select", "extend-select")
+            selected = [rule for table in tables for key in keys for rule in table.get(key, [])]
+            assert selected
+            assert not [rule for rule in selected if re.fullmatch(r"ALL|N\d*", rule)]
         except Exception:
             raise
         finally:
