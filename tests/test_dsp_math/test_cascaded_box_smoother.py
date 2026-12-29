@@ -12,9 +12,7 @@ class TestCascadedBoxSmoother:
         """Verify cascaded box impulse sums to 1.0 within compact support [0, span]."""
         try:
             span = 72
-            smoother = CascadedBoxSmoother(span_samples=span, stages=3, initial_value=0.0)
-            assert smoother.m_get_span_samples() == span
-            assert smoother.m_get_kernel_length() == span + 1
+            smoother = CascadedBoxSmoother(span_samples=span, initial_value=0.0)
             impulse = np.zeros(128, dtype=np.float64)
             impulse[0] = 1.0
             ir = np.zeros_like(impulse)
@@ -31,7 +29,7 @@ class TestCascadedBoxSmoother:
         """Verify C2 step response increases monotonically to unity."""
         try:
             span = 73
-            smoother = CascadedBoxSmoother(span_samples=span, stages=3, initial_value=0.0)
+            smoother = CascadedBoxSmoother(span_samples=span, initial_value=0.0)
             step = np.ones(200, dtype=np.float64)
             out = np.zeros_like(step)
             smoother.m_process_block_into(step, out, 200)
@@ -48,7 +46,7 @@ class TestCascadedBoxSmoother:
         """Verify integer accumulator has zero floating-point drift after 1M samples."""
         try:
             rng = np.random.default_rng(123)
-            smoother = CascadedBoxSmoother(span_samples=72, stages=3, initial_value=0.0)
+            smoother = CascadedBoxSmoother(span_samples=72, initial_value=0.0)
             tail = np.zeros(256, dtype=np.float64)
             block = np.zeros(2048, dtype=np.float64)
             out = np.zeros(2048, dtype=np.float64)
@@ -66,13 +64,13 @@ class TestCascadedBoxSmoother:
     def test_negative_db_conservative_rounding_and_zero_span_bypass(self) -> None:
         """Verify zero-span passthrough and conservative floor rounding on negative dB."""
         try:
-            smoother = CascadedBoxSmoother(span_samples=0, stages=3, initial_value=0.0)
+            smoother = CascadedBoxSmoother(span_samples=0, initial_value=0.0)
             src = np.array([-6.0, -3.5, 0.0, -1.0], dtype=np.float64)
             dst = np.zeros_like(src)
             assert smoother.m_process_block_into(src, dst, 4) == 4
             np.testing.assert_array_equal(dst, src)
 
-            neg_smoother = CascadedBoxSmoother(span_samples=24, stages=3, initial_value=0.0)
+            neg_smoother = CascadedBoxSmoother(span_samples=24, initial_value=0.0)
             neg = np.full(128, -10.0, dtype=np.float64)
             neg_out = np.zeros(128, dtype=np.float64)
             neg_smoother.m_process_block_into(neg, neg_out, 128)
@@ -87,7 +85,7 @@ class TestCascadedBoxSmoother:
     def test_non_finite_and_extreme_values_clamped_without_int64_overflow(self) -> None:
         """Verify NaN/Inf and extreme values clamp cleanly without accumulator overflow."""
         try:
-            smoother = CascadedBoxSmoother(span_samples=24, stages=3, initial_value=0.0)
+            smoother = CascadedBoxSmoother(span_samples=24, initial_value=0.0)
             assert smoother.m_reset(float("nan")) is True
             dirty = np.array(
                 [np.nan, np.inf, -np.inf, -500.0, 500.0] + [0.0] * 123, dtype=np.float64

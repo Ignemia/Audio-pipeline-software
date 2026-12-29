@@ -57,7 +57,7 @@ class TruePeakOversampler:
                 dtype=np.float64,
             )
             self.__m_unity_den: np.ndarray = np.array([DspConstants.UNITY], dtype=np.float64)
-            self.__m_zi: np.ndarray = np.zeros(
+            self.__m_filter_state: np.ndarray = np.zeros(
                 (self.NUM_PHASES, self.TAPS_PER_PHASE - 1), dtype=np.float64
             )
             self.__m_x_hist6: np.ndarray = np.zeros(self.GROUP_DELAY_SAMPLES, dtype=np.float64)
@@ -91,25 +91,26 @@ class TruePeakOversampler:
         try:
             if src is None or out_peaks is None or count <= 0:
                 return DspConstants.ZERO
-            self.__m_ensure_scratch(count)
-            gd = self.GROUP_DELAY_SAMPLES
-            ext = self.__m_x_ext[: gd + count]
+            if not self.__m_ensure_scratch(count):
+                raise RuntimeError("scratch buffers cannot be grown")
+            group_delay = self.GROUP_DELAY_SAMPLES
+            ext = self.__m_x_ext[: group_delay + count]
             peak_view = self.__m_peak_f64[:count]
             phase_view = self.__m_phase_out[:count]
-            np.copyto(ext[:gd], self.__m_x_hist6)
-            x_in = ext[gd : gd + count]
+            np.copyto(ext[:group_delay], self.__m_x_hist6)
+            x_in = ext[group_delay : group_delay + count]
             np.copyto(x_in, src[:count], casting="unsafe")
             np.abs(ext[:count], out=peak_view)
-            np.copyto(self.__m_x_hist6, ext[count : count + gd])
+            np.copyto(self.__m_x_hist6, ext[count : count + group_delay])
             for phase_idx in range(self.NUM_PHASES):
-                y, zf = signal.lfilter(
+                interpolated, final_state = signal.lfilter(
                     self.__m_phases_f64[phase_idx],
                     self.__m_unity_den,
                     x_in,
-                    zi=self.__m_zi[phase_idx],
+                    zi=self.__m_filter_state[phase_idx],
                 )
-                self.__m_zi[phase_idx, :] = zf
-                np.abs(y, out=phase_view)
+                self.__m_filter_state[phase_idx, :] = final_state
+                np.abs(interpolated, out=phase_view)
                 np.maximum(peak_view, phase_view, out=peak_view)
             np.copyto(out_peaks[:count], peak_view, casting="unsafe")
             return float(np.max(peak_view))
@@ -130,7 +131,7 @@ class TruePeakOversampler:
     def m_reset(self) -> bool:
         """Clear polyphase filter states and 6-sample integer history."""
         try:
-            self.__m_zi.fill(DspConstants.ZERO)
+            self.__m_filter_state.fill(DspConstants.ZERO)
             self.__m_x_hist6.fill(DspConstants.ZERO)
             return True
         except Exception:

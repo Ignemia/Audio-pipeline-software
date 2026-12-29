@@ -1,6 +1,8 @@
 """Numbers from requests and files: True, texts, NaN and infinity are not numbers."""
 
+import json
 import math
+from functools import partial
 
 
 class JsonNumber:
@@ -26,5 +28,29 @@ class JsonNumber:
             return value if isinstance(value, int) and not isinstance(value, bool) else None
         except Exception:
             return None
+        finally:
+            pass
+
+    @staticmethod
+    def c_ReadFinite(raw_token: str, refusal: str) -> float:
+        """Read one number of a JSON text; NaN, Infinity and one too large (1e999) are refused."""
+        try:
+            number = float(raw_token)
+            if not math.isfinite(number):
+                raise ValueError(f"{refusal}: {raw_token}")
+            return number
+        except ValueError:
+            raise
+        finally:
+            pass
+
+    @staticmethod
+    def s_Decode(text: str, refusal: str) -> object:
+        """Return what a JSON text holds; a ValueError starting with refusal for such a number."""
+        try:
+            read_finite = partial(JsonNumber.c_ReadFinite, refusal=refusal)
+            return json.loads(text, parse_constant=read_finite, parse_float=read_finite)
+        except (ValueError, RecursionError):
+            raise
         finally:
             pass

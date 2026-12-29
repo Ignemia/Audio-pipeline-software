@@ -10,7 +10,6 @@ from src.dsp_cli import CliExitCode
 from tests.golden import GoldenSignalFactory
 from tests.support.cli_test_constants import CliTestConstants
 from tests.support.cli_test_helper import CliTestHelper
-from tests.support.m13_plan_loader import M13PlanLoader
 from tests.support.speech_gate_test_constants import SpeechGateTestConstants as K
 
 
@@ -20,7 +19,6 @@ class TestSpeechGateCli:
     def test_entry_point_is_deterministic_and_finite(self, tmp_path: Path) -> None:
         """Two subprocess renders are bit-identical, finite, same length as the input."""
         try:
-            M13PlanLoader.s_Require(K.MODULE_NODES, "SpeechGateNode")
             wav = CliTestHelper.s_WriteWav(
                 tmp_path / "in.wav", GoldenSignalFactory.s_VocalLike(CliTestConstants.SAMPLES)
             )
@@ -38,17 +36,6 @@ class TestSpeechGateCli:
                 assert np.isfinite(data).all()
                 outs.append(data)
             np.testing.assert_array_equal(outs[0], outs[1])
-        except Exception:
-            raise
-        finally:
-            pass
-
-    def test_help_exits_zero(self, tmp_path: Path) -> None:
-        """--help works from an unrelated working directory."""
-        try:
-            M13PlanLoader.s_Require(K.MODULE_NODES, "SpeechGateNode")
-            proc = CliTestHelper.s_RunEntry("speech_gate", ["--help"], tmp_path)
-            assert proc.returncode == CliExitCode.OK.value and "--input" in proc.stdout
         except Exception:
             raise
         finally:

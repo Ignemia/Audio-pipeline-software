@@ -73,6 +73,25 @@ class ProcessHandle:
         finally:
             pass
 
+    def m_get_start_time(self) -> int:
+        """Return when the process started (in 100 ns, from 1601); 0 when Windows does not say.
+
+        With the process id it names one process for good: the id alone is used again.
+        """
+        try:
+            if not self.__m_value:
+                return 0
+            started, unused = ctypes.c_uint64(0), ctypes.c_uint64(0)
+            handle, ignored = ctypes.c_void_p(self.__m_value), ctypes.byref(unused)
+            is_known = self.__m_kernel.GetProcessTimes(
+                handle, ctypes.byref(started), ignored, ignored, ignored
+            )
+            return started.value if is_known else 0
+        except Exception:
+            return 0
+        finally:
+            pass
+
     def m_close(self) -> bool:
         """Release the handle (idempotent)."""
         try:

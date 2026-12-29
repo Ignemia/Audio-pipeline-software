@@ -10,10 +10,11 @@ from src.dsp_cli.audio_clip import AudioClip
 from src.dsp_cli.cli_constants import CliConstants
 from src.dsp_cli.enums import BitDepth
 from src.dsp_core import ServiceResult, StatusCode
+from src.dsp_math import AudioFormatAdapter, InputSampleType
 
 
 class WavFileIo:
-    """Only module that touches the WAV file format."""
+    """WAV reading and writing of the offline node runner."""
 
     @staticmethod
     def s_Read(path: Path) -> ServiceResult[AudioClip]:
@@ -26,8 +27,9 @@ class WavFileIo:
                     f"{CliConstants.MSG_WAV_UNREADABLE}: {path} ({exc})",
                     code=StatusCode.ERROR,
                 )
-            norm = WavFileIo.c_ToFloat32(data)
-            if norm is None:
+            try:
+                norm = AudioFormatAdapter.s_PcmToFloat32(data)
+            except ValueError:
                 return ServiceResult.s_Err(
                     f"{CliConstants.MSG_WAV_UNSUPPORTED}: {data.dtype}",
                     code=StatusCode.ERROR,
@@ -38,29 +40,9 @@ class WavFileIo:
                 np.ascontiguousarray(norm[:, i], dtype=np.float32)
                 for i in range(norm.shape[1])
             ]
-            return ServiceResult.s_Ok(AudioClip(sample_rate=rate, channels=channels))
+            return ServiceResult.s_Ok(AudioClip(m_sample_rate=rate, m_channels=channels))
         except Exception as exc:
             return ServiceResult.s_Err(str(exc), code=StatusCode.ERROR)
-        finally:
-            pass
-
-    @staticmethod
-    def c_ToFloat32(data: np.ndarray) -> np.ndarray | None:
-        """Normalize integer/float PCM arrays to float32, or None if unsupported."""
-        try:
-            if data.dtype == np.int16:
-                return data.astype(np.float32) / CliConstants.PCM16_DIVISOR
-            if data.dtype == np.int32:
-                return (data.astype(np.float64) / CliConstants.PCM32_DIVISOR).astype(np.float32)
-            if data.dtype == np.uint8:
-                return (
-                    data.astype(np.float32) - CliConstants.PCM8_OFFSET
-                ) / CliConstants.PCM8_DIVISOR
-            if data.dtype in (np.float32, np.float64):
-                return data.astype(np.float32)
-            return None
-        except Exception:
-            return None
         finally:
             pass
 
@@ -75,8 +57,8 @@ class WavFileIo:
                         str(path), clip.m_sample_rate, stacked.astype(np.float32)
                     )
                 elif depth == BitDepth.PCM16:
-                    scaled = np.round(np.clip(stacked, -1.0, 1.0) * CliConstants.PCM16_SCALE)
-                    wavfile.write(str(path), clip.m_sample_rate, scaled.astype(np.int16))
+                    pcm = AudioFormatAdapter.s_Float32ToPcm(stacked, InputSampleType.INT16)
+                    wavfile.write(str(path), clip.m_sample_rate, pcm)
                 else:
                     WavFileIo.c_WritePcm24(path, clip.m_sample_rate, stacked)
             except (OSError, ValueError) as exc:
@@ -95,14 +77,11 @@ class WavFileIo:
     def c_WritePcm24(path: Path, rate: int, stacked: np.ndarray) -> bool:
         """Write packed little-endian 24-bit PCM through the standard wave module."""
         try:
-            ints = np.round(np.clip(stacked, -1.0, 1.0) * CliConstants.PCM24_SCALE).astype(
-                "<i4"
-            )
-            packed = (
-                ints.reshape(-1)
-                .view(np.uint8)
-                .reshape(-1, 4)[:, : CliConstants.PCM24_BYTES]
-            )
+            ints = AudioFormatAdapter.s_Float32ToPcm(stacked, InputSampleType.INT24)
+            bytes_of_samples = ints.reshape(-1).view(np.uint8)
+            per_sample = bytes_of_samples.reshape(-1, CliConstants.PCM32_BYTES)
+            # Little-endian: the dropped fourth byte is the highest, which only repeats the sign.
+            packed = per_sample[:, : CliConstants.PCM24_BYTES]
             with wave.open(str(path), "wb") as handle:
                 handle.setnchannels(stacked.shape[1])
                 handle.setsampwidth(CliConstants.PCM24_BYTES)

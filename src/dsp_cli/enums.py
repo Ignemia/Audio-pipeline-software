@@ -1,9 +1,9 @@
 """Enumerations for the offline DSP node CLI runner."""
 
-from enum import Enum
+from enum import Enum, IntEnum
 
 
-class CliExitCode(Enum):
+class CliExitCode(IntEnum):
     """Process exit codes returned by NodeCliRunner."""
 
     OK = 0

@@ -1,12 +1,11 @@
 """Task 10-002 (KD-021): BypassCrossfader states, fade shape, warm-up and allocation."""
 
-import tracemalloc
-
 import numpy as np
 import pytest
 
 from src.dsp_core import BypassAction
 from src.dsp_math import BypassCrossfader
+from tests.support.allocation_meter import AllocationMeter
 from tests.support.bypass_test_constants import BypassTestConstants as B
 
 
@@ -169,15 +168,19 @@ class TestBypassCrossfader:
             pass
 
     def test_t_byp_08_no_allocation_while_switching(self) -> None:
-        """T-BYP-08: 1000 blocks with constant switching retain under 8 KiB."""
+        """T-BYP-08: constant switching makes no array of the block, not even for a moment.
+
+        NumPy itself takes about 16 kB to mix float32 with float64 over the 20 ms of a blend. The
+        block is large enough for one copy of it to stand out from that.
+        """
         try:
             fader = BypassCrossfader(B.FS)
-            dry = np.zeros(B.BLOCK, dtype=np.float32)
-            wet = np.ones(B.BLOCK, dtype=np.float32)
+            dry = np.zeros(4 * fader.INITIAL_BLOCK_SAMPLES, dtype=np.float32)
+            wet = np.ones_like(dry)
 
-            def run(blocks: int) -> bool:
+            def run() -> bool:
                 """Switch every fifth block."""
-                for i in range(blocks):
+                for i in range(20):
                     action = fader.m_begin_block((i // 5) % 2 == 0)
                     if action == BypassAction.RESUME:
                         fader.m_start_warmup(B.WARMUP)
@@ -185,19 +188,12 @@ class TestBypassCrossfader:
                         fader.m_finish_block(dry, wet)
                 return True
 
-            run(20)
-            tracemalloc.start()
-            before = tracemalloc.take_snapshot()
-            run(B.ALLOC_BLOCKS)
-            after = tracemalloc.take_snapshot()
-            grown = sum(
-                d.size_diff for d in after.compare_to(before, "filename") if d.size_diff > 0
-            )
-            assert grown < B.ALLOC_LIMIT_BYTES, grown
+            assert run()
+            assert AllocationMeter.s_PeakBytes(run, repeats=10) < dry.nbytes // 4
         except Exception:
             raise
         finally:
-            tracemalloc.stop()
+            pass
 
     def test_forced_resume_after_a_gap_behaves_like_a_bypass(self) -> None:
         """KD-024: a node that ran, then sat out of the chain, resumes with RESUME and a blend."""

@@ -34,10 +34,10 @@ class PipelineFaultSummary:
             for node in nodes:
                 node_id = node.m_get_node_id()
                 in_chain = chain is None or node_id in chain
-                self.__m_scan_node(node, node_id, node.m_enabled and in_chain, True)
+                self.__m_scan_node(node, node_id, node.m_enabled and in_chain, counted=True)
             for clone in audition_nodes:
                 label = clone.m_get_node_id() + PipelineFaultSummary.AUDITION_ID_SUFFIX
-                self.__m_scan_node(clone, label, clone.m_enabled, False)
+                self.__m_scan_node(clone, label, clone.m_enabled, counted=False)
         except Exception as exc:
             raise RuntimeError("Failed to build PipelineFaultSummary") from exc
         finally:

@@ -24,18 +24,14 @@ class NodeFaultState:
         finally:
             pass
 
-    def m_is_bypassing(self, param_version: int) -> bool:
-        """Return True while tripped; a changed param_version re-arms to half-open."""
-        bypassing: bool = False
+    def m_rearm_if_changed(self, param_version: int) -> bool:
+        """Re-arm a tripped breaker to half-open when param_version changed; True if it did."""
         try:
-            if not self.__m_tripped:
+            if not self.__m_tripped or param_version == self.__m_tripped_version:
                 return False
-            if param_version != self.__m_tripped_version:
-                self.__m_tripped = False
-                self.__m_consecutive = self.__m_limit - 1
-                return False
-            bypassing = True
-            return bypassing
+            self.__m_tripped = False
+            self.__m_consecutive = self.__m_limit - 1
+            return True
         except Exception:
             return False
         finally:

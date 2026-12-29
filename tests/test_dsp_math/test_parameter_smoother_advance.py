@@ -1,12 +1,9 @@
 """M10 S2: ParameterSmoother.m_advance closed-form multi-sample step."""
 
-from typing import Any
-
 import numpy as np
 
 from src.dsp_math import ParameterSmoother
 from tests.support.m10_hpf_test_constants import M10HpfTestConstants as K
-from tests.support.milestone_plan_loader import MilestonePlanLoader
 
 
 class TestParameterSmootherAdvance:
@@ -15,9 +12,8 @@ class TestParameterSmootherAdvance:
     def test_t_smo_01_advance_matches_per_sample_ramp_endpoint(self) -> None:
         """T-SMO-01: m_advance(n) lands on the same value as the n-th sample of m_fill_ramp."""
         try:
-            MilestonePlanLoader.s_RequireMethod(K.MILESTONE, ParameterSmoother, "m_advance")
             start, target = np.log2(300.0), np.log2(20.0)
-            a: Any = ParameterSmoother(start, K.FS, K.SMOOTH_TAU_MS)
+            a = ParameterSmoother(start, K.FS, K.SMOOTH_TAU_MS)
             b = ParameterSmoother(start, K.FS, K.SMOOTH_TAU_MS)
             a.m_set_target(target)
             b.m_set_target(target)
@@ -36,8 +32,7 @@ class TestParameterSmootherAdvance:
     def test_t_smo_02_advance_snaps_and_is_idempotent_at_target(self) -> None:
         """T-SMO-02: after many time constants m_advance returns exactly the target."""
         try:
-            MilestonePlanLoader.s_RequireMethod(K.MILESTONE, ParameterSmoother, "m_advance")
-            s: Any = ParameterSmoother(1.0, K.FS, K.SMOOTH_TAU_MS)
+            s = ParameterSmoother(1.0, K.FS, K.SMOOTH_TAU_MS)
             s.m_set_target(2.0)
             s.m_advance(K.FS)
             assert s.m_get_current() == 2.0

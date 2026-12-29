@@ -20,6 +20,11 @@ class IFixedModelNode(ABC):
         ...
 
     @abstractmethod
+    def m_is_demanding(self) -> bool:
+        """Return True while the loaded model is heavy enough to cost a game performance."""
+        ...
+
+    @abstractmethod
     def m_is_restart_required(self, model: str = "", device: str = "") -> bool:
         """Return True when this choice (default: the current one) is not what runs."""
         ...

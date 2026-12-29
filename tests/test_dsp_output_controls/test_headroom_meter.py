@@ -1,7 +1,5 @@
 """Unit tests for HeadroomMeter peak headroom computation."""
 
-import math
-
 import numpy as np
 
 from src.dsp_output_controls import HeadroomMeter
@@ -25,7 +23,13 @@ class TestHeadroomMeter:
             full = np.ones(StageTestConstants.BLOCK, dtype=np.float32)
             assert abs(HeadroomMeter.s_HeadroomDb(full, StageTestConstants.BLOCK)) < 1e-9
             silence = np.zeros(StageTestConstants.BLOCK, dtype=np.float32)
-            assert math.isfinite(HeadroomMeter.s_HeadroomDb(silence, StageTestConstants.BLOCK))
+            assert (
+                abs(
+                    HeadroomMeter.s_HeadroomDb(silence, StageTestConstants.BLOCK)
+                    - StageTestConstants.SILENCE_HEADROOM_DB
+                )
+                < 1e-9
+            )
         except Exception:
             raise
         finally:

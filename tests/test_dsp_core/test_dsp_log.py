@@ -1,5 +1,6 @@
 """Unit tests for DspLog lane B (static facade, installed sink, real-time deferral)."""
 
+import sys
 import threading
 
 from src.dsp_core import DspComponentRegistry, DspEventCode, DspLog, DspLogSeverity
@@ -52,7 +53,7 @@ class TestDspLog:
                 try:
                     DspLog.s_Warning("parked", "gate")
                 finally:
-                    DspLog.s_MarkRealtimeThread(clear=True)
+                    DspLog.s_UnmarkRealtimeThread()
 
             worker = threading.Thread(target=rt_thread, name="rt-worker")
             worker.start()
@@ -64,6 +65,61 @@ class TestDspLog:
             assert skip < 0
             assert thread_name != "rt-worker"
             assert DspLog.s_DrainDeferred() == 0
+        except Exception:
+            raise
+        finally:
+            DspLog.s_InstallSink(None)
+
+    def test_deferred_entry_keeps_its_exception_and_fields(self) -> None:
+        """Exception and fields of a parked real-time entry reach the sink unchanged."""
+        try:
+            sink = RecordingDspLogSink()
+            DspLog.s_InstallSink(sink)
+            error = ValueError("parked detail")
+
+            def rt_thread() -> None:
+                """Mark the current thread as real-time and emit one error with details."""
+                DspLog.s_MarkRealtimeThread()
+                try:
+                    DspLog.s_Error("parked", "gate", exc=error, frames=128)
+                finally:
+                    DspLog.s_UnmarkRealtimeThread()
+
+            worker = threading.Thread(target=rt_thread, name="rt-worker")
+            worker.start()
+            worker.join(2.0)
+            assert sink.m_payloads == []
+            assert DspLog.s_DrainDeferred() == 1
+            assert sink.m_payloads == [(error, {"frames": 128})]
+        except Exception:
+            raise
+        finally:
+            DspLog.s_InstallSink(None)
+
+    def test_full_deferred_queue_drops_the_oldest_and_counts_it(self) -> None:
+        """A full queue keeps the newest DEFERRED_CAPACITY entries and counts the lost ones."""
+        try:
+            sink = RecordingDspLogSink()
+            DspLog.s_InstallSink(sink)
+            dropped_before = DspLog.s_GetDeferredDropped()
+            extra = 3
+            total = DspLog.DEFERRED_CAPACITY + extra
+
+            def rt_thread() -> None:
+                """Mark the current thread as real-time and overfill the deferred queue."""
+                DspLog.s_MarkRealtimeThread()
+                try:
+                    for index in range(total):
+                        DspLog.s_Warning("parked", "gate", index=index)
+                finally:
+                    DspLog.s_UnmarkRealtimeThread()
+
+            worker = threading.Thread(target=rt_thread, name="rt-worker")
+            worker.start()
+            worker.join(2.0)
+            assert DspLog.s_GetDeferredDropped() - dropped_before == extra
+            assert DspLog.s_DrainDeferred() == DspLog.DEFERRED_CAPACITY
+            assert [fields["index"] for _, fields in sink.m_payloads] == list(range(extra, total))
         except Exception:
             raise
         finally:
@@ -83,12 +139,12 @@ class TestDspLog:
                 marked.set()
                 release.wait(2.0)
                 DspLog.s_Warning("still parked", "gate")
-                DspLog.s_MarkRealtimeThread(clear=True)
+                DspLog.s_UnmarkRealtimeThread()
 
             worker = threading.Thread(target=rt_thread, name="rt-owner")
             worker.start()
             assert marked.wait(2.0)
-            DspLog.s_MarkRealtimeThread(clear=True)
+            DspLog.s_UnmarkRealtimeThread()
             release.set()
             worker.join(2.0)
             assert sink.m_entries == []
@@ -99,14 +155,16 @@ class TestDspLog:
             DspLog.s_InstallSink(None)
 
     def test_installing_a_sink_discards_stale_ring_contents(self) -> None:
-        """Events and parked objects left by an earlier run never reach a later sink."""
+        """Events and their exceptions left by an earlier run never reach a later sink."""
         try:
-            DspLog.s_RtEvent(DspEventCode.SCRATCH_REALLOCATED, 0, 1.0, 2.0)
-            DspLog.s_RtException(0, ValueError("stale"))
-            assert DspLog.s_GetEventRing().m_has_data()
+            DspLog.s_InstallSink(None)
+            stale = ValueError("stale")
+            held_before = sys.getrefcount(stale)
+            assert DspLog.s_RtException(0, stale)
+            assert DspLog.s_RtEvent(DspEventCode.SCRATCH_REALLOCATED, 0, 1.0, 2.0)
             DspLog.s_InstallSink(RecordingDspLogSink())
-            assert not DspLog.s_GetEventRing().m_has_data()
-            assert DspLog.s_GetObjectRing().m_take(0) is None
+            assert DspLog.s_GetEventRing().m_drain(1) == []
+            assert sys.getrefcount(stale) == held_before
         except Exception:
             raise
         finally:
@@ -138,6 +196,9 @@ class TestDspLog:
                 ("gate", "real message"),
                 ("gate", "boom"),
             ]
+            assert sink.m_payloads[0] == (None, {"message": "field", "component": "field"})
+            error, fields = sink.m_payloads[1]
+            assert isinstance(error, ValueError) and fields == {"message": "field"}
         except Exception:
             raise
         finally:

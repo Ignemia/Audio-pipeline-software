@@ -35,7 +35,7 @@ class EqGainFitter:
             sos = np.zeros((count, BiquadSosCascade.SOS_COLUMNS), dtype=np.float64)
             basis = np.zeros((len(grid_hz), count), dtype=np.float64)
             for i, kind in enumerate(kinds):
-                if not fitter.s_Write(
+                if not EqSectionDesigner.s_WriteSection(
                     kind, centers_hz[i], fitter.BASIS_GAIN_DB, qualities[i], sample_rate, sos[i]
                 ):
                     raise ValueError(f"Failed writing EQ basis section {i}")
@@ -48,7 +48,7 @@ class EqGainFitter:
             gains = np.interp(np.log(centers_hz), np.log(grid_hz), target_db)
             for _ in range(fitter.PASSES):
                 for i, kind in enumerate(kinds):
-                    if not fitter.s_Write(
+                    if not EqSectionDesigner.s_WriteSection(
                         kind, centers_hz[i], gains[i], qualities[i], sample_rate, sos[i]
                     ):
                         raise ValueError(f"Failed writing EQ fitted section {i}")
@@ -61,27 +61,5 @@ class EqGainFitter:
             return gains
         except Exception as exc:
             raise RuntimeError("EqGainFitter.s_Fit failed") from exc
-        finally:
-            pass
-
-    @staticmethod
-    def s_Write(
-        kind: EqSectionKind,
-        center_hz: float,
-        gain_db: float,
-        quality: float,
-        sample_rate: int,
-        row: np.ndarray,
-    ) -> bool:
-        """Write the section of one kind into row."""
-        try:
-            writers = {
-                EqSectionKind.BELL: EqSectionDesigner.s_WriteMatchedBell,
-                EqSectionKind.LOW_SHELF: EqSectionDesigner.s_WriteLowShelf,
-                EqSectionKind.HIGH_SHELF: EqSectionDesigner.s_WriteHighShelf,
-            }
-            return writers[kind](float(center_hz), float(gain_db), float(quality), sample_rate, row)
-        except Exception:
-            return False
         finally:
             pass

@@ -14,7 +14,7 @@ class TestVoiceActivitySources:
             graph = AudioGraphService()
             primary = SpeechGateNode(node_id="speech_gate")
             shadow = SpeechGateNode(node_id="speech_gate_shadow")
-            shadow.m_configure_as_shadow(False)
+            shadow.m_configure_as_shadow()
             for node in (ResetSpyNode("input", "In"), primary, shadow):
                 graph.m_register_node(node)
             pipe = AudioPipelineService(graph_service=graph, sample_rate=48000, buffer_size=128)

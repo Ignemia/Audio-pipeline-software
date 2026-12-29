@@ -68,10 +68,15 @@ class BandPowerAnalyzer:
             pass
 
     def m_analyze_into(self, samples: np.ndarray, powers: np.ndarray) -> int:
-        """Write the band powers of the newest samples; return the band count, 0 on failure."""
+        """Write the band powers of the newest samples and return the band count.
+
+        Raises when there are too few samples or powers does not fit; powers then stays as it was.
+        """
         try:
-            if samples.shape[0] < self.__m_length or powers.shape != self.__m_low_bin.shape:
-                return 0
+            if samples.shape[0] < self.__m_length:
+                raise ValueError(f"{samples.shape[0]} samples, {self.__m_length} needed")
+            if powers.shape != self.__m_low_bin.shape:
+                raise ValueError(f"powers has {powers.shape}, not {self.__m_low_bin.shape}")
             np.multiply(samples[-self.__m_length :], self.__m_window, out=self.__m_windowed)
             spectrum = FftEngine.s_Rfft(self.__m_windowed)
             np.cumsum(spectrum.real**2 + spectrum.imag**2, out=self.__m_running_sum[1:])
@@ -79,7 +84,7 @@ class BandPowerAnalyzer:
             powers -= self.__m_sum_below(self.__m_low_bin, self.__m_low_part)
             powers *= self.__m_scale
             return int(powers.shape[0])
-        except Exception:
-            return 0
+        except Exception as exc:
+            raise RuntimeError(f"Band powers cannot be measured: {exc}") from exc
         finally:
             pass
