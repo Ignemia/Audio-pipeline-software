@@ -1,11 +1,12 @@
 """Unit tests for polyphase FIR StreamingResampler."""
 
 import math
+import sys
 
 import numpy as np
 import pytest
 
-from src.dsp_math import SampleSanitizer, StreamingResampler
+from src.dsp_math import PolyphaseKernelDesigner, SampleSanitizer, StreamingResampler
 from tests.support.allocation_meter import AllocationMeter
 
 
@@ -230,6 +231,44 @@ class TestStreamingResampler:
             source[[0, 7, 8191]] = np.nan, np.inf, -np.inf
             assert SampleSanitizer.s_SanitizeInto(source, out) == 3
             assert out[[0, 7, 8191]].tolist() == [0.0, 0.0, 0.0] and out[1] == 0.25
+        except Exception:
+            raise
+        finally:
+            pass
+
+    @pytest.mark.parametrize("rates", [(44100, 48000), (48000, 16000), (16000, 48000)])
+    def test_a_block_is_filtered_without_a_step_per_sample(self, rates: tuple[int, int]) -> None:
+        """XRT-05: a loop over the samples would hold the interpreter lock for the whole block."""
+        calls: list[str] = []
+        try:
+            resampler = StreamingResampler(*rates)
+            block = np.zeros(8192, dtype=np.float32)
+            sys.setprofile(lambda _frame, event, _function: calls.append(event))
+            out = resampler.m_process_shared(block)
+            sys.setprofile(None)
+            assert calls.count("c_call") < out.shape[0] / 20
+        except Exception:
+            raise
+        finally:
+            sys.setprofile(None)
+
+    def test_the_block_filter_gives_the_samples_of_the_filter_formula(self) -> None:
+        """XRT-05: exactly the samples of one dot product each, for any cut into blocks."""
+        try:
+            sound = np.random.default_rng(5).uniform(-0.5, 0.5, 6000).astype(np.float32)
+            phases = PolyphaseKernelDesigner.s_RationalPhases(160, 147)
+            taps = phases.shape[1]
+            padded = np.concatenate([np.zeros(taps - 1, dtype=np.float32), sound])
+            expected = []
+            for number in range(math.ceil(sound.shape[0] * 160 / 147)):
+                start, phase = divmod(number * 147, 160)
+                expected.append(np.dot(padded[start : start + taps], phases[phase]))
+            resampler = StreamingResampler(44100, 48000)
+            cuts = [1, 2, 9, 521, 1545, 1546, 5000]
+            parts = [resampler.m_process(part) for part in np.split(sound, cuts)]
+            np.testing.assert_array_equal(
+                np.concatenate(parts), np.array(expected, dtype=np.float32)
+            )
         except Exception:
             raise
         finally:

@@ -25,5 +25,7 @@ class ResamplerConstants:
     MIN_BRANCH_SUM: float = 1e-9
     # Spare output samples on top of the expected count, for the carried phase.
     OUTPUT_MARGIN: int = 2
+    # Output samples the streaming resampler filters in one pass; bounds its work arrays.
+    ROWS_PER_PASS: int = 256
     MSG_INVALID_RATE: str = "Sample rate out of valid range"
     MSG_CONFIGURED: str = "Streaming resampler configured"

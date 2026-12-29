@@ -35,6 +35,7 @@ class StreamingResampler:
             self.__m_output: np.ndarray = np.zeros(0, dtype=np.float32)
             self.__m_phase: int = 0
             self.__m_skip: int = 0
+            self.__m_reserve_rows()
             configured = self.m_configure(src_rate=src_rate, dst_rate=dst_rate)
             if configured.m_is_err():
                 raise ValueError(configured.m_get_message())
@@ -79,7 +80,7 @@ class StreamingResampler:
             self.__m_is_identity = True
             self.__m_taps_per_phase = 1
             self.__m_poly_taps = np.ones((1, 1), dtype=np.float32)
-            return True
+            return self.__m_reserve_rows()
         except Exception:
             return False
         finally:
@@ -98,7 +99,7 @@ class StreamingResampler:
             taps_per_phase = int(poly.shape[1])
             self.__m_taps_per_phase = taps_per_phase
             self.__m_poly_taps = poly
-            return True
+            return self.__m_reserve_rows()
         except Exception as exc:
             raise RuntimeError(f"StreamingResampler filter design failed: {exc}") from exc
         finally:
@@ -126,6 +127,25 @@ class StreamingResampler:
             return needed_output
         except Exception as exc:
             raise RuntimeError("StreamingResampler.__m_reserve failed") from exc
+        finally:
+            pass
+
+    def __m_reserve_rows(self) -> bool:
+        """Set up the work arrays of one filter pass: one row per output sample."""
+        try:
+            rows = ResamplerConstants.ROWS_PER_PASS
+            shape = (rows, self.__m_taps_per_phase)
+            self.__m_row_numbers: np.ndarray = np.arange(rows, dtype=np.intp)
+            self.__m_row_phases: np.ndarray = np.zeros(rows, dtype=np.intp)
+            self.__m_row_positions: np.ndarray = np.zeros((rows, 1), dtype=np.intp)
+            self.__m_row_indices: np.ndarray = np.zeros(shape, dtype=np.intp)
+            self.__m_row_tap_numbers: np.ndarray = np.zeros(shape, dtype=np.intp)
+            self.__m_row_tap_numbers[:] = np.arange(self.__m_taps_per_phase, dtype=np.intp)
+            self.__m_row_windows: np.ndarray = np.zeros(shape, dtype=np.float32)
+            self.__m_row_taps: np.ndarray = np.zeros(shape, dtype=np.float32)
+            return True
+        except Exception as exc:
+            raise RuntimeError("StreamingResampler.__m_reserve_rows failed") from exc
         finally:
             pass
 
@@ -210,25 +230,49 @@ class StreamingResampler:
     def __m_filter(self, chunk_len: int) -> int:
         """Filter history and block into the output array; return the sample count."""
         try:
-            source = self.__m_input
-            out = self.__m_output
-            out_count = 0
-            pos = self.__m_skip
-            phase = self.__m_phase
             up_factor = self.__m_up_factor
             down_factor = self.__m_down_factor
-            taps = self.__m_taps_per_phase
-            poly = self.__m_poly_taps
-            while pos < chunk_len:
-                out[out_count] = float(np.dot(source[pos : pos + taps], poly[phase]))
-                out_count += 1
-                phase += down_factor
-                step, phase = divmod(phase, up_factor)
-                pos += step
-            self.__m_phase = phase
-            self.__m_skip = pos - chunk_len
+            # Output k reads the block at (first + k * down_factor) / up_factor: the whole part
+            # is the position, the rest picks the filter phase.
+            first = self.__m_skip * up_factor + self.__m_phase
+            out_count = max(0, math.ceil((chunk_len * up_factor - first) / down_factor))
+            for start in range(0, out_count, ResamplerConstants.ROWS_PER_PASS):
+                rows = min(ResamplerConstants.ROWS_PER_PASS, out_count - start)
+                self.__m_filter_rows(first + start * down_factor, start, rows)
+            position, self.__m_phase = divmod(first + out_count * down_factor, up_factor)
+            self.__m_skip = position - chunk_len
             return out_count
         except Exception as exc:
             raise RuntimeError("StreamingResampler.__m_filter failed") from exc
+        finally:
+            pass
+
+    def __m_filter_rows(self, first: int, start: int, rows: int) -> bool:
+        """Write output samples start to start + rows in a few array steps, without a loop.
+
+        The interpreter lock is free during most of them, so other threads can go on.
+        """
+        try:
+            phases = self.__m_row_phases[:rows]
+            positions = self.__m_row_positions[:rows]
+            indices = self.__m_row_indices[:rows]
+            windows = self.__m_row_windows[:rows]
+            taps = self.__m_row_taps[:rows]
+            np.multiply(self.__m_row_numbers[:rows], self.__m_down_factor, out=phases)
+            np.add(phases, first, out=phases)
+            np.divmod(phases, self.__m_up_factor, out=(positions[:, 0], phases))
+            np.copyto(indices, positions)  # adding arrays of two shapes would allocate
+            np.add(indices, self.__m_row_tap_numbers[:rows], out=indices)
+            # "clip" writes straight into out; every index is inside the array anyway.
+            np.take(self.__m_input, indices, out=windows, mode="clip")
+            np.take(self.__m_poly_taps, phases, axis=0, out=taps, mode="clip")
+            np.matmul(
+                windows[:, np.newaxis, :],
+                taps[:, :, np.newaxis],
+                out=self.__m_output[start : start + rows, np.newaxis, np.newaxis],
+            )
+            return True
+        except Exception as exc:
+            raise RuntimeError("StreamingResampler.__m_filter_rows failed") from exc
         finally:
             pass
