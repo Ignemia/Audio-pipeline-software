@@ -242,7 +242,7 @@ The pipeline interface uses the interactive **Node Graph Canvas** of the Vue 3 w
    - Horizontal forward connections dock `RIGHT` $\to$ `LEFT`; reverse connections swap sides cleanly (`LEFT` $\to$ `RIGHT`).
 3. **Co-Edge Pin Separation & Anti-Collision**:
    - When multiple pins share the same card edge (e.g. Graphic EQ input + output on right, or ANC Filter dual inputs), they are allocated distinct slots:
-     - 2 pins: Slot 1 at $28\%$, Slot 2 at $72\%$ ($37.4\text{px}$ vertical gap or $92.4\text{px}$ horizontal gap).
+     - 2 pins: Slot 1 at $28\%$, Slot 2 at $72\%$ (the gaps in pixels are in [`GUI_SPECIFICATION.md`](./GUI_SPECIFICATION.md) section 3.3).
      - 3 pins: Slots at $22\%$, $50\%$, $78\%$.
    - Prevents sockets and cables from ever stacking directly on top of each other.
 4. **Multi-Input / Multi-Output Nodes (ANC Architecture)**: Planned (M17), not built. The `ANC Filter` is a passthrough stub.
