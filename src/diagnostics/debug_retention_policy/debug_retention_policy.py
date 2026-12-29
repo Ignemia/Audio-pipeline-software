@@ -18,7 +18,7 @@ class DebugRetentionPolicy:
     def c_DirSize(folder: Path) -> int:
         """Return the total size in bytes of the files below a directory."""
         try:
-            return sum(f.stat().st_size for f in folder.rglob("*") if f.is_file())
+            return sum(entry.stat().st_size for entry in folder.rglob("*") if entry.is_file())
         except OSError:
             return 0
         finally:
@@ -30,8 +30,8 @@ class DebugRetentionPolicy:
         try:
             if not samples_dir.is_dir():
                 return ServiceResult.s_Ok(0)
-            captures = sorted(p for p in samples_dir.iterdir() if p.is_dir())
-            sizes = {p: DebugRetentionPolicy.c_DirSize(p) for p in captures}
+            captures = sorted(entry for entry in samples_dir.iterdir() if entry.is_dir())
+            sizes = {folder: DebugRetentionPolicy.c_DirSize(folder) for folder in captures}
             total = sum(sizes.values())
             freed = 0
             for folder in captures:

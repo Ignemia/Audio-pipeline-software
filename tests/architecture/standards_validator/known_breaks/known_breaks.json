@@ -279,40 +279,9 @@
   "Internal helper 'HpfSlopeOrder.c_TryFromInput' is used from another class": {
     "src/dsp_nodes/highpass/hpf_parameter_config/hpf_parameter_config.py": 2
   },
-  "Local name 'f' must be a readable name": {
-    "src/diagnostics/debug_retention_policy/debug_retention_policy.py": 1
-  },
-  "Local name 'g' must be a readable name": {
-    "src/diagnostics/process_load_probe/process_load_probe.py": 1
-  },
-  "Local name 'k' must be a readable name": {
-    "src/config/settings_runtime_hydrator/utils.py": 2,
-    "src/diagnostics/debug_sample_capture_service/debug_sample_capture_service.py": 1
-  },
-  "Local name 'm' must be a readable name": {
-    "src/app/default_pipeline_catalog/default_pipeline_catalog.py": 2,
-    "src/diagnostics/ring_watcher/ring_watcher.py": 1
-  },
-  "Local name 'n' must be a readable name": {
-    "src/app/diagnostics_bootstrapper/diagnostics_bootstrapper.py": 1
-  },
-  "Local name 'p' must be a readable name": {
-    "src/diagnostics/debug_retention_policy/debug_retention_policy.py": 2
-  },
-  "Local name 'r' must be a readable name": {
-    "src/diagnostics/runtime_log_formatter/runtime_log_formatter.py": 1,
-    "src/diagnostics/telemetry_trace_recorder/telemetry_trace_recorder.py": 1
-  },
   "Local name 'sd' must be a readable name": {
     "src/audio/sound_device_backend_provider/sound_device_backend_provider.py": 5,
     "src/audio/sound_device_stream_factory/sound_device_stream_factory.py": 2
-  },
-  "Local name 't' must be a readable name": {
-    "src/diagnostics/debug_sample_capture_service/debug_sample_capture_service.py": 1,
-    "src/diagnostics/debug_sample_manifest/debug_sample_manifest.py": 1
-  },
-  "Local name 'v' must be a readable name": {
-    "src/config/settings_runtime_hydrator/utils.py": 2
   },
   "Nested 'Broken_Load' must declare an explicit non-None return annotation": {
     "tests/test_config/test_settings_upgrade_files.py": 1

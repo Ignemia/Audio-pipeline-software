@@ -61,7 +61,7 @@ class DriftCorrectedOutputFeed:
             self.__m_resampler: VariableRateResampler = VariableRateResampler()
             self.__m_ctrl: FillLevelDriftController = FillLevelDriftController()
             self.__m_cuts: OutputCutFader = OutputCutFader(DspBaseConstants.DEFAULT_SAMPLE_RATE)
-            self.__m_cb_scratch: np.ndarray = np.zeros(
+            self.__m_callback_scratch: np.ndarray = np.zeros(
                 MasterOutputConstants.CALLBACK_SCRATCH_FRAMES, dtype=np.float32
             )
             self.__m_out_scratch: np.ndarray = np.zeros(
@@ -247,7 +247,7 @@ class DriftCorrectedOutputFeed:
             if not self.__m_cuts.m_is_active():
                 outdata.fill(DspConstants.ZERO)
                 return False
-            mono = self.__m_cb_scratch[:frames]
+            mono = self.__m_callback_scratch[:frames]
             mono.fill(DspConstants.ZERO)
             self.__m_cuts.m_play(mono)
             self.__m_fill_channels(outdata, mono)
@@ -281,7 +281,7 @@ class DriftCorrectedOutputFeed:
         try:
             _ = (time_info, status)
             ring = self.__m_ring
-            if frames > self.__m_cb_scratch.shape[0]:
+            if frames > self.__m_callback_scratch.shape[0]:
                 raise ValueError(MasterOutputConstants.MSG_PERIOD_TOO_LONG)
             push = self.__m_last_push
             level = self.__m_target + (frames + push) // 2
@@ -300,7 +300,7 @@ class DriftCorrectedOutputFeed:
             ):
                 self.__m_cuts.m_skip(ring, avail - level)
                 self.__m_hard_skips += 1
-            mono = self.__m_cb_scratch[:frames]
+            mono = self.__m_callback_scratch[:frames]
             played = ring.m_read_into(mono)
             read_time = self.__m_clock()
             if is_continued and self.__m_is_hole(read_time - self.__m_read_time):

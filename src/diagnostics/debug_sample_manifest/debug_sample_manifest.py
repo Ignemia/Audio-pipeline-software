@@ -143,7 +143,7 @@ class DebugSampleManifest:
                 str(data.get("created_utc", "")),
                 float(data.get("seconds", 0.0)),
                 int(data.get("sample_rate", 0)),
-                tuple(str(t) for t in data.get("taps", [])),
+                tuple(str(tap) for tap in data.get("taps", [])),
                 dict(data.get("context", {})),
             )
             manifest.m_set_state(

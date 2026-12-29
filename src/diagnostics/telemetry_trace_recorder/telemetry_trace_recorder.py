@@ -117,7 +117,7 @@ class TelemetryTraceRecorder:
         """Return a copy of the buffered records newer than (or at) the mark."""
         try:
             with self.__m_lock:
-                return [r for r in self.__m_recent if r["mono_ns"] >= since_mono_ns]
+                return [record for record in self.__m_recent if record["mono_ns"] >= since_mono_ns]
         except Exception:
             return []
         finally:

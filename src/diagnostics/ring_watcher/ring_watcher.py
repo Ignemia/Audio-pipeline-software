@@ -24,8 +24,8 @@ class RingWatcher(IProbeWatcher):
         """Log new ring overruns and underruns."""
         try:
             rings = {
-                name: (m.m_get_overrun_count(), m.m_get_underrun_count())
-                for name, m in self.__m_view.m_get_ring_metrics().items()
+                name: (metrics.m_get_overrun_count(), metrics.m_get_underrun_count())
+                for name, metrics in self.__m_view.m_get_ring_metrics().items()
             }
             engine = RuntimeEventCategory.ENGINE
             logged = 0

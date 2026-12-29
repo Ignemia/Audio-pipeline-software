@@ -141,7 +141,7 @@ class DebugSampleCaptureService(IAudioTapSink):
                 return self.__m_invalid(
                     f"Between 1 and {DiagnosticsConstants.CAPTURE_MAX_TAPS} taps are required"
                 )
-            unknown = [t for t in unique if t not in allowed]
+            unknown = [tap for tap in unique if tap not in allowed]
             if unknown:
                 return self.__m_invalid(f"Unknown tap(s): {', '.join(unknown)}")
             if not self.__m_min_seconds <= seconds <= self.__m_max_seconds:
@@ -356,7 +356,7 @@ class DebugSampleCaptureService(IAudioTapSink):
             with self.__m_lock:
                 if self.__m_active is not None:
                     found[self.__m_active.m_get_capture_id()] = self.__m_active
-            return [found[k] for k in sorted(found, reverse=True)]
+            return [found[capture_id] for capture_id in sorted(found, reverse=True)]
         except Exception:
             return []
         finally:

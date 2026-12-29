@@ -99,7 +99,9 @@ class HighPassSlopeCrossfader:
         try:
             self.__m_cutoff_hz = float(cutoff_hz)
             self.__m_q_eff = float(q_eff)
-            return all(e.m_set_targets(cutoff_hz, q_eff) for e in self.__m_engines)
+            return all(
+                cascade.m_set_targets(cutoff_hz, q_eff) for cascade in self.__m_engines
+            )
         except Exception:
             return False
         finally:
@@ -110,7 +112,9 @@ class HighPassSlopeCrossfader:
         try:
             self.__m_cutoff_hz = float(cutoff_hz)
             self.__m_q_eff = float(q_eff)
-            return all(e.m_snap_targets(cutoff_hz, q_eff) for e in self.__m_engines)
+            return all(
+                cascade.m_snap_targets(cutoff_hz, q_eff) for cascade in self.__m_engines
+            )
         except Exception:
             return False
         finally:
@@ -201,7 +205,7 @@ class HighPassSlopeCrossfader:
         try:
             cancelled = self.__m_fader.m_reset()
             ok = self.__m_apply_pending_order()
-            return all(e.m_reset() for e in self.__m_engines) and ok and cancelled
+            return all(cascade.m_reset() for cascade in self.__m_engines) and ok and cancelled
         except Exception:
             return False
         finally:

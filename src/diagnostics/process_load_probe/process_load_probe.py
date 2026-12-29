@@ -108,7 +108,7 @@ class ProcessLoadProbe:
             sample = ProcessLoadSample(
                 m_cpu_pct=round(max(0.0, cpu_pct), 1),
                 m_threads=threading.active_count(),
-                m_gc_collections=tuple(g["collections"] for g in gc.get_stats()),
+                m_gc_collections=tuple(stats["collections"] for stats in gc.get_stats()),
                 m_gc_pauses=self.__m_pauses,
                 m_gc_max_pause_ms=round(self.__m_max_pause_ns / TimeUnitConstants.NS_PER_MS, 3),
                 m_gc_worst_gen=self.__m_worst_gen,

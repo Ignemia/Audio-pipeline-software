@@ -65,10 +65,10 @@ class PacketTimingDll:
     def m_reset_phase(self, timestamp_s: float) -> bool:
         """Re-anchor DLL phase onto timestamp_s and reset the period to nominal."""
         try:
-            ts = float(timestamp_s)
+            newest_s = float(timestamp_s)
             self.__m_period_s = max(ClockDriftConstants.DLL_MIN_PERIOD_S, self.__m_nominal_period_s)
-            self.__m_period_start_s = ts
-            self.__m_next_packet_s = ts + self.__m_period_s
+            self.__m_period_start_s = newest_s
+            self.__m_next_packet_s = newest_s + self.__m_period_s
             self.__m_initialized = True
             return True
         except Exception:
@@ -114,7 +114,7 @@ class PacketTimingDll:
         is the time of the newest one. The estimate stays the duration of ONE packet.
         """
         try:
-            ts = float(timestamp_s)
+            newest_s = float(timestamp_s)
             count = max(1, packets)
             p_frames = max(1, round(packet_frames / count))
             if p_frames != self.__m_packet_frames:
@@ -122,13 +122,17 @@ class PacketTimingDll:
                 if not self.__m_recompute_loop_coefficients():
                     raise ValueError("no loop for this packet size")
             if not self.__m_initialized:
-                return self.__m_restart_at(ts)
+                return self.__m_restart_at(newest_s)
             max_gap = ClockDriftConstants.DLL_MAX_GAP_MULTIPLIER * self.__m_nominal_period_s
             # Predicted time of the newest packet.
             due = self.__m_next_packet_s + (count - 1) * self.__m_period_s
-            if discontinuity or ts < self.__m_period_start_s or (ts - due) > max_gap:
-                return self.__m_restart_at(ts)
-            err_t = ts - due
+            if (
+                discontinuity
+                or newest_s < self.__m_period_start_s
+                or (newest_s - due) > max_gap
+            ):
+                return self.__m_restart_at(newest_s)
+            err_t = newest_s - due
             self.__m_period_start_s = due
             # One update stands for `count` periods, so both loop gains grow with it.
             phase_step = min(DspConstants.UNITY, self.__m_phase_gain * count) * err_t

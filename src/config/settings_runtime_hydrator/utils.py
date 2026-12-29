@@ -24,13 +24,20 @@ def Config_Take_Live_Node_Params(
             is_changed = nid not in before or before[nid].m_get_params() != params
             if live_node is None or not is_changed or nid == GraphConstants.INPUT_NODE_ID:
                 continue
-            live = {k: v for k, v in live_node.m_get_all_parameters().items() if k in params}
+            live = {
+                key: value
+                for key, value in live_node.m_get_all_parameters().items()
+                if key in params
+            }
             nodes[nid] = NodeSettingsModel(
                 node_id=nid,
                 enabled=cfg.m_is_enabled(),
                 mode=cfg.m_get_mode(),
                 active_preset=cfg.m_get_active_preset(),
-                params={**live, **{k: v for k, v in params.items() if k not in live}},
+                params={
+                    **live,
+                    **{key: value for key, value in params.items() if key not in live},
+                },
             )
         return document.m_with_updates(nodes=nodes)
     except Exception as exc:

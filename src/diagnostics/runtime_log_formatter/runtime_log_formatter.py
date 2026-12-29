@@ -84,7 +84,7 @@ class RuntimeLogFormatter:
     def s_FormatBatch(records: Sequence[RuntimeLogRecord]) -> str:
         """Render records in order, one entry per header, newline terminated."""
         try:
-            rendered = [RuntimeLogFormatter.s_FormatRecord(r) for r in records]
+            rendered = [RuntimeLogFormatter.s_FormatRecord(record) for record in records]
             return "".join(f"{text}\n" for text in rendered if text)
         except Exception:
             return ""

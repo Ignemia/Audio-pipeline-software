@@ -95,9 +95,9 @@ class OnePoleSmoother:
             if isinstance(previous, np.ndarray):
                 above = new >= previous if tie_rises else new > previous
                 return OnePoleSmoother.s_Blend(previous, new, np.where(above, rising, falling))
-            up = bool(new >= previous) if tie_rises else bool(new > previous)
+            is_rising = bool(new >= previous) if tie_rises else bool(new > previous)
             return OnePoleSmoother.s_Blend(
-                float(previous), float(new), float(rising if up else falling)
+                float(previous), float(new), float(rising if is_rising else falling)
             )
         except Exception as exc:
             raise RuntimeError("OnePoleSmoother.s_BlendRiseFall failed") from exc

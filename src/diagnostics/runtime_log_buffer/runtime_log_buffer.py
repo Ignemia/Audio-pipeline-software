@@ -159,7 +159,7 @@ class RuntimeLogBuffer:
         try:
             with self.__m_lock:
                 self.__m_writing = True
-                self.__m_batch = sorted(self.__m_main, key=lambda r: r.m_sort_key())
+                self.__m_batch = sorted(self.__m_main, key=lambda record: record.m_sort_key())
                 return list(self.__m_batch)
         except Exception:
             return []

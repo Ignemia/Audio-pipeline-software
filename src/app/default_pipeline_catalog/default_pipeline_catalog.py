@@ -48,10 +48,10 @@ class DefaultPipelineCatalog:
         try:
             all_meta = registry.m_list_meta()
             chain = sorted(
-                (m for m in all_meta if m.m_default_order is not None),
-                key=lambda m: m.m_default_order if m.m_default_order is not None else 0,
+                (meta for meta in all_meta if meta.m_default_order is not None),
+                key=lambda meta: meta.m_default_order if meta.m_default_order is not None else 0,
             )
-            return (*chain, *(m for m in all_meta if m.m_default_order is None))
+            return (*chain, *(meta for meta in all_meta if meta.m_default_order is None))
         except Exception:
             return ()
         finally:
