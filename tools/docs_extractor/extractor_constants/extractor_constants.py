@@ -13,6 +13,39 @@ class ExtractorConstants:
     PLANS_SUBDIR: str = "plans"
     PLANS_INDEX_FILE: str = "index.json"
     PLAN_SCHEMA_VERSION: int = 1
+    PYTHON_SUFFIX: str = ".py"
+    # Finished plans that still name old classes, methods or tests. Take one out to see its errors
+    # (docs_extractor --verify), correct it, and leave it out; no plan is added.
+    PLANS_WITH_OLD_NAMES: frozenset[str] = frozenset(
+        {
+            "plans/m01.json",
+            "plans/m02.json",
+            "plans/m03.json",
+            "plans/m04.json",
+            "plans/m04_t4003.json",
+            "plans/m05.json",
+            "plans/m06.json",
+            "plans/m06_t6001.json",
+            "plans/m07.json",
+            "plans/m08.json",
+            "plans/m09.json",
+            "plans/m10.json",
+            "plans/m11.json",
+            "plans/m11_t11002.json",
+            "plans/m11_t11003.json",
+            "plans/m12.json",
+            "plans/m13.json",
+            "plans/m13_t13001d.json",
+            "plans/m13_t13003.json",
+            "plans/m14.json",
+            "plans/m16.json",
+            "plans/m16_t16002.json",
+            "plans/m16_t16003.json",
+            "plans/m16_t16005.json",
+            "plans/m21.json",
+            "plans/m21_t21001a.json",
+        }
+    )
     UML_BUNDLE_FILE: str = "uml.bundle.json"
     MODULES_BUNDLE_FILE: str = "modules.bundle.json"
     PHASES_FILE: str = "phases.json"

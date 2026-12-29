@@ -8,6 +8,7 @@ from src.dsp_core import ServiceResult, StatusCode
 from tools.docs_extractor.enums import PlanStatus
 from tools.docs_extractor.extractor_constants import ExtractorConstants
 from tools.docs_extractor.plan_document_validator import PlanDocumentValidator
+from tools.docs_extractor.plan_name_checker import PlanNameChecker
 
 
 class PlanDataValidator:
@@ -40,6 +41,7 @@ class PlanDataValidator:
             listed_files: set[str] = set()
             seen_tasks: set[tuple[str, str]] = set()
             documents = PlanDocumentValidator(self.__m_root)
+            names = PlanNameChecker(self.__m_root)
             for entry in index.get("plans", []):
                 rel = str(entry.get("file", ""))
                 listed_files.add(rel)
@@ -64,7 +66,10 @@ class PlanDataValidator:
                 if task_key in seen_tasks:
                     errors.append(f"{rel}: duplicate plan for {task_key[0]} task {task_key[1]}")
                 seen_tasks.add(task_key)
-                errors.extend(f"{rel}: {err}" for err in documents.m_validate_doc(doc))
+                doc_errors = documents.m_validate_doc(doc)
+                if not doc_errors:
+                    doc_errors = self.__m_check_names(names, doc, rel)
+                errors.extend(f"{rel}: {err}" for err in doc_errors)
             for path in sorted(index_path.parent.glob("*.json")):
                 rel = path.relative_to(deck_dir).as_posix()
                 if path != index_path and rel not in listed_files:
@@ -109,6 +114,20 @@ class PlanDataValidator:
                 }
                 for item in data
             }
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def __m_check_names(self, names: PlanNameChecker, doc: dict[str, Any], rel: str) -> list[str]:
+        """A finished plan names what is in the code, unless it is listed as one that lags."""
+        try:
+            if doc["status"] != PlanStatus.DONE:
+                return []
+            errors = names.m_check(doc)
+            if rel not in ExtractorConstants.PLANS_WITH_OLD_NAMES:
+                return errors
+            return [] if errors else ["its names are right, so take it out of PLANS_WITH_OLD_NAMES"]
         except Exception:
             raise
         finally:

@@ -25,6 +25,7 @@ from tools.docs_extractor.plan_data import PlanData  # noqa: E402
 from tools.docs_extractor.plan_data_validator import PlanDataValidator  # noqa: E402
 from tools.docs_extractor.plan_document_validator import PlanDocumentValidator  # noqa: E402
 from tools.docs_extractor.plan_markdown_parser import PlanMarkdownParser  # noqa: E402
+from tools.docs_extractor.plan_name_checker import PlanNameChecker  # noqa: E402
 from tools.docs_extractor.plan_shape_checker import PlanShapeChecker  # noqa: E402
 from tools.docs_extractor.plan_task import PlanTask  # noqa: E402
 from tools.docs_extractor.python_ast_scanner import PythonAstScanner  # noqa: E402
@@ -51,6 +52,7 @@ __all__ = [
     "PlanDataValidator",
     "PlanDocumentValidator",
     "PlanMarkdownParser",
+    "PlanNameChecker",
     "PlanShapeChecker",
     "PlanTask",
     "PythonAstScanner",
