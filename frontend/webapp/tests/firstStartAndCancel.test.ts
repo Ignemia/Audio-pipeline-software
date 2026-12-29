@@ -1,8 +1,11 @@
 // The first-start question, the settings notice, Cancel after a new microphone and the room calibration.
 import assert from 'node:assert/strict';
 import { afterEach, beforeEach, test } from 'node:test';
+import { nextTick } from 'vue';
 import { answers, holdNext, REFUSAL, requests, resetPage, sentTo, settle, writes } from './appHarness.ts';
+import { mountComponent } from './mountComponent.ts';
 
+const { default: RaProfilePicker } = await import('../src/components/RaProfilePicker.vue');
 const { audioDevices } = await import('../src/workstation/audioDevices.ts');
 const { connection } = await import('../src/workstation/connection.ts');
 const { globalState, nodeStates, popup, ui } = await import('../src/workstation/wsState.ts');
@@ -216,4 +219,15 @@ test('a refused game warning goes back', async () => {
   assert.equal(globalState.gameWarning, false, 'it shows at once');
   await settle();
   assert.equal(globalState.gameWarning, true);
+});
+
+test('the question about earbuds stands beside the buttons, where nothing cuts it off', async () => {
+  const care = { id: 'care', title: 'Calls', text: 'Gentle.', asks_for_earbuds: true };
+  Object.assign(profileStore, { open: true, profiles: [care] });
+  const { page, unmount } = mountComponent(RaProfilePicker);
+  page.find('#ra-card-profile-care').fire('click');
+  await nextTick();
+  assert.equal(page.find('.ra-modal__footer').findAll('#ra-chk-profile-earbuds').length, 1);
+  unmount();
+  Object.assign(profileStore, { open: false, profiles: [] });
 });

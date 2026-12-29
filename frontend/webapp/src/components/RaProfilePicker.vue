@@ -48,10 +48,6 @@ watch(() => profileStore.open, (open) => {
           <div class="ra-hint">{{ item.text }}</div>
         </div>
       </div>
-      <label v-if="profile?.asks_for_earbuds" class="ra-field__label ra-check-row">
-        <input id="ra-chk-profile-earbuds" v-model="earbuds" type="checkbox">
-        <span>I use earbuds or headphones, so no echo has to be removed</span>
-      </label>
       <div v-if="micHint" id="ra-profile-mic-hint" class="ra-warning"><span>{{ LOW_QUALITY_MIC_HINT }}</span></div>
       <div v-if="isDone && engineHealth.voiceDelayMs > 0" id="ra-profile-delay" class="ra-hint">
         Your voice now comes {{ voiceDelayText(engineHealth.voiceDelayMs) }} later. {{ OBS_DELAY_HINT }}
@@ -59,6 +55,11 @@ watch(() => profileStore.open, (open) => {
       </div>
     </div>
     <div class="ra-modal__footer">
+      <!-- Below the cards it would be cut off in a small window; the footer never scrolls. -->
+      <label v-if="profile?.asks_for_earbuds" class="ra-field__label ra-check-row ra-modal__question">
+        <input id="ra-chk-profile-earbuds" v-model="earbuds" type="checkbox">
+        <span>I use earbuds or headphones, so no echo has to be removed</span>
+      </label>
       <button id="ra-btn-profile-keep" class="ra-btn ra-btn--secondary" @click="skipProfiles()">{{ isDone ? 'Close' : 'Keep my settings' }}</button>
       <button id="ra-btn-profile-apply" class="ra-btn ra-btn--primary" :disabled="!profile || profileStore.busy" @click="applyProfile(chosen, earbuds)">Set up my microphone</button>
     </div>
