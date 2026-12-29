@@ -1,9 +1,10 @@
 // What each node measured, with a type for every value: read once here, so a card cannot ask for a name no node reports.
 import { AecUiConstants } from '../constants/aecUiConstants.ts';
 import { CompressorUiConstants } from '../constants/compressorUiConstants.ts';
+import { isGateState } from '../constants/gateStates.ts';
 import { LimiterUiConstants } from '../constants/limiterUiConstants.ts';
 import { GATE_TELEMETRY, IO_TELEMETRY, SPEECH_GATE_TELEMETRY } from '../constants/telemetryKeys.ts';
-import type { VoiceActivityState } from '../types/pipeline.ts';
+import type { GateState, VoiceActivityState } from '../types/pipeline.ts';
 import { num, numOrNull, text } from './apiValues.ts';
 import { nodeCustomMetrics } from './liveTelemetry.ts';
 import type { Metrics, TelemetryPacket } from './telemetryPacket.ts';
@@ -47,8 +48,8 @@ export interface AecReading {
 
 /** What the noise gate measured; null stands for no reading. */
 export interface GateReading {
-  /** The phase in capitals; empty when the gate reports none. */
-  state: string;
+  /** The phase; null when the gate reports none the page knows. */
+  state: GateState | null;
   inputEnvDbfs: number | null;
   gainReductionDb: number | null;
   ambientFloorDbfs: number | null;
@@ -132,8 +133,9 @@ export function readAec(metrics: Metrics): AecReading {
 
 /** Read the values of the noise gate. */
 export function readGate(metrics: Metrics): GateReading {
+  const phase = text(metrics[GATE_TELEMETRY.state]).toUpperCase();
   return {
-    state: text(metrics[GATE_TELEMETRY.state]).toUpperCase(),
+    state: isGateState(phase) ? phase : null,
     inputEnvDbfs: numOrNull(metrics[GATE_TELEMETRY.inputEnvDbfs]),
     gainReductionDb: numOrNull(metrics[GATE_TELEMETRY.gainReductionDb]),
     ambientFloorDbfs: numOrNull(metrics[GATE_TELEMETRY.ambientFloorDbfs]),
@@ -195,11 +197,11 @@ export function aecReading(telem: TelemetryPacket | null): AecReading | null {
 }
 
 /** What the gate measured; null when the packet holds no level and phase of a gate that runs. */
-export function gateReading(telem: TelemetryPacket | null): (GateReading & { inputEnvDbfs: number }) | null {
+export function gateReading(telem: TelemetryPacket | null): (GateReading & { state: GateState; inputEnvDbfs: number }) | null {
   if (!telem || isBypassed(telem, 'gate')) return null;
   const reading = readGate(nodeCustomMetrics(telem, 'gate') ?? {});
-  const { inputEnvDbfs } = reading;
-  return reading.state && inputEnvDbfs !== null ? { ...reading, inputEnvDbfs } : null;
+  const { state, inputEnvDbfs } = reading;
+  return state && inputEnvDbfs !== null ? { ...reading, state, inputEnvDbfs } : null;
 }
 
 /** What the speech gate measured; null when the packet holds nothing from it. */

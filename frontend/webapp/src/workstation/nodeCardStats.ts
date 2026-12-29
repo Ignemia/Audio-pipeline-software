@@ -3,7 +3,7 @@
 import { denoiseEngineName, denoiseStrengthText } from '../constants/denoiseConstants';
 import { GATE_STATE_LOOKS, SPEECH_GATE_WORDS } from '../constants/gateStates';
 import { AncUiConstants } from '../constants/ancUiConstants.ts';
-import type { GateState, NodeBaseState, NodeId, SpeechGateMode } from '../types/pipeline';
+import type { NodeBaseState, NodeId, SpeechGateMode } from '../types/pipeline';
 import { num } from './apiValues';
 import { aecWords, detectorName, SAVED_ROW_TEXTS, type SavedValues } from './cardValueTexts';
 import { CompressorMacroUiMapper } from './compressorMacroUiMapper';
@@ -302,7 +302,7 @@ function gateLive(view: CardView, nodeState: NodeBaseState, telem: TelemetryPack
   if (!telem.node_metrics?.gate) return view;
   if (nodeState.bypassed) return { ...view, badge: 'BYPASS' };
   const { state } = readGate(nodeCustomMetrics(telem, 'gate') ?? {});
-  return { ...view, badge: GATE_STATE_LOOKS[state as GateState]?.badge ?? view.badge };
+  return { ...view, badge: state ? GATE_STATE_LOOKS[state].badge : view.badge };
 }
 
 /** The detector that really runs, marked when it stands in for a missing model (KD-016). */

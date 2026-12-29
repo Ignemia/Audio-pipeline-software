@@ -1,13 +1,13 @@
 // What a live card says in Basic: one sentence instead of the measurements Advanced shows.
 import { LevelMeterUiConstants } from '../constants/levelMeterUiConstants.ts';
-import type { VoiceActivityState } from '../types/pipeline.ts';
+import type { GateState, VoiceActivityState } from '../types/pipeline.ts';
 import { nodeCustomMetrics, peakDbfs, type LevelSide } from './liveTelemetry.ts';
 import { aecReading, gateReading, readIo, speechGateReading } from './nodeReadings.ts';
 import type { TelemetryPacket } from './telemetryPacket.ts';
 
 export const NOTHING_MEASURED = 'Nothing is measured now.';
 /** The phases in which the noise gate lets sound through. */
-const OPEN_PHASES = ['OPEN', 'ATTACK', 'HOLD'];
+const OPEN_PHASES: readonly GateState[] = ['OPEN', 'ATTACK', 'HOLD'];
 /** The phases in which the detector counts the sound as speech. */
 const SPEECH_PHASES: readonly VoiceActivityState[] = ['ACTIVE', 'HANGOVER'];
 

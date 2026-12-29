@@ -15,6 +15,11 @@ export const GATE_STATE_LOOKS: Record<GateState, GateStateLook> = {
   CLOSED: { badge: 'CLOSED', liveClass: 'is-closed' },
 };
 
+/** True for a word that names a phase of the noise gate. */
+export function isGateState(word: string): word is GateState {
+  return Object.prototype.hasOwnProperty.call(GATE_STATE_LOOKS, word);
+}
+
 /** The word for each phase of the speech gate. While it only observes, nothing is closed: the word says what is heard. */
 export const SPEECH_GATE_WORDS: Record<SpeechGateMode, Record<VoiceActivityState, string>> = {
   gate: { SILENT: 'CLOSED', ONSET_DEBOUNCE: 'ONSET', ACTIVE: 'OPEN', HANGOVER: 'HOLD' },

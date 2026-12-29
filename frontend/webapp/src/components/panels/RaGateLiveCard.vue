@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import { GATE_STATE_LOOKS } from '../../constants/gateStates';
-import type { GateState, NodeBaseState } from '../../types/pipeline';
+import type { NodeBaseState } from '../../types/pipeline';
 import { gateSentence } from '../../workstation/liveSentences';
 import { levelPercent } from '../../workstation/liveTelemetry';
 import { gateReading } from '../../workstation/nodeReadings';
@@ -26,7 +26,7 @@ const stateClass = computed(() => {
   const reading = live.value;
   if (!reading) return '';
   // Calibrating looks like holding.
-  return reading.isCalibrating ? GATE_STATE_LOOKS.HOLD.liveClass : GATE_STATE_LOOKS[reading.state as GateState]?.liveClass;
+  return reading.isCalibrating ? GATE_STATE_LOOKS.HOLD.liveClass : GATE_STATE_LOOKS[reading.state].liveClass;
 });
 
 /** A level as a place on the track, in percent. */
