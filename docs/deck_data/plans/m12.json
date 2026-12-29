@@ -274,13 +274,13 @@
       "change": "existing",
       "layer": "dsp_output_controls",
       "module": "src/dsp_output_controls/geometry_fade_sequencer/geometry_fade_sequencer.py",
-      "doc": "Pre-allocated linear ramp state machine for live geometry transitions.",
+      "doc": "Pre-allocated raised-cosine ramp state machine for live geometry transitions.",
       "attributes": [],
       "methods": [
         {
           "name": "m_configure",
           "signature": "(sample_rate: int) -> bool",
-          "doc": "Rebuild ramp tables for rate or duration and cancel running transition."
+          "doc": "Rebuild ramp tables for the sample rate and cancel a running transition."
         },
         {
           "name": "m_request_transition",

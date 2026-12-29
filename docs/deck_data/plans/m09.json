@@ -88,7 +88,7 @@
         {
           "name": "m_set_parameter",
           "signature": "(param_name: str, value: object) -> ServiceResult[bool]",
-          "doc": "Validate and apply master gain, outputCap ceiling, gainSmoothMs, or dest."
+          "doc": "Validate and apply master gain, outputCap ceiling or gainSmoothMs."
         },
         {
           "name": "m_reset",
