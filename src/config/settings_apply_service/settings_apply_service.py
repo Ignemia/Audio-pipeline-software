@@ -8,6 +8,7 @@ from typing import ClassVar
 
 from src.config.global_settings_patch import GlobalSettingsPatch
 from src.config.pipeline_state_store_service import PipelineStateStoreService
+from src.config.removed_detector_replacer import RemovedDetectorReplacer
 from src.config.runtime_environment_policy import RuntimeEnvironmentPolicy
 from src.config.settings_answer_builder import SettingsAnswerBuilder
 from src.config.settings_document_reader import SettingsDocumentReader
@@ -105,6 +106,7 @@ class SettingsApplyService:
                     )
                 saved_doc = self.__m_state_store.m_get_document_snapshot()
                 raw_doc = self.c_FillOmitted(raw_doc, saved_doc)
+                raw_doc, was_replaced = RemovedDetectorReplacer.s_Replace(raw_doc)
                 reading = SettingsDocumentReader.s_ReadComplete(raw_doc)
                 wanted = reading.m_get_data()
                 if reading.m_is_err() or wanted is None:
@@ -118,6 +120,8 @@ class SettingsApplyService:
                     return replaced.m_as_error()
                 hydration = self.__m_hydrator.m_hydrate_runtime(document, preserve_monitor=True)
                 message = self.__m_follow_settings(replaced.m_get_message())
+                if was_replaced:
+                    message = f"{message}. {SettingsSchemaConstants.MSG_DETECTOR_REMOVED}"
                 return SettingsAnswerBuilder.s_AfterHydration(
                     self.__m_state_store, document, hydration, message
                 )

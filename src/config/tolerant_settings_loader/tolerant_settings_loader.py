@@ -1,6 +1,7 @@
 """Side-effect-free merge of a partial settings file onto a baseline document."""
 
 from src.config.import_report_paths import ImportReportPaths
+from src.config.removed_detector_replacer import RemovedDetectorReplacer
 from src.config.runtime_environment_policy import RuntimeEnvironmentPolicy
 from src.config.settings_global_merger import SettingsGlobalMerger
 from src.config.settings_graph_merger import SettingsGraphMerger
@@ -9,6 +10,7 @@ from src.config.settings_import_report import SettingsImportReport
 from src.config.settings_json_keys import SettingsJsonKeys
 from src.config.settings_layout_merger import SettingsLayoutMerger
 from src.config.settings_node_merger import SettingsNodeMerger
+from src.config.settings_schema_constants import SettingsSchemaConstants
 from src.config.settings_value_domain_resolver import SettingsValueDomainResolver
 from src.config.tolerant_settings_loader.utils import (
     Config_Merge_Eq_Presets,
@@ -61,6 +63,9 @@ class TolerantSettingsLoader:
             work = resolved.m_get_data()
             if resolved.m_is_err() or work is None:
                 return resolved.m_as_error()
+            work, was_replaced = RemovedDetectorReplacer.s_Replace(work)
+            if was_replaced:
+                report.m_add_note(SettingsSchemaConstants.MSG_DETECTOR_REMOVED)
 
             merged_nodes = self.__m_node_merger.m_merge(
                 work.get(SettingsJsonKeys.NODES),

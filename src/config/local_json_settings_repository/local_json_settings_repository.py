@@ -230,7 +230,8 @@ class LocalJsonSettingsRepository(ISettingsRepository):
     def __m_keep_refused_content(self, content: SettingsFileContent, warnings: list[str]) -> str:
         """Copy the file before a save when a part of it cannot be used; add the warnings.
 
-        Returns the note for the user, empty when only the equalizer or its presets are damaged.
+        Returns the note for the user, also about a replaced value; empty when only the equalizer
+        or its presets are damaged.
         """
         try:
             document, raw_text = content.m_get_document(), content.m_get_raw_text()
@@ -258,7 +259,8 @@ class LocalJsonSettingsRepository(ISettingsRepository):
                         StorageConstants.MSG_CURVE_NOT_KEPT,
                     )
                 )
-            return note
+            warnings.extend(content.m_get_notes())
+            return Config_Join_Notes(note, *content.m_get_notes())
         except Exception:
             warnings.append(StorageConstants.MSG_SETTINGS_NOT_KEPT)
             return StorageConstants.MSG_SETTINGS_NOT_KEPT

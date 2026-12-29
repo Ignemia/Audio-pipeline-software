@@ -9,6 +9,7 @@ from src.config.graph_edge_parser import GraphEdgeParser
 from src.config.node_position2_d import NodePosition2D
 from src.config.node_settings_model import NodeSettingsModel
 from src.config.parsed_settings import ParsedSettings
+from src.config.removed_detector_replacer import RemovedDetectorReplacer
 from src.config.settings_json_keys import SettingsJsonKeys
 from src.config.settings_schema_constants import SettingsSchemaConstants
 from src.config.settings_schema_migrator import SettingsSchemaMigrator
@@ -33,8 +34,11 @@ class SettingsDocumentReader:
             current = migration.m_get_data()
             if migration.m_is_err() or current is None:
                 return migration.m_as_error()
+            current, was_replaced = RemovedDetectorReplacer.s_Replace(current)
             return SettingsDocumentReader.s_Parse(
-                current, upgraded=SettingsSchemaMigrator.s_NeedsMigration(raw)
+                current,
+                upgraded=was_replaced or SettingsSchemaMigrator.s_NeedsMigration(raw),
+                notes=(SettingsSchemaConstants.MSG_DETECTOR_REMOVED,) if was_replaced else (),
             )
         except Exception as exc:
             return SettingsDocumentReader.c_Failed(exc)
@@ -56,7 +60,9 @@ class SettingsDocumentReader:
             pass
 
     @staticmethod
-    def s_Parse(raw: dict[str, object], upgraded: bool = False) -> ServiceResult[ParsedSettings]:
+    def s_Parse(
+        raw: dict[str, object], upgraded: bool = False, notes: tuple[str, ...] = ()
+    ) -> ServiceResult[ParsedSettings]:
         """Parse an object of the current schema version; any other version is an error."""
         try:
             keys = SettingsJsonKeys
@@ -88,7 +94,7 @@ class SettingsDocumentReader:
             )
             refused_presets = EqPresetSectionReader.s_ReadSaved(section).m_get_problems()
             return ServiceResult.s_Ok(
-                ParsedSettings(document, tuple(refused), refused_presets, upgraded),
+                ParsedSettings(document, tuple(refused), refused_presets, upgraded, notes),
                 SettingsSchemaConstants.MSG_DOCUMENT_PARSED,
             )
         except Exception as exc:

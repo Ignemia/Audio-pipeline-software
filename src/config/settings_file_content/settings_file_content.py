@@ -35,8 +35,17 @@ class SettingsFileContent:
         finally:
             pass
 
+    def m_get_notes(self) -> tuple[str, ...]:
+        """Return what the user should know about values that were replaced."""
+        try:
+            return self.__m_parsed.m_get_notes()
+        except Exception as exc:
+            raise RuntimeError("Failed to read the notes") from exc
+        finally:
+            pass
+
     def m_was_migrated(self) -> bool:
-        """Return True when the file has an older schema version."""
+        """Return True when the file has older content that must be saved again."""
         try:
             return self.__m_parsed.m_was_upgraded()
         except Exception as exc:

@@ -56,6 +56,10 @@ class SettingsSchemaConstants:
     MSG_FUTURE_SCHEMA_VERSION: str = (
         f"Settings file was created by a newer {AppMetadata.NAME} schema version"
     )
+    REMOVED_DETECTOR: str = "resonant_cnn"  # ResonantVAD, removed on 2026-12-29
+    MSG_DETECTOR_REMOVED: str = (
+        "The speech detector ResonantVAD is no longer part of the app. The speech gate uses Silero."
+    )
     MSG_INVALID_ROOT: str = "Settings payload root must be a JSON object"
     MSG_NO_SECTION: str = "The settings hold no section, so nothing was changed"
     MSG_INVALID_BUFFER: str = "Unsupported buffer size; expected {}, or {}".format(
