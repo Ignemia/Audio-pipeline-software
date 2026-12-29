@@ -291,7 +291,7 @@
 
 .ra-eq-faders-row::-webkit-scrollbar-thumb {
   background: var(--border-hover);
-  border-radius: 3px;
+  border-radius: var(--radius-bar);
 }
 
 .ra-fader-col {
@@ -310,7 +310,7 @@
   color: var(--text-muted);
   background: transparent;
   border: 1px solid transparent;
-  border-radius: 3px;
+  border-radius: var(--radius-bar);
   width: 38px;
   text-align: center;
   padding: 1px 0;
@@ -342,7 +342,7 @@
   font-size: 8.5px;
   font-weight: 700;
   padding: 1px 4px;
-  border-radius: 3px;
+  border-radius: var(--radius-bar);
   text-transform: uppercase;
   letter-spacing: 0.5px;
   opacity: 0;
@@ -364,7 +364,7 @@
   color: var(--text-secondary);
   background: transparent;
   border: 1px solid transparent;
-  border-radius: 3px;
+  border-radius: var(--radius-bar);
   width: 36px;
   text-align: center;
   padding: 1px 0;
@@ -531,7 +531,7 @@ $target-zone-width = 40%
   left: $target-zone-left;
   width: $target-zone-width;
   border: 2px solid token-mix('status-green-bright', 70%);
-  border-radius: 4px;
+  border-radius: var(--radius-chip);
   pointer-events: none;
   box-shadow: 0 0 10px token-mix('status-green-bright', 35%);
 }

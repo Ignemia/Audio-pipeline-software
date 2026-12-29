@@ -53,7 +53,7 @@ button, input, select, textarea {
   display: flex;
   flex-direction: column;
   background: var(--bg-app);
-  border-radius: 8px;
+  border-radius: var(--radius-frame);
   box-shadow: var(--shadow-window), 0 0 0 1px token-mix('text-on-accent', 10%);
   overflow: visible;
   transition: box-shadow 0.2s ease;
@@ -71,8 +71,8 @@ button, input, select, textarea {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  border-top-left-radius: 8px;
-  border-top-right-radius: 8px;
+  border-top-left-radius: var(--radius-frame);
+  border-top-right-radius: var(--radius-frame);
   flex-shrink: 0;
 }
 
@@ -94,7 +94,7 @@ button, input, select, textarea {
   color: var(--text-muted);
   background: token-mix('text-on-accent', 6%);
   padding: 2px 6px;
-  border-radius: 4px;
+  border-radius: var(--radius-chip);
   margin-left: 4px;
 }
 
@@ -106,7 +106,7 @@ button, input, select, textarea {
 .ra-win-btn {
   width: 24px;
   height: 24px;
-  border-radius: 4px;
+  border-radius: var(--radius-chip);
   border: none;
   background: transparent;
   display: flex;
@@ -132,8 +132,8 @@ button, input, select, textarea {
   overflow: hidden;
   display: flex;
   flex-direction: column;
-  border-bottom-left-radius: 8px;
-  border-bottom-right-radius: 8px;
+  border-bottom-left-radius: var(--radius-frame);
+  border-bottom-right-radius: var(--radius-frame);
 }
 
 /* 8-Directional Native Window Resize Handles */
