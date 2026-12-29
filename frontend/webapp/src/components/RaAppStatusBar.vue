@@ -27,7 +27,10 @@ const hasDelayList = computed(() => engineHealth.nodeDelays.length > 0);
       <span v-if="connection.isOffline || recording.isRecording" id="ra-live-backend-dot" class="ra-app-status__dot" :class="connection.isOffline ? 'ra-app-status__dot--offline' : 'ra-app-status__dot--recording'"></span>
       <span id="ra-live-telemetry-text" class="ra-app-status__values">
         <template v-if="connection.isConnecting">{{ CONNECTING_TEXT }}</template>
-        <span v-else-if="connection.isOffline" tabindex="0" :title="NO_ANSWER_HELP" :aria-description="NO_ANSWER_HELP">{{ NO_ANSWER_TEXT }}</span>
+        <button v-else-if="connection.isOffline" id="ra-no-answer" type="button" class="ra-app-status__more" aria-haspopup="dialog"
+          :aria-label="`${NO_ANSWER_TEXT}, opens ${DspHealthUiConstants.DIALOG_TITLE}`" :title="`${NO_ANSWER_HELP}\nClick to open this text.`"
+          :aria-description="NO_ANSWER_HELP" @click="ui.healthOpen = true"
+        >{{ NO_ANSWER_TEXT }}</button>
         <template v-else>
           <span tabindex="0" :title="outputHelp" :aria-description="outputHelp">Output <b>{{ outputPeakText(liveTelemetry ? liveValues.outputPeakDb : null) }}</b></span>
           <span tabindex="0" :title="filterHelp" :aria-description="filterHelp">Filter time <b class="is-time">{{ filterTimeText(liveTelemetry ? liveValues.dspTimeUs : null) }}</b></span>

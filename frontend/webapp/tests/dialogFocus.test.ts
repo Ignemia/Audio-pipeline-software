@@ -10,6 +10,7 @@ const { default: RaHelpPopover } = await import('../src/components/RaHelpPopover
 const { default: RaImportReportModal } = await import('../src/components/RaImportReportModal.vue');
 const { default: RaAppStatusBar } = await import('../src/components/RaAppStatusBar.vue');
 const { default: RaHealthDialog } = await import('../src/components/RaHealthDialog.vue');
+const { setOffline } = await import('../src/workstation/connection.ts');
 const { engineHealth } = await import('../src/workstation/statePoll.ts');
 const { ui } = await import('../src/workstation/wsState.ts');
 
@@ -49,6 +50,7 @@ test('Tab goes around in the dialog, and closing it gives the focus back', async
 });
 
 test('the health mark of the status bar opens its lines, and closing them gives the focus back', async () => {
+  setOffline(false);
   engineHealth.dspHealth = { degraded: false, consecutive: 0, bypassed: [], failing: [], faulted: [], errorCount: 2, lastError: 'boom' };
   const mark = mountComponent(RaAppStatusBar).page.find('#ra-dsp-health-pill');
   const { page: report } = mountComponent(RaHealthDialog);
@@ -64,6 +66,25 @@ test('the health mark of the status bar opens its lines, and closing them gives 
   assert.equal(ui.healthOpen, false);
   assert.ok(hasFocus(mark));
   engineHealth.dspHealth = null;
+});
+
+test('"The app does not answer" opens what to do, without asking the app', async () => {
+  setOffline(true);
+  const { page: bar } = mountComponent(RaAppStatusBar);
+  const { page: report } = mountComponent(RaHealthDialog);
+  const mark = bar.find('#ra-live-telemetry-text').find('button');
+  assert.equal(mark.textContent, 'The app does not answer');
+  mark.focus();
+  mark.fire('click');
+  await drawn();
+  assert.equal(ui.healthOpen, true);
+  assert.deepEqual(report.find('.ra-health-list').findAll('div').map((line) => line.textContent), [
+    'The app does not answer.', 'Check that the app is still running, and start it again if it is not. This page then connects by itself.',
+  ]);
+  ui.healthOpen = false;
+  await drawn();
+  assert.ok(hasFocus(mark));
+  setOffline(false);
 });
 
 test('a help box over a dialog takes the keys and gives them back to the dialog', async () => {
