@@ -14,6 +14,7 @@ export class HpfUiConstants {
   static readonly CUTOFF_SLIDER: SliderRange = { min: 20, max: 300, step: 5 };
   static readonly Q_SLIDER: SliderRange = { min: 0.5, max: 2, step: 0.05 };
   static DEFAULT_CUTOFF_HZ = 85;
+  static DEFAULT_SLOPE: HpfSlope = HpfUiConstants.SLOPE_ORDER_3;
   /** Butterworth response: maximally flat, the neutral resonance. */
   static NEUTRAL_Q = 0.707;
   /** A Q this close to the neutral one is taken as it. */

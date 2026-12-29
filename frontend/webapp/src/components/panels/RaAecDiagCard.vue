@@ -1,6 +1,7 @@
 <script setup lang="ts">
 // Live echo cancellation diagnostics of the node dialog.
 import { computed } from 'vue';
+import { AecEchoTestBurstPlayer } from '../../audio/AecEchoTestBurstPlayer';
 import { aecDiagView } from '../../workstation/aecDiagView';
 import { burstPlayer, liveMonitor } from '../../workstation/wsTransport';
 import { echoSentence } from '../../workstation/liveSentences';
@@ -51,7 +52,7 @@ const missingSpeaker = computed(() => missingSpeakerText(engineHealth.speakerCap
         {{ liveMonitor.burstPlaying ? 'Stop Speaker Echo Test Burst' : 'Play Speaker Echo Test Burst' }}
       </button>
       <span v-if="adv && missingSpeaker" id="ra-aec-diag-missing" class="ra-aec-diag__hint">{{ missingSpeaker }}</span>
-      <span v-else class="ra-aec-diag__hint">Plays 2.5 seconds of test sound through your speakers. The card then shows whether its echo is removed.</span>
+      <span v-else class="ra-aec-diag__hint">Plays {{ AecEchoTestBurstPlayer.DURATION_SEC }} seconds of test sound through your speakers. The card then shows whether its echo is removed.</span>
     </div>
   </div>
 </template>

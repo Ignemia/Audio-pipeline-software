@@ -15,12 +15,15 @@ const props = defineProps<{ type: NodeId; nodeState: NodeBaseState; adv: boolean
 /** The settings to show; changes are written to the node's state. */
 const settings = computed(() => settingsOf('hpf', props.nodeState));
 const canvas = ref<HTMLCanvasElement | null>(null);
-const SLOPES: readonly { value: HpfSlope; label: string }[] = [
-  { value: HpfUiConstants.SLOPE_ORDER_1, label: '6 dB/oct (1st Order Gentle)' },
-  { value: HpfUiConstants.SLOPE_ORDER_2, label: '12 dB/oct (2nd Order)' },
-  { value: HpfUiConstants.SLOPE_ORDER_3, label: '18 dB/oct (3rd Order, Default)' },
-  { value: HpfUiConstants.SLOPE_ORDER_4, label: '24 dB/oct (4th Order Brickwall)' },
+const SLOPE_NOTES: readonly { value: HpfSlope; note: string }[] = [
+  { value: HpfUiConstants.SLOPE_ORDER_1, note: '1st Order Gentle' },
+  { value: HpfUiConstants.SLOPE_ORDER_2, note: '2nd Order' },
+  { value: HpfUiConstants.SLOPE_ORDER_3, note: '3rd Order' },
+  { value: HpfUiConstants.SLOPE_ORDER_4, note: '4th Order Brickwall' },
 ];
+/** The slopes in the list; the one a new setup starts with is marked. */
+const SLOPES: readonly { value: HpfSlope; label: string }[] = SLOPE_NOTES.map(({ value, note }) => (
+  { value, label: `${value} (${note}${value === HpfUiConstants.DEFAULT_SLOPE ? ', Default' : ''})` }));
 
 /** The 0.05 slider steps skip 0.707, so the nearest step (0.70) selects it (KD-022). */
 function setQ(q: number): void {
