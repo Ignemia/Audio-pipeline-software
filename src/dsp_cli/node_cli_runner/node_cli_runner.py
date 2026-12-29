@@ -31,8 +31,8 @@ class NodeCliRunner:
             pass
 
     @staticmethod
-    def s_Run(node_class: type, argv: list[str], param_keys: type) -> int:
-        """Run node_class offline according to argv and return process exit code."""
+    def s_Run(node_class: type, argv: list[str], param_keys: type) -> CliExitCode:
+        """Run node_class offline according to argv and return the process exit code."""
         sink_installed = False
         try:
             probe: AudioNode = node_class()
@@ -40,38 +40,38 @@ class NodeCliRunner:
             parsed = CliArgumentParser.s_Parse(node_id, argv)
             if parsed.m_is_err():
                 NodeCliRunner.c_Emit(CliConstants.ERROR_PREFIX, parsed.m_get_message())
-                return CliExitCode.USAGE.value
+                return CliExitCode.USAGE
             request = parsed.m_get_data()
             if request is None:
                 sys.stdout.write(parsed.m_get_message())
-                return CliExitCode.OK.value
+                return CliExitCode.OK
             sink = CliDspLogSink(verbose=request.m_verbose)
             sink_installed = DspLog.s_InstallSink(sink)
             settings_res = NodeSettingsLoader.s_Load(request.m_params_path, node_id)
             settings = settings_res.m_get_data()
             if settings_res.m_is_err() or settings is None:
                 NodeCliRunner.c_Emit(CliConstants.ERROR_PREFIX, settings_res.m_get_message())
-                return CliExitCode.SETTINGS.value
+                return CliExitCode.SETTINGS
             keys_res = NodeSettingsLoader.s_ValidateKeys(settings, param_keys)
             if keys_res.m_is_err():
                 NodeCliRunner.c_Emit(CliConstants.ERROR_PREFIX, keys_res.m_get_message())
-                return CliExitCode.SETTINGS.value
+                return CliExitCode.SETTINGS
             clip_res = WavFileIo.s_Read(request.m_input_path)
             clip = clip_res.m_get_data()
             if clip_res.m_is_err() or clip is None:
                 NodeCliRunner.c_Emit(CliConstants.ERROR_PREFIX, clip_res.m_get_message())
-                return CliExitCode.AUDIO_IO.value
+                return CliExitCode.AUDIO_IO
             reference = None
             if request.m_reference_path is not None:
                 ref_res = WavFileIo.s_Read(request.m_reference_path)
                 if ref_res.m_is_err():
                     NodeCliRunner.c_Emit(CliConstants.ERROR_PREFIX, ref_res.m_get_message())
-                    return CliExitCode.AUDIO_IO.value
+                    return CliExitCode.AUDIO_IO
                 reference = ref_res.m_get_data()
             validation = NodeCliRunner.c_ValidateSettings(node_class, clip.m_sample_rate, settings)
             if validation is not None:
                 NodeCliRunner.c_Emit(CliConstants.ERROR_PREFIX, validation)
-                return CliExitCode.SETTINGS.value
+                return CliExitCode.SETTINGS
             factory = ConfiguredNodeFactory(node_class, clip.m_sample_rate, settings)
             render_res = OfflineBlockRenderer.s_Render(
                 factory, clip, reference, request.m_block
@@ -81,7 +81,7 @@ class NodeCliRunner:
             if render_res.m_is_err() or result is None:
                 NodeCliRunner.c_Emit(CliConstants.ERROR_PREFIX, render_res.m_get_message())
                 rate_ok = SampleRateRange.s_Contains(clip.m_sample_rate)
-                return CliExitCode.PROCESSING.value if rate_ok else CliExitCode.AUDIO_IO.value
+                return CliExitCode.PROCESSING if rate_ok else CliExitCode.AUDIO_IO
             for warning in result.m_warnings:
                 NodeCliRunner.c_Emit(CliConstants.WARNING_PREFIX, warning)
             write_res = WavFileIo.s_Write(
@@ -89,21 +89,21 @@ class NodeCliRunner:
             )
             if write_res.m_is_err():
                 NodeCliRunner.c_Emit(CliConstants.ERROR_PREFIX, write_res.m_get_message())
-                return CliExitCode.AUDIO_IO.value
+                return CliExitCode.AUDIO_IO
             if request.m_report_path is not None:
                 report_res = CliReportWriter.s_WriteJson(
                     request.m_report_path, node_id, clip, result, settings
                 )
                 if report_res.m_is_err():
                     NodeCliRunner.c_Emit(CliConstants.ERROR_PREFIX, report_res.m_get_message())
-                    return CliExitCode.AUDIO_IO.value
+                    return CliExitCode.AUDIO_IO
             sys.stdout.write(
                 CliReportWriter.s_Summarize(node_id, clip, result, request.m_output_path) + "\n"
             )
-            return CliExitCode.OK.value
+            return CliExitCode.OK
         except Exception as exc:
             NodeCliRunner.c_Emit(CliConstants.ERROR_PREFIX, str(exc))
-            return CliExitCode.PROCESSING.value
+            return CliExitCode.PROCESSING
         finally:
             if sink_installed:
                 DspLog.s_InstallSink(None)

@@ -4,12 +4,13 @@ import argparse
 from typing import Never
 
 from src.dsp_cli.argparse_exit_error import ArgparseExitError
+from src.dsp_cli.enums import CliExitCode
 
 
 class NonExitingArgumentParser(argparse.ArgumentParser):
     """ArgumentParser whose exit() raises ArgparseExitError."""
 
-    def exit(self, status: int = 0, message: str | None = None) -> Never:
+    def exit(self, status: int = CliExitCode.OK, message: str | None = None) -> Never:
         """Raise ArgparseExitError instead of terminating the interpreter."""
         try:
             raise ArgparseExitError(status, message or "")
@@ -19,9 +20,9 @@ class NonExitingArgumentParser(argparse.ArgumentParser):
             pass
 
     def error(self, message: str) -> Never:
-        """Raise ArgparseExitError with usage status code 2."""
+        """Raise ArgparseExitError with the usage exit code."""
         try:
-            raise ArgparseExitError(2, message)
+            raise ArgparseExitError(CliExitCode.USAGE, message)
         except ArgparseExitError:
             raise
         finally:

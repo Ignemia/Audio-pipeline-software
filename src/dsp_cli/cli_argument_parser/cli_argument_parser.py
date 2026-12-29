@@ -6,7 +6,7 @@ from pathlib import Path
 from src.dsp_cli.argparse_exit_error import ArgparseExitError
 from src.dsp_cli.cli_constants import CliConstants
 from src.dsp_cli.cli_request import CliRequest
-from src.dsp_cli.enums import BitDepth
+from src.dsp_cli.enums import BitDepth, CliExitCode
 from src.dsp_cli.non_exiting_argument_parser import NonExitingArgumentParser
 from src.dsp_core import ServiceResult, StatusCode
 
@@ -65,7 +65,7 @@ class CliArgumentParser:
             try:
                 ns = parser.parse_args(argv)
             except ArgparseExitError as exc:
-                if exc.m_status == 0:
+                if exc.m_status == CliExitCode.OK:
                     return ServiceResult.s_Ok(None, "")  # argparse has already printed the help
                 return ServiceResult.s_Err(exc.m_message, code=StatusCode.INVALID_PARAMETER)
             return CliArgumentParser.c_Validate(ns)
