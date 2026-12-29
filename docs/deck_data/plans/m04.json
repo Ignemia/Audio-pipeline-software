@@ -51,13 +51,13 @@
       "change": "new",
       "layer": "visualizer",
       "module": "src/visualizer/i_telemetry_packet_source/i_telemetry_packet_source.py",
-      "doc": "Read-only source of the newest telemetry packet (DIP boundary between the stream service and the collector). TelemetryCollectorService.m_pop_latest already exists and already peeks (m_peek_latest() or the cached latest packet), so this step only declares the interface.",
+      "doc": "Read-only source of the newest telemetry packet (DIP boundary between the stream service and the collector). TelemetryCollectorService.m_get_latest (planned as m_pop_latest) returns the newest packet without consuming it.",
       "attributes": [],
       "methods": [
         {
-          "name": "m_pop_latest",
+          "name": "m_get_latest",
           "signature": "() -> ServiceResult[PipelineTelemetryPacket]",
-          "doc": "Newest packet without consuming it (multiple readers are safe)."
+          "doc": "Return the newest packet (a NO_DATA result when none yet)."
         }
       ]
     },
@@ -168,7 +168,7 @@
       "change": "new",
       "layer": "api",
       "module": "src/api/sse_client_channel/sse_client_channel.py",
-      "doc": "Bounded per-client frame queue with drop-oldest semantics; the HTTP handler thread blocks on it, the publisher never blocks.",
+      "doc": "Bounded per-client frame queue with drop-oldest semantics; the HTTP handler thread blocks on it, the publisher never blocks. m_is_closed was removed later.",
       "attributes": [
         "capacity: int",
         "dropped: int"
@@ -181,18 +181,13 @@
         },
         {
           "name": "m_pop",
-          "signature": "(timeout_s: float) -> ServiceResult[bytes]",
-          "doc": "Blocking dequeue; WARNING result on timeout (caller sends keep-alive), ERROR when closed."
+          "signature": "(timeout_s: float) -> tuple[SsePopOutcome, bytes]",
+          "doc": "Blocking dequeue; returns the frame with SsePopOutcome FRAME, TIMEOUT (the caller sends a keep-alive) or CLOSED."
         },
         {
           "name": "m_close",
           "signature": "() -> bool",
           "doc": "Close and wake the waiting handler thread."
-        },
-        {
-          "name": "m_is_closed",
-          "signature": "() -> bool",
-          "doc": "True after m_close."
         },
         {
           "name": "m_get_dropped_count",
@@ -297,7 +292,7 @@
       "methods": [
         {
           "name": "s_Build",
-          "signature": "(http_host: str) -> HostOriginGuard",
+          "signature": "(http_host: str) -> 'HostOriginGuard'",
           "doc": "Loopback names plus the configured bind host (wildcard binds add nothing)."
         },
         {
@@ -307,7 +302,7 @@
         },
         {
           "name": "m_is_allowed",
-          "signature": "(host: str | None, origin: str | None) -> bool",
+          "signature": "(host: str | None, origin: str | None, fetch_site: str | None=None) -> bool",
           "doc": "Host must be present and allowed; Origin absent (curl, same-origin GET) or its hostname allowed."
         },
         {
@@ -323,7 +318,7 @@
       "change": "edit",
       "layer": "api",
       "module": "src/api/simply_voice_http_request_handler/simply_voice_http_request_handler.py",
-      "doc": "Adds ClassVars telemetry_stream and origin_guard and the generic SSE branch __m_stream_sse, modelled on __m_stream_browser_monitor_pcm but without the wildcard CORS header and without chunked encoding (HTTP/1.0 response, Connection: close, EOF-delimited, which EventSource accepts).",
+      "doc": "Adds ClassVars telemetry_stream and origin_guard and a generic SSE branch, modelled on __m_stream_browser_monitor_pcm but without the wildcard CORS header and without chunked encoding (HTTP/1.0 response, Connection: close, EOF-delimited, which EventSource accepts). The SSE loop (__m_stream_sse) was moved later to EventStreamResponder. The two ClassVars were replaced later by the fields m_streams and m_origin_guard of HttpHandlerDependencies.",
       "attributes": [
         "telemetry_stream: ClassVar[TelemetryStreamService | None] = None",
         "origin_guard: ClassVar[HostOriginGuard | None] = None"
@@ -332,17 +327,12 @@
         {
           "name": "do_GET",
           "signature": "() -> bool",
-          "doc": "Routes ROUTE_TELEMETRY_STREAM to the SSE loop before the monitor-PCM, recording and API branches."
+          "doc": "Hands a stream route to EventStreamResponder, before the monitor-PCM, recording and API branches."
         },
         {
           "name": "__m_is_origin_allowed",
           "signature": "() -> bool",
           "doc": "origin_guard.m_is_allowed(self.headers['Host'], self.headers.get('Origin')); True when no guard is bound."
-        },
-        {
-          "name": "__m_stream_sse",
-          "signature": "(stream: ISseStreamService | None, name: str) -> bool",
-          "doc": "403 if the guard refuses, 503 if m_open_client fails (cap), else: send headers, settimeout(SLOW_CLIENT_TIMEOUT_S), TCP_NODELAY, then loop ch.m_pop(KEEPALIVE_S): OK -> write+flush, WARNING -> ': ping' comment, ERROR (closed) -> end; exits on shutdown_flag or socket error; finally m_close_client."
         }
       ]
     },
@@ -357,7 +347,7 @@
       "methods": [
         {
           "name": "__init__",
-          "signature": "(..., telemetry_stream: TelemetryStreamService | None = None, origin_guard: HostOriginGuard | None = None) -> None",
+          "signature": "(host: str=HttpServerConstants.DEFAULT_HOST, port: int=HttpServerConstants.DEFAULT_PORT, webapp_dir: Path | None=None, api_router: ApiRouter | None=None, browser_audio_stream: BrowserAudioStreamService | None=None, recording_controller: IRecordingFileResolver | None=None, keep_alive_timeout_s: float=HttpServerConstants.KEEP_ALIVE_TIMEOUT_SECONDS, origin_guard: HostOriginGuard | None=None, streams: tuple[ISseStreamService, ...]=()) -> None",
           "doc": "Store the two new optional dependencies."
         }
       ]
@@ -440,6 +430,22 @@
           "name": "stopTelemetryPolling",
           "signature": "(): boolean",
           "doc": "Clear the poll interval once the stream delivers again."
+        }
+      ]
+    },
+    {
+      "name": "EventStreamResponder",
+      "stereotype": "class",
+      "change": "existing",
+      "layer": "api",
+      "module": "src/api/event_stream_responder/event_stream_responder.py",
+      "doc": "Sends the frames of one event stream until the client leaves or the server stops.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_answer",
+          "signature": "(stream: ISseStreamService) -> bool",
+          "doc": "Stream Server-Sent-Events frames of one broadcaster until the client leaves."
         }
       ]
     }
@@ -540,6 +546,18 @@
       "dst": "HostOriginGuard",
       "kind": "composes",
       "label": ""
+    },
+    {
+      "src": "SimplyVoiceHttpRequestHandler",
+      "dst": "EventStreamResponder",
+      "kind": "uses",
+      "label": "answers a stream route"
+    },
+    {
+      "src": "EventStreamResponder",
+      "dst": "SseClientChannel",
+      "kind": "uses",
+      "label": "waits for frames"
     }
   ],
   "sequences": [
@@ -557,7 +575,7 @@
         {
           "from": "TelemetryStreamService",
           "to": "ITelemetryPacketSource",
-          "text": "m_pop_latest()",
+          "text": "m_get_latest()",
           "note": "every 33 ms; skip if timestamp_ns unchanged"
         },
         {
@@ -742,8 +760,8 @@
     {
       "id": "T-M04-03",
       "file": "tests/test_api/test_sse_client_registry.py",
-      "name": "test_channel_pop_times_out_with_warning",
-      "verifies": "m_pop(0.05) returns WARNING when empty.",
+      "name": "test_channel_pop_reports_a_timeout",
+      "verifies": "m_pop(0.05) on an empty open channel returns SsePopOutcome.TIMEOUT.",
       "threshold": "",
       "status": "written"
     },
@@ -859,7 +877,7 @@
     },
     {
       "id": "D2",
-      "text": "The publisher reads the newest packet through ITelemetryPacketSource.m_pop_latest (non-consuming peek), so no single-consumer problem with the existing /api/telemetry/snapshot reader."
+      "text": "The publisher reads the newest packet through ITelemetryPacketSource.m_get_latest (planned as m_pop_latest; a non-consuming read), so no single-consumer problem with the existing /api/telemetry/snapshot reader."
     },
     {
       "id": "D3",
