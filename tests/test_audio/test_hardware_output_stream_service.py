@@ -1,6 +1,7 @@
 """HardwareOutputStreamService: priming, mono->stereo, xruns (21-002A)."""
 
 import tracemalloc
+from pathlib import Path
 from unittest.mock import Mock
 
 import numpy as np
@@ -123,24 +124,64 @@ class TestHardwareOutputStreamService:
         finally:
             pass
 
+    @staticmethod
+    def s_MeasureCallback(svc: HardwareOutputStreamService, out: np.ndarray) -> tuple[bool, int]:
+        """Run one callback under tracemalloc; return (played, peak bytes it allocated)."""
+        try:
+            tracemalloc.reset_peak()
+            before = tracemalloc.get_traced_memory()[0]
+            played = svc.m_audio_callback(out, out.shape[0], None, None)
+            return played, tracemalloc.get_traced_memory()[1] - before
+        except Exception:
+            raise
+        finally:
+            pass
+
+    @staticmethod
+    def s_SourceBytes() -> int:
+        """Return the traced bytes that code under src/ holds now."""
+        try:
+            own = tracemalloc.Filter(True, str(Path("*") / "src" / "*"))
+            snapshot = tracemalloc.take_snapshot().filter_traces([own])
+            return sum(line.size for line in snapshot.statistics("filename"))
+        except Exception:
+            raise
+        finally:
+            pass
+
     def test_callback_allocates_no_audio_buffers(self) -> None:
-        """T-HOS-05: after warm-up, 200 x 1024-frame callbacks allocate < 1 frame buffer total."""
+        """T-HOS-05: 200 playing callbacks and one trim allocate less than one frame buffer."""
         try:
             svc = HardwareOutputStreamService(MockAudioStreamFactory(), clock=CLOCK.m_now)
             svc.m_open(3, "Dev", RATE, BLOCK)
             out = np.zeros((1024, 2), dtype=np.float32)
+            CLOCK.m_set(0.0)
             self.s_Push(svc, 80, 0.1)
             svc.m_audio_callback(out, 1024, None, None)
             tracemalloc.start()
             try:
-                base = tracemalloc.get_traced_memory()[0]
-                tracemalloc.reset_peak()
-                for _ in range(200):
-                    svc.m_audio_callback(out, 1024, None, None)
-                peak = tracemalloc.get_traced_memory()[1] - base
+                peaks: list[int] = []
+                held = 0
+                for index in range(1, 202):
+                    CLOCK.m_set(index * 1024 / RATE)  # the loop holds the fill on a running clock
+                    self.s_Push(svc, 1024 // BLOCK, 0.1)
+                    played, peak = self.s_MeasureCallback(svc, out)
+                    assert played
+                    peaks.append(peak)
+                    if index == 1:  # everything that is made once exists now
+                        held = self.s_SourceBytes()
+                assert held > 0  # the service keeps its read time, so the filter sees it
+                grown = self.s_SourceBytes() - held
+                skips = svc.m_get_status_dict()[OutputSinkJsonKeys.HARD_SKIPS]
+                self.s_Push(svc, 80, 0.1)
+                played, trim_peak = self.s_MeasureCallback(svc, out)
+                assert played
+                assert svc.m_get_status_dict()[OutputSinkJsonKeys.HARD_SKIPS] == skips + 1
             finally:
                 tracemalloc.stop()
-            assert peak < 1024 * 4, f"callback allocated {peak} bytes"
+            assert max(peaks) < 1024 * 4, f"callback allocated {max(peaks)} bytes"
+            assert grown < 1024 * 4, f"callbacks kept {grown} bytes"
+            assert trim_peak < 1024 * 4, f"trim allocated {trim_peak} bytes"
         except Exception:
             raise
         finally:
