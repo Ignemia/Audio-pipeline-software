@@ -41,6 +41,7 @@ $HooksDir = '.githooks'        # the tracked commit gate
 $SupportedMinors = @(13, 14, 12)   # preference order; all are CI-gated
 $MinorBounds = $SupportedMinors | Measure-Object -Minimum -Maximum
 $SupportedRange = "3.$($MinorBounds.Minimum)-3.$($MinorBounds.Maximum)"
+$PythonSystem = 'win-amd64'     # what sysconfig.get_platform() says; also right on an ARM computer
 $WingetVcRedistId = 'Microsoft.VCRedist.2015+.x64'
 $VcRedistUrl = 'https://aka.ms/vs/17/release/vc_redist.x64.exe'
 $BuildEndedWithOldOne = 3      # exit code of tools/frontend_builder: the earlier build stays in use
@@ -69,23 +70,23 @@ function Write-Ok([string]$Text) { Write-Host "    $Text" -ForegroundColor Green
 function Write-Notice([string]$Text) { Write-Host "    $Text" -ForegroundColor Yellow }
 
 function Get-PyVersion([string[]]$Command) {
-    # Returns "3.13" style text, or "" when the interpreter does not run.
+    # Returns "3.13" style text, or "" when the interpreter does not run. A 32-bit or ARM one adds its
+    # system ("3.13 win32"), so it is not supported: onnxruntime-directml has packages for x64 only.
     $old = $ErrorActionPreference
     $ErrorActionPreference = 'Continue'   # a stderr warning must not hide a working interpreter
     try {
         $exe = $Command[0]
         $pre = @()
         if ($Command.Length -gt 1) { $pre = $Command[1..($Command.Length - 1)] }
-        $out = & $exe @pre -c "import sys; print('%d.%d' % sys.version_info[:2])" 2>$null
+        $code = "import sys, sysconfig; print('%d.%d' % sys.version_info[:2], sysconfig.get_platform())"
+        $out = & $exe @pre -c $code 2>$null
         if ($LASTEXITCODE -ne 0) { return '' }
-        return ("$out").Trim()
+        return ("$out").Trim() -replace " $PythonSystem`$", ''
     } catch { return '' } finally { $ErrorActionPreference = $old }
 }
 
 function Test-Supported([string]$Version) {
-    if (-not $Version) { return $false }
-    $parts = $Version.Split('.')
-    return ($parts[0] -eq '3') -and ($SupportedMinors -contains [int]$parts[1])
+    return ($Version -match '^3\.(\d+)$') -and ($SupportedMinors -contains [int]$Matches[1])
 }
 
 function Find-Python {
@@ -211,7 +212,7 @@ try {
     }
     if ((Test-Path $VenvDir) -and ($WantRebuild -or -not $venvUsable)) {
         if ($WantRebuild) { Write-Notice 'Rebuilding .venv as asked (--rebuild)' }
-        elseif ($venvVersion -and -not (Test-Supported $venvVersion)) { Write-Notice ".venv uses Python $venvVersion (supported: $SupportedRange); rebuilding it" }
+        elseif ($venvVersion -and -not (Test-Supported $venvVersion)) { Write-Notice ".venv uses Python $venvVersion (supported: $SupportedRange, 64-bit x64); rebuilding it" }
         else { Write-Notice '.venv is broken; recreating it' }
         Remove-Venv
     }

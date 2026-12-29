@@ -8,8 +8,8 @@ $MenuAttempts = 3
 # A further tool is one more entry here and one more check in Get-MissingPrograms.
 $Programs = @{
     Python = @{
-        Name = 'Python'; Needed = "$SupportedRange (64-bit)"; Url = 'https://www.python.org/downloads/'
-        WingetId = 'Python.Python.3.13'; WingetOptions = @('--scope', 'user')
+        Name = 'Python'; Needed = "$SupportedRange (64-bit, x64)"; Url = 'https://www.python.org/downloads/'
+        WingetId = 'Python.Python.3.13'; WingetOptions = @('--scope', 'user', '--architecture', 'x64')
     }
     Node   = @{
         Name = 'Node.js'; Needed = "$NodeMinimum or later"; Url = 'https://nodejs.org/en/download'

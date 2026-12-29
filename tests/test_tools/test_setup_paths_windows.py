@@ -10,7 +10,7 @@ import pytest
 
 ROOT = Path(__file__).resolve().parents[2]
 SETUP_TIMEOUT_S = 90
-WINGET_PYTHON = "install -e --id Python.Python.3.13 --source winget --scope user"
+WINGET_PYTHON = "install -e --id Python.Python.3.13 --source winget --scope user --architecture x64"
 WINGET_NODE = "install -e --id OpenJS.NodeJS.LTS --source winget"
 
 # Each stand-in winget call puts everything of "later" where a new terminal would find it.
@@ -135,6 +135,25 @@ class TestSetupPathsWindows:
             assert "https://nodejs.org/en/download" in output and "python.org" not in output
             _, output = self.c_Setup(m_checkout, "--install")
             assert self.c_WingetCalls(m_checkout) == [WINGET_NODE]
+        except Exception:
+            raise
+        finally:
+            pass
+
+    @pytest.mark.parametrize(
+        ("system", "is_enough"), [("win-amd64", True), ("win32", False), ("win-arm64", False)]
+    )
+    def test_only_an_x64_python_counts(
+        self, m_checkout: Path, system: str, is_enough: bool
+    ) -> None:
+        """pip finds no onnxruntime-directml for the others, long after setup accepted them."""
+        try:
+            for name in ("py", "python"):
+                stand_in = m_checkout / "tools-on-path" / f"{name}.cmd"
+                stand_in.write_text(f"@echo 3.13 {system}\n", encoding="utf-8")
+            _, output = self.c_Setup(m_checkout, "--manual")
+            assert (f"(found: 3.13 {system})" in output) is not is_enough, output
+            assert ("python.org" in output) is not is_enough
         except Exception:
             raise
         finally:
