@@ -104,8 +104,6 @@ class DefaultNodeCatalog:
         """Register every catalog entry; returns the count or the first error."""
         count = 0
         try:
-            if registry is None:
-                return ServiceResult.s_Err("NodeRegistry is required", data=0)
             for entry in DefaultNodeCatalog.s_Entries():
                 res = registry.m_register(
                     entry.m_meta, ClassNodeFactory(entry.m_node_class), entry.m_rules

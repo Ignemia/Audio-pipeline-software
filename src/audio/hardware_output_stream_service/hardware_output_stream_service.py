@@ -255,7 +255,7 @@ class HardwareOutputStreamService:
         """
         locked = False
         try:
-            if self.__m_stream is None or block is None:
+            if self.__m_stream is None:
                 return 0
             locked = self.__m_lock.acquire(blocking=False)
             if not locked:

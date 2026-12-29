@@ -116,7 +116,6 @@ class SpeechGateConstants:
     MSG_WORKER_STARTED: str = "VAD worker started"
     MSG_WORKER_STOPPED: str = "VAD worker stopped"
     MSG_WORKER_CONFIGURED: str = "VAD worker configured"
-    MSG_RUNNER_REQUIRED: str = "VAD runner is required"
     MSG_INVALID_HOP: str = "Invalid hop"
     MSG_WORKER_CONFIGURE_FAILED: str = "VAD worker configure failed"
     MSG_WORKER_START_FAILED: str = "VAD worker start failed"

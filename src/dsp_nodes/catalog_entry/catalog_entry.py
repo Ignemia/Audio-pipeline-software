@@ -14,8 +14,6 @@ class CatalogEntry:
     ) -> None:
         """Bind metadata, concrete node class and, when the node has some, parameter rules."""
         try:
-            if meta is None:
-                raise ValueError("CatalogEntry requires valid NodeMeta")
             self.m_meta: NodeMeta = meta
             self.m_node_class: type[AudioNode] = node_class
             self.m_rules: INodeParameterRules | None = rules

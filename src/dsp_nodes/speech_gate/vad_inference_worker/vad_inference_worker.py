@@ -75,10 +75,6 @@ class VadInferenceWorker:
     def m_configure(self, host_rate: int, runner: VadModelRunner) -> ServiceResult[bool]:
         """Bind runner and resample host_rate -> model rate; call only while stopped."""
         try:
-            if runner is None:
-                return ServiceResult.s_Err(
-                    SpeechGateConstants.MSG_RUNNER_REQUIRED, StatusCode.ERROR, False
-                )
             bound = self.__m_bind_runner(host_rate, runner)
             if bound.m_is_err():
                 return bound
