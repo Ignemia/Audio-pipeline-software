@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { SinkStatus } from '../src/types/outputRouting.ts';
+import { sinkDropouts } from '../src/workstation/sinkDropouts.ts';
 import { buildStatsTiles, NO_VALUE, type StatsInput, type StatsTile } from '../src/workstation/statsView.ts';
 
 const STREAM: SinkStatus = {
@@ -60,6 +61,18 @@ test('the microphone and the output show dashes when off, not the level of the p
 test('echo cancellation without speaker sound is idle', () => {
   const telemetry = { node_metrics: { aec: { custom_metrics: { loopback_dbfs: -120, loopback_active: false } } } };
   assert.equal(tilesOf({ telemetry }).get('aec')?.value, 'Idle');
+});
+
+test('dropouts are every loss on the way into the virtual input', () => {
+  const stream = { ...STREAM, underruns: 1, overruns: 2, hard_skips: 4, dropped_blocks: 8, failed_blocks: 16, failed_callbacks: 32 };
+  assert.equal(sinkDropouts(stream), 63);
+  assert.equal(tilesOf({ stream }).get('stream')?.value, '63');
+});
+
+test('sound lost at the microphone shows also without a virtual input', () => {
+  const lost = (input: Partial<StatsInput>): string | undefined => tilesOf(input).get('stream')?.rows[2].value;
+  assert.equal(lost({ stream: null, microphoneLosses: 3 }), '3');
+  assert.equal(lost({ microphoneLosses: null }), NO_VALUE);
 });
 
 test('a stream that is not running shows no old numbers', () => {

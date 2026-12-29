@@ -16,6 +16,8 @@ export interface ServerState {
   recordedSec: number;
   isMonitorOn: boolean;
   voiceDelayMs: number;
+  /** How often sound was lost before the filters got it; null when the app does not say. */
+  microphoneLosses: number | null;
   /** The block size the engine runs with. */
   bufferSize: number | null;
   /** The microphone the engine uses. */
@@ -39,6 +41,7 @@ export function readServerState(data: Record<string, unknown>): ServerState {
     recordedSec: num(data.recording_sec),
     isMonitorOn: Boolean(engine.monitor_enabled),
     voiceDelayMs: num(data.voice_delay_ms),
+    microphoneLosses: numOrNull(data.microphone_losses),
     bufferSize: numOrNull(engine.buffer_size) || null,
     micIndex: numOrNull(engine.input_device_index),
     settings: readSettingsDocument(data.settings),

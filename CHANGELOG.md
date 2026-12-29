@@ -76,7 +76,8 @@ A review of the whole code base and the fixes it led to. The reference audio of 
   voice chain without getting sound, is refused with the reason. A node that cannot be built is named and the chain
   stays.
 - Dropouts are counted in more places: failed output blocks and device callbacks are part of the number at
-  **Stream Into Virtual Input**, and sound Windows loses before the app gets it is counted and logged.
+  **Stream Into Virtual Input**, and sound Windows loses before the app gets it is counted and logged. **Stats** shows
+  the same number of dropouts, and what was lost at the microphone.
 - The speaker is captured for echo cancelling only while the engine runs. A speaker whose sample rate cannot be
   converted is refused, and one entry that cannot be read no longer empties the device list.
 

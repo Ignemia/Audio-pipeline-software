@@ -11,6 +11,8 @@ from src.api.audio_stream_constants import AudioStreamConstants
 from src.api.base_api_controller import BaseApiController
 from src.api.controller_constants import ControllerConstants
 from src.api.engine_control_controller.utils import (
+    Api_Count_Microphone_Losses,
+    Api_Describe_Dsp_Errors,
     Api_Get_Present_Mic_Names,
     Api_Resolve_Input_Device,
 )
@@ -137,10 +139,8 @@ class EngineControlController(BaseApiController):
                 ApiResponseKeys.ENGINE_STATUS: self.__m_engine.m_get_status().value,
                 ApiResponseKeys.INSTANCE: os.getpid(),
                 ApiResponseKeys.ENGINE_CONFIG: self.__m_engine.m_get_config().m_to_dict(),
-                ApiResponseKeys.DSP_ERRORS: {
-                    ApiResponseKeys.COUNT: self.__m_engine.m_get_dsp_error_count(),
-                    ApiResponseKeys.LAST_ERROR: self.__m_engine.m_get_last_dsp_error(),
-                },
+                ApiResponseKeys.DSP_ERRORS: Api_Describe_Dsp_Errors(self.__m_engine),
+                ApiResponseKeys.MICROPHONE_LOSSES: Api_Count_Microphone_Losses(self.__m_engine),
                 ApiResponseKeys.DSP_HEALTH: self.__m_engine.m_get_dsp_health(),
                 ApiResponseKeys.LOOPBACK: (
                     self.__m_engine.m_get_loopback_service().m_get_status_dict()

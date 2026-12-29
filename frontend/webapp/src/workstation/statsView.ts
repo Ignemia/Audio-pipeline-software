@@ -9,6 +9,7 @@ import type { NodeId } from '../types/pipeline.ts';
 import { num, numOrNull } from './apiValues.ts';
 import { isEchoIdle, lufsText, nodeCustomMetrics } from './liveTelemetry.ts';
 import { numberText, withMinusSign } from './minusSign.ts';
+import { sinkDropouts } from './sinkDropouts.ts';
 import type { Metrics, NodeReading, TelemetryPacket } from './telemetryPacket.ts';
 
 export const NO_VALUE = '—';
@@ -41,6 +42,8 @@ export interface StatsInput {
   telemetry: TelemetryPacket | null;
   /** The stream into the virtual input. */
   stream: SinkStatus | null;
+  /** How often sound was lost before the filters got it; null when unknown. */
+  microphoneLosses?: number | null;
   isRunning: (id: NodeId) => boolean;
   /** False while the app gives no live numbers. */
   isAnswering?: boolean;
@@ -118,7 +121,7 @@ function explainGaps(tiles: StatsTile[], input: StatsInput): StatsTile[] {
 }
 
 /** All tiles of the Stats page for the newest packet. */
-export function buildStatsTiles({ telemetry, stream, isRunning, isAnswering = true }: StatsInput): StatsTile[] {
+export function buildStatsTiles({ telemetry, stream, microphoneLosses, isRunning, isAnswering = true }: StatsInput): StatsTile[] {
   /** What the app reports about a running node; nothing for one that is not running. */
   const node = (id: NodeId): NodeReading => (isRunning(id) ? telemetry?.node_metrics?.[id] ?? {} : {});
   /** The own values of a running node. */
@@ -151,10 +154,11 @@ export function buildStatsTiles({ telemetry, stream, isRunning, isAnswering = tr
     {
       id: 'stream', title: 'Stream', colour: '--tile-yellow', label: 'Dropouts',
       help: STATS_HELP.STREAM_TILE,
-      ...large(sink?.underruns, '', 0),
+      ...large(sink && sinkDropouts(sink), '', 0),
       rows: [
         { name: 'Buffer', help: STATS_HELP.BUFFER, value: shown(sink?.fill_ms, 'ms') },
         { name: 'Drift', help: STATS_HELP.DRIFT, value: shown(sink?.drift_ppm, 'ppm', 0) },
+        { name: 'Lost at microphone', help: STATS_HELP.MICROPHONE_LOSSES, value: shown(microphoneLosses, '', 0) },
       ],
     },
     echoTile(custom('aec')),

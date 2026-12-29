@@ -5,6 +5,7 @@ import { connection } from '../workstation/connection';
 import { liveTelemetry } from '../workstation/telemetryAge';
 import type { NodeId } from '../types/pipeline';
 import { usePolling } from '../workstation/polling';
+import { engineHealth } from '../workstation/statePoll';
 import { buildStatsTiles } from '../workstation/statsView';
 import { isTightStats } from '../workstation/windowLayout';
 import { loadOutputRouting, outputRouting } from '../workstation/wsOutputRouting';
@@ -17,6 +18,7 @@ const tiles = computed(() =>
   buildStatsTiles({
     telemetry: liveTelemetry.value,
     stream: liveTelemetry.value ? outputRouting.master : null,
+    microphoneLosses: liveTelemetry.value ? engineHealth.microphoneLosses : null,
     isRunning,
     isAnswering: liveTelemetry.value !== null,
   })

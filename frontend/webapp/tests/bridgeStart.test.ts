@@ -178,18 +178,18 @@ test('a microphone switched off after a loss is no reconnection', async () => {
 });
 
 test('an app that stops answering leaves nothing it said last, until it answers again', async () => {
-  const health = { voice_delay_ms: 42, dsp_health: { degraded: false }, dsp_errors: { count: 0 } };
+  const health = { voice_delay_ms: 42, microphone_losses: 3, dsp_health: { degraded: false }, dsp_errors: { count: 0 } };
   await initBridge();
   sendPacket({ total_dsp_us: 100, output_peak_dbfs: -9 });
   draw();
   for (const answer of [{ isLost: true }, { isRefused: true }]) {
     await pollFinds(health);
-    assert.deepEqual([engineHealth.voiceDelayMs, connection.isOffline], [42, false]);
+    assert.deepEqual([engineHealth.voiceDelayMs, engineHealth.microphoneLosses, connection.isOffline], [42, 3, false]);
     assert.notEqual(engineHealth.dspHealth, null);
     assert.equal(liveTelemetry.value?.total_dsp_us, 100);
     answers['GET /api/state'] = answer;
     assert.equal(await pollServerState(), false);
-    assert.deepEqual([engineHealth.voiceDelayMs, connection.isOffline], [0, true]);
+    assert.deepEqual([engineHealth.voiceDelayMs, engineHealth.microphoneLosses, connection.isOffline], [0, null, true]);
     assert.deepEqual([engineHealth.dspHealth, liveTelemetry.value], [null, null]);
     assert.equal(connection.online, true, 'changes are still sent and say themselves when they are lost');
   }

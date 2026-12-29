@@ -13,12 +13,15 @@ export const STATS_HELP = {
   ROOM_FLOOR: 'How loud your room is while you do not speak. Lower is better.',
   OUTPUT_TILE: 'How much louder the sound could get before it distorts.',
   OUTPUT_PEAK: 'The loudest moment of the sound that leaves the app. 0 dBFS is the maximum.',
-  STREAM_TILE: 'How often the sound ran out and left a gap. The number should not grow.',
+  STREAM_TILE: 'How often sound was lost on the way into the virtual input. The number should not grow.',
   BUFFER:
     'Sound that waits to be played, so that short hiccups are not heard. It is part of the '
     + 'total delay.',
   DRIFT:
     'How much the clocks of your two sound devices differ, in millionths. The app evens it out.',
+  MICROPHONE_LOSSES:
+    'How often sound of your microphone was lost before the filters got it. If the number grows, '
+    + 'choose a larger buffer size in Settings.',
   COMPRESSOR_TILE: 'How much quiet speech is turned up now.',
   SCREAM_TAMED: 'How much loud speech is turned down now.',
   MOMENTARY_LOUDNESS:

@@ -15,6 +15,7 @@ class ApiResponseKeys:
     DSP_ERRORS: str = "dsp_errors"
     DSP_HEALTH: str = "dsp_health"
     VOICE_DELAY_MS: str = "voice_delay_ms"
+    MICROPHONE_LOSSES: str = "microphone_losses"
     VAD: str = "vad"
     LAST_ERROR: str = "last_error"
     LOOPBACK: str = "loopback"

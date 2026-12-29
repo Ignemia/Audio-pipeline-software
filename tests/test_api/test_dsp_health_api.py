@@ -9,7 +9,9 @@ from typing import Any
 import pytest
 
 from src.api import ApiResponseKeys
+from src.audio import AudioEngineConstants
 from src.dsp_core import NodeFaultConstants
+from src.dsp_math import RingBufferMetrics
 from tests.support.api_harness import ApiHarness
 from tests.support.compressor_fault import CompressorFault
 from tests.support.dsp_health_api_constants import DspHealthApiConstants
@@ -45,6 +47,27 @@ class TestDspHealthApi:
             raise
         finally:
             pass
+
+    def test_sound_lost_at_the_microphone_is_reported(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """NEW-11: Windows' losses and those of the input ring count, not the browser's ring."""
+        h = ApiHarness(tmp_path / "cfg", tmp_path / "rec")
+        try:
+            assert self.s_State(h)[ApiResponseKeys.MICROPHONE_LOSSES] == 0
+            metrics = {
+                AudioEngineConstants.KEY_MICROPHONE: RingBufferMetrics(0, 0, 2, 0),
+                AudioEngineConstants.KEY_INPUT_RING: RingBufferMetrics(1024, 0, 3, 7),
+                AudioEngineConstants.KEY_BROWSER_RING: RingBufferMetrics(1024, 0, 50, 70),
+            }
+            monkeypatch.setattr(h.m_engine, "m_get_ring_metrics", lambda: metrics)
+            assert self.s_State(h)[ApiResponseKeys.MICROPHONE_LOSSES] == 5
+            monkeypatch.setattr(h.m_engine, "m_get_ring_metrics", dict)
+            assert self.s_State(h)[ApiResponseKeys.MICROPHONE_LOSSES] is None
+        except Exception:
+            raise
+        finally:
+            h.m_shutdown()
 
     def test_healthy_state_is_not_degraded_and_keeps_legacy_error_keys(
         self, tmp_path: Path

@@ -31,6 +31,7 @@ export interface SinkStatus {
   underruns: number;
   overruns: number;
   hard_skips?: number;
+  dropped_blocks?: number;
   failed_blocks?: number;
   failed_callbacks?: number;
   /** True when reopening can help (failed open, stopped stream). */

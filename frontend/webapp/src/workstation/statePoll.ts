@@ -24,6 +24,7 @@ import { adoptBufferSize, adoptMonitorState } from './wsTransport';
 /** How the engine is doing. Only this module changes it. */
 export const engineHealth = reactive({
   voiceDelayMs: 0, // total delay; 0 while it is not known
+  microphoneLosses: null as number | null,
   dspHealth: null as DspHealthSummary | null,
 });
 
@@ -55,6 +56,7 @@ export async function loadInitialState(): Promise<boolean> {
     applyEnvironmentState(state.environment);
     adoptRecordingState(state, mark);
     engineHealth.voiceDelayMs = state.voiceDelayMs;
+    engineHealth.microphoneLosses = state.microphoneLosses;
     engineHealth.dspHealth = state.health;
     return true;
   } catch {
@@ -105,6 +107,7 @@ async function applyPolledState(state: ServerState, mark: number): Promise<boole
   // "Don't warn me again" can be pressed in the game-start window; a stale page must not undo it.
   globalState.gameWarning = state.settings?.globals.gameWarning ?? globalState.gameWarning;
   engineHealth.voiceDelayMs = state.voiceDelayMs;
+  engineHealth.microphoneLosses = state.microphoneLosses;
   if (noteServerInstance(state.instance)) await reloadAfterRestart();
   engineHealth.dspHealth = state.health;
   return true;
@@ -117,6 +120,7 @@ async function applyPolledState(state: ServerState, mark: number): Promise<boole
 export function noteServerGone(): boolean {
   setOffline(true);
   engineHealth.voiceDelayMs = 0; // it is typed into OBS
+  engineHealth.microphoneLosses = null;
   engineHealth.dspHealth = null;
   return false;
 }

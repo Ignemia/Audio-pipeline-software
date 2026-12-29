@@ -5,6 +5,7 @@ import { computed, ref } from 'vue';
 import { connection } from '../../workstation/connection';
 import { unlistedReason, withSavedDevice } from '../../workstation/deviceOptions';
 import { usePolling } from '../../workstation/polling';
+import { sinkDropouts } from '../../workstation/sinkDropouts';
 import { noCableText, outputRouting, refreshDevices, refreshOutputRouting, setMasterDestination, unflagVirtualInput } from '../../workstation/wsOutputRouting';
 import HelpBtn from './HelpBtn.vue';
 
@@ -21,8 +22,7 @@ const status = computed(() => {
   const master = outputRouting.master;
   if (!outputRouting.masterDevice || !master || master.state === 'none') return { cls: '', text: 'Not streaming' };
   if (master.state === 'streaming') {
-    const dropouts = master.underruns + (master.hard_skips ?? 0) + (master.failed_blocks ?? 0) + (master.failed_callbacks ?? 0);
-    return { cls: 'is-ok', text: `Streaming · buffer ${master.fill_ms.toFixed(1)} ms · drift ${master.drift_ppm.toFixed(0)} ppm · dropouts ${dropouts}` };
+    return { cls: 'is-ok', text: `Streaming · buffer ${master.fill_ms.toFixed(1)} ms · drift ${master.drift_ppm.toFixed(0)} ppm · dropouts ${sinkDropouts(master)}` };
   }
   if (master.state === 'missing') return { cls: 'is-warn', text: `Device not found: ${master.device}` };
   return { cls: 'is-err', text: master.message || 'Could not open the device' };
