@@ -20,6 +20,7 @@ from src.config import GlobalSettingsModel, SettingsJsonKeys
 from src.dsp_graph import AudioGraphService, AudioPipelineService, GraphEdge
 from src.dsp_nodes.passthrough import PassthroughAudioNode
 from src.visualizer import TelemetryCollectorService
+from tests.support.engine_command_test_constants import EngineCommandTestConstants
 from tests.support.mock_audio_backend_provider import MockAudioBackendProvider
 from tests.support.mock_audio_stream_factory import MockAudioStreamFactory
 from tests.support.virtual_clock import VirtualClock
@@ -104,7 +105,7 @@ class TestBufferSizePresets:
                 for _ in range(16):
                     factory.m_last_stream.m_inject_samples(chunk)
 
-                deadline = time.monotonic() + 2.0
+                deadline = time.monotonic() + EngineCommandTestConstants.WORKER_WAIT_S
                 while engine.m_get_blocks_processed() < 2 and time.monotonic() < deadline:
                     time.sleep(0.005)
 

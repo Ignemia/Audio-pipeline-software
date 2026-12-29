@@ -25,6 +25,7 @@ from src.diagnostics import RingWatcher, RuntimeLog
 from src.dsp_graph import AudioGraphService, AudioPipelineService, AuditionSelection, GraphEdge
 from src.dsp_nodes.passthrough import PassthroughAudioNode
 from src.visualizer import TelemetryCollectorService
+from tests.support.engine_command_test_constants import EngineCommandTestConstants
 from tests.support.fake_sound_device_module import FakeSoundDeviceModule
 from tests.support.mock_audio_stream_factory import MockAudioStreamFactory
 
@@ -82,7 +83,7 @@ class TestAudioEngineService:
                 for _ in range(4):
                     factory.m_last_stream.m_inject_samples(block)
 
-                deadline = time.monotonic() + 2.0
+                deadline = time.monotonic() + EngineCommandTestConstants.WORKER_WAIT_S
                 while time.monotonic() < deadline:
                     if browser_stream.m_drop_stale_and_check_chunk(256):
                         break
@@ -97,7 +98,7 @@ class TestAudioEngineService:
                 for _ in range(4):
                     factory.m_last_stream.m_inject_samples(np.full((128, 1), 0.5, dtype=np.float32))
 
-                deadline = time.monotonic() + 2.0
+                deadline = time.monotonic() + EngineCommandTestConstants.WORKER_WAIT_S
                 while (
                     engine.m_get_blocks_processed() < before_blocks + 4
                     or not browser_stream.m_drop_stale_and_check_chunk(768)
