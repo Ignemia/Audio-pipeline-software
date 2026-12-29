@@ -136,6 +136,19 @@ class TestDenoiseDevices:
         finally:
             pass
 
+    def test_missing_dpdfnet2_is_replaced(self) -> None:
+        """Chosen but not downloaded, or damaged: DPDFNet-8 removes the noise, with the reason."""
+        try:
+            planner = self.c_Planner(StubDeviceCatalog(), False, ("dpdfnet8",))
+            assert self.c_Plan(planner, "dpdfnet2", "auto") == ["dpdfnet8@cpu"]
+            name = DenoiseEngineChoice.s_Name("dpdfnet2")
+            replaced = DenoiseConstants.MSG_REPLACED.format(requested=name)
+            assert planner.m_plan("dpdfnet2", "auto").m_get_message().startswith(replaced)
+        except Exception:
+            raise
+        finally:
+            pass
+
     def test_missing_model_is_an_error_never_a_download(self) -> None:
         """Nothing installed: the reason comes back and no engine is planned."""
         try:

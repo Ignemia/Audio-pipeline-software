@@ -122,7 +122,8 @@ class DenoiseEnginePlanner(IDenoiseEnginePlanner):
             order = DenoiseHardwareAdvisor.s_Order(place, usable)
             allowed = DenoiseModelMatrix.s_ModelsFor(place)
             wanted = [item for item in allowed if item.value == model]
-            if wanted == [DenoiseEngineId.DPDFNET_2]:
+            lightest = DenoiseEngineId.DPDFNET_2  # chosen for a weak processor: no heavier one
+            if wanted == [lightest] and self.__m_is_installed(lightest, usable):
                 order = tuple(wanted)
             elif wanted:
                 order = (*wanted, *(item for item in order if item not in wanted))
