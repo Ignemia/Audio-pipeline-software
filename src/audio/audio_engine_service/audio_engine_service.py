@@ -414,15 +414,14 @@ class AudioEngineService:
                     return stop_res
 
                 self.__m_config = new_config
-                self.__m_reallocate_buffers(new_config)
                 if not was_running:
+                    self.__m_reallocate_buffers(new_config)  # a start does it otherwise
                     self.__m_status = AudioEngineStatus.STOPPED
                     return ServiceResult.s_Ok(True, AudioEngineConstants.MSG_STAGED)
 
                 start_res = self.m_start()
                 if start_res.m_is_err():
                     self.__m_config = prev_config
-                    self.__m_reallocate_buffers(prev_config)
                     reason = AudioEngineConstants.MSG_ROLLBACK
                     if self.m_start().m_is_err():
                         self.__m_status = AudioEngineStatus.INPUT_LOST  # still owed (KD-027)

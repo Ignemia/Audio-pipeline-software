@@ -155,6 +155,39 @@ class TestAudioEngineService:
         finally:
             pass
 
+    def test_a_change_resets_the_audio_path_once(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """SIMPLE-AUDIO-03: once per start, and once for a change made while stopped."""
+        try:
+            engine, factory, _, _, telemetry = self.s_CreateStack(tmp_path)
+            blocks: list[int] = []
+            monkeypatch.setattr(
+                telemetry,
+                "m_update_stream_timing",
+                lambda **timing: blocks.append(timing["buffer_size"]),
+            )
+            try:
+                staged = AudioEngineConfig(1, buffer_size=BufferSizePreset.STABLE)
+                assert engine.m_reconfigure(staged).m_is_ok()
+                assert blocks == [512]
+                assert engine.m_start().m_is_ok()
+                blocks.clear()
+
+                assert engine.m_reconfigure(AudioEngineConfig(input_device_index=1)).m_is_ok()
+                assert blocks == [128]
+                blocks.clear()
+
+                factory.m_fail_device_indices.add(99)
+                assert engine.m_reconfigure(AudioEngineConfig(input_device_index=99)).m_is_err()
+                assert blocks == [128, 128]  # the refused start and the way back
+            finally:
+                engine.m_stop()
+        except Exception:
+            raise
+        finally:
+            pass
+
     def test_start_fails_on_negotiated_sample_rate_mismatch(self, tmp_path: Path) -> None:
         """Engine refuses to start when PortAudio negotiates a mismatched sample rate."""
         try:
