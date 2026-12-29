@@ -5,7 +5,7 @@ from pathlib import Path
 
 import numpy as np
 
-from src.dsp_core import DspBaseConstants, ServiceResult, StatusCode
+from src.dsp_core import ServiceResult, StatusCode
 from src.dsp_inference import ModelAssetLocator, OnnxSessionHost
 from src.dsp_math import MelFilterbank
 from src.dsp_nodes.speech_gate.enums import VadBackendId
@@ -127,19 +127,6 @@ class ResonantCnnRunner(VadModelRunner):
             return ResonantCnnConstants.HOP_SAMPLES
         except Exception:
             return 0
-        finally:
-            pass
-
-    def m_get_hop_ms(self) -> float:
-        """Return 20 ms."""
-        try:
-            return (
-                DspBaseConstants.MS_PER_SEC
-                * ResonantCnnConstants.HOP_SAMPLES
-                / ResonantCnnConstants.SAMPLE_RATE
-            )
-        except Exception:
-            return 0.0
         finally:
             pass
 

@@ -4,7 +4,6 @@ import math
 
 import numpy as np
 
-from src.dsp_core import DspBaseConstants
 from src.dsp_math import (
     DspUnitConverter,
     FftEngine,
@@ -68,19 +67,6 @@ class HeuristicVadRunner(VadModelRunner):
             return SpeechGateConstants.HEURISTIC_HOP_SAMPLES
         except Exception:
             return 0
-        finally:
-            pass
-
-    def m_get_hop_ms(self) -> float:
-        """Return 20 ms."""
-        try:
-            return (
-                DspBaseConstants.MS_PER_SEC
-                * SpeechGateConstants.HEURISTIC_HOP_SAMPLES
-                / SpeechGateConstants.MODEL_SAMPLE_RATE
-            )
-        except Exception:
-            return 0.0
         finally:
             pass
 

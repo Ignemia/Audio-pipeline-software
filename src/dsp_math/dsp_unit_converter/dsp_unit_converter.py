@@ -149,6 +149,16 @@ class DspUnitConverter:
             pass
 
     @staticmethod
+    def s_MsToSampleSpan(time_ms: float, sample_rate: int) -> float:
+        """Return a time in samples without rounding, for ramps and rates; 0.0 on bad input."""
+        try:
+            return float(time_ms) * float(sample_rate) / DspBaseConstants.MS_PER_SEC
+        except Exception:
+            return DspConstants.ZERO
+        finally:
+            pass
+
+    @staticmethod
     def s_SamplesToMs(samples: float, sample_rate: float) -> float:
         """Return how many milliseconds a number of samples lasts; 0.0 without a sample rate."""
         try:

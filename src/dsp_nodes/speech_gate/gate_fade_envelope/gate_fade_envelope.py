@@ -4,7 +4,6 @@ import math
 
 import numpy as np
 
-from src.dsp_core import DspBaseConstants
 from src.dsp_math import DspUnitConverter, ScratchBuffer
 
 
@@ -30,8 +29,8 @@ class GateFadeEnvelope:
     ) -> bool:
         """Per-sample phase steps from the ramp times; floor gain from floor_db."""
         try:
-            n_att = max(1.0, attack_ms * sample_rate / DspBaseConstants.MS_PER_SEC)
-            n_rel = max(1.0, release_ms * sample_rate / DspBaseConstants.MS_PER_SEC)
+            n_att = max(1.0, DspUnitConverter.s_MsToSampleSpan(attack_ms, sample_rate))
+            n_rel = max(1.0, DspUnitConverter.s_MsToSampleSpan(release_ms, sample_rate))
             self.__m_attack_step = 1.0 / n_att
             self.__m_release_step = 1.0 / n_rel
             self.__m_floor = DspUnitConverter.s_DbToLinear(floor_db)

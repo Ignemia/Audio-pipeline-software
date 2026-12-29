@@ -6,6 +6,7 @@ from typing import Any
 import numpy as np
 
 from src.dsp_core import ServiceResult, StatusCode
+from src.dsp_math import DspUnitConverter
 from src.dsp_nodes.speech_gate import HeuristicVadRunner, ResonantCnnRunner, SileroVadRunner
 from tools.vad_training.enums import VocalStyle
 from tools.vad_training.vad_dataset import VadDataset
@@ -23,7 +24,7 @@ class VadBenchmark:
     THRESHOLD: float = 0.5
     TARGET_FRR: float = 0.02
     CLIP_FRAMES: int = 2
-    FRAME_MS: float = 1000.0 * K.HOP_SAMPLES / K.SAMPLE_RATE
+    FRAME_MS: float = DspUnitConverter.s_SamplesToMs(K.HOP_SAMPLES, K.SAMPLE_RATE)
     MODEL_KEY: str = "resonant_cnn"
     REFERENCE_KEY: str = "silero"
     ACCEPT_F1_DELTA: float = 0.02

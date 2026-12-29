@@ -4,7 +4,8 @@ from typing import Any
 
 import numpy as np
 
-from src.dsp_core import DspBaseConstants, ServiceResult, StatusCode, VoiceActivityState
+from src.dsp_core import ServiceResult, StatusCode, VoiceActivityState
+from src.dsp_math import DspUnitConverter
 from src.dsp_nodes.speech_gate.enums import VadBackendId
 from src.dsp_nodes.speech_gate.speech_gate_constants import SpeechGateConstants as C
 from src.dsp_nodes.speech_gate.speech_gate_param_keys import SpeechGateParamKeys as P
@@ -361,7 +362,7 @@ class SpeechDecisionEngine:
         try:
             if self.__m_worker.m_has_fault() or not self.__m_runner.m_is_ready():
                 return True
-            stall = C.STALL_MS * self.__m_sample_rate / DspBaseConstants.MS_PER_SEC
+            stall = DspUnitConverter.s_MsToSamples(C.STALL_MS, self.__m_sample_rate)
             return self.__m_async and self.__m_since_hop > stall
         except Exception:
             return True
