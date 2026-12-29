@@ -284,12 +284,15 @@ is signed automatically.
 
 On 2026-12-06 the full history of `main` was rewritten identity-only (identical trees,
 messages, authors' dates — new hashes for every commit, including already-correct ones,
-because a commit hash covers its parents). Never `git pull` across that boundary; re-align
-deliberately instead:
+because a commit hash covers its parents). This matters only for a clone made before that
+day. Never `git pull` across that boundary. Re-align `main` deliberately, in this order:
 
 ```bash
+git status                     # commit or stash every change first: the reset discards them
+git switch main                # the reset moves the branch that is checked out
+git log --oneline              # note local commits you still need, to cherry-pick them later
 git fetch origin
-git reset --hard origin/main   # discards local commits — cherry-pick anything you need first
+git reset --hard origin/main   # discards the local commits of main
 ```
 
 ---
