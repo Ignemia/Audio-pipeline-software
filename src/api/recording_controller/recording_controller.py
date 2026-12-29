@@ -125,6 +125,25 @@ class RecordingController(BaseApiController):
         finally:
             pass
 
+    def __m_build_params_snapshot(self, mic_name: str) -> dict[str, object]:
+        """Return the settings of every node, the input node naming the microphone in use."""
+        try:
+            params_snapshot: dict[str, object] = {}
+            for node in self.__m_pipeline.m_get_graph().m_get_all_nodes():
+                node_params = node.m_get_all_parameters()
+                if node.m_get_node_id() == GraphConstants.INPUT_NODE_ID and mic_name:
+                    node_params[IoNodeParamKeys.DEV] = mic_name
+                params_snapshot[node.m_get_node_id()] = {
+                    SettingsJsonKeys.ENABLED: node.m_is_enabled(),
+                    SettingsJsonKeys.MODE: node.m_get_config_mode().value,
+                    SettingsJsonKeys.PARAMS: node_params,
+                }
+            return params_snapshot
+        except Exception:
+            raise
+        finally:
+            pass
+
     def m_start_recording(
         self,
         _params: dict[str, str],
@@ -140,16 +159,7 @@ class RecordingController(BaseApiController):
                     )
 
             mic_name, mic_idx = self.__m_resolve_active_input_device()
-            params_snapshot: dict[str, object] = {}
-            for node in self.__m_pipeline.m_get_graph().m_get_all_nodes():
-                node_params = node.m_get_all_parameters()
-                if node.m_get_node_id() == GraphConstants.INPUT_NODE_ID and mic_name:
-                    node_params[IoNodeParamKeys.DEV] = mic_name
-                params_snapshot[node.m_get_node_id()] = {
-                    SettingsJsonKeys.ENABLED: node.m_is_enabled(),
-                    SettingsJsonKeys.MODE: node.m_get_config_mode().value,
-                    SettingsJsonKeys.PARAMS: node_params,
-                }
+            params_snapshot = self.__m_build_params_snapshot(mic_name)
             if isinstance(payload.get(ApiResponseKeys.NOTE), str):
                 params_snapshot[ApiResponseKeys.USER_NOTE] = payload[ApiResponseKeys.NOTE]
 
