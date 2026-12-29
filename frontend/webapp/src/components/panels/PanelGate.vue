@@ -91,7 +91,7 @@ function onBasicThresh(ev: Event): void {
         </div>
         <div class="ra-param-card">
           <div class="ra-param-label-row">
-            <span class="ra-param-name-wrap"><span>Close Hysteresis</span><HelpBtn help-key="gate_close_thresh" /></span>
+            <span class="ra-param-name-wrap"><span>Close Threshold</span><HelpBtn help-key="gate_close_thresh" /></span>
             <span id="val-close-thresh" class="ra-param-val">{{ n(nodeState.closeThresh).toFixed(1) }} dB</span>
           </div>
           <input id="slider-gate-close-thresh" type="range" class="ra-param-slider" v-bind="GateUiConstants.THRESH_SLIDER" :value="nodeState.closeThresh" @input="nodeState.closeThresh = parseFloat(val($event))">

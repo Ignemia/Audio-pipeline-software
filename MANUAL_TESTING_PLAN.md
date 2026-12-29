@@ -318,11 +318,11 @@ Run the DSP contract test suite:
 3. Turn on **Monitor** (round headphones button) and click **`Noise Gate`** (`#node-gate`) to open its modal (auto-soloing `input → gate`).
 4. **Basic Mode & Dual-Threshold Live Meter**:
    - Stay silent and verify `#gate-live-state-badge` reads **`CLOSED`**, `#stat-gate-badge` on the canvas card reads **`GATED`**, and `#gate-live-gr` reads **`GR: 40.0 dB`** (the default floor of `-40 dB`).
-   - Drag **Noise Sensitivity (`thresh`)** in Basic mode and confirm both the solid **Open Threshold** marker (`#gate-live-thresh-marker`) and dashed **Close Hysteresis** marker (`#gate-live-close-marker`) move together with a `6.0 dB` gap.
+   - Drag **Noise Sensitivity (`thresh`)** in Basic mode and confirm both the solid **Open Threshold** marker (`#gate-live-thresh-marker`) and dashed **Close Threshold** marker (`#gate-live-close-marker`) move together with a `6.0 dB` gap.
    - Speak normally and pause: observe `#gate-live-bar` cross the Open marker (`OPEN`, `0.0 dB` GR), hold briefly after speech ends (`HOLD`), and fade smoothly back to `CLOSED` without chattering.
    - Switch **Muting Style** (`Natural Broadcast -18 dB`, `Clean Room -40 dB`, `Hard Mute -80 dB`) and verify immediate live preview; click **Cancel** to verify rollback or **OK** to persist.
 5. **Advanced Mode Hysteresis, Ballistics & Detect Mode**:
-   - Switch to **Advanced** mode inside the modal and independently adjust **Close Hysteresis (`closeThresh`)** and **Floor Attenuation (`-96..0 dB`)** on the **Levels** tab, **Attack (`0.5–50 ms`)**, **Hold (`0–500 ms`)** and **Release (`10–1000 ms`)** on the **Timing** tab, and **Level Detector Mode (`RMS` ↔ `Peak`)** on the **Detection** tab.
+   - Switch to **Advanced** mode inside the modal and independently adjust **Close Threshold (`closeThresh`)** and **Floor Attenuation (`-96..0 dB`)** on the **Levels** tab, **Attack (`0.5–50 ms`)**, **Hold (`0–500 ms`)** and **Release (`10–1000 ms`)** on the **Timing** tab, and **Level Detector Mode (`RMS` ↔ `Peak`)** on the **Detection** tab.
    - Set **Floor** to `-96 dB` and verify bit-exact digital silence when closed.
 6. **Optional Remove & Rank-Ordered Re-Add**:
    - Right-click **`Noise Gate`** → **Remove**: confirm the chain auto-bridges to `Mic Input → Echo Cancellation → High-Pass Filter → …`.

@@ -64,7 +64,7 @@ function yellWord(amountPct: number): string {
         </div>
         <div class="ra-param-card ra-param-card--wide">
           <div class="ra-param-label-row">
-            <span class="ra-param-name-wrap"><span>Target Output Volume (What You Hear)</span><HelpBtn help-key="comp_target_vol" /></span>
+            <span class="ra-param-name-wrap"><span>Target Output Volume (What Others Hear)</span><HelpBtn help-key="comp_target_vol" /></span>
             <span id="val-comp-tv" class="ra-param-val">{{ signedText(targetVolume) }} dB</span>
           </div>
           <input id="slider-comp-tv" type="range" class="ra-param-slider" :min="CompressorUiConstants.MIN_TARGET_VOL_DB" :max="CompressorUiConstants.MAX_TARGET_VOL_DB" step="0.5" :value="targetVolume" @input="handleCompMacro('targetVol', val($event))">
