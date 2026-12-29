@@ -185,7 +185,7 @@ class TestLiveGraphAndAuditionCommandsApi:
                 LiveUpdateTestConstants.AUDITION_PATH,
                 LiveTopologyPayloads.c_Audition([LiveUpdateTestConstants.GHOST_NODE]),
             )
-            assert code == HTTPStatus.BAD_REQUEST
+            assert code == HTTPStatus.NOT_FOUND
             assert h.m_pipeline.m_get_audition_selection() == selection_before
         except Exception:
             raise
