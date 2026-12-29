@@ -1,13 +1,15 @@
 """Unit tests for DiagnosticsBootstrapper (wiring of log, DSP sink and engine probe)."""
 
 import importlib.metadata
+import json
 import threading
 import time
 from pathlib import Path
 
+import numpy as np
 import pytest
 
-from src.api import ApiRouter, HostOriginGuard
+from src.api import ApiRouter, HostOriginGuard, HttpMethod
 from src.app import AppLaunchOptions, DiagnosticsBootstrapper
 from src.diagnostics import DiagnosticsConstants, RuntimeLog, TelemetryTraceRecorder
 from src.dsp_core import DspLog, DspLogSeverity
@@ -102,6 +104,76 @@ class TestDiagnosticsBootstrapper:
         except Exception:
             raise
         finally:
+            RuntimeLog.s_Shutdown()
+            DspLog.s_InstallSink(None)
+
+    def test_a_capture_of_the_running_chain_finishes_with_log_lines(self, tmp_path: Path) -> None:
+        """The wired route knows the chain's nodes, and its manifest carries the log window."""
+        probes = tmp_path / "probes"
+        options = AppLaunchOptions(dev_mode=True, telemetry_trace=True, debug_dir=probes)
+        boot = DiagnosticsBootstrapper(options, tmp_path, {})
+        try:
+            graph = AudioGraphService()
+            graph.m_register_node(DummyGainNode("input", "In", 1.0))
+            graph.m_register_node(DummyGainNode("output", "Out", 1.0))
+            graph.m_replace_edges([GraphEdge("input", "output")])
+            pipeline = AudioPipelineService(graph_service=graph, sample_rate=48000, buffer_size=512)
+            router = ApiRouter()
+            assert boot.m_configure().m_is_ok()
+            assert boot.m_attach_probes(
+                FakeTelemetrySource(fresh=True), pipeline, dict, lambda: 48000, router, None
+            )
+            assert boot.m_start()
+            wanted = {"taps": ["raw", "output"], "seconds": 1.0, "label": "wired"}
+            status, body = router.m_dispatch(
+                HttpMethod.POST, "/api/debug/samples", json.dumps(wanted).encode()
+            )
+            armed = body["data"]
+            assert status == 200 and isinstance(armed, dict), body
+            block = np.full(512, 0.25, np.float32)
+            for _ in range(48000 // 512 + 1):
+                pipeline.m_process_block(block)
+            route = f"/api/debug/samples/{armed['capture_id']}"
+            give_up = time.monotonic() + 30.0
+            done: object = {}
+            while time.monotonic() < give_up:
+                done = router.m_dispatch(HttpMethod.GET, route)[1]["data"]
+                assert isinstance(done, dict)
+                if done["state"] in ("DONE", "FAILED"):
+                    break
+                time.sleep(0.01)
+            assert isinstance(done, dict) and done["state"] == "DONE", done
+            assert done["frames_written"] == {"raw": 48000, "output": 48000}
+            assert any("capture armed" in line for line in done["log_excerpt"])
+        except Exception:
+            raise
+        finally:
+            boot.m_stop()
+            RuntimeLog.s_Shutdown()
+            DspLog.s_InstallSink(None)
+
+    def test_without_flags_there_are_no_debug_routes(self, tmp_path: Path) -> None:
+        """Attaching the probes of a plain run leaves /api/debug unknown."""
+        boot = DiagnosticsBootstrapper(AppLaunchOptions(), tmp_path, {})
+        try:
+            pipeline = AudioPipelineService(
+                graph_service=AudioGraphService(), sample_rate=48000, buffer_size=64
+            )
+            router = ApiRouter()
+            assert boot.m_configure().m_is_ok()
+            assert boot.m_attach_probes(
+                FakeTelemetrySource(fresh=True), pipeline, dict, lambda: 48000, router, None
+            )
+            for method, route in (
+                (HttpMethod.GET, "/api/debug/status"),
+                (HttpMethod.GET, "/api/debug/samples"),
+                (HttpMethod.POST, "/api/debug/samples"),
+            ):
+                assert router.m_dispatch(method, route)[0] == 404, route
+        except Exception:
+            raise
+        finally:
+            boot.m_stop()
             RuntimeLog.s_Shutdown()
             DspLog.s_InstallSink(None)
 
