@@ -342,59 +342,52 @@ class OutputRoutingController(BaseApiController):
     def m_put_routing(
         self, _params: dict[str, str], payload: dict[str, object]
     ) -> ServiceResult[dict[str, object]]:
-        """PUT /api/output-routing under the write gate."""
+        """PUT /api/output-routing: validate, save, then (re)open what changed, under the gate."""
         try:
             with self.__m_lock:
-                return self.__m_put_routing_locked(payload)
+                keys = (
+                    SettingsJsonKeys.MASTER_OUTPUT_DEVICE,
+                    SettingsJsonKeys.MONITOR_OUTPUT_TARGET,
+                    SettingsJsonKeys.MONITOR_DEVICE_NAME,
+                    SettingsJsonKeys.USER_VIRTUAL_OUTPUTS,
+                )
+                patch = {key: payload[key] for key in keys if key in payload}
+                if not patch:
+                    return ServiceResult.s_Err(
+                        OutputRoutingConstants.MSG_EMPTY_PATCH, code=StatusCode.INVALID_PARAMETER
+                    )
+                raw_mon = patch.get(SettingsJsonKeys.MONITOR_DEVICE_NAME, self.__m_monitor_name)
+                if not isinstance(raw_mon, str):
+                    return ServiceResult.s_Err(
+                        OutputRoutingConstants.MSG_MONITOR_NAME_STR,
+                        code=StatusCode.INVALID_PARAMETER,
+                    )
+                res = self.__m_routing.m_with_updates(patch)
+                routing = res.m_get_data()
+                if res.m_is_err() or routing is None:
+                    return ServiceResult.s_Err(
+                        res.m_get_message(), code=StatusCode.INVALID_PARAMETER
+                    )
+                if self.__m_store is not None:
+                    store_res = self.__m_store.m_update_global_settings(patch)
+                    if store_res.m_is_err():
+                        return ServiceResult.s_Err(
+                            store_res.m_get_message(), code=store_res.m_get_code()
+                        )
+                self.__m_routing = routing
+                self.__m_monitor_name = raw_mon.strip()
+                if SettingsJsonKeys.MASTER_OUTPUT_DEVICE in patch:
+                    self.m_apply_master()
+                if (
+                    SettingsJsonKeys.MONITOR_OUTPUT_TARGET in patch
+                    or SettingsJsonKeys.MONITOR_DEVICE_NAME in patch
+                ):
+                    self.m_apply_monitor()
+                return ServiceResult.s_Ok(
+                    self.m_build_routing_dict(), OutputRoutingConstants.MSG_UPDATED
+                )
         except Exception as exc:
             return ServiceResult.s_Err(f"Output routing update failed: {exc}")
         finally:
             pass
 
-    def __m_put_routing_locked(
-        self, payload: dict[str, object]
-    ) -> ServiceResult[dict[str, object]]:
-        """Validate, persist, then (re)open only what changed (caller holds the gate)."""
-        try:
-            keys = (
-                SettingsJsonKeys.MASTER_OUTPUT_DEVICE,
-                SettingsJsonKeys.MONITOR_OUTPUT_TARGET,
-                SettingsJsonKeys.MONITOR_DEVICE_NAME,
-                SettingsJsonKeys.USER_VIRTUAL_OUTPUTS,
-            )
-            patch = {key: payload[key] for key in keys if key in payload}
-            if not patch:
-                return ServiceResult.s_Err(
-                    OutputRoutingConstants.MSG_EMPTY_PATCH, code=StatusCode.INVALID_PARAMETER
-                )
-            raw_mon = patch.get(SettingsJsonKeys.MONITOR_DEVICE_NAME, self.__m_monitor_name)
-            if not isinstance(raw_mon, str):
-                return ServiceResult.s_Err(
-                    OutputRoutingConstants.MSG_MONITOR_NAME_STR, code=StatusCode.INVALID_PARAMETER
-                )
-            res = self.__m_routing.m_with_updates(patch)
-            routing = res.m_get_data()
-            if res.m_is_err() or routing is None:
-                return ServiceResult.s_Err(res.m_get_message(), code=StatusCode.INVALID_PARAMETER)
-            if self.__m_store is not None:
-                store_res = self.__m_store.m_update_global_settings(patch)
-                if store_res.m_is_err():
-                    return ServiceResult.s_Err(
-                        store_res.m_get_message(), code=store_res.m_get_code()
-                    )
-            self.__m_routing = routing
-            self.__m_monitor_name = raw_mon.strip()
-            if SettingsJsonKeys.MASTER_OUTPUT_DEVICE in patch:
-                self.m_apply_master()
-            if (
-                SettingsJsonKeys.MONITOR_OUTPUT_TARGET in patch
-                or SettingsJsonKeys.MONITOR_DEVICE_NAME in patch
-            ):
-                self.m_apply_monitor()
-            return ServiceResult.s_Ok(
-                self.m_build_routing_dict(), OutputRoutingConstants.MSG_UPDATED
-            )
-        except Exception as exc:
-            return ServiceResult.s_Err(f"Output routing update failed: {exc}")
-        finally:
-            pass

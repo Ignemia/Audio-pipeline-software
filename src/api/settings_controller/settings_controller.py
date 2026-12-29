@@ -15,7 +15,6 @@ from src.api.controller_constants import ControllerConstants
 from src.api.enums import HttpMethod
 from src.api.settings_answer_builder import SettingsAnswerBuilder
 from src.api.settings_controller.utils import (
-    Api_Apply_Checked_Document,
     Api_Keep_Omitted_Global,
     Api_Keep_Omitted_Presets,
     Api_Validate_Document_Against_Graph,
@@ -171,54 +170,43 @@ class SettingsController(BaseApiController):
 
     def m_replace_settings(
         self,
-        params: dict[str, str],
-        payload: dict[str, object],
-    ) -> ServiceResult[dict[str, object]]:
-        """PUT /api/settings under the write gate."""
-        try:
-            with self.__m_lock:
-                return self.__m_replace_settings_locked(params, payload)
-        except Exception as exc:
-            return ServiceResult.s_Err(f"Settings replace failed: {exc}")
-        finally:
-            pass
-
-    def __m_replace_settings_locked(
-        self,
         _params: dict[str, str],
         payload: dict[str, object],
     ) -> ServiceResult[dict[str, object]]:
-        """Validate strictly, replace document, re-hydrate runtime, and persist immediately."""
+        """PUT /api/settings: validate, replace, make live and save, under the write gate."""
         try:
-            raw_settings = payload.get(ApiResponseKeys.SETTINGS)
-            raw_doc = raw_settings if isinstance(raw_settings, dict) else payload
-            if not isinstance(raw_doc, dict):
-                return ServiceResult.s_Err(
-                    SettingsSchemaConstants.MSG_INVALID_ROOT,
-                    code=StatusCode.INVALID_PARAMETER,
+            with self.__m_lock:
+                raw_settings = payload.get(ApiResponseKeys.SETTINGS)
+                raw_doc = raw_settings if isinstance(raw_settings, dict) else payload
+                if not isinstance(raw_doc, dict):
+                    return ServiceResult.s_Err(
+                        SettingsSchemaConstants.MSG_INVALID_ROOT,
+                        code=StatusCode.INVALID_PARAMETER,
+                    )
+                saved_doc = self.__m_state_store.m_get_document_snapshot()
+                raw_doc = Api_Keep_Omitted_Global(raw_doc, saved_doc.m_get_global_settings())
+                raw_doc = Api_Keep_Omitted_Presets(raw_doc, saved_doc.m_get_eq_presets())
+
+                validation = Api_Validate_Document_Against_Graph(
+                    self.__m_graph, self.__m_env_policy, raw_doc
                 )
-            saved_doc = self.__m_state_store.m_get_document_snapshot()
-            raw_doc = Api_Keep_Omitted_Global(raw_doc, saved_doc.m_get_global_settings())
-            raw_doc = Api_Keep_Omitted_Presets(raw_doc, saved_doc.m_get_eq_presets())
+                if validation.m_is_err():
+                    return ServiceResult.s_Err(
+                        validation.m_get_message(), code=validation.m_get_code()
+                    )
 
-            validation = Api_Validate_Document_Against_Graph(
-                self.__m_graph, self.__m_env_policy, raw_doc
-            )
-            if validation.m_is_err():
-                return ServiceResult.s_Err(validation.m_get_message(), code=validation.m_get_code())
+                replacement = self.__m_state_store.m_replace_document(raw_doc, strict=True)
+                doc = replacement.m_get_data()
+                if replacement.m_is_err() or doc is None:
+                    return ServiceResult.s_Err(
+                        replacement.m_get_message(), code=replacement.m_get_code()
+                    )
 
-            replacement = self.__m_state_store.m_replace_document(raw_doc, strict=True)
-            doc = replacement.m_get_data()
-            if replacement.m_is_err() or doc is None:
-                return ServiceResult.s_Err(
-                    replacement.m_get_message(), code=replacement.m_get_code()
+                hydration = self.__m_hydrator.m_hydrate_runtime(doc, preserve_monitor=True)
+                self.__m_notify_hydrated()
+                return SettingsAnswerBuilder.s_AfterHydration(
+                    self.__m_state_store, doc, hydration, replacement.m_get_message()
                 )
-
-            hydration = self.__m_hydrator.m_hydrate_runtime(doc, preserve_monitor=True)
-            self.__m_notify_hydrated()
-            return SettingsAnswerBuilder.s_AfterHydration(
-                self.__m_state_store, doc, hydration, replacement.m_get_message()
-            )
         except Exception as exc:
             return ServiceResult.s_Err(f"Settings replace failed: {exc}")
         finally:
@@ -247,37 +235,24 @@ class SettingsController(BaseApiController):
 
     def m_reset_settings(
         self,
-        params: dict[str, str],
-        payload: dict[str, object],
-    ) -> ServiceResult[dict[str, object]]:
-        """POST /api/settings/reset under the write gate."""
-        try:
-            with self.__m_lock:
-                return self.__m_reset_settings_locked(params, payload)
-        except Exception as exc:
-            return ServiceResult.s_Err(f"Settings reset failed: {exc}")
-        finally:
-            pass
-
-    def __m_reset_settings_locked(
-        self,
         _params: dict[str, str],
         _payload: dict[str, object],
     ) -> ServiceResult[dict[str, object]]:
-        """Restore factory default settings, re-hydrate runtime, and persist immediately."""
+        """POST /api/settings/reset: restore the defaults, make them live, under the gate."""
         try:
-            reset_res = self.__m_state_store.m_reset_to_defaults()
-            fresh_doc = reset_res.m_get_data()
-            if reset_res.m_is_err() or fresh_doc is None:
-                return ServiceResult.s_Err(
-                    reset_res.m_get_message(), code=reset_res.m_get_code()
-                )
+            with self.__m_lock:
+                reset_res = self.__m_state_store.m_reset_to_defaults()
+                fresh_doc = reset_res.m_get_data()
+                if reset_res.m_is_err() or fresh_doc is None:
+                    return ServiceResult.s_Err(
+                        reset_res.m_get_message(), code=reset_res.m_get_code()
+                    )
 
-            hydration = self.__m_hydrator.m_hydrate_runtime(fresh_doc, preserve_monitor=False)
-            self.__m_notify_hydrated()
-            return SettingsAnswerBuilder.s_AfterHydration(
-                self.__m_state_store, fresh_doc, hydration, reset_res.m_get_message()
-            )
+                hydration = self.__m_hydrator.m_hydrate_runtime(fresh_doc, preserve_monitor=False)
+                self.__m_notify_hydrated()
+                return SettingsAnswerBuilder.s_AfterHydration(
+                    self.__m_state_store, fresh_doc, hydration, reset_res.m_get_message()
+                )
         except Exception as exc:
             return ServiceResult.s_Err(f"Settings reset failed: {exc}")
         finally:
@@ -319,30 +294,17 @@ class SettingsController(BaseApiController):
 
     def m_import_settings(
         self,
-        params: dict[str, str],
-        payload: dict[str, object],
-    ) -> ServiceResult[dict[str, object]]:
-        """POST /api/settings/import under the write gate."""
-        try:
-            with self.__m_lock:
-                return self.__m_import_settings_locked(params, payload)
-        except Exception as exc:
-            return ServiceResult.s_Err(f"Settings import failed: {exc}")
-        finally:
-            pass
-
-    def __m_import_settings_locked(
-        self,
         _params: dict[str, str],
         payload: dict[str, object],
     ) -> ServiceResult[dict[str, object]]:
-        """Tolerantly merge an exported or hand-edited file onto current settings."""
+        """POST /api/settings/import: merge a file onto the settings, under the write gate."""
         try:
-            return self.__m_importer.m_import_payload(
-                payload,
-                self.__m_state_store.m_get_document_snapshot(),
-                self.m_apply_imported_document,
-            )
+            with self.__m_lock:
+                return self.__m_importer.m_import_payload(
+                    payload,
+                    self.__m_state_store.m_get_document_snapshot(),
+                    self.m_apply_imported_document,
+                )
         except Exception as exc:
             return ServiceResult.s_Err(f"Settings import failed: {exc}")
         finally:
@@ -354,9 +316,14 @@ class SettingsController(BaseApiController):
         """Check a document made by the app against the graph, then make it live and save it."""
         try:
             with self.__m_lock:
-                return Api_Apply_Checked_Document(
-                    self.__m_graph, self.__m_env_policy, document, self.m_apply_imported_document
+                checked = Api_Validate_Document_Against_Graph(
+                    self.__m_graph, self.__m_env_policy, document.m_to_dict()
                 )
+                if checked.m_is_err():
+                    return ServiceResult.s_Err(
+                        checked.m_get_message(), code=checked.m_get_code()
+                    )
+                return self.m_apply_imported_document(document)
         except Exception as exc:
             return ServiceResult.s_Err(f"Settings apply failed: {exc}")
         finally:
