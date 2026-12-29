@@ -1,1 +1,1 @@
-{"class_id":403,"class_name":"IInworldRuntimeLocator","file":"src/dsp_inference/i_inworld_runtime_locator/i_inworld_runtime_locator.py","methods":{"m_probe":{"fn":"m_probe","nodes":[[0,"entry","enter m_probe()"],[1,"exit","end"]],"edges":[[0,1,"then"]]}}}
+{"class_id":403,"class_name":"HopChannelStatus","file":"src/dsp_inference/enums.py","methods":{}}

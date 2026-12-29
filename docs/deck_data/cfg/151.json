@@ -1,1 +1,1 @@
-{"class_id":151,"class_name":"PacketTimingSnapshot","file":"src/audio/packet_timing_snapshot/packet_timing_snapshot.py","methods":{}}
+{"class_id":151,"class_name":"LoopbackSyncConstants","file":"src/audio/loopback_sync_constants/loopback_sync_constants.py","methods":{}}
