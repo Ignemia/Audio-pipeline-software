@@ -10,10 +10,11 @@ from src.audio import ILoopbackStream, LoopbackPacket
 class MockLoopbackStream(ILoopbackStream):
     """Deterministic speaker packet source for loopback thread & drift tests."""
 
-    def __init__(self, sample_rate: int = 48000) -> None:
-        """Initialize mock loopback packet queue."""
+    def __init__(self, sample_rate: int = 48000, period_frames: int = 0) -> None:
+        """Initialize mock loopback packet queue; a period above 0 behaves like a real device."""
         try:
             self.m_sample_rate: int = sample_rate
+            self.__m_period_frames: int = period_frames
             self.__m_packets: list[tuple[np.ndarray, bool]] = []
             self.__m_started: bool = False
         except Exception:
@@ -65,6 +66,15 @@ class MockLoopbackStream(ILoopbackStream):
         """Return configured native stream sample rate."""
         try:
             return self.m_sample_rate
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def m_get_device_period_frames(self) -> int:
+        """Return the emulated WASAPI period in frames; 0 means unknown."""
+        try:
+            return self.__m_period_frames
         except Exception:
             raise
         finally:

@@ -8,10 +8,12 @@ from tests.support.mock_loopback_stream import MockLoopbackStream
 class MockLoopbackFactory(ILoopbackStreamFactory):
     """Factory yielding a mock render device list and MockLoopbackStream."""
 
-    def __init__(self, sample_rate: int = 48000) -> None:
-        """Create underlying MockLoopbackStream at ``sample_rate``."""
+    def __init__(self, sample_rate: int = 48000, period_frames: int = 0) -> None:
+        """Create underlying MockLoopbackStream at ``sample_rate`` with ``period_frames``."""
         try:
-            self.m_stream: MockLoopbackStream = MockLoopbackStream(sample_rate=sample_rate)
+            self.m_stream: MockLoopbackStream = MockLoopbackStream(
+                sample_rate=sample_rate, period_frames=period_frames
+            )
         except Exception:
             raise
         finally:

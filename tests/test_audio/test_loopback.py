@@ -18,7 +18,7 @@ from tests.support.reference_echo_probe_node import ReferenceEchoProbeNode
 
 
 class TestLoopbackReferenceService:
-    """Verifies non-blocking reads, PCM decoding, drift regulation, and shadow injection."""
+    """Verifies non-blocking reads, PCM decoding, backlog trimming, and shadow injection."""
 
     def test_pcm_decoding_formats_and_multichannel_mixdown(self) -> None:
         """Verify float32, int16, and int24 WASAPI PCM frame decoding."""
@@ -48,10 +48,10 @@ class TestLoopbackReferenceService:
         finally:
             pass
 
-    def test_nonblocking_silent_fallback_and_drift_regulation(self) -> None:
-        """Verify disabled zero-fill and backlog trimming on nonblocking loopback reads."""
+    def test_nonblocking_silent_fallback_and_backlog_trimming(self) -> None:
+        """Verify disabled zero-fill and both backlog trims of a device with a period."""
         try:
-            factory = MockLoopbackFactory(sample_rate=48000)
+            factory = MockLoopbackFactory(sample_rate=48000, period_frames=480)
             svc = LoopbackReferenceService(factory=factory, sample_rate=48000, block_size=128)
             dst = np.ones(128, dtype=np.float32)
 
@@ -59,21 +59,39 @@ class TestLoopbackReferenceService:
             np.testing.assert_allclose(dst, 0.0)
 
             assert svc.m_set_target_device("default", enabled=True).m_is_ok()
-            for idx in range(10):
+            for idx in range(8):
                 factory.m_stream.m_push_packet(
-                    np.full(128, 0.1 * (idx + 1), dtype=np.float32), is_silent=False
+                    np.full(480, 0.1 * (idx + 1), dtype=np.float32), is_silent=False
                 )
 
-            deadline = time.monotonic() + 1.5
-            while svc.m_ring.m_available_read() < 10 * 128 and time.monotonic() < deadline:
+            deadline = time.monotonic() + 10.0
+            while svc.m_ring.m_available_read() < 8 * 480 and time.monotonic() < deadline:
                 time.sleep(0.01)
+            assert svc.m_ring.m_available_read() == 8 * 480
 
-            has_sig = svc.m_read_aligned_block(dst, 128)
-            assert has_sig is True
-            assert svc.m_ring.m_available_read() <= 6 * 128
+            # First read: the backlog is cut to the start fill (at most 848) before playing.
+            assert svc.m_read_aligned_block(dst, 128) is True
+            assert svc.m_ring.m_available_read() <= 848
             assert float(np.mean(dst)) > 0.5
+            assert svc.m_get_diagnostics().m_primed is True
+            assert svc.m_get_diagnostics().m_hard_skip_count == 0
             level_dbfs = svc.m_get_status_dict()[LoopbackJsonKeys.LEVEL_DBFS]
             assert float(str(level_dbfs)) > -30.0
+
+            # While playing: more than 4096 queued is skipped down to the prime fill of 608.
+            queued = svc.m_ring.m_available_read()
+            for _ in range(10):
+                factory.m_stream.m_push_packet(np.full(480, 0.9, dtype=np.float32))
+            deadline = time.monotonic() + 10.0
+            while (
+                svc.m_ring.m_available_read() < queued + 10 * 480 and time.monotonic() < deadline
+            ):
+                time.sleep(0.01)
+            assert svc.m_ring.m_available_read() == queued + 10 * 480
+
+            assert svc.m_read_aligned_block(dst, 128) is True
+            assert svc.m_get_diagnostics().m_hard_skip_count == 1
+            assert svc.m_ring.m_available_read() == 608
             svc.m_stop()
         except Exception:
             raise

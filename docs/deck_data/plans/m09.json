@@ -850,7 +850,7 @@
     {
       "id": "T-M09-04",
       "file": "tests/test_audio/test_loopback.py",
-      "name": "test_nonblocking_silent_fallback_and_drift_regulation",
+      "name": "test_nonblocking_silent_fallback_and_backlog_trimming",
       "verifies": "Loopback reference",
       "threshold": "",
       "status": "written"
