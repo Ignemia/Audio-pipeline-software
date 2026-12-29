@@ -129,7 +129,7 @@ sequenceDiagram
 ## 7. Decisions & Deviations from the Legacy Deck
 - **D1**: SpscRingBuffer lives in dsp_math (relocated from audio, M13 entry 20261206-014) and is re-exported from src.audio.
 - **D2**: Numeric resampler/DLL values are project choices, only the design families are literature-backed (see research doc).
-- **D3**: Open: manual monitor check (POC Task 6-003) ticked per MTP TC7/TC8 verified notes.
+- **D3**: Done: manual monitor check (POC Task 6-003) ticked per MTP TC7/TC8 verified notes.
 
 ## 8. Research & References
 - [RB-1] Bencina, Real-time audio programming 101: <http://www.rossbencina.com/code/real-time-audio-programming-101-time-waits-for-nothing>

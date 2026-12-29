@@ -19,7 +19,7 @@
 - `#ra-cfg-phones` is in `RaSettingsDevices.vue` on the Settings page; `GlobalSettingsModal.vue` and `wsGlobalPopup.ts` are gone. The choice waits for **OK** and is applied from `settingsEdit.ts`. The list has two groups: through this browser page, and (Task 21-002A) directly from the server.
 - The dropdown is always enabled. Without `AudioContext.setSinkId` the browser group holds only the default output, and a hint says that choosing a device needs Chrome or Edge.
 - Devices with the same name are told apart as "name (2)", "name (3)" (`disambiguateLabels` in `MonitorOutputDeviceCatalog.ts`).
-- The player is `BrowserAudioMonitorPlayer.ts`; the default label is `MONITOR_DEFAULT_LABEL` in `constants/monitorOutput.ts`. With a server-side monitor `applyMonitorOutput` does nothing, and a missing device is reported once per browser tab.
+- The player is `BrowserAudioMonitorPlayer.ts`; the sink choice is in `audio/MonitorSinkRouter.ts`. The default output is no longer saved as a label: an empty name means the default output (`workstation/wsMonitorOutput.ts`, `applyMonitorOutput`). With a server-side monitor `applyMonitorOutput` does nothing, and a missing device is reported once per browser tab.
 - The webapp now has a JS test runner (`node --test tests/*.test.ts`). `settingsDraft.test.ts` covers the monitor choice of the Settings page; the sink routing itself has no test.
 
 ## 0. Problem

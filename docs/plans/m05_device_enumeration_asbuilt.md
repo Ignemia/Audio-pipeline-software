@@ -117,7 +117,7 @@ sequenceDiagram
 
 ## 7. Decisions & Deviations from the Legacy Deck
 - **D1**: Backend access is behind IAudioBackendProvider so tests inject fake devices.
-- **D2**: Open: manual real-device dropdown check is TC7 step 5; POC checkbox ticked per MTP TC7 verified note.
+- **D2**: Done: manual real-device dropdown check is TC7 step 5; POC checkbox ticked per MTP TC7 verified note.
 
 ## 8. Research & References
 - [SD-1] python-sounddevice documentation: <https://python-sounddevice.readthedocs.io/>
