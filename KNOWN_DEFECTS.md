@@ -72,11 +72,11 @@ The one exception for sound: if no hardware device is chosen for the monitor, th
 #### Decided by the Maintainer (2026-12-29)
 - **Actions** (record, Solo, calibrate, refresh devices, restart) are trigger signals: an API call that the backend handles and answers with its status when it is done.
 - **Rolling actions** (such as recording): the answer says that the action has started and names the address of a WebSocket. The frontend connects there and follows the progress. The socket exists only as long as the action, and only for actions that need one.
-- **Meters, spectrum, status** go to the frontend over a WebSocket of the web API (FastAPI). The backend hands them to the API over a broadcast channel that is open only while somebody needs it.
+- **Meters, spectrum, status** go to the frontend over a WebSocket of the web API (FastAPI). The backend's audio side writes them into **shared memory**, and the API process reads and broadcasts them, only while somebody needs them. No broadcast thread in the backend: it would share the interpreter lock with the audio threads (`KD-068`).
 - **Monitor sound without a chosen device** goes over a socket. Preferred: a broadcast directly from the backend (less delay, deeper integration); the alternative is through the API.
 
 #### Questions the Plan Must Answer
-- The broadcast must not run Python code beside the audio threads: a thread in the backend process shares their interpreter lock, which is `KD-068` again. Candidate: the audio side only writes into shared memory and the API process reads it.
+- Layout of the shared memory: who creates and removes it, how a reader notices a stopped backend, and how it never sees a half-written block. The audio side must not wait or allocate for it.
 - A browser can open only a WebSocket, not a plain socket. Who serves the direct monitor broadcast, and how are foreign web pages kept out of it?
 - An action must not depend on its socket: a closed page may not end a recording, and a page that opens later must find the running action.
 - Who owns the settings file, and what happens when the API or a frontend starts, stops or crashes while sound is running?
