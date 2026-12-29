@@ -8,7 +8,7 @@ Thank you for contributing to Simply Voice! Please follow these guidelines to en
 
 ### 1. Prerequisites
 - **Python 3.12–3.14** (64-bit; CI requires Windows 3.12–3.14; 3.15 is informational because onnxruntime/Silero has no wheel yet, `KD-012`)
-- **Node.js 22.18 or later** (only for frontend changes in `frontend/webapp/` or `frontend/docs-deck/`; the webapp tests run TypeScript directly with `node --test`)
+- **Node.js 22.18 or later** (setup and start build the web interface with it; the webapp tests run TypeScript directly with `node --test`)
 - **Git**
 - A working microphone and headphones (to prevent audio feedback loops during testing)
 - A virtual audio cable driver (e.g. VB-Audio Virtual Cable) installed on your system
@@ -19,8 +19,10 @@ Thank you for contributing to Simply Voice! Please follow these guidelines to en
 git clone https://github.com/Ignemia/Audio-pipeline-software.git
 cd Audio-pipeline-software
 
-# Python 3.12-3.14 .venv, runtime + dev dependencies, Silero VAD model (verified)
+# Python 3.12-3.14 .venv, runtime + dev dependencies, speech and AI Denoise models (verified)
 .\setup.ps1 --dev            # Linux/macOS: ./setup.sh --dev
+# --dev also switches on the commit gate .githooks/pre-commit (git config core.hooksPath .githooks).
+# A git hook of your own is left in place; setup then prints that command.
 
 # Activate the virtual environment for pytest / ruff / pyrefly
 # Windows (PowerShell):
@@ -35,7 +37,27 @@ source .venv/bin/activate
 .\run.ps1 restart            # same flags; re-runs setup when requirements changed
 .\stop.ps1                   # ./stop.sh
 ```
+Missing Python or Node.js: `.\setup.ps1 --install` (`sudo ./setup.sh --install`) gets them, `--manual` lists them.
+
 Setup can be run again at any time. It rebuilds `.venv` when it is broken or uses an unsupported Python version. The full command list is in the README section *Install and run*.
+
+**Package versions.** Setup, Docker and CI install only from the `requirements*.lock` files (`pip install --require-hashes`): exact versions with checksums for Windows, Linux and macOS. The `requirements*.txt` files say which packages and ranges are wanted. After a change there, renew the lock files and commit them too; `--upgrade` takes the newest versions the ranges allow:
+```bash
+python tools/lock_renewer/__init__.py [--upgrade]
+```
+
+### 3. Built pages (not in git)
+`frontend/webapp/dist/`, the built docs deck (`docs/plans/index.html`, `assets/`, `deck_data/`) and the generated deck data (`docs/deck_data/cfg/`, `*.bundle.json`, `metadata.json`) are ignored by git: never commit a build. One tool makes them all:
+
+```bash
+python tools/frontend_builder/__init__.py          # both; "webapp" or "deck" builds only that one
+```
+
+It compares a fingerprint of the sources with the one in the last build (`build-stamp.json`, written by the tool) and does nothing when they agree. `npm --prefix frontend run build`, setup and every start call it. It builds beside the old build and swaps at the end, so a failed build changes nothing, and it runs `npm ci` only when `package-lock.json` changed. A `frontend/node_modules` that is a link to another folder is used as it is. While you work on a page, `npm --prefix frontend run dev` (or `dev:deck`) shows changes at once.
+
+Only the documentation deck, without Python and Node.js on the host: `docker compose up docs-deck` builds the page and its data from the checkout and serves them on http://127.0.0.1:8770/ (`SIMPLY_VOICE_DECK_PORT` changes the port). It mounts no sources, so a change shows after the same command again, or let `docker compose watch docs-deck` rebuild after every saved file and reload the page. The stages are `docs-deck-page`, `docs-deck-data` and `docs-deck` in the `Dockerfile`; the web server's settings are in `docker/docs-deck.conf`.
+
+Tracked beside them, and edited by hand or generated from the roadmap: `docs/plans/*.md`, `docs/plans/_legacy/`, `docs/deck_data/plans/`, `phases.json` and `milestones.json`.
 
 ---
 
@@ -56,16 +78,19 @@ pytest -m smoke          # fast per-module checks on the real vocal sample
 pytest -m integration    # multi-module end-to-end checks
 ```
 
-CI (`.github/workflows/tests.yml`) runs Ruff + Pyrefly, the docs-deck drift check (`tools/docs_extractor/__init__.py --verify`), the architecture tests, the smoke tests and the full suite with coverage on pushes to `dev`, `testing`, `main`, and `experimental`, and on pull requests targeting those branches (pushes to `feature/*` and `bugfixing/*` do not trigger CI until a PR is opened): Windows Python 3.12–3.14 must pass; Windows 3.15 and Ubuntu are informational. The frontend gate runs on Windows 3.12. `.gitlab-ci.yml` mirrors the SCA and test stages.
+CI (`.github/workflows/tests.yml`) runs Ruff + Pyrefly, the docs-deck check (`tools/docs_extractor/__init__.py --verify`: the bundles can be generated, the roadmap and plan data are current) and the architecture tests in its `lint` job, and the full suite with coverage (smoke tests included) in its test jobs, on pushes to `dev`, `testing`, `main`, and `experimental`, and on pull requests targeting those branches (pushes to `feature/*` and `bugfixing/*` do not trigger CI until a PR is opened): Windows Python 3.12–3.14 must pass; Windows 3.15 and Ubuntu are informational. A push to `testing` (a merge) also starts the `validation` job: it runs `tests/validation`, with the speech gate and the real Silero model against recordings with known speech times. The other jobs leave that one file out (`test_gate_labeled_corpus.py`; it fails when the model is missing, about 15 s). The frontend gate runs in its own `frontend` job on Windows: it builds both pages with `tools/frontend_builder`, as setup does, and fails when a build changes a tracked file.
 
 ### Writing Tests
-- Tests that need a graphics card are opt-in. Inworld's 60 s live test: run `.\run.ps1 install-inworld`, close games, then set `RA_LIVE_GPU=1` and run `pytest tests/validation/test_m16_inworld_live.py -s`. Model files come from `py tools/model_fetcher/__init__.py dpdfnet8 dpdfnet2 fastenhancer_s fastenhancer_m`. On a Mac, `python tools/inworld_runtime/__init__.py install` gets Inworld.
-- Put unit tests next to the library they cover: `tests/test_dsp_core/`, `tests/test_dsp_math/`, `tests/test_dsp_output_controls/`, `tests/test_dsp_graph/`, `tests/test_dsp_cli/`, and node tests in `tests/test_dsp/`.
-- Every new node also needs: golden-vector cases in `tests/golden/golden_vectors.py` (record them before refactoring existing behaviour), a smoke test in `tests/smoke/`, coverage in an integration test when it joins the default chain, and a row in `tests/support/batch_contract_constants/` (valid key, invalid key) with a side-effect-free `m_validate_parameter` so `tests/test_dsp/test_parameter_batch_atomicity_contract.py` passes (standing gate, Task 12-003).
+- Tests that need a graphics card are opt-in. Inworld's 60 s live test: run `.\run.ps1 install-inworld`, close games, then set `RA_LIVE_GPU=1` and run `pytest tests/validation/test_m16_inworld_live.py -s`. Model files come from setup, or from `py tools/model_fetcher/__init__.py --all` (`--check` only reports what is missing). On a Mac, `python tools/inworld_runtime/__init__.py install` gets Inworld.
+- Put unit tests next to the library they cover: `tests/test_dsp_core/`, `tests/test_dsp_math/`, `tests/test_dsp_output_controls/`, `tests/test_dsp_inference/`, `tests/test_dsp_graph/`, `tests/test_dsp_cli/`, `tests/test_common/`, `tests/test_win32/`, `tests/test_diagnostics/`, `tests/test_api/`, `tests/test_app/`, `tests/test_audio/`, `tests/test_config/`, `tests/test_visualizer/` and `tests/test_tools/`; node tests go in `tests/test_dsp/`.
+- Every new node also needs: golden-vector cases in `tests/golden/golden_vector_suite/golden_vector_suite.py` (record them with `python -m tests.golden.golden_recorder_cli --append` before refactoring existing behaviour), a smoke test in `tests/smoke/`, coverage in an integration test when it joins the default chain, and a row in `tests/support/batch_contract_constants/` (valid key, invalid key) with a side-effect-free `m_validate_parameter` so `tests/test_dsp/test_parameter_batch_atomicity_contract.py` passes (standing gate, Task 12-003).
 - Do not re-record golden vectors to make a failing test pass; re-record only after an intentional, reviewed behaviour change.
-- Use `tests/support/sample_audio.py` for the real recording instead of reading the WAV directly.
-- Never let a test write into the real `assets/models/` (the Silero model): give `ModelDownloadService` / `SpeechGateApiWiring` a `tmp_path` model path. The session fixture `Guard_Real_Model_Assets` in `tests/conftest.py` fails the run when the real file changes.
-- ResonantVAD-CNN tooling tests (`tests/test_tools/`) skip the torch cases in the normal venv. Run them in the training venv: `py -m venv .venv-train; .venv-train\Scripts\pip install -r requirements-training.txt pytest; .venv-train\Scripts\python -m pytest tests/test_tools` (details in `tools/vad_training/README.md`).
+- Use `SampleAudio` from `tests/support/sample_audio/` for the real recording instead of reading the WAV directly.
+- Never let a test write into the real `assets/models/` or `recordings/`: give `ModelDownloadService` / `SpeechGateApiWiring` a `tmp_path` model path. The session fixture `Guard_Real_Model_Assets` in `tests/conftest.py` fails the run when a real file changes and puts the models back. `Isolate_User_Folders` points `LOCALAPPDATA` and `XDG_CONFIG_HOME` to a temporary folder; on Linux and macOS the settings are in the home folder, so give the app a `config_dir` there.
+- A node that fails in a block hands its input back, which looks like clean audio. `Fail_On_Node_Faults` in `tests/conftest.py` therefore fails every test in which a node failed; mark a test that makes a node fail with `@pytest.mark.expects_node_faults`.
+- The setup scripts are tested with stand-ins for `winget`, `docker` and every package manager (`tests/test_tools/test_setup_paths_windows.py`, `test_setup_paths_unix.py`); never let a test install a program. `setup.sh` tests run on Linux only, for example in WSL.
+- Tests stay behind the programs in use on the computer: `Keep_Test_Priority` in `tests/conftest.py` keeps every test from raising its process. Start a copy of the app for a check below normal priority (`start /belownormal`, `nice`); it then keeps that instead of going to high.
+- No test may need a build: a fresh clone has none.
 - Respect the architecture tests in `tests/architecture/` (library import rules, one class per file, no node-to-node imports).
 - Ensure tests verify edge cases:
   - Feeding completely silent input (`np.zeros`).
@@ -81,21 +106,22 @@ We use `ruff`, `pyrefly`, and our custom AST standards suite (`tests/architectur
 ```bash
 # Run Python linting & type checking (0 errors / 0 warnings)
 ruff check .
-pyrefly check --enabled-ignores pyre .
+pyrefly check .
 
 # Run architecture & coding standards guards
 pytest tests/architecture/ -q
 
-# Run frontend standards, typecheck, and build
+# Run frontend standards, typecheck, tests, and build
 npm --prefix frontend run check:standards
 npm --prefix frontend run typecheck
-npm --prefix frontend run build
+npm --prefix frontend test
+python tools/frontend_builder/__init__.py
 ```
 
 ### Conventions
 - **One Class Per Directory & File**: Every class lives in `<subsystem>/<class_snake_case>/<class_snake_case>.py` (1 class, no more, no less) with `__init__.py` (re-export/docs, plus CLI entry for DSP modules) and optional supporting `utils.py`, `connector.py`, `api.py`, `dsp.py`, `constants.py`, or `enums.py` (related `Enum`s only).
 - **Line Limits**: Python and JS/TS/Vue files must stay <= **500 lines** (soft target **250**); Stylus `.styl` files must stay <= **750 lines** (soft target **300**).
-- **Extended Hungarian Notation**: `s_UpperCamelCase` (reusable `@staticmethod`), `c_UpperCamelCase` (internal `@staticmethod`/`@classmethod`), `m_snake_case` (public instance method/attribute), `__m_snake_case` (private instance method/attribute), `Capital_Snake_Case` (module-level utils with domain namespace).
+- **Extended Hungarian Notation**: `s_UpperCamelCase` (reusable `@staticmethod`/`@classmethod`), `c_UpperCamelCase` (internal `@staticmethod`/`@classmethod`), `m_snake_case` (public instance method/attribute), `__m_snake_case` (private instance method/attribute), `Capital_Snake_Case` (module-level utils with domain namespace).
 - **Explicit Return Types & Safe `try...except...finally`**: Every non-`__init__` method/function declares an explicit non-`None` return type, starts with a docstring, wraps its body in `try...except...finally` (guard `if`s + early returns in `try:`, fail-state return or contextual `raise` in `except:`, cleanup only in `finally:`).
 - **Human Legibility & Descriptive Naming**: Use descriptive names for all variables, parameters, and attributes (or explain standard math/DSP symbols inline at declaration). Avoid opaque 1–2 letter names (`a`, `b`, `k`, `rf`, `rs`), 1-letter class/import aliases (`as K`, `as C`), `fn`/`fn_*`/`*_fn` callback names (name callables by action, e.g. `run_refresh`, `retry_pass`), assigned lambdas, nested ternaries, undocumented magic list/tuple indices, and truncated docstrings.
 - **Webapp & Docs Deck**: Vue 3 + Vite + TypeScript + Stylus (`.ra-*` BEM classes, `#ra-*` landmark-only IDs), strictly using `vue`, `lodash-es`, `three`, and `axios`.
@@ -108,20 +134,30 @@ npm --prefix frontend run build
 | You are adding | Put it in |
 | :--- | :--- |
 | A helper without audio (background thread, file, download, command, reading options and numbers) | `src/common/`; Windows calls go to `src/win32/`. In the web app: `workstation/apiValues.ts`, `polling.ts`, `modelsApi.ts` |
-| A shared formula, filter, window, or conversion | `src/dsp_math/` (one class per file; never re-implement `log10`, FFT, window or filter design elsewhere: `tests/test_dsp_math/test_math_library.py` fails if you do) |
+| A shared formula, filter, window, or conversion | `src/dsp_math/` (one class per file; never re-implement `log10`, FFT, window or filter design elsewhere: `tests/architecture/test_no_ad_hoc_math_guard.py` fails if you do) |
 | A gain, ceiling, or level-staging step | `src/dsp_output_controls/` |
-| A new node or filter | `src/dsp_nodes/<node>/` plus one `CatalogEntry` in `default_node_catalog.py` and a `NodeIds` constant; add the `__init__.py` CLI entry so it runs offline |
+| A new node or filter | `src/dsp_nodes/<node>/`, then every step under *Add a node* below |
 | A new contract or capability interface | `src/dsp_core/` |
 | Graph or pipeline behaviour | `src/dsp_graph/` |
 | HTTP, device, settings, telemetry code | host packages; they must depend on capability interfaces, never on concrete node classes |
 
+### Add a node
+
+A node is finished only when all of these are done:
+
+1. **The node**: `src/dsp_nodes/<node>/`, one class per directory, with an `__init__.py` that re-exports and has the guarded CLI entry, so that it runs offline.
+2. **Its name**: an id in `NodeIds` (`src/dsp_core/node_ids/`) and one `CatalogEntry` in `src/dsp_nodes/default_node_catalog/default_node_catalog.py` (metadata, node class and, for a node that lists its defaults or checks values together, its `NodeParameterRules`).
+3. **Its settings**: factory defaults in `DefaultSettingsFactory` (parameters, `DEFAULT_ACTIVE_NODE_IDS`, and `DEFAULT_EDGE_CHAIN` if it joins the default chain), its card place in `CanvasLayoutConstants`, and the range of every parameter in `SettingsValueDomainConstants`.
+4. **The web app** (`frontend/webapp/src/`): `types/pipeline.ts`, `constants/pipelineDefaults.ts`, `constants/addNodeMenu.ts`, `workstation/nodeCardStats.ts`, and a panel in `components/panels/` that `components/RaNodeModal.vue` opens. Built-in presets go in `constants/nodePresets.ts`, and the rows the Compare tab shows in `constants/reviewSnapshot.ts`. Every setting in the panel needs a help mark with its text in `constants/clarifications/` (`tests/helpMarks.test.ts` fails otherwise).
+5. **Its tests**: everything listed for a new node under *Writing Tests*, and the bypass contract below.
+
 ### Make a node's bypass click-free
 
-A node whose output differs from its input should fade when it is switched off or on. Skip this only when the bypass must act at once (`speech_gate`, `input`).
+A node whose output differs from its input should fade when it is switched off or on. Every implemented node does; only the placeholder nodes switch at once.
 
 1. **Install the fade** in the constructor, after `super().__init__`:
    ```python
-   self.m_install_bypass_transition(BypassCrossfader(sample_rate))
+   self.m_install_bypass_transition(FaultCoverCrossfader(sample_rate))
    ```
 2. **Override `m_prepare_resume() -> int`**. It runs once, on the DSP thread, before the first block after a bypass.
    - **Clear** everything that holds sound: filter state, delay lines, FIFOs, STFT overlap, level history.
@@ -131,8 +167,6 @@ A node whose output differs from its input should fade when it is switched off o
 3. **Join the contract test**: add a row to `NODE_CASES` in `tests/support/bypass_test_constants/`, with a second row for a long lookahead if the node has one. `tests/test_dsp/test_bypass_click_contract.py` then checks clicks (≤ -50 dBFS) and silence for it.
 
 Background: [`docs/plans/m10_002_click_free_bypass_plan.md`](./docs/plans/m10_002_click_free_bypass_plan.md).
-
-Rust is documentation only for now: do not add Rust code or FFI; see `RUST_MIGRATION_GUIDE.md` section 6.
 
 ---
 
@@ -144,7 +178,7 @@ Rust is documentation only for now: do not add Rust code or FFI; see `RUST_MIGRA
 | :--- | :--- |
 | Host layer (`src/api`, `src/audio`, `src/config`, `src/app`, `main.py`) | `RuntimeLog.s_Debug / s_Info / s_Warning / s_Error / s_Critical(message, RuntimeEventCategory.X, **fields)`; pass `exc=` to errors. Never `print` or the stdlib `logging` module for diagnostics. |
 | DSP libraries, control paths (parameter changes, reset, design maths, workers) | `DspLog.s_*` from `src.dsp_core` (silent unless the host installed a sink). |
-| DSP libraries, audio path (`m_process`, `m_process_core`, helpers they call) | **Only** `DspLog.s_RtEvent(DspEventCode.X, slot, a, b)` / `s_RtException(...)`. Blocking calls fail `tests/architecture/test_rt_logging_rule.py`. Add a code to `DspEventCode` and `DspEventCatalog` (append-only). |
+| DSP libraries, audio path (`m_process`, `m_process_core`, the callbacks of the audio engine and everything they call) | **Only** `DspLog.s_RtEvent(DspEventCode.X, slot, first_value, second_value)` / `s_RtException(...)`. Blocking calls fail `tests/architecture/test_rt_logging_rule.py`. Add a code to `DspEventCode` and `DspEventCatalog` (append-only). |
 
 Without `--dev` only DEBUG, ERROR and CRITICAL are written, so keep DEBUG for rare diagnostic events (it is always kept and carries a call stack). Never call `RuntimeLog` from an audio callback. `message` and `category` (and `component` for `DspLog`) are positional-only, so they may be used as `**fields` keys; only `exc` is a keyword parameter of the error/critical methods and cannot be a field name.
 
@@ -155,19 +189,20 @@ python main.py -w 8765 -hl --test-env --dev                 # log every severity
 python main.py -w 8765 -hl --test-env --dev --telemetry     # plus trace and audio captures
 ```
 
-> ⚠️ `--telemetry` is **EXPERIMENTAL - SAFETY NOT GUARANTEED - USE AT YOUR OWN RISK**: it adds work to the audio path while a capture is armed, can use about 46 MB of RAM per capture and writes recordings of your voice and room unencrypted to `debug_probes/`. Use it only on a development machine, never during a live broadcast or call. The directory is untracked (git and docker ignored); delete it when you are done.
+> ⚠️ `--telemetry` is **EXPERIMENTAL - SAFETY NOT GUARANTEED - USE AT YOUR OWN RISK**: it adds work to the audio path while a capture is armed, can use up to about 460 MB of RAM per capture (5 minutes with 8 taps) and writes recordings of your voice and room unencrypted to `debug_probes/`. Use it only on a development machine, never during a live broadcast or call. The directory is untracked (git and docker ignored); delete it when you are done.
 
 Output (`--debug-dir` or `SIMPLY_VOICE_DEBUG_DIR` moves it):
 
 ```
-debug_probes/logs/run-<utc>.log[.1-.4]   standard log layout with UTC offset (2026-12-10 16:52:29.116+0100), 10 MB x 5, written every 10 s and at exit
+debug_probes/logs/run-<utc>.log[.1-.4]   standard log layout with UTC offset (2026-12-10 16:52:29.116+0100), 10 MB x 5, written every 10 s and at exit;
+                                        logs and traces of the newest 20 runs are kept, older ones go at the start
 debug_probes/telemetry/run-<utc>.jsonl   --telemetry, 10 Hz JSON lines
 debug_probes/samples/<id>/{raw,<node>}.wav + manifest.json   --telemetry, on request, float32 mono
 ```
 
 **What a log contains** (with `--dev`): the boot facts (versions of Python, numpy, scipy, sounddevice, onnxruntime), `engine baseline`, `audio devices` and `output sink <name>` at start, every API action with its full body, device changes, output-sink underruns / overruns / state changes, ring overruns, DSP deadline misses (count, worst block, headroom), gate and speech-gate open/close edges (stamped with the time they happened), garbage-collector pauses of 2 ms or more, a process CPU above 90 % of one core, node exceptions with tracebacks and breaker trips. The 10 Hz trace adds per-node metrics, a `load` block (`cpu_pct`, `threads`, `gc_pauses`, `gc_max_pause_ms`) and the cumulative `deadline_miss_count`, `max_dsp_us`, `overrun_count` and `underrun_count`; a capture manifest adds the settings, engine configuration, 30 s of log before the request and a completion entry in the log.
 
-**Agent workflow**: `POST /api/debug/mark {"note":"repro start"}`, reproduce the problem, `GET /api/debug/log/tail/200` (forces a sync), and for audio `POST /api/debug/samples {"taps":["raw","gate","output"],"seconds":5,"label":"gate cuts onset"}` then `GET /api/debug/samples/<capture_id>` until `DONE`. Capture limits: 1-300 s (a 5-minute capture with 8 taps holds about 460 MB in RAM until written; use fewer taps for long windows), at most 8 taps, 500 MB kept (oldest deleted first), one at a time. All `/api/debug/*` routes exist only with their flag, answer 403 to a foreign `Host`/`Origin`, and are loopback-oriented. Details: [`docs/plans/m04_003_debug_probes_plan.md`](./docs/plans/m04_003_debug_probes_plan.md), manual Test Case 24.
+**Agent workflow**: `POST /api/debug/mark {"note":"repro start"}`, reproduce the problem, `GET /api/debug/log/tail/200` (forces a sync), and for audio `POST /api/debug/samples {"taps":["raw","gate","output"],"seconds":5,"label":"gate cuts onset"}` then `GET /api/debug/samples/<capture_id>` until `DONE`. Capture limits: 1-300 s (a 5-minute capture with 8 taps holds about 460 MB in RAM until written; use fewer taps for long windows), at most 8 taps, 500 MB kept (oldest deleted first), one at a time. A capture that cannot finish (deadline missed, app stopped, sample rate changed) ends `FAILED` with `incomplete: true` and keeps the audio collected so far. All `/api/debug/*` routes exist only with their flag, answer 403 to a foreign `Host`/`Origin`, and are loopback-oriented. Details: [`docs/plans/m04_003_debug_probes_plan.md`](./docs/plans/m04_003_debug_probes_plan.md), manual Test Case 24.
 
 ---
 
@@ -292,14 +327,14 @@ experimental  (standalone: unapproved experiments, not integrated into main)
 - [ ] Branch is up to date with its target branch (`dev`).
 - [ ] All tests pass cleanly.
 - [ ] Ruff, Pyrefly, `pytest tests/architecture/`, `pytest -q` and the frontend gate pass with 0 errors / 0 warnings.
-- [ ] `python tools/docs_extractor/__init__.py` was re-run and `--verify` reports no drift.
+- [ ] `python tools/docs_extractor/__init__.py` was re-run when the roadmap changed, and `--verify` reports no drift. No built page or generated bundle is in the commit.
 - [ ] Relevant documentation files (`DSP_SPECIFICATION.md`, `ARCHITECTURE.md`, `POC_DEVELOPMENT_PLAN.md`, `CHANGELOG.md`, etc.) have been updated.
 
 ## Licence of contributions
 
-The Python version is AGPL-3.0-or-later. The planned Rust version will be closed source and sold (see
+The Python version is AGPL-3.0-or-later. The planned separate Rust version will be closed source and sold (see
 [LICENSING.md](./LICENSING.md)), and it may build on code from this repository. By submitting a contribution you
 confirm that you may do so, you license it under AGPL-3.0-or-later, and you grant Ignemia a perpetual, worldwide,
-royalty-free right to license it under other terms as well, including in the paid Rust version. You keep your copyright.
+royalty-free right to license it under other terms as well, including in the paid separate Rust version. You keep your copyright.
 
 Please do not submit voice recordings or other training data; submissions are not open yet.

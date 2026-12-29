@@ -16,7 +16,7 @@
 | **[NG-5]** | I. Cohen, B. Berdugo (2002) | *Noise Estimation by Minima Controlled Recursive Averaging for Robust Speech Enhancement* (MCRA), **IEEE Signal Processing Letters**, vol. 9, no. 1, pp. 12–15 | [doi.org/10.1109/97.988717](https://doi.org/10.1109/97.988717) |
 | **[NG-6]** | ITU-T Rec. P.340 / G.712 | *Transmission Parameters and Objective Test Methods for Hands-Free Terminals* (vocal speech intelligibility passband `300–3400 Hz` narrowband / `250–4500 Hz` wideband core) | [itu.int/rec/T-REC-P.340](https://www.itu.int/rec/T-REC-P.340) |
 | **[NG-7]** | FabFilter Software Instruments | *FabFilter Pro-G Official User Manual* (Vocal Style, Hysteresis, Hold, Range, and Internal Sidechain HPF/LPF filtering) | [fabfilter.com/help/pro-g/](https://www.fabfilter.com/help/pro-g/) · *(former Expert/Sidechain page `/using/expert` is HTTP 404 as of 2026-12-09; removed)* · [Time controls / Lookahead (pre-open, up to 10 ms)](https://www.fabfilter.com/help/pro-g/using/timecontrols) |
-| **[NG-8]** | iZotope & Shure Engineering / *Sound On Sound* | *iZotope Nectar Gate Guide*, *Shure Broadcast Vocal Guidelines*, *Sound On Sound: Gate Expectations* (consonant-safe attack, natural vocal range `-10` to `-20 dB` vs. hard mute) | [izotope.com](https://www.izotope.com/) · [shure.com/en-US/insights](https://www.shure.com/en-US/insights) |
+| **[NG-8]** | iZotope & Shure Engineering / *Sound On Sound* | *iZotope Nectar Gate Guide*, *Shure Broadcast Vocal Guidelines*, *Sound On Sound: Gate Expectations* (consonant-safe attack, natural vocal range `-10` to `-20 dB` vs. hard mute) | [izotope.com](https://www.izotope.com/) · [shure.com/en-US/insights](https://www.shure.com/en-US/insights) (home page only; no direct link recorded) |
 
 ---
 
@@ -40,8 +40,8 @@
 - **Hysteresis Gap**: $T_{\text{open}} - T_{\text{close}} \in [3.0, 8.0]\text{ dB}$ (typical vocal sweet spot: **`6.0 dB`**; **[NG-7, NG-8]**) with strict invariant $T_{\text{close,eff}} = \min(T_{\text{open}}, T_{\text{close}})$.
 - **Specialist Ballistics Ranges for Vocals**:
   - **Attack**: `1.0 – 3.0 ms` (default **`2.0 ms`**) — fast enough for initial consonants, slow enough to avoid `0 ms` zero-crossing clicks (**[NG-8]**).
-  - **Hold**: `25 – 80 ms` (default **`50 – 60 ms`**) — bridges inter-syllable dips without latching (**[NG-2, NG-7]**).
-  - **Release**: `100 – 250 ms` (default **`120 – 150 ms`**) — smooth natural decay without abrupt word-tail chopping (**[NG-7, NG-8]**).
+  - **Hold**: `25 – 80 ms` (research proposal `50 – 60 ms`; shipped default **`150 ms`**, range `0 – 500 ms`) — bridges inter-syllable dips without latching (**[NG-2, NG-7]**).
+  - **Release**: `100 – 250 ms` (research proposal `120 – 150 ms`; shipped default **`200 ms`**, range `10 – 1000 ms`) — smooth natural decay without abrupt word-tail chopping (**[NG-7, NG-8]**).
 
 ### 2.4 Attenuation Range / Floor (`floor` dB) vs. "Noise Pumping" — **[NG-3, NG-7, NG-8]**
 - **Critical Specialist Finding**: FabFilter Pro-G **[NG-7]**, *Sound On Sound*, and iZotope **[NG-8]** explicitly warn against defaulting vocal gates to `-80 dB` ("Total Silence") in rooms with audible ambient noise (`-45` to `-55 dBFS`). Dropping to `-inf dBFS` between words creates jarring **"noise pumping / gating modulation"** whenever the gate opens and the room floor rushes back in behind speech.
@@ -56,7 +56,7 @@
   - *Verified Solution (`AmbientNoiseFloorTracker`)*:
     1. **Startup Ramp Guard (`STARTUP_PRIME_MS = 30.0 ms`)**: Ignore initial IIR/RMS zero-state ramp-up blocks (`mean <= -95 dBFS` during the first `30 ms`) so cold-start filter zeros never seed the floor falsely low.
     2. **Fast Downward Relaxation**: Whenever non-silent block mean drops below $\hat{F}_{\text{amb}}$, pull $\hat{F}_{\text{amb}}$ down smoothly (`tau_dn = 120 ms`).
-    3. **Stationarity-Gated Upward Updates**: Push `sub_mean` into the `12 × 200 ms` circular ring and raise $\hat{F}_{\text{amb}}$ toward the stationary median **only** when the 200 ms window has low dynamic spread (`sub_max - sub_min < 9.0 dB`, `STATIONARY_SPREAD_MAX_DB`) **and** sits at plausible ambient noise levels (`sub_mean <= -30.0 dBFS`, `STATIONARY_CEILING_DBFS`). Result on `real_vocal_raw_48k.wav`: `amb_floor = -50.4 dBFS`, zero drift during 7 s of speech (`r = 0.99996`).
+    3. **Stationarity-Gated Upward Updates**: Push `sub_mean` into the `12 × 200 ms` circular ring and raise $\hat{F}_{\text{amb}}$ toward the stationary median **only** when the 200 ms window has low dynamic spread (`sub_max - sub_min < 9.0 dB`, `STATIONARY_SPREAD_MAX_DB`) **and** sits at plausible ambient noise levels (`sub_mean <= -30.0 dBFS`, `STATIONARY_CEILING_DBFS`). Result on `real_vocal_raw_48k.wav`: `amb_floor = -50.4 dBFS`, zero drift during 7 s of speech (`r = 0.99996`). That recording was removed from the repository on 2026-12-21, so this result cannot be reproduced as measured.
 - **Anti-Latch Effective Threshold Guard (`autoFloorMargin`)**:
   $$T_{\text{open,eff}} = \max\!\left(T_{\text{open}}, \; \hat{F}_{\text{amb}} + 6.5\text{ dB}\right)$$
   $$T_{\text{close,eff}} = \min\!\left(T_{\text{open,eff}} - 3.0\text{ dB}, \; \max\!\left(T_{\text{close}}, \; \hat{F}_{\text{amb}} + 2.5\text{ dB}\right)\right)$$
@@ -66,9 +66,11 @@
 
 ## 3. Specialist-Recommended Default Settings Matrix
 
+The factory row is what `GateConstants` and `DefaultSettingsFactory` ship; the default chain also sets `20 ms` of look-ahead (addendum below). This dossier first proposed `-42 / -48 dB`, `60 ms` hold, `140 ms` release and a `-18 dB` floor; the shipped values came in with the M11.1 idle-room fix, and no measurement is recorded for choosing them. The five named presets are those of `GatePresetCatalog`.
+
 | Scenario / Preset | `thresh` (Open) | `closeThresh` (Close) | `attack` | `hold` | `release` | `floor` (Range) | `sidechainHpfHz` | `sidechainLpfHz` | `rmsWindowMs` | `autoFloorMargin` |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| **Factory Default (Untreated Desk)** | `-42.0 dB` | `-48.0 dB` | `2.0 ms` | `60 ms` | `140 ms` | `-18.0 dB` *(or `-40 dB`)* | `250 Hz` | `4500 Hz` | `15.0 ms` | `True` |
+| **Factory Default (as shipped)** | `-48.0 dB` | `-54.0 dB` | `2.0 ms` | `150 ms` | `200 ms` | `-40.0 dB` | `250 Hz` | `4500 Hz` | `15.0 ms` | `True` |
 | **`close_quiet` (Close Mic · Studio)** | `-42.0 dB` | `-48.0 dB` | `2.0 ms` | `60 ms` | `140 ms` | `-18.0 dB` | `120 Hz` | `6000 Hz` | `15.0 ms` | `True` |
 | **`close_noisy` (Keyboard & PC Fans)** | `-36.0 dB` | `-44.0 dB` | `1.5 ms` | `40 ms` | `110 ms` | `-40.0 dB` | `280 Hz` | `4500 Hz` | `15.0 ms` | `True` |
 | **`close_construction` (Heavy Noise)** | `-32.0 dB` | `-40.0 dB` | `1.5 ms` | `35 ms` | `90 ms` | `-80.0 dB` | `300 Hz` | `4200 Hz` | `15.0 ms` | `True` |
@@ -79,9 +81,9 @@
 
 ## 4. Direct Mapping to Simply Voice Classes (`src/dsp_nodes/gate/noise_gate_node/noise_gate_node.py`)
 
-- `GateSidechainFilter`: Implements **[NG-2, NG-6, NG-7]** 4th-order Butterworth HPF (`250 Hz`) + 2nd-order Butterworth LPF (`4500 Hz`) via `BiquadSosCascade` (`3` SOS sections) strictly on `_sc_buf`.
+- `GateSidechainFilter`: Implements **[NG-2, NG-6, NG-7]** 4th-order Butterworth HPF (`250 Hz`) + 2nd-order Butterworth LPF (`4500 Hz`) via `BiquadSosCascade` (`3` SOS sections) strictly on the sidechain scratch buffer.
 - `GateLevelDetector`: Implements **[NG-1, NG-3]** `15.0 ms` causal IIR RMS via `scipy.signal.lfilter` (`float64` `zi`).
-- `AmbientNoiseFloorTracker`: Implements **[NG-4, NG-5]** stationarity-gated sub-window Minimum Statistics (`12 × 200 ms = 2.4 s`, spread `< 9.0 dB`, `<= -30 dBFS`) + startup ramp guard + anti-latch margin guard + 1.5 s P95 room calibration.
+- `AmbientNoiseFloorTracker` and `RoomNoiseCalibrator`: Implement **[NG-4, NG-5]** stationarity-gated sub-window Minimum Statistics (`12 × 200 ms = 2.4 s`, spread `< 9.0 dB`, `<= -30 dBFS`) + startup ramp guard + anti-latch margin guard + 1.5 s P95 room calibration.
 - `NoiseGateStateMachine` & `NoiseGateNode`: Implement **[NG-1, NG-2, NG-7, NG-8]** 5-state hysteresis FSM and specialist Muting Styles (`-18 / -40 / -80 dB`).
 
 ---

@@ -3,7 +3,7 @@
 > **Status**: As-built (documentation of existing code; no approval gate). Generated from the code at commit 6f78316 (branch docs/phase1-3-gap-closure) on 2026-12-09 and cross-checked with the legacy deck [`docs/plans/_legacy/m09_io_and_aec_plan.html`](./_legacy/m09_io_and_aec_plan.html) (left unedited) and git history (f0c154b, c4ca952, bc3fea7). Deck data: `docs/deck_data/plans/m09.json` (Plan tab `#/milestone?m=m09&tab=plan`).
 
 ## 0. Recap
-I/O conditioning nodes (DC blocker, smoothed trim/gain, outputCap), pure-ctypes WASAPI loopback reference, dual-filter PBFDAF AEC with GCC-PHAT delay lock, double-talk detection, shared-STFT Wiener dereverb and howl/RES guards, plus the --test-env implemented-only environment (Task 9-000). KD-001 (open-speaker residual echo) remains In Progress.
+I/O conditioning nodes (DC blocker, smoothed trim/gain, outputCap), pure-ctypes WASAPI loopback reference, dual-filter PBFDAF AEC with GCC-PHAT delay lock, double-talk detection, shared-STFT Wiener dereverb and howl/RES guards, plus the --test-env implemented-only environment (Task 9-000). KD-001 (open-speaker residual echo) is resolved since 2026-12-12 (M11.2); only the live 0 / +10 dB speaker check is left ([`BACKLOG.md`](../../BACKLOG.md)).
 
 Tasks covered: `9-000..9-003`.
 
@@ -38,20 +38,35 @@ classDiagram
   class ClosedLoopHowlSuppressor
   class DcBlockerFilter
   class ParameterSmoother
+  class GainStage
+  class CeilingCap
+  class SmoothedLevelTarget
+  class WasapiLoopbackStreamFactory
   class LoopbackReferenceService
   class WasapiLoopbackStream
   class DefaultPipelineCatalog
   class RuntimeEnvironmentPolicy
+  class AudioEngineService
+  class AudioPipelineService
+  class IReferenceAwareNode
   EchoCancellationNode *-- PbfdafEchoCanceller
   EchoCancellationNode *-- DoubleTalkDetector
   EchoCancellationNode *-- BulkDelayEstimator
   EchoCancellationNode *-- SpectralPostFilterService
-  EchoCancellationNode *-- ClosedLoopHowlSuppressor
+  SpectralPostFilterService *-- ClosedLoopHowlSuppressor
   MicInputNode *-- DcBlockerFilter
-  MicInputNode *-- ParameterSmoother
-  VirtualOutputNode *-- ParameterSmoother
-  LoopbackReferenceService ..> WasapiLoopbackStream
-  EchoCancellationNode ..> LoopbackReferenceService
+  MicInputNode *-- GainStage
+  VirtualOutputNode *-- GainStage
+  VirtualOutputNode *-- CeilingCap
+  GainStage *-- SmoothedLevelTarget
+  CeilingCap *-- SmoothedLevelTarget
+  SmoothedLevelTarget *-- ParameterSmoother
+  LoopbackReferenceService ..> WasapiLoopbackStreamFactory
+  WasapiLoopbackStreamFactory ..> WasapiLoopbackStream
+  AudioEngineService ..> LoopbackReferenceService
+  AudioEngineService ..> AudioPipelineService
+  AudioPipelineService ..> IReferenceAwareNode
+  IReferenceAwareNode <|.. EchoCancellationNode
   DefaultPipelineCatalog ..> RuntimeEnvironmentPolicy
 ```
 
@@ -210,11 +225,15 @@ Enforces implemented-only usability rules across graph, API, audition, and UI.
 ```mermaid
 sequenceDiagram
   participant LoopbackReferenceService
+  participant AudioEngineService
+  participant AudioPipelineService
   participant EchoCancellationNode
   participant BulkDelayEstimator
   participant PbfdafEchoCanceller
   participant SpectralPostFilterService
-  LoopbackReferenceService->>EchoCancellationNode: reference block
+  AudioEngineService->>LoopbackReferenceService: m_read_aligned_block
+  AudioEngineService->>AudioPipelineService: m_process_block(raw, far_end_reference)
+  AudioPipelineService->>EchoCancellationNode: m_set_reference_buffer (Pipeline_Inject_Reference)
   EchoCancellationNode->>BulkDelayEstimator: estimate delay
   EchoCancellationNode->>PbfdafEchoCanceller: filter block
   EchoCancellationNode->>SpectralPostFilterService: residual suppression + dereverb
@@ -242,8 +261,8 @@ sequenceDiagram
 ## 7. Decisions & Deviations from the Legacy Deck
 - **D1**: DC blocker 5 Hz and 5 ms gain smoothing are project defaults (research: mic_input_virtual_output_conditioning.md).
 - **D2**: AEC: block 128, FFT 256, tail 128 ms, step 0.45, DTD 0.55, RES depth 18 dB (AecConstants).
-- **D3**: Default chain order is the user's decision (entries 20261208-002/003): input > gate > aec > hpf > speech_gate > limiter > comp > output; not re-litigated.
-- **D4**: Open: KD-001 0 dB live speaker check; TC13 verified with KD-001 notes.
+- **D3**: Default chain order is the user's decision (entries 20261208-002/003): input > gate > aec > hpf > speech_gate > limiter > comp > output; not re-litigated. That is the chain of that date; today `DefaultSettingsFactory.DEFAULT_EDGE_CHAIN` also has `denoise` and `eq`: input > gate > aec > hpf > speech_gate > denoise > eq > limiter > comp > output.
+- **D4**: KD-001 is resolved (2026-12-12); the live 0 / +10 dB speaker check is in `BACKLOG.md`. TC13 verified with KD-001 notes.
 
 ## 8. Research & References
 - [SP-1] Speex manual (MDF echo canceller): <https://www.speex.org/docs/manual/speex-manual/node7.html>

@@ -1,6 +1,6 @@
 # DSP Research Dossier: Telemetry Streaming (SSE) & Level Metering — Milestones 04 / 07
 
-> **Target Simply Voice classes (planned, M04)**: `TelemetryStreamService`, `SseClientRegistry`, `SseClientChannel`, `SsePacketSerializer` in `src/api/`; consumer `frontend/webapp/src/workstation/wsBridge.ts`. Reused by the M13 VAD hook (13-003).
+> **Simply Voice classes (built, M04)**: `TelemetryStreamService`, `SseClientRegistry`, `SseClientChannel`, `SsePacketSerializer` in `src/api/`; consumer `frontend/webapp/src/workstation/telemetryStreamClient.ts` (used by `telemetryFeed.ts`). The SSE layer is reused by the M13 VAD hook (13-003) and the spectrum stream.
 > **Status**: Streaming half complete (research for plan M04 v2). Metering/timing half (M07) added 2026-12-09 (section 5).
 > Full working dossier and source archive: `agent_memory/artifacts/dossiers/m04_telemetry_streaming/` (local, untracked).
 
@@ -27,8 +27,8 @@ Not obtainable: IEC 60268-10 (PPM) and IEC 60268-18 (digital peak) are paid stan
 1. **SSE over WebSocket** for one-way telemetry: plain HTTP, built-in reconnection (`retry`, `Last-Event-ID`) [TS-1, TS-2]; WebSocket's bidirectionality is unused [TS-4].
 2. **Connection budget**: browsers allow ~6 HTTP/1.1 connections per origin [TS-2]; our stdlib server is HTTP/1.1 [TS-6], so the webapp opens **one** shared EventSource and caps total server clients (8).
 3. **Thread cost**: `ThreadingHTTPServer` dedicates a thread per request [TS-6]; each SSE client holds one thread for its lifetime.
-4. **Rate**: EBU minimum live-meter refresh is 10 Hz for Short-term loudness [TS-7]; stream at 30 Hz, render once per animation frame [TS-9]; the current 160 ms poll (~6 Hz) is below the EBU minimum and is why meters look sluggish.
-5. **Backpressure**: telemetry is latest-wins: bounded per-client queue (30), drop-oldest, never block the producer, disconnect a client whose queue stays full 5 s.
+4. **Rate**: EBU minimum live-meter refresh is 10 Hz for Short-term loudness [TS-7]; stream at 30 Hz, render once per animation frame [TS-9]; the 160 ms poll used before M04 (~6 Hz) is below the EBU minimum and is why meters looked sluggish. It remains only as the fallback.
+5. **Backpressure**: telemetry is latest-wins: bounded per-client queue (2), drop-oldest, never block the producer; a client whose socket write stalls for 5 s is disconnected.
 6. **Hidden tabs**: drop packets while hidden, resync on `visibilitychange` [TS-9].
 7. **Server must flush** after every event and send `Cache-Control: no-cache`; keep-alive comment every 15 s [TS-1, TS-3].
 
@@ -37,15 +37,15 @@ Not obtainable: IEC 60268-10 (PPM) and IEC 60268-18 (digital peak) are paid stan
 | Parameter | Value | Source |
 | :--- | :--- | :--- |
 | Stream rate | 30 Hz | [TS-7, TS-9] |
-| Per-client queue | 30 packets, drop-oldest | design |
+| Per-client queue | 2 packets, drop-oldest (`SseStreamConstants.CHANNEL_CAPACITY`; the 30 is the VAD hook's) | design |
 | Max clients | 8 | [TS-2, TS-6] |
 | `retry` | 1000 ms | [TS-1] |
 | Keep-alive comment | 15 s | [TS-1] |
-| Slow-client disconnect | 5 s | design |
-| Poll fallback | 160 ms (existing) | existing code |
+| Slow-client disconnect | 5 s socket write timeout | design |
+| Poll fallback | 160 ms (`TELEMETRY_POLL_MS`), only when the stream is refused or keeps failing; retried after 10 s | existing code |
 
 ## 4. Mapping to Code
-Existing: `src/visualizer/telemetry_constants` (`EMIT_INTERVAL_MS = 16.6`, `QUEUE_MAX_PACKETS = 32`), `TelemetryCollectorService`, `TelemetrySpscQueue.m_pop_latest()`, `src/api/http_control_server_service` (`ThreadingHTTPServer`), PCM streaming branch `__m_stream_browser_monitor_pcm`. Planned: see `docs/plans/m04_telemetry_stream_plan.md` (written in the new-plans block).
+Built: `TelemetryStreamService` (30 Hz publisher thread) reads the newest packet of `TelemetryCollectorService` (`src/visualizer/telemetry_constants`: `EMIT_INTERVAL_MS = 16.6`, `QUEUE_MAX_PACKETS = 32`) and fans it out through `SseClientRegistry`; route `GET /api/telemetry/stream`, served by `SimplyVoiceHttpRequestHandler` behind `HttpControlServerService`; webapp client `TelemetryStreamClient`. Plan: `docs/plans/m04_telemetry_stream_plan.md`.
 
 ## 5. M07 — dBFS Metering & Node Timing (added 2026-12-09)
 

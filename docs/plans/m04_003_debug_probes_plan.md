@@ -316,7 +316,7 @@ Maps component names (node ids, 'dsp_graph', 'scratch') to small int slots for r
 - `m_get_name(slot: int) -> str`: '?' for unknown slots.
 
 ### `DspLog` (new, dsp_core)
-Static logging facade for every DSP library (dsp_core, dsp_math, dsp_output_controls, dsp_nodes, dsp_graph, dsp_cli). Lane B: s_Debug..s_Critical forward to the installed IDspLogSink (no sink -> no-op, so libraries stay silent when used standalone). When called on the thread marked real-time (e.g. a parameter command applied between blocks), the entry is not forwarded there: the message object is parked in DspObjectRing as a DEFERRED_MESSAGE event and forwarded by the drain thread, without a stack. Lane C: s_RtEvent / s_RtException write into preallocated rings and never lock, format or create arrays.
+Static logging facade for every DSP library (dsp_core, dsp_math, dsp_output_controls, dsp_nodes, dsp_graph, dsp_cli). Lane B: s_Debug..s_Critical forward to the installed IDspLogSink (no sink -> no-op, so libraries stay silent when used standalone). When called on the thread marked real-time (e.g. a parameter command applied between blocks), the entry is not forwarded there: the message is kept in a bounded `DspDeferredLogQueue` and forwarded later, without a stack (V3). Lane C: s_RtEvent / s_RtException write into preallocated rings and never lock, format or create arrays.
 
 - __c_sink: IDspLogSink | None = None
 - __c_rt_thread_ident: int = 0
@@ -386,7 +386,7 @@ Daemon thread (every 250 ms, always on, also without flags) diffing IEngineStatu
 - `m_poll_once() -> int`: One diff pass; returns events logged (unit-testable without the thread).
 
 ### `TelemetryTraceRecorder` (new, diagnostics)
-Daemon thread at 10 Hz reading ITelemetryPacketSource.m_pop_latest, skipping unchanged timestamp_ns, appending {t, mono_ns, data} lines to telemetry/run-<ts>.jsonl (stops writing at TRACE_MAX_BYTES and logs a PROBE warning) and keeping the last 300 packets in a deque for capture manifests.
+Daemon thread at 10 Hz reading ITelemetryPacketSource.m_pop_latest, skipping unchanged timestamp_ns, appending {t, mono_ns, data} lines to telemetry/run-<ts>.jsonl (stops writing at TRACE_MAX_BYTES and logs a PROBE warning) and keeping the last TRACE_RECENT_CAPACITY (3100) packets in a deque for capture manifests.
 
 - `m_start() -> bool`: 
 - `m_stop() -> bool`: 
@@ -401,23 +401,25 @@ Audio-thread sink for post-node blocks. Implementations must not allocate, lock 
 - `m_offer(tap_id: str, block: np.ndarray) -> bool`: Copy into preallocated storage if tap_id is armed.
 
 ### `AudioPipelineService` (edit, dsp_graph)
-Holds an optional tap sink and passes it to Pipeline_Evaluate_Chain for the master chain only (never shadow/audition chains); offers raw_input as tap 'raw' first. Pipeline_Evaluate_Chain (utils.py) gains tap: IAudioTapSink | None = None and calls tap.m_offer(node.m_get_node_id(), signal) after each node when armed. m_process_block also calls DspLog.s_MarkRealtimeThread() first.
+Holds an `AudioTapFanOut` of tap sinks and passes it to Pipeline_Evaluate_Chain for the master chain only (never shadow/audition chains) while a sink is armed; offers raw_input as tap 'raw' first. Pipeline_Evaluate_Chain (utils.py) gains tap: IAudioTapSink | None = None and calls tap.m_offer(node.m_get_node_id(), signal) after each node when armed. m_process_block also calls DspLog.s_MarkRealtimeThread() first.
 
-- __m_tap_sink: IAudioTapSink | None = None
-- `m_set_tap_sink(sink: IAudioTapSink | None) -> bool`: Set once at boot by DiagnosticsBootstrapper.
+- __m_taps: AudioTapFanOut
+- `m_add_tap_sink(sink: IAudioTapSink) -> bool`: Added at boot by DiagnosticsBootstrapper (and by SpectrumBootstrapper for M15).
+- `m_remove_tap_sink(sink: IAudioTapSink) -> bool`: Stop offering audio to this sink.
 
 ### `DspEventCode` (new, dsp_core)
-IntEnum of real-time event codes, append-only. Wired by this task: NODE_EXCEPTION, NODE_TRIPPED, SCRATCH_REALLOCATED, DEFERRED_MESSAGE. Nodes add codes when they adopt lane C (examples for later tasks: LIMITER_CEILING_HIT, AEC_DIVERGENCE_RESET, VAD_RESULT_LATE).
+IntEnum of real-time event codes, append-only. Wired: NODE_EXCEPTION, NODE_TRIPPED, SCRATCH_REALLOCATED and the gate edge events. Nodes add codes when they adopt lane C (examples for later tasks: LIMITER_CEILING_HIT, AEC_DIVERGENCE_RESET, VAD_RESULT_LATE).
 
-- NODE_EXCEPTION = 1, NODE_TRIPPED = 2, SCRATCH_REALLOCATED = 3, DEFERRED_MESSAGE = 4
+- NODE_EXCEPTION = 1, NODE_TRIPPED = 2, SCRATCH_REALLOCATED = 3, GATE_OPENED = 4, GATE_CLOSED = 5, SPEECH_GATE_OPENED = 6, SPEECH_GATE_CLOSED = 7
 
 ### `DspEventCatalog` (new, dsp_core)
 Pure data next to the codes: code -> (DspLogSeverity, message template using a and b). Shared by the host drain and the CLI so both render events identically; a test requires an entry for every code.
 
 - NODE_EXCEPTION: (ERROR, 'exception in m_process (failure #{a:.0f})')
 - NODE_TRIPPED: (ERROR, 'circuit breaker tripped after {a:.0f} consecutive failures, node bypassed')
-- SCRATCH_REALLOCATED: (WARNING, 'scratch buffer grew {a:.0f} -> {b:.0f} samples on the audio thread')
-- DEFERRED_MESSAGE: (by entry, message parked from the real-time thread)
+- SCRATCH_REALLOCATED: (INFO, 'scratch buffer grew {a:.0f} -> {b:.0f} samples on the audio thread')
+- GATE_OPENED, GATE_CLOSED: (INFO, input level and open threshold)
+- SPEECH_GATE_OPENED, SPEECH_GATE_CLOSED: (INFO, speech probability and input level)
 - `s_Get(code: DspEventCode) -> tuple[DspLogSeverity, str]`: Unknown codes -> (WARNING, 'unknown DSP event {code}').
 
 ### `DspEventRing` (new, dsp_core)
@@ -513,7 +515,7 @@ Single-flight on-request capture implementing IAudioTapSink. The control thread 
 - buffers: dict[str, np.ndarray]
 - positions: dict[str, int]
 - active: DebugSampleManifest | None
-- `m_request_capture(taps: Sequence[str], seconds: float, label: str, known_taps: frozenset[str], sample_rate: int, context: dict[str, object]) -> ServiceResult[DebugSampleManifest]`: Validate (known tap ids incl. 'raw', 1-30 s, <= 8 taps, none active -> else WARNING/ERROR), allocate, arm.
+- `m_request_capture(taps: Sequence[str], seconds: float, label: str, known_taps: frozenset[str], sample_rate: int, context: dict[str, object]) -> ServiceResult[DebugSampleManifest]`: Validate (known tap ids incl. 'raw', 1-300 s (`CAPTURE_MIN_SECONDS` to `CAPTURE_MAX_SECONDS`), <= 8 taps, none active -> else WARNING/ERROR), allocate, arm.
 - `m_is_armed() -> bool`: IAudioTapSink.
 - `m_offer(tap_id: str, block: np.ndarray) -> bool`: IAudioTapSink; slice copy only.
 - `m_get_capture(capture_id: str) -> ServiceResult[DebugSampleManifest]`: Active or on-disk manifest.
@@ -548,7 +550,7 @@ Adds long-only flags --dev (store_true; 'log every severity'), --telemetry (stor
 
 
 ### `DiagnosticsBootstrapper` (new, app)
-Builds and owns the probes from AppLaunchOptions so the launcher gains ~20 lines: RuntimeLog.s_Configure(dev_mode, logs_dir) + s_Start (always), EngineStatusProbe (always), and with --telemetry the trace recorder, capture service (set as the pipeline's tap sink) and a multi-line stderr banner with TELEMETRY_RISK_NOTICE plus RuntimeLog.s_Warning; DebugController routes when any flag is set; boot facts (version, python, platform, flags, devices, http host/port) logged with s_Info. Installs RuntimeLogDspSink via DspLog.s_InstallSink and wires DspEventDrain into EngineStatusProbe (always on, like the log).
+Builds and owns the probes from AppLaunchOptions so the launcher gains ~20 lines: RuntimeLog.s_Configure(dev_mode, logs_dir) + s_Start (always), EngineStatusProbe (always), and with --telemetry the trace recorder, capture service (added as a tap sink of the pipeline) and a multi-line stderr banner with TELEMETRY_RISK_NOTICE plus RuntimeLog.s_Warning; DebugController routes when any flag is set; boot facts (version, python, platform, flags, devices, http host/port) logged with s_Info. Installs RuntimeLogDspSink via DspLog.s_InstallSink and wires DspEventDrain into EngineStatusProbe (always on, like the log).
 
 - `m_build(options: AppLaunchOptions, telemetry: ITelemetryPacketSource, engine: IEngineStatusView, pipeline: AudioPipelineService) -> ServiceResult[DiagnosticsOptions]`: Create objects; nothing on disk when no flag.
 - `m_register_routes(router: ApiRouter, state_store: PipelineStateStoreService, guard: HostOriginGuard) -> bool`: 
@@ -661,7 +663,7 @@ sequenceDiagram
 | D5 | Telemetry trace + DebugController routes + capture/trace wiring + risk notice | diagnostics + api + app | `src/diagnostics/telemetry_trace_recorder/telemetry_trace_recorder.py`, `src/api/debug_controller/debug_controller.py`, `src/app/diagnostics_bootstrapper/diagnostics_bootstrapper.py`, `docker-compose.yml` | T-4003-14, T-4003-15, T-4003-16, T-4003-25 | `full gate; restart main.py with --dev --telemetry added only if the user runs it that way` |
 | D6 | Docs sync with M04 S6 (CONTRIBUTING 'Debugging with probes', AGENTS.md agent workflow line, TC24) | docs | `CONTRIBUTING.md`, `AGENTS.md`, `ARCHITECTURE.md`, `MANUAL_TESTING_PLAN.md`, `POC_DEVELOPMENT_PLAN.md`, `CHANGELOG.md`, `README.md` | T-4003-18 | `py tools/docs_extractor/__init__.py --verify` |
 
-## 8. TDD Test Contract (pending; each step writes its tests before its code)
+## 8. TDD Test Contract (all written)
 | Id | File | Test | Verifies | Threshold |
 |---|---|---|---|---|
 | T-4003-01 | `tests/test_diagnostics/test_debug_directory_resolver.py` | `test_priority_cli_env_default` | --debug-dir beats the env var beats <repo>/debug_probes; s_EnsureLayout creates logs/telemetry/samples. |  |
@@ -675,7 +677,7 @@ sequenceDiagram
 | T-4003-09 | `tests/test_dsp_graph/test_pipeline_tap.py` | `test_tap_does_not_change_output_and_none_is_default` | Master output with an armed tap equals output without; tap None by default (golden vectors unchanged); shadow chains never offer. | bit-exact |
 | T-4003-10 | `tests/test_diagnostics/test_debug_sample_capture_service.py` | `test_offer_allocates_nothing` | tracemalloc over 1000 m_offer calls of 256-frame blocks shows no growth attributable to the service. | 0 B |
 | T-4003-11 | `tests/test_diagnostics/test_debug_sample_capture_service.py` | `test_capture_is_bit_exact_float32` | Known blocks offered for 'raw' and 'gate' -> WAVs read back with scipy.io.wavfile equal the input exactly; manifest DONE with frames. | bit-exact |
-| T-4003-12 | `tests/test_diagnostics/test_debug_sample_capture_service.py` | `test_validation_single_flight_and_timeout` | Unknown tap, 0.5 s, 31 s, 9 taps rejected; 2nd request while armed rejected; no offers -> FAILED after seconds + margin (patched short). |  |
+| T-4003-12 | `tests/test_diagnostics/test_debug_sample_capture_service.py` | `test_validation_single_flight_and_timeout` | Unknown tap, 0.5 s, `CAPTURE_MAX_SECONDS` + 1, 9 taps rejected; 2nd request while armed rejected; no offers -> FAILED after seconds + margin (patched short). |  |
 | T-4003-13 | `tests/test_diagnostics/test_debug_retention_policy.py` | `test_deletes_oldest_first_and_keeps_active` | Over the cap: oldest directories removed until under it; keep_id survives. |  |
 | T-4003-14 | `tests/test_diagnostics/test_telemetry_trace_recorder.py` | `test_10hz_dedupe_and_recent_buffer` | Fake source + clock: duplicate timestamp_ns skipped, lines valid JSON, m_get_recent_packets honours the mark, stops at TRACE_MAX_BYTES. |  |
 | T-4003-15 | `tests/test_api/test_debug_controller_api.py` | `test_routes_gated_by_flag_and_host` | --dev only: status/tail/mark 200, samples 404; --telemetry only: samples 200, tail 404; foreign Host -> 403. |  |
@@ -766,7 +768,7 @@ Set this plan to `done` and its tests to `written`; regenerate deck bundles; doc
 - **V16**: `DspEventDrain` empties up to 16 x 1024 events per call, limits floods by event timestamps and gives the summary the event's severity.
 - **V17**: Shutdown order: probes stop, `RuntimeLog.s_Shutdown()` (final push drains DSP events through the pre-flush hook and sink), then hook and sink are removed.
 - **V18**: The `--telemetry` risk notice is logged as DEBUG (always kept) instead of WARNING (which needs `--dev`).
-- **V19**: A capture request while one is active returns INVALID_PARAMETER (HTTP 400); the status mapper has no 409.
+- **V19**: A capture request while one is active returns INVALID_PARAMETER (HTTP 400); the status mapper had no 409 then; it now answers 409 for `StatusCode.CONFLICT`, and this case still returns 400.
 - **V20**: `DebugController` receives `known_taps`, `sample_rate` and `context` as callables, lists capture summaries, and returns the full manifest by id; the Host guard for `/api/debug/*` runs in the handler dispatch.
 - **V21**: Debug routes exist only for active flags: status for either flag, log tail and mark with `--dev`, samples with `--telemetry`.
 - **V22**: Known limitation: the final log push on a real SIGINT/SIGTERM is covered by unit tests and the launcher's `finally`, but was not exercised against a live process by the agent.

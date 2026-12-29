@@ -14,7 +14,7 @@
 | **[AEC-3]** | J.-M. Valin (2007) | *On Adjusting the Learning Rate in Frequency Domain Echo Cancellation With Double-Talk* (SpeexDSP MDF), **IEEE Trans. Audio, Speech, and Language Processing**, vol. 15, no. 3, pp. 1030–1034 | [doi.org/10.1109/TASL.2006.885935](https://doi.org/10.1109/TASL.2006.885935) |
 | **[AEC-4]** | C. H. Knapp, G. C. Carter (1976) | *The Generalized Correlation Method for Estimation of Time Delay* (GCC-PHAT), **IEEE Trans. ASSP**, vol. 24, no. 4, pp. 320–327 | [doi.org/10.1109/TASSP.1976.1162830](https://doi.org/10.1109/TASSP.1976.1162830) |
 | **[AEC-5]** | J. Benesty, D. R. Morgan, J. H. Cho (2000) | *A New Class of Doubletalk Detectors Based on Cross-Correlation*, **IEEE Trans. Speech and Audio Processing**, vol. 8, no. 2, pp. 168–172 | [doi.org/10.1109/89.824701](https://doi.org/10.1109/89.824701) |
-| **[AEC-6]** | K. Lebart, J.-M. Boucher, P. N. Denbigh (2001) | *A New Method Based on Spectral Subtraction for Speech Dereverberation*, **Acta Acustica united with Acustica**, vol. 87, no. 3, pp. 359–366 | Polack Statistical Late-Reverb Model |
+| **[AEC-6]** | K. Lebart, J.-M. Boucher, P. N. Denbigh (2001) | *A New Method Based on Spectral Subtraction for Speech Dereverberation*, **Acta Acustica united with Acustica**, vol. 87, no. 3, pp. 359–366 | Polack Statistical Late-Reverb Model · no public link recorded |
 | **[AEC-7]** | E. A. P. Habets, S. Gannot, I. Cohen (2009) | *Late Reverberant Spectral Variance Estimation Based on a Statistical Model*, **IEEE Signal Processing Letters**, vol. 16, no. 9, pp. 770–773 | [doi.org/10.1109/LSP.2009.2024791](https://doi.org/10.1109/LSP.2009.2024791) |
 | **[AEC-8]** | T. Nakatani, T. Yoshioka, K. Kinoshita, M. Miyoshi, B.-H. Juang (2010) | *Speech Dereverberation Based on Variance-Normalized Delayed Linear Prediction* (WPE), **IEEE Trans. ASLP**, vol. 18, no. 7, pp. 1717–1731 | [doi.org/10.1109/TASL.2010.2052251](https://doi.org/10.1109/TASL.2010.2052251) |
 | **[AEC-9]** | T. van Waterschoot, M. Moonen (2011) | *Fifty Years of Acoustic Feedback Control: State of the Art and Future Challenges*, **Proceedings of the IEEE**, vol. 99, no. 2, pp. 288–327 | [doi.org/10.1109/JPROC.2010.2090998](https://doi.org/10.1109/JPROC.2010.2090998) |
@@ -22,7 +22,7 @@
 | **[AEC-11]** | ITU-T Recommendations | *ITU-T Rec. P.340* (Hands-Free Acoustic Echo Control) & *ITU-T Rec. G.168* (Digital Network Echo Cancellers — ERLE, convergence, double-talk test criteria) | [itu.int/rec/T-REC-P.340](https://www.itu.int/rec/T-REC-P.340) · [itu.int/rec/T-REC-G.168](https://www.itu.int/rec/T-REC-G.168) |
 | **[AEC-12]** | M. R. Schroeder (1964) | *Improvement of Acoustic-Feedback Stability by Frequency Shifting*, **Journal of the Acoustical Society of America (JASA)**, vol. 36, no. 9, pp. 1718–1724 | [doi.org/10.1121/1.1919270](https://doi.org/10.1121/1.1919270) |
 | **[AEC-13]** | A. Spriet, I. Proudler, M. Moonen, J. Wouters (2005 / 2010) | *Adaptive Feedback Cancellation in Hearing Aids with Linear Prediction of the Desired Signal* (**IEEE Trans. Signal Processing**, vol. 53, no. 10, pp. 3749–3763) & *Feedback Control in Hearing Aids* (**JASA**, vol. 128, no. 3, 2010) | [doi.org/10.1109/TSP.2005.855108](https://doi.org/10.1109/TSP.2005.855108) · [doi.org/10.1121/1.3458850](https://doi.org/10.1121/1.3458850) |
-| **[AEC-14]** | G. Rombouts, T. van Waterschoot, K. Struyve, M. Moonen (2007 / 2009) | *Acoustic Feedback Suppression for Long Acoustic Paths Using a Nonstationary Source Model* (PEM-AFROW, **JAES**, vol. 55, no. 11, pp. 955–966) & T. van Waterschoot, M. Moonen, **Signal Processing**, vol. 89, no. 11, pp. 2185–2201 | [doi.org/10.1016/j.sigpro.2009.04.036](https://doi.org/10.1016/j.sigpro.2009.04.036) |
+| **[AEC-14]** | G. Rombouts, T. van Waterschoot, K. Struyve, M. Moonen (2007 / 2009) | *Acoustic Feedback Suppression for Long Acoustic Paths Using a Nonstationary Source Model* (PEM-AFROW, **JAES**, vol. 55, no. 11, pp. 955–966) & T. van Waterschoot, M. Moonen, **Signal Processing**, vol. 89, no. 11, pp. 2185–2201 | [doi.org/10.1016/j.sigpro.2009.04.036](https://doi.org/10.1016/j.sigpro.2009.04.036) (second paper; no public link recorded for the first) |
 | **[AEC-15]** | Google WebRTC APM & Xiph SpeexDSP | *AudioProcessingImpl* (`HPF -> AEC3 -> NS/AGC`) & *SpeexDSP* (`speex_echo_cancellation` prior to `speex_preprocess_run`) Canonical LTI Pipeline Ordering Specifications | [webrtc.googlesource.com/src/.../audio_processing/](https://webrtc.googlesource.com/src/+/refs/heads/main/modules/audio_processing/) · [gitlab.xiph.org/xiph/speexdsp](https://gitlab.xiph.org/xiph/speexdsp) |
 
 ---
@@ -32,9 +32,10 @@
 ### 2.1 Partitioned-Block FDAF (MDF) & Dual-Filter Shadow/Main Architecture — **[AEC-1, AEC-2, AEC-3, AEC-10]**
 - **Low-Latency Partitioning**: Soo & Pang **[AEC-1]** partition a long room impulse response ($32\text{–}256\text{ ms}$) into $P$ short blocks of $M = 128$ samples (`2.67 ms` @ `48 kHz`) using `256`-pt 50% overlap-save FFTs, keeping algorithmic delay low while achieving $O(N \log N)$ complexity.
 - **Dual-Filter Safety**: Ochiai et al. **[AEC-2]** and WebRTC AEC3 **[AEC-10]** run an aggressive **shadow (background)** filter alongside a guarded **foreground (main)** filter. Shadow weights are promoted only when shadow error consistently outperforms foreground error and raw mic energy; if double-talk or acoustic shock corrupts the shadow filter, it resets to foreground weights without ever injecting divergence into the output.
+- **No Steps Between Blocks**: A promoted, shrunk or rescaled filter changes the echo estimate from one block to the next. SpeexDSP **[AEC-15]** blends the old and the new estimate over the block (`mdf.c`: "Apply a smooth transition so as to not introduce blocking artifacts"). `PbfdafEchoCanceller` does so in every hop, for the filter and for the scale of the projection guard.
 - **Leakage & ERLE Health Metric**: WebRTC `EchoCanceller3Config` uses small weight leakage (`leakage_converged ≈ 5e-5` to `1e-4`) to prevent drift and tracks Echo Return Loss Enhancement:
   $$\text{ERLE} = 10 \log_{10}\!\left(\frac{E[y_{\text{mic}}^2]}{E[e_{\text{res}}^2]}\right) \in [0, 45]\text{ dB}$$
-  **Crucial Scope Boundary**: When no speaker audio is playing (`ref_active == False`), linear AEC has zero reference correlation and **must** output `ERLE = 0.0 dB` (`IDLE_NO_REF`). Uncorrelated room noise reduction belongs to Noise Gate (M11) and AI Denoise (M15).
+  **Crucial Scope Boundary**: When no speaker audio is playing (`ref_active == False`), linear AEC has zero reference correlation and **must** output `ERLE = 0.0 dB` (`IDLE_NO_REF`). Uncorrelated room noise reduction belongs to Noise Gate (M11) and AI Denoise (M16).
 
 ### 2.2 Non-Linear Residual Echo Suppression (RES) & Suppression Floor — **[AEC-3, AEC-10, AEC-11]**
 - Linear filters achieve `20–40 dB` ERLE on linear paths, but loudspeaker harmonic distortion, clipping, and late room tails require a Wiener spectral post-filter (`RES`).
@@ -73,7 +74,7 @@
     $$\hat{S}_{\text{echo\_proxy}}[k] = \max\!\left(S_{yy}[k], \; \frac{\text{inst\_sxx}[k]}{P} \cdot 0.5 \, g_{\text{cold}}\right)$$
     $$\hat{R}_{\text{res}}[k] = \eta \, \hat{S}_{\text{echo\_proxy}}[k] + 0.08 \, \frac{S_{xx}[k]}{P}$$
   - Continuous per-bin learning rate (no binary shadow freeze):
-    $$\mu[k] = \min\!\left(\mu_{\text{cap}}, \; \frac{0.85 \, \hat{R}_{\text{res}}[k]}{\max(|E[k]|^2, S_{ee}[k]) + 10^{-6}}\right), \qquad \mu_{\text{cap}} = \min(0.85, \max(0.20, 1.65 \, \mu_{\text{user}}))$$
+    $$\mu[k] = \min\!\left(\mu_{\text{cap}}, \; \frac{0.85 \, \hat{R}_{\text{res}}[k]}{\max(|E[k]|^2, S_{ee}[k]) + 10^{-6}}\right), \qquad \mu_{\text{cap}} = \text{stepSize} \in [0.20, 0.85]$$
   - Including instantaneous $|E[k]|^2$ in the denominator guarantees bounded weight updates $\Delta W_{\text{bg}} \propto \frac{1}{|E[k]|}$ during loud speech bursts while still converging aggressively in inter-harmonic bins where echo dominates (`div_rst = 0`).
   - `DoubleTalkDetector` (with `2aa4654`'s zero-lag `_path_gain_est`) is preserved cleanly for telemetry (`dtd_active`), $g_{\text{cold}}$ seeding, and `ClosedLoopHowlSuppressor` speech gating.
 - **Evaluated Alternatives (Intentionally Deferred for Vocal Transparency)**:
@@ -109,17 +110,22 @@
 | **4. Real Vocal Speech (No Speakers)** | `corr = 0.999` (tail `-47.3 dBFS`) | N/A | **`corr = 0.99996 · tail -101.9 dBFS`** |
 
 - Note: `PbfdafEchoCanceller` retains its upstream-gated silence weight-freeze guard (`e_mic <= ENERGY_ACTIVE_FLOOR`) so users who manually wire `gate -> aec` on the graph canvas remain fully supported.
+- **Shipped order (maintainer's decision, 2026-12-08):** the research result above stands (`aec` before `gate`), but the maintainer chose another default chain: `input -> gate -> aec -> hpf -> speech_gate -> denoise -> eq -> limiter -> comp -> output` (`DefaultSettingsFactory`). The graph is open, so `aec -> gate` can be wired for heavy speaker echo.
 
 ---
 
 ## 3. Specialist-Recommended Default Settings Matrix
 
-| Scenario / Preset | `tailMs` (Partitions @ 48k) | `stepSize` ($\mu$) | `dtdSensitivity` | `resDepthDb` | `gainFloorDb` | `dereverbEnabled` | `roomRt60Ms` | `earlyReflectMs` | Reference Basis |
-| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :--- |
-| **`desk_speakers` (Factory Default)** | `128 ms` (`48`) | `0.45` | `0.55` | `18.0 dB` | `-24.0 dB` | `False` | `450 ms` | `32 ms` | WebRTC AEC3 desktop window **[AEC-10]** |
-| **`headphone_leak` (Near-Field Bleed)** | `64 ms` (`24`) | `0.35` | `0.60` | `12.0 dB` | `-20.0 dB` | `False` | `300 ms` | `24 ms` | Short-tail ITU-T P.340 **[AEC-11]** |
-| **`living_room` (Reverberant Speakers)** | `200 ms` (`75`) | `0.50` | `0.65` | `22.0 dB` | `-24.0 dB` | `True` | `650 ms` | `35 ms` | Conference room tail **[AEC-7, AEC-11]** |
-| **`dereverb_only` (Headphones + Echoey Room)** | N/A (`cancel=False`) | N/A | N/A | `0.0 dB` | `-18.0 dB` | `True` | `500 ms` | `32 ms` | Lebart/Habets LRSV **[AEC-6, AEC-7]** |
+As built (`AecPresetCatalog`, mirrored in the webapp's `nodePresets.ts`). Every preset uses `delayMode = auto`; `tail` is in ms at 48 kHz. The last column is what Basic mode derives from `aecStrength` $s$: `stepSize` $= \max(0.20,\ 0.165 + 0.7425\,s/100)$, `dtdSensitivity` $= 0.45 + 0.30\,s/100$, `resDepthDb` $= 22\,s/100$.
+
+| Scenario / Preset | `cancelSpeakerLoop` | `aecStrength` | `tailMs` (Partitions) | `dereverbEnabled` / `dereverbStrength` | `roomRt60Ms` | Basic: `stepSize` / `dtdSensitivity` / `resDepthDb` | Reference Basis |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :--- |
+| **`desk_speakers` (Factory Default)** | `True` | `75` | `128 ms` (`48`) | `False` / `40` | not set | `0.721875` / `0.675` / `16.5 dB` | WebRTC AEC3 desktop window **[AEC-10]** |
+| **`headphone_leak` (Near-Field Bleed)** | `True` | `55` | `64 ms` (`24`) | `False` / not set | not set | `0.573375` / `0.615` / `12.1 dB` (preset sets `resDepthDb = 12`) | Short-tail ITU-T P.340 **[AEC-11]** |
+| **`living_room` (Reverberant Speakers)** | `True` | `88` | `200 ms` (`75`) | `True` / `65` | `650 ms` | `0.8184` / `0.714` / `19.4 dB` | Conference room tail **[AEC-7, AEC-11]** |
+| **`dereverb_only` (Headphones + Echoey Room)** | `False` | `0` | not set | `True` / `55` | `500 ms` | cancellation off | Lebart/Habets LRSV **[AEC-6, AEC-7]** |
+
+No preset sets `gainFloorDb` or `earlyReflectMs`, and in Advanced mode no preset sets `stepSize` or `dtdSensitivity`: these keep their current value (defaults `-24 dB`, `32 ms`, `0.721875`, `0.675`). The per-preset values this dossier first proposed for them were not built.
 
 ---
 
@@ -127,7 +133,7 @@
 
 - `BulkDelayEstimator`: Implements **[AEC-4]** 32,768-pt GCC-PHAT with asymmetric PSR re-lock hysteresis (`4.5/2` unlocked, `5.5/3` locked), near-field `< 512 spl` zero-delay fast zone, and in-tail coverage protection.
 - `DoubleTalkDetector`: Implements **[AEC-5]** zero-lag gain-adaptive Geigel + normalized echo coherence DTD (`2aa4654` public contract preserved) for telemetry (`dtd_active`), cold-start path-gain seeding, and howl speech gating.
-- `PbfdafEchoCanceller`: Implements **[AEC-1, AEC-2, AEC-3, AEC-10]** dual-filter shadow/foreground MDF with **Valin (2007) continuous per-bin error-normalized learning rate** on `_w_shadow`, upstream-gated silence freeze, and non-amplifying orthogonal projection guard.
+- `PbfdafEchoCanceller`: Implements **[AEC-1, AEC-2, AEC-3, AEC-10]** dual-filter shadow/foreground MDF with **Valin (2007) continuous per-bin error-normalized learning rate** on the shadow weights, upstream-gated silence freeze, and non-amplifying orthogonal projection guard.
 - `StationaryPsdTracker` & `SpectralPostFilterService`: Implement **[AEC-6, AEC-7, AEC-10, NG-5]** Cohen & Berdugo (2002) MCRA stationary floor subtraction (`delta=5.0, gamma=3.0`) + Polack/Habets RT60 late-reverb suppression + **WebRTC AEC3 subband-ERLE subtractive Wiener RES**.
 - `ClosedLoopHowlSuppressor` & `AecOperatingState`: Implement **[AEC-9]** DTD-gated `PNPR + PAPR + IPMP` narrowband feedback suppressor (`> 12 dB`, `>= 6` hops) and 4-state telemetry enum (`IDLE_NO_REF`, `CONVERGING`, `LOCKED`, `DOUBLE_TALK`).
-- Canonical Pipeline Order (`schema.py`, `main.py`, `mockup.js`): Aligns default topology to `input -> aec -> gate -> ... -> output` per **[AEC-15]** alongside `BrowserAudioStreamService` / `MonitorRingProcessor` latency tightening and AEC-preserving Solo Audition Guard (`keepAecOnMonitor`).
+- Canonical Pipeline Order (`DefaultSettingsFactory`): The research recommends `input -> aec -> gate` per **[AEC-15]**; the shipped default is `gate -> aec` (Section 2.7). Planned alongside `BrowserAudioStreamService` / `MonitorRingProcessor` latency tightening and AEC-preserving Solo Audition Guard (`keepAecOnMonitor`).

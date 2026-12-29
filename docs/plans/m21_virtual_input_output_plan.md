@@ -1,6 +1,6 @@
 # M21 Plan v1.3: Stream the Main Output Into an Existing Virtual Input (Task 21-002A)
 
-> **Status: implemented 2026-12-08; verified and corrected 2026-12-09 (v1.3, §12: seven defects fixed, automated gates green, live loopback clean; manual Test Case 20 pending). As-built notes and deviations: §11 and §12.** Plan v1.2, approved 2026-12-08 ("everything else seems fine") with the monitor-to-device addition (§10).** v1.1 applies the answers: D1 confirm-on-click for recording devices, D2 Rust lists all host APIs, D4 stereo/directional moved to Task 21-005, D6 monitor + cable + recording run together. Splits Task 21-002: **21-002A** (this plan) uses a virtual cable the user already has; **21-002B** (bundled VB-Cable silent installer) is deferred.
+> **Status: implemented 2026-12-08; verified and corrected 2026-12-09 (v1.3, §12: seven defects fixed, automated gates green, live loopback clean; manual Test Case 20 pending). As-built notes and deviations: §11 and §12.** Plan v1.2, approved 2026-12-08 ("everything else seems fine") with the monitor-to-device addition (§10).** v1.1 applies the answers: D1 confirm-on-click for recording devices, D4 stereo/directional moved to Task 21-005, D6 monitor + cable + recording run together. Splits Task 21-002: **21-002A** (this plan) uses a virtual cable the user already has; **21-002B** (bundled VB-Cable silent installer) is deferred.
 > **Interactive view**: docs deck `docs/plans/index.html#/milestone?m=m21&tab=plan` (data: `docs/deck_data/plans/m21.json`).
 > **User decisions already taken (2026-12-08)**: no installer; auto-detect VB-Audio cables; **＋ Add a new virtual input…** lets the user flag any other device; the list shows everything with a large notice that a "virtual input" is really a playback device that forwards our stream; virtual inputs are excluded from the AEC loopback reference list (Q1); the default destination is **None** (Q2).
 > **References** (audio I/O, not a new DSP stage; drift correction reuses the researched loopback ASRC):
@@ -19,6 +19,8 @@ The server never sends the processed audio to a device. `VirtualOutputNode`'s `d
 **Terminology used in the UI.** A *virtual input* is the input side of a virtual cable. Windows lists it as a **playback** device (`CABLE Input`). Simply Voice plays into it; the driver forwards the audio to the matching **recording** device (`CABLE Output`), which the other app selects as its microphone.
 
 ## 1. Behaviour After the Fix
+
+> Sections 1 to 10 are the plan before the build: names such as `wsVirtualOutputs.ts`, `m_push_master_block` and `m_get_monitor_output` were not built. §11 and §12 give the built ones.
 
 1. The **Virtual Cable** node popup (`output`) gets a **Destination** dropdown:
    ```
@@ -54,12 +56,11 @@ The server never sends the processed audio to a device. `VirtualOutputNode`'s `d
 | `SettingsJsonKeys` / `SettingsValueDomainConstants` | constants | edit | `user_virtual_outputs` key + import domain (list of text) |
 | `IoNodeConstants.DEFAULT_OUTPUT_DEST` | constant | edit | `'VB-Cable In'` → `''` (None); legacy `'VB-Cable In'` read as `''` |
 | `GraphController` / `SettingsRuntimeHydrator` | class | edit | apply `output.dest` to the sink after a successful node update / hydrate |
-| `OutputDestinationPicker.vue` | SFC | new | `frontend/webapp/src/components/panels/OutputDestinationPicker.vue` |
-| `AddVirtualInputDialog.vue` | SFC | new | `frontend/webapp/src/components/panels/AddVirtualInputDialog.vue` |
+| `RaOutputDestinationPicker.vue` | SFC | new | `frontend/webapp/src/components/panels/RaOutputDestinationPicker.vue` |
+| `RaAddVirtualInputDialog.vue` | SFC | new | `frontend/webapp/src/components/panels/RaAddVirtualInputDialog.vue` |
 | `wsVirtualOutputs.ts` | module | new | `frontend/webapp/src/workstation/wsVirtualOutputs.ts` |
 | `PanelIo.vue`, `wsBridge.ts`, `types/pipeline.ts`, `pipelineDefaults.ts` | edit | webapp wiring, `dest: ''` default |
 | `wsTransport.ts` (`toggleRecord`, `monitorButton`), `WorkstationHeader.vue` | edit | D6: no monitor pause during recording, `MUTED (REC)` state removed, headphones hint |
-| `RUST_MIGRATION_GUIDE.md` | docs | D2: Rust lists devices from all `cpal` hosts (done 2026-12-08) |
 
 ```python
 # src/audio/virtual_cable_constants/virtual_cable_constants.py
@@ -109,7 +110,7 @@ export function addableDevices(): { playback: AudioDeviceItem[]; recording: Audi
 
 ## 3. Sequences
 
-**Pick destination**: `OutputDestinationPicker` → `PUT /api/nodes/output { dest }` (existing node update) → `GraphController.update_node` applies on the DSP worker → on success `HardwareOutputStreamService.m_set_target(dest, rate)` (HTTP thread; opening a device must not run on the DSP worker) → status in `GET /api/state` (`master_output`).
+**Pick destination**: `RaOutputDestinationPicker` → `PUT /api/nodes/output { dest }` (existing node update) → `GraphController.update_node` applies on the DSP worker → on success `HardwareOutputStreamService.m_set_target(dest, rate)` (HTTP thread; opening a device must not run on the DSP worker) → status in `GET /api/state` (`master_output`).
 
 **Per block (DSP worker)**: `Audio_Process_Engine_Block` → `pipeline.m_process_block()` → recorder push (if recording) **and** browser monitor push (if enabled) **and** `master_sink.m_push_master_block(block_out.m_get_master_buffer())` — three independent consumers (D6).
 
@@ -149,7 +150,7 @@ export function addableDevices(): { playback: AudioDeviceItem[]; recording: Audi
 | S3 | `MasterOutputConstants`, `HardwareOutputStreamService` + unit tests (lifecycle, drift, underrun, no-alloc) | `pytest tests/test_audio -q` |
 | S4 | Engine wiring (`utils.py` push, `AudioEngineService` lifecycle, ≤ 500 lines) | `pytest tests/test_audio tests/architecture -q` |
 | S5 | `GlobalSettingsModel` + keys/domains; `IoNodeConstants` default + legacy read; `GraphController` / hydrator apply; `DeviceController` payload + AEC filter + API tests | `pytest tests/test_api tests/test_config -q` |
-| S6 | Webapp: `wsVirtualOutputs.ts`, `OutputDestinationPicker.vue`, `AddVirtualInputDialog.vue`, `PanelIo.vue`, defaults, styles | `check:standards`, `typecheck`, `build` |
+| S6 | Webapp: `wsVirtualOutputs.ts`, `RaOutputDestinationPicker.vue`, `RaAddVirtualInputDialog.vue`, `PanelIo.vue`, defaults, styles | `check:standards`, `typecheck`, `build` |
 | S7 | Docs: POC Task 21-002 split, ARCHITECTURE, GUI spec, MANUAL_TESTING_PLAN Test Case 20, deck data; restart `main.py` | full gate |
 
 ## 8. Tests
@@ -165,7 +166,7 @@ export function addableDevices(): { playback: AudioDeviceItem[]; recording: Audi
 | T-HOS-05 | same | `tracemalloc` shows no allocation in push + callback after warm-up |
 | T-ENG-01 | `tests/test_audio/test_engine_master_output.py` | master buffer (not audition) is pushed every block, including while recording |
 | T-ENG-02 | same | while recording with Monitor on, the browser stream and the recorder both receive every block (D6) |
-| T-API-01 | `tests/test_api/test_virtual_outputs_api.py` | `/api/devices` flags; `virtual_outputs` lists absent user entries; `playback_outputs` excludes virtual |
+| T-API-01 | `tests/test_api/test_output_routing_api.py` | `/api/devices` flags; `virtual_outputs` lists absent user entries; `playback_outputs` excludes virtual |
 | T-API-02 | same | `PUT /api/global user_virtual_outputs` persists, de-dupes, caps at 16; `PUT output.dest` opens the sink; `''` closes it |
 | T-API-03 | same | legacy `dest = 'VB-Cable In'` hydrates as None |
 | T-SMK-01 | `tests/smoke/test_smoke_master_output.py` | engine start → set dest → 1 s of blocks → stop with the mock backend |
@@ -176,7 +177,7 @@ Golden vectors are unaffected (no DSP change).
 ## 9. Decisions (answered 2026-12-08)
 
 - **D1** Recording devices are shown in the Add dialog. Clicking one explains why it cannot work and asks the user to confirm they know what they are doing; if confirmed it is flagged and the stream reports `error`.
-- **D2** The POC lists WASAPI devices only (de-duplicated by name). The Rust build must list devices from **all** host APIs (`cpal::available_hosts()`), recorded in `RUST_MIGRATION_GUIDE.md`.
+- **D2** The POC lists WASAPI devices only (de-duplicated by name).
 - **D3** Approved: the destination plays the **master** output, never the solo audition, and keeps playing during Rec A/B.
 - **D4** POC: mono master duplicated to stereo, engine rate when supported, else device default through the resampler. True stereo output and directional (spatial) input/output are **Task 21-005** in Phase 5.
 - **D5** Agreed: `user_virtual_outputs` is additive (no schema bump); legacy `dest = 'VB-Cable In'` reads as None.
@@ -231,7 +232,7 @@ The plan was built as approved, with these adjustments. They change no decision 
 - `src/dsp_math/fill_level_drift_controller/`
 - `src/config/output_routing_settings/`
 - `src/api/{output_routing_constants, output_routing_controller}/`
-- Webapp: `wsOutputRouting.ts`, `OutputDestinationPicker.vue`, `AddVirtualInputDialog.vue`, `ws-7-output-routing.styl`, plus the Settings monitor groups
+- Webapp: `wsOutputRouting.ts`, `RaOutputDestinationPicker.vue`, `RaAddVirtualInputDialog.vue`, `ws-7-output-routing.styl`, plus the Settings monitor groups
 
 **Tests**: `test_virtual_cable_detector.py`, `test_fill_level_drift_controller.py`, `test_hardware_output_stream_service.py` (including T-HOS-05, no allocation in the callback), `test_hardware_output_bus.py`, `test_engine_master_output.py`, `test_output_routing_api.py`, `tests/smoke/test_smoke_master_output.py`.
 
@@ -244,11 +245,11 @@ The whole path was reviewed: picker → `PUT /api/output-routing` → `OutputRou
 | # | Defect | Fix | Tests |
 | :--- | :--- | :--- | :--- |
 | V1 | A 16 kHz or 8 kHz mic is upsampled to the engine rate, so 384–1536 samples arrive per block. The push rendered into a scratch sized for the open block, so longer blocks were cut and the sink kept underrunning. | `m_push_block` picks the PI ratio once per block and renders in chunks of at most `PUSH_CHUNK_FRAMES` (256) into a fixed scratch | T-HOS-07 |
-| V2 | Every webapp settings save (`PUT /api/settings` without routing keys) erased the stored routing. Reset and import changed the stored routing but left the open sinks as they were, and the hydrator took the monitor target from the engine instead of the document. | `Api_Keep_Omitted_Routing` keeps omitted routing keys. `SettingsController(on_hydrated=OutputRoutingController.m_apply_saved)` re-applies routing after replace, reset and import. Applying is idempotent: `m_is_open_on` keeps a stream already open on the same device and rate. The webapp re-reads routing after reset and import. | T-API-07 |
-| V3 | `POST /api/devices/refresh` re-initializes PortAudio, which frees every open stream while the sinks still use them | `DeviceController(before_refresh, after_refresh)` closes the sinks before the re-scan and re-applies the saved routing after it | T-API-06 |
+| V2 | Every webapp settings save (`PUT /api/settings` without routing keys) erased the stored routing. Reset and import changed the stored routing but left the open sinks as they were, and the hydrator took the monitor target from the engine instead of the document. | `Api_Keep_Omitted_Global` (then named `Api_Keep_Omitted_Routing`) keeps omitted routing keys. `SettingsController(on_hydrated=OutputRoutingController.m_apply_saved)` re-applies routing after replace, reset and import. Applying is idempotent: `m_is_open_on` keeps a stream already open on the same device and rate. The webapp re-reads routing after reset and import. | T-API-07 |
+| V3 | `POST /api/devices/refresh` re-initializes PortAudio, which frees every open stream while the sinks still use them | `DeviceController(refresh_guard=OutputRoutingController.m_run_refresh)` closes the sinks before the re-scan and re-applies the saved routing after it | T-API-06 |
 | V4 | A flagged recording device (D1) showed `missing` instead of `error` with the reason | `m_set_error(name, MSG_RECORDING_DEVICE)` | T-API-05 |
 | V5 | A stream the device stopped (unplugged, disabled, taken in exclusive mode) still showed `streaming` | The status reports `error` with `MSG_STREAM_STOPPED` once the stream is no longer active | T-HOS-08 |
-| V6 | §1.4 and §6 promise an automatic reconnect, but nothing re-opens a sink: PortAudio lists devices once per process and the webapp never calls refresh | The picker shows **↻ Reconnect** for `missing` / `error` and explains that a device absent at startup appears after a server restart | webapp gate |
+| V6 | §1.4 and §6 promise an automatic reconnect, but nothing re-opens a sink: PortAudio lists devices once per process and the webapp never calls refresh | The picker shows **↻ Reconnect** for `missing` / `error` and explains that a device absent at startup appears after a server restart (since 2026-12-20 also with **↻ Refresh devices**, `KD-011`) | webapp gate |
 | V7 | Start-up and stall transients. The callback primed as soon as the fill reached the target, so the loop started up to one device period off target, and the integrator also ran while unprimed and after a stall burst. Drift then sat at ±5000 ppm for 7–20 s; live, a 41 ms producer stall held +5000 ppm for about 9 s and settled after about 24 s. The guards of `loopback_clock_sync.md` §4 were missing. Also, the stream asked PortAudio for 128-frame callbacks, which WASAPI serves as bursts of about four callbacks per 10 ms period, so `frames` did not show the real period. | Research §4 guards: prime at `target + (device period + push) / 2` and trim any excess to exactly that level; hold the integrator while unprimed (`m_get_hold_ratio`); re-seed the smoothed fill after every underrun or hard skip (`m_reseed_fill`); trim back to the priming level when the ring exceeds `device period + max(4096, 8 × push)`, counted in `hard_skips` (the picker counts these as dropouts). The device stream asks for `HOST_PERIOD_FRAMES = 0`, so each callback is one WASAPI period. | T-HOS-09 – T-HOS-12, T-FLD-01 |
 
 **Measured after the fixes**
@@ -259,7 +260,7 @@ The whole path was reviewed: picker → `PUT /api/output-routing` → `OutputRou
 - Manual Test Case 20 (Discord / OBS) is still pending.
 - ~~Fill-measurement aliasing~~ — resolved 2026-12-09 by `m21_output_fill_estimator_plan.md` (KD-010). Original note: the loop samples the fill at push time. When the mic and device periods are commensurate (both 10 ms on WASAPI), the device's read sawtooth aliases into the error signal. In simulation the fill then swings by up to half a device period and the drift estimate is off by up to the true skew, leaving a minimum post-read margin of 5–16 ms with no xruns. The research's timestamped sawtooth-free estimator (`loopback_clock_sync.md` §3.4) would remove this, but it changes the error signal, so it needs its own plan.
 - Stall tolerance: with the 20 ms target, a DSP-worker stall longer than about 15 ms (GIL, scheduling) causes a 10–20 ms dropout, which recovers within one period. A larger target trades latency for tolerance (decision A5).
-- `KD-007`: `POST /api/devices/refresh` also frees the engine's microphone stream. This is pre-existing, and the webapp does not call the endpoint.
+- `KD-007` (`POST /api/devices/refresh` also freed the engine's microphone stream) was resolved on 2026-12-20 together with `KD-011`: the picker has **↻ Refresh devices**.
 
 **Follow-up (2026-12-09)**: items V2, V3, V5 and V6 were hardened further (write gate, atomic refresh, sticky stop, automatic reconnect) in `m21_output_routing_robustness_plan.md`; the start-up line in §6 is now true for devices that stay in PortAudio's list.
 

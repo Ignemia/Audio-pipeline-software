@@ -10,7 +10,7 @@
 | # | Authors / Authority | Title & Venue | Verified DOI / Canonical URL |
 | :- | :--- | :--- | :--- |
 | **[HRF-1]** | T. van Waterschoot, M. Moonen (2011) | *Fifty Years of Acoustic Feedback Control: State of the Art and Future Challenges*, **Proceedings of the IEEE**, vol. 99, no. 2, pp. 288–327 | [doi.org/10.1109/JPROC.2010.2090998](https://doi.org/10.1109/JPROC.2010.2090998) |
-| **[HRF-2]** | T. van Waterschoot, M. Moonen (2010) | *Comparative Evaluation of Howling Detection Criteria in Notch-Filter-Based Howling Suppression*, **Journal of the Audio Engineering Society (JAES)**, vol. 58, no. 11, pp. 923–940 | [aes.org/e-lib](https://www.aes.org/e-lib/) |
+| **[HRF-2]** | T. van Waterschoot, M. Moonen (2010) | *Comparative Evaluation of Howling Detection Criteria in Notch-Filter-Based Howling Suppression*, **Journal of the Audio Engineering Society (JAES)**, vol. 58, no. 11, pp. 923–940 | [aes.org/e-lib](https://www.aes.org/e-lib/) (home page only; no direct link recorded) |
 | **[HRF-3]** | S. A. Khoubrouy, I. M. S. Panahi, N. Kehtarnavaz (2015) | *Howling Detection in Hearing Aids Based on Generalized Teager-Kaiser Operator*, **IEEE/ACM Trans. Audio, Speech, and Language Processing**, vol. 23, no. 1, pp. 190–199 | [doi.org/10.1109/TASLP.2014.2377575](https://doi.org/10.1109/TASLP.2014.2377575) |
 | **[HRF-4]** | C. Faller, J. Chen (2005) | *Suppressing Acoustic Echo in a Spectral Envelope Space*, **IEEE Trans. Speech and Audio Processing**, vol. 13, no. 5, pp. 1048–1062 | [doi.org/10.1109/TSA.2005.852012](https://doi.org/10.1109/TSA.2005.852012) |
 | **[HRF-5]** | S. Gustafsson, R. Martin, P. Jax, P. Vary (2002) | *A Psychoacoustic Approach to Combined Acoustic Echo Cancellation and Noise Reduction*, **IEEE Trans. Speech and Audio Processing**, vol. 10, no. 5, pp. 245–256 | [doi.org/10.1109/TSA.2002.800553](https://doi.org/10.1109/TSA.2002.800553) |
@@ -90,5 +90,5 @@
 
 - [`ClosedLoopHowlSuppressor`](../../src/dsp_nodes/aec/closed_loop_howl_suppressor/closed_loop_howl_suppressor.py): Adds pre-allocated vectorized `_h2_*` harmonic indices, `_prev_psd`, and `_emergency_streak` implementing 5-criteria DTD-independent emergency feedback notching (`active = (_streak >= 6) | (_emergency_streak >= 18)`).
 - [`SpectralPostFilterService`](../../src/dsp_nodes/aec/spectral_post_filter_service/spectral_post_filter_service.py): Adds `notify_linear_reset() -> bool`, pre-allocated `self._ref_stft` / `self._psd_ref_hold`, and back-compatible `aligned_ref` / `linear_erle_db` arguments on `process_block()` implementing WebRTC `NonLinearEstimate` fallback seamlessly alongside linear RES.
-- [`AecConstants`](../../src/dsp_nodes/aec/aec_constants/aec_constants.py): Declares all 13 Step 3 constants with zero inline magic numbers.
+- [`AecConstants`](../../src/dsp_nodes/aec/aec_constants/aec_constants.py): Declares all 14 Step 3 constants with zero inline magic numbers.
 - [`EchoCancellationNode`](../../src/dsp_nodes/aec/echo_cancellation_node/echo_cancellation_node.py): Calls `self._post.notify_linear_reset()` on delay jump and passes `aligned_ref=aligned_128, linear_erle_db=erle_db` into `self._post.process_block(...)`.

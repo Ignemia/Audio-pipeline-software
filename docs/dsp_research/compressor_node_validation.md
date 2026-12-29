@@ -19,8 +19,8 @@ All equations remain governed by `[CL-1]` Giannoulis, Massberg & Reiss (2012) *D
 | # | Check | Observed | Verdict |
 | :-: | :--- | :--- | :--- |
 | 1 | $C^1$ soft knee, $T=-20$, $R=3.5$, $W=6$ | max slope step `1.19e-5` (grid artifact); slope `1.0` below the knee, `0.2857 = 1/R` above | **Confirmed** (§3.4) |
-| 2 | Static in→out monotonicity, `-70..+6 dBFS` @ `0.25 dB`, presets `balanced`/`uniform`/`whispers` (compressor + upward lift + makeup) | strictly monotonic for all three | **Confirmed** (§7.6) |
-| 3 | Reproduction of §7.6 table (`-60/-36/-18/-8/+6 dBFS`) | `balanced`: `-57.5/-29.0/-16.99/-14.07/-10.07`; `uniform`: `-56.0/-26.0/-18.67/-16.44/-13.33`; `whispers`: `-54.64/-26.36/-19.21/-16.36/-12.36` | **Matches the dossier to 0.01 dB** |
+| 2 | Static in→out monotonicity, `-70..+6 dBFS` @ `0.25 dB`, all six presets in Basic mode (macro-derived $T$, $R$, makeup + upward lift) | strictly monotonic for all six | **Confirmed** (§7.6) |
+| 3 | Reproduction of §7.6 table (`-60/-36/-18/-8/+6 dBFS`) | Basic: `balanced` `-57.88/-29.38/-16.71/-13.69/-9.92`; `uniform` `-57.03/-26.03/-16.99/-14.96/-12.35`; `whispers` `-57.83/-26.12/-16.72/-12.76/-8.38`. Advanced: `balanced` `-57.5/-33.5/-16.99/-14.07/-10.07`; `uniform` `-56.0/-32.0/-18.67/-16.44/-13.33`; `whispers` `-55.5/-31.5/-19.21/-16.36/-12.36` | **§7.6 recomputed per mode** (its first version added the upward lift to the stored $T$ / $R$, a state no mode produces) |
 | 4 | Upward compression driver: instantaneous $\lvert x\rvert$ vs `28 ms` RMS on a `150 Hz`, `-30 dBFS` tone | harmonic distortion **`-23.7 dB`** (instantaneous) vs **`-58.3 dB`** (`28 ms` RMS) | **Confirmed** (§3.6): the slow RMS driver is mandatory (`+34.6 dB` improvement) |
 | 5 | Sidechain 2nd-order Butterworth HPF (`100 Hz`) + `10 ms` causal RMS + dB, 128-sample block | `24.5 µs` / block | Fits the real-time budget (`2667 µs` @ 48 kHz) |
 | 6 | Per-sample dual-stage ballistics loop in pure Python (`tolist()` loop, as `SafetyLimiter`), 128-sample block | `20.1 µs` / block (`~0.8 %` of budget) | No vectorized recursion is needed |
@@ -65,10 +65,10 @@ With the canonical §7.2 Basic macro formula (`T_down = -16.0 - 0.06·yt`, `R_do
 ## 4. Verification Targets Derived From This Addendum
 
 1. Soft knee: value and slope continuity at `T ± W/2`; `W = 0` hard knee; `R = 1` is exact bypass (`GR = 0`).
-2. Static monotonicity across `-70..+6 dBFS` for all `6` presets, whisper at `-36 dBFS` stays `7–12 dB` below speech at `-18 dBFS`, silence at `-60 dBFS` receives `≤ +1 dB` lift.
+2. Static monotonicity across `-70..+6 dBFS` for all `6` presets in Basic mode, whisper at `-36 dBFS` stays `7–19 dB` below speech at `-18 dBFS` (`9.0 dB` for `uniform` to `17.8 dB` for `gentle`), silence at `-60 dBFS` receives makeup only.
 3. THD of a `150 Hz`, `-30 dBFS` tone under `uniform` stays below `-50 dB` (prototype: `-58.3 dB`).
 4. PDR program dependence: GR@`+300 ms` (`500 ms` burst) `>` GR@`+300 ms` (`3 ms` burst).
-5. Basic macro `balanced` @ `yt=45` settles speech at `-17.4 ± 0.2 dBFS`.
+5. Basic macro `balanced` @ `yt=45` settles speech at `-16.71 ± 0.2 dBFS`.
 
 ---
 

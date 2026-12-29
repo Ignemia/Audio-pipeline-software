@@ -1,6 +1,6 @@
 # M-GUI: New GUI and rename to Simply Voice, implementation plan
 
-Status: **implemented, in merge review, revision 3**. Milestone M-GUI in Phase 4. Go given on 2026-12-26 with the condition that all old settings migrate. Branch `feature/M-GUI-simply_voice`, based on `origin/dev` fc99e23b (EQ included).
+Status: **implemented, revision 3**, merged to `dev` with PR #7 (ff49f735). Milestone M-GUI in Phase 4. Go given on 2026-12-26 with the condition that all old settings migrate. Branch `feature/M-GUI-simply_voice`, based on `origin/dev` fc99e23b (EQ included).
 Design: "Simply Voice app" artifact, version `1798294447-4405`. Re-check the version before each screen, because the design may still change.
 
 ## 1. Rules
@@ -44,7 +44,7 @@ Design: "Simply Voice app" artifact, version `1798294447-4405`. Re-check the ver
 
 ## 3. Styles
 
-- The design's `tokens.css` becomes `sv-0-tokens.styl`, which both pages load first. The old variable names stay as aliases, so existing rules pick up the new colours.
+- The design's `tokens.css` becomes `sv-0-tokens.styl`, which the app loads first (`review.html` only forwards to the Compare tab and loads no styles). The old variable names stay as aliases, so existing rules pick up the new colours.
 - Fixed hex colours in `ws-1` to `ws-9` and the `.vue`/`.ts` files become tokens; `review-page.styl` is removed. Canvas code reads them through the existing `eqTheme.ts` approach.
 - New files, each under the 750-line limit: `sv-1-shell.styl`, `sv-2-controls.styl`, `sv-3-dialogs.styl`, `sv-4-nodes.styl`, `sv-5-stats.styl`, `sv-6-settings.styl`, `sv-7-small-dialogs.styl`, `sv-8-node-dialogs.styl`, `sv-9-node-dialogs-compact.styl`, `sv-10-compare.styl`, `sv-11-compare-take.styl`, `sv-12-compare-compact.styl`, and the helper `token-mix.styl`. `workstation.styl` loads them.
 - Design classes `sv-*` become `ra-*` (`.sv-subtabs` becomes `.ra-subtabs`). Nothing is styled by id. Capture leftovers in the design CSS (`.sv-board`, `!important`, fixed select widths) are not copied.
@@ -67,30 +67,30 @@ All paths are under `frontend/webapp/src`.
 | `workstation/viewRules.ts`, `windowLayout.ts` | what belongs to the graph view only and what Escape discards; `isCompact`, `isTightDialog` (a node dialog is tight below 740 px of height), `canvasScale` |
 | `workstation/subTabs.ts`, `tabStep.ts`, `liveCardRoom.ts`, `liveCardDecision.ts` | the open sub-tab of each node and which tabs a dialog has; arrow keys in a tab row; whether a dialog has room for its live card (measured in the page, decided without it) |
 | `workstation/placement.ts`, `selectFace.ts`, `minusSign.ts`, `liveTelemetry.ts` | menus and help boxes stay inside the window; what a closed dropdown shows and the side and width of its open list; the minus sign; live readouts of the dialogs |
-| `workstation/statsView.ts` | `buildStatsTiles({ telemetry, stream, isRunning }: StatsInput): StatsTile[]`, a pure function |
-| `components/AppTabs.vue`, `AppStatusBar.vue` | Main tabs and status bar |
-| `components/GraphActions.vue` | Round Monitor and Record buttons, same ids and handlers as today |
-| `components/StatsPage.vue`, `StatTile.vue` | Stats |
-| `components/SettingsPage.vue`, `SettingsPresets.vue`, `SettingsDevices.vue`, `SettingsBuffer.vue`, `SettingsStorageCard.vue` | Replace `GlobalSettingsModal.vue`; a small window shows one section at a time |
+| `workstation/statsView.ts` | `buildStatsTiles({ telemetry, stream, isRunning, isAnswering }: StatsInput): StatsTile[]`, a pure function |
+| `components/RaAppTabs.vue`, `RaAppStatusBar.vue` | Main tabs and status bar |
+| `components/RaGraphActions.vue` | Round Monitor and Record buttons, same ids and handlers as today |
+| `components/RaStatsPage.vue`, `RaStatTile.vue` | Stats |
+| `components/RaSettingsPage.vue`, `RaSettingsPresets.vue`, `RaSettingsDevices.vue`, `RaSettingsBuffer.vue`, `RaSettingsStorageCard.vue` | Replace `GlobalSettingsModal.vue`; a small window shows one section at a time |
 | `workstation/settingsSession.ts` | Keeps unsaved settings until OK or Cancel |
 | `workstation/settingsDraft.ts`, `settingsNotice.ts`, `savedChange.ts`, `speakerShare.ts`, `telemetryAge.ts`, `telemetryFreshness.ts` | what an unsaved setting keeps; the one-time settings message; a graph change only once the server took it; the monitor waits for another sound; old telemetry shows as a dash |
 | `review/reviewFormat.ts`, `review/reviewSnapshot.ts`, `constants/reviewSnapshot.ts` | how Compare words a take and its recorded settings |
-| `components/ComparePage.vue`, `ReviewSidebar.vue`, `ReviewWorkspace.vue`, `ReviewTrackCard.vue`, `ReviewDetails.vue` | Compare; `review.html` only forwards to it |
+| `components/RaComparePage.vue`, `RaReviewSidebar.vue`, `RaReviewWorkspace.vue`, `RaReviewTrackCard.vue`, `RaReviewDetails.vue` | Compare; `review.html` only forwards to it |
 | `constants/contextMenu.ts` | `type MenuTarget = { kind: 'node'; id: NodeId } \| { kind: 'canvas' }`; `type MenuAction`; `menuItemsFor(facts: NodeMenuFacts \| null): MenuItem[]` |
 | `workstation/contextMenu.ts` | `openContextMenu(target, x, y)`; `closeContextMenu()`; `runMenuAction(action: MenuAction): void` |
-| `components/ContextMenu.vue` | Draws the items; knows nothing about nodes, so the final design can replace it alone |
-| `components/TestEnvironmentBar.vue` | Replaces `TopRibbon.vue` |
-| `components/panels/SubTabs.vue` | Props `type`, `adv`, `isSplit`, `extraTab`; one slot per tab |
-| `components/TabRow.vue` | Every tab row: props `tabs`, `active`, `tabClass`, `activeClass`; emits `select`; arrow keys, `role="tablist"` |
-| `components/DialogCloseButton.vue` | The close button of the dialogs |
+| `components/RaContextMenu.vue` | Draws the items; knows nothing about nodes, so the final design can replace it alone |
+| `components/RaTestEnvironmentBar.vue` | Replaces `TopRibbon.vue` |
+| `components/panels/RaSubTabs.vue` | Props `type`, `adv`, `isSplit`, `extraTab`; one slot per tab |
+| `components/RaTabRow.vue` | Every tab row: props `tabs`, `active`, `tabClass`, `activeClass`; emits `select`; arrow keys, `role="tablist"` |
+| `components/RaDialogCloseButton.vue` | The close button of the dialogs |
 
-Changed: `AppWorkstation`, `NodeModal`, `NodeCard`, `PipelineCanvas`, `AddNodeDropup`, the remaining dialogs and all panels. `WorkstationHeader` is removed after its parts have moved.
+Changed: `RaAppWorkstation`, `RaNodeModal`, `RaNodeCard`, `RaPipelineCanvas`, `RaAddNodeDropup`, the remaining dialogs and all panels. `WorkstationHeader` is removed after its parts have moved.
 
 ### Filter time and total delay
 
-Asked for by the user on 2026-12-28, after the Go. These signatures, and those of the two subsections below, were written down as built; they have had no plan review of their own.
+Asked for by the user on 2026-12-28, after the Go. These signatures, and those of the two subsections below, were written down as built; they had no plan review of their own. The user signed off "Filter time" and "Total delay" on 2026-12-29.
 
-The status bar shows "Filter time" (computing time of one block) and "Total delay" (`#voice-delay`). `GET /api/state` sends the total as `voice_delay_ms`; the usage-profile dialog reads the same value from `GET /api/state` (`GET /api/profiles` returns only the choices and saved answer).
+The status bar shows "Filter time" (computing time of one block) and "Total delay" (`#ra-voice-delay`). `GET /api/state` sends the total as `voice_delay_ms`; the usage-profile dialog reads the same value from `GET /api/state` (`GET /api/profiles` returns only the choices and saved answer).
 
 Total = microphone + filters + computing time of one block + virtual input. It is 0.0, shown as a dash, while no sound runs or the wires are incomplete.
 
@@ -157,7 +157,7 @@ Shown only when the server runs with `--test-env` (`environment.implemented_only
 | Compressor | `whisper_boost_db` | `gain_reduction_db`, `momentary_lufs` |
 | Limiter | `gain_reduction_db` | `input_true_peak_dbtp`, `output_true_peak_dbtp` |
 
-A tile whose node is removed, bypassed or offline shows a dash, never an invented number.
+A tile whose node is removed, bypassed or offline shows a dash with the reason, never an invented number; echo cancellation with nothing to work on shows "Idle".
 
 ## 5. Risks
 
@@ -196,7 +196,6 @@ Nobody may lose data:
 Not touched:
 
 - **`ra-` in element ids and CSS classes.** About 2,350 lines use it, and the brief says to keep element ids.
-- **ResonantVAD**, the name of the voice detection model, not of the app.
 - **Records of the past:** older CHANGELOG entries, release notes, reviews, `docs/plans/_legacy`, `design/mockup_legacy`. The other plans use the new names, because the docs deck links them to the code.
 - **Local folder and GitHub repository.** They are called "Audio pipeline software", not ResonantAudio.
 

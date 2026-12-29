@@ -1,5 +1,7 @@
 # M14 Task 14-001: Visual Equalizer, test-first implementation plan
 
+> **Status: implemented; this plan is history.** The current behaviour is in `DSP_SPECIFICATION.md` section 8, and the settings schema has moved on since (`SettingsSchemaConstants.CURRENT_SCHEMA_VERSION`).
+
 ## Context
 `eq` is a passthrough stub; its popup (from the mockup) only draws a line. This builds the DSP and wires the popup,
 per your decisions: drawn curve = target with the real response shown, ±18 dB, only the bottom cuts (HP / LP / CUT),
@@ -78,7 +80,7 @@ R3, R4 and R7 limits were checked as achievable with throwaway prototypes during
 ## Algorithms
 - 200-point log grid; curves in dB over log2 Hz. Monotone = SciPy PCHIP; arcs = biarcs at
   `max(18, 2 × steepest slope)` dB per octave.
-- Vicanek matched bells; RBJ shelves on the end bands; `Q = 0.7 · 2^(s/2) / (2^s − 1)` (`s` = octave spacing).
+- Vicanek matched bells; RBJ shelves on the end bands; `Q = 0.6 · 2^(s/2) / (2^s − 1)` (`s` = octave spacing, `BELL_Q_SCALE`; below 7 bands `FEW_BELL_Q_SCALE` = 0.5).
 - Gain fit: ridge least squares on the +12 dB band responses, 4 passes, ±24 dB limit, removed regions ignored.
 - Removal: elliptic (0.1 dB ripple, 48 dB), passband edges at the kept neighbours, stop edges halfway.
 - Design runs on the EQ worker thread while audio runs, in place when stopped; audition copies read the live
@@ -145,7 +147,7 @@ literature source is added to the dossier in P0.
   `eqThrottle.createThrottle` (at most one send per interval, last value never lost, `flush` on release).
 - Tests: `frontend/webapp/tests/eq.test.ts`, run with `npm --workspace=webapp run test`.
 
-- `eqMath.bandLists` / `presetLists` / `clampBandFrequency` and `workstation/eqView.ts` (plot mapping, backend
+- `eqMath.bandLists` / `clampBandFrequency` and `workstation/eqView.ts` (plot mapping, backend
   response parsing, handle slopes) keep the lists sent to the backend consistent (EQ-R13) and compute no curve.
   A handle without a chosen slope is drawn with the slope of the backend line. Tests: `tests/eqView.test.ts`.
 - `constants/eqLimits.ts` (limits and band lists), `constants/eqCurveTypes.ts`, `workstation/eqTheme.ts` (plot colours) and

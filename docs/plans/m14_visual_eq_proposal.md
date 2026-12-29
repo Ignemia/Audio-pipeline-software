@@ -1,15 +1,15 @@
 # M14 Visual EQ: research findings and design
 
 Date: 2026-12-22. Branch: `feature/M-14-M-15-visual_graphic_eq` (from `dev` `03ec4c0`).
-Status: design with the maintainer's decisions of 2026-12-22. It is not an implementation plan: no classes,
+Status: history, built by [`m14_visual_eq_plan.md`](./m14_visual_eq_plan.md). It was the design with the maintainer's decisions of 2026-12-22: Section 1 and the "Today" column of section 6 are the state before M14.
 signatures or tasks.
 
-## 1. What exists today
+## 1. What existed before M14
 
 | Part | State |
 |---|---|
 | Mockup (`design/mockup_legacy/`) | Popup with band count (7/10/15 or 3-32), curve type, frequency and gain locks, canvas with draggable points on a 20 Hz-20 kHz log axis, one fader per band, animated spectrum behind it |
-| Webapp (`PanelEq.vue`, `EqCanvas.vue`, `eqCanvas.ts`) | Faithful port of the mockup. The spectrum is simulated, not real audio |
+| Webapp (`RaPanelEq.vue`, `RaEqCanvas.vue`, `eqCanvas.ts`) | Faithful port of the mockup. The spectrum is simulated, not real audio |
 | Backend | Node `eq` ("Graphic EQ") is a passthrough stub. Settings already store `bandCount`, `frequencies`, `gains`, `curveType`, `lockHorizontal`, `lockVertical`, `outGain` |
 | Reusable DSP (`src/dsp_math`) | `BiquadSosCascade` (float64), `ParametricCrossfader`, `LatestValueSlot`, `BiquadDesigner`, `FftEngine` |
 
@@ -64,7 +64,7 @@ best produce it, and the popup shows the actual response as a second, thinner li
 
 Rejected: one filter per point (4 to 8 dB off); a parametric EQ showing only the computed response (no longer the
 mockup's draw-the-curve editor). Possible later: a minimum-phase FIR "exact" mode (0.2 dB at 4096 taps, no added
-latency, but more CPU, another crossfade path and a FIR engine in the Rust port).
+latency, but more CPU, another crossfade path and a FIR engine).
 
 ### 4.2 Curve types
 
@@ -116,6 +116,8 @@ axis) to each neighbour.
 | First | HP | Everything below its band's upper edge | 8th-order Butterworth high-pass (4 sections) |
 | Last | LP | Everything above its band's lower edge | 8th-order Butterworth low-pass (4 sections) |
 | Any other | CUT | Its band | 4th-order Butterworth band-stop (4 sections) |
+
+As built, removed points use elliptic filters instead of Butterworth (`BiquadDesigner`, see the implementation plan), so the filters above and the figures measured below are those of the proposal.
 
 - Neighbouring removed bands merge into one wider cut, which is deep throughout.
 - Measured: an edge cut is 48 dB down one octave past the corner. A single removed octave band is complete at its

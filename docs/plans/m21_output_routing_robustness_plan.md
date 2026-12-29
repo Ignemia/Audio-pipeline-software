@@ -27,13 +27,13 @@ An `RLock` is used because the settings notify re-enters `OutputRoutingControlle
 ### 1.2 Atomic refresh (item 3)
 `DeviceController(..., refresh_guard: Callable[[Callable[[], object]], object] | None = None)` replaces `before_refresh` / `after_refresh`. `m_refresh_devices` calls `refresh_guard(scan)` when a guard is set, and `scan()` otherwise.
 
-`OutputRoutingController.m_run_refresh(fn_scan: Callable[[], object]) -> object`, under the gate:
+`OutputRoutingController.m_run_refresh(scan_devices: Callable[[], ServiceResult[list[AudioDeviceInfo]]]) -> ServiceResult[list[AudioDeviceInfo]]`, under the gate:
 1. close all sinks (`m_suspend_for_refresh`);
-2. `result = fn_scan()` in `try`;
+2. `result = scan_devices()` in `try`;
 3. reopen in `finally` (`m_resume_after_refresh`; never `return` there);
 4. return the result.
 
-A failing scan still reopens and the exception propagates to the API's existing error path. `KD-007` (the mic stream during refresh) is untouched. A non-destructive rescan is not available: the bundled PortAudio's `PaWasapi_UpdateDeviceList` returns `paInternalError` (dossier E1).
+A failing scan still reopens and the exception propagates to the API's existing error path. `KD-007` (the mic stream during refresh) was left untouched here and was resolved on 2026-12-20. A non-destructive rescan is not available: the bundled PortAudio's `PaWasapi_UpdateDeviceList` returns `paInternalError` (dossier E1).
 
 ### 1.3 Recording-device tests (item 4)
 No code change. New tests:
@@ -50,19 +50,19 @@ No code change. New tests:
 - **Review fix (2026-12-10)**: the getter is now read-only (reports `error`, `MSG_STREAM_STOPPED`, `retryable` while the stream reads inactive), and only the reconnect pass mutates: `m_check_stream` closes the stream after `STOPPED_CONFIRM_CHECKS` = 2 consecutive inactive reads, so one failed `active` query cannot stop audio. A real device stop is therefore re-opened on the second supervisor pass (about 4 s). The status exposes `retryable` (`KEY_RETRYABLE`), which the picker uses to show ↻ Reconnect.
 
 ### 1.5 Automatic reconnect (item 6)
-New `src/api/output_reconnect_supervisor/output_reconnect_supervisor.py`:
+Built as `ReconnectSupervisor` in `src/audio/reconnect_supervisor/` (it now also serves the microphone):
 ```
-class OutputReconnectSupervisor:
-    def __init__(self, fn_retry: Callable[[], int], base_interval_s: float = 2.0,
-                 max_interval_s: float = 30.0) -> None
+class ReconnectSupervisor:
+    def __init__(self, retry_pass: Callable[[], int], base_interval_s: float = 2.0,
+                 max_interval_s: float = 30.0, thread_name: str = "output-reconnect") -> None
     def m_start(self) -> bool          # daemon thread "output-reconnect"
     def m_stop(self, timeout_s: float = 2.0) -> bool
     def m_tick(self) -> float          # one retry pass; returns the next wait (testable without threads)
 ```
-`fn_retry` is `OutputRoutingController.m_retry_failed() -> int`. Under the gate, it runs `m_check_stream()` on every sink, reopens each retryable sink on its saved device name, and returns how many sinks needed a reconnect in this pass. Backoff: after a pass that needed none, the wait resets to the base interval; otherwise it doubles up to the maximum. Counting attempts rather than remaining failures makes a flapping device (re-opens, stops again) back off too. The thread waits on an `Event`, so `m_stop` returns at once. The launcher starts the supervisor after `m_apply_saved()` and stops it first in `m_stop`, then calls `OutputRoutingController.m_shutdown()` (instead of `m_output_bus.m_close_all()`): under the gate it closes both sinks and sets a flag that makes `m_apply_master`/`m_apply_monitor`/`m_retry_failed` no-ops, so a pass that was blocked on the gate when `m_stop` timed out cannot re-open a sink. `m_stop` keeps the thread reference until the thread exits, and `m_start` refuses while it is alive. The backoff counts attempts: one successful recovery makes the next check 4 s instead of 2 s, which is the price of backing off a flapping device without separate flap tracking. Shutdown waits for an HTTP write that holds the gate (deliberate). ↻ Reconnect stays for an immediate retry. **Limitation**: a device first plugged in after startup is not in PortAudio's list until a refresh (or a restart while `KD-007` is open), so it stays `missing`.
+For the outputs, `retry_pass` is `OutputRoutingController.m_retry_failed() -> int`. Under the gate, it runs `m_check_stream()` on every sink, reopens each retryable sink on its saved device name, and returns how many sinks needed a reconnect in this pass. Backoff: after a pass that needed none, the wait resets to the base interval; otherwise it doubles up to the maximum. Counting attempts rather than remaining failures makes a flapping device (re-opens, stops again) back off too. The thread waits on an `Event`, so `m_stop` returns at once. The launcher starts the supervisor after `m_apply_saved()` and stops it first in `m_stop`, then calls `OutputRoutingController.m_shutdown()` (instead of `m_output_bus.m_close_all()`): under the gate it closes both sinks and sets a flag that makes `m_apply_master`/`m_apply_monitor`/`m_retry_failed` no-ops, so a pass that was blocked on the gate when `m_stop` timed out cannot re-open a sink. `m_stop` keeps the thread reference until the thread exits, and `m_start` refuses while it is alive. The backoff counts attempts: one successful recovery makes the next check 4 s instead of 2 s, which is the price of backing off a flapping device without separate flap tracking. Shutdown waits for an HTTP write that holds the gate (deliberate). ↻ Reconnect stays for an immediate retry. **Limitation**: a device first plugged in after startup is not in PortAudio's list until a refresh (**↻ Refresh devices**; `KD-007` is resolved), so it stays `missing`.
 
 ## 2. Constants
-`OutputRoutingConstants` (API layer, next to the supervisor): `RECONNECT_BASE_INTERVAL_S = 2.0`, `RECONNECT_MAX_INTERVAL_S = 30.0`, `RECONNECT_THREAD_NAME = "output-reconnect"`, `RECONNECT_STOP_TIMEOUT_S = 2.0`.
+`ReconnectConstants` (`src/audio`): `BASE_INTERVAL_S = 2.0`, `MAX_INTERVAL_S = 30.0`, `OUTPUT_THREAD_NAME = "output-reconnect"`, `STOP_TIMEOUT_S = 2.0`.
 
 ## 3. Tests
 | ID | Test | Pass |
@@ -71,7 +71,7 @@ class OutputReconnectSupervisor:
 | T-ORR-02 | `m_run_refresh` with a raising scan reopens the sinks and re-raises | sinks reopened, exception raised |
 | T-ORR-03 | A name present in both directions → `streaming`; input-only → `error`; unknown → `missing` | states as listed |
 | T-ORR-04 | A stream that goes inactive → `m_check_stream` True, state `error`/`MSG_STREAM_STOPPED`, stream closed, retryable; push returns 0 | as listed |
-| T-ORR-05 | `m_retry_failed` reopens a stopped sink and returns 0; a recording-device error is not retried | count and states |
+| T-ORR-05 | `m_retry_failed` reopens a stopped sink on the pass that confirms the stop and returns 1 for that pass (0 otherwise); a recording-device error is not retried | count and states |
 | T-ORR-06 | Supervisor `m_tick` backoff: 2 → 4 → … → 30 while failing, back to 2 after success; `m_start`/`m_stop` join within the timeout | intervals as listed |
 
 ## 4. Docs

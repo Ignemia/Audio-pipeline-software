@@ -68,12 +68,12 @@ Same for AEC (tailMs, stepSize, DTD sensitivity, RES depth, strengths, reference
 ### `AudioEngineService` (edit, audio)
 Audit targets: `m_reconfigure`, loopback arming (`m_arm_loopback_target`, `m_set_loopback_target`); fixes only if the stress probe proves a race.
 
-- `m_reconfigure(new_config: AudioEngineConfig) -> ServiceResult[bool]`: Audited for races against the DSP worker; routed through the command executor if needed.
+- `m_reconfigure(new_config: AudioEngineConfig, is_saved: bool = False) -> ServiceResult[bool]`: Audited for races against the DSP worker; routed through the command executor if needed.
 
 ### `LoopbackReferenceService` (edit, audio)
 Audit target `m_update_sample_rate` and arming state transitions.
 
-- `m_update_sample_rate(sample_rate: int) -> bool`: Audited; thread-safety documented or fixed.
+- `m_update_sample_rate(sample_rate: int, block_size: int) -> bool`: Audited; thread-safety documented or fixed.
 
 ## 5. Constants & Parameters
 No new constants: ranges come from `GateParameterConfig` / `AecParameterConfig`.
@@ -104,7 +104,7 @@ sequenceDiagram
 |---|---|---|---|---|
 | T-M12-003-01 | `tests/test_dsp/test_parameter_batch_atomicity_contract.py` | `test_gate_rejected_batch_applies_nothing` | A batch whose last key is invalid leaves every gate parameter unchanged and does not reset DSP state. |  |
 | T-M12-003-02 | `tests/test_dsp/test_parameter_batch_atomicity_contract.py` | `test_aec_rejected_batch_applies_nothing` | Same for AEC (including tailMs, which resizes partitions). |  |
-| T-M12-003-03 | `tests/test_api/test_live_engine_reconfigure_race_api.py` | `test_reconfigure_under_live_audio_loses_no_blocks` | Repeated reconfigure while audio flows: dsp_error_count stays 0, no worker death. | 0 lost blocks |
+| T-M12-003-03 | `tests/test_api/test_live_engine_reconfigure_race_api.py` | `test_reconfigure_under_live_audio_keeps_processing_without_errors` | Repeated reconfigure while audio flows: dsp_error_count stays 0, no worker death. | 0 DSP errors |
 | T-M12-003-04 | `tests/test_audio/test_loopback_rearm_race.py` | `test_loopback_arming_and_sample_rate_update_are_single_writer` | Arm/disarm and update_sample_rate during processing never raise in the worker. |  |
 | T-M12-003-05 | `tests/test_dsp/test_parameter_batch_atomicity_contract.py` | `test_all_registered_nodes_follow_the_contract` | Parametrized over NodeRegistry: every implemented node rejects an invalid batch atomically. | all nodes |
 

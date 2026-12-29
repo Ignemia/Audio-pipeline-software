@@ -3,7 +3,7 @@
 > **Status**: As-built (documentation of existing code; no approval gate). Generated from the code at commit 6f78316 (branch docs/phase1-3-gap-closure) on 2026-12-09 and cross-checked with the legacy deck [`docs/plans/_legacy/settings_storage_plan.html`](./_legacy/settings_storage_plan.html) (left unedited) and git history (e4bec9e, b1bdcc5, 26a096f, f5db113). Deck data: `docs/deck_data/plans/m03.json` (Plan tab `#/milestone?m=m03&tab=plan`).
 
 ## 0. Recap
-Versioned settings schema (now V4) with migrator, factory defaults, atomic local JSON repository with crash recovery, thread-safe PipelineStateStoreService, runtime hydrator and REST settings API. Task 3-004 manual restart-persistence check is still pending.
+Versioned settings schema (the current version is `SettingsSchemaConstants.CURRENT_SCHEMA_VERSION`) with migrator, factory defaults, atomic local JSON repository with crash recovery, thread-safe PipelineStateStoreService, runtime hydrator and REST settings API. Task 3-004 manual restart-persistence check is still pending.
 
 Tasks covered: `3-001..3-004`.
 
@@ -50,7 +50,7 @@ classDiagram
   UserSettingsDocument *-- NodeSettingsModel
   LocalJsonSettingsRepository ..> SettingsPathResolver
   LocalJsonSettingsRepository ..> SettingsSchemaMigrator
-  SettingsRuntimeHydrator ..> PipelineStateStoreService
+  SettingsController ..> SettingsRuntimeHydrator
   SettingsController ..> PipelineStateStoreService
 ```
 
@@ -146,7 +146,7 @@ Ephemeral thread-safe in-memory repository for unit tests and --no-persist runs.
 ### `SettingsPathResolver` (config)
 Resolves OS-appropriate local user configuration paths with CLI & env overrides.
 
-- `s_ResolveConfigDir(override_dir: Path | None=None) -> Path` — Resolve config directory: override_dir > SIMPLY_VOICE_CONFIG_DIR > OS AppData.
+- `s_ResolveConfigDir(override_dir: Path | None=None) -> Path` — Resolve config directory: override_dir > SIMPLY_VOICE_CONFIG_DIR > RESONANT_AUDIO_CONFIG_DIR (the former name) > OS AppData.
 - `s_ResolveSettingsFile(override_dir: Path | None=None) -> Path` — Resolve full path to settings.json.
 - `s_EnsureDirectoryExists(config_dir: Path) -> ServiceResult[Path]` — Create configuration directory tree if missing.
 
@@ -165,7 +165,7 @@ Thread-safe workstation state store with debounced layout persistence (zero RT l
 ### `SettingsRuntimeHydrator` (config)
 Applies a UserSettingsDocument onto live discovery, graph, pipeline, and engine.
 
-- `m_apply_node_settings(doc_nodes: dict[str, NodeSettingsModel], app_mode: NodeConfigMode) -> ServiceResult[bool]` — Reset and re-apply every live node from the document (runs on the DSP worker).
+- `m_apply_node_settings(doc_nodes: dict[str, NodeSettingsModel], app_mode: NodeConfigMode) -> ServiceResult[list[str]]` — Reset and re-apply every live node from the document (runs on the DSP worker).
 - `m_hydrate_runtime(document: UserSettingsDocument, preserve_monitor: bool=False) -> ServiceResult[dict[str, object]]` — Apply graph edges, node params/modes/bypass, audition, and engine config safely.
 
 ### `SettingsController` (api)
@@ -173,11 +173,11 @@ Exposes /api/settings* and /api/layout for full local settings persistence and r
 
 - `m_register_routes(router: ApiRouter) -> bool` — Register settings and layout endpoints onto ApiRouter.
 - `m_get_settings(_params: dict[str, str], _payload: dict[str, object]) -> ServiceResult[dict[str, object]]` — Return full serialized UserSettingsDocument and persistence status.
-- `m_replace_settings(_params: dict[str, str], payload: dict[str, object]) -> ServiceResult[dict[str, object]]` — Validate strictly, replace document, re-hydrate runtime, and persist immediately.
+- `m_replace_settings(params: dict[str, str], payload: dict[str, object]) -> ServiceResult[dict[str, object]]` — Validate strictly, replace document, re-hydrate runtime, and persist immediately.
 - `m_save_settings(_params: dict[str, str], _payload: dict[str, object]) -> ServiceResult[dict[str, object]]` — Force immediate flush of any pending debounced writes to disk.
-- `m_reset_settings(_params: dict[str, str], _payload: dict[str, object]) -> ServiceResult[dict[str, object]]` — Restore factory default settings, re-hydrate runtime, and persist immediately.
+- `m_reset_settings(params: dict[str, str], _payload: dict[str, object]) -> ServiceResult[dict[str, object]]` — Restore factory default settings, re-hydrate runtime, and persist immediately.
 - `m_export_settings(_params: dict[str, str], _payload: dict[str, object]) -> ServiceResult[dict[str, object]]` — Return the audio-only export document plus server-built download metadata.
-- `m_import_settings(_params: dict[str, str], payload: dict[str, object]) -> ServiceResult[dict[str, object]]` — Tolerantly merge an exported or hand-edited file onto current settings.
+- `m_import_settings(params: dict[str, str], payload: dict[str, object]) -> ServiceResult[dict[str, object]]` — Tolerantly merge an exported or hand-edited file onto current settings.
 - `m_apply_imported_document(document: UserSettingsDocument) -> ServiceResult[dict[str, object]]` — Apply a merged document to the live runtime first, persist to disk second (KD-004-6).
 
 ## 4. Sequence
@@ -187,11 +187,12 @@ sequenceDiagram
   participant LocalJsonSettingsRepository
   participant SettingsSchemaMigrator
   participant PipelineStateStoreService
+  participant SettingsController
   participant SettingsRuntimeHydrator
   LocalJsonSettingsRepository->>SettingsPathResolver: resolve path
   LocalJsonSettingsRepository->>SettingsSchemaMigrator: migrate(document)
   PipelineStateStoreService->>LocalJsonSettingsRepository: load()
-  SettingsRuntimeHydrator->>PipelineStateStoreService: snapshot()
+  SettingsController->>SettingsRuntimeHydrator: m_hydrate_runtime(document)
 ```
 
 ## 5. Implementation Steps (bottom-up, as built)
@@ -213,7 +214,7 @@ sequenceDiagram
 
 ## 7. Decisions & Deviations from the Legacy Deck
 - **D1**: Atomic write via temp file + os.replace; corrupt files are backed up and defaults restored.
-- **D2**: Schema is now V4 (see M10/M12 schema work); older versions migrate forward only.
+- **D2**: The schema version is `SettingsSchemaConstants.CURRENT_SCHEMA_VERSION` (raised by later milestones); older versions migrate forward only.
 - **D3**: Open: manual persistence-across-restart check (Task 3-004) is pending the user (hardware checklist).
 
 ## 8. Research & References

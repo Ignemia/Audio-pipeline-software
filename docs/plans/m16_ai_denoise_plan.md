@@ -2,14 +2,14 @@
 
 > **Status: approved; 16-001 and 16-002 implemented (section 13), 16-003 implemented to revision 1.3 (sections 14 and 15). All automated tests pass; the listening test and a real game are open.** v1.1 swaps Tasks 16-001 and 16-003 as the user asked: 16-001 (settings, GUI, API), 16-002 (Inworld), 16-003 (node, DSP, final docs).
 > **Interactive view**: docs deck `docs/plans/index.html#/milestone?m=m16&tab=plan` (data: `docs/deck_data/plans/m16.json`, `m16_t16002.json`, `m16_t16003.json`).
-> **Models changed (user, 2026-12-22):** DPDFNet on the processor only; FastEnhancer S and M and Inworld on graphics cards and NPUs. See [`m16_people_first_denoise_plan.md`](./m16_people_first_denoise_plan.md); this file describes what is built today.
+> **Models changed (user, 2026-12-22):** DPDFNet on the processor only; FastEnhancer S and M and Inworld on graphics cards and NPUs. See [`m16_people_first_denoise_plan.md`](./m16_people_first_denoise_plan.md); This file is the history of 2026-12-22 (sections 1, 2 and 4 to 9 still describe DPDFNet on DirectML and the ladder); it is replaced by sections 1 and 10 of that plan and `DSP_SPECIFICATION.md` section 4.
 > **Research**: [`../dsp_research/ai_denoise.md`](../dsp_research/ai_denoise.md).
 
 ## 0. Requirement recap
 
 - Models chosen by the user on 2026-12-22: Inworld for high-end NVIDIA cards, DPDFNet-8 for high-end AMD and medium PCs, DPDFNet-2 as the smaller model.
 - Inference on the GPU; best quality first, then lowest delay.
-- Non-commercial weights must be removable at the Rust rewrite. Both chosen models are Apache-2.0, so nothing has to be removed.
+- Non-commercial weights must be removable for the separate Rust version. Both chosen models are Apache-2.0, so nothing has to be removed.
 - Replaces the M16 text that named RNNoise and DeepFilterNet.
 
 ### Answered questions (accepted as recommended, 2026-12-22)
@@ -66,7 +66,7 @@ Model delays are the measured 60 ms and 71.3 ms. The value uses the slowest engi
 1. DPDFNet: 960-sample Vorbis window, 480 hop, real FFT; the ONNX model takes one spectrum and one state tensor. The initial state comes from the model's metadata, not zeros.
 2. Mix: `out = g * dry_delayed + (1 - g) * wet`, `g = 10^(-limit/20)`, and `g = 0` at 60 dB. The dry path must match the wet delay to the sample, or the voice sounds hollow (T-16003-04).
 3. Guards: every hop is checked for NaN and infinity; a bad hop resets the state and counts as a fault. Bypass uses the existing 20 ms `BypassCrossfader`.
-4. Position: after `aec`, before `hpf`, as today.
+4. Position: planned after `aec`, before `hpf`. In the default chain today `denoise` runs after `speech_gate` and before `eq` (`DefaultSettingsFactory.DEFAULT_EDGE_CHAIN`).
 
 ## 2. File inventory (one class per directory)
 
@@ -100,9 +100,9 @@ The shared model library and GPU detection, schema V5 settings, the model and st
 | `DefaultSettingsFactory` | class | **edit** | config | `src/config/default_settings_factory/default_settings_factory.py` | New denoise defaults (section 5). |
 | `SettingsSchemaMigrator` | class | **edit** | config | `src/config/settings_schema_migrator/settings_schema_migrator.py` | V4 to V5. |
 | `SettingsValueDomainConstants` | constants | **edit** | config | `src/config/settings_value_domain_constants/settings_value_domain_constants.py` | DENOISE_FIELDS: exact ranges for import checks. |
-| `PanelDenoise` | class | **edit** | webapp | `frontend/webapp/src/components/panels/PanelDenoise.vue` | Rebuilt Basic and Advanced panel. |
-| `DenoiseLiveCard` | class | **new** | webapp | `frontend/webapp/src/components/panels/DenoiseLiveCard.vue` | What runs now, on which GPU, frame time, late frames, added delay, noise removed. |
-| `DenoiseModelCard` | class | **new** | webapp | `frontend/webapp/src/components/panels/DenoiseModelCard.vue` | Install state, size, licence and Download button per model; Inworld runtime state and command. |
+| `RaPanelDenoise` | class | **edit** | webapp | `frontend/webapp/src/components/panels/RaPanelDenoise.vue` | Rebuilt Basic and Advanced panel. |
+| `RaDenoiseLiveCard` | class | **new** | webapp | `frontend/webapp/src/components/panels/RaDenoiseLiveCard.vue` | What runs now, on which GPU, frame time, late frames, added delay, noise removed. |
+| `RaDenoiseModelCard` | class | **new** | webapp | `frontend/webapp/src/components/panels/RaDenoiseModelCard.vue` | Install state, size, licence and Download button per model; Inworld runtime state and command. |
 | `DenoiseApi` | class | **new** | webapp | `frontend/webapp/src/workstation/denoiseApi.ts` | Typed status and download calls; polls only while the panel is open. |
 | `DenoiseCopy` | class | **edit** | webapp | `frontend/webapp/src/components/panels/denoiseCopy.ts` | All texts rewritten; precision, hop and sample-length options removed. |
 | `NodeCardStats` | class | **edit** | webapp | `frontend/webapp/src/workstation/nodeCardStats.ts` | Card shows the running engine and device; amber on fallback. |
@@ -176,9 +176,9 @@ classDiagram
   class DefaultSettingsFactory
   class SettingsSchemaMigrator
   class SettingsValueDomainConstants
-  class PanelDenoise
-  class DenoiseLiveCard
-  class DenoiseModelCard
+  class RaPanelDenoise
+  class RaDenoiseLiveCard
+  class RaDenoiseModelCard
   class DenoiseApi
   class DenoiseCopy
   class NodeCardStats
@@ -187,11 +187,11 @@ classDiagram
   ModelAssetCatalog *-- ModelAssetSpec
   ModelController ..> ModelDownloadService
   ModelDownloadService ..> PinnedModelFetcher
-  PanelDenoise *-- DenoiseLiveCard
-  PanelDenoise *-- DenoiseModelCard
-  PanelDenoise ..> DenoiseCopy
-  DenoiseModelCard ..> DenoiseApi
-  DenoiseLiveCard ..> DenoiseApi
+  RaPanelDenoise *-- RaDenoiseLiveCard
+  RaPanelDenoise *-- RaDenoiseModelCard
+  RaPanelDenoise ..> DenoiseCopy
+  RaDenoiseModelCard ..> DenoiseApi
+  RaDenoiseLiveCard ..> DenoiseApi
   DenoiseApi ..> DenoiseController
   DenoiseApi ..> ModelController
   SettingsSchemaMigrator ..> DefaultSettingsFactory
@@ -261,6 +261,8 @@ classDiagram
 ```
 
 ## 4. Signatures
+
+> Plan before the build: names, paths, methods and test names here differ from the code. The tests as built are in `tests/test_dsp/test_m16_*.py`, `tests/test_dsp_inference/`, `tests/test_api/test_m16_*.py`, `tests/test_app/test_denoise_supervisor.py` and `test_game_warning*.py`, `tests/smoke/test_denoise_smoke.py` and `tests/validation/`.
 
 Every method also gets a docstring and the try/except/finally pattern.
 
@@ -446,14 +448,14 @@ Removed: `quality`, `hopSize`, `sampleLength`, `vadThresh` (no effect on these m
 ### First use from the panel
 ```mermaid
 sequenceDiagram
-  participant DenoiseModelCard
+  participant RaDenoiseModelCard
   participant DenoiseApi
   participant DenoiseController
   participant ModelController
   participant ModelDownloadService
-  DenoiseModelCard->>DenoiseApi: load status (panel opened)
+  RaDenoiseModelCard->>DenoiseApi: load status (panel opened)
   DenoiseApi->>DenoiseController: GET /api/denoise/status (recommended model for this GPU)
-  DenoiseModelCard->>DenoiseApi: Download clicked (size and licence shown first)
+  RaDenoiseModelCard->>DenoiseApi: Download clicked (size and licence shown first)
   DenoiseApi->>ModelController: POST /api/models/dpdfnet8/download
   ModelController->>ModelDownloadService: m_start(id) (hash check, then the node reloads its ladder without a restart)
 ```
@@ -544,6 +546,8 @@ The full gate also runs after every step: ruff, pyrefly, architecture tests, pyt
 
 ## 9. Test contract
 
+> Plan before the build: names, paths, methods and test names here differ from the code. The tests as built are in `tests/test_dsp/test_m16_*.py`, `tests/test_dsp_inference/`, `tests/test_api/test_m16_*.py`, `tests/test_app/test_denoise_supervisor.py` and `test_game_warning*.py`, `tests/smoke/test_denoise_smoke.py` and `tests/validation/`.
+
 | Id | File | Test | Verifies | Limit |
 |---|---|---|---|---|
 | T-16001-01 | `tests/architecture/test_dependencies.py` | test_dsp_inference_layer | The new library imports only dsp_core and dsp_math; speech_gate and denoise do not import each other. | - |
@@ -604,7 +608,7 @@ CI has no GPU and no weights: it uses a synthetic engine. Tests that need weight
 | Python's global lock delays the audio thread while the worker runs | Measured in S10 (longest `m_process` time under load). If it fails, DPDFNet moves into the same child-process design. |
 | The dry and clean voice misalign by a few samples | T-16003-04 fails the build. |
 | DirectML is in maintenance mode | Works today; Windows ML is the successor. Only `OnnxSessionHost` would change. |
-| Inworld has no ONNX version | Rust needs a port or conversion; noted in the migration guide. |
+| Inworld has no ONNX version | Another runtime needs a port or a conversion. |
 
 ## 12. Documentation and docs deck
 
@@ -612,8 +616,7 @@ CI has no GPU and no weights: it uses a synthetic engine. Tests that need weight
 |---|---|
 | `DSP_SPECIFICATION.md` section 4 | Rewritten: engines, ladder, delay formula, mixing, parameters |
 | `GUI_SPECIFICATION.md` sections 6 and 8 | New panel, messages, hardware ribbon meaning |
-| `ARCHITECTURE.md` | `dsp_inference` library, child process, V5 schema, default chain unchanged |
-| `RUST_MIGRATION_GUIDE.md` | `ort` with DirectML for DPDFNet; Inworld open item |
+| `ARCHITECTURE.md` | `dsp_inference` library, child process, V5 schema, default chain unchanged (as planned then; today `denoise` is in the default chain) |
 | `CONTRIBUTING.md`, `README.md` | Model download, `install-inworld`, running the GPU tests |
 | `MANUAL_TESTING_PLAN.md`, `CHANGELOG.md`, `KNOWN_DEFECTS.md` (KD-012, KD-016) | TC27, release note, package notes |
 | `AGENTS.md` | Library list gains `dsp_inference` (needs the user's approval, included in this plan) |
@@ -625,7 +628,7 @@ Commits stay separate: code, Markdown docs, generated deck. Branch `feature/M-16
 ## 13. As built: 16-001 and 16-002 (2026-12-22)
 
 **Differences from the plan**
-- Added classes: `InferenceConstants`, `DenoiseHardwareAdvisor` (the adapter-to-engines table; 16-003's ladder uses it), `DenoiseApiWiring`, and the enums `DenoiseGpuTier`, `DenoisePresetId`.
+- Added classes: `InferenceConstants`, `DenoiseHardwareAdvisor` (the adapter-to-engines table; 16-003's ladder uses it), `DenoiseApiWiring`, and the enums `DenoiseGpuTier` (since removed), `DenoisePresetId`.
 - The model catalog has no `inworld` entry: Inworld is installed by command, not downloaded as a file.
 - `ModelAssetSpec` also carries the title, file name and licence URL. `PinnedModelFetcher` reuses `SileroModelFetcher`, which stays.
 - The installer takes the Inworld package as a zip of the pinned commit, so it does not need git.
@@ -654,7 +657,7 @@ Changes Task 16-003. Where this differs from sections 1, 5, 7, 8 and 9, this sec
 
 ### 14.2 Prioritize denoise on GPU scheduler
 - Setting `gpuPriority`: `auto` (default), `on`, `off`. `auto` = on for Inworld and FastEnhancer-M, off for the other models. The tick box shows the effective value; touching it stores `on` or `off`.
-- Applies at once, without a restart: `D3DKMTSetProcessSchedulingPriorityClass`, High when on, Normal when off, on the app process (DPDFNet) or the Inworld child. Never Realtime, which could freeze the desktop.
+- Applies at once, without a restart: `D3DKMTSetProcessSchedulingPriorityClass`, High when on, Normal when off, on the process that runs the model (the app or the Inworld child), and only when the model runs on the card of the game; DPDFNet runs on the processor and needs none. Never Realtime, which could freeze the desktop.
 - Measured 2026-12-22: a normal (non-administrator) process may set High. Its effect against a running game is **not measured**; if S12 shows none, the option is removed.
 
 Panel texts:
@@ -700,7 +703,7 @@ Panel texts:
 - **Restart:** only a *saved* choice restarts the app, not one previewed in the open popup, and not with `--no-persist`. The new process gets the same command line and the same log files. If it cannot be started after three attempts, the old one has already stopped its audio and ends with an error in the log.
 - **Web page:** `GET /api/state` names the running process; a page that sees another one reloads its settings, so it cannot save the old model back.
 - **Preview (audition):** opening the AI Denoise popup solos the node on a preview copy with its own model. The copy runs on the **processor**, so the graphics card stays free for the live voice. A preview of Inworld uses DPDFNet-8, or passes the microphone when no DPDFNet model is downloaded. It never starts a second Inworld process.
-- **DPDFNet-8 headroom:** 10 ms more delay by default (`DenoiseEngine.m_get_headroom_samples`). DirectML needs about 6.5 ms per hop for this model, and about 10% of hops were late without it.
+- **DPDFNet-8 headroom** (gone since DPDFNet moved to the processor on 2026-12-22, together with the method below): 10 ms more delay by default (`DenoiseEngine.m_get_headroom_samples`). DirectML needs about 6.5 ms per hop for this model, and about 10% of hops were late without it.
 - **GPU priority of Inworld:** the child publishes its own process id, because `python.exe` in a virtual environment only starts the real process.
 - **Warning window:** a native Windows window in the app's colours: Dismiss with a 30 s countdown next to a purple switch button, and a long red "Don't show me this warning again" below. It dismisses itself when the countdown ends. It never takes the keyboard focus, so a full-screen game is not minimized. Tk was dropped: it takes the focus when its first window opens, and it ended the whole app when another thread freed its objects.
 - **`--test-env`:** AI Denoise is unlocked but stays out of the default chain (D12), through `EnvironmentConstants.OPT_IN_NODES`.
@@ -728,7 +731,7 @@ Panel texts:
 | Killed Inworld process | microphone passes meanwhile, back after 3.1 s |
 | Warning window | all three hotkeys work, focus stays where it was, closes when the game ends |
 
-**Open question:** DPDFNet-8 is faster on this processor than on the graphics card and would then cost a game no frames. The decision to run on the graphics card stands until the maintainer changes it.
+**Decided (2026-12-22):** DPDFNet runs on the processor only. DPDFNet-8 was faster there than on the graphics card, and there it costs a game no frames.
 
 **Not yet verified**
 - The listening test (Test Case 27, part B).
