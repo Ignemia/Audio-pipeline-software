@@ -3,7 +3,7 @@
 import numpy as np
 
 from src.dsp_core import DspBaseConstants, SampleRateRange
-from src.dsp_math import DspConstants, DspUnitConverter, ScratchBuffer
+from src.dsp_math import DspConstants, DspUnitConverter, ScratchBuffer, WindowFactory
 from src.dsp_output_controls.enums import GeometryFadePhase
 from src.dsp_output_controls.safety_limiter_constants import SafetyLimiterConstants
 
@@ -44,15 +44,11 @@ class GeometryFadeSequencer:
                 ),
             )
             # Raised cosine: the ends of a straight ramp tick in a deep, loud voice.
-            steps = np.arange(self.__m_fade_samples, dtype=np.float64)
-            fall = np.cos(np.pi * steps / float(self.__m_fade_samples - 1))
-            rise = np.cos(np.pi * (steps + DspConstants.UNITY) / float(self.__m_fade_samples))
-            self.__m_desc_unit = (DspConstants.HALF * (DspConstants.UNITY + fall)).astype(
-                np.float32
-            )
-            self.__m_asc_unit = (DspConstants.HALF * (DspConstants.UNITY - rise)).astype(
-                np.float32
-            )
+            fall = WindowFactory.s_RaisedCosineFall(self.__m_fade_samples)
+            # The rise is a fall one step longer, read backwards without its silent end.
+            rise = WindowFactory.s_RaisedCosineFall(self.__m_fade_samples + 1)[-2::-1]
+            self.__m_desc_unit = fall.astype(np.float32)
+            self.__m_asc_unit = rise.astype(np.float32)
             self.__m_ramp_buf = ScratchBuffer.s_Ensure(
                 self.__m_ramp_buf, self.__m_fade_samples, fill=0.0
             )

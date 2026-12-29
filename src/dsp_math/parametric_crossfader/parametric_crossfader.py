@@ -9,6 +9,7 @@ from src.dsp_math.dsp_constants import DspConstants
 from src.dsp_math.dsp_unit_converter import DspUnitConverter
 from src.dsp_math.parametric_crossfader.enums import FadeCurve
 from src.dsp_math.scratch_buffer import ScratchBuffer
+from src.dsp_math.window_factory import WindowFactory
 
 
 class ParametricCrossfader:
@@ -50,8 +51,7 @@ class ParametricCrossfader:
                 return False
             length = max(1, DspUnitConverter.s_MsToSamples(fade_ms, rate))
             if self.__m_curve == FadeCurve.RAISED_COSINE:
-                angle = np.arange(length, dtype=np.float64) * (math.pi / max(1, length - 1))
-                ramp = DspConstants.HALF * (DspConstants.UNITY + np.cos(angle))
+                ramp = WindowFactory.s_RaisedCosineFall(length)
             else:
                 steps = np.arange(1, length + 1, dtype=np.float64) / float(length)
                 ramp = DspConstants.UNITY - steps
