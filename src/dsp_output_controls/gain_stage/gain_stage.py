@@ -39,7 +39,7 @@ class GainStage(ILevelStage):
         finally:
             pass
 
-    def __m_effective_target(self) -> float:
+    def m_get_target_gain(self) -> float:
         """Compute signed linear target gain."""
         try:
             sign = (
@@ -56,7 +56,7 @@ class GainStage(ILevelStage):
     def m_configure(self, sample_rate: int) -> bool:
         """Reconfigure smoother coefficients and snap to current target."""
         try:
-            return self.__m_level.m_configure(sample_rate, self.__m_effective_target())
+            return self.__m_level.m_configure(sample_rate, self.m_get_target_gain())
         except Exception:
             return False
         finally:
@@ -95,7 +95,7 @@ class GainStage(ILevelStage):
             if parsed.m_is_err() or numeric is None:
                 return parsed.m_as_error()
             self.__m_gain_db = numeric
-            if not self.__m_level.m_set_target(self.__m_effective_target()):
+            if not self.__m_level.m_set_target(self.m_get_target_gain()):
                 return ServiceResult.s_Err(LevelStageConstants.MSG_APPLY_FAILED)
             return ServiceResult.s_Ok(numeric)
         except Exception as exc:
@@ -107,7 +107,7 @@ class GainStage(ILevelStage):
         """Apply polarity inversion."""
         try:
             self.__m_invert = flag
-            return self.__m_level.m_set_target(self.__m_effective_target())
+            return self.__m_level.m_set_target(self.m_get_target_gain())
         except Exception:
             return False
         finally:
@@ -173,7 +173,7 @@ class GainStage(ILevelStage):
     def m_reset(self) -> bool:
         """Snap smoother to target and clear first-block flag."""
         try:
-            return self.__m_level.m_reset(self.__m_effective_target())
+            return self.__m_level.m_reset(self.m_get_target_gain())
         except Exception:
             return False
         finally:

@@ -9,7 +9,7 @@ from src.dsp_core import (
     ServiceResult,
     StatusCode,
 )
-from src.dsp_math import DspUnitConverter, FaultCoverCrossfader
+from src.dsp_math import FaultCoverCrossfader
 from src.dsp_nodes.io_common.io_node_constants import IoNodeConstants
 from src.dsp_nodes.io_common.io_node_param_keys import IoNodeParamKeys
 from src.dsp_output_controls import (
@@ -183,9 +183,9 @@ class IoLevelNode(AudioNode):
             pass
 
     def m_fault_fallback(self, audio_buffer: np.ndarray) -> np.ndarray:
-        """Fail safe on fault: sanitized, never louder than the gain setting, limited."""
+        """Fail safe on fault: the gain setting with its polarity, never louder, limited."""
         try:
-            gain = DspUnitConverter.s_DbToLinear(self.m_gain.m_get_gain_db())
+            gain = self.m_gain.m_get_target_gain()
             return self.__m_fallback.m_apply(audio_buffer, gain, self.m_get_fallback_limit())
         except Exception:
             return np.zeros_like(audio_buffer)

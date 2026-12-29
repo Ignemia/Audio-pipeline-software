@@ -76,6 +76,20 @@ class TestIoNodes:
         finally:
             pass
 
+    @pytest.mark.parametrize(("trim_db", "expected"), [(-6.0206, -0.125), (6.0206, -0.25)])
+    def test_the_fault_fallback_keeps_the_polarity(self, trim_db: float, expected: float) -> None:
+        """An inverted microphone stays inverted while a fault is covered, and never louder."""
+        try:
+            mic = MicInputNode(sample_rate=48000)
+            assert mic.m_set_parameter("phaseInvert", True).m_is_ok()
+            assert mic.m_set_parameter("trim", trim_db).m_is_ok()
+            covered = mic.m_fault_fallback(np.full(64, 0.25, dtype=np.float32))
+            np.testing.assert_allclose(covered, expected, atol=1e-4)
+        except Exception:
+            raise
+        finally:
+            pass
+
     def test_virtual_output_cap_clip_guard_and_audition_clone_isolation(self) -> None:
         """Verify outputCap ceiling clamping, clip metrics, clone isolation, and NaN scrubbing."""
         try:

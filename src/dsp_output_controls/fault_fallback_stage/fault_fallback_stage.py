@@ -21,7 +21,10 @@ class FaultFallbackStage:
             pass
 
     def m_apply(self, audio_buffer: np.ndarray, gain: float, limit: float) -> np.ndarray:
-        """Return a finite copy times min(1, gain), clipped to min(1, limit); silence if not."""
+        """Return a finite copy times gain, clipped to min(1, limit); silence if not.
+
+        gain is signed: a negative one inverts the polarity. Its amount counts at most as 1.
+        """
         try:
             if audio_buffer.ndim != 1:
                 return np.zeros_like(audio_buffer)
@@ -29,7 +32,8 @@ class FaultFallbackStage:
             self.__m_out_buf = ScratchBuffer.s_Ensure(self.__m_out_buf, block_length)
             safe = self.__m_out_buf[:block_length]
             SampleSanitizer.s_SanitizeInto(audio_buffer, safe)
-            np.multiply(safe, min(DspConstants.UNITY, gain), out=safe)
+            amount_held = max(-DspConstants.UNITY, min(DspConstants.UNITY, gain))
+            np.multiply(safe, amount_held, out=safe)
             held = min(LevelStageConstants.SAFETY_LIMIT, limit)
             np.clip(safe, -held, held, out=safe)
             return safe
