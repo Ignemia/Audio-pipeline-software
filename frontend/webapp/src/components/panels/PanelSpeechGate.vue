@@ -34,18 +34,18 @@ const THRESH_GAP_MIN = 0.05;
 // Minimum Speech Time (onsetMs): log-scaled 20 ms .. 3 s so the short end stays precise.
 const ONSET_MIN_MS = 20;
 const ONSET_MAX_MS = 3000;
-const ONSET_STEPS = 1000;
+const LOG_SLIDER_STEPS = 1000;
 /** The place of the Minimum Speech Time on its logarithmic slider. */
 const onsetToPos = (ms: number): number =>
-  Math.round((Math.log(Math.max(ONSET_MIN_MS, ms) / ONSET_MIN_MS) / Math.log(ONSET_MAX_MS / ONSET_MIN_MS)) * ONSET_STEPS);
+  Math.round((Math.log(Math.max(ONSET_MIN_MS, ms) / ONSET_MIN_MS) / Math.log(ONSET_MAX_MS / ONSET_MIN_MS)) * LOG_SLIDER_STEPS);
 /** The Minimum Speech Time of a slider place, in round steps. */
 const posToOnset = (pos: number): number => {
-  const ms = ONSET_MIN_MS * Math.pow(ONSET_MAX_MS / ONSET_MIN_MS, pos / ONSET_STEPS);
+  const ms = ONSET_MIN_MS * Math.pow(ONSET_MAX_MS / ONSET_MIN_MS, pos / LOG_SLIDER_STEPS);
   return clampNumber(ms < 200 ? Math.round(ms / 5) * 5 : Math.round(ms / 10) * 10, ONSET_MIN_MS, ONSET_MAX_MS);
 };
 /** The place of the look-ahead on its logarithmic slider. */
 const lookaheadToPos = (ms: number): number =>
-  Math.round((Math.log(Math.max(LOOKAHEAD_MIN_MS, ms) / LOOKAHEAD_MIN_MS) / Math.log(LOOKAHEAD_MAX_MS / LOOKAHEAD_MIN_MS)) * ONSET_STEPS);
+  Math.round((Math.log(Math.max(LOOKAHEAD_MIN_MS, ms) / LOOKAHEAD_MIN_MS) / Math.log(LOOKAHEAD_MAX_MS / LOOKAHEAD_MIN_MS)) * LOG_SLIDER_STEPS);
 /** The step the look-ahead is rounded to: finer for short times. */
 function lookaheadStep(ms: number): number {
   if (ms < 200) return 5;
@@ -53,14 +53,14 @@ function lookaheadStep(ms: number): number {
 }
 /** The look-ahead of a slider place, in round steps. */
 const posToLookahead = (pos: number): number => {
-  const ms = LOOKAHEAD_MIN_MS * Math.pow(LOOKAHEAD_MAX_MS / LOOKAHEAD_MIN_MS, pos / ONSET_STEPS);
+  const ms = LOOKAHEAD_MIN_MS * Math.pow(LOOKAHEAD_MAX_MS / LOOKAHEAD_MIN_MS, pos / LOG_SLIDER_STEPS);
   const step = lookaheadStep(ms);
   return clampNumber(Math.round(ms / step) * step, LOOKAHEAD_MIN_MS, LOOKAHEAD_MAX_MS);
 };
 /** The look-ahead as its slider shows it while dragged. */
 const lookahead = releaseSlider(() => n(props.nodeState.lookaheadMs, LOOKAHEAD_DEFAULT_MS), lookaheadToPos, posToLookahead);
 /** A time as milliseconds or seconds. */
-const onsetText = (ms: number): string => (ms >= 1000 ? `${(ms / 1000).toFixed(2)} s` : `${Math.round(ms)} ms`);
+const durationText = (ms: number): string => (ms >= 1000 ? `${(ms / 1000).toFixed(2)} s` : `${Math.round(ms)} ms`);
 
 /** A value set by hand leaves the preset. */
 function markCustom(): void {
@@ -85,7 +85,7 @@ function onSensitivity(ev: Event): void {
 }
 
 /** Take the Minimum Speech Time from its slider. */
-function onOnset(ev: Event): void {
+function setMinimumSpeech(ev: Event): void {
   props.nodeState.onsetMs = posToOnset(val(ev));
 }
 
@@ -95,7 +95,7 @@ function onLookahead(ev: Event): void {
 }
 
 /** Set the open threshold and keep the close threshold below it. */
-function onOnThresh(ev: Event): void {
+function setOpenThreshold(ev: Event): void {
   setOwned('onThresh', val(ev));
   const maxOff = Math.max(0.01, n(props.nodeState.onThresh) - THRESH_GAP_MIN);
   if (n(props.nodeState.offThresh) > maxOff) props.nodeState.offThresh = Math.round(maxOff * 100) / 100;
@@ -154,9 +154,9 @@ function onOnThresh(ev: Event): void {
         <div class="ra-param-card">
           <div class="ra-param-label-row">
             <span class="ra-param-name-wrap"><span>Minimum Speech Time</span><HelpBtn help-key="sgate_min_speech" /></span>
-            <span id="val-sgate-min-speech" class="ra-param-val">{{ onsetText(n(nodeState.onsetMs, 40)) }}</span>
+            <span id="val-sgate-min-speech" class="ra-param-val">{{ durationText(n(nodeState.onsetMs, 40)) }}</span>
           </div>
-          <input id="slider-sgate-min-speech" type="range" class="ra-param-slider" min="0" :max="ONSET_STEPS" step="1" :value="onsetToPos(n(nodeState.onsetMs, 40))" @input="onOnset">
+          <input id="slider-sgate-min-speech" type="range" class="ra-param-slider" min="0" :max="LOG_SLIDER_STEPS" step="1" :value="onsetToPos(n(nodeState.onsetMs, 40))" @input="setMinimumSpeech">
           <div class="ra-param-scale">
             <span>20 ms</span><span>Ignore Clicks (40–80 ms)</span><span>3 s</span>
           </div>
@@ -174,9 +174,9 @@ function onOnThresh(ev: Event): void {
         <div class="ra-param-card ra-param-card--wide">
           <div class="ra-param-label-row">
             <span class="ra-param-name-wrap"><span>Lookahead (Pre-Roll)</span><HelpBtn help-key="sgate_lookahead" /></span>
-            <span id="val-sgate-lookahead" class="ra-param-val">{{ onsetText(lookahead.value) }}</span>
+            <span id="val-sgate-lookahead" class="ra-param-val">{{ durationText(lookahead.value) }}</span>
           </div>
-          <input id="slider-sgate-lookahead" type="range" class="ra-param-slider" min="0" :max="ONSET_STEPS" step="1" :value="lookahead.place" @input="lookahead.drag(val($event))" @change="onLookahead">
+          <input id="slider-sgate-lookahead" type="range" class="ra-param-slider" min="0" :max="LOG_SLIDER_STEPS" step="1" :value="lookahead.place" @input="lookahead.drag(val($event))" @change="onLookahead">
           <div class="ra-param-scale">
             <span>Fast (20 ms)</span><span>Safe Onsets (120 ms)</span><span>Max (4 s)</span>
           </div>
@@ -202,7 +202,7 @@ function onOnThresh(ev: Event): void {
             <span class="ra-param-name-wrap"><span>Open Probability</span><HelpBtn help-key="sgate_thresholds" /></span>
             <span id="val-sgate-on" class="ra-param-val">{{ n(nodeState.onThresh, 0.5).toFixed(2) }}</span>
           </div>
-          <input type="range" class="ra-param-slider" min="0.06" max="0.95" step="0.01" :value="n(nodeState.onThresh, 0.5)" @input="onOnThresh">
+          <input type="range" class="ra-param-slider" min="0.06" max="0.95" step="0.01" :value="n(nodeState.onThresh, 0.5)" @input="setOpenThreshold">
         </div>
         <div class="ra-param-card">
           <div class="ra-param-label-row">
@@ -230,9 +230,9 @@ function onOnThresh(ev: Event): void {
         <div class="ra-param-card">
           <div class="ra-param-label-row">
             <span class="ra-param-name-wrap"><span>Lookahead (Pre-Roll)</span><HelpBtn help-key="sgate_lookahead" /></span>
-            <span id="val-sgate-lookahead-adv" class="ra-param-val">{{ onsetText(lookahead.value) }}</span>
+            <span id="val-sgate-lookahead-adv" class="ra-param-val">{{ durationText(lookahead.value) }}</span>
           </div>
-          <input id="slider-sgate-lookahead-adv" type="range" class="ra-param-slider" min="0" :max="ONSET_STEPS" step="1" :value="lookahead.place" @input="lookahead.drag(val($event))" @change="onLookahead">
+          <input id="slider-sgate-lookahead-adv" type="range" class="ra-param-slider" min="0" :max="LOG_SLIDER_STEPS" step="1" :value="lookahead.place" @input="lookahead.drag(val($event))" @change="onLookahead">
           <div class="ra-param-scale">
             <span>Fast (20 ms)</span><span>Safe Onsets (120 ms)</span><span>Max (4 s)</span>
           </div>
@@ -254,9 +254,9 @@ function onOnThresh(ev: Event): void {
         <div class="ra-param-card">
           <div class="ra-param-label-row">
             <span class="ra-param-name-wrap"><span>Minimum Speech Time</span><HelpBtn help-key="sgate_min_speech" /></span>
-            <span class="ra-param-val">{{ onsetText(n(nodeState.onsetMs, 40)) }}</span>
+            <span class="ra-param-val">{{ durationText(n(nodeState.onsetMs, 40)) }}</span>
           </div>
-          <input type="range" class="ra-param-slider" min="0" :max="ONSET_STEPS" step="1" :value="onsetToPos(n(nodeState.onsetMs, 40))" @input="onOnset">
+          <input type="range" class="ra-param-slider" min="0" :max="LOG_SLIDER_STEPS" step="1" :value="onsetToPos(n(nodeState.onsetMs, 40))" @input="setMinimumSpeech">
         </div>
         <div class="ra-param-card">
           <div class="ra-param-label-row">

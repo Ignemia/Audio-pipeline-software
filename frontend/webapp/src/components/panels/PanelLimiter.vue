@@ -17,7 +17,7 @@ const props = defineProps<{ type: NodeId; nodeState: NodeBaseState; adv: boolean
 const val = (ev: Event): string => (ev.target as HTMLInputElement).value;
 
 const ceil = computed(() => (props.nodeState.ceiling !== undefined ? Number(props.nodeState.ceiling) : LimiterUiConstants.DEFAULT_CEILING_DB));
-const rMode = computed(() => {
+const reactionMode = computed(() => {
   if (props.nodeState.reactionMode) return String(props.nodeState.reactionMode);
   return Number(props.nodeState.release) <= LimiterUiConstants.FAST_RELEASE_MS + LimiterUiConstants.REACTION_GUESS_MARGIN_MS ? LimiterUiConstants.REACTION_FAST : LimiterUiConstants.REACTION_SMOOTH;
 });
@@ -26,7 +26,7 @@ const lookahead = computed(() => num(props.nodeState.lookahead, LimiterUiConstan
 const holdMs = computed(() => num(props.nodeState.holdMs, LimiterUiConstants.DEFAULT_HOLD_MS));
 const truePeak = computed(() => props.nodeState.truePeak !== false);
 const autoRel = computed(() => props.nodeState.autoRelease !== false);
-const reactionLabel = computed(() => reactionText(rMode.value, release.value));
+const reactionLabel = computed(() => reactionText(reactionMode.value, release.value));
 
 // Animation of the Basic mode Scream Guard.
 const barWidth = ref('');
@@ -126,11 +126,11 @@ onBeforeUnmount(() => {
             <span id="val-lim-reaction" class="ra-param-val ra-param-val--below">{{ reactionLabel }}</span>
           </div>
           <div class="ra-lim-reaction-group">
-            <button type="button" class="ra-seg-opt-btn ra-seg-opt-btn--tinted ra-two-line" :class="{ 'is-active': rMode === LimiterUiConstants.REACTION_FAST }" :data-mode="LimiterUiConstants.REACTION_FAST" @click="setLimiterReaction(LimiterUiConstants.REACTION_FAST)"><ChipLabel text="Fast (Gaming / Screams)" /></button>
-            <button type="button" class="ra-seg-opt-btn ra-seg-opt-btn--tinted ra-two-line" :class="{ 'is-active': rMode === LimiterUiConstants.REACTION_SMOOTH }" :data-mode="LimiterUiConstants.REACTION_SMOOTH" @click="setLimiterReaction(LimiterUiConstants.REACTION_SMOOTH)"><ChipLabel text="Smooth (Radio / Podcast)" /></button>
+            <button type="button" class="ra-seg-opt-btn ra-seg-opt-btn--tinted ra-two-line" :class="{ 'is-active': reactionMode === LimiterUiConstants.REACTION_FAST }" :data-mode="LimiterUiConstants.REACTION_FAST" @click="setLimiterReaction(LimiterUiConstants.REACTION_FAST)"><ChipLabel text="Fast (Gaming / Screams)" /></button>
+            <button type="button" class="ra-seg-opt-btn ra-seg-opt-btn--tinted ra-two-line" :class="{ 'is-active': reactionMode === LimiterUiConstants.REACTION_SMOOTH }" :data-mode="LimiterUiConstants.REACTION_SMOOTH" @click="setLimiterReaction(LimiterUiConstants.REACTION_SMOOTH)"><ChipLabel text="Smooth (Radio / Podcast)" /></button>
           </div>
           <div class="ra-form-hint ra-param-note">
-            {{ rMode === LimiterUiConstants.REACTION_FAST ? 'Instantly resets after a loud yell so following quiet words are not swallowed.' : 'Gently fades out after sustained loud speech for seamless radio tone.' }}
+            {{ reactionMode === LimiterUiConstants.REACTION_FAST ? 'Instantly resets after a loud yell so following quiet words are not swallowed.' : 'Gently fades out after sustained loud speech for seamless radio tone.' }}
           </div>
         </div>
       </template>

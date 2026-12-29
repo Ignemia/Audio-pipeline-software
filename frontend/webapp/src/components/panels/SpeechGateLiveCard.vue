@@ -14,9 +14,9 @@ const props = defineProps<{ nodeState: NodeBaseState }>();
 /** The same settings, with the values of a set typed. */
 const settings = computed(() => props.nodeState as SpeechGateNodeState);
 /** A probability as a place on the bar. */
-const pct = (p: number): number => clampNumber(p * 100, 0, 100);
-const onPct = computed(() => pct(Number(props.nodeState.onThresh ?? 0.5)).toFixed(1));
-const offPct = computed(() => pct(Number(props.nodeState.offThresh ?? 0.35)).toFixed(1));
+const probabilityPercent = (p: number): number => clampNumber(p * 100, 0, 100);
+const onPct = computed(() => probabilityPercent(Number(props.nodeState.onThresh ?? 0.5)).toFixed(1));
+const offPct = computed(() => probabilityPercent(Number(props.nodeState.offThresh ?? 0.35)).toFixed(1));
 // Input level meter spans -80 .. 0 dBFS (levelPercent); the hysteresis mirrors SpeechGateConstants.LEVEL_HYSTERESIS_DB.
 const LEVEL_HYSTERESIS_DB = 6;
 const minLevel = computed(() => Number(props.nodeState.minLevelDb ?? -50));
@@ -82,7 +82,7 @@ const isFallback = computed(() => Boolean(live.value && !live.value.modelLoaded 
       <span id="sgate-live-state" class="ra-gate-state-pill" :class="stateClasses">{{ pillText }}</span>
     </div>
     <div class="ra-gate-live-track">
-      <div id="sgate-live-bar" class="ra-gate-live-fill" :style="live ? { width: `${pct(live.prob).toFixed(1)}%` } : undefined"></div>
+      <div id="sgate-live-bar" class="ra-gate-live-fill" :style="live ? { width: `${probabilityPercent(live.prob).toFixed(1)}%` } : undefined"></div>
       <div class="ra-gate-close-marker" :style="{ left: `${offPct}%` }" title="Close Threshold (probability)"></div>
       <div class="ra-gate-thresh-marker" :style="{ left: `${onPct}%` }" title="Open Threshold (probability)"></div>
     </div>
