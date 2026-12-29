@@ -18,6 +18,7 @@ export const review = reactive({
   positionSec: 0,
   durationSec: 0,
   loadError: false,
+  isListed: false, // the app has answered with the list at least once
   volume: '1.0',
 });
 
@@ -67,6 +68,7 @@ async function loadTakeList(): Promise<boolean> {
   const data = await fetchData(API_PATHS.recordings);
   review.loadError = !data;
   if (!data) return false;
+  review.isListed = true;
   review.takes = Array.isArray(data.recordings) ? (data.recordings as RecordingTake[]) : [];
   if (review.takes.length === 0) {
     review.selectedTake = null;
@@ -74,6 +76,12 @@ async function loadTakeList(): Promise<boolean> {
     clearLoadedAudio();
   }
   return true;
+}
+
+/** Why no take is open: the list is still read, the app does not answer, or there is none. */
+export function missingTakeReason(): 'loading' | 'unreachable' | 'none' {
+  if (review.loadError) return 'unreachable';
+  return review.isListed ? 'none' : 'loading';
 }
 
 /** Open the preferred take if it is in the list, else the open one, else the first. */

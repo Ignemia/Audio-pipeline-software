@@ -6,6 +6,7 @@ import { ReviewConstants as RC } from '../src/review/ReviewConstants.ts';
 import {
   deleteTake,
   getDurationSec,
+  missingTakeReason,
   onReviewKeydown,
   refreshTakes,
   releaseAudio,
@@ -105,7 +106,7 @@ beforeEach(() => {
   if (context) context.state = 'running';
   globalThis.fetch = emptyTakes;
   setVolume('1.0');
-  Object.assign(review, { isLooping: false, activeTrack: RC.TRACK_A, takes: [], loadError: false });
+  Object.assign(review, { isLooping: false, activeTrack: RC.TRACK_A, takes: [], loadError: false, isListed: false });
   calls.length = 0;
   activeSources.length = 0;
 });
@@ -420,4 +421,14 @@ test('a refresh that gets no answer says so and keeps the takes', async () => {
   assert.equal(review.takes.length, 1);
   assert.equal(review.selectedTake?.recording_id, TAKE.recording_id);
   assert.equal(getDurationSec(), RAW_SEC);
+});
+
+test('an empty Compare says whether the list is still read, not reachable or really empty', async () => {
+  globalThis.fetch = async () => ({ ok: false, status: 500, json: async () => ({ success: false }) }) as unknown as Response;
+  assert.equal(missingTakeReason(), 'loading');
+  await refreshTakes();
+  assert.equal(missingTakeReason(), 'unreachable');
+  globalThis.fetch = async () => ({ ok: true, status: 200, json: async () => ({ success: true, data: { recordings: [] } }) }) as unknown as Response;
+  await refreshTakes();
+  assert.equal(missingTakeReason(), 'none');
 });
