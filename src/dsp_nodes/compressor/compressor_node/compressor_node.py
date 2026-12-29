@@ -45,6 +45,7 @@ class CompressorNode(AudioNode, ILatencyReportingNode):
                 self.m_telemetry, self.__m_cfg
             )
             self.__m_engine: CompressorEngine = CompressorEngine(sample_rate, self.__m_cfg)
+            self.__m_is_in_batch: bool = False
             if not self.__m_init_default_parameters():
                 raise RuntimeError("Failed initializing CompressorNode defaults")
         except Exception as exc:
@@ -75,8 +76,10 @@ class CompressorNode(AudioNode, ILatencyReportingNode):
             pass
 
     def __m_refresh_active_engines(self, snap_makeup: bool = False) -> bool:
-        """Hand the current settings to the signal path."""
+        """Hand the current settings to the signal path; inside a batch its end does that."""
         try:
+            if self.__m_is_in_batch:
+                return True
             return self.__m_engine.m_refresh(
                 self.m_sample_rate, self.__m_resolve_active_profile(), snap_makeup
             )
@@ -123,6 +126,29 @@ class CompressorNode(AudioNode, ILatencyReportingNode):
             )
         finally:
             pass
+
+    def m_apply_batch_changes(
+        self,
+        params: dict[str, object],
+        enabled: bool | None,
+        mode: NodeConfigMode | None,
+    ) -> ServiceResult[bool]:
+        """Store the whole batch first, then hand it to the signal path once."""
+        try:
+            self.__m_is_in_batch = True
+            applied = super().m_apply_batch_changes(params, enabled, mode)
+            self.__m_is_in_batch = False
+            if applied.m_is_ok() and not self.__m_refresh_active_engines():
+                return ServiceResult.s_Err(
+                    AudioNodeConstants.MSG_BATCH_NOT_TAKEN, code=StatusCode.ERROR, data=False
+                )
+            return applied
+        except Exception as exc:
+            return ServiceResult.s_Err(
+                f"Compressor batch update failed: {exc}", code=StatusCode.ERROR, data=False
+            )
+        finally:
+            self.__m_is_in_batch = False
 
     def m_validate_parameter(self, param_name: str, value: object) -> ServiceResult[bool]:
         """Side-effect-free validation mirroring m_set_parameter."""

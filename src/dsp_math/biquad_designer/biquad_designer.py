@@ -1,5 +1,7 @@
 """Butterworth and elliptic filter design to second-order sections."""
 
+from functools import lru_cache
+
 import numpy as np
 from scipy import signal
 
@@ -10,16 +12,33 @@ from src.dsp_math.biquad_sos_cascade import BiquadSosCascade
 class BiquadDesigner:
     """Designs Butterworth and elliptic SOS cascades."""
 
+    KEPT_DESIGNS: int = 32
+
     @staticmethod
-    def s_ButterSos(kind: FilterKind, order: int, normalized_cutoff: float) -> np.ndarray:
-        """Return SOS coefficients for a cutoff normalized to Nyquist (0..1)."""
+    @lru_cache(maxsize=KEPT_DESIGNS)
+    def c_DesignButter(kind: FilterKind, order: int, normalized_cutoff: float) -> np.ndarray:
+        """Design a Butterworth cascade, or give the kept one; the caller must not change it."""
         try:
-            if kind is None or order <= 0:
-                return np.empty((0, BiquadSosCascade.SOS_COLUMNS), dtype=np.float64)
             return np.asarray(
                 signal.butter(order, normalized_cutoff, btype=kind.value, output="sos"),
                 dtype=np.float64,
             )
+        except Exception as exc:
+            raise RuntimeError("BiquadDesigner.c_DesignButter failed") from exc
+        finally:
+            pass
+
+    @staticmethod
+    def s_ButterSos(kind: FilterKind, order: int, normalized_cutoff: float) -> np.ndarray:
+        """Return SOS coefficients for a cutoff normalized to Nyquist (0..1).
+
+        The last designs are kept: the preview copies of a node ask for the filter that the
+        node itself has just designed, on the audio thread.
+        """
+        try:
+            if kind is None or order <= 0:
+                return np.empty((0, BiquadSosCascade.SOS_COLUMNS), dtype=np.float64)
+            return BiquadDesigner.c_DesignButter(kind, order, normalized_cutoff).copy()
         except Exception as exc:
             raise RuntimeError("BiquadDesigner.s_ButterSos failed") from exc
         finally:

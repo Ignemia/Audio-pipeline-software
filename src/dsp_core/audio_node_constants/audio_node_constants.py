@@ -8,6 +8,7 @@ class AudioNodeConstants:
 
     MSG_BATCH_APPLIED: str = "Parameter batch applied"
     MSG_BATCH_FAILED: str = "Batch apply error: {error}"
+    MSG_BATCH_NOT_TAKEN: str = "A part of the node refused the settings; the old ones stay"
     MSG_COPY_FAILED: str = "Node settings could not be copied"
     MSG_ENABLE_REFUSED: str = "The node refused to switch on or off"
     MSG_MODE_REFUSED: str = "The node refused the configuration mode"

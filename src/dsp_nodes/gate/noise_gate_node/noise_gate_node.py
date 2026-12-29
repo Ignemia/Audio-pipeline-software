@@ -54,6 +54,7 @@ class NoiseGateNode(AudioNode, ICalibratable, ILatencyReportingNode):
                 sample_rate, self.__m_cfg.m_get_settings()
             )
             self.__m_latency_published: bool = False
+            self.__m_is_in_batch: bool = False
             if not self.__m_init_default_parameters():
                 raise RuntimeError("Failed initializing NoiseGateNode default parameters")
         except Exception as exc:
@@ -82,8 +83,13 @@ class NoiseGateNode(AudioNode, ICalibratable, ILatencyReportingNode):
             pass
 
     def __m_reconfigure_engines(self) -> bool:
-        """Hand the settings to the signal path and the calibration; False if one refused."""
+        """Hand the settings to the signal path and the calibration; False if one refused.
+
+        Inside a batch nothing is handed over: the end of the batch does that once.
+        """
         try:
+            if self.__m_is_in_batch:
+                return True
             settings = self.__m_cfg.m_get_settings()
             results = (
                 self.__m_processor.m_configure(
@@ -256,17 +262,27 @@ class NoiseGateNode(AudioNode, ICalibratable, ILatencyReportingNode):
         enabled: bool | None,
         mode: NodeConfigMode | None,
     ) -> ServiceResult[bool]:
-        """Apply a batch with thresh first, so its closeThresh wins over the Basic hysteresis."""
+        """Apply a batch with thresh first, so its closeThresh wins over the Basic hysteresis.
+
+        The signal path gets the settings once, after the last of them.
+        """
         try:
             if GateParamKeys.THRESH in params:
                 params = {GateParamKeys.THRESH: params[GateParamKeys.THRESH], **params}
-            return super().m_apply_batch_changes(params, enabled, mode)
+            self.__m_is_in_batch = True
+            applied = super().m_apply_batch_changes(params, enabled, mode)
+            self.__m_is_in_batch = False
+            if applied.m_is_ok() and not self.__m_reconfigure_engines():
+                return ServiceResult.s_Err(
+                    GateConstants.MSG_SETUP_FAILED, code=StatusCode.ERROR, data=False
+                )
+            return applied
         except Exception as exc:
             return ServiceResult.s_Err(
                 f"Gate batch update failed: {exc}", code=StatusCode.ERROR, data=False
             )
         finally:
-            pass
+            self.__m_is_in_batch = False
 
     def m_validate_parameter(self, param_name: str, value: object) -> ServiceResult[bool]:
         """Side-effect-free check of m_set_parameter: a batch is checked before any is set."""
