@@ -20,6 +20,7 @@ This document tracks verified real-world defects, acoustic corner cases, and def
 | `KD-077` | Medium | Open | A Failed Block in a Node Is Replaced by the Raw Input Without a Fade or the Right Delay |
 | `KD-078` | Medium | Open | Key and Mouse Clicks Pass While the Speech Gate Is Open |
 | `KD-079` | Critical | Open | Audio, API and Web Page Are Not Independent Layers |
+| `KD-080` | Low | Open | The Start and Setup Scripts Are Written Twice and Drift Apart |
 | `KD-008` | Low | Deferred | Low-Rate (8/16 kHz) Microphones: Output Sink Start-Up Excursion and Extra Latency With Long Blocks |
 | `KD-009` | Low | Deferred | Output Sink Start-Up and Stall Transients (Drift Excursion, Slow Settling, ~15 ms Stall Tolerance) |
 | `KD-061` | Medium | Open | Echo Canceller Resets Itself on the New Test Speech in the Closed-Loop Test |
@@ -88,6 +89,33 @@ The one exception for sound: if no hardware device is chosen for the monitor, th
 #### Planned Resolution Path
 - Research and plan in review round 7, together with FastAPI and Pydantic; then a milestone of its own with the maintainer's approval. No part of it in the running fix rounds.
 - Until then no new code in `src/api` may reach into `src/audio`, `src/dsp_graph` or `src/dsp_nodes`.
+
+---
+
+### `KD-080` — The Start and Setup Scripts Are Written Twice and Drift Apart
+
+- **Status**: `Open` (2026-12-29)
+- **Severity**: `Low` (maintenance; every script fix is needed twice)
+- **Component**: `run.ps1`, `run.sh`, `setup.ps1`, `setup.sh`, `requirements_hash.ps1`, `requirements_hash.sh`, `setup_parts/`
+- **Reported During**: full-tree review round 1 (`REUSE-BUILD-02`), 2026-12-29
+
+#### Observed Behavior
+The same program exists in PowerShell and in shell: arguments, saved flags, finding and ending the server, waiting, status, logs and the requirements record. Where they differ today:
+- **Ending the server**: `run.sh` sends SIGINT, SIGTERM and SIGKILL with 10 s each (up to 30 s, the first is a clean shutdown); `run.ps1` kills at once (`taskkill /F`) and waits 10 s.
+- **Saved flags**: `run.ps1` keeps them in `.run/server.json`, `run.sh` in `.run/server.pid` and `.run/server.args`.
+- **Commands**: `install-inworld`, `remove-inworld`, `install-npu` and `remove-npu` are commands of `run.ps1` only; `run.sh` refuses them and names the Python tool for Inworld (NPU is Windows only).
+
+The other differences the review named are repaired: flags after `stop`, one log file, refusal of mistyped words, and one requirements record per language.
+
+#### Technical Root Cause
+The logic lives in the scripts, and each system needs its own script language.
+
+#### Workaround
+Change both scripts together. `tests/test_tools/test_run_script.py` runs only the script of the current system.
+
+#### Planned Resolution Path
+- Handled in review round 7 (maintainer, 2026-12-29).
+- Proposed: the scripts only find or create `.venv` and call one tested Python tool (`tools/server_runner/`), which starts the server with a list of arguments. New classes, so it needs a plan and the maintainer's approval.
 
 ---
 
