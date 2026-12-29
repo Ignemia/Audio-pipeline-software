@@ -19,19 +19,20 @@ export function spokenHz(hz: number): string {
   return text.endsWith('k') ? `${text.slice(0, -1)} kHz` : `${text} Hz`;
 }
 
-/** Reads typed text such as "80", "80 Hz" or "1.2k" and keeps it inside the range. */
-export function parseHz(input: string | number): number {
-  if (typeof input === 'number') return clampNumber(Math.round(input), EQ_MIN_HZ, EQ_MAX_HZ);
-  const str = String(input).trim().toLowerCase();
-  const mult = str.includes('k') ? 1000 : 1;
-  let val = parseFloat(str.replace(/[^\d.]/g, '')) * mult;
-  if (isNaN(val) || val <= 0) val = 1000;
-  return clampNumber(Math.round(val), EQ_MIN_HZ, EQ_MAX_HZ);
+const GROUPED_HZ = /^\d{1,2},\d{3}\D*$/; // "12,500 Hz": the comma groups the thousands
+
+/** Reads typed text such as "80", "80 Hz", "1.2k" or "1,2k", kept inside the range; null when it names no frequency. */
+export function parseHz(input: string): number | null {
+  const typed = input.trim().toLowerCase();
+  const isKilohertz = typed.includes('k');
+  const plain = !isKilohertz && GROUPED_HZ.test(typed) ? typed.replace(',', '') : typed.replace(',', '.');
+  const hz = parseFloat(plain.replace(/[^\d.]/g, '')) * (isKilohertz ? 1000 : 1);
+  return hz > 0 ? clampNumber(Math.round(hz), EQ_MIN_HZ, EQ_MAX_HZ) : null;
 }
 
-/** The frequency meant by the text of a band box; unchanged text keeps the unrounded value. */
+/** The frequency meant by the text of a band box; unchanged or unreadable text keeps the unrounded value. */
 export function typedFrequency(current: number, text: string): number {
-  return text.trim() === formatHz(current) ? current : parseHz(text);
+  return text.trim() === formatHz(current) ? current : parseHz(text) ?? current;
 }
 
 /** A gain rounded to the step the faders and points move in, 0.1 dB. */

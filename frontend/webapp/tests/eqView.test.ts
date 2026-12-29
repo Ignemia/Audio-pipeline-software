@@ -80,6 +80,17 @@ test('an untouched frequency box keeps the exact frequency', () => {
   assert.equal(typedFrequency(1250, '1.4k'), 1400);
 });
 
+test('a comma in a frequency box is a decimal point, or groups the thousands', () => {
+  assert.equal(typedFrequency(80, '1,5k'), 1500);
+  assert.equal(typedFrequency(80, '1,5 kHz'), 1500);
+  assert.equal(typedFrequency(1000, '62,5'), 63);
+  assert.equal(typedFrequency(80, '12,500 Hz'), 12500);
+});
+
+test('a frequency box without a readable number keeps what the band has', () => {
+  for (const text of ['', 'abc', 'k', '0', ',']) assert.equal(typedFrequency(62.5, text), 62.5, text);
+});
+
 test('at 32 bands every point and every handle can be grabbed', () => {
   const freqs = bandFrequencies(32);
   const width = 776;
