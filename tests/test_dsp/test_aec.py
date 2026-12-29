@@ -1,13 +1,18 @@
 """Unit tests for PBFDAF Speaker AEC, GCC-PHAT Delay Estimator, DTD, and Room Dereverb."""
 
 import math
-import time
 
 import numpy as np
 
 from src.dsp_core import NodeConfigMode, NodeImplementationStatus, StatusCode
 from src.dsp_math import StreamingResampler
-from src.dsp_nodes.aec import AecParamKeys, EchoCancellationNode
+from src.dsp_nodes.aec import (
+    AecConstants,
+    AecParamKeys,
+    BulkDelayEstimator,
+    EchoCancellationNode,
+)
+from tests.support.cpu_time_meter import CpuTimeMeter
 from tests.test_dsp.utils import (
     VOICE_TOLERANCE_DB,
     Aec_Apply_Sparse_Rir,
@@ -178,29 +183,69 @@ class TestEchoCancellationNode:
         finally:
             pass
 
-    def test_shadow_isolation_nan_guard_and_realtime_cpu_budget(self) -> None:
-        """Verify audition clone isolation, NaN/Inf scrubbing, and <1.5 ms per-block budget."""
+    def test_a_setting_of_a_clone_leaves_the_source_alone(self) -> None:
+        """Dereverb switched on in the audition copy stays off in the live node."""
         try:
             aec = EchoCancellationNode(sample_rate=48000)
             clone = aec.m_create_audition_clone()
             assert isinstance(clone, EchoCancellationNode)
             assert clone.m_set_parameter(AecParamKeys.DEREVERB_ENABLED, True).m_is_ok()
             assert aec.m_get_parameter("dereverbEnabled").m_get_data() is False
+        except Exception:
+            raise
+        finally:
+            pass
 
+    def test_nan_and_infinity_do_not_get_through(self) -> None:
+        """Damaged input on both sides gives finite output, in that block and afterwards."""
+        try:
+            aec = EchoCancellationNode(sample_rate=48000)
             poison = np.array([float("nan"), float("inf")] + [0.1] * 126, dtype=np.float32)
             aec.m_set_reference_buffer(poison, has_signal=True)
             out = aec.m_process(poison)
             assert np.all(np.isfinite(out))
+            sound = Aec_Make_Far_End_Signal(128 * 100, seed=3)
+            later: list[np.ndarray] = []
+            for start in range(0, sound.shape[0], 128):
+                aec.m_set_reference_buffer(np.zeros(128, np.float32), has_signal=False)
+                later.append(aec.m_process(sound[start : start + 128]).copy())
+            level = Dsp_Voice_Gain_Db(
+                np.concatenate(later), sound, aec.m_get_latency_samples(), 128 * 20
+            )
+            assert abs(level) <= VOICE_TOLERANCE_DB, level
+        except Exception:
+            raise
+        finally:
+            pass
 
+    def test_a_block_is_ready_long_before_the_next_one(self) -> None:
+        """128 samples last 2.67 ms: 1.5 ms on average, and in time also with a delay search."""
+        try:
+            aec = EchoCancellationNode(sample_rate=48000)
             ref_blk = Aec_Make_Far_End_Signal(128, seed=3)
             mic_blk = Aec_Make_Far_End_Signal(128, seed=4)
-            t0 = time.perf_counter()
-            blocks = 200
-            for _ in range(blocks):
+
+            def run_block() -> bool:
+                """Cancel one block."""
                 aec.m_set_reference_buffer(ref_blk, has_signal=True)
-                aec.m_process(mic_blk)
-            avg_ms = ((time.perf_counter() - t0) / float(blocks)) * 1000.0
-            assert avg_ms < 1.5
+                return aec.m_process(mic_blk).shape[0] == 128
+
+            average_ms = CpuTimeMeter.s_BestMs(run_block)
+            assert average_ms < 1.5, average_ms
+
+            estimator = BulkDelayEstimator(sample_rate=48000)
+            history = Aec_Make_Far_End_Signal(AecConstants.CORR_WINDOW_SAMPLES, seed=5)
+            assert estimator.m_push_history(history, history)
+
+            def search_once() -> int:
+                """Go on until the search that is due every few blocks has run."""
+                for _ in range(AecConstants.CORR_UPDATE_INTERVAL_BLOCKS):
+                    if estimator.m_track_delay(ref_blk, 0.0, 4096, False, True, 0):
+                        return 1
+                raise AssertionError("no search was due")
+
+            search_ms = CpuTimeMeter.s_BestMs(search_once)
+            assert average_ms + search_ms < 128 / 48.0, (average_ms, search_ms)
         except Exception:
             raise
         finally:
