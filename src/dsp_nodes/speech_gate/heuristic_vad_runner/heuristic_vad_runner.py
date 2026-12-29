@@ -5,7 +5,13 @@ import math
 import numpy as np
 
 from src.dsp_core import DspBaseConstants
-from src.dsp_math import DspUnitConverter, FftEngine, SubWindowMinimum, WindowFactory
+from src.dsp_math import (
+    DspUnitConverter,
+    FftEngine,
+    SampleSanitizer,
+    SubWindowMinimum,
+    WindowFactory,
+)
 from src.dsp_nodes.speech_gate.enums import VadBackendId
 from src.dsp_nodes.speech_gate.speech_gate_constants import SpeechGateConstants
 from src.dsp_nodes.speech_gate.vad_model_runner import VadModelRunner
@@ -103,7 +109,7 @@ class HeuristicVadRunner(VadModelRunner):
             frame = self.__m_frame
             np.multiply(hop[:n], self.__m_window, out=frame[:n])
             frame[n:] = 0.0
-            np.nan_to_num(frame, copy=False, nan=0.0, posinf=0.0, neginf=0.0)
+            SampleSanitizer.s_SanitizeInto(frame, frame)
             spec = FftEngine.s_Rfft(frame)
             band = self.__m_band
             np.abs(spec[self.__m_lo : self.__m_hi], out=band)

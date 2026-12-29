@@ -3,6 +3,7 @@
 import numpy as np
 
 from src.dsp_math.fft_engine import FftEngine
+from src.dsp_math.sample_sanitizer import SampleSanitizer
 from src.dsp_math.window_factory import WindowFactory
 
 
@@ -119,7 +120,7 @@ class MelFilterbank:
             if frame.shape[0] < self.__m_n_fft or out.shape[0] < self.__m_n_mels:
                 return False
             np.multiply(frame[: self.__m_n_fft], self.__m_window, out=self.__m_frame)
-            np.nan_to_num(self.__m_frame, copy=False, nan=0.0, posinf=0.0, neginf=0.0)
+            SampleSanitizer.s_SanitizeInto(self.__m_frame, self.__m_frame)
             spec = FftEngine.s_Rfft(self.__m_frame)
             np.abs(spec, out=self.__m_power)
             np.square(self.__m_power, out=self.__m_power)
