@@ -1,6 +1,7 @@
 """DenoiseNode under trouble: late engines fade to the chosen policy, audio never waits."""
 
 import re
+import threading
 import time
 import tracemalloc
 
@@ -9,6 +10,7 @@ import pytest
 
 from src.dsp_nodes.denoise import (
     DenoiseConstants,
+    DenoiseEngineChoice,
     DenoiseEngineId,
     DenoiseFailPolicy,
     DenoiseHealth,
@@ -59,6 +61,57 @@ class TestDenoiseNode:
             raise
         finally:
             pass
+
+    @pytest.mark.parametrize("policy", [DenoiseFailPolicy.DRY, DenoiseFailPolicy.MUTE])
+    def test_a_loading_model_plays_the_policy(
+        self, policy: DenoiseFailPolicy, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """The microphone or silence while the model loads, then the clean voice, no click."""
+        entered, release = threading.Event(), threading.Event()
+        factory = FakeDenoiseEngineFactory(FakeDenoiseEngine(gain=0.25))
+        create = factory.m_create
+
+        def c_Create_When_Released(choice: DenoiseEngineChoice) -> object:
+            """Hold the loader until the test lets it go on."""
+            try:
+                entered.set()
+                assert release.wait(HOP_WAIT_S)
+                return create(choice)
+            except Exception:
+                raise
+            finally:
+                pass
+
+        node = DenoiseNode(sample_rate=DenoiseHarness.RATE, **DenoiseHarness.s_Parts(factory))
+        loader = threading.Thread(target=node.m_load_engine)
+        try:
+            monkeypatch.setattr(factory, "m_create", c_Create_When_Released)
+            assert node.m_apply_parameter_batch(
+                {
+                    DenoiseParamKeys.LIMIT: DenoiseHarness.WET_ONLY_DB,
+                    DenoiseParamKeys.FAIL_POLICY: policy.value,
+                }
+            ).m_is_ok()
+            loader.start()
+            assert entered.wait(HOP_WAIT_S)
+            signal = DenoiseHarness.s_Tone(2.0)
+            loading = DenoiseHarness.s_Run(node, signal[:48000], BLOCK)
+            release.set()
+            loader.join(HOP_WAIT_S)
+            assert not loader.is_alive()
+            after = DenoiseHarness.s_Run(node, signal[48000:], BLOCK)
+            heard = signal[:48000] if policy == DenoiseFailPolicy.DRY else 0.0 * signal[:48000]
+            np.testing.assert_array_equal(loading, heard)
+            delay = node.m_get_latency_samples()
+            clean = 0.25 * signal[72000 - delay : signal.size - delay]
+            assert np.max(np.abs(after[24000:] - clean)) < 1e-3
+            assert float(np.max(np.abs(np.diff(np.concatenate((loading, after)))))) < 0.05
+        except Exception:
+            raise
+        finally:
+            release.set()
+            if loader.is_alive():
+                loader.join(HOP_WAIT_S)
 
     def test_bypassed_status_says_off(self) -> None:
         """A bypassed node must not promise that noise removal is about to start."""
