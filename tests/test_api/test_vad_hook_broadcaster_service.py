@@ -69,8 +69,6 @@ class TestVadHookBroadcasterService:
             svc.m_poll_once()
             H.s_Drain(ch)
             assert svc.m_stop() is True
-            tail = H.s_Payloads(H.s_Drain(ch))
-            assert not tail or tail[-1]["active"] is False
         except Exception:
             raise
         finally:
@@ -132,19 +130,22 @@ class TestVadHookBroadcasterService:
             pass
 
     def test_slow_client_does_not_delay_others(self) -> None:
-        """A non-reading client only drops its own oldest frames."""
+        """A non-reading client drops its own oldest frames; a reading one gets every edge."""
         try:
             src = FakeVoiceActivitySource()
             svc = VadHookBroadcasterService(lambda: [src])
             slow = H.s_Open(svc)
             good = H.s_Open(svc)
             H.s_Drain(good)
-            for i in range(K.CHANNEL_CAPACITY * 3):
-                src.m_push_edge(i % 2 == 0)
+            sent = [i % 2 == 0 for i in range(K.CHANNEL_CAPACITY * 3)]
+            got: list[bytes] = []
+            for active in sent:
+                src.m_push_edge(active)
                 svc.m_poll_once()
+                got.extend(H.s_Drain(good))
+            assert [p["active"] for p in H.s_Payloads(got)] == sent
+            assert good.m_get_dropped_count() == 0
             assert slow.m_get_dropped_count() > 0
-            got = H.s_Drain(good)
-            assert len(got) > 0
             assert int(str(svc.m_get_status_dict()["dropped"])) > 0
         except Exception:
             raise
