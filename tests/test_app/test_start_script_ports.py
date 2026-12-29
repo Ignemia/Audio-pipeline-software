@@ -30,3 +30,20 @@ class TestStartScriptPorts:
             raise
         finally:
             pass
+
+    def test_setup_asks_for_the_node_version_of_the_package_file(self) -> None:
+        """Setup looks for Node.js before Python can read that file."""
+        try:
+            package = (ROOT / "frontend/webapp/package.json").read_text(encoding="utf-8")
+            needed = re.findall(r'"node": ">=(\d+\.\d+)', package)
+            assert len(needed) == 1
+            for name, pattern in (
+                ("setup_paths.ps1", r"(?m)^\$NodeMinimum = '([\d.]+)'"),
+                ("setup_paths.sh", r'(?m)^NODE_MINIMUM="([\d.]+)"'),
+            ):
+                script = (ROOT / "setup_parts" / name).read_text(encoding="utf-8")
+                assert re.findall(pattern, script) == needed, name
+        except Exception:
+            raise
+        finally:
+            pass

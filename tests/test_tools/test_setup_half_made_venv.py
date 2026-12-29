@@ -44,6 +44,7 @@ class TestSetupHalfMadeVenv:
                 command = [shell, "-NoProfile", "-ExecutionPolicy", "Bypass", "-File"]
             for name in (script, "requirements_hash.ps1", "requirements_hash.sh"):
                 shutil.copyfile(ROOT / name, tmp_path / name)
+            shutil.copytree(ROOT / "setup_parts", tmp_path / "setup_parts")
             done = subprocess.run(
                 [*command, str(tmp_path / script)],
                 capture_output=True,

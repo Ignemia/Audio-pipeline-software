@@ -1,8 +1,10 @@
 #!/bin/sh
-# One-shot Simply Voice setup for Linux/macOS: Python, .venv, dependencies and the models.
+# One-shot Simply Voice setup for Linux/macOS: programs, .venv, dependencies, models, web interface.
 #
-# Safe to run again at any time (for example after every git pull). Steps:
-#   1. Find Python 3.12-3.14 (python3.13, python3.14, python3.12, python3, python).
+# Safe to run again at any time (for example after every git pull). When a program is missing, it
+# asks how to go on; the options --install, --manual and --docker answer that before. Without a
+# terminal it never asks. Steps:
+#   1. Find Python 3.12-3.14 (python3.13, python3.14, python3.12, python3, python) and Node.js.
 #   2. Create .venv, or rebuild it when it is broken or on an unsupported Python version.
 #      A .venv that is a link to another folder is never deleted or rebuilt.
 #   3. Install requirements.txt.
@@ -10,13 +12,18 @@
 #      about 31 MB, into assets/models/; verified copies are kept.
 #   5. Check that onnxruntime opens the speech model, so the speech gate runs Silero instead of the
 #      loudness heuristic.
+#   6. Build the web interface and the documentation deck, each only when its sources changed.
 #
 # The optional Inworld extra is not installed; see the last lines of this script's output.
 #
-# Usage: ./setup.sh [--dev] [--rebuild]
+# Usage: ./setup.sh [--dev] [--rebuild] [--install | --manual | --docker]
 #   --dev      also install test/lint tools (requirements-dev.txt) and switch the commit hook on;
 #              later runs without --dev keep the tools up to date
 #   --rebuild  delete and recreate .venv
+#   --install  install missing programs with the package manager first. On Linux it needs sudo:
+#              sudo ./setup.sh --install (only the package manager runs as root)
+#   --manual   only list what is missing and where to get it
+#   --docker   run the app in Docker, with the microphone and virtual cable you choose (Linux)
 
 set -u
 
@@ -38,13 +45,25 @@ for minor in $SUPPORTED_MINORS; do
 done
 SUPPORTED_RANGE="3.$OLDEST_MINOR-3.$NEWEST_MINOR"
 
+WEB_INTERFACE="$ROOT/frontend/webapp/dist/index.html"
+BUILD_ENDED_WITH_OLD_ONE=3    # exit code of tools/frontend_builder: the earlier build stays in use
+
 WANT_DEV=0
 WANT_REBUILD=0
+CHOSEN=""
+PACKAGES_DONE=0               # --packages-done: this script's own call after "sudo ... --install"
+KEPT_OPTIONS=""
 for arg in "$@"; do
     case "$arg" in
-        --dev) WANT_DEV=1 ;;
-        --rebuild) WANT_REBUILD=1 ;;
-        *) echo "Unknown option: $arg. Valid: --dev, --rebuild" >&2; exit 2 ;;
+        --dev) WANT_DEV=1; KEPT_OPTIONS="$KEPT_OPTIONS $arg" ;;
+        --rebuild) WANT_REBUILD=1; KEPT_OPTIONS="$KEPT_OPTIONS $arg" ;;
+        --install|--manual|--docker)
+            if [ -n "$CHOSEN" ] && [ "$CHOSEN" != "$arg" ]; then
+                echo "Choose only one of $CHOSEN, $arg." >&2; exit 2
+            fi
+            CHOSEN=$arg ;;
+        --packages-done) PACKAGES_DONE=1 ;;
+        *) echo "Unknown option: $arg. Valid: --dev, --rebuild, --install, --manual, --docker" >&2; exit 2 ;;
     esac
 done
 
@@ -99,18 +118,52 @@ enable_commit_hook() {
 
 # shellcheck source=requirements_hash.sh
 . "$ROOT/requirements_hash.sh"
+# shellcheck source=setup_parts/setup_paths.sh
+. "$ROOT/setup_parts/setup_paths.sh"
+# shellcheck source=setup_parts/setup_docker.sh
+. "$ROOT/setup_parts/setup_docker.sh"
 
 cd "$ROOT" || fail "cannot enter $ROOT"
-mkdir -p "$STATE_DIR"
 
-# 1-2. Interpreter and virtual environment
-step "Checking .venv"
+# With sudo, only the package manager and Docker run as root; everything else belongs to the user.
+case "$CHOSEN" in
+    --install|--docker) ;;
+    # shellcheck disable=SC2086
+    *) go_on_as_user $KEPT_OPTIONS $CHOSEN ;;
+esac
+
+# 1. What this computer lacks, and how the user wants to get it
+# Looking at the .venv as root must not leave files of root in it.
+[ -n "$(sudo_user)" ] && export PYTHONDONTWRITEBYTECODE=1
 VPY=$(venv_python)
 VVER=""
 [ -n "$VPY" ] && VVER=$(py_version "$VPY")
 # An interrupted or incomplete "-m venv" leaves a Python that runs but has no pip.
 VENV_USABLE=0
 is_supported "$VVER" && "$VPY" -m pip --version >/dev/null 2>&1 && VENV_USABLE=1
+NEEDS_PYTHON=1
+[ "$VENV_USABLE" -eq 1 ] && [ "$WANT_REBUILD" -eq 0 ] && NEEDS_PYTHON=0
+[ "$CHOSEN" = --docker ] && run_docker_path
+MISSING=$(find_missing "$NEEDS_PYTHON")
+if [ -z "$CHOSEN" ] && [ -n "$MISSING" ] && [ "$PACKAGES_DONE" -eq 0 ] && has_terminal; then
+    ask_setup_path "$MISSING"
+    [ -n "$CHOSEN" ] || { echo "Stopped; nothing was changed."; exit 1; }
+fi
+case "$CHOSEN" in
+    --manual)
+        show_manual_path "$MISSING"
+        [ -z "$MISSING" ]; exit $? ;;
+    --docker) run_docker_path ;;
+    --install)
+        install_missing "$MISSING"
+        # shellcheck disable=SC2086
+        go_on_as_user $KEPT_OPTIONS --packages-done
+        MISSING=$(find_missing "$NEEDS_PYTHON") ;;
+esac
+
+# 2. Virtual environment
+mkdir -p "$STATE_DIR"
+step "Checking .venv"
 if [ -L "$VENV_DIR" ]; then
     # Deleting or rebuilding through a link would change a folder another checkout may be using.
     VENV_TARGET=$(readlink "$VENV_DIR" 2>/dev/null || echo "another folder")
@@ -127,16 +180,22 @@ if [ -d "$VENV_DIR" ] && { [ "$WANT_REBUILD" -eq 1 ] || [ "$VENV_USABLE" -eq 0 ]
     rm -rf "$VENV_DIR"
 fi
 if [ -z "$(venv_python)" ]; then
-    PY=$(find_python) || fail "No Python $SUPPORTED_RANGE found. Install one, e.g. 'sudo apt install python3.12 python3.12-venv' (Debian/Ubuntu) or 'brew install python@3.13' (macOS), then run setup again."
+    PY=$(find_python) || fail "No Python $SUPPORTED_RANGE found. See: ./setup.sh --manual"
     step "Creating .venv with $PY (Python $(py_version "$PY"))"
     if ! "$PY" -m venv "$VENV_DIR"; then
         rm -rf "$VENV_DIR"   # a half-made one would be kept next time
-        fail "Creating .venv failed (on Debian/Ubuntu install the matching pythonX.Y-venv package)."
+        fail "Creating .venv failed (see above). What is missing: ./setup.sh --manual"
     fi
 fi
 VPY=$(venv_python)
 [ -n "$VPY" ] || fail ".venv has no python executable"
 ok ".venv ready (Python $(py_version "$VPY"))"
+
+case "$MISSING" in
+    *node*)
+        # Before the downloads: without Node.js there would be no page to open at the end.
+        [ -f "$WEB_INTERFACE" ] || fail "Node.js $NODE_MINIMUM or later is needed to build the web interface. See: ./setup.sh --manual" ;;
+esac
 
 # 3. Dependencies
 step "Installing dependencies"
@@ -152,7 +211,7 @@ if [ "$WITH_DEV" -eq 1 ]; then
 fi
 [ "$WANT_DEV" -eq 1 ] && enable_commit_hook
 if ! "$VPY" -c "import sounddevice" >/dev/null 2>&1; then
-    warn "sounddevice cannot load PortAudio. Install it: 'sudo apt install libportaudio2' or 'brew install portaudio'."
+    warn "sounddevice cannot load PortAudio, so the app would have no sound. See: ./setup.sh --manual"
 fi
 ok "Dependencies installed"
 
@@ -170,8 +229,14 @@ VERIFY_OUT=$("$VPY" "$ROOT/tools/model_fetcher/__init__.py" --verify 2>&1) || fa
 $VERIFY_OUT"
 ok "Silero ready: $VERIFY_OUT"
 
-[ -f "$ROOT/frontend/webapp/dist/index.html" ] \
-    || warn "The built web interface is missing; restore it with: git checkout -- frontend/webapp/dist"
+# 6. Web interface and documentation deck
+step "Checking the web interface and the documentation deck"
+"$VPY" "$ROOT/tools/frontend_builder/__init__.py" webapp
+case $? in
+    0|"$BUILD_ENDED_WITH_OLD_ONE") ;;
+    *) fail "the web interface could not be built (see above)" ;;
+esac
+"$VPY" "$ROOT/tools/frontend_builder/__init__.py" deck || warn "The app works without the new documentation deck."
 
 setup_record "$VPY" "$WITH_DEV" > "$SETUP_HASH_FILE"
 printf '\n\033[32mSetup complete. Start the server with:  ./run.sh --test-env\033[0m\n'

@@ -34,6 +34,7 @@ class TestSetupRebuildReason:
             shutil.copyfile(ROOT / script, tmp_path / script)
             for shared in ("requirements_hash.ps1", "requirements_hash.sh"):
                 shutil.copyfile(ROOT / shared, tmp_path / shared)
+            shutil.copytree(ROOT / "setup_parts", tmp_path / "setup_parts")
             name, body = STOP_STUBS[script]
             (tmp_path / name).write_text(body, encoding="utf-8", newline="\n")
             (tmp_path / name).chmod(0o755)

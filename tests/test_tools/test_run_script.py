@@ -46,6 +46,18 @@ port = int(sys.argv[sys.argv.index("-w") + 1])
 http.server.HTTPServer(("127.0.0.1", port), Answer).serve_forever()
 '''
 
+# Stands in for tools/frontend_builder: notes its target and whether the server ran by then, and
+# ends with the code in builder-code.
+BUILDER = '''
+import pathlib, sys
+root = pathlib.Path(__file__).resolve().parents[2]
+when = "after" if (root / "arguments.json").exists() else "before"
+with open(root / "builder.log", "a", encoding="utf-8") as log:
+    log.write(f"{sys.argv[1]} {when} the start\\n")
+code = root / "builder-code"
+sys.exit(int(code.read_text()) if code.exists() and sys.argv[1] == "webapp" else 0)
+'''
+
 # Found before a real pip, because setup starts Python in the checkout. Installs nothing.
 PIP = '''
 import pathlib, sys
@@ -102,6 +114,13 @@ class TestRunScript:
             checkout.mkdir()
             for name in SCRIPT_FILES:
                 shutil.copy(ROOT / name, checkout / name)
+            shutil.copytree(ROOT / "setup_parts", checkout / "setup_parts")
+            builder = checkout / "tools" / "frontend_builder" / "__init__.py"
+            builder.parent.mkdir(parents=True)
+            builder.write_text(BUILDER, encoding="utf-8")
+            page = checkout / "frontend" / "webapp" / "dist" / "index.html"
+            page.parent.mkdir(parents=True)  # without it setup asks for Node.js
+            page.write_text("", encoding="utf-8")
             (checkout / "main.py").write_text(SERVER, encoding="utf-8")
             fetcher = checkout / "tools" / "model_fetcher" / "__init__.py"
             fetcher.parent.mkdir(parents=True)
@@ -178,6 +197,65 @@ class TestRunScript:
             done = self.c_Call(m_checkout, "restart")
             assert done.returncode == 0, done.stdout + done.stderr
             assert self.c_Arguments(m_checkout) == ["-w", port, "-hl", *extra]
+        except Exception:
+            raise
+        finally:
+            pass
+
+    @staticmethod
+    def c_WaitForBuilds(checkout: Path, count: int) -> list[str]:
+        """What the builder noted; the deck comes a moment after the start."""
+        try:
+            log = checkout / "builder.log"
+            deadline = time.monotonic() + SCRIPT_TIMEOUT_S
+            while time.monotonic() < deadline:
+                lines = log.read_text(encoding="utf-8").splitlines() if log.is_file() else []
+                if len(lines) >= count:
+                    return lines
+                time.sleep(0.1)
+            raise TimeoutError(f"the builder ran less than {count} times")
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_the_page_is_checked_first_and_the_deck_afterwards(self, m_checkout: Path) -> None:
+        """A page that could not be updated is still used; the deck never delays the app."""
+        try:
+            (m_checkout / "builder-code").write_text("3", encoding="utf-8")
+            done = self.c_Call(m_checkout, "start", "--port", self.c_FreePort())
+            assert done.returncode == 0, done.stdout + done.stderr
+            wanted = ["webapp before the start", "deck after the start"]
+            assert self.c_WaitForBuilds(m_checkout, 2) == wanted
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_without_a_page_the_app_does_not_start(self, m_checkout: Path) -> None:
+        """The error names the setup command that gets Node.js."""
+        try:
+            (m_checkout / "builder-code").write_text("1", encoding="utf-8")
+            done = self.c_Call(m_checkout, "start", "--port", self.c_FreePort())
+            assert done.returncode == 1
+            output = " ".join((done.stdout + done.stderr).split())
+            assert "no web interface to show" in output and "--install" in output
+            assert not (m_checkout / "arguments.json").exists()
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_a_setup_that_chose_docker_starts_nothing_here(self, m_checkout: Path) -> None:
+        """Setup ended well, but without an installation in this folder."""
+        try:
+            shutil.rmtree(m_checkout / ".venv")
+            stub = m_checkout / ("setup.ps1" if WINDOWS else "setup.sh")
+            stub.write_text("exit 0\n" if WINDOWS else "#!/bin/sh\nexit 0\n", encoding="utf-8")
+            stub.chmod(0o755)
+            done = self.c_Call(m_checkout, "start", "--port", self.c_FreePort())
+            assert done.returncode == 0, done.stdout + done.stderr
+            assert "nothing to start here" in " ".join(done.stdout.split())
         except Exception:
             raise
         finally:

@@ -11,6 +11,8 @@
                 listens on another port than 8765)
       restart   stop, re-run setup if requirements changed or a model is missing, start again
                 with the same flags as last time (or with the flags given now). Use after git pull.
+                Every start builds the web interface first when its sources changed, and refreshes
+                the documentation deck in the background once the app is up.
       status    show whether it runs, its flags, URL and which speech-gate backend is active
       logs      show the last 60 log lines; --follow keeps streaming
       install-inworld  download the optional Inworld noise remover (NVIDIA only, several GB) into
@@ -42,6 +44,9 @@ $StateDir = Join-Path $Root '.run'
 $StateFile = Join-Path $StateDir 'server.json'
 $LogFile = Join-Path $StateDir 'server.log'   # everything the app prints, errors included
 $SetupHashFile = Join-Path $StateDir 'setup.hash'
+$Builder = Join-Path $Root 'tools\frontend_builder\__init__.py'
+$DeckLogFile = Join-Path $StateDir 'deck-build.log'
+$BuildEndedWithOldOne = 3   # exit code of the builder: the earlier build stays in use
 $DefaultPort = 8765
 $StartTimeoutS = 45
 $StopTimeoutS = 10
@@ -80,6 +85,7 @@ $FlagsGiven = $TestEnv -or ($Port -gt 0) -or ($Extra.Count -gt 0)
 
 # ---------- helpers ----------
 . (Join-Path $Root 'requirements_hash.ps1')
+. (Join-Path $Root 'setup_parts\search_path.ps1')
 
 function Read-State {
     if (-not (Test-Path $StateFile)) { return $null }
@@ -141,6 +147,22 @@ function Invoke-Setup {
     Write-Info 'Running setup.ps1 (dependencies or models changed / missing)...'
     & (Join-Path $Root 'setup.ps1')
     if ($LASTEXITCODE -ne 0) { throw 'setup.ps1 failed; the server was not started.' }
+}
+
+function Update-WebInterface {
+    # Builds the page only when its sources changed; a failed build leaves the earlier one in use.
+    Update-SearchPath
+    & $VenvPython $Builder webapp
+    if ($LASTEXITCODE -in @(0, $BuildEndedWithOldOne)) { return }
+    throw 'There is no web interface to show. Run: .\setup.ps1 --install'
+}
+
+function Start-DeckRefresh {
+    # In the background and at the lowest priority: the app is up and must not notice it.
+    try {
+        $cmdLine = "/d /s /c `"start `"`" /low /b /wait `"$VenvPython`" `"$Builder`" deck 1>`"$DeckLogFile`" 2>&1`""
+        Start-Process -FilePath "$env:ComSpec" -ArgumentList $cmdLine -WorkingDirectory $Root -WindowStyle Hidden
+    } catch { Write-Info "The documentation deck was not refreshed: $($_.Exception.Message)" }
 }
 
 function Get-BaseUrl([int]$PortNumber) { return "http://127.0.0.1:$PortNumber" }
@@ -212,7 +234,12 @@ function Start-Server([int]$PortNumber, [bool]$UseTestEnv, [string[]]$More) {
     $mainArgs = Get-MainArgs $PortNumber $UseTestEnv $More
     $quoted = ($mainArgs | ForEach-Object { ConvertTo-CmdArgument $_ }) -join ' '
     if (Test-SetupNeeded) { Invoke-Setup }
+    if (-not (Test-Path $VenvPython)) {
+        Write-Info 'Setup ended without an installation in this folder, so there is nothing to start here.'
+        return
+    }
     if (Get-Health $PortNumber) { throw "Port $PortNumber already answers; another server is running there. Stop it or use --port." }
+    Update-WebInterface
 
     New-Item -ItemType Directory -Force $StateDir | Out-Null
     if (Test-Path $LogFile) { Move-Item -Force $LogFile "$LogFile.1" }
@@ -230,6 +257,7 @@ function Start-Server([int]$PortNumber, [bool]$UseTestEnv, [string[]]$More) {
         if (Get-Health $PortNumber) {
             Write-Host "Server is up: $(Get-BaseUrl $PortNumber)" -ForegroundColor Green
             Show-Status
+            Start-DeckRefresh
             return
         }
         if ($proc.HasExited) { break }

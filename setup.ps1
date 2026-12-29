@@ -1,10 +1,12 @@
 <#
 .SYNOPSIS
-    One-shot Simply Voice setup for Windows: Python, .venv, dependencies and the models.
+    One-shot Simply Voice setup for Windows: programs, .venv, dependencies, models, web interface.
 
 .DESCRIPTION
-    Safe to run again at any time (for example after every git pull). Steps:
-      1. Find Python 3.12-3.14 (py launcher, then PATH); install Python 3.13 with winget if none.
+    Safe to run again at any time (for example after every git pull). When Python or Node.js is
+    missing, it asks how to go on; the options --install, --manual and --docker answer that before.
+    Without a terminal it never asks. Steps:
+      1. Find Python 3.12-3.14 (py launcher, then PATH) and Node.js 22.18 or later.
       2. Create .venv, or rebuild it when it is broken or on an unsupported Python version.
          A .venv that is a link to another folder is never deleted or rebuilt.
       3. Install requirements.txt.
@@ -12,6 +14,7 @@
          about 31 MB, into assets/models/; verified copies are kept.
       5. Check that onnxruntime opens the speech model, so the speech gate runs Silero instead of
          the loudness heuristic.
+      6. Build the web interface and the documentation deck, each only when its sources changed.
 
     The optional Inworld and NPU extras are not installed; see run.ps1.
 
@@ -20,6 +23,9 @@
     .\setup.ps1 --dev      # also install test/lint tools (requirements-dev.txt) and switch the commit hook on;
                            # later runs without --dev keep the tools up to date
     .\setup.ps1 --rebuild  # delete and recreate .venv
+    .\setup.ps1 --install  # install missing programs with winget first; it may ask about licences
+    .\setup.ps1 --manual   # only list what is missing and where to get it
+    .\setup.ps1 --docker   # only explain how the app runs in Docker on Windows
 
     If scripts are blocked: powershell -ExecutionPolicy Bypass -File .\setup.ps1
 #>
@@ -30,18 +36,17 @@ $VenvDir = Join-Path $Root '.venv'
 $VenvPython = Join-Path $VenvDir 'Scripts\python.exe'
 $StateDir = Join-Path $Root '.run'
 $SetupHashFile = Join-Path $StateDir 'setup.hash'
+$WebInterface = Join-Path $Root 'frontend\webapp\dist\index.html'
 $HooksDir = '.githooks'        # the tracked commit gate
 $SupportedMinors = @(13, 14, 12)   # preference order; all are CI-gated
 $MinorBounds = $SupportedMinors | Measure-Object -Minimum -Maximum
 $SupportedRange = "3.$($MinorBounds.Minimum)-3.$($MinorBounds.Maximum)"
-$PythonToInstall = 'Python 3.13'
-$PythonDownloadUrl = 'https://www.python.org/downloads/'
-$WingetPythonId = 'Python.Python.3.13'
 $WingetVcRedistId = 'Microsoft.VCRedist.2015+.x64'
 $VcRedistUrl = 'https://aka.ms/vs/17/release/vc_redist.x64.exe'
-$WingetOptions = @('--accept-package-agreements', '--accept-source-agreements')
+$BuildEndedWithOldOne = 3      # exit code of tools/frontend_builder: the earlier build stays in use
 
-$Options = @('--dev', '--rebuild')
+$Paths = @('--install', '--manual', '--docker')
+$Options = @('--dev', '--rebuild') + $Paths
 $unknown = @($args | Where-Object { $Options -notcontains $_ })
 if ($unknown.Count -gt 0) {
     Write-Host "Unknown option: $($unknown -join ' '). Valid: $($Options -join ', ')" -ForegroundColor Red
@@ -49,8 +54,15 @@ if ($unknown.Count -gt 0) {
 }
 $WantDev = $args -contains '--dev'
 $WantRebuild = $args -contains '--rebuild'
+$chosen = @($args | Where-Object { $Paths -contains $_ } | Select-Object -Unique)
+if ($chosen.Count -gt 1) {
+    Write-Host "Choose only one of $($chosen -join ', ')." -ForegroundColor Red
+    exit 2
+}
 
 . (Join-Path $Root 'requirements_hash.ps1')
+. (Join-Path $Root 'setup_parts\search_path.ps1')
+. (Join-Path $Root 'setup_parts\setup_paths.ps1')
 
 function Write-Step([string]$Text) { Write-Host "==> $Text" -ForegroundColor Cyan }
 function Write-Ok([string]$Text) { Write-Host "    $Text" -ForegroundColor Green }
@@ -97,15 +109,6 @@ function Find-Python {
     return $null
 }
 
-function Install-PythonWithWinget {
-    if (-not (Get-Command winget -ErrorAction SilentlyContinue)) {
-        throw "No Python $SupportedRange found and winget is unavailable. Install $PythonToInstall (64-bit) from $PythonDownloadUrl and run setup again."
-    }
-    Write-Step "Installing $PythonToInstall with winget (per-user)"
-    & winget install -e --id $WingetPythonId --scope user --silent @WingetOptions
-    if ($LASTEXITCODE -ne 0) { throw "winget failed to install $WingetPythonId (exit $LASTEXITCODE)." }
-}
-
 function Invoke-Captured([string]$Exe, [string[]]$ArgList) {
     # Runs a native command and returns @{ Code; Text } with stdout+stderr as plain text.
     # Windows PowerShell 5.1 turns the first stderr line into a terminating error under
@@ -136,8 +139,7 @@ function Install-VcRuntime {
         throw "The Microsoft Visual C++ runtime that onnxruntime needs is missing and winget is unavailable. Install it from $VcRedistUrl and run setup again."
     }
     Write-Step 'Installing the Microsoft Visual C++ runtime for onnxruntime (winget; Windows may ask for admin rights)'
-    $result = Invoke-Captured 'winget' (@('install', '-e', '--id', $WingetVcRedistId, '--silent') + $WingetOptions)
-    Write-Host $result.Text
+    Install-WithWinget $WingetVcRedistId
     # A non-zero code can also mean "already installed"; the caller re-checks onnxruntime.
 }
 
@@ -171,12 +173,34 @@ function Enable-CommitHook {
 try {
     Set-Location $Root
     New-Item -ItemType Directory -Force $StateDir | Out-Null
+    Update-SearchPath
 
-    # 1-2. Interpreter and virtual environment
-    Write-Step 'Checking .venv'
+    # 1. What this computer lacks, and how the user wants to get it
     $venvVersion = ''
     if (Test-Path $VenvPython) { $venvVersion = Get-PyVersion @($VenvPython) }
     $venvUsable = (Test-Supported $venvVersion) -and (Test-Pip $VenvPython)
+    $needsPython = $WantRebuild -or -not $venvUsable
+    $missing = Get-MissingPrograms $needsPython
+    if ($chosen.Count -eq 0 -and $missing.Count -gt 0 -and (Test-Terminal)) {
+        $chosen = @(Select-SetupPath $missing)
+        if (-not $chosen[0]) { Write-Host 'Stopped; nothing was changed.'; exit 1 }
+    }
+    if ($chosen -contains '--manual') {
+        Show-ManualPath $missing
+        exit [int]($missing.Count -gt 0)
+    }
+    if ($chosen -contains '--docker') {
+        if (-not (Test-DockerWorks)) { throw 'Docker does not answer. Start Docker Desktop first, or use: .\setup.ps1 --install' }
+        Show-DockerPath
+        exit 0
+    }
+    if ($chosen -contains '--install') {
+        Install-Missing $missing
+        $missing = Get-MissingPrograms $needsPython
+    }
+
+    # 2. Virtual environment
+    Write-Step 'Checking .venv'
     $venvLink = Get-LinkTarget $VenvDir
     if ($venvLink) {
         # Deleting through a link would empty a folder that another checkout may be using.
@@ -194,9 +218,7 @@ try {
     if (-not (Test-Path $VenvPython)) {
         $python = Find-Python
         if (-not $python) {
-            Install-PythonWithWinget
-            $python = Find-Python
-            if (-not $python) { throw 'Python was installed but cannot be found yet. Open a new terminal and run setup again.' }
+            throw "No Python $SupportedRange found. Get it with .\setup.ps1 --install, or see .\setup.ps1 --manual"
         }
         Write-Step "Creating .venv with $($python -join ' ') (Python $(Get-PyVersion $python))"
         $exe = $python[0]
@@ -209,6 +231,11 @@ try {
         }
     }
     Write-Ok ".venv ready (Python $(Get-PyVersion @($VenvPython)))"
+
+    if ($missing.Count -gt 0 -and -not (Test-Path $WebInterface)) {
+        # Before the downloads: without Node.js there would be no page to open at the end.
+        throw "Node.js $NodeMinimum or later is needed to build the web interface. Get it with .\setup.ps1 --install, or see .\setup.ps1 --manual"
+    }
 
     # 3. Dependencies
     Write-Step 'Installing dependencies'
@@ -275,9 +302,13 @@ try {
     }
     Write-Ok "Silero ready: $($check.Text)"
 
-    if (-not (Test-Path (Join-Path $Root 'frontend\webapp\dist\index.html'))) {
-        Write-Notice 'The built web interface is missing; restore it with: git checkout -- frontend/webapp/dist'
-    }
+    # 6. Web interface and documentation deck
+    Write-Step 'Checking the web interface and the documentation deck'
+    $builder = Join-Path $Root 'tools\frontend_builder\__init__.py'
+    & $VenvPython $builder webapp
+    if ($LASTEXITCODE -notin @(0, $BuildEndedWithOldOne)) { throw 'The web interface could not be built (see above).' }
+    & $VenvPython $builder deck
+    if ($LASTEXITCODE -ne 0) { Write-Notice 'The app works without the new documentation deck.' }
 
     Set-Content $SetupHashFile (Get-SetupRecord $withDev)
     Write-Host ''

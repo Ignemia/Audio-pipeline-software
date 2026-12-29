@@ -9,6 +9,8 @@
 #             shutdown, then SIGTERM/SIGKILL)
 #   restart   stop, re-run setup if requirements changed or a model is missing, start again
 #             with the same flags as last time (or with the flags given now). Use after git pull.
+#             Every start builds the web interface first when its sources changed, and refreshes
+#             the documentation deck in the background once the app is up.
 #   status    show whether it runs, its flags, URL and which speech-gate backend is active
 #   logs      show the last 60 log lines; --follow keeps streaming
 #
@@ -38,6 +40,10 @@ PID_FILE="$STATE_DIR/server.pid"
 ARGS_FILE="$STATE_DIR/server.args"
 LOG_FILE="$STATE_DIR/server.log"
 SETUP_HASH_FILE="$STATE_DIR/setup.hash"
+BUILDER="$ROOT/tools/frontend_builder/__init__.py"
+DECK_LOG_FILE="$STATE_DIR/deck-build.log"
+BUILD_ENDED_WITH_OLD_ONE=3   # exit code of the builder: the earlier build stays in use
+LOWEST_PRIORITY=19
 DEFAULT_PORT=8765
 START_TIMEOUT_S=45
 STOP_TIMEOUT_S=10   # per signal
@@ -152,6 +158,20 @@ setup_needed() {
     return 1
 }
 
+update_web_interface() {
+    # Builds the page only when its sources changed; a failed build leaves the earlier one in use.
+    "$(venv_python)" "$BUILDER" webapp
+    case $? in
+        0|"$BUILD_ENDED_WITH_OLD_ONE") return 0 ;;
+        *) die "there is no web interface to show. Run: ./setup.sh --install" ;;
+    esac
+}
+
+refresh_deck() {
+    # In the background and at the lowest priority: the app is up and must not notice it.
+    nohup nice -n "$LOWEST_PRIORITY" "$(venv_python)" "$BUILDER" deck > "$DECK_LOG_FILE" 2>&1 < /dev/null &
+}
+
 stop_server() {
     pids=$(server_pids)
     if [ -z "$pids" ]; then info "Server is not running."; rm -f "$PID_FILE"; return 0; fi
@@ -199,7 +219,12 @@ start_server() {
         info "Running setup.sh (dependencies or models changed / missing)..."
         "$ROOT/setup.sh" || die "setup.sh failed; the server was not started."
     fi
+    if [ -z "$(venv_python)" ]; then
+        info "Setup ended without an installation in this folder, so there is nothing to start here."
+        return 0
+    fi
     healthy "$port" && die "Port $port already answers; another server is running there. Stop it or use --port."
+    update_web_interface
 
     mkdir -p "$STATE_DIR"
     {
@@ -217,7 +242,7 @@ start_server() {
     info "Starting: python main.py $*"
     waited=0
     while [ "$waited" -lt $((START_TIMEOUT_S * POLLS_PER_S)) ]; do
-        if healthy "$port"; then printf '\033[32mServer is up: %s\033[0m\n' "$(base_url "$port")"; show_status; return 0; fi
+        if healthy "$port"; then printf '\033[32mServer is up: %s\033[0m\n' "$(base_url "$port")"; show_status; refresh_deck; return 0; fi
         kill -0 "$pid" 2>/dev/null || break
         sleep "$POLL_INTERVAL_S"; waited=$((waited + 1))
     done

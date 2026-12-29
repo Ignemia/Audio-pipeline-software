@@ -27,6 +27,7 @@ class TestSetupVenvLink:
             shutil.copyfile(ROOT / script, checkout / script)
             for shared in ("requirements_hash.ps1", "requirements_hash.sh"):
                 shutil.copyfile(ROOT / shared, checkout / shared)
+            shutil.copytree(ROOT / "setup_parts", checkout / "setup_parts")
             if sys.platform == "win32":
                 import _winapi
 
