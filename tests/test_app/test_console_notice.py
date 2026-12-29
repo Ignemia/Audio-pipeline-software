@@ -1,5 +1,8 @@
 """ConsoleNotice: every console line of the app also reaches the runtime log."""
 
+import io
+import sys
+
 import pytest
 
 from src.app import ConsoleNotice
@@ -32,6 +35,28 @@ class TestConsoleNotice:
             console = capsys.readouterr()
             assert "started" in console.out
             assert "settings were odd" in console.err and "no microphone" in console.err
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_a_letter_the_console_cannot_show_loses_neither_line(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """Output sent to a file uses the system code page, which lacks many letters."""
+        try:
+            logged: list[str] = []
+            monkeypatch.setattr(
+                RuntimeLog, "s_Info", lambda text, *_args: logged.append(text) is None
+            )
+            written = io.BytesIO()
+            monkeypatch.setattr("sys.stdout", io.TextIOWrapper(written, encoding="cp1252"))
+
+            assert ConsoleNotice.s_Info("settings of Łukasz")
+            sys.stdout.flush()
+
+            assert logged == ["settings of Łukasz"]
+            assert b"settings of ?ukasz" in written.getvalue()
         except Exception:
             raise
         finally:

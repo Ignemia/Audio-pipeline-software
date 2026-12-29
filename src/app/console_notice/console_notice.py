@@ -1,20 +1,38 @@
 """A line of the app for the console that the runtime log keeps too."""
 
 import sys
+from typing import TextIO
 
 from src import AppMetadata
 from src.diagnostics import RuntimeEventCategory, RuntimeLog
 
 
 class ConsoleNotice:
-    """Prints with the app's name and logs, so a hidden server still leaves the message."""
+    """Logs, then prints with the app's name, so a hidden server still leaves the message."""
+
+    @staticmethod
+    def c_Print(text: str, stream: TextIO) -> bool:
+        """Print ``text`` with the app's name; a character the stream cannot show is replaced.
+
+        Output sent to a file is written in the system code page, which lacks many letters.
+        """
+        try:
+            encoding = getattr(stream, "encoding", None) or "utf-8"
+            line = f"[{AppMetadata.NAME}] {text}"
+            print(line.encode(encoding, errors="replace").decode(encoding), file=stream)
+            return True
+        except Exception:
+            return False
+        finally:
+            pass
 
     @staticmethod
     def s_Info(text: str) -> bool:
-        """Print ``text`` to the console and log it as information."""
+        """Log ``text`` as information and print it to the console."""
         try:
-            print(f"[{AppMetadata.NAME}] {text}")
-            return RuntimeLog.s_Info(text, RuntimeEventCategory.LIFECYCLE)
+            is_logged = RuntimeLog.s_Info(text, RuntimeEventCategory.LIFECYCLE)
+            ConsoleNotice.c_Print(text, sys.stdout)
+            return is_logged
         except Exception:
             return False
         finally:
@@ -22,10 +40,11 @@ class ConsoleNotice:
 
     @staticmethod
     def s_Warning(text: str) -> bool:
-        """Print ``text`` to the error console and log it as a warning."""
+        """Log ``text`` as a warning and print it to the error console."""
         try:
-            print(f"[{AppMetadata.NAME}] {text}", file=sys.stderr)
-            return RuntimeLog.s_Warning(text, RuntimeEventCategory.LIFECYCLE)
+            is_logged = RuntimeLog.s_Warning(text, RuntimeEventCategory.LIFECYCLE)
+            ConsoleNotice.c_Print(text, sys.stderr)
+            return is_logged
         except Exception:
             return False
         finally:
@@ -33,10 +52,11 @@ class ConsoleNotice:
 
     @staticmethod
     def s_Problem(text: str) -> bool:
-        """Print ``text`` to the error console and log it as an error."""
+        """Log ``text`` as an error and print it to the error console."""
         try:
-            print(f"[{AppMetadata.NAME}] {text}", file=sys.stderr)
-            return RuntimeLog.s_Error(text, RuntimeEventCategory.LIFECYCLE)
+            is_logged = RuntimeLog.s_Error(text, RuntimeEventCategory.LIFECYCLE)
+            ConsoleNotice.c_Print(text, sys.stderr)
+            return is_logged
         except Exception:
             return False
         finally:
@@ -44,14 +64,15 @@ class ConsoleNotice:
 
     @staticmethod
     def s_Fatal(text: str, exc: BaseException) -> bool:
-        """Print ``text`` to the error console and write it, with the traceback, to disk at once.
+        """Write ``text``, with the traceback, to disk at once and print it to the error console.
 
         False when there is no log yet; then the console is the only place.
         """
         try:
-            print(f"[{AppMetadata.NAME}] {text}", file=sys.stderr)
             is_logged = RuntimeLog.s_Critical(text, RuntimeEventCategory.LIFECYCLE, exc=exc)
-            return is_logged and RuntimeLog.s_Flush().m_is_ok()
+            is_written = is_logged and RuntimeLog.s_Flush().m_is_ok()
+            ConsoleNotice.c_Print(text, sys.stderr)
+            return is_written
         except Exception:
             return False
         finally:
