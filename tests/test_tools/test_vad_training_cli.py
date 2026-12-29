@@ -1,10 +1,13 @@
 """VadTrainingCli: attribution output and argument errors (torch-free paths)."""
 
+import tempfile
 from pathlib import Path
 
+from src.dsp_core import ServiceResult
 from tools.vad_training.dataset_manifest import DatasetManifest
 from tools.vad_training.enums import ManifestRole
 from tools.vad_training.manifest_entry import ManifestEntry
+from tools.vad_training.resonant_vad_cnn import ResonantVadCnn
 from tools.vad_training.vad_training_cli import VadTrainingCli
 
 
@@ -24,6 +27,23 @@ class TestVadTrainingCli:
             code = VadTrainingCli.s_Main(args)
             text = out.read_text(encoding="utf-8")
             assert code == 0 and "LibriSpeech" in text and "EARS" not in text
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_smoke_keeps_files_only_in_a_given_folder(self, tmp_path: Path, monkeypatch) -> None:
+        """Without --out-dir the temporary folder is removed; with it the files land there."""
+        try:
+            temp_root, kept = tmp_path / "temp", tmp_path / "kept"
+            temp_root.mkdir()
+            monkeypatch.setattr(tempfile, "tempdir", str(temp_root))
+            stop = ServiceResult.s_Err("stop before training")
+            monkeypatch.setattr(ResonantVadCnn, "m_build", lambda *_args: stop)
+            assert VadTrainingCli.s_Main(["smoke"]) == 1
+            assert list(temp_root.iterdir()) == []
+            assert VadTrainingCli.s_Main(["smoke", "--out-dir", str(kept)]) == 1
+            assert (kept / "corpus").is_dir() and list(temp_root.iterdir()) == []
         except Exception:
             raise
         finally:

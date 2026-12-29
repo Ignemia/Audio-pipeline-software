@@ -59,4 +59,5 @@ class VadTrainingConstants:
     PARITY_TOLERANCE: float = 1e-4
     MANIFEST_KEY: str = "entries"
     CHECKPOINT_DIR: str = "data/vad/checkpoints"
+    SMOKE_DIR_PREFIX: str = "vad_smoke_"
     ATTRIBUTION_TITLE: str = "# ResonantVAD-CNN training data attribution"

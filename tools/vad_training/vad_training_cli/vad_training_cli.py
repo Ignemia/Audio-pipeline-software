@@ -35,7 +35,8 @@ class VadTrainingCli:
             for name in ("train", "smoke"):
                 cmd = sub.add_parser(name)
                 cmd.add_argument("--epochs", type=int, default=2 if name == "smoke" else 30)
-                cmd.add_argument("--out-dir", default=K.CHECKPOINT_DIR)
+                folder = None if name == "smoke" else K.CHECKPOINT_DIR  # None: temporary
+                cmd.add_argument("--out-dir", default=folder)
                 cmd.add_argument("--device", default="cpu")
                 if name == "train":
                     cmd.add_argument("--manifest", required=True)
@@ -93,10 +94,25 @@ class VadTrainingCli:
 
     @staticmethod
     def c_TrainFlow(args: argparse.Namespace) -> int:
+        """Run train or smoke; a smoke run without --out-dir leaves nothing behind."""
+        try:
+            if args.out_dir:
+                return VadTrainingCli.c_TrainInto(args, Path(args.out_dir))
+            with tempfile.TemporaryDirectory(
+                prefix=K.SMOKE_DIR_PREFIX, ignore_cleanup_errors=True
+            ) as temporary:
+                return VadTrainingCli.c_TrainInto(args, Path(temporary))
+        except Exception as exc:
+            print(f"vad_training failed: {exc}")
+            return 1
+        finally:
+            pass
+
+    @staticmethod
+    def c_TrainInto(args: argparse.Namespace, work: Path) -> int:
         """train (real manifest, Silero teacher) or smoke (synthetic corpus, energy teacher)."""
         try:
             smoke = args.command == "smoke"
-            work = Path(tempfile.mkdtemp(prefix="vad_smoke_")) if smoke else Path(args.out_dir)
             manifest = DatasetManifest()
             if smoke:
                 manifest, _ = SyntheticVadCorpus().m_write(work / "corpus")
