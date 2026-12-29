@@ -222,3 +222,13 @@ test('Settings opened again before the refusal shows the values in use after it'
   await settle();
   assert.equal(settingsDraft.mic, 'Old mic');
 });
+
+test('OK in the microphone dialog does not send the microphone with the node', async () => {
+  openNodePopup('input');
+  popup.tempState!.dev = 'New mic';
+  applyNodePopup();
+  await settle();
+  const [node] = sentTo('PUT /api/nodes/input');
+  assert.equal('dev' in (node.params as object), false, 'the app would take it for the one in use');
+  assert.equal(sentTo('PUT /api/global')[0].mic, 'New mic');
+});

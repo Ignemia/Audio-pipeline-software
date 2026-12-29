@@ -44,6 +44,17 @@ async function putNodeParams(nodeId: NodeId, body: Record<string, unknown>): Pro
 const nodeSends = new Map<NodeId, Promise<boolean>>();
 
 /**
+ * The values of a node as the app gets them. The microphone of Mic Input is left out: the global
+ * settings change it, and the app sets it in the node itself. Sent with the node, a microphone that is
+ * missing or refused would count as the one in use.
+ */
+function paramsOf(nodeId: NodeId, stateObj: NodeBaseState): Record<string, unknown> {
+  if (nodeId !== 'input') return { ...stateObj };
+  const { dev: _microphone, ...params } = stateObj;
+  return params;
+}
+
+/**
  * Send the node state as it is now. Updates of one node go out one after another in call order,
  * so a slow reply can never put an older state on top of a newer one (KD-051).
  * isSuperseded is asked right before sending; true skips the request.
@@ -60,7 +71,7 @@ export function syncNodeParams(
     mode: stateObj.mode || 'basic',
     active_preset: stateObj._activePreset || null,
     preview: Boolean(isPreview),
-    params: stateObj,
+    params: paramsOf(nodeId, stateObj),
   });
   const previous = nodeSends.get(nodeId) ?? Promise.resolve(true);
   const send = previous.then(() => (isSuperseded() ? true : putNodeParams(nodeId, body)));
