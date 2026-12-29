@@ -1,4 +1,6 @@
 // What the settings card of a node in Compare says.
+import type { NodeId } from '../types/pipeline.ts';
+
 export const NOT_ACTIVE_TEXT = 'Not active';
 export const DEFAULT_SNAPSHOT_TEXT = 'Default passthrough';
 export const SNAPSHOT_SEPARATOR = ' · ';
@@ -11,7 +13,7 @@ export interface SnapshotCardRow {
 }
 
 // The nodes whose two main values the graph card already words.
-export const SNAPSHOT_CARD_ROWS: Record<string, SnapshotCardRow[]> = {
+export const SNAPSHOT_CARD_ROWS: Partial<Record<NodeId, SnapshotCardRow[]>> = {
   input: [{ param: 'trim', rowId: 'stat-input-trim', prefix: 'Gain ' }],
   anc_input: [{ param: 'trim', rowId: 'stat-ancin-trim', prefix: 'Trim ' }],
   anc_filter: [{ param: 'depthDb', rowId: 'stat-anc-depth' }],

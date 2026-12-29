@@ -1,8 +1,9 @@
 // The preset library of each node: the label and the values each preset sets.
+import type { NodeId } from '../types/pipeline';
 import { denoisePresetValues } from './denoiseConstants';
 import { CompressorPresetUiCatalog, HpfUiConstants, LimiterPresetUiCatalog, type PresetOption } from './dspUiConstants';
 
-export const NODE_PRESETS: Record<string, Record<string, PresetOption>> = {
+export const NODE_PRESETS: Partial<Record<NodeId, Record<string, PresetOption>>> = {
   anc_input: {
     rear_desk: { label: 'Rear Desk Mic (Facing Fans & Keyboard)', values: { dev: 'Realtek Audio (Rear Ambient Mic)', trim: 0.0, delayComp: 2.5, phaseInvert: false } },
     headset_back: { label: 'Headset Rear Capsule (Ambient Ear-Cup)', values: { dev: 'Headset Ambient Capsule', trim: -2.0, delayComp: 0.8, phaseInvert: false } },

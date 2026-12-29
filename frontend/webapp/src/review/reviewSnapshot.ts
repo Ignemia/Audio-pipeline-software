@@ -1,6 +1,7 @@
 // The short text of one node in the settings of a take: its two main values with units.
 import { denoiseEngineName, denoiseStrengthText } from '../constants/denoiseConstants.ts';
 import { DEFAULT_SNAPSHOT_TEXT, NOT_ACTIVE_TEXT, SNAPSHOT_CARD_ROWS, SNAPSHOT_SEPARATOR } from '../constants/reviewSnapshot.ts';
+import type { NodeId } from '../types/pipeline.ts';
 import type { SnapshotNodeInfo } from '../types/review.ts';
 import { withMinusSign } from '../workstation/minusSign.ts';
 import { aecWords, SAVED_ROW_TEXTS } from '../workstation/cardValueTexts.ts';
@@ -16,7 +17,7 @@ export const isNodeOn = (info: SnapshotNodeInfo | undefined): boolean =>
   Boolean(info) && info?.enabled !== false && info?.params?.bypassed !== true;
 
 /** The texts of the graph card rows whose value the take has. */
-function cardTexts(nodeId: string, params: Params): string[] {
+function cardTexts(nodeId: NodeId, params: Params): string[] {
   const wanted = (SNAPSHOT_CARD_ROWS[nodeId] ?? []).filter((one) => has(params, one.param));
   return wanted.map((one) => `${one.prefix ?? ''}${SAVED_ROW_TEXTS[one.rowId](params)}`);
 }
@@ -45,13 +46,14 @@ function denoiseTexts(params: Params): string[] {
   return texts;
 }
 
-const OWN_TEXTS: Record<string, (params: Params) => string[]> = { aec: echoTexts, eq: equalizerTexts, denoise: denoiseTexts };
+const OWN_TEXTS: Partial<Record<NodeId, (params: Params) => string[]>> = { aec: echoTexts, eq: equalizerTexts, denoise: denoiseTexts };
 
 /** The short line of a node; a take without these values says so instead of showing raw names. */
 export function snapshotText(nodeId: string, info: SnapshotNodeInfo | undefined): string {
   if (!isNodeOn(info)) return NOT_ACTIVE_TEXT;
   const params = info?.params ?? {};
-  const texts = OWN_TEXTS[nodeId]?.(params) ?? cardTexts(nodeId, params);
+  const known = nodeId as NodeId; // a take may name a node this page lacks: no table has an entry then
+  const texts = OWN_TEXTS[known]?.(params) ?? cardTexts(known, params);
   return texts.length > 0 ? texts.join(SNAPSHOT_SEPARATOR) : DEFAULT_SNAPSHOT_TEXT;
 }
 

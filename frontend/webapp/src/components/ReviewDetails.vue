@@ -5,6 +5,7 @@ import { NODE_CATALOG_META } from '../constants/pipelineDefaults';
 import { APP_SAMPLE_RATE } from '../constants/audioConstants';
 import { micNameOf } from '../review/reviewFormat';
 import { isNodeOn, snapshotDetails, snapshotText } from '../review/reviewSnapshot';
+import type { NodeId } from '../types/pipeline';
 import type { RecordingTake } from '../types/review';
 import { heardNameOf } from '../workstation/auditionLabel';
 import { numberText } from '../workstation/minusSign';
@@ -17,7 +18,7 @@ const signed = (value: number | undefined): string => numberText(Number(value ??
 const heard = computed(() => heardNameOf(props.take.audition_mode, props.take.selected_node_ids, props.take.audition_label));
 const micName = computed(() => micNameOf(props.take) || 'Default Microphone');
 /** The name of a node, or its id when it has none. */
-const titleOf = (nodeId: string): string => (NODE_CATALOG_META as Record<string, { cardTitle: string } | undefined>)[nodeId]?.cardTitle ?? nodeId;
+const titleOf = (nodeId: string): string => NODE_CATALOG_META[nodeId as NodeId]?.cardTitle ?? nodeId;
 
 const snapshot = computed(() => {
   const selected = new Set(props.take.selected_node_ids ?? []);
