@@ -57,6 +57,17 @@ class VadTrainingConstants:
     DEFAULT_DROPOUT: float = 0.1
     DEFAULT_LEARNING_RATE: float = 2e-3
     DEFAULT_BATCH_SIZE: int = 32
+    DEFAULT_SEED: int = 20261217  # trainer and dataset draw from the same seed
+    PARITY_SEED: int = 11
+    DEFAULT_EPOCHS: int = 30
+    ITEMS_PER_ENTRY: int = 1
+    SMOKE_EPOCHS: int = 2
+    SMOKE_ITEMS_PER_ENTRY: int = 2
+    SMOKE_BATCH_SIZE: int = 4
+    EXIT_OK: int = 0
+    EXIT_FAILED: int = 1
+    EXIT_USAGE: int = 2
+    EXIT_NOT_ACCEPTED: int = 3
     PARAMETER_BUDGET: int = 100_000
     PARITY_TOLERANCE: float = 1e-4
     # Augmentation: the chance of each step and its strength.
@@ -88,6 +99,7 @@ class VadTrainingConstants:
     MIN_NOISE_PEAK: float = 1e-3
     NOISE_DRAWS: int = 20
     # Synthetic corpus of smoke runs and tests.
+    SYNTH_SEED: int = 3
     SYNTH_CLIP_SECONDS: float = 4.0
     SYNTH_PCM_SCALE: float = 32000.0
     SYNTH_SPOKEN_F0_HZ: tuple[float, float] = (95.0, 220.0)

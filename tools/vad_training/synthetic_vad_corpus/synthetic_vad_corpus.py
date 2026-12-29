@@ -22,7 +22,7 @@ class SyntheticVadCorpus:
     SOURCE: str = "synthetic"
 
     def m_write(
-        self, out_dir: Path, per_split: int = 2, seed: int = 3
+        self, out_dir: Path, per_split: int = 2, seed: int = VadTrainingConstants.SYNTH_SEED
     ) -> tuple[DatasetManifest, Path]:
         """Write voice and noise clips for all three splits; return the manifest and its path."""
         try:

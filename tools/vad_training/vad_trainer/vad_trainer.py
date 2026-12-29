@@ -27,7 +27,7 @@ class VadTrainer:
         batch_size: int = VadTrainingConstants.DEFAULT_BATCH_SIZE,
         focal_gamma: float = 0.0,
         device: str = "cpu",
-        seed: int = 20261217,
+        seed: int = VadTrainingConstants.DEFAULT_SEED,
     ) -> None:
         """Bind the model, the datasets and the hyper-parameters."""
         try:

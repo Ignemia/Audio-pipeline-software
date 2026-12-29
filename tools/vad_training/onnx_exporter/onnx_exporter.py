@@ -122,7 +122,7 @@ class OnnxExporter:
             host = OnnxSessionHost()
             if host.m_load(str(onnx_path)).m_is_err():
                 return float("inf")
-            rng = np.random.default_rng(11)
+            rng = np.random.default_rng(VadTrainingConstants.PARITY_SEED)
             size = model.m_get_state_size()
             t_state = torch.zeros(1, size)
             o_state = np.zeros((1, size), dtype=np.float32)

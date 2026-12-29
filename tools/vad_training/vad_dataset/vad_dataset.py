@@ -32,8 +32,8 @@ class VadDataset:
         labeler: TeacherLabeler,
         augmenter: VadAugmenter | None = None,
         loader: Callable[[str], np.ndarray] = Vad_Load_Audio16k,
-        seed: int = 20261217,
-        items_per_entry: int = 1,
+        seed: int = VadTrainingConstants.DEFAULT_SEED,
+        items_per_entry: int = VadTrainingConstants.ITEMS_PER_ENTRY,
     ) -> None:
         """Keep only the entries of this split; noise/music entries also feed the mixer."""
         try:
