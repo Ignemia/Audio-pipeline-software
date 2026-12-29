@@ -79,8 +79,11 @@ class ApiHarness:
         """Load the settings of config_dir and serve them; recordings go to rec_dir."""
         try:
             self.m_env_policy: RuntimeEnvironmentPolicy = RuntimeEnvironmentPolicy(mode=mode)
+            self.m_backend: MockAudioBackendProvider = (
+                backend if backend is not None else MockAudioBackendProvider()
+            )
             self.m_discovery: DeviceDiscoveryService = DeviceDiscoveryService(
-                backend=backend if backend is not None else MockAudioBackendProvider()
+                backend=self.m_backend
             )
             self.m_discovery.m_scan_devices()
             DefaultPipelineCatalog.s_RegisterCatalog(self.m_env_policy)

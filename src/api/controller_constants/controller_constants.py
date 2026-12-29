@@ -14,6 +14,7 @@ class ControllerConstants:
     MSG_DEVICES_LISTED: str = "Devices listed"
     MSG_DEVICES_REFRESHED: str = "Devices refreshed"
     MSG_STATE_RETRIEVED: str = "State retrieved"
+    MSG_MIC_NOT_FOUND: str = "Microphone '{mic}' was not found"
     MSG_GLOBAL_UPDATED: str = "Global settings updated"
     MSG_MONITOR_UPDATED: str = "Browser monitoring updated"
     MSG_MONITOR_FLAG_REQ: str = "Boolean field 'enabled' is required"

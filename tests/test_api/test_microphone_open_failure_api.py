@@ -52,6 +52,51 @@ class TestMicrophoneOpenFailureApi:
         finally:
             pass
 
+    @pytest.mark.parametrize("running", [True, False])
+    @pytest.mark.parametrize(
+        "choice", [{"mic": "Unplugged Mic", "buffer": 512}, {"input_device_index": 99}]
+    )
+    def test_choosing_an_unknown_microphone_is_refused(
+        self, running: bool, choice: dict[str, object]
+    ) -> None:
+        """Nothing is changed or saved: the saved name must fit the microphone that is open."""
+        try:
+            h = self.m_harness
+            assert h.m_request_json("POST", "/api/monitor", {"enabled": running})[0] == 200
+            config = h.m_engine.m_get_config()
+            saved_before = h.m_request_json("GET", "/api/settings")[1]["data"]["settings"]
+
+            code, reply = h.m_request_json("PUT", "/api/global", choice)
+
+            assert code == 404 and str(next(iter(choice.values()))) in reply["message"]
+            assert h.m_engine.m_get_config().m_equals_engine_settings(config)
+            assert h.m_request_json("GET", "/api/settings")[1]["data"]["settings"] == saved_before
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_settings_change_while_the_saved_microphone_is_unplugged(self) -> None:
+        """The page sends the saved name along with other values; that is no new choice."""
+        try:
+            h = self.m_harness
+            present = "Shure MV7"
+            assert h.m_request_json("PUT", "/api/global", {"mic": present})[0] == 200
+            h.m_backend.m_devices = [
+                row for row in h.m_backend.m_devices if row.get("name") != present
+            ]
+            assert h.m_discovery.m_restart_backend_and_scan().m_is_ok()
+
+            code, reply = h.m_request_json("PUT", "/api/global", {"mic": present, "buffer": 512})
+
+            assert code == 200, reply
+            assert reply["data"]["global_settings"]["input_device_name"] == present
+            assert reply["data"]["engine_config"]["buffer_size"] == 512
+        except Exception:
+            raise
+        finally:
+            pass
+
     def test_recording_without_a_microphone_starts_nothing(self) -> None:
         """No take is running afterwards, so the next Record is not refused as a second one."""
         try:

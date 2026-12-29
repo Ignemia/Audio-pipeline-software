@@ -27,6 +27,8 @@ A review of the whole code base and the fixes it led to. The reference audio of 
   picked, not by an old number. A failed microphone change whose way back also fails keeps retrying.
 - **Refresh devices** that fails or runs twice at once no longer leaves the app without devices until a restart. It is
   refused while another audio stream is still open or just opening; the list then stays as it was.
+- Choosing a microphone that is no longer there is refused and says so. It was saved while the old one stayed open.
+- **Refresh devices** also brings back a lost microphone that is plugged in again, and keeps one you choose meanwhile.
 - A recording whose second file cannot be created leaves no half-opened take. A capture that cannot start names the
   Windows call that failed.
 - An infinite sample becomes silence instead of a full-scale one, and a NaN no longer stays in a filter or the loudness
