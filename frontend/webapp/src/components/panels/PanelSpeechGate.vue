@@ -16,11 +16,11 @@ import {
 } from '../../workstation/sliderScales';
 import HelpBtn from './HelpBtn.vue';
 import SliderScale from './SliderScale.vue';
+import ParamSlider from './ParamSlider.vue';
 import SubTabs from './SubTabs.vue';
 import SpeechGateLiveCard from './SpeechGateLiveCard.vue';
 import SpeechGateModelCard from './SpeechGateModelCard.vue';
 import SpeechGateSingingHint from './SpeechGateSingingHint.vue';
-import { inputNumber } from '../../workstation/inputEvents';
 
 // Popup for SpeechGateNode (plan v2.1 §4, Q5): the "Singing opens gate" toggle sits at the top of
 // Basic mode; Advanced exposes every SpeechGateParamKeys value with the backend's ranges.
@@ -47,8 +47,7 @@ function setOwned(key: string, value: number): void {
 }
 
 /** The one Basic slider sets both probability thresholds. */
-function onSensitivity(ev: Event): void {
-  const sens = inputNumber(ev);
+function onSensitivity(sens: number): void {
   const { onThresh, offThresh } = sensitivityThresholds(sens);
   props.nodeState.sensitivity = sens;
   props.nodeState.onThresh = onThresh;
@@ -57,18 +56,18 @@ function onSensitivity(ev: Event): void {
 }
 
 /** Take the Minimum Speech Time from its slider. */
-function setMinimumSpeech(ev: Event): void {
-  props.nodeState.onsetMs = placeToOnset(inputNumber(ev));
+function setMinimumSpeech(place: number): void {
+  props.nodeState.onsetMs = placeToOnset(place);
 }
 
 /** Applied on release (change), not while dragging: every new lookahead re-arms the delay line. */
-function onLookahead(ev: Event): void {
-  setOwned('lookaheadMs', lookahead.release(inputNumber(ev)));
+function onLookahead(place: number): void {
+  setOwned('lookaheadMs', lookahead.release(place));
 }
 
 /** Set the open threshold and keep the close threshold below it. */
-function setOpenThreshold(ev: Event): void {
-  setOwned('onThresh', inputNumber(ev));
+function setOpenThreshold(value: number): void {
+  setOwned('onThresh', value);
   const maxOff = closeThresholdLimit(settings.value.onThresh);
   if (settings.value.offThresh > maxOff) props.nodeState.offThresh = Math.round(maxOff * 100) / 100;
 }
@@ -91,22 +90,19 @@ function setOpenThreshold(ev: Event): void {
       <template #live><SpeechGateLiveCard :node-state="nodeState" :adv="adv" /></template>
       <template #model><SpeechGateSingingHint v-if="settings.singingOpensGate && isCompact" /><SpeechGateModelCard :adv="adv" /></template>
       <template #detection>
-        <div class="ra-param-card">
-          <div class="ra-param-label-row">
-            <span class="ra-param-name-wrap"><span>Speech Sensitivity</span><HelpBtn help-key="sgate_sensitivity" /></span>
-            <span id="val-sgate-sens" class="ra-param-val">{{ sensitivity }}</span>
-          </div>
-          <input id="slider-sgate-sens" type="range" aria-label="Speech Sensitivity" class="ra-param-slider" v-bind="SpeechGateUiConstants.SENSITIVITY_SLIDER" :value="sensitivity" @input="onSensitivity">
+        <ParamSlider :slider="{
+          id: 'val-sgate-sens', inputId: 'slider-sgate-sens', label: 'Speech Sensitivity', help: 'sgate_sensitivity',
+          value: sensitivity, ...SpeechGateUiConstants.SENSITIVITY_SLIDER, text: String(sensitivity)
+        }" @change="onSensitivity($event)">
           <SliderScale :marks="SENSITIVITY_MARKS" />
-        </div>
-        <div class="ra-param-card">
-          <div class="ra-param-label-row">
-            <span class="ra-param-name-wrap"><span>Minimum Voice Level</span><HelpBtn help-key="sgate_min_level" /></span>
-            <span id="val-sgate-min-level" class="ra-param-val">{{ settings.minLevelDb <= -80 ? 'Off' : `${Math.round(settings.minLevelDb)} dBFS` }}</span>
-          </div>
-          <input id="slider-sgate-min-level" type="range" aria-label="Minimum Voice Level" class="ra-param-slider" v-bind="SpeechGateUiConstants.MIN_LEVEL_SLIDER" :value="settings.minLevelDb" @input="nodeState.minLevelDb = inputNumber($event)">
+        </ParamSlider>
+        <ParamSlider :slider="{
+          id: 'val-sgate-min-level', inputId: 'slider-sgate-min-level', label: 'Minimum Voice Level',
+          help: 'sgate_min_level', value: settings.minLevelDb, ...SpeechGateUiConstants.MIN_LEVEL_SLIDER,
+          text: settings.minLevelDb <= -80 ? 'Off' : `${Math.round(settings.minLevelDb)} dBFS`
+        }" @change="nodeState.minLevelDb = $event">
           <SliderScale :marks="MIN_LEVEL_MARKS" />
-        </div>
+        </ParamSlider>
         <div class="ra-param-card">
           <div class="ra-param-label-row">
             <span class="ra-param-name-wrap"><span>Gate Output</span><HelpBtn help-key="sgate_output" /></span>
@@ -118,30 +114,27 @@ function setOpenThreshold(ev: Event): void {
         </div>
       </template>
       <template #timing>
-        <div class="ra-param-card">
-          <div class="ra-param-label-row">
-            <span class="ra-param-name-wrap"><span>Minimum Speech Time</span><HelpBtn help-key="sgate_min_speech" /></span>
-            <span id="val-sgate-min-speech" class="ra-param-val">{{ durationText(settings.onsetMs) }}</span>
-          </div>
-          <input id="slider-sgate-min-speech" type="range" aria-label="Minimum Speech Time" class="ra-param-slider" min="0" :max="LOG_SLIDER_STEPS" step="1" :value="onsetToPlace(settings.onsetMs)" :aria-valuetext="durationText(settings.onsetMs)" @input="setMinimumSpeech">
+        <ParamSlider :slider="{
+          id: 'val-sgate-min-speech', inputId: 'slider-sgate-min-speech', label: 'Minimum Speech Time',
+          help: 'sgate_min_speech', value: onsetToPlace(settings.onsetMs), min: 0, max: LOG_SLIDER_STEPS, step: 1,
+          text: durationText(settings.onsetMs)
+        }" @change="setMinimumSpeech($event)">
           <SliderScale :marks="MIN_SPEECH_MARKS" />
-        </div>
-        <div class="ra-param-card">
-          <div class="ra-param-label-row">
-            <span class="ra-param-name-wrap"><span>Close Delay</span><HelpBtn help-key="sgate_hangover" /></span>
-            <span id="val-sgate-close-delay" class="ra-param-val">{{ Math.round(settings.hangoverMs) }} ms</span>
-          </div>
-          <input id="slider-sgate-close-delay" type="range" aria-label="Close Delay" class="ra-param-slider" v-bind="SpeechGateUiConstants.BASIC_CLOSE_DELAY_SLIDER" :value="settings.hangoverMs" @input="setOwned('hangoverMs', inputNumber($event))">
+        </ParamSlider>
+        <ParamSlider :slider="{
+          id: 'val-sgate-close-delay', inputId: 'slider-sgate-close-delay', label: 'Close Delay',
+          help: 'sgate_hangover', value: settings.hangoverMs, ...SpeechGateUiConstants.BASIC_CLOSE_DELAY_SLIDER,
+          text: `${Math.round(settings.hangoverMs)} ms`
+        }" @change="setOwned('hangoverMs', $event)">
           <SliderScale :marks="CLOSE_DELAY_MARKS" />
-        </div>
-        <div class="ra-param-card ra-param-card--wide">
-          <div class="ra-param-label-row">
-            <span class="ra-param-name-wrap"><span>Lookahead (Pre-Roll)</span><HelpBtn help-key="sgate_lookahead" /></span>
-            <span id="val-sgate-lookahead" class="ra-param-val">{{ durationText(lookahead.value) }}</span>
-          </div>
-          <input id="slider-sgate-lookahead" type="range" aria-label="Lookahead (Pre-Roll)" class="ra-param-slider" min="0" :max="LOG_SLIDER_STEPS" step="1" :value="lookahead.place" :aria-valuetext="durationText(lookahead.value)" @input="lookahead.drag(inputNumber($event))" @change="onLookahead">
+        </ParamSlider>
+        <ParamSlider class="ra-param-card--wide" :slider="{
+          id: 'val-sgate-lookahead', inputId: 'slider-sgate-lookahead', label: 'Lookahead (Pre-Roll)',
+          help: 'sgate_lookahead', value: lookahead.place, min: 0, max: LOG_SLIDER_STEPS, step: 1,
+          text: durationText(lookahead.value)
+        }" @change="lookahead.drag($event)" @release="onLookahead($event)">
           <SliderScale :marks="LOOKAHEAD_MARKS" />
-        </div>
+        </ParamSlider>
       </template>
     </SubTabs>
     <SubTabs v-else :type="type" :adv="adv" :is-split="isModelMissing">
@@ -158,88 +151,59 @@ function setOpenThreshold(ev: Event): void {
             <button class="ra-seg-opt-btn" :class="{ 'is-active': settings.backend === 'heuristic' }" :aria-pressed="settings.backend === 'heuristic'" @click="applyPopupToggle('backend', 'heuristic')">Heuristic (Built&#8209;in)</button>
           </div>
         </div>
-        <div class="ra-param-card">
-          <div class="ra-param-label-row">
-            <span class="ra-param-name-wrap"><span>Open Probability</span><HelpBtn help-key="sgate_thresholds" /></span>
-            <span id="val-sgate-on" class="ra-param-val">{{ settings.onThresh.toFixed(2) }}</span>
-          </div>
-          <input type="range" aria-label="Open Probability" class="ra-param-slider" v-bind="SpeechGateUiConstants.ON_THRESH_SLIDER" :value="settings.onThresh" @input="setOpenThreshold">
-        </div>
-        <div class="ra-param-card">
-          <div class="ra-param-label-row">
-            <span class="ra-param-name-wrap"><span>Close Probability</span><HelpBtn help-key="sgate_thresholds" /></span>
-            <span id="val-sgate-off" class="ra-param-val">{{ settings.offThresh.toFixed(2) }}</span>
-          </div>
-          <input type="range" aria-label="Close Probability" class="ra-param-slider" v-bind="SpeechGateUiConstants.OFF_THRESH_SLIDER" :max="closeThresholdLimit(settings.onThresh)" :value="settings.offThresh" @input="setOwned('offThresh', inputNumber($event))">
-        </div>
-        <div class="ra-param-card">
-          <div class="ra-param-label-row">
-            <span class="ra-param-name-wrap"><span>Minimum Voice Level</span><HelpBtn help-key="sgate_min_level" /></span>
-            <span class="ra-param-val">{{ settings.minLevelDb <= -80 ? 'Off' : `${Math.round(settings.minLevelDb)} dBFS` }}</span>
-          </div>
-          <input type="range" aria-label="Minimum Voice Level" class="ra-param-slider" v-bind="SpeechGateUiConstants.MIN_LEVEL_SLIDER" :value="settings.minLevelDb" @input="nodeState.minLevelDb = inputNumber($event)">
-        </div>
-        <div class="ra-param-card">
-          <div class="ra-param-label-row">
-            <span class="ra-param-name-wrap"><span>Probability Smoothing</span><HelpBtn help-key="sgate_smoothing" /></span>
-            <span class="ra-param-val">{{ Math.round(settings.smoothMs) }} ms</span>
-          </div>
-          <input type="range" aria-label="Probability Smoothing" class="ra-param-slider" v-bind="SpeechGateUiConstants.SMOOTH_SLIDER" :value="settings.smoothMs" @input="nodeState.smoothMs = inputNumber($event)">
-        </div>
+        <ParamSlider :slider="{
+          id: 'val-sgate-on', label: 'Open Probability', help: 'sgate_thresholds', value: settings.onThresh,
+          ...SpeechGateUiConstants.ON_THRESH_SLIDER, text: settings.onThresh.toFixed(2)
+        }" @change="setOpenThreshold($event)" />
+        <ParamSlider :slider="{
+          id: 'val-sgate-off', label: 'Close Probability', help: 'sgate_thresholds', value: settings.offThresh,
+          ...SpeechGateUiConstants.OFF_THRESH_SLIDER, max: closeThresholdLimit(settings.onThresh),
+          text: settings.offThresh.toFixed(2)
+        }" @change="setOwned('offThresh', $event)" />
+        <ParamSlider :slider="{
+          label: 'Minimum Voice Level', help: 'sgate_min_level', value: settings.minLevelDb,
+          ...SpeechGateUiConstants.MIN_LEVEL_SLIDER,
+          text: settings.minLevelDb <= -80 ? 'Off' : `${Math.round(settings.minLevelDb)} dBFS`
+        }" @change="nodeState.minLevelDb = $event" />
+        <ParamSlider :slider="{
+          label: 'Probability Smoothing', help: 'sgate_smoothing', value: settings.smoothMs,
+          ...SpeechGateUiConstants.SMOOTH_SLIDER, text: `${Math.round(settings.smoothMs)} ms`
+        }" @change="nodeState.smoothMs = $event" />
       </template>
       <template #timing>
-        <div class="ra-param-card">
-          <div class="ra-param-label-row">
-            <span class="ra-param-name-wrap"><span>Lookahead (Pre-Roll)</span><HelpBtn help-key="sgate_lookahead" /></span>
-            <span id="val-sgate-lookahead-adv" class="ra-param-val">{{ durationText(lookahead.value) }}</span>
-          </div>
-          <input id="slider-sgate-lookahead-adv" type="range" aria-label="Lookahead (Pre-Roll)" class="ra-param-slider" min="0" :max="LOG_SLIDER_STEPS" step="1" :value="lookahead.place" :aria-valuetext="durationText(lookahead.value)" @input="lookahead.drag(inputNumber($event))" @change="onLookahead">
+        <ParamSlider :slider="{
+          id: 'val-sgate-lookahead-adv', inputId: 'slider-sgate-lookahead-adv', label: 'Lookahead (Pre-Roll)',
+          help: 'sgate_lookahead', value: lookahead.place, min: 0, max: LOG_SLIDER_STEPS, step: 1,
+          text: durationText(lookahead.value)
+        }" @change="lookahead.drag($event)" @release="onLookahead($event)">
           <SliderScale :marks="LOOKAHEAD_SHORT_MARKS" />
-        </div>
-        <div class="ra-param-card">
-          <div class="ra-param-label-row">
-            <span class="ra-param-name-wrap"><span>Close Delay (Hangover)</span><HelpBtn help-key="sgate_hangover" /></span>
-            <span class="ra-param-val">{{ Math.round(settings.hangoverMs) }} ms</span>
-          </div>
-          <input type="range" aria-label="Close Delay (Hangover)" class="ra-param-slider" v-bind="SpeechGateUiConstants.HANGOVER_SLIDER" :value="settings.hangoverMs" @input="setOwned('hangoverMs', inputNumber($event))">
-        </div>
-        <div class="ra-param-card">
-          <div class="ra-param-label-row">
-            <span class="ra-param-name-wrap"><span>Minimum Open Hold</span><HelpBtn help-key="sgate_min_hold" /></span>
-            <span class="ra-param-val">{{ Math.round(settings.minHoldMs) }} ms</span>
-          </div>
-          <input type="range" aria-label="Minimum Open Hold" class="ra-param-slider" v-bind="SpeechGateUiConstants.MIN_HOLD_SLIDER" :value="settings.minHoldMs" @input="setOwned('minHoldMs', inputNumber($event))">
-        </div>
-        <div class="ra-param-card">
-          <div class="ra-param-label-row">
-            <span class="ra-param-name-wrap"><span>Minimum Speech Time</span><HelpBtn help-key="sgate_min_speech" /></span>
-            <span class="ra-param-val">{{ durationText(settings.onsetMs) }}</span>
-          </div>
-          <input type="range" aria-label="Minimum Speech Time" class="ra-param-slider" min="0" :max="LOG_SLIDER_STEPS" step="1" :value="onsetToPlace(settings.onsetMs)" :aria-valuetext="durationText(settings.onsetMs)" @input="setMinimumSpeech">
-        </div>
-        <div class="ra-param-card">
-          <div class="ra-param-label-row">
-            <span class="ra-param-name-wrap"><span>Fade In (Attack)</span><HelpBtn help-key="sgate_attack" /></span>
-            <span class="ra-param-val">{{ settings.attackMs.toFixed(1) }} ms</span>
-          </div>
-          <input type="range" aria-label="Fade In (Attack)" class="ra-param-slider" v-bind="SpeechGateUiConstants.ATTACK_SLIDER" :value="settings.attackMs" @input="nodeState.attackMs = inputNumber($event)">
-        </div>
-        <div class="ra-param-card">
-          <div class="ra-param-label-row">
-            <span class="ra-param-name-wrap"><span>Fade Out (Release)</span><HelpBtn help-key="sgate_release" /></span>
-            <span class="ra-param-val">{{ Math.round(settings.releaseMs) }} ms</span>
-          </div>
-          <input type="range" aria-label="Fade Out (Release)" class="ra-param-slider" v-bind="SpeechGateUiConstants.RELEASE_SLIDER" :value="settings.releaseMs" @input="setOwned('releaseMs', inputNumber($event))">
-        </div>
+        </ParamSlider>
+        <ParamSlider :slider="{
+          label: 'Close Delay (Hangover)', help: 'sgate_hangover', value: settings.hangoverMs,
+          ...SpeechGateUiConstants.HANGOVER_SLIDER, text: `${Math.round(settings.hangoverMs)} ms`
+        }" @change="setOwned('hangoverMs', $event)" />
+        <ParamSlider :slider="{
+          label: 'Minimum Open Hold', help: 'sgate_min_hold', value: settings.minHoldMs,
+          ...SpeechGateUiConstants.MIN_HOLD_SLIDER, text: `${Math.round(settings.minHoldMs)} ms`
+        }" @change="setOwned('minHoldMs', $event)" />
+        <ParamSlider :slider="{
+          label: 'Minimum Speech Time', help: 'sgate_min_speech', value: onsetToPlace(settings.onsetMs), min: 0,
+          max: LOG_SLIDER_STEPS, step: 1, text: durationText(settings.onsetMs)
+        }" @change="setMinimumSpeech($event)" />
+        <ParamSlider :slider="{
+          label: 'Fade In (Attack)', help: 'sgate_attack', value: settings.attackMs,
+          ...SpeechGateUiConstants.ATTACK_SLIDER, text: `${settings.attackMs.toFixed(1)} ms`
+        }" @change="nodeState.attackMs = $event" />
+        <ParamSlider :slider="{
+          label: 'Fade Out (Release)', help: 'sgate_release', value: settings.releaseMs,
+          ...SpeechGateUiConstants.RELEASE_SLIDER, text: `${Math.round(settings.releaseMs)} ms`
+        }" @change="setOwned('releaseMs', $event)" />
       </template>
       <template #output>
-        <div class="ra-param-card">
-          <div class="ra-param-label-row">
-            <span class="ra-param-name-wrap"><span>Closed Floor</span><HelpBtn help-key="sgate_floor" /></span>
-            <span class="ra-param-val">{{ settings.floorDb <= -120 ? 'Full Mute' : `${Math.round(settings.floorDb)} dB` }}</span>
-          </div>
-          <input type="range" aria-label="Closed Floor" class="ra-param-slider" v-bind="SpeechGateUiConstants.FLOOR_SLIDER" :value="settings.floorDb" @input="nodeState.floorDb = inputNumber($event)">
-        </div>
+        <ParamSlider :slider="{
+          label: 'Closed Floor', help: 'sgate_floor', value: settings.floorDb, ...SpeechGateUiConstants.FLOOR_SLIDER,
+          text: settings.floorDb <= -120 ? 'Full Mute' : `${Math.round(settings.floorDb)} dB`
+        }" @change="nodeState.floorDb = $event" />
         <div class="ra-param-card">
           <div class="ra-param-label-row">
             <span class="ra-param-name-wrap"><span>Fail Policy</span><HelpBtn help-key="sgate_fail_policy" /></span>

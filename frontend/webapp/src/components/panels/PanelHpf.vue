@@ -6,6 +6,7 @@ import { HpfUiConstants, type HpfSlope } from '../../constants/hpfUiConstants';
 import { drawHpfCurve } from '../../workstation/hpfCanvas';
 import { applyPopupToggle } from '../../workstation/wsPopup';
 import HelpBtn from './HelpBtn.vue';
+import ParamSlider from './ParamSlider.vue';
 import { inputValue } from '../../workstation/inputEvents';
 
 const props = defineProps<{ type: NodeId; nodeState: NodeBaseState; adv: boolean }>();
@@ -20,8 +21,7 @@ const SLOPES: readonly { value: HpfSlope; label: string }[] = [
 const NEUTRAL_Q_SNAP = 0.01;
 
 /** The 0.05 slider steps skip 0.707, so the nearest step (0.70) selects it (KD-022). */
-function setQ(raw: string): void {
-  const q = parseFloat(raw);
+function setQ(q: number): void {
   props.nodeState.qFactor = Math.abs(q - HpfUiConstants.NEUTRAL_Q) < NEUTRAL_Q_SNAP ? HpfUiConstants.NEUTRAL_Q : q;
 }
 
@@ -66,20 +66,14 @@ watch(() => [props.nodeState.cutoff, props.nodeState.slope, props.nodeState.qFac
   <div v-else class="ra-param-stack">
     <div class="ra-hpf-curve"><canvas id="hpf-canvas" ref="canvas"></canvas></div>
     <div class="ra-param-grid">
-      <div class="ra-param-card">
-        <div class="ra-param-label-row">
-          <span class="ra-param-name-wrap"><span>Cutoff Frequency</span><HelpBtn help-key="hpf_cutoff" /></span>
-          <span id="val-hpf-cut" class="ra-param-val">{{ nodeState.cutoff }} Hz</span>
-        </div>
-        <input type="range" aria-label="Cutoff Frequency" class="ra-param-slider" v-bind="HpfUiConstants.CUTOFF_SLIDER" :value="nodeState.cutoff" @input="nodeState.cutoff = parseInt(inputValue($event))">
-      </div>
-      <div class="ra-param-card">
-        <div class="ra-param-label-row">
-          <span class="ra-param-name-wrap"><span>Q Resonance Factor</span><HelpBtn help-key="hpf_q" /></span>
-          <span id="val-hpf-q" class="ra-param-val">{{ Number(nodeState.qFactor ?? HpfUiConstants.NEUTRAL_Q).toFixed(3) }}</span>
-        </div>
-        <input type="range" aria-label="Q Resonance Factor" class="ra-param-slider" v-bind="HpfUiConstants.Q_SLIDER" :value="nodeState.qFactor" @input="setQ(inputValue($event))">
-      </div>
+      <ParamSlider :slider="{
+        id: 'val-hpf-cut', label: 'Cutoff Frequency', help: 'hpf_cutoff', value: Number(nodeState.cutoff),
+        ...HpfUiConstants.CUTOFF_SLIDER, text: `${nodeState.cutoff} Hz`
+      }" @change="nodeState.cutoff = $event" />
+      <ParamSlider :slider="{
+        id: 'val-hpf-q', label: 'Q Resonance Factor', help: 'hpf_q', value: Number(nodeState.qFactor ?? HpfUiConstants.NEUTRAL_Q),
+        ...HpfUiConstants.Q_SLIDER, text: Number(nodeState.qFactor ?? HpfUiConstants.NEUTRAL_Q).toFixed(3)
+      }" @change="setQ($event)" />
       <div class="ra-param-card ra-param-card--wide">
         <div class="ra-param-label-row">
           <span class="ra-param-name-wrap"><span>Filter Slope</span><HelpBtn help-key="hpf_slope" /></span>

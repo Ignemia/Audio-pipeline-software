@@ -134,13 +134,10 @@ const suppressionSliders = computed(() => [
             <option v-if="audioDevices.playbackProblem" disabled>{{ audioDevices.playbackProblem }}</option>
           </select>
         </div>
-        <div class="ra-param-card ra-param-card--wide">
-          <div class="ra-param-label-row">
-            <span class="ra-param-name-wrap"><span>AEC Cancellation Strength</span><HelpBtn help-key="aec_strength" /></span>
-            <span id="val-aec-strength" class="ra-param-val">{{ settings.aecStrength }}%</span>
-          </div>
-          <input type="range" aria-label="AEC Cancellation Strength" class="ra-param-slider" v-bind="AecUiConstants.STRENGTH_SLIDER" :value="settings.aecStrength" @input="handleAecStrengthInput(inputValue($event))">
-        </div>
+        <ParamSlider class="ra-param-card--wide" :slider="{
+          id: 'val-aec-strength', label: 'AEC Cancellation Strength', help: 'aec_strength',
+          value: settings.aecStrength, ...AecUiConstants.STRENGTH_SLIDER, text: `${settings.aecStrength}%`
+        }" @change="handleAecStrengthInput($event)" />
       </template>
       <template #reverb>
         <div class="ra-param-card">
@@ -153,13 +150,10 @@ const suppressionSliders = computed(() => [
             <button class="ra-seg-opt-btn" :class="{ 'is-active': !dereverbOn }" :aria-pressed="!dereverbOn" @click="applyPopupToggle('dereverbEnabled', false)">Off</button>
           </div>
         </div>
-        <div class="ra-param-card">
-          <div class="ra-param-label-row">
-            <span class="ra-param-name-wrap"><span>Dereverb Strength</span><HelpBtn help-key="aec_dereverb" /></span>
-            <span id="val-aec-dereverb-str" class="ra-param-val">{{ settings.dereverbStrength }}%</span>
-          </div>
-          <input type="range" aria-label="Dereverb Strength" class="ra-param-slider" v-bind="AecUiConstants.STRENGTH_SLIDER" :value="settings.dereverbStrength" @input="nodeState.dereverbStrength = parseFloat(inputValue($event))">
-        </div>
+        <ParamSlider :slider="{
+          id: 'val-aec-dereverb-str', label: 'Dereverb Strength', help: 'aec_dereverb',
+          value: settings.dereverbStrength, ...AecUiConstants.STRENGTH_SLIDER, text: `${settings.dereverbStrength}%`
+        }" @change="nodeState.dereverbStrength = $event" />
       </template>
     </SubTabs>
   </div>
@@ -191,13 +185,10 @@ const suppressionSliders = computed(() => [
             <option v-if="audioDevices.playbackProblem" disabled>{{ audioDevices.playbackProblem }}</option>
           </select>
         </div>
-        <div class="ra-param-card">
-          <div class="ra-param-label-row">
-            <span class="ra-param-name-wrap"><span>AEC Cancellation Strength</span><HelpBtn help-key="aec_strength" /></span>
-            <span id="val-aec-strength" class="ra-param-val">{{ settings.aecStrength }}%</span>
-          </div>
-          <input type="range" aria-label="AEC Cancellation Strength" class="ra-param-slider" v-bind="AecUiConstants.STRENGTH_SLIDER" :value="settings.aecStrength" @input="nodeState.aecStrength = parseFloat(inputValue($event))">
-        </div>
+        <ParamSlider :slider="{
+          id: 'val-aec-strength', label: 'AEC Cancellation Strength', help: 'aec_strength',
+          value: settings.aecStrength, ...AecUiConstants.STRENGTH_SLIDER, text: `${settings.aecStrength}%`
+        }" @change="nodeState.aecStrength = $event" />
         <ParamSlider :slider="tailSlider" @change="nodeState[tailSlider.key] = $event" />
         <div class="ra-param-card">
           <div class="ra-param-label-row">
@@ -235,27 +226,19 @@ const suppressionSliders = computed(() => [
             <button class="ra-seg-opt-btn" :class="{ 'is-active': !dereverbOn }" :aria-pressed="!dereverbOn" @click="applyPopupToggle('dereverbEnabled', false)">Off</button>
           </div>
         </div>
-        <div class="ra-param-card">
-          <div class="ra-param-label-row">
-            <span class="ra-param-name-wrap"><span>Dereverb Strength</span><HelpBtn help-key="aec_dereverb" /></span>
-            <span id="val-aec-dereverb-str" class="ra-param-val">{{ settings.dereverbStrength }}%</span>
-          </div>
-          <input type="range" aria-label="Dereverb Strength" class="ra-param-slider" v-bind="AecUiConstants.STRENGTH_SLIDER" :value="settings.dereverbStrength" @input="nodeState.dereverbStrength = parseFloat(inputValue($event))">
-        </div>
-        <div class="ra-param-card ra-param-card--wide">
-          <div class="ra-param-label-row">
-            <span class="ra-param-name-wrap"><span>Room RT60 Decay</span><HelpBtn help-key="aec_rt60" /></span>
-            <span id="val-aec-rt60" class="ra-param-val">{{ settings.roomRt60Ms }} ms</span>
-          </div>
-          <input type="range" aria-label="Room RT60 Decay" class="ra-param-slider" v-bind="AecUiConstants.ROOM_RT60_SLIDER" :value="settings.roomRt60Ms" @input="nodeState.roomRt60Ms = parseFloat(inputValue($event))">
-        </div>
-        <div class="ra-param-card ra-param-card--wide">
-          <div class="ra-param-label-row">
-            <span class="ra-param-name-wrap"><span>Early Reflection Protection</span><HelpBtn help-key="aec_early" /></span>
-            <span id="val-aec-early" class="ra-param-val">{{ settings.earlyReflectMs }} ms</span>
-          </div>
-          <input type="range" aria-label="Early Reflection Protection" class="ra-param-slider" v-bind="AecUiConstants.EARLY_REFLECT_SLIDER" :value="settings.earlyReflectMs" @input="nodeState.earlyReflectMs = parseFloat(inputValue($event))">
-        </div>
+        <ParamSlider :slider="{
+          id: 'val-aec-dereverb-str', label: 'Dereverb Strength', help: 'aec_dereverb',
+          value: settings.dereverbStrength, ...AecUiConstants.STRENGTH_SLIDER, text: `${settings.dereverbStrength}%`
+        }" @change="nodeState.dereverbStrength = $event" />
+        <ParamSlider class="ra-param-card--wide" :slider="{
+          id: 'val-aec-rt60', label: 'Room RT60 Decay', help: 'aec_rt60', value: settings.roomRt60Ms,
+          ...AecUiConstants.ROOM_RT60_SLIDER, text: `${settings.roomRt60Ms} ms`
+        }" @change="nodeState.roomRt60Ms = $event" />
+        <ParamSlider class="ra-param-card--wide" :slider="{
+          id: 'val-aec-early', label: 'Early Reflection Protection', help: 'aec_early',
+          value: settings.earlyReflectMs, ...AecUiConstants.EARLY_REFLECT_SLIDER,
+          text: `${settings.earlyReflectMs} ms`
+        }" @change="nodeState.earlyReflectMs = $event" />
       </template>
     </SubTabs>
   </div>

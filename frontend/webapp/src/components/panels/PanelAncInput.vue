@@ -4,6 +4,7 @@ import { AncUiConstants } from '../../constants/ancUiConstants';
 import type { NodeBaseState, NodeId } from '../../types/pipeline';
 import { applyPopupToggle, setNodeConfigMode } from '../../workstation/wsPopup';
 import HelpBtn from './HelpBtn.vue';
+import ParamSlider from './ParamSlider.vue';
 import SubTabs from './SubTabs.vue';
 import { signedText } from '../../workstation/minusSign';
 import { numberOr } from '../../workstation/apiValues';
@@ -16,8 +17,8 @@ const delaySamples = (): number => Math.round(numberOr(props.nodeState.delayComp
 /** How far apart the microphones are for the delay compensation to fit, in centimetres. */
 const spacingCm = (): number => numberOr(props.nodeState.delayComp) * AncUiConstants.SOUND_CM_PER_MS;
 /** Write a slider's number into the node. */
-function setNum(key: string, event: Event): void {
-  props.nodeState[key] = parseFloat((event.target as HTMLInputElement).value);
+function setNum(key: string, value: number): void {
+  props.nodeState[key] = value;
 }
 </script>
 
@@ -33,25 +34,21 @@ function setNum(key: string, event: Event): void {
             <option v-for="mic in ANC_REFERENCE_MICS" :key="mic.value" :value="mic.value" :selected="deviceName().includes(mic.match)">{{ mic.label }}</option>
           </select>
         </div>
-        <div class="ra-param-card ra-param-card--wide">
-          <div class="ra-param-label-row">
-            <span class="ra-param-name-wrap"><span>Ambient Gain Trim</span><HelpBtn help-key="anc_input_trim" /></span>
-            <span id="val-ancin-trim" class="ra-param-val">{{ signedText(numberOr(nodeState.trim)) }} dB</span>
-          </div>
-          <input type="range" aria-label="Ambient Gain Trim" class="ra-param-slider" v-bind="AncUiConstants.TRIM_SLIDER" :value="nodeState.trim" @input="setNum('trim', $event)">
-        </div>
+        <ParamSlider class="ra-param-card--wide" :slider="{
+          id: 'val-ancin-trim', label: 'Ambient Gain Trim', help: 'anc_input_trim', value: numberOr(nodeState.trim),
+          ...AncUiConstants.TRIM_SLIDER, text: `${signedText(numberOr(nodeState.trim))} dB`
+        }" @change="setNum('trim', $event)" />
       </template>
       <template #alignment>
-        <div class="ra-param-card ra-param-card--wide">
-          <div class="ra-param-label-row">
-            <span class="ra-param-name-wrap"><span>Physical Delay Compensation</span><HelpBtn help-key="anc_input_delay" /></span>
-            <span id="val-ancin-delay" class="ra-param-val">{{ numberOr(nodeState.delayComp).toFixed(1) }} ms</span>
-          </div>
-          <input type="range" aria-label="Physical Delay Compensation" class="ra-param-slider" v-bind="AncUiConstants.DELAY_COMP_SLIDER" :value="nodeState.delayComp" @input="setNum('delayComp', $event)">
+        <ParamSlider class="ra-param-card--wide" :slider="{
+          id: 'val-ancin-delay', label: 'Physical Delay Compensation', help: 'anc_input_delay',
+          value: numberOr(nodeState.delayComp), ...AncUiConstants.DELAY_COMP_SLIDER,
+          text: `${numberOr(nodeState.delayComp).toFixed(1)} ms`
+        }" @change="setNum('delayComp', $event)">
           <div class="ra-form-hint ra-param-note">
             Est. Mic Spacing: <strong id="val-ancin-dist" class="ra-param-note__value">{{ (spacingCm() / 100).toFixed(2) }}m (~{{ Math.round(spacingCm()) }}cm)</strong>
           </div>
-        </div>
+        </ParamSlider>
         <div class="ra-param-card ra-param-card--wide">
           <div class="ra-param-label-row">
             <span class="ra-param-name-wrap"><span>Polarity Inversion</span><HelpBtn help-key="anc_polarity" /></span>
@@ -98,14 +95,10 @@ function setNum(key: string, event: Event): void {
             <option value="80hz">80 Hz Low-Cut (Eliminate Handling Thumps)</option>
           </select>
         </div>
-        <div class="ra-param-card">
-          <div class="ra-param-label-row">
-            <span class="ra-param-name-wrap"><span>Exact Fine Delay (Samples)</span><HelpBtn help-key="anc_fine_delay" /></span>
-            <span id="val-ancin-spl" class="ra-param-val">{{ delaySamples() }} spl</span>
-          </div>
-          <input type="range" aria-label="Exact Fine Delay (Samples)" class="ra-param-slider" v-bind="AncUiConstants.DELAY_SAMPLES_SLIDER" :value="delaySamples()"
-            @input="nodeState.delayComp = parseInt(($event.target as HTMLInputElement).value) / AncUiConstants.SAMPLES_PER_MS">
-        </div>
+        <ParamSlider :slider="{
+          id: 'val-ancin-spl', label: 'Exact Fine Delay (Samples)', help: 'anc_fine_delay', value: delaySamples(),
+          ...AncUiConstants.DELAY_SAMPLES_SLIDER, text: `${delaySamples()} spl`
+        }" @change="nodeState.delayComp = $event / AncUiConstants.SAMPLES_PER_MS" />
         <div class="ra-param-card ra-param-card--wide">
           <div class="ra-param-label-row">
             <span class="ra-param-name-wrap"><span>DC Offset Removal</span><HelpBtn help-key="anc_dc" /></span>

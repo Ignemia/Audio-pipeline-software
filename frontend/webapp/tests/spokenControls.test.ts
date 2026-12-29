@@ -2,6 +2,19 @@
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import { test } from 'node:test';
+import type { NodeId } from '../src/types/pipeline.ts';
+import './appHarness.ts';
+import { mountComponent, PageNode } from './mountComponent.ts';
+
+const { createDefaultNodeStates } = await import('../src/constants/pipelineDefaults.ts');
+
+Object.assign(PageNode.prototype, { getContext: () => null }); // nothing is drawn
+Object.assign(window, { devicePixelRatio: 1, requestAnimationFrame: () => 1, cancelAnimationFrame: () => {} });
+Object.assign(globalThis, { requestAnimationFrame: () => 1, cancelAnimationFrame: () => {} });
+const PANELS: Record<NodeId, string> = {
+  input: 'PanelInput', output: 'PanelOutput', anc_input: 'PanelAncInput', anc_filter: 'PanelAncFilter', aec: 'PanelAec', gate: 'PanelGate',
+  speech_gate: 'PanelSpeechGate', denoise: 'PanelDenoise', hpf: 'PanelHpf', comp: 'PanelComp', eq: 'PanelEq', limiter: 'PanelLimiter',
+};
 
 const FOLDER = new URL('../src/components/panels/', import.meta.url);
 const templates = readdirSync(FOLDER).filter((name) => name.endsWith('.vue')).map((name) => {
@@ -15,16 +28,28 @@ function tagsOf(element: string): { name: string; tag: string }[] {
   return templates.flatMap(({ name, text }) => [...text.matchAll(pattern)].map(([tag]) => ({ name, tag })));
 }
 
-const isLabelled = (name: string, tag: string): boolean => {
-  const id = tag.match(/ id="([^"]+)"/)?.[1];
-  return tag.includes('aria-label="') || Boolean(id && templates.find((panel) => panel.name === name)?.text.includes(`for="${id}"`));
-};
+/** Every node dialog, in Basic and in Advanced. */
+async function openPanels(): Promise<PageNode[]> {
+  const pages: PageNode[] = [];
+  for (const [type, name] of Object.entries(PANELS)) {
+    const { default: panel } = await import(`../src/components/panels/${name}.vue`);
+    for (const adv of [false, true]) {
+      pages.push(mountComponent(panel, { type, nodeState: createDefaultNodeStates()[type as NodeId], adv }).page);
+    }
+  }
+  return pages;
+}
 
-test('every slider, list and typed value has a name', () => {
+test('every slider, list and typed value has a name, and a slider says its value in words', async () => {
+  const pages = await openPanels();
   // A tick box stands inside its label.
-  const inputs = [...tagsOf('input').filter(({ tag }) => !tag.includes('type="checkbox"')), ...tagsOf('select')];
-  assert.ok(inputs.length > 60);
-  assert.deepEqual(inputs.filter(({ name, tag }) => !isLabelled(name, tag)), []);
+  const inputs = pages.flatMap((page) => page.querySelectorAll('input, select')
+    .filter((input) => input.attr('type') !== 'checkbox').map((input) => ({ page, input })));
+  assert.ok(inputs.length > 70);
+  const unnamed = inputs.filter(({ page, input }) => !input.attr('aria-label') && !page.findAll(`[for="${input.attr('id')}"]`).length);
+  assert.deepEqual(unnamed.map(({ input }) => input.attrs), []);
+  const silent = inputs.filter(({ input }) => input.matches('.ra-param-slider') && !input.attr('aria-valuetext'));
+  assert.deepEqual(silent.map(({ input }) => input.attr('aria-label')), []);
 });
 
 test('every choice button reports whether it is chosen, and its group says of what', () => {

@@ -1,8 +1,8 @@
 // The sensitivity slider shows the open probability in use, also one set by a preset or in Advanced.
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import './appHarness.ts';
+import { mountComponent } from './mountComponent.ts';
 
 const { NODE_PRESETS } = await import('../src/constants/nodePresets.ts');
 const { sensitivityOf, sensitivityThresholds } = await import('../src/workstation/speechGateParams.ts');
@@ -19,9 +19,8 @@ test('a preset and a probability outside the slider have their own place', () =>
   assert.deepEqual([sensitivityOf(0.95), sensitivityOf(0.06)], [0, 100]);
 });
 
-// node --test cannot load a component, so the wiring of the slider is checked in its source.
-test('the slider takes its value from the open probability', () => {
-  const panel = readFileSync(new URL('../src/components/panels/PanelSpeechGate.vue', import.meta.url), 'utf8');
-  assert.match(panel, /const sensitivity = computed\(\(\) => sensitivityOf\(settings\.value\.onThresh\)\);/);
-  assert.match(panel, /id="slider-sgate-sens"[^>]*:value="sensitivity"/);
+test('the slider takes its value from the open probability', async () => {
+  const { default: PanelSpeechGate } = await import('../src/components/panels/PanelSpeechGate.vue');
+  const { page } = mountComponent(PanelSpeechGate, { type: 'speech_gate', nodeState: { bypassed: false, sensitivity: 90, onThresh: 0.65 }, adv: false });
+  assert.equal(page.find('#slider-sgate-sens').attr('value'), '25');
 });

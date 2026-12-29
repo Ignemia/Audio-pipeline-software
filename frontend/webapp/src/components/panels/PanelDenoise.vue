@@ -16,8 +16,8 @@ import DenoiseDeviceCard from './DenoiseDeviceCard.vue';
 import DenoiseLiveCard from './DenoiseLiveCard.vue';
 import DenoiseModelCard from './DenoiseModelCard.vue';
 import HelpBtn from './HelpBtn.vue';
+import ParamSlider from './ParamSlider.vue';
 import SubTabs from './SubTabs.vue';
-import { inputValue } from '../../workstation/inputEvents';
 
 const props = defineProps<{ type: NodeId; nodeState: NodeBaseState; adv: boolean }>();
 const limit = computed(() => Number(props.nodeState.limit ?? DENOISE_DEFAULT_LIMIT_DB));
@@ -37,9 +37,9 @@ const priorityRefused = computed(() => (priorityOn.value ? denoiseStore.status?.
 usePolling(refreshDenoiseStatus, DENOISE_POLL_MS);
 
 /** Store the strength and name the preset it matches. */
-function setLimit(value: string): void {
-  props.nodeState.limit = Number(value);
-  props.nodeState.preset = denoisePresetFor(Number(value));
+function setLimit(value: number): void {
+  props.nodeState.limit = value;
+  props.nodeState.preset = denoisePresetFor(value);
   clearPresetSelection();
 }
 
@@ -58,16 +58,17 @@ function setPreset(id: DenoisePresetId, presetLimit: number): void {
       <template #live><DenoiseLiveCard :adv="adv" :is-muted="nodeState.failPolicy === 'mute'" /></template>
       <template #processing>
         <DenoiseDeviceCard :node-state="nodeState" />
-        <div class="ra-param-card ra-param-card--wide">
-          <div class="ra-param-label-row">
-            <span class="ra-param-name-wrap"><span>Strength</span><HelpBtn help-key="denoise_limit" /></span>
-            <span id="val-denoise-lim" class="ra-param-val">{{ denoiseStrengthText(limit) }}</span>
-          </div>
-          <div class="ra-seg-options" role="group" aria-label="Strength">
-            <button v-for="preset in DENOISE_PRESETS" :key="preset.id" :id="`btn-denoise-preset-${preset.id}`" class="ra-seg-opt-btn" :class="{ 'is-active': nodeState.preset === preset.id }" :aria-pressed="nodeState.preset === preset.id" @click="setPreset(preset.id, preset.limit)">{{ preset.label }}</button>
-          </div>
-          <input id="slider-denoise-limit" type="range" class="ra-param-slider" aria-label="Noise removal strength" :min="DENOISE_LIMIT_MIN_DB" :max="DENOISE_LIMIT_MAX_DB" step="1" :value="limit" @input="setLimit(inputValue($event))">
-        </div>
+        <ParamSlider class="ra-param-card--wide" :slider="{
+          id: 'val-denoise-lim', inputId: 'slider-denoise-limit', label: 'Strength', help: 'denoise_limit',
+          spokenLabel: 'Noise removal strength', value: limit, min: DENOISE_LIMIT_MIN_DB, max: DENOISE_LIMIT_MAX_DB,
+          step: 1, text: denoiseStrengthText(limit)
+        }" @change="setLimit($event)">
+          <template #above>
+            <div class="ra-seg-options" role="group" aria-label="Strength">
+              <button v-for="preset in DENOISE_PRESETS" :key="preset.id" :id="`btn-denoise-preset-${preset.id}`" class="ra-seg-opt-btn" :class="{ 'is-active': nodeState.preset === preset.id }" :aria-pressed="nodeState.preset === preset.id" @click="setPreset(preset.id, preset.limit)">{{ preset.label }}</button>
+            </div>
+          </template>
+        </ParamSlider>
       </template>
       <template #models>
         <DenoiseModelCard :adv="adv" :device="device" />
@@ -90,13 +91,11 @@ function setPreset(id: DenoisePresetId, presetLimit: number): void {
               <button class="ra-seg-opt-btn" :class="{ 'is-active': nodeState.failPolicy === 'mute' }" :aria-pressed="nodeState.failPolicy === 'mute'" @click="applyPopupToggle('failPolicy', 'mute')">Mute</button>
             </div>
           </div>
-          <div class="ra-param-card">
-            <div class="ra-param-label-row">
-              <span class="ra-param-name-wrap"><span>Extra stability buffer</span><HelpBtn help-key="denoise_stability" /></span>
-              <span class="ra-param-val">{{ stability }} ms</span>
-            </div>
-            <input id="slider-denoise-stability" type="range" class="ra-param-slider" aria-label="Extra stability buffer in milliseconds" min="0" :max="DENOISE_STABILITY_MAX_MS" step="5" :value="stability" @input="nodeState.stabilityMs = Number(inputValue($event))">
-          </div>
+          <ParamSlider :slider="{
+            inputId: 'slider-denoise-stability', label: 'Extra stability buffer', help: 'denoise_stability',
+            spokenLabel: 'Extra stability buffer in milliseconds', value: stability, min: 0,
+            max: DENOISE_STABILITY_MAX_MS, step: 5, text: `${stability} ms`
+          }" @change="nodeState.stabilityMs = $event" />
         </template>
       </template>
     </SubTabs>

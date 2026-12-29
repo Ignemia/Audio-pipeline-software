@@ -10,10 +10,10 @@ const PANELS: Partial<Record<NodeId, string>> = {
   comp: 'PanelComp', limiter: 'PanelLimiter', anc_input: 'PanelAncInput', anc_filter: 'PanelAncFilter',
 };
 
-/** The slots of every SubTabs in a panel, one list each. */
+/** The slots of every SubTabs in a panel, one list each; deeper ones belong to a card. */
 function slotsOf(panel: string): string[][] {
   const text = readFileSync(new URL(`../src/components/panels/${panel}.vue`, import.meta.url), 'utf8');
-  return [...text.matchAll(/<SubTabs[\s\S]*?<\/SubTabs>/g)].map(([part]) => [...part.matchAll(/<template #(\w+)>/g)].map((m) => m[1]));
+  return [...text.matchAll(/<SubTabs[\s\S]*?<\/SubTabs>/g)].map(([part]) => [...part.matchAll(/^ {6}<template #(\w+)>/gm)].map((m) => m[1]));
 }
 
 for (const [node, modes] of Object.entries(NODE_SUB_TABS) as [NodeId, Partial<Record<ConfigMode, readonly { id: string }[]>>][]) {

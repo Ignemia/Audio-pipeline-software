@@ -21,9 +21,9 @@ export function applyAecBasicMacros(nodeState: NodeBaseState): boolean {
 }
 
 /** Take the strength of the slider. */
-export function handleAecStrengthInput(rawVal: string): void {
+export function handleAecStrengthInput(strength: number): void {
   const nodeState = popup.tempState;
   if (!nodeState) return;
-  nodeState.aecStrength = clampNumber(parseFloat(rawVal), 0, 100);
+  nodeState.aecStrength = clampNumber(strength, 0, 100);
   if (popup.configMode !== 'adv') applyAecBasicMacros(nodeState);
 }

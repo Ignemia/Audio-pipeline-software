@@ -8,11 +8,11 @@ import { handleLimiterCeiling, setLimiterReaction } from '../../workstation/limi
 import { applyPopupToggle } from '../../workstation/wsPopup';
 import ChipLabel from './ChipLabel.vue';
 import HelpBtn from './HelpBtn.vue';
+import ParamSlider from './ParamSlider.vue';
 import SubTabs from './SubTabs.vue';
 import LimiterGuardCard from './LimiterGuardCard.vue';
 import LimiterLiveCard from './LimiterLiveCard.vue';
 import { reactionText } from '../../workstation/limiterReaction';
-import { inputValue } from '../../workstation/inputEvents';
 
 const props = defineProps<{ type: NodeId; nodeState: NodeBaseState; adv: boolean }>();
 
@@ -36,17 +36,16 @@ const reactionLabel = computed(() => reactionText(reactionMode.value, release.va
         <LimiterGuardCard :ceiling="ceil" :lookahead="lookahead" :is-bypassed="Boolean(nodeState.bypassed)" />
       </template>
       <template #main>
-        <div class="ra-param-card">
-          <div class="ra-param-label-row">
-            <span class="ra-param-name-wrap"><span>Maximum Scream Ceiling</span><HelpBtn help-key="lim_ceiling" /></span>
-            <span id="val-lim-ceil" class="ra-param-val">{{ ceil.toFixed(1) }} dBFS</span>
-          </div>
-          <input id="slider-lim-ceil" type="range" aria-label="Maximum Scream Ceiling" class="ra-param-slider" :min="LimiterUiConstants.MIN_CEILING_DB" :max="LimiterUiConstants.MAX_CEILING_DB" step="0.1" :value="ceil" @input="handleLimiterCeiling(inputValue($event))">
+        <ParamSlider :slider="{
+          id: 'val-lim-ceil', inputId: 'slider-lim-ceil', label: 'Maximum Scream Ceiling', help: 'lim_ceiling',
+          value: ceil, min: LimiterUiConstants.MIN_CEILING_DB, max: LimiterUiConstants.MAX_CEILING_DB, step: 0.1,
+          text: `${ceil.toFixed(1)} dBFS`
+        }" @change="handleLimiterCeiling($event)">
           <div class="ra-target-vol-pills ra-target-vol-pills--grid" role="group" aria-label="Maximum Scream Ceiling">
             <button v-for="chip in LimiterPresetUiCatalog.CEILING_CHIPS" :key="chip.db" type="button" class="ra-seg-opt-btn ra-seg-opt-btn--tinted ra-lim-chip-btn ra-two-line"
               :class="{ 'is-active': ceil === chip.db }" :aria-pressed="ceil === chip.db" :data-val="chip.db" @click="handleLimiterCeiling(chip.db)"><ChipLabel :text="chip.label" /></button>
           </div>
-        </div>
+        </ParamSlider>
         <div class="ra-param-card">
           <div class="ra-param-label-row">
             <span class="ra-param-name-wrap"><span>Yell Clamp Reaction &amp; Recovery</span><HelpBtn help-key="lim_reaction" /></span>
@@ -68,13 +67,11 @@ const reactionLabel = computed(() => reactionText(reactionMode.value, release.va
     <SubTabs :type="type" :adv="adv">
       <template #live><LimiterLiveCard /></template>
       <template #levels>
-        <div class="ra-param-card">
-          <div class="ra-param-label-row">
-            <span class="ra-param-name-wrap"><span>Ceiling</span><HelpBtn help-key="lim_ceiling" /></span>
-            <span id="val-lim-ceil" class="ra-param-val">{{ ceil.toFixed(1) }} dBFS</span>
-          </div>
-          <input type="range" aria-label="Ceiling" class="ra-param-slider" :min="LimiterUiConstants.MIN_CEILING_DB" :max="LimiterUiConstants.MAX_CEILING_DB" step="0.1" :value="ceil" @input="nodeState.ceiling = parseFloat(inputValue($event))">
-        </div>
+        <ParamSlider :slider="{
+          id: 'val-lim-ceil', label: 'Ceiling', help: 'lim_ceiling', value: ceil,
+          min: LimiterUiConstants.MIN_CEILING_DB, max: LimiterUiConstants.MAX_CEILING_DB, step: 0.1,
+          text: `${ceil.toFixed(1)} dBFS`
+        }" @change="nodeState.ceiling = $event" />
         <div class="ra-param-card">
           <div class="ra-param-label-row">
             <span class="ra-param-name-wrap"><span>True-Peak 4× ISP Guard</span><HelpBtn help-key="lim_true_peak" /></span>
@@ -87,27 +84,21 @@ const reactionLabel = computed(() => reactionText(reactionMode.value, release.va
         </div>
       </template>
       <template #timing>
-        <div class="ra-param-card">
-          <div class="ra-param-label-row">
-            <span class="ra-param-name-wrap"><span>Release Time</span><HelpBtn help-key="lim_release" /></span>
-            <span id="val-lim-rel" class="ra-param-val">{{ release.toFixed(0) }} ms</span>
-          </div>
-          <input type="range" aria-label="Release Time" class="ra-param-slider" :min="LimiterUiConstants.MIN_RELEASE_MS" :max="LimiterUiConstants.MAX_RELEASE_MS" step="5" :value="release" @input="nodeState.release = parseFloat(inputValue($event))">
-        </div>
-        <div class="ra-param-card">
-          <div class="ra-param-label-row">
-            <span class="ra-param-name-wrap"><span>Lookahead Buffer</span><HelpBtn help-key="lim_lookahead" /></span>
-            <span id="val-lim-la" class="ra-param-val">{{ lookahead.toFixed(1) }} ms</span>
-          </div>
-          <input type="range" aria-label="Lookahead Buffer" class="ra-param-slider" :min="LimiterUiConstants.MIN_LOOKAHEAD_MS" :max="LimiterUiConstants.MAX_LOOKAHEAD_MS" step="0.1" :value="lookahead" @input="nodeState.lookahead = parseFloat(inputValue($event))">
-        </div>
-        <div class="ra-param-card">
-          <div class="ra-param-label-row">
-            <span class="ra-param-name-wrap"><span>Peak Hold Time</span><HelpBtn help-key="lim_hold" /></span>
-            <span id="val-lim-hold" class="ra-param-val">{{ holdMs.toFixed(2) }} ms</span>
-          </div>
-          <input type="range" aria-label="Peak Hold Time" class="ra-param-slider" :min="LimiterUiConstants.MIN_HOLD_MS" :max="LimiterUiConstants.MAX_HOLD_MS" step="0.05" :value="holdMs" @input="nodeState.holdMs = parseFloat(inputValue($event))">
-        </div>
+        <ParamSlider :slider="{
+          id: 'val-lim-rel', label: 'Release Time', help: 'lim_release', value: release,
+          min: LimiterUiConstants.MIN_RELEASE_MS, max: LimiterUiConstants.MAX_RELEASE_MS, step: 5,
+          text: `${release.toFixed(0)} ms`
+        }" @change="nodeState.release = $event" />
+        <ParamSlider :slider="{
+          id: 'val-lim-la', label: 'Lookahead Buffer', help: 'lim_lookahead', value: lookahead,
+          min: LimiterUiConstants.MIN_LOOKAHEAD_MS, max: LimiterUiConstants.MAX_LOOKAHEAD_MS, step: 0.1,
+          text: `${lookahead.toFixed(1)} ms`
+        }" @change="nodeState.lookahead = $event" />
+        <ParamSlider :slider="{
+          id: 'val-lim-hold', label: 'Peak Hold Time', help: 'lim_hold', value: holdMs,
+          min: LimiterUiConstants.MIN_HOLD_MS, max: LimiterUiConstants.MAX_HOLD_MS, step: 0.05,
+          text: `${holdMs.toFixed(2)} ms`
+        }" @change="nodeState.holdMs = $event" />
         <div class="ra-param-card">
           <div class="ra-param-label-row">
             <span class="ra-param-name-wrap"><span>Adaptive Release (PDR)</span><HelpBtn help-key="lim_auto_release" /></span>

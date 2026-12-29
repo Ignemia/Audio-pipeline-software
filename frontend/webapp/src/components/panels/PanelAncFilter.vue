@@ -4,6 +4,7 @@ import { ANC_FILTER_BANDS } from '../../constants/ancChoices';
 import { AncUiConstants } from '../../constants/ancUiConstants';
 import type { NodeBaseState, NodeId } from '../../types/pipeline';
 import HelpBtn from './HelpBtn.vue';
+import ParamSlider from './ParamSlider.vue';
 import SubTabs from './SubTabs.vue';
 import { signedText } from '../../workstation/minusSign';
 import { inputValue } from '../../workstation/inputEvents';
@@ -15,9 +16,9 @@ const alpha = ref(1.4);
 const str = (v: unknown): string => String(v ?? '');
 
 /** The strength also sets how deep the filter cuts. */
-function onStrength(ev: Event): void {
-  props.nodeState.strength = parseInt(inputValue(ev));
-  props.nodeState.depthDb = -(Number(inputValue(ev)) * 0.25).toFixed(1);
+function onStrength(strength: number): void {
+  props.nodeState.strength = strength;
+  props.nodeState.depthDb = -(strength * 0.25).toFixed(1);
 }
 </script>
 
@@ -47,18 +48,17 @@ function onStrength(ev: Event): void {
 
     <SubTabs v-if="!adv" :type="type" :adv="adv">
       <template #cancellation>
-        <div class="ra-param-card ra-param-card--wide">
-          <div class="ra-param-label-row">
-            <span class="ra-param-name-wrap"><span>Active Cancellation Depth (Strength)</span><HelpBtn help-key="anc_filter_strength" /></span>
-            <span id="val-anc-depth" class="ra-param-val">{{ nodeState.strength }}% ({{ numberOr(nodeState.depthDb).toFixed(1) }} dB)</span>
-          </div>
-          <input type="range" aria-label="Active Cancellation Depth (Strength)" class="ra-param-slider" v-bind="AncUiConstants.STRENGTH_SLIDER" :value="nodeState.strength" @input="onStrength">
+        <ParamSlider class="ra-param-card--wide" :slider="{
+          id: 'val-anc-depth', label: 'Active Cancellation Depth (Strength)', help: 'anc_filter_strength',
+          value: numberOr(nodeState.strength), ...AncUiConstants.STRENGTH_SLIDER,
+          text: `${nodeState.strength}% (${numberOr(nodeState.depthDb).toFixed(1)} dB)`
+        }" @change="onStrength($event)">
           <div class="ra-param-scale">
             <span>Subtle (-6 dB)</span>
             <span>Balanced (-18 dB)</span>
             <span>Maximum (-25 dB)</span>
           </div>
-        </div>
+        </ParamSlider>
         <div class="ra-param-card ra-param-card--wide">
           <div class="ra-param-label-row">
             <span class="ra-param-name-wrap"><span>Cancellation Frequency Range</span><HelpBtn help-key="anc_band" /></span>
@@ -69,20 +69,14 @@ function onStrength(ev: Event): void {
         </div>
       </template>
       <template #alignment>
-        <div class="ra-param-card">
-          <div class="ra-param-label-row">
-            <span class="ra-param-name-wrap"><span>Fine Phase Alignment</span><HelpBtn help-key="anc_filter_phase" /></span>
-            <span id="val-anc-phase" class="ra-param-val">{{ signedText(numberOr(nodeState.phaseAlign)) }} ms</span>
-          </div>
-          <input type="range" aria-label="Fine Phase Alignment" class="ra-param-slider" v-bind="AncUiConstants.PHASE_ALIGN_SLIDER" :value="nodeState.phaseAlign" @input="nodeState.phaseAlign = parseFloat(inputValue($event))">
-        </div>
-        <div class="ra-param-card">
-          <div class="ra-param-label-row">
-            <span class="ra-param-name-wrap"><span>Voice Bleed Protection</span><HelpBtn help-key="anc_filter_leak" /></span>
-            <span id="val-anc-leak" class="ra-param-val">{{ nodeState.leakProtect }}%</span>
-          </div>
-          <input type="range" aria-label="Voice Bleed Protection" class="ra-param-slider" v-bind="AncUiConstants.LEAK_PROTECT_SLIDER" :value="nodeState.leakProtect" @input="nodeState.leakProtect = parseInt(inputValue($event))">
-        </div>
+        <ParamSlider :slider="{
+          id: 'val-anc-phase', label: 'Fine Phase Alignment', help: 'anc_filter_phase', value: numberOr(nodeState.phaseAlign),
+          ...AncUiConstants.PHASE_ALIGN_SLIDER, text: `${signedText(numberOr(nodeState.phaseAlign))} ms`
+        }" @change="nodeState.phaseAlign = $event" />
+        <ParamSlider :slider="{
+          id: 'val-anc-leak', label: 'Voice Bleed Protection', help: 'anc_filter_leak', value: numberOr(nodeState.leakProtect),
+          ...AncUiConstants.LEAK_PROTECT_SLIDER, text: `${nodeState.leakProtect}%`
+        }" @change="nodeState.leakProtect = $event" />
       </template>
     </SubTabs>
     <SubTabs v-else :type="type" :adv="adv">
@@ -109,20 +103,14 @@ function onStrength(ev: Event): void {
         </div>
       </template>
       <template #tuning>
-        <div class="ra-param-card">
-          <div class="ra-param-label-row">
-            <span class="ra-param-name-wrap"><span>Learning Step Size (&mu;)</span><HelpBtn help-key="anc_step" /></span>
-            <span id="val-anc-mu" class="ra-param-val">{{ numberOr(nodeState.muStep).toFixed(3) }}</span>
-          </div>
-          <input type="range" aria-label="Learning Step Size (&mu;)" class="ra-param-slider" v-bind="AncUiConstants.MU_STEP_SLIDER" :value="nodeState.muStep" @input="nodeState.muStep = parseFloat(inputValue($event))">
-        </div>
-        <div class="ra-param-card">
-          <div class="ra-param-label-row">
-            <span class="ra-param-name-wrap"><span>Spectral Oversubtraction (&alpha;)</span><HelpBtn help-key="anc_oversubtraction" /></span>
-            <span id="val-anc-alpha" class="ra-param-val">{{ alpha.toFixed(2) }}</span>
-          </div>
-          <input type="range" aria-label="Spectral Oversubtraction (&alpha;)" class="ra-param-slider" v-bind="AncUiConstants.ALPHA_SLIDER" value="1.40" @input="alpha = parseFloat(inputValue($event))">
-        </div>
+        <ParamSlider :slider="{
+          id: 'val-anc-mu', label: 'Learning Step Size (μ)', help: 'anc_step', value: numberOr(nodeState.muStep),
+          ...AncUiConstants.MU_STEP_SLIDER, text: numberOr(nodeState.muStep).toFixed(3)
+        }" @change="nodeState.muStep = $event" />
+        <ParamSlider :slider="{
+          id: 'val-anc-alpha', label: 'Spectral Oversubtraction (α)', help: 'anc_oversubtraction', value: alpha,
+          ...AncUiConstants.ALPHA_SLIDER, text: alpha.toFixed(2)
+        }" @change="alpha = $event" />
       </template>
     </SubTabs>
   </div>

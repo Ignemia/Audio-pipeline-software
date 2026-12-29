@@ -3,7 +3,9 @@ import type { HelpKey } from '../../constants/clarifications';
 /** What a ParamSlider shows. */
 export interface SliderSpec {
   /** Element id of the value readout. */
-  id: string;
+  id?: string;
+  /** Element id of the slider. */
+  inputId?: string;
   label: string;
   /** Key of the help text; none means no help button. */
   help?: HelpKey;
@@ -13,6 +15,11 @@ export interface SliderSpec {
   step: number;
   /** The value in words. */
   text: string;
+  /** What a screen reader says instead of the label or of the value in words. */
+  spokenLabel?: string;
+  spokenText?: string;
+  /** A long value stands below the name. */
+  isTextBelow?: boolean;
 }
 
 /** A slider that writes one value of a node. */

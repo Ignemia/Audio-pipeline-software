@@ -4,13 +4,11 @@ import { computed } from 'vue';
 import { IoUiConstants } from '../../constants/ioUiConstants';
 import type { NodeBaseState, NodeId } from '../../types/pipeline';
 import { num } from '../../workstation/apiValues';
-import HelpBtn from './HelpBtn.vue';
 import IoLiveMeter from './IoLiveMeter.vue';
 import { gainSlider, smoothingSlider } from './ioSliders';
 import OutputDestinationPicker from './OutputDestinationPicker.vue';
 import ParamSlider from './ParamSlider.vue';
 import SubTabs from './SubTabs.vue';
-import { inputValue } from '../../workstation/inputEvents';
 
 const props = defineProps<{ type: NodeId; nodeState: NodeBaseState; adv: boolean }>();
 
@@ -29,13 +27,10 @@ const smoothing = computed(() => smoothingSlider(num(props.nodeState.gainSmoothM
       </template>
       <template #levels>
         <ParamSlider class="ra-param-card--wide" :slider="gain" @change="nodeState.gain = $event" />
-        <div class="ra-param-card ra-param-card--wide">
-          <div class="ra-param-label-row">
-            <span class="ra-param-name-wrap"><span>Output Volume Cap (Ceiling)</span><HelpBtn help-key="io_cap" /></span>
-            <span id="val-io-cap" class="ra-param-val">{{ outCap.toFixed(1) }} dBFS</span>
-          </div>
-          <input type="range" aria-label="Output Volume Cap (Ceiling)" class="ra-param-slider" v-bind="IoUiConstants.CAP_SLIDER" :value="outCap" @input="nodeState.outputCap = parseFloat(inputValue($event))">
-        </div>
+        <ParamSlider class="ra-param-card--wide" :slider="{
+          id: 'val-io-cap', label: 'Output Volume Cap (Ceiling)', help: 'io_cap', value: outCap,
+          ...IoUiConstants.CAP_SLIDER, text: `${outCap.toFixed(1)} dBFS`
+        }" @change="nodeState.outputCap = $event" />
         <ParamSlider v-if="adv" class="ra-param-card--wide" :slider="smoothing" @change="nodeState.gainSmoothMs = $event" />
       </template>
     </SubTabs>

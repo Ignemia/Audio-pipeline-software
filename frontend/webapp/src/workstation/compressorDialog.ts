@@ -28,10 +28,10 @@ function applyCompSimpleMacros(nodeState: NodeBaseState): void {
 }
 
 /** Take one Basic value of the compressor. */
-export function handleCompMacro(key: 'whisperBoost' | 'yellTame' | 'targetVol', val: string | number): void {
+export function handleCompMacro(key: 'whisperBoost' | 'yellTame' | 'targetVol', value: number): void {
   const nodeState = popup.tempState;
   if (!nodeState) return;
-  nodeState[key] = parseFloat(String(val));
+  nodeState[key] = value;
   applyCompSimpleMacros(nodeState);
   clearPresetSelection();
 }

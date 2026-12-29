@@ -5,10 +5,10 @@ import { applyPopupToggle, clearPresetSelection } from './wsPopup';
 import { popup } from './wsState';
 
 /** Take the limiter's highest level. */
-export function handleLimiterCeiling(val: string | number): boolean {
+export function handleLimiterCeiling(value: number): boolean {
   const nodeState = popup.tempState;
   if (!nodeState) return false;
-  nodeState.ceiling = parseFloat(String(val));
+  nodeState.ceiling = value;
   clearPresetSelection();
   return true;
 }
