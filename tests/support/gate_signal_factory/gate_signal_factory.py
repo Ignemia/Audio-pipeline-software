@@ -6,6 +6,7 @@ import numpy as np
 
 from src.dsp_core import DspBaseConstants
 from src.dsp_math import DspUnitConverter
+from tests.support.tone_generator import ToneGenerator
 
 
 class GateSignalFactory:
@@ -32,8 +33,8 @@ class GateSignalFactory:
         """Create sine wave with exact RMS level in dBFS."""
         try:
             peak_amp = DspUnitConverter.s_DbToLinear(rms_dbfs) * math.sqrt(2.0)
-            t = np.arange(length, dtype=np.float64) / float(sample_rate)
-            return (peak_amp * np.sin(2.0 * math.pi * freq_hz * t)).astype(np.float32)
+            tone = ToneGenerator.s_Sine(freq_hz, length, sample_rate, peak_amp)
+            return tone.astype(np.float32)
         except Exception:
             raise
         finally:

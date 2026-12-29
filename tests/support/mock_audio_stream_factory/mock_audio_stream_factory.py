@@ -16,11 +16,13 @@ class MockAudioStreamFactory(IAudioStreamFactory):
         """Initialize failure index set and stream tracking counters."""
         try:
             self.m_fail_device_indices: set[int] = set()
+            self.m_refuse_start_indices: set[int | None] = set()
+            self.m_input_streams: list[MockManagedStream] = []
             self.m_last_stream: MockManagedStream | None = None
             self.m_open_count: int = 0
             self.m_output_opens: list[tuple[int, int, int, int]] = []
-            self.m_output_callback: Callable[[np.ndarray, int, object, object], bool] | None = None
             self.m_last_output_stream: MockManagedStream | None = None
+            self.m_output_latency_ms: float = 0.0  # what an output reports when it opens
         except Exception:
             raise
         finally:
@@ -42,6 +44,8 @@ class MockAudioStreamFactory(IAudioStreamFactory):
                     f"Simulated mic open error for index {device_index}", StatusCode.ERROR
                 )
             stream = MockManagedStream(callback)
+            stream.m_is_start_refused = device_index in self.m_refuse_start_indices
+            self.m_input_streams.append(stream)
             self.m_last_stream = stream
             return ServiceResult.s_Ok(stream, "Mock stream opened")
         except Exception:
@@ -57,15 +61,15 @@ class MockAudioStreamFactory(IAudioStreamFactory):
         channels: int,
         callback: Callable[[np.ndarray, int, object, object], bool],
     ) -> ServiceResult[IManagedAudioStream]:
-        """Record the output open, keep the callback, or fail for configured indices."""
+        """Record the output open, or fail for configured indices."""
         try:
             self.m_output_opens.append((device_index, sample_rate, block_size, channels))
             if device_index in self.m_fail_device_indices:
                 return ServiceResult.s_Err(
                     f"Simulated output open error for index {device_index}", StatusCode.ERROR
                 )
-            self.m_output_callback = callback
             stream = MockManagedStream(callback)
+            stream.m_latency_ms = self.m_output_latency_ms
             self.m_last_output_stream = stream
             return ServiceResult.s_Ok(stream, "Mock output stream opened")
         except Exception:

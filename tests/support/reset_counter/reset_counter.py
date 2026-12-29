@@ -2,7 +2,7 @@
 
 
 class ResetCounter:
-    """Counts reset()/m_clear_parameters() calls on a node and on named internal engines."""
+    """Counts m_reset()/m_clear_parameters() and other wrapped calls on a node and its engines."""
 
     def __init__(self) -> None:
         """Initialize an empty recorded-call log."""

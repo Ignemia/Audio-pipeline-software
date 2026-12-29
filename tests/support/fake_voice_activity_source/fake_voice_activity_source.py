@@ -2,6 +2,7 @@
 
 from src.dsp_core import (
     IVoiceActivitySource,
+    VadStatus,
     VoiceActivityEvent,
     VoiceActivityReason,
     VoiceActivityState,
@@ -19,7 +20,6 @@ class FakeVoiceActivitySource(IVoiceActivitySource):
             self.m_seq: int = 0
             self.m_active: bool = False
             self.m_fault: bool = False
-            self.m_reloads: int = 0
         except Exception:
             raise
         finally:
@@ -98,37 +98,19 @@ class FakeVoiceActivitySource(IVoiceActivitySource):
         finally:
             pass
 
-    def m_prepare_vad_model(self, backend: str) -> object:
-        """Hand back a token naming the backend."""
+    def m_get_vad_status(self) -> VadStatus:
+        """Return the documented status, taken from the snapshot like the real node's."""
         try:
-            return backend
-        except Exception:
-            raise
-        finally:
-            pass
-
-    def m_reload_vad_model(self, prepared: object) -> bool:
-        """Count reload requests."""
-        try:
-            self.m_reloads += 1
-            return prepared is not None
-        except Exception:
-            raise
-        finally:
-            pass
-
-    def m_get_vad_status(self) -> dict[str, object]:
-        """Return the documented status keys."""
-        try:
-            return {
-                "node_id": self.m_node_id,
-                "active": self.m_active,
-                "probability": 0.0,
-                "state": "SILENT",
-                "backend": "fake",
-                "model_loaded": True,
-                "vad_fault": self.m_fault,
-            }
+            event = self.m_get_vad_snapshot()
+            return VadStatus(
+                node_id=event.m_node_id,
+                active=event.m_active,
+                probability=event.m_probability,
+                state=event.m_state.value,
+                backend=event.m_backend,
+                model_loaded=True,
+                vad_fault=self.m_fault,
+            )
         except Exception:
             raise
         finally:

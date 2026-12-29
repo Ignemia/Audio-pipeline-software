@@ -12,7 +12,7 @@ class MonitorSpy:
         """Bind spy to original m_push_monitor_block callback."""
         try:
             self.m_count: int = 0
-            self.__m_orig = stack.m_engine.m_browser_stream.m_push_monitor_block
+            self.__m_orig = stack.m_browser.m_push_monitor_block
         except Exception:
             raise
         finally:

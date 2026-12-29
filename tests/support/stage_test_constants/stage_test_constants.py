@@ -12,6 +12,7 @@ class StageTestConstants:
     MAX_SMOOTH_MS: float = 30.0
     SIX_DB: float = 6.0206
     HALF_PEAK_HEADROOM_DB: float = 6.0206
+    SILENCE_HEADROOM_DB: float = 120.0
     MSG_GAIN: str = "bad gain"
     MSG_SMOOTH: str = "bad smooth"
     MSG_CAP: str = "bad cap"

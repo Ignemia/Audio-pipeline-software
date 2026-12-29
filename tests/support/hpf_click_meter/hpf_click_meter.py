@@ -5,6 +5,8 @@ from collections.abc import Callable
 import numpy as np
 from scipy import signal
 
+from tests.support.block_runner import BlockRunner
+
 
 class HpfClickMeter:
     """Band-limited stimuli, block-wise processing, and HF-residual click scoring."""
@@ -39,13 +41,7 @@ class HpfClickMeter:
     ) -> np.ndarray:
         """Feed x through process in fixed blocks; on_block(index) runs before each block."""
         try:
-            out = np.zeros(x.shape[0], dtype=np.float64)
-            for i, start in enumerate(range(0, x.shape[0], block)):
-                if on_block is not None:
-                    on_block(i)
-                chunk = np.ascontiguousarray(x[start : start + block])
-                out[start : start + chunk.shape[0]] = process(chunk)
-            return out
+            return BlockRunner.s_Run(process, x, block, on_block, np.float64)
         except Exception:
             raise
         finally:

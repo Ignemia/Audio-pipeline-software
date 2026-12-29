@@ -23,6 +23,7 @@ class TestPackageDescriptors(unittest.TestCase):
     def test_all_descriptors_conform_to_contract(self) -> None:
         """Verify each package descriptor returns correct package name, version, and status."""
         try:
+            placeholders: set[str] = {"installer", "src.mcp", "src.scripting"}
             descriptors: list[tuple[PackageInfoBase, str]] = [
                 (ApiPackageInfo(), "src.api"),
                 (AppPackageInfo(), "src.app"),
@@ -42,7 +43,10 @@ class TestPackageDescriptors(unittest.TestCase):
                 self.assertIsInstance(desc, PackageInfoBase)
                 self.assertEqual(desc.m_get_package_name(), expected_pkg_name)
                 self.assertEqual(desc.m_get_version(), AppMetadata.VERSION)
-                self.assertEqual(desc.m_get_status(), PackageStatus.READY)
+                status = PackageStatus.READY
+                if expected_pkg_name in placeholders:
+                    status = PackageStatus.INITIALIZING
+                self.assertEqual(desc.m_get_status(), status)
         except Exception:
             raise
         finally:

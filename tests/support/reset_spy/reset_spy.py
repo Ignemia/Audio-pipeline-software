@@ -10,7 +10,7 @@ from src.dsp_nodes.limiter import PeakLimiterNode
 
 
 class ResetSpy:
-    """Counts AudioNode.reset() calls so a rejected batch can be proven non-destructive."""
+    """Counts AudioNode.m_reset() calls so a rejected batch can be proven non-destructive."""
 
     def __init__(self) -> None:
         """Initialize comp and limiter reset counters."""

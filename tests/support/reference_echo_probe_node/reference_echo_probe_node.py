@@ -42,15 +42,6 @@ class ReferenceEchoProbeNode(AudioNode, IReferenceAwareNode):
         finally:
             pass
 
-    def m_has_reference_signal(self) -> bool:
-        """Return captured reference-active state."""
-        try:
-            return self.__m_has_sig
-        except Exception:
-            raise
-        finally:
-            pass
-
     def m_create_audition_clone(self) -> AudioNode:
         """Return synchronized audition shadow clone."""
         try:

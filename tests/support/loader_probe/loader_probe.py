@@ -3,11 +3,11 @@
 from src.config import (
     ImportAction,
     ImportReportJsonKeys,
-    SettingsImportConstants,
     SettingsImportReport,
     TolerantSettingsLoader,
     UserSettingsDocument,
 )
+from src.config.import_report_paths import ImportReportPaths
 from src.dsp_core import ServiceResult
 
 
@@ -47,13 +47,35 @@ class LoaderProbe:
         finally:
             pass
 
+    def m_get_entries(self) -> list[dict[str, object]]:
+        """Return the report lines as the page gets them."""
+        try:
+            entries = self.m_report.m_to_dict()[ImportReportJsonKeys.ENTRIES]
+            assert isinstance(entries, list)
+            return entries
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def m_get_notes(self) -> list[str]:
+        """Return the notes of the report as the page gets them."""
+        try:
+            notes = self.m_report.m_to_dict()[ImportReportJsonKeys.NOTES]
+            assert isinstance(notes, list)
+            return [str(note) for note in notes]
+        except Exception:
+            raise
+        finally:
+            pass
+
     def m_get_actions(self, action: ImportAction) -> list[dict[str, object]]:
         """Return serialized entries carrying one disposition."""
         try:
             return [
-                entry.m_to_dict()
-                for entry in self.m_report.m_get_entries()
-                if entry.m_get_action() == action
+                entry
+                for entry in self.m_get_entries()
+                if entry[ImportReportJsonKeys.ACTION] == action.value
             ]
         except Exception:
             raise
@@ -83,7 +105,7 @@ class LoaderProbe:
     def m_path(self, *segments: str) -> str:
         """Join report path segments with the catalog separator."""
         try:
-            return SettingsImportConstants.PATH_SEPARATOR.join(segments)
+            return ImportReportPaths.SEPARATOR.join(segments)
         except Exception:
             raise
         finally:

@@ -7,7 +7,7 @@ class ImportLoaderConstants:
     """Probe values for the merge matrix, named so no case carries a bare literal."""
 
     FUTURE_SCHEMA_VERSION: int = SettingsSchemaConstants.CURRENT_SCHEMA_VERSION + 1
-    LEGACY_SCHEMA_VERSION: int = SettingsSchemaConstants.SCHEMA_V2
+    LEGACY_SCHEMA_VERSION: int = 2
     UNPARSABLE_SCHEMA_VERSION: str = "four"
     NEGATIVE_SCHEMA_VERSION: int = -2
     TUNED_GATE_THRESH: float = -46.5
@@ -19,7 +19,6 @@ class ImportLoaderConstants:
     OUT_OF_RANGE_COORD_X: float = 990000.0
     OFF_DOMAIN_BUFFER_SIZE: int = 96
     OFF_DOMAIN_MODE: str = "expert"
-    OFF_DOMAIN_TIER: str = "quantum"
     OFF_DOMAIN_DETECT_MODE: str = "Peakk"
     IN_DOMAIN_RELEASE_MS: float = 250.0
     UNKNOWN_NODE_ID: str = "phones"
@@ -27,7 +26,6 @@ class ImportLoaderConstants:
     UNKNOWN_PARAM: str = "bass"
     ADV_MODE_TEXT: str = "ADV"
     PEAK_MODE_TEXT: str = "peak"
-    NON_FINITE_TEXT: str = "NaN"
     NOT_A_LIST: str = "not-a-list"
     NOT_AN_OBJECT: int = 7
     TRUNCATION_PROBE_LIMIT: int = 4

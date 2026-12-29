@@ -4,11 +4,10 @@ from typing import Any
 
 import numpy as np
 
-from src.dsp_core import ServiceResult, StatusCode
-from src.dsp_inference import OnnxSessionHost
+from tests.support.fake_session_host_base import FakeSessionHostBase
 
 
-class FakeDpdfNetSessionHost(OnnxSessionHost):
+class FakeDpdfNetSessionHost(FakeSessionHostBase):
     """Same tensors as the real model: spec (1, 1, 481, 2) and one state vector."""
 
     STATE_SIZE: int = 8
@@ -19,29 +18,13 @@ class FakeDpdfNetSessionHost(OnnxSessionHost):
         try:
             super().__init__()
             self.m_bad_calls: int = 0
-            self.m_can_load: bool = True
             self.m_states_seen: list[np.ndarray] = []
         except Exception:
             raise
         finally:
             pass
 
-    def m_load(
-        self,
-        model_path: str,
-        device: object = None,  # noqa: ARG002 - signature of the real host
-    ) -> ServiceResult[bool]:
-        """Pretend the model loaded."""
-        try:
-            if not self.m_can_load:
-                return ServiceResult.s_Err("scripted load failure", StatusCode.ERROR, False)
-            return ServiceResult.s_Ok(True, model_path)
-        except Exception:
-            raise
-        finally:
-            pass
-
-    def m_get_input_names(self) -> tuple[str, ...]:
+    def m_script_input_names(self) -> tuple[str, ...]:
         """Return the two input names."""
         try:
             return ("spec", "state_in")
@@ -50,7 +33,7 @@ class FakeDpdfNetSessionHost(OnnxSessionHost):
         finally:
             pass
 
-    def m_get_metadata(self) -> dict[str, str]:
+    def m_script_metadata(self) -> dict[str, str]:
         """Return the state description the real file carries."""
         try:
             return {
@@ -65,7 +48,7 @@ class FakeDpdfNetSessionHost(OnnxSessionHost):
         finally:
             pass
 
-    def m_run(self, feeds: dict[str, Any]) -> list[Any]:
+    def m_script_run(self, feeds: dict[str, Any]) -> list[Any]:
         """Echo the spectrum; the next m_bad_calls results contain NaN."""
         try:
             state = np.array(feeds["state_in"], np.float32)
