@@ -28,7 +28,7 @@ export const COMPRESSOR_CLARIFICATIONS = {
     desc: 'How quickly the compressor clamps down on sudden loud vocal peaks.',
     higher: 'Lets initial vocal transient punch slip through before clamping down, giving speech presence.',
     lower: 'Clamps down instantly on every syllable peak; smoother, but can sound slightly flat if set too fast.',
-    suggestions: 'Spoken dialogue: 10 – 25 ms (Default: 15 ms)'
+    suggestions: 'Spoken dialogue: 10 – 25 ms (Default: 12 ms)'
   },
   comp_release: {
     title: 'Compressor Release',
@@ -42,7 +42,7 @@ export const COMPRESSOR_CLARIFICATIONS = {
     desc: 'Output volume boost to compensate for gain lost during peak compression.',
     higher: 'Brings overall vocal loudness up significantly in Discord/OBS/stream without clipping.',
     lower: 'Maintains original vocal loudness levels.',
-    suggestions: 'Typical compensation: +3.0 to +5.0 dB (Default: +4.0 dB)'
+    suggestions: 'Typical compensation: +2.0 to +5.0 dB (Default: +2.5 dB)'
   },
   comp_whisper_boost: {
     title: 'Boost Whispers (Quiet Speech Lift)',
@@ -54,9 +54,9 @@ export const COMPRESSOR_CLARIFICATIONS = {
   comp_yell_tame: {
     title: 'Limit Yells (Ear Saver)',
     desc: 'Clamps down heavily on sudden screams, loud laughter, and shout spikes so they never blast listeners.',
-    higher: 'Aggressive clamp (6:1 to 10:1 ratio); yelling stays at conversational volume.',
+    higher: 'Aggressive clamp (6:1 to 8:1 ratio); yelling stays at conversational volume.',
     lower: 'Natural dynamics (2:1 to 3:1 ratio); preserves louder expressive bursts.',
-    suggestions: 'Gamer screaming / rage laughs: 70% to 90% | Natural dialogue: 40% to 50%'
+    suggestions: 'Gamer screaming / rage laughs: 5:1 to 7:1 | Natural dialogue: 3.5:1 to 4:1'
   },
   comp_target_vol: {
     title: 'Target Output Volume (Uniform Level)',

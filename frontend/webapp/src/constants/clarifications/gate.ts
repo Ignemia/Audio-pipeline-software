@@ -7,14 +7,14 @@ export const GATE_CLARIFICATIONS = {
     desc: 'The volume level required to open the gate and let your voice through.',
     higher: 'Gate stays closed more aggressively; only loud speech opens it. May cut off quiet words.',
     lower: 'Gate opens easily for quiet whispers, but may leak background keyboard clicks or fan hum.',
-    suggestions: 'Default: -42 dB | Quiet room: -48 dB | Loud keyboard: -36 dB'
+    suggestions: 'Default: -48 dB | Quiet room: -54 dB | Loud keyboard: -36 dB'
   },
   gate_close_thresh: {
     title: 'Close Threshold (Hysteresis)',
     desc: 'The level below which the gate closes. Setting this lower than the Open Threshold prevents rapid stuttering on trailing words.',
     higher: 'Closes earlier, closer to opening level. Can cause chatter or fluttering on trailing syllables.',
     lower: 'Allows natural speech decay before shutting, ensuring smooth sentences.',
-    suggestions: 'Keep 4 to 8 dB below Open Threshold (Default: -48 dB)'
+    suggestions: 'Keep 4 to 8 dB below Open Threshold (Default: -54 dB)'
   },
   gate_attack: {
     title: 'Attack Time',
@@ -28,7 +28,7 @@ export const GATE_CLARIFICATIONS = {
     desc: 'How long the gate waits before beginning to close after speech drops below the threshold.',
     higher: 'Keeps gate open during brief natural pauses between words, eliminating choppy speech.',
     lower: 'Gate begins closing immediately when you pause, risking premature sentence cutoffs.',
-    suggestions: 'Conversational speech: 40 – 80 ms (Default: 60 ms)'
+    suggestions: 'Conversational speech: 100 – 200 ms (Default: 150 ms)'
   },
   gate_lookahead: {
     title: 'Pre-Open (Lookahead)',
@@ -42,7 +42,7 @@ export const GATE_CLARIFICATIONS = {
     desc: 'How long the gate takes to smoothly fade to silence after the hold period expires.',
     higher: 'Smooth, natural decay. Prevents abrupt sentence cutoffs.',
     lower: 'Snaps shut quickly. Eliminates background room noise, but can sound unnatural.',
-    suggestions: 'Conversational speech: 100 – 150 ms (Default: 120 ms)'
+    suggestions: 'Conversational speech: 150 – 250 ms (Default: 200 ms)'
   },
   gate_auto_floor: {
     title: 'Auto Floor Guard (Anti-Latch)',
@@ -58,7 +58,7 @@ export const GATE_CLARIFICATIONS = {
     desc: 'How much the audio is muted when the gate is closed.',
     higher: 'Leaves subtle natural room tone (e.g. -40 dB) instead of total dead air.',
     lower: 'Total silence (-80 dB to -96 dB); completely silences room hum between words.',
-    suggestions: 'Full silence: -80 dB | Broadcast natural room presence: -60 dB'
+    suggestions: 'Full silence: -80 dB | Clean room: -40 dB (Default) | Natural room presence: -18 dB'
   },
   gate_rms_window: {
     title: 'RMS Integration Window',

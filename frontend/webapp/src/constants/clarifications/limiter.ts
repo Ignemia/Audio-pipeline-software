@@ -14,7 +14,7 @@ export const LIMITER_CLARIFICATIONS = {
     desc: 'How quickly the limiter releases attenuation after an extreme peak occurs.',
     higher: 'Smooth recovery, prevents distortion on prolonged loud yells.',
     lower: 'Returns to normal conversation volume rapidly after a sudden clap or bump.',
-    suggestions: 'Safe voice limit: 40 – 70 ms (Default: 50 ms)'
+    suggestions: 'Safe voice limit: 35 – 75 ms (Default: 35 ms)'
   },
   lim_reaction: {
     title: 'Scream Clamp Reaction Speed',
@@ -29,7 +29,7 @@ export const LIMITER_CLARIFICATIONS = {
     title: 'Lookahead Buffer',
     desc: 'Pre-analyzes audio a few milliseconds ahead so the limiter can start clamping before a sharp peak strikes.',
     higher: 'Guarantees zero transient clip distortion, but introduces an extra 2–3 ms of headphone monitoring latency.',
-    lower: 'Minimum possible latency (1.0 ms), but ultra-fast transients might graze the ceiling.',
+    lower: 'Minimum possible latency (0.5 ms), but ultra-fast transients might graze the ceiling.',
     suggestions: 'Balanced: 1.5 ms (Default)'
   },
   lim_hold: {

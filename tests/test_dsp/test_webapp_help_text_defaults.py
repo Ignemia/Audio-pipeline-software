@@ -6,17 +6,22 @@ from typing import Any
 from src.config.default_settings_factory import DefaultSettingsFactory
 from tests.support.webapp_module_runner import WebappModuleRunner
 
-# Help text key, node, and the words that name its factory default. The gate thresholds, hold and
-# release, the compressor attack and makeup and the limiter release name other values than the
-# factory settings (review finding QUALITY-COMP-08); they belong here once corrected.
+# Help text key, node, and the words that name its factory default.
 NAMED_DEFAULTS = (
     ("io_gain", "input", "Default: {trim:.1f} dB"),
     ("io_smooth", "input", "{gainSmoothMs:.1f} ms (Default)"),
+    ("gate_thresh", "gate", "Default: {thresh:g} dB"),
+    ("gate_close_thresh", "gate", "Default: {closeThresh:g} dB"),
+    ("gate_hold", "gate", "Default: {hold:g} ms"),
+    ("gate_release", "gate", "Default: {release:g} ms"),
+    ("gate_floor", "gate", "{floor:g} dB (Default)"),
     ("gate_attack", "gate", "Default: {attack:.1f} ms"),
     ("gate_lookahead", "gate", "{lookaheadMs:g} ms (Default)"),
     ("gate_rms_window", "gate", "{rmsWindowMs:g} ms (Default)"),
     ("gate_sc_hpf", "gate", "{sidechainHpfHz:g} Hz (Default)"),
     ("gate_sc_lpf", "gate", "{sidechainLpfHz:g} Hz (Default)"),
+    ("comp_attack", "comp", "Default: {attack:g} ms"),
+    ("comp_makeup", "comp", "Default: {makeup:+.1f} dB"),
     ("comp_lookahead", "comp", "{lookahead:g} ms (Default)"),
     ("sgate_smoothing", "speech_gate", "{smoothMs:g} ms (Default)"),
     ("sgate_min_hold", "speech_gate", "{minHoldMs:g} ms (Default)"),
@@ -37,6 +42,7 @@ NAMED_DEFAULTS = (
     ("sgate_thresholds", "speech_gate", "Open {onThresh:.2f} / Close {offThresh:.2f} (Default)"),
     ("hpf_slope", "hpf", "{slope} (Default)"),
     ("hpf_q", "hpf", "{qFactor:g} (Default)"),
+    ("lim_release", "limiter", "Default: {release:g} ms"),
     ("lim_lookahead", "limiter", "{lookahead:g} ms (Default)"),
     ("aec_strength", "aec", "{aecStrength}% (Default)"),
     ("aec_step", "aec", "{stepSize:g} (Default)"),
