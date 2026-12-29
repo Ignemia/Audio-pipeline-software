@@ -4,18 +4,18 @@ from src.config.runtime_environment_policy import RuntimeEnvironmentPolicy
 from src.config.settings_schema_constants import SettingsSchemaConstants
 from src.config.user_settings_document import UserSettingsDocument
 from src.dsp_core import ServiceResult, StatusCode
-from src.dsp_graph import AudioGraphService
+from src.dsp_graph import INodeGraphView
 
 
 class SettingsGraphChecker:
     """Refuses settings whose wiring, heard nodes or node values the live graph cannot take."""
 
     def __init__(
-        self, graph: AudioGraphService | None, env_policy: RuntimeEnvironmentPolicy
+        self, graph: INodeGraphView | None, env_policy: RuntimeEnvironmentPolicy
     ) -> None:
         """Bind the live graph (None: nothing is checked) and what this app may use."""
         try:
-            self.__m_graph: AudioGraphService | None = graph
+            self.__m_graph: INodeGraphView | None = graph
             self.__m_env_policy: RuntimeEnvironmentPolicy = env_policy
         except Exception:
             raise
@@ -53,7 +53,7 @@ class SettingsGraphChecker:
             pass
 
     def __m_check_wiring(
-        self, graph: AudioGraphService, document: UserSettingsDocument
+        self, graph: INodeGraphView, document: UserSettingsDocument
     ) -> ServiceResult[bool]:
         """Every wire must join two known nodes, without a loop."""
         try:
@@ -75,7 +75,7 @@ class SettingsGraphChecker:
             pass
 
     def __m_check_heard_nodes(
-        self, graph: AudioGraphService, document: UserSettingsDocument
+        self, graph: INodeGraphView, document: UserSettingsDocument
     ) -> ServiceResult[bool]:
         """The nodes chosen for listening must exist."""
         try:
@@ -89,7 +89,7 @@ class SettingsGraphChecker:
             pass
 
     def __m_check_parameters(
-        self, graph: AudioGraphService, document: UserSettingsDocument
+        self, graph: INodeGraphView, document: UserSettingsDocument
     ) -> ServiceResult[bool]:
         """Every known node must accept its values; unknown nodes are left alone."""
         try:
@@ -110,7 +110,7 @@ class SettingsGraphChecker:
             pass
 
     def __m_check_environment(
-        self, graph: AudioGraphService, document: UserSettingsDocument
+        self, graph: INodeGraphView, document: UserSettingsDocument
     ) -> ServiceResult[bool]:
         """Nodes this app does not offer must not be wired, heard or shown."""
         try:

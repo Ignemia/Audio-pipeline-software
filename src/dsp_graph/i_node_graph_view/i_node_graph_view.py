@@ -26,6 +26,16 @@ class INodeGraphView(ABC):
         ...
 
     @abstractmethod
+    def m_has_cycle(self, candidate_edges: list[GraphEdge]) -> bool:
+        """Return True if candidate_edges would introduce any directed cycle."""
+        ...
+
+    @abstractmethod
+    def m_find_wiring_problem(self, candidate_edges: list[GraphEdge]) -> str:
+        """Return why these wires between known nodes would be refused, or ""."""
+        ...
+
+    @abstractmethod
     def m_get_active_plan(self) -> CompiledExecutionPlan:
         """Return the plan that the DSP thread runs."""
         ...
