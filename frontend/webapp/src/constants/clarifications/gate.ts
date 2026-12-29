@@ -1,10 +1,11 @@
 // The help texts of the settings of the noise gate.
 import type { ParamClarification } from '../clarifications.ts';
+import { GateUiConstants } from '../gateUiConstants.ts';
 
 export const GATE_CLARIFICATIONS = {
   gate_room: {
     title: 'Measure Room Noise',
-    desc: 'Listens to your room for 1.5 seconds and sets the thresholds just above its noise.',
+    desc: `Listens to your room for ${GateUiConstants.CALIBRATION_SEC} seconds and sets the thresholds just above its noise.`,
     higherTag: 'While it runs',
     higher: 'Do not speak or type. Sound louder than your room would raise the threshold, and the gate would cut off your voice.',
     lowerTag: 'To undo it',

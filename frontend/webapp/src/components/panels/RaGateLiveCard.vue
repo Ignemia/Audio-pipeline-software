@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import { GATE_STATE_LOOKS } from '../../constants/gateStates';
+import { GateUiConstants } from '../../constants/gateUiConstants';
 import type { NodeBaseState } from '../../types/pipeline';
 import { gateSentence } from '../../workstation/liveSentences';
 import { levelPercent } from '../../workstation/liveTelemetry';
@@ -91,7 +92,7 @@ const stateText = computed(() => {
       <span v-if="adv">Ambient Room Floor: <strong id="ra-gate-live-floor-db">{{ live && live.ambientFloorDbfs !== null ? `${live.ambientFloorDbfs.toFixed(1)} dBFS` : '-- dBFS' }}</strong></span>
       <span class="ra-param-card__name">
         <button id="ra-btn-gate-calibrate" type="button" class="ra-gate-meter__calibrate" :disabled="calibration.calibrating" @click="calibrateGateRoomFloor()">
-          {{ calibration.calibrating ? 'Stay silent…' : 'Measure room noise (stay silent for 1.5 s)' }}
+          {{ calibration.calibrating ? 'Stay silent…' : `Measure room noise (stay silent for ${GateUiConstants.CALIBRATION_SEC} s)` }}
         </button>
         <RaHelpBtn help-key="gate_room" />
       </span>

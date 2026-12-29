@@ -19,6 +19,8 @@ export class GateUiConstants {
   // LevelDetectMode members
   static DETECT_MODE_RMS: DetectMode = 'RMS';
   static DETECT_MODE_PEAK: DetectMode = 'Peak';
+  /** How long the app listens to the room for a calibration. */
+  static CALIBRATION_SEC = 1.5;
   /** The page asks this often, this far apart, for the result of a calibration whose time is over. */
   static CALIBRATION_POLLS = 20;
   static CALIBRATION_POLL_MS = 150;

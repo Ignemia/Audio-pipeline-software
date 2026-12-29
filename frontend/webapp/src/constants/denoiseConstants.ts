@@ -5,6 +5,8 @@ import type { DenoiseEngineId } from '../types/denoise.ts';
 export const DENOISE_LIMIT_MIN_DB = 6;
 export const DENOISE_LIMIT_MAX_DB = 60;
 export const DENOISE_STABILITY_MAX_MS = 40;
+/** A strength this close to that of a preset counts as the preset. */
+export const DENOISE_PRESET_MATCH_TOLERANCE_DB = 0.5;
 
 /** What the page knows about one noise removal model. */
 export interface DenoiseModelTraits {
@@ -56,7 +58,7 @@ export function denoisePresetValues(id: DenoisePresetId): { limit: number; prese
 
 /** The preset with this strength, or 'custom'. */
 export function denoisePresetFor(limit: number): DenoisePresetId | 'custom' {
-  return DENOISE_PRESETS.find((preset) => Math.abs(preset.limit - limit) <= 0.5)?.id ?? 'custom';
+  return DENOISE_PRESETS.find((preset) => Math.abs(preset.limit - limit) <= DENOISE_PRESET_MATCH_TOLERANCE_DB)?.id ?? 'custom';
 }
 
 /** The words for a noise removal strength in dB. */
