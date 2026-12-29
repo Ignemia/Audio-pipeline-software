@@ -11,6 +11,7 @@ class AtomicFileWriter:
     """The new content goes to a file beside the target, which then replaces it in one step."""
 
     TEMP_PREFIX: str = ".writing-"
+    LEFTOVER_AGE_S: float = 3600.0  # a younger one may still be written by another process
     REPLACE_ATTEMPTS: int = 3
     REPLACE_PAUSE_S: float = 0.02
 
@@ -71,6 +72,21 @@ class AtomicFileWriter:
             return True
         except OSError:
             return False
+        finally:
+            pass
+
+    @staticmethod
+    def s_RemoveLeftovers(folder: Path) -> int:
+        """Delete what a process left in folder when it was ended while writing; the count."""
+        try:
+            newest = time.time() - AtomicFileWriter.LEFTOVER_AGE_S
+            return sum(
+                AtomicFileWriter.s_Remove(path)
+                for path in folder.glob(f"{AtomicFileWriter.TEMP_PREFIX}*")
+                if path.stat().st_mtime < newest
+            )
+        except OSError:
+            return 0
         finally:
             pass
 

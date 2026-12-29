@@ -3,9 +3,11 @@
 import socket
 from collections.abc import Iterator
 from pathlib import Path
+from unittest.mock import MagicMock
 
 import pytest
 
+from src.api import ModelDownloadService
 from src.app.launcher_constants import LauncherConstants
 from src.config import LocalJsonSettingsRepository, SettingsRuntimeHydrator
 from src.dsp_core import ServiceResult
@@ -126,6 +128,18 @@ class TestApplicationLauncher:
             raise
         finally:
             other_program.close()
+
+    def test_stop_gives_up_a_running_model_download(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        """Else the process could end while the model is written."""
+        try:
+            stop_download = MagicMock(return_value=True)
+            monkeypatch.setattr(ModelDownloadService, "m_stop", stop_download)
+            assert self.m_rig.m_launcher.m_stop().m_is_ok()
+            stop_download.assert_called_once_with()
+        except Exception:
+            raise
+        finally:
+            pass
 
     def test_stop_during_a_recording_keeps_the_take(self) -> None:
         """Both tracks and the entry of the list are on the disk afterwards."""

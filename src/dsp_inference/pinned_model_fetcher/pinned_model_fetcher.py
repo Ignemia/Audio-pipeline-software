@@ -19,10 +19,14 @@ class PinnedModelFetcher:
     SILERO_LICENSE_FILE_NAME: str = "LICENSE-silero-vad"  # the name installed copies have
     MSG_OK: str = "Model fetched and verified"
 
-    def __init__(self, opener: Callable[[str], bytes] | None = None) -> None:
-        """Opener defaults to a urllib GET (injected in tests)."""
+    def __init__(
+        self,
+        opener: Callable[[str], bytes] | None = None,
+        is_cancelled: Callable[[], bool] | None = None,
+    ) -> None:
+        """Opener defaults to a urllib GET (injected in tests); is_cancelled ends a download."""
         try:
-            self.__m_fetcher: VerifiedFileFetcher = VerifiedFileFetcher(opener)
+            self.__m_fetcher: VerifiedFileFetcher = VerifiedFileFetcher(opener, is_cancelled)
         except Exception as exc:
             raise RuntimeError(f"Failed to initialize PinnedModelFetcher: {exc}") from exc
         finally:

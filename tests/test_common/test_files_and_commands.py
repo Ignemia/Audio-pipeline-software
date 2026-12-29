@@ -192,6 +192,48 @@ class TestFilesAndCommands:
         finally:
             pass
 
+    def test_a_cancelled_download_is_not_saved(self, tmp_path: Path) -> None:
+        """Between two pieces and after the last one, but before anything is written."""
+        try:
+            answers = iter([False, True])
+            source = io.BytesIO(bytes(3 * VerifiedFileFetcher.CHUNK_BYTES))
+            with pytest.raises(OSError, match=VerifiedFileFetcher.MSG_CANCELLED):
+                VerifiedFileFetcher.s_ReadLimited(
+                    source,
+                    3 * VerifiedFileFetcher.CHUNK_BYTES,
+                    is_cancelled=lambda: next(answers),
+                )
+            assert source.tell() == 2 * VerifiedFileFetcher.CHUNK_BYTES
+            fetcher = VerifiedFileFetcher(lambda _url: PAYLOAD, lambda: True)
+            for result in (
+                fetcher.m_fetch("x", DIGEST, tmp_path / "model"),
+                fetcher.m_fetch_unpinned("x", tmp_path / "licence"),
+            ):
+                assert VerifiedFileFetcher.MSG_CANCELLED in result.m_get_message()
+            assert not list(tmp_path.iterdir())
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_only_old_leftovers_are_removed(self, tmp_path: Path) -> None:
+        """A young one may belong to another process that is writing right now."""
+        try:
+            old, young, other = (
+                tmp_path / name for name in (".writing-old", ".writing-young", "model.onnx")
+            )
+            for path in (old, young, other):
+                path.write_bytes(b"x")
+            for path in (old, other):
+                os.utime(path, (1.0, 1.0))
+            assert AtomicFileWriter.s_RemoveLeftovers(tmp_path) == 1
+            assert not old.exists() and young.exists() and other.exists()
+            assert AtomicFileWriter.s_RemoveLeftovers(tmp_path / "missing") == 0
+        except Exception:
+            raise
+        finally:
+            pass
+
     def test_action_cli(self, capsys: pytest.CaptureFixture[str]) -> None:
         """One known action runs; anything else shows the usage; a crash is a failure."""
         try:

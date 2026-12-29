@@ -4,7 +4,12 @@ import threading
 from collections.abc import Callable
 from pathlib import Path
 
-from src.api import ModelDownloadService, ModelDownloadSource, ModelDownloadState
+from src.api import (
+    HttpServerConstants,
+    ModelDownloadService,
+    ModelDownloadSource,
+    ModelDownloadState,
+)
 from src.api.model_download_constants import ModelDownloadConstants
 from src.dsp_core import ServiceResult
 from src.dsp_inference import ModelAssetCatalog, ModelAssetId, PinnedModelFetcher
@@ -103,6 +108,29 @@ class TestModelDownloadService:
             assert svc.m_join(3.0)
             assert svc.m_start().m_is_ok()
             svc.m_join(3.0)
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_stop_gives_up_the_running_download_for_good(self, tmp_path: Path) -> None:
+        """The closing app must not be ended in the middle of a write."""
+        try:
+            stop_flag = threading.Event()
+            begun = threading.Event()
+
+            def fetch(_dest: Path) -> ServiceResult[str]:
+                """Load until the service asks to stop."""
+                begun.set()
+                stopped = stop_flag.wait(30.0)
+                return ServiceResult.s_Err("stopped" if stopped else "never stopped")
+
+            source = ModelDownloadSource(fetch, str(tmp_path / "silero_vad.onnx"))
+            svc = ModelDownloadService({ModelAssetId.SILERO.value: source}, stop_flag)
+            assert svc.m_start().m_is_ok() and begun.wait(10.0)
+            assert svc.m_stop()
+            assert svc.m_get_status_dict()["error"] == "stopped"
+            assert HttpServerConstants.MSG_STOPPING in svc.m_start().m_get_message()
         except Exception:
             raise
         finally:

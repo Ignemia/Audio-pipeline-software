@@ -51,9 +51,10 @@ class TestModelDownloadWiringAndSecurity:
 
             hook = VadHookBroadcasterService(lambda: [source])
             model_path = str(tmp_path / "models" / "silero_vad.onnx")
-            assert SpeechGateApiWiring.s_Register(
-                router, pipeline, hook, executor, fetch, model_path
+            downloads = SpeechGateApiWiring.s_BuildDownloads(
+                pipeline, executor, fetch, model_path
             )
+            assert SpeechGateApiWiring.s_Register(router, downloads, hook)
             server = HttpControlServerService(
                 host="127.0.0.1",
                 port=0,

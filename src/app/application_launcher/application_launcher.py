@@ -11,6 +11,7 @@ from src.api import (
     HealthController,
     HostOriginGuard,
     HttpControlServerService,
+    ModelDownloadService,
     OutputRoutingController,
     RecordingController,
     SpectrumStreamService,
@@ -123,6 +124,9 @@ class ApplicationLauncher:
             self.__m_vad_hook: VadHookBroadcasterService = SpeechGateApiWiring.s_BuildHook(
                 self.__m_pipeline, self.__m_engine
             )
+            self.__m_downloads: ModelDownloadService = SpeechGateApiWiring.s_BuildDownloads(
+                self.__m_pipeline, self.__m_engine.m_get_command_executor()
+            )
             self.__m_diagnostics.m_attach_engine(
                 self.__m_engine,
                 self.__m_engine.m_output_bus.m_get_statuses,
@@ -212,12 +216,7 @@ class ApplicationLauncher:
                     vad_reporter=VadHealthReporter(self.__m_pipeline.m_get_voice_activity_sources),
                 ).m_register_routes(router),
                 DenoiseApiWiring.s_Register(router, self.__m_graph),
-                SpeechGateApiWiring.s_Register(
-                    router,
-                    self.__m_pipeline,
-                    self.__m_vad_hook,
-                    self.__m_engine.m_get_command_executor(),
-                ),
+                SpeechGateApiWiring.s_Register(router, self.__m_downloads, self.__m_vad_hook),
                 DeviceController(
                     discovery=self.__m_discovery,
                     loopback_service=self.__m_engine.m_get_loopback_service(),
@@ -441,6 +440,7 @@ class ApplicationLauncher:
             if self.__m_http_server is not None and self.__m_http_server.m_is_running():
                 stop_res = self.__m_http_server.m_stop()
                 ConsoleNotice.s_Info(stop_res.m_get_message())
+            self.__m_downloads.m_stop()
             if self.m_recorder.m_is_recording():
                 self.m_recorder.m_stop_recording()
             self.__m_engine.m_stop()  # whatever its state: it may be starting just now

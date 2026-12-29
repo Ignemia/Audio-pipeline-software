@@ -6,10 +6,11 @@ from functools import partial
 from pathlib import Path
 
 from src.api.api_response_keys import ApiResponseKeys
+from src.api.http_server_constants import HttpServerConstants
 from src.api.model_download_constants import ModelDownloadConstants
 from src.api.model_download_record import ModelDownloadRecord, ModelDownloadState
 from src.api.model_download_source import ModelDownloadSource
-from src.common import WorkerThread
+from src.common import AtomicFileWriter, WorkerThread
 from src.dsp_core import ServiceResult, StatusCode
 from src.dsp_inference import (
     ModelAssetCatalog,
@@ -22,12 +23,20 @@ from src.dsp_inference import (
 class ModelDownloadService:
     """Starts only when the user asks, never implicitly; the HTTP thread only reads state."""
 
-    def __init__(self, sources: dict[str, ModelDownloadSource]) -> None:
-        """Bind how each downloadable model is fetched and loaded, by model id."""
+    def __init__(
+        self,
+        sources: dict[str, ModelDownloadSource],
+        stop_flag: threading.Event | None = None,
+    ) -> None:
+        """Bind how each downloadable model is fetched and loaded, by model id.
+
+        stop_flag is what the fetchers look at to give up a running download.
+        """
         try:
             self.__m_sources: dict[str, ModelDownloadSource] = dict(sources)
             self.__m_locator: ModelAssetLocator = ModelAssetLocator()
             self.__m_lock: threading.Lock = threading.Lock()
+            self.__m_stop_flag: threading.Event = stop_flag or threading.Event()
             self.__m_thread: WorkerThread | None = None
             self.__m_records: dict[str, ModelDownloadRecord] = {}
         except Exception:
@@ -59,6 +68,10 @@ class ModelDownloadService:
                     ModelDownloadConstants.MSG_NO_FETCHER, StatusCode.ERROR, False
                 )
             with self.__m_lock:
+                if self.__m_stop_flag.is_set():
+                    return ServiceResult.s_Err(
+                        HttpServerConstants.MSG_STOPPING, StatusCode.CONFLICT, False
+                    )
                 if any(
                     record.m_state == ModelDownloadState.RUNNING
                     for record in self.__m_records.values()
@@ -90,7 +103,9 @@ class ModelDownloadService:
         model_id = spec.m_model_id
         try:
             source = self.__m_sources[model_id]
-            res = source.m_fetch(Path(self.__m_path_for(spec)).parent)
+            folder = Path(self.__m_path_for(spec)).parent
+            AtomicFileWriter.s_RemoveLeftovers(folder)
+            res = source.m_fetch(folder)
             reload_res = None
             if res.m_is_ok() and source.m_on_complete is not None:
                 reload_res = self.__m_reload(source.m_on_complete)
@@ -138,12 +153,26 @@ class ModelDownloadService:
             pass
 
     def m_join(self, timeout_s: float) -> bool:
-        """Wait for the worker to finish (tests and shutdown); True when it has ended."""
+        """Wait for the worker to finish by itself; True when it has ended."""
         try:
             thread = self.__m_thread
             if thread is not None:
                 thread.m_stop(max(0.0, timeout_s))  # the download never looks at the request
             return not self.m_is_running()
+        except Exception:
+            return False
+        finally:
+            pass
+
+    def m_stop(self) -> bool:
+        """Give up a running download for good (the app closes); True when it has ended.
+
+        A file that is being written is still finished, so no half of it stays behind.
+        """
+        try:
+            with self.__m_lock:  # a start either sees the flag or its thread is known here
+                self.__m_stop_flag.set()
+            return self.m_join(ModelDownloadConstants.STOP_TIMEOUT_S)
         except Exception:
             return False
         finally:

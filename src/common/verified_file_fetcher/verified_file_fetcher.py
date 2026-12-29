@@ -14,38 +14,50 @@ class VerifiedFileFetcher:
     """Used for every model, licence and program file; nothing is saved on any error."""
 
     TIMEOUT_S: float = 30.0
-    CHUNK_BYTES: int = 1024 * 1024
+    CHUNK_BYTES: int = 64 * 1024  # a slow server fills one in a second or two
     MAX_BYTES_UNKNOWN: int = 64 * 1024 * 1024  # neither the pin nor the server names a size
     MIN_BYTES_PER_S: int = 50_000  # a slower server is given up, it would block all others
     MSG_TOO_LARGE: str = "more than the {limit} bytes that were expected"
     MSG_INCOMPLETE: str = "ended before the announced {size} bytes"
     MSG_TOO_SLOW: str = "not complete after {seconds:.0f} s"
+    MSG_CANCELLED: str = "stopped before it was complete"
     MSG_HASH: str = "Downloaded file SHA-256 does not match the pin"
     MSG_FAILED: str = "Download failed"
     MSG_NO_PIN: str = "No SHA-256 pin for the download"
 
-    def __init__(self, opener: Callable[[str], bytes] | None = None) -> None:
-        """opener replaces the network in tests."""
+    def __init__(
+        self,
+        opener: Callable[[str], bytes] | None = None,
+        is_cancelled: Callable[[], bool] | None = None,
+    ) -> None:
+        """opener replaces the network in tests; is_cancelled ends a download while it runs."""
         try:
             self.__m_opener: Callable[[str], bytes] | None = opener
+            self.__m_is_cancelled: Callable[[], bool] = is_cancelled or (lambda: False)
         except Exception as exc:
             raise RuntimeError("Failed to initialize VerifiedFileFetcher") from exc
         finally:
             pass
 
     def __m_open(self, url: str, size_bytes: int) -> bytes:
-        """Return the content of url."""
+        """Return the content of url; a cancelled download raises, so nothing is written."""
         try:
             if self.__m_opener is not None:
-                return self.__m_opener(url)
-            return self.s_UrlOpen(url, size_bytes)
+                content = self.__m_opener(url)
+            else:
+                content = self.s_UrlOpen(url, size_bytes, self.__m_is_cancelled)
+            if self.__m_is_cancelled():
+                raise OSError(self.MSG_CANCELLED)
+            return content
         except Exception as exc:
             raise OSError(str(exc)) from exc
         finally:
             pass
 
     @staticmethod
-    def s_UrlOpen(url: str, size_bytes: int = 0) -> bytes:
+    def s_UrlOpen(
+        url: str, size_bytes: int = 0, is_cancelled: Callable[[], bool] = lambda: False
+    ) -> bytes:
         """HTTP GET of at most size_bytes (0: as many as the server announces).
 
         The time allowed grows with the size. urllib is imported here: no network at import.
@@ -56,7 +68,9 @@ class VerifiedFileFetcher:
             with urllib.request.urlopen(url, timeout=VerifiedFileFetcher.TIMEOUT_S) as reply:
                 announced = int(reply.headers.get("Content-Length") or 0)
                 limit = size_bytes or announced or VerifiedFileFetcher.MAX_BYTES_UNKNOWN
-                content = VerifiedFileFetcher.s_ReadLimited(reply, limit)
+                content = VerifiedFileFetcher.s_ReadLimited(
+                    reply, limit, is_cancelled=is_cancelled
+                )
             if len(content) < announced:
                 raise OSError(VerifiedFileFetcher.MSG_INCOMPLETE.format(size=announced))
             return content
@@ -67,14 +81,19 @@ class VerifiedFileFetcher:
 
     @staticmethod
     def s_ReadLimited(
-        source: BinaryIO, limit: int, clock: Callable[[], float] = time.monotonic
+        source: BinaryIO,
+        limit: int,
+        clock: Callable[[], float] = time.monotonic,
+        is_cancelled: Callable[[], bool] = lambda: False,
     ) -> bytes:
-        """Read source to its end; raise when it is longer than limit or takes too long."""
+        """Read source to its end; raise when it is too long, too slow or cancelled."""
         try:
             allowed_s = VerifiedFileFetcher.TIMEOUT_S + limit / VerifiedFileFetcher.MIN_BYTES_PER_S
             deadline = clock() + allowed_s
             content = bytearray()
             while chunk := source.read(VerifiedFileFetcher.CHUNK_BYTES):
+                if is_cancelled():
+                    raise OSError(VerifiedFileFetcher.MSG_CANCELLED)
                 content += chunk
                 if len(content) > limit:
                     raise OSError(VerifiedFileFetcher.MSG_TOO_LARGE.format(limit=limit))

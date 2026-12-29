@@ -1,5 +1,6 @@
 """Composition helper registering the speech gate model and VAD hook routes."""
 
+import threading
 from collections.abc import Callable
 from functools import partial
 from pathlib import Path
@@ -75,21 +76,20 @@ class SpeechGateApiWiring:
             pass
 
     @staticmethod
-    def s_Register(
-        router: ApiRouter,
+    def s_BuildDownloads(
         pipeline: AudioPipelineService,
-        hook: VadHookBroadcasterService,
         executor: INodeCommandExecutor,
         fetch_model: Callable[[Path], ServiceResult[str]] | None = None,
         model_path: str | None = None,
-    ) -> bool:
-        """Register GET/POST /api/models/silero* and the /api/hooks/vad status and test routes.
+    ) -> ModelDownloadService:
+        """Create the download of every catalog model; its m_stop ends a running one.
 
         After a download the detector is built on the download thread; only the swap runs through
         the DSP command executor, so audio keeps flowing and node state has one writer.
         """
         try:
-            fetcher = PinnedModelFetcher()
+            stop_flag = threading.Event()
+            fetcher = PinnedModelFetcher(is_cancelled=stop_flag.is_set)
             sources: dict[str, ModelDownloadSource] = {}
             for spec in ModelAssetCatalog.s_All():
                 fetch = partial(fetcher.m_fetch, spec)
@@ -101,7 +101,18 @@ class SpeechGateApiWiring:
                     model_path or "",
                     lambda: SpeechGateApiWiring.s_ReloadDetectors(pipeline, executor),
                 )
-            downloads = ModelDownloadService(sources)
+            return ModelDownloadService(sources, stop_flag)
+        except Exception as exc:
+            raise RuntimeError(f"Failed building the model downloads: {exc}") from exc
+        finally:
+            pass
+
+    @staticmethod
+    def s_Register(
+        router: ApiRouter, downloads: ModelDownloadService, hook: VadHookBroadcasterService
+    ) -> bool:
+        """Register GET/POST /api/models/silero* and the /api/hooks/vad status and test routes."""
+        try:
             models_ok = ModelController(downloads).m_register_routes(router)
             return VadHookController(hook).m_register_routes(router) and models_ok
         except Exception:
