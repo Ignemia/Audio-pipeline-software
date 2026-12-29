@@ -8,7 +8,7 @@ from scipy.io import wavfile
 from tools.vad_training.dataset_manifest import DatasetManifest
 from tools.vad_training.enums import ManifestRole
 from tools.vad_training.manifest_entry import ManifestEntry
-from tools.vad_training.vad_dataset.utils import Vad_Split_Of
+from tools.vad_training.speaker_splitter import SpeakerSplitter
 from tools.vad_training.vad_training_constants import VadTrainingConstants
 
 
@@ -62,7 +62,7 @@ class SyntheticVadCorpus:
         """Find the next speaker id whose stable hash falls into the wanted split."""
         try:
             i = start
-            while Vad_Split_Of(f"spk{i}") != split:
+            while SpeakerSplitter.s_SplitOf(f"spk{i}") != split:
                 i += 1
             return i + 1, f"spk{i}"
         except Exception:

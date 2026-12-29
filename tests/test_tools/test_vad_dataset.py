@@ -9,11 +9,13 @@ from src.dsp_math import MelFilterbank
 from src.dsp_nodes.speech_gate import ResonantCnnRunner
 from tests.support.fake_onnx_session_host import FakeOnnxSessionHost
 from tools.vad_training.enums import ManifestRole
+from tools.vad_training.singing_labeler import SingingLabeler
+from tools.vad_training.speaker_splitter import SpeakerSplitter
 from tools.vad_training.synthetic_energy_runner import SyntheticEnergyRunner
 from tools.vad_training.synthetic_vad_corpus import SyntheticVadCorpus
 from tools.vad_training.teacher_labeler import TeacherLabeler
 from tools.vad_training.vad_dataset import VadDataset
-from tools.vad_training.vad_dataset.utils import Vad_Load_Audio16k, Vad_Singing_Labels, Vad_Split_Of
+from tools.vad_training.vad_dataset.utils import Vad_Load_Audio16k
 from tools.vad_training.vad_training_constants import VadTrainingConstants as K
 
 
@@ -38,10 +40,10 @@ class TestVadDataset:
         """A speaker lands in exactly one split, deterministically."""
         try:
             entries, sets = self.c_Sets(tmp_path)
-            splits = {e.m_speaker_id: Vad_Split_Of(e.m_speaker_id) for e in entries}
+            splits = {e.m_speaker_id: SpeakerSplitter.s_SplitOf(e.m_speaker_id) for e in entries}
             assert set(splits.values()) == {"train", "val", "test"}
             assert sum(ds.m_size() for ds in sets.values()) == len(entries)
-            assert Vad_Split_Of("spk5") == Vad_Split_Of("spk5")
+            assert SpeakerSplitter.s_SplitOf("spk5") == SpeakerSplitter.s_SplitOf("spk5")
         except Exception:
             raise
         finally:
@@ -224,11 +226,11 @@ class TestVadDataset:
             tone = np.sqrt(2.0) * 10.0 ** (voice_db / 20.0) * np.sin(2.0 * np.pi * 300.0 * t)
             noise = 10.0 ** (noise_db / 20.0) * rng.standard_normal(t.shape[0])
             clip = (np.where(sung, tone, 0.0) + noise).astype(np.float32)
-            labels = Vad_Singing_Labels(clip, clip)
+            labels = SingingLabeler.s_Label(clip, clip)
             truth = sung[:: K.HOP_SAMPLES].astype(np.float32)
             assert np.array_equal(labels, truth)
             pause = clip[2 * rate + K.HOP_SAMPLES : 4 * rate]
-            assert Vad_Singing_Labels(clip, pause).sum() == 0.0
+            assert SingingLabeler.s_Label(clip, pause).sum() == 0.0
         except Exception:
             raise
         finally:
@@ -239,13 +241,13 @@ class TestVadDataset:
         try:
             t = np.arange(4 * K.SAMPLE_RATE) / K.SAMPLE_RATE
             steady = (0.1 * np.sin(2.0 * np.pi * 300.0 * t)).astype(np.float32)
-            assert Vad_Singing_Labels(steady, steady).min() == 1.0
+            assert SingingLabeler.s_Label(steady, steady).min() == 1.0
             fading = (steady * 10.0 ** (-18.0 * t / t[-1] / 20.0)).astype(np.float32)
-            assert Vad_Singing_Labels(fading, fading).min() == 1.0
+            assert SingingLabeler.s_Label(fading, fading).min() == 1.0
             padded = np.concatenate([steady, np.zeros_like(steady)])
-            assert Vad_Singing_Labels(steady, padded).sum() == t.shape[0] // K.HOP_SAMPLES
+            assert SingingLabeler.s_Label(steady, padded).sum() == t.shape[0] // K.HOP_SAMPLES
             silence = np.zeros_like(steady)
-            assert Vad_Singing_Labels(silence, silence).sum() == 0.0
+            assert SingingLabeler.s_Label(silence, silence).sum() == 0.0
         except Exception:
             raise
         finally:

@@ -9,13 +9,11 @@ from src.dsp_math import MelFilterbank
 from src.dsp_nodes.speech_gate import StreamingCmvn
 from tools.vad_training.enums import ManifestRole
 from tools.vad_training.manifest_entry import ManifestEntry
+from tools.vad_training.singing_labeler import SingingLabeler
+from tools.vad_training.speaker_splitter import SpeakerSplitter
 from tools.vad_training.teacher_labeler import TeacherLabeler
 from tools.vad_training.vad_augmenter import VadAugmenter
-from tools.vad_training.vad_dataset.utils import (
-    Vad_Load_Audio16k,
-    Vad_Singing_Labels,
-    Vad_Split_Of,
-)
+from tools.vad_training.vad_dataset.utils import Vad_Load_Audio16k
 from tools.vad_training.vad_training_constants import VadTrainingConstants
 
 
@@ -52,7 +50,7 @@ class VadDataset:
             self.__m_is_train: bool = split == "train"
             self.__m_snr_db: float | None = None
             self.__m_items: list[ManifestEntry] = [
-                e for e in entries if Vad_Split_Of(e.m_speaker_id) == split
+                e for e in entries if SpeakerSplitter.s_SplitOf(e.m_speaker_id) == split
             ]
             self.__m_noise: list[ManifestEntry] = [
                 e for e in self.__m_items if e.m_role in (ManifestRole.NOISE, ManifestRole.MUSIC)
@@ -143,7 +141,7 @@ class VadDataset:
                 if self.__m_is_train and rng.random() < self.WHISPER_PROBABILITY:
                     clean = self.__m_aug.m_make_whisper(clean, rng)
             elif entry.m_role == ManifestRole.SINGING:
-                labels[:, 1] = Vad_Singing_Labels(source, clean)
+                labels[:, 1] = SingingLabeler.s_Label(source, clean)
             noise = None if is_noise else self.__m_noise_clip(rng)
             if noise is None and not is_noise and self.__m_snr_db is not None:
                 return ServiceResult.s_Err("no usable noise clip for this SNR", StatusCode.ERROR)
