@@ -72,6 +72,18 @@ class TestGlobalSettingsFields:
         finally:
             pass
 
+    def test_a_blank_sound_system_keeps_the_known_one(self) -> None:
+        """A file may hold an empty text there; it is no reason to refuse the settings."""
+        try:
+            key = SettingsJsonKeys.INPUT_DEVICE_HOST_API
+            before = GlobalSettingsModel().m_to_dict()
+            after = GlobalSettingsModel().m_with_updates({key: " "}).m_get_data()
+            assert after is not None and after.m_to_dict() == before
+        except Exception:
+            raise
+        finally:
+            pass
+
     def test_a_file_with_the_old_names_keeps_microphone_and_headphones(
         self, tmp_path: Path
     ) -> None:

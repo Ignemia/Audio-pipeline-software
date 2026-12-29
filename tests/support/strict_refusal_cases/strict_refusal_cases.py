@@ -75,4 +75,58 @@ class StrictRefusalCases:
             {"layout": {"node_positions": {"node-gate": {"x": 5}}}},
             SettingsSchemaConstants.MSG_INVALID_POSITION_COORDS,
         ),
+        (
+            "place list",
+            {"layout": {"node_positions": [1]}},
+            SettingsSchemaConstants.MSG_INVALID_POSITION_MAP,
+        ),
+        (
+            "node switch as text",
+            {"nodes": {"gate": {"enabled": "false"}}},
+            SettingsSchemaConstants.MSG_INVALID_NODE_KEY.format(key="enabled", node="gate"),
+        ),
+        (
+            "bypass as number",
+            {"nodes": {"gate": {"bypassed": 1}}},
+            SettingsSchemaConstants.MSG_INVALID_NODE_KEY.format(key="bypassed", node="gate"),
+        ),
+        (
+            "unknown node mode",
+            {"nodes": {"gate": {"mode": "expert"}}},
+            SettingsSchemaConstants.MSG_INVALID_NODE_KEY.format(key="mode", node="gate"),
+        ),
+        (
+            "parameter list",
+            {"nodes": {"gate": {"params": []}}},
+            SettingsSchemaConstants.MSG_INVALID_NODE_KEY.format(key="params", node="gate"),
+        ),
+        (
+            "preset number",
+            {"nodes": {"gate": {"active_preset": 4}}},
+            SettingsSchemaConstants.MSG_INVALID_NODE_KEY.format(key="active_preset", node="gate"),
+        ),
+        (
+            "input device name",
+            {"global": {"input_device_name": 5}},
+            SettingsSchemaConstants.MSG_GLOBAL_FIELD_REJECTED.format(
+                key="input_device_name",
+                reason=SettingsSchemaConstants.MSG_INVALID_KEY.format(key="input_device_name"),
+            ),
+        ),
+        (
+            "input device host api",
+            {"global": {"input_device_host_api": 5}},
+            SettingsSchemaConstants.MSG_GLOBAL_FIELD_REJECTED.format(
+                key="input_device_host_api",
+                reason=SettingsSchemaConstants.MSG_INVALID_KEY.format(key="input_device_host_api"),
+            ),
+        ),
+        (
+            "monitor device name",
+            {"global": {"monitor_device_name": 5}},
+            SettingsSchemaConstants.MSG_GLOBAL_FIELD_REJECTED.format(
+                key="monitor_device_name",
+                reason=SettingsSchemaConstants.MSG_INVALID_KEY.format(key="monitor_device_name"),
+            ),
+        ),
     ]

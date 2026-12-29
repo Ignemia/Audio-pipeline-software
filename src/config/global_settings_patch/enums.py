@@ -4,6 +4,10 @@ from enum import Enum
 
 
 class PatchValue(Enum):
-    """REFUSED marks a value that the reader of its field cannot use."""
+    """What the reader of a field says instead of a value.
+
+    REFUSED is a value that cannot be used, UNSET one that leaves the field as it is.
+    """
 
     REFUSED = "refused"
+    UNSET = "unset"

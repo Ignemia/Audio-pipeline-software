@@ -185,3 +185,28 @@ class NodeSettingsModel:
             )
         finally:
             pass
+
+    @staticmethod
+    def s_FindRefused(node_id: str, data: object) -> list[str]:
+        """Return a message for every field of data that s_FromDict leaves at its old value."""
+        try:
+            if not isinstance(data, dict):
+                return [f"{SettingsSchemaConstants.MSG_INVALID_NODE_ENTRY}: '{node_id}'"]
+            keys = SettingsJsonKeys
+            preset = data.get(keys.ACTIVE_PRESET)
+            usable = {
+                keys.ENABLED: isinstance(data.get(keys.ENABLED), bool),
+                keys.BYPASSED: isinstance(data.get(keys.BYPASSED), bool),
+                keys.MODE: GlobalSettingsModel.s_TryParseMode(data.get(keys.MODE)) is not None,
+                keys.ACTIVE_PRESET: preset is None or isinstance(preset, str),
+                keys.PARAMS: isinstance(data.get(keys.PARAMS), dict),
+            }
+            return [
+                SettingsSchemaConstants.MSG_INVALID_NODE_KEY.format(key=key, node=node_id)
+                for key, is_usable in usable.items()
+                if key in data and not is_usable
+            ]
+        except Exception as exc:
+            raise RuntimeError("Failed to check the fields of a node") from exc
+        finally:
+            pass

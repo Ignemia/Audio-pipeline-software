@@ -164,6 +164,7 @@ class SettingsDocumentReader:
                     refused.append(parsed.m_get_message())
                     continue
                 nodes[node_id] = node
+                refused.extend(NodeSettingsModel.s_FindRefused(node_id, entry))
             return nodes
         except Exception as exc:
             raise RuntimeError("Failed to read the node settings") from exc
@@ -265,9 +266,14 @@ class SettingsDocumentReader:
                 SettingsSchemaConstants.MSG_INVALID_LAYOUT_SECTION,
                 refused,
             )
-            saved = (layout or {}).get(SettingsJsonKeys.NODE_POSITIONS)
-            for raw_id, place in (saved if isinstance(saved, dict) else {}).items():
-                dom_id = DefaultSettingsFactory.s_ToDomNodeId(str(raw_id))
+            saved = SettingsDocumentReader.c_Take(
+                layout or {},
+                SettingsJsonKeys.NODE_POSITIONS,
+                SettingsSchemaConstants.MSG_INVALID_POSITION_MAP,
+                refused,
+            )
+            for raw_id, place in (saved or {}).items():
+                dom_id = DefaultSettingsFactory.s_ToDomNodeId(raw_id)
                 parsed = NodePosition2D.s_FromDict(place)
                 position = parsed.m_get_data()
                 if parsed.m_is_err() or position is None:

@@ -83,6 +83,7 @@ class SettingsSchemaConstants:
     MSG_INVALID_GLOBAL_SECTION: str = "Global settings section must be an object"
     MSG_GLOBAL_FIELD_REJECTED: str = "Global field '{key}': {reason}"
     MSG_INVALID_KEY: str = "Invalid value for '{key}'"
+    MSG_INVALID_NODE_KEY: str = "Invalid value for '{key}' of the node '{node}'"
     MSG_INVALID_ROUTING_FIELD: str = "Invalid routing field"
     MSG_INVALID_NODES_SECTION: str = "Nodes settings section must be an object"
     MSG_INVALID_GRAPH_SECTION: str = "Graph settings section must be an object"
