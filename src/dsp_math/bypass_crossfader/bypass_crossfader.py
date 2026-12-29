@@ -95,6 +95,15 @@ class BypassCrossfader(IBypassTransition):
         finally:
             pass
 
+    def m_is_dry_heard(self) -> bool:
+        """Return True while the output still holds dry sound: skipped, warming up or blending."""
+        try:
+            return self.__m_frozen or self.__m_warmup_left > 0 or self.__m_fader.m_is_active()
+        except Exception:
+            return True
+        finally:
+            pass
+
     def m_force_resume(self) -> bool:
         """After a gap in the chain: resume like after a bypass, if this node ever ran (KD-024)."""
         try:

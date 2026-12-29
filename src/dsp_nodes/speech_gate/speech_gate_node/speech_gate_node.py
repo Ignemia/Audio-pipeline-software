@@ -58,7 +58,8 @@ class SpeechGateNode(
         """Build the decision engine, output stage, publisher and default parameters."""
         try:
             super().__init__(node_id, name, sample_rate, implementation_status)
-            if not self.m_install_bypass_transition(BypassCrossfader(sample_rate)):
+            self.__m_transition: BypassCrossfader = BypassCrossfader(sample_rate)
+            if not self.m_install_bypass_transition(self.__m_transition):
                 raise RuntimeError(AudioNodeConstants.MSG_BYPASS_REFUSED)
             self.__m_cfg: SpeechGateParameterConfig = SpeechGateParameterConfig()
             self.__m_cfg.m_restore_defaults(self.m_parameters)
@@ -451,8 +452,14 @@ class SpeechGateNode(
             pass
 
     def m_is_output_silent(self) -> bool:
-        """Return True while the closed gate lets nothing through (AI Denoise rests then)."""
+        """Return True while the closed gate lets nothing through (AI Denoise rests then).
+
+        A solo copy that still plays its input until it can gate is not silent.
+        """
         try:
+            is_copy = not self.__m_publisher.m_is_enabled()
+            if is_copy and self.__m_transition.m_is_dry_heard():
+                return False
             return self.__m_output.m_is_silent() and self.m_enabled
         except Exception:
             return False

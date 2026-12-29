@@ -224,3 +224,34 @@ class TestDenoiseSleep:
             raise
         finally:
             pass
+
+    def test_a_solo_copy_that_plays_its_input_is_not_silent(self) -> None:
+        """QUALITY-R4-51: AI Denoise stays awake until a copy that fails closed really gates."""
+        try:
+            quiet = np.zeros(1, np.float32)
+            gate = SpeechGateNode(
+                runner=ScriptedVadRunner(quiet, SpeechGateTestConstants.HOP_SILERO)
+            )
+            closed = FailPolicy.FAIL_CLOSED.value
+            policy: dict[str, object] = {SpeechGateTestConstants.KEY_FAIL_POLICY: closed}
+            assert gate.m_apply_parameter_batch(policy).m_is_ok()
+            assert gate.m_configure_as_shadow() and gate.m_set_dry_start(True)
+            node, _ = self.c_Node()
+            signal = DenoiseHarness.s_Tone(TOTAL / 48000)
+            gated, heard = np.zeros_like(signal), np.zeros_like(signal)
+            for start in range(0, signal.size, BLOCK):
+                part = slice(start, start + BLOCK)
+                gated[part] = gate.m_process(signal[part].copy())
+                silent = gate.m_is_output_silent()
+                assert node.m_set_upstream_gate(True, silent, 0)
+                heard[part] = node.m_process(gated[part].copy())
+            assert np.count_nonzero(gated) > 10 * BLOCK  # the warm-up was heard
+            assert gate.m_is_output_silent() and np.max(np.abs(gated[-BLOCK:])) < 1e-6
+            delay = node.m_get_latency_samples()
+            settled = 2 * delay
+            expected = np.concatenate((np.zeros(delay, np.float32), gated))[: signal.size]
+            assert np.max(np.abs(heard[settled:] - expected[settled:])) < 1e-3
+        except Exception:
+            raise
+        finally:
+            pass
