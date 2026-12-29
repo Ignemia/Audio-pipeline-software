@@ -29,7 +29,7 @@ class TestCapabilityContracts:
             assert isinstance(aec, ILoopbackConsumer)
             assert isinstance(aec, IReferenceAwareNode)
             assert not isinstance(aec, ICalibratable)
-            assert isinstance(aec.m_is_loopback_required(), bool)
+            assert aec.m_is_loopback_required() is True
             assert aec.m_get_reference_device() == "default"
         except Exception:
             raise

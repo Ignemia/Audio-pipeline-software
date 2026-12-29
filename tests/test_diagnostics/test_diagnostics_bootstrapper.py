@@ -122,8 +122,13 @@ class TestDiagnosticsBootstrapper:
             assert boot.m_configure().m_is_ok() and boot.m_start()
             for folder in folders:
                 left = sorted(path.name for path in folder.glob("run-20250101-*"))
-                assert len(left) <= DiagnosticsConstants.RUNS_KEPT == 20
-                assert left[-1] == "run-20250101-100029.log"
+                newest = [f"run-20250101-1000{second:02d}.log" for second in range(10, 30)]
+                assert len(newest) == DiagnosticsConstants.RUNS_KEPT
+                if folder.name == DiagnosticsConstants.LOGS_SUBDIR:
+                    # The log of this run may take one of the places.
+                    assert left in (newest, newest[1:])
+                else:
+                    assert left == newest
             assert boot.m_stop()
         except Exception:
             raise

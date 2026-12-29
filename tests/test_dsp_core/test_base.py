@@ -104,7 +104,7 @@ class TestAudioNodeContract:
 
             telemetry = node.m_get_telemetry()
             assert not telemetry.m_is_bypassed()
-            assert telemetry.m_get_execution_time_ns() >= 0
+            assert telemetry.m_get_execution_time_ns() > 0
         except Exception:
             raise
         finally:

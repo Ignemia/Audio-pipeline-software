@@ -344,10 +344,10 @@ class TestEngineStatusProbe:
 
     def test_gc_pause_and_cpu_saturation_are_logged(self, tmp_path: Path) -> None:
         """A GC pause above the threshold and a saturated process produce warnings once."""
+        load = ProcessLoadProbe(gc_warn_ms=0.0, cpu_warn_pct=0.0)
         try:
             logs = tmp_path / "logs"
             RuntimeLog.s_Configure(True, logs, flush_interval_s=300.0)
-            load = ProcessLoadProbe(gc_warn_ms=0.0, cpu_warn_pct=0.0)
             assert load.m_start()
             probe = self.c_Probe(FakeEngineStatusView(), ProcessLoadWatcher(load))
             assert probe.m_poll_once() == 0
@@ -358,8 +358,8 @@ class TestEngineStatusProbe:
             assert "garbage collector paused all Python threads" in text
             assert "generation=" in text and "process CPU high" in text
             assert text.count("process CPU high") == 1
-            load.m_stop()
         except Exception:
             raise
         finally:
+            load.m_stop()
             RuntimeLog.s_Shutdown()

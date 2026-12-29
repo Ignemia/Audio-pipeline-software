@@ -188,6 +188,9 @@ class TestDspEventDrain:
             for worker_thread in threads:
                 worker_thread.join(10.0)
             assert sum(totals) == 400
+            RuntimeLog.s_Flush()
+            lines = self.c_Text(tmp_path / "logs").splitlines()
+            assert sum("scratch buffer grew" in line for line in lines) == 400
         except Exception:
             raise
         finally:

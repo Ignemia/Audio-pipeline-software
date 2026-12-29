@@ -9,6 +9,7 @@ import pytest
 
 from src.api import ApiRouter, DenoiseController, HttpMethod
 from src.app.denoise_api_wiring import DenoiseApiWiring
+from src.config import SettingsSchemaConstants
 from src.dsp_core import ModelSpeedResult
 from src.dsp_graph import AudioGraphService
 from src.dsp_inference import GpuVendor, InworldRuntimeState
@@ -31,7 +32,7 @@ IMPORT = "POST /api/settings/import"
 # The server imports only a document of the current kind with something to take over.
 IMPORT_BODY = {
     "document_kind": "simplyvoice-settings",
-    "schema_version": 11,
+    "schema_version": SettingsSchemaConstants.CURRENT_SCHEMA_VERSION,
     "nodes": {"gate": {"params": {"thresh": -48.0}}},
 }
 
