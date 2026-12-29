@@ -23,7 +23,6 @@ from src.config.settings_load_outcome import SettingsLoadOutcome
 from src.config.settings_sync_status import SettingsSyncStatus
 from src.config.state_store_constants import StateStoreConstants
 from src.config.storage_constants import StorageConstants
-from src.config.ui_window_settings import UiWindowSettings
 from src.config.user_settings_document import UserSettingsDocument
 from src.dsp_core import NodeConfigMode, ServiceResult, StatusCode
 from src.dsp_graph import AuditionSelection, GraphEdge, INodeGraphView
@@ -301,49 +300,37 @@ class PipelineStateStoreService(ISettingsDocumentStore):
         finally:
             pass
 
-    def m_update_active_nodes(self, active_nodes: list[str]) -> ServiceResult[list[str]]:
-        """Update active node visibility set and schedule debounced persistence."""
-        try:
-            with self.__m_lock:
-                deduped = UserSettingsDocument.s_NormalizeActiveNodes(list(active_nodes))
-                next_doc = self.__m_document.m_with_updates(active_nodes=deduped)
-                self.__m_replace_internal_locked(next_doc)
-                self.__m_schedule_debounced_flush_locked()
-                return ServiceResult.s_Ok(deduped, StateStoreConstants.MSG_LAYOUT_UPDATED)
-        except Exception as exc:
-            return Config_Failed(StateStoreConstants.MSG_ACTIVE_NODES_FAILED, exc)
-        finally:
-            pass
-
-    def m_update_node_positions(
+    def m_update_layout(
         self,
-        positions: dict[str, dict[str, object]],
-    ) -> ServiceResult[dict[str, dict[str, float]]]:
-        """Validate/clamp 2D canvas positions and schedule debounced persistence."""
+        positions: dict[str, dict[str, object]] | None = None,
+        active_nodes: list[str] | None = None,
+        ui: dict[str, object] | None = None,
+    ) -> ServiceResult[UserSettingsDocument]:
+        """Change places of cards, visible nodes and window size in one step, saved a bit later.
+
+        All given parts are checked first; when one is refused, nothing changes.
+        """
         try:
-            if not isinstance(positions, dict):
-                return ServiceResult.s_Err(
-                    StateStoreConstants.MSG_INVALID_POSITIONS,
-                    code=StatusCode.INVALID_PARAMETER,
-                )
-
             with self.__m_lock:
-                merge_res = Config_Merge_Node_Positions_Map(
-                    self.__m_document.m_get_node_positions(), positions
+                merged = Config_Merge_Node_Positions_Map(
+                    self.__m_document.m_get_node_positions(), positions or {}
                 )
-                merged = merge_res.m_get_data()
-                if merge_res.m_is_err() or merged is None:
-                    return ServiceResult.s_Err(
-                        merge_res.m_get_message(), code=StatusCode.INVALID_PARAMETER
-                    )
-
-                next_doc = self.__m_document.m_with_updates(node_positions=merged)
+                window = self.__m_document.m_get_ui().m_with_updates(ui or {})
+                for checked in (merged, window):
+                    if checked.m_is_err():
+                        return checked.m_as_error()
+                next_doc = self.__m_document.m_with_updates(
+                    node_positions=merged.m_get_data(),
+                    active_nodes=(
+                        None
+                        if active_nodes is None
+                        else UserSettingsDocument.s_NormalizeActiveNodes(list(active_nodes))
+                    ),
+                    ui=window.m_get_data(),
+                )
                 self.__m_replace_internal_locked(next_doc)
                 self.__m_schedule_debounced_flush_locked()
-                return ServiceResult.s_Ok(
-                    {dom_id: place.m_to_dict() for dom_id, place in merged.items()},
-                    StateStoreConstants.MSG_LAYOUT_UPDATED,
-                )
+                return ServiceResult.s_Ok(next_doc, StateStoreConstants.MSG_LAYOUT_UPDATED)
         except Exception as exc:
             return Config_Failed(StateStoreConstants.MSG_POSITIONS_FAILED, exc)
         finally:
@@ -361,20 +348,6 @@ class PipelineStateStoreService(ISettingsDocumentStore):
                 return ServiceResult.s_Ok(True, StateStoreConstants.MSG_AUDITION_UPDATED)
         except Exception as exc:
             return Config_Failed(StateStoreConstants.MSG_AUDITION_FAILED, exc, data=False)
-        finally:
-            pass
-
-    def m_update_ui_window(self, width: int, height: int) -> ServiceResult[UiWindowSettings]:
-        """Clamp UI window bounds and schedule debounced persistence."""
-        try:
-            with self.__m_lock:
-                ui_cfg = UiWindowSettings(window_width=width, window_height=height)
-                next_doc = self.__m_document.m_with_updates(ui=ui_cfg)
-                self.__m_replace_internal_locked(next_doc)
-                self.__m_schedule_debounced_flush_locked()
-                return ServiceResult.s_Ok(ui_cfg, StateStoreConstants.MSG_LAYOUT_UPDATED)
-        except Exception as exc:
-            return Config_Failed(StateStoreConstants.MSG_UI_WINDOW_FAILED, exc)
         finally:
             pass
 

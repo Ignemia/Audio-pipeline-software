@@ -230,7 +230,8 @@ class TestSettingsPersistenceApi:
                 with urllib.request.urlopen(state_url, timeout=10) as reply:
                     state = json.loads(reply.read())
                 assert state.get("data", state)["voice_delay_ms"] > 0
-                assert launcher.m_get_state_store().m_update_ui_window(720, 480).m_is_ok()
+                window: dict[str, object] = {"window_width": 720, "window_height": 480}
+                assert launcher.m_get_state_store().m_update_layout(ui=window).m_is_ok()
             finally:
                 assert launcher.m_stop().m_is_ok()
             assert (cfg_dir / "settings.json").exists() is False
@@ -293,6 +294,26 @@ class TestSettingsPersistenceApi:
                 code, answer = harness.m_request_json("PUT", "/api/settings", body)
                 assert code == 400, answer
             assert harness.m_state_store.m_get_state_dict() == before
+        except Exception:
+            raise
+        finally:
+            harness.m_shutdown()
+
+    def test_a_refused_layout_changes_nothing(self, tmp_path: Path) -> None:
+        """One bad field refuses the whole request, also the fields before it."""
+        harness = ApiHarness(tmp_path / "cfg", tmp_path / "rec")
+        try:
+            before = harness.m_state_store.m_get_state_dict()
+            moved = {"node_positions": {"node-gate": {"x": 1.0, "y": 2.0}}}
+            for bad in (
+                {"active_nodes": "gate"},
+                {"ui": 5},
+                {"ui": {"window_width": "wide"}},
+                {"active_nodes": ["gate"], "ui": {"window_width": "wide"}},
+            ):
+                code, answer = harness.m_request_json("PUT", "/api/layout", {**moved, **bad})
+                assert code == 400, answer
+                assert harness.m_state_store.m_get_state_dict() == before
         except Exception:
             raise
         finally:

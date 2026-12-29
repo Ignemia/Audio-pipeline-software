@@ -115,7 +115,7 @@ class TestStateStoreAndHydrator:
             initial_saves = store.m_get_sync_status().m_get_save_count()
 
             for step in range(20):
-                res = store.m_update_node_positions({"node-gate": {"x": 300.0 + step, "y": 110.0}})
+                res = store.m_update_layout({"node-gate": {"x": 300.0 + step, "y": 110.0}})
                 assert res.m_is_ok()
             assert store.m_get_sync_status().m_is_dirty() is True
             assert store.m_get_sync_status().m_get_save_count() == initial_saves
@@ -138,14 +138,14 @@ class TestStateStoreAndHydrator:
             )
 
             saves_before_reset = store.m_get_sync_status().m_get_save_count()
-            assert store.m_update_ui_window(1400, 820).m_is_ok()
+            assert store.m_update_layout(ui={"window_width": 1400, "window_height": 820}).m_is_ok()
             pending = timers[-1]
             assert store.m_reset_to_defaults().m_is_ok()
             assert pending.m_cancelled
             assert pending.m_fire() is False
             assert store.m_get_sync_status().m_get_save_count() == saves_before_reset + 1
 
-            assert store.m_update_ui_window(1600, 900).m_is_ok()
+            assert store.m_update_layout(ui={"window_width": 1600, "window_height": 900}).m_is_ok()
             assert store.m_get_sync_status().m_is_dirty() is True
             assert store.m_shutdown().m_is_ok()
             assert store.m_get_sync_status().m_is_dirty() is False
@@ -200,8 +200,9 @@ class TestStateStoreAndHydrator:
             store = PipelineStateStoreService(repository=repository, debounce_sec=60.0)
             assert store.m_initialize().m_is_ok()
             saves = store.m_get_sync_status().m_get_save_count()
-            assert store.m_update_ui_window(1400, 820).m_is_ok()  # starts generation 1
-            assert store.m_update_ui_window(1600, 900).m_is_ok()  # replaces it with 2
+            # starts generation 1, then replaces it with 2
+            assert store.m_update_layout(ui={"window_width": 1400, "window_height": 820}).m_is_ok()
+            assert store.m_update_layout(ui={"window_width": 1600, "window_height": 900}).m_is_ok()
 
             assert store.m_on_debounce_timer(expected_gen=1) is False
             assert store.m_get_sync_status().m_is_dirty() is True

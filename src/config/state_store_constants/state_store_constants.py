@@ -1,7 +1,5 @@
 """Thread timer naming, debounce bounds, and state store diagnostic messages."""
 
-from src.config.settings_schema_constants import SettingsSchemaConstants
-
 
 class StateStoreConstants:
     """Thread timer naming, debounce bounds, and state store diagnostic messages."""
@@ -15,10 +13,8 @@ class StateStoreConstants:
     MSG_GLOBAL_FAILED: str = "Updating the global settings failed"
     MSG_NODE_FAILED: str = "Updating the node settings failed"
     MSG_GRAPH_FAILED: str = "Saving the graph failed"
-    MSG_ACTIVE_NODES_FAILED: str = "Saving the active nodes failed"
     MSG_POSITIONS_FAILED: str = "Saving the canvas layout failed"
     MSG_AUDITION_FAILED: str = "Saving the audition selection failed"
-    MSG_UI_WINDOW_FAILED: str = "Saving the window size failed"
     MSG_REPLACE_FAILED: str = "Replacing the settings failed"
     MSG_RESET_FAILED: str = "Resetting the settings failed"
     MSG_FLUSH_FAILED: str = "Saving the settings failed"
@@ -50,7 +46,6 @@ class StateStoreConstants:
     MSG_FLUSHED: str = "Settings flushed to storage"
     MSG_SHUTDOWN_OK: str = "Pipeline state store shut down cleanly"
     MSG_RUNTIME_HYDRATED: str = "Audio runtime hydrated from saved settings"
-    MSG_INVALID_POSITIONS: str = SettingsSchemaConstants.MSG_INVALID_POSITION_MAP
     MSG_SAVED_MIC_MISSING_PREFIX: str = "Saved microphone was not found"
     MSG_SAVED_MIC_FALLBACK_SUFFIX: str = "falling back to default input"
     MSG_DEVICE_SCAN_FAILED: str = "The audio devices could not be listed"
