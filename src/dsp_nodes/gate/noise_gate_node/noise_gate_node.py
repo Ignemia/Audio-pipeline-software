@@ -441,8 +441,7 @@ class NoiseGateNode(AudioNode, ICalibratable, ILatencyReportingNode):
                 self.__m_floor_tracker,
                 self.__m_state_machine,
                 self.m_telemetry,
-                self.__m_cfg.m_thresh_db,
-                self.m_get_effective_close_thresh_db(),
+                self.__m_cfg,
                 self.__m_cfg.m_auto_floor_margin,
                 self.__m_cfg.m_active_detect_mode(self.m_config_mode),
                 self.m_sample_rate,
@@ -468,8 +467,6 @@ class NoiseGateNode(AudioNode, ICalibratable, ILatencyReportingNode):
                 self.__m_latency_published = True
             if calibrated_pair is not None:
                 open_db, close_db = calibrated_pair
-                self.__m_cfg.m_thresh_db = open_db
-                self.__m_cfg.m_close_thresh_db = close_db
                 self.m_parameters[GateParamKeys.THRESH] = open_db
                 self.m_parameters[GateParamKeys.CLOSE_THRESH] = close_db
                 self.m_bump_param_version()

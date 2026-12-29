@@ -7,6 +7,7 @@ from src.dsp_math import CircularDelayLine, SampleSanitizer
 from src.dsp_nodes.gate.ambient_noise_floor_tracker import AmbientNoiseFloorTracker
 from src.dsp_nodes.gate.enums import GateDetectMode
 from src.dsp_nodes.gate.gate_level_detector import GateLevelDetector
+from src.dsp_nodes.gate.gate_parameter_config import GateParameterConfig
 from src.dsp_nodes.gate.gate_sidechain_filter import GateSidechainFilter
 from src.dsp_nodes.gate.noise_gate_node.utils import Gate_Publish_Telemetry
 from src.dsp_nodes.gate.noise_gate_state_machine import NoiseGateStateMachine
@@ -70,8 +71,7 @@ def Gate_Run_Block(
     floor_tracker: AmbientNoiseFloorTracker,
     state_machine: NoiseGateStateMachine,
     telemetry: NodeTelemetry,
-    thresh_db: float,
-    eff_close_thresh_db: float,
+    cfg: GateParameterConfig,
     auto_floor_margin: bool,
     detect_mode: GateDetectMode,
     sample_rate: int,
@@ -82,6 +82,7 @@ def Gate_Run_Block(
 ) -> tuple[float, float] | None:
     """Execute Noise Gate DSP block, populate telemetry, and return optional calibration result.
 
+    A calibration that finished with this block is written to cfg before it is used.
     With delay_samples D > 0 the gain multiplies the input delayed by D (look-ahead /
     pre-open); D = 0 keeps the original zero-latency path bit-identical.
     """
@@ -92,10 +93,9 @@ def Gate_Run_Block(
         peak_env_db = detector.m_detect_dbfs_into(sc_buf, env_db_buf, block_length)
         amb_floor_db = floor_tracker.m_update_block(env_db_buf, block_length)
         calibrated_pair = floor_tracker.m_consume_calibrated_thresholds()
-        active_thresh, active_close = thresh_db, eff_close_thresh_db
         if calibrated_pair is not None:
-            active_thresh, calibrated_close = calibrated_pair
-            active_close = min(active_thresh, calibrated_close)
+            cfg.m_thresh_db, cfg.m_close_thresh_db = calibrated_pair
+        active_thresh, active_close = cfg.m_thresh_db, cfg.m_get_effective_close_thresh_db()
         open_eff, close_eff = floor_tracker.m_compute_effective_thresholds(
             active_thresh, active_close, auto_floor_margin
         )
