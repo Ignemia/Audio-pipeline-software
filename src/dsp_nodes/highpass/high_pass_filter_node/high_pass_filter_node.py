@@ -24,7 +24,6 @@ from src.dsp_nodes.highpass.high_pass_filter_node.utils import Hpf_Publish_Telem
 from src.dsp_nodes.highpass.hpf_constants import HpfConstants
 from src.dsp_nodes.highpass.hpf_param_keys import HpfParamKeys
 from src.dsp_nodes.highpass.hpf_parameter_config import HpfParameterConfig
-from src.dsp_nodes.highpass.hpf_preset_catalog import HpfPresetCatalog
 
 
 class HighPassFilterNode(AudioNode):
@@ -198,20 +197,6 @@ class HighPassFilterNode(AudioNode):
             return self.__m_apply_targets() and ok
         except Exception:
             return False
-        finally:
-            pass
-
-    def m_apply_preset(self, preset_id: str) -> ServiceResult[bool]:
-        """Apply a catalog preset atomically."""
-        try:
-            values = HpfPresetCatalog.c_GetPreset(preset_id)
-            if values is None:
-                return ServiceResult.s_Err(
-                    HpfConstants.MSG_UNKNOWN_PRESET, StatusCode.INVALID_PARAMETER, False
-                )
-            return self.m_apply_parameter_batch(values)
-        except Exception as exc:
-            return ServiceResult.s_Err(f"Preset apply failed: {exc}", StatusCode.ERROR, False)
         finally:
             pass
 

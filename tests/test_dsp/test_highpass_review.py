@@ -151,7 +151,7 @@ class TestHighPassReview:
             node = HighPassFilterNode(sample_rate=K.FS)
             node.m_set_config_mode(NodeConfigMode.ADVANCED)
             assert node.m_set_parameter(HpfParamKeys.Q_FACTOR, K.MAX_Q).m_is_ok()
-            assert node.m_apply_preset(preset_id).m_is_ok()
+            assert node.m_apply_parameter_batch(HpfPresetCatalog.PRESETS[preset_id]).m_is_ok()
             gain = self.c_Gain(node, K.PRESETS[preset_id][0])
             assert abs(gain - K.GAIN_AT_FC_DB) < K.STEADY_TOL_DB, gain
         except Exception:

@@ -10,6 +10,7 @@ from src.dsp_math import HighPassSosDesigner
 from src.dsp_nodes.highpass import (
     HighPassFilterNode,
     HpfParamKeys,
+    HpfPresetCatalog,
     HpfPresetId,
     HpfSlopeOrder,
     HpfTelemetryKeys,
@@ -152,14 +153,13 @@ class TestHighPassFilterNode:
             pass
 
     def test_t_node_04_presets(self) -> None:
-        """T-NODE-04: m_apply_preset sets catalog values; catalog matches the webapp presets."""
+        """T-NODE-04: the node takes over every catalog preset."""
         try:
             for preset_id, (fc, slope) in K.PRESETS.items():
                 node = self.c_Node()
-                assert node.m_apply_preset(preset_id).m_is_ok()
+                assert node.m_apply_parameter_batch(HpfPresetCatalog.PRESETS[preset_id]).m_is_ok()
                 assert node.m_get_parameter(HpfParamKeys.CUTOFF).m_get_data() == fc
                 assert node.m_get_parameter(HpfParamKeys.SLOPE).m_get_data() == slope
-            assert self.c_Node().m_apply_preset("nope").m_is_err()
         except Exception:
             raise
         finally:

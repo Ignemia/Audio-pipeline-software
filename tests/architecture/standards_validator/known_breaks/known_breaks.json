@@ -325,9 +325,6 @@
     "src/config/eq_preset_rules/eq_preset_rules.py": 1,
     "src/dsp_nodes/eq/eq_node/eq_node.py": 2
   },
-  "Internal helper 'HpfPresetCatalog.c_GetPreset' is used from another class": {
-    "src/dsp_nodes/highpass/high_pass_filter_node/high_pass_filter_node.py": 1
-  },
   "Internal helper 'HpfSlopeOrder.c_TryFromInput' is used from another class": {
     "src/dsp_nodes/highpass/hpf_parameter_config/hpf_parameter_config.py": 2
   },

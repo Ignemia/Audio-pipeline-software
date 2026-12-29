@@ -29,5 +29,4 @@ class HpfConstants:
         f"'{member.value}'" for member in HpfSlopeOrder
     )
     MSG_INVALID_Q: str = f"qFactor must be a finite number in [{MIN_Q_FACTOR}, {MAX_Q_FACTOR}]"
-    MSG_UNKNOWN_PRESET: str = "Unknown high-pass preset"
     MSG_DSP_REJECTED: str = "The high-pass filter could not apply the new settings"
