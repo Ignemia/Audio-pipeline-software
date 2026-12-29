@@ -129,6 +129,35 @@ class TestWindowsMlCatalog:
         finally:
             pass
 
+    @pytest.mark.parametrize("trouble", [1, OSError("pip is gone"), KeyboardInterrupt()])
+    @pytest.mark.parametrize("is_online", [True, False])
+    def test_installer_says_whether_the_packages_are_back(
+        self, trouble: int | BaseException, is_online: bool
+    ) -> None:
+        """After a failed, broken or interrupted step; offline the repair command is named."""
+        try:
+            commands: list[str] = []
+
+            def run(command: list[str]) -> int:
+                """Fail in the middle of the swap, and offline while putting it back."""
+                commands.append(" ".join(command))
+                if commands[-1].endswith("requirements-npu.txt"):
+                    if isinstance(trouble, BaseException):
+                        raise trouble
+                    return trouble
+                return int(commands[-1].endswith("requirements.txt") and not is_online)
+
+            probe = NpuProbe(lambda: (StubDeviceCatalog.INTEL_NPU,))
+            result = NpuRuntimeInstaller(probe, run).m_install()
+            assert result.m_is_err() and commands[-1].endswith("requirements.txt")
+            message = result.m_get_message()
+            assert (NpuRuntimeInstaller.MSG_RESTORED in message) is is_online
+            assert message.endswith(commands[-1]) is not is_online
+        except Exception:
+            raise
+        finally:
+            pass
+
     def test_installer_restores_the_normal_packages(self) -> None:
         """A failed step puts requirements.txt back; without an NPU nothing runs at all."""
         try:

@@ -21,6 +21,11 @@ class NpuRuntimeInstaller:
         f"{InferenceConstants.NPU_TERMS_URL}"
     )
     MSG_RESTORED: str = "the normal packages were put back"
+    MSG_NOT_RESTORED: str = (
+        "the normal packages could not be put back, so noise removal and the speech model cannot "
+        "run. Repair it with: {command}"
+    )
+    MSG_INTERRUPTED: str = "stopped by the user"
     MSG_REMOVED: str = "NPU support removed"
     PART_SCRIPT: str = "tools/npu_runtime/npu_part_installer/__init__.py"
 
@@ -77,7 +82,8 @@ class NpuRuntimeInstaller:
             pass
 
     def m_install(self) -> ServiceResult[bool]:
-        """Install everything, or put the normal packages back."""
+        """Install everything, or put the normal packages back, also after Ctrl+C."""
+        is_swapping = False
         try:
             if not self.__m_probe.m_find_name():
                 return ServiceResult.s_Err(self.MSG_NO_NPU, StatusCode.ERROR, False)
@@ -85,19 +91,39 @@ class NpuRuntimeInstaller:
             runtime_step, *checked_steps = self.m_get_steps()
             # winget also reports "already installed" as a failure; the last step decides.
             self.__m_run(runtime_step)
+            is_swapping = True
             for command in checked_steps:
                 if self.__m_run(command) != 0:
-                    self.m_remove()
-                    shown = " ".join(command[: self.SHOWN_COMMAND_WORDS])
-                    return ServiceResult.s_Err(
-                        f"{RuntimeInstallSteps.MSG_STEP_FAILED}: {shown}; {self.MSG_RESTORED}",
-                        StatusCode.ERROR,
-                        False,
-                    )
+                    return self.__m_restore(" ".join(command[: self.SHOWN_COMMAND_WORDS]))
             return ServiceResult.s_Ok(True, InferenceConstants.MSG_WINML_READY)
-        except Exception as exc:
-            message = f"{RuntimeInstallSteps.MSG_STEP_FAILED}: {exc}"
+        except (Exception, KeyboardInterrupt) as exc:
+            reason = str(exc) or self.MSG_INTERRUPTED
+            if is_swapping:
+                return self.__m_restore(reason)
+            message = f"{RuntimeInstallSteps.MSG_STEP_FAILED}: {reason}"
             return ServiceResult.s_Err(message, StatusCode.ERROR, False)
+        finally:
+            pass
+
+    def __m_restore(self, reason: str) -> ServiceResult[bool]:
+        """Put the normal packages back; the error says whether that worked, or how to do it."""
+        try:
+            outcome = self.MSG_RESTORED
+            if self.m_remove().m_is_err():
+                outcome = self.MSG_NOT_RESTORED.format(command=" ".join(self.__m_normal_step()))
+            message = f"{RuntimeInstallSteps.MSG_STEP_FAILED}: {reason}; {outcome}"
+            return ServiceResult.s_Err(message, StatusCode.ERROR, False)
+        except Exception as exc:
+            return ServiceResult.s_Err(str(exc), StatusCode.ERROR, False)
+        finally:
+            pass
+
+    def __m_normal_step(self) -> list[str]:
+        """Return the command that installs the packages of requirements.txt."""
+        try:
+            return self.__m_pip("install", "-r", str(self.__m_root / "requirements.txt"))
+        except Exception:
+            return []
         finally:
             pass
 
@@ -105,9 +131,7 @@ class NpuRuntimeInstaller:
         """Return to the packages of requirements.txt."""
         try:
             self.__m_run(self.__m_pip("uninstall", "-y", InferenceConstants.NPU_PACKAGE))
-            requirements = str(self.__m_root / "requirements.txt")
-            code = self.__m_run(self.__m_pip("install", "-r", requirements))
-            if code != 0:
+            if self.__m_run(self.__m_normal_step()) != 0:
                 message = RuntimeInstallSteps.MSG_STEP_FAILED
                 return ServiceResult.s_Err(message, StatusCode.ERROR, False)
             return ServiceResult.s_Ok(True, self.MSG_REMOVED)
