@@ -55,7 +55,12 @@ class ApiActionLogger:
             fields: dict[str, object] = {}
             if status >= ApiActionLogger.HTTP_SERVER_ERROR:
                 fields["response_message"] = response.get("message")
-                fields["body"] = ApiActionLogger.c_DecodeBody(body)
+                sent = ApiActionLogger.c_DecodeBody(body)
+                # Logs go into bug reports: without --dev (no INFO) the values stay out.
+                if RuntimeLog.s_IsEnabled(DspLogSeverity.INFO):
+                    fields["body"] = sent
+                elif isinstance(sent, dict):
+                    fields["body_keys"] = sorted(sent)
                 return RuntimeLog.s_Write(
                     DspLogSeverity.ERROR, message, category, fields, None, 1
                 )

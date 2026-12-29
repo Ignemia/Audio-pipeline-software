@@ -55,6 +55,22 @@ class TestApiActionLogger:
         finally:
             RuntimeLog.s_Shutdown()
 
+    def test_a_server_error_without_dev_names_only_the_body_keys(self, tmp_path: Path) -> None:
+        """Users attach these logs to reports: no device name or note goes into them."""
+        try:
+            RuntimeLog.s_Configure(False, tmp_path, flush_interval_s=300.0)
+            body = b'{"note": "private words", "device": "Desk mic"}'
+            assert ApiActionLogger.s_LogDispatch(
+                "PUT", "/api/settings", 500, 1.0, body, {"message": "Disk full"}
+            )
+            text = "\n".join(self.c_Lines(tmp_path))
+            assert "body_keys=['device', 'note']" in text
+            assert "private words" not in text and "Desk mic" not in text
+        except Exception:
+            raise
+        finally:
+            RuntimeLog.s_Shutdown()
+
     def test_an_escaped_error_is_written_with_its_traceback(self, tmp_path: Path) -> None:
         """s_LogFailure writes an ERROR with the traceback, also without --dev."""
         try:
