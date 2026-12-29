@@ -1,6 +1,7 @@
 """What the noise removal runs on and how well it keeps up."""
 
 from src.dsp_core.denoise_status_keys import DenoiseStatusKeys
+from src.dsp_core.model_speed_result import ModelSpeedResult
 
 
 class DenoiseStatus:
@@ -24,6 +25,7 @@ class DenoiseStatus:
         "m_restart_required",
         "m_asleep",
         "m_speech_gate_first",
+        "m_speed_results",
     )
 
     def __init__(
@@ -45,6 +47,7 @@ class DenoiseStatus:
         restart_required: bool = False,
         asleep: bool = False,
         speech_gate_first: bool = False,
+        speed_results: tuple[ModelSpeedResult, ...] = (),
     ) -> None:
         """Store the fields; the defaults describe a node that runs nothing."""
         try:
@@ -65,6 +68,7 @@ class DenoiseStatus:
             self.m_restart_required: bool = restart_required
             self.m_asleep: bool = asleep
             self.m_speech_gate_first: bool = speech_gate_first
+            self.m_speed_results: tuple[ModelSpeedResult, ...] = speed_results
         except Exception as exc:
             raise ValueError(f"Invalid DenoiseStatus: {exc}") from exc
         finally:
@@ -91,6 +95,9 @@ class DenoiseStatus:
                 DenoiseStatusKeys.RESTART_REQUIRED: self.m_restart_required,
                 DenoiseStatusKeys.ASLEEP: self.m_asleep,
                 DenoiseStatusKeys.SPEECH_GATE_FIRST: self.m_speech_gate_first,
+                DenoiseStatusKeys.SPEED_RESULTS: [
+                    result.m_to_dict() for result in self.m_speed_results
+                ],
             }
         except Exception:
             return {}

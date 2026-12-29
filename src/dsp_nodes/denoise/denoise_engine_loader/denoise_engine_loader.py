@@ -4,7 +4,7 @@ import threading
 from collections.abc import Callable
 
 from src.common import WorkerThread
-from src.dsp_core import DspLog, ServiceResult, StatusCode
+from src.dsp_core import DspLog, ModelSpeedResult, ServiceResult, StatusCode
 from src.dsp_nodes.denoise.denoise_constants import DenoiseConstants
 from src.dsp_nodes.denoise.denoise_engine_choice import DenoiseEngineChoice
 from src.dsp_nodes.denoise.denoise_engine_qualifier import DenoiseEngineQualifier
@@ -36,6 +36,7 @@ class DenoiseEngineLoader:
             self.__m_lock: threading.Lock = threading.Lock()
             self.__m_choice: DenoiseEngineChoice | None = None
             self.__m_refused: list[DenoiseEngineChoice] = []  # did not start or was too slow
+            self.__m_speed_results: tuple[ModelSpeedResult, ...] = ()
             self.__m_is_timed: bool = True
             self.__m_request: tuple[str, str] = ("", "")
             self.__m_state: DenoiseLoadState = DenoiseLoadState.WAITING
@@ -131,6 +132,7 @@ class DenoiseEngineLoader:
         self, model: str, device: str, host_rate: int, budget: DenoiseSpeedBudget
     ) -> ServiceResult[bool]:
         """Body of m_load: take the first choice that starts and is fast enough."""
+        speeds: list[ModelSpeedResult] = []
         try:
             planned = self.__m_planner.m_plan(model, device)
             choices = planned.m_get_data() or ()
@@ -147,6 +149,9 @@ class DenoiseEngineLoader:
                 started = self.__m_qualifier.m_start(
                     choice, budget if self.__m_is_timed else None
                 )
+                speed = self.__m_qualifier.m_get_last_speed()
+                if speed is not None:
+                    speeds.append(speed)
                 engine = started.m_get_data()
                 if started.m_is_err() or engine is None:
                     self.__m_refused.append(choice)
@@ -176,7 +181,8 @@ class DenoiseEngineLoader:
         except Exception as exc:
             return ServiceResult.s_Err(str(exc), StatusCode.ERROR, False)
         finally:
-            pass
+            if speeds:
+                self.__m_speed_results = tuple(speeds)
 
     def m_arm(self) -> bool:
         """Before audio runs: start the thread that waits for m_request."""
@@ -397,6 +403,18 @@ class DenoiseEngineLoader:
             return self.__m_choice
         except Exception:
             return None
+        finally:
+            pass
+
+    def m_get_speed_results(self) -> tuple[ModelSpeedResult, ...]:
+        """Return what the last timed load measured, refused models included.
+
+        Every timed load puts a new tuple here, so a reader can tell new results from old ones.
+        """
+        try:
+            return self.__m_speed_results
+        except Exception:
+            return ()
         finally:
             pass
 

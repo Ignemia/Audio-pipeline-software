@@ -173,6 +173,33 @@ class TestDenoiseSpeedCheck:
         finally:
             pass
 
+    def test_the_measured_times_are_kept_also_of_refused_models(self) -> None:
+        """The hardware rating reads them from the status; a failed model has no time."""
+        try:
+            factory = Factory(FakeDenoiseEngine())
+            choices = tuple(
+                DenoiseEngineChoice(engine, Factory.PROCESSOR)
+                for engine in (
+                    DenoiseEngineId.FASTENHANCER_S,
+                    DenoiseEngineId.DPDFNET_8,
+                    DenoiseEngineId.DPDFNET_2,
+                )
+            )
+            times = iter((float("inf"), 11.0, 4.0))
+            with pytest.MonkeyPatch.context() as patch:
+                patch.setattr(factory, "m_plan", lambda *_: ServiceResult.s_Ok(choices))
+                patch.setattr(DenoiseSpeedCheck, "m_measure", lambda *_: next(times))
+                node = DenoiseHarness.s_Make(factory)
+            assert node.m_get_denoise_status().m_to_dict()["speed_results"] == [
+                {"model": "fastenhancer_s", "device": "cpu", "p95_ms": None},
+                {"model": "dpdfnet8", "device": "cpu", "p95_ms": 11.0},
+                {"model": "dpdfnet2", "device": "cpu", "p95_ms": 4.0},
+            ]
+        except Exception:
+            raise
+        finally:
+            pass
+
     def test_paced_check_takes_as_long_as_the_audio(self) -> None:
         """Pauses between blocks let power saving show up in the times."""
         try:

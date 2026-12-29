@@ -87,6 +87,7 @@ class DenoiseStatusReporter:
                 gpu_priority=self.__m_priority.m_is_on(),
                 gpu_priority_message=self.__m_priority.m_get_message(),
                 restart_problem=self.__m_restart_problem,
+                speed_results=loader.m_get_speed_results(),
             )
         except Exception as exc:
             raise RuntimeError(f"Denoise status failed: {exc}") from exc

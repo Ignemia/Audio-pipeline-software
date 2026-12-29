@@ -21,6 +21,7 @@ class DenoiseStatusKeys:
     RESTART_REQUIRED: str = "restart_required"
     ASLEEP: str = "asleep"
     SPEECH_GATE_FIRST: str = "speech_gate_first"
-    # One speed result.
+    # What the speed checks measured: a list of these.
+    SPEED_RESULTS: str = "speed_results"
     MODEL: str = "model"
     P95_MS: str = "p95_ms"
