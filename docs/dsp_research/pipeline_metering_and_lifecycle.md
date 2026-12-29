@@ -1,26 +1,25 @@
 # DSP & System Research Dossier: Per-Node dBFS Metering, Shadow Pool Lifecycle & Schema V3 Topology Isomorphism
 
 > **Target Simply Voice Subsystems**: `LevelMeter` (`src/dsp_math/level_meter/level_meter.py`), `MeterBallisticsCalculator` (`src/visualizer/meter_ballistics_calculator/meter_ballistics_calculator.py`), `AudioNode` (`src/dsp_core/audio_node/audio_node.py`), `AudioPipelineService` (`src/dsp_graph/audio_pipeline_service/audio_pipeline_service.py`), and `SettingsSchemaMigrator` (`src/config/settings_schema_migrator/settings_schema_migrator.py`) — Milestone M11.2 (Step 4)  
-> **Status**: Complete · Imperative Reference for Implementation, Standards & Architectural Compliance
+> **Status**: Complete · Imperative Reference for Implementation & Architectural Compliance
 
 ---
 
-## 1. Verified Standards & Architectural Authorities
+## 1. Standards & Architectural Authorities
 
 | # | Authority / Standard | Scope & Title | Verified Canonical URL |
 | :- | :--- | :--- | :--- |
-| **[PML-1]** | Audio Engineering Society | **AES17-2020**: *AES Standard Method for Digital Audio Engineering — Measurement of Digital Audio Equipment* (Full-Scale sine & dBFS digital peak/RMS definitions) | [aes.org/publications/standards](https://www.aes.org/publications/standards/) (home page only; no direct link recorded) |
-| **[PML-2]** | International Telecommunication Union | **ITU-R BS.1770-5**: *Algorithms to Measure Audio Programme Loudness and True-Peak Audio Level* (dBFS digital headroom & silence floor conventions) | [itu.int/rec/R-REC-BS.1770](https://www.itu.int/rec/R-REC-BS.1770) |
-| **[PML-3]** | International Electrotechnical Commission | **IEC 61606**: *Audio and Audiovisual Equipment — Digital Audio Parts — Basic Measurement Methods of Audio Characteristics* | [webstore.iec.ch](https://webstore.iec.ch/) (home page only; no direct link recorded) |
+| **[PML-2]** | International Telecommunication Union | **ITU-R BS.1770-5**: *Algorithms to Measure Audio Programme Loudness and True-Peak Audio Level* (loudness and true peak; the meter here measures neither) | [itu.int/rec/R-REC-BS.1770](https://www.itu.int/rec/R-REC-BS.1770) |
 | **[PML-4]** | Simply Voice Architecture Specification | **DSP Library Dependency Hierarchy & Single-Home Formula Rule** (`dsp_core` zero dependencies; formulas reside strictly in `dsp_math`; [`ARCHITECTURE.md`](../../ARCHITECTURE.md) §10) | Local Contract (`tests/architecture/`) |
 
 ---
 
 ## 2. Mathematical, Algorithmic & Architectural Foundations
 
-### 2.1 AES17 / IEC 61606 Per-Node Digital Full-Scale (`dBFS`) Metering — **[PML-1, PML-2, PML-3]**
-- **Instantaneous Block Peak & RMS in dBFS**: Per AES17 **[PML-1]** and ITU-R BS.1770 **[PML-2]**, relative to `1.0` floating-point full scale (`0.0 dBFS` = normalized full-scale magnitude) clamped at `DspBaseConstants.SILENCE_DBFS = -120.0 dBFS`:
+### 2.1 Per-Node Digital Full-Scale (`dBFS`) Metering — **[PML-4]**
+- **Instantaneous Block Peak & RMS in dBFS**: these are **the project's own definitions**, taken from no standard. Relative to `1.0` floating-point full scale (`0.0 dBFS` = sample magnitude 1) and clamped at `DspBaseConstants.SILENCE_DBFS = -120.0 dBFS`:
   $$L_{\text{peak, dBFS}}(y) = \max\!\left(-120.0, \; 20 \log_{10} \max_i |y[i]|\right), \qquad L_{\text{RMS, dBFS}}(y) = \max\!\left(-120.0, \; 20 \log_{10} \sqrt{\frac{1}{N}\sum_{i=0}^{N-1} y[i]^2}\right)$$
+  A full-scale sine therefore reads `0 dBFS` peak and `-3.01 dBFS` RMS. The live spectrum uses another reference and shows `0 dB` for the same sine ([`realtime_spectrum.md`](./realtime_spectrum.md) section 2), so the two differ by 3 dB.
 - **Zero-Allocation Single-Home Rule (`LevelMeter` + Dependency Inversion `[PML-4]`)**:
   - `tests/architecture/test_dependencies.py::test_all_edges_allowed` enforces the library layer order, so `src/dsp_core` cannot import `src/dsp_math`, while `AGENTS.md` forbids duplicating `math.log10` or RMS math outside `src/dsp_math`.
   - `LevelMeter.s_PeakDbfs(samples) -> float` sits next to `LevelMeter.s_RmsDbfs()` in `src/dsp_math/level_meter/level_meter.py`, and `ChainExecutor.s_Run()` (`src/dsp_graph/chain_executor/chain_executor.py`, above both `dsp_core` and `dsp_math`) calls `node.m_get_telemetry().m_update_levels(...)`. This keeps `src/dsp_core/audio_node/audio_node.py` dependency-free, avoids formula duplication in `dsp_core`, and populates `peak_dbfs` / `rms_dbfs` for **every** master and audition shadow node automatically!
@@ -53,7 +52,7 @@
 
 | Item / Module | Value / Contract | Standard / Rationale |
 | :--- | :---: | :--- |
-| `LevelMeter.s_PeakDbfs()` floor | `DspBaseConstants.SILENCE_DBFS` (`-120.0 dBFS`) | Full-scale digital clamp + empty-array guard **[PML-1, PML-2]** |
+| `LevelMeter.s_PeakDbfs()` floor | `DspBaseConstants.SILENCE_DBFS` (`-120.0 dBFS`) | Project definition: clamp at the silence floor + empty-array guard |
 | `ChainExecutor.s_Run()` | Updates `node.m_get_telemetry().m_update_levels(...)` | Keeps `src/dsp_core` below `src/dsp_math` per `test_all_edges_allowed` **[PML-4]** |
 | `AudioPipelineService.m_reset_all_nodes()` | Calls `m_reset_all()` of the shadow pool | Resolves `KD-003` stale shadow clone memory across resets |
 | `Config_Matches_Topology()` | Cardinality + `frozenset` equality on nodes & edges | Upgrades permuted legacy V1/V2 graphs to V3 while protecting custom topologies |
