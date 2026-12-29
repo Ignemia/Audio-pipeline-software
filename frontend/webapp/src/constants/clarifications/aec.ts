@@ -4,28 +4,32 @@ import type { ParamClarification } from '../clarifications.ts';
 export const AEC_CLARIFICATIONS = {
   aec_loop: {
     title: 'Cancel Speakers Feedback Loop',
-    desc: 'Uses Windows WASAPI speaker loopback audio as a real-time far-end reference to subtract speaker playback before it loops back through your mic.',
-    higher: 'ON: Adapts a PBFDAF linear echo model + residual post-filter against the active playback speakers.',
-    lower: 'OFF: Disables speaker loopback subtraction (useful if wearing closed headphones and only using Room Dereverb).',
+    desc: 'Listens to what your speakers play and takes it out of your microphone, so others do not hear it a second time.',
+    higherTag: 'On',
+    higher: 'The sound of your speakers is removed from your microphone.',
+    lowerTag: 'Off',
+    lower: 'Nothing is removed (fine with closed headphones; Room Dereverb still works).',
     suggestions: 'Enable whenever using desk speakers, soundbars, or open-back headphones.'
   },
   aec_ref_device: {
     title: 'Speaker Loopback Reference Endpoint',
-    desc: 'Selects which Windows audio playback endpoint feeds the AEC reference path (zero-latency WASAPI loopback).',
-    higher: 'Choose your exact active speaker output if multiple audio devices exist.',
-    lower: 'Default follows your current Windows Default Playback Speakers.',
+    desc: 'Which speakers the canceller listens to: the ones you hear sound from.',
+    higherTag: 'A chosen speaker',
+    higher: 'Pick the speaker you really use when you have several.',
+    lowerTag: 'Default',
+    lower: 'Follows the default playback speakers of Windows.',
     suggestions: 'Recommended: Windows Default Playback Speakers (Auto)'
   },
   aec_strength: {
     title: 'AEC Cancellation Strength',
-    desc: 'Controls overall aggressiveness of both the adaptive PBFDAF filter step rate and residual spectral echo suppression.',
-    higher: 'Maximum speaker suppression (80–100%), cutting stubborn room speaker tail at slightly higher residual gating risk.',
-    lower: 'Gentle cancellation (30–60%) preserving full natural ambient bloom during double-talk.',
+    desc: 'How hard the sound of your speakers is removed from your microphone.',
+    higher: 'Removes the most (80–100%), but your own voice may be cut a little more.',
+    lower: 'Gentler (30–60%): your voice stays fuller while the speakers play.',
     suggestions: 'Desk speakers: 75% (Default) | Loud far speakers: 85–95%'
   },
   aec_dereverb: {
     title: 'Room Echo / Dereverb',
-    desc: 'Suppresses late room reflections ("boxy hall echo") caused by hard walls in untreated rooms, sharing the 512-pt STFT pass.',
+    desc: 'Turns down the room echo (“boxy hall sound”) that hard walls add to your voice.',
     higher: 'Stronger dereverb (55–80%) makes untreated rooms sound closer and drier.',
     lower: 'Subtle (25–45%) reduces hollow tails without thinning vocal warmth.',
     suggestions: 'Untreated room / distant mic: On at 45–65%'
@@ -40,8 +44,10 @@ export const AEC_CLARIFICATIONS = {
   aec_delay: {
     title: 'Bulk Acoustic & USB Buffering Delay',
     desc: 'Aligns Windows loopback audio against mic arrival timing before the adaptive filter.',
-    higher: 'Manual Delay lets you lock a measured ms offset.',
-    lower: 'Auto (GCC-PHAT) continuously locks onto speaker-to-mic propagation delay (0–250 ms).',
+    higherTag: 'Manual',
+    higher: 'You set a delay you measured yourself.',
+    lowerTag: 'Auto',
+    lower: 'The delay from your speakers to your microphone is found and followed for you (0–250 ms).',
     suggestions: 'Recommended: Auto (GCC-PHAT)'
   },
   aec_step: {

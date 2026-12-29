@@ -19,8 +19,10 @@ export const LIMITER_CLARIFICATIONS = {
   lim_reaction: {
     title: 'Scream Clamp Reaction Speed',
     desc: 'How quickly the brickwall limiter releases attenuation after clamping an extreme screaming spike.',
-    higher: 'Smooth voice decay (75 ms); broadcast standard, avoids abrupt volume dips.',
-    lower: 'Fast instantaneous recovery (35 ms); ideal for high-intensity gaming with rapid shout bursts.',
+    higherTag: 'Smooth',
+    higher: 'The voice comes back gently (75 ms); broadcast standard, avoids abrupt volume dips.',
+    lowerTag: 'Fast',
+    lower: 'Volume is back almost at once (35 ms); ideal for gaming with rapid shout bursts.',
     suggestions: 'Gaming / Screaming: Fast | Podcast / Dialogue: Smooth'
   },
   lim_lookahead: {
@@ -40,15 +42,19 @@ export const LIMITER_CLARIFICATIONS = {
   lim_true_peak: {
     title: 'True-Peak (4× Inter-Sample) Guard',
     desc: 'Measures the reconstructed analogue waveform via 4× oversampling instead of only the stored samples.',
-    higher: 'On: catches inter-sample peaks so lossy encoders (Opus/AAC) and DACs never overload.',
-    lower: 'Off: sample-peak only; slightly less attenuation but inter-sample overshoot can clip downstream.',
+    higherTag: 'On',
+    higher: 'Catches peaks between samples so lossy encoders (Opus/AAC) and DACs never overload.',
+    lowerTag: 'Off',
+    lower: 'Only the samples are checked; a little less attenuation, but peaks between them can clip downstream.',
     suggestions: 'Always leave On for streaming/Discord (Default: True-Peak On)'
   },
   lim_auto_release: {
     title: 'Adaptive (Program-Dependent) Release',
     desc: 'Charge-form release that slows down on sustained loud passages and speeds up on isolated peaks.',
-    higher: 'On: prevents both low-frequency distortion on long yells and slow recovery after single claps.',
-    lower: 'Off: uses the manual release slider value verbatim for a fixed, predictable recovery curve.',
+    higherTag: 'On',
+    higher: 'Prevents distortion on long yells and slow recovery after single claps.',
+    lowerTag: 'Off',
+    lower: 'The release slider is used as it is, for a fixed, predictable recovery.',
     suggestions: 'Leave On for live vocals (Default); turn Off only to replicate a fixed hardware limiter'
   }
 } satisfies Record<string, ParamClarification>;

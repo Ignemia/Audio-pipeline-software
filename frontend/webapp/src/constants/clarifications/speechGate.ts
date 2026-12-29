@@ -12,9 +12,11 @@ export const SPEECH_GATE_CLARIFICATIONS = {
   sgate_singing: {
     title: 'Singing Opens Gate',
     desc: 'Whether singing counts as speaking. Off by default: only speech opens the gate.',
-    higher: 'On: humming and singing also open the gate (needs a detector with a singing head; Silero tends to treat singing as speech anyway).',
-    lower: 'Off: the gate is tuned for spoken words only.',
-    suggestions: 'Off for gaming / calls (Default) | On for karaoke or music streams'
+    higherTag: 'Speech + Singing',
+    higher: 'Humming and singing also open the gate (needs a detector with a singing head; Silero tends to treat singing as speech anyway).',
+    lowerTag: 'Speech Only',
+    lower: 'The gate is tuned for spoken words only.',
+    suggestions: 'Speech Only for gaming / calls (Default) | Speech + Singing for karaoke or music streams'
   },
   sgate_lookahead: {
     title: 'Lookahead (Pre-Roll)',
@@ -54,16 +56,20 @@ export const SPEECH_GATE_CLARIFICATIONS = {
   sgate_fail_policy: {
     title: 'Fail Policy',
     desc: 'What the gate does while the detector is warming up, missing its model, stalled or faulted.',
-    higher: 'Fail Open: your voice always passes (gate behaves as bypass) — safest for calls.',
-    lower: 'Fail Closed: audio stays muted until the detector works — safest for privacy.',
+    higherTag: 'Fail Open',
+    higher: 'Your voice always passes (the gate acts as if off) — safest for calls.',
+    lowerTag: 'Fail Closed',
+    lower: 'Audio stays muted until the detector works — safest for privacy.',
     suggestions: 'Fail Open (Default)'
   },
   sgate_backend: {
     title: 'Detector Backend',
     desc: 'Silero VAD (ONNX neural network) or the built-in spectral heuristic. If the Silero model is not installed the node falls back to the heuristic.',
-    higher: 'Silero: far better speech vs. noise separation; needs onnxruntime and the downloaded model.',
-    lower: 'Heuristic: no dependencies, but keyboard clicks and tonal noise can trigger it.',
-    suggestions: 'Silero (Default) | install: py tools/model_fetcher/__init__.py'
+    higherTag: 'Silero',
+    higher: 'Far better speech vs. noise separation; needs onnxruntime and the downloaded model.',
+    lowerTag: 'Heuristic',
+    lower: 'No dependencies, but keyboard clicks and tonal noise can trigger it.',
+    suggestions: 'Silero (Default) | get its model with the “Download Silero Model” button'
   },
   sgate_output: {
     title: 'Gate Output',

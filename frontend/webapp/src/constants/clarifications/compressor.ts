@@ -68,8 +68,10 @@ export const COMPRESSOR_CLARIFICATIONS = {
   comp_detect_mode: {
     title: 'Sidechain Level Detector Mode',
     desc: 'Chooses how the compressor measures incoming loudness before deciding how much to turn down.',
-    higher: 'Peak detection reacts to the single loudest sample; clamps fast transients and plosives hard.',
-    lower: 'RMS averaging follows the perceived loudness of a whole syllable; smoother, more natural vocal leveling.',
+    higherTag: 'Peak',
+    higher: 'Reacts to the single loudest sample; clamps fast peaks and plosives hard.',
+    lowerTag: 'RMS',
+    lower: 'Follows how loud a whole syllable sounds; smoother, more natural leveling.',
     suggestions: 'Vocal streaming / podcasting: RMS (Default) | Percussive or plosive-heavy sources: Peak'
   },
   comp_rms_window: {
@@ -89,8 +91,10 @@ export const COMPRESSOR_CLARIFICATIONS = {
   comp_auto_release: {
     title: 'Adaptive (Program-Dependent) Release',
     desc: 'Dual-stage charge-form release that shortens on fast peaks and lengthens on sustained loud speech.',
-    higher: 'On: recovery adapts to program material, reducing both distortion and audible pumping.',
-    lower: 'Off: the manual release slider value is used verbatim for a fixed, predictable recovery.',
+    higherTag: 'On',
+    higher: 'Recovery adapts to what you say, with less distortion and audible pumping.',
+    lowerTag: 'Off',
+    lower: 'The release slider is used as it is, for a fixed, predictable recovery.',
     suggestions: 'Leave On for live vocals (Default); turn Off only when replicating a fixed hardware behaviour'
   },
   comp_lookahead: {

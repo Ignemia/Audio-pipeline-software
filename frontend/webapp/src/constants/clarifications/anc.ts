@@ -5,8 +5,10 @@ export const ANC_CLARIFICATIONS = {
   anc_input_dev: {
     title: 'ANC Reference Microphone',
     desc: 'Selects the auxiliary hardware microphone directed away from the speaker to sample ambient room noise.',
-    higher: 'Pointing away from mouth prevents your voice from being cancelled by the subtraction engine.',
-    lower: 'Must be on low-jitter audio drivers to prevent timing drift.',
+    higherTag: 'Aim',
+    higher: 'Point it away from your mouth, so your voice is not cancelled.',
+    lowerTag: 'Driver',
+    lower: 'Use a device with steady timing, or the two microphones drift apart.',
     suggestions: 'Rear-facing mic capsule, webcam mic pointing into room, or desk room sensor.'
   },
   anc_input_trim: {
@@ -20,7 +22,7 @@ export const ANC_CLARIFICATIONS = {
     title: 'Physical Distance Delay Compensation',
     desc: 'Compensates for the sound wave arrival time difference between the mouth mic and ambient noise mic.',
     higher: 'Sound travels at ~343 m/s (~1 ms per 34 cm). Match the physical distance between your two microphones.',
-    lower: 'Accurate time alignment is mandatory for constructive destructive interference.',
+    lower: 'The two microphones must line up in time, or the noise is not cancelled.',
     suggestions: 'Headset rear capsule: 0.5–1.0 ms | Desk mic to room mic: 2.0–5.0 ms'
   },
   anc_filter_strength: {
