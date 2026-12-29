@@ -1,14 +1,6 @@
 """Geometry, parameter values, and tolerances for integration tests."""
 
-from src.dsp_core import NodeIds
-from src.dsp_nodes.aec import AecParamKeys, EchoCancellationNode
-from src.dsp_nodes.compressor import CompressorNode, CompressorParamKeys
-from src.dsp_nodes.gate import GateParamKeys, NoiseGateNode
-from src.dsp_nodes.highpass import HighPassFilterNode, HpfParamKeys
-from src.dsp_nodes.io_common import IoNodeParamKeys
-from src.dsp_nodes.limiter import LimiterParamKeys, PeakLimiterNode
-from src.dsp_nodes.mic_input import MicInputNode
-from src.dsp_nodes.virtual_output import VirtualOutputNode
+from src.dsp_nodes.default_node_catalog import DefaultNodeCatalog
 from tests.support import SampleAudioConstants
 
 
@@ -36,12 +28,11 @@ class IntegrationConstants:
     COMP_TARGET_VOL_DB: float = -3.0
     LIMITER_CEILING_DB: float = -2.0
     LIMITER_RELEASE_MS: float = 60.0
-    NODE_FLAGS: tuple = (
-        (NodeIds.INPUT, MicInputNode, IoNodeParamKeys),
-        (NodeIds.AEC, EchoCancellationNode, AecParamKeys),
-        (NodeIds.GATE, NoiseGateNode, GateParamKeys),
-        (NodeIds.HPF, HighPassFilterNode, HpfParamKeys),
-        (NodeIds.COMP, CompressorNode, CompressorParamKeys),
-        (NodeIds.LIMITER, PeakLimiterNode, LimiterParamKeys),
-        (NodeIds.OUTPUT, VirtualOutputNode, IoNodeParamKeys),
+    # (node id, class, parameter keys) of every node of the default chain, in its order there.
+    NODE_FLAGS: tuple[tuple[str, type, type], ...] = tuple(
+        (entry.m_meta.m_node_id, entry.m_node_class, entry.m_meta.m_param_keys or object)
+        for entry in sorted(
+            (one for one in DefaultNodeCatalog.s_Entries() if not one.m_meta.m_optional),
+            key=lambda one: one.m_meta.m_default_order or 0,
+        )
     )

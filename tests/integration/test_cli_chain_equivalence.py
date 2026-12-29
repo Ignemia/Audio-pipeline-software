@@ -9,15 +9,13 @@ import pytest
 from scipy.io import wavfile
 
 from src.dsp_cli import CliExitCode, NodeCliRunner
-from src.dsp_core import NodeIds
-from src.dsp_nodes.aec import EchoCancellationNode
-from src.dsp_nodes.compressor import CompressorNode, CompressorParamKeys
-from src.dsp_nodes.gate import GateParamKeys, NoiseGateNode
-from src.dsp_nodes.highpass import HighPassFilterNode, HpfParamKeys
+from src.dsp_core import IFixedModelNode, NodeIds
+from src.dsp_nodes.compressor import CompressorParamKeys
+from src.dsp_nodes.eq import EqParamKeys
+from src.dsp_nodes.gate import GateParamKeys
+from src.dsp_nodes.highpass import HpfParamKeys
 from src.dsp_nodes.io_common import IoNodeParamKeys
-from src.dsp_nodes.limiter import LimiterParamKeys, PeakLimiterNode
-from src.dsp_nodes.mic_input import MicInputNode
-from src.dsp_nodes.virtual_output import VirtualOutputNode
+from src.dsp_nodes.limiter import LimiterParamKeys
 from tests.integration.integration_constants import IntegrationConstants
 from tests.integration.scenario import Scenario
 from tests.integration.utils import Integration_Run_Node
@@ -43,6 +41,7 @@ class TestCliChainEquivalence:
                     HpfParamKeys.CUTOFF: IntegrationConstants.HPF_CUTOFF_HZ,
                     HpfParamKeys.SLOPE: IntegrationConstants.HPF_SLOPE,
                 },
+                NodeIds.EQ: {EqParamKeys.GAINS: list(IntegrationConstants.EQ_GAINS)},
                 NodeIds.COMP: {
                     CompressorParamKeys.WHISPER_BOOST: IntegrationConstants.COMP_WHISPER_BOOST_DB,
                     CompressorParamKeys.YELL_TAME: IntegrationConstants.COMP_YELL_TAME_PCT,
@@ -61,11 +60,13 @@ class TestCliChainEquivalence:
 
     @staticmethod
     def c_Configured(node_class: type, params: dict[str, object]) -> Any:
-        """Build one node and apply its settings in the same order the CLI applies them."""
+        """Build one node and apply its settings in the order the CLI applies them."""
         try:
             node = node_class(sample_rate=IntegrationConstants.RATE)
             for key, value in params.items():
                 assert node.m_set_parameter(key, value).m_is_ok(), key
+            if isinstance(node, IFixedModelNode):
+                assert node.m_load_engine().m_is_ok()  # as the CLI does before it renders
             return node
         except Exception:
             raise
@@ -78,27 +79,13 @@ class TestCliChainEquivalence:
             mic = Scenario.s_Mic()
             ref = Scenario.s_Reference()[: mic.shape[0]]
             params = self.c_ChainParams()
-            expected = Integration_Run_Node(
-                self.c_Configured(MicInputNode, params[NodeIds.INPUT]), mic
-            )
-            expected = Integration_Run_Node(
-                EchoCancellationNode(sample_rate=IntegrationConstants.RATE), expected, ref
-            )
-            expected = Integration_Run_Node(
-                self.c_Configured(NoiseGateNode, params[NodeIds.GATE]), expected
-            )
-            expected = Integration_Run_Node(
-                self.c_Configured(HighPassFilterNode, params[NodeIds.HPF]), expected
-            )
-            expected = Integration_Run_Node(
-                self.c_Configured(CompressorNode, params[NodeIds.COMP]), expected
-            )
-            expected = Integration_Run_Node(
-                self.c_Configured(PeakLimiterNode, params[NodeIds.LIMITER]), expected
-            )
-            expected = Integration_Run_Node(
-                self.c_Configured(VirtualOutputNode, params[NodeIds.OUTPUT]), expected
-            )
+            expected = mic
+            for node_id, node_class, _ in IntegrationConstants.NODE_FLAGS:
+                expected = Integration_Run_Node(
+                    self.c_Configured(node_class, params.get(node_id, {})),
+                    expected,
+                    ref if node_id == NodeIds.AEC else None,
+                )
             ref_wav = SampleAudio.s_WriteWav(tmp_path / "ref.wav", ref)
             current = SampleAudio.s_WriteWav(tmp_path / "stage0.wav", mic)
             for step, (node_id, node_class, keys) in enumerate(

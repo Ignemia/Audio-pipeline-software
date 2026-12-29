@@ -1,13 +1,12 @@
 """Integration test verifying default app settings are accepted by every node CLI."""
 
-import json
 from pathlib import Path
 
 import numpy as np
 import pytest
 from scipy.io import wavfile
 
-from src.config import DefaultSettingsFactory
+from src.config import DefaultSettingsFactory, LocalJsonSettingsRepository
 from src.dsp_cli import CliExitCode, NodeCliRunner
 from src.dsp_core import NodeIds
 from tests.integration.integration_constants import IntegrationConstants
@@ -22,16 +21,12 @@ class TestAppSettingsAcceptedByCli:
     def test_default_app_settings_run_every_node(self, tmp_path: Path) -> None:
         """Verify default serialized node settings execute cleanly in NodeCliRunner."""
         try:
-            nodes = DefaultSettingsFactory.s_CreateDefaultNodes()
-            app = tmp_path / "settings.json"
-            app.write_text(
-                json.dumps(
-                    {
-                        "schema_version": 3,
-                        "nodes": {nid: model.m_to_dict() for nid, model in nodes.items()},
-                    }
-                )
-            )
+            repository = LocalJsonSettingsRepository(config_dir=tmp_path / "config")
+            document = DefaultSettingsFactory.s_CreateDefaultDocument()
+            assert repository.m_save(document).m_is_ok()
+            app = repository.m_get_settings_path()
+            node_ids = [node_id for node_id, _, _ in IntegrationConstants.NODE_FLAGS]
+            assert node_ids == DefaultSettingsFactory.s_CreateDefaultActiveNodes()
             wav = SampleAudio.s_WriteWav(
                 tmp_path / "in.wav", SampleAudio.s_Seconds(0.5, IntegrationConstants.OFFSET_S)
             )
