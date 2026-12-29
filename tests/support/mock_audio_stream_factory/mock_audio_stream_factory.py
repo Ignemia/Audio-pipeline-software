@@ -16,6 +16,8 @@ class MockAudioStreamFactory(IAudioStreamFactory):
         """Initialize failure index set and stream tracking counters."""
         try:
             self.m_fail_device_indices: set[int] = set()
+            self.m_refuse_start_indices: set[int | None] = set()
+            self.m_input_streams: list[MockManagedStream] = []
             self.m_last_stream: MockManagedStream | None = None
             self.m_open_count: int = 0
             self.m_output_opens: list[tuple[int, int, int, int]] = []
@@ -41,6 +43,8 @@ class MockAudioStreamFactory(IAudioStreamFactory):
                     f"Simulated mic open error for index {device_index}", StatusCode.ERROR
                 )
             stream = MockManagedStream(callback)
+            stream.m_is_start_refused = device_index in self.m_refuse_start_indices
+            self.m_input_streams.append(stream)
             self.m_last_stream = stream
             return ServiceResult.s_Ok(stream, "Mock stream opened")
         except Exception:
