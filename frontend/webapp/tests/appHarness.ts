@@ -106,11 +106,16 @@ function checkRequest(key: string, body: Record<string, unknown> | null): ApiSam
   return sample;
 }
 
-/** The sample answer to a change; the block size is the one that was sent, as the server answers it. */
+/** The sample answer to a change; a block size and a chosen selection come back as they were sent. */
 function sampleAnswer(key: string, sample: ApiSample | undefined, body: Record<string, unknown> | null): Record<string, unknown> {
   if (key.startsWith('GET ') || !sample) return {};
   const data = structuredClone(sample.data);
   if (key === 'PUT /api/global' && body?.buffer) data.engine_config = { buffer_size: Number(body.buffer) };
+  if (key === 'POST /api/audition') {
+    const ids = (body?.selected_node_ids ?? []) as string[];
+    const single = ['input', 'output'].includes(ids[0]) ? ids[0] : 'solo';
+    Object.assign(data, { mode: body?.mode ?? single, selected_node_ids: ids });
+  }
   return data;
 }
 

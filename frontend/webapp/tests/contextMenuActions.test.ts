@@ -1,10 +1,14 @@
 // What the entries of the right-click menu do to a node.
 import assert from 'node:assert/strict';
 import { afterEach, beforeEach, test } from 'node:test';
-import { resetPage, settle, writes } from './appHarness.ts';
+import { resetPage, sentTo, settle, writes } from './appHarness.ts';
 
-const { activeNodes, bridge, graphEdges, nodeStates } = await import('../src/workstation/wsState.ts');
+const { activeNodes, bridge, graphEdges, nodePositions, nodeStates, popup, ui } = await import('../src/workstation/wsState.ts');
 const { contextMenu, openContextMenu, runMenuAction } = await import('../src/workstation/contextMenu.ts');
+const { cancelNodePopup } = await import('../src/workstation/wsPopup.ts');
+const { getAppliedMonitorNodeIds, resetAuditionToMaster } = await import('../src/workstation/wsAudition.ts');
+const { createDefaultGraphEdges, createDefaultNodePositions, DEFAULT_CHAIN } = await import('../src/constants/pipelineDefaults.ts');
+type MenuAction = Parameters<typeof runMenuAction>[0];
 
 const originalEnvironment = bridge.environment;
 afterEach(() => {
@@ -20,8 +24,9 @@ beforeEach(async () => {
   graphEdges.value = [{ fromNode: 'input', toNode: 'gate' }, { fromNode: 'gate', toNode: 'output' }] as typeof graphEdges.value;
 });
 
-async function choose(action: 'power' | 'disconnect' | 'remove'): Promise<boolean> {
-  openContextMenu({ kind: 'node', id: 'gate' }, 0, 0);
+async function choose(action: MenuAction, target: Parameters<typeof openContextMenu>[0] = { kind: 'node', id: 'gate' }): Promise<boolean> {
+  openContextMenu(target, 0, 0);
+  assert.ok(contextMenu.items.some((item) => item.action === action), `${action} is offered`);
   runMenuAction(action);
   return settle();
 }
@@ -43,6 +48,46 @@ test('disconnect takes the wires away and keeps the node', async () => {
 test('remove takes the node off the graph', async () => {
   await choose('remove');
   assert.equal(activeNodes.has('gate'), false);
+});
+
+test('open settings opens the dialog of that node', async () => {
+  await choose('open');
+  assert.equal(popup.nodeType, 'gate');
+  cancelNodePopup();
+  await settle();
+});
+
+test('add to monitor and remove from monitor change what is heard', async () => {
+  resetAuditionToMaster();
+  await settle();
+  await choose('monitor');
+  assert.equal(getAppliedMonitorNodeIds().has('gate'), false);
+  await choose('monitor');
+  assert.equal(getAppliedMonitorNodeIds().has('gate'), true);
+});
+
+test('add node opens the list of nodes', async () => {
+  ui.dropupOpen = false;
+  await choose('add', { kind: 'canvas' });
+  assert.equal(ui.dropupOpen, true);
+  ui.dropupOpen = false;
+});
+
+test('arrange puts the cards back and saves their places', async () => {
+  nodePositions.gate = { x: 900, y: 700 };
+  await choose('arrange', { kind: 'canvas' });
+  assert.deepEqual({ ...nodePositions.gate }, createDefaultNodePositions().gate);
+  const [sent] = sentTo('PUT /api/layout');
+  assert.deepEqual((sent.node_positions as Record<string, unknown>)['node-gate'], createDefaultNodePositions().gate);
+});
+
+test('reset wires connects the nodes on the canvas in the usual order', async () => {
+  activeNodes.clear();
+  for (const id of DEFAULT_CHAIN) activeNodes.add(id);
+  await choose('resetWiring', { kind: 'canvas' });
+  const ends = (edges: typeof graphEdges.value): string[] => edges.map((edge) => `${edge.fromNode} ${edge.toNode}`);
+  assert.deepEqual(ends(graphEdges.value), ends(createDefaultGraphEdges()));
+  assert.equal(sentTo('POST /api/graph/edges').length, 1);
 });
 
 test('a locked node opens no menu', () => {
