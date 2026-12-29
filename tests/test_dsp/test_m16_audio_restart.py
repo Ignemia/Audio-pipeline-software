@@ -134,6 +134,30 @@ class TestAudioRestart:
         finally:
             node.m_stop_async_worker()
 
+    def test_a_preview_copy_that_does_not_stop_is_logged(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """Its thread and model stay, so the log has to say why; every copy is still asked."""
+        node = self.m_make()
+        refusal = ServiceResult.s_Err("still busy", data=False)
+        sink = RecordingDspLogSink()
+        try:
+            assert node.m_start_async_worker().m_is_ok()
+            preview = node.m_create_audition_clone()
+            DspLog.s_InstallSink(sink)
+            with monkeypatch.context() as patch:
+                patch.setattr(preview, "m_stop_async_worker", lambda: refusal)
+                assert node.m_stop_async_worker().m_is_ok()
+            messages = [entry[2] for entry in sink.m_entries]
+            assert "still busy" in messages
+            assert DenoiseConstants.MSG_PREVIEWS_NOT_STOPPED in messages
+            assert not node.m_create_audition_clone().m_is_async_worker_running()
+        except Exception:
+            raise
+        finally:
+            DspLog.s_InstallSink(None)
+            node.m_stop_async_worker()
+
     def test_audio_thread_starts_no_thread_and_builds_no_node(
         self, monkeypatch: pytest.MonkeyPatch
     ) -> None:

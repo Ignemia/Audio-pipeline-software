@@ -46,12 +46,20 @@ class DenoisePreviewCopies:
             pass
 
     def m_stop(self) -> bool:
-        """Audio stops: join the threads of every copy and unload its model."""
+        """Audio stops: join the threads of every copy and unload its model.
+
+        False when a thread did not end: that copy keeps its model.
+        """
         try:
+            is_stopped = True
             for copy in self.__m_copies:
-                if isinstance(copy, IAsyncWorkerNode):
-                    copy.m_stop_async_worker()
-            return True
+                if not isinstance(copy, IAsyncWorkerNode):
+                    continue
+                result = copy.m_stop_async_worker()
+                if result.m_is_err():
+                    DspLog.s_Warning(result.m_get_message(), DenoiseConstants.LOG_COMPONENT)
+                    is_stopped = False
+            return is_stopped
         except Exception:
             return False
         finally:

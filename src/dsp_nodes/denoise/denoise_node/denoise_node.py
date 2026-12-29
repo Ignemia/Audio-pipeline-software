@@ -274,7 +274,10 @@ class DenoiseNode(
         try:
             stopped = self.__m_switch.m_stop()
             self.__m_loader.m_disarm()
-            self.__m_previews.m_stop()
+            if not self.__m_previews.m_stop():
+                DspLog.s_Warning(
+                    DenoiseConstants.MSG_PREVIEWS_NOT_STOPPED, DenoiseConstants.LOG_COMPONENT
+                )
             if self.__m_switch.m_is_preview() and stopped.m_is_ok():
                 self.__m_switch.m_set_aside()
                 self.__m_rate_change.m_forget()
