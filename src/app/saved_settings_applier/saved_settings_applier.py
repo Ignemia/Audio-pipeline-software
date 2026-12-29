@@ -25,7 +25,12 @@ class SavedSettingsApplier:
             saved_doc = self.__m_state_store.m_get_document_snapshot()
             hyd_res = self.__m_hydrator.m_hydrate_runtime(saved_doc)
             cleaned_doc, removed = self.__m_hydrator.m_strip_invalid_params(saved_doc)
-            if removed:  # an unstripped bad value would make every later full save fail
+            is_rewired = False
+            if hyd_res.m_is_ok():
+                live_doc = self.__m_hydrator.m_take_live_wiring(cleaned_doc)
+                is_rewired = live_doc is not cleaned_doc  # the page must show what runs
+                cleaned_doc = live_doc
+            if removed or is_rewired:  # a bad value left in would make every later full save fail
                 self.__m_state_store.m_store_document(cleaned_doc)
             hyd_data = hyd_res.m_get_data()
             if isinstance(hyd_data, dict):

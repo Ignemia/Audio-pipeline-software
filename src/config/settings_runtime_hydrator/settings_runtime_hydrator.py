@@ -16,6 +16,7 @@ from src.config.settings_runtime_hydrator.utils import (
     Config_Split_Saved_Params,
     Config_Strip_Invalid_Node_Params,
     Config_Take_Live_Node_Params,
+    Config_Take_Live_Wiring,
 )
 from src.config.state_store_constants import StateStoreConstants
 from src.config.state_store_json_keys import StateStoreJsonKeys
@@ -162,6 +163,15 @@ class SettingsRuntimeHydrator:
         finally:
             pass
 
+    def m_take_live_wiring(self, document: UserSettingsDocument) -> UserSettingsDocument:
+        """Return the hydrated document with the wires that run in place of refused ones."""
+        try:
+            return Config_Take_Live_Wiring(self.__m_graph, document)
+        except Exception:
+            return document
+        finally:
+            pass
+
     def __m_apply_input_device_name(self, device_name: str) -> ServiceResult[bool]:
         """Store the resolved microphone name on the input node (runs on the DSP worker)."""
         try:
@@ -201,7 +211,7 @@ class SettingsRuntimeHydrator:
                 lambda: self.__m_graph.m_replace_edges(document.m_get_edges()),
                 timeout_s=StateStoreConstants.NODE_APPLY_TIMEOUT_S,
             )
-            if edge_res.m_is_err():
+            if edge_res.m_get_code() in (StatusCode.INVALID_PARAMETER, StatusCode.NOT_FOUND):
                 warnings.append(
                     f"{StateStoreConstants.MSG_SAVED_GRAPH_REJECTED_PREFIX} "
                     f"({edge_res.m_get_message()}); "
@@ -223,9 +233,13 @@ class SettingsRuntimeHydrator:
                     )
                 else:
                     fallback_edges = DefaultSettingsFactory.s_CreateDefaultEdges()
-                self.m_executor.m_execute(
+                edge_res = self.m_executor.m_execute(
                     lambda: self.__m_graph.m_replace_edges(fallback_edges),
                     timeout_s=StateStoreConstants.NODE_APPLY_TIMEOUT_S,
+                )
+            if edge_res.m_is_err():
+                warnings.append(
+                    f"{StateStoreConstants.MSG_WIRING_NOT_APPLIED}: {edge_res.m_get_message()}"
                 )
 
             doc_nodes = document.m_get_nodes()
@@ -234,7 +248,7 @@ class SettingsRuntimeHydrator:
                 lambda: self.m_apply_node_settings(doc_nodes, app_mode),
                 timeout_s=StateStoreConstants.NODE_APPLY_TIMEOUT_S,
             )
-            nodes_applied = nodes_res.m_is_ok()
+            nodes_applied = nodes_res.m_is_ok() and edge_res.m_is_ok()
             if nodes_res.m_is_err():
                 warnings.append(
                     f"{StateStoreConstants.MSG_NODE_PARAMS_NOT_APPLIED}: "

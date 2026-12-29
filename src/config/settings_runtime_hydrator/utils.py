@@ -160,6 +160,29 @@ def Config_Take_Live_Node_Params(
         pass
 
 
+def Config_Take_Live_Wiring(
+    graph: INodeGraphView, document: UserSettingsDocument
+) -> UserSettingsDocument:
+    """Return document with the wires of the graph, and every wired node on the canvas."""
+    try:
+        live_edges = graph.m_get_edges()
+        if set(live_edges) == set(document.m_get_edges()):
+            return document
+        wired = [
+            node_id
+            for edge in live_edges
+            for node_id in (edge.m_get_source_id(), edge.m_get_target_id())
+        ]
+        return document.m_with_updates(
+            edges=live_edges,
+            active_nodes=list(dict.fromkeys([*document.m_get_active_nodes(), *wired])),
+        )
+    except Exception as exc:
+        raise RuntimeError(f"Failed reading the live wiring: {exc}") from exc
+    finally:
+        pass
+
+
 def Config_Strip_Invalid_Node_Params(
     graph: INodeGraphView,
     document: UserSettingsDocument,

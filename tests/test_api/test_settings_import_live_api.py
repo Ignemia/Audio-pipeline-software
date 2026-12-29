@@ -7,8 +7,10 @@ from pathlib import Path
 import pytest
 
 from src.api import ApiRouteConstants
+from src.app.saved_settings_applier import SavedSettingsApplier
 from src.config import SettingsImportConstants, StateStoreConstants
 from src.dsp_core import NodeIds
+from src.dsp_graph import GraphEdge
 from tests.support.api_harness import ApiHarness
 from tests.support.failing_command_executor import FailingCommandExecutor
 from tests.support.scripted_command_executor import ScriptedCommandExecutor
@@ -57,6 +59,56 @@ class TestSettingsImportLiveApi:
             assert (h.m_graph.m_get_edges() == wires) is can_go_back
             reason = reply["data"]["report"]["entries"][-1]["reason"]
             assert (StateStoreConstants.MSG_NOT_PUT_BACK in reason) is not can_go_back
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_a_busy_audio_thread_is_no_reason_for_the_default_chain(self) -> None:
+        """A wiring that could not be handed over fails the import; the old one runs on."""
+        try:
+            h = self.m_harness
+            wires = [GraphEdge(NodeIds.INPUT, NodeIds.GATE), GraphEdge(NodeIds.GATE, "output")]
+            assert h.m_graph.m_replace_edges(wires).m_is_ok()
+            assert h.m_state_store.m_update_graph_topology(wires).m_is_ok()
+            busy = ScriptedCommandExecutor(h.m_hydrator.m_executor, {0})
+            h.m_hydrator.m_executor = busy
+
+            code, _reply = h.m_request_json(
+                "POST",
+                ApiRouteConstants.ROUTE_SETTINGS_IMPORT,
+                {
+                    "graph": {
+                        "active_nodes": ["input", "output"],
+                        "edges": [{"source_id": "input", "target_id": "output"}],
+                    }
+                },
+            )
+
+            assert code == HTTPStatus.INTERNAL_SERVER_ERROR
+            assert h.m_graph.m_get_edges() == wires
+            assert h.m_state_store.m_get_document_snapshot().m_get_edges() == wires
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_a_saved_wiring_that_cannot_run_is_replaced_in_the_settings_too(self) -> None:
+        """At the start the page shows the default chain that plays, not the refused one."""
+        try:
+            h = self.m_harness
+            loop = [GraphEdge(NodeIds.GATE, NodeIds.EQ), GraphEdge(NodeIds.EQ, NodeIds.GATE)]
+            document = h.m_state_store.m_get_document_snapshot()
+            looped = document.m_with_updates(edges=loop, active_nodes=["input", "output"])
+            assert h.m_state_store.m_store_document(looped).m_is_ok()
+
+            assert SavedSettingsApplier(h.m_state_store, h.m_hydrator).m_apply().m_is_ok()
+
+            shown = h.m_state_store.m_get_document_snapshot()
+            assert shown.m_get_edges() == h.m_graph.m_get_edges()
+            wired = {edge.m_get_source_id() for edge in shown.m_get_edges()}
+            assert wired <= set(shown.m_get_active_nodes())
+            assert h.m_graph.m_get_active_plan().m_has_complete_path()
         except Exception:
             raise
         finally:
