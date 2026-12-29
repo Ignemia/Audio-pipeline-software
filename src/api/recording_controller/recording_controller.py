@@ -182,7 +182,6 @@ class RecordingController(BaseApiController):
                 {
                     ApiResponseKeys.RECORDING_ID: rec_id,
                     ApiResponseKeys.AUDITION: audition.m_to_dict(),
-                    ApiResponseKeys.MONITOR_MUTED_FOR_RECORDING: False,
                 },
                 res.m_get_message(),
             )

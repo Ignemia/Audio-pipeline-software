@@ -23,7 +23,6 @@ class ApiResponseKeys:
     PLAYBACK_PROBLEM: str = "playback_problem"
     DEVICE_ID: str = "device_id"
     MONITOR_STREAM_URL: str = "monitor_stream_url"
-    MONITOR_MUTED_FOR_RECORDING: str = "monitor_muted_for_recording"
     RECORDER_STATUS: str = "recorder_status"
     IS_RECORDING: str = "is_recording"
     RECORDING_SEC: str = "recording_sec"

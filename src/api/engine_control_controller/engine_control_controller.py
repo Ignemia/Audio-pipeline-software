@@ -146,7 +146,6 @@ class EngineControlController(BaseApiController):
                 ApiResponseKeys.DSP_HEALTH: self.__m_engine.m_get_dsp_health(),
                 ApiResponseKeys.LOOPBACK: loopback.m_get_status_dict(),
                 ApiResponseKeys.MONITOR_STREAM_URL: AudioStreamConstants.ROUTE_MONITOR_STREAM,
-                ApiResponseKeys.MONITOR_MUTED_FOR_RECORDING: False,
                 ApiResponseKeys.RECORDER_STATUS: self.__m_recorder.m_get_status().value,
                 ApiResponseKeys.IS_RECORDING: self.__m_recorder.m_is_recording(),
                 ApiResponseKeys.RECORDING_SEC: self.__m_recorder.m_get_recorded_sec(),

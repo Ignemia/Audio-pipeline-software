@@ -150,7 +150,6 @@ class TestPhase2LiveHttpApi:
 
             code, start = h.m_request_json("POST", "/api/recordings/start", {})
             assert code == 200
-            assert start["data"]["monitor_muted_for_recording"] is False
             assert h.m_stream_factory.m_last_stream is not None
 
             for blk in range(16):
