@@ -468,8 +468,7 @@ class EchoCancellationNode(
                     pushed = self.__m_framer.m_push_pair(
                         self.__m_bank.m_mic_clean[start:stop], ref_slice[start:stop], count
                     )
-                    while self.__m_framer.m_has_hop():
-                        self.__m_framer.m_pop_hop_pair(self.__m_hop_mic, self.__m_hop_ref)
+                    while self.__m_framer.m_pop_hop_pair(self.__m_hop_mic, self.__m_hop_ref):
                         self.__m_run_hop_pipeline(
                             mic_hop=self.__m_hop_mic, ref_hop=self.__m_hop_ref,
                             aligned_hop=self.__m_hop_aligned, error_hop=self.__m_hop_err,
