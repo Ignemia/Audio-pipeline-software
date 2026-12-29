@@ -41,6 +41,7 @@ class LauncherConstants:
     )
     COMPARE_PAGE_HASH: str = "#compare"  # the webapp's address of the Compare page
     MSG_SETTINGS_LOAD_ERR: str = "Settings load warning"
+    MSG_SETTINGS_NOT_REPAIRED: str = "The repaired settings could not be saved"
     MSG_SETTINGS_STORAGE: str = "Settings storage"
     MSG_ENV_MODE: str = "Environment mode"
     MSG_ENGINE_START_ERR: str = "Audio engine did not start"

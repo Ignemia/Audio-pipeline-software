@@ -1,5 +1,7 @@
 """Puts the saved settings into the running parts when the app starts."""
 
+from src.app.console_notice import ConsoleNotice
+from src.app.launcher_constants import LauncherConstants
 from src.config import PipelineStateStoreService, SettingsRuntimeHydrator, StateStoreJsonKeys
 from src.dsp_core import ServiceResult
 
@@ -19,11 +21,25 @@ class SavedSettingsApplier:
         finally:
             pass
 
+    def __m_report(self, problem: str) -> bool:
+        """Show a problem on the page and write it to the log; the app starts all the same."""
+        try:
+            return self.__m_state_store.m_add_warning(problem) and ConsoleNotice.s_Problem(problem)
+        except Exception:
+            return False
+        finally:
+            pass
+
     def m_apply(self) -> ServiceResult[int]:
-        """Apply, clean and store the document; data is the number of values removed."""
+        """Apply, clean and store the document; data is the number of values removed.
+
+        Settings that could not be applied or stored become a warning, not a failed start.
+        """
         try:
             saved_doc = self.__m_state_store.m_get_document_snapshot()
             hyd_res = self.__m_hydrator.m_hydrate_runtime(saved_doc)
+            if hyd_res.m_is_err():
+                self.__m_report(hyd_res.m_get_message())
             cleaned_doc, removed = self.__m_hydrator.m_strip_invalid_params(saved_doc)
             is_rewired = False
             if hyd_res.m_is_ok():
@@ -31,7 +47,10 @@ class SavedSettingsApplier:
                 is_rewired = live_doc is not cleaned_doc  # the page must show what runs
                 cleaned_doc = live_doc
             if removed or is_rewired:  # a bad value left in would make every later full save fail
-                self.__m_state_store.m_store_document(cleaned_doc)
+                stored = self.__m_state_store.m_store_document(cleaned_doc)
+                if stored.m_is_err():
+                    reason = stored.m_get_message()
+                    self.__m_report(f"{LauncherConstants.MSG_SETTINGS_NOT_REPAIRED}: {reason}")
             hyd_data = hyd_res.m_get_data()
             if isinstance(hyd_data, dict):
                 raw_warnings = hyd_data.get(StateStoreJsonKeys.WARNINGS)

@@ -9,7 +9,11 @@ import pytest
 
 from src.api import ModelDownloadService
 from src.app.launcher_constants import LauncherConstants
-from src.config import LocalJsonSettingsRepository, SettingsRuntimeHydrator
+from src.config import (
+    LocalJsonSettingsRepository,
+    PipelineStateStoreService,
+    SettingsRuntimeHydrator,
+)
 from src.diagnostics import RuntimeLog
 from src.dsp_core import ServiceResult
 from tests.support.launcher_rig import LauncherRig
@@ -74,6 +78,45 @@ class TestApplicationLauncher:
             reason = f"{LauncherConstants.MSG_SETTINGS_LOAD_ERR}: the folder is locked"
             assert reason in self.m_warnings()
             assert reason in logged
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_settings_that_are_applied_in_part_give_a_warning(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """The app runs, and the page says that not everything was applied."""
+        try:
+            monkeypatch.setattr(
+                SettingsRuntimeHydrator,
+                "m_hydrate_runtime",
+                lambda *_document, **_options: ServiceResult.s_Err("the gate kept its values"),
+            )
+            assert self.m_rig.m_launcher.m_start().m_is_ok()
+            assert "the gate kept its values" in self.m_warnings()
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_repaired_settings_that_cannot_be_saved_give_a_warning(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """Without the repair every later save fails, so the user has to know the reason."""
+        try:
+            monkeypatch.setattr(
+                SettingsRuntimeHydrator,
+                "m_strip_invalid_params",
+                lambda _hydrator, document: (document, 1),
+            )
+            monkeypatch.setattr(
+                PipelineStateStoreService,
+                "m_store_document",
+                lambda _store, _document: ServiceResult.s_Err("the disk is full"),
+            )
+            assert self.m_rig.m_launcher.m_start().m_is_ok()
+            assert "the disk is full" in self.m_warnings()
         except Exception:
             raise
         finally:
