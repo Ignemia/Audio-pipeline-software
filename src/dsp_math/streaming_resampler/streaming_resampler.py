@@ -66,9 +66,10 @@ class StreamingResampler:
             self.__m_down_factor = down_factor
             self.__m_is_identity = False
             max_factor = max(up_factor, down_factor)
-            taps_per_phase = max(4, math.ceil((2 * ResamplerConstants.FIR_HALF_LEN) / up_factor))
-            if taps_per_phase < 16:
-                taps_per_phase = 16
+            taps_per_phase = max(
+                ResamplerConstants.MIN_TAPS_PER_PHASE,
+                math.ceil((2 * ResamplerConstants.FIR_HALF_LEN) / up_factor),
+            )
             total_taps = up_factor * taps_per_phase
             cutoff = ResamplerConstants.NYQUIST_GUARD / float(max_factor)
             proto = firwin(
@@ -81,7 +82,7 @@ class StreamingResampler:
             for phase_index in range(up_factor):
                 branch = proto[phase_index::up_factor]
                 branch_sum = float(np.sum(branch))
-                if abs(branch_sum) > 1e-9:
+                if abs(branch_sum) > ResamplerConstants.MIN_BRANCH_SUM:
                     branch = branch / branch_sum
                 poly[phase_index, :] = branch[::-1]
             self.__m_taps_per_phase = taps_per_phase
@@ -147,7 +148,7 @@ class StreamingResampler:
             hist_len = self.__m_taps_per_phase - 1
             padded = np.concatenate((self.__m_history, sanitized))
             pending = chunk_len * self.__m_up_factor - self.__m_phase
-            max_out = math.ceil(pending / self.__m_down_factor) + 2
+            max_out = math.ceil(pending / self.__m_down_factor) + ResamplerConstants.OUTPUT_MARGIN
             out = np.empty(max(0, max_out), dtype=np.float32)
             out_count = 0
             pos = self.__m_skip

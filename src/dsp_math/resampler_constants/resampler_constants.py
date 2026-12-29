@@ -20,5 +20,10 @@ class ResamplerConstants:
     FIR_HALF_LEN: int = 16
     KAISER_BETA: float = 5.0
     NYQUIST_GUARD: float = 0.96
+    MIN_TAPS_PER_PHASE: int = 16
+    # A filter phase whose taps sum to less than this is not normalized.
+    MIN_BRANCH_SUM: float = 1e-9
+    # Spare output samples on top of the expected count, for the carried phase.
+    OUTPUT_MARGIN: int = 2
     MSG_INVALID_RATE: str = "Sample rate out of valid range"
     MSG_CONFIGURED: str = "Streaming resampler configured"
