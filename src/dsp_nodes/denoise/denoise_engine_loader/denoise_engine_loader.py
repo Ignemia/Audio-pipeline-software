@@ -5,7 +5,6 @@ from collections.abc import Callable
 
 from src.common import WorkerThread
 from src.dsp_core import DspLog, ServiceResult, StatusCode
-from src.dsp_inference import InferenceDeviceKey
 from src.dsp_nodes.denoise.denoise_constants import DenoiseConstants
 from src.dsp_nodes.denoise.denoise_engine_choice import DenoiseEngineChoice
 from src.dsp_nodes.denoise.denoise_engine_qualifier import DenoiseEngineQualifier
@@ -35,7 +34,7 @@ class DenoiseEngineLoader:
             )
             self.__m_lock: threading.Lock = threading.Lock()
             self.__m_choice: DenoiseEngineChoice | None = None
-            self.__m_preview_model: str = ""
+            self.__m_is_timed: bool = True
             self.__m_request: tuple[str, str] = ("", "")
             self.__m_state: DenoiseLoadState = DenoiseLoadState.WAITING
             self.__m_message: str = DenoiseConstants.MSG_WAITING
@@ -49,12 +48,10 @@ class DenoiseEngineLoader:
         finally:
             pass
 
-    def m_use_processor(self, original: DenoiseEngineId | None) -> bool:
-        """Preview copies: a DPDFNet model on the processor, whatever the live voice uses."""
+    def m_skip_timing(self) -> bool:
+        """Preview copies: they never carry the live voice, so no speed check holds them up."""
         try:
-            keep = original == DenoiseEngineId.DPDFNET_2
-            model = DenoiseEngineId.DPDFNET_2 if keep else DenoiseEngineId.DPDFNET_8
-            self.__m_preview_model = model.value
+            self.__m_is_timed = False
             return True
         except Exception:
             return False
@@ -126,9 +123,6 @@ class DenoiseEngineLoader:
     def __m_load_locked(self, model: str, device: str, host_rate: int) -> ServiceResult[bool]:
         """Body of m_load: take the first choice that starts and is fast enough."""
         try:
-            is_preview = bool(self.__m_preview_model)
-            if is_preview:
-                model, device = self.__m_preview_model, InferenceDeviceKey.CPU.value
             planned = self.__m_planner.m_plan(model, device)
             choices = planned.m_get_data() or ()
             if planned.m_is_err() or not choices:
@@ -140,7 +134,7 @@ class DenoiseEngineLoader:
                 )
             problems: list[str] = []
             for choice in choices:
-                started = self.__m_qualifier.m_start(choice, is_preview)
+                started = self.__m_qualifier.m_start(choice, self.__m_is_timed)
                 engine = started.m_get_data()
                 if started.m_is_err() or engine is None:
                     reason = started.m_get_message()

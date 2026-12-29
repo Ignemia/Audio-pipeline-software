@@ -19,7 +19,7 @@ from src.dsp_core import (
     ServiceResult,
     StatusCode,
 )
-from src.dsp_inference import GpuSchedulingPriority
+from src.dsp_inference import GpuSchedulingPriority, InferenceDeviceKey
 from src.dsp_math import BypassCrossfader, DspUnitConverter, SleepState
 from src.dsp_nodes.denoise.denoise_constants import DenoiseConstants
 from src.dsp_nodes.denoise.denoise_engine_factory import DenoiseEngineFactory
@@ -96,7 +96,7 @@ class DenoiseNode(
             self.__m_async: bool = False
             self.__m_switch: threading.Lock = threading.Lock()  # guards ready against async
             self.__m_previews: DenoisePreviewCopies = DenoisePreviewCopies(self.__m_build_preview)
-            self.__m_is_shadow: bool = False
+            self.__m_preview_model: str = ""  # set: this node is a preview copy
             self.__m_stream.m_apply_mix(self.m_parameters)
         except Exception as exc:
             raise RuntimeError(f"Failed initializing DenoiseNode: {exc}") from exc
@@ -104,8 +104,10 @@ class DenoiseNode(
             pass
 
     def __m_asked(self) -> tuple[str, str]:
-        """Return the model and device the settings ask for."""
+        """Return the model and device the settings ask for; a preview copy has its own."""
         try:
+            if self.__m_preview_model:
+                return self.__m_preview_model, InferenceDeviceKey.CPU.value
             text = DenoiseParameterConfig.s_Text
             return text(self.m_parameters, DenoiseParamKeys.MODEL), text(
                 self.m_parameters, DenoiseParamKeys.DEVICE
@@ -219,7 +221,7 @@ class DenoiseNode(
     def __m_apply_priority(self) -> bool:
         """Set the GPU priority; previews leave it alone."""
         try:
-            return not self.__m_is_shadow and self.__m_boost.m_apply(
+            return not self.__m_preview_model and self.__m_boost.m_apply(
                 DenoiseParameterConfig.s_Text(self.m_parameters, DenoiseParamKeys.GPU_PRIORITY)
             )
         except Exception:
@@ -265,7 +267,7 @@ class DenoiseNode(
                 ready = self.__m_ready
                 started = self.__m_worker.m_start() if ready else ServiceResult.s_Ok(True, "")
             armed = self.__m_loader.m_arm()
-            if not self.__m_is_shadow and not self.__m_previews.m_start(self.m_sample_rate):
+            if not self.__m_preview_model and not self.__m_previews.m_start(self.m_sample_rate):
                 DspLog.s_Warning(
                     DenoiseConstants.MSG_PREVIEWS_NOT_STARTED, DenoiseConstants.LOG_COMPONENT
                 )
@@ -288,7 +290,7 @@ class DenoiseNode(
                 stopped = self.__m_worker.m_stop()
             self.__m_loader.m_disarm()
             self.__m_previews.m_stop()
-            if self.__m_is_shadow and stopped.m_is_ok():
+            if self.__m_preview_model and stopped.m_is_ok():
                 self.__m_ready = False
                 self.__m_loader.m_unload()
             return stopped
@@ -344,9 +346,10 @@ class DenoiseNode(
     def m_configure_as_shadow(self, original: DenoiseEngineId | None) -> bool:
         """Mark this node as a preview of a node running original; it runs on the processor."""
         try:
-            self.__m_is_shadow = True
-            self.__m_loader.m_use_processor(original)
-            return True
+            keep = original == DenoiseEngineId.DPDFNET_2
+            model = DenoiseEngineId.DPDFNET_2 if keep else DenoiseEngineId.DPDFNET_8
+            self.__m_preview_model = model.value
+            return self.__m_loader.m_skip_timing()
         except Exception:
             return False
         finally:

@@ -40,7 +40,7 @@ class TestFreshStream:
             choice = DenoiseEngineChoice(
                 DenoiseEngineId.DPDFNET_8, FakeDenoiseEngineFactory.PROCESSOR
             )
-            assert qualifier.m_start(choice, is_preview=True).m_is_err()
+            assert qualifier.m_start(choice, is_timed=False).m_is_err()
             assert not engine.m_is_alive()
         except Exception:
             raise

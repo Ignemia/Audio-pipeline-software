@@ -31,7 +31,7 @@ class DenoiseEngineQualifier:
             pass
 
     def m_start(
-        self, choice: DenoiseEngineChoice, is_preview: bool
+        self, choice: DenoiseEngineChoice, is_timed: bool
     ) -> ServiceResult[DenoiseEngine]:
         """Start one choice, time it, and compare its sound on kinds of chips that are new."""
         engine: DenoiseEngine | None = None
@@ -42,7 +42,7 @@ class DenoiseEngineQualifier:
                 return ServiceResult.s_Err(created.m_get_message(), StatusCode.ERROR)
             started = engine.m_start()
             problem = started.m_get_message() if started.m_is_err() else ""
-            if not problem and not is_preview:
+            if not problem and is_timed:
                 problem = self.__m_check_speed(engine)
             if not problem and choice.m_device.m_kind == InferenceDevice.NPU:
                 problem = self.__m_check_output(engine, choice)
