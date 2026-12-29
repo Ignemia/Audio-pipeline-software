@@ -2,19 +2,23 @@
 
 import sys
 from collections.abc import Callable
+from pathlib import Path
 from typing import TextIO
 
+from src.dsp_cli.audio_clip import AudioClip
 from src.dsp_cli.cli_argument_parser import CliArgumentParser
 from src.dsp_cli.cli_constants import CliConstants
 from src.dsp_cli.cli_dsp_log_sink import CliDspLogSink
 from src.dsp_cli.cli_report_writer import CliReportWriter
+from src.dsp_cli.cli_request import CliRequest
 from src.dsp_cli.configured_node_factory import ConfiguredNodeFactory
 from src.dsp_cli.enums import CliExitCode
 from src.dsp_cli.node_settings import NodeSettings
 from src.dsp_cli.node_settings_loader import NodeSettingsLoader
 from src.dsp_cli.offline_block_renderer import OfflineBlockRenderer
+from src.dsp_cli.render_result import RenderResult
 from src.dsp_cli.wav_file_io import WavFileIo
-from src.dsp_core import AudioNode, DspLog, SampleRateRange
+from src.dsp_core import AudioNode, DspLog, SampleRateRange, ServiceResult, StatusCode
 
 
 class NodeCliRunner:
@@ -62,41 +66,103 @@ class NodeCliRunner:
                 return CliExitCode.OK
             sink = CliDspLogSink(verbose=request.m_verbose)
             sink_installed = DspLog.s_InstallSink(sink)
-            settings_res = NodeSettingsLoader.s_Load(request.m_params_path, node_id)
+            settings_res = NodeCliRunner.c_LoadSettings(request.m_params_path, node_id, param_keys)
             settings = settings_res.m_get_data()
             if settings_res.m_is_err() or settings is None:
                 NodeCliRunner.c_Emit(CliConstants.ERROR_PREFIX, settings_res.m_get_message())
                 return CliExitCode.SETTINGS
-            keys_res = NodeSettingsLoader.s_ValidateKeys(settings, param_keys)
-            if keys_res.m_is_err():
-                NodeCliRunner.c_Emit(CliConstants.ERROR_PREFIX, keys_res.m_get_message())
-                return CliExitCode.SETTINGS
-            clip_res = WavFileIo.s_Read(request.m_input_path)
-            clip = clip_res.m_get_data()
-            if clip_res.m_is_err() or clip is None:
-                NodeCliRunner.c_Emit(CliConstants.ERROR_PREFIX, clip_res.m_get_message())
+            clips_res = NodeCliRunner.c_LoadClips(request)
+            clips = clips_res.m_get_data()
+            if clips_res.m_is_err() or clips is None:
+                NodeCliRunner.c_Emit(CliConstants.ERROR_PREFIX, clips_res.m_get_message())
                 return CliExitCode.AUDIO_IO
-            reference = None
-            if request.m_reference_path is not None:
-                ref_res = WavFileIo.s_Read(request.m_reference_path)
-                if ref_res.m_is_err():
-                    NodeCliRunner.c_Emit(CliConstants.ERROR_PREFIX, ref_res.m_get_message())
-                    return CliExitCode.AUDIO_IO
-                reference = ref_res.m_get_data()
-            validation = NodeCliRunner.c_ValidateSettings(node_class, clip.m_sample_rate, settings)
-            if validation is not None:
-                NodeCliRunner.c_Emit(CliConstants.ERROR_PREFIX, validation)
+            clip, reference = clips
+            checked = NodeCliRunner.c_ValidateSettings(node_class, clip.m_sample_rate, settings)
+            if checked.m_is_err():
+                NodeCliRunner.c_Emit(CliConstants.ERROR_PREFIX, checked.m_get_message())
                 return CliExitCode.SETTINGS
             factory = ConfiguredNodeFactory(node_class, clip.m_sample_rate, settings)
-            render_res = OfflineBlockRenderer.s_Render(
-                factory, clip, reference, request.m_block
-            )
+            render_res = OfflineBlockRenderer.s_Render(factory, clip, reference, request.m_block)
             result = render_res.m_get_data()
             sink.m_drain_events()
             if render_res.m_is_err() or result is None:
                 NodeCliRunner.c_Emit(CliConstants.ERROR_PREFIX, render_res.m_get_message())
-                rate_ok = SampleRateRange.s_Contains(clip.m_sample_rate)
-                return CliExitCode.PROCESSING if rate_ok else CliExitCode.AUDIO_IO
+                return CliExitCode.PROCESSING
+            return NodeCliRunner.c_WriteResults(node_id, request, settings, clip, result)
+        except Exception as exc:
+            NodeCliRunner.c_Emit(CliConstants.ERROR_PREFIX, str(exc))
+            return CliExitCode.PROCESSING
+        finally:
+            if sink_installed:
+                DspLog.s_InstallSink(None)
+
+    @staticmethod
+    def c_LoadSettings(
+        path: Path | None, node_id: str, param_keys: type
+    ) -> ServiceResult[NodeSettings]:
+        """Read the settings file and refuse parameter names the node does not define."""
+        try:
+            loaded = NodeSettingsLoader.s_Load(path, node_id)
+            settings = loaded.m_get_data()
+            if loaded.m_is_err() or settings is None:
+                return loaded
+            keys_res = NodeSettingsLoader.s_ValidateKeys(settings, param_keys)
+            if keys_res.m_is_err():
+                return ServiceResult.s_Err(keys_res.m_get_message(), code=keys_res.m_get_code())
+            return loaded
+        except Exception as exc:
+            return ServiceResult.s_Err(str(exc), code=StatusCode.ERROR)
+        finally:
+            pass
+
+    @staticmethod
+    def c_LoadClips(request: CliRequest) -> ServiceResult[tuple[AudioClip, AudioClip | None]]:
+        """Read the input, check that nodes support its rate, and read the reference."""
+        try:
+            clip_res = WavFileIo.s_Read(request.m_input_path)
+            clip = clip_res.m_get_data()
+            if clip_res.m_is_err() or clip is None:
+                return ServiceResult.s_Err(clip_res.m_get_message(), code=clip_res.m_get_code())
+            if not SampleRateRange.s_Contains(clip.m_sample_rate):
+                return ServiceResult.s_Err(
+                    f"{CliConstants.MSG_RATE_UNSUPPORTED}: {clip.m_sample_rate} Hz",
+                    code=StatusCode.INVALID_PARAMETER,
+                )
+            if request.m_reference_path is None:
+                return ServiceResult.s_Ok((clip, None))
+            ref_res = WavFileIo.s_Read(request.m_reference_path)
+            if ref_res.m_is_err():
+                return ServiceResult.s_Err(ref_res.m_get_message(), code=ref_res.m_get_code())
+            return ServiceResult.s_Ok((clip, ref_res.m_get_data()))
+        except Exception as exc:
+            return ServiceResult.s_Err(str(exc), code=StatusCode.ERROR)
+        finally:
+            pass
+
+    @staticmethod
+    def c_ValidateSettings(
+        node_class: Callable[..., AudioNode],
+        sample_rate: int,
+        settings: NodeSettings,
+    ) -> ServiceResult[bool]:
+        """Dry-run the settings on a throwaway node."""
+        try:
+            return NodeSettingsLoader.s_Apply(node_class(sample_rate=sample_rate), settings)
+        except Exception as exc:
+            return ServiceResult.s_Err(str(exc), code=StatusCode.ERROR, data=False)
+        finally:
+            pass
+
+    @staticmethod
+    def c_WriteResults(
+        node_id: str,
+        request: CliRequest,
+        settings: NodeSettings,
+        source: AudioClip,
+        result: RenderResult,
+    ) -> CliExitCode:
+        """Print the warnings, write the WAV and the report, and print the summary."""
+        try:
             for warning in result.m_warnings:
                 NodeCliRunner.c_Emit(CliConstants.WARNING_PREFIX, warning)
             write_res = WavFileIo.s_Write(
@@ -107,34 +173,15 @@ class NodeCliRunner:
                 return CliExitCode.AUDIO_IO
             if request.m_report_path is not None:
                 report_res = CliReportWriter.s_WriteJson(
-                    request.m_report_path, node_id, clip, result, settings
+                    request.m_report_path, node_id, source, result, settings
                 )
                 if report_res.m_is_err():
                     NodeCliRunner.c_Emit(CliConstants.ERROR_PREFIX, report_res.m_get_message())
                     return CliExitCode.AUDIO_IO
-            summary = CliReportWriter.s_Summarize(node_id, clip, result, request.m_output_path)
+            summary = CliReportWriter.s_Summarize(node_id, source, result, request.m_output_path)
             NodeCliRunner.c_WriteLine(sys.stdout, summary)
             return CliExitCode.OK
         except Exception as exc:
-            NodeCliRunner.c_Emit(CliConstants.ERROR_PREFIX, str(exc))
-            return CliExitCode.PROCESSING
-        finally:
-            if sink_installed:
-                DspLog.s_InstallSink(None)
-
-    @staticmethod
-    def c_ValidateSettings(
-        node_class: Callable[..., AudioNode],
-        sample_rate: int,
-        settings: NodeSettings,
-    ) -> str | None:
-        """Dry-run settings on a throwaway node; return None when valid."""
-        try:
-            if not SampleRateRange.s_Contains(sample_rate):
-                return None
-            res = NodeSettingsLoader.s_Apply(node_class(sample_rate=sample_rate), settings)
-            return res.m_get_message() if res.m_is_err() else None
-        except Exception as exc:
-            return str(exc)
+            raise RuntimeError(f"Failed to write the results: {exc}") from exc
         finally:
             pass
