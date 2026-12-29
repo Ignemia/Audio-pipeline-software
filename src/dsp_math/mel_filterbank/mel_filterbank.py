@@ -84,11 +84,11 @@ class MelFilterbank:
             edges_hz = MelFilterbank.c_MelToHz(edges_mel)
             bins_hz = np.arange(n_fft // 2 + 1) * (sample_rate / n_fft)
             filters = np.zeros((n_mels, bins_hz.shape[0]), dtype=np.float64)
-            for m in range(n_mels):
-                lo, mid, hi = edges_hz[m], edges_hz[m + 1], edges_hz[m + 2]
-                rising = (bins_hz - lo) / (mid - lo)
-                falling = (hi - bins_hz) / (hi - mid)
-                filters[m] = np.maximum(0.0, np.minimum(rising, falling))
+            for band in range(n_mels):
+                low_hz, mid_hz, high_hz = edges_hz[band], edges_hz[band + 1], edges_hz[band + 2]
+                rising = (bins_hz - low_hz) / (mid_hz - low_hz)
+                falling = (high_hz - bins_hz) / (high_hz - mid_hz)
+                filters[band] = np.maximum(0.0, np.minimum(rising, falling))
             return filters
         except Exception as exc:
             raise RuntimeError(f"Mel filter construction failed: {exc}") from exc

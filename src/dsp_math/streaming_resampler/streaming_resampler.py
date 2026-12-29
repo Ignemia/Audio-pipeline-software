@@ -60,30 +60,30 @@ class StreamingResampler:
                 self.__m_history = np.zeros(0, dtype=np.float32)
                 return ServiceResult.s_Ok(True, ResamplerConstants.MSG_CONFIGURED)
             divisor = math.gcd(src_rate, dst_rate)
-            up = dst_rate // divisor
-            down = src_rate // divisor
-            self.__m_up_factor = up
-            self.__m_down_factor = down
+            up_factor = dst_rate // divisor
+            down_factor = src_rate // divisor
+            self.__m_up_factor = up_factor
+            self.__m_down_factor = down_factor
             self.__m_is_identity = False
-            max_factor = max(up, down)
-            taps_per_phase = max(4, math.ceil((2 * ResamplerConstants.FIR_HALF_LEN) / up))
+            max_factor = max(up_factor, down_factor)
+            taps_per_phase = max(4, math.ceil((2 * ResamplerConstants.FIR_HALF_LEN) / up_factor))
             if taps_per_phase < 16:
                 taps_per_phase = 16
-            total_taps = up * taps_per_phase
+            total_taps = up_factor * taps_per_phase
             cutoff = ResamplerConstants.NYQUIST_GUARD / float(max_factor)
             proto = firwin(
                 numtaps=total_taps,
                 cutoff=cutoff,
                 window=("kaiser", ResamplerConstants.KAISER_BETA),
             ).astype(np.float32)
-            proto *= float(up)
-            poly = np.zeros((up, taps_per_phase), dtype=np.float32)
-            for p in range(up):
-                branch = proto[p::up]
+            proto *= float(up_factor)
+            poly = np.zeros((up_factor, taps_per_phase), dtype=np.float32)
+            for phase_index in range(up_factor):
+                branch = proto[phase_index::up_factor]
                 branch_sum = float(np.sum(branch))
                 if abs(branch_sum) > 1e-9:
                     branch = branch / branch_sum
-                poly[p, :] = branch[::-1]
+                poly[phase_index, :] = branch[::-1]
             self.__m_taps_per_phase = taps_per_phase
             self.__m_poly_taps = poly
             self.__m_history = np.zeros(taps_per_phase - 1, dtype=np.float32)
@@ -141,31 +141,30 @@ class StreamingResampler:
             if chunk is None:
                 return np.zeros(0, dtype=np.float32)
             sanitized = AudioFormatAdapter.s_SanitizeNonFinite(chunk)
-            n = int(sanitized.shape[0])
-            if n == 0 or self.__m_is_identity:
+            chunk_len = int(sanitized.shape[0])
+            if chunk_len == 0 or self.__m_is_identity:
                 return sanitized
             hist_len = self.__m_taps_per_phase - 1
             padded = np.concatenate((self.__m_history, sanitized))
-            max_out = (
-                math.ceil((n * self.__m_up_factor - self.__m_phase) / self.__m_down_factor) + 2
-            )
+            pending = chunk_len * self.__m_up_factor - self.__m_phase
+            max_out = math.ceil(pending / self.__m_down_factor) + 2
             out = np.empty(max(0, max_out), dtype=np.float32)
             out_count = 0
             pos = self.__m_skip
             phase = self.__m_phase
-            up = self.__m_up_factor
-            down = self.__m_down_factor
-            k = self.__m_taps_per_phase
+            up_factor = self.__m_up_factor
+            down_factor = self.__m_down_factor
+            taps = self.__m_taps_per_phase
             poly = self.__m_poly_taps
-            while pos < n:
-                out[out_count] = float(np.dot(padded[pos : pos + k], poly[phase]))
+            while pos < chunk_len:
+                out[out_count] = float(np.dot(padded[pos : pos + taps], poly[phase]))
                 out_count += 1
-                phase += down
-                step, phase = divmod(phase, up)
+                phase += down_factor
+                step, phase = divmod(phase, up_factor)
                 pos += step
             self.__m_phase = phase
-            self.__m_skip = pos - n
-            self.__m_history[:] = padded[n : n + hist_len]
+            self.__m_skip = pos - chunk_len
+            self.__m_history[:] = padded[chunk_len : chunk_len + hist_len]
             return AudioFormatAdapter.s_SanitizeNonFinite(out[:out_count])
         except Exception as exc:
             raise RuntimeError("StreamingResampler.m_process failed") from exc

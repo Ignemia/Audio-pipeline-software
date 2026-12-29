@@ -59,14 +59,14 @@ class SlidingWindowMin:
     def __m_deque_push(self, value: float) -> float:
         """Push value into Lemire monotonic deque and return current minimum."""
         try:
-            w = self.__m_window_len
+            window_len = self.__m_window_len
             step = self.__m_step
-            expire_step = step - w
+            expire_step = step - window_len
             while self.__m_count > 0 and int(self.__m_idx[self.__m_head]) <= expire_step:
-                self.__m_head = (self.__m_head + 1) % w
+                self.__m_head = (self.__m_head + 1) % window_len
                 self.__m_count -= 1
             while self.__m_count > 0:
-                back_pos = (self.__m_tail - 1) % w
+                back_pos = (self.__m_tail - 1) % window_len
                 if float(self.__m_val[back_pos]) >= value:
                     self.__m_tail = back_pos
                     self.__m_count -= 1
@@ -74,7 +74,7 @@ class SlidingWindowMin:
                     break
             self.__m_idx[self.__m_tail] = step
             self.__m_val[self.__m_tail] = value
-            self.__m_tail = (self.__m_tail + 1) % w
+            self.__m_tail = (self.__m_tail + 1) % window_len
             self.__m_count += 1
             self.__m_step = step + 1
             return float(self.__m_val[self.__m_head])
@@ -122,13 +122,13 @@ class SlidingWindowMin:
     def m_configure(self, window_len: int) -> bool:
         """Configure window length W >= 1, pre-allocate storage, and reset state."""
         try:
-            w = max(self.MIN_WINDOW_LEN, window_len)
-            self.__m_window_len = w
-            hist_len = max(0, w - 1)
+            length = max(self.MIN_WINDOW_LEN, window_len)
+            self.__m_window_len = length
+            hist_len = max(0, length - 1)
             self.__m_hist = np.full(hist_len, self.HISTORY_FILL, dtype=np.float64)
             self.__m_scalar_ring = np.full(hist_len, self.HISTORY_FILL, dtype=np.float64)
-            self.__m_idx = np.zeros(w, dtype=np.int64)
-            self.__m_val = np.zeros(w, dtype=np.float64)
+            self.__m_idx = np.zeros(length, dtype=np.int64)
+            self.__m_val = np.zeros(length, dtype=np.float64)
             self.__m_ensure_block_scratch(self.__m_capacity)
             return self.m_reset()
         except Exception:
@@ -139,16 +139,16 @@ class SlidingWindowMin:
     def m_push_and_min(self, value: float) -> float:
         """Push one scalar sample and return causal minimum over last W samples."""
         try:
-            v = float(value)
+            sample = float(value)
             if self.__m_window_len <= 1:
-                return v
+                return sample
             if not self.__m_last_was_scalar:
                 self.__m_seed_deque_from_hist()
                 self.__m_last_was_scalar = True
             hist_len = self.__m_window_len - 1
-            self.__m_scalar_ring[self.__m_ring_pos] = v
+            self.__m_scalar_ring[self.__m_ring_pos] = sample
             self.__m_ring_pos = (self.__m_ring_pos + 1) % hist_len
-            return self.__m_deque_push(v)
+            return self.__m_deque_push(sample)
         except Exception as exc:
             raise RuntimeError("SlidingWindowMin.m_push_and_min failed") from exc
         finally:
@@ -159,22 +159,22 @@ class SlidingWindowMin:
         try:
             if src is None or dst is None or count <= 0:
                 return 0
-            w = self.__m_window_len
-            if w <= 1:
+            window_len = self.__m_window_len
+            if window_len <= 1:
                 np.copyto(dst[:count], src[:count], casting="unsafe")
                 return count
             if self.__m_last_was_scalar:
                 self.__m_flush_scalar_ring_to_hist()
                 self.__m_last_was_scalar = False
-            hist_len = w - 1
+            hist_len = window_len - 1
             total = hist_len + count
             self.__m_ensure_block_scratch(count)
             work = self.__m_work[:total]
             out = self.__m_min_out[:total]
             np.copyto(work[:hist_len], self.__m_hist)
             np.copyto(work[hist_len:total], src[:count], casting="unsafe")
-            ndimage.minimum_filter1d(work, size=w, mode=self.MODE_NEAREST, output=out)
-            half_w = w // 2
+            ndimage.minimum_filter1d(work, size=window_len, mode=self.MODE_NEAREST, output=out)
+            half_w = window_len // 2
             np.copyto(dst[:count], out[half_w : half_w + count], casting="unsafe")
             np.copyto(self.__m_hist, work[count : count + hist_len])
             return count

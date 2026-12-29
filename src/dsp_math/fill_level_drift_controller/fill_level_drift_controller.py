@@ -47,22 +47,22 @@ class FillLevelDriftController:
     def m_update(self, fill_samples: float, block_frames: int) -> float:
         """Return the step ratio for the next producer block given the current ring fill."""
         try:
-            tb = float(max(1, block_frames)) / self.__m_rate
-            alpha = DspConstants.UNITY - math.exp(-tb / ClockDriftConstants.FILL_SMOOTH_S)
+            block_s = float(max(1, block_frames)) / self.__m_rate
+            alpha = DspConstants.UNITY - math.exp(-block_s / ClockDriftConstants.FILL_SMOOTH_S)
             self.__m_fill_ema += alpha * (float(fill_samples) - self.__m_fill_ema)
-            self.__m_elapsed_s += tb
-            bw = (
+            self.__m_elapsed_s += block_s
+            bandwidth_hz = (
                 ClockDriftConstants.PI_INIT_BANDWIDTH_HZ
                 if self.__m_elapsed_s < ClockDriftConstants.FILL_INIT_DURATION_S
                 else ClockDriftConstants.PI_STEADY_BANDWIDTH_HZ
             )
-            wn = DspConstants.TWO_PI * bw
-            kp = (DspConstants.SQRT_TWO * wn) / self.__m_rate
-            ki = (wn * wn) / self.__m_rate
+            natural_rad_s = DspConstants.TWO_PI * bandwidth_hz
+            proportional_gain = (DspConstants.SQRT_TWO * natural_rad_s) / self.__m_rate
+            integral_gain = (natural_rad_s * natural_rad_s) / self.__m_rate
             err = self.__m_fill_ema - self.__m_target
             max_d = ClockDriftConstants.MAX_DRIFT_RATIO
-            self.__m_z_int = max(-max_d, min(max_d, self.__m_z_int + ki * tb * err))
-            delta = max(-max_d, min(max_d, kp * err + self.__m_z_int))
+            self.__m_z_int = max(-max_d, min(max_d, self.__m_z_int + integral_gain * block_s * err))
+            delta = max(-max_d, min(max_d, proportional_gain * err + self.__m_z_int))
             return DspConstants.UNITY + delta
         except Exception:
             return DspConstants.UNITY

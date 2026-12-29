@@ -37,12 +37,12 @@ class DcBlockerFilter:
     ) -> bool:
         """Compute float64 Smith DC-blocker coefficients for sample_rate and cutoff_hz."""
         try:
-            sr = max(DspBaseConstants.MIN_SAMPLE_RATE, sample_rate)
-            fc = max(
+            rate = max(DspBaseConstants.MIN_SAMPLE_RATE, sample_rate)
+            corner_hz = max(
                 DspPrimitiveConstants.MIN_DC_HZ,
                 min(DspPrimitiveConstants.MAX_DC_HZ, float(cutoff_hz)),
             )
-            radius = math.exp(-DspConstants.TWO_PI * fc / float(sr))
+            radius = math.exp(-DspConstants.TWO_PI * corner_hz / float(rate))
             k_gain = DspConstants.HALF * (DspConstants.UNITY + radius)
             self.__m_b[0] = k_gain
             self.__m_b[1] = -k_gain

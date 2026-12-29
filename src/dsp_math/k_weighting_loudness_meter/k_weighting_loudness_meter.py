@@ -68,6 +68,8 @@ class KWeightingLoudnessMeter:
     def c_BuildKWeightingSos(sample_rate: int) -> np.ndarray:
         """Compute bilinear K-weighting SOS matrix for sample_rate."""
         try:
+            # BS.1770 bilinear names: fs = rate, k1/k2 = tan(pi * f0 / fs) of stage 1 and 2,
+            # vh/vb = high and band gain of the stage 1 shelf.
             fs = float(sample_rate)
             k1 = math.tan(math.pi * KWeightingLoudnessMeter.STAGE1_F0_HZ / fs)
             vh = DspUnitConverter.s_DbToLinear(KWeightingLoudnessMeter.STAGE1_GAIN_DB)

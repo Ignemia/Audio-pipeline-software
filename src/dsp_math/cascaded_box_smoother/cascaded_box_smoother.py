@@ -76,14 +76,14 @@ class CascadedBoxSmoother:
         """Partition span S across K box stages (L_i = s_i + 1) and reset history."""
         try:
             span = max(0, span_samples)
-            k = max(self.MIN_STAGES, min(self.MAX_STAGES, stages))
+            stage_count = max(self.MIN_STAGES, min(self.MAX_STAGES, stages))
             self.__m_span_samples = span
-            self.__m_stages = k
+            self.__m_stages = stage_count
             rem = span
             lens: list[int] = []
             histories: list[np.ndarray] = []
-            for idx in range(k):
-                remaining_stages = k - idx
+            for idx in range(stage_count):
+                remaining_stages = stage_count - idx
                 sub_span = rem // remaining_stages
                 rem -= sub_span
                 box_len = sub_span + 1

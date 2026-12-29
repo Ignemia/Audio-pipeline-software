@@ -70,22 +70,23 @@ class VariableRateResampler:
                 DspConstants.UNITY,
                 float(self.__m_dst_rate) / float(self.__m_src_rate),
             )
-            ks = np.arange(self.__m_taps, dtype=np.float64) - float(self.__m_half - 1)
-            ps = np.arange(self.__m_phases + 1, dtype=np.float64) / float(self.__m_phases)
-            u = ks[None, :] - ps[:, None]
+            tap_offsets = np.arange(self.__m_taps, dtype=np.float64) - float(self.__m_half - 1)
+            phase_steps = np.arange(self.__m_phases + 1, dtype=np.float64)
+            phase_fractions = phase_steps / float(self.__m_phases)
+            tap_times = tap_offsets[None, :] - phase_fractions[:, None]
             arg = np.clip(
-                DspConstants.UNITY - np.square(u / float(self.__m_half)),
+                DspConstants.UNITY - np.square(tap_times / float(self.__m_half)),
                 DspConstants.ZERO,
                 DspConstants.UNITY,
             )
             i0_beta = float(np.i0(ClockDriftConstants.KAISER_BETA))
             win = np.where(
-                np.abs(u) <= float(self.__m_half),
+                np.abs(tap_times) <= float(self.__m_half),
                 np.i0(ClockDriftConstants.KAISER_BETA * np.sqrt(arg))
                 / max(DspPrimitiveConstants.EPSILON, i0_beta),
                 DspConstants.ZERO,
             )
-            table = cutoff * np.sinc(cutoff * u) * win
+            table = cutoff * np.sinc(cutoff * tap_times) * win
             row_sums = np.sum(table, axis=1, keepdims=True)
             row_sums = np.where(
                 np.abs(row_sums) > DspPrimitiveConstants.EPSILON,
@@ -215,15 +216,15 @@ class VariableRateResampler:
             pos = self.__m_phase + np.arange(req, dtype=np.float64) * step
             idx = np.floor(pos).astype(np.int32)
             frac = np.clip(pos - idx, DspConstants.ZERO, DspConstants.UNITY)
-            pf = frac * float(self.__m_phases)
-            p0 = np.clip(np.floor(pf).astype(np.int32), 0, self.__m_phases - 1)
-            alpha = (pf - p0).astype(np.float32)
+            phase_pos = frac * float(self.__m_phases)
+            phase_index = np.clip(np.floor(phase_pos).astype(np.int32), 0, self.__m_phases - 1)
+            alpha = (phase_pos - phase_index).astype(np.float32)
             max_safe_idx = max(self.__m_half - 1, total_len - self.__m_half - 1)
             np.clip(idx, self.__m_half - 1, max_safe_idx, out=idx)
             win_x = self.__m_work_buf[idx[:, None] + self.__m_offsets[None, :]]
-            y0 = np.einsum("ij,ij->i", win_x, self.__m_poly_table[p0])
-            y1 = np.einsum("ij,ij->i", win_x, self.__m_poly_table[p0 + 1])
-            rendered = y0 + alpha * (y1 - y0)
+            lower_out = np.einsum("ij,ij->i", win_x, self.__m_poly_table[phase_index])
+            upper_out = np.einsum("ij,ij->i", win_x, self.__m_poly_table[phase_index + 1])
+            rendered = lower_out + alpha * (upper_out - lower_out)
             DspUnitConverter.s_SanitizeInto(rendered, out_dst[:req])
             next_phase = self.__m_phase + float(req) * step
             max_drop = max(0, total_len - self.__m_taps)

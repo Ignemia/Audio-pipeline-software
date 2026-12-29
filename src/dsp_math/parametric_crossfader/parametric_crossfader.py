@@ -37,8 +37,8 @@ class ParametricCrossfader:
     def m_configure(self, sample_rate: int, fade_ms: float) -> bool:
         """Rebuild the ramp for sample_rate and fade_ms; cancels any running fade."""
         try:
-            fs = max(DspBaseConstants.MIN_SAMPLE_RATE, sample_rate)
-            length = max(1, round(float(fade_ms) * fs / DspBaseConstants.MS_PER_SEC))
+            rate = max(DspBaseConstants.MIN_SAMPLE_RATE, sample_rate)
+            length = max(1, round(float(fade_ms) * rate / DspBaseConstants.MS_PER_SEC))
             if self.__m_curve == FadeCurve.RAISED_COSINE:
                 angle = np.arange(length, dtype=np.float64) * (math.pi / max(1, length - 1))
                 self.__m_one_minus_w = DspConstants.HALF * (DspConstants.UNITY + np.cos(angle))
@@ -94,15 +94,15 @@ class ParametricCrossfader:
                 if dst is not new_buf:
                     np.copyto(dst[:count], new_buf[:count], casting="unsafe")
                 return 0
-            m = min(count, self.__m_fade_len - self.__m_pos)
-            self.__m_scratch = ScratchBuffer.s_Ensure(self.__m_scratch, m)
-            tmp = self.__m_scratch[:m]
-            np.subtract(old_buf[:m], new_buf[:m], out=tmp, casting="unsafe")
-            np.multiply(tmp, self.__m_one_minus_w[self.__m_pos : self.__m_pos + m], out=tmp)
-            np.add(new_buf[:m], tmp, out=dst[:m], casting="unsafe")
-            if count > m and dst is not new_buf:
-                np.copyto(dst[m:count], new_buf[m:count], casting="unsafe")
-            self.__m_pos += m
+            faded = min(count, self.__m_fade_len - self.__m_pos)
+            self.__m_scratch = ScratchBuffer.s_Ensure(self.__m_scratch, faded)
+            tmp = self.__m_scratch[:faded]
+            np.subtract(old_buf[:faded], new_buf[:faded], out=tmp, casting="unsafe")
+            np.multiply(tmp, self.__m_one_minus_w[self.__m_pos : self.__m_pos + faded], out=tmp)
+            np.add(new_buf[:faded], tmp, out=dst[:faded], casting="unsafe")
+            if count > faded and dst is not new_buf:
+                np.copyto(dst[faded:count], new_buf[faded:count], casting="unsafe")
+            self.__m_pos += faded
             if self.__m_pos >= self.__m_fade_len:
                 self.__m_active = False
                 self.__m_pos = 0

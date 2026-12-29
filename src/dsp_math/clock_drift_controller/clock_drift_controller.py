@@ -162,18 +162,19 @@ class ClockDriftController:
             self.__m_last_fill_dst = est_fill_dst
             err_spl = est_fill_dst - self.__m_target_fill_dst
             elapsed = max(DspConstants.ZERO, now_val - self.__m_primed_since_s)
-            bw = (
+            bandwidth_hz = (
                 ClockDriftConstants.PI_INIT_BANDWIDTH_HZ
                 if elapsed < ClockDriftConstants.PI_INIT_DURATION_S
                 else ClockDriftConstants.PI_STEADY_BANDWIDTH_HZ
             )
-            wn = DspConstants.TWO_PI * bw
-            kp = (DspConstants.SQRT_TWO * wn) / float(self.__m_dst_rate)
-            ki = (wn * wn) / float(self.__m_dst_rate)
-            tb = float(max(1, out_count)) / float(self.__m_dst_rate)
+            natural_rad_s = DspConstants.TWO_PI * bandwidth_hz
+            proportional_gain = (DspConstants.SQRT_TWO * natural_rad_s) / float(self.__m_dst_rate)
+            integral_gain = (natural_rad_s * natural_rad_s) / float(self.__m_dst_rate)
+            block_s = float(max(1, out_count)) / float(self.__m_dst_rate)
             max_d = ClockDriftConstants.MAX_DRIFT_RATIO
-            self.__m_z_int = max(-max_d, min(max_d, self.__m_z_int + ki * tb * err_spl))
-            delta_r = max(-max_d, min(max_d, kp * err_spl + self.__m_z_int))
+            integral = self.__m_z_int + integral_gain * block_s * err_spl
+            self.__m_z_int = max(-max_d, min(max_d, integral))
+            delta_r = max(-max_d, min(max_d, proportional_gain * err_spl + self.__m_z_int))
             return DspConstants.UNITY + delta_r
         except Exception:
             return DspConstants.UNITY

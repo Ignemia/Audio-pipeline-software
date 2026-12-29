@@ -176,12 +176,13 @@ class SmoothedHighPassCascade:
                 return self.__m_cascade.m_process_into(src[:count], dst[:count])
             step = self.__m_sub_block
             for off in range(0, count, step):
-                m = min(step, count - off)
-                self.__m_fc.m_advance(m)
-                self.__m_q.m_advance(m)
+                step_len = min(step, count - off)
+                self.__m_fc.m_advance(step_len)
+                self.__m_q.m_advance(step_len)
                 if not self.__m_rebuild():
                     raise RuntimeError("High-pass design failed")
-                self.__m_cascade.m_process_into(src[off : off + m], dst[off : off + m])
+                part = slice(off, off + step_len)
+                self.__m_cascade.m_process_into(src[part], dst[part])
             return count
         except Exception as exc:
             raise RuntimeError("SmoothedHighPassCascade.m_process_into failed") from exc

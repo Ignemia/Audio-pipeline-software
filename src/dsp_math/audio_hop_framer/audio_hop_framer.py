@@ -134,11 +134,11 @@ class AudioHopFramer:
         try:
             if sig_a is None or sig_b is None:
                 return 0
-            n = min(count, int(sig_a.shape[0]), int(sig_b.shape[0]))
-            if n <= 0:
+            usable = min(count, int(sig_a.shape[0]), int(sig_b.shape[0]))
+            if usable <= 0:
                 return 0
             free = self.__m_capacity - self.m_get_input_queued()
-            to_write = n if n <= free else free
+            to_write = usable if usable <= free else free
             if to_write <= 0:
                 return 0
             self.c_RingWrite(
@@ -173,12 +173,12 @@ class AudioHopFramer:
         try:
             if dst_a is None or dst_b is None or not self.m_has_hop():
                 return False
-            h = self.__m_hop_size
+            hop = self.__m_hop_size
             self.c_RingRead(
-                self.__m_in_a, self.__m_in_r, dst_a, h
+                self.__m_in_a, self.__m_in_r, dst_a, hop
             )
             self.__m_in_r = self.c_RingRead(
-                self.__m_in_b, self.__m_in_r, dst_b, h
+                self.__m_in_b, self.__m_in_r, dst_b, hop
             )
             return True
         except Exception:
@@ -191,11 +191,11 @@ class AudioHopFramer:
         try:
             if src_out is None:
                 return 0
-            h = min(self.__m_hop_size, int(src_out.shape[0]))
-            if h <= 0:
+            hop = min(self.__m_hop_size, int(src_out.shape[0]))
+            if hop <= 0:
                 return 0
             free = self.__m_capacity - self.m_get_output_queued()
-            to_write = h if h <= free else free
+            to_write = hop if hop <= free else free
             if to_write <= 0:
                 return 0
             self.__m_out_w = self.c_RingWrite(

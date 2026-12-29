@@ -58,17 +58,19 @@ class CircularDelayLine:
             pass
 
     def m_write_and_read(self, src: np.ndarray, dst: np.ndarray, delay_samples: int) -> int:
-        """Write src[:n] and copy delayed signal (by delay_samples) into dst[:n]."""
+        """Write src and copy it, delayed by delay_samples, into dst of the same length."""
         try:
             if src is None or dst is None:
                 return 0
-            n = int(src.shape[0])
-            if n <= 0:
+            block_len = int(src.shape[0])
+            if block_len <= 0:
                 return 0
-            if self.__m_capacity < self.__m_max_delay + n:
+            if self.__m_capacity < self.__m_max_delay + block_len:
                 old_cap = self.__m_capacity
                 new_cap = (
-                    self.__m_max_delay + n + DspPrimitiveConstants.DEFAULT_DELAY_BLOCK_CAPACITY
+                    self.__m_max_delay
+                    + block_len
+                    + DspPrimitiveConstants.DEFAULT_DELAY_BLOCK_CAPACITY
                 )
                 grown = np.zeros(new_cap, dtype=np.float32)
                 tail = min(old_cap, new_cap)
@@ -79,13 +81,13 @@ class CircularDelayLine:
                 self.__m_write_pos = tail % new_cap
             w_start = self.__m_write_pos
             first = self.__m_capacity - w_start
-            if n <= first:
-                self.__m_buf[w_start : w_start + n] = src[:n]
+            if block_len <= first:
+                self.__m_buf[w_start : w_start + block_len] = src[:block_len]
             else:
                 self.__m_buf[w_start:] = src[:first]
-                self.__m_buf[: n - first] = src[first:n]
-            self.__m_write_pos = (w_start + n) % self.__m_capacity
-            return self.m_read_latest(dst[:n], delay_samples)
+                self.__m_buf[: block_len - first] = src[first:block_len]
+            self.__m_write_pos = (w_start + block_len) % self.__m_capacity
+            return self.m_read_latest(dst[:block_len], delay_samples)
         except Exception as exc:
             raise RuntimeError("CircularDelayLine.m_write_and_read failed") from exc
         finally:
@@ -97,16 +99,16 @@ class CircularDelayLine:
         dst must be as long as that block; a second delay of it can be read for a blend.
         """
         try:
-            n = int(dst.shape[0])
-            d = max(0, min(self.__m_max_delay, delay_samples))
-            r_start = (self.__m_write_pos - n - d) % self.__m_capacity
+            block_len = int(dst.shape[0])
+            delay = max(0, min(self.__m_max_delay, delay_samples))
+            r_start = (self.__m_write_pos - block_len - delay) % self.__m_capacity
             r_first = self.__m_capacity - r_start
-            if n <= r_first:
-                np.copyto(dst, self.__m_buf[r_start : r_start + n], casting="unsafe")
+            if block_len <= r_first:
+                np.copyto(dst, self.__m_buf[r_start : r_start + block_len], casting="unsafe")
             else:
                 dst[:r_first] = self.__m_buf[r_start:]
-                dst[r_first:] = self.__m_buf[: n - r_first]
-            return n
+                dst[r_first:] = self.__m_buf[: block_len - r_first]
+            return block_len
         except Exception as exc:
             raise RuntimeError("CircularDelayLine.m_read_latest failed") from exc
         finally:

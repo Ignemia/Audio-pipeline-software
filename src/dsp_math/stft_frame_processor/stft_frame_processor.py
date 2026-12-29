@@ -149,11 +149,11 @@ class StftFrameProcessor:
         try:
             if hop_in is None:
                 return np.empty(0, dtype=np.complex128)
-            h = self.__m_hop_size
+            hop = self.__m_hop_size
             n_fft = self.__m_fft_size
-            keep = n_fft - h
-            self.__m_in_hist[:keep] = self.__m_in_hist[h:]
-            self.__m_in_hist[keep:] = hop_in[:h]
+            keep = n_fft - hop
+            self.__m_in_hist[:keep] = self.__m_in_hist[hop:]
+            self.__m_in_hist[keep:] = hop_in[:hop]
             np.multiply(self.__m_in_hist, self.__m_win, out=self.__m_frame_buf)
             return FftEngine.s_Rfft(self.__m_frame_buf)
         except Exception as exc:
@@ -166,20 +166,20 @@ class StftFrameProcessor:
         try:
             if spectrum is None or hop_out is None:
                 return 0
-            h = self.__m_hop_size
+            hop = self.__m_hop_size
             n_fft = self.__m_fft_size
-            keep = n_fft - h
+            keep = n_fft - hop
             frame_time = FftEngine.s_Irfft(spectrum, n=n_fft).astype(np.float32)
             np.multiply(frame_time, self.__m_synthesis, out=self.__m_frame_buf)
             self.__m_ola_acc += self.__m_frame_buf
             np.multiply(
-                self.__m_ola_acc[:h],
+                self.__m_ola_acc[:hop],
                 np.float32(self.__m_cola_inv_scale),
-                out=hop_out[:h],
+                out=hop_out[:hop],
             )
-            self.__m_ola_acc[:keep] = self.__m_ola_acc[h:]
+            self.__m_ola_acc[:keep] = self.__m_ola_acc[hop:]
             self.__m_ola_acc[keep:] = DspConstants.ZERO
-            return h
+            return hop
         except Exception as exc:
             raise RuntimeError("StftFrameProcessor.m_synthesize_block failed") from exc
         finally:

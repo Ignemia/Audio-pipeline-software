@@ -74,6 +74,7 @@ class HighPassSosDesigner:
     def c_WriteFirstOrderHpf(cutoff_hz: float, sample_rate: int, dst_row: np.ndarray) -> bool:
         """Write the prewarped bilinear 1st-order HPF section into dst_row."""
         try:
+            # k = tan(pi * fc / fs), the bilinear prewarp
             k = math.tan(math.pi * float(cutoff_hz) / float(sample_rate))
             norm = DspConstants.UNITY / (DspConstants.UNITY + k)
             dst_row[0] = norm
@@ -96,6 +97,7 @@ class HighPassSosDesigner:
         try:
             if q_factor <= DspConstants.ZERO:
                 return False
+            # w0 = corner in radians per sample, b0 = first numerator term (RBJ cookbook names)
             w0 = 2.0 * math.pi * float(cutoff_hz) / float(sample_rate)
             cos_w0 = math.cos(w0)
             alpha = math.sin(w0) / (2.0 * float(q_factor))
@@ -124,26 +126,26 @@ class HighPassSosDesigner:
             if order < HighPassSosDesigner.MIN_ORDER or order > HighPassSosDesigner.MAX_ORDER:
                 return False
             designer = HighPassSosDesigner
-            fc = min(float(cutoff_hz), designer.c_UpperCutoffHz(sample_rate))
+            corner_hz = min(float(cutoff_hz), designer.c_UpperCutoffHz(sample_rate))
             rho = designer.c_DominantStageScale(q_eff)
             if order == 1:
                 return designer.c_WriteIdentitySection(
                     dst_sos[0]
-                ) and designer.c_WriteFirstOrderHpf(fc, sample_rate, dst_sos[1])
+                ) and designer.c_WriteFirstOrderHpf(corner_hz, sample_rate, dst_sos[1])
             if order == 2:
                 return designer.c_WriteIdentitySection(
                     dst_sos[0]
-                ) and designer.c_WriteRbjBiquadHpf(fc, q_eff, sample_rate, dst_sos[1])
+                ) and designer.c_WriteRbjBiquadHpf(corner_hz, q_eff, sample_rate, dst_sos[1])
             if order == 3:
                 return designer.c_WriteFirstOrderHpf(
-                    fc, sample_rate, dst_sos[0]
+                    corner_hz, sample_rate, dst_sos[0]
                 ) and designer.c_WriteRbjBiquadHpf(
-                    fc, designer.Q_3RD_STAGE2 * rho, sample_rate, dst_sos[1]
+                    corner_hz, designer.Q_3RD_STAGE2 * rho, sample_rate, dst_sos[1]
                 )
             return designer.c_WriteRbjBiquadHpf(
-                fc, designer.Q_4TH_STAGE1, sample_rate, dst_sos[0]
+                corner_hz, designer.Q_4TH_STAGE1, sample_rate, dst_sos[0]
             ) and designer.c_WriteRbjBiquadHpf(
-                fc, designer.Q_4TH_STAGE2 * rho, sample_rate, dst_sos[1]
+                corner_hz, designer.Q_4TH_STAGE2 * rho, sample_rate, dst_sos[1]
             )
         except Exception:
             return False
