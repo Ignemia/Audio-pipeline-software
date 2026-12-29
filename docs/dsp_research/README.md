@@ -4,6 +4,8 @@ This folder is the **mandatory engineering reference library** for every DSP fil
 
 > **Mandatory Operating Rule (see [`AGENTS.md`](../../AGENTS.md))**:
 > Every single filter in Simply Voice **MUST** have a dedicated, source-cited research dossier in `docs/dsp_research/` backed by trustworthy peer-reviewed academic papers (IEEE, JAES/AES, Acta Acustica, EURASIP, arXiv, or standard DSP textbooks) and/or authoritative specialist documentation (ITU-T, ITU-R, EBU, WebRTC, SpeexDSP, FabFilter, Shure, DPA, iZotope). Those sources are **imperative** to how each filter's equations, detector topologies, stability guards, and scenario-specific default presets are designed and implemented.
+>
+> **Only research that can be downloaded (constant rule)**: a research paper or other source is used only when it can be downloaded. Before it is cited, a copy is downloaded, checked against the citation and stored for later reference; where its licence does not allow sharing, the copy stays outside git (`agent_memory/artifacts/papers/`, listed in its `catalog.md`). A source that cannot be downloaded is not used. The sources cited before this rule are checked in review round 7.
 
 ---
 

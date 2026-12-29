@@ -77,6 +77,8 @@ Welcome, Agent. You are assisting in the design, development, and maintenance of
 
 **Every single DSP filter, conditioning stage, analyzer, or audio algorithm** (`MicInput`, `VirtualOutput`, `NoiseGate`, `EchoCancellation` & `Dereverb`, `HighPassFilter`, `Compressor`, `PeakLimiter`, `GraphicEQ`, `RtaAnalyzer`, `AiDenoise`, `DualMicAnc`, etc.) **MUST** be grounded in trustworthy peer-reviewed research and specialist audio-engineering documentation in [`docs/dsp_research/`](./docs/dsp_research/README.md) with verified DOIs/URLs before its plan can pass `Plan review` or enter `Implement`.
 
+**Only research that can be downloaded (constant rule).** A research paper or other source is used only when it can be downloaded. Before it is cited, download a copy, check that it is the cited work and store it for later reference. Where its licence does not allow sharing, the copy stays outside git (`agent_memory/artifacts/papers/`, listed in its `catalog.md`). A source that cannot be downloaded is not used.
+
 ---
 
 ## 🔍 Mandatory Planning, Approval & Post-Implementation Sync
