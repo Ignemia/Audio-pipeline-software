@@ -159,7 +159,7 @@ class SpeechGateNode(AudioNode, IVoiceActivitySource, IAsyncWorkerNode):
 | `backend` | str | silero_onnx / heuristic (/ resonant_cnn after 13-002) | silero_onnx | Adv | geometry change |
 | `onThresh` | float | 0.06–0.95 | 0.50 | Adv | G11 |
 | `offThresh` | float | 0.01–0.90 | 0.35 | Adv | effective = clamp(off, 0.01, on − 0.05) |
-| `onsetMs` | float | 0–200 | 0 | Adv | neural 0 (C3), heuristic 40 |
+| `onsetMs` | float | 0–3000 | 40 | Basic + Adv | Minimum Speech Time (section 4b); v2.1 had 0–200 with 0 for the neural detector (C3) |
 | `hangoverMs` | float | 0–1500 | 300 | Adv | P.340 200 ms + margin |
 | `minHoldMs` | float | 0–1000 | 150 | Adv | |
 | `singingOpensGate` | bool | true / false | **false** | **Basic (top, prominent)** | Q5; honoured exactly only by backends with `m_supports_singing()` (13-002 CNN); with Silero/heuristic the panel shows "singing detection needs ResonantVAD-CNN" (Silero tends to treat singing as speech) |
@@ -170,7 +170,7 @@ class SpeechGateNode(AudioNode, IVoiceActivitySource, IAsyncWorkerNode):
 | `floorDb` | float | −120–0 | −120 | Adv | |
 | `modelPath` | str | '' or abs path | '' | Adv | |
 
-Presets (hypotheses calibrated by the 13-002 benchmark): conversation 0.50/0.35, hang 300, hold 150, L 150, rel 40 · noisy_desk 0.65/0.45, 350, 200, 150, 40 · whisper_sensitive 0.35/0.22, 450, 200, 200, 60 (**neural backends only**, C-R6) · fast_ptt 0.50/0.35, 150, 100, 100, 25.
+Presets (hypotheses calibrated by the 13-002 benchmark): conversation 0.50/0.35, hang 300, hold 150, L 120, rel 40 · noisy_desk 0.65/0.45, 350, 200, 120, 40 · whisper_sensitive 0.35/0.22, 450, 200, 200, 60 (**neural backends only**, C-R6) · fast_ptt 0.50/0.35, 150, 100, 60, 25.
 
 Telemetry (`SpeechGateTelemetryKeys`): `speech_probability`, `speech_active`, `vad_state`, `vad_backend`, `vad_decision_latency_ms`, `vad_inference_us`, `vad_fault`, `latency_samples` (shared key), `gain_linear`, `onset_clip_risk`, `frames_dropped`, `model_loaded`, `warmup_remaining`.
 
@@ -198,7 +198,7 @@ User report: the gate opened on a voice call heard from another room and closed 
 
 **Silero step** (mirrors `utils_vad.py` `OnnxWrapper`, verified): `x[0,:64] = context; x[0,64:] = hop512` → `run({input: x[1,576], state[2,1,128], sr: int64 16000})` → `context = x[0,-64:]`; `p = clamp(out[0,0], 0, 1)`; reset zeroes state and context. ORT session: 1 intra-op / 1 inter-op thread, SEQUENTIAL, CPU EP, `enable_cpu_mem_arena = False`; I/O names validated at load.
 
-**Latency budget (G1, hop-quantised):** `T_det = T_align + (k − 1)·T_hop + T_res + T_inf + T_poll + T_block`, with T_align ~ U(0, T_hop], k = hops until p̂ ≥ θ_on (typically 1–2, **to be measured**), T_res ≈ 0.32 ms (48→16 kHz, 32-tap polyphase, group delay 15.5 input samples), T_inf ≤ 1–3 ms, T_poll ≤ 2 ms, T_block ≤ one DSP block (2.7 ms @ 128/48 kHz). Silero: k = 1 → ≤ 40 ms, k = 2 → ≤ 72 ms, k = 4 → ≤ 136 ms, all inside the **150 ms default** (Q4: ≤ 250 ms acceptable). The guard `L ≥ T_det + ONSET_SAFETY_MS` is still measured online → `onset_clip_risk` (diagnostic only). T-LAT-1 is informative, not gating.
+**Latency budget (G1, hop-quantised):** `T_det = T_align + (k − 1)·T_hop + T_res + T_inf + T_poll + T_block`, with T_align ~ U(0, T_hop], k = hops until p̂ ≥ θ_on (typically 1–2, **to be measured**), T_res ≈ 0.32 ms (48→16 kHz, 32-tap polyphase, group delay 15.5 input samples), T_inf ≤ 1–3 ms, T_poll ≤ 2 ms, T_block ≤ one DSP block (2.7 ms @ 128/48 kHz). Silero: k = 1 → ≤ 40 ms, k = 2 → ≤ 72 ms, k = 4 → ≤ 136 ms, so k = 1 and 2 are inside the **120 ms default** lookahead (section 4b) and k = 4 is not (Q4: ≤ 250 ms acceptable). The guard `L ≥ T_det + ONSET_SAFETY_MS` is still measured online → `onset_clip_risk` (diagnostic only). T-LAT-1 is informative, not gating.
 
 **FSM** (per new `seq`): SILENT→ONSET when p̂ ≥ θ_on · ONSET→ACTIVE when held ≥ onsetMs (0 ⇒ immediate) · ONSET→SILENT when p̂ < θ_on · ACTIVE→HANGOVER when p̂ < θ_off ∧ held ≥ minHoldMs · HANGOVER→ACTIVE when p̂ ≥ θ_on · HANGOVER→SILENT after hangoverMs.
 
