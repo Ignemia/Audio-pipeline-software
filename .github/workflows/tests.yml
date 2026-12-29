@@ -90,6 +90,10 @@ jobs:
           npm --prefix frontend run typecheck
           npm --prefix frontend test
 
+      # In the Edge that Windows runners bring; nothing is installed.
+      - name: Layout check (nothing scrolls, overlaps or is cut off)
+        run: npm --prefix frontend run check:layout
+
       - name: The builds are ignored by git and change no tracked file
         shell: bash
         run: |

@@ -63,7 +63,7 @@ class TestCiWorkflow:
             github = (ROOT / ".github/workflows/tests.yml").read_text(encoding="utf-8")
             build = github.index("python tools/frontend_builder/__init__.py\n")
             assert github.index('test -z "$(git status --porcelain)"') > build
-            for command in ("run check:standards", "run typecheck", "test"):
+            for command in ("run check:standards", "run typecheck", "test", "run check:layout"):
                 assert f"npm --prefix frontend {command}\n" in github[build:], command
             assert "git diff --cached" not in github, "there is no committed build to compare"
         except Exception:

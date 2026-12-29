@@ -120,7 +120,7 @@ npm --prefix frontend run typecheck
 npm --prefix frontend test
 python tools/frontend_builder/__init__.py
 
-# After a change to the look: does something scroll, overlap or get cut off? (about 20 s, by hand, not in CI)
+# After a change to the look: does something scroll, overlap or get cut off? (about 20 s; needs the build)
 npm --prefix frontend run check:layout
 ```
 
