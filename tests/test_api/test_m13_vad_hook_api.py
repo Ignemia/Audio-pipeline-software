@@ -118,12 +118,13 @@ class TestM13VadHookApi:
         client = None
         try:
             client = SseTestClient(h.m_port, K.ROUTE_STREAM)
-            h.m_request_json("POST", K.ROUTE_TEST, {"active": True})
+            body: dict[str, object] = {"active": True, "hold_ms": 0}  # 0: no timed release
+            assert h.m_request_json("POST", K.ROUTE_TEST, body)[0] == 200
             assert client.m_wait_for(1)
             h.m_shutdown()
-            time.sleep(0.3)
-            vad = [e for e in client.m_events if e[1] == "vad"]
-            assert vad and vad[-1][3]["active"] is False
+            vad = client.m_wait_for(2)
+            assert [e[3]["active"] for e in vad] == [True, False]
+            assert vad[-1][3]["reason"] == "stop"
         except Exception:
             raise
         finally:
