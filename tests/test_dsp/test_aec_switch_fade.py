@@ -191,3 +191,45 @@ class TestEchoCancellationSwitchFade:
             raise
         finally:
             pass
+
+    @pytest.mark.parametrize("block", BypassTestConstants.BLOCKS)
+    def test_bypass_with_a_late_echo_is_click_free(self, block: int) -> None:
+        """The estimate is not heard before the speaker sound of the whole echo is known."""
+        try:
+            echo_delay = BypassTestConstants.FS * 80 // 1000  # later than the bypass blend
+            node = self.c_AdvancedNode(
+                {AecParamKeys.DELAY_MODE: "manual", AecParamKeys.MANUAL_DELAY_MS: 80.0}
+            )
+            off = BypassProbe.s_Blocks(3.0, block)  # the echo is learned by then
+            on = off + BypassProbe.s_Blocks(BypassTestConstants.BYPASS_S, block)
+            total = (on + BypassProbe.s_Blocks(1.0, block)) * block
+            speaker = 0.5 * HpfClickMeter.s_LowBandSignal(
+                BypassTestConstants.FS, total, 1, BypassTestConstants.PHASES
+            )
+            echo = np.zeros(total, dtype=np.float32)
+            echo[echo_delay:] = 0.8 * speaker[:-echo_delay]
+
+            def Bypass_Before_Block(index: int) -> bool:
+                """Bypass the node and switch it on again at the planned blocks."""
+                try:
+                    if index in (off, on):
+                        assert node.m_set_enabled(index == on)
+                    part = slice(index * block, (index + 1) * block)
+                    return node.m_set_reference_buffer(speaker[part], True)
+                except Exception:
+                    raise
+                finally:
+                    pass
+
+            out = HpfClickMeter.s_RunBlocks(node.m_process, echo, block, Bypass_Before_Block)
+            assert node.m_get_fault_state().m_get_total_failures() == 0
+            assert float(np.std(out[(off * block - 4800) : off * block])) < 0.01
+            assert float(np.std(out[-4800:])) < 0.01  # the path was kept
+            assert (
+                BypassProbe.s_ClickDbfs(out, on * block, total)
+                <= BypassTestConstants.MAX_CLICK_DBFS
+            )
+        except Exception:
+            raise
+        finally:
+            pass

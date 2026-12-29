@@ -101,7 +101,8 @@ class EchoHopProcessor:
     def m_clear_audio(self) -> bool:
         """Forget queued microphone sound; keep the learned echo path and delay.
 
-        The next hop cancels, or does not, without a blend.
+        With a learned path cancelling starts as after its switch: the speaker sound of the
+        whole echo is missing at first. Without one the estimate is silent, no blend is needed.
         """
         try:
             self.__m_hop_echo.fill(DspConstants.ZERO)
@@ -110,6 +111,8 @@ class EchoHopProcessor:
                 self.__m_post.m_reset(),
                 self.__m_cancel_fade.m_reset(),
             )
+            if self.__m_pbfdaf.m_has_learned_path():
+                self.__m_cancel_fade.m_begin_block(False)
             return all(results)
         except Exception:
             return False

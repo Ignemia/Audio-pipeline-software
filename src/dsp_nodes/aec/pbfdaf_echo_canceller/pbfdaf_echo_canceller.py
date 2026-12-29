@@ -145,6 +145,15 @@ class PbfdafEchoCanceller:
         finally:
             pass
 
+    def m_has_learned_path(self) -> bool:
+        """Return True once the filter that is heard holds an echo path."""
+        try:
+            return bool(self.__m_weights.any())
+        except Exception as exc:
+            raise RuntimeError(f"The learned echo path is unknown: {exc}") from exc
+        finally:
+            pass
+
     def m_reset(self) -> bool:
         """Clear frequency-domain histories, dual adaptive weights, and ERLE telemetry."""
         try:
