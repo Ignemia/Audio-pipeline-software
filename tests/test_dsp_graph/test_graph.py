@@ -1,7 +1,10 @@
 """Unit tests for AudioGraphService, Kahn's topological sort, cycle rejection, and ANC fan-in."""
 
+import pytest
+
 from src.api import GraphEdgeParser
-from src.dsp_graph import AudioGraphService, GraphEdge, InputPortRole
+from src.dsp_core import ServiceResult, StatusCode
+from src.dsp_graph import AudioGraphService, GraphConstants, GraphEdge, InputPortRole
 from src.dsp_nodes.passthrough import PassthroughAudioNode
 
 
@@ -147,6 +150,55 @@ class TestAudioGraphService:
             broken = graph.m_get_active_plan()
             assert broken.m_has_complete_path() is False
             assert broken.m_get_ordered_ids() == ()
+        except Exception:
+            raise
+        finally:
+            pass
+
+    @staticmethod
+    def c_Refused(graph: AudioGraphService, case: str) -> ServiceResult:
+        """Make the one call that the graph has to refuse in this case."""
+        try:
+            if case == "duplicate_node":
+                return graph.m_register_node(PassthroughAudioNode(node_id="gate", name="Twin"))
+            if case == "node_limit":
+                for index in range(GraphConstants.MAX_NODES - len(graph.m_get_all_nodes())):
+                    spare = PassthroughAudioNode(node_id=f"spare_{index}", name="Spare")
+                    assert graph.m_register_node(spare).m_is_ok()
+                return graph.m_register_node(PassthroughAudioNode(node_id="one_more", name="No"))
+            if case == "unknown_removal":
+                return graph.m_remove_node("ghost")
+            if case == "edge_limit":
+                many = [GraphEdge("input", "output")] * (GraphConstants.MAX_EDGES + 1)
+                return graph.m_replace_edges(many)
+            return graph.m_replace_edges([GraphEdge("input", "ghost")])
+        except Exception:
+            raise
+        finally:
+            pass
+
+    @pytest.mark.parametrize(
+        ("case", "message"),
+        [
+            ("duplicate_node", GraphConstants.MSG_NODE_EXISTS),
+            ("node_limit", GraphConstants.MSG_MAX_NODES),
+            ("unknown_removal", GraphConstants.MSG_NODE_NOT_FOUND),
+            ("edge_limit", GraphConstants.MSG_MAX_EDGES),
+            ("edge_to_unknown", GraphConstants.MSG_NODE_NOT_FOUND),
+        ],
+    )
+    def test_a_refused_change_keeps_the_active_topology(self, case: str, message: str) -> None:
+        """A refused node or edge change reports why; edges and processing order stay."""
+        try:
+            graph = self.s_BuildGraphWithNodes(("input", "gate", "output"))
+            edges = [GraphEdge("input", "gate"), GraphEdge("gate", "output")]
+            assert graph.m_replace_edges(edges).m_is_ok()
+            result = self.c_Refused(graph, case)
+            assert result.m_is_err()
+            assert result.m_get_code() == StatusCode.INVALID_PARAMETER
+            assert message in result.m_get_message()
+            assert graph.m_get_edges() == edges
+            assert graph.m_get_active_plan().m_get_ordered_ids() == ("input", "gate", "output")
         except Exception:
             raise
         finally:
