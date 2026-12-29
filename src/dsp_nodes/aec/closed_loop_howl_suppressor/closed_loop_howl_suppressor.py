@@ -2,67 +2,39 @@
 
 import numpy as np
 
-from src.dsp_math import (
-    DspConstants,
-    DspPrimitiveConstants,
-)
+from src.dsp_math import DspConstants, DspPrimitiveConstants
 from src.dsp_nodes.aec.aec_constants import AecConstants
 
 
 class ClosedLoopHowlSuppressor:
     """PNPR + PAPR + IPMP notch, held off in double talk, plus a five-criteria emergency path."""
 
-    def __init__(self, bins: int = DspPrimitiveConstants.DEFAULT_STFT_SIZE // 2 + 1) -> None:
-        """Initialize cumulative-sum buffers and harmonic exclusion masks."""
-        try:
-            self.__m_bins: int = max(3, bins)
-            self.__m_streak: np.ndarray = np.zeros(self.__m_bins, dtype=np.int32)
-            self.__m_emergency_streak: np.ndarray = np.zeros(self.__m_bins, dtype=np.int32)
-            self.__m_prev_psd: np.ndarray = np.zeros(self.__m_bins, dtype=np.float32)
-            self.__m_cs_buf: np.ndarray = np.zeros(self.__m_bins + 1, dtype=np.float64)
-            self.__m_lo: np.ndarray = np.zeros(self.__m_bins, dtype=np.int32)
-            self.__m_hi: np.ndarray = np.zeros(self.__m_bins, dtype=np.int32)
-            self.__m_in_lo: np.ndarray = np.zeros(self.__m_bins, dtype=np.int32)
-            self.__m_in_hi: np.ndarray = np.zeros(self.__m_bins, dtype=np.int32)
-            self.__m_nb_cnt: np.ndarray = np.ones(self.__m_bins, dtype=np.float32)
-            self.__m_h2_valid: np.ndarray = np.zeros(self.__m_bins, dtype=bool)
-            self.__m_h2_k: np.ndarray = np.zeros(self.__m_bins, dtype=np.int32)
-            self.__m_h2_m1: np.ndarray = np.zeros(self.__m_bins, dtype=np.int32)
-            self.__m_h2_p1: np.ndarray = np.zeros(self.__m_bins, dtype=np.int32)
-            self.__m_howl_bins_attenuated: int = 0
-            if not self.m_configure(self.__m_bins):
-                raise RuntimeError("Failed configuring ClosedLoopHowlSuppressor")
-        except Exception as exc:
-            raise RuntimeError(f"Failed initializing ClosedLoopHowlSuppressor: {exc}") from exc
-        finally:
-            pass
-
-    def m_configure(self, bins: int) -> bool:
+    def __init__(self) -> None:
         """Pre-allocate cumulative-sum, harmonic PHPR index bounds, and persistence arrays."""
         try:
-            b = max(3, bins)
-            self.__m_bins = b
-            self.__m_streak = np.zeros(b, dtype=np.int32)
-            self.__m_emergency_streak = np.zeros(b, dtype=np.int32)
-            self.__m_prev_psd = np.zeros(b, dtype=np.float32)
-            self.__m_cs_buf = np.zeros(b + 1, dtype=np.float64)
+            b = AecConstants.POST_BINS
+            self.__m_streak: np.ndarray = np.zeros(b, dtype=np.int32)
+            self.__m_emergency_streak: np.ndarray = np.zeros(b, dtype=np.int32)
+            self.__m_prev_psd: np.ndarray = np.zeros(b, dtype=np.float32)
+            self.__m_cs_buf: np.ndarray = np.zeros(b + 1, dtype=np.float64)
             idx_k = np.arange(b, dtype=np.int32)
-            self.__m_lo = np.maximum(0, idx_k - AecConstants.HOWL_OUTER_RADIUS)
-            self.__m_hi = np.minimum(b, idx_k + AecConstants.HOWL_OUTER_RADIUS + 1)
-            self.__m_in_lo = np.maximum(0, idx_k - AecConstants.HOWL_INNER_RADIUS)
-            self.__m_in_hi = np.minimum(b, idx_k + AecConstants.HOWL_INNER_RADIUS + 1)
-            self.__m_nb_cnt = np.maximum(
+            self.__m_lo: np.ndarray = np.maximum(0, idx_k - AecConstants.HOWL_OUTER_RADIUS)
+            self.__m_hi: np.ndarray = np.minimum(b, idx_k + AecConstants.HOWL_OUTER_RADIUS + 1)
+            self.__m_in_lo: np.ndarray = np.maximum(0, idx_k - AecConstants.HOWL_INNER_RADIUS)
+            self.__m_in_hi: np.ndarray = np.minimum(
+                b, idx_k + AecConstants.HOWL_INNER_RADIUS + 1
+            )
+            self.__m_nb_cnt: np.ndarray = np.maximum(
                 1,
                 (self.__m_hi - self.__m_lo) - (self.__m_in_hi - self.__m_in_lo),
             ).astype(np.float32)
-            self.__m_h2_valid = (idx_k >= 2) & ((2 * idx_k + 1) < b)
-            self.__m_h2_k = np.where(self.__m_h2_valid, 2 * idx_k, 0).astype(np.int32)
-            self.__m_h2_m1 = np.maximum(0, self.__m_h2_k - 1).astype(np.int32)
-            self.__m_h2_p1 = np.minimum(b - 1, self.__m_h2_k + 1).astype(np.int32)
-            self.__m_howl_bins_attenuated = 0
-            return True
-        except Exception:
-            return False
+            self.__m_h2_valid: np.ndarray = (idx_k >= 2) & ((2 * idx_k + 1) < b)
+            self.__m_h2_k: np.ndarray = np.where(self.__m_h2_valid, 2 * idx_k, 0).astype(np.int32)
+            self.__m_h2_m1: np.ndarray = np.maximum(0, self.__m_h2_k - 1).astype(np.int32)
+            self.__m_h2_p1: np.ndarray = np.minimum(b - 1, self.__m_h2_k + 1).astype(np.int32)
+            self.__m_howl_bins_attenuated: int = 0
+        except Exception as exc:
+            raise RuntimeError(f"Failed initializing ClosedLoopHowlSuppressor: {exc}") from exc
         finally:
             pass
 
@@ -99,7 +71,7 @@ class ClosedLoopHowlSuppressor:
     ) -> int:
         """Compute per-bin howl notch gain via standard and DTD-independent 5-criteria path."""
         try:
-            b = self.__m_bins
+            b = AecConstants.POST_BINS
             out_gain[:b].fill(DspConstants.UNITY)
             p_view = psd_raw[:b]
             if not has_ref:

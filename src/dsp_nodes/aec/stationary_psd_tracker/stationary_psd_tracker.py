@@ -2,45 +2,25 @@
 
 import numpy as np
 
-from src.dsp_math import (
-    DspConstants,
-    DspPrimitiveConstants,
-    OnePoleSmoother,
-    SubWindowMinimum,
-)
+from src.dsp_math import DspConstants, DspPrimitiveConstants, OnePoleSmoother, SubWindowMinimum
 from src.dsp_nodes.aec.aec_constants import AecConstants
 
 
 class StationaryPsdTracker:
     """MCRA stationary noise PSD tracker extracting transient reverb excess."""
 
-    def __init__(self, bins: int = DspPrimitiveConstants.DEFAULT_STFT_SIZE // 2 + 1) -> None:
+    def __init__(self) -> None:
         """Initialize MCRA sub-window minimum tracker and PSD state buffers."""
         try:
-            self.__m_bins: int = max(3, bins)
-            self.__m_min_tracker: SubWindowMinimum = SubWindowMinimum(self.__m_bins)
-            self.__m_mcra_p: np.ndarray = np.zeros(self.__m_bins, dtype=np.float32)
-            self.__m_noise_psd: np.ndarray = np.zeros(self.__m_bins, dtype=np.float32)
+            bins = AecConstants.POST_BINS
+            self.__m_min_tracker: SubWindowMinimum = SubWindowMinimum(bins)
+            self.__m_mcra_p: np.ndarray = np.zeros(bins, dtype=np.float32)
+            self.__m_noise_psd: np.ndarray = np.zeros(bins, dtype=np.float32)
             self.__m_primed: bool = False
-            if not self.m_configure(self.__m_bins):
-                raise RuntimeError("Failed configuring StationaryPsdTracker")
+            if not self.m_reset():
+                raise RuntimeError("Failed resetting StationaryPsdTracker")
         except Exception as exc:
             raise RuntimeError(f"Failed initializing StationaryPsdTracker: {exc}") from exc
-        finally:
-            pass
-
-    def m_configure(self, bins: int) -> bool:
-        """Resize MCRA spectral buffers for bin count."""
-        try:
-            b = max(3, bins)
-            if b != self.__m_bins:
-                self.__m_bins = b
-                self.__m_min_tracker.m_configure(b)
-                self.__m_mcra_p = np.zeros(b, dtype=np.float32)
-                self.__m_noise_psd = np.zeros(b, dtype=np.float32)
-            return self.m_reset()
-        except Exception:
-            return False
         finally:
             pass
 
@@ -64,7 +44,7 @@ class StationaryPsdTracker:
     ) -> bool:
         """Update MCRA stationary noise floor and write transient excess into transient_out."""
         try:
-            b = self.__m_bins
+            b = AecConstants.POST_BINS
             psd_v = psd_smooth[:b]
             if not self.__m_primed:
                 np.copyto(self.__m_noise_psd, psd_v, casting="unsafe")

@@ -130,7 +130,7 @@ class TestAecRecoveryAndHowl:
         """ClosedLoopHowlSuppressor notches persistent howl but protects vowels during DTD."""
         try:
             bins = 257
-            howl = ClosedLoopHowlSuppressor(bins=bins)
+            howl = ClosedLoopHowlSuppressor()
             psd = np.full(bins, 1e-6, dtype=np.float32)
             psd[40] = 0.05
             out_gain = np.ones(bins, dtype=np.float32)
@@ -271,7 +271,7 @@ class TestAecRecoveryAndHowl:
         """Step 3 emergency howl catches feedback under latched DTD & holds post-reset RES."""
         try:
             bins = 257
-            howl = ClosedLoopHowlSuppressor(bins=bins)
+            howl = ClosedLoopHowlSuppressor()
             psd = np.full(bins, 1e-6, dtype=np.float32)
             psd[40] = 0.05
             out_gain = np.ones(bins, dtype=np.float32)

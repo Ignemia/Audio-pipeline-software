@@ -143,6 +143,7 @@ class AecConstants:
     DTD_EXCESS_BASE: float = 2.2
 
     RT60_LN1000: float = 6.907755278982137
+    POST_BINS: int = DspPrimitiveConstants.DEFAULT_STFT_SIZE // 2 + 1  # post filter spectra
     POST_PSD_RING_FRAMES: int = 32
     POST_GAIN_ATTACK: float = 0.72
     POST_GAIN_RELEASE: float = 0.45

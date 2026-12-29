@@ -36,8 +36,7 @@ class SpectralPostFilterService:
                 fft_size=DspPrimitiveConstants.DEFAULT_STFT_SIZE,
                 hop_size=DspPrimitiveConstants.DEFAULT_STFT_HOP,
             )
-            bins = DspPrimitiveConstants.DEFAULT_STFT_SIZE // 2 + 1
-            self.__m_bins: int = bins
+            bins = AecConstants.POST_BINS
             self.__m_psd_ring: np.ndarray = np.zeros(
                 (AecConstants.POST_PSD_RING_FRAMES, bins), dtype=np.float32
             )
@@ -57,8 +56,8 @@ class SpectralPostFilterService:
             self.__m_g_term: np.ndarray = np.ones(bins, dtype=np.float32)
             self.__m_g_howl: np.ndarray = np.ones(bins, dtype=np.float32)
             self.__m_gain_smooth: np.ndarray = np.ones(bins, dtype=np.float32)
-            self.__m_stat_tracker: StationaryPsdTracker = StationaryPsdTracker(bins=bins)
-            self.__m_howl_guard: ClosedLoopHowlSuppressor = ClosedLoopHowlSuppressor(bins=bins)
+            self.__m_stat_tracker: StationaryPsdTracker = StationaryPsdTracker()
+            self.__m_howl_guard: ClosedLoopHowlSuppressor = ClosedLoopHowlSuppressor()
 
             self.__m_cold_echo_hops: int = 0
             self.__m_low_erle_hops: int = 0
@@ -207,12 +206,9 @@ class SpectralPostFilterService:
         """Apply light [0.2, 0.6, 0.2] inter-bin smoothing to prevent musical-noise tone spikes."""
         try:
             np.copyto(dst_psd, src_psd, casting="unsafe")
-            if self.__m_bins >= 3:
-                side_w = AecConstants.POST_SPEC_SIDE_WEIGHT
-                ctr_w = AecConstants.POST_SPEC_CENTER_WEIGHT
-                dst_psd[1:-1] = (
-                    side_w * src_psd[:-2] + ctr_w * src_psd[1:-1] + side_w * src_psd[2:]
-                )
+            side_w = AecConstants.POST_SPEC_SIDE_WEIGHT
+            ctr_w = AecConstants.POST_SPEC_CENTER_WEIGHT
+            dst_psd[1:-1] = side_w * src_psd[:-2] + ctr_w * src_psd[1:-1] + side_w * src_psd[2:]
             return True
         except Exception:
             return False
