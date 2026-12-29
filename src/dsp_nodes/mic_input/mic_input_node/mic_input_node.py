@@ -44,7 +44,7 @@ class MicInputNode(IoLevelNode):
                 name=name,
                 sample_rate=sample_rate,
                 implementation_status=implementation_status,
-                gain_keys=IoNodeParamKeys.INPUT_GAIN_ALIASES,
+                gain_key=IoNodeParamKeys.TRIM,
             )
             self.__m_dc_block: bool = True
             self.__m_dc_switch: BypassCrossfader = BypassCrossfader(sample_rate)

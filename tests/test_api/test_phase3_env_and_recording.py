@@ -151,7 +151,7 @@ class TestPhase3EnvAndRecordingApi:
         try:
             assert h.m_request_json("PUT", "/api/global", {"input_device_index": 2})[0] == 200
             assert (
-                h.m_request_json("PUT", "/api/nodes/output", {"params": {"trim": -6.0}})[0] == 200
+                h.m_request_json("PUT", "/api/nodes/output", {"params": {"gain": -6.0}})[0] == 200
             )
             assert (
                 h.m_request_json("POST", "/api/audition", {"selected_node_ids": ["output"]})[0]

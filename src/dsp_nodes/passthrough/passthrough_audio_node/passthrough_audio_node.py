@@ -78,7 +78,7 @@ class PassthroughAudioNode(AudioNode):
     def m_validate_parameter(self, param_name: str, value: object) -> ServiceResult[bool]:
         """Side-effect-free check of m_set_parameter: a batch is checked before any is set."""
         try:
-            if param_name in IoNodeParamKeys.INPUT_GAIN_ALIASES:
+            if param_name == IoNodeParamKeys.TRIM:
                 parsed = self.__m_gain.m_validate_gain_db(value)
             elif param_name == IoNodeParamKeys.OUTPUT_CAP:
                 parsed = self.__m_cap.m_validate_cap_db(value)
@@ -97,16 +97,13 @@ class PassthroughAudioNode(AudioNode):
             pass
 
     def m_set_parameter(self, param_name: str, value: object) -> ServiceResult[bool]:
-        """Validate numeric gain/trim, output cap, and polarity flags cleanly."""
+        """Validate numeric trim, output cap, and polarity flags cleanly."""
         try:
-            if param_name in IoNodeParamKeys.INPUT_GAIN_ALIASES:
+            if param_name == IoNodeParamKeys.TRIM:
                 gain_res = self.__m_gain.m_set_gain_db(value)
                 numeric = gain_res.m_get_data()
                 if gain_res.m_is_err() or numeric is None:
                     return gain_res.m_as_error(False)
-                for alias in IoNodeParamKeys.INPUT_GAIN_ALIASES:
-                    if alias != param_name:
-                        self.m_parameters.pop(alias, None)
                 return super().m_set_parameter(param_name, numeric)
 
             if param_name == IoNodeParamKeys.OUTPUT_CAP:

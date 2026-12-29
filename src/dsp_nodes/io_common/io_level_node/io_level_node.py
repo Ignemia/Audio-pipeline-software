@@ -33,9 +33,9 @@ class IoLevelNode(AudioNode):
         name: str,
         sample_rate: int,
         implementation_status: NodeImplementationStatus,
-        gain_keys: tuple[str, ...],
+        gain_key: str,
     ) -> None:
-        """Accept the gain under every name in gain_keys and show it under the first."""
+        """Take the gain as the parameter gain_key."""
         try:
             super().__init__(
                 node_id=node_id,
@@ -44,7 +44,7 @@ class IoLevelNode(AudioNode):
                 implementation_status=implementation_status,
             )
             self.m_install_bypass_transition(BypassCrossfader(sample_rate))
-            self.__m_gain_keys: tuple[str, ...] = gain_keys
+            self.__m_gain_key: str = gain_key
             self.__m_fallback: FaultFallbackStage = FaultFallbackStage()
             self.m_gain: GainStage = GainStage(
                 sample_rate,
@@ -79,7 +79,7 @@ class IoLevelNode(AudioNode):
         try:
             if not self.m_gain.m_restore_defaults():
                 return False
-            self.m_parameters[self.__m_gain_keys[0]] = self.m_gain.m_get_gain_db()
+            self.m_parameters[self.__m_gain_key] = self.m_gain.m_get_gain_db()
             self.m_parameters[IoNodeParamKeys.GAIN_SMOOTH_MS] = self.m_gain.m_get_smooth_ms()
             return True
         except Exception:
@@ -138,7 +138,7 @@ class IoLevelNode(AudioNode):
     def m_validate_parameter(self, param_name: str, value: object) -> ServiceResult[bool]:
         """Check a gain or smoothing time without setting it; accept other names."""
         try:
-            if param_name in self.__m_gain_keys:
+            if param_name == self.__m_gain_key:
                 parsed = self.m_gain.m_validate_gain_db(value)
             elif param_name == IoNodeParamKeys.GAIN_SMOOTH_MS:
                 parsed = self.m_gain.m_validate_smooth_ms(value)
@@ -155,21 +155,16 @@ class IoLevelNode(AudioNode):
     def m_set_parameter(self, param_name: str, value: object) -> ServiceResult[bool]:
         """Set the gain or the smoothing time; other names are only stored."""
         try:
-            if param_name in self.__m_gain_keys:
+            if param_name == self.__m_gain_key:
                 applied = self.m_gain.m_set_gain_db(value)
-                shown_name = self.__m_gain_keys[0]
             elif param_name == IoNodeParamKeys.GAIN_SMOOTH_MS:
                 applied = self.m_apply_smooth_ms(value)
-                shown_name = param_name
             else:
                 return super().m_set_parameter(param_name, value)
             number = applied.m_get_data()
             if applied.m_is_err() or number is None:
                 return applied.m_as_error(False)
-            if param_name in self.__m_gain_keys:
-                for other_name in self.__m_gain_keys[1:]:
-                    self.m_parameters.pop(other_name, None)
-            return super().m_set_parameter(shown_name, number)
+            return super().m_set_parameter(param_name, number)
         except Exception as exc:
             return ServiceResult.s_Err(
                 f"Failed setting {self.m_name} parameter: {exc}", StatusCode.ERROR, False

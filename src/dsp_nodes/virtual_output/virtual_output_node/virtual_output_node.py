@@ -36,7 +36,7 @@ class VirtualOutputNode(IoLevelNode):
                 name=name,
                 sample_rate=sample_rate,
                 implementation_status=implementation_status,
-                gain_keys=IoNodeParamKeys.OUTPUT_GAIN_ALIASES,
+                gain_key=IoNodeParamKeys.GAIN,
             )
             self.__m_cap: CeilingCap = CeilingCap(
                 sample_rate,

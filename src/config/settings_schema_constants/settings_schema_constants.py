@@ -1,11 +1,13 @@
 """Centralized schema versions, bounds, defaults, and diagnostic messages."""
 
+from typing import ClassVar
+
 from src import AppMetadata
 from src.audio import BufferSizePreset
 from src.config.enums import HardwareTier
-from src.dsp_core import NodeConfigMode
+from src.dsp_core import NodeConfigMode, NodeIds
 from src.dsp_nodes.eq import EqConstants
-from src.dsp_nodes.io_common import IoNodeConstants
+from src.dsp_nodes.io_common import IoNodeConstants, IoNodeParamKeys
 
 
 class SettingsSchemaConstants:
@@ -28,6 +30,17 @@ class SettingsSchemaConstants:
     COORD_MATCH_TOLERANCE: float = 1e-3  # places of cards
     # Old default master destination; settings that still hold it read as None.
     LEGACY_DEFAULT_DEST: str = IoNodeConstants.DEFAULT_OUTPUT_DEST
+    # Parameter names of old files per node; each is read as the name the node takes.
+    LEGACY_INPUT_NAMES: ClassVar[dict[str, str]] = {
+        "gain": IoNodeParamKeys.TRIM,
+        "gain_db": IoNodeParamKeys.TRIM,
+    }
+    LEGACY_PARAM_NAMES: ClassVar[dict[str, dict[str, str]]] = {
+        NodeIds.INPUT: LEGACY_INPUT_NAMES,
+        NodeIds.ANC_INPUT: LEGACY_INPUT_NAMES,
+        NodeIds.ANC_FILTER: LEGACY_INPUT_NAMES,
+        NodeIds.OUTPUT: {"trim": IoNodeParamKeys.GAIN, "gain_db": IoNodeParamKeys.GAIN},
+    }
     # Moved bands keep a little more than the eq node requires (EQ-R13), as in the webapp.
     EQ_BAND_GAP_MARGIN_HZ: float = 0.01
     EQ_BAND_DIGITS: int = 2

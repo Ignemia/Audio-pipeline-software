@@ -164,6 +164,10 @@ class NodeSettingsModel:
                 if isinstance(raw_params, dict)
                 else None
             )
+            renamed = SettingsSchemaConstants.LEGACY_PARAM_NAMES.get(node_id, {})
+            if parsed_params is not None:
+                for old_name in [name for name in parsed_params if name in renamed]:
+                    parsed_params[renamed[old_name]] = parsed_params.pop(old_name)
             legacy_key = SettingsJsonKeys.ACTIVE_PRESET_LEGACY
             if parsed_params is not None and legacy_key in parsed_params:
                 # Old files keep the preset among the parameters; it wins over the field.
