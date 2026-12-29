@@ -98,6 +98,27 @@ class TestWasapiCaptureCalls:
         finally:
             pass
 
+    def test_one_read_empties_a_full_buffer_at_the_highest_rate(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """QUALITY-AUDIO-28: sound left behind by a read would stay late for good at 192 kHz."""
+        try:
+            com = ScriptedComCalls(monkeypatch)
+            period = np.zeros(2 * 1920, np.float32)  # 10 ms at 192 kHz, stereo
+            com.m_on(*NEXT, *[ScriptedComCalls.s_Set({0: frames}) for frames in [1920] * 10 + [0]])
+            com.m_on(*GET, *[self.c_Packet(period, 0, []) for _ in range(10)])
+            com.m_on(*RELEASE, lambda _arguments: 0)
+            packet = stream_utils.Audio_Drain_Capture_Packets(
+                ctypes.c_void_p(CAPTURE),
+                Wasapi.MAX_PACKET_FRAMES,
+                WasapiMixFormat(192000, 2, 32, 8, True),
+            )
+            assert packet.m_frame_count() == 19200
+        except Exception:
+            raise
+        finally:
+            pass
+
     def test_a_packet_that_cannot_be_decoded_is_still_given_back(
         self, monkeypatch: pytest.MonkeyPatch
     ) -> None:
@@ -146,11 +167,15 @@ class TestWasapiCaptureCalls:
                 m_get_handle=lambda: 99,
                 m_close=lambda: closed.append(True),
             )
-            flags: list[int] = []
+            asked: list[tuple[int, int]] = []  # flags, buffer length
             monkeypatch.setattr(stream_utils, "NamedEvent", lambda **_: event)
             com.m_on(DEVICE, Wasapi.SLOT_DEV_ACTIVATE, ScriptedComCalls.s_Set({3: FALLBACK}))
-            com.m_on(CLIENT, Wasapi.SLOT_AC_INITIALIZE, lambda args: flags.append(args[1]) or 0)
-            com.m_on(FALLBACK, Wasapi.SLOT_AC_INITIALIZE, lambda args: flags.append(args[1]) or 0)
+            for client in (CLIENT, FALLBACK):
+                com.m_on(
+                    client,
+                    Wasapi.SLOT_AC_INITIALIZE,
+                    lambda args: asked.append((args[1], args[2])) or 0,
+                )
             com.m_on(CLIENT, Wasapi.SLOT_AC_SET_EVENT_HANDLE, ScriptedComCalls.s_Set({}, -1))
             result = stream_utils.Audio_Init_Event_Or_Polling_Client(
                 WasapiRenderEndpoint(ctypes.c_void_p(DEVICE)),
@@ -168,7 +193,11 @@ class TestWasapiCaptureCalls:
                 (FALLBACK, Wasapi.SLOT_AC_INITIALIZE),
             ]
             loopback = Wasapi.AUDCLNT_STREAMFLAGS_LOOPBACK
-            assert flags == [loopback | Wasapi.AUDCLNT_STREAMFLAGS_EVENTCALLBACK, loopback]
+            buffer_hns = 1_000_000  # 100 ms, as long as the app was seen to stall (KD-068)
+            assert asked == [
+                (loopback | Wasapi.AUDCLNT_STREAMFLAGS_EVENTCALLBACK, buffer_hns),
+                (loopback, buffer_hns),
+            ]
         except Exception:
             raise
         finally:

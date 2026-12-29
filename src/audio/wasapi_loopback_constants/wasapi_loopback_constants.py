@@ -26,7 +26,7 @@ class WasapiLoopbackConstants:
     AUDCLNT_BUFFERFLAGS_DATA_DISCONTINUITY: int = 0x1
     AUDCLNT_BUFFERFLAGS_SILENT: int = 0x2
     AUDCLNT_BUFFERFLAGS_TIMESTAMP_ERROR: int = 0x4
-    BUFFER_DURATION_HNS: int = 200_000
+    BUFFER_DURATION_HNS: int = 1_000_000  # 100 ms: room for a late capture thread, no delay
     SILENT_KEEPER_BUFFER_HNS: int = 400_000
     EVENT_WAIT_TIMEOUT_MS: int = 20
     DEFAULT_PERIOD_MS: float = 10.0
@@ -45,7 +45,7 @@ class WasapiLoopbackConstants:
 
     DEFAULT_ENDPOINT_ID: str = DspBaseConstants.DEFAULT_SPEAKER_ID
     DEFAULT_FRIENDLY_NAME: str = "OS Default Speaker Output"
-    MAX_PACKET_FRAMES: int = 1920
+    MAX_PACKET_FRAMES: int = 19200  # one read empties the whole buffer, up to 192 kHz
     BYTES_PER_INT24: int = 3
     CAPTURE_POLL_SLEEP_S: float = 0.002
     STOP_JOIN_TIMEOUT_S: float = 1.5
