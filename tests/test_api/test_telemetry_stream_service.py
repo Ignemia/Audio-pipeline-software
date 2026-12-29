@@ -75,6 +75,36 @@ class TestTelemetryStreamService:
         finally:
             pass
 
+    def test_nothing_is_written_while_no_page_is_open(self) -> None:
+        """The loop leaves the source alone; a page that opens gets a frame of that moment."""
+        try:
+            source = FakeTelemetrySource(fresh=False)
+            rounds = [0]
+
+            def count_rounds(_delay_s: float) -> bool:
+                """Stop after five rounds, each with a newer packet."""
+                rounds[0] += 1
+                source.m_stamp += 1
+                return rounds[0] % 5 == 0
+
+            service = TelemetryStreamService(source, SseClientRegistry(), wait=count_rounds)
+            service.m_run_loop()
+            assert service.m_get_status_dict()["seq"] == 0
+            first = service.m_open_client().m_get_data()
+            assert first is not None
+            service.m_run_loop()
+            assert service.m_get_status_dict()["seq"] == 5
+            assert service.m_close_client(first)
+            service.m_run_loop()
+            second = service.m_open_client().m_get_data()
+            assert second is not None
+            _outcome, frame = second.m_pop(0.0)
+            assert f'"t_ns":{source.m_stamp}'.encode() in frame
+        except Exception:
+            raise
+        finally:
+            pass
+
     def test_stop_joins_thread_and_closes_clients(self) -> None:
         """m_stop returns True, the thread is gone and every channel is closed."""
         try:
@@ -118,7 +148,9 @@ class TestTelemetryStreamService:
                     pass
 
         before = set(threading.enumerate())
-        svc = TelemetryStreamService(_SlowSource(fresh=True), SseClientRegistry())
+        registry = SseClientRegistry()
+        registry.m_register(SseStreamConstants.CHANNEL_CAPACITY)  # an open page to publish for
+        svc = TelemetryStreamService(_SlowSource(fresh=True), registry)
         try:
             assert svc.m_start() and entered.wait(5.0)
             assert not svc.m_stop() and svc.m_start()

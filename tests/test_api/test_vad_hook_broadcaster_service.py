@@ -8,6 +8,7 @@ import pytest
 
 from src.api import SseClientRegistry, SsePopOutcome, VadHookBroadcasterService
 from src.api.vad_hook_constants import VadHookConstants as K
+from src.common import WorkerThread
 from src.diagnostics import RuntimeLog
 from src.dsp_core import VoiceActivityEvent
 from tests.support.fake_voice_activity_source import FakeVoiceActivitySource
@@ -97,6 +98,31 @@ class TestVadHookBroadcasterService:
             sent = [(p["node_id"], p["active"]) for p in H.s_Payloads(H.s_Drain(ch))]
             assert sorted(sent) == [("bad", False), ("good", True)]
             log_error.assert_called_once()
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_the_hook_looks_rarely_while_nobody_listens(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """500 looks per second are only worth it for a connected push-to-talk tool."""
+        try:
+            svc = VadHookBroadcasterService(lambda: [])
+            waits: list[float] = []
+
+            def note_wait(_worker: WorkerThread, seconds: float) -> bool:
+                """Remember the pause; a client comes after the first one, the end after two."""
+                waits.append(seconds)
+                if len(waits) == 1:
+                    H.s_Open(svc)
+                else:
+                    _worker.m_request_stop()
+                return False
+
+            monkeypatch.setattr(WorkerThread, "m_wait_for_stop", note_wait)
+            assert svc.m_run_loop()
+            assert waits == [K.IDLE_POLL_MS / 1000.0, K.POLL_MS / 1000.0]
         except Exception:
             raise
         finally:

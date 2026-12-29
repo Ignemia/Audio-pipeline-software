@@ -8,6 +8,7 @@ class VadHookConstants:
     ROUTE_VAD_STATUS: str = "/api/hooks/vad/status"
     ROUTE_VAD_TEST: str = "/api/hooks/vad/test"
     POLL_MS: float = 2.0
+    IDLE_POLL_MS: float = 50.0  # without a client: the states stay known, for a new one
     HEARTBEAT_S: float = 1.0
     CHANNEL_CAPACITY: int = 30
     MAX_CLIENTS: int = 8

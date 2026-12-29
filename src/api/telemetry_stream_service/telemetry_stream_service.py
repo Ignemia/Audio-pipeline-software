@@ -48,7 +48,6 @@ class TelemetryStreamService(BaseSseStreamService):
             self.__m_lock: threading.Lock = threading.Lock()
             self.__m_seq: int = 0
             self.__m_last_timestamp_ns: int = -1
-            self.__m_last_frame: bytes = b""
             self.__m_failures: FirstErrorLog = FirstErrorLog(RuntimeEventCategory.API)
         except Exception:
             raise
@@ -74,7 +73,6 @@ class TelemetryStreamService(BaseSseStreamService):
             with self.__m_lock:
                 self.__m_seq += 1
                 self.__m_last_timestamp_ns = stamp
-                self.__m_last_frame = frame
             self.__m_registry.m_broadcast(frame)
             return True
         except Exception as exc:
@@ -83,11 +81,20 @@ class TelemetryStreamService(BaseSseStreamService):
         finally:
             pass
 
+    def __m_publish_if_watched(self) -> bool:
+        """Publish while a page is open; without one the packets would be written for nobody."""
+        try:
+            return self.__m_registry.m_get_client_count() > 0 and self.m_publish_once()
+        except Exception:
+            raise
+        finally:
+            pass
+
     def m_run_loop(self) -> bool:
         """Publish at the configured rate until the wait function reports a stop request."""
         try:
             return FixedRateLoop.s_Run(
-                self.m_publish_once, self.__m_period_s, self.__m_clock, self.__m_wait
+                self.__m_publish_if_watched, self.__m_period_s, self.__m_clock, self.__m_wait
             )
         except Exception:
             return False
@@ -131,17 +138,17 @@ class TelemetryStreamService(BaseSseStreamService):
             channel = res.m_get_data()
             if res.m_is_err() or channel is None:
                 return ServiceResult.s_Err(self.m_get_capacity_message(), StatusCode.ERROR)
-            with self.__m_lock:
-                seed = self.__m_last_frame
-            if not seed:
-                packet_res = self.__m_source.m_get_latest()
-                packet = packet_res.m_get_data()
-                if packet_res.m_is_ok() and packet is not None:
-                    seed = SsePacketSerializer.s_TelemetryFrame(
-                        packet.m_to_dict(), packet.m_get_timestamp_ns(), self.__m_seq
-                    )
-            if seed:
-                channel.m_push(seed)
+            # Read now: the last published frame is from the time of the last open page.
+            packet_res = self.__m_source.m_get_latest()
+            packet = packet_res.m_get_data()
+            if packet_res.m_is_ok() and packet is not None:
+                with self.__m_lock:
+                    seq = self.__m_seq
+                seed = SsePacketSerializer.s_TelemetryFrame(
+                    packet.m_to_dict(), packet.m_get_timestamp_ns(), seq
+                )
+                if seed:
+                    channel.m_push(seed)
             return res
         except Exception as exc:
             return ServiceResult.s_Err(f"Telemetry stream open failed: {exc}")

@@ -79,12 +79,13 @@ class VadHookBroadcasterService(BaseSseStreamService):
             pass
 
     def m_run_loop(self) -> bool:
-        """Poll the sources every POLL_MS until a stop is requested."""
+        """Poll the sources until a stop is requested, rarely while no client listens."""
         try:
-            period_s = VadHookConstants.POLL_MS / DspBaseConstants.MS_PER_SEC
             while self.__m_worker.m_begin_round():
                 self.m_poll_once()
-                self.__m_worker.m_wait_for_stop(period_s)
+                is_heard = self.__m_registry.m_get_client_count() > 0
+                period_ms = VadHookConstants.POLL_MS if is_heard else VadHookConstants.IDLE_POLL_MS
+                self.__m_worker.m_wait_for_stop(period_ms / DspBaseConstants.MS_PER_SEC)
             return True
         except Exception:
             return False
