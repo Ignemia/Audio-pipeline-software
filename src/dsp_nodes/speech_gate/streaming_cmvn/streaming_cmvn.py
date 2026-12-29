@@ -49,15 +49,6 @@ class StreamingCmvn:
         finally:
             pass
 
-    def m_get_frame_count(self) -> int:
-        """Return how many frames updated the statistics since the last reset."""
-        try:
-            return self.__m_frames
-        except Exception:
-            return 0
-        finally:
-            pass
-
     def m_reset(self) -> bool:
         """Clear the statistics."""
         try:

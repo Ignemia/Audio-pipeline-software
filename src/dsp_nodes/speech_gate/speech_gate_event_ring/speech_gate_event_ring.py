@@ -5,7 +5,7 @@ from src.dsp_nodes.speech_gate.speech_gate_constants import SpeechGateConstants
 
 
 class SpeechGateEventRing:
-    """Fixed-capacity FIFO; when full the newest event is dropped and counted."""
+    """Fixed-capacity FIFO; when full the newest event is dropped."""
 
     def __init__(self, capacity: int = SpeechGateConstants.EVENT_RING_CAPACITY) -> None:
         """Pre-allocate capacity slots."""
@@ -14,7 +14,6 @@ class SpeechGateEventRing:
             self.__m_slots: list[VoiceActivityEvent | None] = [None] * self.__m_capacity
             self.__m_write: int = 0
             self.__m_read: int = 0
-            self.__m_dropped: int = 0
         except Exception as exc:
             raise RuntimeError("Failed to initialize SpeechGateEventRing") from exc
         finally:
@@ -30,10 +29,9 @@ class SpeechGateEventRing:
             pass
 
     def m_push(self, event: VoiceActivityEvent) -> bool:
-        """Producer: enqueue event; False (and counted) when the ring is full."""
+        """Producer: enqueue event; False when the ring is full."""
         try:
             if self.__m_write - self.__m_read >= self.__m_capacity:
-                self.__m_dropped += 1
                 return False
             self.__m_slots[self.__m_write % self.__m_capacity] = event
             self.__m_write += 1
@@ -61,17 +59,8 @@ class SpeechGateEventRing:
         finally:
             pass
 
-    def m_get_dropped(self) -> int:
-        """Return events dropped because the consumer lagged."""
-        try:
-            return self.__m_dropped
-        except Exception:
-            return 0
-        finally:
-            pass
-
     def m_clear(self) -> bool:
-        """Drop queued events (counter kept)."""
+        """Drop queued events."""
         try:
             for i in range(self.__m_capacity):
                 self.__m_slots[i] = None

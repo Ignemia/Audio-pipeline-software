@@ -5,10 +5,10 @@ from src.dsp_nodes.speech_gate import SpeechGateEventRing
 
 
 class TestSpeechGateEventRing:
-    """FIFO order, bounded capacity, drop-newest with counter."""
+    """FIFO order, bounded capacity, drop-newest."""
 
-    def test_fifo_and_overflow_drops_newest_with_counter(self) -> None:
-        """Events pop in order; pushes beyond capacity are dropped and counted."""
+    def test_fifo_and_overflow_drops_newest(self) -> None:
+        """Events pop in order; pushes beyond capacity are dropped."""
         try:
             ring = SpeechGateEventRing()
             cap = ring.m_get_capacity()
@@ -17,7 +17,7 @@ class TestSpeechGateEventRing:
                 for i in range(cap + 3)
             ]
             accepted = sum(1 for e in events if ring.m_push(e))
-            assert accepted == cap and ring.m_get_dropped() == 3
+            assert accepted == cap
             out: list = []
             assert ring.m_pop_into(out, cap + 10) == cap
             assert [e.m_seq for e in out] == list(range(cap))
