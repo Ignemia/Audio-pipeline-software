@@ -18,6 +18,7 @@ class SettingsImportReport:
             self.__m_counts: dict[ImportAction, int] = dict.fromkeys(ImportAction, 0)
             self.__m_max_entries: int = max(1, max_entries)
             self.__m_dropped: int = 0
+            self.__m_refusal: str = ""  # why the whole file was refused, as a word for the page
         except Exception as exc:
             raise ValueError("Failed to initialize SettingsImportReport") from exc
         finally:
@@ -59,6 +60,25 @@ class SettingsImportReport:
             return self.m_record(path, ImportAction.REJECTED, shown, None, reason)
         except Exception:
             return False
+        finally:
+            pass
+
+    def m_note_refusal(self, refusal: str) -> bool:
+        """Keep why the whole file was refused."""
+        try:
+            self.__m_refusal = refusal
+            return True
+        except Exception:
+            return False
+        finally:
+            pass
+
+    def m_get_refusal(self) -> str:
+        """Return why the whole file was refused, or "" when no such reason was noted."""
+        try:
+            return self.__m_refusal
+        except Exception:
+            return ""
         finally:
             pass
 

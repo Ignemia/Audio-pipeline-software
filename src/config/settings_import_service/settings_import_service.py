@@ -6,7 +6,6 @@ from src.config.import_report_constants.enums import ImportAction
 from src.config.import_report_paths import ImportReportPaths
 from src.config.settings_import_constants import SettingsImportConstants
 from src.config.settings_import_report import SettingsImportReport
-from src.config.state_store_constants import StateStoreConstants
 from src.config.state_store_json_keys import StateStoreJsonKeys
 from src.config.tolerant_settings_loader import TolerantSettingsLoader
 from src.config.user_settings_document import UserSettingsDocument
@@ -38,10 +37,8 @@ class SettingsImportService:
             merged = load_res.m_get_data()
             if load_res.m_is_err() or merged is None:
                 refused = self.__m_build_data(report, {})
-                if load_res.m_get_message() == SettingsImportConstants.MSG_VERSION_FUTURE:
-                    refused[SettingsImportConstants.REFUSAL] = (
-                        SettingsImportConstants.REFUSAL_NEWER_SCHEMA
-                    )
+                if report.m_get_refusal():
+                    refused[SettingsImportConstants.REFUSAL] = report.m_get_refusal()
                 return load_res.m_as_error(refused)
             taken = (ImportAction.APPLIED, ImportAction.CLAMPED)
             if not any(report.m_get_count(action) for action in taken):
@@ -65,8 +62,9 @@ class SettingsImportService:
                     else SettingsImportConstants.MSG_LIVE_REJECTED
                 )
                 reason = apply_res.m_get_message()
-                if reason.startswith(StateStoreConstants.MSG_RUNTIME_NOT_APPLIED):
-                    # That text speaks of a save, which an import has not made at this point.
+                if not is_live and SettingsImportConstants.HYDRATION in callback_data:
+                    # The live audio refused. Its message speaks of a save, which an import has
+                    # not made at this point.
                     reason = self.__m_describe_hydration(callback_data)
                 part = ImportReportPaths.PERSIST if is_live else ImportReportPaths.LIVE
                 report.m_reject(part, None, reason)

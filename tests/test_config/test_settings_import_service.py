@@ -66,7 +66,7 @@ class TestSettingsImportService:
     def test_a_section_that_cannot_be_merged_is_reported(
         self, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        """Values listed as applied are followed by the refusal of their section."""
+        """The section is refused as a whole, and nothing of it is listed as applied."""
         try:
 
             def fail(*_args: object, **_kwargs: object) -> ServiceResult[NodeSettingsModel]:

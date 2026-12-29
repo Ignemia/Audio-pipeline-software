@@ -32,6 +32,7 @@ def Config_Resolve_Version(
             return ServiceResult.s_Ok(raw)
         if parsed > SettingsSchemaConstants.CURRENT_SCHEMA_VERSION:
             report.m_reject(key, parsed, SettingsImportConstants.MSG_VERSION_FUTURE)
+            report.m_note_refusal(SettingsImportConstants.REFUSAL_NEWER_SCHEMA)
             return ServiceResult.s_Err(
                 SettingsImportConstants.MSG_VERSION_FUTURE, code=StatusCode.INVALID_PARAMETER
             )
