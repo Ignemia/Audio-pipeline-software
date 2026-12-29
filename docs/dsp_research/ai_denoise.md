@@ -60,7 +60,7 @@ The installers download these onto the user's computer; the project redistribute
 | PyTorch (`torch`, `torchaudio`) | 2.11.0+cu128 | BSD-3-Clause (`torchaudio`: "BSD License") | installed metadata |
 | `triton-windows` | 3.9.0.post30 | MIT | installed metadata |
 | Inworld voice isolation package | commit `2c7fa05` (version 1.0.0) | Apache-2.0 | installed metadata |
-| `numpy`, `safetensors`, `huggingface_hub`, `soundfile`, `setuptools` | not pinned | BSD-3-Clause and others, Apache-2.0, Apache-2.0, BSD-3-Clause, MIT | installed metadata |
+| `numpy`, `safetensors`, `huggingface_hub`, `soundfile`, `setuptools` | 2.5.5, 0.8.0, 2.8.0, 0.14.0, 78.1.0 (`InferenceConstants.INWORLD_PACKAGES`) | BSD-3-Clause and others, Apache-2.0, Apache-2.0, BSD-3-Clause, MIT | installed metadata |
 | MLX (`mlx`, Mac) | 0.33.0 | not verified | - |
 | Moonbox MLX port of Inworld (downloaded and run) | revision `ff92fd1` | Apache-2.0 | comment in `InferenceConstants`; its LICENSE and NOTICE are saved beside the files |
 | `onnxruntime-windowsml` (NPU) | 1.25.2.202605110140 | not verified | - |
