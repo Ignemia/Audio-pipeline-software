@@ -20,8 +20,6 @@ from src.dsp_nodes.virtual_output import VirtualOutputNode
 class DefaultNodeCatalog:
     """Data-driven list of every node kind; adding a node means adding one entry here."""
 
-    IMPLEMENTED: NodeImplementationStatus = NodeImplementationStatus.IMPLEMENTED
-    STUB: NodeImplementationStatus = NodeImplementationStatus.PASSTHROUGH_STUB
     MSG_REGISTERED_ALL: str = "Default node catalog registered"
 
     @staticmethod
@@ -29,83 +27,115 @@ class DefaultNodeCatalog:
         """Return catalog entries in registration order (default chain first, then optional)."""
         entries: tuple[CatalogEntry, ...] = ()
         try:
-            impl = DefaultNodeCatalog.IMPLEMENTED
-            stub = DefaultNodeCatalog.STUB
+            implemented = NodeImplementationStatus.IMPLEMENTED
+            stub = NodeImplementationStatus.PASSTHROUGH_STUB
             entries = (
                 CatalogEntry(
-                    NodeMeta(NodeIds.INPUT, "Mic Input", impl, 0, False, IoNodeParamKeys),
+                    NodeMeta(
+                        NodeIds.INPUT,
+                        "Mic Input",
+                        implemented,
+                        default_order=0,
+                        param_keys=IoNodeParamKeys,
+                    ),
                     MicInputNode,
                 ),
                 CatalogEntry(
-                    NodeMeta(NodeIds.AEC, "Echo Cancellation", impl, 2, False, AecParamKeys),
+                    NodeMeta(
+                        NodeIds.AEC,
+                        "Echo Cancellation",
+                        implemented,
+                        default_order=2,
+                        param_keys=AecParamKeys,
+                    ),
                     EchoCancellationNode,
                 ),
                 CatalogEntry(
-                    NodeMeta(NodeIds.GATE, "Noise Gate", impl, 1, False, GateParamKeys),
+                    NodeMeta(
+                        NodeIds.GATE,
+                        "Noise Gate",
+                        implemented,
+                        default_order=1,
+                        param_keys=GateParamKeys,
+                    ),
                     NoiseGateNode,
                 ),
                 CatalogEntry(
                     NodeMeta(
                         NodeIds.DENOISE,
                         DenoiseConstants.DEFAULT_NAME,
-                        impl,
-                        5,
-                        False,
-                        DenoiseParamKeys,
+                        implemented,
+                        default_order=5,
+                        param_keys=DenoiseParamKeys,
                     ),
                     DenoiseNode,
                 ),
                 CatalogEntry(
-                    NodeMeta(NodeIds.HPF, HpfConstants.DEFAULT_NAME, impl, 3, False, HpfParamKeys),
+                    NodeMeta(
+                        NodeIds.HPF,
+                        HpfConstants.DEFAULT_NAME,
+                        implemented,
+                        default_order=3,
+                        param_keys=HpfParamKeys,
+                    ),
                     HighPassFilterNode,
                 ),
                 CatalogEntry(
                     NodeMeta(
                         NodeIds.COMP,
                         CompressorConstants.DEFAULT_NAME,
-                        impl,
-                        8,
-                        False,
-                        CompressorParamKeys,
+                        implemented,
+                        default_order=8,
+                        param_keys=CompressorParamKeys,
                     ),
                     CompressorNode,
                 ),
                 CatalogEntry(
-                    NodeMeta(NodeIds.EQ, EqConstants.DEFAULT_NAME, impl, 6, False, EqParamKeys),
+                    NodeMeta(
+                        NodeIds.EQ,
+                        EqConstants.DEFAULT_NAME,
+                        implemented,
+                        default_order=6,
+                        param_keys=EqParamKeys,
+                    ),
                     EqNode,
                 ),
                 CatalogEntry(
                     NodeMeta(
                         NodeIds.LIMITER,
                         LimiterConstants.DEFAULT_NAME,
-                        impl,
-                        7,
-                        False,
-                        LimiterParamKeys,
+                        implemented,
+                        default_order=7,
+                        param_keys=LimiterParamKeys,
                     ),
                     PeakLimiterNode,
                 ),
                 CatalogEntry(
-                    NodeMeta(NodeIds.OUTPUT, "Virtual Output", impl, 9, False, IoNodeParamKeys),
+                    NodeMeta(
+                        NodeIds.OUTPUT,
+                        "Virtual Output",
+                        implemented,
+                        default_order=9,
+                        param_keys=IoNodeParamKeys,
+                    ),
                     VirtualOutputNode,
                 ),
                 CatalogEntry(
                     NodeMeta(
                         NodeIds.SPEECH_GATE,
                         SpeechGateConstants.DEFAULT_NAME,
-                        impl,
-                        4,
-                        False,
-                        SpeechGateParamKeys,
+                        implemented,
+                        default_order=4,
+                        param_keys=SpeechGateParamKeys,
                     ),
                     SpeechGateNode,
                 ),
                 CatalogEntry(
-                    NodeMeta(NodeIds.ANC_INPUT, "ANC Mic Input", stub, None, True),
+                    NodeMeta(NodeIds.ANC_INPUT, "ANC Mic Input", stub, optional=True),
                     PassthroughAudioNode,
                 ),
                 CatalogEntry(
-                    NodeMeta(NodeIds.ANC_FILTER, "ANC Filter", stub, None, True),
+                    NodeMeta(NodeIds.ANC_FILTER, "ANC Filter", stub, optional=True),
                     PassthroughAudioNode,
                 ),
             )
