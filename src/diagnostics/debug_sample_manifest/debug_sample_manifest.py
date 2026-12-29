@@ -3,6 +3,7 @@
 from collections.abc import Mapping
 from typing import Any
 
+from src.diagnostics.debug_sample_manifest_keys import DebugSampleManifestKeys
 from src.diagnostics.diagnostics_constants import DiagnosticsConstants
 from src.diagnostics.enums import SampleCaptureState
 from src.dsp_core import ServiceResult, StatusCode
@@ -58,15 +59,6 @@ class DebugSampleManifest:
         finally:
             pass
 
-    def m_get_error(self) -> str:
-        """Return the failure reason (empty unless FAILED)."""
-        try:
-            return self.__m_error
-        except Exception:
-            return ""
-        finally:
-            pass
-
     def m_get_taps(self) -> tuple[str, ...]:
         """Return the tapped node ids."""
         try:
@@ -114,23 +106,28 @@ class DebugSampleManifest:
         finally:
             pass
 
-    def m_to_dict(self) -> dict[str, Any]:
-        """Serialize for manifest.json and the API."""
+    def m_to_dict(
+        self, final_state: SampleCaptureState | None = None, final_error: str = ""
+    ) -> dict[str, Any]:
+        """Serialize for manifest.json and the API; the file is written before the state moves."""
         try:
+            state = final_state or self.__m_state
             return {
-                "capture_id": self.__m_capture_id,
-                "label": self.__m_label,
-                "state": self.__m_state.value,
-                "created_utc": self.__m_created_utc,
-                "seconds": self.__m_seconds,
-                "sample_rate": self.__m_sample_rate,
-                "taps": list(self.__m_taps),
-                "frames_written": self.__m_frames,
-                "context": self.__m_context,
-                "telemetry": self.__m_telemetry,
-                "log_excerpt": self.__m_log_excerpt,
-                "error": self.__m_error,
-                "warning": DiagnosticsConstants.TELEMETRY_RISK_NOTICE,
+                DebugSampleManifestKeys.CAPTURE_ID: self.__m_capture_id,
+                DebugSampleManifestKeys.LABEL: self.__m_label,
+                DebugSampleManifestKeys.STATE: state.value,
+                DebugSampleManifestKeys.CREATED_UTC: self.__m_created_utc,
+                DebugSampleManifestKeys.SECONDS: self.__m_seconds,
+                DebugSampleManifestKeys.SAMPLE_RATE: self.__m_sample_rate,
+                DebugSampleManifestKeys.TAPS: list(self.__m_taps),
+                DebugSampleManifestKeys.FRAMES_WRITTEN: self.__m_frames,
+                DebugSampleManifestKeys.INCOMPLETE: state == SampleCaptureState.FAILED
+                and any(self.__m_frames.values()),
+                DebugSampleManifestKeys.CONTEXT: self.__m_context,
+                DebugSampleManifestKeys.TELEMETRY: self.__m_telemetry,
+                DebugSampleManifestKeys.LOG_EXCERPT: self.__m_log_excerpt,
+                DebugSampleManifestKeys.ERROR: final_error or self.__m_error,
+                DebugSampleManifestKeys.WARNING: DiagnosticsConstants.TELEMETRY_RISK_NOTICE,
             }
         except Exception:
             return {}
@@ -142,21 +139,23 @@ class DebugSampleManifest:
         """Rebuild a manifest from manifest.json content."""
         try:
             manifest = DebugSampleManifest(
-                str(data["capture_id"]),
-                str(data.get("label", "")),
-                str(data.get("created_utc", "")),
-                float(data.get("seconds", 0.0)),
-                int(data.get("sample_rate", 0)),
-                tuple(str(t) for t in data.get("taps", [])),
-                dict(data.get("context", {})),
+                str(data[DebugSampleManifestKeys.CAPTURE_ID]),
+                str(data.get(DebugSampleManifestKeys.LABEL, "")),
+                str(data.get(DebugSampleManifestKeys.CREATED_UTC, "")),
+                float(data.get(DebugSampleManifestKeys.SECONDS, 0.0)),
+                int(data.get(DebugSampleManifestKeys.SAMPLE_RATE, 0)),
+                tuple(str(tap) for tap in data.get(DebugSampleManifestKeys.TAPS, [])),
+                dict(data.get(DebugSampleManifestKeys.CONTEXT, {})),
             )
+            state = data.get(DebugSampleManifestKeys.STATE, SampleCaptureState.FAILED)
             manifest.m_set_state(
-                SampleCaptureState(str(data.get("state", "FAILED"))), str(data.get("error", ""))
+                SampleCaptureState(str(state)),
+                str(data.get(DebugSampleManifestKeys.ERROR, "")),
             )
             manifest.m_set_results(
-                dict(data.get("frames_written", {})),
-                list(data.get("telemetry", [])),
-                list(data.get("log_excerpt", [])),
+                dict(data.get(DebugSampleManifestKeys.FRAMES_WRITTEN, {})),
+                list(data.get(DebugSampleManifestKeys.TELEMETRY, [])),
+                list(data.get(DebugSampleManifestKeys.LOG_EXCERPT, [])),
             )
             return ServiceResult.s_Ok(manifest)
         except Exception as exc:

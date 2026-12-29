@@ -1,8 +1,14 @@
 """What the game warning reads from the running app, and what its buttons change."""
 
-from src.app.application_launcher import ApplicationLauncher
-from src.config import SettingsJsonKeys
-from src.dsp_core import IFixedModelNode, NodeIds
+from src.app.denoise_node_lookup import DenoiseNodeLookup
+from src.config import (
+    ISettingsDocumentStore,
+    SettingsDocumentEditor,
+    SettingsJsonKeys,
+    SettingsSaving,
+)
+from src.dsp_core import NodeIds
+from src.dsp_graph import INodeGraphView
 from src.dsp_inference import (
     InferenceDeviceKey,
     ModelAssetCatalog,
@@ -16,34 +22,37 @@ class GameWarningActions:
     """Reads the denoise node and the settings; the two buttons only save a setting."""
 
     def __init__(
-        self, launcher: ApplicationLauncher, models: ModelAssetLocator | None = None
+        self,
+        graph: INodeGraphView,
+        state_store: ISettingsDocumentStore,
+        models: ModelAssetLocator | None = None,
     ) -> None:
         """models says whether the smaller model is installed (tests pass a stub)."""
         try:
-            self.__m_launcher: ApplicationLauncher = launcher
+            self.__m_store: ISettingsDocumentStore = state_store
             self.__m_models: ModelAssetLocator = models or ModelAssetLocator()
+            self.__m_nodes: DenoiseNodeLookup = DenoiseNodeLookup(graph)
         except Exception as exc:
             raise RuntimeError("Failed to initialize GameWarningActions") from exc
         finally:
             pass
 
-    def m_get_engine_beside_games(self) -> DenoiseEngineId | None:
-        """Return the model only while it shares the graphics card with games."""
+    def m_is_demanding_beside_games(self) -> bool:
+        """Return True while a demanding model shares the graphics card with games."""
         try:
-            node = self.__m_launcher.m_get_graph().m_get_node(NodeIds.DENOISE).m_get_data()
-            if not isinstance(node, IFixedModelNode) or not node.m_is_on_game_card():
-                return None
-            engine = node.m_get_engine_id()
-            return engine if isinstance(engine, DenoiseEngineId) else None
+            node = self.__m_nodes.m_get_fixed_model_node()
+            if node is None or not node.m_is_on_game_card():
+                return False
+            return node.m_is_demanding()
         except Exception:
-            return None
+            return False
         finally:
             pass
 
     def m_is_warning_enabled(self) -> bool:
         """Return the global setting."""
         try:
-            document = self.__m_launcher.m_get_state_store().m_get_document_snapshot()
+            document = self.__m_store.m_get_document_snapshot()
             return document.m_get_global_settings().m_is_game_warning_enabled()
         except Exception:
             return False
@@ -53,8 +62,11 @@ class GameWarningActions:
     def m_disable_warning(self) -> bool:
         """Store "Don't warn me again"."""
         try:
-            store = self.__m_launcher.m_get_state_store()
-            return store.m_update_global_settings({SettingsJsonKeys.GAME_WARNING: False}).m_is_ok()
+            changes: dict[str, object] = {SettingsJsonKeys.GAME_WARNING: False}
+            return self.__m_store.m_update_document(
+                lambda document: SettingsDocumentEditor.s_ChangeGlobal(document, changes),
+                SettingsSaving.NOW_OR_NEXT,
+            ).m_is_ok()
         except Exception:
             return False
         finally:
@@ -63,9 +75,13 @@ class GameWarningActions:
     def m_use_smaller_model(self) -> bool:
         """Save FastEnhancer-S, or the processor without it; the supervisor then restarts."""
         try:
-            store = self.__m_launcher.m_get_state_store()
             smaller = self.__m_smaller_choice()
-            return store.m_update_node_settings(NodeIds.DENOISE, params=smaller).m_is_ok()
+            return self.__m_store.m_update_document(
+                lambda document: SettingsDocumentEditor.s_ChangeNode(
+                    document, NodeIds.DENOISE, params=smaller
+                ),
+                SettingsSaving.NOW_OR_NEXT,
+            ).m_is_ok()
         except Exception:
             return False
         finally:

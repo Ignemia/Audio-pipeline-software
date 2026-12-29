@@ -8,15 +8,15 @@ from collections.abc import Callable
 from pathlib import Path
 
 from src.app.app_restart_constants import AppRestartConstants
-from src.diagnostics import RuntimeLog
+from src.diagnostics import LoggedFailure, RuntimeEventCategory, RuntimeLog
 from src.dsp_core import ServiceResult, StatusCode
 
 
 class AppRestartService:
     """Runs the four steps once, in order.
 
-    A failed save keeps this app. A failed launch comes after the stop, so the app is closed then
-    and the message says so.
+    A process that cannot start a copy of itself or a failed save keeps this app. A failed launch
+    comes after the stop, so the app is closed then and the message says so.
     """
 
     def __init__(
@@ -25,9 +25,17 @@ class AppRestartService:
         stop: Callable[[], bool],
         launch: Callable[[], bool],
         leave: Callable[[], bool],
+        can_launch: Callable[[], bool] | None = None,
+        is_closing: Callable[[], bool] = lambda: False,
     ) -> None:
-        """stop frees the sound device and the port before launch starts the new process."""
+        """stop frees the sound device and the port before launch starts the new process.
+
+        can_launch is asked before anything changes; by default it is s_CanLaunch. is_closing is
+        asked before the launch: whoever pressed Ctrl+C meanwhile wants no new process.
+        """
         try:
+            self.__m_can_launch: Callable[[], bool] = can_launch or AppRestartService.s_CanLaunch
+            self.__m_is_closing: Callable[[], bool] = is_closing
             self.__m_save: Callable[[], bool] = save
             self.__m_stop: Callable[[], bool] = stop
             self.__m_launch: Callable[[], bool] = launch
@@ -40,23 +48,31 @@ class AppRestartService:
             pass
 
     def m_request_restart(self, reason: str) -> ServiceResult[bool]:
-        """Restart now; blocks until the new process runs."""
+        """Restart now; blocks until the new process runs. Data is False when it stays closed."""
         if not self.__m_lock.acquire(blocking=False):
             return ServiceResult.s_Err(AppRestartConstants.MSG_BUSY, StatusCode.ERROR)
         try:
             if self.__m_done:
                 return ServiceResult.s_Err(AppRestartConstants.MSG_BUSY, StatusCode.ERROR)
+            if not self.__m_can_launch():
+                return ServiceResult.s_Err(
+                    AppRestartConstants.MSG_CANNOT_LAUNCH, StatusCode.ERROR
+                )
             if not self.__m_save():
                 return ServiceResult.s_Err(AppRestartConstants.MSG_NOT_SAVED, StatusCode.ERROR)
             if not self.__m_stop():
                 RuntimeLog.s_Error(AppRestartConstants.MSG_NOT_STOPPED)
+            if self.__m_is_closing():
+                self.__m_done = True
+                self.__m_leave()
+                return ServiceResult.s_Ok(False, AppRestartConstants.MSG_CLOSED_INSTEAD)
             if not self.__m_launch():
                 return ServiceResult.s_Err(AppRestartConstants.MSG_NOT_LAUNCHED, StatusCode.ERROR)
             self.__m_done = True
             self.__m_leave()
             return ServiceResult.s_Ok(True, f"Restarted: {reason}")
         except Exception as exc:
-            return ServiceResult.s_Err(f"Restart failed: {exc}", StatusCode.ERROR)
+            return LoggedFailure.s_Unexpected(exc, RuntimeEventCategory.LIFECYCLE)
         finally:
             self.__m_lock.release()
 
@@ -79,6 +95,7 @@ class AppRestartService:
         """
         try:
             command = [sys.executable, *sys.orig_argv[1:]]
+            RuntimeLog.s_Flush()  # off Windows nothing of this process runs afterwards
             for _ in range(AppRestartConstants.LAUNCH_ATTEMPTS):
                 try:
                     if sys.platform != "win32":

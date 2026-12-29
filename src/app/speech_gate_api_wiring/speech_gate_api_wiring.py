@@ -1,20 +1,26 @@
 """Composition helper registering the speech gate model and VAD hook routes."""
 
+import threading
 from collections.abc import Callable
+from functools import partial
 from pathlib import Path
 
 from src.api import (
     ApiRouter,
     ModelController,
     ModelDownloadService,
+    ModelDownloadSource,
     VadHookBroadcasterService,
     VadHookController,
 )
-from src.audio import AudioEngineService, AudioEngineStatus, INodeCommandExecutor
-from src.dsp_core import IVoiceActivitySource, ServiceResult, StatusCode
+from src.app.denoise_api_wiring import DenoiseApiWiring
+from src.app.launcher_constants import LauncherConstants
+from src.audio import AudioEngineService, INodeCommandExecutor
+from src.diagnostics import LoggedFailure, RuntimeEventCategory, RuntimeLog
+from src.dsp_core import IVoiceActivitySource, ServiceResult
 from src.dsp_graph import AudioPipelineService
+from src.dsp_inference import ModelAssetCatalog, ModelAssetId, PinnedModelFetcher
 from src.dsp_nodes.speech_gate import VadBackendId
-from tools.model_fetcher import PinnedModelFetcher, SileroModelFetcher
 
 
 class SpeechGateApiWiring:
@@ -33,8 +39,8 @@ class SpeechGateApiWiring:
         starting, the worker already runs and its first decisions count (KD-037).
         """
         try:
-            live = (AudioEngineStatus.STARTING, AudioEngineStatus.RUNNING)
-            if engine.m_get_status() not in live and engine.m_command_executor.m_is_attached():
+            executor = engine.m_get_command_executor()
+            if not engine.m_get_status().m_is_live() and executor.m_is_attached():
                 return []
             return pipeline.m_get_voice_activity_sources()
         except Exception:
@@ -68,34 +74,58 @@ class SpeechGateApiWiring:
                 SpeechGateApiWiring.RELOAD_TIMEOUT_S,
             )
         except Exception as exc:
-            return ServiceResult.s_Err(f"Detector reload failed: {exc}", StatusCode.ERROR, False)
+            return LoggedFailure.s_Unexpected(exc, RuntimeEventCategory.NODE, data=False)
+        finally:
+            pass
+
+    @staticmethod
+    def s_BuildDownloads(
+        pipeline: AudioPipelineService,
+        executor: INodeCommandExecutor,
+        fetch_model: Callable[[Path], ServiceResult[str]] | None = None,
+        model_path: str | None = None,
+    ) -> ModelDownloadService:
+        """Create the download of every catalog model; its m_stop ends a running one.
+
+        After a download the detector is built on the download thread; only the swap runs through
+        the DSP command executor, so audio keeps flowing and node state has one writer. After any
+        other model the denoise node may load it with its next block.
+        """
+        try:
+            stop_flag = threading.Event()
+            fetcher = PinnedModelFetcher(is_cancelled=stop_flag.is_set)
+            sources: dict[str, ModelDownloadSource] = {}
+            for spec in ModelAssetCatalog.s_All():
+                fetch = partial(fetcher.m_fetch, spec)
+                if spec.m_model_id != ModelAssetId.SILERO:
+                    sources[spec.m_model_id] = ModelDownloadSource(
+                        fetch,
+                        m_on_complete=lambda: DenoiseApiWiring.s_LoadAfterDownload(
+                            pipeline.m_get_graph()
+                        ),
+                    )
+                    continue
+                sources[spec.m_model_id] = ModelDownloadSource(
+                    fetch_model or fetch,
+                    model_path or "",
+                    lambda: SpeechGateApiWiring.s_ReloadDetectors(pipeline, executor),
+                )
+            return ModelDownloadService(sources, stop_flag)
+        except Exception as exc:
+            raise RuntimeError(f"Failed building the model downloads: {exc}") from exc
         finally:
             pass
 
     @staticmethod
     def s_Register(
-        router: ApiRouter,
-        pipeline: AudioPipelineService,
-        hook: VadHookBroadcasterService,
-        executor: INodeCommandExecutor,
-        fetch_fn: Callable[[Path], ServiceResult[str]] = SileroModelFetcher.s_FetchModelAndLicense,
-        model_path: str | None = None,
+        router: ApiRouter, downloads: ModelDownloadService, hook: VadHookBroadcasterService
     ) -> bool:
-        """Register GET/POST /api/models/silero* and the /api/hooks/vad status and test routes.
-
-        After a download the detector is built on the download thread; only the swap runs through
-        the DSP command executor, so audio keeps flowing and node state has one writer.
-        """
+        """Register GET/POST /api/models/silero* and the /api/hooks/vad status and test routes."""
         try:
-            downloads = ModelDownloadService(
-                fetch_fn,
-                model_path,
-                on_complete=lambda: SpeechGateApiWiring.s_ReloadDetectors(pipeline, executor),
-                fetch_spec_file=PinnedModelFetcher().m_fetch,
-            )
             models_ok = ModelController(downloads).m_register_routes(router)
             return VadHookController(hook).m_register_routes(router) and models_ok
-        except Exception:
+        except Exception as exc:
+            RuntimeLog.s_Error(LauncherConstants.MSG_API_ROUTES_ERR, exc=exc)
             return False
         finally:
             pass

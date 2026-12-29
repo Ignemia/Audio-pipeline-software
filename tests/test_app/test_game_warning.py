@@ -1,4 +1,6 @@
-"""Game-start warning: once per game, only for demanding models, and its three buttons."""
+"""Game-start warning: once per game, only for a demanding model, and its three buttons."""
+
+import pytest
 
 from src.app import (
     GameSessionState,
@@ -7,22 +9,18 @@ from src.app import (
     GameWarningService,
     RunningGameDetector,
 )
-from src.dsp_nodes.denoise import DenoiseEngineId
+from src.diagnostics import RuntimeLog
 from tests.support.fake_game_warning_window import FakeGameWarningWindow
-
-WARNING = (
-    "You are running a GPU demanding AI denoise model, your game performance might take a hit."
-)
 
 
 class TestGameWarning:
     """A scripted game, a fake window, recorded actions."""
 
     def setup_method(self) -> bool:
-        """Start without a game, with DPDFNet-8 loaded and warnings on."""
+        """Start without a game, with a demanding model loaded and warnings on."""
         try:
             self.m_game: bool = False
-            self.m_engine: DenoiseEngineId | None = DenoiseEngineId.INWORLD
+            self.m_demanding: bool = True
             self.m_enabled: bool = True
             self.m_calls: list[str] = []
             self.m_window: FakeGameWarningWindow = FakeGameWarningWindow()
@@ -63,17 +61,18 @@ class TestGameWarning:
         finally:
             pass
 
-    def m_make_service(self) -> GameWarningService:
+    def m_make_service(self, can_restart: bool = True) -> GameWarningService:
         """Build the coordinator around the scripted parts."""
         try:
             return GameWarningService(
                 detector=RunningGameDetector(probe=lambda: self.m_game),
                 policy=GameWarningPolicy(),
                 window=self.m_window,
-                engine=lambda: self.m_engine,
-                enabled=lambda: self.m_enabled,
+                is_demanding=lambda: self.m_demanding,
+                is_warning_enabled=lambda: self.m_enabled,
                 disable_warning=self.m_disable,
                 use_smaller_model=self.m_use_smaller,
+                can_restart=can_restart,
             )
         except Exception:
             raise
@@ -112,24 +111,22 @@ class TestGameWarning:
             pass
 
     def test_warns_once_per_game_for_demanding_models(self) -> None:
-        """One warning per game for Inworld and FastEnhancer-M, none for small ones or when off."""
+        """One warning per game for a demanding model, none otherwise or when off."""
         try:
-            for engine, enabled, expected in (
-                (DenoiseEngineId.INWORLD, True, 2),
-                (DenoiseEngineId.FASTENHANCER_M, True, 2),
-                (DenoiseEngineId.FASTENHANCER_S, True, 0),
-                (None, True, 0),
-                (DenoiseEngineId.INWORLD, False, 0),
+            for demanding, enabled, expected in (
+                (True, True, 2),
+                (False, True, 0),
+                (True, False, 0),
             ):
                 self.m_window = FakeGameWarningWindow()
-                self.m_engine = engine
+                self.m_demanding = demanding
                 self.m_enabled = enabled
                 self.m_game = False
                 service = self.m_make_service()
                 for game in (False, True, True, True, False, False, True, True):
                     self.m_game = game
                     service.m_tick()
-                assert self.m_window.m_messages == [WARNING] * expected
+                assert self.m_window.m_shown_count == expected
         except Exception:
             raise
         finally:
@@ -145,6 +142,33 @@ class TestGameWarning:
             self.m_game = False
             service.m_tick()
             assert not self.m_window.m_is_open
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_a_window_that_cannot_open_is_reported_and_tried_again_next_game(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """No window and no action; the same game is not retried, the next one warns again."""
+        try:
+            logged: list[str] = []
+            monkeypatch.setattr(
+                RuntimeLog, "s_Error", lambda message, *_args, **_fields: logged.append(message)
+            )
+            self.m_window = FakeGameWarningWindow(open_fails=True)
+            service = self.m_make_service()
+            self.m_game = True
+            assert not service.m_tick()
+            assert not service.m_tick()
+            assert not self.m_window.m_is_open and self.m_window.m_shown_count == 1
+            assert logged == ["no window"]
+            self.m_game = False
+            service.m_tick()
+            self.m_window.m_open_fails = False
+            self.m_game = True
+            assert service.m_tick()
+            assert self.m_window.m_is_open and self.m_calls == []
         except Exception:
             raise
         finally:
@@ -166,8 +190,69 @@ class TestGameWarning:
                 assert self.m_window.m_press(button)
                 assert not self.m_window.m_is_open and self.m_calls == expected
                 service.m_tick()
-                assert len(self.m_window.m_messages) == 1
+                assert self.m_window.m_shown_count == 1
         except Exception:
             raise
         finally:
             pass
+
+    def test_a_second_press_and_a_late_press_do_nothing(self) -> None:
+        """A click and a hotkey together act once; a press as the game ends does not act."""
+        try:
+            service = self.m_make_service()
+            self.m_game = True
+            service.m_tick()
+            press = self.m_window.m_on_action
+            assert press is not None
+            assert press(GameWarningAction.SMALLER_MODEL)
+            assert not press(GameWarningAction.SMALLER_MODEL)
+            assert self.m_calls == ["smaller"]
+
+            self.m_game = False
+            service.m_tick()
+            self.m_game = True
+            service.m_tick()
+            press = self.m_window.m_on_action
+            assert press is not None and self.m_window.m_shown_count == 2
+            self.m_game = False
+            service.m_tick()
+            assert not press(GameWarningAction.NEVER_AGAIN)
+            assert self.m_calls == ["smaller"]
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_the_smaller_model_is_offered_only_when_the_app_can_restart(self) -> None:
+        """With --no-persist the button would close the warning and change nothing."""
+        try:
+            for can_restart in (True, False):
+                self.m_window = FakeGameWarningWindow()
+                self.m_game = True
+                self.m_make_service(can_restart).m_tick()
+                offered = self.m_window.m_offered
+                assert (GameWarningAction.SMALLER_MODEL in offered) is can_restart
+                assert {GameWarningAction.DISMISS, GameWarningAction.NEVER_AGAIN} <= offered
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_a_failed_action_is_logged(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        """The window closes all the same, so the log is the only sign."""
+        try:
+            logged: list[str] = []
+            monkeypatch.setattr(
+                RuntimeLog, "s_Error", lambda message, *_args, **_kwargs: logged.append(message)
+            )
+            monkeypatch.setattr(self, "m_use_smaller", lambda: False)
+            service = self.m_make_service()
+            self.m_game = True
+            service.m_tick()
+            assert not self.m_window.m_press(GameWarningAction.SMALLER_MODEL)
+            assert logged == ["The game warning's action failed: smaller_model"]
+        except Exception:
+            raise
+        finally:
+            pass
+
