@@ -15,8 +15,8 @@ The webapp polls `GET /api/telemetry/snapshot` every 160 ms (`TELEMETRY_POLL_MS`
 **Task 4-002** webapp: `TelemetryStreamClient` + bridge fallback. *Scope correction (v3.0)*: the old task text (`mockup.js`, `Math.random()`) is obsolete; the Vue webapp already renders real snapshot telemetry by polling, so 4-002 switches the transport to the stream and keeps the poll as fallback. RTA stays out of scope (`rta: null` until M15; as built, M15 sends the spectrum on its own route and `rta` stays null).
 
 ## 1. Execution & Threading Model
-- Audio thread: unchanged; `TelemetryCollectorService.m_collect_cycle` pushes into `TelemetrySpscQueue` (drop-oldest).
-- Publisher thread (daemon, 30 Hz): `m_pop_latest()` is a non-consuming peek, so it coexists with the snapshot endpoint; serializes once; `SseClientRegistry.m_broadcast` pushes into per-client channels without blocking.
+- Audio thread: unchanged; `TelemetryCollectorService.m_collect_cycle` keeps the newest packet in one reference (planned with a drop-oldest queue, `TelemetrySpscQueue`, which was removed later).
+- Publisher thread (daemon, 30 Hz): `m_get_latest()` (planned as `m_pop_latest`) is a non-consuming read, so it coexists with the snapshot endpoint; serializes once; `SseClientRegistry.m_broadcast` pushes into per-client channels without blocking.
 - HTTP handler threads (ThreadingHTTPServer, one per SSE client): check `HostOriginGuard`, block on `SseClientChannel.m_pop(KEEPALIVE_S)`, write frames, send `: ping` every 15 s; socket timeout 5 s drops slow clients.
 - Shutdown: `HttpControlServerService.m_stop` stops the stream service first (`m_close_all` wakes every blocked handler), then shuts the server down.
 - No allocation or blocking is added to audio callbacks.
