@@ -6,12 +6,14 @@ from src.config import (
     DefaultSettingsFactory,
     GlobalSettingsModel,
     ImportReportJsonKeys,
+    NodePosition2D,
     NodeSettingsModel,
     SettingsImportReport,
     SettingsValueDomainResolver,
 )
 from src.config.import_report_constants.enums import ImportAction
 from src.config.settings_global_merger import SettingsGlobalMerger
+from src.config.settings_layout_merger import SettingsLayoutMerger
 from src.config.settings_node_merger import SettingsNodeMerger
 from src.dsp_core import NodeIds, ServiceResult
 
@@ -143,6 +145,28 @@ class TestImportReportTruth:
                 section[NodeIds.HPF] = {"enabled": False}
 
             merged = merger.m_merge(section, base, report)
+
+            assert merged == base
+            assert self.c_Actions(report) == [ImportAction.REJECTED.value]
+            assert report.m_get_count(ImportAction.APPLIED) == 0
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_no_card_place_is_called_applied_after_an_unexpected_error(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """All cards go back to their old places, so the lines of the moved ones go."""
+        try:
+            document = DefaultSettingsFactory.s_CreateDefaultDocument()
+            base = document.m_get_node_positions()
+            report = SettingsImportReport()
+            self.c_FailOnSecondCall(monkeypatch, NodePosition2D, "__init__")
+            place = {"x": 100.0, "y": 100.0}
+            section = {"node_positions": {NodeIds.GATE: place, NodeIds.HPF: place}}
+
+            merged = SettingsLayoutMerger().m_merge(section, base, document.m_get_nodes(), report)
 
             assert merged == base
             assert self.c_Actions(report) == [ImportAction.REJECTED.value]

@@ -26,6 +26,7 @@ class SettingsLayoutMerger:
     ) -> dict[str, NodePosition2D]:
         """Merge canvas coordinates, clamping them into the NodePosition2D bounds."""
         try:
+            report.m_begin_section()
             merged = dict(base_map)
             if section is None:
                 return merged
@@ -65,9 +66,8 @@ class SettingsLayoutMerger:
                 merged[dom_key] = NodePosition2D(x=pos_x, y=pos_y)
             return merged
         except Exception as exc:
-            report.m_reject(
+            report.m_fail_section(
                 ImportReportPaths.POSITIONS,
-                None,
                 LoggedFailure.s_Answer(
                     SettingsImportConstants.MSG_SECTION_FAILED, exc, RuntimeEventCategory.SETTINGS
                 ).m_get_message(),
