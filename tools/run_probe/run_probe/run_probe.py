@@ -19,7 +19,9 @@ class RunProbe:
         """Run one command; a failed GET ends with 1 and prints nothing."""
         try:
             if len(args) == 3 and args[0] == RunProbe.GET_COMMAND:
-                with urllib.request.urlopen(args[1], timeout=float(args[2])) as answer:
+                # the app runs on this computer: a proxy of the network cannot reach it
+                direct = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+                with direct.open(args[1], timeout=float(args[2])) as answer:
                     sys.stdout.write(answer.read().decode())
                 return 0
             if args == [RunProbe.GATE_COMMAND]:

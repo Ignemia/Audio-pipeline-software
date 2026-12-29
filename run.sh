@@ -130,9 +130,13 @@ working_folder() {
     else lsof -a -p "$1" -d cwd -Fn 2>/dev/null | sed -n 's/^n//p'; fi
 }
 
+# Only the server on this computer is asked: a proxy of the network could not reach it.
+# wget gets an empty http_proxy, because the wget of BusyBox has no --no-proxy.
 http_get() {
-    if command -v curl >/dev/null 2>&1; then curl -fsS --max-time "$HTTP_TIMEOUT_S" "$1" 2>/dev/null
-    elif command -v wget >/dev/null 2>&1; then wget -q -T "$HTTP_TIMEOUT_S" -O - "$1" 2>/dev/null
+    if command -v curl >/dev/null 2>&1; then
+        curl --noproxy '*' -fsS --max-time "$HTTP_TIMEOUT_S" "$1" 2>/dev/null
+    elif command -v wget >/dev/null 2>&1; then
+        http_proxy= wget -q -T "$HTTP_TIMEOUT_S" -O - "$1" 2>/dev/null
     else "$(venv_python)" "$PROBE" get "$1" "$HTTP_TIMEOUT_S" 2>/dev/null
     fi
 }
