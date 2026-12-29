@@ -3,6 +3,7 @@
 import numpy as np
 import pytest
 
+from src.dsp_core import NodeFaultConstants
 from src.dsp_nodes.speech_gate import SpeechDecisionEngine
 from tests.support.bypass_test_constants import BypassTestConstants
 from tests.support.hpf_click_meter import HpfClickMeter
@@ -141,6 +142,69 @@ class TestSpeechGateLevelJumps:
                 out, SpeechGateTestConstants.RATE, BypassTestConstants.CLICK_HF_HZ, first * block
             )
             assert click <= BypassTestConstants.MAX_CLICK_DBFS, click
+        except Exception:
+            raise
+        finally:
+            pass
+
+    @pytest.mark.expects_node_faults
+    @pytest.mark.parametrize("speech", [0.02, 0.95])
+    @pytest.mark.parametrize("block", [64, 512])
+    @pytest.mark.parametrize(
+        "policy", [SpeechGateTestConstants.POLICY_OPEN, SpeechGateTestConstants.POLICY_CLOSED]
+    )
+    def test_a_gate_switched_off_by_failures_comes_back_click_free(
+        self, monkeypatch: pytest.MonkeyPatch, policy: str, block: int, speech: float
+    ) -> None:
+        """A setting lets it try again: it goes on with its own delay and gain, no input."""
+        try:
+            runner = ScriptedVadRunner(
+                SpeechGateHarness.s_Flat(400, speech), SpeechGateTestConstants.HOP_20MS
+            )
+            node = SpeechGateHarness.s_Make(
+                runner, {**SHUT, SpeechGateTestConstants.KEY_FAIL_POLICY: policy}
+            )
+            first = int(self.CHANGE_S * SpeechGateTestConstants.RATE) // block
+            back = first + 2 * NodeFaultConstants.CONSECUTIVE_FAILURE_LIMIT
+            sound = HpfClickMeter.s_LowBandSignal(
+                SpeechGateTestConstants.RATE, 3 * first * block, 1, BypassTestConstants.PHASES
+            )
+
+            def fail(*_args: object) -> int:
+                """Break the block outside the detector."""
+                try:
+                    raise RuntimeError("node bug")
+                except Exception:
+                    raise
+                finally:
+                    pass
+
+            def Break_And_Repair(index: int) -> bool:
+                """Fail from the middle of the sound until the breaker tripped, then recover."""
+                try:
+                    if index == first:
+                        patched.setattr(SpeechDecisionEngine, "m_run", fail)
+                    if index == back:
+                        assert node.m_get_fault_state().m_is_tripped()
+                        patched.undo()
+                        assert node.m_set_parameter(
+                            SpeechGateTestConstants.KEY_HANGOVER, 100.0
+                        ).m_is_ok()
+                    return True
+                except Exception:
+                    raise
+                finally:
+                    pass
+
+            with monkeypatch.context() as patched:
+                out = HpfClickMeter.s_RunBlocks(node.m_process, sound, block, Break_And_Repair)
+            assert not node.m_get_fault_state().m_is_tripped()
+            click = HpfClickMeter.s_HfClickDbfs(
+                out, SpeechGateTestConstants.RATE, BypassTestConstants.CLICK_HF_HZ, back * block
+            )
+            assert click <= BypassTestConstants.MAX_CLICK_DBFS, click
+            is_loud = float(np.max(np.abs(out[-block:]))) > 0.01
+            assert is_loud == (speech > 0.5), "the gate does not decide again"
         except Exception:
             raise
         finally:

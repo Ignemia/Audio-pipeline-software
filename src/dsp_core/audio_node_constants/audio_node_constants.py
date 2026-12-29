@@ -1,10 +1,12 @@
-"""Messages that the node contract answers with."""
+"""Messages and answers of the node contract."""
 
 from src.dsp_core.dsp_base_constants import DspBaseConstants
 
 
 class AudioNodeConstants:
     """Authoritative result messages of AudioNode and its parameter helpers."""
+
+    RESUME_SEAMLESS: int = -1  # m_resume_after_fault: the sound just goes on, blend nothing
 
     INPUT_NODE_NAME: str = "Mic Input"  # title of the input node and of its preview
     MSG_BATCH_APPLIED: str = "Parameter batch applied"

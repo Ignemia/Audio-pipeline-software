@@ -5,6 +5,7 @@ from typing import TYPE_CHECKING
 
 import numpy as np
 
+from src.dsp_core.audio_node_constants import AudioNodeConstants
 from src.dsp_core.dsp_log import DspLog
 from src.dsp_core.enums import BypassAction, DspEventCode
 from src.dsp_core.hard_bypass_switch import HardBypassSwitch
@@ -127,8 +128,12 @@ class NodeBlockRunner:
             if self.__m_fault.m_is_tripped():
                 return self.__m_contain_fault(node, audio_buffer)
             t_start: int = time.perf_counter_ns()
-            if is_rearmed or action == BypassAction.RESUME:
+            if action == BypassAction.RESUME:
                 self.__m_bypass.m_start_warmup(node.m_prepare_resume())
+            elif is_rearmed:
+                warmup = node.m_resume_after_fault()
+                if warmup != AudioNodeConstants.RESUME_SEAMLESS:
+                    self.__m_bypass.m_start_warmup(warmup)
             wet: np.ndarray = node.m_process_core(audio_buffer)
             processed: np.ndarray = self.__m_bypass.m_finish_block(audio_buffer, wet)
             if is_dry_start:

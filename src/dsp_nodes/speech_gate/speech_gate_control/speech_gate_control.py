@@ -148,6 +148,20 @@ class SpeechGateControl:
         finally:
             pass
 
+    def m_follow_fault(self) -> bool:
+        """After failed blocks: a gate that was muted decides anew before it opens.
+
+        One that let the sound through keeps its decision, or a voice would get a hole.
+        """
+        try:
+            if self.__m_config.m_fail_policy == FailPolicy.FAIL_OPEN:
+                return True
+            return self.__m_engine.m_forget_decision()
+        except Exception:
+            return False
+        finally:
+            pass
+
     def m_close_and_empty(self) -> bool:
         """Forget the decision, drop the delayed sound and rest closed (open in OBSERVE, KD-036)."""
         try:

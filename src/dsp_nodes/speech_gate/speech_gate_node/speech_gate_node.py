@@ -382,6 +382,17 @@ class SpeechGateNode(
         finally:
             pass
 
+    def m_resume_after_fault(self) -> int:
+        """The fault output kept the delay and the gain going, so nothing has to be blended."""
+        try:
+            if not self.__m_control.m_follow_fault():
+                return self.m_prepare_resume()
+            return AudioNodeConstants.RESUME_SEAMLESS
+        except Exception:
+            return 0
+        finally:
+            pass
+
     def m_fault_fallback(self, audio_buffer: np.ndarray) -> np.ndarray:
         """Delayed fail-open (or silent fail-closed) output keeps the latency constant."""
         try:

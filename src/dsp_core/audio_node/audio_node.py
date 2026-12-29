@@ -257,6 +257,18 @@ class AudioNode(ABC):
         finally:
             pass
 
+    def m_resume_after_fault(self) -> int:
+        """The breaker lets a failed node try again: as m_prepare_resume, or RESUME_SEAMLESS.
+
+        RESUME_SEAMLESS is for a node whose fault output already continues its own sound.
+        """
+        try:
+            return self.m_prepare_resume()
+        except Exception as exc:
+            raise RuntimeError("The node could not resume after its failure") from exc
+        finally:
+            pass
+
     def m_resume_after_gap(self) -> bool:
         """The graph did not call this node for a while: next block resumes as after a bypass."""
         try:
