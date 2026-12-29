@@ -30,7 +30,6 @@ class SpeechGateTestConstants:
     KEY_SMOOTH: str = "smoothMs"
     KEY_FLOOR: str = "floorDb"
     KEY_MODEL_PATH: str = "modelPath"
-    KEY_SINGING: str = "singingOpensGate"
     KEY_PTT_ALIGN: str = "pttReleaseAlign"
     TEL_GAIN: str = "gain_linear"
     TEL_LATENCY: str = "latency_samples"

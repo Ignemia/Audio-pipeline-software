@@ -70,7 +70,7 @@ class VadRunnerFixtures:
         """Run the runner over consecutive hops and return P(speech) per hop."""
         try:
             hop = runner.m_get_hop_samples()
-            out = np.zeros(2, dtype=np.float32)
+            out = np.zeros(1, dtype=np.float32)
             probs = []
             for i in range(0, sig.shape[0] - hop + 1, hop):
                 runner.m_infer_into(np.ascontiguousarray(sig[i : i + hop]), out)

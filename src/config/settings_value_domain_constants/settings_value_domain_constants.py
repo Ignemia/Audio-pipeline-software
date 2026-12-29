@@ -140,7 +140,6 @@ class SettingsValueDomainConstants:
         SpeechGateParamKeys.MIN_LEVEL_DB: ImportFieldDomain.s_FloatRange(
             SpeechGateConstants.MIN_LEVEL_OFF_DB, SpeechGateConstants.MAX_LEVEL_DB
         ),
-        SpeechGateParamKeys.SINGING_OPENS_GATE: ImportFieldDomain.s_Boolean(),
         SpeechGateParamKeys.PTT_RELEASE_ALIGN: ImportFieldDomain.s_Boolean(),
         SpeechGateParamKeys.LOOKAHEAD_MS: ImportFieldDomain.s_IntRange(
             SpeechGateConstants.MIN_LOOKAHEAD_MS, SpeechGateConstants.MAX_LOOKAHEAD_MS

@@ -21,7 +21,7 @@ class TestSpeechGateParams:
     """Validate-then-commit, ranges, macro mapping, presets, geometry-change safety."""
 
     def test_defaults_match_the_plan_table(self) -> None:
-        """Defaults: conversation preset, 0.50/0.35, lookahead 120, singing off, fail-open, gate."""
+        """Defaults: conversation preset, 0.50/0.35, lookahead 120, fail-open, gate."""
         try:
             node = H.s_Make(ScriptedVadRunner(H.s_Flat(5, 0.5), K.HOP_20MS))
             def get_param(key: str) -> object:
@@ -34,7 +34,7 @@ class TestSpeechGateParams:
             assert get_param(K.KEY_HANGOVER) == 300 and get_param(K.KEY_MIN_HOLD) == 150
             assert get_param(K.KEY_ATTACK) == 5 and get_param(K.KEY_RELEASE) == 40
             assert get_param(K.KEY_FLOOR) == -120
-            assert get_param(K.KEY_SINGING) is False and get_param(K.KEY_PTT_ALIGN) is True
+            assert get_param(K.KEY_PTT_ALIGN) is True
             assert get_param(K.KEY_GATE_MODE) == K.MODE_GATE
             assert get_param(K.KEY_FAIL_POLICY) == K.POLICY_OPEN
         except Exception:
@@ -56,7 +56,7 @@ class TestSpeechGateParams:
                 (K.KEY_SENSITIVITY, 101),
                 (K.KEY_RELEASE, 1.0),
                 (K.KEY_GATE_MODE, "sideways"),
-                (K.KEY_SINGING, "yes"),
+                (K.KEY_PTT_ALIGN, "yes"),
             ):
                 assert node.m_set_parameter(key, bad).m_is_err(), key
             assert node.m_get_param_version() == v
@@ -266,7 +266,6 @@ class TestSpeechGateParams:
                 K.KEY_RELEASE: 90,
                 K.KEY_FLOOR: -60,
                 K.KEY_LOOKAHEAD: 80,
-                K.KEY_SINGING: True,
                 K.KEY_PTT_ALIGN: False,
                 K.KEY_FAIL_POLICY: K.POLICY_CLOSED,
                 "minLevelDb": -20.0,

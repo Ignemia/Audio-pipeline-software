@@ -98,7 +98,6 @@ export interface SpeechGateSettings extends NodeSettings {
   onsetMs: number;
   hangoverMs: number;
   minHoldMs: number;
-  singingOpensGate: boolean;
   pttReleaseAlign: boolean;
   lookaheadMs: number;
   attackMs: number;

@@ -14,7 +14,6 @@ from src.dsp_math import (
     SpscRingBuffer,
     StreamingResampler,
 )
-from src.dsp_nodes.speech_gate.enums import VadOutputColumn
 from src.dsp_nodes.speech_gate.speech_gate_constants import SpeechGateConstants
 from src.dsp_nodes.speech_gate.vad_model_runner import VadModelRunner
 from src.win32 import AudioThreadPriority
@@ -24,11 +23,10 @@ class VadInferenceWorker:
     """Runs a VadModelRunner per hop either inline (m_step_sync) or on its own thread.
 
     The DSP thread only calls m_push (ring write, drop-newest when full) and m_drain_hops.
-    Both modes queue the effective probability (speech, or max(speech, singing) when singing
-    opens the gate) of every hop in a hop queue, so the DSP thread steps the decision once per
-    hop (KD-018 C1). Any exception on the way to a decision latches a fault until m_reset, so
-    the node can apply its fail policy, and is logged once. A new runner or a fresh start goes
-    to the running thread as a request, so the DSP thread never waits for it.
+    Both modes queue the speech probability of every hop in a hop queue, so the DSP thread steps
+    the decision once per hop (KD-018 C1). Any exception on the way to a decision latches a
+    fault until m_reset, so the node can apply its fail policy, and is logged once. A new runner
+    or a fresh start goes to the running thread as a request, so the DSP thread never waits for it.
     """
 
     def __init__(self, ring_capacity: int = SpeechGateConstants.SAMPLE_RING_CAPACITY) -> None:
@@ -47,7 +45,7 @@ class VadInferenceWorker:
             self.__m_hop: np.ndarray = np.zeros(
                 SpeechGateConstants.HEURISTIC_HOP_SAMPLES, dtype=np.float32
             )
-            self.__m_out: np.ndarray = np.zeros(len(VadOutputColumn), dtype=np.float32)
+            self.__m_out: np.ndarray = np.zeros(1, dtype=np.float32)  # P(speech)
             self.__m_hop_queue: SpscRingBuffer = SpscRingBuffer(
                 SpeechGateConstants.HOP_QUEUE_CAPACITY
             )
@@ -63,7 +61,6 @@ class VadInferenceWorker:
             self.__m_unusable_hops: int = 0  # in a row
             self.__m_is_inline: bool = True  # detection runs on the audio thread
             self.__m_log_slot: int = DspLog.s_RegisterComponent(SpeechGateConstants.LOG_COMPONENT)
-            self.__m_singing_opens: bool = False
             self.__m_last_inference_us: float = 0.0
             self.__m_dropped: int = 0
             self.__m_thread: WorkerThread = WorkerThread(
@@ -181,16 +178,6 @@ class VadInferenceWorker:
         finally:
             pass
 
-    def m_set_singing_opens_gate(self, enabled: bool) -> bool:
-        """Toggle p_eff = max(speech, singing) for runners with a singing head."""
-        try:
-            self.__m_singing_opens = enabled
-            return True
-        except Exception:
-            return False
-        finally:
-            pass
-
     def m_push(self, audio_buffer: np.ndarray, sample_count: int) -> int:
         """DSP thread: copy sample_count samples into the ring; a full ring drops and counts."""
         try:
@@ -273,7 +260,7 @@ class VadInferenceWorker:
             pass
 
     def __m_infer_hop(self) -> float | None:
-        """Return p_eff of the framed hop, or None while no detector can answer."""
+        """Return P(speech) of the framed hop, or None while no detector can answer."""
         try:
             runner = self.__m_runner
             if runner is None or self.__m_fault or not runner.m_is_ready():
@@ -282,9 +269,9 @@ class VadInferenceWorker:
             is_answered = runner.m_infer_into(self.__m_hop, self.__m_out)
             spent_ns = time.perf_counter_ns() - started_ns
             self.__m_last_inference_us = spent_ns / DspBaseConstants.NS_PER_US
-            speech = self.__m_out[VadOutputColumn.SPEECH]
+            speech = float(self.__m_out[0])
             self.__m_count_unusable(is_answered and math.isfinite(speech))
-            return self.__m_effective_probability(runner)
+            return speech
         except Exception as exc:
             raise RuntimeError(f"Detector failed: {exc}") from exc
         finally:
@@ -312,21 +299,6 @@ class VadInferenceWorker:
             return True
         except Exception:
             return False
-        finally:
-            pass
-
-    def __m_effective_probability(self, runner: VadModelRunner) -> float:
-        """p_speech, or max(p_speech, p_singing) when singing opens the gate (NaN kept)."""
-        try:
-            p_speech = float(self.__m_out[VadOutputColumn.SPEECH])
-            if not self.__m_singing_opens or not runner.m_supports_singing():
-                return p_speech
-            p_sing = float(self.__m_out[VadOutputColumn.SINGING])
-            if not math.isfinite(p_sing):
-                return p_speech
-            return p_sing if not math.isfinite(p_speech) else max(p_speech, p_sing)
-        except Exception:
-            return math.nan
         finally:
             pass
 

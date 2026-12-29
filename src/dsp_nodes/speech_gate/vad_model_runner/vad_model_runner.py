@@ -18,7 +18,6 @@ class VadModelRunner(ABC):
     BACKEND_ID: ClassVar[VadBackendId]  # the backend identity
     MODEL_SAMPLE_RATE: ClassVar[int] = SpeechGateConstants.MODEL_SAMPLE_RATE  # input rate
     HOP_SAMPLES: ClassVar[int]  # hop length in model-rate samples
-    HAS_SINGING_HEAD: ClassVar[bool] = False  # out[1] carries a real singing probability
 
     def m_reject_hop(self, out: np.ndarray) -> bool:
         """Answer a hop whose result is unusable: NaN out, clean state, False (for the caller)."""
@@ -78,15 +77,6 @@ class VadModelRunner(ABC):
         finally:
             pass
 
-    def m_supports_singing(self) -> bool:
-        """Return True when out[1] carries a real singing probability."""
-        try:
-            return self.HAS_SINGING_HEAD
-        except Exception:
-            return False
-        finally:
-            pass
-
     def m_get_hop_ms(self) -> float:
         """Return the hop duration in milliseconds."""
         try:
@@ -105,7 +95,7 @@ class VadModelRunner(ABC):
 
     @abstractmethod
     def m_infer_into(self, hop: np.ndarray, out: np.ndarray) -> bool:
-        """Write out[0] = P(speech), out[1] = P(singing) or NaN for one hop.
+        """Write out[0] = P(speech) for one hop.
 
         False: this hop has no usable answer, the state is clean again and the next hop may work.
         Raises when the detector is broken. Never an invented 0: that would mute speech, while

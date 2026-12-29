@@ -597,7 +597,6 @@ $$a = 10^{\,dB/20}, \qquad dB = 20\log_{10}\!\big(\max(|x|,\varepsilon)\big), \q
 | `onsetMs` | ms | `[0, 3000]` | `40` | Minimum speech time before opening |
 | `hangoverMs` | ms | `[0, 1500]` | `300` | Close delay |
 | `minHoldMs` | ms | `[0, 1000]` | `150` | Shortest open time |
-| `singingOpensGate` | bool | `True` \| `False` | `False` | Uses the singing probability too; no detector of the app gives one at present |
 | `pttReleaseAlign` | bool | `True` \| `False` | `True` | Hook release waits for lookahead plus `releaseMs` |
 | `lookaheadMs` | ms | whole `[20, 4000]` | `120` | Delay of the gated sound |
 | `attackMs` | ms | `[1, 20]` | `5` | Fade in |

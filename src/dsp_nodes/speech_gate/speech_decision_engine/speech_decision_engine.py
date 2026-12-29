@@ -62,7 +62,7 @@ class SpeechDecisionEngine:
             pass
 
     def m_configure(self, config: SpeechGateParameterConfig) -> bool:
-        """Push thresholds, timers, smoothing and the singing toggle."""
+        """Push thresholds, timers and smoothing."""
         try:
             fsm_ok = self.__m_fsm.m_configure(
                 config.m_get(SpeechGateParamKeys.ON_THRESH),
@@ -76,9 +76,7 @@ class SpeechDecisionEngine:
             )
             min_level_db = config.m_get(SpeechGateParamKeys.MIN_LEVEL_DB)
             level_ok = self.__m_level.m_set_threshold(min_level_db)
-            worker = self.__m_host.m_get_worker()
-            singing_ok = worker.m_set_singing_opens_gate(config.m_singing_opens_gate)
-            return fsm_ok and smoother_ok and level_ok and singing_ok
+            return fsm_ok and smoother_ok and level_ok
         except Exception:
             return False
         finally:

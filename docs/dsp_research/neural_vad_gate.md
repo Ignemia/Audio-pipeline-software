@@ -92,7 +92,7 @@ All claims in sections 2-6 were re-checked against the downloaded PDFs, licences
 | ID | Correction | Effect |
 | :-: | :--- | :--- |
 | **C-R1** | Silero `neg_threshold = max(threshold - 0.15, 0.01)` | `offThresh` floor 0.01; `onThresh` min 0.06 so the 0.05 gap stays feasible |
-| **C-R3** | MUSAN music has a vocals annotation; noise set contains indistinct crowd babble | Vocal music is **kept and labelled singing** (Q5: singing ≠ speaking by default, user toggle `singingOpensGate`); babble labelled non-speech |
+| **C-R3** | MUSAN music has a vocals annotation; noise set contains indistinct crowd babble | Vocal music is **kept and labelled singing** (Q5: singing ≠ speaking by default); babble labelled non-speech |
 | **C-R5** | MUSAN noise is ~6 h (929 files), not 7 h | Table fixed |
 | **C-R6** | Heuristic runner band 300-3400 Hz under-detects whisper | `whisper_sensitive` preset is neural-backend only |
 

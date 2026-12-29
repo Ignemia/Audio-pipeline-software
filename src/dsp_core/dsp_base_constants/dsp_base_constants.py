@@ -1,5 +1,9 @@
 """Default audio settings and conversion factors."""
 
+from typing import ClassVar
+
+from src.dsp_core.node_ids import NodeIds
+
 
 class DspBaseConstants:
     """Centralized repository of default DSP audio settings and conversion factors."""
@@ -10,6 +14,10 @@ class DspBaseConstants:
     DEFAULT_BUFFER_SIZE: int = 128
     MAX_BLOCK_SAMPLES: int = 8192  # largest block Settings offers; work buffers start here
     TAP_RAW_ID: str = "raw"
+    # Settings that no longer exist, by node; older settings files still hold them.
+    REMOVED_PARAMS: ClassVar[dict[str, frozenset[str]]] = {
+        NodeIds.SPEECH_GATE: frozenset({"singingOpensGate"}),
+    }
     INPUT_NODE_NAME: str = "Mic Input"  # title of the input node and of its preview
     DEFAULT_SPEAKER_ID: str = "default"  # loopback id: follow the Windows default speaker
     LATE_PERCENTILE: float = 99.0  # "p99": the slowest one percent of compute times

@@ -67,6 +67,13 @@ Phase 3 baseline of 2026-12-04, which covers everything before it.
 - Saved settings and exported files that name ResonantVAD load with Silero, and the app says so once.
 - No training data is stored outside of users' and maintainers' computers (`LICENSING.md`).
 
+## Speech gate settings (2026-12-29)
+
+- The setting **Singing Opens Gate** is gone: no speech detector of the app could tell singing from speech, so it never
+  changed anything. Older settings files and exports that hold it load as before.
+- A detector file that cannot be loaded no longer replaces a running Silero with the simple detector. The message says
+  that the present detector goes on, and why.
+
 ## Documentation deck (2026-12-29)
 
 - Page 5 opens with the whole application as one graph: every module with its classes and all relations between them.

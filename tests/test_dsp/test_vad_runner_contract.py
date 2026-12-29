@@ -50,7 +50,7 @@ class TestVadRunnerContract:
             hop = runner.m_get_hop_samples()
             assert hop in (K.HOP_SILERO, K.HOP_20MS)
             assert abs(runner.m_get_hop_ms() - 1000.0 * hop / K.MODEL_RATE) < 1e-6
-            out = np.zeros(2, dtype=np.float32)
+            out = np.zeros(1, dtype=np.float32)
             rng = np.random.default_rng(3)
             impulse = np.zeros(hop * 20, np.float32)
             impulse[hop * 5] = 1.0
@@ -115,7 +115,7 @@ class TestVadRunnerContract:
                 return [np.array([[0.7, 0.2]], dtype=np.float32), following]
 
             runner = self.c_LoadedRunner(monkeypatch, run)
-            out = np.zeros(2, dtype=np.float32)
+            out = np.zeros(1, dtype=np.float32)
             hop = np.zeros(runner.m_get_hop_samples(), dtype=np.float32)
             assert runner.m_infer_into(hop, out) is False and np.isnan(out[0])
             assert runner.m_infer_into(hop, out) is True and abs(float(out[0]) - 0.7) < 1e-6
@@ -152,7 +152,7 @@ class TestVadRunnerContract:
         """A node that cuts its hops wrongly fails with a double as it would with a model."""
         try:
             runner = self.c_Make(backend)
-            out = np.zeros(2, dtype=np.float32)
+            out = np.zeros(1, dtype=np.float32)
             hop = runner.m_get_hop_samples()
             for wrong in (hop - 1, hop + 1):
                 with pytest.raises(RuntimeError):

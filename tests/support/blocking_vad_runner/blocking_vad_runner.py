@@ -67,15 +67,6 @@ class BlockingVadRunner(VadModelRunner):
         finally:
             pass
 
-    def m_supports_singing(self) -> bool:
-        """Return False always."""
-        try:
-            return False
-        except Exception:
-            return False
-        finally:
-            pass
-
     def m_reset(self) -> bool:
         """Nothing to clear."""
         try:
@@ -94,7 +85,6 @@ class BlockingVadRunner(VadModelRunner):
             self.m_open.wait(20.0)
             self.m_hops += 1
             out[0] = 0.5
-            out[1] = np.nan
             return True
         except Exception:
             raise

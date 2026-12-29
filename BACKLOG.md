@@ -142,7 +142,7 @@ Work that is finished in code but whose manual hardware tests were deferred by t
 - **Tag:** `Manual testing pending`
 - **Finished:** 2026-12-17 (Tasks 13-001, 13-001b, 13-001c, 13-001d and 13-003 implemented and code reviewed)
 - **Covers:** the speech gate with a real microphone (the three criteria of `KD-018` for whispers and short sounds on the reference setup, with `whisperBoost 12`, onset not clipped, transients and distant voices rejected, T-LAT-1 take on the **Compare** tab), the in-panel **Download Silero Model** button (loads without a restart), the additive `vad` block of `GET /api/health`, and the push-to-talk hook for external clients (two-client edges, `hold_ms` test edge, forced release on bypass and shutdown, Host/Origin refusal, client count in the panel)
-- **Manual tests:** Test Case 21 (steps 1-9) and Test Case 23 (steps 1-5)
+- **Manual tests:** Test Case 21 (steps 1-8) and Test Case 23 (steps 1-5)
 - **Issues:** none
 
 ## Hands-on checks of the defect fixes of 2026-12-19 and 2026-12-20

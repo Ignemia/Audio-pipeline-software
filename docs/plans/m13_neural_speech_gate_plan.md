@@ -158,7 +158,7 @@ class SpeechGateNode(AudioNode, IVoiceActivitySource, IAsyncWorkerNode):
 | `onsetMs` | float | 0–3000 | 40 | Basic + Adv | Minimum Speech Time (section 4b); v2.1 had 0–200 with 0 for the neural detector (C3) |
 | `hangoverMs` | float | 0–1500 | 300 | Adv | P.340 200 ms + margin |
 | `minHoldMs` | float | 0–1000 | 150 | Adv | |
-| `singingOpensGate` | bool | true / false | **false** | **Basic (top, prominent)** | Q5; honoured exactly only by backends with `m_supports_singing()`; neither detector of the app has it, and the panel says so (Silero tends to treat singing as speech) |
+| `singingOpensGate` | bool | true / false | **false** | **Basic (top, prominent)** | Q5; honoured exactly only by backends with `m_supports_singing()`; neither detector of the app has it, and the panel says so (Silero tends to treat singing as speech). **Removed on 2026-12-29 with the P(singing) output: no detector of the app uses it** |
 | `pttReleaseAlign` | bool | true / false | true | Adv | delay `active:false` by L + releaseMs (§2.2) |
 | `lookaheadMs` | int | 20–4000 ms (plan 13-001c) | **120** (was 150, then 60) | Basic + Adv log slider | Q4: ≤ 250 ms acceptable; superseded 2026-12-08 by the 80–160 ms end-to-end budget (fastest lookaheads ≤ 80 ms); geometry change |
 | `attackMs` / `releaseMs` | float | 1–20 / 5–300 | 5 / 40 | Adv | |

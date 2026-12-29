@@ -12,6 +12,7 @@ from src.config.settings_import_constants import SettingsImportConstants
 from src.config.settings_import_report import SettingsImportReport
 from src.config.settings_json_keys import SettingsJsonKeys
 from src.config.settings_value_domain_resolver import SettingsValueDomainResolver
+from src.dsp_core import DspBaseConstants
 
 
 class SettingsNodeMerger:
@@ -120,15 +121,20 @@ class SettingsNodeMerger:
                 return cleaned
             accepted: dict[str, object] = {}
             local_keys = SettingsExportConstants.LOCAL_PARAMS.get(node_id, frozenset())
+            removed_keys = DspBaseConstants.REMOVED_PARAMS.get(node_id, frozenset())
             for raw_key, raw_value in params.items():
                 key = str(raw_key)
                 field_path = ImportReportPaths.s_Join(params_path, key)
-                if key in local_keys:
+                if key in local_keys or key in removed_keys:
                     report.m_record(
                         field_path,
                         ImportAction.SKIPPED,
                         ReportValueFormatter.s_DescribeValue(raw_value),
-                        reason=SettingsImportConstants.MSG_SKIPPED_LOCAL_PARAM,
+                        reason=(
+                            SettingsImportConstants.MSG_SKIPPED_REMOVED_PARAM
+                            if key in removed_keys
+                            else SettingsImportConstants.MSG_SKIPPED_LOCAL_PARAM
+                        ),
                     )
                     continue
                 domain = self.__m_domains.m_resolve_node_field(node_id, key)

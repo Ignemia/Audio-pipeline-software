@@ -218,7 +218,6 @@
     "tests/test_dsp/test_speech_gate_realtime.py": 1,
     "tests/test_dsp/test_speech_gate_reload.py": 1,
     "tests/test_dsp/test_speech_gate_shadow.py": 1,
-    "tests/test_dsp/test_speech_gate_singing.py": 1,
     "tests/test_golden/test_speech_gate_determinism.py": 1,
     "tests/validation/test_gate_oracle_validation.py": 1
   },
@@ -250,7 +249,6 @@
     "tests/test_dsp/test_speech_gate_realtime.py": 1,
     "tests/test_dsp/test_speech_gate_reload.py": 1,
     "tests/test_dsp/test_speech_gate_shadow.py": 1,
-    "tests/test_dsp/test_speech_gate_singing.py": 1,
     "tests/test_dsp/test_speech_level_gate.py": 1,
     "tests/test_dsp/test_vad_runner_contract.py": 1,
     "tests/test_dsp_cli/test_speech_gate_cli.py": 1,

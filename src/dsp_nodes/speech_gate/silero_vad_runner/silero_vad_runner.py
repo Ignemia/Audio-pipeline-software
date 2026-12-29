@@ -13,7 +13,7 @@ from src.dsp_inference import (
     ModelAssetLocator,
     OnnxSessionHost,
 )
-from src.dsp_nodes.speech_gate.enums import VadBackendId, VadOutputColumn
+from src.dsp_nodes.speech_gate.enums import VadBackendId
 from src.dsp_nodes.speech_gate.speech_gate_constants import SpeechGateConstants
 from src.dsp_nodes.speech_gate.vad_model_runner import VadModelRunner
 
@@ -23,7 +23,6 @@ class SileroVadRunner(VadModelRunner):
 
     BACKEND_ID: ClassVar[VadBackendId] = VadBackendId.SILERO_ONNX
     HOP_SAMPLES: ClassVar[int] = SpeechGateConstants.SILERO_HOP_SAMPLES
-    # One speech head only; it tends to treat singing as speech.
 
     def __init__(self) -> None:
         """Pre-allocate input, state and context buffers; the model loads in m_load."""
@@ -108,8 +107,7 @@ class SileroVadRunner(VadModelRunner):
                 return self.m_reject_hop(out)
             np.copyto(self.__m_state, state, casting="unsafe")
             model_input[0, :context_samples] = model_input[0, -context_samples:]
-            out[VadOutputColumn.SPEECH] = self.s_LimitProbability(probability)
-            out[VadOutputColumn.SINGING] = math.nan
+            out[0] = self.s_LimitProbability(probability)
             return True
         except Exception as exc:
             raise RuntimeError(f"Silero inference failed: {exc}") from exc

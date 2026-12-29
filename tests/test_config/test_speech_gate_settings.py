@@ -19,10 +19,7 @@ class TestSpeechGateSettings:
                 params[SpeechGateTestConstants.KEY_LOOKAHEAD]
                 == SpeechGateTestConstants.DEFAULT_LOOKAHEAD_MS
             )
-            assert (
-                params[SpeechGateTestConstants.KEY_SINGING] is False
-                and params[SpeechGateTestConstants.KEY_ON] == SpeechGateTestConstants.DEFAULT_ON
-            )
+            assert params[SpeechGateTestConstants.KEY_ON] == SpeechGateTestConstants.DEFAULT_ON
         except Exception:
             raise
         finally:

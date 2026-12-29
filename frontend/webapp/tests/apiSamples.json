@@ -114,7 +114,6 @@
               "onsetMs": 40.0,
               "hangoverMs": 300.0,
               "minHoldMs": 150.0,
-              "singingOpensGate": false,
               "pttReleaseAlign": true,
               "lookaheadMs": 120,
               "attackMs": 5.0,

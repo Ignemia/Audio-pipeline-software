@@ -173,7 +173,6 @@ class LayoutRules:
                 "GateOutputMode",
                 "SpeechGatePresetId",
                 "VadBackendId",
-                "VadOutputColumn",
                 "SpeechGateConstants",
                 "SpeechGateParamKeys",
                 "SpeechGateTelemetryKeys",

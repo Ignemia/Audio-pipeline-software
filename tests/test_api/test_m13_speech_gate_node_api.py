@@ -17,7 +17,6 @@ PANEL_STATE: dict[str, object] = {
     "onsetMs": 0,
     "hangoverMs": 300,
     "minHoldMs": 150,
-    "singingOpensGate": True,
     "pttReleaseAlign": True,
     "lookaheadMs": 100,
     "attackMs": 5,
@@ -98,7 +97,6 @@ class TestSpeechGateNodeApi:
             params = node_resp["data"]["params"]
             assert params["backend"] == "heuristic"
             assert params["lookaheadMs"] == 100
-            assert params["singingOpensGate"] is True
             assert float(params["minLevelDb"]) == -42.0
             assert abs(float(params["onThresh"]) - 0.38) < 1e-6
             assert abs(float(params["offThresh"]) - 0.23) < 1e-6

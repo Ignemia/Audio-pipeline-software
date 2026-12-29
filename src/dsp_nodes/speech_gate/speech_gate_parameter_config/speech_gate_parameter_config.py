@@ -64,9 +64,7 @@ class SpeechGateParameterConfig:
             SpeechGateConstants.MAX_LEVEL_DB,
         ),
     }
-    BOOL_KEYS: frozenset[str] = frozenset(
-        {SpeechGateParamKeys.SINGING_OPENS_GATE, SpeechGateParamKeys.PTT_RELEASE_ALIGN}
-    )
+    BOOL_KEYS: frozenset[str] = frozenset({SpeechGateParamKeys.PTT_RELEASE_ALIGN})
 
     def __init__(self) -> None:
         """Start from the plan defaults."""
@@ -92,9 +90,6 @@ class SpeechGateParameterConfig:
                 SpeechGateParamKeys.ONSET_MS: SpeechGateConstants.DEFAULT_ONSET_MS,
                 SpeechGateParamKeys.HANGOVER_MS: SpeechGateConstants.DEFAULT_HANGOVER_MS,
                 SpeechGateParamKeys.MIN_HOLD_MS: SpeechGateConstants.DEFAULT_HOLD_MS,
-                SpeechGateParamKeys.SINGING_OPENS_GATE: (
-                    SpeechGateConstants.DEFAULT_SINGING_OPENS_GATE
-                ),
                 SpeechGateParamKeys.PTT_RELEASE_ALIGN: (
                     SpeechGateConstants.DEFAULT_PTT_RELEASE_ALIGN
                 ),
@@ -122,7 +117,6 @@ class SpeechGateParameterConfig:
                 key: SpeechGateParameterConfig.c_ToFloat(defaults[key]) for key in self.FLOAT_RANGES
             }
             self.m_off_raw = SpeechGateConstants.DEFAULT_OFF_THRESH
-            self.m_singing_opens_gate = SpeechGateConstants.DEFAULT_SINGING_OPENS_GATE
             self.m_ptt_release_align = SpeechGateConstants.DEFAULT_PTT_RELEASE_ALIGN
             self.m_lookahead_ms = SpeechGateConstants.DEFAULT_LOOKAHEAD_MS
             self.m_model_path = SpeechGateConstants.DEFAULT_MODEL_PATH
@@ -254,9 +248,7 @@ class SpeechGateParameterConfig:
         """Store a bool / enum / lookahead / path value."""
         try:
             params[key] = value
-            if key == SpeechGateParamKeys.SINGING_OPENS_GATE:
-                self.m_singing_opens_gate = bool(value)
-            elif key == SpeechGateParamKeys.PTT_RELEASE_ALIGN:
+            if key == SpeechGateParamKeys.PTT_RELEASE_ALIGN:
                 self.m_ptt_release_align = bool(value)
             elif key == SpeechGateParamKeys.LOOKAHEAD_MS:
                 self.m_lookahead_ms = int(SpeechGateParameterConfig.c_ToFloat(value))
