@@ -172,7 +172,7 @@ Run the DSP contract test suite:
    .\.venv\Scripts\python.exe main.py -w 8765 -hl
    ```
 2. Open `http://127.0.0.1:8765/` in Chrome/Edge/Firefox.
-3. Observe the status bar changes from `Offline` to the live **Output** level, **Filter time** (in `µs` or `ms`) and **Total delay** (in `ms`). **Total delay** shows a number while sound runs; without it (for example with no microphone) it shows a dash (`—`), with `Output −120.0 dB` and `Filter time 0 µs`.
+3. Observe the status bar changes from `Offline` to the live **Output** level, **Filter time** (in `µs` or `ms`) and **Total delay** (in `ms`). While no sound runs (for example with no microphone), `Output` and `Filter time` show a dash (`—`) and **Total delay** shows the sum of the estimates as `about N ms` (a dash only without a complete path to the virtual output or without estimates).
 4. Open the **Settings** tab.
 5. Inspect **Microphone** — verify your real system microphones appear with `[Windows WASAPI]` tags and probed sample rates.
 6. On the **Settings** tab, select your microphone and confirm the **Buffer Size** slider (`64`, `128`, `256`, `512`, `1024`, `2048`, `4096`, `8192` samples) auto-matches the microphone's native period with per-value **Choose when / Avoid when** descriptions; optionally drag the slider or click a tick to override it manually, then click **OK**.
