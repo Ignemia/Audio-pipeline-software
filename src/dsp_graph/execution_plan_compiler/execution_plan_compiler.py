@@ -204,7 +204,8 @@ class ExecutionPlanCompiler:
             node_ids = {GraphConstants.INPUT_NODE_ID, GraphConstants.OUTPUT_NODE_ID}
             node_ids.update(edge.m_source_id for edge in edges)
             node_ids.update(edge.m_target_id for edge in edges)
-            return ExecutionPlanCompiler.s_FindActiveNodes(node_ids, edges)[1]
+            _active, has_path = ExecutionPlanCompiler.s_FindActiveNodes(node_ids, edges)
+            return has_path
         except Exception as exc:
             raise RuntimeError("ExecutionPlanCompiler.s_LeadsToOutput failed") from exc
         finally:

@@ -211,7 +211,7 @@ def Audio_Drain_Capture_Packets(
             if packet.m_frame_count() > 0:
                 sounding.append(packet)
                 collected += packet.m_frame_count()
-            queued_frames = Audio_Query_Next_Packet_Frames(capture_client)[1]
+            _hr_next, queued_frames = Audio_Query_Next_Packet_Frames(capture_client)
 
         if not sounding:
             return LoopbackPacket.s_Empty(

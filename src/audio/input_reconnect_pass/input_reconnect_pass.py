@@ -284,7 +284,8 @@ class InputReconnectPass:
                 return False
             if not self.__m_engine.m_forget_input_device():
                 return False
-            self.__m_lost_choice = (None, self.__m_lost_choice[1])  # the same one is awaited
+            _index, lost_name = self.__m_lost_choice
+            self.__m_lost_choice = (None, lost_name)  # the same one is awaited
             return True
         except Exception:
             return False
@@ -298,7 +299,8 @@ class InputReconnectPass:
         """
         try:
             _index, saved_name = self.__m_current_choice()
-            if saved_name and saved_name != self.__m_lost_choice[1]:
+            _lost_index, lost_name = self.__m_lost_choice
+            if saved_name and saved_name != lost_name:
                 self.__m_lost_name = saved_name
                 self.__m_lost_host_api = self.__m_get_saved_host_api()
                 return True

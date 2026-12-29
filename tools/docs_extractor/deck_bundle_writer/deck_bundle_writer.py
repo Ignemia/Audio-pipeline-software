@@ -98,11 +98,12 @@ class DeckBundleWriter:
     def __m_unlayered_modules(self, files: list[FileRecord]) -> list[str]:
         """Return one entry per module whose package has no layer in the extractor constants."""
         try:
-            return [
-                f"No layer for package: {module} (see MODULE_COLUMNS)"
-                for module in sorted({file.m_module for file in files})
-                if ExtractorConstants.s_ClassifyLayer(module)[1] < 0
-            ]
+            unlayered: list[str] = []
+            for module in sorted({file.m_module for file in files}):
+                _layer, column = ExtractorConstants.s_ClassifyLayer(module)
+                if column < 0:
+                    unlayered.append(f"No layer for package: {module} (see MODULE_COLUMNS)")
+            return unlayered
         except Exception:
             raise
         finally:

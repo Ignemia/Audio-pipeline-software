@@ -48,10 +48,11 @@ class ChipLimit:
             if parts.get("number") is None:
                 return self.m_fixed
             position = self.c_PositionOf(parts["number"], parts.get("suffix") or "")
-            low, high = self.m_low_up_to.partition(" "), self.m_high_from.partition(" ")
-            if position <= self.c_PositionOf(low[0], low[2]):
+            low_number, _, low_suffix = self.m_low_up_to.partition(" ")
+            if position <= self.c_PositionOf(low_number, low_suffix):
                 return PartRating.LOW
-            if self.m_high_from and position >= self.c_PositionOf(high[0], high[2]):
+            high_number, _, high_suffix = self.m_high_from.partition(" ")
+            if self.m_high_from and position >= self.c_PositionOf(high_number, high_suffix):
                 return PartRating.HIGH
             return PartRating.MIDDLE
         except Exception:
