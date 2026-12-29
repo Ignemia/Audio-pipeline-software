@@ -504,7 +504,8 @@ simply-voice/
 ├── LICENSE                     # AGPL-3.0-or-later
 ├── LICENSING.md
 ├── THIRD_PARTY_NOTICES.md
-├── requirements*.txt           # runtime, dev, CI, Intel NPU
+├── requirements*.txt           # what to install: runtime, dev, pip, Intel NPU, Inworld (NVIDIA), Inworld (Mac, -mlx)
+├── requirements*.lock          # the same at exact versions and checksums; setup, Docker and CI install from these
 ├── setup.ps1 / setup.sh        # programs, .venv, dependencies, model downloads, built pages
 ├── setup_parts/                # Sourced by them: what is missing, menu, package managers, Docker guide, new PATH
 ├── run.ps1 / run.sh            # Start (after a check of the web interface), restart, status and logs
