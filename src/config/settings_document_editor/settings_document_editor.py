@@ -1,6 +1,7 @@
 """How each part of the settings document is changed."""
 
 from src.common import NodeIdNormalizer
+from src.config.enums import UsageProfile
 from src.config.node_position2_d import NodePosition2D
 from src.config.node_settings_model import NodeSettingsModel
 from src.config.node_settings_model.enums import PresetChange
@@ -49,7 +50,11 @@ class SettingsDocumentEditor:
         active_preset: str | None = None,
         clear_active_preset: bool = False,
     ) -> ServiceResult[UserSettingsDocument]:
-        """Change the given values of one node; the others stay as they are."""
+        """Change the given values of one node; the others stay as they are.
+
+        A ready-made setup is no longer in use once a node differs from it; the page then shows
+        "Custom". An answer that is still missing stays missing, so the question still comes.
+        """
         try:
             norm_id = NodeIdNormalizer.s_Normalize(node_id)
             nodes = document.m_get_nodes()
@@ -57,11 +62,20 @@ class SettingsDocumentEditor:
             preset: str | None | PresetChange = PresetChange.KEEP
             if clear_active_preset or active_preset is not None:
                 preset = None if clear_active_preset else active_preset
-            nodes[norm_id] = node.m_with_updates(
+            changed_node = node.m_with_updates(
                 enabled=enabled, mode=mode, params=params, active_preset=preset
             )
+            nodes[norm_id] = changed_node
+            settings = document.m_get_global_settings()
+            is_changed = changed_node.m_to_dict() != node.m_to_dict()
+            if is_changed and settings.m_get_usage_profile().m_is_setup():
+                left = settings.m_with_updates(
+                    {SettingsJsonKeys.USAGE_PROFILE: UsageProfile.SKIPPED.value}
+                ).m_get_data()
+                settings = left or settings
             return ServiceResult.s_Ok(
-                document.m_with_updates(nodes=nodes), StateStoreConstants.MSG_NODE_UPDATED
+                document.m_with_updates(global_settings=settings, nodes=nodes),
+                StateStoreConstants.MSG_NODE_UPDATED,
             )
         except Exception as exc:
             return ServiceResult.s_Err(

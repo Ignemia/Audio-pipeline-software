@@ -16,6 +16,7 @@ class EqPresetLibraryConstants:
     OWN_ID_PREFIX: str = "p-"
     OWN_ID_PATTERN: str = rf"[a-z0-9-]{{1,{MAX_ID_CHARS}}}"
     ACTIVE_OWN_PREFIX: str = "own:"
+    ACTIVE_PITCH_KEY: str = "{preset}:{pitch}"  # a built-in preset with a curve per pitch
     # These describe one curve together: all of them fit, or none can be used.
     BAND_KEYS: tuple[str, ...] = EqParamKeys.BAND_KEYS
     CURVE_KEYS: tuple[str, ...] = (*BAND_KEYS, EqParamKeys.CURVE_TYPE)

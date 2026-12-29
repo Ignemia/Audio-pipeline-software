@@ -16,6 +16,17 @@ class UsageProfile(TextEnum):
     NOISY_HEADSET = "noisy_headset"
     MEETINGS = "meetings"
     CALLS_AND_CARE = "calls_and_care"
+    FAR_QUIET = "far_quiet"
+    FAR_NOISY = "far_noisy"
+
+    def m_is_setup(self) -> bool:
+        """Return True for a ready-made setup, False for the two answers that name none."""
+        try:
+            return self not in (UsageProfile.NOT_ASKED, UsageProfile.SKIPPED)
+        except Exception:
+            return False
+        finally:
+            pass
 
 
 class OverarchingPresetId(TextEnum):

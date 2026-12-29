@@ -77,7 +77,7 @@ class TestProfilesApi:
             router = harness.m_router
             listed = self.c_Send(router, HttpMethod.GET, "/api/profiles")[1]
             assert "delay_ms" not in listed  # the page reads it from /api/state
-            assert listed["current"] == "" and len(listed["profiles"]) == 6
+            assert listed["current"] == "" and len(listed["profiles"]) == 8
             for item in listed["profiles"]:
                 status, _ = self.c_Send(router, HttpMethod.POST, APPLY, {"profile": item["id"]})
                 assert status == 200, item["id"]

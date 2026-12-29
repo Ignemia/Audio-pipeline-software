@@ -16,6 +16,7 @@ from src.dsp_core import NodeConfigMode, NodeIds, ServiceResult, StatusCode
 from src.dsp_graph import AuditionSelection, GraphConstants, GraphEdge
 from src.dsp_nodes.aec import AecParamKeys
 from src.dsp_nodes.denoise import DenoiseParamKeys
+from src.dsp_nodes.io_common import IoNodeParamKeys
 from src.dsp_nodes.speech_gate import SpeechGateParamKeys
 
 
@@ -73,6 +74,7 @@ class UsageProfileService:
             if has_earbuds and UsageProfileCatalog.s_AsksForEarbuds(profile):
                 nodes.pop(NodeIds.AEC, None)
             document = self.__m_store.m_get_document_snapshot()
+            trim_db = UsageProfileCatalog.s_GetInputTrimDb(profile)
             changed = document.m_get_global_settings().m_with_updates(
                 {
                     SettingsJsonKeys.USAGE_PROFILE: profile.value,
@@ -90,7 +92,9 @@ class UsageProfileService:
             return ServiceResult.s_Ok(
                 document.m_with_updates(
                     global_settings=shared,
-                    nodes=UsageProfileService.c_SwitchOn(document.m_get_nodes(), nodes),
+                    nodes=UsageProfileService.c_SwitchOn(
+                        UsageProfileService.c_SetInputTrim(document.m_get_nodes(), trim_db), nodes
+                    ),
                     active_nodes=chain,
                     edges=GraphEdge.s_Chain(chain),
                     audition=AuditionSelection.s_FromNodeIds([GraphConstants.OUTPUT_NODE_ID]),
@@ -99,6 +103,24 @@ class UsageProfileService:
             )
         except Exception as exc:
             return ServiceResult.s_Err(str(exc), StatusCode.ERROR)
+        finally:
+            pass
+
+    @staticmethod
+    def c_SetInputTrim(
+        saved: dict[str, NodeSettingsModel], trim_db: float | None
+    ) -> dict[str, NodeSettingsModel]:
+        """Return saved with this microphone level; None and everything else change nothing."""
+        try:
+            if trim_db is None:
+                return saved
+            before = saved.get(NodeIds.INPUT, NodeSettingsModel(NodeIds.INPUT))
+            return {
+                **saved,
+                NodeIds.INPUT: before.m_with_updates(params={IoNodeParamKeys.TRIM: trim_db}),
+            }
+        except Exception as exc:
+            raise ValueError(f"Microphone level failed: {exc}") from exc
         finally:
             pass
 
@@ -112,7 +134,9 @@ class UsageProfileService:
         """
         try:
             switched = dict(saved)
-            for node_id, params in profile_nodes.items():
+            for node_id, values in profile_nodes.items():
+                params = dict(values)
+                preset = params.pop(SettingsJsonKeys.ACTIVE_PRESET, None)
                 before = saved.get(node_id, NodeSettingsModel(node_id))
                 old_params = before.m_get_params()
                 for key in UsageProfileService.KEPT.get(node_id, ()):
@@ -122,7 +146,7 @@ class UsageProfileService:
                     node_id=node_id,
                     enabled=True,
                     mode=NodeConfigMode.BASIC,
-                    active_preset=None,
+                    active_preset=preset if isinstance(preset, str) else None,
                     params=params,
                 )
             return switched
