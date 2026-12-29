@@ -31,8 +31,6 @@ class PbfdafEchoCanceller:
     ) -> None:
         """Initialize partitioned frequency-domain adaptive filter state and spectra."""
         try:
-            self.m_sample_rate: int = sample_rate
-            self.__m_tail_ms: float = tail_ms
             default_p = AecConstants.DEFAULT_PARTITIONS
             self.__m_partitions: int = default_p
             self.__m_x_hist: np.ndarray = np.zeros(
@@ -87,8 +85,6 @@ class PbfdafEchoCanceller:
             new_p = DspUnitConverter.s_Clamp(
                 needed, AecConstants.MIN_PARTITIONS, AecConstants.MAX_PARTITIONS
             )
-            self.m_sample_rate = sr
-            self.__m_tail_ms = t_ms
 
             if new_p != self.__m_partitions:
                 old_w = self.__m_weights

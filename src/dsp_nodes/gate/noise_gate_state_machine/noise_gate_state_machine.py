@@ -21,7 +21,6 @@ class NoiseGateStateMachine:
     ) -> None:
         """Initialize 5-state hysteresis gate FSM and ballistics."""
         try:
-            self.m_sample_rate: int = sample_rate
             self.__m_alpha_atk: float = DspConstants.ZERO
             self.__m_alpha_rel: float = DspConstants.ZERO
             self.__m_hold_samples: int = 0
@@ -54,7 +53,6 @@ class NoiseGateStateMachine:
         """Update attack/release coefficients, hold sample count, and attenuation floor."""
         try:
             sr = max(DspBaseConstants.MIN_SAMPLE_RATE, sample_rate)
-            self.m_sample_rate = sr
             self.__m_alpha_atk = DspUnitConverter.s_TimeMsToCoeff(float(attack_ms), sr)
             self.__m_alpha_rel = DspUnitConverter.s_TimeMsToCoeff(float(release_ms), sr)
             self.__m_hold_samples = DspUnitConverter.s_MsToSamples(hold_ms, sr)

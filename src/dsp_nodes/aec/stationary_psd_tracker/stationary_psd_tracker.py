@@ -61,7 +61,7 @@ class StationaryPsdTracker:
         self,
         psd_smooth: np.ndarray,
         transient_out: np.ndarray,
-    ) -> float:
+    ) -> bool:
         """Update MCRA stationary noise floor and write transient excess into transient_out."""
         try:
             b = self.__m_bins
@@ -91,7 +91,7 @@ class StationaryPsdTracker:
                 out=transient_out[:b],
             )
             np.maximum(transient_out[:b], DspConstants.ZERO, out=transient_out[:b])
-            return float(np.sum(transient_out[:b]))
+            return True
         except Exception as exc:
             raise RuntimeError(f"StationaryPsdTracker update failed: {exc}") from exc
         finally:

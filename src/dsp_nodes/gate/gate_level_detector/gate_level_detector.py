@@ -25,10 +25,7 @@ class GateLevelDetector:
     ) -> None:
         """Initialize Peak/RMS level detector and scratch buffers."""
         try:
-            self.m_sample_rate: int = sample_rate
             self.__m_mode: GateDetectMode = mode
-            self.__m_rms_window_ms: float = float(rms_window_ms)
-            self.__m_last_mean_dbfs: float = DspBaseConstants.SILENCE_DBFS
             self.__m_b: np.ndarray = np.array([DspConstants.UNITY], dtype=np.float64)
             self.__m_a: np.ndarray = np.array(
                 [DspConstants.UNITY, DspConstants.ZERO],
@@ -75,9 +72,7 @@ class GateLevelDetector:
         try:
             sr = max(DspBaseConstants.MIN_SAMPLE_RATE, sample_rate)
             win_ms = max(DspConstants.ZERO, float(rms_window_ms))
-            self.m_sample_rate = sr
             self.__m_mode = mode
-            self.__m_rms_window_ms = win_ms
             alpha = DspUnitConverter.s_TimeMsToCoeff(win_ms, sr)
             self.__m_b[0] = DspConstants.UNITY - alpha
             self.__m_a[0] = DspConstants.UNITY
@@ -92,7 +87,6 @@ class GateLevelDetector:
         """Clear RMS power integrator state."""
         try:
             self.__m_zi.fill(DspConstants.ZERO)
-            self.__m_last_mean_dbfs = DspBaseConstants.SILENCE_DBFS
             return True
         except Exception:
             return False
@@ -108,7 +102,6 @@ class GateLevelDetector:
         """Compute per-sample level in dBFS into out_db[:count] and return block peak dBFS."""
         try:
             if count <= 0:
-                self.__m_last_mean_dbfs = DspBaseConstants.SILENCE_DBFS
                 return DspBaseConstants.SILENCE_DBFS
 
             if not self.__m_ensure_capacity(count):
@@ -126,7 +119,6 @@ class GateLevelDetector:
                     DspBaseConstants.SILENCE_DBFS,
                     DspConstants.ZERO,
                 )
-                self.__m_last_mean_dbfs = float(np.mean(out_view))
                 return float(np.max(out_view))
 
             sq_view = self.__m_sq_scratch[:count]
@@ -141,7 +133,6 @@ class GateLevelDetector:
                 DspConstants.ZERO,
             )
             np.copyto(out_view, power, casting="unsafe")
-            self.__m_last_mean_dbfs = float(np.mean(out_view))
             return float(np.max(out_view))
         except Exception as exc:
             raise RuntimeError(f"GateLevelDetector detection failed: {exc}") from exc
