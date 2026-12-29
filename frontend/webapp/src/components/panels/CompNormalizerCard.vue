@@ -2,7 +2,8 @@
 // The live level display of the compressor's Basic view; an example moves while nothing is reported.
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { clampNumber } from '../../../../shared/src/types/common';
-import { CompressorUiConstants, SILENCE_TEXT } from '../../constants/dspUiConstants';
+import { CompressorUiConstants } from '../../constants/compressorUiConstants';
+import { SILENCE_TEXT } from '../../constants/levelMeterUiConstants';
 import { compMetrics, levelPercent, lufsText, type Metrics } from '../../workstation/liveTelemetry';
 import { signedText } from '../../workstation/minusSign';
 import { bridge } from '../../workstation/wsState';

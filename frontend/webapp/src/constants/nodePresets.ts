@@ -1,7 +1,10 @@
 // The preset library of each node: the label and the values each preset sets.
 import type { NodeId } from '../types/pipeline';
 import { denoisePresetValues } from './denoiseConstants';
-import { CompressorPresetUiCatalog, HpfUiConstants, LimiterPresetUiCatalog, type PresetOption } from './dspUiConstants';
+import { CompressorPresetUiCatalog } from './compressorPresetUiCatalog.ts';
+import { HpfUiConstants } from './hpfUiConstants.ts';
+import { LimiterPresetUiCatalog } from './limiterPresetUiCatalog.ts';
+import { type PresetOption } from './presetOption.ts';
 
 export const NODE_PRESETS: Partial<Record<NodeId, Record<string, PresetOption>>> = {
   anc_input: {

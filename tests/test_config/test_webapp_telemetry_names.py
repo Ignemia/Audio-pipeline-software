@@ -9,7 +9,11 @@ from src.dsp_nodes.speech_gate import SpeechGateTelemetryKeys
 from tests.support.webapp_module_runner import WebappModuleRunner
 
 PAGE_NAMES_SCRIPT = """
-const ui = await import('./src/constants/dspUiConstants.ts');
+const ui = {
+  ...await import('./src/constants/aecUiConstants.ts'),
+  ...await import('./src/constants/compressorUiConstants.ts'),
+  ...await import('./src/constants/limiterUiConstants.ts'),
+};
 const keys = await import('./src/constants/telemetryKeys.ts');
 const marked = (type) => Object.entries(type)
   .filter(([name]) => name.startsWith('TELEM_')).map(([, value]) => value);

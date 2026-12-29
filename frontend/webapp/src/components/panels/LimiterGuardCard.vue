@@ -1,7 +1,9 @@
 <script setup lang="ts">
 // The live level display of the limiter's Basic view; an example moves while nothing is reported.
 import { onBeforeUnmount, onMounted, ref } from 'vue';
-import { LimiterUiConstants, SILENCE_TEXT } from '../../constants/dspUiConstants';
+import { LimiterUiConstants } from '../../constants/limiterUiConstants';
+import { dbToMeterPct } from '../../workstation/limiterMeter';
+import { SILENCE_TEXT } from '../../constants/levelMeterUiConstants';
 import { nodeCustomMetrics } from '../../workstation/liveTelemetry';
 import { bridge } from '../../workstation/wsState';
 import HelpBtn from './HelpBtn.vue';
@@ -20,7 +22,7 @@ let animTime = 0;
 function frame(): void {
   animTime += 0.055;
   const ceilingDb = props.ceiling;
-  const ceilPct = LimiterUiConstants.dbToMeterPct(ceilingDb);
+  const ceilPct = dbToMeterPct(ceilingDb);
   let peakDb = LimiterUiConstants.METER_MIN_DB;
   let grDb = 0.0;
   let isLimiting = false;
@@ -41,7 +43,7 @@ function frame(): void {
     isLimiting = speechPeak >= Math.pow(10, ceilingDb / 20.0);
     grDb = Math.max(0, peakDb - ceilingDb);
   }
-  barWidth.value = `${Math.min(ceilPct, LimiterUiConstants.dbToMeterPct(peakDb)).toFixed(1)}%`;
+  barWidth.value = `${Math.min(ceilPct, dbToMeterPct(peakDb)).toFixed(1)}%`;
   levelText.value = peakDb <= LimiterUiConstants.METER_MIN_DB ? SILENCE_TEXT : `${peakDb.toFixed(1)} dB`;
   limiting.value = isLimiting;
   grText.value = grDb.toFixed(1);
@@ -71,7 +73,7 @@ onBeforeUnmount(() => {
       <span>Your level</span>
       <div class="ra-scream-meter-lane">
         <div id="scream-live-bar" class="ra-scream-live-bar" :style="barWidth ? { width: barWidth } : undefined"></div>
-        <div id="scream-ceiling-marker" class="ra-scream-ceiling-marker" :style="{ left: `${LimiterUiConstants.dbToMeterPct(ceiling).toFixed(1)}%` }">
+        <div id="scream-ceiling-marker" class="ra-scream-ceiling-marker" :style="{ left: `${dbToMeterPct(ceiling).toFixed(1)}%` }">
           <div class="ra-scream-ceiling-tag">{{ ceiling.toFixed(1) }} dBFS</div>
         </div>
       </div>

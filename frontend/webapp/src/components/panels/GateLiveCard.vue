@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue';
-import { GateUiConstants } from '../../constants/dspUiConstants';
+import { GateUiConstants } from '../../constants/gateUiConstants';
 import { GATE_STATE_LOOKS } from '../../constants/gateStates';
 import { GATE_TELEMETRY } from '../../constants/telemetryKeys';
 import type { GateState, NodeBaseState } from '../../types/pipeline';

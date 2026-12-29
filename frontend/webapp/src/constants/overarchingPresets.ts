@@ -1,6 +1,7 @@
 // Presets of the whole pipeline: each one sets several nodes at once.
 import type { NodeStateMap } from '../types/pipeline';
-import { HpfUiConstants, LimiterUiConstants } from './dspUiConstants';
+import { HpfUiConstants } from './hpfUiConstants.ts';
+import { LimiterUiConstants } from './limiterUiConstants.ts';
 
 export interface OverarchingPreset {
   label: string;

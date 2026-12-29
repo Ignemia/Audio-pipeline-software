@@ -1,5 +1,5 @@
 // High-pass popup curve sketch.
-import { HpfUiConstants } from '../constants/dspUiConstants.ts';
+import { HpfUiConstants } from '../constants/hpfUiConstants.ts';
 import { HPF_THEME } from '../constants/eqTheme.ts';
 
 /** Draw the sketch of the high-pass for this cutoff. */

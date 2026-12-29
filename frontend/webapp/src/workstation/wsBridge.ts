@@ -1,7 +1,8 @@
 // Bridge core: boot, hydration, devices, toast, environment, telemetry and DSP health polling.
 import { API_PATHS } from '../constants/apiPaths';
 import { DSP_HEALTH_POLL_MS, TELEMETRY_POLL_MS } from '../constants/pollingConstants';
-import { DspHealthUiConstants, LevelMeterUiConstants } from '../constants/dspUiConstants';
+import { DspHealthUiConstants } from '../constants/dspHealthUiConstants.ts';
+import { LevelMeterUiConstants } from '../constants/levelMeterUiConstants.ts';
 import { isOverarchingPresetId } from '../constants/overarchingPresets';
 import { TOAST_DEFAULT_MS, TOAST_MIC_LOST_MS } from '../constants/toastConstants';
 import type { EngineStatus } from '../types/engineStatus';

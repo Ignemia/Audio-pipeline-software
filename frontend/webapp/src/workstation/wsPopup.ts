@@ -5,7 +5,11 @@ import { DEFAULT_SPEAKER_ID, NODE_CATALOG_META } from '../constants/pipelineDefa
 import { clampNumber } from '../../../shared/src/types/common.ts';
 import { NODE_PRESETS } from '../constants/nodePresets';
 import { LOCKED_NODE_TEXT } from '../constants/testEnvironment';
-import { AecMacroUiConstants, CompressorMacroUiMapper, CompressorUiConstants, LimiterUiConstants } from '../constants/dspUiConstants';
+import { AecMacroUiConstants } from '../constants/aecMacroUiConstants.ts';
+import { CompressorMacroUiMapper } from './compressorMacroUiMapper.ts';
+import { reactionTiming } from './limiterReaction.ts';
+import { CompressorUiConstants } from '../constants/compressorUiConstants.ts';
+import { LimiterUiConstants } from '../constants/limiterUiConstants.ts';
 import type { ConfigMode, NodeBaseState, NodeId } from '../types/pipeline';
 import { enterPopupAudition, restoreGeneralMonitor } from './wsAudition';
 import { micDeviceIndex, showToast } from './wsBridge';
@@ -229,7 +233,7 @@ export function setLimiterReaction(mode: string): boolean {
   const nodeState = popup.tempState;
   if (!nodeState) return false;
   const nextMode = mode === LimiterUiConstants.REACTION_SMOOTH ? LimiterUiConstants.REACTION_SMOOTH : LimiterUiConstants.REACTION_FAST;
-  const timing = LimiterUiConstants.reactionTiming(nextMode);
+  const timing = reactionTiming(nextMode);
   nodeState.release = timing.release;
   nodeState.lookahead = timing.lookahead;
   nodeState.holdMs = timing.holdMs;

@@ -1,6 +1,6 @@
 // Summarises GET /api/state dsp_health + dsp_errors into the status bar pill view model and
 // per-node fault badge states. Fail-safe on bad payloads.
-import { DspHealthUiConstants } from '../constants/dspUiConstants';
+import { DspHealthUiConstants } from '../constants/dspHealthUiConstants.ts';
 import type { FaultedNode } from '../types/pipeline';
 
 /** How a filter is doing. */

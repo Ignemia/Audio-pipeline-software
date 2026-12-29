@@ -3,7 +3,8 @@
 import { denoiseEngineName, denoiseStrengthText } from '../constants/denoiseConstants';
 import { GATE_STATE_LOOKS } from '../constants/gateStates';
 import { GATE_TELEMETRY, SPEECH_GATE_TELEMETRY } from '../constants/telemetryKeys';
-import { AecUiConstants, AncUiConstants } from '../constants/dspUiConstants';
+import { AecUiConstants } from '../constants/aecUiConstants.ts';
+import { AncUiConstants } from '../constants/ancUiConstants.ts';
 import type { GateState, NodeBaseState, NodeId, SpeechGateNodeState } from '../types/pipeline';
 import { num, numOrNull, record, text } from './apiValues';
 import { aecWords, detectorName, SAVED_ROW_TEXTS, type SavedValues } from './cardValueTexts';

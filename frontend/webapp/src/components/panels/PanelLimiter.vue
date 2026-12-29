@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue';
-import { LimiterPresetUiCatalog, LimiterUiConstants } from '../../constants/dspUiConstants';
+import { LimiterPresetUiCatalog } from '../../constants/limiterPresetUiCatalog';
+import { LimiterUiConstants } from '../../constants/limiterUiConstants';
 import type { NodeBaseState, NodeId } from '../../types/pipeline';
 import { num } from '../../workstation/apiValues';
 import { applyPopupToggle, handleLimiterCeiling, setLimiterReaction } from '../../workstation/wsPopup';

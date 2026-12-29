@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import { GATE_FLOOR_CHOICES } from '../../constants/basicChoices';
-import { GateUiConstants } from '../../constants/dspUiConstants';
+import { GateUiConstants } from '../../constants/gateUiConstants';
 import type { NodeBaseState, NodeId } from '../../types/pipeline';
 import { applyPopupToggle } from '../../workstation/wsPopup';
 import AecSoloGuardBanner from './AecSoloGuardBanner.vue';

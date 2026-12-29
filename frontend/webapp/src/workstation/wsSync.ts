@@ -2,7 +2,7 @@
 // debounced live preview, loopback switching and gate room calibration.
 import { API_PATHS } from '../constants/apiPaths';
 import { ref } from 'vue';
-import { GateUiConstants } from '../constants/dspUiConstants';
+import { GateUiConstants } from '../constants/gateUiConstants.ts';
 import { CUSTOM_PRESET_ID } from '../constants/overarchingPresets';
 import { DEFAULT_SPEAKER_ID } from '../constants/pipelineDefaults';
 import { APP_NOT_RUNNING_TOAST, NO_ANSWER_PREVIEW_TOAST, NO_ANSWER_TOAST, TOAST_BRIEF_MS, TOAST_LONG_MS } from '../constants/toastConstants';

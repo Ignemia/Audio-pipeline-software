@@ -41,7 +41,7 @@ class M10ReviewConstants:
         / "constants"
         / "nodePresets.ts"
     )
-    DSP_UI_TS: Path = PRESETS_TS.with_name("dspUiConstants.ts")
+    HPF_UI_TS: Path = PRESETS_TS.with_name("hpfUiConstants.ts")
     TS_NEUTRAL_Q_NAME: str = "HpfUiConstants.NEUTRAL_Q"
     TS_NEUTRAL_Q_PATTERN: str = r"static NEUTRAL_Q = ([\d.]+);"
     TS_HPF_BLOCK_PATTERN: str = r"\n  hpf: \{\n(.*?)\n  \},"

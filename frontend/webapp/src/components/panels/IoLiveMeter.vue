@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // Live level meter of the input and output nodes.
 import { computed } from 'vue';
-import { LevelMeterUiConstants } from '../../constants/dspUiConstants';
+import { LevelMeterUiConstants } from '../../constants/levelMeterUiConstants';
 import { IO_TELEMETRY } from '../../constants/telemetryKeys';
 import { ioReadings, levelPercent, nodeCustomMetrics, peakDbfs, rmsDbfs, type LevelSide } from '../../workstation/liveTelemetry';
 import { bridge } from '../../workstation/wsState';

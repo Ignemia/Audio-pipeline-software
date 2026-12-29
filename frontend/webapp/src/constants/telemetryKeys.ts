@@ -1,5 +1,5 @@
 // The names of the values the gates and the pipeline ends report, spelled as the *_telemetry_keys
-// of src/dsp_nodes have them. Those of the other nodes are the TELEM_ constants of dspUiConstants.
+// of src/dsp_nodes have them. Those of the other nodes are the TELEM_ constants of their UiConstants files.
 
 export const GATE_TELEMETRY = {
   state: 'gate_state',

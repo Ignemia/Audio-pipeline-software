@@ -1,11 +1,8 @@
 // Shared readers and formatting helpers for the live readouts of the cards and node popups.
 import { clampNumber } from '../../../shared/src/types/common.ts';
-import {
-  AecUiConstants,
-  CompressorUiConstants,
-  LevelMeterUiConstants,
-  SILENCE_TEXT,
-} from '../constants/dspUiConstants.ts';
+import { AecUiConstants } from '../constants/aecUiConstants.ts';
+import { CompressorUiConstants } from '../constants/compressorUiConstants.ts';
+import { LevelMeterUiConstants, SILENCE_TEXT } from '../constants/levelMeterUiConstants.ts';
 import { GATE_TELEMETRY, IO_TELEMETRY } from '../constants/telemetryKeys.ts';
 import { num, numOrNull, record } from './apiValues.ts';
 import { withMinusSign } from './minusSign.ts';

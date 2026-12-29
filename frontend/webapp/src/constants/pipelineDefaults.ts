@@ -1,4 +1,6 @@
-import { CompressorUiConstants, HpfUiConstants, LimiterUiConstants } from './dspUiConstants.ts';
+import { CompressorUiConstants } from './compressorUiConstants.ts';
+import { HpfUiConstants } from './hpfUiConstants.ts';
+import { LimiterUiConstants } from './limiterUiConstants.ts';
 import { DEFAULT_CURVE_TYPE } from './eqCurveTypes.ts';
 import { DEFAULT_BANDS, NAMED_BANDS } from './eqLimits.ts';
 import { MONITOR_DEFAULT_LABEL } from './monitorOutput.ts';

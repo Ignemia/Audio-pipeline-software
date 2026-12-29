@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // Live true peaks, headroom and gain reduction of the limiter.
 import { computed } from 'vue';
-import { LimiterUiConstants } from '../../constants/dspUiConstants';
+import { LimiterUiConstants } from '../../constants/limiterUiConstants';
 import { bridge } from '../../workstation/wsState';
 import { dbText, limiterMetrics } from '../../workstation/liveTelemetry';
 

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // Live loudness, gain reduction and levels of the compressor.
 import { computed } from 'vue';
-import { CompressorUiConstants } from '../../constants/dspUiConstants';
+import { CompressorUiConstants } from '../../constants/compressorUiConstants';
 import { bridge } from '../../workstation/wsState';
 import { compMetrics, dbText, lufsText } from '../../workstation/liveTelemetry';
 

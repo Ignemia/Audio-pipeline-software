@@ -1,5 +1,7 @@
 // What the Stats page shows, made from the live telemetry. A value nobody measured is a dash.
-import { AecUiConstants, CompressorUiConstants, LimiterUiConstants } from '../constants/dspUiConstants.ts';
+import { AecUiConstants } from '../constants/aecUiConstants.ts';
+import { CompressorUiConstants } from '../constants/compressorUiConstants.ts';
+import { LimiterUiConstants } from '../constants/limiterUiConstants.ts';
 import { STATS_HELP } from '../constants/statsHelp.ts';
 import { GATE_TELEMETRY, IO_TELEMETRY } from '../constants/telemetryKeys.ts';
 import type { SinkStatus } from '../types/outputRouting.ts';

@@ -2,7 +2,7 @@
 // One of the two recorded tracks: its waveform, levels and WAV file. A click on the waveform moves both tracks.
 import { onBeforeUnmount, onMounted, ref } from 'vue';
 import { clampNumber } from '../../../shared/src/types/common';
-import { LevelMeterUiConstants } from '../constants/dspUiConstants';
+import { LevelMeterUiConstants } from '../constants/levelMeterUiConstants';
 import { ReviewConstants } from '../review/ReviewConstants';
 import { getDurationSec, renderWaveforms, review, reviewCanvases, seekTo } from '../review/reviewController';
 import { formatTime } from '../review/reviewFormat';

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // Live echo cancellation diagnostics of the node dialog.
 import { computed } from 'vue';
-import { AecUiConstants } from '../../constants/dspUiConstants';
+import { AecUiConstants } from '../../constants/aecUiConstants';
 import { num } from '../../workstation/apiValues';
 import { isEchoIdle, type Metrics, nodeCustomMetrics } from '../../workstation/liveTelemetry';
 import { burstPlayer } from '../../workstation/wsTransport';

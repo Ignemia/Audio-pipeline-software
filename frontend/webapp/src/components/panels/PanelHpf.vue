@@ -2,7 +2,7 @@
 import { onMounted, ref, watch } from 'vue';
 import type { NodeBaseState, NodeId } from '../../types/pipeline';
 import { HPF_CUTOFF_CHOICES } from '../../constants/basicChoices';
-import { HpfUiConstants, type HpfSlope } from '../../constants/dspUiConstants';
+import { HpfUiConstants, type HpfSlope } from '../../constants/hpfUiConstants';
 import { drawHpfCurve } from '../../workstation/hpfCanvas';
 import { setNodeConfigMode } from '../../workstation/wsPopup';
 import HelpBtn from './HelpBtn.vue';

@@ -62,7 +62,16 @@ class TestWebappDynamicsParity:
             }
             return WebappModuleRunner.s_Evaluate(
                 """
-                const ui = await import('./src/constants/dspUiConstants.ts');
+                const ui = {
+                  ...await import('./src/constants/compressorUiConstants.ts'),
+                  ...await import('./src/constants/limiterUiConstants.ts'),
+                  ...await import('./src/constants/gateUiConstants.ts'),
+                  ...await import('./src/constants/hpfUiConstants.ts'),
+                };
+                const { CompressorMacroUiMapper: mapper } = await import(
+                  './src/workstation/compressorMacroUiMapper.ts'
+                );
+                const { reactionTiming } = await import('./src/workstation/limiterReaction.ts');
                 const { NODE_PRESETS } = await import('./src/constants/nodePresets.ts');
                 const { GATE_STATE_LOOKS } = await import('./src/constants/gateStates.ts');
                 const samples = __SAMPLES__;
@@ -70,7 +79,6 @@ class TestWebappDynamicsParity:
                 const values = (presets) => Object.fromEntries(
                   Object.entries(presets).map(([id, preset]) => [id, preset.values]),
                 );
-                const mapper = ui.CompressorMacroUiMapper;
                 process.stdout.write(JSON.stringify({
                   compressor: { ...statics(ui.CompressorUiConstants), ...statics(mapper) },
                   limiter: statics(ui.LimiterUiConstants),
@@ -84,7 +92,7 @@ class TestWebappDynamicsParity:
                   gains: samples.gains.map((sample) => mapper.nominalGrDb(...sample)),
                   yellTames: samples.ratios.map((ratio) => mapper.yellTameFromRatio(ratio)),
                   reactions: Object.fromEntries(['fast', 'smooth'].map(
-                    (mode) => [mode, ui.LimiterUiConstants.reactionTiming(mode)],
+                    (mode) => [mode, reactionTiming(mode)],
                   )),
                 }));
                 """.replace("__SAMPLES__", json.dumps(samples))

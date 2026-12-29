@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import { COMP_TARGET_VOL_CHOICES } from '../../constants/basicChoices';
-import { CompressorUiConstants } from '../../constants/dspUiConstants';
+import { CompressorUiConstants } from '../../constants/compressorUiConstants';
 import type { NodeBaseState, NodeId } from '../../types/pipeline';
 import { num } from '../../workstation/apiValues';
 import { applyPopupToggle, deriveCompSimpleFromDsp, handleCompMacro } from '../../workstation/wsPopup';

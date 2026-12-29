@@ -50,7 +50,7 @@ class TestHighPassReview:
     def c_ResolvedSource(source: Path) -> str:
         """Return a webapp source with the neutral Q constant replaced by its declared value."""
         try:
-            declared = re.search(R.TS_NEUTRAL_Q_PATTERN, R.DSP_UI_TS.read_text(encoding="utf-8"))
+            declared = re.search(R.TS_NEUTRAL_Q_PATTERN, R.HPF_UI_TS.read_text(encoding="utf-8"))
             assert declared is not None
             text = source.read_text(encoding="utf-8").replace("\r\n", "\n")
             return text.replace(R.TS_NEUTRAL_Q_NAME, declared.group(1))
