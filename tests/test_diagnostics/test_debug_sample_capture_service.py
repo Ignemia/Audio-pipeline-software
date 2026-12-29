@@ -1,10 +1,10 @@
 """Unit tests for DebugSampleCaptureService (arm, copy on the audio thread, write off-thread)."""
 
+import itertools
 import json
 import shutil
 import threading
 import time
-import tracemalloc
 from pathlib import Path
 
 import numpy as np
@@ -22,6 +22,7 @@ from src.diagnostics import (
     SampleCaptureState,
 )
 from src.dsp_core import ServiceResult, StatusCode
+from tests.support.allocation_meter import AllocationMeter
 
 KNOWN = frozenset({"input", "gate", "output"})
 
@@ -48,27 +49,24 @@ class TestDebugSampleCaptureService:
             pass
 
     def test_offer_allocates_nothing(self, tmp_path: Path) -> None:
-        """tracemalloc over 1000 m_offer calls shows no growth attributable to the service."""
+        """An offered block goes straight into the prepared buffer, without a copy on the way."""
         try:
             svc = DebugSampleCaptureService(tmp_path, Float32WavFileWriter.s_Write)
             res = svc.m_request_capture(["raw", "gate"], 6.0, "alloc", KNOWN, 48000, {})
             assert res.m_is_ok()
-            block = np.zeros(256, dtype=np.float32)
-            for _ in range(50):
-                svc.m_offer("gate", block)
-            tracemalloc.start()
-            before = tracemalloc.take_snapshot()
-            for _ in range(1000):
-                assert svc.m_is_armed()
-                svc.m_offer("gate", block)
-            after = tracemalloc.take_snapshot()
-            tracemalloc.stop()
-            grown = sum(
-                s.size_diff
-                for s in after.compare_to(before, "filename")
-                if "debug_sample_capture_service" in str(s.traceback)
-            )
-            assert grown < 1024
+            block = np.zeros(4096, dtype=np.float32)
+            repeats = 20  # three rounds of 20 fit into the 6 s asked for
+            stored: list[bool] = [False] * repeats
+            calls = itertools.count()
+
+            def offer() -> bool:
+                """Offer one block and note whether it was taken."""
+                stored[next(calls) % repeats] = svc.m_offer("gate", block)
+                return True
+
+            assert offer()  # everything that is made once exists now
+            assert AllocationMeter.s_PeakBytes(offer, repeats) < 1024
+            assert all(stored)
             svc.m_stop()
         except Exception:
             raise
