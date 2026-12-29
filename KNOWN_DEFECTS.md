@@ -69,10 +69,16 @@ The one exception for sound: if no hardware device is chosen for the monitor, th
 #### Technical Root Cause
 - The proof of concept grew from one HTTP server around the engine. There is no contract between the layers that could cross a process border: controllers hold references to engine and graph objects.
 
+#### Decided by the Maintainer (2026-12-29)
+- **Actions** (record, Solo, calibrate, refresh devices, restart) are trigger signals: an API call that the backend handles and answers with its status when it is done.
+- **Rolling actions** (such as recording): the answer says that the action has started and names the address of a WebSocket. The frontend connects there and follows the progress. The socket exists only as long as the action, and only for actions that need one.
+- **Meters, spectrum, status** go to the frontend over a WebSocket of the web API (FastAPI). The backend hands them to the API over a broadcast channel that is open only while somebody needs it.
+- **Monitor sound without a chosen device** goes over a socket. Preferred: a broadcast directly from the backend (less delay, deeper integration); the alternative is through the API.
+
 #### Questions the Plan Must Answer
-- How do actions that are not settings travel (record, Solo, calibrate, refresh devices, restart)? As requested states in the configuration, or as a small set of commands?
-- How do meters, spectrum, status, device lists and errors reach the API without the audio threads ever waiting for a reader?
-- How does the monitor sound reach a frontend when no device is chosen?
+- The broadcast must not run Python code beside the audio threads: a thread in the backend process shares their interpreter lock, which is `KD-068` again. Candidate: the audio side only writes into shared memory and the API process reads it.
+- A browser can open only a WebSocket, not a plain socket. Who serves the direct monitor broadcast, and how are foreign web pages kept out of it?
+- An action must not depend on its socket: a closed page may not end a recording, and a page that opens later must find the running action.
 - Who owns the settings file, and what happens when the API or a frontend starts, stops or crashes while sound is running?
 - Which layer do the tray, hotkeys and the game warning belong to?
 
