@@ -6,12 +6,13 @@
 export const playerCalls: string[] = [];
 
 /** Lets a test make the next calls fail. */
-export const playerFaults = { cannotStart: '' };
+export const playerFaults = { cannotStart: '', badSink: '' };
 
 /** The live monitor. */
 export class BrowserAudioMonitorPlayer {
   private active = false;
   private sinkId = '';
+  private onSinkFallback: ((sinkId: string) => void) | null = null;
   private onStreamEnded: ((reason: string) => void) | null = null;
 
   setEngineBufferSize(samples: number): boolean {
@@ -27,14 +28,17 @@ export class BrowserAudioMonitorPlayer {
     return this.sinkId;
   }
 
-  setSinkFallbackHandler(): boolean {
+  setSinkFallbackHandler(handler: ((sinkId: string) => void) | null): boolean {
+    this.onSinkFallback = handler;
     return true;
   }
 
   async setOutputDevice(sinkId: string): Promise<boolean> {
     playerCalls.push(`sink ${sinkId || 'default'}`);
-    this.sinkId = sinkId;
-    return true;
+    const isOpen = !sinkId || sinkId !== playerFaults.badSink;
+    this.sinkId = isOpen ? sinkId : '';
+    if (!isOpen) this.onSinkFallback?.(sinkId);
+    return isOpen;
   }
 
   async prepareAudioContext(): Promise<boolean> {
@@ -101,5 +105,5 @@ export class AecEchoTestBurstPlayer {
 /** For the start of a test: nothing asked and nothing broken. */
 export function resetPlayers(): void {
   playerCalls.length = 0;
-  playerFaults.cannotStart = '';
+  Object.assign(playerFaults, { cannotStart: '', badSink: '' });
 }

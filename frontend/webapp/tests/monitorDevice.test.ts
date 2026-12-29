@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { beforeEach, test } from 'node:test';
 import { answers, resetPage, samples, settle } from './appHarness.ts';
-import { playerCalls } from './fakePlayers.ts';
+import { playerCalls, playerFaults } from './fakePlayers.ts';
 
 /** One device as the browser lists it. */
 interface ListedDevice {
@@ -38,6 +38,7 @@ const { applyReplacedSettings } = await import('../src/workstation/applyReplaced
 const { loadOutputRouting } = await import('../src/workstation/wsOutputRouting.ts');
 const { connection } = await import('../src/workstation/connection.ts');
 const { globalState, ui } = await import('../src/workstation/wsState.ts');
+const { player } = await import('../src/workstation/wsTransport.ts');
 
 /** An output of the browser. */
 const output = (deviceId: string, label: string): ListedDevice => ({ kind: 'audiooutput', deviceId, label });
@@ -106,6 +107,22 @@ test('a device that is plugged in again is used again, and a second loss is told
   playerCalls.length = 0;
   await plug(HEADSET);
   assert.deepEqual(playerCalls, [], 'a closed page follows no device');
+});
+
+test('an output that is there but cannot be opened is told, and the default one plays', async () => {
+  const stopWatching = initMonitorOutputWatcher();
+  playerFaults.badSink = 'id-headset';
+  assert.equal(await applyMonitorOutput('Headset'), false);
+  assert.equal(player.getOutputDevice(), '');
+  assert.equal(ui.toast.message, 'Could not open the chosen device. You hear yourself through the speakers Windows is using.');
+  assert.equal(ui.toast.variant, 'error');
+  assert.equal(monitorOutput.missingLabel, '', 'the device is not missing');
+  clearToast();
+  playerFaults.badSink = '';
+  assert.equal(await applyMonitorOutput('Headset'), true);
+  assert.equal(player.getOutputDevice(), 'id-headset');
+  assert.equal(ui.toast.visible, false);
+  stopWatching();
 });
 
 test('two outputs with one name can be told apart', async () => {
