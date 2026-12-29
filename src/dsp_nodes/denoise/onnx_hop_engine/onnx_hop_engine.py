@@ -25,6 +25,7 @@ class OnnxHopEngine(DenoiseEngine):
             self.m_tensor: np.ndarray = np.zeros(spectrum_shape, np.float32)
             self.__m_pairs: np.ndarray = self.m_tensor.reshape(-1, 2)  # the same memory
             self.__m_alive: bool = False
+            self.__m_forgotten: bool = False
         except Exception as exc:
             raise RuntimeError("Failed to initialize OnnxHopEngine") from exc
         finally:
@@ -77,15 +78,26 @@ class OnnxHopEngine(DenoiseEngine):
     def m_process_hop(self, hop_in: np.ndarray, hop_out: np.ndarray) -> bool:
         """Clean one hop; silence and False when it cannot be used."""
         try:
+            self.__m_forgotten = False
             if self.__m_alive and np.isfinite(hop_in).all():
                 if self.m_clean_hop(hop_in, hop_out):
                     return True
+                self.__m_forgotten = True
                 self.m_reset()
             hop_out.fill(0.0)
             return False
         except Exception:
             self.__m_alive = False
             hop_out.fill(0.0)
+            return False
+        finally:
+            pass
+
+    def m_has_forgotten_stream(self) -> bool:
+        """Return True when the last hop was a bad frame and the state is fresh."""
+        try:
+            return self.__m_forgotten
+        except Exception:
             return False
         finally:
             pass

@@ -69,6 +69,7 @@ class DenoiseInferenceWorker:
             self.__m_stream_start: int = 0  # where the wanted stream begins in the input ring
             self.__m_hop_ok: bool = True
             self.__m_clear_model: bool = True
+            self.__m_start_up_samples: float = 0  # still to come from a model that began afresh
             self.__m_thread: WorkerThread = WorkerThread(
                 DenoiseConstants.WORKER_THREAD_NAME, self.__m_thread_main
             )
@@ -152,12 +153,21 @@ class DenoiseInferenceWorker:
         try:
             if self.__m_engine is None:
                 return 0
-            inside = self.__m_engine.m_get_core_latency_samples()
-            inside += self.__m_to_host.m_get_group_delay_samples()
+            inside = self.__m_count_start_up(self.__m_engine)
             before = self.__m_to_model.m_get_group_delay_samples()
             return round(inside * self.__m_host_rate / self.RATE + before)
         except Exception:
             return 0
+        finally:
+            pass
+
+    def __m_count_start_up(self, engine: DenoiseEngine) -> float:
+        """Return how many 48 kHz samples leave a fresh engine before its first input is through."""
+        try:
+            behind = self.__m_to_host.m_get_group_delay_samples()
+            return engine.m_get_core_latency_samples() + behind
+        except Exception as exc:
+            raise RuntimeError(f"Denoise delay is unknown: {exc}") from exc
         finally:
             pass
 
@@ -214,6 +224,7 @@ class DenoiseInferenceWorker:
                 DspLog.s_RtEvent(DspEventCode.MODEL_RESET_FAILED, DenoiseConstants.LOG_SLOT)
             self.__m_output.m_begin_stream()
             self.__m_hop_ok = True  # a late hop of the old stream says nothing about this one
+            self.__m_start_up_samples = 0  # m_pull skips what a new stream has to skip
             self.__m_done_stream = wanted
             return True
         except Exception:
@@ -285,6 +296,7 @@ class DenoiseInferenceWorker:
             if engine is None:
                 return False
             good, spent_ms = self.__m_infer_hop(engine)
+            good = self.__m_pass_start_up(engine) and good
             self.__m_write_hop(good)
             self.__m_account_hop(good, spent_ms)
             if not good and not engine.m_is_alive():
@@ -292,6 +304,22 @@ class DenoiseInferenceWorker:
             return good
         except Exception as exc:
             raise RuntimeError(f"Denoise hop failed: {exc}") from exc
+        finally:
+            pass
+
+    def __m_pass_start_up(self, engine: DenoiseEngine) -> bool:
+        """Return False for the hops that a model gives out before its first input is through.
+
+        The fail policy plays then: this silence must not replace the voice.
+        """
+        try:
+            is_through = self.__m_start_up_samples <= 0
+            self.__m_start_up_samples = max(0, self.__m_start_up_samples - self.HOP)
+            if engine.m_has_forgotten_stream():  # counts from the next hop on
+                self.__m_start_up_samples = self.__m_count_start_up(engine)
+            return is_through
+        except Exception as exc:
+            raise RuntimeError(f"Denoise start-up failed: {exc}") from exc
         finally:
             pass
 
@@ -348,6 +376,8 @@ class DenoiseInferenceWorker:
             self.__m_limiter.m_end_restart(started)
             if not started:
                 DspLog.s_Warning(restarted.m_get_message(), DenoiseConstants.LOG_COMPONENT)
+            if started:
+                self.__m_start_up_samples = self.__m_count_start_up(engine)
             if started and self.__m_on_restart is not None:
                 self.__m_on_restart()
             return started

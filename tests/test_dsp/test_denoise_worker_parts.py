@@ -4,7 +4,12 @@ import numpy as np
 import pytest
 
 from src.dsp_core import DspEventCode, DspLog, ServiceResult, StatusCode
-from src.dsp_nodes.denoise import DenoiseConstants, DenoiseHealth, DenoiseInferenceWorker
+from src.dsp_nodes.denoise import (
+    DenoiseConstants,
+    DenoiseHealth,
+    DenoiseInferenceWorker,
+    DpdfNetEngine,
+)
 from src.dsp_nodes.denoise.aligned_output_ring import AlignedOutputRing
 from src.dsp_nodes.denoise.denoise_preview_copies import DenoisePreviewCopies
 from src.dsp_nodes.denoise.engine_restart_limiter import EngineRestartLimiter
@@ -12,6 +17,7 @@ from tests.support.denoise_harness import DenoiseHarness
 from tests.support.dummy_gain_node import DummyGainNode
 from tests.support.fake_denoise_engine import FakeDenoiseEngine
 from tests.support.fake_denoise_engine_factory import FakeDenoiseEngineFactory
+from tests.support.fake_dpdf_net_session_host import FakeDpdfNetSessionHost
 from tests.support.recording_dsp_log_sink import RecordingDspLogSink
 
 
@@ -91,8 +97,65 @@ class TestDenoiseWorkerParts:
             now[0] += DenoiseConstants.RESTART_WINDOW_S
             monkeypatch.undo()
             worker.m_step_sync(hop, DenoiseHarness.HOP)  # starts again
-            worker.m_step_sync(hop, DenoiseHarness.HOP)
+            start_up_hops = engine.m_get_core_latency_samples() // DenoiseHarness.HOP
+            for _ in range(start_up_hops + 1):  # the fail policy plays until it is through
+                worker.m_step_sync(hop, DenoiseHarness.HOP)
             assert worker.m_get_health() == DenoiseHealth.RUNNING
+        except Exception:
+            raise
+        finally:
+            worker.m_close_engine()
+
+    def test_a_restarted_engine_never_plays_its_start_up(self) -> None:
+        """The voice goes on: silence of the fresh model is not usable, its first voice is."""
+        engine = FakeDenoiseEngine(core_latency=1200)
+        worker = DenoiseInferenceWorker()
+        try:
+            assert engine.m_start().m_is_ok()
+            assert worker.m_configure(DenoiseHarness.RATE, engine).m_is_ok()
+            assert worker.m_set_on_restart(engine.m_reset)  # as the warm-up of a real start
+            hop = DenoiseHarness.HOP
+            lag = worker.m_get_lag(hop, 0.0)
+            voice, out = np.ones(hop, np.float32), np.zeros(hop, np.float32)
+            for _ in range(10):
+                worker.m_step_sync(voice, hop)
+                worker.m_pull(out, hop, lag)
+            engine.m_alive = False
+            usable = []
+            for _ in range(10):
+                worker.m_step_sync(voice, hop)
+                usable.append(worker.m_pull(out, hop, lag))
+                assert np.all(out[: usable[-1]] == 1.0)
+            assert engine.m_starts == 2
+            # two hops of lag, the hop that failed, three that hold the start-up
+            assert usable == [hop] * 2 + [0] * 4 + [hop] * 4
+        except Exception:
+            raise
+        finally:
+            worker.m_close_engine()
+
+    def test_a_model_reset_by_a_bad_frame_never_plays_its_start_up(self) -> None:
+        """One frame of NaN: the microphone covers it and the whole delay of the fresh model."""
+        host = FakeDpdfNetSessionHost()
+        engine = DpdfNetEngine("x.onnx", session_host=host)
+        worker = DenoiseInferenceWorker()
+        try:
+            assert engine.m_start().m_is_ok()
+            assert worker.m_configure(DenoiseHarness.RATE, engine).m_is_ok()
+            hop = DenoiseHarness.HOP
+            lag = worker.m_get_lag(hop, 0.0)
+            voice, out = DenoiseHarness.s_Tone(0.01), np.zeros(hop, np.float32)
+            for _ in range(10):
+                worker.m_step_sync(voice, hop)
+                worker.m_pull(out, hop, lag)
+            host.m_bad_calls = 1
+            usable = []
+            for _ in range(10):
+                worker.m_step_sync(voice, hop)
+                usable.append(worker.m_pull(out, hop, lag) == hop)
+            start_up_hops = engine.m_get_core_latency_samples() // hop
+            assert usable.index(False) == 2 and usable.count(False) == 1 + start_up_hops
+            assert usable[-1]
         except Exception:
             raise
         finally:

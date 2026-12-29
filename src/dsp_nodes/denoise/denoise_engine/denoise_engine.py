@@ -31,6 +31,18 @@ class DenoiseEngine(ABC):
     def m_is_alive(self) -> bool:
         """False once the engine has died and needs a restart."""
 
+    def m_has_forgotten_stream(self) -> bool:
+        """True when the last hop made the engine start afresh by itself.
+
+        Its next hops hold no voice until its delay has passed.
+        """
+        try:
+            return False
+        except Exception:
+            return False
+        finally:
+            pass
+
     def m_run_silence(self) -> bool:
         """Run the warm-up hops, so that the speed has settled; False when one fails."""
         try:
