@@ -144,10 +144,18 @@ class SimplyVoiceHttpRequestHandler(http.server.BaseHTTPRequestHandler):
         session_id = stream_svc.m_begin_session()
         try:
             self.send_response(HttpServerConstants.HTTP_OK)
-            self.send_header("Content-Type", AudioStreamConstants.CONTENT_TYPE_PCM)
-            self.send_header("Transfer-Encoding", "chunked")
-            self.send_header("Cache-Control", "no-cache, no-store, must-revalidate")
-            self.send_header("Connection", "close")
+            self.send_header(
+                HttpServerConstants.HEADER_CONTENT_TYPE, AudioStreamConstants.CONTENT_TYPE_PCM
+            )
+            self.send_header(
+                HttpServerConstants.HEADER_TRANSFER_ENCODING, HttpServerConstants.TRANSFER_CHUNKED
+            )
+            self.send_header(
+                HttpServerConstants.HEADER_CACHE_CONTROL, HttpServerConstants.CACHE_POLICY_NONE
+            )
+            self.send_header(
+                HttpServerConstants.HEADER_CONNECTION, HttpServerConstants.CONNECTION_CLOSE
+            )
             for header_name, header_value in stream_svc.m_get_stream_headers().items():
                 self.send_header(header_name, header_value)
             self.end_headers()
@@ -182,7 +190,8 @@ class SimplyVoiceHttpRequestHandler(http.server.BaseHTTPRequestHandler):
             if self.m_dependencies.m_origin_guard is None:
                 return True
             return self.m_dependencies.m_origin_guard.m_is_allowed(
-                self.headers.get("Host"), self.headers.get("Origin")
+                self.headers.get(HttpServerConstants.HEADER_HOST),
+                self.headers.get(HttpServerConstants.HEADER_ORIGIN),
             )
         except Exception:
             return False
@@ -395,8 +404,8 @@ class SimplyVoiceHttpRequestHandler(http.server.BaseHTTPRequestHandler):
         """Answer OPTIONS without any CORS header: only same-origin pages may call the API."""
         try:
             self.send_response(HttpServerConstants.HTTP_OK)
-            self.send_header("Content-Length", "0")
-            self.send_header("Allow", "GET, POST, PUT, DELETE, OPTIONS")
+            self.send_header(HttpServerConstants.HEADER_CONTENT_LENGTH, "0")
+            self.send_header(HttpServerConstants.HEADER_ALLOW, "GET, POST, PUT, DELETE, OPTIONS")
             self.end_headers()
             return True
         except Exception:
@@ -411,11 +420,15 @@ class SimplyVoiceHttpRequestHandler(http.server.BaseHTTPRequestHandler):
         """Send status and the headers of every file and REST answer (no CORS header, KD-014)."""
         try:
             self.send_response(status_code)
-            self.send_header("Content-Type", content_type)
-            self.send_header("Content-Length", str(length))
-            self.send_header("Cache-Control", "no-cache, no-store, must-revalidate")
+            self.send_header(HttpServerConstants.HEADER_CONTENT_TYPE, content_type)
+            self.send_header(HttpServerConstants.HEADER_CONTENT_LENGTH, str(length))
+            self.send_header(
+                HttpServerConstants.HEADER_CACHE_CONTROL, HttpServerConstants.CACHE_POLICY_NONE
+            )
             if closes:
-                self.send_header("Connection", "close")
+                self.send_header(
+                    HttpServerConstants.HEADER_CONNECTION, HttpServerConstants.CONNECTION_CLOSE
+                )
             self.end_headers()
             return True
         except Exception:
