@@ -9,12 +9,25 @@ import './appHarness.ts';
 import { mountComponent } from './mountComponent.ts';
 import { openPanels, panelPart } from './nodePanels.ts';
 
-// The text of the mono font at 9.5 px, and the width a scale has in the smallest window.
-const CHARACTER_PX = 5.71;
+const style = (name: string): string => readFileSync(new URL(`../src/styles/${name}.styl`, import.meta.url), 'utf8');
+
+/** A character of the mono font is this part of its size wide. */
+const ADVANCE = 0.6001;
+const markSize = style('param-card').match(/^\.ra-param-scale \{[^}]*font-size: var\((--[\w-]+)\)/m)?.[1];
+const CHARACTER_PX = ADVANCE * Number(style('tokens').match(new RegExp(`^ +${markSize}: ([\\d.]+)px`, 'm'))?.[1]);
+// The narrowest scales are in the large window: there the cards have more padding than in a small one.
 const HALF_CARD_PX = 268;
-const WIDE_CARD_PX = 560;
+const COMP_CARD_PX = 282;
+const WIDE_CARD_PX = 580;
+const COMP = new Set<readonly scales.SliderMark[]>([scales.WHISPER_MARKS, scales.YELL_MARKS]);
 const WIDE = new Set<readonly scales.SliderMark[]>([scales.LOOKAHEAD_MARKS, scales.GATE_THRESH_MARKS, scales.ANC_DEPTH_MARKS]);
 const ALL = Object.entries(scales) as [string, readonly scales.SliderMark[]][];
+
+/** The width of the scale that shows these marks. */
+function roomOf(marks: readonly scales.SliderMark[]): number {
+  if (WIDE.has(marks)) return WIDE_CARD_PX;
+  return COMP.has(marks) ? COMP_CARD_PX : HALF_CARD_PX;
+}
 
 const placeOf = (marks: readonly scales.SliderMark[], text: string): number | undefined => marks.find((mark) => mark.text === text)?.place;
 
@@ -42,7 +55,7 @@ test('the words of the compressor change at their limits', () => {
 test('no mark runs into the next one', () => {
   assert.equal(ALL.length, 10);
   for (const [name, marks] of ALL) {
-    const room = WIDE.has(marks) ? WIDE_CARD_PX : HALF_CARD_PX;
+    const room = roomOf(marks);
     let end = -CHARACTER_PX;
     for (const { place, text } of marks) {
       const width = text.length * CHARACTER_PX;
@@ -70,6 +83,5 @@ test('no dialog has words under a slider that are not placed', async () => {
 });
 
 test('the cell of the marks is as wide as the slider, so their shares count from there', () => {
-  const style = readFileSync(new URL('../src/styles/param-card.styl', import.meta.url), 'utf8');
-  assert.match(style, /\.ra-param-scale--placed \{\s+display: grid;\s+grid-template-columns: minmax\(0, 1fr\);/);
+  assert.match(style('param-card'), /\.ra-param-scale--placed \{\s+display: grid;\s+grid-template-columns: minmax\(0, 1fr\);/);
 });
