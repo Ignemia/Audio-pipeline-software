@@ -64,7 +64,8 @@ class SileroVadRunner(VadModelRunner):
             self.m_reset()
             return ServiceResult.s_Ok(True, InferenceConstants.MSG_MODEL_OK)
         except Exception as exc:
-            return ServiceResult.s_Err(f"Silero load failed: {exc}", StatusCode.ERROR, False)
+            failed = f"{SpeechGateConstants.MSG_SILERO_LOAD_FAILED}: {exc}"
+            return ServiceResult.s_Err(failed, StatusCode.ERROR, False)
         finally:
             pass
 

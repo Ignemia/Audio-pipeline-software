@@ -71,20 +71,24 @@ class VadInferenceWorker:
         """Bind runner and resample host_rate -> model rate; call only while stopped."""
         try:
             if runner is None:
-                return ServiceResult.s_Err("VAD runner is required", StatusCode.ERROR, False)
+                return ServiceResult.s_Err(
+                    SpeechGateConstants.MSG_RUNNER_REQUIRED, StatusCode.ERROR, False
+                )
             res = self.__m_resampler.m_configure(host_rate, runner.m_get_model_sample_rate())
             if res.m_is_err():
                 return res
             hop = int(runner.m_get_hop_samples())
             if not self.__m_framer.m_configure(hop):
-                return ServiceResult.s_Err(f"Invalid hop {hop}", StatusCode.ERROR, False)
+                invalid = f"{SpeechGateConstants.MSG_INVALID_HOP} {hop}"
+                return ServiceResult.s_Err(invalid, StatusCode.ERROR, False)
             if self.__m_hop.shape[0] != hop:
                 self.__m_hop = np.zeros(hop, dtype=np.float32)
             self.__m_runner = runner
             self.m_reset()
             return ServiceResult.s_Ok(True, SpeechGateConstants.MSG_WORKER_CONFIGURED)
         except Exception as exc:
-            return ServiceResult.s_Err(f"VAD worker configure failed: {exc}", StatusCode.ERROR)
+            failed = f"{SpeechGateConstants.MSG_WORKER_CONFIGURE_FAILED}: {exc}"
+            return ServiceResult.s_Err(failed, StatusCode.ERROR)
         finally:
             pass
 
@@ -258,7 +262,8 @@ class VadInferenceWorker:
                 return started
             return ServiceResult.s_Ok(True, SpeechGateConstants.MSG_WORKER_STARTED)
         except Exception as exc:
-            return ServiceResult.s_Err(f"VAD worker start failed: {exc}", StatusCode.ERROR, False)
+            failed = f"{SpeechGateConstants.MSG_WORKER_START_FAILED}: {exc}"
+            return ServiceResult.s_Err(failed, StatusCode.ERROR, False)
         finally:
             pass
 
@@ -270,7 +275,8 @@ class VadInferenceWorker:
                 return stopped
             return ServiceResult.s_Ok(True, SpeechGateConstants.MSG_WORKER_STOPPED)
         except Exception as exc:
-            return ServiceResult.s_Err(f"VAD worker stop failed: {exc}", StatusCode.ERROR, False)
+            failed = f"{SpeechGateConstants.MSG_WORKER_STOP_FAILED}: {exc}"
+            return ServiceResult.s_Err(failed, StatusCode.ERROR, False)
         finally:
             pass
 

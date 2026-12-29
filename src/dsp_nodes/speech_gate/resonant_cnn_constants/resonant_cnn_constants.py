@@ -19,4 +19,5 @@ class ResonantCnnConstants:
     PARITY_TOLERANCE: float = 1e-4
     MSG_MODEL_MISSING: str = "ResonantVAD-CNN model file not found"
     MSG_ONNX_IO: str = "ResonantVAD-CNN ONNX inputs/outputs do not match the streaming contract"
+    MSG_LOAD_FAILED: str = "ResonantVAD-CNN load failed"
     MSG_MODEL_OK: str = "ResonantVAD-CNN model loaded"

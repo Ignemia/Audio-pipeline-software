@@ -37,7 +37,8 @@ class VadRunnerFactory:
                 StatusCode.INVALID_PARAMETER,
             )
         except Exception as exc:
-            return ServiceResult.s_Err(f"VAD runner creation failed: {exc}", StatusCode.ERROR)
+            failed = f"{SpeechGateConstants.MSG_RUNNER_FAILED}: {exc}"
+            return ServiceResult.s_Err(failed, StatusCode.ERROR)
         finally:
             pass
 

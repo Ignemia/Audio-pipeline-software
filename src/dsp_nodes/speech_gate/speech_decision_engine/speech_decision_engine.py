@@ -125,7 +125,8 @@ class SpeechDecisionEngine:
                 self.m_install_runner(runner, config)
             return ServiceResult.s_Ok(True, C.MSG_RUNNER_OK)
         except Exception as exc:
-            return ServiceResult.s_Err(f"Backend switch failed: {exc}", StatusCode.ERROR, False)
+            failed = f"{C.MSG_BACKEND_SWITCH_FAILED}: {exc}"
+            return ServiceResult.s_Err(failed, StatusCode.ERROR, False)
         finally:
             pass
 

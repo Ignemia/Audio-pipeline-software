@@ -3,6 +3,7 @@
 import numpy as np
 
 from src.dsp_core import StatusCode
+from src.dsp_nodes.speech_gate import SpeechGateConstants, SpeechGateParameterConfig
 from tests.support.scripted_vad_runner import ScriptedVadRunner
 from tests.support.speech_gate_harness import SpeechGateHarness as H
 from tests.support.speech_gate_test_constants import SpeechGateTestConstants as K
@@ -53,6 +54,22 @@ class TestSpeechGateParams:
             assert node.m_get_param_version() == v
             for key, ok in ((K.KEY_ON, 0.06), (K.KEY_OFF, 0.01), (K.KEY_LOOKAHEAD, 4000)):
                 assert node.m_set_parameter(key, ok).m_is_ok(), key
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_a_failed_store_is_not_called_out_of_range(self, monkeypatch) -> None:
+        """A valid value that cannot be stored answers with its own text."""
+        try:
+            node = H.s_Make(ScriptedVadRunner(H.s_Flat(5, 0.5), K.HOP_20MS))
+            monkeypatch.setattr(SpeechGateParameterConfig, "m_commit", lambda *_args: False)
+            for result in (
+                node.m_set_parameter(K.KEY_ON, 0.6),
+                node.m_restore_parameter("backend", "heuristic"),
+            ):
+                assert result.m_is_err()
+                assert result.m_get_message() == SpeechGateConstants.MSG_STORE_FAILED
         except Exception:
             raise
         finally:

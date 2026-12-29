@@ -158,15 +158,15 @@ class SpeechGateNode(
                     return switched
             old_geometry = (self.__m_cfg.m_lookahead_ms, self.__m_cfg.m_gate_mode)
             if not self.__m_cfg.m_commit(param_name, normalized, self.m_parameters):
-                return ServiceResult.s_Err(C.MSG_INVALID_FLOAT, StatusCode.ERROR, False)
+                return ServiceResult.s_Err(C.MSG_STORE_FAILED, StatusCode.ERROR, False)
             self.__m_reconfigure_dsp()
             if (self.__m_cfg.m_lookahead_ms, self.__m_cfg.m_gate_mode) != old_geometry:
                 self.__m_request_geometry()
             self.m_bump_param_version()
-            return ServiceResult.s_Ok(True, f"Parameter '{param_name}' updated")
+            return ServiceResult.s_Ok(True, C.MSG_PARAM_UPDATED.format(name=param_name))
         except Exception as exc:
             return ServiceResult.s_Err(
-                f"Failed setting SpeechGate parameter: {exc}", StatusCode.ERROR, False
+                f"{C.MSG_PARAM_FAILED}: {exc}", StatusCode.ERROR, False
             )
         finally:
             pass
@@ -179,7 +179,7 @@ class SpeechGateNode(
             if param_name != P.BACKEND or res.m_is_err():
                 return super().m_restore_parameter(param_name, value)
             if not self.__m_cfg.m_commit(param_name, norm, self.m_parameters):
-                return ServiceResult.s_Err(C.MSG_INVALID_FLOAT, StatusCode.ERROR, False)
+                return ServiceResult.s_Err(C.MSG_STORE_FAILED, StatusCode.ERROR, False)
             self.m_bump_param_version()
             return ServiceResult.s_Ok(self.__m_engine.m_restore_backend(norm, self.__m_cfg))
         except Exception as exc:
@@ -211,7 +211,7 @@ class SpeechGateNode(
                 self.m_reset()
             return res
         except Exception as exc:
-            return ServiceResult.s_Err(f"Sample rate update failed: {exc}", StatusCode.ERROR)
+            return ServiceResult.s_Err(f"{C.MSG_SAMPLE_RATE_FAILED}: {exc}", StatusCode.ERROR)
         finally:
             pass
 

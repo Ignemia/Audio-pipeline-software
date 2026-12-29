@@ -98,7 +98,7 @@ class ResonantCnnRunner(VadModelRunner):
             self.m_reset()
             return ServiceResult.s_Ok(True, ResonantCnnConstants.MSG_MODEL_OK)
         except Exception as exc:
-            failed = f"ResonantVAD-CNN load failed: {exc}"
+            failed = f"{ResonantCnnConstants.MSG_LOAD_FAILED}: {exc}"
             return ServiceResult.s_Err(failed, StatusCode.ERROR, False)
         finally:
             pass
