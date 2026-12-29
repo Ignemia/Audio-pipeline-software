@@ -5,6 +5,7 @@ from dataclasses import replace
 
 from src.audio import (
     AudioEngineService,
+    BufferSizePreset,
     DeviceDiscoveryService,
     INodeCommandExecutor,
     LoopbackTargetResolver,
@@ -162,18 +163,9 @@ class SettingsRuntimeHydrator:
         finally:
             pass
 
-    def m_hydrate_runtime(
-        self,
-        document: UserSettingsDocument,
-        preserve_monitor: bool = False,
-    ) -> ServiceResult[dict[str, object]]:
-        """Apply graph edges, node params/modes/bypass, audition, and engine config safely.
-
-        Monitoring is switched off, unless preserve_monitor keeps it as the engine has it.
-        """
+    def __m_apply_wiring(self, document: UserSettingsDocument, warnings: list[str]) -> bool:
+        """Replace the wires; a wiring the graph refuses is replaced by that of a new setup."""
         try:
-            warnings: list[str] = []
-
             edge_res = self.__m_executor.m_execute(
                 lambda: self.__m_graph.m_replace_edges(document.m_get_edges()),
                 timeout_s=StateStoreConstants.NODE_APPLY_TIMEOUT_S,
@@ -193,14 +185,21 @@ class SettingsRuntimeHydrator:
                 warnings.append(
                     f"{StateStoreConstants.MSG_WIRING_NOT_APPLIED}: {edge_res.m_get_message()}"
                 )
+            return edge_res.m_is_ok()
+        except Exception as exc:
+            raise RuntimeError(str(exc)) from exc
+        finally:
+            pass
 
+    def __m_apply_nodes(self, document: UserSettingsDocument, warnings: list[str]) -> bool:
+        """Apply the saved settings of every node and name the refused values."""
+        try:
             doc_nodes = document.m_get_nodes()
             app_mode = document.m_get_global_settings().m_get_app_mode()
             nodes_res = self.__m_executor.m_execute(
                 lambda: self.m_apply_node_settings(doc_nodes, app_mode),
                 timeout_s=StateStoreConstants.NODE_APPLY_TIMEOUT_S,
             )
-            nodes_applied = nodes_res.m_is_ok() and edge_res.m_is_ok()
             if nodes_res.m_is_err():
                 warnings.append(
                     f"{StateStoreConstants.MSG_NODE_PARAMS_NOT_APPLIED}: "
@@ -212,7 +211,15 @@ class SettingsRuntimeHydrator:
                     f"{StateStoreConstants.MSG_SAVED_PARAMS_REJECTED}: "
                     + "; ".join(rejected_params)
                 )
+            return nodes_res.m_is_ok()
+        except Exception as exc:
+            raise RuntimeError(str(exc)) from exc
+        finally:
+            pass
 
+    def __m_select_audition(self, document: UserSettingsDocument) -> AuditionSelection:
+        """Return the saved monitored nodes that are on the canvas and usable, else the output."""
+        try:
             saved_audition = document.m_get_audition()
             on_canvas = set(document.m_get_active_nodes())
             valid_aud_ids = [
@@ -227,97 +234,167 @@ class SettingsRuntimeHydrator:
             ]
             is_lost = bool(saved_audition.m_selected_ids) and not valid_aud_ids
             if saved_audition.m_mode == AuditionMode.MULTI_SUBCHAIN and not is_lost:
-                selection = AuditionSelection.s_FromNodeIds(
+                return AuditionSelection.s_FromNodeIds(
                     valid_aud_ids,
                     explicit_mode=AuditionMode.MULTI_SUBCHAIN,
                 )
-            elif valid_aud_ids:
-                selection = AuditionSelection.s_FromNodeIds(valid_aud_ids)
-            else:
-                selection = AuditionSelection.s_FromNodeIds([GraphConstants.OUTPUT_NODE_ID])
+            if valid_aud_ids:
+                return AuditionSelection.s_FromNodeIds(valid_aud_ids)
+            return AuditionSelection.s_FromNodeIds([GraphConstants.OUTPUT_NODE_ID])
+        except Exception as exc:
+            raise RuntimeError(str(exc)) from exc
+        finally:
+            pass
+
+    def __m_apply_audition(self, document: UserSettingsDocument, warnings: list[str]) -> bool:
+        """Restore what is monitored; a solo that could not be reset is only a warning."""
+        try:
             audition_res = self.__m_pipeline.m_switch_audition(
-                selection,
+                self.__m_select_audition(document),
                 lambda select: self.__m_executor.m_execute(
                     lambda: self.__m_apply_audition_selection(select),
                     timeout_s=StateStoreConstants.NODE_APPLY_TIMEOUT_S,
                 ),
             )
             if audition_res.m_is_err():
-                nodes_applied = False
                 warnings.append(
                     f"{StateStoreConstants.MSG_AUDITION_NOT_APPLIED}: "
                     f"{audition_res.m_get_message()}"
                 )
-            elif audition_res.m_get_data() is False:
+                return False
+            if audition_res.m_get_data() is False:
                 warnings.append(StateStoreConstants.MSG_SOLO_NOT_RESET)
+            return True
+        except Exception as exc:
+            raise RuntimeError(str(exc)) from exc
+        finally:
+            pass
 
-            global_cfg = document.m_get_global_settings()
-            microphone = self.m_find_microphone(global_cfg)
-            dev_idx, in_rate = microphone.m_index, microphone.m_sample_rate
-            if microphone.m_warning is not None:
-                warnings.append(microphone.m_warning)
+    def __m_apply_microphone(
+        self,
+        global_cfg: GlobalSettingsModel,
+        microphone: SavedMicrophoneMatch,
+        warnings: list[str],
+    ) -> tuple[BufferSizePreset, bool]:
+        """Name the found microphone on the input node.
 
+        Return the buffer size to run with, and whether the name was stored.
+        """
+        try:
             effective_buffer = global_cfg.m_get_buffer_size()
-            if dev_idx is not None:
-                resolved_dev = self.__m_discovery.m_find_device_by_index(dev_idx).m_get_data()
-                if resolved_dev is not None:
-                    # Only while no microphone was ever chosen: the saved size is then the factory
-                    # value, not a choice of the user, and the device knows better.
-                    if (
-                        not global_cfg.m_get_input_device_name()
-                        and global_cfg.m_get_input_device_index() is None
-                    ):
-                        rec_buf = resolved_dev.m_get_recommended_buffer_size(
-                            global_cfg.m_get_sample_rate()
-                        )
-                        if rec_buf is not None:
-                            effective_buffer = rec_buf
-                    dev_name = resolved_dev.m_name
-                    dev_res = self.__m_executor.m_execute(
-                        lambda: self.__m_apply_input_device_name(dev_name),
-                        timeout_s=StateStoreConstants.NODE_APPLY_TIMEOUT_S,
-                    )
-                    if dev_res.m_is_err():
-                        nodes_applied = False
-                        warnings.append(
-                            f"{StateStoreConstants.MSG_NODE_PARAMS_NOT_APPLIED}: "
-                            f"{dev_res.m_get_message()}"
-                        )
+            if microphone.m_index is None:
+                return effective_buffer, True
+            found = self.__m_discovery.m_find_device_by_index(microphone.m_index).m_get_data()
+            if found is None:
+                return effective_buffer, True
+            # Only while no microphone was ever chosen: the saved size is then the factory
+            # value, not a choice of the user, and the device knows better.
+            if (
+                not global_cfg.m_get_input_device_name()
+                and global_cfg.m_get_input_device_index() is None
+            ):
+                rec_buf = found.m_get_recommended_buffer_size(global_cfg.m_get_sample_rate())
+                if rec_buf is not None:
+                    effective_buffer = rec_buf
+            dev_name = found.m_name
+            dev_res = self.__m_executor.m_execute(
+                lambda: self.__m_apply_input_device_name(dev_name),
+                timeout_s=StateStoreConstants.NODE_APPLY_TIMEOUT_S,
+            )
+            if dev_res.m_is_err():
+                warnings.append(
+                    f"{StateStoreConstants.MSG_NODE_PARAMS_NOT_APPLIED}: "
+                    f"{dev_res.m_get_message()}"
+                )
+            return effective_buffer, dev_res.m_is_ok()
+        except Exception as exc:
+            raise RuntimeError(str(exc)) from exc
+        finally:
+            pass
 
+    def __m_apply_engine(
+        self,
+        global_cfg: GlobalSettingsModel,
+        microphone: SavedMicrophoneMatch,
+        buffer_size: BufferSizePreset,
+        preserve_monitor: bool,
+        warnings: list[str],
+    ) -> bool:
+        """Restart the engine when the saved settings ask for another one."""
+        try:
             cur_engine_cfg = self.__m_engine.m_get_config()
             # A start or a reset must not play the voice by surprise; a replaced or imported
             # document keeps the monitor as it is.
             target_monitor = cur_engine_cfg.m_monitor_enabled if preserve_monitor else False
             engine_cfg = replace(
                 cur_engine_cfg,
-                m_input_device_index=dev_idx,
+                m_input_device_index=microphone.m_index,
                 m_sample_rate=global_cfg.m_get_sample_rate(),
-                m_input_sample_rate=in_rate,
-                m_buffer_size=effective_buffer,
+                m_input_sample_rate=microphone.m_sample_rate,
+                m_buffer_size=buffer_size,
                 m_monitor_target=global_cfg.m_get_output_routing().m_get_monitor_output_target(),
                 m_monitor_enabled=target_monitor,
             )
-            engine_applied = True
-            if engine_cfg != cur_engine_cfg:
-                reconf_res = self.__m_engine.m_reconfigure_saved(engine_cfg)
-                engine_applied = reconf_res.m_is_ok()
-                if reconf_res.m_is_err():
-                    warnings.append(
-                        f"{StateStoreConstants.MSG_ENGINE_RECONF_WARN_PREFIX}: "
-                        f"{reconf_res.m_get_message()}"
-                    )
+            if engine_cfg == cur_engine_cfg:
+                return True
+            reconf_res = self.__m_engine.m_reconfigure_saved(engine_cfg)
+            if reconf_res.m_is_err():
+                warnings.append(
+                    f"{StateStoreConstants.MSG_ENGINE_RECONF_WARN_PREFIX}: "
+                    f"{reconf_res.m_get_message()}"
+                )
+            return reconf_res.m_is_ok()
+        except Exception as exc:
+            raise RuntimeError(str(exc)) from exc
+        finally:
+            pass
 
+    def __m_arm_echo_reference(self, warnings: list[str]) -> bool:
+        """Let the echo canceller capture the speakers when the wiring asks for it."""
+        try:
             target = LoopbackTargetResolver.s_ResolveForEcho(self.__m_pipeline)
             armed = self.__m_engine.m_set_loopback_target(target)
             if target.m_should_run and armed.m_is_err():
                 warnings.append(
                     f"{StateStoreConstants.MSG_SPEAKER_CAPTURE}: {armed.m_get_message()}"
                 )
+                return False
+            return True
+        except Exception as exc:
+            raise RuntimeError(str(exc)) from exc
+        finally:
+            pass
 
+    def m_hydrate_runtime(
+        self,
+        document: UserSettingsDocument,
+        preserve_monitor: bool = False,
+    ) -> ServiceResult[dict[str, object]]:
+        """Apply graph edges, node params/modes/bypass, audition, and engine config safely.
+
+        Monitoring is switched off, unless preserve_monitor keeps it as the engine has it.
+        """
+        try:
+            warnings: list[str] = []
+            wired = self.__m_apply_wiring(document, warnings)
+            nodes_set = self.__m_apply_nodes(document, warnings)
+            heard = self.__m_apply_audition(document, warnings)
+
+            global_cfg = document.m_get_global_settings()
+            microphone = self.m_find_microphone(global_cfg)
+            if microphone.m_warning is not None:
+                warnings.append(microphone.m_warning)
+            buffer_size, named = self.__m_apply_microphone(global_cfg, microphone, warnings)
+            engine_applied = self.__m_apply_engine(
+                global_cfg, microphone, buffer_size, preserve_monitor, warnings
+            )
+            self.__m_arm_echo_reference(warnings)
+
+            nodes_applied = wired and nodes_set and heard and named
             hydration: dict[str, object] = {
-                StateStoreJsonKeys.RESOLVED_INPUT_INDEX: dev_idx,
-                StateStoreJsonKeys.INPUT_SAMPLE_RATE: in_rate,
-                StateStoreJsonKeys.RESOLVED_BUFFER_SIZE: effective_buffer.value,
+                StateStoreJsonKeys.RESOLVED_INPUT_INDEX: microphone.m_index,
+                StateStoreJsonKeys.INPUT_SAMPLE_RATE: microphone.m_sample_rate,
+                StateStoreJsonKeys.RESOLVED_BUFFER_SIZE: buffer_size.value,
                 StateStoreJsonKeys.NODES_APPLIED: nodes_applied,
                 StateStoreJsonKeys.ENGINE_APPLIED: engine_applied,
                 StateStoreJsonKeys.WARNINGS: warnings,
