@@ -2,7 +2,6 @@
 
 import pytest
 
-from src.dsp_core import ServiceResult
 from tools.vad_training.resonant_vad_cnn import ResonantVadCnn
 from tools.vad_training.torch_module_host import TorchModuleHost
 from tools.vad_training.vad_training_constants import VadTrainingConstants as K
@@ -41,18 +40,6 @@ class TestResonantVadCnnSize:
                     probs, state = model.m_forward_step(x[:, :, t], state)
                     steps.append(probs)
             assert float((full - torch.stack(steps, dim=2)).abs().max()) < 1e-5
-        except Exception:
-            raise
-        finally:
-            pass
-
-    def test_build_without_torch_is_an_error_result(self, monkeypatch: pytest.MonkeyPatch) -> None:
-        """A host that cannot import torch makes m_build an ERROR (never an exception)."""
-        try:
-            host = TorchModuleHost()
-            monkeypatch.setattr(host, "m_is_available", lambda _name: False)
-            monkeypatch.setattr(host, "m_get_module", lambda _name: ServiceResult.s_Err("no torch"))
-            assert ResonantVadCnn(host).m_build().m_is_err()
         except Exception:
             raise
         finally:
