@@ -17,7 +17,7 @@ from src.config import (
 )
 from src.config.debounced_flush_timer import debounced_flush_timer
 from src.diagnostics import RuntimeLog
-from src.dsp_core import ServiceResult
+from src.dsp_core import ServiceResult, StatusCode
 from tests.support.manual_timer import ManualTimer
 from tests.support.refusing_settings_repository import RefusingSettingsRepository
 
@@ -142,6 +142,38 @@ class TestStateStoreAutosave:
             assert self.c_Resize(store, 1500)
             timers[-1].m_fire()
             assert timers[-1].m_interval == FIRST_WAIT
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_a_document_that_no_file_can_hold_is_tried_once(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """A repeated save could never work; the timer that started it must not start again."""
+        try:
+            timers = ManualTimer.s_Install(monkeypatch, debounced_flush_timer)
+            repo = RefusingSettingsRepository(tmp_path)
+            store = PipelineStateStoreService(repository=repo)
+            assert store.m_initialize().m_is_ok()
+            tries: list[UserSettingsDocument] = []
+
+            def Refuse(document: UserSettingsDocument) -> ServiceResult[SettingsSaveOutcome]:
+                """Answer as for a value that JSON cannot hold."""
+                try:
+                    tries.append(document)
+                    return ServiceResult.s_Err("not savable", code=StatusCode.INVALID_PARAMETER)
+                except Exception:
+                    raise
+                finally:
+                    pass
+
+            monkeypatch.setattr(repo, "m_save", Refuse)
+            assert self.c_Resize(store, 1400)
+            timers[-1].m_fire()
+            assert self.c_IsWarned(store) and timers[-1].m_cancelled
+            timers[-1].m_fire()
+            assert len(tries) == 1
         except Exception:
             raise
         finally:

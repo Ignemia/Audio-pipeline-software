@@ -210,7 +210,9 @@ class PipelineStateStoreService(ISettingsDocumentStore):
             self.__m_drop_autosave_warning_locked()
             self.m_add_warning(f"{failed}: {reason}")
             is_final = flushed.m_get_code() == StatusCode.INVALID_PARAMETER
-            if not is_final and not self.__m_is_load_failed:  # those would fail forever
+            if is_final:  # no repeat can save it, so the wait that m_flush_now restarted ends
+                self.__m_timer.m_cancel()
+            elif not self.__m_is_load_failed:  # that would fail forever
                 self.__m_timer.m_schedule(self.__m_retry_sec)
                 self.__m_retry_sec = min(
                     self.__m_retry_sec * 2, StateStoreConstants.AUTOSAVE_RETRY_MAX_SEC
