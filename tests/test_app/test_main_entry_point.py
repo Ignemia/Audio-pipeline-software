@@ -1,16 +1,18 @@
 """How the app starts from the command line and how it ends: exit codes and the last stop."""
 
 import signal
+import sys
 from collections.abc import Callable
 from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
 
-from src.app import MainEntryPoint
+from src.app import MainEntryPoint, StopSignalListener
 from src.app.application_launcher import application_launcher
 from src.app.enums import AppExitCode
 from src.app.main_entry_point import main_entry_point
+from src.audio import DeviceDiscoveryService
 from tests.support.launcher_rig import LauncherRig
 
 
@@ -60,6 +62,7 @@ class TestMainEntryPoint:
             return SimpleNamespace(
                 m_start=lambda: self.m_note("supervisor started"),
                 m_stop=lambda: self.m_note("supervisor stopped"),
+                m_wait_until_ended=lambda: self.m_note("supervisor ended"),
             )
         except Exception:
             raise
@@ -104,6 +107,7 @@ class TestMainEntryPoint:
                 "supervisor started",
                 "run",
                 "supervisor stopped",
+                "supervisor ended",
             ]
             assert self.m_can_restart is can_restart
         except Exception:
@@ -117,7 +121,7 @@ class TestMainEntryPoint:
         try:
             self.m_run = self.c_Fail if does_raise else lambda: AppExitCode.FAILED
             assert MainEntryPoint.s_Execute(["main.py"]) == 1
-            assert self.m_calls[-2:] == ["run", "supervisor stopped"]
+            assert self.m_calls[-3:] == ["run", "supervisor stopped", "supervisor ended"]
         except Exception:
             raise
         finally:
@@ -134,13 +138,32 @@ class TestMainEntryPoint:
         finally:
             pass
 
+    @staticmethod
+    def c_CatchHandlers(monkeypatch: pytest.MonkeyPatch) -> dict[int, Callable[..., object]]:
+        """Collect the signal handlers instead of giving them to the system."""
+        try:
+            handlers: dict[int, Callable[..., object]] = {}
+            monkeypatch.setattr(
+                sys.modules[StopSignalListener.__module__],
+                "signal",
+                SimpleNamespace(signal=handlers.__setitem__),
+            )
+            return handlers
+        except Exception:
+            raise
+        finally:
+            pass
+
     @pytest.mark.parametrize("signum", [signal.SIGINT, signal.SIGTERM])
     def test_signal_ends_the_running_app_with_0(
         self, signum: signal.Signals, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        """Ctrl+C arrives while the main thread waits; microphone and server are closed then."""
+        """Ctrl+C arrives while the main thread waits; microphone and server are closed then.
+
+        The handler itself stops nothing: a second Ctrl+C would run the stop inside of the stop.
+        """
         rig = LauncherRig(tmp_path, monkeypatch)
-        handlers: dict[int, Callable[[int, object], object]] = {}
+        handlers = self.c_CatchHandlers(monkeypatch)
         was_running: list[bool] = []
 
         def press(_seconds: float) -> None:
@@ -149,25 +172,47 @@ class TestMainEntryPoint:
                 assert not was_running, "the app went on after the signal"
                 was_running.append(rig.m_launcher.m_get_audio_engine().m_is_running())
                 handlers[signum](signum, None)
+                handlers[signum](signum, None)
+                assert rig.m_launcher.m_get_audio_engine().m_is_running()
             except Exception:
                 raise
             finally:
                 pass
 
         try:
-            monkeypatch.setattr(
-                application_launcher,
-                "signal",
-                SimpleNamespace(
-                    SIGINT=signal.SIGINT, SIGTERM=signal.SIGTERM, signal=handlers.__setitem__
-                ),
-            )
             monkeypatch.setattr(application_launcher, "time", SimpleNamespace(sleep=press))
             assert rig.m_launcher.m_run_blocking() == 0
             assert was_running == [True]
             assert rig.m_launcher.m_is_running() is False
             assert rig.m_launcher.m_get_audio_engine().m_is_running() is False
             assert rig.m_server is not None and not rig.m_server.m_is_running()
+        except Exception:
+            raise
+        finally:
+            rig.m_launcher.m_stop()
+
+    def test_signal_during_the_start_ends_the_app_before_the_next_step(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """Ctrl+C while the devices are scanned: no microphone, no page, a normal end."""
+        rig = LauncherRig(tmp_path, monkeypatch)
+        handlers = self.c_CatchHandlers(monkeypatch)
+        scan = DeviceDiscoveryService.m_scan_devices
+
+        def press_and_scan(discovery: DeviceDiscoveryService) -> object:
+            """Send the signal from inside of the scan."""
+            try:
+                handlers[signal.SIGINT](signal.SIGINT, None)
+                return scan(discovery)
+            except Exception:
+                raise
+            finally:
+                pass
+
+        try:
+            monkeypatch.setattr(DeviceDiscoveryService, "m_scan_devices", press_and_scan)
+            assert rig.m_launcher.m_run_blocking() == AppExitCode.OK
+            assert rig.m_streams.m_open_count == 0 and rig.m_server is None
         except Exception:
             raise
         finally:

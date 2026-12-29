@@ -26,13 +26,16 @@ class AppRestartService:
         launch: Callable[[], bool],
         leave: Callable[[], bool],
         can_launch: Callable[[], bool] | None = None,
+        is_closing: Callable[[], bool] = lambda: False,
     ) -> None:
         """stop frees the sound device and the port before launch starts the new process.
 
-        can_launch is asked before anything changes; by default it is s_CanLaunch.
+        can_launch is asked before anything changes; by default it is s_CanLaunch. is_closing is
+        asked before the launch: whoever pressed Ctrl+C meanwhile wants no new process.
         """
         try:
             self.__m_can_launch: Callable[[], bool] = can_launch or AppRestartService.s_CanLaunch
+            self.__m_is_closing: Callable[[], bool] = is_closing
             self.__m_save: Callable[[], bool] = save
             self.__m_stop: Callable[[], bool] = stop
             self.__m_launch: Callable[[], bool] = launch
@@ -45,7 +48,7 @@ class AppRestartService:
             pass
 
     def m_request_restart(self, reason: str) -> ServiceResult[bool]:
-        """Restart now; blocks until the new process runs."""
+        """Restart now; blocks until the new process runs. Data is False when it stays closed."""
         if not self.__m_lock.acquire(blocking=False):
             return ServiceResult.s_Err(AppRestartConstants.MSG_BUSY, StatusCode.ERROR)
         try:
@@ -59,6 +62,10 @@ class AppRestartService:
                 return ServiceResult.s_Err(AppRestartConstants.MSG_NOT_SAVED, StatusCode.ERROR)
             if not self.__m_stop():
                 RuntimeLog.s_Error(AppRestartConstants.MSG_NOT_STOPPED)
+            if self.__m_is_closing():
+                self.__m_done = True
+                self.__m_leave()
+                return ServiceResult.s_Ok(False, AppRestartConstants.MSG_CLOSED_INSTEAD)
             if not self.__m_launch():
                 return ServiceResult.s_Err(AppRestartConstants.MSG_NOT_LAUNCHED, StatusCode.ERROR)
             self.__m_done = True

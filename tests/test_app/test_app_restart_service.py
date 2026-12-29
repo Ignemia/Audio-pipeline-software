@@ -146,6 +146,24 @@ class TestAppRestartService:
         finally:
             pass
 
+    def test_ctrl_c_during_the_stop_starts_no_new_app(self) -> None:
+        """Whoever closes the app while it restarts wants it closed; this process leaves."""
+        try:
+            service = AppRestartService(
+                save=lambda: self.m_step("save"),
+                stop=lambda: self.m_step("stop"),
+                launch=lambda: self.m_step("launch"),
+                leave=lambda: self.m_step("leave"),
+                is_closing=lambda: "stop" in self.m_calls,
+            )
+            result = service.m_request_restart("model changed")
+            assert result.m_is_ok() and result.m_get_data() is False
+            assert self.m_calls == ["save", "stop", "leave"]
+        except Exception:
+            raise
+        finally:
+            pass
+
     def test_a_failed_stop_does_not_keep_the_old_app(self) -> None:
         """The new process still starts and this one leaves."""
         try:

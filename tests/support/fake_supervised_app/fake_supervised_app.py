@@ -32,6 +32,15 @@ class FakeSupervisedApp:
         finally:
             pass
 
+    def m_is_stop_requested(self) -> bool:
+        """No signal arrives."""
+        try:
+            return False
+        except Exception:
+            raise
+        finally:
+            pass
+
     def m_get_graph(self) -> AudioGraphService:
         """Return the live graph."""
         try:

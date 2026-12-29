@@ -45,6 +45,7 @@ class MainEntryPoint:
         finally:
             if supervisor is not None:
                 supervisor.m_stop()
+                supervisor.m_wait_until_ended()
 
     @staticmethod
     def c_BuildSupervisor(launcher: ApplicationLauncher, can_restart: bool) -> DenoiseSupervisor:
@@ -77,6 +78,7 @@ class MainEntryPoint:
                 stop=lambda: launcher.m_stop().m_is_ok(),
                 launch=AppRestartService.s_Launch,
                 leave=leave,
+                is_closing=launcher.m_is_stop_requested,
             )
             restarter = ModelChangeRestarter(graph, store, restart, can_restart)
             supervisor = DenoiseSupervisor(

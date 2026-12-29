@@ -56,6 +56,15 @@ class PeriodicWorker:
         finally:
             pass
 
+    def m_is_running(self) -> bool:
+        """Return True while the thread lives."""
+        try:
+            return self.__m_worker.m_is_running()
+        except Exception:
+            return False
+        finally:
+            pass
+
     def m_request_stop(self) -> bool:
         """End after the present step without waiting; the step may call this itself."""
         try:

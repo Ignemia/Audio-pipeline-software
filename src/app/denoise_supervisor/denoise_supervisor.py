@@ -63,6 +63,17 @@ class DenoiseSupervisor:
         finally:
             pass
 
+    def m_wait_until_ended(self) -> bool:
+        """Main thread: wait for the thread's last step in short waits, so Ctrl+C still counts."""
+        try:
+            while self.__m_thread.m_is_running():
+                self.__m_thread.m_stop(AppRestartConstants.SUPERVISOR_WAIT_STEP_S)
+            return True
+        except Exception:
+            return False
+        finally:
+            pass
+
     def __m_tick_when_running(self) -> bool:
         """Thread step: look only while the app runs."""
         try:

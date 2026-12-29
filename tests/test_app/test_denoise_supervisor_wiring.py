@@ -226,7 +226,7 @@ class TestDenoiseSupervisorWiring:
             is_up.set()
             assert self.m_looked.wait(self.WAIT_S)
             assert supervisor.m_stop()
-            thread.join(self.WAIT_S)
+            assert supervisor.m_wait_until_ended()
             assert not thread.is_alive()
         except Exception:
             raise

@@ -34,10 +34,12 @@ from src.app.settings_api_wiring import SettingsApiWiring
 from src.app.spectrum_bootstrapper import SpectrumBootstrapper
 from src.app.speech_gate_api_wiring import SpeechGateApiWiring
 from src.app.start_failure_reporter import StartFailureReporter
+from src.app.stop_signal_listener import StopSignalListener
 from src.app.voice_delay_reporter import VoiceDelayReporter
 
 __all__ = [
     "StartFailureReporter",
+    "StopSignalListener",
     "AppExitCode",
     "GameWarningThemeConstants",
     "AppRestartConstants",

@@ -1,6 +1,6 @@
 """Starts and stops the app, and waits in between for the signal that ends it."""
 
-import signal
+import threading
 import time
 
 from src.api import HostOriginGuard, HttpControlServerService
@@ -17,6 +17,7 @@ from src.app.saved_settings_applier import SavedSettingsApplier
 from src.app.settings_parts import SettingsParts
 from src.app.sound_parts import SoundParts
 from src.app.start_failure_reporter import StartFailureReporter
+from src.app.stop_signal_listener import StopSignalListener
 from src.audio import (
     AudioEngineService,
     DeviceDiscoveryService,
@@ -81,6 +82,8 @@ class ApplicationLauncher:
             self.__m_attach_diagnostics()
             self.__m_http_server: HttpControlServerService | None = None
             self.__m_running: bool = False
+            self.__m_signals: StopSignalListener = StopSignalListener()
+            self.__m_stop_lock: threading.Lock = threading.Lock()  # a restart stops it too
         except Exception:
             raise
         finally:
@@ -153,6 +156,32 @@ class ApplicationLauncher:
         finally:
             pass
 
+    def m_is_stop_requested(self) -> bool:
+        """Return True once a signal asked the app to end."""
+        try:
+            return self.__m_signals.m_is_stop_requested()
+        except Exception:
+            return False
+        finally:
+            pass
+
+    def __m_prepare(self) -> ServiceResult[bool]:
+        """Start the log and the probes and look which sound devices there are."""
+        try:
+            report = StartFailureReporter.s_Check
+            report(self.__m_diagnostics.m_start(), LauncherConstants.PART_DIAGNOSTICS)
+            if not report(self.__m_routes_wired, LauncherConstants.PART_API_ROUTES):
+                return ServiceResult.s_Err(
+                    LauncherConstants.MSG_API_ROUTES_ERR, StatusCode.ERROR, False
+                )
+            scanned = self.__m_sound.m_discovery.m_scan_devices().m_is_ok()
+            report(scanned, LauncherConstants.PART_DEVICE_SCAN)
+            return ServiceResult.s_Ok(True)
+        except Exception as exc:
+            return ServiceResult.s_Err(f"{LauncherConstants.MSG_STARTUP_FAILED}: {exc}", data=False)
+        finally:
+            pass
+
     def __m_start_engine(self) -> bool:
         """Open the saved microphone and run the DSP engine as soon as the server starts.
 
@@ -217,8 +246,16 @@ class ApplicationLauncher:
             pass
 
     def __m_start_http(self) -> ServiceResult[bool]:
-        """Start the HTTP server and print where the pages are."""
+        """Start the HTTP server; print where the settings and the pages are."""
         try:
+            storage_loc = self.__m_settings.m_repository.m_get_location_descriptor()
+            ConsoleNotice.s_Info(f"{LauncherConstants.MSG_SETTINGS_STORAGE}: {storage_loc}")
+            env_label = (
+                EnvironmentConstants.LABEL_IMPLEMENTED_ONLY
+                if self.__m_env_policy.m_is_implemented_only()
+                else EnvironmentConstants.LABEL_FULL_WORKSTATION
+            )
+            ConsoleNotice.s_Info(f"{LauncherConstants.MSG_ENV_MODE}: {env_label}")
             self.__m_http_server = HttpControlServerService(
                 host=self.__m_options.m_http_host,
                 port=self.__m_options.m_http_port,
@@ -253,34 +290,22 @@ class ApplicationLauncher:
             pass
 
     def m_start(self) -> ServiceResult[bool]:
-        """Scan devices, load the saved settings, start the audio and then the HTTP server."""
-        try:
-            report = StartFailureReporter.s_Check
-            report(self.__m_diagnostics.m_start(), LauncherConstants.PART_DIAGNOSTICS)
-            if not report(self.__m_routes_wired, LauncherConstants.PART_API_ROUTES):
-                return ServiceResult.s_Err(
-                    LauncherConstants.MSG_API_ROUTES_ERR, StatusCode.ERROR, False
-                )
-            scanned = self.__m_sound.m_discovery.m_scan_devices().m_is_ok()
-            report(scanned, LauncherConstants.PART_DEVICE_SCAN)
-            loaded = self.__m_load_settings()
-            if loaded.m_is_err():
-                return loaded
-            audio = self.__m_start_audio()
-            if audio.m_is_err():
-                return audio
-            storage_loc = self.__m_settings.m_repository.m_get_location_descriptor()
-            ConsoleNotice.s_Info(f"{LauncherConstants.MSG_SETTINGS_STORAGE}: {storage_loc}")
-            env_label = (
-                EnvironmentConstants.LABEL_IMPLEMENTED_ONLY
-                if self.__m_env_policy.m_is_implemented_only()
-                else EnvironmentConstants.LABEL_FULL_WORKSTATION
-            )
-            ConsoleNotice.s_Info(f"{LauncherConstants.MSG_ENV_MODE}: {env_label}")
-            served = self.__m_start_http()
-            if served.m_is_err():
-                return served
+        """Scan devices, load the saved settings, start the audio and then the HTTP server.
 
+        A signal in between ends the start before its next step.
+        """
+        try:
+            for run_step in (
+                self.__m_prepare,
+                self.__m_load_settings,
+                self.__m_start_audio,
+                self.__m_start_http,
+            ):
+                if self.m_is_stop_requested():
+                    return ServiceResult.s_Err(LauncherConstants.MSG_START_ENDED, data=False)
+                step_res = run_step()
+                if step_res.m_is_err():
+                    return step_res
             self.__m_running = True
             return ServiceResult.s_Ok(True, LauncherConstants.MSG_STARTED)
         except Exception as exc:
@@ -289,6 +314,16 @@ class ApplicationLauncher:
             pass
 
     def m_stop(self) -> ServiceResult[bool]:
+        """Stop the app; a second stop waits for the first and finds nothing left to do."""
+        try:
+            with self.__m_stop_lock:
+                return self.__m_stop_parts()
+        except Exception as exc:
+            return ServiceResult.s_Err(f"{LauncherConstants.MSG_STOP_ERR}: {exc}", data=False)
+        finally:
+            pass
+
+    def __m_stop_parts(self) -> ServiceResult[bool]:
         """Stop the HTTP server, the recording and the engine, then write the settings.
 
         The server goes first: a request in between would start the engine again.
@@ -315,35 +350,41 @@ class ApplicationLauncher:
         finally:
             self.__m_diagnostics.m_stop()
 
-    def m_signal_handler(self, signum: int, _frame: object) -> bool:
-        """Handle POSIX/Windows interrupt signal by stopping cleanly."""
+    def __m_end_after_signal(self) -> int:
+        """Stop the app because a signal asked for it."""
         try:
             print()  # off the line the terminal echoed ^C on
+            signum = self.__m_signals.m_get_signum()
             ConsoleNotice.s_Info(LauncherConstants.MSG_SIGNAL.format(signum=signum))
             self.m_stop()
-            return True
+            return AppExitCode.OK
         except Exception:
-            return False
+            return AppExitCode.FAILED
         finally:
             pass
 
     def m_run_blocking(self) -> int:
-        """Block the main thread until SIGINT / SIGTERM or stop() is requested."""
+        """Main thread: start the app and wait until a signal or a restart stops it.
+
+        The signals stay taken over afterwards: during a restart Ctrl+C keeps the new process
+        from starting.
+        """
         try:
+            has_signals = self.__m_signals.m_install()
+            StartFailureReporter.s_Check(has_signals, LauncherConstants.PART_STOP_SIGNALS)
             start_res = self.m_start()
+            if self.m_is_stop_requested():
+                return self.__m_end_after_signal()
             if start_res.m_is_err():
+                self.__m_signals.m_restore()
                 ConsoleNotice.s_Problem(
                     f"{LauncherConstants.MSG_STARTUP_ERR}: {start_res.m_get_message()}"
                 )
                 return AppExitCode.FAILED
 
-            signal.signal(signal.SIGINT, self.m_signal_handler)  # type: ignore[arg-type]
-            signal.signal(signal.SIGTERM, self.m_signal_handler)  # type: ignore[arg-type]
-
-            while self.__m_running:
+            while self.__m_running and not self.m_is_stop_requested():
                 time.sleep(LauncherConstants.MAIN_LOOP_WAIT_S)
-
-            return AppExitCode.OK
+            return self.__m_end_after_signal() if self.m_is_stop_requested() else AppExitCode.OK
         except Exception:
             self.m_stop()
             return AppExitCode.FAILED
