@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, ref, watch } from 'vue';
+import { computed } from 'vue';
 import type { Component } from 'vue';
 import type { ConfigMode, NodeId } from '../types/pipeline';
 import { eqPresetState } from '../workstation/eqPresetStore';
@@ -9,7 +9,7 @@ import { showsGraph } from '../workstation/viewRules';
 import { isTightDialog } from '../workstation/windowLayout';
 import { bridge, popup, reviewHref } from '../workstation/wsState';
 import { popupRecordLabel, toggleRecord } from '../workstation/wsTransport';
-import DialogCloseButton from './DialogCloseButton.vue';
+import AppDialog from './AppDialog.vue';
 import EqPresetBar from './EqPresetBar.vue';
 import EqSpectrumSwitches from './EqSpectrumSwitches.vue';
 import NodePresetBar from './NodePresetBar.vue';
@@ -57,10 +57,6 @@ const PANELS: Record<NodeId, NodeDialog> = {
 const entry = computed(() => (popup.nodeType ? PANELS[popup.nodeType] : null));
 const isAdv = computed(() => popup.configMode === 'adv');
 const isOpen = computed(() => Boolean(popup.nodeType) && showsGraph(activeTab.value));
-const dialog = ref<HTMLElement | null>(null);
-watch(isOpen, (open) => {
-  if (open) void nextTick(() => dialog.value?.focus());
-});
 const MODE_TABS: readonly TabItem<ConfigMode>[] = [
   { id: 'basic', label: 'Basic', elementId: 'btn-mode-basic', controls: 'popup-node-body' },
   { id: 'adv', label: 'Advanced', elementId: 'btn-mode-adv', controls: 'popup-node-body' },
@@ -68,46 +64,45 @@ const MODE_TABS: readonly TabItem<ConfigMode>[] = [
 </script>
 
 <template>
-  <div id="node-modal" class="ra-modal-overlay ra-node-overlay" :class="{ 'is-open': isOpen, 'is-compact': isTightDialog }">
-    <div id="node-modal-window" ref="dialog" class="ra-modal-window ra-node-dialog" :class="{ 'ra-modal-window-wide': entry?.isWide }" role="dialog" aria-modal="true" aria-labelledby="popup-node-title" tabindex="-1">
-      <div class="ra-modal-header" :class="{ 'has-spectrum-switch': entry?.headerExtras }">
-        <div class="ra-modal-title-left">
-          <span id="popup-node-title" class="ra-modal-title">{{ popupTitle() }}</span>
-          <button id="popup-bypass-btn" class="ra-btn-bypass-badge" :class="{ 'is-bypassed': popup.tempState?.bypassed }" @click="togglePopupBypass()">
-            {{ popup.tempState?.bypassed ? 'Bypassed (Off)' : 'Active (In)' }}
-          </button>
-          <button id="popup-rec-btn" class="ra-live-pill-btn ra-live-rec-btn ra-popup-rec-btn" :class="{ 'is-recording': bridge.isRecording }"
-            title="Record Raw Mic vs. this Solo-Auditioned node without leaving the popup" @click="toggleRecord()">
-            <span class="ra-rec-dot"></span>
-            <span id="popup-rec-label">{{ popupRecordLabel }}</span>
-          </button>
-          <a id="popup-review-btn" class="ra-live-pill-btn ra-live-review-link ra-popup-review-link" :href="reviewHref" title="Open in Compare: hear before and after the filters">Compare ↗</a>
-          <component :is="entry.headerExtras" v-if="entry?.headerExtras" />
-        </div>
-        <DialogCloseButton title="Cancel changes" @click="cancelNodePopup()" />
+  <AppDialog id="node-modal" class="ra-node-overlay" :class="{ 'is-compact': isTightDialog }" :open="isOpen" title-id="popup-node-title"
+    window-id="node-modal-window" :window-class="{ 'ra-node-dialog': true, 'ra-modal-window-wide': Boolean(entry?.isWide) }"
+    :header-class="{ 'has-spectrum-switch': Boolean(entry?.headerExtras) }" close-title="Cancel changes" @close="cancelNodePopup()">
+    <template #heading>
+      <div class="ra-modal-title-left">
+        <span id="popup-node-title" class="ra-modal-title">{{ popupTitle() }}</span>
+        <button id="popup-bypass-btn" class="ra-btn-bypass-badge" :class="{ 'is-bypassed': popup.tempState?.bypassed }" @click="togglePopupBypass()">
+          {{ popup.tempState?.bypassed ? 'Bypassed (Off)' : 'Active (In)' }}
+        </button>
+        <button id="popup-rec-btn" class="ra-live-pill-btn ra-live-rec-btn ra-popup-rec-btn" :class="{ 'is-recording': bridge.isRecording }"
+          title="Record Raw Mic vs. this Solo-Auditioned node without leaving the popup" @click="toggleRecord()">
+          <span class="ra-rec-dot"></span>
+          <span id="popup-rec-label">{{ popupRecordLabel }}</span>
+        </button>
+        <a id="popup-review-btn" class="ra-live-pill-btn ra-live-review-link ra-popup-review-link" :href="reviewHref" title="Open in Compare: hear before and after the filters">Compare ↗</a>
+        <component :is="entry.headerExtras" v-if="entry?.headerExtras" />
       </div>
+    </template>
 
-      <TabRow id="popup-mode-toggle" class="ra-mode-tabs" aria-label="Detail level" :tabs="MODE_TABS" :active="popup.configMode" tab-class="ra-mode-tab" @select="setNodeConfigMode" />
+    <TabRow id="popup-mode-toggle" class="ra-mode-tabs" aria-label="Detail level" :tabs="MODE_TABS" :active="popup.configMode" tab-class="ra-mode-tab" @select="setNodeConfigMode" />
 
-      <div id="popup-node-body" class="ra-modal-body" role="tabpanel" :aria-labelledby="isAdv ? 'btn-mode-adv' : 'btn-mode-basic'" @input="onPopupBodyMutated()" @change="onPopupBodyMutated()">
-        <template v-if="popup.nodeType && popup.tempState && entry">
-          <!-- Not keyed: an open name field stays when a preset or the mode redraws the panel. -->
-          <component :is="entry.presetBar" v-if="entry.presetBar" :state="popup.tempState" :adv="isAdv" />
-          <NodePresetBar v-else :key="`preset-${popup.renderKey}`" :type="popup.nodeType" :state="popup.tempState" />
-          <component
-            :is="entry.panel"
-            :key="`${popup.nodeType}-${popup.configMode}-${popup.renderKey}`"
-            :type="popup.nodeType"
-            :node-state="popup.tempState"
-            :adv="isAdv"
-          />
-        </template>
-      </div>
-
-      <div class="ra-modal-footer">
-        <button type="button" class="ra-btn-secondary" @click="cancelNodePopup()">Cancel</button>
-        <button type="button" class="ra-btn-primary" :disabled="entry?.isBusy?.()" @click="applyNodePopup()">OK</button>
-      </div>
+    <div id="popup-node-body" class="ra-modal-body" role="tabpanel" :aria-labelledby="isAdv ? 'btn-mode-adv' : 'btn-mode-basic'" @input="onPopupBodyMutated()" @change="onPopupBodyMutated()">
+      <template v-if="popup.nodeType && popup.tempState && entry">
+        <!-- Not keyed: an open name field stays when a preset or the mode redraws the panel. -->
+        <component :is="entry.presetBar" v-if="entry.presetBar" :state="popup.tempState" :adv="isAdv" />
+        <NodePresetBar v-else :key="`preset-${popup.renderKey}`" :type="popup.nodeType" :state="popup.tempState" />
+        <component
+          :is="entry.panel"
+          :key="`${popup.nodeType}-${popup.configMode}-${popup.renderKey}`"
+          :type="popup.nodeType"
+          :node-state="popup.tempState"
+          :adv="isAdv"
+        />
+      </template>
     </div>
-  </div>
+
+    <div class="ra-modal-footer">
+      <button type="button" class="ra-btn-secondary" @click="cancelNodePopup()">Cancel</button>
+      <button type="button" class="ra-btn-primary" :disabled="entry?.isBusy?.()" @click="applyNodePopup()">OK</button>
+    </div>
+  </AppDialog>
 </template>

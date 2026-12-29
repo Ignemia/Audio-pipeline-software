@@ -7,12 +7,11 @@ import { activeTab } from '../workstation/useAppTab';
 import { showsGraph } from '../workstation/viewRules';
 import { flagVirtualInput, loadServerDevices, noPlaybackText, outputRouting } from '../workstation/wsOutputRouting';
 import { bridge } from '../workstation/wsState';
-import DialogCloseButton from './DialogCloseButton.vue';
+import AppDialog from './AppDialog.vue';
 
 const pendingInput = ref<ServerAudioDevice | null>(null);
 const busy = ref(false);
 const warningRef = ref<HTMLElement | null>(null);
-const dialog = ref<HTMLElement | null>(null);
 
 const playback = computed(() => outputRouting.serverOutputs.filter((d) => !d.is_virtual));
 const recording = computed(() => bridge.inputDevices);
@@ -21,10 +20,7 @@ watch(
   () => outputRouting.addOpen,
   (open) => {
     pendingInput.value = null;
-    if (open) {
-      void loadServerDevices();
-      void nextTick(() => dialog.value?.focus());
-    }
+    if (open) void loadServerDevices();
   }
 );
 
@@ -54,48 +50,43 @@ function close(): void {
 </script>
 
 <template>
-  <div id="add-virtual-input-modal" class="ra-modal-overlay" :class="{ 'is-open': outputRouting.addOpen && showsGraph(activeTab) }">
-    <div ref="dialog" class="ra-modal-window ra-modal-window-wide" role="dialog" aria-modal="true" aria-labelledby="ra-add-virtual-input-title" tabindex="-1">
-      <div class="ra-modal-header">
-        <div id="ra-add-virtual-input-title" class="ra-modal-title">＋ Add a New Virtual Input</div>
-        <DialogCloseButton title="Close" @click="close" />
+  <AppDialog id="add-virtual-input-modal" :open="outputRouting.addOpen && showsGraph(activeTab)" title-id="ra-add-virtual-input-title"
+    title="＋ Add a New Virtual Input" window-class="ra-modal-window-wide" close-title="Close" @close="close">
+    <div class="ra-modal-body">
+      <div class="ra-vout-notice">
+        <b>A "virtual input" is really an OUTPUT device.</b>
+        Pick the playback side of a virtual cable, the device that forwards everything it plays into a matching
+        virtual microphone (for example "CABLE Input" feeds "CABLE Output"). {{ APP_NAME }} plays its master output
+        into it, and Discord, OBS or Zoom then select the matching virtual microphone. Picking ordinary speakers or
+        headphones only plays your processed voice out loud.
       </div>
-      <div class="ra-modal-body">
-        <div class="ra-vout-notice">
-          <b>A "virtual input" is really an OUTPUT device.</b>
-          Pick the playback side of a virtual cable, the device that forwards everything it plays into a matching
-          virtual microphone (for example "CABLE Input" feeds "CABLE Output"). {{ APP_NAME }} plays its master output
-          into it, and Discord, OBS or Zoom then select the matching virtual microphone. Picking ordinary speakers or
-          headphones only plays your processed voice out loud.
-        </div>
-        <div class="ra-settings-section-title">Playback devices (can receive the stream)</div>
-        <div class="ra-vout-list">
-          <button v-for="d in playback" :key="`o-${d.index}`" type="button" class="ra-vout-item" :disabled="busy" @click="pick(d.name)">
-            <span>🔈 {{ d.name }}</span><span class="ra-vout-item-tag">Use as virtual input</span>
-          </button>
-          <div v-if="playback.length === 0" class="ra-vout-hint">{{ noPlaybackText() }}</div>
-        </div>
-        <div class="ra-settings-section-title">Recording devices (cannot receive the stream)</div>
-        <div class="ra-vout-list">
-          <button v-for="d in recording" :key="`i-${d.index}`" type="button" class="ra-vout-item is-recording" :disabled="busy" @click="warnAbout(d)">
-            <span>🎙 {{ d.name }}</span><span class="ra-vout-item-tag">Recording device</span>
-          </button>
-        </div>
-        <div v-if="pendingInput" ref="warningRef" class="ra-vout-confirm">
-          <b>"{{ pendingInput.name }}" is a recording device, so it will not work as a destination.</b>
-          A recording device only captures sound, and audio cannot be played into it. If it belongs to a virtual cable,
-          pick that cable's playback side from the list above instead. You will usually see the same cable name with
-          "Input" instead of "Output". Add it only if you know your driver exposes a matching playback endpoint
-          with this exact name.
-          <div class="ra-vout-confirm-actions">
-            <button type="button" class="ra-btn-secondary" @click="pendingInput = null">Cancel</button>
-            <button type="button" class="ra-btn-primary ra-btn-danger" :disabled="busy" @click="pick(pendingInput.name)">I know what I'm doing, add it</button>
-          </div>
-        </div>
+      <div class="ra-settings-section-title">Playback devices (can receive the stream)</div>
+      <div class="ra-vout-list">
+        <button v-for="d in playback" :key="`o-${d.index}`" type="button" class="ra-vout-item" :disabled="busy" @click="pick(d.name)">
+          <span>🔈 {{ d.name }}</span><span class="ra-vout-item-tag">Use as virtual input</span>
+        </button>
+        <div v-if="playback.length === 0" class="ra-vout-hint">{{ noPlaybackText() }}</div>
       </div>
-      <div class="ra-modal-footer">
-        <button class="ra-btn-secondary" @click="close">Close</button>
+      <div class="ra-settings-section-title">Recording devices (cannot receive the stream)</div>
+      <div class="ra-vout-list">
+        <button v-for="d in recording" :key="`i-${d.index}`" type="button" class="ra-vout-item is-recording" :disabled="busy" @click="warnAbout(d)">
+          <span>🎙 {{ d.name }}</span><span class="ra-vout-item-tag">Recording device</span>
+        </button>
+      </div>
+      <div v-if="pendingInput" ref="warningRef" class="ra-vout-confirm">
+        <b>"{{ pendingInput.name }}" is a recording device, so it will not work as a destination.</b>
+        A recording device only captures sound, and audio cannot be played into it. If it belongs to a virtual cable,
+        pick that cable's playback side from the list above instead. You will usually see the same cable name with
+        "Input" instead of "Output". Add it only if you know your driver exposes a matching playback endpoint
+        with this exact name.
+        <div class="ra-vout-confirm-actions">
+          <button type="button" class="ra-btn-secondary" @click="pendingInput = null">Cancel</button>
+          <button type="button" class="ra-btn-primary ra-btn-danger" :disabled="busy" @click="pick(pendingInput.name)">I know what I'm doing, add it</button>
+        </div>
       </div>
     </div>
-  </div>
+    <div class="ra-modal-footer">
+      <button class="ra-btn-secondary" @click="close">Close</button>
+    </div>
+  </AppDialog>
 </template>
