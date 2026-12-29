@@ -242,9 +242,17 @@ class DenoiseNode(
     def m_start_async_worker(self) -> ServiceResult[bool]:
         """Audio starts: run on the worker thread from now on, and so do the previews."""
         try:
-            self.__m_rate_change.m_prepare_start()
+            prepared = self.__m_rate_change.m_prepare_start()
+            if prepared.m_is_err():
+                DspLog.s_Warning(
+                    DenoiseConstants.MSG_RATE_REFUSED,
+                    DenoiseConstants.LOG_COMPONENT,
+                    reason=prepared.m_get_message(),
+                )
             started = self.__m_switch.m_start()
-            armed = self.__m_loader.m_arm() and self.__m_rate_change.m_finish_start()
+            armed = self.__m_loader.m_arm()
+            if armed and prepared.m_is_ok():
+                armed = self.__m_rate_change.m_finish_start()
             is_original = not self.__m_switch.m_is_preview()  # previews have none of their own
             if is_original and not self.__m_previews.m_start(self.m_sample_rate):
                 DspLog.s_Warning(

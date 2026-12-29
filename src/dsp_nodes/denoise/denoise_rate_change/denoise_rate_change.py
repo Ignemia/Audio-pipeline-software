@@ -59,21 +59,26 @@ class DenoiseRateChange:
         finally:
             pass
 
-    def m_prepare_start(self) -> bool:
-        """Before audio starts: take a refused rate over, which sets the engine aside."""
+    def m_prepare_start(self) -> ServiceResult[bool]:
+        """Before audio starts: take a refused rate over, which sets the engine aside.
+
+        A rate that is refused again stays wanted: the next start tries it once more.
+        """
         try:
             with self.__m_switch.m_get_lock():
-                if self.__m_wanted and self.__m_take_rate(self.__m_wanted).m_is_err():
-                    self.__m_wanted = 0
-                    return False
-            return True
-        except Exception:
-            return False
+                if self.__m_wanted:
+                    return self.__m_take_rate(self.__m_wanted)
+            return ServiceResult.s_Ok(True, "")
+        except Exception as exc:
+            return ServiceResult.s_Err(str(exc), StatusCode.ERROR, False)
         finally:
             pass
 
     def m_finish_start(self) -> bool:
-        """The loader is armed: let it bring the engine back once the worker has stopped."""
+        """The loader is armed: let it bring the engine back once the worker has stopped.
+
+        Only after m_prepare_start took the rate over.
+        """
         try:
             return not self.__m_wanted or self.__m_loader.m_request_switch_in(self.__m_finish)
         except Exception:

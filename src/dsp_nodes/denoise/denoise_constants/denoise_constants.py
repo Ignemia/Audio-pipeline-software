@@ -152,6 +152,7 @@ class DenoiseConstants:
     MSG_NO_DELAY_LINE: str = "The delay line of noise removal could not be sized"
     MSG_LOADER_NOT_STARTED: str = "The thread that loads noise removal did not start"
     MSG_PREVIEWS_NOT_STARTED: str = "The preview copies of noise removal did not start"
+    MSG_RATE_REFUSED: str = "Noise removal could not take over the new sample rate"
     MSG_NOT_STORED: str = "The noise removal setting could not be stored"
     MSG_OFF: str = "Noise removal is off"
     MSG_CRASHED: str = "The noise removal model keeps failing"

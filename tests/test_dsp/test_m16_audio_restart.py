@@ -7,6 +7,7 @@ from typing import Any
 import numpy as np
 import pytest
 
+from src.dsp_core import AudioNode, DspLog, ServiceResult
 from src.dsp_nodes.denoise import (
     DenoiseConstants,
     DenoiseInferenceWorker,
@@ -18,6 +19,7 @@ from src.dsp_nodes.denoise.denoise_stream_aligner import DenoiseStreamAligner
 from tests.support.denoise_harness import DenoiseHarness
 from tests.support.fake_denoise_engine import FakeDenoiseEngine
 from tests.support.fake_denoise_engine_factory import FakeDenoiseEngineFactory
+from tests.support.recording_dsp_log_sink import RecordingDspLogSink
 
 GAIN = 0.25
 TIMEOUT_S = 5.0
@@ -85,6 +87,34 @@ class TestAudioRestart:
         except Exception:
             raise
         finally:
+            node.m_stop_async_worker()
+
+    def test_a_rate_refused_at_the_start_is_logged_and_tried_again(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """The start goes on at the old rate and says so; the next start takes the new one."""
+        node = self.m_make()
+        old_rate, new_rate = DenoiseHarness.RATE, 44100
+        refusal = ServiceResult.s_Err("busy", data=False)
+        sink = RecordingDspLogSink()
+        try:
+            assert node.m_load_engine().m_is_ok()
+            with monkeypatch.context() as patch:
+                patch.setattr(DenoiseInferenceWorker, "m_stop", lambda _worker: refusal)
+                assert node.m_set_sample_rate(new_rate).m_is_err()
+            DspLog.s_InstallSink(sink)
+            with monkeypatch.context() as patch:
+                patch.setattr(AudioNode, "m_set_sample_rate", lambda _node, _rate: refusal)
+                assert node.m_start_async_worker().m_is_ok()
+            assert DenoiseConstants.MSG_RATE_REFUSED in [entry[2] for entry in sink.m_entries]
+            assert node.m_get_sample_rate() == old_rate
+            assert node.m_stop_async_worker().m_is_ok()
+            assert node.m_start_async_worker().m_is_ok()
+            assert node.m_get_sample_rate() == new_rate
+        except Exception:
+            raise
+        finally:
+            DspLog.s_InstallSink(None)
             node.m_stop_async_worker()
 
     def test_preview_works_again_after_audio_restarts(self) -> None:
