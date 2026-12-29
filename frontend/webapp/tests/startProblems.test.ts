@@ -10,7 +10,7 @@ Object.assign(window, {
   localStorage: { getItem: (key: string) => stored.get(key) ?? null, setItem: (key: string, value: string) => stored.set(key, value) },
 });
 const { default: RaAppStatusBar } = await import('../src/components/RaAppStatusBar.vue');
-const { connection } = await import('../src/workstation/connection.ts');
+const { connection, setOffline } = await import('../src/workstation/connection.ts');
 const { showSettingsNotice } = await import('../src/workstation/settingsNotice.ts');
 const { loadInitialState, noteServerGone, pollServerState } = await import('../src/workstation/statePoll.ts');
 const { ui } = await import('../src/workstation/wsState.ts');
@@ -53,6 +53,20 @@ test('a warning is told when it is new, and again after it was gone', async () =
   assert.equal(await toldByPoll(), '');
   assert.equal(await toldByPoll(NO_MIC), `${NO_MIC}.`);
   assert.equal(await toldByPoll('a', 'b', 'c', 'd', 'e'), 'a. b. c. And 2 more.');
+});
+
+test('the status bar says that the page connects, and later that the app does not answer', async () => {
+  Object.assign(connection, { isConnecting: true, isOffline: true });
+  const { page } = mountComponent(RaAppStatusBar);
+  const live = page.find('#ra-live-telemetry-text');
+  assert.equal(live.textContent, 'Connecting…');
+  noteServerGone();
+  await nextTick();
+  assert.equal(live.textContent, 'The app does not answer');
+  assert.match(live.find('span').attr('title') ?? '', /start it again/);
+  setOffline(false);
+  await nextTick();
+  assert.match(live.textContent, /^Output/);
 });
 
 test('an engine that could not start is no healthy one, for as long as that lasts', async () => {

@@ -8,6 +8,11 @@ Phase 3 baseline of 2026-12-04, which covers everything before it.
 
 # Unreleased
 
+## Plain words on the main view (2026-12-29)
+
+- The status bar says **The app does not answer** instead of **Offline**, with a hint what to do, and **Connecting…**
+  while the page starts.
+
 ## Your PC and the delay of each filter, first version (2026-12-29)
 
 - **Settings → Your PC** shows the processor, the graphics card, the memory and a rough class of your computer

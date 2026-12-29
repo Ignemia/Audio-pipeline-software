@@ -5,7 +5,7 @@ import { connection } from '../workstation/connection';
 import { healthPillView } from '../workstation/dspHealthSummary';
 import { engineHealth } from '../workstation/statePoll';
 import { delayHelp } from '../workstation/statsView';
-import { filterTimeText, outputPeakText, totalDelayText } from '../workstation/statusBarTexts';
+import { CONNECTING_TEXT, filterTimeText, NO_ANSWER_HELP, NO_ANSWER_TEXT, outputPeakText, totalDelayText } from '../workstation/statusBarTexts';
 import { liveTelemetry } from '../workstation/telemetryAge';
 import { liveValues } from '../workstation/telemetryFeed';
 import { auditionPillText, resetAuditionToMaster } from '../workstation/wsAudition';
@@ -25,7 +25,8 @@ const hasDelayList = computed(() => engineHealth.nodeDelays.length > 0);
     <div id="ra-live-telemetry-pill" class="ra-app-status__live">
       <span v-if="connection.isOffline || recording.isRecording" id="ra-live-backend-dot" class="ra-app-status__dot" :class="connection.isOffline ? 'ra-app-status__dot--offline' : 'ra-app-status__dot--recording'"></span>
       <span id="ra-live-telemetry-text" class="ra-app-status__values">
-        <template v-if="connection.isOffline">Offline</template>
+        <template v-if="connection.isConnecting">{{ CONNECTING_TEXT }}</template>
+        <span v-else-if="connection.isOffline" tabindex="0" :title="NO_ANSWER_HELP" :aria-description="NO_ANSWER_HELP">{{ NO_ANSWER_TEXT }}</span>
         <template v-else>
           <span tabindex="0" :title="outputHelp" :aria-description="outputHelp">Output <b>{{ outputPeakText(liveTelemetry ? liveValues.outputPeakDb : null) }}</b></span>
           <span tabindex="0" :title="filterHelp" :aria-description="filterHelp">Filter time <b class="is-time">{{ filterTimeText(liveTelemetry ? liveValues.dspTimeUs : null) }}</b></span>

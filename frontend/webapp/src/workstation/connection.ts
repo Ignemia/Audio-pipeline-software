@@ -4,6 +4,7 @@ import { reactive } from 'vue';
 export const connection = reactive({
   online: false, // the page is connected; it stays so while the app is away for a while
   isHydrating: false, // the page takes over what the app holds: nothing is sent back meanwhile
+  isConnecting: true, // the page just opened: the app neither answered nor failed to
   isOffline: true, // until the first answer or packet of the app, and again while it does not answer
 });
 
@@ -19,5 +20,6 @@ export function setHydrating(isHydrating: boolean): void {
 
 /** The app answers, or stopped answering. */
 export function setOffline(isOffline: boolean): void {
+  connection.isConnecting = false;
   connection.isOffline = isOffline;
 }
