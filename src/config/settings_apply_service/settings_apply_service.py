@@ -289,15 +289,17 @@ class SettingsApplyService:
             replace_res = self.__m_state_store.m_store_document(
                 document, SettingsSaving.NOW_OR_NEXT
             )
+            # The change is live, saved or not, so the outputs follow before the save is judged.
+            message = self.__m_follow_settings(replace_res.m_get_message())
             stored = replace_res.m_get_data()
             if replace_res.m_is_err() or stored is None:
-                return replace_res.m_as_error({
+                failed = ServiceResult.s_Err(message, code=replace_res.m_get_code())
+                return failed.m_as_error({
                     StateStoreJsonKeys.SETTINGS: document.m_to_dict(),
                     StateStoreJsonKeys.HYDRATION: hydration,
                     StateStoreJsonKeys.LIVE_APPLIED: True,
                     StateStoreJsonKeys.PERSISTED: False,
                 })
-            message = self.__m_follow_settings(replace_res.m_get_message())
             applied: dict[str, object] = {
                 StateStoreJsonKeys.SETTINGS: stored.m_to_dict(),
                 StateStoreJsonKeys.HYDRATION: hydration,

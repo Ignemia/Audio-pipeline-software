@@ -142,6 +142,19 @@ class TestUnsavedSettingsApi:
         finally:
             pass
 
+    def test_outputs_follow_an_import_that_is_not_saved(self) -> None:
+        """Nodes and engine are the imported ones, so master and monitor must be too."""
+        try:
+            h = self.m_harness
+            settings_file = {"global": {"master_output_device": "CABLE Input"}}
+            assert h.m_request_json("POST", "/api/settings/import", settings_file)[0] == 500
+            routing = h.m_output_routing.m_get_saved()
+            assert routing["master_output_device"] == "CABLE Input"
+        except Exception:
+            raise
+        finally:
+            pass
+
     def test_import_that_is_not_saved_says_that_it_is_live(self) -> None:
         """The page can tell "applied but not saved" from "nothing happened"."""
         try:
