@@ -80,19 +80,12 @@ class TestStateStoreFullDisk:
             ),
             pytest.param(
                 lambda store: store.m_store_document(
-                    DefaultSettingsFactory.s_CreateDefaultDocument()
+                    DefaultSettingsFactory.s_CreateDefaultDocument(), SettingsSaving.NOW_OR_NEXT
                 ),
                 lambda doc: (
                     TestStateStoreFullDisk.c_Buffer(doc) != TestStateStoreFullDisk.USER_BUFFER
                 ),
-                id="replace",
-            ),
-            pytest.param(
-                lambda store: store.m_reset_to_defaults(),
-                lambda doc: (
-                    TestStateStoreFullDisk.c_Buffer(doc) != TestStateStoreFullDisk.USER_BUFFER
-                ),
-                id="reset",
+                id="imported",
             ),
         ],
     )
@@ -127,6 +120,39 @@ class TestStateStoreFullDisk:
             assert not store.m_get_sync_status().m_is_dirty()
             loaded = LocalJsonSettingsRepository(config_dir=tmp_path).m_load().m_get_data()
             assert loaded is not None and read(loaded.m_get_document())
+        except Exception:
+            raise
+        finally:
+            pass
+
+    @pytest.mark.parametrize("action", ["replace", "reset"])
+    def test_refused_save_takes_back_what_is_not_live(self, action: str, tmp_path: Path) -> None:
+        """Nobody hears the refused document, so no later save may write it."""
+        try:
+            repo = RefusingSettingsRepository(tmp_path)
+            store = PipelineStateStoreService(repository=repo)
+            assert store.m_initialize().m_is_ok()
+            user_choice: dict[str, object] = {SettingsJsonKeys.BUFFER_SIZE: self.USER_BUFFER}
+            assert store.m_update_document(
+                lambda document: SettingsDocumentEditor.s_ChangeGlobal(document, user_choice)
+            ).m_is_ok()
+            store.m_add_warning("a former warning")
+            before, status = store.m_get_state_dict(), store.m_get_sync_status()
+
+            repo.m_is_full = True
+            if action == "reset":
+                refused = store.m_reset_to_defaults()
+            else:
+                refused = store.m_store_document(DefaultSettingsFactory.s_CreateDefaultDocument())
+            assert refused.m_is_err() and refused.m_get_message() == repo.REFUSAL
+            assert store.m_get_state_dict() == before
+            assert store.m_get_sync_status().m_to_dict() == status.m_to_dict()
+
+            repo.m_is_full = False
+            assert store.m_flush_now().m_is_ok()
+            loaded = LocalJsonSettingsRepository(config_dir=tmp_path).m_load().m_get_data()
+            assert loaded is not None
+            assert self.c_Buffer(loaded.m_get_document()) == self.USER_BUFFER
         except Exception:
             raise
         finally:

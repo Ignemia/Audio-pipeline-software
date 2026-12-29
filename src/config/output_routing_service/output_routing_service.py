@@ -16,7 +16,6 @@ from src.audio import (
     VirtualCableDetector,
     VirtualOutputSource,
 )
-from src.config.enums import SettingsSaving
 from src.config.global_settings_model import GlobalSettingsModel
 from src.config.i_settings_document_store import ISettingsDocumentStore
 from src.config.output_routing_settings import OutputRoutingSettings
@@ -306,8 +305,7 @@ class OutputRoutingService:
                     )
                 if self.__m_store is not None:
                     saved = self.__m_store.m_update_document(
-                        lambda document: SettingsDocumentEditor.s_ChangeGlobal(document, patch),
-                        SettingsSaving.NOW_OR_NEXT,
+                        lambda document: SettingsDocumentEditor.s_ChangeGlobal(document, patch)
                     )
                     if saved.m_is_err():
                         return saved.m_as_error()

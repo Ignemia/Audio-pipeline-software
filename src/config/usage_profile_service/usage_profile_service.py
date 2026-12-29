@@ -4,7 +4,7 @@ from collections.abc import Callable
 from typing import ClassVar
 
 from src.config.canvas_layout_arranger import CanvasLayoutArranger
-from src.config.enums import OverarchingPresetId, SettingsSaving, UsageProfile
+from src.config.enums import OverarchingPresetId, UsageProfile
 from src.config.i_settings_document_store import ISettingsDocumentStore
 from src.config.node_position2_d import NodePosition2D
 from src.config.node_settings_model import NodeSettingsModel
@@ -143,8 +143,7 @@ class UsageProfileService:
             saved = self.__m_store.m_update_document(
                 lambda document: SettingsDocumentEditor.s_ChangeGlobal(
                     document, {SettingsJsonKeys.USAGE_PROFILE: UsageProfile.SKIPPED.value}
-                ),
-                SettingsSaving.NOW_OR_NEXT,
+                )
             )
             if saved.m_is_err():
                 return saved.m_as_error()

@@ -149,7 +149,7 @@ Sliders, wires and cards therefore go on while a microphone is missing, and wait
 
 ### Control-Write Ordering & Failure Semantics (Apply-Then-Persist)
 
-Persisted settings are only ever written **after** the live nodes accepted the change, so the JSON document never describes a pipeline the engine refused to run. A change of the wires, a node, the audition or the global settings that is live but cannot be saved (disk full, file locked) stays live: the answer is a success with the reason in `data.warning`, the page shows it, and the store writes the change with the next save.
+Persisted settings are only ever written **after** the live nodes accepted the change, so the JSON document never describes a pipeline the engine refused to run. A change of the wires, a node, the audition or the global settings that is live but cannot be saved (disk full, file locked) stays live: the answer is a success with the reason in `data.warning`, the page shows it, and the store writes the change with the next save. A change that is not live yet when it is saved (replace, reset, output routing, "keep my settings") is taken back completely when the save fails: document, warnings and state are as before, and the answer is an error.
 
 | Route | Order of operations | Failure behaviour |
 | :--- | :--- | :--- |

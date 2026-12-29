@@ -112,6 +112,36 @@ class TestUnsavedSettingsApi:
         finally:
             pass
 
+    @pytest.mark.parametrize(
+        ("method", "path", "body"),
+        [
+            ("POST", "/api/settings/reset", {}),
+            ("PUT", "/api/settings", {"nodes": {}, "graph": {}}),
+            ("PUT", "/api/output-routing", {"master_output_device": "CABLE Input"}),
+            ("POST", "/api/profiles/apply", {"profile": "skipped"}),
+        ],
+        ids=["reset", "replace", "routing", "skipped-question"],
+    )
+    def test_refused_change_is_not_saved_with_the_next_one(
+        self, method: str, path: str, body: dict[str, object]
+    ) -> None:
+        """ "Failed" used to mean "with your next click": the defaults over the settings."""
+        try:
+            h = self.m_harness
+            h.m_repo.m_is_full = False
+            mine = {"params": {"thresh": -31.0}}
+            assert h.m_request_json("PUT", "/api/nodes/gate", mine)[0] == 200
+            before = h.m_state_store.m_get_state_dict()
+            h.m_repo.m_is_full = True
+            assert h.m_request_json(method, path, body)[0] == 500
+            assert h.m_state_store.m_get_state_dict() == before
+            live = h.m_request_json("GET", "/api/nodes/gate")[1]["data"]["params"]
+            assert live["thresh"] == -31.0
+        except Exception:
+            raise
+        finally:
+            pass
+
     def test_import_that_is_not_saved_says_that_it_is_live(self) -> None:
         """The page can tell "applied but not saved" from "nothing happened"."""
         try:

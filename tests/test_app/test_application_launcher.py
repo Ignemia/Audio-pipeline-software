@@ -155,7 +155,7 @@ class TestApplicationLauncher:
             monkeypatch.setattr(
                 PipelineStateStoreService,
                 "m_store_document",
-                lambda _store, _document: ServiceResult.s_Err("the disk is full"),
+                lambda _store, _document, _saving: ServiceResult.s_Err("the disk is full"),
             )
             assert self.m_rig.m_launcher.m_start().m_is_ok()
             assert "the disk is full" in self.m_warnings()

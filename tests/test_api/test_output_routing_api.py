@@ -201,7 +201,7 @@ class TestOutputRoutingApi:
                 monkeypatch.setattr(
                     rig.m_store,
                     "m_update_document",
-                    lambda _change, _saving: ServiceResult.s_Err(
+                    lambda _change: ServiceResult.s_Err(
                         "disk full", code=StatusCode.ERROR
                     ),
                 )

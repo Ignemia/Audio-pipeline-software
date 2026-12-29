@@ -6,6 +6,7 @@ import threading
 from collections.abc import Callable
 from typing import ClassVar
 
+from src.config.enums import SettingsSaving
 from src.config.global_settings_patch import GlobalSettingsPatch
 from src.config.pipeline_state_store_service import PipelineStateStoreService
 from src.config.removed_detector_replacer import RemovedDetectorReplacer
@@ -273,7 +274,9 @@ class SettingsApplyService:
             document, _removed_count = self.__m_hydrator.m_strip_invalid_params(document)
             document = self.__m_hydrator.m_take_live_params(document, saved_doc)
             document = self.__m_hydrator.m_take_live_wiring(document)
-            replace_res = self.__m_state_store.m_store_document(document)
+            replace_res = self.__m_state_store.m_store_document(
+                document, SettingsSaving.NOW_OR_NEXT
+            )
             stored = replace_res.m_get_data()
             if replace_res.m_is_err() or stored is None:
                 return replace_res.m_as_error({

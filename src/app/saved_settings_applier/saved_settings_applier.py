@@ -2,7 +2,12 @@
 
 from src.app.console_notice import ConsoleNotice
 from src.app.launcher_constants import LauncherConstants
-from src.config import PipelineStateStoreService, SettingsRuntimeHydrator, StateStoreJsonKeys
+from src.config import (
+    PipelineStateStoreService,
+    SettingsRuntimeHydrator,
+    SettingsSaving,
+    StateStoreJsonKeys,
+)
 from src.dsp_core import ServiceResult
 
 
@@ -47,7 +52,9 @@ class SavedSettingsApplier:
                 is_rewired = live_doc is not cleaned_doc  # the page must show what runs
                 cleaned_doc = live_doc
             if removed or is_rewired:  # a bad value left in would make every later full save fail
-                stored = self.__m_state_store.m_store_document(cleaned_doc)
+                stored = self.__m_state_store.m_store_document(
+                    cleaned_doc, SettingsSaving.NOW_OR_NEXT
+                )
                 if stored.m_is_err():
                     reason = stored.m_get_message()
                     self.__m_report(f"{LauncherConstants.MSG_SETTINGS_NOT_REPAIRED}: {reason}")

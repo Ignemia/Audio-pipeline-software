@@ -267,13 +267,13 @@ class PipelineStateStoreService(ISettingsDocumentStore):
             pass
 
     def m_store_document(
-        self, document: UserSettingsDocument
+        self, document: UserSettingsDocument, saving: SettingsSaving = SettingsSaving.NOW
     ) -> ServiceResult[UserSettingsDocument]:
-        """Make a finished document the current one and save it."""
+        """Make a finished document the current one and save it; NOW_OR_NEXT if it is live."""
         try:
             return self.m_update_document(
                 lambda _current: ServiceResult.s_Ok(document, StateStoreConstants.MSG_REPLACED),
-                SettingsSaving.NOW_OR_NEXT,
+                saving,
             )
         except Exception as exc:
             return Config_Failed(StateStoreConstants.MSG_REPLACE_FAILED, exc)
@@ -281,17 +281,22 @@ class PipelineStateStoreService(ISettingsDocumentStore):
             pass
 
     def m_reset_to_defaults(self) -> ServiceResult[UserSettingsDocument]:
-        """Restore factory defaults; the user's own and hidden equalizer presets stay."""
+        """Restore factory defaults; the user's own and hidden equalizer presets stay.
+
+        When they cannot be saved, the settings and the warnings stay as they were.
+        """
         try:
             with self.__m_changes, self.__m_lock:
                 fresh = self.__m_defaults.m_create().m_with_updates(
                     eq_presets=self.__m_document.m_get_eq_presets()
                 )
-                self.__m_warnings.clear()
-                return self.m_update_document(
-                    lambda _current: ServiceResult.s_Ok(fresh, StateStoreConstants.MSG_RESET_OK),
-                    SettingsSaving.NOW_OR_NEXT,
+                warnings, self.__m_warnings = self.__m_warnings, []
+                reset = self.m_update_document(
+                    lambda _current: ServiceResult.s_Ok(fresh, StateStoreConstants.MSG_RESET_OK)
                 )
+                if reset.m_is_err():
+                    self.__m_warnings = warnings
+                return reset
         except Exception as exc:
             return Config_Failed(StateStoreConstants.MSG_RESET_FAILED, exc)
         finally:
