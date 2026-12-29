@@ -3,7 +3,7 @@
 import math
 from typing import ClassVar
 
-from src.dsp_core import DspBaseConstants, TimeUnitConstants
+from src.dsp_core import DspBaseConstants, DspLog, TimeUnitConstants
 from src.dsp_inference import InferenceConstants, InferenceDeviceKey
 from src.dsp_nodes.denoise.denoise_model_facts import DenoiseModelFacts
 from src.dsp_nodes.denoise.enums import DenoiseEngineId, DenoisePresetId
@@ -117,6 +117,7 @@ class DenoiseConstants:
     WORKER_THREAD_NAME: str = "ra-denoise"
     LOADER_THREAD_NAME: str = "ra-denoise-load"
     LOG_COMPONENT: str = "denoise"
+    LOG_SLOT: int = DspLog.s_RegisterComponent(LOG_COMPONENT)  # real-time failure events
     MSG_RESTARTING: str = "The noise removal model stopped; starting it again"
     MSG_WORKER_FAILED: str = "The noise removal thread hit an error"
     LOADER_IDLE_S: float = 0.05

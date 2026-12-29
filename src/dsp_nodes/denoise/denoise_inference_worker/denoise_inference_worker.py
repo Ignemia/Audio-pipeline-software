@@ -6,7 +6,13 @@ from collections.abc import Callable
 import numpy as np
 
 from src.common import WorkerThread
-from src.dsp_core import DspLog, ServiceResult, StatusCode, TimeUnitConstants
+from src.dsp_core import (
+    DspEventCode,
+    DspLog,
+    ServiceResult,
+    StatusCode,
+    TimeUnitConstants,
+)
 from src.dsp_inference import InferenceConstants
 from src.dsp_math import (
     DspUnitConverter,
@@ -203,8 +209,9 @@ class DenoiseInferenceWorker:
             self.__m_to_model.m_reset()
             self.__m_to_host.m_reset()
             clear, self.__m_clear_model = self.__m_clear_model, False
-            if clear and self.__m_engine is not None:
-                self.__m_engine.m_reset()
+            if clear and self.__m_engine is not None and not self.__m_engine.m_reset():
+                # this also runs inline on the audio thread, so an event and no log call
+                DspLog.s_RtEvent(DspEventCode.MODEL_RESET_FAILED, DenoiseConstants.LOG_SLOT)
             self.__m_output.m_begin_stream()
             self.__m_hop_ok = True  # a late hop of the old stream says nothing about this one
             self.__m_done_stream = wanted

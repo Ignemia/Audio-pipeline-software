@@ -3,13 +3,16 @@
 import numpy as np
 import pytest
 
-from src.dsp_core import ServiceResult, StatusCode
+from src.dsp_core import DspEventCode, DspLog, ServiceResult, StatusCode
 from src.dsp_nodes.denoise import DenoiseConstants, DenoiseHealth, DenoiseInferenceWorker
 from src.dsp_nodes.denoise.aligned_output_ring import AlignedOutputRing
+from src.dsp_nodes.denoise.denoise_preview_copies import DenoisePreviewCopies
 from src.dsp_nodes.denoise.engine_restart_limiter import EngineRestartLimiter
 from tests.support.denoise_harness import DenoiseHarness
+from tests.support.dummy_gain_node import DummyGainNode
 from tests.support.fake_denoise_engine import FakeDenoiseEngine
 from tests.support.fake_denoise_engine_factory import FakeDenoiseEngineFactory
+from tests.support.recording_dsp_log_sink import RecordingDspLogSink
 
 
 class TestDenoiseWorkerParts:
@@ -32,6 +35,35 @@ class TestDenoiseWorkerParts:
             raise
         finally:
             pass
+
+    def test_a_model_and_a_copy_that_refuse_are_logged(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """A model that keeps its state and a preview copy that does not start leave a line."""
+        sink = RecordingDspLogSink()
+        ring = DspLog.s_GetEventRing()
+        engine = FakeDenoiseEngine()
+        worker = DenoiseInferenceWorker()
+        try:
+            DspLog.s_InstallSink(sink)
+            ring.m_drain(ring.DEFAULT_CAPACITY)
+            assert engine.m_start().m_is_ok()
+            assert worker.m_configure(DenoiseHarness.RATE, engine).m_is_ok()
+            monkeypatch.setattr(engine, "m_reset", lambda: False)
+            assert worker.m_restart_stream(clear_model=True)
+            worker.m_step_sync(DenoiseHarness.s_Tone(0.01), DenoiseHarness.HOP)
+            copy = DummyGainNode()
+            refusal = ServiceResult.s_Err("too fast", data=False)
+            monkeypatch.setattr(copy, "m_set_sample_rate", lambda _rate: refusal)
+            assert not DenoisePreviewCopies(lambda: copy).m_start(96000)
+            assert "too fast" in [entry[2] for entry in sink.m_entries]
+            codes = [event[0] for event in ring.m_drain(ring.DEFAULT_CAPACITY)]
+            assert DspEventCode.MODEL_RESET_FAILED in codes
+        except Exception:
+            raise
+        finally:
+            worker.m_stop()
+            DspLog.s_InstallSink(None)
 
     def test_slow_failing_starts_become_a_fault(self, monkeypatch: pytest.MonkeyPatch) -> None:
         """Three starts that take 40 s each never fall into one minute; a rest follows them."""

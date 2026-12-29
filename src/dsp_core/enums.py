@@ -97,3 +97,4 @@ class DspEventCode(IntEnum):
     GATE_CLOSED = 5
     SPEECH_GATE_OPENED = 6
     SPEECH_GATE_CLOSED = 7
+    MODEL_RESET_FAILED = 8

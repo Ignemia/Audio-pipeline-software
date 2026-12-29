@@ -44,6 +44,10 @@ class DspEventCatalog:
                 "input {second_value:.1f} dBFS)"
             ),
         ),
+        int(DspEventCode.MODEL_RESET_FAILED): (
+            DspLogSeverity.WARNING,
+            "the noise removal model kept its old state",
+        ),
     }
     UNKNOWN_TEMPLATE: str = "unknown DSP event {code}"
 
