@@ -54,7 +54,7 @@ Parameter changes (`cutoff`, `qFactor`, mode) only set smoother targets on both 
 | Path | Class / Content | Layer | Kind |
 | :--- | :--- | :-: | :-: |
 | `src/dsp_math/high_pass_sos_designer/` | `HighPassSosDesigner`: closed-form float64 prewarped 1st-order bilinear + RBJ biquad HPF, fixed `(2, 6)` builder implementing the dominant-stage Q law, analytical `\|H(f)\|` dB evaluator | `dsp_math` | new |
-| `src/dsp_math/parametric_crossfader/` | `ParametricCrossfader`: configurable-length equal-gain linear crossfade with a preallocated ramp (`m_configure`, `m_start`, `m_is_active`, `m_blend_into`, `m_reset`). Separate from `dsp_graph.CrossfadeMixer` (fixed 5 ms raised cosine), which nodes may not import | `dsp_math` | new |
+| `src/dsp_math/parametric_crossfader/` | `ParametricCrossfader`: configurable-length equal-gain linear crossfade with a preallocated ramp (`m_configure`, `m_start`, `m_is_active`, `m_blend_into`, `m_reset`). At the time `dsp_graph.CrossfadeMixer` did the 5 ms audition fade; it is gone since 2026-12-22, and `ParametricCrossfader` does that too | `dsp_math` | new |
 | `src/dsp_math/biquad_sos_cascade/biquad_sos_cascade.py` | `m_set_sos`: same-shape updates become `np.copyto` (no `copy()`, no new `zi`). Shape changes stay a configuration-time path. Add `m_get_section_count()`. Output is unchanged, so golden vectors stay byte-identical | `dsp_math` | edit |
 | `src/dsp_math/parameter_smoother/parameter_smoother.py` | Add `m_advance(count) -> float`: closed-form `current = target + (current − target)·α^count`, snaps within `SNAP_EPSILON`, no allocation | `dsp_math` | edit |
 | `src/dsp_math/__init__.py` | Export `HighPassSosDesigner`, `ParametricCrossfader`, `SmoothedHighPassCascade`, `HighPassSlopeCrossfader` | `dsp_math` | edit |
@@ -73,7 +73,7 @@ Parameter changes (`cutoff`, `qFactor`, mode) only set smoother targets on both 
 | `tests/architecture/layout_rules/layout_rules.py`, `tests/architecture/test_module_layout.py` | `HPF_NAMES` public-symbol snapshot + layout check | `tests` | edit |
 | `tests/test_dsp_math/test_high_pass_sos_designer.py`, `test_parametric_crossfader.py`, `test_parameter_smoother_advance.py`, `test_biquad_sos_cascade_inplace.py` | §6.1 | `tests` | new |
 | `tests/test_dsp/test_highpass.py`, `tests/test_dsp/test_highpass_transients.py` | §6.2–6.3 | `tests` | new |
-| `tests/test_api/test_m10_hpf_api.py`, `tests/golden/golden_vectors.py`, `tests/smoke/` | §6.4 | `tests` | new / append |
+| `tests/test_api/test_m10_hpf_api.py`, `tests/golden/golden_vector_suite/golden_vector_suite.py`, `tests/smoke/` | §6.4 | `tests` | new / append |
 | `frontend/webapp/src/constants/nodePresets.ts` | `hpf.close` / `hpf.far` label text only (§7 O3); values unchanged | webapp | edit |
 | `RUST_MIGRATION_GUIDE.md` | HPF port note: TPT-SVF target (§5.4) | docs | edit |
 
@@ -317,6 +317,8 @@ Same public surface as v2.0: `m_validate_parameter`, `m_set_parameter`, `m_apply
 | `close` | 85 Hz, 18 dB/oct | −1.4 / −3.9 / −7.8 dB | Default. Slightly touches the lowest male speaking F0 (Baken: male 90–155 Hz) |
 | `far` | 65 Hz, 12 dB/oct | −0.7 / −1.6 / −3.0 dB | Singing-safe (bass voices down to C2 ≈ 65 Hz) |
 | `heavy_desk` | 110 Hz, 24 dB/oct | −5.0 / −11.4 / −18.3 dB | Cuts into low male F0; document as a trade-off |
+
+Since `KD-022` each preset also sets `qFactor` 0.707, so picking a preset returns Q to its default.
 
 ### 4.3 Telemetry (`HpfTelemetryKeys`)
 
