@@ -10,15 +10,20 @@ const { audioDevices } = await import('../src/workstation/audioDevices.ts');
 const { connection } = await import('../src/workstation/connection.ts');
 const { hardwareStore } = await import('../src/workstation/hardwareStore.ts');
 const { discardSettings, enterSettings } = await import('../src/workstation/settingsSession.ts');
+const { profileStore } = await import('../src/workstation/profileList.ts');
 const { settingsDraft } = await import('../src/workstation/settingsEdit.ts');
 const { loadOutputRouting } = await import('../src/workstation/wsOutputRouting.ts');
 const { activeTab } = await import('../src/workstation/useAppTab.ts');
 const { globalState, ui, windowSize } = await import('../src/workstation/wsState.ts');
-const { OVERARCHING_PRESETS } = await import('../src/constants/overarchingPresets.ts');
 const { SETTINGS_SECTIONS } = await import('../src/constants/settingsLayout.ts');
 
 const MICS = [{ name: 'Old mic', index: 1, host_api: 'WASAPI' }, { name: 'New mic', index: 2, host_api: 'WASAPI' }];
 const OUTPUTS = [{ index: 3, name: 'Desk speakers', is_virtual: false, virtual_source: null }];
+
+const SETUPS = [
+  { id: 'far_quiet', title: 'Microphone further away, quiet room', text: 'Lifts your voice.', asks_for_earbuds: false },
+  { id: 'calls', title: 'Calls', text: 'Gentle.', asks_for_earbuds: true },
+];
 
 const button = (page: PageNode, text: string): PageNode => page.findAll('button').find((one) => one.textContent === text) as PageNode;
 
@@ -57,6 +62,7 @@ beforeEach(async () => {
   answers['GET /api/hardware'] = { isRefused: true }; // an older app
   answers['GET /api/devices'] = { data: { inputs: MICS, outputs: OUTPUTS } };
   answers['GET /api/output-routing'] = { data: samples['GET /api/output-routing'].data };
+  answers['GET /api/profiles'] = { data: { profiles: SETUPS, current: '' } };
   await loadOutputRouting();
   ({ page, unmount } = mountComponent(RaSettingsPage));
   enterSettings();
@@ -75,7 +81,7 @@ test('each choice waits in the page and is sent with OK', async () => {
   assert.match(page.find('.ra-buffer__badge').textContent, /^512 samples/);
   const sent = await pressOk(page);
   assert.deepEqual(Object.assign({}, ...sent), {
-    app_mode: 'adv', active_overarching: globalState.activeOverarching, mic: 'New mic', input_device_index: 2, buffer: 512, phones: '',
+    app_mode: 'adv', mic: 'New mic', input_device_index: 2, buffer: 512, phones: '',
     game_warning: false,
   });
   assert.deepEqual([globalState.appMode, globalState.mic, globalState.buffer], ['adv', 'New mic', '512']);
@@ -121,13 +127,49 @@ test('an output of the app plays the monitor after OK', async () => {
   assert.equal(sent.at(-1)?.phones, 'Desk speakers');
 });
 
-test('a preset for everything is described and sent with all nodes', async () => {
-  const { label, summary } = OVERARCHING_PRESETS.far_quiet;
-  await pick(page, '#ra-global-overarching-select', label);
-  assert.equal(page.find('#ra-overarching-summary').textContent, summary);
+const SETUP_LIST = '#ra-settings-profile-select';
+const SETUP_TEXT = '#ra-settings-profile-text';
+const EARBUDS = '#ra-chk-settings-earbuds';
+const APPLY = 'POST /api/profiles/apply';
+
+test('the list has every setup of the app and Custom, which is shown until one is in use', async () => {
+  assert.deepEqual(page.find(SETUP_LIST).options.map((option) => option.textContent), [...SETUPS.map(({ title }) => title), 'Custom']);
+  for (const [current, shown] of [['', 'Your own settings.'], ['skipped', 'Your own settings.'], ['calls', 'Gentle.']]) {
+    profileStore.current = current;
+    await nextTick();
+    assert.ok(page.find(SETUP_TEXT).textContent.startsWith(shown), current);
+  }
+});
+
+test('a setup is described, waits for OK and is asked for once, after the other settings', async () => {
+  await pick(page, SETUP_LIST, SETUPS[0].title);
+  assert.equal(page.find(SETUP_TEXT).textContent, SETUPS[0].text);
+  assert.equal(page.findAll(EARBUDS).length, 0, 'this one asks nothing');
+  assert.deepEqual(writes(), [], 'nothing is sent before OK');
+  answers[APPLY] = { data: { settings: { global: { usage_profile: 'far_quiet' } } } };
   await pressOk(page);
-  const [{ settings }] = sentTo('PUT /api/settings') as [{ settings: { global: Record<string, unknown> } }];
-  assert.equal(settings.global.active_overarching, 'far_quiet');
+  assert.deepEqual(writes().map(({ path }) => path), ['/api/global', '/api/profiles/apply']);
+  assert.deepEqual(sentTo(APPLY), [{ profile: 'far_quiet', earbuds: false }]);
+});
+
+test('a setup that asks about earbuds takes the answer along', async () => {
+  await pick(page, SETUP_LIST, SETUPS[1].title);
+  settingsDraft.earbuds = true;
+  assert.equal(page.findAll(EARBUDS).length, 1);
+  await pressOk(page);
+  assert.deepEqual(sentTo(APPLY), [{ profile: 'calls', earbuds: true }]);
+});
+
+test('back to the setup in use is no change, and Custom only notes the answer', async () => {
+  profileStore.current = 'calls';
+  await pick(page, SETUP_LIST, SETUPS[0].title);
+  await pick(page, SETUP_LIST, SETUPS[1].title);
+  assert.equal(settingsDraft.profile, null);
+  await pick(page, SETUP_LIST, 'Custom');
+  await pressOk(page);
+  assert.deepEqual(sentTo(APPLY), [{ profile: 'skipped' }]);
+  assert.equal(profileStore.current, 'skipped');
+  assert.equal(ui.toast.message, 'Settings saved');
 });
 
 test('Cancel sends nothing and forgets the choices', async () => {

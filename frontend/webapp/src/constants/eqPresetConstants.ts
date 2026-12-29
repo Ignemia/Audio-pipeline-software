@@ -43,5 +43,4 @@ export const PRESET_TEXT = {
   hiddenActive: 'Hidden from the list. It stays loaded.',
   hiddenCount: 'Hidden',
   showHidden: 'Show a hidden preset again',
-  chainLoadFailed: 'The equalizer kept its curve: the voice presets could not be loaded.',
 } as const;

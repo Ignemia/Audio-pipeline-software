@@ -13,8 +13,11 @@ const TELEMETRY_PATH = '/api/telemetry/stream';
 export const TELEMETRY_EVERY_MS = 250;
 
 export interface WindowSize { width: number; height: number }
-/** What is served now; it is read at every request. */
-export interface Served { size: WindowSize; shown: ShownState }
+/**
+ * What is served now; it is read at every request. `setup` answers the question of the first start, empty while it is
+ * open; `hasWeakMic` makes every microphone sound like a telephone.
+ */
+export interface Served { size: WindowSize; shown: ShownState; setup: string; hasWeakMic: boolean }
 
 interface SavedSettings { global: Record<string, unknown>; graph: Record<string, unknown>; layout: Record<string, unknown>; nodes: Record<string, { params: Record<string, unknown> }>; ui: Record<string, unknown> }
 type Sample = { data: Record<string, unknown> & { settings?: SavedSettings; graph?: Record<string, unknown> } };
@@ -28,11 +31,15 @@ const EVERY_NODE = {
   audition: { mode: 'multi', selected_node_ids: [] },
 };
 
+/** A Bluetooth headset during a call. */
+const WEAK_MIC = { rates: [16000] };
+
 /** The answer to a request, from the samples; the saved window has the size that is checked. */
-function answerTo(key: string, { size, shown }: Served): object {
+function answerTo(key: string, { size, shown, setup, hasWeakMic }: Served): object {
   const known = Object.keys(samples).find((name) => name.replace(/[{}]/g, '') === key);
   const data = structuredClone(known ? samples[known].data : {});
-  if (key === 'GET /api/profiles') data.current = (data.profiles as Array<{ id: string }>)[0].id; // the question of the first start is answered
+  if (key === 'GET /api/profiles') data.current = setup;
+  if (key === 'GET /api/devices' && hasWeakMic) for (const mic of data.inputs as object[]) Object.assign(mic, WEAK_MIC);
   if (key === 'GET /api/state') Object.assign(data, shown.isCrowded ? LONG_READINGS : {}, shown.state);
   if (shown.isCrowded && key === 'POST /api/audition') Object.assign(data, LONG_AUDITION);
   if (shown.isCrowded && data.settings?.nodes) data.settings.nodes.speech_gate.params.gateMode = 'observe';

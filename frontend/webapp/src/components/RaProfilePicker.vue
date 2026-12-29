@@ -1,19 +1,22 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue';
 import { LOW_QUALITY_MIC_HINT } from '../constants/micConstants';
+import { EARBUDS_QUESTION } from '../constants/profileText';
 import { audioDevices } from '../workstation/audioDevices';
 import { isLowQualityMic } from '../workstation/micOptions';
-import { applyProfile, skipProfiles, profileStore } from '../workstation/profilesStore';
+import { findProfile, profileStore } from '../workstation/profileList';
+import { applyProfile, skipProfiles } from '../workstation/profilesStore';
 import { engineHealth } from '../workstation/statePoll';
 import { NO_STREAM_HINT, OBS_DELAY_HINT } from '../workstation/statsView';
 import { voiceDelayText } from '../workstation/statusBarTexts';
 import { outputRouting } from '../workstation/wsOutputRouting';
+import { isTightDialog } from '../workstation/windowLayout';
 import { globalState } from '../workstation/wsState';
 import RaAppDialog from './RaAppDialog.vue';
 
 const chosen = ref('');
 const earbuds = ref(false);
-const profile = computed(() => profileStore.profiles.find((item) => item.id === chosen.value) ?? null);
+const profile = computed(() => findProfile(chosen.value) ?? null);
 const isDone = computed(() => Boolean(profile.value) && profileStore.current === chosen.value);
 const micHint = computed(() => isLowQualityMic(audioDevices.inputDevices.find((dev) => dev.name === globalState.mic)));
 
@@ -23,10 +26,15 @@ watch(() => profileStore.open, (open) => {
 </script>
 
 <template>
-  <RaAppDialog id="ra-profile-modal" :open="profileStore.open" title-id="ra-profile-title" title="What do you mostly do?"
-    close-title="Keep my settings" @close="skipProfiles()">
+  <RaAppDialog id="ra-profile-modal" class="ra-modal--profile" :class="{ 'is-compact': isTightDialog }" :open="profileStore.open" title-id="ra-profile-title" title="What do you mostly do?"
+    window-class="ra-modal__window--wide" close-title="Keep my settings" @close="skipProfiles()">
     <div class="ra-modal__body ra-modal__body--profile">
-      <div class="ra-hint">Your answer sets up the whole chain. It replaces the nodes and their settings; your sound devices and noise removal model stay. You can change everything later.</div>
+      <!-- One text at a time, so that every card stays in sight in a small window. -->
+      <div v-if="isDone && engineHealth.voiceDelayMs > 0" id="ra-profile-delay" class="ra-hint">
+        Your voice now comes {{ voiceDelayText(engineHealth.voiceDelayMs) }} later. {{ OBS_DELAY_HINT }}
+        <template v-if="outputRouting.master?.state !== 'streaming'">{{ NO_STREAM_HINT }}</template>
+      </div>
+      <div v-else class="ra-hint">Your answer sets up the whole chain. It replaces the nodes and their settings; your sound devices and noise removal model stay. You can change everything later.</div>
       <div class="ra-mode-cards">
         <div
           v-for="item in profileStore.profiles"
@@ -49,16 +57,12 @@ watch(() => profileStore.open, (open) => {
         </div>
       </div>
       <div v-if="micHint" id="ra-profile-mic-hint" class="ra-warning"><span>{{ LOW_QUALITY_MIC_HINT }}</span></div>
-      <div v-if="isDone && engineHealth.voiceDelayMs > 0" id="ra-profile-delay" class="ra-hint">
-        Your voice now comes {{ voiceDelayText(engineHealth.voiceDelayMs) }} later. {{ OBS_DELAY_HINT }}
-        <template v-if="outputRouting.master?.state !== 'streaming'">{{ NO_STREAM_HINT }}</template>
-      </div>
     </div>
     <div class="ra-modal__footer">
       <!-- Below the cards it would be cut off in a small window; the footer never scrolls. -->
       <label v-if="profile?.asks_for_earbuds" class="ra-field__label ra-check-row ra-modal__question">
         <input id="ra-chk-profile-earbuds" v-model="earbuds" type="checkbox">
-        <span>I use earbuds or headphones, so no echo has to be removed</span>
+        <span>{{ EARBUDS_QUESTION }}</span>
       </label>
       <button id="ra-btn-profile-keep" class="ra-btn ra-btn--secondary" @click="skipProfiles()">{{ isDone ? 'Close' : 'Keep my settings' }}</button>
       <button id="ra-btn-profile-apply" class="ra-btn ra-btn--primary" :disabled="!profile || profileStore.busy" @click="applyProfile(chosen, earbuds)">Set up my microphone</button>

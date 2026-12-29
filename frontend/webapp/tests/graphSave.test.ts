@@ -1,35 +1,47 @@
-// The graph follows the server: what it refuses does not stay on screen, what it takes leaves the preset.
+// The graph follows the server: what it refuses does not stay on screen, what it takes leaves the setup in use to the app.
 import assert from 'node:assert/strict';
 import { beforeEach, test } from 'node:test';
-import { answers, resetPage, settle, writes } from './appHarness.ts';
+import { answers, requests, resetPage, settle, writes } from './appHarness.ts';
 
 const { connection } = await import('../src/workstation/connection.ts');
-const { activeNodes, globalState, graphEdges, nodeStates } = await import('../src/workstation/wsState.ts');
+const { profileStore } = await import('../src/workstation/profileList.ts');
+const { activeNodes, graphEdges, nodeStates } = await import('../src/workstation/wsState.ts');
 const { addNode, disconnectNode, removeNode, resetDefaultWiring, setNodeBypassed } = await import('../src/workstation/wsGraph.ts');
 
 beforeEach(async () => {
   await settle();
   connection.online = true;
-  globalState.activeOverarching = 'close_balanced';
+  profileStore.current = 'meetings';
   nodeStates.gate.bypassed = false;
   resetPage();
 });
 
-test('a node switched off leaves the application preset', async () => {
+test('after a node is switched off the app says whether its setup is still in use', async () => {
+  answers['GET /api/profiles'] = { data: { profiles: [], current: 'skipped' } };
   await setNodeBypassed('gate', true);
   await settle();
   assert.equal(nodeStates.gate.bypassed, true);
-  assert.equal(globalState.activeOverarching, 'custom');
-  const preset = writes().find((request) => request.path === '/api/global');
-  assert.equal(preset?.body?.active_overarching, 'custom');
+  assert.equal(profileStore.current, 'skipped');
+  assert.deepEqual(writes().map((request) => request.path), ['/api/nodes/gate']);
 });
 
-test('a refused switch changes neither the node nor the preset', async () => {
+test('without a setup in use nothing is asked after a change', async () => {
+  for (const answer of ['', 'skipped']) {
+    profileStore.current = answer;
+    resetPage();
+    await setNodeBypassed('gate', !nodeStates.gate.bypassed);
+    await settle();
+    assert.deepEqual(requests.map((request) => request.path), ['/api/nodes/gate']);
+  }
+});
+
+test('a refused switch changes neither the node nor the setup', async () => {
+  answers['GET /api/profiles'] = { data: { profiles: [], current: 'skipped' } };
   answers['PUT /api/nodes/gate'] = { isRefused: true };
   await setNodeBypassed('gate', true);
   await settle();
   assert.equal(nodeStates.gate.bypassed, false);
-  assert.equal(globalState.activeOverarching, 'close_balanced');
+  assert.equal(profileStore.current, 'meetings');
   assert.deepEqual(writes().map((request) => request.path), ['/api/nodes/gate']);
 });
 

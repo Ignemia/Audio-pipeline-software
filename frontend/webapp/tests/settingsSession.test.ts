@@ -8,10 +8,10 @@ const { connection } = await import('../src/workstation/connection.ts');
 const { globalState, popup } = await import('../src/workstation/wsState.ts');
 const { syncGlobalSettings } = await import('../src/workstation/settingsSave.ts');
 const { engineHealth, loadInitialState, pollServerState } = await import('../src/workstation/statePoll.ts');
-const { askForUsage } = await import('../src/workstation/profilesStore.ts');
-const { discardSettings, enterSettings, saveSettings } = await import('../src/workstation/settingsSession.ts');
+const { saveSettings } = await import('../src/workstation/settingsApply.ts');
+const { discardSettings, enterSettings } = await import('../src/workstation/settingsSession.ts');
 const { voiceDelayText } = await import('../src/workstation/statusBarTexts.ts');
-const { onSelectGlobalMic, onSelectGlobalOverarching, setGameWarning, settingsDraft } = await import('../src/workstation/settingsEdit.ts');
+const { onSelectGlobalMic, onSelectProfile, setGameWarning, settingsDraft } = await import('../src/workstation/settingsEdit.ts');
 const { loadOutputRouting } = await import('../src/workstation/wsOutputRouting.ts');
 const { applyProfile } = await import('../src/workstation/profilesStore.ts');
 const { importSettingsFile } = await import('../src/workstation/wsSettingsTransfer.ts');
@@ -125,22 +125,12 @@ test('OK after a profile was applied saves the profile values', async () => {
   assert.equal(sent.mic, 'New mic');
 });
 
-test('asking what the app is used for keeps the unsaved changes', async () => {
-  enterSettings();
-  onSelectGlobalMic('New mic');
-  askForUsage();
-  await settle();
-  enterSettings();
-  const [sent] = await okBodies();
-  assert.equal(sent.mic, 'New mic');
-});
-
 test('Cancel sends and changes nothing', async () => {
   enterSettings();
   const before = { ...globalState };
   setGameWarning(false);
   onSelectGlobalMic('New mic');
-  onSelectGlobalOverarching('far_quiet');
+  onSelectProfile('far_quiet');
   requests.length = 0;
   discardSettings();
   await settle();

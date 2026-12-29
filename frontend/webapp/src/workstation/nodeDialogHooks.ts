@@ -12,7 +12,7 @@ interface NodeDialogHooks {
   /** The dialog took the node's values: when it opened, and again after the app restarted. */
   onFilled?: () => void;
   /** OK: the global settings to save with the node. */
-  onSaved?: (nodeState: NodeBaseState) => GlobalSyncPayload;
+  onSaved?: (nodeState: NodeBaseState) => GlobalSyncPayload | undefined;
   /** Cancel: put back what the dialog changed outside the node. */
   onCancelled?: (before: NodeBaseState, nodeState: NodeBaseState) => void;
   /** The dialog closes or its values were replaced: nothing is put back any more. */

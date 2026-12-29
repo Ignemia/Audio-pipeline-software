@@ -52,7 +52,6 @@ class TestWebappDefaults:
             saved: Any = document.m_get_global_settings().m_to_dict()
             assert page["global"] == {
                 "appMode": saved["app_mode"],
-                "activeOverarching": saved["active_overarching"],
                 "gameWarning": saved["game_warning"],
                 "mic": saved["input_device_name"],
                 "micSystem": saved["input_device_host_api"],

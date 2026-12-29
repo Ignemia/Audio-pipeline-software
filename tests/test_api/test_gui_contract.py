@@ -12,7 +12,6 @@ from src.audio import DeviceDiscoveryService, LoopbackReferenceService
 from src.config import (
     EqPresetLibraryConstants,
     SettingsExportConstants,
-    SettingsSchemaConstants,
 )
 from src.config.import_report_paths import ImportReportPaths
 from src.dsp_nodes.eq import EqPresetCatalog
@@ -156,21 +155,6 @@ class TestGuiBackendContract:
         """Ensure contract scanner discovers at least 15 distinct API endpoints."""
         try:
             assert len(self.c_GuiPaths()) >= 15
-        except Exception:
-            raise
-        finally:
-            pass
-
-    def test_gui_settings_schema_stamp_tracks_server_version(self) -> None:
-        """Ensure frontend settings schema fallback constant matches server schema version."""
-        try:
-            source = (
-                GuiContractConstants.WEBAPP_SRC_DIR / GuiContractConstants.DEFAULTS_TS_REL
-            ).read_text(encoding="utf-8")
-            fallback = re.search(GuiContractConstants.SCHEMA_FALLBACK_PATTERN, source)
-            assert fallback is not None
-            assert int(fallback.group(1)) == SettingsSchemaConstants.CURRENT_SCHEMA_VERSION
-            assert re.search(GuiContractConstants.SCHEMA_LITERAL_PATTERN, source) is None
         except Exception:
             raise
         finally:

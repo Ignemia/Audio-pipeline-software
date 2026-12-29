@@ -1,10 +1,11 @@
 // Filling the page with the settings the app has saved.
 import type { AudioDeviceItem, AuditionState, EnvironmentState, GraphEdge, NodeId } from '../types/pipeline';
-import { takeEnvironment, takeSchemaVersion } from './appFacts';
+import { takeEnvironment } from './appFacts';
 import { audioDevices } from './audioDevices';
 import { setHydrating } from './connection';
 import { noteWiringReplaced } from './graphSave';
 import { pickDefaultInputDevice } from './micOptions';
+import { profileStore } from './profileList';
 import { forgetOpenChanges } from './savedChange';
 import type { SavedEdge, SavedGlobals, SavedNode, SettingsDocument } from './settingsDocument';
 import { showWindowSize } from './windowLayout';
@@ -56,7 +57,7 @@ function takeGlobals(saved: SavedGlobals): void {
     globalState.appMode = saved.appMode;
     if (popup.nodeType === null) popup.configMode = saved.appMode; // an open dialog stays on its tab
   }
-  if (saved.activeOverarching) globalState.activeOverarching = saved.activeOverarching;
+  if (saved.usageProfile !== null) profileStore.current = saved.usageProfile;
   if (saved.gameWarning !== null) globalState.gameWarning = saved.gameWarning;
   if (saved.bufferSize !== null) adoptBufferSize(saved.bufferSize);
   if (saved.monitorName !== null) globalState.phones = saved.monitorName; // empty: the default output
@@ -114,7 +115,6 @@ export interface HydrationExtras {
  */
 export function applyHydratedSettings(settings: SettingsDocument | null, extras: HydrationExtras = {}): boolean {
   if (!settings) return false;
-  if (settings.schemaVersion !== null) takeSchemaVersion(settings.schemaVersion);
   setHydrating(true);
   forgetOpenChanges();
   try {

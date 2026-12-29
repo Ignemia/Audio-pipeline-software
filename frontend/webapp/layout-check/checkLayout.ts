@@ -27,7 +27,11 @@ const STATUS_BAR = '.ra-app-status';
 /** The pages by their address. */
 const PAGES = { graph: '#ra-page-graph', stats: '#ra-page-stats', compare: '#ra-review-root', settings: '#ra-page-settings' };
 type PageName = keyof typeof PAGES;
-const PRESETS = '#ra-global-overarching-select';
+const SETUPS = '#ra-settings-profile-select';
+/** The question of the first start; the setup with a question of its own needs the most room. */
+const FIRST_QUESTION = '#ra-profile-modal';
+const SETUP_WITH_QUESTION = 'calls_and_care';
+const APPLY_SETUP = '#ra-btn-profile-apply';
 /** The level of detail that is not the saved one. */
 const OTHER_LEVEL = '#ra-settings-mode-toggle [aria-pressed=false]';
 /** A list of ten nodes: longer than the window by design. */
@@ -90,7 +94,8 @@ class LayoutCheck {
       await this.open(page);
       await this.lookAtTabs(page, PAGES[page], PAGES[page]);
     }
-    await this.lookAtPresets();
+    await this.lookAtSetups();
+    await this.lookAtFirstQuestion();
     await this.open('graph');
     await this.look('graph', PAGES.graph);
     for (const bar of ['.ra-title-bar', STATUS_BAR]) await this.look(bar.slice(1), bar);
@@ -135,16 +140,30 @@ class LayoutCheck {
     return true;
   }
 
-  /** Every preset has a text of its own on the settings page, which is open; a new level of detail adds its notice. */
-  private async lookAtPresets(): Promise<boolean> {
+  /** Every setup has a text of its own on the settings page, which is open; a new level of detail adds its notice. */
+  private async lookAtSetups(): Promise<boolean> {
     await this.step(`await press(tabs('${PAGES.settings}')[0] ?? document.body)`);
     await this.step(`await press(document.querySelector('${OTHER_LEVEL}'))`);
-    const presets = await this.step<string[]>(`return [...document.querySelector('${PRESETS}').options].map(({ value }) => value)`);
-    for (const preset of presets) {
-      await this.step(`const list = document.querySelector('${PRESETS}'); list.value = '${preset}';
+    const setups = await this.step<string[]>(`return [...document.querySelector('${SETUPS}').options].map(({ value }) => value)`);
+    for (const setup of setups) {
+      await this.step(`const list = document.querySelector('${SETUPS}'); list.value = '${setup}';
         list.dispatchEvent(new Event('change', { bubbles: true })); await tick();`);
-      await this.look(`settings with ${preset}`, PAGES.settings);
+      await this.look(`settings with ${setup}`, PAGES.settings);
     }
+    return true;
+  }
+
+  /** The question of the first start shows every setup at once, whatever else it has to say. */
+  private async lookAtFirstQuestion(): Promise<boolean> {
+    Object.assign(this.served, { setup: '', hasWeakMic: true });
+    await this.open('graph');
+    await this.look('first question', FIRST_QUESTION);
+    await this.step(`await press(document.querySelector('#ra-card-profile-${SETUP_WITH_QUESTION}'))`);
+    await this.look('first question with a setup', FIRST_QUESTION);
+    this.served.setup = SETUP_WITH_QUESTION;
+    await this.step(`await press(document.querySelector('${APPLY_SETUP}'))`);
+    await this.look('first question answered', FIRST_QUESTION);
+    this.served.hasWeakMic = false;
     return true;
   }
 
@@ -199,7 +218,7 @@ async function main(pictures: string | undefined): Promise<number> {
   }
   if (pictures) mkdirSync(pictures, { recursive: true });
   const start = Date.now();
-  const served: Served = { size: { width: 0, height: 0 }, shown: USUAL_STATE };
+  const served: Served = { size: { width: 0, height: 0 }, shown: USUAL_STATE, setup: SETUP_WITH_QUESTION, hasWeakMic: false };
   const { server, address } = await servePage(served);
   let browser: HiddenBrowser | null = null;
   try {

@@ -9,6 +9,7 @@ const { appFacts, isNodeLocked } = await import('../src/workstation/appFacts.ts'
 const { audioDevices } = await import('../src/workstation/audioDevices.ts');
 const { connection } = await import('../src/workstation/connection.ts');
 const { listening } = await import('../src/workstation/wsAudition.ts');
+const { profileStore } = await import('../src/workstation/profileList.ts');
 const { liveMonitor } = await import('../src/workstation/wsTransport.ts');
 const state = await import('../src/workstation/wsState.ts');
 const { activeNodes, globalState, graphEdges, nodePositions, nodeStates, ui, windowSize } = state;
@@ -49,9 +50,10 @@ test('a complete document fills every part of the page, and nothing is sent back
   answers[STATE] = { data: samples[STATE].data };
   assert.equal(await loadInitialState(), true);
   assert.deepEqual(plain(globalState), {
-    appMode: 'adv', activeOverarching: 'far_quiet', gameWarning: false,
+    appMode: 'adv', gameWarning: false,
     mic: 'Legacy Headset Mic', micSystem: 'Windows WASAPI', phones: 'Desk speakers', buffer: '256',
   });
+  assert.equal(profileStore.current, 'meetings');
   assert.equal(nodeStates.input.dev, 'Legacy Headset Mic');
   assert.ok(playerCalls.includes('buffer 256'), 'the monitor player knows the block size');
   const { params } = saved().nodes.gate;
@@ -68,21 +70,20 @@ test('a complete document fills every part of the page, and nothing is sent back
   assert.deepEqual(plain(windowSize), { width: 1000, height: 700 });
   assert.deepEqual(plain(listening.activeAudition), { mode: 'solo', selected_node_ids: ['hpf'] });
   assert.equal(ui.storagePath, 'C:/Users/me/settings.json');
-  assert.deepEqual([liveMonitor.monitorEnabled, recording.isRecording, appFacts.settingsSchemaVersion], [true, false, saved().schema_version]);
+  assert.deepEqual([liveMonitor.monitorEnabled, recording.isRecording], [true, false]);
   await settle();
   assert.deepEqual(writes(), []);
 });
 
 test('missing and broken values leave what the page has', async () => {
   const document = saved();
-  document.schema_version = 'nine';
-  document.global = { app_mode: 'expert', active_overarching: 'moon', game_warning: 'no', buffer_size: 0, monitor_device_name: '' };
+  document.global = { app_mode: 'expert', usage_profile: 7, game_warning: 'no', buffer_size: 0, monitor_device_name: '' };
   document.nodes = { gate: 'broken', hpf: { params: { cutoff: 120 } }, comp: { mode: 'sideways', params: null } };
   document.graph = { active_nodes: [], edges: 'none', audition: { mode: 'solo' } };
   document.layout = { node_positions: { 'node-gate': { x: 5 }, 'node-hpf': null, 'node-moon': { x: 1, y: 1 } } };
   document.ui = { window_width: 900 };
   audioDevices.inputDevices = audioDevices.inputDevices.map((device) => ({ ...device, host_api: 'ALSA' }));
-  appFacts.settingsSchemaVersion = 9;
+  profileStore.current = 'far_quiet';
   const [gate, comp] = [plain(nodeStates.gate), plain(nodeStates.comp)];
   const wires = ends();
   const chain = [...activeNodes];
@@ -96,7 +97,7 @@ test('missing and broken values leave what the page has', async () => {
   assert.deepEqual([ends(), [...activeNodes]], [wires, chain]);
   assert.deepEqual(plain(nodePositions), defaults.createDefaultNodePositions());
   assert.deepEqual(plain(windowSize), { width: 1200, height: 800 });
-  assert.deepEqual([appFacts.settingsSchemaVersion, connection.isHydrating], [9, false]);
+  assert.deepEqual([profileStore.current, connection.isHydrating], ['far_quiet', false]);
 });
 
 test('no document at all changes nothing', () => {

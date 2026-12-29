@@ -10,7 +10,8 @@ const { readWiring } = await import('../src/workstation/pageValues.ts');
 const { createRequestLine } = await import('../src/workstation/requestLine.ts');
 const { importSettingsFile } = await import('../src/workstation/wsSettingsTransfer.ts');
 const { selectGlobalMode } = await import('../src/workstation/settingsEdit.ts');
-const { enterSettings, saveSettings } = await import('../src/workstation/settingsSession.ts');
+const { saveSettings } = await import('../src/workstation/settingsApply.ts');
+const { enterSettings } = await import('../src/workstation/settingsSession.ts');
 const { setNodeBypassed } = await import('../src/workstation/wsGraph.ts');
 const { globalState, graphEdges, nodeStates } = await import('../src/workstation/wsState.ts');
 
@@ -19,10 +20,9 @@ test('a node keeps a change that was taken, or that no app could take, and drops
     resetPage();
     connection.online = isOnline;
     answers['PUT /api/nodes/gate'] = { isRefused };
-    Object.assign(globalState, { activeOverarching: 'close_balanced' });
     nodeStates.gate.bypassed = false;
     await setNodeBypassed('gate', true);
-    assert.deepEqual([nodeStates.gate.bypassed, globalState.activeOverarching], isKept ? [true, 'custom'] : [false, 'close_balanced']);
+    assert.equal(nodeStates.gate.bypassed, isKept);
   }
 });
 
@@ -131,7 +131,6 @@ async function changeDuringImport(change: () => unknown): Promise<void> {
 test('a filter switched off during an import is shown off, with the values it was sent with', async () => {
   await changeDuringImport(() => setNodeBypassed('gate', true));
   assert.deepEqual([nodeStates.gate.bypassed, nodeStates.gate.thresh], [true, -40]);
-  assert.equal(globalState.activeOverarching, 'custom');
 });
 
 test('a detail level saved during an import leaves the imported values of the filters', async () => {

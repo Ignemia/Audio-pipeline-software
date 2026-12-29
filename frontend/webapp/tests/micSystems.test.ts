@@ -8,7 +8,8 @@ const { connection } = await import('../src/workstation/connection.ts');
 const { globalState } = await import('../src/workstation/wsState.ts');
 const { micDeviceIndex } = await import('../src/workstation/micDevices.ts');
 const { micListValue, micOptionsFor } = await import('../src/workstation/micOptions.ts');
-const { discardSettings, enterSettings, saveSettings } = await import('../src/workstation/settingsSession.ts');
+const { saveSettings } = await import('../src/workstation/settingsApply.ts');
+const { discardSettings, enterSettings } = await import('../src/workstation/settingsSession.ts');
 const { onSelectGlobalMic } = await import('../src/workstation/settingsEdit.ts');
 
 const DEVICES = [

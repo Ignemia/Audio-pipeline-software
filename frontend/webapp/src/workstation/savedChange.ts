@@ -110,15 +110,6 @@ export async function saveChange(
   return keepWhenSaved(values, before, save, takenAnew);
 }
 
-/**
- * Note what the page shows while everything is sent at once. The result tells, when the app took it, the
- * values of changes that still wait: a refused one of them goes back to what was sent here.
- */
-export function noteWholePage(): () => Partial<PageValues> {
-  const sent = readPage([...openValues.keys()]);
-  return () => Object.fromEntries(Object.entries(sent).filter(([name]) => openValues.has(name as PageKey)));
-}
-
 /** The app replaced the page's settings: a refused older change may not bring back what was before. */
 export function forgetOpenChanges(): void {
   openValues.clear();

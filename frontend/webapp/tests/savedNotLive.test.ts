@@ -5,11 +5,13 @@ import { beforeEach, test } from 'node:test';
 import { answers, resetPage, settle } from './appHarness.ts';
 
 const { connection } = await import('../src/workstation/connection.ts');
-const { globalState, nodeStates, ui } = await import('../src/workstation/wsState.ts');
+const { nodeStates, ui } = await import('../src/workstation/wsState.ts');
+const { profileStore } = await import('../src/workstation/profileList.ts');
 const { applyProfile } = await import('../src/workstation/profilesStore.ts');
 const { resetAllSettings } = await import('../src/workstation/settingsReset.ts');
-const { onSelectGlobalOverarching } = await import('../src/workstation/settingsEdit.ts');
-const { enterSettings, saveSettings } = await import('../src/workstation/settingsSession.ts');
+const { onSelectProfile } = await import('../src/workstation/settingsEdit.ts');
+const { saveSettings } = await import('../src/workstation/settingsApply.ts');
+const { enterSettings } = await import('../src/workstation/settingsSession.ts');
 const { importSettingsFile } = await import('../src/workstation/wsSettingsTransfer.ts');
 
 const FACTORY = { nodes: { gate: { params: { thresh: -48 }, mode: 'basic' } } };
@@ -37,14 +39,15 @@ test('a reset that saved nothing keeps the values of the page', async () => {
   assert.equal(ui.toast.message, 'The settings were not reset. The disk is full.');
 });
 
-test('a preset that is saved but not heard is not called unsaved, and stays on the page', async () => {
-  answers['PUT /api/settings'] = { isRefused: true, message: 'The sound is busy.', data: { settings: {}, hydration: null } };
+test('a setup that is saved but not heard is not called unsaved, and stays on the page', async () => {
+  const settings = { ...FACTORY, global: { usage_profile: 'far_quiet' } };
+  answers['POST /api/profiles/apply'] = { isRefused: true, message: 'The sound is busy.', data: { settings, hydration: null } };
   enterSettings();
-  onSelectGlobalOverarching('far_quiet');
+  onSelectProfile('far_quiet');
   saveSettings();
   await settle();
   assert.equal(nodeStates.gate.thresh, -48);
-  assert.equal(globalState.activeOverarching, 'far_quiet');
+  assert.equal(profileStore.current, 'far_quiet');
   assert.equal(ui.toast.message, `${NOT_LIVE} The sound is busy.`);
 });
 
@@ -53,11 +56,6 @@ const SAVES: Record<string, () => Promise<unknown>> = {
   'POST /api/settings/reset': () => resetAllSettings(),
   'POST /api/profiles/apply': () => applyProfile('streaming', false),
   'POST /api/settings/import': () => importSettingsFile({ size: 2, text: async () => '{}' } as unknown as File),
-  'PUT /api/settings': async () => {
-    enterSettings();
-    onSelectGlobalOverarching('far_quiet');
-    saveSettings();
-  },
 };
 
 for (const [address, save] of Object.entries(SAVES)) {

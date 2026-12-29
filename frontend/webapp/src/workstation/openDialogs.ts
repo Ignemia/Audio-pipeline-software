@@ -1,5 +1,5 @@
 // Whether something lies over the page and takes the keys.
-import { profileStore } from './profilesStore';
+import { profileStore } from './profileList';
 import { ui } from './wsState';
 
 /** True while the profiles dialog, the import report, the list of delays or a help popover is open. */

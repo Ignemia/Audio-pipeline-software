@@ -1,4 +1,4 @@
-// The headphones button of the cards, and the model that no preset may change.
+// The headphones button of the cards, and the model that no preset of a node may change.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { nextTick } from 'vue';
@@ -10,7 +10,6 @@ const { listening, toggleGeneralMonitorNode } = await import('../src/workstation
 const { activeNodes, graphEdges, popup } = await import('../src/workstation/wsState.ts');
 const { ALL_CANVAS_NODES } = await import('../src/constants/pipelineDefaults.ts');
 const { NODE_PRESETS } = await import('../src/constants/nodePresets.ts');
-const { OVERARCHING_PRESETS } = await import('../src/constants/overarchingPresets.ts');
 
 test('the headphones button of every canvas node adds that node to what is heard', () => {
   assert.deepEqual(
@@ -45,10 +44,7 @@ test('a press on the headphones button of a card is answered and shown, and open
 });
 
 // Another denoise model restarts the app, so no preset picks one.
-test('no preset of a node or of the pipeline changes the denoise model', () => {
+test('no preset of a node changes the denoise model', () => {
   assert.ok(NODE_PRESETS.denoise);
   for (const preset of Object.values(NODE_PRESETS.denoise)) assert.ok(!('model' in preset.values), preset.label);
-  for (const preset of Object.values(OVERARCHING_PRESETS)) {
-    assert.ok(!('model' in (preset.values?.denoise ?? {})), preset.label);
-  }
 });

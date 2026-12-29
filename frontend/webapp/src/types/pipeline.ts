@@ -1,4 +1,3 @@
-import type { OverarchingPresetId } from '../constants/overarchingPresets';
 
 /** Level of detail of the settings. */
 export type ConfigMode = 'basic' | 'adv';
@@ -39,7 +38,6 @@ export type NodeStateMap = Record<NodeId, NodeBaseState>;
 /** Settings that belong to no node. */
 export interface GlobalState {
   appMode: ConfigMode;
-  activeOverarching: OverarchingPresetId;
   gameWarning: boolean;
   mic: string;
   /** The sound system of the microphone; empty while it is not known. */

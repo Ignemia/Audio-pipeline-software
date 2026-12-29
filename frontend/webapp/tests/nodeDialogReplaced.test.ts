@@ -9,8 +9,9 @@ const { connection } = await import('../src/workstation/connection.ts');
 const { globalState, nodeStates, popup, ui } = await import('../src/workstation/wsState.ts');
 const { listening, syncAuditionStateFromServer } = await import('../src/workstation/wsAudition.ts');
 const { loadInitialState, pollServerState } = await import('../src/workstation/statePoll.ts');
-const { discardSettings, enterSettings, saveSettings } = await import('../src/workstation/settingsSession.ts');
-const { onSelectGlobalMic, onSelectGlobalOverarching, selectGlobalMode } = await import('../src/workstation/settingsEdit.ts');
+const { saveSettings } = await import('../src/workstation/settingsApply.ts');
+const { discardSettings, enterSettings } = await import('../src/workstation/settingsSession.ts');
+const { onSelectGlobalMic, onSelectProfile, selectGlobalMode } = await import('../src/workstation/settingsEdit.ts');
 const { applyNodePopup, cancelNodePopup, onPopupBodyMutated, openNodePopup, setNodeConfigMode } = await import('../src/workstation/wsPopup.ts');
 const { resetAllSettings } = await import('../src/workstation/settingsReset.ts');
 const { syncNodeParams } = await import('../src/workstation/nodeParamQueue.ts');
@@ -40,9 +41,11 @@ const REPLACEMENTS: Record<string, () => unknown> = {
     answers['POST /api/profiles/apply'] = { data: { settings: REPLACED } };
     return applyProfile('streaming', false);
   },
-  'an application preset': () => {
-    onSelectGlobalOverarching('far_quiet');
+  'a setup chosen in Settings': () => {
+    answers['POST /api/profiles/apply'] = { data: { settings: REPLACED } };
+    onSelectProfile('far_quiet');
     saveSettings();
+    return settle();
   },
 };
 

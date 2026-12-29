@@ -213,18 +213,6 @@ class TestHighPassReview:
         finally:
             pass
 
-    def test_t_rev_10_whole_pipeline_presets_set_the_neutral_q(self) -> None:
-        """T-REV-10: each whole-pipeline preset sets the high-pass Q next to its cutoff."""
-        try:
-            text = self.c_ResolvedSource(M10ReviewConstants.OVERARCHING_TS)
-            lines = re.findall(M10ReviewConstants.TS_OVERARCHING_HPF_PATTERN, text)
-            assert len(lines) == M10ReviewConstants.OVERARCHING_COUNT
-            assert all(M10ReviewConstants.TS_OVERARCHING_Q in line for line in lines), lines
-        except Exception:
-            raise
-        finally:
-            pass
-
     @pytest.mark.parametrize("method", ["m_set_order_now", "m_snap_targets"])
     def test_t_rev_11_a_dsp_failure_is_reported(
         self, method: str, monkeypatch: pytest.MonkeyPatch

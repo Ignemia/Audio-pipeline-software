@@ -6,8 +6,9 @@ import { answers, holdNext, REFUSAL, resetPage, sentTo, settle } from './appHarn
 const { audioDevices } = await import('../src/workstation/audioDevices.ts');
 const { connection } = await import('../src/workstation/connection.ts');
 const { globalState, nodeStates, popup, ui } = await import('../src/workstation/wsState.ts');
-const { discardSettings, enterSettings, saveSettings } = await import('../src/workstation/settingsSession.ts');
-const { onSelectGlobalMic, onSelectGlobalOverarching, selectGlobalMode, settingsDraft } = await import('../src/workstation/settingsEdit.ts');
+const { saveSettings } = await import('../src/workstation/settingsApply.ts');
+const { discardSettings, enterSettings } = await import('../src/workstation/settingsSession.ts');
+const { onSelectGlobalMic, onSelectProfile, selectGlobalMode, settingsDraft } = await import('../src/workstation/settingsEdit.ts');
 const { loadInitialState } = await import('../src/workstation/statePoll.ts');
 const { setNodeBypassed } = await import('../src/workstation/wsGraph.ts');
 const { applyNodePopup, cancelNodePopup, openNodePopup } = await import('../src/workstation/wsPopup.ts');
@@ -17,7 +18,7 @@ const { createDefaultGlobalState, createDefaultNodeStates } = await import('../s
 const NO_ANSWER = 'The app does not answer. Your change was not saved.';
 
 /** Every OK: what is pressed, the request that carries the change, and how a refusal is told. */
-const OKS: Array<{ name: string; request: string; told: string; press: () => void }> = [
+const OKS: Array<{ name: string; request: string; told: string; lost?: string; press: () => void }> = [
   {
     name: 'a node dialog',
     request: 'PUT /api/nodes/gate',
@@ -49,12 +50,13 @@ const OKS: Array<{ name: string; request: string; told: string; press: () => voi
     },
   },
   {
-    name: 'Settings with a preset',
-    request: 'PUT /api/settings',
-    told: `The settings were not saved. ${REFUSAL}`,
+    name: 'Settings with a setup',
+    request: 'POST /api/profiles/apply',
+    told: REFUSAL,
+    lost: 'The profile could not be applied. The app does not answer.',
     press: () => {
       enterSettings();
-      onSelectGlobalOverarching('far_quiet');
+      onSelectProfile('far_quiet');
       saveSettings();
     },
   },
@@ -68,14 +70,14 @@ beforeEach(async () => {
   Object.assign(globalState, createDefaultGlobalState(), { mic: 'Old mic' });
   Object.assign(nodeStates, createDefaultNodeStates());
   Object.assign(nodeStates.input, { dev: 'Old mic', mode: 'basic' });
-  audioDevices.inputDevices = [{ name: 'Old mic', index: 1 }, { name: 'New mic', index: 2 }];
+  audioDevices.inputDevices = [{ name: 'Old mic', index: 1, host_api: 'Windows WASAPI' }, { name: 'New mic', index: 2 }];
   Object.assign(ui.toast, { visible: false, message: '', variant: 'plain' });
 });
 
 /** Everything of the settings the page shows. */
 const shownPage = (): unknown => JSON.parse(JSON.stringify({ globalState, nodeStates }));
 
-for (const { name, request, told, press } of OKS) {
+for (const { name, request, told, lost = NO_ANSWER, press } of OKS) {
   test(`OK in ${name} that the app refuses tells its reason and brings the old values back`, async () => {
     answers[request] = { isRefused: true };
     const before = shownPage();
@@ -93,20 +95,21 @@ for (const { name, request, told, press } of OKS) {
     await settle();
     assert.deepEqual(shownPage(), before);
     assert.equal(sentTo(request).length, 1);
-    assert.deepEqual([ui.toast.visible, ui.toast.message, ui.toast.variant], [true, NO_ANSWER, 'error']);
+    assert.deepEqual([ui.toast.visible, ui.toast.message, ui.toast.variant], [true, lost, 'error']);
   });
 }
 
-for (const [preset, saved] of [[false, 'PUT /api/global'], [true, 'PUT /api/settings']] as const) {
-  test(`OK whose monitor device the app refuses keeps the old one and says so${preset ? ', also with a preset' : ''}`, async () => {
+for (const hasSetup of [false, true]) {
+  test(`OK whose monitor device the app refuses keeps the old one and says so${hasSetup ? ', also with a setup' : ''}`, async () => {
     globalState.phones = 'Headphones';
     answers['PUT /api/output-routing'] = { isRefused: true };
     enterSettings();
     settingsDraft.monitorChoice = { target: 'hardware', device: 'Speakers' };
-    if (preset) onSelectGlobalOverarching('far_quiet');
+    if (hasSetup) onSelectProfile('far_quiet');
     saveSettings();
     await settle();
-    assert.equal(sentTo(saved).length, 1);
+    assert.equal(sentTo('PUT /api/global').length, 1);
+    assert.equal(sentTo('POST /api/profiles/apply').length, hasSetup ? 1 : 0);
     assert.equal(globalState.phones, 'Headphones');
     assert.match(ui.toast.message, /^The settings were saved, but the monitor stays where it was\./);
     assert.equal(ui.toast.variant, 'error');
@@ -131,7 +134,6 @@ test('of two quick OKs of one node the refused last one goes back to the first',
   answerSecond({ isRefused: true });
   await settle();
   assert.equal(nodeStates.gate.thresh, -31);
-  assert.equal(globalState.activeOverarching, 'custom');
 });
 
 test('a node switched off right after a refused OK shows what that second request carried', async () => {

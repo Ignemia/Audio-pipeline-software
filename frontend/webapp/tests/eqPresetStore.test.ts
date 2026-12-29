@@ -1,12 +1,12 @@
 // M14 task 14-002: the preset store, with replies that come late or changes that are not sent.
 import assert from 'node:assert/strict';
 import { afterEach, beforeEach, test } from 'node:test';
-import { answers, holdNext, requests, resetPage, sentTo, settle, writes } from './appHarness.ts';
+import { answers, holdNext, resetPage, sentTo, settle, writes } from './appHarness.ts';
 
 const { connection } = await import('../src/workstation/connection.ts');
 const { nodeStates, popup } = await import('../src/workstation/wsState.ts');
 const { cancelNodePreview, flushNodePreview } = await import('../src/workstation/nodeParamQueue.ts');
-const { choosePitch, choosePreset, deletePreset, eqPresetState, errorPlace, loadEqLibrary, loadVoicePreset, renamePreset, saveAsPreset, setPresetHidden } = await import('../src/workstation/eqPresetStore.ts');
+const { choosePitch, choosePreset, deletePreset, eqPresetState, errorPlace, loadEqLibrary, renamePreset, saveAsPreset, setPresetHidden } = await import('../src/workstation/eqPresetStore.ts');
 
 const FREQS = [100, 1000, 8000];
 const CURVE = {
@@ -100,25 +100,6 @@ test('a refused change gives the text of the backend', async () => {
   assert.equal(eqPresetState.error, '', 'shown at the name field, not in the bar');
   assert.equal(await deletePreset('p-1'), false);
   assert.equal(eqPresetState.error, 'That name is taken.');
-});
-
-test('an all-filter preset loads its voice preset in the pitch in use, or leaves the curve alone', async () => {
-  const curves = { low: [1, 1, 1], general: [2, 2, 2], high: [3, 3, 3] };
-  const library = libraryWith([]);
-  library.presets.push({ id: 'radio', title: 'Radio Host', note: '', hidden: false, curves } as never);
-  answers[LIBRARY] = { data: library };
-  const state = { ...equalizer(), _activePreset: 'radio:high' } as never as { gains: number[]; _activePreset: string };
-  assert.equal(await loadVoicePreset(state as never, 'radio'), true);
-  assert.deepEqual([state._activePreset, state.gains], ['radio:high', [3, 3, 3]]);
-  assert.equal(await loadVoicePreset(state as never, 'gone'), false);
-  answers[LIBRARY] = { isLost: true };
-  assert.equal(await loadVoicePreset(state as never, 'flat'), false);
-  assert.deepEqual([state._activePreset, state.gains], ['radio:high', [3, 3, 3]]);
-  connection.online = false;
-  answers[LIBRARY] = { data: library };
-  requests.length = 0;
-  assert.equal(await loadVoicePreset(state as never, 'radio'), false);
-  assert.deepEqual(requests, []);
 });
 
 test('reopening the popup during an in-flight mutation preserves the mutation lock and clears it on completion', async () => {

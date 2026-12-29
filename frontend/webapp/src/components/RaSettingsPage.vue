@@ -5,7 +5,8 @@ import { SETTINGS_ONE_PAGE, SETTINGS_SECTIONS, type SettingsSection } from '../c
 import type { ConfigMode } from '../types/pipeline';
 import { hardwareStore, refreshHardware } from '../workstation/hardwareStore';
 import { usePolling } from '../workstation/polling';
-import { discardSettings, saveSettings } from '../workstation/settingsSession';
+import { saveSettings } from '../workstation/settingsApply';
+import { discardSettings } from '../workstation/settingsSession';
 import { settingsDraft, selectGlobalMode } from '../workstation/settingsEdit';
 import { tabPanelAttrs } from '../workstation/tabStep';
 import { globalState, ui, windowSize } from '../workstation/wsState';

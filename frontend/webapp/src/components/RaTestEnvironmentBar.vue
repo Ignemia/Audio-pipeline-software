@@ -1,10 +1,10 @@
 <script setup lang="ts">
 // Tools for testing the app. A normal user never sees them.
 import { computed } from 'vue';
-import { OVERARCHING_PRESETS } from '../constants/overarchingPresets';
 import { WIN_BOUNDS } from '../constants/pipelineDefaults';
 import { TEST_ENVIRONMENT_NAME } from '../constants/testEnvironment';
 import { appFacts } from '../workstation/appFacts';
+import { profileStore, profileTitle } from '../workstation/profileList';
 import { openAppTab } from '../workstation/useAppTab';
 import { setWindowSize } from '../workstation/windowLayout';
 import { globalState, windowSize } from '../workstation/wsState';
@@ -26,7 +26,7 @@ function pickSize(id: string): void {
   const size = SIZES.find((entry) => entry.id === id);
   if (size) setWindowSize(size.width, size.height);
 }
-const presetLabel = computed(() => OVERARCHING_PRESETS[globalState.activeOverarching]?.label ?? OVERARCHING_PRESETS.close_balanced.label);
+const setupLabel = computed(() => profileTitle(profileStore.current));
 const envLabel = computed(() => appFacts.environment.label || TEST_ENVIRONMENT_NAME);
 </script>
 
@@ -37,8 +37,8 @@ const envLabel = computed(() => appFacts.environment.label || TEST_ENVIRONMENT_N
     </span>
     <RaChoiceRow class="ra-choice-row" aria-label="Window size" :options="SIZE_CHOICES" :value="activeSize" @change="pickSize" />
     <span id="ra-ribbon-dim-badge" class="ra-test-bar__size" title="Drag the edges or corners of the window to resize it">{{ windowSize.width }} × {{ windowSize.height }} px</span>
-    <button type="button" class="ra-test-bar__btn" title="Change the preset in the settings" @click="openAppTab('settings')">
-      Preset: <b id="ra-top-bar-preset-label">{{ presetLabel }}</b>
+    <button type="button" class="ra-test-bar__btn" title="Change the setup in the settings" @click="openAppTab('settings')">
+      Setup: <b id="ra-top-bar-setup-label">{{ setupLabel }}</b>
     </button>
     <button id="ra-top-bar-mode-btn" type="button" class="ra-test-bar__btn" title="Change the detail level in the settings" @click="openAppTab('settings')">
       Mode: <b id="ra-top-bar-mode-label">{{ globalState.appMode === 'adv' ? 'Advanced' : 'Basic' }}</b>

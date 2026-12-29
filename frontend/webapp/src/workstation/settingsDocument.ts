@@ -1,5 +1,4 @@
 // The saved settings of the app, read once at the border: a wrong or missing value counts as not saved.
-import { isOverarchingPresetId, type OverarchingPresetId } from '../constants/overarchingPresets';
 import type { AuditionState, ConfigMode, InputPortRole, NodePosition } from '../types/pipeline';
 import { list, numOrNull, record, recordOrNull, text } from './apiValues';
 import { readAudition } from './auditionAnswer';
@@ -7,7 +6,7 @@ import { readAudition } from './auditionAnswer';
 /** The saved values that belong to no node; null for one that is not saved. */
 export interface SavedGlobals {
   appMode: ConfigMode | null;
-  activeOverarching: OverarchingPresetId | null;
+  usageProfile: string | null;
   gameWarning: boolean | null;
   bufferSize: number | null;
   micName: string;
@@ -33,7 +32,6 @@ export interface SavedEdge {
 
 /** Everything the app has saved. */
 export interface SettingsDocument {
-  schemaVersion: number | null;
   globals: SavedGlobals;
   nodes: Record<string, SavedNode>;
   activeNodes: string[];
@@ -48,7 +46,7 @@ export interface SettingsDocument {
 function readGlobals(raw: Record<string, unknown>): SavedGlobals {
   return {
     appMode: raw.app_mode === 'adv' || raw.app_mode === 'basic' ? raw.app_mode : null,
-    activeOverarching: isOverarchingPresetId(raw.active_overarching) ? raw.active_overarching : null,
+    usageProfile: typeof raw.usage_profile === 'string' ? raw.usage_profile : null,
     gameWarning: typeof raw.game_warning === 'boolean' ? raw.game_warning : null,
     bufferSize: numOrNull(raw.buffer_size) || null,
     micName: text(raw.input_device_name).trim(),
@@ -100,12 +98,10 @@ export function readSettingsDocument(raw: unknown): SettingsDocument | null {
   const saved = recordOrNull(raw);
   if (!saved) return null;
   const graph = record(saved.graph);
-  const version = numOrNull(saved.schema_version);
   const { window_width: windowWidth, window_height: windowHeight } = record(saved.ui);
   const width = numOrNull(windowWidth);
   const height = numOrNull(windowHeight);
   return {
-    schemaVersion: version !== null && Number.isInteger(version) && version > 0 ? version : null,
     globals: readGlobals(record(saved.global)),
     nodes: readNodes(record(saved.nodes)),
     activeNodes: Array.isArray(graph.active_nodes) ? graph.active_nodes.map(String) : [],

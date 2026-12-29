@@ -12,7 +12,7 @@ Object.assign(globalThis, { HTMLOptionElement: PageOption });
 
 const { default: RaAppWorkstation } = await import('../src/RaAppWorkstation.vue');
 const { connection } = await import('../src/workstation/connection.ts');
-const { profileStore } = await import('../src/workstation/profilesStore.ts');
+const { profileStore } = await import('../src/workstation/profileList.ts');
 const { settingsDraft } = await import('../src/workstation/settingsEdit.ts');
 const { showToast } = await import('../src/workstation/toast.ts');
 const { activeTab } = await import('../src/workstation/useAppTab.ts');

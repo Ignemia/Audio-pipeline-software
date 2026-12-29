@@ -1,22 +1,18 @@
-// Saving what belongs to no single node: the global settings, the card places, and everything at once.
+// Saving what belongs to no single node: the global settings and the card places.
 import { API_PATHS } from '../constants/apiPaths';
-import type { OverarchingPresetId } from '../constants/overarchingPresets';
-import { TOAST_BRIEF_MS, TOAST_LONG_MS } from '../constants/toastConstants';
-import type { ConfigMode, InputPortRole } from '../types/pipeline';
+import { TOAST_BRIEF_MS } from '../constants/toastConstants';
+import type { ConfigMode } from '../types/pipeline';
 import { numOrNull, record } from './apiValues';
-import { appFacts, isNodeLocked } from './appFacts';
 import { tellChangeWarning } from './changeWarning';
 import { connection } from './connection';
-import { micDeviceIndex, micSystemOf } from './micDevices';
+import { micSystemOf } from './micDevices';
 import type { PageValues } from './pageValues';
 import { settingsLine } from './requestLine';
-import { noteWholePage, type SaveAnswer, saveChange } from './savedChange';
-import { isSaved, tellNotLive } from './savedNotLive';
+import { type SaveAnswer, saveChange } from './savedChange';
 import { tellChangeLost } from './saveFailure';
 import { showToast } from './toast';
-import { listening } from './wsAudition';
 import { apiCall, dataOf, failureText, isSuccess, messageOf, REFUSED_TEXT } from './wsHttp';
-import { activeNodes, globalState, graphEdges, nodePositions, nodeStates, toStoredNodeId, windowSize } from './wsState';
+import { globalState, nodePositions, toStoredNodeId } from './wsState';
 
 /** The global settings one request can change. */
 export interface GlobalSyncPayload {
@@ -24,7 +20,6 @@ export interface GlobalSyncPayload {
   mic?: string;
   phones?: string;
   app_mode?: ConfigMode;
-  active_overarching?: OverarchingPresetId;
   game_warning?: boolean;
   input_device_index?: number | null;
 }
@@ -37,7 +32,6 @@ export function pageValuesOf(payload: GlobalSyncPayload): Partial<PageValues> {
     micSystem: typeof payload.input_device_index === 'number' ? micSystemOf(payload.input_device_index) : undefined,
     phones: payload.phones,
     appMode: payload.app_mode,
-    activeOverarching: payload.active_overarching,
     gameWarning: payload.game_warning,
   };
   return Object.fromEntries(Object.entries(values).filter(([, value]) => value !== undefined));
@@ -76,11 +70,6 @@ function sayGlobalSaved(payload: GlobalSyncPayload, previousBuffer: string, samp
   else showToast(`Microphone switched. The buffer size is now ${samples} samples.`, 'success', TOAST_BRIEF_MS);
 }
 
-/** Say that a preset and everything else is saved. */
-function sayPresetSaved(): void {
-  showToast('Preset and settings saved', 'success', TOAST_BRIEF_MS);
-}
-
 /** Show global settings and save them after the changes before them; false when the app does not use them. */
 export async function syncGlobalSettings(payload: GlobalSyncPayload, confirm: Confirm = () => {}): Promise<boolean> {
   return saveChange(pageValuesOf(payload), () => settingsLine(() => sendGlobalSettings(payload, confirm)));
@@ -115,66 +104,4 @@ export async function syncLayout(payload: Record<string, unknown>, name: string)
 /** Save where the cards are now. */
 export async function saveCardPlaces(): Promise<boolean> {
   return syncLayout({ node_positions: layoutPositionsPayload() }, 'card places were');
-}
-
-/** The values of every node as the app saves them. */
-function nodesPayload(): Record<string, unknown> {
-  const nodes: Record<string, unknown> = {};
-  for (const [nid, st] of Object.entries(nodeStates)) {
-    const cleanParams: Record<string, unknown> = {};
-    for (const [k, v] of Object.entries(st)) {
-      if (!['mode', 'bypassed', '_activePreset'].includes(k)) cleanParams[k] = v;
-    }
-    nodes[nid] = {
-      enabled: !st.bypassed,
-      bypassed: Boolean(st.bypassed),
-      mode: st.mode || globalState.appMode,
-      active_preset: st._activePreset || null,
-      params: cleanParams,
-    };
-  }
-  return nodes;
-}
-
-/** Everything the page shows, as the document the app saves. */
-export function fullSettingsDocument(): Record<string, unknown> {
-  const unlockedNodes = Array.from(activeNodes).filter((nid) => !isNodeLocked(nid));
-  const edges = graphEdges.value
-    .filter((edge) => !isNodeLocked(edge.fromNode) && !isNodeLocked(edge.toNode))
-    .map((edge) => ({ source_id: edge.fromNode, target_id: edge.toNode, target_port: (edge.toPin === 'pin-in-anc' ? 'anc' : 'main') satisfies InputPortRole }));
-  const { mode, selected_node_ids: heardIds } = listening.activeAudition;
-  return {
-    schema_version: appFacts.settingsSchemaVersion,
-    global: {
-      app_mode: globalState.appMode,
-      active_overarching: globalState.activeOverarching,
-      game_warning: globalState.gameWarning,
-      input_device_name: globalState.mic,
-      input_device_index: micDeviceIndex(globalState.mic, globalState.micSystem),
-      monitor_device_name: globalState.phones,
-      buffer_size: parseInt(globalState.buffer, 10),
-    },
-    nodes: nodesPayload(),
-    // Without the selection the app would switch what is heard to Master Output.
-    graph: { active_nodes: unlockedNodes, edges, audition: { mode, selected_node_ids: heardIds } },
-    layout: { node_positions: layoutPositionsPayload() },
-    ui: { window_width: windowSize.width, window_height: windowSize.height },
-  };
-}
-
-/** Send everything the page shows at once; `confirm` says that all of it is saved and in use. */
-export async function sendFullSettings(confirm: () => void = sayPresetSaved): Promise<SaveAnswer> {
-  if (!connection.online) return false;
-  try {
-    const takenChanges = noteWholePage();
-    const res = await apiCall('PUT', API_PATHS.settings, { settings: fullSettingsDocument() });
-    if (!isSaved(res)) {
-      showToast(`The settings were not saved. ${messageOf(res, REFUSED_TEXT)}`, 'error', TOAST_LONG_MS);
-      return false;
-    }
-    if (!tellNotLive(res)) confirm();
-    return takenChanges();
-  } catch {
-    return tellChangeLost();
-  }
 }

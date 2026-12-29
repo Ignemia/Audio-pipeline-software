@@ -246,9 +246,51 @@
   padding: 6px;
 }
 
-.is-compact .ra-modal__body--profile {
-  gap: 8px;
-  padding: 9px 18px;
+// The first question: every setup in sight at once
+.is-compact .ra-modal--profile, .ra-modal--profile.is-compact {
+  padding: 6px;
+
+  .ra-modal__window {
+    max-height: 100%;
+  }
+
+  .ra-modal__header {
+    height: 38px;
+  }
+
+  .ra-modal__footer {
+    height: 44px;
+  }
+
+  .ra-modal__footer .ra-btn {
+    white-space: nowrap;
+    flex: none;
+  }
+
+  .ra-modal__body {
+    gap: 6px;
+    padding: 6px 18px;
+  }
+
+  .ra-modal__body > .ra-hint {
+    margin-top: 0;
+  }
+
+  .ra-warning {
+    min-height: 0;
+    padding: 3px 12px 3px 34px;
+    font-size: var(--size-small);
+    line-height: 1.3;
+  }
+
+  .ra-warning::before {
+    top: 6px;
+    left: 8px;
+    width: 18px;
+    height: 18px;
+    font-size: var(--size-base);
+    line-height: 18px;
+  }
 }
 
 .ra-modal__window--node .ra-modal__body {

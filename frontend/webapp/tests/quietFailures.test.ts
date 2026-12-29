@@ -7,7 +7,8 @@ const { connection } = await import('../src/workstation/connection.ts');
 const { nodeStates, ui } = await import('../src/workstation/wsState.ts');
 const { autoArrangeNodes } = await import('../src/workstation/wsGraph.ts');
 const { setWindowSize } = await import('../src/workstation/windowLayout.ts');
-const { applyProfile, profileStore, skipProfiles } = await import('../src/workstation/profilesStore.ts');
+const { profileStore } = await import('../src/workstation/profileList.ts');
+const { applyProfile, skipProfiles } = await import('../src/workstation/profilesStore.ts');
 const { calibrateGateRoomFloor } = await import('../src/workstation/gateCalibration.ts');
 
 const LAYOUT = 'PUT /api/layout';

@@ -8,8 +8,6 @@ import { DEFAULT_BANDS, NAMED_BANDS } from './eqLimits.ts';
 import type { TypedNodeSettings } from '../types/nodeSettings.ts';
 import type { GlobalState, GraphEdge, NodeId, NodeMeta, NodePositionMap, NodeStateMap } from '../types/pipeline.ts';
 
-export const SETTINGS_SCHEMA_FALLBACK_VERSION = 11;
-
 // Speaker id of the echo canceller that follows the Windows default playback device.
 export const DEFAULT_SPEAKER_ID = 'default';
 
@@ -143,7 +141,6 @@ export function createDefaultNodeStates(): NodeStateMap {
 export function createDefaultGlobalState(): GlobalState {
   return {
     appMode: 'basic',
-    activeOverarching: 'close_balanced',
     gameWarning: true,
     mic: '',
     micSystem: DEFAULT_MIC_SYSTEM,

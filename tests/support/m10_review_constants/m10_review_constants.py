@@ -47,8 +47,3 @@ class M10ReviewConstants:
     TS_HPF_BLOCK_PATTERN: str = r"\n  hpf: \{\n(.*?)\n  \},"
     TS_PRESET_PATTERN: str = r"(\w+): \{ label: '[^']*', values: \{ ([^}]*) \} \}"
     TS_VALUE_PATTERN: str = r"(\w+): ('[^']*'|[\d.]+)"
-    OVERARCHING_TS: Path = PRESETS_TS.with_name("overarchingPresets.ts")
-    # The high-pass values of one preset.
-    TS_OVERARCHING_HPF_PATTERN: str = r"\n      hpf: \{ cutoff: [^}\n]*\}"
-    TS_OVERARCHING_Q: str = "qFactor: 0.707 }"
-    OVERARCHING_COUNT: int = 6

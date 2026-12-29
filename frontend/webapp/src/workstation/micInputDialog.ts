@@ -70,8 +70,8 @@ async function switchMic(micName: string, system: string, nodeState: NodeBaseSta
 }
 
 /** OK: use the chosen microphone; returns what to save with the node. */
-export function takeChosenMic(nodeState: NodeBaseState): GlobalSyncPayload {
-  if (typeof nodeState.dev !== 'string' || !nodeState.dev) return {};
+export function takeChosenMic(nodeState: NodeBaseState): GlobalSyncPayload | undefined {
+  if (typeof nodeState.dev !== 'string' || !nodeState.dev) return undefined;
   return { mic: nodeState.dev, input_device_index: micDeviceIndex(nodeState.dev, globalState.micSystem) };
 }
 

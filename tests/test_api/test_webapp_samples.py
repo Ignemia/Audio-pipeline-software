@@ -195,6 +195,17 @@ class TestWebappSamples:
         finally:
             pass
 
+    def test_the_sample_has_every_setup(self, Sample_Server: ApiHarness) -> None:
+        """The layout check looks at the setups of the sample, so it needs the real ones."""
+        try:
+            key = "GET /api/profiles"
+            real = self.c_Send(Sample_Server, key, None)[1]["data"]
+            assert SAMPLES[key]["data"]["profiles"] == real["profiles"]
+        except Exception:
+            raise
+        finally:
+            pass
+
     def test_the_denoise_status_has_the_fields_of_the_sample(self) -> None:
         """The one route the API harness has not, for a scripted PC without a graphics card."""
         try:
