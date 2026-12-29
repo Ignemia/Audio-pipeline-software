@@ -56,7 +56,7 @@ class TestGraphFailureResults:
             refusing = Mock(spec=IReferenceAwareNode)
             refusing.m_set_reference_buffer.side_effect = RuntimeError("reference")
             silence = np.zeros(128, dtype=np.float32)
-            assert not ChainExecutor.s_BindReference((refusing,), None, False, silence, 128)
+            assert not ChainExecutor.s_BindReference((refusing,), silence, False)
 
             graph = AudioGraphService()
             source = Mock(spec=IVoiceActivitySource)

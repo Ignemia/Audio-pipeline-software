@@ -29,12 +29,3 @@ class GraphConstants:
     MSG_WORKER_NOT_STARTED: str = "The background worker of a node did not start"
     MSG_WORKER_NOT_STOPPED: str = "The background worker of a node did not stop"
     MSG_WORKERS_FAILED: str = "The background workers could not be started or stopped"
-    MSG_VOICE_MODELS_LOADED: str = "Detector model loaded"
-    MSG_VOICE_MODELS_UNUSED: str = (
-        "Model downloaded; no speech gate uses it yet (choose it as Detector Backend)"
-    )
-    MSG_VOICE_MODELS_FALLBACK: str = (
-        "The model file is installed, but the speech gate still runs a fallback detector "
-        "(is onnxruntime installed?)"
-    )
-

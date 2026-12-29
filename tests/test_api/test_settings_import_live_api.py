@@ -11,6 +11,7 @@ from src.app.saved_settings_applier import SavedSettingsApplier
 from src.config import SettingsDocumentEditor, SettingsImportConstants, StateStoreConstants
 from src.dsp_core import NodeIds, ServiceResult
 from src.dsp_graph import AuditionSelection, GraphEdge
+from src.dsp_graph.audition_renderer import AuditionRenderer
 from tests.support.api_harness import ApiHarness
 from tests.support.failing_command_executor import FailingCommandExecutor
 from tests.support.scripted_command_executor import ScriptedCommandExecutor
@@ -175,7 +176,7 @@ class TestSettingsImportLiveApi:
                     StateStoreConstants.MSG_NODE_PARAMS_NOT_APPLIED,
                 ),
                 "solo": (
-                    h.m_pipeline, "m_set_audition_selection", refusal,
+                    AuditionRenderer, "m_set_selection", refusal,
                     StateStoreConstants.MSG_AUDITION_NOT_APPLIED,
                 ),
                 "copies": (

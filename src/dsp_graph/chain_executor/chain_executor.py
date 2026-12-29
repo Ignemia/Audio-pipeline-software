@@ -50,20 +50,14 @@ class ChainExecutor:
 
     @staticmethod
     def s_BindReference(
-        nodes: tuple[AudioNode, ...],
-        ref_buffer: np.ndarray | None,
-        has_signal: bool,
-        silence_buf: np.ndarray,
-        block_len: int,
+        nodes: tuple[AudioNode, ...], ref_buffer: np.ndarray, has_signal: bool
     ) -> bool:
         """Bind far-end reference buffer onto any IReferenceAwareNode cleanly."""
         bound: bool = False
         try:
-            effective_ref = ref_buffer if ref_buffer is not None else silence_buf[:block_len]
-            effective_sig = has_signal if ref_buffer is not None else False
             for node in nodes:
                 if isinstance(node, IReferenceAwareNode):
-                    node.m_set_reference_buffer(effective_ref, effective_sig)
+                    node.m_set_reference_buffer(ref_buffer, has_signal)
                     bound = True
             return bound
         except Exception as exc:  # the node keeps an older reference

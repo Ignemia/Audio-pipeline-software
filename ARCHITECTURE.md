@@ -440,7 +440,7 @@ The DSP code is organised as a layered set of libraries so every formula and con
 
 **Devices for noise removal (M16).** `InferenceDeviceCatalog` (`src/dsp_inference`) lists the processor, every graphics card by a stable identity, an Intel NPU and the graphics part of a Mac. `DenoiseModelMatrix` holds the allowed model and device pairs. `onnxruntime-directml` stays the normal package; `run.ps1 install-npu` replaces it with `onnxruntime-windowsml` and lets Windows download Intel's part. On a Mac, Inworld runs through MLX on one thread of the app (`MlxInworldEngine`), because the shared-memory channel of the child process needs Windows; `py tools/inworld_runtime/__init__.py install` puts hash-checked files into `assets/models/inworld-mlx/`.
 
-**State of a gate before a node (M16).** While the pipeline walks the chain, `Pipeline_Inject_Gate_State` (`src/dsp_graph`) passes the state of the nearest `IGateStateSource` and the delay in between to each `IUpstreamGateAware` node, without allocating. AI Denoise uses it to sleep while nobody speaks.
+**State of a gate before a node (M16).** While the pipeline walks the chain, `ChainExecutor` (`src/dsp_graph`) passes the state of the nearest `IGateStateSource` and the delay in between to each `IUpstreamGateAware` node, without allocating. AI Denoise uses it to sleep while nobody speaks.
 
 **Access to the settings.** `PipelineStateStoreService` guards the one settings document. A class that only looks at it takes `ISettingsReader`, one that changes it takes `ISettingsDocumentStore`, whose only write is `m_update_document`; the changes themselves are functions of `SettingsDocumentEditor`. Only the start and stop of the app and the classes that replace the whole document take the store itself.
 
@@ -658,11 +658,11 @@ simply-voice/
     │   │                          eq_removal_designer, eq_response_reporter, eq_settings, eq_telemetry_keys,
     │   │                          eq_voice_preset
     │   └── (planned: anc_input/, anc_filter/, custom_node/)
-    ├── dsp_graph/              # one class per directory (18): the DAG (Kahn sort), pipeline execution with audition and crossfade, the
+    ├── dsp_graph/              # one class per directory (21): the DAG (Kahn sort), pipeline execution with audition and crossfade, the
     │                           #   per-node circuit-breaker roll-up for /api/state and one audio tap for several listeners
-    │   audio_graph_service, audio_pipeline_service, audio_tap_fan_out, audition_constants, audition_selection,
-    │   audition_shadow_pool, chain_executor, compiled_execution_plan, dsp_package_info, execution_plan_compiler, graph_constants, graph_edge, graph_json_keys, i_node_graph_view,
-    │   node_worker_supervisor, pipeline_block_output, pipeline_fault_summary, shadow_slot
+    │   audio_graph_service, audio_pipeline_service, audio_tap_fan_out, audition_constants, audition_renderer, audition_selection,
+    │   audition_shadow_pool, chain_executor, chain_membership_tracker, compiled_execution_plan, dsp_package_info, execution_plan_compiler, graph_constants, graph_edge, graph_json_keys, i_node_graph_view,
+    │   node_worker_supervisor, pipeline_block_output, pipeline_fault_summary, shadow_slot, voice_model_reloader
     ├── dsp_cli/                # one class per directory (15): offline per-node runner (arguments, settings loader, WAV I/O, block renderer,
     │                           #   report writer)
     │   audio_clip, cli_argument_parser, cli_constants, cli_dsp_log_sink, cli_report_keys,

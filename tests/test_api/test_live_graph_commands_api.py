@@ -12,11 +12,11 @@ from src.config import SettingsJsonKeys
 from src.dsp_core import AudioNode
 from src.dsp_graph import (
     AudioGraphService,
-    AudioPipelineService,
     AuditionSelection,
     AuditionShadowPool,
     GraphConstants,
 )
+from src.dsp_graph.audition_renderer import AuditionRenderer
 from src.dsp_nodes.gate import NoiseGateNode
 from tests.support.api_harness import ApiHarness
 from tests.support.live_audio_feeder import LiveAudioFeeder
@@ -43,7 +43,7 @@ class TestLiveGraphAndAuditionCommandsApi:
         try:
             targets = {
                 LiveGraphSpyKeys.EDGES: (AudioGraphService, "m_replace_edges"),
-                LiveGraphSpyKeys.AUDITION: (AudioPipelineService, "m_set_audition_selection"),
+                LiveGraphSpyKeys.AUDITION: (AuditionRenderer, "m_set_selection"),
                 LiveGraphSpyKeys.SHADOW_RESET: (AuditionShadowPool, "m_reset_all"),
                 LiveGraphSpyKeys.CALIBRATION: (NoiseGateNode, "m_start_calibration"),
             }
