@@ -2,6 +2,7 @@
 
 from src.audio import AudioDeviceDirection, DeviceDiscoveryService
 from src.config.global_settings_model import GlobalSettingsModel
+from src.config.saved_microphone_match import SavedMicrophoneMatch
 from src.config.state_store_constants import StateStoreConstants
 
 
@@ -17,20 +18,14 @@ class SavedInputDeviceResolver:
         finally:
             pass
 
-    def m_resolve(self, global_cfg: GlobalSettingsModel) -> tuple[int | None, int, str | None]:
-        """Return (device number, sample rate, warning) of the saved microphone.
+    def m_resolve(self, global_cfg: GlobalSettingsModel) -> SavedMicrophoneMatch:
+        """Find the saved microphone among the devices found so far; the caller scans.
 
         Search order: name with host API, name, number if no name was saved, OS default.
         """
         try:
             discovery = self.__m_discovery
             target_rate = global_cfg.m_get_sample_rate()
-            if not discovery.m_get_cached_devices():
-                scan = discovery.m_scan_devices()
-                if scan.m_is_err():
-                    failed = StateStoreConstants.MSG_DEVICE_SCAN_FAILED
-                    return (None, target_rate, f"{failed}: {scan.m_get_message()}")
-
             saved_name = global_cfg.m_get_input_device_name().strip()
             saved_api = global_cfg.m_get_input_device_host_api().strip()
             saved_idx = global_cfg.m_get_input_device_index()
@@ -69,10 +64,11 @@ class SavedInputDeviceResolver:
                     )
                 found = discovery.m_get_default_input().m_get_data()
             if found is None:
-                return (None, target_rate, warning)
-            return (found.m_index, found.m_pick_rate(target_rate) or target_rate, warning)
+                return SavedMicrophoneMatch(None, target_rate, warning)
+            rate = found.m_pick_rate(target_rate) or target_rate
+            return SavedMicrophoneMatch(found.m_index, rate, warning)
         except Exception as exc:
             warning = f"{StateStoreConstants.MSG_DEVICE_LOOKUP_FAILED}: {exc}"
-            return (None, global_cfg.m_get_sample_rate(), warning)
+            return SavedMicrophoneMatch(None, global_cfg.m_get_sample_rate(), warning, True)
         finally:
             pass

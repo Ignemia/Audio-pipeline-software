@@ -31,11 +31,12 @@ class TestSavedInputDevice:
             ]
             saved = GlobalSettingsModel(input_device_name=NAME, input_device_host_api=saved_api)
 
-            resolver = SavedInputDeviceResolver(DeviceDiscoveryService(backend=backend))
-            found, _rate, warning = resolver.m_resolve(saved)
+            devices = DeviceDiscoveryService(backend=backend)
+            assert devices.m_scan_devices().m_is_ok()
+            found = SavedInputDeviceResolver(devices).m_resolve(saved)
 
-            assert found == index
-            assert warning is None
+            assert found.m_index == index
+            assert found.m_warning is None
         except Exception:
             raise
         finally:
@@ -47,11 +48,11 @@ class TestSavedInputDevice:
             saved = GlobalSettingsModel(input_device_name=NAME, input_device_host_api="MME")
 
             devices = DeviceDiscoveryService(backend=MockAudioBackendProvider())
-            resolver = SavedInputDeviceResolver(devices)
-            found, _rate, warning = resolver.m_resolve(saved)
+            assert devices.m_scan_devices().m_is_ok()
+            found = SavedInputDeviceResolver(devices).m_resolve(saved)
 
-            assert found == 1
-            assert warning is None
+            assert found.m_index == 1
+            assert found.m_warning is None
         except Exception:
             raise
         finally:
@@ -69,11 +70,13 @@ class TestSavedInputDevice:
                 input_device_name=saved_name, input_device_index=saved_index
             )
 
-            resolver = SavedInputDeviceResolver(DeviceDiscoveryService(backend=backend))
-            found, rate, warning = resolver.m_resolve(saved)
+            devices = DeviceDiscoveryService(backend=backend)
+            assert devices.m_scan_devices().m_is_ok()
+            found = SavedInputDeviceResolver(devices).m_resolve(saved)
 
-            assert found is None
-            assert rate == saved.m_get_sample_rate()
+            assert found.m_index is None and not found.m_failed
+            assert found.m_sample_rate == saved.m_get_sample_rate()
+            warning = found.m_warning
             if saved_name or saved_index is not None:
                 assert warning is not None
                 assert warning.startswith(StateStoreConstants.MSG_SAVED_MIC_MISSING_PREFIX)

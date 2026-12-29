@@ -10,9 +10,11 @@ from src.audio import (
     LoopbackTargetResolver,
 )
 from src.config.default_document_source import DefaultDocumentSource
+from src.config.global_settings_model import GlobalSettingsModel
 from src.config.node_settings_model import NodeSettingsModel
 from src.config.runtime_environment_policy import RuntimeEnvironmentPolicy
 from src.config.saved_input_device_resolver import SavedInputDeviceResolver
+from src.config.saved_microphone_match import SavedMicrophoneMatch
 from src.config.saved_node_settings_applier import SavedNodeSettingsApplier
 from src.config.saved_parameter_cleaner import SavedParameterCleaner
 from src.config.settings_runtime_hydrator.utils import (
@@ -142,6 +144,24 @@ class SettingsRuntimeHydrator:
         finally:
             pass
 
+    def m_find_microphone(self, global_cfg: GlobalSettingsModel) -> SavedMicrophoneMatch:
+        """Scan the devices when none is known yet, then look for the saved microphone."""
+        try:
+            if not self.__m_discovery.m_get_cached_devices():
+                scan = self.__m_discovery.m_scan_devices()
+                if scan.m_is_err():
+                    warning = (
+                        f"{StateStoreConstants.MSG_DEVICE_SCAN_FAILED}: {scan.m_get_message()}"
+                    )
+                    rate = global_cfg.m_get_sample_rate()
+                    return SavedMicrophoneMatch(None, rate, warning, True)
+            return self.__m_devices.m_resolve(global_cfg)
+        except Exception as exc:
+            warning = f"{StateStoreConstants.MSG_DEVICE_LOOKUP_FAILED}: {exc}"
+            return SavedMicrophoneMatch(None, global_cfg.m_get_sample_rate(), warning, True)
+        finally:
+            pass
+
     def m_hydrate_runtime(
         self,
         document: UserSettingsDocument,
@@ -232,9 +252,10 @@ class SettingsRuntimeHydrator:
                 warnings.append(StateStoreConstants.MSG_SOLO_NOT_RESET)
 
             global_cfg = document.m_get_global_settings()
-            dev_idx, in_rate, dev_warning = self.__m_devices.m_resolve(global_cfg)
-            if dev_warning is not None:
-                warnings.append(dev_warning)
+            microphone = self.m_find_microphone(global_cfg)
+            dev_idx, in_rate = microphone.m_index, microphone.m_sample_rate
+            if microphone.m_warning is not None:
+                warnings.append(microphone.m_warning)
 
             effective_buffer = global_cfg.m_get_buffer_size()
             if dev_idx is not None:

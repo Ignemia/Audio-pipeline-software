@@ -97,10 +97,13 @@ class TestHydrationFailures:
             backend = MockAudioBackendProvider()
             backend.m_host_apis = []
 
-            resolver = SavedInputDeviceResolver(DeviceDiscoveryService(backend=backend))
-            found, _rate, warning = resolver.m_resolve(GlobalSettingsModel())
+            hydrator = SettingsRuntimeHydrator(
+                DeviceDiscoveryService(backend=backend), MagicMock(), MagicMock(), MagicMock()
+            )
+            found = hydrator.m_find_microphone(GlobalSettingsModel())
 
-            assert found is None
+            assert found.m_index is None and found.m_failed
+            warning = found.m_warning
             assert warning is not None
             assert warning.startswith(StateStoreConstants.MSG_DEVICE_SCAN_FAILED)
         except Exception:
@@ -114,10 +117,10 @@ class TestHydrationFailures:
             discovery = MagicMock()
             discovery.m_get_input_devices.side_effect = RuntimeError("driver gone")
 
-            resolver = SavedInputDeviceResolver(discovery)
-            found, _rate, warning = resolver.m_resolve(GlobalSettingsModel())
+            found = SavedInputDeviceResolver(discovery).m_resolve(GlobalSettingsModel())
 
-            assert found is None
+            assert found.m_index is None and found.m_failed
+            warning = found.m_warning
             assert warning is not None
             assert warning.startswith(StateStoreConstants.MSG_DEVICE_LOOKUP_FAILED)
         except Exception:
