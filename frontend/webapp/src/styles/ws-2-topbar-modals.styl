@@ -116,7 +116,7 @@
   transition: all 0.12s ease;
 }
 
-.ra-mode-switch-btn:hover {
+.ra-mode-switch-btn:hover:where(:not(:disabled)) {
   color: var(--text-on-accent);
 }
 
@@ -224,7 +224,7 @@
   transition: all 0.15s;
 }
 
-.ra-btn-secondary:hover {
+.ra-btn-secondary:hover:where(:not(:disabled)) {
   color: var(--text-on-accent);
   border-color: var(--border-hover);
 }
@@ -239,7 +239,7 @@
   transition: all 0.15s;
 }
 
-.ra-btn-primary:hover {
+.ra-btn-primary:hover:where(:not(:disabled)) {
   background: var(--accent-light);
   border-color: var(--accent-light);
 }

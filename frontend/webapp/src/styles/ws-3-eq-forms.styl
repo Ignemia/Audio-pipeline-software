@@ -121,7 +121,7 @@
   transition: all 0.12s;
 }
 
-.ra-eq-chip-btn:hover {
+.ra-eq-chip-btn:hover:where(:not(:disabled)) {
   color: var(--text-on-accent);
   border-color: var(--accent);
 }
