@@ -1,11 +1,10 @@
-"""CLI runner generating docs/deck_data/ bundles or verifying AST sync."""
+"""CLI runner generating the docs/deck_data/ files or checking the tracked ones."""
 
 import argparse
 import sys
 from pathlib import Path
 
 from tools.docs_extractor.deck_bundle_writer import DeckBundleWriter
-from tools.docs_extractor.deck_data_mirror import DeckDataMirror
 from tools.docs_extractor.extractor_constants import ExtractorConstants
 from tools.docs_extractor.file_record import FileRecord
 from tools.docs_extractor.plan_data import PlanData
@@ -35,12 +34,11 @@ class DocsExtractorCli:
     def c_Verify(
         repo_root: Path, files: list[FileRecord], plan_data: PlanData
     ) -> int:
-        """Compare the deck data with the sources and plans; 1 and a report when they differ."""
+        """Generate the bundles in memory and compare the tracked deck data with the roadmap."""
         try:
             writer = DeckBundleWriter(repo_root)
-            drifts = writer.m_verify_ast_sync(files)
-            drifts.extend(writer.m_verify_plan_sync(plan_data, files))
-            drifts.extend(DeckDataMirror(repo_root).m_verify())
+            drifts = writer.m_check_bundles(files, plan_data)
+            drifts.extend(writer.m_verify_plan_sync(plan_data))
             plan_check = PlanDataValidator(repo_root).m_validate_all()
             if not plan_check.m_is_ok():
                 drifts.extend(plan_check.m_get_data() or [plan_check.m_get_message()])
@@ -49,7 +47,7 @@ class DocsExtractorCli:
                 for line in DocsExtractorCli.c_ReportLines(drifts):
                     print(line, file=sys.stderr)
                 return 1
-            print("Documentation deck AST/CFG bundles and plan data are synchronized.")
+            print("The deck bundles can be generated, and the roadmap and plan data are in sync.")
             return 0
         except Exception as exc:
             raise RuntimeError(f"Deck verification failed: {exc}") from exc
@@ -58,14 +56,22 @@ class DocsExtractorCli:
 
     @staticmethod
     def c_Generate(
-        repo_root: Path, files: list[FileRecord], plan_data: PlanData
+        repo_root: Path,
+        files: list[FileRecord],
+        plan_data: PlanData,
+        with_roadmap: bool = True,
     ) -> int:
-        """Write the deck data, drop the flowcharts of gone classes and refresh the deck copy."""
+        """Write the deck data and drop the flowcharts of gone classes.
+
+        Without the roadmap no tracked file is touched: the start of the app builds the deck.
+        """
         try:
             writer = DeckBundleWriter(repo_root)
-            writer.m_write_all(files, plan_data)
+            if with_roadmap:
+                writer.m_write_all(files, plan_data)
+            else:
+                writer.m_write_bundles(files, plan_data)
             removed = writer.m_remove_stale_cfg(files)
-            DeckDataMirror(repo_root).m_sync()
             cls_cnt = sum(len(file.m_classes) for file in files)
             print(
                 f"Generated docs/deck_data/ bundles for {cls_cnt} classes; "
@@ -87,13 +93,16 @@ class DocsExtractorCli:
             parser.add_argument(
                 "--verify", action="store_true", help="only compare the deck data, write nothing"
             )
+            parser.add_argument(
+                "--bundles", action="store_true", help="write only the files that git does not hold"
+            )
             args = parser.parse_args(argv)
             repo_root = Path(__file__).resolve().parents[3]
             files = PythonAstScanner(repo_root).m_scan()
             plan_data = PlanMarkdownParser(repo_root).m_parse_plan()
             if args.verify:
                 return DocsExtractorCli.c_Verify(repo_root, files, plan_data)
-            return DocsExtractorCli.c_Generate(repo_root, files, plan_data)
+            return DocsExtractorCli.c_Generate(repo_root, files, plan_data, not args.bundles)
         except SystemExit as exc:
             return exc.code if isinstance(exc.code, int) else 2
         except Exception as exc:

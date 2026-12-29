@@ -19,7 +19,6 @@ class ExtractorConstants:
     METADATA_FILE: str = "metadata.json"
     PLAN_MD_FILE: str = "POC_DEVELOPMENT_PLAN.md"
     MAX_REPORTED_DRIFTS: int = 20
-    DECK_COPY_REL: str = "docs/plans/deck_data"
     STATUS_PENDING_EMOJI: tuple[str, ...] = ("\u26aa",)
     STATUS_PROGRESS_EMOJI: tuple[str, ...] = ("\U0001f7e1",)
     STATUS_DONE_EMOJI: tuple[str, ...] = ("\U0001f7e2",)

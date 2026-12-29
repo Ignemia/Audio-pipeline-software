@@ -13,7 +13,6 @@ from tools.docs_extractor.cfg_scope import CfgScope  # noqa: E402
 from tools.docs_extractor.class_edge_builder import ClassEdgeBuilder  # noqa: E402
 from tools.docs_extractor.class_record import ClassRecord  # noqa: E402
 from tools.docs_extractor.deck_bundle_writer import DeckBundleWriter  # noqa: E402
-from tools.docs_extractor.deck_data_mirror import DeckDataMirror  # noqa: E402
 from tools.docs_extractor.deliverable import Deliverable  # noqa: E402
 from tools.docs_extractor.docs_extractor_cli import DocsExtractorCli  # noqa: E402
 from tools.docs_extractor.extractor_constants import ExtractorConstants  # noqa: E402
@@ -39,7 +38,6 @@ __all__ = [
     "ClassEdgeBuilder",
     "ClassRecord",
     "DeckBundleWriter",
-    "DeckDataMirror",
     "Deliverable",
     "DocsExtractorCli",
     "ExtractorConstants",

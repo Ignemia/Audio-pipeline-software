@@ -1,4 +1,4 @@
-"""Writes and verifies compact JSON bundles under docs/deck_data/ and cfg/."""
+"""Writes compact JSON bundles under docs/deck_data/ and checks the tracked ones."""
 
 import json
 from pathlib import Path
@@ -14,7 +14,7 @@ from tools.docs_extractor.uml_bundle_packer import UmlBundlePacker
 
 
 class DeckBundleWriter:
-    """Serializes AST, CFG, and plan JSON files deterministically and checks drift."""
+    """The diagrams and flowcharts are built where they are needed; the roadmap files are in git."""
 
     def __init__(self, repo_root: Path) -> None:
         """Bind output directory under repo root."""
@@ -32,15 +32,26 @@ class DeckBundleWriter:
         files: list[FileRecord],
         plan_data: PlanData,
     ) -> bool:
-        """Write uml, modules, lazy cfg chunks, phases, milestones, and metadata JSON."""
+        """Write the generated bundles and the tracked phases and milestones JSON."""
         try:
-            self.__m_cfg_dir.mkdir(parents=True, exist_ok=True)
-            texts = self.__m_ast_files(files) | self.__m_plan_files(plan_data, files)
-            for target, text in texts.items():
+            self.m_write_bundles(files, plan_data)
+            for target, text in self.__m_plan_files(plan_data).items():
                 self.__m_write_text(target, text)
             return True
         except Exception as exc:
             raise RuntimeError(f"Failed writing deck bundles: {exc}") from exc
+        finally:
+            pass
+
+    def m_write_bundles(self, files: list[FileRecord], plan_data: PlanData) -> bool:
+        """Write uml, modules, lazy cfg chunks and metadata JSON: everything git does not hold."""
+        try:
+            self.__m_cfg_dir.mkdir(parents=True, exist_ok=True)
+            for target, text in self.__m_bundle_files(files, plan_data).items():
+                self.__m_write_text(target, text)
+            return True
+        except Exception as exc:
+            raise RuntimeError(f"Failed writing the generated bundles: {exc}") from exc
         finally:
             pass
 
@@ -59,33 +70,25 @@ class DeckBundleWriter:
         finally:
             pass
 
-    def m_verify_ast_sync(self, files: list[FileRecord]) -> list[str]:
-        """Return list of out-of-sync files comparing the scanned files against docs/deck_data/."""
-        drifts: list[str] = []
+    def m_check_bundles(self, files: list[FileRecord], plan_data: PlanData) -> list[str]:
+        """Generate every bundle without writing; return what the deck could not show."""
         try:
-            texts = self.__m_ast_files(files)
-            for target, text in texts.items():
-                self.__m_compare_file(target, text, drifts)
-            if self.__m_cfg_dir.is_dir():
-                for existing in sorted(self.__m_cfg_dir.glob("*.json")):
-                    if existing not in texts:
-                        drifts.append(f"Stale CFG file: {existing.name}")
-            drifts.extend(self.__m_unlayered_modules(files))
-            return drifts
+            if not self.__m_bundle_files(files, plan_data):
+                return ["The scan found no source file"]
+            return self.__m_unlayered_modules(files)
         except Exception as exc:
-            return [f"Verification error: {exc}"]
+            return [f"The bundles cannot be generated: {exc}"]
         finally:
             pass
 
     def m_verify_plan_sync(
         self,
         plan_data: PlanData,
-        files: list[FileRecord],
     ) -> list[str]:
-        """Return drift entries when phases, milestones or metadata JSON differ from live data."""
+        """Return drift entries when the phases or milestones JSON differ from the roadmap."""
         drifts: list[str] = []
         try:
-            for target, text in self.__m_plan_files(plan_data, files).items():
+            for target, text in self.__m_plan_files(plan_data).items():
                 self.__m_compare_file(target, text, drifts)
             return drifts
         except Exception as exc:
@@ -115,16 +118,24 @@ class DeckBundleWriter:
         finally:
             pass
 
-    def __m_ast_files(self, files: list[FileRecord]) -> dict[Path, str]:
-        """Return every file that is made from the sources, with its text."""
+    def __m_bundle_files(self, files: list[FileRecord], plan_data: PlanData) -> dict[Path, str]:
+        """Return every generated file that git does not hold, with its text."""
         try:
             out_dir = self.__m_out_dir
             classes = self.__m_classes(files)
+            roadmap = RoadmapBundleBuilder()
             payloads = {
                 out_dir / ExtractorConstants.UML_BUNDLE_FILE: UmlBundlePacker().m_pack(classes),
                 out_dir / ExtractorConstants.MODULES_BUNDLE_FILE: ModuleBundleBuilder().m_build(
                     files
                 ),
+                out_dir / ExtractorConstants.METADATA_FILE: {
+                    "phase_count": len(roadmap.m_build_phases(plan_data)),
+                    "milestone_count": len(roadmap.m_build_milestones(plan_data)),
+                    "class_count": sum(record.m_is_class for record in classes),
+                    "edge_count": len(ClassEdgeBuilder().m_build(classes)),
+                    "module_count": len({file.m_module for file in files}),
+                },
             }
             for record in classes:
                 payloads[self.__m_cfg_dir / f"{record.m_class_id}.json"] = {
@@ -142,25 +153,14 @@ class DeckBundleWriter:
     def __m_plan_files(
         self,
         plan_data: PlanData,
-        files: list[FileRecord],
     ) -> dict[Path, str]:
         """Return every file that is made from the roadmap, with its text."""
         try:
             out_dir = self.__m_out_dir
             roadmap = RoadmapBundleBuilder()
-            phases = roadmap.m_build_phases(plan_data)
-            milestones = roadmap.m_build_milestones(plan_data)
-            classes = self.__m_classes(files)
             payloads = {
-                out_dir / ExtractorConstants.PHASES_FILE: phases,
-                out_dir / ExtractorConstants.MILESTONES_FILE: milestones,
-                out_dir / ExtractorConstants.METADATA_FILE: {
-                    "phase_count": len(phases),
-                    "milestone_count": len(milestones),
-                    "class_count": sum(record.m_is_class for record in classes),
-                    "edge_count": len(ClassEdgeBuilder().m_build(classes)),
-                    "module_count": len({file.m_module for file in files}),
-                },
+                out_dir / ExtractorConstants.PHASES_FILE: roadmap.m_build_phases(plan_data),
+                out_dir / ExtractorConstants.MILESTONES_FILE: roadmap.m_build_milestones(plan_data),
             }
             return {target: self.__m_serialize(payload) for target, payload in payloads.items()}
         except Exception:

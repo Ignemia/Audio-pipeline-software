@@ -20,11 +20,7 @@ class TestDeckBundleWriter:
             stale.parent.mkdir(parents=True)
             stale.write_text("{}", encoding="utf-8")
             assert writer.m_write_all(files, plan_data)
-            assert writer.m_verify_plan_sync(plan_data, files) == []
-            assert writer.m_verify_ast_sync(files) == [
-                "Stale CFG file: 7.json",
-                "No layer for package: src.meter (see MODULE_COLUMNS)",
-            ]
+            assert writer.m_verify_plan_sync(plan_data) == []
             assert stale.is_file()
             assert writer.m_remove_stale_cfg(files) == 1
             assert [path.name for path in stale.parent.iterdir()] == ["Meter.json"]
@@ -41,11 +37,10 @@ class TestDeckBundleWriter:
                 folder.mkdir(parents=True)
                 source = f"class {package.title()}:\n    pass\n"
                 (folder / "meter.py").write_text(source, encoding="utf-8")
-            drifts = DeckBundleWriter(tmp_path).m_verify_ast_sync(
-                PythonAstScanner(tmp_path).m_scan()
+            problems = DeckBundleWriter(tmp_path).m_check_bundles(
+                PythonAstScanner(tmp_path).m_scan(), PlanData(())
             )
-            unlayered = [drift for drift in drifts if drift.startswith("No layer")]
-            assert unlayered == ["No layer for package: src.brandnew (see MODULE_COLUMNS)"]
+            assert problems == ["No layer for package: src.brandnew (see MODULE_COLUMNS)"]
         except Exception:
             raise
         finally:
