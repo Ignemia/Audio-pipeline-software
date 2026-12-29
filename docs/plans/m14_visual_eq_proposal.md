@@ -2,7 +2,6 @@
 
 Date: 2026-12-22. Branch: `feature/M-14-M-15-visual_graphic_eq` (from `dev` `03ec4c0`).
 Status: history, built by [`m14_visual_eq_plan.md`](./m14_visual_eq_plan.md). It was the design with the maintainer's decisions of 2026-12-22: Section 1 and the "Today" column of section 6 are the state before M14.
-signatures or tasks.
 
 ## 1. What existed before M14
 

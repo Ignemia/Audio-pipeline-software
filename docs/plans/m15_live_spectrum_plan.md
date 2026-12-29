@@ -24,7 +24,7 @@ Assumed: View A/B is also on at first, and off means "after only".
 5. **An own stream** `GET /api/spectrum/stream` that runs the analyzer only while someone watches. The `rta` field of
    the telemetry stream stays `null`.
 
-## Open: which signal
+## Which signal (answered: the full chain was built)
 The spectrum shows the **full chain** that feeds your output (recommended). The popup itself lets you hear the
 microphone through the equalizer alone, so a closed gate can empty the picture while you still hear room noise.
 Showing what you hear instead needs a tap in the listening path, and does not show what others receive.
@@ -67,7 +67,7 @@ Showing what you hear instead needs a tap in the listening path, and does not sh
 
 Webapp: `spectrumStream.ts` (connection, outside the components, because the panel is rebuilt on every preset change),
 `spectrumLayer.ts` (mapping and drawing), `spectrumPrefs.ts` (remembered choices), `eqPlotNotice.ts` (why the picture is missing), a second canvas in `RaEqCanvas.vue`,
-the buttons in `RaNodeModal.vue`.
+the two buttons in `RaEqSpectrumSwitches.vue` (built in `RaNodeModal.vue`).
 
 ## Rules that keep it correct
 - **Before** is the block offered just before `eq` in the same pass. No lookup in the graph, always aligned, safe while rewiring.

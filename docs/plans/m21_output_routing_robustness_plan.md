@@ -1,7 +1,8 @@
 # M21 Plan: Output Routing Robustness (21-002A verification items 2–6)
 
-> **Status: implemented 2026-12-09 (T-ORR-01 – T-ORR-06 green; manual TC20 step 8 pending).** Plan 2026-12-09; implementation authorised by the user on 2026-12-09 ("prepare the plan, do research write dossier and when it has a full plan implement it").** Follows the 21-002A verification (`m21_virtual_input_output_plan.md` §12). Items 1 and 7 are deferred as `KD-008` / `KD-009`; the fill-loop aliasing is `KD-010` (separate plan `m21_output_fill_estimator_plan.md`).
+> **Status: implemented 2026-12-09 (T-ORR-01 – T-ORR-06 green; manual TC20 step 8 pending).** Plan 2026-12-09; implementation authorised by the user on 2026-12-09 ("prepare the plan, do research write dossier and when it has a full plan implement it"). Follows the 21-002A verification (`m21_virtual_input_output_plan.md` §12). Items 1 and 7 are deferred as `KD-008` / `KD-009`; the fill-loop aliasing is `KD-010` (separate plan `m21_output_fill_estimator_plan.md`).
 > **Research**: dossier `agent_memory/artifacts/dossiers/m21_output_routing_robustness/` (S1–S13, experiments E1–E3). Not a DSP stage; no `docs/dsp_research` entry needed.
+> **Names today** (the text below keeps the names it was built with): `m_apply_saved`, `m_run_refresh`, `m_retry_failed`, `m_shutdown` and `m_reload_from_store` are in `OutputRoutingService` (`src/config`), not in `OutputRoutingController`; `m_check_stream` is `HardwareOutputStreamService.m_close_if_stopped`; the lock is `DeviceRoutingParts.m_write_lock`; the refresh guard is `InputReconnectPass.m_run_refresh`; replace, reset and import are in `SettingsApplyService`, whose `c_FillOmitted` took over from `Api_Keep_Omitted_Global`.
 
 ## 0. Problem
 

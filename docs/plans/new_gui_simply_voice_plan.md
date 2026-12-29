@@ -44,6 +44,8 @@ Design: "Simply Voice app" artifact, version `1798294447-4405`. Re-check the ver
 
 ## 3. Styles
 
+Since `e4493b35a` the style files are named by content (`tokens.styl`, `node-card.styl`, `virtual-input.styl`, ...). The `sv-*` and `ws-*` names below are the ones this plan was built with; the colours the game warning window copies are in `tokens.styl`.
+
 - The design's `tokens.css` becomes `sv-0-tokens.styl`, which the app loads first (`review.html` only forwards to the Compare tab and loads no styles). The old variable names stay as aliases, so existing rules pick up the new colours.
 - Fixed hex colours in `ws-1` to `ws-9` and the `.vue`/`.ts` files become tokens; `review-page.styl` is removed. Canvas code reads them through the existing `eqTheme.ts` approach.
 - New files, each under the 750-line limit: `sv-1-shell.styl`, `sv-2-controls.styl`, `sv-3-dialogs.styl`, `sv-4-nodes.styl`, `sv-5-stats.styl`, `sv-6-settings.styl`, `sv-7-small-dialogs.styl`, `sv-8-node-dialogs.styl`, `sv-9-node-dialogs-compact.styl`, `sv-10-compare.styl`, `sv-11-compare-take.styl`, `sv-12-compare-compact.styl`, and the helper `token-mix.styl`. `workstation.styl` loads them.
@@ -97,6 +99,8 @@ Total = microphone + filters + computing time of one block + virtual input. It i
 - Microphone: what the stream reports, but at least one block at the microphone's own rate.
 - Filters: delay samples of the enabled nodes of the running plan, divided by the sample rate. A node the fault breaker switched off counts only if it keeps its delay (Speech Gate).
 - Virtual input: `fill_ms` + `device_latency_ms` while it streams, else 0.
+
+Changed by Task 21-007, so the table and the rule for the filters are as built before it: `ChainDelayReporter` was replaced by `NodeDelayEstimator`; it is `VoiceDelayReporter(estimator: NodeDelayEstimator, engine, telemetry)` with `m_get_rows` and `m_get_state_fields` instead of `m_get_total_ms`; `EngineControlController(get_voice_delays=...)` replaces `get_voice_delay_ms`; `m_keeps_delay_when_tripped` and `Aec_Held_Db` are gone, and so is the public `m_input_stream` (now `AudioEngineService.m_get_input_latency_ms`).
 
 | Class or file | Signatures and constants |
 |---|---|
