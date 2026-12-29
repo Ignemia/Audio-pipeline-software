@@ -25,15 +25,15 @@ class ExecutionPlanCompiler:
             active_ids = tuple(nid for nid in ordered_all if nid in reachable)
             inputs_by_node: dict[str, list[GraphEdge]] = {}
             for edge in edges:
-                if edge.m_get_source_id() in reachable and edge.m_get_target_id() in reachable:
-                    inputs_by_node.setdefault(edge.m_get_target_id(), []).append(edge)
+                if edge.m_source_id in reachable and edge.m_target_id in reachable:
+                    inputs_by_node.setdefault(edge.m_target_id, []).append(edge)
             plan = CompiledExecutionPlan(
-                version=version,
-                ordered_nodes=tuple(nodes[nid] for nid in active_ids),
-                ordered_ids=active_ids,
-                inputs_by_node={nid: tuple(inputs) for nid, inputs in inputs_by_node.items()},
-                has_complete_path=has_complete,
-                nodes_by_id=dict(nodes),
+                m_version=version,
+                m_ordered_nodes=tuple(nodes[nid] for nid in active_ids),
+                m_ordered_ids=active_ids,
+                m_inputs_by_node={nid: tuple(inputs) for nid, inputs in inputs_by_node.items()},
+                m_has_complete_path=has_complete,
+                m_nodes_by_id=dict(nodes),
             )
             return ServiceResult.s_Ok(plan, GraphConstants.MSG_PLAN_COMPILED)
         except Exception as exc:
@@ -55,8 +55,8 @@ class ExecutionPlanCompiler:
             in_degree: dict[str, int] = dict.fromkeys(nodes, 0)
             adjacency: dict[str, list[str]] = {nid: [] for nid in nodes}
             for edge in edges:
-                src = edge.m_get_source_id()
-                dst = edge.m_get_target_id()
+                src = edge.m_source_id
+                dst = edge.m_target_id
                 if src == dst or src not in in_degree or dst not in in_degree:
                     return None
                 adjacency[src].append(dst)
@@ -118,8 +118,8 @@ class ExecutionPlanCompiler:
             successors: dict[str, list[str]] = {nid: [] for nid in nodes}
             predecessors: dict[str, list[str]] = {nid: [] for nid in nodes}
             for edge in edges:
-                successors[edge.m_get_source_id()].append(edge.m_get_target_id())
-                predecessors[edge.m_get_target_id()].append(edge.m_get_source_id())
+                successors[edge.m_source_id].append(edge.m_target_id)
+                predecessors[edge.m_target_id].append(edge.m_source_id)
             from_input = ExecutionPlanCompiler.c_CollectReachable(
                 GraphConstants.INPUT_NODE_ID, successors
             )
@@ -145,15 +145,15 @@ class ExecutionPlanCompiler:
         try:
             taken: set[tuple[str, InputPortRole]] = set()
             for edge in edges:
-                port = (edge.m_get_target_id(), edge.m_get_target_port())
+                port = (edge.m_target_id, edge.m_target_port)
                 if port in taken:
                     return f"{GraphConstants.MSG_INPUT_TAKEN} '{port[0]}'"
                 taken.add(port)
             active, _is_complete = ExecutionPlanCompiler.s_FindActiveNodes(nodes, edges)
-            fed = {edge.m_get_target_id() for edge in edges} | {GraphConstants.INPUT_NODE_ID}
+            fed = {edge.m_target_id for edge in edges} | {GraphConstants.INPUT_NODE_ID}
             for edge in edges:
-                source_id = edge.m_get_source_id()
-                is_on_voice = edge.m_get_target_port() == InputPortRole.MAIN and source_id in active
+                source_id = edge.m_source_id
+                is_on_voice = edge.m_target_port == InputPortRole.MAIN and source_id in active
                 if is_on_voice and source_id not in fed:
                     return f"{GraphConstants.MSG_NODE_WITHOUT_INPUT}: '{source_id}'"
             return ""

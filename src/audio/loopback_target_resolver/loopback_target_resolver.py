@@ -18,8 +18,8 @@ class LoopbackTargetResolver:
         try:
             graph = pipeline.m_get_graph()
             used_ids = (
-                *graph.m_get_active_plan().m_get_ordered_ids(),
-                *pipeline.m_get_audition_selection().m_get_selected_ids(),
+                *graph.m_get_active_plan().m_ordered_ids,
+                *pipeline.m_get_audition_selection().m_selected_ids,
             )
             return LoopbackTargetResolver.s_Resolve(
                 graph.m_get_node(NodeIds.AEC).m_get_data(), NodeIds.AEC in used_ids

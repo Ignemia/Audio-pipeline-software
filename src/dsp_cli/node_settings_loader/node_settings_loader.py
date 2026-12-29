@@ -16,7 +16,7 @@ class NodeSettingsLoader:
         """Return ServiceResult[NodeSettings]; None path yields node defaults."""
         try:
             if path is None:
-                return ServiceResult.s_Ok(NodeSettings(enabled=True, mode=None, params={}))
+                return ServiceResult.s_Ok(NodeSettings(m_enabled=True, m_mode=None, m_params={}))
             try:
                 raw = json.loads(path.read_text(encoding=CliConstants.SETTINGS_ENCODING))
             except (OSError, ValueError) as exc:
@@ -86,7 +86,7 @@ class NodeSettingsLoader:
                     for key, value in obj.items()
                     if key not in CliConstants.SETTINGS_META_KEYS
                 }
-            return ServiceResult.s_Ok(NodeSettings(enabled=enabled, mode=mode, params=params))
+            return ServiceResult.s_Ok(NodeSettings(m_enabled=enabled, m_mode=mode, m_params=params))
         except Exception as exc:
             return ServiceResult.s_Err(str(exc), code=StatusCode.ERROR)
         finally:

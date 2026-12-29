@@ -59,7 +59,7 @@ class TestAudioTapFanOut:
             pipe = self.c_Pipeline()
             first, second = RecordingAudioTapSink(), RecordingAudioTapSink()
             assert pipe.m_add_tap_sink(first) and pipe.m_add_tap_sink(second)
-            master = pipe.m_process_block(self.c_Block(0)).m_get_master_buffer()
+            master = pipe.m_process_block(self.c_Block(0)).m_master_buffer
             for sink in (first, second):
                 assert [tap for tap, _ in sink.m_offers] == ORDER
                 assert np.array_equal(sink.m_offers[2][1], self.c_Block(0) * 2.0)
@@ -121,7 +121,7 @@ class TestAudioTapFanOut:
             broken = RaisingTapSink(fail_on_armed)
             for sink in (before, broken, after):
                 assert pipe.m_add_tap_sink(sink)
-            master = pipe.m_process_block(self.c_Block(0)).m_get_master_buffer()
+            master = pipe.m_process_block(self.c_Block(0)).m_master_buffer
             assert np.array_equal(master, self.c_Block(0) * 2.0)
             for sink in (before, after):
                 assert [tap for tap, _ in sink.m_offers] == ORDER

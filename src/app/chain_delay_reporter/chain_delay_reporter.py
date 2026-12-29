@@ -21,10 +21,10 @@ class ChainDelayReporter:
         """Return the delay in ms rounded to one decimal, or None without a complete path."""
         try:
             plan = self.__m_graph.m_get_active_plan()
-            if not plan.m_has_complete_path():
+            if not plan.m_has_complete_path:
                 return ServiceResult.s_Ok(None)
             delay_ms = 0.0
-            for node in plan.m_get_ordered_nodes():
+            for node in plan.m_ordered_nodes:
                 if not isinstance(node, ILatencyReportingNode) or not node.m_is_enabled():
                     continue
                 if (

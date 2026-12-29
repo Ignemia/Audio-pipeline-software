@@ -1,6 +1,6 @@
 """Failures of the graph and the offline factory are returned, raised or reported."""
 
-from unittest.mock import Mock
+from unittest.mock import Mock, PropertyMock
 
 import numpy as np
 import pytest
@@ -78,7 +78,7 @@ class TestGraphFailureResults:
             ids = ("input", "output")
             nodes: dict[str, AudioNode] = {name: PassthroughAudioNode(name, name) for name in ids}
             broken = Mock()
-            broken.m_get_source_id.side_effect = AttributeError("broken edge")
+            type(broken).m_source_id = PropertyMock(side_effect=ValueError("broken edge"))
             with pytest.raises(RuntimeError, match="s_Sort"):
                 ExecutionPlanCompiler.s_Sort(nodes, [broken])
             with pytest.raises(RuntimeError, match="s_FindActiveNodes"):

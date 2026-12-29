@@ -75,7 +75,7 @@ class TestStateStoreFullDisk:
                     ),
                     SettingsSaving.NOW_OR_NEXT,
                 ),
-                lambda doc: doc.m_get_audition().m_get_selected_ids() == (NodeIds.GATE,),
+                lambda doc: doc.m_get_audition().m_selected_ids == (NodeIds.GATE,),
                 id="audition",
             ),
             pytest.param(

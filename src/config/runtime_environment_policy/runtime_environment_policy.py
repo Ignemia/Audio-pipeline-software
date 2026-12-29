@@ -139,8 +139,8 @@ class RuntimeEnvironmentPolicy:
         """Refuse edges that reach a locked node."""
         try:
             for edge in edges:
-                src = edge.m_get_source_id()
-                dst = edge.m_get_target_id()
+                src = edge.m_source_id
+                dst = edge.m_target_id
                 if not self.m_is_node_id_usable(src, graph) or not self.m_is_node_id_usable(
                     dst, graph
                 ):
@@ -201,22 +201,22 @@ class RuntimeEnvironmentPolicy:
             kept = list(edges)
             for locked_id in self.__m_locked_nodes:
                 sources = [
-                    edge.m_get_source_id()
+                    edge.m_source_id
                     for edge in kept
-                    if edge.m_get_target_id() == locked_id
-                    and edge.m_get_target_port() == InputPortRole.MAIN
+                    if edge.m_target_id == locked_id
+                    and edge.m_target_port == InputPortRole.MAIN
                 ]
                 joined = [
-                    GraphEdge(source, edge.m_get_target_id(), edge.m_get_target_port())
+                    GraphEdge(source, edge.m_target_id, edge.m_target_port)
                     for edge in kept
-                    if edge.m_get_source_id() == locked_id
+                    if edge.m_source_id == locked_id
                     for source in sources
-                    if source != edge.m_get_target_id()
+                    if source != edge.m_target_id
                 ]
                 kept = [
                     edge
                     for edge in kept
-                    if locked_id not in (edge.m_get_source_id(), edge.m_get_target_id())
+                    if locked_id not in (edge.m_source_id, edge.m_target_id)
                 ] + joined
             return list(dict.fromkeys(kept))
         except Exception:

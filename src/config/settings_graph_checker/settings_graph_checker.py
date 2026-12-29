@@ -59,8 +59,8 @@ class SettingsGraphChecker:
         try:
             edges = document.m_get_edges()
             for edge in edges:
-                src = edge.m_get_source_id()
-                dst = edge.m_get_target_id()
+                src = edge.m_source_id
+                dst = edge.m_target_id
                 if src == dst:
                     return self.c_Refuse(f"{SettingsSchemaConstants.MSG_SELF_LOOP}: '{src}'")
                 if graph.m_get_node(src).m_is_err() or graph.m_get_node(dst).m_is_err():
@@ -79,7 +79,7 @@ class SettingsGraphChecker:
     ) -> ServiceResult[bool]:
         """The nodes chosen for listening must exist."""
         try:
-            for node_id in document.m_get_audition().m_get_selected_ids():
+            for node_id in document.m_get_audition().m_selected_ids:
                 if graph.m_get_node(node_id).m_is_err():
                     return self.c_Refuse(f"Unknown node '{node_id}' in audition selection")
             return ServiceResult.s_Ok(True)
@@ -119,7 +119,7 @@ class SettingsGraphChecker:
             if wired.m_is_err():
                 return wired
             heard = policy.m_validate_audition_ids(
-                document.m_get_audition().m_get_selected_ids(), graph
+                document.m_get_audition().m_selected_ids, graph
             )
             if heard.m_is_err():
                 return heard

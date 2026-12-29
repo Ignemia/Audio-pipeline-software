@@ -119,7 +119,7 @@ class TestVoiceDelayReporter:
             assert without_packet > 0.0
 
             packet = create_autospec(PipelineTelemetryPacket, instance=True)
-            packet.m_get_total_dsp_us.return_value = 4000.0
+            packet.m_total_dsp_us = 4000.0
             telemetry = create_autospec(ITelemetryPacketSource, instance=True)
             telemetry.m_get_latest.return_value = ServiceResult.s_Ok(packet)
             assert self.c_Total(stack, telemetry) == pytest.approx(
@@ -218,7 +218,7 @@ class TestVoiceDelayReporter:
 
             chain.m_get_delay_ms.return_value = ServiceResult.s_Ok(FILTERS_MS)
             packet = create_autospec(PipelineTelemetryPacket, instance=True)
-            packet.m_get_total_dsp_us.return_value = bad_value
+            packet.m_total_dsp_us = bad_value
             telemetry = create_autospec(ITelemetryPacketSource, instance=True)
             telemetry.m_get_latest.return_value = ServiceResult.s_Ok(packet)
             bad_compute_res = VoiceDelayReporter(

@@ -67,7 +67,7 @@ def Audio_Process_Engine_Block(
             raw_norm, far_end_reference=ref_view, ref_has_signal=ref_state.m_has_signal()
         )
         total_ns = time.perf_counter_ns() - t_start
-        monitor_buf = block_out.m_get_monitor_buffer()
+        monitor_buf = block_out.m_monitor_buffer
 
         monitor_on = cfg.m_monitor_enabled
         target = cfg.m_monitor_target
@@ -79,16 +79,16 @@ def Audio_Process_Engine_Block(
         hw_monitor = (
             monitor_buf if monitor_on and target == MonitorOutputTarget.HARDWARE_DEVICE else None
         )
-        output_bus.m_push(block_out.m_get_master_buffer(), hw_monitor)
+        output_bus.m_push(block_out.m_master_buffer, hw_monitor)
 
         telemetry.m_collect_cycle(
             input_buffer=raw_norm,
             output_buffer=monitor_buf,
             total_dsp_ns=total_ns,
-            executed_nodes=block_out.m_get_executed_nodes(),
+            executed_nodes=block_out.m_executed_nodes,
             read_ring_metrics=read_ring_metrics,
-            audition_label=block_out.m_get_audition_label(),
-            audition_nodes=block_out.m_get_audition_nodes(),
+            audition_label=block_out.m_audition_label,
+            audition_nodes=block_out.m_audition_nodes,
         )
         return next_ref
     except Exception as exc:

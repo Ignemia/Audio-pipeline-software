@@ -46,9 +46,9 @@ class GraphEdgeParser:
             )
             return ServiceResult.s_Ok(
                 GraphEdge(
-                    source_id=NodeIdNormalizer.s_Normalize(raw_src),
-                    target_id=NodeIdNormalizer.s_Normalize(raw_dst),
-                    target_port=port,
+                    m_source_id=NodeIdNormalizer.s_Normalize(raw_src),
+                    m_target_id=NodeIdNormalizer.s_Normalize(raw_dst),
+                    m_target_port=port,
                 )
             )
         except Exception as exc:

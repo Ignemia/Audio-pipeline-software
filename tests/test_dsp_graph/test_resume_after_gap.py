@@ -62,7 +62,7 @@ class TestResumeAfterGap:
             assert graph.m_replace_edges(through).m_is_ok()
             silence = np.zeros(B.BLOCK, dtype=np.float32)
             peaks = [
-                float(np.max(np.abs(pipe.m_process_block(silence.copy()).m_get_master_buffer())))
+                float(np.max(np.abs(pipe.m_process_block(silence.copy()).m_master_buffer)))
                 for _ in range(SILENT_BLOCKS)
             ]
             assert max(peaks) < PEAK_LIMIT, peaks
@@ -87,7 +87,7 @@ class TestResumeAfterGap:
                 pipe.m_process_block(self.c_Loud(i))
             assert pipe.m_set_audition_selection(solo).m_is_ok()
             heard = np.concatenate(
-                [pipe.m_process_block(silence.copy()).m_get_monitor_buffer().copy()
+                [pipe.m_process_block(silence.copy()).m_monitor_buffer.copy()
                  for _ in range(SILENT_BLOCKS)]
             )
             # the first 5 ms still fade out of the master chain, whose own filter rings on
@@ -109,7 +109,7 @@ class TestResumeAfterGap:
             assert pipe.m_update_sample_rate(B.FS).m_is_ok()
             silence = np.zeros(B.BLOCK, dtype=np.float32)
             peaks = [
-                float(np.max(np.abs(pipe.m_process_block(silence.copy()).m_get_monitor_buffer())))
+                float(np.max(np.abs(pipe.m_process_block(silence.copy()).m_monitor_buffer)))
                 for _ in range(SILENT_BLOCKS)
             ]
             assert max(peaks) < PEAK_LIMIT, peaks
@@ -130,13 +130,13 @@ class TestResumeAfterGap:
             assert pipe.m_set_audition_selection(solo).m_is_ok()
             before = self.c_Loud(0)
             for i in range(LOUD_BLOCKS):
-                before = pipe.m_process_block(self.c_Loud(i)).m_get_monitor_buffer().copy()
+                before = pipe.m_process_block(self.c_Loud(i)).m_monitor_buffer.copy()
             master = AuditionSelection()
             if is_prepared:
                 assert pipe.m_switch_audition(master, lambda select: select()).m_is_ok()
             else:
                 assert pipe.m_set_audition_selection(master).m_is_ok()
-            after = pipe.m_process_block(self.c_Loud(LOUD_BLOCKS)).m_get_monitor_buffer()
+            after = pipe.m_process_block(self.c_Loud(LOUD_BLOCKS)).m_monitor_buffer
             normal_step = float(np.max(np.abs(np.diff(before))))
             assert abs(float(after[0] - before[-1])) < 2.0 * normal_step
         except Exception:

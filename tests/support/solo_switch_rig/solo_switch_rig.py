@@ -98,7 +98,7 @@ class SoloSwitchRig:
             block = np.full(self.BLOCK, 0.1, dtype=np.float32)
             while not self.__m_stop.is_set():
                 self.m_executor.m_drain()
-                nodes = self.m_pipe.m_process_block(block).m_get_audition_nodes()
+                nodes = self.m_pipe.m_process_block(block).m_audition_nodes
                 self.m_heard.append(tuple(node.m_get_node_id() for node in nodes))
                 time.sleep(0.001)
             return len(self.m_heard)

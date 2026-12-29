@@ -211,7 +211,7 @@ class SettingsRuntimeHydrator:
             on_canvas = set(document.m_get_active_nodes())
             valid_aud_ids = [
                 nid
-                for nid in saved_audition.m_get_selected_ids()
+                for nid in saved_audition.m_selected_ids
                 if nid in on_canvas
                 and self.__m_graph.m_get_node(nid).m_is_ok()
                 and (
@@ -219,8 +219,8 @@ class SettingsRuntimeHydrator:
                     or self.__m_env_policy.m_is_node_id_usable(nid, self.__m_graph)
                 )
             ]
-            is_lost = bool(saved_audition.m_get_selected_ids()) and not valid_aud_ids
-            if saved_audition.m_get_mode() == AuditionMode.MULTI_SUBCHAIN and not is_lost:
+            is_lost = bool(saved_audition.m_selected_ids) and not valid_aud_ids
+            if saved_audition.m_mode == AuditionMode.MULTI_SUBCHAIN and not is_lost:
                 selection = AuditionSelection.s_FromNodeIds(
                     valid_aud_ids,
                     explicit_mode=AuditionMode.MULTI_SUBCHAIN,

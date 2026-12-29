@@ -65,7 +65,7 @@ class VoiceDelayReporter:
                 packet = latest.m_get_data()
                 if packet is None:
                     return self.__m_fail("Telemetry packet missing")
-                computing_ms = packet.m_get_total_dsp_us() / DspBaseConstants.US_PER_MS
+                computing_ms = packet.m_total_dsp_us / DspBaseConstants.US_PER_MS
             input_ms = self.__m_get_input_ms()
             output_ms = self.__m_get_output_ms()
             # input and output are checked where they are read

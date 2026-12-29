@@ -40,7 +40,7 @@ class WavFileIo:
                 np.ascontiguousarray(norm[:, i], dtype=np.float32)
                 for i in range(norm.shape[1])
             ]
-            return ServiceResult.s_Ok(AudioClip(sample_rate=rate, channels=channels))
+            return ServiceResult.s_Ok(AudioClip(m_sample_rate=rate, m_channels=channels))
         except Exception as exc:
             return ServiceResult.s_Err(str(exc), code=StatusCode.ERROR)
         finally:

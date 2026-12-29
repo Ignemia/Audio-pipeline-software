@@ -16,8 +16,8 @@ class TestGraphEdgeParser:
             )
             edge = res.m_get_data()
             assert res.m_is_ok() and edge is not None
-            assert edge.m_get_source_id() == "input" and edge.m_get_target_id() == "aec"
-            assert edge.m_get_target_port() == InputPortRole.MAIN
+            assert edge.m_source_id == "input" and edge.m_target_id == "aec"
+            assert edge.m_target_port == InputPortRole.MAIN
         except Exception:
             raise
         finally:
@@ -32,9 +32,9 @@ class TestGraphEdgeParser:
             edge = res.m_get_data()
             assert edge is not None
             assert (
-                edge.m_get_source_id() == "anc_input" and edge.m_get_target_id() == "anc_filter"
+                edge.m_source_id == "anc_input" and edge.m_target_id == "anc_filter"
             )
-            assert edge.m_get_target_port() == InputPortRole.ANC_REF
+            assert edge.m_target_port == InputPortRole.ANC_REF
         except Exception:
             raise
         finally:

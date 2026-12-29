@@ -147,7 +147,7 @@ class TestLiveGraphAndAuditionCommandsApi:
             for key, spy in spies.items():
                 assert spy.m_thread_names, key
                 assert worker not in spy.m_thread_names, key
-            plan_ids = h.m_graph.m_get_active_plan().m_get_ordered_ids()
+            plan_ids = h.m_graph.m_get_active_plan().m_ordered_ids
             assert LiveUpdateTestConstants.AEC_ID in plan_ids
             assert LiveUpdateTestConstants.GATE_ID not in plan_ids
         except Exception:
@@ -168,7 +168,7 @@ class TestLiveGraphAndAuditionCommandsApi:
                 LiveTopologyPayloads.c_AecChain(),
             )
             assert code == HTTPStatus.OK
-            plan_before = h.m_graph.m_get_active_plan().m_get_ordered_ids()
+            plan_before = h.m_graph.m_get_active_plan().m_ordered_ids
             selection_before = h.m_pipeline.m_get_audition_selection()
 
             code, resp = h.m_request_json(
@@ -178,7 +178,7 @@ class TestLiveGraphAndAuditionCommandsApi:
             )
             assert code == HTTPStatus.BAD_REQUEST
             assert resp["success"] is False
-            assert h.m_graph.m_get_active_plan().m_get_ordered_ids() == plan_before
+            assert h.m_graph.m_get_active_plan().m_ordered_ids == plan_before
 
             code, _ = h.m_request_json(
                 "POST",

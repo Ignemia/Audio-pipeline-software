@@ -52,38 +52,38 @@ class TestAudioPipelineService:
             raw = np.full(128, 0.8, dtype=np.float32)
 
             out_master = pipe.m_process_block(raw)
-            np.testing.assert_allclose(out_master.m_get_master_buffer(), 0.2, atol=1e-5)
-            np.testing.assert_allclose(out_master.m_get_monitor_buffer(), 0.2, atol=1e-5)
+            np.testing.assert_allclose(out_master.m_master_buffer, 0.2, atol=1e-5)
+            np.testing.assert_allclose(out_master.m_monitor_buffer, 0.2, atol=1e-5)
 
             sel_raw = AuditionSelection.s_FromNodeIds(["input"])
-            assert sel_raw.m_get_mode() == AuditionMode.MIC_INPUT
+            assert sel_raw.m_mode == AuditionMode.MIC_INPUT
             pipe.m_set_audition_selection(sel_raw)
 
             b1 = pipe.m_process_block(raw)
-            first_monitor = b1.m_get_monitor_buffer().copy()  # good until the next block
+            first_monitor = b1.m_monitor_buffer.copy()  # good until the next block
             pipe.m_process_block(raw)
             b3 = pipe.m_process_block(raw)
-            np.testing.assert_allclose(b1.m_get_master_buffer(), 0.2, atol=1e-5)
+            np.testing.assert_allclose(b1.m_master_buffer, 0.2, atol=1e-5)
             assert abs(float(first_monitor[0]) - 0.2) < 1e-4
             assert float(first_monitor[-1]) > 0.45
-            np.testing.assert_allclose(b3.m_get_monitor_buffer(), 0.8, atol=1e-5)
+            np.testing.assert_allclose(b3.m_monitor_buffer, 0.8, atol=1e-5)
 
             sel_solo = AuditionSelection.s_FromNodeIds(["node_a"])
-            assert sel_solo.m_get_mode() == AuditionMode.SOLO_NODE
+            assert sel_solo.m_mode == AuditionMode.SOLO_NODE
             pipe.m_set_audition_selection(sel_solo)
             out_solo = b3
             for _ in range(3):
                 out_solo = pipe.m_process_block(raw)
-            np.testing.assert_allclose(out_solo.m_get_master_buffer(), 0.2, atol=1e-5)
-            np.testing.assert_allclose(out_solo.m_get_monitor_buffer(), 0.4, atol=1e-5)
+            np.testing.assert_allclose(out_solo.m_master_buffer, 0.2, atol=1e-5)
+            np.testing.assert_allclose(out_solo.m_monitor_buffer, 0.4, atol=1e-5)
 
             sel_multi = AuditionSelection.s_FromNodeIds(["node_b", "node_a"])
-            assert sel_multi.m_get_mode() == AuditionMode.MULTI_SUBCHAIN
+            assert sel_multi.m_mode == AuditionMode.MULTI_SUBCHAIN
             pipe.m_set_audition_selection(sel_multi)
             out_multi = out_solo
             for _ in range(3):
                 out_multi = pipe.m_process_block(raw)
-            np.testing.assert_allclose(out_multi.m_get_monitor_buffer(), 0.2, atol=1e-5)
+            np.testing.assert_allclose(out_multi.m_monitor_buffer, 0.2, atol=1e-5)
         except Exception:
             raise
         finally:
@@ -97,7 +97,7 @@ class TestAudioPipelineService:
             raw = np.full(128, 0.7, dtype=np.float32)
             out = pipe.m_process_block(raw)
             np.testing.assert_array_equal(
-                out.m_get_master_buffer(), np.zeros(128, dtype=np.float32)
+                out.m_master_buffer, np.zeros(128, dtype=np.float32)
             )
         except Exception:
             raise
@@ -138,7 +138,7 @@ class TestAudioPipelineService:
             raw = np.full(128, 0.8, dtype=np.float32)
             for _ in range(4):
                 block = pipe.m_process_block(raw)
-            np.testing.assert_allclose(block.m_get_monitor_buffer(), level, atol=1e-5)
+            np.testing.assert_allclose(block.m_monitor_buffer, level, atol=1e-5)
             assert lock.m_acquired == 0
         except Exception:
             raise
@@ -171,7 +171,7 @@ class TestAudioPipelineService:
         try:
             pipe = self.s_MakePipeline()
             pipe.m_set_audition_selection(AuditionSelection.s_FromNodeIds(["node_a"]))
-            clone = pipe.m_process_block(np.zeros(128, np.float32)).m_get_audition_nodes()[-1]
+            clone = pipe.m_process_block(np.zeros(128, np.float32)).m_audition_nodes[-1]
             monkeypatch.setattr(clone, "m_reset", lambda: False)
             assert pipe.m_update_sample_rate(48000).m_is_err()
         except Exception:
@@ -186,8 +186,8 @@ class TestAudioPipelineService:
             selected = AuditionSelection.s_FromNodeIds(["node_a"])
             assert pipe.m_set_audition_selection(selected).m_is_ok()
             raw = np.full(128, 0.8, dtype=np.float32)
-            first = pipe.m_process_block(raw).m_get_monitor_buffer()
-            second = pipe.m_process_block(raw).m_get_monitor_buffer()  # 5 ms: still fading
+            first = pipe.m_process_block(raw).m_monitor_buffer
+            second = pipe.m_process_block(raw).m_monitor_buffer  # 5 ms: still fading
             assert np.shares_memory(first, second)
         except Exception:
             raise
@@ -202,11 +202,11 @@ class TestAudioPipelineService:
             pipe = AudioPipelineService(graph_service=graph, sample_rate=48000, buffer_size=128)
             raw = np.full(128, 0.8, dtype=np.float32)
             selected = AuditionSelection.s_FromNodeIds(["input"])
-            assert selected.m_get_mode() == AuditionMode.MIC_INPUT
+            assert selected.m_mode == AuditionMode.MIC_INPUT
             assert pipe.m_set_audition_selection(selected).m_is_ok()
             for _ in range(3):
                 block = pipe.m_process_block(raw)
-            np.testing.assert_allclose(block.m_get_monitor_buffer(), raw, atol=1e-6)
+            np.testing.assert_allclose(block.m_monitor_buffer, raw, atol=1e-6)
         except Exception:
             raise
         finally:
@@ -244,9 +244,9 @@ class TestAudioPipelineService:
             ring.m_drain(ring.DEFAULT_CAPACITY)
             for _ in range(3):
                 block = pipe.m_process_block(raw)
-                np.testing.assert_allclose(block.m_get_master_buffer(), 0.4, atol=1e-6)
-                np.testing.assert_allclose(block.m_get_monitor_buffer(), 0.4, atol=1e-6)
-                assert block.m_get_audition_label() == AuditionConstants.LABEL_MASTER
+                np.testing.assert_allclose(block.m_master_buffer, 0.4, atol=1e-6)
+                np.testing.assert_allclose(block.m_monitor_buffer, 0.4, atol=1e-6)
+                assert block.m_audition_label == AuditionConstants.LABEL_MASTER
             assert len(attempts) == 1  # not in every block
             assert len(ring.m_drain(ring.DEFAULT_CAPACITY)) == 1
 
@@ -254,7 +254,7 @@ class TestAudioPipelineService:
             assert broken.m_set_parameter("gain", 0.5).m_is_ok()  # a change allows a new attempt
             for _ in range(4):
                 block = pipe.m_process_block(raw)
-            assert block.m_get_audition_label() == selected.m_get_display_label()
+            assert block.m_audition_label == selected.m_get_display_label()
         except Exception:
             raise
         finally:

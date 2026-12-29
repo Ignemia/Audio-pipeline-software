@@ -128,7 +128,7 @@ class TestProfilesApi:
             assert listed["current"] == profile_id
             order = [NodeIds.INPUT, *nodes, NodeIds.OUTPUT]
             edges = harness.m_graph.m_get_edges()
-            wires = {(edge.m_get_source_id(), edge.m_get_target_id()) for edge in edges}
+            wires = {(edge.m_source_id, edge.m_target_id) for edge in edges}
             assert len(edges) == len(order) - 1, profile_id
             assert wires == set(zip(order, order[1:], strict=False)), profile_id
             return True

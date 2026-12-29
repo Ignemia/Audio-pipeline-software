@@ -29,7 +29,7 @@ class TestPipelineFaultSummary:
             block = Dsp_Fault_Tone()
             for _ in range(FaultTestConstants.LIMIT + 2):
                 out = pipeline.m_process_block(block)
-                np.testing.assert_allclose(out.m_get_monitor_buffer(), block)
+                np.testing.assert_allclose(out.m_monitor_buffer, block)
 
             summary = pipeline.m_build_fault_summary()
             assert summary.m_get_total_failures() == FaultTestConstants.LIMIT

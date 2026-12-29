@@ -61,7 +61,7 @@ class TelemetryStreamService(BaseSseStreamService):
             packet = res.m_get_data()
             if res.m_is_err() or packet is None:
                 return False
-            stamp = packet.m_get_timestamp_ns()
+            stamp = packet.m_timestamp_ns
             if stamp == self.__m_last_timestamp_ns:
                 return False
             frame = SsePacketSerializer.s_TelemetryFrame(
@@ -145,7 +145,7 @@ class TelemetryStreamService(BaseSseStreamService):
                 with self.__m_lock:
                     seq = self.__m_seq
                 seed = SsePacketSerializer.s_TelemetryFrame(
-                    packet.m_to_dict(), packet.m_get_timestamp_ns(), seq
+                    packet.m_to_dict(), packet.m_timestamp_ns, seq
                 )
                 if seed:
                     channel.m_push(seed)

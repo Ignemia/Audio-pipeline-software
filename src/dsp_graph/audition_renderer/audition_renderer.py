@@ -221,7 +221,7 @@ class AuditionRenderer:
         isolated shadow clones. Without them it is the master sound and None.
         """
         try:
-            if selection.m_get_mode() == AuditionMode.MASTER_OUTPUT:
+            if selection.m_mode == AuditionMode.MASTER_OUTPUT:
                 return master_output, ()
             primaries = self.__m_resolve_audition_chain(plan, selection)
             shadow_chain = self.__m_shadow_pool.m_resolve_chain(primaries, is_previous)
@@ -240,10 +240,10 @@ class AuditionRenderer:
     ) -> tuple[AudioNode, ...]:
         """Return the graph nodes whose clones a selection plays, in order (master: none)."""
         try:
-            mode = selection.m_get_mode()
+            mode = selection.m_mode
             if mode == AuditionMode.MASTER_OUTPUT:
                 return ()
-            selected_ids = selection.m_get_selected_ids()
+            selected_ids = selection.m_selected_ids
             targets: tuple[AudioNode, ...] = ()
             if mode != AuditionMode.MIC_INPUT:
                 targets = self.__m_resolve_ordered_subchain(plan, selected_ids)

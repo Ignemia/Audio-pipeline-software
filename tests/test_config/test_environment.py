@@ -118,7 +118,7 @@ class TestRuntimeEnvironmentPolicy:
             baseline_edges = policy.m_build_default_edges(
                 ("input", "output"), "input", "output"
             )
-            assert [(e.m_get_source_id(), e.m_get_target_id()) for e in baseline_edges] == [
+            assert [(e.m_source_id, e.m_target_id) for e in baseline_edges] == [
                 ("input", "output")
             ]
 
@@ -127,7 +127,7 @@ class TestRuntimeEnvironmentPolicy:
                 "input",
                 "output",
             )
-            assert [(e.m_get_source_id(), e.m_get_target_id()) for e in progressed_edges] == [
+            assert [(e.m_source_id, e.m_target_id) for e in progressed_edges] == [
                 ("input", "hpf"),
                 ("hpf", "gate"),
                 ("gate", "output"),
@@ -156,7 +156,7 @@ class TestRuntimeEnvironmentPolicy:
                 "comp",
                 "output",
             ]
-            assert [(e.m_get_source_id(), e.m_get_target_id()) for e in graph.m_get_edges()] == [
+            assert [(e.m_source_id, e.m_target_id) for e in graph.m_get_edges()] == [
                 ("input", "gate"),
                 ("gate", "aec"),
                 ("aec", "hpf"),
@@ -229,7 +229,7 @@ class TestRuntimeEnvironmentPolicy:
                 discovery=DeviceDiscoveryService(backend=MockAudioBackendProvider()),
             )
             edges = launcher.m_get_graph().m_get_edges()
-            links = {(edge.m_get_source_id(), edge.m_get_target_id()) for edge in edges}
+            links = {(edge.m_source_id, edge.m_target_id) for edge in edges}
             assert ("speech_gate", "eq") in links  # the test environment leaves AI Denoise out
             recorder = launcher.m_recorder
             recording_id = str(recorder.m_start_recording(AuditionSelection()).m_get_data())

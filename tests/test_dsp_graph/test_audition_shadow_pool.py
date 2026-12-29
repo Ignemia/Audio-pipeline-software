@@ -44,22 +44,22 @@ class TestAuditionShadowPoolAndValidation:
 
             out0 = pipe.m_process_block(raw)
             ref0 = ref_node.m_process(raw)
-            np.testing.assert_allclose(out0.m_get_master_buffer(), ref0, atol=1e-6)
+            np.testing.assert_allclose(out0.m_master_buffer, ref0, atol=1e-6)
 
             pipe.m_set_audition_selection(AuditionSelection.s_FromNodeIds(["probe"]))
             out1 = pipe.m_process_block(raw)
             ref1 = ref_node.m_process(raw)
-            np.testing.assert_allclose(out1.m_get_master_buffer(), ref1, atol=1e-6)
-            assert [n.m_get_node_id() for n in out1.m_get_audition_nodes()] == ["input", "probe"]
-            assert out1.m_get_audition_nodes()[-1] is not probe
+            np.testing.assert_allclose(out1.m_master_buffer, ref1, atol=1e-6)
+            assert [n.m_get_node_id() for n in out1.m_audition_nodes] == ["input", "probe"]
+            assert out1.m_audition_nodes[-1] is not probe
 
             probe.m_set_parameter("scale", 2.0)
             ref_node.m_set_parameter("scale", 2.0)
             out2 = pipe.m_process_block(raw)
             ref2 = ref_node.m_process(raw)
-            np.testing.assert_allclose(out2.m_get_master_buffer(), ref2, atol=1e-6)
+            np.testing.assert_allclose(out2.m_master_buffer, ref2, atol=1e-6)
             assert (
-                out2.m_get_audition_nodes()[-1].m_get_telemetry().m_to_dict()["custom_metrics"][
+                out2.m_audition_nodes[-1].m_get_telemetry().m_to_dict()["custom_metrics"][
                     "scale"
                 ]
                 == 2.0
@@ -75,7 +75,7 @@ class TestAuditionShadowPoolAndValidation:
             shadow_probe.m_get_telemetry().m_set_custom_metric("overlay_tag", "solo_shadow")
             telem.m_collect_cycle(
                 input_buffer=raw,
-                output_buffer=out2.m_get_monitor_buffer(),
+                output_buffer=out2.m_monitor_buffer,
                 total_dsp_ns=1000,
                 executed_nodes=(probe,),
                 audition_nodes=(shadow_probe,),
@@ -164,11 +164,11 @@ class TestAuditionShadowPoolAndValidation:
             out_in = pipe.m_process_block(raw)
             for _ in range(4):
                 out_in = pipe.m_process_block(raw)
-            np.testing.assert_allclose(out_in.m_get_monitor_buffer(), 0.25 * 0.25, atol=1e-4)
+            np.testing.assert_allclose(out_in.m_monitor_buffer, 0.25 * 0.25, atol=1e-4)
 
             assert in_node.m_set_parameter("phaseInvert", True).m_is_ok()
             out_inv = pipe.m_process_block(raw)
-            np.testing.assert_allclose(out_inv.m_get_monitor_buffer(), -(0.25 * 0.25), atol=1e-4)
+            np.testing.assert_allclose(out_inv.m_monitor_buffer, -(0.25 * 0.25), atol=1e-4)
             assert in_node.m_set_parameter("phaseInvert", False).m_is_ok()
 
             assert in_node.m_set_parameter("trim", 6.0206).m_is_ok()
@@ -177,8 +177,8 @@ class TestAuditionShadowPoolAndValidation:
             out_solo_echo = pipe.m_process_block(raw)
             for _ in range(4):
                 out_solo_echo = pipe.m_process_block(raw)
-            np.testing.assert_allclose(out_solo_echo.m_get_monitor_buffer(), 0.25, atol=1e-4)
-            assert [n.m_get_node_id() for n in out_solo_echo.m_get_audition_nodes()] == [
+            np.testing.assert_allclose(out_solo_echo.m_monitor_buffer, 0.25, atol=1e-4)
+            assert [n.m_get_node_id() for n in out_solo_echo.m_audition_nodes] == [
                 "input",
                 "anc_filter",
             ]
@@ -190,22 +190,22 @@ class TestAuditionShadowPoolAndValidation:
             out_master = pipe.m_process_block(raw)
             for _ in range(4):
                 out_master = pipe.m_process_block(raw)
-            assert out_master.m_get_master_buffer().shape == (64,)
+            assert out_master.m_master_buffer.shape == (64,)
             assert out_node.m_set_parameter("gain", 12.0412).m_is_ok()
             out_capped = pipe.m_process_block(raw)
-            np.testing.assert_allclose(out_capped.m_get_master_buffer(), 0.25, atol=1e-4)
+            np.testing.assert_allclose(out_capped.m_master_buffer, 0.25, atol=1e-4)
 
             assert in_node.m_set_parameter("trim", 0.0).m_is_ok()
             assert out_node.m_set_parameter("gain", -6.0206).m_is_ok()
             assert out_node.m_set_parameter("outputCap", 0.0).m_is_ok()
             sel_io = AuditionSelection.s_FromNodeIds(["input", "output"])
-            assert sel_io.m_get_mode() == AuditionMode.MULTI_SUBCHAIN
+            assert sel_io.m_mode == AuditionMode.MULTI_SUBCHAIN
             pipe.m_set_audition_selection(sel_io)
             out_io = pipe.m_process_block(raw)
             for _ in range(4):
                 out_io = pipe.m_process_block(raw)
-            np.testing.assert_allclose(out_io.m_get_monitor_buffer(), 0.125, atol=1e-4)
-            assert [n.m_get_node_id() for n in out_io.m_get_audition_nodes()] == [
+            np.testing.assert_allclose(out_io.m_monitor_buffer, 0.125, atol=1e-4)
+            assert [n.m_get_node_id() for n in out_io.m_audition_nodes] == [
                 "input",
                 "output",
             ]
@@ -216,8 +216,8 @@ class TestAuditionShadowPoolAndValidation:
             out_sub = pipe.m_process_block(raw)
             for _ in range(4):
                 out_sub = pipe.m_process_block(raw)
-            np.testing.assert_allclose(out_sub.m_get_monitor_buffer(), 0.03125, atol=1e-5)
-            assert [n.m_get_node_id() for n in out_sub.m_get_audition_nodes()] == [
+            np.testing.assert_allclose(out_sub.m_monitor_buffer, 0.03125, atol=1e-5)
+            assert [n.m_get_node_id() for n in out_sub.m_audition_nodes] == [
                 "anc_filter",
                 "mid_skip",
             ]
@@ -284,39 +284,39 @@ class TestAuditionShadowPoolAndValidation:
             sel_only_out = AuditionSelection.s_FromNodeIds(
                 ["output"], explicit_mode=AuditionMode.MULTI_SUBCHAIN
             )
-            assert sel_only_out.m_get_mode() == AuditionMode.MULTI_SUBCHAIN
-            assert sel_only_out.m_get_selected_ids() == ("output",)
+            assert sel_only_out.m_mode == AuditionMode.MULTI_SUBCHAIN
+            assert sel_only_out.m_selected_ids == ("output",)
             pipe.m_set_audition_selection(sel_only_out)
             blk = pipe.m_process_block(raw)
             for _ in range(4):
                 blk = pipe.m_process_block(raw)
-            np.testing.assert_allclose(blk.m_get_monitor_buffer(), 0.2, atol=1e-4)
-            assert [n.m_get_node_id() for n in blk.m_get_audition_nodes()] == ["output"]
+            np.testing.assert_allclose(blk.m_monitor_buffer, 0.2, atol=1e-4)
+            assert [n.m_get_node_id() for n in blk.m_audition_nodes] == ["output"]
 
             sel_only_anc = AuditionSelection.s_FromNodeIds(
                 ["anc_filter"], explicit_mode=AuditionMode.MULTI_SUBCHAIN
             )
-            assert sel_only_anc.m_get_mode() == AuditionMode.MULTI_SUBCHAIN
+            assert sel_only_anc.m_mode == AuditionMode.MULTI_SUBCHAIN
             pipe.m_set_audition_selection(sel_only_anc)
             for _ in range(5):
                 blk = pipe.m_process_block(raw)
-            np.testing.assert_allclose(blk.m_get_monitor_buffer(), 0.2, atol=1e-4)
-            assert [n.m_get_node_id() for n in blk.m_get_audition_nodes()] == ["anc_filter"]
+            np.testing.assert_allclose(blk.m_monitor_buffer, 0.2, atol=1e-4)
+            assert [n.m_get_node_id() for n in blk.m_audition_nodes] == ["anc_filter"]
 
             sel_empty = AuditionSelection.s_FromNodeIds(
                 [], explicit_mode=AuditionMode.MULTI_SUBCHAIN
             )
-            assert sel_empty.m_get_mode() == AuditionMode.MULTI_SUBCHAIN
-            assert sel_empty.m_get_selected_ids() == ()
+            assert sel_empty.m_mode == AuditionMode.MULTI_SUBCHAIN
+            assert sel_empty.m_selected_ids == ()
             assert sel_empty.m_get_display_label() == "Raw Bypass (No Nodes)"
             pipe.m_set_audition_selection(sel_empty)
             for _ in range(5):
                 blk = pipe.m_process_block(raw)
-            np.testing.assert_allclose(blk.m_get_monitor_buffer(), 0.4, atol=1e-5)
-            assert blk.m_get_audition_nodes() == ()
+            np.testing.assert_allclose(blk.m_monitor_buffer, 0.4, atol=1e-5)
+            assert blk.m_audition_nodes == ()
 
             assert (
-                AuditionSelection.s_FromNodeIds(["output"]).m_get_mode()
+                AuditionSelection.s_FromNodeIds(["output"]).m_mode
                 == AuditionMode.MASTER_OUTPUT
             )
         except Exception:

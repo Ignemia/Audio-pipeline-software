@@ -42,9 +42,9 @@ class TestDefaultPipelineCatalog:
             assert capsys.readouterr().err == ""
             self.c_Break(monkeypatch, CompressorNode)
             plan = DefaultPipelineCatalog.s_BuildGraph(policy).m_get_active_plan()
-            assert plan.m_has_complete_path()
-            expected = [nid for nid in whole.m_get_ordered_ids() if nid != NodeIds.COMP]
-            assert list(plan.m_get_ordered_ids()) == expected
+            assert plan.m_has_complete_path
+            expected = [nid for nid in whole.m_ordered_ids if nid != NodeIds.COMP]
+            assert list(plan.m_ordered_ids) == expected
             told = capsys.readouterr().err
             assert f"'{NodeIds.COMP}'" in told and "no such device" in told
         except Exception:

@@ -50,7 +50,7 @@ def Config_Take_Live_Wiring(
         wired = [
             node_id
             for edge in live_edges
-            for node_id in (edge.m_get_source_id(), edge.m_get_target_id())
+            for node_id in (edge.m_source_id, edge.m_target_id)
         ]
         return document.m_with_updates(
             edges=live_edges,

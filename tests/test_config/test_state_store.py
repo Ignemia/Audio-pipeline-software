@@ -376,9 +376,9 @@ class TestStateStoreAndHydrator:
                 str(line).startswith(StateStoreConstants.MSG_SAVED_GRAPH_REJECTED_PREFIX)
                 for line in warnings_cyc
             )
-            restored = [(e.m_get_source_id(), e.m_get_target_id()) for e in graph.m_get_edges()]
+            restored = [(e.m_source_id, e.m_target_id) for e in graph.m_get_edges()]
             assert sorted(restored) == sorted(DefaultSettingsFactory.DEFAULT_EDGE_CHAIN)
-            assert graph.m_get_active_plan().m_has_complete_path() is True
+            assert graph.m_get_active_plan().m_has_complete_path is True
         except Exception:
             raise
         finally:

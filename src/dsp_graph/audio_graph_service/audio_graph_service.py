@@ -22,12 +22,12 @@ class AudioGraphService(INodeGraphView):
             self.__m_edges: list[GraphEdge] = []
             self.__m_revision: int = 0
             self.__m_compiled_plan: CompiledExecutionPlan = CompiledExecutionPlan(
-                version=0,
-                ordered_nodes=(),
-                ordered_ids=(),
-                inputs_by_node={},
-                has_complete_path=False,
-                nodes_by_id={},
+                m_version=0,
+                m_ordered_nodes=(),
+                m_ordered_ids=(),
+                m_inputs_by_node={},
+                m_has_complete_path=False,
+                m_nodes_by_id={},
             )
         except Exception as exc:
             raise RuntimeError("Failed to initialize AudioGraphService") from exc
@@ -119,8 +119,8 @@ class AudioGraphService(INodeGraphView):
                     )
                 unique_edges: list[GraphEdge] = list(dict.fromkeys(candidate_edges))
                 for edge in unique_edges:
-                    src = edge.m_get_source_id()
-                    dst = edge.m_get_target_id()
+                    src = edge.m_source_id
+                    dst = edge.m_target_id
                     if src not in self.__m_nodes or dst not in self.__m_nodes:
                         return ServiceResult.s_Err(
                             f"{GraphConstants.MSG_NODE_NOT_FOUND}: '{src}' -> '{dst}'",
@@ -187,7 +187,7 @@ class AudioGraphService(INodeGraphView):
         try:
             with self.__m_lock:
                 return {
-                    GraphJsonKeys.VERSION: self.__m_compiled_plan.m_get_version(),
+                    GraphJsonKeys.VERSION: self.__m_compiled_plan.m_version,
                     GraphJsonKeys.NODES: [
                         {
                             "node_id": node.m_get_node_id(),
@@ -203,7 +203,7 @@ class AudioGraphService(INodeGraphView):
                         for node in self.__m_nodes.values()
                     ],
                     GraphJsonKeys.EDGES: [edge.m_to_dict() for edge in self.__m_edges],
-                    GraphJsonKeys.ORDERED_IDS: list(self.__m_compiled_plan.m_get_ordered_ids()),
+                    GraphJsonKeys.ORDERED_IDS: list(self.__m_compiled_plan.m_ordered_ids),
                 }
         except Exception:
             return {}

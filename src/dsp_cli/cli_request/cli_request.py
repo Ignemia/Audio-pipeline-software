@@ -1,36 +1,20 @@
 """Parsed CLI request descriptor."""
 
+from dataclasses import dataclass
 from pathlib import Path
 
 from src.dsp_cli.enums import BitDepth
 
 
+@dataclass(frozen=True)
 class CliRequest:
     """Parsed, validated description of one offline run."""
 
-    def __init__(
-        self,
-        input_path: Path,
-        output_path: Path,
-        params_path: Path | None,
-        reference_path: Path | None,
-        block: int,
-        bit_depth: BitDepth,
-        report_path: Path | None,
-        verbose: bool = False,
-    ) -> None:
-        """Initialize validated CLI request attributes."""
-        try:
-            self.m_input_path: Path = input_path
-            self.m_output_path: Path = output_path
-            self.m_params_path: Path | None = params_path
-            self.m_reference_path: Path | None = reference_path
-            self.m_block: int = block
-            self.m_bit_depth: BitDepth = bit_depth
-            self.m_report_path: Path | None = report_path
-            self.m_verbose: bool = verbose
-        except Exception as exc:
-            raise ValueError("Failed to initialize CliRequest") from exc
-        finally:
-            pass
-
+    m_input_path: Path
+    m_output_path: Path
+    m_params_path: Path | None
+    m_reference_path: Path | None
+    m_block: int
+    m_bit_depth: BitDepth
+    m_report_path: Path | None
+    m_verbose: bool = False

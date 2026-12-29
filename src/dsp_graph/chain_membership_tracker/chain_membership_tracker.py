@@ -27,7 +27,7 @@ class ChainMembershipTracker:
         try:
             if plan is self.__m_followed_plan:
                 return True
-            wired = plan.m_get_ordered_ids() if plan.m_has_complete_path() else ()
+            wired = plan.m_ordered_ids if plan.m_has_complete_path else ()
             before = self.__m_wired_ids
             for node in plan.m_get_all_nodes():
                 node_id = node.m_get_node_id()

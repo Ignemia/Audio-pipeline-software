@@ -222,7 +222,7 @@ class AudioPipelineService:
         """Summarize contained faults of graph nodes and the clones now being auditioned."""
         try:
             plan = self.__m_graph.m_get_active_plan()
-            chain = plan.m_get_ordered_ids() if plan.m_has_complete_path() else ()
+            chain = plan.m_ordered_ids if plan.m_has_complete_path else ()
             heard_clones = self.__m_audition.m_get_heard_nodes()
             return PipelineFaultSummary(self.__m_graph.m_get_all_nodes(), heard_clones, chain)
         except Exception as exc:
@@ -252,20 +252,20 @@ class AudioPipelineService:
             self.__m_membership.m_follow(plan)
             reference = far_end_reference if far_end_reference is not None else silence
             is_reference_heard = ref_has_signal and far_end_reference is not None
-            ordered_nodes = plan.m_get_ordered_nodes()
+            ordered_nodes = plan.m_ordered_nodes
             master = silence
-            if plan.m_has_complete_path() and ordered_nodes:
+            if plan.m_has_complete_path and ordered_nodes:
                 ChainExecutor.s_BindReference(ordered_nodes, reference, is_reference_heard)
                 master = ChainExecutor.s_Run(raw_input, ordered_nodes, active_tap)
             monitor, label = self.__m_audition.m_render(
                 raw_input, master, plan, reference, is_reference_heard
             )
             return PipelineBlockOutput(
-                master_buffer=master,
-                monitor_buffer=monitor,
-                audition_label=label,
-                executed_nodes=ordered_nodes,
-                audition_nodes=self.__m_audition.m_get_heard_nodes(),
+                m_master_buffer=master,
+                m_monitor_buffer=monitor,
+                m_audition_label=label,
+                m_executed_nodes=ordered_nodes,
+                m_audition_nodes=self.__m_audition.m_get_heard_nodes(),
             )
         except Exception as exc:
             raise RuntimeError("AudioPipelineService.m_process_block failed") from exc

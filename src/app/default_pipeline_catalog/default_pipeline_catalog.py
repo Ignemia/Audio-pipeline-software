@@ -107,7 +107,7 @@ class DefaultPipelineCatalog:
             wired = graph.m_replace_edges(edges)
             if wired.m_is_err():
                 raise RuntimeError(wired.m_get_message())
-            if not graph.m_get_active_plan().m_has_complete_path():
+            if not graph.m_get_active_plan().m_has_complete_path:
                 raise RuntimeError(LauncherConstants.MSG_CHAIN_OPEN)
             return graph
         except Exception as exc:

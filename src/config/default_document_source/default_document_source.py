@@ -63,7 +63,7 @@ class DefaultDocumentSource:
                 nid for nid in document.m_get_active_nodes() if not env_policy.m_is_node_locked(nid)
             ]
             audition = document.m_get_audition()
-            selected = audition.m_get_selected_ids()
+            selected = audition.m_selected_ids
             usable = [nid for nid in selected if not env_policy.m_is_node_locked(nid)]
             if len(usable) != len(selected):
                 audition = AuditionSelection.s_FromNodeIds(

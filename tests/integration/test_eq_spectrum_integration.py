@@ -99,7 +99,7 @@ class TestEqSpectrumIntegration:
                     assert rig.m_service.m_start()
                 blocks = [
                     rig.m_pipeline.m_process_block(voice[start : start + self.BLOCK].copy())
-                    .m_get_master_buffer()
+                    .m_master_buffer
                     .copy()
                     for start in range(0, voice.shape[0], self.BLOCK)
                 ]

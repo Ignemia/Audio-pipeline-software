@@ -40,8 +40,8 @@ class TestAudioGraphService:
             assert res.m_is_ok()
             plan = res.m_get_data()
             assert plan is not None
-            assert plan.m_has_complete_path() is True
-            assert plan.m_get_ordered_ids() == ("input", "gate", "eq", "comp", "output")
+            assert plan.m_has_complete_path is True
+            assert plan.m_ordered_ids == ("input", "gate", "eq", "comp", "output")
 
             rewired = [
                 GraphEdge("input", "gate"),
@@ -53,8 +53,8 @@ class TestAudioGraphService:
             assert res2.m_is_ok()
             plan2 = res2.m_get_data()
             assert plan2 is not None
-            assert plan2.m_get_ordered_ids() == ("input", "gate", "comp", "eq", "output")
-            assert plan2.m_get_version() > plan.m_get_version()
+            assert plan2.m_ordered_ids == ("input", "gate", "comp", "eq", "output")
+            assert plan2.m_version > plan.m_version
         except Exception:
             raise
         finally:
@@ -70,10 +70,10 @@ class TestAudioGraphService:
                 GraphEdge("eq", "output"),
             ]
             assert graph.m_replace_edges(valid_edges).m_is_ok()
-            before_version = graph.m_get_active_plan().m_get_version()
+            before_version = graph.m_get_active_plan().m_version
 
             assert graph.m_replace_edges([*valid_edges, GraphEdge("gate", "gate")]).m_is_err()
-            assert graph.m_get_active_plan().m_get_ordered_ids() == (
+            assert graph.m_get_active_plan().m_ordered_ids == (
                 "input",
                 "gate",
                 "eq",
@@ -83,8 +83,8 @@ class TestAudioGraphService:
             cyclic = valid_edges + [GraphEdge("eq", "gate")]
             cyc_res = graph.m_replace_edges(cyclic)
             assert cyc_res.m_is_err()
-            assert graph.m_get_active_plan().m_get_version() == before_version
-            assert graph.m_get_active_plan().m_get_ordered_ids() == (
+            assert graph.m_get_active_plan().m_version == before_version
+            assert graph.m_get_active_plan().m_ordered_ids == (
                 "input",
                 "gate",
                 "eq",
@@ -116,16 +116,16 @@ class TestAudioGraphService:
                 assert edge is not None
                 parsed.append(edge)
 
-            assert parsed[1].m_get_source_id() == "anc_input"
-            assert parsed[1].m_get_target_id() == "anc_filter"
-            assert parsed[1].m_get_target_port() == InputPortRole.ANC_REF
+            assert parsed[1].m_source_id == "anc_input"
+            assert parsed[1].m_target_id == "anc_filter"
+            assert parsed[1].m_target_port == InputPortRole.ANC_REF
 
             res = graph.m_replace_edges(parsed)
             assert res.m_is_ok()
             plan = res.m_get_data()
             assert plan is not None
-            order = plan.m_get_ordered_ids()
-            assert plan.m_has_complete_path() is True
+            order = plan.m_ordered_ids
+            assert plan.m_has_complete_path is True
             assert order.index("input") < order.index("anc_filter")
             assert order.index("anc_input") < order.index("anc_filter")
             assert order.index("anc_filter") < order.index("gate") < order.index("output")
@@ -142,13 +142,13 @@ class TestAudioGraphService:
                 [GraphEdge("input", "gate"), GraphEdge("gate", "output")]
             ).m_is_ok()
             plan = graph.m_get_active_plan()
-            assert plan.m_has_complete_path() is True
-            assert "orphan_eq" not in plan.m_get_ordered_ids()
+            assert plan.m_has_complete_path is True
+            assert "orphan_eq" not in plan.m_ordered_ids
 
             assert graph.m_replace_edges([GraphEdge("input", "gate")]).m_is_ok()
             broken = graph.m_get_active_plan()
-            assert broken.m_has_complete_path() is False
-            assert broken.m_get_ordered_ids() == ()
+            assert broken.m_has_complete_path is False
+            assert broken.m_ordered_ids == ()
         except Exception:
             raise
         finally:
@@ -238,7 +238,7 @@ class TestAudioGraphService:
             assert result.m_get_code() == expected
             assert message in result.m_get_message()
             assert graph.m_get_edges() == edges
-            assert graph.m_get_active_plan().m_get_ordered_ids() == ("input", "gate", "output")
+            assert graph.m_get_active_plan().m_ordered_ids == ("input", "gate", "output")
         except Exception:
             raise
         finally:

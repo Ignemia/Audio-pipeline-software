@@ -132,20 +132,20 @@ class TelemetryCollectorService(ITelemetryPacketSource):
                 node_map[node.m_get_node_id()] = node.m_get_telemetry().m_take_packet()
 
             return PipelineTelemetryPacket(
-                timestamp_ns=now_ns,
-                total_dsp_us=self.__m_load.m_get_block_us(),
-                deadline_us=self.__m_load.m_get_deadline_us(),
-                headroom_pct=self.__m_load.m_get_headroom_pct(),
-                input_peak_dbfs=input_levels[0],
-                input_rms_dbfs=input_levels[1],
-                output_peak_dbfs=output_levels[0],
-                output_rms_dbfs=output_levels[1],
-                node_metrics=node_map,
-                overrun_count=overruns,
-                underrun_count=underruns,
-                audition_label=audition_label,
-                deadline_miss_count=self.__m_load.m_get_miss_count(),
-                max_dsp_us=self.__m_load.m_get_max_us(),
+                m_timestamp_ns=now_ns,
+                m_total_dsp_us=self.__m_load.m_get_block_us(),
+                m_deadline_us=self.__m_load.m_get_deadline_us(),
+                m_headroom_pct=self.__m_load.m_get_headroom_pct(),
+                m_input_peak_dbfs=input_levels[0],
+                m_input_rms_dbfs=input_levels[1],
+                m_output_peak_dbfs=output_levels[0],
+                m_output_rms_dbfs=output_levels[1],
+                m_node_metrics=node_map,
+                m_overrun_count=overruns,
+                m_underrun_count=underruns,
+                m_audition_label=audition_label,
+                m_deadline_miss_count=self.__m_load.m_get_miss_count(),
+                m_max_dsp_us=self.__m_load.m_get_max_us(),
             )
         except Exception as exc:
             raise RuntimeError("Failed building the telemetry packet") from exc
@@ -177,18 +177,18 @@ class TelemetryCollectorService(ITelemetryPacketSource):
 
             deadline_us = DspLoadTracker.s_DeadlineUs(self.__m_buffer_size, self.m_sample_rate)
             return PipelineTelemetryPacket(
-                timestamp_ns=time.perf_counter_ns(),
-                total_dsp_us=0.0,
-                deadline_us=deadline_us,
-                headroom_pct=TelemetryConstants.PERCENT_MAX,
-                input_peak_dbfs=DspBaseConstants.SILENCE_DBFS,
-                input_rms_dbfs=DspBaseConstants.SILENCE_DBFS,
-                output_peak_dbfs=DspBaseConstants.SILENCE_DBFS,
-                output_rms_dbfs=DspBaseConstants.SILENCE_DBFS,
-                node_metrics={},
-                overrun_count=0,
-                underrun_count=0,
-                audition_label=AuditionConstants.LABEL_MASTER,
+                m_timestamp_ns=time.perf_counter_ns(),
+                m_total_dsp_us=0.0,
+                m_deadline_us=deadline_us,
+                m_headroom_pct=TelemetryConstants.PERCENT_MAX,
+                m_input_peak_dbfs=DspBaseConstants.SILENCE_DBFS,
+                m_input_rms_dbfs=DspBaseConstants.SILENCE_DBFS,
+                m_output_peak_dbfs=DspBaseConstants.SILENCE_DBFS,
+                m_output_rms_dbfs=DspBaseConstants.SILENCE_DBFS,
+                m_node_metrics={},
+                m_overrun_count=0,
+                m_underrun_count=0,
+                m_audition_label=AuditionConstants.LABEL_MASTER,
             ).m_to_dict()
         except Exception:
             return {}

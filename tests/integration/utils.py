@@ -71,7 +71,7 @@ def Integration_Run_Pipeline(
                 ref[idx : idx + IntegrationConstants.BLOCK].copy(),
                 True,
             )
-            master[idx : idx + IntegrationConstants.BLOCK] = out.m_get_master_buffer()
+            master[idx : idx + IntegrationConstants.BLOCK] = out.m_master_buffer
         return (master, graph)
     except Exception:
         raise

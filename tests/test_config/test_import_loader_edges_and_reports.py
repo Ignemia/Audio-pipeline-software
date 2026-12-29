@@ -233,7 +233,7 @@ class TestTolerantImportEdgeAndReportMatrix:
             document = result.m_get_document()
             assert document is not None
             pairs = [
-                (edge.m_get_source_id(), edge.m_get_target_id()) for edge in document.m_get_edges()
+                (edge.m_source_id, edge.m_target_id) for edge in document.m_get_edges()
             ]
             assert ("input", NodeIds.GATE) in pairs
             assert ("output", "input") in pairs
@@ -422,7 +422,7 @@ class TestTolerantImportEdgeAndReportMatrix:
             )
             document = result.m_get_document()
             assert document is not None
-            kept = [(e.m_get_source_id(), e.m_get_target_id()) for e in document.m_get_edges()]
+            kept = [(e.m_source_id, e.m_target_id) for e in document.m_get_edges()]
             assert kept == wires[:2]
             (rejected,) = result.m_get_actions(ImportAction.REJECTED)
             reason = str(rejected[ImportReportJsonKeys.REASON])

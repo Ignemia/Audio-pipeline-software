@@ -61,7 +61,7 @@ class TelemetryTraceRecorder:
             packet = res.m_get_data()
             if res.m_is_err() or packet is None:
                 return False
-            stamp = packet.m_get_timestamp_ns()
+            stamp = packet.m_timestamp_ns
             if stamp == self.__m_last_stamp:
                 return False
             self.__m_last_stamp = stamp

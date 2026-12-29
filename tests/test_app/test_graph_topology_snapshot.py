@@ -15,7 +15,7 @@ class TestGraphTopologySnapshot:
             graph = DefaultPipelineCatalog.s_BuildGraph()
             ids = [n.m_get_node_id() for n in graph.m_get_all_nodes()]
             assert tuple(ids) == RegistryTestConstants.DEFAULT_CHAIN
-            edges = [(e.m_get_source_id(), e.m_get_target_id()) for e in graph.m_get_edges()]
+            edges = [(e.m_source_id, e.m_target_id) for e in graph.m_get_edges()]
             chain = RegistryTestConstants.DEFAULT_CHAIN
             assert edges == [(chain[i], chain[i + 1]) for i in range(len(chain) - 1)]
         except Exception:
@@ -45,7 +45,7 @@ class TestGraphTopologySnapshot:
             assert policy.m_register_catalog_node("later", stub)
             graph = DefaultPipelineCatalog.s_BuildGraph(policy)
             edges = graph.m_get_edges()
-            links = {(edge.m_get_source_id(), edge.m_get_target_id()) for edge in edges}
+            links = {(edge.m_source_id, edge.m_target_id) for edge in edges}
             assert ("speech_gate", "eq") in links
             assert policy.m_is_node_locked("later")
         except Exception:

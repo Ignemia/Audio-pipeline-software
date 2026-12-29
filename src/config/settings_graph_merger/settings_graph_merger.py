@@ -135,7 +135,7 @@ class SettingsGraphMerger:
             kept = [
                 edge
                 for edge in edges
-                if edge.m_get_source_id() in on_canvas and edge.m_get_target_id() in on_canvas
+                if edge.m_source_id in on_canvas and edge.m_target_id in on_canvas
             ]
             ends = (GraphConstants.INPUT_NODE_ID, GraphConstants.OUTPUT_NODE_ID)
             if Config_Has_Path(kept, *ends) or not Config_Has_Path(edges, *ends):

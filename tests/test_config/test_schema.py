@@ -252,7 +252,7 @@ class TestSettingsSchema:
                 "limiter",
                 "output",
             ]
-            assert [(e.m_get_source_id(), e.m_get_target_id()) for e in doc_te.m_get_edges()] == [
+            assert [(e.m_source_id, e.m_target_id) for e in doc_te.m_get_edges()] == [
                 ("input", "aec"),
                 ("aec", "gate"),
                 ("gate", "comp"),
@@ -388,7 +388,7 @@ class TestSettingsSchema:
                 "limiter",
                 "output",
             ]
-            assert [(e.m_get_source_id(), e.m_get_target_id()) for e in doc_def.m_get_edges()] == [
+            assert [(e.m_source_id, e.m_target_id) for e in doc_def.m_get_edges()] == [
                 ("input", "aec"),
                 ("aec", "gate"),
                 ("gate", "comp"),
@@ -433,7 +433,7 @@ class TestSettingsSchema:
             assert res_cust.m_is_ok()
             doc_cust = ParsedDocument.s_Of(res_cust.m_get_data())
             assert [
-                (e.m_get_source_id(), e.m_get_target_id()) for e in doc_cust.m_get_edges()
+                (e.m_source_id, e.m_target_id) for e in doc_cust.m_get_edges()
             ] == [
                 ("input", "gate"),
                 ("gate", "output"),
@@ -466,7 +466,7 @@ class TestSettingsSchema:
                 "output",
             ]
             assert [
-                (e.m_get_source_id(), e.m_get_target_id()) for e in doc_perm.m_get_edges()
+                (e.m_source_id, e.m_target_id) for e in doc_perm.m_get_edges()
             ] == [
                 ("input", "aec"),
                 ("aec", "gate"),

@@ -68,9 +68,9 @@ class TestSoloCloneWorkers:
         try:
             block = np.full(BLOCK, 0.1, dtype=np.float32)
             deadline = time.monotonic() + WAIT_S
-            nodes = pipe.m_process_block(block).m_get_audition_nodes()
+            nodes = pipe.m_process_block(block).m_audition_nodes
             while len(spy.m_thread_names) < 8 and time.monotonic() < deadline:
-                nodes = pipe.m_process_block(block).m_get_audition_nodes()
+                nodes = pipe.m_process_block(block).m_audition_nodes
                 time.sleep(0.005)
             assert len(spy.m_thread_names) >= 8
             assert nodes[-1].m_get_node_id() == NodeIds.SPEECH_GATE

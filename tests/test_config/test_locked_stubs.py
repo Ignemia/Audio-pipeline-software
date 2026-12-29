@@ -75,7 +75,7 @@ class TestLockedStubsInNormalMode:
     def c_Pairs(edges: list[GraphEdge]) -> set[tuple[str, str]]:
         """Return the edges as source and target id pairs."""
         try:
-            return {(edge.m_get_source_id(), edge.m_get_target_id()) for edge in edges}
+            return {(edge.m_source_id, edge.m_target_id) for edge in edges}
         except Exception:
             raise
         finally:
@@ -137,7 +137,7 @@ class TestLockedStubsInNormalMode:
             assert self.c_Pairs(document.m_get_edges()) == {("input", "gate"), ("gate", "output")}
             assert graph.m_replace_edges(document.m_get_edges()).m_is_ok()
             assert document.m_get_active_nodes() == ["input", "gate", "output"]
-            assert document.m_get_audition().m_get_selected_ids() == ("output",)
+            assert document.m_get_audition().m_selected_ids == ("output",)
             assert document.m_get_nodes()["anc_filter"].m_get_params()["strength"] == 40
             store.m_shutdown()
         except Exception:

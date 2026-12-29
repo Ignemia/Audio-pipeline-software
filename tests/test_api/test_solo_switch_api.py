@@ -110,7 +110,7 @@ class TestSoloSwitchApi:
             assert not rig.m_click(GATE)
             assert rig.m_hear(3) == [()] * 3
             selection: AuditionSelection = rig.m_pipe.m_get_audition_selection()
-            assert selection.m_get_mode() == AuditionMode.MASTER_OUTPUT
+            assert selection.m_mode == AuditionMode.MASTER_OUTPUT
         except Exception:
             raise
         finally:

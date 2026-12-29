@@ -56,7 +56,7 @@ class TestUsageProfiles:
             assert chain[0] == "input" and chain[-1] == "output"
             assert chain.index("speech_gate") < chain.index("denoise")
             edges = document.m_get_edges()
-            links = [(edge.m_get_source_id(), edge.m_get_target_id()) for edge in edges]
+            links = [(edge.m_source_id, edge.m_target_id) for edge in edges]
             assert links == list(zip(chain, chain[1:], strict=False))
             nodes = document.m_get_nodes()
             defaults = DefaultSettingsFactory.DEFAULT_NODE_PARAMS

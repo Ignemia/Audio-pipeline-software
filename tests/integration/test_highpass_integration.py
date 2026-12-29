@@ -52,7 +52,7 @@ class TestHighPassIntegration:
 
             def process(block: np.ndarray) -> np.ndarray:
                 """Return the master buffer of one block."""
-                return pipe.m_process_block(block.copy()).m_get_master_buffer()
+                return pipe.m_process_block(block.copy()).m_master_buffer
 
             return HpfClickMeter.s_RunBlocks(process, x, K.BLOCK)
         except Exception:

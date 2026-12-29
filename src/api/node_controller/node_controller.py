@@ -192,7 +192,7 @@ class NodeController(BaseApiController):
         try:
             if not self.__m_executor.m_is_attached():
                 return ControllerConstants.MSG_CAL_ENGINE_STOPPED
-            if NodeIds.GATE not in self.__m_graph.m_get_active_plan().m_get_ordered_ids():
+            if NodeIds.GATE not in self.__m_graph.m_get_active_plan().m_ordered_ids:
                 return ControllerConstants.MSG_CAL_GATE_UNWIRED
             return None
         except Exception as exc:

@@ -131,7 +131,7 @@ class V4MigrationTestData:
         """Parse migrated dict into UserSettingsDocument and return (source, target) tuples."""
         try:
             doc = ParsedDocument.s_Of(migrated)
-            return [(e.m_get_source_id(), e.m_get_target_id()) for e in doc.m_get_edges()]
+            return [(e.m_source_id, e.m_target_id) for e in doc.m_get_edges()]
         except Exception:
             raise
         finally:

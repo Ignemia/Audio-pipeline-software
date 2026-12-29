@@ -86,7 +86,7 @@ class TestM09AecLifecycleApi:
             t = np.arange(128, dtype=np.float32) / 48000.0
             sig = (0.3 * np.sin(2.0 * np.pi * 440.0 * t)).astype(np.float32)
             out = h.m_pipeline.m_process_block(sig, far_end_reference=sig, ref_has_signal=True)
-            np.testing.assert_allclose(out.m_get_master_buffer(), heard[-1][:128], atol=1e-7)
+            np.testing.assert_allclose(out.m_master_buffer, heard[-1][:128], atol=1e-7)
         except Exception:
             raise
         finally:

@@ -274,7 +274,7 @@ class DiagnosticsBootstrapper:
                 """Return node ids of the active master chain."""
                 try:
                     plan = pipeline.m_get_graph().m_get_active_plan()
-                    return frozenset(n.m_get_node_id() for n in plan.m_get_ordered_nodes())
+                    return frozenset(n.m_get_node_id() for n in plan.m_ordered_nodes)
                 except Exception:
                     return frozenset()
                 finally:

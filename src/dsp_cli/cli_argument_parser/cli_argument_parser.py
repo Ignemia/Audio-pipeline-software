@@ -126,14 +126,14 @@ class CliArgumentParser:
                 if checked.m_is_err():
                     return checked.m_as_error()
             request = CliRequest(
-                input_path=input_path,
-                output_path=output_path,
-                params_path=params_path,
-                reference_path=ref_path,
-                block=arguments.block,
-                bit_depth=depth,
-                report_path=report_path,
-                verbose=bool(arguments.verbose),
+                m_input_path=input_path,
+                m_output_path=output_path,
+                m_params_path=params_path,
+                m_reference_path=ref_path,
+                m_block=arguments.block,
+                m_bit_depth=depth,
+                m_report_path=report_path,
+                m_verbose=bool(arguments.verbose),
             )
             return ServiceResult.s_Ok(request)
         except Exception as exc:

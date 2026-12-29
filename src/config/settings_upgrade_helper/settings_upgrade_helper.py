@@ -169,7 +169,7 @@ class SettingsUpgradeHelper:
                 edge_obj = edge_res.m_get_data()
                 if edge_res.m_is_err() or edge_obj is None:
                     return None
-                pairs.append((edge_obj.m_get_source_id(), edge_obj.m_get_target_id()))
+                pairs.append((edge_obj.m_source_id, edge_obj.m_target_id))
             return tuple(pairs)
         except Exception as exc:
             raise RuntimeError("Failed to read the saved wires") from exc

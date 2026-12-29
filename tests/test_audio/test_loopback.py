@@ -140,8 +140,8 @@ class TestLoopbackReferenceService:
                     mic_block, far_end_reference=ref_block, ref_has_signal=True
                 )
 
-            np.testing.assert_allclose(blk.m_get_master_buffer(), 0.0, atol=1e-5)
-            np.testing.assert_allclose(blk.m_get_monitor_buffer(), 0.0, atol=1e-5)
+            np.testing.assert_allclose(blk.m_master_buffer, 0.0, atol=1e-5)
+            np.testing.assert_allclose(blk.m_monitor_buffer, 0.0, atol=1e-5)
             assert len(aec_node.m_seen_refs) == 5
             assert all(aec_node.m_seen_sig)
         except Exception:

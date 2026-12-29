@@ -107,7 +107,7 @@ class TestTelemetryCollector:
             assert emitted == [True, False, True]
             latest = collector.m_get_latest().m_get_data()
             assert latest is not None
-            assert latest.m_get_timestamp_ns() == start + interval_ns
+            assert latest.m_timestamp_ns == start + interval_ns
         except Exception:
             raise
         finally:

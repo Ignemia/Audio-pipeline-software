@@ -58,7 +58,7 @@ class TestSoloSwitchClicks:
                     far_end_reference=speaker[start : start + block] if with_speaker else None,
                     ref_has_signal=with_speaker,
                 )
-                heard.append(output.m_get_monitor_buffer().copy())
+                heard.append(output.m_monitor_buffer.copy())
             monitor = np.concatenate(heard)
             switches = [part * block * number for number in range(1, len(selections))]
             return [

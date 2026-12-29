@@ -109,9 +109,9 @@ class TestSettingsImportLiveApi:
 
             shown = h.m_state_store.m_get_document_snapshot()
             assert shown.m_get_edges() == h.m_graph.m_get_edges()
-            wired = {edge.m_get_source_id() for edge in shown.m_get_edges()}
+            wired = {edge.m_source_id for edge in shown.m_get_edges()}
             assert wired <= set(shown.m_get_active_nodes())
-            assert h.m_graph.m_get_active_plan().m_has_complete_path()
+            assert h.m_graph.m_get_active_plan().m_has_complete_path
         except Exception:
             raise
         finally:
@@ -153,7 +153,7 @@ class TestSettingsImportLiveApi:
             )
 
             assert code == HTTPStatus.OK
-            assert h.m_pipeline.m_get_audition_selection().m_get_selected_ids() == expected
+            assert h.m_pipeline.m_get_audition_selection().m_selected_ids == expected
             shown = reply["data"]["settings"]["graph"]["audition"]
             assert tuple(shown["selected_node_ids"]) == expected
         except Exception:

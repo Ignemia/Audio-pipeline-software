@@ -94,7 +94,7 @@ class TestDenoiseIntegration:
                 time_s = np.arange(position, position + block) / IntegrationConstants.RATE
                 mic = (0.3 * np.sin(2.0 * np.pi * 220.0 * time_s)).astype(np.float32)
                 result = pipeline.m_process_block(mic, silence, False)
-                out[index * block : (index + 1) * block] = result.m_get_master_buffer()
+                out[index * block : (index + 1) * block] = result.m_master_buffer
                 position += block
             return out, position
         except Exception:

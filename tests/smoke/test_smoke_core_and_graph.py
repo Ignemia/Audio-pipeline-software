@@ -41,7 +41,7 @@ class TestSmokeCoreAndGraph:
             graph = DefaultPipelineCatalog.s_BuildGraph(
                 RuntimeEnvironmentPolicy(mode=RuntimeEnvironmentMode.IMPLEMENTED_ONLY)
             )
-            assert graph.m_get_active_plan().m_get_ordered_ids() == SmokeConstants.V4_CHAIN
+            assert graph.m_get_active_plan().m_ordered_ids == SmokeConstants.V4_CHAIN
             for node_id in SmokeConstants.V4_CHAIN:
                 node = graph.m_get_node(node_id).m_get_data()
                 assert node is not None and node.m_is_implemented(), node_id
@@ -53,7 +53,7 @@ class TestSmokeCoreAndGraph:
             clip = SmokeSignals.s_Vocal()[: SmokeConstants.RATE]
             for idx in range(0, clip.shape[0], SmokeConstants.BLOCK):
                 master = pipe.m_process_block(clip[idx : idx + SmokeConstants.BLOCK].copy())
-                samples = master.m_get_master_buffer()
+                samples = master.m_master_buffer
                 assert np.isfinite(samples).all()
                 assert float(np.max(np.abs(samples))) <= SmokeConstants.PEAK_LIMIT
         except Exception:
@@ -95,8 +95,8 @@ class TestSmokeCoreAndGraph:
                 for idx in range(0, clip.shape[0], SmokeConstants.BLOCK):
                     out = pipe.m_process_block(clip[idx : idx + SmokeConstants.BLOCK].copy())
                     assert (
-                        np.isfinite(out.m_get_master_buffer()).all()
-                        and float(np.max(np.abs(out.m_get_master_buffer())))
+                        np.isfinite(out.m_master_buffer).all()
+                        and float(np.max(np.abs(out.m_master_buffer)))
                         <= SmokeConstants.PEAK_LIMIT
                     )
         except Exception:

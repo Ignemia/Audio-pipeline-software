@@ -76,7 +76,7 @@ class TestBypassIntegration:
 
             def process(block: np.ndarray) -> np.ndarray:
                 """Return the master buffer of one block."""
-                return pipe.m_process_block(block.copy()).m_get_master_buffer()
+                return pipe.m_process_block(block.copy()).m_master_buffer
 
             def on_block(i: int) -> bool:
                 """Switch the node off and on again."""
