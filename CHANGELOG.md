@@ -68,7 +68,7 @@ A review of the whole code base and the fixes it led to. The reference audio of 
 - The echo canceller learns anew after a change of the manual delay, and learns again after **Basic** at zero strength.
 - Resampling to a second clock keeps its filter history at large buffer sizes. One damaged sample no longer shuts the
   gate. Blocks that all fail to process no longer stop the engine as if the microphone was lost.
-- **Calibrate room noise** is refused while the audio is stopped, the gate is off or not wired. It gives no levels and
+- **Calibrate Room Floor** is refused while the audio is stopped, the gate is off or not wired. It gives no levels and
   says why when the microphone is silent (muted) or the sound changes like speech.
 - A speech detector that fails or gives no usable answer shows as a fault on the Speech Gate, not as silence. A model
   file that does not load is refused.
