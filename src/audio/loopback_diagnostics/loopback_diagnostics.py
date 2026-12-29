@@ -19,7 +19,8 @@ class LoopbackDiagnostics:
     m_event_driven: bool = False
     m_silent_keeper_active: bool = False
     m_primed: bool = False
-    m_read_error_count: int = 0
+    m_read_error_count: int = 0  # blocks the DSP worker could not read in full
+    m_packet_error_count: int = 0  # packets the capture thread could not pass on
 
     def m_to_dict(self) -> dict[str, object]:
         """Serialize diagnostic metrics cleanly for GET /api/state."""
@@ -35,6 +36,7 @@ class LoopbackDiagnostics:
                 LoopbackJsonKeys.SILENT_KEEPER_ACTIVE: self.m_silent_keeper_active,
                 LoopbackJsonKeys.PRIMED: self.m_primed,
                 LoopbackJsonKeys.READ_ERROR_COUNT: self.m_read_error_count,
+                LoopbackJsonKeys.PACKET_ERROR_COUNT: self.m_packet_error_count,
             }
         except Exception:
             return {}

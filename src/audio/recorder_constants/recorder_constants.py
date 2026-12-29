@@ -48,6 +48,9 @@ class RecorderConstants:
         "The disk was too slow: {lost_ms} ms of sound are missing, so the recording has jumps."
     )
     NOTICE_NOT_WRITTEN: str = "{lost_ms} ms of sound could not be written; is the disk full?"
+    NOTICE_BLOCKS_FAILED: str = (
+        "An error in the app damaged {lost_ms} ms of sound, which are missing or silent."
+    )
     NOTICE_WRITE_FAILED: str = "It ends where the disk took no more sound ({reason})."
     NOTICE_TOO_SHORT: str = (
         "It holds no sound, because it is shorter than the filters hold the voice back."

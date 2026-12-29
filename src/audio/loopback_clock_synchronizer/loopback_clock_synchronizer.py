@@ -60,6 +60,8 @@ class LoopbackClockSynchronizer:
             self.__m_underruns: int = 0
             self.__m_hard_skips: int = 0
             self.__m_discontinuities: int = 0
+            self.__m_packet_errors: int = 0  # written by the capture thread only
+            self.__m_timing_errors: int = 0  # written by the DSP worker only
         except Exception as exc:
             raise RuntimeError(f"Failed initializing LoopbackClockSynchronizer: {exc}") from exc
         finally:
@@ -84,6 +86,8 @@ class LoopbackClockSynchronizer:
             self.__m_underruns = 0
             self.__m_hard_skips = 0
             self.__m_discontinuities = 0
+            self.__m_packet_errors = 0
+            self.__m_timing_errors = 0
             self.__m_ring.m_reset()
             converter = self.__m_resampler.m_configure(
                 src_rate=self.__m_src_rate, dst_rate=self.__m_dst_rate
@@ -130,9 +134,14 @@ class LoopbackClockSynchronizer:
             pass
 
     def m_ingest(self, packet: LoopbackPacket) -> bool:
-        """Capture thread: queue one packet and publish its timing for the DSP worker."""
+        """Capture thread: queue one packet and publish its timing for the DSP worker.
+
+        A packet that fails is counted for the status and returns False.
+        """
         try:
-            self.__m_ring.m_write(packet.m_samples)
+            is_expected = packet.m_frame_count() > 0 and self.__m_ring.m_available_write() > 0
+            if self.__m_ring.m_write(packet.m_samples) == 0 and is_expected:
+                self.__m_packet_errors += 1  # not a full ring: its copy failed
             previous = self.__m_latest  # this thread is the only writer
             is_break = packet.m_is_discontinuity and previous.m_sequence > 0
             self.__m_latest = PacketTimingSnapshot(
@@ -144,6 +153,7 @@ class LoopbackClockSynchronizer:
             )
             return True
         except Exception:
+            self.__m_packet_errors += 1
             return False
         finally:
             pass
@@ -181,6 +191,7 @@ class LoopbackClockSynchronizer:
             )
             return True
         except Exception:
+            self.__m_timing_errors += 1
             return False
         finally:
             pass
@@ -316,7 +327,8 @@ class LoopbackClockSynchronizer:
                 m_event_driven=event_driven,
                 m_silent_keeper_active=silent_keeper_active,
                 m_primed=self.__m_drift_ctrl.m_is_primed(),
-                m_read_error_count=read_error_count,
+                m_read_error_count=read_error_count + self.__m_timing_errors,
+                m_packet_error_count=self.__m_packet_errors,
             )
         except Exception:
             return LoopbackDiagnostics()

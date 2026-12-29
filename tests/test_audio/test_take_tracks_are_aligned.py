@@ -16,6 +16,7 @@ from src.dsp_graph import (
     AuditionSelection,
     GraphEdge,
 )
+from src.dsp_math import RingCopy
 from src.dsp_nodes.compressor import CompressorNode, CompressorParamKeys
 from src.dsp_nodes.limiter import PeakLimiterNode
 from src.dsp_nodes.passthrough import PassthroughAudioNode
@@ -160,6 +161,63 @@ class TestTakeTracksAreAligned:
             assert manifest is not None
             assert manifest.m_frame_count == 0
             assert manifest.m_notice == RecorderConstants.NOTICE_TOO_SHORT
+        except Exception:
+            raise
+        finally:
+            pass
+
+    @pytest.mark.parametrize(
+        ("failing_copy", "raw_blocks", "processed_blocks"),
+        [(3, (1, 3, 4), (1, 3, 4)), (4, (1, 2, 3, 4), (1, 0, 3, 4))],
+        ids=["raw", "processed"],
+    )
+    def test_a_block_that_fails_is_counted_and_shifts_nothing(
+        self,
+        tmp_path: Path,
+        monkeypatch: pytest.MonkeyPatch,
+        failing_copy: int,
+        raw_blocks: tuple[int, ...],
+        processed_blocks: tuple[int, ...],
+    ) -> None:
+        """ARCH-R3-15: a copy into one ring fails once; what comes later is aligned."""
+        try:
+            copy_in = RingCopy.s_CopyIn
+            copies: list[int] = []
+
+            def fail_once(ring: np.ndarray, start: int, src: np.ndarray, count: int) -> int:
+                """Refuse one copy; every block makes one for each track."""
+                try:
+                    copies.append(count)
+                    if len(copies) == failing_copy:
+                        raise RuntimeError("copy failed")
+                    return copy_in(ring, start, src, count)
+                except Exception:
+                    raise
+                finally:
+                    pass
+
+            monkeypatch.setattr(RingCopy, "s_CopyIn", staticmethod(fail_once))
+            recorder = DualTrackRecorderService(tmp_path, RATE, environment_mode=None)
+            take_id = recorder.m_start_recording(AuditionSelection()).m_get_data()
+            assert take_id is not None
+            for number in range(1, 5):
+                block = np.full(BLOCK, number / 8, dtype=np.float32)
+                taken = recorder.m_push_aligned_pair(block, block)
+                assert taken == (0 if number == 2 else BLOCK)
+            manifest = recorder.m_stop_recording().m_get_data()
+            assert manifest is not None
+            assert manifest.m_dropped_frames == BLOCK
+            assert manifest.m_notice == RecorderConstants.NOTICE_BLOCKS_FAILED.format(lost_ms=10)
+            expected = {
+                TrackKind.RAW_INPUT: raw_blocks,
+                TrackKind.PROCESSED_MONITOR: processed_blocks,
+            }
+            for kind, numbers in expected.items():
+                path = recorder.m_get_library().m_get_track_path(take_id, kind)
+                with wave.open(str(path), "rb") as track:
+                    pcm = np.frombuffer(track.readframes(track.getnframes()), dtype="<i2")
+                heard = np.round(pcm / 32768.0 * 8).astype(int)
+                np.testing.assert_array_equal(heard, np.repeat(numbers, BLOCK))
         except Exception:
             raise
         finally:

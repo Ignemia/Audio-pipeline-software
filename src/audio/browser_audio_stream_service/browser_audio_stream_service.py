@@ -35,6 +35,7 @@ class BrowserAudioStreamService(IMonitorBlockSink):
             self.__m_silence_bytes: bytes = np.zeros(self.__m_chunk_frames, dtype="<f4").tobytes()
             self.__m_flush_requested: bool = False
             self.__m_flush_mark: int = 0  # ring write cursor at the latest flush request
+            self.__m_failed_blocks: int = 0  # written by the DSP worker only
             self.__m_overrun_base: int = 0  # counter values at the last applied flush
             self.__m_underrun_base: int = 0
             self.__m_session_generation: int = 0
@@ -98,13 +99,26 @@ class BrowserAudioStreamService(IMonitorBlockSink):
             pass
 
     def m_push_monitor_block(self, samples: np.ndarray) -> int:
-        """Lock-free push from DSP worker into the browser monitor ring buffer."""
+        """Lock-free push from DSP worker into the browser monitor ring buffer.
+
+        A failed block counts as an overrun, as a failed write of the ring does.
+        """
         try:
             if samples.size == 0:
                 return 0
             return self.__m_pcm_ring.m_write(samples)
         except Exception:
+            self.__m_failed_blocks += 1
             return 0
+        finally:
+            pass
+
+    def __m_count_overruns(self) -> int:
+        """Return how often monitor sound was lost, by a full ring or an error, since the start."""
+        try:
+            return self.__m_pcm_ring.m_get_overrun_count() + self.__m_failed_blocks
+        except Exception:
+            raise
         finally:
             pass
 
@@ -138,7 +152,7 @@ class BrowserAudioStreamService(IMonitorBlockSink):
                 return False
             self.__m_flush_requested = False
             self.__m_pcm_ring.m_skip_to(self.__m_flush_mark)
-            self.__m_overrun_base = self.__m_pcm_ring.m_get_overrun_count()
+            self.__m_overrun_base = self.__m_count_overruns()
             self.__m_underrun_base = self.__m_pcm_ring.m_get_underrun_count()
             return True
         except Exception:
@@ -201,7 +215,7 @@ class BrowserAudioStreamService(IMonitorBlockSink):
             return RingBufferMetrics(
                 capacity=raw.m_get_capacity(),
                 unread_samples=raw.m_get_unread_samples(),
-                overrun_count=max(0, raw.m_get_overrun_count() - self.__m_overrun_base),
+                overrun_count=max(0, self.__m_count_overruns() - self.__m_overrun_base),
                 underrun_count=max(0, raw.m_get_underrun_count() - self.__m_underrun_base),
             )
         except Exception:

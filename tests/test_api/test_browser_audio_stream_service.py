@@ -1,8 +1,12 @@
 """Unit tests for BrowserAudioStreamService consumer-side flushes and session handover."""
 
+from unittest.mock import MagicMock
+
 import numpy as np
+import pytest
 
 from src.audio import BrowserAudioStreamService
+from src.dsp_math import SpscRingBuffer
 
 
 class TestBrowserAudioStreamService:
@@ -85,6 +89,24 @@ class TestBrowserAudioStreamService:
                 stream.m_push_monitor_block(np.full(128, 0.2, dtype=np.float32))
             assert stream.m_get_ring_metrics().m_get_overrun_count() > 0
             stream.m_begin_session()
+            assert stream.m_drop_stale_and_check_chunk(128) is False
+            assert stream.m_get_ring_metrics().m_get_overrun_count() == 0
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_a_block_that_fails_counts_as_an_overrun(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """ARCH-R3-15: the push returns 0, and the next flush starts the count anew."""
+        try:
+            broken = MagicMock(side_effect=RuntimeError("broken"))
+            monkeypatch.setattr(SpscRingBuffer, "m_write", broken)
+            stream = BrowserAudioStreamService(chunk_frames=128)
+            assert stream.m_push_monitor_block(np.zeros(128, dtype=np.float32)) == 0
+            assert stream.m_get_ring_metrics().m_get_overrun_count() == 1
+            assert stream.m_flush_ring() is True
             assert stream.m_drop_stale_and_check_chunk(128) is False
             assert stream.m_get_ring_metrics().m_get_overrun_count() == 0
         except Exception:

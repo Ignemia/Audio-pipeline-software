@@ -100,6 +100,8 @@ Phase 3 baseline of 2026-12-04, which covers everything before it.
   recordings could write into the same files.
 - A disk that stalls while the description of a recording is written no longer holds the stop. A recording whose
   description cannot be saved is listed in Compare all the same, and says so.
+- An error in the app that damages a block of a recording no longer shifts its two tracks, and the recording says how
+  much sound is concerned.
 
 ## A lost or late microphone (2026-12-29)
 

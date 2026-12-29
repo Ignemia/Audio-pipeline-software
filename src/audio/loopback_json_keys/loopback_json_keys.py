@@ -25,3 +25,4 @@ class LoopbackJsonKeys:
     SILENT_KEEPER_ACTIVE: str = "silent_keeper_active"
     PRIMED: str = "primed"
     READ_ERROR_COUNT: str = "read_error_count"
+    PACKET_ERROR_COUNT: str = "packet_error_count"

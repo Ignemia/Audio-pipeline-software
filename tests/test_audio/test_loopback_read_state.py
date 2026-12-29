@@ -1,5 +1,7 @@
 """A block without speaker sound says why (FUNC-AUDIO-03)."""
 
+from unittest.mock import MagicMock
+
 import numpy as np
 import pytest
 
@@ -10,6 +12,7 @@ from src.audio import (
     LoopbackReadState,
     LoopbackReferenceService,
 )
+from src.dsp_math import PacketTimingDll, RingCopy
 from tests.support.periodic_drift_mock_factory import PeriodicDriftMockFactory
 
 RATE = 48000
@@ -77,6 +80,28 @@ class TestLoopbackReadState:
             )
             assert self.s_Read(svc, now_s) is LoopbackReadState.FAILED
             assert svc.m_get_status_dict()[LoopbackJsonKeys.READ_ERROR_COUNT] == 1
+        except Exception:
+            raise
+        finally:
+            svc.m_stop()
+
+    def test_errors_that_leave_it_priming_are_counted(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """ARCH-R3-15: a packet or a timing that fails is in the status, on each side once."""
+        factory = PeriodicDriftMockFactory(sample_rate=RATE, period_frames=PERIOD)
+        svc = LoopbackReferenceService(factory=factory, sample_rate=RATE, block_size=BLOCK)
+        try:
+            assert svc.m_start_capture("{mock-periodic}").m_is_ok()
+            failure = MagicMock(side_effect=RuntimeError("broken"))
+            with monkeypatch.context() as broken:
+                broken.setattr(RingCopy, "s_CopyIn", failure)
+                self.s_Deliver(svc, 0, 2, 0.5)
+                broken.setattr(PacketTimingDll, "m_update", failure)
+                assert self.s_Read(svc, 1.0) is LoopbackReadState.PRIMING
+            status = svc.m_get_status_dict()
+            assert status[LoopbackJsonKeys.PACKET_ERROR_COUNT] == 2
+            assert status[LoopbackJsonKeys.READ_ERROR_COUNT] == 1
         except Exception:
             raise
         finally:

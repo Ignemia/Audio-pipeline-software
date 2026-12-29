@@ -48,6 +48,7 @@ class RunningTake:
             self.__m_speaker_name: str = ""
             self.__m_notice: str = ""  # why the take accepts no more sound
             self.__m_dropped_frames: int = 0  # did not fit into the rings
+            self.__m_failed_frames: int = 0  # an error kept them out of a ring
             self.__m_unwritten_frames: int = 0  # reached the writer thread, but not the files
             self.__m_evened_delay: int = 0  # by how much the processed track is moved forward
             self.__m_max_delay: int = int(
@@ -125,7 +126,8 @@ class RunningTake:
 
         The processed sound is delay_samples behind; both files hold the same moment at the
         same place, also after a change of the delay during the take.
-        Samples that do not fit, because the disk stalls, are counted for the user.
+        Samples that do not fit, because the disk stalls, are counted for the user; so is a
+        block that an error kept out (this thread writes no log).
         """
         try:
             if self.__m_notice:
@@ -139,11 +141,30 @@ class RunningTake:
             self.__m_dropped_frames += offered - count
             if count <= 0:
                 return 0
-            self.__m_raw_ring.m_write(raw_samples[:count])
+            if self.__m_raw_ring.m_write(raw_samples[:count]) < count:
+                return self.__m_count_failed_block(raw_samples)
             skipped = self.__m_even_out_delay(delay_samples, count)
-            if skipped < count:
-                self.__m_proc_ring.m_write(processed_samples[skipped:count])
+            kept = count - skipped
+            if kept > 0 and self.__m_proc_ring.m_write(processed_samples[skipped:count]) < kept:
+                return self.__m_count_failed_block(raw_samples)
             return count
+        except Exception:
+            return self.__m_count_failed_block(raw_samples)
+        finally:
+            pass
+
+    def __m_count_failed_block(self, block: np.ndarray) -> int:
+        """Count a block that an error kept out of a ring; returns 0, the samples taken.
+
+        When only the raw sound got in, the next block fills the gap with silence.
+        """
+        try:
+            self.__m_failed_frames += int(block.shape[0])
+            self.__m_evened_delay = (
+                self.__m_raw_ring.m_get_write_position()
+                - self.__m_proc_ring.m_get_write_position()
+            )
+            return 0
         except Exception:
             return 0
         finally:
@@ -164,8 +185,7 @@ class RunningTake:
             free = self.__m_proc_ring.m_available_write() - count
             gap = min(-change, free, self.__m_silence.shape[0])
             if gap > 0:
-                self.__m_proc_ring.m_write(self.__m_silence[:gap])
-                self.__m_evened_delay -= gap
+                self.__m_evened_delay -= self.__m_proc_ring.m_write(self.__m_silence[:gap])
             return 0
         except Exception:
             return 0
@@ -300,11 +320,13 @@ class RunningTake:
         """Return what the user should know about a take that is not complete ('' if it is)."""
         try:
             sentences = [self.__m_notice] if self.__m_notice else []
-            if self.__m_evened_delay > 0 and self.__m_wav_writer.m_get_frames_written() == 0:
+            is_held_back = self.__m_evened_delay > 0 and self.__m_failed_frames == 0
+            if is_held_back and self.__m_wav_writer.m_get_frames_written() == 0:
                 sentences.append(RecorderConstants.NOTICE_TOO_SHORT)
             for sentence, frames in (
                 (RecorderConstants.NOTICE_SAMPLES_LOST, self.__m_dropped_frames),
                 (RecorderConstants.NOTICE_NOT_WRITTEN, self.__m_unwritten_frames),
+                (RecorderConstants.NOTICE_BLOCKS_FAILED, self.__m_failed_frames),
             ):
                 if frames > 0:
                     lost_ms = round(TimeUnitConstants.MS_PER_SEC * frames / self.__m_sample_rate)
@@ -337,7 +359,9 @@ class RunningTake:
                 m_input_device_name=self.__m_input_device_name,
                 m_input_device_index=self.__m_input_device_index,
                 m_notice=self.__m_describe_losses(),
-                m_dropped_frames=self.__m_dropped_frames + self.__m_unwritten_frames,
+                m_dropped_frames=(
+                    self.__m_dropped_frames + self.__m_unwritten_frames + self.__m_failed_frames
+                ),
             )
         except Exception as exc:
             raise RuntimeError(f"The recording could not be described: {exc}") from exc
