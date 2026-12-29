@@ -13,6 +13,7 @@ from src.api import (
     VadHookBroadcasterService,
     VadHookController,
 )
+from src.app.denoise_api_wiring import DenoiseApiWiring
 from src.app.launcher_constants import LauncherConstants
 from src.audio import AudioEngineService, INodeCommandExecutor
 from src.diagnostics import RuntimeLog
@@ -87,7 +88,8 @@ class SpeechGateApiWiring:
         """Create the download of every catalog model; its m_stop ends a running one.
 
         After a download the detector is built on the download thread; only the swap runs through
-        the DSP command executor, so audio keeps flowing and node state has one writer.
+        the DSP command executor, so audio keeps flowing and node state has one writer. After any
+        other model the denoise node may load it with its next block.
         """
         try:
             stop_flag = threading.Event()
@@ -96,7 +98,12 @@ class SpeechGateApiWiring:
             for spec in ModelAssetCatalog.s_All():
                 fetch = partial(fetcher.m_fetch, spec)
                 if spec.m_model_id != ModelAssetId.SILERO:
-                    sources[spec.m_model_id] = ModelDownloadSource(fetch)
+                    sources[spec.m_model_id] = ModelDownloadSource(
+                        fetch,
+                        m_on_complete=lambda: DenoiseApiWiring.s_LoadAfterDownload(
+                            pipeline.m_get_graph()
+                        ),
+                    )
                     continue
                 sources[spec.m_model_id] = ModelDownloadSource(
                     fetch_model or fetch,

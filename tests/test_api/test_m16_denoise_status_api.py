@@ -1,19 +1,24 @@
 """GET /api/denoise/status (M16): what runs, why, and how hard it works."""
 
 import time
+from pathlib import Path
 from typing import Any
 
 import numpy as np
+import pytest
 
 from src.api import ApiRouter, DenoiseController, HttpMethod
-from src.app.denoise_api_wiring import DenoiseApiWiring
-from src.dsp_core import DenoiseStatus
-from src.dsp_graph import AudioGraphService
+from src.app import DenoiseApiWiring, SpeechGateApiWiring
+from src.dsp_core import DenoiseStatus, ServiceResult
+from src.dsp_graph import AudioGraphService, AudioPipelineService
 from src.dsp_inference import (
     GpuSchedulingPriority,
     GpuVendor,
     InferenceDeviceCatalog,
     InworldRuntimeState,
+    ModelAssetId,
+    ModelAssetLocator,
+    PinnedModelFetcher,
 )
 from src.dsp_inference.enums import GpuSchedulingLevel
 from src.dsp_nodes.denoise import DenoiseNode, DenoiseParamKeys
@@ -21,6 +26,7 @@ from tests.support.denoise_harness import DenoiseHarness
 from tests.support.fake_denoise_engine import FakeDenoiseEngine
 from tests.support.fake_denoise_engine_factory import FakeDenoiseEngineFactory
 from tests.support.fake_gpu_priority_api import FakeGpuPriorityApi
+from tests.support.spy_node_command_executor import SpyNodeCommandExecutor
 from tests.support.stub_device_catalog import StubDeviceCatalog
 from tests.support.stub_model_asset_locator import StubModelAssetLocator
 
@@ -49,7 +55,7 @@ class TestDenoiseStatusApi:
             controller = DenoiseController(
                 probe,
                 lambda: state,
-                lambda: DenoiseApiWiring.s_RetryLoadAndGetNodeStatus(AudioGraphService()),
+                lambda: DenoiseApiWiring.s_GetNodeStatus(AudioGraphService()),
                 StubModelAssetLocator(("dpdfnet2",)),
             )
             assert controller.m_register_routes(router)
@@ -148,7 +154,7 @@ class TestDenoiseStatusApi:
             deadline = time.monotonic() + 20.0
             while time.monotonic() < deadline:
                 node.m_process(np.zeros(DenoiseHarness.HOP, np.float32))
-                if DenoiseApiWiring.s_RetryLoadAndGetNodeStatus(graph).m_health == health:
+                if DenoiseApiWiring.s_GetNodeStatus(graph).m_health == health:
                     return True
                 time.sleep(0.01)
             return False
@@ -157,8 +163,10 @@ class TestDenoiseStatusApi:
         finally:
             pass
 
-    def test_a_model_downloaded_later_is_loaded_after_a_status_request(self) -> None:
-        """The report of the node in the graph comes back, and its request lets it try again."""
+    def test_a_model_downloaded_later_is_loaded_when_the_download_ends(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """The end of the download lets the node try again; asking for the status does not."""
         factory = FakeDenoiseEngineFactory(None)
         node = DenoiseNode(**DenoiseHarness.s_Parts(factory))
         try:
@@ -169,6 +177,23 @@ class TestDenoiseStatusApi:
             assert factory.m_created == []
 
             factory.m_engine = FakeDenoiseEngine()
+            DenoiseApiWiring.s_GetNodeStatus(graph)
+            node.m_process(np.zeros(DenoiseHarness.HOP, np.float32))
+            assert DenoiseApiWiring.s_GetNodeStatus(graph).m_health == "missing_model"
+
+            monkeypatch.setattr(
+                PinnedModelFetcher,
+                "m_fetch",
+                lambda _fetcher, _spec, folder: ServiceResult.s_Ok(str(folder)),
+            )
+            monkeypatch.setattr(
+                ModelAssetLocator, "s_PathFor", lambda spec: str(tmp_path / spec.m_model_id)
+            )
+            downloads = SpeechGateApiWiring.s_BuildDownloads(
+                AudioPipelineService(graph_service=graph), SpyNodeCommandExecutor()
+            )
+            assert downloads.m_start(ModelAssetId.DPDFNET_8.value).m_is_ok()
+            assert downloads.m_join(10.0)
             assert self.c_PlayUntil(node, graph, "running")
             assert len(factory.m_created) == 1
         except Exception:

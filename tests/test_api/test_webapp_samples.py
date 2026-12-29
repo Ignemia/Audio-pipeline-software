@@ -158,7 +158,7 @@ class TestWebappSamples:
             controller = DenoiseController(
                 StubDeviceCatalog(()),
                 lambda: InworldRuntimeState(False, ""),
-                lambda: DenoiseApiWiring.s_RetryLoadAndGetNodeStatus(AudioGraphService()),
+                lambda: DenoiseApiWiring.s_GetNodeStatus(AudioGraphService()),
                 StubModelAssetLocator(("dpdfnet2",)),
             )
             assert controller.m_register_routes(router)
