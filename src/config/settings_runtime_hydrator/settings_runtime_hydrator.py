@@ -168,9 +168,9 @@ class SettingsRuntimeHydrator:
                     and self.__m_env_policy.m_is_implemented_only()
                 ):
                     usable_ids = tuple(
-                        n.m_get_node_id()
-                        for n in self.__m_graph.m_get_all_nodes()
-                        if self.__m_env_policy.m_is_node_usable(n)
+                        node.m_get_node_id()
+                        for node in self.__m_graph.m_get_all_nodes()
+                        if self.__m_env_policy.m_is_node_usable(node)
                     )
                     fallback_edges = self.__m_env_policy.m_build_default_edges(
                         usable_ids,
