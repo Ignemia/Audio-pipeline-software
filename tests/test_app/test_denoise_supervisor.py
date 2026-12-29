@@ -16,6 +16,7 @@ from src.app import (
     RunningGameDetector,
 )
 from src.diagnostics import RuntimeLog
+from src.dsp_graph import AudioGraphService
 from src.dsp_nodes.denoise import DenoiseEngineId, DenoiseParamKeys
 from tests.support.denoise_harness import DenoiseHarness
 from tests.support.fake_denoise_engine import FakeDenoiseEngine
@@ -183,6 +184,29 @@ class TestDenoiseSupervisor:
                 assert saved[DenoiseParamKeys.MODEL] == model
                 assert saved.get(DenoiseParamKeys.DEVICE, "auto") == device
                 assert supervisor.m_tick() and self.m_launches == 1
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_warning_reads_the_model_the_card_and_the_switch(self) -> None:
+        """Were one of the answers always False, nobody would ever see a warning."""
+        try:
+            for engine, place, expected in (
+                (DenoiseEngineId.INWORLD, FakeDenoiseEngineFactory.GAME_CARD, True),
+                (DenoiseEngineId.FASTENHANCER_S, FakeDenoiseEngineFactory.GAME_CARD, False),
+                (DenoiseEngineId.INWORLD, FakeDenoiseEngineFactory.PROCESSOR, False),
+            ):
+                factory = FakeDenoiseEngineFactory(FakeDenoiseEngine(), engine, place)
+                app = FakeSupervisedApp(DenoiseHarness.s_Make(factory))
+                buttons = GameWarningActions(app.m_get_graph(), app.m_get_state_store())
+                assert buttons.m_is_demanding_beside_games() is expected, (engine, place)
+            without_node = GameWarningActions(AudioGraphService(), app.m_get_state_store())
+            assert without_node.m_is_demanding_beside_games() is False
+
+            assert buttons.m_is_warning_enabled() is True
+            assert buttons.m_disable_warning()
+            assert buttons.m_is_warning_enabled() is False
         except Exception:
             raise
         finally:
