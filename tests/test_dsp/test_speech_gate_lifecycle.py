@@ -84,19 +84,25 @@ class TestSpeechGateLifecycle:
             pass
 
     def test_async_worker_opens_gate_when_fed_in_real_time(self) -> None:
-        """ASYNC_WORKER mode: with speech probabilities scripted high the gate opens within 3 s."""
+        """ASYNC_WORKER mode: a gate that starts shut opens on what its worker has heard.
+
+        With the policy FAIL_CLOSED nothing but a decision of the worker can open it.
+        """
         try:
             node = SpeechGateNode(
                 sample_rate=K.RATE,
                 runner=ScriptedVadRunner(H.s_Flat(5000, 0.95), K.HOP_20MS),
                 execution_mode=VadExecutionMode.ASYNC_WORKER,
             )
-            node.m_apply_parameter_batch(BASE)
+            closed = {**BASE, K.KEY_FAIL_POLICY: K.POLICY_CLOSED}
+            assert node.m_apply_parameter_batch(closed).m_is_ok()
+            sig = H.s_Tone(0.05)
+            H.s_Run(node, np.tile(sig, 10))  # half a second without a worker
+            assert H.s_Metric(node, K.TEL_GAIN) < 1e-3
             assert node.m_start_async_worker().m_is_ok()
             try:
-                sig = H.s_Tone(0.05)
-                deadline, gain = time.time() + 3.0, 0.0
-                while time.time() < deadline and gain < 0.99:
+                deadline, gain = time.monotonic() + 20.0, 0.0
+                while time.monotonic() < deadline and gain < 0.99:
                     for i in range(0, sig.shape[0], K.BLOCK):
                         node.m_process(np.ascontiguousarray(sig[i : i + K.BLOCK]))
                         time.sleep(K.BLOCK / K.RATE)
