@@ -1,6 +1,7 @@
 """GameWarningWindow: a real window for a moment, without taking the keyboard."""
 
 import ctypes
+import os
 import sys
 import threading
 
@@ -50,13 +51,25 @@ class TestGameWarningWindow:
 
     @staticmethod
     def s_Find() -> int:
-        """The open warning window, or 0."""
+        """The open warning window of this process, or 0.
+
+        The running app shows the same window; a test must never press a button in that one.
+        """
         try:
             if sys.platform != "win32":
                 return 0
-            find = ctypes.WinDLL("user32").FindWindowW
-            find.restype = ctypes.c_void_p
-            return int(find(GameWarningWindow.CLASS_NAME, GameWarningConstants.TITLE) or 0)
+            user = ctypes.WinDLL("user32")
+            user.FindWindowExW.restype = ctypes.c_void_p
+            name, title = GameWarningWindow.CLASS_NAME, GameWarningConstants.TITLE
+            handle = 0
+            while handle := int(
+                user.FindWindowExW(None, ctypes.c_void_p(handle), name, title) or 0
+            ):
+                owner = ctypes.c_ulong(0)
+                user.GetWindowThreadProcessId(ctypes.c_void_p(handle), ctypes.byref(owner))
+                if owner.value == os.getpid():
+                    return handle
+            return 0
         except Exception:
             raise
         finally:
@@ -89,6 +102,23 @@ class TestGameWarningWindow:
             assert self.s_WaitClosed()
             assert self.m_seen == [GameWarningConstants.BUTTONS[index].m_action]
             assert not window.m_close()
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_a_warning_of_another_process_is_not_found(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """The user's own warning has the same class and title."""
+        try:
+            window = GameWarningWindow()
+            assert window.m_show(self.m_choose).m_is_ok()
+            assert self.s_Find() != 0
+            with monkeypatch.context() as patch:
+                patch.setattr(os, "getpid", lambda: 0)  # as if the window were not ours
+                assert self.s_Find() == 0
+            assert window.m_close() and self.s_WaitClosed()
         except Exception:
             raise
         finally:
