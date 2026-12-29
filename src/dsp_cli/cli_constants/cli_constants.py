@@ -24,7 +24,8 @@ class CliConstants:
     )
     HELP_REFERENCE: str = "Reference WAV for reference-aware nodes (e.g. AEC speaker loopback)"
     HELP_BLOCK: str = "Block size in samples (default matches live pipeline)"
-    HELP_BIT_DEPTH: str = "Output encoding: 16, 24 or 32f"
+    BIT_DEPTH_CHOICES: str = ", ".join(depth.value for depth in BitDepth)
+    HELP_BIT_DEPTH: str = f"Output encoding, one of: {BIT_DEPTH_CHOICES}"
     HELP_REPORT: str = "Write a JSON report (levels, telemetry, settings used)"
     HELP_OVERWRITE: str = "Allow replacing an existing output file"
     HELP_VERBOSE: str = "Print every DSP log entry and real-time event to stderr"
@@ -52,7 +53,7 @@ class CliConstants:
     MSG_OUTPUT_DIR_MISSING: str = "Output directory does not exist"
     MSG_REFERENCE_MISSING: str = "Reference file not found"
     MSG_BLOCK_RANGE: str = "Block size outside allowed range"
-    MSG_BIT_DEPTH: str = "Unknown bit depth (use 16, 24 or 32f)"
+    MSG_BIT_DEPTH: str = f"Unknown bit depth (use one of: {BIT_DEPTH_CHOICES})"
     MSG_SETTINGS_UNREADABLE: str = "Settings file is not readable JSON"
     MSG_SETTINGS_SHAPE: str = "Settings JSON must be an object"
     MSG_SETTINGS_NODE_MISSING: str = "App settings file has no entry for node"

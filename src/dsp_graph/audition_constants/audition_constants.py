@@ -1,5 +1,7 @@
 """Crossfade time, labels and JSON keys of click-to-audition."""
 
+from src.dsp_graph.enums import AuditionMode
+
 
 class AuditionConstants:
     """Crossfade window duration, display labels, and JSON keys."""
@@ -15,7 +17,7 @@ class AuditionConstants:
     MSG_AUDITION_NOT_READY: str = (
         "The preview could not be prepared; the monitor still plays the previous selection"
     )
-    MSG_INVALID_AUDITION_MODE: str = (
-        "Invalid audition mode; expected one of: output, input, solo, multi"
+    MSG_INVALID_AUDITION_MODE: str = "Invalid audition mode; expected one of: " + ", ".join(
+        mode.value for mode in AuditionMode
     )
 
