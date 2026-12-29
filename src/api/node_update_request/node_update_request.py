@@ -68,12 +68,7 @@ class NodeUpdateRequest:
             }
 
             # A preset key with no usable name clears the saved preset.
-            preset_map: dict[str, object] = payload
-            preset_key = SettingsJsonKeys.ACTIVE_PRESET
-            if preset_key not in payload and SettingsJsonKeys.PARAMS in payload:
-                preset_map = source_map
-                preset_key = SettingsJsonKeys.ACTIVE_PRESET_LEGACY
-            raw_preset = preset_map.get(preset_key)
+            raw_preset = payload.get(SettingsJsonKeys.ACTIVE_PRESET)
             preset = raw_preset.strip() if isinstance(raw_preset, str) else ""
 
             return ServiceResult.s_Ok(
@@ -82,7 +77,7 @@ class NodeUpdateRequest:
                     m_mode=parsed_mode,
                     m_params=filtered_params,
                     m_active_preset=preset or None,
-                    m_clear_active_preset=preset_key in preset_map and not preset,
+                    m_clear_active_preset=SettingsJsonKeys.ACTIVE_PRESET in payload and not preset,
                 )
             )
         except Exception as exc:

@@ -74,12 +74,7 @@ class VadHookController(BaseApiController):
                     VadHookConstants.MSG_ACTIVE_BOOL, StatusCode.INVALID_PARAMETER
                 )
             hold = JsonNumber.s_Int(
-                payload.get(
-                    VadHookConstants.KEY_HOLD_MS,
-                    payload.get(
-                        VadHookConstants.KEY_HOLD_MS_ALIAS, VadHookConstants.TEST_HOLD_DEFAULT_MS
-                    ),
-                )
+                payload.get(VadHookConstants.KEY_HOLD_MS, VadHookConstants.TEST_HOLD_DEFAULT_MS)
             )
             if (
                 hold is None

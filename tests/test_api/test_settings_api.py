@@ -96,7 +96,7 @@ class TestSettingsPersistenceApi:
                 {
                     "node_positions": {"node-gate": {"x": 420, "y": 190}},
                     "active_nodes": ["input", "gate", "output"],
-                    "ui": {"width": 1600, "height": 900},
+                    "ui": {"window_width": 1600, "window_height": 900},
                 },
             )
             assert code == 200
@@ -165,7 +165,8 @@ class TestSettingsPersistenceApi:
             assert h2.m_request_json("PUT", "/api/global", {"app_mode": "invalid"})[0] == 400
             assert h2.m_request_json("PUT", "/api/global", '{"buffer": NaN}')[0] == 400
             assert h2.m_request_json("PUT", "/api/layout", {})[0] == 400
-            assert h2.m_request_json("PUT", "/api/layout", {"ui": {"width": "bad"}})[0] == 400
+            bad_ui: dict[str, object] = {"ui": {"window_width": "bad"}}
+            assert h2.m_request_json("PUT", "/api/layout", bad_ui)[0] == 400
             wrong_layouts: tuple[tuple[dict[str, object], str], ...] = (
                 ({"node_positions": []}, ControllerConstants.MSG_INVALID_POSITIONS),
                 ({"active_nodes": "gate"}, ControllerConstants.MSG_INVALID_ACTIVE_NODES),

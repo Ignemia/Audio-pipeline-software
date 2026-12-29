@@ -62,26 +62,17 @@ class UiWindowSettings:
             pass
 
     def m_with_updates(self, patch: dict[str, object]) -> ServiceResult["UiWindowSettings"]:
-        """Return a clamped copy with the sizes named in patch, under either spelling."""
+        """Return a clamped copy with the sizes named in patch."""
         try:
             sizes: list[int] = []
-            for key, alias, current in (
-                (
-                    SettingsJsonKeys.WINDOW_WIDTH,
-                    SettingsJsonKeys.WIDTH_ALIAS,
-                    self.__m_window_width,
-                ),
-                (
-                    SettingsJsonKeys.WINDOW_HEIGHT,
-                    SettingsJsonKeys.HEIGHT_ALIAS,
-                    self.__m_window_height,
-                ),
+            for key, current in (
+                (SettingsJsonKeys.WINDOW_WIDTH, self.__m_window_width),
+                (SettingsJsonKeys.WINDOW_HEIGHT, self.__m_window_height),
             ):
-                used = key if key in patch else alias
-                if used not in patch:
+                if key not in patch:
                     sizes.append(current)
                     continue
-                parsed = NumericClampHelper.s_ParseInt(patch[used])
+                parsed = NumericClampHelper.s_ParseInt(patch[key])
                 if parsed is None:
                     return ServiceResult.s_Err(
                         SettingsSchemaConstants.MSG_INVALID_UI_DIMENSIONS,
@@ -108,6 +99,13 @@ class UiWindowSettings:
                     code=StatusCode.INVALID_PARAMETER,
                 )
             given = {str(key): value for key, value in data.items() if value is not None}
+            # Old files may name a size "width" or "height".
+            for legacy_key, key in (
+                (SettingsJsonKeys.WIDTH_LEGACY, SettingsJsonKeys.WINDOW_WIDTH),
+                (SettingsJsonKeys.HEIGHT_LEGACY, SettingsJsonKeys.WINDOW_HEIGHT),
+            ):
+                if legacy_key in given:
+                    given.setdefault(key, given[legacy_key])
             return UiWindowSettings().m_with_updates(given)
         except Exception as exc:
             return ServiceResult.s_Err(

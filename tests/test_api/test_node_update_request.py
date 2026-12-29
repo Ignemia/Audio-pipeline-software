@@ -35,8 +35,8 @@ class TestNodeUpdateRequest:
             ({"params": {}}, None, False),
             ({"active_preset": " Warm ", "params": {}}, "Warm", False),
             ({"active_preset": None, "params": {}}, None, True),
-            ({"params": {"_activePreset": "Warm"}}, "Warm", False),
-            ({"params": {"_activePreset": ""}}, None, True),
+            ({"params": {"_activePreset": "Warm"}}, None, False),
+            ({"active_preset": "", "params": {"_activePreset": "Warm"}}, None, True),
             ({"_activePreset": "Warm"}, None, False),
         ],
     )

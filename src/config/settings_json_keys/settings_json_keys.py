@@ -52,6 +52,6 @@ class SettingsJsonKeys:
 
     WINDOW_WIDTH: str = "window_width"
     WINDOW_HEIGHT: str = "window_height"
-    WIDTH_ALIAS: str = "width"
-    HEIGHT_ALIAS: str = "height"
+    WIDTH_LEGACY: str = "width"
+    HEIGHT_LEGACY: str = "height"
 
