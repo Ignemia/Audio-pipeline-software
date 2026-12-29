@@ -160,7 +160,7 @@ A listener on a call hears "random bursts of clicking sounds" from the app's vir
 
 - **Status**: `In Progress` (2026-12-28; the steps are blended away since 2026-12-29, see "Left to do")
 - **Severity**: `Critical` (needs no load; the most frequent click source measured, also without any echo)
-- **Component**: `src/dsp_nodes/aec/pbfdaf_echo_canceller/pbfdaf_echo_canceller.py` (`__m_promote_shadow`, `__m_guard_foreground`), `src/dsp_nodes/aec/pbfdaf_echo_canceller/dsp.py` (`Aec_Project_Non_Amplifying`)
+- **Component**: `src/dsp_nodes/aec/pbfdaf_echo_canceller/pbfdaf_echo_canceller.py` (`__m_promote_shadow`, `__m_guard_foreground`), `src/dsp_nodes/aec/pbfdaf_echo_canceller/dsp.py` (`Aec_Non_Amplifying_Scale`)
 - **Reported During**: sweep for `KD-068`, 2026-12-28
 
 #### Observed Behavior
@@ -169,7 +169,8 @@ A listener on a call hears "random bursts of clicking sounds" from the app's vir
 - Measured offline with the user's settings, 20 s of speech each: the canceller turns `4` – `6` click-like events of its input into `26` – `82`, about 95 % of them exactly on a 128-sample edge. After the whole chain `6` – `34` remain (`2` – `6` with the canceller off). Without AI Denoise: `26` – `86` instead of `3` – `8`. Same result on `ff49f735`.
 
 #### Technical Root Cause
-- The echo estimate changes abruptly from one 128-sample block to the next, without a transition. The learned filter is copied over the used one, a diverged filter is cut to a quarter, and `Aec_Project_Non_Amplifying` scales the estimate anew in a third to a half of all blocks. The last one causes about 80 % of the steps above `-50 dBFS`.
+The state before the fix of 2026-12-29:
+- The echo estimate changed abruptly from one 128-sample block to the next, without a transition. The learned filter is copied over the used one, a diverged filter is cut to a quarter, and `Aec_Non_Amplifying_Scale` scales the estimate anew in a third to a half of all blocks. The last one causes about 80 % of the steps above `-50 dBFS`.
 - With a headset there is nothing to learn, so the filter never settles and this goes on all the time. A delay jump (`EchoHopProcessor`, the adaptive filter then starts over) or a missing reference block after a stall (`KD-068`) starts it again.
 
 #### Workaround
