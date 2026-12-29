@@ -205,7 +205,9 @@ class AecConstants:
     MSG_INVALID_BOOL: str = "Boolean flag expected for Echo Cancellation parameter"
     MSG_INVALID_REF_DEVICE: str = "Loopback device identifier must be a string"
     MSG_INVALID_TAIL: str = f"AEC tail length must be in [{MIN_TAIL_MS}, {MAX_TAIL_MS}] ms"
-    MSG_INVALID_DELAY_MODE: str = "delayMode must be 'auto' or 'manual'"
+    MSG_INVALID_DELAY_MODE: str = "delayMode must be " + " or ".join(
+        f"'{member.value}'" for member in AecDelayMode
+    )
     MSG_INVALID_DELAY_MS: str = f"manualDelayMs must be in [{MIN_DELAY_MS}, {MAX_DELAY_MS}] ms"
     MSG_INVALID_STEP: str = f"stepSize must be in [{MIN_STEP_SIZE:.2f}, {MAX_STEP_SIZE:.2f}]"
     MSG_INVALID_DTD: str = f"dtdSensitivity must be in [{MIN_DTD_SENS:.2f}, {MAX_DTD_SENS:.2f}]"

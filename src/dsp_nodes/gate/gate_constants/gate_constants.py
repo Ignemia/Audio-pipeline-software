@@ -99,7 +99,9 @@ class GateConstants:
     MSG_INVALID_FLOOR: str = (
         f"Gate attenuation floor must be a finite number in [{MIN_FLOOR_DB}, {MAX_FLOOR_DB}] dB"
     )
-    MSG_INVALID_DETECT_MODE: str = "Gate detectMode must be 'RMS' or 'Peak'"
+    MSG_INVALID_DETECT_MODE: str = "Gate detectMode must be " + " or ".join(
+        f"'{member.value}'" for member in GateDetectMode
+    )
     MSG_INVALID_BOOL: str = "Boolean flag expected for Noise Gate parameter"
     MSG_INVALID_SC_HPF: str = (
         "sidechainHpfHz must be a finite number in "

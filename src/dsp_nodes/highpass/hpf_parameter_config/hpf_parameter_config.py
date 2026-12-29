@@ -14,7 +14,7 @@ class HpfParameterConfig:
         """Start at the calibrated defaults."""
         try:
             self.__m_cutoff_hz: float = HpfConstants.DEFAULT_CUTOFF_HZ
-            self.__m_slope: HpfSlopeOrder = HpfSlopeOrder.ORDER_3
+            self.__m_slope: HpfSlopeOrder = HpfConstants.DEFAULT_SLOPE
             self.__m_q: float = HpfConstants.DEFAULT_Q_FACTOR
         except Exception as exc:
             raise RuntimeError("Failed to initialize HpfParameterConfig") from exc
@@ -98,7 +98,7 @@ class HpfParameterConfig:
         try:
             return self.__m_slope
         except Exception:
-            return HpfSlopeOrder.ORDER_3
+            return HpfConstants.DEFAULT_SLOPE
         finally:
             pass
 
@@ -126,7 +126,7 @@ class HpfParameterConfig:
         """Restore the calibrated defaults."""
         try:
             self.__m_cutoff_hz = HpfConstants.DEFAULT_CUTOFF_HZ
-            self.__m_slope = HpfSlopeOrder.ORDER_3
+            self.__m_slope = HpfConstants.DEFAULT_SLOPE
             self.__m_q = HpfConstants.DEFAULT_Q_FACTOR
             return True
         except Exception:

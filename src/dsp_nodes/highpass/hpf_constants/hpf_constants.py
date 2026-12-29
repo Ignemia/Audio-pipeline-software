@@ -1,6 +1,7 @@
 """High-pass filter node ranges, defaults and real-time guard constants."""
 
 from src.dsp_core import DspBaseConstants
+from src.dsp_nodes.highpass.enums import HpfSlopeOrder
 
 
 class HpfConstants:
@@ -10,7 +11,7 @@ class HpfConstants:
     MIN_CUTOFF_HZ: float = 20.0
     MAX_CUTOFF_HZ: float = 300.0
     DEFAULT_CUTOFF_HZ: float = 85.0
-    DEFAULT_SLOPE: str = "18 dB/oct"
+    DEFAULT_SLOPE: HpfSlopeOrder = HpfSlopeOrder.ORDER_3
     MIN_Q_FACTOR: float = 0.5
     MAX_Q_FACTOR: float = 2.0
     DEFAULT_Q_FACTOR: float = 0.707
@@ -24,8 +25,8 @@ class HpfConstants:
     MSG_INVALID_CUTOFF: str = (
         f"cutoff must be a finite number in [{MIN_CUTOFF_HZ:g}, {MAX_CUTOFF_HZ:g}] Hz"
     )
-    MSG_INVALID_SLOPE: str = (
-        "slope must be one of '6 dB/oct', '12 dB/oct', '18 dB/oct', '24 dB/oct'"
+    MSG_INVALID_SLOPE: str = "slope must be one of " + ", ".join(
+        f"'{member.value}'" for member in HpfSlopeOrder
     )
     MSG_INVALID_Q: str = f"qFactor must be a finite number in [{MIN_Q_FACTOR}, {MAX_Q_FACTOR}]"
     MSG_UNKNOWN_PRESET: str = "Unknown high-pass preset"
