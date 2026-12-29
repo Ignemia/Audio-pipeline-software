@@ -2,7 +2,13 @@
 
 import pytest
 
-from src.config import DefaultSettingsFactory, ImportAction, UserSettingsDocument
+from src.config import (
+    DefaultSettingsFactory,
+    ImportAction,
+    NodePosition2D,
+    UsageProfile,
+    UserSettingsDocument,
+)
 from src.dsp_core import NodeIds
 from src.dsp_graph import GraphEdge
 from src.dsp_nodes.denoise import DenoiseParamKeys
@@ -20,6 +26,119 @@ class TestImportPartialFiles:
             nodes = document.m_get_nodes()
             nodes[node_id] = nodes[node_id].m_with_updates(params=params)
             return document.m_with_updates(nodes=nodes)
+        except Exception:
+            raise
+        finally:
+            pass
+
+    @pytest.mark.parametrize(
+        ("version", "node_id", "mine", "named", "expected"),
+        [
+            (2, NodeIds.GATE, {"attack": 7.0}, {"thresh": -33.0}, {"thresh": -33.0}),
+            (3, NodeIds.COMP, {"knee": 9.0}, {"ratio": 4.0}, {"ratio": 4.0}),
+            (3, NodeIds.LIMITER, {"holdMs": 2.0}, {"ceiling": -3.0}, {"ceiling": -3.0}),
+            (4, NodeIds.DENOISE, {"device": "cpu"}, {"limit": 20.0}, {"limit": 20.0}),
+            (4, NodeIds.DENOISE, {"device": "cpu"}, {"model": "RNNoise"}, {"model": "auto"}),
+            (
+                5,
+                NodeIds.DENOISE,
+                {"stabilityMs": 10.0},
+                {"model": "inworld", "adapter": 1},
+                {"model": "inworld", "device": "gpu"},
+            ),
+        ],
+    )
+    def test_an_older_file_changes_only_the_parameters_it_names(
+        self,
+        version: int,
+        node_id: str,
+        mine: dict[str, object],
+        named: dict[str, object],
+        expected: dict[str, object],
+    ) -> None:
+        """The defaults of an upgrade do not replace the values of the user."""
+        try:
+            current = self.c_Settings(node_id, mine)
+            before = current.m_get_nodes()[node_id].m_get_params()
+
+            probe = LoaderProbe(
+                current, {"schema_version": version, "nodes": {node_id: {"params": named}}}
+            )
+
+            assert probe.m_get_params(node_id) == {**before, **expected}
+            applied = {path.rsplit(".", 1)[1] for path in probe.m_get_paths(ImportAction.APPLIED)}
+            assert applied == set(expected)
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_an_older_curve_still_gets_the_parts_it_needs(self) -> None:
+        """Bands, slopes and curve type are one curve, so the upgrade completes it."""
+        try:
+            gains = [1.0] * 5
+            probe = LoaderProbe(
+                self.c_Settings(NodeIds.EQ, {}),
+                {
+                    "schema_version": 6,
+                    "nodes": {
+                        "eq": {
+                            "params": {
+                                "bandCount": 5,
+                                "frequencies": [100.0, 400.0, 1000.0, 3000.0, 9000.0],
+                                "gains": gains,
+                            }
+                        }
+                    },
+                },
+            )
+            params = probe.m_get_params(NodeIds.EQ)
+            assert params["gains"] == gains
+            assert params["slopes"] == [0.0] * 5
+            assert probe.m_get_count(ImportAction.REJECTED) == 0
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_an_older_file_keeps_the_answer_and_the_places_it_does_not_name(self) -> None:
+        """The first-start answer and the other cards stay as the user has them."""
+        try:
+            document = DefaultSettingsFactory.s_CreateDefaultDocument()
+            answered = (
+                document.m_get_global_settings()
+                .m_with_updates({"usage_profile": UsageProfile.MEETINGS.value})
+                .m_get_data()
+            )
+            assert answered is not None
+            moved = {**document.m_get_node_positions(), "node-eq": NodePosition2D(33.0, 44.0)}
+            current = document.m_with_updates(global_settings=answered, node_positions=moved)
+
+            probe = LoaderProbe(
+                current,
+                {
+                    "schema_version": 5,
+                    "global": {"sample_rate": 48000},
+                    "layout": {
+                        "node_positions": {
+                            "node-gate": {"x": 40.0, "y": 70.0},
+                            "node-aec": {"x": 41.0, "y": 71.0},
+                        }
+                    },
+                },
+            )
+
+            merged = probe.m_get_document()
+            assert merged is not None
+            profile = merged.m_get_global_settings().m_get_usage_profile()
+            assert profile == UsageProfile.MEETINGS
+            assert merged.m_get_node_positions()["node-eq"].m_to_dict() == {"x": 33.0, "y": 44.0}
+            reported = [
+                path.split(".")[2]
+                for path in probe.m_get_paths(ImportAction.APPLIED)
+                if path.startswith("layout")
+            ]
+            assert set(reported) == {"node-gate", "node-aec"}
         except Exception:
             raise
         finally:

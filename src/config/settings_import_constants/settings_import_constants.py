@@ -6,6 +6,9 @@ from src.config.eq_preset_library_constants import EqPresetLibraryConstants
 from src.config.settings_export_constants import SettingsExportConstants
 from src.config.settings_json_keys import SettingsJsonKeys
 from src.config.settings_schema_constants import SettingsSchemaConstants
+from src.dsp_core import NodeIds
+from src.dsp_nodes.denoise import DenoiseConstants, DenoiseParamKeys
+from src.dsp_nodes.eq import EqParamKeys
 
 
 class SettingsImportConstants:
@@ -49,6 +52,15 @@ class SettingsImportConstants:
     EQ_CURVE_FIELDS: ClassVar[frozenset[str]] = frozenset(
         {*EqPresetLibraryConstants.CURVE_KEYS, SettingsJsonKeys.ACTIVE_PRESET}
     )
+    # Parameters an upgrade writes because of an older one: new name to old name, by node.
+    UPGRADED_FROM: ClassVar[dict[str, dict[str, str]]] = {
+        NodeIds.DENOISE: {DenoiseParamKeys.DEVICE: DenoiseConstants.LEGACY_ADAPTER_KEY},
+        NodeIds.EQ: {
+            EqParamKeys.CURVE_TYPE: EqParamKeys.GAINS,
+            EqParamKeys.SLOPES: EqParamKeys.GAINS,
+            EqParamKeys.SLOPE_MANUAL: EqParamKeys.GAINS,
+        },
+    }
     ENVELOPE_KEYS: ClassVar[frozenset[str]] = frozenset(
         {
             SettingsExportConstants.DOCUMENT_KIND,
