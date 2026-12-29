@@ -18,6 +18,14 @@ const running = computed(() => status.value.state === 'running');
 const ready = computed(() => status.value.present && status.value.sha256Ok);
 const sizeText = computed(() => modelSize(status.value.sizeBytes));
 
+/** What the card says about the model file. */
+const modelStateText = computed((): string => {
+  if (!speechGateModel.known) return '--';
+  if (running.value) return 'Downloading…';
+  if (ready.value) return `Installed (${sizeText.value})`;
+  return status.value.present ? 'Hash mismatch' : 'Not installed';
+});
+
 // The file only changes during a download, but it is read again each time the panel opens.
 let isFirst = true;
 /** Read the model file state: once on opening, then only during a download. */
@@ -35,7 +43,7 @@ usePolling(refreshHookClients, HOOK_POLL_MS);
     <div class="ra-param-label-row">
       <span class="ra-param-name-wrap"><span>Detector Model (Silero)</span></span>
       <span id="sgate-model-state" class="ra-param-val">
-        {{ !speechGateModel.known ? '--' : running ? 'Downloading…' : ready ? `Installed (${sizeText})` : status.present ? 'Hash mismatch' : 'Not installed' }}
+        {{ modelStateText }}
       </span>
     </div>
     <div v-if="speechGateModel.known && !ready" class="ra-aec-loop-warning ra-sgate-model__block">

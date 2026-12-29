@@ -17,15 +17,19 @@ const closeEffDb = computed(() =>
 const threshPct = computed(() => levelPercent(openDb.value).toFixed(1));
 const closePct = computed(() => levelPercent(closeEffDb.value).toFixed(1));
 
+/** The gate's own state; without one it is guessed from the level and the threshold. */
+function gateState(reported: unknown, envDb: number): string {
+  if (typeof reported === 'string') return reported.toUpperCase();
+  return envDb >= Number(props.nodeState.thresh || -48.0) ? 'OPEN' : 'CLOSED';
+}
+
 // Updates the gate readings from the telemetry poll.
 const live = computed(() => {
   const telem = bridge.latestTelemetry;
   if (!telem) return null;
   const custom = nodeCustomMetrics(telem, 'gate') ?? {};
   const envDb = numOrNull(custom.input_env_dbfs) ?? numOrNull(telem.input_rms_dbfs) ?? -80.0;
-  const state = typeof custom.gate_state === 'string'
-    ? custom.gate_state.toUpperCase()
-    : envDb >= Number(props.nodeState.thresh || -48.0) ? 'OPEN' : 'CLOSED';
+  const state = gateState(custom.gate_state, envDb);
   return {
     envDb,
     grDb: numOrNull(custom.gain_reduction_db),
@@ -43,6 +47,13 @@ const stateClass = computed(() => {
   // Calibrating looks like holding.
   return reading.calibrating ? GATE_STATE_LOOKS.HOLD.liveClass : GATE_STATE_LOOKS[reading.state as GateState]?.liveClass;
 });
+
+/** The words of the state pill. */
+const stateText = computed(() => {
+  const reading = live.value;
+  if (!reading) return 'IDLE';
+  return reading.calibrating ? 'CALIBRATING' : reading.state;
+});
 </script>
 
 <template>
@@ -51,7 +62,7 @@ const stateClass = computed(() => {
       <span>Live Gate Input Envelope</span>
       <span id="gate-live-db" class="ra-live-value">{{ live ? `${live.envDb.toFixed(1)} dBFS` : '-- dBFS' }}</span>
       <span id="gate-live-gr" class="ra-live-value">{{ live && live.grDb !== null ? `GR: ${live.grDb.toFixed(1)} dB` : 'GR: -- dB' }}</span>
-      <span id="gate-live-state-badge" class="ra-gate-state-pill" :class="stateClass">{{ live ? (live.calibrating ? 'CALIBRATING' : live.state) : 'IDLE' }}</span>
+      <span id="gate-live-state-badge" class="ra-gate-state-pill" :class="stateClass">{{ stateText }}</span>
     </div>
     <div class="ra-gate-live-track">
       <div id="gate-live-bar" class="ra-gate-live-fill" :style="live ? { width: `${levelPercent(live.envDb).toFixed(1)}%` } : undefined"></div>

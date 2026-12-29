@@ -42,10 +42,15 @@ const posToOnset = (pos: number): number => {
 /** The place of the look-ahead on its logarithmic slider. */
 const lookaheadToPos = (ms: number): number =>
   Math.round((Math.log(Math.max(LOOKAHEAD_MIN_MS, ms) / LOOKAHEAD_MIN_MS) / Math.log(LOOKAHEAD_MAX_MS / LOOKAHEAD_MIN_MS)) * ONSET_STEPS);
+/** The step the look-ahead is rounded to: finer for short times. */
+function lookaheadStep(ms: number): number {
+  if (ms < 200) return 5;
+  return ms < 1000 ? 10 : 50;
+}
 /** The look-ahead of a slider place, in round steps. */
 const posToLookahead = (pos: number): number => {
   const ms = LOOKAHEAD_MIN_MS * Math.pow(LOOKAHEAD_MAX_MS / LOOKAHEAD_MIN_MS, pos / ONSET_STEPS);
-  const step = ms < 200 ? 5 : ms < 1000 ? 10 : 50;
+  const step = lookaheadStep(ms);
   return clampNumber(Math.round(ms / step) * step, LOOKAHEAD_MIN_MS, LOOKAHEAD_MAX_MS);
 };
 /** A time as milliseconds or seconds. */

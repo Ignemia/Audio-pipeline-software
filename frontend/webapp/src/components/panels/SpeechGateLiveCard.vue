@@ -56,6 +56,13 @@ const pillText = computed(() => {
   if (reading.warmup > 0) return 'WARM-UP';
   return reading.state === 'ONSET_DEBOUNCE' ? 'ONSET' : reading.state;
 });
+/** The pill of the level check: its words and its colour. */
+const levelState = computed((): { text: string; cls: string } => {
+  const reading = live.value;
+  if (!reading || reading.levelOpen === null) return { text: 'NO DATA', cls: '' };
+  if (!levelOn.value) return { text: 'OFF', cls: '' };
+  return reading.levelOpen ? { text: 'LOUD ENOUGH', cls: 'is-open' } : { text: 'TOO QUIET', cls: 'is-closed' };
+});
 /** Another detector stands in for the chosen one. */
 const isFallback = computed(() => Boolean(live.value && !live.value.modelLoaded && props.nodeState.backend !== 'heuristic'));
 </script>
@@ -77,8 +84,8 @@ const isFallback = computed(() => Boolean(live.value && !live.value.modelLoaded 
       <span>Live Input Level</span>
       <span id="sgate-live-level" class="ra-live-value">{{ live && live.levelDb !== null ? `${live.levelDb.toFixed(1)} dBFS` : '-- dBFS' }}</span>
       <span class="ra-live-value">{{ levelOn ? `min ${Math.round(minLevel)} dBFS` : 'level check off' }}</span>
-      <span id="sgate-live-level-state" class="ra-gate-state-pill" :class="live && levelOn && live.levelOpen !== null ? (live.levelOpen ? 'is-open' : 'is-closed') : {}">
-        {{ !live || live.levelOpen === null ? 'NO DATA' : !levelOn ? 'OFF' : live.levelOpen ? 'LOUD ENOUGH' : 'TOO QUIET' }}
+      <span id="sgate-live-level-state" class="ra-gate-state-pill" :class="levelState.cls">
+        {{ levelState.text }}
       </span>
     </div>
     <div class="ra-gate-live-track">

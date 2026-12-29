@@ -5,7 +5,7 @@ import type { NodeId, NodeMeta, NodePosition } from '../types/pipeline';
 import type { CardRow, CardView } from '../workstation/nodeCardStats';
 import type { NodeFaultState } from '../workstation/dspHealthSummary';
 import type { PinId } from '../types/pipeline';
-import type { PinDock } from '../workstation/wireGeometry';
+import type { DockSide, PinDock } from '../workstation/wireGeometry';
 import { pinsForLayout } from '../workstation/wireGeometry';
 import { toDomNodeId } from '../workstation/wsState';
 
@@ -60,16 +60,22 @@ function valueClasses(row: CardRow): Record<string, boolean> {
   return { 'is-long': isLong && !hasFreeRow, 'is-long-by-extra': isLong && shown <= LONG_ROW, 'is-wrapped': isLong && hasFreeRow };
 }
 
+/** The side a pin sits on: where its wire docks it, else inputs left and the output right. */
+function pinSide(pin: PinId): DockSide {
+  const dock = props.docks[pin];
+  if (dock) return dock.side;
+  return pin === 'pin-out' ? 'right' : 'left';
+}
+
 /** The classes of one pin: its kind, the side it sits on and what is happening to it. */
 function pinClasses(pin: PinId): Record<string, boolean> {
-  const dock = props.docks[pin];
   const isIn = pin !== 'pin-out';
   return {
     'ra-pin-in': isIn,
     'ra-pin-in-main': pin === 'pin-in-main',
     'ra-pin-in-anc': pin === 'pin-in-anc',
     'ra-pin-out': pin === 'pin-out',
-    [`ra-pin-dock-${dock ? dock.side : isIn ? 'left' : 'right'}`]: true,
+    [`ra-pin-dock-${pinSide(pin)}`]: true,
     'is-active': props.activePin === pin,
     'is-target-hover': props.hoverPin === pin,
   };

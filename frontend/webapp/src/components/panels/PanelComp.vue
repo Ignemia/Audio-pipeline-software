@@ -10,7 +10,7 @@ import CompLiveCard from './CompLiveCard.vue';
 import ChipLabel from './ChipLabel.vue';
 import HelpBtn from './HelpBtn.vue';
 import SubTabs from './SubTabs.vue';
-import { compMetrics, levelPercent, lufsText } from '../../workstation/liveTelemetry';
+import { compMetrics, levelPercent, lufsText, type Metrics } from '../../workstation/liveTelemetry';
 import { signedText } from '../../workstation/minusSign';
 
 const props = defineProps<{ type: NodeId; nodeState: NodeBaseState; adv: boolean }>();
@@ -39,6 +39,24 @@ const liveScream = ref<string | null>(null);
 let animId: number | null = null;
 let animTime = 0;
 
+/** The level the display shows: the compressor's own, else the output's, else silence. */
+function outputLevel(reading: Metrics | null, telem: Record<string, unknown>): number {
+  if (reading && typeof reading.output_dbfs === 'number') return reading.output_dbfs;
+  return typeof telem.output_rms_dbfs === 'number' ? telem.output_rms_dbfs : SILENCE_DB;
+}
+
+/** A whisper boost in one word. */
+function whisperWord(boostDb: number): string {
+  if (boostDb >= 8) return 'Heavy';
+  return boostDb >= 4 ? 'Moderate' : 'Gentle';
+}
+
+/** A yell clamp in one word. */
+function yellWord(amountPct: number): string {
+  if (amountPct >= 75) return 'Iron Clamp';
+  return amountPct >= 45 ? 'Heavy' : 'Balanced';
+}
+
 /** One frame of the level display: live values, or an example while there are none. */
 function frame(): void {
   animTime += 0.05;
@@ -46,9 +64,7 @@ function frame(): void {
   if (telem) {
     const compReading = compMetrics(telem);
     const fullReading = compReading && Object.keys(compReading).length > 0 ? compReading : null;
-    const outDb = fullReading && typeof fullReading.output_dbfs === 'number'
-      ? fullReading.output_dbfs
-      : typeof telem.output_rms_dbfs === 'number' ? telem.output_rms_dbfs : -60.0;
+    const outDb = outputLevel(fullReading, telem);
     levelText.value = outDb <= SILENCE_DB ? SILENCE_TEXT : `${outDb.toFixed(1)} dB`;
     barWidth.value = `${Math.round(levelPercent(outDb, SILENCE_DB))}%`;
     if (fullReading) {
@@ -129,7 +145,7 @@ onBeforeUnmount(() => {
         <div class="ra-param-card">
           <div class="ra-param-label-row">
             <span class="ra-param-name-wrap"><span>Boost Whispers (Quiet Speech)</span><HelpBtn help-key="comp_whisper_boost" /></span>
-            <span id="val-comp-wb" class="ra-param-val ra-param-val--below">+{{ whisperBoost.toFixed(1) }} dB ({{ whisperBoost >= 8 ? 'Heavy' : whisperBoost >= 4 ? 'Moderate' : 'Gentle' }})</span>
+            <span id="val-comp-wb" class="ra-param-val ra-param-val--below">+{{ whisperBoost.toFixed(1) }} dB ({{ whisperWord(whisperBoost) }})</span>
           </div>
           <input type="range" class="ra-param-slider" :min="CompressorUiConstants.MIN_WHISPER_BOOST_DB" :max="CompressorUiConstants.MAX_WHISPER_BOOST_DB" step="0.5" :value="whisperBoost" @input="onMacro('whisperBoost', val($event))">
           <div class="ra-param-scale">
@@ -139,7 +155,7 @@ onBeforeUnmount(() => {
         <div class="ra-param-card">
           <div class="ra-param-label-row">
             <span class="ra-param-name-wrap"><span>Limit Yells (Ear Saver)</span><HelpBtn help-key="comp_yell_tame" /></span>
-            <span id="val-comp-yt" class="ra-param-val ra-param-val--below">{{ num(nodeState.ratio).toFixed(1) }}:1 ({{ yellTame >= 75 ? 'Iron Clamp' : yellTame >= 45 ? 'Heavy' : 'Balanced' }})</span>
+            <span id="val-comp-yt" class="ra-param-val ra-param-val--below">{{ num(nodeState.ratio).toFixed(1) }}:1 ({{ yellWord(yellTame) }})</span>
           </div>
           <input type="range" class="ra-param-slider" :min="CompressorUiConstants.MIN_YELL_TAME_PCT" :max="CompressorUiConstants.MAX_YELL_TAME_PCT" step="5" :value="yellTame" @input="onMacro('yellTame', val($event))">
           <div class="ra-param-scale">

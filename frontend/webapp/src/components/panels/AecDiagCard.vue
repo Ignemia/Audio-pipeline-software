@@ -3,10 +3,23 @@
 import { computed } from 'vue';
 import { AecUiConstants } from '../../constants/dspUiConstants';
 import { num } from '../../workstation/apiValues';
-import { isEchoIdle, nodeCustomMetrics } from '../../workstation/liveTelemetry';
+import { isEchoIdle, type Metrics, nodeCustomMetrics } from '../../workstation/liveTelemetry';
 import { burstPlayer } from '../../workstation/wsTransport';
 import { bridge } from '../../workstation/wsState';
 
+
+/** The delay the canceller works with, or that it has nothing to search. */
+function delayText(metrics: Metrics, idle: boolean): string {
+  if (idle) return 'Idle (no speaker signal)';
+  const lock = metrics.delay_locked ? 'LOCKED' : 'SEARCHING';
+  return `${num(metrics.estimated_delay_ms, 0).toFixed(1)} ms · ${lock}`;
+}
+
+/** What the double-talk detector does. */
+function doubleTalkText(idle: boolean, isProtecting: boolean): string {
+  if (idle) return 'STANDBY (NO SPEAKER REF)';
+  return isProtecting ? 'VOICE PROTECTED (DOUBLE-TALK)' : 'ADAPTING FILTER';
+}
 
 const view = computed(() => {
   const metrics = nodeCustomMetrics(bridge.latestTelemetry, 'aec') ?? {};
@@ -18,9 +31,9 @@ const view = computed(() => {
     loop: `${num(metrics[AecUiConstants.TELEM_LOOPBACK_DBFS], -120.0).toFixed(1)} dBFS`,
     loopLed: loopActive ? 'LOOP ACTIVE' : 'LOOP IDLE',
     loopActive,
-    delay: idle ? 'Idle (no speaker signal)' : `${num(metrics.estimated_delay_ms, 0).toFixed(1)} ms · ${metrics.delay_locked ? 'LOCKED' : 'SEARCHING'}`,
+    delay: delayText(metrics, idle),
     erle: idle ? '-- (Idle)' : `${num(metrics[AecUiConstants.TELEM_ERLE_DB], 0).toFixed(1)} dB`,
-    dtd: idle ? 'STANDBY (NO SPEAKER REF)' : dtdOn ? 'VOICE PROTECTED (DOUBLE-TALK)' : 'ADAPTING FILTER',
+    dtd: doubleTalkText(idle, dtdOn),
     dtdWarn: !idle && dtdOn,
     dtdActive: !idle && !dtdOn && loopActive,
     howl: howlBins > 0 ? `NOTCHING (${howlBins})` : 'CLEAR',
