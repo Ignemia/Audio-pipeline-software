@@ -105,7 +105,7 @@ function onBasicThresh(thresh: number): void {
         }" @change="nodeState.release = $event" />
       </template>
       <template #detection>
-        <RaParamChoice label="Level Detector Mode" help="comp_detect_mode" :text="detMode" layout="detect" is-two-line
+        <RaParamChoice label="Level Detector Mode" help="gate_detect_mode" :text="detMode" layout="detect" is-two-line
           :options="[{ value: GateUiConstants.DETECT_MODE_RMS, label: 'RMS Envelope (Vocal Smooth)' }, { value: GateUiConstants.DETECT_MODE_PEAK, label: 'Peak Detector (Transient Fast)' }]"
           :value="detMode" @change="applyPopupToggle('detectMode', $event)" />
         <RaParamChoice label="Sidechain Voice Bandpass" help="gate_sidechain"

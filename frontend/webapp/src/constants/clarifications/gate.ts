@@ -70,6 +70,15 @@ export const GATE_CLARIFICATIONS = {
     lower: 'Total silence (-80 dB to -96 dB); completely silences room hum between words.',
     suggestions: 'Full silence: -80 dB | Clean room: -40 dB (Default) | Natural room presence: -18 dB'
   },
+  gate_detect_mode: {
+    title: 'Level Detector Mode',
+    desc: 'Decides whether a short click can open the gate or only a sound that lasts, like a syllable.',
+    higherTag: 'Peak',
+    higher: 'Opens at the first loud instant and stays open more easily. Quiet word starts are kept, but key clicks get through too.',
+    lowerTag: 'RMS',
+    lower: 'Goes by the average loudness of a short moment. Single clicks open the gate less often.',
+    suggestions: 'RMS (Default) | Peak when quiet word starts are cut off'
+  },
   gate_rms_window: {
     title: 'RMS Integration Window',
     desc: 'Length of the averaging window the RMS level detector measures over.',

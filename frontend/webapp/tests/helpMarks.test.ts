@@ -16,9 +16,17 @@ test('no setting name stands without a help mark', () => {
   assert.deepEqual(found, []);
 });
 
+/** The help keys that a dialog names. */
+const keysOf = (text: string): string[] => [...text.matchAll(/(?:help-key="|\bhelp: '|\bhelp=")([a-z_0-9]+)/g)].map(([, key]) => key);
+
 test('every help mark has its text', () => {
-  const keys = sources.flatMap(({ text }) => [...text.matchAll(/(?:help-key="|\bhelp: '|\bhelp=")([a-z_0-9]+)/g)].map(([, key]) => key));
+  const keys = sources.flatMap(({ text }) => keysOf(text));
   assert.ok(keys.length > 80);
   const texts: Partial<Record<string, object>> = PARAM_CLARIFICATIONS;
   assert.deepEqual(keys.filter((key) => !texts[key]), []);
+});
+
+test('no dialog shows the help of another one', () => {
+  const uses = sources.flatMap(({ text }) => [...new Set(keysOf(text))]);
+  assert.deepEqual(uses.filter((key, place) => uses.indexOf(key) !== place), []);
 });

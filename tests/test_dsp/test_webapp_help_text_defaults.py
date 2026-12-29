@@ -20,6 +20,7 @@ NAMED_DEFAULTS = (
     ("gate_floor", "gate", "{floor:g} dB (Default)"),
     ("gate_attack", "gate", "Default: {attack:.1f} ms"),
     ("gate_lookahead", "gate", "{lookaheadMs:g} ms (Default)"),
+    ("gate_detect_mode", "gate", "{detectMode} (Default)"),
     ("gate_rms_window", "gate", "{rmsWindowMs:g} ms (Default)"),
     ("gate_sc_hpf", "gate", "{sidechainHpfHz:g} Hz (Default)"),
     ("gate_sc_lpf", "gate", "{sidechainLpfHz:g} Hz (Default)"),
