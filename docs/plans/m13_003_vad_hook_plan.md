@@ -262,7 +262,7 @@ sequenceDiagram
 | T-13003-17 | `tests/test_api/test_m13_vad_hook_api.py` | `test_test_endpoint_validation` | POST test rejects non-bool active and hold_ms outside 0..5000 with HTTP 400. |  | written |
 | T-13003-18 | `tests/integration/test_vad_hook_topology_integration.py` | `test_unwiring_releases_and_rewiring_presses_again` | Unwiring the gate or breaking the path releases the key; wiring it back while speaking presses it again. |  | written |
 | T-13003-19 | `tests/test_api/test_vad_hook_broadcaster_service.py` | `test_connect_snapshot_can_never_arrive_after_a_newer_edge` | A release racing with a connecting client is delivered after the snapshot. |  | written |
-| T-13003-20 | `tests/test_api/test_vad_hook_broadcaster_service.py` | `test_edge_reaches_the_client_queue_within_20_ms` | Median edge-to-queue delay of the poll thread. | < 20 ms | written |
+| T-13003-20 | `tests/test_api/test_vad_hook_broadcaster_service.py` | `test_edge_reaches_the_client_queue_within_20_ms` | Median edge-to-queue delay of the poll thread; opt-in with `RA_SPEED_CHECK=1`. | < 20 ms | written |
 | T-13003-21 | `tests/test_api/test_m13_vad_hook_api.py` | `test_test_edge_without_hold_releases_itself` | An omitted hold_ms releases after 500 ms. |  | written |
 
 ## 9. Decisions & Open Questions

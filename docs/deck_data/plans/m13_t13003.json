@@ -876,7 +876,7 @@
       "id": "T-13003-20",
       "file": "tests/test_api/test_vad_hook_broadcaster_service.py",
       "name": "test_edge_reaches_the_client_queue_within_20_ms",
-      "verifies": "Median edge-to-queue delay of the poll thread.",
+      "verifies": "Median edge-to-queue delay of the poll thread; opt-in with RA_SPEED_CHECK=1.",
       "threshold": "< 20 ms",
       "status": "written"
     },
