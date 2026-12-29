@@ -123,6 +123,79 @@ class TestPythonStandardsScanner:
         finally:
             pass
 
+    @pytest.mark.parametrize(
+        ("rel_path", "extra", "named"),
+        [
+            (
+                "src/probe/probe.py",
+                "class Mode(Enum):\n    ONE = 1\n",
+                ["Enum 'Mode'", "Class 'Mode'"],
+            ),
+            ("src/probe/enums.py", "class Mode(TextEnum):\n    ONE = 1\n", ["Class 'Mode'"]),
+            (
+                "src/probe/enums.py",
+                'class Mode(IntEnum):\n    """Doc."""\n\n    def is_one(self):\n        return 1\n',
+                ["'is_one' must use m_", "'is_one' must declare", "'is_one' must begin", "try"],
+            ),
+        ],
+    )
+    def test_reports_enums_in_the_wrong_place_and_their_methods(
+        self, tmp_path: Path, rel_path: str, extra: str, named: list[str]
+    ) -> None:
+        """An enum stays in enums.py, says what it is, and its methods follow every rule."""
+        try:
+            method = f"    def m_run(self) -> bool:\n{METHOD_SHELL}"
+            is_enum_file = rel_path.endswith("enums.py")
+            source = f'"""Doc."""\n\n{extra}' if is_enum_file else self.c_ClassFile(method) + extra
+            found = self.c_Messages(tmp_path, rel_path, source)
+            assert len(found) == len(named)
+            for part in named:
+                assert any(part in message for message in found), part
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_reports_what_stands_inside_a_method(self, tmp_path: Path) -> None:
+        """A class, an untyped helper without docstring and a quoted None are reported."""
+        try:
+            inside = (
+                "class Inner:\n                pass\n\n"
+                "            def helper():\n                return 1\n\n"
+                '            def told() -> "None":\n                """Doc."""\n\n'
+                "            return True"
+            )
+            method = METHOD_SHELL.replace("return True", inside)
+            source = self.c_ClassFile(f'    def m_run(self) -> "None":\n{method}')
+            found = self.c_Messages(tmp_path, "src/probe/probe.py", source)
+            assert sorted(found) == [
+                "'m_run' must declare an explicit non-None return annotation",
+                "Class 'Inner' must begin with a docstring",
+                "Class 'Inner' must not stand inside a class or function",
+                "Nested 'helper' must begin with a docstring",
+                "Nested 'helper' must declare an explicit non-None return annotation",
+                "Nested 'told' must declare an explicit non-None return annotation",
+            ]
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_reports_a_module_and_a_class_without_docstring(self, tmp_path: Path) -> None:
+        """An empty package file and a bare class are reported."""
+        try:
+            assert self.c_Messages(tmp_path, "src/probe/__init__.py", "") == [
+                "Module must begin with a docstring"
+            ]
+            source = '"""Doc."""\n\n\nclass Probe:\n    VALUE = 1\n'
+            assert self.c_Messages(tmp_path, "src/probe/probe.py", source) == [
+                "Class 'Probe' must begin with a docstring"
+            ]
+        except Exception:
+            raise
+        finally:
+            pass
+
     def test_known_breaks_only_shrink(self) -> None:
         """A new break and one more of a listed break fail, and so does a repaired entry."""
         try:

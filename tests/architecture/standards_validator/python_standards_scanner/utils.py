@@ -3,8 +3,8 @@
 import ast
 import re
 
-_ENUM_BASES: frozenset[str] = frozenset(
-    {"Enum", "IntEnum", "StrEnum", "Flag", "IntFlag", "TextEnum"}
+from tests.architecture.standards_validator.python_structure_scanner import (
+    PythonStructureScanner,
 )
 
 
@@ -28,10 +28,10 @@ def Ast_Is_Enum_Class(class_node: ast.ClassDef) -> bool:
     is_enum: bool = False
     try:
         for base in class_node.bases:
-            if isinstance(base, ast.Name) and base.id in _ENUM_BASES:
+            if isinstance(base, ast.Name) and base.id in PythonStructureScanner.ENUM_BASES:
                 is_enum = True
                 return is_enum
-            if isinstance(base, ast.Attribute) and base.attr in _ENUM_BASES:
+            if isinstance(base, ast.Attribute) and base.attr in PythonStructureScanner.ENUM_BASES:
                 is_enum = True
                 return is_enum
         return False

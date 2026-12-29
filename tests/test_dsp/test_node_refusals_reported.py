@@ -116,7 +116,8 @@ class TestNodeRefusalsReported:
         try:
             node = HighPassFilterNode()
 
-            def c_Raise(*_: object) -> None:
+            def c_Raise(*_: object) -> float:
+                """The readout of the numbers fails."""
                 raise ValueError("no response")
 
             monkeypatch.setattr(SosResponseEvaluator, "s_MagnitudeDb", c_Raise)

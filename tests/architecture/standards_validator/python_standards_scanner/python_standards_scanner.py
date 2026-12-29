@@ -12,6 +12,9 @@ from tests.architecture.standards_validator.python_standards_scanner.utils impor
     Ast_Is_Enum_Class,
     Naming_To_Snake_Case,
 )
+from tests.architecture.standards_validator.python_structure_scanner import (
+    PythonStructureScanner,
+)
 from tests.architecture.standards_validator.standards_config import (
     StandardsConfig,
     StandardsRuleId,
@@ -33,6 +36,7 @@ class PythonStandardsScanner:
         """Initialize scanner anchored at repository root."""
         try:
             self.__m_naming_scanner: PythonNamingScanner = PythonNamingScanner()
+            self.__m_structure_scanner: PythonStructureScanner = PythonStructureScanner()
             self.__m_repo_root: Path = (
                 repo_root.resolve()
                 if repo_root is not None
@@ -98,6 +102,7 @@ class PythonStandardsScanner:
             self.__m_check_layout(py_path, rel_str, tree, violations)
             self.__m_check_functions(rel_str, tree, violations)
             violations.extend(self.__m_naming_scanner.m_scan(rel_str, tree))
+            violations.extend(self.__m_structure_scanner.m_scan(rel_str, tree))
             return violations
         except SyntaxError as exc:
             rel_str = py_path.as_posix()
@@ -222,7 +227,7 @@ class PythonStandardsScanner:
                 if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
                     if not self.__m_validate_function(rel_str, node, None, violations):
                         ok = False
-                elif isinstance(node, ast.ClassDef) and not Ast_Is_Enum_Class(node):
+                elif isinstance(node, ast.ClassDef):
                     for item in node.body:
                         if isinstance(item, (ast.FunctionDef, ast.AsyncFunctionDef)) and not (
                             self.__m_validate_function(rel_str, item, node, violations)
@@ -305,26 +310,21 @@ class PythonStandardsScanner:
                             )
                         )
                         is_valid = False
-            if name != "__init__" and not name.startswith("test_"):
-                return_annotation = func_node.returns
-                is_none_ret = (
-                    return_annotation is None
-                    or (
-                        isinstance(return_annotation, ast.Constant)
-                        and return_annotation.value is None
+            if (
+                name != "__init__"
+                and not name.startswith("test_")
+                and PythonStructureScanner.s_IsNoneReturn(func_node)
+            ):
+                violations.append(
+                    StandardsViolation(
+                        StandardsRuleId.RETURN_TYPE,
+                        ViolationSeverity.ERROR,
+                        rel_str,
+                        func_node.lineno,
+                        f"'{name}' must declare an explicit non-None return annotation",
                     )
                 )
-                if is_none_ret:
-                    violations.append(
-                        StandardsViolation(
-                            StandardsRuleId.RETURN_TYPE,
-                            ViolationSeverity.ERROR,
-                            rel_str,
-                            func_node.lineno,
-                            f"'{name}' must declare an explicit non-None return annotation",
-                        )
-                    )
-                    is_valid = False
+                is_valid = False
             if not Ast_Has_Decorator(func_node, "overload") and not Ast_Has_Docstring(func_node):
                 violations.append(
                     StandardsViolation(

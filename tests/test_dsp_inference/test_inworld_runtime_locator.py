@@ -123,6 +123,7 @@ class TestInworldRuntimeLocator:
             (downloads / InferenceConstants.INWORLD_WEIGHTS_FILE).write_bytes(b"")
 
             def c_Run(command: list[str], _: dict[str, str]) -> int:
+                """Only the last check of the runtime fails."""
                 return int(InworldChildMain.VERIFY_FLAG in command)
 
             installer = InworldRuntimeInstaller(
@@ -162,6 +163,7 @@ class TestInworldRuntimeLocator:
             asked: list[str] = []
 
             def c_Open(url: str) -> bytes:
+                """Keep the address and answer with a text."""
                 asked.append(url)
                 return b"text"
 

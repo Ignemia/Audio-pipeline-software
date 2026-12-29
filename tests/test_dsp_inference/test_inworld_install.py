@@ -61,6 +61,7 @@ class TestInworldInstall:
             ran: list[tuple[list[str], bool, bool]] = []
 
             def c_Run(command: list[str], environment: dict[str, str]) -> int:
+                """Keep the command and whether the stamp was there; it succeeds."""
                 offline = InferenceConstants.HF_OFFLINE_VARIABLE in environment
                 ran.append((command, stamp.exists(), offline))
                 return 0
@@ -91,6 +92,7 @@ class TestInworldInstall:
             ran: list[list[str]] = []
 
             def c_Run(command: list[str], _: dict[str, str]) -> int:
+                """Keep the command; the third one fails."""
                 ran.append(command)
                 return int(len(ran) == 3)
 
@@ -120,6 +122,7 @@ class TestInworldInstall:
                 self.c_PinWeights(monkeypatch)
 
             def c_Open(url: str) -> bytes:
+                """No file can be downloaded."""
                 raise OSError(f"offline: {url}")
 
             installer = InworldRuntimeInstaller(locator, lambda *_: 0, c_Open)
