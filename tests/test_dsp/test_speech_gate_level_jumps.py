@@ -3,6 +3,7 @@
 import numpy as np
 import pytest
 
+from src.dsp_nodes.speech_gate import SpeechDecisionEngine
 from tests.support.bypass_test_constants import BypassTestConstants
 from tests.support.hpf_click_meter import HpfClickMeter
 from tests.support.scripted_vad_runner import ScriptedVadRunner
@@ -70,6 +71,76 @@ class TestSpeechGateLevelJumps:
             delay = node.m_get_latency_samples()
             wanted = sound[-4800 - delay : -delay] * 10.0 ** (moves[-1] / 20.0)
             np.testing.assert_allclose(out[-4800:], wanted, atol=1e-6)
+        except Exception:
+            raise
+        finally:
+            pass
+
+    @pytest.mark.expects_node_faults
+    @pytest.mark.parametrize("failures", [1, 3])
+    @pytest.mark.parametrize("block", [64, 512])
+    @pytest.mark.parametrize(
+        ("policy", "floor"),
+        [
+            (SpeechGateTestConstants.POLICY_OPEN, -80.0),
+            (SpeechGateTestConstants.POLICY_OPEN, -20.0),
+            (SpeechGateTestConstants.POLICY_CLOSED, -80.0),
+        ],
+    )
+    def test_failed_blocks_of_a_shut_gate_are_click_free(
+        self, monkeypatch: pytest.MonkeyPatch, policy: str, floor: float, block: int, failures: int
+    ) -> None:
+        """The gain moves toward that of the fail policy and back from where it got to."""
+        try:
+            runner = ScriptedVadRunner(
+                SpeechGateHarness.s_Flat(400, 0.02), SpeechGateTestConstants.HOP_20MS
+            )
+            node = SpeechGateHarness.s_Make(
+                runner,
+                {
+                    **SHUT,
+                    SpeechGateTestConstants.KEY_FLOOR: floor,
+                    SpeechGateTestConstants.KEY_FAIL_POLICY: policy,
+                },
+            )
+            first = int(self.CHANGE_S * SpeechGateTestConstants.RATE) // block
+            total = 2 * first * block
+            sound = HpfClickMeter.s_LowBandSignal(
+                SpeechGateTestConstants.RATE, total, 1, BypassTestConstants.PHASES
+            )
+            detect = SpeechDecisionEngine.m_run
+
+            def Fail_For_A_While(
+                engine: SpeechDecisionEngine, audio: np.ndarray, count: int
+            ) -> object:
+                """Fail in the middle of the sound, then work again."""
+                try:
+                    if first <= progress[0] < first + failures:
+                        raise RuntimeError("node bug")
+                    return detect(engine, audio, count)
+                except Exception:
+                    raise
+                finally:
+                    pass
+
+            def Count_Block(index: int) -> bool:
+                """Remember which block comes next."""
+                try:
+                    progress[0] = index
+                    return True
+                except Exception:
+                    raise
+                finally:
+                    pass
+
+            progress = [0]
+            monkeypatch.setattr(SpeechDecisionEngine, "m_run", Fail_For_A_While)
+            out = HpfClickMeter.s_RunBlocks(node.m_process, sound, block, Count_Block)
+            assert node.m_get_fault_state().m_get_total_failures() == failures
+            click = HpfClickMeter.s_HfClickDbfs(
+                out, SpeechGateTestConstants.RATE, BypassTestConstants.CLICK_HF_HZ, first * block
+            )
+            assert click <= BypassTestConstants.MAX_CLICK_DBFS, click
         except Exception:
             raise
         finally:

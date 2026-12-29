@@ -162,6 +162,19 @@ class GateFadeEnvelope:
         finally:
             pass
 
+    def m_mute(self) -> bool:
+        """The block was replaced by silence: go on from gain 0, back to the floor or open."""
+        try:
+            self.__m_phase = 0.0
+            self.__m_floor_step = self.__m_floor_target * self.__m_release_step
+            self.__m_floor = 0.0
+            self.__m_has_run = True
+            return self.__m_clear_force_if_closed()
+        except Exception:
+            return False
+        finally:
+            pass
+
     def m_get_gain(self) -> float:
         """Return the gain at the current phase."""
         try:

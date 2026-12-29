@@ -161,7 +161,11 @@ class GateOutputStage:
             pass
 
     def m_recover_block(self, audio_buffer: np.ndarray, gain: float) -> np.ndarray:
-        """Block the node could not process: the delayed sound, or silence when gain is 0."""
+        """Block the node could not process: the delayed sound, or silence when gain is 0.
+
+        A gate that was not open opens with its attack; the next good block goes on from the
+        gain that was reached. Silence comes at once: a gate that fails closed lets nothing out.
+        """
         try:
             self.__m_silent = False
             sample_count = int(audio_buffer.shape[0])
@@ -172,6 +176,12 @@ class GateOutputStage:
             self.__m_delay.m_recover_block(
                 audio_buffer, delayed, self.__m_active_delay, gain == 0.0
             )
+            if gain == 0.0:
+                self.__m_fade.m_mute()
+            elif not self.__m_fade.m_is_unity():
+                ramp = self.__m_scratch.m_get_gain(sample_count)
+                self.__m_fade.m_fill_gain(ramp, sample_count, target_open=True)
+                np.multiply(delayed, ramp, out=delayed)
             return delayed
         except Exception:
             return audio_buffer
