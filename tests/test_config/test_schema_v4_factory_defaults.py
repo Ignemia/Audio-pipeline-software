@@ -1,10 +1,13 @@
 """Factory-default parity tests for V4 settings schema."""
 
+from itertools import pairwise
+
 import pytest
 
 from src.app.default_pipeline_catalog import DefaultPipelineCatalog
 from src.config import (
     DefaultSettingsFactory,
+    SettingsUpgradeV2,
     SettingsUpgradeV3,
     UserSettingsDocument,
 )
@@ -82,6 +85,42 @@ class TestSchemaV4FactoryDefaults:
                 limiter_params = doc.m_get_nodes()["limiter"].m_get_params()
                 assert CompressorNode().m_apply_parameter_batch(comp_params).m_is_ok()
                 assert PeakLimiterNode().m_apply_parameter_batch(limiter_params).m_is_ok()
+        except Exception:
+            raise
+        finally:
+            pass
+
+    @pytest.mark.parametrize("version", [2, 3])
+    def test_a_new_default_does_not_change_an_old_upgrade_step(
+        self, version: int, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """Each step leads to the values it was released with, whatever the app starts with now."""
+        try:
+            document: dict[str, object] = {
+                "schema_version": version,
+                "nodes": {
+                    "gate": {"params": dict(SettingsUpgradeV2.OLD_GATE_PARAMS)},
+                    "comp": {"params": dict(SettingsUpgradeV3.OLD_COMP_PARAMS)},
+                    "limiter": {"params": dict(SettingsUpgradeV3.OLD_LIMITER_PARAMS)},
+                    "denoise": {"params": {"model": "DeepFilterNet", "limit": 40}},
+                },
+                "graph": {
+                    "active_nodes": list(SettingsUpgradeV2.OLD_FULL_NODES),
+                    "edges": [
+                        {"source_id": source, "target_id": target}
+                        for source, target in pairwise(SettingsUpgradeV2.OLD_FULL_NODES)
+                    ],
+                },
+            }
+            before = V4MigrationTestData.c_MigrateOk(document)
+            for name in ("DEFAULT_ACTIVE_NODE_IDS", "DEFAULT_EDGE_CHAIN"):
+                monkeypatch.setattr(DefaultSettingsFactory, name, ())
+            monkeypatch.setattr(
+                DefaultSettingsFactory,
+                "DEFAULT_NODE_PARAMS",
+                {node_id: {"renamed": 1} for node_id in DefaultSettingsFactory.DEFAULT_NODE_PARAMS},
+            )
+            assert V4MigrationTestData.c_MigrateOk(document) == before
         except Exception:
             raise
         finally:

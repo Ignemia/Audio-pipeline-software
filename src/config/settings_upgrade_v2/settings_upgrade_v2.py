@@ -47,6 +47,34 @@ class SettingsUpgradeV2(ISettingsUpgradeStep):
         "release": 120.0,
         "floor": -80.0,
     }
+    # Written down here: a later change of the defaults must not change what this step does.
+    NEW_FULL_NODES: ClassVar[tuple[str, ...]] = (
+        "input",
+        "gate",
+        "aec",
+        "hpf",
+        "speech_gate",
+        "denoise",
+        "eq",
+        "limiter",
+        "comp",
+        "output",
+    )
+    NEW_GATE_PARAMS: ClassVar[dict[str, object]] = {
+        "thresh": -48.0,
+        "closeThresh": -54.0,
+        "attack": 2.0,
+        "hold": 150,
+        "release": 200,
+        "floor": -40,
+        "detectMode": "RMS",
+        "rmsWindowMs": 15.0,
+        "sidechainEnabled": True,
+        "sidechainHpfHz": 250.0,
+        "sidechainLpfHz": 4500.0,
+        "autoFloorMargin": True,
+        "lookaheadMs": 20.0,
+    }
 
     @staticmethod
     def s_Upgrade(document: dict[str, object]) -> bool:
@@ -61,7 +89,7 @@ class SettingsUpgradeV2(ISettingsUpgradeStep):
                 SettingsUpgradeHelper.s_ReplaceUntouchedChain(
                     raw_graph,
                     SettingsUpgradeV2.OLD_FULL_NODES,
-                    DefaultSettingsFactory.DEFAULT_ACTIVE_NODE_IDS,
+                    SettingsUpgradeV2.NEW_FULL_NODES,
                 )
 
             raw_layout = document.get(SettingsJsonKeys.LAYOUT)
@@ -79,7 +107,10 @@ class SettingsUpgradeV2(ISettingsUpgradeStep):
 
             raw_nodes = document.get(SettingsJsonKeys.NODES)
             return not isinstance(raw_nodes, dict) or SettingsUpgradeHelper.s_RefreshNodeParams(
-                raw_nodes, NodeIds.GATE, SettingsUpgradeV2.OLD_GATE_PARAMS
+                raw_nodes,
+                NodeIds.GATE,
+                SettingsUpgradeV2.OLD_GATE_PARAMS,
+                SettingsUpgradeV2.NEW_GATE_PARAMS,
             )
         except Exception:
             return False

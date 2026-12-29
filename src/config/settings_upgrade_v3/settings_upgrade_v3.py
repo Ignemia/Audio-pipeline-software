@@ -39,6 +39,32 @@ class SettingsUpgradeV3(ISettingsUpgradeStep):
         "reactionMode": "fast",
         "truePeak": True,
     }
+    # Written down here: a later change of the defaults must not change what this step does.
+    NEW_COMP_PARAMS: ClassVar[dict[str, object]] = {
+        "thresh": -20.0,
+        "ratio": 3.5,
+        "knee": 6.0,
+        "attack": 12.0,
+        "release": 100.0,
+        "lookahead": 0.0,
+        "makeup": 2.5,
+        "whisperBoost": 4.5,
+        "yellTame": 45.0,
+        "targetVol": 0.0,
+        "detectMode": "RMS",
+        "rmsWindowMs": 10.0,
+        "sidechainHpfHz": 100.0,
+        "autoRelease": True,
+    }
+    NEW_LIMITER_PARAMS: ClassVar[dict[str, object]] = {
+        "ceiling": -1.0,
+        "release": 35.0,
+        "lookahead": 1.5,
+        "holdMs": 0.5,
+        "reactionMode": "fast",
+        "truePeak": True,
+        "autoRelease": True,
+    }
 
     @staticmethod
     def s_Upgrade(document: dict[str, object]) -> bool:
@@ -53,10 +79,16 @@ class SettingsUpgradeV3(ISettingsUpgradeStep):
             raw_nodes = document.get(SettingsJsonKeys.NODES)
             return not isinstance(raw_nodes, dict) or (
                 SettingsUpgradeHelper.s_RefreshNodeParams(
-                    raw_nodes, NodeIds.COMP, SettingsUpgradeV3.OLD_COMP_PARAMS
+                    raw_nodes,
+                    NodeIds.COMP,
+                    SettingsUpgradeV3.OLD_COMP_PARAMS,
+                    SettingsUpgradeV3.NEW_COMP_PARAMS,
                 )
                 and SettingsUpgradeHelper.s_RefreshNodeParams(
-                    raw_nodes, NodeIds.LIMITER, SettingsUpgradeV3.OLD_LIMITER_PARAMS
+                    raw_nodes,
+                    NodeIds.LIMITER,
+                    SettingsUpgradeV3.OLD_LIMITER_PARAMS,
+                    SettingsUpgradeV3.NEW_LIMITER_PARAMS,
                 )
             )
         except Exception:

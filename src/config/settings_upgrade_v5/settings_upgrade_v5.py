@@ -5,12 +5,18 @@ from src.config.i_settings_upgrade_step import ISettingsUpgradeStep
 from src.config.settings_json_keys import SettingsJsonKeys
 from src.config.settings_upgrade_helper import SettingsUpgradeHelper
 from src.dsp_core import NodeIds
-from src.dsp_inference import InferenceDeviceKey
-from src.dsp_nodes.denoise import DenoiseConstants, DenoiseEngineId, DenoiseParamKeys
 
 
 class SettingsUpgradeV5(ISettingsUpgradeStep):
     """The number of the graphics card becomes a device."""
+
+    # Written down here: a later change of the denoise node must not change what this step does.
+    OLD_KEY_ADAPTER: str = "adapter"
+    KEY_MODEL: str = "model"
+    KEY_DEVICE: str = "device"
+    MODEL_INWORLD: str = "inworld"
+    DEVICE_ANY_CARD: str = "gpu"
+    DEVICE_AUTO: str = "auto"
 
     @staticmethod
     def s_Upgrade(document: dict[str, object]) -> bool:
@@ -35,14 +41,16 @@ class SettingsUpgradeV5(ISettingsUpgradeStep):
         DPDFNet, which used to run on the card, now runs on the processor.
         """
         try:
+            step = SettingsUpgradeV5
             for entry in SettingsUpgradeHelper.s_NodeEntries(raw_nodes, NodeIds.DENOISE):
                 params = entry.get(SettingsJsonKeys.PARAMS)
                 if not isinstance(params, dict):
                     continue
-                params.pop(DenoiseConstants.LEGACY_ADAPTER_KEY, None)
-                on_card = params.get(DenoiseParamKeys.MODEL) == DenoiseEngineId.INWORLD.value
-                device = InferenceDeviceKey.ANY_CARD if on_card else InferenceDeviceKey.AUTO
-                params.setdefault(DenoiseParamKeys.DEVICE, device.value)
+                params.pop(step.OLD_KEY_ADAPTER, None)
+                on_card = params.get(step.KEY_MODEL) == step.MODEL_INWORLD
+                params.setdefault(
+                    step.KEY_DEVICE, step.DEVICE_ANY_CARD if on_card else step.DEVICE_AUTO
+                )
             return True
         except Exception as exc:
             raise RuntimeError("Failed to upgrade the denoise device") from exc

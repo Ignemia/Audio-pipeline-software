@@ -5,7 +5,6 @@ from copy import deepcopy
 from itertools import pairwise
 
 from src.common import JsonNumber, NodeIdNormalizer
-from src.config.default_settings_factory import DefaultSettingsFactory
 from src.config.numeric_clamp_helper import NumericClampHelper
 from src.config.settings_json_keys import SettingsJsonKeys
 from src.config.settings_schema_constants import SettingsSchemaConstants
@@ -69,7 +68,8 @@ class SettingsUpgradeHelper:
     def s_RefreshNodeParams(
         raw_nodes: dict[str, object],
         node_id: str,
-        legacy: Mapping[str, object],
+        old_values: Mapping[str, object],
+        new_values: Mapping[str, object],
     ) -> bool:
         """Replace the untouched old defaults of a node by the new ones and add missing keys.
 
@@ -79,16 +79,15 @@ class SettingsUpgradeHelper:
             params = SettingsUpgradeHelper.s_FindNodeParams(raw_nodes, node_id)
             if params is None:
                 return True
-            current_defaults = DefaultSettingsFactory.DEFAULT_NODE_PARAMS[node_id]
             matches = all(
                 key in params and SettingsUpgradeHelper.s_ParamMatches(params[key], legacy_val)
-                for key, legacy_val in legacy.items()
+                for key, legacy_val in old_values.items()
             )
             if matches:
-                for key in legacy:
-                    params[key] = current_defaults[key]
-            for key, default_val in current_defaults.items():
-                params.setdefault(key, deepcopy(default_val))
+                for key in old_values:
+                    params[key] = new_values[key]
+            for key, new_value in new_values.items():
+                params.setdefault(key, deepcopy(new_value))
             return True
         except Exception as exc:
             raise RuntimeError("Failed to upgrade the node parameters") from exc

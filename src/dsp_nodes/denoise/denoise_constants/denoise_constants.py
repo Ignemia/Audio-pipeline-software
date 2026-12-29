@@ -31,7 +31,6 @@ class DenoiseConstants:
     )
     PRESET_MATCH_TOLERANCE_DB: float = 0.5
 
-    LEGACY_OFF_MODEL: str = "Off"
     LEGACY_ADAPTER_KEY: str = "adapter"
     FASTENHANCER_S_HOP: int = 512
     FASTENHANCER_M_HOP: int = 320
