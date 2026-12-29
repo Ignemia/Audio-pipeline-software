@@ -125,7 +125,7 @@ def Config_Strip_Invalid_Node_Params(
             if live_node is None:
                 continue
             params = cfg.m_get_params()
-            valid = Config_Split_Saved_Params(live_node, params)[0]
+            valid, _rejected = Config_Split_Saved_Params(live_node, params)
             if len(valid) == len(params):
                 continue
             removed += len(params) - len(valid)

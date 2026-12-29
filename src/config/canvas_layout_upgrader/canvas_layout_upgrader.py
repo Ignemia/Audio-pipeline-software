@@ -94,28 +94,39 @@ class CanvasLayoutUpgrader:
     def c_Spread(saved: dict[str, object]) -> dict[str, dict[str, float]]:
         """Return the readable places, moved apart as much as the cards grew."""
         try:
+            step_x, step_y = CanvasLayoutConstants.GRID_STEP
+            old_step_x, old_step_y = CanvasLayoutConstants.LEGACY_STEP
+            old_origin_x, old_origin_y = CanvasLayoutConstants.LEGACY_ORIGIN
+            origin_x, origin_y = next(iter(CanvasLayoutConstants.GRID_PLACES))  # first card
             places: dict[str, dict[str, float]] = {}
             for key, place in saved.items():
                 if not isinstance(place, dict):
                     continue
-                spread: dict[str, float] = {}
-                for index, axis in enumerate((SettingsJsonKeys.X, SettingsJsonKeys.Y)):
-                    value = NumericClampHelper.s_ParseFloat(place.get(axis))
-                    if value is None:
-                        break
-                    ratio = (
-                        CanvasLayoutConstants.GRID_STEP[index]
-                        / CanvasLayoutConstants.LEGACY_STEP[index]
-                    )
-                    offset = (value - CanvasLayoutConstants.LEGACY_ORIGIN[index]) * ratio
-                    spread[axis] = round(
-                        max(0.0, CanvasLayoutConstants.GRID_PLACES[0][index] + offset), 1
-                    )
-                else:
-                    places[key] = spread
+                saved_x = NumericClampHelper.s_ParseFloat(place.get(SettingsJsonKeys.X))
+                saved_y = NumericClampHelper.s_ParseFloat(place.get(SettingsJsonKeys.Y))
+                if saved_x is None or saved_y is None:
+                    continue
+                places[key] = {
+                    SettingsJsonKeys.X: CanvasLayoutUpgrader.c_SpreadAxis(
+                        saved_x, old_origin_x, origin_x, step_x / old_step_x
+                    ),
+                    SettingsJsonKeys.Y: CanvasLayoutUpgrader.c_SpreadAxis(
+                        saved_y, old_origin_y, origin_y, step_y / old_step_y
+                    ),
+                }
             return places
         except Exception:
             return {}
+        finally:
+            pass
+
+    @staticmethod
+    def c_SpreadAxis(value: float, old_origin: float, new_origin: float, ratio: float) -> float:
+        """Return one coordinate, its distance from the first card grown by ratio."""
+        try:
+            return round(max(0.0, new_origin + (value - old_origin) * ratio), 1)
+        except Exception as exc:
+            raise ValueError("Failed to spread a card place") from exc
         finally:
             pass
 
