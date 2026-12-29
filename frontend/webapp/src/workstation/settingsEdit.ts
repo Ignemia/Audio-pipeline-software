@@ -2,9 +2,9 @@
 import { reactive } from 'vue';
 import { PRESET_TEXT } from '../constants/eqPresetConstants';
 import { MONITOR_DEFAULT_LABEL } from '../constants/monitorOutput';
-import { CUSTOM_PRESET_ID, isOverarchingPresetId, OVERARCHING_PRESETS } from '../constants/overarchingPresets';
+import { isOverarchingPresetId, OVERARCHING_PRESETS, type OverarchingValues } from '../constants/overarchingPresets';
 import type { MonitorChoice } from '../types/outputRouting';
-import type { ConfigMode, NodeId } from '../types/pipeline';
+import type { ConfigMode, NodeId, NodeStateMap } from '../types/pipeline';
 import { loadVoicePreset } from './eqPresetStore';
 import { gameWarningEdit, keepEdits, type SettingsDraft } from './settingsDraft';
 import { micDefaultLatencyMs, micDeviceIndex, micRecommendedBufferSize, showToast } from './wsBridge';
@@ -133,6 +133,11 @@ export function setSettingsDraftBuffer(bufferSamples: string): void {
   settingsDraft.bufferAutoNote = '';
 }
 
+/** Write the values of a whole-pipeline preset into the nodes; everything else in them stays. */
+export function applyOverarchingValues(states: NodeStateMap, values: OverarchingValues): void {
+  for (const [nodeId, nodeValues] of Object.entries(values)) Object.assign(states[nodeId as NodeId], nodeValues);
+}
+
 let globalApplySerial = 0;
 let pendingFullSnapshot = false;
 
@@ -146,13 +151,12 @@ export function applySettingsDraft(): void {
   for (const key of Object.keys(nodeStates) as NodeId[]) nodeStates[key].mode = settingsDraft.mode;
 
   const preset = OVERARCHING_PRESETS[settingsDraft.overarching];
-  const shouldApplyPreset = Boolean(
-    settingsDraft.presetChanged && settingsDraft.overarching && settingsDraft.overarching !== CUSTOM_PRESET_ID && preset && typeof preset.apply === 'function'
-  );
-  if (shouldApplyPreset && preset.apply) {
+  const presetValues = settingsDraft.presetChanged ? preset?.values ?? null : null;
+  const shouldApplyPreset = presetValues !== null;
+  if (presetValues) {
     closeReplacedNodePopup();
     globalState.activeOverarching = settingsDraft.overarching;
-    preset.apply(nodeStates);
+    applyOverarchingValues(nodeStates, presetValues);
     // The equalizer keeps its preset name until its new voice preset is in.
     for (const key of Object.keys(nodeStates) as NodeId[]) if (key !== 'eq') delete nodeStates[key]._activePreset;
   }

@@ -6,7 +6,7 @@ import './appHarness.ts';
 
 const { toggleGeneralMonitorNode } = await import('../src/workstation/wsAudition.ts');
 const { activeNodes, bridge, graphEdges } = await import('../src/workstation/wsState.ts');
-const { ALL_CANVAS_NODES, createDefaultNodeStates } = await import('../src/constants/pipelineDefaults.ts');
+const { ALL_CANVAS_NODES } = await import('../src/constants/pipelineDefaults.ts');
 const { NODE_PRESETS } = await import('../src/constants/nodePresets.ts');
 const { OVERARCHING_PRESETS } = await import('../src/constants/overarchingPresets.ts');
 
@@ -39,9 +39,6 @@ test('a card has the headphones button and the canvas answers it', () => {
 test('no preset of a node or of the pipeline changes the denoise model', () => {
   for (const preset of Object.values(NODE_PRESETS.denoise)) assert.ok(!('model' in preset.values), preset.label);
   for (const preset of Object.values(OVERARCHING_PRESETS)) {
-    const states = createDefaultNodeStates();
-    const before = states.denoise.model;
-    preset.apply?.(states);
-    assert.equal(states.denoise.model, before, preset.label);
+    assert.ok(!('model' in (preset.values?.denoise ?? {})), preset.label);
   }
 });
