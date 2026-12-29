@@ -17,7 +17,8 @@ class IVoiceModelHost(ABC):
         """Off the DSP thread: load what the node needs to take these settings over on it.
 
         Without this call the detector stays as it is while audio runs. from_defaults: the node
-        is put back to its defaults before it takes them.
+        is put back to its defaults before it takes them. False when the detector they ask
+        for did not load.
         """
         ...
 

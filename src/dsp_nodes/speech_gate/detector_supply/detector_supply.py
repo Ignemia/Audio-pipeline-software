@@ -67,6 +67,17 @@ class DetectorSupply:
         finally:
             pass
 
+    def m_has_failed(self, choice: tuple[VadBackendId, str]) -> bool:
+        """Return True when this choice was stocked and did not load."""
+        try:
+            with self.__m_lock:
+                present = self.__m_loaded.get(choice)
+                return present is not None and present.m_is_err()
+        except Exception:
+            return True
+        finally:
+            pass
+
     def m_retry_failed(self) -> bool:
         """Control thread: a model was downloaded, so load again what was missing before."""
         try:

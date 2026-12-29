@@ -22,7 +22,7 @@ from src.dsp_nodes.eq.eq_design_worker import EqDesignWorker
 from src.dsp_nodes.eq.eq_param_keys import EqParamKeys
 from src.dsp_nodes.eq.eq_settings import EqSettings
 from src.dsp_nodes.limiter import LimiterConstants, LimiterParamKeys
-from src.dsp_nodes.speech_gate import SpeechGateNode, SpeechGatePresetCatalog
+from src.dsp_nodes.speech_gate import SpeechGatePresetCatalog, VadRunnerFactory
 from tests.support.mock_audio_backend_provider import MockAudioBackendProvider
 
 
@@ -138,20 +138,27 @@ class TestHydrationFailures:
     ) -> None:
         """The answer of the hydration says so, beside its other warnings."""
         try:
-            monkeypatch.setattr(SpeechGateNode, "m_prepare_vad_change", lambda *_, **__: False)
+            graph = DefaultPipelineCatalog.s_BuildGraph()
+            broken: ServiceResult[object] = ServiceResult.s_Err("the model file is broken")
+            monkeypatch.setattr(VadRunnerFactory, "m_create", lambda *_: broken)
             pipeline, engine, executor = MagicMock(), MagicMock(), MagicMock()
             engine.m_get_config.return_value = AudioEngineConfig()
             pipeline.m_switch_audition.return_value = ServiceResult.s_Ok(True)
             executor.m_execute.return_value = ServiceResult.s_Ok([])
+            document = DefaultSettingsFactory.s_CreateDefaultDocument()
+            nodes = document.m_get_nodes()
             hydrator = SettingsRuntimeHydrator(
                 DeviceDiscoveryService(backend=MockAudioBackendProvider()),
-                DefaultPipelineCatalog.s_BuildGraph(),
+                graph,
                 pipeline,
                 engine,
                 command_executor=executor,
             )
 
-            result = hydrator.m_hydrate_runtime(DefaultSettingsFactory.s_CreateDefaultDocument())
+            gate = nodes[NodeIds.SPEECH_GATE].m_with_updates(params={"backend": "heuristic"})
+            changed = document.m_with_updates(nodes={**nodes, NodeIds.SPEECH_GATE: gate})
+
+            result = hydrator.m_hydrate_runtime(changed)
 
             hydration = result.m_get_data()
             assert hydration is not None, result.m_get_message()

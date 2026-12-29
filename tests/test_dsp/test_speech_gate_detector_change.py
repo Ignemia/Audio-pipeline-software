@@ -147,7 +147,7 @@ class TestSpeechGateDetectorChange:
             monkeypatch.setattr(VadRunnerFactory, "m_create", staticmethod(create))
             assert node.m_set_parameter(Keys.KEY_BACKEND, Keys.BACKEND_HEURISTIC).m_is_ok()
             assert node.m_start_async_worker().m_is_ok()
-            assert node.m_prepare_vad_change(silero, from_defaults=True)
+            assert not node.m_prepare_vad_change(silero, from_defaults=True)  # no file yet
             assert node.m_restore_parameter(Keys.KEY_BACKEND, Keys.BACKEND_SILERO).m_is_ok()
             Harness.s_Run(node, Harness.s_Tone(0.01))
             assert node.m_get_vad_status().m_backend == HeuristicVadRunner.BACKEND_ID.value
@@ -202,7 +202,7 @@ class TestSpeechGateDetectorChange:
             gone = str(tmp_path / "gone.onnx")  # the default model cannot stand in either
             monkeypatch.setattr(ModelAssetLocator, "s_PathFor", staticmethod(lambda _spec: gone))
             wrong: dict[str, object] = {Keys.KEY_MODEL_PATH: "missing.onnx"}
-            assert node.m_prepare_vad_change(wrong)
+            assert not node.m_prepare_vad_change(wrong)  # it says that it did not load
             refused = node.m_apply_parameter_batch(wrong)
             assert refused.m_is_err()
             assert SpeechGateConstants.MSG_DETECTOR_KEPT in refused.m_get_message()

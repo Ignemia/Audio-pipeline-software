@@ -225,6 +225,7 @@ class DetectorRunnerHost:
         """Control thread: load what taking over wanted needs, for this gate and its solo copies.
 
         from_defaults: the settings go back to their defaults first, as when a file is loaded.
+        False when the detector that wanted asks for did not load.
         """
         try:
             present = (config.m_backend, config.m_model_path)
@@ -236,7 +237,8 @@ class DetectorRunnerHost:
             choices = [first] if first != present else []
             if target != first:
                 choices += [target, (target[0], SpeechGateConstants.DEFAULT_MODEL_PATH)]
-            return self.__m_supply.m_stock(choices)
+            is_stocked = self.__m_supply.m_stock(choices)
+            return is_stocked and not self.__m_supply.m_has_failed(target)
         except Exception:
             return False
         finally:
