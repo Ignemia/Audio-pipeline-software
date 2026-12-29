@@ -132,19 +132,15 @@ class TestVariableRateResampler:
         finally:
             pass
 
-    def test_unity_passthrough_and_non_finite_scrubbing(self) -> None:
-        """Verify unity passthrough scrubs non-finite inputs and bad sample rates error."""
+    def test_non_finite_scrubbing_and_bad_rates(self) -> None:
+        """Non-finite input never reaches the output, and a bad sample rate is an error."""
         try:
             resamp = VariableRateResampler(src_rate=48000, dst_rate=48000)
-            assert resamp.m_is_unity_passthrough_ready(1.0) is True
             src = np.array([0.25, float("nan"), -0.5, float("inf")] * 32, dtype=np.float32)
-            dst = np.zeros(128, dtype=np.float32)
-            written = resamp.m_passthrough_into(src, dst, 128)
-            assert written == 128
+            dst = np.zeros(64, dtype=np.float32)
+            need = resamp.m_needed_source_samples(64, 1.0)
+            assert resamp.m_synthesize_into(src[:need], dst, 64, 1.0) == 64
             assert bool(np.all(np.isfinite(dst)))
-            assert float(dst[0]) == 0.25
-            assert float(dst[1]) == 0.0
-            assert float(dst[2]) == -0.5
 
             err_res = resamp.m_configure(src_rate=1000, dst_rate=48000)
             assert err_res.m_is_err() is True

@@ -90,21 +90,6 @@ class VariableRateResampler:
         finally:
             pass
 
-    def m_is_unity_passthrough_ready(self, ratio_corr: float = DspConstants.UNITY) -> bool:
-        """Return True when integer-aligned unity rate allows zero-transient passthrough."""
-        try:
-            return (
-                self.__m_src_rate == self.__m_dst_rate
-                and abs(float(ratio_corr) - DspConstants.UNITY)
-                <= ClockDriftConstants.UNITY_RATIO_DEADBAND
-                and abs(self.__m_phase - round(self.__m_phase))
-                <= ClockDriftConstants.PHASE_ALIGN_TOLERANCE
-            )
-        except Exception:
-            return False
-        finally:
-            pass
-
     def m_needed_source_samples(
         self,
         out_count: int,
@@ -155,27 +140,6 @@ class VariableRateResampler:
             return remaining
         except Exception as exc:
             raise RuntimeError("VariableRateResampler.__m_drop_history failed") from exc
-        finally:
-            pass
-
-    def m_passthrough_into(
-        self, new_src: np.ndarray, out_dst: np.ndarray, out_count: int
-    ) -> int:
-        """Exact sample-for-sample passthrough while keeping history valid."""
-        try:
-            if new_src is None or out_dst is None:
-                return 0
-            req = min(out_count, int(new_src.shape[0]), int(out_dst.shape[0]))
-            if req <= 0:
-                return 0
-            SampleSanitizer.s_SanitizeInto(new_src[:req], out_dst[:req])
-            self.__m_append_sanitized_history(out_dst[:req])
-            if self.__m_work_len > self.__m_taps:
-                self.__m_drop_history(self.__m_work_len - self.__m_taps)
-            self.__m_phase = float(self.__m_half)
-            return req
-        except Exception as exc:
-            raise RuntimeError("VariableRateResampler.m_passthrough_into failed") from exc
         finally:
             pass
 

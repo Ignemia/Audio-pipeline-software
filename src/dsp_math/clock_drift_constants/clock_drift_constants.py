@@ -26,8 +26,6 @@ class ClockDriftConstants:
     FILL_INIT_DURATION_S: float = 2.0
     MAX_DRIFT_RATIO: float = 0.005
     PPM_SCALE: float = 1_000_000.0
-    UNITY_RATIO_DEADBAND: float = 1e-7
-    PHASE_ALIGN_TOLERANCE: float = 1e-7
 
     JITTER_GUARD_MS: float = 5.0
     EMERGENCY_HIGH_MULT: int = 8
