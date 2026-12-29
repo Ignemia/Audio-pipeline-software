@@ -8,8 +8,8 @@
 13-001 shipped the node but left four residuals: `vad_fault` and `model_loaded` exist only as per-node telemetry (the health controller returns only name, version, uptime and engine status), there is no way to fetch the model from the UI (the panel waits for 'the health/model API'), the heuristic runner has no golden vectors, and no manual test case covers the speech gate.
 
 ## 1. Execution & Threading Model
-- Health read: HTTP thread reads the engine's aggregated telemetry snapshot (immutable values); no mutation on HTTP threads.
-- Download: a daemon thread inside `ModelDownloadService`; only network I/O, never on the audio/DSP threads; the node picks up the model on its next runner (re)creation (geometry-change path) or restart.
+- Health read: the HTTP thread asks each `IVoiceActivitySource` for its status (`VadHealthReporter` calls `m_get_vad_status()`, D5); no mutation on HTTP threads.
+- Download: a daemon thread inside `ModelDownloadService`; only network I/O, never on the audio/DSP threads; after a download the detector is built on that thread and handed to the DSP thread, so no restart is needed (D6).
 - No allocation or blocking is added to `m_process`.
 
 ## 2. File Inventory (one class per directory)
@@ -41,6 +41,7 @@ classDiagram
   class ModelDownloadState
   class ModelController
   class VadHealthReporter
+  class IVoiceActivitySource
   class HealthController
   class SileroModelFetcher
   class ModelAssetLocator
@@ -57,7 +58,8 @@ classDiagram
   ModelDownloadService ..> ModelAssetLocator
   ModelDownloadService ..> AudioPipelineService
   HealthController ..> VadHealthReporter
-  VadHealthReporter ..> SpeechGateNode
+  VadHealthReporter ..> IVoiceActivitySource
+  IVoiceActivitySource <|.. SpeechGateNode
   VadHealthReporter ..> ModelAssetLocator
   AudioPipelineService ..> SpeechGateNode
   SpeechGateNode ..> SpeechDecisionEngine
