@@ -6,7 +6,7 @@ import time
 
 from src.diagnostics.diagnostics_constants import DiagnosticsConstants
 from src.diagnostics.process_load_sample import ProcessLoadSample
-from src.dsp_core import DspBaseConstants
+from src.dsp_core import TimeUnitConstants
 
 
 class ProcessLoadProbe:
@@ -103,14 +103,14 @@ class ProcessLoadProbe:
             wall = time.perf_counter_ns() if now_ns is None else now_ns
             cpu = time.process_time()
             span_ns = wall - self.__m_prev_wall_ns if self.__m_prev_wall_ns else 0
-            span_s = span_ns / DspBaseConstants.NS_PER_SEC
+            span_s = span_ns / TimeUnitConstants.NS_PER_SEC
             cpu_pct = 100.0 * (cpu - self.__m_prev_cpu_s) / span_s if span_s > 0.0 else 0.0
             sample = ProcessLoadSample(
                 m_cpu_pct=round(max(0.0, cpu_pct), 1),
                 m_threads=threading.active_count(),
                 m_gc_collections=tuple(g["collections"] for g in gc.get_stats()),
                 m_gc_pauses=self.__m_pauses,
-                m_gc_max_pause_ms=round(self.__m_max_pause_ns / DspBaseConstants.NS_PER_MS, 3),
+                m_gc_max_pause_ms=round(self.__m_max_pause_ns / TimeUnitConstants.NS_PER_MS, 3),
                 m_gc_worst_gen=self.__m_worst_gen,
             )
             self.__m_prev_wall_ns, self.__m_prev_cpu_s = wall, cpu

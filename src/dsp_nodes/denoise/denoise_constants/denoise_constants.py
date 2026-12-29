@@ -3,7 +3,7 @@
 import math
 from typing import ClassVar
 
-from src.dsp_core import DspBaseConstants
+from src.dsp_core import DspBaseConstants, TimeUnitConstants
 from src.dsp_inference import InferenceConstants, InferenceDeviceKey
 from src.dsp_nodes.denoise.denoise_model_facts import DenoiseModelFacts
 from src.dsp_nodes.denoise.enums import DenoiseEngineId, DenoisePresetId
@@ -78,7 +78,7 @@ class DenoiseConstants:
     WARMUP_HOPS: int = 30
     MLX_THREAD_NAME: str = "denoise-mlx"
     HOP_MS: float = (
-        DspBaseConstants.MS_PER_SEC
+        TimeUnitConstants.MS_PER_SEC
         * InferenceConstants.HOP_SAMPLES
         / InferenceConstants.SAMPLE_RATE
     )

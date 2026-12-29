@@ -12,7 +12,7 @@ from src.config.settings_import_constants import SettingsImportConstants
 from src.config.settings_import_report import SettingsImportReport
 from src.config.settings_json_keys import SettingsJsonKeys
 from src.config.settings_value_domain_resolver import SettingsValueDomainResolver
-from src.dsp_core import DspBaseConstants
+from src.dsp_core import RemovedSettingsConstants
 
 
 class SettingsNodeMerger:
@@ -129,7 +129,7 @@ class SettingsNodeMerger:
                 return cleaned
             accepted: dict[str, object] = {}
             local_keys = SettingsExportConstants.LOCAL_PARAMS.get(node_id, frozenset())
-            removed_keys = DspBaseConstants.REMOVED_PARAMS.get(node_id, frozenset())
+            removed_keys = RemovedSettingsConstants.REMOVED_PARAMS.get(node_id, frozenset())
             for raw_key, raw_value in params.items():
                 key = str(raw_key)
                 field_path = ImportReportPaths.s_Join(params_path, key)

@@ -2,7 +2,7 @@
 
 import numpy as np
 
-from src.dsp_core import DspBaseConstants
+from src.dsp_core import TimeUnitConstants
 from src.dsp_math import DspConstants, DspUnitConverter
 from tests.golden import (
     DynamicsGoldenConstants,
@@ -116,7 +116,7 @@ class TestDynamicsGoldenCases:
             expected_latency = (
                 GoldenConstants.COMP_ADV_LOOKAHEAD_MS
                 * float(GoldenConstants.SAMPLE_RATE)
-                / DspBaseConstants.MS_PER_SEC
+                / TimeUnitConstants.MS_PER_SEC
             )
             assert self.c_Metric(fresh, advanced, keys.LATENCY_KEY) == expected_latency
             assert self.c_Metric(fresh, basic, keys.LATENCY_KEY) == 0.0

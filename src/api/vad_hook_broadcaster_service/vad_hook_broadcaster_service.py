@@ -14,10 +14,10 @@ from src.api.vad_hook_constants import VadHookConstants
 from src.common import WorkerThread
 from src.diagnostics import FirstErrorLog, RuntimeEventCategory
 from src.dsp_core import (
-    DspBaseConstants,
     IVoiceActivitySource,
     ServiceResult,
     StatusCode,
+    TimeUnitConstants,
     VoiceActivityEvent,
     VoiceActivityReason,
     VoiceActivityState,
@@ -85,7 +85,7 @@ class VadHookBroadcasterService(BaseSseStreamService):
                 self.m_poll_once()
                 is_heard = self.__m_registry.m_get_client_count() > 0
                 period_ms = VadHookConstants.POLL_MS if is_heard else VadHookConstants.IDLE_POLL_MS
-                self.__m_worker.m_wait_for_stop(period_ms / DspBaseConstants.MS_PER_SEC)
+                self.__m_worker.m_wait_for_stop(period_ms / TimeUnitConstants.MS_PER_SEC)
             return True
         except Exception:
             return False
@@ -250,7 +250,7 @@ class VadHookBroadcasterService(BaseSseStreamService):
         try:
             with self.__m_lock:
                 test_seq = self.__m_last_seq.get(VadHookConstants.TEST_NODE_ID, 0) + 1
-                hold_s = hold_ms / DspBaseConstants.MS_PER_SEC
+                hold_s = hold_ms / TimeUnitConstants.MS_PER_SEC
                 self.__m_test_release_s = (
                     time.monotonic() + hold_s if active and hold_ms > 0 else -1.0
                 )
@@ -389,7 +389,7 @@ class VadHookBroadcasterService(BaseSseStreamService):
                 ApiResponseKeys.LAST_EVENT_AGE_MS: (
                     None
                     if last < 0.0
-                    else round((time.monotonic() - last) * DspBaseConstants.MS_PER_SEC, 1)
+                    else round((time.monotonic() - last) * TimeUnitConstants.MS_PER_SEC, 1)
                 ),
                 ApiResponseKeys.RUNNING: self.__m_worker.m_is_running(),
             }

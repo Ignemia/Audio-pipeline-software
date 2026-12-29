@@ -4,6 +4,7 @@ import numpy as np
 
 from src.dsp_core import (
     BypassAction,
+    DisplayDecimalsConstants,
     DspBaseConstants,
     NodeIds,
     NodeImplementationStatus,
@@ -195,7 +196,7 @@ class MicInputNode(IoLevelNode):
             dc_est = (
                 round(
                     self.__m_dc_filter.m_get_dc_estimate(),
-                    DspBaseConstants.TELEMETRY_OFFSET_DECIMALS,
+                    DisplayDecimalsConstants.TELEMETRY_OFFSET_DECIMALS,
                 )
                 if self.__m_dc_block
                 else DspConstants.ZERO

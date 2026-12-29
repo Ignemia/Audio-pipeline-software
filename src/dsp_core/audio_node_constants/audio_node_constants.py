@@ -6,6 +6,7 @@ from src.dsp_core.dsp_base_constants import DspBaseConstants
 class AudioNodeConstants:
     """Authoritative result messages of AudioNode and its parameter helpers."""
 
+    INPUT_NODE_NAME: str = "Mic Input"  # title of the input node and of its preview
     MSG_BATCH_APPLIED: str = "Parameter batch applied"
     MSG_BYPASS_REFUSED: str = "The node could not set up its bypass transition"
     MSG_BATCH_FAILED: str = "Batch apply error: {error}"

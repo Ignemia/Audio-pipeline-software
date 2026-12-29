@@ -5,7 +5,13 @@ from dataclasses import dataclass
 from src.audio.audio_engine_constants import AudioEngineConstants
 from src.audio.audio_engine_json_keys import AudioEngineJsonKeys
 from src.audio.enums import BufferSizePreset, MonitorOutputTarget
-from src.dsp_core import DspBaseConstants, SampleRateRange, ServiceResult, StatusCode
+from src.dsp_core import (
+    DspBaseConstants,
+    SampleRateRange,
+    ServiceResult,
+    StatusCode,
+    TimeUnitConstants,
+)
 
 
 @dataclass(frozen=True)
@@ -48,7 +54,7 @@ class AudioEngineConfig:
         try:
             return (
                 float(self.m_buffer_size.value) / float(self.m_input_sample_rate)
-            ) * DspBaseConstants.US_PER_SEC
+            ) * TimeUnitConstants.US_PER_SEC
         except Exception:
             return 0.0
         finally:

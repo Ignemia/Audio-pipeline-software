@@ -8,12 +8,12 @@ from src.diagnostics.enums import RuntimeEventCategory
 from src.diagnostics.runtime_log import RuntimeLog
 from src.dsp_core import (
     DecodedDspEvent,
-    DspBaseConstants,
     DspEvent,
     DspEventCatalog,
     DspEventCode,
     DspLog,
     DspLogSeverity,
+    TimeUnitConstants,
 )
 
 
@@ -117,7 +117,7 @@ class DspEventDrain:
                 key = (event.m_code, event.m_slot)
                 t_ns = event.m_timestamp_ns
                 window = self.__m_windows.get(key)
-                window_ns = DspBaseConstants.NS_PER_SEC
+                window_ns = TimeUnitConstants.NS_PER_SEC
                 if window is None or t_ns - window[self.WINDOW_START_IDX] >= window_ns:
                     if window is not None and self.__m_summary(key, window):
                         written += 1
@@ -133,7 +133,7 @@ class DspEventDrain:
                 if self.__m_emit(shown.m_severity, text, name, shown.m_exception, t_ns):
                     written += 1
             for key, window in list(self.__m_windows.items()):
-                if now - window[self.WINDOW_START_IDX] >= DspBaseConstants.NS_PER_SEC:
+                if now - window[self.WINDOW_START_IDX] >= TimeUnitConstants.NS_PER_SEC:
                     if self.__m_summary(key, window):
                         written += 1
                     del self.__m_windows[key]

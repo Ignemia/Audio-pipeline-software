@@ -4,6 +4,7 @@ from typing import Any
 
 from src.dsp_core.dsp_base_constants import DspBaseConstants
 from src.dsp_core.telemetry_keys import TelemetryKeys
+from src.dsp_core.time_unit_constants import TimeUnitConstants
 
 
 class NodeTelemetry:
@@ -82,7 +83,7 @@ class NodeTelemetry:
     def m_get_execution_time_us(self) -> float:
         """Return last execution time in microseconds."""
         try:
-            return self.__m_execution_time_ns / DspBaseConstants.NS_PER_US
+            return self.__m_execution_time_ns / TimeUnitConstants.NS_PER_US
         except Exception:
             return 0.0
         finally:

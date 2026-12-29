@@ -5,7 +5,7 @@ from copy import deepcopy
 from src.config.node_settings_model.enums import PresetChange
 from src.config.settings_json_keys import SettingsJsonKeys
 from src.config.settings_schema_constants import SettingsSchemaConstants
-from src.dsp_core import DspBaseConstants, NodeConfigMode, ServiceResult, StatusCode
+from src.dsp_core import NodeConfigMode, RemovedSettingsConstants, ServiceResult, StatusCode
 
 
 class NodeSettingsModel:
@@ -168,7 +168,7 @@ class NodeSettingsModel:
             if parsed_params is not None:
                 for old_name in [name for name in parsed_params if name in renamed]:
                     parsed_params[renamed[old_name]] = parsed_params.pop(old_name)
-                for old_name in DspBaseConstants.REMOVED_PARAMS.get(node_id, ()):
+                for old_name in RemovedSettingsConstants.REMOVED_PARAMS.get(node_id, ()):
                     parsed_params.pop(old_name, None)
             legacy_key = SettingsJsonKeys.ACTIVE_PRESET_LEGACY
             if parsed_params is not None and legacy_key in parsed_params:

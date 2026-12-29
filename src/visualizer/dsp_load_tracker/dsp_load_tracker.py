@@ -1,6 +1,6 @@
 """Load of the DSP thread: deadline, headroom, missed deadlines and the slowest block."""
 
-from src.dsp_core import DspBaseConstants
+from src.dsp_core import TimeUnitConstants
 from src.visualizer.telemetry_constants import TelemetryConstants
 
 
@@ -25,7 +25,7 @@ class DspLoadTracker:
     def s_DeadlineUs(block_len: int, sample_rate: int) -> float:
         """Return the time one block of block_len samples may take, in microseconds."""
         try:
-            return (float(block_len) / float(sample_rate)) * DspBaseConstants.US_PER_SEC
+            return (float(block_len) / float(sample_rate)) * TimeUnitConstants.US_PER_SEC
         except Exception as exc:
             raise ValueError(f"No deadline for {block_len} samples at {sample_rate} Hz") from exc
         finally:

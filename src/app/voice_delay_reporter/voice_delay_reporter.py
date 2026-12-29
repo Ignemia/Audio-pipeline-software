@@ -7,7 +7,7 @@ from src.app.node_delay_estimate import NodeDelayEstimate
 from src.app.node_delay_estimator import NodeDelayEstimator
 from src.audio import AudioEngineService
 from src.diagnostics import RuntimeLog
-from src.dsp_core import DspBaseConstants, ServiceResult, StatusCode
+from src.dsp_core import ServiceResult, StatusCode, TimeUnitConstants
 from src.dsp_math import DspUnitConverter
 from src.visualizer import ITelemetryPacketSource
 
@@ -113,7 +113,7 @@ class VoiceDelayReporter:
             packet = latest.m_get_data()
             if latest.m_is_err() or packet is None:
                 return ServiceResult.s_Err(latest.m_get_message() or "Telemetry packet missing")
-            computing_ms = packet.m_total_dsp_us / DspBaseConstants.US_PER_MS
+            computing_ms = packet.m_total_dsp_us / TimeUnitConstants.US_PER_MS
             if not VoiceDelayReporter.c_IsValidMs(computing_ms):
                 return ServiceResult.s_Err(f"Invalid computing delay: {computing_ms}")
             return ServiceResult.s_Ok(computing_ms)

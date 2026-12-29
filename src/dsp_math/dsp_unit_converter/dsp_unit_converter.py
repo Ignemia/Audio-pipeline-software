@@ -5,7 +5,7 @@ from typing import TypeVar
 
 import numpy as np
 
-from src.dsp_core import DspBaseConstants
+from src.dsp_core import TimeUnitConstants
 from src.dsp_math.dsp_constants import DspConstants
 from src.dsp_math.dsp_primitive_constants import DspPrimitiveConstants
 
@@ -181,7 +181,7 @@ class DspUnitConverter:
     def s_MsToSamples(time_ms: float, sample_rate: int) -> int:
         """Return the nearest whole number of samples for a time; never negative."""
         try:
-            return max(0, round(float(time_ms) * float(sample_rate) / DspBaseConstants.MS_PER_SEC))
+            return max(0, round(float(time_ms) * float(sample_rate) / TimeUnitConstants.MS_PER_SEC))
         except Exception as exc:
             raise RuntimeError("DspUnitConverter.s_MsToSamples failed") from exc
         finally:
@@ -191,7 +191,7 @@ class DspUnitConverter:
     def s_MsToSampleSpan(time_ms: float, sample_rate: int) -> float:
         """Return a time in samples without rounding, for ramps and rates."""
         try:
-            return float(time_ms) * float(sample_rate) / DspBaseConstants.MS_PER_SEC
+            return float(time_ms) * float(sample_rate) / TimeUnitConstants.MS_PER_SEC
         except Exception as exc:
             raise RuntimeError("DspUnitConverter.s_MsToSampleSpan failed") from exc
         finally:
@@ -203,7 +203,7 @@ class DspUnitConverter:
         try:
             if sample_rate <= 0:
                 return DspConstants.ZERO
-            return float(samples) * DspBaseConstants.MS_PER_SEC / float(sample_rate)
+            return float(samples) * TimeUnitConstants.MS_PER_SEC / float(sample_rate)
         except Exception as exc:
             raise RuntimeError("DspUnitConverter.s_SamplesToMs failed") from exc
         finally:
@@ -215,7 +215,7 @@ class DspUnitConverter:
         try:
             if ms <= DspConstants.ZERO or sample_rate <= 0:
                 return DspConstants.ZERO
-            tau_sec = float(ms) / DspBaseConstants.MS_PER_SEC
+            tau_sec = float(ms) / TimeUnitConstants.MS_PER_SEC
             return float(math.exp(-DspConstants.UNITY / (float(sample_rate) * tau_sec)))
         except Exception as exc:
             raise RuntimeError("DspUnitConverter.s_TimeMsToCoeff failed") from exc
@@ -239,7 +239,7 @@ class DspUnitConverter:
     def s_Rt60ToCoeff(rt60_ms: float, hop_samples: int, sample_rate: int) -> float:
         """Share of the reverberant power left after one hop, for a 60 dB decay in rt60_ms."""
         try:
-            rt60_sec = rt60_ms / DspBaseConstants.MS_PER_SEC
+            rt60_sec = rt60_ms / TimeUnitConstants.MS_PER_SEC
             return DspUnitConverter.s_StepToCoeff(
                 DspConstants.RT60_LN1000 * float(hop_samples), float(sample_rate) * rt60_sec
             )

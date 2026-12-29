@@ -8,7 +8,7 @@ import numpy as np
 
 from src.audio.master_output_constants import MasterOutputConstants
 from src.audio.output_cut_fader import OutputCutFader
-from src.dsp_core import DspBaseConstants, DspErrorText
+from src.dsp_core import DspBaseConstants, DspErrorText, TimeUnitConstants
 from src.dsp_math import (
     ConsumerPhaseFillEstimator,
     DspConstants,
@@ -118,7 +118,7 @@ class DriftCorrectedOutputFeed:
     def m_set_device_buffer(self, buffer_ms: float) -> bool:
         """Take how long the open device plays from its own buffer; before its first callback."""
         try:
-            self.__m_device_buffer_s = buffer_ms / DspBaseConstants.MS_PER_SEC
+            self.__m_device_buffer_s = buffer_ms / TimeUnitConstants.MS_PER_SEC
             return self.__m_device_buffer_s > DspConstants.ZERO
         except Exception:
             return False
@@ -130,7 +130,7 @@ class DriftCorrectedOutputFeed:
         """Return the ring fill target in samples: max(block_size, TARGET_FILL_MS at the rate)."""
         try:
             target_ms = MasterOutputConstants.TARGET_FILL_MS
-            ms_fill = sample_rate * target_ms / DspBaseConstants.MS_PER_SEC
+            ms_fill = sample_rate * target_ms / TimeUnitConstants.MS_PER_SEC
             return max(block_size, int(ms_fill))
         except Exception as exc:
             raise RuntimeError(f"Failed computing output fill target: {exc}") from exc

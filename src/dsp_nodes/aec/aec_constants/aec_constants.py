@@ -1,6 +1,6 @@
 """Bounds, filter geometry, thresholds, and messages for EchoCancellationNode."""
 
-from src.dsp_core import DspBaseConstants
+from src.dsp_core import DspBaseConstants, TimeUnitConstants
 from src.dsp_math import DspPrimitiveConstants
 from src.dsp_nodes.aec.enums import AecDelayMode
 
@@ -146,10 +146,10 @@ class AecConstants:
     # Sizes at the default rate, then the energies below which a guard does not judge.
     DEFAULT_PARTITIONS: int = (
         int(DEFAULT_TAIL_MS) * DspBaseConstants.DEFAULT_SAMPLE_RATE
-        // (DspBaseConstants.MS_PER_SEC * PBFDAF_BLOCK_SIZE)
+        // (TimeUnitConstants.MS_PER_SEC * PBFDAF_BLOCK_SIZE)
     )
     DEFAULT_MAX_DELAY_SAMPLES: int = (
-        int(MAX_DELAY_MS) * DspBaseConstants.DEFAULT_SAMPLE_RATE // DspBaseConstants.MS_PER_SEC
+        int(MAX_DELAY_MS) * DspBaseConstants.DEFAULT_SAMPLE_RATE // TimeUnitConstants.MS_PER_SEC
     )
     GCC_PHAT_MAG_FLOOR_FRAC: float = 1e-4
     ENERGY_ACTIVE_FLOOR: float = 1e-8

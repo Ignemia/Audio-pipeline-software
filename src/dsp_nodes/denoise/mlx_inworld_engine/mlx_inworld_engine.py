@@ -4,7 +4,7 @@ from concurrent.futures import Future, ThreadPoolExecutor
 
 import numpy as np
 
-from src.dsp_core import DspBaseConstants, ServiceResult, StatusCode
+from src.dsp_core import ServiceResult, StatusCode, TimeUnitConstants
 from src.dsp_inference import DelayedHopHandler, InferenceConstants, MlxHopHandler
 from src.dsp_nodes.denoise.denoise_constants import DenoiseConstants
 from src.dsp_nodes.denoise.paired_hop_engine import PairedHopEngine
@@ -22,7 +22,7 @@ class MlxInworldEngine(PairedHopEngine):
         try:
             super().__init__()
             self.__m_handler: DelayedHopHandler = handler or MlxHopHandler()
-            self.__m_timeout_s: float = block_timeout_ms / DspBaseConstants.MS_PER_SEC
+            self.__m_timeout_s: float = block_timeout_ms / TimeUnitConstants.MS_PER_SEC
             self.__m_thread: ThreadPoolExecutor | None = None
             self.__m_pending: Future[np.ndarray | None] | None = None
         except Exception as exc:

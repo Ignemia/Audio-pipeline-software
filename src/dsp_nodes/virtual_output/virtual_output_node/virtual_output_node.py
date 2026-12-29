@@ -3,6 +3,7 @@
 import numpy as np
 
 from src.dsp_core import (
+    DisplayDecimalsConstants,
     DspBaseConstants,
     NodeIds,
     NodeImplementationStatus,
@@ -175,7 +176,7 @@ class VirtualOutputNode(IoLevelNode):
             )
             self.m_telemetry.m_set_custom_metric(
                 IoNodeTelemetryKeys.HEADROOM_DB,
-                round(headroom_db, DspBaseConstants.TELEMETRY_DECIMALS),
+                round(headroom_db, DisplayDecimalsConstants.TELEMETRY_DECIMALS),
             )
             return self.m_out_buf[:block_length]
         except Exception as exc:

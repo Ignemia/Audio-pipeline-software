@@ -7,7 +7,7 @@ from typing import Any, ClassVar
 
 from src.audio.i_managed_audio_stream import IManagedAudioStream
 from src.audio.port_audio_library import PortAudioLibrary
-from src.dsp_core import DspBaseConstants
+from src.dsp_core import TimeUnitConstants
 from src.win32 import WindowsComApartmentScope
 
 
@@ -125,7 +125,7 @@ class SoundDeviceManagedStream(IManagedAudioStream):
             latency_s = float(self.__m_stream.latency)
             if not math.isfinite(latency_s) or latency_s < 0.0:
                 return 0.0
-            return latency_s * DspBaseConstants.MS_PER_SEC
+            return latency_s * TimeUnitConstants.MS_PER_SEC
         except Exception:
             return 0.0
         finally:

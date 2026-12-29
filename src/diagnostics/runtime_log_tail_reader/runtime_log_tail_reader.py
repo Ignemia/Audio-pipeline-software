@@ -7,7 +7,7 @@ from pathlib import Path
 
 from src.diagnostics.diagnostics_constants import DiagnosticsConstants
 from src.diagnostics.enums import LogEntryVerdict, RuntimeEventCategory
-from src.dsp_core import DspBaseConstants, ServiceResult, StatusCode
+from src.dsp_core import ServiceResult, StatusCode, TimeUnitConstants
 
 
 class RuntimeLogTailReader:
@@ -25,8 +25,8 @@ class RuntimeLogTailReader:
         """Convert a log timestamp (with UTC offset, ms precision) to epoch nanoseconds."""
         try:
             stamp = datetime.strptime(text, RuntimeLogTailReader.TIME_FORMAT)
-            millis = round(stamp.timestamp() * DspBaseConstants.MS_PER_SEC)
-            return millis * DspBaseConstants.NS_PER_MS
+            millis = round(stamp.timestamp() * TimeUnitConstants.MS_PER_SEC)
+            return millis * TimeUnitConstants.NS_PER_MS
         except Exception:
             return 0
         finally:

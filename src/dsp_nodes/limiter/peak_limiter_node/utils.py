@@ -1,6 +1,6 @@
 """Helper function for PeakLimiterNode telemetry emission."""
 
-from src.dsp_core import DspBaseConstants, NodeTelemetry
+from src.dsp_core import DisplayDecimalsConstants, NodeTelemetry
 from src.dsp_nodes.limiter.limiter_telemetry_keys import LimiterTelemetryKeys
 from src.dsp_output_controls import SafetyLimiter
 
@@ -12,7 +12,7 @@ def Limiter_Publish_Telemetry(
 ) -> bool:
     """Publish PeakLimiterNode telemetry custom metrics from current SafetyLimiter state."""
     try:
-        decimals = DspBaseConstants.TELEMETRY_DECIMALS
+        decimals = DisplayDecimalsConstants.TELEMETRY_DECIMALS
         telemetry.m_set_custom_metric(
             LimiterTelemetryKeys.GAIN_REDUCTION_DB,
             round(safety_limiter.m_get_last_gain_reduction_db(), decimals),

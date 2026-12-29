@@ -6,7 +6,7 @@ import time
 import numpy as np
 
 from src.common import WorkerThread
-from src.dsp_core import DspBaseConstants, DspLog, ServiceResult, StatusCode
+from src.dsp_core import DspBaseConstants, DspLog, ServiceResult, StatusCode, TimeUnitConstants
 from src.dsp_math import (
     DspUnitConverter,
     MonoHopFramer,
@@ -268,7 +268,7 @@ class VadInferenceWorker:
             started_ns = time.perf_counter_ns()
             is_answered = runner.m_infer_into(self.__m_hop, self.__m_out)
             spent_ns = time.perf_counter_ns() - started_ns
-            self.__m_last_inference_us = spent_ns / DspBaseConstants.NS_PER_US
+            self.__m_last_inference_us = spent_ns / TimeUnitConstants.NS_PER_US
             speech = float(self.__m_out[0])
             self.__m_count_unusable(is_answered and math.isfinite(speech))
             return speech
@@ -308,7 +308,7 @@ class VadInferenceWorker:
         try:
             priority.m_raise()
             self.__m_is_inline = False
-            idle_s = SpeechGateConstants.WORKER_IDLE_SLEEP_MS / DspBaseConstants.MS_PER_SEC
+            idle_s = SpeechGateConstants.WORKER_IDLE_SLEEP_MS / TimeUnitConstants.MS_PER_SEC
             while self.__m_thread.m_begin_round():
                 self.__m_serve_change()
                 avail = min(self.__m_ring.m_available_read(), self.__m_drain.shape[0])

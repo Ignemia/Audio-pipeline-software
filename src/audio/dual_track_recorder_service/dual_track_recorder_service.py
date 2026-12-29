@@ -18,7 +18,7 @@ from src.audio.track_level_accumulator import TrackLevelAccumulator
 from src.audio.wav_track_writer import WavTrackWriter
 from src.common import RuntimeEnvironmentMode
 from src.diagnostics import RuntimeEventCategory, RuntimeLog
-from src.dsp_core import DspBaseConstants, ServiceResult, StatusCode
+from src.dsp_core import DspBaseConstants, ServiceResult, StatusCode, TimeUnitConstants
 from src.dsp_graph import AuditionSelection
 from src.dsp_math import RingBufferConstants, SpscRingBuffer
 
@@ -379,7 +379,7 @@ class DualTrackRecorderService(ITakeBlockSink):
                 (RecorderConstants.NOTICE_NOT_WRITTEN, self.__m_unwritten_frames),
             ):
                 if frames > 0:
-                    lost_ms = round(DspBaseConstants.MS_PER_SEC * frames / self.__m_take_rate)
+                    lost_ms = round(TimeUnitConstants.MS_PER_SEC * frames / self.__m_take_rate)
                     sentences.append(sentence.format(lost_ms=lost_ms))
             return " ".join(sentences)
         except Exception:

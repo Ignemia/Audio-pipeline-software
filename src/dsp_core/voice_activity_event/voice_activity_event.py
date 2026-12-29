@@ -1,6 +1,6 @@
 """Immutable speech/no-speech decision published by a voice activity source."""
 
-from src.dsp_core.dsp_base_constants import DspBaseConstants
+from src.dsp_core.display_decimals_constants import DisplayDecimalsConstants
 from src.dsp_core.enums import VoiceActivityReason, VoiceActivityState
 from src.dsp_core.vad_status_keys import VadStatusKeys
 
@@ -54,7 +54,7 @@ class VoiceActivityEvent:
             return {
                 VadStatusKeys.ACTIVE: self.m_active,
                 VadStatusKeys.PROBABILITY: round(
-                    self.m_probability, DspBaseConstants.PROBABILITY_DECIMALS
+                    self.m_probability, DisplayDecimalsConstants.PROBABILITY_DECIMALS
                 ),
                 VadStatusKeys.SEQ: self.m_seq,
                 VadStatusKeys.STATE: self.m_state.value,

@@ -5,7 +5,13 @@ from pathlib import Path
 
 from src.dsp_cli.cli_constants import CliConstants
 from src.dsp_cli.node_settings import NodeSettings
-from src.dsp_core import AudioNode, DspBaseConstants, NodeConfigMode, ServiceResult, StatusCode
+from src.dsp_core import (
+    AudioNode,
+    NodeConfigMode,
+    RemovedSettingsConstants,
+    ServiceResult,
+    StatusCode,
+)
 
 
 class NodeSettingsLoader:
@@ -37,7 +43,7 @@ class NodeSettingsLoader:
             parsed = NodeSettingsLoader.c_ParseNodeObject(node_obj)
             settings = parsed.m_get_data()
             if settings is not None:
-                for old_name in DspBaseConstants.REMOVED_PARAMS.get(node_id, ()):
+                for old_name in RemovedSettingsConstants.REMOVED_PARAMS.get(node_id, ()):
                     settings.m_params.pop(old_name, None)
             return parsed
         except Exception as exc:

@@ -1,6 +1,6 @@
 """Writes the compressor meters and settings into the node telemetry."""
 
-from src.dsp_core import DspBaseConstants, NodeTelemetry
+from src.dsp_core import DisplayDecimalsConstants, DspBaseConstants, NodeTelemetry
 from src.dsp_math import DspConstants
 from src.dsp_nodes.compressor.compressor_block_reading import CompressorBlockReading
 from src.dsp_nodes.compressor.compressor_constants import CompressorConstants
@@ -31,7 +31,7 @@ class CompressorTelemetryPublisher:
         """Publish idle compressor meter state after reset."""
         try:
             silence = DspBaseConstants.SILENCE_DBFS
-            rest_makeup = round(profile.m_makeup_db, DspBaseConstants.TELEMETRY_DECIMALS)
+            rest_makeup = round(profile.m_makeup_db, DisplayDecimalsConstants.TELEMETRY_DECIMALS)
             metric = self.__m_telemetry.m_set_custom_metric
             metric(CompressorTelemetryKeys.INPUT_DBFS, silence)
             metric(CompressorTelemetryKeys.OUTPUT_DBFS, silence)
@@ -56,7 +56,7 @@ class CompressorTelemetryPublisher:
     ) -> bool:
         """Publish the meters of a processed block."""
         try:
-            decimals = DspBaseConstants.TELEMETRY_DECIMALS
+            decimals = DisplayDecimalsConstants.TELEMETRY_DECIMALS
             metric = self.__m_telemetry.m_set_custom_metric
             metric(CompressorTelemetryKeys.INPUT_DBFS, round(reading.m_input_dbfs, decimals))
             metric(CompressorTelemetryKeys.OUTPUT_DBFS, round(reading.m_output_dbfs, decimals))
@@ -91,7 +91,7 @@ class CompressorTelemetryPublisher:
     ) -> bool:
         """Publish the threshold, ratio and latency in use."""
         try:
-            decimals = DspBaseConstants.TELEMETRY_DECIMALS
+            decimals = DisplayDecimalsConstants.TELEMETRY_DECIMALS
             metric = self.__m_telemetry.m_set_custom_metric
             metric(
                 CompressorTelemetryKeys.EFFECTIVE_THRESH_DB, round(profile.m_thresh_db, decimals)

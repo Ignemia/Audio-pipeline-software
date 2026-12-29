@@ -6,7 +6,14 @@ from typing import Any
 
 import numpy as np
 
-from src.dsp_core import AudioNode, DspBaseConstants, DspLog, ServiceResult, StatusCode
+from src.dsp_core import (
+    AudioNode,
+    DspBaseConstants,
+    DspLog,
+    ServiceResult,
+    StatusCode,
+    TimeUnitConstants,
+)
 from src.dsp_graph.audition_constants import AuditionConstants
 from src.dsp_math import RingBufferMetrics
 from src.visualizer.dsp_load_tracker import DspLoadTracker
@@ -29,7 +36,7 @@ class TelemetryCollectorService(ITelemetryPacketSource):
         try:
             self.m_sample_rate: int = sample_rate
             self.__m_buffer_size: int = buffer_size
-            self.__m_emit_interval_ns: int = int(emit_interval_ms * DspBaseConstants.NS_PER_MS)
+            self.__m_emit_interval_ns: int = int(emit_interval_ms * TimeUnitConstants.NS_PER_MS)
             self.__m_last_emit_ns: int = 0
             self.__m_in_meter: MeterBallisticsCalculator = MeterBallisticsCalculator()
             self.__m_out_meter: MeterBallisticsCalculator = MeterBallisticsCalculator()
@@ -74,7 +81,7 @@ class TelemetryCollectorService(ITelemetryPacketSource):
             output_levels = self.__m_out_meter.m_update(output_buffer, dt_sec)
 
             now_ns = time.perf_counter_ns()
-            block_us = float(max(0, total_dsp_ns)) / DspBaseConstants.NS_PER_US
+            block_us = float(max(0, total_dsp_ns)) / TimeUnitConstants.NS_PER_US
             deadline_us = DspLoadTracker.s_DeadlineUs(block_len, self.m_sample_rate)
             self.__m_load.m_add_block(block_us, deadline_us, now_ns)
             if not self.__m_is_due(now_ns):

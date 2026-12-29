@@ -13,13 +13,13 @@ from src.audio.wasapi_loopback_constants import WasapiLoopbackConstants
 from src.audio.wasapi_loopback_stream.dsp import Audio_Decode_Loopback_Bytes
 from src.audio.wasapi_mix_format import WasapiMixFormat
 from src.audio.wasapi_render_endpoint import WasapiRenderEndpoint
-from src.dsp_core import DspBaseConstants, ServiceResult
+from src.dsp_core import ServiceResult, TimeUnitConstants
 from src.win32 import NamedEvent
 
 
 def Audio_Query_Period_Frames(client_ptr: ctypes.c_void_p, sample_rate: int) -> int:
     """Query IAudioClient::GetDevicePeriod in source frames; 10 ms when Windows has no answer."""
-    period_s = WasapiLoopbackConstants.DEFAULT_PERIOD_MS / DspBaseConstants.MS_PER_SEC
+    period_s = WasapiLoopbackConstants.DEFAULT_PERIOD_MS / TimeUnitConstants.MS_PER_SEC
     try:
         def_hns = ctypes.c_int64(0)
         min_hns = ctypes.c_int64(0)

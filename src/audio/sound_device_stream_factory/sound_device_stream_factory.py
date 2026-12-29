@@ -13,7 +13,7 @@ from src.audio.i_managed_audio_stream import IManagedAudioStream
 from src.audio.master_output_constants import MasterOutputConstants
 from src.audio.port_audio_library import PortAudioLibrary
 from src.audio.sound_device_managed_stream import SoundDeviceManagedStream
-from src.dsp_core import DspBaseConstants, ServiceResult, StatusCode
+from src.dsp_core import ServiceResult, StatusCode, TimeUnitConstants
 from src.dsp_math import DspUnitConverter
 from src.win32 import WindowsComApartmentScope
 
@@ -68,7 +68,7 @@ class SoundDeviceStreamFactory(IAudioStreamFactory):
             if not SoundDeviceStreamFactory.c_IsWasapi(sd_mod, device):
                 return 0.0, 0.0
             usual_s = float(device.get(DeviceJsonKeys.DEFAULT_HIGH_INPUT_LATENCY, 0.0))
-            usual_ms = usual_s * DspBaseConstants.MS_PER_SEC
+            usual_ms = usual_s * TimeUnitConstants.MS_PER_SEC
             return max(AudioEngineConstants.CAPTURE_RESERVE_MS, usual_ms), usual_ms
         except Exception:
             return 0.0, 0.0
@@ -109,7 +109,7 @@ class SoundDeviceStreamFactory(IAudioStreamFactory):
                             blocksize=blk,
                             channels=channels,
                             dtype=AudioEngineConstants.FLOAT32_DTYPE,
-                            latency=latency_ms / DspBaseConstants.MS_PER_SEC or None,
+                            latency=latency_ms / TimeUnitConstants.MS_PER_SEC or None,
                             callback=callback,
                         )
                         actual_sr = int(stream.samplerate)

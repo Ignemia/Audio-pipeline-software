@@ -583,15 +583,15 @@ simply-voice/
     │   wasapi_property_key_struct, wasapi_render_endpoint,
     │   wasapi_silent_render_keeper, wav_track_writer, wave_format_ex_struct, wave_format_extensible_struct,
     │   worker_command_executor
-    ├── dsp_core/               # one class per directory (56): contracts (AudioNode, ServiceResult, capability interfaces), NodeRegistry,
+    ├── dsp_core/               # one class per directory (59): contracts (AudioNode, ServiceResult, capability interfaces), NodeRegistry,
     │                           #   the fault circuit breaker, node bypass and the logging lanes and debug tap of section 6c (depends on nothing)
-    │   audio_node, audio_node_constants, calibration_result, decoded_dsp_event, denoise_status, denoise_status_keys, dsp_base_constants, dsp_component_registry, dsp_deferred_log_queue, dsp_error_text, dsp_event,
+    │   audio_node, audio_node_constants, calibration_result, decoded_dsp_event, denoise_status, denoise_status_keys, display_decimals_constants, dsp_base_constants, dsp_component_registry, dsp_deferred_log_queue, dsp_error_text, dsp_event,
     │   dsp_event_catalog, dsp_event_ring, dsp_log, dsp_log_entry, float_param_spec, hard_bypass_switch,
     │   i_async_worker_node, i_audio_tap_sink, i_bypass_transition, i_calibratable, i_deferrable_design_node, i_denoise_status_source, i_echo_reduction_source,
     │   i_dsp_log_sink, i_fixed_model_node, i_gate_state_source, i_latency_reporting_node, i_linked_parameter_node, i_loopback_consumer,
     │   i_node_factory, i_node_parameter_rules, i_reference_aware_node, i_response_curve_node, response_curve, i_upstream_gate_aware, i_voice_activity_source, i_voice_model_host, i_prepared_voice_detector,
     │   model_speed_result, node_fault_constants, node_fault_state, node_ids, node_meta, node_parameter_store, node_registry, node_registry_constants,
-    │   node_telemetry, power_of_two, sample_rate_range, service_result, service_result_keys, telemetry_keys, vad_status, vad_status_keys,
+    │   node_telemetry, power_of_two, removed_settings_constants, sample_rate_range, service_result, service_result_keys, telemetry_keys, time_unit_constants, vad_status, vad_status_keys,
     │   voice_activity_event
     ├── dsp_math/               # one class per directory (78): the single source of DSP math: constants and conversions, level meter and
     │                           #   smoothing, filters, FFT/STFT, resampling and drift control, ring buffer, dynamics, bypass fade,

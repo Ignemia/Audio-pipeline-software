@@ -1,10 +1,11 @@
 """Turns the state of the detector and the gate into telemetry, log events and the API status."""
 
 from src.dsp_core import (
-    DspBaseConstants,
+    DisplayDecimalsConstants,
     DspEventCode,
     DspLog,
     NodeTelemetry,
+    TimeUnitConstants,
     VadStatus,
     VoiceActivityEvent,
     VoiceActivityState,
@@ -114,7 +115,7 @@ class SpeechGateStatusReporter:
             telemetry.m_set_custom_metric(keys.LEVEL_GATE_OPEN, self.__m_engine.m_is_level_open())
             telemetry.m_set_custom_metric(
                 keys.SPEECH_PROBABILITY,
-                round(reading.m_probability, DspBaseConstants.PROBABILITY_DECIMALS),
+                round(reading.m_probability, DisplayDecimalsConstants.PROBABILITY_DECIMALS),
             )
             telemetry.m_set_custom_metric(keys.SPEECH_ACTIVE, is_hook_active)
             telemetry.m_set_custom_metric(keys.VAD_STATE, reading.m_state.value)
@@ -138,7 +139,7 @@ class SpeechGateStatusReporter:
             worker = host.m_get_worker()
             hop_ms = host.m_get_hop_ms()
             inference_us = worker.m_get_last_inference_us()
-            inference_ms = inference_us / DspBaseConstants.US_PER_MS
+            inference_ms = inference_us / TimeUnitConstants.US_PER_MS
             decision_ms = hop_ms + inference_ms + worker.m_get_resampler_delay_ms()
             telemetry.m_set_custom_metric(
                 keys.VAD_DECISION_LATENCY_MS,
@@ -208,7 +209,9 @@ class SpeechGateStatusReporter:
             return VadStatus(
                 node_id=event.m_node_id,
                 active=event.m_active,
-                probability=round(event.m_probability, DspBaseConstants.PROBABILITY_DECIMALS),
+                probability=round(
+                    event.m_probability, DisplayDecimalsConstants.PROBABILITY_DECIMALS
+                ),
                 state=event.m_state.value,
                 backend=event.m_backend,
                 model_loaded=self.__m_engine.m_get_host().m_is_model_loaded(self.__m_config),

@@ -15,7 +15,13 @@ from src.diagnostics.debug_sample_store import DebugSampleStore, WavWriter
 from src.diagnostics.diagnostics_constants import DiagnosticsConstants
 from src.diagnostics.enums import RuntimeEventCategory, SampleCaptureState
 from src.diagnostics.runtime_log import RuntimeLog
-from src.dsp_core import DspBaseConstants, IAudioTapSink, ServiceResult, StatusCode
+from src.dsp_core import (
+    DspBaseConstants,
+    IAudioTapSink,
+    ServiceResult,
+    StatusCode,
+    TimeUnitConstants,
+)
 
 TelemetryProvider = Callable[[int], list[dict[str, Any]]]
 LogWindowProvider = Callable[[int, int], list[str]]
@@ -53,7 +59,7 @@ class DebugSampleCaptureService(IAudioTapSink):
             self.__m_max_seconds: float = max_seconds
             self.__m_margin_s: float = margin_s
             preroll_s = max(0.0, log_preroll_s)
-            self.__m_log_preroll_ns: int = int(preroll_s * DspBaseConstants.NS_PER_SEC)
+            self.__m_log_preroll_ns: int = int(preroll_s * TimeUnitConstants.NS_PER_SEC)
             self.__m_armed: bool = False
             self.__m_slots: dict[str, int] = {}
             self.__m_buffers: list[np.ndarray] = []

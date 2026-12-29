@@ -12,7 +12,7 @@ from src.audio.audio_engine_constants import AudioEngineConstants
 from src.audio.i_audio_stream_factory import IAudioStreamFactory
 from src.audio.i_managed_audio_stream import IManagedAudioStream
 from src.diagnostics import RuntimeEventCategory, RuntimeLog
-from src.dsp_core import DspBaseConstants, ServiceResult
+from src.dsp_core import DspBaseConstants, ServiceResult, TimeUnitConstants
 from src.dsp_math import (
     AudioFormatAdapter,
     DspUnitConverter,
@@ -138,7 +138,7 @@ class MicrophoneLink:
             stream = self.__m_stream
             if stream is None:
                 return False
-            self.__m_buffer_s = stream.m_get_capture_buffer_ms() / DspBaseConstants.MS_PER_SEC
+            self.__m_buffer_s = stream.m_get_capture_buffer_ms() / TimeUnitConstants.MS_PER_SEC
             self.__m_called_at = 0.0
             return stream.m_start()
         except Exception:

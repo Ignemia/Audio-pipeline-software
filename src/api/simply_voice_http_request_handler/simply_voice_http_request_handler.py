@@ -19,7 +19,7 @@ from src.api.recording_audio_responder import RecordingAudioResponder
 from src.api.request_body_reader import RequestBodyReader
 from src.common import UrlPath
 from src.diagnostics import ApiActionLogger, RuntimeEventCategory, RuntimeLog
-from src.dsp_core import DspBaseConstants
+from src.dsp_core import TimeUnitConstants
 
 
 class SimplyVoiceHttpRequestHandler(http.server.BaseHTTPRequestHandler):
@@ -140,7 +140,7 @@ class SimplyVoiceHttpRequestHandler(http.server.BaseHTTPRequestHandler):
                 method.name,
                 self.path,
                 status_code,
-                (time.perf_counter() - started) * DspBaseConstants.MS_PER_SEC,
+                (time.perf_counter() - started) * TimeUnitConstants.MS_PER_SEC,
                 body,
                 payload,
                 category,

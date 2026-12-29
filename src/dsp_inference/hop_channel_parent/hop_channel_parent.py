@@ -11,7 +11,7 @@ import uuid
 
 import numpy as np
 
-from src.dsp_core import DspBaseConstants, ServiceResult, StatusCode
+from src.dsp_core import ServiceResult, StatusCode, TimeUnitConstants
 from src.dsp_inference.enums import HopChannelStatus, HopChannelWord
 from src.dsp_inference.hop_channel_memory import HopChannelMemory
 from src.dsp_inference.inference_constants import InferenceConstants
@@ -110,13 +110,13 @@ class HopChannelParent:
     def m_wait_for_reset(self, timeout_ms: float) -> bool:
         """Wait until the requested fresh stream is ready; False when it takes longer."""
         try:
-            deadline = time.perf_counter() + timeout_ms / DspBaseConstants.MS_PER_SEC
+            deadline = time.perf_counter() + timeout_ms / TimeUnitConstants.MS_PER_SEC
             done, asked = HopChannelWord.RESET_DONE, HopChannelWord.RESET
             while int(self.__m_memory.m_words[done]) != int(self.__m_memory.m_words[asked]):
                 left = deadline - time.perf_counter()
                 if left <= 0.0 or self.m_get_status() != HopChannelStatus.READY:
                     return False
-                self.__m_reply.m_wait(math.ceil(left * DspBaseConstants.MS_PER_SEC))
+                self.__m_reply.m_wait(math.ceil(left * TimeUnitConstants.MS_PER_SEC))
             return True
         except Exception:
             return False
@@ -132,10 +132,10 @@ class HopChannelParent:
             self.__m_memory.m_input[:] = hop_in
             self.__m_memory.m_words[HopChannelWord.REQUEST] = sequence
             self.__m_request.m_set()
-            deadline = time.perf_counter() + timeout_ms / DspBaseConstants.MS_PER_SEC
+            deadline = time.perf_counter() + timeout_ms / TimeUnitConstants.MS_PER_SEC
             while True:
                 left = max(0.0, deadline - time.perf_counter())
-                state = self.__m_reply.m_wait(math.ceil(left * DspBaseConstants.MS_PER_SEC))
+                state = self.__m_reply.m_wait(math.ceil(left * TimeUnitConstants.MS_PER_SEC))
                 if int(self.__m_memory.m_words[HopChannelWord.REPLY]) == sequence:
                     hop_out[:] = self.__m_memory.m_output
                     return True
