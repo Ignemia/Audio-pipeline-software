@@ -26,6 +26,7 @@ from src.config import (
     StateStoreConstants,
     StateStoreJsonKeys,
     StorageOrigin,
+    UiWindowSettings,
     UserSettingsDocument,
 )
 from src.config.debounced_flush_timer import debounced_flush_timer
@@ -163,6 +164,29 @@ class TestStateStoreAndHydrator:
                 reloaded.m_get_document_snapshot().m_get_node_positions()["node-aec"].m_get_x()
                 == 623.0
             )
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_a_finished_document_is_stored_without_a_dictionary_round_trip(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """A document that cannot be serialized must not turn into the factory settings."""
+        try:
+            repository = InMemorySettingsRepository()
+            store = PipelineStateStoreService(repository=repository, debounce_sec=60.0)
+            assert store.m_initialize().m_is_ok()
+            edited = store.m_get_document_snapshot().m_with_updates(
+                ui=UiWindowSettings(window_width=1400, window_height=820)
+            )
+            monkeypatch.setattr(edited, "m_to_dict", dict)
+
+            stored = store.m_store_document(edited).m_get_data()
+
+            assert stored is not None
+            assert stored.m_get_ui().m_get_width() == 1400
+            assert store.m_shutdown().m_is_ok()
         except Exception:
             raise
         finally:

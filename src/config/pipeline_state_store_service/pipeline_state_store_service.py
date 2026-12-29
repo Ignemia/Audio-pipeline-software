@@ -406,8 +406,19 @@ class PipelineStateStoreService:
                     parse_res.m_get_message(), code=parse_res.m_get_code()
                 )
 
+            return self.m_store_document(parsed_doc)
+        except Exception as exc:
+            return Config_Failed(StateStoreConstants.MSG_REPLACE_FAILED, exc)
+        finally:
+            pass
+
+    def m_store_document(
+        self, document: UserSettingsDocument
+    ) -> ServiceResult[UserSettingsDocument]:
+        """Make a finished document the current one and persist it."""
+        try:
             with self.__m_lock:
-                self.__m_replace_internal_locked(parsed_doc)
+                self.__m_replace_internal_locked(document)
                 flush_res = self.m_flush_now()
                 if flush_res.m_is_err():
                     return ServiceResult.s_Err(

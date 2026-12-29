@@ -372,7 +372,7 @@ class ApplicationLauncher:
             hyd_res = self.__m_hydrator.m_hydrate_runtime(saved_doc)
             cleaned_doc, removed = self.__m_hydrator.m_strip_invalid_params(saved_doc)
             if removed:  # an unstripped bad value would make every later full save fail
-                self.__m_state_store.m_replace_document(cleaned_doc.m_to_dict(), strict=False)
+                self.__m_state_store.m_store_document(cleaned_doc)
             hyd_data = hyd_res.m_get_data()
             if isinstance(hyd_data, dict):
                 raw_warnings = hyd_data.get(StateStoreJsonKeys.WARNINGS)
