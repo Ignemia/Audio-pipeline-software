@@ -30,7 +30,7 @@ from src.audio import (
 )
 from src.common import RepositoryRoot
 from src.config import PipelineStateStoreService, RuntimeEnvironmentPolicy
-from src.diagnostics import FirstErrorLog, RuntimeEventCategory
+from src.diagnostics import FirstErrorLog, LoggedFailure, RuntimeEventCategory
 from src.dsp_core import ServiceResult
 from src.dsp_graph import AudioGraphService
 from src.hardware import HardwareFactReader
@@ -221,7 +221,9 @@ class ApplicationLauncher:
                 self.__m_running = True
             return started
         except Exception as exc:
-            return ServiceResult.s_Err(f"{LauncherConstants.MSG_STARTUP_FAILED}: {exc}", data=False)
+            return LoggedFailure.s_Answer(
+                LauncherConstants.MSG_INNER_ERROR, exc, RuntimeEventCategory.LIFECYCLE, data=False
+            )
         finally:
             pass
 
@@ -230,7 +232,9 @@ class ApplicationLauncher:
         try:
             return self.m_stop_parts()
         except Exception as exc:
-            return ServiceResult.s_Err(f"{LauncherConstants.MSG_STOP_ERR}: {exc}", data=False)
+            return LoggedFailure.s_Answer(
+                LauncherConstants.MSG_STOP_ERR, exc, RuntimeEventCategory.LIFECYCLE, data=False
+            )
         finally:
             self.m_close_log()
 
@@ -252,7 +256,9 @@ class ApplicationLauncher:
             with self.__m_stop_lock:
                 return self.__m_stop_in_order()
         except Exception as exc:
-            return ServiceResult.s_Err(f"{LauncherConstants.MSG_STOP_ERR}: {exc}", data=False)
+            return LoggedFailure.s_Answer(
+                LauncherConstants.MSG_STOP_ERR, exc, RuntimeEventCategory.LIFECYCLE, data=False
+            )
         finally:
             pass
 
@@ -283,7 +289,9 @@ class ApplicationLauncher:
             stop_part(LauncherConstants.PART_SETTINGS_SAVING, self.__m_state_store.m_shutdown)
             return stopper.m_get_result()
         except Exception as exc:
-            return ServiceResult.s_Err(f"{LauncherConstants.MSG_STOP_ERR}: {exc}", data=False)
+            return LoggedFailure.s_Answer(
+                LauncherConstants.MSG_STOP_ERR, exc, RuntimeEventCategory.LIFECYCLE, data=False
+            )
         finally:
             pass
 

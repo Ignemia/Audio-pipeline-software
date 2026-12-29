@@ -75,9 +75,7 @@ class DefaultPipelineCatalog:
                         continue
                     reason = added.m_get_message()
                 ConsoleNotice.s_Problem(
-                    LauncherConstants.MSG_NODE_LEFT_OUT.format(
-                        node_id=meta.m_node_id, reason=reason
-                    )
+                    LauncherConstants.MSG_NODE_LEFT_OUT.format(name=meta.m_display_name), reason
                 )
             return registered
         except Exception as exc:
@@ -118,8 +116,7 @@ class DefaultPipelineCatalog:
                 raise RuntimeError(LauncherConstants.MSG_CHAIN_OPEN)
             return graph
         except Exception as exc:
-            message = LauncherConstants.MSG_CHAIN_FAILED.format(reason=exc)
-            ConsoleNotice.s_Problem(message)
-            raise RuntimeError(message) from exc
+            ConsoleNotice.s_Problem(LauncherConstants.MSG_CHAIN_FAILED, str(exc))
+            raise RuntimeError(LauncherConstants.MSG_CHAIN_FAILED) from exc
         finally:
             pass

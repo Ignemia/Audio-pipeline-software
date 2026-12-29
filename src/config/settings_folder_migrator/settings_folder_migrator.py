@@ -10,6 +10,7 @@ from src.config.settings_folder_migrator.enums import (
     FolderMovePlan,
 )
 from src.config.storage_constants import StorageConstants
+from src.diagnostics import LoggedFailure, RuntimeEventCategory
 from src.dsp_core import ServiceResult, StatusCode
 
 
@@ -144,7 +145,7 @@ class SettingsFolderMigrator:
                 target = new_dir / source.name
                 if SettingsFolderMigrator.c_PathExists(target):
                     if source.name in primary_names:
-                        raise FileExistsError(
+                        raise ValueError(
                             StorageConstants.MSG_FOLDER_ENTRY_EXISTS.format(target=target)
                         )
                     continue
@@ -163,27 +164,32 @@ class SettingsFolderMigrator:
                 )
             return ServiceResult.s_Ok(FolderMoveOutcome.COPIED, message)
         except Exception as exc:
-            reason = str(exc)
+            message = StorageConstants.MSG_FOLDER_COPY_FAILED.format(old=old_dir)
+            if isinstance(exc, ValueError):  # raised above, in words for the user
+                message = f"{message}: {exc}"
             left = SettingsFolderMigrator.c_Remove(created)
             if left:
-                reason += ". " + StorageConstants.MSG_FOLDER_CLEANUP_FAILED.format(
+                message += ". " + StorageConstants.MSG_FOLDER_CLEANUP_FAILED.format(
                     files=", ".join(left), new=new_dir
                 )
-            return SettingsFolderMigrator.c_Failed(
-                FolderMoveOutcome.OLD_FOLDER_STAYS,
-                StorageConstants.MSG_FOLDER_COPY_FAILED.format(old=old_dir),
-                reason,
+            return LoggedFailure.s_Answer(
+                message,
+                exc,
+                RuntimeEventCategory.SETTINGS,
+                data=FolderMoveOutcome.OLD_FOLDER_STAYS,
             )
         finally:
             pass
 
     @staticmethod
     def c_Failed(
-        outcome: FolderMoveOutcome, what: str, reason: str
+        outcome: FolderMoveOutcome, what: str, cause: str
     ) -> ServiceResult[FolderMoveOutcome]:
-        """Return the error result of a move that did not work."""
+        """Return the error result of a move that did not work; the cause goes to the log."""
         try:
-            return ServiceResult.s_Err(f"{what}: {reason}", code=StatusCode.ERROR, data=outcome)
+            return LoggedFailure.s_Answer(
+                what, RuntimeError(cause), RuntimeEventCategory.SETTINGS, data=outcome
+            )
         except Exception as exc:
             raise RuntimeError("Failed to build the error result") from exc
         finally:
@@ -239,7 +245,7 @@ class SettingsFolderMigrator:
             return ServiceResult.s_Ok(True)
         except OSError as exc:
             message = StorageConstants.MSG_FOLDER_MARK_FAILED.format(new=new_dir)
-            return ServiceResult.s_Err(f"{message}: {exc}")
+            return LoggedFailure.s_Answer(message, exc, RuntimeEventCategory.SETTINGS)
         finally:
             pass
 

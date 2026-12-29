@@ -19,7 +19,7 @@ from src.api.simply_voice_http_request_handler import SimplyVoiceHttpRequestHand
 from src.api.static_asset_service import StaticAssetService
 from src.audio import BrowserAudioStreamService
 from src.common import RepositoryRoot, WorkerThread
-from src.diagnostics import RuntimeEventCategory, RuntimeLog
+from src.diagnostics import LoggedFailure, RuntimeEventCategory, RuntimeLog
 from src.dsp_core import ServiceResult, StatusCode
 
 
@@ -306,10 +306,8 @@ class HttpControlServerService:
             return ServiceResult.s_Ok(True, HttpServerConstants.MSG_STOPPED)
         except Exception as exc:
             self.__m_status = HttpServerStatus.ERROR
-            return ServiceResult.s_Err(
-                f"Error during HTTP server shutdown: {exc}",
-                code=StatusCode.ERROR,
-                data=False,
+            return LoggedFailure.s_Answer(
+                HttpServerConstants.MSG_STOP_FAILED, exc, RuntimeEventCategory.API, data=False
             )
         finally:
             pass

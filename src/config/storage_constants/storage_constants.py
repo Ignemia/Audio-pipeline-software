@@ -52,13 +52,12 @@ class StorageConstants:
         "next start, or it uses them instead of your settings"
     )
     MSG_FOLDER_FILE_TOO_LARGE: str = (
-        "Settings folder file '{name}' exceeds "
-        f"{MAX_SETTINGS_FILE_MIB} MiB size limit"
+        f"'{{name}}' is larger than {MAX_SETTINGS_FILE_MIB} MB, which is too much for settings"
     )
     MSG_FOLDER_LEFT_BEHIND: str = (
         f"Files larger than {MAX_SETTINGS_FILE_MIB} MiB were left in the old folder: {{files}}"
     )
-    MSG_FOLDER_ENTRY_EXISTS: str = "Unexpected entry already exists: {target}"
+    MSG_FOLDER_ENTRY_EXISTS: str = "There is already something else at {target}"
     MSG_READ_ERR: str = "The settings file could not be read"
     MSG_LOADED_PRIMARY: str = "Your settings were loaded"
     MSG_LOADED_BACKUP_AFTER_CORRUPT: str = (

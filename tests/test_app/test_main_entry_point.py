@@ -12,6 +12,7 @@ from src.api import HttpControlServerService
 from src.app import AppRestartService, MainEntryPoint, StopSignalListener
 from src.app.application_launcher import application_launcher
 from src.app.enums import AppExitCode
+from src.app.launcher_constants import LauncherConstants
 from src.app.main_entry_point import main_entry_point
 from src.audio import DeviceDiscoveryService
 from src.diagnostics import RuntimeLog
@@ -154,7 +155,8 @@ class TestMainEntryPoint:
             monkeypatch.setattr(main_entry_point, "ApplicationLauncher", self.c_Fail)
             assert MainEntryPoint.s_Execute(["main.py"]) == 1
             assert self.m_calls == []
-            assert "no such device" in capsys.readouterr().err
+            told = capsys.readouterr().err
+            assert LauncherConstants.MSG_STARTUP_ERR in told and "no such device" not in told
             text = (tmp_path / "logs" / "run-s.log").read_text(encoding="utf-8")
             assert "CRITICAL" in text and "RuntimeError: no such device" in text
         except Exception:
@@ -278,8 +280,9 @@ class TestMainEntryPoint:
         tmp_path: Path,
         monkeypatch: pytest.MonkeyPatch,
         capsys: pytest.CaptureFixture[str],
+        logged_failures: list[str],
     ) -> None:
-        """The reason is printed, everything is closed, and Ctrl+C keeps its normal meaning."""
+        """The reason is logged, everything is closed, and Ctrl+C keeps its normal meaning."""
         rig = LauncherRig(tmp_path, monkeypatch)
         try:
             before = signal.getsignal(signal.SIGINT)
@@ -288,7 +291,9 @@ class TestMainEntryPoint:
             assert rig.m_streams.m_open_count > 0  # the engine starts before it answers
             assert rig.m_launcher.m_get_audio_engine().m_is_running() is False
             printed = capsys.readouterr()
-            assert "no such device" in printed.out + printed.err
+            assert LauncherConstants.MSG_STARTUP_ERR in printed.err
+            assert "no such device" not in printed.out + printed.err
+            assert any("no such device" in line for line in logged_failures)
             assert signal.getsignal(signal.SIGINT) is before
         except Exception:
             raise

@@ -76,10 +76,11 @@ class HttpServerConstants:
     MSG_STREAM_NOT_STOPPED: str = "An event stream was still busy when the HTTP server stopped"
     MSG_THREAD_NOT_STOPPED: str = "The HTTP server thread was still busy when the server stopped"
     MSG_ALREADY_RUNNING: str = "Server is already running"
-    MSG_STARTED: str = "HTTP Server successfully started at {url} serving {directory}"
+    MSG_STARTED: str = "The page is ready at {url} (files from {directory})"
     MSG_PORT_IN_USE: str = (
         "Port {port} is already in use. Simply Voice may be running already: look at {url}, stop "
         "it first, or start this one on another port (-w <port>)"
     )
     MSG_NOT_RUNNING: str = "Server is not running"
-    MSG_STOPPED: str = "HTTP Server successfully stopped"
+    MSG_STOPPED: str = "The page is closed"
+    MSG_STOP_FAILED: str = "The page could not be closed cleanly"

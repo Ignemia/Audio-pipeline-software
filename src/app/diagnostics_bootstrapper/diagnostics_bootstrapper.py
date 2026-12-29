@@ -382,7 +382,7 @@ class DiagnosticsBootstrapper:
                 DspLog.s_InstallSink(None)
             return stopper.m_get_result().m_is_ok()
         except Exception as exc:
-            ConsoleNotice.s_Problem(f"{LauncherConstants.MSG_STOP_ERR}: {exc}")
+            ConsoleNotice.s_Problem(LauncherConstants.MSG_STOP_ERR, str(exc))
             return False
         finally:
             pass

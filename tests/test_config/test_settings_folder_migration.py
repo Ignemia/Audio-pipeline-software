@@ -165,9 +165,9 @@ class TestSettingsFolderMigrator:
             pass
 
     def test_a_failed_removal_is_named_in_the_message(
-        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, logged_failures: list[str]
     ) -> None:
-        """The user learns which half-copied files are still in the new folder."""
+        """The user learns which half-copied files are still there; the log keeps the cause."""
         try:
             old = FolderMigrationHarness.s_WriteFiles(tmp_path / "old", FILES)
             FolderMigrationHarness.s_FailWritingFile(monkeypatch, BACKUP, "locked")
@@ -176,6 +176,8 @@ class TestSettingsFolderMigrator:
             assert result.m_is_err()
             assert "could not be removed" in result.m_get_message()
             assert SETTINGS in result.m_get_message()
+            assert "locked" not in result.m_get_message()
+            assert any("locked" in line for line in logged_failures)
         except Exception:
             raise
         finally:
@@ -283,7 +285,7 @@ class TestSettingsFolderMigrator:
                 result = SettingsFolderMigrator.s_Migrate(old, new)
             assert result.m_is_err()
             assert result.m_get_data() is FolderMoveOutcome.OLD_FOLDER_STAYS
-            assert "size limit" in result.m_get_message()
+            assert f"'{SETTINGS}' is larger than" in result.m_get_message()
             assert not new.exists()
         except Exception:
             raise

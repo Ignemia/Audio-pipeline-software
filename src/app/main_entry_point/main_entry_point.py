@@ -45,7 +45,8 @@ class MainEntryPoint:
             )
             return launcher.m_run_blocking()
         except Exception as exc:
-            ConsoleNotice.s_Fatal(f"{LauncherConstants.MSG_STARTUP_ERR}: {exc}", exc)
+            reason = LauncherConstants.MSG_INNER_ERROR
+            ConsoleNotice.s_Fatal(f"{LauncherConstants.MSG_STARTUP_ERR}: {reason}", exc)
             return AppExitCode.FAILED
         finally:
             if supervisor is not None:

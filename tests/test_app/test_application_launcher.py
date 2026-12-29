@@ -412,7 +412,7 @@ class TestApplicationLauncher:
             pass
 
     def test_stop_names_what_did_not_end_and_still_stops_the_rest(
-        self, monkeypatch: pytest.MonkeyPatch
+        self, monkeypatch: pytest.MonkeyPatch, logged_failures: list[str]
     ) -> None:
         """Lost settings and a stuck engine were thrown away without a word before."""
         try:
@@ -427,7 +427,9 @@ class TestApplicationLauncher:
                 stopped = launcher.m_stop()
             assert stop_engine().m_is_ok()
             assert stopped.m_is_err() and saved.call_count == 1
-            assert "driver hangs" in stopped.m_get_message()
+            assert LauncherConstants.PART_ENGINE in stopped.m_get_message()
+            assert "driver hangs" not in stopped.m_get_message()
+            assert any("driver hangs" in line for line in logged_failures)
             assert "the disk is full" in stopped.m_get_message()
         except Exception:
             raise

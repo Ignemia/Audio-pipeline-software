@@ -51,10 +51,15 @@ class ConsoleNotice:
             pass
 
     @staticmethod
-    def s_Problem(text: str) -> bool:
-        """Log ``text`` as an error and print it to the error console."""
+    def s_Problem(text: str, cause: str = "") -> bool:
+        """Log ``text`` as an error, with its technical cause, and print it to the error console."""
         try:
-            is_logged = RuntimeLog.s_Error(text, RuntimeEventCategory.LIFECYCLE)
+            category = RuntimeEventCategory.LIFECYCLE
+            is_logged = (
+                RuntimeLog.s_Error(text, category, cause=cause)
+                if cause
+                else RuntimeLog.s_Error(text, category)
+            )
             ConsoleNotice.c_Print(text, sys.stderr)
             return is_logged
         except Exception:
@@ -66,12 +71,12 @@ class ConsoleNotice:
     def s_Fatal(text: str, exc: BaseException) -> bool:
         """Write ``text``, with the traceback, to disk at once and print it to the error console.
 
-        False when there is no log yet; then the console is the only place.
+        False when there is no log yet; then the console is the only place and gets the cause too.
         """
         try:
             is_logged = RuntimeLog.s_Critical(text, RuntimeEventCategory.LIFECYCLE, exc=exc)
             is_written = is_logged and RuntimeLog.s_Flush().m_is_ok()
-            ConsoleNotice.c_Print(text, sys.stderr)
+            ConsoleNotice.c_Print(text if is_written else f"{text} ({exc})", sys.stderr)
             return is_written
         except Exception:
             return False

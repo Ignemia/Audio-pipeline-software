@@ -16,6 +16,7 @@ from src.app.sound_parts import SoundParts
 from src.app.start_failure_reporter import StartFailureReporter
 from src.app.start_sequence.utils import App_Freeze_Startup_Heap
 from src.config import EnvironmentConstants, RuntimeEnvironmentPolicy
+from src.diagnostics import LoggedFailure, RuntimeEventCategory
 from src.dsp_core import ServiceResult, StatusCode
 
 
@@ -67,7 +68,9 @@ class StartSequence:
                     return step_res
             return ServiceResult.s_Ok(True, LauncherConstants.MSG_STARTED)
         except Exception as exc:
-            return ServiceResult.s_Err(f"{LauncherConstants.MSG_STARTUP_FAILED}: {exc}", data=False)
+            return LoggedFailure.s_Answer(
+                LauncherConstants.MSG_INNER_ERROR, exc, RuntimeEventCategory.LIFECYCLE, data=False
+            )
         finally:
             pass
 
@@ -90,7 +93,9 @@ class StartSequence:
             self.__m_sound.m_recorder.m_restore_interrupted_takes()
             return ServiceResult.s_Ok(True)
         except Exception as exc:
-            return ServiceResult.s_Err(f"{LauncherConstants.MSG_STARTUP_FAILED}: {exc}", data=False)
+            return LoggedFailure.s_Answer(
+                LauncherConstants.MSG_INNER_ERROR, exc, RuntimeEventCategory.LIFECYCLE, data=False
+            )
         finally:
             pass
 
@@ -112,7 +117,9 @@ class StartSequence:
             )
             return self.__m_http_server.m_bind()
         except Exception as exc:
-            return ServiceResult.s_Err(f"{LauncherConstants.MSG_STARTUP_FAILED}: {exc}", data=False)
+            return LoggedFailure.s_Answer(
+                LauncherConstants.MSG_INNER_ERROR, exc, RuntimeEventCategory.LIFECYCLE, data=False
+            )
         finally:
             pass
 
@@ -152,11 +159,12 @@ class StartSequence:
                 self.__m_settings.m_state_store, self.__m_settings.m_hydrator
             ).m_apply()
             if applied.m_is_err():
-                reason = f"{LauncherConstants.MSG_STARTUP_FAILED}: {applied.m_get_message()}"
-                return ServiceResult.s_Err(reason, data=False)
+                return applied.m_as_error(False)
             return ServiceResult.s_Ok(True)
         except Exception as exc:
-            return ServiceResult.s_Err(f"{LauncherConstants.MSG_STARTUP_FAILED}: {exc}", data=False)
+            return LoggedFailure.s_Answer(
+                LauncherConstants.MSG_INNER_ERROR, exc, RuntimeEventCategory.LIFECYCLE, data=False
+            )
         finally:
             pass
 
@@ -178,7 +186,9 @@ class StartSequence:
             report(is_published, LauncherConstants.PART_DENOISE_STATUS)
             return ServiceResult.s_Ok(True)
         except Exception as exc:
-            return ServiceResult.s_Err(f"{LauncherConstants.MSG_STARTUP_FAILED}: {exc}", data=False)
+            return LoggedFailure.s_Answer(
+                LauncherConstants.MSG_INNER_ERROR, exc, RuntimeEventCategory.LIFECYCLE, data=False
+            )
         finally:
             pass
 
@@ -186,7 +196,7 @@ class StartSequence:
         """Let the HTTP server answer; print where the settings and the pages are."""
         try:
             if self.__m_http_server is None:
-                return ServiceResult.s_Err(LauncherConstants.MSG_STARTUP_FAILED, data=False)
+                return ServiceResult.s_Err(LauncherConstants.MSG_INNER_ERROR, data=False)
             storage_loc = self.__m_settings.m_repository.m_get_location_descriptor()
             ConsoleNotice.s_Info(f"{LauncherConstants.MSG_SETTINGS_STORAGE}: {storage_loc}")
             env_label = (
@@ -211,7 +221,9 @@ class StartSequence:
             )
             return ServiceResult.s_Ok(True)
         except Exception as exc:
-            return ServiceResult.s_Err(f"{LauncherConstants.MSG_STARTUP_FAILED}: {exc}", data=False)
+            return LoggedFailure.s_Answer(
+                LauncherConstants.MSG_INNER_ERROR, exc, RuntimeEventCategory.LIFECYCLE, data=False
+            )
         finally:
             pass
 
@@ -226,6 +238,8 @@ class StartSequence:
                 ConsoleNotice.s_Info(stop_res.m_get_message())
             return stop_res
         except Exception as exc:
-            return ServiceResult.s_Err(str(exc), data=False)
+            return LoggedFailure.s_Answer(
+                LauncherConstants.MSG_INNER_ERROR, exc, RuntimeEventCategory.LIFECYCLE, data=False
+            )
         finally:
             pass

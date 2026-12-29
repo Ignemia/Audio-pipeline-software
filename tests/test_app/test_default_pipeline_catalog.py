@@ -35,6 +35,7 @@ class TestDefaultPipelineCatalog:
         mode: RuntimeEnvironmentMode,
         monkeypatch: pytest.MonkeyPatch,
         capsys: pytest.CaptureFixture[str],
+        logged_failures: list[str],
     ) -> None:
         """The chain around it still leads from the microphone to the output."""
         try:
@@ -47,7 +48,8 @@ class TestDefaultPipelineCatalog:
             expected = [nid for nid in whole.m_ordered_ids if nid != NodeIds.COMP]
             assert list(plan.m_ordered_ids) == expected
             told = capsys.readouterr().err
-            assert f"'{NodeIds.COMP}'" in told and "no such device" in told
+            assert "'Compressor'" in told and "no such device" not in told
+            assert any("no such device" in line for line in logged_failures)
         except Exception:
             raise
         finally:
@@ -63,10 +65,10 @@ class TestDefaultPipelineCatalog:
         """An app that could only be silent says so instead of starting."""
         try:
             self.c_Break(monkeypatch, VirtualOutputNode)
-            told = LauncherConstants.MSG_CHAIN_FAILED.format(reason="")
+            told = LauncherConstants.MSG_CHAIN_FAILED
             with pytest.raises(RuntimeError, match=told):
                 DefaultPipelineCatalog.s_BuildGraph(RuntimeEnvironmentPolicy(mode=mode))
-            assert f"'{NodeIds.OUTPUT}'" in capsys.readouterr().err
+            assert "'Virtual Output'" in capsys.readouterr().err
         except Exception:
             raise
         finally:

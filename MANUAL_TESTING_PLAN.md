@@ -79,7 +79,7 @@ This document provides step-by-step manual testing verification procedures cover
    ```
 2. Observe terminal console output:
    ```
-   [Simply Voice] HTTP Server successfully started at http://127.0.0.1:8765 serving ...\frontend\webapp\dist
+   [Simply Voice] The page is ready at http://127.0.0.1:8765 (files from ...\frontend\webapp\dist)
    ```
 3. Open a browser and navigate to:
    ```
@@ -96,7 +96,7 @@ This document provides step-by-step manual testing verification procedures cover
    - The centered settings dialog opens over the blurred graph, with **Basic** / **Advanced** tabs, parameter sliders and presets.
    - Click `OK` or `Cancel` to close cleanly.
 5. In PowerShell, press `Ctrl+C`:
-   - Console logs `[Simply Voice] HTTP Server successfully stopped`.
+   - Console logs `[Simply Voice] The page is closed`.
    - Process exits cleanly with exit code `0`.
 
 ---

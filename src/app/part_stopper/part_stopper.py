@@ -5,6 +5,7 @@ from typing import Any
 
 from src.app.console_notice import ConsoleNotice
 from src.app.launcher_constants import LauncherConstants
+from src.diagnostics import LoggedFailure, RuntimeEventCategory
 from src.dsp_core import ServiceResult
 
 
@@ -28,16 +29,16 @@ class PartStopper:
                 return result.m_is_ok() or self.__m_report(part, result.m_get_message())
             return result or self.__m_report(part, LauncherConstants.MSG_STILL_RUNNING)
         except Exception as exc:
-            return self.__m_report(part, str(exc))
+            return self.__m_report(part, LauncherConstants.MSG_INNER_ERROR, str(exc))
         finally:
             pass
 
-    def __m_report(self, part: str, reason: str) -> bool:
-        """Print, log and keep one problem; always False."""
+    def __m_report(self, part: str, reason: str, cause: str = "") -> bool:
+        """Print, log and keep one problem, its cause only in the log; always False."""
         try:
             problem = LauncherConstants.MSG_PART_NOT_STOPPED.format(part=part, reason=reason)
             self.__m_problems.append(problem)
-            ConsoleNotice.s_Problem(problem)
+            ConsoleNotice.s_Problem(problem, cause)
             return False
         except Exception:
             return False
@@ -51,6 +52,8 @@ class PartStopper:
                 return ServiceResult.s_Err("; ".join(self.__m_problems), data=False)
             return ServiceResult.s_Ok(True, LauncherConstants.MSG_STOPPED)
         except Exception as exc:
-            return ServiceResult.s_Err(f"{LauncherConstants.MSG_STOP_ERR}: {exc}", data=False)
+            return LoggedFailure.s_Answer(
+                LauncherConstants.MSG_STOP_ERR, exc, RuntimeEventCategory.LIFECYCLE, data=False
+            )
         finally:
             pass
