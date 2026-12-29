@@ -24,16 +24,19 @@ from src.dsp_math import BypassCrossfader, DspUnitConverter, SleepState
 from src.dsp_nodes.denoise.denoise_constants import DenoiseConstants
 from src.dsp_nodes.denoise.denoise_engine_factory import DenoiseEngineFactory
 from src.dsp_nodes.denoise.denoise_engine_loader import DenoiseEngineLoader
+from src.dsp_nodes.denoise.denoise_engine_planner import DenoiseEnginePlanner
 from src.dsp_nodes.denoise.denoise_inference_worker import DenoiseInferenceWorker
 from src.dsp_nodes.denoise.denoise_param_keys import DenoiseParamKeys
 from src.dsp_nodes.denoise.denoise_parameter_config import DenoiseParameterConfig
 from src.dsp_nodes.denoise.denoise_preview_copies import DenoisePreviewCopies
 from src.dsp_nodes.denoise.denoise_priority_controller import DenoisePriorityController
 from src.dsp_nodes.denoise.denoise_rest_controller import DenoiseRestController
+from src.dsp_nodes.denoise.denoise_speed_check import DenoiseSpeedCheck
 from src.dsp_nodes.denoise.denoise_status_reporter import DenoiseStatusReporter
 from src.dsp_nodes.denoise.denoise_stream_aligner import DenoiseStreamAligner
 from src.dsp_nodes.denoise.enums import DenoiseEngineId, DenoiseFailPolicy, DenoiseHealth
 from src.dsp_nodes.denoise.i_denoise_engine_factory import IDenoiseEngineFactory
+from src.dsp_nodes.denoise.i_denoise_engine_planner import IDenoiseEnginePlanner
 
 
 class DenoiseNode(
@@ -58,18 +61,26 @@ class DenoiseNode(
         implementation_status: NodeImplementationStatus = NodeImplementationStatus.IMPLEMENTED,
         engine_factory: IDenoiseEngineFactory | None = None,
         gpu_priority: GpuSchedulingPriority | None = None,
+        engine_planner: IDenoiseEnginePlanner | None = None,
+        speed_check: DenoiseSpeedCheck | None = None,
     ) -> None:
-        """engine_factory and gpu_priority replace the real ones in tests."""
+        """engine_factory, gpu_priority, engine_planner and speed_check are replaced in tests."""
         try:
             super().__init__(node_id, name, sample_rate, implementation_status)
             self.m_install_bypass_transition(BypassCrossfader(sample_rate))
             self.__m_config: DenoiseParameterConfig = DenoiseParameterConfig()
             self.m_parameters.update(self.__m_config.m_get_defaults())
-            self.__m_factory: IDenoiseEngineFactory = engine_factory or DenoiseEngineFactory()
+            planner = engine_planner or DenoiseEnginePlanner()
+            factory = engine_factory or DenoiseEngineFactory()
+            self.__m_parts: tuple[IDenoiseEngineFactory, IDenoiseEnginePlanner] = (
+                factory,
+                planner,
+            )
+            self.__m_speed_check: DenoiseSpeedCheck | None = speed_check
             self.__m_priority: GpuSchedulingPriority = gpu_priority or GpuSchedulingPriority()
             self.__m_worker: DenoiseInferenceWorker = DenoiseInferenceWorker()
             self.__m_loader: DenoiseEngineLoader = DenoiseEngineLoader(
-                self.__m_factory, self.__m_worker
+                factory, planner, self.__m_worker, speed_check
             )
             self.__m_boost: DenoisePriorityController = DenoisePriorityController(
                 self.__m_worker, self.__m_priority, self.__m_loader.m_get_choice
@@ -298,13 +309,16 @@ class DenoiseNode(
     def __m_build_preview(self) -> AudioNode:
         """Build one preview copy with its own engine and state."""
         try:
+            factory, planner = self.__m_parts
             clone = DenoiseNode(
                 self.m_node_id,
                 self.m_name,
                 self.m_sample_rate,
                 self.m_implementation_status,
-                self.__m_factory,
+                factory,
                 self.__m_priority,
+                planner,
+                self.__m_speed_check,
             )
             clone.m_configure_as_shadow(self.m_get_engine_id())
             clone.m_sync_from(self)

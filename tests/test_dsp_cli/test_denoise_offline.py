@@ -4,6 +4,7 @@ import numpy as np
 
 from src.dsp_cli import AudioClip, OfflineBlockRenderer
 from src.dsp_nodes.denoise import DenoiseNode
+from tests.support.denoise_harness import DenoiseHarness
 from tests.support.fake_denoise_engine import FakeDenoiseEngine
 from tests.support.fake_denoise_engine_factory import FakeDenoiseEngineFactory
 
@@ -16,7 +17,7 @@ class TestDenoiseOffline:
         try:
             factory = FakeDenoiseEngineFactory(FakeDenoiseEngine(gain=0.25))
             clip = AudioClip(48000, [np.full(48000, 0.4, np.float32)])
-            node = DenoiseNode(engine_factory=factory)
+            node = DenoiseNode(**DenoiseHarness.s_Parts(factory))
             result = OfflineBlockRenderer.s_Render(lambda: node, clip, None, 480)
             assert result.m_is_ok(), result.m_get_message()
             data = result.m_get_data()

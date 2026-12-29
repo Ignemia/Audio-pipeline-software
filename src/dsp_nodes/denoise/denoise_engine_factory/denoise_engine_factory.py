@@ -1,20 +1,14 @@
-"""Builds the engines, in the order that the planner works out."""
-
-from collections.abc import Callable
+"""Builds the engine of a choice."""
 
 from src.dsp_core import ServiceResult, StatusCode
 from src.dsp_inference import (
     InferenceDevice,
-    InferenceDeviceCatalog,
     InworldChildProcess,
-    InworldRuntimeState,
-    ModelAssetLocator,
 )
 from src.dsp_nodes.denoise.denoise_constants import DenoiseConstants
 from src.dsp_nodes.denoise.denoise_engine import DenoiseEngine
 from src.dsp_nodes.denoise.denoise_engine_choice import DenoiseEngineChoice
 from src.dsp_nodes.denoise.denoise_engine_planner import DenoiseEnginePlanner
-from src.dsp_nodes.denoise.denoise_speed_check import DenoiseSpeedCheck
 from src.dsp_nodes.denoise.dpdf_net_engine import DpdfNetEngine
 from src.dsp_nodes.denoise.enums import DenoiseEngineId
 from src.dsp_nodes.denoise.fast_enhancer_engine import FastEnhancerEngine
@@ -26,28 +20,12 @@ from src.dsp_nodes.denoise.mlx_inworld_engine import MlxInworldEngine
 class DenoiseEngineFactory(IDenoiseEngineFactory):
     """Never downloads anything: a missing model is an error with a reason."""
 
-    def __init__(
-        self,
-        devices: InferenceDeviceCatalog | None = None,
-        locator: ModelAssetLocator | None = None,
-        inworld_state: Callable[[], InworldRuntimeState] | None = None,
-    ) -> None:
-        """Tests pass scripted parts; None uses the real PC."""
+    def __init__(self, planner: DenoiseEnginePlanner | None = None) -> None:
+        """planner says where a model's verified file is; None looks on the real PC."""
         try:
-            self.__m_planner: DenoiseEnginePlanner = DenoiseEnginePlanner(
-                devices, locator, inworld_state
-            )
+            self.__m_planner: DenoiseEnginePlanner = planner or DenoiseEnginePlanner()
         except Exception as exc:
             raise RuntimeError("Failed to initialize DenoiseEngineFactory") from exc
-        finally:
-            pass
-
-    def m_plan(self, model: str, device: str) -> ServiceResult[tuple[DenoiseEngineChoice, ...]]:
-        """Return what to try at startup, best first (see DenoiseEnginePlanner)."""
-        try:
-            return self.__m_planner.m_plan(model, device)
-        except Exception as exc:
-            return ServiceResult.s_Err(str(exc), StatusCode.ERROR)
         finally:
             pass
 
@@ -76,14 +54,5 @@ class DenoiseEngineFactory(IDenoiseEngineFactory):
             )
         except Exception as exc:
             return ServiceResult.s_Err(str(exc), StatusCode.ERROR)
-        finally:
-            pass
-
-    def m_create_speed_check(self) -> DenoiseSpeedCheck:
-        """Return the startup timer."""
-        try:
-            return DenoiseSpeedCheck()
-        except Exception as exc:
-            raise RuntimeError("Failed to create the speed check") from exc
         finally:
             pass

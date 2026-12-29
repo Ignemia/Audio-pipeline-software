@@ -11,6 +11,7 @@ from src.dsp_nodes.denoise import (
     DenoiseNode,
     DenoiseParamKeys,
     DenoisePriorityController,
+    DenoiseSpeedCheck,
 )
 from tests.support.denoise_harness import DenoiseHarness
 from tests.support.fake_denoise_engine import FakeDenoiseEngine
@@ -55,7 +56,9 @@ class TestDenoiseFixedModel:
         try:
             worker = DenoiseInferenceWorker()
             factory = FakeDenoiseEngineFactory(FakeDenoiseEngine())
-            loader = DenoiseEngineLoader(factory, worker)
+            loader = DenoiseEngineLoader(
+                factory, factory, worker, DenoiseSpeedCheck(is_paced=False)
+            )
             seen: list[DenoiseHealth] = []
 
             def on_loaded() -> bool:
@@ -74,8 +77,9 @@ class TestDenoiseFixedModel:
         """The model does not count as loaded, and the reason is kept for the panel."""
         try:
             engine = FakeDenoiseEngine()
+            factory = FakeDenoiseEngineFactory(engine)
             loader = DenoiseEngineLoader(
-                FakeDenoiseEngineFactory(engine), DenoiseInferenceWorker()
+                factory, factory, DenoiseInferenceWorker(), DenoiseSpeedCheck(is_paced=False)
             )
             result = loader.m_load("auto", "auto", 48000, lambda: False)
             assert result.m_is_err() and loader.m_get_choice() is None
@@ -93,7 +97,8 @@ class TestDenoiseFixedModel:
         """The node is not ready without its thread, and says so."""
         refused = ServiceResult.s_Err("no thread", StatusCode.ERROR, False)
         monkeypatch.setattr(DenoiseInferenceWorker, "m_start", lambda _: refused)
-        node = DenoiseNode(engine_factory=FakeDenoiseEngineFactory(FakeDenoiseEngine()))
+        parts = DenoiseHarness.s_Parts(FakeDenoiseEngineFactory(FakeDenoiseEngine()))
+        node = DenoiseNode(**parts)
         try:
             assert node.m_start_async_worker().m_is_ok()  # nothing to run yet
             loaded = node.m_load_engine()

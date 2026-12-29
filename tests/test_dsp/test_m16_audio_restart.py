@@ -28,7 +28,7 @@ class TestAudioRestart:
         """Return a node that has not loaded anything yet; its engine quarters the voice."""
         try:
             factory = FakeDenoiseEngineFactory(FakeDenoiseEngine(gain=GAIN))
-            node = DenoiseNode(engine_factory=factory)
+            node = DenoiseNode(**DenoiseHarness.s_Parts(factory))
             assert node.m_apply_parameter_batch(
                 {DenoiseParamKeys.LIMIT: DenoiseHarness.WET_ONLY_DB}
             ).m_is_ok()
@@ -139,7 +139,8 @@ class TestAudioRestart:
                 finally:
                     pass
 
-        node = RacingNode(engine_factory=FakeDenoiseEngineFactory(FakeDenoiseEngine()))
+        parts = DenoiseHarness.s_Parts(FakeDenoiseEngineFactory(FakeDenoiseEngine()))
+        node = RacingNode(**parts)
         try:
             assert node.m_load_engine().m_is_ok()
             racers[0].join(TIMEOUT_S)

@@ -78,6 +78,7 @@ class LayoutRules:
                 "DpdfNetEngine",
                 "FastEnhancerEngine",
                 "IDenoiseEngineFactory",
+                "IDenoiseEnginePlanner",
                 "InworldEngine",
                 "MlxInworldEngine",
                 "PairedHopEngine",

@@ -8,16 +8,23 @@ from src.dsp_nodes.denoise.denoise_constants import DenoiseConstants
 from src.dsp_nodes.denoise.denoise_engine import DenoiseEngine
 from src.dsp_nodes.denoise.denoise_engine_choice import DenoiseEngineChoice
 from src.dsp_nodes.denoise.denoise_output_check import DenoiseOutputCheck
+from src.dsp_nodes.denoise.denoise_speed_check import DenoiseSpeedCheck
 from src.dsp_nodes.denoise.i_denoise_engine_factory import IDenoiseEngineFactory
 
 
 class DenoiseEngineQualifier:
     """Starts an engine, times it, and compares its sound on kinds of chips that are new."""
 
-    def __init__(self, factory: IDenoiseEngineFactory) -> None:
-        """factory builds the engine under test and the reference on the processor."""
+    def __init__(
+        self, factory: IDenoiseEngineFactory, speed_check: DenoiseSpeedCheck | None = None
+    ) -> None:
+        """factory builds the engine under test and the reference on the processor.
+
+        speed_check replaces the paced startup timer in tests.
+        """
         try:
             self.__m_factory: IDenoiseEngineFactory = factory
+            self.__m_speed_check: DenoiseSpeedCheck = speed_check or DenoiseSpeedCheck()
         except Exception as exc:
             raise RuntimeError("Failed to initialize DenoiseEngineQualifier") from exc
         finally:
@@ -55,7 +62,7 @@ class DenoiseEngineQualifier:
     def __m_check_speed(self, engine: DenoiseEngine) -> str:
         """Return why the engine is too slow for this computer, or an empty string."""
         try:
-            check = self.__m_factory.m_create_speed_check()
+            check = self.__m_speed_check
             p95_ms = check.m_measure(engine)
             if check.s_IsFastEnough(p95_ms):
                 return ""

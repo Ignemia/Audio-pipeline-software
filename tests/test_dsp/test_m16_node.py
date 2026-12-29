@@ -72,7 +72,8 @@ class TestDenoiseNode:
     def test_bypassed_status_says_off(self) -> None:
         """A bypassed node must not promise that noise removal is about to start."""
         try:
-            node = DenoiseNode(engine_factory=FakeDenoiseEngineFactory(FakeDenoiseEngine()))
+            parts = DenoiseHarness.s_Parts(FakeDenoiseEngineFactory(FakeDenoiseEngine()))
+            node = DenoiseNode(**parts)
             assert node.m_publish_denoise_status().m_message == DenoiseConstants.MSG_WAITING
             assert node.m_set_enabled(False)
             assert node.m_publish_denoise_status().m_message == DenoiseConstants.MSG_OFF
@@ -234,7 +235,8 @@ class TestDenoiseNode:
             engine = FakeDenoiseEngine()
             engine.m_can_start = False
             node = DenoiseNode(
-                sample_rate=DenoiseHarness.RATE, engine_factory=FakeDenoiseEngineFactory(engine)
+                sample_rate=DenoiseHarness.RATE,
+                **DenoiseHarness.s_Parts(FakeDenoiseEngineFactory(engine)),
             )
             loaded = node.m_load_engine()
             assert loaded.m_is_err()

@@ -20,6 +20,7 @@ from src.dsp_nodes.denoise import (
     DenoiseEngineLoader,
     DenoiseInferenceWorker,
     DenoisePriorityController,
+    DenoiseSpeedCheck,
     MlxInworldEngine,
 )
 from src.win32 import ProcessHandle
@@ -198,7 +199,9 @@ class TestStallsAndRestarts:
             factory = FakeDenoiseEngineFactory(engine, place=FakeDenoiseEngineFactory.GAME_CARD)
             worker = DenoiseInferenceWorker()
             api = FakeGpuPriorityApi()
-            loader = DenoiseEngineLoader(factory, worker)
+            loader = DenoiseEngineLoader(
+                factory, factory, worker, DenoiseSpeedCheck(is_paced=False)
+            )
             boost = DenoisePriorityController(
                 worker, GpuSchedulingPriority(api.m_set, api.m_get), loader.m_get_choice
             )

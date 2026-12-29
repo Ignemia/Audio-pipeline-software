@@ -127,7 +127,7 @@ class TestDenoiseStatusApi:
     def test_a_model_downloaded_later_is_loaded_after_a_status_request(self) -> None:
         """The report of the node in the graph comes back, and its request lets it try again."""
         factory = FakeDenoiseEngineFactory(None)
-        node = DenoiseNode(engine_factory=factory)
+        node = DenoiseNode(**DenoiseHarness.s_Parts(factory))
         try:
             graph = AudioGraphService()
             graph.m_register_node(node)

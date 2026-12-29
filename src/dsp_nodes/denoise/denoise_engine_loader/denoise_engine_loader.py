@@ -10,19 +10,29 @@ from src.dsp_nodes.denoise.denoise_constants import DenoiseConstants
 from src.dsp_nodes.denoise.denoise_engine_choice import DenoiseEngineChoice
 from src.dsp_nodes.denoise.denoise_engine_qualifier import DenoiseEngineQualifier
 from src.dsp_nodes.denoise.denoise_inference_worker import DenoiseInferenceWorker
+from src.dsp_nodes.denoise.denoise_speed_check import DenoiseSpeedCheck
 from src.dsp_nodes.denoise.enums import DenoiseEngineId, DenoiseHealth
 from src.dsp_nodes.denoise.i_denoise_engine_factory import IDenoiseEngineFactory
+from src.dsp_nodes.denoise.i_denoise_engine_planner import IDenoiseEnginePlanner
 
 
 class DenoiseEngineLoader:
     """Remembers what was asked for and what runs, so a later change can ask for a restart."""
 
-    def __init__(self, factory: IDenoiseEngineFactory, worker: DenoiseInferenceWorker) -> None:
-        """Nothing is loaded yet."""
+    def __init__(
+        self,
+        factory: IDenoiseEngineFactory,
+        planner: IDenoiseEnginePlanner,
+        worker: DenoiseInferenceWorker,
+        speed_check: DenoiseSpeedCheck | None = None,
+    ) -> None:
+        """Nothing is loaded yet. speed_check replaces the paced startup timer in tests."""
         try:
-            self.__m_factory: IDenoiseEngineFactory = factory
+            self.__m_planner: IDenoiseEnginePlanner = planner
             self.__m_worker: DenoiseInferenceWorker = worker
-            self.__m_qualifier: DenoiseEngineQualifier = DenoiseEngineQualifier(factory)
+            self.__m_qualifier: DenoiseEngineQualifier = DenoiseEngineQualifier(
+                factory, speed_check
+            )
             self.__m_lock: threading.Lock = threading.Lock()
             self.__m_choice: DenoiseEngineChoice | None = None
             self.__m_preview_model: str = ""
@@ -118,7 +128,7 @@ class DenoiseEngineLoader:
             is_preview = bool(self.__m_preview_model)
             if is_preview:
                 model, device = self.__m_preview_model, InferenceDeviceKey.CPU.value
-            planned = self.__m_factory.m_plan(model, device)
+            planned = self.__m_planner.m_plan(model, device)
             choices = planned.m_get_data() or ()
             self.__m_no_model = planned.m_is_err() or not choices
             if self.__m_no_model:
@@ -236,7 +246,7 @@ class DenoiseEngineLoader:
         try:
             if not self.__m_no_model or self.__m_loading:
                 return False
-            return self.__m_factory.m_plan(model, device).m_is_ok() and self.m_forget_failure()
+            return self.__m_planner.m_plan(model, device).m_is_ok() and self.m_forget_failure()
         except Exception:
             return False
         finally:
@@ -298,7 +308,7 @@ class DenoiseEngineLoader:
         try:
             if self.__m_choice is None or (model, device) == self.__m_request:
                 return False
-            choices = self.__m_factory.m_plan(model, device).m_get_data() or ()
+            choices = self.__m_planner.m_plan(model, device).m_get_data() or ()
             return bool(choices) and not choices[0].m_is_same(self.__m_choice)
         except Exception:
             return False

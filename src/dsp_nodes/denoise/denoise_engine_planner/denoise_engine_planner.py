@@ -18,9 +18,10 @@ from src.dsp_nodes.denoise.denoise_engine_choice import DenoiseEngineChoice
 from src.dsp_nodes.denoise.denoise_hardware_advisor import DenoiseHardwareAdvisor
 from src.dsp_nodes.denoise.denoise_model_matrix import DenoiseModelMatrix
 from src.dsp_nodes.denoise.enums import DenoiseEngineId
+from src.dsp_nodes.denoise.i_denoise_engine_planner import IDenoiseEnginePlanner
 
 
-class DenoiseEnginePlanner:
+class DenoiseEnginePlanner(IDenoiseEnginePlanner):
     """Device placement, fallback order and the words that explain a substitution."""
 
     def __init__(

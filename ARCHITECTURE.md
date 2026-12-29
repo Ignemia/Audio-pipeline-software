@@ -644,7 +644,8 @@ simply-voice/
     │   │                          denoise_rest_controller,
     │   │                          denoise_speed_check, denoise_status_reporter, denoise_stream_aligner,
     │   │                          denoise_telemetry_keys, dpdf_net_engine, fast_enhancer_engine,
-    │   │                          i_denoise_engine_factory, inworld_engine, mlx_inworld_engine, paired_hop_engine
+    │   │                          i_denoise_engine_factory, i_denoise_engine_planner, inworld_engine, mlx_inworld_engine,
+    │   │                          paired_hop_engine
     │   ├── eq/             # eq_band_layout, eq_constants, eq_design, eq_design_slot, eq_design_worker, eq_designer,
     │   │                          eq_filter_bank, eq_node, eq_param_keys, eq_parameter_config, eq_parameter_rules, eq_preset_catalog,
     │   │                          eq_removal_designer, eq_response_reporter, eq_settings, eq_telemetry_keys,

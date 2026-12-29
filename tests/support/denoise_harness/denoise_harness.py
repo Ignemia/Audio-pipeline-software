@@ -4,16 +4,30 @@ from typing import Any
 
 import numpy as np
 
-from src.dsp_nodes.denoise import DenoiseNode, DenoiseParamKeys
+from src.dsp_nodes.denoise import DenoiseNode, DenoiseParamKeys, DenoiseSpeedCheck
 from tests.support.fake_denoise_engine_factory import FakeDenoiseEngineFactory
 
 
 class DenoiseHarness:
-    """DenoiseNode(sample_rate, engine_factory); synchronous until m_start_async_worker()."""
+    """DenoiseNode over a scripted factory; synchronous until m_start_async_worker()."""
 
     RATE: int = 48000
     HOP: int = 480
     WET_ONLY_DB: float = 60.0
+
+    @staticmethod
+    def s_Parts(factory: FakeDenoiseEngineFactory) -> dict[str, Any]:
+        """Return the node arguments that replace the planner, the factory and the paced timer."""
+        try:
+            return {
+                "engine_factory": factory,
+                "engine_planner": factory,
+                "speed_check": DenoiseSpeedCheck(is_paced=False),
+            }
+        except Exception:
+            raise
+        finally:
+            pass
 
     @staticmethod
     def s_Make(
@@ -23,7 +37,7 @@ class DenoiseHarness:
     ) -> Any:
         """Build a node, apply params, and load its engine when the factory has one."""
         try:
-            node = DenoiseNode(sample_rate=rate, engine_factory=factory)
+            node = DenoiseNode(sample_rate=rate, **DenoiseHarness.s_Parts(factory))
             applied = node.m_apply_parameter_batch(
                 {DenoiseParamKeys.LIMIT: DenoiseHarness.WET_ONLY_DB, **(params or {})}
             )
