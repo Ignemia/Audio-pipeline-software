@@ -145,8 +145,12 @@ class DenoiseNode(
     def m_clear_parameters(self) -> bool:
         """Restore every default."""
         try:
+            choice_keys = (DenoiseParamKeys.MODEL, DenoiseParamKeys.DEVICE)
+            before = [self.m_parameters.get(key) for key in choice_keys]
             super().m_clear_parameters()
             self.m_parameters.update(self.__m_config.m_get_defaults())
+            if before != [self.m_parameters.get(key) for key in choice_keys]:
+                self.__m_loader.m_forget_failure()
             self.__m_stream.m_request_geometry()
             self.__m_boost.m_apply_parameters(self.m_parameters, self.__m_switch.m_is_preview())
             return self.__m_stream.m_apply_mix(self.m_parameters)

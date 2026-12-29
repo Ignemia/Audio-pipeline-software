@@ -94,6 +94,24 @@ class TestDenoiseFixedModel:
         finally:
             pass
 
+    def test_a_reset_to_automatic_allows_another_load(self) -> None:
+        """The chosen model failed; back at the defaults, the app tries again without a restart."""
+        try:
+            engine = FakeDenoiseEngine()
+            engine.m_can_start = False
+            parts = DenoiseHarness.s_Parts(FakeDenoiseEngineFactory(engine))
+            node = DenoiseNode(**parts)
+            assert node.m_set_parameter(DenoiseParamKeys.MODEL, "dpdfnet2").m_is_ok()
+            assert node.m_load_engine().m_is_err()
+            assert node.m_get_denoise_status().m_health == DenoiseHealth.FAULT.value
+            assert node.m_clear_parameters()
+            assert node.m_set_parameter(DenoiseParamKeys.MODEL, "auto").m_is_ok()
+            assert node.m_get_denoise_status().m_health == DenoiseHealth.OFF.value
+        except Exception:
+            raise
+        finally:
+            pass
+
     def test_a_worker_that_does_not_start_fails_the_load(
         self, monkeypatch: pytest.MonkeyPatch
     ) -> None:
