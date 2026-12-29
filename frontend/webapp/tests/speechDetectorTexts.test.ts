@@ -36,6 +36,6 @@ test('the other states of the file', () => {
 // node --test cannot load a component, so its texts are checked in the sources.
 test('the cards name detectors, not ids, and only actions the app has', () => {
   const read = (name: string): string => readFileSync(new URL(`../src/components/panels/${name}.vue`, import.meta.url), 'utf8');
-  assert.match(read('SpeechGateLiveCard'), /detector = computed\(\(\) => runningDetectorName\(liveTelemetry\.value\)\)/);
-  for (const name of ['SpeechGateLiveCard', 'SpeechGateModelCard']) assert.doesNotMatch(read(name), /restart(ing)? audio|Hash mismatch|heuristic detector is in use/);
+  assert.match(read('RaSpeechGateLiveCard'), /detector = computed\(\(\) => runningDetectorName\(liveTelemetry\.value\)\)/);
+  for (const name of ['RaSpeechGateLiveCard', 'RaSpeechGateModelCard']) assert.doesNotMatch(read(name), /restart(ing)? audio|Hash mismatch|heuristic detector is in use/);
 });

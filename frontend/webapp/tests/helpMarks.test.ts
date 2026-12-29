@@ -7,7 +7,7 @@ import { PARAM_CLARIFICATIONS } from '../src/constants/clarifications.ts';
 const PANELS = new URL('../src/components/panels/', import.meta.url);
 const sources = readdirSync(PANELS)
   // The dialogs and their output picker; the status and model cards show no setting of their own.
-  .filter((name) => /^(Panel\w+|OutputDestinationPicker)\.vue$/.test(name))
+  .filter((name) => /^(RaPanel\w+|RaOutputDestinationPicker)\.vue$/.test(name))
   .map((name) => ({ name, text: readFileSync(new URL(name, PANELS), 'utf8') }));
 
 test('no setting name stands without a help mark', () => {

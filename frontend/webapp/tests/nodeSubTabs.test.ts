@@ -6,14 +6,14 @@ import { SPLIT_TABS, LIVE_TAB, MAIN_TAB, NODE_SUB_TABS } from '../src/constants/
 import type { ConfigMode, NodeId } from '../src/types/pipeline.ts';
 
 const PANELS: Partial<Record<NodeId, string>> = {
-  input: 'PanelInput', output: 'PanelOutput', gate: 'PanelGate', aec: 'PanelAec', speech_gate: 'PanelSpeechGate', denoise: 'PanelDenoise',
-  comp: 'PanelComp', limiter: 'PanelLimiter', anc_input: 'PanelAncInput', anc_filter: 'PanelAncFilter',
+  input: 'RaPanelInput', output: 'RaPanelOutput', gate: 'RaPanelGate', aec: 'RaPanelAec', speech_gate: 'RaPanelSpeechGate', denoise: 'RaPanelDenoise',
+  comp: 'RaPanelComp', limiter: 'RaPanelLimiter', anc_input: 'RaPanelAncInput', anc_filter: 'RaPanelAncFilter',
 };
 
-/** The slots of every SubTabs in a panel, one list each; deeper ones belong to a card. */
+/** The slots of every RaSubTabs in a panel, one list each; deeper ones belong to a card. */
 function slotsOf(panel: string): string[][] {
   const text = readFileSync(new URL(`../src/components/panels/${panel}.vue`, import.meta.url), 'utf8');
-  return [...text.matchAll(/<SubTabs[\s\S]*?<\/SubTabs>/g)].map(([part]) => [...part.matchAll(/^ {6}<template #(\w+)>/gm)].map((m) => m[1]));
+  return [...text.matchAll(/<RaSubTabs[\s\S]*?<\/RaSubTabs>/g)].map(([part]) => [...part.matchAll(/^ {6}<template #(\w+)>/gm)].map((m) => m[1]));
 }
 
 for (const [node, modes] of Object.entries(NODE_SUB_TABS) as [NodeId, Partial<Record<ConfigMode, readonly { id: string }[]>>][]) {

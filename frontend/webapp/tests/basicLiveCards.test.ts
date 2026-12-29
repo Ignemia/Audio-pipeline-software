@@ -11,8 +11,8 @@ const { openNodePopup } = await import('../src/workstation/wsPopup.ts');
 const { popup } = await import('../src/workstation/wsState.ts');
 const load = async (name: string): Promise<object> => (await import(`../src/components/panels/${name}.vue`)).default;
 const PANELS = {
-  input: await load('PanelInput'), output: await load('PanelOutput'), aec: await load('PanelAec'), gate: await load('PanelGate'),
-  speech_gate: await load('PanelSpeechGate'), limiter: await load('PanelLimiter'),
+  input: await load('RaPanelInput'), output: await load('RaPanelOutput'), aec: await load('RaPanelAec'), gate: await load('RaPanelGate'),
+  speech_gate: await load('RaPanelSpeechGate'), limiter: await load('RaPanelLimiter'),
 };
 type Id = keyof typeof PANELS;
 

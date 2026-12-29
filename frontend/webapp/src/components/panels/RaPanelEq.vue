@@ -9,8 +9,8 @@ import { bandFrequencies, bandLists, clampBandFrequency, formatHz, spokenHz, typ
 import { settingsOf } from '../../workstation/nodeSettings';
 import { onPopupBodyMutated } from '../../workstation/wsPopup';
 import { redrawPopup } from '../../workstation/wsState';
-import EqCanvas from './EqCanvas.vue';
-import HelpBtn from './HelpBtn.vue';
+import RaEqCanvas from './RaEqCanvas.vue';
+import RaHelpBtn from './RaHelpBtn.vue';
 import { signedText } from '../../workstation/minusSign';
 
 const props = defineProps<{ type: NodeId; nodeState: NodeBaseState; adv: boolean }>();
@@ -134,7 +134,7 @@ function toggleV(): void {
       <div class="ra-eq-title-info">
         <span class="ra-eq-main-title">
           <span>Graphic EQ</span>
-          <HelpBtn help-key="eq_faders" />
+          <RaHelpBtn help-key="eq_faders" />
         </span>
         <div class="ra-eq-band-count-group">
           <label class="ra-eq-band-label" for="ra-eq-band-count">Bands:</label>
@@ -185,7 +185,7 @@ function toggleV(): void {
       </div>
     </div>
 
-    <EqCanvas :node-state="nodeState" :adv="adv" />
+    <RaEqCanvas :node-state="nodeState" :adv="adv" />
 
     <label class="ra-eq-band-label">
       Output gain

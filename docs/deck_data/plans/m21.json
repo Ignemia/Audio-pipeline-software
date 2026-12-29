@@ -516,11 +516,11 @@
       "methods": []
     },
     {
-      "name": "OutputDestinationPicker",
+      "name": "RaOutputDestinationPicker",
       "stereotype": "class",
       "change": "new",
       "layer": "webapp",
-      "module": "frontend/webapp/src/components/panels/OutputDestinationPicker.vue",
+      "module": "frontend/webapp/src/components/panels/RaOutputDestinationPicker.vue",
       "doc": "Stream Into Virtual Input: None, virtual inputs (auto/user), live status, Add, Reconnect.",
       "attributes": [],
       "methods": []
@@ -726,7 +726,7 @@
       "label": "monitor target"
     },
     {
-      "src": "OutputDestinationPicker",
+      "src": "RaOutputDestinationPicker",
       "dst": "wsOutputRouting",
       "kind": "uses",
       "label": ""
@@ -755,7 +755,7 @@
       "id": "pick",
       "title": "Pick destination",
       "participants": [
-        "OutputDestinationPicker",
+        "RaOutputDestinationPicker",
         "wsOutputRouting",
         "OutputRoutingController",
         "GlobalSettingsModel",
@@ -763,7 +763,7 @@
       ],
       "messages": [
         {
-          "from": "OutputDestinationPicker",
+          "from": "RaOutputDestinationPicker",
           "to": "wsOutputRouting",
           "text": "setMasterDestination(name)",
           "note": ""
@@ -988,7 +988,7 @@
       "layer": "webapp",
       "files": [
         "frontend/webapp/src/workstation/wsOutputRouting.ts",
-        "frontend/webapp/src/components/panels/OutputDestinationPicker.vue",
+        "frontend/webapp/src/components/panels/RaOutputDestinationPicker.vue",
         "frontend/webapp/src/components/AddVirtualInputDialog.vue",
         "frontend/webapp/src/components/SettingsDevices.vue",
         "frontend/webapp/src/workstation/wsTransport.ts"

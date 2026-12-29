@@ -11,8 +11,8 @@ import {
 } from '../../workstation/speechGateModelStore';
 import { missingModelText, modelStateText, runningDetectorName } from '../../workstation/speechDetectorTexts';
 import { liveTelemetry } from '../../workstation/telemetryAge';
-import ModelDownloadButton from './ModelDownloadButton.vue';
-import SpeechGateHookCard from './SpeechGateHookCard.vue';
+import RaModelDownloadButton from './RaModelDownloadButton.vue';
+import RaSpeechGateHookCard from './RaSpeechGateHookCard.vue';
 
 // Detector model: shows whether the Silero model is installed and offers the explicit download
 // (never automatic, plan 13-001d D1).
@@ -47,7 +47,7 @@ usePolling(refreshModel, MODEL_POLL_MS);
       <span>{{ missingText }}</span>
     </div>
     <div v-if="speechGateModel.known && (!ready || status.state === 'failed')" class="ra-seg-options ra-sgate-model__block">
-      <ModelDownloadButton id="btn-sgate-model-download" :state="status.state" label="Download Silero Model" retry-label="Retry Download" @start="startModelDownload" @cancel="cancelModelDownload" />
+      <RaModelDownloadButton id="btn-sgate-model-download" :state="status.state" label="Download Silero Model" retry-label="Retry Download" @start="startModelDownload" @cancel="cancelModelDownload" />
     </div>
     <div v-if="status.state === 'failed' && status.error" id="sgate-model-error" class="ra-aec-loop-warning ra-sgate-model__block">
       <span>Download failed: {{ status.error }}</span>
@@ -61,6 +61,6 @@ usePolling(refreshModel, MODEL_POLL_MS);
     <div v-else-if="status.state === 'done' && ready" class="ra-sgate-model__done">
       Model downloaded and loaded; no restart needed.
     </div>
-    <SpeechGateHookCard v-if="adv" />
+    <RaSpeechGateHookCard v-if="adv" />
   </div>
 </template>

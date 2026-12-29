@@ -66,7 +66,7 @@ Showing what you hear instead needs a tap in the listening path, and does not sh
 | `SpectrumBootstrapper` | `app` | Wires it all |
 
 Webapp: `spectrumStream.ts` (connection, outside the components, because the panel is rebuilt on every preset change),
-`spectrumLayer.ts` (mapping and drawing), `spectrumPrefs.ts` (remembered choices), `eqPlotNotice.ts` (why the picture is missing), a second canvas in `EqCanvas.vue`,
+`spectrumLayer.ts` (mapping and drawing), `spectrumPrefs.ts` (remembered choices), `eqPlotNotice.ts` (why the picture is missing), a second canvas in `RaEqCanvas.vue`,
 the buttons in `NodeModal.vue`.
 
 ## Rules that keep it correct

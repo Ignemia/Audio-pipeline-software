@@ -5,13 +5,13 @@ import { GateUiConstants } from '../../constants/gateUiConstants';
 import type { NodeBaseState, NodeId } from '../../types/pipeline';
 import { GATE_THRESH_MARKS } from '../../workstation/sliderScales';
 import { applyPopupToggle } from '../../workstation/wsPopup';
-import AecSoloGuardBanner from './AecSoloGuardBanner.vue';
-import GateLiveCard from './GateLiveCard.vue';
-import ParamChoice from './ParamChoice.vue';
-import ParamSlider from './ParamSlider.vue';
+import RaAecSoloGuardBanner from './RaAecSoloGuardBanner.vue';
+import RaGateLiveCard from './RaGateLiveCard.vue';
+import RaParamChoice from './RaParamChoice.vue';
+import RaParamSlider from './RaParamSlider.vue';
 import { nodeSlider } from './sliderSpec';
-import SliderScale from './SliderScale.vue';
-import SubTabs from './SubTabs.vue';
+import RaSliderScale from './RaSliderScale.vue';
+import RaSubTabs from './RaSubTabs.vue';
 import { settingsOf } from '../../workstation/nodeSettings';
 
 const props = defineProps<{ type: NodeId; nodeState: NodeBaseState; adv: boolean }>();
@@ -45,76 +45,76 @@ function onBasicThresh(thresh: number): void {
 
 <template>
   <div class="ra-param-grid">
-    <AecSoloGuardBanner />
-    <SubTabs v-if="!adv" :type="type" :adv="adv">
-      <template #live><GateLiveCard :node-state="nodeState" :adv="adv" /></template>
+    <RaAecSoloGuardBanner />
+    <RaSubTabs v-if="!adv" :type="type" :adv="adv">
+      <template #live><RaGateLiveCard :node-state="nodeState" :adv="adv" /></template>
       <template #main>
-        <ParamSlider class="ra-param-card--wide" :slider="{
+        <RaParamSlider class="ra-param-card--wide" :slider="{
           id: 'val-thresh', inputId: 'slider-gate-thresh', label: 'Noise Sensitivity (Threshold)',
           help: 'gate_thresh', value: settings.thresh, ...GateUiConstants.BASIC_THRESH_SLIDER,
           text: `${settings.thresh.toFixed(1)} dB`
         }" @change="onBasicThresh($event)">
-          <SliderScale :marks="GATE_THRESH_MARKS" />
-        </ParamSlider>
-        <ParamChoice class="ra-param-card--wide" label="Level when closed" help="gate_floor" layout="roomy" is-two-line
+          <RaSliderScale :marks="GATE_THRESH_MARKS" />
+        </RaParamSlider>
+        <RaParamChoice class="ra-param-card--wide" label="Level when closed" help="gate_floor" layout="roomy" is-two-line
           :options="GATE_FLOOR_CHOICES" :value="settings.floor" @change="applyPopupToggle('floor', $event)" />
-        <ParamChoice class="ra-param-card--wide" label="Look-ahead" help="gate_lookahead" text-id="val-gate-lookahead"
+        <RaParamChoice class="ra-param-card--wide" label="Look-ahead" help="gate_lookahead" text-id="val-gate-lookahead"
           :text="lookaheadLabel(settings.lookaheadMs)" layout="roomy" :options="lookaheadChoices" :value="settings.lookaheadMs"
           @change="applyPopupToggle('lookaheadMs', $event)" />
       </template>
-    </SubTabs>
-    <SubTabs v-else :type="type" :adv="adv">
-      <template #live><GateLiveCard :node-state="nodeState" :adv="adv" /></template>
+    </RaSubTabs>
+    <RaSubTabs v-else :type="type" :adv="adv">
+      <template #live><RaGateLiveCard :node-state="nodeState" :adv="adv" /></template>
       <template #levels>
-        <ParamSlider :slider="{
+        <RaParamSlider :slider="{
           id: 'val-thresh', inputId: 'slider-gate-thresh', label: 'Open Threshold', help: 'gate_thresh',
           value: settings.thresh, ...GateUiConstants.THRESH_SLIDER, text: `${settings.thresh.toFixed(1)} dB`
         }" @change="nodeState.thresh = $event" />
-        <ParamSlider :slider="{
+        <RaParamSlider :slider="{
           id: 'val-close-thresh', inputId: 'slider-gate-close-thresh', label: 'Close Threshold',
           help: 'gate_close_thresh', value: settings.closeThresh, ...GateUiConstants.THRESH_SLIDER,
           text: `${settings.closeThresh.toFixed(1)} dB`
         }" @change="nodeState.closeThresh = $event" />
-        <ParamSlider :slider="{
+        <RaParamSlider :slider="{
           id: 'val-floor', label: 'Level when closed', help: 'gate_floor', value: settings.floor,
           ...GateUiConstants.FLOOR_SLIDER, text: `${settings.floor} dB`
         }" @change="nodeState.floor = $event" />
-        <ParamChoice label="Auto Floor Guard (Anti-Latch)" help="gate_auto_floor"
+        <RaParamChoice label="Auto Floor Guard (Anti-Latch)" help="gate_auto_floor"
           :text="settings.autoFloorMargin !== false ? 'On' : 'Off'"
           :options="[{ value: true, label: 'On (Safe Guard)' }, { value: false, label: 'Off (Fixed)' }]"
           :value="settings.autoFloorMargin !== false" @change="applyPopupToggle('autoFloorMargin', $event)" />
       </template>
       <template #timing>
-        <ParamSlider :slider="{
+        <RaParamSlider :slider="{
           id: 'val-attack', label: 'Attack Time', help: 'gate_attack', value: settings.attack,
           ...GateUiConstants.ATTACK_SLIDER, text: `${settings.attack.toFixed(1)} ms`
         }" @change="nodeState.attack = $event" />
-        <ParamSlider :slider="{
+        <RaParamSlider :slider="{
           id: 'val-gate-lookahead-adv', label: 'Look-ahead', help: 'gate_lookahead',
           value: settings.lookaheadMs, ...GateUiConstants.LOOKAHEAD_SLIDER,
           text: `${settings.lookaheadMs.toFixed(1)} ms`
         }" @change="nodeState.lookaheadMs = $event" />
-        <ParamSlider :slider="{
+        <RaParamSlider :slider="{
           id: 'val-hold', label: 'Hold Duration', help: 'gate_hold', value: settings.hold,
           ...GateUiConstants.HOLD_SLIDER, text: `${settings.hold} ms`
         }" @change="nodeState.hold = $event" />
-        <ParamSlider :slider="{
+        <RaParamSlider :slider="{
           id: 'val-release', label: 'Release Time', help: 'gate_release', value: settings.release,
           ...GateUiConstants.RELEASE_SLIDER, text: `${settings.release} ms`
         }" @change="nodeState.release = $event" />
       </template>
       <template #detection>
-        <ParamChoice label="Level Detector Mode" help="comp_detect_mode" :text="detMode" layout="detect" is-two-line
+        <RaParamChoice label="Level Detector Mode" help="comp_detect_mode" :text="detMode" layout="detect" is-two-line
           :options="[{ value: GateUiConstants.DETECT_MODE_RMS, label: 'RMS Envelope (Vocal Smooth)' }, { value: GateUiConstants.DETECT_MODE_PEAK, label: 'Peak Detector (Transient Fast)' }]"
           :value="detMode" @change="applyPopupToggle('detectMode', $event)" />
-        <ParamChoice label="Sidechain Voice Bandpass" help="gate_sidechain"
+        <RaParamChoice label="Sidechain Voice Bandpass" help="gate_sidechain"
           :text="settings.sidechainEnabled !== false ? 'On' : 'Off'"
           :options="[{ value: true, label: 'On (Bandpass)' }, { value: false, label: 'Off (Fullband)' }]"
           :value="settings.sidechainEnabled !== false" @change="applyPopupToggle('sidechainEnabled', $event)" />
         <div class="ra-gate-sidechain-row">
-          <ParamSlider v-for="slider in sidechainSliders" :key="slider.id" :slider="slider" @change="nodeState[slider.key] = $event" />
+          <RaParamSlider v-for="slider in sidechainSliders" :key="slider.id" :slider="slider" @change="nodeState[slider.key] = $event" />
         </div>
       </template>
-    </SubTabs>
+    </RaSubTabs>
   </div>
 </template>

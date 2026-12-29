@@ -100,9 +100,9 @@ The shared model library and GPU detection, schema V5 settings, the model and st
 | `DefaultSettingsFactory` | class | **edit** | config | `src/config/default_settings_factory/default_settings_factory.py` | New denoise defaults (section 5). |
 | `SettingsSchemaMigrator` | class | **edit** | config | `src/config/settings_schema_migrator/settings_schema_migrator.py` | V4 to V5. |
 | `SettingsValueDomainConstants` | constants | **edit** | config | `src/config/settings_value_domain_constants/settings_value_domain_constants.py` | DENOISE_FIELDS: exact ranges for import checks. |
-| `PanelDenoise` | class | **edit** | webapp | `frontend/webapp/src/components/panels/PanelDenoise.vue` | Rebuilt Basic and Advanced panel. |
-| `DenoiseLiveCard` | class | **new** | webapp | `frontend/webapp/src/components/panels/DenoiseLiveCard.vue` | What runs now, on which GPU, frame time, late frames, added delay, noise removed. |
-| `DenoiseModelCard` | class | **new** | webapp | `frontend/webapp/src/components/panels/DenoiseModelCard.vue` | Install state, size, licence and Download button per model; Inworld runtime state and command. |
+| `RaPanelDenoise` | class | **edit** | webapp | `frontend/webapp/src/components/panels/RaPanelDenoise.vue` | Rebuilt Basic and Advanced panel. |
+| `RaDenoiseLiveCard` | class | **new** | webapp | `frontend/webapp/src/components/panels/RaDenoiseLiveCard.vue` | What runs now, on which GPU, frame time, late frames, added delay, noise removed. |
+| `RaDenoiseModelCard` | class | **new** | webapp | `frontend/webapp/src/components/panels/RaDenoiseModelCard.vue` | Install state, size, licence and Download button per model; Inworld runtime state and command. |
 | `DenoiseApi` | class | **new** | webapp | `frontend/webapp/src/workstation/denoiseApi.ts` | Typed status and download calls; polls only while the panel is open. |
 | `DenoiseCopy` | class | **edit** | webapp | `frontend/webapp/src/components/panels/denoiseCopy.ts` | All texts rewritten; precision, hop and sample-length options removed. |
 | `NodeCardStats` | class | **edit** | webapp | `frontend/webapp/src/workstation/nodeCardStats.ts` | Card shows the running engine and device; amber on fallback. |
@@ -176,9 +176,9 @@ classDiagram
   class DefaultSettingsFactory
   class SettingsSchemaMigrator
   class SettingsValueDomainConstants
-  class PanelDenoise
-  class DenoiseLiveCard
-  class DenoiseModelCard
+  class RaPanelDenoise
+  class RaDenoiseLiveCard
+  class RaDenoiseModelCard
   class DenoiseApi
   class DenoiseCopy
   class NodeCardStats
@@ -187,11 +187,11 @@ classDiagram
   ModelAssetCatalog *-- ModelAssetSpec
   ModelController ..> ModelDownloadService
   ModelDownloadService ..> PinnedModelFetcher
-  PanelDenoise *-- DenoiseLiveCard
-  PanelDenoise *-- DenoiseModelCard
-  PanelDenoise ..> DenoiseCopy
-  DenoiseModelCard ..> DenoiseApi
-  DenoiseLiveCard ..> DenoiseApi
+  RaPanelDenoise *-- RaDenoiseLiveCard
+  RaPanelDenoise *-- RaDenoiseModelCard
+  RaPanelDenoise ..> DenoiseCopy
+  RaDenoiseModelCard ..> DenoiseApi
+  RaDenoiseLiveCard ..> DenoiseApi
   DenoiseApi ..> DenoiseController
   DenoiseApi ..> ModelController
   SettingsSchemaMigrator ..> DefaultSettingsFactory
@@ -448,14 +448,14 @@ Removed: `quality`, `hopSize`, `sampleLength`, `vadThresh` (no effect on these m
 ### First use from the panel
 ```mermaid
 sequenceDiagram
-  participant DenoiseModelCard
+  participant RaDenoiseModelCard
   participant DenoiseApi
   participant DenoiseController
   participant ModelController
   participant ModelDownloadService
-  DenoiseModelCard->>DenoiseApi: load status (panel opened)
+  RaDenoiseModelCard->>DenoiseApi: load status (panel opened)
   DenoiseApi->>DenoiseController: GET /api/denoise/status (recommended model for this GPU)
-  DenoiseModelCard->>DenoiseApi: Download clicked (size and licence shown first)
+  RaDenoiseModelCard->>DenoiseApi: Download clicked (size and licence shown first)
   DenoiseApi->>ModelController: POST /api/models/dpdfnet8/download
   ModelController->>ModelDownloadService: m_start(id) (hash check, then the node reloads its ladder without a restart)
 ```

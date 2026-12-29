@@ -4,7 +4,7 @@ import { computed } from 'vue';
 import { liveTelemetry } from '../../workstation/telemetryAge';
 import { dbText, lufsText } from '../../workstation/liveTelemetry';
 import { compReading } from '../../workstation/nodeReadings';
-import LivePills from './LivePills.vue';
+import RaLivePills from './RaLivePills.vue';
 
 const metrics = computed(() => compReading(liveTelemetry.value));
 const led = computed(() => {
@@ -37,6 +37,6 @@ const pills = computed(() => {
       <span>Live Compressor Telemetry</span>
       <span id="comp-live-state" class="ra-diag-led" :class="{ 'is-active': led.active, 'is-warn': led.warn }">{{ led.text }}</span>
     </div>
-    <LivePills :pills="pills" />
+    <RaLivePills :pills="pills" />
   </div>
 </template>

@@ -8,7 +8,7 @@ import { dbToMeterPct } from '../../workstation/limiterMeter';
 import { dbText } from '../../workstation/liveTelemetry';
 import { limiterReading } from '../../workstation/nodeReadings';
 import { liveTelemetry } from '../../workstation/telemetryAge';
-import HelpBtn from './HelpBtn.vue';
+import RaHelpBtn from './RaHelpBtn.vue';
 
 const props = defineProps<{ ceiling: number; lookahead: number; isBypassed: boolean }>();
 
@@ -44,7 +44,7 @@ const view = computed(() => {
     <div class="ra-normalizer-header">
       <span class="ra-normalizer-title">
         <span>Brickwall Peak &amp; Scream Guard</span>
-        <HelpBtn help-key="lim_ceiling" />
+        <RaHelpBtn help-key="lim_ceiling" />
       </span>
       <span id="scream-blocked-badge" class="ra-scream-blocked-badge" :class="{ 'is-active': view.isLimiting }">
         <span id="scream-blocked-icon">{{ view.isLimiting ? '🛡️' : '●' }}</span> <span id="scream-blocked-text">{{ view.badge }}</span>

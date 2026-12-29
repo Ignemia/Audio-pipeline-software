@@ -9,7 +9,7 @@ signatures or tasks.
 | Part | State |
 |---|---|
 | Mockup (`design/mockup_legacy/`) | Popup with band count (7/10/15 or 3-32), curve type, frequency and gain locks, canvas with draggable points on a 20 Hz-20 kHz log axis, one fader per band, animated spectrum behind it |
-| Webapp (`PanelEq.vue`, `EqCanvas.vue`, `eqCanvas.ts`) | Faithful port of the mockup. The spectrum is simulated, not real audio |
+| Webapp (`RaPanelEq.vue`, `RaEqCanvas.vue`, `eqCanvas.ts`) | Faithful port of the mockup. The spectrum is simulated, not real audio |
 | Backend | Node `eq` ("Graphic EQ") is a passthrough stub. Settings already store `bandCount`, `frequencies`, `gains`, `curveType`, `lockHorizontal`, `lockVertical`, `outGain` |
 | Reusable DSP (`src/dsp_math`) | `BiquadSosCascade` (float64), `ParametricCrossfader`, `LatestValueSlot`, `BiquadDesigner`, `FftEngine` |
 

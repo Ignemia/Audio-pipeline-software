@@ -52,10 +52,10 @@ test('the Silero model counts as missing only after the server has said so', asy
 });
 
 test('while a download runs its button cancels it', async () => {
-  const { default: ModelDownloadButton } = await import('../src/components/panels/ModelDownloadButton.vue');
+  const { default: RaModelDownloadButton } = await import('../src/components/panels/RaModelDownloadButton.vue');
   const pressed: string[] = [];
   const captions = (['idle', 'running', 'cancelling'] as const).map((state) => {
-    const { page, unmount } = mountComponent(ModelDownloadButton, { state, onStart: () => pressed.push('start'), onCancel: () => pressed.push('cancel') });
+    const { page, unmount } = mountComponent(RaModelDownloadButton, { state, onStart: () => pressed.push('start'), onCancel: () => pressed.push('cancel') });
     const button = page.find('.ra-seg-opt-btn');
     const caption = button.textContent.trim();
     if (state !== 'cancelling') button.fire('click');

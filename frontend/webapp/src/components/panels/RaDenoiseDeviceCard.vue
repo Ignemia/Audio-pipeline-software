@@ -9,7 +9,7 @@ import { isTightDialog } from '../../workstation/windowLayout';
 import { applyPopupToggle } from '../../workstation/wsPopup';
 import { NPU_HINT_ON_MODELS_TAB, NPU_HINT_RUN_COMMAND, recommendation, restartHint } from './denoiseCopy';
 import { deviceLabel, findDevice, isInstalled, missingDeviceLabel, modelsFor, needsNpuInstall } from './denoiseDevices';
-import HelpBtn from './HelpBtn.vue';
+import RaHelpBtn from './RaHelpBtn.vue';
 
 // Where noise removal runs, and with which model. Only pairs that the server lists are offered.
 const props = defineProps<{ nodeState: NodeBaseState }>();
@@ -46,7 +46,7 @@ function setDevice(key: string): void {
 <template>
   <div class="ra-param-card ra-param-card--wide ra-denoise-device-card">
     <div class="ra-param-label-row">
-      <span class="ra-param-name-wrap"><span>Run noise removal on</span><HelpBtn help-key="denoise_device" /></span>
+      <span class="ra-param-name-wrap"><span>Run noise removal on</span><RaHelpBtn help-key="denoise_device" /></span>
     </div>
     <select v-select-face id="denoise-device-select" class="ra-form-select" aria-label="Run noise removal on" :value="device" @change="setDevice(selectedValue($event))">
       <option value="auto">Automatic (recommended)</option>
@@ -63,7 +63,7 @@ function setDevice(key: string): void {
       <div class="ra-command">{{ status?.npu.install_command }}</div>
     </div>
     <div class="ra-param-label-row ra-param-label-row--spaced">
-      <span class="ra-param-name-wrap"><span>Noise removal model</span><HelpBtn help-key="denoise_model" /></span>
+      <span class="ra-param-name-wrap"><span>Noise removal model</span><RaHelpBtn help-key="denoise_model" /></span>
     </div>
     <select v-select-face id="denoise-engine-select" class="ra-form-select ra-denoise-device-card__model" aria-label="Noise removal model" :value="settings.model" @change="applyPopupToggle('model', selectedValue($event))">
       <option v-for="engine in engines" :key="engine.value" :value="engine.value">

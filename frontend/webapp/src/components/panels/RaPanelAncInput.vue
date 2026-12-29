@@ -5,10 +5,10 @@ import { AncUiConstants } from '../../constants/ancUiConstants';
 import type { NodeBaseState, NodeId } from '../../types/pipeline';
 import { settingsOf } from '../../workstation/nodeSettings';
 import { applyPopupToggle, setNodeConfigMode } from '../../workstation/wsPopup';
-import HelpBtn from './HelpBtn.vue';
-import ParamChoice from './ParamChoice.vue';
-import ParamSlider from './ParamSlider.vue';
-import SubTabs from './SubTabs.vue';
+import RaHelpBtn from './RaHelpBtn.vue';
+import RaParamChoice from './RaParamChoice.vue';
+import RaParamSlider from './RaParamSlider.vue';
+import RaSubTabs from './RaSubTabs.vue';
 import { signedText } from '../../workstation/minusSign';
 
 const props = defineProps<{ type: NodeId; nodeState: NodeBaseState; adv: boolean }>();
@@ -26,24 +26,24 @@ function setNum(key: string, value: number): void {
 
 <template>
   <div v-if="!adv" class="ra-param-grid">
-    <SubTabs :type="type" :adv="adv">
+    <RaSubTabs :type="type" :adv="adv">
       <template #source>
         <div class="ra-param-card ra-param-card--wide">
           <div class="ra-param-label-row">
-            <span class="ra-param-name-wrap"><span>Ambient Noise Reference Microphone</span><HelpBtn help-key="anc_input_dev" /></span>
+            <span class="ra-param-name-wrap"><span>Ambient Noise Reference Microphone</span><RaHelpBtn help-key="anc_input_dev" /></span>
           </div>
           <select v-select-face aria-label="Ambient Noise Reference Microphone" class="ra-form-select" @change="nodeState.dev = ($event.target as HTMLSelectElement).value">
             <option v-if="!settings.dev" value="" selected>{{ NO_REFERENCE_MIC_LABEL }}</option>
             <option v-for="mic in ANC_REFERENCE_MICS" :key="mic.value" :value="mic.value" :selected="settings.dev.includes(mic.match)">{{ mic.label }}</option>
           </select>
         </div>
-        <ParamSlider class="ra-param-card--wide" :slider="{
+        <RaParamSlider class="ra-param-card--wide" :slider="{
           id: 'val-ancin-trim', label: 'Ambient Gain Trim', help: 'anc_input_trim', value: settings.trim,
           ...AncUiConstants.TRIM_SLIDER, text: `${signedText(settings.trim)} dB`
         }" @change="setNum('trim', $event)" />
       </template>
       <template #alignment>
-        <ParamSlider class="ra-param-card--wide" :slider="{
+        <RaParamSlider class="ra-param-card--wide" :slider="{
           id: 'val-ancin-delay', label: 'Physical Delay Compensation', help: 'anc_input_delay',
           value: settings.delayComp, ...AncUiConstants.DELAY_COMP_SLIDER,
           text: `${settings.delayComp.toFixed(1)} ms`
@@ -51,20 +51,20 @@ function setNum(key: string, value: number): void {
           <div class="ra-form-hint ra-param-note">
             Est. Mic Spacing: <strong id="val-ancin-dist" class="ra-param-note__value">{{ (spacingCm() / 100).toFixed(2) }}m (~{{ Math.round(spacingCm()) }}cm)</strong>
           </div>
-        </ParamSlider>
-        <ParamChoice class="ra-param-card--wide" label="Polarity Inversion" help="anc_polarity"
+        </RaParamSlider>
+        <RaParamChoice class="ra-param-card--wide" label="Polarity Inversion" help="anc_polarity"
           :text="settings.phaseInvert ? '180° Inverted' : '0° Normal'"
           :options="[{ value: false, label: '0° In-Phase (Standard)' }, { value: true, label: '180° Inverted (Hardware Reversal)' }]"
           :value="settings.phaseInvert" @change="applyPopupToggle('phaseInvert', $event)" />
       </template>
-    </SubTabs>
+    </RaSubTabs>
   </div>
   <div v-else class="ra-param-grid">
-    <SubTabs :type="type" :adv="adv">
+    <RaSubTabs :type="type" :adv="adv">
       <template #device>
         <div class="ra-param-card ra-param-card--wide">
           <div class="ra-param-label-row">
-            <span class="ra-param-name-wrap"><span>Hardware Sensor Device</span><HelpBtn help-key="anc_device" /></span>
+            <span class="ra-param-name-wrap"><span>Hardware Sensor Device</span><RaHelpBtn help-key="anc_device" /></span>
           </div>
           <select v-select-face aria-label="Hardware Sensor Device" class="ra-form-select" @change="nodeState.dev = ($event.target as HTMLSelectElement).value">
             <option v-if="!settings.dev" value="" selected>{{ NO_REFERENCE_MIC_LABEL }}</option>
@@ -73,7 +73,7 @@ function setNum(key: string, value: number): void {
         </div>
         <div class="ra-param-card ra-param-card--wide">
           <div class="ra-param-label-row">
-            <span class="ra-param-name-wrap"><span>Ring Buffer Length</span><HelpBtn help-key="anc_buffer" /></span>
+            <span class="ra-param-name-wrap"><span>Ring Buffer Length</span><RaHelpBtn help-key="anc_buffer" /></span>
           </div>
           <select v-select-face aria-label="Ring Buffer Length" class="ra-form-select" @change="nodeState.bufferLen = ($event.target as HTMLSelectElement).value">
             <option value="128">128 Samples (2.67 ms) — Ultra-Low Jitter</option>
@@ -85,7 +85,7 @@ function setNum(key: string, value: number): void {
       <template #signal>
         <div class="ra-param-card">
           <div class="ra-param-label-row">
-            <span class="ra-param-name-wrap"><span>Ambient Pre-Filter Rumble Cut</span><HelpBtn help-key="anc_prefilter" /></span>
+            <span class="ra-param-name-wrap"><span>Ambient Pre-Filter Rumble Cut</span><RaHelpBtn help-key="anc_prefilter" /></span>
           </div>
           <select v-select-face aria-label="Ambient Pre-Filter Rumble Cut" class="ra-form-select" @change="nodeState.preFilter = ($event.target as HTMLSelectElement).value">
             <option value="none">Flat / No Cut</option>
@@ -93,14 +93,14 @@ function setNum(key: string, value: number): void {
             <option value="80hz">80 Hz Low-Cut (Eliminate Handling Thumps)</option>
           </select>
         </div>
-        <ParamSlider :slider="{
+        <RaParamSlider :slider="{
           id: 'val-ancin-spl', label: 'Exact Fine Delay (Samples)', help: 'anc_fine_delay', value: delaySamples(),
           ...AncUiConstants.DELAY_SAMPLES_SLIDER, text: `${delaySamples()} spl`
         }" @change="nodeState.delayComp = $event / AncUiConstants.SAMPLES_PER_MS" />
-        <ParamChoice class="ra-param-card--wide" label="DC Offset Removal" help="anc_dc"
+        <RaParamChoice class="ra-param-card--wide" label="DC Offset Removal" help="anc_dc"
           :options="[{ value: true, label: 'Enabled (Highpass 5Hz)' }, { value: false, label: 'Disabled' }]" :value="true"
           @change="setNodeConfigMode('adv')" />
       </template>
-    </SubTabs>
+    </RaSubTabs>
   </div>
 </template>

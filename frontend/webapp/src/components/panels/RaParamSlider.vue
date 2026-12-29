@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { SliderSpec } from './sliderSpec';
 import { inputNumber } from '../../workstation/inputEvents';
-import HelpBtn from './HelpBtn.vue';
+import RaHelpBtn from './RaHelpBtn.vue';
 
 // One setting with a slider: its name, the slider and the value in words. A class given by the parent goes on the card.
 // The slot is what stands under the slider, `above` what stands over it.
@@ -13,7 +13,7 @@ const emit = defineEmits<{ change: [value: number]; release: [value: number] }>(
 <template>
   <div class="ra-param-card">
     <div class="ra-param-label-row">
-      <span class="ra-param-name-wrap"><span>{{ slider.label }}</span><HelpBtn v-if="slider.help" :help-key="slider.help" /></span>
+      <span class="ra-param-name-wrap"><span>{{ slider.label }}</span><RaHelpBtn v-if="slider.help" :help-key="slider.help" /></span>
       <span :id="slider.id" class="ra-param-val" :class="{ 'ra-param-val--below': slider.isTextBelow }">{{ slider.text }}</span>
     </div>
     <slot name="above" />

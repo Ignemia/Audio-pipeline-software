@@ -10,13 +10,13 @@ import { settingsOf } from '../../workstation/nodeSettings';
 import { applyPopupToggle } from '../../workstation/wsPopup';
 import { outputRouting } from '../../workstation/wsOutputRouting';
 import { globalState } from '../../workstation/wsState';
-import AecSoloGuardBanner from './AecSoloGuardBanner.vue';
-import HelpBtn from './HelpBtn.vue';
-import IoLiveMeter from './IoLiveMeter.vue';
+import RaAecSoloGuardBanner from './RaAecSoloGuardBanner.vue';
+import RaHelpBtn from './RaHelpBtn.vue';
+import RaIoLiveMeter from './RaIoLiveMeter.vue';
 import { gainSlider, smoothingSlider } from './ioSliders';
-import ParamChoice from './ParamChoice.vue';
-import ParamSlider from './ParamSlider.vue';
-import SubTabs from './SubTabs.vue';
+import RaParamChoice from './RaParamChoice.vue';
+import RaParamSlider from './RaParamSlider.vue';
+import RaSubTabs from './RaSubTabs.vue';
 import { inputValue } from '../../workstation/inputEvents';
 
 const props = defineProps<{ type: NodeId; nodeState: NodeBaseState; adv: boolean }>();
@@ -35,13 +35,13 @@ const smoothing = computed(() => smoothingSlider(settings.value.gainSmoothMs));
 
 <template>
   <div class="ra-param-grid">
-    <AecSoloGuardBanner />
-    <SubTabs :type="type" :adv="adv">
-      <template #live><IoLiveMeter node-id="input" :adv="adv" :is-dc-blocked="dcOn" /></template>
+    <RaAecSoloGuardBanner />
+    <RaSubTabs :type="type" :adv="adv">
+      <template #live><RaIoLiveMeter node-id="input" :adv="adv" :is-dc-blocked="dcOn" /></template>
       <template #input>
         <div class="ra-param-card ra-param-card--wide">
           <div class="ra-param-label-row">
-            <span class="ra-param-name-wrap"><span>Recording Input Microphone</span><HelpBtn help-key="io_mic" /></span>
+            <span class="ra-param-name-wrap"><span>Recording Input Microphone</span><RaHelpBtn help-key="io_mic" /></span>
             <span id="val-input-mic-badge" class="ra-param-val">{{ micBadge }}</span>
           </div>
           <select v-select-face aria-label="Recording Input Microphone" id="input-mic-select" class="ra-param-select" @change="handleInputMicChange(inputValue($event))">
@@ -49,17 +49,17 @@ const smoothing = computed(() => smoothingSlider(settings.value.gainSmoothMs));
           </select>
           <div v-if="isLowQuality" id="input-mic-quality" class="ra-form-hint">{{ LOW_QUALITY_MIC_HINT }}</div>
         </div>
-        <ParamSlider class="ra-param-card--wide" :slider="gain" @change="nodeState.trim = $event" />
-        <ParamSlider v-if="adv" class="ra-param-card--wide" :slider="smoothing" @change="nodeState.gainSmoothMs = $event" />
+        <RaParamSlider class="ra-param-card--wide" :slider="gain" @change="nodeState.trim = $event" />
+        <RaParamSlider v-if="adv" class="ra-param-card--wide" :slider="smoothing" @change="nodeState.gainSmoothMs = $event" />
       </template>
       <template #signal>
-        <ParamChoice label="5 Hz DC Offset Blocker" help="io_dc_block" :text="dcOn ? 'Active' : 'Off'"
+        <RaParamChoice label="5 Hz DC Offset Blocker" help="io_dc_block" :text="dcOn ? 'Active' : 'Off'"
           :options="[{ value: true, label: 'On (5 Hz)' }, { value: false, label: 'Off' }]" :value="dcOn"
           @change="applyPopupToggle('dcBlock', $event)" />
-        <ParamChoice label="Polarity (180° Phase Invert)" help="io_polarity" :text="phaseInv ? 'Inverted' : 'Normal (0°)'"
+        <RaParamChoice label="Polarity (180° Phase Invert)" help="io_polarity" :text="phaseInv ? 'Inverted' : 'Normal (0°)'"
           :options="[{ value: false, label: 'Normal (0°)' }, { value: true, label: 'Invert (180°)' }]" :value="phaseInv"
           @change="applyPopupToggle('phaseInvert', $event)" />
       </template>
-    </SubTabs>
+    </RaSubTabs>
   </div>
 </template>

@@ -5,11 +5,11 @@ import { IoUiConstants } from '../../constants/ioUiConstants';
 import type { NodeBaseState, NodeId } from '../../types/pipeline';
 import { num } from '../../workstation/apiValues';
 import { settingsOf } from '../../workstation/nodeSettings';
-import IoLiveMeter from './IoLiveMeter.vue';
+import RaIoLiveMeter from './RaIoLiveMeter.vue';
 import { gainSlider, smoothingSlider } from './ioSliders';
-import OutputDestinationPicker from './OutputDestinationPicker.vue';
-import ParamSlider from './ParamSlider.vue';
-import SubTabs from './SubTabs.vue';
+import RaOutputDestinationPicker from './RaOutputDestinationPicker.vue';
+import RaParamSlider from './RaParamSlider.vue';
+import RaSubTabs from './RaSubTabs.vue';
 
 const props = defineProps<{ type: NodeId; nodeState: NodeBaseState; adv: boolean }>();
 /** The settings to show; changes are written to the node's state. */
@@ -23,19 +23,19 @@ const smoothing = computed(() => smoothingSlider(settings.value.gainSmoothMs));
 
 <template>
   <div class="ra-param-grid">
-    <SubTabs :type="type" :adv="adv">
-      <template #live><IoLiveMeter node-id="output" :adv="adv" /></template>
+    <RaSubTabs :type="type" :adv="adv">
+      <template #live><RaIoLiveMeter node-id="output" :adv="adv" /></template>
       <template #routing>
-        <OutputDestinationPicker :adv="adv" />
+        <RaOutputDestinationPicker :adv="adv" />
       </template>
       <template #levels>
-        <ParamSlider class="ra-param-card--wide" :slider="gain" @change="nodeState.gain = $event" />
-        <ParamSlider class="ra-param-card--wide" :slider="{
+        <RaParamSlider class="ra-param-card--wide" :slider="gain" @change="nodeState.gain = $event" />
+        <RaParamSlider class="ra-param-card--wide" :slider="{
           id: 'val-io-cap', label: 'Output Volume Cap (Ceiling)', help: 'io_cap', value: outCap,
           ...IoUiConstants.CAP_SLIDER, text: `${outCap.toFixed(1)} dBFS`
         }" @change="nodeState.outputCap = $event" />
-        <ParamSlider v-if="adv" class="ra-param-card--wide" :slider="smoothing" @change="nodeState.gainSmoothMs = $event" />
+        <RaParamSlider v-if="adv" class="ra-param-card--wide" :slider="smoothing" @change="nodeState.gainSmoothMs = $event" />
       </template>
-    </SubTabs>
+    </RaSubTabs>
   </div>
 </template>

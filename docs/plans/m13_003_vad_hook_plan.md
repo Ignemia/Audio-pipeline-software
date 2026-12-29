@@ -237,7 +237,7 @@ sequenceDiagram
 | S2 | IVoiceActivitySource status/reload, AudioPipelineService sources, node bypass release | dsp_graph | `src/dsp_core/i_voice_activity_source/i_voice_activity_source.py`, `src/dsp_graph/audio_pipeline_service/audio_pipeline_service.py`, `src/dsp_nodes/speech_gate/speech_gate_node/speech_gate_node.py` | `pytest tests/test_dsp_graph tests/test_dsp/test_speech_gate_hook_state.py -q` |
 | S3 | VadHookBroadcasterService (thread, forced release, snapshot, drain on stop) | api | `src/api/vad_hook_broadcaster_service/vad_hook_broadcaster_service.py` | `pytest tests/test_api/test_vad_hook_broadcaster_service.py -q` |
 | S4 | VadHookController, generic SSE handler branch, /api/hooks guard, server + launcher wiring | api | `src/api/vad_hook_controller/vad_hook_controller.py`, `src/api/simply_voice_http_request_handler/simply_voice_http_request_handler.py`, `src/api/http_control_server_service/http_control_server_service.py`, `src/app/speech_gate_api_wiring/speech_gate_api_wiring.py` | `pytest tests/test_api/test_m13_vad_hook_api.py tests/test_api/test_vad_hook_security_api.py -q` |
-| S5 | Webapp: hook client count in the speech gate panel (O3) | webapp | `frontend/webapp/src/components/panels/SpeechGateModelCard.vue`, `frontend/webapp/src/workstation/speechGateModelApi.ts` | `npm run check:standards; npm run typecheck; npm run build (in frontend/)` |
+| S5 | Webapp: hook client count in the speech gate panel (O3) | webapp | `frontend/webapp/src/components/panels/RaSpeechGateModelCard.vue`, `frontend/webapp/src/workstation/speechGateModelApi.ts` | `npm run check:standards; npm run typecheck; npm run build (in frontend/)` |
 | S6 | Docs: DSP_SPECIFICATION 13, GUI hook-client count, MANUAL_TESTING_PLAN TC23 | docs | `DSP_SPECIFICATION.md`, `GUI_SPECIFICATION.md`, `MANUAL_TESTING_PLAN.md` | `py tools/docs_extractor/__init__.py --verify` |
 
 ## 8. TDD Test Contract (all written and passing)
@@ -276,7 +276,7 @@ sequenceDiagram
 - **D8**: AS-BUILT: POST /api/hooks/vad/test accepts hold_ms (alias holdMs) 0..5000, default 500; an active test edge auto-releases after hold_ms, 0 keeps it held until an explicit active:false; the client cap returns 503.
 - **D9**: AS-BUILT: forced active:false is emitted on node disable/bypass, fault and stop, when the node is unwired from the processed chain (AudioPipelineService releases it on the DSP thread after a topology change and clears its decision, so wiring it back can press again only on new speech), when a source leaves the graph, and on server stop after the queues were drained.
 - **O2**: DECIDED 2026-12-10 (user): ship the hook without PttKeySender; decide the sender after real-app testing. Not built (PttKeySender, T-13003-11 old and S5 old removed).
-- **O3**: DECIDED 2026-12-10 (user): the speech gate panel shows the connected hook-client count (built: SpeechGateModelCard polls GET /api/hooks/vad/status every 3 s).
+- **O3**: DECIDED 2026-12-10 (user): the speech gate panel shows the connected hook-client count (built: RaSpeechGateModelCard polls GET /api/hooks/vad/status every 3 s).
 - **D10**: AS-BUILT (second review): one re-entrant lock orders edges, test edges and connect snapshots, so a new client can never keep a stale active:true. Hook clients get their own 500 ms reconnect hint.
 
 ## 10. Risks

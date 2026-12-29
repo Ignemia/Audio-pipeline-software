@@ -7,7 +7,7 @@ import { unlistedReason, withSavedDevice } from '../../workstation/deviceOptions
 import { usePolling } from '../../workstation/polling';
 import { sinkDropouts } from '../../workstation/sinkDropouts';
 import { noCableText, outputRouting, refreshDevices, refreshOutputRouting, setMasterDestination, unflagVirtualInput } from '../../workstation/wsOutputRouting';
-import HelpBtn from './HelpBtn.vue';
+import RaHelpBtn from './RaHelpBtn.vue';
 
 
 const props = defineProps<{ adv: boolean }>();
@@ -65,7 +65,7 @@ usePolling(refreshOutputRouting, OUTPUT_ROUTING_POLL_MS, () => connection.online
 <template>
   <div class="ra-param-card ra-param-card--wide">
     <div class="ra-param-label-row">
-      <span class="ra-param-name-wrap"><span>Stream Into Virtual Input</span><HelpBtn help-key="io_stream" /></span>
+      <span class="ra-param-name-wrap"><span>Stream Into Virtual Input</span><RaHelpBtn help-key="io_stream" /></span>
       <span class="ra-param-val ra-vout-status" :class="status.cls">{{ status.text }}</span>
     </div>
     <select v-select-face aria-label="Stream Into Virtual Input" id="output-dest-select" class="ra-param-select" :disabled="!connection.online" :value="outputRouting.masterDevice" @change="onSelect">

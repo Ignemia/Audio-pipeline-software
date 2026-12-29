@@ -675,11 +675,11 @@
       "methods": []
     },
     {
-      "name": "SubTabs",
+      "name": "RaSubTabs",
       "stereotype": "class",
       "change": "new",
       "layer": "webapp",
-      "module": "frontend/webapp/src/components/panels/SubTabs.vue",
+      "module": "frontend/webapp/src/components/panels/RaSubTabs.vue",
       "doc": "The cards of a node in tabs, one slot per tab.",
       "attributes": [],
       "methods": []
@@ -900,7 +900,7 @@
         "src/config/canvas_layout_arranger/canvas_layout_arranger.py",
         "src/config/canvas_layout_upgrader/canvas_layout_upgrader.py",
         "frontend/webapp/src/components/ContextMenu.vue",
-        "frontend/webapp/src/components/panels/SubTabs.vue"
+        "frontend/webapp/src/components/panels/RaSubTabs.vue"
       ],
       "tests": [
         "T-GUI-04",

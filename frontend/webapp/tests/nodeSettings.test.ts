@@ -21,8 +21,8 @@ test('stored values win, also zero, off and empty; unusable ones become the defa
 
 test('the panels type no default of their own', () => {
   const names = [
-    'PanelInput', 'PanelAncInput', 'PanelAncFilter', 'PanelAec', 'PanelGate', 'GateLiveCard', 'PanelSpeechGate',
-    'SpeechGateLiveCard', 'PanelDenoise', 'DenoiseDeviceCard', 'PanelHpf', 'PanelComp', 'PanelLimiter',
+    'RaPanelInput', 'RaPanelAncInput', 'RaPanelAncFilter', 'RaPanelAec', 'RaPanelGate', 'RaGateLiveCard', 'RaPanelSpeechGate',
+    'RaSpeechGateLiveCard', 'RaPanelDenoise', 'RaDenoiseDeviceCard', 'RaPanelHpf', 'RaPanelComp', 'RaPanelLimiter',
   ];
   for (const name of names) {
     const panel = readFileSync(new URL(`../src/components/panels/${name}.vue`, import.meta.url), 'utf8');

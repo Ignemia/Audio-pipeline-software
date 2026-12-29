@@ -56,7 +56,7 @@ The server never sends the processed audio to a device. `VirtualOutputNode`'s `d
 | `SettingsJsonKeys` / `SettingsValueDomainConstants` | constants | edit | `user_virtual_outputs` key + import domain (list of text) |
 | `IoNodeConstants.DEFAULT_OUTPUT_DEST` | constant | edit | `'VB-Cable In'` → `''` (None); legacy `'VB-Cable In'` read as `''` |
 | `GraphController` / `SettingsRuntimeHydrator` | class | edit | apply `output.dest` to the sink after a successful node update / hydrate |
-| `OutputDestinationPicker.vue` | SFC | new | `frontend/webapp/src/components/panels/OutputDestinationPicker.vue` |
+| `RaOutputDestinationPicker.vue` | SFC | new | `frontend/webapp/src/components/panels/RaOutputDestinationPicker.vue` |
 | `AddVirtualInputDialog.vue` | SFC | new | `frontend/webapp/src/components/panels/AddVirtualInputDialog.vue` |
 | `wsVirtualOutputs.ts` | module | new | `frontend/webapp/src/workstation/wsVirtualOutputs.ts` |
 | `PanelIo.vue`, `wsBridge.ts`, `types/pipeline.ts`, `pipelineDefaults.ts` | edit | webapp wiring, `dest: ''` default |
@@ -111,7 +111,7 @@ export function addableDevices(): { playback: AudioDeviceItem[]; recording: Audi
 
 ## 3. Sequences
 
-**Pick destination**: `OutputDestinationPicker` → `PUT /api/nodes/output { dest }` (existing node update) → `GraphController.update_node` applies on the DSP worker → on success `HardwareOutputStreamService.m_set_target(dest, rate)` (HTTP thread; opening a device must not run on the DSP worker) → status in `GET /api/state` (`master_output`).
+**Pick destination**: `RaOutputDestinationPicker` → `PUT /api/nodes/output { dest }` (existing node update) → `GraphController.update_node` applies on the DSP worker → on success `HardwareOutputStreamService.m_set_target(dest, rate)` (HTTP thread; opening a device must not run on the DSP worker) → status in `GET /api/state` (`master_output`).
 
 **Per block (DSP worker)**: `Audio_Process_Engine_Block` → `pipeline.m_process_block()` → recorder push (if recording) **and** browser monitor push (if enabled) **and** `master_sink.m_push_master_block(block_out.m_get_master_buffer())` — three independent consumers (D6).
 
@@ -151,7 +151,7 @@ export function addableDevices(): { playback: AudioDeviceItem[]; recording: Audi
 | S3 | `MasterOutputConstants`, `HardwareOutputStreamService` + unit tests (lifecycle, drift, underrun, no-alloc) | `pytest tests/test_audio -q` |
 | S4 | Engine wiring (`utils.py` push, `AudioEngineService` lifecycle, ≤ 500 lines) | `pytest tests/test_audio tests/architecture -q` |
 | S5 | `GlobalSettingsModel` + keys/domains; `IoNodeConstants` default + legacy read; `GraphController` / hydrator apply; `DeviceController` payload + AEC filter + API tests | `pytest tests/test_api tests/test_config -q` |
-| S6 | Webapp: `wsVirtualOutputs.ts`, `OutputDestinationPicker.vue`, `AddVirtualInputDialog.vue`, `PanelIo.vue`, defaults, styles | `check:standards`, `typecheck`, `build` |
+| S6 | Webapp: `wsVirtualOutputs.ts`, `RaOutputDestinationPicker.vue`, `AddVirtualInputDialog.vue`, `PanelIo.vue`, defaults, styles | `check:standards`, `typecheck`, `build` |
 | S7 | Docs: POC Task 21-002 split, ARCHITECTURE, GUI spec, MANUAL_TESTING_PLAN Test Case 20, deck data; restart `main.py` | full gate |
 
 ## 8. Tests
@@ -233,7 +233,7 @@ The plan was built as approved, with these adjustments. They change no decision 
 - `src/dsp_math/fill_level_drift_controller/`
 - `src/config/output_routing_settings/`
 - `src/api/{output_routing_constants, output_routing_controller}/`
-- Webapp: `wsOutputRouting.ts`, `OutputDestinationPicker.vue`, `AddVirtualInputDialog.vue`, `ws-7-output-routing.styl`, plus the Settings monitor groups
+- Webapp: `wsOutputRouting.ts`, `RaOutputDestinationPicker.vue`, `AddVirtualInputDialog.vue`, `ws-7-output-routing.styl`, plus the Settings monitor groups
 
 **Tests**: `test_virtual_cable_detector.py`, `test_fill_level_drift_controller.py`, `test_hardware_output_stream_service.py` (including T-HOS-05, no allocation in the callback), `test_hardware_output_bus.py`, `test_engine_master_output.py`, `test_output_routing_api.py`, `tests/smoke/test_smoke_master_output.py`.
 

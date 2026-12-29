@@ -596,7 +596,7 @@
       "change": "new",
       "layer": "dsp_nodes",
       "module": "src/dsp_nodes/highpass/enums.py",
-      "doc": "Supported slope strings (matching PanelHpf.vue) and their filter orders.",
+      "doc": "Supported slope strings (matching RaPanelHpf.vue) and their filter orders.",
       "attributes": [
         "ORDER_1 = '6 dB/oct'",
         "ORDER_2 = '12 dB/oct'",

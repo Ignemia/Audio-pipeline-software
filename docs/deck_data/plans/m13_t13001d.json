@@ -298,12 +298,12 @@
       ]
     },
     {
-      "name": "SpeechGateModelCard",
+      "name": "RaSpeechGateModelCard",
       "stereotype": "class",
       "change": "new",
       "layer": "webapp",
-      "module": "frontend/webapp/src/components/panels/SpeechGateModelCard.vue",
-      "doc": "Model status chip, hash-verified download button with progress/error and the push-to-talk hook client count; mounted in PanelSpeechGate.",
+      "module": "frontend/webapp/src/components/panels/RaSpeechGateModelCard.vue",
+      "doc": "Model status chip, hash-verified download button with progress/error and the push-to-talk hook client count; mounted in RaPanelSpeechGate.",
       "attributes": [],
       "methods": []
     },
@@ -392,7 +392,7 @@
       "label": ""
     },
     {
-      "src": "SpeechGateModelCard",
+      "src": "RaSpeechGateModelCard",
       "dst": "SpeechGateModelApi",
       "kind": "uses",
       "label": ""
@@ -403,7 +403,7 @@
       "id": "download",
       "title": "Explicit model download from the panel",
       "participants": [
-        "SpeechGateModelCard",
+        "RaSpeechGateModelCard",
         "SpeechGateModelApi",
         "ModelController",
         "ModelDownloadService",
@@ -412,7 +412,7 @@
       ],
       "messages": [
         {
-          "from": "SpeechGateModelCard",
+          "from": "RaSpeechGateModelCard",
           "to": "SpeechGateModelApi",
           "text": "startModelDownload()",
           "note": "button press only"
@@ -525,8 +525,8 @@
       "layer": "webapp",
       "files": [
         "frontend/webapp/src/workstation/speechGateModelApi.ts",
-        "frontend/webapp/src/components/panels/SpeechGateModelCard.vue",
-        "frontend/webapp/src/components/panels/PanelSpeechGate.vue"
+        "frontend/webapp/src/components/panels/RaSpeechGateModelCard.vue",
+        "frontend/webapp/src/components/panels/RaPanelSpeechGate.vue"
       ],
       "tests": [
         "T-13001D-08"
@@ -711,7 +711,7 @@
     },
     {
       "id": "O1",
-      "text": "DECIDED 2026-12-10 (user): yes: show a one-time hint banner (no download) when the heuristic runner is active. Built as the info text of SpeechGateModelCard plus the existing live-card banner."
+      "text": "DECIDED 2026-12-10 (user): yes: show a one-time hint banner (no download) when the heuristic runner is active. Built as the info text of RaSpeechGateModelCard plus the existing live-card banner."
     },
     {
       "id": "O2",

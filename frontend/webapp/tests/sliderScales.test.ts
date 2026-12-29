@@ -52,6 +52,6 @@ test('no mark runs into the next one', () => {
 // node --test cannot load a component, so the use of the marks is checked in the sources.
 test('the dialogs of the gates and the compressor place their marks', () => {
   const read = (name: string): string => readFileSync(new URL(`../src/components/panels/${name}.vue`, import.meta.url), 'utf8');
-  for (const panel of ['PanelSpeechGate', 'PanelGate', 'PanelComp']) assert.doesNotMatch(read(panel), /class="ra-param-scale/);
-  assert.match(read('SliderScale'), /left: share, transform: `translateX\(-\$\{share\}\)`/);
+  for (const panel of ['RaPanelSpeechGate', 'RaPanelGate', 'RaPanelComp']) assert.doesNotMatch(read(panel), /class="ra-param-scale/);
+  assert.match(read('RaSliderScale'), /left: share, transform: `translateX\(-\$\{share\}\)`/);
 });

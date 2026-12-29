@@ -4,7 +4,7 @@ import { beforeEach, test } from 'node:test';
 import { settle } from './appHarness.ts';
 import { mountComponent } from './mountComponent.ts';
 
-const { default: HelpBtn } = await import('../src/components/panels/HelpBtn.vue');
+const { default: RaHelpBtn } = await import('../src/components/panels/RaHelpBtn.vue');
 const { default: PipelineCanvas } = await import('../src/components/PipelineCanvas.vue');
 const { cancelNodePopup } = await import('../src/workstation/wsPopup.ts');
 const { popup, ui } = await import('../src/workstation/wsState.ts');
@@ -40,7 +40,7 @@ test('a key pressed on a button of the card belongs to the button', () => {
 });
 
 test('the help mark is a button that says what it explains', () => {
-  const { page } = mountComponent(HelpBtn, { helpKey: 'comp_ratio' });
+  const { page } = mountComponent(RaHelpBtn, { helpKey: 'comp_ratio' });
   const [mark] = page.children;
   assert.deepEqual([mark.tag, mark.attr('type')], ['button', 'button']);
   assert.match(mark.attr('aria-label') ?? '', /^Help: \w+/);

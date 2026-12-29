@@ -6,12 +6,12 @@ import type { NodeBaseState, NodeId } from '../../types/pipeline';
 import { settingsOf } from '../../workstation/nodeSettings';
 import { handleAecStrengthInput } from '../../workstation/aecDialog';
 import { applyPopupToggle } from '../../workstation/wsPopup';
-import AecDiagCard from './AecDiagCard.vue';
-import AecReferenceCard from './AecReferenceCard.vue';
-import ParamChoice from './ParamChoice.vue';
-import ParamSlider from './ParamSlider.vue';
+import RaAecDiagCard from './RaAecDiagCard.vue';
+import RaAecReferenceCard from './RaAecReferenceCard.vue';
+import RaParamChoice from './RaParamChoice.vue';
+import RaParamSlider from './RaParamSlider.vue';
 import { nodeSlider } from './sliderSpec';
-import SubTabs from './SubTabs.vue';
+import RaSubTabs from './RaSubTabs.vue';
 import { liveMonitor } from '../../workstation/wsTransport';
 
 const props = defineProps<{ type: NodeId; nodeState: NodeBaseState; adv: boolean }>();
@@ -127,58 +127,58 @@ const suppressionSliders = computed(() => [
     <div v-if="cancelLoop && liveMonitor.monitorEnabled" id="aec-loop-warning" class="ra-aec-loop-warning">
       <span><strong>Heads up:</strong> The monitor plays your voice. Through speakers it comes back as echo, so use headphones, or record and listen in Compare.</span>
     </div>
-    <SubTabs v-if="!adv" :type="type" :adv="adv">
-      <template #live><AecDiagCard :adv="adv" /></template>
+    <RaSubTabs v-if="!adv" :type="type" :adv="adv">
+      <template #live><RaAecDiagCard :adv="adv" /></template>
       <template #echo>
-        <ParamChoice class="ra-param-card--wide" label="Echo Cancelling" help="aec_loop"
+        <RaParamChoice class="ra-param-card--wide" label="Echo Cancelling" help="aec_loop"
           :text="cancelLoop ? 'On' : 'Off'"
           :options="[{ value: true, label: 'ON — Cancel Speaker Echo' }, { value: false, label: 'OFF — Headphones Only' }]"
           :value="cancelLoop" @change="applyPopupToggle('cancelSpeakerLoop', $event)" />
-        <AecReferenceCard class="ra-param-card--wide" label="Speaker Loopback Reference Device" :device="refDev" @change="nodeState.refDevice = $event" />
-        <ParamSlider class="ra-param-card--wide" :slider="strengthSlider" @change="handleAecStrengthInput($event)" />
+        <RaAecReferenceCard class="ra-param-card--wide" label="Speaker Loopback Reference Device" :device="refDev" @change="nodeState.refDevice = $event" />
+        <RaParamSlider class="ra-param-card--wide" :slider="strengthSlider" @change="handleAecStrengthInput($event)" />
       </template>
       <template #reverb>
-        <ParamChoice label="Room Echo / Dereverb" help="aec_dereverb" :text="dereverbOn ? 'On' : 'Off'"
+        <RaParamChoice label="Room Echo / Dereverb" help="aec_dereverb" :text="dereverbOn ? 'On' : 'Off'"
           :options="[{ value: true, label: 'On (Dry Room)' }, { value: false, label: 'Off' }]" :value="dereverbOn"
           @change="applyPopupToggle('dereverbEnabled', $event)" />
-        <ParamSlider :slider="dereverbSlider" @change="nodeState[dereverbSlider.key] = $event" />
+        <RaParamSlider :slider="dereverbSlider" @change="nodeState[dereverbSlider.key] = $event" />
       </template>
-    </SubTabs>
-    <SubTabs v-else :type="type" :adv="adv">
-      <template #live><AecDiagCard :adv="adv" /></template>
+    </RaSubTabs>
+    <RaSubTabs v-else :type="type" :adv="adv">
+      <template #live><RaAecDiagCard :adv="adv" /></template>
       <template #echo>
-        <ParamChoice label="Echo Cancelling" help="aec_loop" :text="cancelLoop ? 'On' : 'Off'"
+        <RaParamChoice label="Echo Cancelling" help="aec_loop" :text="cancelLoop ? 'On' : 'Off'"
           :options="[{ value: true, label: 'On' }, { value: false, label: 'Off' }]" :value="cancelLoop"
           @change="applyPopupToggle('cancelSpeakerLoop', $event)" />
-        <AecReferenceCard label="Speaker Loopback Endpoint" :device="refDev" @change="nodeState.refDevice = $event" />
-        <ParamSlider :slider="strengthSlider" @change="handleAecStrengthInput($event)" />
-        <ParamSlider :slider="tailSlider" @change="nodeState[tailSlider.key] = $event" />
-        <ParamChoice label="Delay Alignment Mode" help="aec_delay" :text="delayMode === 'auto' ? 'Auto (GCC-PHAT)' : 'Manual'"
+        <RaAecReferenceCard label="Speaker Loopback Endpoint" :device="refDev" @change="nodeState.refDevice = $event" />
+        <RaParamSlider :slider="strengthSlider" @change="handleAecStrengthInput($event)" />
+        <RaParamSlider :slider="tailSlider" @change="nodeState[tailSlider.key] = $event" />
+        <RaParamChoice label="Delay Alignment Mode" help="aec_delay" :text="delayMode === 'auto' ? 'Auto (GCC-PHAT)' : 'Manual'"
           :options="[{ value: 'auto', label: 'Auto' }, { value: 'manual', label: 'Manual' }]" :value="delayMode"
           @change="applyPopupToggle('delayMode', $event)" />
-        <ParamSlider :slider="manualDelaySlider" @change="nodeState[manualDelaySlider.key] = $event" />
+        <RaParamSlider :slider="manualDelaySlider" @change="nodeState[manualDelaySlider.key] = $event" />
       </template>
       <template #suppression>
-        <ParamSlider v-for="slider in suppressionSliders" :key="slider.id" :slider="slider" @change="nodeState[slider.key] = $event" />
-        <ParamChoice class="ra-param-card--wide" label="Divergence Guard" help="aec_guard" :text="divGuard ? 'Active' : 'Off'"
+        <RaParamSlider v-for="slider in suppressionSliders" :key="slider.id" :slider="slider" @change="nodeState[slider.key] = $event" />
+        <RaParamChoice class="ra-param-card--wide" label="Divergence Guard" help="aec_guard" :text="divGuard ? 'Active' : 'Off'"
           :options="[{ value: true, label: 'On' }, { value: false, label: 'Off' }]" :value="divGuard"
           @change="applyPopupToggle('divergenceGuard', $event)" />
       </template>
       <template #reverb>
-        <ParamChoice label="Room Echo / Dereverb" help="aec_dereverb" :text="dereverbOn ? 'On' : 'Off'"
+        <RaParamChoice label="Room Echo / Dereverb" help="aec_dereverb" :text="dereverbOn ? 'On' : 'Off'"
           :options="[{ value: true, label: 'On' }, { value: false, label: 'Off' }]" :value="dereverbOn"
           @change="applyPopupToggle('dereverbEnabled', $event)" />
-        <ParamSlider :slider="dereverbSlider" @change="nodeState[dereverbSlider.key] = $event" />
-        <ParamSlider class="ra-param-card--wide" :slider="{
+        <RaParamSlider :slider="dereverbSlider" @change="nodeState[dereverbSlider.key] = $event" />
+        <RaParamSlider class="ra-param-card--wide" :slider="{
           id: 'val-aec-rt60', label: 'Room RT60 Decay', help: 'aec_rt60', value: settings.roomRt60Ms,
           ...AecUiConstants.ROOM_RT60_SLIDER, text: `${settings.roomRt60Ms} ms`
         }" @change="nodeState.roomRt60Ms = $event" />
-        <ParamSlider class="ra-param-card--wide" :slider="{
+        <RaParamSlider class="ra-param-card--wide" :slider="{
           id: 'val-aec-early', label: 'Early Reflection Protection', help: 'aec_early',
           value: settings.earlyReflectMs, ...AecUiConstants.EARLY_REFLECT_SLIDER,
           text: `${settings.earlyReflectMs} ms`
         }" @change="nodeState.earlyReflectMs = $event" />
       </template>
-    </SubTabs>
+    </RaSubTabs>
   </div>
 </template>

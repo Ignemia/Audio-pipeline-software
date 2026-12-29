@@ -112,7 +112,7 @@ The status line of each deferred or blocked entry is updated at the end, so that
 
 **Problem.** The setup scripts, `run.ps1 status` and the model download button already existed. Left open: when the chosen detector has no model file, the gate runs the simple loudness detector, and the node on the canvas still said what was chosen.
 
-**State found.** The popup already shows a notice for this (`SpeechGateLiveCard.vue`, in Basic and Advanced; its text was corrected in review round 4), and the card row "Detector:" shows the detector that runs. Only the node card did not say that it is a stand-in.
+**State found.** The popup already shows a notice for this (`RaSpeechGateLiveCard.vue`, in Basic and Advanced; its text was corrected in review round 4), and the card row "Detector:" shows the detector that runs. Only the node card did not say that it is a stand-in.
 
 **Plan.** One change in `nodeCardStats.ts`: when the telemetry says `model_loaded: false` and the chosen detector is not the heuristic one, the row reads `<running detector> (fallback)` in amber. No backend change; `model_loaded` was already published.
 
@@ -133,7 +133,7 @@ The status line of each deferred or blocked entry is updated at the end, so that
 | 1 | `InputReconnectPass.m_run_refresh(fn_scan)`: if the engine runs, remember the mic name, stop the engine as `INPUT_LOST`, run the scan (the output sinks are closed and reopened around it, as before), and reopen the mic by name in the new list, also when the scan raised. Not running: only the scan | `input_reconnect_pass.py` |
 | 2 | The reopen part of `__m_try_reopen` is split out as `__m_reopen_lost` | same |
 | 3 | `DeviceController` gets this method as its refresh guard instead of the sinks-only one | `application_launcher.py` |
-| 4 | Webapp: `refreshDevices()` posts the refresh and updates the microphone, playback and routing lists; the output picker shows **↻ Refresh devices** (disabled while it runs) and no longer says "restart Simply Voice" | `wsOutputRouting.ts`, `OutputDestinationPicker.vue` |
+| 4 | Webapp: `refreshDevices()` posts the refresh and updates the microphone, playback and routing lists; the output picker shows **↻ Refresh devices** (disabled while it runs) and no longer says "restart Simply Voice" | `wsOutputRouting.ts`, `RaOutputDestinationPicker.vue` |
 
 **Behaviour.** While refreshing, audio stops for a moment (the stream is closed and reopened). A mic that is gone after the scan leaves the engine in `INPUT_LOST`; the normal reconnect pass picks it up when it returns. An engine the user stopped stays stopped.
 

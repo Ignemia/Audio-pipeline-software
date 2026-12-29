@@ -21,18 +21,18 @@ import EqPresetBar from './EqPresetBar.vue';
 import EqSpectrumSwitches from './EqSpectrumSwitches.vue';
 import NodePresetBar from './NodePresetBar.vue';
 import TabRow, { type TabItem } from './TabRow.vue';
-import PanelAec from './panels/PanelAec.vue';
-import PanelAncFilter from './panels/PanelAncFilter.vue';
-import PanelAncInput from './panels/PanelAncInput.vue';
-import PanelComp from './panels/PanelComp.vue';
-import PanelDenoise from './panels/PanelDenoise.vue';
-import PanelEq from './panels/PanelEq.vue';
-import PanelGate from './panels/PanelGate.vue';
-import PanelHpf from './panels/PanelHpf.vue';
-import PanelInput from './panels/PanelInput.vue';
-import PanelOutput from './panels/PanelOutput.vue';
-import PanelLimiter from './panels/PanelLimiter.vue';
-import PanelSpeechGate from './panels/PanelSpeechGate.vue';
+import RaPanelAec from './panels/RaPanelAec.vue';
+import RaPanelAncFilter from './panels/RaPanelAncFilter.vue';
+import RaPanelAncInput from './panels/RaPanelAncInput.vue';
+import RaPanelComp from './panels/RaPanelComp.vue';
+import RaPanelDenoise from './panels/RaPanelDenoise.vue';
+import RaPanelEq from './panels/RaPanelEq.vue';
+import RaPanelGate from './panels/RaPanelGate.vue';
+import RaPanelHpf from './panels/RaPanelHpf.vue';
+import RaPanelInput from './panels/RaPanelInput.vue';
+import RaPanelOutput from './panels/RaPanelOutput.vue';
+import RaPanelLimiter from './panels/RaPanelLimiter.vue';
+import RaPanelSpeechGate from './panels/RaPanelSpeechGate.vue';
 
 /** What the dialog of one node consists of, and how it differs from the others. */
 interface NodeDialog {
@@ -48,18 +48,18 @@ interface NodeDialog {
 }
 
 const PANELS: Record<NodeId, NodeDialog> = {
-  input: { panel: PanelInput },
-  output: { panel: PanelOutput },
-  anc_input: { panel: PanelAncInput },
-  anc_filter: { panel: PanelAncFilter },
-  aec: { panel: PanelAec },
-  gate: { panel: PanelGate },
-  speech_gate: { panel: PanelSpeechGate },
-  denoise: { panel: PanelDenoise },
-  hpf: { panel: PanelHpf },
-  comp: { panel: PanelComp },
-  eq: { panel: PanelEq, presetBar: EqPresetBar, headerExtras: EqSpectrumSwitches, isWide: true, isBusy: () => eqPresetState.busy },
-  limiter: { panel: PanelLimiter },
+  input: { panel: RaPanelInput },
+  output: { panel: RaPanelOutput },
+  anc_input: { panel: RaPanelAncInput },
+  anc_filter: { panel: RaPanelAncFilter },
+  aec: { panel: RaPanelAec },
+  gate: { panel: RaPanelGate },
+  speech_gate: { panel: RaPanelSpeechGate },
+  denoise: { panel: RaPanelDenoise },
+  hpf: { panel: RaPanelHpf },
+  comp: { panel: RaPanelComp },
+  eq: { panel: RaPanelEq, presetBar: EqPresetBar, headerExtras: EqSpectrumSwitches, isWide: true, isBusy: () => eqPresetState.busy },
+  limiter: { panel: RaPanelLimiter },
 };
 
 const entry = computed(() => (popup.nodeType ? PANELS[popup.nodeType] : null));

@@ -4,8 +4,8 @@ import { test } from 'node:test';
 import './appHarness.ts';
 import { mountComponent, type PageNode } from './mountComponent.ts';
 
-const { default: CompNormalizerCard } = await import('../src/components/panels/CompNormalizerCard.vue');
-const { default: LimiterGuardCard } = await import('../src/components/panels/LimiterGuardCard.vue');
+const { default: RaCompNormalizerCard } = await import('../src/components/panels/RaCompNormalizerCard.vue');
+const { default: RaLimiterGuardCard } = await import('../src/components/panels/RaLimiterGuardCard.vue');
 const { connection } = await import('../src/workstation/connection.ts');
 const { liveValues } = await import('../src/workstation/telemetryFeed.ts');
 
@@ -26,26 +26,26 @@ const LIMITER = { ceiling: -1, lookahead: 2, isBypassed: false };
 
 test('without a measurement the bars are empty', () => {
   for (const packet of [null, {}]) {
-    const comp = shown(CompNormalizerCard, { targetVolume: 0, whisperBoost: 4, yellTame: 40 }, packet);
+    const comp = shown(RaCompNormalizerCard, { targetVolume: 0, whisperBoost: 4, yellTame: 40 }, packet);
     assert.deepEqual([width(comp, '#norm-live-bar'), level(comp)], [0, '-- dB']);
-    const limiter = shown(LimiterGuardCard, LIMITER, packet);
+    const limiter = shown(RaLimiterGuardCard, LIMITER, packet);
     assert.deepEqual([width(limiter, '#scream-live-bar'), level(limiter)], [0, '-- dB']);
     assert.match(limiter.textContent, /No reading/);
   }
 });
 
 test('a measured level fills the bars', () => {
-  const comp = shown(CompNormalizerCard, { targetVolume: 0 }, { node_metrics: { comp: { custom_metrics: { output_dbfs: -18, gain_reduction_db: -3 } } } });
+  const comp = shown(RaCompNormalizerCard, { targetVolume: 0 }, { node_metrics: { comp: { custom_metrics: { output_dbfs: -18, gain_reduction_db: -3 } } } });
   assert.ok(width(comp, '#norm-live-bar') > 0);
   assert.equal(level(comp), '-18.0 dB');
   assert.match(comp.textContent, /Compressing/);
-  const limiter = shown(LimiterGuardCard, LIMITER, { output_peak_dbfs: -6 });
+  const limiter = shown(RaLimiterGuardCard, LIMITER, { output_peak_dbfs: -6 });
   assert.equal(level(limiter), '-6.0 dB');
   assert.match(limiter.textContent, /Below the ceiling/);
 });
 
 test('the limiter counts as at work at its ceiling, and never when it is off', () => {
   const packet = { node_metrics: { limiter: { custom_metrics: { output_true_peak_dbtp: -1, gain_reduction_db: -2.5 } } } };
-  assert.match(shown(LimiterGuardCard, LIMITER, packet).textContent, /Scream Blocked \(-2\.5 dB\)/);
-  assert.match(shown(LimiterGuardCard, { ...LIMITER, isBypassed: true }, packet).textContent, /Limiter is off/);
+  assert.match(shown(RaLimiterGuardCard, LIMITER, packet).textContent, /Scream Blocked \(-2\.5 dB\)/);
+  assert.match(shown(RaLimiterGuardCard, { ...LIMITER, isBypassed: true }, packet).textContent, /Limiter is off/);
 });

@@ -43,7 +43,7 @@ CHAIN_WITH_SPEECH_GATE: list[str] = [
 
 
 class TestSpeechGateNodeApi:
-    """The node can be added from "+ Add Filter" and configured from PanelSpeechGate."""
+    """The node can be added from "+ Add Filter" and configured from RaPanelSpeechGate."""
 
     @staticmethod
     def s_Edges(chain: list[str]) -> list[dict[str, object]]:

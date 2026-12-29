@@ -3,7 +3,7 @@
 // the parent goes on the card, and the slot is what stands under the buttons.
 import type { HelpKey } from '../../constants/clarifications';
 import ChoiceRow, { type ChoiceOption } from '../ChoiceRow.vue';
-import HelpBtn from './HelpBtn.vue';
+import RaHelpBtn from './RaHelpBtn.vue';
 
 defineProps<{
   label: string;
@@ -27,7 +27,7 @@ const emit = defineEmits<{ change: [value: Value] }>();
 <template>
   <div class="ra-param-card">
     <div class="ra-param-label-row">
-      <span class="ra-param-name-wrap"><span>{{ label }}</span><HelpBtn :help-key="help" /></span>
+      <span class="ra-param-name-wrap"><span>{{ label }}</span><RaHelpBtn :help-key="help" /></span>
       <span v-if="text !== undefined" :id="textId" class="ra-param-val" :class="{ 'ra-param-val--below': isTextBelow }">{{ text }}</span>
     </div>
     <ChoiceRow class="ra-seg-options" :class="layout && `ra-seg-options--${layout}`" button-class="ra-seg-opt-btn" :aria-label="label"

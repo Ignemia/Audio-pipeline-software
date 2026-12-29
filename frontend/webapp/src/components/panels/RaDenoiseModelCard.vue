@@ -5,7 +5,7 @@ import { modelSize, type DownloadState } from '../../workstation/modelsApi';
 import { isTightDialog } from '../../workstation/windowLayout';
 import { failedDownloads, inworldLine, NPU_HINT_RUN_COMMAND } from './denoiseCopy';
 import { modelsFor, needsNpuInstall } from './denoiseDevices';
-import ModelDownloadButton from './ModelDownloadButton.vue';
+import RaModelDownloadButton from './RaModelDownloadButton.vue';
 
 // The models of the chosen device; Advanced lists all of them.
 const props = defineProps<{ adv: boolean; device: string }>();
@@ -28,7 +28,7 @@ function buttonLabel(title: string, state: DownloadState): string {
     <div v-for="model in models" :key="model.id" class="ra-denoise-model-row" :class="{ 'has-download': !model.installed }">
       <span class="ra-param-name-wrap"><span>{{ model.title }} · {{ modelSize(model.download_bytes) }} · {{ model.license }}</span></span>
       <span v-if="model.installed" :id="`denoise-model-${model.id}`" class="ra-param-val">Installed</span>
-      <ModelDownloadButton v-else :id="`btn-denoise-download-${model.id}`" class="ra-denoise-download-btn" :aria-label="buttonLabel(model.title, model.state)" :state="model.state" @start="startDenoiseDownload(model.id)" @cancel="cancelDenoiseDownload(model.id)" />
+      <RaModelDownloadButton v-else :id="`btn-denoise-download-${model.id}`" class="ra-denoise-download-btn" :aria-label="buttonLabel(model.title, model.state)" :state="model.state" @start="startDenoiseDownload(model.id)" @cancel="cancelDenoiseDownload(model.id)" />
     </div>
     <div v-if="failed.length" class="ra-aec-loop-warning">
       <span><span v-for="line in failed" :key="line" class="ra-denoise-failed-line">{{ line }}</span></span>

@@ -12,8 +12,8 @@ Object.assign(PageNode.prototype, { getContext: () => null }); // nothing is dra
 Object.assign(window, { devicePixelRatio: 1, requestAnimationFrame: () => 1, cancelAnimationFrame: () => {} });
 Object.assign(globalThis, { requestAnimationFrame: () => 1, cancelAnimationFrame: () => {} });
 const PANELS: Record<NodeId, string> = {
-  input: 'PanelInput', output: 'PanelOutput', anc_input: 'PanelAncInput', anc_filter: 'PanelAncFilter', aec: 'PanelAec', gate: 'PanelGate',
-  speech_gate: 'PanelSpeechGate', denoise: 'PanelDenoise', hpf: 'PanelHpf', comp: 'PanelComp', eq: 'PanelEq', limiter: 'PanelLimiter',
+  input: 'RaPanelInput', output: 'RaPanelOutput', anc_input: 'RaPanelAncInput', anc_filter: 'RaPanelAncFilter', aec: 'RaPanelAec', gate: 'RaPanelGate',
+  speech_gate: 'RaPanelSpeechGate', denoise: 'RaPanelDenoise', hpf: 'RaPanelHpf', comp: 'RaPanelComp', eq: 'RaPanelEq', limiter: 'RaPanelLimiter',
 };
 
 const FOLDER = new URL('../src/components/panels/', import.meta.url);
@@ -58,9 +58,9 @@ test('every choice button reports whether it is chosen, and its group says of wh
 });
 
 test('a press on a choice is taken and shown', async () => {
-  const { default: ParamChoice } = await import('../src/components/panels/ParamChoice.vue');
+  const { default: RaParamChoice } = await import('../src/components/panels/RaParamChoice.vue');
   const chosen: unknown[] = [];
-  const { page } = mountComponent(ParamChoice, {
+  const { page } = mountComponent(RaParamChoice, {
     label: 'Mode', help: 'comp_detect_mode', value: false, onChange: (value: unknown) => chosen.push(value),
     options: [{ value: true, label: 'On' }, { value: false, label: 'Off' }],
   });
@@ -71,7 +71,7 @@ test('a press on a choice is taken and shown', async () => {
 });
 
 test('a lock button keeps its name', () => {
-  const eq = templates.find(({ name }) => name === 'PanelEq.vue')?.text ?? '';
+  const eq = templates.find(({ name }) => name === 'RaPanelEq.vue')?.text ?? '';
   assert.match(eq, />\s*Lock frequency\s*</);
   assert.match(eq, />\s*Lock gain\s*</);
   assert.doesNotMatch(eq, /Gain Free|Free Freq/);

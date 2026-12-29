@@ -393,31 +393,31 @@
       "methods": []
     },
     {
-      "name": "PanelDenoise",
+      "name": "RaPanelDenoise",
       "stereotype": "class",
       "change": "edit",
       "layer": "webapp",
-      "module": "frontend/webapp/src/components/panels/PanelDenoise.vue",
+      "module": "frontend/webapp/src/components/panels/RaPanelDenoise.vue",
       "doc": "Rebuilt Basic and Advanced panel.",
       "attributes": [],
       "methods": []
     },
     {
-      "name": "DenoiseLiveCard",
+      "name": "RaDenoiseLiveCard",
       "stereotype": "class",
       "change": "new",
       "layer": "webapp",
-      "module": "frontend/webapp/src/components/panels/DenoiseLiveCard.vue",
+      "module": "frontend/webapp/src/components/panels/RaDenoiseLiveCard.vue",
       "doc": "What runs now, on which GPU, frame time, late frames, added delay, noise removed.",
       "attributes": [],
       "methods": []
     },
     {
-      "name": "DenoiseModelCard",
+      "name": "RaDenoiseModelCard",
       "stereotype": "class",
       "change": "new",
       "layer": "webapp",
-      "module": "frontend/webapp/src/components/panels/DenoiseModelCard.vue",
+      "module": "frontend/webapp/src/components/panels/RaDenoiseModelCard.vue",
       "doc": "Install state, size, licence and Download button per model; Inworld runtime state and command.",
       "attributes": [],
       "methods": []
@@ -558,31 +558,31 @@
       "label": ""
     },
     {
-      "src": "PanelDenoise",
-      "dst": "DenoiseLiveCard",
+      "src": "RaPanelDenoise",
+      "dst": "RaDenoiseLiveCard",
       "kind": "composes",
       "label": ""
     },
     {
-      "src": "PanelDenoise",
-      "dst": "DenoiseModelCard",
+      "src": "RaPanelDenoise",
+      "dst": "RaDenoiseModelCard",
       "kind": "composes",
       "label": ""
     },
     {
-      "src": "PanelDenoise",
+      "src": "RaPanelDenoise",
       "dst": "DenoiseCopy",
       "kind": "uses",
       "label": ""
     },
     {
-      "src": "DenoiseModelCard",
+      "src": "RaDenoiseModelCard",
       "dst": "DenoiseApi",
       "kind": "uses",
       "label": ""
     },
     {
-      "src": "DenoiseLiveCard",
+      "src": "RaDenoiseLiveCard",
       "dst": "DenoiseApi",
       "kind": "uses",
       "label": ""
@@ -635,7 +635,7 @@
       "id": "firstuse",
       "title": "First use from the panel",
       "participants": [
-        "DenoiseModelCard",
+        "RaDenoiseModelCard",
         "DenoiseApi",
         "DenoiseController",
         "ModelController",
@@ -643,7 +643,7 @@
       ],
       "messages": [
         {
-          "from": "DenoiseModelCard",
+          "from": "RaDenoiseModelCard",
           "to": "DenoiseApi",
           "text": "load status",
           "note": "panel opened"
@@ -655,7 +655,7 @@
           "note": "recommended model for this GPU"
         },
         {
-          "from": "DenoiseModelCard",
+          "from": "RaDenoiseModelCard",
           "to": "DenoiseApi",
           "text": "Download clicked",
           "note": "size and licence shown first"
@@ -741,7 +741,7 @@
       "title": "Panel, cards, presets, help texts",
       "layer": "webapp",
       "files": [
-        "frontend/webapp/src/components/panels/PanelDenoise.vue",
+        "frontend/webapp/src/components/panels/RaPanelDenoise.vue",
         "frontend/webapp/src/constants/nodePresets.ts",
         "frontend/webapp/src/constants/overarchingPresets.ts",
         "frontend/webapp/src/constants/clarifications.ts"

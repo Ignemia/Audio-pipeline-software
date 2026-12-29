@@ -5,7 +5,7 @@ import { DEFAULT_SPEAKER_ID } from '../../constants/pipelineDefaults';
 import { audioDevices } from '../../workstation/audioDevices';
 import { deviceText } from '../../workstation/deviceText';
 import { inputValue } from '../../workstation/inputEvents';
-import HelpBtn from './HelpBtn.vue';
+import RaHelpBtn from './RaHelpBtn.vue';
 
 defineProps<{ label: string; device: string }>();
 defineEmits<{ change: [device: string] }>();
@@ -21,7 +21,7 @@ const speakers = computed(() =>
 <template>
   <div class="ra-param-card">
     <div class="ra-param-label-row">
-      <span class="ra-param-name-wrap"><span>{{ label }}</span><HelpBtn help-key="aec_ref_device" /></span>
+      <span class="ra-param-name-wrap"><span>{{ label }}</span><RaHelpBtn help-key="aec_ref_device" /></span>
     </div>
     <select v-select-face :aria-label="label" id="aec-ref-device-select" class="ra-form-select ra-aec-ref-select" @change="$emit('change', inputValue($event))">
       <option :value="DEFAULT_SPEAKER_ID" :selected="device === DEFAULT_SPEAKER_ID">Windows Default Playback Speakers (Auto)</option>

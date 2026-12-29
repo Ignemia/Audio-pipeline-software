@@ -700,7 +700,7 @@
       "title": "Webapp: hook client count in the speech gate panel (O3)",
       "layer": "webapp",
       "files": [
-        "frontend/webapp/src/components/panels/SpeechGateModelCard.vue",
+        "frontend/webapp/src/components/panels/RaSpeechGateModelCard.vue",
         "frontend/webapp/src/workstation/speechGateModelApi.ts"
       ],
       "tests": [],
@@ -932,7 +932,7 @@
     },
     {
       "id": "O3",
-      "text": "DECIDED 2026-12-10 (user): the speech gate panel shows the connected hook-client count (built: SpeechGateModelCard polls GET /api/hooks/vad/status every 3 s)."
+      "text": "DECIDED 2026-12-10 (user): the speech gate panel shows the connected hook-client count (built: RaSpeechGateModelCard polls GET /api/hooks/vad/status every 3 s)."
     },
     {
       "id": "D10",

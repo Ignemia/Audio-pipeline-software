@@ -7,13 +7,13 @@ import { handleLimiterCeiling, setLimiterReaction } from '../../workstation/limi
 import { settingsOf } from '../../workstation/nodeSettings';
 import { applyPopupToggle } from '../../workstation/wsPopup';
 import ChoiceRow from '../ChoiceRow.vue';
-import HelpBtn from './HelpBtn.vue';
-import ParamChoice from './ParamChoice.vue';
-import ParamSlider from './ParamSlider.vue';
+import RaHelpBtn from './RaHelpBtn.vue';
+import RaParamChoice from './RaParamChoice.vue';
+import RaParamSlider from './RaParamSlider.vue';
 import type { SliderSpec } from './sliderSpec';
-import SubTabs from './SubTabs.vue';
-import LimiterGuardCard from './LimiterGuardCard.vue';
-import LimiterLiveCard from './LimiterLiveCard.vue';
+import RaSubTabs from './RaSubTabs.vue';
+import RaLimiterGuardCard from './RaLimiterGuardCard.vue';
+import RaLimiterLiveCard from './RaLimiterLiveCard.vue';
 import { reactionText } from '../../workstation/limiterReaction';
 
 const REACTION_CHOICES = [
@@ -45,18 +45,18 @@ const reactionLabel = computed(() => reactionText(reactionMode.value, release.va
 
 <template>
   <div v-if="!adv" class="ra-param-grid">
-    <SubTabs :type="type" :adv="adv">
+    <RaSubTabs :type="type" :adv="adv">
       <template #live>
-        <LimiterGuardCard :ceiling="ceil" :lookahead="lookahead" :is-bypassed="settings.bypassed" />
+        <RaLimiterGuardCard :ceiling="ceil" :lookahead="lookahead" :is-bypassed="settings.bypassed" />
       </template>
       <template #main>
-        <ParamSlider :slider="ceilingSlider" @change="handleLimiterCeiling($event)">
+        <RaParamSlider :slider="ceilingSlider" @change="handleLimiterCeiling($event)">
           <ChoiceRow class="ra-target-vol-pills ra-target-vol-pills--grid" button-class="ra-seg-opt-btn ra-seg-opt-btn--tinted" is-two-line
             aria-label="Maximum Scream Ceiling" :options="LimiterPresetUiCatalog.CEILING_CHIPS" :value="ceil" @change="handleLimiterCeiling($event)" />
-        </ParamSlider>
+        </RaParamSlider>
         <div class="ra-param-card">
           <div class="ra-param-label-row">
-            <span class="ra-param-name-wrap"><span>Yell Clamp Reaction &amp; Recovery</span><HelpBtn help-key="lim_reaction" /></span>
+            <span class="ra-param-name-wrap"><span>Yell Clamp Reaction &amp; Recovery</span><RaHelpBtn help-key="lim_reaction" /></span>
             <span id="val-lim-reaction" class="ra-param-val ra-param-val--below">{{ reactionLabel }}</span>
           </div>
           <ChoiceRow class="ra-lim-reaction-group" button-class="ra-seg-opt-btn ra-seg-opt-btn--tinted" is-two-line
@@ -66,38 +66,38 @@ const reactionLabel = computed(() => reactionText(reactionMode.value, release.va
           </div>
         </div>
       </template>
-    </SubTabs>
+    </RaSubTabs>
   </div>
 
   <div v-else class="ra-param-grid">
-    <SubTabs :type="type" :adv="adv">
-      <template #live><LimiterLiveCard /></template>
+    <RaSubTabs :type="type" :adv="adv">
+      <template #live><RaLimiterLiveCard /></template>
       <template #levels>
-        <ParamSlider :slider="{ ...ceilingSlider, label: 'Ceiling' }" @change="nodeState.ceiling = $event" />
-        <ParamChoice label="True-Peak 4× ISP Guard" help="lim_true_peak" :text="truePeak ? 'Enabled' : 'Sample Only'"
+        <RaParamSlider :slider="{ ...ceilingSlider, label: 'Ceiling' }" @change="nodeState.ceiling = $event" />
+        <RaParamChoice label="True-Peak 4× ISP Guard" help="lim_true_peak" :text="truePeak ? 'Enabled' : 'Sample Only'"
           :options="[{ value: true, label: 'True-Peak On' }, { value: false, label: 'Off' }]" :value="truePeak"
           @change="applyPopupToggle('truePeak', $event)" />
       </template>
       <template #timing>
-        <ParamSlider :slider="{
+        <RaParamSlider :slider="{
           id: 'val-lim-rel', label: 'Release Time', help: 'lim_release', value: release,
           min: LimiterUiConstants.MIN_RELEASE_MS, max: LimiterUiConstants.MAX_RELEASE_MS, step: 5,
           text: `${release.toFixed(0)} ms`
         }" @change="nodeState.release = $event" />
-        <ParamSlider :slider="{
+        <RaParamSlider :slider="{
           id: 'val-lim-la', label: 'Look-ahead', help: 'lim_lookahead', value: lookahead,
           min: LimiterUiConstants.MIN_LOOKAHEAD_MS, max: LimiterUiConstants.MAX_LOOKAHEAD_MS, step: 0.1,
           text: `${lookahead.toFixed(1)} ms`
         }" @change="nodeState.lookahead = $event" />
-        <ParamSlider :slider="{
+        <RaParamSlider :slider="{
           id: 'val-lim-hold', label: 'Peak Hold Time', help: 'lim_hold', value: holdMs,
           min: LimiterUiConstants.MIN_HOLD_MS, max: LimiterUiConstants.MAX_HOLD_MS, step: 0.05,
           text: `${holdMs.toFixed(2)} ms`
         }" @change="nodeState.holdMs = $event" />
-        <ParamChoice label="Adaptive Release (PDR)" help="lim_auto_release"
+        <RaParamChoice label="Adaptive Release (PDR)" help="lim_auto_release"
           :options="[{ value: true, label: 'On (Adaptive)' }, { value: false, label: 'Off (Fixed)' }]" :value="autoRel"
           @change="applyPopupToggle('autoRelease', $event)" />
       </template>
-    </SubTabs>
+    </RaSubTabs>
   </div>
 </template>

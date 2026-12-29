@@ -14,12 +14,12 @@ import { applyPopupToggle, clearPresetSelection } from '../../workstation/wsPopu
 import { priorityEffect, priorityWhy } from './denoiseCopy';
 import { findDevice, modelsFor } from './denoiseDevices';
 import ChoiceRow from '../ChoiceRow.vue';
-import DenoiseDeviceCard from './DenoiseDeviceCard.vue';
-import DenoiseLiveCard from './DenoiseLiveCard.vue';
-import DenoiseModelCard from './DenoiseModelCard.vue';
-import ParamChoice from './ParamChoice.vue';
-import ParamSlider from './ParamSlider.vue';
-import SubTabs from './SubTabs.vue';
+import RaDenoiseDeviceCard from './RaDenoiseDeviceCard.vue';
+import RaDenoiseLiveCard from './RaDenoiseLiveCard.vue';
+import RaDenoiseModelCard from './RaDenoiseModelCard.vue';
+import RaParamChoice from './RaParamChoice.vue';
+import RaParamSlider from './RaParamSlider.vue';
+import RaSubTabs from './RaSubTabs.vue';
 
 const STRENGTH_CHOICES = DENOISE_PRESETS.map(({ id, label }) => ({ value: id, label, id: `btn-denoise-preset-${id}` }));
 
@@ -61,11 +61,11 @@ function setPreset(id: DenoisePresetId | 'custom'): void {
 
 <template>
   <div class="ra-param-grid">
-    <SubTabs :type="type" :adv="adv" :extra-tab="!adv && onGameCard ? PERFORMANCE_TAB : undefined">
-      <template #live><DenoiseLiveCard :adv="adv" :is-muted="settings.failPolicy === 'mute'" /></template>
+    <RaSubTabs :type="type" :adv="adv" :extra-tab="!adv && onGameCard ? PERFORMANCE_TAB : undefined">
+      <template #live><RaDenoiseLiveCard :adv="adv" :is-muted="settings.failPolicy === 'mute'" /></template>
       <template #processing>
-        <DenoiseDeviceCard :node-state="nodeState" />
-        <ParamSlider class="ra-param-card--wide" :slider="{
+        <RaDenoiseDeviceCard :node-state="nodeState" />
+        <RaParamSlider class="ra-param-card--wide" :slider="{
           id: 'val-denoise-lim', inputId: 'slider-denoise-limit', label: 'Strength', help: 'denoise_limit',
           spokenLabel: 'Noise removal strength', value: limit, min: DENOISE_LIMIT_MIN_DB, max: DENOISE_LIMIT_MAX_DB,
           step: 1, text: denoiseStrengthText(limit)
@@ -74,10 +74,10 @@ function setPreset(id: DenoisePresetId | 'custom'): void {
             <ChoiceRow class="ra-seg-options" button-class="ra-seg-opt-btn" aria-label="Strength" :options="STRENGTH_CHOICES"
               :value="settings.preset" @change="setPreset($event)" />
           </template>
-        </ParamSlider>
+        </RaParamSlider>
       </template>
       <template #models>
-        <DenoiseModelCard :adv="adv" :device="device" />
+        <RaDenoiseModelCard :adv="adv" :device="device" />
       </template>
       <template #performance>
         <div v-if="onGameCard" id="ra-denoise-priority-card" class="ra-param-card ra-param-card--wide">
@@ -90,16 +90,16 @@ function setPreset(id: DenoisePresetId | 'custom'): void {
           <div v-if="priorityRefused" id="denoise-priority-refused" class="ra-form-hint" :title="priorityRefused">Windows did not allow this, so your game goes first.</div>
         </div>
         <template v-if="adv">
-          <ParamChoice label="When the PC can't keep up" help="denoise_fail"
+          <RaParamChoice label="When the PC can't keep up" help="denoise_fail"
             :options="[{ value: 'dry', label: 'Let my mic through' }, { value: 'mute', label: 'Mute' }]"
             :value="settings.failPolicy === 'mute' ? 'mute' : 'dry'" @change="applyPopupToggle('failPolicy', $event)" />
-          <ParamSlider :slider="{
+          <RaParamSlider :slider="{
             inputId: 'slider-denoise-stability', label: 'Extra stability buffer', help: 'denoise_stability',
             spokenLabel: 'Extra stability buffer in milliseconds', value: stability, min: 0,
             max: DENOISE_STABILITY_MAX_MS, step: 5, text: `${stability} ms`
           }" @change="nodeState.stabilityMs = $event" />
         </template>
       </template>
-    </SubTabs>
+    </RaSubTabs>
   </div>
 </template>

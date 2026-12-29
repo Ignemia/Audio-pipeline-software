@@ -258,7 +258,7 @@ This is the third form of one problem (`KD-039`, `KD-046`). The earlier fixes ea
 | Step | Change | Files |
 | :- | :--- | :--- |
 | 1 | The engine keeps the set of backends configured since the settings were loaded, starting with the default | `speech_decision_engine.py` |
-| 2 | The notice names the detector that runs | `SpeechGateLiveCard.vue` |
+| 2 | The notice names the detector that runs | `RaSpeechGateLiveCard.vue` |
 
 **Option not taken**: accepting every missing model. A click on ResonantVAD without its file would then look successful.
 

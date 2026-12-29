@@ -7,7 +7,7 @@ import { levelPercent } from '../../workstation/liveTelemetry';
 import { gateReading } from '../../workstation/nodeReadings';
 import { settingsOf } from '../../workstation/nodeSettings';
 import { liveTelemetry } from '../../workstation/telemetryAge';
-import HelpBtn from './HelpBtn.vue';
+import RaHelpBtn from './RaHelpBtn.vue';
 import { calibrateGateRoomFloor, calibration } from '../../workstation/gateCalibration';
 
 const props = defineProps<{ nodeState: NodeBaseState; adv: boolean }>();
@@ -93,7 +93,7 @@ const stateText = computed(() => {
         <button id="btn-gate-calibrate" type="button" class="ra-btn-gate-calibrate" :disabled="calibration.calibrating" @click="calibrateGateRoomFloor()">
           {{ calibration.calibrating ? 'Stay silent…' : 'Measure room noise (stay silent for 1.5 s)' }}
         </button>
-        <HelpBtn help-key="gate_room" />
+        <RaHelpBtn help-key="gate_room" />
       </span>
     </div>
   </div>

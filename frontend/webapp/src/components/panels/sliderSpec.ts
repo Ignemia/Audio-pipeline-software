@@ -1,6 +1,6 @@
 import type { HelpKey } from '../../constants/clarifications';
 
-/** What a ParamSlider shows. */
+/** What a RaParamSlider shows. */
 export interface SliderSpec {
   /** Element id of the value readout. */
   id?: string;

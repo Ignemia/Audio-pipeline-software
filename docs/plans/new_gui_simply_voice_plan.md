@@ -80,7 +80,7 @@ All paths are under `frontend/webapp/src`.
 | `workstation/contextMenu.ts` | `openContextMenu(target, x, y)`; `closeContextMenu()`; `runMenuAction(action: MenuAction): void` |
 | `components/ContextMenu.vue` | Draws the items; knows nothing about nodes, so the final design can replace it alone |
 | `components/TestEnvironmentBar.vue` | Replaces `TopRibbon.vue` |
-| `components/panels/SubTabs.vue` | Props `type`, `adv`, `isSplit`, `extraTab`; one slot per tab |
+| `components/panels/RaSubTabs.vue` | Props `type`, `adv`, `isSplit`, `extraTab`; one slot per tab |
 | `components/TabRow.vue` | Every tab row: props `tabs`, `active`, `tabClass`, `activeClass`; emits `select`; arrow keys, `role="tablist"` |
 | `components/DialogCloseButton.vue` | The close button of the dialogs |
 

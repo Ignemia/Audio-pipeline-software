@@ -29,7 +29,7 @@
 | `AudioPipelineService` | class | **edit** | dsp_graph | `src/dsp_graph/audio_pipeline_service/audio_pipeline_service.py` |
 | `SpeechGateApiWiring` | class | **new** | app | `src/app/speech_gate_api_wiring/speech_gate_api_wiring.py` |
 | `SpeechGateModelApi` | class | **new** | webapp | `frontend/webapp/src/workstation/speechGateModelApi.ts` |
-| `SpeechGateModelCard` | class | **new** | webapp | `frontend/webapp/src/components/panels/SpeechGateModelCard.vue` |
+| `RaSpeechGateModelCard` | class | **new** | webapp | `frontend/webapp/src/components/panels/RaSpeechGateModelCard.vue` |
 | `GoldenVectorSuite` | class | **edit** | tests | `tests/golden/golden_vector_suite/golden_vector_suite.py` |
 
 ## 3. Class Diagram
@@ -50,7 +50,7 @@ classDiagram
   class AudioPipelineService
   class SpeechGateApiWiring
   class SpeechGateModelApi
-  class SpeechGateModelCard
+  class RaSpeechGateModelCard
   class GoldenVectorSuite
   ModelController ..> ModelDownloadService
   ModelDownloadService ..> SileroModelFetcher
@@ -64,7 +64,7 @@ classDiagram
   AudioPipelineService ..> SpeechGateNode
   SpeechGateNode ..> SpeechDecisionEngine
   SpeechGateApiWiring ..> ModelController
-  SpeechGateModelCard ..> SpeechGateModelApi
+  RaSpeechGateModelCard ..> SpeechGateModelApi
 ```
 
 ## 4. Signatures
@@ -150,8 +150,8 @@ Reactive speechGateModel state with fetchModelStatus, startModelDownload and fet
 - `startModelDownload() => Promise<boolean>`: POST /api/models/silero/download (button only).
 - `fetchHookClients() => Promise<boolean>`: GET /api/hooks/vad/status client count.
 
-### `SpeechGateModelCard` (new, webapp)
-Model status chip, hash-verified download button with progress/error and the push-to-talk hook client count; mounted in PanelSpeechGate.
+### `RaSpeechGateModelCard` (new, webapp)
+Model status chip, hash-verified download button with progress/error and the push-to-talk hook client count; mounted in RaPanelSpeechGate.
 
 
 ### `GoldenVectorSuite` (edit, tests)
@@ -170,13 +170,13 @@ Appends the heuristic-runner speech_gate case (out__node_speech_gate_heuristic);
 ## 6. Sequence: Explicit model download from the panel
 ```mermaid
 sequenceDiagram
-  participant SpeechGateModelCard
+  participant RaSpeechGateModelCard
   participant SpeechGateModelApi
   participant ModelController
   participant ModelDownloadService
   participant SileroModelFetcher
   participant AudioPipelineService
-  SpeechGateModelCard->>SpeechGateModelApi: startModelDownload()
+  RaSpeechGateModelCard->>SpeechGateModelApi: startModelDownload()
   SpeechGateModelApi->>ModelController: POST /api/models/silero/download
   ModelController->>ModelDownloadService: m_start()
   ModelDownloadService->>SileroModelFetcher: s_FetchModelAndLicense(dir)
@@ -191,7 +191,7 @@ sequenceDiagram
 | S2 | IVoiceActivitySource.m_get_vad_status, VadHealthReporter and the HealthController vad block | api | `src/api/vad_health_reporter/vad_health_reporter.py`, `src/api/health_controller/health_controller.py`, `src/dsp_nodes/speech_gate/speech_gate_node/utils.py` | `pytest tests/test_api/test_m13_health_vad_api.py -q` |
 | S3 | ModelDownloadState, ModelDownloadService (single-flight, reload hook), fetcher s_FetchModelAndLicense | api | `src/api/model_download_service/model_download_service.py`, `src/api/model_download_service/enums.py`, `tools/model_fetcher/silero_model_fetcher/silero_model_fetcher.py` | `pytest tests/test_api/test_model_download_service.py -q` |
 | S4 | ModelController, routes, HTTP 409 mapping, runner reload chain, composition | api | `src/api/model_controller/model_controller.py`, `src/api/api_route_constants/api_route_constants.py`, `src/api/http_status_mapper/http_status_mapper.py`, `src/dsp_nodes/speech_gate/speech_decision_engine/speech_decision_engine.py`, `src/app/speech_gate_api_wiring/speech_gate_api_wiring.py` | `pytest tests/test_api/test_model_api.py tests/test_dsp/test_speech_gate_reload.py -q` |
-| S5 | Webapp download card, health-driven banner and hook client count | webapp | `frontend/webapp/src/workstation/speechGateModelApi.ts`, `frontend/webapp/src/components/panels/SpeechGateModelCard.vue`, `frontend/webapp/src/components/panels/PanelSpeechGate.vue` | `npm run check:standards; npm run typecheck; npm run build (in frontend/)` |
+| S5 | Webapp download card, health-driven banner and hook client count | webapp | `frontend/webapp/src/workstation/speechGateModelApi.ts`, `frontend/webapp/src/components/panels/RaSpeechGateModelCard.vue`, `frontend/webapp/src/components/panels/RaPanelSpeechGate.vue` | `npm run check:standards; npm run typecheck; npm run build (in frontend/)` |
 | S6 | Docs: GUI_SPECIFICATION 8.1, MANUAL_TESTING_PLAN TC21, ARCHITECTURE routes | docs | `MANUAL_TESTING_PLAN.md`, `GUI_SPECIFICATION.md`, `ARCHITECTURE.md` | `py tools/docs_extractor/__init__.py --verify` |
 
 ## 8. TDD Test Contract (automated tests written and passing; not done: T-13001D-08)
@@ -223,7 +223,7 @@ sequenceDiagram
 - **D6**: AS-BUILT: after a download only the gates set to Silero get a new detector, built on the download thread (gates already running it are skipped). The prepared runners travel inside the executor command, so the DSP thread only installs them, never builds, and refuses a preparation made stale by a settings change. The status reports `loaded`, or why not (no gate uses the model, or a fallback still runs). Injected (pinned) runners are never replaced.
 - **D7**: AS-BUILT: the service receives the fetcher as an injected callable (SileroModelFetcher.s_FetchModelAndLicense, licence first, then the model) from SpeechGateApiWiring, so src/api never imports tools/. The Docker runtime image copies tools/model_fetcher for that reason.
 - **D8**: AS-BUILT: a second start returns StatusCode.CONFLICT, which HttpStatusMapper maps to HTTP 409.
-- **O1**: DECIDED 2026-12-10 (user): yes: show a one-time hint banner (no download) when the heuristic runner is active. Built as the info text of SpeechGateModelCard plus the existing live-card banner.
+- **O1**: DECIDED 2026-12-10 (user): yes: show a one-time hint banner (no download) when the heuristic runner is active. Built as the info text of RaSpeechGateModelCard plus the existing live-card banner.
 - **O2**: DECIDED 2026-12-10 (user): deferred: the installer download step belongs to M21.
 
 ## 10. Risks

@@ -182,7 +182,7 @@ stateDiagram-v2
 | `DenoiseSleepState` | new enum: `ACTIVE`, `DRAINING`, `ASLEEP` |
 | `SpeechGateNode` | implements `IGateStateSource` |
 | `DenoiseNode` | implements `IUpstreamGateAware`; status gets `asleep` |
-| `PanelDenoise` | shows "Resting while you are silent"; hints when no speech gate comes first |
+| `RaPanelDenoise` | shows "Resting while you are silent"; hints when no speech gate comes first |
 
 The gate state must be read after the gate and before AI Denoise has processed the same block, so `Pipeline_Evaluate_Chain` passes it on while it walks the chain. `SpeechGateNode` and `DenoiseNode` are at 499 of 500 lines, so one helper moves out of each first.
 

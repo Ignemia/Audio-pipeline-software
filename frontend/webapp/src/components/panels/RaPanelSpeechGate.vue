@@ -14,14 +14,14 @@ import {
 import {
   CLOSE_DELAY_MARKS, LOOKAHEAD_MARKS, LOOKAHEAD_SHORT_MARKS, MIN_LEVEL_MARKS, MIN_SPEECH_MARKS, SENSITIVITY_MARKS,
 } from '../../workstation/sliderScales';
-import SliderScale from './SliderScale.vue';
-import ParamChoice from './ParamChoice.vue';
-import ParamSlider from './ParamSlider.vue';
+import RaSliderScale from './RaSliderScale.vue';
+import RaParamChoice from './RaParamChoice.vue';
+import RaParamSlider from './RaParamSlider.vue';
 import type { SliderSpec } from './sliderSpec';
-import SubTabs from './SubTabs.vue';
-import SpeechGateLiveCard from './SpeechGateLiveCard.vue';
-import SpeechGateModelCard from './SpeechGateModelCard.vue';
-import SpeechGateSingingHint from './SpeechGateSingingHint.vue';
+import RaSubTabs from './RaSubTabs.vue';
+import RaSpeechGateLiveCard from './RaSpeechGateLiveCard.vue';
+import RaSpeechGateModelCard from './RaSpeechGateModelCard.vue';
+import RaSpeechGateSingingHint from './RaSpeechGateSingingHint.vue';
 
 // Popup for SpeechGateNode (plan v2.1 §4, Q5): the "Singing opens gate" toggle sits at the top of
 // Basic mode; Advanced exposes every SpeechGateParamKeys value with the backend's ranges.
@@ -97,98 +97,98 @@ function setOpenThreshold(value: number): void {
 
 <template>
   <div class="ra-param-grid">
-    <ParamChoice class="ra-param-card--wide ra-param-card--accent" label="Singing Opens Gate" help="sgate_singing"
+    <RaParamChoice class="ra-param-card--wide ra-param-card--accent" label="Singing Opens Gate" help="sgate_singing"
       :text="settings.singingOpensGate ? 'On' : 'Off (Speech Only)'"
       :options="[{ value: false, label: 'Speech Only', id: 'btn-sgate-singing-off' }, { value: true, label: 'Speech + Singing', id: 'btn-sgate-singing-on' }]"
       :value="Boolean(settings.singingOpensGate)" @change="applyPopupToggle('singingOpensGate', $event)">
-      <SpeechGateSingingHint v-if="settings.singingOpensGate && !isCompact" />
-    </ParamChoice>
-    <SubTabs v-if="!adv" :type="type" :adv="adv" :is-split="isModelMissing">
-      <template #live><SpeechGateLiveCard :node-state="nodeState" :adv="adv" /></template>
-      <template #model><SpeechGateSingingHint v-if="settings.singingOpensGate && isCompact" /><SpeechGateModelCard :adv="adv" /></template>
+      <RaSpeechGateSingingHint v-if="settings.singingOpensGate && !isCompact" />
+    </RaParamChoice>
+    <RaSubTabs v-if="!adv" :type="type" :adv="adv" :is-split="isModelMissing">
+      <template #live><RaSpeechGateLiveCard :node-state="nodeState" :adv="adv" /></template>
+      <template #model><RaSpeechGateSingingHint v-if="settings.singingOpensGate && isCompact" /><RaSpeechGateModelCard :adv="adv" /></template>
       <template #detection>
-        <ParamSlider :slider="{
+        <RaParamSlider :slider="{
           id: 'val-sgate-sens', inputId: 'slider-sgate-sens', label: 'Speech Sensitivity', help: 'sgate_sensitivity',
           value: sensitivity, ...SpeechGateUiConstants.SENSITIVITY_SLIDER, text: String(sensitivity)
         }" @change="onSensitivity($event)">
-          <SliderScale :marks="SENSITIVITY_MARKS" />
-        </ParamSlider>
-        <ParamSlider :slider="minLevelSlider" @change="nodeState.minLevelDb = $event">
-          <SliderScale :marks="MIN_LEVEL_MARKS" />
-        </ParamSlider>
-        <ParamChoice label="Gate Output" help="sgate_output"
+          <RaSliderScale :marks="SENSITIVITY_MARKS" />
+        </RaParamSlider>
+        <RaParamSlider :slider="minLevelSlider" @change="nodeState.minLevelDb = $event">
+          <RaSliderScale :marks="MIN_LEVEL_MARKS" />
+        </RaParamSlider>
+        <RaParamChoice label="Gate Output" help="sgate_output"
           :options="[{ value: 'gate', label: 'Mute Non-Speech' }, { value: 'observe', label: 'Detect Only (Pass Audio)' }]"
           :value="settings.gateMode === 'observe' ? 'observe' : 'gate'" @change="applyPopupToggle('gateMode', $event)" />
       </template>
       <template #timing>
-        <ParamSlider :slider="minSpeechSlider" @change="setMinimumSpeech($event)">
-          <SliderScale :marks="MIN_SPEECH_MARKS" />
-        </ParamSlider>
-        <ParamSlider :slider="closeDelaySlider" @change="setOwned('hangoverMs', $event)">
-          <SliderScale :marks="CLOSE_DELAY_MARKS" />
-        </ParamSlider>
-        <ParamSlider class="ra-param-card--wide" :slider="lookaheadSlider" @change="lookahead.drag($event)" @release="onLookahead($event)">
-          <SliderScale :marks="LOOKAHEAD_MARKS" />
-        </ParamSlider>
+        <RaParamSlider :slider="minSpeechSlider" @change="setMinimumSpeech($event)">
+          <RaSliderScale :marks="MIN_SPEECH_MARKS" />
+        </RaParamSlider>
+        <RaParamSlider :slider="closeDelaySlider" @change="setOwned('hangoverMs', $event)">
+          <RaSliderScale :marks="CLOSE_DELAY_MARKS" />
+        </RaParamSlider>
+        <RaParamSlider class="ra-param-card--wide" :slider="lookaheadSlider" @change="lookahead.drag($event)" @release="onLookahead($event)">
+          <RaSliderScale :marks="LOOKAHEAD_MARKS" />
+        </RaParamSlider>
       </template>
-    </SubTabs>
-    <SubTabs v-else :type="type" :adv="adv" :is-split="isModelMissing">
-      <template #live><SpeechGateLiveCard :node-state="nodeState" :adv="adv" /></template>
-      <template #model><SpeechGateSingingHint v-if="settings.singingOpensGate && isCompact" /><SpeechGateModelCard :adv="adv" /></template>
+    </RaSubTabs>
+    <RaSubTabs v-else :type="type" :adv="adv" :is-split="isModelMissing">
+      <template #live><RaSpeechGateLiveCard :node-state="nodeState" :adv="adv" /></template>
+      <template #model><RaSpeechGateSingingHint v-if="settings.singingOpensGate && isCompact" /><RaSpeechGateModelCard :adv="adv" /></template>
       <template #detection>
-        <ParamChoice label="Detector Backend" help="sgate_backend"
+        <RaParamChoice label="Detector Backend" help="sgate_backend"
           :options="[{ value: 'silero_onnx', label: 'Silero VAD (Neural)' }, { value: 'heuristic', label: 'Heuristic (Built‑in)' }]"
           :value="settings.backend === 'heuristic' ? 'heuristic' : 'silero_onnx'"
           @change="applyPopupToggle('backend', $event)" />
-        <ParamSlider :slider="{
+        <RaParamSlider :slider="{
           id: 'val-sgate-on', label: 'Open Probability', help: 'sgate_thresholds', value: settings.onThresh,
           ...SpeechGateUiConstants.ON_THRESH_SLIDER, text: settings.onThresh.toFixed(2)
         }" @change="setOpenThreshold($event)" />
-        <ParamSlider :slider="{
+        <RaParamSlider :slider="{
           id: 'val-sgate-off', label: 'Close Probability', help: 'sgate_thresholds', value: settings.offThresh,
           ...SpeechGateUiConstants.OFF_THRESH_SLIDER, max: closeThresholdLimit(settings.onThresh),
           text: settings.offThresh.toFixed(2)
         }" @change="setOwned('offThresh', $event)" />
-        <ParamSlider :slider="minLevelSlider" @change="nodeState.minLevelDb = $event" />
-        <ParamSlider :slider="{
+        <RaParamSlider :slider="minLevelSlider" @change="nodeState.minLevelDb = $event" />
+        <RaParamSlider :slider="{
           label: 'Probability Smoothing', help: 'sgate_smoothing', value: settings.smoothMs,
           ...SpeechGateUiConstants.SMOOTH_SLIDER, text: `${Math.round(settings.smoothMs)} ms`
         }" @change="nodeState.smoothMs = $event" />
       </template>
       <template #timing>
-        <ParamSlider :slider="lookaheadSlider" @change="lookahead.drag($event)" @release="onLookahead($event)">
-          <SliderScale :marks="LOOKAHEAD_SHORT_MARKS" />
-        </ParamSlider>
-        <ParamSlider :slider="{ ...closeDelaySlider, label: 'Close Delay (Hangover)', ...SpeechGateUiConstants.HANGOVER_SLIDER }"
+        <RaParamSlider :slider="lookaheadSlider" @change="lookahead.drag($event)" @release="onLookahead($event)">
+          <RaSliderScale :marks="LOOKAHEAD_SHORT_MARKS" />
+        </RaParamSlider>
+        <RaParamSlider :slider="{ ...closeDelaySlider, label: 'Close Delay (Hangover)', ...SpeechGateUiConstants.HANGOVER_SLIDER }"
           @change="setOwned('hangoverMs', $event)" />
-        <ParamSlider :slider="{
+        <RaParamSlider :slider="{
           label: 'Minimum Open Hold', help: 'sgate_min_hold', value: settings.minHoldMs,
           ...SpeechGateUiConstants.MIN_HOLD_SLIDER, text: `${Math.round(settings.minHoldMs)} ms`
         }" @change="setOwned('minHoldMs', $event)" />
-        <ParamSlider :slider="minSpeechSlider" @change="setMinimumSpeech($event)" />
-        <ParamSlider :slider="{
+        <RaParamSlider :slider="minSpeechSlider" @change="setMinimumSpeech($event)" />
+        <RaParamSlider :slider="{
           label: 'Fade In (Attack)', help: 'sgate_attack', value: settings.attackMs,
           ...SpeechGateUiConstants.ATTACK_SLIDER, text: `${settings.attackMs.toFixed(1)} ms`
         }" @change="nodeState.attackMs = $event" />
-        <ParamSlider :slider="{
+        <RaParamSlider :slider="{
           label: 'Fade Out (Release)', help: 'sgate_release', value: settings.releaseMs,
           ...SpeechGateUiConstants.RELEASE_SLIDER, text: `${Math.round(settings.releaseMs)} ms`
         }" @change="setOwned('releaseMs', $event)" />
       </template>
       <template #output>
-        <ParamSlider :slider="{
+        <RaParamSlider :slider="{
           label: 'Level when closed', help: 'sgate_floor', value: settings.floorDb, ...SpeechGateUiConstants.FLOOR_SLIDER,
           text: settings.floorDb <= -120 ? 'Full Mute' : `${Math.round(settings.floorDb)} dB`
         }" @change="nodeState.floorDb = $event" />
-        <ParamChoice label="If detection fails" help="sgate_fail_policy"
+        <RaParamChoice label="If detection fails" help="sgate_fail_policy"
           :options="[{ value: 'fail_open', label: 'Let my mic through' }, { value: 'fail_closed', label: 'Mute' }]"
           :value="settings.failPolicy === 'fail_closed' ? 'fail_closed' : 'fail_open'"
           @change="applyPopupToggle('failPolicy', $event)" />
-        <ParamChoice class="ra-param-card--wide" label="Push-to-Talk Release Alignment" help="sgate_ptt_align"
+        <RaParamChoice class="ra-param-card--wide" label="Push-to-Talk Release Alignment" help="sgate_ptt_align"
           :text="settings.pttReleaseAlign !== false ? 'On' : 'Off'"
           :options="[{ value: true, label: 'On (Hold Key Through Tail)' }, { value: false, label: 'Off (Release At Decision)' }]"
           :value="settings.pttReleaseAlign !== false" @change="applyPopupToggle('pttReleaseAlign', $event)" />
       </template>
-    </SubTabs>
+    </RaSubTabs>
   </div>
 </template>

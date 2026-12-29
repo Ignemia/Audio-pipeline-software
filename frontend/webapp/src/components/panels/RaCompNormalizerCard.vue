@@ -7,7 +7,7 @@ import { dbText, levelPercent, lufsText } from '../../workstation/liveTelemetry'
 import { signedText } from '../../workstation/minusSign';
 import { compReading } from '../../workstation/nodeReadings';
 import { liveTelemetry } from '../../workstation/telemetryAge';
-import HelpBtn from './HelpBtn.vue';
+import RaHelpBtn from './RaHelpBtn.vue';
 
 defineProps<{ targetVolume: number }>();
 
@@ -41,7 +41,7 @@ const view = computed(() => {
     <div class="ra-normalizer-header">
       <span class="ra-normalizer-title">
         <span>Dynamic Vocal Normalizer</span>
-        <HelpBtn help-key="comp_whisper_boost" />
+        <RaHelpBtn help-key="comp_whisper_boost" />
       </span>
       <span id="norm-status-pill" class="ra-normalizer-status-pill">{{ view.pill }}</span>
     </div>

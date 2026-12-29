@@ -42,7 +42,7 @@ On its own the speech gate (Silero) decides 36–65 ms after the −36 dB crossi
   - Changing `D` resets the delay line, as the compressor does.
 - **Constants** (`GateConstants`):
   - `MIN_LOOKAHEAD_MS = 0.0`, `MAX_LOOKAHEAD_MS = 50.0`, `DEFAULT_LOOKAHEAD_MS = 0.0`;
-  - the Basic choices (0, 5, 10, 20, 40) are `LOOKAHEAD_BASIC_MS` in `PanelGate.vue`;
+  - the Basic choices (0, 5, 10, 20, 40) are `LOOKAHEAD_BASIC_MS` in `RaPanelGate.vue`;
   - `MSG_INVALID_LOOKAHEAD`.
 - **Param key and telemetry**:
   - `GateParamKeys.LOOKAHEAD_MS = "lookaheadMs"`;
@@ -50,7 +50,7 @@ On its own the speech gate (Silero) decides 36–65 ms after the −36 dB crossi
 - **Config**:
   - `DefaultSettingsFactory` gate default **`20.0 ms`** (open question O1);
   - `SettingsValueDomainConstants` float range `0–50`.
-- **Webapp**: `pipelineDefaults.ts`, `PanelGate` Basic/Advanced controls, a help entry `gate_lookahead`, and a node card row.
+- **Webapp**: `pipelineDefaults.ts`, `RaPanelGate` Basic/Advanced controls, a help entry `gate_lookahead`, and a node card row.
 - **Correction to my earlier suggestion**: a Noise Gate lookahead **adds `D` ms** of delay. It cannot share the speech gate's delay without coupling the two nodes across the graph. That coupling would break node independence, so it is not proposed here.
 
 ### 2.2 Speech gate lookahead becomes a continuous range 20 ms – 4 s, default 120 ms
@@ -66,7 +66,7 @@ On its own the speech gate (Silero) decides 36–65 ms after the −36 dB crossi
 - **Presets**: conversation `120`, noisy_desk `120`, whisper_sensitive `200`, fast_ptt `60` ms.
   - Fastest-option rule: fast_ptt 60 + compressor 5 + limiter 5 = 70 ≤ 80 ms. The slider minimum is 20 ms.
   - With the Noise Gate the budget test also adds its lookahead: fast_ptt 60 + 5 + 5 + gate 0 (Off) = 70 ms.
-- **Webapp (`PanelSpeechGate.vue`)**: Basic and Advanced both get a log-scaled slider from 20 ms to 4 s, reusing the onset-slider mapping, and the read-out switches to seconds above 1 s.
+- **Webapp (`RaPanelSpeechGate.vue`)**: Basic and Advanced both get a log-scaled slider from 20 ms to 4 s, reusing the onset-slider mapping, and the read-out switches to seconds above 1 s.
 - **Other places**:
   - the node card fallback and `clarifications.ts` (`sgate_lookahead`: default 120 ms; longer means more delay; only clipped starts need more);
   - DSP spec, GUI §8.1, m13 plan table;

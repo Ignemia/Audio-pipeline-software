@@ -5,7 +5,7 @@ from src.dsp_math import DspConstants
 
 
 class HpfSlopeOrder(TextEnum):
-    """Supported slope strings (matching PanelHpf.vue) and their filter orders."""
+    """Supported slope strings (matching RaPanelHpf.vue) and their filter orders."""
 
     ORDER_1 = "6 dB/oct"
     ORDER_2 = "12 dB/oct"

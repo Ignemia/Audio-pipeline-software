@@ -6,9 +6,9 @@ import { HpfUiConstants, type HpfSlope } from '../../constants/hpfUiConstants';
 import { drawHpfCurve } from '../../workstation/hpfCanvas';
 import { settingsOf } from '../../workstation/nodeSettings';
 import { applyPopupToggle } from '../../workstation/wsPopup';
-import HelpBtn from './HelpBtn.vue';
-import ParamChoice from './ParamChoice.vue';
-import ParamSlider from './ParamSlider.vue';
+import RaHelpBtn from './RaHelpBtn.vue';
+import RaParamChoice from './RaParamChoice.vue';
+import RaParamSlider from './RaParamSlider.vue';
 import { inputValue } from '../../workstation/inputEvents';
 
 const props = defineProps<{ type: NodeId; nodeState: NodeBaseState; adv: boolean }>();
@@ -55,24 +55,24 @@ watch(() => [settings.value.cutoff, settings.value.slope, settings.value.qFactor
 
 <template>
   <div v-if="!adv" class="ra-param-stack">
-    <ParamChoice label="Desk Rumble &amp; Plosive Filter" help="hpf_cutoff" text-id="val-hpf-basic" :text="`${settings.cutoff} Hz`"
+    <RaParamChoice label="Desk Rumble &amp; Plosive Filter" help="hpf_cutoff" text-id="val-hpf-basic" :text="`${settings.cutoff} Hz`"
       :options="HPF_CUTOFF_CHOICES" :value="settings.cutoff" @change="applyPopupToggle('cutoff', $event)" />
   </div>
 
   <div v-else class="ra-param-stack">
     <div class="ra-hpf-curve"><canvas id="hpf-canvas" ref="canvas"></canvas></div>
     <div class="ra-param-grid">
-      <ParamSlider :slider="{
+      <RaParamSlider :slider="{
         id: 'val-hpf-cut', label: 'Cutoff Frequency', help: 'hpf_cutoff', value: settings.cutoff,
         ...HpfUiConstants.CUTOFF_SLIDER, text: `${settings.cutoff} Hz`
       }" @change="nodeState.cutoff = $event" />
-      <ParamSlider :slider="{
+      <RaParamSlider :slider="{
         id: 'val-hpf-q', label: 'Q Resonance Factor', help: 'hpf_q', value: settings.qFactor,
         ...HpfUiConstants.Q_SLIDER, text: settings.qFactor.toFixed(3)
       }" @change="setQ($event)" />
       <div class="ra-param-card ra-param-card--wide">
         <div class="ra-param-label-row">
-          <span class="ra-param-name-wrap"><span>Filter Slope</span><HelpBtn help-key="hpf_slope" /></span>
+          <span class="ra-param-name-wrap"><span>Filter Slope</span><RaHelpBtn help-key="hpf_slope" /></span>
         </div>
         <select v-select-face aria-label="Filter Slope" class="ra-form-select" @change="nodeState.slope = inputValue($event)">
           <option v-for="o in SLOPES" :key="o.value" :value="o.value" :selected="settings.slope === o.value">{{ o.label }}</option>
