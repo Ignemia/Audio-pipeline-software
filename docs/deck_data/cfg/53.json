@@ -1,1 +1,1 @@
-{"class_id":53,"class_name":"TelemetryStreamConstants","file":"src/api/telemetry_stream_constants/telemetry_stream_constants.py","methods":{}}
+{"class_id":53,"class_name":"SseStreamConstants","file":"src/api/sse_stream_constants/sse_stream_constants.py","methods":{}}
