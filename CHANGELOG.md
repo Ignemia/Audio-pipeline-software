@@ -8,6 +8,19 @@ Phase 3 baseline of 2026-12-04, which covers everything before it.
 
 # Unreleased
 
+## One list of ready-made setups (2026-12-29)
+
+- **Settings → Set Up Everything at Once** and the question at the first start now offer the same eight setups. New are
+  **Microphone further away, quiet room** and **Microphone further away, noisy place**; they have the values of the two
+  presets of that kind. The list also has **Custom**, your own settings.
+- The other presets of the Settings page (for a close microphone, and Broadcast Pro) are gone, and so is the button
+  **Set up for what I do…**. If you used one of the old presets, everything sounds as before and the list shows
+  **Custom**.
+- As soon as you change a filter after choosing a setup, the list shows **Custom**.
+- A setup chosen on the Settings page puts its filters into Basic, like the answer at the first start.
+- Settings files have version 12 (settings schema 12). Older files and exports still load; the old preset is left out,
+  and an import says so. A copy of the old file is kept as `settings.v11.json`.
+
 ## Devices that cannot be read are not called missing (2026-12-29)
 
 - When Windows does not let the app read the sound devices, the page says **The sound devices could not be read**. It

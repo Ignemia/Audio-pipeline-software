@@ -30,7 +30,7 @@ Four tabs below the title bar: **Graph view**, **Stats**, **Settings** and **Com
   - A recording whose sound cannot be loaded says so in place of its waveform, and one that was not deleted gives the reason above the list.
   - With the focus on a waveform the arrow keys move by one second, Home and End to the ends.
   - The live monitor in the browser pauses while a take plays, then continues. A monitor played by the server keeps playing.
-  - **Compare ↗** in a node dialog opens Compare. The dialog waits with its unsaved changes until you return to the graph. An import, Reset Defaults, a profile or another application preset replaces the values of all nodes, so it closes the dialog without saving; what is heard is then what the replaced settings say, and after an import your own selection from before the dialog. A new detail level or microphone saved in Settings is taken into the dialog.
+  - **Compare ↗** in a node dialog opens Compare. The dialog waits with its unsaved changes until you return to the graph. An import, Reset Defaults, or a ready-made setup replaces the values of all nodes, so it closes the dialog without saving; what is heard is then what the replaced settings say, and after an import your own selection from before the dialog. A new detail level or microphone saved in Settings is taken into the dialog.
   - In a small window or below 790 px of height the right side has the tabs **Sound** and **Details**. Only the list of takes scrolls.
 - **Test environment bar**: above the window and only with `--test-env`. It holds the window sizes and the preset, mode and environment labels.
 
@@ -80,7 +80,7 @@ A filled monitor button means the node is heard in the monitor. `LOCKED` or a fa
 
 - Mic Input and Virtual Output cannot be removed. Locked nodes have no menu. **Disconnect** is missing when a node has no wires.
 - **Connect to…** lists the inputs of the other nodes, so that a wire needs no dragging. The menu key and Shift+F10 open the menu of the card that has the focus.
-- **Turn off** / **Turn on** is saved like the switch in the dialog and sets the application preset to Custom.
+- **Turn off** / **Turn on** is saved like the switch in the dialog and ends the use of a ready-made setup: **Settings** then shows **Custom**. So does every other changed value of a node; new wires and a new detail level do not.
 - The menu closes on Escape, Tab, a click elsewhere, scrolling and a change of view. The arrow keys move through it.
 - It replaces the × button on the cards. `constants/contextMenu.ts` decides the entries, `workstation/contextMenu.ts` runs them, `RaGraphContextMenu.vue` closes the menu when the graph moves or leaves, and `RaContextMenu.vue` only draws it, so the final design can replace it alone.
 
@@ -302,7 +302,9 @@ The first two share a line, the red button fills the line below. `GameWarningPai
 
 ### First-start question (`RaProfilePicker.vue`)
 
-A new installation asks **What do you mostly do?** once. The answer sets up the whole chain with existing nodes and settings; sound devices, noise removal model and device stay. **Keep my settings** closes it for good. **Set up for what I do…** on the Settings tab opens it again. People who already have saved settings are not asked.
+A new installation asks **What do you mostly do?** once. The answer sets up the whole chain with existing nodes and settings; sound devices, noise removal model and device stay. **Keep my settings** closes it for good. People who already have saved settings are not asked. All eight choices are in sight at once, also at 720 × 480.
+
+The same eight setups are the list **Set Up Everything at Once** on the Settings tab (`RaSettingsPresets.vue`), with **Custom** as the last entry. It shows the setup in use, or **Custom** when the question is unanswered, was skipped, or a node was changed since. A chosen setup waits for **OK**, is sent after the other settings of the page, and puts its nodes into Basic. Choosing **Custom** changes no node. The app holds the list and the answer (`GET /api/profiles`, `usage_profile`); the page has no copy.
 
 | Choice | Chain between microphone and output |
 | :--- | :--- |
@@ -312,8 +314,10 @@ A new installation asks **What do you mostly do?** once. The answer sets up the 
 | A headset in a loud place | high-pass, speech gate (whisper preset), denoise, compressor that lifts whispers and holds back shouting, limiter |
 | Meetings with loudspeakers | echo cancelling with dereverb, high-pass, speech gate, denoise (Strong), compressor, limiter |
 | Calls where every word counts | echo cancelling (left out with earbuds), high-pass, speech gate, denoise, light compressor, limiter |
+| Microphone further away, quiet room | the whole default chain (120 ms look-ahead), microphone level +5 dB, a compressor that lifts quiet speech, equalizer preset `radio` for the pitch in use |
+| Microphone further away, noisy place | the whole default chain (120 ms look-ahead), microphone level +4.5 dB, denoise at 40 dB, noise gate that closes further, equalizer preset `clarity` for the pitch in use |
 
-All but the second use 60 ms of speech gate look-ahead to keep calls quick. Afterwards the window shows the total delay to enter in OBS.
+The other five use 60 ms of speech gate look-ahead to keep calls quick. Afterwards the window shows the total delay to enter in OBS.
 
 **Low-quality microphone hint:** a microphone that runs at 24 kHz or less, such as Bluetooth earbuds in a call, shows a hint in the microphone popup and in this window.
 

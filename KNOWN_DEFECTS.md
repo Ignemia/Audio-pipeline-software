@@ -561,7 +561,7 @@ A potential defect (PD) is behaviour that is decided for now and is looked at ag
 
 - **Status**: `Decided` (2026-12-29), look again after review round 7
 - **Severity**: `Low`
-- **Component**: `frontend/webapp/src/constants/overarchingPresets.ts`
+- **Component**: `src/config/usage_profile_catalog/` (`far_quiet` and `far_noisy`; the other four presets were removed with settings schema 12)
 - **Reported During**: full-tree review round 1 (`DOCS-RESEARCH-01`)
 
 #### What Is So Today

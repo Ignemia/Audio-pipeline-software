@@ -775,7 +775,7 @@ Use your normal settings (no `--config-dir`, no `--test-env`). Before the first 
 4. On **Stats**, speak: the numbers move. Switch a node off: its numbers become a dash.
 5. On **Settings**, change a value, look at another tab and come back: the change waits. **Cancel** discards it, **OK** keeps it.
 
-6. With a microphone and a virtual cable running, **Total delay** in the status bar shows a number. A longer **Look-ahead** in the Speech Gate raises it by the same amount within 5 seconds. In **Settings**, **Set up for what I do…**, once a usage profile is selected/applied, `#ra-profile-delay` shows the same number. Resting the mouse on a name in **Stats** explains it.
+6. With a microphone and a virtual cable running, **Total delay** in the status bar shows a number. A longer **Look-ahead** in the Speech Gate raises it by the same amount within 5 seconds. At a first start (no saved settings), once a setup is chosen in **What do you mostly do?** and applied, `#ra-profile-delay` shows the same number. Resting the mouse on a name in **Stats** explains it.
 
 **Part C, nodes and the right-click menu** (Task GUI-003)
 
@@ -845,7 +845,7 @@ Nobody has heard or seen these in the running app yet; the automated tests cover
 5. **Later Solo**: solo the same nodes again, change between them, leave Solo, change the buffer size while soloed. No click, no old sound from before.
 6. **Headset off and on**: unplug the headset, wait for "Microphone stream stopped", plug it in again. The microphone and the monitor come back.
 7. **Buffer size change**: with the monitor on and a virtual input streaming, save another **Buffer Size (Latency)** and switch back. Sound returns both times and the dropout number stays still afterwards.
-8. **Preset change**: on **Settings** choose an application preset, press **OK**, then another and the first again; do the same with a speech gate preset. The same preset gives the same values and the same sound.
+8. **Setup change**: on **Settings** choose a setup under **Set Up Everything at Once**, press **OK**, then another and the first again; do the same with a speech gate preset. The same choice gives the same values and the same sound. Change a filter: **Settings** then shows **Custom**.
 9. **Damaged settings notice**: stop the app, copy `settings.json` somewhere else, delete a closing brace in the original and start again. A message names the copy of the damaged file and says which settings are used. Put your file back afterwards.
 10. **Sound beside a game**: Task Manager (Details) shows the app's `python.exe` at priority **High**. Start a game that fills the processor, keep the web page open on **Stats**, and record `CABLE Output` in another program while you talk for a few minutes. No bursts of clicks in the recording, and the game runs as smoothly as without the app.
 
