@@ -1,14 +1,14 @@
 """The audio graph as the REST interface answers it."""
 
 from src.dsp_core import AudioNode
-from src.dsp_graph import AudioGraphService, GraphJsonKeys
+from src.dsp_graph import GraphJsonKeys, INodeGraphView
 
 
 class GraphTopologySerializer:
     """Builds the graph part of GET /api/graph and GET /api/state."""
 
     @staticmethod
-    def s_ToDict(graph: AudioGraphService) -> dict[str, object]:
+    def s_ToDict(graph: INodeGraphView) -> dict[str, object]:
         """Return all nodes, the wires and the order that runs; empty when they cannot be read."""
         try:
             plan, edges = graph.m_get_plan_with_edges()

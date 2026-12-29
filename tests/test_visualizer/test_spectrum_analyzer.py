@@ -8,7 +8,7 @@ from itertools import pairwise
 import numpy as np
 import pytest
 
-from src.dsp_graph import GraphEdge
+from src.dsp_graph import AudioGraphService, GraphEdge
 from src.dsp_graph.audio_tap_fan_out import AudioTapFanOut
 from src.dsp_math import BlendedBandAnalyzer, FftEngine
 from src.visualizer.spectrum_constants import SpectrumConstants
@@ -95,7 +95,9 @@ class TestSpectrumAnalyzer:
             rig = SpectrumRig()
             rig.m_service.m_start()
             assert rig.m_play(tone)[-1].m_active
-            rig.m_pipeline.m_get_graph().m_replace_edges([GraphEdge("input", "output")])
+            graph = rig.m_pipeline.m_get_graph()
+            assert isinstance(graph, AudioGraphService)
+            graph.m_replace_edges([GraphEdge("input", "output")])
             frames = rig.m_play(np.tile(tone, 4))
             assert not frames[-1].m_active and np.all(frames[-1].m_before_db == FLOOR_DB)
         except Exception:
@@ -292,6 +294,7 @@ class TestSpectrumAnalyzer:
         try:
             rig = SpectrumRig(DummyGainNode("eq", "Eq", 2.0))
             graph = rig.m_pipeline.m_get_graph()
+            assert isinstance(graph, AudioGraphService)
             graph.m_register_node(DummyGainNode("up", "Up", 4.0))
             path = [*chain, "output"]
             graph.m_replace_edges([GraphEdge(a, b) for a, b in pairwise(path)])

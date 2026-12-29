@@ -6,7 +6,6 @@ from collections.abc import Callable
 import numpy as np
 
 from src.dsp_core import AudioNode, DspLog, ServiceResult, StatusCode
-from src.dsp_graph.audio_graph_service import AudioGraphService
 from src.dsp_graph.audition_constants import AuditionConstants
 from src.dsp_graph.audition_selection import AuditionSelection
 from src.dsp_graph.audition_shadow_pool import AuditionShadowPool
@@ -14,6 +13,7 @@ from src.dsp_graph.chain_executor import ChainExecutor
 from src.dsp_graph.compiled_execution_plan import CompiledExecutionPlan
 from src.dsp_graph.enums import AuditionMode
 from src.dsp_graph.graph_constants import GraphConstants
+from src.dsp_graph.i_node_graph_view import INodeGraphView
 from src.dsp_graph.shadow_clone_table import ShadowCloneTable
 from src.dsp_math import FadeCurve, ParametricCrossfader, ScratchBuffer
 
@@ -22,11 +22,11 @@ class AuditionRenderer:
     """The master chain never waits for it: a selection it cannot play sounds like the master."""
 
     def __init__(
-        self, graph_service: AudioGraphService, sample_rate: int, buffer_size: int
+        self, graph_service: INodeGraphView, sample_rate: int, buffer_size: int
     ) -> None:
         """Start on the master output, without clones."""
         try:
-            self.__m_graph: AudioGraphService = graph_service
+            self.__m_graph: INodeGraphView = graph_service
             self.__m_crossfader: ParametricCrossfader = ParametricCrossfader(
                 sample_rate,
                 AuditionConstants.CROSSFADE_MS,

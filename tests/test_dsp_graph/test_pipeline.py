@@ -93,7 +93,9 @@ class TestAudioPipelineService:
         """Verify incomplete DAG produces silent master output safely."""
         try:
             pipe = self.s_MakePipeline()
-            pipe.m_get_graph().m_replace_edges([GraphEdge("input", "node_a")])
+            graph = pipe.m_get_graph()
+            assert isinstance(graph, AudioGraphService)
+            graph.m_replace_edges([GraphEdge("input", "node_a")])
             raw = np.full(128, 0.7, dtype=np.float32)
             out = pipe.m_process_block(raw)
             np.testing.assert_array_equal(
@@ -131,6 +133,7 @@ class TestAudioPipelineService:
         try:
             pipe = self.s_MakePipeline()
             graph = pipe.m_get_graph()
+            assert isinstance(graph, AudioGraphService)
             assert graph.m_register_node(DummyGainNode("loose", default_gain=0.5)).m_is_ok()
             lock = CountingLock()
             monkeypatch.setattr(graph, "_AudioGraphService__m_lock", lock)

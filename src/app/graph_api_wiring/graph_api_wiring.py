@@ -11,7 +11,7 @@ from src.app.launcher_constants import LauncherConstants
 from src.audio import AudioEngineService
 from src.config import ISettingsDocumentStore, RuntimeEnvironmentPolicy
 from src.diagnostics import RuntimeLog
-from src.dsp_graph import AudioPipelineService
+from src.dsp_graph import AudioGraphService, AudioPipelineService
 
 
 class GraphApiWiring:
@@ -20,6 +20,7 @@ class GraphApiWiring:
     @staticmethod
     def s_Register(
         router: ApiRouter,
+        graph: AudioGraphService,
         pipeline: AudioPipelineService,
         engine: AudioEngineService,
         state_store: ISettingsDocumentStore,
@@ -27,7 +28,6 @@ class GraphApiWiring:
     ) -> bool:
         """Register the graph, audition and node controllers."""
         try:
-            graph = pipeline.m_get_graph()
             executor = engine.m_get_command_executor()
             capture = SpeakerCaptureSwitch(engine, pipeline)
             controllers = (

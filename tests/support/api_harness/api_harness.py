@@ -233,6 +233,7 @@ class ApiHarness:
                 assert controller.m_register_routes(self.m_router)
             assert GraphApiWiring.s_Register(
                 self.m_router,
+                self.m_graph,
                 self.m_pipeline,
                 self.m_engine,
                 self.m_state_store,

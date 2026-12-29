@@ -6,8 +6,8 @@ from src.dsp_core import (
     ServiceResult,
     StatusCode,
 )
-from src.dsp_graph.audio_graph_service import AudioGraphService
 from src.dsp_graph.audition_shadow_pool import AuditionShadowPool
+from src.dsp_graph.i_node_graph_view import INodeGraphView
 from src.dsp_graph.prepared_voice_model import PreparedVoiceModel
 from src.dsp_graph.voice_model_reloader.constants import (
     MSG_LOADED,
@@ -19,10 +19,10 @@ from src.dsp_graph.voice_model_reloader.constants import (
 class VoiceModelReloader:
     """Knows the speech sources of the graph and of the solo clones."""
 
-    def __init__(self, graph_service: AudioGraphService, shadow_pool: AuditionShadowPool) -> None:
+    def __init__(self, graph_service: INodeGraphView, shadow_pool: AuditionShadowPool) -> None:
         """Bind the graph and the clones whose detectors are loaded."""
         try:
-            self.__m_graph: AudioGraphService = graph_service
+            self.__m_graph: INodeGraphView = graph_service
             self.__m_shadow_pool: AuditionShadowPool = shadow_pool
         except Exception as exc:
             raise RuntimeError("Failed to initialize VoiceModelReloader") from exc

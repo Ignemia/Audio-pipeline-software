@@ -36,6 +36,11 @@ class INodeGraphView(ABC):
         ...
 
     @abstractmethod
+    def m_get_plan_with_edges(self) -> tuple[CompiledExecutionPlan, list[GraphEdge]]:
+        """Return the active plan and the wires it was compiled from, as one snapshot."""
+        ...
+
+    @abstractmethod
     def m_get_active_plan(self) -> CompiledExecutionPlan:
         """Return the plan that the DSP thread runs."""
         ...

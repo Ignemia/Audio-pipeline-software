@@ -124,6 +124,7 @@ class CoreApiWiring:
                 ).m_register_routes(router),
                 GraphApiWiring.s_Register(
                     router,
+                    sound.m_graph,
                     sound.m_pipeline,
                     sound.m_engine,
                     self.__m_settings.m_state_store,

@@ -13,7 +13,6 @@ from src.dsp_core import (
     ServiceResult,
     StatusCode,
 )
-from src.dsp_graph.audio_graph_service import AudioGraphService
 from src.dsp_graph.audio_pipeline_service.utils import Pipeline_Set_Node_Rate
 from src.dsp_graph.audio_tap_fan_out import AudioTapFanOut
 from src.dsp_graph.audition_renderer import AuditionRenderer
@@ -22,6 +21,7 @@ from src.dsp_graph.audition_shadow_pool import AuditionShadowPool
 from src.dsp_graph.chain_executor import ChainExecutor
 from src.dsp_graph.chain_membership_tracker import ChainMembershipTracker
 from src.dsp_graph.graph_constants import GraphConstants
+from src.dsp_graph.i_node_graph_view import INodeGraphView
 from src.dsp_graph.node_worker_supervisor import NodeWorkerSupervisor
 from src.dsp_graph.pipeline_block_output import PipelineBlockOutput
 from src.dsp_graph.pipeline_fault_summary import PipelineFaultSummary
@@ -35,13 +35,13 @@ class AudioPipelineService:
 
     def __init__(
         self,
-        graph_service: AudioGraphService,
+        graph_service: INodeGraphView,
         sample_rate: int = DspBaseConstants.DEFAULT_SAMPLE_RATE,
         buffer_size: int = DspBaseConstants.DEFAULT_BUFFER_SIZE,
     ) -> None:
         """Bind the graph and create the parts for audition, detectors and chain changes."""
         try:
-            self.__m_graph: AudioGraphService = graph_service
+            self.__m_graph: INodeGraphView = graph_service
             self.m_sample_rate: int = sample_rate
             self.__m_audition: AuditionRenderer = AuditionRenderer(
                 graph_service, sample_rate, buffer_size
@@ -75,8 +75,8 @@ class AudioPipelineService:
         finally:
             pass
 
-    def m_get_graph(self) -> AudioGraphService:
-        """Return underlying AudioGraphService."""
+    def m_get_graph(self) -> INodeGraphView:
+        """Return the graph to look nodes up in; the audio side never changes it."""
         try:
             return self.__m_graph
         except Exception as exc:
