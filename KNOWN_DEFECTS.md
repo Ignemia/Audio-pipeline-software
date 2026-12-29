@@ -862,7 +862,7 @@ Rejected: opening at once on any sound and closing when Silero disagrees. It nee
 - `BufferSizePreset` now covers all 8 powers of two from `64` to `8192`. The webapp shows them on an 8-step slider (`#cfg-buffer`) with a per-value *Choose when / Avoid when* card.
 - Rings now scale with block size so that large blocks cannot overrun or deadlock: `in_ring = max(4096, 4 × block)`, hardware output `32768` at `8192`, browser monitor `32768`, loopback `65536`, and `MonitorRingWorklet` `65536`.
 - When the input device changes, the app applies that microphone's recommended buffer size, taken from its PortAudio input latency via `BufferSizePreset.s_ForLatency` (a 10 ms WASAPI mic gets `512`). This happens on `PUT /api/global` without an explicit `buffer`, in the Settings and Mic Input pickers, and on a fresh install. A manual choice always takes precedence afterwards.
-- Tests: `tests/test_audio/test_buffer_size_presets.py` and `tests/integration/test_buffer_size_auto_match_integration.py`. The integration test runs the full default chain at `512` and `8192` and checks for zero overruns.
+- Tests: `tests/test_audio/test_buffer_size_presets.py`, `tests/test_api/test_buffer_size_api.py` and `tests/integration/test_buffer_size_auto_match_integration.py`. The integration test runs the full default chain at `512` and `8192` and checks for zero overruns.
 - **Landing note**: the fix was first committed on 2026-12-10 on the local worktree branch `feat/buffer-size-slider`. It was never merged or pushed, so the workbench PC still had only the 3 old options after pulling. On 2026-12-12 the commit was rebased onto `main` with regenerated deck data and webapp build, and then pushed (`5d80212d`).
 
 ---
@@ -1180,7 +1180,7 @@ The speech gate had the same problem after rewiring; it is fixed (`KD-036`).
 
 #### Resolution
 - The push-to-talk hook treats the speech sources as gone while a stopping audio thread still owns them, and releases the key at its next poll. The node workers are stopped through `WorkerCommandExecutor.m_post` when the thread ends.
-- Tests: `tests/test_audio/test_engine_stale_worker_handoff.py`, `tests/test_audio/test_ownership_aware_detach.py`.
+- Tests: `tests/test_audio/test_engine_stale_worker_handoff.py`, `tests/test_api/test_speech_hook_engine_state.py`, `tests/test_audio/test_ownership_aware_detach.py`.
 
 ---
 
@@ -1389,7 +1389,7 @@ The speech gate had the same problem after rewiring; it is fixed (`KD-036`).
 
 #### Resolution
 - The sources are visible while starting and running.
-- Tests: `tests/test_audio/test_engine_stale_worker_handoff.py`.
+- Tests: `tests/test_api/test_speech_hook_engine_state.py`.
 
 ---
 

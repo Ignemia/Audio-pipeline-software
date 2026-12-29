@@ -1,13 +1,16 @@
 """AudioEngineService test stack wired to ProbeNode and MockAudioStreamFactory."""
 
+import threading
 import time
 from collections.abc import Callable
 from pathlib import Path
 
 import numpy as np
+import pytest
 
 from src.audio import (
     AudioEngineConfig,
+    AudioEngineConstants,
     AudioEngineService,
     BrowserAudioStreamService,
     DualTrackRecorderService,
@@ -47,6 +50,28 @@ class EngineStack:
                 stream_factory=self.m_factory,
                 config=AudioEngineConfig(input_device_index=1),
             )
+        except Exception:
+            raise
+        finally:
+            pass
+
+    @staticmethod
+    def s_StartGated(
+        tmp_path: Path, monkeypatch: pytest.MonkeyPatch, gate: threading.Event
+    ) -> "EngineStack":
+        """Start an engine whose worker is held inside its first block by ``gate``."""
+        try:
+            monkeypatch.setattr(
+                AudioEngineConstants,
+                "STOP_JOIN_TIMEOUT_S",
+                EngineCommandTestConstants.SHORT_JOIN_S,
+            )
+            stack = EngineStack(tmp_path)
+            stack.m_probe.m_gate = gate
+            assert stack.m_engine.m_start().m_is_ok()
+            stack.m_stream().m_inject_samples(stack.m_block(0))
+            assert stack.m_probe.m_entered.wait(EngineCommandTestConstants.WAIT_S)
+            return stack
         except Exception:
             raise
         finally:

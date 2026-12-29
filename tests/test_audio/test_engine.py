@@ -201,23 +201,6 @@ class TestAudioEngineService:
         finally:
             pass
 
-    def test_browser_stream_session_invalidation(self) -> None:
-        """Verify monotonic browser stream session IDs."""
-        try:
-            stream = BrowserAudioStreamService(chunk_frames=128)
-            s1 = stream.m_begin_session()
-            assert stream.m_is_session_current(s1) is True
-            s2 = stream.m_begin_session()
-            assert stream.m_is_session_current(s1) is False
-            assert stream.m_is_session_current(s2) is True
-
-            stream.m_reset()
-            assert stream.m_is_session_current(s2) is False
-        except Exception:
-            raise
-        finally:
-            pass
-
     def test_config_copy_keeps_every_value_that_is_not_changed(self) -> None:
         """m_with replaces the named values only and refuses a name that does not exist."""
         try:

@@ -91,3 +91,20 @@ class TestBrowserAudioStreamService:
             raise
         finally:
             pass
+
+    def test_browser_stream_session_invalidation(self) -> None:
+        """A newer session or a reset ends the current one."""
+        try:
+            stream = BrowserAudioStreamService(chunk_frames=128)
+            first_session = stream.m_begin_session()
+            assert stream.m_is_session_current(first_session) is True
+            second_session = stream.m_begin_session()
+            assert stream.m_is_session_current(first_session) is False
+            assert stream.m_is_session_current(second_session) is True
+
+            stream.m_reset()
+            assert stream.m_is_session_current(second_session) is False
+        except Exception:
+            raise
+        finally:
+            pass
