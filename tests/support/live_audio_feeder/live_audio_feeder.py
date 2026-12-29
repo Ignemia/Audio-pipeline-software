@@ -5,13 +5,18 @@ import time
 
 import numpy as np
 
+from src.audio import AudioEngineConstants
 from src.dsp_core import ILatencyReportingNode
 from tests.support.api_harness import ApiHarness
 from tests.support.live_update_test_constants import LiveUpdateTestConstants
 
 
 class LiveAudioFeeder:
-    """Feeds alternating whisper and shout blocks into the mock stream from a helper thread."""
+    """Feeds alternating whisper and shout blocks into the mock stream from a helper thread.
+
+    A block is held back while the input ring is full, so no block is lost on a computer that is
+    too slow for the interval.
+    """
 
     def __init__(
         self,
@@ -126,11 +131,27 @@ class LiveAudioFeeder:
         finally:
             pass
 
+    def __m_wait_for_room(self) -> bool:
+        """Wait until the input ring takes a whole block; False when the feeder is stopped."""
+        try:
+            while not self.__m_stop.is_set():
+                metrics = self.__m_harness.m_engine.m_get_ring_metrics()
+                ring = metrics[AudioEngineConstants.KEY_INPUT_RING]
+                room = ring.m_get_capacity() - ring.m_get_unread_samples()
+                if room >= LiveUpdateTestConstants.BLOCK:
+                    return True
+                time.sleep(LiveUpdateTestConstants.FEED_SLEEP_S)
+            return False
+        except Exception:
+            raise
+        finally:
+            pass
+
     def __m_run(self) -> bool:
         """Inject low and high blocks into the newest input stream, also after a restart."""
         try:
             idx = 0
-            while not self.__m_stop.is_set():
+            while self.__m_wait_for_room():
                 stream = self.__m_harness.m_stream_factory.m_last_stream
                 assert stream is not None
                 phrase = (idx // LiveUpdateTestConstants.PHRASE_BLOCKS) % 2
