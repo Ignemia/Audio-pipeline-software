@@ -42,6 +42,11 @@
 - **Downstream Health Feedback (`FilterAnalyzer` -> `RenderDelayController`)**: In AEC3 **[ADE-9]**, delay alignment is **not one-shot open-loop**; filter convergence and shadow/refined divergence feed back to allow matched-filter lag re-evaluation whenever filter consistency fails.
 - **Non-Destructive Alignment Continuity & Headroom (`delay_headroom_samples`)**: When re-unlocking to allow faster `.initial` acquisition sensitivity, the active delay line must **not** violently zero out `applied_delay` (which causes an audible jump and forces an immediate PBFDAF reset); instead it holds the current alignment until the next confirmed causal lag is locked, while leaving front headroom for late room reflections.
 
+### 2.4 One search over several hops, and forgetting a candidate (as built, project choices)
+No source is claimed for these two parts.
+- **Work spread over hops (`GccPhatSearch`)**: the whole search in one hop is a load peak that a short block may not have time for. It is therefore split into six parts (speaker spectrum, microphone spectrum, cross spectrum, whitening, inverse transform, peak and PSR), and each hop does one. The start copies both signals, so later sound does not change the result, and the result arrives six hops later (16 ms at 48 kHz). A search starts every `CORR_UPDATE_INTERVAL_BLOCKS = 16` hops with speaker sound, so one has ended before the next starts. An unlock and manual mode drop a running search.
+- **Forgetting a candidate (`BulkDelayEstimator`)**: an evaluation has no usable peak when the stored speaker sound is too quiet, no positive peak is found or the PSR is below the threshold of section 2.1. After more than `CORR_STREAK_MAX_MISSED = 8` such evaluations in a row the candidate delay and its streak are cleared (8 evaluations take 0.34 s at 48 kHz); a usable peak starts the count again. Reason: a weak real echo misses some evaluations and still has to lock, but two chance hits far apart must not count as agreeing peaks.
+
 ---
 
 ## 3. Diagnosed Bugs, Failure Modes & Stability Guards
@@ -97,6 +102,7 @@ Every value in this table is a **project choice**. The sources named in the last
 | `DELAY_HEALTHY_DECAY_STEP` | `4` | 4 hops / hop | poor time counts down fast, so scattered bad hops do not add up | **[ADE-5, ADE-9]** |
 | `DELAY_UNLOCK_COOLDOWN_MS` | `512.0 ms` | `192` hops | pause between two unlocks (12 search intervals) | **[ADE-9]** |
 | `DELAY_DEGRADED_HEADROOM_FRAC` | `0.50` | `50%` of tail | keeps at least half of `tailMs` behind the found delay when degraded | **[ADE-7, ADE-9]** |
+| `CORR_STREAK_MAX_MISSED` | `8` | 0.34 s of searches | a weak echo may miss evaluations; chance hits far apart must not agree (2.4) | none |
 
 ---
 
