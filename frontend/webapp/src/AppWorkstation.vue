@@ -67,19 +67,23 @@ function onPointerDown(ev: PointerEvent): void {
   if (ui.help && !target.closest('.ra-help-popover') && !target.classList.contains('ra-help-btn')) closeHelp();
 }
 
-/** Settings are read from the server first, so OK can never save the built-in defaults over them. */
-function onBridgeReady(online: boolean): void {
+/** After the first try to read the settings. Until one works, OK is refused: it would save the built-in defaults over them. */
+function onFirstTry(): void {
   if (isUnmounted) return;
   stopTabWatch?.();
   stopTabWatch = watch(activeTab, (tab) => tab === 'settings' && enterSettings(), { immediate: true });
-  if (online) void askOnFirstStart().then(showSettingsNotice);
+}
+
+/** The settings are there: ask and tell what the user has to know. */
+function onConnected(): void {
+  void askOnFirstStart().then(showSettingsNotice);
 }
 
 onMounted(() => {
   window.addEventListener('hashchange', followAddress);
   document.addEventListener('keydown', onKeydown);
   document.addEventListener('pointerdown', onPointerDown);
-  void initBridge().then(onBridgeReady);
+  void initBridge(onConnected).then(onFirstTry);
 });
 
 onBeforeUnmount(() => {

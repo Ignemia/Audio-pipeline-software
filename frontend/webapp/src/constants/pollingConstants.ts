@@ -9,6 +9,8 @@ export const MODEL_POLL_MS = 1000;
 export const HOOK_POLL_MS = 3000;
 export const TELEMETRY_POLL_MS = 160;
 export const DSP_HEALTH_POLL_MS = 5000;
+/** How soon a page that could not read the app's settings at its start tries again. */
+export const START_RETRY_MS = 3000;
 /** How old the newest telemetry may be before the page shows dashes: a dozen poll intervals. */
 export const TELEMETRY_STALE_MS = TELEMETRY_POLL_MS * 12;
 /** How often the page looks at the age. */

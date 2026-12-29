@@ -74,12 +74,15 @@ function noteEngineStatus(status: ServerState['engineStatus']): void {
   lastEngineStatus = status;
 }
 
-/** Remembers the server's process id; true when it changed, which means the app restarted. */
+/**
+ * Remembers the server's process id; true when it changed, which means the app restarted. A new one is
+ * remembered once its settings are read, so that the next poll tries again when that fails.
+ */
 function noteServerInstance(instance: number | null): boolean {
   if (instance === null) return false;
-  const restarted = serverInstance !== null && serverInstance !== instance;
+  if (serverInstance !== null && serverInstance !== instance) return true;
   serverInstance = instance;
-  return restarted;
+  return false;
 }
 
 /** After a restart (new denoise model): show the new process's settings, not our old ones. */

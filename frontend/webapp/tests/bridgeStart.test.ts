@@ -4,7 +4,7 @@ import { beforeEach, test } from 'node:test';
 import { answers, holdNext, resetPage, samples, sentTo, settle } from './appHarness.ts';
 import { FakeEventSource, FakeTimers, lastSource } from './fakeEventSource.ts';
 
-const { DSP_HEALTH_POLL_MS, TELEMETRY_POLL_MS, TELEMETRY_STALE_MS } = await import('../src/constants/pollingConstants.ts');
+const { DSP_HEALTH_POLL_MS, START_RETRY_MS, TELEMETRY_POLL_MS, TELEMETRY_STALE_MS } = await import('../src/constants/pollingConstants.ts');
 const page = new EventTarget() as EventTarget & Record<string, unknown>;
 Object.assign(page, { hidden: false, getElementById: () => null, querySelector: () => null, querySelectorAll: () => [] });
 let repeats = new FakeTimers();
@@ -26,6 +26,7 @@ const { recording } = await import('../src/workstation/abRecording.ts');
 const { connection } = await import('../src/workstation/connection.ts');
 const { liveValues } = await import('../src/workstation/telemetryFeed.ts');
 const { globalState, ui } = await import('../src/workstation/wsState.ts');
+const { cancelSettingsDraft, openSettingsDraft, setSettingsDraftBuffer, settingsDraft } = await import('../src/workstation/settingsEdit.ts');
 const { STREAM_RETRY_MS } = await import('../src/workstation/telemetryStreamClient.ts');
 const { engineHealth, pollServerState } = await import('../src/workstation/statePoll.ts');
 const { checkTelemetryAge, liveTelemetry } = await import('../src/workstation/telemetryAge.ts');
@@ -80,7 +81,7 @@ test('a start reads the devices, the routing and the state, and then listens', a
   assert.equal(FakeEventSource.opened.length, 1);
 });
 
-test('without an app the page says so and asks for nothing more', async () => {
+test('without an app the page says so and only tries again', async () => {
   for (const answer of [{ isLost: true }, { isRefused: true }]) {
     answers['GET /api/health'] = answer;
     assert.equal(await initBridge(), false);
@@ -90,8 +91,40 @@ test('without an app the page says so and asks for nothing more', async () => {
     assert.equal(connection.isHydrating, false);
   }
   assert.equal(sentTo('GET /api/state').length, 0);
-  assert.deepEqual(repeats.delays(), []);
+  assert.deepEqual(repeats.delays(), [START_RETRY_MS]);
   assert.equal(FakeEventSource.opened.length, 0);
+});
+
+test('a start whose settings cannot be read is repeated until they are there', async () => {
+  let connections = 0;
+  globalState.mic = 'Built-in default';
+  answers['GET /api/state'] = { isRefused: true };
+  assert.equal(await initBridge(() => { connections += 1; }), false);
+  assert.deepEqual([connection.online, connection.isOffline, connections], [false, true, 0], 'the defaults are not taken for the settings');
+  openSettingsDraft();
+  setSettingsDraftBuffer('512');
+  await settle();
+  repeats.elapse(START_RETRY_MS, false);
+  await settle();
+  assert.equal(connection.online, false);
+  answers['GET /api/state'] = { data: samples['GET /api/state'].data };
+  repeats.elapse(START_RETRY_MS, false);
+  await settle();
+  assert.deepEqual([connection.online, connections], [true, 1]);
+  assert.deepEqual([settingsDraft.mic, settingsDraft.buffer], ['Legacy Headset Mic', '512'], 'only the own change stays');
+  assert.deepEqual(repeats.delays(), [DSP_HEALTH_POLL_MS]);
+  cancelSettingsDraft();
+});
+
+test('a page closed during its start stays closed', async () => {
+  for (const answer of [{}, { isLost: true }]) {
+    const answerHealth = holdNext('GET /api/health');
+    const started = initBridge();
+    disposeBridge();
+    answerHealth(answer);
+    assert.equal(await started, false);
+    assert.deepEqual([connection.online, repeats.delays(), FakeEventSource.opened.length], [false, [], 0]);
+  }
 });
 
 test('a second start leaves one regular poll and one stream', async () => {
@@ -246,6 +279,8 @@ test('a restart whose settings cannot be read says so', async () => {
   await polled;
   assert.match(ui.toast.message, /^The app restarted, but its settings could not be read\./);
   assert.equal(ui.toast.variant, 'error');
+  await pollFinds({ instance: 78 });
+  assert.equal(ui.toast.message, 'The app restarted', 'the next poll reads them');
 });
 
 test('a closed page neither listens nor asks', async () => {
