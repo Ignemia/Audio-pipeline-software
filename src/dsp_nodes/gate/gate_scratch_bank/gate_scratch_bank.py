@@ -16,6 +16,7 @@ class GateScratchBank(ScratchBufferSet):
             self.m_sanitized_buf: np.ndarray = np.zeros(cap, dtype=np.float32)
             self.m_sc_buf: np.ndarray = np.zeros(cap, dtype=np.float32)
             self.m_env_db_buf: np.ndarray = np.zeros(cap, dtype=np.float32)
+            self.m_floor_db_buf: np.ndarray = np.zeros(cap, dtype=np.float32)
             self.m_gain_buf: np.ndarray = np.zeros(cap, dtype=np.float32)
             self.m_out_buf: np.ndarray = np.zeros(cap, dtype=np.float32)
             self.m_delayed_buf: np.ndarray = np.zeros(cap, dtype=np.float32)

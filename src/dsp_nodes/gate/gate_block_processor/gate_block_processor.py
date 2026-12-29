@@ -3,7 +3,7 @@
 import numpy as np
 
 from src.dsp_core import DspBaseConstants
-from src.dsp_math import DspUnitConverter, FadingDelayLine, SampleSanitizer
+from src.dsp_math import DspConstants, DspUnitConverter, FadingDelayLine, SampleSanitizer
 from src.dsp_nodes.gate.ambient_noise_floor_tracker import AmbientNoiseFloorTracker
 from src.dsp_nodes.gate.enums import GateDetectMode, GateState
 from src.dsp_nodes.gate.gate_block_reading import GateBlockReading
@@ -38,6 +38,10 @@ class GateBlockProcessor:
                 mode=GateDetectMode.RMS,
                 rms_window_ms=settings.m_rms_window_ms,
             )
+            self.__m_floor_detector: GateLevelDetector = GateLevelDetector(
+                sample_rate=sample_rate, mode=GateDetectMode.RMS
+            )
+            self.__m_detect_mode: GateDetectMode = GateDetectMode.RMS
             self.__m_state_machine: NoiseGateStateMachine = NoiseGateStateMachine(
                 sample_rate=sample_rate,
                 attack_ms=settings.m_attack_ms,
@@ -79,6 +83,7 @@ class GateBlockProcessor:
     ) -> bool:
         """Take over the sample rate and settings; False if a part refused them."""
         try:
+            self.__m_detect_mode = detect_mode
             configured = (
                 self.__m_configure_lookahead(sample_rate, settings),
                 self.__m_sidechain.m_configure(
@@ -92,6 +97,9 @@ class GateBlockProcessor:
                     sample_rate=sample_rate,
                     mode=detect_mode,
                     rms_window_ms=settings.m_rms_window_ms,
+                ),
+                self.__m_floor_detector.m_configure(
+                    sample_rate=sample_rate, mode=GateDetectMode.RMS
                 ),
                 self.__m_state_machine.m_configure_ballistics(
                     sample_rate=sample_rate,
@@ -161,6 +169,7 @@ class GateBlockProcessor:
                 self.__m_sidechain.m_reset(),
                 self.__m_floor.m_reset(),
                 self.__m_detector.m_reset(),
+                self.__m_floor_detector.m_reset(),
                 self.__m_state_machine.m_reset(),
                 self.m_clear_lookahead(),
             )
@@ -192,10 +201,38 @@ class GateBlockProcessor:
             self.__m_peak_dbfs = self.__m_detector.m_detect_dbfs_into(
                 bank.m_sc_buf, bank.m_env_db_buf, count
             )
-            self.__m_floor_dbfs = self.__m_floor.m_update_block(bank.m_env_db_buf, count)
+            self.__m_floor_dbfs = self.__m_floor.m_update_block(
+                self.__m_measure_floor_levels(count), count
+            )
             return bank.m_env_db_buf[:count]
         except Exception as exc:
             raise RuntimeError(f"Gate level measurement failed: {exc}") from exc
+        finally:
+            pass
+
+    def __m_measure_floor_levels(self, count: int) -> np.ndarray:
+        """Return the short-term RMS level of the block for the room floor.
+
+        The levels of single samples, as the peak detector gives them, never look steady.
+        """
+        try:
+            bank = self.__m_bank
+            if self.__m_detect_mode == GateDetectMode.RMS:
+                return bank.m_env_db_buf
+            self.__m_floor_detector.m_detect_dbfs_into(bank.m_sc_buf, bank.m_floor_db_buf, count)
+            return bank.m_floor_db_buf
+        except Exception as exc:
+            raise RuntimeError(f"Gate floor level failed: {exc}") from exc
+        finally:
+            pass
+
+    def __m_get_crest_db(self) -> float:
+        """Return how far the detector reads steady noise above its RMS level."""
+        try:
+            is_peak = self.__m_detect_mode == GateDetectMode.PEAK
+            return GateConstants.FLOOR_PEAK_CREST_DB if is_peak else DspConstants.ZERO
+        except Exception as exc:
+            raise RuntimeError(f"Gate crest margin is missing: {exc}") from exc
         finally:
             pass
 
@@ -211,6 +248,7 @@ class GateBlockProcessor:
                 settings.m_thresh_db,
                 settings.m_get_effective_close_thresh_db(),
                 settings.m_auto_floor_margin,
+                self.__m_get_crest_db(),
             )
             state = self.__m_state_machine.m_compute_gain_envelope(
                 bank.m_env_db_buf, open_db, close_db, bank.m_gain_buf, count

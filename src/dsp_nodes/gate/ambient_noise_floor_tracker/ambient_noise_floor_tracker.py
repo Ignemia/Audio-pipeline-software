@@ -159,21 +159,26 @@ class AmbientNoiseFloorTracker:
         user_open_db: float,
         user_close_db: float,
         auto_margin: bool,
+        crest_db: float = DspConstants.ZERO,
     ) -> tuple[float, float]:
-        """Compute hysteresis thresholds guarded against stationary noise latch-up."""
+        """Compute hysteresis thresholds guarded against stationary noise latch-up.
+
+        crest_db: how far the detector of the gate reads noise above its RMS level.
+        """
         try:
             base_close = user_open_db if user_open_db < user_close_db else user_close_db
             if not auto_margin or self.__m_seen_active_samples <= 0:
                 return (float(user_open_db), float(base_close))
 
+            noise_db = self.__m_floor_dbfs + crest_db
             t_open = max(
                 float(user_open_db),
-                self.__m_floor_dbfs + GateConstants.FLOOR_OPEN_MARGIN_DB,
+                noise_db + GateConstants.FLOOR_OPEN_MARGIN_DB,
             )
             t_open = DspUnitConverter.s_Clamp(
                 t_open, GateConstants.MIN_THRESH_DB, GateConstants.MAX_THRESH_DB
             )
-            t_close_floor = self.__m_floor_dbfs + GateConstants.FLOOR_CLOSE_MARGIN_DB
+            t_close_floor = noise_db + GateConstants.FLOOR_CLOSE_MARGIN_DB
             t_close = min(
                 t_open - GateConstants.FLOOR_MIN_HYST_GAP_DB,
                 max(float(base_close), t_close_floor),

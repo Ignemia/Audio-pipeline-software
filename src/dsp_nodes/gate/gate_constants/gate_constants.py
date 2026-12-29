@@ -76,6 +76,7 @@ class GateConstants:
     FLOOR_VALLEY_SMOOTH: float = 0.40
     FLOOR_OPEN_MARGIN_DB: float = 6.5
     FLOOR_CLOSE_MARGIN_DB: float = 2.5
+    FLOOR_PEAK_CREST_DB: float = 5.0  # the peak detector reads steady noise this much higher
     FLOOR_MIN_HYST_GAP_DB: float = 3.0
 
     # Room calibration: length, percentile of the measured levels and the offsets above it.

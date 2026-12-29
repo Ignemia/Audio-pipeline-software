@@ -5,10 +5,17 @@ import wave
 from pathlib import Path
 
 import numpy as np
+import pytest
 
-from src.dsp_core import StatusCode, TelemetryKeys
+from src.dsp_core import NodeConfigMode, StatusCode, TelemetryKeys
 from src.dsp_math import DspUnitConverter
-from src.dsp_nodes.gate import GateParamKeys, GateState, GateTelemetryKeys, NoiseGateNode
+from src.dsp_nodes.gate import (
+    GateDetectMode,
+    GateParamKeys,
+    GateState,
+    GateTelemetryKeys,
+    NoiseGateNode,
+)
 from tests.support.gate_signal_factory import GateSignalFactory
 from tests.support.sample_audio import SampleAudio
 from tests.test_dsp.utils import Dsp_Set_Node_Params
@@ -151,6 +158,36 @@ class TestNoiseGateM111Upgrades:
                 f"Floor drifted: {floor_before} -> {floor_after}"
             )
             assert node.m_get_gate_state() in (GateState.OPEN, GateState.HOLD)
+        except Exception:
+            raise
+        finally:
+            pass
+
+    @pytest.mark.parametrize("detect_mode", list(GateDetectMode))
+    def test_a_louder_fan_does_not_hold_the_gate_open(self, detect_mode: GateDetectMode) -> None:
+        """The noise floor follows a fan that rises by 15 dB in both detector modes."""
+        try:
+            node = NoiseGateNode()
+            assert node.m_set_config_mode(NodeConfigMode.ADVANCED)
+            settings: dict[str, object] = {
+                GateParamKeys.THRESH: -50.0,
+                GateParamKeys.CLOSE_THRESH: -56.0,
+                GateParamKeys.DETECT_MODE: detect_mode.value,
+            }
+            Dsp_Set_Node_Params(node, settings)
+            noise = np.random.default_rng(1).normal(0.0, 1.0, 8 * 48000)
+            noise[: 2 * 48000] *= DspUnitConverter.s_DbToLinear(-60.0)
+            noise[2 * 48000 :] *= DspUnitConverter.s_DbToLinear(-45.0)
+            is_open: list[bool] = []
+            floor_db = 0.0
+            for idx in range(0, noise.shape[0], 1024):
+                node.m_process(noise[idx : idx + 1024].astype(np.float32))
+                shown = node.m_get_telemetry().m_to_dict()[TelemetryKeys.CUSTOM_METRICS]
+                assert isinstance(shown, dict)
+                is_open.append(bool(shown[GateTelemetryKeys.IS_OPEN]))
+                floor_db = float(str(shown[GateTelemetryKeys.AMBIENT_FLOOR_DBFS]))
+            assert float(np.mean(is_open[-2 * 48000 // 1024 :])) < 0.05
+            assert floor_db > -56.0
         except Exception:
             raise
         finally:
