@@ -70,7 +70,7 @@
        - **Otherwise** it stays.
     - Measured on `real_vocal_raw_48k.wav` with an earlier form of the tracker: `amb_floor = -50.4 dBFS`, no drift during 7 s of speech (`r = 0.99996`). That recording was removed from the repository on 2026-12-21, so this cannot be reproduced.
 - **Anti-Latch Effective Threshold Guard (`autoFloorMargin`)**:
-  $$N = \hat{F}_{\text{amb}} + c, \qquad c = 5\text{ dB with the Peak detector, else } 0$$
+  $$N = \hat{F}_{\text{amb}} + c, \qquad c = 8.5\text{ dB with the Peak detector, else } 0$$
   $$T_{\text{open,eff}} = \max\!\left(T_{\text{open}}, \; N + 6.5\text{ dB}\right)$$
   $$T_{\text{close,eff}} = \min\!\left(T_{\text{open,eff}} - 3.0\text{ dB}, \; \max\!\left(T_{\text{close}}, \; N + 2.5\text{ dB}\right)\right)$$
   $T_{\text{open,eff}}$ stays in the range of the threshold setting (`-80` to `0 dBFS`). Before any active block, and with `autoFloorMargin` off, the set thresholds apply unchanged. With the guard on, $T_{\text{close,eff}} \ge N + 2.5\text{ dB}$ with a minimum `3.0 dB` hysteresis gap (less only at the bottom of the range), making hysteresis latch-up mathematically impossible even if a user drags the Basic slider to `-54 dB`.
