@@ -6,11 +6,11 @@ from typing import Any
 
 import pytest
 
+from src.app.saved_settings_applier import SavedSettingsApplier
 from src.config import (
     DefaultSettingsFactory,
     SettingsJsonKeys,
     StateStoreConstants,
-    StateStoreJsonKeys,
     StorageConstants,
 )
 from src.dsp_nodes.eq import EqConstants
@@ -53,16 +53,12 @@ class TestEqDamagedSettingsApi:
 
     @staticmethod
     def c_RepairAsAtStart(h: EqPresetApiHarness) -> list[str]:
-        """Hydrate, clean and store the document as the application does; return the warnings."""
+        """Run the start step of the application; return the warnings it keeps."""
         try:
             store, hydrator = h.m_base.m_state_store, h.m_base.m_hydrator
-            saved = store.m_get_document_snapshot()
-            hydration = hydrator.m_hydrate_runtime(saved).m_get_data()
-            assert hydration is not None
-            cleaned, removed = hydrator.m_strip_invalid_params(saved)
-            assert removed
-            assert store.m_replace_document(cleaned.m_to_dict(), strict=False).m_is_ok()
-            warnings: Any = hydration[StateStoreJsonKeys.WARNINGS]
+            applied = SavedSettingsApplier(store, hydrator).m_apply()
+            assert applied.m_is_ok() and applied.m_get_data(), applied.m_get_message()
+            warnings: Any = store.m_get_sync_status().m_to_dict()["warnings"]
             return warnings
         except Exception:
             raise
@@ -89,8 +85,9 @@ class TestEqDamagedSettingsApi:
                 document = body["data"]["settings"]
                 saved = document[SettingsJsonKeys.NODES]["eq"]
                 assert saved[SettingsJsonKeys.ACTIVE_PRESET] is None
-                assert saved[SettingsJsonKeys.PARAMS]["gains"] == FLAT
-                assert saved[SettingsJsonKeys.PARAMS]["frequencies"] == BANDS
+                # The start drops the damaged curve keys; a key that is not saved means flat.
+                assert saved[SettingsJsonKeys.PARAMS].get("gains", FLAT) == FLAT
+                assert saved[SettingsJsonKeys.PARAMS].get("frequencies", BANDS) == BANDS
                 assert saved[SettingsJsonKeys.PARAMS]["outGain"] == -2.0
                 _, node = h.m_base.m_request_json("GET", "/api/nodes/eq")
                 assert node["data"]["params"]["gains"] == FLAT

@@ -30,6 +30,7 @@ from src.app.diagnostics_bootstrapper import DiagnosticsBootstrapper
 from src.app.enums import AppExitCode
 from src.app.launch_storage_factory import LaunchStorageFactory
 from src.app.launcher_constants import LauncherConstants
+from src.app.saved_settings_applier import SavedSettingsApplier
 from src.app.settings_api_wiring import SettingsApiWiring
 from src.app.spectrum_bootstrapper import SpectrumBootstrapper
 from src.app.speech_gate_api_wiring import SpeechGateApiWiring
@@ -53,7 +54,6 @@ from src.config import (
     PipelineStateStoreService,
     RuntimeEnvironmentPolicy,
     SettingsRuntimeHydrator,
-    StateStoreJsonKeys,
 )
 from src.dsp_core import ServiceResult, StatusCode
 from src.dsp_graph import AudioGraphService, AudioPipelineService
@@ -330,17 +330,10 @@ class ApplicationLauncher:
                 )
                 self.__m_state_store.m_add_warning(warn_msg)
                 ConsoleNotice.s_Warning(warn_msg)
-            saved_doc = self.__m_state_store.m_get_document_snapshot()
-            hyd_res = self.__m_hydrator.m_hydrate_runtime(saved_doc)
-            cleaned_doc, removed = self.__m_hydrator.m_strip_invalid_params(saved_doc)
-            if removed:  # an unstripped bad value would make every later full save fail
-                self.__m_state_store.m_store_document(cleaned_doc)
-            hyd_data = hyd_res.m_get_data()
-            if isinstance(hyd_data, dict):
-                raw_warnings = hyd_data.get(StateStoreJsonKeys.WARNINGS)
-                if isinstance(raw_warnings, list):
-                    for warn in raw_warnings:
-                        self.__m_state_store.m_add_warning(str(warn))
+            applied = SavedSettingsApplier(self.__m_state_store, self.__m_hydrator).m_apply()
+            if applied.m_is_err():
+                reason = f"{LauncherConstants.MSG_STARTUP_FAILED}: {applied.m_get_message()}"
+                return ServiceResult.s_Err(reason, data=False)
             return ServiceResult.s_Ok(True)
         except Exception as exc:
             return ServiceResult.s_Err(f"{LauncherConstants.MSG_STARTUP_FAILED}: {exc}", data=False)
