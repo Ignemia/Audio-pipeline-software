@@ -6,7 +6,7 @@ import pytest
 
 from src.api import ApiRoute, ApiRouter
 from src.api.enums import HttpMethod
-from src.diagnostics import RuntimeEventCategory
+from src.diagnostics import LoggedFailure, RuntimeEventCategory
 from src.dsp_core import ServiceResult, StatusCode
 
 
@@ -25,8 +25,8 @@ class TestApiRouter:
         finally:
             pass
 
-    def test_a_controller_that_raises_gives_a_json_500(self) -> None:
-        """Status 500 and the usual result body that names the problem."""
+    def test_a_controller_that_raises_gives_a_json_500(self, logged_failures: list[str]) -> None:
+        """Status 500 and the usual result body in plain words; the log names the problem."""
         try:
             router = ApiRouter()
             assert router.m_register_route(
@@ -35,7 +35,9 @@ class TestApiRouter:
             status, body = router.m_dispatch(HttpMethod.GET, "/api/explode")
             assert status == HTTPStatus.INTERNAL_SERVER_ERROR
             assert body["success"] is False and body["code"] == StatusCode.ERROR.value
-            assert "boom" in str(body["message"])
+            assert LoggedFailure.MSG_UNEXPECTED in str(body["message"])
+            assert "boom" not in str(body["message"])
+            assert any("boom" in line for line in logged_failures)
         except Exception:
             raise
         finally:

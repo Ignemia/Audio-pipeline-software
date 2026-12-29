@@ -2,6 +2,7 @@
 
 from src.api.controller_constants import ControllerConstants
 from src.config.graph_edge_parser import GraphEdgeParser
+from src.diagnostics import LoggedFailure, RuntimeEventCategory
 from src.dsp_core import ServiceResult, StatusCode
 from src.dsp_graph import GraphEdge
 
@@ -31,9 +32,8 @@ def Api_Parse_Edge_Payload(raw_edges: object) -> ServiceResult[list[GraphEdge]]:
             parsed.append(edge)
         return ServiceResult.s_Ok(parsed)
     except Exception as exc:
-        return ServiceResult.s_Err(
-            f"Failed to parse edge list: {exc}",
-            code=StatusCode.INVALID_PARAMETER,
+        return LoggedFailure.s_Unexpected(
+            exc, RuntimeEventCategory.GRAPH, code=StatusCode.INVALID_PARAMETER
         )
     finally:
         pass

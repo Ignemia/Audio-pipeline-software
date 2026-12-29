@@ -13,6 +13,7 @@ from src.api import (
     HostOriginGuard,
     HttpControlServerService,
     HttpMethod,
+    HttpServerConstants,
 )
 from src.diagnostics import RuntimeEventCategory
 from src.dsp_core import ServiceResult
@@ -89,7 +90,7 @@ class TestHttpRequestBodies:
             head = f"PUT {PATH} HTTP/1.1\r\nHost: evil.example\r\nContent-Length: {len(body)}\r\n"
             answer = self.c_Exchange(server, f"{head}\r\n".encode(), body[:1000], body[1000:])
             assert answer.startswith(b"HTTP/1.1 403 ")
-            assert b"not allowed" in answer
+            assert HttpServerConstants.MSG_FORBIDDEN.encode() in answer
             assert not seen
         except Exception:
             raise

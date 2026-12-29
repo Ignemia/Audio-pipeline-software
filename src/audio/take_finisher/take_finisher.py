@@ -5,6 +5,7 @@ from src.audio.enums import AudioEngineStatus
 from src.audio.loopback_reference_service import LoopbackReferenceService
 from src.audio.recorder_constants import RecorderConstants
 from src.audio.recording_manifest import RecordingManifest
+from src.diagnostics import LoggedFailure, RuntimeEventCategory
 from src.dsp_core import IEchoReductionSource, NodeIds, ServiceResult, StatusCode
 from src.dsp_graph import AudioPipelineService
 
@@ -60,7 +61,7 @@ class TakeFinisher:
                 take_id=take_id,
             )
         except Exception as exc:
-            return ServiceResult.s_Err(f"Finishing the recording failed: {exc}")
+            return LoggedFailure.s_Unexpected(exc, RuntimeEventCategory.RECORDING)
         finally:
             pass
 

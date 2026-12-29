@@ -19,7 +19,7 @@ from src.config import (
     SettingsDocumentEditor,
     SettingsSaving,
 )
-from src.diagnostics import RuntimeEventCategory
+from src.diagnostics import LoggedFailure, RuntimeEventCategory
 from src.dsp_core import (
     AudioNode,
     ICalibratable,
@@ -105,7 +105,7 @@ class NodeController(BaseApiController):
                 Api_Serialize_Node_State(node), ControllerConstants.MSG_NODE_RETRIEVED
             )
         except Exception as exc:
-            return ServiceResult.s_Err(f"Node query failed: {exc}")
+            return LoggedFailure.s_Unexpected(exc, RuntimeEventCategory.NODE)
         finally:
             pass
 
@@ -172,7 +172,7 @@ class NodeController(BaseApiController):
                 return answer
             return self.m_answer_live(data, answer.m_get_message(), captured, saved)
         except Exception as exc:
-            return ServiceResult.s_Err(f"Node update failed: {exc}")
+            return LoggedFailure.s_Unexpected(exc, RuntimeEventCategory.NODE)
         finally:
             pass
 
@@ -189,8 +189,8 @@ class NodeController(BaseApiController):
                     batch_res.m_get_message(), code=StatusCode.INVALID_PARAMETER
                 )
             return ServiceResult.s_Ok({**request.m_params, **node.m_get_all_parameters()})
-        except Exception as exc:
-            return ServiceResult.s_Err(f"Node update apply failed: {exc}")
+        except Exception:
+            raise  # the waiting request answers and logs it
         finally:
             pass
 
@@ -259,6 +259,6 @@ class NodeController(BaseApiController):
                 start_res.m_get_message(),
             )
         except Exception as exc:
-            return ServiceResult.s_Err(f"Gate calibration failed: {exc}")
+            return LoggedFailure.s_Unexpected(exc, RuntimeEventCategory.NODE)
         finally:
             pass

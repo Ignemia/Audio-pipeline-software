@@ -12,7 +12,7 @@ from src.api.sse_packet_serializer import SsePacketSerializer
 from src.api.sse_stream_constants import SseStreamConstants
 from src.api.vad_hook_constants import VadHookConstants
 from src.common import WorkerThread
-from src.diagnostics import FirstErrorLog, RuntimeEventCategory
+from src.diagnostics import FirstErrorLog, LoggedFailure, RuntimeEventCategory
 from src.dsp_core import (
     IVoiceActivitySource,
     ServiceResult,
@@ -269,7 +269,7 @@ class VadHookBroadcasterService(BaseSseStreamService):
                 return ServiceResult.s_Err("Test edge could not be serialized", StatusCode.ERROR)
             return ServiceResult.s_Ok(True, VadHookConstants.MSG_TEST_SENT)
         except Exception as exc:
-            return ServiceResult.s_Err(f"Test edge failed: {exc}", StatusCode.ERROR)
+            return LoggedFailure.s_Unexpected(exc, RuntimeEventCategory.API)
         finally:
             pass
 
@@ -306,7 +306,7 @@ class VadHookBroadcasterService(BaseSseStreamService):
         except Exception as exc:
             if channel is not None:
                 self.__m_registry.m_unregister(channel)  # the caller never learns of it
-            return ServiceResult.s_Err(f"VAD hook open failed: {exc}", StatusCode.ERROR)
+            return LoggedFailure.s_Unexpected(exc, RuntimeEventCategory.API)
         finally:
             pass
 

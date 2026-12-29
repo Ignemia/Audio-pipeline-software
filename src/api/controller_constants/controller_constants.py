@@ -21,26 +21,30 @@ class ControllerConstants:
     MSG_DEVICES_REFRESHED: str = "Devices refreshed"
     MSG_STATE_RETRIEVED: str = "State retrieved"
     MSG_MONITOR_UPDATED: str = "Browser monitoring updated"
-    MSG_MONITOR_FLAG_REQ: str = "Boolean field 'enabled' is required"
+    MSG_MONITOR_FLAG_REQ: str = (
+        "The app was not told whether to switch listening on or off. Reload the page"
+    )
     MSG_FLAG_NOT_BOOL: str = SettingsSchemaConstants.MSG_FLAG_NOT_BOOL
-    MSG_DEVICE_ID_STR_REQ: str = "Field 'device_id' must be a string"
+    MSG_DEVICE_ID_STR_REQ: str = "The app was not told which device to use. Choose it again"
     MSG_GRAPH_RETRIEVED: str = "Graph retrieved"
     MSG_EDGES_LIST_REQ: str = SettingsSchemaConstants.MSG_INVALID_EDGES_LIST
-    MSG_EDGE_OBJ_REQ: str = "Each edge entry must be a JSON object"
-    MSG_PARAMS_OBJ_REQ: str = "Field 'params' must be a JSON object"
+    MSG_EDGE_OBJ_REQ: str = "A connection between two filters is not valid. Reload the page"
+    MSG_PARAMS_OBJ_REQ: str = "The new filter settings are not valid. Reload the page"
     MSG_AUDITION_STATE: str = "Audition state"
-    MSG_AUDITION_ARG_REQ: str = "Provide 'selected_node_ids' (list) or 'node_id' (str)"
+    MSG_AUDITION_ARG_REQ: str = "The app was not told which filter to listen to. Choose it again"
     MSG_AUDITION_UPDATED: str = AuditionConstants.MSG_AUDITION_UPDATED
     MSG_NODE_RETRIEVED: str = "Node retrieved"
     MSG_TELEMETRY_SNAPSHOT: str = "Telemetry snapshot"
     MSG_RECORDINGS_LISTED: str = "Recordings listed"
     MSG_SETTINGS_RETRIEVED: str = "Settings retrieved"
     MSG_LAYOUT_UPDATED: str = "Layout updated"
-    MSG_LAYOUT_EMPTY: str = "Provide at least one of 'node_positions', 'active_nodes', or 'ui'"
+    MSG_LAYOUT_EMPTY: str = "There was nothing to save"
     MSG_INVALID_POSITIONS: str = SettingsSchemaConstants.MSG_INVALID_POSITION_MAP
     MSG_INVALID_ACTIVE_NODES: str = SettingsSchemaConstants.MSG_INVALID_ACTIVE_NODES
-    MSG_INVALID_UI_OBJ: str = "Field 'ui' must be an object"
-    MSG_CAL_DURATION_NOT_NUMBER: str = "Room calibration duration_ms must be a number"
+    MSG_INVALID_UI_OBJ: str = "The look of the page could not be saved. Reload the page"
+    MSG_CAL_DURATION_NOT_NUMBER: str = "The measuring time must be a number"
     MSG_CAL_ENGINE_STOPPED: str = "The audio is stopped. Start it, then calibrate the room."
-    MSG_CAL_GATE_UNWIRED: str = "The noise gate is not wired into the chain."
-    MSG_GATE_CAL_NOT_FOUND: str = "Noise Gate node not found or invalid"
+    MSG_CAL_GATE_UNWIRED: str = (
+        "The noise gate is not connected. Connect it, then calibrate the room."
+    )
+    MSG_GATE_CAL_NOT_FOUND: str = "There is no noise gate that could be calibrated"

@@ -172,7 +172,7 @@ class DualTrackRecorderService(ITakeBlockSink):
             RuntimeLog.s_Error(
                 RecorderConstants.MSG_START_FAILED, RuntimeEventCategory.RECORDING, exc=exc
             )
-            return ServiceResult.s_Err(f"Failed starting recording: {exc}", code=StatusCode.ERROR)
+            return ServiceResult.s_Err(RecorderConstants.MSG_START_FAILED)
         finally:
             pass
 
@@ -278,7 +278,7 @@ class DualTrackRecorderService(ITakeBlockSink):
             RuntimeLog.s_Error(
                 RecorderConstants.MSG_STOP_FAILED, RuntimeEventCategory.RECORDING, exc=exc
             )
-            return ServiceResult.s_Err(f"Stop recording failed: {exc}", code=StatusCode.ERROR)
+            return ServiceResult.s_Err(RecorderConstants.MSG_STOP_FAILED)
         finally:
             pass
 
@@ -296,6 +296,6 @@ class DualTrackRecorderService(ITakeBlockSink):
             RuntimeLog.s_Error(
                 RecorderConstants.MSG_STOP_FAILED, RuntimeEventCategory.RECORDING, exc=exc
             )
-            return ServiceResult.s_Err(f"Stop recording failed: {exc}", code=StatusCode.ERROR)
+            return ServiceResult.s_Err(RecorderConstants.MSG_STOP_FAILED)
         finally:
             pass

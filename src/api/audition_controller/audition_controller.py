@@ -17,7 +17,7 @@ from src.config import (
     SettingsDocumentEditor,
     SettingsSaving,
 )
-from src.diagnostics import RuntimeEventCategory
+from src.diagnostics import LoggedFailure, RuntimeEventCategory
 from src.dsp_core import ServiceResult, StatusCode
 from src.dsp_graph import (
     AudioPipelineService,
@@ -88,7 +88,7 @@ class AuditionController(BaseApiController):
                 ControllerConstants.MSG_AUDITION_STATE,
             )
         except Exception as exc:
-            return ServiceResult.s_Err(f"Audition query failed: {exc}")
+            return LoggedFailure.s_Unexpected(exc, RuntimeEventCategory.GRAPH)
         finally:
             pass
 
@@ -157,6 +157,6 @@ class AuditionController(BaseApiController):
                 selection.m_to_dict(), ControllerConstants.MSG_AUDITION_UPDATED, captured, saved
             )
         except Exception as exc:
-            return ServiceResult.s_Err(f"Audition update failed: {exc}")
+            return LoggedFailure.s_Unexpected(exc, RuntimeEventCategory.GRAPH)
         finally:
             pass

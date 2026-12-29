@@ -7,7 +7,8 @@ from pathlib import Path
 import numpy as np
 
 from src.audio.recorder_constants import RecorderConstants
-from src.dsp_core import ServiceResult, StatusCode
+from src.diagnostics import LoggedFailure, RuntimeEventCategory
+from src.dsp_core import ServiceResult
 from src.dsp_math import AudioFormatAdapter, InputSampleType
 
 
@@ -55,9 +56,10 @@ class WavTrackWriter:
             for half_opened in (raw_path, proc_path):
                 with contextlib.suppress(OSError):
                     half_opened.unlink(missing_ok=True)
-            return ServiceResult.s_Err(
-                RecorderConstants.MSG_WAV_OPEN_FAILED.format(error=exc),
-                code=StatusCode.ERROR,
+            return LoggedFailure.s_Answer(
+                RecorderConstants.MSG_WAV_OPEN_FAILED,
+                exc,
+                RuntimeEventCategory.RECORDING,
                 data=False,
             )
         finally:

@@ -5,8 +5,8 @@ import threading
 from src.api.calibration_saver_constants import CalibrationSaverConstants
 from src.common import PeriodicWorker
 from src.config import ISettingsDocumentStore, SettingsDocumentEditor, SettingsSaving
-from src.diagnostics import RuntimeEventCategory, RuntimeLog
-from src.dsp_core import ICalibratable, ServiceResult, StatusCode
+from src.diagnostics import LoggedFailure, RuntimeEventCategory, RuntimeLog
+from src.dsp_core import ICalibratable, ServiceResult
 
 
 class CalibrationSaver:
@@ -42,7 +42,7 @@ class CalibrationSaver:
                 self.__m_idle_checks = 0
                 return self.__m_worker.m_start()
         except Exception as exc:
-            return ServiceResult.s_Err(str(exc), StatusCode.ERROR, False)
+            return LoggedFailure.s_Unexpected(exc, RuntimeEventCategory.API, data=False)
         finally:
             pass
 

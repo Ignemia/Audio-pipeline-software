@@ -5,6 +5,7 @@ from dataclasses import dataclass
 from src.api.api_response_keys import ApiResponseKeys
 from src.api.controller_constants import ControllerConstants
 from src.config import SettingsJsonKeys, SettingsSchemaConstants
+from src.diagnostics import LoggedFailure, RuntimeEventCategory
 from src.dsp_core import NodeConfigMode, ServiceResult, StatusCode
 
 
@@ -81,9 +82,8 @@ class NodeUpdateRequest:
                 )
             )
         except Exception as exc:
-            return ServiceResult.s_Err(
-                f"Invalid node update payload: {exc}",
-                code=StatusCode.INVALID_PARAMETER,
+            return LoggedFailure.s_Unexpected(
+                exc, RuntimeEventCategory.API, code=StatusCode.INVALID_PARAMETER
             )
         finally:
             pass

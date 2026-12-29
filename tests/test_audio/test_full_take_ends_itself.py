@@ -104,7 +104,7 @@ class TestFullTakeEndsItself:
             may_end.set()
 
     def test_a_take_ends_at_the_first_failed_write(
-        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, logged_failures: list[str]
     ) -> None:
         """A disk that fails once leaves no hole: only what is in both files counts, with why."""
         try:
@@ -132,7 +132,9 @@ class TestFullTakeEndsItself:
             payload = manifest.m_to_dict()
             assert payload[RecordingManifestKeys.FRAME_COUNT] == chunk
             assert payload[RecordingManifestKeys.DROPPED_FRAMES] == 2 * chunk
-            assert "no space left" in str(payload[RecordingManifestKeys.NOTICE])
+            notice = str(payload[RecordingManifestKeys.NOTICE])
+            assert RecorderConstants.NOTICE_WRITE_FAILED in notice
+            assert any("no space left" in line for line in logged_failures)
             assert manifest.m_raw_levels.m_peak_dbfs == pytest.approx(-12.04, abs=0.1)
             assert manifest.m_processed_levels.m_peak_dbfs == pytest.approx(-12.04, abs=0.1)
         except Exception:

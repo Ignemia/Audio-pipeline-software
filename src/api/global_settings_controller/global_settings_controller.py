@@ -16,7 +16,7 @@ from src.config import (
     SettingsAnswerBuilder,
     StateStoreConstants,
 )
-from src.diagnostics import RuntimeEventCategory
+from src.diagnostics import LoggedFailure, RuntimeEventCategory
 from src.dsp_core import ServiceResult
 
 
@@ -100,6 +100,8 @@ class GlobalSettingsController(BaseApiController):
                     self.m_check_saved(outcome.m_saved),
                 )
         except Exception as exc:
-            return ServiceResult.s_Err(f"{StateStoreConstants.MSG_GLOBAL_NOT_APPLIED}: {exc}")
+            return LoggedFailure.s_Unexpected(
+                exc, RuntimeEventCategory.SETTINGS, StateStoreConstants.MSG_GLOBAL_NOT_APPLIED
+            )
         finally:
             pass

@@ -69,7 +69,7 @@ class RecordingAudioResponder:
         except Exception as exc:
             ApiActionLogger.s_LogFailure(HttpMethod.GET.value, clean_path, exc)
             return self.__m_answers.m_send_error(
-                HttpServerConstants.HTTP_INTERNAL_ERROR, f"Recording audio error: {exc}"
+                HttpServerConstants.HTTP_INTERNAL_ERROR, HttpServerConstants.MSG_REQUEST_FAILED
             )
         finally:
             pass

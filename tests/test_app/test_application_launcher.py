@@ -297,7 +297,7 @@ class TestApplicationLauncher:
             pass
 
     def test_settings_that_cannot_be_applied_stop_the_start(
-        self, monkeypatch: pytest.MonkeyPatch
+        self, monkeypatch: pytest.MonkeyPatch, logged_failures: list[str]
     ) -> None:
         """The microphone stays closed and no page is served."""
 
@@ -315,7 +315,8 @@ class TestApplicationLauncher:
             launcher = self.m_rig.m_launcher
             started = launcher.m_start()
             assert started.m_is_err()
-            assert "no such graph" in started.m_get_message()
+            assert "no such graph" not in started.m_get_message()
+            assert any("no such graph" in line for line in logged_failures)
             assert launcher.m_is_running() is False
             assert self.m_rig.m_streams.m_open_count == 0
             assert self.m_rig.m_server is not None

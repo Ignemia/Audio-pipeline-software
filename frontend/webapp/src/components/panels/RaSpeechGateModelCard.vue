@@ -50,7 +50,7 @@ usePolling(refreshModel, MODEL_POLL_MS);
       <RaModelDownloadButton id="ra-btn-sgate-model-download" :state="status.state" label="Download Silero Model" retry-label="Retry Download" @start="startModelDownload" @cancel="cancelModelDownload" />
     </div>
     <div v-if="status.state === 'failed' && status.error" id="ra-sgate-model-error" class="ra-warning ra-sgate-model__block">
-      <span>Download failed: {{ status.error }}</span>
+      <span>{{ status.error }}</span>
     </div>
     <div v-else-if="speechGateModel.message" class="ra-warning ra-sgate-model__block">
       <span>{{ speechGateModel.message }}</span>

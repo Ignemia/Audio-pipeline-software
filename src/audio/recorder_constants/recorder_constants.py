@@ -51,7 +51,7 @@ class RecorderConstants:
     NOTICE_BLOCKS_FAILED: str = (
         "An error in the app damaged {lost_ms} ms of sound, which are missing or silent."
     )
-    NOTICE_WRITE_FAILED: str = "It ends where the disk took no more sound ({reason})."
+    NOTICE_WRITE_FAILED: str = "It ends where the disk took no more sound."
     NOTICE_TOO_SHORT: str = (
         "It holds no sound, because it is shorter than the filters hold the voice back."
     )
@@ -70,11 +70,11 @@ class RecorderConstants:
     MSG_SAVED_LATER: str = (
         "The disk does not answer; the recording is saved, and listed in Compare, once it does"
     )
-    MSG_NOT_RECORDING: str = "No active recording to stop"
-    MSG_NOT_FOUND: str = "Recording not found"
-    MSG_INVALID_ID: str = "Invalid recording identifier"
-    MSG_STARTED: str = "Dual-track A/B recording started"
-    MSG_STOPPED: str = "Dual-track A/B recording finalized"
+    MSG_NOT_RECORDING: str = "Nothing is being recorded"
+    MSG_NOT_FOUND: str = "This recording does not exist any more"
+    MSG_INVALID_ID: str = "This recording does not exist"
+    MSG_STARTED: str = "The recording has started"
+    MSG_STOPPED: str = "The recording is saved"
     MSG_MANIFEST_NOT_SAVED: str = (
         "The recording is on disk and listed, but its description could not be saved"
     )
@@ -87,7 +87,9 @@ class RecorderConstants:
     MSG_WRITER_ENDED: str = "The recording stopped writing to the disk"
     MSG_DELETED: str = "Recording deleted"
     MSG_WAV_PAIR_OPENED: str = "WAV pair opened"
-    MSG_WAV_OPEN_FAILED: str = "Failed to open WAV files: {error}"
+    MSG_WAV_OPEN_FAILED: str = (
+        "The sound files could not be created. Check the free space on the disk"
+    )
     MSG_WAV_PAIR_CLOSED: str = "WAV pair closed"
     MSG_WAV_CLOSE_FAILED: str = "The sound files could not be finished: {error}"
     MSG_WAV_NO_SAMPLES: str = "No samples to write"

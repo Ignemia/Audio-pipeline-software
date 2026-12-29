@@ -20,7 +20,7 @@ from src.config import (
     SettingsExportService,
     SettingsSchemaConstants,
 )
-from src.diagnostics import RuntimeEventCategory
+from src.diagnostics import LoggedFailure, RuntimeEventCategory
 from src.dsp_core import ServiceResult
 
 
@@ -109,7 +109,7 @@ class SettingsController(BaseApiController):
                 ControllerConstants.MSG_SETTINGS_RETRIEVED,
             )
         except Exception as exc:
-            return ServiceResult.s_Err(f"Settings query failed: {exc}")
+            return LoggedFailure.s_Unexpected(exc, RuntimeEventCategory.SETTINGS)
         finally:
             pass
 
@@ -125,7 +125,7 @@ class SettingsController(BaseApiController):
                 raw_settings if isinstance(raw_settings, dict) else payload
             )
         except Exception as exc:
-            return ServiceResult.s_Err(f"Settings replace failed: {exc}")
+            return LoggedFailure.s_Unexpected(exc, RuntimeEventCategory.SETTINGS)
         finally:
             pass
 
@@ -144,7 +144,7 @@ class SettingsController(BaseApiController):
                 flush_res.m_get_message(),
             )
         except Exception as exc:
-            return ServiceResult.s_Err(f"Settings save failed: {exc}")
+            return LoggedFailure.s_Unexpected(exc, RuntimeEventCategory.SETTINGS)
         finally:
             pass
 
@@ -157,7 +157,7 @@ class SettingsController(BaseApiController):
         try:
             return self.__m_apply.m_reset()
         except Exception as exc:
-            return ServiceResult.s_Err(f"Settings reset failed: {exc}")
+            return LoggedFailure.s_Unexpected(exc, RuntimeEventCategory.SETTINGS)
         finally:
             pass
 
@@ -189,7 +189,7 @@ class SettingsController(BaseApiController):
                 build_res.m_get_message(),
             )
         except Exception as exc:
-            return ServiceResult.s_Err(f"Settings export failed: {exc}")
+            return LoggedFailure.s_Unexpected(exc, RuntimeEventCategory.SETTINGS)
         finally:
             pass
 
@@ -202,6 +202,6 @@ class SettingsController(BaseApiController):
         try:
             return self.__m_apply.m_import(payload)
         except Exception as exc:
-            return ServiceResult.s_Err(f"Settings import failed: {exc}")
+            return LoggedFailure.s_Unexpected(exc, RuntimeEventCategory.SETTINGS)
         finally:
             pass

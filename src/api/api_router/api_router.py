@@ -7,6 +7,7 @@ from src.api.api_route_constants import ApiRouteConstants
 from src.api.enums import HttpMethod
 from src.api.http_status_mapper import HttpStatusMapper
 from src.common import JsonNumber, UrlPath
+from src.diagnostics import LoggedFailure, RuntimeEventCategory
 from src.dsp_core import ServiceResult, StatusCode
 
 
@@ -84,9 +85,8 @@ class ApiRouter:
                 )
             return ServiceResult.s_Ok(decoded)
         except Exception as exc:
-            return ServiceResult.s_Err(
-                f"Failed to decode JSON body: {exc}",
-                code=StatusCode.INVALID_PARAMETER,
+            return LoggedFailure.s_Unexpected(
+                exc, RuntimeEventCategory.API, code=StatusCode.INVALID_PARAMETER
             )
         finally:
             pass
@@ -112,9 +112,8 @@ class ApiRouter:
                     try:
                         res = route.m_invoke(params, payload)
                     except Exception as exc:
-                        err_res: ServiceResult[dict[str, object]] = ServiceResult.s_Err(
-                            f"Unhandled API controller error: {exc}",
-                            code=StatusCode.ERROR,
+                        err_res: ServiceResult[dict[str, object]] = LoggedFailure.s_Unexpected(
+                            exc, RuntimeEventCategory.API
                         )
                         return (ApiRouteConstants.HTTP_INTERNAL_ERROR, err_res.m_to_dict())
                     status_code = HttpStatusMapper.s_MapStatus(res)
@@ -128,14 +127,13 @@ class ApiRouter:
                 return (ApiRouteConstants.HTTP_METHOD_NOT_ALLOWED, err_405.m_to_dict())
 
             err_404: ServiceResult[dict[str, object]] = ServiceResult.s_Err(
-                f"{ApiRouteConstants.MSG_ENDPOINT_NOT_FOUND}: {clean_path}",
+                ApiRouteConstants.MSG_ENDPOINT_NOT_FOUND,
                 code=StatusCode.NOT_FOUND,
             )
             return (ApiRouteConstants.HTTP_NOT_FOUND, err_404.m_to_dict())
         except Exception as exc:
-            err_500: ServiceResult[dict[str, object]] = ServiceResult.s_Err(
-                f"Unhandled router error: {exc}",
-                code=StatusCode.ERROR,
+            err_500: ServiceResult[dict[str, object]] = LoggedFailure.s_Unexpected(
+                exc, RuntimeEventCategory.API
             )
             return (ApiRouteConstants.HTTP_INTERNAL_ERROR, err_500.m_to_dict())
         finally:

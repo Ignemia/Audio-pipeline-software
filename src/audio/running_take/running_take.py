@@ -12,7 +12,7 @@ from src.audio.recording_manifest import RecordingManifest
 from src.audio.track_level_accumulator import TrackLevelAccumulator
 from src.audio.wav_track_writer import WavTrackWriter
 from src.common import RuntimeEnvironmentMode, UtcClock
-from src.diagnostics import RuntimeEventCategory, RuntimeLog
+from src.diagnostics import LoggedFailure, RuntimeEventCategory, RuntimeLog
 from src.dsp_core import ServiceResult, TimeUnitConstants
 from src.dsp_graph import AuditionSelection
 from src.dsp_math import SpscRingBuffer
@@ -100,8 +100,11 @@ class RunningTake:
                 sample_rate=self.__m_sample_rate,
             )
         except Exception as exc:
-            return ServiceResult.s_Err(
-                RecorderConstants.MSG_WAV_OPEN_FAILED.format(error=exc), data=False
+            return LoggedFailure.s_Answer(
+                RecorderConstants.MSG_WAV_OPEN_FAILED,
+                exc,
+                RuntimeEventCategory.RECORDING,
+                data=False,
             )
         finally:
             pass
@@ -260,8 +263,7 @@ class RunningTake:
     def __m_note_write_failure(self, reason: str, exc: Exception | None = None) -> bool:
         """Log why the disk takes no more sound; the take ends there, if it has not before."""
         try:
-            ended_here = RecorderConstants.NOTICE_WRITE_FAILED.format(reason=reason)
-            self.__m_notice = self.__m_notice or ended_here
+            self.__m_notice = self.__m_notice or RecorderConstants.NOTICE_WRITE_FAILED
             return RuntimeLog.s_Error(
                 RecorderConstants.MSG_WRITER_ENDED,
                 RuntimeEventCategory.RECORDING,

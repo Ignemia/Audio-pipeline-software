@@ -10,6 +10,7 @@ from src.config import (
     SettingsJsonKeys,
     SettingsSaving,
 )
+from src.diagnostics import LoggedFailure, RuntimeEventCategory
 from src.dsp_core import ServiceResult, StatusCode
 
 
@@ -83,6 +84,6 @@ class SettingsLayoutUpdater:
                 ControllerConstants.MSG_LAYOUT_UPDATED,
             )
         except Exception as exc:
-            return ServiceResult.s_Err(f"Layout update failed: {exc}")
+            return LoggedFailure.s_Unexpected(exc, RuntimeEventCategory.SETTINGS)
         finally:
             pass

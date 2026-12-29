@@ -8,7 +8,7 @@ from collections.abc import Callable
 from pathlib import Path
 
 from src.app.app_restart_constants import AppRestartConstants
-from src.diagnostics import RuntimeLog
+from src.diagnostics import LoggedFailure, RuntimeEventCategory, RuntimeLog
 from src.dsp_core import ServiceResult, StatusCode
 
 
@@ -72,7 +72,7 @@ class AppRestartService:
             self.__m_leave()
             return ServiceResult.s_Ok(True, f"Restarted: {reason}")
         except Exception as exc:
-            return ServiceResult.s_Err(f"Restart failed: {exc}", StatusCode.ERROR)
+            return LoggedFailure.s_Unexpected(exc, RuntimeEventCategory.LIFECYCLE)
         finally:
             self.__m_lock.release()
 

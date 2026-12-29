@@ -8,8 +8,8 @@ from src.api.api_router import ApiRouter
 from src.api.base_api_controller import BaseApiController
 from src.api.controller_constants import ControllerConstants
 from src.api.enums import HttpMethod
-from src.diagnostics import RuntimeEventCategory
-from src.dsp_core import ServiceResult, StatusCode
+from src.diagnostics import LoggedFailure, RuntimeEventCategory
+from src.dsp_core import ServiceResult
 
 
 class HardwareController(BaseApiController):
@@ -47,6 +47,6 @@ class HardwareController(BaseApiController):
         try:
             return ServiceResult.s_Ok(self.__m_get_report(), ControllerConstants.MSG_HARDWARE)
         except Exception as exc:
-            return ServiceResult.s_Err(f"Hardware report failed: {exc}", StatusCode.ERROR)
+            return LoggedFailure.s_Unexpected(exc, RuntimeEventCategory.DEVICE)
         finally:
             pass

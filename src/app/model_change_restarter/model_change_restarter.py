@@ -8,7 +8,7 @@ from src.app.app_restart_service import AppRestartService
 from src.app.console_notice import ConsoleNotice
 from src.app.denoise_node_lookup import DenoiseNodeLookup
 from src.config import ISettingsReader
-from src.diagnostics import FirstErrorLog, RuntimeEventCategory, RuntimeLog
+from src.diagnostics import FirstErrorLog, LoggedFailure, RuntimeEventCategory, RuntimeLog
 from src.dsp_core import AudioNode, NodeIds, ServiceResult
 from src.dsp_graph import INodeGraphView
 from src.dsp_nodes.denoise import DenoiseParamKeys
@@ -134,6 +134,6 @@ class ModelChangeRestarter:
             return ServiceResult.s_Ok((model, device) if needed else None)
         except Exception as exc:
             self.__m_errors.m_report("The saved denoise choice could not be read", exc)
-            return ServiceResult.s_Err(str(exc))
+            return LoggedFailure.s_Unexpected(exc, RuntimeEventCategory.LIFECYCLE)
         finally:
             pass

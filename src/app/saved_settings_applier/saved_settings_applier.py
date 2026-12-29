@@ -8,6 +8,7 @@ from src.config import (
     SettingsSaving,
     StateStoreJsonKeys,
 )
+from src.diagnostics import LoggedFailure, RuntimeEventCategory
 from src.dsp_core import ServiceResult
 
 
@@ -71,6 +72,6 @@ class SavedSettingsApplier:
                         self.__m_state_store.m_add_warning(str(warn))
             return ServiceResult.s_Ok(removed)
         except Exception as exc:
-            return ServiceResult.s_Err(str(exc))
+            return LoggedFailure.s_Unexpected(exc, RuntimeEventCategory.SETTINGS)
         finally:
             pass

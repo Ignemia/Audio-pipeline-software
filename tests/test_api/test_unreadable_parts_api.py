@@ -9,6 +9,7 @@ from src.api import VadHealthReporter
 from src.api.api_response_keys import ApiResponseKeys
 from src.api.sse_client_registry import SseClientRegistry
 from src.audio import DeviceDiscoveryService, HardwareOutputBus
+from src.diagnostics import LoggedFailure
 from src.dsp_core import AudioNode, IVoiceActivitySource
 from src.dsp_inference import ModelAssetSpec
 from tests.support.api_harness import ApiHarness
@@ -48,29 +49,40 @@ class TestUnreadablePartsApi:
             ("/api/nodes/gate", AudioNode, "m_get_config_mode"),
         ],
     )
-    def test_the_answer_is_an_error_with_the_reason(
-        self, monkeypatch: pytest.MonkeyPatch, path: str, part: type, method: str
+    def test_the_answer_is_an_error_and_the_log_has_the_reason(
+        self,
+        monkeypatch: pytest.MonkeyPatch,
+        logged_failures: list[str],
+        path: str,
+        part: type,
+        method: str,
     ) -> None:
-        """Status 500 and the cause in the message."""
+        """Status 500 with plain words for the user; the cause is not lost."""
         try:
             assert self.m_harness.m_request_json("GET", path)[0] == 200
             monkeypatch.setattr(part, method, self.c_Break)
             code, reply = self.m_harness.m_request_json("GET", path)
-            assert code == 500 and "part is gone" in reply["message"]
+            assert code == 500 and LoggedFailure.MSG_UNEXPECTED in reply["message"]
+            assert any("part is gone" in line for line in logged_failures)
         except Exception:
             raise
         finally:
             pass
 
     def test_stream_status_that_cannot_be_read_is_an_error(
-        self, monkeypatch: pytest.MonkeyPatch
+        self, monkeypatch: pytest.MonkeyPatch, logged_failures: list[str]
     ) -> None:
         """The speech hook and the telemetry stream do not answer with an empty status."""
         try:
             monkeypatch.setattr(SseClientRegistry, "m_get_client_count", self.c_Break)
-            for path in ("/api/hooks/vad/status", "/api/telemetry/stream/status"):
+            reasons = {
+                "/api/hooks/vad/status": LoggedFailure.MSG_UNEXPECTED,
+                "/api/telemetry/stream/status": "part is gone",  # only developers read it
+            }
+            for path, reason in reasons.items():
                 code, reply = self.m_harness.m_request_json("GET", path)
-                assert code == 500 and "part is gone" in reply["message"], path
+                assert code == 500 and reason in reply["message"], path
+            assert any("part is gone" in line for line in logged_failures)
         except Exception:
             raise
         finally:

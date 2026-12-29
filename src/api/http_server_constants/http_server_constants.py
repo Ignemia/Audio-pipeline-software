@@ -3,6 +3,8 @@
 from http import HTTPStatus
 from typing import ClassVar
 
+from src.diagnostics import LoggedFailure
+
 
 class HttpServerConstants:
     """Network, timeout, and static path constants."""
@@ -57,15 +59,16 @@ class HttpServerConstants:
     MSG_CONNECTIONS_FULL: str = "A connection was refused: all connection slots are taken"
     MSG_REQUEST_STILL_RUNS: str = "A request was still in progress when the HTTP server stopped"
     MSG_ANSWER_NOT_JSON: str = "The app could not put its answer together"
-    MSG_FORBIDDEN: str = "Host or Origin not allowed"
-    MSG_NO_API_ROUTER: str = "API router not initialized"
-    MSG_NO_MONITOR_STREAM: str = "Browser monitor audio stream unavailable"
-    MSG_NO_RECORDINGS: str = "Recording service unavailable"
-    MSG_BAD_AUDIO_PATH: str = "Invalid recording audio path"
-    MSG_WAV_UNREADABLE: str = "Failed to read WAV recording"
-    MSG_NO_STATIC_SERVICE: str = "Static service uninitialized"
-    MSG_RESOURCE_NOT_FOUND: str = "Resource not found: {path}"
-    MSG_FILE_UNREADABLE: str = "Failed to read file"
+    MSG_REQUEST_FAILED: str = f"{LoggedFailure.MSG_UNEXPECTED}. {LoggedFailure.MSG_ADVICE}"
+    MSG_FORBIDDEN: str = "This page may not control the app. Open the app from its own window"
+    MSG_NO_API_ROUTER: str = "The app is not ready yet. Wait a moment, then try again"
+    MSG_NO_MONITOR_STREAM: str = "Listening in the browser is not available. Restart the app"
+    MSG_NO_RECORDINGS: str = "Recordings are not available. Restart the app"
+    MSG_BAD_AUDIO_PATH: str = "This recording does not exist"
+    MSG_WAV_UNREADABLE: str = "The sound file of the recording could not be read"
+    MSG_NO_STATIC_SERVICE: str = "The page is not ready yet. Wait a moment, then reload it"
+    MSG_RESOURCE_NOT_FOUND: str = "This page or file does not exist: {path}"
+    MSG_FILE_UNREADABLE: str = "A file of the page could not be read. Reload the page"
     MSG_STREAM_NOT_STARTED: str = "An event stream could not be started: {route}"
     MSG_STREAM_NOT_STOPPED: str = "An event stream was still busy when the HTTP server stopped"
     MSG_THREAD_NOT_STOPPED: str = "The HTTP server thread was still busy when the server stopped"

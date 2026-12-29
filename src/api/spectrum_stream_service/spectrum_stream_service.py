@@ -11,7 +11,7 @@ from src.api.sse_client_registry import SseClientRegistry
 from src.api.sse_packet_serializer import SsePacketSerializer
 from src.api.sse_stream_constants import SseStreamConstants
 from src.common import FixedRateLoop, WorkerThread
-from src.diagnostics import FirstErrorLog, RuntimeEventCategory, RuntimeLog
+from src.diagnostics import FirstErrorLog, LoggedFailure, RuntimeEventCategory, RuntimeLog
 from src.dsp_core import ServiceResult, StatusCode
 from src.visualizer import ISpectrumSource
 
@@ -106,7 +106,7 @@ class SpectrumStreamService(BaseSseStreamService):
             self.__m_publishing = True
             return ServiceResult.s_Ok(True)
         except Exception as exc:
-            return ServiceResult.s_Err(f"Spectrum publisher start failed: {exc}", StatusCode.ERROR)
+            return LoggedFailure.s_Unexpected(exc, RuntimeEventCategory.API)
         finally:
             pass
 
@@ -182,7 +182,7 @@ class SpectrumStreamService(BaseSseStreamService):
                     return publishing.m_as_error()
             return registered
         except Exception as exc:
-            return ServiceResult.s_Err(f"Spectrum stream open failed: {exc}", StatusCode.ERROR)
+            return LoggedFailure.s_Unexpected(exc, RuntimeEventCategory.API)
         finally:
             pass
 

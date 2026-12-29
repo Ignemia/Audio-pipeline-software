@@ -308,7 +308,7 @@ class TestDeviceDiscoveryService:
         finally:
             pass
 
-    def test_refresh_that_raises_keeps_the_old_list(self) -> None:
+    def test_refresh_that_raises_keeps_the_old_list(self, logged_failures: list[str]) -> None:
         """A backend that cannot be restarted reports an error and leaves the devices."""
         try:
             backend = MockAudioBackendProvider()
@@ -320,7 +320,8 @@ class TestDeviceDiscoveryService:
             with patch.object(backend, "m_refresh_backend", side_effect=OSError("gone")):
                 result = svc.m_restart_backend_and_scan()
 
-            assert result.m_is_err() and "gone" in result.m_get_message()
+            assert result.m_is_err() and "gone" not in result.m_get_message()
+            assert any("gone" in line for line in logged_failures)
             assert svc.m_get_cached_devices() == before
         except Exception:
             raise

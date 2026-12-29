@@ -2,6 +2,7 @@
 
 from src.api.controller_constants import ControllerConstants
 from src.audio import AudioEngineService, LoopbackTargetResolver
+from src.diagnostics import LoggedFailure, RuntimeEventCategory
 from src.dsp_core import ServiceResult
 from src.dsp_graph import AudioPipelineService
 
@@ -33,8 +34,11 @@ class SpeakerCaptureSwitch:
                 data=False,
             )
         except Exception as exc:
-            return ServiceResult.s_Err(
-                ControllerConstants.WARN_SPEAKER_CAPTURE.format(exc), data=False
+            return LoggedFailure.s_Answer(
+                ControllerConstants.WARN_SPEAKER_CAPTURE.format(LoggedFailure.MSG_ADVICE),
+                exc,
+                RuntimeEventCategory.DEVICE,
+                data=False,
             )
         finally:
             pass

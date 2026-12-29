@@ -270,7 +270,9 @@ class TestDualTrackRecorderService:
         finally:
             pass
 
-    def test_a_folder_that_cannot_be_written_refuses_the_start(self, tmp_path: Path) -> None:
+    def test_a_folder_that_cannot_be_written_refuses_the_start(
+        self, tmp_path: Path, logged_failures: list[str]
+    ) -> None:
         """The reason is reported and nothing is recorded; once it works, the next take does too."""
         try:
             folder = tmp_path / "recordings"
@@ -278,7 +280,8 @@ class TestDualTrackRecorderService:
             recorder = DualTrackRecorderService(storage_dir=folder, environment_mode=None)
             refused = recorder.m_start_recording(audition=AuditionSelection())
             assert refused.m_is_err()
-            assert folder.name in refused.m_get_message()
+            assert refused.m_get_message() == RecorderConstants.MSG_WAV_OPEN_FAILED
+            assert any(folder.name in line for line in logged_failures)
             assert recorder.m_get_status() == RecorderStatus.ERROR
             block = np.full(480, 0.25, dtype=np.float32)
             assert recorder.m_push_aligned_pair(block, block) == 0
@@ -417,7 +420,7 @@ class TestDualTrackRecorderService:
             pass
 
     def test_a_failed_close_still_closes_the_other_track(
-        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, logged_failures: list[str]
     ) -> None:
         """Both files are free afterwards, and the take says that its end may be missing."""
         try:
@@ -428,7 +431,8 @@ class TestDualTrackRecorderService:
             assert recorder.m_start_recording(audition=AuditionSelection()).m_is_ok()
             manifest = recorder.m_stop_recording().m_get_data()
             assert manifest is not None
-            assert "drive removed" in manifest.m_notice
+            assert RecorderConstants.NOTICE_WRITE_FAILED in manifest.m_notice
+            assert any("drive removed" in line for line in logged_failures)
             tracks[1].close.assert_called_once()
         except Exception:
             raise

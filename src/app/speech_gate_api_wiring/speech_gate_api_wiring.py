@@ -16,8 +16,8 @@ from src.api import (
 from src.app.denoise_api_wiring import DenoiseApiWiring
 from src.app.launcher_constants import LauncherConstants
 from src.audio import AudioEngineService, INodeCommandExecutor
-from src.diagnostics import RuntimeLog
-from src.dsp_core import IVoiceActivitySource, ServiceResult, StatusCode
+from src.diagnostics import LoggedFailure, RuntimeEventCategory, RuntimeLog
+from src.dsp_core import IVoiceActivitySource, ServiceResult
 from src.dsp_graph import AudioPipelineService
 from src.dsp_inference import ModelAssetCatalog, ModelAssetId, PinnedModelFetcher
 from src.dsp_nodes.speech_gate import VadBackendId
@@ -74,7 +74,7 @@ class SpeechGateApiWiring:
                 SpeechGateApiWiring.RELOAD_TIMEOUT_S,
             )
         except Exception as exc:
-            return ServiceResult.s_Err(f"Detector reload failed: {exc}", StatusCode.ERROR, False)
+            return LoggedFailure.s_Unexpected(exc, RuntimeEventCategory.NODE, data=False)
         finally:
             pass
 

@@ -21,7 +21,7 @@ from src.audio import (
     WasapiLoopbackConstants,
 )
 from src.config import ISettingsReader, RuntimeEnvironmentPolicy, SettingsJsonKeys
-from src.diagnostics import RuntimeEventCategory
+from src.diagnostics import LoggedFailure, RuntimeEventCategory
 from src.dsp_core import ServiceResult, StatusCode
 from src.dsp_graph import AudioPipelineService
 
@@ -97,7 +97,7 @@ class EngineControlController(BaseApiController):
                 self.__m_report.m_describe(), ControllerConstants.MSG_STATE_RETRIEVED
             )
         except Exception as exc:
-            return ServiceResult.s_Err(f"Failed to retrieve engine state: {exc}")
+            return LoggedFailure.s_Unexpected(exc, RuntimeEventCategory.API)
         finally:
             pass
 
@@ -148,7 +148,7 @@ class EngineControlController(BaseApiController):
                     else ControllerConstants.MSG_MONITOR_UPDATED,
                 )
         except Exception as exc:
-            return ServiceResult.s_Err(f"Monitor update failed: {exc}")
+            return LoggedFailure.s_Unexpected(exc, RuntimeEventCategory.API)
         finally:
             pass
 
@@ -183,6 +183,6 @@ class EngineControlController(BaseApiController):
                 res.m_get_message(),
             )
         except Exception as exc:
-            return ServiceResult.s_Err(f"Loopback update failed: {exc}")
+            return LoggedFailure.s_Unexpected(exc, RuntimeEventCategory.API)
         finally:
             pass

@@ -15,7 +15,7 @@ from src.config import (
     EqPresetLibraryModel,
     EqPresetLibraryService,
 )
-from src.diagnostics import RuntimeEventCategory
+from src.diagnostics import LoggedFailure, RuntimeEventCategory
 from src.dsp_core import ServiceResult, StatusCode
 
 
@@ -72,7 +72,9 @@ class EqPresetController(BaseApiController):
             described = EqPresetReport.s_Describe(library)
             return ServiceResult.s_Ok(described, result.m_get_message())
         except Exception as exc:
-            return ServiceResult.s_Err(f"{EqPresetLibraryConstants.MSG_LIST_FAILED}: {exc}")
+            return LoggedFailure.s_Unexpected(
+                exc, RuntimeEventCategory.SETTINGS, EqPresetLibraryConstants.MSG_LIST_FAILED
+            )
         finally:
             pass
 
@@ -83,7 +85,9 @@ class EqPresetController(BaseApiController):
         try:
             return self.__m_answer(self.__m_service.m_get_library())
         except Exception as exc:
-            return ServiceResult.s_Err(f"{EqPresetLibraryConstants.MSG_LIST_FAILED}: {exc}")
+            return LoggedFailure.s_Unexpected(
+                exc, RuntimeEventCategory.SETTINGS, EqPresetLibraryConstants.MSG_LIST_FAILED
+            )
         finally:
             pass
 
@@ -107,7 +111,9 @@ class EqPresetController(BaseApiController):
             listed[EqPresetLibraryConstants.KEY_SAVED_ID] = new_preset.m_preset_id
             return ServiceResult.s_Ok(listed, saved.m_get_message())
         except Exception as exc:
-            return ServiceResult.s_Err(f"{EqPresetLibraryConstants.MSG_SAVE_FAILED}: {exc}")
+            return LoggedFailure.s_Unexpected(
+                exc, RuntimeEventCategory.SETTINGS, EqPresetLibraryConstants.MSG_SAVE_FAILED
+            )
         finally:
             pass
 
@@ -120,7 +126,9 @@ class EqPresetController(BaseApiController):
             with self.__m_lock:
                 return self.__m_answer(self.__m_service.m_update(preset_id, payload))
         except Exception as exc:
-            return ServiceResult.s_Err(f"{EqPresetLibraryConstants.MSG_CHANGE_FAILED}: {exc}")
+            return LoggedFailure.s_Unexpected(
+                exc, RuntimeEventCategory.SETTINGS, EqPresetLibraryConstants.MSG_CHANGE_FAILED
+            )
         finally:
             pass
 
@@ -133,6 +141,8 @@ class EqPresetController(BaseApiController):
             with self.__m_lock:
                 return self.__m_answer(self.__m_service.m_delete(preset_id))
         except Exception as exc:
-            return ServiceResult.s_Err(f"{EqPresetLibraryConstants.MSG_DELETE_FAILED}: {exc}")
+            return LoggedFailure.s_Unexpected(
+                exc, RuntimeEventCategory.SETTINGS, EqPresetLibraryConstants.MSG_DELETE_FAILED
+            )
         finally:
             pass

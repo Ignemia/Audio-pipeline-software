@@ -10,7 +10,7 @@ from src.audio.enums import TrackKind
 from src.audio.recorder_constants import RecorderConstants
 from src.audio.recording_manifest import RecordingManifest
 from src.common import AtomicFileWriter
-from src.diagnostics import RuntimeEventCategory, RuntimeLog
+from src.diagnostics import LoggedFailure, RuntimeEventCategory, RuntimeLog
 from src.dsp_core import ServiceResult, StatusCode
 from src.dsp_graph import AuditionSelection
 
@@ -106,7 +106,7 @@ class RecordingLibrary:
                 )
             return ServiceResult.s_Ok(candidate)
         except Exception as exc:
-            return ServiceResult.s_Err(f"Failed locating audio track: {exc}")
+            return LoggedFailure.s_Unexpected(exc, RuntimeEventCategory.RECORDING)
         finally:
             pass
 
@@ -176,6 +176,6 @@ class RecordingLibrary:
             self.__m_undescribed.pop(recording_id, None)
             return ServiceResult.s_Ok(True, RecorderConstants.MSG_DELETED)
         except Exception as exc:
-            return ServiceResult.s_Err(f"Failed deleting recording: {exc}", data=False)
+            return LoggedFailure.s_Unexpected(exc, RuntimeEventCategory.RECORDING, data=False)
         finally:
             pass

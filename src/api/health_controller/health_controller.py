@@ -11,7 +11,7 @@ from src.api.base_api_controller import BaseApiController
 from src.api.controller_constants import ControllerConstants
 from src.api.enums import HttpMethod
 from src.api.vad_health_reporter import VadHealthReporter
-from src.diagnostics import IEngineStatusView, RuntimeEventCategory
+from src.diagnostics import IEngineStatusView, LoggedFailure, RuntimeEventCategory
 from src.dsp_core import ServiceResult
 
 
@@ -67,6 +67,6 @@ class HealthController(BaseApiController):
                 body[ApiResponseKeys.VAD] = self.__m_vad_reporter.m_get_vad_dict()
             return ServiceResult.s_Ok(body, ControllerConstants.MSG_HEALTHY)
         except Exception as exc:
-            return ServiceResult.s_Err(f"Health query failed: {exc}")
+            return LoggedFailure.s_Unexpected(exc, RuntimeEventCategory.API)
         finally:
             pass

@@ -213,14 +213,19 @@ def Fail_On_Node_Faults(request: pytest.FixtureRequest) -> Iterator[None]:
 
 @pytest.fixture(name="logged_failures")
 def Collect_Logged_Failures(monkeypatch: pytest.MonkeyPatch) -> list[str]:
-    """Return a list that gets 'message | exception | its cause' of every host log entry."""
+    """Return a list that gets 'message | exception | its cause' of every host log entry.
+
+    The fields follow where an entry has some.
+    """
     entries: list[str] = []
 
     def note(_severity: object, message: str, *details: object, **named: object) -> bool:
         """Keep one entry as text."""
         try:
+            fields = details[1] if len(details) > 1 else None
             exc = details[2] if len(details) > 2 else named.get("exc")
-            entries.append(f"{message} | {exc} | {getattr(exc, '__cause__', None)}")
+            entry = f"{message} | {exc} | {getattr(exc, '__cause__', None)}"
+            entries.append(f"{entry} | {fields}" if fields else entry)
             return True
         except Exception:
             raise

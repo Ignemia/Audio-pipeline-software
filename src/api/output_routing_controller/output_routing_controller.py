@@ -13,7 +13,7 @@ from src.api.enums import HttpMethod
 from src.api.output_routing_constants import OutputRoutingConstants
 from src.audio import DeviceJsonKeys
 from src.config import OutputRoutingService, SettingsJsonKeys
-from src.diagnostics import RuntimeEventCategory
+from src.diagnostics import LoggedFailure, RuntimeEventCategory
 from src.dsp_core import ServiceResult, StatusCode
 
 
@@ -98,7 +98,7 @@ class OutputRoutingController(BaseApiController):
         try:
             return ServiceResult.s_Ok(self.__m_build_answer(), OutputRoutingConstants.MSG_RETRIEVED)
         except Exception as exc:
-            return ServiceResult.s_Err(f"Failed to read output routing: {exc}")
+            return LoggedFailure.s_Unexpected(exc, RuntimeEventCategory.DEVICE)
         finally:
             pass
 
@@ -123,6 +123,6 @@ class OutputRoutingController(BaseApiController):
                     self.__m_build_answer(), OutputRoutingConstants.MSG_UPDATED, opened
                 )
         except Exception as exc:
-            return ServiceResult.s_Err(f"Output routing update failed: {exc}")
+            return LoggedFailure.s_Unexpected(exc, RuntimeEventCategory.DEVICE)
         finally:
             pass

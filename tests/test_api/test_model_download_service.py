@@ -11,6 +11,7 @@ from src.api import (
     ModelDownloadState,
 )
 from src.api.model_download_constants import ModelDownloadConstants
+from src.diagnostics import LoggedFailure
 from src.dsp_core import ServiceResult
 from src.dsp_inference import (
     InferenceConstants,
@@ -132,7 +133,7 @@ class TestModelDownloadService:
             svc = ModelDownloadService({ModelAssetId.SILERO.value: source}, stop_flag)
             assert svc.m_start().m_is_ok() and begun.wait(10.0)
             assert svc.m_stop()
-            assert svc.m_get_status_dict()["error"] == "stopped"
+            assert svc.m_get_status_dict()["error"] == ModelDownloadConstants.MSG_FAILED
             assert HttpServerConstants.MSG_STOPPING in svc.m_start().m_get_message()
         except Exception:
             raise
@@ -209,7 +210,7 @@ class TestModelDownloadService:
             assert bad.m_start().m_is_ok() and bad.m_join(3.0)
             assert calls == [1]
             assert ok.m_get_status_dict()["loaded"] is True
-            assert bad.m_get_status_dict()["error"] == "boom"
+            assert bad.m_get_status_dict()["error"] == ModelDownloadConstants.MSG_FAILED
         except Exception:
             raise
         finally:
@@ -248,7 +249,7 @@ class TestModelDownloadService:
             assert svc.m_start().m_is_ok() and svc.m_join(10.0)
             status = svc.m_get_status_dict()
             assert status["state"] == ModelDownloadState.FAILED.value
-            assert status["error"] == "connection lost"
+            assert status["error"] == ModelDownloadConstants.MSG_FAILED
             assert svc.m_start().m_is_ok() and svc.m_join(10.0)
             status = svc.m_get_status_dict()
             assert status["state"] == ModelDownloadState.DONE.value and status["error"] == ""
@@ -272,7 +273,9 @@ class TestModelDownloadService:
         finally:
             pass
 
-    def test_raising_reload_keeps_the_finished_download(self, tmp_path: Path) -> None:
+    def test_raising_reload_keeps_the_finished_download(
+        self, tmp_path: Path, logged_failures: list[str]
+    ) -> None:
         """The file is there, so the state is done; only the loading is reported as failed."""
         try:
 
@@ -287,7 +290,8 @@ class TestModelDownloadService:
             status = svc.m_get_status_dict()
             assert status["state"] == ModelDownloadState.DONE.value
             assert status["loaded"] is False
-            assert "damaged model" in str(status["error"])
+            assert LoggedFailure.MSG_UNEXPECTED in str(status["error"])
+            assert any("damaged model" in line for line in logged_failures)
         except Exception:
             raise
         finally:

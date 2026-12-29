@@ -138,7 +138,7 @@ class TestM11GateRewireAndCalibrateApi:
             assert h.m_request_json("POST", "/api/graph/edges", chain)[0] == 200
             code, answer = h.m_request_json("POST", path, {})
             assert code == 409
-            assert "not wired" in answer["message"]
+            assert "not connected" in answer["message"]
         except Exception:
             raise
         finally:

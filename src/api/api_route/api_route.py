@@ -4,7 +4,7 @@ import re
 from collections.abc import Callable
 
 from src.api.enums import HttpMethod
-from src.diagnostics import RuntimeEventCategory
+from src.diagnostics import LoggedFailure, RuntimeEventCategory
 from src.dsp_core import ServiceResult
 
 
@@ -115,6 +115,6 @@ class ApiRoute:
         try:
             return self.__m_handler(path_params, payload)
         except Exception as exc:
-            return ServiceResult.s_Err(f"Route handler failed: {exc}")
+            return LoggedFailure.s_Unexpected(exc, RuntimeEventCategory.API)
         finally:
             pass

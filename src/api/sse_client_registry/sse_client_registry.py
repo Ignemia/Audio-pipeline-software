@@ -5,6 +5,7 @@ import time
 
 from src.api.sse_client_channel import SseClientChannel
 from src.api.sse_stream_constants import SseStreamConstants
+from src.diagnostics import LoggedFailure, RuntimeEventCategory
 from src.dsp_core import ServiceResult, StatusCode
 
 
@@ -34,7 +35,7 @@ class SseClientRegistry:
                 self.__m_channels.append(channel)
                 return ServiceResult.s_Ok(channel)
         except Exception as exc:
-            return ServiceResult.s_Err(f"SSE register failed: {exc}", code=StatusCode.ERROR)
+            return LoggedFailure.s_Unexpected(exc, RuntimeEventCategory.API)
         finally:
             pass
 

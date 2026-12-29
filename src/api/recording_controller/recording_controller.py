@@ -21,7 +21,7 @@ from src.audio import (
     TrackKind,
 )
 from src.config import SettingsJsonKeys
-from src.diagnostics import RuntimeEventCategory
+from src.diagnostics import LoggedFailure, RuntimeEventCategory
 from src.dsp_core import ServiceResult, StatusCode
 from src.dsp_graph import AudioPipelineService, GraphConstants
 from src.dsp_nodes.io_common import IoNodeParamKeys
@@ -195,7 +195,7 @@ class RecordingController(BaseApiController):
                     res.m_get_message(),
                 )
         except Exception as exc:
-            return ServiceResult.s_Err(f"Failed to start recording: {exc}")
+            return LoggedFailure.s_Unexpected(exc, RuntimeEventCategory.RECORDING)
         finally:
             pass
 
@@ -212,7 +212,7 @@ class RecordingController(BaseApiController):
                 return res.m_as_error()
             return ServiceResult.s_Ok(self.__m_to_payload(manifest), res.m_get_message())
         except Exception as exc:
-            return ServiceResult.s_Err(f"Failed to stop recording: {exc}")
+            return LoggedFailure.s_Unexpected(exc, RuntimeEventCategory.RECORDING)
         finally:
             pass
 
@@ -233,7 +233,7 @@ class RecordingController(BaseApiController):
                 ControllerConstants.MSG_RECORDINGS_LISTED,
             )
         except Exception as exc:
-            return ServiceResult.s_Err(f"Failed to list recordings: {exc}")
+            return LoggedFailure.s_Unexpected(exc, RuntimeEventCategory.RECORDING)
         finally:
             pass
 
@@ -250,7 +250,7 @@ class RecordingController(BaseApiController):
                 return res.m_as_error()
             return ServiceResult.s_Ok({ApiResponseKeys.DELETED_ID: rec_id}, res.m_get_message())
         except Exception as exc:
-            return ServiceResult.s_Err(f"Failed to delete recording: {exc}")
+            return LoggedFailure.s_Unexpected(exc, RuntimeEventCategory.RECORDING)
         finally:
             pass
 
@@ -265,6 +265,6 @@ class RecordingController(BaseApiController):
                 )
             return self.__m_library.m_get_audio_file_path(recording_id=rec_id, track=track)
         except Exception as exc:
-            return ServiceResult.s_Err(f"Failed to resolve recording file: {exc}")
+            return LoggedFailure.s_Unexpected(exc, RuntimeEventCategory.RECORDING)
         finally:
             pass

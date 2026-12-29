@@ -11,6 +11,7 @@ from src.api.model_download_constants import ModelDownloadConstants
 from src.api.model_download_record import ModelDownloadRecord, ModelDownloadState
 from src.api.model_download_source import ModelDownloadSource
 from src.common import AtomicFileWriter, WorkerThread
+from src.diagnostics import LoggedFailure, RuntimeEventCategory, RuntimeLog
 from src.dsp_core import ServiceResult, StatusCode
 from src.dsp_inference import (
     ModelAssetCatalog,
@@ -87,13 +88,14 @@ class ModelDownloadService:
                     raise RuntimeError(started.m_get_message())
             return ServiceResult.s_Ok(True, ModelDownloadConstants.MSG_STARTED)
         except Exception as exc:
+            failure: ServiceResult[bool] = LoggedFailure.s_Unexpected(
+                exc, RuntimeEventCategory.API, data=False
+            )
             with self.__m_lock:
                 self.__m_records[model_id] = ModelDownloadRecord(
-                    ModelDownloadState.FAILED, str(exc)
+                    ModelDownloadState.FAILED, failure.m_get_message()
                 )
-            return ServiceResult.s_Err(
-                f"Model download start failed: {exc}", StatusCode.ERROR, False
-            )
+            return failure
         finally:
             pass
 
@@ -122,21 +124,37 @@ class ModelDownloadService:
                 self.__m_records[model_id] = record
             return res.m_is_ok()
         except Exception as exc:
-            record = self.__m_describe_end(str(exc))
+            record = self.__m_describe_end(str(exc), exc)
             with self.__m_lock:
                 self.__m_records[model_id] = record
             return False
         finally:
             pass
 
-    def __m_describe_end(self, error: str) -> ModelDownloadRecord:
-        """Return the record of a download without a file: cancelled as asked, or failed."""
+    def __m_describe_end(
+        self, reason: str, exc: BaseException | None = None
+    ) -> ModelDownloadRecord:
+        """Return the record of a download without a file: cancelled as asked, or failed.
+
+        The reason goes to the log; the page says what the user can do.
+        """
         try:
             if self.__m_stop_flag.is_set() and not self.__m_is_closing:
                 return ModelDownloadRecord()
-            return ModelDownloadRecord(ModelDownloadState.FAILED, error)
+            if not self.__m_stop_flag.is_set():
+                RuntimeLog.s_Error(
+                    ModelDownloadConstants.MSG_FAILED,
+                    RuntimeEventCategory.API,
+                    exc=exc,
+                    reason=reason,
+                )
+            return ModelDownloadRecord(
+                ModelDownloadState.FAILED, ModelDownloadConstants.MSG_FAILED
+            )
         except Exception:
-            return ModelDownloadRecord(ModelDownloadState.FAILED, error)
+            return ModelDownloadRecord(
+                ModelDownloadState.FAILED, ModelDownloadConstants.MSG_FAILED
+            )
         finally:
             pass
 
@@ -147,7 +165,7 @@ class ModelDownloadService:
         try:
             return reload_model()
         except Exception as exc:
-            return ServiceResult.s_Err(f"Detector reload failed: {exc}", StatusCode.ERROR, False)
+            return LoggedFailure.s_Unexpected(exc, RuntimeEventCategory.API, data=False)
         finally:
             pass
 
@@ -189,9 +207,7 @@ class ModelDownloadService:
                 self.__m_stop_flag.set()
             return ServiceResult.s_Ok(True, ModelDownloadConstants.MSG_CANCELLING)
         except Exception as exc:
-            return ServiceResult.s_Err(
-                f"Model download cancel failed: {exc}", StatusCode.ERROR, False
-            )
+            return LoggedFailure.s_Unexpected(exc, RuntimeEventCategory.API, data=False)
         finally:
             pass
 

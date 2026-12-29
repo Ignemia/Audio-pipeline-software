@@ -150,7 +150,7 @@ class SimplyVoiceHttpRequestHandler(http.server.BaseHTTPRequestHandler):
         except Exception as exc:
             ApiActionLogger.s_LogFailure(method.name, self.path, exc, category)
             return self.__m_answers.m_send_error(
-                HttpServerConstants.HTTP_INTERNAL_ERROR, f"API dispatch failed: {exc}"
+                HttpServerConstants.HTTP_INTERNAL_ERROR, HttpServerConstants.MSG_REQUEST_FAILED
             )
         finally:
             if entered:

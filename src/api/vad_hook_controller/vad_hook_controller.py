@@ -8,7 +8,7 @@ from src.api.enums import HttpMethod
 from src.api.vad_hook_broadcaster_service import VadHookBroadcasterService
 from src.api.vad_hook_constants import VadHookConstants
 from src.common import JsonNumber
-from src.diagnostics import RuntimeEventCategory
+from src.diagnostics import LoggedFailure, RuntimeEventCategory
 from src.dsp_core import ServiceResult, StatusCode
 
 
@@ -59,7 +59,7 @@ class VadHookController(BaseApiController):
                 self.__m_broadcaster.m_get_status_dict(), VadHookConstants.MSG_STATUS
             )
         except Exception as exc:
-            return ServiceResult.s_Err(f"VAD hook status failed: {exc}", StatusCode.ERROR)
+            return LoggedFailure.s_Unexpected(exc, RuntimeEventCategory.API)
         finally:
             pass
 
@@ -92,6 +92,6 @@ class VadHookController(BaseApiController):
                 VadHookConstants.MSG_TEST_SENT,
             )
         except Exception as exc:
-            return ServiceResult.s_Err(f"VAD hook test failed: {exc}", StatusCode.ERROR)
+            return LoggedFailure.s_Unexpected(exc, RuntimeEventCategory.API)
         finally:
             pass

@@ -12,7 +12,7 @@ from src.audio.i_audio_backend_provider import IAudioBackendProvider
 from src.audio.sound_device_backend_provider import SoundDeviceBackendProvider
 from src.audio.virtual_cable_detector import VirtualCableDetector
 from src.common import JsonNumber
-from src.diagnostics import RuntimeEventCategory, RuntimeLog
+from src.diagnostics import LoggedFailure, RuntimeEventCategory, RuntimeLog
 from src.dsp_core import DspBaseConstants, ServiceResult, StatusCode
 
 
@@ -81,7 +81,7 @@ class DeviceDiscoveryService:
                 return ServiceResult.s_Err(DeviceConstants.MSG_REFRESH_FAILED)
             return self.m_scan_devices()
         except Exception as exc:
-            return ServiceResult.s_Err(f"Device refresh failed: {exc}")
+            return LoggedFailure.s_Unexpected(exc, RuntimeEventCategory.DEVICE)
         finally:
             pass
 
@@ -117,10 +117,9 @@ class DeviceDiscoveryService:
                 self.__m_default_input_index = self.__m_pick_microphone(microphones).m_index
             return ServiceResult.s_Ok(list(self.__m_cached_devices), DeviceConstants.MSG_SCAN_OK)
         except Exception as exc:
-            RuntimeLog.s_Error(
-                DeviceConstants.MSG_SCAN_FAILED, RuntimeEventCategory.DEVICE, exc=exc
+            return LoggedFailure.s_Unexpected(
+                exc, RuntimeEventCategory.DEVICE, DeviceConstants.MSG_SCAN_FAILED
             )
-            return ServiceResult.s_Err(f"Audio device scan failed: {exc}")
         finally:
             pass
 
@@ -262,11 +261,11 @@ class DeviceDiscoveryService:
                 if dev.m_index == device_index:
                     return ServiceResult.s_Ok(dev)
             return ServiceResult.s_Err(
-                f"{DeviceConstants.MSG_NOT_FOUND}: index {device_index}",
+                DeviceConstants.MSG_NOT_FOUND,
                 code=StatusCode.NOT_FOUND,
             )
         except Exception as exc:
-            return ServiceResult.s_Err(f"Device lookup error: {exc}")
+            return LoggedFailure.s_Unexpected(exc, RuntimeEventCategory.DEVICE)
         finally:
             pass
 
@@ -303,7 +302,7 @@ class DeviceDiscoveryService:
                 code=StatusCode.NOT_FOUND,
             )
         except Exception as exc:
-            return ServiceResult.s_Err(f"Device lookup error: {exc}")
+            return LoggedFailure.s_Unexpected(exc, RuntimeEventCategory.DEVICE)
         finally:
             pass
 
@@ -317,7 +316,7 @@ class DeviceDiscoveryService:
                 )
             return ServiceResult.s_Ok(self.__m_pick_microphone(in_devs))
         except Exception as exc:
-            return ServiceResult.s_Err(f"Default input lookup error: {exc}")
+            return LoggedFailure.s_Unexpected(exc, RuntimeEventCategory.DEVICE)
         finally:
             pass
 

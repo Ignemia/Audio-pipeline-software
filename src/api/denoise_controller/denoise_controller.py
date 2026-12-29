@@ -9,8 +9,8 @@ from src.api.api_router import ApiRouter
 from src.api.base_api_controller import BaseApiController
 from src.api.controller_constants import ControllerConstants
 from src.api.enums import HttpMethod
-from src.diagnostics import RuntimeEventCategory
-from src.dsp_core import DenoiseStatus, ServiceResult, StatusCode
+from src.diagnostics import LoggedFailure, RuntimeEventCategory
+from src.dsp_core import DenoiseStatus, ServiceResult
 from src.dsp_inference import (
     InferenceConstants,
     InferenceDevice,
@@ -166,6 +166,6 @@ class DenoiseController(BaseApiController):
                 ControllerConstants.MSG_DENOISE_STATUS,
             )
         except Exception as exc:
-            return ServiceResult.s_Err(f"Denoise status failed: {exc}", StatusCode.ERROR)
+            return LoggedFailure.s_Unexpected(exc, RuntimeEventCategory.API)
         finally:
             pass

@@ -19,7 +19,7 @@ from src.audio import (
     VirtualCableDetector,
     VirtualOutputSource,
 )
-from src.diagnostics import RuntimeEventCategory
+from src.diagnostics import LoggedFailure, RuntimeEventCategory
 from src.dsp_core import ServiceResult
 
 
@@ -165,7 +165,7 @@ class DeviceController(BaseApiController):
                 ControllerConstants.MSG_DEVICES_LISTED,
             )
         except Exception as exc:
-            return ServiceResult.s_Err(f"Failed to list devices: {exc}")
+            return LoggedFailure.s_Unexpected(exc, RuntimeEventCategory.DEVICE)
         finally:
             pass
 
@@ -186,6 +186,6 @@ class DeviceController(BaseApiController):
                 ControllerConstants.MSG_DEVICES_REFRESHED,
             )
         except Exception as exc:
-            return ServiceResult.s_Err(f"Failed to refresh devices: {exc}")
+            return LoggedFailure.s_Unexpected(exc, RuntimeEventCategory.DEVICE)
         finally:
             pass

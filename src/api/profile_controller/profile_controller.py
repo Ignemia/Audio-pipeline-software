@@ -17,7 +17,7 @@ from src.config import (
     UsageProfileCatalog,
     UsageProfileService,
 )
-from src.diagnostics import RuntimeEventCategory
+from src.diagnostics import LoggedFailure, RuntimeEventCategory
 from src.dsp_core import ServiceResult, StatusCode
 
 
@@ -89,7 +89,7 @@ class ProfileController(BaseApiController):
                 "",
             )
         except Exception as exc:
-            return ServiceResult.s_Err(f"Profiles query failed: {exc}")
+            return LoggedFailure.s_Unexpected(exc, RuntimeEventCategory.SETTINGS)
         finally:
             pass
 
@@ -112,6 +112,6 @@ class ProfileController(BaseApiController):
                 applied.m_get_data() or {}, ControllerConstants.MSG_PROFILE_APPLIED
             )
         except Exception as exc:
-            return ServiceResult.s_Err(f"Profile failed: {exc}")
+            return LoggedFailure.s_Unexpected(exc, RuntimeEventCategory.SETTINGS)
         finally:
             pass

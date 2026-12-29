@@ -4,6 +4,7 @@ from typing import Protocol
 
 from src.api.sse_client_channel import SseClientChannel
 from src.api.sse_stream_constants import SseStreamConstants
+from src.diagnostics import LoggedFailure, RuntimeEventCategory
 from src.dsp_core import ServiceResult
 
 
@@ -42,7 +43,7 @@ class ISseStreamService(Protocol):
         try:
             return ServiceResult.s_Err("Not implemented")
         except Exception as exc:
-            return ServiceResult.s_Err(str(exc))
+            return LoggedFailure.s_Unexpected(exc, RuntimeEventCategory.API)
         finally:
             pass
 
