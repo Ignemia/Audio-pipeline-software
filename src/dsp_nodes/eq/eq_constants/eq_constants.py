@@ -52,7 +52,6 @@ class EqConstants:
 
     GRID_POINTS: int = 200
     POINT_WEIGHT: float = 6.0
-    GRID_NYQUIST_RATIO: float = 0.45
     EDGE_NYQUIST_RATIO: float = 0.495
     # A kept band above the sample rate's top still marks audible sound when the removed region
     # ends at least this ratio below the top.

@@ -8,6 +8,7 @@ from src.dsp_math import (
     CurveInterpolatorFactory,
     CurveKnots,
     CurveType,
+    DspConstants,
     EqGainFitter,
     EqSectionDesigner,
     ICurveInterpolator,
@@ -33,7 +34,8 @@ class EqDesigner:
     def s_Design(settings: EqSettings, sample_rate: int) -> ServiceResult[EqDesign]:
         """Design the filters for settings."""
         try:
-            top = min(EqConstants.MAX_FREQUENCY_HZ, EqConstants.GRID_NYQUIST_RATIO * sample_rate)
+            limit_hz = DspConstants.MAX_CORNER_TO_SAMPLE_RATE * sample_rate
+            top = min(EqConstants.MAX_FREQUENCY_HZ, limit_hz)
             grid = np.geomspace(EqConstants.MIN_FREQUENCY_HZ, top, EqConstants.GRID_POINTS)
             kept = np.asarray(settings.m_gains_db, dtype=np.float64) > EqConstants.REMOVE_GAIN_DB
             curve, knots, target = EqDesigner.c_TargetCurve(settings, kept, grid)

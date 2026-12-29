@@ -4,14 +4,13 @@ import math
 
 import numpy as np
 
+from src.dsp_math.dsp_constants import DspConstants
 from src.dsp_math.dsp_unit_converter import DspUnitConverter
 from src.dsp_math.enums import EqSectionKind
 
 
 class EqSectionDesigner:
     """Writes one equalizer section [b0, b1, b2, 1, a1, a2] into a caller's row."""
-
-    MAX_NYQUIST_RATIO: float = 0.45
 
     @staticmethod
     def s_WriteSection(
@@ -175,7 +174,7 @@ class EqSectionDesigner:
     def c_AngularFrequency(center_hz: float, sample_rate: int) -> float:
         """Radians per sample, kept below the usable top of the sample rate."""
         try:
-            limit = EqSectionDesigner.MAX_NYQUIST_RATIO * float(sample_rate)
+            limit = DspConstants.MAX_CORNER_TO_SAMPLE_RATE * float(sample_rate)
             return 2.0 * math.pi * min(float(center_hz), limit) / float(sample_rate)
         except Exception:
             return 0.0

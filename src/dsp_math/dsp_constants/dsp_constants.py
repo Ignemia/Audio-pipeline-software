@@ -14,3 +14,5 @@ class DspConstants:
     DB_AMP_FACTOR: float = 20.0
     DB_POWER_FACTOR: float = 10.0
     DB_BASE: float = 10.0
+    # Highest corner or centre frequency of a designed filter, as a part of the SAMPLE RATE.
+    MAX_CORNER_TO_SAMPLE_RATE: float = 0.45

@@ -19,7 +19,6 @@ class HighPassSosDesigner:
     Q_3RD_STAGE2: float = 1.0
     Q_4TH_STAGE1: float = 0.5411961001461970
     Q_4TH_STAGE2: float = 1.3065629648763766
-    MAX_NYQUIST_RATIO: float = 0.45
     FIXED_SOS_SECTIONS: int = 2
     MIN_ORDER: int = 1
     MAX_ORDER: int = 4
@@ -39,7 +38,7 @@ class HighPassSosDesigner:
     def c_UpperCutoffHz(sample_rate: int) -> float:
         """Return the highest cutoff this sample rate allows."""
         try:
-            return HighPassSosDesigner.MAX_NYQUIST_RATIO * float(sample_rate)
+            return DspConstants.MAX_CORNER_TO_SAMPLE_RATE * float(sample_rate)
         except Exception:
             return DspConstants.ZERO
         finally:
