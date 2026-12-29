@@ -16,70 +16,46 @@ class LevelMeter:
     """
 
     @staticmethod
-    def s_Rms(samples: np.ndarray, dtype: type = np.float32) -> float:
-        """Root-mean-square of a 1-D block, accumulated in dtype."""
-        try:
-            if samples is None or samples.size == 0:
-                return 0.0
-            return float(np.sqrt(np.mean(np.square(samples, dtype=dtype))))
-        except Exception as exc:
-            raise RuntimeError("LevelMeter.s_Rms failed") from exc
-        finally:
-            pass
-
-    @staticmethod
-    def s_Energy(
-        samples: np.ndarray, dtype: type | None = None, scratch: np.ndarray | None = None
-    ) -> float:
+    def s_Energy(samples: np.ndarray, dtype: type | None = None) -> float:
         """Sum of the squared samples, computed in dtype (default: the type of the samples).
 
-        On the audio thread pass a scratch of that type for the squares; the result is the same
-        bit for bit. Without one, or with one that is too short, a new array is made.
+        Every level below comes from here. The dot product needs no array for the squares, so
+        it may run on the audio thread as long as dtype does not ask for another type.
         """
         try:
-            if scratch is None or scratch.shape[0] < samples.shape[0]:
-                return float(np.sum(np.square(samples, dtype=dtype)))
-            squares = scratch[: samples.shape[0]]
-            np.square(samples, dtype=dtype, out=squares)
-            return float(np.sum(squares))
+            flat = samples.reshape(-1)
+            if dtype is not None:
+                flat = flat.astype(dtype, copy=False)
+            return float(np.dot(flat, flat))
         except Exception as exc:
             raise RuntimeError("LevelMeter.s_Energy failed") from exc
         finally:
             pass
 
     @staticmethod
-    def s_Power(
-        samples: np.ndarray, dtype: type = np.float32, scratch: np.ndarray | None = None
+    def s_MeanSquare(
+        samples: np.ndarray, n: int | None = None, dtype: type | None = None
     ) -> float:
-        """Mean of the squared samples, accumulated in dtype.
-
-        On the audio thread pass a scratch of that dtype for the squares; the result is the same
-        bit for bit. Without one, or with one that is too short, a new array is made.
-        """
+        """Mean of the squared samples, or of the first n of them; dtype as in s_Energy."""
         try:
             if samples is None or samples.size == 0:
                 return 0.0
-            if scratch is None or scratch.shape[0] < samples.shape[0]:
-                return float(np.mean(np.square(samples, dtype=dtype)))
-            squares = scratch[: samples.shape[0]]
-            np.square(samples, dtype=dtype, out=squares)
-            return float(np.mean(squares))
+            block = samples if n is None else samples[: max(0, n)]
+            if block.size == 0:
+                return 0.0
+            return LevelMeter.s_Energy(block, dtype) / block.size
         except Exception as exc:
-            raise RuntimeError("LevelMeter.s_Power failed") from exc
+            raise RuntimeError("LevelMeter.s_MeanSquare failed") from exc
         finally:
             pass
 
     @staticmethod
-    def s_MeanSquare(samples: np.ndarray, n: int) -> float:
-        """Mean square of samples[:n] via a dot product (no temporary array; RT-safe)."""
+    def s_Rms(samples: np.ndarray, dtype: type | None = None) -> float:
+        """Root-mean-square of a block; dtype as in s_Energy."""
         try:
-            count = min(n, int(samples.shape[0]))
-            if count <= 0:
-                return 0.0
-            block = samples[:count]
-            return float(np.dot(block, block)) / count
+            return math.sqrt(LevelMeter.s_MeanSquare(samples, dtype=dtype))
         except Exception as exc:
-            raise RuntimeError("LevelMeter.s_MeanSquare failed") from exc
+            raise RuntimeError("LevelMeter.s_Rms failed") from exc
         finally:
             pass
 
@@ -133,28 +109,12 @@ class LevelMeter:
             pass
 
     @staticmethod
-    def s_BlockRmsDbfs(
-        block: np.ndarray, floor_db: float = DspBaseConstants.SILENCE_DBFS
-    ) -> float:
-        """RMS of a 1-D float block in dBFS for meters (no temporary array; RT-safe).
-
-        It can differ from s_RmsDbfs in the last digits, because it adds in another order.
-        """
-        try:
-            power = LevelMeter.s_MeanSquare(block, int(block.shape[0]))
-            return DspUnitConverter.s_LinearToDb(math.sqrt(power), floor_db)
-        except Exception as exc:
-            raise RuntimeError("LevelMeter.s_BlockRmsDbfs failed") from exc
-        finally:
-            pass
-
-    @staticmethod
     def s_RmsDbfs(
         samples: np.ndarray,
-        dtype: type = np.float32,
         floor_db: float = DspBaseConstants.SILENCE_DBFS,
+        dtype: type | None = None,
     ) -> float:
-        """RMS expressed in dBFS using the shared converter."""
+        """RMS in dBFS, clamped above floor_db; dtype as in s_Energy."""
         try:
             return DspUnitConverter.s_LinearToDb(LevelMeter.s_Rms(samples, dtype), floor_db)
         except Exception as exc:

@@ -27,7 +27,7 @@ class MeterBallisticsCalculator:
             if samples.size == 0:
                 return (DspBaseConstants.SILENCE_DBFS, DspBaseConstants.SILENCE_DBFS)
             peak_db = LevelMeter.s_PeakDbfs(samples, DspBaseConstants.SILENCE_DBFS)
-            rms_db = LevelMeter.s_BlockRmsDbfs(samples, DspBaseConstants.SILENCE_DBFS)
+            rms_db = LevelMeter.s_RmsDbfs(samples, DspBaseConstants.SILENCE_DBFS)
             return (peak_db, rms_db)
         except Exception:
             return (DspBaseConstants.SILENCE_DBFS, DspBaseConstants.SILENCE_DBFS)

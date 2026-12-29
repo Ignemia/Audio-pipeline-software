@@ -40,9 +40,6 @@ class SpectralPostFilterService:
                 hop_size=DspPrimitiveConstants.DEFAULT_STFT_HOP,
             )
             bins = AecConstants.POST_BINS
-            self.__m_squares: np.ndarray = np.zeros(
-                DspPrimitiveConstants.DEFAULT_STFT_HOP, dtype=np.float32
-            )
             self.__m_psd_mic: np.ndarray = np.zeros(bins, dtype=np.float32)
             self.__m_psd_tmp: np.ndarray = np.zeros(bins, dtype=np.float32)
             self.__m_psd_inst: np.ndarray = np.zeros(bins, dtype=np.float32)
@@ -255,10 +252,10 @@ class SpectralPostFilterService:
                 return False
             ref_energy = DspConstants.ZERO
             if aligned_ref is not None:
-                ref_energy = LevelMeter.s_Power(aligned_ref, scratch=self.__m_squares)
+                ref_energy = LevelMeter.s_MeanSquare(aligned_ref)
             return self.__m_echo.m_compute_gain(
                 psd_mic=self.__m_psd_mic,
-                echo_energy=LevelMeter.s_Power(echo_hop, scratch=self.__m_squares),
+                echo_energy=LevelMeter.s_MeanSquare(echo_hop),
                 ref_energy=ref_energy,
                 aec_active=aec_active,
                 dtd_active=dtd_active,

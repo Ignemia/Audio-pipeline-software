@@ -21,7 +21,6 @@ class GccPhatSearch:
             bins = AecConstants.CORR_FFT_SIZE // 2 + 1
             self.__m_speaker: np.ndarray = np.zeros(window, dtype=np.float32)
             self.__m_microphone: np.ndarray = np.zeros(window, dtype=np.float32)
-            self.__m_squares: np.ndarray = np.zeros(AecConstants.CORR_FFT_SIZE, dtype=np.float32)
             self.__m_magnitude: np.ndarray = np.zeros(bins, dtype=np.float32)
             self.__m_speaker_spectrum: np.ndarray = np.zeros(bins, dtype=np.complex64)
             self.__m_cross_spectrum: np.ndarray = np.zeros(bins, dtype=np.complex64)
@@ -99,7 +98,7 @@ class GccPhatSearch:
     def __m_transform_speaker(self) -> bool:
         """Transform the speaker sound; False when it is too quiet to search in."""
         try:
-            level = LevelMeter.s_Power(self.__m_speaker, scratch=self.__m_squares)
+            level = LevelMeter.s_MeanSquare(self.__m_speaker)
             if level < AecConstants.CORR_MIN_REF_ENERGY:
                 return False
             FftEngine.s_Rfft(
@@ -176,9 +175,8 @@ class GccPhatSearch:
             neighbourhood = AecConstants.CORR_NEIGHBORHOOD_SAMPLES
             peak_start = max(0, peak_idx - neighbourhood)
             peak_end = min(self.__m_search_length, peak_idx + neighbourhood + 1)
-            squares = self.__m_squares
-            sq_sum = LevelMeter.s_Energy(search, scratch=squares) - LevelMeter.s_Energy(
-                search[peak_start:peak_end], scratch=squares
+            sq_sum = LevelMeter.s_Energy(search) - LevelMeter.s_Energy(
+                search[peak_start:peak_end]
             )
             count_other = max(1, self.__m_search_length - (peak_end - peak_start))
             noise_rms = LevelMeter.s_RmsOfEnergy(

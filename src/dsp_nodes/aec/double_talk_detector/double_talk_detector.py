@@ -24,9 +24,6 @@ class DoubleTalkDetector:
             self.__m_ref_tail_window: np.ndarray = np.zeros(
                 AecConstants.DTD_TAIL_BLOCKS, dtype=np.float32
             )
-            self.__m_squares: np.ndarray = np.zeros(
-                AecConstants.PBFDAF_BLOCK_SIZE, dtype=np.float32
-            )
             self.__m_tail_head: int = 0
             self.__m_mic_energy_smooth: float = DspConstants.ZERO
             self.__m_echo_energy_smooth: float = DspConstants.ZERO
@@ -207,9 +204,9 @@ class DoubleTalkDetector:
     ) -> bool:
         """Return True for double talk on this block, with gain-invariant echo tracking."""
         try:
-            e_mic = LevelMeter.s_Power(mic_blk, scratch=self.__m_squares)
-            e_ref = LevelMeter.s_Power(ref_blk, scratch=self.__m_squares)
-            e_echo = LevelMeter.s_Power(echo_est_blk, scratch=self.__m_squares)
+            e_mic = LevelMeter.s_MeanSquare(mic_blk)
+            e_ref = LevelMeter.s_MeanSquare(ref_blk)
+            e_echo = LevelMeter.s_MeanSquare(echo_est_blk)
             max_ref_tail = self.__m_track_energies(e_mic, e_ref, e_echo)
             if not has_ref or max_ref_tail < AecConstants.DTD_MIN_REF_ENERGY:
                 self.__m_is_dtd = False

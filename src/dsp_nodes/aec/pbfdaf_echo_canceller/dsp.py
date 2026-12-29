@@ -2,7 +2,7 @@
 
 import numpy as np
 
-from src.dsp_math import DspConstants, DspPrimitiveConstants, DspUnitConverter
+from src.dsp_math import DspConstants, DspPrimitiveConstants, DspUnitConverter, LevelMeter
 from src.dsp_nodes.aec.aec_constants import AecConstants
 
 
@@ -16,7 +16,7 @@ def Aec_Non_Amplifying_Scale(
     try:
         if e_err <= e_mic:
             return DspConstants.UNITY
-        echo_pow = float(np.dot(echo, echo))
+        echo_pow = LevelMeter.s_Energy(echo)
         if echo_pow <= DspPrimitiveConstants.EPSILON:
             return DspConstants.ZERO
         projection = float(np.dot(mic, echo)) / echo_pow

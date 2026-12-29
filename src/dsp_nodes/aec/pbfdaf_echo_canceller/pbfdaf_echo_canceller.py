@@ -59,9 +59,6 @@ class PbfdafEchoCanceller:
             self.__m_ref_overlap: np.ndarray = np.zeros(
                 AecConstants.PBFDAF_FFT_SIZE, dtype=np.float32
             )
-            self.__m_squares: np.ndarray = np.zeros(
-                AecConstants.PBFDAF_BLOCK_SIZE, dtype=np.float32
-            )
             self.__m_fade_in: np.ndarray = WindowFactory.s_HannPeriodic(2 * block)[:block].astype(
                 np.float32
             )
@@ -381,10 +378,10 @@ class PbfdafEchoCanceller:
 
             err_fg = np.subtract(mic, echo_fg, out=self.__m_err_fg)
             err_bg = np.subtract(mic, echo_bg, out=self.__m_err_bg)
-            e_mic = LevelMeter.s_Power(mic, scratch=self.__m_squares)
-            e_ref = LevelMeter.s_Power(ref, scratch=self.__m_squares)
-            e_err_fg = LevelMeter.s_Power(err_fg, scratch=self.__m_squares)
-            e_err_bg = LevelMeter.s_Power(err_bg, scratch=self.__m_squares)
+            e_mic = LevelMeter.s_MeanSquare(mic)
+            e_ref = LevelMeter.s_MeanSquare(ref)
+            e_err_fg = LevelMeter.s_MeanSquare(err_fg)
+            e_err_bg = LevelMeter.s_MeanSquare(err_bg)
             has_speaker = e_ref > AecConstants.DTD_MIN_REF_ENERGY
             is_active = has_speaker and e_mic > AecConstants.ENERGY_ACTIVE_FLOOR
             if is_active:

@@ -28,48 +28,58 @@ class TestLevelMeter:
         finally:
             pass
 
-    def test_power_and_energy_equal_the_plain_formulas(self) -> None:
-        """Bit for bit, because echo cancellation compares these values with limits."""
+    def test_every_level_comes_from_one_calculation(self) -> None:
+        """Bit for bit the same sum of squares, and as exact as a sum in float64."""
         try:
             noise = np.random.default_rng(5).normal(0.0, 0.1, 479).astype(np.float32)
-            assert LevelMeter.s_Power(noise) == float(
-                np.mean(np.square(noise, dtype=np.float32))
-            )
-            assert LevelMeter.s_Energy(noise) == float(np.sum(np.square(noise)))
-            assert LevelMeter.s_Energy(noise, np.float64) == float(
-                np.sum(np.square(noise, dtype=np.float64))
-            )
-            assert LevelMeter.s_Power(noise[:0]) == 0.0 and LevelMeter.s_Energy(noise[:0]) == 0.0
+            energy = LevelMeter.s_Energy(noise)
+            assert energy == float(np.dot(noise, noise))
+            assert LevelMeter.s_MeanSquare(noise) == LevelMeter.s_MeanSquare(noise, 9999)
+            assert LevelMeter.s_MeanSquare(noise) == energy / 479
+            assert LevelMeter.s_Rms(noise) == math.sqrt(energy / 479)
+            assert LevelMeter.s_MeanSquare(noise, 100) == LevelMeter.s_Energy(noise[:100]) / 100
+            exact = float(np.sum(np.square(noise, dtype=np.float64)))
+            assert LevelMeter.s_Energy(noise, np.float64) == pytest.approx(exact, rel=1e-14)
+            assert energy == pytest.approx(exact, rel=1e-6)
+            assert LevelMeter.s_MeanSquare(noise[:0]) == LevelMeter.s_Energy(noise[:0]) == 0.0
+            assert LevelMeter.s_MeanSquare(noise, 0) == LevelMeter.s_MeanSquare(noise, -1) == 0.0
         except Exception:
             raise
         finally:
             pass
 
-    def test_the_audio_thread_variants_make_no_new_arrays(self) -> None:
-        """Peak, power with a scratch and the meter reading; the values stay the same."""
+    def test_two_channels_count_as_one_block(self) -> None:
+        """The command line and the recorder pass tables of samples."""
+        try:
+            table = np.random.default_rng(7).normal(0.0, 0.1, (2, 480)).astype(np.float32)
+            joined = np.concatenate([table[0], table[1]])
+            for samples in (table, table.T):
+                assert LevelMeter.s_Rms(samples) == pytest.approx(
+                    LevelMeter.s_Rms(joined), rel=1e-6
+                )
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_the_audio_thread_takes_levels_without_new_arrays(self) -> None:
+        """Peak, energy, mean square and the meter reading."""
         try:
             block = np.random.default_rng(6).normal(0.0, 0.1, 8192).astype(np.float32)
             block[100] = -0.9
-            scratch = np.zeros(8192, dtype=np.float32)
 
             def measure() -> tuple[float, float, float, float]:
                 """Take the readings of one block."""
                 return (
                     LevelMeter.s_Peak(block),
-                    LevelMeter.s_Power(block, scratch=scratch),
-                    LevelMeter.s_BlockRmsDbfs(block),
-                    LevelMeter.s_Energy(block, scratch=scratch),
+                    LevelMeter.s_MeanSquare(block),
+                    LevelMeter.s_RmsDbfs(block),
+                    LevelMeter.s_Energy(block),
                 )
 
-            peak, power, rms_db, energy = measure()
+            peak, _, rms_db, _ = measure()
             assert peak == float(np.max(np.abs(block)))
-            assert power == LevelMeter.s_Power(block) == LevelMeter.s_Power(
-                block, scratch=scratch[:1]
-            )
-            assert energy == LevelMeter.s_Energy(block) == LevelMeter.s_Energy(
-                block, scratch=scratch[:1]
-            )
-            assert abs(rms_db - LevelMeter.s_RmsDbfs(block, np.float64)) < 1e-4
+            assert abs(rms_db - LevelMeter.s_RmsDbfs(block, dtype=np.float64)) < 1e-4
             assert AllocationMeter.s_PeakBytes(measure, repeats=3) < block.nbytes // 8
         except Exception:
             raise
@@ -113,7 +123,7 @@ class TestLevelMeter:
             for measure in (
                 LevelMeter.s_Rms,
                 LevelMeter.s_Energy,
-                LevelMeter.s_Power,
+                LevelMeter.s_MeanSquare,
                 LevelMeter.s_Peak,
                 LevelMeter.s_PeakDbfs,
                 LevelMeter.s_RmsDbfs,
@@ -121,8 +131,6 @@ class TestLevelMeter:
             ):
                 with pytest.raises(RuntimeError):
                     measure(unreadable)
-            with pytest.raises(RuntimeError):
-                LevelMeter.s_MeanSquare(unreadable, 2)
         except Exception:
             raise
         finally:

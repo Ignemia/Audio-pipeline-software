@@ -29,9 +29,6 @@ class BulkDelayEstimator:
             self.__m_mic_hist: np.ndarray = np.zeros(
                 AecConstants.CORR_WINDOW_SAMPLES, dtype=np.float32
             )
-            self.__m_squares: np.ndarray = np.zeros(
-                AecConstants.CORR_WINDOW_SAMPLES, dtype=np.float32
-            )
             self.__m_search: GccPhatSearch = GccPhatSearch()
             self.__m_block_counter: int = 0
             self.__m_estimated_lag: int = 0
@@ -304,7 +301,7 @@ class BulkDelayEstimator:
             allow_dtd_probe, trigger_unlock = self.__m_lock_supervisor.m_observe(
                 is_locked=self.__m_is_locked,
                 has_ref=has_ref,
-                ref_energy=LevelMeter.s_Power(ref_in, scratch=self.__m_squares),
+                ref_energy=LevelMeter.s_MeanSquare(ref_in),
                 erle_db=current_erle_db,
                 divergence_resets=divergence_resets,
             )

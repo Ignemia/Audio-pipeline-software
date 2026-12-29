@@ -44,7 +44,6 @@ class EchoHopProcessor:
             self.__m_hop_err: np.ndarray = np.zeros(hop, dtype=np.float32)
             self.__m_hop_echo: np.ndarray = np.zeros(hop, dtype=np.float32)
             self.__m_hop_out: np.ndarray = np.zeros(hop, dtype=np.float32)
-            self.__m_squares: np.ndarray = np.zeros(hop, dtype=np.float32)
             if not self.m_apply_settings(settings):
                 raise RuntimeError(AecConstants.MSG_SETUP_FAILED)
         except Exception as exc:
@@ -219,7 +218,7 @@ class EchoHopProcessor:
         An estimate from less speaker sound jumps at the moment the echo sets in.
         """
         try:
-            level = LevelMeter.s_Power(mic_hop, scratch=self.__m_squares)
+            level = LevelMeter.s_MeanSquare(mic_hop)
             if level <= AecConstants.ENERGY_ACTIVE_FLOOR:
                 self.__m_cancel_fade.m_reset()
                 return self.__m_cancel_fade.m_begin_block(True) == BypassAction.PROCESS

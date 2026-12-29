@@ -261,7 +261,7 @@ class LoopbackReferenceService(IReferenceBlockSource):
     def __m_publish_sound(self, block: np.ndarray) -> LoopbackReadState:
         """Show the level of a delivered block; ACTIVE when it holds a signal."""
         try:
-            self.__m_last_level_dbfs = LevelMeter.s_BlockRmsDbfs(block)
+            self.__m_last_level_dbfs = LevelMeter.s_RmsDbfs(block)
             is_active = LevelMeter.s_Peak(block) > DspBaseConstants.REFERENCE_SIGNAL_PEAK
             self.__m_read_state = (
                 LoopbackReadState.ACTIVE if is_active else LoopbackReadState.SILENT

@@ -43,7 +43,7 @@ def Aec_Publish_Active_Telemetry(
 ) -> bool:
     """Publish real-time AEC and Dereverb diagnostic custom metrics."""
     try:
-        ref_dbfs = LevelMeter.s_BlockRmsDbfs(ref_slice)
+        ref_dbfs = LevelMeter.s_RmsDbfs(ref_slice)
         erle_db = reading.m_erle_db if aec_effective else DspConstants.ZERO
         telemetry.m_set_custom_metric(
             AecTelemetryKeys.LOOPBACK_DBFS, round(ref_dbfs, AecConstants.METRIC_DECIMALS)
