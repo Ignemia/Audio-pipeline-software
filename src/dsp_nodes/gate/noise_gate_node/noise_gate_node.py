@@ -217,16 +217,23 @@ class NoiseGateNode(AudioNode, ICalibratable, ILatencyReportingNode, IPreparedDe
             pass
 
     def m_consume_calibration_result(self) -> CalibrationResult | None:
-        """Return and clear newly calibrated thresholds keyed by this node's param names."""
+        """Return and clear newly calibrated thresholds keyed by this node's param names.
+
+        A threshold that was set by hand since then is left out: the measured one is not in use.
+        """
         try:
             res = self.__m_pending_cal_persist
             if res is None:
                 return None
             self.__m_pending_cal_persist = None
             open_db, close_db = res
-            return CalibrationResult(
-                {GateParamKeys.THRESH: open_db, GateParamKeys.CLOSE_THRESH: close_db}
-            )
+            measured = {GateParamKeys.THRESH: open_db, GateParamKeys.CLOSE_THRESH: close_db}
+            in_use = {
+                key: level_db
+                for key, level_db in measured.items()
+                if self.m_parameters.get(key) == level_db
+            }
+            return CalibrationResult(in_use) if in_use else None
         except Exception:
             return None
         finally:

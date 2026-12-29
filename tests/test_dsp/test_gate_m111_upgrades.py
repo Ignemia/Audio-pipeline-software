@@ -232,6 +232,36 @@ class TestNoiseGateM111Upgrades:
         finally:
             pass
 
+    @pytest.mark.parametrize(
+        ("changed", "saved"),
+        [
+            ({GateParamKeys.THRESH: -20.0}, None),  # Basic: takes the close threshold with it
+            ({GateParamKeys.CLOSE_THRESH: -60.0}, {GateParamKeys.THRESH}),
+            ({GateParamKeys.HOLD: 90.0}, {GateParamKeys.THRESH, GateParamKeys.CLOSE_THRESH}),
+        ],
+    )
+    def test_a_threshold_set_by_hand_is_not_saved_over(
+        self, changed: dict[str, float], saved: set[str] | None
+    ) -> None:
+        """Set before the saver asks, it wins; the measured value that is still in use is saved."""
+        try:
+            node = NoiseGateNode()
+            assert node.m_start_calibration(600.0).m_is_ok()
+            noise = GateSignalFactory.s_SineRmsDbfs(-30.0, 500.0, int(48000 * 0.8))
+            for idx in range(0, len(noise) - 128, 128):
+                node.m_process(noise[idx : idx + 128])
+            assert not node.m_is_calibrating()
+            for key, value in changed.items():
+                assert node.m_set_parameter(key, value).m_is_ok()
+
+            result = node.m_consume_calibration_result()
+            assert (None if result is None else set(result.m_get_params())) == saved
+            assert node.m_consume_calibration_result() is None
+        except Exception:
+            raise
+        finally:
+            pass
+
     def test_reset_during_room_calibration_drops_the_measurement(self) -> None:
         """A reset half way ends the calibration: no result and the old thresholds stay."""
         try:
