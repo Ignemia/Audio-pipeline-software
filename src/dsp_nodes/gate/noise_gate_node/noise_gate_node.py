@@ -156,6 +156,15 @@ class NoiseGateNode(AudioNode, ICalibratable, ILatencyReportingNode):
         finally:
             pass
 
+    def m_is_calibrating(self) -> bool:
+        """Return True while the room calibration collects levels."""
+        try:
+            return self.__m_calibrator.m_is_running()
+        except Exception:
+            return False
+        finally:
+            pass
+
     def m_consume_calibration_result(self) -> CalibrationResult | None:
         """Return and clear newly calibrated thresholds keyed by this node's param names."""
         try:

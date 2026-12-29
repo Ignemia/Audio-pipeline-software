@@ -5,6 +5,7 @@ from src.api.api_route import ApiRoute
 from src.api.api_route_constants import ApiRouteConstants
 from src.api.api_router import ApiRouter
 from src.api.base_api_controller import BaseApiController
+from src.api.calibration_saver import CalibrationSaver
 from src.api.controller_constants import ControllerConstants
 from src.api.enums import HttpMethod
 from src.api.node_controller.utils import Api_Serialize_Node_State
@@ -36,6 +37,9 @@ class NodeController(BaseApiController):
             self.__m_executor: INodeCommandExecutor = command_executor
             self.__m_speaker_capture: SpeakerCaptureSwitch = speaker_capture
             self.__m_state_store: PipelineStateStoreService | None = state_store
+            self.__m_calibration_saver: CalibrationSaver | None = (
+                CalibrationSaver(state_store) if state_store is not None else None
+            )
         except Exception:
             raise
         finally:
@@ -84,12 +88,6 @@ class NodeController(BaseApiController):
                 return ServiceResult.s_Err(
                     f"Node '{node_id}' not found", code=StatusCode.INVALID_PARAMETER
                 )
-            if isinstance(node, ICalibratable):
-                cal = node.m_consume_calibration_result()
-                if cal is not None and self.__m_state_store is not None:
-                    self.__m_state_store.m_update_node_settings(
-                        node_id=node_id, params=dict(cal.m_get_params())
-                    )
             return ServiceResult.s_Ok(
                 Api_Serialize_Node_State(node), ControllerConstants.MSG_NODE_RETRIEVED
             )
@@ -212,6 +210,10 @@ class NodeController(BaseApiController):
                 return ServiceResult.s_Err(
                     start_res.m_get_message(), code=start_res.m_get_code()
                 )
+            if self.__m_calibration_saver is not None:
+                watched = self.__m_calibration_saver.m_watch(NodeIds.GATE, calibratable)
+                if watched.m_is_err():
+                    return ServiceResult.s_Err(watched.m_get_message(), code=watched.m_get_code())
 
             return ServiceResult.s_Ok(
                 {

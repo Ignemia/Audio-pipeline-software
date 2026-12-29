@@ -123,7 +123,7 @@ Live DSP state has exactly **one writer**: the DSP worker thread. Control thread
 - **Inline lock (M12 review, 2026-12-13)**: with no worker attached, `m_execute()` runs the command under one re-entrant inline lock (re-checking attachment after acquiring it). `m_attach_worker()`, the detach drain and `m_run_exclusive(command)` take the same lock, and `AudioEngineService` runs its buffer / node sample-rate reallocation through `m_run_exclusive`, so an HTTP command can never overlap a lifecycle reset and a new worker never takes over mid-command. Lock order, outermost first: write gate (the launcher's `RLock` around routing, settings, profile, preset, refresh and reconnect writes) → engine lifecycle `RLock` → inline lock → loopback `RLock`; separately, settings store lock → settings file lock. Stream open and close and PortAudio re-initialisation also take `PortAudioLibrary.LOCK`, inside the gate or the engine lock. Commands must never take the lifecycle lock.
 - **Executor resolution** (`GraphApiWiring`, `SettingsRuntimeHydrator`): the controllers get `engine.m_get_command_executor()`; tests may give a `WorkerCommandExecutor` without a worker, which runs commands in place. Commands run inline automatically while the engine is stopped or when the caller *is* the worker.
 - **Writers routed through the executor**: `NodeController.m_update_node` (apply *and* rollback) and `m_calibrate_gate`, `GraphController.m_update_edges`, `AuditionController.m_set_audition`, `EngineControlController.m_update_global` (`PUT /api/global` device-name / app-mode propagation), and each step of `SettingsRuntimeHydrator.m_hydrate_runtime` (edges, node params/modes/bypass, audition + shadow-pool reset, resolved input-device name).
-- **Still done on HTTP threads (audited in Task 12-003, `KD-004`, no change)**: reads (`GET /api/nodes/<id>`, telemetry snapshots), `AudioEngineService.m_reconfigure` (it stops the worker before `AudioPipelineService.m_update_sample_rate` and the buffers change), `m_consume_calibration_result`, and loopback arming (`SpeakerCaptureSwitch.m_sync`).
+- **Still done on HTTP threads (audited in Task 12-003, `KD-004`, no change)**: reads (`GET /api/nodes/<id>`, telemetry snapshots), `AudioEngineService.m_reconfigure` (it stops the worker before `AudioPipelineService.m_update_sample_rate` and the buffers change), `m_consume_calibration_result` (thread of `CalibrationSaver`), and loopback arming (`SpeakerCaptureSwitch.m_sync`).
 
 ### Control-Write Ordering & Failure Semantics (Apply-Then-Persist)
 
@@ -529,9 +529,9 @@ simply-voice/
     ├── app_metadata/           # AppMetadata: name and version of the application
     ├── package_info_base/      # PackageInfoBase: base of the package descriptors
     ├── version_constants/      # VersionConstants: the release version
-    ├── api/                    # one class per directory (64): HttpControlServerService, SimplyVoiceHttpRequestHandler, ApiRouter, controllers (also denoise, model and profile), ModelDownloadService, SSE/stream services, HostOriginGuard, DebugController
+    ├── api/                    # one class per directory (65): HttpControlServerService, SimplyVoiceHttpRequestHandler, ApiRouter, controllers (also denoise, model and profile), ModelDownloadService, SSE/stream services, HostOriginGuard, DebugController
     │   api_package_info, api_response_keys, api_route, api_route_constants, api_router, audio_stream_constants, audition_controller,
-    │   base_api_controller, base_sse_stream_service, controller_constants, deadline_socket_reader, debug_controller,
+    │   base_api_controller, base_sse_stream_service, calibration_saver, controller_constants, deadline_socket_reader, debug_controller,
     │   debug_route_constants, denoise_controller, device_controller, engine_control_controller, eq_preset_controller, graph_controller,
     │   graph_edge_parser, graph_edge_parser_constants, health_controller, host_origin_guard,
     │   http_control_server_service, http_handler_dependencies, http_server_constants, http_status_mapper, i_recording_file_resolver,

@@ -120,7 +120,7 @@ class TestM11GateRewireAndCalibrateApi:
         self,
         tmp_path: Path,
     ) -> None:
-        """POST /api/nodes/gate/calibrate runs async and persists P95 thresholds."""
+        """POST /api/nodes/gate/calibrate runs async and saves the P95 levels, page or no page."""
         h = ApiHarness(tmp_path / "cfg", tmp_path / "rec")
         try:
             assert h.m_request_json("POST", "/api/monitor", {"enabled": True})[0] == 200
@@ -175,6 +175,17 @@ class TestM11GateRewireAndCalibrateApi:
             assert h.m_engine.m_get_blocks_processed() >= expected_blocks, (
                 "DSP worker left injected calibration samples unprocessed"
             )
+
+            gate = h.m_graph.m_get_node(NodeIds.GATE).m_get_data()
+            assert gate is not None
+            measured = gate.m_get_all_parameters()[GateParamKeys.THRESH]
+            saved: object = None
+            deadline = time.monotonic() + 10.0
+            while saved != measured and time.monotonic() < deadline:
+                time.sleep(0.01)
+                nodes = h.m_state_store.m_get_document_snapshot().m_get_nodes()
+                saved = nodes[NodeIds.GATE].m_get_params().get(GateParamKeys.THRESH)
+            assert saved == measured  # although no page has asked for the gate
 
             code_g, node_resp = h.m_request_json("GET", "/api/nodes/gate")
             assert code_g == 200

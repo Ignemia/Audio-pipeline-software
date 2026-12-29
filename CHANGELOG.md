@@ -115,6 +115,8 @@ A review of the whole code base and the fixes it led to. The reference audio of 
   console lines are in the runtime log too.
 - Closing the app first finishes the requests in progress. A page that is still open can no longer switch the microphone
   on again or change settings that are not written any more.
+- The levels of a room calibration are saved when it ends. They were lost at the next start when the page was closed or
+  asked too early.
 - A sound or picture element of a foreign web page can no longer end your headphone monitoring (`Sec-Fetch-Site`).
   Numbers like `1e999` are refused.
 - A refused `Host` or `Origin` now reads **Host or Origin not allowed**. A monitor stream that carries no sound ends

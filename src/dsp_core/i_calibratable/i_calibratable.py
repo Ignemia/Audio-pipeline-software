@@ -20,6 +20,11 @@ class ICalibratable(ABC):
         ...
 
     @abstractmethod
+    def m_is_calibrating(self) -> bool:
+        """Return True while a calibration measures."""
+        ...
+
+    @abstractmethod
     def m_consume_calibration_result(self) -> CalibrationResult | None:
         """Return and clear a newly completed calibration result, or None."""
         ...
