@@ -54,7 +54,7 @@ button, input, select, textarea {
   flex-direction: column;
   background: var(--bg-app);
   border-radius: 8px;
-  box-shadow: var(--shadow-window), token-mix('text-on-accent', 10%) 0px 0px 0px 1px;
+  box-shadow: var(--shadow-window), 0 0 0 1px token-mix('text-on-accent', 10%);
   overflow: visible;
   transition: box-shadow 0.2s ease;
 }
@@ -313,7 +313,7 @@ button, input, select, textarea {
 }
 
 .ra-audio-node.is-selected {
-  box-shadow: token-mix('accent', 40%) 0px 0px 0px 2px, var(--shadow-node-selected);
+  box-shadow: 0 0 0 2px token-mix('accent', 40%), var(--shadow-node-selected);
 }
 
 .ra-audio-node.is-bypassed {
@@ -377,20 +377,20 @@ button, input, select, textarea {
 .ra-pin[class*="pin-dock-"]:hover {
   scale: 1.35;
   border-color: var(--accent-sky);
-  box-shadow: var(--accent-sky) 0px 0px 10px;
+  box-shadow: 0 0 10px var(--accent-sky);
 }
 
 .ra-pin[class*="pin-dock-"].is-active {
   scale: 1.4;
   border-color: var(--accent-sky);
-  box-shadow: var(--accent-sky) 0px 0px 14px;
+  box-shadow: 0 0 14px var(--accent-sky);
   animation: pinPulse 0.8s infinite alternate;
 }
 
 .ra-pin[class*="pin-dock-"].is-target-hover {
   scale: 1.5;
   border-color: var(--status-green-bright);
-  box-shadow: var(--status-green-bright) 0px 0px 14px;
+  box-shadow: 0 0 14px var(--status-green-bright);
 }
 
 @keyframes pinPulse {

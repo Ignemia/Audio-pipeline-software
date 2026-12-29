@@ -100,7 +100,7 @@
 
 .ra-live-dot.ra-dot-recording {
   background: var(--status-danger);
-  box-shadow: token-mix('status-danger', 90%) 0px 0px 8px;
+  box-shadow: 0 0 8px token-mix('status-danger', 90%);
   animation: recPulse 1s infinite alternate;
 }
 
@@ -133,7 +133,7 @@
   background: token-mix('status-danger', 22%);
   border-color: var(--status-danger);
   color: var(--text-primary);
-  box-shadow: token-mix('status-danger', 45%) 0px 0px 14px;
+  box-shadow: 0 0 14px token-mix('status-danger', 45%);
 }
 
 .ra-live-rec-btn.is-recording .ra-rec-dot {
@@ -282,12 +282,12 @@
   meter-line()
   width: 0;
   border-left: 2px dashed var(--status-purple);
-  box-shadow: token-mix('status-purple', 65%) 0px 0px 5px;
+  box-shadow: 0 0 5px token-mix('status-purple', 65%);
 }
 
 .ra-gate-thresh-marker {
   meter-marker('accent-sky')
-  box-shadow: var(--accent-sky) 0px 0px 6px;
+  box-shadow: 0 0 6px var(--accent-sky);
 }
 
 /* Per-Node Headphones Monitor Toggle */
@@ -342,7 +342,7 @@
   background: token-mix('status-amber', 24%);
   border-color: var(--status-amber);
   color: var(--status-yellow);
-  box-shadow: token-mix('status-amber', 35%) 0px 0px 12px;
+  box-shadow: 0 0 12px token-mix('status-amber', 35%);
 }
 
 .ra-io-meter-track {
@@ -384,7 +384,7 @@
 
 .ra-diag-led.is-clip {
   state-tint('status-danger')
-  box-shadow: token-mix('status-danger', $tint-glow) 0px 0px 8px;
+  box-shadow: 0 0 8px token-mix('status-danger', $tint-glow);
 }
 
 .ra-aec-loop-warning {
@@ -395,7 +395,7 @@
 
 .ra-gate-floor-marker {
   meter-marker('status-amber')
-  box-shadow: token-mix('status-amber', 80%) 0px 0px 6px;
+  box-shadow: 0 0 6px token-mix('status-amber', 80%);
 }
 
 .ra-gate-eff-marker {

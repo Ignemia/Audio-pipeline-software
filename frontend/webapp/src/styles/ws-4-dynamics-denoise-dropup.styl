@@ -19,7 +19,7 @@
   meter-line()
   width: 3px;
   background: var(--status-red);
-  box-shadow: var(--status-red) 0px 0px 10px;
+  box-shadow: 0 0 10px var(--status-red);
   z-index: var(--z-meter-marker);
   transition: left 0.1s ease;
 }
@@ -50,7 +50,7 @@
 
 .ra-scream-blocked-badge.is-active {
   background: var(--status-red);
-  box-shadow: token-mix('status-red', 70%) 0px 0px 14px;
+  box-shadow: 0 0 14px token-mix('status-red', 70%);
   animation: screamPulse 0.35s ease;
 }
 
@@ -82,7 +82,7 @@
 
 .ra-node-two-in .ra-pin-in-anc {
   border-color: var(--status-amber);
-  box-shadow: token-mix('status-amber', 60%) 0px 0px 6px;
+  box-shadow: 0 0 6px token-mix('status-amber', 60%);
 }
 
 .ra-node-two-in .ra-pin-in-main::before {
@@ -140,7 +140,7 @@
   left: 0;
   width: 350px;
   border: 1px solid var(--border-hover);
-  box-shadow: var(--shadow-drop-up), token-mix('text-on-accent', 5%) 0px 0px 0px 1px;
+  box-shadow: var(--shadow-drop-up), 0 0 0 1px token-mix('text-on-accent', 5%);
   padding: 14px;
   display: none;
   flex-direction: column;
