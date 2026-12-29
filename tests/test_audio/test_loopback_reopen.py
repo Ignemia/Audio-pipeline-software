@@ -273,7 +273,8 @@ class TestLoopbackReopen:
             assert self.c_State(m_service) == LoopbackCaptureState.LOST.value
             reason = m_service.m_get_status_dict()[LoopbackJsonKeys.REASON]
             assert reason == refused.m_get_message()
-            time.sleep(self.SHORT_S * 20)
+            asked = m_speakers.m_default_asks  # the retries have to run a few times
+            assert self.c_WaitFor(lambda: m_speakers.m_default_asks >= asked + 4)
             assert m_speakers.m_streams == []
 
             m_speakers.m_default_id = Speakers.HEADSET
