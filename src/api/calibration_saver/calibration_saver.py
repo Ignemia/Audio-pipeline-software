@@ -3,7 +3,7 @@
 import threading
 
 from src.common import PeriodicWorker
-from src.config import PipelineStateStoreService
+from src.config import PipelineStateStoreService, SettingsDocumentEditor, SettingsSaving
 from src.diagnostics import RuntimeEventCategory, RuntimeLog
 from src.dsp_core import ICalibratable, ServiceResult, StatusCode
 
@@ -72,8 +72,11 @@ class CalibrationSaver:
     def __m_save(self, params: dict[str, object]) -> bool:
         """Write the measured values into the settings of the node; a failure is logged."""
         try:
-            saved = self.__m_state_store.m_update_node_settings(
-                node_id=self.__m_node_id, params=params
+            saved = self.__m_state_store.m_update_document(
+                lambda document: SettingsDocumentEditor.s_ChangeNode(
+                    document, node_id=self.__m_node_id, params=params
+                ),
+                SettingsSaving.NOW_OR_NEXT,
             )
             if saved.m_is_err():
                 RuntimeLog.s_Error(

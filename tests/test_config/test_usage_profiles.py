@@ -6,6 +6,7 @@ from src.config import (
     DefaultSettingsFactory,
     InMemorySettingsRepository,
     PipelineStateStoreService,
+    SettingsDocumentEditor,
     UsageProfile,
     UsageProfileCatalog,
     UsageProfileService,
@@ -98,7 +99,11 @@ class TestUsageProfiles:
                 "aec": {"refDevice": "My speakers"},
             }
             for node_id, params in kept.items():
-                assert self.m_store.m_update_node_settings(node_id, params=params).m_is_ok()
+                assert self.m_store.m_update_document(
+                    lambda document, node_id=node_id, params=params: (
+                        SettingsDocumentEditor.s_ChangeNode(document, node_id, params=params)
+                    )
+                ).m_is_ok()
             assert self.m_service.m_apply(UsageProfile.MEETINGS).m_is_ok()
             nodes = self.m_applied[0].m_get_nodes()
             for node_id, params in kept.items():
@@ -117,7 +122,11 @@ class TestUsageProfiles:
             written = UsageProfileCatalog.s_Get(profile).m_get_data() or {}
             others = {"input", "eq"} - set(written)
             for node_id in (*written, *others):
-                assert self.m_store.m_update_node_settings(node_id, mode=advanced).m_is_ok()
+                assert self.m_store.m_update_document(
+                    lambda document, node_id=node_id: SettingsDocumentEditor.s_ChangeNode(
+                        document, node_id, mode=advanced
+                    )
+                ).m_is_ok()
             assert self.m_service.m_apply(profile).m_is_ok()
             nodes = self.m_applied[0].m_get_nodes()
             assert {nodes[node_id].m_get_mode() for node_id in written} == {NodeConfigMode.BASIC}

@@ -4,10 +4,11 @@ from collections.abc import Callable
 from typing import ClassVar
 
 from src.config.canvas_layout_arranger import CanvasLayoutArranger
-from src.config.enums import OverarchingPresetId, UsageProfile
+from src.config.enums import OverarchingPresetId, SettingsSaving, UsageProfile
 from src.config.i_settings_document_store import ISettingsDocumentStore
 from src.config.node_position2_d import NodePosition2D
 from src.config.node_settings_model import NodeSettingsModel
+from src.config.settings_document_editor import SettingsDocumentEditor
 from src.config.settings_json_keys import SettingsJsonKeys
 from src.config.usage_profile_catalog import UsageProfileCatalog
 from src.config.user_settings_document import UserSettingsDocument
@@ -142,8 +143,11 @@ class UsageProfileService:
     def m_skip(self) -> ServiceResult[dict[str, object]]:
         """Remember that the question was answered with "keep my settings"."""
         try:
-            saved = self.__m_store.m_update_global_settings(
-                {SettingsJsonKeys.USAGE_PROFILE: UsageProfile.SKIPPED.value}
+            saved = self.__m_store.m_update_document(
+                lambda document: SettingsDocumentEditor.s_ChangeGlobal(
+                    document, {SettingsJsonKeys.USAGE_PROFILE: UsageProfile.SKIPPED.value}
+                ),
+                SettingsSaving.NOW_OR_NEXT,
             )
             if saved.m_is_err():
                 return saved.m_as_error()

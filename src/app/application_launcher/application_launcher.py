@@ -49,6 +49,7 @@ from src.audio import (
 )
 from src.common import RepositoryRoot
 from src.config import (
+    DefaultDocumentSource,
     EnvironmentConstants,
     ISettingsRepository,
     OutputRoutingService,
@@ -129,11 +130,12 @@ class ApplicationLauncher:
                 .m_get_global_settings()
                 .m_get_device_facts(),
             )
-            self.__m_settings_repo: ISettingsRepository = storage.m_create_settings_repository()
+            defaults = DefaultDocumentSource(self.__m_env_policy, self.__m_graph)
+            self.__m_settings_repo: ISettingsRepository = storage.m_create_settings_repository(
+                defaults
+            )
             self.__m_state_store: PipelineStateStoreService = PipelineStateStoreService(
-                repository=self.__m_settings_repo,
-                env_policy=self.__m_env_policy,
-                graph=self.__m_graph,
+                repository=self.__m_settings_repo, defaults=defaults
             )
             self.__m_hydrator: SettingsRuntimeHydrator = SettingsRuntimeHydrator(
                 discovery=self.__m_discovery,

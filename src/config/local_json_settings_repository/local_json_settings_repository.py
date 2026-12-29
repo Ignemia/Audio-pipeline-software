@@ -4,7 +4,7 @@ import json
 import threading
 from pathlib import Path
 
-from src.config.default_settings_factory import DefaultSettingsFactory
+from src.config.default_document_source import DefaultDocumentSource
 from src.config.enums import StorageOrigin
 from src.config.i_settings_repository import ISettingsRepository
 from src.config.local_json_settings_repository.utils import (
@@ -29,9 +29,12 @@ from src.dsp_core import ServiceResult, StatusCode
 class LocalJsonSettingsRepository(ISettingsRepository):
     """Crash-safe local JSON repository using atomic .tmp + fsync + .bak rotation."""
 
-    def __init__(self, config_dir: Path | None = None) -> None:
-        """Initialize atomic local JSON settings repository."""
+    def __init__(
+        self, config_dir: Path | None = None, defaults: DefaultDocumentSource | None = None
+    ) -> None:
+        """defaults makes the document of a start without a usable file."""
         try:
+            self.__m_defaults: DefaultDocumentSource = defaults or DefaultDocumentSource()
             resolved = SettingsPathResolver.s_ResolveSettingsFile(override_dir=config_dir)
 
             self.__m_settings_path: Path = resolved
@@ -197,7 +200,7 @@ class LocalJsonSettingsRepository(ISettingsRepository):
         try:
             return ServiceResult.s_Ok(
                 SettingsLoadOutcome(
-                    document=DefaultSettingsFactory.s_CreateDefaultDocument(),
+                    document=self.__m_defaults.m_create(),
                     origin=StorageOrigin.FACTORY_DEFAULTS,
                     migrated=False,
                     warnings=tuple(warnings),

@@ -10,7 +10,13 @@ from src.api.enums import HttpMethod
 from src.api.graph_controller.utils import Api_Parse_Edge_Payload
 from src.api.speaker_capture_switch import SpeakerCaptureSwitch
 from src.audio import INodeCommandExecutor
-from src.config import PipelineStateStoreService, RuntimeEnvironmentPolicy, SettingsJsonKeys
+from src.config import (
+    PipelineStateStoreService,
+    RuntimeEnvironmentPolicy,
+    SettingsDocumentEditor,
+    SettingsJsonKeys,
+    SettingsSaving,
+)
 from src.diagnostics import RuntimeEventCategory
 from src.dsp_core import ServiceResult, StatusCode
 from src.dsp_graph import AudioGraphService, GraphJsonKeys
@@ -111,8 +117,11 @@ class GraphController(BaseApiController):
                 active_list: list[str] | None = (
                     [str(nid) for nid in raw_active] if isinstance(raw_active, list) else None
                 )
-                store_res = self.__m_state_store.m_update_graph_topology(
-                    parsed, active_nodes=active_list
+                store_res = self.__m_state_store.m_update_document(
+                    lambda document: SettingsDocumentEditor.s_SetWiring(
+                        document, parsed, active_nodes=active_list
+                    ),
+                    SettingsSaving.NOW_OR_NEXT,
                 )
                 if store_res.m_is_err():
                     return ServiceResult.s_Err(

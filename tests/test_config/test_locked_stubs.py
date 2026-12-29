@@ -13,6 +13,7 @@ from src.api import (
 from src.app import DefaultPipelineCatalog
 from src.audio import WorkerCommandExecutor
 from src.config import (
+    DefaultDocumentSource,
     DefaultSettingsFactory,
     EnvironmentJsonKeys,
     LocalJsonSettingsRepository,
@@ -124,11 +125,12 @@ class TestLockedStubsInNormalMode:
         """Verify startup takes the stubs out of the chain and joins it again."""
         try:
             policy, graph = self.c_Build()
-            repo = LocalJsonSettingsRepository(config_dir=tmp_path)
+            defaults = DefaultDocumentSource(policy, graph)
+            repo = LocalJsonSettingsRepository(config_dir=tmp_path, defaults=defaults)
             repo.m_get_settings_path().write_text(
                 json.dumps(self.c_AncDocument()), encoding="utf-8"
             )
-            store = PipelineStateStoreService(repository=repo, env_policy=policy, graph=graph)
+            store = PipelineStateStoreService(repository=repo, defaults=defaults)
             assert store.m_initialize().m_is_ok()
             document = store.m_get_document_snapshot()
             assert self.c_Pairs(document.m_get_edges()) == {("input", "gate"), ("gate", "output")}

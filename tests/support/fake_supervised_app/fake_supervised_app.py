@@ -14,7 +14,7 @@ class FakeSupervisedApp:
             self.m_graph: AudioGraphService = AudioGraphService()
             self.m_graph.m_register_node(node)
             self.m_store: PipelineStateStoreService = PipelineStateStoreService(
-                repository=InMemorySettingsRepository(), graph=self.m_graph
+                repository=InMemorySettingsRepository()
             )
             self.m_store.m_initialize()
             self.m_stops: int = 0

@@ -38,6 +38,14 @@ class OverarchingPresetId(TextEnum):
     CUSTOM = "custom"
 
 
+class SettingsSaving(Enum):
+    """When a change of the settings is written, and what happens when that fails."""
+
+    NOW = "now"  # an unsaved change is taken back
+    NOW_OR_NEXT = "now_or_next"  # an unsaved change stays and is written with the next one
+    SOON = "soon"  # written when no further change came for a moment
+
+
 class StorageOrigin(Enum):
     """Source from which the active settings document was loaded."""
 

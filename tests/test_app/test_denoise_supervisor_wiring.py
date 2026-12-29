@@ -14,6 +14,7 @@ from src.app import (
     RunningGameDetector,
 )
 from src.app.main_entry_point import main_entry_point
+from src.config import SettingsDocumentEditor
 from src.dsp_core import NodeIds, ServiceResult
 from src.dsp_nodes.denoise import DenoiseEngineId, DenoiseParamKeys
 from tests.support.denoise_harness import DenoiseHarness
@@ -126,7 +127,11 @@ class TestDenoiseSupervisorWiring:
         try:
             params: dict[str, object] = {DenoiseParamKeys.MODEL: model.value}
             store = self.m_app.m_get_state_store()
-            assert store.m_update_node_settings(NodeIds.DENOISE, params=params).m_is_ok()
+            assert store.m_update_document(
+                lambda document: SettingsDocumentEditor.s_ChangeNode(
+                    document, NodeIds.DENOISE, params=params
+                )
+            ).m_is_ok()
             self.m_steps.clear()
             return True
         except Exception:

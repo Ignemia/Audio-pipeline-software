@@ -13,7 +13,12 @@ from src.app import (
     CliArgumentParserService,
 )
 from src.audio import DeviceDiscoveryService
-from src.config import RuntimeEnvironmentMode, SettingsJsonKeys
+from src.config import (
+    RuntimeEnvironmentMode,
+    SettingsDocumentEditor,
+    SettingsJsonKeys,
+    SettingsSaving,
+)
 from src.dsp_core import ServiceResult
 from tests.support.api_harness import ApiHarness
 from tests.support.mock_audio_backend_provider import MockAudioBackendProvider
@@ -231,7 +236,14 @@ class TestSettingsPersistenceApi:
                     state = json.loads(reply.read())
                 assert state.get("data", state)["voice_delay_ms"] > 0
                 window: dict[str, object] = {"window_width": 720, "window_height": 480}
-                assert launcher.m_get_state_store().m_update_layout(ui=window).m_is_ok()
+                assert (
+                    launcher.m_get_state_store()
+                    .m_update_document(
+                        lambda document: SettingsDocumentEditor.s_ChangeLayout(document, ui=window),
+                        SettingsSaving.SOON,
+                    )
+                    .m_is_ok()
+                )
             finally:
                 assert launcher.m_stop().m_is_ok()
             assert (cfg_dir / "settings.json").exists() is False

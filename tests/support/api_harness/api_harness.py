@@ -41,6 +41,7 @@ from src.audio import (
     LoopbackReferenceService,
 )
 from src.config import (
+    DefaultDocumentSource,
     OutputRoutingService,
     PipelineStateStoreService,
     RuntimeEnvironmentMode,
@@ -114,12 +115,14 @@ class ApiHarness:
                 stream_factory=self.m_stream_factory,
                 config=AudioEngineConfig(input_device_index=self.MIC_INDEX),
             )
-            self.m_repo: RefusingSettingsRepository = RefusingSettingsRepository(config_dir)
+            defaults = DefaultDocumentSource(self.m_env_policy, self.m_graph)
+            self.m_repo: RefusingSettingsRepository = RefusingSettingsRepository(
+                config_dir, defaults
+            )
             self.m_state_store: PipelineStateStoreService = PipelineStateStoreService(
                 repository=self.m_repo,
                 debounce_sec=0.05,
-                env_policy=self.m_env_policy,
-                graph=self.m_graph,
+                defaults=defaults,
             )
             assert self.m_state_store.m_initialize().m_is_ok()
             self.m_hydrator: SettingsRuntimeHydrator = SettingsRuntimeHydrator(

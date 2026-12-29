@@ -20,8 +20,10 @@ from src.config import (
     InMemorySettingsRepository,
     LocalJsonSettingsRepository,
     PipelineStateStoreService,
+    SettingsDocumentEditor,
     SettingsJsonKeys,
     SettingsRuntimeHydrator,
+    SettingsSaving,
     SettingsSchemaConstants,
     StateStoreConstants,
     StateStoreJsonKeys,
@@ -49,12 +51,15 @@ class TestStateStoreAndHydrator:
             store = PipelineStateStoreService(repository=repo, debounce_sec=0.05)
             assert store.m_initialize().m_is_ok()
 
-            res = store.m_update_global_settings(
-                {
-                    SettingsJsonKeys.APP_MODE: "adv",
-                    SettingsJsonKeys.HARDWARE_TIER: "budget",
-                    SettingsJsonKeys.BUFFER_SIZE: 64,
-                }
+            res = store.m_update_document(
+                lambda document: SettingsDocumentEditor.s_ChangeGlobal(
+                    document,
+                    {
+                        SettingsJsonKeys.APP_MODE: "adv",
+                        SettingsJsonKeys.HARDWARE_TIER: "budget",
+                        SettingsJsonKeys.BUFFER_SIZE: 64,
+                    },
+                )
             )
             assert res.m_is_ok()
             snap1 = store.m_get_document_snapshot()
@@ -62,12 +67,15 @@ class TestStateStoreAndHydrator:
             for node_model in snap1.m_get_nodes().values():
                 assert node_model.m_get_mode() == NodeConfigMode.ADVANCED
 
-            gate_res = store.m_update_node_settings(
-                node_id="gate",
-                enabled=False,
-                mode=NodeConfigMode.BASIC,
-                params={"thresh": -35.5},
-                active_preset="close_noisy",
+            gate_res = store.m_update_document(
+                lambda document: SettingsDocumentEditor.s_ChangeNode(
+                    document,
+                    node_id="gate",
+                    enabled=False,
+                    mode=NodeConfigMode.BASIC,
+                    params={"thresh": -35.5},
+                    active_preset="close_noisy",
+                )
             )
             assert gate_res.m_is_ok()
             assert (
@@ -75,7 +83,11 @@ class TestStateStoreAndHydrator:
                 == "close_noisy"
             )
 
-            gate_clear = store.m_update_node_settings(node_id="gate", clear_active_preset=True)
+            gate_clear = store.m_update_document(
+                lambda document: SettingsDocumentEditor.s_ChangeNode(
+                    document, node_id="gate", clear_active_preset=True
+                )
+            )
             assert gate_clear.m_is_ok()
 
             snap2 = store.m_get_document_snapshot()
@@ -115,7 +127,12 @@ class TestStateStoreAndHydrator:
             initial_saves = store.m_get_sync_status().m_get_save_count()
 
             for step in range(20):
-                res = store.m_update_layout({"node-gate": {"x": 300.0 + step, "y": 110.0}})
+                res = store.m_update_document(
+                    lambda document, step=step: SettingsDocumentEditor.s_ChangeLayout(
+                        document, {"node-gate": {"x": 300.0 + step, "y": 110.0}}
+                    ),
+                    SettingsSaving.SOON,
+                )
                 assert res.m_is_ok()
             assert store.m_get_sync_status().m_is_dirty() is True
             assert store.m_get_sync_status().m_get_save_count() == initial_saves
@@ -138,14 +155,24 @@ class TestStateStoreAndHydrator:
             )
 
             saves_before_reset = store.m_get_sync_status().m_get_save_count()
-            assert store.m_update_layout(ui={"window_width": 1400, "window_height": 820}).m_is_ok()
+            assert store.m_update_document(
+                lambda document: SettingsDocumentEditor.s_ChangeLayout(
+                    document, ui={"window_width": 1400, "window_height": 820}
+                ),
+                SettingsSaving.SOON,
+            ).m_is_ok()
             pending = timers[-1]
             assert store.m_reset_to_defaults().m_is_ok()
             assert pending.m_cancelled
             assert pending.m_fire() is False
             assert store.m_get_sync_status().m_get_save_count() == saves_before_reset + 1
 
-            assert store.m_update_layout(ui={"window_width": 1600, "window_height": 900}).m_is_ok()
+            assert store.m_update_document(
+                lambda document: SettingsDocumentEditor.s_ChangeLayout(
+                    document, ui={"window_width": 1600, "window_height": 900}
+                ),
+                SettingsSaving.SOON,
+            ).m_is_ok()
             assert store.m_get_sync_status().m_is_dirty() is True
             assert store.m_shutdown().m_is_ok()
             assert store.m_get_sync_status().m_is_dirty() is False
@@ -201,8 +228,18 @@ class TestStateStoreAndHydrator:
             assert store.m_initialize().m_is_ok()
             saves = store.m_get_sync_status().m_get_save_count()
             # starts generation 1, then replaces it with 2
-            assert store.m_update_layout(ui={"window_width": 1400, "window_height": 820}).m_is_ok()
-            assert store.m_update_layout(ui={"window_width": 1600, "window_height": 900}).m_is_ok()
+            assert store.m_update_document(
+                lambda document: SettingsDocumentEditor.s_ChangeLayout(
+                    document, ui={"window_width": 1400, "window_height": 820}
+                ),
+                SettingsSaving.SOON,
+            ).m_is_ok()
+            assert store.m_update_document(
+                lambda document: SettingsDocumentEditor.s_ChangeLayout(
+                    document, ui={"window_width": 1600, "window_height": 900}
+                ),
+                SettingsSaving.SOON,
+            ).m_is_ok()
 
             assert store.m_on_debounce_timer(expected_gen=1) is False
             assert store.m_get_sync_status().m_is_dirty() is True
@@ -238,7 +275,11 @@ class TestStateStoreAndHydrator:
                 == SettingsSchemaConstants.CURRENT_SCHEMA_VERSION
             )
 
-            assert store.m_update_global_settings({SettingsJsonKeys.BUFFER_SIZE: 256}).m_is_ok()
+            assert store.m_update_document(
+                lambda document: SettingsDocumentEditor.s_ChangeGlobal(
+                    document, {SettingsJsonKeys.BUFFER_SIZE: 256}
+                )
+            ).m_is_ok()
             repo.m_get_settings_path().write_text("{broken", encoding="utf-8")
             healed_store = PipelineStateStoreService(repository=repo)
             healed_init = healed_store.m_initialize().m_get_data()

@@ -3,7 +3,7 @@
 import threading
 from pathlib import Path
 
-from src.config.default_settings_factory import DefaultSettingsFactory
+from src.config.default_document_source import DefaultDocumentSource
 from src.config.enums import StorageOrigin
 from src.config.i_settings_repository import ISettingsRepository
 from src.config.settings_load_outcome import SettingsLoadOutcome
@@ -15,9 +15,10 @@ from src.dsp_core import ServiceResult, StatusCode
 class InMemorySettingsRepository(ISettingsRepository):
     """Ephemeral thread-safe in-memory repository for unit tests and --no-persist runs."""
 
-    def __init__(self) -> None:
-        """Initialize ephemeral in-memory repository."""
+    def __init__(self, defaults: DefaultDocumentSource | None = None) -> None:
+        """defaults makes the document of a start; nothing was saved before it."""
         try:
+            self.__m_defaults: DefaultDocumentSource = defaults or DefaultDocumentSource()
             self.__m_document: UserSettingsDocument | None = None
             self.__m_lock: threading.RLock = threading.RLock()
         except Exception as exc:
@@ -32,7 +33,7 @@ class InMemorySettingsRepository(ISettingsRepository):
                 if self.__m_document is None:
                     return ServiceResult.s_Ok(
                         SettingsLoadOutcome(
-                            document=DefaultSettingsFactory.s_CreateDefaultDocument(),
+                            document=self.__m_defaults.m_create(),
                             origin=StorageOrigin.FACTORY_DEFAULTS,
                             migrated=False,
                             warnings=(),

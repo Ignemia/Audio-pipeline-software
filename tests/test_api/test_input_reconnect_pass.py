@@ -13,6 +13,7 @@ from src.audio import (
     AudioEngineStatus,
     ReconfigureOutcome,
 )
+from src.config import SettingsDocumentEditor
 from src.dsp_core import ServiceResult
 from tests.support.engine_command_test_constants import EngineCommandTestConstants
 from tests.support.mic_reconnect_rig import MicReconnectRig
@@ -288,7 +289,9 @@ class TestInputReconnectPass:
                     cfg = AudioEngineConfig(input_device_index=other.m_get_index())
                     assert rig.m_engine.m_reconfigure(cfg).m_is_ok()
                     patch: dict[str, object] = {"input_device_name": other.m_get_name()}
-                    assert rig.m_store.m_update_global_settings(patch).m_is_ok()
+                    assert rig.m_store.m_update_document(
+                        lambda document: SettingsDocumentEditor.s_ChangeGlobal(document, patch)
+                    ).m_is_ok()
                     return found
                 except Exception:
                     raise

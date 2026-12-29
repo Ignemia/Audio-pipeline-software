@@ -1,6 +1,6 @@
 """The audio device facts the debug log gets from the stored settings."""
 
-from src.config import InMemorySettingsRepository, PipelineStateStoreService
+from src.config import InMemorySettingsRepository, PipelineStateStoreService, SettingsDocumentEditor
 
 
 class TestDeviceFacts:
@@ -15,7 +15,9 @@ class TestDeviceFacts:
                 "master_output_device": "CABLE Input",
                 "monitor_device_name": "Headphones",
             }
-            assert store.m_update_global_settings(dict(chosen)).m_is_ok()
+            assert store.m_update_document(
+                lambda document: SettingsDocumentEditor.s_ChangeGlobal(document, dict(chosen))
+            ).m_is_ok()
             stored = store.m_get_state_dict()["global"]
             assert isinstance(stored, dict)
             facts = store.m_get_document_snapshot().m_get_global_settings().m_get_device_facts()

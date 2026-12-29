@@ -3,7 +3,13 @@
 from typing import ClassVar
 
 from src.api.controller_constants import ControllerConstants
-from src.config import PipelineStateStoreService, SettingsAnswerBuilder, SettingsJsonKeys
+from src.config import (
+    PipelineStateStoreService,
+    SettingsAnswerBuilder,
+    SettingsDocumentEditor,
+    SettingsJsonKeys,
+    SettingsSaving,
+)
 from src.dsp_core import ServiceResult, StatusCode
 
 
@@ -46,12 +52,18 @@ class SettingsLayoutUpdater:
             raw_places = payload.get(SettingsJsonKeys.NODE_POSITIONS)
             raw_nodes = payload.get(SettingsJsonKeys.ACTIVE_NODES)
             raw_ui = payload.get(SettingsJsonKeys.UI)
-            stored = self.__m_state_store.m_update_layout(
-                positions=raw_places if isinstance(raw_places, dict) else None,
-                active_nodes=(
-                    [str(node_id) for node_id in raw_nodes] if isinstance(raw_nodes, list) else None
+            stored = self.__m_state_store.m_update_document(
+                lambda document: SettingsDocumentEditor.s_ChangeLayout(
+                    document,
+                    positions=raw_places if isinstance(raw_places, dict) else None,
+                    active_nodes=(
+                        [str(node_id) for node_id in raw_nodes]
+                        if isinstance(raw_nodes, list)
+                        else None
+                    ),
+                    ui=raw_ui if isinstance(raw_ui, dict) else None,
                 ),
-                ui=raw_ui if isinstance(raw_ui, dict) else None,
+                SettingsSaving.SOON,
             )
             document = stored.m_get_data()
             if stored.m_is_err() or document is None:

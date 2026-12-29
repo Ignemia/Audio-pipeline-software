@@ -10,6 +10,7 @@ from src.app.app_launch_options import AppLaunchOptions
 from src.app.launch_storage_factory import LaunchStorageFactory
 from src.common import AtomicFileWriter
 from src.config import (
+    DefaultDocumentSource,
     DefaultSettingsFactory,
     EnvironmentConstants,
     FolderMoveOutcome,
@@ -99,7 +100,9 @@ def Start_App(home: Path, test_env: bool = False, config_dir: Path | None = None
             else RuntimeEnvironmentMode.FULL_WORKSTATION
         )
         options = AppLaunchOptions(m_config_dir=config_dir, m_environment_mode=mode)
-        repo = LaunchStorageFactory(options, home).m_create_settings_repository()
+        repo = LaunchStorageFactory(options, home).m_create_settings_repository(
+            DefaultDocumentSource()
+        )
         return Path(repo.m_get_location_descriptor())
     except Exception:
         raise

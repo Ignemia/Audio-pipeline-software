@@ -24,6 +24,7 @@ from src.audio import (
 from src.config import (
     LocalJsonSettingsRepository,
     PipelineStateStoreService,
+    SettingsDocumentEditor,
     SettingsJsonKeys,
     SettingsRuntimeHydrator,
 )
@@ -83,7 +84,7 @@ class TestBufferSizeAutoMatchIntegration:
                 loopback_service=loopback,
             )
             repo = LocalJsonSettingsRepository(config_dir=cfg_dir)
-            store = PipelineStateStoreService(repository=repo, graph=graph, debounce_sec=0.05)
+            store = PipelineStateStoreService(repository=repo, debounce_sec=0.05)
             hydrator = SettingsRuntimeHydrator(
                 discovery=discovery,
                 graph=graph,
@@ -115,12 +116,15 @@ class TestBufferSizeAutoMatchIntegration:
             assert engine1.m_get_config().m_get_buffer_size_preset() == BufferSizePreset.STABLE
 
             # User explicitly overrides buffer size to 256 and saves it with the resolved mic
-            upd = store1.m_update_global_settings(
-                {
-                    SettingsJsonKeys.INPUT_DEVICE_INDEX: 1,
-                    SettingsJsonKeys.INPUT_DEVICE_NAME: "Shure MV7 USB Microphone",
-                    SettingsJsonKeys.BUFFER_SIZE: BufferSizePreset.BALANCED.value,
-                }
+            upd = store1.m_update_document(
+                lambda document: SettingsDocumentEditor.s_ChangeGlobal(
+                    document,
+                    {
+                        SettingsJsonKeys.INPUT_DEVICE_INDEX: 1,
+                        SettingsJsonKeys.INPUT_DEVICE_NAME: "Shure MV7 USB Microphone",
+                        SettingsJsonKeys.BUFFER_SIZE: BufferSizePreset.BALANCED.value,
+                    },
+                )
             )
             assert upd.m_is_ok()
             assert store1.m_flush_now().m_is_ok()

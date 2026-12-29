@@ -2,7 +2,7 @@
 
 from pathlib import Path
 
-from src.config import LocalJsonSettingsRepository, UserSettingsDocument
+from src.config import DefaultDocumentSource, LocalJsonSettingsRepository, UserSettingsDocument
 from src.dsp_core import ServiceResult, StatusCode
 
 
@@ -11,10 +11,10 @@ class RefusingSettingsRepository(LocalJsonSettingsRepository):
 
     REFUSAL: str = "No space left on device"
 
-    def __init__(self, config_dir: Path) -> None:
+    def __init__(self, config_dir: Path, defaults: DefaultDocumentSource | None = None) -> None:
         """Start with room on the disk."""
         try:
-            super().__init__(config_dir=config_dir)
+            super().__init__(config_dir=config_dir, defaults=defaults)
             self.m_is_full: bool = False
         except Exception:
             raise

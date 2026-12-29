@@ -8,7 +8,7 @@ import pytest
 
 from src.api import ApiRouteConstants
 from src.app.saved_settings_applier import SavedSettingsApplier
-from src.config import SettingsImportConstants, StateStoreConstants
+from src.config import SettingsDocumentEditor, SettingsImportConstants, StateStoreConstants
 from src.dsp_core import NodeIds, ServiceResult
 from src.dsp_graph import AuditionSelection, GraphEdge
 from tests.support.api_harness import ApiHarness
@@ -70,7 +70,9 @@ class TestSettingsImportLiveApi:
             h = self.m_harness
             wires = [GraphEdge(NodeIds.INPUT, NodeIds.GATE), GraphEdge(NodeIds.GATE, "output")]
             assert h.m_graph.m_replace_edges(wires).m_is_ok()
-            assert h.m_state_store.m_update_graph_topology(wires).m_is_ok()
+            assert h.m_state_store.m_update_document(
+                lambda document: SettingsDocumentEditor.s_SetWiring(document, wires)
+            ).m_is_ok()
             busy = ScriptedCommandExecutor(h.m_hydrator.m_executor, {0})
             h.m_hydrator.m_executor = busy
 
@@ -129,8 +131,10 @@ class TestSettingsImportLiveApi:
         """The user hears what the canvas shows: the solo nodes left on it, or the output."""
         try:
             h = self.m_harness
-            assert h.m_state_store.m_update_audition_selection(
-                AuditionSelection.s_FromNodeIds(solo)
+            assert h.m_state_store.m_update_document(
+                lambda document: SettingsDocumentEditor.s_SetAudition(
+                    document, AuditionSelection.s_FromNodeIds(solo)
+                )
             ).m_is_ok()
 
             code, reply = h.m_request_json(
@@ -255,8 +259,10 @@ class TestSettingsImportLiveApi:
         try:
             h = self.m_harness
             assert h.m_engine.m_start().m_is_ok()
-            changed = h.m_state_store.m_update_global_settings(
-                {"input_device_name": "Scarlett 2i2 Duplex"}
+            changed = h.m_state_store.m_update_document(
+                lambda document: SettingsDocumentEditor.s_ChangeGlobal(
+                    document, {"input_device_name": "Scarlett 2i2 Duplex"}
+                )
             )
             assert changed.m_is_ok()
             h.m_stream_factory.m_fail_device_indices = {4}

@@ -15,6 +15,7 @@ from src.app import (
     ModelChangeRestarter,
     RunningGameDetector,
 )
+from src.config import SettingsDocumentEditor
 from src.diagnostics import RuntimeLog
 from src.dsp_graph import AudioGraphService
 from src.dsp_nodes.denoise import DenoiseEngineId, DenoiseParamKeys
@@ -84,7 +85,11 @@ class TestDenoiseSupervisor:
             assert self.m_node.m_apply_parameter_batch(params).m_is_ok()
             if saved:
                 store = self.m_app.m_get_state_store()
-                assert store.m_update_node_settings("denoise", params=params).m_is_ok()
+                assert store.m_update_document(
+                    lambda document: SettingsDocumentEditor.s_ChangeNode(
+                        document, "denoise", params=params
+                    )
+                ).m_is_ok()
             return True
         except Exception:
             raise

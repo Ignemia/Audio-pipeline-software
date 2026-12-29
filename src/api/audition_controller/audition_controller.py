@@ -11,7 +11,12 @@ from src.api.enums import HttpMethod
 from src.api.speaker_capture_switch import SpeakerCaptureSwitch
 from src.audio import INodeCommandExecutor
 from src.common import NodeIdNormalizer
-from src.config import PipelineStateStoreService, RuntimeEnvironmentPolicy
+from src.config import (
+    PipelineStateStoreService,
+    RuntimeEnvironmentPolicy,
+    SettingsDocumentEditor,
+    SettingsSaving,
+)
 from src.diagnostics import RuntimeEventCategory
 from src.dsp_core import ServiceResult, StatusCode
 from src.dsp_graph import (
@@ -137,7 +142,10 @@ class AuditionController(BaseApiController):
                 return select_res.m_as_error()
             captured = self.__m_speaker_capture.m_sync()
             if self.__m_state_store is not None:
-                store_res = self.__m_state_store.m_update_audition_selection(selection)
+                store_res = self.__m_state_store.m_update_document(
+                    lambda document: SettingsDocumentEditor.s_SetAudition(document, selection),
+                    SettingsSaving.NOW_OR_NEXT,
+                )
                 if store_res.m_is_err():
                     return ServiceResult.s_Err(
                         self.m_add_warnings(store_res.m_get_message(), captured),

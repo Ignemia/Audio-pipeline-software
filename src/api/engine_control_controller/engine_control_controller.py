@@ -32,7 +32,9 @@ from src.config import (
     PipelineStateStoreService,
     RuntimeEnvironmentPolicy,
     SettingsAnswerBuilder,
+    SettingsDocumentEditor,
     SettingsJsonKeys,
+    SettingsSaving,
     SettingsSchemaConstants,
 )
 from src.diagnostics import RuntimeEventCategory
@@ -319,7 +321,10 @@ class EngineControlController(BaseApiController):
         try:
             if self.__m_state_store is None:
                 return ServiceResult.s_Ok(False)
-            store_res = self.__m_state_store.m_update_global_settings(store_patch)
+            store_res = self.__m_state_store.m_update_document(
+                lambda document: SettingsDocumentEditor.s_ChangeGlobal(document, store_patch),
+                SettingsSaving.NOW_OR_NEXT,
+            )
             if store_res.m_is_err():
                 return store_res.m_as_error()
             return ServiceResult.s_Ok(True)

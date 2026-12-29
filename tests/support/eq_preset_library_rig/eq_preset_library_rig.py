@@ -8,6 +8,7 @@ from src.config import (
     EqPresetLibraryService,
     LocalJsonSettingsRepository,
     PipelineStateStoreService,
+    SettingsDocumentEditor,
 )
 
 
@@ -101,8 +102,10 @@ class EqPresetLibraryRig:
     def m_set_equalizer(self, active_preset: str) -> bool:
         """Record which preset the equalizer shows."""
         try:
-            result = self.m_store.m_update_node_settings(
-                "eq", params={"gains": [1.0] * 10}, active_preset=active_preset
+            result = self.m_store.m_update_document(
+                lambda document: SettingsDocumentEditor.s_ChangeNode(
+                    document, "eq", params={"gains": [1.0] * 10}, active_preset=active_preset
+                )
             )
             assert result.m_is_ok()
             return True

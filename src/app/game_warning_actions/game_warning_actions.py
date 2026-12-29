@@ -1,7 +1,12 @@
 """What the game warning reads from the running app, and what its buttons change."""
 
 from src.app.denoise_node_lookup import DenoiseNodeLookup
-from src.config import PipelineStateStoreService, SettingsJsonKeys
+from src.config import (
+    PipelineStateStoreService,
+    SettingsDocumentEditor,
+    SettingsJsonKeys,
+    SettingsSaving,
+)
 from src.dsp_core import NodeIds
 from src.dsp_graph import INodeGraphView
 from src.dsp_inference import (
@@ -58,7 +63,10 @@ class GameWarningActions:
         """Store "Don't warn me again"."""
         try:
             changes: dict[str, object] = {SettingsJsonKeys.GAME_WARNING: False}
-            return self.__m_store.m_update_global_settings(changes).m_is_ok()
+            return self.__m_store.m_update_document(
+                lambda document: SettingsDocumentEditor.s_ChangeGlobal(document, changes),
+                SettingsSaving.NOW_OR_NEXT,
+            ).m_is_ok()
         except Exception:
             return False
         finally:
@@ -68,7 +76,12 @@ class GameWarningActions:
         """Save FastEnhancer-S, or the processor without it; the supervisor then restarts."""
         try:
             smaller = self.__m_smaller_choice()
-            return self.__m_store.m_update_node_settings(NodeIds.DENOISE, params=smaller).m_is_ok()
+            return self.__m_store.m_update_document(
+                lambda document: SettingsDocumentEditor.s_ChangeNode(
+                    document, NodeIds.DENOISE, params=smaller
+                ),
+                SettingsSaving.NOW_OR_NEXT,
+            ).m_is_ok()
         except Exception:
             return False
         finally:

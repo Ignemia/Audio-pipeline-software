@@ -13,7 +13,12 @@ from src.api.node_update_request import NodeUpdateRequest
 from src.api.speaker_capture_switch import SpeakerCaptureSwitch
 from src.audio import INodeCommandExecutor
 from src.common import JsonNumber, NodeIdNormalizer
-from src.config import PipelineStateStoreService, RuntimeEnvironmentPolicy
+from src.config import (
+    PipelineStateStoreService,
+    RuntimeEnvironmentPolicy,
+    SettingsDocumentEditor,
+    SettingsSaving,
+)
 from src.diagnostics import RuntimeEventCategory
 from src.dsp_core import AudioNode, ICalibratable, NodeIds, ServiceResult, StatusCode
 from src.dsp_graph import INodeGraphView
@@ -133,13 +138,17 @@ class NodeController(BaseApiController):
 
             is_preview = payload.get(ApiResponseKeys.PREVIEW, False) is True
             if self.__m_state_store is not None and not is_preview:
-                store_res = self.__m_state_store.m_update_node_settings(
-                    node_id=node_id,
-                    enabled=node.m_is_enabled(),
-                    mode=request.m_mode,
-                    params=param_updates,
-                    active_preset=request.m_active_preset,
-                    clear_active_preset=request.m_clear_active_preset,
+                store_res = self.__m_state_store.m_update_document(
+                    lambda document: SettingsDocumentEditor.s_ChangeNode(
+                        document,
+                        node_id=node_id,
+                        enabled=node.m_is_enabled(),
+                        mode=request.m_mode,
+                        params=param_updates,
+                        active_preset=request.m_active_preset,
+                        clear_active_preset=request.m_clear_active_preset,
+                    ),
+                    SettingsSaving.NOW_OR_NEXT,
                 )
                 if store_res.m_is_err():
                     return ServiceResult.s_Err(

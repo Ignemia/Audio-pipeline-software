@@ -15,8 +15,10 @@ from src.audio import (
     VirtualCableDetector,
     VirtualOutputSource,
 )
+from src.config.enums import SettingsSaving
 from src.config.output_routing_settings import OutputRoutingSettings
 from src.config.pipeline_state_store_service import PipelineStateStoreService
+from src.config.settings_document_editor import SettingsDocumentEditor
 from src.config.settings_json_keys import SettingsJsonKeys
 from src.config.state_store_constants import StateStoreConstants
 from src.diagnostics import RuntimeEventCategory, RuntimeLog
@@ -301,7 +303,10 @@ class OutputRoutingService:
                         checked.m_get_message(), code=StatusCode.INVALID_PARAMETER
                     )
                 if self.__m_store is not None:
-                    saved = self.__m_store.m_update_global_settings(patch)
+                    saved = self.__m_store.m_update_document(
+                        lambda document: SettingsDocumentEditor.s_ChangeGlobal(document, patch),
+                        SettingsSaving.NOW_OR_NEXT,
+                    )
                     if saved.m_is_err():
                         return saved.m_as_error()
                 self.__m_routing = routing

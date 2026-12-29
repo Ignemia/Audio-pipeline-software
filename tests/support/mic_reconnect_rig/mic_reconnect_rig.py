@@ -12,7 +12,6 @@ from src.audio import (
 )
 from src.config import InMemorySettingsRepository, PipelineStateStoreService
 from src.dsp_core import ServiceResult
-from src.dsp_graph import AudioGraphService
 from tests.support.engine_stack import EngineStack
 from tests.support.mock_audio_backend_provider import MockAudioBackendProvider
 
@@ -33,7 +32,7 @@ class MicReconnectRig:
             )
             self.m_discovery.m_scan_devices()
             self.m_store: PipelineStateStoreService = PipelineStateStoreService(
-                repository=InMemorySettingsRepository(), graph=AudioGraphService()
+                repository=InMemorySettingsRepository()
             )
             self.m_refresh_calls: int = 0
             self.m_shut_down: bool = False

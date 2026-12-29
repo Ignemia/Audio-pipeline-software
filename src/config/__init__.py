@@ -2,10 +2,12 @@
 
 from src.common import RuntimeEnvironmentMode
 from src.config.config_package_info import ConfigPackageInfo
+from src.config.default_document_source import DefaultDocumentSource
 from src.config.default_settings_factory import DefaultSettingsFactory
 from src.config.enums import (
     HardwareTier,
     OverarchingPresetId,
+    SettingsSaving,
     StorageOrigin,
     UsageProfile,
 )
@@ -43,6 +45,7 @@ from src.config.report_value_formatter import ReportValueFormatter
 from src.config.runtime_environment_policy import RuntimeEnvironmentPolicy
 from src.config.settings_answer_builder import SettingsAnswerBuilder
 from src.config.settings_apply_service import SettingsApplyService
+from src.config.settings_document_editor import SettingsDocumentEditor
 from src.config.settings_document_reader import SettingsDocumentReader
 from src.config.settings_export_constants import SettingsExportConstants
 from src.config.settings_export_service import SettingsExportService
@@ -138,7 +141,10 @@ __all__ = [
     "SettingsUpgradeV7",
     "ParsedSettings",
     "SettingsDocumentReader",
+    "DefaultDocumentSource",
+    "SettingsDocumentEditor",
     "SettingsFileReader",
+    "SettingsSaving",
     "SettingsLoadOutcome",
     "SettingsPathResolver",
     "SettingsFolderMigrator",

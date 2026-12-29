@@ -6,6 +6,7 @@ from src.app.app_launch_options import AppLaunchOptions
 from src.app.console_notice import ConsoleNotice
 from src.audio import RecorderConstants
 from src.config import (
+    DefaultDocumentSource,
     EnvironmentConstants,
     FolderMoveOutcome,
     InMemorySettingsRepository,
@@ -42,15 +43,18 @@ class LaunchStorageFactory:
         finally:
             pass
 
-    def m_create_settings_repository(self) -> ISettingsRepository:
-        """Return the repository the settings are loaded from and saved to."""
+    def m_create_settings_repository(self, defaults: DefaultDocumentSource) -> ISettingsRepository:
+        """Return the repository the settings are loaded from and saved to.
+
+        defaults makes the settings of a start without saved ones.
+        """
         try:
             if self.__m_options.m_is_no_persist:
-                return InMemorySettingsRepository()
+                return InMemorySettingsRepository(defaults)
             config_dir = self.__m_options.m_config_dir
             if config_dir is None:
                 config_dir = self.__m_prepare_config_dir()
-            return LocalJsonSettingsRepository(config_dir=config_dir)
+            return LocalJsonSettingsRepository(config_dir=config_dir, defaults=defaults)
         except Exception as exc:
             raise RuntimeError(f"No settings repository: {exc}") from exc
         finally:

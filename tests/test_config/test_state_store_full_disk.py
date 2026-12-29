@@ -9,7 +9,9 @@ from src.config import (
     DefaultSettingsFactory,
     LocalJsonSettingsRepository,
     PipelineStateStoreService,
+    SettingsDocumentEditor,
     SettingsJsonKeys,
+    SettingsSaving,
     UserSettingsDocument,
 )
 from src.config.node_settings_model import node_settings_model
@@ -37,25 +39,41 @@ class TestStateStoreFullDisk:
         ("change", "read"),
         [
             pytest.param(
-                lambda store: store.m_update_global_settings({SettingsJsonKeys.BUFFER_SIZE: 256}),
+                lambda store: store.m_update_document(
+                    lambda document: SettingsDocumentEditor.s_ChangeGlobal(
+                        document, {SettingsJsonKeys.BUFFER_SIZE: 256}
+                    ),
+                    SettingsSaving.NOW_OR_NEXT,
+                ),
                 lambda doc: TestStateStoreFullDisk.c_Buffer(doc) == 256,
                 id="global",
             ),
             pytest.param(
-                lambda store: store.m_update_node_settings(NodeIds.GATE, params={"thresh": -35.5}),
+                lambda store: store.m_update_document(
+                    lambda document: SettingsDocumentEditor.s_ChangeNode(
+                        document, NodeIds.GATE, params={"thresh": -35.5}
+                    ),
+                    SettingsSaving.NOW_OR_NEXT,
+                ),
                 lambda doc: doc.m_get_nodes()[NodeIds.GATE].m_get_params().get("thresh") == -35.5,
                 id="node",
             ),
             pytest.param(
-                lambda store: store.m_update_graph_topology(
-                    [GraphEdge(NodeIds.INPUT, NodeIds.OUTPUT)]
+                lambda store: store.m_update_document(
+                    lambda document: SettingsDocumentEditor.s_SetWiring(
+                        document, [GraphEdge(NodeIds.INPUT, NodeIds.OUTPUT)]
+                    ),
+                    SettingsSaving.NOW_OR_NEXT,
                 ),
                 lambda doc: len(doc.m_get_edges()) == 1,
                 id="graph",
             ),
             pytest.param(
-                lambda store: store.m_update_audition_selection(
-                    AuditionSelection.s_FromNodeIds([NodeIds.GATE])
+                lambda store: store.m_update_document(
+                    lambda document: SettingsDocumentEditor.s_SetAudition(
+                        document, AuditionSelection.s_FromNodeIds([NodeIds.GATE])
+                    ),
+                    SettingsSaving.NOW_OR_NEXT,
                 ),
                 lambda doc: doc.m_get_audition().m_get_selected_ids() == (NodeIds.GATE,),
                 id="audition",
@@ -64,14 +82,16 @@ class TestStateStoreFullDisk:
                 lambda store: store.m_store_document(
                     DefaultSettingsFactory.s_CreateDefaultDocument()
                 ),
-                lambda doc: TestStateStoreFullDisk.c_Buffer(doc)
-                != TestStateStoreFullDisk.USER_BUFFER,
+                lambda doc: (
+                    TestStateStoreFullDisk.c_Buffer(doc) != TestStateStoreFullDisk.USER_BUFFER
+                ),
                 id="replace",
             ),
             pytest.param(
                 lambda store: store.m_reset_to_defaults(),
-                lambda doc: TestStateStoreFullDisk.c_Buffer(doc)
-                != TestStateStoreFullDisk.USER_BUFFER,
+                lambda doc: (
+                    TestStateStoreFullDisk.c_Buffer(doc) != TestStateStoreFullDisk.USER_BUFFER
+                ),
                 id="reset",
             ),
         ],
@@ -88,7 +108,10 @@ class TestStateStoreFullDisk:
             store = PipelineStateStoreService(repository=repo)
             assert store.m_initialize().m_is_ok()
             user_choice: dict[str, object] = {SettingsJsonKeys.BUFFER_SIZE: self.USER_BUFFER}
-            assert store.m_update_global_settings(user_choice).m_is_ok()
+            assert store.m_update_document(
+                lambda document: SettingsDocumentEditor.s_ChangeGlobal(document, user_choice),
+                SettingsSaving.NOW_OR_NEXT,
+            ).m_is_ok()
             old_file = repo.m_get_settings_path().read_bytes()
             assert not read(store.m_get_document_snapshot())
 
@@ -117,7 +140,12 @@ class TestStateStoreFullDisk:
         try:
             store = PipelineStateStoreService(LocalJsonSettingsRepository(config_dir=tmp_path))
             assert store.m_initialize().m_is_ok()
-            assert store.m_update_node_settings(NodeIds.GATE, params={"thresh": -35.5}).m_is_ok()
+            assert store.m_update_document(
+                lambda document: SettingsDocumentEditor.s_ChangeNode(
+                    document, NodeIds.GATE, params={"thresh": -35.5}
+                ),
+                SettingsSaving.NOW_OR_NEXT,
+            ).m_is_ok()
             old_file = (tmp_path / "settings.json").read_bytes()
             gate = store.m_get_document_snapshot().m_get_nodes()[NodeIds.GATE]
 
@@ -130,8 +158,11 @@ class TestStateStoreFullDisk:
                 with pytest.raises(RuntimeError):
                     arguments = {"params": {"thresh": -20.0}} if copied == "m_with_updates" else {}
                     getattr(gate, copied)(**arguments)
-                assert store.m_update_node_settings(
-                    NodeIds.GATE, params={"thresh": -20.0}
+                assert store.m_update_document(
+                    lambda document: SettingsDocumentEditor.s_ChangeNode(
+                        document, NodeIds.GATE, params={"thresh": -20.0}
+                    ),
+                    SettingsSaving.NOW_OR_NEXT,
                 ).m_is_err()
                 assert store.m_flush_now().m_is_err()
             assert (tmp_path / "settings.json").read_bytes() == old_file

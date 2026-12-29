@@ -200,8 +200,10 @@ class TestOutputRoutingApi:
             try:
                 monkeypatch.setattr(
                     rig.m_store,
-                    "m_update_global_settings",
-                    lambda _patch: ServiceResult.s_Err("disk full", code=StatusCode.ERROR),
+                    "m_update_document",
+                    lambda _change, _saving: ServiceResult.s_Err(
+                        "disk full", code=StatusCode.ERROR
+                    ),
                 )
                 res = rig.m_ctrl.m_put_routing(
                     {}, {SettingsJsonKeys.MASTER_OUTPUT_DEVICE: CABLE}
