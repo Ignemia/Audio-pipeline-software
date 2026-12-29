@@ -26,7 +26,7 @@ class TestVadDataset:
     def c_Sets(tmp_path: Path) -> tuple[list, dict[str, VadDataset]]:
         """Synthetic corpus plus one dataset per split (energy teacher)."""
         try:
-            manifest, _ = SyntheticVadCorpus().m_write(tmp_path, per_split=2)
+            manifest = SyntheticVadCorpus().m_write(tmp_path, per_split=2)
             entries = manifest.m_iter_shippable()
             labeler = TeacherLabeler(SyntheticEnergyRunner())
             sets = {s: VadDataset(entries, s, labeler) for s in ("train", "val", "test")}

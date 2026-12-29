@@ -125,7 +125,7 @@ class VadTrainingCli:
             smoke = args.command == "smoke"
             manifest = DatasetManifest()
             if smoke:
-                manifest, _ = SyntheticVadCorpus().m_write(work / "corpus")
+                manifest = SyntheticVadCorpus().m_write(work / "corpus")
             else:
                 loaded = manifest.m_load(Path(args.manifest))
                 if loaded.m_is_err():

@@ -32,7 +32,6 @@ class VadDataset:
         entries: list[ManifestEntry],
         split: str,
         labeler: TeacherLabeler,
-        augmenter: VadAugmenter | None = None,
         loader: Callable[[str], np.ndarray] = Vad_Load_Audio16k,
         seed: int = VadTrainingConstants.DEFAULT_SEED,
         items_per_entry: int = VadTrainingConstants.ITEMS_PER_ENTRY,
@@ -40,7 +39,7 @@ class VadDataset:
         """Keep only the entries of this split; noise/music entries also feed the mixer."""
         try:
             self.__m_labeler: TeacherLabeler = labeler
-            self.__m_aug: VadAugmenter = augmenter if augmenter is not None else VadAugmenter()
+            self.__m_aug: VadAugmenter = VadAugmenter()
             self.__m_loader: Callable[[str], np.ndarray] = loader
             self.__m_seed: int = seed
             self.__m_per_entry: int = max(1, items_per_entry)

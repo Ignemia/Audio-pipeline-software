@@ -21,14 +21,12 @@ class SyntheticVadCorpus:
     LICENCE: str = "CC0-1.0"
     SOURCE: str = "synthetic"
 
-    def m_write(
-        self, out_dir: Path, per_split: int = 2, seed: int = VadTrainingConstants.SYNTH_SEED
-    ) -> tuple[DatasetManifest, Path]:
-        """Write voice and noise clips for all three splits; return the manifest and its path."""
+    def m_write(self, out_dir: Path, per_split: int = 2) -> DatasetManifest:
+        """Write voice and noise clips for all three splits and manifest.json."""
         try:
             out = Path(out_dir)
             out.mkdir(parents=True, exist_ok=True)
-            rng = np.random.default_rng(seed)
+            rng = np.random.default_rng(VadTrainingConstants.SYNTH_SEED)
             manifest = DatasetManifest()
             counts = {"train": 2 * per_split, "val": per_split, "test": per_split}
             candidate = 0
@@ -47,9 +45,8 @@ class SyntheticVadCorpus:
                         ManifestRole.NOISE,
                         noise_id,
                     )
-            path = out / "manifest.json"
-            manifest.m_save(path)
-            return manifest, path
+            manifest.m_save(out / "manifest.json")
+            return manifest
         except Exception as exc:
             raise RuntimeError(f"Synthetic corpus failed: {exc}") from exc
         finally:

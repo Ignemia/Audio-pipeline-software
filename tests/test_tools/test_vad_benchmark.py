@@ -94,7 +94,7 @@ class TestVadBenchmark:
     def test_unloadable_model_is_an_error(self, tmp_path: Path) -> None:
         """A mistyped model path never ends as 'benchmark done' with baselines only."""
         try:
-            manifest, _ = SyntheticVadCorpus().m_write(tmp_path, per_split=1)
+            manifest = SyntheticVadCorpus().m_write(tmp_path, per_split=1)
             test_set = VadDataset(
                 manifest.m_iter_all(), "test", TeacherLabeler(SyntheticEnergyRunner())
             )
@@ -125,7 +125,7 @@ class TestVadBenchmark:
     ) -> None:
         """A part of the test set is never reported as the whole."""
         try:
-            manifest, _ = SyntheticVadCorpus().m_write(tmp_path, per_split=2)
+            manifest = SyntheticVadCorpus().m_write(tmp_path, per_split=2)
             entries = manifest.m_iter_shippable()
             labeler = TeacherLabeler(SyntheticEnergyRunner())
             test_set = VadDataset(entries, "test", labeler)
@@ -159,7 +159,7 @@ class TestVadBenchmark:
                 """Fail outside the item's own error answer."""
                 raise MemoryError("out of memory")
 
-            manifest, _ = SyntheticVadCorpus().m_write(tmp_path, per_split=1)
+            manifest = SyntheticVadCorpus().m_write(tmp_path, per_split=1)
             labeler = TeacherLabeler(SyntheticEnergyRunner())
             monkeypatch.setattr(vad_benchmark, "ResonantCnnRunner", self.c_LoadedRunner)
             monkeypatch.setattr(VadDataset, "m_get_audio_item", fail)
@@ -189,7 +189,7 @@ class TestVadBenchmark:
     ) -> None:
         """KD-053: clean audio is never reported as a score at some SNR."""
         try:
-            manifest, _ = SyntheticVadCorpus().m_write(tmp_path, per_split=2)
+            manifest = SyntheticVadCorpus().m_write(tmp_path, per_split=2)
             entries = manifest.m_iter_shippable()
             noise_paths = {
                 e.m_path for e in entries if e.m_role in (ManifestRole.NOISE, ManifestRole.MUSIC)

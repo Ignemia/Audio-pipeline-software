@@ -33,8 +33,6 @@ class OnnxExporter:
         """Rebuild the architecture stored in the checkpoint and load its weights (eval mode)."""
         try:
             torch = self.__m_host.m_require("torch")
-            if torch is None:
-                return ServiceResult.s_Err("torch is not installed", StatusCode.ERROR)
             blob = torch.load(Path(ckpt), map_location="cpu", weights_only=True)
             settings = VadTrainingConstants
             cfg = blob[settings.CHECKPOINT_CONFIG_KEY]

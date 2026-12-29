@@ -1,4 +1,4 @@
-"""Training loop of the ResonantVAD-CNN: BCE (optional focal), AdamW, best-validation checkpoint."""
+"""Training loop of the ResonantVAD-CNN: BCE, AdamW, best-validation checkpoint."""
 
 from pathlib import Path
 from typing import Any
@@ -29,7 +29,6 @@ class VadTrainer:
         out_dir: Path,
         learning_rate: float = VadTrainingConstants.DEFAULT_LEARNING_RATE,
         batch_size: int = VadTrainingConstants.DEFAULT_BATCH_SIZE,
-        focal_gamma: float = 0.0,
         device: str = "cpu",
         seed: int = VadTrainingConstants.DEFAULT_SEED,
     ) -> None:
@@ -42,7 +41,6 @@ class VadTrainer:
             self.__m_out: Path = Path(out_dir)
             self.__m_lr: float = learning_rate
             self.__m_batch: int = max(1, batch_size)
-            self.__m_gamma: float = focal_gamma
             self.__m_device: str = device
             self.__m_seed: int = seed
             self.m_history: list[dict[str, float]] = []
@@ -58,8 +56,6 @@ class VadTrainer:
         """Train, validate each epoch and return the path of the best checkpoint."""
         try:
             torch = self.__m_host.m_require("torch")
-            if torch is None:
-                return ServiceResult.s_Err("torch is not installed", StatusCode.ERROR)
             if self.__m_train.m_size() == 0:
                 return ServiceResult.s_Err("training split is empty", StatusCode.ERROR)
             speech = self.__m_train.m_check_speech()
@@ -101,7 +97,7 @@ class VadTrainer:
                     if best.m_basis == CheckpointBasis.NONE:
                         self.m_keep_previous(path)
                     best = score
-                    self.m_save_checkpoint(path, val)
+                    self.m_save_checkpoint(path)
             if best.m_basis == CheckpointBasis.NONE:
                 return ServiceResult.s_Err("no epoch had a finite loss", StatusCode.ERROR)
             kind = "training (validation split is empty)"
@@ -130,7 +126,7 @@ class VadTrainer:
         finally:
             pass
 
-    def m_save_checkpoint(self, path: Path, val_loss: float) -> bool:
+    def m_save_checkpoint(self, path: Path) -> bool:
         """Write beside path and then replace it, so a failed save keeps the best model so far."""
         temp = path.with_name(f".saving-{path.name}")
         try:
@@ -138,7 +134,6 @@ class VadTrainer:
             content = {
                 VadTrainingConstants.CHECKPOINT_STATE_KEY: weights,
                 VadTrainingConstants.CHECKPOINT_CONFIG_KEY: self.__m_model.m_get_config(),
-                "val_loss": val_loss,
             }
             self.__m_host.m_require("torch").save(content, temp)
             return AtomicFileWriter.s_Replace(temp, path)
@@ -223,15 +218,12 @@ class VadTrainer:
             pass
 
     def __m_loss(self, logits: Any, labels: Any) -> Any:
-        """Binary cross-entropy on both heads, optionally focal-weighted."""
+        """Binary cross-entropy on both heads."""
         try:
             torch = self.__m_host.m_require("torch")
             bce = torch.nn.functional.binary_cross_entropy_with_logits(
                 logits, labels, reduction="none"
             )
-            if self.__m_gamma > 0.0:
-                p_t = torch.exp(-bce)
-                bce = bce * (1.0 - p_t) ** self.__m_gamma
             return bce.mean()
         except Exception as exc:
             raise RuntimeError(f"Loss failed: {exc}") from exc

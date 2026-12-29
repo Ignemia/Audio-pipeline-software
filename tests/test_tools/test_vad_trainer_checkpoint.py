@@ -17,22 +17,24 @@ class TestVadTrainerCheckpoint:
     """Hours of training are not lost."""
 
     @staticmethod
-    def c_Trainer(monkeypatch: pytest.MonkeyPatch, folder: Path) -> VadTrainer:
-        """A trainer whose torch.save writes the loss as text, or half of it and then fails."""
+    def c_Trainer(
+        monkeypatch: pytest.MonkeyPatch, folder: Path, weights: dict[str, float]
+    ) -> VadTrainer:
+        """A trainer whose torch.save writes the mark of the weights, or half and then fails."""
         try:
 
-            def save(content: dict[str, object], target: Path) -> bool:
-                """Write the loss; a negative one stands for a full disk."""
-                loss = content["val_loss"]
-                target.write_text(str(loss), encoding="utf-8")
-                if isinstance(loss, float) and loss < 0.0:
+            def save(content: dict[str, dict[str, float]], target: Path) -> bool:
+                """Write the weights' mark; a negative one stands for a full disk."""
+                mark = content["state_dict"]["mark"]
+                target.write_text(str(mark), encoding="utf-8")
+                if mark < 0.0:
                     raise OSError("disk full")
                 return True
 
             host = OptionalModuleHost()
             model = ResonantVadCnn(host)
             monkeypatch.setattr(host, "m_require", lambda _name: SimpleNamespace(save=save))
-            container = SimpleNamespace(state_dict=dict)
+            container = SimpleNamespace(state_dict=lambda: dict(weights))
             monkeypatch.setattr(model, "m_get_container", lambda: container)
             empty = VadDataset([], "train", TeacherLabeler(SyntheticEnergyRunner()))
             return VadTrainer(host, model, empty, empty, folder)
@@ -46,11 +48,13 @@ class TestVadTrainerCheckpoint:
     ) -> None:
         """A full disk leaves the last good file as it was, and nothing half written beside it."""
         try:
-            trainer = self.c_Trainer(monkeypatch, tmp_path)
+            weights = {"mark": 0.5}
+            trainer = self.c_Trainer(monkeypatch, tmp_path, weights)
             path = tmp_path / "ckpt_best.pt"
-            assert trainer.m_save_checkpoint(path, 0.5)
+            assert trainer.m_save_checkpoint(path)
+            weights["mark"] = -1.0
             with pytest.raises(RuntimeError, match="disk full"):
-                trainer.m_save_checkpoint(path, -1.0)
+                trainer.m_save_checkpoint(path)
             assert path.read_text(encoding="utf-8") == "0.5"
             assert [entry.name for entry in tmp_path.iterdir()] == ["ckpt_best.pt"]
         except Exception:
@@ -63,12 +67,14 @@ class TestVadTrainerCheckpoint:
     ) -> None:
         """Each earlier best gets the next free number; an empty folder needs nothing."""
         try:
-            trainer = self.c_Trainer(monkeypatch, tmp_path)
+            weights = {"mark": 0.0}
+            trainer = self.c_Trainer(monkeypatch, tmp_path, weights)
             path = tmp_path / "ckpt_best.pt"
             assert trainer.m_keep_previous(path) is None
-            for loss in (0.3, 0.2, 0.1):
+            for mark in (0.3, 0.2, 0.1):
+                weights["mark"] = mark
                 trainer.m_keep_previous(path)
-                assert trainer.m_save_checkpoint(path, loss)
+                assert trainer.m_save_checkpoint(path)
             kept = {entry.name: entry.read_text(encoding="utf-8") for entry in tmp_path.iterdir()}
             assert kept == {"ckpt_best_1.pt": "0.3", "ckpt_best_2.pt": "0.2", "ckpt_best.pt": "0.1"}
         except Exception:

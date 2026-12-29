@@ -57,7 +57,7 @@ class TestVadTrainer:
     def test_empty_validation_split_still_keeps_the_best_epoch(self, tmp_path: Path) -> None:
         """NaN validation falls back to the training loss instead of freezing epoch 0."""
         try:
-            manifest, _ = SyntheticVadCorpus().m_write(tmp_path / "corpus", per_split=2)
+            manifest = SyntheticVadCorpus().m_write(tmp_path / "corpus", per_split=2)
             entries = manifest.m_iter_shippable()
             labeler = TeacherLabeler(SyntheticEnergyRunner())
             trainer = self.c_Trainer(
@@ -76,7 +76,7 @@ class TestVadTrainer:
     def test_training_without_speech_is_an_error(self, tmp_path: Path, case: str) -> None:
         """KD-040: a detector that never saw speech is never reported as trained."""
         try:
-            manifest, _ = SyntheticVadCorpus().m_write(tmp_path / "corpus", per_split=2)
+            manifest = SyntheticVadCorpus().m_write(tmp_path / "corpus", per_split=2)
             entries = manifest.m_iter_shippable()
             labeler = TeacherLabeler(SyntheticEnergyRunner())
             if case == "no teacher":
@@ -101,7 +101,7 @@ class TestVadTrainer:
     ) -> None:
         """KD-055: a validation split that cannot be used is not treated as an empty one."""
         try:
-            manifest, _ = SyntheticVadCorpus().m_write(tmp_path / "corpus", per_split=2)
+            manifest = SyntheticVadCorpus().m_write(tmp_path / "corpus", per_split=2)
             entries = manifest.m_iter_shippable()
             labeler = TeacherLabeler(SyntheticEnergyRunner())
             val = VadDataset(entries, "val", labeler)
