@@ -2,7 +2,7 @@
 
 import numpy as np
 
-from src.dsp_math import EqSectionKind
+from src.dsp_math import DspUnitConverter, EqSectionKind
 from src.dsp_nodes.eq.eq_constants import EqConstants
 from src.dsp_nodes.eq.eq_settings import EqSettings
 
@@ -18,7 +18,7 @@ class EqBandLayout:
             spacing = 0.5 * (np.r_[steps[:1], steps] + np.r_[steps, steps[-1:]])
             few = len(spacing) < EqConstants.FEW_BANDS_LIMIT
             scale = EqConstants.FEW_BELL_Q_SCALE if few else EqConstants.BELL_Q_SCALE
-            qualities = scale * 2.0 ** (spacing / 2.0) / (2.0**spacing - 1.0)
+            qualities = DspUnitConverter.s_OctaveBandwidthToQ(spacing, scale)
             qualities[0] = qualities[-1] = EqConstants.FEW_SHELF_Q if few else EqConstants.SHELF_Q
             return qualities
         except Exception as exc:
@@ -52,7 +52,7 @@ class EqBandLayout:
         """
         try:
             beside_manual = manual[:-1] | manual[1:]
-            middles = EqBandLayout.s_BandEdges(frequencies)[beside_manual]
+            middles = EqBandLayout.c_BandEdges(frequencies)[beside_manual]
             middles_kept = (kept[:-1] & kept[1:])[beside_manual]
             positions = np.concatenate([frequencies, middles])
             order = np.argsort(positions, kind="stable")
@@ -74,13 +74,13 @@ class EqBandLayout:
             pass
 
     @staticmethod
-    def s_BandEdges(frequencies: np.ndarray) -> np.ndarray:
+    def c_BandEdges(frequencies: np.ndarray) -> np.ndarray:
         """Return the geometric means of neighbouring bands."""
         try:
             bands_hz = np.asarray(frequencies, dtype=np.float64)
             return np.sqrt(bands_hz[:-1] * bands_hz[1:])
         except Exception as exc:
-            raise RuntimeError("EqBandLayout.s_BandEdges failed") from exc
+            raise RuntimeError("EqBandLayout.c_BandEdges failed") from exc
         finally:
             pass
 
@@ -89,7 +89,7 @@ class EqBandLayout:
         """Return merged (low, high) Hz rows; 0 and inf stand for the ends of the spectrum."""
         try:
             removed = np.asarray(settings.m_gains_db) <= EqConstants.REMOVE_GAIN_DB
-            edges = EqBandLayout.s_BandEdges(np.asarray(settings.m_frequencies))
+            edges = EqBandLayout.c_BandEdges(np.asarray(settings.m_frequencies))
             lows = np.r_[0.0, edges]
             highs = np.r_[edges, np.inf]
             steps = np.diff(np.r_[False, removed, False].astype(np.int8))

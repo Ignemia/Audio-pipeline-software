@@ -2,7 +2,7 @@
 
 
 class LimiterParamKeys:
-    """Canonical parameter keys matching mockup JSON state and schema."""
+    """Canonical parameter keys of REST payloads and saved settings."""
 
     CEILING: str = "ceiling"
     RELEASE: str = "release"
@@ -13,4 +13,5 @@ class LimiterParamKeys:
     AUTO_RELEASE: str = "autoRelease"
 
     TIMING_KEYS: tuple[str, ...] = (RELEASE, LOOKAHEAD, HOLD_MS)
+    MACRO_KEYS: tuple[str, ...] = (REACTION_MODE,)  # it chooses the times
 

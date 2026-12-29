@@ -27,7 +27,8 @@ class TestDenoiseDryAlignment:
             out = DenoiseHarness.s_Run(node, noise, block)
             end = noise.size // block * block
             delay = node.m_get_latency_samples()
-            assert delay == 1440 + DenoiseHarness.HOP + max(block, DenoiseHarness.HOP)
+            spare = 960  # the stability buffer: 20 ms unless the user lowers it (KD-073)
+            assert delay == 1440 + DenoiseHarness.HOP + max(block, DenoiseHarness.HOP) + spare
             assert (
                 DenoiseHarness.s_ErrorDb(out[SETTLE:end], noise[SETTLE - delay : end - delay])
                 < -80.0
@@ -73,6 +74,53 @@ class TestDenoiseDryAlignment:
                 )
                 delays.append(delay)
             assert delays[1] - delays[0] == 960
+        except Exception:
+            raise
+        finally:
+            pass
+
+    @pytest.mark.parametrize(("block", "stability"), [(480, 5.0), (960, 0.0)])
+    def test_new_delay_in_the_middle_of_the_voice_leaves_no_hole(
+        self, block: int, stability: float
+    ) -> None:
+        """The silence a model gives out at its start never replaces the voice that goes on."""
+        try:
+            engine = FakeDenoiseEngine()
+            node = DenoiseHarness.s_Make(FakeDenoiseEngineFactory(engine))
+            noise = np.random.default_rng(8).standard_normal(48000).astype(np.float32) * 0.1
+            DenoiseHarness.s_Run(node, noise[:SETTLE], DenoiseHarness.HOP)
+            engine.m_resets = 0
+            assert node.m_set_parameter(DenoiseParamKeys.STABILITY_MS, stability).m_is_ok()
+            out = DenoiseHarness.s_Run(node, noise[SETTLE:], block)
+            assert engine.m_resets == 0  # the model keeps what it knows about the voice
+            delay = node.m_get_latency_samples()
+            joined = DenoiseHarness.HOP  # the step to the new delay is faded out over 10 ms
+            assert (
+                DenoiseHarness.s_ErrorDb(out[joined:], noise[SETTLE + joined - delay : -delay])
+                < -80.0
+            )
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_switching_on_again_keeps_the_memory_of_the_model(self) -> None:
+        """A model that starts afresh in the middle of a word swallows its next syllable."""
+        try:
+            engine = FakeDenoiseEngine()
+            node = DenoiseHarness.s_Make(FakeDenoiseEngineFactory(engine))
+            tone = DenoiseHarness.s_Tone(0.5)
+            DenoiseHarness.s_Run(node, tone, DenoiseHarness.HOP)
+            engine.m_resets = 0
+            for is_on in (False, True):
+                assert node.m_set_enabled(is_on)
+                out = DenoiseHarness.s_Run(node, tone, DenoiseHarness.HOP)
+            delay = node.m_get_latency_samples()
+            settled = tone.size // 2
+            assert engine.m_resets == 0
+            assert (
+                DenoiseHarness.s_ErrorDb(out[settled:], tone[settled - delay : -delay]) < -80.0
+            )
         except Exception:
             raise
         finally:

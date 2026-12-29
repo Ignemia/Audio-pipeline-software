@@ -1,111 +1,81 @@
 """Data-driven catalog of every node kind available to the workstation."""
 
 from src.dsp_core import NodeIds, NodeImplementationStatus, NodeMeta, NodeRegistry, ServiceResult
-from src.dsp_nodes.aec import AecParamKeys, EchoCancellationNode
+from src.dsp_nodes.aec import AecConstants, EchoCancellationNode
 from src.dsp_nodes.catalog_entry import CatalogEntry
 from src.dsp_nodes.class_node_factory import ClassNodeFactory
-from src.dsp_nodes.compressor import CompressorConstants, CompressorNode, CompressorParamKeys
-from src.dsp_nodes.denoise import DenoiseConstants, DenoiseNode, DenoiseParamKeys
-from src.dsp_nodes.eq import EqConstants, EqNode, EqParamKeys
-from src.dsp_nodes.gate import GateParamKeys, NoiseGateNode
-from src.dsp_nodes.highpass import HighPassFilterNode, HpfConstants, HpfParamKeys
-from src.dsp_nodes.io_common import IoNodeParamKeys
-from src.dsp_nodes.limiter import LimiterConstants, LimiterParamKeys, PeakLimiterNode
+from src.dsp_nodes.compressor import CompressorConstants, CompressorNode
+from src.dsp_nodes.denoise import DenoiseConstants, DenoiseNode, DenoiseParameterConfig
+from src.dsp_nodes.eq import EqConstants, EqNode, EqParameterRules
+from src.dsp_nodes.gate import GateConstants, NoiseGateNode
+from src.dsp_nodes.highpass import HighPassFilterNode, HpfConstants
+from src.dsp_nodes.io_common import IoNodeConstants
+from src.dsp_nodes.limiter import LimiterConstants, LimiterParameterConfig, PeakLimiterNode
 from src.dsp_nodes.mic_input import MicInputNode
-from src.dsp_nodes.passthrough import PassthroughAudioNode
-from src.dsp_nodes.speech_gate import SpeechGateConstants, SpeechGateNode, SpeechGateParamKeys
+from src.dsp_nodes.node_parameter_rules import NodeParameterRules
+from src.dsp_nodes.passthrough import PassthroughAudioNode, PassthroughConstants
+from src.dsp_nodes.speech_gate import (
+    SpeechGateConstants,
+    SpeechGateNode,
+    SpeechGateParameterConfig,
+)
 from src.dsp_nodes.virtual_output import VirtualOutputNode
 
 
 class DefaultNodeCatalog:
     """Data-driven list of every node kind; adding a node means adding one entry here."""
 
-    IMPLEMENTED: NodeImplementationStatus = NodeImplementationStatus.IMPLEMENTED
-    STUB: NodeImplementationStatus = NodeImplementationStatus.PASSTHROUGH_STUB
     MSG_REGISTERED_ALL: str = "Default node catalog registered"
 
     @staticmethod
     def s_Entries() -> tuple[CatalogEntry, ...]:
-        """Return catalog entries in registration order (default chain first, then optional)."""
+        """Return the entries in the order of the default chain, then the optional ones."""
         entries: tuple[CatalogEntry, ...] = ()
         try:
-            impl = DefaultNodeCatalog.IMPLEMENTED
-            stub = DefaultNodeCatalog.STUB
+            chain = (  # this order is the order of the default chain
+                (NodeIds.INPUT, IoNodeConstants.DEFAULT_INPUT_NAME, MicInputNode),
+                (NodeIds.GATE, GateConstants.DEFAULT_NAME, NoiseGateNode),
+                (NodeIds.AEC, AecConstants.DEFAULT_NAME, EchoCancellationNode),
+                (NodeIds.HPF, HpfConstants.DEFAULT_NAME, HighPassFilterNode),
+                (NodeIds.SPEECH_GATE, SpeechGateConstants.DEFAULT_NAME, SpeechGateNode),
+                (NodeIds.DENOISE, DenoiseConstants.DEFAULT_NAME, DenoiseNode),
+                (NodeIds.EQ, EqConstants.DEFAULT_NAME, EqNode),
+                (NodeIds.LIMITER, LimiterConstants.DEFAULT_NAME, PeakLimiterNode),
+                (NodeIds.COMP, CompressorConstants.DEFAULT_NAME, CompressorNode),
+                (NodeIds.OUTPUT, IoNodeConstants.DEFAULT_OUTPUT_NAME, VirtualOutputNode),
+            )
+            rules = {
+                NodeIds.SPEECH_GATE: NodeParameterRules(SpeechGateParameterConfig.s_Defaults),
+                NodeIds.DENOISE: NodeParameterRules(DenoiseParameterConfig().m_get_defaults),
+                NodeIds.EQ: NodeParameterRules(
+                    EqParameterRules.s_Defaults, EqParameterRules.s_CheckConsistency
+                ),
+                NodeIds.LIMITER: NodeParameterRules(
+                    LimiterParameterConfig.s_Defaults,
+                    list_chosen_values=LimiterParameterConfig.s_ChosenValues,
+                ),
+            }
+            stub = NodeImplementationStatus.PASSTHROUGH_STUB
             entries = (
-                CatalogEntry(
-                    NodeMeta(NodeIds.INPUT, "Mic Input", impl, 0, False, IoNodeParamKeys),
-                    MicInputNode,
+                *(
+                    CatalogEntry(
+                        NodeMeta(
+                            node_id,
+                            display_name,
+                            NodeImplementationStatus.IMPLEMENTED,
+                            default_order=position,
+                        ),
+                        node_class,
+                        rules.get(node_id),
+                    )
+                    for position, (node_id, display_name, node_class) in enumerate(chain)
                 ),
                 CatalogEntry(
-                    NodeMeta(NodeIds.AEC, "Echo Cancellation", impl, 2, False, AecParamKeys),
-                    EchoCancellationNode,
-                ),
-                CatalogEntry(
-                    NodeMeta(NodeIds.GATE, "Noise Gate", impl, 1, False, GateParamKeys),
-                    NoiseGateNode,
-                ),
-                CatalogEntry(
-                    NodeMeta(
-                        NodeIds.DENOISE,
-                        DenoiseConstants.DEFAULT_NAME,
-                        impl,
-                        5,
-                        False,
-                        DenoiseParamKeys,
-                    ),
-                    DenoiseNode,
-                ),
-                CatalogEntry(
-                    NodeMeta(NodeIds.HPF, HpfConstants.DEFAULT_NAME, impl, 3, False, HpfParamKeys),
-                    HighPassFilterNode,
-                ),
-                CatalogEntry(
-                    NodeMeta(
-                        NodeIds.COMP,
-                        CompressorConstants.DEFAULT_NAME,
-                        impl,
-                        8,
-                        False,
-                        CompressorParamKeys,
-                    ),
-                    CompressorNode,
-                ),
-                CatalogEntry(
-                    NodeMeta(NodeIds.EQ, EqConstants.DEFAULT_NAME, impl, 6, False, EqParamKeys),
-                    EqNode,
-                ),
-                CatalogEntry(
-                    NodeMeta(
-                        NodeIds.LIMITER,
-                        LimiterConstants.DEFAULT_NAME,
-                        impl,
-                        7,
-                        False,
-                        LimiterParamKeys,
-                    ),
-                    PeakLimiterNode,
-                ),
-                CatalogEntry(
-                    NodeMeta(NodeIds.OUTPUT, "Virtual Output", impl, 9, False, IoNodeParamKeys),
-                    VirtualOutputNode,
-                ),
-                CatalogEntry(
-                    NodeMeta(
-                        NodeIds.SPEECH_GATE,
-                        SpeechGateConstants.DEFAULT_NAME,
-                        impl,
-                        4,
-                        False,
-                        SpeechGateParamKeys,
-                    ),
-                    SpeechGateNode,
-                ),
-                CatalogEntry(
-                    NodeMeta(NodeIds.ANC_INPUT, "ANC Mic Input", stub, None, True),
+                    NodeMeta(NodeIds.ANC_INPUT, PassthroughConstants.ANC_INPUT_TITLE, stub),
                     PassthroughAudioNode,
                 ),
                 CatalogEntry(
-                    NodeMeta(NodeIds.ANC_FILTER, "ANC Filter", stub, None, True),
+                    NodeMeta(NodeIds.ANC_FILTER, PassthroughConstants.ANC_FILTER_TITLE, stub),
                     PassthroughAudioNode,
                 ),
             )
@@ -116,18 +86,30 @@ class DefaultNodeCatalog:
             pass
 
     @staticmethod
+    def s_DefaultChainIds() -> tuple[str, ...]:
+        """Return the node ids of the default chain, from the microphone to the output."""
+        try:
+            return tuple(
+                entry.m_meta.m_node_id
+                for entry in DefaultNodeCatalog.s_Entries()
+                if entry.m_meta.m_default_order is not None
+            )
+        except Exception as exc:
+            raise RuntimeError(f"Failed listing the default chain: {exc}") from exc
+        finally:
+            pass
+
+    @staticmethod
     def s_RegisterAll(registry: NodeRegistry) -> ServiceResult[int]:
         """Register every catalog entry; returns the count or the first error."""
         count = 0
         try:
-            if registry is None:
-                return ServiceResult.s_Err("NodeRegistry is required", data=0)
             for entry in DefaultNodeCatalog.s_Entries():
-                res = registry.m_register(entry.m_meta, ClassNodeFactory(entry.m_node_class))
+                res = registry.m_register(
+                    entry.m_meta, ClassNodeFactory(entry.m_node_class), entry.m_rules
+                )
                 if res.m_is_err():
-                    return ServiceResult.s_Err(
-                        res.m_get_message(), code=res.m_get_code(), data=count
-                    )
+                    return res.m_as_error(count)
                 count += 1
             return ServiceResult.s_Ok(count, DefaultNodeCatalog.MSG_REGISTERED_ALL)
         except Exception as exc:

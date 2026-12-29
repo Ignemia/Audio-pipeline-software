@@ -1,43 +1,52 @@
-"""Orthogonal projection and Valin step helpers for PbfdafEchoCanceller."""
+"""Orthogonal projection and divergence guard helpers for PbfdafEchoCanceller."""
 
 import numpy as np
 
-from src.dsp_math import DspConstants, DspPrimitiveConstants
+from src.dsp_math import DspConstants, DspPrimitiveConstants, DspUnitConverter, LevelMeter
 from src.dsp_nodes.aec.aec_constants import AecConstants
 
 
-def Aec_Project_Non_Amplifying(
-    mic_128: np.ndarray,
-    echo_fg: np.ndarray,
-    err_fg: np.ndarray,
-    e_err_fg: float,
-    e_mic: float,
+def Aec_Non_Amplifying_Scale(
+    mic: np.ndarray, echo: np.ndarray, e_err: float, e_mic: float
+) -> float:
+    """Return how much of the echo estimate may be subtracted without making the block louder.
+
+    All of it while that leaves less than the microphone, else its projection onto the microphone.
+    """
+    try:
+        if e_err <= e_mic:
+            return DspConstants.UNITY
+        echo_pow = LevelMeter.s_Energy(echo)
+        if echo_pow <= DspPrimitiveConstants.EPSILON:
+            return DspConstants.ZERO
+        projection = float(np.dot(mic, echo)) / echo_pow
+        return DspUnitConverter.s_Clamp(projection, DspConstants.ZERO, DspConstants.UNITY)
+    except Exception as exc:
+        raise RuntimeError(f"Echo subtraction guard failed: {exc}") from exc
+    finally:
+        pass
+
+
+def Aec_Subtract_Blended(
+    mic: np.ndarray,
+    echo_before: np.ndarray,
+    echo_now: np.ndarray,
+    fade_in: np.ndarray,
     err_out: np.ndarray,
     echo_out: np.ndarray,
-    blk: int,
 ) -> bool:
-    """Apply non-amplifying orthogonal projection guard onto 128-sample foreground residual."""
+    """Subtract an echo that goes over from echo_before to echo_now within the block.
+
+    Both are estimates of this block. A jump between two filters is heard as a click (KD-069).
+    """
     try:
-        if e_err_fg <= e_mic:
-            np.copyto(err_out[:blk], err_fg, casting="unsafe")
-            np.copyto(echo_out[:blk], echo_fg, casting="unsafe")
-            return True
-        echo_pow = float(np.dot(echo_fg, echo_fg))
-        if echo_pow > DspPrimitiveConstants.EPSILON:
-            beta = float(np.dot(mic_128[:blk], echo_fg)) / echo_pow
-            beta = max(DspConstants.ZERO, min(DspConstants.UNITY, beta))
-        else:
-            beta = DspConstants.ZERO
-        if beta <= DspConstants.ZERO:
-            np.copyto(err_out[:blk], mic_128[:blk], casting="unsafe")
-            echo_out[:blk] = DspConstants.ZERO
-        else:
-            scaled_echo = (echo_fg * np.float32(beta)).astype(np.float32, copy=False)
-            np.subtract(mic_128[:blk], scaled_echo, out=err_out[:blk])
-            np.copyto(echo_out[:blk], scaled_echo, casting="unsafe")
+        np.subtract(echo_now, echo_before, out=echo_out)
+        np.multiply(echo_out, fade_in, out=echo_out)
+        np.add(echo_out, echo_before, out=echo_out)
+        np.subtract(mic, echo_out, out=err_out)
         return True
-    except Exception:
-        return False
+    except Exception as exc:
+        raise RuntimeError(f"Echo subtraction failed: {exc}") from exc
     finally:
         pass
 
@@ -60,8 +69,8 @@ def Aec_Foreground_Diverged(
                 > AecConstants.FG_DIV_RATIO * mic_energy_erle + AecConstants.DIV_ENERGY_EPS
             )
         )
-    except Exception:
-        return False
+    except Exception as exc:
+        raise RuntimeError(f"Echo divergence check failed: {exc}") from exc
     finally:
         pass
 

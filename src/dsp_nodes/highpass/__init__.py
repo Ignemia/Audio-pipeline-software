@@ -12,24 +12,27 @@ from pathlib import Path
 if __name__ == "__main__":
     sys.path.insert(
         0,
-        str(next(p for p in Path(__file__).resolve().parents if (p / "pyproject.toml").is_file())),
+        str(
+            next(
+                folder
+                for folder in Path(__file__).resolve().parents
+                if (folder / "pyproject.toml").is_file()
+            )
+        ),
     )
 
-from src.dsp_nodes.highpass.enums import HpfPresetId, HpfSlopeOrder
+from src.dsp_nodes.highpass.enums import HpfSlopeOrder
 from src.dsp_nodes.highpass.high_pass_filter_node import HighPassFilterNode
 from src.dsp_nodes.highpass.hpf_constants import HpfConstants
 from src.dsp_nodes.highpass.hpf_param_keys import HpfParamKeys
 from src.dsp_nodes.highpass.hpf_parameter_config import HpfParameterConfig
-from src.dsp_nodes.highpass.hpf_preset_catalog import HpfPresetCatalog
 from src.dsp_nodes.highpass.hpf_telemetry_keys import HpfTelemetryKeys
 
 __all__ = [
     "HpfSlopeOrder",
-    "HpfPresetId",
     "HpfConstants",
     "HpfParamKeys",
     "HpfTelemetryKeys",
-    "HpfPresetCatalog",
     "HpfParameterConfig",
     "HighPassFilterNode",
 ]
