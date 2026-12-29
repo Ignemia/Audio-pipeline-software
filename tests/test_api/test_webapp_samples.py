@@ -175,6 +175,11 @@ class TestWebappSamples:
             state = self.c_Send(Sample_Server, "GET /api/state", None)[1]
             graph = state["data"]["settings"]["graph"]
             document = {**SAMPLES["GET /api/state"]["data"]["settings"], "graph": graph}
+            # the equalizer names an own preset, which has to exist: a missing one becomes Custom
+            made = self.c_Send(Sample_Server, CREATE_PRESET, SAMPLES[CREATE_PRESET]["body"])[1]
+            own_preset = f"own:{made['data']['saved_id']}"
+            equalizer = {**document["nodes"]["eq"], "active_preset": own_preset}
+            document["nodes"] = {**document["nodes"], "eq": equalizer}
             status, answer = self.c_Send(
                 Sample_Server, "PUT /api/settings", {"settings": document}
             )
