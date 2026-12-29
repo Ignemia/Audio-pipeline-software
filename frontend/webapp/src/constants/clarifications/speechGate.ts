@@ -1,5 +1,5 @@
 // The help texts of the Speech Gate.
-import type { ParamClarification } from './clarifications.ts';
+import type { ParamClarification } from '../clarifications.ts';
 
 export const SPEECH_GATE_CLARIFICATIONS = {
   sgate_sensitivity: {

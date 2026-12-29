@@ -1,5 +1,5 @@
 // The help texts of the two noise cancelling nodes.
-import type { ParamClarification } from './clarifications.ts';
+import type { ParamClarification } from '../clarifications.ts';
 
 export const ANC_CLARIFICATIONS = {
   anc_input_dev: {

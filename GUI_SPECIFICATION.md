@@ -104,7 +104,7 @@ High-Pass and Graphic EQ have no second row.
   **Live**. No dialog scrolls at 1200 × 800 or 720 × 480. In the tight layout hidden equalizer presets are a list in the preset
   row, a refused preset change is a message there, the reason a preset list did not load is the tooltip of the list,
   and the command for the NPU download is on the **Models** tab of AI Denoise.
-- Every setting in a node dialog has a help mark with its own text (`constants/clarifications*.ts`).
+- Every setting in a node dialog has a help mark with its own text (`constants/clarifications/`).
 - The speech detector's model card is at the top of Detection. In a small window, or while the model is not installed,
   it is the tab **Model**.
 - The cards of a closed tab stay in the page, so their live values and element ids keep working. The left and right arrow keys
