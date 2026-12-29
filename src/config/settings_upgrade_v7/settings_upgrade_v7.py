@@ -5,11 +5,14 @@ from src.config.i_settings_upgrade_step import ISettingsUpgradeStep
 from src.config.settings_json_keys import SettingsJsonKeys
 from src.config.settings_upgrade_helper import SettingsUpgradeHelper
 from src.dsp_core import NodeIds
-from src.dsp_nodes.eq import EqParamKeys, EqPresetCatalog
 
 
 class SettingsUpgradeV7(ISettingsUpgradeStep):
     """A chosen old equalizer preset becomes Custom; the curve stays."""
+
+    # Written down here: a later change of the equalizer must not change what this step does.
+    KEY_GAINS: str = "gains"
+    FLAT_PRESET: str = "flat"
 
     @staticmethod
     def s_Upgrade(document: dict[str, object]) -> bool:
@@ -34,11 +37,11 @@ class SettingsUpgradeV7(ISettingsUpgradeStep):
                 gains = None
                 legacy_name = None
                 if isinstance(params, dict):
-                    gains = params.get(EqParamKeys.GAINS)
+                    gains = params.get(SettingsUpgradeV7.KEY_GAINS)
                     legacy_name = params.pop(SettingsJsonKeys.ACTIVE_PRESET_LEGACY, None)
                 name = entry.get(SettingsJsonKeys.ACTIVE_PRESET) or legacy_name
                 still_flat = (
-                    name == EqPresetCatalog.FLAT_ID
+                    name == SettingsUpgradeV7.FLAT_PRESET
                     and isinstance(gains, list)
                     and bool(gains)
                     and all(JsonNumber.s_Float(gain) == 0 for gain in gains)

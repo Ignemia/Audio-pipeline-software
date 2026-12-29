@@ -6,7 +6,6 @@ from src import AppMetadata
 from src.audio import BufferSizePreset
 from src.dsp_core import DspBaseConstants, NodeConfigMode, NodeIds
 from src.dsp_nodes.aec import AecParamKeys
-from src.dsp_nodes.eq import EqConstants
 from src.dsp_nodes.io_common import IoNodeParamKeys
 
 
@@ -54,13 +53,6 @@ class SettingsSchemaConstants:
             AecParamKeys.RES_DEPTH_DB: 18.0,
         },
     }
-    # Moved bands keep a little more than the eq node requires (EQ-R13), as in the webapp.
-    EQ_BAND_GAP_MARGIN_HZ: float = 0.01
-    EQ_BAND_DIGITS: int = 2
-    EQ_MIN_BAND_GAP_HZ: float = round(
-        EqConstants.MIN_SPACING_HZ + EQ_BAND_GAP_MARGIN_HZ, EQ_BAND_DIGITS
-    )
-    EQ_MAX_BAND_HZ: float = EqConstants.MAX_FREQUENCY_HZ
     COORD_ROUND_DIGITS: int = 2
     JSON_INDENT: int = 2
 

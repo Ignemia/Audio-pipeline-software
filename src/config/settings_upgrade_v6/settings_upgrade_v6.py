@@ -6,11 +6,8 @@ from typing import ClassVar
 from src.common import JsonNumber
 from src.config.i_settings_upgrade_step import ISettingsUpgradeStep
 from src.config.settings_json_keys import SettingsJsonKeys
-from src.config.settings_schema_constants import SettingsSchemaConstants
 from src.config.settings_upgrade_helper import SettingsUpgradeHelper
 from src.dsp_core import NodeIds
-from src.dsp_math import CurveType
-from src.dsp_nodes.eq import EqConstants, EqParamKeys
 
 
 class SettingsUpgradeV6(ISettingsUpgradeStep):
@@ -28,6 +25,17 @@ class SettingsUpgradeV6(ISettingsUpgradeStep):
         2.5,
         0.0,
     )
+    # Written down here: a later change of the equalizer must not change what this step does.
+    KEY_GAINS: str = "gains"
+    KEY_FREQUENCIES: str = "frequencies"
+    KEY_CURVE_TYPE: str = "curveType"
+    KEY_SLOPES: str = "slopes"
+    KEY_SLOPE_MANUAL: str = "slopeManual"
+    FLAT_CURVE_TYPE: str = "pchip"
+    MIN_BAND_HZ: float = 20.0
+    MAX_BAND_HZ: float = 20000.0
+    MIN_BAND_GAP_HZ: float = 4.91  # a little more than the 4.9 the equalizer required (EQ-R13)
+    BAND_DIGITS: int = 2
 
     @staticmethod
     def s_Upgrade(document: dict[str, object]) -> bool:
@@ -55,13 +63,14 @@ class SettingsUpgradeV6(ISettingsUpgradeStep):
             params = SettingsUpgradeHelper.s_FindNodeParams(raw_nodes, NodeIds.EQ)
             if params is None:
                 return True
-            gains = params.get(EqParamKeys.GAINS)
+            gains = params.get(SettingsUpgradeV6.KEY_GAINS)
             if not isinstance(gains, list):
                 return True
             SettingsUpgradeV6.c_FlattenOldDefault(raw_nodes, params, legacy_gains)
-            spread = SettingsUpgradeV6.c_SpreadFrequencies(params.get(EqParamKeys.FREQUENCIES))
+            saved_bands = params.get(SettingsUpgradeV6.KEY_FREQUENCIES)
+            spread = SettingsUpgradeV6.c_SpreadFrequencies(saved_bands)
             if spread is not None:
-                params[EqParamKeys.FREQUENCIES] = spread
+                params[SettingsUpgradeV6.KEY_FREQUENCIES] = spread
             return SettingsUpgradeV6.c_AddSlopeLists(params, len(gains))
         except Exception as exc:
             raise RuntimeError("Failed to upgrade the equalizer") from exc
@@ -85,7 +94,7 @@ class SettingsUpgradeV6(ISettingsUpgradeStep):
                 and entry.get(SettingsJsonKeys.ACTIVE_PRESET)
                 for entry in raw_nodes.values()
             )
-            gains = params.get(EqParamKeys.GAINS)
+            gains = params.get(SettingsUpgradeV6.KEY_GAINS)
             if has_chosen_preset or not isinstance(gains, list) or len(gains) != len(legacy_gains):
                 return False
             if not all(
@@ -93,8 +102,8 @@ class SettingsUpgradeV6(ISettingsUpgradeStep):
                 for value, legacy in zip(gains, legacy_gains, strict=True)
             ):
                 return False
-            params[EqParamKeys.GAINS] = [0.0] * len(gains)
-            params[EqParamKeys.CURVE_TYPE] = CurveType.PCHIP.value
+            params[SettingsUpgradeV6.KEY_GAINS] = [0.0] * len(gains)
+            params[SettingsUpgradeV6.KEY_CURVE_TYPE] = SettingsUpgradeV6.FLAT_CURVE_TYPE
             return True
         except Exception as exc:
             raise RuntimeError("Failed to flatten the old equalizer curve") from exc
@@ -103,23 +112,23 @@ class SettingsUpgradeV6(ISettingsUpgradeStep):
 
     @staticmethod
     def c_SpreadFrequencies(saved: object) -> list[object] | None:
-        """Return saved bands at least the node's minimum apart; None when they need no change."""
+        """Return saved bands at least the minimum gap apart; None when they need no change."""
         try:
             if not isinstance(saved, list) or len(saved) < 2:
                 return None
             if any(JsonNumber.s_Float(band) is None for band in saved):
                 return None
             bands = [float(band) for band in saved]
-            gap = SettingsSchemaConstants.EQ_MIN_BAND_GAP_HZ
-            digits = SettingsSchemaConstants.EQ_BAND_DIGITS
-            floor_hz = EqConstants.MIN_FREQUENCY_HZ
+            gap = SettingsUpgradeV6.MIN_BAND_GAP_HZ
+            digits = SettingsUpgradeV6.BAND_DIGITS
+            floor_hz = SettingsUpgradeV6.MIN_BAND_HZ
             if all(high - low >= gap for low, high in pairwise(bands)) and bands[0] >= floor_hz:
                 return None
             bands[0] = round(max(bands[0], floor_hz), digits)
             for band_index in range(1, len(bands)):
                 lowest = bands[band_index - 1] + gap
                 bands[band_index] = round(max(bands[band_index], lowest), digits)
-            ceiling = SettingsSchemaConstants.EQ_MAX_BAND_HZ
+            ceiling = SettingsUpgradeV6.MAX_BAND_HZ
             for band_index in reversed(range(len(bands))):
                 bands[band_index] = round(min(bands[band_index], ceiling), digits)
                 ceiling = bands[band_index] - gap
@@ -135,8 +144,8 @@ class SettingsUpgradeV6(ISettingsUpgradeStep):
     def c_AddSlopeLists(params: dict[str, object], band_count: int) -> bool:
         """Give a curve without slopes one automatic slope per band; saved slopes stay."""
         try:
-            params.setdefault(EqParamKeys.SLOPES, [0.0] * band_count)
-            params.setdefault(EqParamKeys.SLOPE_MANUAL, [0] * band_count)
+            params.setdefault(SettingsUpgradeV6.KEY_SLOPES, [0.0] * band_count)
+            params.setdefault(SettingsUpgradeV6.KEY_SLOPE_MANUAL, [0] * band_count)
             return True
         except Exception as exc:
             raise RuntimeError("Failed to add the slope lists") from exc
