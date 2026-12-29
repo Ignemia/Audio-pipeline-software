@@ -199,7 +199,7 @@ class TestHighPassReview:
         finally:
             pass
 
-    @pytest.mark.parametrize("method", ["m_set_order_now", "m_set_targets"])
+    @pytest.mark.parametrize("method", ["m_set_order_now", "m_snap_targets"])
     def test_t_rev_11_a_dsp_failure_is_reported(
         self, method: str, monkeypatch: pytest.MonkeyPatch
     ) -> None:

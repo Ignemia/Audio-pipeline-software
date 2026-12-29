@@ -92,12 +92,23 @@ class HighPassSlopeCrossfader:
         finally:
             pass
 
-    def m_set_targets(self, cutoff_hz: float, q_eff: float, immediate: bool) -> bool:
-        """Forward cutoff / Q targets to both cascades."""
+    def m_set_targets(self, cutoff_hz: float, q_eff: float) -> bool:
+        """Ramp both cascades to a new cutoff and Q."""
         try:
             self.__m_cutoff_hz = float(cutoff_hz)
             self.__m_q_eff = float(q_eff)
-            return all(e.m_set_targets(cutoff_hz, q_eff, immediate) for e in self.__m_engines)
+            return all(e.m_set_targets(cutoff_hz, q_eff) for e in self.__m_engines)
+        except Exception:
+            return False
+        finally:
+            pass
+
+    def m_snap_targets(self, cutoff_hz: float, q_eff: float) -> bool:
+        """Give both cascades a new cutoff and Q at once."""
+        try:
+            self.__m_cutoff_hz = float(cutoff_hz)
+            self.__m_q_eff = float(q_eff)
+            return all(e.m_snap_targets(cutoff_hz, q_eff) for e in self.__m_engines)
         except Exception:
             return False
         finally:
@@ -129,7 +140,7 @@ class HighPassSlopeCrossfader:
                 standby.m_set_order(order)
                 and standby.m_reset()
                 and standby.m_copy_smoothed_state_from(active)
-                and standby.m_set_targets(self.__m_cutoff_hz, self.__m_q_eff, False)
+                and standby.m_set_targets(self.__m_cutoff_hz, self.__m_q_eff)
             ):
                 return False  # the old slope keeps playing
             self.__m_active = 1 - self.__m_active

@@ -91,9 +91,9 @@ class HighPassFilterNode(AudioNode):
         """Push cutoff / effective Q to the DSP (snap before the first block)."""
         try:
             cutoff_hz = self.__m_get_clamped_cutoff_hz()
-            targets_applied = self.__m_fader.m_set_targets(
-                cutoff_hz, self.m_get_effective_q_factor(), not self.__m_primed
-            )
+            fader = self.__m_fader
+            apply = fader.m_set_targets if self.__m_primed else fader.m_snap_targets
+            targets_applied = apply(cutoff_hz, self.m_get_effective_q_factor())
             self.__m_update_response(cutoff_hz)
             return targets_applied
         except Exception:

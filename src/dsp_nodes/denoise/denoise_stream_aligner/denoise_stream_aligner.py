@@ -185,7 +185,9 @@ class DenoiseStreamAligner:
         """Hand the mix settings to the mixer."""
         try:
             limit = DenoiseParameterConfig.s_Number(parameters, DenoiseParamKeys.LIMIT)
-            self.__m_mixer.m_set_dry_gain(Denoise_Dry_Gain(limit), immediate)
+            mixer = self.__m_mixer
+            take_gain = mixer.m_snap_dry_gain if immediate else mixer.m_set_dry_gain
+            take_gain(Denoise_Dry_Gain(limit))
             return self.__m_mixer.m_set_mute(DenoiseParameterConfig.s_IsMuteWanted(parameters))
         except Exception:
             return False

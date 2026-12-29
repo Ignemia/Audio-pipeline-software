@@ -103,18 +103,27 @@ class SmoothedHighPassCascade:
         finally:
             pass
 
-    def m_set_targets(self, cutoff_hz: float, q_eff: float, immediate: bool) -> bool:
-        """Set cutoff / Q targets; immediate=True snaps without a ramp."""
+    def m_set_targets(self, cutoff_hz: float, q_eff: float) -> bool:
+        """Ramp to a new cutoff and Q."""
         try:
             if cutoff_hz <= 0.0 or q_eff <= 0.0:
                 return False
-            log2_hz = math.log2(float(cutoff_hz))
-            if immediate:
-                cutoff_ok = self.__m_log2_cutoff.m_snap_to(log2_hz)
-                q_ok = self.__m_q_smoother.m_snap_to(float(q_eff))
-            else:
-                cutoff_ok = self.__m_log2_cutoff.m_set_target(log2_hz)
-                q_ok = self.__m_q_smoother.m_set_target(float(q_eff))
+            cutoff_ok = self.__m_log2_cutoff.m_set_target(math.log2(float(cutoff_hz)))
+            q_ok = self.__m_q_smoother.m_set_target(float(q_eff))
+            self.__m_dirty = True
+            return cutoff_ok and q_ok
+        except Exception:
+            return False
+        finally:
+            pass
+
+    def m_snap_targets(self, cutoff_hz: float, q_eff: float) -> bool:
+        """Take a new cutoff and Q at once, without a ramp."""
+        try:
+            if cutoff_hz <= 0.0 or q_eff <= 0.0:
+                return False
+            cutoff_ok = self.__m_log2_cutoff.m_snap_to(math.log2(float(cutoff_hz)))
+            q_ok = self.__m_q_smoother.m_snap_to(float(q_eff))
             self.__m_dirty = True
             return cutoff_ok and q_ok
         except Exception:

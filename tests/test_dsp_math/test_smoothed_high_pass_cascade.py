@@ -55,7 +55,7 @@ class TestSmoothedHighPassCascade:
         """T-SHC-02: the smoothed cutoff falls monotonically and ends on the target design."""
         try:
             engine = self.c_Make(cutoff=K.MAX_CUTOFF_HZ)
-            assert engine.m_set_targets(K.MIN_CUTOFF_HZ, K.MAX_Q, False)
+            assert engine.m_set_targets(K.MIN_CUTOFF_HZ, K.MAX_Q)
             assert engine.m_is_ramping()
             src = np.zeros(K.BLOCK, dtype=np.float32)
             dst = np.zeros_like(src)
@@ -80,8 +80,8 @@ class TestSmoothedHighPassCascade:
             engine = self.c_Make()
             for order in (0, 5, -1):
                 assert engine.m_set_order(order) is False
-            assert engine.m_set_targets(0.0, K.BUTTERWORTH_Q, True) is False
-            assert engine.m_set_targets(85.0, 0.0, True) is False
+            assert engine.m_snap_targets(0.0, K.BUTTERWORTH_Q) is False
+            assert engine.m_snap_targets(85.0, 0.0) is False
             assert engine.m_get_order() == 3
             assert abs(engine.m_get_smoothed_cutoff_hz() - 85.0) < R.EXACT_ATOL
             buf = np.zeros(K.BLOCK, dtype=np.float32)
@@ -97,7 +97,7 @@ class TestSmoothedHighPassCascade:
             engine = self.c_Make(cutoff=K.MAX_CUTOFF_HZ)
             x = self.c_Noise(K.BLOCK)
             y = np.zeros_like(x)
-            engine.m_set_targets(65.0, K.BUTTERWORTH_Q, False)
+            engine.m_set_targets(65.0, K.BUTTERWORTH_Q)
             engine.m_process_into(x, y, K.BLOCK)
             assert engine.m_is_ramping()
             assert engine.m_reset()
@@ -128,7 +128,7 @@ class TestSmoothedHighPassCascade:
         try:
             source = self.c_Make(cutoff=K.MAX_CUTOFF_HZ)
             buf = np.zeros(K.BLOCK, dtype=np.float32)
-            source.m_set_targets(K.MIN_CUTOFF_HZ, K.MAX_Q, False)
+            source.m_set_targets(K.MIN_CUTOFF_HZ, K.MAX_Q)
             source.m_process_into(buf, np.zeros_like(buf), K.BLOCK)
             copy = self.c_Make()
             assert copy.m_copy_smoothed_state_from(source)

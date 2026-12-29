@@ -122,7 +122,7 @@ class TestDryWetMixer:
             assert self.c_Run(mixer, 1)[0] == np.float32(0.9)
             settled = self.c_Run(mixer, 3)
             assert settled[-1] == -0.5
-            assert mixer.m_set_dry_gain(1.0, immediate=True) and mixer.m_request_declick()
+            assert mixer.m_snap_dry_gain(1.0) and mixer.m_request_declick()
             out = self.c_Run(mixer, 3)
             assert out[0] == -0.5 and out[-1] == 0.5
             assert float(np.max(np.abs(np.diff(out)))) <= 1.0 / FADE + 1e-6
@@ -131,8 +131,8 @@ class TestDryWetMixer:
         finally:
             pass
 
-    def test_dry_gain_is_ramped_unless_immediate(self) -> None:
-        """A new dry share glides; an immediate one applies from the first sample."""
+    def test_dry_gain_is_ramped_unless_snapped(self) -> None:
+        """A new dry share glides; a snapped one applies from the first sample."""
         try:
             mixer = DryWetMixer(RATE, BLOCK)
             self.c_Run(mixer, 3)
@@ -141,7 +141,7 @@ class TestDryWetMixer:
             steps = np.diff(ramp)
             assert ramp[0] < -0.49 and abs(ramp[-1] - 0.5) < 1e-4
             assert float(np.min(steps)) >= 0.0 and float(np.max(steps)) < 2.0 / 960.0
-            assert mixer.m_set_dry_gain(0.0, immediate=True)
+            assert mixer.m_snap_dry_gain(0.0)
             np.testing.assert_array_equal(self.c_Run(mixer, 1), -0.5)
         except Exception:
             raise

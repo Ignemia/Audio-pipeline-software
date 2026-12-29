@@ -151,7 +151,7 @@ class TestNodeRefusalsReported:
             frequencies = np.array([50.0, 100.0, 200.0])
             before = node.m_get_magnitude_response_db(frequencies)
             with monkeypatch.context() as patch:
-                patch.setattr(HighPassSlopeCrossfader, "m_set_targets", lambda *_: False)
+                patch.setattr(HighPassSlopeCrossfader, "m_snap_targets", lambda *_: False)
                 assert node.m_set_parameter(key, refused).m_is_err()
             assert node.m_set_parameter(HpfParamKeys.Q_FACTOR, 0.9).m_is_ok()
             assert node.m_parameters[key] == kept
