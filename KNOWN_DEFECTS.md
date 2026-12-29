@@ -378,14 +378,15 @@ A listener on a call hears "random bursts of clicking sounds" from the app's vir
 - **Reported During**: replacing the old test recording with the six `tests/samples/speaker_*_48k.wav` clips, 2026-12-21
 
 #### Observed Behavior
-- `test_kd002_continuous_speech_closed_loop_high_snr_and_zero_divergence` asserted `divergence_resets == 0` on the old recording. On the new clean clips (all three speakers, several 7 s windows) the echo canceller resets itself once or twice at trim `0 dB`. The test is marked `xfail` until this is understood.
+- `test_continuous_speech_never_makes_the_canceller_start_over` asserts `divergence_resets == 0`, which held on the old recording. On the new clean clips (all three speakers, several 7 s windows) the echo canceller resets itself once or twice at trim `0 dB` and `+5 dB`. The test is marked `xfail` until this is understood.
+- At `+5 dB` trim more echo stays in the voice than the test allows (correlation `0.845` of `0.88`, signal-to-noise ratio `5.4 dB` of `6 dB`); that case of `test_kd002_continuous_speech_stays_clean_in_the_loop` is marked `xfail` too. At `0 dB` it passes.
 - The first closed-loop test (`+5 dB` trim, gate and AEC silence the feedback) passes on the new clips.
 
 #### Technical Root Cause
 - Not investigated yet. The new clips are louder and have no long pauses, so the old tuning may sit too close to the divergence check.
 
 #### Resolution
-- Open. Find what triggers the reset, then remove the `xfail` mark.
+- Open. Find what triggers the reset, then remove the `xfail` marks (they are strict: a fix makes the tests fail until then).
 
 ---
 
