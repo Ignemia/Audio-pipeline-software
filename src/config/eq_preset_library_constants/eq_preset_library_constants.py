@@ -53,8 +53,7 @@ class EqPresetLibraryConstants:
     MSG_TITLE_TAKEN: str = "Another preset already has this name"
     MSG_LIMIT: str = f"You can keep at most {MAX_OWN} own presets; delete one first"
     MSG_CURVE_KEYS: str = (
-        "A preset curve needs exactly bandCount, frequencies, gains, slopes, slopeManual "
-        "and curveType"
+        f"A preset curve needs exactly {', '.join(CURVE_KEYS[:-1])} and {CURVE_KEYS[-1]}"
     )
     MSG_ENTRY: str = "An own preset must be an object with id, title and curve"
     MSG_ID: str = (

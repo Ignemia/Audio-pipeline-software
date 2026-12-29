@@ -3,6 +3,7 @@
 from typing import ClassVar
 
 from src.config.eq_preset_library_constants import EqPresetLibraryConstants
+from src.config.settings_export_constants import SettingsExportConstants
 from src.config.settings_json_keys import SettingsJsonKeys
 from src.config.settings_schema_constants import SettingsSchemaConstants
 
@@ -49,9 +50,9 @@ class SettingsImportConstants:
     )
     ENVELOPE_KEYS: ClassVar[frozenset[str]] = frozenset(
         {
-            "document_kind",
-            "exported_at_iso",
-            "sections",
+            SettingsExportConstants.DOCUMENT_KIND,
+            SettingsExportConstants.EXPORTED_AT_ISO,
+            SettingsExportConstants.SECTIONS,
         }
     )
 
