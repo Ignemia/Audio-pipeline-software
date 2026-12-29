@@ -38,8 +38,9 @@ const trackChoices = computed(() => [
 ]);
 /** True while the part is on the page. */
 const shows = (id: ReviewPart): boolean => !isSplitCompare.value || part.value === id;
-/** The attributes of a part that is shown as a tab panel. */
-const panelOf = (id: ReviewPart): Record<string, string> => tabPanelAttrs(isSplitCompare.value, `review-tab-${id}`);
+/** The attributes of a part that is shown as a tab panel; its tab names it. */
+const panelOf = (id: ReviewPart): Record<string, string> =>
+  tabPanelAttrs(isSplitCompare.value, PARTS.find((entry) => entry.id === id)?.elementId ?? '');
 </script>
 
 <template>
