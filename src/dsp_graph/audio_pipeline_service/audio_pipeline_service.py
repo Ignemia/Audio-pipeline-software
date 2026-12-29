@@ -1,7 +1,6 @@
 """Runs each audio block through the compiled graph and the audition monitor."""
 
 from collections.abc import Callable
-from typing import Any
 
 import numpy as np
 
@@ -9,7 +8,9 @@ from src.dsp_core import (
     DspBaseConstants,
     DspLog,
     IAudioTapSink,
+    IPreparedVoiceDetector,
     IVoiceActivitySource,
+    IVoiceModelHost,
     SampleRateRange,
     ServiceResult,
     StatusCode,
@@ -198,7 +199,9 @@ class AudioPipelineService:
         finally:
             pass
 
-    def m_prepare_voice_models(self, backend: str) -> list[tuple[IVoiceActivitySource, Any]]:
+    def m_prepare_voice_models(
+        self, backend: str
+    ) -> list[tuple[IVoiceModelHost, IPreparedVoiceDetector]]:
         """Off the DSP thread: load a detector for every source configured for backend."""
         try:
             return self.__m_voice_models.m_prepare(backend)
@@ -208,7 +211,7 @@ class AudioPipelineService:
             pass
 
     def m_reload_voice_models(
-        self, prepared: list[tuple[IVoiceActivitySource, Any]]
+        self, prepared: list[tuple[IVoiceModelHost, IPreparedVoiceDetector]]
     ) -> ServiceResult[bool]:
         """DSP thread: install the prepared detectors."""
         try:

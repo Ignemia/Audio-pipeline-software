@@ -1,8 +1,12 @@
 """Loads speech detectors off the DSP thread and swaps them in on it."""
 
-from typing import Any
-
-from src.dsp_core import IVoiceActivitySource, ServiceResult, StatusCode
+from src.dsp_core import (
+    IPreparedVoiceDetector,
+    IVoiceActivitySource,
+    IVoiceModelHost,
+    ServiceResult,
+    StatusCode,
+)
 from src.dsp_graph.audio_graph_service import AudioGraphService
 from src.dsp_graph.audition_shadow_pool import AuditionShadowPool
 from src.dsp_graph.voice_model_reloader.constants import (
@@ -39,22 +43,19 @@ class VoiceModelReloader:
         finally:
             pass
 
-    def m_prepare(self, backend: str) -> list[tuple[IVoiceActivitySource, Any]]:
+    def m_prepare(self, backend: str) -> list[tuple[IVoiceModelHost, IPreparedVoiceDetector]]:
         """Off the DSP thread: load a detector for every source configured for backend.
 
         Cached solo clones are included, so solo and output use the same detector (KD-034).
         """
         try:
-            prepared: list[tuple[IVoiceActivitySource, Any]] = []
-            clones = [
-                node
-                for node in self.__m_shadow_pool.m_get_nodes()
-                if isinstance(node, IVoiceActivitySource)
-            ]
-            for source in [*self.m_get_sources(), *clones]:
-                token = source.m_prepare_vad_model(backend)
-                if token is not None:
-                    prepared.append((source, token))
+            prepared: list[tuple[IVoiceModelHost, IPreparedVoiceDetector]] = []
+            for node in [*self.m_get_sources(), *self.__m_shadow_pool.m_get_nodes()]:
+                if not isinstance(node, IVoiceModelHost):
+                    continue
+                detector = node.m_prepare_vad_model(backend)
+                if detector is not None:
+                    prepared.append((node, detector))
             return prepared
         except Exception:
             return []
@@ -62,7 +63,7 @@ class VoiceModelReloader:
             pass
 
     def m_reload(
-        self, prepared: list[tuple[IVoiceActivitySource, Any]]
+        self, prepared: list[tuple[IVoiceModelHost, IPreparedVoiceDetector]]
     ) -> ServiceResult[bool]:
         """DSP thread: install prepared detectors; ERROR when none or a graph node's did not load.
 
@@ -70,9 +71,9 @@ class VoiceModelReloader:
         """
         try:
             results: list[bool] = []
-            for source, token in prepared:
-                loaded = source.m_reload_vad_model(token)
-                if source.m_is_vad_broadcast_enabled():
+            for host, detector in prepared:
+                loaded = host.m_reload_vad_model(detector)
+                if isinstance(host, IVoiceActivitySource) and host.m_is_vad_broadcast_enabled():
                     results.append(loaded)
             if not results:
                 return ServiceResult.s_Err(

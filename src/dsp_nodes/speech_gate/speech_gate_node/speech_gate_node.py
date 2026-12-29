@@ -10,7 +10,9 @@ from src.dsp_core import (
     IAsyncWorkerNode,
     IGateStateSource,
     ILatencyReportingNode,
+    IPreparedVoiceDetector,
     IVoiceActivitySource,
+    IVoiceModelHost,
     NodeConfigMode,
     NodeIds,
     NodeImplementationStatus,
@@ -39,7 +41,12 @@ from src.dsp_nodes.speech_gate.vad_edge_publisher import VadEdgePublisher
 
 
 class SpeechGateNode(
-    AudioNode, IVoiceActivitySource, IAsyncWorkerNode, IGateStateSource, ILatencyReportingNode
+    AudioNode,
+    IVoiceActivitySource,
+    IVoiceModelHost,
+    IAsyncWorkerNode,
+    IGateStateSource,
+    ILatencyReportingNode,
 ):
     """Gates delayed audio on speech; OBSERVE is a unity pass-through that only publishes."""
 
@@ -372,7 +379,7 @@ class SpeechGateNode(
         finally:
             pass
 
-    def m_prepare_vad_model(self, backend: str) -> Any:
+    def m_prepare_vad_model(self, backend: str) -> IPreparedVoiceDetector | None:
         """Off the DSP thread: load the detector when this node is configured for backend."""
         try:
             return self.__m_engine.m_get_host().m_prepare_runner(self.__m_cfg, backend)
@@ -381,7 +388,7 @@ class SpeechGateNode(
         finally:
             pass
 
-    def m_reload_vad_model(self, prepared: Any) -> bool:
+    def m_reload_vad_model(self, prepared: IPreparedVoiceDetector | None) -> bool:
         """DSP thread: install the prepared detector (no restart); True when it runs."""
         try:
             return self.__m_engine.m_get_host().m_reload_runner(self.__m_cfg, prepared)

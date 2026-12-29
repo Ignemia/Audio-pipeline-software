@@ -42,10 +42,12 @@ from src.dsp_core.i_linked_parameter_node import ILinkedParameterNode
 from src.dsp_core.i_loopback_consumer import ILoopbackConsumer
 from src.dsp_core.i_node_factory import INodeFactory
 from src.dsp_core.i_node_parameter_rules import INodeParameterRules
+from src.dsp_core.i_prepared_voice_detector import IPreparedVoiceDetector
 from src.dsp_core.i_reference_aware_node import IReferenceAwareNode
 from src.dsp_core.i_response_curve_node import IResponseCurveNode
 from src.dsp_core.i_upstream_gate_aware import IUpstreamGateAware
 from src.dsp_core.i_voice_activity_source import IVoiceActivitySource
+from src.dsp_core.i_voice_model_host import IVoiceModelHost
 from src.dsp_core.node_fault_constants import NodeFaultConstants
 from src.dsp_core.node_fault_state import NodeFaultState
 from src.dsp_core.node_ids import NodeIds
@@ -116,6 +118,8 @@ __all__ = [
     "IGateStateSource",
     "IUpstreamGateAware",
     "IVoiceActivitySource",
+    "IVoiceModelHost",
+    "IPreparedVoiceDetector",
     "VadStatusKeys",
     "VoiceActivityEvent",
     "VoiceActivityReason",

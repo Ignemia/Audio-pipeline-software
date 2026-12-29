@@ -569,7 +569,7 @@ simply-voice/
     │   dsp_event_catalog, dsp_event_ring, dsp_log, dsp_log_entry, float_param_spec, hard_bypass_switch,
     │   i_async_worker_node, i_audio_tap_sink, i_bypass_transition, i_calibratable, i_denoise_status_source, i_echo_reduction_source,
     │   i_dsp_log_sink, i_fixed_model_node, i_gate_state_source, i_latency_reporting_node, i_linked_parameter_node, i_loopback_consumer,
-    │   i_node_factory, i_node_parameter_rules, i_reference_aware_node, i_response_curve_node, response_curve, i_upstream_gate_aware, i_voice_activity_source,
+    │   i_node_factory, i_node_parameter_rules, i_reference_aware_node, i_response_curve_node, response_curve, i_upstream_gate_aware, i_voice_activity_source, i_voice_model_host, i_prepared_voice_detector,
     │   node_fault_constants, node_fault_state, node_ids, node_meta, node_parameter_store, node_registry, node_registry_constants,
     │   node_telemetry, power_of_two, sample_rate_range, service_result, service_result_keys, telemetry_keys, vad_status, vad_status_keys,
     │   voice_activity_event
@@ -636,7 +636,7 @@ simply-voice/
     │   │                          speech_gate_parameter_config, speech_gate_preset_catalog, speech_gate_state_machine,
     │   │                          speech_gate_status_reporter, speech_gate_telemetry_keys, speech_level_gate, speech_probability_smoother,
     │   │                          streaming_cmvn, vad_edge_publisher, vad_inference_worker, vad_model_runner,
-    │   │                          vad_runner_factory
+    │   │                          vad_runner_factory, prepared_detector_runner
     │   ├── mic_input/      # mic_input_node
     │   ├── virtual_output/ # virtual_output_node
     │   ├── io_common/      # io_level_node, io_node_constants, io_node_param_keys, io_node_telemetry_keys, io_preset_catalog

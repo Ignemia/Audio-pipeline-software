@@ -3,9 +3,10 @@
 from collections.abc import Callable, Mapping
 from typing import Any
 
-from src.dsp_core import ServiceResult, StatusCode
+from src.dsp_core import IPreparedVoiceDetector, ServiceResult, StatusCode
 from src.dsp_nodes.speech_gate.enums import VadBackendId
 from src.dsp_nodes.speech_gate.i_vad_runner_factory import IVadRunnerFactory
+from src.dsp_nodes.speech_gate.prepared_detector_runner import PreparedDetectorRunner
 from src.dsp_nodes.speech_gate.speech_gate_constants import SpeechGateConstants
 from src.dsp_nodes.speech_gate.speech_gate_param_keys import SpeechGateParamKeys
 from src.dsp_nodes.speech_gate.speech_gate_parameter_config import SpeechGateParameterConfig
@@ -176,7 +177,7 @@ class DetectorRunnerHost:
 
     def m_prepare_runner(
         self, config: SpeechGateParameterConfig, backend: str
-    ) -> tuple[VadBackendId, str, Any] | None:
+    ) -> PreparedDetectorRunner | None:
         """Off the DSP thread: build the runner for backend (runner None = already running).
 
         Returns None for a pinned runner or when backend changes nothing: the configured detector
@@ -191,16 +192,16 @@ class DetectorRunnerHost:
             if self.__m_pinned or (wanted != asked and running == wanted):
                 return None
             if running is not None and running == asked:
-                return (config.m_backend, config.m_model_path, None)
+                return PreparedDetectorRunner(config.m_backend, config.m_model_path, None)
             runner = self.__m_factory.m_create_with_fallback(config.m_backend, config.m_model_path)
-            return (config.m_backend, config.m_model_path, runner)
+            return PreparedDetectorRunner(config.m_backend, config.m_model_path, runner)
         except Exception:
             return None
         finally:
             pass
 
     def m_reload_runner(
-        self, config: SpeechGateParameterConfig, prepared: tuple[VadBackendId, str, Any] | None
+        self, config: SpeechGateParameterConfig, prepared: IPreparedVoiceDetector | None
     ) -> bool:
         """DSP thread: install a prepared runner, never build one; True when a model runs.
 
@@ -208,9 +209,13 @@ class DetectorRunnerHost:
         A missing or stale preparation (settings changed meanwhile) keeps the current runner.
         """
         try:
-            if prepared is None or prepared[:2] != (config.m_backend, config.m_model_path):
+            if not isinstance(prepared, PreparedDetectorRunner):
                 return False
-            if prepared[2] is not None and not self.m_install_runner(prepared[2], config):
+            built_for = (prepared.m_backend, prepared.m_model_path)
+            if built_for != (config.m_backend, config.m_model_path):
+                return False
+            runner = prepared.m_runner
+            if runner is not None and not self.m_install_runner(runner, config):
                 return False
             stands_in = self.__m_runner.m_get_backend_id() != VadBackendId.HEURISTIC
             ready = bool(self.__m_runner.m_is_ready())

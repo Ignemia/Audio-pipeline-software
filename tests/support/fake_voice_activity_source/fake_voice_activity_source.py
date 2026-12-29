@@ -98,24 +98,6 @@ class FakeVoiceActivitySource(IVoiceActivitySource):
         finally:
             pass
 
-    def m_prepare_vad_model(self, backend: str) -> object:
-        """Hand back a token naming the backend."""
-        try:
-            return backend
-        except Exception:
-            raise
-        finally:
-            pass
-
-    def m_reload_vad_model(self, prepared: object) -> bool:
-        """Accept any prepared backend."""
-        try:
-            return prepared is not None
-        except Exception:
-            raise
-        finally:
-            pass
-
     def m_get_vad_status(self) -> VadStatus:
         """Return the documented status, taken from the snapshot like the real node's."""
         try:

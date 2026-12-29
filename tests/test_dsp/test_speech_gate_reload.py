@@ -13,6 +13,7 @@ from src.dsp_nodes.speech_gate import (
     VadExecutionMode,
     VadRunnerFactory,
 )
+from src.dsp_nodes.speech_gate.prepared_detector_runner import PreparedDetectorRunner
 from tests.support.fake_onnx_session_host import FakeOnnxSessionHost
 from tests.support.scripted_vad_runner import ScriptedVadRunner
 from tests.support.speech_gate_harness import SpeechGateHarness as H
@@ -124,7 +125,7 @@ class TestSpeechGateReload:
             position = running.m_index
             builds.clear()
             prepared = node.m_prepare_vad_model(SILERO)
-            assert prepared is not None and prepared[2] is None
+            assert isinstance(prepared, PreparedDetectorRunner) and prepared.m_runner is None
             assert node.m_reload_vad_model(prepared) is True
             assert builds == [] and position > 0 and running.m_index == position
         except Exception:
@@ -185,7 +186,7 @@ class TestSpeechGateReload:
             node = self.c_Node()
             assert node.m_set_parameter(K.KEY_BACKEND, K.BACKEND_HEURISTIC).m_is_ok()
             broken = ScriptedVadRunner(H.s_Flat(10, 0.9), hop_samples=0)
-            prepared = (VadBackendId.HEURISTIC, "", broken)
+            prepared = PreparedDetectorRunner(VadBackendId.HEURISTIC, "", broken)
             assert node.m_reload_vad_model(prepared) is False
             out = H.s_Run(node, H.s_Tone(0.2))
             assert np.isfinite(out).all() and broken.m_calls == 0
