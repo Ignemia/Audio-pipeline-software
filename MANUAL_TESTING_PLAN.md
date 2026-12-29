@@ -14,10 +14,10 @@ This document provides step-by-step manual testing verification procedures cover
 ## 📋 Test Matrix & Prerequisites
 
 ### Prerequisites
-- Python 3.12 (64-bit)
+- The app is set up as in [`README.md`](./README.md), *Prerequisites* and *Install and run* (Python 3.12–3.14, 64-bit, and Node.js 22.18 or later, which builds the page these tests open)
 - PowerShell or Windows Command Prompt
 - Any modern web browser (Edge, Chrome, Firefox)
-- Terminal location: `F:\Projects\Audio pipeline software`
+- Terminal location: the folder of the repository
 
 ### Finding your way in the app
 - Four tabs below the title bar: **Graph view**, **Stats**, **Settings** and **Compare**. The status bar at the bottom shows the output level, the filter time, the total delay, **All OK** and what you are monitoring.
