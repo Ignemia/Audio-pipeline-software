@@ -2,7 +2,6 @@
 
 import math
 import threading
-import time
 import wave
 from pathlib import Path
 
@@ -22,9 +21,30 @@ from src.common import AtomicFileWriter
 from src.dsp_graph import AuditionSelection
 from src.dsp_math import AudioFormatAdapter, InputSampleType
 
+PCM16_FULL_SCALE = 32768.0
+PCM16_STEP = 1.01 / PCM16_FULL_SCALE  # rounding to 16 bit, both ways
+
 
 class TestDualTrackRecorderService:
     """Validates synchronized Raw+Processed WAV files, dBFS deltas, and traversal guards."""
+
+    @staticmethod
+    def c_AssertTracks(
+        recorder: DualTrackRecorderService, take_id: str, raw: np.ndarray, processed: np.ndarray
+    ) -> bool:
+        """Compare both files sample by sample with the sound that was recorded."""
+        try:
+            expected = {TrackKind.RAW_INPUT: raw, TrackKind.PROCESSED_MONITOR: processed}
+            for kind, sound in expected.items():
+                path = recorder.m_get_library().m_get_track_path(take_id, kind)
+                with wave.open(str(path), "rb") as track:
+                    pcm = np.frombuffer(track.readframes(track.getnframes()), dtype="<i2")
+                np.testing.assert_allclose(pcm / PCM16_FULL_SCALE, sound, atol=PCM16_STEP)
+            return True
+        except Exception:
+            raise
+        finally:
+            pass
 
     def test_sample_aligned_dual_wav_capture_and_metrics(self, tmp_path: Path) -> None:
         """Verify synchronized dual WAV capture, frame parity, RMS delta, and delete."""
@@ -56,7 +76,6 @@ class TestDualTrackRecorderService:
                     raw_sig[idx : idx + 128], proc_sig[idx : idx + 128]
                 )
                 assert pushed == min(128, total - idx)
-            time.sleep(0.04)
 
             stop_res = recorder.m_stop_recording()
             assert stop_res.m_is_ok()
@@ -85,6 +104,7 @@ class TestDualTrackRecorderService:
                 assert w_raw.getframerate() == 48000
                 assert w_raw.getnframes() == total
                 assert w_proc.getnframes() == total
+            self.c_AssertTracks(recorder, rec_id, raw_sig, proc_sig)
 
             listed = recorder.m_get_library().m_list_recordings()
             assert len(listed) == 1
@@ -158,9 +178,14 @@ class TestDualTrackRecorderService:
             recorder = DualTrackRecorderService(
                 storage_dir=tmp_path, sample_rate=48000, environment_mode=None
             )
-            assert recorder.m_start_recording(audition=AuditionSelection()).m_is_ok()
-            block = np.full(4096, 0.25, dtype=np.float32)
-            taken = sum(recorder.m_push_aligned_pair(block, block) for _ in range(12))
+            take_id = recorder.m_start_recording(audition=AuditionSelection()).m_get_data()
+            assert take_id is not None
+            sound = np.linspace(-0.9, 0.9, 12 * 4096, dtype=np.float32)
+            accepted: list[np.ndarray] = []
+            for block in np.split(sound, 12):
+                accepted.append(block[: recorder.m_push_aligned_pair(block, -block)])
+            kept = np.concatenate(accepted)
+            taken = kept.shape[0]
             assert taken < 12 * 4096
             disk_free.set()
             manifest = recorder.m_stop_recording().m_get_data()
@@ -169,6 +194,7 @@ class TestDualTrackRecorderService:
             assert payload[RecordingManifestKeys.FRAME_COUNT] == taken
             assert payload[RecordingManifestKeys.DROPPED_FRAMES] == 12 * 4096 - taken
             assert "missing" in str(payload[RecordingManifestKeys.NOTICE])
+            self.c_AssertTracks(recorder, take_id, kept, -kept)
             assert recorder.m_get_library().m_list_recordings()[0].m_to_dict() == payload
         except Exception:
             raise
@@ -198,14 +224,58 @@ class TestDualTrackRecorderService:
         try:
             monkeypatch.setattr(RecorderConstants, "MAX_DURATION_SEC", 0.01)
             recorder = DualTrackRecorderService(storage_dir=tmp_path, environment_mode=None)
-            assert recorder.m_start_recording(audition=AuditionSelection()).m_is_ok()
-            block = np.full(4096, 0.25, dtype=np.float32)
-            assert recorder.m_push_aligned_pair(block, block) == 4096
+            take_id = recorder.m_start_recording(audition=AuditionSelection()).m_get_data()
+            assert take_id is not None
+            block = np.linspace(-0.9, 0.9, 4096, dtype=np.float32)
+            assert recorder.m_push_aligned_pair(block, -block) == 4096
             manifest = recorder.m_stop_recording().m_get_data()
             assert manifest is not None
             payload = manifest.m_to_dict()
             assert payload[RecordingManifestKeys.FRAME_COUNT] == 2048
             assert payload[RecordingManifestKeys.NOTICE] == RecorderConstants.NOTICE_LONGEST_TAKE
+            self.c_AssertTracks(recorder, take_id, block[:2048], -block[:2048])
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_a_stop_without_a_recording_is_refused(self, tmp_path: Path) -> None:
+        """Before the first take and after a stop: an error, no file, and no second result."""
+        try:
+            recorder = DualTrackRecorderService(storage_dir=tmp_path, environment_mode=None)
+            refused = recorder.m_stop_recording()
+            assert refused.m_is_err()
+            assert refused.m_get_message() == RecorderConstants.MSG_NOT_RECORDING
+            assert recorder.m_get_status() == RecorderStatus.IDLE
+            assert list(tmp_path.iterdir()) == []
+            assert recorder.m_start_recording(audition=AuditionSelection()).m_is_ok()
+            assert recorder.m_stop_recording().m_is_ok()
+            assert recorder.m_stop_recording().m_is_err()
+            assert len(recorder.m_get_library().m_list_recordings()) == 1
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_a_folder_that_cannot_be_written_refuses_the_start(self, tmp_path: Path) -> None:
+        """The reason is reported and nothing is recorded; once it works, the next take does too."""
+        try:
+            folder = tmp_path / "recordings"
+            folder.write_text("a file where the folder should be", encoding="utf-8")
+            recorder = DualTrackRecorderService(storage_dir=folder, environment_mode=None)
+            refused = recorder.m_start_recording(audition=AuditionSelection())
+            assert refused.m_is_err()
+            assert folder.name in refused.m_get_message()
+            assert recorder.m_get_status() == RecorderStatus.ERROR
+            block = np.full(480, 0.25, dtype=np.float32)
+            assert recorder.m_push_aligned_pair(block, block) == 0
+
+            folder.unlink()
+            take_id = recorder.m_start_recording(audition=AuditionSelection()).m_get_data()
+            assert take_id is not None
+            assert recorder.m_push_aligned_pair(block, -block) == 480
+            assert recorder.m_stop_recording().m_is_ok()
+            self.c_AssertTracks(recorder, take_id, block, -block)
         except Exception:
             raise
         finally:
