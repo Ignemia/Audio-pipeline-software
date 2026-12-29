@@ -14,6 +14,7 @@ import SpeechGateHookCard from './SpeechGateHookCard.vue';
 
 // Detector model: shows whether the Silero model is installed and offers the explicit download
 // (never automatic, plan 13-001d D1).
+defineProps<{ adv: boolean }>();
 const status = computed(() => speechGateModel.status);
 const running = computed(() => status.value.state === 'running');
 const ready = computed(() => status.value.present && status.value.sha256Ok);
@@ -58,6 +59,6 @@ usePolling(refreshModel, MODEL_POLL_MS);
     <div v-else-if="status.state === 'done' && ready" class="ra-sgate-model__done">
       Model downloaded and loaded; no restart needed.
     </div>
-    <SpeechGateHookCard />
+    <SpeechGateHookCard v-if="adv" />
   </div>
 </template>

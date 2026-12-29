@@ -25,6 +25,6 @@ export function missingModelText(status: ModelFileStatus, runningDetector: strin
   const reason = status.present ? 'The model file is damaged. Download it again.' : '';
   const standIn = runningDetector ? `In use now: ${runningDetector}.` : '';
   const offer = `The neural Silero model (MIT licence, about ${modelSize(status.downloadBytes)}) is downloaded from its official `
-    + 'repository only when you press the button, and its SHA-256 is verified before it is saved.';
+    + 'repository only when you press the button, and it is checked before it is saved.';
   return [reason, standIn, offer].filter(Boolean).join(' ');
 }

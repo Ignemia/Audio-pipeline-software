@@ -10,6 +10,8 @@ import { noCableText, outputRouting, refreshDevices, refreshOutputRouting, setMa
 import HelpBtn from './HelpBtn.vue';
 
 
+const props = defineProps<{ adv: boolean }>();
+
 const options = computed(() => {
   const opts = [{ value: '', label: 'None (do not stream into a virtual input)' }];
   for (const d of outputRouting.virtualOutputs) {
@@ -22,7 +24,8 @@ const status = computed(() => {
   const master = outputRouting.master;
   if (!outputRouting.masterDevice || !master || master.state === 'none') return { cls: '', text: 'Not streaming' };
   if (master.state === 'streaming') {
-    return { cls: 'is-ok', text: `Streaming · buffer ${master.fill_ms.toFixed(1)} ms · drift ${master.drift_ppm.toFixed(0)} ppm · dropouts ${sinkDropouts(master)}` };
+    const clocks = props.adv ? ` · buffer ${master.fill_ms.toFixed(1)} ms · drift ${master.drift_ppm.toFixed(0)} ppm` : '';
+    return { cls: 'is-ok', text: `Streaming${clocks} · dropouts ${sinkDropouts(master)}` };
   }
   if (master.state === 'missing') return { cls: 'is-warn', text: `Device not found: ${master.device}` };
   return { cls: 'is-err', text: master.message || 'Could not open the device' };

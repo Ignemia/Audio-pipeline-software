@@ -2,17 +2,19 @@
 // Live level meter of the input and output nodes.
 import { computed } from 'vue';
 import { ioMeterView } from '../../workstation/ioMeterView';
+import { levelSentence } from '../../workstation/liveSentences';
 import type { LevelSide } from '../../workstation/liveTelemetry';
 import { liveTelemetry } from '../../workstation/telemetryAge';
 
-const props = defineProps<{ nodeId: LevelSide; isDcBlocked?: boolean }>();
+const props = defineProps<{ nodeId: LevelSide; adv: boolean; isDcBlocked?: boolean }>();
 const isOut = computed(() => props.nodeId === 'output');
 const view = computed(() => ioMeterView(liveTelemetry.value, props.nodeId));
 </script>
 
 <template>
   <div class="ra-live-card">
-    <div class="ra-live-card__head">
+    <div v-if="!adv" class="ra-live-card__head"><span id="io-live-sentence">{{ levelSentence(liveTelemetry, nodeId) }}</span></div>
+    <div v-else class="ra-live-card__head">
       <span>{{ isOut ? 'Virtual Output Level & Safety Meter' : 'Mic Input Level & Conditioning Meter' }}</span>
       <div class="ra-io-meter-metrics">
         <span>Peak: <strong id="io-live-peak">{{ view.peak }}</strong></span>
@@ -23,7 +25,7 @@ const view = computed(() => ioMeterView(liveTelemetry.value, props.nodeId));
     <div class="ra-io-meter-track">
       <div id="io-live-bar" class="ra-io-meter-fill" :style="view.width ? { width: view.width } : undefined"></div>
     </div>
-    <div class="ra-io-meter-foot">
+    <div v-if="adv" class="ra-io-meter-foot">
       <template v-if="isOut">
         <span>Headroom: <strong id="io-live-headroom">{{ view.headroom }}</strong></span><span>Hardware Guard: [-1.0, +1.0]</span>
       </template>

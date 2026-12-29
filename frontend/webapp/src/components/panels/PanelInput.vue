@@ -36,7 +36,7 @@ const smoothing = computed(() => smoothingSlider(num(props.nodeState.gainSmoothM
   <div class="ra-param-grid">
     <AecSoloGuardBanner />
     <SubTabs :type="type" :adv="adv">
-      <template #live><IoLiveMeter node-id="input" :is-dc-blocked="dcOn" /></template>
+      <template #live><IoLiveMeter node-id="input" :adv="adv" :is-dc-blocked="dcOn" /></template>
       <template #input>
         <div class="ra-param-card ra-param-card--wide">
           <div class="ra-param-label-row">

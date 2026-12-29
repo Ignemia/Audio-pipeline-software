@@ -8,11 +8,12 @@ import { detectorName } from '../../workstation/cardValueTexts';
 import { settingsOf } from '../../workstation/nodeSettings';
 import { isModelMissing } from '../../workstation/speechGateModelStore';
 import { liveTelemetry } from '../../workstation/telemetryAge';
+import { speechGateSentence } from '../../workstation/liveSentences';
 import { levelPercent, nodeCustomMetrics } from '../../workstation/liveTelemetry';
 
 // Live readout of the SpeechGateNode telemetry (SpeechGateTelemetryKeys): probability meter with
 // open/close markers, FSM state pill, backend, decision latency and fault / model-missing banners.
-const props = defineProps<{ nodeState: NodeBaseState }>();
+const props = defineProps<{ nodeState: NodeBaseState; adv: boolean }>();
 const settings = computed(() => settingsOf('speech_gate', props.nodeState));
 /** A probability as a place on the bar. */
 const probabilityPercent = (p: number): number => clampNumber(p * 100, 0, 100);
@@ -77,20 +78,20 @@ const isFallback = computed(() => Boolean(live.value && !live.value.modelLoaded 
 <template>
   <div class="ra-live-card ra-live-card--gate">
     <div class="ra-live-card__head ra-live-card__head--gate">
-      <span>Live Speech Probability</span>
-      <span id="sgate-live-prob" class="ra-live-value">{{ live ? `p = ${live.prob.toFixed(2)}` : 'p = --' }}</span>
-      <span id="sgate-live-backend" class="ra-live-value">{{ live && live.backend ? live.backend : '--' }}</span>
-      <span id="sgate-live-state" class="ra-gate-state-pill" :class="stateClasses">{{ pillText }}</span>
+      <span>{{ adv ? 'Live Speech Probability' : speechGateSentence(liveTelemetry) }}</span>
+      <span v-if="adv" id="sgate-live-prob" class="ra-live-value">{{ live ? `p = ${live.prob.toFixed(2)}` : 'p = --' }}</span>
+      <span v-if="adv" id="sgate-live-backend" class="ra-live-value">{{ live && live.backend ? live.backend : '--' }}</span>
+      <span v-if="adv" id="sgate-live-state" class="ra-gate-state-pill" :class="stateClasses">{{ pillText }}</span>
     </div>
     <div class="ra-gate-live-track">
       <div id="sgate-live-bar" class="ra-gate-live-fill" :style="live ? { width: `${probabilityPercent(live.prob).toFixed(1)}%` } : undefined"></div>
-      <div class="ra-gate-close-marker" :style="{ left: `${offPct}%` }" title="Close Threshold (probability)"></div>
-      <div class="ra-gate-thresh-marker" :style="{ left: `${onPct}%` }" title="Open Threshold (probability)"></div>
+      <div class="ra-gate-close-marker" :style="{ left: `${offPct}%` }" :title="adv ? 'Close Threshold (probability)' : 'Below this it is no longer speech'"></div>
+      <div class="ra-gate-thresh-marker" :style="{ left: `${onPct}%` }" :title="adv ? 'Open Threshold (probability)' : 'Above this it counts as speech'"></div>
     </div>
     <div class="ra-live-card__head ra-live-card__head--gate ra-live-card__head--next">
-      <span>Live Input Level</span>
-      <span id="sgate-live-level" class="ra-live-value">{{ live && live.levelDb !== null ? `${live.levelDb.toFixed(1)} dBFS` : '-- dBFS' }}</span>
-      <span class="ra-live-value">{{ levelOn ? `min ${Math.round(minLevel)} dBFS` : 'level check off' }}</span>
+      <span>{{ adv ? 'Live Input Level' : 'Your level' }}</span>
+      <span v-if="adv" id="sgate-live-level" class="ra-live-value">{{ live && live.levelDb !== null ? `${live.levelDb.toFixed(1)} dBFS` : '-- dBFS' }}</span>
+      <span v-if="adv" class="ra-live-value">{{ levelOn ? `min ${Math.round(minLevel)} dBFS` : 'level check off' }}</span>
       <span id="sgate-live-level-state" class="ra-gate-state-pill" :class="levelState.cls">
         {{ levelState.text }}
       </span>
@@ -102,10 +103,10 @@ const isFallback = computed(() => Boolean(live.value && !live.value.modelLoaded 
         <div class="ra-gate-thresh-marker" :style="{ left: `${levelPercent(minLevel).toFixed(1)}%` }" title="Minimum Voice Level (opens above)"></div>
       </template>
     </div>
-    <div class="ra-gate-live-foot">
-      <span>Decision latency: <strong id="sgate-live-latency">{{ live && live.latencyMs !== null ? `${live.latencyMs.toFixed(1)} ms` : '-- ms' }}</strong></span>
+    <div v-if="adv || (isFallback && isModelMissing)" class="ra-gate-live-foot">
+      <span v-if="adv">Decision latency: <strong id="sgate-live-latency">{{ live && live.latencyMs !== null ? `${live.latencyMs.toFixed(1)} ms` : '-- ms' }}</strong></span>
       <span v-if="isFallback && isModelMissing" class="ra-text-warn">No model installed: “{{ live?.backend }}” is in use</span>
-      <span>Inference: <strong id="sgate-live-infer">{{ live && live.inferUs !== null ? `${Math.round(live.inferUs)} µs` : '-- µs' }}</strong></span>
+      <span v-if="adv">Inference: <strong id="sgate-live-infer">{{ live && live.inferUs !== null ? `${Math.round(live.inferUs)} µs` : '-- µs' }}</strong></span>
     </div>
     <div v-if="live && live.fault" class="ra-aec-loop-warning">
       <span>Speech detector fault: the gate follows its fail policy ({{ settings.failPolicy === 'fail_closed' ? 'muted' : 'passing audio' }}). Switch the node off and on again, or restart the app.</span>

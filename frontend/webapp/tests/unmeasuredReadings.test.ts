@@ -50,6 +50,6 @@ test('the dialogs show no setting as a measurement and give no guarantee', () =>
   assert.doesNotMatch(panel('LimiterGuardCard'), /Guaranteed|Zero Clip|Ceiling Protected/);
   assert.match(panel('LimiterGuardCard'), /limiterMetrics\(telem\)/);
   assert.doesNotMatch(panel('CompNormalizerCard'), /yellTame \*|Uniform Output/);
-  assert.match(panel('GateLiveCard'), /v-if="places\.floor !== null"/);
+  assert.match(panel('GateLiveCard'), /v-if="adv && places\.floor !== null"/);
   assert.match(panel('IoLiveMeter'), /isDcBlocked \? '5 Hz High-Pass Conditioning' : 'DC blocker is off'/);
 });

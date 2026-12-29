@@ -3,18 +3,21 @@
 import { computed } from 'vue';
 import { aecDiagView } from '../../workstation/aecDiagView';
 import { burstPlayer, liveMonitor } from '../../workstation/wsTransport';
+import { echoSentence } from '../../workstation/liveSentences';
 import { liveTelemetry } from '../../workstation/telemetryAge';
 
+defineProps<{ adv: boolean }>();
 const view = computed(() => aecDiagView(liveTelemetry.value));
 </script>
 
 <template>
   <div class="ra-live-card ra-live-card--aec">
-    <div class="ra-live-card__head">
+    <div v-if="!adv" class="ra-live-card__head"><span id="aec-live-sentence">{{ echoSentence(liveTelemetry) }}</span></div>
+    <div v-else class="ra-live-card__head">
       <span>Live Speaker Loopback &amp; Echo Telemetry</span>
       <span id="aec-diag-loop-led" class="ra-diag-led" :class="view.loopClass">{{ view.loopLed }}</span>
     </div>
-    <div class="ra-aec-diag-grid">
+    <div v-if="adv" class="ra-aec-diag-grid">
       <div class="ra-live-card__tile">
         <span class="ra-live-card__label"><span>Loopback Level</span></span>
         <span id="aec-diag-loopback" class="ra-live-card__value">{{ view.loop }}</span>
@@ -44,7 +47,7 @@ const view = computed(() => aecDiagView(liveTelemetry.value));
       <button id="btn-aec-echo-burst" type="button" class="ra-btn-echo-burst" :class="{ 'is-playing': liveMonitor.burstPlaying }" @click="burstPlayer.toggle()">
         {{ liveMonitor.burstPlaying ? 'Stop Speaker Echo Test Burst' : 'Play Speaker Echo Test Burst' }}
       </button>
-      <span class="ra-aec-diag-actions__hint">Plays 2.5s speech-band burst to speakers so WASAPI loopback &amp; ERLE can be verified live.</span>
+      <span class="ra-aec-diag-actions__hint">Plays 2.5 seconds of test sound through your speakers. The card then shows whether its echo is removed.</span>
     </div>
   </div>
 </template>

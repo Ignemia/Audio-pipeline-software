@@ -88,8 +88,8 @@ function setOpenThreshold(ev: Event): void {
       <SpeechGateSingingHint v-if="settings.singingOpensGate && !isCompact" />
     </div>
     <SubTabs v-if="!adv" :type="type" :adv="adv" :is-split="isModelMissing">
-      <template #live><SpeechGateLiveCard :node-state="nodeState" /></template>
-      <template #model><SpeechGateSingingHint v-if="settings.singingOpensGate && isCompact" /><SpeechGateModelCard /></template>
+      <template #live><SpeechGateLiveCard :node-state="nodeState" :adv="adv" /></template>
+      <template #model><SpeechGateSingingHint v-if="settings.singingOpensGate && isCompact" /><SpeechGateModelCard :adv="adv" /></template>
       <template #detection>
         <div class="ra-param-card">
           <div class="ra-param-label-row">
@@ -145,8 +145,8 @@ function setOpenThreshold(ev: Event): void {
       </template>
     </SubTabs>
     <SubTabs v-else :type="type" :adv="adv" :is-split="isModelMissing">
-      <template #live><SpeechGateLiveCard :node-state="nodeState" /></template>
-      <template #model><SpeechGateSingingHint v-if="settings.singingOpensGate && isCompact" /><SpeechGateModelCard /></template>
+      <template #live><SpeechGateLiveCard :node-state="nodeState" :adv="adv" /></template>
+      <template #model><SpeechGateSingingHint v-if="settings.singingOpensGate && isCompact" /><SpeechGateModelCard :adv="adv" /></template>
       <template #detection>
         <div class="ra-param-card">
           <div class="ra-param-label-row">

@@ -23,9 +23,9 @@ const smoothing = computed(() => smoothingSlider(num(props.nodeState.gainSmoothM
 <template>
   <div class="ra-param-grid">
     <SubTabs :type="type" :adv="adv">
-      <template #live><IoLiveMeter node-id="output" /></template>
+      <template #live><IoLiveMeter node-id="output" :adv="adv" /></template>
       <template #routing>
-        <OutputDestinationPicker />
+        <OutputDestinationPicker :adv="adv" />
       </template>
       <template #levels>
         <ParamSlider class="ra-param-card--wide" :slider="gain" @change="nodeState.gain = $event" />

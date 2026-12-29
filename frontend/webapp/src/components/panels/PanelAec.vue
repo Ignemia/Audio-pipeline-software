@@ -109,10 +109,10 @@ const suppressionSliders = computed(() => [
 <template>
   <div v-if="!adv" class="ra-param-grid">
     <div v-if="cancelLoop && liveMonitor.monitorEnabled" id="aec-loop-warning" class="ra-aec-loop-warning">
-      <span><strong>Heads up:</strong> Live Browser Monitor routes your mic to Windows speakers, which WASAPI loopback hears as echo. Use headphones or A/B Recording to test speaker AEC cleanly.</span>
+      <span><strong>Heads up:</strong> The monitor plays your voice. Through speakers it comes back as echo, so use headphones, or record and listen in Compare.</span>
     </div>
     <SubTabs :type="type" :adv="adv">
-      <template #live><AecDiagCard /></template>
+      <template #live><AecDiagCard :adv="adv" /></template>
       <template #echo>
         <div class="ra-param-card ra-param-card--wide">
           <div class="ra-param-label-row">
@@ -165,8 +165,11 @@ const suppressionSliders = computed(() => [
   </div>
 
   <div v-else class="ra-param-grid">
+    <div v-if="cancelLoop && liveMonitor.monitorEnabled" id="aec-loop-warning" class="ra-aec-loop-warning">
+      <span><strong>Heads up:</strong> The monitor plays your voice. Through speakers it comes back as echo, so use headphones, or record and listen in Compare.</span>
+    </div>
     <SubTabs :type="type" :adv="adv">
-      <template #live><AecDiagCard /></template>
+      <template #live><AecDiagCard :adv="adv" /></template>
       <template #echo>
         <div class="ra-param-card">
           <div class="ra-param-label-row">

@@ -1,0 +1,60 @@
+// In Basic a live card says in one sentence what happens; the measurements are for Advanced.
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import './appHarness.ts';
+import { mountComponent, type PageNode } from './mountComponent.ts';
+
+const { connection } = await import('../src/workstation/connection.ts');
+const { liveMonitor } = await import('../src/workstation/wsTransport.ts');
+const { liveValues } = await import('../src/workstation/telemetryFeed.ts');
+const { openNodePopup } = await import('../src/workstation/wsPopup.ts');
+const { popup } = await import('../src/workstation/wsState.ts');
+const load = async (name: string): Promise<object> => (await import(`../src/components/panels/${name}.vue`)).default;
+const PANELS = {
+  input: await load('PanelInput'), output: await load('PanelOutput'), aec: await load('PanelAec'), gate: await load('PanelGate'),
+  speech_gate: await load('PanelSpeechGate'), limiter: await load('PanelLimiter'),
+};
+type Id = keyof typeof PANELS;
+
+Object.assign(connection, { online: true, isOffline: false });
+
+/** The panel of a node while it measures these values. */
+function shown(id: Id, adv: boolean, metrics: Record<string, unknown>): PageNode {
+  const latestTelemetry = { input_peak_dbfs: -20, output_peak_dbfs: -20, node_metrics: { [id]: { custom_metrics: metrics } } };
+  Object.assign(liveValues, { latestTelemetry, telemetryAtMs: performance.now() });
+  openNodePopup(id);
+  return mountComponent(PANELS[id], { type: id, nodeState: popup.tempState, adv }).page;
+}
+const live = (page: PageNode): string => page.findAll('.ra-live-card').map((card) => card.textContent).join(' ');
+const GATE = { gate_state: 'OPEN', input_env_dbfs: -20, gain_reduction_db: 0, ambient_floor_dbfs: -60 };
+const SPEECH = { vad_state: 'ACTIVE', speech_probability: 0.97, vad_inference_us: 90 };
+const ECHO = { loopback_active: true, loopback_dbfs: -30, erle_db: 12 };
+
+test('Basic says what happens', () => {
+  assert.match(live(shown('gate', false, GATE)), /Your voice passes/);
+  assert.match(live(shown('gate', false, { ...GATE, gate_state: 'CLOSED' })), /held back/);
+  assert.match(live(shown('speech_gate', false, SPEECH)), /It hears you speak/);
+  assert.match(live(shown('speech_gate', false, { ...SPEECH, vad_state: 'SILENT' })), /It hears no speech/);
+  assert.match(live(shown('aec', false, ECHO)), /echo of your speakers is being removed/);
+  assert.match(live(shown('aec', false, { loopback_active: false })), /no echo to remove/);
+  assert.match(live(shown('input', false, {})), /The level is fine/);
+  assert.match(live(shown('output', false, { is_clipping: true })), /Too loud/);
+});
+
+test('Basic shows no measurements for engineers, and Advanced keeps them', () => {
+  const words = /dBFS|dBTP|ERLE|Double-Talk|p = |µs|GR:|DC Offset|SHA-256|\/api\//;
+  for (const [id, metrics] of [['gate', GATE], ['speech_gate', SPEECH], ['aec', ECHO], ['input', {}], ['output', {}]] as [Id, object][]) {
+    assert.doesNotMatch(live(shown(id, false, { ...metrics })), words, id);
+    assert.match(live(shown(id, true, { ...metrics })), words, id);
+  }
+  assert.equal(shown('limiter', false, {}).findAll('#lim-live-in-tp').length, 0);
+  assert.equal(shown('limiter', true, {}).findAll('#lim-live-in-tp').length, 1);
+  assert.equal(shown('speech_gate', false, SPEECH).findAll('#sgate-hook-clients').length, 0);
+  assert.equal(shown('speech_gate', true, SPEECH).findAll('#sgate-hook-clients').length, 1);
+});
+
+test('both views warn while the monitor could play into the microphone', () => {
+  liveMonitor.monitorEnabled = true;
+  for (const adv of [false, true]) assert.equal(shown('aec', adv, ECHO).findAll('#aec-loop-warning').length, 1);
+  liveMonitor.monitorEnabled = false;
+});

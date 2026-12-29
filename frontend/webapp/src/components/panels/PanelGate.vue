@@ -47,7 +47,7 @@ function onBasicThresh(ev: Event): void {
   <div class="ra-param-grid">
     <AecSoloGuardBanner />
     <SubTabs v-if="!adv" :type="type" :adv="adv">
-      <template #live><GateLiveCard :node-state="nodeState" /></template>
+      <template #live><GateLiveCard :node-state="nodeState" :adv="adv" /></template>
       <template #main>
         <div class="ra-param-card ra-param-card--wide">
           <div class="ra-param-label-row">
@@ -78,7 +78,7 @@ function onBasicThresh(ev: Event): void {
       </template>
     </SubTabs>
     <SubTabs v-else :type="type" :adv="adv">
-      <template #live><GateLiveCard :node-state="nodeState" /></template>
+      <template #live><GateLiveCard :node-state="nodeState" :adv="adv" /></template>
       <template #levels>
         <div class="ra-param-card">
           <div class="ra-param-label-row">
