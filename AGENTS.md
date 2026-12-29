@@ -1,6 +1,6 @@
 # AI Agent Guidelines & Operating Manual
 
-Welcome, Agent. You are assisting in the design, development, and maintenance of **Simply Voice**, a real-time vocal audio processing pipeline engineered as a Python Proof of Concept (POC) leading to a production Rust implementation.
+Welcome, Agent. You are assisting in the design, development, and maintenance of **Simply Voice**, a real-time vocal audio processing pipeline engineered as a Python Proof of Concept (POC).
 
 ---
 
@@ -26,7 +26,7 @@ Welcome, Agent. You are assisting in the design, development, and maintenance of
    - **Webapp / Docs Deck JS, TS & Vue**: **500 lines hard limit**, **250 lines soft target**.
    - **Stylus (`.styl`)**: **750 lines hard limit**, **300 lines soft target**.
 5. **Extended Hungarian Notation**:
-   - `s_UpperCamelCase`: `@staticmethod` public and reusable across classes.
+   - `s_UpperCamelCase`: `@staticmethod` or `@classmethod` public and reusable across classes.
    - `c_UpperCamelCase`: `@staticmethod` or `@classmethod` internal to the module/class.
    - `m_snake_case`: public instance method and public instance attribute (`self.m_*`).
    - `__m_snake_case`: private instance method and private instance attribute (`self.__m_*`).
@@ -50,15 +50,15 @@ Welcome, Agent. You are assisting in the design, development, and maintenance of
 
 1. **Webapp (`frontend/webapp/`) & Shared Layer (`frontend/shared/`)**:
    - **Framework & Build**: **Vue 3** + **Vite** + **TypeScript** + **Stylus** (`.styl`).
-   - **Allowed External JS Libraries**: Strictly limited to **`lodash`** (`lodash-es`), **`three.js`**, and **`axios`** (plus Vue 3 core; no Next.js or unapproved UI frameworks). Client-side routing uses a lightweight typed Vue composable.
+   - **Allowed External JS Libraries**: Strictly limited to **`lodash`** (`lodash-es`) and **`axios`** (plus Vue 3 core; no Next.js or unapproved UI frameworks). Client-side routing uses a lightweight typed Vue composable.
    - **Stylus Naming Conventions**:
-     - **Classes**: `ra-` prefix + BEM (`.ra-block__element--modifier`, boolean states `.is-*`, `.has-*`).
+     - **Classes**: `ra-` prefix + BEM (`.ra-block__element--modifier`, boolean states `.is-*`, `.has-*`). A part never hides behind a single hyphen: `.ra-card__title`, not `.ra-card-title`; the standards check reads the style files and templates for both. The webapp keeps one style file per block or group of blocks.
      - **IDs**: `#ra-<scope>-<name>` kebab-case reserved solely for unique landmarks/mount hooks/test selectors (never styled via `#id` in `.styl`).
      - **Elements**: `<ra-*>` kebab-case custom elements and `<Ra*>` PascalCase Vue SFCs.
-   - **Reusability**: Shared Stylus tokens (`tokens.styl`), mixins (`mixins.styl`), and UI primitives live in `frontend/shared/` and are consumed by both `frontend/webapp/` and `frontend/docs-deck/`.
+   - **Reusability**: `frontend/shared/` holds what is really shared. `frontend/webapp/` and `frontend/docs-deck/` both use its Stylus mixins (`mixins.styl`) and `clampNumber`. Its tokens (`tokens.styl`), base styles, `RaPillBadge` and HTTP client serve the docs deck only; the webapp has its own tokens and request code. Code goes there once both need it, and what nothing imports is deleted.
 
 2. **6-Page Documentation Deck (`frontend/docs-deck/`) & AST/CFG Pipeline (`tools/docs_extractor/`)**:
-   - Uses the exact same Vue 3 + Vite + TypeScript + Stylus + `lodash`/`three`/`axios` stack and one standardized page envelope loader.
+   - Uses the exact same Vue 3 + Vite + TypeScript + Stylus + `lodash-es`/`axios` stack and one standardized page envelope loader.
    - **Compact Information Carrier Formats**:
      1. **Page Transition Token (`NavState`)**: Compact URL hash/query carrier (`#/<page>?p=...&m=...&mod=...&cls=...&fn=...`).
      2. **String-Interned Graph Bundles (`uml.bundle.json`, `modules.bundle.json`)**: Deduplicated symbol table + integer-indexed node/edge tuples.
@@ -77,22 +77,24 @@ Welcome, Agent. You are assisting in the design, development, and maintenance of
 
 **Every single DSP filter, conditioning stage, analyzer, or audio algorithm** (`MicInput`, `VirtualOutput`, `NoiseGate`, `EchoCancellation` & `Dereverb`, `HighPassFilter`, `Compressor`, `PeakLimiter`, `GraphicEQ`, `RtaAnalyzer`, `AiDenoise`, `DualMicAnc`, etc.) **MUST** be grounded in trustworthy peer-reviewed research and specialist audio-engineering documentation in [`docs/dsp_research/`](./docs/dsp_research/README.md) with verified DOIs/URLs before its plan can pass `Plan review` or enter `Implement`.
 
+**Only research that can be downloaded (constant rule).** A research paper or other source is used only when it can be downloaded. Before it is cited, download a copy, check that it is the cited work and store it for later reference. Where its licence does not allow sharing, the copy stays outside git (`agent_memory/artifacts/papers/`, listed in its `catalog.md`). A source that cannot be downloaded is not used.
+
 ---
 
 ## 🔍 Mandatory Planning, Approval & Post-Implementation Sync
 
-1. **`Plan` $\rightarrow$ `Plan review` Gate**: Update `docs/deck_data/` planning data (and review artifact) showing every class, enum, method signature, constant, and algorithm before writing implementation code. Never proceed to `Implement` without explicit user sign-off. Plan data lives in `docs/deck_data/plans/<milestone_id>.json` (schema 1, listed in `plans/index.json`, validated by `PlanDataValidator` in `docs_extractor --verify`) and renders in the docs deck Plan tab (`#/milestone?m=<id>&tab=plan`).
-2. **Mandatory Post-Implementation Sync**: Immediately after implementation and tests pass, regenerate the AST/CFG Documentation Deck bundles (`py tools/docs_extractor/__init__.py`) and update `docs/deck_data/` (`phases.json`, `milestones.json`), `DSP_SPECIFICATION.md`, `ARCHITECTURE.md`, and `POC_DEVELOPMENT_PLAN.md`. Never mark a task `[x]` complete while the UML/flowchart deck or tests drift behind the code.
+1. **`Plan` $\rightarrow$ `Plan review` Gate**: Update `docs/deck_data/` planning data (and review artifact) showing every class, enum, method signature, constant, and algorithm before writing implementation code. Never proceed to `Implement` without explicit user sign-off. Plan data lives in `docs/deck_data/plans/<milestone_id>.json`, with a further task plan of a milestone in `<milestone_id>_t<task>.json` (schema 1, listed in `plans/index.json`, validated by `PlanDataValidator` in `docs_extractor --verify`) and renders in the docs deck Plan tab (`#/milestone?m=<id>&tab=plan`).
+2. **Mandatory Post-Implementation Sync**: Immediately after implementation and tests pass, update `DSP_SPECIFICATION.md`, `ARCHITECTURE.md`, and `POC_DEVELOPMENT_PLAN.md`, then run `py tools/docs_extractor/__init__.py`. It updates `docs/deck_data/phases.json` and `milestones.json` (tracked: commit them) and the AST/CFG Documentation Deck bundles (not in git, like the built deck; setup and run build them). Never mark a task `[x]` complete while the UML/flowchart deck or tests drift behind the code.
 3. **Deferred Manual Testing**: When the maintainer defers or skips a manual hardware test, mark the task finished (tick `Manual testing` with a pointer to `BACKLOG.md`) and add an entry to [`BACKLOG.md`](./BACKLOG.md) tagged `Manual testing pending`. `README.md` never lists pending manual checks. Bugs found later arrive as GitHub issues; the maintainer then tags the entry `Manual testing failed`.
 
 ---
 
 ## 🧱 Library Set, Test Gates & Scope Rules
 
-- **Layout** (details in `ARCHITECTURE.md` section 10): `dsp_core` (contracts) <- `dsp_math` <- `dsp_output_controls` <- `dsp_nodes`; `dsp_inference` (models; no `dsp_math`, because the Inworld process has no SciPy) sits below `dsp_nodes`; `dsp_graph` and `dsp_cli` on top; `common` (threads, files, downloads) and `win32` (Windows calls) build on `dsp_core` only and are open to `dsp_inference`, `dsp_nodes`, host code and tools; host code (`src/api`, `src/audio`, `src/config`, `src/visualizer`, `main.py`) uses nodes only through `NodeRegistry` and capability interfaces. `tests/architecture/` fails the build on forbidden imports, node-to-node imports, directory/one-class violations, line-limit violations, naming violations, missing return types, or non-compliant control flow.
+- **Layout** (details in `ARCHITECTURE.md` section 10): `dsp_core` (contracts) <- `dsp_math` <- `dsp_output_controls` <- `dsp_nodes`; `dsp_inference` (models; no `dsp_math`, because the Inworld process has no SciPy) sits below `dsp_nodes`; `dsp_graph` and `dsp_cli` on top; `common` (threads, files, downloads) and `win32` (Windows calls) build on `dsp_core` only and are open to `dsp_inference`, `dsp_nodes`, host code and tools; host code (`src/api`, `src/app`, `src/audio`, `src/config`, `src/diagnostics`, `src/hardware`, `src/visualizer`, `main.py`) imports no node classes and uses nodes through `NodeRegistry` and capability interfaces; API, app, settings and hardware code still import constants, keys, presets and enums from node packages until the split into layers (`KD-079`). `tests/architecture/` fails the build on forbidden imports (node classes in host code among them), node-to-node imports, directory/one-class violations, line-limit violations, naming violations, missing return types, or non-compliant control flow.
 - **One home per formula**: dB/linear, RMS/peak, one-pole smoothing, FFT, windows, Butterworth design, scratch growth live only in `src/dsp_math`. Never inline `math.log10`, `np.fft`, `np.hanning` or `signal.butter` in nodes.
 - **Golden vectors** (`tests/golden/`) are the refactor safety net: never re-record them to silence a failure; re-record only after an intentional, reviewed behaviour change.
-- **CI & Pre-Commit SCA Gate**: Ruff (`ruff check .`), Pyrefly (`pyrefly check --enabled-ignores pyre .`), `pytest tests/architecture/ -q`, `pytest -q`, AST docs drift check, and frontend `check:standards` + `typecheck` + `build` must all pass with **0 errors and 0 warnings**.
+- **CI & Pre-Commit SCA Gate**: Ruff (`ruff check .`), Pyrefly (`pyrefly check --enabled-ignores pyre .`), `pytest tests/architecture/ -q`, `pytest -q`, AST docs drift check (`py tools/docs_extractor/__init__.py --verify`), and frontend `check:standards` + `typecheck` + `test` + `build` must all pass with **0 errors and 0 warnings**.
 - **Branching model** (details in `CONTRIBUTING.md`):
   - `main` (protected, source of truth, merged from `testing`), `experimental` (unapproved experiments), `testing` (staging, merged from `dev` daily), `dev` (active development).
   - Create work branches from `dev`: `bugfixing/<KD|Issue>-<ID>_<short_description>` and `feature/<M|FP>-<id>-<short_description>` (`FP` = Feature Proposal, requires an open GitHub issue). Merge into `dev` via pull request.
@@ -101,8 +103,8 @@ Welcome, Agent. You are assisting in the design, development, and maintenance of
   - **No co-author taglines in the commit message** (never add `Co-Authored-By`, `Generated with`, or any AI/agent attribution lines).
   - **All commits must be signed!** Every commit must be signed with the user's SSH signing key (`commit.gpgsign=true`, `gpg.format=ssh`); never pass `--no-gpg-sign`, and verify signatures after any amend, rebase, or history rewrite.
   - Commit only when the user asks.
-- **Rust is documentation only.** No Rust code, Cargo files, FFI shims, or Rust CI may be added (`RUST_MIGRATION_GUIDE.md` section 6).
-- **Restart the running server after every server change** (user rule, 2026-12-08): the webapp is served by `main.py`, so a browser reload picks up a rebuilt `frontend/webapp/dist` but **never** new Python code. After any change to server-side code (`src/`, `main.py`, settings defaults) or a webapp rebuild, the agent itself stops the running `main.py` process(es) and starts it again **with the same command-line flags** (e.g. `main.py -w 8765 -hl --test-env`), waits until the HTTP port answers, and tells the user to reload the page. Prefer `.\run.ps1 restart` (or `./run.sh restart`): it keeps the saved flags, re-runs setup when requirements changed, and waits for `/api/health`. Do not ask first and do not leave a stale server running; a stale backend shows up as missing telemetry or ignored parameters.
+- **No Rust in this repository.** No Rust code, Cargo files, FFI shims, or Rust CI may be added: the Rust rewrite is a separate project.
+- **Restart the running server after every server change** (user rule, 2026-12-08): the webapp is served by `main.py`, so a browser reload picks up a rebuilt `frontend/webapp/dist` but **never** new Python code. The build is not in git: `run.ps1` / `run.sh` build it at every start when its sources changed. After any change to server-side code (`src/`, `main.py`, settings defaults) or to the webapp, the agent itself stops the running `main.py` process(es) and starts it again **with the same command-line flags** (e.g. `main.py -w 8765 -hl --test-env`), waits until the HTTP port answers, and tells the user to reload the page. Prefer `.\run.ps1 restart` (or `./run.sh restart`): it keeps the saved flags, re-runs setup when requirements changed or a model is missing, builds the webapp when its sources changed, and waits for `/api/health`. Do not ask first and do not leave a stale server running; a stale backend shows up as missing telemetry or ignored parameters.
 
 ---
 
@@ -111,7 +113,7 @@ Welcome, Agent. You are assisting in the design, development, and maintenance of
 1. **Audio Real-Time Safety**: Lock-free, zero-allocation, non-blocking audio callbacks; Python 3.12 zero-cost `try...except` on hot paths must never allocate arrays or call blocking I/O inside `try:` or `finally:`.
 2. **Modular DSP Node Architecture**: Every audio effect adheres strictly to `AudioNode` in `src/dsp_core/`, resolved dynamically via the DAG service.
 3. **Visual-First Priority**: Preserve real-time RTA and telemetry responsiveness with minimal UI latency.
-4. **Rust-Ready Code Structure**: Strict SOLID classes, explicit return types (`bool` / `ServiceResult`), and decoupled microservice boundaries map 1:1 to Rust structs, traits, and enums.
+4. **Clear Code Structure**: Strict SOLID classes, explicit return types (`bool` / `ServiceResult`), and decoupled microservice boundaries.
 5. **Logging & Live Debugging**: Host code logs through `RuntimeLog`, DSP libraries through `DspLog` (control paths) or `DspLog.s_RtEvent` / `s_RtException` (audio path only; enforced by `RtLogCallScanner`); never `print`/`logging` for diagnostics and never log from audio callbacks. To debug a live issue, ask the user to start the app with `--dev` (and `--telemetry` only on a development machine: **EXPERIMENTAL - SAFETY NOT GUARANTEED - USE AT YOUR OWN RISK**), then read `debug_probes/logs/*.log` and use `/api/debug/*` (mark, log tail, samples); see `CONTRIBUTING.md`. `debug_probes/` is untracked: never commit it.
 
 ---
@@ -258,5 +260,5 @@ As the store grows, grep over `INDEX.md` will stop being enough, and a local vec
 - **Violating Directory/Class/Line Limits**: Never put 2 classes in 1 file, never omit `<class_snake_case>/`, and never let `.py`/`.ts`/`.vue` exceed 500 lines or `.styl` exceed 750 lines.
 - **`return` Inside `finally:`**: Never write `return` inside a `finally:` block—it swallows exceptions and overrides branch returns.
 - **Ignoring Fallible Return Values**: Never consume a function's return value without an `if` guard check.
-- **Stale UML / Function Flowcharts**: Never finish an implementation without regenerating and verifying the Documentation Deck AST/CFG bundles.
+- **Stale UML / Function Flowcharts**: Never finish an implementation without regenerating the Documentation Deck AST/CFG bundles (`py tools/docs_extractor/__init__.py`) and verifying them (`--verify`).
 - **Dynamic Allocations in Audio Loops**: Never allocate arrays (`np.zeros`, `np.append`) inside `m_process()` per buffer.

@@ -1,9 +1,9 @@
 # DSP Research Dossier: Real-Time Voice Activity Detection (VAD) & Low-Latency Event Hook Broadcasting
 
-> **SUPERSEDED (2026-12-09)**: the standalone `vad_hook` node described below was never built. Voice-activity detection shipped as the `speech_gate` node (`src/dsp_nodes/speech_gate/`, research: [`neural_vad_gate.md`](./neural_vad_gate.md)). This file stays as the heuristic-runner / FSM / hangover bibliography (VAD-1..7); code paths below predate the one-class-per-directory refactor and are historical. The multi-client hook is planned as Task 13-003 (SSE layer shared with M04, see [`telemetry_streaming_and_metering.md`](./telemetry_streaming_and_metering.md)).
+> **SUPERSEDED (2026-12-09)**: the standalone `vad_hook` node described below was never built. Voice-activity detection shipped as the `speech_gate` node (`src/dsp_nodes/speech_gate/`, research: [`neural_vad_gate.md`](./neural_vad_gate.md)). This file stays as the heuristic-runner / FSM / hangover bibliography (VAD-1..7); code paths below predate the one-class-per-directory refactor and are historical. The multi-client hook was built as Task 13-003 on 2026-12-17: `VadHookBroadcasterService` (`src/api/vad_hook_broadcaster_service/`) serves `/api/hooks/vad/stream`, and `VadHookController` serves `/api/hooks/vad/status` and `/api/hooks/vad/test`; its SSE layer is shared with M04 (see [`telemetry_streaming_and_metering.md`](./telemetry_streaming_and_metering.md)). The detector formula of the shipped heuristic backend is in section 2.4; sections 2.1-2.3 and 3-5 are the original proposal.
 
 > **Target Simply Voice Node**: `VoiceActivityHookNode` (`vad_hook`, `src/dsp_nodes/vad_hook/node.py`) + `IVoiceActivitySource` (`src/dsp_core/i_voice_activity_source/i_voice_activity_source.py`) + `VadHookBroadcasterService` (`src/api/vad_hook_stream.py`) — Milestone 13 (`Task 13-001`)  
-> **Status**: Complete · Imperative Reference for Implementation, Presets & Fail-Safe Broadcast Semantics
+> **Status**: Proposal; the `vad_hook` node was not built (see the note above and section 2.4)
 
 ---
 
@@ -13,7 +13,7 @@
 | :- | :--- | :--- | :--- |
 | **[VAD-1]** | A. Benyassine, E. Shlomot, H.-Y. Su, D. Massaloux, C. Lamblin, J.-P. Petit (1997) | *ITU-T Recommendation G.729 Annex B: A Silence Compression Scheme for Use with G.729 Optimized for V.70 Digital Simultaneous Voice and Data Applications*, **IEEE Communications Magazine**, vol. 35, no. 9, pp. 64–73 | [doi.org/10.1109/35.620527](https://doi.org/10.1109/35.620527) |
 | **[VAD-2]** | J. Sohn, N. S. Kim, W. Sung (1999) | *A Statistical Model-Based Voice Activity Detection*, **IEEE Signal Processing Letters**, vol. 6, no. 1, pp. 1–3 (Likelihood-Ratio Test & Hangover HMM) | [doi.org/10.1109/97.736233](https://doi.org/10.1109/97.736233) |
-| **[VAD-3]** | M. H. Moattar, M. M. Homayounpour (2009) | *A Simple but Efficient Real-Time Voice Activity Detection Algorithm*, **17th European Signal Processing Conference (EUSIPCO 2009)**, pp. 2549–2553 (3-feature real-time VAD: short-term energy, spectral flatness, speech-band energy) | [eurasip.org/Proceedings/Eusipco/Eusipco2009](https://www.eurasip.org/Proceedings/Eusipco/Eusipco2009/contents/papers/1569192958.pdf) |
+| **[VAD-3]** | M. H. Moattar, M. M. Homayounpour (2009) | *A Simple but Efficient Real-Time Voice Activity Detection Algorithm*, **17th European Signal Processing Conference (EUSIPCO 2009)**, pp. 2549–2553 (3-feature real-time VAD: short-term energy, spectral flatness, most dominant frequency component) | [eurasip.org/Proceedings/Eusipco/Eusipco2009](https://www.eurasip.org/Proceedings/Eusipco/Eusipco2009/contents/papers/1569192958.pdf) |
 | **[VAD-4]** | R. Martin (2001) | *Noise Power Spectral Density Estimation Based on Optimal Smoothing and Minimum Statistics*, **IEEE Trans. Speech and Audio Processing**, vol. 9, no. 5, pp. 504–512 | [doi.org/10.1109/89.928915](https://doi.org/10.1109/89.928915) |
 | **[VAD-5]** | J. Ramírez, J. C. Segura, C. Benítez, Á. de la Torre, A. Rubio (2004) | *Efficient Voice Activity Detection Algorithms Using Long-Term Speech Information*, **Speech Communication**, vol. 42, no. 3–4, pp. 271–287 (Long-term SNR & hangover window design) | [doi.org/10.1016/j.specom.2003.10.002](https://doi.org/10.1016/j.specom.2003.10.002) |
 | **[VAD-6]** | ITU-T Rec. P.56 / P.340 | *Objective Measurement of Active Speech Level* (P.56) & *Transmission Parameters for Hands-Free Terminals* (P.340) — speech passband `300–3400 Hz`, activity hangover time `200 ms` | [itu.int/rec/T-REC-P.56](https://www.itu.int/rec/T-REC-P.56) · [itu.int/rec/T-REC-P.340](https://www.itu.int/rec/T-REC-P.340) |
@@ -29,7 +29,7 @@
 - It adds **zero samples of audio latency** to the vocal signal path and never mutates the audio buffer. Users can place it anywhere in the DAG (recommended downstream of `aec → gate → hpf` so speaker echo, room hum, and desk thumps are already suppressed before speech detection).
 
 ### 2.2 Multi-Feature Real-Time Speech Detector — **[VAD-1, VAD-3, VAD-4, VAD-6]**
-A pure amplitude threshold (like a basic noise gate) fails for **Push-to-Talk (PTT) key-press emulation** because mechanical keyboard clicks, desk bumps, breath pops, and PC fan surges cross amplitude thresholds and trigger spurious key presses. Following **ITU-T G.729B [VAD-1]** and **Moattar & Homayounpour [VAD-3]**, we combine **three complementary zero-allocation features** computed over a speech-band sidechain (`300–3400 Hz`, 4th-order Butterworth HPF + 2nd-order Butterworth LPF via `src/dsp_math/biquad_designer/biquad_designer.py` & `BiquadSosCascade`, **[VAD-6]**):
+A pure amplitude threshold (like a basic noise gate) fails for **Push-to-Talk (PTT) key-press emulation** because mechanical keyboard clicks, desk bumps, breath pops, and PC fan surges cross amplitude thresholds and trigger spurious key presses. Like **ITU-T G.729B [VAD-1]** and **Moattar & Homayounpour [VAD-3]**, the proposal combines several cheap features. **[VAD-3]** uses short-term energy, spectral flatness and the most dominant frequency component; this proposal takes energy and flatness from it and puts a speech-band ratio of its own in place of the third. The **three complementary zero-allocation features** are computed over a speech-band sidechain (`300–3400 Hz`, 4th-order Butterworth HPF + 2nd-order Butterworth LPF via `src/dsp_math/biquad_designer/biquad_designer.py` & `BiquadSosCascade`, **[VAD-6]**):
 
 1. **Speech-Band Energy & Adaptive SNR ($\text{SNR}_{\text{sb}}$)** — **[VAD-1, VAD-4]**:
    - Compute full-band RMS $L_{\text{full}}$ and speech-band (`300–3400 Hz`) RMS $L_{\text{sb}}$ in dBFS using `LevelMeter` (`src/dsp_math/`).
@@ -37,7 +37,7 @@ A pure amplitude threshold (like a basic noise gate) fails for **Push-to-Talk (P
      $$\text{SNR}_{\text{sb}} = L_{\text{sb}} - \hat{F}_{\text{amb}}$$
    - Speech requires both absolute level $L_{\text{sb}} \ge T_{\text{abs}}$ (default `-45.0 dBFS`) and relative SNR $\text{SNR}_{\text{sb}} \ge T_{\text{snr}}$ (default `8.0 dB`).
 
-2. **Speech-Band Energy Ratio ($\text{SBR}$)** — **[VAD-1, VAD-6]**:
+2. **Speech-Band Energy Ratio ($\text{SBR}$)** — project choice, no source:
    - Ratio of energy inside the vocal core (`300–3400 Hz`) to total broadband energy:
      $$\text{SBR} = \frac{E_{\text{sb}}}{E_{\text{full}} + \varepsilon} \in [0, 1]$$
    - Desk thumps and sub-bass rumble concentrate below `250 Hz` ($\text{SBR} < 0.25$); high-frequency hiss/cymbal bleed concentrates above `4 kHz`. Human speech vowels and formants consistently yield $\text{SBR} \ge 0.35$.
@@ -50,7 +50,7 @@ A pure amplitude threshold (like a basic noise gate) fails for **Push-to-Talk (P
    - **Zero-Crossing Rate ($\text{ZCR}$)** over the speech-band signal provides a fast secondary check: speech lies in $\text{ZCR} \in [0.01, 0.35]$ crossings/sample at `48 kHz` (`480–16,800` crossings/s), rejecting DC thumps and ultrasonic whine.
 
 4. **Composite Speech Confidence ($C_{\text{vad}} \in [0, 1]$)**:
-   - Smoothly combines normalized SNR margin, SBR score, and harmonic tonality ($1 - \text{SFM}$), exposed in telemetry and hook events so external clients can also inspect speech confidence:
+   - Proposed, not built (see section 2.4). Smoothly combines normalized SNR margin, SBR score, and harmonic tonality ($1 - \text{SFM}$), exposed in telemetry and hook events so external clients can also inspect speech confidence:
      $$C_{\text{vad}} = \operatorname{clamp}\!\left(0.50 \cdot \sigma_{\text{snr}} + 0.25 \cdot \sigma_{\text{sbr}} + 0.25 \cdot \sigma_{\text{sfm}}, \; 0.0, \; 1.0\right)$$
    - A frame is classified as **frame-speech** when $L_{\text{sb}} \ge T_{\text{abs}}$, $\text{SNR}_{\text{sb}} \ge T_{\text{snr}}$, $\text{SBR} \ge T_{\text{sbr}}$, and $\text{SFM} \le T_{\text{sfm}}$.
 
@@ -65,6 +65,15 @@ For triggering external button presses (e.g., holding a Push-to-Talk key in game
 - **`HANGOVER`** (`active = True`): Holds `active = True` for `max(hangoverMs, remaining_min_hold)` (default **`350 ms`**, ITU-T P.56 minimum `200 ms` **[VAD-6]**; Ramírez et al. **[VAD-5]**).
   - If speech resumes before hangover expires, returns immediately to `ACTIVE` without releasing the PTT button.
   - When hangover expires, transitions to `SILENT` and immediately emits an edge event (`active = False`, `reason = "speech_end"`).
+
+### 2.4 As built: `HeuristicVadRunner` (`src/dsp_nodes/speech_gate/heuristic_vad_runner/`)
+The model-free backend of the `speech_gate` node scores one `320`-sample hop (`20 ms @ 16 kHz`) with a periodic Hann window, zero-padded to a `512`-point `rfft`. With the bins of `300-3400 Hz` and $\varepsilon = 10^{-20}$:
+- $P = \operatorname{mean}_k |X[k]|^2$. If $P \le 10^{-12}$, then $p = 0$ and the noise floor is not updated.
+- $\text{SFM} = \exp\!\left(\operatorname{mean}_k \ln(|X[k]|^2 + \varepsilon)\right) / (P + \varepsilon)$, $\quad \text{tonality} = \operatorname{clamp}\!\left((0.45 - \text{SFM}) / (0.45 - 0.10), 0, 1\right)$.
+- $F$ is the minimum of $P$ over sub-windows of `25` hops (`0.5 s`, current and previous), $\text{SNR} = 10\log_{10}\!\left((P + \varepsilon)/(F + \varepsilon)\right)$, $\quad s = \operatorname{clamp}\!\left((\text{SNR} - 3) / (12 - 3), 0, 1\right)$.
+- $p = \text{tonality} \cdot s$.
+
+There is no band-energy ratio and no weighted sum. No literature source is recorded for the constants (`SpeechGateConstants`). Whispers are unvoiced and are under-detected.
 
 ---
 

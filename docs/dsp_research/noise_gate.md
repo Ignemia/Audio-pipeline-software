@@ -15,8 +15,8 @@
 | **[NG-4]** | R. Martin (2001) | *Noise Power Spectral Density Estimation Based on Optimal Smoothing and Minimum Statistics*, **IEEE Trans. Speech and Audio Processing**, vol. 9, no. 5, pp. 504–512 | [doi.org/10.1109/89.928915](https://doi.org/10.1109/89.928915) |
 | **[NG-5]** | I. Cohen, B. Berdugo (2002) | *Noise Estimation by Minima Controlled Recursive Averaging for Robust Speech Enhancement* (MCRA), **IEEE Signal Processing Letters**, vol. 9, no. 1, pp. 12–15 | [doi.org/10.1109/97.988717](https://doi.org/10.1109/97.988717) |
 | **[NG-6]** | ITU-T Rec. P.340 / G.712 | *Transmission Parameters and Objective Test Methods for Hands-Free Terminals* (vocal speech intelligibility passband `300–3400 Hz` narrowband / `250–4500 Hz` wideband core) | [itu.int/rec/T-REC-P.340](https://www.itu.int/rec/T-REC-P.340) |
-| **[NG-7]** | FabFilter Software Instruments | *FabFilter Pro-G Official User Manual* (Vocal Style, Hysteresis, Hold, Range, and Internal Sidechain HPF/LPF filtering) | [fabfilter.com/help/pro-g/](https://www.fabfilter.com/help/pro-g/) · *(former Expert/Sidechain page `/using/expert` is HTTP 404 as of 2026-12-09; removed)* · [Time controls / Lookahead (pre-open, up to 10 ms)](https://www.fabfilter.com/help/pro-g/using/timecontrols) |
-| **[NG-8]** | iZotope & Shure Engineering / *Sound On Sound* | *iZotope Nectar Gate Guide*, *Shure Broadcast Vocal Guidelines*, *Sound On Sound: Gate Expectations* (consonant-safe attack, natural vocal range `-10` to `-20 dB` vs. hard mute) | [izotope.com](https://www.izotope.com/) · [shure.com/en-US/insights](https://www.shure.com/en-US/insights) |
+| **[NG-7]** | FabFilter Software Instruments | *FabFilter Pro-G Help*. Only the start page is stored: an expander/gate with adjustable hold up to 250 ms, optional look-ahead up to 10 ms and side chain options in its expert mode | [fabfilter.com/help/pro-g/](https://www.fabfilter.com/help/pro-g/) |
+| **[NG-8]** | iZotope & Shure Engineering / *Sound On Sound* | *iZotope Nectar Gate Guide*, *Shure Broadcast Vocal Guidelines*, *Sound On Sound: Gate Expectations* (consonant-safe attack, natural vocal range `-10` to `-20 dB` vs. hard mute) | [izotope.com](https://www.izotope.com/) · [shure.com/en-US/insights](https://www.shure.com/en-US/insights) (home page only; no direct link recorded; no stored copy, so nothing here counts as taken from it: review round 7) |
 
 ---
 
@@ -26,7 +26,7 @@
 - **Principle**: Filtering **only the detector sidechain buffer** (`x_sc[n]`) while applying the resulting gain envelope `g[n]` to the **unfiltered full-band audio buffer** (`x[n]`) prevents non-vocal noise from falsely triggering the gate without thinning the voice's chest resonance (`80–250 Hz`) or air (`> 5 kHz`).
 - **Verified Filter Slope & Passband**:
   - **Untreated desk/PC rooms (Factory Default)**: **`HPF = 250 Hz` (4th-order Butterworth, `-24 dB/oct`, 2 SOS sections) + `LPF = 4,500 Hz` (2nd-order Butterworth, `-12 dB/oct`, 1 SOS section)** via `BiquadSosCascade` (`3` SOS sections total, `< 15 µs`). Matches ITU-T P.340 wideband vocal core **[NG-6]** and steeply rejects `237.3 Hz` PC fan hum (`50.1%` of idle room energy in `rec_20261201_152202_737_output_raw.wav`) and sub-120 Hz rumble (`100.0% CLOSED`, `-129.82 dBFS` even at `-54/-60 dB` static thresholds), while preserving `r = 0.99996` real vocal speech correlation.
-  - **Clean/treated studios**: Configurable down to `HPF = 100–120 Hz`, `LPF = 6,000–8,000 Hz` (**[NG-7]**).
+  - **Clean/treated studios**: Configurable down to `HPF = 100–120 Hz`, `LPF = 6,000–8,000 Hz` (project judgement).
   - **Configurable Bounds**: `sidechainEnabled: bool = True`, `sidechainHpfHz` in `[20.0, 500.0] Hz`, `sidechainLpfHz` in `[1500.0, 20000.0] Hz`.
 
 ### 2.2 Causal Decoupled IIR RMS Detector ($\tau_{\text{rms}}$) — **[NG-1, NG-3]**
@@ -35,40 +35,56 @@
   $$L_{\text{dBFS}}[n] = \operatorname{clamp}\!\left(10 \log_{10}(\max(P[n], 10^{-14})), \; -120.0, \; 0.0\right)$$
 - **Why `5.0 ms` Fails & `15.0 ms` Succeeds**: Per Reiss & McPherson **[NG-3]**, causal IIR RMS balances ripple suppression against reaction speed. A `5.0 ms` window covers only `~1.18` cycles of a `237 Hz` fan tone, producing **`+6.44 dB` peak-to-RMS crest ripple** that falsely crosses the open threshold. Increasing $\tau_{\text{rms}}$ to **`15.0 ms`** (configurable `[2.0, 50.0] ms`) cuts low-mid crest ripple by `> 3 dB` while the decoupled **`1.5–2.5 ms` attack** preserves crisp plosives (*p, t, k, s*; **[NG-1, NG-8]**).
 
-### 2.3 Five-State Hysteresis FSM & Ballistics — **[NG-1, NG-2, NG-7]**
-- **States**: `CLOSED` $\rightarrow$ `ATTACK` ($L \ge T_{\text{open}}$) $\rightarrow$ `OPEN` ($g \ge 0.999$) $\rightarrow$ `HOLD` ($L < T_{\text{close,eff}}$) $\rightarrow$ `RELEASE` (hold expired) $\rightarrow$ `CLOSED`.
-- **Hysteresis Gap**: $T_{\text{open}} - T_{\text{close}} \in [3.0, 8.0]\text{ dB}$ (typical vocal sweet spot: **`6.0 dB`**; **[NG-7, NG-8]**) with strict invariant $T_{\text{close,eff}} = \min(T_{\text{open}}, T_{\text{close}})$.
-- **Specialist Ballistics Ranges for Vocals**:
-  - **Attack**: `1.0 – 3.0 ms` (default **`2.0 ms`**) — fast enough for initial consonants, slow enough to avoid `0 ms` zero-crossing clicks (**[NG-8]**).
-  - **Hold**: `25 – 80 ms` (default **`50 – 60 ms`**) — bridges inter-syllable dips without latching (**[NG-2, NG-7]**).
-  - **Release**: `100 – 250 ms` (default **`120 – 150 ms`**) — smooth natural decay without abrupt word-tail chopping (**[NG-7, NG-8]**).
+#### Peak detector (`PeakLevelFollower`, derived here)
+- **Rule**: $L_{\text{pk}}[n] = \max\!\left(20 \log_{10}|x_{\text{sc}}[n]|, \; L_{\text{pk}}[n-1] - \frac{R}{f_s}\right)$: a peak counts at once, then the level falls in a straight line of $R$ dB per second. The level of single samples, used until 2026-12-29, is below every close threshold at each zero crossing, so the attack was broken off and hold time and close threshold had no effect.
+- **Fall $R$**: with no input the RMS level above falls by $10 \log_{10}(e) / \tau_{\text{rms}}$. The peak level gets the same fall at the default $\tau_{\text{rms}} = 15\text{ ms}$, so both detectors let go of a word alike: $R = 4.343 / 0.015 = 289.5\text{ dB/s}$ (`PEAK_FALL_DB_PER_S`; an amplitude time constant of 30 ms). The slider of the RMS window does not change it.
+- **Check against ripple**: a sine has a peak every $1/(2f)$, so the level sags by $R/(2f)$: 1.4 dB at 100 Hz. When only one half of the wave is high, it is $R/f$: 2.9 dB at 100 Hz. Both are below the smallest gap between the thresholds that the automatic margin leaves (3 dB).
+- **Steady noise** (measured 2026-12-29, default side-chain band, peak level over the RMS value of the same noise): mean 8.5 dB for white, 8.0 for pink and 7.2 for brown noise, about 5.6 for the noises of `tests/samples`. The automatic margin adds the largest mean, 8.5 dB (`FLOOR_PEAK_CREST_DB`), so the thresholds lie as far above the usual reading as with RMS (2.5 and 6.5 dB). With 7.5 dB pink noise opened the gate for up to 10 % of the time (hold 500 ms), with 8.5 dB never.
+- **Result** (12 s of `speaker_1_clean`, `speaker_2_clean`, `speaker_3_clean`, thresholds -48 / -54 dB, no hold time): 83, 104 and 126 openings before, 12, 18 and 14 now; RMS: 13, 14 and 10.
 
-### 2.4 Attenuation Range / Floor (`floor` dB) vs. "Noise Pumping" — **[NG-3, NG-7, NG-8]**
-- **Critical Specialist Finding**: FabFilter Pro-G **[NG-7]**, *Sound On Sound*, and iZotope **[NG-8]** explicitly warn against defaulting vocal gates to `-80 dB` ("Total Silence") in rooms with audible ambient noise (`-45` to `-55 dBFS`). Dropping to `-inf dBFS` between words creates jarring **"noise pumping / gating modulation"** whenever the gate opens and the room floor rushes back in behind speech.
+### 2.3 Five-State Hysteresis FSM & Ballistics — **[NG-1, NG-2]**
+- **States**: `CLOSED` $\rightarrow$ `ATTACK` ($L \ge T_{\text{open}}$) $\rightarrow$ `OPEN` ($g \ge 0.999$) $\rightarrow$ `HOLD` ($L < T_{\text{close,eff}}$) $\rightarrow$ `RELEASE` (hold expired) $\rightarrow$ `CLOSED`.
+- **Back from `HOLD`**: at $L \ge T_{\text{open}}$ at once. At $T_{\text{close,eff}} \le L < T_{\text{open}}$ the hold time recovers as fast as it ran down, and the gate is `OPEN` again when it is full. A sound between both thresholds therefore keeps the gate open, as it does without a gap. Going to `OPEN` at the first sample above the close threshold was tried: single peaks of room noise then restarted the hold time again and again (hold 500 ms, noise of `speaker_3_noisy`: open for 28 % of the time after a loud sound, 0 % with the recovery).
+- **Hysteresis Gap**: $T_{\text{open}} - T_{\text{close}} \in [3.0, 8.0]\text{ dB}$, **`6.0 dB`** by default, with strict invariant $T_{\text{close,eff}} = \min(T_{\text{open}}, T_{\text{close}})$. The range and the default are the project's own judgement.
+- **Ballistics Ranges for Vocals** (project judgement):
+  - **Attack**: `1.0 – 3.0 ms` (default **`2.0 ms`**) — fast enough for initial consonants, slow enough to avoid `0 ms` zero-crossing clicks.
+  - **Hold**: `25 – 80 ms` (research proposal `50 – 60 ms`; shipped default **`150 ms`**, range `0 – 500 ms`) — bridges inter-syllable dips without latching.
+  - **Release**: `100 – 250 ms` (research proposal `120 – 150 ms`; shipped default **`200 ms`**, range `10 – 1000 ms`) — smooth natural decay without abrupt word-tail chopping.
+
+### 2.4 Attenuation Range / Floor (`floor` dB) vs. "Noise Pumping" — **[NG-3]**
+- **No `-80 dB` by default** (the project's own judgement, no source says it): in a room with audible ambient noise (`-45` to `-55 dBFS`), `-80 dB` ("Total Silence") drops the sound to almost nothing between words, and the room noise rushes back in behind speech whenever the gate opens (**"noise pumping / gating modulation"**).
 - **Recommended Attenuation Tiers**:
   - **Natural Vocal Range (`-18.0 dB`)**: Pushes `-49 dBFS` room noise down to `-67 dBFS` — perceptually unobtrusive while preserving natural acoustic continuity. *(Fixes the earlier `-55 dB` "Natural Room Tone" misnomer in `mockup.js`, which applied `-55 dB` relative attenuation to produce `-104 dBFS` digital silence!)*
   - **Deep Quiet (`-40.0 dB`)**: Pushes `-49 dBFS` down to `-89 dBFS` for noisy gaming/keyboard environments.
   - **Total Silence (`-80.0 dB` / `-96 dB` snap)**: Explicit zero-bleed option for broadcast mute or breaking open-speaker feedback loops (`KD-001`).
 
 ### 2.5 Stationarity-Gated Minimum Statistics Noise Floor Tracking — **[NG-4, NG-5]**
-- **Principle (Martin 2001, [NG-4]) & Empirical Continuous-Speech Guard**: Track smoothed sidechain energy across $D = 12$ sub-windows of $200\text{ ms}$ (`2.4 s` total span).
-  - *Empirical Finding*: During continuous non-stop vocal delivery longer than `1.2 s` without pauses, naive sub-window Minimum Statistics drifts upward toward speech valleys (e.g. `-11 dBFS`), choking active speech.
-  - *Verified Solution (`AmbientNoiseFloorTracker`)*:
-    1. **Startup Ramp Guard (`STARTUP_PRIME_MS = 30.0 ms`)**: Ignore initial IIR/RMS zero-state ramp-up blocks (`mean <= -95 dBFS` during the first `30 ms`) so cold-start filter zeros never seed the floor falsely low.
-    2. **Fast Downward Relaxation**: Whenever non-silent block mean drops below $\hat{F}_{\text{amb}}$, pull $\hat{F}_{\text{amb}}$ down smoothly (`tau_dn = 120 ms`).
-    3. **Stationarity-Gated Upward Updates**: Push `sub_mean` into the `12 × 200 ms` circular ring and raise $\hat{F}_{\text{amb}}$ toward the stationary median **only** when the 200 ms window has low dynamic spread (`sub_max - sub_min < 9.0 dB`, `STATIONARY_SPREAD_MAX_DB`) **and** sits at plausible ambient noise levels (`sub_mean <= -30.0 dBFS`, `STATIONARY_CEILING_DBFS`). Result on `real_vocal_raw_48k.wav`: `amb_floor = -50.4 dBFS`, zero drift during 7 s of speech (`r = 0.99996`).
+- **Principle and empirical continuous-speech guard**: the idea of tracking the floor from minima is Martin's (2001, **[NG-4]**); the tracker is the project's own and every constant is a project choice (**[NG-4, NG-5]** have no stored copy, review round 7).
+  - *Empirical Finding*: during continuous vocal delivery longer than `1.2 s` without pauses, naive sub-window Minimum Statistics drifts upward toward speech valleys (e.g. `-11 dBFS`), choking active speech.
+  - *As built (`AmbientNoiseFloorTracker`)*: it reads the short-term RMS level of the sidechain in dBFS (with the Peak detector a separate RMS detector), block by block. $\hat{F}_{\text{amb}}$ starts at `-65 dBFS`.
+    1. **Silence is ignored**: a block whose mean level is `-95 dBFS` or lower (`FLOOR_ACTIVE_SIGNAL_DBFS`) never changes anything, at any time.
+    2. **Start (`FLOOR_STARTUP_PRIME_MS = 30 ms` of active signal)**: until then $\hat{F}_{\text{amb}}$ follows the maximum of the block; at `30 ms` it takes the mean of that block, which also fills the ring. Both are capped at `-30 dBFS`.
+       A voice at the start is not taken for the room: when that mean is above `-30 dBFS`, or the first window below is not steady, the floor comes from the lowest `40 ms` piece heard so far plus `3 dB` (`StartNoiseFloor`; steady room noise dips up to 2.8 dB below its mean, measured in the side-chain band on the noises of `tests/samples`), between `-65` and `-30 dBFS`, until the first steady window. In the first window a level above `-30 dBFS` gives `-65 dBFS`.
+    3. **Windows of `200 ms`**: after the start the floor moves only at the end of a window (blocks are not split), from its mean $\mu$ and its spread (maximum minus minimum).
+       - **Steady window** (spread `< 9.0 dB` and $\mu \le$ `-30 dBFS`): $\mu$ enters a ring of the last `12` steady windows; the floor moves towards the median of the ring (capped at `-30 dBFS`), `45 %` of the way up or `75 %` of the way down.
+       - **Not steady, but $\mu < \hat{F}_{\text{amb}}$**: the floor moves `60 %` of the way down to $\mu$.
+       - **Otherwise** it stays.
+    - Measured on `real_vocal_raw_48k.wav` with an earlier form of the tracker: `amb_floor = -50.4 dBFS`, no drift during 7 s of speech (`r = 0.99996`). That recording was removed from the repository on 2026-12-21, so this cannot be reproduced.
 - **Anti-Latch Effective Threshold Guard (`autoFloorMargin`)**:
-  $$T_{\text{open,eff}} = \max\!\left(T_{\text{open}}, \; \hat{F}_{\text{amb}} + 6.5\text{ dB}\right)$$
-  $$T_{\text{close,eff}} = \min\!\left(T_{\text{open,eff}} - 3.0\text{ dB}, \; \max\!\left(T_{\text{close}}, \; \hat{F}_{\text{amb}} + 2.5\text{ dB}\right)\right)$$
-  Guarantees $T_{\text{close,eff}} > \hat{F}_{\text{amb}} + 2.5\text{ dB}$ at all times with a minimum `3.0 dB` hysteresis gap, making hysteresis latch-up mathematically impossible even if a user drags the Basic slider to `-54 dB`.
+  $$N = \hat{F}_{\text{amb}} + c, \qquad c = 8.5\text{ dB with the Peak detector, else } 0$$
+  $$T_{\text{open,eff}} = \max\!\left(T_{\text{open}}, \; N + 6.5\text{ dB}\right)$$
+  $$T_{\text{close,eff}} = \min\!\left(T_{\text{open,eff}} - 3.0\text{ dB}, \; \max\!\left(T_{\text{close}}, \; N + 2.5\text{ dB}\right)\right)$$
+  $T_{\text{open,eff}}$ stays in the range of the threshold setting (`-80` to `0 dBFS`). Before any active block, and with `autoFloorMargin` off, the set thresholds apply unchanged. With the guard on, $T_{\text{close,eff}} \ge N + 2.5\text{ dB}$ with a minimum `3.0 dB` hysteresis gap (less only at the bottom of the range), making hysteresis latch-up mathematically impossible even if a user drags the Basic slider to `-54 dB`.
 
 ---
 
 ## 3. Specialist-Recommended Default Settings Matrix
 
+The factory row is what `GateConstants` and `DefaultSettingsFactory` ship; the default chain also sets `20 ms` of look-ahead (addendum below). This dossier first proposed `-42 / -48 dB`, `60 ms` hold, `140 ms` release and a `-18 dB` floor; the shipped values came in with the M11.1 idle-room fix, and no measurement is recorded for choosing them. The five named presets are those of the web page (`nodePresets.ts`).
+
 | Scenario / Preset | `thresh` (Open) | `closeThresh` (Close) | `attack` | `hold` | `release` | `floor` (Range) | `sidechainHpfHz` | `sidechainLpfHz` | `rmsWindowMs` | `autoFloorMargin` |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| **Factory Default (Untreated Desk)** | `-42.0 dB` | `-48.0 dB` | `2.0 ms` | `60 ms` | `140 ms` | `-18.0 dB` *(or `-40 dB`)* | `250 Hz` | `4500 Hz` | `15.0 ms` | `True` |
+| **Factory Default (as shipped)** | `-48.0 dB` | `-54.0 dB` | `2.0 ms` | `150 ms` | `200 ms` | `-40.0 dB` | `250 Hz` | `4500 Hz` | `15.0 ms` | `True` |
 | **`close_quiet` (Close Mic · Studio)** | `-42.0 dB` | `-48.0 dB` | `2.0 ms` | `60 ms` | `140 ms` | `-18.0 dB` | `120 Hz` | `6000 Hz` | `15.0 ms` | `True` |
 | **`close_noisy` (Keyboard & PC Fans)** | `-36.0 dB` | `-44.0 dB` | `1.5 ms` | `40 ms` | `110 ms` | `-40.0 dB` | `280 Hz` | `4500 Hz` | `15.0 ms` | `True` |
 | **`close_construction` (Heavy Noise)** | `-32.0 dB` | `-40.0 dB` | `1.5 ms` | `35 ms` | `90 ms` | `-80.0 dB` | `300 Hz` | `4200 Hz` | `15.0 ms` | `True` |
@@ -79,10 +95,10 @@
 
 ## 4. Direct Mapping to Simply Voice Classes (`src/dsp_nodes/gate/noise_gate_node/noise_gate_node.py`)
 
-- `GateSidechainFilter`: Implements **[NG-2, NG-6, NG-7]** 4th-order Butterworth HPF (`250 Hz`) + 2nd-order Butterworth LPF (`4500 Hz`) via `BiquadSosCascade` (`3` SOS sections) strictly on `_sc_buf`.
+- `GateSidechainFilter`: Implements **[NG-2, NG-6, NG-7]** 4th-order Butterworth HPF (`250 Hz`) + 2nd-order Butterworth LPF (`4500 Hz`) via `BiquadSosCascade` (`3` SOS sections) strictly on the sidechain scratch buffer.
 - `GateLevelDetector`: Implements **[NG-1, NG-3]** `15.0 ms` causal IIR RMS via `scipy.signal.lfilter` (`float64` `zi`).
-- `AmbientNoiseFloorTracker`: Implements **[NG-4, NG-5]** stationarity-gated sub-window Minimum Statistics (`12 × 200 ms = 2.4 s`, spread `< 9.0 dB`, `<= -30 dBFS`) + startup ramp guard + anti-latch margin guard + 1.5 s P95 room calibration.
-- `NoiseGateStateMachine` & `NoiseGateNode`: Implement **[NG-1, NG-2, NG-7, NG-8]** 5-state hysteresis FSM and specialist Muting Styles (`-18 / -40 / -80 dB`).
+- `AmbientNoiseFloorTracker` and `RoomNoiseCalibrator`: Implement **[NG-4, NG-5]** stationarity-gated windowed floor tracker (the last `12` steady windows of `200 ms`, spread `< 9.0 dB`, `<= -30 dBFS`) + start guard + anti-latch margin guard + 1.5 s P95 room calibration.
+- `NoiseGateStateMachine` & `NoiseGateNode`: Implement **[NG-1, NG-2, NG-7, NG-8]** 5-state hysteresis FSM and the project's Muting Styles (`-18 / -40 / -80 dB`).
 
 ---
 
@@ -94,7 +110,7 @@
 
 $$y[n] = x[n - D]\,g[n], \qquad D = \mathrm{round}(L_{\text{ms}} \cdot f_s / 1000)$$
 
-so the gate is open $D$ samples before the first above-threshold sample reaches the output. FabFilter Pro-G calls this *pre-open* and offers up to `10 ms` `[NG-7]`; Simply Voice allows `0–50 ms` because spoken onsets build up over tens of milliseconds.
+so the gate is open $D$ samples before the first above-threshold sample reaches the output. FabFilter Pro-G offers an optional look-ahead of up to `10 ms` `[NG-7]`; Simply Voice allows `0–50 ms` because spoken onsets build up over tens of milliseconds.
 
 **Tail rule**: the close decision is also made $D$ samples early relative to the delayed audio, so the effective hold is $N_{\text{hold}} + D$ (no extra audio delay).
 

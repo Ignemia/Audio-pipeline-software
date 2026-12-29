@@ -40,7 +40,7 @@ classDiagram
   AudioGraphService ..> GraphEdge
   AudioPipelineService ..> AudioGraphService
   AudioPipelineService ..> AuditionShadowPool
-  AuditionShadowPool ..> ParametricCrossfader
+  AudioPipelineService *-- ParametricCrossfader
   AudioPipelineService ..> AuditionSelection
   DualTrackRecorderService ..> WavTrackWriter
   RecordingController ..> DualTrackRecorderService
@@ -142,11 +142,11 @@ Streams synchronized mono 16-bit PCM WAV pairs strictly on background writer thr
 - `m_close_pair() -> ServiceResult[int]` — Finalize WAV headers and close both file handles.
 
 ### `RecordingController` (api)
-Exposes dual-track A/B recording controls with automatic live-monitor mute interlock.
+Exposes dual-track A/B recording controls; the live monitor is not muted.
 
 - `m_register_routes(router: ApiRouter) -> bool` — Register recording lifecycle and catalog endpoints.
-- `m_start_recording(_params: dict[str, str], payload: dict[str, object]) -> ServiceResult[dict[str, object]]` — Suppress live page monitoring, ensure mic engine runs, and capture Raw+Selected.
-- `m_stop_recording(_params: dict[str, str], _payload: dict[str, object]) -> ServiceResult[dict[str, object]]` — Stop dual-track capture, finalize WAV files, and release recording mute.
+- `m_start_recording(_params: dict[str, str], payload: dict[str, object]) -> ServiceResult[dict[str, object]]` — Ensure the mic engine runs and capture Raw+Selected; the live monitor keeps playing.
+- `m_stop_recording(_params: dict[str, str], _payload: dict[str, object]) -> ServiceResult[dict[str, object]]` — Stop dual-track capture and finalize the WAV files.
 - `m_list_recordings(_params: dict[str, str], _payload: dict[str, object]) -> ServiceResult[dict[str, object]]` — Return newest-first list of saved dual-track recording manifests.
 - `m_delete_recording(params: dict[str, str], _payload: dict[str, object]) -> ServiceResult[dict[str, object]]` — Delete WAV files and manifest for rec_id.
 - `m_resolve_audio_file(rec_id: str, track_name: str) -> ServiceResult[Path]` — Resolve validated WAV file path for GET /api/recordings/<rec_id>/audio/<track>.
@@ -172,30 +172,30 @@ sequenceDiagram
   participant ParametricCrossfader
   GraphController->>AudioPipelineService: set audition selection
   AudioPipelineService->>AuditionShadowPool: select slot
-  AuditionShadowPool->>ParametricCrossfader: mix(old, new, 5 ms)
+  AudioPipelineService->>ParametricCrossfader: m_blend_into(old, new), 5 ms
 ```
 
 ## 5. Implementation Steps (bottom-up, as built)
 | Step | Title | Layer | Gate |
 |---|---|---|---|
-| S1 | Graph topology: edges, compiled execution plan, Kahn order with cycle guard | dsp_graph | `pytest tests/test_dsp/test_graph.py -q` |
-| S2 | Audition: shadow pool, selection, 5 ms crossfade mixer | dsp_graph | `pytest tests/test_dsp/test_audition_shadow_pool.py tests/test_dsp/test_crossfade_mixer.py -q` |
+| S1 | Graph topology: edges, compiled execution plan, Kahn order with cycle guard | dsp_graph | `pytest tests/test_dsp_graph/test_graph.py -q` |
+| S2 | Audition: shadow pool, selection, 5 ms crossfade (`ParametricCrossfader`) | dsp_graph | `pytest tests/test_dsp_graph/test_audition_shadow_pool.py tests/test_dsp_math/test_crossfade_mixer.py -q` |
 | S3 | Dual-track recorder and WAV writer | audio | `pytest tests/test_audio/test_recorder.py -q` |
 | S4 | Graph and recording API | api | `pytest tests/test_api/test_live_graph_commands_api.py tests/test_api/test_phase3_audition_and_ui_api.py -q` |
 
 ## 6. Tests (existing)
 | Id | File | Verifies |
 |---|---|---|
-| T-M08-01 | `tests/test_dsp/test_graph.py` | Graph ordering and cycle guard |
-| T-M08-02 | `tests/test_dsp/test_audition_shadow_pool.py` | Shadow pool |
-| T-M08-03 | `tests/test_dsp/test_crossfade_mixer.py` | Crossfade mixer |
+| T-M08-01 | `tests/test_dsp_graph/test_graph.py` | Graph ordering and cycle guard |
+| T-M08-02 | `tests/test_dsp_graph/test_audition_shadow_pool.py` | Shadow pool |
+| T-M08-03 | `tests/test_dsp_math/test_crossfade_mixer.py` | Crossfade (`ParametricCrossfader`) |
 | T-M08-04 | `tests/test_audio/test_recorder.py` | Dual-track recorder |
 | T-M08-05 | `tests/test_api/test_live_graph_commands_api.py` | Live graph commands |
 | T-M08-06 | `tests/test_api/test_phase3_audition_and_ui_api.py` | Audition API |
 
 ## 7. Decisions & Deviations from the Legacy Deck
 - **D1**: Execution order is a deterministic Kahn topological sort; cycles are rejected before apply.
-- **D2**: Audition crossfade is 5 ms (min 16 samples). Equal-gain vs equal-power is not source-cited (see research doc).
+- **D2**: Audition crossfade is 5 ms (at least 1 sample). Equal-gain vs equal-power is not source-cited (see research doc).
 - **D3**: Since Task 21-002A (D6) the browser monitor keeps playing during recording; older docs saying 'MUTED (REC)' are obsolete.
 - **D4**: Open: whether the review page level-matches Raw vs Filtered (BS.1116/1534 practice) is undecided; manual TC8-TC10 are verified per MTP.
 

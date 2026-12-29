@@ -36,8 +36,8 @@ The Rust rewrite does not exist yet. This is the plan for it; the terms that app
 
 ## Training data and voice samples
 
-- The recordings used to train the project's own models are not provided, for any purpose. They are not part of this
-  repository or of the source code offered under the AGPL.
+- No training data is stored outside of users' and maintainers' computers. It is not part of this repository or of
+  the source code offered under the AGPL.
 - Nobody is expected to provide training data. **Please do not send voice recordings.** Submissions may open later,
   once safe storage of the samples and quality checks are worked out.
 
@@ -54,5 +54,5 @@ Versions published before 2026-12-24 declared "Apache-2.0 OR MIT". Those copies 
 
 ## Third-party parts
 
-Bundled models, libraries and optional downloads keep their own licences:
+Downloaded models, libraries and optional downloads keep their own licences:
 [THIRD_PARTY_NOTICES.md](./THIRD_PARTY_NOTICES.md).

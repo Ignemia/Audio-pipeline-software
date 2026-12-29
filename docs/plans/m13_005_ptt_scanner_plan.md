@@ -1,6 +1,6 @@
 # M13 Plan v1.1: Push-to-Talk Scanner: Local Labeled Recordings
 
-> **Status: deferred (user, 2026-12-19).** Built in the last prototype stage together with user customisation and CNN training. Section 9 D9-D12 record the user's new requirements (standalone app, 4 h limit, hourly notice, %LOCALAPPDATA% storage); they replace the in-app parts of v1.0.
+> **Status: deferred (user, 2026-12-19).** Built in the last prototype stage together with user customisation. Section 9 D9-D12 record the user's new requirements (standalone app, 4 h limit, hourly notice, %LOCALAPPDATA% storage); they replace the in-app parts of v1.0.
 > **Interactive view**: docs deck `docs/plans/index.html#/milestone?m=m13&tab=plan` (data: `docs/deck_data/plans/m13_t13005.json`).
 > **Research**: [GetAsyncKeyState](https://learn.microsoft.com/windows/win32/api/winuser/nf-winuser-getasynckeystate) (one key, works without focus, blocked by UIPI), [Chronset](https://link.springer.com/10.3758/s13428-016-0830-1) (speech onsets still need human checks). No published dataset with push-to-talk press labels was found, so press-to-speech delays must be measured on our own clips.
 
@@ -10,7 +10,7 @@ User request (2026-12-17): a push-to-talk scanner. People select their push-to-t
 Why the existing parts are not enough: the A/B recorder starts by hand and has no lead-in, and the debug capture needs `--telemetry` and has no labels.
 
 ## 1. Execution & Threading Model
-- Audio thread: `AudioTapFanout` forwards the raw block to `RawPreRollTap`, which copies it into a preallocated ring. No allocation, no lock, no file access.
+- Audio thread: `AudioTapFanOut` forwards the raw block to `RawPreRollTap`, which copies it into a preallocated ring. No allocation, no lock, no file access.
 - Scanner thread (daemon, only while the scanner is on): polls the key every 5 ms, moves audio from the ring into the open clip, and saves finished clips.
 - HTTP threads: read state, change the key, edit labels, delete, build a submission.
 - A press time is mapped to a sample through the timestamp of each audio block. Expected accuracy is one audio block plus 5 ms.
@@ -19,7 +19,7 @@ Why the existing parts are not enough: the A/B recorder starts by hand and has n
 | Class | Kind | Change | Layer | File |
 |---|---|---|---|---|
 | `IAudioTapSink` | interface | **existing** | dsp_core | `src/dsp_core/i_audio_tap_sink/i_audio_tap_sink.py` |
-| `AudioTapFanout` | class | **new** | dsp_graph | `src/dsp_graph/audio_tap_fanout/audio_tap_fanout.py` |
+| `AudioTapFanOut` | class | **existing** | dsp_graph | `src/dsp_graph/audio_tap_fan_out/audio_tap_fan_out.py` |
 | `PttScannerConstants` | class | **new** | labeling | `src/labeling/ptt_scanner_constants/ptt_scanner_constants.py` |
 | `PttKeyCatalog` | class | **new** | labeling | `src/labeling/ptt_key_catalog/ptt_key_catalog.py` |
 | `PttKey` | class | **new** | labeling | `src/labeling/ptt_key/ptt_key.py` |
@@ -36,13 +36,12 @@ Why the existing parts are not enough: the A/B recorder starts by hand and has n
 | `PttScannerController` | class | **new** | api | `src/api/ptt_scanner_controller/ptt_scanner_controller.py` |
 | `PttScannerPage` | class | **new** | webapp | `frontend/webapp/src/components/PttScannerPage.vue` |
 | `PttScannerApi` | class | **new** | webapp | `frontend/webapp/src/workstation/pttScannerApi.ts` |
-| `DatasetManifest` | class | **edit** | vad_training | `tools/vad_training/dataset_manifest/dataset_manifest.py` |
 
 ## 3. Class Diagram
 ```mermaid
 classDiagram
   class IAudioTapSink
-  class AudioTapFanout
+  class AudioTapFanOut
   class PttScannerConstants
   class PttKeyCatalog
   class PttKey
@@ -59,9 +58,8 @@ classDiagram
   class PttScannerController
   class PttScannerPage
   class PttScannerApi
-  class DatasetManifest
-  AudioTapFanout <|.. IAudioTapSink
-  AudioTapFanout ..> RawPreRollTap
+  AudioTapFanOut <|.. IAudioTapSink
+  AudioTapFanOut ..> RawPreRollTap
   RawPreRollTap <|.. IAudioTapSink
   WindowsKeyStateProvider <|.. IKeyStateProvider
   PttKeyWatcher ..> IKeyStateProvider
@@ -82,7 +80,6 @@ classDiagram
   SetupAdvisor ..> LabeledClipManifest
   PttScannerPage ..> PttScannerApi
   PttScannerApi ..> PttScannerController
-  DatasetManifest ..> LabeledClipManifest
 ```
 
 ## 4. Signatures
@@ -91,12 +88,13 @@ classDiagram
 Audio-thread sink; the raw microphone block is already offered to it before any filter.
 
 
-### `AudioTapFanout` (new, dsp_graph)
-Composite tap: the pipeline has one sink slot, which the debug capture uses today. Fixed slots, no allocation, no lock.
+### `AudioTapFanOut` (existing, dsp_graph)
+Built since M15: offers every block to the armed listeners. The scanner adds its tap as one more (`AudioPipelineService.m_add_tap_sink`), so the debug capture keeps working.
 
-- `m_set_sink(slot: int, sink: IAudioTapSink | None) -> bool`: Install or remove one sink.
-- `m_is_armed() -> bool`: True when any sink is armed.
-- `m_offer(tap_id: str, block: np.ndarray) -> bool`: Forward to the armed sinks.
+- `m_add_sink(sink: IAudioTapSink) -> bool`: Add a listener; False when it is already there.
+- `m_remove_sink(sink: IAudioTapSink) -> bool`: Remove a listener; False when it is not there.
+- `m_is_armed() -> bool`: True when at least one listener is armed.
+- `m_offer(tap_id: str, block: np.ndarray) -> bool`: Pass the block on.
 
 ### `PttScannerConstants` (new, labeling)
 PRE_ROLL_S 10, POST_ROLL_S 10, POLL_MS 5, MAX_PRESS_S 300, MAX_STORE_BYTES 2 GB, routes and texts.
@@ -192,11 +190,6 @@ Key picker, on/off switch with a visible recording sign, clip list with timeline
 Reactive state and calls of the scanner page.
 
 
-### `DatasetManifest` (edit, vad_training)
-Imports submitted clips with their licence, style and labels.
-
-- `m_add_labeled_clips(folder: Path) -> ServiceResult[int]`: Read WAV + JSON pairs.
-
 ## 5. Constants & Parameters
 | Constant | Value | Rationale |
 |---|---|---|
@@ -237,11 +230,11 @@ sequenceDiagram
 | Step | Title | Layer | Files | Gate |
 |---|---|---|---|---|
 | S1 | Key catalog, key state provider and watcher | labeling | `src/labeling/ptt_key_catalog/ptt_key_catalog.py`, `src/labeling/windows_key_state_provider/windows_key_state_provider.py`, `src/labeling/ptt_key_watcher/ptt_key_watcher.py` | `pytest tests/test_labeling -q` |
-| S2 | Tap fan-out and 10 s raw pre-roll | dsp_graph/labeling | `src/dsp_graph/audio_tap_fanout/audio_tap_fanout.py`, `src/labeling/raw_pre_roll_tap/raw_pre_roll_tap.py` | `pytest tests/test_labeling tests/test_dsp_graph tests/test_diagnostics -q` |
+| S2 | 10 s raw pre-roll on the built tap fan-out | dsp_graph/labeling | `src/labeling/raw_pre_roll_tap/raw_pre_roll_tap.py` | `pytest tests/test_labeling tests/test_dsp_graph tests/test_diagnostics -q` |
 | S3 | Clip recorder, manifest, local store | labeling | `src/labeling/ptt_clip_recorder/ptt_clip_recorder.py`, `src/labeling/labeled_clip_manifest/labeled_clip_manifest.py`, `src/labeling/labeled_clip_store/labeled_clip_store.py` | `pytest tests/test_labeling -q` |
 | S4 | Service, REST routes, wiring | labeling/api | `src/labeling/ptt_scanner_service/ptt_scanner_service.py`, `src/api/ptt_scanner_controller/ptt_scanner_controller.py` | `pytest tests/test_api/test_ptt_scanner_api.py tests/integration/test_ptt_scanner_integration.py -q` |
 | S5 | Scanner page in the webapp | webapp | `frontend/webapp/src/components/PttScannerPage.vue`, `frontend/webapp/src/workstation/pttScannerApi.ts` | `npm run check:standards; npm run typecheck; npm run build (in frontend/)` |
-| S6 | Submit (destination by O1) and training import | labeling/tools | `src/labeling/submission_packager/submission_packager.py`, `tools/vad_training/dataset_manifest/dataset_manifest.py` | `pytest tests/test_labeling/test_submission_packager.py tests/test_tools -q` |
+| S6 | Submit (destination by O1) | labeling | `src/labeling/submission_packager/submission_packager.py` | `pytest tests/test_labeling/test_submission_packager.py -q` |
 | S7 | Stage B: setup assistant with setting proposals (O3) | labeling/webapp | `src/labeling/setup_advisor/setup_advisor.py` | `pytest tests/test_labeling/test_setup_advisor.py -q` |
 
 ## 8. TDD Test Contract (none written yet; tests come before the code)
@@ -260,7 +253,7 @@ sequenceDiagram
 | T-13005-11 | `tests/test_api/test_ptt_scanner_api.py` | `test_off_by_default_guarded_and_validated` | Scanner is off at start, foreign Host/Origin gets 403, bad keys get 400. |  | pending |
 | T-13005-12 | `tests/integration/test_ptt_scanner_integration.py` | `test_press_during_live_engine_saves_one_labeled_clip` | Mock microphone plus scripted key: WAV and labels land in the folder, the debug capture still works. |  | pending |
 | T-13005-13 | `tests/test_labeling/test_setup_advisor.py` | `test_proposals_follow_measured_levels` | Stage B: known noise and speech levels give the expected proposal; too few clips give no proposal. |  | pending |
-| T-13005-14 | `MANUAL_TESTING_PLAN.md` | `TC27 push-to-talk scanner with a real key and a game in focus` | Manual: key works while another app has focus, clip timing by ear, delete, submit. |  | pending |
+| T-13005-14 | `MANUAL_TESTING_PLAN.md` | `Push-to-talk scanner with a real key and a game in focus` (test case: next free number) | Manual: key works while another app has focus, clip timing by ear, delete, submit. |  | pending |
 
 ## 9. Decisions & Open Questions
 - **D1**: Nothing leaves the machine without a click on the button labeled exactly: "submit labeled audio recording for better speech detection, categorization and preset optimization" (user, 20261217-005). No background upload, no reminder, no telemetry about clips.
@@ -274,18 +267,18 @@ sequenceDiagram
 - **O1**: OPEN (user): where does a submission go? Proposed: the button builds a zip and saves it for the user to send, because no server exists. Alternative: upload over HTTPS to a server you host; then you must provide the address, storage and a way to delete a submission.
 - **O2**: OPEN (user): does '10 seconds after' count from the release or from the press? Proposed: from the release, so long presses are complete.
 - **O3**: OPEN (user): build the setup assistant (S7) in the same go or after the recorder has proved itself on real clips? Proposed: after, because its rules need real clips to be tuned.
-- **O4**: OPEN (user): licence of submitted clips. Release weights may only use CC0 or CC BY data (13-002 D4). Proposed: CC0, stated in the consent text, because CC BY would need a name for every speaker.
+- **O4**: OPEN (user): licence of submitted clips. Proposed: CC0, stated in the consent text, because CC BY would need a name for every speaker.
 - **D9**: User 2026-12-19: the scanner is a standalone application that the main app starts; the in-app page and REST routes of v1.0 are replaced by the launch button and the scanner's own window.
 - **D10**: User 2026-12-19: one scanner session runs for at most 4 hours, then stops by itself. Every hour it notifies the user that it is still running; the user can hide that notice permanently.
 - **D11**: User 2026-12-19: storage is shared at %LOCALAPPDATA%/<appname>/labeled-recordings/<timestamp-directory>/ with recording.mp4 and a .jsonl label file (replaces labeled_recordings/ in the repo, D7).
-- **D12**: User 2026-12-19: not implemented now; it is built in the last prototype stage together with user customisation and CNN training.
+- **D12**: User 2026-12-19: not implemented now; it is built in the last prototype stage together with user customisation.
 - **O5**: OPEN (ask when the task starts): MP4 usually holds lossy AAC; training and label timing prefer lossless audio (FLAC or WAV). Keep MP4 with a lossless codec, or switch the file type?
 
 ## 10. Risks
 - Recording people who did not agree: the page explains the 10 s lead-in before the first use, shows a permanent sign while listening, and offers delete and playback before any submission.
-- Anti-cheat software may dislike programs that read keys. Polling one key is the least intrusive way, but it must be tried with real games (TC27).
+- Anti-cheat software may dislike programs that read keys. Polling one key is the least intrusive way, but it must be tried with real games (the manual test case above).
 - Press labels are weak speech labels (D5). Wrong use in training would teach the network to ignore real speech.
 - The debug capture and the scanner share the tap; T-13005-12 covers both running together.
 
 ## 11. Sync After Implementation
-Regenerate the deck, update `DSP_SPECIFICATION.md`, `GUI_SPECIFICATION.md`, `ARCHITECTURE.md`, `MANUAL_TESTING_PLAN.md` (TC27), `POC_DEVELOPMENT_PLAN.md` and `CHANGELOG.md`.
+Regenerate the deck, update `DSP_SPECIFICATION.md`, `GUI_SPECIFICATION.md`, `ARCHITECTURE.md`, `MANUAL_TESTING_PLAN.md` (test case with the next free number), `POC_DEVELOPMENT_PLAN.md` and `CHANGELOG.md`.
