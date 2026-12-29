@@ -1,7 +1,6 @@
 """Bounds, defaults, model pins and messages for SpeechGateNode."""
 
 from src.dsp_core import DspBaseConstants
-from src.dsp_math import DspUnitConverter
 
 
 class SpeechGateConstants:
@@ -93,7 +92,7 @@ class SpeechGateConstants:
     LEVEL_ATTACK_MS: float = 5.0
     LEVEL_RELEASE_MS: float = 120.0
     LEVEL_FLOOR_POWER: float = 1e-12
-    LEVEL_FLOOR_DB: float = DspUnitConverter.s_PowerRatioToDb(LEVEL_FLOOR_POWER)  # -120 dBFS
+    LEVEL_FLOOR_DB: float = DspBaseConstants.SILENCE_DBFS  # the level of LEVEL_FLOOR_POWER
     DEFAULT_SINGING_OPENS_GATE: bool = False
     DEFAULT_PTT_RELEASE_ALIGN: bool = True
     DEFAULT_MODEL_PATH: str = ""
