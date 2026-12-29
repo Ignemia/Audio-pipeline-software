@@ -1,4 +1,5 @@
 // Server-side output routing (Task 21-002A): virtual-input destination, user flags, server monitor.
+import { API_PATHS } from '../constants/apiPaths';
 import { TOAST_BRIEF_MS, TOAST_LONG_MS } from '../constants/toastConstants';
 import { reactive } from 'vue';
 import type { MonitorTarget, OutputRoutingPayload, ServerAudioDevice, SinkStatus } from '../types/outputRouting';
@@ -7,7 +8,6 @@ import { record, recordOrNull, text } from './apiValues';
 import { apiCall, dataOf, isSuccess, messageOf } from './wsHttp';
 import { bridge } from './wsState';
 
-const ROUTE = '/api/output-routing';
 
 export const outputRouting = reactive({
   masterDevice: '', // '' = None (default, D5)
@@ -57,7 +57,7 @@ function applyRouting(data: Record<string, unknown>): boolean {
 export async function loadOutputRouting(): Promise<boolean> {
   const sentAt = routingChanges;
   try {
-    const res = await apiCall('GET', ROUTE);
+    const res = await apiCall('GET', API_PATHS.outputRouting);
     const data = dataOf(res);
     if (!isSuccess(res) || !data) return false;
     return sentAt === routingChanges ? applyRouting(data) : true;
@@ -69,7 +69,7 @@ export async function loadOutputRouting(): Promise<boolean> {
 /** Read the devices of the app's computer. */
 export async function loadServerDevices(): Promise<boolean> {
   try {
-    const res = await apiCall('GET', '/api/devices');
+    const res = await apiCall('GET', API_PATHS.devices);
     const data = dataOf(res);
     if (!isSuccess(res) || !data) return false;
     applyDevices(data);
@@ -83,7 +83,7 @@ export async function loadServerDevices(): Promise<boolean> {
 export async function putOutputRouting(patch: OutputRoutingPayload): Promise<boolean> {
   routingChanges += 1;
   try {
-    const res = await apiCall('PUT', ROUTE, patch);
+    const res = await apiCall('PUT', API_PATHS.outputRouting, patch);
     const data = dataOf(res);
     if (!res.ok || !isSuccess(res) || !data) {
       showToast(`Output routing error: ${messageOf(res, 'Unable to update output routing')}`, 'error', TOAST_LONG_MS);
@@ -158,7 +158,7 @@ export async function refreshOutputRouting(): Promise<boolean> {
  */
 export async function refreshDevices(): Promise<boolean> {
   try {
-    const res = await apiCall('POST', '/api/devices/refresh', {});
+    const res = await apiCall('POST', API_PATHS.devicesRefresh, {});
     const data = dataOf(res);
     if (!res.ok || !isSuccess(res) || !data) {
       showToast(`Device refresh failed: ${messageOf(res, 'Unable to refresh the device list')}`, 'error', TOAST_LONG_MS);

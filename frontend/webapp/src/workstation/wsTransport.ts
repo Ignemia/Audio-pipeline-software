@@ -1,4 +1,5 @@
 // Transport: live browser monitor, dual-track A/B recording, echo test sound.
+import { API_PATHS } from '../constants/apiPaths';
 import { computed } from 'vue';
 import { AecEchoTestBurstPlayer } from '../audio/AecEchoTestBurstPlayer';
 import { BrowserAudioMonitorPlayer } from '../audio/BrowserAudioMonitorPlayer';
@@ -37,7 +38,7 @@ const monitorHost: PausableMonitor = {
   /** Let the monitor play again if it still should. */
   resumeMonitorIfAllowed: async () => {
     if (bridge.monitorEnabled && !isServerMonitor() && !player.isPlaying()) {
-      await player.start('/api/audio/monitor/stream', (reason) => handleMonitorStreamEnded(reason));
+      await player.start(API_PATHS.monitorStream, (reason) => handleMonitorStreamEnded(reason));
       syncPlayerFlag();
     }
   },
@@ -88,7 +89,7 @@ export async function toggleMonitor(): Promise<boolean> {
       player.setEngineBufferSize(parseInt(globalState.buffer, 10));
       await player.prepareAudioContext();
     }
-    const res = await apiCall('POST', '/api/monitor', { enabled: nextEnabled });
+    const res = await apiCall('POST', API_PATHS.monitor, { enabled: nextEnabled });
     if (!res.ok || !isSuccess(res)) {
       if (nextEnabled) await player.stop();
       bridge.monitorEnabled = false;
@@ -101,7 +102,7 @@ export async function toggleMonitor(): Promise<boolean> {
       showToast(nextEnabled ? `🎧 Server monitoring active → ${monitorTargetLabel()}` : 'Monitoring paused', nextEnabled ? 'success' : 'plain');
     } else if (nextEnabled) {
       const data = dataOf(res);
-      const streamUrl = (data && typeof data.stream_url === 'string' && data.stream_url) || '/api/audio/monitor/stream';
+      const streamUrl = (data && typeof data.stream_url === 'string' && data.stream_url) || API_PATHS.monitorStream;
       await player.start(streamUrl, (reason) => handleMonitorStreamEnded(reason));
       const target = player.getOutputDevice() ? globalState.phones : 'active browser output';
       showToast(`🎧 Live browser monitoring active (${APP_SAMPLE_RATE_LABEL} mono → ${target})`, 'success');
@@ -147,7 +148,7 @@ export async function toggleRecord(): Promise<boolean> {
   }
   if (!bridge.isRecording) {
     try {
-      const res = await apiCall('POST', '/api/recordings/start', {});
+      const res = await apiCall('POST', `${API_PATHS.recordings}/start`, {});
       if (!res.ok || !isSuccess(res)) {
         showToast(`Recording error: ${messageOf(res, 'Unable to start recording')}`, 'error');
         return false;
@@ -166,7 +167,7 @@ export async function toggleRecord(): Promise<boolean> {
     }
   }
   try {
-    const res = await apiCall('POST', '/api/recordings/stop', {});
+    const res = await apiCall('POST', `${API_PATHS.recordings}/stop`, {});
     bridge.isRecording = false;
     stopRecTimer();
     await refreshRecordingCount();

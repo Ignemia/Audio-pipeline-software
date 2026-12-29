@@ -1,9 +1,9 @@
 // AI Denoise: what the app says about its devices, models and state.
+import { API_PATHS } from '../constants/apiPaths';
 import { list, num, record, text } from './apiValues';
 import { downloadStateOf, fetchModelFiles, type DownloadState } from './modelsApi';
 import { apiCall, dataOf, isSuccess } from './wsHttp';
 
-export const DENOISE_STATUS_URL = '/api/denoise/status';
 
 // The types below mirror the Python enums InferenceDevice, InferenceDeviceKey, DenoiseEngineId,
 // DenoiseHealth, DenoiseFailPolicy and DenoiseGpuPriority.
@@ -126,7 +126,7 @@ async function withDownloadState(status: DenoiseStatus): Promise<DenoiseStatus> 
 
 /** Ask for the status; null when the app refuses. Throws when it does not answer. */
 export async function requestDenoiseStatus(): Promise<DenoiseStatus | null> {
-  const res = await apiCall('GET', DENOISE_STATUS_URL);
+  const res = await apiCall('GET', API_PATHS.denoiseStatus);
   const data = isSuccess(res) ? dataOf(res) : null;
   return data ? withDownloadState(parseStatus(data)) : null;
 }

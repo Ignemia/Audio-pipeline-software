@@ -1,5 +1,6 @@
 // Persistence calls: global, layout and full snapshot sync, graph edges, node settings,
 // debounced live preview, loopback switching and gate room calibration.
+import { API_PATHS } from '../constants/apiPaths';
 import { ref } from 'vue';
 import { GateUiConstants } from '../constants/dspUiConstants';
 import { CUSTOM_PRESET_ID } from '../constants/overarchingPresets';
@@ -73,7 +74,7 @@ export async function refreshEqResponse(): Promise<void> {
   if (!bridge.online) return;
   let data: Record<string, unknown> | null = null;
   try {
-    const res = await apiCall('GET', '/api/nodes/eq');
+    const res = await apiCall('GET', `${API_PATHS.nodes}/eq`);
     if (res.ok) data = dataOf(res);
   } catch {
     data = null; // the plot then shows the points and says that the curve is missing
@@ -100,7 +101,7 @@ export async function syncGlobalSettings(payload: GlobalSyncPayload): Promise<bo
   try {
     const { input_device_index: deviceIndex, ...body }: GlobalSyncPayload = payload;
     if (typeof deviceIndex === 'number' && !Number.isNaN(deviceIndex)) Object.assign(body, { input_device_index: deviceIndex });
-    const res = await apiCall('PUT', '/api/global', body);
+    const res = await apiCall('PUT', API_PATHS.global, body);
     if (!res.ok || !isSuccess(res)) {
       showToast(`Audio config error: ${messageOf(res, 'undefined')}`, 'error');
       return false;
@@ -142,7 +143,7 @@ export function layoutPositionsPayload(): Record<string, { x: number; y: number 
 export async function syncLayout(payload: Record<string, unknown>): Promise<boolean> {
   if (!bridge.online || bridge.isHydrating) return false;
   try {
-    const res = await apiCall('PUT', '/api/layout', payload);
+    const res = await apiCall('PUT', API_PATHS.layout, payload);
     return res.ok;
   } catch {
     return false;
@@ -200,7 +201,7 @@ export async function syncFullSettingsSnapshot(): Promise<boolean> {
       layout: { node_positions: layoutPositionsPayload() },
       ui: { window_width: windowSize.width, window_height: windowSize.height },
     };
-    const res = await apiCall('PUT', '/api/settings', { settings: docPayload });
+    const res = await apiCall('PUT', API_PATHS.settings, { settings: docPayload });
     if (!res.ok || !isSuccess(res)) {
       showToast(`Settings sync error: ${messageOf(res, 'Invalid settings')}`, 'error');
       return false;
@@ -219,7 +220,7 @@ export async function resetAllSettings(): Promise<boolean> {
     return false;
   }
   try {
-    const res = await apiCall('POST', '/api/settings/reset', {});
+    const res = await apiCall('POST', API_PATHS.settingsReset, {});
     const data = dataOf(res);
     if (!res.ok || !isSuccess(res) || !data) {
       showToast(`Reset error: ${messageOf(res, 'Unable to reset')}`, 'error');
@@ -252,7 +253,7 @@ export async function syncGraphEdges(
   /** Send the wiring once. */
   const send = async (): Promise<boolean> => {
     try {
-      const res = await apiCall('POST', '/api/graph/edges', {
+      const res = await apiCall('POST', API_PATHS.graphEdges, {
         edges: edgesPayload(graphEdges.value),
         active_nodes: Array.from(activeNodes),
       });
@@ -276,7 +277,7 @@ export async function syncGraphEdges(
 /** Send the values of one node. */
 async function putNodeParams(nodeId: NodeId, body: Record<string, unknown>): Promise<boolean> {
   try {
-    const res = await apiCall('PUT', `/api/nodes/${encodeURIComponent(nodeId)}`, body);
+    const res = await apiCall('PUT', `${API_PATHS.nodes}/${encodeURIComponent(nodeId)}`, body);
     if (!res.ok) {
       showToast(`Node error: ${messageOf(res, 'Invalid parameter')}`, 'error');
       return false;
@@ -370,7 +371,7 @@ export function scheduleNodePreview(nodeId: NodeId | null, stateObj: NodeBaseSta
 export async function syncLoopbackDevice(deviceId: string, enabled = true): Promise<boolean> {
   if (!bridge.online) return false;
   try {
-    const res = await apiCall('POST', '/api/audio/loopback', { device_id: deviceId || DEFAULT_SPEAKER_ID, enabled: Boolean(enabled) });
+    const res = await apiCall('POST', API_PATHS.audioLoopback, { device_id: deviceId || DEFAULT_SPEAKER_ID, enabled: Boolean(enabled) });
     if (!res.ok) {
       showToast(`Loopback error: ${messageOf(res, 'Unable to switch playback reference')}`, 'error');
       return false;
@@ -389,14 +390,14 @@ export async function calibrateGateRoomFloor(): Promise<boolean> {
   }
   bridge.calibrating = true;
   try {
-    const res = await apiCall('POST', '/api/nodes/gate/calibrate', {});
+    const res = await apiCall('POST', `${API_PATHS.nodes}/gate/calibrate`, {});
     if (!res.ok) {
       showToast('Failed to start room calibration.', 'error');
       return false;
     }
     const waitMs = num(dataOf(res)?.duration_ms, 0) + GateUiConstants.CALIBRATION_MARGIN_MS;
     await new Promise((resolve) => window.setTimeout(resolve, waitMs));
-    const getRes = await apiCall('GET', '/api/nodes/gate');
+    const getRes = await apiCall('GET', `${API_PATHS.nodes}/gate`);
     const data = dataOf(getRes);
     const params = record(data?.params);
     const thresh = numOrNull(params.thresh);

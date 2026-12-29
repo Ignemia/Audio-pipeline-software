@@ -1,5 +1,6 @@
 // Synchronized dual-track Web Audio playback of two takes with click-free A/B gain
 // switching. The reactive `review` state drives the Vue templates.
+import { API_PATHS } from '../constants/apiPaths.ts';
 import { reactive } from 'vue';
 import { clampNumber } from '../../../shared/src/types/common.ts';
 import type { RecordingTake, ReviewTrack } from '../types/review';
@@ -64,7 +65,7 @@ export function setVolume(value: string): void {
 export async function refreshTakes(preferredId: string | null = null): Promise<boolean> {
   const visit = releaseCount;
   try {
-    const res = await fetch(ReviewConstants.API_RECORDINGS, { cache: 'no-store' });
+    const res = await fetch(API_PATHS.recordings, { cache: 'no-store' });
     const json = await res.json();
     const list: RecordingTake[] = json && json.data && Array.isArray(json.data.recordings) ? json.data.recordings : [];
     review.takes = list;
@@ -89,7 +90,7 @@ export async function refreshTakes(preferredId: string | null = null): Promise<b
 /** Delete a take and show the list without it. */
 export async function deleteTake(recId: string): Promise<boolean> {
   try {
-    const res = await fetch(`${ReviewConstants.API_RECORDINGS}/${encodeURIComponent(recId)}`, { method: 'DELETE' });
+    const res = await fetch(`${API_PATHS.recordings}/${encodeURIComponent(recId)}`, { method: 'DELETE' });
     if (res.ok) {
       if (review.selectedTake && review.selectedTake.recording_id === recId) {
         stopPlayback(true);

@@ -1,5 +1,6 @@
 // The preset library of the backend: reading its replies and the four requests.
-import { EQ_PRESETS_PATH, PITCH_ORDER, PRESET_TEXT, type VoicePitch } from '../constants/eqPresetConstants.ts';
+import { API_PATHS } from '../constants/apiPaths.ts';
+import { PITCH_ORDER, PRESET_TEXT, type VoicePitch } from '../constants/eqPresetConstants.ts';
 import { isEqCurveType } from '../constants/eqCurveTypes.ts';
 import { MAX_BANDS, MIN_BANDS } from '../constants/eqLimits.ts';
 import { list, record, text } from './apiValues.ts';
@@ -83,14 +84,14 @@ async function requestLibrary(method: string, path: string, body?: unknown): Pro
 }
 
 /** The address of one preset. */
-const presetPath = (id: string): string => `${EQ_PRESETS_PATH}/${encodeURIComponent(id)}`;
+const presetPath = (id: string): string => `${API_PATHS.eqPresets}/${encodeURIComponent(id)}`;
 
 /** Read the library. */
-export const fetchLibrary = (): Promise<LibraryReply> => requestLibrary('GET', EQ_PRESETS_PATH);
+export const fetchLibrary = (): Promise<LibraryReply> => requestLibrary('GET', API_PATHS.eqPresets);
 
 /** Save a curve as a new own preset. */
 export const createPreset = (title: string, curve: EqPresetCurve): Promise<LibraryReply> =>
-  requestLibrary('POST', EQ_PRESETS_PATH, { title, curve });
+  requestLibrary('POST', API_PATHS.eqPresets, { title, curve });
 
 /** Rename, hide or show a preset. */
 export const updatePreset = (id: string, change: { title?: string; hidden?: boolean }): Promise<LibraryReply> =>

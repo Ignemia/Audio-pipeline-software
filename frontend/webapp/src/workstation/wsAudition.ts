@@ -1,4 +1,5 @@
 // Audition and general monitor logic: master chain, solo, multi, echo canceller guard.
+import { API_PATHS } from '../constants/apiPaths';
 import { computed } from 'vue';
 import { MASTER_AUDITION, MASTER_AUDITION_LABEL } from '../constants/auditionConstants';
 import { NODE_CATALOG_META } from '../constants/pipelineDefaults';
@@ -168,7 +169,7 @@ export async function syncAudition(nodeIds: string[], explicitMode: AuditionMode
   try {
     const payload: Record<string, unknown> = { selected_node_ids: nodeIds };
     if (explicitMode) payload.mode = explicitMode;
-    const res = await apiCall('POST', '/api/audition', payload);
+    const res = await apiCall('POST', API_PATHS.audition, payload);
     if (!res.ok) return false;
     if (reqSeq !== bridge.auditionRequestSeq) return false;
     const data = dataOf(res);

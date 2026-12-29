@@ -1,4 +1,5 @@
 // Bridge core: boot, hydration, devices, toast, environment, telemetry and DSP health polling.
+import { API_PATHS } from '../constants/apiPaths';
 import { DSP_HEALTH_POLL_MS, TELEMETRY_POLL_MS } from '../constants/pollingConstants';
 import { DspHealthUiConstants, LevelMeterUiConstants } from '../constants/dspUiConstants';
 import { isOverarchingPresetId } from '../constants/overarchingPresets';
@@ -207,7 +208,7 @@ export function applyDspHealth(health: unknown, errors: unknown): boolean {
 /** Read everything the app holds now. */
 export async function loadInitialState(): Promise<boolean> {
   try {
-    const res = await apiCall('GET', '/api/state');
+    const res = await apiCall('GET', API_PATHS.state);
     const data = dataOf(res);
     if (!isSuccess(res) || !data) return false;
     serverInstance = numOrNull(data.instance) ?? serverInstance;
@@ -236,7 +237,7 @@ export async function loadInitialState(): Promise<boolean> {
 /** Read how many takes there are. */
 export async function refreshRecordingCount(): Promise<number> {
   try {
-    const res = await apiCall('GET', '/api/recordings');
+    const res = await apiCall('GET', API_PATHS.recordings);
     const data = dataOf(res);
     const count = data ? Number(data.count || 0) : 0;
     bridge.recCount = count;
@@ -307,7 +308,7 @@ function forgetVoiceDelay(): boolean {
 export async function pollServerState(): Promise<boolean> {
   if (!bridge.online) return false;
   try {
-    const res = await apiCall('GET', '/api/state');
+    const res = await apiCall('GET', API_PATHS.state);
     const data = dataOf(res);
     if (!res.ok || !isSuccess(res) || !data) return forgetVoiceDelay();
     await applyHealthPoll(data);
@@ -330,7 +331,7 @@ export function applyTelemetryPacket(packet: Record<string, unknown>): boolean {
 /** Ask once for the live values. */
 async function pollTelemetry(): Promise<boolean> {
   try {
-    const res = await apiCall('GET', '/api/telemetry/snapshot');
+    const res = await apiCall('GET', API_PATHS.telemetrySnapshot);
     const packet = dataOf(res);
     if (!res.ok || !isSuccess(res) || !packet) return false;
     return applyTelemetryPacket(packet);
@@ -381,7 +382,7 @@ function startTelemetryTransport(): boolean {
 export async function initBridge(): Promise<boolean> {
   bridge.isHydrating = true;
   try {
-    const res = await apiCall('GET', '/api/health');
+    const res = await apiCall('GET', API_PATHS.health);
     if (!res.ok || !isSuccess(res)) throw new Error('Backend unhealthy');
     bridge.online = true;
     if (!stopDeviceWatch) stopDeviceWatch = initMonitorOutputWatcher();

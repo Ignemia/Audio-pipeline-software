@@ -1,5 +1,6 @@
 // Compare gives its sound device back when it is left, and its keys switch, play and repeat.
 import assert from 'node:assert/strict';
+import { API_PATHS } from '../src/constants/apiPaths.ts';
 import { beforeEach, test } from 'node:test';
 import { ReviewConstants as RC } from '../src/review/ReviewConstants.ts';
 import {
@@ -144,7 +145,7 @@ test('deleting the last take clears buffers and prevents playing deleted audio',
 
   globalThis.fetch = async (url, init) => {
     if (init && init.method === 'DELETE') return { ok: true, status: 200 } as Response;
-    if (String(url) === RC.API_RECORDINGS) {
+    if (String(url) === API_PATHS.recordings) {
       return { ok: true, status: 200, json: async () => ({ data: { recordings: [] } }) } as Response;
     }
     return okResponse(5);

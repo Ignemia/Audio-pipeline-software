@@ -13,7 +13,7 @@ const { applyNodePopup, cancelNodePopup, onPopupBodyMutated, openNodePopup, setN
 );
 const { PREVIEW_DEBOUNCE_MS, resetAllSettings, syncNodeParams } = await import('../src/workstation/wsSync.ts');
 const { eqPresetState } = await import('../src/workstation/eqPresetStore.ts');
-const { EQ_PRESETS_PATH } = await import('../src/constants/eqPresetConstants.ts');
+const { API_PATHS } = await import('../src/constants/apiPaths.ts');
 const { importSettingsFile } = await import('../src/workstation/wsSettingsTransfer.ts');
 const { applyProfile } = await import('../src/workstation/profilesStore.ts');
 
@@ -186,7 +186,7 @@ test('refillNodePopup reloads the EQ library after a restart so curve edits stil
     presets: [{ id: 'flat', title: 'Flat', note: '', hidden: false, curves: { general: [0, 0, 0] } }],
     own: [],
   };
-  answers[`GET ${EQ_PRESETS_PATH}`] = { data: eqLibrary };
+  answers[`GET ${API_PATHS.eqPresets}`] = { data: eqLibrary };
   answers['GET /api/state'] = { data: { instance: 30 } };
   await loadInitialState();
   nodeStates.eq = {
@@ -228,7 +228,7 @@ test('refillNodePopup reloads the EQ library after a restart so curve edits stil
   await pollServerState();
   await settle();
   delete answers['GET /api/state'];
-  assert.equal(requests.some((request) => request.method === 'GET' && request.path === EQ_PRESETS_PATH), true);
+  assert.equal(requests.some((request) => request.method === 'GET' && request.path === API_PATHS.eqPresets), true);
   assert.ok(eqPresetState.library);
   assert.equal(popup.tempState?._activePreset, 'flat');
   (popup.tempState!.gains as number[])[0] = 6;

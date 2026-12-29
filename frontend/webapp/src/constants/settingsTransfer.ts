@@ -8,8 +8,6 @@ export type ImportAction = (typeof IMPORT_ACTIONS)[number];
 
 /** Addresses, limits and texts of settings export and import. */
 export class SettingsTransferConstants {
-  static EXPORT_ENDPOINT = '/api/settings/export';
-  static IMPORT_ENDPOINT = '/api/settings/import';
   static REFUSAL_NEWER_SCHEMA = 'newer_schema';
   static MAX_FILE_BYTES = 1048576;
   static MIME_JSON = 'application/json';

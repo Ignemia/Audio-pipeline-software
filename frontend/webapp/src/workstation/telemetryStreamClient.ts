@@ -1,8 +1,8 @@
 // Server-Sent-Events telemetry client (Task 4-002): one EventSource per page, closed while the tab is
 // hidden, with a hand-off to the 160 ms snapshot poll after repeated failures and a periodic retry.
+import { API_PATHS } from '../constants/apiPaths';
 import { BROWSER_EVENT_STREAM_DEPS, ReconnectingEventSource, type EventStreamDeps } from './reconnectingEventSource';
 
-export const TELEMETRY_STREAM_URL = '/api/telemetry/stream';
 export const STREAM_ERROR_LIMIT = 3;
 export const STREAM_RETRY_MS = 10000;
 export const STREAM_EVENT_NAME = 'telemetry';
@@ -36,7 +36,7 @@ export class TelemetryStreamClient {
   /** The stream and the timers come from outside, so that tests can replace them. */
   public constructor(deps: EventStreamDeps = BROWSER_EVENT_STREAM_DEPS) {
     this.connection = new ReconnectingEventSource(
-      { url: TELEMETRY_STREAM_URL, eventName: STREAM_EVENT_NAME, retryMs: STREAM_RETRY_MS },
+      { url: API_PATHS.telemetryStream, eventName: STREAM_EVENT_NAME, retryMs: STREAM_RETRY_MS },
       deps,
       {
         /** An open stream alone says nothing; packets do. */

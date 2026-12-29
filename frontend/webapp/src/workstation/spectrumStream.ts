@@ -1,9 +1,9 @@
 // Live spectrum stream (M-15): one EventSource outside the components, since the equalizer panel is
 // rebuilt on every preset change. No application state is read here; see spectrumFeed.ts.
+import { API_PATHS } from '../constants/apiPaths.ts';
 import { ReconnectingEventSource, type EventStreamDeps } from './reconnectingEventSource.ts';
 import { SPECTRUM_SILENCE_DB } from './spectrumLayer.ts';
 
-export const SPECTRUM_STREAM_URL = '/api/spectrum/stream';
 export const SPECTRUM_EVENT_NAME = 'spectrum';
 export const SPECTRUM_RETRY_MS = 5000;
 export const SPECTRUM_STALE_MS = 500;
@@ -85,7 +85,7 @@ export class SpectrumStream {
   public constructor(deps: EventStreamDeps) {
     this.deps = deps;
     this.connection = new ReconnectingEventSource(
-      { url: SPECTRUM_STREAM_URL, eventName: SPECTRUM_EVENT_NAME, retryMs: SPECTRUM_RETRY_MS },
+      { url: API_PATHS.spectrumStream, eventName: SPECTRUM_EVENT_NAME, retryMs: SPECTRUM_RETRY_MS },
       deps,
       {
         /** A working connection again. */

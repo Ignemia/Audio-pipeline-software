@@ -12,7 +12,6 @@ export interface ReviewTrackInfo {
 
 /** Addresses, tracks and timings of the Compare page. */
 export class ReviewConstants {
-  static API_RECORDINGS = '/api/recordings';
   static SWITCH_RAMP_SEC = 0.005;
   static TRACK_A: ReviewTrack = 'raw';
   static TRACK_B: ReviewTrack = 'proc';

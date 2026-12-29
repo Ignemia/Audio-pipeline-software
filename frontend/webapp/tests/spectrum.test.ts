@@ -1,5 +1,6 @@
 // M15: the live spectrum behind the equalizer curve (plan RTA-R10, U1 to U3).
 import assert from 'node:assert/strict';
+import { API_PATHS } from '../src/constants/apiPaths.ts';
 import { test } from 'node:test';
 import { EQ_MAX_DB } from '../src/constants/eqLimits.ts';
 import { dbToY, PLOT_MARGIN, xOfHz } from '../src/workstation/eqView.ts';
@@ -10,8 +11,7 @@ import {
 import { readChoice, SHOW_KEY, spectrumPrefs, toggleViewAb, VIEW_AB_KEY, writeChoice } from '../src/workstation/spectrumPrefs.ts';
 import {
   fallFrame, isWithoutAudio, parseSpectrumMessage, SpectrumStream, SPECTRUM_FALL_DB_PER_S, SPECTRUM_FALL_STEP_DB, SPECTRUM_FALL_STEP_MS,
-  SPECTRUM_RETRY_MS, SPECTRUM_STALE_MS, SPECTRUM_STREAM_URL,
-  wantsSpectrumStream,
+  SPECTRUM_RETRY_MS, SPECTRUM_STALE_MS, wantsSpectrumStream,
 } from '../src/workstation/spectrumStream.ts';
 import type { EventStreamSource } from '../src/workstation/reconnectingEventSource.ts';
 import type { SpectrumFrame } from '../src/workstation/spectrumStream.ts';
@@ -189,7 +189,7 @@ function harness() {
   let nextId = 0;
   const stream = new SpectrumStream({
     openSource: (url) => {
-      assert.equal(url, SPECTRUM_STREAM_URL);
+      assert.equal(url, API_PATHS.spectrumStream);
       sources.push(new FakeSource());
       return sources[sources.length - 1];
     },

@@ -1,6 +1,7 @@
 // Live monitor playback in the browser.
 // Streams float32 mono PCM from /api/audio/monitor/stream into an AudioWorklet ring buffer,
 // falling back to scheduled AudioBufferSourceNodes when AudioWorklet is unavailable.
+import { API_PATHS } from '../constants/apiPaths';
 import {
   APP_SAMPLE_RATE, DEFAULT_BLOCK_SAMPLES, MAX_SAMPLE_RATE, MIN_SAMPLE_RATE, MONITOR_MIN_MAX_QUEUED_SAMPLES,
   MONITOR_MIN_QUEUED_SAMPLES, MONITOR_QUEUE_HEADROOM_SAMPLES, MONITOR_STARVED_FADE,
@@ -298,7 +299,7 @@ registerProcessor('monitor-ring-processor', MonitorRingProcessor);
   }
 
   /** Play the stream from this address. */
-  public async start(streamUrl = '/api/audio/monitor/stream', onStreamEnded: StreamEndedHandler | null = null): Promise<boolean> {
+  public async start(streamUrl: string = API_PATHS.monitorStream, onStreamEnded: StreamEndedHandler | null = null): Promise<boolean> {
     this.abortStreamReader();
     await this.prepareAudioContext(this.streamSampleRate);
     this.onStreamEnded = typeof onStreamEnded === 'function' ? onStreamEnded : null;

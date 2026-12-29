@@ -1,4 +1,5 @@
 // Settings export and import.
+import { API_PATHS } from '../constants/apiPaths';
 import { SettingsTransferConstants } from '../constants/settingsTransfer';
 import { TOAST_BRIEF_MS, TOAST_LONG_MS, TOAST_NORMAL_MS } from '../constants/toastConstants';
 import { triggerBrowserDownload } from './browserDownload';
@@ -17,7 +18,7 @@ export async function exportSettings(): Promise<boolean> {
     return false;
   }
   try {
-    const res = await apiCall('GET', SettingsTransferConstants.EXPORT_ENDPOINT);
+    const res = await apiCall('GET', API_PATHS.settingsExport);
     const data = dataOf(res);
     if (!res.ok || !isSuccess(res) || !data || !data.document) {
       showToast(SettingsTransferConstants.TOASTS.exportFailed.replace('{reason}', messageOf(res, 'server refused the export')), 'error', TOAST_NORMAL_MS);
@@ -56,7 +57,7 @@ export async function importSettingsFile(file: File | null): Promise<boolean> {
     return false;
   }
   try {
-    const res = await apiCall('POST', SettingsTransferConstants.IMPORT_ENDPOINT, parsed);
+    const res = await apiCall('POST', API_PATHS.settingsImport, parsed);
     const data = dataOf(res);
     if (!data) {
       showToast(SettingsTransferConstants.TOASTS.importFailed.replace('{reason}', messageOf(res, 'no report returned')), 'error', TOAST_LONG_MS);
