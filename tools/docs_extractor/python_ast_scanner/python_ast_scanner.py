@@ -73,13 +73,14 @@ class PythonAstScanner:
             pass
 
     def __m_parse_file(self, py_path: Path) -> FileRecord:
-        """Parse one Python file and record its imports and top-level classes."""
+        """Parse one file; record its imports, its top-level classes and its own functions."""
         try:
             rel = py_path.relative_to(self.__m_repo_root).as_posix()
-            module = self.__m_top_module(self.__m_module_name_from_rel(rel))
+            dotted_name = self.__m_module_name_from_rel(rel)
+            module = self.__m_top_module(dotted_name)
             tree = ast.parse(py_path.read_text(encoding="utf-8"), filename=rel)
             imported_names, imported_modules = self.__m_collect_imports(tree)
-            classes = tuple(
+            classes = [
                 ClassRecord(
                     m_class_id=node.name,
                     m_name=node.name,
@@ -88,20 +89,38 @@ class PythonAstScanner:
                     m_line=node.lineno,
                     m_doc=self.__m_first_doc_line(node),
                     m_bases=tuple(ast.unparse(base) for base in node.bases),
-                    m_methods=self.__m_read_methods(node),
+                    m_methods=self.__m_read_functions(node),
                     m_imported_names=imported_names,
+                    m_exported_names=(node.name,),
                 )
                 for node in tree.body
                 if isinstance(node, ast.ClassDef)
-            )
-            return FileRecord(module, imported_modules, classes)
+            ]
+            functions = self.__m_read_functions(tree)
+            if functions:
+                classes.append(
+                    ClassRecord(
+                        m_class_id=dotted_name,
+                        m_name=f"functions of {dotted_name.removeprefix('src.')}",
+                        m_module=module,
+                        m_file=rel,
+                        m_line=1,
+                        m_doc=self.__m_first_doc_line(tree),
+                        m_bases=(),
+                        m_methods=functions,
+                        m_imported_names=imported_names,
+                        m_exported_names=tuple(item.m_name for item in functions),
+                        m_is_class=False,
+                    )
+                )
+            return FileRecord(module, imported_modules, tuple(classes))
         except Exception as exc:
             raise RuntimeError(f"Failed parsing {py_path}: {exc}") from exc
         finally:
             pass
 
-    def __m_read_methods(self, class_node: ast.ClassDef) -> tuple[MethodRecord, ...]:
-        """Record every method of a class, each followed by the functions inside it."""
+    def __m_read_functions(self, owner: ast.ClassDef | ast.Module) -> tuple[MethodRecord, ...]:
+        """Record every function of a class or file, each followed by the functions inside it."""
         try:
             return tuple(
                 MethodRecord(
@@ -110,7 +129,7 @@ class PythonAstScanner:
                     m_doc=self.__m_first_doc_line(function_node),
                     m_graph=graph,
                 )
-                for item in class_node.body
+                for item in owner.body
                 if isinstance(item, (ast.FunctionDef, ast.AsyncFunctionDef))
                 and not self.__m_is_overload(item)
                 for name, function_node, graph in self.__m_cfg_builder.m_build_all(item)
@@ -121,7 +140,7 @@ class PythonAstScanner:
             pass
 
     def __m_first_doc_line(
-        self, node: ast.ClassDef | ast.FunctionDef | ast.AsyncFunctionDef
+        self, node: ast.Module | ast.ClassDef | ast.FunctionDef | ast.AsyncFunctionDef
     ) -> str:
         """Return the first line of a docstring, or an empty text without one."""
         try:

@@ -157,7 +157,7 @@ class DeckBundleWriter:
                 out_dir / ExtractorConstants.METADATA_FILE: {
                     "phase_count": len(phases),
                     "milestone_count": len(milestones),
-                    "class_count": len(classes),
+                    "class_count": sum(record.m_is_class for record in classes),
                     "edge_count": len(ClassEdgeBuilder().m_build(classes)),
                     "module_count": len({file.m_module for file in files}),
                 },

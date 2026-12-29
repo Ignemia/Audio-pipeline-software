@@ -66,9 +66,15 @@ export interface CanvasLayout {
   bounds: Rect;
 }
 
-/** Package modules with no classes only re-export; they are folded into their dependencies. */
+/** Package modules with no classes and functions only re-export; they are folded into their dependencies. */
 export function isHiddenModule(mod: ModuleEntry): boolean {
   return mod.class_ids.length === 0 && mod.module !== 'main';
+}
+
+/** What a module holds, in words; some hold only functions. */
+export function contentWords(mod: ModuleEntry): string {
+  if (mod.class_count === 0) return 'functions';
+  return `${mod.class_count} ${mod.class_count === 1 ? 'class' : 'classes'}`;
 }
 
 /** Adds the visible imports of a module to `out`, going on through hidden ones. */

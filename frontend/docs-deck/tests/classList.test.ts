@@ -15,7 +15,7 @@ const cls = (name: string, module: string, doc: string, ...methods: string[]) =>
   bases: [],
   methods: methods.map((method) => ({ name: method, signature: '()', doc: '' })),
 });
-const entry = (module: string, layer: string, column: number) => ({ module, layer, column, inputs: [], class_ids: [] });
+const entry = (module: string, layer: string, column: number) => ({ module, layer, column, inputs: [], class_ids: [], class_count: 0 });
 
 test('the description and the function names are searched as well', () => {
   const mic = cls('CaptureSource', 'src.audio', 'Reads the microphone.', 'm_cancel_echo');

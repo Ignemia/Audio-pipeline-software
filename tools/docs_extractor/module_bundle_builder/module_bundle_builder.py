@@ -12,10 +12,13 @@ class ModuleBundleBuilder:
         try:
             imports: dict[str, set[str]] = {}
             class_ids: dict[str, list[str]] = {}
+            class_counts: dict[str, int] = {}
             for file in files:
                 imports.setdefault(file.m_module, set()).update(file.m_imported_modules)
                 own_ids = class_ids.setdefault(file.m_module, [])
                 own_ids.extend(record.m_class_id for record in file.m_classes)
+                known = class_counts.get(file.m_module, 0)
+                class_counts[file.m_module] = known + sum(rec.m_is_class for rec in file.m_classes)
             modules: list[dict[str, object]] = []
             for module in sorted(imports):
                 layer, column = ExtractorConstants.s_ClassifyLayer(module)
@@ -26,6 +29,7 @@ class ModuleBundleBuilder:
                         "column": column,
                         "inputs": sorted(imports[module] - {module}),
                         "class_ids": class_ids[module],
+                        "class_count": class_counts[module],
                     }
                 )
             return {

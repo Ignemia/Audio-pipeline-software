@@ -51,6 +51,29 @@ class TestPythonAstScanner:
         finally:
             pass
 
+    def test_the_functions_of_a_file_are_recorded(self, tmp_path: Path) -> None:
+        """Functions outside of classes form one entry with their flowcharts."""
+        try:
+            (tmp_path / "src" / "eq").mkdir(parents=True)
+            source = (
+                '"""Helpers."""\n\n\n'
+                "def Eq_Gain(level: float) -> float:\n"
+                "    return level\n\n\n"
+                "class Meter:\n    pass\n"
+            )
+            (tmp_path / "src" / "eq" / "utils.py").write_text(source, encoding="utf-8")
+            meter, functions = PythonAstScanner(tmp_path).m_scan()[0].m_classes
+            assert (meter.m_class_id, meter.m_is_class) == ("Meter", True)
+            assert (functions.m_class_id, functions.m_is_class) == ("src.eq.utils", False)
+            assert (functions.m_name, functions.m_doc) == ("functions of eq.utils", "Helpers.")
+            assert functions.m_methods[0].m_signature == "(level: float) -> float"
+            nodes = functions.m_methods[0].m_graph["nodes"]
+            assert isinstance(nodes, list) and nodes[1][2] == "return level"
+        except Exception:
+            raise
+        finally:
+            pass
+
     def test_an_unreadable_part_names_its_file(
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
     ) -> None:

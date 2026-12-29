@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import ModuleClassUml from './ModuleClassUml.vue';
-import type { ModuleBox } from './moduleCanvasLayout';
+import { contentWords, type ModuleBox } from './moduleCanvasLayout';
 import { truncate } from './svgGeometry';
 
 const props = defineProps<{
@@ -41,10 +41,10 @@ const displayName = computed(() => truncate(props.box.mod.module, 30));
       <rect :x="box.x" :y="box.y" :width="box.w" :height="box.expanded ? 40 : box.h" rx="10" class="ra-modcanvas-node__hit" />
       <text :x="box.x + 12" :y="box.y + 23" class="ra-modcanvas-node__name">{{ displayName }}</text>
       <text v-if="!box.expanded" :x="box.x + 12" :y="box.y + 43" class="ra-modcanvas-node__meta">
-        {{ box.mod.layer }} · {{ box.mod.class_ids.length }} classes
+        {{ box.mod.layer }} · {{ contentWords(box.mod) }}
       </text>
       <text v-else :x="box.x + box.w - 12" :y="box.y + 23" text-anchor="end" class="ra-modcanvas-node__meta">
-        {{ box.mod.class_ids.length }} classes ▴
+        {{ contentWords(box.mod) }} ▴
       </text>
       <text v-if="!box.expanded" :x="box.x + box.w - 12" :y="box.y + 23" text-anchor="end" class="ra-modcanvas-node__chev">▾</text>
     </g>

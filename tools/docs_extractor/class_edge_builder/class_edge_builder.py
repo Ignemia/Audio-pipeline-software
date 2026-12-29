@@ -10,7 +10,12 @@ class ClassEdgeBuilder:
     def m_build(self, classes: list[ClassRecord]) -> list[tuple[str, str, ClassEdgeKind]]:
         """Return each relation once as (from, to, kind), in the order of the classes."""
         try:
-            id_by_name = {record.m_name: record.m_class_id for record in classes}
+            owners: dict[str, list[str]] = {}
+            for record in classes:
+                for name in record.m_exported_names:
+                    owners.setdefault(name, []).append(record.m_class_id)
+            # a function name that several files use says nothing about where it comes from
+            id_by_name = {name: ids[0] for name, ids in owners.items() if len(ids) == 1}
             edges: dict[tuple[str, str, ClassEdgeKind], None] = {}
             for record in classes:
                 for names, kind in (

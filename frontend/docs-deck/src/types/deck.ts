@@ -13,7 +13,7 @@ export interface NavState {
   m?: string;
   task?: string;
   mod?: string;
-  /** The name of a class. */
+  /** The name of a class, or the dotted name of a file with functions of its own. */
   cls?: string;
   fn?: string;
 }
@@ -114,7 +114,10 @@ export interface ModuleEntry {
   /** Position of the module's column in ModulesBundle.columns; -1 for a package without one. */
   column: number;
   inputs: string[];
+  /** Ids of its classes, and of its files with functions outside of classes. */
   class_ids: string[];
+  /** How many of them are classes. */
+  class_count: number;
 }
 
 export interface ModulesBundle {

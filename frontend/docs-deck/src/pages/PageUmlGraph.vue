@@ -62,7 +62,7 @@ function classTarget(cls: DecodedClass): { page: DeckPageId; cls: string; fn?: s
 <template>
   <div class="ra-uml-split">
     <aside class="ra-uml-sidebar">
-      <strong>Classes ({{ filteredClasses.length }} / {{ classes.length }})</strong>
+      <strong>Classes and functions ({{ filteredClasses.length }} / {{ classes.length }})</strong>
       <input v-model="search" class="ra-field-input" placeholder="Filter name, task or function..." aria-label="Filter by name, description or function" />
       <select v-model="moduleFilter" class="ra-field-input" aria-label="Module">
         <option value="all">All Modules ({{ allModules.length }})</option>
