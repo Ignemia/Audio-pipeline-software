@@ -4,7 +4,6 @@ import { type NodeDelay, sumOfDelays } from './nodeDelays.ts';
 import { NO_VALUE } from './statsView.ts';
 
 export const CONNECTING_TEXT = 'Connecting…'; // before the first answer of the app
-export const NO_ANSWER_TEXT = 'The app does not answer';
 export const NO_ANSWER_HELP = 'Check that the app is still running, and start it again if it is not. This page then connects by itself.';
 
 /** The total delay of the voice; the app sends 0 while no sound runs. */

@@ -1,5 +1,5 @@
 // First-start question "What do you mostly do?", and applying a setup.
-import { TOAST_LONG_MS, TOAST_NORMAL_MS } from '../constants/toastConstants';
+import { NO_ANSWER_PREVIEW_TOAST, TOAST_LONG_MS, TOAST_NORMAL_MS } from '../constants/toastConstants';
 import { applyReplacedSettings, replaceSettings } from './applyReplacedSettings';
 import { refreshDenoiseStatus } from './denoiseStore';
 import { loadProfiles, PROFILE_SKIPPED, profileStore } from './profileList';
@@ -59,7 +59,7 @@ export async function applyProfile(id: string, earbuds: boolean, isQuiet: () => 
     if (!tellNotLive(res) && !isQuiet()) showToast('Your microphone is set up. You can change everything later.', 'success', TOAST_NORMAL_MS);
     return isSuccess(res);
   } catch {
-    showToast('The setup could not be applied. The app does not answer.', 'error', TOAST_LONG_MS);
+    showToast(`The setup could not be applied. ${NO_ANSWER_PREVIEW_TOAST}`, 'error', TOAST_LONG_MS);
     return false;
   } finally {
     profileStore.busy = false;

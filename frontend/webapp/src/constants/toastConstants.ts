@@ -8,7 +8,9 @@ export const TOAST_DEFAULT_MS = 3600; // a message without a time of its own
 export const TOAST_MIC_LOST_MS = 8000; // the microphone stopped: the user has to see it
 export const TOAST_RECORDING_LINK_MS = 6500; // long enough to press the link to the new recording
 
-export const NO_ANSWER_TOAST = 'The app does not answer. Your change was not saved.'; // the request of a save failed
+// What every message says when the app does not answer.
+export const NO_ANSWER_TEXT = 'The app does not answer';
+export const NO_ANSWER_TOAST = `${NO_ANSWER_TEXT}. Your change was not saved.`; // the request of a save failed
 export const MONITOR_NOT_SET_TOAST = 'The settings were saved, but the monitor stays where it was. Choose its device again.';
 // An open filter dialog took the values that another tab saved.
 export const CHANGED_ELSEWHERE_TOAST = 'These settings were changed in another window. The new values are shown.';
@@ -16,4 +18,4 @@ export const CHANGED_ELSEWHERE_TOAST = 'These settings were changed in another w
 export const APP_NOT_RUNNING_TOAST = 'The app is not running. Start it to {action}.';
 // Shown where the list of recordings would be.
 export const NO_RECORDINGS_TEXT = APP_NOT_RUNNING_TOAST.replace('{action}', 'see your recordings');
-export const NO_ANSWER_PREVIEW_TOAST = 'The app does not answer.'; // the request of a preview failed: nothing was to be saved
+export const NO_ANSWER_PREVIEW_TOAST = `${NO_ANSWER_TEXT}.`; // the request of a preview failed: nothing was to be saved

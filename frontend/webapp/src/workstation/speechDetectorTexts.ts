@@ -1,6 +1,6 @@
 // What the dialog of the speech gate says about its detectors and the Silero model file.
+import { NO_ANSWER_TEXT } from '../constants/toastConstants.ts';
 import { detectorName } from './cardValueTexts.ts';
-import { APP_SILENT_TEXT } from './deviceOptions.ts';
 import { downloadingText, modelSize, type ModelFileStatus } from './modelsApi.ts';
 import { speechGateReading } from './nodeReadings.ts';
 import type { TelemetryPacket } from './telemetryPacket.ts';
@@ -13,7 +13,7 @@ export function runningDetectorName(telem: TelemetryPacket | null): string {
 
 /** The state of the model file; null while it is not known. */
 export function modelStateText(status: ModelFileStatus | null, isAppSilent: boolean): string {
-  if (!status) return isAppSilent ? APP_SILENT_TEXT : 'Checking…';
+  if (!status) return isAppSilent ? NO_ANSWER_TEXT : 'Checking…';
   if (status.state === 'running') return downloadingText(status.downloadBytes);
   if (status.state === 'cancelling') return 'Cancelling…';
   if (status.present) return status.sha256Ok ? `Installed (${modelSize(status.sizeBytes)})` : 'Damaged';

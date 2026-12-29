@@ -1,4 +1,5 @@
 // The entries of the device lists.
+import { NO_ANSWER_TEXT } from '../constants/toastConstants.ts';
 
 /** What an entry stands for: a device name, or a choice that holds one. */
 export type DeviceValue = string | { device: string };
@@ -12,14 +13,13 @@ export interface DeviceOption<V extends DeviceValue = string> {
 /** How the last read of a list went; null before the first one, 'unreadable' when the app answers but cannot read the devices. */
 export type ReadOutcome = boolean | null | 'unreadable';
 
-export const APP_SILENT_TEXT = 'The app does not answer';
 export const UNREADABLE_TEXT = 'The sound devices could not be read';
 
 /** Why a list is empty although nothing is known to be missing; empty once the list was read. */
 export function unreadText(read: ReadOutcome): string {
   if (read === null) return 'Looking for devices…';
   if (read === 'unreadable') return UNREADABLE_TEXT;
-  return read ? '' : APP_SILENT_TEXT;
+  return read ? '' : NO_ANSWER_TEXT;
 }
 
 /** What stands behind a saved device that is not listed: only a list that was read shows that it is missing. */
