@@ -272,6 +272,8 @@ class ApplicationLauncher:
             # Under the write gate: waits for a reconnect pass still in flight (a timed-out
             # supervisor stop) and makes every later reopen a no-op.
             stop_part(LauncherConstants.PART_OUTPUTS, routing.m_output_routing.m_shutdown)
+            # such a pass may have opened the microphone again: a restart needs it free
+            stop_part(LauncherConstants.PART_ENGINE, self.__m_engine.m_stop)
             stop_part(LauncherConstants.PART_SETTINGS_SAVING, self.__m_state_store.m_shutdown)
             return stopper.m_get_result()
         except Exception as exc:
