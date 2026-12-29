@@ -20,6 +20,7 @@ from tools.inworld_runtime.i_runtime_installer import IRuntimeInstaller
 class InworldRuntimeInstaller(IRuntimeInstaller):
     """The named packages and weights are pinned, their dependencies are not; removable."""
 
+    SHOWN_COMMAND_WORDS: int = 5  # how much of a failed command the message repeats
     MSG_PLATFORM: str = "Inworld needs Windows with an NVIDIA card, or a Mac with an Apple chip"
     MSG_NO_GPU: str = "No NVIDIA graphics card found (nvidia-smi is missing)"
     MSG_NO_SPACE: str = (
@@ -115,8 +116,9 @@ class InworldRuntimeInstaller(IRuntimeInstaller):
             online.pop(InferenceConstants.HF_OFFLINE_VARIABLE, None)
             for command in self.m_get_steps():
                 if self.__m_run(command, online) != 0:
+                    shown = " ".join(command[: self.SHOWN_COMMAND_WORDS])
                     return ServiceResult.s_Err(
-                        f"{self.MSG_STEP_FAILED}: {' '.join(command[:5])}", StatusCode.ERROR, False
+                        f"{self.MSG_STEP_FAILED}: {shown}", StatusCode.ERROR, False
                     )
             downloads = runtime / InferenceConstants.INWORLD_HF_DIR
             weights = list(downloads.rglob(InferenceConstants.INWORLD_WEIGHTS_FILE))

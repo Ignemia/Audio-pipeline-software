@@ -53,7 +53,8 @@ class DenoiseRestController:
     def m_is_gate_first(self) -> bool:
         """Return True while a speech gate stands before this node."""
         try:
-            return self.__m_upstream[0]
+            is_present, _, _ = self.__m_upstream
+            return is_present
         except Exception:
             return False
         finally:

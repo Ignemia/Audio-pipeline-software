@@ -94,7 +94,8 @@ class InworldRuntimeLocator(IInworldRuntimeLocator):
                 return ServiceResult.s_Ok(report, "")
             report.m_installed = True
             report.m_reason = ""
-            report.m_version = InferenceConstants.INWORLD_COMMIT[:7]
+            short = InferenceConstants.SHORT_COMMIT_CHARS
+            report.m_version = InferenceConstants.INWORLD_COMMIT[:short]
             return ServiceResult.s_Ok(report, "")
         except Exception as exc:
             report.m_reason = InferenceConstants.MSG_INWORLD_BROKEN

@@ -139,6 +139,7 @@ class InferenceConstants:
     CHANNEL_REQUEST_SUFFIX: str = "_req"  # the event the parent sets for the child
     CHANNEL_REPLY_SUFFIX: str = "_rsp"  # the event the child sets for the parent
 
+    SHORT_COMMIT_CHARS: int = 7  # the version shown for a pinned commit, as git shortens it
     INWORLD_RUNTIME_DIR: str = ".venv-inworld"
     INWORLD_STAMP_FILE: str = "resonant-inworld.json"  # name kept: marks existing installs
     INWORLD_LOG_FILE: str = "inworld-child.log"

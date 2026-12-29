@@ -13,6 +13,7 @@ class NpuRuntimeInstaller:
     """Not tried on real hardware yet; when a step fails, the normal packages come back."""
 
     TOOL: str = "npu_runtime"
+    SHOWN_COMMAND_WORDS: int = 4  # how much of a failed command the message repeats
     MSG_NO_NPU: str = "No supported NPU found (Intel Core Ultra 200 or newer is needed)"
     MSG_TERMS: str = (
         "Windows now downloads Intel's OpenVINO part. Its licence terms are listed at "
@@ -82,13 +83,15 @@ class NpuRuntimeInstaller:
             if not self.__m_probe.m_find_name():
                 return ServiceResult.s_Err(self.MSG_NO_NPU, StatusCode.ERROR, False)
             print(self.MSG_TERMS)
-            for position, command in enumerate(self.m_get_steps()):
-                code = self.__m_run(command)
-                # winget also reports "already installed" as a failure; the last step decides.
-                if code != 0 and position > 0:
+            runtime_step, *checked_steps = self.m_get_steps()
+            # winget also reports "already installed" as a failure; the last step decides.
+            self.__m_run(runtime_step)
+            for command in checked_steps:
+                if self.__m_run(command) != 0:
                     self.m_remove()
+                    shown = " ".join(command[: self.SHOWN_COMMAND_WORDS])
                     return ServiceResult.s_Err(
-                        f"{self.MSG_STEP_FAILED}: {' '.join(command[:4])}; {self.MSG_RESTORED}",
+                        f"{self.MSG_STEP_FAILED}: {shown}; {self.MSG_RESTORED}",
                         StatusCode.ERROR,
                         False,
                     )

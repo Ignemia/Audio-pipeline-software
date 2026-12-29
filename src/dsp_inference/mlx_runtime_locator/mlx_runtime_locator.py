@@ -77,7 +77,8 @@ class MlxRuntimeLocator(IInworldRuntimeLocator):
             elif has_mlx:
                 report.m_installed = True
                 report.m_reason = ""
-                report.m_version = InferenceConstants.MLX_REVISION[:7]
+                short = InferenceConstants.SHORT_COMMIT_CHARS
+                report.m_version = InferenceConstants.MLX_REVISION[:short]
             return ServiceResult.s_Ok(report, "")
         except Exception as exc:
             report.m_reason = InferenceConstants.MSG_INWORLD_BROKEN

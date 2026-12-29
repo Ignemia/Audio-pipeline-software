@@ -66,7 +66,7 @@ class DpdfNetEngine(DenoiseEngine):
             )
             state[: erb.size] = erb
             state[erb.size : erb.size + spec.size] = spec
-            self.__m_spec_name, self.__m_state_name = names[0], names[1]
+            self.__m_spec_name, self.__m_state_name, *_ = names
             self.__m_first_state = state
             return ServiceResult.s_Ok(True, "")
         except Exception as exc:

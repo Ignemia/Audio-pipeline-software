@@ -221,8 +221,10 @@ class DenoiseNode(
     def m_is_restart_required(self, model: str = "", device: str = "") -> bool:
         """Return True when this choice (default: the current one) is not what runs."""
         try:
-            asked = self.__m_asked()
-            return self.__m_loader.m_is_restart_required(model or asked[0], device or asked[1])
+            asked_model, asked_device = self.__m_asked()
+            return self.__m_loader.m_is_restart_required(
+                model or asked_model, device or asked_device
+            )
         except Exception:
             return False
         finally:

@@ -137,7 +137,8 @@ class DenoiseStreamAligner:
     def m_get_spare(self, sample_count: int) -> np.ndarray:
         """Return a buffer for a block that is not processed."""
         try:
-            return self.__m_scratch[0, :sample_count]
+            source, _, _, _ = self.__m_scratch[:, :sample_count]  # as named in m_process
+            return source
         except Exception as exc:
             raise RuntimeError(f"Denoise buffer failed: {exc}") from exc
         finally:
@@ -146,7 +147,7 @@ class DenoiseStreamAligner:
     def m_get_silence(self, sample_count: int) -> np.ndarray:
         """Return a block of silence."""
         try:
-            out = self.__m_scratch[3, :sample_count]
+            _, _, _, out = self.__m_scratch[:, :sample_count]  # as named in m_process
             out.fill(0.0)
             return out
         except Exception as exc:

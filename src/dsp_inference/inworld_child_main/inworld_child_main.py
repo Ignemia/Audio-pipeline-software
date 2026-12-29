@@ -75,7 +75,8 @@ class InworldChildMain:
                 return InworldChildMain.s_Verify()
             if len(argv) != 2:
                 return InworldChildExit.USAGE
-            return InworldChildMain.s_Serve(argv[0], int(argv[1]))
+            channel_name, parent_pid = argv
+            return InworldChildMain.s_Serve(channel_name, int(parent_pid))
         except Exception as exc:
             print(f"Inworld process failed: {exc}", file=sys.stderr, flush=True)
             return InworldChildExit.NOT_READY
