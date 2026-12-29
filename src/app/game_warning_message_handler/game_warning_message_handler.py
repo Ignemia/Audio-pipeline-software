@@ -4,10 +4,13 @@ import ctypes
 import math
 import sys
 import time
+from ctypes import wintypes
 
 from src.app.enums import GameWarningAction
 from src.app.game_warning_constants import GameWarningConstants
 from src.app.game_warning_painter import GameWarningPainter
+from src.diagnostics import RuntimeEventCategory, RuntimeLog
+from src.win32 import WindowMessage
 
 
 class GameWarningMessageHandler:
@@ -15,15 +18,6 @@ class GameWarningMessageHandler:
 
     FIRST_BUTTON_ID: int = 100
     WINDOW_PROCEDURE_INDEX: int = -4
-    MESSAGE_DESTROY: int = 0x0002
-    MESSAGE_PAINT: int = 0x000F
-    MESSAGE_CLOSE: int = 0x0010
-    MESSAGE_ERASE: int = 0x0014
-    MESSAGE_SET_CURSOR: int = 0x0020
-    MESSAGE_MOUSE_ACTIVATE: int = 0x0021
-    MESSAGE_COMMAND: int = 0x0111
-    MESSAGE_TIMER: int = 0x0113
-    MESSAGE_MOUSE_UP: int = 0x0202
     CLICK_WITHOUT_FOCUS: int = 3
     ARROW_CURSOR: int = 32512
     HAND_CURSOR: int = 32649
@@ -38,7 +32,7 @@ class GameWarningMessageHandler:
             self.__m_painter: GameWarningPainter = painter
             self.__m_ends_at: float = time.monotonic() + auto_dismiss_s
             self.__m_seconds_left: int = math.ceil(auto_dismiss_s)
-            self.__m_hovered: int | None = None
+            self.__m_hovered: GameWarningAction | None = None
             self.__m_choice: GameWarningAction | None = None
             self.__m_standard: object = None
             self.__m_procedure: object = None  # Windows calls it: it must stay alive
@@ -102,12 +96,12 @@ class GameWarningMessageHandler:
         finally:
             pass
 
-    def m_choose(self, index: int | None) -> int:
+    def m_choose(self, action: GameWarningAction | None) -> int:
         """Remember the first choice and close; a place beside the buttons does nothing."""
         try:
-            if index is not None and 0 <= index < len(GameWarningConstants.BUTTONS):
+            if action is not None:
                 if self.__m_choice is None:
-                    self.__m_choice = GameWarningConstants.BUTTONS[index].m_action
+                    self.__m_choice = action
                 self.__m_user.DestroyWindow(ctypes.c_void_p(self.__m_window))
             return 0
         except Exception:
@@ -115,13 +109,25 @@ class GameWarningMessageHandler:
         finally:
             pass
 
-    def __m_find_hovered(self) -> int | None:
+    def __m_find_command(self, button_id: int) -> GameWarningAction | None:
+        """Return the action of a command a hotkey sent; None for an unknown id."""
+        try:
+            place = button_id - self.FIRST_BUTTON_ID
+            if not 0 <= place < len(GameWarningConstants.BUTTONS):
+                return None
+            return GameWarningConstants.BUTTONS[place].m_action
+        except Exception:
+            return None
+        finally:
+            pass
+
+    def __m_find_hovered(self) -> GameWarningAction | None:
         """The button under the mouse."""
         try:
-            place = (ctypes.c_long * 2)()
-            self.__m_user.GetCursorPos(place)
-            self.__m_user.ScreenToClient(ctypes.c_void_p(self.__m_window), place)
-            return self.__m_painter.m_find_button(place[0], place[1])
+            place = wintypes.POINT()
+            self.__m_user.GetCursorPos(ctypes.byref(place))
+            self.__m_user.ScreenToClient(ctypes.c_void_p(self.__m_window), ctypes.byref(place))
+            return self.__m_painter.m_find_button(place.x, place.y)
         except Exception:
             return None
         finally:
@@ -132,7 +138,7 @@ class GameWarningMessageHandler:
         try:
             seconds_left = math.ceil(self.__m_ends_at - time.monotonic())
             if seconds_left <= 0:
-                return self.m_choose(0)
+                return self.m_choose(GameWarningAction.DISMISS)
             hovered = self.__m_find_hovered()
             if (seconds_left, hovered) != (self.__m_seconds_left, self.__m_hovered):
                 self.__m_seconds_left, self.__m_hovered = seconds_left, hovered
@@ -144,13 +150,17 @@ class GameWarningMessageHandler:
             pass
 
     def __m_paint(self, target: int) -> int:
-        """Draw the window as it stands."""
+        """Draw the window as it stands; one that cannot be drawn is closed, not left empty."""
         try:
             user, pointer = self.__m_user, ctypes.c_void_p
             area = (ctypes.c_uint64 * 10)()  # larger than PAINTSTRUCT (72 bytes)
             device = user.BeginPaint(pointer(target), area)
-            self.__m_painter.m_paint(device, self.__m_seconds_left, self.__m_hovered)
+            is_drawn = self.__m_painter.m_paint(device, self.__m_seconds_left, self.__m_hovered)
             user.EndPaint(pointer(target), area)
+            if not is_drawn:
+                message = "The game warning was closed because it could not be drawn"
+                RuntimeLog.s_Error(message, RuntimeEventCategory.LIFECYCLE)
+                user.DestroyWindow(pointer(target))
             return 0
         except Exception:
             return 0
@@ -173,26 +183,26 @@ class GameWarningMessageHandler:
     def m_handle(self, target: int, message: int, value: int, extra: int) -> int:
         """Drawing, mouse, countdown and closing; the rest is standard behaviour."""
         try:
-            if message == self.MESSAGE_PAINT:
+            if message == WindowMessage.PAINT:
                 return self.__m_paint(target)
-            if message == self.MESSAGE_ERASE:
+            if message == WindowMessage.ERASE_BACKGROUND:
                 return 1
-            if message == self.MESSAGE_TIMER:
+            if message == WindowMessage.TIMER:
                 return self.m_refresh()
-            if message == self.MESSAGE_SET_CURSOR:
+            if message == WindowMessage.SET_CURSOR:
                 return self.__m_set_cursor()
-            if message == self.MESSAGE_MOUSE_ACTIVATE:
+            if message == WindowMessage.MOUSE_ACTIVATE:
                 return self.CLICK_WITHOUT_FOCUS
-            if message == self.MESSAGE_MOUSE_UP:
+            if message == WindowMessage.MOUSE_UP:
                 x, y = extra & 0xFFFF, extra >> 16 & 0xFFFF
                 return self.m_choose(self.__m_painter.m_find_button(x, y))
-            if message == self.MESSAGE_COMMAND:
-                return self.m_choose((value & 0xFFFF) - self.FIRST_BUTTON_ID)
+            if message == WindowMessage.COMMAND:
+                return self.m_choose(self.__m_find_command(value & 0xFFFF))
             user, pointer = self.__m_user, ctypes.c_void_p
-            if message == self.MESSAGE_CLOSE:
+            if message == WindowMessage.CLOSE:
                 user.DestroyWindow(pointer(target))
                 return 0
-            if message == self.MESSAGE_DESTROY:
+            if message == WindowMessage.DESTROY:
                 user.PostQuitMessage(0)
                 return 0
             return int(user.CallWindowProcW(self.__m_standard, target, message, value, extra))

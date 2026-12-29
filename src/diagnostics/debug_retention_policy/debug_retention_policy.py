@@ -1,13 +1,18 @@
-"""Keeps the samples directory under a byte cap by deleting whole capture directories."""
+"""Limits the debug folders: a byte cap for the captures, a number of runs for the rest."""
 
+import contextlib
+import re
 import shutil
 from pathlib import Path
 
+from src.diagnostics.diagnostics_constants import DiagnosticsConstants
 from src.dsp_core import ServiceResult
 
 
 class DebugRetentionPolicy:
-    """Oldest capture directory first (names start with a UTC timestamp); never the active one."""
+    """Oldest first (names start with a UTC timestamp); never what is being written."""
+
+    __RE_RUN_FILE: re.Pattern[str] = re.compile(DiagnosticsConstants.RUN_FILE_PATTERN)
 
     @staticmethod
     def c_DirSize(folder: Path) -> int:
@@ -35,10 +40,37 @@ class DebugRetentionPolicy:
                 if keep_id is not None and folder.name == keep_id:
                     continue
                 shutil.rmtree(folder, ignore_errors=True)
-                total -= sizes[folder]
-                freed += sizes[folder]
+                gone = sizes[folder] - DebugRetentionPolicy.c_DirSize(folder)
+                total -= gone
+                freed += gone
             return ServiceResult.s_Ok(freed)
         except Exception as exc:
             return ServiceResult.s_Err(f"Retention enforcement failed: {exc}")
+        finally:
+            pass
+
+    @staticmethod
+    def s_KeepNewestRuns(folder: Path, keep_runs: int) -> ServiceResult[int]:
+        """Delete the files of older runs; return how many runs were removed.
+
+        A run is every file with its time stamp, such as all parts of one log. Files with other
+        names are left alone, and so is a file that another program holds open.
+        """
+        try:
+            if not folder.is_dir():
+                return ServiceResult.s_Ok(0)
+            runs: dict[str, list[Path]] = {}
+            for path in folder.iterdir():
+                match = DebugRetentionPolicy.__RE_RUN_FILE.match(path.name)
+                if match is not None and path.is_file():
+                    runs.setdefault(match.group(1), []).append(path)
+            old_stamps = sorted(runs, reverse=True)[max(1, keep_runs) :]
+            for stamp in old_stamps:
+                for path in runs[stamp]:
+                    with contextlib.suppress(OSError):
+                        path.unlink()
+            return ServiceResult.s_Ok(len(old_stamps))
+        except Exception as exc:
+            return ServiceResult.s_Err(f"Old debug files could not be removed: {exc}")
         finally:
             pass

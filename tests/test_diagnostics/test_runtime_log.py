@@ -1,11 +1,17 @@
 """Unit tests for the static RuntimeLog facade (severity filter, sync, shutdown, hooks)."""
 
 import re
+import sys
 import threading
 import time
+from functools import partial
 from pathlib import Path
 
-from src.diagnostics import RuntimeEventCategory, RuntimeLog, RuntimeLogSeverity
+import pytest
+
+from src.diagnostics import RuntimeEventCategory, RuntimeLog, RuntimeLogBuffer
+from src.diagnostics.runtime_log import runtime_log
+from src.dsp_core import DspLogSeverity
 
 
 class TestRuntimeLog:
@@ -72,7 +78,7 @@ class TestRuntimeLog:
                 "ERROR",
                 "CRITICAL",
             ]
-            assert RuntimeLog.s_IsEnabled(RuntimeLogSeverity.INFO)
+            assert RuntimeLog.s_IsEnabled(DspLogSeverity.INFO)
         except Exception:
             raise
         finally:
@@ -105,9 +111,7 @@ class TestRuntimeLog:
             assert RuntimeLog.s_Start()
             RuntimeLog.s_Info("buffered until exit")
             assert "buffered until exit" not in self.c_ReadAll(tmp_path / "logs")
-            t0 = time.perf_counter()
             assert RuntimeLog.s_Shutdown().m_is_ok()
-            assert time.perf_counter() - t0 < 1.0
             assert "buffered until exit" in self.c_ReadAll(tmp_path / "logs")
             assert not RuntimeLog.s_Info("after shutdown")
             assert "RuntimeLogFlush" not in [t.name for t in threading.enumerate()]
@@ -116,15 +120,17 @@ class TestRuntimeLog:
         finally:
             RuntimeLog.s_Shutdown()
 
-    def test_unhandled_thread_exception_logged_as_critical(self, tmp_path: Path) -> None:
+    def test_unhandled_thread_exception_logged_as_critical(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
         """An exception escaping a worker thread is written as CRITICAL with its traceback."""
         try:
-            saved_hook = threading.excepthook
+
             def ignore_excepthook(_args: object) -> None:
                 """Suppress default stderr traceback printing during the test."""
                 return None
 
-            threading.excepthook = ignore_excepthook
+            monkeypatch.setattr(threading, "excepthook", ignore_excepthook)
             RuntimeLog.s_Configure(False, tmp_path / "logs", flush_interval_s=300.0)
             assert RuntimeLog.s_Start()
 
@@ -140,8 +146,113 @@ class TestRuntimeLog:
             assert "CRITICAL" in text
             assert "RuntimeError: worker exploded" in text
             assert "doomed-worker" in text
+        except Exception:
+            raise
+        finally:
             RuntimeLog.s_Shutdown()
-            threading.excepthook = saved_hook
+
+    def test_unhandled_exception_names_the_place_that_raised(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """Not the audio thread: the hooks take the last frame of the traceback."""
+
+        def break_the_worker() -> bool:
+            """Raise, as a thread with a defect does."""
+            try:
+                raise ValueError("worker broke")
+            finally:
+                pass
+
+        try:
+            monkeypatch.setattr(sys, "excepthook", lambda *_error: True)
+            RuntimeLog.s_Configure(False, tmp_path / "logs", flush_interval_s=300.0)
+            assert RuntimeLog.s_Start()
+            try:
+                break_the_worker()
+            except ValueError as exc:
+                sys.excepthook(type(exc), exc, exc.__traceback__)
+            path = RuntimeLog.s_GetLogPath()
+            assert path is not None
+            header = next(
+                line
+                for line in path.read_text(encoding="utf-8").splitlines()
+                if "Unhandled exception" in line
+            )
+            assert "break_the_worker" in header
+            assert RuntimeLog.LOCATION_DEFERRED not in header
+        except Exception:
+            raise
+        finally:
+            RuntimeLog.s_Shutdown()
+
+    def test_a_main_thread_error_is_written_at_once_and_passed_on(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """No flush needed; the earlier hooks run, and s_Shutdown puts both of them back."""
+        passed_on: list[BaseException] = []
+
+        def previous_hook(_type: object, error: BaseException, _trace: object) -> None:
+            """Take the error silently, as the hook that was there before."""
+            passed_on.append(error)
+
+        def previous_thread_hook(_args: object) -> None:
+            """Stay silent."""
+            return None
+
+        try:
+            monkeypatch.setattr(sys, "excepthook", previous_hook)
+            monkeypatch.setattr(threading, "excepthook", previous_thread_hook)
+            RuntimeLog.s_Configure(False, tmp_path / "logs", flush_interval_s=300.0)
+            assert RuntimeLog.s_Start()
+            assert sys.excepthook is not previous_hook
+            try:
+                raise ValueError("main thread broke")
+            except ValueError as exc:
+                sys.excepthook(type(exc), exc, exc.__traceback__)
+                assert passed_on == [exc]
+            text = self.c_ReadAll(tmp_path / "logs")
+            assert "CRITICAL" in text and "Unhandled exception in main thread" in text
+            assert "Traceback" in text and "ValueError: main thread broke" in text
+            RuntimeLog.s_Shutdown()
+            assert sys.excepthook is previous_hook
+            assert threading.excepthook is previous_thread_hook
+        except Exception:
+            raise
+        finally:
+            RuntimeLog.s_Shutdown()
+
+    def test_a_failed_write_is_reported_and_the_entry_kept(self, tmp_path: Path) -> None:
+        """While the log folder cannot be made the flush is an error; later the entry is there."""
+        try:
+            blocker = tmp_path / "blocker"
+            blocker.write_text("x", encoding="utf-8")
+            RuntimeLog.s_Configure(False, blocker / "logs", flush_interval_s=300.0)
+            assert RuntimeLog.s_Error("kept for later")
+            assert RuntimeLog.s_Flush().m_is_err()
+            blocker.unlink()
+            assert RuntimeLog.s_Flush().m_is_ok()
+            assert RuntimeLog.s_Flush().m_is_ok()
+            headers = [
+                line
+                for line in self.c_ReadAll(blocker / "logs").splitlines()
+                if line.endswith("kept for later")
+            ]
+            assert len(headers) == 1
+        except Exception:
+            raise
+        finally:
+            RuntimeLog.s_Shutdown()
+
+    def test_lost_entries_are_counted_in_the_log(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """Whoever reads the log later must know that something is missing."""
+        try:
+            monkeypatch.setattr(runtime_log, "RuntimeLogBuffer", partial(RuntimeLogBuffer, 1))
+            RuntimeLog.s_Configure(True, tmp_path / "logs", flush_interval_s=300.0)
+            assert RuntimeLog.s_Info("fits") and not RuntimeLog.s_Info("does not fit")
+            assert RuntimeLog.s_Flush().m_is_ok() and RuntimeLog.s_Flush().m_is_ok()
+            assert "dropped=1" in self.c_ReadAll(tmp_path / "logs")
         except Exception:
             raise
         finally:

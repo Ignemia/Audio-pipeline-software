@@ -58,15 +58,6 @@ class DebugSampleManifest:
         finally:
             pass
 
-    def m_get_error(self) -> str:
-        """Return the failure reason (empty unless FAILED)."""
-        try:
-            return self.__m_error
-        except Exception:
-            return ""
-        finally:
-            pass
-
     def m_get_taps(self) -> tuple[str, ...]:
         """Return the tapped node ids."""
         try:
@@ -114,22 +105,27 @@ class DebugSampleManifest:
         finally:
             pass
 
-    def m_to_dict(self) -> dict[str, Any]:
-        """Serialize for manifest.json and the API."""
+    def m_to_dict(
+        self, final_state: SampleCaptureState | None = None, final_error: str = ""
+    ) -> dict[str, Any]:
+        """Serialize for manifest.json and the API; the file is written before the state moves."""
         try:
+            state = final_state or self.__m_state
             return {
                 "capture_id": self.__m_capture_id,
                 "label": self.__m_label,
-                "state": self.__m_state.value,
+                "state": state.value,
                 "created_utc": self.__m_created_utc,
                 "seconds": self.__m_seconds,
                 "sample_rate": self.__m_sample_rate,
                 "taps": list(self.__m_taps),
                 "frames_written": self.__m_frames,
+                "incomplete": state == SampleCaptureState.FAILED
+                and any(self.__m_frames.values()),
                 "context": self.__m_context,
                 "telemetry": self.__m_telemetry,
                 "log_excerpt": self.__m_log_excerpt,
-                "error": self.__m_error,
+                "error": final_error or self.__m_error,
                 "warning": DiagnosticsConstants.TELEMETRY_RISK_NOTICE,
             }
         except Exception:

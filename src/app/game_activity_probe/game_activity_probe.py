@@ -1,116 +1,76 @@
 """Windows check for a running game: full-screen programs and Steam's own record."""
 
 import ctypes
-import os
 import sys
 
 from src.app.game_warning_constants import GameWarningConstants
-from src.win32 import ProcessHandle
+from src.win32 import ForegroundWindow, ProcessHandle
 
 
 class GameActivityProbe:
-    """Finds a game once, then follows its process, so Alt+Tab does not end the session."""
-
-    MONITOR_NEAREST: int = 2
-    STYLE_INDEX: int = -16
-    STYLE_CAPTION: int = 0x00C00000
+    """Finds games and follows their processes, so Alt+Tab does not end a session."""
 
     def __init__(self) -> None:
         """Start without a known game."""
         try:
-            self.__m_game_pid: int = 0
+            self.__m_games: dict[int, int] = {}  # process id of a followed game -> its start time
+            self.__m_session: int = 0
+            self.__m_is_playing: bool = False
         except Exception as exc:
             raise RuntimeError("Failed to initialize GameActivityProbe") from exc
         finally:
             pass
 
-    def m_check_for_game(self) -> bool:
-        """Return True while a game runs; a full-screen one is remembered and followed."""
+    def m_find_session(self) -> int:
+        """Return the number of the present game session; 0 while no game runs.
+
+        Another full-screen program in front starts a new session, so a program wrongly taken for
+        a game does not hide the real one. Going back to a known one does not.
+        """
         try:
             if sys.platform != "win32":
-                return False
-            return self.__m_is_followed_game_alive() or self.__m_find_game()
+                return 0
+            self.__m_forget_ended_games()
+            is_new = self.__m_follow(self.c_FindFullScreenProcess())
+            is_playing = bool(self.__m_games) or self.c_IsSteamGameRunning()
+            if is_playing and (is_new or not self.__m_is_playing):
+                self.__m_session += 1
+            self.__m_is_playing = is_playing
+            return self.__m_session if is_playing else 0
         except Exception:
-            return False
+            return 0
         finally:
             pass
 
-    def __m_is_followed_game_alive(self) -> bool:
-        """Return True while the remembered game process runs."""
+    def __m_forget_ended_games(self) -> bool:
+        """Drop the games that ended; the start time tells a reused process id apart."""
         try:
-            if not self.__m_game_pid:
-                return False
-            with ProcessHandle(self.__m_game_pid) as game:
-                return game.m_is_running()
+            for process_id, started in tuple(self.__m_games.items()):
+                with ProcessHandle(process_id) as game:
+                    if not game.m_is_running() or game.m_get_start_time() != started:
+                        del self.__m_games[process_id]
+            return True
         except Exception as exc:
             raise OSError(f"Game process check failed: {exc}") from exc
         finally:
             pass
 
-    def __m_find_game(self) -> bool:
-        """Search for a game and remember a full-screen one; True when a game runs."""
+    def __m_follow(self, process_id: int) -> bool:
+        """Remember a full-screen game (0 = none); True when it is another game than before."""
         try:
-            self.__m_game_pid = self.s_FindFullScreenProcess()
-            return self.__m_game_pid != 0 or self.s_IsSteamGameRunning()
+            if process_id == 0 or process_id in self.__m_games:
+                return False
+            is_seen_by_steam = self.__m_is_playing and not self.__m_games  # the same game
+            with ProcessHandle(process_id) as game:
+                self.__m_games[process_id] = game.m_get_start_time()
+            return not is_seen_by_steam
         except Exception as exc:
-            raise OSError(f"Game search failed: {exc}") from exc
+            raise OSError(f"Game process check failed: {exc}") from exc
         finally:
             pass
 
     @staticmethod
-    def s_CoversMonitor(window: int) -> bool:
-        """Return True for a borderless window as large as its screen."""
-        try:
-            if sys.platform != "win32":
-                return False
-            user = ctypes.WinDLL("user32")
-            user.MonitorFromWindow.restype = ctypes.c_void_p
-            style = user.GetWindowLongW(ctypes.c_void_p(window), GameActivityProbe.STYLE_INDEX)
-            if style & GameActivityProbe.STYLE_CAPTION == GameActivityProbe.STYLE_CAPTION:
-                return False
-            area = (ctypes.c_long * 4)()
-            # MONITORINFO: size, monitor RECT, work RECT, flags; a RECT is left, top, right, bottom
-            info = (ctypes.c_long * 10)()
-            info[0] = ctypes.sizeof(info)
-            monitor = user.MonitorFromWindow(
-                ctypes.c_void_p(window), GameActivityProbe.MONITOR_NEAREST
-            )
-            if not user.GetWindowRect(ctypes.c_void_p(window), ctypes.byref(area)):
-                return False
-            if not user.GetMonitorInfoW(ctypes.c_void_p(monitor), ctypes.byref(info)):
-                return False
-            screen_left, screen_top, screen_right, screen_bottom = info[1:5]
-            left, top, right, bottom = area[:]
-            covers_left_top = left <= screen_left and top <= screen_top
-            return covers_left_top and right >= screen_right and bottom >= screen_bottom
-        except Exception:
-            return False
-        finally:
-            pass
-
-    @staticmethod
-    def s_ForegroundWindow() -> tuple[int, int]:
-        """Return the window in front and its process id; (0, 0) for none or our own."""
-        try:
-            if sys.platform != "win32":
-                return 0, 0
-            user = ctypes.WinDLL("user32")
-            user.GetForegroundWindow.restype = ctypes.c_void_p
-            window = user.GetForegroundWindow()
-            if not window:
-                return 0, 0
-            pid = ctypes.c_ulong(0)
-            user.GetWindowThreadProcessId(ctypes.c_void_p(window), ctypes.byref(pid))
-            if pid.value in (0, os.getpid()):
-                return 0, 0
-            return int(window), pid.value
-        except Exception:
-            return 0, 0
-        finally:
-            pass
-
-    @staticmethod
-    def s_IsExclusiveFullScreen() -> bool:
+    def c_IsExclusiveFullScreen() -> bool:
         """Return True while Windows reports a program that owns the whole screen (Direct3D)."""
         try:
             if sys.platform != "win32":
@@ -124,18 +84,15 @@ class GameActivityProbe:
             pass
 
     @staticmethod
-    def s_IsBorderlessGame(window: int, pid: int) -> bool:
+    def c_IsBorderlessGame(window: ForegroundWindow) -> bool:
         """Return True for a borderless full-screen window that is not a known non-game."""
         try:
-            if sys.platform != "win32":
+            class_name = window.m_get_class_name().lower()
+            if class_name in GameWarningConstants.IGNORED_WINDOW_CLASSES:
                 return False
-            name = ctypes.create_unicode_buffer(256)
-            ctypes.WinDLL("user32").GetClassNameW(ctypes.c_void_p(window), name, 256)
-            if name.value.lower() in GameWarningConstants.IGNORED_WINDOW_CLASSES:
+            if not window.m_is_covering_screen():
                 return False
-            if not GameActivityProbe.s_CoversMonitor(window):
-                return False
-            with ProcessHandle(pid) as program:
+            with ProcessHandle(window.m_get_process_id()) as program:
                 return program.m_get_program_name() not in GameWarningConstants.IGNORED_PROGRAMS
         except Exception:
             return False
@@ -143,24 +100,24 @@ class GameActivityProbe:
             pass
 
     @staticmethod
-    def s_FindFullScreenProcess() -> int:
+    def c_FindFullScreenProcess() -> int:
         """Return the process id of a full-screen game in front, or 0."""
         try:
-            window, pid = GameActivityProbe.s_ForegroundWindow()
-            if not window:
+            front = ForegroundWindow.s_Find()
+            if front is None:
                 return 0
             is_game = (
-                GameActivityProbe.s_IsExclusiveFullScreen()
-                or GameActivityProbe.s_IsBorderlessGame(window, pid)
+                GameActivityProbe.c_IsExclusiveFullScreen()
+                or GameActivityProbe.c_IsBorderlessGame(front)
             )
-            return pid if is_game else 0
+            return front.m_get_process_id() if is_game else 0
         except Exception:
             return 0
         finally:
             pass
 
     @staticmethod
-    def s_IsSteamGameRunning() -> bool:
+    def c_IsSteamGameRunning() -> bool:
         """Return True when Steam says one of its games runs (also in a window)."""
         try:
             if sys.platform != "win32":

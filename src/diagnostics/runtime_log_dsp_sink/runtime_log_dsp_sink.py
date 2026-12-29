@@ -2,7 +2,7 @@
 
 from collections.abc import Mapping
 
-from src.diagnostics.enums import RuntimeEventCategory, RuntimeLogSeverity
+from src.diagnostics.enums import RuntimeEventCategory
 from src.diagnostics.runtime_log import RuntimeLog
 from src.dsp_core import DspLogSeverity, IDspLogSink
 
@@ -13,7 +13,7 @@ class RuntimeLogDspSink(IDspLogSink):
     def m_is_enabled(self, severity: DspLogSeverity) -> bool:
         """Return True when RuntimeLog would keep this severity."""
         try:
-            return RuntimeLog.s_IsEnabled(RuntimeLogSeverity(int(severity)))
+            return RuntimeLog.s_IsEnabled(severity)
         except Exception:
             return False
         finally:
@@ -34,14 +34,15 @@ class RuntimeLogDspSink(IDspLogSink):
             if component:
                 merged["component"] = component
             merged.update(fields)
-            skip = stack_skip + 1 if stack_skip >= 0 else -1
+            is_deferred = stack_skip < 0  # the DSP contract for "no call stack"
             return RuntimeLog.s_Write(
-                RuntimeLogSeverity(int(severity)),
+                severity,
                 message,
                 RuntimeEventCategory.DSP,
                 merged,
                 exc,
-                skip,
+                0 if is_deferred else stack_skip + 1,
+                location=RuntimeLog.LOCATION_DEFERRED if is_deferred else None,
             )
         except Exception:
             return False
