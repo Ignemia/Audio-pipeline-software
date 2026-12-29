@@ -210,14 +210,21 @@ class DeviceDiscoveryService:
         finally:
             pass
 
-    def m_ensure_scanned(self) -> bool:
-        """Scan the devices when none are cached; True when a list is cached afterwards."""
+    def m_ensure_scanned(self) -> ServiceResult[list[AudioDeviceInfo]]:
+        """Return the cached devices, after a scan when there are none.
+
+        An empty list means that there is no device; devices that cannot be read are an error.
+        The scan logs the cause, so the error says it in words for the user.
+        """
         try:
-            if not self.__m_cached_devices:
-                self.m_scan_devices()
-            return bool(self.__m_cached_devices)
+            if self.__m_cached_devices:
+                return ServiceResult.s_Ok(list(self.__m_cached_devices))
+            scanned = self.m_scan_devices()
+            if scanned.m_is_err():
+                return ServiceResult.s_Err(DeviceConstants.MSG_NO_DEVICE_RECORDS)
+            return scanned
         except Exception:
-            return False
+            return ServiceResult.s_Err(DeviceConstants.MSG_NO_DEVICE_RECORDS)
         finally:
             pass
 

@@ -6,6 +6,7 @@ class OutputRoutingConstants:
 
     KEY_STATUS: str = "status"
     KEY_VIRTUAL_OUTPUTS: str = "virtual_outputs"
+    KEY_DEVICE_PROBLEM: str = "device_problem"  # why there is no list of virtual outputs
     KEY_IS_VIRTUAL: str = "is_virtual"
     KEY_VIRTUAL_SOURCE: str = "virtual_source"
     MSG_RETRIEVED: str = "Output routing retrieved"

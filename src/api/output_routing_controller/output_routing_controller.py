@@ -64,21 +64,28 @@ class OutputRoutingController(BaseApiController):
             pass
 
     def __m_build_answer(self) -> dict[str, object]:
-        """Return saved routing, the virtual-input list and live stream status."""
+        """Return saved routing, the virtual-input list and live stream status.
+
+        Devices that cannot be read: the reason instead of the list, so the page keeps its own.
+        """
         try:
-            virtual = [
+            answer = {
+                **self.__m_routing.m_get_saved(),
+                OutputRoutingConstants.KEY_STATUS: self.__m_routing.m_get_stream_status(),
+            }
+            listed = self.__m_routing.m_list_virtual_outputs()
+            if listed.m_is_err():
+                answer[OutputRoutingConstants.KEY_DEVICE_PROBLEM] = listed.m_get_message()
+                return answer
+            answer[OutputRoutingConstants.KEY_VIRTUAL_OUTPUTS] = [
                 {
                     DeviceJsonKeys.INDEX: device.m_index,
                     DeviceJsonKeys.NAME: device.m_name,
                     OutputRoutingConstants.KEY_VIRTUAL_SOURCE: source.value,
                 }
-                for device, source in self.__m_routing.m_list_virtual_outputs()
+                for device, source in listed.m_get_data() or []
             ]
-            return {
-                **self.__m_routing.m_get_saved(),
-                OutputRoutingConstants.KEY_VIRTUAL_OUTPUTS: virtual,
-                OutputRoutingConstants.KEY_STATUS: self.__m_routing.m_get_stream_status(),
-            }
+            return answer
         except Exception as exc:
             raise RuntimeError(f"Output routing unavailable: {exc}") from exc
         finally:

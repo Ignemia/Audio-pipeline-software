@@ -44,7 +44,7 @@ def Config_Resolve_Input_Device(
     listed once per sound system, the saved system goes first.
     """
     try:
-        discovery.m_ensure_scanned()
+        scanned = discovery.m_ensure_scanned()
 
         dev_idx = current_cfg.m_input_device_index
         in_rate = current_cfg.m_input_sample_rate
@@ -79,6 +79,8 @@ def Config_Resolve_Input_Device(
             if mic_name
             else raw_idx in (None, dev_idx)
         )
+        if not is_kept and scanned.m_is_err():
+            return scanned.m_as_error()  # nobody knows whether it is there
         if not is_kept:
             return ServiceResult.s_Err(
                 StateStoreConstants.MSG_MIC_NOT_FOUND.format(mic=mic_name or raw_idx),

@@ -9,6 +9,7 @@ from dataclasses import replace
 from src.audio import (
     AudioDeviceInfo,
     AudioEngineService,
+    DeviceConstants,
     DeviceDiscoveryService,
     HardwareOutputStreamService,
     MasterOutputConstants,
@@ -81,18 +82,27 @@ class OutputRoutingService:
         finally:
             pass
 
-    def __m_find_output(self, name: str, allow_default: bool) -> AudioDeviceInfo | None:
-        """Return the output of that name; allow_default: else the default, else the first."""
+    def __m_find_output(
+        self, name: str, allow_default: bool
+    ) -> ServiceResult[AudioDeviceInfo | None]:
+        """Return the output of that name; allow_default: else the default, else the first.
+
+        None means that it is not there; devices that cannot be read are an error.
+        """
         try:
-            self.__m_discovery.m_ensure_scanned()
+            scanned = self.__m_discovery.m_ensure_scanned()
+            if scanned.m_is_err():
+                return scanned.m_as_error()
             outputs = self.__m_discovery.m_get_output_devices()
             found = next((dev for dev in outputs if dev.m_name == name), None)
             if found is not None or not allow_default:
-                return found
+                return ServiceResult.s_Ok(found)
             default = next((dev for dev in outputs if dev.m_is_default), None)
-            return default if default is not None else next(iter(outputs), None)
-        except Exception:
-            return None
+            return ServiceResult.s_Ok(
+                default if default is not None else next(iter(outputs), None)
+            )
+        except Exception as exc:
+            return ServiceResult.s_Err(f"{DeviceConstants.MSG_NO_DEVICE_RECORDS}: {exc}")
         finally:
             pass
 
@@ -112,11 +122,18 @@ class OutputRoutingService:
     ) -> bool:
         """Open sink on the named device at the engine rate/block; keep it if already open there.
 
-        A capture-only device reports error with the reason; an absent one reports missing. An
-        error raises.
+        A capture-only device reports error with the reason; an absent one reports missing.
+        Devices that cannot be read report an error that is retried. An error raises.
         """
         try:
-            device = self.__m_find_output(name, allow_default)
+            found = self.__m_find_output(name, allow_default)
+            if found.m_is_err():
+                reason = MasterOutputConstants.MSG_DEVICES_UNREADABLE.format(
+                    problem=found.m_get_message()
+                )
+                sink.m_set_error(name, reason, is_retryable=True)
+                return False
+            device = found.m_get_data()
             if device is None:
                 if self.__m_is_recording_device(name):
                     return sink.m_set_error(name, MasterOutputConstants.MSG_RECORDING_DEVICE)
@@ -363,15 +380,24 @@ class OutputRoutingService:
         finally:
             pass
 
-    def m_list_virtual_outputs(self) -> list[tuple[AudioDeviceInfo, VirtualOutputSource]]:
-        """Return every output that is a virtual input of another app, and who says so."""
+    def m_list_virtual_outputs(
+        self,
+    ) -> ServiceResult[list[tuple[AudioDeviceInfo, VirtualOutputSource]]]:
+        """Return every output that is a virtual input of another app, and who says so.
+
+        An error when the devices cannot be read.
+        """
         try:
-            self.__m_discovery.m_ensure_scanned()
+            scanned = self.__m_discovery.m_ensure_scanned()
+            if scanned.m_is_err():
+                return scanned.m_as_error()
             classified = (
                 (device, self.m_classify(device.m_name))
                 for device in self.__m_discovery.m_get_output_devices()
             )
-            return [(device, source) for device, source in classified if source is not None]
+            return ServiceResult.s_Ok(
+                [(device, source) for device, source in classified if source is not None]
+            )
         except Exception:
             raise
         finally:

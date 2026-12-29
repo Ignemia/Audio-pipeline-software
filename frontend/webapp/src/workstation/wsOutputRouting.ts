@@ -3,7 +3,7 @@ import { API_PATHS } from '../constants/apiPaths';
 import { TOAST_BRIEF_MS, TOAST_LONG_MS } from '../constants/toastConstants';
 import { reactive } from 'vue';
 import type { MonitorTarget, OutputRoutingPayload, ServerAudioDevice, SinkStatus } from '../types/outputRouting';
-import { unreadText, type ReadOutcome } from './deviceOptions';
+import { UNREADABLE_TEXT, unreadText, type ReadOutcome } from './deviceOptions';
 import { takeAudioDevices } from './audioDevices';
 import { showToast } from './toast';
 import { record, recordOrNull, text } from './apiValues';
@@ -41,13 +41,19 @@ function asSink(raw: unknown): SinkStatus | null {
   return recordOrNull(raw) as SinkStatus | null;
 }
 
-/** Take the routing of an answer over. */
+/** Whether the app could read the devices for this answer. */
+function routingOutcome(data: Record<string, unknown>): ReadOutcome {
+  return data.device_problem ? 'unreadable' : true;
+}
+
+/** Take the routing of an answer over; without a list of virtual inputs the last one stays. */
 function applyRouting(data: Record<string, unknown>): boolean {
   outputRouting.masterDevice = text(data.master_output_device);
   outputRouting.monitorTarget = data.monitor_output_target === 'hardware' ? 'hardware' : 'browser';
   outputRouting.monitorDevice = text(data.monitor_device_name);
   outputRouting.userFlags = Array.isArray(data.user_virtual_outputs) ? (data.user_virtual_outputs as string[]) : [];
-  outputRouting.virtualOutputs = asDevices(data.virtual_outputs);
+  outputRouting.routingRead = routingOutcome(data);
+  if (outputRouting.routingRead === true) outputRouting.virtualOutputs = asDevices(data.virtual_outputs);
   const status = record(data.status);
   outputRouting.master = asSink(status.master);
   outputRouting.monitor = asSink(status.monitor);
@@ -58,27 +64,34 @@ function applyRouting(data: Record<string, unknown>): boolean {
 export async function loadOutputRouting(): Promise<boolean> {
   const sentAt = routingChanges;
   const data = await fetchData(API_PATHS.outputRouting);
-  outputRouting.routingRead = data !== null;
+  outputRouting.routingRead = data ? routingOutcome(data) : false;
   if (!data) return false;
   return sentAt === routingChanges ? applyRouting(data) : true;
 }
 
 /** Read the devices of the app's computer. */
 export async function loadServerDevices(): Promise<boolean> {
-  const data = await fetchData(API_PATHS.devices);
-  if (data) applyDevices(data);
-  outputRouting.devicesRead = data !== null;
-  return data !== null;
+  try {
+    const data = acceptedData(await apiCall('GET', API_PATHS.devices));
+    if (data) applyDevices(data);
+    outputRouting.devicesRead = data ? true : 'unreadable';
+    return data !== null;
+  } catch {
+    outputRouting.devicesRead = false;
+    return false;
+  }
 }
 
 /** What the output dialog says while it lists no virtual input. */
 export function noCableText(): string {
+  if (outputRouting.routingRead === 'unreadable') return `${UNREADABLE_TEXT}. Press “↻ Refresh devices” to try again.`;
   return unreadText(outputRouting.routingRead)
     || 'No virtual cable found. Install one, for example VB-Cable, then press “↻ Refresh devices”.';
 }
 
 /** What the add dialog says when it has no playback device to offer. */
 export function noPlaybackText(): string {
+  if (outputRouting.devicesRead === 'unreadable') return `${UNREADABLE_TEXT}. Close this and press “↻ Refresh devices” to try again.`;
   if (outputRouting.devicesRead === false) return 'The devices could not be read. Check that the app is running, then open this again.';
   return unreadText(outputRouting.devicesRead) || 'Every playback device is already listed as a virtual input.';
 }

@@ -8,6 +8,12 @@ Phase 3 baseline of 2026-12-04, which covers everything before it.
 
 # Unreleased
 
+## Devices that cannot be read are not called missing (2026-12-29)
+
+- When Windows does not let the app read the sound devices, the page says **The sound devices could not be read**. It
+  used to say that there are none, or that every device is already listed.
+- A chosen output then stays chosen, and the app tries again by itself until it can open it.
+
 ## Room echo removal follows the room time that is set (2026-12-29)
 
 - **Room RT60 Decay** of Echo Cancelling now means what it says: the estimated room echo falls by 60 dB in the time that

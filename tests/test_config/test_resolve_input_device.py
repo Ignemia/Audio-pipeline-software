@@ -2,7 +2,7 @@
 
 from unittest.mock import MagicMock
 
-from src.audio import AudioEngineConfig, DeviceDiscoveryService
+from src.audio import AudioEngineConfig, DeviceConstants, DeviceDiscoveryService
 from src.config import GlobalUpdateRequest
 from src.config.global_settings_apply_service.utils import Config_Resolve_Input_Device
 from src.config.present_microphone import PresentMicrophone
@@ -50,6 +50,26 @@ class TestResolveInputDevice:
             by_name = GlobalUpdateRequest(m_mic_name="Headset", m_mic_index=0)
             found = Config_Resolve_Input_Device(discovery, config, by_name).m_get_data()
             assert found is not None and found.m_device_index == 1
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_a_new_microphone_is_not_called_missing_when_nothing_can_be_read(self) -> None:
+        """The present one stays; for another one the answer says that the devices are unread."""
+        try:
+            backend = MockAudioBackendProvider()
+            backend.m_host_apis = []
+            discovery = DeviceDiscoveryService(backend=backend)
+            present = PresentMicrophone(("Desk mic",))
+            asked = [
+                Config_Resolve_Input_Device(
+                    discovery, AudioEngineConfig(), GlobalUpdateRequest(m_mic_name=name), present
+                )
+                for name in ("Desk mic", "Headset")
+            ]
+            assert asked[0].m_is_ok()
+            assert asked[1].m_get_message() == DeviceConstants.MSG_NO_DEVICE_RECORDS
         except Exception:
             raise
         finally:

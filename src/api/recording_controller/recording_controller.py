@@ -65,7 +65,7 @@ class RecordingController(BaseApiController):
         try:
             dev_idx = self.__m_engine.m_get_config().m_input_device_index
             if self.__m_discovery is not None:
-                self.__m_discovery.m_ensure_scanned()
+                self.__m_discovery.m_ensure_scanned()  # without a list the node has the name
                 if dev_idx is not None:
                     found = self.__m_discovery.m_find_device_by_index(dev_idx).m_get_data()
                     if found is not None:

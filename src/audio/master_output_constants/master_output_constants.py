@@ -29,6 +29,7 @@ class MasterOutputConstants:
     MSG_ERROR: str = "Output stream error"
     MSG_PERIOD_TOO_LONG: str = "The device asks for more samples at once than the app can hand over"
     MSG_DEVICE_NOT_FOUND: str = "Device '{name}' not found"
+    MSG_DEVICES_UNREADABLE: str = "{problem}. The app tries again by itself"
     MSG_STREAM_STOPPED: str = (
         "The device stopped the stream (unplugged, disabled or in exclusive use by another app)"
     )
