@@ -35,15 +35,12 @@ class TolerantSettingsLoader:
 
     def __init__(
         self,
-        domains: SettingsValueDomainResolver | None = None,
         graph: AudioGraphService | None = None,
         env_policy: RuntimeEnvironmentPolicy | None = None,
     ) -> None:
         """Initialize tolerant settings loader."""
         try:
-            self.__m_domains: SettingsValueDomainResolver = (
-                domains if domains is not None else SettingsValueDomainResolver()
-            )
+            self.__m_domains: SettingsValueDomainResolver = SettingsValueDomainResolver()
             self.__m_eq_curve_rules: EqCurveImportRules = EqCurveImportRules(self.__m_domains)
             self.__m_graph_merger: SettingsGraphMerger = SettingsGraphMerger(
                 domains=self.__m_domains,

@@ -13,12 +13,10 @@ from src.dsp_core import ServiceResult, StatusCode
 class SettingsImportService:
     """Orchestrates tolerant load, live application, then persistence for one import request."""
 
-    def __init__(self, loader: TolerantSettingsLoader | None = None) -> None:
+    def __init__(self, loader: TolerantSettingsLoader) -> None:
         """Initialize settings import orchestrator."""
         try:
-            self.__m_loader: TolerantSettingsLoader = (
-                loader if loader is not None else TolerantSettingsLoader()
-            )
+            self.__m_loader: TolerantSettingsLoader = loader
         except Exception as exc:
             raise ValueError("Failed to initialize SettingsImportService") from exc
         finally:

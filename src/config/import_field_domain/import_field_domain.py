@@ -35,7 +35,6 @@ class ImportFieldDomain:
     def s_FloatRange(
         minimum: float | None = None,
         maximum: float | None = None,
-        allows_none: bool = False,
     ) -> "ImportFieldDomain":
         """Build an inclusive continuous interval (unbounded on a side left as None)."""
         try:
@@ -43,7 +42,6 @@ class ImportFieldDomain:
                 kind=ImportFieldKind.FLOAT_RANGE,
                 minimum=minimum,
                 maximum=maximum,
-                allows_none=allows_none,
             )
         except Exception as exc:
             raise RuntimeError("Failed to construct float range domain") from exc
