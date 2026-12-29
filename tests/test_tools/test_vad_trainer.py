@@ -120,13 +120,11 @@ class TestVadTrainer:
             if case == "crash":
                 forward = ResonantVadCnn.m_forward
 
-                def fail_in_validation(
-                    model: ResonantVadCnn, x: object, training: bool = False
-                ) -> object:
+                def fail_in_validation(model: ResonantVadCnn, x: object) -> object:
                     """Out of memory only outside training."""
-                    if not training:
+                    if not model.m_get_container().training:
                         raise MemoryError("out of memory")
-                    return forward(model, x, training)
+                    return forward(model, x)
 
                 monkeypatch.setattr(ResonantVadCnn, "m_forward", fail_in_validation)
             res = trainer.m_train(1)

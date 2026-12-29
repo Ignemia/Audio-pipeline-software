@@ -117,12 +117,15 @@ class ResonantVadCnn:
         finally:
             pass
 
-    def m_forward(self, x: Any, training: bool = False) -> Any:
-        """Sequence pass: features [B, 64, T] -> logits [B, 2, T] (speech, singing)."""
+    def m_forward(self, x: Any) -> Any:
+        """Sequence pass: features [B, 64, T] -> logits [B, 2, T] (speech, singing).
+
+        Dropout and batch norm follow the container's train() / eval() state.
+        """
         try:
             h = self.__m_container["inp"](x)
             for block in self.__m_blocks:
-                h = block.m_forward(h, training)
+                h = block.m_forward(h)
             return self.__m_container["head"](h)
         except Exception as exc:
             raise RuntimeError(f"Model forward failed: {exc}") from exc

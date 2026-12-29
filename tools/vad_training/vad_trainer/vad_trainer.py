@@ -153,7 +153,7 @@ class VadTrainer:
                 if batch is None:
                     continue
                 optimizer.zero_grad()
-                logits = self.__m_model.m_forward(batch.m_features, True)
+                logits = self.__m_model.m_forward(batch.m_features)
                 loss = self.__m_loss(logits, batch.m_labels)
                 loss.backward()
                 optimizer.step()
@@ -180,7 +180,7 @@ class VadTrainer:
                     idx = np.arange(start, min(start + self.__m_batch, self.__m_val.m_size()))
                     batch = self.__m_batch_of(self.__m_val, idx)
                     if batch is not None:
-                        logits = self.__m_model.m_forward(batch.m_features, False)
+                        logits = self.__m_model.m_forward(batch.m_features)
                         losses.append(float(self.__m_loss(logits, batch.m_labels).item()))
             skipped = self.m_skipped - skipped_before
             if skipped > VadTrainingConstants.MAX_SKIPPED_FRACTION * self.__m_val.m_size():

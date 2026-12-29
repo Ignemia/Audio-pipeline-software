@@ -59,12 +59,12 @@ class SeparableConvBlock:
         finally:
             pass
 
-    def m_forward(self, x: Any, training: bool = False) -> Any:
+    def m_forward(self, x: Any) -> Any:
         """Whole-sequence pass [B, C, T] -> [B, C, T] with causal zero left padding."""
         try:
             torch = self.__m_host.m_require("torch")
             padded = torch.nn.functional.pad(x, (self.m_cache_length(), 0))
-            return self.__m_apply(padded, x, training)
+            return self.__m_apply(padded, x)
         except Exception as exc:
             raise RuntimeError(f"Block forward failed: {exc}") from exc
         finally:
@@ -76,20 +76,20 @@ class SeparableConvBlock:
             torch = self.__m_host.m_require("torch")
             window = torch.cat([cache, x], dim=2)
             new_cache = window[:, :, 1:]
-            return self.__m_apply(window, x, False), new_cache
+            return self.__m_apply(window, x), new_cache
         except Exception as exc:
             raise RuntimeError(f"Block step failed: {exc}") from exc
         finally:
             pass
 
-    def __m_apply(self, window: Any, residual: Any, training: bool) -> Any:
+    def __m_apply(self, window: Any, residual: Any) -> Any:
         """Depthwise valid conv, pointwise mix, BN, ReLU, dropout and the residual add."""
         try:
             torch = self.__m_host.m_require("torch")
             layers = self.__m_layers
             y = layers["pw"](layers["dw"](window))
             y = torch.relu(layers["bn"](y))
-            y = torch.nn.functional.dropout(y, self.__m_dropout, training)
+            y = torch.nn.functional.dropout(y, self.__m_dropout, layers.training)
             return y + residual
         except Exception as exc:
             raise RuntimeError(f"Block apply failed: {exc}") from exc
