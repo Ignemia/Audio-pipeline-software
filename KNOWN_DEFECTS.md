@@ -12,9 +12,9 @@ kept as history; there is nothing left to check for them.
 | Defect | Severity | Status | Problem |
 | :--- | :--- | :--- | :--- |
 | `KD-068` | Critical | Mitigated | A Preempted Web or Telemetry Thread Stops All Audio Threads for up to 100 ms (Interpreter Lock) |
-| `KD-069` | Critical | Open | The Echo Canceller Makes Steps Every 2.7 ms While the Headset Plays Sound |
+| `KD-069` | Critical | In Progress | The Echo Canceller Makes Steps Every 2.7 ms While the Headset Plays Sound |
 | `KD-072` | High | Mitigated | A Late Microphone Callback or a Full Input Buffer Cuts Samples Out of the Voice |
-| `KD-073` | High | Open | A Late Denoise Block Lets the Raw Microphone Through for About 21 ms |
+| `KD-073` | High | In Progress | A Late Denoise Block Lets the Raw Microphone Through for About 21 ms |
 | `KD-074` | High | In Progress | The Output Skips Queued Sound Without a Blend After a Stall |
 | `KD-076` | High | Open | The Compressor Raises the Voice After the Limiter, and the Output Cuts the Peaks Off |
 | `KD-078` | Medium | Open | Key and Mouse Clicks Pass While the Speech Gate Is Open |
@@ -161,7 +161,7 @@ A listener on a call hears "random bursts of clicking sounds" from the app's vir
 
 ### `KD-069` — The Echo Canceller Makes Steps Every 2.7 ms While the Headset Plays Sound
 
-- **Status**: `Open` (2026-12-28)
+- **Status**: `In Progress` (2026-12-28; the steps are blended away since 2026-12-29, see "Left to do")
 - **Severity**: `Critical` (needs no load; the most frequent click source measured, also without any echo)
 - **Component**: `src/dsp_nodes/aec/pbfdaf_echo_canceller/pbfdaf_echo_canceller.py` (`__m_promote_shadow`, `__m_guard_foreground`), `src/dsp_nodes/aec/pbfdaf_echo_canceller/dsp.py` (`Aec_Project_Non_Amplifying`)
 - **Reported During**: sweep for `KD-068`, 2026-12-28
@@ -227,7 +227,7 @@ A listener on a call hears "random bursts of clicking sounds" from the app's vir
 
 ### `KD-073` — A Late Denoise Block Lets the Raw Microphone Through for About 21 ms
 
-- **Status**: `Open` (2026-12-28)
+- **Status**: `In Progress` (2026-12-28; the three fixes below are in since 2026-12-29, see "Left to do")
 - **Severity**: `High`
 - **Component**: `src/dsp_nodes/denoise/denoise_inference_worker/denoise_inference_worker.py` (`m_pull`), `src/dsp_math/dry_wet_mixer/dry_wet_mixer.py` (`m_mix_into`), `src/dsp_nodes/denoise/denoise_constants/denoise_constants.py` (`DEFAULT_STABILITY_MS`, `SPEED_LIMIT_P95_MS`)
 - **Reported During**: denoise fixes, 2026-12-28
@@ -494,6 +494,11 @@ A listener on a call hears "random bursts of clicking sounds" from the app's vir
 
 Computing time is not the cause: one Silero step takes `0.13-0.36 ms`.
 
+**Added since this was measured (2026-12-29, clicking fixes).** The output keeps `40 ms` ready instead of `20`
+(`KD-070`), Windows' device buffer is `50 ms` instead of `20` (`KD-071`), and AI Denoise has a stability buffer of
+`20 ms` in new setups (`KD-073`). The last one raises the AI Denoise row to `90.7 ms` and the total to about `257 ms`;
+the two output buffers come on top of the table, on the way to the virtual cable.
+
 #### Measurements (2026-12-28, offline)
 278 word starts after at least `0.3 s` of silence (LibriSpeech dev-clean with word alignments), the same with MUSAN noise at `10 dB` SNR, and 31 minutes of MUSAN noise alone. The open threshold of each variant was raised until it opened on noise no more often than today (`1.0` per minute), so the rows are comparable.
 
@@ -520,6 +525,9 @@ Nothing is approved yet. Each step needs its research note and an approved plan.
 | 1 | **Let the waits overlap**: decide where the speech gate is now, but mute after AI Denoise. The denoiser's `70.7 ms` then count as lookahead. Protection stays the same with `50 ms` of own lookahead. | about `167 ms` |
 | 2 | **Ask Silero every `8 ms`**, without Minimum Speech Time and with a higher threshold. Lookahead `20 ms`; more word starts in time than today (`77 / 61 %` against `64 / 48 %`). | about `137 ms` |
 | 3 | **Check the noise gate's `20 ms`**: let the speech detector listen before it, so that this delay counts as lookahead too. | about `117 ms` |
+
+The expected totals below, and the sums after them, do not have the delays added on 2026-12-29 (see above): the
+output reserve alone is `20 ms` larger than assumed here.
 
 Each total includes the steps above it. They are calculated from the table above, not measured, and exclude the output buffer and device delay of the virtual cable, and what a real microphone takes above one block.
 
