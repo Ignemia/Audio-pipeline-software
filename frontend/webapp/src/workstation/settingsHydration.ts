@@ -4,6 +4,7 @@ import { takeEnvironment, takeSchemaVersion } from './appFacts';
 import { audioDevices } from './audioDevices';
 import { setHydrating } from './connection';
 import { pickDefaultInputDevice } from './micOptions';
+import { forgetOpenChanges } from './savedChange';
 import type { SavedEdge, SavedGlobals, SavedNode, SettingsDocument } from './settingsDocument';
 import { showWindowSize } from './windowLayout';
 import { dropLockedNodes, syncAuditionStateFromServer } from './wsAudition';
@@ -109,6 +110,7 @@ export function applyHydratedSettings(settings: SettingsDocument | null, extras:
   if (!settings) return false;
   if (settings.schemaVersion !== null) takeSchemaVersion(settings.schemaVersion);
   setHydrating(true);
+  forgetOpenChanges();
   try {
     takeGlobals(settings.globals);
     takeNodes(settings.nodes);

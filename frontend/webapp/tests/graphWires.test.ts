@@ -5,6 +5,8 @@ import { holdNext, resetPage, sentTo, settle } from './appHarness.ts';
 import type { NodeId } from '../src/types/pipeline.ts';
 
 const { connection } = await import('../src/workstation/connection.ts');
+const { readSettingsDocument } = await import('../src/workstation/settingsDocument.ts');
+const { applyHydratedSettings } = await import('../src/workstation/settingsHydration.ts');
 const { activeNodes, CANONICAL_MAIN_CHAIN, graphEdges } = await import('../src/workstation/wsState.ts');
 const { addNode, connectNodes, removeEdge, removeNode, resetDefaultWiring } = await import('../src/workstation/wsGraph.ts');
 
@@ -137,4 +139,33 @@ test('a refused second change goes back to the wires of the first', async () => 
   release({ isRefused: true });
   await settle();
   assert.deepEqual(wires(), saved);
+});
+
+test('a second quick change waits for the first answer, and both refused leave the wires of the app', async () => {
+  const saved = wires();
+  const answerFirst = holdNext(EDGES);
+  const answerSecond = holdNext(EDGES);
+  removeEdge('w0');
+  removeNode('comp');
+  await settle();
+  assert.equal(sentTo(EDGES).length, 1, 'the second change waits');
+  answerFirst({ isRefused: true });
+  await settle();
+  assert.equal(sentTo(EDGES).length, 2);
+  assert.equal(activeNodes.has('comp'), false, 'the newer change still waits for its own answer');
+  answerSecond({ isLost: true });
+  await settle();
+  assert.deepEqual(wires(), saved);
+  assert.equal(activeNodes.has('comp'), true);
+});
+
+test('settings that replace the page stay when an older change is refused afterwards', async () => {
+  const answer = holdNext(EDGES);
+  removeEdge('w0');
+  await settle();
+  const saved = { schema_version: 1, graph: { active_nodes: ['input', 'output'], edges: [{ source_id: 'input', target_id: 'output' }] } };
+  assert.equal(applyHydratedSettings(readSettingsDocument(saved)), true);
+  answer({ isRefused: true });
+  await settle();
+  assert.deepEqual(wires(), ['input output pin-in']);
 });
