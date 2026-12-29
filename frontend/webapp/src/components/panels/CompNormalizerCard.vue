@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // The live level display of the compressor's Basic view; an example moves while nothing is reported.
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import { computed, ref, watch } from 'vue';
 import { clampNumber } from '../../../../shared/src/types/common';
 import { CompressorUiConstants } from '../../constants/compressorUiConstants';
 import { SILENCE_TEXT } from '../../constants/levelMeterUiConstants';
@@ -8,6 +8,7 @@ import { compMetrics, levelPercent, lufsText, type Metrics } from '../../worksta
 import { signedText } from '../../workstation/minusSign';
 import { bridge } from '../../workstation/wsState';
 import HelpBtn from './HelpBtn.vue';
+import { useAnimationLoop } from '../../workstation/useAnimationLoop';
 
 const props = defineProps<{ whisperBoost: number; yellTame: number; targetVolume: number }>();
 
@@ -17,7 +18,6 @@ const levelText = ref('');
 const livePill = ref<string | null>(null);
 const liveWhisper = ref<string | null>(null);
 const liveScream = ref<string | null>(null);
-let animId: number | null = null;
 let animTime = 0;
 
 /** The level the display shows: the compressor's own, else the output's, else silence. */
@@ -58,7 +58,6 @@ function frame(): void {
     levelText.value = '';
     barWidth.value = `${Math.round(out * 100)}%`;
   }
-  animId = requestAnimationFrame(frame);
 }
 
 // A changed Basic choice makes the reading it produced out of date.
@@ -74,12 +73,7 @@ const lufs = computed(() => {
   return compReading ? lufsText(compReading[CompressorUiConstants.TELEM_MOMENTARY_LUFS]) : CompressorUiConstants.LUFS_NO_READING_TEXT;
 });
 
-onMounted(() => {
-  animId = requestAnimationFrame(frame);
-});
-onBeforeUnmount(() => {
-  if (animId) cancelAnimationFrame(animId);
-});
+useAnimationLoop(frame);
 </script>
 
 <template>

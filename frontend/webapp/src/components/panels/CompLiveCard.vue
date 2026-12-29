@@ -4,6 +4,7 @@ import { computed } from 'vue';
 import { CompressorUiConstants } from '../../constants/compressorUiConstants';
 import { bridge } from '../../workstation/wsState';
 import { compMetrics, dbText, lufsText } from '../../workstation/liveTelemetry';
+import LivePills from './LivePills.vue';
 
 const metrics = computed(() => compMetrics(bridge.latestTelemetry));
 const led = computed(() => {
@@ -37,11 +38,6 @@ const pills = computed(() => {
       <span>Live Compressor Telemetry</span>
       <span id="comp-live-state" class="ra-diag-led" :class="{ 'is-active': led.active, 'is-warn': led.warn }">{{ led.text }}</span>
     </div>
-    <div class="ra-dsp-live-grid">
-      <div v-for="p in pills" :key="p.id" class="ra-live-card__tile">
-        <span class="ra-live-card__label"><span>{{ p.label }}</span></span>
-        <span :id="p.id" class="ra-live-card__value">{{ p.text }}</span>
-      </div>
-    </div>
+    <LivePills :pills="pills" />
   </div>
 </template>

@@ -14,10 +14,9 @@ import IoLiveMeter from './IoLiveMeter.vue';
 import { gainSlider, smoothingSlider } from './ioSliders';
 import ParamSlider from './ParamSlider.vue';
 import SubTabs from './SubTabs.vue';
+import { inputValue } from '../../workstation/inputEvents';
 
 const props = defineProps<{ type: NodeId; nodeState: NodeBaseState; adv: boolean }>();
-/** The value of the input or list an event came from. */
-const val = (ev: Event): string => (ev.target as HTMLInputElement).value;
 
 const dcOn = computed(() => props.nodeState.dcBlock !== false);
 const phaseInv = computed(() => Boolean(props.nodeState.phaseInvert));
@@ -45,7 +44,7 @@ const smoothing = computed(() => smoothingSlider(num(props.nodeState.gainSmoothM
             <span class="ra-param-name-wrap"><span>Recording Input Microphone</span><HelpBtn help-key="io_mic" /></span>
             <span id="val-input-mic-badge" class="ra-param-val">{{ micBadge }}</span>
           </div>
-          <select v-select-face id="input-mic-select" class="ra-param-select" @change="handleInputMicChange(val($event))">
+          <select v-select-face id="input-mic-select" class="ra-param-select" @change="handleInputMicChange(inputValue($event))">
             <option v-for="o in micOptions" :key="o.value" :value="o.value" :selected="o.value === selectedMic">{{ o.label }}</option>
           </select>
           <div v-if="isLowQuality" id="input-mic-quality" class="ra-form-hint">{{ LOW_QUALITY_MIC_HINT }}</div>

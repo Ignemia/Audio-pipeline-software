@@ -1,12 +1,13 @@
 <script setup lang="ts">
 // The live level display of the limiter's Basic view; an example moves while nothing is reported.
-import { onBeforeUnmount, onMounted, ref } from 'vue';
+import { ref } from 'vue';
 import { LimiterUiConstants } from '../../constants/limiterUiConstants';
 import { dbToMeterPct } from '../../workstation/limiterMeter';
 import { SILENCE_TEXT } from '../../constants/levelMeterUiConstants';
 import { nodeCustomMetrics } from '../../workstation/liveTelemetry';
 import { bridge } from '../../workstation/wsState';
 import HelpBtn from './HelpBtn.vue';
+import { useAnimationLoop } from '../../workstation/useAnimationLoop';
 
 const props = defineProps<{ ceiling: number; lookahead: number }>();
 
@@ -15,7 +16,6 @@ const barWidth = ref('');
 const levelText = ref('');
 const limiting = ref(false);
 const grText = ref('0.0');
-let animId: number | null = null;
 let animTime = 0;
 
 /** One frame of the level display: live values, or an example while there are none. */
@@ -47,15 +47,9 @@ function frame(): void {
   levelText.value = peakDb <= LimiterUiConstants.METER_MIN_DB ? SILENCE_TEXT : `${peakDb.toFixed(1)} dB`;
   limiting.value = isLimiting;
   grText.value = grDb.toFixed(1);
-  animId = requestAnimationFrame(frame);
 }
 
-onMounted(() => {
-  animId = requestAnimationFrame(frame);
-});
-onBeforeUnmount(() => {
-  if (animId) cancelAnimationFrame(animId);
-});
+useAnimationLoop(frame);
 </script>
 
 <template>

@@ -17,10 +17,9 @@ import DenoiseLiveCard from './DenoiseLiveCard.vue';
 import DenoiseModelCard from './DenoiseModelCard.vue';
 import HelpBtn from './HelpBtn.vue';
 import SubTabs from './SubTabs.vue';
+import { inputValue } from '../../workstation/inputEvents';
 
 const props = defineProps<{ type: NodeId; nodeState: NodeBaseState; adv: boolean }>();
-/** The text of the input that raised the event. */
-const inputValue = (ev: Event): string => (ev.target as HTMLInputElement).value;
 const limit = computed(() => Number(props.nodeState.limit ?? DENOISE_DEFAULT_LIMIT_DB));
 const stability = computed(() => Number(props.nodeState.stabilityMs ?? 0));
 const device = computed(() => String(props.nodeState.device ?? 'auto'));

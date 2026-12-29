@@ -9,10 +9,9 @@ import { gainSlider, smoothingSlider } from './ioSliders';
 import OutputDestinationPicker from './OutputDestinationPicker.vue';
 import ParamSlider from './ParamSlider.vue';
 import SubTabs from './SubTabs.vue';
+import { inputValue } from '../../workstation/inputEvents';
 
 const props = defineProps<{ type: NodeId; nodeState: NodeBaseState; adv: boolean }>();
-/** The value of the input an event came from. */
-const val = (ev: Event): string => (ev.target as HTMLInputElement).value;
 
 const outCap = computed(() => num(props.nodeState.outputCap, 0.0));
 // A state from before the output kept its level as 'gain' holds it as 'trim'.
@@ -34,7 +33,7 @@ const smoothing = computed(() => smoothingSlider(num(props.nodeState.gainSmoothM
             <span class="ra-param-name-wrap"><span>Output Volume Cap (Ceiling)</span><HelpBtn help-key="io_cap" /></span>
             <span id="val-io-cap" class="ra-param-val">{{ outCap.toFixed(1) }} dBFS</span>
           </div>
-          <input type="range" class="ra-param-slider" min="-36" max="0" step="0.5" :value="outCap" @input="nodeState.outputCap = parseFloat(val($event))">
+          <input type="range" class="ra-param-slider" min="-36" max="0" step="0.5" :value="outCap" @input="nodeState.outputCap = parseFloat(inputValue($event))">
         </div>
         <ParamSlider v-if="adv" class="ra-param-card--wide" :slider="smoothing" @change="nodeState.gainSmoothMs = $event" />
       </template>

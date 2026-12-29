@@ -5,16 +5,15 @@ import { applyPopupToggle, setNodeConfigMode } from '../../workstation/wsPopup';
 import HelpBtn from './HelpBtn.vue';
 import SubTabs from './SubTabs.vue';
 import { signedText } from '../../workstation/minusSign';
+import { numberOr } from '../../workstation/apiValues';
 
 const props = defineProps<{ type: NodeId; nodeState: NodeBaseState; adv: boolean }>();
-/** A node value as a number; 0 without one. */
-const toNumber = (value: unknown): number => Number(value ?? 0);
 /** The name of the saved reference microphone. */
 const deviceName = (): string => String(props.nodeState.dev ?? '');
 /** The delay compensation in samples at the app's rate. */
-const delaySamples = (): number => Math.round(toNumber(props.nodeState.delayComp) * AncUiConstants.SAMPLES_PER_MS);
+const delaySamples = (): number => Math.round(numberOr(props.nodeState.delayComp) * AncUiConstants.SAMPLES_PER_MS);
 /** How far apart the microphones are for the delay compensation to fit, in centimetres. */
-const spacingCm = (): number => toNumber(props.nodeState.delayComp) * AncUiConstants.SOUND_CM_PER_MS;
+const spacingCm = (): number => numberOr(props.nodeState.delayComp) * AncUiConstants.SOUND_CM_PER_MS;
 /** Write a slider's number into the node. */
 function setNum(key: string, event: Event): void {
   props.nodeState[key] = parseFloat((event.target as HTMLInputElement).value);
@@ -39,7 +38,7 @@ function setNum(key: string, event: Event): void {
         <div class="ra-param-card ra-param-card--wide">
           <div class="ra-param-label-row">
             <span class="ra-param-name-wrap"><span>Ambient Gain Trim</span><HelpBtn help-key="anc_input_trim" /></span>
-            <span id="val-ancin-trim" class="ra-param-val">{{ signedText(toNumber(nodeState.trim)) }} dB</span>
+            <span id="val-ancin-trim" class="ra-param-val">{{ signedText(numberOr(nodeState.trim)) }} dB</span>
           </div>
           <input type="range" class="ra-param-slider" v-bind="AncUiConstants.TRIM_SLIDER" :value="nodeState.trim" @input="setNum('trim', $event)">
         </div>
@@ -48,7 +47,7 @@ function setNum(key: string, event: Event): void {
         <div class="ra-param-card ra-param-card--wide">
           <div class="ra-param-label-row">
             <span class="ra-param-name-wrap"><span>Physical Delay Compensation</span><HelpBtn help-key="anc_input_delay" /></span>
-            <span id="val-ancin-delay" class="ra-param-val">{{ toNumber(nodeState.delayComp).toFixed(1) }} ms</span>
+            <span id="val-ancin-delay" class="ra-param-val">{{ numberOr(nodeState.delayComp).toFixed(1) }} ms</span>
           </div>
           <input type="range" class="ra-param-slider" v-bind="AncUiConstants.DELAY_COMP_SLIDER" :value="nodeState.delayComp" @input="setNum('delayComp', $event)">
           <div class="ra-form-hint ra-param-note">

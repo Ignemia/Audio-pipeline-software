@@ -11,12 +11,10 @@ import HelpBtn from './HelpBtn.vue';
 import ParamSlider from './ParamSlider.vue';
 import { nodeSlider } from './sliderSpec';
 import SubTabs from './SubTabs.vue';
+import { inputValue } from '../../workstation/inputEvents';
+import { numberOr } from '../../workstation/apiValues';
 
 const props = defineProps<{ type: NodeId; nodeState: NodeBaseState; adv: boolean }>();
-/** A node value as a number; the fallback without one. */
-const n = (v: unknown, d = 0): number => (v === undefined || v === null ? d : Number(v));
-/** The value of the input or list an event came from. */
-const val = (ev: Event): string => (ev.target as HTMLInputElement).value;
 // Plan 13-001c: mirrors GateConstants Basic look-ahead choices (0 = Off).
 const LOOKAHEAD_BASIC_MS = [0, 5, 10, 20, 40];
 /** A look-ahead choice in words. */
@@ -36,7 +34,7 @@ const sidechainSliders = computed(() => [
 
 /** In Basic the close level follows the open level. */
 function onBasicThresh(ev: Event): void {
-  props.nodeState.thresh = parseFloat(val(ev));
+  props.nodeState.thresh = parseFloat(inputValue(ev));
   props.nodeState.closeThresh = Math.max(GateUiConstants.MIN_THRESH_DB, Number(props.nodeState.thresh) - GateUiConstants.BASIC_HYSTERESIS_DB);
 }
 </script>
@@ -50,7 +48,7 @@ function onBasicThresh(ev: Event): void {
         <div class="ra-param-card ra-param-card--wide">
           <div class="ra-param-label-row">
             <span class="ra-param-name-wrap"><span>Noise Sensitivity (Threshold)</span><HelpBtn help-key="gate_thresh" /></span>
-            <span id="val-thresh" class="ra-param-val">{{ n(nodeState.thresh).toFixed(1) }} dB</span>
+            <span id="val-thresh" class="ra-param-val">{{ numberOr(nodeState.thresh).toFixed(1) }} dB</span>
           </div>
           <input id="slider-gate-thresh" type="range" class="ra-param-slider" v-bind="GateUiConstants.BASIC_THRESH_SLIDER" :value="nodeState.thresh" @input="onBasicThresh">
           <div class="ra-param-scale">
@@ -71,10 +69,10 @@ function onBasicThresh(ev: Event): void {
         <div class="ra-param-card ra-param-card--wide">
           <div class="ra-param-label-row">
             <span class="ra-param-name-wrap"><span>Pre-Open (Lookahead)</span><HelpBtn help-key="gate_lookahead" /></span>
-            <span id="val-gate-lookahead" class="ra-param-val">{{ lookaheadLabel(n(nodeState.lookaheadMs)) }}</span>
+            <span id="val-gate-lookahead" class="ra-param-val">{{ lookaheadLabel(numberOr(nodeState.lookaheadMs)) }}</span>
           </div>
           <div class="ra-seg-options ra-seg-options--roomy">
-            <button v-for="ms in LOOKAHEAD_BASIC_MS" :key="ms" class="ra-seg-opt-btn" :class="{ 'is-active': n(nodeState.lookaheadMs) === ms }" @click="applyPopupToggle('lookaheadMs', ms)">{{ lookaheadLabel(ms) }}</button>
+            <button v-for="ms in LOOKAHEAD_BASIC_MS" :key="ms" class="ra-seg-opt-btn" :class="{ 'is-active': numberOr(nodeState.lookaheadMs) === ms }" @click="applyPopupToggle('lookaheadMs', ms)">{{ lookaheadLabel(ms) }}</button>
           </div>
         </div>
       </template>
@@ -85,23 +83,23 @@ function onBasicThresh(ev: Event): void {
         <div class="ra-param-card">
           <div class="ra-param-label-row">
             <span class="ra-param-name-wrap"><span>Open Threshold</span><HelpBtn help-key="gate_thresh" /></span>
-            <span id="val-thresh" class="ra-param-val">{{ n(nodeState.thresh).toFixed(1) }} dB</span>
+            <span id="val-thresh" class="ra-param-val">{{ numberOr(nodeState.thresh).toFixed(1) }} dB</span>
           </div>
-          <input id="slider-gate-thresh" type="range" class="ra-param-slider" v-bind="GateUiConstants.THRESH_SLIDER" :value="nodeState.thresh" @input="nodeState.thresh = parseFloat(val($event))">
+          <input id="slider-gate-thresh" type="range" class="ra-param-slider" v-bind="GateUiConstants.THRESH_SLIDER" :value="nodeState.thresh" @input="nodeState.thresh = parseFloat(inputValue($event))">
         </div>
         <div class="ra-param-card">
           <div class="ra-param-label-row">
             <span class="ra-param-name-wrap"><span>Close Threshold</span><HelpBtn help-key="gate_close_thresh" /></span>
-            <span id="val-close-thresh" class="ra-param-val">{{ n(nodeState.closeThresh).toFixed(1) }} dB</span>
+            <span id="val-close-thresh" class="ra-param-val">{{ numberOr(nodeState.closeThresh).toFixed(1) }} dB</span>
           </div>
-          <input id="slider-gate-close-thresh" type="range" class="ra-param-slider" v-bind="GateUiConstants.THRESH_SLIDER" :value="nodeState.closeThresh" @input="nodeState.closeThresh = parseFloat(val($event))">
+          <input id="slider-gate-close-thresh" type="range" class="ra-param-slider" v-bind="GateUiConstants.THRESH_SLIDER" :value="nodeState.closeThresh" @input="nodeState.closeThresh = parseFloat(inputValue($event))">
         </div>
         <div class="ra-param-card">
           <div class="ra-param-label-row">
             <span class="ra-param-name-wrap"><span>Floor Attenuation</span><HelpBtn help-key="gate_floor" /></span>
             <span id="val-floor" class="ra-param-val">{{ nodeState.floor }} dB</span>
           </div>
-          <input type="range" class="ra-param-slider" v-bind="GateUiConstants.FLOOR_SLIDER" :value="nodeState.floor" @input="nodeState.floor = parseInt(val($event))">
+          <input type="range" class="ra-param-slider" v-bind="GateUiConstants.FLOOR_SLIDER" :value="nodeState.floor" @input="nodeState.floor = parseInt(inputValue($event))">
         </div>
         <div class="ra-param-card">
           <div class="ra-param-label-row">
@@ -118,30 +116,30 @@ function onBasicThresh(ev: Event): void {
         <div class="ra-param-card">
           <div class="ra-param-label-row">
             <span class="ra-param-name-wrap"><span>Attack Time</span><HelpBtn help-key="gate_attack" /></span>
-            <span id="val-attack" class="ra-param-val">{{ n(nodeState.attack).toFixed(1) }} ms</span>
+            <span id="val-attack" class="ra-param-val">{{ numberOr(nodeState.attack).toFixed(1) }} ms</span>
           </div>
-          <input type="range" class="ra-param-slider" v-bind="GateUiConstants.ATTACK_SLIDER" :value="nodeState.attack" @input="nodeState.attack = parseFloat(val($event))">
+          <input type="range" class="ra-param-slider" v-bind="GateUiConstants.ATTACK_SLIDER" :value="nodeState.attack" @input="nodeState.attack = parseFloat(inputValue($event))">
         </div>
         <div class="ra-param-card">
           <div class="ra-param-label-row">
             <span class="ra-param-name-wrap"><span>Pre-Open (Lookahead)</span><HelpBtn help-key="gate_lookahead" /></span>
-            <span id="val-gate-lookahead-adv" class="ra-param-val">{{ n(nodeState.lookaheadMs).toFixed(1) }} ms</span>
+            <span id="val-gate-lookahead-adv" class="ra-param-val">{{ numberOr(nodeState.lookaheadMs).toFixed(1) }} ms</span>
           </div>
-          <input type="range" class="ra-param-slider" v-bind="GateUiConstants.LOOKAHEAD_SLIDER" :value="n(nodeState.lookaheadMs)" @input="nodeState.lookaheadMs = parseFloat(val($event))">
+          <input type="range" class="ra-param-slider" v-bind="GateUiConstants.LOOKAHEAD_SLIDER" :value="numberOr(nodeState.lookaheadMs)" @input="nodeState.lookaheadMs = parseFloat(inputValue($event))">
         </div>
         <div class="ra-param-card">
           <div class="ra-param-label-row">
             <span class="ra-param-name-wrap"><span>Hold Duration</span><HelpBtn help-key="gate_hold" /></span>
             <span id="val-hold" class="ra-param-val">{{ nodeState.hold }} ms</span>
           </div>
-          <input type="range" class="ra-param-slider" v-bind="GateUiConstants.HOLD_SLIDER" :value="nodeState.hold" @input="nodeState.hold = parseInt(val($event))">
+          <input type="range" class="ra-param-slider" v-bind="GateUiConstants.HOLD_SLIDER" :value="nodeState.hold" @input="nodeState.hold = parseInt(inputValue($event))">
         </div>
         <div class="ra-param-card">
           <div class="ra-param-label-row">
             <span class="ra-param-name-wrap"><span>Release Time</span><HelpBtn help-key="gate_release" /></span>
             <span id="val-release" class="ra-param-val">{{ nodeState.release }} ms</span>
           </div>
-          <input type="range" class="ra-param-slider" v-bind="GateUiConstants.RELEASE_SLIDER" :value="nodeState.release" @input="nodeState.release = parseInt(val($event))">
+          <input type="range" class="ra-param-slider" v-bind="GateUiConstants.RELEASE_SLIDER" :value="nodeState.release" @input="nodeState.release = parseInt(inputValue($event))">
         </div>
       </template>
       <template #detection>

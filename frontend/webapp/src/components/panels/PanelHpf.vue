@@ -6,10 +6,9 @@ import { HpfUiConstants, type HpfSlope } from '../../constants/hpfUiConstants';
 import { drawHpfCurve } from '../../workstation/hpfCanvas';
 import { applyPopupToggle } from '../../workstation/wsPopup';
 import HelpBtn from './HelpBtn.vue';
+import { inputValue } from '../../workstation/inputEvents';
 
 const props = defineProps<{ type: NodeId; nodeState: NodeBaseState; adv: boolean }>();
-/** The value of the input or list an event came from. */
-const val = (ev: Event): string => (ev.target as HTMLInputElement).value;
 const canvas = ref<HTMLCanvasElement | null>(null);
 const SLOPES: readonly { value: HpfSlope; label: string }[] = [
   { value: HpfUiConstants.SLOPE_ORDER_1, label: '6 dB/oct (1st Order Gentle)' },
@@ -59,20 +58,20 @@ watch(() => props.nodeState.cutoff, redraw);
           <span class="ra-param-name-wrap"><span>Cutoff Frequency</span><HelpBtn help-key="hpf_cutoff" /></span>
           <span id="val-hpf-cut" class="ra-param-val">{{ nodeState.cutoff }} Hz</span>
         </div>
-        <input type="range" class="ra-param-slider" :min="HpfUiConstants.MIN_CUTOFF_HZ" :max="HpfUiConstants.MAX_CUTOFF_HZ" step="5" :value="nodeState.cutoff" @input="nodeState.cutoff = parseInt(val($event))">
+        <input type="range" class="ra-param-slider" :min="HpfUiConstants.MIN_CUTOFF_HZ" :max="HpfUiConstants.MAX_CUTOFF_HZ" step="5" :value="nodeState.cutoff" @input="nodeState.cutoff = parseInt(inputValue($event))">
       </div>
       <div class="ra-param-card">
         <div class="ra-param-label-row">
           <span class="ra-param-name-wrap"><span>Q Resonance Factor</span><HelpBtn help-key="hpf_q" /></span>
           <span id="val-hpf-q" class="ra-param-val">{{ Number(nodeState.qFactor ?? HpfUiConstants.NEUTRAL_Q).toFixed(3) }}</span>
         </div>
-        <input type="range" class="ra-param-slider" min="0.5" max="2.0" step="0.05" :value="nodeState.qFactor" @input="setQ(val($event))">
+        <input type="range" class="ra-param-slider" min="0.5" max="2.0" step="0.05" :value="nodeState.qFactor" @input="setQ(inputValue($event))">
       </div>
       <div class="ra-param-card ra-param-card--wide">
         <div class="ra-param-label-row">
           <span class="ra-param-name-wrap"><span>Filter Slope</span><HelpBtn help-key="hpf_slope" /></span>
         </div>
-        <select v-select-face class="ra-form-select" @change="nodeState.slope = val($event)">
+        <select v-select-face class="ra-form-select" @change="nodeState.slope = inputValue($event)">
           <option v-for="o in SLOPES" :key="o.value" :value="o.value" :selected="nodeState.slope === o.value">{{ o.label }}</option>
         </select>
       </div>
