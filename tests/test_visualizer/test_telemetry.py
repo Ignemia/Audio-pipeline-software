@@ -1,13 +1,18 @@
 """Unit tests for TelemetrySpscQueue and TelemetryCollectorService."""
 
+import time
+from unittest.mock import Mock, patch
+
 import numpy as np
 
 from src.audio import RingBufferMetrics
+from src.dsp_core import TelemetryKeys
 from src.dsp_nodes.passthrough import PassthroughAudioNode
 from src.visualizer import (
     PipelineTelemetryKeys,
     PipelineTelemetryPacket,
     TelemetryCollectorService,
+    TelemetryConstants,
     TelemetrySpscQueue,
 )
 
@@ -116,6 +121,66 @@ class TestTelemetryQueueAndCollector:
 
             assert emitted == [True, False, False]
             assert len(reads) == 1
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_packets_are_limited_to_one_per_emit_interval(self) -> None:
+        """At most about 60 packets per second: a call inside the interval publishes nothing."""
+        try:
+            interval_ns = int(TelemetryConstants.EMIT_INTERVAL_MS * 1_000_000)
+            assert 1_000_000_000 / interval_ns < 61.0
+            start = 5_000_000_000
+            collector = TelemetryCollectorService()
+            buf = np.zeros(128, dtype=np.float32)
+            clock = Mock(side_effect=[start, start + interval_ns - 1, start + interval_ns])
+            with patch.object(time, "perf_counter_ns", clock):
+                emitted = [collector.m_collect_cycle(buf, buf, 1000, ()) for _ in range(3)]
+            assert emitted == [True, False, True]
+            assert collector.m_get_queue().m_get_size() == 2
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_packet_carries_levels_node_values_and_ring_sums(self) -> None:
+        """Input and output levels, every node's values and the xrun sums of all rings."""
+        try:
+            collector = TelemetryCollectorService(sample_rate=48000, buffer_size=128)
+            loud = np.full(128, 0.5, dtype=np.float32)
+            quiet = np.full(128, 0.25, dtype=np.float32)
+            gate = PassthroughAudioNode(node_id="gate", name="Noise Gate")
+            solo = PassthroughAudioNode(node_id="solo", name="Audition Copy")
+            gate.m_get_telemetry().m_update_levels(-18.0, -21.0)
+            solo.m_get_telemetry().m_update_levels(-30.0, -33.0)
+
+            def read_ring_metrics() -> dict[str, RingBufferMetrics]:
+                """Report two rings with different xrun counts."""
+                return {
+                    "input": RingBufferMetrics(1024, 0, 3, 1),
+                    "output": RingBufferMetrics(1024, 0, 2, 6),
+                }
+
+            assert collector.m_collect_cycle(
+                loud, quiet, 1000, (gate,), read_ring_metrics, audition_nodes=(solo,)
+            )
+            snap = collector.m_get_snapshot_dict()
+            levels = [
+                snap[PipelineTelemetryKeys.INPUT_PEAK_DBFS],
+                snap[PipelineTelemetryKeys.INPUT_RMS_DBFS],
+                snap[PipelineTelemetryKeys.OUTPUT_PEAK_DBFS],
+                snap[PipelineTelemetryKeys.OUTPUT_RMS_DBFS],
+            ]
+            np.testing.assert_allclose(levels, [-6.02, -6.02, -12.04, -12.04], atol=0.01)
+            nodes = snap[PipelineTelemetryKeys.NODE_METRICS]
+            values = {
+                node_id: (node[TelemetryKeys.PEAK_DBFS], node[TelemetryKeys.RMS_DBFS])
+                for node_id, node in nodes.items()
+            }
+            assert values == {"gate": (-18.0, -21.0), "solo": (-30.0, -33.0)}
+            assert snap[PipelineTelemetryKeys.OVERRUN_COUNT] == 5
+            assert snap[PipelineTelemetryKeys.UNDERRUN_COUNT] == 7
         except Exception:
             raise
         finally:
