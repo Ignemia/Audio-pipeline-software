@@ -82,19 +82,21 @@ To resolve all 3 bugs while guaranteeing **zero** regression during genuine huma
 
 ---
 
-## 4. Specialist-Recommended Constants & Thresholds Matrix
+## 4. Constants & Thresholds
 
-| Constant (`AecConstants`) | Value | 48 kHz / 128-hop Equivalent | Literature & Engineering Rationale |
-| :--- | :---: | :---: | :--- |
-| `DELAY_UNLOCK_LOW_ERLE_DB` | `2.5 dB` | — | Deadband `[2.5, 5.0)` dB below `DELAY_RESET_BYPASS_ERLE_DB (5.0)` avoids edge chatter per ITU-T G.168 **[ADE-10]** |
-| `DELAY_DTD_PROBE_MS` | `300.0 ms` | `112–113` hops | Exceeds typical P.340 pause/glottal bursts & golden startup transient (~44 hops) before DTD probing **[ADE-4, ADE-10]** |
-| `DELAY_PROBE_DIV_RESETS` | `1` | 1 reset | Immediate Tier 1 DTD probe on first post-lock shadow divergence while ERLE < 5 dB **[ADE-8, ADE-9]** |
-| `DELAY_UNLOCK_POOR_ERLE_MS` | `850.0 ms` | `319` hops | Long enough to span normal conversational syllables without delay shift before dropping PSR `5.5 -> 4.5` **[ADE-9]** |
-| `DELAY_UNLOCK_DIV_RESETS` | `2` | 2 resets | High-confidence Tier 2 divergence escalation separating channel shift from isolated glitch **[ADE-4, ADE-8]** |
-| `DELAY_HEALTHY_CONFIRM_MS` | `85.0 ms` | `32` hops | Sustained `ERLE >= 5.0 dB` confirms active filter alignment and resets `_div_anchor` **[ADE-9]** |
-| `DELAY_HEALTHY_DECAY_STEP` | `4` | 4 hops / hop | Asymmetric fast recovery prevents cumulative false triggers across intermittent speech **[ADE-5, ADE-9]** |
-| `DELAY_UNLOCK_COOLDOWN_MS` | `512.0 ms` | `192` hops | Minimum anti-thrash hysteresis between Tier 2 unlock transitions (~24× GCC update cadence) **[ADE-9]** |
-| `DELAY_DEGRADED_HEADROOM_FRAC` | `0.50` | `50%` of tail | Guarantees `>= 50%` of `tailMs` remains behind detected lag when degraded (handles room reflections) **[ADE-7, ADE-9]** |
+Every value in this table is a **project choice**. The sources named in the last column stand for the method only; they have no stored copy (review round 7), and no number is taken from them.
+
+| Constant (`AecConstants`) | Value | 48 kHz / 128-hop Equivalent | Project reason | Method |
+| :--- | :---: | :---: | :--- | :--- |
+| `DELAY_UNLOCK_LOW_ERLE_DB` | `2.5 dB` | — | deadband `[2.5, 5.0)` dB below `DELAY_RESET_BYPASS_ERLE_DB` (`5.0`) against chatter at one edge | **[ADE-10]** |
+| `DELAY_DTD_PROBE_MS` | `300.0 ms` | `112` hops | longer than short speech bursts and the start of the golden vector (~44 hops) | **[ADE-4]** |
+| `DELAY_PROBE_DIV_RESETS` | `1` | 1 reset | search during double-talk after the first divergence reset below 5 dB ERLE | **[ADE-8, ADE-9]** |
+| `DELAY_UNLOCK_POOR_ERLE_MS` | `850.0 ms` | `319` hops | spans a few syllables before the lock is dropped | **[ADE-9]** |
+| `DELAY_UNLOCK_DIV_RESETS` | `2` | 2 resets | separates a moved echo path from a single glitch | **[ADE-4, ADE-8]** |
+| `DELAY_HEALTHY_CONFIRM_MS` | `85.0 ms` | `32` hops | this long at `ERLE >= 5.0 dB` forgives earlier divergence resets | **[ADE-9]** |
+| `DELAY_HEALTHY_DECAY_STEP` | `4` | 4 hops / hop | poor time counts down fast, so scattered bad hops do not add up | **[ADE-5, ADE-9]** |
+| `DELAY_UNLOCK_COOLDOWN_MS` | `512.0 ms` | `192` hops | pause between two unlocks (12 search intervals) | **[ADE-9]** |
+| `DELAY_DEGRADED_HEADROOM_FRAC` | `0.50` | `50%` of tail | keeps at least half of `tailMs` behind the found delay when degraded | **[ADE-7, ADE-9]** |
 
 ---
 

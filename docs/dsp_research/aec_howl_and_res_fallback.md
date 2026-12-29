@@ -65,24 +65,26 @@
 
 ---
 
-## 4. Specialist-Recommended Constants Matrix (`AecConstants`)
+## 4. Constants (`AecConstants`)
 
-| Constant Name | Value | Unit / Basis | Literature & Engineering Rationale |
-| :--- | :---: | :---: | :--- |
-| `HOWL_EMERGENCY_PNPR_LINEAR` | `64.0` | `+18.0 dB` linear | `+6 dB` stricter than standard PNPR (`16.0`) to reject mild vowels under DTD **[HRF-1, HRF-2]** |
-| `HOWL_EMERGENCY_PAPR_LINEAR` | `32.0` | `+15.0 dB` linear | `+3 dB` stricter peak-to-average gate isolating narrowband feedback peaks **[HRF-1, HRF-2]** |
-| `HOWL_EMERGENCY_PHPR_LINEAR` | `10.0` | `+10.0 dB` linear | 2nd-harmonic speech rejection ratio (`P(k)/H2(k)`) **[HRF-1, HRF-2, HRF-3]** |
-| `HOWL_EMERGENCY_CLIP_OVERRIDE_POWER` | `0.25` | linear Bin PSD | Bypass harmonic guard near full-scale saturation where clipping creates harmonics **[HRF-1]** |
-| `HOWL_EMERGENCY_IMS_RATIO` | `0.70` | interframe ratio | Rejects decaying plosives and room reverberation tails **[HRF-2]** |
-| `HOWL_EMERGENCY_MIN_BIN_POWER` | `1e-4` | linear PSD | Minimum audible oscillation floor preventing noise-floor false alarms **[HRF-2]** |
-| `HOWL_EMERGENCY_STREAK_HOPS` | `18` | `48.0 ms` @ 48k | Clears `10`-hop DTD unit test (`26.7 ms`) while arresting feedback in `< 50 ms` **[HRF-2, HRF-8]** |
-| `RES_FALLBACK_HOLD_DECAY` | `0.88` | ~22 ms decay | Exponential peak-hold envelope matching WebRTC `EchoGeneratingPower` jitter window **[HRF-7]** |
-| `RES_FALLBACK_PATH_GAIN` | `0.50` | power scale | Conservative far-end-to-mic fallback coupling factor for `NonLinearEstimate` **[HRF-7]** |
-| `RES_FALLBACK_COLD_HOPS` | `6` | `16.0 ms` @ 48k | Engages after 6 zero-echo hops (preserves golden `node_aec` 3-hop startup parity) **[HRF-7]** |
-| `RES_FALLBACK_POST_RESET_HOPS` | `48` | `128.0 ms` @ 48k | Immediate RES cover window after `consume_delay_jump()` resets PBFDAF weights **[HRF-7]** |
-| `RES_FALLBACK_LOW_ERLE_HOPS` | `32` | `85.3 ms` @ 48k | Unconverged non-DTD grace period before fallback engages below `3.0 dB` **[HRF-7, HRF-8]** |
-| `RES_FALLBACK_MIN_ERLE_DB` | `3.0` | `dB` | Engages non-DTD unconverged RES fallback below `3.0 dB` linear ERLE **[HRF-7, HRF-8]** |
-| `RES_FALLBACK_DTD_GAIN_FLOOR_DB` | `-12.0` | `dBFS` | Gentle fallback floor during double-talk keeping speech natural **[HRF-4, HRF-5]** |
+Every value in this table is a **project choice**. The sources named in the last column stand for the method only; they have no stored copy (review round 7), and no number is taken from them.
+
+| Constant Name | Value | Unit / Basis | Project reason | Method |
+| :--- | :---: | :---: | :--- | :--- |
+| `HOWL_EMERGENCY_PNPR_LINEAR` | `64.0` | `+18.0 dB` linear | `+6 dB` stricter than the normal PNPR (`16.0`), to reject mild vowels under DTD | **[HRF-1, HRF-2]** |
+| `HOWL_EMERGENCY_PAPR_LINEAR` | `32.0` | `+15.0 dB` linear | `+3 dB` stricter than the normal peak-to-average limit | **[HRF-1, HRF-2]** |
+| `HOWL_EMERGENCY_PHPR_LINEAR` | `10.0` | `+10.0 dB` linear | rejects speech by its second harmonic (`P(k)/H2(k)`) | **[HRF-1, HRF-2, HRF-3]** |
+| `HOWL_EMERGENCY_CLIP_OVERRIDE_POWER` | `0.25` | linear bin PSD | no harmonic guard near full scale, where clipping makes harmonics | **[HRF-1]** |
+| `HOWL_EMERGENCY_IMS_RATIO` | `0.70` | hop-to-hop ratio | rejects decaying plosives and room tails | **[HRF-2]** |
+| `HOWL_EMERGENCY_MIN_BIN_POWER` | `1e-4` | linear PSD | no alarm on the noise floor | **[HRF-2]** |
+| `HOWL_EMERGENCY_STREAK_HOPS` | `18` | `48.0 ms` @ 48k | above the `10` hops of the DTD unit test (section 3), still under `50 ms` | **[HRF-2]** |
+| `RES_FALLBACK_HOLD_DECAY` | `0.88` | ~21 ms decay | peak-hold covers jitter around the aligned reference | **[HRF-7]** |
+| `RES_FALLBACK_PATH_GAIN` | `0.50` | power scale | assumed speaker-to-microphone coupling while nothing is learned | **[HRF-7]** |
+| `RES_FALLBACK_COLD_HOPS` | `6` | `16.0 ms` @ 48k | above the `3` hops without echo at the start of the golden vector | **[HRF-7]** |
+| `RES_FALLBACK_POST_RESET_HOPS` | `48` | `128.0 ms` @ 48k | covers the time after a reset of the adaptive filter | **[HRF-7]** |
+| `RES_FALLBACK_LOW_ERLE_HOPS` | `32` | `85.3 ms` @ 48k | grace time before the fallback engages on a poor filter | **[HRF-7]** |
+| `RES_FALLBACK_MIN_ERLE_DB` | `3.0` | `dB` | below this the linear filter counts as not converged | **[HRF-7]** |
+| `RES_FALLBACK_DTD_GAIN_FLOOR_DB` | `-12.0` | `dBFS` | gentle floor during double-talk keeps speech natural | **[HRF-4, HRF-5]** |
 
 ---
 
