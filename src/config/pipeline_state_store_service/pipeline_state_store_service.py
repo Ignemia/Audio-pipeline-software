@@ -41,6 +41,7 @@ class PipelineStateStoreService(ISettingsDocumentStore):
             self.__m_notice: str = ""
             self.__m_notice_after_save: str = ""
             self.__m_retry_sec: float = StateStoreConstants.AUTOSAVE_RETRY_SEC
+            self.__m_is_load_failed: bool = False  # the user's file holds more than this document
             self.__m_dirty: bool = False
             self.__m_revision: int = 0
             self.__m_save_count: int = 0
@@ -54,10 +55,15 @@ class PipelineStateStoreService(ISettingsDocumentStore):
             pass
 
     def m_initialize(self) -> ServiceResult[SettingsLoadOutcome]:
-        """Load persisted settings, healing primary disk file on migration or .bak recovery."""
+        """Load persisted settings, healing primary disk file on migration or .bak recovery.
+
+        After a failed load nothing is saved: it would replace the settings that were not read.
+        """
         try:
             with self.__m_lock:
                 self.__m_timer.m_open()
+                self.__m_is_load_failed = True
+                self.__m_notice = StateStoreConstants.MSG_NOTHING_SAVED
                 load_res = self.__m_repository.m_load()
                 outcome = load_res.m_get_data()
                 if load_res.m_is_err() or outcome is None:
@@ -75,6 +81,7 @@ class PipelineStateStoreService(ISettingsDocumentStore):
                 self.__m_notice = outcome.m_get_notice()
                 self.__m_last_saved_iso = self.__m_document.m_get_saved_at_iso()
                 self.__m_notice_after_save = outcome.m_get_notice_after_save()
+                self.__m_is_load_failed = False
 
                 stale = outcome.m_was_migrated() or self.__m_origin == StorageOrigin.DISK_BACKUP
                 self.__m_dirty = stale
@@ -192,7 +199,8 @@ class PipelineStateStoreService(ISettingsDocumentStore):
             RuntimeLog.s_Error(failed, RuntimeEventCategory.SETTINGS, reason=reason)
             self.__m_drop_autosave_warning_locked()
             self.m_add_warning(f"{failed}: {reason}")
-            if flushed.m_get_code() != StatusCode.INVALID_PARAMETER:  # that would fail forever
+            is_final = flushed.m_get_code() == StatusCode.INVALID_PARAMETER
+            if not is_final and not self.__m_is_load_failed:  # those would fail forever
                 self.__m_timer.m_schedule(self.__m_retry_sec)
                 self.__m_retry_sec = min(
                     self.__m_retry_sec * 2, StateStoreConstants.AUTOSAVE_RETRY_MAX_SEC
@@ -293,6 +301,10 @@ class PipelineStateStoreService(ISettingsDocumentStore):
         """Cancel any pending debounce timer, stamp timestamp, and save via repository."""
         try:
             with self.__m_lock:
+                if self.__m_is_load_failed:
+                    return ServiceResult.s_Err(
+                        StateStoreConstants.MSG_NOTHING_SAVED, code=StatusCode.ERROR, data=False
+                    )
                 was_waiting = self.__m_timer.m_is_waiting()
                 self.__m_timer.m_cancel()
                 now_iso = UtcClock.s_NowIso()

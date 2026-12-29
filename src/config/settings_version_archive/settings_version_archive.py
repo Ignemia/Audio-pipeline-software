@@ -156,6 +156,17 @@ class SettingsVersionArchive:
         finally:
             pass
 
+    def m_move_unusable(self, newer_version: int) -> ServiceResult[str]:
+        """Rename the live file, of a newer app or (version 0) a corrupt one; data is its name."""
+        try:
+            if newer_version:
+                return self.m_set_aside(newer_version)
+            return self.m_quarantine_corrupt()
+        except Exception:
+            raise
+        finally:
+            pass
+
     def m_set_aside(self, version: int) -> ServiceResult[str]:
         """Rename the live file to its versioned name; data is that name, an error keeps it."""
         try:

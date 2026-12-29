@@ -42,6 +42,9 @@ class LocalJsonSettingsRepository(ISettingsRepository):
             self.__m_known_text: str | None = None  # what this app last read or wrote
             self.__m_is_outside_kept: bool = False
             self.__m_archive: SettingsVersionArchive = SettingsVersionArchive(resolved)
+            self.__m_backup_archive: SettingsVersionArchive = SettingsVersionArchive(
+                self.__m_backup_path
+            )
             self.__m_io_lock: threading.RLock = threading.RLock()
         except Exception as exc:
             raise ValueError("Failed to initialize LocalJsonSettingsRepository") from exc
@@ -182,7 +185,8 @@ class LocalJsonSettingsRepository(ISettingsRepository):
                 warnings.append(
                     f"{StorageConstants.PREFIX_BACKUP_REJECTED}: {parsed.m_get_message()}"
                 )
-                if parsed.m_get_code() == StatusCode.ERROR:
+                is_held = parsed.m_get_code() == StatusCode.ERROR
+                if is_held or not self.__m_keep_unusable_backup(warnings):
                     return self.c_RefuseLoad(warnings)
                 return None
             migrated, raw = content.m_was_migrated(), content.m_get_raw_text()
@@ -211,6 +215,24 @@ class LocalJsonSettingsRepository(ISettingsRepository):
             return ServiceResult.s_Err(
                 f"{StorageConstants.MSG_READ_ERR}: {exc}", code=StatusCode.ERROR
             )
+        finally:
+            pass
+
+    def __m_keep_unusable_backup(self, warnings: list[str]) -> bool:
+        """Rename a .bak file with unusable content, which the second save would replace.
+
+        False: it could not be renamed, so nothing may be saved.
+        """
+        try:
+            archive = self.__m_backup_archive
+            kept = archive.m_move_unusable(archive.m_read_newer_version())
+            warnings.append(
+                kept.m_get_message()
+                or StorageConstants.MSG_BACKUP_KEPT.format(name=kept.m_get_data())
+            )
+            return kept.m_is_ok()
+        except Exception:
+            raise
         finally:
             pass
 
@@ -307,8 +329,13 @@ class LocalJsonSettingsRepository(ISettingsRepository):
         """After going back to this version: use its own last file, else the defaults."""
         try:
             for path in (self.__m_backup_path, *self.__m_archive.m_list_copies()):
+                if not SettingsFileProbe.s_IsFile(path):
+                    continue
                 content = SettingsFileReader.s_Read(path).m_get_data()
                 if content is None:
+                    is_backup = path == self.__m_backup_path
+                    if is_backup and not self.__m_keep_unusable_backup(warnings):
+                        return self.c_RefuseLoad(warnings)
                     continue
                 refused = self.__m_keep_refused_content(content, warnings)
                 return ServiceResult.s_Ok(
@@ -402,11 +429,7 @@ class LocalJsonSettingsRepository(ISettingsRepository):
         """Rename a settings file of a newer app or a corrupt one, so that it is not replaced."""
         try:
             version = self.__m_archive.m_read_newer_version()
-            aside = (
-                self.__m_archive.m_set_aside(version)
-                if version
-                else self.__m_archive.m_quarantine_corrupt()
-            )
+            aside = self.__m_archive.m_move_unusable(version)
             if aside.m_is_err():
                 return ServiceResult.s_Err(
                     f"{StorageConstants.MSG_SAVE_FAILED}: {aside.m_get_message()}",

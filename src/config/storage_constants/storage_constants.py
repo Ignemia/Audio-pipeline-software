@@ -127,6 +127,7 @@ class StorageConstants:
     MSG_NON_FINITE_JSON: str = "Settings file contains unsupported NaN or Infinity token"
     MSG_SET_ASIDE_FAILED: str = "The settings file of a newer version could not be renamed"
     MSG_QUARANTINE_FAILED: str = "The unreadable settings file could not be renamed"
+    MSG_BACKUP_KEPT: str = "The backup of the settings could not be used and is kept as '{name}'"
     MSG_REPLACED_UNREADABLE: str = (
         "The settings file could not be read and is kept as {name}. "
         "The settings of the running app were saved."

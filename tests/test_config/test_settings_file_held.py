@@ -1,6 +1,7 @@
 """A settings file that another program holds is neither replaced nor called damaged."""
 
 import json
+import os
 from pathlib import Path
 
 import pytest
@@ -8,9 +9,14 @@ import pytest
 from src.config import (
     DefaultSettingsFactory,
     LocalJsonSettingsRepository,
+    PipelineStateStoreService,
+    SettingsDocumentEditor,
+    SettingsSaving,
     SettingsSchemaConstants,
     StorageOrigin,
 )
+from src.config.state_store_constants import StateStoreConstants
+from src.dsp_core import NodeIds
 
 CURRENT = SettingsSchemaConstants.CURRENT_SCHEMA_VERSION
 
@@ -120,6 +126,85 @@ class TestSettingsFileHeld:
             loaded = repo.m_load().m_get_data()
             assert loaded is not None
             assert loaded.m_get_origin() == StorageOrigin.DISK_BACKUP
+        except Exception:
+            raise
+        finally:
+            pass
+
+    @pytest.mark.parametrize("saving", list(SettingsSaving))
+    def test_after_a_failed_load_no_change_replaces_the_file(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, saving: SettingsSaving
+    ) -> None:
+        """The first click saved the defaults over the user's file, the second over the backup."""
+        try:
+            repo = LocalJsonSettingsRepository(config_dir=tmp_path)
+            self.c_Write(repo.m_get_settings_path(), 256)
+            self.c_Write(repo.m_get_backup_path(), 512)
+            before = self.c_Files(tmp_path)
+            store = PipelineStateStoreService(repository=repo)
+            with monkeypatch.context() as held:
+                self.c_Hold(held, repo.m_get_settings_path(), reads=99)
+                assert store.m_initialize().m_is_err()
+            for strength in (-40.0, -41.0):  # the file can be read again by now
+                store.m_update_document(
+                    lambda document, value=strength: SettingsDocumentEditor.s_ChangeNode(
+                        document, NodeIds.GATE, params={"thresh": value}
+                    ),
+                    saving,
+                )
+                assert store.m_flush_now().m_is_err()
+            store.m_shutdown()
+            assert self.c_Files(tmp_path) == before
+            notice = store.m_get_sync_status().m_to_dict()["notice"]
+            assert notice == StateStoreConstants.MSG_NOTHING_SAVED
+
+            assert store.m_initialize().m_is_ok()
+            assert store.m_flush_now().m_is_ok()
+            assert store.m_get_sync_status().m_to_dict()["notice"] == ""
+        except Exception:
+            raise
+        finally:
+            pass
+
+    @pytest.mark.parametrize("primary", ["damaged", "missing", "newer"])
+    @pytest.mark.parametrize("backup", ["{,", '{"schema_version": 999}'])
+    def test_an_unusable_backup_is_kept(self, tmp_path: Path, primary: str, backup: str) -> None:
+        """The second save replaced it, and it may be all that is left of the settings."""
+        try:
+            repo = LocalJsonSettingsRepository(config_dir=tmp_path)
+            if primary == "damaged":
+                repo.m_get_settings_path().write_text("{", encoding="utf-8")
+            if primary == "newer":
+                self.c_Write(repo.m_get_settings_path(), 64, CURRENT + 1)
+            repo.m_get_backup_path().write_text(backup, encoding="utf-8")
+            store = PipelineStateStoreService(repository=repo)
+            assert store.m_initialize().m_is_ok()
+            assert store.m_flush_now().m_is_ok() and store.m_flush_now().m_is_ok()
+            (kept,) = (name for name, text in self.c_Files(tmp_path).items() if text == backup)
+            assert kept in str(store.m_get_sync_status().m_to_dict()["warnings"])
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_an_unusable_backup_that_cannot_be_renamed_stops_the_saves(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """Saving would replace it."""
+        try:
+            repo = LocalJsonSettingsRepository(config_dir=tmp_path)
+            repo.m_get_backup_path().write_text("{,", encoding="utf-8")
+
+            def Refuse_Rename(_source: Path, _target: Path) -> bool:
+                """Fail as for a file that another program holds."""
+                raise PermissionError("locked")
+
+            monkeypatch.setattr(os, "replace", Refuse_Rename)
+            store = PipelineStateStoreService(repository=repo)
+            assert store.m_initialize().m_is_err()
+            monkeypatch.undo()
+            assert store.m_flush_now().m_is_err()
+            assert self.c_Files(tmp_path) == {repo.m_get_backup_path().name: "{,"}
         except Exception:
             raise
         finally:

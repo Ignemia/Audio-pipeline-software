@@ -11,6 +11,11 @@ class StateStoreConstants:
     AUTOSAVE_RETRY_MAX_SEC: float = 300.0
     MSG_INITIALIZED: str = "Pipeline state store initialized"
     MSG_LOAD_FAILED: str = "Settings could not be loaded"
+    MSG_NOTHING_SAVED: str = (
+        "Your saved settings could not be read, so the app runs with the default settings and "
+        "saves no changes. No file was overwritten. Close the program that uses them, for "
+        "example a backup or a virus scanner, and start the app again."
+    )
     MSG_UPDATE_FAILED: str = "The settings change failed"
     MSG_GLOBAL_FAILED: str = "Updating the global settings failed"
     MSG_NODE_FAILED: str = "Updating the node settings failed"
