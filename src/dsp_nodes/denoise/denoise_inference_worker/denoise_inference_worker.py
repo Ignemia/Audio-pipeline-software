@@ -220,6 +220,7 @@ class DenoiseInferenceWorker:
             if clear and self.__m_engine is not None:
                 self.__m_engine.m_reset()
             self.__m_base = self.__m_output.m_get_write_position()
+            self.__m_hop_ok = True  # a late hop of the old stream says nothing about this one
             self.__m_done_stream = wanted
             return True
         except Exception:

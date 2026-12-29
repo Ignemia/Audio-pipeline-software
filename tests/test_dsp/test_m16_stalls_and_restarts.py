@@ -18,6 +18,7 @@ from src.dsp_inference import (
 from src.dsp_nodes.denoise import (
     DenoiseConstants,
     DenoiseEngineLoader,
+    DenoiseHealth,
     DenoiseInferenceWorker,
     DenoisePriorityController,
     DenoiseSpeedCheck,
@@ -48,6 +49,23 @@ class TestStallsAndRestarts:
             raise
         finally:
             pass
+
+    def test_a_fresh_stream_forgets_the_last_late_hop(self) -> None:
+        """A late hop just before a rest does not report "can't keep up" for the whole rest."""
+        engine = FakeDenoiseEngine()
+        worker = DenoiseInferenceWorker()
+        try:
+            assert engine.m_start().m_is_ok()
+            assert worker.m_configure(DenoiseHarness.RATE, engine).m_is_ok()
+            engine.m_late = True
+            assert worker.m_step_sync(DenoiseHarness.s_Tone(0.01), DenoiseHarness.HOP) == 1
+            assert worker.m_get_health() == DenoiseHealth.DRY
+            assert worker.m_restart_stream()
+            assert worker.m_get_health() == DenoiseHealth.RUNNING
+        except Exception:
+            raise
+        finally:
+            worker.m_close_engine()
 
     @pytest.mark.skipif(not SharedHopChannel.s_IsSupported(), reason="named events need Windows")
     def test_child_keeps_its_delay_after_a_stall(self) -> None:
