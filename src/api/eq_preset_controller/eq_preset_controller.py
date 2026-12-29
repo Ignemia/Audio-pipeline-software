@@ -9,7 +9,12 @@ from src.api.api_route_constants import ApiRouteConstants
 from src.api.api_router import ApiRouter
 from src.api.base_api_controller import BaseApiController
 from src.api.enums import HttpMethod
-from src.config import EqPresetLibraryConstants, EqPresetLibraryService
+from src.api.eq_preset_report import EqPresetReport
+from src.config import (
+    EqPresetLibraryConstants,
+    EqPresetLibraryModel,
+    EqPresetLibraryService,
+)
 from src.diagnostics import RuntimeEventCategory
 from src.dsp_core import ServiceResult, StatusCode
 
@@ -56,12 +61,27 @@ class EqPresetController(BaseApiController):
         finally:
             pass
 
+    def __m_answer(
+        self, result: ServiceResult[EqPresetLibraryModel]
+    ) -> ServiceResult[dict[str, object]]:
+        """Return the library of a result as the page lists it."""
+        try:
+            library = result.m_get_data()
+            if result.m_is_err() or library is None:
+                return result.m_as_error()
+            described = EqPresetReport.s_Describe(library)
+            return ServiceResult.s_Ok(described, result.m_get_message())
+        except Exception as exc:
+            return ServiceResult.s_Err(f"{EqPresetLibraryConstants.MSG_LIST_FAILED}: {exc}")
+        finally:
+            pass
+
     def m_get_presets(
         self, _params: dict[str, str], _payload: dict[str, object]
     ) -> ServiceResult[dict[str, object]]:
         """GET: the built-in and own presets."""
         try:
-            return self.__m_service.m_get_library()
+            return self.__m_answer(self.__m_service.m_get_library())
         except Exception as exc:
             return ServiceResult.s_Err(f"{EqPresetLibraryConstants.MSG_LIST_FAILED}: {exc}")
         finally:
@@ -79,7 +99,13 @@ class EqPresetController(BaseApiController):
                     EqPresetLibraryConstants.MSG_SAVE_BODY, StatusCode.INVALID_PARAMETER
                 )
             with self.__m_lock:
-                return self.__m_service.m_save(payload[title_key], payload[curve_key])
+                saved = self.__m_service.m_save(payload[title_key], payload[curve_key])
+            new_preset = saved.m_get_data()
+            if saved.m_is_err() or new_preset is None:
+                return saved.m_as_error()
+            listed = EqPresetReport.s_Describe(new_preset.m_library)
+            listed[EqPresetLibraryConstants.KEY_SAVED_ID] = new_preset.m_preset_id
+            return ServiceResult.s_Ok(listed, saved.m_get_message())
         except Exception as exc:
             return ServiceResult.s_Err(f"{EqPresetLibraryConstants.MSG_SAVE_FAILED}: {exc}")
         finally:
@@ -92,7 +118,7 @@ class EqPresetController(BaseApiController):
         try:
             preset_id = params.get(ApiRouteConstants.PARAM_PRESET_ID, "")
             with self.__m_lock:
-                return self.__m_service.m_update(preset_id, payload)
+                return self.__m_answer(self.__m_service.m_update(preset_id, payload))
         except Exception as exc:
             return ServiceResult.s_Err(f"{EqPresetLibraryConstants.MSG_CHANGE_FAILED}: {exc}")
         finally:
@@ -105,7 +131,7 @@ class EqPresetController(BaseApiController):
         try:
             preset_id = params.get(ApiRouteConstants.PARAM_PRESET_ID, "")
             with self.__m_lock:
-                return self.__m_service.m_delete(preset_id)
+                return self.__m_answer(self.__m_service.m_delete(preset_id))
         except Exception as exc:
             return ServiceResult.s_Err(f"{EqPresetLibraryConstants.MSG_DELETE_FAILED}: {exc}")
         finally:

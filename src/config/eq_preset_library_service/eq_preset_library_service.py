@@ -8,6 +8,7 @@ from src.config.eq_preset_library_constants import EqPresetLibraryConstants
 from src.config.eq_preset_library_model import EqPresetLibraryModel
 from src.config.eq_preset_rules import EqPresetRules
 from src.config.i_settings_document_store import ISettingsDocumentStore
+from src.config.saved_eq_preset import SavedEqPreset
 from src.config.user_settings_document import UserSettingsDocument
 from src.dsp_core import NodeIds, ServiceResult, StatusCode
 from src.dsp_nodes.eq import EqPresetCatalog
@@ -28,38 +29,11 @@ class EqPresetLibraryService:
         finally:
             pass
 
-    @staticmethod
-    def c_View(library: EqPresetLibraryModel) -> dict[str, object]:
-        """Return the built-in and own presets as the API lists them."""
-        try:
-            hidden = library.m_get_hidden_builtins()
-            return {
-                EqPresetLibraryConstants.KEY_FREQUENCIES: list(EqPresetCatalog.FREQUENCIES),
-                EqPresetLibraryConstants.KEY_PRESETS: [
-                    {
-                        EqPresetLibraryConstants.KEY_ID: preset.m_id,
-                        EqPresetLibraryConstants.KEY_TITLE: preset.m_title,
-                        EqPresetLibraryConstants.KEY_NOTE: preset.m_note,
-                        EqPresetLibraryConstants.KEY_HIDDEN: preset.m_id in hidden,
-                        EqPresetLibraryConstants.KEY_CURVES: {
-                            pitch.value: [float(gain) for gain in gains]
-                            for pitch, gains in preset.m_curves.items()
-                        },
-                    }
-                    for preset in EqPresetCatalog.s_List()
-                ],
-                EqPresetLibraryConstants.KEY_OWN: [own.m_to_dict() for own in library.m_get_own()],
-            }
-        except Exception as exc:
-            raise ValueError("Failed to list the equalizer presets") from exc
-        finally:
-            pass
-
-    def m_get_library(self) -> ServiceResult[dict[str, object]]:
+    def m_get_library(self) -> ServiceResult[EqPresetLibraryModel]:
         """Return the whole library."""
         try:
             library = self.__m_store.m_get_document_snapshot().m_get_eq_presets()
-            return ServiceResult.s_Ok(self.c_View(library), EqPresetLibraryConstants.MSG_LISTED)
+            return ServiceResult.s_Ok(library, EqPresetLibraryConstants.MSG_LISTED)
         except Exception as exc:
             return ServiceResult.s_Err(
                 f"{EqPresetLibraryConstants.MSG_LIST_FAILED}: {exc}", StatusCode.ERROR
@@ -69,15 +43,14 @@ class EqPresetLibraryService:
 
     def __m_commit(
         self, change: Callable[[UserSettingsDocument], ServiceResult[UserSettingsDocument]]
-    ) -> ServiceResult[dict[str, object]]:
+    ) -> ServiceResult[EqPresetLibraryModel]:
         """Apply change to the document, save it and return the new library."""
         try:
             saved = self.__m_store.m_update_document(change)
             document = saved.m_get_data()
             if saved.m_is_err() or document is None:
                 return saved.m_as_error()
-            view = self.c_View(document.m_get_eq_presets())
-            return ServiceResult.s_Ok(view, saved.m_get_message())
+            return ServiceResult.s_Ok(document.m_get_eq_presets(), saved.m_get_message())
         except Exception as exc:
             return ServiceResult.s_Err(
                 f"{EqPresetLibraryConstants.MSG_CHANGE_FAILED}: {exc}", StatusCode.ERROR
@@ -85,8 +58,8 @@ class EqPresetLibraryService:
         finally:
             pass
 
-    def m_save(self, title: object, curve: object) -> ServiceResult[dict[str, object]]:
-        """Keep curve as a new own preset; the library also names its saved_id."""
+    def m_save(self, title: object, curve: object) -> ServiceResult[SavedEqPreset]:
+        """Keep curve as a new own preset; return the library and the id of the new preset."""
         try:
             invalid = StatusCode.INVALID_PARAMETER
             title_res = EqPresetRules.s_CheckTitle(title)
@@ -119,11 +92,10 @@ class EqPresetLibraryService:
                     pass
 
             result = self.__m_commit(add_preset)
-            view = result.m_get_data()
-            if result.m_is_err() or view is None:
-                return result
-            view[EqPresetLibraryConstants.KEY_SAVED_ID] = preset_id
-            return ServiceResult.s_Ok(view, result.m_get_message())
+            library = result.m_get_data()
+            if result.m_is_err() or library is None:
+                return result.m_as_error()
+            return ServiceResult.s_Ok(SavedEqPreset(library, preset_id), result.m_get_message())
         except Exception as exc:
             return ServiceResult.s_Err(
                 f"{EqPresetLibraryConstants.MSG_SAVE_FAILED}: {exc}", StatusCode.ERROR
@@ -133,7 +105,7 @@ class EqPresetLibraryService:
 
     def m_update(
         self, preset_id: str, changes: dict[str, object]
-    ) -> ServiceResult[dict[str, object]]:
+    ) -> ServiceResult[EqPresetLibraryModel]:
         """Apply "title", "hidden" or both; neither is applied when one of them is refused."""
         try:
             invalid = StatusCode.INVALID_PARAMETER
@@ -190,7 +162,7 @@ class EqPresetLibraryService:
         finally:
             pass
 
-    def m_delete(self, preset_id: str) -> ServiceResult[dict[str, object]]:
+    def m_delete(self, preset_id: str) -> ServiceResult[EqPresetLibraryModel]:
         """Delete an own preset; an equalizer that showed it keeps its curve as Custom."""
         try:
 

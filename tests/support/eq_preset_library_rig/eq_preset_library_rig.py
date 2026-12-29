@@ -4,6 +4,7 @@ import json
 from pathlib import Path
 from typing import Any
 
+from src.api.eq_preset_report import EqPresetReport
 from src.config import (
     EqPresetLibraryService,
     LocalJsonSettingsRepository,
@@ -53,8 +54,9 @@ class EqPresetLibraryRig:
         try:
             result = self.m_service.m_save(title, self.s_Curve(gain_db))
             assert result.m_is_ok(), result.m_get_message()
-            data: Any = result.m_get_data()
-            return data["saved_id"]
+            saved = result.m_get_data()
+            assert saved is not None
+            return saved.m_preset_id
         except Exception:
             raise
         finally:
@@ -63,9 +65,9 @@ class EqPresetLibraryRig:
     def m_library(self) -> Any:
         """The listed library."""
         try:
-            data = self.m_service.m_get_library().m_get_data()
-            assert data is not None
-            return data
+            library = self.m_service.m_get_library().m_get_data()
+            assert library is not None
+            return EqPresetReport.s_Describe(library)
         except Exception:
             raise
         finally:

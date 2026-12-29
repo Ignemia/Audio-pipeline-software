@@ -20,6 +20,7 @@ from src.api.engine_control_controller import EngineControlController
 from src.api.enums import HttpMethod, HttpServerStatus
 from src.api.environment_report import EnvironmentReport
 from src.api.eq_preset_controller import EqPresetController
+from src.api.eq_preset_report import EqPresetReport
 from src.api.event_stream_responder import EventStreamResponder
 from src.api.graph_controller import GraphController
 from src.api.health_controller import HealthController
@@ -130,5 +131,6 @@ __all__ = [
     "MonitorStreamResponder",
     "HttpAnswerSender",
     "EnvironmentReport",
+    "EqPresetReport",
     "EventStreamResponder",
 ]
