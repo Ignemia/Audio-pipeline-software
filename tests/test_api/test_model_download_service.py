@@ -192,7 +192,9 @@ class TestModelDownloadService:
         finally:
             pass
 
-    def test_on_complete_runs_only_after_a_successful_download(self, tmp_path: Path) -> None:
+    def test_on_complete_runs_only_after_a_successful_download(
+        self, tmp_path: Path, logged_failures: list[str]
+    ) -> None:
         """The detector reload hook fires once on success and never on failure."""
         try:
             calls: list[int] = []
@@ -211,6 +213,7 @@ class TestModelDownloadService:
             assert calls == [1]
             assert ok.m_get_status_dict()["loaded"] is True
             assert bad.m_get_status_dict()["error"] == ModelDownloadConstants.MSG_FAILED
+            assert any("boom" in line for line in logged_failures)
         except Exception:
             raise
         finally:
@@ -233,7 +236,9 @@ class TestModelDownloadService:
         finally:
             pass
 
-    def test_raising_download_ends_as_failed_and_can_be_repeated(self, tmp_path: Path) -> None:
+    def test_raising_download_ends_as_failed_and_can_be_repeated(
+        self, tmp_path: Path, logged_failures: list[str]
+    ) -> None:
         """It must not stay "running", which would refuse every later download."""
         try:
             attempts: list[Path] = []
@@ -250,6 +255,7 @@ class TestModelDownloadService:
             status = svc.m_get_status_dict()
             assert status["state"] == ModelDownloadState.FAILED.value
             assert status["error"] == ModelDownloadConstants.MSG_FAILED
+            assert any("connection lost" in line for line in logged_failures)
             assert svc.m_start().m_is_ok() and svc.m_join(10.0)
             status = svc.m_get_status_dict()
             assert status["state"] == ModelDownloadState.DONE.value and status["error"] == ""
