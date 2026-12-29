@@ -5,7 +5,7 @@ import { monitorButton, toggleMonitor } from '../workstation/wsTransport';
 </script>
 
 <template>
-  <div class="ra-graph-actions">
+  <div class="ra-graph__actions">
     <button
       id="ra-btn-live-monitor"
       type="button"

@@ -8,7 +8,7 @@ const { createDefaultNodePositions } = await import('../src/constants/pipelineDe
 
 const read = (path: string): string => readFileSync(new URL(path, import.meta.url), 'utf8').replaceAll('\r\n', '\n');
 const python = read('../../../src/config/canvas_layout_constants/canvas_layout_constants.py');
-const cardStyle = read('../src/styles/sv-4-nodes.styl').match(/^\.ra-audio-node \{\n([^}]*)\}/m)?.[1] ?? '';
+const cardStyle = read('../src/styles/node-card.styl').match(/^\.ra-node \{\n([^}]*)\}/m)?.[1] ?? '';
 const page = createDefaultNodePositions();
 
 test('the card has the size the server arranges with', () => {
@@ -38,7 +38,7 @@ test('the default places are the same on both sides', () => {
 test('the canvas is as wide as the last column of the default places and a card', () => {
   const columns = Object.values(page).map((place) => place.x);
   const card = Number(cardStyle.match(/^  width: (\d+)px;/m)?.[1]);
-  const sheet = read('../src/styles/sv-4-nodes.styl');
-  const canvas = sheet.match(/\.ra-wires-svg \{\n  min-width: (\d+)px;/)?.[1];
+  const sheet = read('../src/styles/wires.styl');
+  const canvas = sheet.match(/\.ra-wires \{[^}]*?\n  min-width: (\d+)px;/)?.[1];
   assert.equal(Number(canvas), Math.max(...columns) + card);
 });

@@ -5,7 +5,7 @@ import { createRequire } from 'node:module';
 import { test } from 'node:test';
 
 const stylus = createRequire(import.meta.url)('stylus') as { render: (source: string) => string };
-const css = stylus.render(readFileSync(new URL('../src/styles/sv-7-small-dialogs.styl', import.meta.url), 'utf8'));
+const css = stylus.render(readFileSync(new URL('../src/styles/add-node.styl', import.meta.url), 'utf8'));
 
 /** The declarations of the rule with exactly this selector. */
 function rule(selector: string): string {
@@ -14,7 +14,7 @@ function rule(selector: string): string {
 }
 
 test('the menu is no taller than the room above its button, in both window sizes', () => {
-  for (const selector of ['.ra-node-dropup-menu', '.is-compact .ra-node-dropup-menu']) {
+  for (const selector of ['.ra-add-node__menu', '.is-compact .ra-add-node__menu']) {
     const body = rule(selector);
     const lift = body.match(/\bbottom: (\d+px);/)?.[1];
     assert.ok(lift, selector);
@@ -23,8 +23,7 @@ test('the menu is no taller than the room above its button, in both window sizes
 });
 
 test('the button of a node on the canvas turns red under the pointer and has no edge', () => {
-  assert.match(rule('.ra-dropup-item.is-in-canvas .ra-dropup-action-btn:hover'), /status-red/);
+  assert.match(rule('.ra-add-node__item.is-in-canvas .ra-add-node__action:hover'), /status-red/);
   // An edge of its own would make this button larger than "Add".
-  const older = readFileSync(new URL('../src/styles/ws-5-live-monitor-aec.styl', import.meta.url), 'utf8');
-  assert.doesNotMatch(older, /ra-btn-remove/);
+  assert.doesNotMatch(css, /ra-add-node__action--remove/);
 });

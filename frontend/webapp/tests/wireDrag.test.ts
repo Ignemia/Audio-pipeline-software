@@ -12,7 +12,7 @@ const { cancelNodePopup } = await import('../src/workstation/wsPopup.ts');
 
 const { page } = mountComponent(RaPipelineCanvas);
 Object.assign(page.find('#ra-nodes-container'), { clientWidth: 1146, clientHeight: 600 });
-for (const card of page.findAll('.ra-audio-node')) Object.assign(card, { offsetWidth: 240, offsetHeight: 150 });
+for (const card of page.findAll('.ra-node')) Object.assign(card, { offsetWidth: 240, offsetHeight: 150 });
 let underPointer: PageNode | null = null;
 Object.assign(document, { elementFromPoint: () => underPointer });
 
@@ -51,11 +51,11 @@ test('two clicks connect as well, and a dashed wire waits between them', async (
   pointer(pin('gate', 'pin-out'));
   firePage(window, 'pointermove', { clientX: 5, clientY: 5 });
   await nextTick();
-  assert.equal(page.findAll('.ra-wire-temp').length, 1);
+  assert.equal(page.findAll('.ra-wires__temp').length, 1);
   pointer(pin('hpf', 'pin-in'));
   await nextTick();
   assert.deepEqual(wiresTo('hpf'), ['gate']);
-  assert.equal(page.findAll('.ra-wire-temp').length, 0);
+  assert.equal(page.findAll('.ra-wires__temp').length, 0);
 });
 
 test('a wire that is dragged ends a connection that was started by a click', () => {
@@ -87,12 +87,12 @@ test('no press on a pin opens the settings of its node', () => {
   pointer(pin('hpf', 'pin-in'));
   assert.deepEqual(wiresTo('hpf'), []);
   assert.equal(popup.nodeType, null, 'the click that disconnects');
-  pointer(out, 50, card.find('.ra-node-title'));
+  pointer(out, 50, card.find('.ra-node__title'));
   assert.equal(popup.nodeType, null, 'a wire let go over its own card');
 });
 
 test('a click on a card opens its settings', async () => {
-  pointer(page.find('[data-node-id="gate"]').find('.ra-node-title'));
+  pointer(page.find('[data-node-id="gate"]').find('.ra-node__title'));
   assert.equal(popup.nodeType, 'gate');
   cancelNodePopup();
   await settle();
@@ -100,14 +100,14 @@ test('a click on a card opens its settings', async () => {
 
 test('a dragged card stays where it is dropped and is saved', async () => {
   nodePositions.gate = { x: 100, y: 100 };
-  pointer(page.find('[data-node-id="gate"]').find('.ra-node-title'), 50);
+  pointer(page.find('[data-node-id="gate"]').find('.ra-node__title'), 50);
   await settle();
   assert.ok(nodePositions.gate.x > 100 && nodePositions.gate.y > 100);
   assert.equal(sentTo('PUT /api/layout').length, 1);
 });
 
 test('a card cannot be dragged off the canvas, in either window size', async () => {
-  const title = page.find('[data-node-id="gate"]').find('.ra-node-title');
+  const title = page.find('[data-node-id="gate"]').find('.ra-node__title');
   for (const [size, last] of [[{ width: 1200, height: 800 }, { x: 906, y: 450 }], [{ width: 720, height: 480 }, { x: 1510, y: 450 / 0.56 }]] as const) {
     Object.assign(windowSize, size);
     nodePositions.gate = { x: 100, y: 100 };

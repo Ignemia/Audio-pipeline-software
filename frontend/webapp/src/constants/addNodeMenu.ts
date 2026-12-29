@@ -20,14 +20,14 @@ const SECTIONS: readonly { title: string; entries: EntryText[] }[] = [
   {
     title: 'Noise Removal with a Second Mic',
     entries: [
-      { id: 'anc_input', icon: '📡', tag: { cls: 'ra-tag-anc', text: 'SECOND MIC' }, desc: 'A second microphone that faces away from you and picks up the noise of the room.' },
-      { id: 'anc_filter', icon: '🛡️', tag: { cls: 'ra-tag-two-in', text: 'NEEDS 2 INPUTS' }, desc: 'Removes from your voice the noise that the second microphone hears.' },
+      { id: 'anc_input', icon: '📡', tag: { cls: 'ra-add-node__tag--anc', text: 'SECOND MIC' }, desc: 'A second microphone that faces away from you and picks up the noise of the room.' },
+      { id: 'anc_filter', icon: '🛡️', tag: { cls: 'ra-add-node__tag--two-in', text: 'NEEDS 2 INPUTS' }, desc: 'Removes from your voice the noise that the second microphone hears.' },
     ],
   },
   {
     title: 'Echo and Room Sound',
     entries: [
-      { id: 'aec', icon: '🔁', tag: { cls: 'ra-tag-two-in', text: 'LISTENS TO YOUR SPEAKERS' }, desc: 'Removes the sound of your speakers from the microphone and can reduce the echo of the room.' },
+      { id: 'aec', icon: '🔁', tag: { cls: 'ra-add-node__tag--two-in', text: 'LISTENS TO YOUR SPEAKERS' }, desc: 'Removes the sound of your speakers from the microphone and can reduce the echo of the room.' },
     ],
   },
   {

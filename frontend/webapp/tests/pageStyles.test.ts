@@ -30,7 +30,7 @@ test('the install commands and the path of the settings can be selected', () => 
 });
 
 test('a button that cannot be used fades and does not answer the pointer', () => {
-  assert.equal(valueOf('button:disabled:not(.ra-dropup-action-btn)', 'cursor'), 'default');
+  assert.equal(valueOf('button:disabled:not(.ra-add-node__action)', 'cursor'), 'default');
   // The buttons that the page switches off while they stay visible.
   for (const name of ['ra-btn--primary', 'ra-btn--secondary', 'ra-eq__chip', 'ra-mode-switch__btn']) {
     const hovers = rules.flatMap((rule) => rule.selectors).filter((selector) => selector.startsWith(`.${name}:hover`));

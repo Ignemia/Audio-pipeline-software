@@ -51,7 +51,7 @@ export function useWireConnect(svg: Ref<SVGSVGElement | null>, { docks, pinCente
     const pinEl = hovered?.closest<HTMLElement>('.ra-pin');
     if (!pinEl) return null;
     const pin = pinEl.dataset.pin as PinId;
-    const node = pinEl.closest<HTMLElement>('.ra-audio-node')?.dataset.nodeId as NodeId | undefined;
+    const node = pinEl.closest<HTMLElement>('.ra-node')?.dataset.nodeId as NodeId | undefined;
     if (!node || pin === 'pin-out' || node === excludeNode) return null;
     return { node, pin };
   }

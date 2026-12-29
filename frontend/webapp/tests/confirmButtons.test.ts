@@ -36,7 +36,7 @@ test('Reset Defaults asks, takes the question back, and then resets', async () =
 });
 
 test('Reset Wires asks in the add node menu', async () => {
-  const button = mountComponent(RaAddNodeDropup).page.find('.ra-dropup-tools').findAll('button')[1];
+  const button = mountComponent(RaAddNodeDropup).page.find('.ra-add-node__tools').findAll('button')[1];
   assert.deepEqual(await pressed(button, 'POST /api/graph/edges'), [0, 0, 0, 1]);
 });
 
@@ -55,7 +55,7 @@ test('the × of a recording asks before the sound files go', async () => {
 test('a click on the row of a node adds it, and only Remove takes it away', async () => {
   activeNodes.delete('hpf');
   const { page } = mountComponent(RaAddNodeDropup);
-  const row = page.findAll('.ra-dropup-item').find((item) => item.textContent.includes('High-Pass Filter')) as PageNode;
+  const row = page.findAll('.ra-add-node__item').find((item) => item.textContent.includes('High-Pass Filter')) as PageNode;
   row.fire('click');
   await settle();
   assert.equal(activeNodes.has('hpf'), true);

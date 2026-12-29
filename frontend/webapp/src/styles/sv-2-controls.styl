@@ -1,22 +1,10 @@
 // Shared controls of the Simply Voice design. Loaded after the older files, so equal selectors win here.
 
-.ra-dropup-tool-btn {
-  border-radius: var(--radius-pill);
-}
-
-.ra-dropup-tag {
-  border-radius: var(--radius-pill);
-}
-
 .ra-live-toast {
   border-radius: var(--radius-pill);
 }
 
-.ra-dropup-action-btn.ra-btn-add {
-  color: var(--text-on-tile);
-}
-
-button:focus-visible, select:focus-visible, input:focus-visible, .ra-audio-node:focus-visible,
+button:focus-visible, select:focus-visible, input:focus-visible, .ra-node:focus-visible,
 .ra-track__wave canvas:focus-visible {
   outline: 2px solid var(--accent-light);
   outline-offset: 2px;
@@ -24,7 +12,7 @@ button:focus-visible, select:focus-visible, input:focus-visible, .ra-audio-node:
 
 // A control that cannot be used. The buttons of the add-node menu fade with their row. The hover rules of
 // the buttons leave it out with :where(), which adds no weight against the look of a chosen button.
-button:disabled:not(.ra-dropup-action-btn), select:disabled {
+button:disabled:not(.ra-add-node__action), select:disabled {
   opacity: var(--opacity-disabled);
   cursor: default;
 }

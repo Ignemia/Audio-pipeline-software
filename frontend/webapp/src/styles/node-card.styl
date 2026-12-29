@@ -1,0 +1,246 @@
+// The card of a node on the graph.
+
+.ra-node {
+  position: absolute;
+  cursor: grab;
+  touch-action: none;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+  width: 240px;
+  height: 150px;
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-card);
+  background: var(--bg-surface);
+  box-shadow: var(--shadow-card);
+}
+
+.ra-node:hover {
+  border-color: var(--border-hover);
+}
+
+.ra-node.is-dragging {
+  cursor: grabbing !important;
+  z-index: var(--z-dragged-node);
+  box-shadow: var(--shadow-node-dragged), 0 0 0 2px var(--accent) !important;
+  transform: scale(1.02);
+}
+
+.ra-node.is-bypassed {
+  opacity: 0.5;
+}
+
+.ra-node.is-locked {
+  opacity: 0.42;
+  filter: grayscale(0.75);
+  border-style: dashed;
+  border-color: token-mix('text-muted-soft', 35%);
+  cursor: not-allowed;
+}
+
+// A node that failed, and one that was switched off for it
+.ra-node.is-faulted {
+  border-color: token-mix('status-yellow', $tint-edge);
+}
+
+.ra-node.is-fault-bypassed {
+  border-color: token-mix('status-danger', 65%);
+  opacity: 0.72;
+}
+
+.ra-node.is-selected {
+  box-shadow: 0 0 0 2px token-mix('accent', 40%), var(--shadow-node-selected);
+  border-color: var(--accent);
+}
+
+.ra-node__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: var(--bg-node-header);
+  font-size: 12px;
+  font-weight: 700;
+  gap: 4px;
+  height: 44px;
+  padding: 0 9px 0 7px;
+  border-bottom: 0;
+  border-radius: var(--radius-field) var(--radius-field) 0 0;
+  color: var(--text-on-tile);
+}
+
+.ra-node__title-group {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.ra-node__body {
+  font-size: 11px;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  padding: 12px 14px 14px;
+}
+
+.ra-node__row {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  color: var(--text-secondary);
+  font-size: 13px;
+  line-height: 18px;
+  white-space: nowrap;
+}
+
+.ra-node__row:last-child {
+  margin-bottom: 0;
+}
+
+// The strip at the foot of a card: the level, or whether the speech gate is open
+.ra-node__meter {
+  position: absolute;
+  overflow: hidden;
+  pointer-events: none;
+  inset: auto 14px 7px;
+  height: 4px;
+  border-radius: var(--radius-pill);
+}
+
+.ra-node__meter-fill {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 4px;
+  border-radius: var(--radius-pill);
+}
+
+.ra-node__meter--level .ra-node__meter-fill {
+  background: var(--status-success);
+  clip-path: inset(0 100% 0 0);
+  transition: clip-path 0.08s linear;
+}
+
+.ra-node__meter--gate .ra-node__meter-fill {
+  background: transparent;
+}
+
+.ra-node__meter--gate.is-open .ra-node__meter-fill {
+  background: var(--success);
+}
+
+.ra-node__meter--gate.is-closed .ra-node__meter-fill {
+  background: var(--danger);
+}
+
+.ra-node__header--io {
+  background: var(--category-io);
+}
+
+.ra-node__header--dynamics {
+  background: var(--category-dynamics);
+}
+
+.ra-node__header--echo {
+  background: var(--category-echo);
+}
+
+.ra-node__header--filter {
+  background: var(--category-filter);
+}
+
+.ra-node__header--ai {
+  background: var(--category-ai);
+}
+
+.ra-node__title {
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 18px;
+  // A long badge leaves less room: the name then takes two lines, it is never cut off
+  white-space: normal;
+}
+
+.ra-node__value {
+  overflow: hidden;
+  color: var(--text-primary);
+  font-size: 13.5px;
+  font-weight: 700;
+  text-align: right;
+  text-overflow: ellipsis;
+}
+
+.ra-node__value.is-long {
+  font-size: 11.5px;
+  letter-spacing: var(--tracking-label);
+}
+
+// A second line and no more, so that the rows stay above the level bar
+// Text set to the right hangs the dots of a clamp past its edge: they get a character of the card's padding
+.ra-node__value.is-wrapped {
+  margin-right: -1ch;
+  white-space: normal;
+}
+
+// On the text inside: the value itself is a flex item, and on one of those the dots of a clamp are not drawn
+.ra-node__value.is-wrapped > .ra-node__value-text {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  padding-right: 1ch;
+}
+
+.is-compact .ra-node {
+  width: 150px;
+  height: 92px;
+  border-radius: var(--radius-panel);
+}
+
+.is-compact .ra-node__header {
+  height: 26px;
+  padding: 0 5px 0 4px;
+  border-radius: 11px 11px 0 0;
+}
+
+.is-compact .ra-node__title-group {
+  gap: 4px;
+}
+
+.is-compact .ra-node__body {
+  gap: 2px;
+  padding: 5px 7px;
+}
+
+.is-compact .ra-node__row, .is-compact .ra-node__value {
+  gap: 4px;
+  font-size: 9.5px;
+  line-height: 15px;
+}
+
+.is-compact .ra-node__meter {
+  inset: auto 8px 4px;
+  height: 3px;
+}
+
+.is-compact .ra-node__title {
+  font-size: 9px;
+  letter-spacing: var(--tracking-label);
+  line-height: 11px;
+}
+
+// The small card has one extra line: once a row has taken it, a later long one stays on one line.
+// A row that is long only by the words the small window hides keeps its size.
+.is-compact .ra-node__value.is-long:not(.is-long-by-extra),
+.is-compact .ra-node__row:has(.is-wrapped) ~ .ra-node__row .ra-node__value.is-wrapped {
+  white-space: nowrap;
+  font-size: 8px;
+  letter-spacing: -0.5px;
+}
+
+.is-compact .ra-node__row:has(.is-wrapped) ~ .ra-node__row .ra-node__value.is-wrapped > .ra-node__value-text {
+  display: inline;
+}
+
+.is-compact .ra-node__value-extra {
+  display: none;
+}

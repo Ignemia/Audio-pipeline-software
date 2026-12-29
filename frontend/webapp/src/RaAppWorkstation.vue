@@ -113,7 +113,7 @@ onBeforeUnmount(() => {
 
         <div id="ra-app-inner-frame" class="ra-app-inner-frame">
           <RaAppTabs />
-          <div v-show="activeTab === 'graph'" id="ra-page-graph" class="ra-graph-page">
+          <div v-show="activeTab === 'graph'" id="ra-page-graph" class="ra-graph">
             <RaPipelineCanvas />
             <RaAddNodeDropup />
             <RaGraphActions />

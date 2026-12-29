@@ -35,7 +35,7 @@ test('Enter and Space open the settings of the card that has the focus', () => {
 });
 
 test('a key pressed on a button of the card belongs to the button', () => {
-  card.find('.ra-node-monitor-btn').fire('keydown', { key: 'Enter', shiftKey: false });
+  card.find('.ra-monitor-btn').fire('keydown', { key: 'Enter', shiftKey: false });
   assert.equal(popup.nodeType, null);
 });
 
@@ -75,7 +75,7 @@ test('the arrow keys, Home and End move in a take', () => {
 
 test('the add node menu names its buttons and says whether it is open', async () => {
   const { page } = mountComponent(RaAddNodeDropup);
-  const names = page.findAll('.ra-dropup-action-btn').map((button) => button.attr('aria-label'));
+  const names = page.findAll('.ra-add-node__action').map((button) => button.attr('aria-label'));
   assert.equal(new Set(names).size, names.length);
   assert.ok(names.every((name) => name && name.length > 'Add '.length));
   const opener = page.find('#ra-btn-add-node');

@@ -64,11 +64,11 @@ function pinSide(pin: PinId): DockSide {
 function pinClasses(pin: PinId): Record<string, boolean> {
   const isIn = pin !== 'pin-out';
   return {
-    'ra-pin-in': isIn,
-    'ra-pin-in-main': pin === 'pin-in-main',
-    'ra-pin-in-anc': pin === 'pin-in-anc',
-    'ra-pin-out': pin === 'pin-out',
-    [`ra-pin-dock-${pinSide(pin)}`]: true,
+    'ra-pin--in': isIn,
+    'ra-pin--main': pin === 'pin-in-main',
+    'ra-pin--anc': pin === 'pin-in-anc',
+    'ra-pin--out': pin === 'pin-out',
+    [`ra-pin--dock-${pinSide(pin)}`]: true,
     'is-active': props.activePin === pin,
     'is-target-hover': props.hoverPin === pin,
   };
@@ -105,9 +105,9 @@ function onCardOpen(ev: MouseEvent | KeyboardEvent): void {
 <template>
   <div
     :id="nodeElementId(meta.id)"
-    class="ra-audio-node"
+    class="ra-node"
     :class="{
-      'ra-node-two-in': meta.pins === 'two-in',
+      'ra-node--two-in': meta.pins === 'two-in',
       'is-hidden': hidden,
       'is-locked': locked,
       'is-selected': selected,
@@ -140,11 +140,11 @@ function onCardOpen(ev: MouseEvent | KeyboardEvent): void {
       @pointerdown="emit('pin-down', pin, $event)"
       @click.stop
     />
-    <div class="ra-node-header" :class="`ra-node-header--${meta.category}`">
-      <div class="ra-node-title-group">
+    <div class="ra-node__header" :class="`ra-node__header--${meta.category}`">
+      <div class="ra-node__title-group">
         <button
           type="button"
-          class="ra-node-monitor-btn"
+          class="ra-monitor-btn"
           :class="{ 'is-monitored': monitored && !locked, 'is-locked': locked }"
           :id="`ra-mon-btn-${meta.id}`.replace(/_/g, '-')"
           :data-node="meta.id"
@@ -153,46 +153,46 @@ function onCardOpen(ev: MouseEvent | KeyboardEvent): void {
           @pointerdown.stop
           @click.stop="emit('toggle-monitor', meta.id)"
         >
-          <svg class="ra-hp-icon" viewBox="0 0 12 12" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round" aria-hidden="true">
+          <svg class="ra-monitor-btn__icon" viewBox="0 0 12 12" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round" aria-hidden="true">
             <path d="M1.4 7.3V5.6a4.6 4.6 0 0 1 9.2 0v1.7"></path>
-            <path class="ra-hp-cups" d="M1.4 6.7h2v4h-.6A1.4 1.4 0 0 1 1.4 9.3ZM10.6 6.7h-2v4h.6a1.4 1.4 0 0 0 1.4-1.4Z"></path>
+            <path class="ra-monitor-btn__cups" d="M1.4 6.7h2v4h-.6A1.4 1.4 0 0 1 1.4 9.3ZM10.6 6.7h-2v4h.6a1.4 1.4 0 0 0 1.4-1.4Z"></path>
           </svg>
         </button>
-        <span class="ra-node-title">{{ meta.title }}</span>
+        <span class="ra-node__title">{{ meta.title }}</span>
       </div>
-      <span v-if="locked" class="ra-node-locked-badge">LOCKED</span>
-      <span v-else-if="faultState !== 'ok'" class="ra-node-fault-badge" :class="[`is-${faultState}`, { 'is-wide': faultBadge.length > WIDE_BADGE }]" :title="faultTooltip">{{ faultBadge }}</span>
+      <span v-if="locked" class="ra-badge--locked">LOCKED</span>
+      <span v-else-if="faultState !== 'ok'" class="ra-badge--fault" :class="[`is-${faultState}`, { 'is-wide': faultBadge.length > WIDE_BADGE }]" :title="faultTooltip">{{ faultBadge }}</span>
       <span
         v-show="!locked && faultState === 'ok'"
         :id="view.badgeId"
-        class="ra-node-badge"
+        class="ra-badge"
         :class="[view.badgeClass, { 'is-wide': view.badge.length > WIDE_BADGE }]"
         :style="view.badgeColor ? { color: view.badgeColor } : undefined"
       >{{ view.badge }}</span>
     </div>
-    <div class="ra-node-body">
-      <div v-for="row in view.rows" :key="row.label" class="ra-node-param-row">
+    <div class="ra-node__body">
+      <div v-for="row in view.rows" :key="row.label" class="ra-node__row">
         <span>{{ row.label }}</span><span
           :id="row.id"
-          class="ra-node-param-val"
+          class="ra-node__value"
           :class="valueClasses(row)"
           :title="`${row.value}${row.extra ?? ''}`"
           :style="row.color ? { color: row.color } : undefined"
-        ><span class="ra-node-param-text">{{ row.value }}<span v-if="row.extra" class="ra-node-param-extra">{{ row.extra }}</span></span></span>
+        ><span class="ra-node__value-text">{{ row.value }}<span v-if="row.extra" class="ra-node__value-extra">{{ row.extra }}</span></span></span>
       </div>
     </div>
     <div
       v-if="view.meter"
-      class="ra-node-meter"
+      class="ra-node__meter"
       :class="{
-        'ra-node-meter--level': view.meter.kind === 'level',
-        'ra-node-meter--gate': view.meter.kind === 'gate',
+        'ra-node__meter--level': view.meter.kind === 'level',
+        'ra-node__meter--gate': view.meter.kind === 'gate',
         'is-open': view.meter.kind === 'gate' && view.meter.open === true,
         'is-closed': view.meter.kind === 'gate' && view.meter.open === false,
       }"
       :title="meterTitle"
     >
-      <div class="ra-node-meter__fill" :style="meterFillStyle"></div>
+      <div class="ra-node__meter-fill" :style="meterFillStyle"></div>
     </div>
   </div>
 </template>

@@ -34,7 +34,7 @@ export function useCardDrag(drag: DragSlot): CardDrag {
     if (ev.button !== 0) return;
     const target = ev.target as HTMLElement;
     if (target.closest('.ra-pin') || target.closest('button') || target.closest('input')) return;
-    const node = target.closest<HTMLElement>('.ra-audio-node');
+    const node = target.closest<HTMLElement>('.ra-node');
     if (!node) return;
     const nodeId = node.dataset.nodeId as NodeId;
     const initX = nodePositions[nodeId].x;

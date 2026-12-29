@@ -54,7 +54,7 @@ type CardOverlay = (view: CardView, nodeState: NodeBaseState, telem: TelemetryPa
 function aecView(nodeState: NodeBaseState): CardView {
   return {
     badge: aecWords(nodeState as unknown as SavedValues).badge,
-    badgeClass: 'ra-badge-active',
+    badgeClass: 'ra-badge--active',
     badgeId: 'ra-stat-aec-badge',
     rows: [
       savedRow('Mode:', 'ra-stat-aec-mode', nodeState),
@@ -76,8 +76,8 @@ const DENOISE_CARD_WORDS: Record<DenoiseHealth, { badge: string; status: string 
 
 /** Badge colour: muted when nothing runs, a warning when something is wrong. */
 function denoiseBadgeClass(isInactive: boolean, isTroubled: boolean): string {
-  if (isInactive) return 'ra-badge-bypassed';
-  return isTroubled ? 'ra-badge-warning' : 'ra-badge-active';
+  if (isInactive) return 'ra-badge--bypassed';
+  return isTroubled ? 'ra-badge--warning' : 'ra-badge--active';
 }
 
 /** The denoise card: badge, engine, state and strength. */
@@ -110,7 +110,7 @@ function speechGateBadge(nodeState: NodeBaseState): string {
 /** Badge and colour of the output: whether the voice reaches a virtual input. */
 function outputBadge(destination?: string | null): Pick<CardView, 'badge' | 'badgeClass'> {
   const isStreaming = !connection.isOffline && outputRouting.master?.state === 'streaming';
-  if (destination && isStreaming) return { badge: 'VIRTUAL IN', badgeClass: 'ra-badge-active' };
+  if (destination && isStreaming) return { badge: 'VIRTUAL IN', badgeClass: 'ra-badge--active' };
   return { badge: destination ? 'NOT CONNECTED' : 'NO STREAM', badgeClass: '' };
 }
 
@@ -168,7 +168,7 @@ function gateView(nodeState: NodeBaseState): CardView {
   const lookahead = num(nodeState.lookaheadMs);
   return {
     badge: nodeState.bypassed ? 'BYPASS' : 'ACTIVE',
-    badgeClass: nodeState.bypassed ? 'ra-badge-bypassed' : 'ra-badge-active',
+    badgeClass: nodeState.bypassed ? 'ra-badge--bypassed' : 'ra-badge--active',
     badgeId: 'ra-stat-gate-badge',
     rows: [
       savedRow('Threshold:', 'ra-stat-gate-thresh', nodeState),
@@ -186,7 +186,7 @@ function gateView(nodeState: NodeBaseState): CardView {
 function speechGateView(nodeState: NodeBaseState): CardView {
   return {
     badge: speechGateBadge(nodeState),
-    badgeClass: nodeState.bypassed ? 'ra-badge-bypassed' : 'ra-badge-active',
+    badgeClass: nodeState.bypassed ? 'ra-badge--bypassed' : 'ra-badge--active',
     badgeId: 'ra-stat-sgate-badge',
     rows: [
       savedRow('Detector:', 'ra-stat-sgate-backend', nodeState),
@@ -200,7 +200,7 @@ function speechGateView(nodeState: NodeBaseState): CardView {
 function hpfView(nodeState: NodeBaseState): CardView {
   return {
     badge: `${nodeState.cutoff} Hz`,
-    badgeClass: 'ra-badge-active',
+    badgeClass: 'ra-badge--active',
     badgeId: 'ra-stat-hpf-badge',
     rows: [
       savedRow('Cutoff:', 'ra-stat-hpf-cutoff', nodeState),
@@ -213,7 +213,7 @@ function hpfView(nodeState: NodeBaseState): CardView {
 function compView(nodeState: NodeBaseState): CardView {
   return {
     badge: `${num(CompressorMacroUiMapper.running(nodeState).ratio).toFixed(1)}:1`,
-    badgeClass: 'ra-badge-active',
+    badgeClass: 'ra-badge--active',
     badgeId: 'ra-stat-comp-badge',
     rows: [
       savedRow('Threshold:', 'ra-stat-comp-thresh', nodeState),
@@ -228,7 +228,7 @@ function eqView(nodeState: NodeBaseState): CardView {
   const count = num(nodeState.bandCount) || gainCount;
   return {
     badge: `${count}-BAND`,
-    badgeClass: 'ra-badge-accent',
+    badgeClass: 'ra-badge--accent',
     badgeId: 'ra-stat-eq-badge',
     rows: [
       { label: 'Bands:', value: `${count} Bands`, id: 'ra-stat-eq-bands' },

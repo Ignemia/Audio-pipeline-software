@@ -1,19 +1,5 @@
 // Base rules of ANC flow card, live buttons and messages, monitor toggle and echo cancellation diagnostics; sv-*.styl is loaded later and wins.
 
-.ra-dropup-action-btn.ra-btn-add {
-  background: var(--accent);
-}
-
-.ra-dropup-action-btn.ra-btn-add:hover {
-  background: var(--accent-light);
-}
-
-.ra-dropup-action-btn.ra-btn-locked {
-  background: token-mix('text-on-accent', 5%);
-  color: var(--text-dim);
-  cursor: not-allowed;
-}
-
 .ra-live-dot {
   width: 7px;
   height: 7px;
@@ -71,35 +57,4 @@
   color: var(--accent-sky);
   text-decoration: underline;
   font-weight: 700;
-}
-
-.ra-audio-node.is-locked {
-  opacity: 0.42;
-  filter: grayscale(0.75);
-  border-style: dashed;
-  border-color: token-mix('text-muted-soft', 35%);
-  cursor: not-allowed;
-}
-
-.ra-node-locked-badge {
-  text-transform: uppercase;
-}
-
-// Per-Node Headphones Monitor Toggle
-.ra-node-monitor-btn {
-  top: -10px;
-  left: -10px;
-  border-radius: var(--radius-pill);
-  z-index: var(--z-monitor-button);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  cursor: pointer;
-  transition: transform 0.15s ease, border-color 0.15s ease, color 0.15s ease, background 0.15s ease, box-shadow 0.15s ease;
-}
-
-.ra-node-monitor-btn.is-locked, .ra-audio-node.is-locked .ra-node-monitor-btn {
-  opacity: var(--opacity-disabled);
-  cursor: not-allowed;
-  pointer-events: auto;
 }
