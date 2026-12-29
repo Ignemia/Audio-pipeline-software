@@ -35,3 +35,11 @@ test('the gate card draws the stored close threshold in both modes', async () =>
     assert.deepEqual(page.find('#ra-gate-live-close-marker').attrs.style, { left: `${levelPercent(-52).toFixed(1)}%` });
   }
 });
+
+test('the close threshold of the gate cannot be set above the open one', async () => {
+  const { page } = await openPanel('gate', true, { thresh: -40, closeThresh: -30 });
+  const slider = page.find('#ra-slider-gate-close-thresh');
+  assert.equal(slider.attr('max'), '-40');
+  assert.equal(slider.attr('value'), '-40');
+  assert.equal(page.find('#ra-val-close-thresh').textContent, '-40.0 dB');
+});

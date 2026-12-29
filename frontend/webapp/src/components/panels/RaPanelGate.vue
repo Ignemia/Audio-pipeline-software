@@ -17,6 +17,8 @@ import { settingsOf } from '../../workstation/nodeSettings';
 const props = defineProps<{ type: NodeId; nodeState: NodeBaseState; adv: boolean }>();
 /** The settings to show; changes are written to the node's state. */
 const settings = computed(() => settingsOf('gate', props.nodeState));
+/** The close threshold the gate uses: never above the open one. */
+const closeThresh = computed(() => Math.min(settings.value.thresh, settings.value.closeThresh));
 /** A look-ahead choice in words. */
 const lookaheadLabel = (ms: number): string => (ms <= 0 ? 'Off' : `${ms} ms`);
 
@@ -71,8 +73,8 @@ function onBasicThresh(thresh: number): void {
         }" @change="nodeState.thresh = $event" />
         <RaParamSlider :slider="{
           id: 'ra-val-close-thresh', inputId: 'ra-slider-gate-close-thresh', label: 'Close Threshold',
-          help: 'gate_close_thresh', value: settings.closeThresh, ...GateUiConstants.THRESH_SLIDER,
-          text: `${settings.closeThresh.toFixed(1)} dB`
+          help: 'gate_close_thresh', value: closeThresh, ...GateUiConstants.THRESH_SLIDER, max: settings.thresh,
+          text: `${closeThresh.toFixed(1)} dB`
         }" @change="nodeState.closeThresh = $event" />
         <RaParamSlider :slider="{
           id: 'ra-val-floor', label: 'Level when closed', help: 'gate_floor', value: settings.floor,
