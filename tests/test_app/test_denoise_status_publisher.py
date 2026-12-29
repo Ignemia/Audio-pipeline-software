@@ -2,6 +2,7 @@
 
 from src.app.denoise_node_lookup import DenoiseNodeLookup
 from src.app.denoise_status_publisher import DenoiseStatusPublisher
+from src.dsp_core import DenoiseStatusKeys
 from src.dsp_graph import AudioGraphService
 from src.dsp_nodes.denoise import DenoiseTelemetryKeys
 from tests.support.denoise_harness import DenoiseHarness
@@ -20,13 +21,15 @@ class TestDenoiseStatusPublisher:
             assert graph.m_register_node(node).m_is_ok()
             DenoiseHarness.s_Run(node, DenoiseHarness.s_Tone(1.0), 480)
             telemetry = node.m_get_telemetry()
-            assert DenoiseTelemetryKeys.ENGINE not in telemetry.m_to_dict()["custom_metrics"]
+            engine_metric = f"{DenoiseTelemetryKeys.PREFIX}{DenoiseStatusKeys.ENGINE}"
+            infer_ms_metric = f"{DenoiseTelemetryKeys.PREFIX}{DenoiseStatusKeys.INFER_MS}"
+            assert engine_metric not in telemetry.m_to_dict()["custom_metrics"]
 
             assert DenoiseStatusPublisher(DenoiseNodeLookup(graph)).m_publish()
             status = node.m_get_denoise_status()
             metrics = telemetry.m_to_dict()["custom_metrics"]
-            assert metrics[DenoiseTelemetryKeys.ENGINE] == status.m_engine == "dpdfnet8"
-            assert metrics[DenoiseTelemetryKeys.INFER_MS] == status.m_infer_ms > 0.0
+            assert metrics[engine_metric] == status.m_engine == "dpdfnet8"
+            assert metrics[infer_ms_metric] == status.m_infer_ms > 0.0
         except Exception:
             raise
         finally:
