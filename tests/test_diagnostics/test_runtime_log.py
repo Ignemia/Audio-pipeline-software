@@ -11,8 +11,13 @@ import pytest
 
 from src.diagnostics import DiagnosticsConstants, RuntimeEventCategory, RuntimeLog, RuntimeLogBuffer
 from src.diagnostics.runtime_log import runtime_log
+from src.diagnostics.runtime_log_file_writer import RuntimeLogFileWriter
 from src.diagnostics.runtime_log_flush_worker import RuntimeLogFlushWorker
-from src.dsp_core import DspLogSeverity
+from src.dsp_core import DspLogSeverity, ServiceResult
+
+SHORT_WAIT_S: float = 0.05
+CLOSE_GUARD_S: float = 5.0  # only reached when the close hangs
+HANG_GUARD_S: float = 30.0
 
 
 class TestRuntimeLog:
@@ -136,6 +141,49 @@ class TestRuntimeLog:
         except Exception:
             raise
         finally:
+            monkeypatch.undo()
+            RuntimeLog.s_Shutdown()
+
+    def test_a_write_that_hangs_does_not_hold_up_the_close(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """NEW-78: the stuck thread holds the lock of the writer, and the close waited forever."""
+        is_writing, release = threading.Event(), threading.Event()
+        closed: list[ServiceResult[int]] = []
+        closer = threading.Thread(
+            target=lambda: closed.append(RuntimeLog.s_Shutdown()), daemon=True
+        )
+
+        def c_Hang(_writer: RuntimeLogFileWriter, _text: str) -> ServiceResult[int]:
+            """Stand in for a disk that does not answer."""
+            try:
+                is_writing.set()
+                release.wait(HANG_GUARD_S)
+                return ServiceResult.s_Err("released by the test")
+            except Exception:
+                raise
+            finally:
+                pass
+
+        try:
+            monkeypatch.setattr(RuntimeLogFileWriter, "m_write_batch", c_Hang)
+            monkeypatch.setattr(RuntimeLog, "JOIN_TIMEOUT_S", SHORT_WAIT_S)
+            monkeypatch.setattr(DiagnosticsConstants, "LOG_WRITE_WAIT_S", SHORT_WAIT_S)
+            RuntimeLog.s_Configure(True, tmp_path / "logs", flush_interval_s=300.0)
+            assert RuntimeLog.s_Start()
+            RuntimeLog.s_Critical("wakes the writer")
+            assert is_writing.wait(HANG_GUARD_S)
+            closer.start()
+            closer.join(CLOSE_GUARD_S)
+            assert not closer.is_alive(), "the close waits for the stuck thread"
+            assert closed[0].m_get_message() == DiagnosticsConstants.MSG_LOG_BUSY
+            assert closed[0].m_is_err()
+        except Exception:
+            raise
+        finally:
+            release.set()
+            if closer.ident is not None:
+                closer.join(HANG_GUARD_S)
             monkeypatch.undo()
             RuntimeLog.s_Shutdown()
 

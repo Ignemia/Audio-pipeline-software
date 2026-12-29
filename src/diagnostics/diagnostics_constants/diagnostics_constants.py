@@ -44,7 +44,9 @@ class DiagnosticsConstants:
     EARLY_FLUSH_THRESHOLD: int = 20_000
     STACK_MAX_FRAMES: int = 16
     FIELD_MAX_CHARS: int = 4096
+    LOG_WRITE_WAIT_S: float = 2.0  # how long a write waits for the one of another thread
     MSG_LOG_THREAD_STUCK: str = "The thread that writes the log did not end in time"
+    MSG_LOG_BUSY: str = "The log is still busy with a write, so its newest entries are not on disk"
     MSG_ENTRIES_DROPPED: str = "The log could not be written for a while and lost entries"
     LOG_MAX_BYTES: int = 10_485_760
     LOG_BACKUP_COUNT: int = 4

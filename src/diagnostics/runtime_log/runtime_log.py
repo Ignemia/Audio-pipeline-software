@@ -292,40 +292,50 @@ class RuntimeLog:
 
     @staticmethod
     def s_Flush() -> ServiceResult[int]:
-        """Write everything buffered now (also used by the tail endpoint and capture manifests)."""
+        """Write everything buffered now (also used by the tail endpoint and capture manifests).
+
+        An error when another thread is still writing after LOG_WRITE_WAIT_S: a write that hangs
+        must not hold up the caller, which may be closing the app. The entries stay buffered.
+        """
+        is_free = False
         try:
             buffer = RuntimeLog.__c_buffer
             writer = RuntimeLog.__c_writer
             if buffer is None or writer is None:
                 return ServiceResult.s_Ok(0, "Runtime log not configured")
-            with RuntimeLog.__c_flush_lock:
-                hook = RuntimeLog.__c_pre_flush
-                if hook is not None:
-                    hook()
-                else:
-                    DspLog.s_DrainDeferred()
-                batch = buffer.m_begin_drain()
-                if not batch:
-                    buffer.m_end_drain(True)
-                    return ServiceResult.s_Ok(0)
-                res = writer.m_write_batch(RuntimeLogFormatter.s_FormatBatch(batch))
-                buffer.m_end_drain(res.m_is_ok(), res.m_get_data() or 0)
-                if res.m_is_err():
-                    return res.m_as_error()
-                drops = buffer.m_take_unreported_drops()
-                if drops:
-                    RuntimeLog.s_Write(
-                        DspLogSeverity.ERROR,
-                        DiagnosticsConstants.MSG_ENTRIES_DROPPED,
-                        fields={"dropped": drops},
-                        location=RuntimeLog.LOCATION_UNKNOWN,
-                    )
-                RuntimeLog.__c_last_flush_utc = UtcClock.s_NowIso("seconds")
-                return ServiceResult.s_Ok(len(batch))
+            is_free = RuntimeLog.__c_flush_lock.acquire(
+                timeout=DiagnosticsConstants.LOG_WRITE_WAIT_S
+            )
+            if not is_free:
+                return ServiceResult.s_Err(DiagnosticsConstants.MSG_LOG_BUSY)
+            hook = RuntimeLog.__c_pre_flush
+            if hook is not None:
+                hook()
+            else:
+                DspLog.s_DrainDeferred()
+            batch = buffer.m_begin_drain()
+            if not batch:
+                buffer.m_end_drain(True)
+                return ServiceResult.s_Ok(0)
+            res = writer.m_write_batch(RuntimeLogFormatter.s_FormatBatch(batch))
+            buffer.m_end_drain(res.m_is_ok(), res.m_get_data() or 0)
+            if res.m_is_err():
+                return res.m_as_error()
+            drops = buffer.m_take_unreported_drops()
+            if drops:
+                RuntimeLog.s_Write(
+                    DspLogSeverity.ERROR,
+                    DiagnosticsConstants.MSG_ENTRIES_DROPPED,
+                    fields={"dropped": drops},
+                    location=RuntimeLog.LOCATION_UNKNOWN,
+                )
+            RuntimeLog.__c_last_flush_utc = UtcClock.s_NowIso("seconds")
+            return ServiceResult.s_Ok(len(batch))
         except Exception as exc:
             return ServiceResult.s_Err(f"Runtime log flush failed: {exc}")
         finally:
-            pass
+            if is_free:
+                RuntimeLog.__c_flush_lock.release()
 
     @staticmethod
     def s_Start() -> bool:
