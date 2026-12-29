@@ -5,7 +5,7 @@
   "version": "1.0",
   "status": "done",
   "title": "Local Settings Storage, State Store & UI Sync (As-Built)",
-  "summary": "Versioned settings schema (now V9) with migrator, factory defaults, atomic local JSON repository with crash recovery, thread-safe PipelineStateStoreService, runtime hydrator and REST settings API. The Task 3-004 manual restart-persistence check is deferred to BACKLOG.md.",
+  "summary": "Versioned settings schema (SettingsSchemaConstants.CURRENT_SCHEMA_VERSION) with migrator, factory defaults, atomic local JSON repository with crash recovery, thread-safe PipelineStateStoreService, runtime hydrator and REST settings API. The Task 3-004 manual restart-persistence check is deferred to BACKLOG.md.",
   "source_md": "docs/plans/m03_settings_store_asbuilt.md",
   "research": [
     {
@@ -609,7 +609,7 @@
           "from": "LocalJsonSettingsRepository",
           "to": "SettingsSchemaMigrator",
           "text": "migrate(document)",
-          "note": "older versions -> V9"
+          "note": "older versions -> CURRENT_SCHEMA_VERSION"
         },
         {
           "from": "PipelineStateStoreService",
@@ -730,7 +730,7 @@
     },
     {
       "id": "D2",
-      "text": "Schema is now V9 (see the later schema work); older versions migrate forward only."
+      "text": "The schema version is SettingsSchemaConstants.CURRENT_SCHEMA_VERSION (raised by later milestones); older versions migrate forward only."
     },
     {
       "id": "D3",
