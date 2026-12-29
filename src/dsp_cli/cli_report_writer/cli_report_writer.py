@@ -11,7 +11,7 @@ from src.dsp_cli.cli_report_keys import CliReportKeys
 from src.dsp_cli.level_summary import LevelSummary
 from src.dsp_cli.node_settings import NodeSettings
 from src.dsp_cli.render_result import RenderResult
-from src.dsp_core import DspBaseConstants, ServiceResult, StatusCode
+from src.dsp_core import ServiceResult, StatusCode
 from src.dsp_math import LevelMeter
 
 
@@ -27,10 +27,8 @@ class CliReportWriter:
                 LevelMeter.s_PeakDbfs(stacked),
                 LevelMeter.s_RmsDbfs(stacked, dtype=np.float64),
             )
-        except Exception:
-            return LevelSummary(
-                DspBaseConstants.SILENCE_DBFS, DspBaseConstants.SILENCE_DBFS
-            )
+        except Exception as exc:  # a made-up level would look like silence
+            raise RuntimeError(f"The level could not be measured: {exc}") from exc
         finally:
             pass
 

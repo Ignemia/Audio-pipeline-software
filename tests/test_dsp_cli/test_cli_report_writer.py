@@ -3,6 +3,8 @@
 import json
 from pathlib import Path
 
+import numpy as np
+
 from src.dsp_cli import (
     AudioClip,
     CliConstants,
@@ -44,6 +46,22 @@ class TestReportWriter:
             )
             line = CliReportWriter.s_Summarize("gate", clip, result, tmp_path / "out.wav")
             assert line.startswith("gate:") and "out.wav" in line and "48000 Hz" in line
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_a_level_that_cannot_be_measured_is_an_error(self, tmp_path: Path) -> None:
+        """The report fails and the summary falls back; neither claims silence."""
+        try:
+            _, result = self.__m_result()
+            uneven = AudioClip(48000, [np.zeros(8), np.zeros(7)])
+            settings = NodeSettings(True, None, {})
+            path = tmp_path / "report.json"
+            failed = CliReportWriter.s_WriteJson(path, "gate", uneven, result, settings)
+            assert failed.m_is_err() and not path.exists()
+            line = CliReportWriter.s_Summarize("gate", uneven, result, path)
+            assert line == f"gate -> {path}"
         except Exception:
             raise
         finally:

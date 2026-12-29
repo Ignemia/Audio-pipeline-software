@@ -100,6 +100,21 @@ class TestWavAndRenderer:
         finally:
             pass
 
+    def test_a_reference_that_cannot_be_mixed_down_is_an_error(self) -> None:
+        """Silence in its place would end the run as if all was well."""
+        try:
+            rate = CliTestConstants.RATE
+            clip = AudioClip(rate, [np.zeros(512, dtype=np.float32)])
+            uneven = [np.zeros(512, dtype=np.float32), np.zeros(511, dtype=np.float32)]
+            result = OfflineBlockRenderer.s_Render(
+                EchoCancellationNode, clip, AudioClip(rate, uneven), 128
+            )
+            assert result.m_is_err() and "mixed down" in result.m_get_message()
+        except Exception:
+            raise
+        finally:
+            pass
+
     def test_silent_reference_blocks_carry_no_signal(self) -> None:
         """As in the app, silence and the padding after a short reference are flagged quiet."""
         try:

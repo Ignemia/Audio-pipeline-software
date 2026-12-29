@@ -103,8 +103,8 @@ class OfflineBlockRenderer:
             count = min(frames, mono.shape[0])
             fitted[:count] = mono[:count]
             return fitted
-        except Exception:
-            return np.zeros(frames, dtype=np.float32)
+        except Exception as exc:  # silence here would run the node without its reference
+            raise RuntimeError(f"The reference could not be mixed down: {exc}") from exc
         finally:
             pass
 
