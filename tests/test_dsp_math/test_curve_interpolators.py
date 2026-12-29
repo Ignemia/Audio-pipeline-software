@@ -6,7 +6,7 @@ import numpy as np
 import pytest
 from scipy.interpolate import CubicHermiteSpline, PchipInterpolator
 
-from src.dsp_math import CurveInterpolatorFactory, MonotoneSplineInterpolator
+from src.dsp_math import CurveInterpolatorFactory, CurveType
 from tests.support.milestone_plan_loader import MilestonePlanLoader
 
 X = np.array([5.0, 6.0, 7.5, 8.0, 10.0, 12.0, 14.0])
@@ -208,12 +208,21 @@ class TestCurveInterpolators:
         finally:
             pass
 
-    @pytest.mark.parametrize("unknown", [None, "spiral"])
-    def test_unknown_type_draws_the_monotone_spline(self, unknown: Any) -> None:
-        """Anything that is not a CurveType member falls back to the monotone spline."""
+    def test_every_curve_type_has_an_interpolator(self) -> None:
+        """A new CurveType without an entry is found here."""
         try:
-            curve = CurveInterpolatorFactory.s_Create(unknown)
-            assert isinstance(curve, MonotoneSplineInterpolator)
+            assert set(CurveInterpolatorFactory.TYPES) == set(CurveType)
+        except Exception:
+            raise
+        finally:
+            pass
+
+    @pytest.mark.parametrize("unknown", [None, "spiral", "arc"])
+    def test_unknown_type_is_refused(self, unknown: Any) -> None:
+        """Anything that is not a CurveType member raises instead of drawing another curve."""
+        try:
+            with pytest.raises(RuntimeError, match="s_Create failed"):
+                CurveInterpolatorFactory.s_Create(unknown)
         except Exception:
             raise
         finally:
