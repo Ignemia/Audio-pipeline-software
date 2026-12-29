@@ -11,6 +11,7 @@ from typing import Any
 from src import AppMetadata
 from src.api import ApiRouter, DebugController, HostOriginGuard
 from src.app.app_launch_options import AppLaunchOptions
+from src.app.console_notice import ConsoleNotice
 from src.app.launcher_constants import LauncherConstants
 from src.app.start_failure_reporter import StartFailureReporter
 from src.audio import Float32WavFileWriter, OutputSinkStatus
@@ -327,8 +328,7 @@ class DiagnosticsBootstrapper:
             )
             if self.__m_diag.m_is_dev_enabled():
                 logs_dir = self.__m_diag.m_get_root_dir() / DiagnosticsConstants.LOGS_SUBDIR
-                notice = LauncherConstants.MSG_DEV_LOG.format(logs_dir=logs_dir)
-                print(f"[{AppMetadata.NAME}] {notice}")
+                ConsoleNotice.s_Info(LauncherConstants.MSG_DEV_LOG.format(logs_dir=logs_dir))
             self.__m_started = True
             return True
         except Exception:

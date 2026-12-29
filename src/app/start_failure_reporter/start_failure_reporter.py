@@ -1,10 +1,7 @@
 """Says which part of the app did not start, so it is not missed without a sign."""
 
-import sys
-
-from src import AppMetadata
+from src.app.console_notice import ConsoleNotice
 from src.app.launcher_constants import LauncherConstants
-from src.diagnostics import RuntimeEventCategory, RuntimeLog
 
 
 class StartFailureReporter:
@@ -17,8 +14,7 @@ class StartFailureReporter:
             if started:
                 return True
             message = LauncherConstants.MSG_PART_NOT_STARTED.format(part=part)
-            RuntimeLog.s_Error(message, RuntimeEventCategory.LIFECYCLE)
-            print(f"[{AppMetadata.NAME}] {message}", file=sys.stderr)
+            ConsoleNotice.s_Problem(message)
             return False
         except Exception:
             return False

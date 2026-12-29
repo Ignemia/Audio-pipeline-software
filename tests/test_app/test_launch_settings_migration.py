@@ -162,7 +162,8 @@ class TestLaunchMigration:
                 monkeypatch.setattr(AtomicFileWriter, "s_Write", staticmethod(Fail_Write))
             self.s_Location(user_folder)
             assert [level for level, _ in logged] == ["error" if fails else "info"]
-            assert logged[0][1] in capsys.readouterr().out
+            console = capsys.readouterr()
+            assert logged[0][1] in (console.err if fails else console.out)
         except Exception:
             raise
         finally:
@@ -243,7 +244,7 @@ class TestLaunchMigration:
             assert chosen_path == expected
             assert len(warnings_logged) == 1
             assert "could not be marked" in warnings_logged[0]
-            assert warnings_logged[0] in capsys.readouterr().out
+            assert warnings_logged[0] in capsys.readouterr().err
         except Exception:
             raise
         finally:

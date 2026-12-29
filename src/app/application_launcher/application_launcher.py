@@ -1,12 +1,10 @@
 """Application boot sequence manager, composition root, and signal lifecycle handler."""
 
 import signal
-import sys
 import threading
 import time
 from typing import ClassVar
 
-from src import AppMetadata
 from src.api import (
     ApiRouter,
     DeviceController,
@@ -26,6 +24,7 @@ from src.api import (
 from src.app.app_launch_options import AppLaunchOptions
 from src.app.application_launcher.utils import App_Freeze_Startup_Heap, App_Read_Device_Facts
 from src.app.chain_delay_reporter import ChainDelayReporter
+from src.app.console_notice import ConsoleNotice
 from src.app.default_pipeline_catalog import DefaultPipelineCatalog
 from src.app.denoise_api_wiring import DenoiseApiWiring
 from src.app.diagnostics_bootstrapper import DiagnosticsBootstrapper
@@ -343,7 +342,7 @@ class ApplicationLauncher:
                 return True
             warn_msg = f"{LauncherConstants.MSG_ENGINE_START_ERR}: {start_res.m_get_message()}"
             self.__m_state_store.m_add_warning(warn_msg)
-            print(f"[{AppMetadata.NAME}] {warn_msg}", file=sys.stderr)
+            ConsoleNotice.s_Problem(warn_msg)
             return False
         except Exception:
             return False
@@ -367,7 +366,7 @@ class ApplicationLauncher:
                     f"{LauncherConstants.MSG_SETTINGS_LOAD_ERR}: {init_res.m_get_message()}"
                 )
                 self.__m_state_store.m_add_warning(warn_msg)
-                print(f"[{AppMetadata.NAME}] {warn_msg}", file=sys.stderr)
+                ConsoleNotice.s_Warning(warn_msg)
             saved_doc = self.__m_state_store.m_get_document_snapshot()
             hyd_res = self.__m_hydrator.m_hydrate_runtime(saved_doc)
             cleaned_doc, removed = self.__m_hydrator.m_strip_invalid_params(saved_doc)
@@ -385,15 +384,13 @@ class ApplicationLauncher:
             self.__m_start_engine()
             report(self.__m_input_reconnect.m_start(), LauncherConstants.PART_INPUT_RECONNECT)
             storage_loc = self.__m_settings_repo.m_get_location_descriptor()
-            print(
-                f"[{AppMetadata.NAME}] {LauncherConstants.MSG_SETTINGS_STORAGE}: {storage_loc}"
-            )
+            ConsoleNotice.s_Info(f"{LauncherConstants.MSG_SETTINGS_STORAGE}: {storage_loc}")
             env_label = (
                 EnvironmentConstants.LABEL_IMPLEMENTED_ONLY
                 if self.__m_env_policy.m_is_implemented_only()
                 else EnvironmentConstants.LABEL_FULL_WORKSTATION
             )
-            print(f"[{AppMetadata.NAME}] {LauncherConstants.MSG_ENV_MODE}: {env_label}")
+            ConsoleNotice.s_Info(f"{LauncherConstants.MSG_ENV_MODE}: {env_label}")
 
             if self.__m_options.m_is_http_enabled():
                 self.__m_http_server = HttpControlServerService(
@@ -411,14 +408,13 @@ class ApplicationLauncher:
                 if start_res.m_is_err():
                     return start_res
 
-                print(f"[{AppMetadata.NAME}] {start_res.m_get_message()}")
+                ConsoleNotice.s_Info(start_res.m_get_message())
                 if self.__m_options.m_get_http_host() in HostOriginGuard.WILDCARD_HOSTS:
                     hosts = ", ".join(sorted(self.__m_origin_guard.m_get_allowed_hosts()))
-                    notice = LauncherConstants.MSG_WILDCARD_HOSTS.format(hosts=hosts)
-                    print(f"[{AppMetadata.NAME}] {notice}")
+                    ConsoleNotice.s_Info(LauncherConstants.MSG_WILDCARD_HOSTS.format(hosts=hosts))
                 url = self.__m_http_server.m_get_server_url()
-                print(
-                    f"[{AppMetadata.NAME}] {LauncherConstants.MSG_OPEN_WORKSTATION}: {url}/"
+                ConsoleNotice.s_Info(
+                    f"{LauncherConstants.MSG_OPEN_WORKSTATION}: {url}/"
                     f"  |  {LauncherConstants.MSG_COMPARE_RECORDINGS}: "
                     f"{url}/{LauncherConstants.COMPARE_PAGE_HASH}"
                 )
@@ -446,7 +442,7 @@ class ApplicationLauncher:
             stop_res: ServiceResult[bool] | None = None
             if self.__m_http_server is not None and self.__m_http_server.m_is_running():
                 stop_res = self.__m_http_server.m_stop()
-                print(f"[{AppMetadata.NAME}] {stop_res.m_get_message()}")
+                ConsoleNotice.s_Info(stop_res.m_get_message())
             self.__m_state_store.m_shutdown()
             return stop_res or ServiceResult.s_Ok(True, LauncherConstants.MSG_STOPPED)
         except Exception as exc:
@@ -457,8 +453,8 @@ class ApplicationLauncher:
     def m_signal_handler(self, signum: int, _frame: object) -> bool:
         """Handle POSIX/Windows interrupt signal by stopping cleanly."""
         try:
-            notice = LauncherConstants.MSG_SIGNAL.format(signum=signum)
-            print(f"\n[{AppMetadata.NAME}] {notice}")
+            print()  # off the line the terminal echoed ^C on
+            ConsoleNotice.s_Info(LauncherConstants.MSG_SIGNAL.format(signum=signum))
             self.m_stop()
             return True
         except Exception:
@@ -471,10 +467,8 @@ class ApplicationLauncher:
         try:
             start_res = self.m_start()
             if start_res.m_is_err():
-                print(
-                    f"[{AppMetadata.NAME}] {LauncherConstants.MSG_STARTUP_ERR}: "
-                    f"{start_res.m_get_message()}",
-                    file=sys.stderr,
+                ConsoleNotice.s_Problem(
+                    f"{LauncherConstants.MSG_STARTUP_ERR}: {start_res.m_get_message()}"
                 )
                 return AppExitCode.FAILED
 
@@ -482,7 +476,7 @@ class ApplicationLauncher:
             signal.signal(signal.SIGTERM, self.m_signal_handler)  # type: ignore[arg-type]
 
             if self.__m_options.m_is_headless():
-                print(f"[{AppMetadata.NAME}] {LauncherConstants.MSG_HEADLESS}")
+                ConsoleNotice.s_Info(LauncherConstants.MSG_HEADLESS)
 
             try:
                 while self.__m_running:
