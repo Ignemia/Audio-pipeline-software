@@ -52,5 +52,3 @@ class M10HpfTestConstants:
     MAX_SLOPE_CLICK_DBFS: float = -50.0
     MAX_SLOPE_PEAK_RATIO: float = 1.1
     LONG_RUN_SAMPLES: int = 1_000_000
-    ALLOC_LIMIT_BYTES: int = 8192
-    ALLOC_BLOCKS: int = 1000

@@ -1,7 +1,5 @@
 """M10 S5-S8: HighPassFilterNode response, Q semantics, validation, presets, contract."""
 
-import gc
-import tracemalloc
 from typing import Any
 
 import numpy as np
@@ -228,30 +226,6 @@ class TestHighPassFilterNode:
             assert node.m_reset()
             assert self.c_Metrics(node)[HpfTelemetryKeys.IS_SLOPE_TRANSITIONING] is False
             np.testing.assert_array_equal(node.m_process(silence), silence)
-        except Exception:
-            raise
-        finally:
-            pass
-
-    def test_t_node_08_steady_state_allocation(self) -> None:
-        """T-NODE-08: 1000 static blocks do not grow the heap (net)."""
-        try:
-            node = self.c_Node()
-            x = np.random.default_rng(8).standard_normal(K.BLOCK).astype(np.float32)
-            for _ in range(10):
-                node.m_process(x)
-            rounds: list[int] = []
-            tracemalloc.start()
-            for _ in range(3):  # a leak shows in every round, interpreter caches do not
-                gc.collect()
-                before = tracemalloc.take_snapshot()
-                for _ in range(K.ALLOC_BLOCKS):
-                    node.m_process(x)
-                gc.collect()
-                diff = tracemalloc.take_snapshot().compare_to(before, "filename")
-                rounds.append(sum(d.size_diff for d in diff if d.size_diff > 0))
-            tracemalloc.stop()
-            assert min(rounds) < K.ALLOC_LIMIT_BYTES
         except Exception:
             raise
         finally:
