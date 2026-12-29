@@ -34,8 +34,7 @@ class UsageProfileCatalog:
     """Says which nodes and parameters each usage profile switches on.
 
     Only existing nodes and settings are used. The speech gate comes before AI Denoise in every
-    chain, so the model can rest while nobody speaks. The two setups for a microphone further
-    away have the values of the presets of the settings page that they replace.
+    chain, so the model can rest while nobody speaks.
     """
 
     TALKING_LOOKAHEAD_MS: int = 60  # keeps a conversation below ITU-T G.114's 150 ms

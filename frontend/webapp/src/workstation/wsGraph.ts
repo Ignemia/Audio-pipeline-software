@@ -51,7 +51,7 @@ export function disconnectNode(id: NodeId): void {
   void syncGraphEdges(previousEdges);
 }
 
-/** Turn a node off or on, saved like the switch in its settings: the application preset becomes "custom". */
+/** Turn a node off or on, saved like the switch in its settings: the ready-made setup becomes "Custom". */
 export async function setNodeBypassed(id: NodeId, bypassed: boolean): Promise<void> {
   await saveNodeByHand(id, { ...nodeStates[id], bypassed });
 }
