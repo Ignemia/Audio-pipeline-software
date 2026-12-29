@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { NODE_CATALOG_META } from '../constants/pipelineDefaults';
-import { CANVAS_MARGIN_PX, DRAG_CLICK_GUARD_MS } from '../constants/canvasConstants';
+import { CANVAS_MARGIN_PX, DRAG_CLICK_GUARD_MS, WIRE_TITLE } from '../constants/canvasConstants';
 import { LOCKED_NODE_TEXT } from '../constants/testEnvironment';
 import type { InputPin, NodeId, NodePosition, PinId } from '../types/pipeline';
 import { getAppliedMonitorNodeIds, toggleGeneralMonitorNode } from '../workstation/wsAudition';
@@ -40,6 +40,7 @@ import {
   type DockSide,
   isAncEdge,
   type PinDockMap,
+  wiredInputPins,
 } from '../workstation/wireGeometry';
 import ContextMenu from './ContextMenu.vue';
 import NodeCard from './NodeCard.vue';
@@ -66,6 +67,7 @@ const nodePinMap = computed(() => {
   for (const id of ALL_CANVAS_NODES) out[id] = pinsForLayout(NODE_CATALOG_META[id].pins);
   return out;
 });
+const wiredInputs = computed(() => wiredInputPins(nodePinMap.value, graphEdges.value));
 const healthSummary = computed(() => summarizeDspHealth(bridge.latestDspHealth, bridge.latestDspErrors));
 const appliedMonitor = computed(() => getAppliedMonitorNodeIds());
 const cards = computed(() =>
@@ -347,7 +349,8 @@ onBeforeUnmount(() => {
 <template>
   <main id="canvas-bg" class="ra-canvas-bg" @scroll="onCanvasScroll" @contextmenu.prevent="onContextMenu">
     <svg id="wires-svg" ref="svgRef" class="ra-wires-svg">
-      <g v-for="w in wires" :key="w.id" class="ra-wire-group" title="Click wire to disconnect">
+      <g v-for="w in wires" :key="w.id" class="ra-wire-group">
+        <title>{{ WIRE_TITLE }}</title>
         <path :d="w.d" class="ra-wire-hitbox" @click.stop="removeEdge(w.id)" />
         <path :d="w.d" class="ra-wire-path" :class="{ 'ra-wire-anc': w.isAnc }" @click.stop="removeEdge(w.id)" />
       </g>
@@ -376,6 +379,7 @@ onBeforeUnmount(() => {
         :fault-badge="c.faultBadge"
         :fault-tooltip="c.faultTooltip"
         :docks="docks[c.id] ?? {}"
+        :wired="wiredInputs[c.id] ?? []"
         :active-pin="activePin && activePin.node === c.id ? activePin.pin : null"
         :hover-pin="hoverPin && hoverPin.node === c.id ? hoverPin.pin : null"
         @open="(shift) => onCardOpen(c.id, shift)"

@@ -1,6 +1,7 @@
 // Adaptive docking of several edges on one pin, and cable routing.
 import type { GraphEdge, NodeId, NodePinLayout, PinId } from '../types/pipeline';
 import { clampNumber } from '../../../shared/src/types/common.ts';
+import { PIN_CONNECT_TITLE, PIN_DISCONNECT_TITLE, PIN_TITLES } from '../constants/canvasConstants.ts';
 
 /** Side of a card a wire leaves or enters. */
 export type DockSide = 'left' | 'right' | 'top' | 'bottom';
@@ -9,6 +10,24 @@ export type DockSide = 'left' | 'right' | 'top' | 'bottom';
 export interface PinDock {
   side: DockSide;
   style: Record<string, string>;
+}
+
+/** The input pins of each node that a wire ends at. */
+export function wiredInputPins(
+  nodePins: Partial<Record<NodeId, PinId[]>>,
+  edges: GraphEdge[]
+): Partial<Record<NodeId, PinId[]>> {
+  const out: Partial<Record<NodeId, PinId[]>> = {};
+  for (const { toNode, toPin } of edges) {
+    const pin = normalizePin(nodePins[toNode] || [], toPin);
+    if (pin) (out[toNode] ??= []).push(pin);
+  }
+  return out;
+}
+
+/** What the tooltip of a pin says. */
+export function pinTitle(nodeId: NodeId, pin: PinId, isWired: boolean): string {
+  return PIN_TITLES[nodeId]?.[pin] ?? (isWired ? PIN_DISCONNECT_TITLE : PIN_CONNECT_TITLE);
 }
 
 /** The pin places of all cards. */

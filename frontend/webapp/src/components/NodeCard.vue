@@ -6,7 +6,7 @@ import type { CardRow, CardView } from '../workstation/nodeCardStats';
 import type { NodeFaultState } from '../workstation/dspHealthSummary';
 import type { PinId } from '../types/pipeline';
 import type { DockSide, PinDock } from '../workstation/wireGeometry';
-import { pinsForLayout } from '../workstation/wireGeometry';
+import { pinTitle, pinsForLayout } from '../workstation/wireGeometry';
 import { toDomNodeId } from '../workstation/wsState';
 
 const props = defineProps<{
@@ -24,6 +24,8 @@ const props = defineProps<{
   faultBadge: string;
   faultTooltip: string;
   docks: Partial<Record<PinId, PinDock>>;
+  /** Input pins a wire ends at. */
+  wired: PinId[];
   activePin: PinId | null;
   hoverPin: PinId | null;
 }>();
@@ -40,15 +42,6 @@ const LONG_ROW = 24;
 const CARD_ROWS = 3;
 /** A badge with more characters is set tighter, so that the name of the node stays whole. */
 const WIDE_BADGE = 10;
-
-const PIN_TITLES: Record<string, Partial<Record<PinId, string>>> = {
-  anc_input: { 'pin-out': 'Ambient Reference Audio Stream' },
-  anc_filter: {
-    'pin-in-main': 'Input 1: Main Vocal Stream',
-    'pin-in-anc': 'Input 2: ANC Ambient Mic Reference',
-    'pin-out': 'Output: Subtracted Clean Vocal Stream',
-  },
-};
 
 const pins = computed(() => pinsForLayout(props.meta.pins));
 
@@ -136,7 +129,7 @@ function onCardClick(ev: MouseEvent): void {
       class="ra-pin"
       :class="pinClasses(pin)"
       :data-pin="pin"
-      :title="PIN_TITLES[meta.id]?.[pin]"
+      :title="pinTitle(meta.id, pin, wired.includes(pin))"
       :style="docks[pin]?.style"
       @pointerdown="emit('pin-down', pin, $event)"
     />
