@@ -182,3 +182,27 @@ class TestGlobalUpdateConsistency:
             raise
         finally:
             g.m_harness.m_shutdown()
+
+    def test_a_node_that_refuses_the_mode_puts_the_others_back(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """A refusal is an error: no node keeps the new mode and nothing is saved."""
+        g = GlobalConsistencyHarness(tmp_path, None)
+        try:
+            mode_before = g.m_persisted_mode()
+            live_before = g.m_live_modes()
+            refusing = g.m_harness.m_graph.m_get_all_nodes()[-1]
+            monkeypatch.setattr(refusing, "m_set_config_mode", lambda _mode: False)
+
+            res = g.m_put_global({SettingsJsonKeys.APP_MODE: GlobalConsistencyConstants.NEW_MODE})
+
+            assert res.m_is_err()
+            assert res.m_get_message().startswith(
+                ControllerConstants.MSG_MODE_REFUSED.format(refusing.m_get_name())
+            )
+            assert g.m_live_modes() == live_before
+            assert g.m_persisted_mode() == mode_before
+        except Exception:
+            raise
+        finally:
+            g.m_harness.m_shutdown()

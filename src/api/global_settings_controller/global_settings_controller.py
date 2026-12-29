@@ -33,7 +33,7 @@ from src.config import (
     SettingsSchemaConstants,
 )
 from src.diagnostics import RuntimeEventCategory
-from src.dsp_core import NodeConfigMode, ServiceResult, StatusCode
+from src.dsp_core import AudioNode, NodeConfigMode, ServiceResult, StatusCode
 from src.dsp_graph import AudioPipelineService, GraphConstants
 from src.dsp_nodes.io_common import IoNodeParamKeys
 
@@ -99,20 +99,57 @@ class GlobalSettingsController(BaseApiController):
         dev_name: str | None,
         target_mode: NodeConfigMode | None,
     ) -> ServiceResult[bool]:
-        """Apply input device name and app mode onto live nodes (runs on the DSP worker)."""
+        """Apply input device name and app mode onto live nodes (runs on the DSP worker).
+
+        A node that refuses puts the ones that already changed back.
+        """
         try:
             graph = self.__m_pipeline.m_get_graph()
+            former_name: object = None
+            in_node = None
             if dev_name is not None:
-                in_res = graph.m_get_node(GraphConstants.INPUT_NODE_ID)
-                in_node = in_res.m_get_data()
-                if in_res.m_is_ok() and in_node is not None:
-                    in_node.m_set_parameter(IoNodeParamKeys.DEV, dev_name)
-            if target_mode is not None:
-                for node in graph.m_get_all_nodes():
-                    node.m_set_config_mode(target_mode)
+                in_node = graph.m_get_node(GraphConstants.INPUT_NODE_ID).m_get_data()
+                if in_node is not None:
+                    former_name = in_node.m_get_all_parameters().get(IoNodeParamKeys.DEV)
+                    named = in_node.m_set_parameter(IoNodeParamKeys.DEV, dev_name)
+                    if named.m_is_err():
+                        return named
+            if target_mode is None:
+                return ServiceResult.s_Ok(True)
+            changed: list[tuple[AudioNode, NodeConfigMode]] = []
+            for node in graph.m_get_all_nodes():
+                changed.append((node, node.m_get_config_mode()))
+                if not node.m_set_config_mode(target_mode):
+                    message = ControllerConstants.MSG_MODE_REFUSED.format(node.m_get_name())
+                    if in_node is not None and former_name is not None:
+                        in_node.m_set_parameter(IoNodeParamKeys.DEV, former_name)
+                    message = self.m_add_warnings(message, self.__m_revert_modes(changed))
+                    return ServiceResult.s_Err(message, data=False)
             return ServiceResult.s_Ok(True)
         except Exception as exc:
             return ServiceResult.s_Err(f"Global node settings apply failed: {exc}")
+        finally:
+            pass
+
+    def __m_revert_modes(
+        self, changed: list[tuple[AudioNode, NodeConfigMode]]
+    ) -> ServiceResult[bool]:
+        """Give every node its former mode again; the error names those that refuse that too."""
+        try:
+            stuck = [
+                node.m_get_name()
+                for node, former in changed
+                if node.m_get_config_mode() != former and not node.m_set_config_mode(former)
+            ]
+            if not stuck:
+                return ServiceResult.s_Ok(True)
+            return ServiceResult.s_Err(
+                ControllerConstants.WARN_NODES_NOT_REVERTED.format(", ".join(stuck)), data=False
+            )
+        except Exception as exc:
+            return ServiceResult.s_Err(
+                ControllerConstants.WARN_NODES_NOT_REVERTED.format(exc), data=False
+            )
         finally:
             pass
 

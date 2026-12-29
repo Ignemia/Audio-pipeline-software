@@ -22,6 +22,8 @@ class ControllerConstants:
     MSG_STATE_RETRIEVED: str = "State retrieved"
     MSG_MIC_NOT_FOUND: str = "Microphone '{mic}' was not found"
     MSG_GLOBAL_UPDATED: str = "Global settings updated"
+    MSG_MODE_REFUSED: str = "{} refused the app mode, so it was not changed"
+    WARN_NODES_NOT_REVERTED: str = "These nodes could not be put back: {}"
     MSG_MONITOR_UPDATED: str = "Browser monitoring updated"
     MSG_MONITOR_FLAG_REQ: str = "Boolean field 'enabled' is required"
     MSG_FLAG_NOT_BOOL: str = "Field '{field}' must be true or false"
