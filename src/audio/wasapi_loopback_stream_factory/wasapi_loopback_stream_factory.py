@@ -21,13 +21,14 @@ class WasapiLoopbackStreamFactory(ILoopbackStreamFactory):
         finally:
             pass
 
-    def m_list_render_devices(self) -> list[LoopbackDeviceInfo]:
-        """Return available Windows speaker output endpoints."""
+    def m_list_render_devices(self) -> ServiceResult[list[LoopbackDeviceInfo]]:
+        """Return available Windows speaker output endpoints, or why they cannot be read."""
         try:
-            res = self.__m_enumerator.m_enumerate_render_devices()
-            return res.m_get_data() or []
-        except Exception:
-            return []
+            return self.__m_enumerator.m_enumerate_render_devices()
+        except Exception as exc:
+            return ServiceResult.s_Err(
+                WasapiLoopbackConstants.MSG_SCAN_ERROR.format(error=exc), data=[]
+            )
         finally:
             pass
 
@@ -37,10 +38,19 @@ class WasapiLoopbackStreamFactory(ILoopbackStreamFactory):
             stream = WasapiLoopbackStream(endpoint_id=endpoint_id)
             open_res = stream.m_open()
             if open_res.m_is_err():
-                return ServiceResult.s_Err(open_res.m_get_message())
+                return open_res.m_as_error()
             return ServiceResult.s_Ok(stream, WasapiLoopbackConstants.MSG_LOOPBACK_OPENED)
         except Exception as exc:
             return ServiceResult.s_Err(f"Open loopback failed: {exc}")
+        finally:
+            pass
+
+    def m_get_default_endpoint_id(self) -> str:
+        """Return the endpoint ID of the Windows default speaker ('' when it is unknown)."""
+        try:
+            return self.__m_enumerator.m_get_default_endpoint_id()
+        except Exception:
+            return ""
         finally:
             pass
 

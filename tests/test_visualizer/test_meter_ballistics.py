@@ -4,7 +4,8 @@ import math
 
 import numpy as np
 
-from src.visualizer import MeterBallisticsCalculator, TelemetryConstants
+from src.dsp_core import DspBaseConstants
+from src.visualizer import MeterBallisticsCalculator
 
 
 class TestMeterBallisticsCalculator:
@@ -17,11 +18,11 @@ class TestMeterBallisticsCalculator:
             t = np.arange(n, dtype=np.float64) / 48000.0
             sine_fs = np.sin(2.0 * math.pi * 1000.0 * t).astype(np.float32)
 
-            peak_db, rms_db = MeterBallisticsCalculator.s_ComputeInstantDbfs(sine_fs)
+            peak_db, rms_db = MeterBallisticsCalculator().m_update(sine_fs, 0.0)
             assert abs(peak_db - 0.0) < 0.05
             assert abs(rms_db - (-3.01)) < 0.05
 
-            half_peak, half_rms = MeterBallisticsCalculator.s_ComputeInstantDbfs(sine_fs * 0.5)
+            half_peak, half_rms = MeterBallisticsCalculator().m_update(sine_fs * 0.5, 0.0)
             assert abs(half_peak - (-6.02)) < 0.05
             assert abs(half_rms - (-9.03)) < 0.05
         except Exception:
@@ -30,23 +31,23 @@ class TestMeterBallisticsCalculator:
             pass
 
     def test_silence_floor_produces_no_nan(self) -> None:
-        """Verify all-zero input returns finite FLOOR_DBFS."""
+        """Verify all-zero input returns finite SILENCE_DBFS."""
         try:
             silence = np.zeros(128, dtype=np.float32)
-            peak_db, rms_db = MeterBallisticsCalculator.s_ComputeInstantDbfs(silence)
+            peak_db, rms_db = MeterBallisticsCalculator().m_update(silence, 0.0)
             assert math.isfinite(peak_db)
             assert math.isfinite(rms_db)
-            assert peak_db == TelemetryConstants.FLOOR_DBFS
-            assert rms_db == TelemetryConstants.FLOOR_DBFS
+            assert peak_db == DspBaseConstants.SILENCE_DBFS
+            assert rms_db == DspBaseConstants.SILENCE_DBFS
         except Exception:
             raise
         finally:
             pass
 
     def test_decay_ballistics_60_db_per_second(self) -> None:
-        """Verify exponential meter release decays at 60 dB/s and resets to floor."""
+        """Verify exponential meter release decays at 60 dB/s."""
         try:
-            meter = MeterBallisticsCalculator(decay_db_per_sec=60.0)
+            meter = MeterBallisticsCalculator()
             loud = np.ones(128, dtype=np.float32)
             p0, _ = meter.m_update(loud, dt_sec=0.01)
             assert abs(p0 - 0.0) < 0.05
@@ -54,9 +55,6 @@ class TestMeterBallisticsCalculator:
             silence = np.zeros(128, dtype=np.float32)
             p1, _ = meter.m_update(silence, dt_sec=0.5)
             assert abs(p1 - (-30.0)) < 0.05
-
-            assert meter.m_reset() is True
-            assert meter.m_get_smoothed_peak_dbfs() == TelemetryConstants.FLOOR_DBFS
         except Exception:
             raise
         finally:

@@ -11,13 +11,14 @@ from src.audio import (
     WasapiComVtableCaller,
     WasapiLoopbackEnumerator,
     WasapiLoopbackStream,
+    WasapiRenderEndpoint,
     WasapiSilentRenderKeeper,
 )
 from src.audio.wasapi_loopback_enumerator import wasapi_loopback_enumerator as enum_mod
+from src.audio.wasapi_loopback_stream import utils as stream_utils
 from src.audio.wasapi_loopback_stream import wasapi_loopback_stream as stream_mod
 from src.audio.wasapi_silent_render_keeper import wasapi_silent_render_keeper as keeper_mod
 from src.dsp_core import ServiceResult
-from src.win32 import ComGuardConstants
 
 
 class TestWasapiComLifetime:
@@ -46,14 +47,14 @@ class TestWasapiComLifetime:
                     events.append(f"release:{ptr.value}")
                 return True
 
-            monkeypatch.setattr(stream_mod.sys, "platform", ComGuardConstants.PLATFORM_WIN32)
+            monkeypatch.setattr(stream_mod.sys, "platform", "win32")
             monkeypatch.setattr(stream_mod, "WindowsComApartmentScope", _fake_scope)
             monkeypatch.setattr(
                 WasapiComVtableCaller,
                 "s_CreateDeviceEnumerator",
                 staticmethod(lambda: ServiceResult.s_Ok(fake_enum)),
             )
-            monkeypatch.setattr(stream_mod, "Audio_Resolve_Device_Ptr", lambda _e, _id: None)
+            monkeypatch.setattr(WasapiRenderEndpoint, "s_Find", lambda _enum, _id: None)
             monkeypatch.setattr(
                 WasapiComVtableCaller,
                 "s_ReleaseCom",
@@ -96,7 +97,7 @@ class TestWasapiComLifetime:
                 """Return a failing HRESULT to short-circuit enumeration."""
                 return -1
 
-            monkeypatch.setattr(enum_mod.sys, "platform", ComGuardConstants.PLATFORM_WIN32)
+            monkeypatch.setattr(enum_mod.sys, "platform", "win32")
             monkeypatch.setattr(enum_mod, "WindowsComApartmentScope", _fake_scope)
             monkeypatch.setattr(
                 WasapiComVtableCaller,
@@ -115,7 +116,7 @@ class TestWasapiComLifetime:
             )
 
             res = WasapiLoopbackEnumerator().m_enumerate_render_devices()
-            assert res.m_is_ok()
+            assert res.m_is_err() and "0xFFFFFFFF" in res.m_get_message()
             assert res.m_get_data() == []
             assert events == ["com_enter", f"release:{fake_enum.value}", "com_exit"]
         except Exception:
@@ -146,7 +147,7 @@ class TestWasapiComLifetime:
                     events.append(f"release:{ptr.value}")
                 return True
 
-            monkeypatch.setattr(keeper_mod.sys, "platform", ComGuardConstants.PLATFORM_WIN32)
+            monkeypatch.setattr(keeper_mod.sys, "platform", "win32")
             monkeypatch.setattr(keeper_mod, "WindowsComApartmentScope", _fake_scope)
             monkeypatch.setattr(
                 WasapiComVtableCaller,
@@ -154,9 +155,12 @@ class TestWasapiComLifetime:
                 staticmethod(lambda: ServiceResult.s_Ok(fake_enum)),
             )
             monkeypatch.setattr(
-                keeper_mod,
-                "Audio_Resolve_Render_Client",
-                lambda _e, _id: (None, None, 0),
+                WasapiRenderEndpoint,
+                "s_Find",
+                lambda _enum, _id: WasapiRenderEndpoint(ctypes.c_void_p(0x3103)),
+            )
+            monkeypatch.setattr(
+                keeper_mod, "Audio_Open_Render_Client", lambda _endpoint: (None, None, 0)
             )
             monkeypatch.setattr(
                 WasapiComVtableCaller,
@@ -166,7 +170,38 @@ class TestWasapiComLifetime:
 
             res = WasapiSilentRenderKeeper().m_start()
             assert res.m_is_err()
-            assert events == ["com_enter", f"release:{fake_enum.value}", "com_exit"]
+            released = [f"release:{fake_enum.value}", f"release:{0x3103}"]
+            assert events == ["com_enter", *released, "com_exit"]
+        except Exception:
+            raise
+        finally:
+            pass
+
+    @pytest.mark.parametrize(
+        ("activates", "reason"),
+        [(True, "Initialize loopback failed: 0x88890008"), (False, "Failed to activate")],
+    )
+    def test_loopback_client_setup_names_the_call_that_failed(
+        self, monkeypatch: pytest.MonkeyPatch, activates: bool, reason: str
+    ) -> None:
+        """A rejected format and a client that cannot be activated read differently."""
+        try:
+            unsupported_format = -2004287480  # AUDCLNT_E_UNSUPPORTED_FORMAT
+            monkeypatch.setattr(
+                WasapiComVtableCaller, "s_CallHr", staticmethod(lambda *_a: unsupported_format)
+            )
+            monkeypatch.setattr(
+                WasapiComVtableCaller, "s_ReleaseCom", staticmethod(lambda _ptr: True)
+            )
+            fallback = ctypes.c_void_p(0x4004) if activates else None
+            monkeypatch.setattr(
+                WasapiRenderEndpoint, "m_activate_client", lambda _endpoint: fallback
+            )
+            res = stream_utils.Audio_Init_Event_Or_Polling_Client(
+                WasapiRenderEndpoint(ctypes.c_void_p(1)), ctypes.c_void_p(2), ctypes.c_void_p(3)
+            )
+            assert res.m_is_err()
+            assert reason in res.m_get_message()
         except Exception:
             raise
         finally:

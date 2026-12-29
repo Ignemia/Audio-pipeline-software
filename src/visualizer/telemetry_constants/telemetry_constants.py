@@ -1,20 +1,20 @@
-"""Encapsulated ballistics, queue capacity, and timing conversion constants."""
+"""Meter ballistics, packet pacing and telemetry messages."""
+
+from src.dsp_core import DspLog, TimeUnitConstants
 
 
 class TelemetryConstants:
-    """Encapsulated ballistics, queue capacity, and timing conversion constants."""
+    """Meter ballistics, packet pacing and telemetry messages."""
 
-    FLOOR_DBFS: float = -120.0
     DECAY_RATE_DB_PER_SEC: float = 60.0
-    QUEUE_MAX_PACKETS: int = 32
-    EMIT_INTERVAL_MS: float = 16.6
-    NS_PER_US: float = 1000.0
-    NS_PER_MS: float = 1_000_000.0
-    US_PER_SEC: float = 1_000_000.0
-    MAX_WINDOW_NS: int = 1_000_000_000
+    PAGE_RATE_HZ: float = 30.0  # how often the page's telemetry stream reads the newest packet
+    # Two packets per read: a reader that drifts against the audio blocks still finds a new one.
+    PACKETS_PER_READ: int = 2
+    EMIT_INTERVAL_MS: float = TimeUnitConstants.MS_PER_SEC / (PAGE_RATE_HZ * PACKETS_PER_READ)
+    MAX_WINDOW_NS: int = TimeUnitConstants.NS_PER_SEC
     PERCENT_MAX: float = 100.0
-    PERCENT_MIN: float = 0.0
-    ZERO_FLOAT: float = 0.0
-    DEFAULT_AUDITION_LABEL: str = "Master Output"
+    LOG_SLOT: int = DspLog.s_RegisterComponent("telemetry")  # real-time failure events
+    ROUND_DIGITS: int = 2  # decimals of the times and levels in a packet
     MSG_NO_PACKET: str = "No telemetry packets available yet"
+    MSG_READ_FAILED: str = "Failed reading telemetry packet: {reason}"
 

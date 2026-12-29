@@ -3,11 +3,13 @@
 import ctypes
 import sys
 
+from src.audio.wasapi_audio_client import WasapiAudioClient
 from src.audio.wasapi_com_vtable_caller import WasapiComVtableCaller
 from src.audio.wasapi_loopback_constants import WasapiLoopbackConstants
-from src.audio.wasapi_silent_render_keeper.utils import Audio_Resolve_Render_Client
+from src.audio.wasapi_render_endpoint import WasapiRenderEndpoint
+from src.audio.wasapi_silent_render_keeper.utils import Audio_Open_Render_Client
 from src.dsp_core import ServiceResult
-from src.win32 import ComGuardConstants, WindowsComApartmentScope
+from src.win32 import WindowsComApartmentScope
 
 
 class WasapiSilentRenderKeeper:
@@ -16,9 +18,7 @@ class WasapiSilentRenderKeeper:
     def __init__(self, endpoint_id: str = WasapiLoopbackConstants.DEFAULT_ENDPOINT_ID) -> None:
         """Bind companion keeper to a render endpoint ID or OS default endpoint."""
         try:
-            self.__m_endpoint_id: str = (
-                endpoint_id or WasapiLoopbackConstants.DEFAULT_ENDPOINT_ID
-            )
+            self.__m_endpoint_id: str = endpoint_id
             self.__m_audio_client: ctypes.c_void_p | None = None
             self.__m_render_client: ctypes.c_void_p | None = None
             self.__m_buffer_frames: int = 0
@@ -40,7 +40,7 @@ class WasapiSilentRenderKeeper:
     def m_start(self) -> ServiceResult[bool]:
         """Initialize and start shared-mode silent render client on target render endpoint."""
         try:
-            if sys.platform != ComGuardConstants.PLATFORM_WIN32:
+            if sys.platform != "win32":
                 return ServiceResult.s_Err(
                     WasapiLoopbackConstants.MSG_SILENT_KEEPER_UNAVAIL, data=False
                 )
@@ -48,17 +48,13 @@ class WasapiSilentRenderKeeper:
                 return ServiceResult.s_Ok(True, WasapiLoopbackConstants.MSG_SILENT_KEEPER_STARTED)
 
             with WindowsComApartmentScope():
-                enum_ptr: ctypes.c_void_p | None = None
-                try:
-                    enum_res = WasapiComVtableCaller.s_CreateDeviceEnumerator()
-                    enum_ptr = enum_res.m_get_data()
-                    if enum_res.m_is_err() or enum_ptr is None:
-                        return ServiceResult.s_Err(
-                            WasapiLoopbackConstants.MSG_SILENT_KEEPER_UNAVAIL, data=False
-                        )
-                    client_ptr, render_ptr, buf_frames = Audio_Resolve_Render_Client(
-                        enum_ptr, self.__m_endpoint_id
+                endpoint = WasapiRenderEndpoint.s_Open(self.__m_endpoint_id).m_get_data()
+                if endpoint is None:
+                    return ServiceResult.s_Err(
+                        WasapiLoopbackConstants.MSG_SILENT_KEEPER_UNAVAIL, data=False
                     )
+                try:
+                    client_ptr, render_ptr, buf_frames = Audio_Open_Render_Client(endpoint)
                     if client_ptr is None or render_ptr is None or buf_frames <= 0:
                         return ServiceResult.s_Err(
                             WasapiLoopbackConstants.MSG_SILENT_KEEPER_UNAVAIL, data=False
@@ -68,13 +64,7 @@ class WasapiSilentRenderKeeper:
                     self.__m_buffer_frames = buf_frames
                     self.__m_active = True
                     self.m_pump_silence()
-                    hr_start = WasapiComVtableCaller.s_CallHr(
-                        client_ptr,
-                        WasapiLoopbackConstants.SLOT_AC_START,
-                        [],
-                        [],
-                    )
-                    if hr_start < 0:
+                    if WasapiAudioClient.s_Start(client_ptr) < 0:
                         self.m_stop()
                         return ServiceResult.s_Err(
                             WasapiLoopbackConstants.MSG_SILENT_KEEPER_UNAVAIL, data=False
@@ -83,7 +73,7 @@ class WasapiSilentRenderKeeper:
                         True, WasapiLoopbackConstants.MSG_SILENT_KEEPER_STARTED
                     )
                 finally:
-                    WasapiComVtableCaller.s_ReleaseCom(enum_ptr)
+                    endpoint.m_release()
         except Exception:
             self.m_stop()
             return ServiceResult.s_Err(
@@ -93,7 +83,7 @@ class WasapiSilentRenderKeeper:
             pass
 
     def m_pump_silence(self) -> bool:
-        """Top up render buffer with zero-cost AUDCLNT_BUFFERFLAGS_SILENT frames."""
+        """Top up the buffer with silence; the caller's thread holds the COM apartment."""
         try:
             if (
                 not self.__m_active
@@ -101,35 +91,34 @@ class WasapiSilentRenderKeeper:
                 or self.__m_render_client is None
             ):
                 return False
-            with WindowsComApartmentScope():
-                padding = ctypes.c_uint32(0)
-                hr_pad = WasapiComVtableCaller.s_CallHr(
-                    self.__m_audio_client,
-                    WasapiLoopbackConstants.SLOT_AC_GET_CURRENT_PADDING,
-                    [ctypes.POINTER(ctypes.c_uint32)],
-                    [ctypes.byref(padding)],
-                )
-                if hr_pad < 0:
-                    return False
-                avail = self.__m_buffer_frames - padding.value
-                if avail <= 0:
-                    return True
-                data_ptr = ctypes.c_void_p()
-                hr_get = WasapiComVtableCaller.s_CallHr(
-                    self.__m_render_client,
-                    WasapiLoopbackConstants.SLOT_ARC_GET_BUFFER,
-                    [ctypes.c_uint32, ctypes.POINTER(ctypes.c_void_p)],
-                    [avail, ctypes.byref(data_ptr)],
-                )
-                if hr_get < 0:
-                    return False
-                WasapiComVtableCaller.s_CallHr(
-                    self.__m_render_client,
-                    WasapiLoopbackConstants.SLOT_ARC_RELEASE_BUFFER,
-                    [ctypes.c_uint32, ctypes.c_uint32],
-                    [avail, WasapiLoopbackConstants.AUDCLNT_BUFFERFLAGS_SILENT],
-                )
+            padding = ctypes.c_uint32(0)
+            hr_pad = WasapiComVtableCaller.s_CallHr(
+                self.__m_audio_client,
+                WasapiLoopbackConstants.SLOT_AC_GET_CURRENT_PADDING,
+                [ctypes.POINTER(ctypes.c_uint32)],
+                [ctypes.byref(padding)],
+            )
+            if hr_pad < 0:
+                return False
+            avail = self.__m_buffer_frames - padding.value
+            if avail <= 0:
                 return True
+            data_ptr = ctypes.c_void_p()
+            hr_get = WasapiComVtableCaller.s_CallHr(
+                self.__m_render_client,
+                WasapiLoopbackConstants.SLOT_ARC_GET_BUFFER,
+                [ctypes.c_uint32, ctypes.POINTER(ctypes.c_void_p)],
+                [avail, ctypes.byref(data_ptr)],
+            )
+            if hr_get < 0:
+                return False
+            WasapiComVtableCaller.s_CallHr(
+                self.__m_render_client,
+                WasapiLoopbackConstants.SLOT_ARC_RELEASE_BUFFER,
+                [ctypes.c_uint32, ctypes.c_uint32],
+                [avail, WasapiLoopbackConstants.AUDCLNT_BUFFERFLAGS_SILENT],
+            )
+            return True
         except Exception:
             return False
         finally:
@@ -143,12 +132,7 @@ class WasapiSilentRenderKeeper:
                 return True
             with WindowsComApartmentScope():
                 if self.__m_audio_client is not None:
-                    WasapiComVtableCaller.s_CallHr(
-                        self.__m_audio_client,
-                        WasapiLoopbackConstants.SLOT_AC_STOP,
-                        [],
-                        [],
-                    )
+                    WasapiAudioClient.s_Stop(self.__m_audio_client)
                 WasapiComVtableCaller.s_ReleaseCom(self.__m_render_client)
                 WasapiComVtableCaller.s_ReleaseCom(self.__m_audio_client)
             self.__m_render_client = None
