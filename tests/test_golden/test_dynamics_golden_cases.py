@@ -4,6 +4,7 @@ import numpy as np
 
 from src.dsp_core import TimeUnitConstants
 from src.dsp_math import DspConstants, DspUnitConverter
+from src.dsp_nodes.limiter import PeakLimiterNode
 from tests.golden import (
     DynamicsGoldenConstants,
     GoldenConstants,
@@ -85,9 +86,30 @@ class TestDynamicsGoldenCases:
                 limit = ceiling_db + DynamicsGoldenConstants.CEILING_TOL_DB
                 assert DspUnitConverter.s_LinearToDb(peak) <= limit, case
                 assert peak < input_peak, case
-                assert (
-                    self.c_Metric(fresh, case, DynamicsGoldenConstants.REDUCTION_KEY) <= 0.0
-                )
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_limiter_cases_report_their_reduction_of_a_loud_part(self) -> None:
+        """A full-scale transient needs at least as many dB of reduction as the ceiling is low."""
+        try:
+            bursts = GoldenSignalFactory.s_DynamicsBursts(GoldenConstants.NODE_SAMPLES)
+            loud = bursts[: GoldenConstants.BURST_SEGMENT_SAMPLES]
+            pairs = zip(
+                (GoldenConstants.LIMITER_FAST_PARAMS, GoldenConstants.LIMITER_SMOOTH_PARAMS),
+                DynamicsGoldenConstants.LIMITER_CEILING_DB,
+                strict=True,
+            )
+            for params, ceiling_db in pairs:
+                node = PeakLimiterNode(sample_rate=GoldenConstants.SAMPLE_RATE)
+                for key, value in params.items():
+                    assert node.m_set_parameter(key, value).m_is_ok(), key
+                node.m_process(loud.copy())
+                metrics = node.m_get_telemetry().m_to_dict()["custom_metrics"]
+                reduction_db = float(metrics[DynamicsGoldenConstants.REDUCTION_KEY])
+                # Published as a negative number of dB.
+                assert reduction_db <= ceiling_db + DynamicsGoldenConstants.CEILING_TOL_DB
         except Exception:
             raise
         finally:

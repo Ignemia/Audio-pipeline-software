@@ -54,7 +54,7 @@ class TestCliChainEquivalence:
                 NodeIds.OUTPUT: {IoNodeParamKeys.GAIN: IntegrationConstants.OUT_GAIN_DB},
             }
         except Exception:
-            return {}
+            raise  # an empty result would compare two chains on default settings
         finally:
             pass
 
