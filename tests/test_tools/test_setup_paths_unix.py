@@ -305,13 +305,21 @@ class TestSetupPathsUnix:
             assert 'SIMPLY_VOICE_ANC_MICROPHONE: ""' in override
             assert 'SIMPLY_VOICE_VIRTUAL_CABLE: "voice_cable"' in override
             assert f'source: "{m_runtime_dir}/pulse"' in override
-            assert 'SIMPLY_VOICE_UID: "1000"' in override
+            # both build the same image: one without the number would put the default back
+            assert re.findall(r"^  (\S+):|SIMPLY_VOICE_UID: \"(\d+)\"", override, re.MULTILINE) == [
+                ("app-test-env", ""), ("", "1000"), ("app", ""), ("", "1000"),
+            ]  # fmt: skip
             steps = [
                 c.split("compose ")[1] for c in m_checkout.m_get_calls("docker") if "compose" in c
             ]
             assert [step.split()[0] for step in steps if step != "version"] == [
-                "build", "stop", "run", "up",
+                "build", "stop", "run", "run", "run", "up",
             ]  # fmt: skip
+            owners = [step for step in steps if " chown " in step]
+            assert [step.split(" -R ")[0].split()[-1] for step in owners] == [
+                "app", "app-test-env",
+            ]  # fmt: skip
+            assert steps.index(owners[-1]) < steps.index(next(s for s in steps if "store_" in s))
             assert "docker compose stop app" in output and "http://127.0.0.1:8765/" in output
             assert (m_checkout.m_root / "debug_probes").is_dir()
             assert bool(m_checkout.m_get_calls("chown")) == with_sudo

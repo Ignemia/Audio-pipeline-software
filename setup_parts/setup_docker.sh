@@ -99,8 +99,13 @@ write_docker_override() {
     fi
     cat > "$DOCKER_OVERRIDE" <<EOF || fail "$DOCKER_OVERRIDE cannot be written"
 $OVERRIDE_MARK: the sound devices of this computer. Run it again to choose
-# others, or delete this file to run the container without sound.
+# others. To run the container without sound, delete only "environment" and "volumes" below: the
+# saved settings belong to the user number, so the image must keep it.
 services:
+  app-test-env:   # builds the same image
+    build:
+      args:
+        SIMPLY_VOICE_UID: "$USER_NUMBER"
   app:
     build:
       args:
@@ -123,6 +128,18 @@ EOF
     user=$(sudo_user)
     [ -n "$user" ] && chown "$user" "$DOCKER_OVERRIDE"
     return 0
+}
+
+give_volumes_to_user() {
+    # Settings, recordings and models of an image with another user number stay readable but could
+    # not be saved any more. The user of the image just built gets them.
+    for service in app app-test-env; do
+        folders="/data/config /app/assets/models"
+        [ "$service" = app ] && folders="$folders /app/recordings"
+        # shellcheck disable=SC2086
+        docker compose run --rm --no-deps --user root --entrypoint chown "$service" \
+            -R simplyvoice:simplyvoice $folders || return 1
+    done
 }
 
 find_sound_server() {
@@ -177,6 +194,7 @@ run_docker_path() {
     docker compose build app || fail "the image could not be built (see above)"
     step "Saving your choice in the settings of the app"
     docker compose stop app >/dev/null 2>&1   # a running app would write its old settings over it
+    give_volumes_to_user || fail "the saved settings could not be given to your user (see above)"
     docker compose run --rm --no-deps --entrypoint python app store_devices.py \
         || fail "the devices could not be saved (see above)"
     step "Starting the app"
