@@ -95,15 +95,20 @@ class TestGraphAndEngineRefusalsApi:
         finally:
             pass
 
-    def test_unknown_filter_is_refused_without_its_id(self, tmp_path: Path) -> None:
-        """Without --test-env a change or a Solo of an unknown filter names no internal id."""
-        harness = ApiHarness(
-            tmp_path / "full_cfg", tmp_path / "full_rec", RuntimeEnvironmentMode.FULL_WORKSTATION
-        )
+    @pytest.mark.parametrize("mode", list(RuntimeEnvironmentMode))
+    def test_unknown_filter_is_refused_without_its_id(
+        self, tmp_path: Path, mode: RuntimeEnvironmentMode
+    ) -> None:
+        """A change, a Solo or a wire of an unknown filter: "not found", and no internal id.
+
+        NEW-76: with --test-env the Solo was refused as a filter that is still to come.
+        """
+        harness = ApiHarness(tmp_path / "mode_cfg", tmp_path / "mode_rec", mode)
         try:
             for method, path, body in (
                 ("PUT", "/api/nodes/ghost", {}),
                 ("POST", AUDITION, {"selected_node_ids": ["ghost"]}),
+                ("POST", EDGES, {"edges": [{"fromNode": "node-input", "toNode": "node-ghost"}]}),
             ):
                 code, reply = harness.m_request_json(method, path, body)
                 assert (code, reply["message"]) == (404, GraphConstants.MSG_NODE_NOT_FOUND)

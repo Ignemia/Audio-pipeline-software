@@ -111,20 +111,28 @@ class RuntimeEnvironmentPolicy:
         finally:
             pass
 
+    def __m_refuse(
+        self, node_id: str, graph: INodeGraphView, locked_message: str
+    ) -> ServiceResult[bool]:
+        """Answer for a filter that cannot be used: unknown, or known and still locked."""
+        try:
+            if node_id not in self.__m_locked_ids and graph.m_get_node(node_id).m_is_err():
+                return ServiceResult.s_Err(
+                    EnvironmentConstants.MSG_NODE_UNKNOWN, code=StatusCode.NOT_FOUND, data=False
+                )
+            message = FilterMessage.s_Name(locked_message, self.m_get_filter_name(node_id, graph))
+            return ServiceResult.s_Err(message, code=StatusCode.INVALID_PARAMETER, data=False)
+        except Exception:
+            raise
+        finally:
+            pass
+
     def m_validate_node_id(self, node_id: str, graph: INodeGraphView) -> ServiceResult[bool]:
         """Validate single node access for API endpoints."""
         try:
             if self.m_is_node_id_usable(node_id, graph):
                 return ServiceResult.s_Ok(True, EnvironmentConstants.MSG_ENV_USABLE)
-            if node_id not in self.__m_locked_ids and graph.m_get_node(node_id).m_is_err():
-                return ServiceResult.s_Err(
-                    EnvironmentConstants.MSG_NODE_UNKNOWN, code=StatusCode.NOT_FOUND, data=False
-                )
-            message = FilterMessage.s_Name(
-                EnvironmentConstants.MSG_NODE_LOCKED_PREFIX,
-                self.m_get_filter_name(node_id, graph),
-            )
-            return ServiceResult.s_Err(message, code=StatusCode.INVALID_PARAMETER, data=False)
+            return self.__m_refuse(node_id, graph, EnvironmentConstants.MSG_NODE_LOCKED_PREFIX)
         except Exception as exc:
             return LoggedFailure.s_Answer(
                 EnvironmentConstants.MSG_NODE_LOCKED_PREFIX,
@@ -141,18 +149,13 @@ class RuntimeEnvironmentPolicy:
         edges: list[GraphEdge],
         graph: INodeGraphView,
     ) -> ServiceResult[bool]:
-        """Refuse edges that reach a locked node."""
+        """Refuse edges that reach a locked node; --test-env also refuses unknown ids."""
         try:
             for edge in edges:
                 for node_id in (edge.m_source_id, edge.m_target_id):
                     if not self.m_is_node_id_usable(node_id, graph):
-                        return ServiceResult.s_Err(
-                            FilterMessage.s_Name(
-                                EnvironmentConstants.MSG_EDGE_LOCKED,
-                                self.m_get_filter_name(node_id, graph),
-                            ),
-                            code=StatusCode.INVALID_PARAMETER,
-                            data=False,
+                        return self.__m_refuse(
+                            node_id, graph, EnvironmentConstants.MSG_EDGE_LOCKED
                         )
             return ServiceResult.s_Ok(True, EnvironmentConstants.MSG_ENV_USABLE)
         except Exception as exc:
@@ -171,17 +174,12 @@ class RuntimeEnvironmentPolicy:
         node_ids: list[str] | tuple[str, ...],
         graph: INodeGraphView,
     ) -> ServiceResult[bool]:
-        """Refuse locked Solo/Multi audition target node IDs."""
+        """Refuse Solo/Multi of a locked node; --test-env also refuses unknown ids."""
         try:
             for nid in node_ids:
                 if not self.m_is_node_id_usable(nid, graph):
-                    return ServiceResult.s_Err(
-                        FilterMessage.s_Name(
-                            EnvironmentConstants.MSG_AUDITION_LOCKED,
-                            self.m_get_filter_name(nid, graph),
-                        ),
-                        code=StatusCode.INVALID_PARAMETER,
-                        data=False,
+                    return self.__m_refuse(
+                        nid, graph, EnvironmentConstants.MSG_AUDITION_LOCKED
                     )
             return ServiceResult.s_Ok(True, EnvironmentConstants.MSG_ENV_USABLE)
         except Exception as exc:
