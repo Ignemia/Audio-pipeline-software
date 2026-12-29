@@ -1,6 +1,8 @@
 """ModelAssetLocator / OnnxSessionHost: pinned-hash model handling without redistribution (Q2)."""
 
 import importlib.util
+import subprocess
+import sys
 from pathlib import Path
 
 import pytest
@@ -54,20 +56,37 @@ class TestModelAssetLocator:
         finally:
             pass
 
-    def test_no_static_onnxruntime_or_torch_import_in_src(self) -> None:
-        """C8 / D7: src never statically imports onnxruntime or torch (CI has neither)."""
-        try:
-            from pathlib import Path as P
+    def test_src_imports_without_onnxruntime_or_torch(self) -> None:
+        """C8 / D7: no module of src reaches for them on import (CI has neither).
 
-            offenders = []
-            for path in sorted((P(__file__).resolve().parents[2] / "src").rglob("*.py")):
-                for line in path.read_text(encoding="utf-8").splitlines():
-                    s = line.strip()
-                    if s.startswith(
-                        ("import onnxruntime", "from onnxruntime", "import torch", "from torch")
-                    ):
-                        offenders.append(f"{path.name}: {s}")
-            assert offenders == [], offenders
+        A fresh process imports every module and notes each look-up of the two packages, so a
+        guarded or indirect import counts too.
+        """
+        try:
+            root = Path(__file__).resolve().parents[2]
+            code = (
+                "import importlib, pkgutil, sys\n"
+                "asked = []\n"
+                "class Blocker:\n"
+                "    def find_spec(self, name, path=None, target=None):\n"
+                "        if name.partition('.')[0] in ('onnxruntime', 'torch'):\n"
+                "            asked.append(name)\n"
+                "            raise ImportError(name)\n"
+                "sys.meta_path.insert(0, Blocker())\n"
+                "import src\n"
+                "for found in pkgutil.walk_packages(src.__path__, 'src.'):\n"
+                "    importlib.import_module(found.name)\n"
+                "sys.exit(f'imported on load: {asked}' if asked else 0)\n"
+            )
+            done = subprocess.run(
+                [sys.executable, "-c", code],
+                cwd=root,
+                capture_output=True,
+                text=True,
+                timeout=120,
+                check=False,
+            )
+            assert done.returncode == 0, done.stderr
         except Exception:
             raise
         finally:

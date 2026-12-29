@@ -1,14 +1,11 @@
 """SileroModelFetcher: explicit, verified, never-implicit model download (Q2)."""
 
 import hashlib
-import importlib
-import socket
+import subprocess
 import sys
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
-
-import pytest
 
 from src.dsp_inference import ModelAssetCatalog, ModelAssetId, PinnedModelFetcher
 from tests.support.speech_gate_test_constants import SpeechGateTestConstants as K
@@ -76,21 +73,21 @@ class TestSileroModelFetcher:
         finally:
             pass
 
-    def test_importing_the_module_never_touches_the_network(
-        self, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        """Import-time network access would break CI and the no-redistribution rule."""
+    def test_importing_the_module_never_touches_the_network(self) -> None:
+        """Import-time network access would break CI and the no-redistribution rule.
+
+        A fresh process, because this one has the module imported already. The audit hook also
+        sees a socket whose error the module would swallow.
+        """
         try:
-
-            def deny(*_a: object, **_k: object) -> bool:
-                """Fail any socket creation."""
-                raise AssertionError("network access at import time")
-
-            monkeypatch.setattr(socket, "socket", deny)
-            package = K.MODULE_TOOLS_FETCHER
-            for name in [n for n in sys.modules if f"{n}.".startswith(f"{package}.")]:
-                monkeypatch.delitem(sys.modules, name)
-            assert importlib.import_module(package).SileroModelFetcher
+            root = Path(__file__).resolve().parents[2]
+            code = (
+                "import os, sys\n"
+                "sys.addaudithook(lambda name, _args: name.startswith('socket.') and os._exit(3))\n"
+                f"from {K.MODULE_TOOLS_FETCHER} import SileroModelFetcher\n"
+            )
+            done = subprocess.run([sys.executable, "-c", code], cwd=root, timeout=120, check=False)
+            assert done.returncode == 0
         except Exception:
             raise
         finally:
@@ -102,6 +99,10 @@ class TestSileroModelFetcher:
             root = Path(__file__).resolve().parents[2]
             ignore = (root / ".gitignore").read_text(encoding="utf-8")
             assert "assets/models/*.onnx" in ignore
+            tracked = subprocess.run(
+                ["git", "ls-files", "*.onnx"], cwd=root, capture_output=True, text=True, check=True
+            )
+            assert tracked.stdout == ""
         except Exception:
             raise
         finally:
