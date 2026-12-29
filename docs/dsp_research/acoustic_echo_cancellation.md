@@ -51,6 +51,11 @@
     $$P_{\text{exc}}(m, k) = \max\!\left(0, \; S_y(m, k) - 3.0 \, \hat{S}_v(m, k)\right)$$
 - **Why Stationary Noise Subtraction Is Imperative**: Under Polack's statistical room model (Lebart et al. 2001 **[AEC-6]**), omitting $\hat{S}_v(m, k)$ causes steady room noise ($S_y \approx S_v$) to be misclassified as infinite reverberation, producing a static `-3.76 dB` broadband gain drop and false `dereverb_reduction_db` telemetry (exactly as observed in `rec_20261201_152202_737_output`). With MCRA + $\gamma = 3.0$, empirical RMS delta on `rec_20261201_152202_737_output_raw.wav` drops from `-3.76 dB` to **`-0.27 dB`**, while 550 ms synthetic reverberation tail suppression remains **`+7.76 dB`**.
 
+- **The dereverberation that the app runs (`LateReverbSuppressor`).** Per bin $k$ and hop $m$ of 128 samples. $S_y$ is the smoothed power of the sound that enters the post filter (after the linear canceller), $P_{\text{exc}}$ its excess over the noise above, $D$ is `earlyReflectMs` in hops (rounded, 1 to 31) and $s$ is `dereverbStrength` / 100:
+  $$S_{\text{late}}(m, k) = a \, S_{\text{late}}(m-1, k) + (1 - a) \cdot 0.65 \cdot P_{\text{exc}}(m - D, k), \qquad a = e^{-6.908 \, T_{\text{hop}} / \text{RT60}}$$
+  $$G_{\text{rev}}(m, k) = \operatorname{clamp}\!\left(\frac{1}{1 + s \, S_{\text{late}}(m, k) / S_y(m, k)}, \; \max(G_{\text{floor}}, \, 1 - 0.75 \, s), \; 1\right)$$
+  $G_{\text{floor}}$ is `gainFloorDb` as a factor. $G_{\text{rev}}$ is then multiplied with the echo and howl gains. The constants 0.65 (`DEREVERB_OVER_SUB`) and 0.75 (`DEREVERB_FLOOR_SPAN`) are **project choices**. The idea of a statistical late tail is that of **[AEC-6, AEC-7]**; neither has a stored copy, and the formula was not checked against them (review round 7). With this $a$ the estimated tail falls by 30 dB in power within one `roomRt60Ms`, not by the 60 dB of the usual definition of RT60.
+
 ### 2.4 Narrowband Howling Detection & Suppression (`KD-001`) — **[AEC-9]**
 - van Waterschoot & Moonen (2011) **[AEC-9]** show that unstable closed-loop acoustic feedback exhibits simultaneously high **PNPR**, **PAPR**, and sustained persistence (**IPMP**) unlike brief transients or vibrato speech harmonics.
 - **Verified `ClosedLoopHowlSuppressor` Rules**:
