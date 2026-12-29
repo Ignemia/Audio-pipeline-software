@@ -42,6 +42,7 @@ class ChipLimitConstants:
         # Intel desktops
         ChipLimit(r"Ultra \d (?P<number>\d{3})", 0, 2450),
         ChipLimit(r"i3-(?P<number>\d{4,5})", 109990),
+        ChipLimit(r"i5-14[45]\d{2}"),  # about as fast as the 13400, never high
         ChipLimit(r"i5-(?P<number>\d{4,5})", 104000, 136000),
         ChipLimit(r"i7-(?P<number>\d{4,5})", 77000, 127000),
         ChipLimit(r"i9-(?P<number>\d{4,5})", 0, 129000),
