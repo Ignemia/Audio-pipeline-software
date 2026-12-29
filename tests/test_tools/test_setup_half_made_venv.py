@@ -42,7 +42,7 @@ class TestSetupHalfMadeVenv:
                 if not shell:
                     pytest.skip("no PowerShell")
                 command = [shell, "-NoProfile", "-ExecutionPolicy", "Bypass", "-File"]
-            for name in (script, "requirements_hash.sh"):
+            for name in (script, "requirements_hash.ps1", "requirements_hash.sh"):
                 shutil.copyfile(ROOT / name, tmp_path / name)
             done = subprocess.run(
                 [*command, str(tmp_path / script)],

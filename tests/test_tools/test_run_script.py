@@ -1,6 +1,8 @@
 """run.ps1 / run.sh start, stop and restart a stand-in server in a copy of the checkout."""
 
 import json
+import os
+import re
 import shutil
 import socket
 import subprocess
@@ -15,7 +17,14 @@ import pytest
 ROOT = Path(__file__).resolve().parents[2]
 WINDOWS = sys.platform == "win32"
 SCRIPT_TIMEOUT_S = 180
-SCRIPT_FILES = ("run.ps1", "setup.ps1", "run.sh", "setup.sh", "requirements_hash.sh")
+SCRIPT_FILES = (
+    "run.ps1",
+    "setup.ps1",
+    "requirements_hash.ps1",
+    "run.sh",
+    "setup.sh",
+    "requirements_hash.sh",
+)
 
 # Answers /api/health, notes its arguments and ends by itself should a test leave it behind.
 SERVER = '''
@@ -37,20 +46,28 @@ port = int(sys.argv[sys.argv.index("-w") + 1])
 http.server.HTTPServer(("127.0.0.1", port), Answer).serve_forever()
 '''
 
+# Found before a real pip, because setup starts Python in the checkout. Installs nothing.
+PIP = '''
+import pathlib, sys
+with open(pathlib.Path(__file__).resolve().parents[1] / "pip.log", "a", encoding="utf-8") as log:
+    log.write(" ".join(sys.argv[1:]) + "\\n")
+sys.exit(1 if sys.argv[1] == "show" else 0)
+'''
+
 
 class TestRunScript:
     """The folder name has a space, brackets and an ampersand, as a real one may."""
 
     @staticmethod
-    def c_Command(checkout: Path) -> list[str]:
-        """The platform's run script as a command."""
+    def c_Command(checkout: Path, name: str = "run") -> list[str]:
+        """The platform's run or setup script as a command."""
         try:
             if not WINDOWS:
-                return ["sh", str(checkout / "run.sh")]
+                return ["sh", str(checkout / f"{name}.sh")]
             shell = shutil.which("pwsh") or shutil.which("powershell")
             if not shell:
                 pytest.skip("no PowerShell")
-            script = str(checkout / "run.ps1")
+            script = str(checkout / f"{name}.ps1")
             return [shell, "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", script]
         except Exception:
             raise
@@ -58,11 +75,13 @@ class TestRunScript:
             pass
 
     @staticmethod
-    def c_Call(checkout: Path, *words: str) -> subprocess.CompletedProcess[str]:
+    def c_Call(
+        checkout: Path, *words: str, name: str = "run"
+    ) -> subprocess.CompletedProcess[str]:
         """Run the platform's script with these words."""
         try:
             return subprocess.run(
-                [*TestRunScript.c_Command(checkout), *words],
+                [*TestRunScript.c_Command(checkout, name), *words],
                 capture_output=True,
                 text=True,
                 errors="replace",
@@ -100,7 +119,8 @@ class TestRunScript:
             (checkout / ".run").mkdir()
             # The SHA-256 of no text: this copy has no requirements files.
             empty = "E3B0C44298FC1C149AFBF4C8996FB92427AE41E4649B934CA495991B7852B855"
-            (checkout / ".run" / "setup.hash").write_text(f"{empty}\n", encoding="utf-8")
+            record = f"{empty} requirements.txt\n"
+            (checkout / ".run" / "setup.hash").write_text(record, encoding="utf-8")
             yield checkout
         except Exception:
             raise
@@ -280,6 +300,47 @@ class TestRunScript:
                 limit.cancel()
                 follower.kill()
                 follower.communicate()
+        except Exception:
+            raise
+        finally:
+            pass
+
+    @staticmethod
+    def c_InstalledFiles(checkout: Path) -> list[str]:
+        """The requirements files that setup installed since the last call."""
+        log = checkout / "pip.log"
+        try:
+            text = log.read_text(encoding="utf-8") if log.is_file() else ""
+            return re.findall(r"install .*-r .*(requirements\S*\.txt)", text)
+        except Exception:
+            raise
+        finally:
+            log.unlink(missing_ok=True)
+
+    def test_restart_updates_what_setup_installed(self, m_checkout: Path) -> None:
+        """The test tools are updated only after --dev, and then by every later setup."""
+        try:
+            if WINDOWS and not Path(os.environ["WINDIR"], "System32", "msvcp140.dll").is_file():
+                pytest.skip("setup would install the Visual C++ runtime")
+            script = "setup.ps1" if WINDOWS else "setup.sh"
+            shutil.copy(ROOT / script, m_checkout / script)
+            (m_checkout / "pip").mkdir()
+            (m_checkout / "pip" / "__main__.py").write_text(PIP, encoding="utf-8")
+            (m_checkout / "requirements.txt").write_text("a\n", encoding="utf-8")
+            tools = m_checkout / "requirements-dev.txt"
+            port = self.c_FreePort()
+            steps = (([], ["requirements.txt"]), (["--dev"], ["requirements.txt", tools.name]))
+            for options, expected in steps:
+                done = self.c_Call(m_checkout, *options, name="setup")
+                assert done.returncode == 0, done.stdout + done.stderr
+                assert self.c_InstalledFiles(m_checkout) == expected
+                assert self.c_Call(m_checkout, "restart", "--port", port).returncode == 0
+                assert self.c_InstalledFiles(m_checkout) == [], "nothing changed"
+                tools.write_text(f"b{options}\n", encoding="utf-8")
+                assert self.c_Call(m_checkout, "restart").returncode == 0
+                assert self.c_InstalledFiles(m_checkout) == (expected if options else [])
+                assert self.c_Call(m_checkout, "restart").returncode == 0
+                assert self.c_InstalledFiles(m_checkout) == [], "the new state was saved"
         except Exception:
             raise
         finally:

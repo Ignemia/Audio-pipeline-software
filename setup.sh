@@ -14,7 +14,8 @@
 # The optional Inworld extra is not installed; see the last lines of this script's output.
 #
 # Usage: ./setup.sh [--dev] [--rebuild]
-#   --dev      also install test/lint tools (requirements-dev.txt) and switch the commit hook on
+#   --dev      also install test/lint tools (requirements-dev.txt) and switch the commit hook on;
+#              later runs without --dev keep the tools up to date
 #   --rebuild  delete and recreate .venv
 
 set -u
@@ -26,6 +27,7 @@ esac
 ROOT=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 VENV_DIR="$ROOT/.venv"
 STATE_DIR="$ROOT/.run"
+SETUP_HASH_FILE="$STATE_DIR/setup.hash"
 HOOKS_DIR=".githooks"         # the tracked commit gate
 SUPPORTED_MINORS="13 14 12"   # preference order; all are CI-gated
 OLDEST_MINOR=99
@@ -141,11 +143,14 @@ step "Installing dependencies"
 "$VPY" -m pip install --disable-pip-version-check -q --upgrade pip || fail "upgrading pip failed"
 "$VPY" -m pip install --disable-pip-version-check -q -r "$ROOT/requirements.txt" \
     || fail "installing requirements.txt failed (see pip output above)"
-if [ "$WANT_DEV" -eq 1 ]; then
+# The tools of an earlier --dev stay up to date, also when run.sh starts this script.
+WITH_DEV=$WANT_DEV
+[ "$WANT_REBUILD" -eq 0 ] && [ "$(dev_recorded "$SETUP_HASH_FILE")" -eq 1 ] && WITH_DEV=1
+if [ "$WITH_DEV" -eq 1 ]; then
     "$VPY" -m pip install --disable-pip-version-check -q -r "$ROOT/requirements-dev.txt" \
         || fail "installing requirements-dev.txt failed"
-    enable_commit_hook
 fi
+[ "$WANT_DEV" -eq 1 ] && enable_commit_hook
 if ! "$VPY" -c "import sounddevice" >/dev/null 2>&1; then
     warn "sounddevice cannot load PortAudio. Install it: 'sudo apt install libportaudio2' or 'brew install portaudio'."
 fi
@@ -168,7 +173,7 @@ ok "Silero ready: $VERIFY_OUT"
 [ -f "$ROOT/frontend/webapp/dist/index.html" ] \
     || warn "The built web interface is missing; restore it with: git checkout -- frontend/webapp/dist"
 
-requirements_hash "$VPY" > "$STATE_DIR/setup.hash"
+setup_record "$VPY" "$WITH_DEV" > "$SETUP_HASH_FILE"
 printf '\n\033[32mSetup complete. Start the server with:  ./run.sh --test-env\033[0m\n'
 echo "Optional extra that setup does not install (NVIDIA or Apple chips only, several GB, its own licence):"
 echo "  $VPY tools/inworld_runtime/__init__.py install   Inworld noise remover"

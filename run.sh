@@ -147,7 +147,7 @@ setup_needed() {
     [ "$FORCE_SETUP" -eq 1 ] && return 0
     [ -z "$vpy" ] && return 0
     [ -f "$SETUP_HASH_FILE" ] || return 0
-    [ "$(cat "$SETUP_HASH_FILE")" = "$(requirements_hash "$vpy")" ] || return 0
+    [ "$(cat "$SETUP_HASH_FILE")" = "$(setup_record "$vpy" "$(dev_recorded "$SETUP_HASH_FILE")")" ] || return 0
     "$vpy" "$ROOT/tools/model_fetcher/__init__.py" --check >/dev/null 2>&1 || return 0
     return 1
 }

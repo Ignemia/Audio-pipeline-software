@@ -35,7 +35,8 @@
 
 $ErrorActionPreference = 'Stop'
 $Root = $PSScriptRoot
-$VenvPython = Join-Path $Root '.venv\Scripts\python.exe'
+$VenvDir = Join-Path $Root '.venv'
+$VenvPython = Join-Path $VenvDir 'Scripts\python.exe'
 $MainPy = Join-Path $Root 'main.py'
 $StateDir = Join-Path $Root '.run'
 $StateFile = Join-Path $StateDir 'server.json'
@@ -78,6 +79,8 @@ while ($index -lt $args.Count) {
 $FlagsGiven = $TestEnv -or ($Port -gt 0) -or ($Extra.Count -gt 0)
 
 # ---------- helpers ----------
+. (Join-Path $Root 'requirements_hash.ps1')
+
 function Read-State {
     if (-not (Test-Path $StateFile)) { return $null }
     try { return Get-Content $StateFile -Raw | ConvertFrom-Json } catch { return $null }
@@ -126,20 +129,10 @@ function Get-HandStartedServer {
     return , @()
 }
 
-function Get-RequirementsHash {
-    $text = ''
-    foreach ($name in @('requirements.txt', 'requirements-dev.txt')) {
-        $file = Join-Path $Root $name
-        if (Test-Path $file) { $text += [IO.File]::ReadAllText($file) }
-    }
-    $sha = [Security.Cryptography.SHA256]::Create()
-    $bytes = $sha.ComputeHash([Text.Encoding]::UTF8.GetBytes($text))
-    return ([BitConverter]::ToString($bytes)).Replace('-', '')
-}
-
 function Test-SetupNeeded {
     if ($ForceSetup -or -not (Test-Path $VenvPython) -or -not (Test-Path $SetupHashFile)) { return $true }
-    if ((Get-Content $SetupHashFile -Raw).Trim() -ne (Get-RequirementsHash)) { return $true }
+    $current = Get-SetupRecord (Test-DevRecorded $SetupHashFile)
+    if ((Get-Content $SetupHashFile -Raw).Trim() -ne $current) { return $true }
     & $VenvPython (Join-Path $Root 'tools\model_fetcher\__init__.py') --check | Out-Null
     return $LASTEXITCODE -ne 0
 }

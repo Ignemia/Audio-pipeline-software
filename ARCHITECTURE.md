@@ -480,7 +480,7 @@ simply-voice/
 ├── requirements*.txt           # runtime, dev, CI, training, Intel NPU
 ├── setup.ps1 / setup.sh        # .venv, dependencies and model downloads
 ├── run.ps1 / run.sh            # Start, restart, status and logs of the background server
-├── requirements_hash.sh        # Sourced by setup.sh and run.sh: did the requirements change?
+├── requirements_hash.ps1 / .sh # Shared by the setup and run scripts: did the installed requirements change?
 ├── stop.ps1 / stop.sh
 ├── pyproject.toml              # Ruff / Pyrefly / pytest config
 ├── Dockerfile                  # base -> test / runtime stages

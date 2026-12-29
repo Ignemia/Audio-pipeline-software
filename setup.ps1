@@ -17,7 +17,8 @@
 
 .EXAMPLE
     .\setup.ps1            # runtime setup
-    .\setup.ps1 --dev      # also install test/lint tools (requirements-dev.txt) and switch the commit hook on
+    .\setup.ps1 --dev      # also install test/lint tools (requirements-dev.txt) and switch the commit hook on;
+                           # later runs without --dev keep the tools up to date
     .\setup.ps1 --rebuild  # delete and recreate .venv
 
     If scripts are blocked: powershell -ExecutionPolicy Bypass -File .\setup.ps1
@@ -28,6 +29,7 @@ $Root = $PSScriptRoot
 $VenvDir = Join-Path $Root '.venv'
 $VenvPython = Join-Path $VenvDir 'Scripts\python.exe'
 $StateDir = Join-Path $Root '.run'
+$SetupHashFile = Join-Path $StateDir 'setup.hash'
 $HooksDir = '.githooks'        # the tracked commit gate
 $SupportedMinors = @(13, 14, 12)   # preference order; all are CI-gated
 $MinorBounds = $SupportedMinors | Measure-Object -Minimum -Maximum
@@ -47,6 +49,8 @@ if ($unknown.Count -gt 0) {
 }
 $WantDev = $args -contains '--dev'
 $WantRebuild = $args -contains '--rebuild'
+
+. (Join-Path $Root 'requirements_hash.ps1')
 
 function Write-Step([string]$Text) { Write-Host "==> $Text" -ForegroundColor Cyan }
 function Write-Ok([string]$Text) { Write-Host "    $Text" -ForegroundColor Green }
@@ -164,17 +168,6 @@ function Enable-CommitHook {
     Write-Ok "Commit hook on (core.hooksPath $HooksDir)"
 }
 
-function Get-RequirementsHash {
-    $text = ''
-    foreach ($name in @('requirements.txt', 'requirements-dev.txt')) {
-        $file = Join-Path $Root $name
-        if (Test-Path $file) { $text += [IO.File]::ReadAllText($file) }
-    }
-    $sha = [Security.Cryptography.SHA256]::Create()
-    $bytes = $sha.ComputeHash([Text.Encoding]::UTF8.GetBytes($text))
-    return ([BitConverter]::ToString($bytes)).Replace('-', '')
-}
-
 try {
     Set-Location $Root
     New-Item -ItemType Directory -Force $StateDir | Out-Null
@@ -237,10 +230,20 @@ try {
     }
     & $VenvPython -m pip install --disable-pip-version-check -q -r $requirements
     if ($LASTEXITCODE -ne 0) { throw 'Installing requirements.txt failed (see pip output above).' }
-    if ($WantDev) {
+    # The tools of an earlier --dev stay up to date, also when run.ps1 starts this script.
+    $withDev = $WantDev -or (-not $WantRebuild -and (Test-DevRecorded $SetupHashFile))
+    if ($withDev) {
         & $VenvPython -m pip install --disable-pip-version-check -q -r (Join-Path $Root 'requirements-dev.txt')
         if ($LASTEXITCODE -ne 0) { throw 'Installing requirements-dev.txt failed.' }
-        Enable-CommitHook
+    }
+    if ($WantDev) { Enable-CommitHook }
+    if ($npu.Code -eq 0) {
+        $pins = Invoke-Captured $VenvPython @('-m', 'pip', 'install', '--disable-pip-version-check', '--dry-run', '-r', (Join-Path $Root 'requirements-npu.txt'))
+        if ($pins.Code -ne 0 -or $pins.Text -match 'Would install') {
+            Write-Step 'Updating the NPU packages'
+            & $VenvPython (Join-Path $Root 'tools\npu_runtime\__init__.py') install
+            if ($LASTEXITCODE -ne 0) { Write-Notice 'The NPU packages could not be updated. Try: .\run.ps1 install-npu' }
+        }
     }
     Write-Ok 'Dependencies installed'
 
@@ -276,7 +279,7 @@ try {
         Write-Notice 'The built web interface is missing; restore it with: git checkout -- frontend/webapp/dist'
     }
 
-    Set-Content (Join-Path $StateDir 'setup.hash') (Get-RequirementsHash)
+    Set-Content $SetupHashFile (Get-SetupRecord $withDev)
     Write-Host ''
     Write-Host 'Setup complete. Start the server with:  .\run.ps1 --test-env' -ForegroundColor Green
     Write-Host 'Optional extras that setup does not install:'
