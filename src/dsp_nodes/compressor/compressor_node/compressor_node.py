@@ -140,11 +140,11 @@ class CompressorNode(AudioNode, ILatencyReportingNode):
                     release_ms=profile.m_release_ms,
                     auto_release=self.__m_cfg.m_auto_release,
                 ),
-                self.__m_mk_smoother.m_set_target(
-                    profile.m_makeup_db,
-                    immediate=snap_makeup or (not self.__m_has_processed),
-                ),
             ]
+            if snap_makeup or not self.__m_has_processed:
+                results.append(self.__m_mk_smoother.m_snap_to(profile.m_makeup_db))
+            else:
+                results.append(self.__m_mk_smoother.m_set_target(profile.m_makeup_db))
             return all(results)
         except Exception:
             return False
@@ -298,7 +298,7 @@ class CompressorNode(AudioNode, ILatencyReportingNode):
             history_ok = self.__m_reset_history()
             meter_ok = self.__m_lufs.m_reset()
             profile = self.__m_resolve_active_profile()
-            makeup_ok = self.__m_mk_smoother.m_reset(profile.m_makeup_db)
+            makeup_ok = self.__m_mk_smoother.m_snap_to(profile.m_makeup_db)
             idle_ok = self.__m_publisher.m_publish_idle(
                 profile, self.m_get_latency_samples(), self.__m_lufs.m_get_momentary_lufs()
             )

@@ -46,7 +46,7 @@ class SmoothedLevelTarget:
         try:
             self.__m_sample_rate = sample_rate
             self.__m_smoother.m_configure(sample_rate=sample_rate, smooth_ms=self.__m_smooth_ms)
-            return self.__m_smoother.m_reset(target)
+            return self.__m_smoother.m_snap_to(target)
         except Exception:
             return False
         finally:
@@ -69,7 +69,7 @@ class SmoothedLevelTarget:
         """Snap to target; the next setting before a block jumps again."""
         try:
             self.__m_has_processed = False
-            return self.__m_smoother.m_reset(target)
+            return self.__m_smoother.m_snap_to(target)
         except Exception:
             return False
         finally:
@@ -78,7 +78,9 @@ class SmoothedLevelTarget:
     def m_set_target(self, target: float) -> bool:
         """Jump to target before the first block, glide to it afterwards."""
         try:
-            return self.__m_smoother.m_set_target(target, immediate=not self.__m_has_processed)
+            if not self.__m_has_processed:
+                return self.__m_smoother.m_snap_to(target)
+            return self.__m_smoother.m_set_target(target)
         except Exception:
             return False
         finally:

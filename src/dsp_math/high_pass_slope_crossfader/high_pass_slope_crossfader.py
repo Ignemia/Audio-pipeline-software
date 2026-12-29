@@ -103,14 +103,22 @@ class HighPassSlopeCrossfader:
         finally:
             pass
 
-    def m_request_order(self, order: int, primed: bool) -> bool:
-        """Change order: immediately when not primed, else by crossfade (latched if busy)."""
+    def m_set_order_now(self, order: int) -> bool:
+        """Change order at once and clear the filter; for a cascade that has played nothing."""
         try:
             active = self.__m_engines[self.__m_active]
-            if not primed:
-                cancelled = self.__m_fader.m_reset()
-                self.__m_pending = self.NO_PENDING
-                return active.m_set_order(order) and active.m_reset() and cancelled
+            cancelled = self.__m_fader.m_reset()
+            self.__m_pending = self.NO_PENDING
+            return active.m_set_order(order) and active.m_reset() and cancelled
+        except Exception:
+            return False
+        finally:
+            pass
+
+    def m_fade_to_order(self, order: int) -> bool:
+        """Change order by crossfade; the order is latched while a fade is running."""
+        try:
+            active = self.__m_engines[self.__m_active]
             if self.__m_fader.m_is_active():
                 self.__m_pending = order
                 return True
@@ -152,7 +160,7 @@ class HighPassSlopeCrossfader:
             if remaining == 0 and self.__m_pending != self.NO_PENDING:
                 pending = self.__m_pending
                 self.__m_pending = self.NO_PENDING
-                self.m_request_order(pending, True)
+                self.m_fade_to_order(pending)
             return count
         except Exception as exc:
             raise RuntimeError("HighPassSlopeCrossfader.m_process_into failed") from exc

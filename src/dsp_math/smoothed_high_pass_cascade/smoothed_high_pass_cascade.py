@@ -109,8 +109,12 @@ class SmoothedHighPassCascade:
             if cutoff_hz <= 0.0 or q_eff <= 0.0:
                 return False
             log2_hz = math.log2(float(cutoff_hz))
-            cutoff_ok = self.__m_log2_cutoff.m_set_target(log2_hz, immediate)
-            q_ok = self.__m_q_smoother.m_set_target(float(q_eff), immediate)
+            if immediate:
+                cutoff_ok = self.__m_log2_cutoff.m_snap_to(log2_hz)
+                q_ok = self.__m_q_smoother.m_snap_to(float(q_eff))
+            else:
+                cutoff_ok = self.__m_log2_cutoff.m_set_target(log2_hz)
+                q_ok = self.__m_q_smoother.m_set_target(float(q_eff))
             self.__m_dirty = True
             return cutoff_ok and q_ok
         except Exception:
@@ -122,8 +126,8 @@ class SmoothedHighPassCascade:
         """Start from other's current smoothed cutoff and Q (filter state is not copied)."""
         try:
             log2_hz = math.log2(other.m_get_smoothed_cutoff_hz())
-            cutoff_ok = self.__m_log2_cutoff.m_set_target(log2_hz, True)
-            q_ok = self.__m_q_smoother.m_set_target(other.m_get_smoothed_q(), True)
+            cutoff_ok = self.__m_log2_cutoff.m_snap_to(log2_hz)
+            q_ok = self.__m_q_smoother.m_snap_to(other.m_get_smoothed_q())
             self.__m_dirty = True
             return cutoff_ok and q_ok
         except Exception:
@@ -195,8 +199,8 @@ class SmoothedHighPassCascade:
         """Zero filter state and snap smoothers to their targets."""
         try:
             cutoff = self.__m_log2_cutoff
-            cutoff_ok = cutoff.m_set_target(cutoff.m_get_target(), True)
-            q_ok = self.__m_q_smoother.m_set_target(self.__m_q_smoother.m_get_target(), True)
+            cutoff_ok = cutoff.m_snap_to(cutoff.m_get_target())
+            q_ok = self.__m_q_smoother.m_snap_to(self.__m_q_smoother.m_get_target())
             self.__m_dirty = True
             cleared = self.__m_cascade.m_reset()
             return self.__m_rebuild() and cutoff_ok and q_ok and cleared

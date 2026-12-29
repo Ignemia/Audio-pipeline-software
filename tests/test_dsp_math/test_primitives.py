@@ -81,7 +81,7 @@ class TestDspPrimitives:
         """Verify smooth parameter ramping and instant zero-ms jump behavior."""
         try:
             smoother = ParameterSmoother(initial_value=1.0, sample_rate=48000, smooth_ms=5.0)
-            smoother.m_set_target(2.0, immediate=False)
+            smoother.m_set_target(2.0)
             out = np.zeros(128, dtype=np.float32)
             assert smoother.m_fill_ramp(out, 128) is True
             diffs = np.diff(out)
@@ -90,7 +90,7 @@ class TestDspPrimitives:
             assert 1.3 < float(out[-1]) < 2.0
 
             smoother.m_configure(48000, 0.0)
-            smoother.m_set_target(0.25, immediate=False)
+            smoother.m_set_target(0.25)
             assert smoother.m_fill_ramp(out, 128) is True
             np.testing.assert_allclose(out, 0.25, atol=1e-6)
         except Exception:

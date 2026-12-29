@@ -68,7 +68,9 @@ class DryWetMixer:
     def m_set_dry_gain(self, gain: float, immediate: bool = False) -> bool:
         """Set how much input stays in the mix, 0 to 1; ramped unless immediate."""
         try:
-            return self.__m_gain.m_set_target(gain, immediate)
+            if immediate:
+                return self.__m_gain.m_snap_to(gain)
+            return self.__m_gain.m_set_target(gain)
         except Exception:
             return False
         finally:

@@ -61,11 +61,11 @@ class ParameterSmoother:
         finally:
             pass
 
-    def m_set_target(self, target: float, immediate: bool = False) -> bool:
-        """Set target scalar value, optionally snapping current state immediately."""
+    def m_set_target(self, target: float) -> bool:
+        """Set the value to ramp to; without a smoothing time it is taken at once."""
         try:
             self.__m_target = float(target)
-            if immediate or self.__m_smooth_ms <= DspConstants.ZERO:
+            if self.__m_smooth_ms <= DspConstants.ZERO:
                 self.__m_current = self.__m_target
             return True
         except Exception:
@@ -109,8 +109,8 @@ class ParameterSmoother:
         finally:
             pass
 
-    def m_reset(self, value: float = DspConstants.UNITY) -> bool:
-        """Reset current and target state immediately to value."""
+    def m_snap_to(self, value: float) -> bool:
+        """Jump to value at once: it is both the current and the target value."""
         try:
             self.__m_current = float(value)
             self.__m_target = float(value)

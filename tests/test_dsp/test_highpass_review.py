@@ -171,7 +171,7 @@ class TestHighPassReview:
         finally:
             pass
 
-    @pytest.mark.parametrize("method", ["m_request_order", "m_set_targets"])
+    @pytest.mark.parametrize("method", ["m_set_order_now", "m_set_targets"])
     def test_t_rev_11_a_dsp_failure_is_reported(
         self, method: str, monkeypatch: pytest.MonkeyPatch
     ) -> None:
@@ -196,7 +196,7 @@ class TestHighPassReview:
             cutoff = float(str(node.m_get_parameter(HpfParamKeys.CUTOFF).m_get_data()))
             before = self.c_Gain(node, cutoff / 2.0)
             with monkeypatch.context() as patch:
-                patch.setattr(HighPassSlopeCrossfader, "m_request_order", lambda *_args: False)
+                patch.setattr(HighPassSlopeCrossfader, "m_fade_to_order", lambda *_args: False)
                 assert node.m_set_parameter(HpfParamKeys.SLOPE, "24 dB/oct").m_is_err()
             assert abs(self.c_Gain(node, cutoff / 2.0) - before) < K.STEADY_TOL_DB
             assert node.m_set_parameter(HpfParamKeys.CUTOFF, cutoff).m_is_ok()

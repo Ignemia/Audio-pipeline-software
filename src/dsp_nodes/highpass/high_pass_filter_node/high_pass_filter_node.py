@@ -154,7 +154,10 @@ class HighPassFilterNode(AudioNode):
                 slope_ok = True
                 if param_name == HpfParamKeys.SLOPE:
                     order = self.__m_config.m_get_slope().m_get_order_int()
-                    slope_ok = self.__m_fader.m_request_order(order, self.__m_primed)
+                    if self.__m_primed:
+                        slope_ok = self.__m_fader.m_fade_to_order(order)
+                    else:
+                        slope_ok = self.__m_fader.m_set_order_now(order)
                 if not (self.__m_apply_targets() and slope_ok):
                     return ServiceResult.s_Err(
                         HpfConstants.MSG_DSP_REJECTED, StatusCode.ERROR, False
@@ -215,7 +218,7 @@ class HighPassFilterNode(AudioNode):
             self.m_parameters = self.__m_config.m_snapshot_params()
             self.__m_primed = False
             order = self.__m_config.m_get_slope().m_get_order_int()
-            ok = self.__m_fader.m_request_order(order, False)
+            ok = self.__m_fader.m_set_order_now(order)
             return self.__m_apply_targets() and ok and res
         except Exception:
             return False
