@@ -55,7 +55,7 @@ A listener on a call hears "random bursts of clicking sounds" from the app's vir
 
 - **Status**: `Open` (2026-12-28)
 - **Severity**: `Critical` (likely cause of the reported clicks; several bursts per minute under full load)
-- **Component**: process start (`src/app/application_launcher/`), `src/win32/`, every Python thread without a raised priority: `src/api/http_control_server_service/http_control_server_service.py:168`, `src/api/telemetry_stream_service/`, `src/api/spectrum_stream_service/`
+- **Component**: process start (`src/app/application_launcher/`), `src/win32/`, every Python thread without a raised priority: `src/api/http_control_server_service/http_control_server_service.py:143`, `src/api/telemetry_stream_service/`, `src/api/spectrum_stream_service/`
 - **Reported During**: call with a listener; diagnosis 2026-12-28
 
 #### Observed Behavior
@@ -80,7 +80,7 @@ A listener on a call hears "random bursts of clicking sounds" from the app's vir
 
 - **Status**: `Open` (2026-12-28)
 - **Severity**: `Critical` (needs no load; the most frequent click source measured, also without any echo)
-- **Component**: `src/dsp_nodes/aec/pbfdaf_echo_canceller/pbfdaf_echo_canceller.py:373-376,410,419`, `src/dsp_nodes/aec/pbfdaf_echo_canceller/dsp.py:9-39`
+- **Component**: `src/dsp_nodes/aec/pbfdaf_echo_canceller/pbfdaf_echo_canceller.py:373-376,403,412`, `src/dsp_nodes/aec/pbfdaf_echo_canceller/dsp.py:9-39`
 - **Reported During**: sweep for `KD-068`, 2026-12-28
 
 #### Observed Behavior
@@ -90,7 +90,7 @@ A listener on a call hears "random bursts of clicking sounds" from the app's vir
 
 #### Technical Root Cause
 - The echo estimate changes abruptly from one 128-sample block to the next, without a transition. The learned filter is copied over the used one (`:410`), a diverged filter is cut to a quarter (`:376`), and `Aec_Project_Non_Amplifying` scales the estimate anew in a third to a half of all blocks. The last one causes about 80 % of the steps above `-50 dBFS`.
-- With a headset there is nothing to learn, so the filter never settles and this goes on all the time. A delay jump (`echo_cancellation_node.py:385`) or a missing reference block after a stall (`KD-068`) starts it again.
+- With a headset there is nothing to learn, so the filter never settles and this goes on all the time. A delay jump (`echo_cancellation_node.py:364`) or a missing reference block after a stall (`KD-068`) starts it again.
 
 #### Workaround
 - With a headset, set the echo canceller to "OFF — Headphones Only".
@@ -105,7 +105,7 @@ A listener on a call hears "random bursts of clicking sounds" from the app's vir
 
 - **Status**: `Open` (2026-12-28; the 20 ms target was deferred with `KD-009`, the clicks are a reason to decide it now)
 - **Severity**: `Critical` (seen in real logs of this machine)
-- **Component**: `src/audio/hardware_output_stream_service/hardware_output_stream_service.py:149,412-452`, `src/audio/master_output_constants/master_output_constants.py:9`
+- **Component**: `src/audio/hardware_output_stream_service/hardware_output_stream_service.py:148,408-447`, `src/audio/master_output_constants/master_output_constants.py:11`
 - **Reported During**: diagnosis of `KD-068`, 2026-12-28
 
 #### Observed Behavior
@@ -131,7 +131,7 @@ A listener on a call hears "random bursts of clicking sounds" from the app's vir
 
 - **Status**: `Open` (2026-12-28)
 - **Severity**: `Critical` (most holes measured after today's fixes are of this kind, and the app shows none of them)
-- **Component**: `src/audio/sound_device_stream_factory/sound_device_stream_factory.py:176`, `src/audio/master_output_constants/master_output_constants.py:21`, `src/audio/hardware_output_stream_service/hardware_output_stream_service.py:423`
+- **Component**: `src/audio/sound_device_stream_factory/sound_device_stream_factory.py:153`, `src/audio/master_output_constants/master_output_constants.py:21`, `src/audio/hardware_output_stream_service/hardware_output_stream_service.py:419`
 - **Reported During**: diagnosis of `KD-068`, 2026-12-28
 
 #### Observed Behavior
@@ -156,7 +156,7 @@ A listener on a call hears "random bursts of clicking sounds" from the app's vir
 
 - **Status**: `Open` (2026-12-28)
 - **Severity**: `High`
-- **Component**: `src/audio/audio_engine_service/audio_engine_service.py:279-296`, `src/dsp_math` `SpscRingBuffer.m_write` (`spsc_ring_buffer.py:69-97`)
+- **Component**: `src/audio/audio_engine_service/audio_engine_service.py:275-292`, `src/dsp_math` `SpscRingBuffer.m_write` (`spsc_ring_buffer.py:84-103`)
 - **Reported During**: diagnosis of `KD-068`, 2026-12-28
 
 #### Observed Behavior
@@ -181,7 +181,7 @@ A listener on a call hears "random bursts of clicking sounds" from the app's vir
 
 - **Status**: `Open` (2026-12-28)
 - **Severity**: `High`
-- **Component**: `src/dsp_nodes/denoise/denoise_inference_worker/denoise_inference_worker.py:242-262`, `src/dsp_math/dry_wet_mixer/dry_wet_mixer.py:186-198`, `src/dsp_nodes/denoise/denoise_constants/denoise_constants.py:18,52`
+- **Component**: `src/dsp_nodes/denoise/denoise_inference_worker/denoise_inference_worker.py:245-265`, `src/dsp_math/dry_wet_mixer/dry_wet_mixer.py:161-173`, `src/dsp_nodes/denoise/denoise_constants/denoise_constants.py:21,78`
 - **Reported During**: denoise fixes, 2026-12-28
 
 #### Observed Behavior
@@ -207,7 +207,7 @@ A listener on a call hears "random bursts of clicking sounds" from the app's vir
 
 - **Status**: `Open` (2026-12-28)
 - **Severity**: `High`
-- **Component**: `src/audio/hardware_output_stream_service/hardware_output_stream_service.py:392-410,436-441`; the same for the echo reference in `src/audio/loopback_reference_service/utils.py:151-155`
+- **Component**: `src/audio/hardware_output_stream_service/hardware_output_stream_service.py:386-406,431-436`; the same for the echo reference in `src/audio/loopback_reference_service/utils.py:153-157`
 - **Reported During**: diagnosis of `KD-068`, 2026-12-28
 
 #### Observed Behavior
@@ -255,7 +255,7 @@ A listener on a call hears "random bursts of clicking sounds" from the app's vir
 
 - **Status**: `Open` (2026-12-28)
 - **Severity**: `High` (only on loud speech)
-- **Component**: default order of `limiter` (7) and `comp` (8) in `src/dsp_nodes/default_node_catalog/default_node_catalog.py`, `src/dsp_output_controls/ceiling_cap/ceiling_cap.py:209`, `src/dsp_nodes/compressor/compressor_node/compressor_node.py:147`
+- **Component**: default order of `limiter` (7) and `comp` (8) in `src/dsp_nodes/default_node_catalog/default_node_catalog.py`, `src/dsp_output_controls/ceiling_cap/ceiling_cap.py:193`, `src/dsp_nodes/compressor/compressor_node/compressor_node.py:147`
 - **Reported During**: sweep for `KD-068`, 2026-12-28
 
 #### Observed Behavior
@@ -278,7 +278,7 @@ A listener on a call hears "random bursts of clicking sounds" from the app's vir
 
 - **Status**: `Open` (2026-12-28; no failure seen in the logs that exist, so this is a possible cause only)
 - **Severity**: `Medium`
-- **Component**: `src/dsp_core/audio_node/audio_node.py:451-492`, `src/audio/audio_engine_service/audio_engine_service.py:490-493`
+- **Component**: `src/dsp_core/audio_node/audio_node.py:438-479`, `src/audio/audio_engine_service/audio_engine_service.py:485-488`
 - **Reported During**: sweep for `KD-068`, 2026-12-28
 
 #### Observed Behavior
@@ -564,7 +564,7 @@ Rejected: opening at once on any sound and closing when Silero disagrees. It nee
 
 - **Status**: `Resolved` (code complete and automatically verified 2026-12-12 in M11.2 Steps 1–4; live `-6.0 dB` verified; the live `0.0 dB` / `+10 dB` speaker check is in `BACKLOG.md`)
 - **Severity**: `Medium` (Echo handled live up to `-6.0 dB` input trim after `34eaa223`; Steps 2–4 targeting `0.0 dB` unity trim implemented & verified in offline suite)
-- **Component**: `EchoCancellationNode` (`src/dsp_nodes/aec/echo_cancellation_node/echo_cancellation_node.py`) + `NoiseGateNode` (`src/dsp_nodes/gate/noise_gate_node/noise_gate_node.py`) + `LoopbackReferenceService` (`src/audio/loopback_reference_service/loopback_reference_service.py`) + browser monitor playback (`frontend/webapp/src/audio/MonitorRingWorklet.ts`, `frontend/webapp/src/workstation/wsMonitorOutput.ts`; originally `design/mockup/mockup.js`)
+- **Component**: `EchoCancellationNode` (`src/dsp_nodes/aec/echo_cancellation_node/echo_cancellation_node.py`) + `NoiseGateNode` (`src/dsp_nodes/gate/noise_gate_node/noise_gate_node.py`) + `LoopbackReferenceService` (`src/audio/loopback_reference_service/loopback_reference_service.py`) + browser monitor playback (`frontend/webapp/src/audio/BrowserAudioMonitorPlayer.ts`, `frontend/webapp/src/workstation/wsMonitorOutput.ts`; originally `design/mockup/mockup.js`)
 - **Reported During**: Post-Milestone 11 Live Monitor & Speaker Feedback Hardware Testing (2026-12-01)
 
 #### Observed Behavior
@@ -683,7 +683,7 @@ Rejected: opening at once on any sound and closing when Silero disagrees. It nee
 
 - **Status**: `Resolved` (Task 6-004, 2026-12-08); verified live by the user 2026-12-12 (`MANUAL_TESTING_PLAN.md` Test Case 19)
 - **Severity**: `Medium` (no audio loss, but the setting looks functional and is not; users with headphones and speakers can't keep the monitor off the speakers without changing the Windows default device, which also feeds KD-002)
-- **Component**: `SettingsDevices.vue` (`#cfg-phones`), `BrowserAudioMonitorPlayer` (`frontend/webapp/src/audio/MonitorRingWorklet.ts`), `wsGlobalPopup.ts`, `pipelineDefaults.ts`
+- **Component**: `SettingsDevices.vue` (`#cfg-phones`), `BrowserAudioMonitorPlayer` (`frontend/webapp/src/audio/BrowserAudioMonitorPlayer.ts`), `settingsEdit.ts`, `pipelineDefaults.ts`
 - **Reported During**: User live hardware check, Global Settings → Monitor Output Target = `Headphones (Sony INZONE H9)` (2026-12-08)
 
 #### Observed Behavior
@@ -860,7 +860,7 @@ Rejected: opening at once on any sound and closing when Silero disagrees. It nee
 
 #### Resolution
 - `BufferSizePreset` now covers all 8 powers of two from `64` to `8192`. The webapp shows them on an 8-step slider (`#cfg-buffer`) with a per-value *Choose when / Avoid when* card.
-- Rings now scale with block size so that large blocks cannot overrun or deadlock: `in_ring = max(4096, 4 × block)`, hardware output `32768` at `8192`, browser monitor `32768`, loopback `65536`, and `MonitorRingWorklet` `65536`.
+- Rings now scale with block size so that large blocks cannot overrun or deadlock: `in_ring = max(4096, 4 × block)`, hardware output `32768` at `8192`, browser monitor `32768`, loopback `65536`, and `MonitorRingProcessor` `65536`.
 - When the input device changes, the app applies that microphone's recommended buffer size, taken from its PortAudio input latency via `BufferSizePreset.s_ForLatency` (a 10 ms WASAPI mic gets `512`). This happens on `PUT /api/global` without an explicit `buffer`, in the Settings and Mic Input pickers, and on a fresh install. A manual choice always takes precedence afterwards.
 - Tests: `tests/test_audio/test_buffer_size_presets.py`, `tests/test_api/test_buffer_size_api.py` and `tests/integration/test_buffer_size_auto_match_integration.py`. The integration test runs the full default chain at `512` and `8192` and checks for zero overruns.
 - **Landing note**: the fix was first committed on 2026-12-10 on the local worktree branch `feat/buffer-size-slider`. It was never merged or pushed, so the workbench PC still had only the 3 old options after pulling. On 2026-12-12 the commit was rebased onto `main` with regenerated deck data and webapp build, and then pushed (`5d80212d`).
@@ -894,7 +894,7 @@ Rejected: opening at once on any sound and closing when Silero disagrees. It nee
 
 - **Status**: `Resolved` (2026-12-12). Manual hardware test (Test Case 25) deferred to [`BACKLOG.md`](./BACKLOG.md).
 - **Severity**: `High` (all processing stops until the app is restarted)
-- **Component**: `AudioEngineService` input stream (`src/audio/audio_engine_service/`), `SoundDeviceManagedStream`, `DeviceDiscoveryService` (PortAudio device list), `OutputReconnectSupervisor` (reconnect thread, output side only)
+- **Component**: `AudioEngineService` input stream (`src/audio/audio_engine_service/`), `SoundDeviceManagedStream`, `DeviceDiscoveryService` (PortAudio device list), `ReconnectSupervisor` (reconnect thread, output side only)
 - **Reported During**: User report, 2026-12-12
 
 #### Observed Behavior
@@ -1264,7 +1264,7 @@ The speech gate had the same problem after rewiring; it is fixed (`KD-036`).
 
 - **Status**: `Resolved` (2026-12-19)
 - **Severity**: `Medium`
-- **Component**: `src/api/input_reconnect_pass/input_reconnect_pass.py`
+- **Component**: `src/audio/input_reconnect_pass/input_reconnect_pass.py`
 - **Reported During**: branch code review, 2026-12-19 · **Fix**: [`code_review_fixes_2026-12-19_plan.md`](./docs/plans/code_review_fixes_2026-12-19_plan.md)
 
 #### Observed Behavior
@@ -1568,7 +1568,7 @@ The speech gate had the same problem after rewiring; it is fixed (`KD-036`).
 
 - **Status**: `Resolved` (2026-12-19)
 - **Severity**: `Medium`
-- **Component**: `src/audio/audio_engine_service/`, `src/api/input_reconnect_pass/`
+- **Component**: `src/audio/audio_engine_service/`, `src/audio/input_reconnect_pass/`
 - **Reported During**: branch code review, 2026-12-19 · **Fix**: [`code_review_fixes_2026-12-19_plan.md`](./docs/plans/code_review_fixes_2026-12-19_plan.md)
 
 #### Observed Behavior
@@ -1885,7 +1885,7 @@ The speech gate had the same problem after rewiring; it is fixed (`KD-036`).
 - The stop forgot the thread even when it had not ended. The start cleared the shared stop request, which revived the old thread, and started a second one.
 
 #### Resolution
-- All five use `WorkerThread` (`src/common`), and so does `OutputReconnectSupervisor`, which had its own correct version. Test: `test_restart_while_the_publisher_is_busy_keeps_one_thread`.
+- All five use `WorkerThread` (`src/common`), and so does `ReconnectSupervisor`, which had its own correct version. Test: `test_restart_while_the_publisher_is_busy_keeps_one_thread`.
 
 ---
 
