@@ -20,7 +20,14 @@ from src.config import (
     SettingsSaving,
 )
 from src.diagnostics import RuntimeEventCategory
-from src.dsp_core import AudioNode, ICalibratable, NodeIds, ServiceResult, StatusCode
+from src.dsp_core import (
+    AudioNode,
+    ICalibratable,
+    IVoiceModelHost,
+    NodeIds,
+    ServiceResult,
+    StatusCode,
+)
 from src.dsp_graph import INodeGraphView
 
 
@@ -126,6 +133,8 @@ class NodeController(BaseApiController):
                 return request_res.m_as_error()
 
             with self.m_hold_changes(self.__m_state_store):
+                if isinstance(node, IVoiceModelHost):  # loading a model would stop the sound
+                    node.m_prepare_vad_change(request.m_params)
                 apply_res = self.__m_executor.m_execute(
                     lambda: self.m_apply_node_update(node, request)
                 )

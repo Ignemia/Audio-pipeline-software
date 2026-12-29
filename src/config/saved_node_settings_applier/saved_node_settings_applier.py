@@ -5,6 +5,7 @@ from src.config.state_store_constants import StateStoreConstants
 from src.dsp_core import (
     AudioNode,
     ILinkedParameterNode,
+    IVoiceModelHost,
     NodeConfigMode,
     ServiceResult,
     StatusCode,
@@ -21,6 +22,20 @@ class SavedNodeSettingsApplier:
             self.__m_graph: INodeGraphView = graph
         except Exception as exc:
             raise ValueError("Failed to initialize SavedNodeSettingsApplier") from exc
+        finally:
+            pass
+
+    def m_prepare(self, doc_nodes: dict[str, NodeSettingsModel]) -> bool:
+        """Before m_apply, off the DSP thread: load the speech detectors the document names."""
+        try:
+            for live_node in self.__m_graph.m_get_all_nodes():
+                if isinstance(live_node, IVoiceModelHost):
+                    node_cfg = doc_nodes.get(live_node.m_get_node_id())
+                    params = {} if node_cfg is None else dict(node_cfg.m_get_params())
+                    live_node.m_prepare_vad_change(params, from_defaults=True)
+            return True
+        except Exception:
+            return False
         finally:
             pass
 

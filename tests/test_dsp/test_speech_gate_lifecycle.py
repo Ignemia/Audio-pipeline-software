@@ -20,6 +20,7 @@ from tests.support.blocking_vad_runner import BlockingVadRunner
 from tests.support.scripted_vad_runner import ScriptedVadRunner
 from tests.support.speech_gate_harness import SpeechGateHarness as H
 from tests.support.speech_gate_test_constants import SpeechGateTestConstants as K
+from tests.support.thread_spy import ThreadSpy
 
 BASE: dict[str, object] = {
     K.KEY_PRESET: K.PRESET_CUSTOM,
@@ -181,15 +182,22 @@ class TestSpeechGateLifecycle:
     ) -> None:
         """Neither a reset nor a stop hands its objects to the audio thread."""
         runner = BlockingVadRunner()
+        resets = ThreadSpy()
         node = self.c_BusyNode(monkeypatch, [runner], is_pinned=True)
         try:
-            assert node.m_reset() is False
+            resets.m_install(monkeypatch, BlockingVadRunner, "m_reset")
+            assert node.m_reset()  # only asked for: the thread does it after its hop
+            assert resets.m_thread_names == []
             assert node.m_stop_async_worker().m_is_err()
             started = time.monotonic()
             H.s_Run(node, H.s_Tone(0.1))  # inline detection would wait for the hanging hop
             assert time.monotonic() - started < 15.0 and runner.m_hops == 0
             runner.m_open.set()
             assert node.m_start_async_worker().m_is_ok()
+            deadline = time.monotonic() + 10.0
+            while not resets.m_thread_names and time.monotonic() < deadline:
+                time.sleep(0.005)
+            assert resets.m_thread_names[0] == SpeechGateConstants.WORKER_THREAD_NAME
         except Exception:
             raise
         finally:

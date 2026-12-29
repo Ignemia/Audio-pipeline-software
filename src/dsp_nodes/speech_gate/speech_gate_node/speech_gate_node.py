@@ -1,5 +1,7 @@
 """Neural speech gate: lookahead-delayed hard gate driven by a per-hop VAD (M13)."""
 
+from collections.abc import Mapping
+
 import numpy as np
 
 from src.dsp_core import (
@@ -26,6 +28,7 @@ from src.dsp_nodes.speech_gate.gate_output_stage import GateOutputStage
 from src.dsp_nodes.speech_gate.speech_decision_engine import SpeechDecisionEngine
 from src.dsp_nodes.speech_gate.speech_gate_constants import SpeechGateConstants
 from src.dsp_nodes.speech_gate.speech_gate_node.utils import (
+    Sgate_Apply_Settings,
     Sgate_Gate_Target,
     Sgate_Initial_Open,
     Sgate_Refused,
@@ -83,27 +86,11 @@ class SpeechGateNode(
     def __m_configure_rate(self) -> bool:
         """(Re)build rate-dependent state: delay capacity, worker resampler, fades."""
         try:
-            longest_ms = SpeechGateConstants.MAX_LOOKAHEAD_MS
-            max_delay = DspUnitConverter.s_MsToSamples(longest_ms, self.m_sample_rate)
-            delay_ok = self.__m_output.m_configure_delay(max_delay)
-            rate_ok = self.__m_engine.m_configure_rate(self.m_sample_rate, self.__m_cfg)
-            return self.__m_reconfigure_dsp() and delay_ok and rate_ok
-        except Exception:
-            return False
-        finally:
-            pass
-
-    def __m_reconfigure_dsp(self) -> bool:
-        """Push decision parameters to the engine and ramp times to the fade."""
-        try:
-            config = self.__m_cfg
-            fade_ok = self.__m_output.m_configure_fade(
-                self.m_sample_rate,
-                config.m_get(SpeechGateParamKeys.ATTACK_MS),
-                config.m_get(SpeechGateParamKeys.RELEASE_MS),
-                config.m_get(SpeechGateParamKeys.FLOOR_DB),
-            )
-            return self.__m_engine.m_configure(config) and fade_ok
+            engine, output, rate = self.__m_engine, self.__m_output, self.m_sample_rate
+            max_delay = DspUnitConverter.s_MsToSamples(SpeechGateConstants.MAX_LOOKAHEAD_MS, rate)
+            delay_ok = output.m_configure_delay(max_delay)
+            rate_ok = engine.m_configure_rate(rate, self.__m_cfg)
+            return Sgate_Apply_Settings(engine, output, self.__m_cfg, rate) and delay_ok and rate_ok
         except Exception:
             return False
         finally:
@@ -170,7 +157,8 @@ class SpeechGateNode(
             old_geometry = (self.__m_cfg.m_lookahead_ms, self.__m_cfg.m_gate_mode)
             if not self.__m_cfg.m_commit(param_name, normalized, self.m_parameters):
                 return Sgate_Refused(SpeechGateConstants.MSG_STORE_FAILED)
-            applied = self.__m_reconfigure_dsp()
+            engine, output, rate = self.__m_engine, self.__m_output, self.m_sample_rate
+            applied = Sgate_Apply_Settings(engine, output, self.__m_cfg, rate)
             if (self.__m_cfg.m_lookahead_ms, self.__m_cfg.m_gate_mode) != old_geometry:
                 applied = self.__m_request_geometry() and applied
             self.m_bump_param_version()
@@ -205,7 +193,9 @@ class SpeechGateNode(
             done = [super().m_clear_parameters()]
             done.append(self.__m_cfg.m_restore_defaults(self.m_parameters))
             done.append(self.__m_engine.m_get_host().m_rebuild_if_changed(previous, self.__m_cfg))
-            return all([*done, self.__m_reconfigure_dsp(), self.m_reset()])
+            engine, output, rate = self.__m_engine, self.__m_output, self.m_sample_rate
+            done.append(Sgate_Apply_Settings(engine, output, self.__m_cfg, rate))
+            return all([*done, self.m_reset()])
         except Exception:
             return False
         finally:
@@ -279,6 +269,7 @@ class SpeechGateNode(
             clone = super().m_create_audition_clone()
             if isinstance(clone, SpeechGateNode):
                 clone.m_configure_as_shadow(self.m_is_async_worker_running())
+                self.__m_engine.m_get_host().m_add_copy(clone.__m_engine.m_get_host())
             return clone
         except Exception as exc:
             raise RuntimeError(f"Failed cloning SpeechGateNode: {exc}") from exc
@@ -379,6 +370,17 @@ class SpeechGateNode(
             self.__m_output.m_clear_delay()
             self.__m_apply_geometry()
             return self.__m_output.m_jump_to(self.__m_cfg.m_gate_mode == GateOutputMode.OBSERVE)
+        except Exception:
+            return False
+        finally:
+            pass
+
+    def m_prepare_vad_change(
+        self, params: Mapping[str, object], from_defaults: bool = False
+    ) -> bool:
+        """Off the DSP thread: load the detector these settings ask for (IVoiceModelHost)."""
+        try:
+            return self.__m_engine.m_get_host().m_load_ahead(self.__m_cfg, params, from_defaults)
         except Exception:
             return False
         finally:

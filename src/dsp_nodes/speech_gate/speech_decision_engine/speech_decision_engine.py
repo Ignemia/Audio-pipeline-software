@@ -112,20 +112,14 @@ class SpeechDecisionEngine:
     def m_reset(self) -> bool:
         """Clear the worker (latched fault included) and restart the detector.
 
-        False when its thread is too busy to stop: the thread keeps its objects and goes on.
+        A running worker thread does its part itself, so the DSP thread never waits for it.
         """
         try:
             worker = self.__m_host.m_get_worker()
-            was_running = worker.m_is_running()
-            if was_running and worker.m_stop().m_is_err():
-                self.m_restart()
-                worker.m_start()  # takes the stop back
-                return False
-            worker.m_reset()
-            self.m_restart()
-            if was_running:
-                worker.m_start()
-            return True
+            is_cleared = (
+                worker.m_request_change() if worker.m_is_running() else worker.m_reset()
+            )
+            return self.m_restart() and is_cleared
         except Exception:
             return False
         finally:
@@ -190,10 +184,11 @@ class SpeechDecisionEngine:
                 return self.__m_run_inline(audio_buffer, sample_count)
             worker = self.__m_host.m_get_worker()
             if self.__m_drop_stale_hops:  # decisions about audio from before the restart
+                is_changing = worker.m_is_changing()  # asked before the queue is emptied
                 worker.m_drain_hops(self.__m_hop_buffer)
-                self.__m_drop_stale_hops = False
+                self.__m_drop_stale_hops = is_changing
             worker.m_push(audio_buffer, sample_count)
-            count = self.__m_step_queued_hops()
+            count = 0 if self.__m_drop_stale_hops else self.__m_step_queued_hops()
             if count <= 0:
                 self.__m_since_hop += sample_count
                 return 0

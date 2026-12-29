@@ -82,19 +82,38 @@ class TestSoloSwitchApi:
             pass
 
     def test_solo_again_after_the_detector_was_changed(self, rig: SoloSwitchRig) -> None:
-        """A clone from before gets the new detector on the request's thread as well."""
+        """The gate and a clone from before get theirs on the request's thread."""
         try:
             assert rig.m_click(GATE) and rig.m_click(NodeIds.OUTPUT)
             assert len(rig.m_hear(5)) == 5
-            changed = rig.m_executor.m_execute(
-                lambda: rig.m_gate.m_set_parameter(K.KEY_BACKEND, K.BACKEND_HEURISTIC)
-            )
+            rig.m_loads.clear()
+            wanted: dict[str, object] = {K.KEY_BACKEND: K.BACKEND_HEURISTIC}
+            assert rig.m_gate.m_prepare_vad_change(wanted)
+            loaded = len(rig.m_loads)
+            changed = rig.m_executor.m_execute(lambda: rig.m_gate.m_apply_parameter_batch(wanted))
             assert changed.m_is_ok()
-            rig.m_loads.clear()  # the node itself still changes on the audio thread
-            rig.m_thread_starts.m_thread_names.clear()
             assert rig.m_click(GATE)
             assert rig.m_hear(3)[-1] == SOLO_GATE
-            assert len(rig.m_loads) == 1
+            assert len(rig.m_loads) == loaded
+            assert rig.m_audio_thread_worked() == []
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_a_soloed_gate_follows_the_change_while_it_plays(self, rig: SoloSwitchRig) -> None:
+        """The audio thread syncs the clone it plays, with the detector loaded for it."""
+        try:
+            assert rig.m_click(GATE)
+            assert rig.m_hear(3)[-1] == SOLO_GATE
+            rig.m_loads.clear()
+            wanted: dict[str, object] = {K.KEY_BACKEND: K.BACKEND_HEURISTIC}
+            assert rig.m_gate.m_prepare_vad_change(wanted)
+            changed = rig.m_executor.m_execute(lambda: rig.m_gate.m_apply_parameter_batch(wanted))
+            assert changed.m_is_ok()
+            assert rig.m_hear(3)[-1] == SOLO_GATE
+            clone = rig.m_pipe.m_get_shadow_pool().m_get_current().m_get_nodes()[-1]
+            assert clone.m_get_parameter(K.KEY_BACKEND).m_get_data() == K.BACKEND_HEURISTIC
             assert rig.m_audio_thread_worked() == []
         except Exception:
             raise

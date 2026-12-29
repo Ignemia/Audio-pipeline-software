@@ -27,7 +27,8 @@ class VadInferenceWorker:
     Both modes queue the effective probability (speech, or max(speech, singing) when singing
     opens the gate) of every hop in a hop queue, so the DSP thread steps the decision once per
     hop (KD-018 C1). Any exception on the way to a decision latches a fault until m_reset, so
-    the node can apply its fail policy, and is logged once.
+    the node can apply its fail policy, and is logged once. A new runner or a fresh start goes
+    to the running thread as a request, so the DSP thread never waits for it.
     """
 
     def __init__(self, ring_capacity: int = SpeechGateConstants.SAMPLE_RING_CAPACITY) -> None:
@@ -53,6 +54,11 @@ class VadInferenceWorker:
             self.__m_hop_one: np.ndarray = np.zeros(1, dtype=np.float32)
             self.__m_dropped_hops: int = 0
             self.__m_runner: VadModelRunner | None = None
+            self.__m_host_rate: int = 0
+            self.__m_next_runner: VadModelRunner | None = None
+            self.__m_change_position: int = 0  # audio pushed before it is not for the new start
+            self.__m_changes_wanted: int = 0  # written by the DSP thread only
+            self.__m_changes_done: int = 0
             self.__m_fault: bool = False
             self.__m_unusable_hops: int = 0  # in a row
             self.__m_is_inline: bool = True  # detection runs on the audio thread
@@ -75,17 +81,11 @@ class VadInferenceWorker:
                 return ServiceResult.s_Err(
                     SpeechGateConstants.MSG_RUNNER_REQUIRED, StatusCode.ERROR, False
                 )
-            res = self.__m_resampler.m_configure(host_rate, runner.m_get_model_sample_rate())
-            if res.m_is_err():
-                return res
+            bound = self.__m_bind_runner(host_rate, runner)
+            if bound.m_is_err():
+                return bound
             self.__m_size_ring(host_rate)
-            hop = runner.m_get_hop_samples()
-            if not self.__m_framer.m_configure(hop):
-                invalid = f"{SpeechGateConstants.MSG_INVALID_HOP} {hop}"
-                return ServiceResult.s_Err(invalid, StatusCode.ERROR, False)
-            if self.__m_hop.shape[0] != hop:
-                self.__m_hop = np.zeros(hop, dtype=np.float32)
-            self.__m_runner = runner
+            self.__m_changes_done = self.__m_changes_wanted  # an older request is void
             self.m_reset()
             return ServiceResult.s_Ok(True, SpeechGateConstants.MSG_WORKER_CONFIGURED)
         except Exception as exc:
@@ -93,6 +93,74 @@ class VadInferenceWorker:
             return ServiceResult.s_Err(failed, StatusCode.ERROR)
         finally:
             pass
+
+    def __m_bind_runner(self, host_rate: int, runner: VadModelRunner) -> ServiceResult[bool]:
+        """Fit resampler and framer to the runner; only for the owner of these objects."""
+        try:
+            res = self.__m_resampler.m_configure(host_rate, runner.m_get_model_sample_rate())
+            if res.m_is_err():
+                return res
+            hop = runner.m_get_hop_samples()
+            if not self.__m_framer.m_configure(hop):
+                invalid = f"{SpeechGateConstants.MSG_INVALID_HOP} {hop}"
+                return ServiceResult.s_Err(invalid, StatusCode.ERROR, False)
+            if self.__m_hop.shape[0] != hop:
+                self.__m_hop = np.zeros(hop, dtype=np.float32)
+            self.__m_host_rate = host_rate
+            self.__m_runner = runner
+            self.__m_next_runner = runner
+            return ServiceResult.s_Ok(True, SpeechGateConstants.MSG_WORKER_CONFIGURED)
+        except Exception as exc:
+            raise RuntimeError(f"Binding the detector failed: {exc}") from exc
+        finally:
+            pass
+
+    def m_request_change(self, runner: VadModelRunner | None = None) -> bool:
+        """DSP thread: ask the running thread to start over, with runner if given; never waits.
+
+        False when the runner cannot be used. m_is_changing is True until the thread has done it.
+        """
+        try:
+            if runner is not None:
+                if min(runner.m_get_hop_samples(), runner.m_get_model_sample_rate()) < 1:
+                    return False
+                self.__m_next_runner = runner
+            self.__m_change_position = self.__m_ring.m_get_write_position()
+            self.__m_changes_wanted += 1  # last: the thread looks at this one first
+            return True
+        except Exception:
+            return False
+        finally:
+            pass
+
+    def m_is_changing(self) -> bool:
+        """Return True while queued decisions still come from before the last request."""
+        try:
+            return self.__m_changes_done != self.__m_changes_wanted
+        except Exception:
+            return False
+        finally:
+            pass
+
+    def __m_serve_change(self) -> bool:
+        """Owner of the detector: do what m_request_change asked for."""
+        wanted = self.__m_changes_wanted
+        try:
+            if wanted == self.__m_changes_done:
+                return False
+            runner = self.__m_next_runner
+            self.__m_ring.m_skip_to(self.__m_change_position)
+            if runner is not None and runner is not self.__m_runner:
+                bound = self.__m_bind_runner(self.__m_host_rate, runner)
+                if bound.m_is_err():
+                    raise RuntimeError(bound.m_get_message())
+            self.__m_clear_detection()
+            return True
+        except Exception as exc:
+            self.__m_latch_fault(exc)
+            return False
+        finally:
+            self.__m_changes_done = wanted
 
     def __m_size_ring(self, host_rate: int) -> bool:
         """Size ring and drain buffer for the largest blocks at host_rate (not while running).
@@ -143,6 +211,7 @@ class VadInferenceWorker:
         """
         try:
             self.__m_is_inline = True
+            self.__m_serve_change()
             self.__m_hop_queue.m_skip(self.__m_hop_queue.m_available_read())
             return self.__m_consume(audio_buffer[:sample_count])
         except Exception:
@@ -269,6 +338,7 @@ class VadInferenceWorker:
             self.__m_is_inline = False
             idle_s = SpeechGateConstants.WORKER_IDLE_SLEEP_MS / DspBaseConstants.MS_PER_SEC
             while self.__m_thread.m_begin_round():
+                self.__m_serve_change()
                 avail = min(self.__m_ring.m_available_read(), self.__m_drain.shape[0])
                 if avail <= 0:
                     time.sleep(idle_s)
@@ -324,6 +394,7 @@ class VadInferenceWorker:
             stopped = self.__m_thread.m_stop(SpeechGateConstants.WORKER_JOIN_TIMEOUT_S)
             if stopped.m_is_err():
                 return stopped
+            self.__m_serve_change()  # one the thread did not come to
             return ServiceResult.s_Ok(True, SpeechGateConstants.MSG_WORKER_STOPPED)
         except Exception as exc:
             failed = f"{SpeechGateConstants.MSG_WORKER_STOP_FAILED}: {exc}"
@@ -341,10 +412,19 @@ class VadInferenceWorker:
             pass
 
     def m_reset(self) -> bool:
-        """Clear queued audio and hops, resampler/framer/runner state and the fault."""
+        """Clear queued audio and hops and the detector state; call only while stopped."""
         try:
             self.__m_ring.m_reset()
             self.__m_hop_queue.m_skip(self.__m_hop_queue.m_available_read())
+            return self.__m_clear_detection()
+        except Exception:
+            return False
+        finally:
+            pass
+
+    def __m_clear_detection(self) -> bool:
+        """Forget the audio heard so far and the fault; the queues are left alone."""
+        try:
             self.__m_dropped_hops = 0
             self.__m_resampler.m_reset()
             self.__m_framer.m_reset()
@@ -362,6 +442,8 @@ class VadInferenceWorker:
     def m_has_fault(self) -> bool:
         """Return True after an error (until m_reset) and while the answers are unusable."""
         try:
+            if self.m_is_changing():
+                return False
             repeats = self.__m_unusable_hops >= SpeechGateConstants.MAX_UNUSABLE_HOPS
             return self.__m_fault or repeats
         except Exception:

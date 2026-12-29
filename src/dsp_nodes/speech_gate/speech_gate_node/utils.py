@@ -4,10 +4,32 @@ from collections.abc import Mapping
 
 from src.dsp_core import ServiceResult, StatusCode
 from src.dsp_nodes.speech_gate.enums import FailPolicy, GateOutputMode
+from src.dsp_nodes.speech_gate.gate_output_stage import GateOutputStage
 from src.dsp_nodes.speech_gate.speech_decision_engine import SpeechDecisionEngine
 from src.dsp_nodes.speech_gate.speech_gate_constants import SpeechGateConstants
 from src.dsp_nodes.speech_gate.speech_gate_param_keys import SpeechGateParamKeys
 from src.dsp_nodes.speech_gate.speech_gate_parameter_config import SpeechGateParameterConfig
+
+
+def Sgate_Apply_Settings(
+    engine: SpeechDecisionEngine,
+    output: GateOutputStage,
+    cfg: SpeechGateParameterConfig,
+    sample_rate: int,
+) -> bool:
+    """Push decision parameters to the engine and ramp times to the fade."""
+    try:
+        fade_ok = output.m_configure_fade(
+            sample_rate,
+            cfg.m_get(SpeechGateParamKeys.ATTACK_MS),
+            cfg.m_get(SpeechGateParamKeys.RELEASE_MS),
+            cfg.m_get(SpeechGateParamKeys.FLOOR_DB),
+        )
+        return engine.m_configure(cfg) and fade_ok
+    except Exception:
+        return False
+    finally:
+        pass
 
 
 def Sgate_Switch_Detector(
