@@ -5,6 +5,7 @@ import urllib.request
 from pathlib import Path
 
 from src.api import ApiResponseKeys, EngineControlController, MimeTypeCatalog
+from src.api.controller_constants import ControllerConstants
 from src.app import (
     AppLaunchOptions,
     ApplicationLauncher,
@@ -159,6 +160,13 @@ class TestSettingsPersistenceApi:
             assert h2.m_request_json("PUT", "/api/global", '{"buffer": NaN}')[0] == 400
             assert h2.m_request_json("PUT", "/api/layout", {})[0] == 400
             assert h2.m_request_json("PUT", "/api/layout", {"ui": {"width": "bad"}})[0] == 400
+            wrong_layouts: tuple[tuple[dict[str, object], str], ...] = (
+                ({"node_positions": []}, ControllerConstants.MSG_INVALID_POSITIONS),
+                ({"active_nodes": "gate"}, ControllerConstants.MSG_INVALID_ACTIVE_NODES),
+            )
+            for wrong, message in wrong_layouts:
+                code, refused = h2.m_request_json("PUT", "/api/layout", wrong)
+                assert (code, refused["message"]) == (400, message)
             assert h2.m_request_json("PUT", "/api/settings", {"schema_version": 99})[0] == 400
             assert (
                 h2.m_request_json(
