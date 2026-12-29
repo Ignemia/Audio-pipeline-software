@@ -200,7 +200,7 @@ Options: `--port N`, `--setup` (always run setup first), and any `main.py` flag 
 | Windows | `%LOCALAPPDATA%\SimplyVoice` |
 | Linux and macOS | `~/.SimplyVoice` |
 
-It holds `settings.json` (with your equalizer presets), its backup and the copies kept before upgrades; `--test-env` uses the `test_env` folder inside it. `--config-dir <dir>` and `SIMPLY_VOICE_CONFIG_DIR` choose another folder. On the first start with an empty folder, the settings of an earlier version are copied from the old place (Linux: `$XDG_CONFIG_HOME` or `~/.config`, macOS: `~/Library/Application Support`, folder `SimplyVoice` or `ResonantAudio`; Windows: `%LOCALAPPDATA%\ResonantAudio`). The old folder is left as it is.
+It holds `settings.json` (with your equalizer presets), its backup, the copies kept before upgrades and copies of a file that was damaged or that another running copy of the app had changed (the app tells you the name); `--test-env` uses the `test_env` folder inside it. `--config-dir <dir>` and `SIMPLY_VOICE_CONFIG_DIR` choose another folder. On the first start with an empty folder, the settings of an earlier version are copied from the old place (Linux: `$XDG_CONFIG_HOME` or `~/.config`, macOS: `~/Library/Application Support`, folder `SimplyVoice` or `ResonantAudio`; Windows: `%LOCALAPPDATA%\ResonantAudio`). The old folder is left as it is.
 
 To start the server by hand instead:
 ```powershell
