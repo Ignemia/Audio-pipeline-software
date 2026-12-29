@@ -12,7 +12,8 @@ from unittest.mock import Mock
 import numpy as np
 import pytest
 
-from src.common import FileDigest, RepositoryRoot
+from src.common import FileDigest, FileDigestCache, RepositoryRoot
+from src.dsp_core import ServiceResult, StatusCode
 from src.dsp_inference import (
     HopChannelParent,
     InferenceConstants,
@@ -76,6 +77,10 @@ class TestInworldRuntimeLocator:
             assert report["installed"] is True and report["reason"] == ""
             weights.write_bytes(b"damaged weights")
             assert self.c_Report(runtime)["reason"] == InferenceConstants.MSG_INWORLD_BROKEN
+            locked = ServiceResult.s_Err("locked by another program", StatusCode.ERROR, "")
+            with monkeypatch.context() as patch:
+                patch.setattr(FileDigestCache, "s_OfFile", lambda _path: locked)
+                assert self.c_Report(runtime)["reason"] == "locked by another program"
             environment = InworldRuntimeLocator(str(runtime)).m_child_environment()
             assert environment["HF_HUB_OFFLINE"] == "1" and "PYTHONPATH" not in environment
             absent = InworldRuntimeLocator(str(tmp_path / "none"))

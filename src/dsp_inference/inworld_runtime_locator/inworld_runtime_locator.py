@@ -71,9 +71,20 @@ class InworldRuntimeLocator(IInworldRuntimeLocator):
             pass
 
     def m_check_weights(self) -> ServiceResult[bool]:
-        """Return Ok when the pinned weights are there and unchanged."""
+        """Return Ok when the pinned weights are there and unchanged.
+
+        A file that cannot be read now (held by a virus scanner) gives the error of the read:
+        nothing has to be installed again.
+        """
         try:
-            fingerprint = FileDigestCache.s_OfFile(str(self.m_weights_path()))
+            weights = self.m_weights_path()
+            if not weights.is_file():
+                return ServiceResult.s_Err(
+                    InferenceConstants.MSG_INWORLD_BROKEN, StatusCode.ERROR, False
+                )
+            fingerprint = FileDigestCache.s_OfFile(str(weights))
+            if fingerprint.m_is_err():
+                return fingerprint.m_as_error(False)
             if fingerprint.m_get_data() != InferenceConstants.INWORLD_WEIGHTS_SHA256:
                 return ServiceResult.s_Err(
                     InferenceConstants.MSG_INWORLD_BROKEN, StatusCode.ERROR, False
