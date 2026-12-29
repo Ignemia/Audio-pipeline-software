@@ -93,7 +93,7 @@ class SileroVadRunner(VadModelRunner):
             p = float(np.asarray(result[0]).reshape(-1)[0])
             np.copyto(self.__m_state, np.asarray(result[1]), casting="unsafe")
             x[0, :ctx] = x[0, -ctx:]
-            out[0] = min(1.0, max(0.0, p)) if math.isfinite(p) else math.nan
+            out[0] = self.s_LimitProbability(p)
             out[1] = math.nan
             return True
         except Exception as exc:

@@ -1,10 +1,12 @@
 """Abstract per-hop speech detector backend (Silero ONNX, heuristic, ResonantVAD-CNN)."""
 
+import math
 from abc import ABC, abstractmethod
 from typing import ClassVar
 
 import numpy as np
 
+from src.dsp_core import ServiceResult, StatusCode
 from src.dsp_math import DspUnitConverter
 from src.dsp_nodes.speech_gate.enums import VadBackendId
 from src.dsp_nodes.speech_gate.speech_gate_constants import SpeechGateConstants
@@ -17,6 +19,26 @@ class VadModelRunner(ABC):
     MODEL_SAMPLE_RATE: ClassVar[int] = SpeechGateConstants.MODEL_SAMPLE_RATE  # input rate
     HOP_SAMPLES: ClassVar[int]  # hop length in model-rate samples
     HAS_SINGING_HEAD: ClassVar[bool] = False  # out[1] carries a real singing probability
+
+    @staticmethod
+    def s_LimitProbability(value: float) -> float:
+        """Return a model output limited to 0..1; NaN stays NaN so it never counts."""
+        try:
+            return min(1.0, max(0.0, value)) if math.isfinite(value) else math.nan
+        except Exception:
+            return math.nan
+        finally:
+            pass
+
+    def m_load(self, model_path: str) -> ServiceResult[bool]:
+        """Load what the detector needs; one without a model file has nothing to load."""
+        try:
+            del model_path  # there is no model file to open
+            return ServiceResult.s_Ok(True, SpeechGateConstants.MSG_RUNNER_OK)
+        except Exception as exc:
+            return ServiceResult.s_Err(str(exc), StatusCode.ERROR, False)
+        finally:
+            pass
 
     def m_get_backend_id(self) -> VadBackendId:
         """Return the backend identity."""
