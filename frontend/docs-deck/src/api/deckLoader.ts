@@ -1,14 +1,17 @@
-import { sharedHttpClient } from '@shared/api/HttpClient';
 import type {
   ClassCfgBundle,
+  ClassEdgeKind,
   DecodedClass,
   DecodedEdge,
   DeckMetadata,
   MilestoneDetail,
   ModuleEntry,
+  ModulesBundle,
   PhaseSummary,
   RawUmlBundle,
 } from '../types/deck';
+import { classCfgPath, DECK_DATA_PATHS } from './deckDataPaths';
+import { getDeckJson, isRecord } from './deckJson';
 
 export interface StandardizedDeckEnvelope {
   metadata: DeckMetadata;
@@ -17,58 +20,55 @@ export interface StandardizedDeckEnvelope {
   classes: DecodedClass[];
   edges: DecodedEdge[];
   modules: ModuleEntry[];
+  moduleColumns: string[];
+  layerOrder: string[];
 }
 
-const cfgCache = new Map<number, ClassCfgBundle>();
+const cfgCache = new Map<string, ClassCfgBundle>();
 
+/**
+ * Field order of a packed class, written by position by uml_bundle_packer.py:
+ * id, name, module, file, line, docstring, bases, methods. Everything but the line
+ * is a position in the string table; a method is [name, signature, doc].
+ */
 function decodeUmlBundle(raw: RawUmlBundle): { classes: DecodedClass[]; edges: DecodedEdge[] } {
-  const s = raw.strings;
-  const classes: DecodedClass[] = raw.classes.map(([id, nameIdx, modIdx, fileIdx, line, docIdx, basesIdx, methods]) => ({
-    id,
-    name: s[nameIdx] ?? '',
-    module: s[modIdx] ?? '',
-    file: s[fileIdx] ?? '',
+  const strings = raw.strings;
+  const classes: DecodedClass[] = raw.classes.map(([idIdx, nameIdx, modIdx, fileIdx, line, docIdx, basesIdx, methods]) => ({
+    id: strings[idIdx] ?? '',
+    name: strings[nameIdx] ?? '',
+    module: strings[modIdx] ?? '',
+    file: strings[fileIdx] ?? '',
     line,
-    doc: s[docIdx] ?? '',
-    bases: basesIdx.map((bi) => s[bi] ?? ''),
-    methods: methods.map(([fnIdx, sigIdx, kindIdx]) => ({
-      name: s[fnIdx] ?? '',
-      signature: s[sigIdx] ?? '()',
-      kind: s[kindIdx] ?? 'member',
+    doc: strings[docIdx] ?? '',
+    bases: basesIdx.map((bi) => strings[bi] ?? ''),
+    methods: methods.map(([fnIdx, sigIdx, methodDocIdx]) => ({
+      name: strings[fnIdx] ?? '',
+      signature: strings[sigIdx] ?? '()',
+      doc: strings[methodDocIdx] ?? '',
     })),
   }));
-  const edges: DecodedEdge[] = raw.edges.map(([srcId, dstId, kindIdx]) => ({
-    srcId,
-    dstId,
-    kind: s[kindIdx] ?? 'uses',
+  const edges: DecodedEdge[] = raw.edges.map(([srcIdx, dstIdx, kindIdx]) => ({
+    srcId: strings[srcIdx] ?? '',
+    dstId: strings[dstIdx] ?? '',
+    kind: (strings[kindIdx] ?? 'uses') as ClassEdgeKind,
   }));
   return { classes, edges };
 }
 
-/** Fetches a deck JSON file and rejects non-JSON bodies (e.g. an index.html SPA fallback). */
-async function getDeckJson<T>(path: string, isValid: (body: unknown) => boolean): Promise<T> {
-  const body: unknown = await sharedHttpClient.get<unknown>(path);
-  if (!isValid(body)) {
-    const kind = typeof body === 'string' ? 'text/HTML instead of JSON' : 'JSON with an unexpected shape';
-    throw new Error(`${path} returned ${kind}; the server must expose docs/deck_data at ./deck_data/`);
-  }
-  return body as T;
-}
-
-function isRecord(body: unknown): body is Record<string, unknown> {
-  return typeof body === 'object' && body !== null && !Array.isArray(body);
-}
-
+/** Loads the files every page needs and unpacks the class graph. */
 export async function loadDeckEnvelope(): Promise<StandardizedDeckEnvelope> {
   const [metadata, phases, milestones, rawUml, modDoc] = await Promise.all([
-    getDeckJson<DeckMetadata>('./deck_data/metadata.json', isRecord),
-    getDeckJson<PhaseSummary[]>('./deck_data/phases.json', Array.isArray),
-    getDeckJson<MilestoneDetail[]>('./deck_data/milestones.json', Array.isArray),
+    getDeckJson<DeckMetadata>(DECK_DATA_PATHS.metadata, isRecord),
+    getDeckJson<PhaseSummary[]>(DECK_DATA_PATHS.phases, Array.isArray),
+    getDeckJson<MilestoneDetail[]>(DECK_DATA_PATHS.milestones, Array.isArray),
     getDeckJson<RawUmlBundle>(
-      './deck_data/uml.bundle.json',
+      DECK_DATA_PATHS.umlBundle,
       (b) => isRecord(b) && Array.isArray(b.strings) && Array.isArray(b.classes) && Array.isArray(b.edges),
     ),
-    getDeckJson<{ modules: ModuleEntry[] }>('./deck_data/modules.bundle.json', (b) => isRecord(b) && Array.isArray(b.modules)),
+    getDeckJson<ModulesBundle>(
+      DECK_DATA_PATHS.modulesBundle,
+      (b) => isRecord(b) && Array.isArray(b.modules) && Array.isArray(b.columns) && Array.isArray(b.layer_order),
+    ),
   ]);
   const decoded = decodeUmlBundle(rawUml);
   return {
@@ -78,13 +78,19 @@ export async function loadDeckEnvelope(): Promise<StandardizedDeckEnvelope> {
     classes: decoded.classes,
     edges: decoded.edges,
     modules: modDoc.modules,
+    moduleColumns: modDoc.columns,
+    layerOrder: modDoc.layer_order,
   };
 }
 
-export async function loadClassCfgLazy(classId: number): Promise<ClassCfgBundle> {
+/** The flowcharts of one class, fetched when first asked for and then kept. */
+export async function loadClassCfgLazy(classId: string): Promise<ClassCfgBundle> {
   const hit = cfgCache.get(classId);
   if (hit) return hit;
-  const loaded = await sharedHttpClient.get<ClassCfgBundle>(`./deck_data/cfg/${classId}.json`);
+  const loaded = await getDeckJson<ClassCfgBundle>(
+    classCfgPath(classId),
+    (b) => isRecord(b) && isRecord(b.methods)
+  );
   cfgCache.set(classId, loaded);
   return loaded;
 }

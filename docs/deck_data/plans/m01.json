@@ -360,7 +360,8 @@
         "tests/test_toolchain.py"
       ],
       "tests": [
-        "T-M01-01"
+        "T-M01-01",
+        "T-M01-06"
       ],
       "gate": "pytest tests/test_toolchain.py -q"
     },
@@ -409,7 +410,7 @@
     {
       "id": "T-M01-01",
       "file": "tests/test_toolchain.py",
-      "name": "test_toolchain",
+      "name": "test_pyproject_contains_required_tool_tables",
       "verifies": "Toolchain sanity",
       "threshold": "",
       "status": "written"
@@ -417,7 +418,7 @@
     {
       "id": "T-M01-02",
       "file": "tests/test_dsp_core/test_service_result.py",
-      "name": "test_service_result",
+      "name": "test_ok_result",
       "verifies": "ServiceResult ok/err semantics",
       "threshold": "",
       "status": "written"
@@ -425,7 +426,7 @@
     {
       "id": "T-M01-03",
       "file": "tests/test_dsp_core/test_base.py",
-      "name": "test_base",
+      "name": "test_concrete_node_lifecycle_and_getters",
       "verifies": "AudioNode base contract",
       "threshold": "",
       "status": "written"
@@ -433,7 +434,7 @@
     {
       "id": "T-M01-04",
       "file": "tests/test_dsp_core/test_node_telemetry.py",
-      "name": "test_node_telemetry",
+      "name": "test_timing_conversions",
       "verifies": "NodeTelemetry",
       "threshold": "",
       "status": "written"
@@ -441,7 +442,7 @@
     {
       "id": "T-M01-05",
       "file": "tests/test_dsp_core/test_registry.py",
-      "name": "test_registry",
+      "name": "test_register_create_and_metadata_round_trip",
       "verifies": "NodeRegistry",
       "threshold": "",
       "status": "written"
@@ -449,7 +450,7 @@
     {
       "id": "T-M01-06",
       "file": "tests/test_packages.py",
-      "name": "test_packages",
+      "name": "test_app_identity",
       "verifies": "Package import smoke",
       "threshold": "",
       "status": "written"

@@ -161,3 +161,23 @@
   font-size 10px
   font-style italic
   pointer-events none
+
+// The whole application on page 5: the same boxes, seen from further away
+
+.ra-appgraph
+  .ra-modcanvas__col-label
+    font-size 40px
+    letter-spacing 0
+  .ra-modcanvas-node.is-expanded .ra-modcanvas-node__name
+    font-size 18px
+  // the lines run behind the classes and have to be seen between them
+  .ra-modcanvas-node.is-expanded .ra-modcanvas-node__frame
+    fill rgba(22, 26, 35, 0.35)
+  .ra-modcanvas__link.is-inherits
+    stroke var(--ra-cyan)
+    stroke-opacity 0.5
+
+.ra-appgraph__hot
+  pointer-events none
+  .ra-modcanvas__link
+    vector-effect non-scaling-stroke

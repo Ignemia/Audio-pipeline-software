@@ -1,80 +1,97 @@
-"""Parses POC_DEVELOPMENT_PLAN.md into structured phases, milestones, and metadata."""
+"""Parses POC_DEVELOPMENT_PLAN.md into the records of its phases, milestones and tasks."""
 
 import re
 from pathlib import Path
 
+from tools.docs_extractor.deliverable import Deliverable
+from tools.docs_extractor.enums import MilestoneStatus
 from tools.docs_extractor.extractor_constants import ExtractorConstants
+from tools.docs_extractor.milestone import Milestone
+from tools.docs_extractor.phase import Phase
+from tools.docs_extractor.plan_data import PlanData
+from tools.docs_extractor.plan_markdown_parser.utils import Plan_Plain_Text
+from tools.docs_extractor.plan_task import PlanTask
 
 
 class PlanMarkdownParser:
     """Extracts the phases and milestones with their tasks from POC_DEVELOPMENT_PLAN.md."""
 
-    __RE_PHASE: re.Pattern[str] = re.compile(r"^#\s+PHASE\s+(\d+):\s+(.+)$")
-    __RE_MILESTONE: re.Pattern[str] = re.compile(r"^##\s+MILESTONE\s+(\d+|M-[A-Z]+):\s+(.+)$")
-    __RE_TASK: re.Pattern[str] = re.compile(r"^###\s+(?:Task\s+)?([A-Za-z0-9_.\-]+):\s+(.+)$")
-    __RE_ITEM: re.Pattern[str] = re.compile(r"^\s*[-*]\s+\[(x| )\]\s+(.+)$")
+    __RE_PHASE: re.Pattern[str] = re.compile(r"^#\s+PHASE\s+(?P<number>\d+):\s+(?P<title>.+)$")
+    __RE_GOAL: re.Pattern[str] = re.compile(r"^Goal:\s+(?P<goal>.+)$")
+    __RE_MILESTONE: re.Pattern[str] = re.compile(
+        r"^##\s+MILESTONE\s+(?P<mark>\d+|M-[A-Z]+):\s+(?P<title>.+)$"
+    )
+    __RE_TASK: re.Pattern[str] = re.compile(
+        r"^###\s+(?:Task\s+)?(?P<task_id>[A-Za-z0-9_.\-]+):\s+(?P<title>.+)$"
+    )
+    __RE_ITEM: re.Pattern[str] = re.compile(r"^\s*[-*]\s+\[(?P<mark>x| )\]\s+(?P<text>.+)$")
     __RE_TABLE_ROW: re.Pattern[str] = re.compile(
-        r"^\|\s*\*\*(Phase\s+\d+)[^|]*\|\s*\*\*(\d+|M-[A-Z]+)\*\*\s*\|\s*([^|]+)\|\s*([^|]+)\|\s*([^|]+)\|"
+        r"^\|\s*\*\*Phase\s+\d+[^|]*\|\s*\*\*(?P<mark>\d+|M-[A-Z]+)\*\*\s*\|"
+        r"\s*(?P<title>[^|]+)\|\s*(?P<focus>[^|]+)\|\s*(?P<status>[^|]+)\|"
     )
 
-    def __init__(self, repo_root: Path | None = None) -> None:
+    def __init__(self, repo_root: Path) -> None:
         """Bind repository root directory."""
         try:
-            self.__m_repo_root: Path = (
-                repo_root.resolve()
-                if repo_root is not None
-                else Path(__file__).resolve().parents[3]
-            )
+            self.__m_repo_root: Path = repo_root.resolve()
         except Exception:
             raise
         finally:
             pass
 
-    def m_parse_plan(self) -> dict[str, object]:
-        """Parse POC_DEVELOPMENT_PLAN.md and return phases, milestones, and metadata dicts."""
+    def m_parse_plan(self) -> PlanData:
+        """Parse POC_DEVELOPMENT_PLAN.md and return its phases with milestones and tasks."""
         try:
             plan_path = self.__m_repo_root / ExtractorConstants.PLAN_MD_FILE
             if not plan_path.is_file():
-                return {"phases": [], "milestones": [], "metadata": {}}
+                raise FileNotFoundError(f"{plan_path} is missing")
             lines = plan_path.read_text(encoding="utf-8").splitlines()
-            status_map = self.__m_parse_summary_table(lines)
-            phases, milestones = self.__m_parse_sections(lines, status_map)
-            self.__m_attach_phase_rollups(phases, milestones)
-            metadata: dict[str, object] = {
-                "project": "Simply Voice",
-                "phase_count": len(phases),
-                "milestone_count": len(milestones),
-            }
-            return {
-                "phases": phases,
-                "milestones": milestones,
-                "metadata": metadata,
-            }
+            table = self.__m_parse_summary_table(lines)
+            before, sections = self.__m_split(lines, self.__RE_PHASE)
+            if any(self.__RE_MILESTONE.match(line.strip()) for line in before):
+                raise ValueError("a milestone stands before the first phase")
+            return PlanData(
+                tuple(self.__m_parse_phase(heading, body, table) for heading, body in sections)
+            )
         except Exception as exc:
             raise RuntimeError(f"Failed parsing plan markdown: {exc}") from exc
         finally:
             pass
 
-    def __m_parse_summary_table(self, lines: list[str]) -> dict[str, dict[str, str]]:
-        """Extract milestone overview statuses from the Markdown roadmap table."""
-        status_by_label: dict[str, dict[str, str]] = {}
+    def __m_split(
+        self, lines: list[str], heading: re.Pattern[str]
+    ) -> tuple[list[str], list[tuple[re.Match[str], list[str]]]]:
+        """Return the lines before the first such heading, then each heading with its lines."""
+        before: list[str] = []
+        sections: list[tuple[re.Match[str], list[str]]] = []
         try:
             for line in lines:
-                m = self.__RE_TABLE_ROW.match(line.strip())
-                if not m:
-                    continue
-                label = self.c_ToLabel(m.group(2))
-                raw_status = m.group(5).strip()
-                norm = self.__m_normalize_status(raw_status)
-                status_by_label[label] = {
-                    "title": m.group(3).strip(),
-                    "focus": m.group(4).strip(),
-                    "status_label": raw_status,
-                    "status": norm,
-                }
-            return status_by_label
+                if match := heading.match(line.strip()):
+                    sections.append((match, []))
+                elif sections:
+                    sections[-1][1].append(line)
+                else:
+                    before.append(line)
+            return before, sections
         except Exception:
-            return status_by_label
+            raise
+        finally:
+            pass
+
+    def __m_parse_summary_table(self, lines: list[str]) -> dict[str, tuple[str, MilestoneStatus]]:
+        """Return focus and status of each milestone label from the overview table."""
+        try:
+            rows = [self.__RE_TABLE_ROW.match(line.strip()) for line in lines]
+            return {
+                self.c_ToLabel(row.group("mark")): (
+                    Plan_Plain_Text(row.group("focus")),
+                    self.__m_normalize_status(row.group("status").strip()),
+                )
+                for row in rows
+                if row
+            }
+        except Exception:
+            raise
         finally:
             pass
 
@@ -88,17 +105,17 @@ class PlanMarkdownParser:
         finally:
             pass
 
-    def __m_normalize_status(self, raw_status: str) -> str:
+    def __m_normalize_status(self, raw_status: str) -> MilestoneStatus:
         """Map a status label to done / in_progress / pending; emoji decide before keywords."""
-        result: str = ExtractorConstants.STATUS_PENDING
+        result = MilestoneStatus.PENDING
         try:
             consts = ExtractorConstants
-            ordered: tuple[tuple[tuple[str, ...], str], ...] = (
-                (consts.STATUS_PENDING_EMOJI, consts.STATUS_PENDING),
-                (consts.STATUS_PROGRESS_EMOJI, consts.STATUS_IN_PROGRESS),
-                (consts.STATUS_DONE_EMOJI, consts.STATUS_DONE),
-                (consts.STATUS_PROGRESS_KEYWORDS, consts.STATUS_IN_PROGRESS),
-                (consts.STATUS_DONE_KEYWORDS, consts.STATUS_DONE),
+            ordered: tuple[tuple[tuple[str, ...], MilestoneStatus], ...] = (
+                (consts.STATUS_PENDING_EMOJI, MilestoneStatus.PENDING),
+                (consts.STATUS_PROGRESS_EMOJI, MilestoneStatus.IN_PROGRESS),
+                (consts.STATUS_DONE_EMOJI, MilestoneStatus.DONE),
+                (consts.STATUS_PROGRESS_KEYWORDS, MilestoneStatus.IN_PROGRESS),
+                (consts.STATUS_DONE_KEYWORDS, MilestoneStatus.DONE),
             )
             for marks, status in ordered:
                 if any(mark in raw_status for mark in marks):
@@ -106,120 +123,72 @@ class PlanMarkdownParser:
                     return result
             return result
         except Exception:
-            return ExtractorConstants.STATUS_PENDING
+            raise
         finally:
             pass
 
-    def __m_parse_sections(
+    def __m_parse_phase(
         self,
-        lines: list[str],
-        status_map: dict[str, dict[str, str]],
-    ) -> tuple[list[dict[str, object]], list[dict[str, object]]]:
-        """Walk Markdown headings to extract phases, milestones, and deliverables."""
-        phases: list[dict[str, object]] = []
-        milestones: list[dict[str, object]] = []
-        cur_phase_num = 1
-        cur_milestone: dict[str, object] | None = None
-        cur_task: dict[str, object] | None = None
+        heading: re.Match[str],
+        body: list[str],
+        table: dict[str, tuple[str, MilestoneStatus]],
+    ) -> Phase:
+        """Return a phase; its goal is the 'Goal:' line above its first milestone."""
         try:
-            for raw in lines:
-                pm = self.__RE_PHASE.match(raw.strip())
-                if pm:
-                    cur_phase_num = int(pm.group(1))
-                    phases.append(
-                        {
-                            "id": f"phase-{cur_phase_num}",
-                            "number": cur_phase_num,
-                            "title": pm.group(2).strip(),
-                            "goal": pm.group(2).strip(),
-                            "milestone_ids": [],
-                            "done_count": 0,
-                            "total_count": 0,
-                        }
-                    )
-                    cur_milestone = None
-                    cur_task = None
-                    continue
-
-                mm = self.__RE_MILESTONE.match(raw.strip())
-                if mm:
-                    label = self.c_ToLabel(mm.group(1))
-                    meta = status_map.get(label, {})
-                    cur_milestone = {
-                        "id": label.lower(),
-                        "label": label,
-                        "phase_id": f"phase-{cur_phase_num}",
-                        "title": mm.group(2).strip(),
-                        "focus": meta.get("focus", ""),
-                        "status": meta.get("status", "pending"),
-                        "status_label": meta.get("status_label", "Pending"),
-                        "tasks": [],
-                        "done_tasks": 0,
-                        "total_tasks": 0,
-                    }
-                    milestones.append(cur_milestone)
-                    cur_task = None
-                    continue
-
-                tm = self.__RE_TASK.match(raw.strip())
-                if tm and cur_milestone is not None:
-                    cur_task = {
-                        "id": tm.group(1).strip(),
-                        "title": tm.group(2).strip(),
-                        "done": 0,
-                        "total": 0,
-                        "deliverables": [],
-                    }
-                    tasks_list = cur_milestone["tasks"]
-                    if isinstance(tasks_list, list):
-                        tasks_list.append(cur_task)
-                    continue
-
-                im = self.__RE_ITEM.match(raw)
-                if im and cur_task is not None:
-                    checked = im.group(1).lower() == "x"
-                    deliv = cur_task["deliverables"]
-                    if isinstance(deliv, list):
-                        deliv.append({"done": checked, "text": im.group(2).strip()})
-                    cur_task["total"] = int(str(cur_task["total"])) + 1
-                    if checked:
-                        cur_task["done"] = int(str(cur_task["done"])) + 1
-            return phases, milestones
+            before, sections = self.__m_split(body, self.__RE_MILESTONE)
+            goals = [goal for line in before if (goal := self.__RE_GOAL.match(line.strip()))]
+            return Phase(
+                m_number=int(heading.group("number")),
+                m_title=Plan_Plain_Text(heading.group("title")),
+                m_goal=Plan_Plain_Text(goals[-1].group("goal")) if goals else "",
+                m_milestones=tuple(
+                    self.__m_parse_milestone(milestone, lines, table)
+                    for milestone, lines in sections
+                ),
+            )
         except Exception:
             raise
         finally:
             pass
 
-    def __m_attach_phase_rollups(
+    def __m_parse_milestone(
         self,
-        phases: list[dict[str, object]],
-        milestones: list[dict[str, object]],
-    ) -> bool:
-        """Compute per-milestone task counts and roll up status counts into phases."""
+        heading: re.Match[str],
+        body: list[str],
+        table: dict[str, tuple[str, MilestoneStatus]],
+    ) -> Milestone:
+        """Return a milestone with its tasks, and with focus and status of the table."""
         try:
-            phase_by_id = {str(p["id"]): p for p in phases}
-            for ms in milestones:
-                tasks_raw = ms.get("tasks")
-                tasks = tasks_raw if isinstance(tasks_raw, list) else []
-                done = sum(
-                    1
-                    for t in tasks
-                    if isinstance(t, dict)
-                    and int(str(t.get("total", 0))) > 0
-                    and int(str(t.get("done", 0))) == int(str(t.get("total", 0)))
-                )
-                ms["done_tasks"] = done
-                ms["total_tasks"] = len(tasks)
-                p = phase_by_id.get(str(ms["phase_id"]))
-                if p is not None:
-                    mids = p["milestone_ids"]
-                    if isinstance(mids, list):
-                        mids.append(ms["id"])
-                    p["total_count"] = int(str(p["total_count"])) + 1
-                    if ms.get("status") == ExtractorConstants.STATUS_DONE:
-                        p["done_count"] = int(str(p["done_count"])) + 1
-            return True
+            label = self.c_ToLabel(heading.group("mark"))
+            if label not in table:
+                raise ValueError(f"milestone {label} has no row in the overview table")
+            focus, status = table[label]
+            _before, sections = self.__m_split(body, self.__RE_TASK)
+            return Milestone(
+                m_label=label,
+                m_title=Plan_Plain_Text(heading.group("title")),
+                m_focus=focus,
+                m_status=status,
+                m_tasks=tuple(self.__m_parse_task(task, lines) for task, lines in sections),
+            )
         except Exception:
-            return False
+            raise
+        finally:
+            pass
+
+    def __m_parse_task(self, heading: re.Match[str], body: list[str]) -> PlanTask:
+        """Return a task with every checkbox line below its heading."""
+        try:
+            items = [item for line in body if (item := self.__RE_ITEM.match(line))]
+            return PlanTask(
+                m_id=heading.group("task_id").strip(),
+                m_title=Plan_Plain_Text(heading.group("title")),
+                m_deliverables=tuple(
+                    Deliverable(item.group("mark") == "x", Plan_Plain_Text(item.group("text")))
+                    for item in items
+                ),
+            )
+        except Exception:
+            raise
         finally:
             pass

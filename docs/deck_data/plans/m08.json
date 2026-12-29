@@ -593,7 +593,7 @@
       "tests": [
         "T-M08-01"
       ],
-      "gate": "pytest tests/test_dsp/test_graph.py -q"
+      "gate": "pytest tests/test_dsp_graph/test_graph.py -q"
     },
     {
       "id": "S2",
@@ -608,7 +608,7 @@
         "T-M08-02",
         "T-M08-03"
       ],
-      "gate": "pytest tests/test_dsp/test_audition_shadow_pool.py tests/test_dsp/test_crossfade_mixer.py -q"
+      "gate": "pytest tests/test_dsp_graph/test_audition_shadow_pool.py tests/test_dsp_math/test_crossfade_mixer.py -q"
     },
     {
       "id": "S3",
@@ -641,24 +641,24 @@
   "tests": [
     {
       "id": "T-M08-01",
-      "file": "tests/test_dsp/test_graph.py",
-      "name": "test_graph",
+      "file": "tests/test_dsp_graph/test_graph.py",
+      "name": "test_cycle_and_self_loop_rejected_with_transactional_rollback",
       "verifies": "Graph ordering and cycle guard",
       "threshold": "",
       "status": "written"
     },
     {
       "id": "T-M08-02",
-      "file": "tests/test_dsp/test_audition_shadow_pool.py",
-      "name": "test_audition_shadow_pool",
+      "file": "tests/test_dsp_graph/test_audition_shadow_pool.py",
+      "name": "test_stateful_master_is_isolated_during_solo_audition",
       "verifies": "Shadow pool",
       "threshold": "",
       "status": "written"
     },
     {
       "id": "T-M08-03",
-      "file": "tests/test_dsp/test_crossfade_mixer.py",
-      "name": "test_crossfade_mixer",
+      "file": "tests/test_dsp_math/test_crossfade_mixer.py",
+      "name": "test_raised_cosine_multi_block_continuity_zero_click",
       "verifies": "Crossfade mixer",
       "threshold": "",
       "status": "written"
@@ -666,7 +666,7 @@
     {
       "id": "T-M08-04",
       "file": "tests/test_audio/test_recorder.py",
-      "name": "test_recorder",
+      "name": "test_sample_aligned_dual_wav_capture_and_metrics",
       "verifies": "Dual-track recorder",
       "threshold": "",
       "status": "written"
@@ -674,7 +674,7 @@
     {
       "id": "T-M08-05",
       "file": "tests/test_api/test_live_graph_commands_api.py",
-      "name": "test_live_graph_commands_api",
+      "name": "test_graph_audition_calibration_and_hydration_run_on_the_worker",
       "verifies": "Live graph commands",
       "threshold": "",
       "status": "written"
@@ -682,7 +682,7 @@
     {
       "id": "T-M08-06",
       "file": "tests/test_api/test_phase3_audition_and_ui_api.py",
-      "name": "test_phase3_audition_and_ui_api",
+      "name": "test_live_input_gain_output_cap_and_multi_order_audition_via_http",
       "verifies": "Audition API",
       "threshold": "",
       "status": "written"

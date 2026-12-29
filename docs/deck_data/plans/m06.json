@@ -3,9 +3,9 @@
   "milestone_id": "m06",
   "task_id": "6-004",
   "version": "1.2",
-  "status": "implementing",
+  "status": "done",
   "title": "Monitor Output Device Selection (fixes KD-006)",
-  "summary": "Implemented (commit e96452e); close-out open: code review, unit tests, TC19. Route the live browser monitor to the device chosen in Settings. List real audiooutput devices (enumerateDevices), apply AudioContext.setSinkId on every context creation and on OK, persist the device label, fall back to the OS default with a notice when the device is missing or the browser lacks setSinkId. Webapp only; no server, schema or DSP change.",
+  "summary": "Done: implemented (commit a6ca8535), code reviewed (5 findings fixed) and verified live by the user on 2026-12-12 (TC19). Route the live browser monitor to the device chosen in Settings. List real audiooutput devices (enumerateDevices), apply AudioContext.setSinkId on every context creation and on OK, persist the device label, fall back to the OS default with a notice when the device is missing or the browser lacks setSinkId. Webapp only; no server, schema or DSP change.",
   "source_md": "docs/plans/m06_monitor_output_device_plan.md",
   "research": [
     {
@@ -58,12 +58,36 @@
         "static PSEUDO_IDS = ['default', 'communications']"
       ],
       "methods": [
-        "isRoutingSupported(): boolean",
-        "listOutputs(): Promise<MonitorOutputListing>",
-        "requestLabels(): Promise<boolean>",
-        "isDefaultLabel(label: string): boolean",
-        "resolveSinkId(label: string, devices: MonitorOutputDevice[]): string",
-        "onDeviceChange(handler: () => void): () => void"
+        {
+          "name": "isRoutingSupported",
+          "signature": "(): boolean",
+          "doc": "True when this browser can send sound to a chosen output."
+        },
+        {
+          "name": "listOutputs",
+          "signature": "(): Promise<MonitorOutputListing>",
+          "doc": "The outputs under their names, and whether the browser still hides the names."
+        },
+        {
+          "name": "requestLabels",
+          "signature": "(): Promise<boolean>",
+          "doc": "Ask for microphone access, which lets the browser show the device names."
+        },
+        {
+          "name": "isDefaultLabel",
+          "signature": "(label: string): boolean",
+          "doc": "True when the name stands for the system's default output."
+        },
+        {
+          "name": "resolveSinkId",
+          "signature": "(label: string, devices: MonitorOutputDevice[]): string",
+          "doc": "The id of the output with this name; empty for the default or a missing one."
+        },
+        {
+          "name": "onDeviceChange",
+          "signature": "(handler: () => void): () => void",
+          "doc": "Follow outputs that come and go; returns the function that stops it."
+        }
       ]
     },
     {
@@ -78,11 +102,31 @@
         "private onSinkFallback: ((requestedId: string) => void) | null"
       ],
       "methods": [
-        "setOutputDevice(sinkId: string): Promise<boolean>",
-        "getOutputDevice(): string",
-        "setSinkFallbackHandler(handler): boolean",
-        "private applySinkId(): Promise<boolean>",
-        "prepareAudioContext(preferredRate): Promise<boolean> (edit: calls applySinkId)"
+        {
+          "name": "setOutputDevice",
+          "signature": "(sinkId: string): Promise<boolean>",
+          "doc": "Choose the output to play on."
+        },
+        {
+          "name": "getOutputDevice",
+          "signature": "(): string",
+          "doc": "The id of the output in use; empty for the default."
+        },
+        {
+          "name": "setSinkFallbackHandler",
+          "signature": "(handler: SinkFallbackHandler | null): boolean",
+          "doc": "Set who is told when the chosen output cannot be opened."
+        },
+        {
+          "name": "applySinkId",
+          "signature": "(): Promise<boolean>",
+          "doc": "Private: send the context to the chosen output, one request after the other."
+        },
+        {
+          "name": "prepareAudioContext",
+          "signature": "(preferredRate: number): Promise<boolean>",
+          "doc": "Make and resume the audio context and its worklet; applies the chosen output."
+        }
       ]
     },
     {
@@ -96,10 +140,26 @@
         "monitorOutput: { devices, labelsHidden, routingSupported, missingLabel }"
       ],
       "methods": [
-        "refreshMonitorOutputs(): Promise<boolean>",
-        "grantMonitorOutputLabels(): Promise<boolean>",
-        "applyMonitorOutput(label: string): Promise<boolean>",
-        "initMonitorOutputWatcher(): () => void"
+        {
+          "name": "refreshMonitorOutputs",
+          "signature": "(): Promise<boolean>",
+          "doc": "Read the outputs of the browser."
+        },
+        {
+          "name": "grantMonitorOutputLabels",
+          "signature": "(): Promise<boolean>",
+          "doc": "Ask for access so that the device names show."
+        },
+        {
+          "name": "applyMonitorOutput",
+          "signature": "(label: string): Promise<boolean>",
+          "doc": "Play the monitor on the output with this name."
+        },
+        {
+          "name": "initMonitorOutputWatcher",
+          "signature": "(): () => void",
+          "doc": "Follow outputs that come and go; returns the function that stops it."
+        }
       ]
     },
     {
@@ -108,11 +168,19 @@
       "change": "edit",
       "layer": "webapp",
       "module": "frontend/webapp/src/workstation/wsGlobalPopup.ts",
-      "doc": "openGlobalPopup refreshes the device list; applyGlobalPopup applies the chosen output.",
+      "doc": "openSettingsDraft fills the Settings tab; applySettingsDraft applies the chosen output.",
       "attributes": [],
       "methods": [
-        "openGlobalPopup(): void (edit)",
-        "applyGlobalPopup(): void (edit)"
+        {
+          "name": "openSettingsDraft",
+          "signature": "(): void",
+          "doc": "Fill the Settings tab with the values in use."
+        },
+        {
+          "name": "applySettingsDraft",
+          "signature": "(): void",
+          "doc": "OK: put the chosen values in use."
+        }
       ]
     },
     {
@@ -124,18 +192,30 @@
       "doc": "Applies the hydrated monitor device and owns the devicechange watcher lifetime.",
       "attributes": [],
       "methods": [
-        "applyHydratedSettings(...) (edit)",
-        "initBridge() (edit)",
-        "disposeBridge() (edit)"
+        {
+          "name": "applyHydratedSettings",
+          "signature": "(settings, status, engineInputIndex): boolean",
+          "doc": "Take the saved settings over into the page."
+        },
+        {
+          "name": "initBridge",
+          "signature": "(): Promise<boolean>",
+          "doc": "Connect to the app and load its state."
+        },
+        {
+          "name": "disposeBridge",
+          "signature": "(): boolean",
+          "doc": "Stop all polls, streams and watchers."
+        }
       ]
     },
     {
-      "name": "GlobalSettingsModal",
+      "name": "RaSettingsDevices",
       "stereotype": "class",
       "change": "edit",
       "layer": "webapp",
-      "module": "frontend/webapp/src/components/GlobalSettingsModal.vue",
-      "doc": "#cfg-phones lists real devices; Show device names button; unsupported-browser note.",
+      "module": "frontend/webapp/src/components/RaSettingsDevices.vue",
+      "doc": "Devices part of the Settings tab (RaSettingsPage.vue): #ra-cfg-phones lists real devices; Show device names button; unsupported-browser note.",
       "attributes": [],
       "methods": []
     },
@@ -197,13 +277,13 @@
       "label": "hydrate / watch"
     },
     {
-      "src": "GlobalSettingsModal",
+      "src": "RaSettingsDevices",
       "dst": "wsMonitorOutput",
       "kind": "uses",
       "label": "device list"
     },
     {
-      "src": "GlobalSettingsModal",
+      "src": "RaSettingsDevices",
       "dst": "wsGlobalPopup",
       "kind": "uses",
       "label": "OK"
@@ -214,7 +294,7 @@
       "id": "apply",
       "title": "Apply on OK",
       "participants": [
-        "GlobalSettingsModal",
+        "RaSettingsDevices",
         "wsGlobalPopup",
         "wsMonitorOutput",
         "MonitorOutputDeviceCatalog",
@@ -222,15 +302,15 @@
       ],
       "messages": [
         {
-          "from": "GlobalSettingsModal",
+          "from": "RaSettingsDevices",
           "to": "wsGlobalPopup",
-          "text": "applyGlobalPopup()",
+          "text": "applySettingsDraft()",
           "note": "phones synced to server as before"
         },
         {
           "from": "wsGlobalPopup",
           "to": "wsMonitorOutput",
-          "text": "applyMonitorOutput(globalState.phones)",
+          "text": "applyMonitorOutput(name)",
           "note": ""
         },
         {
@@ -314,7 +394,7 @@
       "title": "Settings dropdown with real devices; default label",
       "layer": "webapp",
       "files": [
-        "frontend/webapp/src/components/GlobalSettingsModal.vue",
+        "frontend/webapp/src/components/RaSettingsDevices.vue",
         "frontend/webapp/src/constants/pipelineDefaults.ts",
         "frontend/webapp/src/styles/ws-3-eq-forms.styl",
         "frontend/webapp/src/workstation/wsTransport.ts"
@@ -350,7 +430,7 @@
       "name": "real device list",
       "verifies": "Dropdown lists real devices after Show device names.",
       "threshold": "",
-      "status": "pending"
+      "status": "written"
     },
     {
       "id": "MT-6004-02",
@@ -358,7 +438,7 @@
       "name": "live switch",
       "verifies": "Monitor ON, choose INZONE, OK: audio moves without toggling Monitor.",
       "threshold": "",
-      "status": "pending"
+      "status": "written"
     },
     {
       "id": "MT-6004-03",
@@ -366,7 +446,7 @@
       "name": "persistence",
       "verifies": "Monitor OFF->ON and page reload keep the chosen device.",
       "threshold": "",
-      "status": "pending"
+      "status": "written"
     },
     {
       "id": "MT-6004-04",
@@ -374,7 +454,7 @@
       "name": "unplug fallback",
       "verifies": "Unplug: OS default + one toast; replug: audio returns.",
       "threshold": "",
-      "status": "pending"
+      "status": "written"
     },
     {
       "id": "MT-6004-05",
@@ -382,7 +462,7 @@
       "name": "unsupported browser",
       "verifies": "Firefox: dropdown disabled with note; OS default playback.",
       "threshold": "",
-      "status": "pending"
+      "status": "written"
     },
     {
       "id": "MT-6004-06",
@@ -390,7 +470,7 @@
       "name": "resume after Rec A/B",
       "verifies": "Monitor resumes on the chosen device after recording stops.",
       "threshold": "",
-      "status": "pending"
+      "status": "written"
     }
   ],
   "decisions": [

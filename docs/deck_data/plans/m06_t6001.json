@@ -31,7 +31,7 @@
       "change": "existing",
       "layer": "dsp_math",
       "module": "src/dsp_math/spsc_ring_buffer/spsc_ring_buffer.py",
-      "doc": "Zero-allocation power-of-two float32 circular ring buffer (Rust rtrb parity).",
+      "doc": "Zero-allocation power-of-two float32 circular ring buffer.",
       "attributes": [],
       "methods": [
         {
@@ -354,7 +354,7 @@
       "tests": [
         "T-M06-01"
       ],
-      "gate": "pytest tests/test_audio/test_ring_buffer.py -q"
+      "gate": "pytest tests/test_dsp_math/test_spsc_ring_buffer.py -q"
     },
     {
       "id": "S2",
@@ -378,7 +378,8 @@
         "src/api/browser_audio_stream_service/browser_audio_stream_service.py"
       ],
       "tests": [
-        "T-M06-03"
+        "T-M06-03",
+        "T-M06-04"
       ],
       "gate": "pytest tests/test_audio/test_engine.py -q"
     }
@@ -386,16 +387,16 @@
   "tests": [
     {
       "id": "T-M06-01",
-      "file": "tests/test_audio/test_ring_buffer.py",
-      "name": "test_ring_buffer",
+      "file": "tests/test_dsp_math/test_spsc_ring_buffer.py",
+      "name": "test_wrap_around_split_copy_is_bit_exact",
       "verifies": "Ring buffer behaviour",
       "threshold": "",
       "status": "written"
     },
     {
       "id": "T-M06-02",
-      "file": "tests/test_dsp_math/test_spsc_ring_buffer_relocation.py",
-      "name": "test_spsc_ring_buffer_relocation",
+      "file": "tests/test_dsp_math/test_spsc_ring_buffer.py",
+      "name": "test_same_class_from_both_packages",
       "verifies": "Ring buffer relocation to dsp_math",
       "threshold": "",
       "status": "written"
@@ -403,7 +404,7 @@
     {
       "id": "T-M06-03",
       "file": "tests/test_audio/test_engine.py",
-      "name": "test_engine",
+      "name": "test_monitor_keeps_playing_while_a_take_is_recorded",
       "verifies": "Audio engine",
       "threshold": "",
       "status": "written"
@@ -411,7 +412,7 @@
     {
       "id": "T-M06-04",
       "file": "tests/test_audio/test_engine_command_path.py",
-      "name": "test_engine_command_path",
+      "name": "test_commands_run_on_the_worker_thread_and_never_overlap_a_block",
       "verifies": "Engine command path",
       "threshold": "",
       "status": "written"

@@ -34,6 +34,6 @@ class StringInterner:
         try:
             return list(self.__m_values)
         except Exception:
-            return []
+            raise
         finally:
             pass

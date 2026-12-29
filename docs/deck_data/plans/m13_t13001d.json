@@ -2,7 +2,7 @@
   "schema": 1,
   "milestone_id": "m13",
   "task_id": "13-001d",
-  "version": "2.1 (as-built)",
+  "version": "2.0 (as-built)",
   "status": "done",
   "title": "Speech Gate Health Block, Model Status & Explicit Model Download",
   "summary": "As built: additive 'vad' health block (per-node backend/model_loaded/vad_fault, any_fault, model_present), GET /api/models/silero status and an explicit single-flight POST download (hash-verified, atomic, reloads the detectors without restart), the webapp model card, and heuristic-runner golden vectors appended to the archive.",
@@ -57,7 +57,7 @@
       "methods": [
         {
           "name": "m_start",
-          "signature": "() -> ServiceResult[bool]",
+          "signature": "(model_id: str) -> ServiceResult[bool]",
           "doc": "Start the download thread; ERROR ('already running', HTTP 409) while one is active."
         },
         {
@@ -72,7 +72,7 @@
         },
         {
           "name": "m_get_status_dict",
-          "signature": "() -> dict[str, object]",
+          "signature": "(model_id: str) -> dict[str, object]",
           "doc": "Return state, present, sha256_ok, size_bytes, error, loaded and path."
         }
       ]
@@ -103,12 +103,12 @@
         },
         {
           "name": "m_get_status",
-          "signature": "(_params: dict[str, str], _payload: dict[str, object]) -> ServiceResult[dict[str, object]]",
+          "signature": "(params: dict[str, str], _payload: dict[str, object]) -> ServiceResult[dict[str, object]]",
           "doc": "Return state, present, sha256_ok, size_bytes, error and path."
         },
         {
           "name": "m_post_download",
-          "signature": "(_params: dict[str, str], _payload: dict[str, object]) -> ServiceResult[dict[str, object]]",
+          "signature": "(params: dict[str, str], _payload: dict[str, object]) -> ServiceResult[dict[str, object]]",
           "doc": "Start the explicit background download (HTTP 409 while one is running)."
         }
       ]
@@ -170,14 +170,14 @@
       "name": "ModelAssetLocator",
       "stereotype": "class",
       "change": "existing",
-      "layer": "dsp_nodes",
-      "module": "src/dsp_nodes/speech_gate/model_asset_locator/model_asset_locator.py",
-      "doc": "Path override or the git-ignored assets/models default, checked against the pin.",
+      "layer": "dsp_inference",
+      "module": "src/dsp_inference/model_asset_locator/model_asset_locator.py",
+      "doc": "A user's model file, or the pinned download under assets/models, checked against its hash.",
       "attributes": [],
       "methods": [
         {
           "name": "m_resolve",
-          "signature": "(model_path: str) -> ServiceResult[str]",
+          "signature": "(spec: ModelAssetSpec, override: str) -> ServiceResult[str]",
           "doc": "Return the verified absolute model path, or an error (missing / hash mismatch)."
         }
       ]
@@ -219,12 +219,12 @@
       "methods": [
         {
           "name": "m_prepare_runner",
-          "signature": "(cfg: SpeechGateParameterConfig, backend: str) -> tuple[VadBackendId, str, Any] | None",
+          "signature": "(config: SpeechGateParameterConfig, backend: str) -> tuple[VadBackendId, str, Any] | None",
           "doc": "Off the DSP thread: build the runner for backend (runner None = already running)."
         },
         {
           "name": "m_reload_runner",
-          "signature": "(cfg: SpeechGateParameterConfig, prepared: tuple[VadBackendId, str, Any] | None) -> bool",
+          "signature": "(config: SpeechGateParameterConfig, prepared: tuple[VadBackendId, str, Any] | None) -> bool",
           "doc": "DSP thread: install a prepared runner, never build one; True when the backend runs."
         }
       ]
@@ -266,7 +266,7 @@
         },
         {
           "name": "s_Register",
-          "signature": "(router: ApiRouter, pipeline: AudioPipelineService, hook: VadHookBroadcasterService, executor: INodeCommandExecutor, fetch_fn: Callable[[Path], ServiceResult[str]] = SileroModelFetcher.s_FetchModelAndLicense, model_path: str | None = None) -> bool",
+          "signature": "(router: ApiRouter, pipeline: AudioPipelineService, hook: VadHookBroadcasterService, executor: INodeCommandExecutor, fetch_model: Callable[[Path], ServiceResult[str]], model_path: str | None) -> bool",
           "doc": "Register GET/POST /api/models/silero* and the /api/hooks/vad status and test routes."
         }
       ]
@@ -298,12 +298,12 @@
       ]
     },
     {
-      "name": "SpeechGateModelCard",
+      "name": "RaSpeechGateModelCard",
       "stereotype": "class",
       "change": "new",
       "layer": "webapp",
-      "module": "frontend/webapp/src/components/panels/SpeechGateModelCard.vue",
-      "doc": "Model status chip, hash-verified download button with progress/error and the push-to-talk hook client count; mounted in PanelSpeechGate.",
+      "module": "frontend/webapp/src/components/panels/RaSpeechGateModelCard.vue",
+      "doc": "Model status chip, hash-verified download button with progress/error and the push-to-talk hook client count; mounted in RaPanelSpeechGate.",
       "attributes": [],
       "methods": []
     },
@@ -392,7 +392,7 @@
       "label": ""
     },
     {
-      "src": "SpeechGateModelCard",
+      "src": "RaSpeechGateModelCard",
       "dst": "SpeechGateModelApi",
       "kind": "uses",
       "label": ""
@@ -403,7 +403,7 @@
       "id": "download",
       "title": "Explicit model download from the panel",
       "participants": [
-        "SpeechGateModelCard",
+        "RaSpeechGateModelCard",
         "SpeechGateModelApi",
         "ModelController",
         "ModelDownloadService",
@@ -412,7 +412,7 @@
       ],
       "messages": [
         {
-          "from": "SpeechGateModelCard",
+          "from": "RaSpeechGateModelCard",
           "to": "SpeechGateModelApi",
           "text": "startModelDownload()",
           "note": "button press only"
@@ -426,7 +426,7 @@
         {
           "from": "ModelController",
           "to": "ModelDownloadService",
-          "text": "m_start()",
+          "text": "m_start(model_id)",
           "note": "single-flight, 409 while running"
         },
         {
@@ -525,8 +525,8 @@
       "layer": "webapp",
       "files": [
         "frontend/webapp/src/workstation/speechGateModelApi.ts",
-        "frontend/webapp/src/components/panels/SpeechGateModelCard.vue",
-        "frontend/webapp/src/components/panels/PanelSpeechGate.vue"
+        "frontend/webapp/src/components/panels/RaSpeechGateModelCard.vue",
+        "frontend/webapp/src/components/panels/RaPanelSpeechGate.vue"
       ],
       "tests": [
         "T-13001D-08"
@@ -711,7 +711,7 @@
     },
     {
       "id": "O1",
-      "text": "DECIDED 2026-12-10 (user): yes: show a one-time hint banner (no download) when the heuristic runner is active. Built as the info text of SpeechGateModelCard plus the existing live-card banner."
+      "text": "DECIDED 2026-12-10 (user): yes: show a one-time hint banner (no download) when the heuristic runner is active. Built as the info text of RaSpeechGateModelCard plus the existing live-card banner."
     },
     {
       "id": "O2",

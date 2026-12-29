@@ -3,7 +3,7 @@
   "milestone_id": "m15",
   "task_id": "15-001",
   "version": "1.1",
-  "status": "implementing",
+  "status": "done",
   "title": "Live Spectrum",
   "summary": "The real voice before and after the equalizer, drawn behind its curve.",
   "source_md": "docs/plans/m15_live_spectrum_plan.md",
@@ -394,7 +394,8 @@
       ],
       "tests": [
         "T-15001-03",
-        "T-15001-04"
+        "T-15001-04",
+        "T-15001-07"
       ],
       "gate": "commit hook and the listed tests"
     },
@@ -407,7 +408,8 @@
         "src/app/"
       ],
       "tests": [
-        "T-15001-05"
+        "T-15001-05",
+        "T-15001-08"
       ],
       "gate": "commit hook and the listed tests"
     },
@@ -419,7 +421,8 @@
         "frontend/webapp/"
       ],
       "tests": [
-        "T-15001-06"
+        "T-15001-06",
+        "T-15001-09"
       ],
       "gate": "commit hook and the listed tests"
     },
@@ -438,7 +441,7 @@
     {
       "id": "T-15001-01",
       "file": "tests/test_dsp_math/test_band_power_analyzer.py",
-      "name": "RTA-R1, R2, R3, R8, R12 levels and join",
+      "name": "test_r2_harmonics_of_a_low_voice_stay_apart",
       "verifies": "RTA-R1, R2, R3, R8, R12 levels and join",
       "threshold": "see the plan, Requirements",
       "status": "written"
@@ -446,7 +449,7 @@
     {
       "id": "T-15001-02",
       "file": "tests/test_dsp_math/test_decay_ballistics.py",
-      "name": "RTA-R4 fall",
+      "name": "test_r4_falls_35_db_per_second",
       "verifies": "RTA-R4 fall",
       "threshold": "see the plan, Requirements",
       "status": "written"
@@ -454,7 +457,7 @@
     {
       "id": "T-15001-03",
       "file": "tests/test_dsp_graph/test_audio_tap_fan_out.py",
-      "name": "RTA-R9 shared tap",
+      "name": "test_r9_debug_capture_and_spectrum_work_together",
       "verifies": "RTA-R9 shared tap",
       "threshold": "see the plan, Requirements",
       "status": "written"
@@ -462,7 +465,7 @@
     {
       "id": "T-15001-04",
       "file": "tests/test_visualizer/test_spectrum_analyzer.py",
-      "name": "RTA-R5, R6, R7, R10, R11 before and after",
+      "name": "test_r5_boost_and_removal_show",
       "verifies": "RTA-R5, R6, R7, R10, R11 before and after",
       "threshold": "see the plan, Requirements",
       "status": "written"
@@ -470,7 +473,7 @@
     {
       "id": "T-15001-05",
       "file": "tests/test_api/test_spectrum_stream.py",
-      "name": "Stream starts and stops with viewers",
+      "name": "test_source_runs_from_first_to_last_client",
       "verifies": "Stream starts and stops with viewers",
       "threshold": "see the plan, Requirements",
       "status": "written"
@@ -486,7 +489,7 @@
     {
       "id": "T-15001-07",
       "file": "tests/test_visualizer/test_spectrum_voice_samples.py",
-      "name": "Recorded voices from tests/samples",
+      "name": "test_levels_match_an_independent_measurement",
       "verifies": "RTA-R4, R5, R6, R8 and equalizer switching on three speakers, clean and noisy",
       "threshold": "see the test docstrings",
       "status": "written"
@@ -494,7 +497,7 @@
     {
       "id": "T-15001-08",
       "file": "tests/integration/test_eq_spectrum_integration.py",
-      "name": "Shaped equalizer and spectrum in the default chain",
+      "name": "test_spectrum_shows_the_shaped_curve_until_the_bypass",
       "verifies": "The spectrum follows the shaped curve until the bypass; also the smoke test",
       "threshold": "see the test docstrings",
       "status": "written"
@@ -502,7 +505,7 @@
     {
       "id": "T-15001-09",
       "file": "frontend/webapp/tests/eqPlotNotice.test.ts",
-      "name": "The line on the plot",
+      "name": "the plot says one thing at a time, a missing curve first",
       "verifies": "Missing curve, missing spectrum, no live audio and silence are told apart",
       "threshold": "exact",
       "status": "written"

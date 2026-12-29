@@ -98,7 +98,7 @@
       "methods": [
         {
           "name": "m_reconfigure",
-          "signature": "(new_config: AudioEngineConfig) -> ServiceResult[bool]",
+          "signature": "(new_config: AudioEngineConfig, is_saved: bool) -> ServiceResult[bool]",
           "doc": "Audited for races against the DSP worker; routed through the command executor if needed."
         }
       ]
@@ -114,7 +114,7 @@
       "methods": [
         {
           "name": "m_update_sample_rate",
-          "signature": "(sample_rate: int) -> bool",
+          "signature": "(sample_rate: int, block_size: int) -> bool",
           "doc": "Audited; thread-safety documented or fixed."
         }
       ]
@@ -350,7 +350,8 @@
       ],
       "tests": [
         "T-M12-003-01",
-        "T-M12-003-02"
+        "T-M12-003-02",
+        "T-M12-003-05"
       ],
       "gate": "pytest tests/test_dsp/test_parameter_batch_atomicity_contract.py -q"
     },
@@ -424,9 +425,9 @@
     {
       "id": "T-M12-003-03",
       "file": "tests/test_api/test_live_engine_reconfigure_race_api.py",
-      "name": "test_reconfigure_under_live_audio_loses_no_blocks",
+      "name": "test_reconfigure_under_live_audio_keeps_processing_without_errors",
       "verifies": "Repeated reconfigure while audio flows: dsp_error_count stays 0, no worker death.",
-      "threshold": "0 lost blocks",
+      "threshold": "0 DSP errors",
       "status": "written"
     },
     {
