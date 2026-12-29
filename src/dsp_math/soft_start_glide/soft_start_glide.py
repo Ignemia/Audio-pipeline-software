@@ -37,16 +37,21 @@ class SoftStartGlide:
             pass
 
     def m_configure(self, sample_rate: int, smooth_ms: float) -> bool:
-        """Take over a sample rate and a smoothing time, both above 0; a glide ends at once."""
+        """Take over a sample rate and a smoothing time; 0 ms jumps, else a glide goes on."""
         try:
-            if sample_rate <= 0 or smooth_ms <= DspConstants.ZERO:
+            if sample_rate <= 0 or smooth_ms < DspConstants.ZERO:
                 return False
+            previous = self.__m_coefficient
             stage_ms = smooth_ms / DspPrimitiveConstants.GLIDE_STAGE_TIMES
             self.__m_coefficient = DspUnitConverter.s_TimeMsToCoeff(stage_ms, sample_rate)
             self.__m_sections[:, 0] = DspConstants.UNITY - self.__m_coefficient
             self.__m_sections[:, 3] = DspConstants.UNITY
             self.__m_sections[:, 4] = -self.__m_coefficient
-            return self.m_snap_to(self.__m_target)
+            if previous <= DspConstants.ZERO:
+                return self.m_snap_to(self.__m_target)
+            # A state is coefficient * value: this keeps the value of every smoother.
+            self.__m_state *= self.__m_coefficient / previous
+            return True
         except Exception:
             return False
         finally:

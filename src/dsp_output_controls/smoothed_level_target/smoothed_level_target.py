@@ -8,6 +8,7 @@ from src.dsp_math import (
     DspPrimitiveConstants,
     DspValueValidator,
     ParameterSmoother,
+    SoftStartGlide,
 )
 from src.dsp_output_controls.level_stage_constants import LevelStageConstants
 
@@ -22,8 +23,12 @@ class SmoothedLevelTarget:
         default_smooth_ms: float,
         max_smooth_ms: float = DspPrimitiveConstants.MAX_SMOOTH_MS,
         invalid_smooth_message: str = LevelStageConstants.MSG_INVALID_SMOOTH,
+        is_soft_start: bool = False,
     ) -> None:
-        """Start at initial_value; max_smooth_ms bounds the smoothing times accepted later."""
+        """Start at initial_value; max_smooth_ms bounds the smoothing times accepted later.
+
+        is_soft_start: for a gain, where the kink at the start of a large step would click.
+        """
         try:
             self.__m_sample_rate: int = sample_rate
             self.__m_default_smooth_ms: float = default_smooth_ms
@@ -31,7 +36,8 @@ class SmoothedLevelTarget:
             self.__m_max_smooth_ms: float = max_smooth_ms
             self.__m_invalid_smooth_message: str = invalid_smooth_message
             self.__m_has_processed: bool = False
-            self.__m_smoother: ParameterSmoother = ParameterSmoother(
+            smoother_class = SoftStartGlide if is_soft_start else ParameterSmoother
+            self.__m_smoother: ParameterSmoother | SoftStartGlide = smoother_class(
                 initial_value=initial_value,
                 sample_rate=sample_rate,
                 smooth_ms=default_smooth_ms,

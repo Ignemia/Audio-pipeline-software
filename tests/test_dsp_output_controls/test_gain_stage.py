@@ -90,7 +90,7 @@ class TestGainStage:
             assert np.max(steps) <= 1.01 * way / time_constant
             assert np.all(np.diff(np.abs(gains - target)) <= 1e-6)
             left = abs(gains[round(time_constant) - 1] - target) / way
-            assert left == pytest.approx(math.exp(-1.0), rel=0.01)
+            assert left == pytest.approx(math.exp(-1.0), rel=0.02)
             assert gains[-1] == pytest.approx(target, abs=2e-3)
         except Exception:
             raise

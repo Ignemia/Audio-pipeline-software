@@ -30,6 +30,7 @@ class GainStage(ILevelStage):
                 config.m_default_smooth_ms,
                 config.m_max_smooth_ms,
                 config.m_invalid_smooth_message,
+                is_soft_start=True,
             )
             self.__m_ramp: np.ndarray = np.ones(
                 LevelStageConstants.INITIAL_RAMP_CAPACITY, dtype=np.float32

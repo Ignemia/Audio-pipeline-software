@@ -59,6 +59,28 @@ class TestSoftStartGlide:
         finally:
             pass
 
+    def test_a_new_time_goes_on_from_the_present_value_and_zero_jumps(self) -> None:
+        """Another smoothing time in the middle of a glide makes no step; 0 ms is at once."""
+        try:
+            glide = SoftStartGlide(0.0, RATE, SMOOTH_MS)
+            assert glide.m_set_target(1.0)
+            before = self.c_Ramp(glide, 200, 64)
+            assert glide.m_configure(RATE, 2.0 * SMOOTH_MS)
+            after = self.c_Ramp(glide, 200, 64)
+            assert 0.3 < before[-1] < after[0] < before[-1] + 0.01
+            assert glide.m_configure(RATE, 0.0)
+            assert np.all(self.c_Ramp(glide, 64, 64) == 1.0)
+            assert glide.m_set_target(-1.0)
+            assert np.all(self.c_Ramp(glide, 64, 64) == -1.0)
+            assert glide.m_configure(RATE, SMOOTH_MS)
+            assert glide.m_set_target(1.0)
+            assert -1.0 < self.c_Ramp(glide, 64, 64)[-1] < 1.0
+            assert not glide.m_configure(RATE, -1.0)
+        except Exception:
+            raise
+        finally:
+            pass
+
     def test_the_block_size_changes_nothing(self) -> None:
         """One long block and many short ones give the same glide."""
         try:
