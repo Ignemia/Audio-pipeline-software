@@ -27,3 +27,11 @@ class CheckpointBasis(IntEnum):
     VALIDATION = 0
     TRAINING_LOSS = 1
     NONE = 2
+
+
+class DatasetSplit(Enum):
+    """Which part of the clips a dataset reads; a speaker is in exactly one of them."""
+
+    TRAIN = "train"
+    VALIDATION = "val"
+    TEST = "test"

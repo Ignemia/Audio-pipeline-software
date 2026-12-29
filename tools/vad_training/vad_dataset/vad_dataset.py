@@ -6,7 +6,7 @@ import numpy as np
 
 from src.dsp_core import ServiceResult, StatusCode
 from src.dsp_nodes.speech_gate import CnnFeatureFrontEnd, VadOutputColumn
-from tools.vad_training.enums import ManifestRole
+from tools.vad_training.enums import DatasetSplit, ManifestRole
 from tools.vad_training.labelled_clip import LabelledClip
 from tools.vad_training.labelled_features import LabelledFeatures
 from tools.vad_training.manifest_entry import ManifestEntry
@@ -29,7 +29,7 @@ class VadDataset:
     def __init__(
         self,
         entries: list[ManifestEntry],
-        split: str,
+        split: DatasetSplit,
         labeler: TeacherLabeler,
         loader: Callable[[str], np.ndarray] = Vad_Load_Audio16k,
         seed: int = VadTrainingConstants.DEFAULT_SEED,
@@ -43,7 +43,7 @@ class VadDataset:
             self.__m_seed: int = seed
             self.__m_per_entry: int = max(1, items_per_entry)
             self.__m_epoch: int = 0
-            self.__m_is_train: bool = split == "train"
+            self.__m_is_train: bool = split == DatasetSplit.TRAIN
             self.__m_items: list[ManifestEntry] = [
                 e for e in entries if SpeakerSplitter.s_SplitOf(e.m_speaker_id) == split
             ]

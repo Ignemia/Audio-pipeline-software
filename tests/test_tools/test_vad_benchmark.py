@@ -8,7 +8,7 @@ import pytest
 from src.dsp_core import ServiceResult
 from tests.support.scripted_vad_runner import ScriptedVadRunner
 from tools.vad_training.benchmark_runner_loader import BenchmarkRunnerLoader
-from tools.vad_training.enums import ManifestRole, VocalStyle
+from tools.vad_training.enums import DatasetSplit, ManifestRole, VocalStyle
 from tools.vad_training.labelled_clip import LabelledClip
 from tools.vad_training.synthetic_energy_runner import SyntheticEnergyRunner
 from tools.vad_training.synthetic_vad_corpus import SyntheticVadCorpus
@@ -127,7 +127,7 @@ class TestVadBenchmark:
             manifest = SyntheticVadCorpus().m_write(tmp_path, per_split=2)
             entries = manifest.m_iter_shippable()
             labeler = TeacherLabeler(SyntheticEnergyRunner())
-            test_set = VadDataset(entries, "test", labeler)
+            test_set = VadDataset(entries, DatasetSplit.TEST, labeler)
             size = test_set.m_size()
             is_failure = missing > VadTrainingConstants.MAX_SKIPPED_FRACTION * size
             assert is_failure == (missing == 4)
@@ -160,7 +160,7 @@ class TestVadBenchmark:
             manifest = SyntheticVadCorpus().m_write(tmp_path, per_split=1)
             labeler = TeacherLabeler(SyntheticEnergyRunner())
             monkeypatch.setattr(VadDataset, "m_get_audio_item", fail)
-            test_set = VadDataset(manifest.m_iter_all(), "test", labeler)
+            test_set = VadDataset(manifest.m_iter_all(), DatasetSplit.TEST, labeler)
             res = self.c_Bench().m_run(test_set)
             assert res.m_is_err() and "out of memory" in res.m_get_message()
         except Exception:
@@ -198,7 +198,7 @@ class TestVadBenchmark:
                 return np.zeros_like(clip) if path in noise_paths and noise == "silent" else clip
 
             labeler = TeacherLabeler(SyntheticEnergyRunner())
-            res = self.c_Bench().m_run(VadDataset(entries, "test", labeler, loader=load))
+            res = self.c_Bench().m_run(VadDataset(entries, DatasetSplit.TEST, labeler, loader=load))
             report = res.m_get_data()
             if noise == "unreadable":
                 assert res.m_is_err() and "broken file" in res.m_get_message()

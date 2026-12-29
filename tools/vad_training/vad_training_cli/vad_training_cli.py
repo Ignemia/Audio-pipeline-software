@@ -9,6 +9,7 @@ from src.dsp_core import ServiceResult, StatusCode
 from src.dsp_nodes.speech_gate import ResonantCnnConstants, ResonantCnnRunner
 from tools.vad_training.benchmark_runner_loader import BenchmarkRunnerLoader
 from tools.vad_training.dataset_manifest import DatasetManifest
+from tools.vad_training.enums import DatasetSplit
 from tools.vad_training.onnx_exporter import OnnxExporter
 from tools.vad_training.optional_module_host import OptionalModuleHost
 from tools.vad_training.resonant_vad_cnn import ResonantVadCnn
@@ -85,7 +86,7 @@ class VadTrainingCli:
                     print(loaded.m_get_message())
                     return settings.EXIT_FAILED
                 labeler = TeacherLabeler()
-                test = VadDataset(manifest.m_iter_all(), "test", labeler)
+                test = VadDataset(manifest.m_iter_all(), DatasetSplit.TEST, labeler)
                 bench = VadTrainingCli.c_Score(Path(args.model), test)
                 report = bench.m_get_data()
                 if bench.m_is_err() or report is None:
@@ -160,8 +161,8 @@ class VadTrainingCli:
             trainer = VadTrainer(
                 host,
                 model,
-                VadDataset(entries, "train", labeler, items_per_entry=items),
-                VadDataset(entries, "val", labeler),
+                VadDataset(entries, DatasetSplit.TRAIN, labeler, items_per_entry=items),
+                VadDataset(entries, DatasetSplit.VALIDATION, labeler),
                 work,
                 device=args.device,
                 batch_size=batch,
@@ -173,7 +174,8 @@ class VadTrainingCli:
             onnx_path = work / ResonantCnnConstants.MODEL_FILE_NAME
             exported = OnnxExporter(host).m_export(Path(str(trained.m_get_data())), onnx_path)
             print(exported.m_get_message())
-            bench = VadTrainingCli.c_Score(onnx_path, VadDataset(entries, "test", labeler))
+            test = VadDataset(entries, DatasetSplit.TEST, labeler)
+            bench = VadTrainingCli.c_Score(onnx_path, test)
             if bench.m_is_err():
                 print(bench.m_get_message())
             else:

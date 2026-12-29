@@ -5,6 +5,7 @@ from types import SimpleNamespace
 
 import pytest
 
+from tools.vad_training.enums import DatasetSplit
 from tools.vad_training.optional_module_host import OptionalModuleHost
 from tools.vad_training.resonant_vad_cnn import ResonantVadCnn
 from tools.vad_training.synthetic_energy_runner import SyntheticEnergyRunner
@@ -36,7 +37,7 @@ class TestVadTrainerCheckpoint:
             monkeypatch.setattr(host, "m_require", lambda _name: SimpleNamespace(save=save))
             container = SimpleNamespace(state_dict=lambda: dict(weights))
             monkeypatch.setattr(model, "m_get_container", lambda: container)
-            empty = VadDataset([], "train", TeacherLabeler(SyntheticEnergyRunner()))
+            empty = VadDataset([], DatasetSplit.TRAIN, TeacherLabeler(SyntheticEnergyRunner()))
             return VadTrainer(host, model, empty, empty, folder)
         except Exception:
             raise

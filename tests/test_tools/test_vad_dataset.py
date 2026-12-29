@@ -8,7 +8,7 @@ import pytest
 from src.dsp_math import MelFilterbank
 from src.dsp_nodes.speech_gate import ResonantCnnRunner
 from tests.support.fake_onnx_session_host import FakeOnnxSessionHost
-from tools.vad_training.enums import ManifestRole
+from tools.vad_training.enums import DatasetSplit, ManifestRole
 from tools.vad_training.singing_labeler import SingingLabeler
 from tools.vad_training.speaker_splitter import SpeakerSplitter
 from tools.vad_training.synthetic_energy_runner import SyntheticEnergyRunner
@@ -29,7 +29,7 @@ class TestVadDataset:
             manifest = SyntheticVadCorpus().m_write(tmp_path, per_split=2)
             entries = manifest.m_iter_shippable()
             labeler = TeacherLabeler(SyntheticEnergyRunner())
-            sets = {s: VadDataset(entries, s, labeler) for s in ("train", "val", "test")}
+            sets = {s.value: VadDataset(entries, s, labeler) for s in DatasetSplit}
             return entries, sets
         except Exception:
             raise
@@ -41,7 +41,7 @@ class TestVadDataset:
         try:
             entries, sets = self.c_Sets(tmp_path)
             splits = {e.m_speaker_id: SpeakerSplitter.s_SplitOf(e.m_speaker_id) for e in entries}
-            assert set(splits.values()) == {"train", "val", "test"}
+            assert set(splits.values()) == set(DatasetSplit)
             assert sum(ds.m_size() for ds in sets.values()) == len(entries)
             assert SpeakerSplitter.s_SplitOf("spk5") == SpeakerSplitter.s_SplitOf("spk5")
         except Exception:
@@ -182,7 +182,7 @@ class TestVadDataset:
             if broken == "features":
                 monkeypatch.setattr(MelFilterbank, "m_process_into", lambda *_args: False)
             labeler = TeacherLabeler(SyntheticEnergyRunner())
-            train = VadDataset(entries, "train", labeler, loader=load)
+            train = VadDataset(entries, DatasetSplit.TRAIN, labeler, loader=load)
             voices = [
                 i for i in range(train.m_size()) if train.m_get_entry(i).m_path not in noise_paths
             ]

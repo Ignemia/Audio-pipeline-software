@@ -6,7 +6,7 @@ import numpy as np
 from scipy.io import wavfile
 
 from tools.vad_training.dataset_manifest import DatasetManifest
-from tools.vad_training.enums import ManifestRole
+from tools.vad_training.enums import DatasetSplit, ManifestRole
 from tools.vad_training.manifest_entry import ManifestEntry
 from tools.vad_training.speaker_splitter import SpeakerSplitter
 from tools.vad_training.vad_training_constants import VadTrainingConstants
@@ -28,7 +28,11 @@ class SyntheticVadCorpus:
             out.mkdir(parents=True, exist_ok=True)
             rng = np.random.default_rng(VadTrainingConstants.SYNTH_SEED)
             manifest = DatasetManifest()
-            counts = {"train": 2 * per_split, "val": per_split, "test": per_split}
+            counts = {
+                DatasetSplit.TRAIN: 2 * per_split,
+                DatasetSplit.VALIDATION: per_split,
+                DatasetSplit.TEST: per_split,
+            }
             candidate = 0
             for split, wanted in counts.items():
                 for _ in range(wanted):
@@ -53,7 +57,7 @@ class SyntheticVadCorpus:
             pass
 
     @staticmethod
-    def c_NextSpeaker(start: int, split: str) -> tuple[int, str]:
+    def c_NextSpeaker(start: int, split: DatasetSplit) -> tuple[int, str]:
         """Find the next speaker id whose stable hash falls into the wanted split."""
         try:
             i = start

@@ -5,7 +5,7 @@ from pathlib import Path
 import pytest
 
 from src.dsp_core import ServiceResult, StatusCode
-from tools.vad_training.enums import ManifestRole
+from tools.vad_training.enums import DatasetSplit, ManifestRole
 from tools.vad_training.manifest_entry import ManifestEntry
 from tools.vad_training.optional_module_host import OptionalModuleHost
 from tools.vad_training.resonant_vad_cnn import ResonantVadCnn
@@ -44,7 +44,9 @@ class TestVadTrainer:
             labeler = TeacherLabeler(SyntheticEnergyRunner())
             out = tmp_path / "out"
             trainer = self.c_Trainer(
-                VadDataset(entries, "train", labeler), VadDataset(entries, "val", labeler), out
+                VadDataset(entries, DatasetSplit.TRAIN, labeler),
+                VadDataset(entries, DatasetSplit.VALIDATION, labeler),
+                out,
             )
             res = trainer.m_train(3)
             assert res.m_is_err() and "could not be used" in res.m_get_message()
@@ -61,7 +63,9 @@ class TestVadTrainer:
             entries = manifest.m_iter_shippable()
             labeler = TeacherLabeler(SyntheticEnergyRunner())
             trainer = self.c_Trainer(
-                VadDataset(entries, "train", labeler), VadDataset([], "val", labeler), tmp_path
+                VadDataset(entries, DatasetSplit.TRAIN, labeler),
+                VadDataset([], DatasetSplit.VALIDATION, labeler),
+                tmp_path,
             )
             res = trainer.m_train(6)
             assert res.m_is_ok(), res.m_get_message()
@@ -86,7 +90,9 @@ class TestVadTrainer:
             else:
                 labeler = TeacherLabeler(SyntheticEnergyRunner(), on_threshold=2.0)
             trainer = self.c_Trainer(
-                VadDataset(entries, "train", labeler), VadDataset([], "val", labeler), tmp_path
+                VadDataset(entries, DatasetSplit.TRAIN, labeler),
+                VadDataset([], DatasetSplit.VALIDATION, labeler),
+                tmp_path,
             )
             assert trainer.m_train(1).m_is_err()
             assert not (tmp_path / "ckpt_best.pt").exists()
@@ -104,13 +110,13 @@ class TestVadTrainer:
             manifest = SyntheticVadCorpus().m_write(tmp_path / "corpus", per_split=2)
             entries = manifest.m_iter_shippable()
             labeler = TeacherLabeler(SyntheticEnergyRunner())
-            val = VadDataset(entries, "val", labeler)
+            val = VadDataset(entries, DatasetSplit.VALIDATION, labeler)
             assert val.m_size() > 0
             if case == "unreadable":
                 broken = ServiceResult.s_Err("broken file", StatusCode.ERROR)
                 monkeypatch.setattr(val, "m_get_item", lambda _index: broken)
             out = tmp_path / "out"
-            trainer = self.c_Trainer(VadDataset(entries, "train", labeler), val, out)
+            trainer = self.c_Trainer(VadDataset(entries, DatasetSplit.TRAIN, labeler), val, out)
             if case == "crash":
                 forward = ResonantVadCnn.m_forward
 
