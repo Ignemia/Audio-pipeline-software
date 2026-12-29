@@ -65,7 +65,7 @@ class TestLoopbackReadState:
             assert states[-1] is LoopbackReadState.PRIMING
 
             now_s = self.s_Deliver(svc, 8, 8, 0.0)
-            svc.m_ring.m_skip(svc.m_ring.m_available_read() - 8 * PERIOD)
+            svc.m_get_ring().m_skip(svc.m_get_ring().m_available_read() - 8 * PERIOD)
             assert self.s_Read(svc, now_s) is LoopbackReadState.SILENT
 
             def c_Fail(*_args: object) -> bool:

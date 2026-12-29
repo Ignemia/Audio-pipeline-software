@@ -53,9 +53,10 @@ class MasterOutputEngineStack:
                 storage_dir=tmp_path, environment_mode=None
             )
             self.m_factory: MockAudioStreamFactory = MockAudioStreamFactory()
+            self.m_telemetry: TelemetryCollectorService = TelemetryCollectorService()
             self.m_engine: AudioEngineService = AudioEngineService(
                 pipeline=self.m_pipeline,
-                telemetry=TelemetryCollectorService(),
+                telemetry=self.m_telemetry,
                 browser_stream=self.m_browser,
                 recorder=self.m_recorder,
                 loopback_service=LoopbackReferenceService(factory=MockLoopbackFactory()),

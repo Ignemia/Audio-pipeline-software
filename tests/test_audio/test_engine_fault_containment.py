@@ -25,7 +25,7 @@ class TestEngineFaultContainment:
             stack.m_probe.m_fail_remaining = EngineFaultTestConstants.PERSISTENT
             spy = MonitorSpy(stack)
             monkeypatch.setattr(
-                stack.m_engine.m_browser_stream, "m_push_monitor_block", spy.m_push
+                stack.m_browser, "m_push_monitor_block", spy.m_push
             )
             assert stack.m_engine.m_start().m_is_ok()
             assert stack.m_engine.m_set_monitoring_enabled(True).m_is_ok()

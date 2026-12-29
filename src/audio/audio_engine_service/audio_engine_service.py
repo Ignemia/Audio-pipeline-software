@@ -59,8 +59,8 @@ class AudioEngineService:
         """Initialize real-time engine buffers, resampler, worker executor, and loopback."""
         try:
             self.__m_pipeline: AudioPipelineService = pipeline
-            self.m_telemetry: TelemetryCollectorService = telemetry
-            self.m_browser_stream: BrowserAudioStreamService = browser_stream
+            self.__m_telemetry: TelemetryCollectorService = telemetry
+            self.__m_browser_stream: BrowserAudioStreamService = browser_stream
             self.__m_recorder: DualTrackRecorderService | None = recorder
             self.__m_stream_factory: IAudioStreamFactory = (
                 stream_factory or SoundDeviceStreamFactory()
@@ -236,7 +236,7 @@ class AudioEngineService:
                     0, 0, overrun_count=self.__m_input_overflows, underrun_count=0
                 ),
                 AudioEngineConstants.KEY_INPUT_RING: self.__m_in_ring.m_get_metrics(),
-                AudioEngineConstants.KEY_BROWSER_RING: self.m_browser_stream.m_get_ring_metrics(),
+                AudioEngineConstants.KEY_BROWSER_RING: self.__m_browser_stream.m_get_ring_metrics(),
             }
         except Exception:
             return {}
@@ -249,9 +249,9 @@ class AudioEngineService:
             with self.__m_lifecycle_lock:
                 self.__m_config = self.__m_config.m_with_monitoring(enabled)
                 if enabled:
-                    self.m_browser_stream.m_flush_ring()
+                    self.__m_browser_stream.m_flush_ring()
                 else:
-                    self.m_browser_stream.m_reset()
+                    self.__m_browser_stream.m_reset()
                 return ServiceResult.s_Ok(enabled, AudioEngineConstants.MSG_MONITORING_UPDATED)
         except Exception as exc:
             return ServiceResult.s_Err(f"Toggle monitoring failed: {exc}", data=False)
@@ -278,8 +278,8 @@ class AudioEngineService:
         try:
             prepared = self.__m_command_executor.m_run_exclusive(
                 lambda: Audio_Reset_Engine_Buffers(
-                    cfg, self.__m_in_ring, self.m_browser_stream, self.__m_loopback,
-                    self.__m_resampler, self.__m_pipeline, self.m_telemetry, self.__m_recorder,
+                    cfg, self.__m_in_ring, self.__m_browser_stream, self.__m_loopback,
+                    self.__m_resampler, self.__m_pipeline, self.__m_telemetry, self.__m_recorder,
                 )
             )
             self.__m_in_ring, self.__m_scratch_in, self.__m_scratch_ref = prepared
@@ -482,8 +482,8 @@ class AudioEngineService:
                     self.__m_scratch_ref = Audio_Process_Engine_Block(
                         self.__m_config, self.__m_in_ring, self.__m_scratch_in,
                         self.__m_scratch_ref, self.__m_resampler, self.__m_loopback,
-                        self.__m_pipeline, self.__m_recorder, self.m_browser_stream,
-                        self.m_output_bus, self.m_telemetry, self.m_get_ring_metrics,
+                        self.__m_pipeline, self.__m_recorder, self.__m_browser_stream,
+                        self.m_output_bus, self.__m_telemetry, self.m_get_ring_metrics,
                     )
                     self.__m_blocks_processed += 1
                     self.__m_dsp_consecutive_errors = 0

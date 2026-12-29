@@ -111,7 +111,7 @@ class TestLoopbackReopen:
                     LoopbackPacket(tone, is_silent=False, arrival_s=time.perf_counter())
                 )
             queued = cls.PERIODS * cls.PERIOD
-            assert cls.c_WaitFor(lambda: service.m_ring.m_available_read() >= queued)
+            assert cls.c_WaitFor(lambda: service.m_get_ring().m_available_read() >= queued)
             heard = np.zeros(cls.BLOCK, dtype=np.float32)
             state = service.m_read_aligned_block(heard, cls.BLOCK)
             return state.m_has_signal() and bool(heard[-1] > 0.2)
@@ -209,7 +209,7 @@ class TestLoopbackReopen:
         try:
             m_speakers.m_is_plugged_in = False
             assert m_service.m_start_capture(Speakers.HEADSET).m_is_err()
-            thread = m_service.m_thread
+            thread = m_service.m_get_thread()
             assert thread is not None and thread.is_alive()
             assert m_service.m_stop()
             assert not thread.is_alive()
@@ -300,13 +300,13 @@ class TestLoopbackReopen:
             try:
                 wish = LoopbackTarget(Speakers.HEADSET, True)
                 assert engine.m_set_loopback_target(wish).m_is_ok()
-                assert service.m_thread is None and speakers.m_streams == []
+                assert service.m_get_thread() is None and speakers.m_streams == []
                 assert engine.m_start().m_is_ok()
                 assert self.c_IsRunning(service)
                 assert engine.m_stop().m_is_ok()
                 assert service.m_start_capture(Speakers.HEADSET).m_is_ok()
                 assert engine.m_stop().m_is_ok()
-                assert service.m_thread is None
+                assert service.m_get_thread() is None
             finally:
                 service.m_stop()
                 engine.m_stop()

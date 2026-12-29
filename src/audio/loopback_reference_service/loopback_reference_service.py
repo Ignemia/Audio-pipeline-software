@@ -41,12 +41,11 @@ class LoopbackReferenceService:
             self.__m_clock: LoopbackClockSynchronizer = LoopbackClockSynchronizer(
                 sample_rate=sample_rate, block_size=block_size
             )
-            self.m_ring: SpscRingBuffer = self.__m_clock.m_ring
             self.__m_lock: threading.RLock = threading.RLock()
             self.__m_link: LoopbackCaptureLink | None = None
             self.__m_capture_state: LoopbackCaptureState = LoopbackCaptureState.OFF
-            self.m_thread: threading.Thread | None = None
-            self.m_stop_event: threading.Event = threading.Event()
+            self.__m_thread: threading.Thread | None = None
+            self.__m_stop_event: threading.Event = threading.Event()
             self.__m_enabled: bool = False
             self.__m_active_endpoint: str = WasapiLoopbackConstants.DEFAULT_ENDPOINT_ID
             self.__m_active_device_name: str = WasapiLoopbackConstants.DEFAULT_FRIENDLY_NAME
@@ -64,6 +63,24 @@ class LoopbackReferenceService:
             return self.__m_factory.m_list_render_devices()
         except Exception as exc:
             return ServiceResult.s_Err(f"Speakers cannot be read: {exc}", data=[])
+        finally:
+            pass
+
+    def m_get_ring(self) -> SpscRingBuffer:
+        """Return the buffer of captured speaker sound that waits for the engine."""
+        try:
+            return self.__m_clock.m_ring
+        except Exception as exc:
+            raise RuntimeError(f"Loopback buffer unavailable: {exc}") from exc
+        finally:
+            pass
+
+    def m_get_thread(self) -> threading.Thread | None:
+        """Return the capture thread; None while no capture runs."""
+        try:
+            return self.__m_thread
+        except Exception:
+            return None
         finally:
             pass
 
@@ -100,7 +117,7 @@ class LoopbackReferenceService:
             with self.__m_lock:
                 self.__m_target_sample_rate = max(DspBaseConstants.MIN_SAMPLE_RATE, sample_rate)
                 self.__m_block_size = max(LoopbackSyncConstants.MIN_BLOCK_SIZE, block_size)
-                if self.m_thread is None:
+                if self.__m_thread is None:
                     return self.__m_clock.m_configure(
                         self.__m_target_sample_rate,
                         self.__m_target_sample_rate,
@@ -129,21 +146,21 @@ class LoopbackReferenceService:
 
                 self.m_stop()
                 self.__m_active_endpoint = clean_id
-                self.m_stop_event = threading.Event()  # a stuck old thread keeps its own, set one
+                self.__m_stop_event = threading.Event()  # a stuck old thread keeps its own, set one
                 self.__m_link = LoopbackCaptureLink(
                     self.__m_factory,
                     clean_id,
-                    self.m_stop_event,
+                    self.__m_stop_event,
                     self.__m_clock.m_ingest,
                     self.__m_go_live,
                     self.__m_go_lost,
                 )
-                self.m_thread = threading.Thread(
+                self.__m_thread = threading.Thread(
                     target=self.__m_link.m_run,
                     name=WasapiLoopbackConstants.THREAD_NAME,
                     daemon=True,
                 )
-                self.m_thread.start()
+                self.__m_thread.start()
                 opened = self.__m_link.m_wait_for_first_open(
                     WasapiLoopbackConstants.OPEN_WAIT_TIMEOUT_S
                 )
@@ -270,14 +287,14 @@ class LoopbackReferenceService:
         """Stop background loopback capture thread and release stream handles."""
         try:
             with self.__m_lock:
-                if self.m_thread is None:
+                if self.__m_thread is None:
                     return True
                 self.__m_enabled = False
-                self.m_stop_event.set()
-                thread = self.m_thread
+                self.__m_stop_event.set()
+                thread = self.__m_thread
                 if thread is not None and thread.is_alive():
                     thread.join(timeout=WasapiLoopbackConstants.STOP_JOIN_TIMEOUT_S)
-                self.m_thread = None
+                self.__m_thread = None
                 self.__m_link = None
                 self.__m_enabled = False  # again: a reopen may have finished during the join
                 self.__m_publish_silence(LoopbackReadState.OFF)

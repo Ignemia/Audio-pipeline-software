@@ -75,13 +75,13 @@ class TestLoopbackReferenceService:
                     )
 
                 deadline = time.monotonic() + 10.0
-                while svc.m_ring.m_available_read() < 8 * 480 and time.monotonic() < deadline:
+                while svc.m_get_ring().m_available_read() < 8 * 480 and time.monotonic() < deadline:
                     time.sleep(0.01)
-                assert svc.m_ring.m_available_read() == 8 * 480
+                assert svc.m_get_ring().m_available_read() == 8 * 480
 
                 # First read: the backlog is cut to the start fill (at most 848) before playing.
                 assert svc.m_read_aligned_block(dst, 128) is LoopbackReadState.ACTIVE
-                assert svc.m_ring.m_available_read() <= 848
+                assert svc.m_get_ring().m_available_read() <= 848
                 assert float(np.mean(dst)) > 0.5
                 assert svc.m_get_diagnostics().m_primed is True
                 assert svc.m_get_diagnostics().m_hard_skip_count == 0
@@ -89,18 +89,18 @@ class TestLoopbackReferenceService:
                 assert float(str(level_dbfs)) > -30.0
 
                 # While playing: more than 4096 queued is skipped down to the prime fill of 608.
-                queued = svc.m_ring.m_available_read()
+                queued = svc.m_get_ring().m_available_read()
                 for _ in range(10):
                     factory.m_stream.m_push_packet(np.full(480, 0.9, dtype=np.float32))
                 deadline = time.monotonic() + 10.0
                 filled = queued + 10 * 480
-                while svc.m_ring.m_available_read() < filled and time.monotonic() < deadline:
+                while svc.m_get_ring().m_available_read() < filled and time.monotonic() < deadline:
                     time.sleep(0.01)
-                assert svc.m_ring.m_available_read() == filled
+                assert svc.m_get_ring().m_available_read() == filled
 
                 assert svc.m_read_aligned_block(dst, 128) is LoopbackReadState.ACTIVE
                 assert svc.m_get_diagnostics().m_hard_skip_count == 1
-                assert svc.m_ring.m_available_read() == 608
+                assert svc.m_get_ring().m_available_read() == 608
             finally:
                 svc.m_stop()
         except Exception:
@@ -183,7 +183,7 @@ class TestLoopbackReferenceService:
                 for _ in range(4):
                     factory.m_stream.m_push_packet(np.full(480, 0.3, dtype=np.float32))
                 deadline = time.monotonic() + 10.0
-                while svc.m_ring.m_available_read() < 4 * 480 and time.monotonic() < deadline:
+                while svc.m_get_ring().m_available_read() < 4 * 480 and time.monotonic() < deadline:
                     time.sleep(0.01)
 
                 dst = np.zeros(256, dtype=np.float32)

@@ -45,10 +45,11 @@ class EngineStack:
                 ]
             )
             self.m_factory: MockAudioStreamFactory = MockAudioStreamFactory()
+            self.m_browser: BrowserAudioStreamService = BrowserAudioStreamService(chunk_frames=256)
             self.m_engine: AudioEngineService = AudioEngineService(
                 pipeline=AudioPipelineService(graph_service=graph),
                 telemetry=TelemetryCollectorService(),
-                browser_stream=BrowserAudioStreamService(chunk_frames=256),
+                browser_stream=self.m_browser,
                 recorder=DualTrackRecorderService(storage_dir=tmp_path, environment_mode=None),
                 loopback_service=LoopbackReferenceService(factory=MockLoopbackFactory()),
                 stream_factory=self.m_factory,

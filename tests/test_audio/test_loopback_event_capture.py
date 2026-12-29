@@ -179,7 +179,7 @@ class TestLoopbackEventCapture:
         service = LoopbackReferenceService(factory=speakers, sample_rate=RATE, block_size=BLOCK)
         try:
             assert service.m_start_capture(ScriptedLoopbackFactory.HEADSET).m_is_ok()
-            stream, thread = speakers.m_streams[0], service.m_thread
+            stream, thread = speakers.m_streams[0], service.m_get_thread()
             assert thread is not None
             assert stream.m_is_waiting.wait(WAIT_S)
             assert service.m_get_diagnostics().m_event_driven
@@ -202,7 +202,7 @@ class TestLoopbackEventCapture:
             monkeypatch.setattr(WasapiLoopbackConstants, "EVENT_WAIT_TIMEOUT_MS", LONG_WAIT_MS)
             monkeypatch.setattr(WasapiLoopbackConstants, "STOP_JOIN_TIMEOUT_S", 0.0)
             assert service.m_start_capture(ScriptedLoopbackFactory.HEADSET).m_is_ok()
-            stream, thread = speakers.m_streams[0], service.m_thread
+            stream, thread = speakers.m_streams[0], service.m_get_thread()
             assert thread is not None
             assert stream.m_is_waiting.wait(WAIT_S)
             assert service.m_stop()
@@ -211,7 +211,7 @@ class TestLoopbackEventCapture:
             stream.m_deliver(LoopbackPacket(np.full(PERIOD, 0.3, dtype=np.float32)))
             thread.join(WAIT_S)
             assert not thread.is_alive()
-            assert service.m_ring.m_available_read() == 0
+            assert service.m_get_ring().m_available_read() == 0
             assert stream.m_is_closed
         except Exception:
             raise
