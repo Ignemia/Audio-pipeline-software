@@ -22,8 +22,6 @@ class EnvironmentConstants:
     MSG_NODE_LOCKED_PREFIX: str = "This filter does not work yet"
     MSG_NODE_UNKNOWN: str = "The app does not know the filter '{node_id}'"
     MSG_EDGE_LOCKED: str = "This wire goes to a filter that does not work yet"
-    MSG_AUDITION_LOCKED: str = (
-        "Audition target references a node that is locked (not implemented yet)"
-    )
+    MSG_AUDITION_LOCKED: str = "You cannot listen to a filter that does not work yet"
     MSG_ENV_USABLE: str = "This filter can be used"
 
