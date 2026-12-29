@@ -12,6 +12,7 @@ from src.audio.enums import (
     OutputSinkState,
     VirtualOutputSource,
 )
+from src.audio.loopback_reference_service.enums import LoopbackCaptureState
 from src.common.enums import RuntimeEnvironmentMode
 from src.config.enums import UsageProfile
 from src.config.import_report_constants.enums import ImportAction
@@ -125,6 +126,18 @@ class TestWebappEnumMirrors:
                 (
                     "review/reviewFormat.ts",
                     f"take.environment_mode === '{RuntimeEnvironmentMode.IMPLEMENTED_ONLY.value}'",
+                ),
+                (
+                    "workstation/speakerCapture.ts",
+                    f"CAPTURE_OPENING = '{LoopbackCaptureState.OPENING.value}';",
+                ),
+                (
+                    "workstation/speakerCapture.ts",
+                    f"CAPTURE_LOST = '{LoopbackCaptureState.LOST.value}';",
+                ),
+                (
+                    "constants/micConstants.ts",
+                    f"UNKNOWN_MIC_SYSTEM = '{HostApiType.OTHER.value}';",
                 ),
             ):
                 assert words in (SOURCE / source).read_text(encoding="utf-8"), words
