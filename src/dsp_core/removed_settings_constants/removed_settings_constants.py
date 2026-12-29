@@ -10,4 +10,5 @@ class RemovedSettingsConstants:
 
     REMOVED_PARAMS: ClassVar[dict[str, frozenset[str]]] = {
         NodeIds.SPEECH_GATE: frozenset({"singingOpensGate", "modelPath"}),
+        NodeIds.OUTPUT: frozenset({"dest"}),
     }

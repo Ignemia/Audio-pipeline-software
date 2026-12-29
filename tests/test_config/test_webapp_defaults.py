@@ -5,7 +5,6 @@ from typing import Any
 from src.config import DefaultSettingsFactory, OutputRoutingSettings, SettingsSchemaConstants
 from src.dsp_core import NodeIds
 from src.dsp_nodes.denoise import DenoiseParameterConfig
-from src.dsp_nodes.virtual_output import VirtualOutputNode
 from tests.support.webapp_module_runner import WebappModuleRunner
 
 # The page keeps these beside a node's parameters; the backend keeps them on the node itself.
@@ -25,8 +24,7 @@ class TestWebappDefaults:
         try:
             defaults = DefaultSettingsFactory.DEFAULT_NODE_PARAMS
             named = [defaults[node]["dev"] for node in (NodeIds.INPUT, NodeIds.ANC_INPUT)]
-            assert [*named, defaults[NodeIds.OUTPUT]["dest"]] == ["", "", ""]
-            assert VirtualOutputNode().m_get_all_parameters()["dest"] == ""
+            assert named == ["", ""]
             legacy = SettingsSchemaConstants.LEGACY_DEFAULT_DEST
             assert OutputRoutingSettings(legacy).m_get_master_output_device() == ""
         except Exception:

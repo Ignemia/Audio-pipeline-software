@@ -10,6 +10,5 @@ class IoNodeParamKeys:
     DC_BLOCK: str = "dcBlock"
     PHASE_INVERT: str = "phaseInvert"
     GAIN_SMOOTH_MS: str = "gainSmoothMs"
-    DEST: str = "dest"
     OUTPUT_CAP: str = "outputCap"
 

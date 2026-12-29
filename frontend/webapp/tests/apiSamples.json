@@ -202,7 +202,7 @@
             "bypassed": false,
             "mode": "adv",
             "active_preset": null,
-            "params": {"dest": "", "gain": 0.0, "outputCap": 0.0, "gainSmoothMs": 5.0}
+            "params": {"gain": 0.0, "outputCap": 0.0, "gainSmoothMs": 5.0}
           }
         },
         "graph": {

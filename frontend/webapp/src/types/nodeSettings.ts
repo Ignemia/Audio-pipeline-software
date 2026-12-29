@@ -26,7 +26,6 @@ export interface InputSettings extends SwitchableSettings {
 
 /** The settings of the virtual output. */
 export interface OutputSettings extends SwitchableSettings {
-  dest: string;
   gain: number;
   outputCap: number;
   gainSmoothMs: number;

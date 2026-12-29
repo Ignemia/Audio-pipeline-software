@@ -243,7 +243,6 @@ class TestUsageProfiles:
             kept: dict[str, dict[str, object]] = {
                 "denoise": {"model": "fastenhancer_m", "device": "npu"},
                 "input": {"dev": "My microphone"},
-                "output": {"dest": "My cable"},
                 "aec": {"refDevice": "My speakers"},
                 "speech_gate": {"backend": "heuristic", "failPolicy": "fail_closed"},
             }

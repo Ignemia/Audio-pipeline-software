@@ -127,7 +127,6 @@ class DefaultSettingsFactory:
             LimiterParamKeys.AUTO_RELEASE: LimiterConstants.DEFAULT_AUTO_RELEASE,
         },
         NodeIds.OUTPUT: {
-            IoNodeParamKeys.DEST: IoNodeConstants.DEFAULT_OUTPUT_DEST,
             IoNodeParamKeys.GAIN: 0.0,
             IoNodeParamKeys.OUTPUT_CAP: 0.0,
             IoNodeParamKeys.GAIN_SMOOTH_MS: IoNodeConstants.DEFAULT_SMOOTH_MS,

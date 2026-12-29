@@ -133,7 +133,7 @@ export function createDefaultNodeStates(): NodeStateMap {
       autoRelease: LimiterUiConstants.DEFAULT_AUTO_RELEASE,
       bypassed: false,
     },
-    output: { dest: '', gain: 0.0, outputCap: 0.0, gainSmoothMs: 5.0, bypassed: false },
+    output: { gain: 0.0, outputCap: 0.0, gainSmoothMs: 5.0, bypassed: false },
   } satisfies TypedNodeSettings;
 }
 

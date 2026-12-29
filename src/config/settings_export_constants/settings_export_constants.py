@@ -26,7 +26,6 @@ class SettingsExportConstants:
         NodeIds.INPUT: frozenset({IoNodeParamKeys.DEV}),
         NodeIds.ANC_INPUT: frozenset({IoNodeParamKeys.DEV}),
         NodeIds.AEC: frozenset({AecParamKeys.REF_DEVICE}),
-        NodeIds.OUTPUT: frozenset({IoNodeParamKeys.DEST}),
     }
     # The global settings that name a sound device; never exported and never imported, since
     # such a name can hold a person's name and means nothing on another computer.

@@ -52,12 +52,11 @@ class VirtualOutputNode(IoLevelNode):
             pass
 
     def m_restore_default_parameters(self) -> bool:
-        """Set and show the gain and output cap defaults and the default device."""
+        """Set and show the gain and output cap defaults."""
         try:
             results = [super().m_restore_default_parameters(), self.__m_cap.m_restore_defaults()]
             if not all(results):
                 return False
-            self.m_parameters[IoNodeParamKeys.DEST] = IoNodeConstants.DEFAULT_OUTPUT_DEST
             self.m_parameters[IoNodeParamKeys.OUTPUT_CAP] = self.__m_cap.m_get_cap_db()
             return True
         except Exception:
@@ -115,7 +114,7 @@ class VirtualOutputNode(IoLevelNode):
             pass
 
     def m_set_parameter(self, param_name: str, value: object) -> ServiceResult[bool]:
-        """Validate and apply master gain, outputCap ceiling, gainSmoothMs, or dest."""
+        """Validate and apply master gain, outputCap ceiling or gainSmoothMs."""
         try:
             if param_name != IoNodeParamKeys.OUTPUT_CAP:
                 return super().m_set_parameter(param_name, value)

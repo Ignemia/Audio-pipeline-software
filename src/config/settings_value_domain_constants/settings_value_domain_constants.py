@@ -266,8 +266,6 @@ class SettingsValueDomainConstants:
         IoNodeParamKeys.GAIN_SMOOTH_MS: IO_SMOOTH_DOMAIN,
     }
     OUTPUT_FIELDS: ClassVar[dict[str, IImportFieldDomain]] = {
-        IoNodeParamKeys.DEV: ImportFieldDomain.s_Text(),
-        IoNodeParamKeys.DEST: ImportFieldDomain.s_Text(),
         IoNodeParamKeys.GAIN: IO_GAIN_DOMAIN,
         IoNodeParamKeys.OUTPUT_CAP: ImportFieldDomain.s_FloatRange(
             LevelStageConstants.MIN_CAP_DB, LevelStageConstants.MAX_CAP_DB

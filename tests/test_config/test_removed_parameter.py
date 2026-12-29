@@ -1,4 +1,4 @@
-"""Settings files that still hold a removed setting of the speech gate load as before."""
+"""Settings files that still hold a removed setting load as before."""
 
 import json
 from pathlib import Path
@@ -14,6 +14,7 @@ from src.config import (
 )
 from src.dsp_cli import NodeSettingsLoader
 from src.dsp_core import NodeIds
+from src.dsp_nodes.io_common import IoNodeParamKeys
 from src.dsp_nodes.speech_gate import SpeechGateNode, SpeechGateParamKeys
 from tests.support.loader_probe import LoaderProbe
 
@@ -80,6 +81,32 @@ class TestRemovedParameter:
             assert probe.m_get_count(ImportAction.REJECTED) == 0
             skipped = probe.m_get_paths(ImportAction.SKIPPED)
             assert all(any(path.endswith(key) for path in skipped) for key in REMOVED)
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_the_old_device_name_of_the_output_is_left_out(self, tmp_path: Path) -> None:
+        """It can hold a person's name, so it must not stay where an export would show it."""
+        try:
+            version = SettingsSchemaConstants.CURRENT_SCHEMA_VERSION
+            params = {"dest": "Ann's cable", "gain": 2.5, "outputCap": -3.0}
+            document = {"schema_version": version, "nodes": {NodeIds.OUTPUT: {"params": params}}}
+            kept = {"gain": 2.5, "outputCap": -3.0}
+            repo = LocalJsonSettingsRepository(config_dir=tmp_path)
+            path = repo.m_get_settings_path()
+            path.write_text(json.dumps(document), encoding="utf-8")
+            store = PipelineStateStoreService(repository=repo)
+            outcome = store.m_initialize().m_get_data()
+            assert outcome is not None and not outcome.m_get_warnings()
+            saved = store.m_get_document_snapshot().m_get_nodes()[NodeIds.OUTPUT].m_get_params()
+            probe = LoaderProbe(DefaultSettingsFactory.s_CreateDefaultDocument(), document)
+            for taken in (saved, probe.m_get_params(NodeIds.OUTPUT)):
+                assert "dest" not in taken and {key: taken[key] for key in kept} == kept
+            assert probe.m_get_count(ImportAction.REJECTED) == 0
+            settings = NodeSettingsLoader.s_Load(path, NodeIds.OUTPUT).m_get_data()
+            assert settings is not None and settings.m_params == kept
+            assert NodeSettingsLoader.s_ValidateKeys(settings, IoNodeParamKeys).m_is_ok()
         except Exception:
             raise
         finally:
