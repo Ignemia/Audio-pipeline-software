@@ -187,6 +187,26 @@ class GateParameterConfig:
         finally:
             pass
 
+    def m_preview_band(
+        self, params: Mapping[str, object], from_defaults: bool
+    ) -> tuple[float, float]:
+        """Return the side-chain corners that params would lead to; nothing is stored."""
+        try:
+            settings = GateSettings() if from_defaults else self.__m_settings
+            corners = {
+                GateParamKeys.SIDECHAIN_HPF_HZ: settings.m_sidechain_hpf_hz,
+                GateParamKeys.SIDECHAIN_LPF_HZ: settings.m_sidechain_lpf_hz,
+            }
+            for key in corners.keys() & params.keys():
+                corner_hz = self.m_parse(key, params[key]).m_get_data()
+                if isinstance(corner_hz, float):  # a refused value changes nothing
+                    corners[key] = corner_hz
+            return corners[GateParamKeys.SIDECHAIN_HPF_HZ], corners[GateParamKeys.SIDECHAIN_LPF_HZ]
+        except Exception as exc:
+            raise RuntimeError(f"Gate side-chain corners were not read: {exc}") from exc
+        finally:
+            pass
+
     def m_store_thresholds(self, open_db: float, close_db: float) -> dict[str, object]:
         """Store both thresholds together; return them under their parameter keys."""
         try:

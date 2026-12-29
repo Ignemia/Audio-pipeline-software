@@ -558,7 +558,7 @@ $$a = 10^{\,dB/20}, \qquad dB = 20\log_{10}\!\big(\max(|x|,\varepsilon)\big), \q
 **Spectral, dynamics, and filter design primitives**
 
 - `FftEngine` (real FFT), `WindowFactory.s_HannPeriodic`, `StftFrameProcessor` (periodic sqrt-Hann, COLA normalisation) feed the AEC.
-- `BiquadDesigner.s_ButterSos` designs the Butterworth sections used by the gate's voice-band sidechain; `BiquadSosCascade` runs them with persistent float64 state.
+- `BiquadDesigner.s_ButterSos` designs the Butterworth sections used by the gate's voice-band sidechain, before the DSP thread takes the settings over (`IPreparedDesignNode`); `BiquadSosCascade` runs them with persistent float64 state.
 - `SubWindowMinimum` is the Cohen–Berdugo two-buffer running minimum used by the AEC's MCRA noise tracker. The gate's floor tracker (stationarity-gated median of sub-window means) is a different algorithm and stays inside the gate.
 - *(Implemented M12 Task 12-000 additions in `src/dsp_math/`)*: `DspUnitConverter.s_DbToLinearInto` (vectorized $10^{\text{dB}/20}$), `SlidingWindowMin` (van Herk-Gil-Werman C-speed block min), `CascadedBoxSmoother` (drift-free `int64` `1 << 32` fixed-point + vectorized `cumsum` 3-box $C^2$ FIR smoother), `TruePeakOversampler` (unmodified normative ITU-R BS.1770-4/5 Table 3 48-tap 4-phase polyphase FIR + aligned `|x[n - 6]|` impulse guard), and `KWeightingLoudnessMeter` (BS.1770-4 / Brecht De Man bilinear 2-stage K-weighting + `400 ms` momentary LUFS).
 

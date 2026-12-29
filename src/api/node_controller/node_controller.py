@@ -23,6 +23,7 @@ from src.diagnostics import RuntimeEventCategory
 from src.dsp_core import (
     AudioNode,
     ICalibratable,
+    IPreparedDesignNode,
     IVoiceModelHost,
     NodeIds,
     ServiceResult,
@@ -135,6 +136,8 @@ class NodeController(BaseApiController):
             with self.m_hold_changes(self.__m_state_store):
                 if isinstance(node, IVoiceModelHost):  # loading a model would stop the sound
                     node.m_prepare_vad_change(request.m_params)
+                if isinstance(node, IPreparedDesignNode):  # a filter design takes too long there
+                    node.m_prepare_design(request.m_params)
                 apply_res = self.__m_executor.m_execute(
                     lambda: self.m_apply_node_update(node, request)
                 )

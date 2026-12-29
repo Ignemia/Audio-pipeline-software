@@ -6,6 +6,7 @@ from src.dsp_core import (
     AudioNode,
     IDeferrableDesignNode,
     ILinkedParameterNode,
+    IPreparedDesignNode,
     IVoiceModelHost,
     NodeConfigMode,
     ServiceResult,
@@ -31,19 +32,20 @@ class SavedNodeSettingsApplier:
             pass
 
     def m_prepare(self, doc_nodes: dict[str, NodeSettingsModel]) -> bool:
-        """Before m_apply, off the DSP thread: load the speech detectors the document names.
+        """Before m_apply, off the DSP thread: load speech detectors and design filters.
 
         False when a node could not prepare its detector.
         """
         try:
             is_prepared = True
             for live_node in self.__m_graph.m_get_all_nodes():
+                node_cfg = doc_nodes.get(live_node.m_get_node_id())
+                params = {} if node_cfg is None else dict(node_cfg.m_get_params())
+                needs_reset = self.c_NeedsReset(live_node, node_cfg)
+                if isinstance(live_node, IPreparedDesignNode):  # a failed one is made in m_apply
+                    live_node.m_prepare_design(params, from_defaults=needs_reset)
                 if isinstance(live_node, IVoiceModelHost):
-                    node_cfg = doc_nodes.get(live_node.m_get_node_id())
-                    params = {} if node_cfg is None else dict(node_cfg.m_get_params())
-                    loaded = live_node.m_prepare_vad_change(
-                        params, from_defaults=self.c_NeedsReset(live_node, node_cfg)
-                    )
+                    loaded = live_node.m_prepare_vad_change(params, from_defaults=needs_reset)
                     is_prepared = loaded and is_prepared
             return is_prepared
         except Exception:

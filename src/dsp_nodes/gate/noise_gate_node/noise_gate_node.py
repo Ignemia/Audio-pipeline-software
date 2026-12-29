@@ -1,5 +1,7 @@
 """Real-time Noise Gate DSP node with voice-band sidechain & stationarity floor tracker."""
 
+from collections.abc import Mapping
+
 import numpy as np
 
 from src.dsp_core import (
@@ -10,6 +12,7 @@ from src.dsp_core import (
     DspLog,
     ICalibratable,
     ILatencyReportingNode,
+    IPreparedDesignNode,
     NodeConfigMode,
     NodeIds,
     NodeImplementationStatus,
@@ -22,12 +25,13 @@ from src.dsp_nodes.gate.gate_block_processor import GateBlockProcessor
 from src.dsp_nodes.gate.gate_constants import GateConstants
 from src.dsp_nodes.gate.gate_param_keys import GateParamKeys
 from src.dsp_nodes.gate.gate_parameter_config import GateParameterConfig
+from src.dsp_nodes.gate.gate_sidechain_filter import GateSidechainFilter
 from src.dsp_nodes.gate.gate_telemetry_keys import GateTelemetryKeys
 from src.dsp_nodes.gate.noise_gate_node.utils import Gate_Publish_Telemetry
 from src.dsp_nodes.gate.room_noise_calibrator import RoomNoiseCalibrator
 
 
-class NoiseGateNode(AudioNode, ICalibratable, ILatencyReportingNode):
+class NoiseGateNode(AudioNode, ICalibratable, ILatencyReportingNode, IPreparedDesignNode):
     """Real-time vocal Noise Gate with voice-band sidechain, floor guard, and 5-state FSM."""
 
     def __init__(
@@ -251,6 +255,18 @@ class NoiseGateNode(AudioNode, ICalibratable, ILatencyReportingNode):
         try:
             res = super().m_set_config_mode(mode)
             return self.__m_reconfigure_engines() and res
+        except Exception:
+            return False
+        finally:
+            pass
+
+    def m_prepare_design(self, params: Mapping[str, object], from_defaults: bool = False) -> bool:
+        """Off the DSP thread: design the side-chain filters for params (IPreparedDesignNode)."""
+        try:
+            bands = [self.__m_cfg.m_preview_band(params, from_defaults)]
+            if from_defaults:  # the node takes these first
+                bands.append(self.__m_cfg.m_preview_band({}, True))
+            return all(GateSidechainFilter.s_Prepare(self.m_sample_rate, *band) for band in bands)
         except Exception:
             return False
         finally:
