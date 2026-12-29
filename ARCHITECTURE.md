@@ -698,7 +698,7 @@ simply-voice/
     │   settings_value_domain_resolver, settings_version_archive, state_store_constants, state_store_json_keys,
     │   storage_constants, tolerant_settings_loader, ui_window_settings, usage_profile_catalog,
     │   usage_profile_entry, usage_profile_service, user_settings_document
-    └── visualizer/             # i_spectrum_audio_reader, i_spectrum_source, i_telemetry_packet_source, meter_ballistics_calculator, pipeline_telemetry_keys, pipeline_telemetry_packet, spectrum_analyzer_service, spectrum_constants, spectrum_frame, spectrum_tap, telemetry_collector_service, telemetry_constants, visualizer_package_info
+    └── visualizer/             # dsp_load_tracker, i_spectrum_audio_reader, i_spectrum_source, i_telemetry_packet_source, meter_ballistics_calculator, pipeline_telemetry_keys, pipeline_telemetry_packet, spectrum_analyzer_service, spectrum_constants, spectrum_frame, spectrum_tap, telemetry_collector_service, telemetry_constants, visualizer_package_info
 ```
 
 > **Enforced Structure (2026 Standards Overhaul)**: Every class across `src/`, `tools/`, and `tests/support/` lives in its own `<class_snake_case>/<class_snake_case>.py` package (`500` lines hard / `250` soft), uses Extended Hungarian notation (`s_Upper`, `c_Upper`, `m_snake`, `__m_snake`), returns explicit non-`None` typed outputs, and enforces `docstring` + `try...except...finally` guards. Frontend code strictly allows `vue`, `lodash`/`lodash-es`, `three`, and `axios`, with `.ra-*` / `.is-*` / `.has-*` BEM Stylus classes (`#id` selectors forbidden in `.styl`). Validated continuously by `tests/architecture/` (`test_dependencies.py`, `test_module_layout.py`, `test_standards.py`, `test_docs_sync.py`).

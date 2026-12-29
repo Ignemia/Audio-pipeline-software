@@ -9,6 +9,7 @@ import numpy as np
 from src.dsp_core import AudioNode, DspBaseConstants, DspLog, ServiceResult, StatusCode
 from src.dsp_graph.audition_constants import AuditionConstants
 from src.dsp_math import RingBufferMetrics
+from src.visualizer.dsp_load_tracker import DspLoadTracker
 from src.visualizer.i_telemetry_packet_source import ITelemetryPacketSource
 from src.visualizer.meter_ballistics_calculator import MeterBallisticsCalculator
 from src.visualizer.pipeline_telemetry_packet import PipelineTelemetryPacket
@@ -33,10 +34,7 @@ class TelemetryCollectorService(ITelemetryPacketSource):
             self.__m_in_meter: MeterBallisticsCalculator = MeterBallisticsCalculator()
             self.__m_out_meter: MeterBallisticsCalculator = MeterBallisticsCalculator()
             self.__m_latest_packet: PipelineTelemetryPacket | None = None
-            self.__m_deadline_misses: int = 0
-            self.__m_window_start_ns: int = 0
-            self.__m_window_max_us: float = 0.0
-            self.__m_prev_window_max_us: float = 0.0
+            self.__m_load: DspLoadTracker = DspLoadTracker()
         except Exception as exc:
             raise RuntimeError(f"Failed initializing TelemetryCollectorService: {exc}") from exc
         finally:
@@ -77,8 +75,8 @@ class TelemetryCollectorService(ITelemetryPacketSource):
 
             now_ns = time.perf_counter_ns()
             block_us = float(max(0, total_dsp_ns)) / DspBaseConstants.NS_PER_US
-            deadline_us = self.__m_deadline_us(block_len)
-            self.__m_update_load(block_us, deadline_us, now_ns)
+            deadline_us = DspLoadTracker.s_DeadlineUs(block_len, self.m_sample_rate)
+            self.__m_load.m_add_block(block_us, deadline_us, now_ns)
             if not self.__m_is_due(now_ns):
                 return False
 
@@ -86,8 +84,6 @@ class TelemetryCollectorService(ITelemetryPacketSource):
             # one reference swap: readers need no lock
             self.__m_latest_packet = self.__m_build_packet(
                 now_ns,
-                block_us,
-                deadline_us,
                 input_levels,
                 output_levels,
                 (*executed_nodes, *audition_nodes),
@@ -98,33 +94,6 @@ class TelemetryCollectorService(ITelemetryPacketSource):
         except Exception as exc:
             DspLog.s_RtException(TelemetryConstants.LOG_SLOT, exc)
             return False
-        finally:
-            pass
-
-    def __m_deadline_us(self, block_len: int) -> float:
-        """Time one block of block_len samples may take, in microseconds."""
-        try:
-            return (float(block_len) / float(self.m_sample_rate)) * DspBaseConstants.US_PER_SEC
-        except Exception as exc:
-            raise RuntimeError("Failed computing the block deadline") from exc
-        finally:
-            pass
-
-    def __m_update_load(self, block_us: float, deadline_us: float, now_ns: int) -> bool:
-        """Count a missed deadline and keep the slowest block of the last two windows."""
-        try:
-            if block_us > deadline_us:
-                self.__m_deadline_misses += 1
-            if now_ns - self.__m_window_start_ns >= TelemetryConstants.MAX_WINDOW_NS:
-                long_gap = now_ns - self.__m_window_start_ns >= 2 * TelemetryConstants.MAX_WINDOW_NS
-                self.__m_prev_window_max_us = 0.0 if long_gap else self.__m_window_max_us
-                self.__m_window_max_us = 0.0
-                self.__m_window_start_ns = now_ns
-            if block_us > self.__m_window_max_us:
-                self.__m_window_max_us = block_us
-            return True
-        except Exception as exc:
-            raise RuntimeError("Failed updating the load figures") from exc
         finally:
             pass
 
@@ -143,8 +112,6 @@ class TelemetryCollectorService(ITelemetryPacketSource):
     def __m_build_packet(
         self,
         now_ns: int,
-        block_us: float,
-        deadline_us: float,
         input_levels: tuple[float, float],
         output_levels: tuple[float, float],
         nodes: tuple[AudioNode, ...],
@@ -153,11 +120,6 @@ class TelemetryCollectorService(ITelemetryPacketSource):
     ) -> PipelineTelemetryPacket:
         """Put one packet together; the levels are (peak, rms) pairs in dBFS."""
         try:
-            raw_headroom = (
-                TelemetryConstants.PERCENT_MAX * (1.0 - (block_us / deadline_us))
-                if deadline_us > 0.0
-                else 0.0
-            )
             overruns = 0
             underruns = 0
             if read_ring_metrics is not None:
@@ -171,9 +133,9 @@ class TelemetryCollectorService(ITelemetryPacketSource):
 
             return PipelineTelemetryPacket(
                 timestamp_ns=now_ns,
-                total_dsp_us=block_us,
-                deadline_us=deadline_us,
-                headroom_pct=max(0.0, min(TelemetryConstants.PERCENT_MAX, raw_headroom)),
+                total_dsp_us=self.__m_load.m_get_block_us(),
+                deadline_us=self.__m_load.m_get_deadline_us(),
+                headroom_pct=self.__m_load.m_get_headroom_pct(),
                 input_peak_dbfs=input_levels[0],
                 input_rms_dbfs=input_levels[1],
                 output_peak_dbfs=output_levels[0],
@@ -182,8 +144,8 @@ class TelemetryCollectorService(ITelemetryPacketSource):
                 overrun_count=overruns,
                 underrun_count=underruns,
                 audition_label=audition_label,
-                deadline_miss_count=self.__m_deadline_misses,
-                max_dsp_us=max(self.__m_window_max_us, self.__m_prev_window_max_us),
+                deadline_miss_count=self.__m_load.m_get_miss_count(),
+                max_dsp_us=self.__m_load.m_get_max_us(),
             )
         except Exception as exc:
             raise RuntimeError("Failed building the telemetry packet") from exc
@@ -213,7 +175,7 @@ class TelemetryCollectorService(ITelemetryPacketSource):
             if pkt is not None:
                 return pkt.m_to_dict()
 
-            deadline_us = self.__m_deadline_us(self.__m_buffer_size)
+            deadline_us = DspLoadTracker.s_DeadlineUs(self.__m_buffer_size, self.m_sample_rate)
             return PipelineTelemetryPacket(
                 timestamp_ns=time.perf_counter_ns(),
                 total_dsp_us=0.0,
@@ -240,10 +202,7 @@ class TelemetryCollectorService(ITelemetryPacketSource):
             self.__m_out_meter.m_reset()
             self.__m_last_emit_ns = 0
             self.__m_latest_packet = None
-            self.__m_deadline_misses = 0
-            self.__m_window_start_ns = 0
-            self.__m_window_max_us = 0.0
-            self.__m_prev_window_max_us = 0.0
+            self.__m_load.m_reset()
             return True
         except Exception:
             return False
