@@ -11,7 +11,7 @@ from src.api.sse_packet_serializer import SsePacketSerializer
 from src.api.sse_stream_constants import SseStreamConstants
 from src.api.telemetry_stream_constants import TelemetryStreamConstants
 from src.common import WorkerThread
-from src.dsp_core import ServiceResult
+from src.dsp_core import ServiceResult, StatusCode
 from src.visualizer import ITelemetryPacketSource
 
 
@@ -30,7 +30,9 @@ class TelemetryStreamService(BaseSseStreamService):
         try:
             self.__m_source: ITelemetryPacketSource = source
             self.__m_registry: SseClientRegistry = (
-                registry if registry is not None else SseClientRegistry()
+                registry
+                if registry is not None
+                else SseClientRegistry(TelemetryStreamConstants.MAX_CLIENTS)
             )
             self.__m_period_s: float = 1.0 / max(1.0, rate_hz)
             self.__m_rate_hz: float = rate_hz
@@ -128,7 +130,7 @@ class TelemetryStreamService(BaseSseStreamService):
             res = self.__m_registry.m_register(SseStreamConstants.CHANNEL_CAPACITY)
             channel = res.m_get_data()
             if res.m_is_err() or channel is None:
-                return res
+                return ServiceResult.s_Err(self.m_get_capacity_message(), StatusCode.ERROR)
             with self.__m_lock:
                 seed = self.__m_last_frame
             if not seed:

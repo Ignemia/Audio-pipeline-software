@@ -12,6 +12,7 @@ from src.api import (
     HostOriginGuard,
     HttpControlServerService,
     SseClientRegistry,
+    SseStreamConstants,
     TelemetryController,
     TelemetryStreamConstants,
     TelemetryStreamService,
@@ -154,7 +155,7 @@ class TestTelemetryStreamApi:
     def test_slow_client_is_disconnected(self, monkeypatch: pytest.MonkeyPatch) -> None:
         """A client that stops reading is dropped once the write timeout elapses."""
         try:
-            monkeypatch.setattr(TelemetryStreamConstants, "SLOW_CLIENT_TIMEOUT_S", 0.3)
+            monkeypatch.setattr(SseStreamConstants, "SLOW_CLIENT_TIMEOUT_S", 0.3)
             source = FakeTelemetrySource(fresh=True, payload_bytes=65536)
             server, stream, port = self.__m_start(source, rate_hz=200.0)
             try:

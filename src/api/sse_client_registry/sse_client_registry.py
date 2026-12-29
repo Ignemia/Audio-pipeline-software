@@ -5,14 +5,13 @@ import time
 
 from src.api.sse_client_channel import SseClientChannel
 from src.api.sse_stream_constants import SseStreamConstants
-from src.api.telemetry_stream_constants import TelemetryStreamConstants
 from src.dsp_core import ServiceResult, StatusCode
 
 
 class SseClientRegistry:
     """Registers, broadcasts to and closes client channels; never blocks the publisher."""
 
-    def __init__(self, max_clients: int = TelemetryStreamConstants.MAX_CLIENTS) -> None:
+    def __init__(self, max_clients: int = SseStreamConstants.MAX_CLIENTS) -> None:
         """Create an empty registry with the given client cap."""
         try:
             self.__m_max_clients: int = max(1, max_clients)
@@ -29,7 +28,7 @@ class SseClientRegistry:
             with self.__m_lock:
                 if len(self.__m_channels) >= self.__m_max_clients:
                     return ServiceResult.s_Err(
-                        TelemetryStreamConstants.MSG_CAPACITY, code=StatusCode.ERROR
+                        SseStreamConstants.MSG_CAPACITY, code=StatusCode.ERROR
                     )
                 channel = SseClientChannel(capacity)
                 self.__m_channels.append(channel)

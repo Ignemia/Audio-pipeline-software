@@ -16,7 +16,7 @@ from src.api.http_server_constants import HttpServerConstants
 from src.api.i_sse_stream_service import ISseStreamService
 from src.api.mime_type_catalog import MimeTypeCatalog
 from src.api.sse_packet_serializer import SsePacketSerializer
-from src.api.telemetry_stream_constants import TelemetryStreamConstants
+from src.api.sse_stream_constants import SseStreamConstants
 from src.diagnostics import ApiActionLogger, RuntimeEventCategory
 from src.dsp_core import DspBaseConstants, ServiceResult, StatusCode
 
@@ -111,7 +111,7 @@ class SimplyVoiceHttpRequestHandler(http.server.BaseHTTPRequestHandler):
                 )
             if not self.__m_is_origin_allowed():  # every API route, KD-014
                 return self.__m_send_stream_error(
-                    TelemetryStreamConstants.HTTP_FORBIDDEN, TelemetryStreamConstants.MSG_FORBIDDEN
+                    HttpServerConstants.HTTP_FORBIDDEN, HttpServerConstants.MSG_FORBIDDEN
                 )
             route = self.m_dependencies.m_api_router.m_find_route(method, self.path)
             if route is not None:
@@ -146,7 +146,7 @@ class SimplyVoiceHttpRequestHandler(http.server.BaseHTTPRequestHandler):
         stream_svc = self.m_dependencies.m_browser_audio_stream
         if not self.__m_is_origin_allowed():
             return self.__m_send_stream_error(
-                TelemetryStreamConstants.HTTP_FORBIDDEN, TelemetryStreamConstants.MSG_FORBIDDEN
+                HttpServerConstants.HTTP_FORBIDDEN, HttpServerConstants.MSG_FORBIDDEN
             )
         if stream_svc is None:
             try:
@@ -231,7 +231,7 @@ class SimplyVoiceHttpRequestHandler(http.server.BaseHTTPRequestHandler):
         try:
             if not self.__m_is_origin_allowed():
                 return self.__m_send_stream_error(
-                    TelemetryStreamConstants.HTTP_FORBIDDEN, TelemetryStreamConstants.MSG_FORBIDDEN
+                    HttpServerConstants.HTTP_FORBIDDEN, HttpServerConstants.MSG_FORBIDDEN
                 )
         except Exception:
             self.close_connection = True
@@ -244,15 +244,15 @@ class SimplyVoiceHttpRequestHandler(http.server.BaseHTTPRequestHandler):
             channel = open_res.m_get_data()
             if open_res.m_is_err() or channel is None:
                 return self.__m_send_stream_error(
-                    TelemetryStreamConstants.HTTP_SERVICE_UNAVAILABLE,
+                    HttpServerConstants.HTTP_SERVICE_UNAVAILABLE,
                     open_res.m_get_message() or stream.m_get_capacity_message(),
                 )
-            self.send_response(TelemetryStreamConstants.HTTP_OK)
+            self.send_response(HttpServerConstants.HTTP_OK)
             for header_name, header_value in stream.m_get_stream_headers().items():
                 self.send_header(header_name, header_value)
             self.end_headers()
             self.close_connection = True
-            self.connection.settimeout(TelemetryStreamConstants.SLOW_CLIENT_TIMEOUT_S)
+            self.connection.settimeout(SseStreamConstants.SLOW_CLIENT_TIMEOUT_S)
             self.connection.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
             self.wfile.write(SsePacketSerializer.s_RetryPreamble(stream.m_get_retry_ms()))
             self.wfile.flush()
@@ -263,7 +263,7 @@ class SimplyVoiceHttpRequestHandler(http.server.BaseHTTPRequestHandler):
                     self.wfile.write(frame)
                 elif res.m_get_code() == StatusCode.WARNING:
                     self.wfile.write(
-                        SsePacketSerializer.s_Comment(TelemetryStreamConstants.KEEPALIVE_COMMENT)
+                        SsePacketSerializer.s_Comment(SseStreamConstants.KEEPALIVE_COMMENT)
                     )
                 else:
                     break
@@ -280,7 +280,7 @@ class SimplyVoiceHttpRequestHandler(http.server.BaseHTTPRequestHandler):
         try:
             if not self.__m_is_origin_allowed():
                 return self.__m_send_stream_error(
-                    TelemetryStreamConstants.HTTP_FORBIDDEN, TelemetryStreamConstants.MSG_FORBIDDEN
+                    HttpServerConstants.HTTP_FORBIDDEN, HttpServerConstants.MSG_FORBIDDEN
                 )
             if self.m_dependencies.m_recording_controller is None:
                 return self.m_send_json_response(

@@ -4,7 +4,7 @@ import threading
 import time
 from collections import deque
 
-from src.api.telemetry_stream_constants import TelemetryStreamConstants
+from src.api.sse_stream_constants import SseStreamConstants
 from src.dsp_core import ServiceResult, StatusCode
 
 
@@ -49,14 +49,14 @@ class SseClientChannel:
                 while True:
                     if self.__m_closed:
                         return ServiceResult.s_Err(
-                            TelemetryStreamConstants.MSG_CLOSED, code=StatusCode.ERROR
+                            SseStreamConstants.MSG_CLOSED, code=StatusCode.ERROR
                         )
                     if self.__m_frames:
                         return ServiceResult.s_Ok(self.__m_frames.popleft())
                     remaining = deadline - time.monotonic()
                     if remaining <= 0.0:
                         return ServiceResult.s_Err(
-                            TelemetryStreamConstants.MSG_TIMEOUT, code=StatusCode.WARNING
+                            SseStreamConstants.MSG_TIMEOUT, code=StatusCode.WARNING
                         )
                     self.__m_cond.wait(remaining)
         except Exception as exc:

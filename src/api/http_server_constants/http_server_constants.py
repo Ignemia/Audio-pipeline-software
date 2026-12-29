@@ -19,6 +19,9 @@ class HttpServerConstants:
     WEBAPP_REL_DIR: str = "frontend/webapp/dist"
     DEFAULT_INDEX_FILE: str = "index.html"
     HTTP_OK: int = HTTPStatus.OK
+    HTTP_FORBIDDEN: int = HTTPStatus.FORBIDDEN
+    HTTP_SERVICE_UNAVAILABLE: int = HTTPStatus.SERVICE_UNAVAILABLE
     HTTP_NOT_FOUND: int = HTTPStatus.NOT_FOUND
     HTTP_INTERNAL_ERROR: int = HTTPStatus.INTERNAL_SERVER_ERROR
     HEADER_CONTENT_LENGTH: str = "Content-Length"
+    MSG_FORBIDDEN: str = "Host or Origin not allowed"

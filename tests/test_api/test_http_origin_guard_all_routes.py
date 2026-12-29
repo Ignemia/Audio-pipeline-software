@@ -1,6 +1,7 @@
 """KD-014: every API route checks Host and Origin, and no response carries a CORS header."""
 
 import http.client
+import json
 from pathlib import Path
 
 import pytest
@@ -83,6 +84,23 @@ class TestHttpOriginGuardAllRoutes:
                 assert code == 200
                 same_site = {"Origin": f"http://localhost:{port}", **json_hdr}
                 assert self.c_Request(port, method, path, same_site)[0] == 200
+            finally:
+                server.m_stop()
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_refused_api_call_does_not_name_streams(self, tmp_path: Path) -> None:
+        """The refusal of an ordinary route speaks of no streaming endpoint."""
+        try:
+            server, port = self.c_Start(tmp_path)
+            try:
+                conn = http.client.HTTPConnection("127.0.0.1", port, timeout=3.0)
+                conn.request("GET", PATHS[0], headers=EVIL_HOST)
+                message = json.loads(conn.getresponse().read())["message"]
+                conn.close()
+                assert "stream" not in message.lower()
             finally:
                 server.m_stop()
         except Exception:
