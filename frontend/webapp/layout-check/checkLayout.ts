@@ -41,9 +41,7 @@ addEventListener('DOMContentLoaded', () => {
   document.head.append(style);
 });`;
 /** Problems that wait for their own fix; take a line out with it. */
-const KNOWN = [
-  /ra-node-aec Advanced Live: scrolls by .*ra-modal__body/, // with the warning about the monitor
-];
+const KNOWN: RegExp[] = [];
 /** Helpers of the steps below, inside the page. */
 const HELPERS = `
   const seen = (element) => element.checkVisibility();
