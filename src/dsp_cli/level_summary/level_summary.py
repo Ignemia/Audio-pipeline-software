@@ -1,5 +1,7 @@
 """Peak and RMS level summary for one clip."""
 
+from src.dsp_cli.cli_report_keys import CliReportKeys
+
 
 class LevelSummary:
     """Peak and RMS in dBFS for one clip."""
@@ -17,7 +19,10 @@ class LevelSummary:
     def m_to_dict(self) -> dict[str, float]:
         """Serialize for the JSON report."""
         try:
-            return {"peak_dbfs": self.m_peak_dbfs, "rms_dbfs": self.m_rms_dbfs}
+            return {
+                CliReportKeys.PEAK_DBFS: self.m_peak_dbfs,
+                CliReportKeys.RMS_DBFS: self.m_rms_dbfs,
+            }
         except Exception:
             return {}
         finally:

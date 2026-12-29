@@ -7,6 +7,7 @@ import numpy as np
 
 from src.dsp_cli.audio_clip import AudioClip
 from src.dsp_cli.cli_constants import CliConstants
+from src.dsp_cli.cli_report_keys import CliReportKeys
 from src.dsp_cli.level_summary import LevelSummary
 from src.dsp_cli.node_settings import NodeSettings
 from src.dsp_cli.render_result import RenderResult
@@ -73,19 +74,19 @@ class CliReportWriter:
         """Write the JSON report."""
         try:
             payload = {
-                "node": node_id,
-                "sample_rate": source.m_sample_rate,
-                "frames": source.m_get_frames(),
-                "channels": source.m_get_channel_count(),
-                "input": CliReportWriter.s_Measure(source).m_to_dict(),
-                "output": CliReportWriter.s_Measure(result.m_clip).m_to_dict(),
-                "settings": {
-                    "enabled": settings.m_enabled,
-                    "mode": settings.m_mode,
-                    "params": settings.m_params,
+                CliReportKeys.NODE: node_id,
+                CliReportKeys.SAMPLE_RATE: source.m_sample_rate,
+                CliReportKeys.FRAMES: source.m_get_frames(),
+                CliReportKeys.CHANNELS: source.m_get_channel_count(),
+                CliReportKeys.INPUT: CliReportWriter.s_Measure(source).m_to_dict(),
+                CliReportKeys.OUTPUT: CliReportWriter.s_Measure(result.m_clip).m_to_dict(),
+                CliReportKeys.SETTINGS: {
+                    CliReportKeys.ENABLED: settings.m_enabled,
+                    CliReportKeys.MODE: settings.m_mode,
+                    CliReportKeys.PARAMS: settings.m_params,
                 },
-                "telemetry": result.m_telemetry,
-                "warnings": result.m_warnings,
+                CliReportKeys.TELEMETRY: result.m_telemetry,
+                CliReportKeys.WARNINGS: result.m_warnings,
             }
             try:
                 path.write_text(

@@ -657,10 +657,10 @@ simply-voice/
     │   audio_graph_service, audio_pipeline_service, audio_tap_fan_out, audition_constants, audition_selection,
     │   audition_shadow_pool, compiled_execution_plan, dsp_package_info, graph_constants, graph_edge, graph_json_keys,
     │   pipeline_block_output, pipeline_fault_summary, shadow_slot
-    ├── dsp_cli/                # one class per directory (16): offline per-node runner (arguments, settings loader, WAV I/O, block renderer,
+    ├── dsp_cli/                # one class per directory (17): offline per-node runner (arguments, settings loader, WAV I/O, block renderer,
     │                           #   report writer)
-    │   argparse_exit_error, audio_clip, cli_argument_parser, cli_constants, cli_dsp_log_sink, cli_report_writer,
-    │   cli_request, configured_node_factory, level_summary, node_cli_runner, node_settings, node_settings_loader,
+    │   argparse_exit_error, audio_clip, cli_argument_parser, cli_constants, cli_dsp_log_sink, cli_report_keys,
+    │   cli_report_writer, cli_request, configured_node_factory, level_summary, node_cli_runner, node_settings, node_settings_loader,
     │   non_exiting_argument_parser, offline_block_renderer, render_result, wav_file_io
     ├── diagnostics/            # one class per directory (28): runtime log, probes, telemetry trace and debug captures (section 6c;
     │                           #   docs/plans/m04_003_debug_probes_plan.md; --telemetry is use-at-your-own-risk)
