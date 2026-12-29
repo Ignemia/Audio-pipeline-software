@@ -28,7 +28,7 @@ test('a refused setting without a reason says that the app refused it', async ()
   bridge.online = true;
   answers['PUT /api/global'] = { isRefused: true };
   assert.equal(await syncGlobalSettings({ mic: 'Line' }), false);
-  assert.equal(ui.toast.message, 'Audio config error: the app refused the change');
+  assert.equal(ui.toast.message, 'The setting was not saved. The app refused it.');
 });
 
 test('a refused monitor stream says the reason the app sends, else the status', async () => {

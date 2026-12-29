@@ -137,10 +137,10 @@ test('the pill says healthy, counts the faults or names the degraded nodes', () 
   assert.deepEqual(pill(health()), ['is-ok', 'DSP Healthy']);
   const faults = summarizeDspHealth({ degraded: false }, { count: 3, last_error: 'gate: boom' });
   assert.deepEqual(pill(faults), ['is-warn', 'DSP Faults: 3']);
-  assert.match(healthPillView(faults).title, /3 DSP error\(s\).*\nLast error: gate: boom$/);
-  const degraded = health({ degraded: true, bypassed_nodes: ['gate'], failing_nodes: ['hpf'], consecutive_errors: 2 });
+  assert.match(healthPillView(faults).title, /^Errors since the start: 3\..*\nLast error: gate: boom$/);
+  const degraded = health({ degraded: true, bypassed_nodes: ['gate (audition)'], failing_nodes: ['hpf'], consecutive_errors: 2 });
   assert.deepEqual(pill(degraded), ['is-degraded', 'DSP Degraded (2)']);
-  assert.match(healthPillView(degraded).title, /Auto-bypassed: gate\nFailing now: hpf\nConsecutive worker errors: 2/);
+  assert.match(healthPillView(degraded).title, /errors: Noise Gate \(audition\)\. Tried again .*\nErrors now: High-Pass Filter\nErrors in a row: 2/);
   assert.deepEqual(pill(health({ degraded: true })), ['is-degraded', 'DSP Degraded']);
 });
 
@@ -153,6 +153,6 @@ test('a node is marked as bypassed, failing or recovered, and not when it is swi
   const states = ['hpf', 'comp', 'gate', 'eq', 'aec'].map((id) => nodeFaultState(summary, id));
   assert.deepEqual(states, ['bypassed', 'failing', 'recovered', 'ok', 'ok']);
   assert.deepEqual(states.map(nodeFaultBadgeText), ['AUTO-BYPASS', 'FAULT', 'RECOVERED', '', '']);
-  assert.equal(nodeFaultTooltip(summary, 'gate'), 'Recovered — 4 contained failure(s) since start.\nLast error: boom');
-  assert.equal(nodeFaultTooltip(summary, 'aec'), 'No contained DSP failures reported for this node.');
+  assert.equal(nodeFaultTooltip(summary, 'gate'), 'Works again. Errors since the start: 4.\nLast error: boom');
+  assert.equal(nodeFaultTooltip(summary, 'aec'), 'No errors reported for this node.');
 });

@@ -6,7 +6,7 @@ import type { MonitorTarget, OutputRoutingPayload, ServerAudioDevice, SinkStatus
 import { unreadText, type ReadOutcome } from './deviceOptions';
 import { showToast } from './wsBridge';
 import { record, recordOrNull, text } from './apiValues';
-import { apiCall, dataOf, errorText, fetchData, isSuccess, messageOf } from './wsHttp';
+import { apiCall, dataOf, failureText, fetchData, isSuccess, messageOf, REFUSED_TEXT } from './wsHttp';
 import { bridge } from './wsState';
 
 
@@ -92,13 +92,13 @@ export async function putOutputRouting(patch: OutputRoutingPayload): Promise<boo
     const res = await apiCall('PUT', API_PATHS.outputRouting, patch);
     const data = dataOf(res);
     if (!res.ok || !isSuccess(res) || !data) {
-      showToast(`Output routing error: ${messageOf(res, 'Unable to update output routing')}`, 'error', TOAST_LONG_MS);
+      showToast(`The output was not changed. ${messageOf(res, REFUSED_TEXT)}`, 'error', TOAST_LONG_MS);
       return false;
     }
     applyRouting(data);
     return true;
   } catch (err) {
-    showToast(`Output routing failed: ${errorText(err)}`, 'error', TOAST_LONG_MS);
+    showToast(`The output was not changed. ${failureText(err)}`, 'error', TOAST_LONG_MS);
     return false;
   } finally {
     routingChanges += 1;
@@ -167,7 +167,7 @@ export async function refreshDevices(): Promise<boolean> {
     const res = await apiCall('POST', API_PATHS.devicesRefresh, {});
     const data = dataOf(res);
     if (!res.ok || !isSuccess(res) || !data) {
-      showToast(`Device refresh failed: ${messageOf(res, 'Unable to refresh the device list')}`, 'error', TOAST_LONG_MS);
+      showToast(`The device list was not refreshed. ${messageOf(res, REFUSED_TEXT)}`, 'error', TOAST_LONG_MS);
       return false;
     }
     applyDevices(data);
@@ -175,7 +175,7 @@ export async function refreshDevices(): Promise<boolean> {
     showToast('Device list refreshed', 'success', TOAST_BRIEF_MS);
     return true;
   } catch (err) {
-    showToast(`Device refresh failed: ${errorText(err)}`, 'error', TOAST_LONG_MS);
+    showToast(`The device list was not refreshed. ${failureText(err)}`, 'error', TOAST_LONG_MS);
     return false;
   }
 }

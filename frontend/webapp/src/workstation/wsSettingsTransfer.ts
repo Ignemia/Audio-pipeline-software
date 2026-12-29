@@ -6,7 +6,7 @@ import { TOAST_BRIEF_MS, TOAST_LONG_MS, TOAST_NORMAL_MS } from '../constants/toa
 import { triggerBrowserDownload } from './browserDownload';
 import { showToast } from './wsBridge';
 import { record, text } from './apiValues';
-import { apiCall, dataOf, errorText, isSuccess, messageOf } from './wsHttp';
+import { apiCall, dataOf, failureText, isSuccess, messageOf } from './wsHttp';
 import { bridge, ui } from './wsState';
 
 /** Save the settings of the app as a file. */
@@ -27,7 +27,7 @@ export async function exportSettings(): Promise<boolean> {
     if (written) showToast(SettingsTransferConstants.TOASTS.exported.replace('{filename}', filename), 'success', TOAST_BRIEF_MS);
     return written;
   } catch (err) {
-    showToast(SettingsTransferConstants.TOASTS.exportFailed.replace('{reason}', errorText(err)), 'error', TOAST_NORMAL_MS);
+    showToast(SettingsTransferConstants.TOASTS.exportFailed.replace('{reason}', failureText(err)), 'error', TOAST_NORMAL_MS);
     return false;
   }
 }
@@ -85,7 +85,7 @@ export async function importSettingsFile(file: File | null): Promise<boolean> {
     );
     return true;
   } catch (err) {
-    showToast(SettingsTransferConstants.TOASTS.importFailed.replace('{reason}', errorText(err)), 'error', TOAST_LONG_MS);
+    showToast(SettingsTransferConstants.TOASTS.importUnanswered.replace('{reason}', failureText(err)), 'error', TOAST_LONG_MS);
     return false;
   }
 }

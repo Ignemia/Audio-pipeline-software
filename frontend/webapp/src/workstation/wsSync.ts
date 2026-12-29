@@ -4,7 +4,7 @@ import { API_PATHS } from '../constants/apiPaths';
 import { ref } from 'vue';
 import { GateUiConstants } from '../constants/gateUiConstants.ts';
 import { CUSTOM_PRESET_ID } from '../constants/overarchingPresets';
-import { DEFAULT_SPEAKER_ID } from '../constants/pipelineDefaults';
+import { DEFAULT_SPEAKER_ID, NODE_CATALOG_META } from '../constants/pipelineDefaults';
 import { APP_NOT_RUNNING_TOAST, NO_ANSWER_PREVIEW_TOAST, NO_ANSWER_TOAST, TOAST_BRIEF_MS, TOAST_LONG_MS } from '../constants/toastConstants';
 import type { GraphEdge, InputPortRole, NodeBaseState, NodeId } from '../types/pipeline';
 import { num, numOrNull, record, recordOrNull } from './apiValues';
@@ -15,7 +15,7 @@ import { onGraphTopologyChanged } from './wsAudition';
 import { applyHydratedSettings, micDeviceIndex, showToast } from './wsBridge';
 import { refillSettings } from './settingsSession';
 import { isAncEdge } from './wireGeometry';
-import { apiCall, dataOf, errorText, isSuccess, messageOf } from './wsHttp';
+import { apiCall, dataOf, failureText, isSuccess, messageOf, REFUSED_TEXT } from './wsHttp';
 import { refreshOutputRouting } from './wsOutputRouting';
 import { closeReplacedNodePopup } from './wsPopup';
 import {
@@ -103,7 +103,7 @@ export async function syncGlobalSettings(payload: GlobalSyncPayload): Promise<bo
     if (typeof deviceIndex === 'number' && !Number.isNaN(deviceIndex)) Object.assign(body, { input_device_index: deviceIndex });
     const res = await apiCall('PUT', API_PATHS.global, body);
     if (!res.ok || !isSuccess(res)) {
-      showToast(`Audio config error: ${messageOf(res, 'the app refused the change')}`, 'error');
+      showToast(`The setting was not saved. ${messageOf(res, REFUSED_TEXT)}`, 'error');
       return false;
     }
     const serverBuf = numOrNull(record(dataOf(res)?.engine_config).buffer_size);
@@ -119,9 +119,9 @@ export async function saveGlobalSettingsAndSay(payload: GlobalSyncPayload): Prom
   const previousBuffer = globalState.buffer;
   if (!(await syncGlobalSettings(payload))) return false;
   if (payload.buffer === undefined && globalState.buffer !== previousBuffer) {
-    showToast(`Microphone switched · buffer auto-set to ${globalState.buffer} samples`, 'success', TOAST_BRIEF_MS);
+    showToast(`Microphone switched. The buffer size is now ${globalState.buffer} samples.`, 'success', TOAST_BRIEF_MS);
   } else {
-    showToast(payload.buffer ? `Settings saved (${payload.buffer} samples)` : 'Global settings saved', 'success', TOAST_BRIEF_MS);
+    showToast('Settings saved', 'success', TOAST_BRIEF_MS);
   }
   return true;
 }
@@ -203,10 +203,10 @@ export async function syncFullSettingsSnapshot(): Promise<boolean> {
     };
     const res = await apiCall('PUT', API_PATHS.settings, { settings: docPayload });
     if (!res.ok || !isSuccess(res)) {
-      showToast(`Settings sync error: ${messageOf(res, 'Invalid settings')}`, 'error');
+      showToast(`The settings were not saved. ${messageOf(res, REFUSED_TEXT)}`, 'error');
       return false;
     }
-    showToast(`Preset & settings saved (${globalState.buffer} samples)`, 'success', TOAST_BRIEF_MS);
+    showToast('Preset and settings saved', 'success', TOAST_BRIEF_MS);
     return true;
   } catch {
     return tellChangeLost();
@@ -223,7 +223,7 @@ export async function resetAllSettings(): Promise<boolean> {
     const res = await apiCall('POST', API_PATHS.settingsReset, {});
     const data = dataOf(res);
     if (!res.ok || !isSuccess(res) || !data) {
-      showToast(`Reset error: ${messageOf(res, 'Unable to reset')}`, 'error');
+      showToast(`The settings were not reset. ${messageOf(res, REFUSED_TEXT)}`, 'error');
       return false;
     }
     if (player.isPlaying()) await player.stop();
@@ -238,7 +238,7 @@ export async function resetAllSettings(): Promise<boolean> {
     showToast('↺ Settings reset to factory defaults', 'success', TOAST_BRIEF_MS);
     return true;
   } catch (err) {
-    showToast(`Reset failed: ${errorText(err)}`, 'error');
+    showToast(`The settings were not reset. ${failureText(err)}`, 'error');
     return false;
   }
 }
@@ -258,7 +258,7 @@ export async function syncGraphEdges(
         active_nodes: Array.from(activeNodes),
       });
       if (res.ok && isSuccess(res)) return true;
-      showToast(`Graph rejected: ${messageOf(res, 'Cycle detected')}`, 'error');
+      showToast(`The wiring was not changed. ${messageOf(res, REFUSED_TEXT)}`, 'error');
       return false;
     } catch {
       return tellChangeLost();
@@ -279,7 +279,7 @@ async function putNodeParams(nodeId: NodeId, body: Record<string, unknown>): Pro
   try {
     const res = await apiCall('PUT', `${API_PATHS.nodes}/${encodeURIComponent(nodeId)}`, body);
     if (!res.ok) {
-      showToast(`Node error: ${messageOf(res, 'Invalid parameter')}`, 'error');
+      showToast(`${NODE_CATALOG_META[nodeId].title} was not changed. ${messageOf(res, REFUSED_TEXT)}`, 'error');
       return false;
     }
     if (nodeId === 'eq') takeEqResponse(dataOf(res));
@@ -373,7 +373,7 @@ export async function syncLoopbackDevice(deviceId: string, enabled = true): Prom
   try {
     const res = await apiCall('POST', API_PATHS.audioLoopback, { device_id: deviceId || DEFAULT_SPEAKER_ID, enabled: Boolean(enabled) });
     if (!res.ok) {
-      showToast(`Loopback error: ${messageOf(res, 'Unable to switch playback reference')}`, 'error');
+      showToast(`The speaker for the echo cancellation was not changed. ${messageOf(res, REFUSED_TEXT)}`, 'error');
       return false;
     }
     return true;

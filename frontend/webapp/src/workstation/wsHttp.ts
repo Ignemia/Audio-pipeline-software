@@ -1,4 +1,6 @@
 // Minimal fetch wrapper for the app's API: no-store GETs, JSON bodies.
+import { NO_ANSWER_PREVIEW_TOAST } from '../constants/toastConstants.ts';
+
 /** The answer to one request. */
 export interface ApiResult {
   ok: boolean;
@@ -44,10 +46,18 @@ export function errorText(err: unknown): string {
   return err instanceof Error ? err.message : String(err);
 }
 
+/** Why an action failed, in words for the user: a request that nothing answers throws a TypeError. */
+export function failureText(err: unknown): string {
+  return err instanceof TypeError ? NO_ANSWER_PREVIEW_TOAST : errorText(err);
+}
+
 /** True when the app says the request worked. */
 export function isSuccess(result: ApiResult): boolean {
   return Boolean(result.json && result.json.success);
 }
+
+/** Stands in for the reason when the app gives none. */
+export const REFUSED_TEXT = 'The app refused it.';
 
 /** The reason the app gives, or the fallback. */
 export function messageOf(result: ApiResult, fallback: string): string {

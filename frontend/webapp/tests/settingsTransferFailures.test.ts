@@ -76,7 +76,7 @@ test('a refused import shows the reason of the server', async () => {
   assert.equal(ui.importReportOpen, false, 'there is no report to show');
   serverIsGone();
   assert.equal(await importSettingsFile(chosen('{}')), false);
-  assert.deepEqual(toast(), ['Import refused: Failed to fetch', 'error']);
+  assert.deepEqual(toast(), ['The settings were not imported. The app does not answer.', 'error']);
 });
 
 test('without the server, export and import say that it is not running', async () => {
@@ -99,7 +99,7 @@ test('a refused or unanswered export names the reason', async () => {
   assert.deepEqual(toast(), ['Export failed: the app refused the export', 'error']);
   serverIsGone();
   assert.equal(await exportSettings(), false);
-  assert.deepEqual(toast(), ['Export failed: Failed to fetch', 'error']);
+  assert.deepEqual(toast(), ['Export failed: The app does not answer.', 'error']);
 });
 
 test('an export downloads the document under the name of the server', async () => {

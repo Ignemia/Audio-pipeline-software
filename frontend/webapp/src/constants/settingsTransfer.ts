@@ -38,6 +38,7 @@ export class SettingsTransferConstants {
     exportFailed: 'Export failed: {reason}',
     exported: '↓ Exported {filename}',
     importFailed: 'Import refused: {reason}',
+    importUnanswered: 'The settings were not imported. {reason}',
     imported: '↑ Imported {applied} applied · {clamped} clamped · {rejected} rejected · {skipped} skipped',
     refused: '↑ Import refused: this file was written by a newer settings version.',
     reportEmpty: 'The file contained no importable settings field.',

@@ -179,7 +179,7 @@ Run the DSP contract test suite:
 
 ### Expected Results:
 - Selecting a different microphone snaps the slider to that mic's recommended buffer size and displays the *Auto-matched to microphone* note until overridden.
-- Toast confirms `Settings saved (512 samples)` (or chosen size).
+- Toast confirms `Settings saved`, and the slider keeps the chosen size.
 - On the **Graph view**, the `Mic Input` card shows your chosen microphone name.
 
 ---
@@ -211,7 +211,7 @@ Run the DSP contract test suite:
 
 ### Expected Results:
 - Valid rewiring compiles immediately.
-- Feedback cycle triggers an error toast (`Graph rejected: Feedback cycle rejected...`) and automatically reverts the offending cable on the canvas.
+- Feedback cycle triggers an error toast (`The wiring was not changed. The wires would make a loop`) and automatically reverts the offending cable on the canvas.
 
 ---
 

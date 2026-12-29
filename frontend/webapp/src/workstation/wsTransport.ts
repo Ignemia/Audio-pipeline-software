@@ -11,7 +11,7 @@ import { heardNameOf } from './auditionLabel';
 import { createSpeakerShare, type PausableMonitor } from './speakerShare';
 import { refreshRecordingCount, showToast } from './wsBridge';
 import { isServerMonitor, monitorTargetLabel } from './wsOutputRouting';
-import { apiCall, dataOf, errorText, isSuccess, messageOf } from './wsHttp';
+import { apiCall, dataOf, failureText, isSuccess, messageOf, REFUSED_TEXT } from './wsHttp';
 import { bridge, globalState, reviewHref } from './wsState';
 
 export const player = new BrowserAudioMonitorPlayer();
@@ -74,7 +74,7 @@ export const popupRecordLabel = computed(() => (bridge.isRecording ? bridge.recL
 export function handleMonitorStreamEnded(reason: string): boolean {
   if (!bridge.isRecording) {
     bridge.monitorEnabled = false;
-    showToast(`Monitor stream ended: ${reason || 'disconnected'}`, 'error');
+    showToast(`Live monitoring stopped. ${reason || 'The connection ended.'}`, 'error');
   }
   syncPlayerFlag();
   return true;
@@ -88,6 +88,7 @@ export async function toggleMonitor(): Promise<boolean> {
   }
   const server = isServerMonitor();
   const nextEnabled = server ? !bridge.monitorEnabled : !(bridge.monitorEnabled && player.isPlaying());
+  const unswitched = `Live monitoring could not be ${nextEnabled ? 'started' : 'stopped'}.`;
   try {
     if (nextEnabled && !server) {
       player.setEngineBufferSize(parseInt(globalState.buffer, 10));
@@ -98,7 +99,7 @@ export async function toggleMonitor(): Promise<boolean> {
       if (nextEnabled) await player.stop();
       bridge.monitorEnabled = false;
       syncPlayerFlag();
-      showToast(`Monitor error: ${messageOf(res, 'Unable to start audio device')}`, 'error');
+      showToast(`${unswitched} ${messageOf(res, REFUSED_TEXT)}`, 'error');
       return false;
     }
     bridge.monitorEnabled = nextEnabled;
@@ -119,7 +120,7 @@ export async function toggleMonitor(): Promise<boolean> {
   } catch (err) {
     if (nextEnabled) await player.stop();
     syncPlayerFlag();
-    showToast(`Monitor connection failed: ${errorText(err)}`, 'error');
+    showToast(`${unswitched} ${failureText(err)}`, 'error');
     return false;
   }
 }
@@ -154,7 +155,7 @@ export async function toggleRecord(): Promise<boolean> {
     try {
       const res = await apiCall('POST', `${API_PATHS.recordings}/start`, {});
       if (!res.ok || !isSuccess(res)) {
-        showToast(`Recording error: ${messageOf(res, 'Unable to start recording')}`, 'error');
+        showToast(`The recording did not start. ${messageOf(res, REFUSED_TEXT)}`, 'error');
         return false;
       }
       bridge.isRecording = true;
@@ -166,7 +167,7 @@ export async function toggleRecord(): Promise<boolean> {
       showToast(`⏺ Recording Raw Mic + ${label} (monitor keeps playing)`, 'success');
       return true;
     } catch (err) {
-      showToast(`Recording failed: ${errorText(err)}`, 'error');
+      showToast(`The recording did not start. ${failureText(err)}`, 'error');
       return false;
     }
   }
@@ -187,13 +188,13 @@ export async function toggleRecord(): Promise<boolean> {
       });
       return true;
     }
-    showToast(`Recording finalize warning: ${messageOf(res, 'Unknown error')}`, 'error');
+    showToast(`The recording was not saved properly. ${messageOf(res, REFUSED_TEXT)}`, 'error');
     return false;
   } catch (err) {
     bridge.isRecording = false;
     stopRecTimer();
     syncPlayerFlag();
-    showToast(`Stop recording failed: ${errorText(err)}`, 'error');
+    showToast(`The recording could not be stopped. ${failureText(err)}`, 'error');
     return false;
   }
 }

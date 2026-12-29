@@ -22,6 +22,6 @@ export class DspHealthUiConstants {
   static BADGE_AUTO_BYPASS = 'AUTO-BYPASS';
   static BADGE_FAULT = 'FAULT';
   static BADGE_RECOVERED = 'RECOVERED';
-  static TOOLTIP_HEALTHY = 'All DSP nodes processed the last block without a contained failure.';
-  static TOOLTIP_UNKNOWN = 'DSP health unavailable: the app did not report it.';
+  static TOOLTIP_HEALTHY = 'All nodes work.';
+  static TOOLTIP_UNKNOWN = 'The app did not report how the nodes work.';
 }

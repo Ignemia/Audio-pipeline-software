@@ -1,7 +1,8 @@
 // Summarises GET /api/state dsp_health + dsp_errors into the status bar pill view model and
 // per-node fault badge states. Fail-safe on bad payloads.
 import { DspHealthUiConstants } from '../constants/dspHealthUiConstants.ts';
-import type { FaultedNode } from '../types/pipeline';
+import { NODE_CATALOG_META } from '../constants/pipelineDefaults.ts';
+import type { FaultedNode, NodeId } from '../types/pipeline';
 
 /** How a filter is doing. */
 export type NodeFaultState = 'ok' | 'recovered' | 'failing' | 'bypassed';
@@ -84,6 +85,14 @@ function lastErrorOf(summary: DspHealthSummary | null, entry: FaultedNode | unde
   return summary ? summary.lastError : '';
 }
 
+/** Nodes of the report by the names on their cards; the copy that only the monitor hears keeps its mark. */
+function nodeNames(ids: string[]): string {
+  return ids.map((entry) => {
+    const [id, ...mark] = entry.split(' ');
+    return [NODE_CATALOG_META[id as NodeId]?.title ?? id, ...mark].join(' ');
+  }).join(', ');
+}
+
 /** The explanation shown on a faulted card. */
 export function nodeFaultTooltip(summary: DspHealthSummary | null, nodeId: string): string {
   const entry = faultMap(summary).get(nodeId);
@@ -91,10 +100,10 @@ export function nodeFaultTooltip(summary: DspHealthSummary | null, nodeId: strin
   const lastError = lastErrorOf(summary, entry);
   const state = nodeFaultState(summary, nodeId);
   const headline = {
-    ok: 'No contained DSP failures reported for this node.',
-    recovered: `Recovered — ${total} contained failure(s) since start.`,
-    failing: `Failing now — ${total} contained failure(s), breaker not yet tripped.`,
-    bypassed: `Circuit breaker OPEN — node auto-bypassed after ${total} contained failure(s).`,
+    ok: 'No errors reported for this node.',
+    recovered: `Works again. Errors since the start: ${total}.`,
+    failing: `This node has errors now. Errors since the start: ${total}.`,
+    bypassed: `Switched off after repeated errors (${total} since the start). It is tried again when you change one of its settings.`,
   }[state];
   return lastError ? `${headline}\nLast error: ${lastError}` : headline;
 }
@@ -115,11 +124,11 @@ export function healthPillView(summary: DspHealthSummary | null): HealthPillView
   const affected = new Set([...summary.bypassed, ...summary.failing]);
   if (summary.degraded) {
     const lines = [
-      'Audio is flowing with reduced processing.',
-      summary.bypassed.length > 0 ? `Auto-bypassed: ${summary.bypassed.join(', ')}` : '',
-      summary.failing.length > 0 ? `Failing now: ${summary.failing.join(', ')}` : '',
-      `Consecutive worker errors: ${summary.consecutive}`,
-      `DSP errors since start (contained node failures + dropped blocks): ${summary.errorCount}`,
+      'The sound keeps running, but not every node works.',
+      summary.bypassed.length > 0 ? `Switched off after repeated errors: ${nodeNames(summary.bypassed)}. Tried again when you change a setting of it.` : '',
+      summary.failing.length > 0 ? `Errors now: ${nodeNames(summary.failing)}` : '',
+      `Errors in a row: ${summary.consecutive}`,
+      `Errors since the start: ${summary.errorCount}`,
       summary.lastError ? `Last error: ${summary.lastError}` : '',
     ];
     return {
@@ -134,9 +143,7 @@ export function healthPillView(summary: DspHealthSummary | null): HealthPillView
       visible: true,
       stateClass: 'is-warn',
       label: `${DspHealthUiConstants.LABEL_FAULTS}: ${summary.errorCount}`,
-      title: summary.lastError
-        ? `${summary.errorCount} DSP error(s) since start (contained node failures + dropped blocks); processing continued.\nLast error: ${summary.lastError}`
-        : `${summary.errorCount} DSP error(s) since start (contained node failures + dropped blocks); processing continued.`,
+      title: `Errors since the start: ${summary.errorCount}. The sound kept running.${summary.lastError ? `\nLast error: ${summary.lastError}` : ''}`,
     };
   }
   return { visible: true, stateClass: 'is-ok', label: DspHealthUiConstants.LABEL_HEALTHY, title: DspHealthUiConstants.TOOLTIP_HEALTHY };

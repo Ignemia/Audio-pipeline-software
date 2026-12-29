@@ -18,7 +18,7 @@ class GraphConstants:
     MSG_MAX_NODES: str = "Maximum graph node capacity reached"
     MSG_MAX_EDGES: str = "Maximum graph edge capacity reached"
     MSG_SELF_LOOP: str = "Self-loop edge is forbidden in DAG"
-    MSG_CYCLE_DETECTED: str = "Feedback cycle rejected; previous valid topology preserved"
+    MSG_CYCLE_DETECTED: str = "The wires would make a loop"
     MSG_PLAN_COMPILED: str = "Audio DAG compiled cleanly"
     MSG_VOICE_MODELS_LOADED: str = "Detector model loaded"
     MSG_VOICE_MODELS_UNUSED: str = (
