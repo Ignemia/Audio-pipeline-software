@@ -9,7 +9,7 @@ const { audioDevices } = await import('../src/workstation/audioDevices.ts');
 const { connection } = await import('../src/workstation/connection.ts');
 const { activeNodes, globalState, graphEdges, nodePositions, nodeStates, windowSize } = await import('../src/workstation/wsState.ts');
 const { discardSettings, enterSettings, saveSettings } = await import('../src/workstation/settingsSession.ts');
-const { onSelectGlobalMic, onSelectGlobalOverarching, selectGlobalMode } = await import('../src/workstation/settingsEdit.ts');
+const { onSelectGlobalMic, onSelectGlobalOverarching, selectGlobalMode, setSettingsDraftBuffer } = await import('../src/workstation/settingsEdit.ts');
 const { syncAuditionStateFromServer } = await import('../src/workstation/wsAudition.ts');
 const { OVERARCHING_PRESETS } = await import('../src/constants/overarchingPresets.ts');
 const defaults = await import('../src/constants/pipelineDefaults.ts');
@@ -151,4 +151,28 @@ test('without a new preset only the global values are saved', async () => {
       mic: 'Legacy Headset Mic', input_device_index: 2, phones: '', buffer: 480,
     },
   }]);
+});
+
+test('a level of detail that was not changed leaves every node on its own, and is not sent', async () => {
+  nodeStates.gate.mode = 'adv';
+  await saveWith(() => setSettingsDraftBuffer('256'));
+  const [sent] = sentTo('PUT /api/global');
+  assert.equal(sent.buffer, 256);
+  assert.equal('app_mode' in sent, false, 'the app would give it to every node');
+  assert.deepEqual([nodeStates.gate.mode, nodeStates.comp.mode], ['adv', 'basic']);
+  const [document] = await saveWith(() => onSelectGlobalOverarching('far_quiet'));
+  assert.deepEqual([document.nodes.gate.mode, document.nodes.comp.mode, document.global.app_mode], ['adv', 'basic', 'basic']);
+});
+
+test('a changed level of detail goes to every node', async () => {
+  nodeStates.gate.mode = 'adv';
+  const [document] = await saveWith(() => {
+    selectGlobalMode('adv');
+    onSelectGlobalOverarching('far_quiet');
+  });
+  assert.equal(document.global.app_mode, 'adv');
+  assert.deepEqual(new Set(Object.values(document.nodes as Json).map((node) => node.mode)), new Set(['adv']));
+  await saveWith(() => selectGlobalMode('basic'));
+  assert.equal(sentTo('PUT /api/global').at(-1)?.app_mode, 'basic');
+  assert.deepEqual(new Set(Object.values(nodeStates).map((node) => node.mode)), new Set(['basic']));
 });

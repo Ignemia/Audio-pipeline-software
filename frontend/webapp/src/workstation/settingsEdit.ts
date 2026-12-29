@@ -140,12 +140,13 @@ function adoptIntoDialog({ mode, mic, buffer }: SettingsDraft): () => void {
   };
 }
 
-/** All nodes with the chosen level of detail, and with the values of a newly chosen preset. */
-function chosenNodes(mode: ConfigMode, preset: OverarchingPreset | null): NodeStateMap {
+/** All nodes with a newly chosen level of detail and the values of a newly chosen preset; none without either. */
+function chosenNodes(newMode: ConfigMode | undefined, preset: OverarchingPreset | null): Partial<NodeStateMap> {
+  if (!newMode && !preset) return {};
   const nodes = deepCopy(nodeStates);
   if (preset?.values) applyOverarchingValues(nodes, preset.values);
   for (const key of Object.keys(nodes) as NodeId[]) {
-    nodes[key].mode = mode;
+    if (newMode) nodes[key].mode = newMode;
     // The equalizer keeps its preset name until its new voice preset is in.
     if (preset && key !== 'eq') delete nodes[key]._activePreset;
   }
@@ -160,15 +161,17 @@ export function applySettingsDraft(): void {
   if (preset) closeReplacedNodePopup();
   const undoDialog = adoptIntoDialog(draft);
   applyGameWarning();
+  // The app gives a level it is sent to every node, so one the user left alone is not sent.
+  const newMode = draft.mode === globalState.appMode ? undefined : draft.mode;
   const globals: GlobalSyncPayload = {
-    app_mode: draft.mode,
+    ...(newMode ? { app_mode: newMode } : {}),
     active_overarching: preset ? draft.overarching : globalState.activeOverarching,
     hardware_tier: globalState.hardwareTier,
     mic: draft.mic,
     input_device_index: micDeviceIndex(draft.mic),
     buffer: parseInt(draft.buffer, 10),
   };
-  const values = { ...pageValuesOf(globals), ...chosenNodes(draft.mode, preset) };
+  const values = { ...pageValuesOf(globals), ...chosenNodes(newMode, preset) };
   void saveChange(values, () => settingsLine(() => sendSettings(globals, preset, draft.monitorChoice))).then((isTaken) => {
     if (isTaken || !connection.online) return;
     undoDialog();
