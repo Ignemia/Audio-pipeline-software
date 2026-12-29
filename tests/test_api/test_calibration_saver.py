@@ -1,6 +1,8 @@
 """CalibrationSaver: how the wait for a measurement ends, and what becomes of its result."""
 
 import importlib
+from collections.abc import Generator
+from contextlib import contextmanager
 from pathlib import Path
 
 import pytest
@@ -109,6 +111,52 @@ class TestCalibrationSaver:
             assert store.m_flush_now().m_is_ok()
             reloaded, _ = self.c_Store(tmp_path)
             assert self.c_Threshold(reloaded, NodeIds.GATE) == self.MEASURED_DB
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_no_import_comes_between_taking_and_saving(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """The measured value would be written over the imported one, which is live by then."""
+        try:
+            workers = ManualPeriodicWorker.s_Install(monkeypatch, calibration_saver)
+            store, _ = self.c_Store(tmp_path)
+            saver, node = CalibrationSaver(store), ScriptedCalibratable()
+            hold, take = store.m_hold_changes, node.m_consume_calibration_result
+            held: list[bool] = []  # one entry while the settings are held
+            taken_while_held: list[bool] = []
+
+            @contextmanager
+            def Note_Hold() -> Generator[None]:
+                """Hold the settings and remember it."""
+                try:
+                    with hold():
+                        held.append(True)
+                        yield
+                except Exception:
+                    raise
+                finally:
+                    held.clear()
+
+            def Note_Take() -> CalibrationResult | None:
+                """Take the result and note whether an import could come now."""
+                try:
+                    taken_while_held.append(bool(held))
+                    return take()
+                except Exception:
+                    raise
+                finally:
+                    pass
+
+            monkeypatch.setattr(store, "m_hold_changes", Note_Hold)
+            monkeypatch.setattr(node, "m_consume_calibration_result", Note_Take)
+            node.m_result = CalibrationResult({"thresh": self.MEASURED_DB})
+            assert saver.m_watch(NodeIds.GATE, node).m_is_ok()
+            workers[0].m_step()
+            assert taken_while_held == [True]
+            assert self.c_Threshold(store, NodeIds.GATE) == self.MEASURED_DB
         except Exception:
             raise
         finally:

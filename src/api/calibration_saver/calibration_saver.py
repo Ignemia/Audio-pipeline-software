@@ -47,9 +47,13 @@ class CalibrationSaver:
             pass
 
     def __m_check(self) -> bool:
-        """Save a result and end; end also when the node was reset and measures no more."""
+        """Save a result and end; end also when the node was reset and measures no more.
+
+        No settings change comes between taking the result and saving it. An import that was
+        first has reset the node, so there is no result left to write over its values.
+        """
         try:
-            with self.__m_lock:
+            with self.__m_state_store.m_hold_changes(), self.__m_lock:
                 node = self.__m_node
                 if node is None:
                     return self.__m_worker.m_request_stop()
