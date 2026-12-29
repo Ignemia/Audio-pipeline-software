@@ -38,8 +38,8 @@ const emit = defineEmits<{
       @keydown.space.prevent="emit('open-class', box.cls.id)"
     >
       <title>{{ box.cls.name }}{{ box.cls.bases.length ? ` (${box.cls.bases.join(', ')})` : '' }} — open its flowcharts</title>
-      <rect :x="box.x" :y="box.y" :width="box.w" :height="box.h" rx="6" class="ra-modcanvas-uml__box" />
-      <rect :x="box.x" :y="box.y" :width="box.w" height="24" rx="6" class="ra-modcanvas-uml__head" />
+      <rect :x="box.x" :y="box.y" :width="box.width" :height="box.height" rx="6" class="ra-modcanvas-uml__box" />
+      <rect :x="box.x" :y="box.y" :width="box.width" height="24" rx="6" class="ra-modcanvas-uml__head" />
       <text :x="box.x + 10" :y="box.y + 16" class="ra-modcanvas-uml__name">{{ box.title }}</text>
       <text
         v-for="(method, idx) in box.methods"

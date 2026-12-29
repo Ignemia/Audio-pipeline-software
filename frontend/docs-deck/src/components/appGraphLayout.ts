@@ -87,8 +87,8 @@ function placeClasses(classes: DecodedClass[], perRow: number, moduleX: number, 
     more: 0,
     x: moduleX + MODULE_PAD + (i % perRow) * (CLASS_W + CLASS_GAP),
     y: moduleY + MODULE_HEAD + Math.floor(i / perRow) * (CLASS_H + CLASS_GAP),
-    w: CLASS_W,
-    h: CLASS_H,
+    width: CLASS_W,
+    height: CLASS_H,
   }));
 }
 
@@ -139,24 +139,24 @@ export function buildAppGraph(
     const list = sortColumn(byColumn[col] ?? []);
     if (list.length === 0) return;
     const perRow = classesPerRow(list, expanded);
-    const w = list.some((mod) => expanded.has(mod.module)) ? moduleWidth(perRow) : CLOSED_W;
+    const width = list.some((mod) => expanded.has(mod.module)) ? moduleWidth(perRow) : CLOSED_W;
     let y = 0;
     for (const mod of list) {
       const isOpen = expanded.has(mod.module);
       const own = byModule[mod.module] ?? [];
-      const h = moduleHeight(mod, perRow, isOpen);
+      const height = moduleHeight(mod, perRow, isOpen);
       const placed = isOpen ? placeClasses(own, perRow, x, y) : [];
-      boxes.push({ mod, col, expanded: isOpen, x, y, w, h, classes: placed, innerLinks: [] });
+      boxes.push({ mod, col, expanded: isOpen, x, y, width, height, classes: placed, innerLinks: [] });
       for (const { cls, ...rect } of placed) {
-        placeOf.set(cls.id, { id: cls.id, module: mod.module, x: rect.x, y: rect.y, w: rect.w, h: rect.h });
+        placeOf.set(cls.id, { id: cls.id, module: mod.module, x: rect.x, y: rect.y, width: rect.width, height: rect.height });
       }
-      if (!isOpen) for (const cls of own) placeOf.set(cls.id, { id: mod.module, module: mod.module, x, y, w, h });
-      y += h + MODULE_GAP;
+      if (!isOpen) for (const cls of own) placeOf.set(cls.id, { id: mod.module, module: mod.module, x, y, width, height });
+      y += height + MODULE_GAP;
     }
-    labels.push(...placeLabel(label, x, w));
-    x += w + COLUMN_GAP;
+    labels.push(...placeLabel(label, x, width));
+    x += width + COLUMN_GAP;
   });
-  const labelRects = labels.map((line) => ({ x: line.x, y: line.y - LABEL_LINE_H, w: 1, h: LABEL_LINE_H }));
+  const labelRects = labels.map((line) => ({ x: line.x, y: line.y - LABEL_LINE_H, width: 1, height: LABEL_LINE_H }));
   const places = new Map([...placeOf.values()].map((place) => [place.id, place]));
   return { boxes, links: linkPlaces(edges, placeOf), labels, bounds: boundsOf([...boxes, ...labelRects]), places };
 }

@@ -42,7 +42,7 @@ function isLinked(src: string, dst: string): boolean {
     v-slot="{ wasDrag }"
     class="ra-plan-diagram"
     label="Class diagram of the plan"
-    :content="{ x: 0, y: 0, w: diagram.width, h: diagram.height }"
+    :content="{ x: 0, y: 0, width: diagram.width, height: diagram.height }"
     :height="viewHeight"
     :reset-key="diagram.boxes.map((box) => box.cls.name).join()"
     wheel-needs-ctrl
@@ -75,7 +75,7 @@ function isLinked(src: string, dst: string): boolean {
         @keydown.enter="emit('select', box.cls.name)"
         @keydown.space.prevent="emit('select', box.cls.name)"
       >
-        <rect :x="box.x" :y="box.y" :width="box.w" :height="box.h" rx="6" />
+        <rect :x="box.x" :y="box.y" :width="box.width" :height="box.height" rx="6" />
         <text :x="box.x + 10" :y="box.y + 17" class="ra-plan-box__name">{{ box.cls.name }}</text>
         <text :x="box.x + 10" :y="box.y + 32" class="ra-plan-box__meta">
           «{{ box.cls.stereotype }}» · {{ box.cls.change }}{{ inCode.has(box.cls.name) ? ' · ✓ in code' : '' }}

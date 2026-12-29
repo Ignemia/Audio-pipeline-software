@@ -81,7 +81,7 @@ async function focusModule(name: string): Promise<void> {
   const box = layout.value.boxes.find((entry) => entry.mod.module === name);
   if (!box) return;
   const origin = { x: box.x - FOCUS_MARGIN_X, y: box.y - FOCUS_MARGIN_Y };
-  const size = { w: box.w + FOCUS_MARGIN_X * 2, h: box.h + FOCUS_MARGIN_Y * 2 };
+  const size = { width: box.width + FOCUS_MARGIN_X * 2, height: box.height + FOCUS_MARGIN_Y * 2 };
   canvas.value?.fitTo({ ...origin, ...size }, FOCUS_PAD, FOCUS_MAX_ZOOM);
 }
 
@@ -189,8 +189,8 @@ onMounted(async () => {
         <rect
           :x="layout.group.x"
           :y="layout.group.y"
-          :width="layout.group.w"
-          :height="layout.group.h"
+          :width="layout.group.width"
+          :height="layout.group.height"
           rx="14"
           class="ra-modcanvas__group"
         />

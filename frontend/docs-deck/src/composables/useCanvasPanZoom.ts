@@ -36,9 +36,9 @@ export function useCanvasPanZoom(svgRef: Ref<SVGSVGElement | null>) {
   const transform = computed(() => `translate(${view.x} ${view.y}) scale(${view.zoom})`);
 
   /** The size of the drawing area on the screen. */
-  function viewportSize(): { w: number; h: number } {
+  function viewportSize(): { width: number; height: number } {
     const rect = svgRef.value?.getBoundingClientRect();
-    return { w: rect?.width ?? 1, h: rect?.height ?? 1 };
+    return { width: rect?.width ?? 1, height: rect?.height ?? 1 };
   }
 
   /** Zoom so that the point under (pointX, pointY) stays where it is. */
@@ -108,12 +108,12 @@ export function useCanvasPanZoom(svgRef: Ref<SVGSVGElement | null>) {
 
   /** Scale and centre the view so that the area is in sight. */
   function fitTo(area: Rect, pad = 40, maxZoom = 1.1): void {
-    const { w, h } = viewportSize();
-    const fitting = Math.min((w - pad * 2) / area.w, (h - pad * 2) / area.h, maxZoom);
+    const { width, height } = viewportSize();
+    const fitting = Math.min((width - pad * 2) / area.width, (height - pad * 2) / area.height, maxZoom);
     const zoom = clampNumber(fitting, MIN_ZOOM, MAX_ZOOM);
     view.zoom = zoom;
-    view.x = (w - area.w * zoom) / 2 - area.x * zoom;
-    view.y = (h - area.h * zoom) / 2 - area.y * zoom;
+    view.x = (width - area.width * zoom) / 2 - area.x * zoom;
+    view.y = (height - area.height * zoom) / 2 - area.y * zoom;
   }
 
   /** Move the view to the box that the keyboard focus reached, unless it is in view or a drag is running. */
@@ -129,8 +129,8 @@ export function useCanvasPanZoom(svgRef: Ref<SVGSVGElement | null>) {
 
   /** Zoom in or out around the middle of the drawing area. */
   function zoomBy(factor: number): void {
-    const { w, h } = viewportSize();
-    zoomAt(w / 2, h / 2, view.zoom * factor);
+    const { width, height } = viewportSize();
+    zoomAt(width / 2, height / 2, view.zoom * factor);
   }
 
   /** Back to the drawing at full size, from its top left corner. */

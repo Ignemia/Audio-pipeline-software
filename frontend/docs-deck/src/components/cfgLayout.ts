@@ -31,7 +31,7 @@ const LABEL_DROP = 4;
 export interface CfgBox {
   x: number;
   y: number;
-  h: number;
+  height: number;
   kind: CfgNodeKind;
   /** The whole text of the step, and the lines of it that fit into the box. */
   label: string;
@@ -56,7 +56,7 @@ export interface CfgPicture {
 interface Slot {
   id: number;
   isLane: boolean;
-  w: number;
+  width: number;
   x: number;
   /** Where it would stand straight below what leads into it. */
   wantedX: number;
@@ -72,7 +72,7 @@ interface Row {
 
 /** The middle of a slot. */
 function middleOf(slot: Slot): number {
-  return slot.x + slot.w / 2;
+  return slot.x + slot.width / 2;
 }
 
 /** The places of every row: the boxes in it, and one lane per box that arrows pass it for. */
@@ -84,7 +84,7 @@ function fillRows(cfg: CfgMethodDoc, forward: CfgEdge[], rowOf: Map<number, numb
     const { slots } = rows[rowIndex]!;
     if (slots.some((slot) => slot.id === id && slot.isLane === isLane)) return;
     const depth = isLane ? -1 : (depthOf.get(id) ?? 0);
-    slots.push({ id, isLane, w: isLane ? LANE_W : CFG_NODE_W, x: 0, wantedX: Number.POSITIVE_INFINITY, depth });
+    slots.push({ id, isLane, width: isLane ? LANE_W : CFG_NODE_W, x: 0, wantedX: Number.POSITIVE_INFINITY, depth });
   };
   for (const [id] of cfg.nodes) add(rowOf.get(id) ?? 0, id, false);
   for (const { source, target } of forward) {
@@ -109,17 +109,17 @@ function placeSlots(rows: Row[], forward: CfgEdge[], rowOf: Map<number, number>,
         const isDirect = rowOf.get(source) === rowIndex - 1;
         const from = above.slots.find((slot) => slot.id === (isDirect ? source : target) && slot.isLane !== isDirect)!;
         const slot = slotToward(row, rowIndex, target, rowOf);
-        slot.wantedX = Math.min(slot.wantedX, middleOf(from) - slot.w / 2);
+        slot.wantedX = Math.min(slot.wantedX, middleOf(from) - slot.width / 2);
       }
     }
     row.slots.sort(
       (first, second) =>
-        first.wantedX + first.w / 2 - (second.wantedX + second.w / 2) || second.depth - first.depth || first.id - second.id
+        first.wantedX + first.width / 2 - (second.wantedX + second.width / 2) || second.depth - first.depth || first.id - second.id
     );
     let free = left;
     for (const slot of row.slots) {
       slot.x = Math.max(free, Number.isFinite(slot.wantedX) ? slot.wantedX : left);
-      free = slot.x + slot.w + COLUMN_GAP;
+      free = slot.x + slot.width + COLUMN_GAP;
     }
   });
 }
@@ -132,7 +132,7 @@ function arrowDown(edge: CfgEdge, rows: Row[], boxes: Map<number, CfgBox>, rowOf
   const first = rowOf.get(edge.source)!;
   const last = rowOf.get(edge.target)!;
   const turnY = rows[first]!.bottom;
-  let d = `M${startX},${source.y + source.h} L${startX},${turnY}`;
+  let d = `M${startX},${source.y + source.height} L${startX},${turnY}`;
   let nextX = target.x + CFG_NODE_W / 2;
   for (let index = first + 1; index < last; index += 1) {
     const row = rows[index]!;
@@ -153,7 +153,7 @@ function arrowBack(edge: CfgEdge, laneX: number, rows: Row[], boxes: Map<number,
   const lowY = rows[rowOf.get(edge.source)!]!.bottom + BACK_TURN;
   const highY = loop.y - BACK_TURN;
   const endX = loop.x + CFG_NODE_W / 4;
-  const d = `M${startX},${source.y + source.h} L${startX},${lowY} L${laneX},${lowY} L${laneX},${highY} L${endX},${highY} L${endX},${loop.y}`;
+  const d = `M${startX},${source.y + source.height} L${startX},${lowY} L${laneX},${lowY} L${laneX},${highY} L${endX},${highY} L${endX},${loop.y}`;
   return { d, labelX: startX + EDGE_LABEL_GAP, labelY: lowY, label: edge.label };
 }
 
@@ -172,13 +172,13 @@ export function layoutCfg(cfg: CfgMethodDoc): CfgPicture {
     row.top = y;
     row.bottom = y;
     for (const slot of row.slots) {
-      width = Math.max(width, slot.x + slot.w + RIGHT_ROOM);
+      width = Math.max(width, slot.x + slot.width + RIGHT_ROOM);
       const step = steps.get(slot.id);
       if (slot.isLane || !step) continue;
       const lines = wrapText(step.label, LABEL_CHARS, LABEL_LINES);
-      const h = NODE_PAD_H + lines.length * CFG_LINE_H;
-      nodes.set(slot.id, { x: slot.x, y, h, ...step, lines });
-      row.bottom = Math.max(row.bottom, y + h);
+      const height = NODE_PAD_H + lines.length * CFG_LINE_H;
+      nodes.set(slot.id, { x: slot.x, y, height, ...step, lines });
+      row.bottom = Math.max(row.bottom, y + height);
     }
     y = row.bottom + ROW_GAP;
   }

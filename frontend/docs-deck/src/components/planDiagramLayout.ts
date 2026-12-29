@@ -67,8 +67,8 @@ function layerIndex(layer: string, order: readonly string[]): number {
 function freeHeightNear(crossed: PlanBox[], wanted: number): number {
   /** True when a line at this height stays clear of every crossed box. */
   const isFree = (height: number): boolean =>
-    crossed.every((box) => height < box.y - CHANNEL_CLEARANCE || height > box.y + box.h + CHANNEL_CLEARANCE);
-  const beside = crossed.flatMap((box) => [box.y - ROW_GAP / 2, box.y + box.h + ROW_GAP / 2]);
+    crossed.every((box) => height < box.y - CHANNEL_CLEARANCE || height > box.y + box.height + CHANNEL_CLEARANCE);
+  const beside = crossed.flatMap((box) => [box.y - ROW_GAP / 2, box.y + box.height + ROW_GAP / 2]);
   const free = [wanted, ...beside].filter(isFree);
   return free.sort((left, right) => Math.abs(left - wanted) - Math.abs(right - wanted))[0] ?? wanted;
 }
@@ -82,11 +82,11 @@ function routeRelation(rel: PlanRelation, index: number, boxes: ReadonlyMap<stri
   const targetBox = boxes.get(rel.dst);
   if (!sourceBox || !targetBox) return null;
   const lane = (index % LANES) * LANE_STEP;
-  const sourceY = sourceBox.y + sourceBox.h / 2;
-  const targetY = targetBox.y + targetBox.h / 2;
+  const sourceY = sourceBox.y + sourceBox.height / 2;
+  const targetY = targetBox.y + targetBox.height / 2;
   const side = Math.sign(targetBox.x - sourceBox.x);
-  const startX = sourceBox.x + (side < 0 ? 0 : sourceBox.w);
-  const endX = targetBox.x + (side > 0 ? 0 : targetBox.w);
+  const startX = sourceBox.x + (side < 0 ? 0 : sourceBox.width);
+  const endX = targetBox.x + (side > 0 ? 0 : targetBox.width);
   const bend = side === 0 ? SAME_COL_BEND + lane : side * (COL_GAP / 2 - BEND_INSET + lane);
   const bendX = startX + bend;
   let path = `M${startX},${sourceY} H${bendX}`;
@@ -125,9 +125,9 @@ export function layoutPlanDiagram(
     let y = PAD + COL_LABEL_ROOM;
     for (const cls of members) {
       const lines = boxLines(cls);
-      const h = HEADER_H + lines.length * LINE_H + BOX_FOOT;
-      boxes.set(cls.name, { cls, x: col.x, y, w: COL_WIDTH, h, lines });
-      y += h + ROW_GAP;
+      const boxHeight = HEADER_H + lines.length * LINE_H + BOX_FOOT;
+      boxes.set(cls.name, { cls, x: col.x, y, width: COL_WIDTH, height: boxHeight, lines });
+      y += boxHeight + ROW_GAP;
     }
     height = Math.max(height, y);
   }

@@ -22,7 +22,7 @@ function crossings(cfg: CfgMethodDoc): string[] {
         Array.from({ length: 41 }, (_, i) => i / 40).some((part) => {
           const x = x1 + (x2 - x1) * part;
           const y = y1 + (y2 - y1) * part;
-          return boxes.some((box) => x > box.x && x < box.x + CFG_NODE_W && y > box.y && y < box.y + box.h);
+          return boxes.some((box) => x > box.x && x < box.x + CFG_NODE_W && y > box.y && y < box.y + box.height);
         })
       )
     )
@@ -56,7 +56,7 @@ const cfg: CfgMethodDoc = {
 test('a step stands below everything that leads to it', () => {
   const { nodes } = layoutCfg(cfg);
   for (const [source, target] of cfg.edges) {
-    if (target > source) assert.ok(nodes.get(target)!.y > nodes.get(source)!.y + nodes.get(source)!.h);
+    if (target > source) assert.ok(nodes.get(target)!.y > nodes.get(source)!.y + nodes.get(source)!.height);
   }
 });
 

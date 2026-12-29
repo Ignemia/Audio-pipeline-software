@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import './deckHarness.ts';
 
 const { buildAppGraph } = await import('../src/components/appGraphLayout.ts');
-type Rect = { x: number; y: number; w: number; h: number };
+type Rect = { x: number; y: number; width: number; height: number };
 
 const COLUMNS = ['Low', 'High', 'Empty'];
 const SIZES: Record<string, number> = { 'src.a': 150, 'src.b': 1, 'src.c': 7 };
@@ -32,8 +32,8 @@ function build(...open: string[]) {
 }
 
 function overlap(left: Rect, right: Rect): boolean {
-  const beside = left.x + left.w <= right.x || right.x + right.w <= left.x;
-  return !beside && left.y + left.h > right.y && right.y + right.h > left.y;
+  const beside = left.x + left.width <= right.x || right.x + right.width <= left.x;
+  return !beside && left.y + left.height > right.y && right.y + right.height > left.y;
 }
 
 function anyOverlap(rects: Rect[]): boolean {
@@ -46,10 +46,10 @@ test('every class stands inside its module and covers no other', () => {
   assert.equal(anyOverlap(boxes), false);
   for (const box of boxes) {
     assert.equal(anyOverlap(box.classes), false);
-    const right = Math.max(...box.classes.map((inner) => inner.x + inner.w));
-    const bottom = Math.max(...box.classes.map((inner) => inner.y + inner.h));
-    assert.ok(right <= box.x + box.w && bottom <= box.y + box.h);
-    assert.ok(box.x + box.w <= bounds.x + bounds.w && box.y + box.h <= bounds.y + bounds.h);
+    const right = Math.max(...box.classes.map((inner) => inner.x + inner.width));
+    const bottom = Math.max(...box.classes.map((inner) => inner.y + inner.height));
+    assert.ok(right <= box.x + box.width && bottom <= box.y + box.height);
+    assert.ok(box.x + box.width <= bounds.x + bounds.width && box.y + box.height <= bounds.y + bounds.height);
   }
 });
 
@@ -69,6 +69,6 @@ test('a closed module stands for its classes and makes room', () => {
     'src.c.1 uses src.a',
   ]);
   assert.equal(closed.boxes[0]!.classes.length, 0);
-  assert.ok(closed.bounds.h < build(...Object.keys(SIZES)).bounds.h);
+  assert.ok(closed.bounds.height < build(...Object.keys(SIZES)).bounds.height);
   assert.deepEqual(build().links.map((link) => `${link.from}>${link.to}`), ['src.c>src.a']);
 });

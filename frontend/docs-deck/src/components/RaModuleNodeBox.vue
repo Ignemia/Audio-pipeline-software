@@ -27,7 +27,7 @@ const displayName = computed(() => truncate(props.box.mod.module, 30));
     @mouseenter="emit('hover', box.mod.module)"
     @mouseleave="emit('hover', null)"
   >
-    <rect :x="box.x" :y="box.y" :width="box.w" :height="box.h" rx="10" class="ra-modcanvas-node__frame" />
+    <rect :x="box.x" :y="box.y" :width="box.width" :height="box.height" rx="10" class="ra-modcanvas-node__frame" />
     <g
       class="ra-modcanvas-node__header"
       role="button"
@@ -39,15 +39,15 @@ const displayName = computed(() => truncate(props.box.mod.module, 30));
       @keydown.space.prevent="emit('toggle', box.mod.module)"
     >
       <title>{{ box.mod.module }} — click to {{ box.expanded ? 'collapse' : 'show its classes' }}</title>
-      <rect :x="box.x" :y="box.y" :width="box.w" :height="box.expanded ? 40 : box.h" rx="10" class="ra-modcanvas-node__hit" />
+      <rect :x="box.x" :y="box.y" :width="box.width" :height="box.expanded ? 40 : box.height" rx="10" class="ra-modcanvas-node__hit" />
       <text :x="box.x + 12" :y="box.y + 23" class="ra-modcanvas-node__name">{{ displayName }}</text>
       <text v-if="!box.expanded" :x="box.x + 12" :y="box.y + 43" class="ra-modcanvas-node__meta">
         {{ box.mod.layer }} · {{ contentWords(box.mod) }}
       </text>
-      <text v-else :x="box.x + box.w - 12" :y="box.y + 23" text-anchor="end" class="ra-modcanvas-node__meta">
+      <text v-else :x="box.x + box.width - 12" :y="box.y + 23" text-anchor="end" class="ra-modcanvas-node__meta">
         {{ contentWords(box.mod) }} ▴
       </text>
-      <text v-if="!box.expanded" :x="box.x + box.w - 12" :y="box.y + 23" text-anchor="end" class="ra-modcanvas-node__chev">▾</text>
+      <text v-if="!box.expanded" :x="box.x + box.width - 12" :y="box.y + 23" text-anchor="end" class="ra-modcanvas-node__chev">▾</text>
     </g>
     <RaModuleClassUml
       v-if="box.expanded"

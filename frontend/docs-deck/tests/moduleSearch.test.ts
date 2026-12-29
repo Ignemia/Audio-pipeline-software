@@ -63,5 +63,5 @@ test('an arrow of the module map goes from the module that imports to the one it
   assert.deepEqual(links.map((link) => [link.from, link.to]), [['src.equalizer', 'src.eq']]);
   // the path ends, where the arrow head is, at the right edge of the used module
   const used = boxes.find((box) => box.mod.module === 'src.eq');
-  assert.ok(used && links[0].d.endsWith(`${used.x + used.w} ${used.y + used.h / 2}`), links[0].d);
+  assert.ok(used && links[0].d.endsWith(`${used.x + used.width} ${used.y + used.height / 2}`), links[0].d);
 });

@@ -47,7 +47,7 @@ function openNeighbour(cls: DecodedClass, wasDrag: boolean): void {
     v-slot="{ wasDrag }"
     svg-class="ra-framed-svg"
     :label="`Classes related to ${cls.name}`"
-    :content="{ x: 0, y: 0, w: UML_VIEW_W, h: picture.height }"
+    :content="{ x: 0, y: 0, width: UML_VIEW_W, height: picture.height }"
     :height="picture.viewHeight"
     :reset-key="`${cls.id}:${showAll}`"
     :start-fitted="!showAll"

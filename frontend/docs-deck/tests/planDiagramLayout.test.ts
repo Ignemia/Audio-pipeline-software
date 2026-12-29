@@ -42,8 +42,8 @@ test('a relation across a further column passes between its boxes, both ways', (
   assert.equal(diagram.edges.length, 2);
   for (const edge of diagram.edges) {
     for (const [x1, y1, x2, y2] of segments(edge.d)) {
-      const inX = Math.max(x1, x2) > between.x && Math.min(x1, x2) < between.x + between.w;
-      const inY = Math.max(y1, y2) > between.y && Math.min(y1, y2) < between.y + between.h;
+      const inX = Math.max(x1, x2) > between.x && Math.min(x1, x2) < between.x + between.width;
+      const inY = Math.max(y1, y2) > between.y && Math.min(y1, y2) < between.y + between.height;
       assert.ok(!(inX && inY), edge.d);
     }
   }

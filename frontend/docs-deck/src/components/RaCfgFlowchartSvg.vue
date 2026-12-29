@@ -38,7 +38,7 @@ const layout = computed(() => layoutCfg(props.cfg));
   <RaPanZoomCanvas
     svg-class="ra-framed-svg"
     :label="`Flowchart of ${cfg.fn}`"
-    :content="{ x: 0, y: 0, w: layout.width, h: layout.height }"
+    :content="{ x: 0, y: 0, width: layout.width, height: layout.height }"
     :height="CFG_VIEW_H"
     :reset-key="cfg.fn"
     wheel-needs-ctrl
@@ -58,7 +58,7 @@ const layout = computed(() => layoutCfg(props.cfg));
 
     <g v-for="[id, pos] in Array.from(layout.nodes.entries())" :key="id" class="ra-cfg-node" :class="`is-${pos.kind}`">
       <title>{{ pos.label }}</title>
-      <rect :x="pos.x" :y="pos.y" :width="CFG_NODE_W" :height="pos.h" rx="6" />
+      <rect :x="pos.x" :y="pos.y" :width="CFG_NODE_W" :height="pos.height" rx="6" />
       <text :x="pos.x + TEXT_X" :y="pos.y + KIND_Y" class="ra-cfg-node__kind">
         {{ KIND_WORDS[pos.kind] }}
       </text>

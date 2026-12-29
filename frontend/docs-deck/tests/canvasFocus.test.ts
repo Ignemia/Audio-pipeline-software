@@ -10,7 +10,7 @@ test('Tab to a box outside the view brings it into view', async () => {
   const App = {
     render: () => h(
       RaPanZoomCanvas,
-      { content: { x: 0, y: 0, w: 900, h: 300 }, label: 'Modules' },
+      { content: { x: 0, y: 0, width: 900, height: 300 }, label: 'Modules' },
       { default: () => h('g', { id: 'far', tabindex: 0 }) }
     ),
   };

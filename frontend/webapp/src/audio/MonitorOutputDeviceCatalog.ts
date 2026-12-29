@@ -53,9 +53,9 @@ export class MonitorOutputDeviceCatalog {
       else taken.add(device.label);
     }
     for (const device of duplicates) {
-      let n = 2;
-      while (taken.has(`${device.label} (${n})`)) n += 1;
-      device.label = `${device.label} (${n})`;
+      let suffix = 2;
+      while (taken.has(`${device.label} (${suffix})`)) suffix += 1;
+      device.label = `${device.label} (${suffix})`;
       taken.add(device.label);
     }
     return true;
