@@ -34,7 +34,7 @@ class SettingsImportService:
             load_res = self.__m_loader.m_load(payload, current_doc, report)
             merged = load_res.m_get_data()
             if load_res.m_is_err() or merged is None:
-                refused = self.__m_build_data(report, {}, apply_res=None)
+                refused = self.__m_build_data(report, {})
                 if load_res.m_get_message() == SettingsImportConstants.MSG_VERSION_FUTURE:
                     refused[SettingsImportConstants.REFUSAL] = (
                         SettingsImportConstants.REFUSAL_NEWER_SCHEMA
@@ -71,10 +71,10 @@ class SettingsImportService:
                 return ServiceResult.s_Err(
                     headline,
                     code=apply_res.m_get_code(),
-                    data=self.__m_build_data(report, callback_data, apply_res),
+                    data=self.__m_build_data(report, callback_data),
                 )
             return ServiceResult.s_Ok(
-                self.__m_build_data(report, callback_data, apply_res),
+                self.__m_build_data(report, callback_data),
                 SettingsImportConstants.MSG_IMPORT_OK,
             )
         except Exception as exc:
@@ -86,28 +86,17 @@ class SettingsImportService:
             pass
 
     def __m_build_data(
-        self,
-        report: SettingsImportReport,
-        callback_data: dict[str, object],
-        apply_res: ServiceResult[dict[str, object]] | None,
+        self, report: SettingsImportReport, callback_data: dict[str, object]
     ) -> dict[str, object]:
-        """Assemble the response payload: report first, then whatever the caller returned."""
+        """Assemble the response payload: both flags False, the callback's data, the report."""
         try:
-            succeeded = apply_res is not None and apply_res.m_is_ok()
-            data: dict[str, object] = {
+            return {
+                SettingsImportConstants.LIVE_APPLIED: False,
+                SettingsImportConstants.PERSISTED: False,
+                **callback_data,
                 SettingsImportConstants.REPORT: report.m_to_dict(),
-                SettingsImportConstants.LIVE_APPLIED: bool(
-                    callback_data.get(SettingsImportConstants.LIVE_APPLIED, succeeded)
-                ),
-                SettingsImportConstants.PERSISTED: bool(
-                    callback_data.get(SettingsImportConstants.PERSISTED, False)
-                ),
             }
-            data.update(callback_data)
-            data[SettingsImportConstants.REPORT] = report.m_to_dict()
-            return data
         except Exception:
             return {SettingsImportConstants.REPORT: report.m_to_dict()}
         finally:
             pass
-
