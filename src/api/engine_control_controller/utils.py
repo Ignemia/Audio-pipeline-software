@@ -2,6 +2,7 @@
 
 from src.api.api_response_keys import ApiResponseKeys
 from src.api.controller_constants import ControllerConstants
+from src.api.present_microphone import PresentMicrophone
 from src.api.resolved_input_device import ResolvedInputDevice
 from src.audio import (
     AudioDeviceDirection,
@@ -48,19 +49,21 @@ def Api_Count_Microphone_Losses(engine: IEngineStatusView) -> int | None:
         pass
 
 
-def Api_Get_Present_Mic_Names(
+def Api_Get_Present_Mic(
     graph: INodeGraphView, state_store: ISettingsReader | None
-) -> tuple[str, ...]:
-    """Return the names the present microphone has in the input node and in the settings."""
+) -> PresentMicrophone:
+    """Return the names and the sound system the input node and the settings hold."""
     try:
         names: list[str] = []
+        host_api = ""
         in_node = graph.m_get_node(GraphConstants.INPUT_NODE_ID).m_get_data()
         if in_node is not None:
             names.append(str(in_node.m_get_all_parameters().get(IoNodeParamKeys.DEV, "")))
         if state_store is not None:
             saved = state_store.m_get_document_snapshot().m_get_global_settings()
             names.append(saved.m_get_input_device_name())
-        return tuple(names)
+            host_api = saved.m_get_input_device_host_api()
+        return PresentMicrophone(tuple(names), host_api)
     except Exception as exc:
         raise RuntimeError(f"Present microphone unknown: {exc}") from exc
     finally:
@@ -71,12 +74,13 @@ def Api_Resolve_Input_Device(
     discovery: DeviceDiscoveryService,
     current_cfg: AudioEngineConfig,
     payload: dict[str, object],
-    present_names: tuple[str, ...] = (),
+    present: PresentMicrophone = PresentMicrophone(),  # noqa: B008 - it cannot change
 ) -> ServiceResult[ResolvedInputDevice]:
     """Return the microphone the payload asks for, else the present one; an error on a failure.
 
     The name decides; the index counts without a name or to tell equal names apart. A microphone
-    that is not there is refused, unless it is the present one (present_names) sent again.
+    that is not there is refused, unless it is the present one sent again. Where a microphone is
+    listed once per sound system, the saved system goes first.
     """
     try:
         discovery.m_ensure_scanned()
@@ -98,7 +102,7 @@ def Api_Resolve_Input_Device(
         if mic_name and (found is None or found.m_name.lower() != mic_name.lower()):
             # Indices move with every rescan: only the name says which microphone was picked.
             found = discovery.m_find_device_by_name(
-                mic_name, AudioDeviceDirection.INPUT
+                mic_name, AudioDeviceDirection.INPUT, present.m_host_api
             ).m_get_data()
 
         if found is not None:
@@ -112,7 +116,7 @@ def Api_Resolve_Input_Device(
                 )
             )
         is_kept = (
-            mic_name.lower() in {name.strip().lower() for name in present_names}
+            mic_name.lower() in {name.strip().lower() for name in present.m_names}
             if mic_name
             else raw_idx in (None, dev_idx)
         )

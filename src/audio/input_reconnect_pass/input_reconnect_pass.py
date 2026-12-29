@@ -21,8 +21,8 @@ class InputReconnectPass:
     block mean the stream died (unplugged, disabled, taken over), so the engine is stopped
     with status INPUT_LOST. While INPUT_LOST, each pass re-initialises PortAudio through
     run_refresh (which closes and reopens the output sinks around the scan), finds the
-    microphone again by name and restarts the engine on its new index. m_run returns the
-    number of attempts so the supervisor backs off while the microphone stays away.
+    microphone again by name and sound system and restarts the engine on its new index. m_run
+    returns the number of attempts so the supervisor backs off while the microphone stays away.
     """
 
     def __init__(
@@ -30,6 +30,7 @@ class InputReconnectPass:
         engine: AudioEngineService,
         discovery: DeviceDiscoveryService,
         get_saved_mic_name: Callable[[], str],
+        get_saved_host_api: Callable[[], str],
         run_refresh: Callable[
             [Callable[[], ServiceResult[list[AudioDeviceInfo]]]],
             ServiceResult[list[AudioDeviceInfo]],
@@ -37,17 +38,19 @@ class InputReconnectPass:
         is_shut_down: Callable[[], bool],
         write_lock: threading.RLock,
     ) -> None:
-        """Bind the engine, device discovery, saved mic name and the shared write gate."""
+        """Bind the engine, device discovery, the saved mic and the write gate."""
         try:
             self.__m_engine: AudioEngineService = engine
             self.__m_discovery: DeviceDiscoveryService = discovery
             self.__m_get_saved_mic_name: Callable[[], str] = get_saved_mic_name
+            self.__m_get_saved_host_api: Callable[[], str] = get_saved_host_api
             self.__m_run_refresh = run_refresh
             self.__m_is_shut_down: Callable[[], bool] = is_shut_down
             self.__m_lock: threading.RLock = write_lock
             self.__m_last_blocks: tuple[int, int] | None = None  # processed, failed
             self.__m_stall_checks: int = 0
             self.__m_lost_name: str = ""
+            self.__m_lost_host_api: str = ""  # the sound system it was opened through
             self.__m_lost_choice: tuple[int | None, str] = (None, "")
         except Exception as exc:
             raise RuntimeError(f"Failed initializing InputReconnectPass: {exc}") from exc
@@ -144,6 +147,9 @@ class InputReconnectPass:
             found = None if idx is None else self.__m_discovery.m_find_device_by_index(idx)
             device = None if found is None else found.m_get_data()
             self.__m_lost_name = saved_name if device is None else device.m_name
+            self.__m_lost_host_api = (
+                self.__m_get_saved_host_api() if device is None else device.m_host_api.value
+            )
             return self.__m_lost_name
         except Exception:
             return ""
@@ -217,6 +223,7 @@ class InputReconnectPass:
             _index, saved_name = self.__m_current_choice()
             if saved_name and saved_name != self.__m_lost_choice[1]:
                 self.__m_lost_name = saved_name
+                self.__m_lost_host_api = self.__m_get_saved_host_api()
                 return True
             return not self.__m_engine.m_is_running()
         except Exception:
@@ -230,7 +237,7 @@ class InputReconnectPass:
             if not self.__m_follow_choice_of_scan():
                 return True
             found = self.__m_discovery.m_find_device_by_name(
-                self.__m_lost_name, AudioDeviceDirection.INPUT
+                self.__m_lost_name, AudioDeviceDirection.INPUT, self.__m_lost_host_api
             ).m_get_data()
             if found is None or not self.__m_reopen_on(found):
                 return False

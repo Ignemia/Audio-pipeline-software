@@ -14,7 +14,7 @@ from src.api.controller_constants import ControllerConstants
 from src.api.engine_control_controller.utils import (
     Api_Count_Microphone_Losses,
     Api_Describe_Dsp_Errors,
-    Api_Get_Present_Mic_Names,
+    Api_Get_Present_Mic,
     Api_Resolve_Input_Device,
 )
 from src.api.enums import HttpMethod
@@ -377,10 +377,8 @@ class EngineControlController(BaseApiController):
             sent_preset = buffer_res.m_get_data()
             target_mode = mode_res.m_get_data()
 
-            mic_names = Api_Get_Present_Mic_Names(
-                self.__m_pipeline.m_get_graph(), self.__m_state_store
-            )
-            device_res = Api_Resolve_Input_Device(self.__m_discovery, cur, payload, mic_names)
+            present = Api_Get_Present_Mic(self.__m_pipeline.m_get_graph(), self.__m_state_store)
+            device_res = Api_Resolve_Input_Device(self.__m_discovery, cur, payload, present)
             device = device_res.m_get_data()
             if device is None:
                 return device_res.m_as_error()

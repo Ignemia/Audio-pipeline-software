@@ -42,6 +42,9 @@ class MicReconnectRig:
                 get_saved_mic_name=lambda: self.m_store.m_get_document_snapshot()
                 .m_get_global_settings()
                 .m_get_input_device_name(),
+                get_saved_host_api=lambda: self.m_store.m_get_document_snapshot()
+                .m_get_global_settings()
+                .m_get_input_device_host_api(),
                 run_refresh=self.__m_run_refresh,
                 is_shut_down=lambda: self.m_shut_down,
                 write_lock=threading.RLock(),

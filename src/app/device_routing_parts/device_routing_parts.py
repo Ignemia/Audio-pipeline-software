@@ -33,6 +33,9 @@ class DeviceRoutingParts:
                 get_saved_mic_name=lambda: state_store.m_get_document_snapshot()
                 .m_get_global_settings()
                 .m_get_input_device_name(),
+                get_saved_host_api=lambda: state_store.m_get_document_snapshot()
+                .m_get_global_settings()
+                .m_get_input_device_host_api(),
                 run_refresh=self.m_output_routing.m_run_refresh,
                 is_shut_down=self.m_output_routing.m_is_shut_down,
                 write_lock=self.m_write_lock,

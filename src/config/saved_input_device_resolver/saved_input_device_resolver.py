@@ -27,28 +27,13 @@ class SavedInputDeviceResolver:
             discovery = self.__m_discovery
             target_rate = global_cfg.m_get_sample_rate()
             saved_name = global_cfg.m_get_input_device_name().strip()
-            saved_api = global_cfg.m_get_input_device_host_api().strip()
             saved_idx = global_cfg.m_get_input_device_index()
-            inputs = discovery.m_get_input_devices()
 
             found = None
             if saved_name:
-                name_lower = saved_name.lower()
-                api_lower = saved_api.lower()
-                found = next(
-                    (
-                        dev
-                        for dev in inputs
-                        if dev.m_name.lower() == name_lower
-                        and (not api_lower or dev.m_host_api.value.lower() == api_lower)
-                    ),
-                    None,
-                )
-                if found is None:
-                    found = discovery.m_find_device_by_name(
-                        saved_name,
-                        AudioDeviceDirection.INPUT,
-                    ).m_get_data()
+                found = discovery.m_find_device_by_name(
+                    saved_name, AudioDeviceDirection.INPUT, global_cfg.m_get_input_device_host_api()
+                ).m_get_data()
             elif saved_idx is not None:
                 by_idx = discovery.m_find_device_by_index(saved_idx).m_get_data()
                 if by_idx is not None and by_idx.m_is_input_capable():

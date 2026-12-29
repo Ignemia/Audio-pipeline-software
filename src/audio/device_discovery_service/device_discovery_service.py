@@ -263,8 +263,13 @@ class DeviceDiscoveryService:
         self,
         name: str,
         direction: AudioDeviceDirection = AudioDeviceDirection.INPUT,
+        host_api: str = "",
     ) -> ServiceResult[AudioDeviceInfo]:
-        """Find first matching device by exact or substring name for direction."""
+        """Find the device by exact name, else by a part of it.
+
+        Without WASAPI one device is listed once per sound system; the one of host_api, the saved
+        system, goes first. A device that this system does not list is taken from another one.
+        """
         try:
             candidates = (
                 self.m_get_input_devices()
@@ -272,6 +277,10 @@ class DeviceDiscoveryService:
                 else self.m_get_output_devices()
             )
             target = name.strip().lower()
+            wanted_api = host_api.strip().lower()
+            candidates = sorted(  # stable: the order of the list stays within each group
+                candidates, key=lambda dev: dev.m_host_api.value.lower() != wanted_api
+            )
             for dev in candidates:
                 if dev.m_name.lower() == target:
                     return ServiceResult.s_Ok(dev)

@@ -82,6 +82,25 @@ class TestInputReconnectPass:
         finally:
             rig.m_close()
 
+    def test_the_mic_comes_back_through_its_own_sound_system(self, tmp_path: Path) -> None:
+        """Without WASAPI a mic is listed once per system; the first one is not always its own."""
+        rig = MicReconnectRig(tmp_path)
+        try:
+            rig.m_backend.m_host_apis = [{"name": "MME"}, {"name": "Windows DirectSound"}]
+            rig.m_backend.m_devices = [
+                {"name": MicReconnectRig.MIC_NAME, "hostapi": system, "max_input_channels": 1}
+                for system in (0, 1)
+            ]
+            assert rig.m_discovery.m_scan_devices().m_is_ok()
+            assert self.s_LoseMic(rig)  # the one with index 1
+            assert rig.m_pass.m_run() == 1
+            assert rig.m_engine.m_get_status() == AudioEngineStatus.RUNNING
+            assert rig.m_engine.m_get_config().m_input_device_index == 1
+        except Exception:
+            raise
+        finally:
+            rig.m_close()
+
     def test_absent_mic_keeps_waiting(self, tmp_path: Path) -> None:
         """While the mic is unplugged each pass rescans, counts an attempt and stays INPUT_LOST."""
         rig = MicReconnectRig(tmp_path)
