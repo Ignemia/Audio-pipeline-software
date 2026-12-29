@@ -5,7 +5,7 @@ import {
   PITCH_ORDER, PRESET_KEY_SEPARATOR, PRESET_MATCH_TOLERANCE_DB, PRESET_MATCH_TOLERANCE_HZ, type VoicePitch, PRESET_TEXT } from '../constants/eqPresetConstants.ts';
 import { DEFAULT_CURVE_TYPE, isEqCurveType, type EqCurveType } from '../constants/eqCurveTypes.ts';
 import type { NodeBaseState } from '../types/pipeline.ts';
-import { bandFrequencies, type EqBandLists } from './eqMath.ts';
+import { bandFrequencies, listsFor, type EqBandLists } from './eqMath.ts';
 
 /** The bands of a preset with the shape of its curve. */
 export interface EqPresetCurve extends EqBandLists { curveType: EqCurveType }
@@ -127,11 +127,7 @@ export function activePreset(library: EqPresetLibrary, key: unknown): ActivePres
 
 /** The complete curve of a built-in preset, which stores only its gains. */
 function curveOfBuiltin(frequencies: number[], gains: number[]): EqPresetCurve {
-  const none = new Array<number>(frequencies.length).fill(0);
-  return {
-    bandCount: frequencies.length, frequencies: [...frequencies], gains: [...gains], slopes: none, slopeManual: [...none],
-    curveType: BUILTIN_CURVE_TYPE,
-  };
+  return { ...listsFor([...frequencies], [...gains]), curveType: BUILTIN_CURVE_TYPE };
 }
 
 /** A copy of the curve a key names, or null when the library has none. */

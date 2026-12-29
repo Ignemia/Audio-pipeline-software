@@ -1,11 +1,11 @@
 // Pure gain rules of the equalizer popup (DSP_SPECIFICATION 8.1 and 8.3).
 import { EQ_MAX_DB } from '../constants/eqLimits.ts';
 import { clampNumber } from '../../../shared/src/types/common.ts';
+import { roundGain } from './eqMath.ts';
 
 /** A mark for a band at the bottom of the plot. */
 export type GainTag = 'HP' | 'LP' | 'CUT';
 
-const STEPS_PER_DB = 10;
 const GAIN_TAG_TITLES: Record<GainTag, string> = {
   HP: 'High-pass: everything below this band is removed',
   LP: 'Low-pass: everything above this band is removed',
@@ -14,8 +14,7 @@ const GAIN_TAG_TITLES: Record<GainTag, string> = {
 
 /** Gain clamped to the EQ range and rounded to the drag step. */
 export function snapGain(db: number): number {
-  const clamped = clampNumber(db, -EQ_MAX_DB, EQ_MAX_DB);
-  return Math.round(clamped * STEPS_PER_DB) / STEPS_PER_DB;
+  return roundGain(clampNumber(db, -EQ_MAX_DB, EQ_MAX_DB));
 }
 
 /** Label of a point that removes its band, or null. */

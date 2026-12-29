@@ -1,6 +1,7 @@
 // Watches the age of the telemetry for as long as a component shows it.
-import { computed, onBeforeUnmount, onMounted, ref, type ComputedRef } from 'vue';
+import { computed, ref, type ComputedRef } from 'vue';
 import { TELEMETRY_AGE_CHECK_MS, TELEMETRY_STALE_MS } from '../constants/pollingConstants';
+import { useListener } from './listener';
 import { usePolling } from './polling';
 import { isTelemetryFresh, updateVisibilityGrace } from './telemetryFreshness';
 
@@ -18,7 +19,6 @@ export function useTelemetryFreshness(packetMs: () => number): ComputedRef<boole
     if (!document.hidden) nowMs.value = now;
   }
   usePolling(() => (nowMs.value = performance.now()), TELEMETRY_AGE_CHECK_MS);
-  onMounted(() => document.addEventListener('visibilitychange', onVisibility));
-  onBeforeUnmount(() => document.removeEventListener('visibilitychange', onVisibility));
+  useListener(document, 'visibilitychange', onVisibility);
   return computed(() => isTelemetryFresh({ packetMs: packetMs(), shownMs: shownMs.value, nowMs: nowMs.value }, TELEMETRY_STALE_MS));
 }

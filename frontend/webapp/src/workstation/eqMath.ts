@@ -2,6 +2,8 @@
 import { EQ_MAX_HZ, EQ_MIN_HZ, EQ_SPACING_HZ, MAX_BANDS, MIN_BANDS, NAMED_BANDS } from '../constants/eqLimits.ts';
 import { clampNumber } from '../../../shared/src/types/common.ts';
 
+const GAIN_STEPS_PER_DB = 10;
+
 /** A frequency in Hz, from 1000 on in k. */
 export function formatHz(hz: number): string {
   if (hz >= 1000) {
@@ -32,6 +34,11 @@ export function typedFrequency(current: number, text: string): number {
   return text.trim() === formatHz(current) ? current : parseHz(text);
 }
 
+/** A gain rounded to the step the faders and points move in, 0.1 dB. */
+export function roundGain(db: number): number {
+  return Math.round(db * GAIN_STEPS_PER_DB) / GAIN_STEPS_PER_DB;
+}
+
 /** The gains of a curve at other frequencies, straight between its points on the log axis. */
 export function resampleGains(oldFreqs: number[], oldGains: number[], newFreqs: number[]): number[] {
   if (oldFreqs.length === 0 || oldGains.length === 0) return new Array<number>(newFreqs.length).fill(0);
@@ -50,7 +57,7 @@ export function resampleGains(oldFreqs: number[], oldGains: number[], newFreqs: 
         }
       }
     }
-    out.push(Math.round(gainDb * 10) / 10);
+    out.push(roundGain(gainDb));
   }
   return out;
 }
@@ -74,7 +81,7 @@ export interface EqBandLists {
 }
 
 /** Band lists without any slope set by hand. */
-function listsFor(frequencies: number[], gains: number[]): EqBandLists {
+export function listsFor(frequencies: number[], gains: number[]): EqBandLists {
   const none = new Array<number>(frequencies.length).fill(0);
   return { bandCount: frequencies.length, frequencies, gains, slopes: none, slopeManual: [...none] };
 }
