@@ -50,7 +50,9 @@ class WebappModuleRunner:
                 check=False,
             )
             assert done.returncode == 0, done.stderr
-            return json.loads(done.stdout)
+            # A preload that uses node:test adds its own summary after the answer of the script.
+            answer, _ = json.JSONDecoder().raw_decode(done.stdout)
+            return answer
         except Exception:
             raise
         finally:

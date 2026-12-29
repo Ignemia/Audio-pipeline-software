@@ -15,6 +15,7 @@ from src.dsp_nodes.gate import NoiseGateNode
 from tests.test_dsp.utils import Aec_Make_Far_End_Signal
 
 
+@pytest.mark.expects_node_faults
 class TestAudioPathFailuresCounted:
     """The fault breaker sees the first failed block, so the node does not count as healthy."""
 
