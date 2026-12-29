@@ -3,7 +3,7 @@
 import pytest
 
 from src.dsp_core import NodeConfigMode
-from src.dsp_math import BypassCrossfader
+from src.dsp_math import BypassCrossfader, SosResponseEvaluator
 from src.dsp_nodes.aec import (
     AecParamKeys,
     EchoCancellationNode,
@@ -96,6 +96,24 @@ class TestNodeRefusalsReported:
             found = iter([HpfSlopeOrder.ORDER_2, None])
             monkeypatch.setattr(HpfSlopeOrder, "c_TryFromInput", lambda _: next(found))
             assert node.m_set_parameter(HpfParamKeys.SLOPE, "12 dB/oct").m_is_err()
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_a_failed_response_readout_does_not_fail_the_setting(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """The filter runs with the new cutoff even if the telemetry numbers cannot be had."""
+        try:
+            node = HighPassFilterNode()
+
+            def c_Raise(*_: object) -> None:
+                raise ValueError("no response")
+
+            monkeypatch.setattr(SosResponseEvaluator, "s_MagnitudeDb", c_Raise)
+            assert node.m_set_parameter(HpfParamKeys.CUTOFF, 120.0).m_is_ok()
+            assert node.m_get_parameter(HpfParamKeys.CUTOFF).m_get_data() == 120.0
         except Exception:
             raise
         finally:
