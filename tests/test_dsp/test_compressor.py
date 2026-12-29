@@ -239,6 +239,12 @@ class TestCompressorNode:
             gr_1khz = abs(self.c_Metric(node, CompressorTelemetryKeys.GAIN_REDUCTION_DB))
 
             assert gr_1khz > gr_40hz + 6.0
+
+            assert node.m_set_parameter(CompressorParamKeys.SIDECHAIN_HPF_HZ, 0.0).m_is_ok()
+            node.m_reset()
+            self.c_RunBlocks(node, rumble)
+            gr_unfiltered = abs(self.c_Metric(node, CompressorTelemetryKeys.GAIN_REDUCTION_DB))
+            assert gr_unfiltered > gr_40hz + 6.0  # "off" lets the rumble drive the detector
         except Exception:
             raise
         finally:
