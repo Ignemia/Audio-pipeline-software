@@ -20,6 +20,8 @@ The server never sends the processed audio to a device. `VirtualOutputNode`'s `d
 
 ## 1. Behaviour After the Fix
 
+> Sections 1 to 10 are the plan before the build: names such as `wsVirtualOutputs.ts`, `m_push_master_block` and `m_get_monitor_output` were not built. §11 and §12 give the built ones.
+
 1. The **Virtual Cable** node popup (`output`) gets a **Destination** dropdown:
    ```
    None (no hardware output)                   ← default
@@ -165,7 +167,7 @@ export function addableDevices(): { playback: AudioDeviceItem[]; recording: Audi
 | T-HOS-05 | same | `tracemalloc` shows no allocation in push + callback after warm-up |
 | T-ENG-01 | `tests/test_audio/test_engine_master_output.py` | master buffer (not audition) is pushed every block, including while recording |
 | T-ENG-02 | same | while recording with Monitor on, the browser stream and the recorder both receive every block (D6) |
-| T-API-01 | `tests/test_api/test_virtual_outputs_api.py` | `/api/devices` flags; `virtual_outputs` lists absent user entries; `playback_outputs` excludes virtual |
+| T-API-01 | `tests/test_api/test_output_routing_api.py` | `/api/devices` flags; `virtual_outputs` lists absent user entries; `playback_outputs` excludes virtual |
 | T-API-02 | same | `PUT /api/global user_virtual_outputs` persists, de-dupes, caps at 16; `PUT output.dest` opens the sink; `''` closes it |
 | T-API-03 | same | legacy `dest = 'VB-Cable In'` hydrates as None |
 | T-SMK-01 | `tests/smoke/test_smoke_master_output.py` | engine start → set dest → 1 s of blocks → stop with the mock backend |
