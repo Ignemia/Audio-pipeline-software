@@ -97,7 +97,7 @@ class TestCiWorkflow:
             github = (ROOT / ".github/workflows/tests.yml").read_text(encoding="utf-8")
             jobs = dict(re.findall(r"(?ms)^  (\w+):\n(    name: .*?)(?=^  \w+:\n|\Z)", github))
             job = jobs["test"]
-            node = re.compile(r'uses: actions/setup-node@v4\n +with:\n +node-version: "(\d+)"')
+            node = re.compile(r'uses: actions/setup-node@.+\n +with:\n +node-version: "(\d+)"')
             assert node.findall(job) == node.findall(jobs["frontend"]) != []
             one_job = "runner.os == 'Windows' && matrix.python == '3.12'"
             install = f"        if: {one_job}\n        run: npm --prefix frontend ci "

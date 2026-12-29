@@ -1,18 +1,19 @@
-# syntax=docker/dockerfile:1
+# syntax=docker/dockerfile:1.29.0@sha256:572cebbc2b15e6f84c077742952674889cb63cd5e9b80abdffcbe587b6f19183
 # Multi-stage image: `webapp` (Node.js, builds the web interface) and `base` (runtime deps) ->
 # `test` (pytest env) / `runtime` (headless app). Beside them `docs-deck`: the documentation deck
 # with a small web server and nothing of the app.
 #
 # The app's dependencies are installed into a virtual environment at /opt/venv (put first on PATH).
 
-ARG PYTHON_VERSION=3.12
-ARG NODE_VERSION=22
-ARG NGINX_VERSION=stable
+# Exact versions with checksums, as for the packages; CONTRIBUTING.md says how to renew them.
+ARG PYTHON_IMAGE=python:3.12.16-slim@sha256:df5f432ededef71dda688441d1e57f631b2427541ac6cce5cf65da41745d3f76
+ARG NODE_IMAGE=node:22.24.0-slim@sha256:c88745c2d38bc82ba20d2bdfdb18423b1d2b8968dbcfc6dbae140044ed14b31e
+ARG NGINX_IMAGE=nginx:1.30.9-alpine-slim@sha256:2192246648c6f5e77d39051cc572201eca0eb006a4bad0347eeab4768415b682
 
 # ---------------------------------------------------------------------------
 # The npm packages of both pages.
 # ---------------------------------------------------------------------------
-FROM node:${NODE_VERSION}-slim AS frontend-packages
+FROM ${NODE_IMAGE} AS frontend-packages
 
 WORKDIR /build/frontend
 
@@ -42,7 +43,7 @@ FROM frontend-packages AS docs-deck-page
 COPY frontend/docs-deck ./docs-deck
 RUN npm --workspace=docs-deck run build -- --outDir /build/site --emptyOutDir
 
-FROM python:${PYTHON_VERSION}-slim AS docs-deck-data
+FROM ${PYTHON_IMAGE} AS docs-deck-data
 
 WORKDIR /build
 
@@ -59,7 +60,7 @@ COPY tools ./tools
 COPY src ./src
 RUN python tools/docs_extractor/__init__.py --bundles
 
-FROM nginx:${NGINX_VERSION}-alpine-slim AS docs-deck
+FROM ${NGINX_IMAGE} AS docs-deck
 
 COPY docker/docs-deck.conf /etc/nginx/nginx.conf
 COPY --from=docs-deck-page /build/site /srv/docs-deck
@@ -72,7 +73,7 @@ EXPOSE 8080
 ENTRYPOINT ["/bin/sh", "-c"]
 CMD ["echo \"Documentation deck: ${DECK_ADDRESS:-port 8080 of this container}\"; exec nginx -g 'daemon off;'"]
 
-FROM python:${PYTHON_VERSION}-slim AS base
+FROM ${PYTHON_IMAGE} AS base
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \

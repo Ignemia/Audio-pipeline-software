@@ -1,4 +1,4 @@
-"""Every install takes exact versions with checksums, from lock files that match their sources."""
+"""Every install, CI action and Docker image has an exact version and a checksum."""
 
 import re
 from pathlib import Path
@@ -82,6 +82,43 @@ class TestLockFiles:
                 for command in commands:
                     assert "--require-hashes" in command, (name, command)
                 assert not re.search(r"-r \S*requirements[\w-]*\.txt|--upgrade", text), name
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_ci_actions_are_named_by_commit(self) -> None:
+        """A tag can be moved to other code; the comment beside the commit names the version."""
+        try:
+            workflows = sorted((ROOT / ".github/workflows").glob("*.y*ml"))
+            text = "\n".join(path.read_text(encoding="utf-8") for path in workflows)
+            actions = re.findall(r"(?m)^[ -]*uses: *(.+)$", text)
+            assert actions
+            for action in actions:
+                assert re.fullmatch(r"[\w./-]+@[0-9a-f]{40} # v\d+\.\d+\.\d+", action), action
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_docker_images_have_an_exact_version_and_a_digest(self) -> None:
+        """Every image of the build, the one that reads the Dockerfile included."""
+        try:
+            text = (ROOT / "Dockerfile").read_text(encoding="utf-8")
+            arguments = dict(re.findall(r"(?m)^ARG (\w+)=(\S+)$", text[: text.index("\nFROM ")]))
+            stages = set(re.findall(r"(?m)^FROM .+ AS (\S+)$", text))
+            sources = re.findall(r"(?m)^FROM (?:--\S+ )*(\S+)", text)
+            sources += re.findall(r"--from=(\S+)", text)
+            images = [
+                re.sub(r"\$\{(\w+)\}", lambda name: arguments[name[1]], source)
+                for source in sources
+                if source not in stages
+            ]
+            images += re.findall(r"\A# syntax=(\S+)", text)
+            assert len(images) > 1
+            for image in images:
+                pinned = r"[\w./-]+:\d+\.\d+\.\d+[\w.-]*@sha256:[0-9a-f]{64}"
+                assert re.fullmatch(pinned, image), image
         except Exception:
             raise
         finally:

@@ -46,6 +46,12 @@ Setup can be run again at any time. It rebuilds `.venv` when it is broken or use
 python tools/lock_renewer/__init__.py [--upgrade]
 ```
 
+The CI actions (`.github/workflows/tests.yml`) and the Docker images (the `syntax` line and the `ARG` lines at the top of the `Dockerfile`) have fixed versions too; `tests/test_tools/test_lock_files.py` checks it. Renew them by hand, about as often as the lock files:
+1. Choose the newest release of the same major version (Python: the same 3.x; nginx: the stable line, whose second number is even) that is at least a week old, so a hijacked release is noticed before it gets here.
+2. Action: `git ls-remote https://github.com/actions/checkout "refs/tags/v5*"` lists the commits. Take the one of the full version (`v5.1.0`; when there is also a line ending in `^{}`, that one) and write `actions/checkout@<commit> # v5.1.0` at every place that uses the action.
+3. Image: `docker buildx imagetools inspect python:3.12.16-slim` shows the digest. Take the `Digest:` at the top, which covers all platforms, not one from the list below it, and write `python:3.12.16-slim@sha256:<digest>`.
+4. Run that test and `docker build --target base .`.
+
 ### 3. Built pages (not in git)
 `frontend/webapp/dist/`, the built docs deck (`docs/plans/index.html`, `assets/`, `deck_data/`) and the generated deck data (`docs/deck_data/cfg/`, `*.bundle.json`, `metadata.json`) are ignored by git: never commit a build. One tool makes them all:
 
