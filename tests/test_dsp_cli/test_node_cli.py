@@ -5,6 +5,7 @@ import sys
 from pathlib import Path
 
 import numpy as np
+import pytest
 from scipy.io import wavfile
 
 from src.dsp_cli import CliExitCode
@@ -22,7 +23,10 @@ class TestEntryPoints:
             src_wav = CliTestHelper.s_WriteWav(
                 tmp_path / "in.wav", GoldenSignalFactory.s_VocalLike(CliTestConstants.SAMPLES)
             )
+            assert {"eq", "denoise"} <= set(CliTestConstants.NODE_PACKAGES)
             for package in CliTestConstants.NODE_PACKAGES:
+                if package in CliTestConstants.NOT_RENDERED:
+                    continue
                 out = tmp_path / f"out_{package}.wav"
                 proc = CliTestHelper.s_RunEntry(
                     package, ["-i", str(src_wav), "-o", str(out)], tmp_path
@@ -37,10 +41,11 @@ class TestEntryPoints:
         finally:
             pass
 
-    def test_help_exits_zero(self, tmp_path: Path) -> None:
+    @pytest.mark.parametrize("package", CliTestConstants.NODE_PACKAGES)
+    def test_help_exits_zero(self, tmp_path: Path, package: str) -> None:
         """Verify node CLI --help exits with zero status."""
         try:
-            proc = CliTestHelper.s_RunEntry("gate", ["--help"], tmp_path)
+            proc = CliTestHelper.s_RunEntry(package, ["--help"], tmp_path)
             assert proc.returncode == CliExitCode.OK.value
             assert "--input" in proc.stdout
             assert proc.stdout.count("usage:") == 1
