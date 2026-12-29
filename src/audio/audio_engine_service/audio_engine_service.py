@@ -284,19 +284,19 @@ class AudioEngineService:
         finally:
             pass
 
-    def __m_reallocate_buffers(self, cfg: AudioEngineConfig) -> bool:
-        """Re-initialize buffers, resampler and node rates, serialized with inline commands."""
+    def __m_reallocate_buffers(self, cfg: AudioEngineConfig) -> ServiceResult[bool]:
+        """Prepare buffers, resampler and node rates for cfg, serialized with inline commands."""
         try:
-            ring, s_in, s_ref = self.__m_command_executor.m_run_exclusive(
+            prepared = self.__m_command_executor.m_run_exclusive(
                 lambda: Audio_Reset_Engine_Buffers(
                     cfg, self.__m_in_ring, self.m_browser_stream, self.__m_loopback,
                     self.__m_resampler, self.__m_pipeline, self.m_telemetry, self.__m_recorder,
                 )
             )
-            self.__m_in_ring, self.__m_scratch_in, self.__m_scratch_ref = ring, s_in, s_ref
-            return True
-        except Exception:
-            return False
+            self.__m_in_ring, self.__m_scratch_in, self.__m_scratch_ref = prepared
+            return ServiceResult.s_Ok(True)
+        except Exception as exc:
+            return ServiceResult.s_Err(str(exc), data=False)
         finally:
             pass
 
@@ -313,7 +313,10 @@ class AudioEngineService:
                     return ServiceResult.s_Err(AudioEngineConstants.MSG_WORKER_STUCK, data=False)
 
                 self.__m_status = AudioEngineStatus.STARTING
-                self.__m_reallocate_buffers(self.__m_config)
+                prepared = self.__m_reallocate_buffers(self.__m_config)
+                if prepared.m_is_err():
+                    self.__m_status = AudioEngineStatus.ERROR
+                    return prepared
                 open_res = self.__m_stream_factory.m_open_input_stream(
                     device_index=self.__m_config.m_get_input_device_index(),
                     sample_rate=self.__m_config.m_get_input_sample_rate(),
@@ -415,8 +418,11 @@ class AudioEngineService:
 
                 self.__m_config = new_config
                 if not was_running:
-                    self.__m_reallocate_buffers(new_config)  # a start does it otherwise
+                    staged = self.__m_reallocate_buffers(new_config)  # a start does it otherwise
                     self.__m_status = AudioEngineStatus.STOPPED
+                    if staged.m_is_err():
+                        self.__m_config = prev_config
+                        return staged
                     return ServiceResult.s_Ok(True, AudioEngineConstants.MSG_STAGED)
 
                 start_res = self.m_start()

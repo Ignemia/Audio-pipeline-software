@@ -23,6 +23,9 @@ class AudioEngineConstants:
     MSG_STARTED: str = "Real-time audio engine started"
     MSG_ALREADY_RUNNING: str = "Audio engine is already running"
     MSG_STOPPED: str = "Real-time audio engine stopped"
+    MSG_NOT_PREPARED: str = (
+        "The audio path could not be prepared for {input_rate} Hz in and {rate} Hz: {reason}"
+    )
     MSG_WORKER_NOT_ATTACHED: str = "The audio worker could not take over the filters"
     MSG_INPUT_NOT_CLOSED: str = "The microphone could not be closed cleanly"
     MSG_INPUT_NOT_STARTED: str = "the microphone could not be started; is another app using it?"

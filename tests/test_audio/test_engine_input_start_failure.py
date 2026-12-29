@@ -4,8 +4,16 @@ from pathlib import Path
 
 import pytest
 
-from src.audio import AudioEngineConstants, AudioEngineStatus, WorkerCommandExecutor
+from src.audio import (
+    AudioEngineConfig,
+    AudioEngineConstants,
+    AudioEngineStatus,
+    WorkerCommandExecutor,
+)
 from src.audio.audio_engine_service.utils import Audio_Close_Input
+from src.diagnostics import RuntimeLog
+from src.dsp_core import ServiceResult
+from src.dsp_math import StreamingResampler
 from tests.support.engine_stack import EngineStack
 from tests.support.mock_managed_stream import MockManagedStream
 
@@ -82,3 +90,43 @@ class TestEngineInputStartFailure:
             raise
         finally:
             pass
+
+    def test_a_rate_that_cannot_be_converted_fails_the_start(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """QUALITY-AUDIO-13: an error message instead of a microphone at the wrong pitch."""
+        stack = EngineStack(tmp_path)
+        try:
+            refusal = ServiceResult.s_Err("no filter for this rate", data=False)
+            with monkeypatch.context() as patch:
+                patch.setattr(StreamingResampler, "m_configure", lambda *_args: refusal)
+                res = stack.m_engine.m_start()
+                staged = stack.m_engine.m_reconfigure(AudioEngineConfig(2, input_sample_rate=16000))
+            assert res.m_is_err() and "no filter for this rate" in res.m_get_message()
+            assert stack.m_factory.m_last_stream is None  # the microphone was not even opened
+            assert staged.m_is_err()
+            assert stack.m_engine.m_get_config().m_get_input_device_index() == 1
+            assert stack.m_engine.m_start().m_is_ok()
+        except Exception:
+            raise
+        finally:
+            stack.m_engine.m_stop()
+
+    def test_a_filter_that_refuses_the_rate_does_not_silence_the_microphone(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """It is named in the log; the engine runs."""
+        stack = EngineStack(tmp_path)
+        try:
+            errors: list[str] = []
+            monkeypatch.setattr(
+                RuntimeLog, "s_Error", lambda message, *_args, **_kwargs: errors.append(message)
+            )
+            refusal = ServiceResult.s_Err("too fast", data=False)
+            monkeypatch.setattr(stack.m_probe, "m_set_sample_rate", lambda _rate: refusal)
+            assert stack.m_engine.m_start().m_is_ok()
+            assert any(stack.m_probe.m_get_node_id() in message for message in errors)
+        except Exception:
+            raise
+        finally:
+            stack.m_engine.m_stop()

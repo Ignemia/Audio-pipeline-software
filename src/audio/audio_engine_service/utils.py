@@ -161,30 +161,40 @@ def Audio_Reset_Engine_Buffers(
     telemetry: TelemetryCollectorService,
     recorder: DualTrackRecorderService | None,
 ) -> tuple[SpscRingBuffer, np.ndarray, np.ndarray]:
-    """Re-initialize pre-allocated buffers, resampler, and timing metadata."""
+    """Prepare all that depends on the rates and the block size; raises when that is impossible.
+
+    Returns input ring, microphone buffer and reference buffer. A filter that refuses the rate
+    is logged and stops nothing: a dead microphone would be worse than one bad filter.
+    """
     block_size = cfg.m_get_buffer_size_samples()
     sample_rate = cfg.m_get_sample_rate()
     try:
+        converted = resampler.m_configure(cfg.m_get_input_sample_rate(), sample_rate)
+        if converted.m_is_err():
+            raise RuntimeError(converted.m_get_message())
         sized_ring = Audio_Ensure_Input_Ring(in_ring, block_size)
         sized_ring.m_reset()
         browser_stream.m_set_sample_rate(sample_rate)
         scratch_in = np.zeros(block_size, dtype=np.float32)
         scratch_ref = np.zeros(block_size * 2, dtype=np.float32)
-        loopback.m_update_sample_rate(sample_rate=sample_rate, block_size=block_size)
-        resampler.m_configure(src_rate=cfg.m_get_input_sample_rate(), dst_rate=sample_rate)
-        pipeline.m_update_sample_rate(sample_rate)
+        captured = loopback.m_update_sample_rate(sample_rate=sample_rate, block_size=block_size)
+        if captured.m_is_err():  # echo cancelling rests; the capture is retried on its own
+            RuntimeLog.s_Warning(captured.m_get_message(), RuntimeEventCategory.DEVICE)
+        filtered = pipeline.m_update_sample_rate(sample_rate)
+        if filtered.m_is_err():
+            RuntimeLog.s_Error(filtered.m_get_message(), RuntimeEventCategory.DSP)
         telemetry.m_update_stream_timing(sample_rate=sample_rate, buffer_size=block_size)
         if recorder is not None:
             # A block of a slow microphone grows on its way to the engine rate.
             block_frames = math.ceil(block_size * sample_rate / cfg.m_get_input_sample_rate())
             recorder.m_set_stream_format(sample_rate, block_frames)
         return (sized_ring, scratch_in, scratch_ref)
-    except Exception:
-        return (
-            in_ring,
-            np.zeros(block_size, dtype=np.float32),
-            np.zeros(block_size * 2, dtype=np.float32),
-        )
+    except Exception as exc:
+        raise RuntimeError(
+            AudioEngineConstants.MSG_NOT_PREPARED.format(
+                input_rate=cfg.m_get_input_sample_rate(), rate=sample_rate, reason=exc
+            )
+        ) from exc
     finally:
         pass
 
