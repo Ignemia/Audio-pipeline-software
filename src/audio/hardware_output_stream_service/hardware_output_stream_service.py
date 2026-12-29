@@ -299,6 +299,9 @@ class HardwareOutputStreamService:
                 m_overruns=self.__m_feed.m_get_overruns(),
                 m_hard_skips=self.__m_feed.m_get_hard_skips(),
                 m_dropped_blocks=self.__m_dropped_blocks,
+                m_failed_blocks=self.__m_feed.m_get_failed_blocks(),
+                m_failed_callbacks=self.__m_feed.m_get_failed_callbacks(),
+                m_last_error=self.__m_feed.m_get_last_error(),
             )
         except Exception:
             return OutputSinkStatus(m_state=OutputSinkState.ERROR)

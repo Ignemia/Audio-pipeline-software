@@ -25,6 +25,7 @@ class MasterOutputConstants:
     MSG_NOT_CLOSED: str = "The output could not be closed cleanly"
     MSG_NOT_STARTED: str = "Output stream failed to start"
     MSG_ERROR: str = "Output stream error"
+    MSG_PERIOD_TOO_LONG: str = "The device asks for more samples at once than the app can hand over"
     MSG_DEVICE_NOT_FOUND: str = "Device '{name}' not found"
     MSG_STREAM_STOPPED: str = (
         "The device stopped the stream (unplugged, disabled or in exclusive use by another app)"

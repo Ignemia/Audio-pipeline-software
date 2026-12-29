@@ -2,9 +2,11 @@
 
 from __future__ import annotations
 
+import time
 from collections.abc import Callable
 from typing import TYPE_CHECKING
 
+from src.diagnostics.diagnostics_constants import DiagnosticsConstants
 from src.diagnostics.enums import RuntimeEventCategory
 from src.diagnostics.i_probe_watcher import IProbeWatcher
 from src.diagnostics.runtime_log import RuntimeLog
@@ -14,7 +16,7 @@ if TYPE_CHECKING:
 
 
 class OutputSinkWatcher(IProbeWatcher):
-    """A failed sink is ERROR; new dropouts are warnings."""
+    """A failed sink and failed blocks or callbacks are ERROR; new dropouts are warnings."""
 
     def __init__(self, read_statuses: Callable[[], dict[str, OutputSinkStatus]]) -> None:
         """read_statuses is HardwareOutputBus.m_get_statuses."""
@@ -22,6 +24,8 @@ class OutputSinkWatcher(IProbeWatcher):
             self.__m_read_statuses: Callable[[], dict[str, OutputSinkStatus]] = read_statuses
             self.__m_baseline: bool = False
             self.__m_outputs: dict[str, OutputSinkStatus] = {}
+            self.__m_failures: dict[str, int] = {}
+            self.__m_next_failure_s: dict[str, float] = {}
         except Exception:
             raise
         finally:
@@ -45,15 +49,46 @@ class OutputSinkWatcher(IProbeWatcher):
         finally:
             pass
 
+    def __m_log_failures(self, name: str, sink: OutputSinkStatus) -> int:
+        """Report failed blocks and callbacks, at most once per PROBE_REPEAT_INTERVAL_S per sink.
+
+        ``new`` counts every failure since the last entry, so none gets lost.
+        """
+        try:
+            failures = sink.m_failed_blocks + sink.m_failed_callbacks
+            known = self.__m_failures.get(name, 0)
+            now_s = time.monotonic()
+            if failures <= known:
+                self.__m_failures[name] = failures  # a reopened sink counts from zero again
+                return 0
+            if now_s < self.__m_next_failure_s.get(name, now_s):
+                return 0
+            RuntimeLog.s_Error(
+                f"output {name} could not pass on its sound",
+                RuntimeEventCategory.DEVICE,
+                device=sink.m_device,
+                new=failures - known,
+                failed_blocks=sink.m_failed_blocks,
+                failed_callbacks=sink.m_failed_callbacks,
+                last=sink.m_last_error,
+            )
+            self.__m_failures[name] = failures
+            self.__m_next_failure_s[name] = now_s + DiagnosticsConstants.PROBE_REPEAT_INTERVAL_S
+            return 1
+        except Exception as exc:
+            raise RuntimeError(f"Output failures could not be reported: {exc}") from exc
+        finally:
+            pass
+
     def m_poll(self) -> int:
-        """Log new underruns, overruns, hard skips, dropped blocks and state changes per sink."""
+        """Log new dropouts, failures and state changes per sink."""
         try:
             outputs = dict(self.__m_read_statuses())
+            logged = sum(self.__m_log_failures(name, sink) for name, sink in outputs.items())
             if not self.__m_baseline:
                 self.__m_baseline, self.__m_outputs = True, outputs
                 self.__m_log_baseline(outputs)
-                return 0
-            logged = 0
+                return logged
             device = RuntimeEventCategory.DEVICE
             for name, cur in outputs.items():
                 prev = self.__m_outputs.get(name)

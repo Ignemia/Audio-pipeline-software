@@ -24,6 +24,9 @@ class OutputSinkStatus:
     m_overruns: int = 0
     m_hard_skips: int = 0
     m_dropped_blocks: int = 0
+    m_failed_blocks: int = 0
+    m_failed_callbacks: int = 0
+    m_last_error: str = ""
 
     def m_is_failed(self) -> bool:
         """Return True while the sink is in error."""
@@ -67,6 +70,9 @@ class OutputSinkStatus:
                 OutputSinkJsonKeys.OVERRUNS: self.m_overruns,
                 OutputSinkJsonKeys.HARD_SKIPS: self.m_hard_skips,
                 OutputSinkJsonKeys.DROPPED_BLOCKS: self.m_dropped_blocks,
+                OutputSinkJsonKeys.FAILED_BLOCKS: self.m_failed_blocks,
+                OutputSinkJsonKeys.FAILED_CALLBACKS: self.m_failed_callbacks,
+                OutputSinkJsonKeys.LAST_ERROR: self.m_last_error,
             }
         except Exception:
             return {OutputSinkJsonKeys.STATE: OutputSinkState.ERROR.value}

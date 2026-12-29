@@ -7,7 +7,7 @@ from collections.abc import Callable
 import numpy as np
 
 from src.audio.master_output_constants import MasterOutputConstants
-from src.dsp_core import DspBaseConstants
+from src.dsp_core import DspBaseConstants, DspErrorText
 from src.dsp_math import (
     ConsumerPhaseFillEstimator,
     DspConstants,
@@ -35,6 +35,9 @@ class DriftCorrectedOutputFeed:
 
     Nothing here is locked: m_configure is allowed only while no block is pushed and no callback
     runs, which the owner of the device sees to.
+
+    A block or callback that ends by an exception is counted and its text kept; neither is logged
+    here, because both run on threads that must not wait.
     """
 
     def __init__(self, clock: Callable[[], float] | None = None) -> None:
@@ -64,6 +67,9 @@ class DriftCorrectedOutputFeed:
             self.__m_target: int = 1
             self.__m_last_push: int = 0
             self.__m_hard_skips: int = 0
+            self.__m_failed_blocks: int = 0  # written by the DSP worker only
+            self.__m_failed_callbacks: int = 0  # written by the device callback only
+            self.__m_last_error: str = ""
             self.__m_seen_events: int = 0
             self.__m_out_acc: float = DspConstants.ZERO
         except Exception as exc:
@@ -88,6 +94,9 @@ class DriftCorrectedOutputFeed:
             self.__m_primed = False
             self.__m_last_push = 0
             self.__m_hard_skips = 0
+            self.__m_failed_blocks = 0
+            self.__m_failed_callbacks = 0
+            self.__m_last_error = ""
             self.__m_seen_events = 0
             return True
         except Exception as exc:
@@ -108,7 +117,10 @@ class DriftCorrectedOutputFeed:
             pass
 
     def m_push_block(self, block: np.ndarray) -> int:
-        """DSP worker: resample block by the PI ratio in bounded chunks; return samples queued."""
+        """DSP worker: resample block by the PI ratio in bounded chunks; return samples queued.
+
+        A failure is counted (m_get_failed_blocks) and returns 0.
+        """
         try:
             total = int(block.shape[0])
             if total <= 0:
@@ -129,7 +141,9 @@ class DriftCorrectedOutputFeed:
             for start in range(0, total, step):
                 queued += self.__m_render(block[start : start + step], ratio)
             return queued
-        except Exception:
+        except Exception as exc:
+            self.__m_failed_blocks += 1
+            self.__m_last_error = DspErrorText.s_Format(exc.__cause__ or exc)
             return 0
         finally:
             pass
@@ -171,7 +185,7 @@ class DriftCorrectedOutputFeed:
             done = self.__m_resampler.m_synthesize_into(src, self.__m_out_scratch, out_n, ratio)
             return self.__m_ring.m_write(self.__m_out_scratch[:done])
         except Exception:
-            return 0
+            raise  # m_push_block counts the block as failed
         finally:
             pass
 
@@ -211,8 +225,7 @@ class DriftCorrectedOutputFeed:
             _ = (time_info, status)
             ring = self.__m_ring
             if frames > self.__m_cb_scratch.shape[0]:
-                outdata.fill(DspConstants.ZERO)
-                return False
+                raise ValueError(MasterOutputConstants.MSG_PERIOD_TOO_LONG)
             push = self.__m_last_push
             level = self.__m_target + (frames + push) // 2
             avail = ring.m_available_read()
@@ -237,10 +250,12 @@ class DriftCorrectedOutputFeed:
             if short:
                 self.__m_primed = False
             return True
-        except Exception:
+        except Exception as exc:
             if self.__m_read_seq % 2:
                 self.__m_read_seq += 1
             outdata.fill(DspConstants.ZERO)
+            self.__m_failed_callbacks += 1
+            self.__m_last_error = DspErrorText.s_Format(exc.__cause__ or exc)
             return False
         finally:
             pass
@@ -296,5 +311,32 @@ class DriftCorrectedOutputFeed:
             return self.__m_hard_skips
         except Exception:
             return 0
+        finally:
+            pass
+
+    def m_get_failed_blocks(self) -> int:
+        """Return how many pushed blocks ended by an exception."""
+        try:
+            return self.__m_failed_blocks
+        except Exception:
+            return 0
+        finally:
+            pass
+
+    def m_get_failed_callbacks(self) -> int:
+        """Return how many device callbacks ended by an exception and played silence."""
+        try:
+            return self.__m_failed_callbacks
+        except Exception:
+            return 0
+        finally:
+            pass
+
+    def m_get_last_error(self) -> str:
+        """Return the text of the last failed block or callback; empty when none failed."""
+        try:
+            return self.__m_last_error
+        except Exception:
+            return ""
         finally:
             pass

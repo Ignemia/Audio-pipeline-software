@@ -21,7 +21,8 @@ const status = computed(() => {
   const master = outputRouting.master;
   if (!outputRouting.masterDevice || !master || master.state === 'none') return { cls: '', text: 'Not streaming' };
   if (master.state === 'streaming') {
-    return { cls: 'is-ok', text: `Streaming · buffer ${master.fill_ms.toFixed(1)} ms · drift ${master.drift_ppm.toFixed(0)} ppm · dropouts ${master.underruns + (master.hard_skips ?? 0)}` };
+    const dropouts = master.underruns + (master.hard_skips ?? 0) + (master.failed_blocks ?? 0) + (master.failed_callbacks ?? 0);
+    return { cls: 'is-ok', text: `Streaming · buffer ${master.fill_ms.toFixed(1)} ms · drift ${master.drift_ppm.toFixed(0)} ppm · dropouts ${dropouts}` };
   }
   if (master.state === 'missing') return { cls: 'is-warn', text: `Device not found: ${master.device}` };
   return { cls: 'is-err', text: master.message || 'Could not open the device' };

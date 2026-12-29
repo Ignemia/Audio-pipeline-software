@@ -319,6 +319,29 @@ class TestEngineStatusProbe:
         finally:
             RuntimeLog.s_Shutdown()
 
+    def test_failed_output_blocks_are_logged_once_per_interval(self, tmp_path: Path) -> None:
+        """Failed blocks reach the log as one error with the reason, not one per poll."""
+        try:
+            logs = tmp_path / "logs"
+            RuntimeLog.s_Configure(True, logs, flush_interval_s=300.0)
+            sinks = {"master": OutputSinkStatus(OutputSinkState.STREAMING, m_device="CABLE Input")}
+            watcher = OutputSinkWatcher(lambda: dict(sinks))
+            assert watcher.m_poll() == 0
+            sinks["master"] = replace(
+                sinks["master"], m_failed_blocks=2, m_failed_callbacks=1, m_last_error="E: broken"
+            )
+            assert watcher.m_poll() == 1
+            sinks["master"] = replace(sinks["master"], m_failed_blocks=9)
+            assert watcher.m_poll() == 0
+            RuntimeLog.s_Flush()
+            text = self.c_Text(logs)
+            assert "output master could not pass on its sound" in text
+            assert "new=3" in text and "E: broken" in text
+        except Exception:
+            raise
+        finally:
+            RuntimeLog.s_Shutdown()
+
     def test_gc_pause_and_cpu_saturation_are_logged(self, tmp_path: Path) -> None:
         """A GC pause above the threshold and a saturated process produce warnings once."""
         try:

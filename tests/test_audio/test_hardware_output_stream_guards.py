@@ -13,7 +13,7 @@ from src.audio import (
     OutputSinkJsonKeys,
     OutputSinkState,
 )
-from src.dsp_math import FillLevelDriftController
+from src.dsp_math import FillLevelDriftController, VariableRateResampler
 from tests.support.mock_audio_stream_factory import MockAudioStreamFactory
 from tests.support.mock_managed_stream import MockManagedStream
 from tests.support.virtual_clock import VirtualClock
@@ -212,6 +212,32 @@ class TestHardwareOutputStreamGuards:
                 assert svc.m_push_block(blk) == 0
             assert svc.m_push_block(blk) > 0
             assert svc.m_get_status_dict()[OutputSinkJsonKeys.DROPPED_BLOCKS] == 1
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_failed_blocks_and_callbacks_are_counted_with_the_reason(self) -> None:
+        """An exception in the sound path shows in the status; opening again starts at zero."""
+        try:
+            svc = self.s_Open()
+            blk = np.full(BLOCK, 0.1, dtype=np.float32)
+            with patch.object(
+                VariableRateResampler, "m_synthesize_into", side_effect=ValueError("broken")
+            ):
+                assert [svc.m_push_block(blk) for _ in range(3)] == [0, 0, 0]
+            status = svc.m_get_status()
+            assert (status.m_failed_blocks, status.m_failed_callbacks) == (3, 0)
+            assert status.m_last_error == "ValueError: broken"
+            frames = K.CALLBACK_SCRATCH_FRAMES + 1
+            out = np.ones((frames, 2), dtype=np.float32)
+            assert svc.m_audio_callback(out, frames, None, None) is False
+            shown = svc.m_get_status_dict()
+            assert shown[OutputSinkJsonKeys.FAILED_CALLBACKS] == 1
+            assert K.MSG_PERIOD_TOO_LONG in shown[OutputSinkJsonKeys.LAST_ERROR]
+            assert svc.m_open(3, "Dev", RATE, BLOCK).m_is_ok()
+            assert svc.m_get_status_dict()[OutputSinkJsonKeys.FAILED_BLOCKS] == 0
+            assert svc.m_get_status().m_last_error == ""
         except Exception:
             raise
         finally:
