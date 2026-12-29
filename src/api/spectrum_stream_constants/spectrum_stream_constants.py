@@ -17,7 +17,6 @@ class SpectrumStreamConstants:
     KEY_BEFORE_DB: str = "before_db"
     KEY_AFTER_DB: str = "after_db"
     THREAD_NAME: str = "SimplyVoiceSpectrumStreamPublisher"
-    NAME: str = "Spectrum stream"
     MSG_CAPACITY: str = "Spectrum stream client limit reached"
     MSG_STOPPED: str = "Spectrum stream is stopped"
     MSG_BUSY: str = "Spectrum stream publisher is still stopping"

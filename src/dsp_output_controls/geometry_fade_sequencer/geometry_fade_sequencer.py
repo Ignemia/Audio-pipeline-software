@@ -16,7 +16,6 @@ class GeometryFadeSequencer:
     def __init__(self, sample_rate: int = DspBaseConstants.DEFAULT_SAMPLE_RATE) -> None:
         """Initialize ramp buffers and size the fade for the sample rate."""
         try:
-            self.__m_sample_rate: int = DspBaseConstants.DEFAULT_SAMPLE_RATE
             self.__m_fade_samples: int = self.MIN_FADE_SAMPLES
             self.__m_phase: GeometryFadePhase = GeometryFadePhase.IDLE
             self.__m_remaining: int = 0
@@ -38,7 +37,6 @@ class GeometryFadeSequencer:
         try:
             if not SampleRateRange.s_ContainsWhole(sample_rate):
                 return False
-            self.__m_sample_rate = sample_rate
             self.__m_fade_samples = max(
                 self.MIN_FADE_SAMPLES,
                 DspUnitConverter.s_MsToSamples(

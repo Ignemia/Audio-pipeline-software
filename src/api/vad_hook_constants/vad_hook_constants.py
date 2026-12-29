@@ -32,4 +32,3 @@ class VadHookConstants:
         f"hold_ms must be an integer from {TEST_HOLD_MIN_MS} to {TEST_HOLD_MAX_MS}"
     )
     MSG_CAPACITY: str = "VAD hook client limit reached"
-    MSG_UNAVAILABLE: str = "VAD hook unavailable"

@@ -4,7 +4,6 @@ from src.dsp_core import DisplayDecimalsConstants, DspBaseConstants, NodeTelemet
 from src.dsp_math import DspConstants
 from src.dsp_nodes.compressor.compressor_block_reading import CompressorBlockReading
 from src.dsp_nodes.compressor.compressor_constants import CompressorConstants
-from src.dsp_nodes.compressor.compressor_parameter_config import CompressorParameterConfig
 from src.dsp_nodes.compressor.compressor_telemetry_keys import CompressorTelemetryKeys
 from src.dsp_nodes.compressor.effective_compressor_profile import EffectiveCompressorProfile
 
@@ -12,11 +11,10 @@ from src.dsp_nodes.compressor.effective_compressor_profile import EffectiveCompr
 class CompressorTelemetryPublisher:
     """Publishes block and idle meters of one CompressorNode."""
 
-    def __init__(self, telemetry: NodeTelemetry, config: CompressorParameterConfig) -> None:
-        """Keep the node's telemetry and the settings that are shown with every reading."""
+    def __init__(self, telemetry: NodeTelemetry) -> None:
+        """Keep the node's telemetry."""
         try:
             self.__m_telemetry: NodeTelemetry = telemetry
-            self.__m_config: CompressorParameterConfig = config
         except Exception as exc:
             raise RuntimeError(f"Failed initializing CompressorTelemetryPublisher: {exc}") from exc
         finally:

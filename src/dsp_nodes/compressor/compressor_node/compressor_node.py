@@ -48,7 +48,7 @@ class CompressorNode(AudioNode, ILatencyReportingNode, IPreparedDesignNode):
                 raise RuntimeError(AudioNodeConstants.MSG_BYPASS_REFUSED)
             self.__m_cfg: CompressorParameterConfig = CompressorParameterConfig()
             self.__m_publisher: CompressorTelemetryPublisher = CompressorTelemetryPublisher(
-                self.m_telemetry, self.__m_cfg
+                self.m_telemetry
             )
             self.__m_engine: CompressorEngine = CompressorEngine(sample_rate, self.__m_cfg)
             self.__m_is_in_batch: bool = False

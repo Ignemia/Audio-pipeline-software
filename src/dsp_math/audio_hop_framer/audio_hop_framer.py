@@ -42,15 +42,6 @@ class AudioHopFramer:
         finally:
             pass
 
-    def m_get_output_queued(self) -> int:
-        """Return unread samples queued in the output FIFO."""
-        try:
-            return self.__m_out.m_queued()
-        except Exception as exc:
-            raise RuntimeError("AudioHopFramer.m_get_output_queued failed") from exc
-        finally:
-            pass
-
     def m_is_clean_aligned(self) -> bool:
         """Return True when input FIFO is empty."""
         try:
