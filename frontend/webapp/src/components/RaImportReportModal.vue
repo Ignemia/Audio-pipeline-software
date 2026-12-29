@@ -37,7 +37,7 @@ function close(): void {
             <div class="ra-import__rows">
               <div v-for="(r, i) in g.rows" :key="i" class="ra-import__row">
                 <span class="ra-import__cell ra-import__path" :title="r.path">{{ r.name }}</span>
-                <span class="ra-import__cell ra-import__action" :class="`ra-import__action--${r.action}`">{{ r.action }}</span>
+                <span class="ra-import__cell ra-import__action" :class="`ra-import__action--${r.action}`">{{ r.result }}</span>
                 <span class="ra-import__cell">{{ r.from }}</span>
                 <span class="ra-import__cell">{{ r.to }}</span>
                 <span class="ra-import__cell">{{ r.reason }}</span>

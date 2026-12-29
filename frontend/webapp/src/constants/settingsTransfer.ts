@@ -14,7 +14,7 @@ export class SettingsTransferConstants {
   static FALLBACK_FILENAME = 'simplyvoice-settings.json';
   static OFFLINE_HINT = APP_NOT_RUNNING_TOAST.replace('{action}', 'export or import settings');
   static EXPORT_HINT = 'Saves the audio setup (global settings, node parameters, wiring, layout) as a JSON file';
-  static ACTION_LABELS: Record<ImportAction, string> = { applied: 'Applied', clamped: 'Clamped', rejected: 'Rejected', skipped: 'Skipped' };
+  static ACTION_LABELS: Record<ImportAction, string> = { applied: 'Applied', clamped: 'Adjusted', rejected: 'Rejected', skipped: 'Skipped' };
   static SECTION_LABELS: Record<string, string> = {
     global: 'Global audio settings',
     nodes: 'Node parameters',
@@ -39,16 +39,14 @@ export class SettingsTransferConstants {
     aecStrength: 'Echo cancelling strength',
   };
   static TOASTS = {
-    fileTooLarge: 'Import refused: the file is larger than 1 MiB.',
-    fileNotJson: 'Import refused: the file is not valid JSON.',
-    fileNotObject: 'Import refused: the file root must be a JSON object.',
+    fileTooLarge: 'The settings were not imported. The file is larger than 1 MB.',
+    notSettingsFile: 'This is not a settings file of Simply Voice.',
     exportFailed: 'Export failed: {reason}',
     exported: '↓ Exported {filename}',
-    importFailed: 'Import refused: {reason}',
+    importFailed: 'The settings were not imported. {reason}',
     importNotSaved: 'The imported settings are in use but were not saved. {reason}',
-    importUnanswered: 'The settings were not imported. {reason}',
-    imported: '↑ Imported {applied} applied · {clamped} clamped · {rejected} rejected · {skipped} skipped',
-    refused: '↑ Import refused: this file was written by a newer settings version.',
-    reportEmpty: 'The file contained no importable settings field.',
+    imported: '↑ Imported {applied} applied · {clamped} adjusted · {rejected} rejected · {skipped} skipped',
+    refused: 'The settings were not imported. The file comes from a newer version of Simply Voice.',
+    reportEmpty: 'The file has no settings to import.',
   };
 }

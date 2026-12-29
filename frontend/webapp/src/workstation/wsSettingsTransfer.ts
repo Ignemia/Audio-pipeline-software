@@ -8,7 +8,7 @@ import { connection } from './connection';
 import { showToast } from './toast';
 import { text } from './apiValues';
 import { readImportReport } from './importReportView';
-import { apiCall, dataOf, failureText, isSuccess, messageOf } from './wsHttp';
+import { apiCall, dataOf, failureText, isSuccess, messageOf, REFUSED_TEXT } from './wsHttp';
 import { ui } from './wsState';
 
 /** Save the settings of the app as a file. */
@@ -53,25 +53,25 @@ export async function importSettingsFile(file: File | null): Promise<boolean> {
   try {
     parsed = JSON.parse(await file.text());
   } catch {
-    showToast(SettingsTransferConstants.TOASTS.fileNotJson, 'error', TOAST_LONG_MS);
+    showToast(SettingsTransferConstants.TOASTS.notSettingsFile, 'error', TOAST_LONG_MS);
     return false;
   }
   if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
-    showToast(SettingsTransferConstants.TOASTS.fileNotObject, 'error', TOAST_LONG_MS);
+    showToast(SettingsTransferConstants.TOASTS.notSettingsFile, 'error', TOAST_LONG_MS);
     return false;
   }
   try {
     const res = await apiCall('POST', API_PATHS.settingsImport, parsed);
     const data = dataOf(res);
     if (!data) {
-      showToast(SettingsTransferConstants.TOASTS.importFailed.replace('{reason}', messageOf(res, 'no report returned')), 'error', TOAST_LONG_MS);
+      showToast(SettingsTransferConstants.TOASTS.importFailed.replace('{reason}', messageOf(res, REFUSED_TEXT)), 'error', TOAST_LONG_MS);
       return false;
     }
     const report = readImportReport(data.report);
     ui.importReport = report;
     ui.importReportOpen = true;
     if (!isSuccess(res)) {
-      const reason = messageOf(res, 'the settings file was refused');
+      const reason = messageOf(res, REFUSED_TEXT);
       if (data.live_applied === true) {
         await applyReplacedSettings(data, true);
         showToast(SettingsTransferConstants.TOASTS.importNotSaved.replace('{reason}', reason), 'error', TOAST_LONG_MS);
@@ -96,7 +96,7 @@ export async function importSettingsFile(file: File | null): Promise<boolean> {
     );
     return true;
   } catch (err) {
-    showToast(SettingsTransferConstants.TOASTS.importUnanswered.replace('{reason}', failureText(err)), 'error', TOAST_LONG_MS);
+    showToast(SettingsTransferConstants.TOASTS.importFailed.replace('{reason}', failureText(err)), 'error', TOAST_LONG_MS);
     return false;
   }
 }

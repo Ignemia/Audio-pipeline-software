@@ -427,7 +427,7 @@ the settings-file surface. It shows the resolved `settings.json` path in `#ra-se
 - **`↑ Import Settings`** (`#ra-btn-import-settings`) — opens the hidden
   `#ra-settings-import-input` (`type="file" accept=".json,application/json"`), then
   `importSettingsFile(file)` applies the client guards that mirror the router
-  (`MAX_FILE_BYTES = 1048576`, parseable JSON, non-array object root — each with its own error toast), POSTs the
+  (`MAX_FILE_BYTES = 1048576`, parseable JSON, non-array object root — an error toast says which guard refused it, one text for the last two), POSTs the
   parsed file to `/api/settings/import`, **always** opens the report dialog when a `data.report` came back, and on
   success re-renders through the existing `applyHydratedSettings(data.settings, data.settings_status)` path —
   the same one reset-to-defaults uses, so no second state model was introduced.
@@ -441,7 +441,7 @@ before). An offline page therefore never issues a doomed request and never fabri
 **Import report dialog** (`#ra-import-report-modal`, `RaImportReportModal.vue`, in the
 shared `.ra-modal` / `.ra-modal__window` scaffold — there is no second dialog framework):
 
-- **Action chips** (`#ra-import-report-summary`): `Applied` / `Clamped` / `Rejected` / `Skipped` with live counts,
+- **Action chips** (`#ra-import-report-summary`): `Applied` / `Adjusted` / `Rejected` / `Skipped` with live counts,
   styled by `.ra-import__chip--<action>` (emerald / amber / crimson / cyan). Order and labels come from
   `IMPORT_ACTIONS` / `SettingsTransferConstants.ACTION_LABELS`, which mirror `ImportAction` on the backend.
 - **Notes** (`#ra-import-report-notes`): file-level statements such as the schema upgrade
@@ -456,7 +456,7 @@ shared `.ra-modal` / `.ra-modal__window` scaffold — there is no second dialog 
 - **Closing**: header ✕, **Done** or `Escape` (there is deliberately no backdrop-click
   dismissal, so a long report cannot vanish by accident) clear `ui.importReportOpen`, which removes `.is-open`. After a successful
   import the bridge also raises `TOASTS.imported` —
-  `↑ Imported {applied} applied · {clamped} clamped · {rejected} rejected · {skipped} skipped` — so the outcome is
+  `↑ Imported {applied} applied · {clamped} adjusted · {rejected} rejected · {skipped} skipped` — so the outcome is
   visible without reopening the dialog.
 - **Refusals still report**: a `400` (future `schema_version`) or `500` (the live worker refused) response carries
   the report in `data`, so the dialog opens *and* an error toast explains it (`TOASTS.refused` vs

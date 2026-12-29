@@ -40,6 +40,8 @@ export interface ImportReportRow {
   /** The setting in words. */
   name: string;
   action: string;
+  /** The action in words. */
+  result: string;
   from: string;
   to: string;
   reason: string;
@@ -103,6 +105,7 @@ export function buildReportGroups(report: ImportReport | null): ImportReportGrou
       path,
       name: parts.length > 2 ? settingName(parts.slice(2).join(' ')) : partName(parts[1] ?? head),
       action: entry.action,
+      result: SettingsTransferConstants.ACTION_LABELS[entry.action as ImportAction] ?? entry.action,
       from: formatValue(entry.from),
       to: formatValue(entry.to),
       reason: entry.reason,

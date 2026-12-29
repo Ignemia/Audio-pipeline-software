@@ -42,10 +42,10 @@ afterEach(() => {
 
 test('a file that cannot be a settings file is refused before anything is sent', async () => {
   const cases: [File, RegExp][] = [
-    [chosen('{}', 1048577), /larger than 1 MiB/],
-    [chosen('not json'), /not valid JSON/],
-    [chosen('[1]'), /file root must be a JSON object/],
-    [chosen('7'), /file root must be a JSON object/],
+    [chosen('{}', 1048577), /larger than 1 MB/],
+    [chosen('not json'), /not a settings file of Simply Voice/],
+    [chosen('[1]'), /not a settings file of Simply Voice/],
+    [chosen('7'), /not a settings file of Simply Voice/],
   ];
   const asked = serverAnswers({ success: true });
   for (const [file, message] of cases) {
@@ -61,7 +61,7 @@ test('a file of a newer app is refused with its report', async () => {
   const report = { summary: { rejected: 1 } };
   serverAnswers({ success: false, message: 'Any wording of the app', data: { report, refusal: 'newer_schema' } }, false);
   assert.equal(await importSettingsFile(chosen('{}')), false);
-  assert.deepEqual(toast(), ['↑ Import refused: this file was written by a newer settings version.', 'error']);
+  assert.deepEqual(toast(), ['The settings were not imported. The file comes from a newer version of Simply Voice.', 'error']);
   assert.equal(ui.importReportOpen, true);
   assert.equal(ui.importReport?.counts.rejected, 1);
 });
@@ -69,11 +69,11 @@ test('a file of a newer app is refused with its report', async () => {
 test('a refused import shows the reason of the server', async () => {
   serverAnswers({ success: false, message: 'No section to import', data: { report: {} } }, false);
   assert.equal(await importSettingsFile(chosen('{}')), false);
-  assert.deepEqual(toast(), ['Import refused: No section to import', 'error']);
+  assert.deepEqual(toast(), ['The settings were not imported. No section to import', 'error']);
   serverAnswers({ success: false, message: 'Body too large' }, false);
   ui.importReportOpen = false;
   assert.equal(await importSettingsFile(chosen('{}')), false);
-  assert.deepEqual(toast(), ['Import refused: Body too large', 'error']);
+  assert.deepEqual(toast(), ['The settings were not imported. Body too large', 'error']);
   assert.equal(ui.importReportOpen, false, 'there is no report to show');
   serverIsGone();
   assert.equal(await importSettingsFile(chosen('{}')), false);
@@ -143,11 +143,11 @@ test('the report counts each action and groups the rows by section', () => {
       { path: 'mystery', from: {} },
     ],
   });
-  assert.deepEqual(buildReportChips(report).map((chip) => `${chip.label} ${chip.count}`), ['Applied 2', 'Clamped 0', 'Rejected 1', 'Skipped 0']);
+  assert.deepEqual(buildReportChips(report).map((chip) => `${chip.label} ${chip.count}`), ['Applied 2', 'Adjusted 0', 'Rejected 1', 'Skipped 0']);
   assert.deepEqual(report.notes, ['upgraded', '']);
   const groups = buildReportGroups(report);
   assert.deepEqual(groups.map((group) => [group.section, group.title, group.rows.length]), [['Node parameters', 'Noise Gate', 2], ['mystery', 'Mystery', 1]]);
-  assert.deepEqual(groups[0].rows[0], { path: 'nodes.gate.thresh', name: 'Threshold', action: 'clamped', from: '-200', to: '-90', reason: 'below range' });
+  assert.deepEqual(groups[0].rows[0], { path: 'nodes.gate.thresh', name: 'Threshold', action: 'clamped', result: 'Adjusted', from: '-200', to: '-90', reason: 'below range' });
   assert.deepEqual([groups[0].rows[1].from, groups[0].rows[1].to], ['—', '1 value']);
   assert.deepEqual([groups[1].rows[0].action, groups[1].rows[0].from], ['skipped', 'a group of settings']);
   assert.deepEqual([buildReportGroups(null), readImportReport({ notes: 'x' }).notes], [[], []]);
