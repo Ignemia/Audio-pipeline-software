@@ -67,7 +67,7 @@ Microservice managing embedded HTTP server lifecycle, socket binding, and daemon
 ### `SimplyVoiceHttpRequestHandler` (api)
 HTTP request handler routing requests to static files, REST endpoints, and live PCM stream.
 
-- `m_send_bytes_response(status_code: int, content_type: str, data: bytes) -> bool` — Send a binary HTTP response with standard CORS and no-cache headers.
+- `m_send_bytes_response(status_code: int, content_type: str, data: bytes) -> bool` — Send a binary HTTP response with no-cache headers and no CORS header (`KD-014`).
 - `m_send_json_response(status_code: int, payload: dict[str, object]) -> bool` — Send a JSON HTTP response.
 
 ### `ApiRouter` (api)
