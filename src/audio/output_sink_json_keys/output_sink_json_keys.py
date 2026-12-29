@@ -14,6 +14,7 @@ class OutputSinkJsonKeys:
     UNDERRUNS: str = "underruns"
     OVERRUNS: str = "overruns"
     HARD_SKIPS: str = "hard_skips"
+    DEVICE_HOLES: str = "device_holes"
     DROPPED_BLOCKS: str = "dropped_blocks"
     FAILED_BLOCKS: str = "failed_blocks"
     FAILED_CALLBACKS: str = "failed_callbacks"

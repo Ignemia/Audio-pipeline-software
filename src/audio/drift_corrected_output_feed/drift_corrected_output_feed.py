@@ -36,6 +36,9 @@ class DriftCorrectedOutputFeed:
     Nothing here is locked: m_configure is allowed only while no block is pushed and no callback
     runs, which the owner of the device sees to.
 
+    The buffer of the device has holes of its own: when a callback comes later than that buffer
+    lasts, the device has played silence in between and tells nobody. Such a gap is counted.
+
     A block or callback that ends by an exception is counted and its text kept; neither is logged
     here, because both run on threads that must not wait.
     """
@@ -67,6 +70,8 @@ class DriftCorrectedOutputFeed:
             self.__m_target: int = 1
             self.__m_last_push: int = 0
             self.__m_hard_skips: int = 0
+            self.__m_device_buffer_s: float = DspConstants.ZERO  # 0.0: unknown
+            self.__m_device_holes: int = 0
             self.__m_failed_blocks: int = 0  # written by the DSP worker only
             self.__m_failed_callbacks: int = 0  # written by the device callback only
             self.__m_last_error: str = ""
@@ -94,6 +99,8 @@ class DriftCorrectedOutputFeed:
             self.__m_primed = False
             self.__m_last_push = 0
             self.__m_hard_skips = 0
+            self.__m_device_buffer_s = DspConstants.ZERO
+            self.__m_device_holes = 0
             self.__m_failed_blocks = 0
             self.__m_failed_callbacks = 0
             self.__m_last_error = ""
@@ -101,6 +108,16 @@ class DriftCorrectedOutputFeed:
             return True
         except Exception as exc:
             raise RuntimeError(f"Output feed cannot be prepared: {exc}") from exc
+        finally:
+            pass
+
+    def m_set_device_buffer(self, buffer_ms: float) -> bool:
+        """Take how long the open device plays from its own buffer; before its first callback."""
+        try:
+            self.__m_device_buffer_s = buffer_ms / DspBaseConstants.MS_PER_SEC
+            return self.__m_device_buffer_s > DspConstants.ZERO
+        except Exception:
+            return False
         finally:
             pass
 
@@ -211,6 +228,15 @@ class DriftCorrectedOutputFeed:
         finally:
             pass
 
+    def __m_is_hole(self, gap_s: float) -> bool:
+        """Return True when the device ran dry in the time between two callbacks."""
+        try:
+            return DspConstants.ZERO < self.__m_device_buffer_s < gap_s
+        except Exception:
+            return False
+        finally:
+            pass
+
     def m_audio_callback(
         self, outdata: np.ndarray, frames: int, time_info: object, status: object
     ) -> bool:
@@ -233,7 +259,8 @@ class DriftCorrectedOutputFeed:
                 outdata.fill(DspConstants.ZERO)
                 return False
             self.__m_read_seq += 1
-            if not self.__m_primed:
+            is_continued = self.__m_primed  # the callback before this one played to its end
+            if not is_continued:
                 ring.m_skip(avail - level)
                 self.__m_primed = True
             elif avail > self.__m_emergency_limit(frames, push, level):
@@ -242,7 +269,10 @@ class DriftCorrectedOutputFeed:
             mono = self.__m_cb_scratch[:frames]
             short = ring.m_available_read() < frames
             ring.m_read_into(mono)
-            self.__m_read_time = self.__m_clock()
+            read_time = self.__m_clock()
+            if is_continued and self.__m_is_hole(read_time - self.__m_read_time):
+                self.__m_device_holes += 1
+            self.__m_read_time = read_time
             self.__m_read_frames = frames
             self.__m_read_seq += 1
             for channel in range(int(outdata.shape[1])):
@@ -309,6 +339,15 @@ class DriftCorrectedOutputFeed:
         """Return how often an over-filled ring was trimmed."""
         try:
             return self.__m_hard_skips
+        except Exception:
+            return 0
+        finally:
+            pass
+
+    def m_get_device_holes(self) -> int:
+        """Return how often the device ran dry because a callback came too late."""
+        try:
+            return self.__m_device_holes
         except Exception:
             return 0
         finally:

@@ -14,7 +14,7 @@ kept as history; there is nothing left to check for them.
 | `KD-068` | Critical | Open | A Preempted Web or Telemetry Thread Stops All Audio Threads for up to 100 ms (Interpreter Lock) |
 | `KD-069` | Critical | Open | The Echo Canceller Makes Steps Every 2.7 ms While the Headset Plays Sound |
 | `KD-070` | Critical | Open | One Block Later Than About 15 ms Empties the Output Buffer, With Hard Edges |
-| `KD-071` | Critical | Open | The Windows Output Buffer Holds Only 20 ms and Its Holes Are Never Counted |
+| `KD-071` | Critical | In Progress | The Windows Output Buffer Holds Only 20 ms and Its Holes Are Never Counted |
 | `KD-072` | High | Open | A Late Microphone Callback or a Full Input Buffer Cuts Samples Out of the Voice |
 | `KD-073` | High | Open | A Late Denoise Block Lets the Raw Microphone Through for About 21 ms |
 | `KD-074` | High | Open | The Output Skips Queued Sound Without a Blend After a Stall |
@@ -218,13 +218,13 @@ A listener on a call hears "random bursts of clicking sounds" from the app's vir
 
 ### `KD-071` — The Windows Output Buffer Holds Only 20 ms and Its Holes Are Never Counted
 
-- **Status**: `Open` (2026-12-28)
+- **Status**: `In Progress` (2026-12-28; the holes are counted since 2026-12-29, the longer buffer is left)
 - **Severity**: `Critical` (most holes measured after today's fixes are of this kind, and the app shows none of them)
 - **Component**: `src/audio/sound_device_stream_factory/sound_device_stream_factory.py`, `src/audio/master_output_constants/master_output_constants.py` (`LATENCY_HINT`), `src/audio/drift_corrected_output_feed/drift_corrected_output_feed.py` (`m_audio_callback`)
 - **Reported During**: diagnosis of `KD-068`, 2026-12-28
 
 #### Observed Behavior
-- Heard: clicks with 10 ms holes, while "dropouts" in the app stays at 0. Since 2026-12-29 that number also counts blocks and device callbacks that failed with an exception; these holes are still not in it.
+- Heard: clicks with 10 ms holes, while "dropouts" in the app stayed at 0 (until 2026-12-29).
 - Trigger: the Python output callback comes more than about 15 ms late.
 - Measured, simulation of PortAudio's shared-mode loop: no hole up to 15 ms late, `30 %` at 18 ms, always at 25 ms. Bench, new build under load: `171` device holes against `3` counted empty rings. With a device buffer of 50 ms and 40 ms more ring fill: `0` holes although the callback was more than 15 ms late `43` times.
 
@@ -237,7 +237,9 @@ A listener on a call hears "random bursts of clicking sounds" from the app's vir
 
 #### Planned Resolution Path
 - Ask for about 50 ms instead of `"low"` (one constant, costs about 30 ms of delay; approved by the maintainer on 2026-12-29), or play from a C callback that needs no interpreter lock.
-- Count a hole when two callbacks are further apart than the device buffer, and show it with the dropouts. Small, no delay; do this first.
+
+#### Fixed (2026-12-29)
+- A hole is counted when two callbacks are further apart than the device buffer (the delay PortAudio reports for the open stream) while sound was playing. It is `device_holes` in the output status, part of "dropouts" on the page, and the log names it. A device that reports no delay is not judged. Test: `tests/test_audio/test_output_device_holes.py`.
 
 ---
 

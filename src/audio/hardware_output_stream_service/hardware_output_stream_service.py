@@ -78,6 +78,7 @@ class HardwareOutputStreamService:
                 stream = res.m_get_data()
                 if res.m_is_err() or stream is None:
                     return self.__m_fail_locked(res.m_get_message())
+                self.__m_feed.m_set_device_buffer(stream.m_get_latency_ms())
                 if not stream.m_start():
                     stream.m_close()
                     return self.__m_fail_locked(MasterOutputConstants.MSG_NOT_STARTED)
@@ -298,6 +299,7 @@ class HardwareOutputStreamService:
                 m_underruns=self.__m_feed.m_get_underruns(),
                 m_overruns=self.__m_feed.m_get_overruns(),
                 m_hard_skips=self.__m_feed.m_get_hard_skips(),
+                m_device_holes=self.__m_feed.m_get_device_holes(),
                 m_dropped_blocks=self.__m_dropped_blocks,
                 m_failed_blocks=self.__m_feed.m_get_failed_blocks(),
                 m_failed_callbacks=self.__m_feed.m_get_failed_callbacks(),

@@ -22,6 +22,7 @@ class MockAudioStreamFactory(IAudioStreamFactory):
             self.m_open_count: int = 0
             self.m_output_opens: list[tuple[int, int, int, int]] = []
             self.m_last_output_stream: MockManagedStream | None = None
+            self.m_output_latency_ms: float = 0.0  # what an output reports when it opens
         except Exception:
             raise
         finally:
@@ -68,6 +69,7 @@ class MockAudioStreamFactory(IAudioStreamFactory):
                     f"Simulated output open error for index {device_index}", StatusCode.ERROR
                 )
             stream = MockManagedStream(callback)
+            stream.m_latency_ms = self.m_output_latency_ms
             self.m_last_output_stream = stream
             return ServiceResult.s_Ok(stream, "Mock output stream opened")
         except Exception:

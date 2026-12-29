@@ -64,9 +64,9 @@ test('echo cancellation without speaker sound is idle', () => {
 });
 
 test('dropouts are every loss on the way into the virtual input', () => {
-  const stream = { ...STREAM, underruns: 1, overruns: 2, hard_skips: 4, dropped_blocks: 8, failed_blocks: 16, failed_callbacks: 32 };
-  assert.equal(sinkDropouts(stream), 63);
-  assert.equal(tilesOf({ stream }).get('stream')?.value, '63');
+  const stream = { ...STREAM, underruns: 1, overruns: 2, hard_skips: 4, dropped_blocks: 8, failed_blocks: 16, failed_callbacks: 32, device_holes: 64 };
+  assert.equal(sinkDropouts(stream), 127);
+  assert.equal(tilesOf({ stream }).get('stream')?.value, '127');
 });
 
 test('sound lost at the microphone shows also without a virtual input', () => {

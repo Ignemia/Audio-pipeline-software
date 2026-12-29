@@ -104,6 +104,7 @@ class OutputSinkWatcher(IProbeWatcher):
                     ("underruns", cur.m_underruns, prev.m_underruns),
                     ("overruns", cur.m_overruns, prev.m_overruns),
                     ("hard_skips", cur.m_hard_skips, prev.m_hard_skips),
+                    ("device_holes", cur.m_device_holes, prev.m_device_holes),
                     ("dropped_blocks", cur.m_dropped_blocks, prev.m_dropped_blocks),
                 ):
                     if total > before:

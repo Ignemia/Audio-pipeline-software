@@ -11,6 +11,8 @@ Phase 3 baseline of 2026-12-04, which covers everything before it.
 ## Clicks on calls (2026-12-29)
 
 - Windows 11 can no longer slow the app's timers while its window is hidden, for example behind a full-screen game.
+- **Dropouts** also counts the short holes that Windows plays when the app hands over sound too late. Until now the
+  number stayed at 0 while a listener heard clicks (`KD-071`).
 
 ## A lost microphone is never replaced by another one (2026-12-29)
 

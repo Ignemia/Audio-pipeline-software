@@ -23,6 +23,7 @@ class OutputSinkStatus:
     m_underruns: int = 0
     m_overruns: int = 0
     m_hard_skips: int = 0
+    m_device_holes: int = 0
     m_dropped_blocks: int = 0
     m_failed_blocks: int = 0
     m_failed_callbacks: int = 0
@@ -69,6 +70,7 @@ class OutputSinkStatus:
                 OutputSinkJsonKeys.UNDERRUNS: self.m_underruns,
                 OutputSinkJsonKeys.OVERRUNS: self.m_overruns,
                 OutputSinkJsonKeys.HARD_SKIPS: self.m_hard_skips,
+                OutputSinkJsonKeys.DEVICE_HOLES: self.m_device_holes,
                 OutputSinkJsonKeys.DROPPED_BLOCKS: self.m_dropped_blocks,
                 OutputSinkJsonKeys.FAILED_BLOCKS: self.m_failed_blocks,
                 OutputSinkJsonKeys.FAILED_CALLBACKS: self.m_failed_callbacks,
