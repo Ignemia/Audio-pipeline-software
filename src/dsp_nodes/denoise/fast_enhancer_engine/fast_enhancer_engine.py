@@ -1,11 +1,18 @@
 """FastEnhancer S or M: a small streaming network for graphics cards and NPUs."""
 
 import math
+from collections.abc import Callable
 
 import numpy as np
 
 from src.dsp_core import ServiceResult, StatusCode
-from src.dsp_inference import InferenceConstants, InferenceDeviceInfo, OnnxSessionHost
+from src.dsp_inference import (
+    InferenceConstants,
+    InferenceDevice,
+    InferenceDeviceCatalog,
+    InferenceDeviceInfo,
+    OnnxSessionHost,
+)
 from src.dsp_math import MonoHopFramer, SpscRingBuffer, StftFrameProcessor, WindowFactory
 from src.dsp_nodes.denoise.denoise_constants import DenoiseConstants
 from src.dsp_nodes.denoise.denoise_engine import DenoiseEngine
@@ -29,9 +36,14 @@ class FastEnhancerEngine(DenoiseEngine):
         model_hop: int,
         device: InferenceDeviceInfo,
         session_host: OnnxSessionHost | None = None,
+        find_device: Callable[[str], InferenceDeviceInfo | None] | None = None,
     ) -> None:
-        """session_host replaces onnxruntime in tests."""
+        """session_host replaces onnxruntime in tests, find_device the look at this computer."""
         try:
+            self.__m_find_device: Callable[[str], InferenceDeviceInfo | None] = (
+                find_device or InferenceDeviceCatalog().m_find
+            )
+            self.__m_was_loaded: bool = False
             self.__m_path: str = model_path
             self.__m_device: InferenceDeviceInfo = device
             self.__m_host: OnnxSessionHost = session_host or OnnxSessionHost()
@@ -63,10 +75,31 @@ class FastEnhancerEngine(DenoiseEngine):
         finally:
             pass
 
+    def __m_find_again(self) -> bool:
+        """A restart follows a driver reset or a removed card: DirectML's numbers may have
+        moved, so take the card's number of today. False when the card is gone.
+        """
+        try:
+            if not self.__m_was_loaded or self.__m_device.m_kind != InferenceDevice.DIRECTML:
+                return True
+            found = self.__m_find_device(self.__m_device.m_key)
+            if found is None:
+                return False
+            self.__m_device = found
+            return True
+        except Exception:
+            return False
+        finally:
+            pass
+
     def m_start(self) -> ServiceResult[bool]:
         """Load the model and run it on silence until its speed has settled."""
         try:
             self.__m_alive = False
+            if not self.__m_find_again():
+                return ServiceResult.s_Err(
+                    DenoiseConstants.MSG_DEVICE_GONE, StatusCode.ERROR, False
+                )
             loaded = self.__m_host.m_load_checked(
                 self.__m_path,
                 self.__m_has_expected_inputs,
@@ -75,6 +108,7 @@ class FastEnhancerEngine(DenoiseEngine):
             )
             if loaded.m_is_err():
                 return loaded
+            self.__m_was_loaded = True
             self.__m_alive = True
             return self.m_warm_up()
         except Exception as exc:
