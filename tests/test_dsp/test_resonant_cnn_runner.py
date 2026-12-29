@@ -1,13 +1,15 @@
 """ResonantCnnRunner honours the VadModelRunner contract with a stub ONNX host (T-13002-07/08)."""
 
-import math
 from pathlib import Path
 
 import numpy as np
 import pytest
 
+from src.dsp_math import MelFilterbank
 from src.dsp_nodes.speech_gate import (
+    ResonantCnnConstants,
     ResonantCnnRunner,
+    StreamingCmvn,
     VadBackendId,
     VadModelRunner,
     VadRunnerFactory,
@@ -69,17 +71,26 @@ class TestResonantCnnRunner:
             pass
 
     def test_window_overlaps_by_192_samples(self) -> None:
-        """Consecutive hops form a 512-sample window (192 old + 320 new): features change."""
+        """The window of a hop begins with the last 192 samples of the hop before it."""
         try:
             host = FakeOnnxSessionHost()
             runner = self.c_Runner(host)
             out = np.zeros(2, dtype=np.float32)
-            t = np.arange(320) / 16000.0
-            runner.m_infer_into((0.3 * np.sin(2 * math.pi * 800 * t)).astype(np.float32), out)
-            runner.m_infer_into((0.3 * np.sin(2 * math.pi * 3000 * t)).astype(np.float32), out)
-            a, b = host.m_feeds_seen[0]["features"], host.m_feeds_seen[1]["features"]
-            assert not np.allclose(a, b)
-            assert np.isfinite(a).all() and np.isfinite(b).all()
+            first = np.zeros(320, dtype=np.float32)
+            first[-192:] = 0.3 * np.random.default_rng(5).standard_normal(192)
+            silence = np.zeros(320, dtype=np.float32)
+            runner.m_infer_into(first, out)
+            runner.m_infer_into(silence, out)
+            mel, cmvn = MelFilterbank(), StreamingCmvn(ResonantCnnConstants.N_MELS)
+            bands = np.zeros(ResonantCnnConstants.N_MELS, dtype=np.float32)
+            expected = np.zeros(ResonantCnnConstants.N_MELS, dtype=np.float32)
+            windows = (
+                np.concatenate((np.zeros(192, np.float32), first)),
+                np.concatenate((first[-192:], silence)),
+            )
+            for seen, window in zip(host.m_feeds_seen, windows, strict=True):
+                assert mel.m_process_into(window, bands) and cmvn.m_normalize_into(bands, expected)
+                np.testing.assert_allclose(seen["features"][0], expected, atol=1e-6)
         except Exception:
             raise
         finally:
