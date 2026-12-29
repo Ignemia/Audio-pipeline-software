@@ -13,6 +13,7 @@ from src.dsp_nodes.aec.late_reverb_suppressor import LateReverbSuppressor
 from src.dsp_nodes.aec.pbfdaf_echo_canceller import PbfdafEchoCanceller
 from src.dsp_nodes.aec.residual_echo_suppressor import ResidualEchoSuppressor
 from tests.support.allocation_meter import AllocationMeter
+from tests.support.array_memory_counter import ArrayMemoryCounter
 
 RATE = 48000
 BINS = AecConstants.POST_BINS
@@ -72,7 +73,7 @@ class TestAecAllocation:
 
     @pytest.mark.parametrize("part", ["c_Howl", "c_Reverb", "c_Residual"])
     def test_a_gain_is_computed_without_an_array_per_step(self, part: str) -> None:
-        """Two spectra at the same time would show; every step used to make some."""
+        """One copy of the spectrum would show; every step used to make some."""
         try:
             spectrum = np.random.default_rng(4).exponential(1e-3, BINS).astype(np.float32)
             spectrum[100] = 50.0
@@ -86,8 +87,10 @@ class TestAecAllocation:
                 lowest = min(lowest, float(gain.min()))
             assert lowest < 1.0
             np.copyto(spectrum, level)
-            peak = AllocationMeter.s_PeakBytes(run_hop, repeats=3)
-            assert peak < 2 * SPECTRUM_BYTES, peak
+            taken = ArrayMemoryCounter.s_BytesTaken(run_hop)
+            assert taken < SPECTRUM_BYTES, taken
+            with_a_copy = ArrayMemoryCounter.s_BytesTaken(lambda: (run_hop(), spectrum.copy()))
+            assert with_a_copy == taken + SPECTRUM_BYTES
         except Exception:
             raise
         finally:
