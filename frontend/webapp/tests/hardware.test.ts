@@ -69,3 +69,17 @@ test('a guess is called one, and a number stands only where there is one', () =>
   assert.match(modelWarningText(guess, 'directml', offered), /^Probably: .* is too slow for your graphics card\. The app/);
   assert.match(lowMemoryText(7.8), /only 8 GB of memory/);
 });
+
+test('two equal graphics cards are two rows with keys of their own', async (context) => {
+  const warned = context.mock.method(console, 'warn', () => {});
+  const card = (name: string): object => ({ key: name, name, memory_mb: 8192 });
+  const report = (...names: string[]) => readHardwareReport({ ...REPORT, graphics: names.map(card) });
+  hardwareStore.report = report('Twin', 'Twin');
+  const { page, unmount } = mountComponent(RaSettingsComputer);
+  // New cards at both ends make Vue compare the keys.
+  hardwareStore.report = report('New', 'Twin', 'Twin', 'Other');
+  await settle();
+  assert.equal(page.findAll('.ra-computer__card').length, 4);
+  assert.deepEqual(warned.mock.calls.map((call) => String(call.arguments[0])), []);
+  unmount();
+});
