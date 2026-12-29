@@ -392,7 +392,7 @@ The slow release is the one `SafetyLimiter` derives: 5 times the fast release, h
 | **`far_noisy`** *(`30–50 cm`, Traffic/AC)* | `+4.5 dB` | **`T -20.0`** *(was -24)*, `R 3.8:1`, `W 6.0`, `att 10 ms`, `rel 95/420 ms`, **`mk +3.0 dB`** *(was +5.5)*, **`up +1.5 dB`** *(was +7.5)* | **`-1.5 dBTP`** *(was -0.5)*, `smooth`, `2.0 ms`, `55/260 ms` | Prevents lifting distant room echo & traffic behind speech. |
 | **`broadcast_pro`** *(Treated Studio)* | `0.0 dB` | `T -21.0`, `R 4.0:1`, `W 8.0`, `att 10 ms`, `rel 110/500 ms`, **`mk +3.5 dB`** *(was +5.0)*, **`up +4.0 dB`** *(was +6.5)* | **`-1.0 dBTP`** *(was -0.5)*, `smooth`, `3.0 ms`, `75/350 ms` | EBU R128 / Apple Podcasts compliant broadcast chain. |
 
-As built (`overarchingPresets.ts`): the application takes the ceiling and `upBoost` of each profile from this table (`PD-001` in `KNOWN_DEFECTS.md`); its other compressor values are its own.
+As built (`overarchingPresets.ts`): of the compressor and limiter settings in this table the application takes only the ceiling and `upBoost` of each profile (`PD-001` in `KNOWN_DEFECTS.md`). Its other compressor values are its own, and the limiter's look-ahead and release are those of the reaction mode (`fast` 1.5 / 35 ms, `smooth` 3.0 / 75 ms), so `far_quiet` and `far_noisy` run at 3.0 ms / 75 ms.
 
 ---
 
