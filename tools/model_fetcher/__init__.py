@@ -16,9 +16,8 @@ if _REPO_ROOT not in sys.path:
     sys.path.insert(0, _REPO_ROOT)
 
 from tools.model_fetcher.model_fetcher_cli import ModelFetcherCli  # noqa: E402
-from tools.model_fetcher.silero_model_fetcher import SileroModelFetcher  # noqa: E402
 
-__all__ = ["ModelFetcherCli", "SileroModelFetcher"]
+__all__ = ["ModelFetcherCli"]
 
 if __name__ == "__main__":
     if sys.argv[1:] == ["--all"]:
@@ -27,6 +26,4 @@ if __name__ == "__main__":
         raise SystemExit(ModelFetcherCli.s_Check())
     if sys.argv[1:] == ["--verify"]:
         raise SystemExit(ModelFetcherCli.s_Verify())
-    if sys.argv[1:]:
-        raise SystemExit(ModelFetcherCli.s_Main(sys.argv[1:]))
-    raise SystemExit(SileroModelFetcher.s_Main())
+    raise SystemExit(ModelFetcherCli.s_Main(sys.argv[1:]))

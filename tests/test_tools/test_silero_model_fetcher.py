@@ -1,29 +1,32 @@
-"""SileroModelFetcher: explicit, verified, never-implicit model download (Q2)."""
+"""PinnedModelFetcher: explicit, verified, never-implicit model download (Q2)."""
 
 import hashlib
 import subprocess
 import sys
 from collections.abc import Callable
 from pathlib import Path
-from typing import Any
 
+from src.dsp_core import ServiceResult
 from src.dsp_inference import ModelAssetCatalog, ModelAssetId, PinnedModelFetcher
 from tests.support.speech_gate_test_constants import SpeechGateTestConstants as K
-from tools.model_fetcher import SileroModelFetcher
+from tests.support.stand_in_model_spec import StandInModelSpec
 
 PAYLOAD = b"pretend-onnx-bytes"
 
 
-class TestSileroModelFetcher:
+class TestPinnedModelFetcher:
     """Pinned SHA-256, atomic write, offline-safe import, git-ignored destination."""
 
     @staticmethod
-    def c_Make(opener: Callable[[str], bytes], sha: str) -> Any:
-        """Build a fetcher with an injected opener (no network)."""
+    def c_Fetch(
+        opener: Callable[[str], bytes], sha: str, folder: Path
+    ) -> ServiceResult[str]:
+        """Fetch a stand-in for the speech model with an injected opener (no network)."""
         try:
-            return SileroModelFetcher(
-                url="https://example.invalid/silero_vad.onnx", expected_sha256=sha, opener=opener
+            spec = StandInModelSpec.s_Make(
+                ModelAssetId.SILERO.value, PAYLOAD, "silero_vad.onnx", sha
             )
+            return PinnedModelFetcher(opener).m_fetch(spec, folder)
         except Exception:
             raise
         finally:
@@ -33,7 +36,7 @@ class TestSileroModelFetcher:
         """Matching hash -> file written under dest_dir and the result carries its path."""
         try:
             sha = hashlib.sha256(PAYLOAD).hexdigest().upper()
-            res = self.c_Make(lambda _url: PAYLOAD, sha).m_fetch(tmp_path)
+            res = self.c_Fetch(lambda _url: PAYLOAD, sha, tmp_path)
             assert res.m_is_ok()
             assert Path(str(res.m_get_data())).read_bytes() == PAYLOAD
         except Exception:
@@ -41,20 +44,21 @@ class TestSileroModelFetcher:
         finally:
             pass
 
-    def test_hash_mismatch_and_network_error_leave_no_file(self, tmp_path: Path) -> None:
-        """A wrong hash or an opener error returns an error result and writes nothing."""
+    def test_hash_mismatch_and_network_error_leave_no_model(self, tmp_path: Path) -> None:
+        """A wrong hash or an opener error returns an error result and installs no model."""
         try:
-            bad = self.c_Make(lambda _url: b"tampered", hashlib.sha256(PAYLOAD).hexdigest())
-            assert bad.m_fetch(tmp_path).m_is_err()
+            pinned = hashlib.sha256(PAYLOAD).hexdigest()
+            tampered = b"x" * len(PAYLOAD)
+            assert self.c_Fetch(lambda _url: tampered, pinned, tmp_path).m_is_err()
+            assert not (tmp_path / "silero_vad.onnx").exists()
 
             def boom(_url: str) -> bytes:
                 """Simulate a network failure."""
                 raise OSError("offline")
 
-            assert (
-                self.c_Make(boom, hashlib.sha256(PAYLOAD).hexdigest()).m_fetch(tmp_path).m_is_err()
-            )
-            assert list(tmp_path.iterdir()) == []
+            offline = tmp_path / "offline"
+            assert self.c_Fetch(boom, pinned, offline).m_is_err()
+            assert not offline.exists() or list(offline.iterdir()) == []
         except Exception:
             raise
         finally:
@@ -84,7 +88,7 @@ class TestSileroModelFetcher:
             code = (
                 "import os, sys\n"
                 "sys.addaudithook(lambda name, _args: name.startswith('socket.') and os._exit(3))\n"
-                f"from {K.MODULE_TOOLS_FETCHER} import SileroModelFetcher\n"
+                f"from {K.MODULE_TOOLS_FETCHER} import ModelFetcherCli\n"
             )
             done = subprocess.run([sys.executable, "-c", code], cwd=root, timeout=120, check=False)
             assert done.returncode == 0

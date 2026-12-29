@@ -1,6 +1,5 @@
 """ModelDownloadService: single-flight, atomic and never implicit (T-13001D-04..06)."""
 
-import hashlib
 import threading
 from collections.abc import Callable
 from pathlib import Path
@@ -8,9 +7,9 @@ from pathlib import Path
 from src.api import ModelDownloadService, ModelDownloadSource, ModelDownloadState
 from src.api.model_download_constants import ModelDownloadConstants
 from src.dsp_core import ServiceResult
-from src.dsp_inference import ModelAssetId
+from src.dsp_inference import ModelAssetCatalog, ModelAssetId, PinnedModelFetcher
 from src.dsp_nodes.speech_gate import SpeechGateConstants
-from tools.model_fetcher import SileroModelFetcher
+from tests.support.stand_in_model_spec import StandInModelSpec
 
 
 class TestModelDownloadService:
@@ -35,13 +34,16 @@ class TestModelDownloadService:
     def c_Service(tmp_path: Path, payload: bytes, sha: str | None = None) -> ModelDownloadService:
         """Service with an injected opener: no network, pinned hash replaced by sha."""
         try:
-            digest = sha if sha is not None else hashlib.sha256(payload).hexdigest()
+            spec = StandInModelSpec.s_Make(
+                ModelAssetId.SILERO.value,
+                payload,
+                SpeechGateConstants.SILERO_FILE_NAME,
+                sha or "",
+            )
 
             def fetch(dest: Path) -> ServiceResult[str]:
                 """Fetch with a fake opener and a test pin."""
-                return SileroModelFetcher(
-                    url="test://model", expected_sha256=digest, opener=lambda _u: payload
-                ).m_fetch(dest)
+                return PinnedModelFetcher(lambda _u: payload).m_fetch(spec, dest)
 
             return TestModelDownloadService.c_Silero(
                 fetch, str(tmp_path / "models" / SpeechGateConstants.SILERO_FILE_NAME)
@@ -67,7 +69,7 @@ class TestModelDownloadService:
             pass
 
     def test_failure_leaves_no_partial_file(self, tmp_path: Path) -> None:
-        """Wrong SHA: state FAILED, error text set, no file in the model directory."""
+        """Wrong SHA: state FAILED, error text set, no model or partial file in the directory."""
         try:
             svc = self.c_Service(tmp_path, b"onnx-bytes", sha="0" * 64)
             assert svc.m_start().m_is_ok()
@@ -76,8 +78,8 @@ class TestModelDownloadService:
             assert status["state"] == ModelDownloadState.FAILED.value
             assert status["error"]
             assert status["present"] is False
-            models = tmp_path / "models"
-            assert not models.exists() or not list(models.iterdir())
+            left = {path.name for path in (tmp_path / "models").iterdir()}
+            assert left <= {PinnedModelFetcher.SILERO_LICENSE_FILE_NAME}
         except Exception:
             raise
         finally:
@@ -236,8 +238,10 @@ class TestModelDownloadService:
                 urls.append(url)
                 raise OSError("timeout")
 
-            res = SileroModelFetcher.s_FetchModelAndLicense(tmp_path, opener)
-            assert res.m_is_err() and urls == [SileroModelFetcher.LICENSE_URL]
+            spec = ModelAssetCatalog.s_Get(ModelAssetId.SILERO).m_get_data()
+            assert spec is not None
+            res = PinnedModelFetcher(opener).m_fetch(spec, tmp_path)
+            assert res.m_is_err() and urls == [spec.m_license_url]
             assert list(tmp_path.iterdir()) == []
         except Exception:
             raise

@@ -506,7 +506,7 @@ simply-voice/
 ├── tools/
 │   ├── docs_extractor/         # Strict-Python AST + per-function CFG extractor -> docs/deck_data/ (--verify CI gate)
 │   ├── check_frontend_standards/ # NPM check:standards bridge
-│   ├── model_fetcher/          # Command line of the explicit model downloads (ModelFetcherCli, SileroModelFetcher)
+│   ├── model_fetcher/          # Command line of the explicit model downloads (ModelFetcherCli)
 │   ├── inworld_runtime/        # Installs the optional Inworld runtime (CUDA on Windows, MLX on a Mac)
 │   ├── npu_runtime/            # Installs the optional Windows ML runtime for an Intel NPU
 │   ├── runtime_install/        # Steps those installers share (RuntimeInstallSteps)

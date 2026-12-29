@@ -77,7 +77,7 @@ class ModelFetcherCli:
                 size_bytes = int(str(spec.m_to_dict().get("download_bytes", 0)))
                 size_mb = size_bytes / ModelFetcherCli.BYTES_PER_MB
                 print(f"Downloading {spec.m_file_name} ({size_mb:.1f} MB)", flush=True)
-                result = fetcher.m_fetch_license_first(spec, ModelAssetLocator.s_ModelDir())
+                result = fetcher.m_fetch(spec, ModelAssetLocator.s_ModelDir())
                 if result.m_is_ok():
                     continue
                 print(f"{spec.m_file_name}: {result.m_get_message()}", file=sys.stderr, flush=True)
@@ -94,9 +94,9 @@ class ModelFetcherCli:
 
     @staticmethod
     def s_Main(model_ids: list[str]) -> int:
-        """CLI: fetch the named catalog models into assets/models."""
+        """CLI: fetch the named catalog models into assets/models; none named: the speech model."""
         try:
-            for model_id in model_ids:
+            for model_id in model_ids or [ModelAssetId.SILERO.value]:
                 found = ModelAssetCatalog.s_Get(model_id)
                 spec = found.m_get_data()
                 if spec is None:

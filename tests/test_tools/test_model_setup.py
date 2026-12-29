@@ -1,6 +1,5 @@
 """Setup's model step: every catalog model is downloaded once and verified copies are kept."""
 
-import hashlib
 from pathlib import Path
 
 import pytest
@@ -14,6 +13,7 @@ from src.dsp_inference import (
     OnnxSessionHost,
     PinnedModelFetcher,
 )
+from tests.support.stand_in_model_spec import StandInModelSpec
 from tools.model_fetcher import ModelFetcherCli
 
 PAYLOAD = b"pretend-onnx-bytes"
@@ -26,17 +26,7 @@ class TestModelSetup:
     def c_Spec(model_id: str) -> ModelAssetSpec:
         """A small pinned model with invented addresses."""
         try:
-            return ModelAssetSpec(
-                model_id,
-                model_id,
-                f"{model_id}.onnx",
-                f"https://example.invalid/{model_id}.onnx",
-                hashlib.sha256(PAYLOAD).hexdigest(),
-                len(PAYLOAD),
-                "MIT",
-                f"https://example.invalid/{model_id}-license",
-                True,
-            )
+            return StandInModelSpec.s_Make(model_id, PAYLOAD)
         except Exception:
             raise
         finally:
@@ -141,31 +131,26 @@ class TestModelSetup:
         finally:
             pass
 
-    @pytest.mark.parametrize("licence_first", [False, True])
-    def test_a_licence_that_cannot_be_saved(self, tmp_path: Path, licence_first: bool) -> None:
-        """A plain fetch keeps the model and says so; licence first installs no model."""
+    def test_no_model_is_installed_without_its_licence(self, tmp_path: Path) -> None:
+        """A licence text that cannot be saved ends the download of any model as failed."""
         try:
-            spec = self.c_Spec(ModelAssetId.SILERO.value)
+            spec = self.c_Spec(ModelAssetId.DPDFNET_8.value)
 
             def serve(url: str) -> bytes:
-                """Serve the model, fail the licence."""
+                """Serve everything but the licence."""
                 if url == spec.m_license_url:
                     raise OSError("offline")
                 return PAYLOAD
 
-            fetcher = PinnedModelFetcher(opener=serve)
-            fetch = fetcher.m_fetch_license_first if licence_first else fetcher.m_fetch
-            result = fetch(spec, tmp_path)
-            assert result.m_is_ok() is not licence_first
-            assert (tmp_path / spec.m_file_name).exists() is not licence_first
-            if not licence_first:
-                assert result.m_get_message().startswith(PinnedModelFetcher.MSG_LICENSE_MISSING)
+            result = PinnedModelFetcher(opener=serve).m_fetch(spec, tmp_path)
+            assert result.m_is_err() and "offline" in result.m_get_message()
+            assert not (tmp_path / spec.m_file_name).exists()
         except Exception:
             raise
         finally:
             pass
 
-    def test_licence_first_saves_the_licence_beside_the_model(self, tmp_path: Path) -> None:
+    def test_the_licence_is_saved_beside_the_model(self, tmp_path: Path) -> None:
         """The licence is asked for before the model, and both end up in the folder."""
         try:
             spec = self.c_Spec(ModelAssetId.DPDFNET_8.value)
@@ -176,7 +161,7 @@ class TestModelSetup:
                 asked.append(url)
                 return PAYLOAD
 
-            result = PinnedModelFetcher(opener=serve).m_fetch_license_first(spec, tmp_path)
+            result = PinnedModelFetcher(opener=serve).m_fetch(spec, tmp_path)
             assert result.m_is_ok(), result.m_get_message()
             assert asked == [spec.m_license_url, spec.m_url]
             assert result.m_get_data() == str(tmp_path / spec.m_file_name)

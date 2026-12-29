@@ -92,11 +92,12 @@ class SpeechGateApiWiring:
             fetcher = PinnedModelFetcher()
             sources: dict[str, ModelDownloadSource] = {}
             for spec in ModelAssetCatalog.s_All():
+                fetch = partial(fetcher.m_fetch, spec)
                 if spec.m_model_id != ModelAssetId.SILERO:
-                    sources[spec.m_model_id] = ModelDownloadSource(partial(fetcher.m_fetch, spec))
+                    sources[spec.m_model_id] = ModelDownloadSource(fetch)
                     continue
-                sources[spec.m_model_id] = ModelDownloadSource(  # never without its licence
-                    fetch_model or partial(fetcher.m_fetch_license_first, spec),
+                sources[spec.m_model_id] = ModelDownloadSource(
+                    fetch_model or fetch,
                     model_path or "",
                     lambda: SpeechGateApiWiring.s_ReloadDetectors(pipeline, executor),
                 )

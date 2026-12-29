@@ -13,12 +13,11 @@ from src.dsp_inference.model_asset_spec import ModelAssetSpec
 
 
 class PinnedModelFetcher:
-    """Downloads one spec atomically into a directory, then saves its licence beside it."""
+    """Saves the licence of one spec in a directory, then downloads the model beside it."""
 
     LICENSE_PREFIX: str = "LICENSE-"
     SILERO_LICENSE_FILE_NAME: str = "LICENSE-silero-vad"  # the name installed copies have
     MSG_OK: str = "Model fetched and verified"
-    MSG_LICENSE_MISSING: str = "Model fetched, but its licence text could not be saved"
 
     def __init__(self, opener: Callable[[str], bytes] | None = None) -> None:
         """Opener defaults to a urllib GET (injected in tests)."""
@@ -41,13 +40,11 @@ class PinnedModelFetcher:
         finally:
             pass
 
-    def m_fetch_license_first(
-        self, spec: ModelAssetSpec, dest_dir: str | Path
-    ) -> ServiceResult[str]:
-        """Like m_fetch, but the model is never installed without its licence text.
+    def m_fetch(self, spec: ModelAssetSpec, dest_dir: str | Path) -> ServiceResult[str]:
+        """Save the licence text, then download, verify and write the model.
 
-        A licence failure leaves the download retryable instead of reporting an installed model
-        as failed.
+        The model is never installed without its licence, and nothing is written on a hash
+        mismatch. The download can be repeated after either failure.
         """
         try:
             text = PinnedModelFetcher.c_LicensePath(spec, dest_dir)
@@ -60,28 +57,6 @@ class PinnedModelFetcher:
             )
             if fetched.m_is_err():
                 return fetched
-            return ServiceResult.s_Ok(str(model), self.MSG_OK)
-        except Exception as exc:
-            return ServiceResult.s_Err(
-                f"{InferenceConstants.MSG_MODEL_FETCH_FAILED}: {exc}", StatusCode.ERROR, ""
-            )
-        finally:
-            pass
-
-    def m_fetch(self, spec: ModelAssetSpec, dest_dir: str | Path) -> ServiceResult[str]:
-        """Download, verify and write the model; nothing is written on a hash mismatch."""
-        try:
-            model = Path(dest_dir) / spec.m_file_name
-            fetched = self.__m_fetcher.m_fetch(
-                spec.m_url, spec.m_sha256, model, spec.m_size_bytes
-            )
-            if fetched.m_is_err():
-                return fetched
-            text = PinnedModelFetcher.c_LicensePath(spec, dest_dir)
-            licence = self.__m_fetcher.m_fetch_unpinned(spec.m_license_url, text)
-            if licence.m_is_err():
-                note = f"{self.MSG_LICENSE_MISSING}: {licence.m_get_message()}"
-                return ServiceResult.s_Ok(str(model), note)
             return ServiceResult.s_Ok(str(model), self.MSG_OK)
         except Exception as exc:
             return ServiceResult.s_Err(
