@@ -288,7 +288,11 @@ class TestInputReconnectPass:
 
     @pytest.mark.parametrize("was_lost", [False, True])
     def test_mic_chosen_during_the_scan_is_kept(self, tmp_path: Path, was_lost: bool) -> None:
-        """PUT /api/global does not wait for the scan: its microphone wins over the old one."""
+        """A mic chosen during the scan wins over the old one.
+
+        No request can do this: they all wait at the write gate (test_engine_write_gate_api).
+        The case covers the pass's own guard, with a choice made on the scanning thread.
+        """
         rig = MicReconnectRig(tmp_path)
         try:
             if was_lost:
