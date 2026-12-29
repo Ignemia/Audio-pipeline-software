@@ -1,12 +1,8 @@
-"""Report size bound, per-action labels and CSS classes, and overflow wording."""
-
-from typing import ClassVar
-
-from src.config.import_report_constants.enums import ImportAction
+"""Report size bound, value labels, and overflow wording."""
 
 
 class ImportReportConstants:
-    """Report size bound, per-action labels and CSS classes, and overflow wording."""
+    """Report size bound, value labels, and overflow wording."""
 
     MAX_REPORT_ENTRIES: int = 200
     MAX_REPORT_VALUE_CHARS: int = 48
@@ -22,23 +18,3 @@ class ImportReportConstants:
         "Report truncated to {limit} entries; {dropped} further decisions omitted"
     )
     EMPTY_SUMMARY_NOTE: str = "The file contained no importable settings field"
-
-    LABELS: ClassVar[dict[ImportAction, str]] = {
-        ImportAction.APPLIED: "Applied",
-        ImportAction.CLAMPED: "Clamped",
-        ImportAction.REJECTED: "Rejected",
-        ImportAction.SKIPPED: "Skipped",
-    }
-    UI_CLASSES: ClassVar[dict[ImportAction, str]] = {
-        ImportAction.APPLIED: "import-applied",
-        ImportAction.CLAMPED: "import-clamped",
-        ImportAction.REJECTED: "import-rejected",
-        ImportAction.SKIPPED: "import-skipped",
-    }
-    ACTION_ORDER: ClassVar[tuple[ImportAction, ...]] = (
-        ImportAction.APPLIED,
-        ImportAction.CLAMPED,
-        ImportAction.REJECTED,
-        ImportAction.SKIPPED,
-    )
-
