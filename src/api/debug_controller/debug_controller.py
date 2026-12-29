@@ -119,8 +119,8 @@ class DebugController(BaseApiController):
         """Reduce a manifest to the listing fields (no telemetry or log excerpt)."""
         try:
             return {key: manifest_dict.get(key) for key in DebugRouteConstants.SUMMARY_KEYS}
-        except Exception:
-            return {}
+        except Exception as exc:
+            raise RuntimeError(f"A capture could not be summarised: {exc}") from exc
         finally:
             pass
 

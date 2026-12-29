@@ -97,8 +97,8 @@ class RecordingController(BaseApiController):
                 f"{prefix}{TrackKind.PROCESSED_MONITOR.value}"
             )
             return payload
-        except Exception:
-            return {}
+        except Exception as exc:
+            raise RuntimeError(f"A take could not be described: {exc}") from exc
         finally:
             pass
 

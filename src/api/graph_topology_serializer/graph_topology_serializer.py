@@ -9,7 +9,7 @@ class GraphTopologySerializer:
 
     @staticmethod
     def s_ToDict(graph: INodeGraphView) -> dict[str, object]:
-        """Return all nodes, the wires and the order that runs; empty when they cannot be read."""
+        """Return all nodes, the wires and the order that runs."""
         try:
             plan, edges = graph.m_get_plan_with_edges()
             return {
@@ -20,8 +20,8 @@ class GraphTopologySerializer:
                 GraphJsonKeys.EDGES: [edge.m_to_dict() for edge in edges],
                 GraphJsonKeys.ORDERED_IDS: list(plan.m_ordered_ids),
             }
-        except Exception:
-            return {}
+        except Exception as exc:
+            raise RuntimeError(f"The graph could not be read: {exc}") from exc
         finally:
             pass
 

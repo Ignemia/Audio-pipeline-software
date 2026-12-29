@@ -39,7 +39,7 @@ class EnvironmentReport:
                     else sorted(set(implemented_ids) | set(locked_ids))
                 ),
             }
-        except Exception:
-            return {}
+        except Exception as exc:
+            raise RuntimeError(f"The environment could not be described: {exc}") from exc
         finally:
             pass

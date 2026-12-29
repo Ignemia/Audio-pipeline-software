@@ -80,8 +80,8 @@ class DenoiseController(BaseApiController):
                 **device.m_to_dict(),
                 ApiResponseKeys.MODELS: [engine.value for engine in (*order, *others)],
             }
-        except Exception:
-            return {}
+        except Exception as exc:
+            raise RuntimeError(f"A device could not be described: {exc}") from exc
         finally:
             pass
 
@@ -95,12 +95,8 @@ class DenoiseController(BaseApiController):
                 ApiResponseKeys.INSTALLED: present and WindowsMlCatalog.s_IsInstalled(),
                 ApiResponseKeys.INSTALL_COMMAND: InferenceConstants.NPU_INSTALL_COMMAND,
             }
-        except Exception:
-            return {
-                ApiResponseKeys.PRESENT: False,
-                ApiResponseKeys.INSTALLED: False,
-                ApiResponseKeys.INSTALL_COMMAND: "",
-            }
+        except Exception as exc:
+            raise RuntimeError(f"NPU support could not be checked: {exc}") from exc
         finally:
             pass
 
@@ -115,8 +111,8 @@ class DenoiseController(BaseApiController):
                 installed = self.__m_locator.m_resolve(spec).m_is_ok()
                 models.append({**spec.m_to_dict(), ApiResponseKeys.INSTALLED: installed})
             return models
-        except Exception:
-            return []
+        except Exception as exc:
+            raise RuntimeError(f"The denoise models could not be listed: {exc}") from exc
         finally:
             pass
 
