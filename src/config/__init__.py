@@ -39,7 +39,6 @@ from src.config.pipeline_state_store_service import PipelineStateStoreService
 from src.config.report_value_formatter import ReportValueFormatter
 from src.config.runtime_environment_policy import RuntimeEnvironmentPolicy
 from src.config.settings_export_constants import SettingsExportConstants
-from src.config.settings_export_constants.enums import SettingsExportSections
 from src.config.settings_export_service import SettingsExportService
 from src.config.settings_file_content import SettingsFileContent
 from src.config.settings_file_reader import SettingsFileReader
@@ -88,7 +87,6 @@ __all__ = [
     "EqPresetRules",
     "EqPresetSectionReader",
     "StorageOrigin",
-    "SettingsExportSections",
     "ImportAction",
     "ImportFieldKind",
     "EnvironmentConstants",

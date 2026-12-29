@@ -8,7 +8,6 @@ from src.config import (
     ImportAction,
     ImportReportJsonKeys,
     SettingsExportConstants,
-    SettingsExportSections,
     SettingsImportConstants,
     SettingsJsonKeys,
     SettingsSchemaConstants,
@@ -45,9 +44,7 @@ class TestSettingsTransferApi:
             assert data[ApiResponseKeys.SCHEMA_VERSION] == (
                 SettingsSchemaConstants.CURRENT_SCHEMA_VERSION
             )
-            assert data[ApiResponseKeys.SECTIONS] == SettingsExportSections.s_GetNames(
-                SettingsExportConstants.ALL_SECTIONS
-            )
+            assert data[ApiResponseKeys.SECTIONS] == list(SettingsExportConstants.SECTION_NAMES)
             filename = data[ApiResponseKeys.FILENAME]
             assert filename.startswith(TransferApiConstants.FILENAME_PREFIX)
             assert data[ApiResponseKeys.DOWNLOAD_HEADERS] == {

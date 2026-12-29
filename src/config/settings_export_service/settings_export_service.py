@@ -4,7 +4,6 @@ from datetime import datetime
 
 from src.config.default_settings_factory import DefaultSettingsFactory
 from src.config.settings_export_constants import SettingsExportConstants
-from src.config.settings_export_constants.enums import SettingsExportSections
 from src.config.settings_json_keys import SettingsJsonKeys
 from src.config.settings_schema_constants import SettingsSchemaConstants
 from src.config.user_settings_document import UserSettingsDocument
@@ -15,19 +14,17 @@ class SettingsExportService:
     """Projects the authoritative settings document into an audio-only shareable document."""
 
     def m_build_export_document(
-        self,
-        document: UserSettingsDocument,
-        sections: frozenset[SettingsExportSections] = SettingsExportConstants.ALL_SECTIONS,
+        self, document: UserSettingsDocument
     ) -> ServiceResult[dict[str, object]]:
         """Build the stamped audio-only export document; ui and audition are never emitted."""
         try:
-            if not sections:
-                return ServiceResult.s_Err(
-                    SettingsExportConstants.MSG_EMPTY_SECTION,
-                    code=StatusCode.INVALID_PARAMETER,
-                )
-
             full = document.m_to_dict()
+            graph = full[SettingsJsonKeys.GRAPH]
+            layout = full[SettingsJsonKeys.LAYOUT]
+            if not isinstance(graph, dict) or not isinstance(layout, dict):
+                return ServiceResult.s_Err(
+                    SettingsExportConstants.MSG_MISSING_SECTION, code=StatusCode.ERROR
+                )
             envelope: dict[str, object] = {
                 SettingsExportConstants.DOCUMENT_KIND: (
                     SettingsExportConstants.DOCUMENT_KIND_VALUE
@@ -35,60 +32,24 @@ class SettingsExportService:
                 SettingsJsonKeys.SCHEMA_VERSION: document.m_get_schema_version(),
                 SettingsJsonKeys.APP_VERSION: document.m_get_app_version(),
                 SettingsExportConstants.EXPORTED_AT_ISO: DefaultSettingsFactory.s_UtcNowIso(),
-                SettingsExportConstants.SECTIONS: SettingsExportSections.s_GetNames(sections),
+                SettingsExportConstants.SECTIONS: list(SettingsExportConstants.SECTION_NAMES),
+                SettingsJsonKeys.GLOBAL: full[SettingsJsonKeys.GLOBAL],
+                SettingsJsonKeys.NODES: full[SettingsJsonKeys.NODES],
+                SettingsJsonKeys.GRAPH: {
+                    key: graph[key]
+                    for key in (SettingsJsonKeys.ACTIVE_NODES, SettingsJsonKeys.EDGES)
+                },
+                SettingsJsonKeys.LAYOUT: {
+                    SettingsJsonKeys.NODE_POSITIONS: layout[SettingsJsonKeys.NODE_POSITIONS]
+                },
+                SettingsJsonKeys.EQ_PRESETS: full[SettingsJsonKeys.EQ_PRESETS],
             }
-            for section in SettingsExportSections:
-                if section not in sections:
-                    continue
-                payload = self.__m_extract_section(section, full)
-                if payload is None:
-                    return ServiceResult.s_Err(
-                        f"{SettingsExportConstants.MSG_MISSING_SECTION}: "
-                        f"{section.value}",
-                        code=StatusCode.INVALID_PARAMETER,
-                    )
-                envelope[section.m_get_payload_key()] = payload
             return ServiceResult.s_Ok(envelope, SettingsExportConstants.MSG_EXPORT_OK)
         except Exception as exc:
             return ServiceResult.s_Err(
                 f"{SettingsExportConstants.MSG_MISSING_SECTION}: {exc}",
                 code=StatusCode.ERROR,
             )
-        finally:
-            pass
-
-    def __m_extract_section(
-        self,
-        section: SettingsExportSections,
-        full: dict[str, object],
-    ) -> dict[str, object] | list[object] | None:
-        """Return one canonical section of the document, trimmed to audio-setup content."""
-        try:
-            if section in (
-                SettingsExportSections.GLOBAL,
-                SettingsExportSections.NODES,
-                SettingsExportSections.EQ_PRESETS,
-            ):
-                block = full.get(section.m_get_payload_key())
-                return dict(block) if isinstance(block, dict) else None
-
-            parent_key = section.m_get_payload_key()
-            parent = full.get(parent_key)
-            if not isinstance(parent, dict):
-                return None
-            trimmed: dict[str, object] = {}
-            if section == SettingsExportSections.EDGES:
-                for child_key in (SettingsJsonKeys.ACTIVE_NODES, SettingsJsonKeys.EDGES):
-                    if child_key in parent:
-                        trimmed[child_key] = parent[child_key]
-                return trimmed
-
-            for child_key in (SettingsJsonKeys.NODE_POSITIONS,):
-                if child_key in parent:
-                    trimmed[child_key] = parent[child_key]
-            return trimmed
-        except Exception:
-            return None
         finally:
             pass
 

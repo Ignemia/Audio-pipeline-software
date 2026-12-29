@@ -9,7 +9,6 @@ from src.config import (
     InMemorySettingsRepository,
     PipelineStateStoreService,
     SettingsExportConstants,
-    SettingsExportSections,
     SettingsExportService,
     SettingsJsonKeys,
     SettingsSchemaConstants,
@@ -62,7 +61,7 @@ class TestSettingsExportService:
             )
             assert SettingsExportConstants.EXPORTED_AT_ISO in document
             assert document[SettingsExportConstants.SECTIONS] == (
-                SettingsExportSections.s_GetNames(SettingsExportConstants.ALL_SECTIONS)
+                list(ExportProbeConstants.EXPECTED_SECTIONS)
             )
         except Exception:
             raise
@@ -84,58 +83,6 @@ class TestSettingsExportService:
             layout = document[SettingsJsonKeys.LAYOUT]
             assert isinstance(layout, dict)
             assert SettingsJsonKeys.NODE_POSITIONS in layout
-        except Exception:
-            raise
-        finally:
-            pass
-
-    def test_sections_match_the_emitted_payload(self) -> None:
-        """Verify partial section selection emits only requested section keys."""
-        try:
-            nodes_only = self.m_service.m_build_export_document(
-                self.__m_document(),
-                frozenset({SettingsExportSections.NODES}),
-            )
-            assert nodes_only.m_is_ok()
-            payload = nodes_only.m_get_data()
-            assert payload is not None
-            assert set(payload) == {
-                SettingsExportConstants.DOCUMENT_KIND,
-                SettingsJsonKeys.SCHEMA_VERSION,
-                SettingsJsonKeys.APP_VERSION,
-                SettingsExportConstants.EXPORTED_AT_ISO,
-                SettingsExportConstants.SECTIONS,
-                SettingsJsonKeys.NODES,
-            }
-            assert payload[SettingsExportConstants.SECTIONS] == [
-                SettingsExportSections.NODES.value
-            ]
-        except Exception:
-            raise
-        finally:
-            pass
-
-    def test_empty_section_selection_is_invalid(self) -> None:
-        """Verify empty frozenset section selection returns INVALID_PARAMETER."""
-        try:
-            result = self.m_service.m_build_export_document(self.__m_document(), frozenset())
-            assert result.m_is_err()
-            assert result.m_get_code() == StatusCode.INVALID_PARAMETER
-            assert result.m_get_message() == SettingsExportConstants.MSG_EMPTY_SECTION
-        except Exception:
-            raise
-        finally:
-            pass
-
-    def test_unrecognised_section_selector_is_reported_not_fatal(self) -> None:
-        """Verify unrecognised section selector tokens are reported as non-fatal unknowns."""
-        try:
-            resolved, unknown = SettingsExportSections.s_Resolve(["nodes", "bogus"])
-            assert unknown == ["bogus"]
-            assert resolved == frozenset({SettingsExportSections.NODES})
-            resolved_all, unknown_all = SettingsExportSections.s_Resolve(None)
-            assert resolved_all == SettingsExportConstants.ALL_SECTIONS
-            assert unknown_all == []
         except Exception:
             raise
         finally:
@@ -242,8 +189,6 @@ class TestSettingsExportService:
             for message in (
                 result.m_get_message(),
                 SettingsExportConstants.MSG_MISSING_SECTION,
-                SettingsExportConstants.MSG_EMPTY_SECTION,
-                SettingsExportConstants.MSG_UNKNOWN_SECTION,
             ):
                 assert ApiRouteConstants.NOT_FOUND_TOKEN not in message.lower()
         except Exception:

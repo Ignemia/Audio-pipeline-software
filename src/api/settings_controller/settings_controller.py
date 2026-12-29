@@ -24,7 +24,6 @@ from src.config import (
     PipelineStateStoreService,
     RuntimeEnvironmentPolicy,
     SettingsExportConstants,
-    SettingsExportSections,
     SettingsExportService,
     SettingsImportService,
     SettingsRuntimeHydrator,
@@ -328,8 +327,7 @@ class SettingsController(BaseApiController):
         """Return the audio-only export document plus server-built download metadata."""
         try:
             build_res = self.__m_exporter.m_build_export_document(
-                self.__m_state_store.m_get_document_snapshot(),
-                SettingsExportConstants.ALL_SECTIONS,
+                self.__m_state_store.m_get_document_snapshot()
             )
             document = build_res.m_get_data()
             if build_res.m_is_err() or document is None:
@@ -346,9 +344,7 @@ class SettingsController(BaseApiController):
                             self.__m_exporter.m_build_content_disposition(exported_at)
                         ),
                     },
-                    ApiResponseKeys.SECTIONS: SettingsExportSections.s_GetNames(
-                        SettingsExportConstants.ALL_SECTIONS
-                    ),
+                    ApiResponseKeys.SECTIONS: list(SettingsExportConstants.SECTION_NAMES),
                     ApiResponseKeys.SCHEMA_VERSION: SettingsSchemaConstants.CURRENT_SCHEMA_VERSION,
                 },
                 build_res.m_get_message(),

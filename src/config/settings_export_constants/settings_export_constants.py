@@ -1,9 +1,5 @@
 """Envelope keys, filename templates, and export diagnostics."""
 
-from typing import ClassVar
-
-from src.config.settings_export_constants.enums import SettingsExportSections
-
 
 class SettingsExportConstants:
     """Envelope keys, filename templates, and export diagnostics."""
@@ -22,10 +18,9 @@ class SettingsExportConstants:
     SLUG_SEPARATOR: str = "-"
     SUFFIX_ALLOWED_CHARS: str = "_."
     MAX_FILENAME_SUFFIX_CHARS: int = 12
-    ALL_SECTIONS: ClassVar[frozenset[SettingsExportSections]] = frozenset(SettingsExportSections)
+    # What an export holds, as the key `sections` of the file and of the answer lists it.
+    SECTION_NAMES: tuple[str, ...] = ("global", "nodes", "edges", "positions", "eq_presets")
 
     MSG_EXPORT_OK: str = "Settings document exported"
-    MSG_EMPTY_SECTION: str = "Settings export requested no recognised section"
-    MSG_MISSING_SECTION: str = "Requested export section is absent from the settings document"
-    MSG_UNKNOWN_SECTION: str = "Unrecognised export section ignored"
+    MSG_MISSING_SECTION: str = "A section to export is absent from the settings document"
 
