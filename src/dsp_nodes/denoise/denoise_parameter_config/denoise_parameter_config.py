@@ -40,10 +40,11 @@ class DenoiseParameterConfig:
     def __init__(self) -> None:
         """Stateless apart from the defaults."""
         try:
+            # A settings file is read in this order: the preset goes before the limit it chooses.
             self.__m_defaults: dict[str, object] = {
                 DenoiseParamKeys.MODEL: DenoiseEngineId.AUTO.value,
-                DenoiseParamKeys.LIMIT: DenoiseConstants.DEFAULT_LIMIT_DB,
                 DenoiseParamKeys.PRESET: DenoisePresetId.BALANCED.value,
+                DenoiseParamKeys.LIMIT: DenoiseConstants.DEFAULT_LIMIT_DB,
                 DenoiseParamKeys.FAIL_POLICY: DenoiseFailPolicy.DRY.value,
                 DenoiseParamKeys.STABILITY_MS: DenoiseConstants.DEFAULT_STABILITY_MS,
                 DenoiseParamKeys.DEVICE: InferenceDeviceKey.AUTO.value,

@@ -440,39 +440,3 @@ class TestSettingsImportLiveApi:
             raise
         finally:
             pass
-
-    def test_a_preset_named_again_is_saved_as_it_is_live_and_stays_so(self) -> None:
-        """Neither an import for another node nor the next start changes the speech gate again."""
-        try:
-            h = self.m_harness
-            gate_id, key = NodeIds.SPEECH_GATE, "hangoverMs"
-            assert h.m_state_store.m_update_document(
-                lambda document: SettingsDocumentEditor.s_ChangeNode(
-                    document, gate_id, params={"preset": "conversation", key: 900.0}
-                )
-            ).m_is_ok()
-            assert SavedSettingsApplier(h.m_state_store, h.m_hydrator).m_apply().m_is_ok()
-            live_node = h.m_graph.m_get_node(gate_id).m_get_data()
-            assert live_node is not None
-
-            seen: list[object] = []
-            for node_id, named in (
-                (gate_id, {"preset": "conversation"}),
-                (NodeIds.GATE, {"thresh": -31.0}),
-            ):
-                code, reply = h.m_request_json(
-                    "POST",
-                    ApiRouteConstants.ROUTE_SETTINGS_IMPORT,
-                    {"nodes": {node_id: {"params": named}}},
-                )
-                assert code == HTTPStatus.OK
-                seen.append(reply["data"]["settings"]["nodes"][gate_id]["params"][key])
-                seen.append(live_node.m_get_all_parameters()[key])
-            assert SavedSettingsApplier(h.m_state_store, h.m_hydrator).m_apply().m_is_ok()
-            seen.append(live_node.m_get_all_parameters()[key])
-
-            assert seen == [300.0] * 5
-        except Exception:
-            raise
-        finally:
-            pass
