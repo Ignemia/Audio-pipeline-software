@@ -4,6 +4,10 @@ import stat
 from pathlib import Path
 
 from src.common import AtomicFileWriter
+from src.config.settings_folder_migrator.enums import (
+    FolderMoveOutcome,
+    FolderMovePlan,
+)
 from src.config.storage_constants import StorageConstants
 from src.dsp_core import ServiceResult, StatusCode
 
@@ -35,45 +39,87 @@ class SettingsFolderMigrator:
             pass
 
     @staticmethod
-    def s_Migrate(old_dir: Path, new_dir: Path) -> ServiceResult[bool]:
-        """Copy every settings file once; OK with True when copied, with False when nothing was due.
+    def s_Migrate(old_dir: Path, new_dir: Path) -> ServiceResult[FolderMoveOutcome]:
+        """Copy every settings file once; the data says what happened, an error why it failed.
 
         A marker in the new folder notes that it has happened, so deleted settings stay deleted.
         Deleting the whole new folder copies again.
-
-        The backup comes last: a stop halfway leaves no settings file and is repeated next time,
-        or leaves the complete settings file without its backup. A failed copy removes the files
-        this run created, so the next start tries again. Pre-existing non-primary files in the new
-        folder are left untouched. On error, data is True when the caller should keep using
-        old_dir to preserve existing or unreadable old settings, and False when old_dir has none.
         """
-        created: list[Path] = []
-        preserve_old = False
+        try:
+            planned = SettingsFolderMigrator.c_Plan(old_dir, new_dir)
+            plan = planned.m_get_data()
+            if plan is FolderMovePlan.COPY:
+                return SettingsFolderMigrator.c_Copy(old_dir, new_dir)
+            if plan is FolderMovePlan.MARK_ONLY:
+                marked = SettingsFolderMigrator.c_Mark(new_dir)
+                if marked.m_is_err():
+                    return SettingsFolderMigrator.c_Warn(
+                        FolderMoveOutcome.NOT_MARKED, marked.m_get_message()
+                    )
+            if plan is FolderMovePlan.OLD_UNREADABLE:
+                return SettingsFolderMigrator.c_Failed(
+                    FolderMoveOutcome.OLD_FOLDER_STAYS,
+                    StorageConstants.MSG_FOLDER_COPY_FAILED.format(old=old_dir),
+                    planned.m_get_message(),
+                )
+            if plan is FolderMovePlan.NEW_UNREADABLE:
+                return SettingsFolderMigrator.c_Failed(
+                    FolderMoveOutcome.NEW_FOLDER_UNREADABLE,
+                    StorageConstants.MSG_FOLDER_CHECK_FAILED.format(new=new_dir),
+                    planned.m_get_message(),
+                )
+            return ServiceResult.s_Ok(FolderMoveOutcome.NOTHING_TO_DO)
+        except Exception as exc:
+            return SettingsFolderMigrator.c_Failed(
+                FolderMoveOutcome.NEW_FOLDER_UNREADABLE,
+                StorageConstants.MSG_FOLDER_CHECK_FAILED.format(new=new_dir),
+                str(exc),
+            )
+        finally:
+            pass
+
+    @staticmethod
+    def c_Plan(old_dir: Path, new_dir: Path) -> ServiceResult[FolderMovePlan]:
+        """Decide what to do; for an unreadable folder the message says what went wrong."""
         try:
             try:
                 if SettingsFolderMigrator.c_IsFile(
                     new_dir / StorageConstants.FOLDER_COPIED_MARKER
                 ):
-                    return ServiceResult.s_Ok(False)
+                    return ServiceResult.s_Ok(FolderMovePlan.NOTHING)
                 has_own = SettingsFolderMigrator.c_HasSettings(new_dir)
-            except OSError:
-                preserve_old = SettingsFolderMigrator.c_OldHasSettings(old_dir)
-                raise
+            except OSError as exc:
+                # Old settings that exist are worth more than a new folder nobody can read.
+                if SettingsFolderMigrator.c_OldHasSettings(old_dir):
+                    return ServiceResult.s_Ok(FolderMovePlan.OLD_UNREADABLE, str(exc))
+                return ServiceResult.s_Ok(FolderMovePlan.NEW_UNREADABLE, str(exc))
             try:
                 has_old = SettingsFolderMigrator.c_HasSettings(old_dir)
-            except OSError:
+            except OSError as exc:
                 if not has_own:
-                    preserve_old = True
-                    raise
+                    return ServiceResult.s_Ok(FolderMovePlan.OLD_UNREADABLE, str(exc))
                 has_old = False  # nothing would be copied; the next start looks again
             if not has_old:
-                return ServiceResult.s_Ok(False)
-            if has_own:
-                marked = SettingsFolderMigrator.c_Mark(new_dir)
-                if marked.m_is_err():
-                    return SettingsFolderMigrator.c_Warn(False, marked.m_get_message())
-                return ServiceResult.s_Ok(False)
-            preserve_old = True
+                return ServiceResult.s_Ok(FolderMovePlan.NOTHING)
+            return ServiceResult.s_Ok(
+                FolderMovePlan.MARK_ONLY if has_own else FolderMovePlan.COPY
+            )
+        except Exception as exc:
+            return ServiceResult.s_Ok(FolderMovePlan.NEW_UNREADABLE, str(exc))
+        finally:
+            pass
+
+    @staticmethod
+    def c_Copy(old_dir: Path, new_dir: Path) -> ServiceResult[FolderMoveOutcome]:
+        """Copy the files of the old folder into the new one and mark it.
+
+        The backup comes last: a stop halfway leaves no settings file and is repeated next time,
+        or leaves the complete settings file without its backup. A failed copy removes the files
+        this run created, so the next start tries again. Pre-existing non-primary files in the new
+        folder are left untouched.
+        """
+        created: list[Path] = []
+        try:
             sources = SettingsFolderMigrator.c_FilesInOrder(old_dir)
             for source in sources:
                 info = source.lstat()
@@ -101,19 +147,34 @@ class SettingsFolderMigrator:
             message = StorageConstants.MSG_FOLDER_COPIED.format(old=old_dir, new=new_dir)
             marked = SettingsFolderMigrator.c_Mark(new_dir)
             if marked.m_is_err():
-                return SettingsFolderMigrator.c_Warn(True, f"{message}. {marked.m_get_message()}")
-            return ServiceResult.s_Ok(True, message)
+                return SettingsFolderMigrator.c_Warn(
+                    FolderMoveOutcome.COPIED_NOT_MARKED, f"{message}. {marked.m_get_message()}"
+                )
+            return ServiceResult.s_Ok(FolderMoveOutcome.COPIED, message)
         except Exception as exc:
-            if preserve_old:
-                message = f"{StorageConstants.MSG_FOLDER_COPY_FAILED.format(old=old_dir)}: {exc}"
-            else:
-                message = f"{StorageConstants.MSG_FOLDER_CHECK_FAILED.format(new=new_dir)}: {exc}"
+            reason = str(exc)
             left = SettingsFolderMigrator.c_Remove(created)
             if left:
-                message += ". " + StorageConstants.MSG_FOLDER_CLEANUP_FAILED.format(
+                reason += ". " + StorageConstants.MSG_FOLDER_CLEANUP_FAILED.format(
                     files=", ".join(left), new=new_dir
                 )
-            return ServiceResult.s_Err(message, code=StatusCode.ERROR, data=preserve_old)
+            return SettingsFolderMigrator.c_Failed(
+                FolderMoveOutcome.OLD_FOLDER_STAYS,
+                StorageConstants.MSG_FOLDER_COPY_FAILED.format(old=old_dir),
+                reason,
+            )
+        finally:
+            pass
+
+    @staticmethod
+    def c_Failed(
+        outcome: FolderMoveOutcome, what: str, reason: str
+    ) -> ServiceResult[FolderMoveOutcome]:
+        """Return the error result of a move that did not work."""
+        try:
+            return ServiceResult.s_Err(f"{what}: {reason}", code=StatusCode.ERROR, data=outcome)
+        except Exception as exc:
+            raise RuntimeError("Failed to build the error result") from exc
         finally:
             pass
 
@@ -201,11 +262,13 @@ class SettingsFolderMigrator:
             pass
 
     @staticmethod
-    def c_Warn(copied: bool, message: str) -> ServiceResult[bool]:
+    def c_Warn(
+        outcome: FolderMoveOutcome, message: str
+    ) -> ServiceResult[FolderMoveOutcome]:
         """Return a success that the caller has to log as a warning."""
         try:
             return ServiceResult(
-                success=True, code=StatusCode.WARNING, message=message, data=copied
+                success=True, code=StatusCode.WARNING, message=message, data=outcome
             )
         except Exception as exc:
             raise RuntimeError("Failed to build the warning result") from exc

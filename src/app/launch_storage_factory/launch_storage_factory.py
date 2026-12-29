@@ -7,6 +7,7 @@ from src.app.app_launch_options import AppLaunchOptions
 from src.audio import RecorderConstants
 from src.config import (
     EnvironmentConstants,
+    FolderMoveOutcome,
     InMemorySettingsRepository,
     ISettingsRepository,
     LocalJsonSettingsRepository,
@@ -68,16 +69,17 @@ class LaunchStorageFactory:
                     for folder in SettingsPathResolver.s_ResolveFormerConfigDirs()
                 )
             )
-            copied = SettingsFolderMigrator.s_Migrate(former, current)
-            if copied.m_get_message():
-                print(f"[{AppMetadata.NAME}] {copied.m_get_message()}")
-                if copied.m_is_err():  # the server may run hidden, where nobody reads the console
-                    RuntimeLog.s_Error(copied.m_get_message())
-                elif copied.m_get_code() == StatusCode.WARNING:  # not marked as copied
-                    RuntimeLog.s_Warning(copied.m_get_message())
+            moved = SettingsFolderMigrator.s_Migrate(former, current)
+            if moved.m_get_message():
+                print(f"[{AppMetadata.NAME}] {moved.m_get_message()}")
+                if moved.m_is_err():  # the server may run hidden, where nobody reads the console
+                    RuntimeLog.s_Error(moved.m_get_message())
+                elif moved.m_get_code() == StatusCode.WARNING:  # not marked as copied
+                    RuntimeLog.s_Warning(moved.m_get_message())
                 else:
-                    RuntimeLog.s_Info(copied.m_get_message())
-            return former if copied.m_is_err() and copied.m_get_data() is True else current
+                    RuntimeLog.s_Info(moved.m_get_message())
+            stays = moved.m_get_data() is FolderMoveOutcome.OLD_FOLDER_STAYS
+            return former if stays else current
         except Exception as exc:
             raise RuntimeError(f"No settings folder: {exc}") from exc
         finally:

@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pytest
 
-from src.config import SettingsFolderMigrator
+from src.config import FolderMoveOutcome, SettingsFolderMigrator
 from src.config.storage_constants import StorageConstants
 from src.dsp_core import StatusCode
 from tests.support.folder_migration_constants import FolderMigrationConstants
@@ -28,7 +28,7 @@ class TestSettingsFolderMigrator:
             )
             new = tmp_path / "new"
             result = SettingsFolderMigrator.s_Migrate(old, new)
-            assert result.m_get_data() is True
+            assert result.m_get_data() is FolderMoveOutcome.COPIED
             assert FolderMigrationHarness.s_ReadFiles(new) == {**FILES, **MARKER}
             kept = {**FILES, "settings.json.tmp": b"half"}
             assert FolderMigrationHarness.s_ReadFiles(old) == kept
@@ -43,7 +43,8 @@ class TestSettingsFolderMigrator:
         try:
             old = FolderMigrationHarness.s_WriteFiles(tmp_path / "old", FILES)
             new = FolderMigrationHarness.s_WriteFiles(tmp_path / "new", {present: b"mine"})
-            assert SettingsFolderMigrator.s_Migrate(old, new).m_get_data() is False
+            moved = SettingsFolderMigrator.s_Migrate(old, new).m_get_data()
+            assert moved is FolderMoveOutcome.NOTHING_TO_DO
             assert FolderMigrationHarness.s_ReadFiles(new) == {present: b"mine", **MARKER}
         except Exception:
             raise
@@ -61,7 +62,8 @@ class TestSettingsFolderMigrator:
             assert SettingsFolderMigrator.s_Migrate(old, new).m_is_ok()
             for name in (SETTINGS, BACKUP):
                 (new / name).unlink(missing_ok=True)
-            assert SettingsFolderMigrator.s_Migrate(old, new).m_get_data() is False
+            moved = SettingsFolderMigrator.s_Migrate(old, new).m_get_data()
+            assert moved is FolderMoveOutcome.NOTHING_TO_DO
             assert not SettingsFolderMigrator.c_HasSettings(new)
         except Exception:
             raise
@@ -73,9 +75,11 @@ class TestSettingsFolderMigrator:
         try:
             old = FolderMigrationHarness.s_WriteFiles(tmp_path / "old", FILES)
             new = tmp_path / "new"
-            assert SettingsFolderMigrator.s_Migrate(old, new).m_get_data() is True
+            moved = SettingsFolderMigrator.s_Migrate(old, new).m_get_data()
+            assert moved is FolderMoveOutcome.COPIED
             shutil.rmtree(new)
-            assert SettingsFolderMigrator.s_Migrate(old, new).m_get_data() is True
+            moved = SettingsFolderMigrator.s_Migrate(old, new).m_get_data()
+            assert moved is FolderMoveOutcome.COPIED
             assert FolderMigrationHarness.s_ReadFiles(new) == {**FILES, **MARKER}
         except Exception:
             raise
@@ -95,7 +99,7 @@ class TestSettingsFolderMigrator:
                 )
                 result = SettingsFolderMigrator.s_Migrate(old, new)
                 again = SettingsFolderMigrator.s_Migrate(old, new)
-            assert result.m_get_data() is True
+            assert result.m_get_data() is FolderMoveOutcome.COPIED_NOT_MARKED
             assert "could not be marked" in result.m_get_message()
             assert result.m_get_code() == StatusCode.WARNING
             assert again.m_is_ok() and "could not be marked" in again.m_get_message()
@@ -112,7 +116,7 @@ class TestSettingsFolderMigrator:
         try:
             new = tmp_path / "new"
             result = SettingsFolderMigrator.s_Migrate(tmp_path / "old", new)
-            assert result.m_get_data() is False
+            assert result.m_get_data() is FolderMoveOutcome.NOTHING_TO_DO
             assert not new.exists()
         except Exception:
             raise
@@ -130,7 +134,8 @@ class TestSettingsFolderMigrator:
                 FolderMigrationHarness.s_FailWritingFile(patch, SETTINGS, "disk full")
                 assert SettingsFolderMigrator.s_Migrate(old, new).m_is_err()
             assert not SettingsFolderMigrator.c_HasSettings(new)
-            assert SettingsFolderMigrator.s_Migrate(old, new).m_get_data() is True
+            moved = SettingsFolderMigrator.s_Migrate(old, new).m_get_data()
+            assert moved is FolderMoveOutcome.COPIED
             assert FolderMigrationHarness.s_ReadFiles(new) == {**FILES, **MARKER}
         except Exception:
             raise
@@ -150,7 +155,8 @@ class TestSettingsFolderMigrator:
                 assert SettingsFolderMigrator.s_Migrate(old, new).m_is_err()
             assert FolderMigrationHarness.s_ReadFiles(new) == {"keep.txt": b"mine"}
             assert FolderMigrationHarness.s_ReadFiles(old) == FILES
-            assert SettingsFolderMigrator.s_Migrate(old, new).m_get_data() is True
+            moved = SettingsFolderMigrator.s_Migrate(old, new).m_get_data()
+            assert moved is FolderMoveOutcome.COPIED
             expected = {**FILES, "keep.txt": b"mine", **MARKER}
             assert FolderMigrationHarness.s_ReadFiles(new) == expected
         except Exception:
@@ -186,7 +192,7 @@ class TestSettingsFolderMigrator:
             with monkeypatch.context() as patch:
                 seen_temps = FolderMigrationHarness.s_RecordWriteTemps(patch)
                 result = SettingsFolderMigrator.s_Migrate(old, new)
-            assert result.m_is_ok() and result.m_get_data() is True
+            assert result.m_is_ok() and result.m_get_data() is FolderMoveOutcome.COPIED
             assert seen_temps and all(temp_path is None for temp_path in seen_temps)
             assert FolderMigrationHarness.s_ReadFiles(new) == {**FILES, **local, **MARKER}
         except Exception:
@@ -207,7 +213,7 @@ class TestSettingsFolderMigrator:
                     patch, old / "link.json", FolderMigrationConstants.SYMLINK_MODE, 6
                 )
                 result = SettingsFolderMigrator.s_Migrate(old, new)
-            assert result.m_is_ok() and result.m_get_data() is True
+            assert result.m_is_ok() and result.m_get_data() is FolderMoveOutcome.COPIED
             assert FolderMigrationHarness.s_ReadFiles(new) == {SETTINGS: b'{"a": 1}', **MARKER}
         except Exception:
             raise
@@ -226,7 +232,7 @@ class TestSettingsFolderMigrator:
                     patch, old / SETTINGS, FolderMigrationConstants.SYMLINK_MODE, 6
                 )
                 result = SettingsFolderMigrator.s_Migrate(old, new)
-            assert result.m_is_ok() and result.m_get_data() is True
+            assert result.m_is_ok() and result.m_get_data() is FolderMoveOutcome.COPIED
             assert FolderMigrationHarness.s_ReadFiles(new) == {SETTINGS: b'{"a": 1}', **MARKER}
         except Exception:
             raise
@@ -250,7 +256,7 @@ class TestSettingsFolderMigrator:
                 )
                 result = SettingsFolderMigrator.s_Migrate(old, new)
             assert result.m_is_err()
-            assert result.m_get_data() is True
+            assert result.m_get_data() is FolderMoveOutcome.OLD_FOLDER_STAYS
             assert "size limit" in result.m_get_message()
             assert not new.exists()
         except Exception:

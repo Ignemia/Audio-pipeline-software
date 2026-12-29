@@ -4,7 +4,7 @@ from pathlib import Path
 
 import pytest
 
-from src.config import SettingsFolderMigrator
+from src.config import FolderMoveOutcome, SettingsFolderMigrator
 from tests.support.folder_migration_constants import FolderMigrationConstants
 from tests.support.folder_migration_harness import FolderMigrationHarness
 
@@ -30,7 +30,8 @@ class TestSettingsFolderMigratorUnreadable:
             assert result.m_is_err()
             assert "keeps using" in result.m_get_message()
             assert not new.exists() or not FolderMigrationHarness.s_ReadFiles(new)
-            assert SettingsFolderMigrator.s_Migrate(old, new).m_get_data() is True
+            moved = SettingsFolderMigrator.s_Migrate(old, new).m_get_data()
+            assert moved is FolderMoveOutcome.COPIED
             assert FolderMigrationHarness.s_ReadFiles(new) == {**FILES, **MARKER}
         except Exception:
             raise
@@ -63,7 +64,7 @@ class TestSettingsFolderMigratorUnreadable:
             with monkeypatch.context() as patch:
                 FolderMigrationHarness.s_DenyReading(patch, old)
                 result = SettingsFolderMigrator.s_Migrate(old, new)
-            assert result.m_is_ok() and result.m_get_data() is False
+            assert result.m_is_ok() and result.m_get_data() is FolderMoveOutcome.NOTHING_TO_DO
             assert FolderMigrationHarness.s_ReadFiles(new) == {SETTINGS: b"mine"}
         except Exception:
             raise
@@ -81,7 +82,7 @@ class TestSettingsFolderMigratorUnreadable:
                 FolderMigrationHarness.s_DenyReading(patch, new)
                 result = SettingsFolderMigrator.s_Migrate(old, new)
             assert result.m_is_err()
-            assert result.m_get_data() is False
+            assert result.m_get_data() is FolderMoveOutcome.NEW_FOLDER_UNREADABLE
             assert "keeps using" not in result.m_get_message()
         except Exception:
             raise
@@ -99,7 +100,7 @@ class TestSettingsFolderMigratorUnreadable:
                 FolderMigrationHarness.s_DenyPathCall(patch, "lstat", new / SETTINGS)
                 result = SettingsFolderMigrator.s_Migrate(old, new)
             assert result.m_is_err()
-            assert result.m_get_data() is True
+            assert result.m_get_data() is FolderMoveOutcome.OLD_FOLDER_STAYS
             assert FolderMigrationHarness.s_ReadFiles(new) == {}
         except Exception:
             raise
@@ -117,7 +118,7 @@ class TestSettingsFolderMigratorUnreadable:
                 FolderMigrationHarness.s_DenyPathCall(patch, "iterdir", old)
                 result = SettingsFolderMigrator.s_Migrate(old, new)
             assert result.m_is_err()
-            assert result.m_get_data() is True
+            assert result.m_get_data() is FolderMoveOutcome.OLD_FOLDER_STAYS
             assert not new.exists()
         except Exception:
             raise

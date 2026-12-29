@@ -12,6 +12,7 @@ from src.common import AtomicFileWriter
 from src.config import (
     DefaultSettingsFactory,
     EnvironmentConstants,
+    FolderMoveOutcome,
     RuntimeEnvironmentMode,
     SettingsFolderMigrator,
     StorageConstants,
@@ -256,7 +257,8 @@ class TestSettingsHomeMove:
                 patch.setattr(AtomicFileWriter, "s_Remove", staticmethod(Keep_Files))
                 assert SettingsFolderMigrator.s_Migrate(old, new).m_is_err()
             assert not (new / MARKER).exists()
-            assert SettingsFolderMigrator.s_Migrate(old, new).m_get_data() is True
+            moved = SettingsFolderMigrator.s_Migrate(old, new).m_get_data()
+            assert moved is FolderMoveOutcome.COPIED
             assert Read_Folder(new) == files
         except Exception:
             raise

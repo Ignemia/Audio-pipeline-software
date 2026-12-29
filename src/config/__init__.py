@@ -44,6 +44,7 @@ from src.config.settings_export_service import SettingsExportService
 from src.config.settings_file_content import SettingsFileContent
 from src.config.settings_file_reader import SettingsFileReader
 from src.config.settings_folder_migrator import SettingsFolderMigrator
+from src.config.settings_folder_migrator.enums import FolderMoveOutcome
 from src.config.settings_graph_merger import SettingsGraphMerger
 from src.config.settings_import_constants import SettingsImportConstants
 from src.config.settings_import_entry import SettingsImportEntry
@@ -112,6 +113,7 @@ __all__ = [
     "SettingsLoadOutcome",
     "SettingsPathResolver",
     "SettingsFolderMigrator",
+    "FolderMoveOutcome",
     "ISettingsRepository",
     "LocalJsonSettingsRepository",
     "InMemorySettingsRepository",
