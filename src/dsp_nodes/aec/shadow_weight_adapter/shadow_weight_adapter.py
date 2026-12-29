@@ -27,6 +27,10 @@ class ShadowWeightAdapter:
             self.__m_error_power: np.ndarray = np.zeros(bins, dtype=np.float32)
             self.__m_echo_power: np.ndarray = np.zeros(bins, dtype=np.float32)
             self.__m_ref_power_now: np.ndarray = np.zeros(bins, dtype=np.float32)
+            history = (AecConstants.MAX_PARTITIONS, bins)
+            self.__m_spectra_work: np.ndarray = np.zeros(history, dtype=np.complex64)
+            self.__m_partition_power: np.ndarray = np.zeros(history, dtype=np.float32)
+            self.__m_power_work: np.ndarray = np.zeros(bins, dtype=np.float32)
             self.__m_leak_est: float = AecConstants.VALIN_LEAK_INIT
             self.__m_err_padded: np.ndarray = np.zeros(
                 AecConstants.PBFDAF_FFT_SIZE, dtype=np.float32
@@ -55,11 +59,16 @@ class ShadowWeightAdapter:
     def m_track_reference(self, ref_spectra: np.ndarray) -> bool:
         """Take in the reference spectra of this hop, one row per partition; on every hop."""
         try:
-            self.__m_ref_power_now = np.sum(FftEngine.s_Power(ref_spectra), axis=0)
-            self.__m_ref_power = OnePoleSmoother.s_Blend(
-                self.__m_ref_power, self.__m_ref_power_now, AecConstants.SXX_DECAY
+            count = ref_spectra.shape[0]
+            powers = self.__m_partition_power[:count]
+            FftEngine.s_PowerInto(ref_spectra, self.__m_spectra_work[:count], powers)
+            np.sum(powers, axis=0, out=self.__m_ref_power_now)
+            return OnePoleSmoother.s_BlendInto(
+                self.__m_ref_power,
+                self.__m_ref_power_now,
+                AecConstants.SXX_DECAY,
+                self.__m_power_work,
             )
-            return True
         except Exception as exc:
             raise RuntimeError(f"Reference power failed: {exc}") from exc
         finally:

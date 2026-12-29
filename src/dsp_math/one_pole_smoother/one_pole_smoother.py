@@ -36,6 +36,28 @@ class OnePoleSmoother:
         finally:
             pass
 
+    @staticmethod
+    def s_BlendInto(
+        state: np.ndarray, new: np.ndarray, alpha: float | np.ndarray, work: np.ndarray
+    ) -> bool:
+        """Set state to alpha * state + (1 - alpha) * new; work is a spare array of that shape.
+
+        The same values as s_Blend, without a new array.
+        """
+        try:
+            if isinstance(alpha, np.ndarray):
+                np.subtract(DspConstants.UNITY, alpha, out=work)
+                np.multiply(work, new, out=work)
+            else:
+                np.multiply(new, DspConstants.UNITY - alpha, out=work)
+            np.multiply(state, alpha, out=state)
+            np.add(state, work, out=state)
+            return True
+        except Exception as exc:
+            raise RuntimeError("OnePoleSmoother.s_BlendInto failed") from exc
+        finally:
+            pass
+
     @overload
     @staticmethod
     def s_BlendRiseFall(

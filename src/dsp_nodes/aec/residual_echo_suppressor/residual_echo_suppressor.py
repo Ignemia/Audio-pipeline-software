@@ -27,6 +27,10 @@ class ResidualEchoSuppressor:
             self.__m_sub_erle: np.ndarray = (
                 np.ones(bins, dtype=np.float32) * AecConstants.RES_SUB_ERLE_INIT
             )
+            self.__m_work: np.ndarray = np.zeros(bins, dtype=np.float32)
+            self.__m_erle_now: np.ndarray = np.zeros(bins, dtype=np.float32)
+            self.__m_is_echo: np.ndarray = np.zeros(bins, dtype=np.bool_)
+            self.__m_is_above: np.ndarray = np.zeros(bins, dtype=np.bool_)
             self.__m_cold_echo_hops: int = 0
             self.__m_low_erle_hops: int = 0
             self.__m_post_reset_hops: int = 0
@@ -95,30 +99,38 @@ class ResidualEchoSuppressor:
     ) -> bool:
         """Take in the spectra of this hop; psd_ref_now is None while no speaker is used."""
         try:
-            self.__m_psd_echo = OnePoleSmoother.s_Blend(
-                self.__m_psd_echo, psd_echo_now, AecConstants.RES_POST_PSD_SMOOTH
+            OnePoleSmoother.s_BlendInto(
+                self.__m_psd_echo, psd_echo_now, AecConstants.RES_POST_PSD_SMOOTH, self.__m_work
             )
             self.__m_psd_ref_hold *= np.float32(AecConstants.RES_FALLBACK_HOLD_DECAY)
             if psd_ref_now is not None:
                 np.maximum(psd_ref_now, self.__m_psd_ref_hold, out=self.__m_psd_ref_hold)
-            erle_now = np.clip(
-                (self.__m_psd_echo + psd_mic) / (psd_mic + DspPrimitiveConstants.EPSILON),
-                DspConstants.UNITY,
-                AecConstants.RES_SUB_ERLE_MAX,
-            )
-            is_echo = (self.__m_psd_echo > AecConstants.RES_ECHO_DOM_MIN_PSD) & (
-                self.__m_psd_echo > AecConstants.RES_ECHO_DOM_RATIO * psd_mic
-            )
-            self.__m_sub_erle = np.where(
-                is_echo,
-                OnePoleSmoother.s_Blend(
-                    self.__m_sub_erle, erle_now, AecConstants.RES_SUB_ERLE_SMOOTH
-                ),
-                self.__m_sub_erle,
-            )
-            return True
+            return self.__m_track_sub_erle(psd_mic)
         except Exception as exc:
             raise RuntimeError(f"Residual echo spectra failed: {exc}") from exc
+        finally:
+            pass
+
+    def __m_track_sub_erle(self, psd_mic: np.ndarray) -> bool:
+        """Follow the echo reduction per bin, in the bins that echo dominates."""
+        try:
+            work, erle_now, is_echo = self.__m_work, self.__m_erle_now, self.__m_is_echo
+            np.add(self.__m_psd_echo, psd_mic, out=erle_now)
+            np.add(psd_mic, DspPrimitiveConstants.EPSILON, out=work)
+            np.divide(erle_now, work, out=erle_now)
+            np.clip(erle_now, DspConstants.UNITY, AecConstants.RES_SUB_ERLE_MAX, out=erle_now)
+            np.greater(self.__m_psd_echo, AecConstants.RES_ECHO_DOM_MIN_PSD, out=is_echo)
+            np.multiply(psd_mic, AecConstants.RES_ECHO_DOM_RATIO, out=work)
+            np.greater(self.__m_psd_echo, work, out=self.__m_is_above)
+            np.logical_and(is_echo, self.__m_is_above, out=is_echo)
+            smoothing = AecConstants.RES_SUB_ERLE_SMOOTH
+            np.multiply(erle_now, DspConstants.UNITY - smoothing, out=erle_now)
+            np.multiply(self.__m_sub_erle, smoothing, out=work)
+            np.add(work, erle_now, out=work)
+            np.copyto(self.__m_sub_erle, work, where=is_echo)
+            return True
+        except Exception as exc:
+            raise RuntimeError(f"Echo reduction per bin failed: {exc}") from exc
         finally:
             pass
 
@@ -162,14 +174,13 @@ class ResidualEchoSuppressor:
             residual = self.__m_residual
             residual.fill(DspConstants.ZERO)
             if uses_echo:
-                np.divide(
-                    self.__m_psd_echo,
-                    np.maximum(np.float32(AecConstants.RES_SUB_ERLE_FLOOR), self.__m_sub_erle),
-                    out=residual,
-                )
+                lowest = np.float32(AecConstants.RES_SUB_ERLE_FLOOR)
+                np.maximum(self.__m_sub_erle, lowest, out=self.__m_work)
+                np.divide(self.__m_psd_echo, self.__m_work, out=residual)
             if uses_speaker:
                 path_gain = np.float32(AecConstants.RES_FALLBACK_PATH_GAIN)
-                np.maximum(residual, path_gain * self.__m_psd_ref_hold, out=residual)
+                np.multiply(self.__m_psd_ref_hold, path_gain, out=self.__m_work)
+                np.maximum(residual, self.__m_work, out=residual)
             return True
         except Exception as exc:
             raise RuntimeError(f"Residual echo estimate failed: {exc}") from exc
@@ -212,11 +223,10 @@ class ResidualEchoSuppressor:
                     lowest,
                     DspUnitConverter.s_DbToLinear(AecConstants.RES_FALLBACK_DTD_GAIN_FLOOR_DB),
                 )
-            np.divide(
-                psd_mic - over_subtraction * self.__m_residual,
-                psd_mic + DspPrimitiveConstants.EPSILON,
-                out=out_gain,
-            )
+            np.multiply(self.__m_residual, over_subtraction, out=self.__m_work)
+            np.subtract(psd_mic, self.__m_work, out=out_gain)
+            np.add(psd_mic, DspPrimitiveConstants.EPSILON, out=self.__m_work)
+            np.divide(out_gain, self.__m_work, out=out_gain)
             np.clip(out_gain, lowest, DspConstants.UNITY, out=out_gain)
             return True
         except Exception as exc:

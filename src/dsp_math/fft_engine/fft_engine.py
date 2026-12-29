@@ -31,6 +31,22 @@ class FftEngine:
             pass
 
     @staticmethod
+    def s_PowerInto(spectrum: np.ndarray, work: np.ndarray, out: np.ndarray) -> bool:
+        """Write the power of every bin into out, without a new array.
+
+        work is another complex array shaped like spectrum. The values are those of s_Power.
+        """
+        try:
+            np.conjugate(spectrum, out=work, casting="same_kind")
+            np.multiply(spectrum, work, out=work, casting="same_kind")
+            np.copyto(out, work.real, casting="same_kind")
+            return True
+        except Exception as exc:
+            raise RuntimeError("FftEngine.s_PowerInto failed") from exc
+        finally:
+            pass
+
+    @staticmethod
     def s_Power(spectrum: np.ndarray) -> np.ndarray:
         """Return the power of every bin of a spectrum as a new float32 array."""
         try:

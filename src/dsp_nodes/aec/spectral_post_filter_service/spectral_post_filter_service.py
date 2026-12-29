@@ -46,6 +46,11 @@ class SpectralPostFilterService:
             self.__m_psd_mic: np.ndarray = np.zeros(bins, dtype=np.float32)
             self.__m_psd_tmp: np.ndarray = np.zeros(bins, dtype=np.float32)
             self.__m_psd_inst: np.ndarray = np.zeros(bins, dtype=np.float32)
+            self.__m_psd_now: np.ndarray = np.zeros(bins, dtype=np.float32)  # echo, then speaker
+            self.__m_spec_work: np.ndarray = np.zeros(bins, dtype=np.complex64)
+            self.__m_work: np.ndarray = np.zeros(bins, dtype=np.float32)
+            self.__m_alpha: np.ndarray = np.zeros(bins, dtype=np.float32)
+            self.__m_is_rising: np.ndarray = np.zeros(bins, dtype=np.bool_)
             self.__m_g_total: np.ndarray = np.ones(bins, dtype=np.float32)
             self.__m_g_part: np.ndarray = np.ones(bins, dtype=np.float32)
             self.__m_gain_smooth: np.ndarray = np.ones(bins, dtype=np.float32)
@@ -180,7 +185,12 @@ class SpectralPostFilterService:
             np.copyto(dst_psd, src_psd, casting="unsafe")
             side_w = AecConstants.POST_SPEC_SIDE_WEIGHT
             ctr_w = AecConstants.POST_SPEC_CENTER_WEIGHT
-            dst_psd[1:-1] = side_w * src_psd[:-2] + ctr_w * src_psd[1:-1] + side_w * src_psd[2:]
+            inner, term = dst_psd[1:-1], self.__m_work[1:-1]
+            np.multiply(src_psd[:-2], side_w, out=inner)
+            np.multiply(src_psd[1:-1], ctr_w, out=term)
+            np.add(inner, term, out=inner)
+            np.multiply(src_psd[2:], side_w, out=term)
+            np.add(inner, term, out=inner)
             return True
         except Exception as exc:
             raise RuntimeError(f"Post-filter spectrum smoothing failed: {exc}") from exc
@@ -191,10 +201,13 @@ class SpectralPostFilterService:
         """Follow the spectrum of the microphone and return it."""
         try:
             spec_err = self.__m_err_stft.m_analyze_block(err_hop)
-            self.__m_psd_inst = FftEngine.s_Power(spec_err)
+            FftEngine.s_PowerInto(spec_err, self.__m_spec_work, self.__m_psd_inst)
             self.__m_smooth_spectrum_3bin(self.__m_psd_inst, self.__m_psd_tmp)
-            self.__m_psd_mic = OnePoleSmoother.s_Blend(
-                self.__m_psd_mic, self.__m_psd_tmp, AecConstants.RES_POST_PSD_SMOOTH
+            OnePoleSmoother.s_BlendInto(
+                self.__m_psd_mic,
+                self.__m_psd_tmp,
+                AecConstants.RES_POST_PSD_SMOOTH,
+                self.__m_work,
             )
             return spec_err
         except Exception as exc:
@@ -214,10 +227,13 @@ class SpectralPostFilterService:
                 if not all(cleared):
                     raise RuntimeError("the old echo could not be cleared")
             spec_echo = self.__m_echo_stft.m_analyze_block(echo_hop)
-            self.__m_smooth_spectrum_3bin(FftEngine.s_Power(spec_echo), self.__m_psd_tmp)
+            FftEngine.s_PowerInto(spec_echo, self.__m_spec_work, self.__m_psd_now)
+            self.__m_smooth_spectrum_3bin(self.__m_psd_now, self.__m_psd_tmp)
             psd_ref = None
             if aligned_ref is not None:
-                psd_ref = FftEngine.s_Power(self.__m_ref_stft.m_analyze_block(aligned_ref))
+                spec_ref = self.__m_ref_stft.m_analyze_block(aligned_ref)
+                psd_ref = self.__m_psd_now
+                FftEngine.s_PowerInto(spec_ref, self.__m_spec_work, psd_ref)
             return self.__m_echo.m_track_spectra(self.__m_psd_mic, self.__m_psd_tmp, psd_ref)
         except Exception as exc:
             raise RuntimeError(f"Echo analysis failed: {exc}") from exc
@@ -270,16 +286,27 @@ class SpectralPostFilterService:
             )
             self.__m_g_total *= self.__m_g_part
             np.clip(self.__m_g_total, gain_floor, DspConstants.UNITY, out=self.__m_g_total)
-            self.__m_gain_smooth = OnePoleSmoother.s_BlendRiseFall(
-                self.__m_gain_smooth,
-                self.__m_g_total,
-                rising=np.float32(AecConstants.POST_GAIN_RELEASE),
-                falling=np.float32(AecConstants.POST_GAIN_ATTACK),  # a falling gain attacks
-                tie_rises=True,
-            )
-            return True
+            return self.__m_smooth_gain()
         except Exception as exc:
             raise RuntimeError(f"Post-filter gain failed: {exc}") from exc
+        finally:
+            pass
+
+    def __m_smooth_gain(self) -> bool:
+        """Let the gain follow the product: fast where it falls, slowly where it rises."""
+        try:
+            np.greater_equal(self.__m_g_total, self.__m_gain_smooth, out=self.__m_is_rising)
+            self.__m_alpha.fill(AecConstants.POST_GAIN_ATTACK)  # a falling gain attacks
+            np.copyto(
+                self.__m_alpha,
+                np.float32(AecConstants.POST_GAIN_RELEASE),
+                where=self.__m_is_rising,
+            )
+            return OnePoleSmoother.s_BlendInto(
+                self.__m_gain_smooth, self.__m_g_total, self.__m_alpha, self.__m_work
+            )
+        except Exception as exc:
+            raise RuntimeError(f"Post-filter gain smoothing failed: {exc}") from exc
         finally:
             pass
 
@@ -323,7 +350,8 @@ class SpectralPostFilterService:
                 echo_hop, aligned_ref, aec_active, dtd_active, linear_erle_db
             )
             self.__m_finish_gain(aec_active, dtd_active)
-            self.__m_err_stft.m_synthesize_block(spec_err * self.__m_gain_smooth, out_hop)
+            np.multiply(spec_err, self.__m_gain_smooth, out=self.__m_spec_work)
+            self.__m_err_stft.m_synthesize_block(self.__m_spec_work, out_hop)
             np.copyto(out_hop, self.__m_path_fade.m_finish_block(err_hop, out_hop))
             return self.__m_reverb.m_get_reduction_db()
         except Exception as exc:

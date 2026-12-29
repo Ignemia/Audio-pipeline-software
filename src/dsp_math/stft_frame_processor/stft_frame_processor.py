@@ -170,7 +170,7 @@ class StftFrameProcessor:
             hop = self.__m_hop_size
             n_fft = self.__m_fft_size
             keep = n_fft - hop
-            frame_time = FftEngine.s_Irfft(spectrum, n=n_fft).astype(np.float32)
+            frame_time = FftEngine.s_Irfft(spectrum, n=n_fft).astype(np.float32, copy=False)
             np.multiply(frame_time, self.__m_synthesis, out=self.__m_frame_buf)
             self.__m_ola_acc += self.__m_frame_buf
             np.multiply(

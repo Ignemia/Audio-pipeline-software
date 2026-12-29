@@ -28,6 +28,7 @@ class LateReverbSuppressor:
             self.__m_ring_head: int = 0
             self.__m_reverb_psd: np.ndarray = np.zeros(bins, dtype=np.float32)
             self.__m_psd_transient: np.ndarray = np.zeros(bins, dtype=np.float32)
+            self.__m_work: np.ndarray = np.zeros(bins, dtype=np.float32)
             self.__m_settings: AecSettings = AecSettings()
             self.__m_early_frames: int = 1
             self.__m_decay: float = DspConstants.ZERO
@@ -113,10 +114,12 @@ class LateReverbSuppressor:
             lowest = max(
                 gain_floor, DspConstants.UNITY - AecConstants.DEREVERB_FLOOR_SPAN * strength
             )
-            reverb_share = self.__m_reverb_psd / (psd_mic + DspPrimitiveConstants.EPSILON)
-            np.divide(
-                DspConstants.UNITY, DspConstants.UNITY + strength * reverb_share, out=out_gain
-            )
+            work = self.__m_work
+            np.add(psd_mic, DspPrimitiveConstants.EPSILON, out=work)
+            np.divide(self.__m_reverb_psd, work, out=work)  # share of the late tail
+            np.multiply(work, strength, out=work)
+            np.add(work, DspConstants.UNITY, out=work)
+            np.divide(DspConstants.UNITY, work, out=out_gain)
             np.clip(out_gain, lowest, DspConstants.UNITY, out=out_gain)
             self.__m_measure_reduction(psd_mic, out_gain)
             return True
@@ -135,10 +138,10 @@ class LateReverbSuppressor:
             )
             earlier = self.__m_psd_ring[(self.__m_ring_head - self.__m_early_frames) % frames]
             decay = self.__m_decay
-            self.__m_reverb_psd = (
-                decay * self.__m_reverb_psd
-                + (DspConstants.UNITY - decay) * AecConstants.DEREVERB_OVER_SUB * earlier
-            )
+            share = (DspConstants.UNITY - decay) * AecConstants.DEREVERB_OVER_SUB
+            np.multiply(earlier, share, out=self.__m_work)
+            np.multiply(self.__m_reverb_psd, decay, out=self.__m_reverb_psd)
+            np.add(self.__m_reverb_psd, self.__m_work, out=self.__m_reverb_psd)
             return True
         except Exception as exc:
             raise RuntimeError(f"Reverberation estimate failed: {exc}") from exc
@@ -149,7 +152,9 @@ class LateReverbSuppressor:
         """Smooth how much power the gain takes away, for the meter."""
         try:
             before = float(np.sum(psd_mic)) + DspPrimitiveConstants.EPSILON
-            after = float(np.sum(psd_mic * np.square(gain))) + DspPrimitiveConstants.EPSILON
+            np.square(gain, out=self.__m_work)
+            np.multiply(psd_mic, self.__m_work, out=self.__m_work)
+            after = float(np.sum(self.__m_work)) + DspPrimitiveConstants.EPSILON
             reduction_db = max(
                 DspConstants.ZERO, DspUnitConverter.s_PowerRatioToDb(before / after)
             )

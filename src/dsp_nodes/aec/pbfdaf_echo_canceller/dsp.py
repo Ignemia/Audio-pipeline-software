@@ -32,9 +32,8 @@ def Aec_Project_Non_Amplifying(
             np.copyto(err_out[:blk], mic_hop[:blk], casting="unsafe")
             echo_out[:blk] = DspConstants.ZERO
         else:
-            scaled_echo = (echo_fg * np.float32(beta)).astype(np.float32, copy=False)
-            np.subtract(mic_hop[:blk], scaled_echo, out=err_out[:blk])
-            np.copyto(echo_out[:blk], scaled_echo, casting="unsafe")
+            np.multiply(echo_fg, np.float32(beta), out=echo_out[:blk])
+            np.subtract(mic_hop[:blk], echo_out[:blk], out=err_out[:blk])
         return True
     except Exception as exc:
         raise RuntimeError(f"Echo subtraction guard failed: {exc}") from exc

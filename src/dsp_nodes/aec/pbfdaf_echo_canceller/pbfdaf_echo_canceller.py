@@ -33,10 +33,17 @@ class PbfdafEchoCanceller:
         """Initialize partitioned frequency-domain adaptive filter state and spectra."""
         try:
             default_p = AecConstants.DEFAULT_PARTITIONS
+            block, bins = AecConstants.PBFDAF_BLOCK_SIZE, AecConstants.PBFDAF_BINS
             self.__m_partitions: int = default_p
-            self.__m_x_hist: np.ndarray = np.zeros(
-                (default_p, AecConstants.PBFDAF_BINS), dtype=np.complex64
+            # Every spectrum stands twice, one partition count apart, so the newest partitions
+            # are always neighbours and are read without a copy.
+            self.__m_x_hist: np.ndarray = np.zeros((2 * default_p, bins), dtype=np.complex64)
+            self.__m_products: np.ndarray = np.zeros(
+                (AecConstants.MAX_PARTITIONS, bins), dtype=np.complex64
             )
+            self.__m_echo_spectrum: np.ndarray = np.zeros(bins, dtype=np.complex64)
+            self.__m_err_fg: np.ndarray = np.zeros(block, dtype=np.float32)
+            self.__m_err_bg: np.ndarray = np.zeros(block, dtype=np.float32)
             self.__m_weights: np.ndarray = np.zeros(
                 (default_p, AecConstants.PBFDAF_BINS), dtype=np.complex64
             )
@@ -85,13 +92,13 @@ class PbfdafEchoCanceller:
                 old_x = self.__m_x_hist
                 new_w = np.zeros((new_p, AecConstants.PBFDAF_BINS), dtype=np.complex64)
                 new_ws = np.zeros((new_p, AecConstants.PBFDAF_BINS), dtype=np.complex64)
-                new_x = np.zeros((new_p, AecConstants.PBFDAF_BINS), dtype=np.complex64)
+                new_x = np.zeros((2 * new_p, AecConstants.PBFDAF_BINS), dtype=np.complex64)
                 keep_p = min(new_p, old_w.shape[0])
                 new_w[:keep_p] = old_w[:keep_p]
                 new_ws[:keep_p] = old_ws[:keep_p]
-                for p_idx in range(min(new_p, old_x.shape[0])):
-                    src_idx = (self.__m_x_head - p_idx) % old_x.shape[0]
-                    new_x[(-p_idx) % new_p] = old_x[src_idx]
+                newest = old_x[self.__m_x_head : self.__m_x_head + keep_p]
+                new_x[:keep_p] = newest
+                new_x[new_p : new_p + keep_p] = newest
                 self.__m_partitions = new_p
                 self.__m_weights = new_w
                 self.__m_w_shadow = new_ws
@@ -168,26 +175,28 @@ class PbfdafEchoCanceller:
             count = self.__m_partitions
             self.__m_ref_overlap[:block] = self.__m_ref_overlap[block:]
             self.__m_ref_overlap[block:] = ref_block
-            self.__m_x_head = (self.__m_x_head + 1) % count
-            self.__m_x_hist[self.__m_x_head] = FftEngine.s_Rfft(
+            head = (self.__m_x_head - 1) % count
+            self.__m_x_head = head
+            self.__m_x_hist[head] = FftEngine.s_Rfft(
                 self.__m_ref_overlap, n=AecConstants.PBFDAF_FFT_SIZE
-            ).astype(np.complex64, copy=False)
-            return self.__m_x_hist[(self.__m_x_head - np.arange(count)) % count]
+            )
+            self.__m_x_hist[head + count] = self.__m_x_hist[head]
+            return self.__m_x_hist[head : head + count]
         except Exception as exc:
             raise RuntimeError(f"PBFDAF reference failed: {exc}") from exc
         finally:
             pass
 
-    @staticmethod
-    def c_EstimateEcho(
-        weights: np.ndarray, ref_spectra: np.ndarray
-    ) -> tuple[np.ndarray, np.ndarray]:
-        """Return the echo block that weights predict, and its spectrum."""
+    def __m_estimate_echo(self, weights: np.ndarray, ref_spectra: np.ndarray) -> np.ndarray:
+        """Return the echo block that weights predict; its spectrum stays in the work array."""
         try:
-            spectrum = np.sum(weights * ref_spectra, axis=0)
-            overlapped = FftEngine.s_Irfft(spectrum, n=AecConstants.PBFDAF_FFT_SIZE)
-            echo = overlapped[AecConstants.PBFDAF_BLOCK_SIZE :].astype(np.float32, copy=False)
-            return echo, spectrum
+            products = self.__m_products[: ref_spectra.shape[0]]
+            np.multiply(weights, ref_spectra, out=products)
+            np.sum(products, axis=0, out=self.__m_echo_spectrum)
+            overlapped = FftEngine.s_Irfft(
+                self.__m_echo_spectrum, n=AecConstants.PBFDAF_FFT_SIZE
+            )
+            return overlapped[AecConstants.PBFDAF_BLOCK_SIZE :].astype(np.float32, copy=False)
         except Exception as exc:
             raise RuntimeError(f"PBFDAF echo estimate failed: {exc}") from exc
         finally:
@@ -315,12 +324,12 @@ class PbfdafEchoCanceller:
             mic = mic_hop[:blk]
             ref = ref_hop[:blk]
             spectra = self.__m_push_reference(ref)
-            echo_fg, _ = PbfdafEchoCanceller.c_EstimateEcho(self.__m_weights, spectra)
-            echo_bg, echo_bg_spec = PbfdafEchoCanceller.c_EstimateEcho(self.__m_w_shadow, spectra)
+            echo_fg = self.__m_estimate_echo(self.__m_weights, spectra)
+            echo_bg = self.__m_estimate_echo(self.__m_w_shadow, spectra)
             dtd.m_evaluate(mic_blk=mic, ref_blk=ref, echo_est_blk=echo_fg, has_ref=has_ref)
 
-            err_fg = mic - echo_fg
-            err_bg = mic - echo_bg
+            err_fg = np.subtract(mic, echo_fg, out=self.__m_err_fg)
+            err_bg = np.subtract(mic, echo_bg, out=self.__m_err_bg)
             e_mic = LevelMeter.s_Power(mic, scratch=self.__m_squares)
             e_ref = LevelMeter.s_Power(ref, scratch=self.__m_squares)
             e_err_fg = LevelMeter.s_Power(err_fg, scratch=self.__m_squares)
@@ -340,7 +349,7 @@ class PbfdafEchoCanceller:
                     weights=self.__m_w_shadow,
                     ref_spectra=spectra,
                     error_block=err_bg,
-                    echo_spectrum=echo_bg_spec,
+                    echo_spectrum=self.__m_echo_spectrum,  # of the shadow, the last estimate
                     step_size=step_size,
                     path_gain=dtd.m_get_path_gain_estimate(),
                 )
