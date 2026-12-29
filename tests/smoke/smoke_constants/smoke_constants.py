@@ -22,6 +22,7 @@ class SmokeConstants:
     SMOOTH_MS: float = 5.0
     MAX_SMOOTH_MS: float = 30.0
     PEAK_LIMIT: float = 1.0
+    AUDIBLE_PEAK: float = 0.01  # a buffer below this counts as silent
     GATE_THRESH: float = -35.0
     GATE_CLOSE: float = -45.0
     PAUSE_WINDOW: int = 2400  # 50 ms: the pieces of the voice whose level is compared

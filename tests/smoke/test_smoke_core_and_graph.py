@@ -8,6 +8,7 @@ from src.audio import LoopbackTargetResolver
 from src.config import RuntimeEnvironmentMode, RuntimeEnvironmentPolicy
 from src.dsp_core import NodeIds, NodeRegistry
 from src.dsp_graph import AudioPipelineService, AuditionMode, AuditionSelection
+from src.dsp_graph.audition_constants import AuditionConstants
 from src.dsp_nodes.aec import AecParamKeys, EchoCancellationNode
 from src.dsp_nodes.default_node_catalog import DefaultNodeCatalog
 from tests.smoke.smoke_constants import SmokeConstants
@@ -73,32 +74,47 @@ class TestSmokeCoreAndGraph:
             pass
 
     def test_pipeline_all_audition_modes(self) -> None:
-        """Verify master, solo, node, and multi-subchain audition modes produce finite audio."""
+        """Verify each audition selection is taken and that the monitor plays its nodes."""
         try:
-            graph = DefaultPipelineCatalog.s_BuildGraph()
-            pipe = AudioPipelineService(
-                graph_service=graph,
-                sample_rate=SmokeConstants.RATE,
-                buffer_size=SmokeConstants.BLOCK,
-            )
             clip = SmokeSignals.s_Vocal()[: SmokeConstants.RATE]
-            selections = (
-                AuditionSelection(),
-                AuditionSelection.s_FromNodeIds((NodeIds.INPUT,)),
-                AuditionSelection.s_FromNodeIds((NodeIds.GATE,)),
-                AuditionSelection.s_FromNodeIds(
-                    (NodeIds.GATE, NodeIds.OUTPUT), AuditionMode.MULTI_SUBCHAIN
+            faded = int(SmokeConstants.RATE * AuditionConstants.CROSSFADE_MS / 1000.0)
+            gate_chain = (NodeIds.INPUT, NodeIds.GATE)
+            multi_ids = (NodeIds.GATE, NodeIds.OUTPUT)
+            cases = (
+                (AuditionSelection(), ()),
+                (AuditionSelection.s_FromNodeIds((NodeIds.INPUT,)), (NodeIds.INPUT,)),
+                (AuditionSelection.s_FromNodeIds((NodeIds.GATE,)), gate_chain),
+                (
+                    AuditionSelection.s_FromNodeIds(multi_ids, AuditionMode.MULTI_SUBCHAIN),
+                    multi_ids,
                 ),
             )
-            for selection in selections:
-                pipe.m_set_audition_selection(selection)
+            for selection, heard_ids in cases:
+                pipe = AudioPipelineService(
+                    graph_service=DefaultPipelineCatalog.s_BuildGraph(),
+                    sample_rate=SmokeConstants.RATE,
+                    buffer_size=SmokeConstants.BLOCK,
+                )
+                assert pipe.m_set_audition_selection(selection).m_is_ok()
+                monitor = np.zeros_like(clip)
+                master = np.zeros_like(clip)
                 for idx in range(0, clip.shape[0], SmokeConstants.BLOCK):
                     out = pipe.m_process_block(clip[idx : idx + SmokeConstants.BLOCK].copy())
-                    assert (
-                        np.isfinite(out.m_master_buffer).all()
-                        and float(np.max(np.abs(out.m_master_buffer)))
-                        <= SmokeConstants.PEAK_LIMIT
-                    )
+                    assert tuple(n.m_get_node_id() for n in out.m_audition_nodes) == heard_ids
+                    monitor[idx : idx + SmokeConstants.BLOCK] = out.m_monitor_buffer
+                    master[idx : idx + SmokeConstants.BLOCK] = out.m_master_buffer
+                for buffer in (monitor, master):
+                    assert np.isfinite(buffer).all()
+                    assert float(np.max(np.abs(buffer))) <= SmokeConstants.PEAK_LIMIT
+                assert float(np.max(np.abs(monitor))) >= SmokeConstants.AUDIBLE_PEAK
+                expected = master
+                if heard_ids:
+                    graph = DefaultPipelineCatalog.s_BuildGraph()
+                    expected = clip
+                    for node_id in heard_ids:
+                        node = graph.m_get_node(node_id).m_get_data()
+                        expected = Smoke_Run_Blocks(node, expected)
+                np.testing.assert_allclose(monitor[faded:], expected[faded:], atol=1e-6)
         except Exception:
             raise
         finally:
