@@ -33,14 +33,14 @@ test('the level meter calls nothing safe before it measured something', () => {
   const none = ioMeterView(null, 'input');
   assert.deepEqual([none.peak, none.rms, none.led, none.ledClass], ['-- dBFS', '-- dBFS', 'NO READING', '']);
   const quiet = ioMeterView({ input_peak_dbfs: -20, input_rms_dbfs: -32 }, 'input');
-  assert.deepEqual([quiet.peak, quiet.rms, quiet.led, quiet.ledClass], ['-20.0 dBFS', '-32.0 dBFS', 'SAFE', 'is-active']);
+  assert.deepEqual([quiet.peak, quiet.rms, quiet.led, quiet.ledClass], ['−20.0 dBFS', '−32.0 dBFS', 'SAFE', 'is-active']);
   assert.equal(ioMeterView({ output_peak_dbfs: 0 }, 'output').led, 'CLIPPING');
 });
 
 test('the badge of the limiter follows its state', () => {
   const state = { isBypassed: false, isMeasured: true, isLimiting: false, gainReductionDb: 3.25 };
   assert.equal(limiterGuardText(state), 'Below the ceiling');
-  assert.equal(limiterGuardText({ ...state, isLimiting: true }), 'Scream Blocked (-3.3 dB)');
+  assert.equal(limiterGuardText({ ...state, isLimiting: true }), 'Scream Blocked (−3.3 dB)');
   assert.equal(limiterGuardText({ ...state, isMeasured: false }), 'No reading');
   assert.equal(limiterGuardText({ ...state, isBypassed: true, isLimiting: true }), 'Limiter is off');
 });
