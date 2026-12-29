@@ -18,6 +18,7 @@ from src.config.settings_import_service import SettingsImportService
 from src.config.settings_json_keys import SettingsJsonKeys
 from src.config.settings_runtime_hydrator import SettingsRuntimeHydrator
 from src.config.settings_schema_constants import SettingsSchemaConstants
+from src.config.settings_schema_migrator import SettingsSchemaMigrator
 from src.config.state_store_constants import StateStoreConstants
 from src.config.state_store_json_keys import StateStoreJsonKeys
 from src.config.tolerant_settings_loader import TolerantSettingsLoader
@@ -207,8 +208,10 @@ class SettingsApplyService:
     ) -> dict[str, object]:
         """Return raw_doc with what it leaves out taken from the saved settings.
 
-        That is every global value, what is heard and the preset library. A client that does not
-        know one of them must not put it back to its default without a word.
+        That is every section, every global value and every part of the graph and the layout.
+        A client that does not know one of them must not put it back to its default without a
+        word. The result is upgraded to the current version first, so that no upgrade step
+        takes a saved value for an old one.
         """
         try:
             keys = SettingsJsonKeys
@@ -220,11 +223,20 @@ class SettingsApplyService:
                     if any(alias in raw_global for alias in aliases):
                         saved_global.pop(key, None)  # given under its other name
                 filled[keys.GLOBAL] = {**saved_global, **raw_global}
-            raw_graph = raw_doc.get(keys.GRAPH)
-            if isinstance(raw_graph, dict):
-                heard = saved_doc.m_get_audition().m_to_dict()
-                filled[keys.GRAPH] = {keys.AUDITION: heard, **raw_graph}
-            return filled
+            upgrade = SettingsSchemaMigrator.s_Migrate(filled)
+            current = upgrade.m_get_data()
+            if upgrade.m_is_err() or current is None:
+                return filled  # the reader names what is wrong
+            saved = saved_doc.m_to_dict()
+            for section in (keys.NODES, keys.GRAPH, keys.LAYOUT, keys.UI):
+                part, kept = current.get(section), saved[section]
+                if section not in raw_doc:
+                    current[section] = kept
+                elif section not in (keys.GRAPH, keys.LAYOUT):
+                    continue
+                elif isinstance(part, dict) and isinstance(kept, dict):
+                    current[section] = {**kept, **part}
+            return current
         except Exception as exc:
             raise RuntimeError("Failed to complete the settings") from exc
         finally:

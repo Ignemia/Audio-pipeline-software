@@ -3,6 +3,7 @@
 import copy
 from http import HTTPStatus
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -70,6 +71,37 @@ class TestSettingsParamValidationApi:
             saved = h.m_state_store.m_get_document_snapshot().m_get_nodes()["denoise"]
             assert "adapter" not in saved.m_get_params()
             assert "device" in saved.m_get_params()
+        except Exception:
+            raise
+        finally:
+            h.m_shutdown()
+
+    def test_put_settings_keeps_every_section_the_document_leaves_out(
+        self, tmp_path: Path
+    ) -> None:
+        """A document with the global values alone changes no node, wire, card or window."""
+        h = ApiHarness(tmp_path / "cfg", tmp_path / "rec")
+        try:
+            doc: dict[str, Any] = h.m_state_store.m_get_state_dict()
+            doc[SettingsJsonKeys.NODES][C.GATE_ID][SettingsJsonKeys.ENABLED] = False
+            doc[SettingsJsonKeys.GRAPH][SettingsJsonKeys.EDGES].pop(0)
+            doc[SettingsJsonKeys.LAYOUT][SettingsJsonKeys.NODE_POSITIONS]["node-eq"]["x"] = 7.0
+            doc[SettingsJsonKeys.UI][SettingsJsonKeys.WINDOW_WIDTH] = 1601
+            code, resp = h.m_request_json("PUT", C.SETTINGS_PATH, {"settings": doc})
+            assert code == HTTPStatus.OK, resp
+            before = h.m_state_store.m_get_state_dict()
+            partial = {SettingsJsonKeys.GLOBAL: {SettingsJsonKeys.BUFFER_SIZE: 256}}
+            code, resp = h.m_request_json("PUT", C.SETTINGS_PATH, partial)
+            assert code == HTTPStatus.OK, resp
+            after: dict[str, Any] = h.m_state_store.m_get_state_dict()
+            assert after[SettingsJsonKeys.GLOBAL][SettingsJsonKeys.BUFFER_SIZE] == 256
+            for section in (
+                SettingsJsonKeys.NODES,
+                SettingsJsonKeys.GRAPH,
+                SettingsJsonKeys.LAYOUT,
+                SettingsJsonKeys.UI,
+            ):
+                assert after[section] == before[section], section
         except Exception:
             raise
         finally:
