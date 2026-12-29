@@ -63,7 +63,7 @@ class TestChainDelayReporter:
         try:
             fault = node.m_get_fault_state()
             while not fault.m_is_tripped():
-                fault.m_record_failure(RuntimeError("broken"), node.m_param_version)
+                fault.m_record_failure(RuntimeError("broken"), node.m_get_param_version())
             return True
         except Exception:
             raise

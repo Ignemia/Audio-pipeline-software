@@ -2,10 +2,12 @@
 
 import time
 from abc import ABC, abstractmethod
+from typing import Final
 
 import numpy as np
 
 from src.dsp_core.audio_node.utils import (
+    Params_Apply_Each,
     Params_Apply_Exact,
     Params_Copy_From,
     Params_Restore_Snapshot,
@@ -23,6 +25,7 @@ from src.dsp_core.enums import (
 from src.dsp_core.hard_bypass_switch import HardBypassSwitch
 from src.dsp_core.i_bypass_transition import IBypassTransition
 from src.dsp_core.node_fault_state import NodeFaultState
+from src.dsp_core.node_parameter_store import NodeParameterStore
 from src.dsp_core.node_telemetry import NodeTelemetry
 from src.dsp_core.sample_rate_range import SampleRateRange
 from src.dsp_core.service_result import ServiceResult
@@ -46,9 +49,9 @@ class AudioNode(ABC):
             self.m_config_mode: NodeConfigMode = NodeConfigMode.BASIC
             self.m_sample_rate: int = sample_rate
             self.m_implementation_status: NodeImplementationStatus = implementation_status
-            self.m_param_version: int = 0
-            self.__m_batch_depth: int = 0
-            self.m_parameters: dict[str, object] = {}
+            self.__m_store: NodeParameterStore = NodeParameterStore()
+            # The table of the store: node classes change it in place and never replace it.
+            self.m_parameters: Final[dict[str, object]] = self.__m_store.m_values
             self.m_telemetry: NodeTelemetry = NodeTelemetry(node_id=node_id)
             self.__m_fault: NodeFaultState = NodeFaultState()
             self.__m_bypass: IBypassTransition = HardBypassSwitch()
@@ -97,7 +100,7 @@ class AudioNode(ABC):
     def m_get_param_version(self) -> int:
         """Return monotonic parameter version used for O(1) shadow clone sync."""
         try:
-            return self.m_param_version
+            return self.__m_store.m_get_version()
         except Exception:
             return 0
         finally:
@@ -106,13 +109,11 @@ class AudioNode(ABC):
     def m_bump_param_version(self) -> int:
         """Increment and return parameter version counter after any observable mutation."""
         try:
-            if self.__m_batch_depth > 0:
-                return self.m_param_version
-            self.m_param_version += 1
-            self.m_on_parameters_changed()
-            return self.m_param_version
+            if self.__m_store.m_count_change():
+                self.m_on_parameters_changed()
+            return self.__m_store.m_get_version()
         except Exception:
-            return self.m_param_version
+            return self.__m_store.m_get_version()
         finally:
             pass
 
@@ -137,25 +138,15 @@ class AudioNode(ABC):
             validation = self.m_validate_parameter_batch(params)
             if validation.m_is_err():
                 return validation
-            self.__m_batch_depth += 1
+            self.__m_store.m_begin_batch()
             entered_batch = True
-            if enabled is not None and not self.m_set_enabled(enabled):
-                return ServiceResult.s_Err(AudioNodeConstants.MSG_ENABLE_REFUSED, data=False)
-            if mode is not None and not self.m_set_config_mode(mode):
-                return ServiceResult.s_Err(AudioNodeConstants.MSG_MODE_REFUSED, data=False)
-            for key, val in params.items():
-                res = self.m_set_parameter(key, val)
-                if res.m_is_err():
-                    return res
-            return ServiceResult.s_Ok(True, AudioNodeConstants.MSG_BATCH_APPLIED)
+            return Params_Apply_Each(self, params, enabled, mode)
         except Exception as exc:
             message = AudioNodeConstants.MSG_BATCH_FAILED.format(error=exc)
             return ServiceResult.s_Err(message, StatusCode.ERROR, False)
         finally:
-            if entered_batch:
-                self.__m_batch_depth = max(0, self.__m_batch_depth - 1)
-                if self.__m_batch_depth == 0:
-                    self.m_bump_param_version()
+            if entered_batch and self.__m_store.m_end_batch():
+                self.m_bump_param_version()
 
     def m_apply_saved_batch(
         self, params: dict[str, object], enabled: bool, mode: NodeConfigMode
@@ -215,7 +206,7 @@ class AudioNode(ABC):
     ) -> ServiceResult[bool]:
         """Restore parameter values from snapshot without clearing DSP state."""
         try:
-            return Params_Restore_Snapshot(self, params, enabled, mode)
+            return Params_Restore_Snapshot(self, self.__m_store, params, enabled, mode)
         except Exception as exc:
             return ServiceResult.s_Err(str(exc), StatusCode.ERROR, False)
         finally:
@@ -354,7 +345,7 @@ class AudioNode(ABC):
     def m_get_all_parameters(self) -> dict[str, object]:
         """Return a shallow copy of all stored parameters."""
         try:
-            return dict(self.m_parameters)
+            return self.__m_store.m_copy_values()
         except Exception:
             return {}
         finally:
@@ -399,7 +390,10 @@ class AudioNode(ABC):
     def m_sync_from(self, source: "AudioNode") -> bool:
         """Copy configuration, enabled state, and parameters without wiping DSP memory."""
         try:
-            return source is not None and Params_Copy_From(self, source)
+            if source is None or not Params_Copy_From(self, self.__m_store, source):
+                return False
+            self.m_implementation_status = source.m_get_implementation_status()
+            return True
         except Exception:
             return False
         finally:
@@ -439,7 +433,7 @@ class AudioNode(ABC):
                 self.m_telemetry.m_set_bypassed(True)
                 self.m_telemetry.m_update_timing(0)
                 return audio_buffer
-            self.__m_fault.m_rearm_if_changed(self.m_param_version)
+            self.__m_fault.m_rearm_if_changed(self.__m_store.m_get_version())
             if self.__m_fault.m_is_tripped():
                 return self.m_contain_fault(audio_buffer)
             t_start: int = time.perf_counter_ns()
@@ -453,7 +447,8 @@ class AudioNode(ABC):
             self.m_telemetry.m_update_timing(t_elapsed)
             return processed
         except Exception as exc:
-            tripped = self.__m_fault.m_record_failure(exc, self.m_param_version)
+            version = self.__m_store.m_get_version()
+            tripped = self.__m_fault.m_record_failure(exc, version)
             failures = float(self.__m_fault.m_get_total_failures())
             DspLog.s_RtException(self.m_log_slot, exc, failures)
             if tripped:

@@ -63,7 +63,7 @@ class EqNode(AudioNode, IAsyncWorkerNode, IResponseCurveNode, ILinkedParameterNo
                 implementation_status=implementation_status,
             )
             self.m_install_bypass_transition(BypassCrossfader(sample_rate))
-            self.m_parameters = self.__m_config.m_snapshot_params()
+            self.m_parameters.update(self.__m_config.m_snapshot_params())
             self.__m_request_design()
         except Exception as exc:
             raise RuntimeError(f"Failed initializing EqNode: {exc}") from exc
@@ -190,7 +190,7 @@ class EqNode(AudioNode, IAsyncWorkerNode, IResponseCurveNode, ILinkedParameterNo
         try:
             reset = self.__m_config.m_reset_defaults()
             cleared = super().m_clear_parameters()  # asks for the design of the defaults
-            self.m_parameters = self.__m_config.m_snapshot_params()
+            self.m_parameters.update(self.__m_config.m_snapshot_params())
             return cleared and reset
         except Exception:
             return False

@@ -85,15 +85,17 @@ class PeakLimiterNode(AudioNode, ILatencyReportingNode):
             ]
             if any(result.m_is_err() for result in results):
                 return False
-            self.m_parameters = {
-                LimiterParamKeys.CEILING: LimiterConstants.DEFAULT_CEILING_DB,
-                LimiterParamKeys.RELEASE: LimiterConstants.DEFAULT_RELEASE_MS,
-                LimiterParamKeys.LOOKAHEAD: LimiterConstants.DEFAULT_LOOKAHEAD_MS,
-                LimiterParamKeys.HOLD_MS: LimiterConstants.DEFAULT_HOLD_MS,
-                LimiterParamKeys.REACTION_MODE: self.__m_reaction_mode.value,
-                LimiterParamKeys.TRUE_PEAK: LimiterConstants.DEFAULT_TRUE_PEAK,
-                LimiterParamKeys.AUTO_RELEASE: LimiterConstants.DEFAULT_AUTO_RELEASE,
-            }
+            self.m_parameters.update(
+                {
+                    LimiterParamKeys.CEILING: LimiterConstants.DEFAULT_CEILING_DB,
+                    LimiterParamKeys.RELEASE: LimiterConstants.DEFAULT_RELEASE_MS,
+                    LimiterParamKeys.LOOKAHEAD: LimiterConstants.DEFAULT_LOOKAHEAD_MS,
+                    LimiterParamKeys.HOLD_MS: LimiterConstants.DEFAULT_HOLD_MS,
+                    LimiterParamKeys.REACTION_MODE: self.__m_reaction_mode.value,
+                    LimiterParamKeys.TRUE_PEAK: LimiterConstants.DEFAULT_TRUE_PEAK,
+                    LimiterParamKeys.AUTO_RELEASE: LimiterConstants.DEFAULT_AUTO_RELEASE,
+                }
+            )
             return True
         except Exception:
             return False

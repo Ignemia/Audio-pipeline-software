@@ -66,7 +66,7 @@ class HighPassFilterNode(AudioNode):
             )
             if not self.m_install_bypass_transition(BypassCrossfader(sample_rate)):
                 raise RuntimeError(HpfConstants.MSG_DSP_REJECTED)
-            self.m_parameters = self.__m_config.m_snapshot_params()
+            self.m_parameters.update(self.__m_config.m_snapshot_params())
             if not self.__m_apply_targets():
                 raise RuntimeError(HpfConstants.MSG_DSP_REJECTED)
         except Exception as exc:
@@ -227,7 +227,7 @@ class HighPassFilterNode(AudioNode):
         try:
             res = super().m_clear_parameters()
             self.__m_config.m_reset_defaults()
-            self.m_parameters = self.__m_config.m_snapshot_params()
+            self.m_parameters.update(self.__m_config.m_snapshot_params())
             self.__m_primed = False
             order = self.__m_config.m_get_slope().m_get_order_int()
             ok = self.__m_fader.m_set_order_now(order)
