@@ -107,7 +107,7 @@ class GraphController(BaseApiController):
                 )
 
             # Before saving: a change that is not saved stays live.
-            self.__m_speaker_capture.m_sync()
+            captured = self.__m_speaker_capture.m_sync()
             if self.__m_state_store is not None:
                 raw_active = payload.get(SettingsJsonKeys.ACTIVE_NODES)
                 active_list: list[str] | None = (
@@ -118,10 +118,13 @@ class GraphController(BaseApiController):
                 )
                 if store_res.m_is_err():
                     return ServiceResult.s_Err(
-                        store_res.m_get_message(), code=store_res.m_get_code()
+                        self.m_add_warnings(store_res.m_get_message(), captured),
+                        code=store_res.m_get_code(),
                     )
 
-            return ServiceResult.s_Ok(plan.m_to_dict(), replace_res.m_get_message())
+            return ServiceResult.s_Ok(
+                plan.m_to_dict(), self.m_add_warnings(replace_res.m_get_message(), captured)
+            )
         except Exception as exc:
             return ServiceResult.s_Err(f"Edge update failed: {exc}")
         finally:

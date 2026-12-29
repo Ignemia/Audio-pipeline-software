@@ -123,6 +123,38 @@ class HttpControlServerService:
         finally:
             pass
 
+    def __m_start_streams(self) -> tuple[str, ...]:
+        """Start every stream; return a text for each that did not start (the page works on)."""
+        try:
+            missing = tuple(
+                HttpServerConstants.MSG_STREAM_NOT_STARTED.format(route=stream.m_get_route())
+                for stream in self.__m_streams
+                if not stream.m_start()
+            )
+            for text in missing:
+                RuntimeLog.s_Error(text, RuntimeEventCategory.API)
+            return missing
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def __m_stop_streams(self) -> bool:
+        """Stop every stream; one that hangs is logged and does not keep the others alive."""
+        try:
+            hanging = [s.m_get_route() for s in self.__m_streams if not s.m_stop()]
+            if hanging:
+                RuntimeLog.s_Warning(
+                    HttpServerConstants.MSG_STREAM_NOT_STOPPED,
+                    RuntimeEventCategory.API,
+                    routes=", ".join(hanging),
+                )
+            return not hanging
+        except Exception:
+            raise
+        finally:
+            pass
+
     def m_start(self) -> ServiceResult[bool]:
         """Bind port, configure handler, and launch server on a background daemon thread."""
         try:
@@ -140,8 +172,7 @@ class HttpControlServerService:
             self.__m_port = self.__m_server.server_address[1]
             self.__m_server.daemon_threads = True
             # Before serving, so no early viewer is refused.
-            for stream in self.__m_streams:
-                stream.m_start()
+            missing = self.__m_start_streams()
 
             self.__m_thread = WorkerThread(
                 HttpServerConstants.SERVER_THREAD_NAME, self.__m_server.serve_forever
@@ -151,15 +182,12 @@ class HttpControlServerService:
                 raise RuntimeError(started.m_get_message())
 
             self.__m_status = HttpServerStatus.RUNNING
-            return ServiceResult.s_Ok(
-                True,
-                HttpServerConstants.MSG_STARTED.format(
-                    url=self.m_get_server_url(), directory=self.__m_webapp_dir
-                ),
+            started_text = HttpServerConstants.MSG_STARTED.format(
+                url=self.m_get_server_url(), directory=self.__m_webapp_dir
             )
+            return ServiceResult.s_Ok(True, ". ".join((started_text, *missing)))
         except Exception as exc:  # also OverflowError for a port outside the range
-            for stream in self.__m_streams:
-                stream.m_stop()
+            self.__m_stop_streams()
             if self.__m_server is not None:
                 if self.__m_thread is not None and self.__m_thread.m_is_running():
                     self.__m_server.shutdown()
@@ -194,15 +222,20 @@ class HttpControlServerService:
                     HttpServerConstants.MSG_REQUEST_STILL_RUNS, RuntimeEventCategory.API
                 )
             # Before the shutdown flag: the speech hook still has to send its release edge.
-            for stream in self.__m_streams:
-                stream.m_stop()
+            self.__m_stop_streams()
             self.__m_shutdown_flag.set()
 
             self.__m_server.shutdown()
             self.__m_server.server_close()
 
             if self.__m_thread is not None:
-                self.__m_thread.m_stop(HttpServerConstants.SHUTDOWN_TIMEOUT_SECONDS)
+                ended = self.__m_thread.m_stop(HttpServerConstants.SHUTDOWN_TIMEOUT_SECONDS)
+                if ended.m_is_err():
+                    RuntimeLog.s_Warning(
+                        HttpServerConstants.MSG_THREAD_NOT_STOPPED,
+                        RuntimeEventCategory.API,
+                        reason=ended.m_get_message(),
+                    )
 
             self.__m_server = None
             self.__m_thread = None

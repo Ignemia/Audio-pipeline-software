@@ -1,6 +1,8 @@
 """Starts and stops the speaker capture with the need of the echo canceller."""
 
+from src.api.controller_constants import ControllerConstants
 from src.audio import AudioEngineService, LoopbackTargetResolver
+from src.dsp_core import ServiceResult
 from src.dsp_graph import AudioPipelineService
 
 
@@ -17,15 +19,22 @@ class SpeakerCaptureSwitch:
         finally:
             pass
 
-    def m_sync(self) -> bool:
+    def m_sync(self) -> ServiceResult[bool]:
         """Run after every change of wires, solo or echo canceller values."""
         try:
             if self.__m_engine is None:
-                return False
+                return ServiceResult.s_Ok(False)
             target = LoopbackTargetResolver.s_ResolveForEcho(self.__m_pipeline)
-            self.__m_engine.m_set_loopback_target(target.m_device, target.m_should_run)
-            return True
-        except Exception:
-            return False
+            switched = self.__m_engine.m_set_loopback_target(target.m_device, target.m_should_run)
+            if switched.m_is_ok():
+                return switched
+            return ServiceResult.s_Err(
+                ControllerConstants.WARN_SPEAKER_CAPTURE.format(switched.m_get_message()),
+                data=False,
+            )
+        except Exception as exc:
+            return ServiceResult.s_Err(
+                ControllerConstants.WARN_SPEAKER_CAPTURE.format(exc), data=False
+            )
         finally:
             pass

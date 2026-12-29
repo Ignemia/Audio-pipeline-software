@@ -8,6 +8,10 @@ class ControllerConstants:
 
     HEADER_CONTENT_DISPOSITION: str = "Content-Disposition"
     CONTENT_DISPOSITION_TEMPLATE: str = 'attachment; filename="{filename}"'
+    WARNING_SEPARATOR: str = ". "
+    WARN_OUTPUTS: str = "The output devices could not be set up again"
+    WARN_SPEAKER_CAPTURE: str = "Speaker capture for echo cancelling could not be switched: {}"
+    WARN_NOT_REVERTED: str = "The former audio settings could not be restored: {}"
     MSG_HEALTHY: str = "Healthy"
     MSG_PROFILE_APPLIED: str = "Your microphone is set up"
     MSG_DENOISE_STATUS: str = "Denoise status"

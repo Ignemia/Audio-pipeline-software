@@ -131,8 +131,9 @@ class NodeController(BaseApiController):
                     apply_res.m_get_message(), code=apply_res.m_get_code()
                 )
 
+            captured: ServiceResult[bool] = ServiceResult.s_Ok(False)
             if node_id == NodeIds.AEC:  # before saving: a change that is not saved stays live
-                self.__m_speaker_capture.m_sync()
+                captured = self.__m_speaker_capture.m_sync()
 
             is_preview = payload.get(ApiResponseKeys.PREVIEW, False) is True
             if self.__m_state_store is not None and not is_preview:
@@ -146,10 +147,15 @@ class NodeController(BaseApiController):
                 )
                 if store_res.m_is_err():
                     return ServiceResult.s_Err(
-                        store_res.m_get_message(), code=store_res.m_get_code()
+                        self.m_add_warnings(store_res.m_get_message(), captured),
+                        code=store_res.m_get_code(),
                     )
 
-            return self.m_get_node(params, {})
+            answer = self.m_get_node(params, {})
+            data = answer.m_get_data()
+            if data is None or captured.m_is_ok():
+                return answer
+            return ServiceResult.s_Ok(data, self.m_add_warnings(answer.m_get_message(), captured))
         except Exception as exc:
             return ServiceResult.s_Err(f"Node update failed: {exc}")
         finally:

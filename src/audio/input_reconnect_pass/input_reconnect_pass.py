@@ -97,7 +97,7 @@ class InputReconnectPass:
             self.__m_remember_lost_mic()
             self.__m_stall_checks = 0
             self.__m_last_blocks = None
-            self.__m_engine.m_stop(AudioEngineStatus.INPUT_LOST)
+            self.__m_stop_as_lost()
             RuntimeLog.s_Warning(
                 InputReconnectConstants.MSG_LOST,
                 RuntimeEventCategory.DEVICE,
@@ -106,6 +106,22 @@ class InputReconnectPass:
             return 1
         except Exception as exc:
             raise RuntimeError(f"Microphone watch failed: {exc}") from exc
+        finally:
+            pass
+
+    def __m_stop_as_lost(self) -> bool:
+        """Close the microphone and wait for it; a stop that fails is logged."""
+        try:
+            stopped = self.__m_engine.m_stop(AudioEngineStatus.INPUT_LOST)
+            if stopped.m_is_err():
+                RuntimeLog.s_Warning(
+                    InputReconnectConstants.MSG_STOP_FAILED,
+                    RuntimeEventCategory.DEVICE,
+                    reason=stopped.m_get_message(),
+                )
+            return stopped.m_is_ok()
+        except Exception:
+            raise
         finally:
             pass
 
@@ -148,7 +164,7 @@ class InputReconnectPass:
                 status = self.__m_engine.m_get_status()
                 if status == AudioEngineStatus.RUNNING:
                     self.__m_remember_lost_mic()
-                    self.__m_engine.m_stop(AudioEngineStatus.INPUT_LOST)
+                    self.__m_stop_as_lost()
                 elif status == AudioEngineStatus.INPUT_LOST:
                     self.__m_keep_waiting_for_mic()
                 try:
@@ -177,7 +193,13 @@ class InputReconnectPass:
         try:
             if not self.__m_keep_waiting_for_mic():
                 return 1  # no name to look for; keep waiting with backoff
-            self.__m_run_refresh(lambda: self.__m_discovery.m_restart_backend_and_scan())
+            scanned = self.__m_run_refresh(self.__m_discovery.m_restart_backend_and_scan)
+            if scanned.m_is_err():
+                RuntimeLog.s_Warning(
+                    InputReconnectConstants.MSG_SCAN_FAILED,
+                    RuntimeEventCategory.DEVICE,
+                    reason=scanned.m_get_message(),
+                )
             self.__m_reopen_lost()
             return 1
         except Exception:
@@ -234,7 +256,7 @@ class InputReconnectPass:
             res = self.__m_engine.m_reconfigure(new_cfg)
             if res.m_is_ok() and self.__m_engine.m_is_running():
                 return True
-            self.__m_engine.m_stop(AudioEngineStatus.INPUT_LOST)
+            self.__m_stop_as_lost()
             RuntimeLog.s_Warning(
                 InputReconnectConstants.MSG_REOPEN_FAILED,
                 RuntimeEventCategory.DEVICE,

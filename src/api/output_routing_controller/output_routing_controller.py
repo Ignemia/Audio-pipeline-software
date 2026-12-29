@@ -9,6 +9,7 @@ from src.api.api_route import ApiRoute
 from src.api.api_route_constants import ApiRouteConstants
 from src.api.api_router import ApiRouter
 from src.api.base_api_controller import BaseApiController
+from src.api.controller_constants import ControllerConstants
 from src.api.enums import HttpMethod
 from src.api.output_routing_constants import OutputRoutingConstants
 from src.audio import (
@@ -23,7 +24,7 @@ from src.audio import (
     VirtualOutputSource,
 )
 from src.config import OutputRoutingSettings, PipelineStateStoreService, SettingsJsonKeys
-from src.diagnostics import RuntimeEventCategory
+from src.diagnostics import RuntimeEventCategory, RuntimeLog
 from src.dsp_core import ServiceResult, StatusCode
 
 
@@ -180,12 +181,22 @@ class OutputRoutingController(BaseApiController):
                 return False
             target = self.__m_routing.m_get_monitor_output_target()
             cfg = self.__m_engine.m_get_config()
+            is_moved = True
             if cfg.m_get_monitor_target() != target:
-                self.__m_engine.m_reconfigure(cfg.m_with_monitor_target(target), is_saved=True)
+                moved = self.__m_engine.m_reconfigure(
+                    cfg.m_with_monitor_target(target), is_saved=True
+                )
+                is_moved = moved.m_is_ok()
+                if not is_moved:
+                    RuntimeLog.s_Warning(
+                        OutputRoutingConstants.MSG_MONITOR_NOT_MOVED,
+                        RuntimeEventCategory.DEVICE,
+                        reason=moved.m_get_message(),
+                    )
             sink = self.__m_engine.m_output_bus.m_get_monitor()
             if target != MonitorOutputTarget.HARDWARE_DEVICE:
-                return sink.m_close()
-            return self.__m_open_sink(sink, self.__m_monitor_name, allow_default=True)
+                return sink.m_close() and is_moved
+            return self.__m_open_sink(sink, self.__m_monitor_name, allow_default=True) and is_moved
         except Exception:
             return False
         finally:
@@ -376,16 +387,20 @@ class OutputRoutingController(BaseApiController):
                         )
                 self.__m_routing = routing
                 self.__m_monitor_name = raw_mon.strip()
+                is_applied = True
                 if SettingsJsonKeys.MASTER_OUTPUT_DEVICE in patch:
-                    self.m_apply_master()
+                    is_applied = self.m_apply_master()
                 if (
                     SettingsJsonKeys.MONITOR_OUTPUT_TARGET in patch
                     or SettingsJsonKeys.MONITOR_DEVICE_NAME in patch
                 ):
-                    self.m_apply_monitor()
-                return ServiceResult.s_Ok(
-                    self.m_build_routing_dict(), OutputRoutingConstants.MSG_UPDATED
-                )
+                    is_applied = self.m_apply_monitor() and is_applied
+                message = OutputRoutingConstants.MSG_UPDATED
+                if not is_applied:
+                    message = self.m_add_warnings(
+                        message, ServiceResult.s_Err(ControllerConstants.WARN_OUTPUTS, data=False)
+                    )
+                return ServiceResult.s_Ok(self.m_build_routing_dict(), message)
         except Exception as exc:
             return ServiceResult.s_Err(f"Output routing update failed: {exc}")
         finally:

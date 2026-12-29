@@ -187,14 +187,14 @@ class EngineControlController(BaseApiController):
         finally:
             pass
 
-    def __m_notify_reconfigured(self) -> bool:
+    def __m_notify_reconfigured(self) -> ServiceResult[bool]:
         """Run the post-reconfigure hook (output sinks) when one is bound."""
         try:
-            if self.__m_on_reconfigured is None:
-                return False
-            return self.__m_on_reconfigured()
-        except Exception:
-            return False
+            if self.__m_on_reconfigured is None or self.__m_on_reconfigured():
+                return ServiceResult.s_Ok(True)
+            return ServiceResult.s_Err(ControllerConstants.WARN_OUTPUTS, data=False)
+        except Exception as exc:
+            return ServiceResult.s_Err(f"{ControllerConstants.WARN_OUTPUTS}: {exc}", data=False)
         finally:
             pass
 
@@ -207,20 +207,28 @@ class EngineControlController(BaseApiController):
         """
         try:
             result = self.__m_engine.m_reconfigure(config)
-            if result.m_is_ok():
-                self.__m_notify_reconfigured()
-            return result
+            if result.m_is_err():
+                return result
+            message = self.m_add_warnings(result.m_get_message(), self.__m_notify_reconfigured())
+            return ServiceResult.s_Ok(True, message)
         except Exception as exc:
             return ServiceResult.s_Err(f"Engine reconfigure failed: {exc}", data=False)
         finally:
             pass
 
-    def __m_revert_engine_config(self, prev_cfg: AudioEngineConfig) -> bool:
+    def __m_revert_engine_config(self, prev_cfg: AudioEngineConfig) -> ServiceResult[bool]:
         """Compensate a reconfigure whose follow-up node apply failed."""
         try:
-            return self.__m_reconfigure_engine(prev_cfg).m_is_ok()
-        except Exception:
-            return False
+            reverted = self.__m_reconfigure_engine(prev_cfg)
+            if reverted.m_is_ok():
+                return reverted
+            return ServiceResult.s_Err(
+                ControllerConstants.WARN_NOT_REVERTED.format(reverted.m_get_message()), data=False
+            )
+        except Exception as exc:
+            return ServiceResult.s_Err(
+                ControllerConstants.WARN_NOT_REVERTED.format(exc), data=False
+            )
         finally:
             pass
 
@@ -296,9 +304,10 @@ class EngineControlController(BaseApiController):
                 lambda: self.m_apply_global_node_settings(dev_name, target_mode)
             )
             if node_res.m_is_err():
+                message = node_res.m_get_message()
                 if reconfigured:
-                    self.__m_revert_engine_config(cur)
-                return ServiceResult.s_Err(node_res.m_get_message(), code=node_res.m_get_code())
+                    message = self.m_add_warnings(message, self.__m_revert_engine_config(cur))
+                return ServiceResult.s_Err(message, code=node_res.m_get_code())
             return ServiceResult.s_Ok(message)
         except Exception:
             raise
@@ -421,14 +430,17 @@ class EngineControlController(BaseApiController):
                     code=StatusCode.INVALID_PARAMETER,
                 )
             enabled = bool(payload[SettingsJsonKeys.ENABLED])
-            self.__m_engine.m_set_monitoring_enabled(enabled)
+            switched = self.__m_engine.m_set_monitoring_enabled(enabled)
+            if switched.m_is_err():
+                return ServiceResult.s_Err(switched.m_get_message(), code=switched.m_get_code())
 
             if enabled and not self.__m_engine.m_is_running():
                 start_res = self.__m_engine.m_start()
                 if start_res.m_is_err():
-                    self.__m_engine.m_set_monitoring_enabled(False)
+                    undone = self.__m_engine.m_set_monitoring_enabled(False)
                     return ServiceResult.s_Err(
-                        start_res.m_get_message(), code=start_res.m_get_code()
+                        self.m_add_warnings(start_res.m_get_message(), undone),
+                        code=start_res.m_get_code(),
                     )
 
             return ServiceResult.s_Ok(

@@ -75,77 +75,67 @@ class SettingsController(BaseApiController):
         finally:
             pass
 
-    def __m_notify_hydrated(self) -> bool:
+    def __m_notify_hydrated(self) -> ServiceResult[bool]:
         """Run the post-hydration hook (output routing re-sync) when one is bound."""
         try:
-            if self.__m_on_hydrated is None:
-                return False
-            return self.__m_on_hydrated()
-        except Exception:
-            return False
+            if self.__m_on_hydrated is None or self.__m_on_hydrated():
+                return ServiceResult.s_Ok(True)
+            return ServiceResult.s_Err(ControllerConstants.WARN_OUTPUTS, data=False)
+        except Exception as exc:
+            return ServiceResult.s_Err(f"{ControllerConstants.WARN_OUTPUTS}: {exc}", data=False)
         finally:
             pass
 
     def m_register_routes(self, router: ApiRouter) -> bool:
         """Register settings and layout endpoints onto ApiRouter."""
         try:
-            router.m_register_route(
-                ApiRoute(
-                    HttpMethod.GET,
-                    ApiRouteConstants.ROUTE_SETTINGS,
-                    self.m_get_settings,
-                    RuntimeEventCategory.SETTINGS,
-                )
+            return self.m_register_all(
+                router,
+                (
+                    ApiRoute(
+                        HttpMethod.GET,
+                        ApiRouteConstants.ROUTE_SETTINGS,
+                        self.m_get_settings,
+                        RuntimeEventCategory.SETTINGS,
+                    ),
+                    ApiRoute(
+                        HttpMethod.PUT,
+                        ApiRouteConstants.ROUTE_SETTINGS,
+                        self.m_replace_settings,
+                        RuntimeEventCategory.SETTINGS,
+                    ),
+                    ApiRoute(
+                        HttpMethod.POST,
+                        ApiRouteConstants.ROUTE_SETTINGS_SAVE,
+                        self.m_save_settings,
+                        RuntimeEventCategory.SETTINGS,
+                    ),
+                    ApiRoute(
+                        HttpMethod.POST,
+                        ApiRouteConstants.ROUTE_SETTINGS_RESET,
+                        self.m_reset_settings,
+                        RuntimeEventCategory.SETTINGS,
+                    ),
+                    ApiRoute(
+                        HttpMethod.GET,
+                        ApiRouteConstants.ROUTE_SETTINGS_EXPORT,
+                        self.m_export_settings,
+                        RuntimeEventCategory.SETTINGS,
+                    ),
+                    ApiRoute(
+                        HttpMethod.POST,
+                        ApiRouteConstants.ROUTE_SETTINGS_IMPORT,
+                        self.m_import_settings,
+                        RuntimeEventCategory.SETTINGS,
+                    ),
+                    ApiRoute(
+                        HttpMethod.PUT,
+                        ApiRouteConstants.ROUTE_LAYOUT,
+                        self.__m_layout.m_update_layout,
+                        RuntimeEventCategory.SETTINGS,
+                    ),
+                ),
             )
-            router.m_register_route(
-                ApiRoute(
-                    HttpMethod.PUT,
-                    ApiRouteConstants.ROUTE_SETTINGS,
-                    self.m_replace_settings,
-                    RuntimeEventCategory.SETTINGS,
-                )
-            )
-            router.m_register_route(
-                ApiRoute(
-                    HttpMethod.POST,
-                    ApiRouteConstants.ROUTE_SETTINGS_SAVE,
-                    self.m_save_settings,
-                    RuntimeEventCategory.SETTINGS,
-                )
-            )
-            router.m_register_route(
-                ApiRoute(
-                    HttpMethod.POST,
-                    ApiRouteConstants.ROUTE_SETTINGS_RESET,
-                    self.m_reset_settings,
-                    RuntimeEventCategory.SETTINGS,
-                )
-            )
-            router.m_register_route(
-                ApiRoute(
-                    HttpMethod.GET,
-                    ApiRouteConstants.ROUTE_SETTINGS_EXPORT,
-                    self.m_export_settings,
-                    RuntimeEventCategory.SETTINGS,
-                )
-            )
-            router.m_register_route(
-                ApiRoute(
-                    HttpMethod.POST,
-                    ApiRouteConstants.ROUTE_SETTINGS_IMPORT,
-                    self.m_import_settings,
-                    RuntimeEventCategory.SETTINGS,
-                )
-            )
-            router.m_register_route(
-                ApiRoute(
-                    HttpMethod.PUT,
-                    ApiRouteConstants.ROUTE_LAYOUT,
-                    self.__m_layout.m_update_layout,
-                    RuntimeEventCategory.SETTINGS,
-                )
-            )
-            return True
         except Exception:
             return False
         finally:
@@ -203,9 +193,11 @@ class SettingsController(BaseApiController):
                     )
 
                 hydration = self.__m_hydrator.m_hydrate_runtime(doc, preserve_monitor=True)
-                self.__m_notify_hydrated()
+                message = self.m_add_warnings(
+                    replacement.m_get_message(), self.__m_notify_hydrated()
+                )
                 return SettingsAnswerBuilder.s_AfterHydration(
-                    self.__m_state_store, doc, hydration, replacement.m_get_message()
+                    self.__m_state_store, doc, hydration, message
                 )
         except Exception as exc:
             return ServiceResult.s_Err(f"Settings replace failed: {exc}")
@@ -249,9 +241,11 @@ class SettingsController(BaseApiController):
                     )
 
                 hydration = self.__m_hydrator.m_hydrate_runtime(fresh_doc, preserve_monitor=False)
-                self.__m_notify_hydrated()
+                message = self.m_add_warnings(
+                    reset_res.m_get_message(), self.__m_notify_hydrated()
+                )
                 return SettingsAnswerBuilder.s_AfterHydration(
-                    self.__m_state_store, fresh_doc, hydration, reset_res.m_get_message()
+                    self.__m_state_store, fresh_doc, hydration, message
                 )
         except Exception as exc:
             return ServiceResult.s_Err(f"Settings reset failed: {exc}")
@@ -361,7 +355,9 @@ class SettingsController(BaseApiController):
                         ApiResponseKeys.PERSISTED: False,
                     },
                 )
-            self.__m_notify_hydrated()
+            message = self.m_add_warnings(
+                replace_res.m_get_message(), self.__m_notify_hydrated()
+            )
             applied: dict[str, object] = {
                 ApiResponseKeys.SETTINGS: stored.m_to_dict(),
                 ApiResponseKeys.HYDRATION: hydration,
@@ -370,7 +366,7 @@ class SettingsController(BaseApiController):
             }
             return ServiceResult.s_Ok(
                 SettingsAnswerBuilder.s_WithStatus(self.__m_state_store, applied),
-                replace_res.m_get_message(),
+                message,
             )
         except Exception as exc:
             return ServiceResult.s_Err(f"Apply imported settings failed: {exc}")
