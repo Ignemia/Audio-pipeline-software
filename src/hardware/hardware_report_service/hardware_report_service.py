@@ -157,14 +157,11 @@ class HardwareReportService:
             )
             graphics_rating = PcTierJudge.s_RateGraphics(facts.m_graphics)
             memory_rating = PcTierJudge.s_RateMemory(facts.m_memory_mb)
-            basis = FigureBasis.MEASURED if measured else FigureBasis.GUESSED
             return {
                 "state": state.value,
                 "tier": PcTierJudge.s_Judge(
                     processor_rating, graphics_rating, memory_rating
                 ).value,
-                "basis": (basis if state == ReportState.READY else FigureBasis.NONE).value,
-                "simulated": False,
                 "processor": {
                     "name": processor.m_name,
                     "cores": processor.m_cores,

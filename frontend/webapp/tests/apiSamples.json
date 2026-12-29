@@ -330,7 +330,6 @@
     "data": {
       "state": "ready",
       "tier": "high",
-      "basis": "measured",
       "processor": {"name": "AMD Ryzen 9 9900X 12-Core Processor", "cores": 12},
       "graphics": [{"key": "gpu-1", "name": "NVIDIA GeForce RTX 4070 Ti", "memory_mb": 11994}],
       "memory_mb": 95924,

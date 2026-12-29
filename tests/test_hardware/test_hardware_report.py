@@ -51,7 +51,7 @@ class TestHardwareReport:
             assert service.m_check()
             report: dict[str, Any] = service.m_get_report()
             assert report["state"] == "ready" and report["tier"] == "mid"
-            assert report["basis"] == "guessed" and report["simulated"] is False
+            assert "basis" not in report and "simulated" not in report
             processor = report["processor"]
             assert (processor["name"], processor["cores"]) == ("Ryzen 5 3600", 6)
             assert (processor["fast_cores"], processor["rating"]) == (4, "middle")
@@ -129,7 +129,6 @@ class TestHardwareReport:
             found = report["fits"][0]
             assert (found["model"], found["fit"], found["basis"]) == ("dpdfnet8", fit, "measured")
             assert found["p95_ms"] == p95_ms
-            assert report["basis"] == "measured"
         except Exception:
             raise
         finally:
