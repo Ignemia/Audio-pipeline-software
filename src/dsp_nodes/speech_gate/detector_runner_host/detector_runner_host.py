@@ -137,7 +137,8 @@ class DetectorRunnerHost:
         """Build the detector for a new backend; errors keep the old runner.
 
         A backend that was configured since the settings were loaded stays selectable without
-        its model, so Cancel and rollback can always return to it (KD-046, KD-050).
+        its model, so Cancel and rollback can always return to it (KD-046, KD-050). A refused
+        choice is INVALID_PARAMETER, whatever the loader says: the page then shows the reason.
         """
         try:
             if backend == config.m_backend:
@@ -147,12 +148,13 @@ class DetectorRunnerHost:
             if runner_result.m_is_err() or runner is None:
                 kept = f"{SpeechGateConstants.MSG_DETECTOR_KEPT}: {runner_result.m_get_message()}"
                 if backend not in self.__m_used_backends:
-                    return ServiceResult.s_Err(kept, runner_result.m_get_code(), False)
+                    return ServiceResult.s_Err(kept, StatusCode.INVALID_PARAMETER, False)
                 if self.__m_is_running(backend):
                     return ServiceResult.s_Ok(True, kept)
                 runner = self.__m_supply.m_create_with_fallback(backend)
             if runner is None:
-                return runner_result.m_as_error(False)
+                reason = runner_result.m_get_message()
+                return ServiceResult.s_Err(reason, StatusCode.INVALID_PARAMETER, False)
             if not self.__m_pinned and not self.m_install_runner(runner, config):
                 return ServiceResult.s_Err(
                     SpeechGateConstants.MSG_BACKEND_SWITCH_FAILED, StatusCode.ERROR, False

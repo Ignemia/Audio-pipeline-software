@@ -10,7 +10,13 @@ import pytest
 from src.api import ApiResponseKeys
 from src.audio import AudioEngineConstants
 from src.dsp_core import NodeIds, ServiceResult
-from src.dsp_nodes.speech_gate import VadInferenceWorker, VadRunnerFactory
+from src.dsp_nodes.speech_gate import (
+    HeuristicVadRunner,
+    SpeechGateConstants,
+    SpeechGateNode,
+    VadInferenceWorker,
+    VadRunnerFactory,
+)
 from tests.support.api_harness import ApiHarness
 from tests.support.scripted_vad_runner import ScriptedVadRunner
 from tests.support.speech_gate_test_constants import SpeechGateTestConstants as Keys
@@ -63,6 +69,48 @@ class TestLiveDetectorChangeApi:
             assert len(loads) > edited > 0
             audio_thread = AudioEngineConstants.WORKER_THREAD_NAME
             assert audio_thread not in loads and audio_thread not in waits.m_thread_names
+        except Exception:
+            raise
+        finally:
+            h.m_shutdown()
+
+    def test_the_page_says_why_the_chosen_detector_did_not_load(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """FUNC-R5-01: a detector that refuses to load, with the reason of its loader."""
+        refusal = ServiceResult.s_Err("scripted reason", data=False)
+        h = ApiHarness(tmp_path / "cfg", tmp_path / "rec")
+        try:
+            monkeypatch.setattr(HeuristicVadRunner, "m_load", lambda _runner: refusal)
+            code, answer = h.m_request_json(
+                "PUT", NODE_PATH, {"params": {Keys.KEY_BACKEND: Keys.BACKEND_HEURISTIC}}
+            )
+            assert code == HTTPStatus.BAD_REQUEST
+            assert answer["message"] == f"{SpeechGateConstants.MSG_DETECTOR_KEPT}: scripted reason"
+            _, answer = h.m_request_json("GET", NODE_PATH)
+            assert answer["data"]["params"][Keys.KEY_BACKEND] == Keys.BACKEND_SILERO
+        except Exception:
+            raise
+        finally:
+            h.m_shutdown()
+
+    def test_the_page_says_that_a_detector_was_not_loaded_ahead(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """FUNC-R5-01: back to a detector used before, while sound runs and none is in stock."""
+        h = ApiHarness(tmp_path / "cfg", tmp_path / "rec")
+        try:
+            assert h.m_engine.m_start().m_is_ok()
+            code, _ = h.m_request_json(
+                "PUT", NODE_PATH, {"params": {Keys.KEY_BACKEND: Keys.BACKEND_HEURISTIC}}
+            )
+            assert code == HTTPStatus.OK
+            monkeypatch.setattr(SpeechGateNode, "m_prepare_vad_change", lambda *_args: True)
+            code, answer = h.m_request_json(
+                "PUT", NODE_PATH, {"params": {Keys.KEY_BACKEND: Keys.BACKEND_SILERO}}
+            )
+            assert code == HTTPStatus.BAD_REQUEST
+            assert answer["message"] == SpeechGateConstants.MSG_NOT_LOADED_AHEAD
         except Exception:
             raise
         finally:
