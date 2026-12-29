@@ -490,7 +490,6 @@ simply-voice/
 ├── docker-compose.yml          # app, app-test-env, tests, sca services
 ├── docker-compose.wslg.yml     # opt-in WSLg PulseAudio bridge (PULSE_SERVER + /mnt/wslg)
 ├── .github/workflows/tests.yml # CI: lint, Windows py3.12–3.14 required (3.15 + Ubuntu informational), docs drift, frontend
-├── .gitlab-ci.yml              # SCA, frontend and test jobs
 ├── .githooks/                  # pre-commit gate, switched on by setup --dev
 ├── docker/                     # entrypoint, health check, PulseAudio settings, saving the chosen devices
 ├── main.py                     # Entry point (starts the audio engine and the HTTP server)

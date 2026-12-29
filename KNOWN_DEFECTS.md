@@ -823,7 +823,7 @@ Rejected: opening at once on any sound and closing when Silero disagrees. It nee
 
 - **Status**: `Resolved` (2026-12-20). `deepfilternet` and the Docker Rust stage are gone, the Python limits are set, and Python 3.15 runs on the heuristic detector with a visible note until ONNX Runtime ships `cp315` wheels
 - **Severity**: `Medium`
-- **Component**: `requirements.txt`, `pyproject.toml` (`requires-python`, dependencies, ruff/mypy/black targets), `Dockerfile` (`rust-wheels` stage), CI matrices (`.github/workflows/tests.yml`, `.gitlab-ci.yml`), `src/dsp_nodes/speech_gate/vad_runner_factory/`
+- **Component**: `requirements.txt`, `pyproject.toml` (`requires-python`, dependencies, ruff/mypy/black targets), `Dockerfile` (`rust-wheels` stage), CI matrices (`.github/workflows/tests.yml`), `src/dsp_nodes/speech_gate/vad_runner_factory/`
 - **Reported During**: Python version support research, scratch venvs 3.12.16 / 3.13.18 / 3.14.10 / 3.15.2, wheel-only installs (2026-12-10)
 - **Target support range**: Python 3.12.0 to 3.14.x required; 3.15.x preferred.
 

@@ -318,8 +318,7 @@
       "layer": "tools",
       "files": [
         ".gitignore",
-        ".github/workflows/tests.yml",
-        ".gitlab-ci.yml"
+        ".github/workflows/tests.yml"
       ],
       "tests": [
         "T-21006-09"

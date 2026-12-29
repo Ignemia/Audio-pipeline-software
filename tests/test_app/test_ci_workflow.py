@@ -38,12 +38,10 @@ class TestCiWorkflow:
         """Nobody commits a build, so CI makes one as setup does, then looks for changed files."""
         try:
             github = (ROOT / ".github/workflows/tests.yml").read_text(encoding="utf-8")
-            gitlab = (ROOT / ".gitlab-ci.yml").read_text(encoding="utf-8")
-            for text in (github, gitlab):
-                build = text.index("python tools/frontend_builder/__init__.py\n")
-                assert text.index('test -z "$(git status --porcelain)"') > build
-                for command in ("run check:standards", "run typecheck", "test"):
-                    assert f"npm --prefix frontend {command}\n" in text[build:], command
+            build = github.index("python tools/frontend_builder/__init__.py\n")
+            assert github.index('test -z "$(git status --porcelain)"') > build
+            for command in ("run check:standards", "run typecheck", "test"):
+                assert f"npm --prefix frontend {command}\n" in github[build:], command
             assert "git diff --cached" not in github, "there is no committed build to compare"
         except Exception:
             raise
