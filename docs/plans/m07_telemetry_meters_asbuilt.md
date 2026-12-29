@@ -3,7 +3,7 @@
 > **Status**: As-built (documentation of existing code; no approval gate). Generated from the code at commit 6f78316 (branch docs/phase1-3-gap-closure) on 2026-12-09 and cross-checked with the legacy deck [`docs/plans/_legacy/phase2_plan.html`](./_legacy/phase2_plan.html) (left unedited) and git history (5d2df7b). Deck data: `docs/deck_data/plans/m07.json` (Plan tab `#/milestone?m=m07&tab=plan`).
 
 ## 0. Recap
-Per-node nanosecond timing and Peak/RMS dBFS metering collected off the audio thread into a lock-free telemetry queue, served as snapshots via GET /api/telemetry/snapshot (SSE streaming is planned in M04) and rendered by the webapp meters.
+Per-node nanosecond timing and Peak/RMS dBFS metering collected off the audio thread into a lock-free telemetry queue, served as snapshots via GET /api/telemetry/snapshot (the SSE stream of M04 shipped on 2026-12-10) and rendered by the webapp meters.
 
 Tasks covered: `7-001`.
 
@@ -126,7 +126,7 @@ sequenceDiagram
 | T-M07-03 | `tests/test_visualizer/test_telemetry.py` | Telemetry collector |
 
 ## 7. Decisions & Deviations from the Legacy Deck
-- **D1**: Telemetry is snapshot-polled (160 ms) until M04 delivers the SSE stream.
+- **D1**: Telemetry was snapshot-polled (160 ms) until M04. Its SSE stream shipped on 2026-12-10 (`GET /api/telemetry/stream`); the 160 ms poll is only the fallback.
 - **D2**: Level definitions (sample-peak, RMS) are project definitions; standards (AES17/IEC) are paywalled.
 - **D3**: Open: manual live-meter check ticked per MTP TC3/TC12 verified notes.
 
