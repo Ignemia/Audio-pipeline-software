@@ -7,6 +7,7 @@ from pathlib import Path
 from src.common import VerifiedFileFetcher
 from src.dsp_core import ServiceResult, StatusCode
 from src.dsp_inference import (
+    InferenceConstants,
     ModelAssetCatalog,
     ModelAssetId,
     ModelAssetLocator,
@@ -51,7 +52,9 @@ class SileroModelFetcher:
                 return fetched
             return ServiceResult.s_Ok(str(target), self.MSG_OK)
         except Exception as exc:
-            return ServiceResult.s_Err(f"Model fetch failed: {exc}", StatusCode.ERROR, "")
+            return ServiceResult.s_Err(
+                f"{InferenceConstants.MSG_MODEL_FETCH_FAILED}: {exc}", StatusCode.ERROR, ""
+            )
         finally:
             pass
 
@@ -70,7 +73,9 @@ class SileroModelFetcher:
                 return fetched
             return ServiceResult.s_Ok(str(fetched.m_get_data()), SileroModelFetcher.MSG_OK)
         except Exception as exc:
-            return ServiceResult.s_Err(f"Model fetch failed: {exc}", StatusCode.ERROR, "")
+            return ServiceResult.s_Err(
+                f"{InferenceConstants.MSG_MODEL_FETCH_FAILED}: {exc}", StatusCode.ERROR, ""
+            )
         finally:
             pass
 
@@ -83,7 +88,7 @@ class SileroModelFetcher:
             print(result.m_get_message(), result.m_get_data())
             return 0 if result.m_is_ok() else 1
         except Exception as exc:
-            print(f"Model fetch failed: {exc}", file=sys.stderr)
+            print(f"{InferenceConstants.MSG_MODEL_FETCH_FAILED}: {exc}", file=sys.stderr)
             return 1
         finally:
             pass

@@ -187,7 +187,9 @@ class InworldRuntimeInstaller(IRuntimeInstaller):
                 runtime.name != InferenceConstants.INWORLD_RUNTIME_DIR
                 or not (runtime / InferenceConstants.VENV_CONFIG_FILE).is_file()
             ):
-                return ServiceResult.s_Err(f"Not removing {runtime}", StatusCode.ERROR, False)
+                return ServiceResult.s_Err(
+                    f"{InferenceConstants.MSG_NOT_REMOVING} {runtime}", StatusCode.ERROR, False
+                )
             shutil.rmtree(runtime)
             return ServiceResult.s_Ok(True, self.MSG_REMOVED)
         except Exception as exc:

@@ -20,6 +20,13 @@ class InferenceConstants:
     MSG_DML_MISSING: str = "This onnxruntime build has no DirectML provider"
     MSG_DML_INACTIVE: str = "DirectML did not take the session (it would run on the CPU)"
     MSG_UNKNOWN_MODEL: str = "Model id not found"
+    MSG_MODEL_FETCH_FAILED: str = "Model fetch failed"
+    MSG_MODEL_RESOLVE_FAILED: str = "Model resolve failed"
+    MSG_ONNX_LOAD_FAILED: str = "ONNX load failed"
+    MSG_ONNX_NOT_LOADED: str = "ONNX session not loaded"
+    MSG_ONNX_INFERENCE_FAILED: str = "ONNX inference failed"
+    MSG_NPU_LOAD_FAILED: str = "NPU load failed"
+    MSG_NOT_REMOVING: str = "Not removing"  # followed by the folder that is not ours
 
     MSG_ADAPTERS_FAILED: str = "The graphics cards could not be read"
     MSG_NPU_LOOKUP_FAILED: str = "The list of NPUs could not be read"
@@ -217,6 +224,8 @@ class InferenceConstants:
     LOG_COMPONENT: str = "inference"
     MSG_INWORLD_HUNG: str = "The Inworld process did not stop and is ended by force"
     MSG_INWORLD_START_FAILED: str = "Inworld did not start"
+    MSG_INWORLD_STREAM_FAILED: str = "Inworld stream failed"
+    MSG_INWORLD_INFERENCE_FAILED: str = "Inworld inference failed"
     MSG_INWORLD_READY: str = "Inworld is ready"
 
     MSG_PRIORITY_REFUSED: str = "Windows did not allow this, so your game goes first."

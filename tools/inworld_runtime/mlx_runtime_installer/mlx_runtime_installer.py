@@ -79,7 +79,9 @@ class MlxRuntimeInstaller(IRuntimeInstaller):
             folder = self.__m_locator.m_get_dir()
             if folder.is_dir():
                 if folder.name != InferenceConstants.MLX_DIR:
-                    return ServiceResult.s_Err(f"Not removing {folder}", StatusCode.ERROR, False)
+                    return ServiceResult.s_Err(
+                        f"{InferenceConstants.MSG_NOT_REMOVING} {folder}", StatusCode.ERROR, False
+                    )
                 shutil.rmtree(folder)
             return ServiceResult.s_Ok(True, self.MSG_REMOVED)
         except Exception as exc:

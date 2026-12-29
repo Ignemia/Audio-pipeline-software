@@ -7,6 +7,7 @@ from pathlib import Path
 from src.common import VerifiedFileFetcher
 from src.dsp_core import ServiceResult, StatusCode
 from src.dsp_inference import (
+    InferenceConstants,
     ModelAssetCatalog,
     ModelAssetId,
     ModelAssetLocator,
@@ -66,7 +67,9 @@ class PinnedModelFetcher:
                 return fetched
             return ServiceResult.s_Ok(str(model), self.MSG_OK)
         except Exception as exc:
-            return ServiceResult.s_Err(f"Model fetch failed: {exc}", StatusCode.ERROR, "")
+            return ServiceResult.s_Err(
+                f"{InferenceConstants.MSG_MODEL_FETCH_FAILED}: {exc}", StatusCode.ERROR, ""
+            )
         finally:
             pass
 
@@ -84,7 +87,9 @@ class PinnedModelFetcher:
                 return ServiceResult.s_Ok(str(model), note)
             return ServiceResult.s_Ok(str(model), self.MSG_OK)
         except Exception as exc:
-            return ServiceResult.s_Err(f"Model fetch failed: {exc}", StatusCode.ERROR, "")
+            return ServiceResult.s_Err(
+                f"{InferenceConstants.MSG_MODEL_FETCH_FAILED}: {exc}", StatusCode.ERROR, ""
+            )
         finally:
             pass
 
@@ -140,7 +145,7 @@ class PinnedModelFetcher:
                     status = PinnedModelFetcher.EXIT_OPTIONAL_MISSING
             return status
         except Exception as exc:
-            print(f"Model fetch failed: {exc}", file=sys.stderr)
+            print(f"{InferenceConstants.MSG_MODEL_FETCH_FAILED}: {exc}", file=sys.stderr)
             return PinnedModelFetcher.EXIT_REQUIRED_MISSING
         finally:
             pass
@@ -161,7 +166,7 @@ class PinnedModelFetcher:
                     return 1
             return 0
         except Exception as exc:
-            print(f"Model fetch failed: {exc}", file=sys.stderr)
+            print(f"{InferenceConstants.MSG_MODEL_FETCH_FAILED}: {exc}", file=sys.stderr)
             return 1
         finally:
             pass

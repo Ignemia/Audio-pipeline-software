@@ -61,7 +61,7 @@ class MlxHopHandler(DelayedHopHandler):
             )
             return True
         except Exception as exc:
-            raise RuntimeError(f"Inworld stream failed: {exc}") from exc
+            raise RuntimeError(f"{InferenceConstants.MSG_INWORLD_STREAM_FAILED}: {exc}") from exc
         finally:
             pass
 
@@ -70,7 +70,7 @@ class MlxHopHandler(DelayedHopHandler):
         try:
             return np.asarray(self.__m_stream.push(block), np.float32)
         except Exception as exc:
-            raise RuntimeError(f"Inworld inference failed: {exc}") from exc
+            raise RuntimeError(f"{InferenceConstants.MSG_INWORLD_INFERENCE_FAILED}: {exc}") from exc
         finally:
             pass
 

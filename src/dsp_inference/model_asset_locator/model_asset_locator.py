@@ -59,6 +59,8 @@ class ModelAssetLocator:
                 )
             return ServiceResult.s_Ok(str(Path(path).resolve()), InferenceConstants.MSG_MODEL_OK)
         except Exception as exc:
-            return ServiceResult.s_Err(f"Model resolve failed: {exc}", StatusCode.ERROR, "")
+            return ServiceResult.s_Err(
+                f"{InferenceConstants.MSG_MODEL_RESOLVE_FAILED}: {exc}", StatusCode.ERROR, ""
+            )
         finally:
             pass

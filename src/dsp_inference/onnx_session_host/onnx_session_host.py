@@ -81,7 +81,9 @@ class OnnxSessionHost:
             return self.__m_adopt(session)
         except Exception as exc:
             self.m_unload()
-            return ServiceResult.s_Err(f"ONNX load failed: {exc}", StatusCode.ERROR, False)
+            return ServiceResult.s_Err(
+                f"{InferenceConstants.MSG_ONNX_LOAD_FAILED}: {exc}", StatusCode.ERROR, False
+            )
         finally:
             pass
 
@@ -101,7 +103,9 @@ class OnnxSessionHost:
             return ServiceResult.s_Err(wrong_model, StatusCode.ERROR, False)
         except Exception as exc:
             self.m_unload()
-            return ServiceResult.s_Err(f"ONNX load failed: {exc}", StatusCode.ERROR, False)
+            return ServiceResult.s_Err(
+                f"{InferenceConstants.MSG_ONNX_LOAD_FAILED}: {exc}", StatusCode.ERROR, False
+            )
         finally:
             pass
 
@@ -132,7 +136,9 @@ class OnnxSessionHost:
             return self.__m_adopt(ort.InferenceSession(model_path, sess_options=options))
         except Exception as exc:
             self.m_unload()
-            return ServiceResult.s_Err(f"NPU load failed: {exc}", StatusCode.ERROR, False)
+            return ServiceResult.s_Err(
+                f"{InferenceConstants.MSG_NPU_LOAD_FAILED}: {exc}", StatusCode.ERROR, False
+            )
         finally:
             pass
 
@@ -149,7 +155,9 @@ class OnnxSessionHost:
             return ServiceResult.s_Ok(True, InferenceConstants.MSG_ONNX_LOADED)
         except Exception as exc:
             self.m_unload()
-            return ServiceResult.s_Err(f"ONNX load failed: {exc}", StatusCode.ERROR, False)
+            return ServiceResult.s_Err(
+                f"{InferenceConstants.MSG_ONNX_LOAD_FAILED}: {exc}", StatusCode.ERROR, False
+            )
         finally:
             pass
 
@@ -204,10 +212,10 @@ class OnnxSessionHost:
         """Run the session; raises when not loaded (callers convert to a fault)."""
         try:
             if self.__m_session is None:
-                raise RuntimeError("ONNX session not loaded")
+                raise RuntimeError(InferenceConstants.MSG_ONNX_NOT_LOADED)
             return list(self.__m_session.run(None, feeds))
         except Exception as exc:
-            raise RuntimeError(f"ONNX inference failed: {exc}") from exc
+            raise RuntimeError(f"{InferenceConstants.MSG_ONNX_INFERENCE_FAILED}: {exc}") from exc
         finally:
             pass
 
