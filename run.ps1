@@ -102,14 +102,10 @@ function Clear-ServerPid {
 
 function Get-ServerProcesses {
     # Every python process running this folder's main.py (launcher and real interpreter).
-    $pattern = [regex]::Escape($MainPy)
+    # Only options may stand between Python and its script: an editor names main.py as well.
+    $pattern = '^\s*("[^"]*"|\S+)(\s+-[XW]\s+\S+|\s+-\S+)*\s+"?' + [regex]::Escape($MainPy) + '"?(\s|$)'
     $found = @(Get-CimInstance Win32_Process -Filter "Name like 'python%'" -ErrorAction SilentlyContinue |
             Where-Object { $_.CommandLine -and $_.CommandLine.Replace('/', '\') -match $pattern })
-    $state = Read-State
-    if ($state -and $state.pid -and -not ($found | Where-Object { $_.ProcessId -eq $state.pid })) {
-        $process = Get-CimInstance Win32_Process -Filter "ProcessId = $($state.pid)" -ErrorAction SilentlyContinue
-        if ($process -and $process.Name -like 'python*') { $found += $process }
-    }
     if ($found.Count -eq 0) { $found = Get-HandStartedServer }
     return , $found
 }

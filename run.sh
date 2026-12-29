@@ -94,27 +94,35 @@ done
 
 # ---------- helpers ----------
 server_pids() {
-    # Every process running this folder's main.py, plus the recorded pid if still alive.
+    # Every process running this folder's main.py: the recorded one and all that can be found.
     {
-        if [ -f "$PID_FILE" ]; then
-            pid=$(cat "$PID_FILE")
-            if [ -n "$pid" ] && kill -0 "$pid" 2>/dev/null; then echo "$pid"; fi
-        fi
-        if command -v pgrep >/dev/null 2>&1; then
-            # pgrep reads a pattern: "(copy)" in a folder name must not count as a group.
-            pgrep -f -- "$(printf '%s' "$MAIN_PY" | sed 's/[][\.*^$+?(){}|]/\\&/g')" 2>/dev/null
-            hand_started_pids
-        fi
-    } | sort -u
+        cat "$PID_FILE" 2>/dev/null
+        command -v pgrep >/dev/null 2>&1 && pgrep -f -- 'main\.py' 2>/dev/null
+    } | sort -u | while read -r candidate; do
+        runs_this_server "$candidate" && echo "$candidate"
+    done
 }
 
-hand_started_pids() {
-    # "python main.py" typed in this folder has no path in its command line: look where it runs.
-    for candidate in $(pgrep -f -- '[Pp]ython[^ ]* (.* )?(\./)?main\.py( |$)' 2>/dev/null); do
-        if [ -e "/proc/$candidate/cwd" ]; then folder=$(readlink "/proc/$candidate/cwd" 2>/dev/null)
-        else folder=$(lsof -a -p "$candidate" -d cwd -Fn 2>/dev/null | sed -n 's/^n//p'); fi
-        [ "$folder" = "$REAL_ROOT" ] && echo "$candidate"
+runs_this_server() {
+    # $1: a process id. True for a Python whose script is this folder's main.py. A recorded number
+    # can belong to any other program after a restart of the computer, and an editor names the file.
+    if [ -e "/proc/$1/cmdline" ]; then words=$(tr '\0' ' ' < "/proc/$1/cmdline" 2>/dev/null)
+    else words=$(ps -ww -o args= -p "$1" 2>/dev/null); fi
+    for script in "$MAIN_PY" "$REAL_ROOT/main.py" ./main.py main.py; do
+        case "$words " in *" $script "*) ;; *) continue ;; esac
+        # Only options may stand between Python and its script.
+        printf '%s' "${words%%" $script"*}" |
+            grep -Eq '(^|/)[Pp]ython[0-9.]*( -[XW] [^ ]+| -[^ ]+)*$' || return 1
+        case "$script" in /*) return 0 ;; esac
+        [ "$(working_folder "$1")" = "$REAL_ROOT" ]   # "python main.py" typed in some folder
+        return
     done
+    return 1
+}
+
+working_folder() {
+    if [ -e "/proc/$1/cwd" ]; then readlink "/proc/$1/cwd" 2>/dev/null
+    else lsof -a -p "$1" -d cwd -Fn 2>/dev/null | sed -n 's/^n//p'; fi
 }
 
 http_get() {

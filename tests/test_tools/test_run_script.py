@@ -301,6 +301,34 @@ class TestRunScript:
         finally:
             pass
 
+    def test_stop_leaves_every_other_program_alone(self, m_checkout: Path) -> None:
+        """A recorded number that another program has by now, and a tool that has main.py open."""
+        others: list[subprocess.Popen[bytes]] = []
+        try:
+            wait = [sys.executable, "-c", "import time; time.sleep(300)"]
+            for words in ([], [str(m_checkout / "main.py")]):
+                others.append(
+                    subprocess.Popen(
+                        [*wait, *words],
+                        cwd=m_checkout,
+                        creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+                    )
+                )
+            state, number = m_checkout / ".run", others[0].pid
+            (state / "server.pid").write_text(f"{number}\n", encoding="utf-8")
+            record = {"pid": number, "port": int(self.c_FreePort()), "test_env": False, "extra": []}
+            (state / "server.json").write_text(json.dumps(record), encoding="utf-8")
+            done = self.c_Call(m_checkout, "stop")
+            assert done.returncode == 0, done.stdout + done.stderr
+            assert "not running" in done.stdout
+            assert [other.poll() for other in others] == [None, None]
+        except Exception:
+            raise
+        finally:
+            for other in others:
+                other.kill()
+                other.wait(timeout=SCRIPT_TIMEOUT_S)
+
     def test_restart_keeps_the_flags_after_a_stop_or_a_failure(self, m_checkout: Path) -> None:
         """Losing them would start the normal settings instead of the isolated ones."""
         try:
