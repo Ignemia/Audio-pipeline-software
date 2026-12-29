@@ -2,7 +2,13 @@
 
 from pathlib import Path
 
-from tests.architecture.standards_validator import FrontendStandardsScanner
+import pytest
+
+from tests.architecture.standards_validator import (
+    FrontendStandardsScanner,
+    StandardsConfig,
+    StandardsRuleId,
+)
 
 STYLES = """.ra-card #ra-main
   color #fff
@@ -67,6 +73,39 @@ class TestFrontendStandardsScanner:
                 ("Box.vue", 11, "moment"),
                 ("package.json", 1, "jquery"),
             }
+        except Exception:
+            raise
+        finally:
+            pass
+
+    @pytest.mark.parametrize(
+        ("name", "hard", "soft"),
+        [
+            (
+                "long.ts",
+                StandardsConfig.HARD_FRONTEND_CODE_LINES,
+                StandardsConfig.SOFT_FRONTEND_CODE_LINES,
+            ),
+            (
+                "long.vue",
+                StandardsConfig.HARD_FRONTEND_CODE_LINES,
+                StandardsConfig.SOFT_FRONTEND_CODE_LINES,
+            ),
+            ("long.styl", StandardsConfig.HARD_STYLUS_LINES, StandardsConfig.SOFT_STYLUS_LINES),
+        ],
+    )
+    def test_reports_long_files(self, tmp_path: Path, name: str, hard: int, soft: int) -> None:
+        """One line over the soft target is a hint, one over the hard limit an error."""
+        try:
+            target = tmp_path / "frontend" / name
+            target.parent.mkdir()
+            results = []
+            for count in (soft, soft + 1, hard, hard + 1):
+                target.write_text("\n" * count, encoding="utf-8")
+                found = FrontendStandardsScanner(tmp_path).m_scan_frontend("frontend")
+                results.append([(one.m_rule, one.m_is_error()) for one in found])
+            rule = StandardsRuleId.FRONTEND_LINE_LIMIT
+            assert results == [[], [(rule, False)], [(rule, False)], [(rule, True)]]
         except Exception:
             raise
         finally:

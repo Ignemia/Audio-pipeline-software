@@ -9,6 +9,7 @@ import pytest
 from tests.architecture.standards_validator import (
     KnownBreaks,
     PythonStandardsScanner,
+    StandardsConfig,
     StandardsRuleId,
     StandardsViolation,
     ViolationSeverity,
@@ -17,6 +18,8 @@ from tests.architecture.standards_validator import (
 SHELL = '    """Doc."""\n    try:\n        return True\n    except Exception:\n        raise\n' + (
     "    finally:\n        pass\n"
 )
+CLASS_SOURCE = '"""Doc."""\n\n\nclass Probe:\n    """Doc."""\n'
+TWO_CLASSES = f'{CLASS_SOURCE}\n\nclass Other:\n    """Doc."""\n'
 METHOD_SHELL = "".join(f"    {line}\n" for line in SHELL.splitlines())
 
 
@@ -232,6 +235,84 @@ class TestPythonStandardsScanner:
             assert self.c_Messages(tmp_path, "src/probe/probe.py", source) == [
                 "Class 'Probe' must begin with a docstring"
             ]
+        except Exception:
+            raise
+        finally:
+            pass
+
+    @pytest.mark.parametrize(
+        ("rel_path", "source", "rule"),
+        [
+            ("src/probe/__init__.py", CLASS_SOURCE, StandardsRuleId.ONE_CLASS_PER_FILE),
+            ("src/probe/enums.py", CLASS_SOURCE, StandardsRuleId.ONE_CLASS_PER_FILE),
+            ("src/probe/utils.py", CLASS_SOURCE, StandardsRuleId.ONE_CLASS_PER_FILE),
+            ("src/probe/probe.py", TWO_CLASSES, StandardsRuleId.ONE_CLASS_PER_FILE),
+            ("src/probe/probe.py", '"""Doc."""\n', StandardsRuleId.ONE_CLASS_PER_FILE),
+            ("tests/test_probe.py", TWO_CLASSES, StandardsRuleId.ONE_CLASS_PER_FILE),
+            ("src/probe/other.py", CLASS_SOURCE, StandardsRuleId.DIR_PER_CLASS),
+            ("src/other/probe.py", CLASS_SOURCE, StandardsRuleId.DIR_PER_CLASS),
+            (
+                "src/probe/utils.py",
+                f'"""Doc."""\n\n\ndef lower_case() -> bool:\n{SHELL}',
+                StandardsRuleId.NAMING_CONVENTION,
+            ),
+            ("src/probe/utils.py", '"""Doc."""\ndef (:\n', StandardsRuleId.CONTROL_FLOW),
+        ],
+    )
+    def test_reports_the_layout_of_files(
+        self, tmp_path: Path, rel_path: str, source: str, rule: StandardsRuleId
+    ) -> None:
+        """Every kind of file refuses classes and names that do not belong there."""
+        try:
+            target = tmp_path / rel_path
+            target.parent.mkdir(parents=True)
+            target.write_text(source, encoding="utf-8")
+            found = PythonStandardsScanner(tmp_path).m_scan_file(target)
+            assert [one.m_rule for one in found] == [rule]
+        except Exception:
+            raise
+        finally:
+            pass
+
+    @pytest.mark.parametrize(
+        ("decorator", "name", "is_allowed"),
+        [
+            ("staticmethod", "s_Make", True),
+            ("staticmethod", "c_Make", True),
+            ("staticmethod", "m_make", False),
+            ("classmethod", "c_Make", True),
+            ("classmethod", "s_Make", False),
+            ("property", "m_value", True),
+            ("property", "value", False),
+        ],
+    )
+    def test_reports_method_names_that_do_not_fit_their_kind(
+        self, tmp_path: Path, decorator: str, name: str, is_allowed: bool
+    ) -> None:
+        """s_ and c_ belong to static methods, c_ to class methods and m_ to the others."""
+        try:
+            source = self.c_ClassFile(
+                f"    @{decorator}\n    def {name}(self) -> bool:\n{METHOD_SHELL}"
+            )
+            found = self.c_Messages(tmp_path, "src/probe/probe.py", source)
+            assert (found == []) is is_allowed
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_reports_long_files(self, tmp_path: Path) -> None:
+        """One line over the soft target is a hint, one over the hard limit an error."""
+        try:
+            hard, soft = StandardsConfig.HARD_PY_LINES, StandardsConfig.SOFT_PY_LINES
+            target = tmp_path / "utils.py"
+            results = []
+            for count in (soft, soft + 1, hard, hard + 1):
+                target.write_text('"""Doc."""\n' + "\n" * (count - 1), encoding="utf-8")
+                found = PythonStandardsScanner(tmp_path).m_scan_file(target)
+                results.append([(one.m_rule, one.m_is_error()) for one in found])
+            rule = StandardsRuleId.LINE_LIMIT
+            assert results == [[], [(rule, False)], [(rule, False)], [(rule, True)]]
         except Exception:
             raise
         finally:

@@ -16,6 +16,8 @@ class TestCodeStandards:
         try:
             scanner = PythonStandardsScanner()
             violations = scanner.m_scan_roots(StandardsConfig.s_GetStrictPythonRoots())
+            # Files over the soft target do not fail; `pytest -rP` shows the list.
+            print("\n".join(one.m_format() for one in violations if not one.m_is_error()))
             problems = KnownBreaks.s_FindProblems(violations, KnownBreaks.s_Read())
             assert problems == [], "\n".join(problems)
         except Exception:

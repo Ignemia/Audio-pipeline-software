@@ -79,20 +79,11 @@ class FrontendStandardsScanner:
                 ok = self.__m_check_imports(rel, text, violations)
             if path.suffix == ".vue":
                 ok = self.__m_check_vue(rel, text, violations) and ok
-            lines = len(text.splitlines())
-            if lines > StandardsConfig.HARD_FRONTEND_CODE_LINES:
-                violations.append(
-                    StandardsViolation(
-                        StandardsRuleId.FRONTEND_LINE_LIMIT,
-                        ViolationSeverity.ERROR,
-                        rel,
-                        lines,
-                        f"Code file has {lines} lines "
-                    f"(hard limit {StandardsConfig.HARD_FRONTEND_CODE_LINES})",
-                    )
-                )
-                ok = False
-            return ok
+            hard, soft = (
+                StandardsConfig.HARD_FRONTEND_CODE_LINES,
+                StandardsConfig.SOFT_FRONTEND_CODE_LINES,
+            )
+            return self.__m_check_length(rel, text, hard, soft, violations) and ok
         except Exception:
             raise
         finally:
@@ -105,20 +96,35 @@ class FrontendStandardsScanner:
         ok: bool = True
         try:
             rel = path.relative_to(self.__m_repo_root).as_posix()
-            raw_lines = path.read_text(encoding="utf-8").splitlines()
-            if len(raw_lines) > StandardsConfig.HARD_STYLUS_LINES:
-                violations.append(
-                    StandardsViolation(
-                        StandardsRuleId.FRONTEND_LINE_LIMIT,
-                        ViolationSeverity.ERROR,
-                        rel,
-                        len(raw_lines),
-                        f"Stylus file has {len(raw_lines)} lines "
-                    f"(hard limit {StandardsConfig.HARD_STYLUS_LINES})",
-                    )
+            text = path.read_text(encoding="utf-8")
+            hard, soft = StandardsConfig.HARD_STYLUS_LINES, StandardsConfig.SOFT_STYLUS_LINES
+            ok = self.__m_check_length(rel, text, hard, soft, violations)
+            return self.__m_check_selectors(rel, text, 1, violations) and ok
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def __m_check_length(
+        self, rel: str, text: str, hard: int, soft: int, violations: list[StandardsViolation]
+    ) -> bool:
+        """Report a file over its hard limit as an error and one over the soft target as a hint."""
+        try:
+            count = len(text.splitlines())
+            if count <= soft:
+                return True
+            is_error = count > hard
+            limit = f"hard limit {hard}" if is_error else f"soft target {soft}"
+            violations.append(
+                StandardsViolation(
+                    StandardsRuleId.FRONTEND_LINE_LIMIT,
+                    ViolationSeverity.ERROR if is_error else ViolationSeverity.WARNING,
+                    rel,
+                    count,
+                    f"File has {count} lines ({limit})",
                 )
-                ok = False
-            return self.__m_check_selectors(rel, "\n".join(raw_lines), 1, violations) and ok
+            )
+            return not is_error
         except Exception:
             raise
         finally:

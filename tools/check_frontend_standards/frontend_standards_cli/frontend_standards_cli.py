@@ -21,6 +21,8 @@ class FrontendStandardsCli:
                 print("\n".join(errors), file=sys.stderr)
                 exit_code = 1
                 return exit_code
+            for violation in violations:
+                print(violation.m_format())  # files over the soft target; they do not fail
             print("Frontend standards check passed (0 errors).")
             return exit_code
         except Exception as exc:

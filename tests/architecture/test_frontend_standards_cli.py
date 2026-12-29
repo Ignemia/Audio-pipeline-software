@@ -4,6 +4,7 @@ from pathlib import Path
 
 import pytest
 
+from tests.architecture.standards_validator import StandardsConfig
 from tools.check_frontend_standards import FrontendStandardsCli
 
 
@@ -18,6 +19,22 @@ class TestFrontendStandardsCli:
             (source / "page.styl").write_text(".primary\n  color red\n", encoding="utf-8")
             assert FrontendStandardsCli.s_Main(tmp_path) == 1
             assert ".primary" in capsys.readouterr().err
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_a_file_over_the_soft_target_is_named_and_passes(
+        self, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+    ) -> None:
+        """The hint is printed and the exit code stays 0."""
+        try:
+            source = tmp_path / "frontend" / "app" / "src"
+            source.mkdir(parents=True)
+            lines = StandardsConfig.SOFT_FRONTEND_CODE_LINES + 1
+            (source / "long.ts").write_text("export {};\n" * lines, encoding="utf-8")
+            assert FrontendStandardsCli.s_Main(tmp_path) == 0
+            assert f"long.ts:{lines}: File has {lines} lines (soft" in capsys.readouterr().out
         except Exception:
             raise
         finally:
