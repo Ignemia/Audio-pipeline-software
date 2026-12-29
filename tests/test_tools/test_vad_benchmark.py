@@ -130,8 +130,10 @@ class TestVadBenchmark:
             size = test_set.m_size()
             is_failure = missing > VadTrainingConstants.MAX_SKIPPED_FRACTION * size
             assert is_failure == (missing == 4)
-            for index in range(missing):
-                Path(test_set.m_get_entry(index).m_path).unlink()
+            tested = [test_set.m_get_entry(index) for index in range(size)]
+            voices = [Path(e.m_path) for e in tested if e.m_role != ManifestRole.NOISE]
+            for path in voices[:missing]:
+                path.unlink()
             monkeypatch.setattr(vad_benchmark, "ResonantCnnRunner", self.c_LoadedRunner)
             res = VadBenchmark().m_run(Path("x"), test_set)
             report = res.m_get_data()
@@ -204,6 +206,9 @@ class TestVadBenchmark:
             labeler = TeacherLabeler(SyntheticEnergyRunner())
             res = VadBenchmark().m_run(Path("x"), VadDataset(entries, "test", labeler, loader=load))
             report = res.m_get_data()
+            if noise == "unreadable":
+                assert res.m_is_err() and "broken file" in res.m_get_message()
+                return
             assert res.m_is_ok() and report is not None
             assert "resonant_cnn.f1" in report
             assert any("snr_" in key for key in report) is (noise == "usable")

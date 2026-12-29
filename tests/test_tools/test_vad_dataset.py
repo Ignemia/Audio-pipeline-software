@@ -5,8 +5,10 @@ from pathlib import Path
 import numpy as np
 import pytest
 
+from src.dsp_math import MelFilterbank
 from src.dsp_nodes.speech_gate import ResonantCnnRunner
 from tests.support.fake_onnx_session_host import FakeOnnxSessionHost
+from tools.vad_training.enums import ManifestRole
 from tools.vad_training.synthetic_energy_runner import SyntheticEnergyRunner
 from tools.vad_training.synthetic_vad_corpus import SyntheticVadCorpus
 from tools.vad_training.teacher_labeler import TeacherLabeler
@@ -153,6 +155,37 @@ class TestVadDataset:
                 item = ds.m_get_audio_item(i).m_get_data()
                 assert item is not None and float(item[1].sum()) == 0.0
                 assert float(np.abs(item[0]).max()) > 0.0
+        except Exception:
+            raise
+        finally:
+            pass
+
+    @pytest.mark.parametrize("broken", ["noise clip", "excerpt", "features"])
+    def test_a_failed_step_is_an_error_and_not_an_item(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, broken: str
+    ) -> None:
+        """Unread noise is never clean audio, and lost sound never carries speech labels."""
+        try:
+            entries, _ = self.c_Sets(tmp_path)
+            noise_paths = {e.m_path for e in entries if e.m_role == ManifestRole.NOISE}
+
+            def load(path: str) -> np.ndarray:
+                """Read a clip; in the first case the noise files are damaged."""
+                if broken == "noise clip" and path in noise_paths:
+                    raise OSError("damaged file")
+                clip = Vad_Load_Audio16k(path)
+                return clip.reshape(1, 1, -1) if broken == "excerpt" else clip
+
+            if broken == "features":
+                monkeypatch.setattr(MelFilterbank, "m_process_into", lambda *_args: False)
+            labeler = TeacherLabeler(SyntheticEnergyRunner())
+            train = VadDataset(entries, "train", labeler, loader=load)
+            voices = [
+                i for i in range(train.m_size()) if train.m_get_entry(i).m_path not in noise_paths
+            ]
+            assert voices
+            assert all(train.m_get_item(i).m_is_err() for i in voices)
+            assert all("failed" in train.m_get_item(i).m_get_message() for i in voices)
         except Exception:
             raise
         finally:

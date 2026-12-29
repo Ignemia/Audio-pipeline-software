@@ -175,21 +175,24 @@ class VadDataset:
                 return out
             start = int(rng.integers(0, audio.shape[0] - length))
             return audio[start : start + length].astype(np.float32)
-        except Exception:
-            return np.zeros(length, dtype=np.float32)
+        except Exception as exc:
+            raise RuntimeError(f"Cutting an excerpt failed: {exc}") from exc
         finally:
             pass
 
     def __m_noise_clip(self, rng: np.random.Generator) -> np.ndarray | None:
-        """Load a random noise/music clip or None when the manifest has none."""
+        """Load a random noise/music clip; None without any, or when the clip is silent.
+
+        Raises for a clip that cannot be read, so the item is skipped and counted.
+        """
         try:
             if not self.__m_noise:
                 return None
             entry = self.__m_noise[int(rng.integers(0, len(self.__m_noise)))]
             clip = self.__m_loader(entry.m_path)
             return clip if np.max(np.abs(clip)) >= self.__m_aug.MIN_NOISE_PEAK else None
-        except Exception:
-            return None
+        except Exception as exc:
+            raise RuntimeError(f"Loading a noise clip failed: {exc}") from exc
         finally:
             pass
 
@@ -203,10 +206,11 @@ class VadDataset:
             feats = np.zeros((K.SEGMENT_FRAMES, K.N_MELS), dtype=np.float32)
             for t in range(K.SEGMENT_FRAMES):
                 frame = padded[t * K.HOP_SAMPLES : t * K.HOP_SAMPLES + K.FRAME_SAMPLES]
-                self.__m_mel.m_process_into(frame, mel)
-                cmvn.m_normalize_into(mel, feats[t])
+                is_done = self.__m_mel.m_process_into(frame, mel)
+                if not is_done or not cmvn.m_normalize_into(mel, feats[t]):
+                    raise RuntimeError(f"no features for frame {t}")
             return feats
-        except Exception:
-            return np.zeros((K.SEGMENT_FRAMES, K.N_MELS), dtype=np.float32)
+        except Exception as exc:
+            raise RuntimeError(f"Computing the features failed: {exc}") from exc
         finally:
             pass
