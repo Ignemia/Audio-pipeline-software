@@ -153,6 +153,35 @@ class TestHardwareReport:
         finally:
             pass
 
+    def test_a_ready_answer_always_has_the_parts(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        """The thread may finish while a request reads: READY never comes with empty parts."""
+        try:
+            service = self.c_Service(monkeypatch, (0,) * 4, 16000)
+            stored: list[object] = [service.__dict__.pop("_HardwareReportService__m_state")]
+
+            def read_state(owner: HardwareReportService) -> object:
+                """Let the reading thread finish just before the state is read."""
+                try:
+                    if len(stored) == 1:
+                        stored.append(stored[0])
+                        owner.m_check()
+                    return stored[0]
+                except Exception:
+                    raise
+                finally:
+                    pass
+
+            # the thread may still store its state; the lambda keeps it
+            state = property(read_state, lambda _, value: stored.__setitem__(0, value))
+            name = "_HardwareReportService__m_state"
+            monkeypatch.setattr(HardwareReportService, name, state, raising=False)
+            report: dict[str, Any] = service.m_get_report()
+            assert (report["state"], report["processor"]["name"]) == ("ready", "Ryzen 5 3600")
+        except Exception:
+            raise
+        finally:
+            pass
+
     def test_core_records_of_windows(self) -> None:
         """One record per core; a list that is cut off gives nothing instead of half the cores."""
         try:

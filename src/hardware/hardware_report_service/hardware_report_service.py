@@ -24,7 +24,8 @@ from src.hardware.pc_tier_judge import PcTierJudge
 class HardwareReportService:
     """Neither the start nor the audio waits for it; nothing leaves the computer.
 
-    The facts are one object that is swapped in whole, so a request takes no lock.
+    The facts are one object that is swapped in whole and are stored before the state, which a
+    request reads first: READY never comes with empty facts, and no lock is needed.
     """
 
     def __init__(
@@ -142,7 +143,8 @@ class HardwareReportService:
     def m_get_report(self) -> dict[str, object]:
         """Return the answer of GET /api/hardware."""
         try:
-            facts, state = self.__m_facts, self.__m_state
+            state = self.__m_state  # first: the thread stores it after the facts
+            facts = self.__m_facts
             processor = facts.m_processor
             fits = self.__m_judge_models(facts) if state == ReportState.READY else []
             measured = {
