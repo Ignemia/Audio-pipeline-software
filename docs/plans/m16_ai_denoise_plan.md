@@ -66,7 +66,7 @@ Model delays are the measured 60 ms and 71.3 ms. The value uses the slowest engi
 1. DPDFNet: 960-sample Vorbis window, 480 hop, real FFT; the ONNX model takes one spectrum and one state tensor. The initial state comes from the model's metadata, not zeros.
 2. Mix: `out = g * dry_delayed + (1 - g) * wet`, `g = 10^(-limit/20)`, and `g = 0` at 60 dB. The dry path must match the wet delay to the sample, or the voice sounds hollow (T-16003-04).
 3. Guards: every hop is checked for NaN and infinity; a bad hop resets the state and counts as a fault. Bypass uses the existing 20 ms `BypassCrossfader`.
-4. Position: after `aec`, before `hpf`, as today.
+4. Position: planned after `aec`, before `hpf`. In the default chain today `denoise` runs after `speech_gate` and before `eq` (`DefaultSettingsFactory.DEFAULT_EDGE_CHAIN`).
 
 ## 2. File inventory (one class per directory)
 
@@ -612,7 +612,7 @@ CI has no GPU and no weights: it uses a synthetic engine. Tests that need weight
 |---|---|
 | `DSP_SPECIFICATION.md` section 4 | Rewritten: engines, ladder, delay formula, mixing, parameters |
 | `GUI_SPECIFICATION.md` sections 6 and 8 | New panel, messages, hardware ribbon meaning |
-| `ARCHITECTURE.md` | `dsp_inference` library, child process, V5 schema, default chain unchanged |
+| `ARCHITECTURE.md` | `dsp_inference` library, child process, V5 schema, default chain unchanged (as planned then; today `denoise` is in the default chain) |
 | `RUST_MIGRATION_GUIDE.md` | `ort` with DirectML for DPDFNet; Inworld open item |
 | `CONTRIBUTING.md`, `README.md` | Model download, `install-inworld`, running the GPU tests |
 | `MANUAL_TESTING_PLAN.md`, `CHANGELOG.md`, `KNOWN_DEFECTS.md` (KD-012, KD-016) | TC27, release note, package notes |
