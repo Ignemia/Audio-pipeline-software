@@ -135,9 +135,14 @@ class InworldChildProcess:
             pass
 
     def m_is_alive(self) -> bool:
-        """Return True while the child runs."""
+        """Return True while the child runs and answers.
+
+        One that reported a failure takes a while to end, and must be restarted at once.
+        """
         try:
-            return self.__m_process is not None and self.__m_process.poll() is None
+            if self.__m_process is None or self.__m_process.poll() is not None:
+                return False
+            return self.__m_channel.m_get_status() == HopChannelStatus.READY
         except Exception:
             return False
         finally:

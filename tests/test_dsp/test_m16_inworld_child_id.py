@@ -8,7 +8,12 @@ from unittest.mock import Mock
 
 import pytest
 
-from src.dsp_inference import HopChannelParent, InferenceConstants, InworldChildProcess
+from src.dsp_inference import (
+    HopChannelParent,
+    HopChannelStatus,
+    InferenceConstants,
+    InworldChildProcess,
+)
 from src.dsp_nodes.denoise import InworldEngine
 from tests.support import hop_child_script
 
@@ -79,4 +84,20 @@ class TestInworldChildId:
         finally:
             if real is not None and real.poll() is None:
                 real.kill()
+            child.m_close()
+
+    def test_a_child_that_reported_a_failure_is_dead(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        """Its process still unloads the model, but a restart need not wait for that."""
+        child = InworldChildProcess(
+            child_script=hop_child_script.__file__, python_path=sys.executable
+        )
+        try:
+            monkeypatch.setenv("RA_HOP_SIZE", "960")
+            assert child.m_start().m_is_ok() and child.m_is_alive()
+            failed = Mock(return_value=HopChannelStatus.FAILED)
+            monkeypatch.setattr(HopChannelParent, "m_get_status", failed)
+            assert not child.m_is_alive()
+        except Exception:
+            raise
+        finally:
             child.m_close()
