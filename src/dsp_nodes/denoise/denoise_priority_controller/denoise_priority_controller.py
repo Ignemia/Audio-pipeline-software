@@ -7,7 +7,7 @@ from src.dsp_inference import GpuSchedulingPriority
 from src.dsp_nodes.denoise.denoise_constants import DenoiseConstants
 from src.dsp_nodes.denoise.denoise_engine_choice import DenoiseEngineChoice
 from src.dsp_nodes.denoise.denoise_inference_worker import DenoiseInferenceWorker
-from src.dsp_nodes.denoise.denoise_parameter_config import DenoiseParameterConfig
+from src.dsp_nodes.denoise.enums import DenoiseGpuPriority
 
 
 class DenoisePriorityController:
@@ -33,6 +33,18 @@ class DenoisePriorityController:
         finally:
             pass
 
+    @staticmethod
+    def s_IsPriorityOn(setting: str, engine_id: str) -> bool:
+        """Resolve "auto": demanding models go first on the graphics card, small ones do not."""
+        try:
+            if setting == DenoiseGpuPriority.AUTO.value:
+                return engine_id in DenoiseConstants.DEMANDING_ENGINES
+            return setting == DenoiseGpuPriority.ON.value
+        except Exception:
+            return False
+        finally:
+            pass
+
     def m_apply(self, setting: str) -> bool:
         """Apply "auto", "on" or "off"; True when denoise now goes before games.
 
@@ -44,7 +56,7 @@ class DenoisePriorityController:
             choice = self.__m_choice_source()
             if engine is None or choice is None or not choice.m_device.m_is_game_card:
                 return False
-            wanted = DenoiseParameterConfig.s_IsPriorityOn(setting, choice.m_engine_id.value)
+            wanted = self.s_IsPriorityOn(setting, choice.m_engine_id.value)
             applied = self.__m_priority.m_apply(wanted, engine.m_get_process_handle())
             self.__m_on = wanted and applied.m_is_ok()
             self.__m_message = applied.m_get_message() if wanted else ""

@@ -5,8 +5,8 @@ from src.dsp_nodes.denoise import (
     DenoiseEngineLoader,
     DenoiseHealth,
     DenoiseInferenceWorker,
-    DenoiseParameterConfig,
     DenoiseParamKeys,
+    DenoisePriorityController,
 )
 from tests.support.denoise_harness import DenoiseHarness
 from tests.support.fake_denoise_engine import FakeDenoiseEngine
@@ -19,7 +19,7 @@ class TestDenoiseFixedModel:
     def test_gpu_priority_follows_the_model(self) -> None:
         """Automatic: on for the two demanding models only; on and off always win."""
         try:
-            resolve = DenoiseParameterConfig.s_IsPriorityOn
+            resolve = DenoisePriorityController.s_IsPriorityOn
             engines = ("inworld", "fastenhancer_m", "fastenhancer_s")
             assert [resolve("auto", engine) for engine in engines] == [
                 True,

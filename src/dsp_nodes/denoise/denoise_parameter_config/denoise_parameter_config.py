@@ -64,18 +64,6 @@ class DenoiseParameterConfig:
             pass
 
     @staticmethod
-    def s_IsPriorityOn(setting: str, engine_id: str) -> bool:
-        """Resolve "auto": demanding models go first on the graphics card, small ones do not."""
-        try:
-            if setting == DenoiseGpuPriority.AUTO.value:
-                return engine_id in DenoiseConstants.DEMANDING_ENGINES
-            return setting == DenoiseGpuPriority.ON.value
-        except Exception:
-            return False
-        finally:
-            pass
-
-    @staticmethod
     def s_Text(parameters: dict[str, object], name: str) -> str:
         """Return a parameter as text."""
         try:
