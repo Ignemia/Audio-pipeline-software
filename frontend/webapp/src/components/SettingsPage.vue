@@ -58,8 +58,8 @@ const panelOf = (id: SettingsSection): Record<string, string> => tabPanelAttrs(h
         <SettingsPresets v-show="isShown('preset')" id="settings-panel-preset" v-bind="panelOf('preset')" />
         <hr v-if="!hasTabs" class="ra-settings-line">
         <div v-show="isShown('storage')" id="settings-panel-note" class="ra-settings-note" v-bind="panelOf('storage')">
-          <b>✓ IN-BROWSER MONITOR &amp; A/B RECORDER READY</b>
-          <p>In the graph view, the headphones button plays the live 48 kHz sound through this page. The record button captures the raw
+          <b>Listening and recording</b>
+          <p>In the graph view, the headphones button plays the sound live. The record button captures the raw
             microphone and the filtered sound side by side while you keep listening. To feed Discord, OBS or Zoom, open the
             <b>Virtual Cable</b> node and pick a virtual input under <b>Stream Into Virtual Input</b>.</p>
         </div>
