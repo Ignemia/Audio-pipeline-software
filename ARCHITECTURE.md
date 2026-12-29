@@ -497,7 +497,7 @@ simply-voice/
 ├── LICENSE                     # AGPL-3.0-or-later
 ├── LICENSING.md
 ├── THIRD_PARTY_NOTICES.md
-├── requirements*.txt           # runtime, dev, CI, training, Intel NPU
+├── requirements*.txt           # runtime, dev, CI, Intel NPU
 ├── setup.ps1 / setup.sh        # programs, .venv, dependencies, model downloads, built pages
 ├── setup_parts/                # Sourced by them: what is missing, menu, package managers, Docker guide, new PATH
 ├── run.ps1 / run.sh            # Start (after a check of the web interface), restart, status and logs

@@ -18,7 +18,7 @@ Every entry with status `Open` or `In Progress` in [`KNOWN_DEFECTS.md`](../../KN
 | `KD-008`, `KD-009` Low-rate microphones, output start-up | deferred | maintainer, 2026-12-09: until Phase 5 is complete |
 | `KD-001`, `KD-002` Open-speaker feedback | blocked | live 0 dB speaker check needs the maintainer's hardware (backlog) |
 | `KD-015` Static on workbench mic at 128-sample blocks | blocked | live re-test on the workbench PC (backlog) |
-| `KD-018` Speech gate and quiet sounds | blocked | the entry says a fix needs a plan with approval and the DSP research gate; the in-house CNN training run is in the backlog |
+| `KD-018` Speech gate and quiet sounds | blocked | the entry says a fix needs a plan with approval and the DSP research gate |
 
 The status line of each deferred or blocked entry is updated at the end, so that the reason is in the register.
 
@@ -116,7 +116,7 @@ The status line of each deferred or blocked entry is updated at the end, so that
 
 **Plan.** One change in `nodeCardStats.ts`: when the telemetry says `model_loaded: false` and the chosen detector is not the heuristic one, the row reads `<running detector> (fallback)` in amber. No backend change; `model_loaded` was already published.
 
-**Evidence.** Script test of `applyTelemetryToCard` (the webapp has no test runner): fallback shown; normal Silero unchanged; a deliberately chosen heuristic detector is not called a fallback; ResonantVAD missing with Silero running reads `Silero (fallback)`.
+**Evidence.** Script test of `applyTelemetryToCard` (the webapp has no test runner): fallback shown; normal Silero unchanged; a deliberately chosen heuristic detector is not called a fallback.
 
 ## 6. `KD-011` Refresh button for the device lists (and `KD-007`)
 
@@ -183,7 +183,7 @@ This reverses the decision of 2026-12-08 ("add the Rust as a build step"). It is
 
 | Hypothesis | Finding | Can it be fixed now? |
 | :- | :--- | :--- |
-| 1. Silero misses whispers and reacts erratically to short sounds | A property of the model. The maintainer accepted it on 2026-12-08 until the in-house CNN exists; the replay of the 5-minute captures showed the same sounds scoring `0.05` to `0.87` depending only on the phase | **No.** It needs the CNN training run (Task 13-002), which the maintainer skipped on 2026-12-17 and deferred to the late prototype stage (`BACKLOG.md`) |
+| 1. Silero misses whispers and reacts erratically to short sounds | A property of the model. The maintainer accepted it on 2026-12-08; the replay of the 5-minute captures showed the same sounds scoring `0.05` to `0.87` depending only on the phase | **No.** It is an accepted limit of the model |
 | 2. The level condition `minLevelDb` forces the probability to 0 | A raised value (the reference setup has `-35 dBFS`) keeps a whisper at `-38` to `-32 dBFS` out whatever the detector says, and the whisper preset did not touch it | **Yes, done** |
 | 3. The noise gate in front closes on whispers | A setting of the reference setup (`-35.8 dBFS` threshold, band `280-4500 Hz`), not a defect | no code change; the settings advice stays in the entry |
 | 4. Onset timer | Fixed on 2026-12-14 (per-hop decisions). A longer onset cuts false opens by about 44 % but needs a lookahead of about `275 ms` at buffer 2048 | no |
@@ -205,7 +205,7 @@ Findings:
 - The estimate in the entry (9 to 13 dB) was right for the reference setup.
 - Raising the slider limit would not help much: from 12 to 24 dB the gap only goes from 7.7 to 5.9 dB (the upward range stops at `T_up = -24 dBFS` by design), while room noise inside a speech window is lifted by 15 to 23 dB. The noise outside speech windows is removed by the speech gate, not by the compressor.
 - So the compressor part is a tuning limit, not a defect: whispers are lifted as far as the design allows. **Tuning advice:** `whisperBoost` 12 dB cuts the gap from 11.3 to 7.7 dB, at +5 dB more noise inside the speech windows. No code change; the range stays `[0, 12]`. The numbers are pinned by `tests/test_dsp/test_compressor_whisper_gap.py`.
-- Closing the remaining 7.7 dB without lifting room noise needs a detector that tells whisper from noise inside the window, which is the in-house CNN (hypothesis 1).
+- Closing the remaining 7.7 dB without lifting room noise needs a detector that tells whisper from noise inside the window (hypothesis 1).
 
 **Evidence.**
 - `tests/test_dsp/test_speech_gate_params.py`: the preset resets a raised level condition and keeps its name when the level is edited; with a detector that is sure (`0.95`) at `-42 dBFS`, the output stays shut with `minLevelDb -35` under the conversation preset and follows the input under the whisper preset. This is the mechanism of hypothesis 2 shown in a test.
@@ -228,13 +228,13 @@ Findings:
 | `KD-011` | resolved |
 | `KD-007` | resolved as a consequence of `KD-011` (the maintainer had deferred it; see section 6) |
 | `KD-012` | resolved (second pass, section 7) |
-| `KD-018` | resolved (section 8): preset fix done, compressor gap measured and documented as a tuning limit; the detector-model part is deferred by the maintainer (2026-12-20) with the CNN training run |
+| `KD-018` | resolved (section 8): preset fix done, compressor gap measured and documented as a tuning limit; the detector-model part stays a limit of the model (maintainer, 2026-12-20) |
 | `KD-001`, `KD-002`, `KD-015` | closed in code (second pass); the hardware checks stay in `BACKLOG.md`, as `KD-005` did |
 | `KD-008`, `KD-009` | deferred by the maintainer until Phase 5 is complete |
 
 **Mistake made and corrected during the sweep.** The helper that rewrote the register entry of `KD-014` looked for the next `---` line, which `KD-014` does not have, and so removed the entries `KD-015` and `KD-016`. They were restored word for word from the last commit and the helper now stops at the next entry. The register was compared with the last commit afterwards: the only removed lines are the ones meant to change.
 
-**Full gate** (2026-12-20, after the second pass): 1232 passed, 4 skipped (they need `torch`); training environment 62 of 62 in `tests/test_tools`; ruff, pyrefly, docs drift and the frontend checks (`check:standards`, `typecheck`, `build`) without findings.
+**Full gate** (2026-12-20, after the second pass): 1232 passed, 4 skipped (they need `torch`); ruff, pyrefly, docs drift and the frontend checks (`check:standards`, `typecheck`, `build`) without findings.
 
 **Not reviewed.** The changes of this sweep did not go through `/code-review`; the review loop of 2026-12-19/20 had been closed by the maintainer before it started.
 

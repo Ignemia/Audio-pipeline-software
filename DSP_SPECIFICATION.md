@@ -564,7 +564,7 @@ $$a = 10^{\,dB/20}, \qquad dB = 20\log_{10}\!\big(\max(|x|,\varepsilon)\big), \q
 
 ---
 
-## 13. Neural Speech Gate & Multi-Client API Hook Node (`speech_gate`, Milestone 13 · Tasks 13-001 / 13-001b / 13-001c / 13-001d / 13-003 **Implemented**; the own detector of 13-002 was removed on 2026-12-29)
+## 13. Neural Speech Gate & Multi-Client API Hook Node (`speech_gate`, Milestone 13 · Tasks 13-001 / 13-001b / 13-001c / 13-001d / 13-003 **Implemented**)
 
 > **Research Dossiers**: [`docs/dsp_research/neural_vad_gate.md`](./docs/dsp_research/neural_vad_gate.md) (Silero VAD v5 MIT, Jia et al. MarbleNet ICASSP 2021, Ding et al. Personal VAD, Zazo et al. Interspeech 2016, Tong et al. ICASSP 2016, EARS / BERSt / MUSAN / LibriSpeech / FSD50K) & [`docs/dsp_research/voice_activity_hook.md`](./docs/dsp_research/voice_activity_hook.md) (ITU-T G.729B, Sohn et al. 1999, Moattar & Homayounpour 2009, Martin 2001, Ramírez et al. 2004, ITU-T P.56 / P.340) · **Plan Deck**: [`docs/plans/m13_neural_speech_gate_plan.md`](./docs/plans/m13_neural_speech_gate_plan.md)
 

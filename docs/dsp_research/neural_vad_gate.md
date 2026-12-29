@@ -1,7 +1,7 @@
 # DSP Research Dossier: Neural Speech Gate (Speaking / Not Speaking) - Milestone 13
 
 > **Target nodes**: `SpeechGateNode` (`speech_gate`, `src/dsp_nodes/speech_gate/`) implementing `IVoiceActivitySource` (`src/dsp_core/i_voice_activity_source/i_voice_activity_source.py`) and `IAsyncWorkerNode` (`src/dsp_core/i_async_worker_node/i_async_worker_node.py`), with the existing heuristic hook design ([`voice_activity_hook.md`](./voice_activity_hook.md)) retained as the **post-processor + no-ONNX fallback**.
-> **Status**: Research complete & primary-source audited 2026-12-06 — **decisions D1-D7 approved by the user 2026-12-05 (section 10)**; engineering corrections **C1-C9** and proposals **D8-D10** logged (section 10a); **primary-source re-validation 2026-12-06** ([`../reviews/m13_plan_validation_review.md`](../reviews/m13_plan_validation_review.md)) → research corrections **C-R1..C-R6** (section 10b); plan: [`../plans/m13_neural_speech_gate_plan.md`](../plans/m13_neural_speech_gate_plan.md) (legacy v1 deck: [`../plans/_legacy/m13_neural_speech_gate_plan.html`](../plans/_legacy/m13_neural_speech_gate_plan.html)). **Built:** `speech_gate` is in the default chain (Tasks 13-001, 001b, 001c, 001d and 13-003; the own network of 13-002 was removed on 2026-12-29); as built: [`DSP_SPECIFICATION.md` section 13](../../DSP_SPECIFICATION.md). Raw log: [`logs/m13_neural_vad_research_log.md`](./logs/m13_neural_vad_research_log.md).
+> **Status**: Research complete & primary-source audited 2026-12-06 — **decisions D1-D7 approved by the user 2026-12-05 (section 10)**; engineering corrections **C1-C9** and proposals **D8-D10** logged (section 10a); **primary-source re-validation 2026-12-06** ([`../reviews/m13_plan_validation_review.md`](../reviews/m13_plan_validation_review.md)) → research corrections **C-R1..C-R6** (section 10b); plan: [`../plans/m13_neural_speech_gate_plan.md`](../plans/m13_neural_speech_gate_plan.md) (legacy v1 deck: [`../plans/_legacy/m13_neural_speech_gate_plan.html`](../plans/_legacy/m13_neural_speech_gate_plan.html)). **Built:** `speech_gate` is in the default chain (Tasks 13-001, 001b, 001c, 001d and 13-003); as built: [`DSP_SPECIFICATION.md` section 13](../../DSP_SPECIFICATION.md). Raw log: [`logs/m13_neural_vad_research_log.md`](./logs/m13_neural_vad_research_log.md).
 > **Verification tags**: **[P]** primary source fetched/inspected directly (repo file, ONNX protobuf, HF/arXiv API, OpenSLR page) · **[S]** web-search summary · **[K]** prior knowledge.
 
 ---
@@ -17,20 +17,15 @@
 | Solution | Type & Verified Architecture | Weights licence | Streaming | Fit |
 | :--- | :--- | :--- | :-: | :--- |
 | **Silero VAD v5** [P] | 16 kHz (`tinygrad_model.py`): `n_fft=256`, `stride=128`, right reflect `pad=64`, STFT `Conv1d(1,258,k=256,s=128)` → mag (129) → 4 `Conv1d` (128, 64, 64, 128, k=3) → `LSTMCell(128,128)` → `Conv1d(128,1,1)` + sigmoid = **309,633 params** (243,585 excl. STFT). ONNX opset 16 (`silero_vad.onnx`, 2,204,103 B): inputs `input[?,?] f32`, `state[2,?,128] f32`, `sr[] i64`; outputs `output[?,1] f32`, `stateN[2,?,128] f32`; 512-spl (32 ms) hop + 64-spl context | **MIT** [P `LICENSE`], weights in repo (ONNX/JIT/safetensors) | yes (stateful) | **Use now as Track A pretrained baseline + teacher + benchmark.** Training data/code not published; uses LSTM (not purely conv). |
-| **MarbleNet v2.0** (NVIDIA NeMo) [P] | 1-D time-channel separable conv residual blocks (`MarbleNet-3x2x64` in ICASSP 2021 paper; multilingual frame-VAD v2.0 = **91.5 K params**, 20 ms frames). Paper evaluated 64 MFCCs vs log-mel (25 ms window, 10 ms stride, 512 FFT) and found **64 MFCCs** superior for noise-robust VAD [S] | NeMo code **Apache 2.0** [P]; weights **NVIDIA Open Model License** [P HF card] (not MIT/Apache) | yes (frame-based) | **Architecture template for Track B.** Weights benchmark-only unless NVIDIA license accepted. |
+| **MarbleNet v2.0** (NVIDIA NeMo) [P] | 1-D time-channel separable conv residual blocks (`MarbleNet-3x2x64` in ICASSP 2021 paper; multilingual frame-VAD v2.0 = **91.5 K params**, 20 ms frames). Paper evaluated 64 MFCCs vs log-mel (25 ms window, 10 ms stride, 512 FFT) and found **64 MFCCs** superior for noise-robust VAD [S] | NeMo code **Apache 2.0** [P]; weights **NVIDIA Open Model License** [P HF card] (not MIT/Apache) | yes (frame-based) | Weights benchmark-only unless NVIDIA license accepted. |
 | TEN VAD [P] | Neural, low-latency | Apache-2.0 **+ Agora no-compete clause** [P `LICENSE`] | yes | **Rejected** (restrictive non-standard licence). |
 | pyannote segmentation-3.0 [P] | SincNet + LSTM powerset segmentation, 10 s chunks | MIT [P HF tag], **gated=auto** download [P] | no (10 s windows) | Not for real-time gate; revisit for NN-2 overlap/diarization. |
 | SpeechBrain CRDNN libriparty [P] | CNN + RNN + DNN, double-windowing | Toolkit Apache 2.0 [S]; HF model card has **no license tag** [P] | no (chunked) | Benchmark only; ambiguous weight license. |
 | WebRTC VAD [K] | GMM, 10/20/30 ms frames | BSD-style [K] | yes | Non-neural comparison row in benchmarks. |
 | Personal VAD (arXiv 1908.04284v7) [P] | Speaker-conditioned 3-class frame-level VAD (non-speech / target / non-target), **130 K params** [P abstract] | Paper only | yes | Design reference for NN-2 (Task 13-004). |
 
-**Conclusion**: No existing open-source model is simultaneously purely convolutional, permissively redistributable, and retrainable for whispers/yells. **Plan: two-track.**
-- **Track A (Task 13-001, day one)**: wrap Silero VAD v5 (MIT) behind `VadModelRunner` + `IVoiceActivitySource` (with `HeuristicVadRunner` fallback when `onnxruntime` or the model file is absent, keeping CI green on `requirements-ci.txt`).
-- **Track B (Task 13-002)**: an own network. It was built without trained weights and removed on 2026-12-29; Silero stays the detector.
-
-## 3. Own network (removed)
-
-An own network was proposed here and removed on 2026-12-29; it was never trained. Silero is the detector.
+**Conclusion**: No existing open-source model is simultaneously purely convolutional, permissively redistributable, and retrainable for whispers/yells.
+**Plan (Task 13-001)**: wrap Silero VAD v5 (MIT) behind `VadModelRunner` + `IVoiceActivitySource` (with `HeuristicVadRunner` fallback when `onnxruntime` or the model file is absent, keeping CI green on `requirements-ci.txt`).
 
 ## 4. From probability to boolean gate
 
@@ -40,10 +35,6 @@ An own network was proposed here and removed on 2026-12-29; it was never trained
 4. **Gating of downstream nodes**: when closed in `GATE` mode, downstream nodes (AI denoise, EQ, compressor) receive digital silence (or `floorDb`) and never adapt to non-speech room/keyboard noise.
 5. **Fail policy (D3)**: model missing / worker exception / stall (> 500 ms) → default **`FAIL_OPEN`** (audio passes, `vad_fault = True`, surfaced in `dsp_health`), with `FAIL_CLOSED` selectable.
 6. **Level condition (as built, plan 13-001b)**: `SpeechLevelGate` follows the undelayed input with a mean-square power envelope (`5 ms` attack, `120 ms` release). Below `minLevelDb` (default **`-50 dBFS`**, `-80` switches it off, up to `-10`) the hop probability is set to `0` before smoothing and the state machine; while the gate is open the threshold is `6 dB` lower (hysteresis, as in [`noise_gate.md`](./noise_gate.md)). It rejects real but distant speech, which a speech/non-speech classifier cannot. The level and time values are engineering choices; no literature source is recorded for them.
-
-## 5. Training data (removed)
-
-The app trains no detector, so the list of data sets went with the own network on 2026-12-29.
 
 ## 6. Evaluation protocol
 - Metrics: frame-level F1, **false-alarm rate @ 2% false-rejection** (Zazo et al., Interspeech 2016 convention [P]: their raw-waveform CLDNN achieved >78% relative FA reduction at 2% FR **vs their DNN log-mel baseline**; the CLDNN also delays its label by 5 future frames, i.e. lookahead, which independently supports our lookahead design), onset latency (ms), clipped-onset rate, hangover overrun; per-SNR and per-style tables.
@@ -58,7 +49,6 @@ The app trains no detector, so the list of data sets went with the own network o
 ## 8. How this reshapes M13
 - **13-000** (this research & full plan deck) → **done**; 13-001 and 13-003 below are built.
 - **13-001** `SpeechGateNode` + runners (Silero v5 MIT adapter, Heuristic fallback, `SpscSampleRing`, `MonoHopFramer`, `VadInferenceWorker`, `IAsyncWorkerNode`, FSM, fade, catalog, `DefaultSettingsFactory`, `import_domains.py`, CLI, UI).
-- **13-002** own network: removed on 2026-12-29.
 - **13-003** Multi-client SSE/PTT hook (`VadHookBroadcasterService`, `VadHookController`, 3 routes) on top of `IVoiceActivitySource`.
 
 ## 9. Forward compatibility: NN-2 (speaker recognition) and conditional muting (Task 13-004)
@@ -70,13 +60,11 @@ The app trains no detector, so the list of data sets went with the own network o
 
 | ID | Question | Decision |
 | :-: | :--- | :--- |
-| D1 | Ship Silero v5 (MIT) as default weights until Track B beats it? | **Approved: yes** as default *backend*; 2026-12-06 (Q2): weights are **not redistributed**, fetched by the user from the pinned upstream commit |
+| D1 | Ship Silero v5 (MIT) as default weights? | **Approved: yes** as default *backend*; 2026-12-06 (Q2): weights are **not redistributed**, fetched by the user from the pinned upstream commit |
 | D2 | Runtime: `onnxruntime` vs pre-allocated numpy forward? | **Approved: `onnxruntime` first** (in `requirements.txt`, lazy-imported for CI); numpy forward documented |
 | D3 | Fail policy default | **Approved: `FAIL_OPEN`** with visible fault state; `FAIL_CLOSED` selectable |
-| D4 | EARS (CC BY-NC 4.0) in shipped weights? | No longer applies: the app trains no weights |
 | D5 | Lookahead / latency | ~~Approved: 60 ms default, selectable 20/40/60/100 ms~~ → **relaxed 2026-12-06 (Q4): ≤ 250 ms acceptable, default 150 ms**, selectable 20–250 ms → **as built (plan 13-001c, 2026-12-08): default 120 ms, selectable 20 ms–4 s** |
 | D6 | Keep heuristic hook as fallback | **Approved: yes** |
-| D7 | Training environment | No longer applies: the training tools were removed on 2026-12-29 |
 
 ## 10a. Engineering Corrections & Proposals from Code Audit (2026-12-06)
 

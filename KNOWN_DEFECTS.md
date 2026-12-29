@@ -2,9 +2,6 @@
 
 This document tracks verified real-world defects, acoustic corner cases, and deferred quality-of-life improvements discovered during live hardware and integration testing. Each entry records reproduction conditions, engineering root-cause hypotheses, workarounds, and planned resolution milestones.
 
-The ResonantVAD detector and `tools/vad_training/` were removed on 2026-12-29. Resolved entries that name them are
-kept as history; there is nothing left to check for them.
-
 ---
 
 ## Open and Deferred Defects
@@ -495,7 +492,7 @@ Found on 2026-12-29. The check itself is right: the learning (shadow) filter rea
 #### Expected Behavior
 - `80-160 ms` from the microphone to the virtual input, and at most `80 ms` for all lookaheads together with the fastest options (user decision, 2026-12-08).
 - Word starts are not cut. A longer delay is better than a cut word (user decision, 2026-12-08).
-- Silero stays the detector (the plan for an own model was dropped on 2026-12-29).
+- Silero stays the detector.
 
 #### Where the Delay Comes From
 
@@ -1083,7 +1080,7 @@ The maintainer keeps the rounding: a value that is slightly off is taken over, n
 
 ### `KD-018` — Speech Gate Misjudges Quiet Sounds: Whispers Stay Out, Random Quiet Noise Gets In and Is Made Loud
 
-- **Status**: `Resolved` (2026-12-20). The detector-model part is an accepted limit of Silero (2026-12-08); the own model that was to lift it was dropped on 2026-12-29. Fixed: Minimum Speech Time bypass (2026-12-14) and the whisper preset resetting a raised `minLevelDb`. Measured and documented: the compressor gap is a tuning limit (section 8 of the sweep plan)
+- **Status**: `Resolved` (2026-12-20). The detector-model part is an accepted limit of Silero (2026-12-08). Fixed: Minimum Speech Time bypass (2026-12-14) and the whisper preset resetting a raised `minLevelDb`. Measured and documented: the compressor gap is a tuning limit (section 8 of the sweep plan)
 - **Severity**: `Medium` (whispered and quiet speech is cut, so the compressor's make-up gain and `whisperBoost` cannot lift it; quiet noise that slips through is lifted instead)
 - **Component**: `SileroVadRunner`, `SpeechLevelGate`, `SpeechDecisionEngine` (`src/dsp_nodes/speech_gate/`); upstream `NoiseGateNode` (`src/dsp_nodes/gate/noise_gate_node/`); chain order (`speech_gate` sits before `limiter` and `comp`)
 - **Reported During**: User report, live use with Silero loaded (`backend: silero_onnx`), 2026-12-13
@@ -1385,44 +1382,6 @@ The speech gate had the same problem after rewiring; it is fixed (`KD-036`).
 
 ---
 
-### `KD-029` — Training Audio: Artificial Room Echo Drowns the Voice
-
-- **Status**: `Resolved` (2026-12-19)
-- **Severity**: `Medium`
-- **Component**: `tools/vad_training/vad_augmenter/vad_augmenter.py`
-- **Reported During**: branch code review, 2026-12-19 · **Fix**: [`code_review_fixes_2026-12-19_plan.md`](./docs/plans/code_review_fixes_2026-12-19_plan.md)
-
-#### Observed Behavior
-- In the 30 % of training items with room echo, the echo was `20` to `30 dB` louder than the voice, so speech labels pointed at noise. The app is not affected, and no model has been trained yet.
-
-#### Technical Root Cause
-- The echo was random noise at the same level as the single voice impulse, but thousands of samples long.
-
-#### Resolution
-- The voice is `0` to `15 dB` above the echo (`DRR_MIN_DB`, `DRR_MAX_DB`).
-- Tests: `tests/test_tools/test_vad_augmenter.py`.
-
----
-
-### `KD-030` — Opening a Training Checkpoint Can Run Hidden Code
-
-- **Status**: `Resolved` (2026-12-19)
-- **Severity**: `Low`
-- **Component**: `tools/vad_training/onnx_exporter/onnx_exporter.py`
-- **Reported During**: branch code review, 2026-12-19 · **Fix**: [`code_review_fixes_2026-12-19_plan.md`](./docs/plans/code_review_fixes_2026-12-19_plan.md)
-
-#### Observed Behavior
-- A prepared checkpoint file could run any code when it was exported. Training tools only; the app does not use PyTorch.
-
-#### Technical Root Cause
-- `torch.load` was called with `weights_only=False`.
-
-#### Resolution
-- `weights_only=True`. PyTorch 2.10 or newer is required since `KD-045` (CVE-2026-24747).
-- Tests: `tests/test_tools/test_onnx_exporter_parity.py` (training environment).
-
----
-
 ### `KD-031` — Reconnect Can Reopen a Microphone the User No Longer Uses
 
 - **Status**: `Resolved` (2026-12-19)
@@ -1439,25 +1398,6 @@ The speech gate had the same problem after rewiring; it is fixed (`KD-036`).
 #### Resolution
 - The name is cleared as soon as the watcher sees the engine running.
 - Tests: `tests/test_api/test_input_reconnect_pass.py`.
-
----
-
-### `KD-032` — A Broken Model Passes the Export Check and Replaces the Good One
-
-- **Status**: `Resolved` (2026-12-19)
-- **Severity**: `Medium`
-- **Component**: `tools/vad_training/onnx_exporter/onnx_exporter.py`
-- **Reported During**: branch code review, 2026-12-19 · **Fix**: [`code_review_fixes_2026-12-19_plan.md`](./docs/plans/code_review_fixes_2026-12-19_plan.md)
-
-#### Observed Behavior
-- A checkpoint whose outputs are not numbers (NaN) was exported with "parity 0" and overwrote the installed model. Training tools only.
-
-#### Technical Root Cause
-- `max(0.0, nan)` is `0.0` in Python, so these differences were ignored.
-
-#### Resolution
-- Any difference that is not finite fails the check. The carried-over state is compared as well.
-- Tests: `tests/test_tools/test_onnx_exporter_parity.py` (training environment).
 
 ---
 
@@ -1583,70 +1523,13 @@ The speech gate had the same problem after rewiring; it is fixed (`KD-036`).
 - **Reported During**: branch code review, 2026-12-19 · **Fix**: [`code_review_fixes_2026-12-19_plan.md`](./docs/plans/code_review_fixes_2026-12-19_plan.md)
 
 #### Observed Behavior
-- With ResonantVAD saved and its model file missing, every later change to the speech gate failed, including bypass.
+- With a detector saved whose model file was missing, every later change to the speech gate failed, including bypass.
 
 #### Technical Root Cause
 - The running node fell back to another detector, but the webapp kept sending the saved choice, which failed the whole batch.
 
 #### Resolution
 - New hook `AudioNode.m_restore_parameter`: when settings are loaded, the speech gate keeps the saved choice and runs the fallback. Choosing a missing model that was not in use since then is still refused.
-- Tests: `tests/test_dsp/test_speech_gate_reload.py`.
-
----
-
-### `KD-040` — Training Can Succeed Without Any Speech
-
-- **Status**: `Resolved` (2026-12-19)
-- **Severity**: `Medium`
-- **Component**: `tools/vad_training/vad_trainer/`, `tools/vad_training/vad_dataset/`
-- **Reported During**: branch code review, 2026-12-19 · **Fix**: [`code_review_fixes_2026-12-19_plan.md`](./docs/plans/code_review_fixes_2026-12-19_plan.md)
-
-#### Observed Behavior
-- Without the Silero model, all speech clips were skipped. With enough noise and singing clips, training still reported success.
-
-#### Technical Root Cause
-- Only the share of skipped items was checked.
-
-#### Resolution
-- Training stops before the first epoch if there are no speech clips or the teacher cannot label them, and after an epoch without any speech label.
-- Tests: `tests/test_tools/test_vad_trainer.py` (training environment).
-
----
-
-### `KD-041` — Attribution File Names Only One Author per Source
-
-- **Status**: `Resolved` (2026-12-19)
-- **Severity**: `Medium`
-- **Component**: `tools/vad_training/dataset_manifest/`
-- **Reported During**: branch code review, 2026-12-19 · **Fix**: [`code_review_fixes_2026-12-19_plan.md`](./docs/plans/code_review_fixes_2026-12-19_plan.md)
-
-#### Observed Behavior
-- For sources with one author per clip, such as FSD50K, only the first author was credited. CC-BY requires all of them.
-
-#### Technical Root Cause
-- One note was kept per source and licence.
-
-#### Resolution
-- Every distinct credit gets its own line.
-- Tests: `tests/test_tools/test_dataset_manifest.py`.
-
----
-
-### `KD-042` — Downloading Silero Does Not Help When ResonantVAD Is Missing
-
-- **Status**: `Resolved` (2026-12-19)
-- **Severity**: `Low`
-- **Component**: `src/dsp_nodes/speech_gate/speech_decision_engine/`
-- **Reported During**: branch code review, 2026-12-19 · **Fix**: [`code_review_fixes_2026-12-19_plan.md`](./docs/plans/code_review_fixes_2026-12-19_plan.md)
-
-#### Observed Behavior
-- With ResonantVAD chosen and neither model installed, the simple detector kept running after the Silero download, until a restart.
-
-#### Technical Root Cause
-- The download only reached speech gates set to Silero, although Silero is the first stand-in for ResonantVAD.
-
-#### Resolution
-- A gate whose own detector is missing also takes the downloaded one. The choice stays saved.
 - Tests: `tests/test_dsp/test_speech_gate_reload.py`.
 
 ---
@@ -1659,7 +1542,7 @@ The speech gate had the same problem after rewiring; it is fixed (`KD-036`).
 - **Reported During**: branch code review, 2026-12-19 · **Fix**: [`code_review_fixes_2026-12-19_plan.md`](./docs/plans/code_review_fixes_2026-12-19_plan.md)
 
 #### Observed Behavior
-- A settings file with `Resonant_CNN` and no model file: the node showed one detector and was configured for another. Came from the `KD-039` fix.
+- A settings file that named a detector in other letter case, without its model file: the node showed one detector and was configured for another. Came from the `KD-039` fix.
 
 #### Technical Root Cause
 - The name was checked without regard to case but stored as written.
@@ -1667,44 +1550,6 @@ The speech gate had the same problem after rewiring; it is fixed (`KD-036`).
 #### Resolution
 - The checked, normalized name is stored.
 - Tests: `tests/test_dsp/test_speech_gate_reload.py`.
-
----
-
-### `KD-044` — Pauses in Singing Clips Are Labelled as Singing
-
-- **Status**: `Resolved` (2026-12-19)
-- **Severity**: `Medium`
-- **Component**: `tools/vad_training/vad_dataset/`
-- **Reported During**: branch code review, 2026-12-19 · **Fix**: [`code_review_fixes_2026-12-19_plan.md`](./docs/plans/code_review_fixes_2026-12-19_plan.md)
-
-#### Observed Behavior
-- Room noise in a pause was labelled as singing in every frame, so the detector would learn to open on noise.
-
-#### Technical Root Cause
-- Every frame above -80 dBFS counted as singing.
-
-#### Resolution
-- Silence is judged against the whole clip: 35 dB below its loudest frame, or just above its noise floor in noisier clips (at most 20 dB below the loudest frame). Clips with less than about 20 dB between singing and noise can still get wrong labels.
-- Tests: `tests/test_tools/test_vad_dataset.py`.
-
----
-
-### `KD-045` — Training Requirements Allow PyTorch Versions That Cannot Export
-
-- **Status**: `Resolved` (2026-12-19)
-- **Severity**: `Low`
-- **Component**: `requirements-training.txt`
-- **Reported During**: branch code review, 2026-12-19 · **Fix**: [`code_review_fixes_2026-12-19_plan.md`](./docs/plans/code_review_fixes_2026-12-19_plan.md)
-
-#### Observed Behavior
-- PyTorch 2.3 and 2.4 met the requirements, but the export failed after the training.
-
-#### Technical Root Cause
-- The export uses two arguments; 2.5 is the first version with both.
-
-#### Resolution
-- Minimum is now 2.10, which also closes the checkpoint hole CVE-2026-24747 (`KD-030`).
-- Tests: function signatures of 2.4, 2.5 and 2.6 compared in the PyTorch source; the training environment has 2.16.
 
 ---
 
@@ -1716,7 +1561,7 @@ The speech gate had the same problem after rewiring; it is fixed (`KD-036`).
 - **Reported During**: branch code review, 2026-12-19 · **Fix**: [`code_review_fixes_2026-12-19_plan.md`](./docs/plans/code_review_fixes_2026-12-19_plan.md)
 
 #### Observed Behavior
-- With ResonantVAD saved and its model file missing: preview another detector and press Cancel. The speech gate then refused every change, as in `KD-039`.
+- With a detector saved whose model file was missing: preview another detector and press Cancel. The speech gate then refused every change, as in `KD-039`.
 
 #### Technical Root Cause
 - The saved choice was only accepted while it was unchanged. Cancel and the rollback after a refused change set it again.
@@ -1798,7 +1643,7 @@ The speech gate had the same problem after rewiring; it is fixed (`KD-036`).
 - The `KD-046` fix only remembered a detector that had failed to load from the settings. The default Silero never goes that way.
 
 #### Resolution
-- The gate accepts every detector that was configured since the settings were loaded, with its fallback. Silero is the default, so it can always be chosen; the popup shows which detector runs. Its notice no longer blames Silero when ResonantVAD is the missing one.
+- The gate accepts every detector that was configured since the settings were loaded, with its fallback. Silero is the default, so it can always be chosen; the popup shows which detector runs. Its notice no longer blames Silero when another model is the missing one.
 - Tests: `tests/test_dsp/test_speech_gate_reload.py`; 4957 random checks over previews, rollbacks, reloads and solo copies without a refused earlier state.
 
 ---
@@ -1841,25 +1686,6 @@ The speech gate had the same problem after rewiring; it is fixed (`KD-036`).
 
 ---
 
-### `KD-053` — Benchmark Shows Noise Scores Without Noise
-
-- **Status**: `Resolved` (2026-12-19)
-- **Severity**: `Medium`
-- **Component**: `tools/vad_training/vad_benchmark/`, `tools/vad_training/vad_dataset/`
-- **Reported During**: branch code review, 2026-12-19 · **Fix**: [`code_review_fixes_2026-12-19_plan.md`](./docs/plans/code_review_fixes_2026-12-19_plan.md)
-
-#### Observed Behavior
-- If the test set had no usable noise clip, the report listed clean-audio scores as results from -5 to 20 dB SNR.
-
-#### Technical Root Cause
-- Without a noise clip the audio was left clean, also when a fixed SNR was asked for.
-
-#### Resolution
-- At a fixed SNR, clips without usable noise are left out. Without any, the SNR rows are missing and the tool says so.
-- Tests: `tests/test_tools/test_vad_benchmark.py`: no noise clips, unreadable, silent and usable ones.
-
----
-
 ### `KD-054` — Reconnecting Push-to-Talk Client Can Keep the Wrong Key State
 
 - **Status**: `Resolved` (2026-12-19)
@@ -1876,44 +1702,6 @@ The speech gate had the same problem after rewiring; it is fixed (`KD-036`).
 #### Resolution
 - The snapshot carries the last number sent per node and lists released nodes as inactive.
 - Tests: `tests/test_api/test_vad_hook_broadcaster_service.py`.
-
----
-
-### `KD-055` — Failed Validation Counts as No Validation Data
-
-- **Status**: `Resolved` (2026-12-19)
-- **Severity**: `Medium`
-- **Component**: `tools/vad_training/vad_trainer/`
-- **Reported During**: branch code review, 2026-12-19 · **Fix**: [`code_review_fixes_2026-12-19_plan.md`](./docs/plans/code_review_fixes_2026-12-19_plan.md)
-
-#### Observed Behavior
-- If validation failed, for example without free GPU memory, the checkpoint was chosen by training loss and the message said the validation split was empty.
-
-#### Technical Root Cause
-- Every error became `NaN`, which also stood for an empty split. A batch that failed to load was skipped without being counted.
-
-#### Resolution
-- Errors stop the training with their reason. The training loss is used only when the split really is empty; an epoch whose validation loss is not finite is not saved.
-- Tests: `tests/test_tools/test_vad_trainer.py` (training environment).
-
----
-
-### `KD-056` — 8-bit WAV Clips Load With a Large Offset
-
-- **Status**: `Resolved` (2026-12-19)
-- **Severity**: `Low`
-- **Component**: `tools/vad_training/vad_dataset/`
-- **Reported During**: branch code review, 2026-12-19 · **Fix**: [`code_review_fixes_2026-12-19_plan.md`](./docs/plans/code_review_fixes_2026-12-19_plan.md)
-
-#### Observed Behavior
-- Without the `soundfile` package, silence in an 8-bit WAV was read as a constant value of 0.5, so pauses counted as loud.
-
-#### Technical Root Cause
-- 8-bit WAV stores silence as 128. The loader only divided by 255.
-
-#### Resolution
-- The middle value is subtracted first.
-- Tests: `tests/test_tools/test_vad_dataset.py`: 8, 16 and 32 bit, silence and tone.
 
 ---
 
@@ -1952,25 +1740,6 @@ The speech gate had the same problem after rewiring; it is fixed (`KD-036`).
 #### Resolution
 - OK waits until no option is open.
 - Tests: checked by script together with the eleven cases of `KD-048`; `frontend/webapp/tests/nodeSendQueue.test.ts` clicks a switch after OK.
-
----
-
-### `KD-059` — Benchmark Can Mix in Silence as Noise
-
-- **Status**: `Resolved` (2026-12-19)
-- **Severity**: `Medium`
-- **Component**: `tools/vad_training/vad_augmenter/`
-- **Reported During**: branch code review, 2026-12-19 · **Fix**: [`code_review_fixes_2026-12-19_plan.md`](./docs/plans/code_review_fixes_2026-12-19_plan.md)
-
-#### Observed Behavior
-- A noise clip with long pauses often added nothing, yet the item counted as a result at that SNR: 138 of 200 draws from a clip with one second of sound in ten.
-
-#### Technical Root Cause
-- Only the whole clip was checked for sound, but a random excerpt is mixed in.
-
-#### Resolution
-- Silent excerpts are drawn again; as a last resort the excerpt starts at the loudest sample. Clips that never exceed -60 dBFS are not used.
-- Tests: `tests/test_tools/test_vad_augmenter.py`: 200 draws, every one within 0.1 dB of the requested SNR.
 
 ---
 

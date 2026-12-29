@@ -283,7 +283,7 @@ class TestSpeechGateReload:
     def test_download_replaces_the_fallback_of_the_missing_model(
         self, monkeypatch: pytest.MonkeyPatch, download_works: bool
     ) -> None:
-        """KD-042: Silero takes over from the heuristic detector once its model is there."""
+        """Silero takes over from the heuristic detector once its model is there."""
         try:
             real_create = VadRunnerFactory.s_Create
             installed = [False]

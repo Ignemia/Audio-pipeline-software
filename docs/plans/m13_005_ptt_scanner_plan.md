@@ -1,6 +1,6 @@
 # M13 Plan v1.1: Push-to-Talk Scanner: Local Labeled Recordings
 
-> **Status: deferred (user, 2026-12-19).** Built in the last prototype stage together with user customisation. The network training it was meant to serve was removed on 2026-12-29. Section 9 D9-D12 record the user's new requirements (standalone app, 4 h limit, hourly notice, %LOCALAPPDATA% storage); they replace the in-app parts of v1.0.
+> **Status: deferred (user, 2026-12-19).** Built in the last prototype stage together with user customisation. Section 9 D9-D12 record the user's new requirements (standalone app, 4 h limit, hourly notice, %LOCALAPPDATA% storage); they replace the in-app parts of v1.0.
 > **Interactive view**: docs deck `docs/plans/index.html#/milestone?m=m13&tab=plan` (data: `docs/deck_data/plans/m13_t13005.json`).
 > **Research**: [GetAsyncKeyState](https://learn.microsoft.com/windows/win32/api/winuser/nf-winuser-getasynckeystate) (one key, works without focus, blocked by UIPI), [Chronset](https://link.springer.com/10.3758/s13428-016-0830-1) (speech onsets still need human checks). No published dataset with push-to-talk press labels was found, so press-to-speech delays must be measured on our own clips.
 

@@ -196,7 +196,6 @@ Nobody may lose data:
 Not touched:
 
 - **`ra-` in element ids and CSS classes.** About 2,350 lines use it, and the brief says to keep element ids.
-- **ResonantVAD**, the name of the voice detection model, not of the app (the model was removed on 2026-12-29).
 - **Records of the past:** older CHANGELOG entries, release notes, reviews, `docs/plans/_legacy`, `design/mockup_legacy`. The other plans use the new names, because the docs deck links them to the code.
 - **Local folder and GitHub repository.** They are called "Audio pipeline software", not ResonantAudio.
 
