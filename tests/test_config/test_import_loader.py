@@ -3,7 +3,6 @@
 from src.audio import BufferSizePreset
 from src.common import NodeIdNormalizer
 from src.config import (
-    DefaultSettingsFactory,
     ImportAction,
     ImportReportJsonKeys,
     ReportValueFormatter,
@@ -11,7 +10,6 @@ from src.config import (
     SettingsImportReport,
     SettingsJsonKeys,
     SettingsSchemaConstants,
-    UserSettingsDocument,
 )
 from src.config.canvas_layout_constants import CanvasLayoutConstants
 from src.config.import_report_paths import ImportReportPaths
@@ -21,50 +19,16 @@ from src.dsp_nodes.compressor import CompressorConstants
 from src.dsp_nodes.gate import GateConstants
 from tests.support.import_loader_constants import ImportLoaderConstants
 from tests.support.loader_probe import LoaderProbe
+from tests.support.tuned_import_baseline import TunedImportBaseline
 
 
 class TestTolerantImportMergeMatrix:
     """Merge, clamp, reject, and canonicalize fields per 21-001A tolerance matrix."""
 
-    def setup_method(self) -> bool:
-        """Build baseline settings snapshot with tuned compressor threshold."""
-        try:
-            baseline = DefaultSettingsFactory.s_CreateDefaultDocument()
-            nodes = baseline.m_get_nodes()
-            tuned_comp = nodes[NodeIds.COMP].m_with_updates(
-                params={"thresh": ImportLoaderConstants.TUNED_COMP_THRESH}
-            )
-            self.m_current: UserSettingsDocument = baseline.m_with_updates(
-                nodes={**nodes, NodeIds.COMP: tuned_comp}
-            )
-            return True
-        except Exception:
-            raise
-        finally:
-            pass
-
-    def __m_merge(self, payload: object) -> LoaderProbe:
-        """Run TolerantSettingsLoader against stored baseline snapshot."""
-        try:
-            return LoaderProbe(self.m_current, payload)
-        except Exception:
-            raise
-        finally:
-            pass
-
-    def m_path_of(self, *segments: str) -> str:
-        """Join report path segments with the catalog separator."""
-        try:
-            return ImportReportPaths.SEPARATOR.join(segments)
-        except Exception:
-            raise
-        finally:
-            pass
-
-    def __m_gate_params_path(self, key: str) -> str:
+    def __m_gate_params_path(self, result: LoaderProbe, key: str) -> str:
         """Build dotted report path for a NoiseGate parameter key."""
         try:
-            return self.m_path_of(
+            return result.m_path(
                 ImportReportPaths.NODES,
                 NodeIds.GATE,
                 SettingsJsonKeys.PARAMS,
@@ -78,7 +42,7 @@ class TestTolerantImportMergeMatrix:
     def test_partial_nodes_merge_keeps_current_values(self) -> None:
         """Verify partial node updates keep untouched node parameters intact."""
         try:
-            result = self.__m_merge(
+            result = TunedImportBaseline.s_Merge(
                 {
                     SettingsJsonKeys.NODES: {
                         NodeIds.GATE: {
@@ -111,7 +75,7 @@ class TestTolerantImportMergeMatrix:
     def test_empty_file_keeps_the_current_document(self) -> None:
         """Verify empty object preserves current configuration and records absent-version note."""
         try:
-            result = self.__m_merge({})
+            result = TunedImportBaseline.s_Merge({})
             document = result.m_get_document()
             assert document is not None
             assert document.m_get_edges() == result.m_current.m_get_edges()
@@ -150,7 +114,7 @@ class TestTolerantImportMergeMatrix:
     def test_unknown_node_id_is_rejected_not_created(self) -> None:
         """Verify unknown node entries are rejected without adding spurious nodes."""
         try:
-            result = self.__m_merge(
+            result = TunedImportBaseline.s_Merge(
                 {
                     SettingsJsonKeys.NODES: {
                         ImportLoaderConstants.UNKNOWN_NODE_ID: {
@@ -176,7 +140,7 @@ class TestTolerantImportMergeMatrix:
     def test_unknown_param_is_rejected_while_valid_siblings_apply(self) -> None:
         """Verify invalid parameter keys fail individually while sibling keys apply."""
         try:
-            result = self.__m_merge(
+            result = TunedImportBaseline.s_Merge(
                 {
                     SettingsJsonKeys.NODES: {
                         NodeIds.GATE: {
@@ -193,7 +157,7 @@ class TestTolerantImportMergeMatrix:
             )
             assert ImportLoaderConstants.UNKNOWN_PARAM not in result.m_get_params(NodeIds.GATE)
             assert (
-                self.__m_gate_params_path(ImportLoaderConstants.UNKNOWN_PARAM)
+                self.__m_gate_params_path(result, ImportLoaderConstants.UNKNOWN_PARAM)
                 in result.m_get_paths(ImportAction.REJECTED)
             )
             assert result.m_get_count(ImportAction.REJECTED) == 1
@@ -207,7 +171,7 @@ class TestTolerantImportMergeMatrix:
         try:
             gate_dom = NodeIdNormalizer.s_ToDomNodeId(NodeIds.GATE)
             _, gate_y = CanvasLayoutConstants.LEGACY_GATE_PLACE
-            result = self.__m_merge(
+            result = TunedImportBaseline.s_Merge(
                 {
                     SettingsJsonKeys.NODES: {
                         NodeIds.GATE: {
@@ -256,7 +220,7 @@ class TestTolerantImportMergeMatrix:
     def test_discrete_domains_reject_instead_of_snapping(self) -> None:
         """Verify off-domain discrete fields reject without snapping to closest choice."""
         try:
-            result = self.__m_merge(
+            result = TunedImportBaseline.s_Merge(
                 {
                     SettingsJsonKeys.GLOBAL: {
                         SettingsJsonKeys.BUFFER_SIZE: ImportLoaderConstants.OFF_DOMAIN_BUFFER_SIZE,
@@ -290,7 +254,7 @@ class TestTolerantImportMergeMatrix:
     def test_supported_discrete_values_apply_after_canonicalization(self) -> None:
         """Verify string-encoded ints and canonicalizable discrete tokens apply cleanly."""
         try:
-            result = self.__m_merge(
+            result = TunedImportBaseline.s_Merge(
                 {
                     SettingsJsonKeys.GLOBAL: {
                         SettingsJsonKeys.BUFFER_SIZE: str(BufferSizePreset.ULTRA_LOW.value),
@@ -322,7 +286,7 @@ class TestTolerantImportMergeMatrix:
     def test_bad_types_are_rejected_per_field(self) -> None:
         """Verify bad container or primitive field types reject locally while valid fields apply."""
         try:
-            result = self.__m_merge(
+            result = TunedImportBaseline.s_Merge(
                 {
                     SettingsJsonKeys.NODES: {
                         NodeIds.GATE: {
@@ -362,7 +326,7 @@ class TestTolerantImportMergeMatrix:
     def test_boolean_and_non_finite_numbers_are_refused(self) -> None:
         """Verify booleans and NaN/Inf numeric representations are rejected per field."""
         try:
-            result = self.__m_merge(
+            result = TunedImportBaseline.s_Merge(
                 {
                     SettingsJsonKeys.NODES: {
                         NodeIds.GATE: {
@@ -376,8 +340,8 @@ class TestTolerantImportMergeMatrix:
             )
             assert result.m_get_params(NodeIds.GATE)["thresh"] == GateConstants.DEFAULT_THRESH_DB
             assert result.m_get_paths(ImportAction.REJECTED) == [
-                self.__m_gate_params_path("thresh"),
-                self.__m_gate_params_path("hold"),
+                self.__m_gate_params_path(result, "thresh"),
+                self.__m_gate_params_path(result, "hold"),
             ]
         except Exception:
             raise

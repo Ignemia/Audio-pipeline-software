@@ -7,7 +7,6 @@ import pytest
 
 from src.api import ApiRouteConstants, HttpStatusMapper
 from src.config import (
-    DefaultSettingsFactory,
     ImportAction,
     ImportReportConstants,
     ImportReportJsonKeys,
@@ -15,58 +14,22 @@ from src.config import (
     SettingsImportReport,
     SettingsJsonKeys,
     SettingsSchemaConstants,
-    UserSettingsDocument,
 )
 from src.config.import_report_paths import ImportReportPaths
 from src.dsp_core import NodeIds, ServiceResult, StatusCode
 from src.dsp_graph import GraphConstants, GraphJsonKeys
 from tests.support.damaged_import_cases import DamagedImportCases
 from tests.support.import_loader_constants import ImportLoaderConstants
-from tests.support.loader_probe import LoaderProbe
+from tests.support.tuned_import_baseline import TunedImportBaseline
 
 
 class TestTolerantImportEdgeAndReportMatrix:
     """Version refusal, out-of-scope skipping, graph edge pruning, and report invariants."""
 
-    def setup_method(self) -> bool:
-        """Build baseline settings snapshot with tuned compressor threshold."""
-        try:
-            baseline = DefaultSettingsFactory.s_CreateDefaultDocument()
-            nodes = baseline.m_get_nodes()
-            tuned_comp = nodes[NodeIds.COMP].m_with_updates(
-                params={"thresh": ImportLoaderConstants.TUNED_COMP_THRESH}
-            )
-            self.m_current: UserSettingsDocument = baseline.m_with_updates(
-                nodes={**nodes, NodeIds.COMP: tuned_comp}
-            )
-            return True
-        except Exception:
-            raise
-        finally:
-            pass
-
-    def __m_merge(self, payload: object) -> LoaderProbe:
-        """Run TolerantSettingsLoader against stored baseline snapshot."""
-        try:
-            return LoaderProbe(self.m_current, payload)
-        except Exception:
-            raise
-        finally:
-            pass
-
-    def m_path_of(self, *segments: str) -> str:
-        """Join report path segments with the catalog separator."""
-        try:
-            return ImportReportPaths.SEPARATOR.join(segments)
-        except Exception:
-            raise
-        finally:
-            pass
-
     def test_future_schema_version_refuses_the_whole_file(self) -> None:
         """Verify newer schema_version refuses the entire import cleanly as INVALID_PARAMETER."""
         try:
-            result = self.__m_merge(
+            result = TunedImportBaseline.s_Merge(
                 {
                     SettingsJsonKeys.SCHEMA_VERSION: ImportLoaderConstants.FUTURE_SCHEMA_VERSION,
                     SettingsJsonKeys.NODES: {
@@ -92,7 +55,7 @@ class TestTolerantImportEdgeAndReportMatrix:
     def test_missing_and_unparsable_schema_version_are_best_effort(self) -> None:
         """Verify missing and unparsable schema_version notes still merge valid fields."""
         try:
-            missing = self.__m_merge(
+            missing = TunedImportBaseline.s_Merge(
                 {
                     SettingsJsonKeys.NODES: {
                         NodeIds.GATE: {SettingsJsonKeys.PARAMS: {"thresh": -44.0}}
@@ -107,7 +70,7 @@ class TestTolerantImportEdgeAndReportMatrix:
                 ImportLoaderConstants.UNPARSABLE_SCHEMA_VERSION,
                 ImportLoaderConstants.NEGATIVE_SCHEMA_VERSION,
             ):
-                result = self.__m_merge(
+                result = TunedImportBaseline.s_Merge(
                     {
                         SettingsJsonKeys.SCHEMA_VERSION: raw_version,
                         SettingsJsonKeys.NODES: {
@@ -126,7 +89,7 @@ class TestTolerantImportEdgeAndReportMatrix:
     def test_the_upgrade_of_a_first_version_file_adds_no_report_line(self) -> None:
         """A file without window state is not told that its window state was skipped."""
         try:
-            result = self.__m_merge(
+            result = TunedImportBaseline.s_Merge(
                 {SettingsJsonKeys.SCHEMA_VERSION: SettingsSchemaConstants.MIN_SCHEMA_VERSION}
             )
             assert result.m_result.m_is_ok()
@@ -139,7 +102,7 @@ class TestTolerantImportEdgeAndReportMatrix:
     def test_legacy_version_is_migrated_before_merging(self) -> None:
         """Verify legacy schema payloads migrate before tolerant merge proceeds."""
         try:
-            result = self.__m_merge(
+            result = TunedImportBaseline.s_Merge(
                 {
                     SettingsJsonKeys.SCHEMA_VERSION: ImportLoaderConstants.LEGACY_SCHEMA_VERSION,
                     SettingsJsonKeys.NODES: {
@@ -164,7 +127,7 @@ class TestTolerantImportEdgeAndReportMatrix:
     def test_an_export_of_the_former_name_is_imported(self) -> None:
         """A file exported as Resonant Audio merges like one of the current name."""
         try:
-            result = self.__m_merge(
+            result = TunedImportBaseline.s_Merge(
                 {
                     "document_kind": "resonantaudio-settings",
                     "exported_at_iso": "2026-11-01T10:00:00Z",
@@ -187,7 +150,7 @@ class TestTolerantImportEdgeAndReportMatrix:
     def test_out_of_scope_state_and_envelope_metadata_are_skipped(self) -> None:
         """Verify UI window, audition, and export envelope keys are skipped cleanly."""
         try:
-            raw = json.loads(json.dumps(self.m_current.m_to_dict()))
+            raw = json.loads(json.dumps(TunedImportBaseline.s_CreateDocument().m_to_dict()))
             raw[SettingsJsonKeys.UI] = {
                 SettingsJsonKeys.WINDOW_WIDTH: 999,
                 SettingsJsonKeys.WINDOW_HEIGHT: 555,
@@ -198,13 +161,13 @@ class TestTolerantImportEdgeAndReportMatrix:
             }
             for key in SettingsImportConstants.ENVELOPE_KEYS:
                 raw[key] = "probe"
-            result = self.__m_merge(raw)
+            result = TunedImportBaseline.s_Merge(raw)
             document = result.m_get_document()
             assert document is not None
-            assert document.m_get_ui().m_get_width() == self.m_current.m_get_ui().m_get_width()
+            assert document.m_get_ui().m_get_width() == result.m_current.m_get_ui().m_get_width()
             assert (
                 document.m_get_audition().m_to_dict()
-                == self.m_current.m_get_audition().m_to_dict()
+                == result.m_current.m_get_audition().m_to_dict()
             )
             skipped = result.m_get_paths(ImportAction.SKIPPED)
             assert ImportReportPaths.UI in skipped
@@ -222,10 +185,7 @@ class TestTolerantImportEdgeAndReportMatrix:
     def test_edges_with_unknown_or_unsafe_endpoints_are_dropped(self) -> None:
         """Verify self-loops, unknown endpoints, and cycle-causing edges reject cleanly."""
         try:
-            edges_path = self.m_path_of(
-                ImportReportPaths.GRAPH, SettingsJsonKeys.EDGES
-            )
-            result = self.__m_merge(
+            result = TunedImportBaseline.s_Merge(
                 {
                     SettingsJsonKeys.GRAPH: {
                         SettingsJsonKeys.ACTIVE_NODES: ["input", NodeIds.GATE, "output"],
@@ -253,6 +213,7 @@ class TestTolerantImportEdgeAndReportMatrix:
             assert (NodeIds.GATE, ImportLoaderConstants.GHOST_NODE_ID) not in pairs
             assert ("output", "input") not in pairs
             rejected = result.m_get_paths(ImportAction.REJECTED)
+            edges_path = result.m_path(ImportReportPaths.GRAPH, SettingsJsonKeys.EDGES)
             for index in (1, 2, 4):
                 assert f"{edges_path}[{index}]" in rejected
             assert result.m_get_count(ImportAction.REJECTED) == 3
@@ -265,10 +226,10 @@ class TestTolerantImportEdgeAndReportMatrix:
         """The report names the second copy of a connection, not a node."""
         try:
             edge = {"source_id": "input", "target_id": "output"}
-            result = self.__m_merge(
+            result = TunedImportBaseline.s_Merge(
                 {SettingsJsonKeys.GRAPH: {SettingsJsonKeys.EDGES: [edge, dict(edge)]}}
             )
-            repeat = self.m_path_of(ImportReportPaths.GRAPH, SettingsJsonKeys.EDGES)
+            repeat = result.m_path(ImportReportPaths.GRAPH, SettingsJsonKeys.EDGES)
             assert result.m_get_paths(ImportAction.REJECTED) == [f"{repeat}[1]"]
             reason = result.m_get_actions(ImportAction.REJECTED)[0][ImportReportJsonKeys.REASON]
             assert reason == SettingsImportConstants.MSG_EDGE_DUPLICATE
@@ -280,7 +241,7 @@ class TestTolerantImportEdgeAndReportMatrix:
     def test_report_entries_shape_truncation_and_no_404_token_leak(self) -> None:
         """Verify report schema, truncation accuracy, and clean HTTP error messages."""
         try:
-            result = self.__m_merge(
+            result = TunedImportBaseline.s_Merge(
                 {
                     SettingsJsonKeys.NODES: {
                         NodeIds.GATE: {
@@ -339,7 +300,7 @@ class TestTolerantImportEdgeAndReportMatrix:
             assert isinstance(notes, list)
             assert any("more are left out" in str(note) for note in notes)
 
-            root_bad = self.__m_merge(ImportLoaderConstants.NOT_AN_OBJECT)
+            root_bad = TunedImportBaseline.s_Merge(ImportLoaderConstants.NOT_AN_OBJECT)
             assert root_bad.m_result.m_is_err()
             assert root_bad.m_result.m_get_code() == StatusCode.INVALID_PARAMETER
             assert root_bad.m_get_paths(ImportAction.REJECTED) == [
@@ -354,7 +315,7 @@ class TestTolerantImportEdgeAndReportMatrix:
         """Verify a huge value of the file is reported only up to the column cap."""
         try:
             long_text = "x" * (ImportReportConstants.MAX_REPORT_VALUE_CHARS * 100)
-            result = self.__m_merge(
+            result = TunedImportBaseline.s_Merge(
                 {
                     SettingsJsonKeys.NODES: {
                         NodeIds.GATE: {SettingsJsonKeys.PARAMS: {"thresh": long_text}}
@@ -376,7 +337,7 @@ class TestTolerantImportEdgeAndReportMatrix:
         try:
             long_id = "x" * (ImportReportConstants.MAX_REPORT_VALUE_CHARS * 100)
             wire = {GraphJsonKeys.SOURCE_ID: long_id, GraphJsonKeys.TARGET_ID: NodeIds.OUTPUT}
-            result = self.__m_merge(
+            result = TunedImportBaseline.s_Merge(
                 {
                     SettingsJsonKeys.GRAPH: {
                         SettingsJsonKeys.ACTIVE_NODES: [long_id],
@@ -406,13 +367,13 @@ class TestTolerantImportEdgeAndReportMatrix:
     ) -> None:
         """Verify one broken part is refused with its path and the document stays."""
         try:
-            result = self.__m_merge(payload)
+            result = TunedImportBaseline.s_Merge(payload)
             rejected = result.m_get_actions(ImportAction.REJECTED)
             assert [entry[ImportReportJsonKeys.PATH] for entry in rejected] == [path]
             assert str(rejected[0][ImportReportJsonKeys.REASON]).startswith(message)
             document = result.m_get_document()
             assert document is not None
-            assert document.m_to_dict() == self.m_current.m_to_dict()
+            assert document.m_to_dict() == result.m_current.m_to_dict()
         except Exception:
             raise
         finally:
@@ -424,14 +385,15 @@ class TestTolerantImportEdgeAndReportMatrix:
             limit = 4
             monkeypatch.setattr(GraphConstants, "MAX_EDGES", limit)
             ends = (NodeIds.INPUT, NodeIds.OUTPUT)
-            middle = [node_id for node_id in self.m_current.m_get_nodes() if node_id not in ends]
+            nodes = TunedImportBaseline.s_CreateDocument().m_get_nodes()
+            middle = [node_id for node_id in nodes if node_id not in ends]
             ordered = [NodeIds.INPUT, *middle, NodeIds.OUTPUT]
             edges = [  # the first wire reaches the output, the others are a side branch
                 {"source_id": source, "target_id": target}
                 for source, target in [ends, *itertools.pairwise(ordered[:-1])]
             ]
             assert len(edges) > limit
-            result = self.__m_merge(
+            result = TunedImportBaseline.s_Merge(
                 {SettingsJsonKeys.GRAPH: {"active_nodes": ordered, "edges": edges}}
             )
             document = result.m_get_document()
@@ -451,7 +413,7 @@ class TestTolerantImportEdgeAndReportMatrix:
         try:
             wires = [("input", "gate"), ("gate", "output"), ("input", "output")]
             edges = [{"source_id": source, "target_id": target} for source, target in wires]
-            result = self.__m_merge(
+            result = TunedImportBaseline.s_Merge(
                 {
                     SettingsJsonKeys.GRAPH: {
                         "active_nodes": ["input", "gate", "output"],
