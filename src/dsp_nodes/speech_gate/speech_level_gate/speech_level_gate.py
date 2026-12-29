@@ -80,8 +80,8 @@ class SpeechLevelGate:
                 self.__m_env_power, SpeechGateConstants.LEVEL_FLOOR_POWER
             )
             return self.__m_level_db
-        except Exception:
-            return self.__m_level_db
+        except Exception as exc:
+            raise RuntimeError("Measuring the input level failed") from exc
         finally:
             pass
 

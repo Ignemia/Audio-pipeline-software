@@ -41,8 +41,8 @@ class SpeechProbabilitySmoother:
                 self.__m_value, clamped_probability, self.__m_keep
             )
             return self.__m_value
-        except Exception:
-            return self.__m_value
+        except Exception as exc:
+            raise RuntimeError("Smoothing the speech probability failed") from exc
         finally:
             pass
 

@@ -201,8 +201,8 @@ class VadInferenceWorker:
             self.__m_serve_change()
             self.__m_hop_queue.m_skip(self.__m_hop_queue.m_available_read())
             return self.__m_consume(audio_buffer[:sample_count])
-        except Exception:
-            return 0
+        except Exception as exc:
+            raise RuntimeError("The inline detection step failed") from exc
         finally:
             pass
 
@@ -213,8 +213,8 @@ class VadInferenceWorker:
             if count <= 0:
                 return 0
             return self.__m_hop_queue.m_read_into(out[:count])
-        except Exception:
-            return 0
+        except Exception as exc:
+            raise RuntimeError("Reading the queued hop decisions failed") from exc
         finally:
             pass
 

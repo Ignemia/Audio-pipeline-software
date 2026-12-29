@@ -2,7 +2,13 @@
 
 import numpy as np
 
-from src.dsp_core import DspBaseConstants, ServiceResult, StatusCode, VoiceActivityState
+from src.dsp_core import (
+    DspBaseConstants,
+    DspLog,
+    ServiceResult,
+    StatusCode,
+    VoiceActivityState,
+)
 from src.dsp_math import DspUnitConverter
 from src.dsp_nodes.speech_gate.detector_runner_host import DetectorRunnerHost
 from src.dsp_nodes.speech_gate.i_vad_runner_factory import IVadRunnerFactory
@@ -45,6 +51,8 @@ class SpeechDecisionEngine:
             self.__m_blocks_since_hop: int = 0
             self.__m_last_probability: float = 0.0
             self.__m_drop_stale_hops: bool = False
+            self.__m_is_decision_lost: bool = False
+            self.__m_log_slot: int = DspLog.s_RegisterComponent(SpeechGateConstants.LOG_COMPONENT)
         except Exception as exc:
             raise RuntimeError(f"Failed to initialize SpeechDecisionEngine: {exc}") from exc
         finally:
@@ -93,6 +101,7 @@ class SpeechDecisionEngine:
             self.__m_blocks_since_hop = 0
             self.__m_last_probability = 0.0
             self.__m_drop_stale_hops = True
+            self.__m_is_decision_lost = False
             return True
         except Exception:
             return False
@@ -178,11 +187,15 @@ class SpeechDecisionEngine:
             pass
 
     def m_run(self, audio_buffer: np.ndarray, sample_count: int) -> int:
-        """DSP thread: feed the worker and step smoother/FSM once per hop decision (KD-018 C1)."""
+        """DSP thread: feed the worker and step smoother/FSM once per hop decision (KD-018 C1).
+
+        A step that fails is a fault (m_is_faulted) until a later one decides again: the last
+        decision must not hold the gate meanwhile.
+        """
         try:
             self.__m_level.m_update(audio_buffer, sample_count)
             if not self.__m_async:
-                return self.__m_run_inline(audio_buffer, sample_count)
+                return self.__m_note_decisions(self.__m_run_inline(audio_buffer, sample_count))
             worker = self.__m_host.m_get_worker()
             if self.__m_drop_stale_hops:  # decisions about audio from before the restart
                 is_changing = worker.m_is_changing()  # asked before the queue is emptied
@@ -196,9 +209,23 @@ class SpeechDecisionEngine:
                 return 0
             self.__m_since_hop = 0
             self.__m_blocks_since_hop = 0
-            return count
-        except Exception:
+            return self.__m_note_decisions(count)
+        except Exception as exc:
+            if not self.__m_is_decision_lost:  # one log line, not one per block
+                self.__m_is_decision_lost = True
+                DspLog.s_RtException(self.__m_log_slot, exc)
             return 0
+        finally:
+            pass
+
+    def __m_note_decisions(self, count: int) -> int:
+        """A new decision ends the fault of a failed step; returns count."""
+        try:
+            if count > 0:
+                self.__m_is_decision_lost = False
+            return count
+        except Exception as exc:
+            raise RuntimeError("Counting the hop decisions failed") from exc
         finally:
             pass
 
@@ -212,7 +239,7 @@ class SpeechDecisionEngine:
                 count += self.__m_step_queued_hops()
             return count
         except Exception as exc:
-            raise RuntimeError("Inline speech detection failed") from exc
+            raise RuntimeError(f"Inline speech detection failed: {exc}") from exc
         finally:
             pass
 
@@ -224,7 +251,7 @@ class SpeechDecisionEngine:
                 self.__m_on_hop(float(self.__m_hop_buffer[hop_index]))
             return count
         except Exception as exc:
-            raise RuntimeError("Stepping the queued hop decisions failed") from exc
+            raise RuntimeError(f"Stepping the queued hop decisions failed: {exc}") from exc
         finally:
             pass
 
@@ -240,8 +267,8 @@ class SpeechDecisionEngine:
                 return True
             self.__m_fsm.m_step(self.__m_last_probability, self.__m_host.m_get_hop_ms())
             return True
-        except Exception:
-            return False
+        except Exception as exc:
+            raise RuntimeError(f"Hop decision failed: {exc}") from exc
         finally:
             pass
 
@@ -264,13 +291,13 @@ class SpeechDecisionEngine:
             pass
 
     def m_is_faulted(self) -> bool:
-        """Runner exception, runner not ready, or (async) no decision for too long.
+        """Runner exception or not ready, a failed decision, or (async) none for too long.
 
         Too long is more than STALL_MS and at least STALL_MIN_BLOCKS blocks: one block can be
         longer than STALL_MS.
         """
         try:
-            if self.__m_host.m_has_fault():
+            if self.__m_is_decision_lost or self.__m_host.m_has_fault():
                 return True
             stall_ms = SpeechGateConstants.STALL_MS
             stall = DspUnitConverter.s_MsToSamples(stall_ms, self.__m_sample_rate)

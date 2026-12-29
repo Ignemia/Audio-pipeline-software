@@ -5,10 +5,13 @@ from typing import Any
 import numpy as np
 import pytest
 
-from src.dsp_math import FftEngine, ResampledHopSource
+from src.dsp_core import DspEventCode, DspLog
+from src.dsp_math import FftEngine, OnePoleSmoother, ResampledHopSource
 from src.dsp_nodes.speech_gate import (
     HeuristicVadRunner,
     SpeechDecisionEngine,
+    SpeechGateStateMachine,
+    VadInferenceWorker,
 )
 from tests.support.scripted_vad_runner import ScriptedVadRunner
 from tests.support.speech_gate_harness import SpeechGateHarness as H
@@ -174,6 +177,52 @@ class TestSpeechGateFault:
             out = H.s_Run(node, H.s_Tone(1.0))
             assert H.s_Metric(node, K.TEL_FAULT) is True
             assert float(np.sqrt(np.mean(out[-K.RATE // 4 :] ** 2))) > 0.15
+        except Exception:
+            raise
+        finally:
+            pass
+
+    @pytest.mark.parametrize(
+        ("owner", "step"),
+        [
+            (OnePoleSmoother, "s_Blend"),
+            (SpeechGateStateMachine, "m_step"),
+            (VadInferenceWorker, "m_drain_hops"),
+        ],
+    )
+    @pytest.mark.parametrize("policy", [K.POLICY_OPEN, K.POLICY_CLOSED])
+    def test_a_decision_that_fails_does_not_hold_the_gate(
+        self, monkeypatch: pytest.MonkeyPatch, policy: str, owner: type, step: str
+    ) -> None:
+        """The fail policy takes over with one log line until a step decides again."""
+        try:
+
+            def fail(*_args: object) -> float:
+                """Break one step between the detector and the gate."""
+                try:
+                    raise RuntimeError("broken decision")
+                except Exception:
+                    raise
+                finally:
+                    pass
+
+            is_opening = policy == K.POLICY_OPEN
+            before = 0.02 if is_opening else 0.95  # the gate rests where the policy is not
+            runner = ScriptedVadRunner(H.s_Flat(400, before))
+            node = H.s_Make(runner, {**BASE, K.KEY_FAIL_POLICY: policy})
+            rested = H.s_Run(node, H.s_Tone(1.0))[-K.RATE // 4 :]
+            assert (float(np.max(np.abs(rested))) < 1e-3) == is_opening
+            DspLog.s_GetEventRing().m_drain(100_000)
+            with monkeypatch.context() as patched:
+                patched.setattr(owner, step, fail)
+                tail = H.s_Run(node, H.s_Tone(1.0))[-K.RATE // 4 :]
+            assert (float(np.max(np.abs(tail))) > 0.25) == is_opening
+            assert H.s_Metric(node, K.TEL_FAULT) is True
+            codes = [event.m_code for event in DspLog.s_GetEventRing().m_drain(100_000)]
+            assert codes.count(DspEventCode.NODE_EXCEPTION) == 1
+            healed = H.s_Run(node, H.s_Tone(1.0))[-K.RATE // 4 :]
+            assert (float(np.max(np.abs(healed))) < 1e-3) == is_opening
+            assert H.s_Metric(node, K.TEL_FAULT) is False
         except Exception:
             raise
         finally:

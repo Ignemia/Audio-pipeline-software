@@ -80,8 +80,8 @@ class SpeechGateStateMachine:
                 if probability < self.__m_off_threshold:
                     self.__m_expire_hangover()
             return self.__m_state
-        except Exception:
-            return self.__m_state
+        except Exception as exc:
+            raise RuntimeError("Stepping the speech gate state failed") from exc
         finally:
             pass
 
@@ -94,8 +94,8 @@ class SpeechGateStateMachine:
             else:
                 self.__m_state = VoiceActivityState.ONSET_DEBOUNCE
             return True
-        except Exception:
-            return False
+        except Exception as exc:
+            raise RuntimeError("Entering speech failed") from exc
         finally:
             pass
 
@@ -105,8 +105,8 @@ class SpeechGateStateMachine:
             if self.__m_hang_elapsed_ms >= self.__m_hangover_ms:
                 self.__m_state = VoiceActivityState.SILENT
             return True
-        except Exception:
-            return False
+        except Exception as exc:
+            raise RuntimeError("Leaving speech failed") from exc
         finally:
             pass
 
