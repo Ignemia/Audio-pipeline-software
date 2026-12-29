@@ -4,7 +4,13 @@ from unittest.mock import Mock
 
 import pytest
 
-from src.dsp_inference import HopChannelChild, HopChannelParent
+from src.dsp_core import ServiceResult, StatusCode
+from src.dsp_inference import (
+    HopChannelChild,
+    HopChannelParent,
+    InferenceDevice,
+    InferenceDeviceInfo,
+)
 from src.dsp_nodes.denoise import (
     DenoiseEngineChoice,
     DenoiseEngineId,
@@ -42,6 +48,33 @@ class TestFreshStream:
             )
             assert qualifier.m_start(choice, is_timed=False).m_is_err()
             assert not engine.m_is_alive()
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_qualifier_refuses_an_error_without_text(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """A failed start or a failed sound check that says nothing is still a failure."""
+        try:
+            engine, reference = FakeDenoiseEngine(), FakeDenoiseEngine()
+            silent_error = ServiceResult.s_Err("", StatusCode.ERROR, False)
+            factory = FakeDenoiseEngineFactory(engine)
+            qualifier = DenoiseEngineQualifier(factory)
+            choice = DenoiseEngineChoice(
+                DenoiseEngineId.FASTENHANCER_S, InferenceDeviceInfo(InferenceDevice.NPU, "npu", "")
+            )
+            engines = iter((engine, reference))
+            monkeypatch.setattr(
+                factory, "m_create", lambda _: ServiceResult.s_Ok(next(engines), "")
+            )
+            monkeypatch.setattr(reference, "m_start", Mock(return_value=silent_error))
+            refused = qualifier.m_start(choice, is_timed=False)
+            assert refused.m_is_err() and refused.m_get_message()
+            assert not engine.m_is_alive()
+            engines = iter((reference,))
+            assert qualifier.m_start(choice, is_timed=False).m_is_err()
         except Exception:
             raise
         finally:
