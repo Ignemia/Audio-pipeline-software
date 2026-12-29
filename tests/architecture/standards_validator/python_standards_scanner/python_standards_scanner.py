@@ -51,17 +51,13 @@ class PythonStandardsScanner:
         """Scan all Python files under rel_roots and return violations."""
         violations: list[StandardsViolation] = []
         try:
-            if not rel_roots:
-                return violations
             for rel in rel_roots:
                 target = self.__m_repo_root / rel
-                if not target.exists():
-                    continue
-                if target.is_file() and target.suffix == ".py":
-                    violations.extend(self.m_scan_file(target))
-                elif target.is_dir():
-                    for py_file in sorted(target.rglob("*.py")):
-                        violations.extend(self.m_scan_file(py_file))
+                files = [target] if target.is_file() else sorted(target.rglob("*.py"))
+                if not files:
+                    raise FileNotFoundError(f"{target} has no Python file to check")
+                for py_file in files:
+                    violations.extend(self.m_scan_file(py_file))
             return violations
         except Exception as exc:
             raise RuntimeError(f"Root scan failed: {exc}") from exc
@@ -72,8 +68,6 @@ class PythonStandardsScanner:
         """Scan one Python file and return all detected violations."""
         violations: list[StandardsViolation] = []
         try:
-            if not py_path.is_file():
-                return violations
             rel_str = py_path.relative_to(self.__m_repo_root).as_posix()
             text = py_path.read_text(encoding="utf-8")
             line_count = len(text.splitlines())
@@ -210,7 +204,7 @@ class PythonStandardsScanner:
                 ok = False
             return ok
         except Exception:
-            return False
+            raise
         finally:
             pass
 
@@ -235,7 +229,7 @@ class PythonStandardsScanner:
                             ok = False
             return ok
         except Exception:
-            return False
+            raise
         finally:
             pass
 
@@ -350,6 +344,6 @@ class PythonStandardsScanner:
                 is_valid = False
             return is_valid
         except Exception:
-            return False
+            raise
         finally:
             pass

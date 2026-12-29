@@ -94,7 +94,7 @@ class FrontendStandardsScanner:
                 ok = False
             return ok
         except Exception:
-            return False
+            raise
         finally:
             pass
 
@@ -120,7 +120,7 @@ class FrontendStandardsScanner:
                 ok = False
             return self.__m_check_selectors(rel, "\n".join(raw_lines), 1, violations) and ok
         except Exception:
-            return False
+            raise
         finally:
             pass
 
@@ -152,7 +152,7 @@ class FrontendStandardsScanner:
                 ok = self.__m_check_class_names(rel, number, names, violations) and ok
             return ok
         except Exception:
-            return False
+            raise
         finally:
             pass
 
@@ -169,7 +169,7 @@ class FrontendStandardsScanner:
                     ok = False
             return ok
         except Exception:
-            return False
+            raise
         finally:
             pass
 
@@ -198,7 +198,7 @@ class FrontendStandardsScanner:
                 ok = self.__m_check_selectors(rel, found[1], number, violations) and ok
             return ok
         except Exception:
-            return False
+            raise
         finally:
             pass
 
@@ -230,7 +230,7 @@ class FrontendStandardsScanner:
                         ok = False
             return ok
         except Exception:
-            return False
+            raise
         finally:
             pass
 
@@ -261,6 +261,6 @@ class FrontendStandardsScanner:
                         ok = False
             return ok
         except Exception:
-            return False
+            raise
         finally:
             pass

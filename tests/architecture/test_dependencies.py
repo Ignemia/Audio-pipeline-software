@@ -2,6 +2,8 @@
 
 from pathlib import Path
 
+import pytest
+
 from tests.architecture.dependency_rules import DependencyRules
 from tests.architecture.import_edge import ImportEdge
 from tests.architecture.import_graph_scanner import ImportGraphScanner
@@ -21,7 +23,7 @@ class TestArchitectureDependencies:
                 edges.extend(ImportGraphScanner.s_Scan(REPO, importer, rel))
             return edges
         except Exception:
-            return []
+            raise
         finally:
             pass
 
@@ -30,8 +32,8 @@ class TestArchitectureDependencies:
         try:
             offenders: list[str] = []
             edges = self.c_AllEdges()
-            # A scan that fails or finds nothing would let the check pass without looking.
-            assert any(edge.m_importer == "src.dsp_inference" for edge in edges)
+            # A library without an import was not looked at.
+            assert {edge.m_importer for edge in edges} == set(DependencyRules.LIBRARY_DIRS)
             for edge in edges:
                 target = ImportGraphScanner.s_LibraryOf(edge.m_module)
                 if target == edge.m_importer:
@@ -69,6 +71,33 @@ class TestArchitectureDependencies:
                     offenders.append(f"{edge.m_file} imports {edge.m_module}")
             assert offenders == []
             assert node_root.is_dir()
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_every_folder_of_the_app_has_a_rule(self) -> None:
+        """A new package under src is a library with allowed imports or a part of the host."""
+        try:
+            folders = {f"src/{init.parent.name}" for init in (REPO / "src").glob("*/*.py")}
+            libraries = set(DependencyRules.LIBRARY_DIRS.values())
+            hosts = {path for path in DependencyRules.HOST_PATHS if path.startswith("src/")}
+            assert folders == libraries | hosts
+            assert not libraries & hosts
+            assert DependencyRules.LIBRARY_DIRS.keys() == DependencyRules.ALLOWED.keys()
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_a_scan_without_files_fails(self, tmp_path: Path) -> None:
+        """A folder that is gone or empty, and a file that is no Python, are no clean result."""
+        try:
+            with pytest.raises(FileNotFoundError):
+                ImportGraphScanner.s_Scan(tmp_path, "src.gone", "src/gone")
+            (tmp_path / "broken.py").write_text("def (:\n", encoding="utf-8")
+            with pytest.raises(SyntaxError):
+                ImportGraphScanner.s_Scan(tmp_path, "broken", "broken.py")
         except Exception:
             raise
         finally:

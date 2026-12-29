@@ -30,7 +30,7 @@ class ImportGraphScanner:
                 and comps[0].value == ImportGraphScanner.MAIN_NAME
             )
         except Exception:
-            return False
+            raise
         finally:
             pass
 
@@ -49,7 +49,7 @@ class ImportGraphScanner:
                 ImportGraphScanner.c_Walk(child, out, package)
             return out
         except Exception:
-            return out
+            raise
         finally:
             pass
 
@@ -73,7 +73,10 @@ class ImportGraphScanner:
         try:
             edges: list[ImportEdge] = []
             root = repo / rel_dir
-            for path in [root] if root.is_file() else sorted(root.rglob("*.py")):
+            files = [root] if root.is_file() else sorted(root.rglob("*.py"))
+            if not files:
+                raise FileNotFoundError(f"{root} has no Python file to scan")
+            for path in files:
                 tree = ast.parse(path.read_text(encoding="utf-8"))
                 package = ".".join(path.relative_to(repo).parent.parts)
                 for module in ImportGraphScanner.c_Walk(tree, [], package):
@@ -83,7 +86,7 @@ class ImportGraphScanner:
                         )
             return edges
         except Exception:
-            return []
+            raise
         finally:
             pass
 
@@ -93,6 +96,6 @@ class ImportGraphScanner:
         try:
             return ".".join(module.split(".")[:2])
         except Exception:
-            return module
+            raise
         finally:
             pass

@@ -237,6 +237,20 @@ class TestPythonStandardsScanner:
         finally:
             pass
 
+    def test_checking_nothing_is_no_pass(self, tmp_path: Path) -> None:
+        """A root that is gone or empty and a file that cannot be read stop the scan."""
+        try:
+            scanner = PythonStandardsScanner(tmp_path)
+            (tmp_path / "empty").mkdir()
+            (tmp_path / "latin.py").write_bytes(b'"""\xe9"""\n')
+            for root in ("gone", "gone.py", "empty", "latin.py"):
+                with pytest.raises(RuntimeError, match="Root scan failed"):
+                    scanner.m_scan_roots((root,))
+        except Exception:
+            raise
+        finally:
+            pass
+
     def test_known_breaks_only_shrink(self) -> None:
         """A new break and one more of a listed break fail, and so does a repaired entry."""
         try:
