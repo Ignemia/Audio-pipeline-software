@@ -1,6 +1,7 @@
 """Session-wide pytest fixtures: keep test runs off the repository files and the speakers."""
 
 import os
+import sys
 from collections.abc import Iterator
 from pathlib import Path
 
@@ -67,6 +68,23 @@ def Mute_Real_Speaker_Capture() -> Iterator[None]:
         patch.setattr(
             loopback_reference_service, "WasapiLoopbackStreamFactory", MockLoopbackFactory
         )
+        yield
+    except Exception:
+        raise
+    finally:
+        patch.undo()
+
+
+@pytest.fixture(scope="session", autouse=True)
+def Refuse_Real_Sound_Devices() -> Iterator[None]:
+    """An app or engine that a test builds without a stream factory opens no real microphone.
+
+    The import of sounddevice fails as if PortAudio were missing, unless a test puts its own
+    stand-in into sys.modules or hands one over.
+    """
+    patch = pytest.MonkeyPatch()
+    try:
+        patch.setitem(sys.modules, "sounddevice", None)
         yield
     except Exception:
         raise

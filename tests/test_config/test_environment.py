@@ -23,6 +23,7 @@ from src.dsp_core import NodeImplementationStatus
 from src.dsp_graph import AudioGraphService, AuditionSelection, GraphEdge
 from src.dsp_nodes.passthrough import PassthroughAudioNode
 from tests.support.mock_audio_backend_provider import MockAudioBackendProvider
+from tests.support.mock_audio_stream_factory import MockAudioStreamFactory
 from tests.support.mock_loopback_factory import MockLoopbackFactory
 
 
@@ -228,6 +229,7 @@ class TestRuntimeEnvironmentPolicy:
             launcher = ApplicationLauncher(
                 options=opts,
                 discovery=DeviceDiscoveryService(backend=MockAudioBackendProvider()),
+                stream_factory=MockAudioStreamFactory(),
                 loopback_service=LoopbackReferenceService(factory=MockLoopbackFactory()),
             )
             edges = launcher.m_get_graph().m_get_edges()
