@@ -61,6 +61,8 @@ def Api_Resolve_Input_Device(
             if raw_idx is not None
             else None
         )
+        if found is not None and not found.m_is_input_capable():
+            found = None  # speakers and headphones have an index of their own
         if mic_name and (found is None or found.m_name.lower() != mic_name.lower()):
             # Indices move with every rescan: only the name says which microphone was picked.
             found = discovery.m_find_device_by_name(

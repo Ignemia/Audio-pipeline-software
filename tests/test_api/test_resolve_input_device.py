@@ -6,6 +6,7 @@ from src.api.global_settings_controller.utils import Api_Resolve_Input_Device
 from src.api.present_microphone import PresentMicrophone
 from src.audio import AudioEngineConfig, DeviceDiscoveryService
 from src.config import SettingsJsonKeys
+from src.dsp_core import StatusCode
 from tests.support.mock_audio_backend_provider import MockAudioBackendProvider
 
 
@@ -28,6 +29,27 @@ class TestResolveInputDevice:
             ).m_get_data()
             assert found is not None
             assert (found.m_device_index, found.m_host_api) == (1, "Windows DirectSound")
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_the_index_of_an_output_is_no_microphone(self) -> None:
+        """Alone it is refused; beside the name of a headset it does not hide its microphone."""
+        try:
+            backend = MockAudioBackendProvider()
+            backend.m_devices = [
+                {"name": "Headset", "hostapi": 1, "max_input_channels": 0},
+                {"name": "Headset", "hostapi": 1, "max_input_channels": 1},
+            ]
+            discovery = DeviceDiscoveryService(backend=backend)
+            payload: dict[str, object] = {SettingsJsonKeys.INPUT_DEVICE_INDEX: 0}
+            config = AudioEngineConfig(m_input_device_index=1)
+            refused = Api_Resolve_Input_Device(discovery, config, payload)
+            assert refused.m_get_code() == StatusCode.NOT_FOUND
+            payload[SettingsJsonKeys.INPUT_DEVICE_NAME] = "Headset"
+            found = Api_Resolve_Input_Device(discovery, config, payload).m_get_data()
+            assert found is not None and found.m_device_index == 1
         except Exception:
             raise
         finally:
