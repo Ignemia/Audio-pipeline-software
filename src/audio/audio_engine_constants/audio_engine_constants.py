@@ -1,5 +1,7 @@
 """Thread timing, channel count, and diagnostic message constants."""
 
+from src.dsp_math import InputSampleType
+
 
 class AudioEngineConstants:
     """Thread timing, channel count, and diagnostic message constants."""
@@ -7,7 +9,7 @@ class AudioEngineConstants:
     CHANNEL_COUNT: int = 1
     FALLBACK_STEREO_CHANNELS: int = 2
     FALLBACK_AUTO_BLOCKSIZE: int = 0
-    FLOAT32_DTYPE: str = "float32"
+    FLOAT32_DTYPE: str = InputSampleType.FLOAT32.value  # the format the sound card delivers
     WORKER_IDLE_SLEEP_S: float = 0.0005
     STOP_JOIN_TIMEOUT_S: float = 2.0
     WORKER_THREAD_NAME: str = "SimplyVoiceDspWorkerThread"
