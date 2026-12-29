@@ -5,7 +5,6 @@ import re
 import shutil
 import subprocess
 import sys
-import time
 from pathlib import Path
 
 import pytest
@@ -37,13 +36,19 @@ class TestStopRequest:
 
     def test_a_console_with_another_program_gets_no_key(self) -> None:
         """Ctrl+Break would end that program too, for example the terminal of a user."""
-        wait = "import time; time.sleep(300)"
-        outer = f"import subprocess, sys; subprocess.run([sys.executable, '-c', {wait!r}])"
+        wait = "import time; print('here', flush=True); time.sleep(300)"
+        started = f"[sys.executable, '-c', {wait!r}], stdout=sys.stdout"
+        outer = f"import subprocess, sys; subprocess.run({started})"
         other = subprocess.Popen(
-            [sys.executable, "-c", outer], creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0)
+            [sys.executable, "-c", outer],
+            stdout=subprocess.PIPE,
+            text=True,
+            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
         )
         try:
-            time.sleep(1)  # until the second process is in the console too
+            assert other.stdout is not None
+            # The line comes from the second process, so it is in the console too.
+            assert other.stdout.readline().strip() == "here"
             tool = str(ROOT / "tools" / "stop_request" / "__init__.py")
             asked = subprocess.run(
                 [sys.executable, tool, str(other.pid)],
@@ -63,6 +68,8 @@ class TestStopRequest:
                 check=False,
             )
             other.wait(timeout=TIMEOUT_S)
+            if other.stdout is not None:
+                other.stdout.close()
 
     @pytest.mark.parametrize(
         ("parent", "name", "second", "asked"),
