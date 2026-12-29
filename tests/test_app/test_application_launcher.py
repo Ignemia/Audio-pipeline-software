@@ -454,7 +454,7 @@ class TestApplicationLauncher:
             assert facts["recording_id"] == take and str(facts["created_iso"]).startswith("20")
             assert isinstance(facts["frame_count"], int) and facts["frame_count"] >= 480
             assert facts["raw_peak_dbfs"] == pytest.approx(-6.02, abs=0.1)
-            assert "closed during this recording" in str(facts["notice"])
+            assert "closed before this recording was described" in str(facts["notice"])
             assert recorder.m_restore_interrupted_takes() == 0
         except Exception:
             raise
