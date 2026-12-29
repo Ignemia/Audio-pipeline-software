@@ -6,7 +6,7 @@ import sys
 
 import pytest
 
-from src.app import GameActivityProbe
+from src.app import GameActivityProbe, GameSessionState, RunningGameDetector
 from tests.support.fake_windows_desktop import FakeWindowsDesktop
 
 CAPTIONED = 0x00C00000
@@ -35,7 +35,7 @@ class TestGameActivityProbe:
         """Nothing in front and no Steam."""
         try:
             assert desktop.m_window == 0
-            assert not GameActivityProbe().m_check_for_game()
+            assert GameActivityProbe().m_find_session() == 0
         except Exception:
             raise
         finally:
@@ -49,6 +49,7 @@ class TestGameActivityProbe:
             ({"m_area": (0, 0, 2560, 1400)}, False),
             ({"m_class_name": "Chrome_WidgetWin_1"}, False),
             ({"m_program": "vlc.exe"}, False),
+            ({"m_program": "obs64.exe"}, False),
             ({"m_style": CAPTIONED, "m_is_exclusive": True}, True),
         ],
     )
@@ -60,7 +61,7 @@ class TestGameActivityProbe:
             desktop.m_window = desktop.WINDOW
             for name, value in changes.items():
                 setattr(desktop, name, value)
-            assert GameActivityProbe().m_check_for_game() is is_game
+            assert (GameActivityProbe().m_find_session() != 0) is is_game
         except Exception:
             raise
         finally:
@@ -71,7 +72,7 @@ class TestGameActivityProbe:
         try:
             desktop.m_window = desktop.WINDOW
             desktop.m_pid = os.getpid()
-            assert not GameActivityProbe().m_check_for_game()
+            assert GameActivityProbe().m_find_session() == 0
         except Exception:
             raise
         finally:
@@ -83,11 +84,65 @@ class TestGameActivityProbe:
             probe = GameActivityProbe()
             desktop.m_window = desktop.WINDOW
             desktop.m_alive = {desktop.m_pid}
-            assert probe.m_check_for_game()
+            assert probe.m_find_session() == 1
             desktop.m_window = 0
-            assert probe.m_check_for_game()
+            assert probe.m_find_session() == 1
             desktop.m_alive = set()
-            assert not probe.m_check_for_game()
+            assert probe.m_find_session() == 0
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_another_full_screen_program_starts_a_session_once(
+        self, desktop: FakeWindowsDesktop
+    ) -> None:
+        """A program wrongly taken for a game must not hide the game; Alt+Tab adds nothing."""
+        try:
+            detector = RunningGameDetector(GameActivityProbe().m_find_session)
+            desktop.m_window = desktop.WINDOW
+            desktop.m_alive = {100, 200}
+            seen = []
+            for process_id in (100, 100, 200, 100, 200):
+                desktop.m_pid = process_id
+                seen.append(detector.m_poll())
+            started, running = GameSessionState.STARTED, GameSessionState.RUNNING
+            assert seen == [started, running, started, running, running]
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_a_reused_process_id_is_not_the_ended_game(self, desktop: FakeWindowsDesktop) -> None:
+        """Windows gives the number of an ended process to the next one."""
+        try:
+            probe = GameActivityProbe()
+            desktop.m_window = desktop.WINDOW
+            desktop.m_alive = {desktop.m_pid}
+            desktop.m_started = {desktop.m_pid: 1000}
+            assert probe.m_find_session() == 1
+            desktop.m_window = 0
+            desktop.m_started = {desktop.m_pid: 2000}
+            assert probe.m_find_session() == 0
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_a_steam_game_that_goes_full_screen_is_the_same_game(
+        self, desktop: FakeWindowsDesktop
+    ) -> None:
+        """Steam knows the game before its window fills the screen, and a little longer after."""
+        try:
+            probe = GameActivityProbe()
+            desktop.m_steam_app = 570
+            assert probe.m_find_session() == 1
+            desktop.m_window, desktop.m_alive = desktop.WINDOW, {desktop.m_pid}
+            assert probe.m_find_session() == 1
+            desktop.m_window, desktop.m_alive = 0, set()
+            assert probe.m_find_session() == 1
+            desktop.m_steam_app = 0
+            assert probe.m_find_session() == 0
         except Exception:
             raise
         finally:
@@ -102,7 +157,7 @@ class TestGameActivityProbe:
         """A windowed Steam game counts; Wallpaper Engine and no game do not."""
         try:
             desktop.m_steam_app = app_id
-            assert GameActivityProbe().m_check_for_game() is is_game
+            assert (GameActivityProbe().m_find_session() != 0) is is_game
         except Exception:
             raise
         finally:

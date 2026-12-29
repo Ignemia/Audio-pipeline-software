@@ -17,7 +17,37 @@ class CliArgumentParserService:
 
     @staticmethod
     def s_ParseArguments(args: list[str]) -> ServiceResult[AppLaunchOptions]:
-        """Parse raw argv strings into structured AppLaunchOptions."""
+        """Parse raw argv strings into structured AppLaunchOptions.
+
+        After --help the result is OK and its options say that the help was shown.
+        """
+        try:
+            parser = CliArgumentParserService.c_BuildParser()
+            try:
+                parsed = parser.parse_args(args)
+                if not HttpServerConstants.MIN_PORT <= parsed.http <= HttpServerConstants.MAX_PORT:
+                    parser.error(LauncherConstants.MSG_PORT_RANGE.format(port=parsed.http))
+            except SystemExit as exc:
+                if exc.code == 0:
+                    shown = AppLaunchOptions(m_is_help_shown=True)
+                    return ServiceResult.s_Ok(shown, "Help requested and displayed")
+                return ServiceResult.s_Err(
+                    f"CLI argument parsing error: exit code {exc.code}",
+                    code=StatusCode.INVALID_PARAMETER,
+                )
+            options = CliArgumentParserService.c_ToOptions(parsed)
+            return ServiceResult.s_Ok(options, "Arguments parsed successfully")
+        except Exception as exc:
+            return ServiceResult.s_Err(
+                f"Failed to parse CLI arguments: {exc}",
+                code=StatusCode.INVALID_PARAMETER,
+            )
+        finally:
+            pass
+
+    @staticmethod
+    def c_BuildParser() -> argparse.ArgumentParser:
+        """Return the parser with every flag of the app."""
         try:
             parser = argparse.ArgumentParser(
                 prog=AppMetadata.NAME,
@@ -28,45 +58,39 @@ class CliArgumentParserService:
             )
 
             parser.add_argument(
-                "--help",
+                LauncherConstants.FLAG_HELP,
                 action="help",
-                help="Show this help message and exit",
+                help=LauncherConstants.HELP_HELP,
             )
 
             parser.add_argument(
-                "-w",
-                "-h",
-                "--http",
-                dest="http",
+                LauncherConstants.FLAG_HTTP_WEB,
+                LauncherConstants.FLAG_HTTP_SHORT,
+                LauncherConstants.FLAG_HTTP,
+                dest=LauncherConstants.DEST_HTTP,
                 nargs="?",
                 const=HttpServerConstants.DEFAULT_PORT,
                 type=int,
                 default=HttpServerConstants.DEFAULT_PORT,
-                help=(
-                    "Launch embedded HTTP Control API Server "
-                    f"(default port: {HttpServerConstants.DEFAULT_PORT})"
-                ),
+                help=LauncherConstants.HELP_HTTP,
             )
 
             parser.add_argument(
-                "-hh",
-                "--http-host",
-                dest="http_host",
+                LauncherConstants.FLAG_HTTP_HOST_SHORT,
+                LauncherConstants.FLAG_HTTP_HOST,
+                dest=LauncherConstants.DEST_HTTP_HOST,
                 type=str,
                 default=HttpServerConstants.DEFAULT_HOST,
-                help=(
-                    "Host network interface for HTTP Server "
-                    f"(default: {HttpServerConstants.DEFAULT_HOST})"
-                ),
+                help=LauncherConstants.HELP_HTTP_HOST,
             )
 
             parser.add_argument(
-                "-hl",
-                "--headless",
-                "--no-gui",
-                dest="no_gui",
+                LauncherConstants.FLAG_HEADLESS_SHORT,
+                LauncherConstants.FLAG_HEADLESS,
+                LauncherConstants.FLAG_NO_GUI,
+                dest=LauncherConstants.DEST_NO_GUI,
                 action="store_true",
-                help="Run in headless background daemon mode without opening desktop GUI window",
+                help=LauncherConstants.HELP_NO_GUI,
             )
 
             parser.add_argument(
@@ -114,44 +138,32 @@ class CliArgumentParserService:
                 help=DiagnosticsConstants.HELP_DEBUG_DIR,
             )
 
-            try:
-                parsed = parser.parse_args(args)
-                cfg_dir = Path(parsed.config_dir) if parsed.config_dir else None
-                dbg_dir = Path(parsed.debug_dir) if parsed.debug_dir else None
-                env_mode = (
-                    RuntimeEnvironmentMode.IMPLEMENTED_ONLY
-                    if bool(parsed.test_env)
-                    else RuntimeEnvironmentMode.FULL_WORKSTATION
-                )
-                options = AppLaunchOptions(
-                    enable_http=True,
-                    http_port=parsed.http,
-                    http_host=parsed.http_host,
-                    no_gui=parsed.no_gui,
-                    config_dir=cfg_dir,
-                    no_persist=bool(parsed.no_persist),
-                    environment_mode=env_mode,
-                    dev_mode=bool(parsed.dev),
-                    telemetry_trace=bool(parsed.telemetry),
-                    debug_dir=dbg_dir,
-                )
-                return ServiceResult.s_Ok(options, "Arguments parsed successfully")
-            except SystemExit as exc:
-                if exc.code == 0:
-                    return ServiceResult(
-                        success=True,
-                        code=StatusCode.OK,
-                        message="Help requested and displayed",
-                        data=None,
-                    )
-                return ServiceResult.s_Err(
-                    f"CLI argument parsing error: exit code {exc.code}",
-                    code=StatusCode.INVALID_PARAMETER,
-                )
+            return parser
         except Exception as exc:
-            return ServiceResult.s_Err(
-                f"Failed to parse CLI arguments: {exc}",
-                code=StatusCode.INVALID_PARAMETER,
+            raise RuntimeError(f"No argument parser: {exc}") from exc
+        finally:
+            pass
+
+    @staticmethod
+    def c_ToOptions(parsed: argparse.Namespace) -> AppLaunchOptions:
+        """Return the launch options of the parsed arguments."""
+        try:
+            environment_mode = (
+                RuntimeEnvironmentMode.IMPLEMENTED_ONLY
+                if bool(parsed.test_env)
+                else RuntimeEnvironmentMode.FULL_WORKSTATION
             )
+            return AppLaunchOptions(
+                m_http_port=parsed.http,
+                m_http_host=parsed.http_host,
+                m_config_dir=Path(parsed.config_dir) if parsed.config_dir else None,
+                m_is_no_persist=bool(parsed.no_persist),
+                m_environment_mode=environment_mode,
+                m_is_dev_mode=bool(parsed.dev),
+                m_is_telemetry_trace=bool(parsed.telemetry),
+                m_debug_dir=Path(parsed.debug_dir) if parsed.debug_dir else None,
+            )
+        except Exception as exc:
+            raise RuntimeError(f"No launch options: {exc}") from exc
         finally:
             pass

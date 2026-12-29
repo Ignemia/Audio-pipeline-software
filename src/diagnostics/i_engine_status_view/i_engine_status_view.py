@@ -1,4 +1,4 @@
-"""Read-only view over the audio engine's public getters (keeps the engine file untouched)."""
+"""What the diagnostics read from the engine."""
 
 from __future__ import annotations
 
@@ -39,6 +39,6 @@ class IEngineStatusView(Protocol):
         raise NotImplementedError
 
     @abstractmethod
-    def m_is_loopback_armed(self) -> bool:
-        """Return True when speaker loopback capture is armed."""
+    def m_is_loopback_wanted(self) -> bool:
+        """Return True when speaker loopback capture is wanted, running or not."""
         raise NotImplementedError

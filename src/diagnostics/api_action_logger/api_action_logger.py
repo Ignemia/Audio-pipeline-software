@@ -2,17 +2,19 @@
 
 import json
 from collections.abc import Mapping
+from http import HTTPStatus
 
-from src.diagnostics.enums import RuntimeLogSeverity
-from src.diagnostics.runtime_event_categorizer import RuntimeEventCategorizer
+from src.common import UrlPath
+from src.diagnostics.enums import RuntimeEventCategory
 from src.diagnostics.runtime_log import RuntimeLog
+from src.dsp_core import DspLogSeverity
 
 
 class ApiActionLogger:
     """Keeps the HTTP handler small: all request logging decisions live here."""
 
-    HTTP_SERVER_ERROR: int = 500
-    HTTP_CLIENT_ERROR: int = 400
+    HTTP_SERVER_ERROR: int = HTTPStatus.INTERNAL_SERVER_ERROR
+    HTTP_CLIENT_ERROR: int = HTTPStatus.BAD_REQUEST
     MS_FORMAT: str = ".1f"
 
     @staticmethod
@@ -39,29 +41,34 @@ class ApiActionLogger:
         duration_ms: float,
         body: bytes,
         response: Mapping[str, object],
+        category: RuntimeEventCategory = RuntimeEventCategory.API,
+        is_polled: bool = False,
     ) -> bool:
-        """Log one dispatched request; returns True when an entry was kept."""
+        """Log one dispatched request; returns True when an entry was kept.
+
+        ``category`` and ``is_polled`` come from the route that answered; a successful GET of
+        a polled route is left out.
+        """
         try:
-            category = RuntimeEventCategorizer.s_FromApiPath(path)
-            clean = RuntimeEventCategorizer.c_Clean(path)
+            clean = UrlPath.s_Clean(path)
             message = f"{method} {clean} {status} ({duration_ms:{ApiActionLogger.MS_FORMAT}} ms)"
             fields: dict[str, object] = {}
             if status >= ApiActionLogger.HTTP_SERVER_ERROR:
                 fields["response_message"] = response.get("message")
                 fields["body"] = ApiActionLogger.c_DecodeBody(body)
                 return RuntimeLog.s_Write(
-                    RuntimeLogSeverity.ERROR, message, category, fields, None, 1
+                    DspLogSeverity.ERROR, message, category, fields, None, 1
                 )
-            if not RuntimeLog.s_IsEnabled(RuntimeLogSeverity.INFO):
+            if not RuntimeLog.s_IsEnabled(DspLogSeverity.INFO):
                 return False
-            if not RuntimeEventCategorizer.s_IsLogged(method, path):
+            if is_polled and method.upper() == "GET":
                 return False
             decoded = ApiActionLogger.c_DecodeBody(body)
             if decoded is not None:
                 fields["body"] = decoded
-            severity = RuntimeLogSeverity.INFO
+            severity = DspLogSeverity.INFO
             if status >= ApiActionLogger.HTTP_CLIENT_ERROR:
-                severity = RuntimeLogSeverity.WARNING
+                severity = DspLogSeverity.WARNING
                 fields["response_message"] = response.get("message")
             return RuntimeLog.s_Write(severity, message, category, fields, None, 1)
         except Exception:
@@ -70,13 +77,17 @@ class ApiActionLogger:
             pass
 
     @staticmethod
-    def s_LogFailure(method: str, path: str, exc: BaseException) -> bool:
+    def s_LogFailure(
+        method: str,
+        path: str,
+        exc: BaseException,
+        category: RuntimeEventCategory = RuntimeEventCategory.API,
+    ) -> bool:
         """Log an exception that escaped the API dispatch (always written, with traceback)."""
         try:
-            category = RuntimeEventCategorizer.s_FromApiPath(path)
-            clean = RuntimeEventCategorizer.c_Clean(path)
+            clean = UrlPath.s_Clean(path)
             return RuntimeLog.s_Write(
-                RuntimeLogSeverity.ERROR,
+                DspLogSeverity.ERROR,
                 f"{method} {clean} dispatch failed",
                 category,
                 {},

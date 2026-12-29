@@ -25,14 +25,15 @@ class TestVoiceDelayReporter:
 
     @staticmethod
     def c_Total(
-        engine: AudioEngineService, telemetry: ITelemetryPacketSource | None = None
+        stack: MasterOutputEngineStack, telemetry: ITelemetryPacketSource | None = None
     ) -> float:
-        """Return the reported delay; the engine's own telemetry holds no packet here."""
+        """Return the reported delay; the stack's own telemetry holds no packet here."""
         try:
             chain = create_autospec(ChainDelayReporter, instance=True)
             chain.m_get_delay_ms.return_value = ServiceResult.s_Ok(FILTERS_MS)
-            source = engine.m_telemetry if telemetry is None else telemetry
-            total_ms = VoiceDelayReporter(chain, engine, source).m_get_total_ms().m_get_data()
+            source = stack.m_telemetry if telemetry is None else telemetry
+            reporter = VoiceDelayReporter(chain, stack.m_engine, source)
+            total_ms = reporter.m_get_total_ms().m_get_data()
             assert total_ms is not None
             return total_ms
         except Exception:
@@ -94,16 +95,16 @@ class TestVoiceDelayReporter:
             microphone = stack.m_factory.m_last_stream
             assert microphone is not None
             fill_ms = float(master.m_get_status_dict()["fill_ms"])
-            assert self.c_Total(engine) == pytest.approx(BLOCK_MS + FILTERS_MS + fill_ms, abs=0.2)
+            assert self.c_Total(stack) == pytest.approx(BLOCK_MS + FILTERS_MS + fill_ms, abs=0.2)
 
             microphone.m_latency_ms = 25.0
-            assert self.c_Total(engine) == pytest.approx(25.0 + FILTERS_MS + fill_ms, abs=0.2)
+            assert self.c_Total(stack) == pytest.approx(25.0 + FILTERS_MS + fill_ms, abs=0.2)
 
             assert master.m_close()
-            assert self.c_Total(engine) == pytest.approx(25.0 + FILTERS_MS, abs=0.2)
+            assert self.c_Total(stack) == pytest.approx(25.0 + FILTERS_MS, abs=0.2)
 
             assert engine.m_stop().m_is_ok()
-            assert self.c_Total(engine) == 0.0
+            assert self.c_Total(stack) == 0.0
         except Exception:
             raise
         finally:
@@ -113,15 +114,15 @@ class TestVoiceDelayReporter:
         """The newest packet's computing time is added in ms; without a packet it is 0."""
         stack = MasterOutputEngineStack(tmp_path, MonitorOutputTarget.BROWSER_PAGE)
         try:
-            assert stack.m_engine.m_telemetry.m_pop_latest().m_is_err()
-            without_packet = self.c_Total(stack.m_engine)
+            assert stack.m_telemetry.m_get_latest().m_is_err()
+            without_packet = self.c_Total(stack)
             assert without_packet > 0.0
 
             packet = create_autospec(PipelineTelemetryPacket, instance=True)
-            packet.m_get_total_dsp_us.return_value = 4000.0
+            packet.m_total_dsp_us = 4000.0
             telemetry = create_autospec(ITelemetryPacketSource, instance=True)
-            telemetry.m_pop_latest.return_value = ServiceResult.s_Ok(packet)
-            assert self.c_Total(stack.m_engine, telemetry) == pytest.approx(
+            telemetry.m_get_latest.return_value = ServiceResult.s_Ok(packet)
+            assert self.c_Total(stack, telemetry) == pytest.approx(
                 without_packet + 4.0, abs=0.01
             )
         except Exception:
@@ -137,12 +138,12 @@ class TestVoiceDelayReporter:
         stack = MasterOutputEngineStack(tmp_path, MonitorOutputTarget.BROWSER_PAGE)
         try:
             engine = stack.m_engine
-            config = AudioEngineConfig(input_device_index=1, input_sample_rate=microphone_rate)
+            config = AudioEngineConfig(m_input_device_index=1, m_input_sample_rate=microphone_rate)
             assert engine.m_reconfigure(config).m_is_ok()
             master = engine.m_output_bus.m_get_master()
             fill_ms = float(master.m_get_status_dict()["fill_ms"])
             block_ms = stack.BLOCK * 1000 / microphone_rate
-            assert self.c_Total(engine) == pytest.approx(block_ms + FILTERS_MS + fill_ms, abs=0.2)
+            assert self.c_Total(stack) == pytest.approx(block_ms + FILTERS_MS + fill_ms, abs=0.2)
         except Exception:
             raise
         finally:
@@ -153,16 +154,16 @@ class TestVoiceDelayReporter:
         stack = MasterOutputEngineStack(tmp_path, MonitorOutputTarget.BROWSER_PAGE)
         try:
             master = stack.m_engine.m_output_bus.m_get_master()
-            before = self.c_Total(stack.m_engine)
+            before = self.c_Total(stack)
             assert master.m_open(7, "Cable", stack.RATE, stack.BLOCK).m_is_ok()
             opened = stack.m_factory.m_last_output_stream
             assert opened is not None
             opened.m_latency_ms = 12.0
             fill_ms = float(master.m_get_status_dict()["fill_ms"])
-            assert self.c_Total(stack.m_engine) == pytest.approx(
+            assert self.c_Total(stack) == pytest.approx(
                 BLOCK_MS + FILTERS_MS + fill_ms + 12.0, abs=0.2
             )
-            assert before < self.c_Total(stack.m_engine)
+            assert before < self.c_Total(stack)
         except Exception:
             raise
         finally:
@@ -176,20 +177,20 @@ class TestVoiceDelayReporter:
             chain.m_get_delay_ms.return_value = ServiceResult.s_Ok(FILTERS_MS)
             telemetry = create_autospec(ITelemetryPacketSource, instance=True)
 
-            telemetry.m_pop_latest.return_value = ServiceResult.s_Err(
-                "No telemetry packet yet", code=StatusCode.WARNING
+            telemetry.m_get_latest.return_value = ServiceResult.s_Err(
+                "No telemetry packet yet", code=StatusCode.NO_DATA
             )
             warning_res = VoiceDelayReporter(chain, stack.m_engine, telemetry).m_get_total_ms()
             assert warning_res.m_is_ok()
             assert warning_res.m_get_data() is not None
 
-            telemetry.m_pop_latest.return_value = ServiceResult.s_Err(
+            telemetry.m_get_latest.return_value = ServiceResult.s_Err(
                 "Telemetry queue broken", code=StatusCode.ERROR
             )
             error_res = VoiceDelayReporter(chain, stack.m_engine, telemetry).m_get_total_ms()
             assert error_res.m_is_err()
 
-            telemetry.m_pop_latest.return_value = ServiceResult(
+            telemetry.m_get_latest.return_value = ServiceResult(
                 success=True, code=StatusCode.OK, message="", data=None
             )
             none_payload_res = VoiceDelayReporter(
@@ -211,15 +212,15 @@ class TestVoiceDelayReporter:
             chain = create_autospec(ChainDelayReporter, instance=True)
             chain.m_get_delay_ms.return_value = ServiceResult.s_Ok(bad_value)
             bad_chain_res = VoiceDelayReporter(
-                chain, stack.m_engine, stack.m_engine.m_telemetry
+                chain, stack.m_engine, stack.m_telemetry
             ).m_get_total_ms()
             assert bad_chain_res.m_is_err()
 
             chain.m_get_delay_ms.return_value = ServiceResult.s_Ok(FILTERS_MS)
             packet = create_autospec(PipelineTelemetryPacket, instance=True)
-            packet.m_get_total_dsp_us.return_value = bad_value
+            packet.m_total_dsp_us = bad_value
             telemetry = create_autospec(ITelemetryPacketSource, instance=True)
-            telemetry.m_pop_latest.return_value = ServiceResult.s_Ok(packet)
+            telemetry.m_get_latest.return_value = ServiceResult.s_Ok(packet)
             bad_compute_res = VoiceDelayReporter(
                 chain, stack.m_engine, telemetry
             ).m_get_total_ms()
@@ -229,7 +230,7 @@ class TestVoiceDelayReporter:
             assert microphone is not None
             microphone.m_latency_ms = bad_value
             bad_input_res = VoiceDelayReporter(
-                chain, stack.m_engine, stack.m_engine.m_telemetry
+                chain, stack.m_engine, stack.m_telemetry
             ).m_get_total_ms()
             assert bad_input_res.m_is_err()
         except Exception:

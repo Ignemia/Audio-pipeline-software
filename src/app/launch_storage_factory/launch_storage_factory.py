@@ -2,18 +2,19 @@
 
 from pathlib import Path
 
-from src import AppMetadata
 from src.app.app_launch_options import AppLaunchOptions
+from src.app.console_notice import ConsoleNotice
 from src.audio import RecorderConstants
 from src.config import (
+    DefaultDocumentSource,
     EnvironmentConstants,
+    FolderMoveOutcome,
     InMemorySettingsRepository,
     ISettingsRepository,
     LocalJsonSettingsRepository,
     SettingsFolderMigrator,
     SettingsPathResolver,
 )
-from src.diagnostics import RuntimeLog
 from src.dsp_core import StatusCode
 
 
@@ -42,37 +43,45 @@ class LaunchStorageFactory:
         finally:
             pass
 
-    def m_create_settings_repository(self) -> ISettingsRepository:
-        """Return the repository the settings are loaded from and saved to."""
+    def m_create_settings_repository(self, defaults: DefaultDocumentSource) -> ISettingsRepository:
+        """Return the repository the settings are loaded from and saved to.
+
+        defaults makes the settings of a start without saved ones.
+        """
         try:
-            if self.__m_options.m_is_no_persist():
-                return InMemorySettingsRepository()
-            config_dir = self.__m_options.m_get_config_dir()
+            if self.__m_options.m_is_no_persist:
+                return InMemorySettingsRepository(defaults)
+            config_dir = self.__m_options.m_config_dir
             if config_dir is None:
                 config_dir = self.__m_prepare_config_dir()
-            return LocalJsonSettingsRepository(config_dir=config_dir)
+            return LocalJsonSettingsRepository(config_dir=config_dir, defaults=defaults)
         except Exception as exc:
             raise RuntimeError(f"No settings repository: {exc}") from exc
         finally:
             pass
 
     def __m_prepare_config_dir(self) -> Path:
-        """Copy the former application folder into an empty one; return the folder to use."""
+        """Copy an earlier version's folder into an empty one; return the folder to use."""
         try:
             current = self.__m_scoped(SettingsPathResolver.s_ResolveConfigDir())
             if SettingsPathResolver.s_ResolveEnvironmentDir() is not None:
                 return current
-            former = self.__m_scoped(SettingsPathResolver.s_ResolveFormerConfigDir())
-            copied = SettingsFolderMigrator.s_Migrate(former, current)
-            if copied.m_get_message():
-                print(f"[{AppMetadata.NAME}] {copied.m_get_message()}")
-                if copied.m_is_err():  # the server may run hidden, where nobody reads the console
-                    RuntimeLog.s_Error(copied.m_get_message())
-                elif copied.m_get_code() == StatusCode.WARNING:  # not marked as copied
-                    RuntimeLog.s_Warning(copied.m_get_message())
+            former = SettingsFolderMigrator.s_ChooseSource(
+                tuple(
+                    self.__m_scoped(folder)
+                    for folder in SettingsPathResolver.s_ResolveFormerConfigDirs()
+                )
+            )
+            moved = SettingsFolderMigrator.s_Migrate(former, current)
+            if moved.m_get_message():
+                if moved.m_is_err():
+                    ConsoleNotice.s_Problem(moved.m_get_message())
+                elif moved.m_get_code() == StatusCode.WARNING:  # not marked as copied
+                    ConsoleNotice.s_Warning(moved.m_get_message())
                 else:
-                    RuntimeLog.s_Info(copied.m_get_message())
-            return former if copied.m_is_err() and copied.m_get_data() is True else current
+                    ConsoleNotice.s_Info(moved.m_get_message())
+            stays = moved.m_get_data() is FolderMoveOutcome.OLD_FOLDER_STAYS
+            return former if stays else current
         except Exception as exc:
             raise RuntimeError(f"No settings folder: {exc}") from exc
         finally:

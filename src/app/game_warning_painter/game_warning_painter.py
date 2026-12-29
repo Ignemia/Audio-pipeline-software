@@ -3,24 +3,27 @@
 import ctypes
 import sys
 
+from src.app.enums import GameWarningAction
+from src.app.game_warning_button import GameWarningButton
 from src.app.game_warning_constants import GameWarningConstants
 from src.app.game_warning_theme_constants import GameWarningThemeConstants as Theme
 
 
 class GameWarningPainter:
-    """Colours and measures come from sv-0-tokens.styl; sizes are for 96 dpi."""
+    """Colours and measures come from tokens.styl; sizes are for 96 dpi."""
 
     PIXEL_UNIT: int = 2
     PIXEL_FORMAT: int = 0x0026200A  # 32 bit with alpha
     SMOOTH_SHAPES: int = 4
     SMOOTH_TEXT: int = 3
 
-    def __init__(self, scale: float = 1.0, message: str = GameWarningConstants.MESSAGE) -> None:
+    def __init__(self, scale: float = 1.0) -> None:
         """scale is the monitor's scaling (1.5 at 150 %)."""
         try:
             self.__m_scale: float = scale
-            self.__m_message: str = message
             self.__m_token: ctypes.c_void_p = ctypes.c_void_p()
+            self.__m_hotkeys: frozenset[GameWarningAction] = frozenset(GameWarningAction)
+            self.__m_offered: frozenset[GameWarningAction] = frozenset(GameWarningAction)
             if sys.platform == "win32":
                 self.__m_library: ctypes.CDLL = ctypes.WinDLL("gdiplus")
                 startup = (ctypes.c_uint64 * 3)(1, 0, 0)
@@ -43,6 +46,53 @@ class GameWarningPainter:
         finally:
             pass
 
+    def m_set_hotkeys(self, actions: frozenset[GameWarningAction]) -> bool:
+        """actions are the buttons whose hotkey works; only they are labelled with it."""
+        try:
+            self.__m_hotkeys = actions
+            return True
+        except Exception:
+            return False
+        finally:
+            pass
+
+    def m_set_offered(self, actions: frozenset[GameWarningAction]) -> bool:
+        """actions are the buttons this warning shows."""
+        try:
+            self.__m_offered = actions
+            return True
+        except Exception:
+            return False
+        finally:
+            pass
+
+    def m_get_boxes(self) -> dict[GameWarningAction, tuple[int, int, int, int]]:
+        """Return the place of every button that is shown."""
+        try:
+            boxes = {
+                action: box
+                for action, box in Theme.BUTTON_BOXES.items()
+                if action in self.__m_offered
+            }
+            if GameWarningAction.SMALLER_MODEL not in self.__m_offered:
+                boxes[GameWarningAction.DISMISS] = Theme.DISMISS_ALONE_BOX
+            return boxes
+        except Exception:
+            return {}
+        finally:
+            pass
+
+    def m_get_hotkey_label(self, button: GameWarningButton) -> str:
+        """Return the hotkey text of a button; empty when its hotkey does not work."""
+        try:
+            if button.m_action not in self.__m_hotkeys:
+                return ""
+            return button.m_get_hotkey_label()
+        except Exception:
+            return ""
+        finally:
+            pass
+
     def m_get_size(self) -> tuple[int, int]:
         """Width and height in screen pixels."""
         try:
@@ -52,13 +102,13 @@ class GameWarningPainter:
         finally:
             pass
 
-    def m_find_button(self, x: int, y: int) -> int | None:
+    def m_find_button(self, x: int, y: int) -> GameWarningAction | None:
         """The button at a window position in screen pixels."""
         try:
-            for index, (left, top, width, height) in enumerate(Theme.BUTTONS):
+            for action, (left, top, width, height) in self.m_get_boxes().items():
                 inside = 0 <= x / self.__m_scale - left < width
                 if inside and 0 <= y / self.__m_scale - top < height:
-                    return index
+                    return action
             return None
         except Exception:
             return None
@@ -66,17 +116,20 @@ class GameWarningPainter:
             pass
 
     @staticmethod
-    def s_Label(index: int, seconds_left: int) -> str:
+    def s_Label(button: GameWarningButton, seconds_left: int) -> str:
         """The dismiss button also counts down."""
         try:
-            label = GameWarningConstants.BUTTONS[index].m_label
-            return f"{label}  ({seconds_left}s)" if index == 0 else label
+            if button.m_action != GameWarningAction.DISMISS:
+                return button.m_label
+            return f"{button.m_label}  ({seconds_left}s)"
         except Exception:
             return ""
         finally:
             pass
 
-    def m_paint(self, target: int, seconds_left: int, hovered: int | None) -> bool:
+    def m_paint(
+        self, target: int, seconds_left: int, hovered: GameWarningAction | None
+    ) -> bool:
         """Draw the whole window on a device context, off screen first so it never flickers."""
         try:
             width, height = self.m_get_size()
@@ -105,7 +158,9 @@ class GameWarningPainter:
         finally:
             pass
 
-    def __m_draw(self, canvas: ctypes.c_void_p, seconds_left: int, hovered: int | None) -> bool:
+    def __m_draw(
+        self, canvas: ctypes.c_void_p, seconds_left: int, hovered: GameWarningAction | None
+    ) -> bool:
         """Header, text and buttons."""
         try:
             self.__m_call("GdipGraphicsClear", canvas, ctypes.c_uint32(Theme.BACKGROUND))
@@ -115,21 +170,58 @@ class GameWarningPainter:
             radius = dot_width // 2
             self.__m_box(canvas, Theme.DOT, radius, Theme.WARNING)
             heading = GameWarningConstants.HEADING
-            self.__m_text(canvas, heading, Theme.HEADING, 12, Theme.TEXT_MUTED, True, False)
-            self.__m_text(canvas, self.__m_message, Theme.MESSAGE, 14, Theme.TEXT, False, False)
             self.__m_text(
-                canvas, GameWarningConstants.NOTE, Theme.NOTE, 12, Theme.TEXT_MUTED, False, False
+                canvas,
+                heading,
+                Theme.HEADING_BOX,
+                Theme.HEADING_SIZE,
+                Theme.TEXT_MUTED,
+                is_bold=True,
+                is_centered=False,
             )
-            for index, box in enumerate(Theme.BUTTONS):
-                fill, hover, text, dim = Theme.BUTTON_COLORS[index]
+            self.__m_text(
+                canvas,
+                GameWarningConstants.MESSAGE,
+                Theme.MESSAGE_BOX,
+                Theme.MESSAGE_SIZE,
+                Theme.TEXT,
+                is_bold=False,
+                is_centered=False,
+            )
+            boxes = self.m_get_boxes()
+            if GameWarningAction.SMALLER_MODEL in boxes:  # the note is about switching
+                self.__m_text(
+                    canvas,
+                    GameWarningConstants.NOTE,
+                    Theme.NOTE_BOX,
+                    Theme.NOTE_SIZE,
+                    Theme.TEXT_MUTED,
+                    is_bold=False,
+                    is_centered=False,
+                )
+            for button in GameWarningConstants.BUTTONS:
+                if button.m_action not in boxes:
+                    continue
+                fill, hover, text, dim = Theme.BUTTON_COLORS[button.m_action]
+                box = boxes[button.m_action]
                 left, top, width, _ = box
-                self.__m_box(canvas, box, Theme.RADIUS, hover if index == hovered else fill)
-                label = self.s_Label(index, seconds_left)
-                row = (left, top + Theme.LABEL_TOP, width, 20)
-                self.__m_text(canvas, label, row, 14, text, True, True)
-                row = (left, top + Theme.HOTKEY_TOP, width, 16)
-                hotkey_label = GameWarningConstants.BUTTONS[index].m_hotkey_label
-                self.__m_text(canvas, hotkey_label, row, 11, dim, False, True)
+                color = hover if button.m_action == hovered else fill
+                self.__m_box(canvas, box, Theme.RADIUS, color)
+                label = self.s_Label(button, seconds_left)
+                row = (left, top + Theme.LABEL_TOP, width, Theme.LABEL_ROW_HEIGHT)
+                self.__m_text(
+                    canvas, label, row, Theme.LABEL_SIZE, text, is_bold=True, is_centered=True
+                )
+                row = (left, top + Theme.HOTKEY_TOP, width, Theme.HOTKEY_ROW_HEIGHT)
+                self.__m_text(
+                    canvas,
+                    self.m_get_hotkey_label(button),
+                    row,
+                    Theme.HOTKEY_SIZE,
+                    dim,
+                    is_bold=False,
+                    is_centered=True,
+                )
             return True
         except Exception as exc:
             raise RuntimeError(f"Warning drawing failed: {exc}") from exc

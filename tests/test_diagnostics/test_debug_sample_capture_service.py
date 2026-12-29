@@ -1,22 +1,28 @@
 """Unit tests for DebugSampleCaptureService (arm, copy on the audio thread, write off-thread)."""
 
+import itertools
 import json
+import shutil
 import threading
 import time
-import tracemalloc
 from pathlib import Path
 
 import numpy as np
+import pytest
 from scipy.io import wavfile
 
 from src.audio import Float32WavFileWriter
+from src.common import AtomicFileWriter
 from src.diagnostics import (
+    DebugRetentionPolicy,
     DebugSampleCaptureService,
+    DebugSampleManifest,
     DiagnosticsConstants,
     RuntimeLog,
     SampleCaptureState,
 )
-from src.dsp_core import ServiceResult
+from src.dsp_core import ServiceResult, StatusCode
+from tests.support.allocation_meter import AllocationMeter
 
 KNOWN = frozenset({"input", "gate", "output"})
 
@@ -43,27 +49,24 @@ class TestDebugSampleCaptureService:
             pass
 
     def test_offer_allocates_nothing(self, tmp_path: Path) -> None:
-        """tracemalloc over 1000 m_offer calls shows no growth attributable to the service."""
+        """An offered block goes straight into the prepared buffer, without a copy on the way."""
         try:
             svc = DebugSampleCaptureService(tmp_path, Float32WavFileWriter.s_Write)
             res = svc.m_request_capture(["raw", "gate"], 6.0, "alloc", KNOWN, 48000, {})
             assert res.m_is_ok()
-            block = np.zeros(256, dtype=np.float32)
-            for _ in range(50):
-                svc.m_offer("gate", block)
-            tracemalloc.start()
-            before = tracemalloc.take_snapshot()
-            for _ in range(1000):
-                assert svc.m_is_armed()
-                svc.m_offer("gate", block)
-            after = tracemalloc.take_snapshot()
-            tracemalloc.stop()
-            grown = sum(
-                s.size_diff
-                for s in after.compare_to(before, "filename")
-                if "debug_sample_capture_service" in str(s.traceback)
-            )
-            assert grown < 1024
+            block = np.zeros(4096, dtype=np.float32)
+            repeats = 20  # three rounds of 20 fit into the 6 s asked for
+            stored: list[bool] = [False] * repeats
+            calls = itertools.count()
+
+            def offer() -> bool:
+                """Offer one block and note whether it was taken."""
+                stored[next(calls) % repeats] = svc.m_offer("gate", block)
+                return True
+
+            assert offer()  # everything that is made once exists now
+            assert AllocationMeter.s_PeakBytes(offer, repeats) < 1024
+            assert all(stored)
             svc.m_stop()
         except Exception:
             raise
@@ -141,22 +144,143 @@ class TestDebugSampleCaptureService:
             assert quick.m_get_capture(manifest.m_get_capture_id()).m_get_data() is not None
             failed = quick.m_get_capture(manifest.m_get_capture_id()).m_get_data()
             assert failed is not None and failed.m_get_state() == SampleCaptureState.FAILED
-            assert "timed out" in failed.m_get_error()
+            assert "timed out" in failed.m_to_dict()["error"]
             quick.m_stop()
         except Exception:
             raise
         finally:
             pass
 
+    def test_unfinished_capture_keeps_the_audio_collected(self, tmp_path: Path) -> None:
+        """A missed deadline and a rate change write the partial audio and mark it incomplete."""
+        try:
+            rate = [1000]
+            svc = DebugSampleCaptureService(
+                tmp_path, Float32WavFileWriter.s_Write, min_seconds=0.1, margin_s=0.0
+            )
+            svc.m_set_providers(None, None, lambda: rate[0])
+            for label, seconds, reason in (("late", 0.1, "timed out"), ("rate", 60.0, "rate")):
+                rate[0] = 1000
+                res = svc.m_request_capture(["raw", "gate"], seconds, label, KNOWN, 1000, {})
+                manifest = res.m_get_data()
+                assert manifest is not None
+                svc.m_offer("raw", np.ones(int(seconds * 1000), dtype=np.float32))
+                svc.m_offer("gate", np.ones(40, dtype=np.float32))
+                if reason == "rate":
+                    rate[0] = 2000
+                else:
+                    time.sleep(seconds * 2)
+                svc.m_poll_once()
+                assert manifest.m_get_state() == SampleCaptureState.FAILED
+                assert reason in manifest.m_to_dict()["error"]
+                folder = tmp_path / manifest.m_get_capture_id()
+                doc = json.loads((folder / "manifest.json").read_text(encoding="utf-8"))
+                assert doc["incomplete"] and doc["frames_written"]["gate"] == 40
+                assert wavfile.read(folder / "gate.wav")[1].shape[0] == 40
+                assert wavfile.read(folder / "raw.wav")[1].shape[0] == int(seconds * 1000)
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_manifest_file_is_written_before_done_is_published(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """A poller that reads DONE finds manifest.json on disk."""
+        try:
+            seen: list[bool] = []
+            original = DebugSampleManifest.m_set_state
+
+            def spy(
+                manifest: DebugSampleManifest, state: SampleCaptureState, error: str = ""
+            ) -> bool:
+                """Record whether the file exists at the moment DONE is published."""
+                if state == SampleCaptureState.DONE:
+                    path = tmp_path / manifest.m_get_capture_id() / "manifest.json"
+                    seen.append(path.is_file())
+                return original(manifest, state, error)
+
+            svc = DebugSampleCaptureService(tmp_path, Float32WavFileWriter.s_Write)
+            assert svc.m_request_capture(["raw"], 1.0, "order", KNOWN, 1000, {}).m_is_ok()
+            monkeypatch.setattr(DebugSampleManifest, "m_set_state", spy)
+            svc.m_offer("raw", np.zeros(1000, dtype=np.float32))
+            assert svc.m_poll_once()
+            assert seen == [True]
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_failed_manifest_write_still_enforces_retention(self, tmp_path: Path) -> None:
+        """When manifest.json cannot be written, old captures are still deleted over the cap."""
+        try:
+            old = tmp_path / "00000000-000000-old"
+            old.mkdir()
+            (old / "raw.wav").write_bytes(bytes(1000))
+            svc = DebugSampleCaptureService(
+                tmp_path, Float32WavFileWriter.s_Write, retention_bytes=100
+            )
+            res = svc.m_request_capture(["raw"], 1.0, "blocked", KNOWN, 1000, {})
+            manifest = res.m_get_data()
+            assert manifest is not None
+            (tmp_path / manifest.m_get_capture_id() / "manifest.json").mkdir(parents=True)
+            svc.m_offer("raw", np.zeros(1000, dtype=np.float32))
+            assert not svc.m_poll_once()
+            assert manifest.m_get_state() == SampleCaptureState.FAILED
+            assert not old.exists()
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_manifest_is_written_whole_or_not_at_all(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """A write that cannot finish leaves no manifest.json behind."""
+        try:
+
+            def refuse(source: Path, target: Path) -> bool:
+                """Fail the step that puts the finished file in place."""
+                raise OSError(f"cannot replace {target} with {source}")
+
+            svc = DebugSampleCaptureService(tmp_path, Float32WavFileWriter.s_Write)
+            res = svc.m_request_capture(["raw"], 1.0, "torn", KNOWN, 1000, {})
+            manifest = res.m_get_data()
+            assert manifest is not None
+            monkeypatch.setattr(AtomicFileWriter, "s_Replace", refuse)
+            svc.m_offer("raw", np.zeros(1000, dtype=np.float32))
+            assert not svc.m_poll_once()
+            assert manifest.m_get_state() == SampleCaptureState.FAILED
+            assert not (tmp_path / manifest.m_get_capture_id() / "manifest.json").exists()
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_retention_counts_only_what_is_gone(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """A folder that could not be deleted does not count as freed."""
+        try:
+            (tmp_path / "a").mkdir()
+            (tmp_path / "a" / "raw.wav").write_bytes(bytes(1000))
+            monkeypatch.setattr(shutil, "rmtree", lambda *_args, **_kwargs: None)
+            assert DebugRetentionPolicy.s_Enforce(tmp_path, 100, None).m_get_data() == 0
+        except Exception:
+            raise
+        finally:
+            pass
+
     def test_api_stays_responsive_while_files_are_written(self, tmp_path: Path) -> None:
-        """Listing and lookup return immediately even while a slow WAV write is in progress."""
+        """Listing and lookup answer while a WAV write is still in progress."""
+        release = threading.Event()
         try:
             started = threading.Event()
 
             def slow_writer(path: Path, samples: np.ndarray, rate: int) -> ServiceResult[int]:
-                """Delay WAV writing to verify the capture API remains responsive."""
+                """Hold the WAV writing back until the test lets it go."""
                 started.set()
-                time.sleep(0.6)
+                release.wait(30.0)
                 return Float32WavFileWriter.s_Write(path, samples, rate)
 
             svc = DebugSampleCaptureService(tmp_path, slow_writer)
@@ -164,18 +288,18 @@ class TestDebugSampleCaptureService:
             manifest = svc.m_request_capture(["raw"], 1.0, "slow", KNOWN, 1000, {}).m_get_data()
             assert manifest is not None
             svc.m_offer("raw", np.zeros(1000, dtype=np.float32))
-            assert started.wait(2.0)
-            t0 = time.perf_counter()
+            assert started.wait(10.0)
             assert svc.m_get_capture(manifest.m_get_capture_id()).m_is_ok()
             assert len(svc.m_list_captures()) == 1
             assert svc.m_request_capture(["raw"], 1.0, "again", KNOWN, 1000, {}).m_is_err()
-            assert time.perf_counter() - t0 < 0.3
-            assert self.c_WaitDone(svc, manifest.m_get_capture_id(), 5) == "DONE"
+            assert manifest.m_get_state() == SampleCaptureState.WRITING
+            release.set()
+            assert self.c_WaitDone(svc, manifest.m_get_capture_id(), 10) == "DONE"
             svc.m_stop()
         except Exception:
             raise
         finally:
-            pass
+            release.set()
 
     def test_log_excerpt_includes_preroll_and_completion_is_logged(self, tmp_path: Path) -> None:
         """The log window starts 30 s before the request and the finished capture is logged."""
@@ -205,3 +329,52 @@ class TestDebugSampleCaptureService:
             raise
         finally:
             RuntimeLog.s_Shutdown()
+
+    def test_a_failed_wav_is_kept_and_read_back_after_a_restart(self, tmp_path: Path) -> None:
+        """The second tap cannot be written; a later service on the folder reports all of it."""
+        try:
+
+            def refuse_gate(path: Path, samples: np.ndarray, rate: int) -> ServiceResult[int]:
+                """Write every tap but the gate."""
+                if path.stem == "gate":
+                    return ServiceResult.s_Err("disk full")
+                return Float32WavFileWriter.s_Write(path, samples, rate)
+
+            first = DebugSampleCaptureService(tmp_path, refuse_gate)
+            res = first.m_request_capture(["raw", "gate"], 1.0, "full", KNOWN, 1000, {})
+            manifest = res.m_get_data()
+            assert manifest is not None
+            first.m_offer("raw", np.zeros(1000, dtype=np.float32))
+            first.m_offer("gate", np.zeros(1000, dtype=np.float32))
+            assert not first.m_poll_once()
+            assert manifest.m_get_state() == SampleCaptureState.FAILED
+
+            later = DebugSampleCaptureService(tmp_path, Float32WavFileWriter.s_Write)
+            [listed] = later.m_list_captures()
+            stored = later.m_get_capture(manifest.m_get_capture_id()).m_get_data()
+            assert stored is not None
+            for found in (listed, stored):
+                assert found.m_get_capture_id() == manifest.m_get_capture_id()
+                assert found.m_get_state() == SampleCaptureState.FAILED
+                assert found.m_to_dict()["error"] == "gate: disk full"
+                assert found.m_to_dict()["frames_written"] == {"raw": 1000}
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_a_capture_id_cannot_leave_the_samples_folder(self, tmp_path: Path) -> None:
+        """An id with other characters than a capture id has is refused before any file is read."""
+        try:
+            (tmp_path / "outside").mkdir()
+            document = json.dumps({"capture_id": "outside", "state": "DONE"})
+            (tmp_path / "outside" / "manifest.json").write_text(document, encoding="utf-8")
+            svc = DebugSampleCaptureService(tmp_path / "samples", Float32WavFileWriter.s_Write)
+            for capture_id in ("../outside", "..\\outside", "a/b", "a b", ""):
+                res = svc.m_get_capture(capture_id)
+                assert res.m_is_err(), capture_id
+                assert res.m_get_code() == StatusCode.INVALID_PARAMETER, capture_id
+        except Exception:
+            raise
+        finally:
+            pass

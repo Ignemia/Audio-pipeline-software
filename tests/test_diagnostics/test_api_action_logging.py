@@ -1,13 +1,12 @@
 """Integration tests for API action logging in the HTTP handler."""
 
 import json
-import socket
 import urllib.error
 import urllib.request
 from pathlib import Path
 
 from src.api import ApiRoute, ApiRouter, HttpControlServerService, HttpMethod
-from src.diagnostics import RuntimeLog
+from src.diagnostics import RuntimeEventCategory, RuntimeLog
 from src.dsp_core import ServiceResult
 
 
@@ -70,17 +69,29 @@ class TestApiActionLogging:
     def __m_run(self, tmp_path: Path, dev: bool) -> str:
         """Run the scripted requests against a live server and return the log text."""
         try:
-            with socket.socket() as s:
-                s.bind(("127.0.0.1", 0))
-                port = int(s.getsockname()[1])
             router = ApiRouter()
-            router.m_register_route(ApiRoute(HttpMethod.PUT, "/api/nodes/<node_id>", self.c_Ok))
-            router.m_register_route(ApiRoute(HttpMethod.GET, "/api/telemetry/snapshot", self.c_Ok))
-            router.m_register_route(ApiRoute(HttpMethod.GET, "/api/explode", self.c_Boom))
+            router.m_register_route(
+                ApiRoute(
+                    HttpMethod.PUT, "/api/nodes/<node_id>", self.c_Ok, RuntimeEventCategory.NODE
+                )
+            )
+            router.m_register_route(
+                ApiRoute(
+                    HttpMethod.GET,
+                    "/api/telemetry/snapshot",
+                    self.c_Ok,
+                    RuntimeEventCategory.API,
+                    is_polled=True,
+                )
+            )
+            router.m_register_route(
+                ApiRoute(HttpMethod.GET, "/api/explode", self.c_Boom, RuntimeEventCategory.API)
+            )
             logs = tmp_path / "logs"
             RuntimeLog.s_Configure(dev, logs, flush_interval_s=300.0)
-            server = HttpControlServerService(host="127.0.0.1", port=port, api_router=router)
+            server = HttpControlServerService(host="127.0.0.1", port=0, api_router=router)
             assert server.m_start().m_is_ok()
+            port = server.m_get_port()
             try:
                 assert self.__m_call(port, "PUT", "/api/nodes/gate", {"thresh": -30.5}) == 200
                 assert self.__m_call(port, "GET", "/api/telemetry/snapshot", None) == 200

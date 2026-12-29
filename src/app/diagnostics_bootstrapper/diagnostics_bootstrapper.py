@@ -11,23 +11,34 @@ from typing import Any
 from src import AppMetadata
 from src.api import ApiRouter, DebugController, HostOriginGuard
 from src.app.app_launch_options import AppLaunchOptions
-from src.audio import Float32WavFileWriter
+from src.app.console_notice import ConsoleNotice
+from src.app.launcher_constants import LauncherConstants
+from src.app.start_failure_reporter import StartFailureReporter
+from src.audio import Float32WavFileWriter, OutputSinkStatus
 from src.diagnostics import (
+    DeadlineWatcher,
     DebugDirectoryResolver,
+    DebugRetentionPolicy,
     DebugSampleCaptureService,
+    DeviceFactsWatcher,
     DiagnosticsConstants,
     DiagnosticsOptions,
     DspEventDrain,
+    EngineStateWatcher,
     EngineStatusProbe,
     IEngineStatusView,
+    IProbeWatcher,
+    OutputSinkWatcher,
     ProcessLoadProbe,
+    ProcessLoadWatcher,
+    RingWatcher,
     RuntimeEventCategory,
     RuntimeLog,
     RuntimeLogDspSink,
     RuntimeLogTailReader,
     TelemetryTraceRecorder,
 )
-from src.dsp_core import DspLog, ServiceResult, StatusCode
+from src.dsp_core import DspLog, ServiceResult
 from src.dsp_graph import AudioPipelineService
 from src.visualizer import ITelemetryPacketSource
 
@@ -45,11 +56,12 @@ class DiagnosticsBootstrapper:
         try:
             self.__m_options: AppLaunchOptions = options
             root = DebugDirectoryResolver.s_Resolve(
-                options.m_get_debug_dir(), env if env is not None else os.environ, repo_root
+                options.m_debug_dir, env if env is not None else os.environ, repo_root
             )
             self.__m_diag: DiagnosticsOptions = DiagnosticsOptions(
-                options.m_is_dev_mode(), options.m_is_telemetry_trace(), root
+                options.m_is_dev_mode, options.m_is_telemetry_trace, root
             )
+            self.__m_run_stamp: str = RuntimeLog.s_MakeStamp()  # log and trace share it
             self.__m_probe: EngineStatusProbe | None = None
             self.__m_drain: DspEventDrain = DspEventDrain()
             self.__m_load: ProcessLoadProbe = ProcessLoadProbe()
@@ -64,22 +76,15 @@ class DiagnosticsBootstrapper:
         finally:
             pass
 
-    def m_get_options(self) -> DiagnosticsOptions:
-        """Return the resolved probe switches and root directory."""
-        try:
-            return self.__m_diag
-        except Exception:
-            return DiagnosticsOptions(False, False, Path(DiagnosticsConstants.DEFAULT_DIR_NAME))
-        finally:
-            pass
-
     def m_configure(self) -> ServiceResult[DiagnosticsOptions]:
         """Configure RuntimeLog (always) and install the DSP log sink; creates no files yet."""
         try:
-            logs_dir = self.__m_diag.m_get_root_dir() / DiagnosticsConstants.LOGS_SUBDIR
-            res = RuntimeLog.s_Configure(self.__m_diag.m_is_dev_enabled(), logs_dir)
+            logs_dir = self.__m_diag.m_root_dir / DiagnosticsConstants.LOGS_SUBDIR
+            res = RuntimeLog.s_Configure(
+                self.__m_diag.m_is_dev_enabled, logs_dir, run_stamp=self.__m_run_stamp
+            )
             if res.m_is_err():
-                return ServiceResult.s_Err(res.m_get_message(), code=StatusCode.ERROR)
+                return res.m_as_error()
             DspLog.s_InstallSink(RuntimeLogDspSink())
             RuntimeLog.s_SetPreFlushHook(self.__m_drain.m_drain_once)
             self.__m_generation = RuntimeLog.s_GetGeneration()
@@ -92,15 +97,18 @@ class DiagnosticsBootstrapper:
     def m_attach_engine(
         self,
         view: IEngineStatusView,
-        output_status: Callable[[], dict[str, Any]] | None = None,
-        device_facts: Callable[[], dict[str, Any]] | None = None,
+        read_output_status: Callable[[], dict[str, OutputSinkStatus]] | None = None,
+        read_device_facts: Callable[[], dict[str, Any]] | None = None,
     ) -> bool:
         """Create the engine status probe (always on, it only logs through RuntimeLog)."""
         try:
-            self.__m_probe = EngineStatusProbe(view, drain=self.__m_drain)
-            self.__m_probe.m_set_output_status(output_status)
-            self.__m_probe.m_set_facts_provider(device_facts)
-            self.__m_probe.m_set_load_probe(self.__m_load)
+            watchers: list[IProbeWatcher] = [EngineStateWatcher(view), RingWatcher(view)]
+            if read_output_status is not None:
+                watchers.append(OutputSinkWatcher(read_output_status))
+            if read_device_facts is not None:
+                watchers.append(DeviceFactsWatcher(read_device_facts))
+            watchers.append(ProcessLoadWatcher(self.__m_load))
+            self.__m_probe = EngineStatusProbe(watchers, drain=self.__m_drain)
             return True
         except Exception:
             return False
@@ -109,14 +117,23 @@ class DiagnosticsBootstrapper:
 
     @staticmethod
     def c_LibraryVersions() -> dict[str, str]:
-        """Return installed versions of the audio-relevant libraries ('not installed' if absent)."""
+        """Return installed versions of the audio-relevant libraries ('not installed' if absent).
+
+        Of the ONNX Runtime packages only the installed ones are listed; none at all is reported
+        under the plain name.
+        """
         try:
             versions: dict[str, str] = {}
-            for name in DiagnosticsConstants.LIBRARIES:
+            names = DiagnosticsConstants.LIBRARIES + DiagnosticsConstants.ONNXRUNTIME_PACKAGES
+            for name in names:
                 try:
                     versions[name] = importlib.metadata.version(name)
                 except importlib.metadata.PackageNotFoundError:
-                    versions[name] = "not installed"
+                    if name not in DiagnosticsConstants.ONNXRUNTIME_PACKAGES:
+                        versions[name] = LauncherConstants.MSG_NOT_INSTALLED
+            if not set(versions).intersection(DiagnosticsConstants.ONNXRUNTIME_PACKAGES):
+                plain = DiagnosticsConstants.ONNXRUNTIME_PACKAGES[0]
+                versions[plain] = LauncherConstants.MSG_NOT_INSTALLED
             return versions
         except Exception:
             return {}
@@ -131,7 +148,9 @@ class DiagnosticsBootstrapper:
             path = RuntimeLog.s_GetLogPath()
             if path is None:
                 return []
-            res = RuntimeLogTailReader.s_ReadWindow(path, start_wall_ns, end_wall_ns, 500)
+            res = RuntimeLogTailReader.s_ReadWindow(
+                path, start_wall_ns, end_wall_ns, DiagnosticsConstants.CAPTURE_LOG_MAX_ENTRIES
+            )
             return res.m_get_data() or []
         except Exception:
             return []
@@ -141,15 +160,20 @@ class DiagnosticsBootstrapper:
     def __m_print_telemetry_banner(self) -> bool:
         """Print the multi-line use-at-your-own-risk banner for --telemetry to stderr."""
         try:
-            root = self.__m_diag.m_get_root_dir()
+            root = self.__m_diag.m_root_dir
+            disk = LauncherConstants.MSG_TELEMETRY_DISK.format(
+                limit_mb=DiagnosticsConstants.SAMPLES_MAX_TOTAL_BYTES // 1_048_576,
+                runs=DiagnosticsConstants.RUNS_KEPT,
+                total_mb=DiagnosticsConstants.DEBUG_MAX_TOTAL_BYTES // 1_048_576,
+            )
             bar = "=" * 78
             lines = (
                 bar,
                 f"[{AppMetadata.NAME}] --telemetry: {DiagnosticsConstants.TELEMETRY_RISK_NOTICE}",
-                "  - adds work to the audio path while a capture is armed (copies tapped nodes)",
-                "  - writes your voice and room audio UNENCRYPTED to disk, up to 500 MB",
-                f"  - output directory: {root}",
-                "  - development machines only; never use during a live broadcast or call",
+                LauncherConstants.MSG_TELEMETRY_WORK,
+                disk,
+                LauncherConstants.MSG_TELEMETRY_DIR.format(root=root),
+                LauncherConstants.MSG_TELEMETRY_SCOPE,
                 bar,
             )
             sys.stderr.write("\n".join(lines) + "\n")
@@ -163,52 +187,94 @@ class DiagnosticsBootstrapper:
         self,
         telemetry: ITelemetryPacketSource,
         pipeline: AudioPipelineService,
-        context: Callable[[], dict[str, Any]],
-        sample_rate: Callable[[], int],
+        describe_context: Callable[[], dict[str, Any]],
+        get_sample_rate: Callable[[], int],
         router: ApiRouter,
         guard: HostOriginGuard | None,
     ) -> bool:
-        """Create the --telemetry services and register the /api/debug routes for active flags."""
+        """Create the --telemetry services and register the /api/debug routes for active flags.
+
+        False when the services or the routes could not be set up; the routes are registered
+        even without the services.
+        """
         try:
-            root = self.__m_diag.m_get_root_dir()
             if guard is not None:
                 self.__m_allowed_hosts = sorted(guard.m_get_allowed_hosts())
             if self.__m_probe is not None:
-                self.__m_probe.m_set_telemetry_source(telemetry)
-            if self.__m_diag.m_is_telemetry_enabled():
-                subdirs = (
-                    DiagnosticsConstants.TELEMETRY_SUBDIR,
-                    DiagnosticsConstants.SAMPLES_SUBDIR,
+                self.__m_probe.m_add_watcher(DeadlineWatcher(telemetry))
+            services_ready = True
+            if self.__m_diag.m_is_telemetry_enabled:
+                services_ready = self.__m_create_telemetry_services(
+                    telemetry, pipeline, get_sample_rate
                 )
-                layout = DebugDirectoryResolver.s_EnsureLayout(root, subdirs)
-                if layout.m_is_err():
-                    RuntimeLog.s_Error(layout.m_get_message(), RuntimeEventCategory.PROBE)
-                else:
-                    self.__m_trace = TelemetryTraceRecorder(
-                        telemetry,
-                        root / DiagnosticsConstants.TELEMETRY_SUBDIR,
-                        extra=self.__m_load.m_get_last,
-                    )
-                    self.__m_capture = DebugSampleCaptureService(
-                        root / DiagnosticsConstants.SAMPLES_SUBDIR, Float32WavFileWriter.s_Write
-                    )
-                    self.__m_capture.m_set_providers(
-                        self.__m_trace.m_get_recent_packets, self.c_LogWindow
-                    )
-                    pipeline.m_add_tap_sink(self.__m_capture)
-                    self.__m_pipeline = pipeline
-                    self.__m_print_telemetry_banner()
-                    RuntimeLog.s_Debug(
-                        f"--telemetry enabled: {DiagnosticsConstants.TELEMETRY_RISK_NOTICE}",
-                        RuntimeEventCategory.PROBE,
-                        root=str(root),
-                    )
+            registered = self.__m_register_debug_routes(
+                pipeline, describe_context, get_sample_rate, router, guard
+            )
+            return services_ready and registered
+        except Exception:
+            return False
+        finally:
+            pass
 
-            def known_taps() -> frozenset[str]:
+    def __m_create_telemetry_services(
+        self,
+        telemetry: ITelemetryPacketSource,
+        pipeline: AudioPipelineService,
+        get_sample_rate: Callable[[], int],
+    ) -> bool:
+        """Create the trace recorder and the sample capture; False without their folders."""
+        try:
+            root = self.__m_diag.m_root_dir
+            subdirs = (DiagnosticsConstants.TELEMETRY_SUBDIR, DiagnosticsConstants.SAMPLES_SUBDIR)
+            layout = DebugDirectoryResolver.s_EnsureLayout(root, subdirs)
+            if layout.m_is_err():
+                RuntimeLog.s_Error(layout.m_get_message(), RuntimeEventCategory.PROBE)
+                return False
+            self.__m_trace = TelemetryTraceRecorder(
+                telemetry,
+                root / DiagnosticsConstants.TELEMETRY_SUBDIR,
+                read_load=self.__m_load.m_get_last,
+                run_stamp=self.__m_run_stamp,
+            )
+            self.__m_capture = DebugSampleCaptureService(
+                root / DiagnosticsConstants.SAMPLES_SUBDIR, Float32WavFileWriter.s_Write
+            )
+            self.__m_capture.m_set_providers(
+                self.__m_trace.m_get_recent_packets, self.c_LogWindow, get_sample_rate
+            )
+            StartFailureReporter.s_Check(
+                pipeline.m_add_tap_sink(self.__m_capture), LauncherConstants.PART_CAPTURE_TAP
+            )
+            self.__m_pipeline = pipeline
+            self.__m_print_telemetry_banner()
+            RuntimeLog.s_Debug(
+                f"--telemetry enabled: {DiagnosticsConstants.TELEMETRY_RISK_NOTICE}",
+                RuntimeEventCategory.PROBE,
+                root=str(root),
+            )
+            return True
+        except Exception as exc:
+            RuntimeLog.s_Error("No telemetry services", RuntimeEventCategory.PROBE, exc=exc)
+            return False
+        finally:
+            pass
+
+    def __m_register_debug_routes(
+        self,
+        pipeline: AudioPipelineService,
+        describe_context: Callable[[], dict[str, Any]],
+        get_sample_rate: Callable[[], int],
+        router: ApiRouter,
+        guard: HostOriginGuard | None,
+    ) -> bool:
+        """Register the /api/debug routes for the active flags."""
+        try:
+
+            def list_known_taps() -> frozenset[str]:
                 """Return node ids of the active master chain."""
                 try:
                     plan = pipeline.m_get_graph().m_get_active_plan()
-                    return frozenset(n.m_get_node_id() for n in plan.m_get_ordered_nodes())
+                    return frozenset(n.m_get_node_id() for n in plan.m_ordered_nodes)
                 except Exception:
                     return frozenset()
                 finally:
@@ -218,11 +284,28 @@ class DiagnosticsBootstrapper:
                 options=self.__m_diag,
                 capture=self.__m_capture,
                 trace=self.__m_trace,
-                known_taps=known_taps,
-                sample_rate=sample_rate,
-                context=context,
+                list_known_taps=list_known_taps,
+                get_sample_rate=get_sample_rate,
+                describe_context=describe_context,
                 guard=guard,
             ).m_register_routes(router)
+        except Exception:
+            return False
+        finally:
+            pass
+
+    def __m_remove_old_runs(self) -> bool:
+        """Delete the logs and traces of old runs; True when both folders are within the limit."""
+        try:
+            is_clean = True
+            for subdir in (DiagnosticsConstants.LOGS_SUBDIR, DiagnosticsConstants.TELEMETRY_SUBDIR):
+                removed = DebugRetentionPolicy.s_KeepNewestRuns(
+                    self.__m_diag.m_root_dir / subdir, DiagnosticsConstants.RUNS_KEPT
+                )
+                if removed.m_is_err():
+                    RuntimeLog.s_Error(removed.m_get_message(), RuntimeEventCategory.PROBE)
+                    is_clean = False
+            return is_clean
         except Exception:
             return False
         finally:
@@ -233,39 +316,33 @@ class DiagnosticsBootstrapper:
         try:
             if self.__m_started:
                 return True
-            RuntimeLog.s_Start()
+            report = StartFailureReporter.s_Check
+            report(RuntimeLog.s_Start(), LauncherConstants.PART_LOG_SYNC)
+            self.__m_remove_old_runs()
             if self.__m_diag.m_is_any_enabled():
-                self.__m_load.m_start()
+                report(self.__m_load.m_start(), LauncherConstants.PART_LOAD_PROBE)
             if self.__m_probe is not None:
-                self.__m_probe.m_start()
+                report(self.__m_probe.m_start(), LauncherConstants.PART_ENGINE_PROBE)
             if self.__m_capture is not None:
-                self.__m_capture.m_start()
+                report(self.__m_capture.m_start(), LauncherConstants.PART_CAPTURE_WRITER)
             if self.__m_trace is not None:
-                self.__m_trace.m_start()
+                report(self.__m_trace.m_start(), LauncherConstants.PART_TRACE_RECORDER)
             RuntimeLog.s_Info(
                 "boot",
                 RuntimeEventCategory.LIFECYCLE,
                 app=f"{AppMetadata.NAME} {AppMetadata.VERSION}",
                 python=sys.version.split()[0],
                 platform=platform.platform(),
-                dev=self.__m_diag.m_is_dev_enabled(),
-                telemetry=self.__m_diag.m_is_telemetry_enabled(),
-                http=f"{self.__m_options.m_get_http_host()}:{self.__m_options.m_get_http_port()}",
+                dev=self.__m_diag.m_is_dev_enabled,
+                telemetry=self.__m_diag.m_is_telemetry_enabled,
+                http=f"{self.__m_options.m_http_host}:{self.__m_options.m_http_port}",
                 test_env=self.__m_options.m_is_test_env(),
                 allowed_hosts=self.__m_allowed_hosts,
                 libraries=self.c_LibraryVersions(),
             )
-            if self.__m_options.m_get_http_host() in HostOriginGuard.WILDCARD_HOSTS:
-                print(
-                    f"[{AppMetadata.NAME}] Bound to all interfaces: the live telemetry stream and "
-                    f"/api/debug accept only the Host names {', '.join(self.__m_allowed_hosts)} "
-                    "(pass --http-host <ip> to allow one more)."
-                )
-            if self.__m_diag.m_is_dev_enabled():
-                print(
-                    f"[{AppMetadata.NAME}] Runtime log (--dev, every severity): "
-                    f"{self.__m_diag.m_get_root_dir() / DiagnosticsConstants.LOGS_SUBDIR}"
-                )
+            if self.__m_diag.m_is_dev_enabled:
+                logs_dir = self.__m_diag.m_root_dir / DiagnosticsConstants.LOGS_SUBDIR
+                ConsoleNotice.s_Info(LauncherConstants.MSG_DEV_LOG.format(logs_dir=logs_dir))
             self.__m_started = True
             return True
         except Exception:

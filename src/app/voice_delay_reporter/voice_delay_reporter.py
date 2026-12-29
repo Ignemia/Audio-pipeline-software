@@ -3,17 +3,15 @@
 import math
 
 from src.app.chain_delay_reporter import ChainDelayReporter
-from src.audio import AudioEngineService, MasterOutputConstants
+from src.audio import AudioEngineService
 from src.diagnostics import RuntimeLog
-from src.dsp_core import ServiceResult, StatusCode
-from src.dsp_math import DspConstants
+from src.dsp_core import DspBaseConstants, ServiceResult, StatusCode
+from src.dsp_math import DspUnitConverter
 from src.visualizer import ITelemetryPacketSource
 
 
 class VoiceDelayReporter:
     """Adds up microphone buffer, filters, computing time and output buffer."""
-
-    US_PER_MS: float = 1000.0
 
     def __init__(
         self,
@@ -58,8 +56,8 @@ class VoiceDelayReporter:
             if chain_ms is None:
                 self.__m_has_failed = False
                 return ServiceResult.s_Ok(0.0)
-            latest = self.__m_telemetry.m_pop_latest()
-            if latest.m_get_code() == StatusCode.WARNING:
+            latest = self.__m_telemetry.m_get_latest()
+            if latest.m_get_code() == StatusCode.NO_DATA:
                 computing_ms = 0.0  # before the first block there is no packet
             elif not latest.m_is_ok():
                 return self.__m_fail(latest.m_get_message())
@@ -67,21 +65,14 @@ class VoiceDelayReporter:
                 packet = latest.m_get_data()
                 if packet is None:
                     return self.__m_fail("Telemetry packet missing")
-                computing_ms = packet.m_get_total_dsp_us() / self.US_PER_MS
+                computing_ms = packet.m_total_dsp_us / DspBaseConstants.US_PER_MS
             input_ms = self.__m_get_input_ms()
             output_ms = self.__m_get_output_ms()
-            parts = (
-                ("input", input_ms),
-                ("filter", chain_ms),
-                ("computing", computing_ms),
-                ("output", output_ms),
-            )
-            for label, delay_ms in parts:
+            # input and output are checked where they are read
+            for label, delay_ms in (("filter", chain_ms), ("computing", computing_ms)):
                 if not VoiceDelayReporter.c_IsValidMs(delay_ms):
                     return self.__m_fail(f"Invalid {label} delay: {delay_ms}")
             total_ms = input_ms + chain_ms + computing_ms + output_ms
-            if not VoiceDelayReporter.c_IsValidMs(total_ms):
-                return self.__m_fail(f"Invalid total delay: {total_ms}")
             self.__m_has_failed = False
             return ServiceResult.s_Ok(round(total_ms, 1))
         except Exception as exc:
@@ -110,13 +101,11 @@ class VoiceDelayReporter:
         """
         try:
             config = self.__m_engine.m_get_config()
-            block_ms = (
-                config.m_get_buffer_size_samples()
-                * DspConstants.MS_PER_SEC
-                / config.m_get_input_sample_rate()  # the microphone's own rate
+            block_ms = DspUnitConverter.s_SamplesToMs(
+                config.m_get_buffer_size_samples(),
+                config.m_input_sample_rate,  # the microphone's own rate
             )
-            stream = self.__m_engine.m_input_stream
-            stream_ms = stream.m_get_latency_ms() if stream is not None else 0.0
+            stream_ms = self.__m_engine.m_get_input_latency_ms()
             if not VoiceDelayReporter.c_IsValidMs(block_ms):
                 raise ValueError(f"Invalid block delay: {block_ms}")
             if not VoiceDelayReporter.c_IsValidMs(stream_ms):
@@ -130,17 +119,14 @@ class VoiceDelayReporter:
     def __m_get_output_ms(self) -> float:
         """Return the waiting sound and the device's own delay; 0.0 without a virtual input."""
         try:
-            keys = MasterOutputConstants
-            sink = self.__m_engine.m_output_bus.m_get_master().m_get_status_dict()
-            if sink.get(keys.KEY_STATE) != keys.STATE_STREAMING:
-                return 0.0
-            fill_ms = float(sink[keys.KEY_FILL_MS])
-            device_ms = float(sink[keys.KEY_DEVICE_LATENCY_MS])
-            if not VoiceDelayReporter.c_IsValidMs(fill_ms) or not VoiceDelayReporter.c_IsValidMs(
-                device_ms
-            ):
-                raise ValueError(f"Invalid output delay: fill={fill_ms}, device={device_ms}")
-            return fill_ms + device_ms
+            sink = self.__m_engine.m_output_bus.m_get_master().m_get_status()
+            output_ms = sink.m_get_delay_ms()
+            if not VoiceDelayReporter.c_IsValidMs(output_ms):
+                raise ValueError(
+                    f"Invalid output delay: fill={sink.m_fill_ms}, "
+                    f"device={sink.m_device_latency_ms}"
+                )
+            return output_ms
         except Exception as exc:
             raise RuntimeError("Output delay unavailable") from exc
         finally:

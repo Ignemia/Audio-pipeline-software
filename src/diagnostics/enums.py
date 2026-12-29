@@ -1,6 +1,6 @@
 """Enumerations of the diagnostics subsystem (data structures, shared by related classes)."""
 
-from enum import IntEnum, StrEnum
+from enum import Enum, StrEnum, auto
 
 
 class RuntimeEventCategory(StrEnum):
@@ -20,6 +20,14 @@ class RuntimeEventCategory(StrEnum):
     DSP = "DSP"
 
 
+class LogEntryVerdict(Enum):
+    """What a tail reader does with the entry it looks at."""
+
+    KEEP = auto()
+    SKIP = auto()
+    STOP = auto()
+
+
 class SampleCaptureState(StrEnum):
     """Lifecycle of one agent-requested audio capture."""
 
@@ -27,13 +35,3 @@ class SampleCaptureState(StrEnum):
     WRITING = "WRITING"
     DONE = "DONE"
     FAILED = "FAILED"
-
-
-class RuntimeLogSeverity(IntEnum):
-    """Severity of a runtime log entry (same numeric values as stdlib logging)."""
-
-    DEBUG = 10
-    INFO = 20
-    WARNING = 30
-    ERROR = 40
-    CRITICAL = 50
