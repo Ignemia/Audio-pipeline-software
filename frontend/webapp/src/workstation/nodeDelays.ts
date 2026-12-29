@@ -11,7 +11,7 @@ export interface NodeDelay {
   waitingMs: number;
   computingMs: number;
   totalMs: number;
-  /** False while the numbers come from a table and not from the running sound. */
+  /** False while no sound runs: the numbers are then only what the filters report. */
   isMeasured: boolean;
 }
 
