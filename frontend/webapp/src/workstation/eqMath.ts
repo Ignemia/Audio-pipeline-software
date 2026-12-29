@@ -49,11 +49,11 @@ export function resampleGains(oldFreqs: number[], oldGains: number[], newFreqs: 
     if (frequency <= oldFreqs[0]) gainDb = oldGains[0];
     else if (frequency >= oldFreqs[oldFreqs.length - 1]) gainDb = oldGains[oldGains.length - 1];
     else {
-      for (let j = 0; j < oldFreqs.length - 1; j++) {
-        if (frequency >= oldFreqs[j] && frequency <= oldFreqs[j + 1]) {
-          const denom = Math.log10(oldFreqs[j + 1]) - Math.log10(oldFreqs[j]);
-          const share = Number.isFinite(denom) && denom !== 0 ? (Math.log10(frequency) - Math.log10(oldFreqs[j])) / denom : 0;
-          gainDb = oldGains[j] + share * (oldGains[j + 1] - oldGains[j]);
+      for (let index = 0; index < oldFreqs.length - 1; index++) {
+        if (frequency >= oldFreqs[index] && frequency <= oldFreqs[index + 1]) {
+          const denom = Math.log10(oldFreqs[index + 1]) - Math.log10(oldFreqs[index]);
+          const share = Number.isFinite(denom) && denom !== 0 ? (Math.log10(frequency) - Math.log10(oldFreqs[index])) / denom : 0;
+          gainDb = oldGains[index] + share * (oldGains[index + 1] - oldGains[index]);
           break;
         }
       }

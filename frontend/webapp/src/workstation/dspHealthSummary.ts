@@ -30,7 +30,7 @@ export interface HealthPillView {
 function stringList(health: Record<string, unknown>, key: string): string[] {
   const raw = health[key];
   if (!Array.isArray(raw)) return [];
-  return raw.filter((e): e is string => typeof e === 'string' && e.length > 0);
+  return raw.filter((entry): entry is string => typeof entry === 'string' && entry.length > 0);
 }
 
 /** Read the report; null when there is none. */
@@ -40,7 +40,7 @@ export function summarizeDspHealth(
 ): DspHealthSummary | null {
   if (!health || typeof health !== 'object') return null;
   const faultedRaw = Array.isArray(health[DspHealthUiConstants.KEY_FAULTED_NODES]) ? (health[DspHealthUiConstants.KEY_FAULTED_NODES] as unknown[]) : [];
-  const faulted = faultedRaw.filter((e): e is FaultedNode => Boolean(e) && typeof e === 'object');
+  const faulted = faultedRaw.filter((entry): entry is FaultedNode => Boolean(entry) && typeof entry === 'object');
   const errorCount = errors && Number.isFinite(Number(errors[DspHealthUiConstants.KEY_ERROR_COUNT])) ? Number(errors[DspHealthUiConstants.KEY_ERROR_COUNT]) : 0;
   const lastError = errors && typeof errors[DspHealthUiConstants.KEY_LAST_ERROR] === 'string' ? (errors[DspHealthUiConstants.KEY_LAST_ERROR] as string) : '';
   return {

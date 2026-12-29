@@ -13,14 +13,14 @@ const micOptions = computed(() => micOptionsFor(audioDevices.inputDevices, setti
 const selectedMic = computed(() => micListValue(audioDevices.inputDevices, settingsDraft.mic, settingsDraft.micSystem));
 const browserMonitorOptions = computed(() => {
   const opts = [{ value: monitorChoiceOf(false, ''), label: `This page (${SYSTEM_SPEAKERS_TEXT})` }];
-  if (monitorOutput.routingSupported) for (const d of monitorOutput.devices) opts.push({ value: monitorChoiceOf(false, d.label), label: d.label });
+  if (monitorOutput.routingSupported) for (const device of monitorOutput.devices) opts.push({ value: monitorChoiceOf(false, device.label), label: device.label });
   const saved = settingsDraft.monitorChoice;
   if (saved.target !== 'browser') return opts;
   return withSavedDevice(opts, saved, monitorOutput.labelsHidden ? 'names hidden' : 'not connected');
 });
 const serverMonitorOptions = computed(() => {
   const opts = [{ value: monitorChoiceOf(true, ''), label: 'Default output device' }];
-  for (const d of outputRouting.serverOutputs) if (!d.is_virtual) opts.push({ value: monitorChoiceOf(true, d.name), label: d.name });
+  for (const device of outputRouting.serverOutputs) if (!device.is_virtual) opts.push({ value: monitorChoiceOf(true, device.name), label: device.name });
   const saved = settingsDraft.monitorChoice;
   return saved.target === 'hardware' ? withSavedDevice(opts, saved, unlistedReason(outputRouting.devicesRead)) : opts;
 });

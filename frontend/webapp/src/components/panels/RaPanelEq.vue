@@ -40,8 +40,8 @@ const gainAt = (i: number): number => (gains.value[i] !== undefined ? gains.valu
 const target = (ev: Event): HTMLInputElement => ev.target as HTMLInputElement;
 /** Select the whole text once the focus has settled. */
 const selectLater = (ev: Event): void => {
-  const el = target(ev);
-  window.setTimeout(() => el.select(), SELECT_AFTER_FOCUS_MS);
+  const field = target(ev);
+  window.setTimeout(() => field.select(), SELECT_AFTER_FOCUS_MS);
 };
 
 /** Keep the curve with another number of bands; a typing slip leaves the curve as it is. */
@@ -71,38 +71,38 @@ function onFaderInput(i: number, raw: string): void {
 
 /** Enter takes the typed gain over, Escape puts the old one back. */
 function onValKeydown(ev: KeyboardEvent, i: number): void {
-  const el = target(ev);
-  if (ev.key === 'Enter') el.blur();
+  const field = target(ev);
+  if (ev.key === 'Enter') field.blur();
   else if (ev.key === 'Escape') {
     ev.stopPropagation();
     ev.preventDefault();
-    el.value = signedText(gainAt(i));
-    el.blur();
+    field.value = signedText(gainAt(i));
+    field.blur();
   }
 }
 
 /** Read the typed gain and set the band to it. */
 function onValBlur(ev: Event, i: number): void {
   if (!Array.isArray(props.nodeState.gains)) return;
-  const el = target(ev);
-  let numVal = parseFloat(el.value.trim().replace(/dB/i, '').replace(/,/g, '.'));
+  const field = target(ev);
+  let numVal = parseFloat(field.value.trim().replace(/dB/i, '').replace(/,/g, '.'));
   if (isNaN(numVal)) numVal = gains.value[i] || 0;
   numVal = snapGain(numVal);
   gains.value[i] = numVal;
-  el.value = signedText(numVal);
+  field.value = signedText(numVal);
   onPopupBodyMutated();
 }
 
 /** Enter takes the typed frequency over, Escape puts the old one back. */
 function onFreqKeydown(ev: KeyboardEvent, i: number): void {
-  const el = target(ev);
+  const field = target(ev);
   const frequencies = props.nodeState.frequencies as number[] | undefined;
-  if (ev.key === 'Enter') el.blur();
+  if (ev.key === 'Enter') field.blur();
   else if (ev.key === 'Escape') {
     ev.stopPropagation();
     ev.preventDefault();
-    if (frequencies) el.value = formatHz(frequencies[i]);
-    el.blur();
+    if (frequencies) field.value = formatHz(frequencies[i]);
+    field.blur();
   }
 }
 
@@ -110,10 +110,10 @@ function onFreqKeydown(ev: KeyboardEvent, i: number): void {
 function onFreqBlur(ev: Event, i: number): void {
   const frequencies = props.nodeState.frequencies as number[] | undefined;
   if (!Array.isArray(frequencies)) return;
-  const el = target(ev);
-  const clamped = clampBandFrequency(frequencies, i, typedFrequency(frequencies[i], el.value));
+  const field = target(ev);
+  const clamped = clampBandFrequency(frequencies, i, typedFrequency(frequencies[i], field.value));
   frequencies[i] = clamped;
-  el.value = formatHz(clamped);
+  field.value = formatHz(clamped);
   onPopupBodyMutated();
 }
 

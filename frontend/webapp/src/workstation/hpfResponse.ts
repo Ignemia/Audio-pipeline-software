@@ -6,7 +6,7 @@ import { HpfUiConstants, type HpfSlope } from '../constants/hpfUiConstants.ts';
 /** The stages of one slope: a first-order one or not, and the Q of each second-order one. */
 interface HpfStages {
   firstOrder: boolean;
-  qs: readonly number[];
+  stageQs: readonly number[];
 }
 
 // The Q setting scales the last stage: 1 / sqrt(2) leaves the Butterworth response.
@@ -15,22 +15,22 @@ const BUTTERWORTH_STAGE_4_LOW_Q = 0.541196;
 const BUTTERWORTH_STAGE_4_HIGH_Q = 1.306563;
 
 /** The stages of a slope with this Q setting. */
-function stagesOf(slope: HpfSlope, q: number): HpfStages {
-  const resonance = q * Math.SQRT2;
+function stagesOf(slope: HpfSlope, qFactor: number): HpfStages {
+  const resonance = qFactor * Math.SQRT2;
   switch (slope) {
-    case HpfUiConstants.SLOPE_ORDER_1: return { firstOrder: true, qs: [] };
-    case HpfUiConstants.SLOPE_ORDER_2: return { firstOrder: false, qs: [q] };
+    case HpfUiConstants.SLOPE_ORDER_1: return { firstOrder: true, stageQs: [] };
+    case HpfUiConstants.SLOPE_ORDER_2: return { firstOrder: false, stageQs: [qFactor] };
     case HpfUiConstants.SLOPE_ORDER_4:
-      return { firstOrder: false, qs: [BUTTERWORTH_STAGE_4_LOW_Q, BUTTERWORTH_STAGE_4_HIGH_Q * resonance] };
-    default: return { firstOrder: true, qs: [BUTTERWORTH_STAGE_3_Q * resonance] };
+      return { firstOrder: false, stageQs: [BUTTERWORTH_STAGE_4_LOW_Q, BUTTERWORTH_STAGE_4_HIGH_Q * resonance] };
+    default: return { firstOrder: true, stageQs: [BUTTERWORTH_STAGE_3_Q * resonance] };
   }
 }
 
 /** The gain in dB of the high-pass at a frequency above 0 Hz. */
-export function hpfGainDb(frequencyHz: number, cutoffHz: number, slope: HpfSlope, q: number): number {
-  const { firstOrder, qs } = stagesOf(slope, q);
+export function hpfGainDb(frequencyHz: number, cutoffHz: number, slope: HpfSlope, qFactor: number): number {
+  const { firstOrder, stageQs } = stagesOf(slope, qFactor);
   const square = (frequencyHz / cutoffHz) ** 2;
   let power = firstOrder ? square / (1 + square) : 1;
-  for (const stageQ of qs) power *= square ** 2 / ((1 - square) ** 2 + square / stageQ ** 2);
+  for (const stageQ of stageQs) power *= square ** 2 / ((1 - square) ** 2 + square / stageQ ** 2);
   return 10 * Math.log10(power);
 }

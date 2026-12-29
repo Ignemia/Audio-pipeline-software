@@ -33,8 +33,8 @@ export function encodeNavHash(nav: NavState): string {
   if (nav.cls) params.set('cls', nav.cls);
   if (nav.fn) params.set('fn', nav.fn);
   if (nav.tab) params.set('tab', nav.tab);
-  const qs = params.toString();
-  return `#/${nav.page}${qs ? `?${qs}` : ''}`;
+  const query = params.toString();
+  return `#/${nav.page}${query ? `?${query}` : ''}`;
 }
 
 /**

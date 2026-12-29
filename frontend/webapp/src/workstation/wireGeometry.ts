@@ -121,7 +121,7 @@ export function computePinDocks(
     for (const side of Object.keys(groups) as DockSide[]) {
       const list = groups[side];
       if (list.length === 0) continue;
-      list.sort((a, b) => pinPriority(a) - pinPriority(b));
+      list.sort((first, second) => pinPriority(first) - pinPriority(second));
       const slots = slotsFor(list.length);
       list.forEach((pin, idx) => {
         nodeDocks[pin] = { side, style: dockStyle(side, slots[idx]) };
@@ -153,7 +153,7 @@ export function computeAdaptiveWireBezier(x1: number, y1: number, side1: DockSid
   else if (side2 === 'top') cp2y -= tension;
   else if (side2 === 'bottom') cp2y += tension;
   /** A coordinate with one digit. */
-  const coordinate = (n: number): string => n.toFixed(1);
+  const coordinate = (value: number): string => value.toFixed(1);
   return `M ${coordinate(x1)} ${coordinate(y1)} C ${coordinate(cp1x)} ${coordinate(cp1y)}, ${coordinate(cp2x)} ${coordinate(cp2y)}, ${coordinate(x2)} ${coordinate(y2)}`;
 }
 

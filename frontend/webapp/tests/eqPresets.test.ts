@@ -110,7 +110,7 @@ test('the list leaves hidden presets out, except the active one', () => {
   /** The keys in the select list, built-in and own, while key is active. */
   const values = (key: string | null) => {
     const options = presetOptions(lib, key);
-    return [options.builtins.map((o) => o.value), options.own.map((o) => o.value)];
+    return [options.builtins.map((option) => option.value), options.own.map((option) => option.value)];
   };
   assert.deepEqual(values(null), [['flat', 'radio', 'extreme'], ['own:mine']]);
   assert.deepEqual(values('walkie'), [['flat', 'radio', 'walkie', 'extreme'], ['own:mine']]);

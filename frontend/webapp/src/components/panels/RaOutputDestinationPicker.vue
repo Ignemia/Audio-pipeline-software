@@ -15,8 +15,8 @@ const props = defineProps<{ adv: boolean }>();
 
 const options = computed(() => {
   const opts = [{ value: '', label: 'None (do not stream into a virtual input)' }];
-  for (const d of outputRouting.virtualOutputs) {
-    opts.push({ value: d.name, label: d.virtual_source === 'user' ? `${d.name} (added by you)` : d.name });
+  for (const device of outputRouting.virtualOutputs) {
+    opts.push({ value: device.name, label: device.virtual_source === 'user' ? `${device.name} (added by you)` : device.name });
   }
   return withSavedDevice(opts, outputRouting.masterDevice, unlistedReason(outputRouting.routingRead));
 });

@@ -80,15 +80,15 @@ class DcBlockerFilter:
             pass
 
     def m_process_into(self, src: np.ndarray, dst: np.ndarray) -> int:
-        """Filter src[:n] in float64 precision and store float32 output into dst[:n]."""
+        """Filter src in float64 precision and store float32 output at the start of dst."""
         try:
             if src is None or dst is None:
                 return 0
-            n = int(src.shape[0])
-            if n <= 0:
+            frame_count = int(src.shape[0])
+            if frame_count <= 0:
                 return 0
-            self.__m_scratch = ScratchBuffer.s_Ensure(self.__m_scratch, n)
-            work = self.__m_scratch[:n]
+            self.__m_scratch = ScratchBuffer.s_Ensure(self.__m_scratch, frame_count)
+            work = self.__m_scratch[:frame_count]
             np.copyto(work, src)
             filtered, zf = signal.lfilter(
                 self.__m_numerator, self.__m_denominator, work, zi=self.__m_filter_state
@@ -96,8 +96,8 @@ class DcBlockerFilter:
             self.__m_filter_state[0] = float(zf[0])
             np.subtract(work, filtered, out=work)  # what was removed
             self.__m_dc_est = float(np.mean(work))
-            np.copyto(dst[:n], filtered, casting="unsafe")
-            return n
+            np.copyto(dst[:frame_count], filtered, casting="unsafe")
+            return frame_count
         except Exception as exc:
             raise RuntimeError("DcBlockerFilter.m_process_into failed") from exc
         finally:

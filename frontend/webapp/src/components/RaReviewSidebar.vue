@@ -10,7 +10,7 @@ import { NO_RECORDINGS_TEXT } from '../constants/toastConstants';
 import RaConfirmButton from './RaConfirmButton.vue';
 import type { RecordingTake } from '../types/review';
 /** What was heard while a take was recorded, named as in the status bar. */
-const heardOf = (t: RecordingTake): string => heardNameOf(t.audition_mode, t.selected_node_ids, t.audition_label);
+const heardOf = (take: RecordingTake): string => heardNameOf(take.audition_mode, take.selected_node_ids, take.audition_label);
 </script>
 
 <template>

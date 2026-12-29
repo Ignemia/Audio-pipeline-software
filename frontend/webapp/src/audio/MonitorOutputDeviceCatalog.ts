@@ -70,9 +70,9 @@ export class MonitorOutputDeviceCatalog {
 
   /** Call the handler when outputs come or go; returns the function that stops it. */
   public onDeviceChange(handler: () => void): () => void {
-    const md = navigator.mediaDevices;
-    if (!md) return () => undefined;
-    md.addEventListener('devicechange', handler);
-    return () => md.removeEventListener('devicechange', handler);
+    const mediaDevices = navigator.mediaDevices;
+    if (!mediaDevices) return () => undefined;
+    mediaDevices.addEventListener('devicechange', handler);
+    return () => mediaDevices.removeEventListener('devicechange', handler);
   }
 }

@@ -16,16 +16,16 @@ class DspValueValidator:
     @staticmethod
     def s_ParseFiniteFloat(
         val: object,
-        lo: float,
-        hi: float,
+        lowest: float,
+        highest: float,
         err_msg: str = DspPrimitiveConstants.MSG_INVALID_FLOAT,
     ) -> ServiceResult[float]:
-        """Validate numeric (non-bool), finite float within [lo, hi]."""
+        """Validate numeric (non-bool), finite float within [lowest, highest]."""
         try:
             if isinstance(val, bool) or not isinstance(val, (int, float)):
                 return ServiceResult.s_Err(err_msg, code=StatusCode.INVALID_PARAMETER)
             numeric = float(val)
-            if not math.isfinite(numeric) or numeric < lo or numeric > hi:
+            if not math.isfinite(numeric) or numeric < lowest or numeric > highest:
                 return ServiceResult.s_Err(err_msg, code=StatusCode.INVALID_PARAMETER)
             return ServiceResult.s_Ok(numeric)
         except OverflowError:  # a whole number too large for a float is out of range too

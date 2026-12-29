@@ -17,12 +17,12 @@ const TELEMETRY = {
   },
 };
 const tilesOf = (input: Partial<StatsInput>): Map<string, StatsTile> =>
-  new Map(buildStatsTiles({ telemetry: TELEMETRY, stream: STREAM, isRunning: () => true, ...input }).map((t) => [t.id, t]));
+  new Map(buildStatsTiles({ telemetry: TELEMETRY, stream: STREAM, isRunning: () => true, ...input }).map((tile) => [tile.id, tile]));
 
 test('live values appear with their units', () => {
   const tiles = tilesOf({});
   assert.equal(tiles.get('input')?.value, '−40.0');
-  assert.deepEqual(tiles.get('input')?.rows.map((r) => r.value), ['−47.4 dBFS', '0.000102', '−54.0 dBFS']);
+  assert.deepEqual(tiles.get('input')?.rows.map((row) => row.value), ['−47.4 dBFS', '0.000102', '−54.0 dBFS']);
   assert.equal(tiles.get('stream')?.value, '12');
   assert.equal(tiles.get('aec')?.value, '12.3');
   assert.equal(tiles.get('aec')?.rows[1].value, 'Notching (2)');
@@ -55,7 +55,7 @@ test('the microphone and the output show dashes when off, not the level of the p
   const tiles = tilesOf({ telemetry, isRunning: (id) => id !== 'input' && id !== 'output' });
   assert.equal(tiles.get('input')?.value, NO_VALUE);
   assert.equal(tiles.get('input')?.rows[0].value, NO_VALUE);
-  assert.deepEqual(tiles.get('output')?.rows.map((r) => r.value), [NO_VALUE, NO_VALUE]);
+  assert.deepEqual(tiles.get('output')?.rows.map((row) => row.value), [NO_VALUE, NO_VALUE]);
 });
 
 test('echo cancellation without speaker sound is idle', () => {

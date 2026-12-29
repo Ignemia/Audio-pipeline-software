@@ -18,7 +18,7 @@ import { speechGateReading } from '../../workstation/nodeReadings';
 const props = defineProps<{ nodeState: NodeBaseState; adv: boolean }>();
 const settings = computed(() => settingsOf('speech_gate', props.nodeState));
 /** A probability as a place on the bar. */
-const probabilityPercent = (p: number): number => clampNumber(p * 100, 0, 100);
+const probabilityPercent = (probability: number): number => clampNumber(probability * 100, 0, 100);
 const onPct = computed(() => probabilityPercent(settings.value.onThresh).toFixed(1));
 const offPct = computed(() => probabilityPercent(settings.value.offThresh).toFixed(1));
 const minLevel = computed(() => settings.value.minLevelDb);

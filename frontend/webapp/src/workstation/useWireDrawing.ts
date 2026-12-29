@@ -43,15 +43,15 @@ export function useWireDrawing(container: Ref<HTMLElement | null>, svg: Ref<SVGS
 
   /** Where a shown card is on the screen; null for a hidden one. */
   function visibleRect(id: NodeId): DOMRect | null {
-    const el = nodeEl(id);
-    return el && !el.classList.contains('is-hidden') ? el.getBoundingClientRect() : null;
+    const element = nodeEl(id);
+    return element && !element.classList.contains('is-hidden') ? element.getBoundingClientRect() : null;
   }
 
   /** The middle of a pin, measured from the corner of the wire layer. */
   function pinCenter(id: NodeId, pin: PinId, svgRect: DOMRect): { x: number; y: number } | null {
-    const el = nodeEl(id)?.querySelector<HTMLElement>(`[data-pin="${pin}"]`);
-    if (!el) return null;
-    const pinRect = el.getBoundingClientRect();
+    const element = nodeEl(id)?.querySelector<HTMLElement>(`[data-pin="${pin}"]`);
+    if (!element) return null;
+    const pinRect = element.getBoundingClientRect();
     return { x: pinRect.left + pinRect.width / 2 - svgRect.left, y: pinRect.top + pinRect.height / 2 - svgRect.top };
   }
 

@@ -26,8 +26,8 @@ const SLOPES: readonly { value: HpfSlope; label: string }[] = SLOPE_NOTES.map(({
   { value, label: `${value} (${note}${value === HpfUiConstants.DEFAULT_SLOPE ? ', Default' : ''})` }));
 
 /** The 0.05 slider steps skip 0.707, so the nearest step (0.70) selects it (KD-022). */
-function setQ(q: number): void {
-  props.nodeState.qFactor = Math.abs(q - HpfUiConstants.NEUTRAL_Q) < HpfUiConstants.NEUTRAL_Q_SNAP ? HpfUiConstants.NEUTRAL_Q : q;
+function setQ(qFactor: number): void {
+  props.nodeState.qFactor = Math.abs(qFactor - HpfUiConstants.NEUTRAL_Q) < HpfUiConstants.NEUTRAL_Q_SNAP ? HpfUiConstants.NEUTRAL_Q : qFactor;
 }
 
 /** Draw the response curve, which only Advanced shows. */

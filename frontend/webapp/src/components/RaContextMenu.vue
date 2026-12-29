@@ -59,9 +59,9 @@ function onPointerDown(ev: PointerEvent): void {
 useListener(document, 'pointerdown', onPointerDown, true);
 onMounted(() => {
   void nextTick(() => {
-    const el = menuRef.value;
-    if (!el) return;
-    size.value = { width: el.offsetWidth, height: el.offsetHeight };
+    const element = menuRef.value;
+    if (!element) return;
+    size.value = { width: element.offsetWidth, height: element.offsetHeight };
     buttons()[0]?.focus({ preventScroll: true });
   });
 });

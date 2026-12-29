@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import { addNodeSections } from '../src/constants/addNodeMenu.ts';
 import { NODE_CATALOG_META } from '../src/constants/pipelineDefaults.ts';
 
-const idsOf = (sections: ReturnType<typeof addNodeSections>): string[] => sections.flatMap((s) => s.entries.map((e) => e.id));
+const idsOf = (sections: ReturnType<typeof addNodeSections>): string[] => sections.flatMap((section) => section.entries.map((entry) => entry.id));
 
 test('without blocked nodes there is no last section', () => {
   const sections = addNodeSections(() => null);
@@ -15,7 +15,7 @@ test('without blocked nodes there is no last section', () => {
 test('a blocked node moves to the end and says why', () => {
   const sections = addNodeSections((id) => (id === 'anc_filter' ? 'needs a microphone' : null));
   const last = sections[sections.length - 1];
-  assert.deepEqual(last.entries.map((e) => [e.id, e.desc]), [['anc_filter', 'needs a microphone']]);
+  assert.deepEqual(last.entries.map((entry) => [entry.id, entry.desc]), [['anc_filter', 'needs a microphone']]);
   assert.equal(idsOf(sections).length, 10);
 });
 

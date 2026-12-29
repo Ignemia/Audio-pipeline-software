@@ -160,7 +160,7 @@ test('a lost stream is replaced by asking until packets come again', async () =>
   lastSource().fail(true);
   await settle();
   assert.equal(liveValues.dspTimeUs, 321);
-  assert.deepEqual(repeats.delays().sort((a, b) => a - b), [TELEMETRY_POLL_MS, DSP_HEALTH_POLL_MS].sort((a, b) => a - b));
+  assert.deepEqual(repeats.delays().sort((first, second) => first - second), [TELEMETRY_POLL_MS, DSP_HEALTH_POLL_MS].sort((first, second) => first - second));
   repeats.elapse(TELEMETRY_POLL_MS, false);
   await settle();
   assert.equal(sentTo(SNAPSHOT).length, 2);

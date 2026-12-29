@@ -75,14 +75,14 @@ watchEffect(() => {
 }, { flush: 'post' });
 
 /** Pointer position in the CSS pixels the plot is drawn in, with its size; null when unmounted or zero-sized. */
-function localXY(e: PointerEvent): { x: number; y: number; width: number; height: number } | null {
+function localXY(ev: PointerEvent): { x: number; y: number; width: number; height: number } | null {
   const plot = canvas.value;
   if (!plot) return null;
   const rect = plot.getBoundingClientRect();
   const { clientWidth: width, clientHeight: height } = plot; // plot.width counts screen pixels
   if (rect.width <= 0 || rect.height <= 0 || width <= 2 * PLOT_MARGIN || height <= 0) return null;
-  const x = (e.clientX - rect.left) * (width / rect.width);
-  const y = (e.clientY - rect.top) * (height / rect.height);
+  const x = (ev.clientX - rect.left) * (width / rect.width);
+  const y = (ev.clientY - rect.top) * (height / rect.height);
   return { x, y, width, height };
 }
 
@@ -92,14 +92,14 @@ function itemAt(x: number, y: number): EqPoint | EqHandle | null {
 }
 
 /** What a drag of a point may change now; Shift keeps the frequency. */
-function freedom(e: PointerEvent): { gain: boolean; frequency: boolean } {
-  return { gain: !settings.value.lockVertical, frequency: props.adv && !settings.value.lockHorizontal && !e.shiftKey };
+function freedom(ev: PointerEvent): { gain: boolean; frequency: boolean } {
+  return { gain: !settings.value.lockVertical, frequency: props.adv && !settings.value.lockHorizontal && !ev.shiftKey };
 }
 
 /** Mouse pointer for what lies under it. */
-function setCursor(e: PointerEvent, item: EqPoint | EqHandle | null, grabbing: boolean): void {
+function setCursor(ev: PointerEvent, item: EqPoint | EqHandle | null, grabbing: boolean): void {
   if (!canvas.value) return;
-  const free = item && 'side' in item ? { gain: true, frequency: true } : freedom(e);
+  const free = item && 'side' in item ? { gain: true, frequency: true } : freedom(ev);
   canvas.value.style.cursor = item ? plotCursor(free, grabbing) : 'crosshair';
 }
 
@@ -118,15 +118,15 @@ function moveHandle(at: NonNullable<ReturnType<typeof localXY>>, hz: number, gra
 }
 
 /** Move the grabbed point or handle and let the change be heard. */
-function drag(e: PointerEvent): void {
-  const at = localXY(e);
+function drag(ev: PointerEvent): void {
+  const at = localXY(ev);
   if (!at) return;
   const hz = ratioToHz((at.x - PLOT_MARGIN) / (at.width - 2 * PLOT_MARGIN));
   if (!Number.isFinite(hz) || hz <= 0) return;
   if (handle) moveHandle(at, hz, handle);
   else {
     const band = dragged.value;
-    const free = freedom(e);
+    const free = freedom(ev);
     const gains = list('gains');
     const frequencies = list('frequencies');
     if (free.gain && band >= 0 && band < gains.length) {
@@ -137,44 +137,44 @@ function drag(e: PointerEvent): void {
       frequencies[band] = clampBandFrequency(frequencies, band, Math.round(hz));
     }
   }
-  setCursor(e, handle ?? points[dragged.value] ?? null, true);
+  setCursor(ev, handle ?? points[dragged.value] ?? null, true);
   scheduleNodePreview('eq', props.nodeState);
 }
 
 /** Grab the point or handle under the pointer. */
-function onDown(e: PointerEvent): void {
-  if (e.button !== 0) return;
-  const at = localXY(e);
+function onDown(ev: PointerEvent): void {
+  if (ev.button !== 0) return;
+  const at = localXY(ev);
   if (!at) return;
   const hit = itemAt(at.x, at.y);
   if (!hit) return;
   handle = 'side' in hit ? hit : null;
   dragged.value = hit.index;
-  canvas.value?.setPointerCapture(e.pointerId);
-  setCursor(e, hit, true);
-  e.preventDefault();
+  canvas.value?.setPointerCapture(ev.pointerId);
+  setCursor(ev, hit, true);
+  ev.preventDefault();
 }
 
 /** Drag what is grabbed, else highlight what could be. */
-function onMove(e: PointerEvent): void {
+function onMove(ev: PointerEvent): void {
   if (dragged.value !== -1) {
-    drag(e);
+    drag(ev);
     return;
   }
-  const at = localXY(e);
+  const at = localXY(ev);
   if (!at) return;
   const hit = itemAt(at.x, at.y);
   hovered.value = hit ? hit.index : -1;
-  setCursor(e, hit, false);
+  setCursor(ev, hit, false);
 }
 
 /** Let go and send the final position at once (EQ-U3). */
-function onUp(e: PointerEvent): void {
+function onUp(ev: PointerEvent): void {
   if (dragged.value === -1) return;
   dragged.value = -1;
   handle = null;
-  const at = localXY(e);
-  setCursor(e, at ? itemAt(at.x, at.y) : null, false);
+  const at = localXY(ev);
+  setCursor(ev, at ? itemAt(at.x, at.y) : null, false);
   flushNodePreview();
 }
 

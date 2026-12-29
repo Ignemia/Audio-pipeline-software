@@ -56,11 +56,11 @@ class SampleSanitizer:
         what dst still holds from the last block.
         """
         try:
-            n = int(src.shape[0])
-            if n <= 0:
+            frame_count = int(src.shape[0])
+            if frame_count <= 0:
                 return 0
-            src_view = src[:n]
-            dst_view = dst[:n]
+            src_view = src[:frame_count]
+            dst_view = dst[:frame_count]
             # A NaN passes through min and max, so clean sound needs no mask array.
             if math.isfinite(float(src_view.min())) and math.isfinite(float(src_view.max())):
                 np.copyto(dst_view, src_view, casting="unsafe")

@@ -88,15 +88,15 @@ class SpscRingBuffer:
         overrun.
         """
         try:
-            n = int(samples.shape[0])
-            if n == 0:
+            frame_count = int(samples.shape[0])
+            if frame_count == 0:
                 return 0
             free = self.__m_capacity - (self.__m_write_pos - self.__m_read_pos)
             if free <= 0:
                 self.__m_overrun_count += 1
                 return 0
-            to_write = n if n <= free else free
-            if to_write < n:
+            to_write = frame_count if frame_count <= free else free
+            if to_write < frame_count:
                 self.__m_overrun_count += 1
 
             w_idx = self.__m_write_pos & self.__m_mask

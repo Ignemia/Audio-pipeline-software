@@ -34,13 +34,13 @@ class LevelMeter:
 
     @staticmethod
     def s_MeanSquare(
-        samples: np.ndarray, n: int | None = None, dtype: type | None = None
+        samples: np.ndarray, sample_count: int | None = None, dtype: type | None = None
     ) -> float:
-        """Mean of the squared samples, or of the first n of them; dtype as in s_Energy."""
+        """Mean of the squared samples, or of the first sample_count ones; dtype as in s_Energy."""
         try:
             if samples is None or samples.size == 0:
                 return 0.0
-            block = samples if n is None else samples[: max(0, n)]
+            block = samples if sample_count is None else samples[: max(0, sample_count)]
             if block.size == 0:
                 return 0.0
             return LevelMeter.s_Energy(block, dtype) / block.size
