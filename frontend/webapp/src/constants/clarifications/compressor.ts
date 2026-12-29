@@ -44,6 +44,15 @@ export const COMPRESSOR_CLARIFICATIONS = {
     lower: 'Maintains original vocal loudness levels.',
     suggestions: 'Typical compensation: +2.0 to +5.0 dB (Default: +2.5 dB)'
   },
+  comp_even_volume: {
+    title: 'Even Out My Volume',
+    desc: 'Makes your whispers louder and your yells quieter, so others hear you at an even volume. The bar shows how loud you come out. While you speak it should end in the green Target Window.',
+    higherTag: 'Whisper Lift',
+    higher: 'How much your quiet speech is made louder right now.',
+    lowerTag: 'Scream Tamed',
+    lower: 'How much a loud moment is turned down right now. 0 dB: nothing is too loud.',
+    suggestions: 'Too quiet or too loud all the time: Target Output Volume | Only whispers: Boost Whispers | Only shouts: Limit Yells'
+  },
   comp_whisper_boost: {
     title: 'Boost Whispers (Quiet Speech Lift)',
     desc: 'Amplifies soft whispers and quiet dialogue up into the clear target volume window.',

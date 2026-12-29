@@ -41,7 +41,7 @@ const view = computed(() => {
     <div class="ra-loudness__header">
       <span class="ra-loudness__title">
         <span>Even Out My Volume</span>
-        <RaHelpBtn help-key="comp_whisper_boost" />
+        <RaHelpBtn help-key="comp_even_volume" />
       </span>
       <span id="ra-norm-status-pill" class="ra-loudness__status">{{ view.pill }}</span>
     </div>
