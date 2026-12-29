@@ -111,6 +111,9 @@ export interface DspHealthState {
   total_failures: number;
 }
 
+/** A speech detector; mirrors VadBackendId in src/dsp_nodes/speech_gate/enums.py. */
+export type VadBackendId = 'silero_onnx' | 'resonant_cnn' | 'heuristic';
+
 /** Which pins a card has. */
 export type NodePinLayout = 'out' | 'in' | 'in-out' | 'two-in';
 

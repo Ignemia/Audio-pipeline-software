@@ -1,9 +1,10 @@
-"""The webapp's node ids, config modes and speech states must equal the backend's."""
+"""The webapp's node ids, config modes, speech states and detectors must equal the backend's."""
 
 import re
 from pathlib import Path
 
 from src.dsp_core import NodeConfigMode, NodeIds, VoiceActivityState
+from src.dsp_nodes.speech_gate.enums import VadBackendId
 
 SOURCE = Path(__file__).resolve().parents[2] / "frontend" / "webapp" / "src"
 
@@ -12,7 +13,7 @@ class TestWebappEnumMirrors:
     """Static comparison of the TypeScript unions and lists with the Python definitions."""
 
     def test_unions_and_node_list_match_the_backend(self) -> None:
-        """A node, mode or speech state the page does not know fails here."""
+        """A node, mode, speech state or detector the page does not know fails here."""
         try:
             types = (SOURCE / "types" / "pipeline.ts").read_text(encoding="utf-8")
             node_ids = {
@@ -24,6 +25,7 @@ class TestWebappEnumMirrors:
                 ("NodeId", node_ids),
                 ("ConfigMode", {mode.value for mode in NodeConfigMode}),
                 ("VoiceActivityState", {state.value for state in VoiceActivityState}),
+                ("VadBackendId", {backend.value for backend in VadBackendId}),
             ):
                 union = re.search(rf"type {name} =([^;]+);", types)
                 assert union is not None, name

@@ -267,7 +267,7 @@ export function applyTelemetryToCard(type: NodeId, view: CardView, nodeState: No
     const custom = record(record(metrics.speech_gate).custom_metrics);
     const active = text(custom.vad_backend);
     const detRow = view.rows.find((r) => r.id === 'stat-sgate-backend');
-    if (detRow && active) detRow.value = detectorName(active, active);
+    if (detRow && active) detRow.value = detectorName(active);
     // The chosen detector's model is missing and another one runs instead: say so (KD-016).
     if (detRow && active && nodeState.backend !== 'heuristic' && custom.model_loaded === false) {
       detRow.value = `${detRow.value} (fallback)`;

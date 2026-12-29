@@ -1,18 +1,18 @@
 // The words of the saved values of a node, as its graph card and Compare both write them.
 // Pure: nothing live is read, so a saved take can only show what was saved.
+import type { VadBackendId } from '../types/pipeline.ts';
 import { num } from './apiValues.ts';
 import { numberText } from './minusSign.ts';
 
 /** The saved settings of one node. */
 export type SavedValues = Record<string, unknown>;
 
-// Short names of the speech detectors other than Silero, which has several ids.
-const DETECTOR_NAMES: Record<string, string> = { heuristic: 'Heuristic', resonant_cnn: 'ResonantVAD' };
+/** The short names of the speech detectors. */
+export const DETECTOR_NAMES: Record<VadBackendId, string> = { silero_onnx: 'Silero', resonant_cnn: 'ResonantVAD', heuristic: 'Heuristic' };
 
-/** The name of a detector, or `other` for an id without one. */
-export function detectorName(id: string, other: string): string {
-  if (id.startsWith('silero')) return 'Silero';
-  return DETECTOR_NAMES[id] ?? other;
+/** The name of a detector; an id without one is shown as it is. */
+export function detectorName(id: string): string {
+  return DETECTOR_NAMES[id as VadBackendId] ?? id;
 }
 
 /** Badge and mode words of the echo canceller: what it cancels. */
@@ -43,7 +43,7 @@ export const SAVED_ROW_TEXTS: Record<string, (saved: SavedValues) => string> = {
   'stat-aec-mode': (saved) => aecWords(saved).mode,
   'stat-gate-thresh': (saved) => decibels(saved.thresh),
   'stat-gate-rel': (saved) => `${saved.release} ms`,
-  'stat-sgate-backend': (saved) => detectorName(String(saved.backend), 'Silero'),
+  'stat-sgate-backend': (saved) => detectorName(String(saved.backend ?? 'silero_onnx')),
   'stat-sgate-lookahead': (saved) => `${num(saved.lookaheadMs, 120)} ms`,
   'stat-hpf-cutoff': (saved) => `${saved.cutoff} Hz`,
   'stat-hpf-slope': (saved) => String(saved.slope),
