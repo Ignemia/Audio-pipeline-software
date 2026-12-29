@@ -323,9 +323,10 @@ class SpeechGateNode(
             pass
 
     def m_get_vad_status(self) -> VadStatus:
-        """Return the hook state merged with model_loaded / vad_fault telemetry."""
+        """Return the hook state with what the detector says about its model and faults."""
         try:
-            return Sgate_Build_Vad_Status(self.m_telemetry, self.m_get_vad_snapshot())
+            snapshot, tripped = self.m_get_vad_snapshot(), self.m_get_fault_state().m_is_tripped()
+            return Sgate_Build_Vad_Status(self.__m_engine, self.__m_cfg, snapshot, tripped)
         except Exception:
             return VadStatus()
         finally:

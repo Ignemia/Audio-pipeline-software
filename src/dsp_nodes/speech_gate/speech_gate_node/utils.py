@@ -7,7 +7,6 @@ from src.dsp_core import (
     DspEventCode,
     DspLog,
     NodeTelemetry,
-    TelemetryKeys,
     VadStatus,
     VoiceActivityEvent,
     VoiceActivityReason,
@@ -179,18 +178,22 @@ def Sgate_Publish_Block(
         pass
 
 
-def Sgate_Build_Vad_Status(telemetry: NodeTelemetry, event: VoiceActivityEvent) -> VadStatus:
-    """Merge the published hook state with the node's model and fault telemetry."""
+def Sgate_Build_Vad_Status(
+    engine: SpeechDecisionEngine,
+    cfg: SpeechGateParameterConfig,
+    event: VoiceActivityEvent,
+    is_tripped: bool,
+) -> VadStatus:
+    """Merge the published hook state with the detector's; valid before the first block too."""
     try:
-        custom = telemetry.m_to_dict().get(TelemetryKeys.CUSTOM_METRICS, {})
         return VadStatus(
             node_id=event.m_node_id,
             active=event.m_active,
             probability=round(event.m_probability, DspBaseConstants.PROBABILITY_DECIMALS),
             state=event.m_state.value,
             backend=event.m_backend,
-            model_loaded=bool(custom.get(T.MODEL_LOADED, False)),
-            vad_fault=bool(custom.get(T.VAD_FAULT, False)),
+            model_loaded=engine.m_is_model_loaded(cfg),
+            vad_fault=is_tripped or engine.m_is_faulted(),
         )
     except Exception:
         return VadStatus()

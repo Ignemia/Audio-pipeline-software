@@ -119,6 +119,21 @@ class TestSpeechGateHookState:
         finally:
             pass
 
+    def test_status_does_not_wait_for_the_first_block(self) -> None:
+        """A loaded or missing model is reported while the engine is stopped or bypassed."""
+        try:
+            runner = self.c_SpeechRunner()
+            node = H.s_Make(runner, {})
+            assert node.m_get_vad_status().m_model_loaded is True
+            assert node.m_get_vad_status().m_vad_fault is False
+            runner.m_ready = False
+            assert node.m_get_vad_status().m_model_loaded is False
+            assert node.m_get_vad_status().m_vad_fault is True
+        except Exception:
+            raise
+        finally:
+            pass
+
     @pytest.mark.parametrize("leave", ["bypass", "unwire"])
     @pytest.mark.parametrize("before", [0.02, 0.95])
     def test_returning_gate_is_closed_and_replays_nothing(self, leave: str, before: float) -> None:
