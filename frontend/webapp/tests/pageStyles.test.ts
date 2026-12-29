@@ -36,7 +36,10 @@ test('the focus ring of a row in a scrolling list lies inside the row', () => {
 });
 
 test('a button that cannot be used fades and does not answer the pointer', () => {
-  assert.equal(valueOf('button:disabled:not(.ra-add-node__action)', 'cursor'), 'default');
+  // The exception weighs nothing, so that the calibration button keeps its waiting cursor.
+  assert.equal(valueOf('button:disabled:where(:not(.ra-add-node__action))', 'cursor'), 'default');
+  assert.equal(valueOf('.ra-gate-meter__calibrate:disabled', 'cursor'), 'wait');
+  assert.equal(valueOf('.ra-vout__item.is-recording:not(:disabled)', 'opacity'), '0.7');
   // The buttons that the page switches off while they stay visible.
   for (const name of ['ra-btn--primary', 'ra-btn--secondary', 'ra-eq__chip', 'ra-mode-switch__btn']) {
     const hovers = rules.flatMap((rule) => rule.selectors).filter((selector) => selector.startsWith(`.${name}:hover`));

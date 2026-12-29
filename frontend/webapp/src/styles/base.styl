@@ -35,9 +35,10 @@ button:focus-visible, select:focus-visible, input:focus-visible, .ra-node:focus-
   outline-offset: 2px;
 }
 
-// A control that cannot be used. The buttons of the add-node menu fade with their row. The hover rules of
-// the buttons leave it out with :where(), which adds no weight against the look of a chosen button.
-button:disabled:not(.ra-add-node__action), select:disabled {
+// A control that cannot be used. The buttons of the add-node menu fade with their row. The exception here
+// and in the hover rules of the buttons stands in :where(), which adds no weight: a button's own disabled
+// cursor and the look of a chosen button stay stronger.
+button:disabled:where(:not(.ra-add-node__action)), select:disabled {
   opacity: var(--opacity-disabled);
   cursor: default;
 }
