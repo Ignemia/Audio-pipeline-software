@@ -2,32 +2,26 @@
 
 from pathlib import Path
 
-from src.dsp_cli import (
-    ArgparseExitError,
-    BitDepth,
-    CliArgumentParser,
-    CliExitCode,
-    NonExitingArgumentParser,
-)
+import pytest
+
+from src.dsp_cli import BitDepth, CliArgumentParser
 from tests.support import SampleAudio
 
 
 class TestArgumentParserInternals:
-    """Non-exiting parser behaviour."""
+    """Parsing never ends the process."""
 
-    def test_error_and_exit_raise_instead_of_terminating(self) -> None:
-        """Verify NonExitingArgumentParser raises ArgparseExitError instead of sys.exit."""
+    def test_help_and_errors_return_instead_of_exiting(
+        self, capsys: pytest.CaptureFixture[str]
+    ) -> None:
+        """Verify --help and a missing flag come back as results; argparse prints both."""
         try:
-            parser = NonExitingArgumentParser(prog="p")
-            parser.add_argument("--x", required=True)
-            try:
-                parser.parse_args([])
-            except ArgparseExitError as exc:
-                assert exc.m_status == CliExitCode.USAGE.value
-            else:
-                raise AssertionError("expected ArgparseExitError")
-            assert CliArgumentParser.s_Parse("gate", ["--help"]).m_get_data() is None
+            helped = CliArgumentParser.s_Parse("gate", ["--help"])
+            assert helped.m_is_ok() and helped.m_get_data() is None
+            assert capsys.readouterr().out.count("usage:") == 1
             assert CliArgumentParser.s_Parse("gate", []).m_is_err()
+            printed = capsys.readouterr().err
+            assert "usage:" in printed and "--input" in printed
         except Exception:
             raise
         finally:

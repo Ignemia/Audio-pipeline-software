@@ -3,11 +3,9 @@
 import argparse
 from pathlib import Path
 
-from src.dsp_cli.argparse_exit_error import ArgparseExitError
 from src.dsp_cli.cli_constants import CliConstants
 from src.dsp_cli.cli_request import CliRequest
 from src.dsp_cli.enums import BitDepth, CliExitCode
-from src.dsp_cli.non_exiting_argument_parser import NonExitingArgumentParser
 from src.dsp_core import ServiceResult, StatusCode
 
 
@@ -15,10 +13,10 @@ class CliArgumentParser:
     """Defines CLI flags and converts argv into a validated CliRequest."""
 
     @staticmethod
-    def c_Build(prog: str) -> NonExitingArgumentParser:
+    def c_Build(prog: str) -> argparse.ArgumentParser:
         """Build argument parser with CLI flags."""
         try:
-            parser = NonExitingArgumentParser(prog=prog, description=CliConstants.PROG_DESCRIPTION)
+            parser = argparse.ArgumentParser(prog=prog, description=CliConstants.PROG_DESCRIPTION)
             parser.add_argument(
                 *CliConstants.FLAG_INPUT, required=True, help=CliConstants.HELP_INPUT
             )
@@ -59,15 +57,19 @@ class CliArgumentParser:
 
     @staticmethod
     def s_Parse(prog: str, argv: list[str]) -> ServiceResult[CliRequest | None]:
-        """Return the request, or ok without one after a help request argparse has printed."""
+        """Return the request, or ok without one after a help request.
+
+        argparse prints the help and its own errors (with the usage line), so a failure of its
+        parsing carries no message.
+        """
         try:
             parser = CliArgumentParser.c_Build(prog)
             try:
                 ns = parser.parse_args(argv)
-            except ArgparseExitError as exc:
-                if exc.m_status == CliExitCode.OK:
+            except SystemExit as exc:
+                if exc.code == CliExitCode.OK:
                     return ServiceResult.s_Ok(None)
-                return ServiceResult.s_Err(exc.m_message, code=StatusCode.INVALID_PARAMETER)
+                return ServiceResult.s_Err("", code=StatusCode.INVALID_PARAMETER)
             return CliArgumentParser.c_Validate(ns)
         except Exception as exc:
             return ServiceResult.s_Err(str(exc), code=StatusCode.ERROR)

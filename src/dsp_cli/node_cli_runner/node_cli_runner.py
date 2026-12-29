@@ -54,7 +54,8 @@ class NodeCliRunner:
             node_id = probe.m_get_node_id()
             parsed = CliArgumentParser.s_Parse(node_id, argv)
             if parsed.m_is_err():
-                NodeCliRunner.c_Emit(CliConstants.ERROR_PREFIX, parsed.m_get_message())
+                if parsed.m_get_message():  # empty: argparse has printed its error
+                    NodeCliRunner.c_Emit(CliConstants.ERROR_PREFIX, parsed.m_get_message())
                 return CliExitCode.USAGE
             request = parsed.m_get_data()
             if request is None:  # help: already printed
