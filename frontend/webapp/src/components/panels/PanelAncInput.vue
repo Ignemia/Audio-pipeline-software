@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { ANC_REFERENCE_MICS } from '../../constants/ancChoices';
 import { AncUiConstants } from '../../constants/ancUiConstants';
 import type { NodeBaseState, NodeId } from '../../types/pipeline';
 import { applyPopupToggle, setNodeConfigMode } from '../../workstation/wsPopup';
@@ -29,10 +30,7 @@ function setNum(key: string, event: Event): void {
             <span class="ra-param-name-wrap"><span>Ambient Noise Reference Microphone</span><HelpBtn help-key="anc_input_dev" /></span>
           </div>
           <select v-select-face class="ra-form-select" @change="nodeState.dev = ($event.target as HTMLSelectElement).value">
-            <option value="Realtek Audio (Rear Ambient Mic)" :selected="deviceName().includes('Realtek')">Realtek Audio (Rear Desk Mic facing room)</option>
-            <option value="HD Webcam Mic (Room Sensor)" :selected="deviceName().includes('Webcam')">HD Webcam Mic (Directed away from user)</option>
-            <option value="Headset Ambient Capsule" :selected="deviceName().includes('Headset')">Headset Exterior Ambient Capsule (Ear-Cup)</option>
-            <option value="Secondary USB Mic" :selected="deviceName().includes('Secondary')">Secondary USB Condenser Mic (Room Reference)</option>
+            <option v-for="mic in ANC_REFERENCE_MICS" :key="mic.value" :value="mic.value" :selected="deviceName().includes(mic.match)">{{ mic.label }}</option>
           </select>
         </div>
         <div class="ra-param-card ra-param-card--wide">
@@ -75,9 +73,7 @@ function setNum(key: string, event: Event): void {
             <span class="ra-param-name-wrap"><span>Hardware Sensor Device</span><HelpBtn help-key="anc_device" /></span>
           </div>
           <select v-select-face class="ra-form-select" @change="nodeState.dev = ($event.target as HTMLSelectElement).value">
-            <option value="Realtek Audio (Rear Ambient Mic)" :selected="deviceName().includes('Realtek')">Realtek Audio (Rear Desk Mic)</option>
-            <option value="HD Webcam Mic (Room Sensor)" :selected="deviceName().includes('Webcam')">HD Webcam Mic (Room Sensor)</option>
-            <option value="Headset Ambient Capsule" :selected="deviceName().includes('Headset')">Headset Exterior Ambient Capsule</option>
+            <option v-for="mic in ANC_REFERENCE_MICS" :key="mic.value" :value="mic.value" :selected="deviceName().includes(mic.match)">{{ mic.shortLabel }}</option>
           </select>
         </div>
         <div class="ra-param-card ra-param-card--wide">

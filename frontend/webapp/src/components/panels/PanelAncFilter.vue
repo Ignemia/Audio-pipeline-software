@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { ref } from 'vue';
+import { ANC_FILTER_BANDS } from '../../constants/ancChoices';
 import { AncUiConstants } from '../../constants/ancUiConstants';
 import type { NodeBaseState, NodeId } from '../../types/pipeline';
 import HelpBtn from './HelpBtn.vue';
@@ -63,9 +64,7 @@ function onStrength(ev: Event): void {
             <span class="ra-param-name-wrap"><span>Cancellation Frequency Range</span><HelpBtn help-key="anc_band" /></span>
           </div>
           <select v-select-face class="ra-form-select" @change="nodeState.filterBand = inputValue($event)">
-            <option value="Full Band (40 Hz - 8 kHz)" :selected="str(nodeState.filterBand).includes('Full')">Full Band (40 Hz – 8 kHz) — Complete Spectrum</option>
-            <option value="Low-Mid (Fans/AC: 40 Hz - 2 kHz)" :selected="str(nodeState.filterBand).includes('Low-Mid')">Low-Mid (40 Hz – 2 kHz) — Continuous Fan &amp; AC Drones</option>
-            <option value="Mid-High (Keyboard/Clicks: 500 Hz - 6 kHz)" :selected="str(nodeState.filterBand).includes('Mid-High')">Mid-High (500 Hz – 6 kHz) — Mechanical Keyboard Clatter</option>
+            <option v-for="band in ANC_FILTER_BANDS" :key="band.value" :value="band.value" :selected="str(nodeState.filterBand).includes(band.match)">{{ band.label }}</option>
           </select>
         </div>
       </template>
