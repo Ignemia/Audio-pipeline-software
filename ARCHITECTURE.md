@@ -573,13 +573,13 @@ simply-voice/
     │   node_fault_constants, node_fault_state, node_ids, node_meta, node_parameter_store, node_registry, node_registry_constants,
     │   node_telemetry, power_of_two, sample_rate_range, service_result, service_result_keys, telemetry_keys, vad_status, vad_status_keys,
     │   voice_activity_event
-    ├── dsp_math/               # one class per directory (76): the single source of DSP math: constants and conversions, level meter and
+    ├── dsp_math/               # one class per directory (77): the single source of DSP math: constants and conversions, level meter and
     │                           #   smoothing, filters, FFT/STFT, resampling and drift control, ring buffer, dynamics, bypass fade,
     │                           #   equalizer and spectrum maths (depends on dsp_core)
     │   audio_format_adapter, audio_hop_framer, b_spline_interpolator, band_power_analyzer, biquad_designer,
     │   biquad_sos_cascade, blended_band_analyzer, bypass_crossfader, cascaded_box_smoother, catmull_rom_interpolator,
     │   circular_arc_interpolator, circular_delay_line, clock_drift_constants, clock_drift_controller,
-    │   consumer_phase_fill_estimator, curve_interpolator_factory, curve_knots, dc_blocker_filter, decay_ballistics,
+    │   consumer_phase_fill_estimator, curve_interpolator_factory, curve_knots, dc_blocker_filter, decay_ballistics, decoupled_gain_envelope,
     │   drift_pi_loop, dry_wet_mixer, dsp_constants, dsp_primitive_constants, dsp_unit_converter, dsp_value_validator,
     │   eq_gain_fitter, eq_section_designer, fading_delay_line, fft_engine, fill_level_drift_controller, handle_spline_interpolator,
     │   high_pass_slope_crossfader, high_pass_sos_designer, i_curve_interpolator, k_weighting_loudness_meter,

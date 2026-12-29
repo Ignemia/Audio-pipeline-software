@@ -8,7 +8,7 @@ from src.dsp_math.dsp_constants import DspConstants
 class ProgramReleaseEnvelope:
     """Follows a gain in dB (<= 0) at once downwards and lets it return to 0 dB slowly.
 
-    With the slow stage the deeper of both stages is the envelope. CompressorBallisticsSmoother
+    With the slow stage the deeper of both stages is the envelope. DecoupledGainEnvelope
     releases towards the current target instead of 0 dB and has an attack, so it keeps a loop of
     its own.
     """

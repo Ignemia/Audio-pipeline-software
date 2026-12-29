@@ -278,7 +278,7 @@ The dynamic range compressor controls vocal consistency using a **Log-Domain Fee
    - $G_{\text{up,raw}}(L_{\text{rms}}) = \min\!\left(G_{\text{up,max}}, \; \left(1 - \frac{1}{R_{\text{up}}}\right)\max(0, \, T_{\text{up}} - L_{\text{rms}})\right)$ for $L_{\text{rms}} < T_{\text{up}}$,
    - Raised-cosine silence taper across $L_{\text{rms}} \in [T_{\text{cut}}, T_{\text{floor}}] = [-60, -50]\text{ dBFS}$:
      $w(L_{\text{rms}}) = \frac{1}{2}\!\left(1 - \cos\!\left(\pi \frac{L_{\text{rms}} - T_{\text{cut}}}{T_{\text{floor}} - T_{\text{cut}}}\right)\right)$, and $G_{\text{up,target}} = 0.0\text{ dB}$ for $L_{\text{rms}} \le -60\text{ dBFS}$.
-5. **Log-Domain Smooth Decoupled Ballistics + Dual-Stage PDR (`CompressorBallisticsSmoother`)**:
+5. **Log-Domain Smooth Decoupled Ballistics + Dual-Stage PDR (`CompressorBallisticsSmoother` sets the times, `DecoupledGainEnvelope` in `dsp_math` runs the envelopes)**:
    - **Downward**: Smooth Decoupled Peak Detector ($y_1[n] = \max(x_L[n], \alpha_R y_1[n-1] + (1 - \alpha_R) x_L[n])$ combined with optional slow charging/decay branch $\tau_{\text{charge}} = \max(35\text{ ms}, 0.5\tau_R)$, $\tau_{R,\text{slow}} = 4.5\tau_R$; followed by attack smoothing $y_L[n] = \alpha_A y_L[n-1] + (1 - \alpha_A) y_{\text{comb}}[n]$).
    - **Upward safety ballistics**: Slow entry into boost ($\tau_{\text{up,in}} = 80.0\text{ ms}$) + fast exit out of boost ($\tau_{\text{up,out}} = 10.0\text{ ms}$) so sudden yells shed whisper boost immediately.
 6. **Decoupled Basic Mode Macros (`CompressorMacroMapper`)**:
