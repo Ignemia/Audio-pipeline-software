@@ -1,10 +1,9 @@
 // First-start question "What do you mostly do?": the dialog, the saved answer and applying one.
 import { APP_NOT_RUNNING_TOAST, TOAST_LONG_MS, TOAST_NORMAL_MS } from '../constants/toastConstants';
 import { reactive } from 'vue';
-import { applyReplacedSettings } from './applyReplacedSettings';
+import { applyReplacedSettings, replaceSettings } from './applyReplacedSettings';
 import { refreshDenoiseStatus } from './denoiseStore';
 import { postProfileChoice, requestProfiles, type UsageProfile } from './profilesApi';
-import { settingsLine } from './requestLine';
 import { isSaved, tellNotLive } from './savedNotLive';
 import { pollServerState } from './statePoll';
 import { showToast } from './toast';
@@ -80,13 +79,11 @@ export async function applyProfile(id: string, earbuds: boolean): Promise<boolea
   if (profileStore.busy) return false;
   profileStore.busy = true;
   try {
-    const res = await settingsLine(() => postProfileChoice({ profile: id, earbuds }));
-    const data = dataOf(res);
-    if (!data || !isSaved(res)) {
+    const res = await replaceSettings(() => postProfileChoice({ profile: id, earbuds }), applyReplacedSettings);
+    if (!dataOf(res) || !isSaved(res)) {
       showToast(messageOf(res, 'The profile could not be applied'), 'error', TOAST_LONG_MS);
       return false;
     }
-    await applyReplacedSettings(data);
     void refreshDenoiseStatus();
     void pollServerState(); // the new chain has another total delay
     await loadProfiles();

@@ -1,6 +1,6 @@
 // Settings export and import.
 import { API_PATHS } from '../constants/apiPaths';
-import { applyReplacedSettings } from './applyReplacedSettings';
+import { applyReplacedSettings, replaceSettings } from './applyReplacedSettings';
 import { SettingsTransferConstants } from '../constants/settingsTransfer';
 import { TOAST_BRIEF_MS, TOAST_LONG_MS, TOAST_NORMAL_MS } from '../constants/toastConstants';
 import { triggerBrowserDownload } from './browserDownload';
@@ -8,8 +8,7 @@ import { connection } from './connection';
 import { showToast } from './toast';
 import { text } from './apiValues';
 import { readImportReport } from './importReportView';
-import { settingsLine } from './requestLine';
-import { apiCall, dataOf, failureText, isSuccess, messageOf, REFUSED_TEXT } from './wsHttp';
+import { apiCall, type ApiResult, dataOf, failureText, isSuccess, messageOf, REFUSED_TEXT } from './wsHttp';
 import { ui } from './wsState';
 
 /** Save the settings of the app as a file. */
@@ -39,6 +38,11 @@ export async function exportSettings(): Promise<boolean> {
   }
 }
 
+/** True when the app uses the imported settings, saved or not. */
+function isImportInUse(res: ApiResult): boolean {
+  return isSuccess(res) || dataOf(res)?.live_applied === true;
+}
+
 /** Check a settings file, send it to the app and show the report. */
 export async function importSettingsFile(file: File | null): Promise<boolean> {
   if (!connection.online) {
@@ -62,7 +66,11 @@ export async function importSettingsFile(file: File | null): Promise<boolean> {
     return false;
   }
   try {
-    const res = await settingsLine(() => apiCall('POST', API_PATHS.settingsImport, parsed));
+    const res = await replaceSettings(
+      () => apiCall('POST', API_PATHS.settingsImport, parsed),
+      (data) => applyReplacedSettings(data, true),
+      isImportInUse,
+    );
     const data = dataOf(res);
     if (!data) {
       showToast(SettingsTransferConstants.TOASTS.importFailed.replace('{reason}', messageOf(res, REFUSED_TEXT)), 'error', TOAST_LONG_MS);
@@ -73,8 +81,7 @@ export async function importSettingsFile(file: File | null): Promise<boolean> {
     ui.importReportOpen = true;
     if (!isSuccess(res)) {
       const reason = messageOf(res, REFUSED_TEXT);
-      if (data.live_applied === true) {
-        await applyReplacedSettings(data, true);
+      if (isImportInUse(res)) {
         showToast(SettingsTransferConstants.TOASTS.importNotSaved.replace('{reason}', reason), 'error', TOAST_LONG_MS);
         return false;
       }
@@ -85,7 +92,6 @@ export async function importSettingsFile(file: File | null): Promise<boolean> {
       );
       return false;
     }
-    await applyReplacedSettings(data, true);
     showToast(
       SettingsTransferConstants.TOASTS.imported
         .replace('{applied}', String(report.counts.applied))

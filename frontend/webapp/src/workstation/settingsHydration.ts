@@ -3,6 +3,7 @@ import type { AudioDeviceItem, AuditionState, EnvironmentState, GraphEdge, NodeI
 import { takeEnvironment, takeSchemaVersion } from './appFacts';
 import { audioDevices } from './audioDevices';
 import { setHydrating } from './connection';
+import { noteWiringReplaced } from './graphSave';
 import { pickDefaultInputDevice } from './micOptions';
 import { forgetOpenChanges } from './savedChange';
 import type { SavedEdge, SavedGlobals, SavedNode, SettingsDocument } from './settingsDocument';
@@ -80,6 +81,7 @@ function takeGraph(nodeIds: string[], edges: SavedEdge[] | null): void {
     for (const nid of nodeIds) activeNodes.add(nid as NodeId);
   }
   if (!edges) return;
+  noteWiringReplaced();
   graphEdges.value = edges.map((edge, idx): GraphEdge => {
     const toNode = fromStoredNodeId(edge.targetId);
     let toPin: GraphEdge['toPin'] = 'pin-in';
