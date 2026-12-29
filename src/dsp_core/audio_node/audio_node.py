@@ -1,13 +1,11 @@
 """Abstract AudioNode contract."""
 
-import time
 from abc import ABC, abstractmethod
 from typing import Final
 
 import numpy as np
 
 from src.dsp_core.audio_node.utils import (
-    Node_Delay_Samples,
     Params_Apply_Batch,
     Params_Apply_Each,
     Params_Apply_Exact,
@@ -17,15 +15,9 @@ from src.dsp_core.audio_node.utils import (
 from src.dsp_core.audio_node_constants import AudioNodeConstants
 from src.dsp_core.dsp_base_constants import DspBaseConstants
 from src.dsp_core.dsp_log import DspLog
-from src.dsp_core.enums import (
-    BypassAction,
-    DspEventCode,
-    NodeConfigMode,
-    NodeImplementationStatus,
-    StatusCode,
-)
-from src.dsp_core.hard_bypass_switch import HardBypassSwitch
+from src.dsp_core.enums import NodeConfigMode, NodeImplementationStatus, StatusCode
 from src.dsp_core.i_bypass_transition import IBypassTransition
+from src.dsp_core.node_block_runner import NodeBlockRunner
 from src.dsp_core.node_fault_state import NodeFaultState
 from src.dsp_core.node_parameter_store import NodeParameterStore
 from src.dsp_core.node_telemetry import NodeTelemetry
@@ -55,8 +47,7 @@ class AudioNode(ABC):
             # The table of the store: node classes change it in place and never replace it.
             self.m_parameters: Final[dict[str, object]] = self.__m_store.m_values
             self.m_telemetry: NodeTelemetry = NodeTelemetry(node_id=node_id)
-            self.__m_fault: NodeFaultState = NodeFaultState()
-            self.__m_bypass: IBypassTransition = HardBypassSwitch()
+            self.__m_runner: NodeBlockRunner = NodeBlockRunner()
             self.m_log_slot: int = DspLog.s_RegisterComponent(node_id)
         except Exception as exc:
             raise ValueError(f"Failed to initialize AudioNode '{node_id}'") from exc
@@ -250,10 +241,7 @@ class AudioNode(ABC):
     def m_install_bypass_transition(self, transition: IBypassTransition) -> bool:
         """Replace the bypass strategy (call from the constructor, after super().__init__)."""
         try:
-            if transition is None or not transition.m_configure(self.m_sample_rate):
-                return False
-            self.__m_bypass = transition
-            return True
+            return self.__m_runner.m_install_transition(transition, self.m_sample_rate)
         except Exception:
             return False
         finally:
@@ -271,7 +259,7 @@ class AudioNode(ABC):
     def m_resume_after_gap(self) -> bool:
         """The graph did not call this node for a while: next block resumes as after a bypass."""
         try:
-            return self.__m_bypass.m_force_resume()
+            return self.__m_runner.m_force_resume()
         except Exception:
             return False
         finally:
@@ -317,7 +305,7 @@ class AudioNode(ABC):
                 )
             self.m_sample_rate = sample_rate
             cleared = self.m_reset()
-            configured = self.__m_bypass.m_configure(sample_rate)
+            configured = self.__m_runner.m_configure(sample_rate)
             self.m_bump_param_version()
             if not (cleared and configured):
                 return ServiceResult.s_Err(AudioNodeConstants.MSG_RESET_FAILED, data=False)
@@ -399,8 +387,7 @@ class AudioNode(ABC):
     def m_reset(self) -> bool:
         """Reset internal filter states and histories and close the fault circuit breaker."""
         try:
-            self.__m_fault.m_clear()
-            self.__m_bypass.m_reset()
+            self.__m_runner.m_reset()
             self.m_telemetry.m_update_timing(0)
             self.m_telemetry.m_update_levels(
                 DspBaseConstants.SILENCE_DBFS,
@@ -413,57 +400,20 @@ class AudioNode(ABC):
             pass
 
     def m_process(self, audio_buffer: np.ndarray) -> np.ndarray:
-        """Template method: bypass decision, timed processing, transition, telemetry."""
+        """Template method: the runner guards, times and blends m_process_core."""
         try:
-            enabled: bool = self.m_enabled
-            action: BypassAction = self.__m_bypass.m_begin_block(enabled)
-            if action == BypassAction.PASSTHROUGH:
-                self.m_telemetry.m_set_bypassed(True)
-                self.m_telemetry.m_update_timing(0)
-                return self.__m_bypass.m_pass(audio_buffer)
-            is_rearmed = self.__m_fault.m_rearm_if_changed(self.__m_store.m_get_version())
-            if self.__m_fault.m_is_tripped():
-                return self.m_contain_fault(audio_buffer)
-            t_start: int = time.perf_counter_ns()
-            if is_rearmed or action == BypassAction.RESUME:
-                self.__m_bypass.m_start_warmup(self.m_prepare_resume())
-            wet: np.ndarray = self.m_process_core(audio_buffer)
-            processed: np.ndarray = self.__m_bypass.m_finish_block(audio_buffer, wet)
-            t_elapsed: int = time.perf_counter_ns() - t_start
-            self.__m_fault.m_record_success()
-            self.m_telemetry.m_set_bypassed(not enabled)
-            self.m_telemetry.m_update_timing(t_elapsed)
-            return processed
-        except Exception as exc:
-            version = self.__m_store.m_get_version()
-            tripped = self.__m_fault.m_record_failure(exc, version)
-            failures = float(self.__m_fault.m_get_total_failures())
-            DspLog.s_RtException(self.m_log_slot, exc, failures)
-            if tripped:
-                consecutive = float(self.__m_fault.m_get_consecutive_failures())
-                DspLog.s_RtEvent(DspEventCode.NODE_TRIPPED, self.m_log_slot, consecutive)
-            return self.m_contain_fault(audio_buffer)
+            return self.__m_runner.m_run(self, audio_buffer)
+        except Exception:
+            return self.m_fault_fallback(audio_buffer)
         finally:
             pass
 
     def m_get_fault_state(self) -> NodeFaultState:
         """Return the circuit-breaker state containing process exceptions."""
         try:
-            return self.__m_fault
+            return self.__m_runner.m_get_fault_state()
         except Exception:
             return NodeFaultState()
-        finally:
-            pass
-
-    def m_contain_fault(self, audio_buffer: np.ndarray) -> np.ndarray:
-        """Report a faulted block as bypassed, end any transition, return the fail-over output."""
-        try:
-            self.m_telemetry.m_set_bypassed(True)
-            self.m_telemetry.m_update_timing(0)
-            delay = Node_Delay_Samples(self)
-            return self.__m_bypass.m_cover_fault(audio_buffer, delay, self.m_fault_fallback)
-        except Exception:
-            return audio_buffer
         finally:
             pass
 
