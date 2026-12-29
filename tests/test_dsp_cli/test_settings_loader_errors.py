@@ -4,6 +4,7 @@ import json
 from pathlib import Path
 
 from src.dsp_cli import NodeSettingsLoader
+from src.dsp_core import NodeConfigMode
 from src.dsp_nodes.aec import AecParamKeys
 from src.dsp_nodes.speech_gate import SpeechGateNode, SpeechGateParamKeys
 
@@ -44,6 +45,18 @@ class TestSettingsLoaderErrors:
             assert settings is not None and NodeSettingsLoader.s_Apply(node, settings).m_is_ok()
             assert node.m_parameters[keys.HANGOVER_MS] == 900
             assert node.m_parameters[keys.PRESET] == "custom"
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_the_mode_is_read_in_any_case(self, tmp_path: Path) -> None:
+        """As the API and the app settings read it."""
+        try:
+            path = tmp_path / "c.json"
+            path.write_text(json.dumps({"mode": " ADV "}))
+            loaded = NodeSettingsLoader.s_Load(path, "gate").m_get_data()
+            assert loaded is not None and loaded.m_mode == NodeConfigMode.ADVANCED
         except Exception:
             raise
         finally:

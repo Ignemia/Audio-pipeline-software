@@ -82,9 +82,8 @@ class NodeSettingsLoader:
             elif bypassed is not None:
                 enabled = not bypassed
             mode_text = obj.get(CliConstants.SETTINGS_MODE_KEY)
-            try:
-                mode = NodeConfigMode(mode_text) if mode_text is not None else None
-            except ValueError:
+            mode = NodeConfigMode.s_TryFromStr(mode_text)
+            if mode is None and mode_text is not None:
                 return ServiceResult.s_Err(
                     CliConstants.MSG_SETTINGS_INVALID_MODE, code=StatusCode.INVALID_PARAMETER
                 )
