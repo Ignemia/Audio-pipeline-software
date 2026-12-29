@@ -6,24 +6,25 @@ from typing import Any
 from src.config.canvas_layout_arranger import CanvasLayoutArranger
 from src.config.canvas_layout_constants import CanvasLayoutConstants
 from src.config.default_settings_factory import DefaultSettingsFactory
+from src.config.i_settings_upgrade_step import ISettingsUpgradeStep
 from src.config.numeric_clamp_helper import NumericClampHelper
 from src.config.settings_json_keys import SettingsJsonKeys
 from src.dsp_graph import GraphConstants, GraphJsonKeys
 
 
-class CanvasLayoutUpgrader:
+class CanvasLayoutUpgrader(ISettingsUpgradeStep):
     """Upgrades the layout of a schema 8 document to schema 9."""
 
     @staticmethod
-    def s_UpgradeV8ToV9(upgraded: dict[str, object]) -> bool:
+    def s_Upgrade(document: dict[str, object]) -> bool:
         """Spread a saved layout for the larger cards; arrange it anew if it no longer fits."""
         try:
-            layout = upgraded.get(SettingsJsonKeys.LAYOUT)
+            layout = document.get(SettingsJsonKeys.LAYOUT)
             saved = (
                 layout.get(SettingsJsonKeys.NODE_POSITIONS) if isinstance(layout, dict) else None
             )
             if isinstance(layout, dict) and isinstance(saved, dict):
-                chain = CanvasLayoutUpgrader.c_SignalOrder(upgraded.get(SettingsJsonKeys.GRAPH))
+                chain = CanvasLayoutUpgrader.c_SignalOrder(document.get(SettingsJsonKeys.GRAPH))
                 places = CanvasLayoutUpgrader.c_Spread(saved)
                 if not CanvasLayoutUpgrader.c_Fits(places, chain):
                     arranged = CanvasLayoutArranger.s_Arrange(chain)

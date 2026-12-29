@@ -1,141 +1,25 @@
 """Upgrades older settings dictionaries to CURRENT_SCHEMA_VERSION sequentially."""
 
-from collections.abc import Callable
 from copy import deepcopy
-from itertools import pairwise
-from typing import ClassVar
 
-from src.config.canvas_layout_constants import CanvasLayoutConstants
 from src.config.canvas_layout_upgrader import CanvasLayoutUpgrader
-from src.config.default_settings_factory import DefaultSettingsFactory
-from src.config.enums import UsageProfile
-from src.config.node_position2_d import NodePosition2D
+from src.config.i_settings_upgrade_step import ISettingsUpgradeStep
 from src.config.numeric_clamp_helper import NumericClampHelper
 from src.config.settings_json_keys import SettingsJsonKeys
 from src.config.settings_schema_constants import SettingsSchemaConstants
-from src.config.settings_schema_migrator.utils import (
-    Config_Matches_Legacy_V1_Positions,
-    Config_Matches_V2_Gate_Aec_Coords,
-    Config_Replace_Untouched_Chain,
-    Config_Upgrade_V0_Flat_Keys,
-    Config_Upgrade_V3_Node_Params,
-    Config_Upgrade_V4_Denoise,
-    Config_Upgrade_V5_Denoise,
-    Config_Upgrade_V6_Eq,
-    Config_Upgrade_V7_Eq_Preset,
-)
-from src.dsp_core import NodeIds, ServiceResult, StatusCode
+from src.config.settings_upgrade_v0 import SettingsUpgradeV0
+from src.config.settings_upgrade_v1 import SettingsUpgradeV1
+from src.config.settings_upgrade_v2 import SettingsUpgradeV2
+from src.config.settings_upgrade_v3 import SettingsUpgradeV3
+from src.config.settings_upgrade_v4 import SettingsUpgradeV4
+from src.config.settings_upgrade_v5 import SettingsUpgradeV5
+from src.config.settings_upgrade_v6 import SettingsUpgradeV6
+from src.config.settings_upgrade_v7 import SettingsUpgradeV7
+from src.dsp_core import ServiceResult, StatusCode
 
 
 class SettingsSchemaMigrator:
     """Upgrades older settings dictionaries to CURRENT_SCHEMA_VERSION sequentially."""
-
-    LEGACY_V1_TEST_ENV_NODES: ClassVar[tuple[str, ...]] = ("input", "output")
-    LEGACY_V1_TEST_ENV_EDGES: ClassVar[tuple[tuple[str, str], ...]] = tuple(
-        pairwise(LEGACY_V1_TEST_ENV_NODES)
-    )
-    V2_TEST_ENV_NODES: ClassVar[tuple[str, ...]] = ("input", "gate", "aec", "output")
-    V2_TEST_ENV_EDGES: ClassVar[tuple[tuple[str, str], ...]] = tuple(pairwise(V2_TEST_ENV_NODES))
-    V3_TEST_ENV_NODES: ClassVar[tuple[str, ...]] = ("input", "aec", "gate", "output")
-    V3_TEST_ENV_EDGES: ClassVar[tuple[tuple[str, str], ...]] = tuple(pairwise(V3_TEST_ENV_NODES))
-    V4_TEST_ENV_NODES: ClassVar[tuple[str, ...]] = (
-        "input",
-        "aec",
-        "gate",
-        "comp",
-        "limiter",
-        "output",
-    )
-    V4_TEST_ENV_EDGES: ClassVar[tuple[tuple[str, str], ...]] = tuple(pairwise(V4_TEST_ENV_NODES))
-    V3_LEGACY_COMP_PARAMS: ClassVar[dict[str, object]] = {
-        "thresh": -20.0,
-        "ratio": 3.5,
-        "knee": 6.0,
-        "attack": 12.0,
-        "release": 100.0,
-        "lookahead": 1.5,
-        "makeup": 4.0,
-        "whisperBoost": 6.0,
-        "yellTame": 50.0,
-        "targetVol": 0.0,
-    }
-    V3_LEGACY_LIMITER_PARAMS: ClassVar[dict[str, object]] = {
-        "ceiling": -1.0,
-        "release": 40.0,
-        "lookahead": 1.5,
-        "reactionMode": "fast",
-        "truePeak": True,
-    }
-    V2_FULL_NODES: ClassVar[tuple[str, ...]] = (
-        "input",
-        "gate",
-        "aec",
-        "denoise",
-        "hpf",
-        "comp",
-        "eq",
-        "limiter",
-        "output",
-    )
-    V2_FULL_EDGES: ClassVar[tuple[tuple[str, str], ...]] = tuple(pairwise(V2_FULL_NODES))
-    V2_NODE_POSITIONS: ClassVar[dict[str, tuple[float, float]]] = {
-        "node-input": (40.0, 70.0),
-        "node-gate": (260.0, 70.0),
-        "node-aec": (480.0, 70.0),
-        "node-denoise": (700.0, 70.0),
-        "node-hpf": (920.0, 70.0),
-        "node-anc-input": (40.0, 225.0),
-        "node-anc-filter": (260.0, 225.0),
-        "node-comp": (40.0, 380.0),
-        "node-eq": (260.0, 380.0),
-        "node-limiter": (480.0, 380.0),
-        "node-output": (700.0, 380.0),
-    }
-    V2_LEGACY_GATE_PARAMS: ClassVar[dict[str, float]] = {
-        "thresh": -42.0,
-        "closeThresh": -48.0,
-        "hold": 60.0,
-        "release": 120.0,
-        "floor": -80.0,
-    }
-    LEGACY_V1_FULL_NODES: ClassVar[tuple[str, ...]] = (
-        "input",
-        "gate",
-        "denoise",
-        "hpf",
-        "comp",
-        "eq",
-        "limiter",
-        "output",
-    )
-    LEGACY_V1_FULL_EDGES: ClassVar[tuple[tuple[str, str], ...]] = tuple(
-        pairwise(LEGACY_V1_FULL_NODES)
-    )
-    LEGACY_V1_NODE_POSITIONS: ClassVar[dict[str, tuple[float, float]]] = {
-        "node-input": (50.0, 70.0),
-        "node-aec": (280.0, 210.0),
-        "node-anc-input": (50.0, 240.0),
-        "node-anc-filter": (280.0, 155.0),
-        "node-gate": (280.0, 70.0),
-        "node-denoise": (510.0, 70.0),
-        "node-hpf": (740.0, 70.0),
-        "node-comp": (50.0, 380.0),
-        "node-eq": (280.0, 380.0),
-        "node-limiter": (510.0, 380.0),
-        "node-output": (740.0, 380.0),
-    }
-    V6_LEGACY_EQ_GAINS: ClassVar[tuple[float, ...]] = (
-        -14.0,
-        -8.0,
-        -5.0,
-        -6.0,
-        -2.0,
-        1.0,
-        4.0,
-        6.0,
-        2.5,
-        0.0,
-    )
 
     @staticmethod
     def s_NeedsMigration(raw: dict[str, object]) -> bool:
@@ -151,169 +35,6 @@ class SettingsSchemaMigrator:
                 <= parsed
                 < SettingsSchemaConstants.CURRENT_SCHEMA_VERSION
             )
-        except Exception:
-            return False
-        finally:
-            pass
-
-    @classmethod
-    def c_UpgradeV0ToV1(cls, upgraded: dict[str, object]) -> bool:
-        """Move legacy v0 flat keys into global; add nodes, graph, layout and ui empty."""
-        try:
-            return Config_Upgrade_V0_Flat_Keys(upgraded)
-        except Exception:
-            return False
-        finally:
-            pass
-
-    @classmethod
-    def c_UpgradeV1ToV2(cls, upgraded: dict[str, object]) -> bool:
-        """Upgrade untouched v1 default topologies and 5+4 grid coordinates to v2."""
-        try:
-            raw_graph = upgraded.get(SettingsJsonKeys.GRAPH)
-            if not Config_Replace_Untouched_Chain(
-                raw_graph,
-                cls.LEGACY_V1_TEST_ENV_NODES,
-                cls.LEGACY_V1_TEST_ENV_EDGES,
-                cls.V2_TEST_ENV_NODES,
-                cls.V2_TEST_ENV_EDGES,
-            ):
-                Config_Replace_Untouched_Chain(
-                    raw_graph,
-                    cls.LEGACY_V1_FULL_NODES,
-                    cls.LEGACY_V1_FULL_EDGES,
-                    cls.V2_FULL_NODES,
-                    cls.V2_FULL_EDGES,
-                )
-
-            raw_layout = upgraded.get(SettingsJsonKeys.LAYOUT)
-            if isinstance(raw_layout, dict):
-                raw_positions = raw_layout.get(SettingsJsonKeys.NODE_POSITIONS)
-                if isinstance(raw_positions, dict) and Config_Matches_Legacy_V1_Positions(
-                    raw_positions, cls.LEGACY_V1_NODE_POSITIONS
-                ):
-                    raw_layout[SettingsJsonKeys.NODE_POSITIONS] = {
-                        dom_id: NodePosition2D(*place).m_to_dict()
-                        for dom_id, place in cls.V2_NODE_POSITIONS.items()
-                    }
-            return True
-        except Exception:
-            return False
-        finally:
-            pass
-
-    @classmethod
-    def c_UpgradeV2ToV3(cls, upgraded: dict[str, object]) -> bool:
-        """Reorder untouched V2 gate->aec defaults to canonical aec->gate."""
-        try:
-            raw_graph = upgraded.get(SettingsJsonKeys.GRAPH)
-            if not Config_Replace_Untouched_Chain(
-                raw_graph,
-                cls.V2_TEST_ENV_NODES,
-                cls.V2_TEST_ENV_EDGES,
-                cls.V3_TEST_ENV_NODES,
-                cls.V3_TEST_ENV_EDGES,
-            ):
-                Config_Replace_Untouched_Chain(
-                    raw_graph,
-                    cls.V2_FULL_NODES,
-                    cls.V2_FULL_EDGES,
-                    DefaultSettingsFactory.DEFAULT_ACTIVE_NODE_IDS,
-                    DefaultSettingsFactory.DEFAULT_EDGE_CHAIN,
-                )
-
-            raw_layout = upgraded.get(SettingsJsonKeys.LAYOUT)
-            if isinstance(raw_layout, dict):
-                raw_positions = raw_layout.get(SettingsJsonKeys.NODE_POSITIONS)
-                if isinstance(raw_positions, dict) and Config_Matches_V2_Gate_Aec_Coords(
-                    raw_positions, cls.V2_NODE_POSITIONS
-                ):
-                    for node_id, place in (
-                        (NodeIds.AEC, CanvasLayoutConstants.LEGACY_AEC_PLACE),
-                        (NodeIds.GATE, CanvasLayoutConstants.LEGACY_GATE_PLACE),
-                    ):
-                        dom_id = DefaultSettingsFactory.s_ToDomNodeId(node_id)
-                        raw_positions[dom_id] = NodePosition2D(*place).m_to_dict()
-
-            raw_nodes = upgraded.get(SettingsJsonKeys.NODES)
-            return not isinstance(raw_nodes, dict) or Config_Upgrade_V3_Node_Params(
-                raw_nodes, NodeIds.GATE, cls.V2_LEGACY_GATE_PARAMS
-            )
-        except Exception:
-            return False
-        finally:
-            pass
-
-    @classmethod
-    def c_UpgradeV3ToV4(cls, upgraded: dict[str, object]) -> bool:
-        """Chain comp/limiter into the untouched V3 test-env graph and refresh factory params."""
-        try:
-            Config_Replace_Untouched_Chain(
-                upgraded.get(SettingsJsonKeys.GRAPH),
-                cls.V3_TEST_ENV_NODES,
-                cls.V3_TEST_ENV_EDGES,
-                cls.V4_TEST_ENV_NODES,
-                cls.V4_TEST_ENV_EDGES,
-            )
-
-            raw_nodes = upgraded.get(SettingsJsonKeys.NODES)
-            return not isinstance(raw_nodes, dict) or (
-                Config_Upgrade_V3_Node_Params(raw_nodes, NodeIds.COMP, cls.V3_LEGACY_COMP_PARAMS)
-                and Config_Upgrade_V3_Node_Params(
-                    raw_nodes, NodeIds.LIMITER, cls.V3_LEGACY_LIMITER_PARAMS
-                )
-            )
-        except Exception:
-            return False
-        finally:
-            pass
-
-    @classmethod
-    def c_UpgradeV4ToV5(cls, upgraded: dict[str, object]) -> bool:
-        """Replace the RNNoise / DeepFilterNet denoise parameters with the M16 set."""
-        try:
-            raw_nodes = upgraded.get(SettingsJsonKeys.NODES)
-            return not isinstance(raw_nodes, dict) or Config_Upgrade_V4_Denoise(raw_nodes)
-        except Exception:
-            return False
-        finally:
-            pass
-
-    @classmethod
-    def c_UpgradeV5ToV6(cls, upgraded: dict[str, object]) -> bool:
-        """Turn "adapter" into "device"; existing users are not asked the first-start question."""
-        try:
-            raw_nodes = upgraded.get(SettingsJsonKeys.NODES)
-            if isinstance(raw_nodes, dict) and not Config_Upgrade_V5_Denoise(raw_nodes):
-                return False
-            raw_global = upgraded.get(SettingsJsonKeys.GLOBAL)
-            if isinstance(raw_global, dict):
-                raw_global.setdefault(SettingsJsonKeys.USAGE_PROFILE, UsageProfile.SKIPPED.value)
-            return True
-        except Exception:
-            return False
-        finally:
-            pass
-
-    @classmethod
-    def c_UpgradeV6ToV7(cls, upgraded: dict[str, object]) -> bool:
-        """Flatten the untouched old EQ curve, spread crowded bands and add slope lists."""
-        try:
-            raw_nodes = upgraded.get(SettingsJsonKeys.NODES)
-            return not isinstance(raw_nodes, dict) or Config_Upgrade_V6_Eq(
-                raw_nodes, cls.V6_LEGACY_EQ_GAINS
-            )
-        except Exception:
-            return False
-        finally:
-            pass
-
-    @classmethod
-    def c_UpgradeV7ToV8(cls, upgraded: dict[str, object]) -> bool:
-        """Turn a chosen old EQ preset into Custom; the curve stays."""
-        try:
-            raw_nodes = upgraded.get(SettingsJsonKeys.NODES)
-            return not isinstance(raw_nodes, dict) or Config_Upgrade_V7_Eq_Preset(raw_nodes)
         except Exception:
             return False
         finally:
@@ -337,22 +58,32 @@ class SettingsSchemaMigrator:
             pass
 
     @staticmethod
-    def s_UpgradeSteps() -> tuple[Callable[[dict[str, object]], bool], ...]:
+    def s_UpgradeSteps() -> tuple[type[ISettingsUpgradeStep], ...]:
         """Return the upgrade steps; the one at place n leads from version n to n + 1."""
         try:
             return (
-                SettingsSchemaMigrator.c_UpgradeV0ToV1,
-                SettingsSchemaMigrator.c_UpgradeV1ToV2,
-                SettingsSchemaMigrator.c_UpgradeV2ToV3,
-                SettingsSchemaMigrator.c_UpgradeV3ToV4,
-                SettingsSchemaMigrator.c_UpgradeV4ToV5,
-                SettingsSchemaMigrator.c_UpgradeV5ToV6,
-                SettingsSchemaMigrator.c_UpgradeV6ToV7,
-                SettingsSchemaMigrator.c_UpgradeV7ToV8,
-                CanvasLayoutUpgrader.s_UpgradeV8ToV9,
+                SettingsUpgradeV0,
+                SettingsUpgradeV1,
+                SettingsUpgradeV2,
+                SettingsUpgradeV3,
+                SettingsUpgradeV4,
+                SettingsUpgradeV5,
+                SettingsUpgradeV6,
+                SettingsUpgradeV7,
+                CanvasLayoutUpgrader,
             )
         except Exception as exc:
             raise RuntimeError("Failed to list the upgrade steps") from exc
+        finally:
+            pass
+
+    @staticmethod
+    def c_Run(step: type[ISettingsUpgradeStep], document: dict[str, object]) -> bool:
+        """Return False when the step broke off; the document is then of no use."""
+        try:
+            return step.s_Upgrade(document)
+        except Exception:
+            return False
         finally:
             pass
 
@@ -373,8 +104,8 @@ class SettingsSchemaMigrator:
                 return version.m_as_error()
 
             upgraded = deepcopy(raw)
-            for run_upgrade in SettingsSchemaMigrator.s_UpgradeSteps()[parsed_ver:]:
-                if not run_upgrade(upgraded):
+            for step in SettingsSchemaMigrator.s_UpgradeSteps()[parsed_ver:]:
+                if not SettingsSchemaMigrator.c_Run(step, upgraded):
                     return ServiceResult.s_Err(
                         SettingsSchemaConstants.MSG_MIGRATION_FAILED, code=StatusCode.ERROR
                     )

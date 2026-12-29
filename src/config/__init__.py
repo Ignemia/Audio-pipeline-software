@@ -21,6 +21,7 @@ from src.config.eq_preset_section_reader import EqPresetSectionReader
 from src.config.global_settings_model import GlobalSettingsModel
 from src.config.global_settings_patch import GlobalSettingsPatch
 from src.config.i_settings_repository import ISettingsRepository
+from src.config.i_settings_upgrade_step import ISettingsUpgradeStep
 from src.config.import_classification import ImportClassification
 from src.config.import_domain_messages import ImportDomainMessages
 from src.config.import_field_domain import ImportFieldDomain
@@ -57,6 +58,15 @@ from src.config.settings_runtime_hydrator import SettingsRuntimeHydrator
 from src.config.settings_schema_constants import SettingsSchemaConstants
 from src.config.settings_schema_migrator import SettingsSchemaMigrator
 from src.config.settings_sync_status import SettingsSyncStatus
+from src.config.settings_upgrade_helper import SettingsUpgradeHelper
+from src.config.settings_upgrade_v0 import SettingsUpgradeV0
+from src.config.settings_upgrade_v1 import SettingsUpgradeV1
+from src.config.settings_upgrade_v2 import SettingsUpgradeV2
+from src.config.settings_upgrade_v3 import SettingsUpgradeV3
+from src.config.settings_upgrade_v4 import SettingsUpgradeV4
+from src.config.settings_upgrade_v5 import SettingsUpgradeV5
+from src.config.settings_upgrade_v6 import SettingsUpgradeV6
+from src.config.settings_upgrade_v7 import SettingsUpgradeV7
 from src.config.settings_value_domain_constants import SettingsValueDomainConstants
 from src.config.settings_value_domain_resolver import SettingsValueDomainResolver
 from src.config.settings_version_archive import SettingsVersionArchive
@@ -109,6 +119,16 @@ __all__ = [
     "StorageConstants",
     "SettingsFileContent",
     "SettingsFileProbe",
+    "SettingsUpgradeHelper",
+    "ISettingsUpgradeStep",
+    "SettingsUpgradeV0",
+    "SettingsUpgradeV1",
+    "SettingsUpgradeV2",
+    "SettingsUpgradeV3",
+    "SettingsUpgradeV4",
+    "SettingsUpgradeV5",
+    "SettingsUpgradeV6",
+    "SettingsUpgradeV7",
     "SettingsFileReader",
     "SettingsLoadOutcome",
     "SettingsPathResolver",

@@ -1,5 +1,6 @@
 """Unit tests for versioned settings schema, bounds clamping, defaults parity, and migration."""
 
+from itertools import pairwise
 from typing import Any
 
 import pytest
@@ -18,6 +19,8 @@ from src.config import (
     SettingsJsonKeys,
     SettingsSchemaConstants,
     SettingsSchemaMigrator,
+    SettingsUpgradeV1,
+    SettingsUpgradeV2,
     UiWindowSettings,
     UserSettingsDocument,
 )
@@ -227,7 +230,7 @@ class TestSettingsSchema:
                 SettingsJsonKeys.LAYOUT: {
                     SettingsJsonKeys.NODE_POSITIONS: {
                         k: {"x": v[0], "y": v[1]}
-                        for k, v in SettingsSchemaMigrator.LEGACY_V1_NODE_POSITIONS.items()
+                        for k, v in SettingsUpgradeV1.OLD_NODE_POSITIONS.items()
                     }
                 },
             }
@@ -266,11 +269,11 @@ class TestSettingsSchema:
                 SettingsJsonKeys.SCHEMA_VERSION: 1,
                 SettingsJsonKeys.GRAPH: {
                     SettingsJsonKeys.ACTIVE_NODES: list(
-                        SettingsSchemaMigrator.LEGACY_V1_FULL_NODES
+                        SettingsUpgradeV1.OLD_FULL_NODES
                     ),
                     SettingsJsonKeys.EDGES: [
                         GraphEdge(s, d).m_to_dict()
-                        for s, d in SettingsSchemaMigrator.LEGACY_V1_FULL_EDGES
+                        for s, d in pairwise(SettingsUpgradeV1.OLD_FULL_NODES)
                     ],
                 },
             }
@@ -313,7 +316,7 @@ class TestSettingsSchema:
     def test_v2_gate_under_its_dom_id_gets_the_new_defaults(self) -> None:
         """Every upgrade step finds a node under both ids, the gate step as well."""
         try:
-            legacy: dict[str, object] = dict(SettingsSchemaMigrator.V2_LEGACY_GATE_PARAMS)
+            legacy: dict[str, object] = dict(SettingsUpgradeV2.OLD_GATE_PARAMS)
             saved: dict[str, object] = {
                 SettingsJsonKeys.SCHEMA_VERSION: 2,
                 SettingsJsonKeys.NODES: {"node-gate": {SettingsJsonKeys.PARAMS: legacy}},
@@ -325,7 +328,7 @@ class TestSettingsSchema:
                     SettingsJsonKeys.NODES: {
                         "gate": {
                             SettingsJsonKeys.PARAMS: dict(
-                                SettingsSchemaMigrator.V2_LEGACY_GATE_PARAMS
+                                SettingsUpgradeV2.OLD_GATE_PARAMS
                             )
                         }
                     },

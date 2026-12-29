@@ -5,7 +5,7 @@ import pytest
 from src.app.default_pipeline_catalog import DefaultPipelineCatalog
 from src.config import (
     DefaultSettingsFactory,
-    SettingsSchemaMigrator,
+    SettingsUpgradeV3,
     UserSettingsDocument,
 )
 from src.dsp_nodes.compressor import CompressorNode, CompressorPresetCatalog
@@ -50,11 +50,11 @@ class TestSchemaV4FactoryDefaults:
         """Verify V3 legacy fingerprint key sets remain strict subsets of V4 keys."""
         try:
             defaults = DefaultSettingsFactory.DEFAULT_NODE_PARAMS
-            assert set(SettingsSchemaMigrator.V3_LEGACY_COMP_PARAMS) <= set(defaults["comp"])
-            assert set(SettingsSchemaMigrator.V3_LEGACY_LIMITER_PARAMS) <= set(
+            assert set(SettingsUpgradeV3.OLD_COMP_PARAMS) <= set(defaults["comp"])
+            assert set(SettingsUpgradeV3.OLD_LIMITER_PARAMS) <= set(
                 defaults["limiter"]
             )
-            legacy_keys = SettingsSchemaMigrator.V3_LEGACY_COMP_PARAMS
+            legacy_keys = SettingsUpgradeV3.OLD_COMP_PARAMS
             v4_values = {key: defaults["comp"][key] for key in legacy_keys}
             assert v4_values != legacy_keys
         except Exception:

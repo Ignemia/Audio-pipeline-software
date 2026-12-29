@@ -12,6 +12,7 @@ from src.config import (
     SettingsJsonKeys,
     SettingsSchemaConstants,
     SettingsSchemaMigrator,
+    SettingsUpgradeV7,
     StorageConstants,
     UserSettingsDocument,
 )
@@ -137,9 +138,7 @@ class TestSchema8Upgrade:
         """s_Migrate returns an error when any upgrade step returns False."""
         try:
             monkeypatch.setattr(
-                SettingsSchemaMigrator,
-                "c_UpgradeV7ToV8",
-                classmethod(lambda _cls, _upgraded: False),
+                SettingsUpgradeV7, "s_Upgrade", staticmethod(lambda _document: False)
             )
             result = SettingsSchemaMigrator.s_Migrate({"schema_version": 7, "nodes": {}})
             assert result.m_is_err()

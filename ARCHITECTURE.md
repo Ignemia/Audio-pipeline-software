@@ -441,7 +441,7 @@ The DSP code is organised as a layered set of libraries so every formula and con
 
 **State of a gate before a node (M16).** While the pipeline walks the chain, `Pipeline_Inject_Gate_State` (`src/dsp_graph`) passes the state of the nearest `IGateStateSource` and the delay in between to each `IUpstreamGateAware` node, without allocating. AI Denoise uses it to sleep while nobody speaks.
 
-**Settings files across versions.** `LocalJsonSettingsRepository` writes atomically and rotates `settings.json.bak`. When it upgrades an older file, it first keeps an untouched copy as `settings.v<schema>.json` (a second one gets the time in its name), because the rotating backup is overwritten by the second save. A file with a newer schema is renamed to `settings.v<schema>.json`, and the last file this version can read is used. `settings_status.notice` tells the page, which shows it once. The settings folder is `%LOCALAPPDATA%\SimplyVoice` on Windows and `~/.SimplyVoice` on Linux and macOS (`SettingsPathResolver`). A start with an empty one first copies the folder an earlier version used (`SettingsFolderMigrator`): outside Windows the operating system's `SimplyVoice` folder, else the folder of the former name `ResonantAudio`. The old folder is only read, and a failed copy removes what it wrote, keeps the run on the old folder and is logged. `--config-dir` and `SIMPLY_VOICE_CONFIG_DIR` get no copy.
+**Settings files across versions.** `SettingsSchemaMigrator` runs one `ISettingsUpgradeStep` class per schema version (`SettingsUpgradeV0` to `V7`, `CanvasLayoutUpgrader`); each holds its own old values, and a released step is not changed again. `LocalJsonSettingsRepository` writes atomically and rotates `settings.json.bak`. When it upgrades an older file, it first keeps an untouched copy as `settings.v<schema>.json` (a second one gets the time in its name), because the rotating backup is overwritten by the second save. A file with a newer schema is renamed to `settings.v<schema>.json`, and the last file this version can read is used. `settings_status.notice` tells the page, which shows it once. The settings folder is `%LOCALAPPDATA%\SimplyVoice` on Windows and `~/.SimplyVoice` on Linux and macOS (`SettingsPathResolver`). A start with an empty one first copies the folder an earlier version used (`SettingsFolderMigrator`): outside Windows the operating system's `SimplyVoice` folder, else the folder of the former name `ResonantAudio`. The old folder is only read, and a failed copy removes what it wrote, keeps the run on the old folder and is logged. `--config-dir` and `SIMPLY_VOICE_CONFIG_DIR` get no copy.
 
 **First-start question (M16).** `UsageProfileCatalog` and `UsageProfileService` (`src/config`) build a complete chain for six kinds of users. `ProfileController` serves `GET /api/profiles` and `POST /api/profiles/apply`; the profile passes the same checks as an imported settings file and is applied as one change. Sound devices and the chosen model and device stay.
 
@@ -686,18 +686,18 @@ simply-voice/
     │   game_warning_window, graph_api_wiring, i_game_warning_window, launcher_constants, launch_storage_factory, main_entry_point,
     │   model_change_restarter, running_game_detector, saved_settings_applier, settings_api_wiring, spectrum_bootstrapper, speech_gate_api_wiring, start_failure_reporter,
     │   voice_delay_reporter
-    ├── config/                 # one class per directory (65):
+    ├── config/                 # one class per directory (75):
     │   canvas_layout_arranger, canvas_layout_constants, canvas_layout_upgrader, config_package_info, debounced_flush_timer, default_settings_factory, environment_constants, environment_json_keys,
     │   eq_curve_import_rules, eq_own_preset, eq_preset_library_constants, eq_preset_library_model, eq_preset_library_service,
     │   eq_preset_rules, eq_preset_section_reader,
-    │   global_settings_model, global_settings_patch, i_settings_document_store, i_settings_repository, import_classification, import_domain_messages,
+    │   global_settings_model, global_settings_patch, i_settings_document_store, i_settings_repository, i_settings_upgrade_step, import_classification, import_domain_messages,
     │   import_field_domain, import_report_constants, import_report_json_keys, import_report_paths,
     │   in_memory_settings_repository, local_json_settings_repository, node_position2_d, node_settings_model,
     │   numeric_clamp_helper, output_routing_settings, pipeline_state_store_service, report_value_formatter,
     │   runtime_environment_policy, settings_export_constants, settings_export_service, settings_file_content, settings_file_probe, settings_file_reader, settings_folder_migrator, settings_graph_merger,
     │   settings_import_constants, settings_import_entry, settings_import_report, settings_import_service,
     │   settings_json_keys, settings_load_outcome, settings_path_resolver, settings_runtime_hydrator,
-    │   settings_schema_constants, settings_schema_migrator, settings_sync_status, settings_value_domain_constants,
+    │   settings_schema_constants, settings_schema_migrator, settings_sync_status, settings_upgrade_helper, settings_upgrade_v0, settings_upgrade_v1, settings_upgrade_v2, settings_upgrade_v3, settings_upgrade_v4, settings_upgrade_v5, settings_upgrade_v6, settings_upgrade_v7, settings_value_domain_constants,
     │   settings_value_domain_resolver, settings_version_archive, state_store_constants, state_store_json_keys,
     │   storage_constants, tolerant_settings_loader, ui_window_settings, usage_profile_catalog,
     │   usage_profile_entry, usage_profile_service, user_settings_document
