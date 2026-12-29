@@ -35,3 +35,4 @@ class ClockDriftConstants:
 
     MSG_INVALID_RATE: str = "Invalid clock-drift resampler sample rate"
     MSG_CONFIGURED: str = "Clock-drift synchronizer configured"
+    MSG_NOT_CLEARED: str = "The history of the clock-drift resampler was not cleared"

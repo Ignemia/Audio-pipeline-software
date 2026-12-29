@@ -54,7 +54,10 @@ class VariableRateResampler:
             self.__m_nominal_step = float(self.__m_src_rate) / float(self.__m_dst_rate)
             self.__m_interpolator.m_configure(src_rate, dst_rate)
             self.__m_reserve_history()
-            self.m_reset()
+            if not self.m_reset():
+                return ServiceResult.s_Err(
+                    ClockDriftConstants.MSG_NOT_CLEARED, code=StatusCode.ERROR, data=False
+                )
             return ServiceResult.s_Ok(True, ClockDriftConstants.MSG_CONFIGURED)
         except Exception as exc:
             return ServiceResult.s_Err(str(exc), code=StatusCode.ERROR, data=False)

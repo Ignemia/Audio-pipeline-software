@@ -57,7 +57,8 @@ class FadingDelayLine:
                 self.__m_delay = delay_samples
             elif delay_samples != self.__m_delay and not self.__m_fade.m_is_active():
                 self.__m_old_delay, self.__m_delay = self.__m_delay, delay_samples
-                self.__m_fade.m_start()
+                if not self.__m_fade.m_start():
+                    raise RuntimeError("the fade did not start")
             self.__m_line.m_write_and_read(src, dst, self.__m_delay)
             if self.__m_fade.m_is_active():
                 count = int(src.shape[0])

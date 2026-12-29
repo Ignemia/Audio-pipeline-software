@@ -166,12 +166,11 @@ class KWeightingLoudnessMeter:
     def m_reset(self) -> bool:
         """Reset K-weighting DF2T states, energy ring, and momentary readout."""
         try:
-            self.__m_cascade.m_reset()
             self.__m_ring_sq_i64.fill(0)
             self.__m_ring_pos = 0
             self.__m_running_sum_i64 = 0
             self.__m_momentary_lufs = self.MIN_LUFS_DB
-            return True
+            return self.__m_cascade.m_reset()
         except Exception:
             return False
         finally:

@@ -202,11 +202,10 @@ class ClockDriftController:
     def m_reset(self) -> bool:
         """Reset PI integrator, ratio delta, and prime state."""
         try:
-            self.__m_loop.m_reset()
             self.__m_last_fill_dst = DspConstants.ZERO
             self.__m_primed = False
             self.__m_primed_since_s = DspConstants.ZERO
-            return True
+            return self.__m_loop.m_reset()
         except Exception:
             return False
         finally:

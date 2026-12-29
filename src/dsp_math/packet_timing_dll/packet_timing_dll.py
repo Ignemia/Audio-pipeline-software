@@ -76,6 +76,17 @@ class PacketTimingDll:
         finally:
             pass
 
+    def __m_restart_at(self, timestamp_s: float) -> float:
+        """Follow the packets anew from this one; return the nominal period."""
+        try:
+            if not self.m_reset_phase(timestamp_s):
+                raise ValueError(f"no phase at {timestamp_s}")
+            return self.__m_period_s
+        except Exception as exc:
+            raise RuntimeError("PacketTimingDll restart failed") from exc
+        finally:
+            pass
+
     def m_reset(self) -> bool:
         """Clear DLL initialization and restore nominal period estimate."""
         try:
@@ -108,16 +119,15 @@ class PacketTimingDll:
             p_frames = max(1, round(packet_frames / count))
             if p_frames != self.__m_packet_frames:
                 self.__m_packet_frames = p_frames
-                self.__m_recompute_loop_coefficients()
+                if not self.__m_recompute_loop_coefficients():
+                    raise ValueError("no loop for this packet size")
             if not self.__m_initialized:
-                self.m_reset_phase(ts)
-                return self.__m_period_s
+                return self.__m_restart_at(ts)
             max_gap = ClockDriftConstants.DLL_MAX_GAP_MULTIPLIER * self.__m_nominal_period_s
             # Predicted time of the newest packet.
             due = self.__m_next_packet_s + (count - 1) * self.__m_period_s
             if discontinuity or ts < self.__m_period_start_s or (ts - due) > max_gap:
-                self.m_reset_phase(ts)
-                return self.__m_period_s
+                return self.__m_restart_at(ts)
             err_t = ts - due
             self.__m_period_start_s = due
             # One update stands for `count` periods, so both loop gains grow with it.

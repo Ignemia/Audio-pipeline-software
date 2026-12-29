@@ -114,9 +114,8 @@ class FillLevelDriftController:
         """Clear the integrator, smoothing state and elapsed time."""
         try:
             self.__m_fill_ema = self.__m_target
-            self.__m_loop.m_reset()
             self.__m_elapsed_s = DspConstants.ZERO
-            return True
+            return self.__m_loop.m_reset()
         except Exception:
             return False
         finally:

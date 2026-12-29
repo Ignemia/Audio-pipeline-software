@@ -26,7 +26,8 @@ class AudioHopFramer:
             self.__m_in_a: SampleFifo = SampleFifo(min_cap)
             self.__m_in_b: SampleFifo = SampleFifo(min_cap)
             self.__m_out: SampleFifo = SampleFifo(min_cap)
-            self.m_reset()
+            if not self.m_reset():
+                raise ValueError("the buffers were not cleared")
         except Exception as exc:
             raise RuntimeError("Failed to initialize AudioHopFramer") from exc
         finally:
