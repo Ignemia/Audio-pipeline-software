@@ -1,12 +1,14 @@
 // The sound code of the live monitor, run block by block without a sound device.
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import './appHarness.ts';
 
-const { BrowserAudioMonitorPlayer } = await import('../src/audio/BrowserAudioMonitorPlayer.ts');
+const { RING_PROCESSOR_NAME, ringOptions } = await import('../src/audio/monitorRingNode.ts');
 const constants = await import('../src/constants/audioConstants.ts');
 const { MONITOR_MIN_MAX_QUEUED_SAMPLES: MAX_QUEUED, MONITOR_MIN_QUEUED_SAMPLES: PRIME, MONITOR_STARVED_FADE: FADE } = constants;
 
+const CODE = readFileSync(new URL('../src/audio/MonitorRingProcessor.js', import.meta.url), 'utf8');
 const RATE = 48000;
 const BLOCK = 128;
 
@@ -20,15 +22,15 @@ interface Processor {
 class Worklet {
   private readonly processor: Processor;
 
-  constructor(deviceRate = RATE, options: Record<string, number> = {}) {
+  constructor(deviceRate = RATE, engineBufferSize = BLOCK) {
     let made: (new (options: object) => Processor) | null = null;
     const register = (name: string, processor: new (options: object) => Processor): void => {
-      assert.equal(name, BrowserAudioMonitorPlayer.WORKLET_NAME);
+      assert.equal(name, RING_PROCESSOR_NAME);
       made = processor;
     };
     const base = class { port = {}; };
-    new Function('AudioWorkletProcessor', 'registerProcessor', 'sampleRate', BrowserAudioMonitorPlayer.WORKLET_CODE)(base, register, deviceRate);
-    this.processor = new made!({ processorOptions: options });
+    new Function('AudioWorkletProcessor', 'registerProcessor', 'sampleRate', CODE)(base, register, deviceRate);
+    this.processor = new made!({ processorOptions: ringOptions(deviceRate, engineBufferSize) });
   }
 
   /** Send a message of the page, or samples. */
@@ -60,7 +62,7 @@ test('nothing plays until enough sound waits, then every sample plays once and i
 });
 
 test('the wait grows with the block size of the app', () => {
-  const worklet = new Worklet(RATE, { engineBufferSize: 1024 });
+  const worklet = new Worklet(RATE, 1024);
   worklet.send(count(1, 1023));
   assert.equal(worklet.play()[0], 0);
   worklet.send(count(1024, 1));

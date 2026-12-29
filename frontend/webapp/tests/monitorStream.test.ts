@@ -144,6 +144,15 @@ test('a stopped monitor tells no end and closes the sound', async () => {
   assert.deepEqual(reasons, []);
 });
 
+test('a second start replaces the first stream, which tells no end', async () => {
+  const reasons: string[] = [];
+  serve([], false);
+  await player.start('/stream', () => reasons.push('first'));
+  serve([bytes]);
+  assert.equal(await playToEnd(player), 'Monitor audio stream closed');
+  assert.deepEqual([posted, reasons], [[...samples], []]);
+});
+
 test('a browser without sound says so', async () => {
   Object.assign(window, { AudioContext: undefined });
   await assert.rejects(player.start('/stream'), /This browser cannot play sound/);

@@ -11,7 +11,7 @@ const IMPORTED = /^(?:import|export)\s+(?!type\s)[^;]*?from\s+'(\.[^']+)'/gm;
 
 /** The modules of the page that this file loads. */
 function importsOf(file: string): string[] {
-  const paths = [...readFileSync(file, 'utf8').matchAll(IMPORTED)].map(([, path]) => resolve(dirname(file), path));
+  const paths = [...readFileSync(file, 'utf8').matchAll(IMPORTED)].map(([, path]) => resolve(dirname(file), path.replace(/\?raw$/, '')));
   return paths.map((path) => (existsSync(`${path}.ts`) ? `${path}.ts` : path)).filter((path) => path.startsWith(SOURCES));
 }
 

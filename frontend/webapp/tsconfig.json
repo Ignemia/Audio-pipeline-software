@@ -6,7 +6,8 @@
       "@shared/*": ["../shared/src/*"],
       "@/*": ["src/*"]
     },
+    "allowJs": true,
     "types": ["vite/client"]
   },
-  "include": ["src/**/*.ts", "src/**/*.d.ts", "src/**/*.vue", "../shared/src/**/*.ts", "../shared/src/**/*.vue"]
+  "include": ["src/**/*.ts", "src/**/*.d.ts", "src/audio/*.js", "src/**/*.vue", "../shared/src/**/*.ts", "../shared/src/**/*.vue"]
 }

@@ -15,8 +15,14 @@ registerHooks({
   resolve(specifier, context, next) {
     const ours = context.parentURL?.includes('/webapp/src/') ?? false;
     if (ours && PLAYERS.includes(specifier)) return next(FAKE_PLAYERS, context);
-    const bare = ours && specifier.startsWith('.') && !/\.\w+$/.test(specifier);
+    const bare = ours && specifier.startsWith('.') && !/\.\w+(\?raw)?$/.test(specifier);
     return next(bare ? `${specifier}.ts` : specifier, context);
+  },
+  /** A file asked for with ?raw is its text, as Vite gives it. */
+  load(url, context, next) {
+    if (!url.endsWith('?raw')) return next(url, context);
+    const text = readFileSync(new URL(url.slice(0, -'?raw'.length)), 'utf8');
+    return { format: 'module', source: `export default ${JSON.stringify(text)};`, shortCircuit: true };
   },
 });
 
