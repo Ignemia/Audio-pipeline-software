@@ -16,6 +16,7 @@ from src.api.http_handler_dependencies import HttpHandlerDependencies
 from src.api.http_server_constants import HttpServerConstants
 from src.api.monitor_stream_responder import MonitorStreamResponder
 from src.api.recording_audio_responder import RecordingAudioResponder
+from src.api.request_body_reader import RequestBodyReader
 from src.common import UrlPath
 from src.diagnostics import ApiActionLogger, RuntimeEventCategory
 from src.dsp_core import DspBaseConstants
@@ -79,26 +80,6 @@ class SimplyVoiceHttpRequestHandler(http.server.BaseHTTPRequestHandler):
         finally:
             pass
 
-    def __m_read_request_body(self) -> bytes:
-        """Read bounded request body bytes based on Content-Length header."""
-        try:
-            raw_len = self.headers.get(HttpServerConstants.HEADER_CONTENT_LENGTH, "0")
-            try:
-                content_length = max(0, int(raw_len))
-            except ValueError:
-                content_length = 0
-            if content_length == 0:
-                return b""
-            capped = min(content_length, ApiRouteConstants.MAX_BODY_BYTES + 1)
-            return self.rfile.read(capped)
-        except TimeoutError:
-            self.close_connection = True  # the rest of the body is not a next request
-            return b""
-        except Exception:
-            return b""
-        finally:
-            pass
-
     def __m_handle_api_dispatch(self, method: HttpMethod) -> bool:
         """Dispatch /api/* request through ApiRouter and emit JSON response."""
         category = RuntimeEventCategory.API
@@ -112,7 +93,7 @@ class SimplyVoiceHttpRequestHandler(http.server.BaseHTTPRequestHandler):
             if route is not None:
                 category = route.m_get_category()
             started = time.perf_counter()
-            body = self.__m_read_request_body()
+            body = RequestBodyReader(self).m_read()
             entered = self.m_dependencies.m_request_gate.m_enter()
             if not entered:
                 return self.__m_answers.m_send_error(
@@ -161,7 +142,8 @@ class SimplyVoiceHttpRequestHandler(http.server.BaseHTTPRequestHandler):
     def __m_handle_api(self) -> bool:
         """The one gate of every API route (KD-014), then the stream, WAV file or REST answer."""
         try:
-            if not self.__m_is_origin_allowed():  # the request body is not read: close
+            if not self.__m_is_origin_allowed():
+                RequestBodyReader(self).m_discard()
                 return self.__m_answers.m_send_error(
                     HttpServerConstants.HTTP_FORBIDDEN,
                     HttpServerConstants.MSG_FORBIDDEN,
