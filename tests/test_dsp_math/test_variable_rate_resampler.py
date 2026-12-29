@@ -144,3 +144,18 @@ class TestVariableRateResampler:
             raise
         finally:
             pass
+
+    @pytest.mark.parametrize(
+        ("src_rate", "dst_rate"), [(384000, 48000), (48000, 384000), (0, 48000)]
+    )
+    def test_unsupported_rate_is_refused_at_construction(
+        self, src_rate: int, dst_rate: int
+    ) -> None:
+        """A rate outside the supported range raises instead of leaving a table of ones."""
+        try:
+            with pytest.raises(RuntimeError):
+                VariableRateResampler(src_rate=src_rate, dst_rate=dst_rate)
+        except Exception:
+            raise
+        finally:
+            pass

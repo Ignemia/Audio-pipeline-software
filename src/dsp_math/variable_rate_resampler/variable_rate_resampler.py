@@ -46,7 +46,9 @@ class VariableRateResampler:
             self.__m_work_buf: np.ndarray = np.zeros(cap, dtype=np.float32)
             self.__m_work_len: int = self.__m_taps
             self.__m_phase: float = float(self.__m_half - 1)
-            self.m_configure(src_rate=src_rate, dst_rate=dst_rate)
+            configured = self.m_configure(src_rate=src_rate, dst_rate=dst_rate)
+            if configured.m_is_err():
+                raise ValueError(configured.m_get_message())
         except Exception as exc:
             raise RuntimeError("Failed to initialize VariableRateResampler") from exc
         finally:
