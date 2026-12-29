@@ -14,18 +14,18 @@ class DenoiseApiWiring:
     """Binds the device list and the Inworld runtime probe to GET /api/denoise/status."""
 
     @staticmethod
-    def s_RetryLoadAndGetNodeStatus(graph: INodeGraphView) -> dict[str, object]:
+    def s_RetryLoadAndGetNodeStatus(graph: INodeGraphView) -> DenoiseStatus:
         """Let the live node retry a missing model, then return its report or "not built"."""
         try:
             node = DenoiseNodeLookup(graph).m_get_status_source()
             if node is None:
                 return DenoiseStatus(
                     DenoiseHealth.NOT_BUILT.value, DenoiseConstants.MSG_NOT_BUILT
-                ).m_to_dict()
+                )
             node.m_retry_load_after_download()
-            return node.m_publish_denoise_status().m_to_dict()
+            return node.m_publish_denoise_status()
         except Exception:
-            return DenoiseStatus(DenoiseHealth.FAULT.value).m_to_dict()
+            return DenoiseStatus(DenoiseHealth.FAULT.value)
         finally:
             pass
 

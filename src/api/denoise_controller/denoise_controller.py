@@ -36,14 +36,14 @@ class DenoiseController(BaseApiController):
         self,
         devices: InferenceDeviceCatalog,
         read_inworld_state: Callable[[], InworldRuntimeState],
-        read_node_status: Callable[[], dict[str, object]],
+        read_node_status: Callable[[], DenoiseStatus],
         locator: ModelAssetLocator | None = None,
     ) -> None:
         """Bind the device list, the Inworld runtime probe and the live node status."""
         try:
             self.__m_devices: InferenceDeviceCatalog = devices
             self.__m_read_inworld_state: Callable[[], InworldRuntimeState] = read_inworld_state
-            self.__m_read_node_status: Callable[[], dict[str, object]] = read_node_status
+            self.__m_read_node_status: Callable[[], DenoiseStatus] = read_node_status
             self.__m_locator: ModelAssetLocator = locator or ModelAssetLocator()
         except Exception:
             raise
@@ -123,7 +123,7 @@ class DenoiseController(BaseApiController):
     def __m_node(self) -> dict[str, object]:
         """Return the live node status, or a fault when it cannot be read."""
         try:
-            return self.__m_read_node_status()
+            return self.__m_read_node_status().m_to_dict()
         except Exception:
             return DenoiseStatus(DenoiseHealth.FAULT.value).m_to_dict()
         finally:

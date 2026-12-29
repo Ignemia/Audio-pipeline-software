@@ -7,6 +7,7 @@ import numpy as np
 
 from src.api import ApiRouter, DenoiseController, HttpMethod
 from src.app.denoise_api_wiring import DenoiseApiWiring
+from src.dsp_core import DenoiseStatus
 from src.dsp_graph import AudioGraphService
 from src.dsp_inference import (
     GpuSchedulingPriority,
@@ -122,7 +123,7 @@ class TestDenoiseStatusApi:
         """The route still answers, and the node is shown with health "fault"."""
         try:
 
-            def broken() -> dict[str, object]:
+            def broken() -> DenoiseStatus:
                 """A node whose status cannot be read."""
                 raise RuntimeError("status failed")
 
@@ -147,7 +148,7 @@ class TestDenoiseStatusApi:
             deadline = time.monotonic() + 20.0
             while time.monotonic() < deadline:
                 node.m_process(np.zeros(DenoiseHarness.HOP, np.float32))
-                if DenoiseApiWiring.s_RetryLoadAndGetNodeStatus(graph)["health"] == health:
+                if DenoiseApiWiring.s_RetryLoadAndGetNodeStatus(graph).m_health == health:
                     return True
                 time.sleep(0.01)
             return False
@@ -191,7 +192,7 @@ class TestDenoiseStatusApi:
             controller = DenoiseController(
                 probe,
                 InworldRuntimeState,
-                lambda: node.m_publish_denoise_status().m_to_dict(),
+                node.m_publish_denoise_status,
                 StubModelAssetLocator(()),
             )
             assert controller.m_register_routes(router)
