@@ -44,6 +44,9 @@ class PbfdafEchoCanceller:
                 (AecConstants.MAX_PARTITIONS, bins), dtype=np.complex64
             )
             self.__m_echo_spectrum: np.ndarray = np.zeros(bins, dtype=np.complex64)
+            # What each filter predicts; the second half of the transform is the echo block.
+            self.__m_echo_fg: np.ndarray = np.zeros(AecConstants.PBFDAF_FFT_SIZE, np.float32)
+            self.__m_echo_bg: np.ndarray = np.zeros(AecConstants.PBFDAF_FFT_SIZE, np.float32)
             self.__m_err_fg: np.ndarray = np.zeros(block, dtype=np.float32)
             self.__m_err_bg: np.ndarray = np.zeros(block, dtype=np.float32)
             self.__m_weights: np.ndarray = np.zeros(
@@ -185,8 +188,8 @@ class PbfdafEchoCanceller:
             self.__m_ref_overlap[block:] = ref_block
             head = (self.__m_x_head - 1) % count
             self.__m_x_head = head
-            self.__m_x_hist[head] = FftEngine.s_Rfft(
-                self.__m_ref_overlap, n=AecConstants.PBFDAF_FFT_SIZE
+            FftEngine.s_Rfft(
+                self.__m_ref_overlap, n=AecConstants.PBFDAF_FFT_SIZE, out=self.__m_x_hist[head]
             )
             self.__m_x_hist[head + count] = self.__m_x_hist[head]
             return self.__m_x_hist[head : head + count]
@@ -195,16 +198,21 @@ class PbfdafEchoCanceller:
         finally:
             pass
 
-    def __m_estimate_echo(self, weights: np.ndarray, ref_spectra: np.ndarray) -> np.ndarray:
-        """Return the echo block that weights predict; its spectrum stays in the work array."""
+    def __m_estimate_echo(
+        self, weights: np.ndarray, ref_spectra: np.ndarray, overlapped: np.ndarray
+    ) -> np.ndarray:
+        """Return the echo block that weights predict, a part of overlapped.
+
+        Its spectrum stays in the work array.
+        """
         try:
             products = self.__m_products[: ref_spectra.shape[0]]
             np.multiply(weights, ref_spectra, out=products)
             np.sum(products, axis=0, out=self.__m_echo_spectrum)
-            overlapped = FftEngine.s_Irfft(
-                self.__m_echo_spectrum, n=AecConstants.PBFDAF_FFT_SIZE
+            FftEngine.s_Irfft(
+                self.__m_echo_spectrum, n=AecConstants.PBFDAF_FFT_SIZE, out=overlapped
             )
-            return overlapped[AecConstants.PBFDAF_BLOCK_SIZE :].astype(np.float32, copy=False)
+            return overlapped[AecConstants.PBFDAF_BLOCK_SIZE :]
         except Exception as exc:
             raise RuntimeError(f"PBFDAF echo estimate failed: {exc}") from exc
         finally:
@@ -367,8 +375,8 @@ class PbfdafEchoCanceller:
             mic = mic_hop[:blk]
             ref = ref_hop[:blk]
             spectra = self.__m_push_reference(ref)
-            echo_fg = self.__m_estimate_echo(self.__m_weights, spectra)
-            echo_bg = self.__m_estimate_echo(self.__m_w_shadow, spectra)
+            echo_fg = self.__m_estimate_echo(self.__m_weights, spectra, self.__m_echo_fg)
+            echo_bg = self.__m_estimate_echo(self.__m_w_shadow, spectra, self.__m_echo_bg)
             dtd.m_evaluate(mic_blk=mic, ref_blk=ref, echo_est_blk=echo_fg, has_ref=has_ref)
 
             err_fg = np.subtract(mic, echo_fg, out=self.__m_err_fg)
@@ -400,7 +408,7 @@ class PbfdafEchoCanceller:
 
             self.__m_adapter.m_track_reference(spectra)
             if has_ref and is_active:
-                self.__m_w_shadow = self.__m_adapter.m_adapt(
+                self.__m_adapter.m_adapt(
                     weights=self.__m_w_shadow,
                     ref_spectra=spectra,
                     error_block=err_bg,

@@ -25,6 +25,7 @@ class StftFrameProcessor:
             self.__m_in_hist: np.ndarray = np.zeros(fft_size, dtype=np.float32)
             self.__m_frame_buf: np.ndarray = np.zeros(fft_size, dtype=np.float32)
             self.__m_ola_acc: np.ndarray = np.zeros(fft_size, dtype=np.float32)
+            self.__m_spectrum: np.ndarray = np.zeros(fft_size // 2 + 1, dtype=np.complex64)
             self.__m_cola_inv_scale: float = DspPrimitiveConstants.COLA_DEFAULT_SCALE
             if not self.m_configure(fft_size=fft_size, hop_size=hop_size):
                 raise ValueError(f"Invalid FFT size {fft_size} or hop {hop_size}")
@@ -61,6 +62,7 @@ class StftFrameProcessor:
             self.__m_in_hist = np.zeros(n_fft, dtype=np.float32)
             self.__m_frame_buf = np.zeros(n_fft, dtype=np.float32)
             self.__m_ola_acc = np.zeros(n_fft, dtype=np.float32)
+            self.__m_spectrum = np.zeros(n_fft // 2 + 1, dtype=np.complex64)
             self.__m_synthesis = self.__m_win
             if is_exact:
                 return self.__m_set_exact_synthesis(win_sq, hop)
@@ -146,7 +148,10 @@ class StftFrameProcessor:
             pass
 
     def m_analyze_block(self, hop_in: np.ndarray) -> np.ndarray:
-        """Slide hop_in into history window and compute complex rfft spectrum."""
+        """Slide hop_in into history window and compute complex rfft spectrum.
+
+        The spectrum stands in a work array of this object: the next call overwrites it.
+        """
         try:
             if hop_in is None:
                 return np.empty(0, dtype=np.complex128)
@@ -156,7 +161,7 @@ class StftFrameProcessor:
             self.__m_in_hist[:keep] = self.__m_in_hist[hop:]
             self.__m_in_hist[keep:] = hop_in[:hop]
             np.multiply(self.__m_in_hist, self.__m_win, out=self.__m_frame_buf)
-            return FftEngine.s_Rfft(self.__m_frame_buf)
+            return FftEngine.s_Rfft(self.__m_frame_buf, out=self.__m_spectrum)
         except Exception as exc:
             raise RuntimeError("StftFrameProcessor.m_analyze_block failed") from exc
         finally:
@@ -170,8 +175,8 @@ class StftFrameProcessor:
             hop = self.__m_hop_size
             n_fft = self.__m_fft_size
             keep = n_fft - hop
-            frame_time = FftEngine.s_Irfft(spectrum, n=n_fft).astype(np.float32, copy=False)
-            np.multiply(frame_time, self.__m_synthesis, out=self.__m_frame_buf)
+            FftEngine.s_Irfft(spectrum, n=n_fft, out=self.__m_frame_buf)
+            self.__m_frame_buf *= self.__m_synthesis
             self.__m_ola_acc += self.__m_frame_buf
             np.multiply(
                 self.__m_ola_acc[:hop],

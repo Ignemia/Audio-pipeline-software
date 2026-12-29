@@ -15,7 +15,7 @@ from src.dsp_nodes.aec.aec_constants import AecConstants
 class ShadowWeightAdapter:
     """Tracks reference, error and echo power per bin and learns no faster than they allow.
 
-    The echo canceller owns the weights; this class only returns the next ones.
+    The echo canceller owns the weights; this class changes them in place.
     """
 
     def __init__(self) -> None:
@@ -29,8 +29,18 @@ class ShadowWeightAdapter:
             self.__m_ref_power_now: np.ndarray = np.zeros(bins, dtype=np.float32)
             history = (AecConstants.MAX_PARTITIONS, bins)
             self.__m_spectra_work: np.ndarray = np.zeros(history, dtype=np.complex64)
+            self.__m_error_rows: np.ndarray = np.zeros(history, dtype=np.complex64)
             self.__m_partition_power: np.ndarray = np.zeros(history, dtype=np.float32)
             self.__m_power_work: np.ndarray = np.zeros(bins, dtype=np.float32)
+            self.__m_error_power_now: np.ndarray = np.zeros(bins, dtype=np.float32)
+            self.__m_step: np.ndarray = np.zeros(bins, dtype=np.float32)
+            self.__m_error_spectrum: np.ndarray = np.zeros(bins, dtype=np.complex64)
+            impulses = (AecConstants.MAX_PARTITIONS, AecConstants.PBFDAF_FFT_SIZE)
+            self.__m_impulse: np.ndarray = np.zeros(impulses, dtype=np.float32)
+            # NumPy transforms forward in float64 and would make these two arrays on every hop.
+            # The second half of each impulse stays zero: that keeps the filter linear.
+            self.__m_impulse_wide: np.ndarray = np.zeros(impulses, dtype=np.float64)
+            self.__m_spectra_wide: np.ndarray = np.zeros(history, dtype=np.complex128)
             self.__m_leak_est: float = AecConstants.VALIN_LEAK_INIT
             self.__m_err_padded: np.ndarray = np.zeros(
                 AecConstants.PBFDAF_FFT_SIZE, dtype=np.float32
@@ -112,36 +122,79 @@ class ShadowWeightAdapter:
         finally:
             pass
 
-    def __m_compute_step(
-        self, error_power_now: np.ndarray, step_limit: float, path_gain: float, partitions: int
-    ) -> np.ndarray:
-        """Return the learning rate per bin, divided by the reference power."""
+    def __m_smooth_powers(self, echo_spectrum: np.ndarray) -> bool:
+        """Follow the power of the error and of the echo in every bin."""
+        try:
+            work, power = self.__m_spectra_work[0], self.__m_error_power_now
+            smoothing = AecConstants.VALIN_SPEC_SMOOTH
+            FftEngine.s_PowerInto(echo_spectrum, work, power)
+            OnePoleSmoother.s_BlendInto(
+                self.__m_echo_power, power, smoothing, self.__m_power_work
+            )
+            FftEngine.s_PowerInto(self.__m_error_spectrum, work, power)
+            return OnePoleSmoother.s_BlendInto(
+                self.__m_error_power, power, smoothing, self.__m_power_work
+            )
+        except Exception as exc:
+            raise RuntimeError(f"Error and echo power failed: {exc}") from exc
+        finally:
+            pass
+
+    def __m_compute_step(self, step_limit: float, path_gain: float, partitions: int) -> bool:
+        """Write the learning rate per bin, divided by the reference power."""
         try:
             cold_gain = DspUnitConverter.s_Clamp(
                 path_gain, AecConstants.VALIN_COLD_GAIN_MIN, AecConstants.VALIN_COLD_GAIN_MAX
             )
-            echo_proxy = np.maximum(
-                self.__m_echo_power,
-                (self.__m_ref_power_now / float(partitions))
-                * (AecConstants.VALIN_COLD_PROXY_HALF * cold_gain),
-            )
-            residual_echo = (
-                self.__m_leak_est * echo_proxy
-                + AecConstants.VALIN_COLD_FLOOR_SCALE * (self.__m_ref_power / float(partitions))
-            )
-            rate = np.minimum(
-                step_limit,
-                AecConstants.VALIN_STEP_SCALE
-                * residual_echo
-                / (np.maximum(error_power_now, self.__m_error_power) + AecConstants.VALIN_SEE_EPS),
-            ).astype(np.float32, copy=False)
+            step, work = self.__m_step, self.__m_power_work
+            # Echo still expected: the leaking share of the echo, or of the speaker at first.
+            np.divide(self.__m_ref_power_now, float(partitions), out=step)
+            np.multiply(step, AecConstants.VALIN_COLD_PROXY_HALF * cold_gain, out=step)
+            np.maximum(self.__m_echo_power, step, out=step)
+            np.multiply(step, self.__m_leak_est, out=step)
+            np.divide(self.__m_ref_power, float(partitions), out=work)
+            np.multiply(work, AecConstants.VALIN_COLD_FLOOR_SCALE, out=work)
+            np.add(step, work, out=step)
+            # Divided by the error, never above the limit.
+            np.multiply(step, AecConstants.VALIN_STEP_SCALE, out=step)
+            np.maximum(self.__m_error_power_now, self.__m_error_power, out=work)
+            np.add(work, AecConstants.VALIN_SEE_EPS, out=work)
+            np.divide(step, work, out=step)
+            np.minimum(step, step_limit, out=step)
             power_floor = max(
                 AecConstants.NLMS_REG_DELTA,
                 AecConstants.NLMS_REG_FRACTION * float(np.mean(self.__m_ref_power)),
             )
-            return (rate / (self.__m_ref_power + power_floor)).astype(np.float32, copy=False)
+            np.add(self.__m_ref_power, power_floor, out=work)
+            np.divide(step, work, out=step)
+            return True
         except Exception as exc:
             raise RuntimeError(f"Learning rate failed: {exc}") from exc
+        finally:
+            pass
+
+    def __m_add_gradient(self, weights: np.ndarray, ref_spectra: np.ndarray) -> bool:
+        """Move the weights towards what the error asks for, as a linear filter."""
+        try:
+            count = weights.shape[0]
+            block, fft_size = AecConstants.PBFDAF_BLOCK_SIZE, AecConstants.PBFDAF_FFT_SIZE
+            gradient, error_rows = self.__m_spectra_work[:count], self.__m_error_rows[:count]
+            impulse = self.__m_impulse[:count]
+            linear, spectra = self.__m_impulse_wide[:count], self.__m_spectra_wide[:count]
+            kept = np.float32(DspConstants.UNITY - AecConstants.NLMS_LEAK)
+            np.multiply(self.__m_error_spectrum, self.__m_step, out=self.__m_error_spectrum)
+            np.copyto(error_rows, self.__m_error_spectrum)  # a row times a table makes a copy
+            np.conjugate(ref_spectra, out=gradient)
+            np.multiply(gradient, error_rows, out=gradient)
+            np.multiply(weights, kept, out=weights)
+            np.add(weights, gradient, out=weights)
+            FftEngine.s_Irfft(weights, n=fft_size, axis=1, out=impulse)
+            np.copyto(linear[:, :block], impulse[:, :block])
+            FftEngine.s_Rfft(linear, n=fft_size, axis=1, out=spectra)
+            np.copyto(weights, spectra, casting="same_kind")
+            return True
+        except Exception as exc:
+            raise RuntimeError(f"Weight update failed: {exc}") from exc
         finally:
             pass
 
@@ -153,38 +206,22 @@ class ShadowWeightAdapter:
         echo_spectrum: np.ndarray,
         step_size: float,
         path_gain: float,
-    ) -> np.ndarray:
-        """Return the weights after this hop; a step size of 0 leaves them as they are."""
+    ) -> bool:
+        """Change the weights by what this hop teaches; False with a step size of 0."""
         try:
             step_limit = ShadowWeightAdapter.c_StepLimit(step_size)
             if step_limit <= DspConstants.ZERO:
-                return weights
+                return False
             block = AecConstants.PBFDAF_BLOCK_SIZE
-            fft_size = AecConstants.PBFDAF_FFT_SIZE
             self.__m_err_padded[:block] = DspConstants.ZERO
             self.__m_err_padded[block:] = error_block
-            error_spectrum = FftEngine.s_Rfft(self.__m_err_padded, n=fft_size).astype(
-                np.complex64, copy=False
+            FftEngine.s_Rfft(
+                self.__m_err_padded, n=AecConstants.PBFDAF_FFT_SIZE, out=self.__m_error_spectrum
             )
-            error_power_now = FftEngine.s_Power(error_spectrum)
-            self.__m_error_power = OnePoleSmoother.s_Blend(
-                self.__m_error_power, error_power_now, AecConstants.VALIN_SPEC_SMOOTH
-            )
-            self.__m_echo_power = OnePoleSmoother.s_Blend(
-                self.__m_echo_power,
-                FftEngine.s_Power(echo_spectrum),
-                AecConstants.VALIN_SPEC_SMOOTH,
-            )
+            self.__m_smooth_powers(echo_spectrum)
             self.__m_update_leakage()
-            step = self.__m_compute_step(
-                error_power_now, step_limit, path_gain, weights.shape[0]
-            )
-            weighted_error = error_spectrum * step
-            weights *= np.float32(DspConstants.UNITY - AecConstants.NLMS_LEAK)
-            weights += np.conj(ref_spectra) * weighted_error[np.newaxis, :]
-            impulse = FftEngine.s_Irfft(weights, n=fft_size, axis=1)
-            impulse[:, block:] = DspConstants.ZERO  # keeps the filter linear, not circular
-            return FftEngine.s_Rfft(impulse, n=fft_size, axis=1).astype(np.complex64, copy=False)
+            self.__m_compute_step(step_limit, path_gain, weights.shape[0])
+            return self.__m_add_gradient(weights, ref_spectra)
         except Exception as exc:
             raise RuntimeError(f"PBFDAF adaptation failed: {exc}") from exc
         finally:

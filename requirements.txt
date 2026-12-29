@@ -1,7 +1,7 @@
-# Lower limits: the oldest versions that install on Python 3.12.
+# Lower limits: the oldest versions that install on Python 3.12; numpy 2.0 for FFTs into prepared arrays.
 # Core Audio & DSP
 sounddevice>=0.4.6
-numpy>=1.26.0
+numpy>=2.0.0
 scipy>=1.11.2
 
 # Neural speech detection (Silero VAD) and AI denoise (DPDFNet) run on ONNX Runtime. Windows uses the DirectML

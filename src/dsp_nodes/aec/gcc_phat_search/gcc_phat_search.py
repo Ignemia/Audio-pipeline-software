@@ -25,7 +25,9 @@ class GccPhatSearch:
             self.__m_magnitude: np.ndarray = np.zeros(bins, dtype=np.float32)
             self.__m_speaker_spectrum: np.ndarray = np.zeros(bins, dtype=np.complex64)
             self.__m_cross_spectrum: np.ndarray = np.zeros(bins, dtype=np.complex64)
-            self.__m_correlation: np.ndarray = self.__m_squares[:0]
+            self.__m_correlation: np.ndarray = np.zeros(
+                AecConstants.CORR_FFT_SIZE, dtype=np.float32
+            )
             self.__m_search_length: int = 0
             self.__m_peak: tuple[int, float] | None = None
             self.__m_parts: tuple[Callable[[], bool], ...] = (
@@ -100,8 +102,8 @@ class GccPhatSearch:
             level = LevelMeter.s_Power(self.__m_speaker, scratch=self.__m_squares)
             if level < AecConstants.CORR_MIN_REF_ENERGY:
                 return False
-            self.__m_speaker_spectrum = FftEngine.s_Rfft(
-                self.__m_speaker, n=AecConstants.CORR_FFT_SIZE
+            FftEngine.s_Rfft(
+                self.__m_speaker, n=AecConstants.CORR_FFT_SIZE, out=self.__m_speaker_spectrum
             )
             return True
         except Exception as exc:
@@ -112,8 +114,8 @@ class GccPhatSearch:
     def __m_transform_microphone(self) -> bool:
         """Transform the microphone sound."""
         try:
-            self.__m_cross_spectrum = FftEngine.s_Rfft(
-                self.__m_microphone, n=AecConstants.CORR_FFT_SIZE
+            FftEngine.s_Rfft(
+                self.__m_microphone, n=AecConstants.CORR_FFT_SIZE, out=self.__m_cross_spectrum
             )
             return True
         except Exception as exc:
@@ -154,8 +156,8 @@ class GccPhatSearch:
     def __m_correlate(self) -> bool:
         """Transform the whitened spectrum back into the correlation over the delay."""
         try:
-            self.__m_correlation = FftEngine.s_Irfft(
-                self.__m_cross_spectrum, n=AecConstants.CORR_FFT_SIZE
+            FftEngine.s_Irfft(
+                self.__m_cross_spectrum, n=AecConstants.CORR_FFT_SIZE, out=self.__m_correlation
             )
             return True
         except Exception as exc:

@@ -1,4 +1,4 @@
-"""XRT-07: a hop of the echo canceller works in prepared arrays; only the FFTs return new ones."""
+"""XRT-07: a hop of the echo canceller works in prepared arrays, its transforms too."""
 
 from collections.abc import Callable
 
@@ -93,8 +93,9 @@ class TestAecAllocation:
         finally:
             pass
 
-    def test_the_reference_history_is_read_without_a_copy(self) -> None:
-        """Without learning (step size 0) a hop holds far less than one history."""
+    @pytest.mark.parametrize("step_size", [0.0, 0.5])
+    def test_a_hop_makes_no_copy_of_the_reference_history(self, step_size: float) -> None:
+        """With and without learning a hop holds far less than one history."""
         try:
             canceller = PbfdafEchoCanceller(sample_rate=RATE)
             detector = DoubleTalkDetector()
@@ -105,7 +106,7 @@ class TestAecAllocation:
             def run_hop() -> float:
                 """One hop with speaker sound."""
                 return canceller.m_process_hop(
-                    sound, sound, 0.0, True, error, echo, detector, True
+                    sound, sound, step_size, True, error, echo, detector, True
                 )
 
             for _ in range(WARM_HOPS):
