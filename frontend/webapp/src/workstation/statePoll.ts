@@ -13,6 +13,7 @@ import { refillSettings } from './settingsSession';
 import { showToast } from './toast';
 import { syncAuditionStateFromServer } from './wsAudition';
 import { fetchData } from './wsHttp';
+import { applyMonitorOutput } from './wsMonitorOutput';
 import { loadOutputRouting, loadServerDevices } from './wsOutputRouting';
 import { refillNodePopup } from './wsPopup';
 import { bridge, globalState } from './wsState';
@@ -37,17 +38,17 @@ export async function loadInitialState(): Promise<boolean> {
     if (!data) return false;
     serverInstance = numOrNull(data.instance) ?? serverInstance;
     const cfg = record(data.engine_config);
-    if (cfg.buffer_size) adoptBufferSize(Number(cfg.buffer_size));
+    const heard = record(data.audition);
+    const audition = Array.isArray(heard.selected_node_ids) ? heard : undefined;
     bridge.monitorEnabled = Boolean(cfg.monitor_enabled);
     if (!bridge.monitorEnabled && player.isPlaying()) await player.stop();
-    if (data.environment) applyEnvironmentState(data.environment as EnvironmentState);
-    if (data.settings) {
-      applyHydratedSettings(record(data.settings), recordOrNull(data.settings_status), numOrNull(cfg.input_device_index));
-    }
-    if (cfg.buffer_size) adoptBufferSize(Number(cfg.buffer_size));
-    const aud = record(data.audition);
-    if (Array.isArray(aud.selected_node_ids)) syncAuditionStateFromServer(aud);
-    if (data.environment) applyEnvironmentState(data.environment as EnvironmentState);
+    const isFilled = applyHydratedSettings(recordOrNull(data.settings), {
+      status: recordOrNull(data.settings_status), engineInputIndex: numOrNull(cfg.input_device_index), audition,
+    });
+    if (isFilled) void applyMonitorOutput(globalState.phones);
+    else if (audition) syncAuditionStateFromServer(audition);
+    if (cfg.buffer_size) adoptBufferSize(Number(cfg.buffer_size)); // the engine may run with another one than saved
+    applyEnvironmentState(data.environment as EnvironmentState | undefined);
     bridge.isRecording = Boolean(data.is_recording);
     bridge.voiceDelayMs = num(data.voice_delay_ms);
     applyDspHealth(data[DspHealthUiConstants.HEALTH_KEY], data[DspHealthUiConstants.ERRORS_KEY]);

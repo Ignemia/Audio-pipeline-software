@@ -78,7 +78,7 @@ test('missing and broken values leave what the page has', async () => {
   const [gate, comp] = [plain(nodeStates.gate), plain(nodeStates.comp)];
   const wires = ends();
   const chain = [...activeNodes];
-  assert.equal(applyHydratedSettings(document, null), true);
+  assert.equal(applyHydratedSettings(document, { status: null }), true);
   const { mic, ...kept } = plain(globalState) as Json;
   const { mic: _start, ...start } = defaults.createDefaultGlobalState();
   assert.deepEqual(kept, start);
@@ -92,7 +92,7 @@ test('missing and broken values leave what the page has', async () => {
 });
 
 test('no document at all changes nothing', () => {
-  assert.equal(applyHydratedSettings(null, null), false);
+  assert.equal(applyHydratedSettings(null, { status: null }), false);
   assert.deepEqual(plain(globalState), defaults.createDefaultGlobalState());
 });
 
@@ -100,14 +100,14 @@ test('a preset that is no longer in use is forgotten', () => {
   nodeStates.gate._activePreset = 'studio';
   const document = saved();
   document.nodes.gate.active_preset = null;
-  applyHydratedSettings(document, null);
+  applyHydratedSettings(document, { status: null });
   assert.equal('_activePreset' in nodeStates.gate, false);
 });
 
 test('the microphone is found by its name, else by the number the app or the engine names', () => {
   const micFor = (named: Json, engineIndex: number | null = null): string => {
     globalState.mic = '';
-    applyHydratedSettings({ global: named }, null, engineIndex);
+    applyHydratedSettings({ global: named }, { status: null, engineInputIndex: engineIndex });
     return globalState.mic;
   };
   assert.equal(micFor({ input_device_name: ' legacy headset MIC ', input_device_index: 1 }), 'Legacy Headset Mic');
@@ -117,16 +117,16 @@ test('the microphone is found by its name, else by the number the app or the eng
 });
 
 test('a saved microphone that is not connected stays the chosen one', () => {
-  applyHydratedSettings({ global: { input_device_name: ' USB Headset ', input_device_index: 1 } }, null, 1);
+  applyHydratedSettings({ global: { input_device_name: ' USB Headset ', input_device_index: 1 } }, { status: null, engineInputIndex: 1 });
   assert.deepEqual([globalState.mic, nodeStates.input.dev], ['USB Headset', 'USB Headset']);
   bridge.inputDevices = [];
   globalState.mic = '';
-  applyHydratedSettings({ global: { input_device_name: 'USB Headset' } }, null);
+  applyHydratedSettings({ global: { input_device_name: 'USB Headset' } }, { status: null });
   assert.equal(globalState.mic, 'USB Headset', 'also while the list could not be read');
 });
 
 test('a window size outside the limits is brought within them', () => {
-  applyHydratedSettings({ ui: { window_width: 5000, window_height: 10 } }, null);
+  applyHydratedSettings({ ui: { window_width: 5000, window_height: 10 } }, { status: null });
   const { MAX_W, MIN_H } = defaults.WIN_BOUNDS;
   assert.deepEqual(plain(windowSize), { width: MAX_W, height: MIN_H });
 });

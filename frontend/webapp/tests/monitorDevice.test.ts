@@ -1,7 +1,7 @@
 // Which output of the browser the live monitor plays on: missing, renamed and equal devices (KD-006).
 import assert from 'node:assert/strict';
 import { beforeEach, test } from 'node:test';
-import { answers, resetPage, samples } from './appHarness.ts';
+import { answers, resetPage, samples, settle } from './appHarness.ts';
 import { playerCalls } from './fakePlayers.ts';
 
 /** One device as the browser lists it. */
@@ -34,6 +34,7 @@ Object.defineProperty(globalThis, 'navigator', { value: { mediaDevices: media },
 Object.assign(globalThis, { AudioContext: class { setSinkId(): void {} } });
 
 const { applyMonitorOutput, grantMonitorOutputLabels, initMonitorOutputWatcher, monitorOutput } = await import('../src/workstation/wsMonitorOutput.ts');
+const { applyReplacedSettings } = await import('../src/workstation/applyReplacedSettings.ts');
 const { loadOutputRouting } = await import('../src/workstation/wsOutputRouting.ts');
 const { MONITOR_DEFAULT_LABEL } = await import('../src/constants/monitorOutput.ts');
 const { bridge, globalState, ui } = await import('../src/workstation/wsState.ts');
@@ -137,4 +138,20 @@ test('while the app plays the monitor itself the browser output is left alone', 
   assert.equal(await applyMonitorOutput('Old headphones'), false);
   assert.deepEqual(playerCalls, []);
   assert.equal(ui.toast.visible, false);
+});
+
+/** New settings with this monitor device, from an app that plays the monitor itself or lets the page do it. */
+async function replaceSettings(target: 'browser' | 'hardware', device: string): Promise<void> {
+  const routing = samples['GET /api/output-routing'].data;
+  answers['GET /api/output-routing'] = { data: { ...routing, monitor_output_target: target, monitor_device_name: device } };
+  await applyReplacedSettings({ settings: { global: { monitor_output_target: target, monitor_device_name: device } } });
+  await settle();
+}
+
+test('new settings are judged with their own route of the monitor, not the old one', async () => {
+  await replaceSettings('hardware', 'Mock Desk Speakers');
+  assert.equal(ui.toast.message, '', 'a device of the app is not looked for in the browser');
+  assert.deepEqual(playerCalls.filter((call) => call.startsWith('sink')), []);
+  await replaceSettings('browser', 'Headset');
+  assert.deepEqual(playerCalls.filter((call) => call.startsWith('sink')), ['sink id-headset']);
 });
