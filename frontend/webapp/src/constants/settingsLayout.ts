@@ -1,7 +1,7 @@
 export type SettingsSection = 'preset' | 'devices' | 'buffer' | 'storage' | 'computer';
 
 export const SETTINGS_SECTIONS: readonly { id: SettingsSection; label: string }[] = [
-  { id: 'preset', label: 'Preset' },
+  { id: 'preset', label: 'Setup' },
   { id: 'devices', label: 'Devices' },
   { id: 'buffer', label: 'Buffer' },
   { id: 'storage', label: 'Storage' },

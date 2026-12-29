@@ -50,7 +50,7 @@ export async function applyProfile(id: string, earbuds: boolean, isQuiet: () => 
   try {
     const res = await replaceSettings(() => postProfileChoice({ profile: id, earbuds }), applyReplacedSettings);
     if (!dataOf(res) || !isSaved(res)) {
-      showToast(messageOf(res, 'The profile could not be applied'), 'error', TOAST_LONG_MS);
+      showToast(messageOf(res, 'The setup could not be applied'), 'error', TOAST_LONG_MS);
       return false;
     }
     void refreshDenoiseStatus();
@@ -59,7 +59,7 @@ export async function applyProfile(id: string, earbuds: boolean, isQuiet: () => 
     if (!tellNotLive(res) && !isQuiet()) showToast('Your microphone is set up. You can change everything later.', 'success', TOAST_NORMAL_MS);
     return isSuccess(res);
   } catch {
-    showToast('The profile could not be applied. The app does not answer.', 'error', TOAST_LONG_MS);
+    showToast('The setup could not be applied. The app does not answer.', 'error', TOAST_LONG_MS);
     return false;
   } finally {
     profileStore.busy = false;

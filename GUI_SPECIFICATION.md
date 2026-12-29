@@ -494,7 +494,7 @@ The Vue 3 workstation (`frontend/webapp/`, built to `frontend/webapp/dist/`) is 
 | Model status and explicit downloads | `/api/models`, `/api/models/<id>`, `/api/models/<id>/download`, `/api/models/<id>/cancel` |
 | Equalizer presets | `/api/eq/presets`, `/api/eq/presets/<id>` |
 | Live spectrum behind equalizer curve | `/api/spectrum/stream` (Server-Sent Events, 30 Hz; one `EventSource` while the equalizer popup is open and visible) |
-| First-start question and usage profiles | `/api/profiles`, `/api/profiles/apply` |
+| First-start question and ready-made setups | `/api/profiles`, `/api/profiles/apply` |
 | Dual-track A/B recording and the Compare tab | `/api/recordings`, `/api/recordings/start`, `/api/recordings/stop`, `/api/recordings/<id>` |
 | Persistence | `/api/settings`, `/api/settings/reset` |
 | Settings file transfer (Task 21-001A) | `/api/settings/export`, `/api/settings/import` |

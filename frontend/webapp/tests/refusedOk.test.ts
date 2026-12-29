@@ -53,7 +53,7 @@ const OKS: Array<{ name: string; request: string; told: string; lost?: string; p
     name: 'Settings with a setup',
     request: 'POST /api/profiles/apply',
     told: REFUSAL,
-    lost: 'The profile could not be applied. The app does not answer.',
+    lost: 'The setup could not be applied. The app does not answer.',
     press: () => {
       enterSettings();
       onSelectProfile('far_quiet');

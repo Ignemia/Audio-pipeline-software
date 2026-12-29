@@ -207,7 +207,7 @@ class UsageProfileCatalog:
                 UsageProfile.STUDIO_STREAMING: UsageProfileEntry(
                     "Streaming with a good microphone",
                     "Keeps the natural sound of your voice. The voice comes a little later than "
-                    "in the other profiles, so set the same delay for your camera and game.",
+                    "in the other setups, so set the same delay for your camera and game.",
                     {
                         NodeIds.HPF: {},
                         NodeIds.SPEECH_GATE: {},

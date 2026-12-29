@@ -24,7 +24,7 @@ This document provides step-by-step manual testing verification procedures cover
 - **Graph view**: click a node card to open its settings. The headphones button at the top left of a card adds or removes that node from the monitor. The round buttons are **+** (add a node, bottom left), **Monitor** (headphones) and **Record** (circle, bottom right).
 - **Remove a node**: right-click its card and choose **Remove**. Mic Input and Virtual Output cannot be removed.
 - **Node settings**: **Basic** and **Advanced** are tabs at the top. Many nodes have a second row of tabs (for example *Input* and *Signal*). Where the window has no room, the live meters are the tab **Live**.
-- **Settings**: changes are saved with **OK**, which returns to the graph. In a window smaller than 1100 x 800 the page has the tabs **Preset**, **Devices**, **Buffer**, **Storage** and **Your PC**. In a larger window **Your PC** is a button beside the detail level.
+- **Settings**: changes are saved with **OK**, which returns to the graph. In a window smaller than 1100 x 800 the page has the tabs **Setup**, **Devices**, **Buffer**, **Storage** and **Your PC**. In a larger window **Your PC** is a button beside the detail level.
 - **Test environment** (`--test-env` only): a bar above the window with window sizes and preset and mode labels.
 
 ---
