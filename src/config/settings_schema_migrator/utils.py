@@ -160,8 +160,10 @@ def Config_Matches_V2_Gate_Aec_Coords(
 ) -> bool:
     """Return True when node-gate and node-aec still sit at untouched V2 coordinates."""
     try:
-        pos_gate = raw_positions.get(SettingsSchemaConstants.GATE_DOM_ID)
-        pos_aec = raw_positions.get(SettingsSchemaConstants.AEC_DOM_ID)
+        gate_dom = DefaultSettingsFactory.s_ToDomNodeId(NodeIds.GATE)
+        aec_dom = DefaultSettingsFactory.s_ToDomNodeId(NodeIds.AEC)
+        pos_gate = raw_positions.get(gate_dom)
+        pos_aec = raw_positions.get(aec_dom)
         if not isinstance(pos_gate, dict) or not isinstance(pos_aec, dict):
             return False
         gx = NumericClampHelper.s_ParseFloat(pos_gate.get(SettingsJsonKeys.X))
@@ -170,8 +172,8 @@ def Config_Matches_V2_Gate_Aec_Coords(
         ay = NumericClampHelper.s_ParseFloat(pos_aec.get(SettingsJsonKeys.Y))
         if gx is None or gy is None or ax is None or ay is None:
             return False
-        gate_x, gate_y = v2_positions[SettingsSchemaConstants.GATE_DOM_ID]
-        aec_x, aec_y = v2_positions[SettingsSchemaConstants.AEC_DOM_ID]
+        gate_x, gate_y = v2_positions[gate_dom]
+        aec_x, aec_y = v2_positions[aec_dom]
         limit = SettingsSchemaConstants.COORD_MATCH_TOLERANCE
         return (
             abs(gx - gate_x) <= limit
@@ -191,14 +193,14 @@ def Config_Upgrade_V2_Gate_Params(
 ) -> bool:
     """Backfill V3 gate keys and upgrade untouched V2 factory gate defaults."""
     try:
-        gate_entry = raw_nodes.get(SettingsSchemaConstants.GATE_NODE_ID)
+        gate_entry = raw_nodes.get(NodeIds.GATE)
         if not isinstance(gate_entry, dict):
             return False
         gate_params = gate_entry.get(SettingsJsonKeys.PARAMS)
         if not isinstance(gate_params, dict):
             return False
         current_defaults = DefaultSettingsFactory.DEFAULT_NODE_PARAMS[
-            SettingsSchemaConstants.GATE_NODE_ID
+            NodeIds.GATE
         ]
         matches_v2_factory = True
         limit = SettingsSchemaConstants.PARAM_MATCH_TOLERANCE

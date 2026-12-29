@@ -23,7 +23,7 @@ from src.config.settings_schema_migrator.utils import (
     Config_Upgrade_V6_Eq,
     Config_Upgrade_V7_Eq_Preset,
 )
-from src.dsp_core import ServiceResult, StatusCode
+from src.dsp_core import NodeIds, ServiceResult, StatusCode
 from src.dsp_graph import GraphEdge
 
 
@@ -303,11 +303,11 @@ class SettingsSchemaMigrator:
                 ):
                     aec_x, aec_y = CanvasLayoutConstants.LEGACY_AEC_PLACE
                     gate_x, gate_y = CanvasLayoutConstants.LEGACY_GATE_PLACE
-                    raw_positions[SettingsSchemaConstants.AEC_DOM_ID] = {
+                    raw_positions[DefaultSettingsFactory.s_ToDomNodeId(NodeIds.AEC)] = {
                         SettingsJsonKeys.X: aec_x,
                         SettingsJsonKeys.Y: aec_y,
                     }
-                    raw_positions[SettingsSchemaConstants.GATE_DOM_ID] = {
+                    raw_positions[DefaultSettingsFactory.s_ToDomNodeId(NodeIds.GATE)] = {
                         SettingsJsonKeys.X: gate_x,
                         SettingsJsonKeys.Y: gate_y,
                     }
@@ -354,12 +354,12 @@ class SettingsSchemaMigrator:
             if isinstance(raw_nodes, dict):
                 Config_Upgrade_V3_Node_Params(
                     raw_nodes,
-                    SettingsSchemaConstants.COMP_NODE_ID,
+                    NodeIds.COMP,
                     cls.V3_LEGACY_COMP_PARAMS,
                 )
                 Config_Upgrade_V3_Node_Params(
                     raw_nodes,
-                    SettingsSchemaConstants.LIMITER_NODE_ID,
+                    NodeIds.LIMITER,
                     cls.V3_LEGACY_LIMITER_PARAMS,
                 )
 

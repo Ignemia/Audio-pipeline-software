@@ -2,7 +2,6 @@
 
 from src import AppMetadata
 from src.audio import BufferSizePreset
-from src.dsp_core import NodeIds
 from src.dsp_nodes.eq import EqConstants
 from src.dsp_nodes.io_common import IoNodeConstants
 
@@ -33,11 +32,6 @@ class SettingsSchemaConstants:
         EqConstants.MIN_SPACING_HZ + EQ_BAND_GAP_MARGIN_HZ, EQ_BAND_DIGITS
     )
     EQ_MAX_BAND_HZ: float = EqConstants.MAX_FREQUENCY_HZ
-    COMP_NODE_ID: str = NodeIds.COMP
-    LIMITER_NODE_ID: str = NodeIds.LIMITER
-    GATE_NODE_ID: str = NodeIds.GATE
-    GATE_DOM_ID: str = "node-gate"
-    AEC_DOM_ID: str = "node-aec"
     COORD_ROUND_DIGITS: int = 2
     JSON_INDENT: int = 2
 
@@ -54,10 +48,6 @@ class SettingsSchemaConstants:
     DEFAULT_INPUT_DEVICE_NAME: str = ""
     DEFAULT_INPUT_HOST_API: str = "Windows WASAPI"
     DEFAULT_MONITOR_DEVICE_NAME: str = "Browser Page Output (OS Default)"
-
-    DOM_PREFIX: str = "node-"
-    ANCHOR_UNDERSCORE: str = "_"
-    ANCHOR_HYPHEN: str = "-"
 
     MSG_INVALID_SCHEMA_VERSION: str = "Invalid settings schema_version"
     MSG_FUTURE_SCHEMA_VERSION: str = (
