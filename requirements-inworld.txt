@@ -1,0 +1,14 @@
+# The environment of the Inworld noise remover on Windows ("run.ps1 install-inworld", NVIDIA only),
+# at the versions the installed app was tried with. torch comes from PyTorch's own index. Inworld's
+# package itself is pinned in InferenceConstants; a new pin here asks existing installs to redo it.
+torch==2.11.0+cu128; sys_platform == "win32"
+torchaudio==2.11.0+cu128; sys_platform == "win32"
+triton-windows==3.9.0.post30; sys_platform == "win32"
+numpy==2.5.5; sys_platform == "win32"
+safetensors==0.8.0; sys_platform == "win32"
+soundfile==0.14.0; sys_platform == "win32"
+huggingface_hub==2.8.0; sys_platform == "win32"
+setuptools==78.1.0; sys_platform == "win32"
+# Build Inworld's package from its sources, so that pip fetches no build tools of its own.
+hatchling==1.33.0; sys_platform == "win32"
+hatch-fancy-pypi-readme==25.1.0; sys_platform == "win32"
