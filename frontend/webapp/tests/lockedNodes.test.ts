@@ -8,8 +8,8 @@ import './appHarness.ts';
 
 const { appFacts, isNodeLocked } = await import('../src/workstation/appFacts.ts');
 const { listening } = await import('../src/workstation/wsAudition.ts');
-const { activeNodes, graphEdges } = await import('../src/workstation/wsState.ts');
-const { addNode, connectNodes } = await import('../src/workstation/wsGraph.ts');
+const { activeNodes, graphEdges, ui } = await import('../src/workstation/wsState.ts');
+const { addBlockedReason, addNode, connectNodes } = await import('../src/workstation/wsGraph.ts');
 const { applyEnvironmentState } = await import('../src/workstation/settingsHydration.ts');
 
 test('a locked filter cannot be added, wired or monitored without the test environment', () => {
@@ -21,9 +21,14 @@ test('a locked filter cannot be added, wired or monitored without the test envir
   assert.equal(listening.generalMonitorIds.has('anc_input'), false);
   addNode('anc_input');
   assert.equal(activeNodes.has('anc_input'), false);
+  assert.equal(ui.toast.message, 'ANC Mic Input is locked: it is not implemented yet.');
   assert.equal(connectNodes('input', 'pin-out', 'anc_filter', 'pin-in-main'), false);
   assert.equal(graphEdges.value.length, wired);
   appFacts.environment = originalEnvironment;
+});
+
+test('the add node menu says what the ANC Filter needs first', () => {
+  assert.equal(addBlockedReason('anc_filter')?.menu, 'Add the ANC Mic Input first.');
 });
 
 test('no style changes a locked card or its button under the pointer', () => {

@@ -15,6 +15,7 @@ Phase 3 baseline of 2026-12-04, which covers everything before it.
 - The health text in the status bar reads **All OK**, **Errors: 2** or **Filter problem**. A card with a problem says
   **PROBLEM** or **SWITCHED OFF** instead of **FAULT** or **AUTO-BYPASS**.
 - The cards of the two gates read **ON**, **OFF** and **DETECT ONLY**, like their dialogs.
+- A message about a locked filter names the filter by its title, not by its internal name.
 
 ## Your PC and the delay of each filter, first version (2026-12-29)
 

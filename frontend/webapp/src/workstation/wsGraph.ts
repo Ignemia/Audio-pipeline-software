@@ -135,7 +135,7 @@ export function addBlockedReason(id: NodeId): AddBlock | null {
   if (isNodeLocked(id)) return { menu: LOCKED_NODE_TEXT.menu, toast: LOCKED_NODE_TEXT.refusal(id) };
   if (id === 'anc_filter' && !isNodeActive('anc_input')) {
     return {
-      menu: 'Locked: Requires ANC Mic Input first as reference stream.',
+      menu: 'Add the ANC Mic Input first.',
       toast: 'Add the ANC Mic Input first. The ANC Filter needs it to hear the room noise.',
     };
   }
