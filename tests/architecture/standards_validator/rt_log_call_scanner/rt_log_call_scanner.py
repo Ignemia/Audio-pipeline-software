@@ -29,6 +29,8 @@ class RtLogCallScanner:
         "DenoiseInferenceWorker.m_step_sync": "runs only offline, without a worker thread",
         "ShadowCloneTable.__m_ensure_slot": "m_prepare_clones has built the clone before; "
         "when only its settings are copied, DspLog parks the messages of the audio thread",
+        "DenoiseEngineSwitch.m_switch_in": "handed to the loader, whose own thread calls it",
+        "WorkerThread.__m_main": "handed to a new thread as what that thread runs",
     }
     # The two marks stand at the start and the end of the audio thread and only keep its number.
     ALLOWED_DSP_CALLS: frozenset[str] = frozenset(

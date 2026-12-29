@@ -16,7 +16,8 @@ class PythonCallIndex:
     function. Class names are unique in this repository, so a class is known by its name alone.
     The type of a value comes from an annotation or from the class that is called to make it. A
     call also carries the class of the object it runs on, so that a base class method calls the
-    overrides of that object and not the ones of every other subclass.
+    overrides of that object and not the ones of every other subclass. A function that is handed
+    over as an argument counts as called where it is handed over, and so does reading a property.
     """
 
     CONSTRUCTOR: str = "__init__"
@@ -72,9 +73,13 @@ class PythonCallIndex:
             pass
 
     def __m_read_attributes(self, owner: ast.ClassDef) -> bool:
-        """Remember the types of the attributes that the methods of a class set."""
+        """Remember the types of the fields of a class and of what its methods set."""
         try:
             attributes = self.__m_attributes[owner.name]
+            for field in owner.body:
+                target, types = self.__m_read_assignment(field, {}, owner.name)
+                if isinstance(target, ast.Name) and types:
+                    attributes[target.id] = attributes.get(target.id, set()) | types
             for method in owner.body:
                 if not isinstance(method, (ast.FunctionDef, ast.AsyncFunctionDef)):
                     continue
@@ -129,7 +134,7 @@ class PythonCallIndex:
                 return node.target, self.s_TypeNames([node.annotation])
             if isinstance(node, ast.Assign) and len(node.targets) == 1:
                 return node.targets[0], self.__m_value_types(node.value, known, owner)
-            if isinstance(node, ast.For):
+            if isinstance(node, (ast.For, ast.comprehension)):
                 return node.target, self.__m_value_types(node.iter, known, owner)
             return None, set()
         except Exception:
@@ -152,9 +157,14 @@ class PythonCallIndex:
                     for holder in holders
                     for parent in self.__m_line_of(holder)
                 ]
-                return set().union(*(table.get(value.attr, set()) for table in tables))
+                read = self.__m_find_targets(value, known, owner, owner)
+                returned = [
+                    self.m_functions[one[:2]].returns for one in read if self.__m_is_property(one)
+                ]
+                types = self.s_TypeNames([one for one in returned if one is not None])
+                return types.union(*(table.get(value.attr, set()) for table in tables))
             if isinstance(value, ast.Call):
-                targets = self.__m_find_targets(value, known, owner, owner)
+                targets = self.__m_find_targets(value.func, known, owner, owner)
                 if isinstance(value.func, ast.Name) and value.func.id in self.__m_bases:
                     return {value.func.id}
                 returns = [self.m_functions[target[:2]].returns for target in targets]
@@ -215,12 +225,21 @@ class PythonCallIndex:
         finally:
             pass
 
-    def __m_find_targets(
-        self, call: ast.Call, known: dict[str, set[str]], owner: str, kind: str
-    ) -> set[Reach]:
-        """Return the functions that this call can run, each with the class of its object."""
+    def __m_is_property(self, reach: Reach) -> bool:
+        """Return True when reading the name already runs the function."""
         try:
-            called = call.func
+            marks = self.m_functions[reach[:2]].decorator_list
+            return bool({"property", "cached_property"} & self.s_TypeNames(marks))
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def __m_find_targets(
+        self, called: ast.expr, known: dict[str, set[str]], owner: str, kind: str
+    ) -> set[Reach]:
+        """Return the functions that this name can stand for, each with the class of its object."""
+        try:
             if isinstance(called, ast.Name):
                 if called.id in self.__m_bases:
                     return self.m_find_method(called.id, self.CONSTRUCTOR)
@@ -263,7 +282,14 @@ class PythonCallIndex:
                     known[target.id] = known.get(target.id, set()) | types
             for node in ast.walk(function):
                 if isinstance(node, ast.Call):
-                    callees |= self.__m_find_targets(node, known, owner, kind)
+                    callees |= self.__m_find_targets(node.func, known, owner, kind)
+                    for handed in (*node.args, *(one.value for one in node.keywords)):
+                        # A class is handed over to be compared, as in isinstance.
+                        if not (isinstance(handed, ast.Name) and handed.id in self.__m_bases):
+                            callees |= self.__m_find_targets(handed, known, owner, kind)
+                elif isinstance(node, ast.Attribute):
+                    read = self.__m_find_targets(node, known, owner, kind)
+                    callees |= {one for one in read if self.__m_is_property(one)}
             return callees
         except Exception:
             raise

@@ -38,7 +38,18 @@ class Node(BaseNode):
         self.__m_stage.m_apply(block)
         Tables.s_Lookup(block)
         super().m_shared(block)
-        return Node_Mix(block)
+        block.m_visit(self.m_on_visit, Node_Handed, key=Tables.s_Handed)
+        plan: Plan = block.m_plan
+        plan.m_level_name
+        return Node_Mix([one.m_step(block) for one in plan.m_steps])
+
+    def m_on_visit(self):
+        DspLog.s_Info("handed over as a value")
+        return True
+
+    def m_never_named(self):
+        DspLog.s_Info("nobody runs it")
+        return True
 
     def __m_helper(self, block):
         DspLog.s_Warning("own helper")
@@ -64,6 +75,30 @@ def Node_Mix(block):
     return block
 
 
+def Node_Handed(block):
+    print("function handed over")
+    return block
+
+
+class Step:
+    def m_step(self, block):
+        DspLog.s_Info("typed by a field of the class, in a comprehension")
+        return block
+
+
+class Plan:
+    m_steps: tuple["Step", ...] = ()
+
+    @property
+    def m_level_name(self):
+        DspLog.s_Info("reading a property")
+        return ""
+
+    def m_level_text(self):
+        DspLog.s_Info("a method that nobody calls")
+        return ""
+
+
 class Follower:
     def m_follow(self, block):
         DspLog.s_Debug("typed attribute")
@@ -80,6 +115,11 @@ class Tables:
     @staticmethod
     def s_Lookup(block):
         DspLog.s_Error("static call")
+        return block
+
+    @staticmethod
+    def s_Handed(block):
+        DspLog.s_Info("static method handed over")
         return block
 """
 ENGINE = """
@@ -110,7 +150,7 @@ class TestRtLoggingRule:
     """T-4003-34: the scanner finds every way to a log call and nothing in src/."""
 
     def test_every_way_to_a_log_call_is_reported(self, tmp_path: Path) -> None:
-        """Helpers, functions, types, interfaces, base classes and callbacks are followed."""
+        """Helpers, types, interfaces, base classes, callbacks and handed over names count."""
         try:
             for name, source in (("node", NODE), ("parts", PARTS), ("engine", ENGINE)):
                 (tmp_path / f"{name}.py").write_text(source, encoding="utf-8")
@@ -122,8 +162,13 @@ class TestRtLoggingRule:
                 "Follower.m_follow -> DspLog.s_Debug",
                 "Level.m_apply -> RuntimeLog.s_Info",
                 "Node.__m_helper -> DspLog.s_Warning",
+                "Node.m_on_visit -> DspLog.s_Info",
                 "Output.m_audio_callback -> logger.warning",
+                "Plan.m_level_name -> DspLog.s_Info",
+                "Step.m_step -> DspLog.s_Info",
+                "Tables.s_Handed -> DspLog.s_Info",
                 "Tables.s_Lookup -> DspLog.s_Error",
+                "parts.py.Node_Handed -> print",
                 "parts.py.Node_Mix -> print",
             ]
             assert found[0].startswith("node.py:10 ")
@@ -147,6 +192,8 @@ class TestRtLoggingRule:
                 "SafetyLimiter.m_process_inplace",
                 "NoiseGateNode.m_process_core",
                 "SpscRingBuffer.m_write",
+                "EngineBlockProcessor.m_get_ring_metrics",
+                "MicrophoneLink.m_get_loss_metrics",
             } <= names
             known = {f"{owner}.{name}" for owner, name in index.m_functions}
             assert scanner.CONTROL_SIDE.keys() <= known, "an exception names code that is gone"
