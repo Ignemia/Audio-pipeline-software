@@ -28,7 +28,8 @@ import { useWindowResize } from './workstation/useWindowResize';
 import { isCompact } from './workstation/windowLayout';
 import { disposeBridge, initBridge } from './workstation/wsBridge';
 import { outputRouting } from './workstation/wsOutputRouting';
-import { cancelNodePopup, closeHelp } from './workstation/wsPopup';
+import { closeHelp } from './workstation/helpBox';
+import { cancelNodePopup } from './workstation/wsPopup';
 import { bridge, ui, windowSize } from './workstation/wsState';
 
 const { isResizing, startResize } = useWindowResize();

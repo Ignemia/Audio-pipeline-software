@@ -3,7 +3,14 @@ import { computed } from 'vue';
 import type { Component } from 'vue';
 import type { ConfigMode, NodeId } from '../types/pipeline';
 import { eqPresetState } from '../workstation/eqPresetStore';
-import { applyNodePopup, cancelNodePopup, onPopupBodyMutated, popupTitle, setNodeConfigMode, togglePopupBypass } from '../workstation/wsPopup';
+import {
+  applyNodePopup,
+  cancelNodePopup,
+  onPopupBodyMutated,
+  popupTitle,
+  setNodeConfigMode,
+  togglePopupBypass,
+} from '../workstation/wsPopup';
 import { activeTab } from '../workstation/useAppTab';
 import { showsGraph } from '../workstation/viewRules';
 import { isTightDialog } from '../workstation/windowLayout';

@@ -51,6 +51,11 @@ export const popup = reactive<{
   renderKey: number;
 }>({ nodeType: null, tempState: null, snapshot: null, configMode: 'basic', renderKey: 0 });
 
+/** Draw the open dialog's body again, for values its controls keep a copy of. */
+export function redrawPopup(): void {
+  popup.renderKey += 1;
+}
+
 export const ui = reactive({
   justDraggedNode: false,
   // The highlighted card: set by popup open and by a server 'solo' audition, cleared on popup close.

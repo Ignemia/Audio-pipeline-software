@@ -8,9 +8,7 @@ const { bridge, globalState, nodeStates, popup } = await import('../src/workstat
 const { loadInitialState, pollServerState } = await import('../src/workstation/statePoll.ts');
 const { discardSettings, enterSettings, saveSettings } = await import('../src/workstation/settingsSession.ts');
 const { onSelectGlobalMic, onSelectGlobalOverarching, selectGlobalMode } = await import('../src/workstation/settingsEdit.ts');
-const { applyNodePopup, cancelNodePopup, onPopupBodyMutated, openNodePopup, setNodeConfigMode } = await import(
-  '../src/workstation/wsPopup.ts'
-);
+const { applyNodePopup, cancelNodePopup, onPopupBodyMutated, openNodePopup, setNodeConfigMode } = await import('../src/workstation/wsPopup.ts');
 const { resetAllSettings } = await import('../src/workstation/settingsReset.ts');
 const { PREVIEW_DEBOUNCE_MS, syncNodeParams } = await import('../src/workstation/nodeParamQueue.ts');
 const { eqPresetState } = await import('../src/workstation/eqPresetStore.ts');

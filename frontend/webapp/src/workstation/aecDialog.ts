@@ -1,0 +1,29 @@
+// What the Basic strength of the echo canceller sets.
+import { clampNumber } from '../../../shared/src/types/common.ts';
+import { AecMacroUiConstants } from '../constants/aecMacroUiConstants.ts';
+import type { NodeBaseState } from '../types/pipeline';
+import { popup } from './wsState';
+
+/** Set the echo canceller's values from its Basic strength; at 0 % the double-talk sensitivity stays, as in the app. */
+export function applyAecBasicMacros(nodeState: NodeBaseState): boolean {
+  const pct = clampNumber(Number(nodeState.aecStrength ?? AecMacroUiConstants.DEFAULT_STRENGTH_PCT), 0, 100);
+  nodeState.aecStrength = pct;
+  if (pct <= 0) {
+    nodeState.stepSize = AecMacroUiConstants.STEP_SIZE_BASE;
+    nodeState.resDepthDb = 0;
+  } else {
+    const frac = pct / 100.0;
+    nodeState.stepSize = Math.round((AecMacroUiConstants.STEP_SIZE_BASE + AecMacroUiConstants.STEP_SIZE_SPAN * frac) * 10000) / 10000;
+    nodeState.resDepthDb = Math.round(AecMacroUiConstants.RES_DEPTH_SPAN_DB * frac * 100) / 100;
+    nodeState.dtdSensitivity = Math.round((AecMacroUiConstants.DTD_BASE + AecMacroUiConstants.DTD_SPAN * frac) * 10000) / 10000;
+  }
+  return true;
+}
+
+/** Take the strength of the slider. */
+export function handleAecStrengthInput(rawVal: string): void {
+  const nodeState = popup.tempState;
+  if (!nodeState) return;
+  nodeState.aecStrength = clampNumber(parseFloat(rawVal), 0, 100);
+  if (popup.configMode !== 'adv') applyAecBasicMacros(nodeState);
+}

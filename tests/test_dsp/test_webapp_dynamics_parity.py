@@ -196,7 +196,7 @@ class TestWebappDynamicsParity:
                 pytest.skip("needs the installed webapp packages (npm ci)")
             page = WebappModuleRunner.s_Evaluate(
                 """
-                const { applyAecBasicMacros } = await import('./src/workstation/wsPopup.ts');
+                const { applyAecBasicMacros } = await import('./src/workstation/aecDialog.ts');
                 process.stdout.write(JSON.stringify(__STRENGTHS__.map((aecStrength) => {
                   const state = { ...__DEFAULTS__, aecStrength };
                   applyAecBasicMacros(state);

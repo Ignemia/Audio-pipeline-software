@@ -7,7 +7,7 @@ import type { NodeBaseState, NodeId } from '../../types/pipeline';
 import { gainTag, gainTagTitle, snapGain } from '../../workstation/eqGeometry';
 import { bandFrequencies, bandLists, clampBandFrequency, formatHz, spokenHz, typedBandCount, typedFrequency } from '../../workstation/eqMath';
 import { onPopupBodyMutated } from '../../workstation/wsPopup';
-import { popup } from '../../workstation/wsState';
+import { redrawPopup } from '../../workstation/wsState';
 import EqCanvas from './EqCanvas.vue';
 import HelpBtn from './HelpBtn.vue';
 import { signedText } from '../../workstation/minusSign';
@@ -43,7 +43,7 @@ const selectLater = (ev: Event): void => {
 
 /** Draw the dialog again after the bands changed. */
 function rerenderBody(): void {
-  popup.renderKey++;
+  redrawPopup();
   onPopupBodyMutated();
 }
 

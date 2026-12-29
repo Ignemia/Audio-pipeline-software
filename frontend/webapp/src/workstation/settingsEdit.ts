@@ -11,7 +11,8 @@ import { gameWarningEdit, keepEdits, type SettingsDraft } from './settingsDraft'
 import { micDefaultLatencyMs, micDeviceIndex, micRecommendedBufferSize } from './micDevices';
 import { showToast } from './toast';
 import { applyMonitorOutput, refreshMonitorOutputs } from './wsMonitorOutput';
-import { adoptDetailLevel, adoptInputDevice, closeReplacedNodePopup } from './wsPopup';
+import { adoptInputDevice } from './micInputDialog';
+import { adoptDetailLevel, closeReplacedNodePopup } from './wsPopup';
 import { isServerMonitor, refreshOutputRouting, setMonitorRoute } from './wsOutputRouting';
 import { type GlobalSyncPayload, saveGlobalSettingsAndSay, syncFullSettingsSnapshot, syncGlobalSettings } from './settingsSave';
 import { adoptBufferSize } from './wsTransport';

@@ -4,7 +4,7 @@ import { PARAM_CLARIFICATIONS, type ParamClarification } from '../constants/clar
 import { COMPACT_BELOW } from '../constants/windowLayout';
 import { useListener } from '../workstation/listener';
 import { placeBeside } from '../workstation/placement';
-import { closeHelp } from '../workstation/wsPopup';
+import { closeHelp } from '../workstation/helpBox';
 import { ui } from '../workstation/wsState';
 import DialogCloseButton from './DialogCloseButton.vue';
 

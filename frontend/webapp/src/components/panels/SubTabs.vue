@@ -7,7 +7,7 @@ import { SPLIT_TABS, LIVE_TAB, MAIN_TAB, type SubTab } from '../../constants/nod
 import type { NodeId } from '../../types/pipeline';
 import { useCrowdedDialog } from '../../workstation/liveCardRoom';
 import { chosenSubTab, dialogTabs, openSubTab } from '../../workstation/subTabs';
-import { closeHelp } from '../../workstation/wsPopup';
+import { closeHelp } from '../../workstation/helpBox';
 import TabRow from '../TabRow.vue';
 
 const props = defineProps<{ type: NodeId; adv: boolean; isSplit?: boolean; extraTab?: SubTab }>();

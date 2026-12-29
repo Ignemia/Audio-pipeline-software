@@ -6,7 +6,8 @@ import { answers, holdNext, REFUSAL, requests, resetPage, settle, writes } from 
 const { bridge, globalState, nodeStates, popup, ui } = await import('../src/workstation/wsState.ts');
 const { askOnFirstStart, skipProfiles, profileStore } = await import('../src/workstation/profilesStore.ts');
 const { showSettingsNotice } = await import('../src/workstation/settingsNotice.ts');
-const { cancelNodePopup, handleInputMicChange, openNodePopup } = await import('../src/workstation/wsPopup.ts');
+const { cancelNodePopup, openNodePopup } = await import('../src/workstation/wsPopup.ts');
+const { handleInputMicChange } = await import('../src/workstation/micInputDialog.ts');
 const { calibrateGateRoomFloor } = await import('../src/workstation/gateCalibration.ts');
 const realTimeout = window.setTimeout;
 
