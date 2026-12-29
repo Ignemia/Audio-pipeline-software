@@ -49,6 +49,7 @@ class TestCiWorkflow:
             assert f"    if: {only_testing}\n" in job
             fetch = job.index("python tools/model_fetcher/__init__.py --all\n")
             assert fetch < job.index("python -m pytest tests/validation ")
+            assert '          RA_REAL_HARDWARE: "1"' in job, "nothing else asks the real Windows"
             slow_file = "tests/validation/test_gate_labeled_corpus.py"
             assert (ROOT / slow_file).is_file()
             assert f"--ignore={slow_file}\n" in jobs["test"]

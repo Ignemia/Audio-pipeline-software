@@ -205,4 +205,6 @@ jobs:
         run: python tools/model_fetcher/__init__.py --all
 
       - name: Validation tests
+        env:
+          RA_REAL_HARDWARE: "1" # tests/validation/test_real_windows_facts.py asks the real Windows
         run: python -m pytest tests/validation -q -rs
