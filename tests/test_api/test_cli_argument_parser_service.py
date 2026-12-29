@@ -6,7 +6,9 @@ import pytest
 
 from src.api import HttpServerConstants
 from src.app import CliArgumentParserService
+from src.app.launcher_constants import LauncherConstants
 from src.diagnostics import DiagnosticsConstants
+from src.dsp_core import StatusCode
 
 
 class TestCliArgumentParserService:
@@ -32,6 +34,40 @@ class TestCliArgumentParserService:
         try:
             res = CliArgumentParserService.s_ParseArguments(["-w", port])
             assert res.m_is_err()
+        except Exception:
+            raise
+        finally:
+            pass
+
+    @pytest.mark.parametrize(
+        ("args", "named"),
+        [
+            (["--no-such-flag"], "unrecognized arguments: --no-such-flag"),
+            (["-w", "abc"], "invalid int value: 'abc'"),
+            (["-w", "65536"], LauncherConstants.MSG_PORT_RANGE.format(port=65536)),
+        ],
+    )
+    def test_refused_arguments_name_the_problem(
+        self, args: list[str], named: str, capsys: pytest.CaptureFixture[str]
+    ) -> None:
+        """A usage error gives the refusal code and message; the console names the argument."""
+        try:
+            res = CliArgumentParserService.s_ParseArguments(args)
+            assert res.m_is_err()
+            assert res.m_get_code() == StatusCode.INVALID_PARAMETER
+            assert res.m_get_message() == "CLI argument parsing error: exit code 2"
+            assert named in capsys.readouterr().err
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_web_flag_without_a_number_takes_the_default_port(self) -> None:
+        """`-w` alone is accepted and keeps the default port."""
+        try:
+            options = CliArgumentParserService.s_ParseArguments(["-w"]).m_get_data()
+            assert options is not None
+            assert options.m_http_port == HttpServerConstants.DEFAULT_PORT
         except Exception:
             raise
         finally:
