@@ -103,7 +103,7 @@ export async function syncGlobalSettings(payload: GlobalSyncPayload): Promise<bo
     if (typeof deviceIndex === 'number' && !Number.isNaN(deviceIndex)) Object.assign(body, { input_device_index: deviceIndex });
     const res = await apiCall('PUT', API_PATHS.global, body);
     if (!res.ok || !isSuccess(res)) {
-      showToast(`Audio config error: ${messageOf(res, 'undefined')}`, 'error');
+      showToast(`Audio config error: ${messageOf(res, 'the app refused the change')}`, 'error');
       return false;
     }
     const serverBuf = numOrNull(record(dataOf(res)?.engine_config).buffer_size);

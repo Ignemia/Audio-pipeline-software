@@ -319,6 +319,17 @@ registerProcessor('monitor-ring-processor', MonitorRingProcessor);
     return true;
   }
 
+  /** The reason the app gives for refusing the stream, else the status of its answer. */
+  private static async refusalReason(response: Response): Promise<string> {
+    const fallback = `Monitor stream HTTP ${response.status}`;
+    try {
+      const answer = (await response.json()) as { message?: unknown } | null;
+      return typeof answer?.message === 'string' && answer.message ? answer.message : fallback;
+    } catch {
+      return fallback;
+    }
+  }
+
   /** Read the stream and hand on its samples until it ends or is stopped. */
   private async consumeStream(streamUrl: string, signal: AbortSignal): Promise<boolean> {
     let leftover = new Uint8Array(0);
@@ -327,8 +338,8 @@ registerProcessor('monitor-ring-processor', MonitorRingProcessor);
     try {
       const response = await fetch(streamUrl, { signal, cache: 'no-store' });
       if (!response.ok || !response.body) {
+        endReason = await BrowserAudioMonitorPlayer.refusalReason(response);
         endedUnexpectedly = this.active;
-        endReason = `Monitor stream HTTP ${response.status}`;
         this.active = false;
         if (endedUnexpectedly && this.onStreamEnded) this.onStreamEnded(endReason);
         return false;
