@@ -3,7 +3,7 @@
 > **Status**: As-built (documentation of existing code; no approval gate). Generated from the code at commit 6f78316 (branch docs/phase1-3-gap-closure) on 2026-12-09 and cross-checked with the legacy deck [`docs/plans/_legacy/settings_storage_plan.html`](./_legacy/settings_storage_plan.html) (left unedited) and git history (e4bec9e, b1bdcc5, 26a096f, f5db113). Deck data: `docs/deck_data/plans/m03.json` (Plan tab `#/milestone?m=m03&tab=plan`).
 
 ## 0. Recap
-Versioned settings schema (now V4) with migrator, factory defaults, atomic local JSON repository with crash recovery, thread-safe PipelineStateStoreService, runtime hydrator and REST settings API. Task 3-004 manual restart-persistence check is still pending.
+Versioned settings schema (the current version is `SettingsSchemaConstants.CURRENT_SCHEMA_VERSION`) with migrator, factory defaults, atomic local JSON repository with crash recovery, thread-safe PipelineStateStoreService, runtime hydrator and REST settings API. Task 3-004 manual restart-persistence check is still pending.
 
 Tasks covered: `3-001..3-004`.
 
@@ -213,7 +213,7 @@ sequenceDiagram
 
 ## 7. Decisions & Deviations from the Legacy Deck
 - **D1**: Atomic write via temp file + os.replace; corrupt files are backed up and defaults restored.
-- **D2**: Schema is now V4 (see M10/M12 schema work); older versions migrate forward only.
+- **D2**: The schema version is `SettingsSchemaConstants.CURRENT_SCHEMA_VERSION` (raised by later milestones); older versions migrate forward only.
 - **D3**: Open: manual persistence-across-restart check (Task 3-004) is pending the user (hardware checklist).
 
 ## 8. Research & References
