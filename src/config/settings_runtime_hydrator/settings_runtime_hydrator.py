@@ -146,7 +146,10 @@ class SettingsRuntimeHydrator:
         document: UserSettingsDocument,
         preserve_monitor: bool = False,
     ) -> ServiceResult[dict[str, object]]:
-        """Apply graph edges, node params/modes/bypass, audition, and engine config safely."""
+        """Apply graph edges, node params/modes/bypass, audition, and engine config safely.
+
+        Monitoring is switched off, unless preserve_monitor keeps it as the engine has it.
+        """
         try:
             warnings: list[str] = []
 
@@ -251,6 +254,8 @@ class SettingsRuntimeHydrator:
             if dev_idx is not None:
                 resolved_dev = self.__m_discovery.m_find_device_by_index(dev_idx).m_get_data()
                 if resolved_dev is not None:
+                    # Only while no microphone was ever chosen: the saved size is then the factory
+                    # value, not a choice of the user, and the device knows better.
                     if (
                         not global_cfg.m_get_input_device_name()
                         and global_cfg.m_get_input_device_index() is None
@@ -273,6 +278,8 @@ class SettingsRuntimeHydrator:
                         )
 
             cur_engine_cfg = self.__m_engine.m_get_config()
+            # A start or a reset must not play the voice by surprise; a replaced or imported
+            # document keeps the monitor as it is.
             target_monitor = cur_engine_cfg.m_monitor_enabled if preserve_monitor else False
             engine_cfg = replace(
                 cur_engine_cfg,
