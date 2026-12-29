@@ -95,6 +95,44 @@ class TestDualTrackRecorderService:
         finally:
             pass
 
+    def test_a_rate_change_ends_the_take_at_its_own_rate(self, tmp_path: Path) -> None:
+        """Both files and the description keep the first rate, and later sound stays out."""
+        try:
+            recorder = DualTrackRecorderService(
+                storage_dir=tmp_path, sample_rate=48000, environment_mode=None
+            )
+            take_id = recorder.m_start_recording(audition=AuditionSelection()).m_get_data()
+            assert take_id is not None
+            block = np.full(480, 0.25, dtype=np.float32)
+            assert recorder.m_push_aligned_pair(block, block) == 480
+            assert recorder.m_set_sample_rate(48000) is True
+            assert recorder.m_push_aligned_pair(block, block) == 480
+            assert recorder.m_set_sample_rate(96000) is True
+            assert recorder.m_push_aligned_pair(block, block) == 0
+
+            manifest = recorder.m_stop_recording().m_get_data()
+            assert manifest is not None
+            payload = manifest.m_to_dict()
+            assert payload[RecordingManifestKeys.SAMPLE_RATE] == 48000
+            assert payload[RecordingManifestKeys.DURATION_SEC] == 0.02
+            assert "sample rate" in str(payload[RecordingManifestKeys.NOTICE])
+            raw_path = recorder.m_get_audio_file_path(take_id, TrackKind.RAW_INPUT).m_get_data()
+            with wave.open(str(raw_path), "rb") as raw_track:
+                assert raw_track.getframerate() == 48000
+                assert raw_track.getnframes() == 960
+
+            assert recorder.m_start_recording(audition=AuditionSelection()).m_is_ok()
+            assert recorder.m_push_aligned_pair(block, block) == 480
+            following = recorder.m_stop_recording().m_get_data()
+            assert following is not None
+            payload = following.m_to_dict()
+            assert payload[RecordingManifestKeys.SAMPLE_RATE] == 96000
+            assert RecordingManifestKeys.NOTICE not in payload
+        except Exception:
+            raise
+        finally:
+            pass
+
     def test_path_traversal_recording_id_rejected(self, tmp_path: Path) -> None:
         """Verify unsafe path traversal recording IDs are rejected on read and delete."""
         try:

@@ -31,6 +31,9 @@ class RecorderConstants:
     ID_TAG_MAX_CHARS: int = 24
     ID_FALLBACK: str = f"{ID_PREFIX}fallback"
     WRITER_THREAD_NAME: str = "SimplyVoiceDualTrackWriter"
+    NOTICE_RATE_CHANGED: str = (
+        "It ends where the sample rate was changed; start a new recording for the new rate."
+    )
     MSG_ALREADY_RECORDING: str = "Recording is already in progress"
     MSG_NOT_RECORDING: str = "No active recording to stop"
     MSG_NOT_FOUND: str = "Recording not found"

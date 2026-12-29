@@ -27,6 +27,7 @@ class RecordingManifest:
         loopback_device_name: str = "",
         input_device_name: str = "",
         input_device_index: int | None = None,
+        notice: str = "",
     ) -> None:
         """Store synchronized recording metadata and precompute track duration."""
         try:
@@ -48,6 +49,7 @@ class RecordingManifest:
             self.__m_loopback_device_name: str = loopback_device_name
             self.__m_input_device_name: str = input_device_name
             self.__m_input_device_index: int | None = input_device_index
+            self.__m_notice: str = notice
         except Exception as exc:
             raise RuntimeError(f"Failed initializing RecordingManifest: {exc}") from exc
         finally:
@@ -99,6 +101,8 @@ class RecordingManifest:
                 payload[RecordingManifestKeys.INPUT_DEVICE_NAME] = self.__m_input_device_name
             if self.__m_input_device_index is not None:
                 payload[RecordingManifestKeys.INPUT_DEVICE_INDEX] = self.__m_input_device_index
+            if self.__m_notice:
+                payload[RecordingManifestKeys.NOTICE] = self.__m_notice
             return payload
         except Exception:
             return {}
@@ -150,6 +154,7 @@ class RecordingManifest:
                 loopback_device_name=str(data.get(RecordingManifestKeys.LOOPBACK_DEVICE_NAME, "")),
                 input_device_name=str(data.get(RecordingManifestKeys.INPUT_DEVICE_NAME, "")),
                 input_device_index=parsed_dev_idx,
+                notice=str(data.get(RecordingManifestKeys.NOTICE, "")),
             )
         except Exception as exc:
             raise ValueError(f"Invalid RecordingManifest dictionary: {exc}") from exc

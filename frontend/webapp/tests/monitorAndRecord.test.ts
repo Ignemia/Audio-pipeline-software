@@ -148,6 +148,14 @@ test('a recording counts its time and ends with a link to the take', async () =>
   }
 });
 
+test('a take that is not complete says why', async () => {
+  const notice = 'It ends where the sample rate was changed.';
+  answers[STOP] = { data: { recording_id: 'rec_8', duration_sec: 2, audition_mode: 'output', selected_node_ids: ['output'], notice } };
+  await toggleRecord();
+  assert.equal(await toggleRecord(), true);
+  assert.ok(ui.toast.message.endsWith(`(2.0s). ${notice}`), ui.toast.message);
+});
+
 test('a recording that is refused does not start', async () => {
   answers[START] = { isRefused: true, message: 'The disk is full.' };
   assert.equal(await toggleRecord(), false);

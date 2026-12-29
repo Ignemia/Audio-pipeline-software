@@ -182,7 +182,8 @@ export async function toggleRecord(): Promise<boolean> {
       const href = compareHash(String(d.recording_id));
       reviewHref.value = href;
       const saved = heardNameOf(d.audition_mode, d.selected_node_ids, d.audition_label);
-      showToast(`✓ Saved ${saved} (${Number(d.duration_sec).toFixed(1)}s)`, 'success', TOAST_RECORDING_LINK_MS, {
+      const notice = typeof d.notice === 'string' ? `. ${d.notice}` : '';
+      showToast(`✓ Saved ${saved} (${Number(d.duration_sec).toFixed(1)}s)${notice}`, 'success', TOAST_RECORDING_LINK_MS, {
         href,
         text: 'Open in Compare ↗',
       });

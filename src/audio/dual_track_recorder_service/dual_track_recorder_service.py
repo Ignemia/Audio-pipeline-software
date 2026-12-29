@@ -45,6 +45,8 @@ class DualTrackRecorderService:
                 self.__m_storage_dir = storage_dir.resolve()
 
             self.m_sample_rate: int = sample_rate
+            self.__m_take_rate: int = sample_rate  # rate of both files of the running take
+            self.__m_take_notice: str = ""  # why the running take accepts no more sound
             self.__m_environment_mode: RuntimeEnvironmentMode | None = environment_mode
             self.__m_status: RecorderStatus = RecorderStatus.IDLE
             self.__m_raw_ring: SpscRingBuffer = SpscRingBuffer(RecorderConstants.REC_RING_CAPACITY)
@@ -96,9 +98,16 @@ class DualTrackRecorderService:
             pass
 
     def m_set_sample_rate(self, sample_rate: int) -> bool:
-        """Update sample rate used for future recordings."""
+        """Set the rate of the next takes; a running take of another rate gets no more sound.
+
+        One file cannot hold two rates. The take stays open, so that the user's stop saves it.
+        """
         try:
-            self.m_sample_rate = max(DspBaseConstants.MIN_SAMPLE_RATE, sample_rate)
+            with self.__m_lifecycle_lock:
+                self.m_sample_rate = max(DspBaseConstants.MIN_SAMPLE_RATE, sample_rate)
+                is_open = self.__m_status == RecorderStatus.RECORDING
+                if is_open and self.m_sample_rate != self.__m_take_rate:
+                    self.__m_take_notice = RecorderConstants.NOTICE_RATE_CHANGED
             return True
         except Exception:
             return False
@@ -129,10 +138,12 @@ class DualTrackRecorderService:
                     self.__m_storage_dir / f"{rec_id}{suffixes[TrackKind.PROCESSED_MONITOR]}"
                 )
 
+                self.__m_take_rate = self.m_sample_rate
+                self.__m_take_notice = ""
                 open_res = self.__m_wav_writer.m_open_pair(
                     raw_path=raw_path,
                     proc_path=proc_path,
-                    sample_rate=self.m_sample_rate,
+                    sample_rate=self.__m_take_rate,
                 )
                 if open_res.m_is_err():
                     self.__m_status = RecorderStatus.ERROR
@@ -174,7 +185,7 @@ class DualTrackRecorderService:
     ) -> int:
         """Lock-free real-time push of identical-length (raw, processed) sample blocks."""
         try:
-            if self.__m_status != RecorderStatus.RECORDING:
+            if self.__m_status != RecorderStatus.RECORDING or self.__m_take_notice:
                 return 0
             count = min(
                 int(raw_samples.shape[0]),
@@ -215,7 +226,7 @@ class DualTrackRecorderService:
     def __m_writer_loop(self) -> int:
         """Drain dual SPSC rings continuously to WAV files until stopped and emptied."""
         try:
-            max_frames = int(RecorderConstants.MAX_DURATION_SEC * float(self.m_sample_rate))
+            max_frames = int(RecorderConstants.MAX_DURATION_SEC * float(self.__m_take_rate))
             while True:
                 avail = min(
                     self.__m_raw_ring.m_available_read(),
@@ -267,7 +278,7 @@ class DualTrackRecorderService:
                 manifest = RecordingManifest(
                     recording_id=self.__m_active_id,
                     created_iso=self.__m_active_created_iso,
-                    sample_rate=self.m_sample_rate,
+                    sample_rate=self.__m_take_rate,
                     frame_count=total_frames,
                     audition_mode=self.__m_active_audition.m_get_mode(),
                     audition_label=self.__m_active_audition.m_get_display_label(),
@@ -284,6 +295,7 @@ class DualTrackRecorderService:
                     loopback_device_name=loopback_device_name,
                     input_device_name=self.__m_active_input_device_name,
                     input_device_index=self.__m_active_input_device_index,
+                    notice=self.__m_take_notice,
                 )
 
                 self.__m_status = RecorderStatus.IDLE
