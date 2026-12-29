@@ -15,7 +15,13 @@ import pytest
 from src.api import GraphController
 from src.dsp_core import AudioNode, NodeConfigMode
 from src.dsp_nodes.compressor import CompressorNode, CompressorParamKeys
-from src.dsp_nodes.gate import NoiseGateNode
+from src.dsp_nodes.gate import (
+    AmbientNoiseFloorTracker,
+    GateLevelDetector,
+    GateSidechainFilter,
+    NoiseGateNode,
+    NoiseGateStateMachine,
+)
 from src.dsp_nodes.limiter import LimiterParamKeys, PeakLimiterNode
 from tests.support.api_harness import ApiHarness
 from tests.support.atomic_update_test_constants import AtomicUpdateTestConstants
@@ -253,17 +259,23 @@ class TestAtomicParameterUpdates:
         finally:
             pass
 
-    def test_gate_rejected_batch_restores_values_without_reset(self) -> None:
+    def test_gate_rejected_batch_restores_values_without_reset(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
         """Verify NoiseGate rollback restores previous parameter values without reset."""
         try:
             node = NoiseGateNode()
             counter = ResetCounter()
             counter.m_wrap(node, "node.reset", "m_reset")
             counter.m_wrap(node, "node.clear_parameters", "m_clear_parameters")
-            counter.m_wrap(node.m_get_state_machine(), "state_machine.reset", "m_reset")
-            counter.m_wrap(node.m_get_detector(), "detector.reset", "m_reset")
-            counter.m_wrap(node.m_get_floor_tracker(), "floor_tracker.reset", "m_reset")
-            counter.m_wrap(node.m_get_sidechain_filter(), "sidechain.reset", "m_reset")
+            for engine_class in (
+                NoiseGateStateMachine,
+                GateLevelDetector,
+                AmbientNoiseFloorTracker,
+                GateSidechainFilter,
+            ):
+                monkeypatch.setattr(engine_class, "m_reset", engine_class.m_reset)
+                counter.m_wrap(engine_class, f"{engine_class.__name__}.reset", "m_reset")
             prev_enabled = node.m_is_enabled()
             prev_mode = node.m_get_config_mode()
             prev_params = node.m_get_all_parameters()

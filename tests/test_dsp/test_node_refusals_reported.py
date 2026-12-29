@@ -13,6 +13,7 @@ from src.dsp_nodes.aec import (
     SpectralPostFilterService,
 )
 from src.dsp_nodes.gate import (
+    GateLevelDetector,
     GateParamKeys,
     GateTelemetryKeys,
     NoiseGateNode,
@@ -58,7 +59,7 @@ class TestNodeRefusalsReported:
         """Sample rate, mode, defaults and calibration answer with a failure."""
         try:
             node = NoiseGateNode()
-            monkeypatch.setattr(node.m_get_detector(), "m_configure", lambda **_: False)
+            monkeypatch.setattr(GateLevelDetector, "m_configure", lambda *_, **__: False)
             monkeypatch.setattr(RoomNoiseCalibrator, "m_start", lambda *_: False)
             assert node.m_set_sample_rate(44100).m_is_err()
             assert node.m_set_config_mode(NodeConfigMode.ADVANCED) is False
@@ -75,7 +76,7 @@ class TestNodeRefusalsReported:
         """A stored value the DSP never got is not reported as success."""
         try:
             gate = NoiseGateNode()
-            monkeypatch.setattr(gate.m_get_detector(), "m_configure", lambda **_: False)
+            monkeypatch.setattr(GateLevelDetector, "m_configure", lambda *_, **__: False)
             assert gate.m_set_parameter(GateParamKeys.ATTACK, 5.0).m_is_err()
             assert gate.m_set_parameter(GateParamKeys.SIDECHAIN_ENABLED, False).m_is_err()
             assert gate.m_set_parameter(GateParamKeys.DETECT_MODE, "Peak").m_is_err()
