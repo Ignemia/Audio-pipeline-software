@@ -35,6 +35,13 @@ A review of the whole code base and the fixes it led to. The reference audio of 
   The deadline of an audio block follows the microphone's sample rate.
 - A part that refuses a setting or a reset now counts as a fault. A refused setup raises an error instead of going on,
   for example a high-pass design, or a sample rate that is not a whole number from 8 to 192 kHz.
+- The noise gate, high-pass filter and echo canceller report a setting or a setup their DSP refused as an error. Gate
+  thresholds sent together apply the same way in any order.
+- Room Dereverb at 0 % with residual echo suppression at 0 dB no longer adds 8 ms of delay. After a reset the gate and
+  the echo canceller show idle readings at once.
+- A speech detector on a low-rate microphone no longer overflows its sample buffer at large buffer sizes.
+- A processing graph without an input or an output node is silent. A graph change that cannot be built is refused
+  instead of half applied.
 
 ### AI Denoise
 
@@ -64,12 +71,25 @@ A review of the whole code base and the fixes it led to. The reference audio of 
   compressor or limiter.
 - Messages stay for a few named times: 2.8 s for a confirmation, 5.2 s for an error that needs reading.
 - A saved device that is not connected shows in every device list. A refused setting says why.
+- A node has one name everywhere, for example **Virtual Output**, **High-Pass Filter**, **Speech Gate (VAD)** and
+  **Peak Limiter**, on its card, in the add node menu and in dialogs.
+- **Audition Target** is now **Monitored**, **Selected Filter** is **Monitored Sound**, and the switch of a node dialog
+  reads **On** / **Off**. A preset list with no preset chosen reads **Custom**.
+- Help texts use plain words and name their choices. Two settings were renamed: **Target Output Volume (What Others
+  Hear)** and the gate's **Close Threshold**.
+- The limiter's reaction shows the release time in use. The speech gate's look-ahead number follows its slider while
+  you drag it. An unreadable EQ band count keeps the current one.
+- The noise gate's **Basic** live view draws the stored close threshold. The speech model download shows the size the
+  app reports.
 
 ### Recordings and Compare
 
 - Deleting another take keeps the open one playing. Switching **Loop** keeps the play line in place.
 - Loading, an app that does not answer and "no recordings" read differently; so does the list of virtual inputs.
 - The measurements are called **Loudest Moment** and **Average Loudness**, and the number of frames is gone.
+- A take names what was monitored as the status bar does.
+- 16-bit and 24-bit WAV files are written with the scale they are read with, so samples read from a file and written
+  again stay the same.
 
 ### Settings files
 
@@ -77,6 +97,11 @@ A review of the whole code base and the fixes it led to. The reference audio of 
 - Error messages about settings say what happened. The settings file records the app version that saved it.
 - Moving the settings folder also copies a `settings.json` that is a link; very large other files stay behind, and the
   app names them. One copy is kept per upgrade.
+- The import report gives clearer reasons: a part that could not be merged, a connection listed twice, a value beyond a
+  one-sided limit, and the section **Equalizer presets**. A refused import no longer speaks of a save, and a failed
+  version check no longer says the file is from a newer version.
+- Loading the settings now warns when the audio devices cannot be listed, when the saved microphone cannot be looked up
+  and when a node cannot be reset or switched.
 
 ### HTTP server, logging and diagnostics
 
@@ -86,6 +111,11 @@ A review of the whole code base and the fixes it led to. The reference audio of 
 - A debug capture that cannot finish keeps the audio it has and ends as failed.
 - The log is no longer flooded by an error that goes on. A lost microphone is logged without `--dev`, and the app's
   console lines are in the runtime log too.
+- A refused `Host` or `Origin` now reads **Host or Origin not allowed**. A monitor stream that carries no sound ends
+  about 1 s after its client leaves. Answers and streams carry `null` instead of `Infinity` or `NaN`. `OPTIONS` also
+  lists `HEAD`.
+- `/api/audition` refuses a mode that does not fit the selected nodes instead of playing something else.
+- The telemetry packet no longer has `dropped_packets`; only the newest packet is kept.
 
 ### Start, setup and development
 
@@ -102,6 +132,15 @@ A review of the whole code base and the fixes it led to. The reference audio of 
   fail.
 - `-hl`, `--headless` and `--no-gui` are still accepted and do nothing, without a message.
 - The model downloader is now `src/dsp_inference/pinned_model_fetcher`. A download without a pinned hash is refused.
+- Offline command line: a node that fails while processing ends the run with exit code 5 and no WAV is written. The
+  report path is checked before rendering, and replacing an existing report needs `--overwrite`. A settings file with a
+  byte-order mark is accepted; `enabled` and `bypassed` must be `true` or `false`. Argument errors print the usage line.
+  A silent reference file counts as no signal, and file names the console cannot encode no longer fail the run.
+- Speech gate and training tools: a parameter that cannot be stored says so. Training outputs default to folders below
+  the repository, wherever you start the tool; a failed manifest or benchmark prints why, and a smoke run removes its
+  temporary folder.
+- Research notes now describe the features as built. The stale `docs/dsp_research/neural_vad_gate.html` is removed; read
+  the `.md` file.
 
 ### Documentation deck
 
