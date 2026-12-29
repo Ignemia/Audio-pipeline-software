@@ -156,7 +156,10 @@ class HighPassSosDesigner:
     def s_BuildSosMatrix(
         cutoff_hz: float, order: int, q_eff: float, sample_rate: int
     ) -> np.ndarray:
-        """Return a new (2, 6) float64 SOS matrix (configuration and test use, allocates)."""
+        """Return a new (2, 6) float64 SOS matrix (configuration and test use, allocates).
+
+        Raises when the request is refused: a pass-through would be drawn as a real curve.
+        """
         try:
             sos = np.zeros(
                 (HighPassSosDesigner.FIXED_SOS_SECTIONS, BiquadSosCascade.SOS_COLUMNS),
@@ -165,8 +168,9 @@ class HighPassSosDesigner:
             if not HighPassSosDesigner.s_BuildSosMatrixInto(
                 cutoff_hz, order, q_eff, sample_rate, sos
             ):
-                HighPassSosDesigner.c_WriteIdentitySection(sos[0])
-                HighPassSosDesigner.c_WriteIdentitySection(sos[1])
+                raise ValueError(
+                    f"refused cutoff {cutoff_hz} Hz, order {order}, Q {q_eff}, rate {sample_rate}"
+                )
             return sos
         except Exception as exc:
             raise RuntimeError("HighPassSosDesigner.s_BuildSosMatrix failed") from exc

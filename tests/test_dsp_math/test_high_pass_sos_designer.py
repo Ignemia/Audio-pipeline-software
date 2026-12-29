@@ -173,18 +173,18 @@ class TestHighPassSosDesigner:
             (80.0, 2, 0.707, 0),
         ],
     )
-    def test_refused_request_gives_pass_through(
+    def test_refused_request_raises(
         self, cutoff_hz: float, order: int, q_eff: float, sample_rate: int
     ) -> None:
-        """A bad order, Q, cutoff or rate leaves the buffer alone and answers pass-through."""
+        """A bad order, Q, cutoff or rate leaves the buffer alone and gives no matrix."""
         try:
             buf = np.full((2, 6), 7.0, dtype=np.float64)
             assert not HighPassSosDesigner.s_BuildSosMatrixInto(
                 cutoff_hz, order, q_eff, sample_rate, buf
             )
             assert np.all(buf == 7.0)
-            sos = HighPassSosDesigner.s_BuildSosMatrix(cutoff_hz, order, q_eff, sample_rate)
-            np.testing.assert_array_equal(sos, [[1.0, 0.0, 0.0, 1.0, 0.0, 0.0]] * 2)
+            with pytest.raises(RuntimeError):
+                HighPassSosDesigner.s_BuildSosMatrix(cutoff_hz, order, q_eff, sample_rate)
         except Exception:
             raise
         finally:
