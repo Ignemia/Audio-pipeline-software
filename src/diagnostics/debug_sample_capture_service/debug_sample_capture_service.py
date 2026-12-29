@@ -43,11 +43,9 @@ class DebugSampleCaptureService(IAudioTapSink):
         samples_dir: Path,
         wav_writer: WavWriter,
         min_seconds: float = DiagnosticsConstants.CAPTURE_MIN_SECONDS,
-        max_seconds: float = DiagnosticsConstants.CAPTURE_MAX_SECONDS,
         margin_s: float = DiagnosticsConstants.CAPTURE_TIMEOUT_MARGIN_S,
         poll_s: float = DiagnosticsConstants.CAPTURE_POLL_S,
         retention_bytes: int = DiagnosticsConstants.SAMPLES_MAX_TOTAL_BYTES,
-        log_preroll_s: float = DiagnosticsConstants.CAPTURE_LOG_PREROLL_S,
     ) -> None:
         """Bind the output directory, the injected WAV writer and the (testable) limits."""
         try:
@@ -55,10 +53,10 @@ class DebugSampleCaptureService(IAudioTapSink):
                 samples_dir, wav_writer, retention_bytes
             )
             self.__m_min_seconds: float = min_seconds
-            self.__m_max_seconds: float = max_seconds
             self.__m_margin_s: float = margin_s
-            preroll_s = max(0.0, log_preroll_s)
-            self.__m_log_preroll_ns: int = int(preroll_s * TimeUnitConstants.NS_PER_SEC)
+            self.__m_log_preroll_ns: int = int(
+                DiagnosticsConstants.CAPTURE_LOG_PREROLL_S * TimeUnitConstants.NS_PER_SEC
+            )
             self.__m_armed: bool = False
             self.__m_slots: dict[str, int] = {}
             self.__m_buffers: list[np.ndarray] = []
@@ -144,9 +142,10 @@ class DebugSampleCaptureService(IAudioTapSink):
             unknown = [tap for tap in unique if tap not in allowed]
             if unknown:
                 return self.__m_invalid(f"Unknown tap(s): {', '.join(unknown)}")
-            if not self.__m_min_seconds <= seconds <= self.__m_max_seconds:
+            longest = DiagnosticsConstants.CAPTURE_MAX_SECONDS
+            if not self.__m_min_seconds <= seconds <= longest:
                 return self.__m_invalid(
-                    f"seconds must be between {self.__m_min_seconds} and {self.__m_max_seconds}"
+                    f"seconds must be between {self.__m_min_seconds} and {longest}"
                 )
             if sample_rate <= 0:
                 return self.__m_invalid("Engine sample rate unavailable")

@@ -28,7 +28,6 @@ class SpectrumStreamService(BaseSseStreamService):
         self,
         source: ISpectrumSource,
         registry: SseClientRegistry | None = None,
-        rate_hz: float = SpectrumStreamConstants.STREAM_RATE_HZ,
         clock: Callable[[], float] = time.monotonic,
         wait: Callable[[float], bool] | None = None,
     ) -> None:
@@ -38,7 +37,7 @@ class SpectrumStreamService(BaseSseStreamService):
             self.__m_registry: SseClientRegistry = (
                 registry if registry is not None else SseClientRegistry()
             )
-            self.__m_period_s: float = 1.0 / max(1.0, rate_hz)
+            self.__m_period_s: float = 1.0 / SpectrumStreamConstants.STREAM_RATE_HZ
             self.__m_clock: Callable[[], float] = clock
             self.__m_wait: Callable[[float], bool] | None = wait
             self.__m_lock: threading.Lock = threading.Lock()

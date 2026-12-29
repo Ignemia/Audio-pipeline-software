@@ -29,11 +29,12 @@ class VadInferenceWorker:
     or a fresh start goes to the running thread as a request, so the DSP thread never waits for it.
     """
 
-    def __init__(self, ring_capacity: int = SpeechGateConstants.SAMPLE_RING_CAPACITY) -> None:
+    def __init__(self) -> None:
         """Pre-allocate the ring, drain buffer and per-hop scratch."""
         try:
-            self.__m_min_capacity: int = ring_capacity
-            self.__m_ring: SpscRingBuffer = SpscRingBuffer(ring_capacity)
+            self.__m_ring: SpscRingBuffer = SpscRingBuffer(
+                SpeechGateConstants.SAMPLE_RING_CAPACITY
+            )
             self.__m_drain: np.ndarray = np.zeros(self.__m_ring.m_get_capacity(), np.float32)
             self.__m_resampler: StreamingResampler = StreamingResampler()
             self.__m_framer: MonoHopFramer = MonoHopFramer(
@@ -168,7 +169,10 @@ class VadInferenceWorker:
         try:
             stretch = math.ceil(host_rate / DspBaseConstants.MIN_SAMPLE_RATE)
             largest_block = DspBaseConstants.MAX_BLOCK_SAMPLES * max(1, stretch)
-            wanted = max(self.__m_min_capacity, SpeechGateConstants.RING_BLOCKS * largest_block)
+            wanted = max(
+                SpeechGateConstants.SAMPLE_RING_CAPACITY,
+                SpeechGateConstants.RING_BLOCKS * largest_block,
+            )
             self.__m_ring = SpscRingBuffer.s_Ensure(self.__m_ring, wanted)
             if self.__m_drain.shape[0] != self.__m_ring.m_get_capacity():
                 self.__m_drain = np.zeros(self.__m_ring.m_get_capacity(), np.float32)

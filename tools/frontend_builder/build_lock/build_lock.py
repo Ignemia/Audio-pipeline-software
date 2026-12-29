@@ -17,11 +17,10 @@ else:
 class BuildLock:
     """A lock of the operating system: it ends with the process, also after a crash."""
 
-    def __init__(self, path: Path, wait_s: float = BuilderConstants.LOCK_WAIT_S) -> None:
-        """path is an empty file that stays; wait_s is how long another build may take."""
+    def __init__(self, path: Path) -> None:
+        """path is an empty file that stays."""
         try:
             self.__m_path: Path = path
-            self.__m_wait_s: float = wait_s
             self.__m_file: IO[bytes] | None = None
         except Exception as exc:
             raise RuntimeError(f"No build lock: {exc}") from exc
@@ -34,7 +33,7 @@ class BuildLock:
         try:
             self.__m_path.parent.mkdir(parents=True, exist_ok=True)
             handle = self.__m_path.open("ab")
-            deadline = time.monotonic() + self.__m_wait_s
+            deadline = time.monotonic() + BuilderConstants.LOCK_WAIT_S
             is_announced = False
             while not self.c_TryLock(handle):
                 if not is_announced:

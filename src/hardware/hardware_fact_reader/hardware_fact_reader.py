@@ -18,13 +18,11 @@ class HardwareFactReader:
     def __init__(
         self,
         devices: InferenceDeviceCatalog | None = None,
-        computer: type[ComputerFacts] = ComputerFacts,
         is_windows: bool = sys.platform == "win32",
     ) -> None:
-        """Tests pass a scripted list and scripted Windows calls."""
+        """Tests pass a scripted list of devices and name the system."""
         try:
             self.__m_devices: InferenceDeviceCatalog = devices or InferenceDeviceCatalog()
-            self.__m_computer: type[ComputerFacts] = computer
             self.__m_is_windows: bool = is_windows
         except Exception as exc:
             raise RuntimeError("Failed to initialize HardwareFactReader") from exc
@@ -37,14 +35,14 @@ class HardwareFactReader:
             threads = os.cpu_count() or 0
             if not self.__m_is_windows:
                 return HardwareFacts(ProcessorFacts(m_threads=threads))
-            classes = self.__m_computer.s_GetCoreClasses()
+            classes = ComputerFacts.s_GetCoreClasses()
             fast_cores = classes.count(max(classes)) if classes else 0
-            name = self.__m_computer.s_GetProcessorName()
+            name = ComputerFacts.s_GetProcessorName()
             cards = self.__m_devices.m_list_graphics()  # None: nobody could look
             return HardwareFacts(
                 ProcessorFacts(name, len(classes), fast_cores, threads),
                 cards,
-                self.__m_computer.s_GetMemoryMb(),
+                ComputerFacts.s_GetMemoryMb(),
             )
         except Exception as exc:
             raise RuntimeError("Asking about processor, graphics cards or memory failed") from exc

@@ -3,7 +3,6 @@
 import threading
 import time
 from collections import deque
-from collections.abc import Callable
 from typing import Any
 
 from src.diagnostics.diagnostics_constants import DiagnosticsConstants
@@ -30,8 +29,6 @@ class RuntimeLogBuffer:
         capacity: int = DiagnosticsConstants.BUFFER_CAPACITY,
         early_threshold: int = DiagnosticsConstants.EARLY_FLUSH_THRESHOLD,
         error_reserve: int = DiagnosticsConstants.BUFFER_ERROR_RESERVE,
-        wall_clock_ns: Callable[[], int] = time.time_ns,
-        mono_clock_ns: Callable[[], int] = time.perf_counter_ns,
     ) -> None:
         """Create an empty buffer with a record capacity and an early-sync threshold.
 
@@ -41,8 +38,6 @@ class RuntimeLogBuffer:
             self.__m_capacity: int = max(1, capacity)
             self.__m_hard_capacity: int = self.__m_capacity + max(0, error_reserve)
             self.__m_early_threshold: int = max(1, early_threshold)
-            self.__m_wall_clock_ns: Callable[[], int] = wall_clock_ns
-            self.__m_mono_clock_ns: Callable[[], int] = mono_clock_ns
             self.__m_lock: threading.Lock = threading.Lock()
             self.__m_main: deque[RuntimeLogRecord] = deque()
             self.__m_staging: deque[RuntimeLogRecord] = deque()
@@ -81,11 +76,11 @@ class RuntimeLogBuffer:
                     self.__m_count_drop_locked()
                     return False
                 self.__m_seq += 1
-                mono_now = self.__m_mono_clock_ns()
+                mono_now = time.perf_counter_ns()
                 mono = event_mono_ns if 0 < event_mono_ns <= mono_now else mono_now
                 record = RuntimeLogRecord(
                     self.__m_seq,
-                    self.__m_wall_clock_ns() - (mono_now - mono),
+                    time.time_ns() - (mono_now - mono),
                     mono,
                     severity,
                     category,

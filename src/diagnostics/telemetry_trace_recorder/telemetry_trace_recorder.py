@@ -29,7 +29,6 @@ class TelemetryTraceRecorder:
         trace_dir: Path,
         rate_hz: float = DiagnosticsConstants.TRACE_RATE_HZ,
         max_bytes: int = DiagnosticsConstants.TRACE_MAX_BYTES,
-        recent_capacity: int = DiagnosticsConstants.TRACE_RECENT_CAPACITY,
         read_load: Callable[[], ProcessLoadSample | None] | None = None,
         run_stamp: str | None = None,
     ) -> None:
@@ -39,7 +38,9 @@ class TelemetryTraceRecorder:
             self.__m_dir: Path = trace_dir
             self.__m_read_load: Callable[[], ProcessLoadSample | None] | None = read_load
             self.__m_max_bytes: int = max(1, max_bytes)
-            self.__m_recent: deque[dict[str, Any]] = deque(maxlen=max(1, recent_capacity))
+            self.__m_recent: deque[dict[str, Any]] = deque(
+                maxlen=DiagnosticsConstants.TRACE_RECENT_CAPACITY
+            )
             self.__m_lock: threading.Lock = threading.Lock()
             self.__m_path: Path | None = None
             self.__m_size: int = 0

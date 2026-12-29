@@ -7,10 +7,10 @@ from src.dsp_nodes.speech_gate.speech_gate_constants import SpeechGateConstants
 class SpeechGateEventRing:
     """Fixed-capacity FIFO; when full the newest event is dropped."""
 
-    def __init__(self, capacity: int = SpeechGateConstants.EVENT_RING_CAPACITY) -> None:
-        """Pre-allocate capacity slots."""
+    def __init__(self) -> None:
+        """Pre-allocate every slot."""
         try:
-            self.__m_capacity: int = max(1, capacity)
+            self.__m_capacity: int = SpeechGateConstants.EVENT_RING_CAPACITY
             self.__m_slots: list[VoiceActivityEvent | None] = [None] * self.__m_capacity
             self.__m_write: int = 0
             self.__m_read: int = 0
