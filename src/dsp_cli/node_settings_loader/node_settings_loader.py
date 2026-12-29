@@ -10,6 +10,7 @@ from src.dsp_core import (
     NodeConfigMode,
     RemovedSettingsConstants,
     ServiceResult,
+    SettingsVersionConstants,
     StatusCode,
 )
 
@@ -34,6 +35,10 @@ class NodeSettingsLoader:
                 return ServiceResult.s_Err(
                     CliConstants.MSG_SETTINGS_SHAPE, code=StatusCode.INVALID_PARAMETER
                 )
+            if NodeSettingsLoader.c_IsOldAppFile(raw):
+                return ServiceResult.s_Err(
+                    CliConstants.MSG_SETTINGS_OLD_VERSION, code=StatusCode.INVALID_PARAMETER
+                )
             node_obj = NodeSettingsLoader.c_SelectNodeObject(raw, node_id)
             if node_obj is None:
                 return ServiceResult.s_Err(
@@ -48,6 +53,23 @@ class NodeSettingsLoader:
             return parsed
         except Exception as exc:
             return ServiceResult.s_Err(str(exc), code=StatusCode.ERROR)
+        finally:
+            pass
+
+    @staticmethod
+    def c_IsOldAppFile(raw: dict) -> bool:
+        """Return True for a full app file or export of an older version: it needs the app's
+        upgrade, which this library does not have. A file without a version is taken as it is.
+        """
+        try:
+            nodes = raw.get(CliConstants.SETTINGS_NODES_KEY)
+            if not isinstance(nodes, dict) or CliConstants.SETTINGS_VERSION_KEY not in raw:
+                return False
+            version = raw[CliConstants.SETTINGS_VERSION_KEY]
+            current = SettingsVersionConstants.CURRENT_SCHEMA_VERSION
+            return not isinstance(version, int) or version < current
+        except Exception:
+            return True
         finally:
             pass
 

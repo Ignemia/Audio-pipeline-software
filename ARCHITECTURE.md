@@ -592,7 +592,7 @@ simply-voice/
     │   i_dsp_log_sink, i_fixed_model_node, i_gate_state_source, i_latency_reporting_node, i_linked_parameter_node, i_loopback_consumer,
     │   i_node_factory, i_node_parameter_rules, i_reference_aware_node, i_response_curve_node, response_curve, i_upstream_gate_aware, i_voice_activity_source, i_voice_model_host, i_prepared_voice_detector,
     │   model_speed_result, node_block_runner, node_fault_constants, node_fault_state, node_ids, node_meta, node_parameter_store, node_registry, node_registry_constants,
-    │   node_telemetry, power_of_two, removed_settings_constants, sample_rate_range, service_result, service_result_keys, telemetry_keys, time_unit_constants, vad_status, vad_status_keys,
+    │   node_telemetry, power_of_two, removed_settings_constants, sample_rate_range, service_result, service_result_keys, settings_version_constants, telemetry_keys, time_unit_constants, vad_status, vad_status_keys,
     │   voice_activity_event
     ├── dsp_math/               # one class per directory (78): the single source of DSP math: constants and conversions, level meter and
     │                           #   smoothing, filters, FFT/STFT, resampling and drift control, ring buffer, dynamics, bypass fade,

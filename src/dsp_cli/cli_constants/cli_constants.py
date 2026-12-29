@@ -36,6 +36,7 @@ class CliConstants:
     MAX_BLOCK: int = DspBaseConstants.MAX_BLOCK_SAMPLES
     DEFAULT_BIT_DEPTH: str = BitDepth.FLOAT32.value
     SETTINGS_NODES_KEY: str = "nodes"
+    SETTINGS_VERSION_KEY: str = "schema_version"
     SETTINGS_PARAMS_KEY: str = "params"
     SETTINGS_ENABLED_KEY: str = "enabled"
     SETTINGS_BYPASSED_KEY: str = "bypassed"
@@ -63,6 +64,10 @@ class CliConstants:
     MSG_BIT_DEPTH: str = f"Unknown bit depth (use one of: {BIT_DEPTH_CHOICES})"
     MSG_SETTINGS_UNREADABLE: str = "Settings file is not readable JSON"
     MSG_SETTINGS_SHAPE: str = "Settings JSON must be an object"
+    MSG_SETTINGS_OLD_VERSION: str = (
+        "The app settings file has an older schema_version, so its values may mean something "
+        "else now; start the app with it once, or export the settings again"
+    )
     MSG_SETTINGS_NODE_MISSING: str = "App settings file has no entry for node"
     MSG_SETTINGS_INVALID_PARAM: str = "Parameter rejected by node"
     MSG_SETTINGS_INVALID_FLAG: str = "'enabled' and 'bypassed' must be true or false"

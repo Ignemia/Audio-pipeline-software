@@ -4,7 +4,12 @@ from typing import ClassVar
 
 from src import AppMetadata
 from src.audio import BufferSizePreset
-from src.dsp_core import DspBaseConstants, NodeConfigMode, NodeIds
+from src.dsp_core import (
+    DspBaseConstants,
+    NodeConfigMode,
+    NodeIds,
+    SettingsVersionConstants,
+)
 from src.dsp_nodes.aec import AecParamKeys
 from src.dsp_nodes.io_common import IoNodeParamKeys
 
@@ -12,7 +17,7 @@ from src.dsp_nodes.io_common import IoNodeParamKeys
 class SettingsSchemaConstants:
     """Centralized schema versions, bounds, defaults, and diagnostic messages."""
 
-    CURRENT_SCHEMA_VERSION: int = 11
+    CURRENT_SCHEMA_VERSION: int = SettingsVersionConstants.CURRENT_SCHEMA_VERSION
     MIN_SCHEMA_VERSION: int = 0
     SCHEMA_V0: int = 0
     PARAM_MATCH_TOLERANCE: float = 1e-3

@@ -65,6 +65,7 @@ from src.dsp_core.response_curve import ResponseCurve
 from src.dsp_core.sample_rate_range import SampleRateRange
 from src.dsp_core.service_result import ServiceResult
 from src.dsp_core.service_result_keys import ServiceResultKeys
+from src.dsp_core.settings_version_constants import SettingsVersionConstants
 from src.dsp_core.telemetry_keys import TelemetryKeys
 from src.dsp_core.time_unit_constants import TimeUnitConstants
 from src.dsp_core.vad_status import VadStatus
@@ -109,6 +110,7 @@ __all__ = [
     "TelemetryKeys",
     "ServiceResult",
     "ServiceResultKeys",
+    "SettingsVersionConstants",
     "NodeTelemetry",
     "PowerOfTwo",
     "SampleRateRange",
