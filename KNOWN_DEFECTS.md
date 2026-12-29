@@ -59,7 +59,7 @@ The one exception for sound: if no hardware device is chosen for the monitor, th
 
 #### Observed Behavior
 - Backend, API and page server are threads of one Python process, so they share one interpreter lock and one priority. A web or telemetry thread can stop all sound (`KD-068`).
-- `src/api` imports audio and graph code directly: `src/audio` in 12 files, `src/dsp_graph` in 13, `src/dsp_nodes` in 4, `src/visualizer` in 5.
+- `src/api` imports audio and graph code directly: `src/audio` in 15 files, `src/dsp_graph` in 14, `src/dsp_nodes` in 5, `src/visualizer` in 5.
 - API requests act on live audio objects (start and stop of the engine, Solo, recording, calibration), not only on settings.
 - The other direction is clean: no file in `src/audio`, `src/dsp_graph`, `src/dsp_nodes` or `src/config` imports `src/api`.
 
@@ -540,7 +540,7 @@ the two output buffers come on top of the table, on the way to the virtual cable
 - Limits: the detector was measured alone, without the level condition, the probability smoothing (`smoothMs`, `20 ms`) and the noise gate, which can add delay. The word starts come from automatic alignments, which can lie before the first audible sound. Compare the rows with each other; do not read a row as the share of words that sound cut.
 
 #### Workaround
-- Lower **Lookahead** in the speech gate. Every millisecond comes straight off the total delay, but more word starts are cut.
+- Lower **Look-ahead** in the speech gate. Every millisecond comes straight off the total delay, but more word starts are cut.
 - Minimum Speech Time `20 ms`, the lowest value (with Silero it acts like `0`), with an open threshold of `0.63` allows about `90 ms` lookahead with nearly the same protection as today (`60 / 44 %` in time against `64 / 48 %`), which saves `30 ms`. Not yet tried with a real microphone; short noises (`KD-018`) must be listened for.
 
 #### Planned Resolution Path
@@ -552,7 +552,7 @@ Nothing is approved yet. Each step needs its research note and an approved plan.
 | 2 | **Ask Silero every `8 ms`**, without Minimum Speech Time and with a higher threshold. Lookahead `20 ms`; more word starts in time than today (`77 / 61 %` against `64 / 48 %`). | about `137 ms` |
 | 3 | **Check the noise gate's `20 ms`**: let the speech detector listen before it, so that this delay counts as lookahead too. | about `117 ms` |
 
-The expected totals below, and the sums after them, do not have the delays added on 2026-12-29 (see above): the
+The expected totals above, and the sums after them, do not have the delays added on 2026-12-29 (see above): the
 output reserve alone is `20 ms` larger than assumed here.
 
 Each total includes the steps above it. They are calculated from the table above, not measured, and exclude the output buffer and device delay of the virtual cable, and what a real microphone takes above one block.
@@ -1755,7 +1755,7 @@ The speech gate had the same problem after rewiring; it is fixed (`KD-036`).
 - **Status**: `Resolved` (2026-12-20)
 - **Severity**: `Low`
 - **Component**: `src/diagnostics/debug_sample_capture_service/`
-- **Reported During**: GitHub Actions, `test (windows-latest, py3.12)`, run 50662921543, 2026-12-20 (the log is `.venv/temp/fail-windows.txt`)
+- **Reported During**: GitHub Actions, `test (windows-latest, py3.12)`, run 50662921543, 2026-12-20 (the log is not in Git)
 
 #### Observed Behavior
 - `test_log_excerpt_includes_preroll_and_completion_is_logged` failed on the Windows runner only: `assert 'capture DONE: <id>' in ''`. The other 1231 tests passed. It passes locally and on faster machines.
@@ -1766,7 +1766,7 @@ The speech gate had the same problem after rewiring; it is fixed (`KD-036`).
 
 #### Resolution
 - The log entry is written before the final state is published (also on the failure path), so `DONE`/`FAILED` means everything is recorded.
-- Tests: the existing `test_debug_sample_capture_service.py` test now holds. Docs deck CFG `173.json` regenerated.
+- Tests: the existing `test_debug_sample_capture_service.py` test now holds. Docs deck data regenerated.
 
 ---
 
@@ -1805,8 +1805,6 @@ The speech gate had the same problem after rewiring; it is fixed (`KD-036`).
 #### Resolution
 - Both workers use `WorkerThread` (`src/common`). A start takes back the stop request, or waits for a thread that is already leaving and starts a new one.
 - Tests: `tests/test_common/test_worker_thread.py`, `tests/test_dsp/test_speech_gate_lifecycle.py`.
-
-----
 
 ---
 
@@ -1934,8 +1932,8 @@ The speech gate had the same problem after rewiring; it is fixed (`KD-036`).
 ```markdown
 ### `KD-XXX` — Short Descriptive Title
 
-- **Status**: `Open | In Progress | Deferred | Resolved`
-- **Severity**: `Low | Medium | High | Critical`
+- **Status**: `Open | In Progress | Mitigated | Deferred | Resolved`
+- **Severity**: `Very Low | Low | Medium | High | Critical`
 - **Component**: `module/path.py`
 - **Reported During**: `Milestone / Test Case / Date`
 
