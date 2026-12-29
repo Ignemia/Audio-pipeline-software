@@ -23,8 +23,7 @@ button, input, select, textarea {
   letter-spacing: inherit;
 }
 
-/* Desktop Simulation Workbench */
-
+// Desktop Simulation Workbench
 .ra-desktop-workbench {
   width: 100vw;
   height: 100vh;
@@ -34,8 +33,7 @@ button, input, select, textarea {
   overflow: hidden;
 }
 
-/* Desktop Viewport (Centers the Window) */
-
+// Desktop Viewport (Centers the Window)
 .ra-desktop-viewport {
   flex: 1;
   display: flex;
@@ -46,8 +44,7 @@ button, input, select, textarea {
   padding: 24px;
 }
 
-/* Native-Style Resizable Desktop Application Window */
-
+// Native-Style Resizable Desktop Application Window
 .ra-app-window {
   position: relative;
   display: flex;
@@ -63,8 +60,7 @@ button, input, select, textarea {
   box-shadow: var(--shadow-window-resizing), 0 0 0 1px var(--accent), 0 0 16px token-mix('accent', 30%);
 }
 
-/* Window Chrome / Titlebar */
-
+// Window Chrome / Titlebar
 .ra-window-titlebar {
   height: 34px;
   border-bottom: 1px solid var(--border);
@@ -124,8 +120,7 @@ button, input, select, textarea {
   background: var(--danger);
 }
 
-/* Inner App Frame */
-
+// Inner App Frame
 .ra-app-inner-frame {
   flex: 1;
   position: relative;
@@ -136,8 +131,7 @@ button, input, select, textarea {
   border-bottom-right-radius: var(--radius-frame);
 }
 
-/* 8-Directional Native Window Resize Handles */
-
+// 8-Directional Native Window Resize Handles
 .ra-resize-handle {
   position: absolute;
   z-index: var(--z-window-resize);
@@ -220,18 +214,23 @@ button, input, select, textarea {
   opacity: 1;
 }
 
-.ra-rh-t:hover,
+.ra-rh-t:hover {
+  background: token-mix('accent', 35%);
+}
+
 .ra-rh-b:hover {
   background: token-mix('accent', 35%);
 }
 
-.ra-rh-l:hover,
+.ra-rh-l:hover {
+  background: token-mix('accent', 35%);
+}
+
 .ra-rh-r:hover {
   background: token-mix('accent', 35%);
 }
 
-/* Subtle background grid pattern */
-
+// Subtle background grid pattern
 .ra-canvas-bg {
   position: absolute;
   inset: 0;
@@ -241,8 +240,7 @@ button, input, select, textarea {
   display: block;
 }
 
-/* SVG Connection Lines Overlay */
-
+// SVG Connection Lines Overlay
 .ra-wires-svg {
   position: absolute;
   top: 0;
@@ -280,8 +278,7 @@ button, input, select, textarea {
   filter: drop-shadow(token-mix('status-red', 60%) 0px 0px 8px);
 }
 
-/* Centered Nodes Flow Container (Absolute Canvas for Free Dragging) */
-
+// Centered Nodes Flow Container (Absolute Canvas for Free Dragging)
 .ra-nodes-flow-container {
   position: relative;
   z-index: var(--z-nodes);
@@ -290,8 +287,7 @@ button, input, select, textarea {
   padding: 20px;
 }
 
-/* Clean Audio Node Card (Draggable Anywhere) */
-
+// Clean Audio Node Card (Draggable Anywhere)
 .ra-audio-node {
   position: absolute;
   cursor: grab;
@@ -349,8 +345,7 @@ button, input, select, textarea {
   margin-bottom: 0;
 }
 
-/* Connection Pins Base */
-
+// Connection Pins Base
 .ra-pin {
   position: absolute;
   border: 2px solid var(--wire-color);
@@ -359,8 +354,7 @@ button, input, select, textarea {
   transition: border-color 0.15s, box-shadow 0.15s;
 }
 
-/* Geometric Sockets: Square Inputs vs Circular Outputs */
-
+// Geometric Sockets: Square Inputs vs Circular Outputs
 .ra-pin-in {
   border-radius: 2px;
 }
@@ -369,9 +363,8 @@ button, input, select, textarea {
   border-radius: 50%;
 }
 
-/* Hover, Active & Snap Target States. The dock style of wireGeometry.ts places and centres a pin;
-   a state only grows it, with `scale`, so that its middle stays on the card edge. */
-
+// Hover, Active & Snap Target States. The dock style of wireGeometry.ts places and centres a pin; a state only grows
+// it, with `scale`, so that its middle stays on the card edge
 .ra-pin[class*="pin-dock-"]:hover {
   scale: 1.35;
   border-color: var(--accent-sky);
@@ -396,8 +389,7 @@ button, input, select, textarea {
   to { box-shadow: 0 0 16px var(--accent-sky); }
 }
 
-/* Temporary Live Wire on Drag / Click-Connect */
-
+// Temporary Live Wire on Drag / Click-Connect
 .ra-wire-temp {
   fill: none;
   stroke: var(--accent-sky);

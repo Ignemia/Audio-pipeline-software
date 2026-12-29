@@ -36,40 +36,40 @@ const snapshot = computed(() => {
 </script>
 
 <template>
-  <section id="ra-review-panel-kpi" class="ra-kpi-row" v-bind="panel">
-    <div class="ra-kpi-card">
-      <div class="ra-kpi-label">Microphone</div>
-      <div id="ra-kpi-mic" class="ra-kpi-val ra-kpi-val--mic" :title="micName">{{ micName }}</div>
+  <section id="ra-review-panel-kpi" class="ra-compare__kpis" v-bind="panel">
+    <div class="ra-kpi">
+      <div class="ra-kpi__label">Microphone</div>
+      <div id="ra-kpi-mic" class="ra-kpi__value ra-kpi__value--mic" :title="micName">{{ micName }}</div>
     </div>
-    <div class="ra-kpi-card">
-      <div class="ra-kpi-label">Monitored</div>
-      <div id="ra-kpi-audition" class="ra-kpi-val ra-kpi-val--target" :title="heard">{{ heard || 'Master Output' }}</div>
+    <div class="ra-kpi">
+      <div class="ra-kpi__label">Monitored</div>
+      <div id="ra-kpi-audition" class="ra-kpi__value ra-kpi__value--target" :title="heard">{{ heard || 'Master Output' }}</div>
     </div>
-    <div class="ra-kpi-card" title="Louder or quieter than the microphone at the loudest moment (B minus A)">
-      <div class="ra-kpi-label">Loudest Moment</div>
-      <div id="ra-kpi-peak-delta" class="ra-kpi-val">{{ signed(take.peak_delta_db) }}</div>
+    <div class="ra-kpi" title="Louder or quieter than the microphone at the loudest moment (B minus A)">
+      <div class="ra-kpi__label">Loudest Moment</div>
+      <div id="ra-kpi-peak-delta" class="ra-kpi__value">{{ signed(take.peak_delta_db) }}</div>
     </div>
-    <div class="ra-kpi-card" title="Louder or quieter than the microphone on average (B minus A)">
-      <div class="ra-kpi-label">Average Loudness</div>
-      <div id="ra-kpi-rms-delta" class="ra-kpi-val">{{ signed(take.rms_delta_db) }}</div>
+    <div class="ra-kpi" title="Louder or quieter than the microphone on average (B minus A)">
+      <div class="ra-kpi__label">Average Loudness</div>
+      <div id="ra-kpi-rms-delta" class="ra-kpi__value">{{ signed(take.rms_delta_db) }}</div>
     </div>
-    <div class="ra-kpi-card">
-      <div class="ra-kpi-label">Sample Rate</div>
-      <div id="ra-kpi-sr" class="ra-kpi-val">{{ Number(take.sample_rate || APP_SAMPLE_RATE).toLocaleString() }} Hz</div>
+    <div class="ra-kpi">
+      <div class="ra-kpi__label">Sample Rate</div>
+      <div id="ra-kpi-sr" class="ra-kpi__value">{{ Number(take.sample_rate || APP_SAMPLE_RATE).toLocaleString() }} Hz</div>
     </div>
   </section>
 
-  <section id="ra-review-panel-snapshot" class="ra-snapshot-card" v-bind="panel">
-    <p v-if="take.notice" class="ra-take-notice" role="note">{{ take.notice }}</p>
-    <div class="ra-snapshot-title">Settings Used for This Recording</div>
-    <div id="ra-snapshot-grid" class="ra-snapshot-grid">
-      <div v-if="snapshot.length === 0" class="ra-snap-params">No settings were saved with this recording.</div>
-      <div v-for="n in snapshot" :key="n.nodeId" class="ra-snap-node" :class="{ 'is-selected': n.isSelected }">
-        <div class="ra-snap-node-head">
+  <section id="ra-review-panel-snapshot" class="ra-snapshot" v-bind="panel">
+    <p v-if="take.notice" class="ra-compare__notice" role="note">{{ take.notice }}</p>
+    <div class="ra-snapshot__title">Settings Used for This Recording</div>
+    <div id="ra-snapshot-grid" class="ra-snapshot__grid">
+      <div v-if="snapshot.length === 0" class="ra-snapshot__params">No settings were saved with this recording.</div>
+      <div v-for="n in snapshot" :key="n.nodeId" class="ra-snapshot__node" :class="{ 'is-selected': n.isSelected }">
+        <div class="ra-snapshot__node-header">
           <span>{{ n.title }}</span>
-          <span class="ra-snap-status" :class="{ 'is-off': !n.isOn }">{{ n.isOn ? 'ON' : 'OFF' }}</span>
+          <span class="ra-snapshot__status" :class="{ 'is-off': !n.isOn }">{{ n.isOn ? 'ON' : 'OFF' }}</span>
         </div>
-        <div class="ra-snap-params" :title="n.details">{{ n.text }}</div>
+        <div class="ra-snapshot__params" :title="n.details">{{ n.text }}</div>
       </div>
     </div>
   </section>

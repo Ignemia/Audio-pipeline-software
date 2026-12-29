@@ -1,6 +1,6 @@
 // Node settings in a small or low window: everything fits without scrolling. The live card is a tab of its own there.
-// `is-compact` comes from the app window, or from the dialog's overlay alone below TIGHT_DIALOG_BELOW.
 
+// `is-compact` comes from the app window, or from the dialog's overlay alone below TIGHT_DIALOG_BELOW.
 // Small window: the live card is a tab of its own, and a value is beside its name
 .is-compact .ra-node-overlay, .ra-node-overlay.is-compact {
   padding: 6px;
@@ -75,7 +75,11 @@
   font-size: 10.5px;
 }
 
-.is-compact .ra-node-dialog .ra-param-select, .is-compact .ra-node-dialog .ra-form-select {
+.is-compact .ra-node-dialog .ra-param-select {
+  height: 28px;
+}
+
+.is-compact .ra-node-dialog .ra-form-select {
   height: 28px;
 }
 
@@ -126,7 +130,19 @@
   width: 116px;
 }
 
-.is-compact .ra-eq-band-label, .is-compact .ra-eq-curve-label, .is-compact .ra-eq-toggle-btn, .is-compact .ra-btn-adv-reset-log {
+.is-compact .ra-eq-band-label {
+  white-space: nowrap;
+}
+
+.is-compact .ra-eq-curve-label {
+  white-space: nowrap;
+}
+
+.is-compact .ra-eq-toggle-btn {
+  white-space: nowrap;
+}
+
+.is-compact .ra-btn-adv-reset-log {
   white-space: nowrap;
 }
 
@@ -138,7 +154,17 @@
   gap: 1px;
 }
 
-.is-compact .ra-live-card--gate, .is-compact .ra-scream-guard-card, .is-compact .ra-live-card--dsp {
+.is-compact .ra-live-card--gate {
+  padding: 8px 12px;
+  gap: 6px;
+}
+
+.is-compact .ra-scream-guard-card {
+  padding: 8px 12px;
+  gap: 6px;
+}
+
+.is-compact .ra-live-card--dsp {
   padding: 8px 12px;
   gap: 6px;
 }
@@ -179,10 +205,10 @@
   padding: 0 10px;
   font-size: 10px;
   white-space: nowrap;
+}
 
-  input[type=checkbox] {
-    transform: scale(0.75);
-  }
+.is-compact .ra-node-dialog .ra-aec-solo-guard-bar input[type=checkbox] {
+  transform: scale(0.75);
 }
 
 .is-compact .ra-node-dialog .ra-vout-row {
@@ -195,38 +221,44 @@
   grid-template-columns: 1fr 1fr;
   grid-auto-flow: row dense;
   column-gap: 12px;
+}
 
-  > * {
-    grid-column: 1 / -1;
-  }
+.is-compact .ra-node-dialog .ra-denoise-device-card > * {
+  grid-column: 1 / -1;
+}
 
-  > .ra-param-label-row, > select {
-    grid-column: 1;
-  }
+.is-compact .ra-node-dialog .ra-denoise-device-card > .ra-param-label-row {
+  grid-column: 1;
+}
 
-  > .ra-param-label-row--spaced, > .ra-denoise-device-card__model {
-    grid-column: 2;
-  }
+.is-compact .ra-node-dialog .ra-denoise-device-card > select {
+  grid-column: 1;
+  grid-row: 2;
+}
 
-  > .ra-param-label-row:first-child, > .ra-param-label-row--spaced {
-    grid-row: 1;
-  }
+.is-compact .ra-node-dialog .ra-denoise-device-card > .ra-param-label-row--spaced {
+  grid-column: 2;
+  grid-row: 1;
+}
 
-  > select {
-    grid-row: 2;
-  }
+.is-compact .ra-node-dialog .ra-denoise-device-card > .ra-denoise-device-card__model {
+  grid-column: 2;
+}
 
-  > .ra-param-label-row--spaced > .ra-param-name-wrap {
-    margin-top: 0;
-  }
+.is-compact .ra-node-dialog .ra-denoise-device-card > .ra-param-label-row:first-child {
+  grid-row: 1;
+}
 
-  .ra-denoise-device-card__tip {
-    ra-flex-row(8px)
-  }
+.is-compact .ra-node-dialog .ra-denoise-device-card > .ra-param-label-row--spaced > .ra-param-name-wrap {
+  margin-top: 0;
+}
 
-  .ra-denoise-use-btn {
-    margin-top: 0;
-  }
+.is-compact .ra-node-dialog .ra-denoise-device-card .ra-denoise-device-card__tip {
+  ra-flex-row(8px)
+}
+
+.is-compact .ra-node-dialog .ra-denoise-device-card .ra-denoise-use-btn {
+  margin-top: 0;
 }
 
 .is-compact .ra-denoise-model-row > .ra-param-name-wrap {

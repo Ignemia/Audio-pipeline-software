@@ -1,4 +1,5 @@
 // Base rules of live node readouts, DSP health badges, the import report and the card live strip; sv-*.styl is loaded later and wins.
+
 .ra-gate-live-foot {
   ra-flex-row(10px)
   justify-content: space-between;
@@ -53,19 +54,14 @@
   opacity: 0.85;
 }
 
-/* =========================================================================
- * Live node telemetry readouts, Momentary LUFS pill and the
- * GET /api/state dsp_health fault-containment indicator.
- * ========================================================================= */
-
+// Live node telemetry readouts, Momentary LUFS pill and the GET /api/state dsp_health fault-containment indicator
 .ra-dsp-live-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
   gap: 7px;
 }
 
-/* Per-node circuit-breaker badges */
-
+// Per-node circuit-breaker badges
 .ra-audio-node.is-faulted {
   border-color: token-mix('status-yellow', $tint-edge);
 }
@@ -205,8 +201,7 @@
   color: var(--accent-cyan);
 }
 
-/* Node card live strip: peak level (input/output) or speech gate open/closed */
-
+// Node card live strip: peak level (input/output) or speech gate open/closed
 .ra-node-meter {
   position: absolute;
   overflow: hidden;

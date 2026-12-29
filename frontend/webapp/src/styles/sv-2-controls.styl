@@ -1,41 +1,177 @@
 // Shared controls of the Simply Voice design. Loaded after the older files, so equal selectors win here.
 
+// Side room of a row in an open list
+$option-pad = 14px
+// Six rows: a longer list scrolls below its box as long as that many are seen
+$list-min-height = 168px
+
 // Every single-line control is a pill.
-.ra-btn-primary, .ra-btn-secondary, .ra-btn-bypass-badge, .ra-live-pill-btn, .ra-node-preset-bar, .ra-seg-opt-btn,
-.ra-eq-chip-btn, .ra-eq-toggle-btn, .ra-eq-lock-group,
-.ra-eq-band-count-group, .ra-eq-band-input, .ra-eq-curve-select-wrap, .ra-eq-curve-select, .ra-eq-preset-name__input,
-.ra-btn-adv-reset-log, .ra-dropup-tool-btn, .ra-dropup-tag, .ra-btn-gate-calibrate,
-.ra-btn-echo-burst, .ra-gate-state-pill, .ra-diag-led, .ra-normalizer-status-pill, .ra-scream-blocked-badge,
-.ra-buf-badge, .ra-buf-tick, .ra-import-chip, .ra-live-toast, .ra-mode-switch-wrap,
-.ra-mode-switch-btn, .ra-nav-btn, .ra-t-btn, .ra-ab-switcher, .ra-ab-btn, .ra-kbd, .ra-track-badge,
-.ra-dl-link {
+// Anything filled with a pastel carries dark text.
+.ra-btn-primary {
   border-radius: var(--radius-pill);
+  padding-left: 24px;
+  padding-right: 24px;
+  color: var(--text-on-tile);
 }
 
 // Buttons
-.ra-btn-secondary, .ra-live-pill-btn, .ra-seg-opt-btn:not(.is-active) {
+.ra-btn-secondary {
+  border-radius: var(--radius-pill);
+  background: var(--bg-control);
+  border-color: transparent;
+  color: var(--text-primary);
+}
+
+.ra-btn-bypass-badge {
+  border-radius: var(--radius-pill);
+}
+
+.ra-live-pill-btn {
+  border-radius: var(--radius-pill);
   background: var(--bg-control);
   border-color: transparent;
 }
 
-.ra-btn-secondary {
-  color: var(--text-primary);
-}
-
-.ra-btn-primary {
-  padding-left: 24px;
-  padding-right: 24px;
-}
-
-// Anything filled with a pastel carries dark text.
-.ra-btn-primary, .ra-mode-switch-btn.is-active, .ra-seg-opt-btn.is-active,
-.ra-eq-chip-btn.is-active, .ra-help-btn:hover, .ra-btn-adv-reset-log:hover,
-.ra-dropup-action-btn.ra-btn-add, .ra-scream-ceiling-tag, .ra-scream-blocked-badge.is-active {
-  color: var(--text-on-tile);
+.ra-node-preset-bar {
+  border-radius: var(--radius-pill);
 }
 
 .ra-seg-opt-btn {
+  border-radius: var(--radius-pill);
   min-height: 34px;
+}
+
+.ra-eq-chip-btn {
+  border-radius: var(--radius-pill);
+}
+
+.ra-eq-toggle-btn {
+  border-radius: var(--radius-pill);
+}
+
+.ra-eq-lock-group {
+  border-radius: var(--radius-pill);
+}
+
+.ra-eq-band-count-group {
+  border-radius: var(--radius-pill);
+}
+
+.ra-eq-band-input {
+  border-radius: var(--radius-pill);
+}
+
+.ra-eq-curve-select-wrap {
+  border-radius: var(--radius-pill);
+}
+
+.ra-eq-curve-select {
+  border-radius: var(--radius-pill);
+}
+
+.ra-eq-preset-name__input {
+  border-radius: var(--radius-pill);
+}
+
+.ra-btn-adv-reset-log {
+  border-radius: var(--radius-pill);
+}
+
+.ra-dropup-tool-btn {
+  border-radius: var(--radius-pill);
+}
+
+.ra-dropup-tag {
+  border-radius: var(--radius-pill);
+}
+
+.ra-btn-gate-calibrate {
+  border-radius: var(--radius-pill);
+}
+
+.ra-btn-echo-burst {
+  border-radius: var(--radius-pill);
+}
+
+.ra-gate-state-pill {
+  border-radius: var(--radius-pill);
+}
+
+.ra-diag-led {
+  border-radius: var(--radius-pill);
+}
+
+.ra-normalizer-status-pill {
+  border-radius: var(--radius-pill);
+}
+
+.ra-scream-blocked-badge {
+  border-radius: var(--radius-pill);
+}
+
+.ra-buf-badge {
+  border-radius: var(--radius-pill);
+}
+
+.ra-buf-tick {
+  border-radius: var(--radius-pill);
+}
+
+.ra-import-chip {
+  border-radius: var(--radius-pill);
+}
+
+.ra-live-toast {
+  border-radius: var(--radius-pill);
+}
+
+.ra-mode-switch-wrap {
+  border-radius: var(--radius-pill);
+}
+
+.ra-mode-switch-btn {
+  border-radius: var(--radius-pill);
+}
+
+.ra-nav-btn {
+  border-radius: var(--radius-pill);
+}
+
+.ra-seg-opt-btn:not(.is-active) {
+  background: var(--bg-control);
+  border-color: transparent;
+}
+
+.ra-mode-switch-btn.is-active {
+  color: var(--text-on-tile);
+}
+
+.ra-seg-opt-btn.is-active {
+  color: var(--text-on-tile);
+}
+
+.ra-eq-chip-btn.is-active {
+  color: var(--text-on-tile);
+}
+
+.ra-help-btn:hover {
+  color: var(--text-on-tile);
+}
+
+.ra-btn-adv-reset-log:hover {
+  color: var(--text-on-tile);
+}
+
+.ra-dropup-action-btn.ra-btn-add {
+  color: var(--text-on-tile);
+}
+
+.ra-scream-ceiling-tag {
+  color: var(--text-on-tile);
+}
+
+.ra-scream-blocked-badge.is-active {
+  color: var(--text-on-tile);
 }
 
 // The quieter choice of loudness and limiter: tinted when picked, not filled
@@ -68,11 +204,6 @@
 
 // A select and its open list are one box: the list hangs on the field, only the outer corners are round.
 // Only browsers that let a page style the list; others show their own.
-// Side room of a row in an open list
-$option-pad = 14px
-// Six rows: a longer list scrolls below its box as long as that many are seen
-$list-min-height = 168px
-
 @supports (appearance: base-select) {
   select, select::picker(select) {
     appearance: base-select;
@@ -262,7 +393,7 @@ input[type=checkbox]:checked::before {
 }
 
 button:focus-visible, select:focus-visible, input:focus-visible, .ra-audio-node:focus-visible,
-.ra-wave-wrap canvas:focus-visible {
+.ra-track__wave canvas:focus-visible {
   outline: 2px solid var(--accent-light);
   outline-offset: 2px;
 }
@@ -275,29 +406,87 @@ button:disabled:not(.ra-dropup-action-btn), select:disabled {
 }
 
 // A command to run elsewhere and the place of the settings can be marked and copied; the page itself cannot.
-.ra-command, .ra-storage-card__path {
+.ra-command {
+  cursor: text;
+  user-select: text;
+}
+
+.ra-storage-card__path {
   cursor: text;
   user-select: text;
 }
 
 // Cards
-.ra-param-card, .ra-live-card, .ra-vocal-normalizer-card, .ra-scream-guard-card, .ra-overarching-preset-card,
+// A setting: its name on top, the control, and the value at the bottom right
+.ra-param-card {
+  background: var(--bg-surface);
+  border-color: transparent;
+  border-radius: var(--radius-card);
+  display: flex;
+  flex-direction: column;
+  padding: 8px 14px 7px;
+}
+
+.ra-live-card {
+  background: var(--bg-surface);
+  border-color: transparent;
+  border-radius: var(--radius-card);
+}
+
+.ra-vocal-normalizer-card {
+  background: var(--bg-surface);
+  border-color: transparent;
+  border-radius: var(--radius-card);
+}
+
+.ra-scream-guard-card {
+  background: var(--bg-surface);
+  border-color: transparent;
+  border-radius: var(--radius-card);
+}
+
+.ra-overarching-preset-card {
+  background: var(--bg-surface);
+  border-color: transparent;
+  border-radius: var(--radius-card);
+}
+
 .ra-anc-diagram-card {
   background: var(--bg-surface);
   border-color: transparent;
   border-radius: var(--radius-card);
 }
 
-.ra-eq-preset-bar, .ra-eq-canvas-box, .ra-eq-faders-row, .ra-buf-slider-wrap, .ra-buf-desc, .ra-preset-details-summary,
-.ra-anc-flow-in, .ra-anc-flow-out {
+.ra-eq-preset-bar {
   border-radius: var(--radius-box);
 }
 
-// A setting: its name on top, the control, and the value at the bottom right
-.ra-param-card {
-  display: flex;
-  flex-direction: column;
-  padding: 8px 14px 7px;
+.ra-eq-canvas-box {
+  border-radius: var(--radius-box);
+}
+
+.ra-eq-faders-row {
+  border-radius: var(--radius-box);
+}
+
+.ra-buf-slider-wrap {
+  border-radius: var(--radius-box);
+}
+
+.ra-buf-desc {
+  border-radius: var(--radius-box);
+}
+
+.ra-preset-details-summary {
+  border-radius: var(--radius-box);
+}
+
+.ra-anc-flow-in {
+  border-radius: var(--radius-box);
+}
+
+.ra-anc-flow-out {
+  border-radius: var(--radius-box);
 }
 
 .ra-param-card > .ra-param-label-row {

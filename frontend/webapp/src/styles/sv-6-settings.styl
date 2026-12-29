@@ -24,8 +24,24 @@
   flex: 0 100 23px;
 }
 
-.ra-settings-body, .ra-storage-card {
+.ra-settings-body {
   order: 2;
+  display: flex;
+  flex: none;
+  gap: 28px;
+  padding: 24px 0 12px;
+}
+
+// Where the settings are kept
+.ra-storage-card {
+  order: 2;
+  ra-flex-row(14px)
+  flex: none;
+  flex-wrap: wrap;
+  padding: 12px 14px;
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-card);
+  background: var(--bg-surface);
 }
 
 .ra-settings-notice ~ .ra-settings-body {
@@ -92,13 +108,6 @@
   font-size: 12px;
 }
 
-.ra-settings-body {
-  display: flex;
-  flex: none;
-  gap: 28px;
-  padding: 24px 0 12px;
-}
-
 .ra-settings-column {
   display: flex;
   flex: 1 1 0;
@@ -139,23 +148,14 @@
   color: var(--accent-cyan);
 }
 
-.ra-buf-desc, .ra-buf-slider-wrap {
+.ra-buf-desc {
   border-color: transparent;
   background: var(--bg-surface);
-}
-
-.ra-buf-desc {
   padding: 10px 14px;
 }
 
-// Where the settings are kept
-.ra-storage-card {
-  ra-flex-row(14px)
-  flex: none;
-  flex-wrap: wrap;
-  padding: 12px 14px;
-  border: 1px solid var(--border-default);
-  border-radius: var(--radius-card);
+.ra-buf-slider-wrap {
+  border-color: transparent;
   background: var(--bg-surface);
 }
 
@@ -243,7 +243,10 @@
 }
 
 // The tabs already name the sections.
-.ra-settings-page.has-tabs .ra-settings-line,
+.ra-settings-page.has-tabs .ra-settings-line {
+  display: none;
+}
+
 .ra-settings-page.has-tabs .ra-settings-section-title {
   display: none;
 }
@@ -258,7 +261,10 @@
   padding-bottom: 8px;
 }
 
-.ra-app-window.is-compact .ra-settings-page.has-tabs .ra-settings-tabs,
+.ra-app-window.is-compact .ra-settings-page.has-tabs .ra-settings-tabs {
+  margin-top: 8px;
+}
+
 .ra-app-window.is-compact .ra-settings-page.has-tabs .ra-settings-notice {
   margin-top: 8px;
 }

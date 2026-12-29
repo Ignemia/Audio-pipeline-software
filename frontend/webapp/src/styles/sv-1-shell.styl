@@ -4,12 +4,13 @@
   --page-pad: 57px;
 }
 
+// Every letter of Roboto Mono is equally wide, so a small window needs them closer together.
 .ra-app-window.is-compact {
   --page-pad: 16px;
+  letter-spacing: var(--tracking-title);
 }
 
-// Every letter of Roboto Mono is equally wide, so a small window needs them closer together.
-.ra-app-window.is-compact, .ra-node-overlay.is-compact {
+.ra-node-overlay.is-compact {
   letter-spacing: var(--tracking-title);
 }
 
@@ -58,23 +59,34 @@
 }
 
 // The design's default tab look, shared by the app's tabs and the Basic / Advanced row of a node dialog
-.ra-app-tab, .ra-mode-tab {
+.ra-app-tab {
   flex: 1 1 0;
   border: solid var(--border-default);
   color: var(--text-secondary);
-}
-
-.ra-app-tab {
   border-width: 0 0 1px;
   background: var(--bg-window);
   text-decoration: none;
 }
 
-.ra-app-tab:first-child, .ra-mode-tab:first-child {
+.ra-mode-tab {
+  flex: 1 1 0;
+  border: solid var(--border-default);
+  color: var(--text-secondary);
+}
+
+.ra-app-tab:first-child {
   border-radius: 0 0 0 15px;
 }
 
-.ra-app-tab:last-child, .ra-mode-tab:last-child {
+.ra-mode-tab:first-child {
+  border-radius: 0 0 0 15px;
+}
+
+.ra-app-tab:last-child {
+  border-radius: 0 0 15px 0;
+}
+
+.ra-mode-tab:last-child {
   border-radius: 0 0 15px 0;
 }
 
@@ -91,9 +103,10 @@
 
 .ra-app-tab:focus-visible {
   outline: 2px solid var(--accent-light);
+  outline-offset: -3px;
 }
 
-.ra-app-tab:focus-visible, .ra-mode-tab:focus-visible {
+.ra-mode-tab:focus-visible {
   outline-offset: -3px;
 }
 
@@ -139,7 +152,12 @@
   cursor: pointer;
 }
 
-.ra-round-btn:hover, .ra-btn-add-node:hover {
+.ra-round-btn:hover {
+  border-color: var(--border-strong);
+  background: var(--bg-chip);
+}
+
+.ra-btn-add-node:hover {
   border-color: var(--border-strong);
   background: var(--bg-chip);
 }
@@ -339,7 +357,11 @@
   cursor: pointer;
 }
 
-.ra-test-bar__btn:hover, .ra-choice-row__btn:hover {
+.ra-test-bar__btn:hover {
+  color: var(--text-primary);
+}
+
+.ra-choice-row__btn:hover {
   color: var(--text-primary);
 }
 

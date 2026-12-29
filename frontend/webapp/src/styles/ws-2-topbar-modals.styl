@@ -1,4 +1,5 @@
 // Base rules of dialogs, their mode switch, preset bar and footer, and the workstation and preset cards; sv-*.styl is loaded later and wins.
+
 .ra-wire-temp.ra-wire-temp-anc {
   stroke: var(--status-amber);
   filter: drop-shadow(token-mix('status-amber', 70%) 0px 0px 8px);
@@ -26,10 +27,7 @@
   color: var(--text-on-accent);
 }
 
-/* =========================================================================
- * Centered Popup Modals (With Blur Backdrop)
- * ========================================================================= */
-
+// Centered Popup Modals (With Blur Backdrop)
 .ra-modal-overlay {
   position: absolute;
   inset: 0;
@@ -93,8 +91,7 @@
   color: var(--text-on-accent);
 }
 
-/* Display switches of the equalizer in the node dialog head */
-
+// Display switches of the equalizer in the node dialog head
 .ra-mode-switch-wrap {
   display: flex;
   background: var(--bg-input);
@@ -122,30 +119,39 @@
   background: var(--accent);
 }
 
-/* The equalizer's header carries one control more: keep it on one line, tighter in a small window. */
-
+// The equalizer's header carries one control more: keep it on one line, tighter in a small window
 .ra-modal-header.has-spectrum-switch .ra-modal-title-left > * {
   white-space: nowrap;
 }
 
 .ra-app-window.is-compact .ra-modal-header.has-spectrum-switch {
   padding: 0 10px;
+}
 
-  .ra-modal-title-left {
-    gap: 6px;
-  }
+.ra-app-window.is-compact .ra-modal-header.has-spectrum-switch .ra-modal-title-left {
+  gap: 6px;
+}
 
-  .ra-modal-title {
-    font-size: 12px;
-  }
+.ra-app-window.is-compact .ra-modal-header.has-spectrum-switch .ra-modal-title {
+  font-size: 12px;
+}
 
-  .ra-mode-switch-btn,
-  .ra-btn-bypass-badge,
-  .ra-live-pill-btn {
-    padding-left: 6px;
-    padding-right: 6px;
-    font-size: 10.5px;
-  }
+.ra-app-window.is-compact .ra-modal-header.has-spectrum-switch .ra-mode-switch-btn {
+  padding-left: 6px;
+  padding-right: 6px;
+  font-size: 10.5px;
+}
+
+.ra-app-window.is-compact .ra-modal-header.has-spectrum-switch .ra-btn-bypass-badge {
+  padding-left: 6px;
+  padding-right: 6px;
+  font-size: 10.5px;
+}
+
+.ra-app-window.is-compact .ra-modal-header.has-spectrum-switch .ra-live-pill-btn {
+  padding-left: 6px;
+  padding-right: 6px;
+  font-size: 10.5px;
 }
 
 .ra-btn-bypass-badge {
@@ -172,8 +178,7 @@
   position: relative;
 }
 
-/* Node Preset Quick Selection Bar */
-
+// Node Preset Quick Selection Bar
 .ra-node-preset-bar {
   ra-flex-row(10px)
   justify-content: space-between;
@@ -197,8 +202,7 @@
   border-color: var(--accent);
 }
 
-/* Modal Footer with Deliberate OK & Cancel */
-
+// Modal Footer with Deliberate OK & Cancel
 .ra-modal-footer {
   height: 52px;
   padding: 0 18px;
@@ -236,8 +240,7 @@
   border-color: var(--accent-light);
 }
 
-/* Global Settings: Workstation Mode & Overarching Presets */
-
+// Global Settings: Workstation Mode & Overarching Presets
 .ra-settings-section-title {
   font-weight: 700;
   margin-bottom: 2px;
@@ -295,8 +298,7 @@
   background: transparent;
 }
 
-/* Overarching Preset Card in Global Settings */
-
+// Overarching Preset Card in Global Settings
 .ra-overarching-preset-card {
   border: 1px solid var(--border);
   padding: 12px 14px;
@@ -334,8 +336,7 @@
   background: var(--accent);
 }
 
-/* Controls Grid in Popup */
-
+// Controls Grid in Popup
 .ra-param-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
@@ -357,8 +358,7 @@
   ra-flex-row(8px)
 }
 
-/* Small Question Mark Help Badge */
-
+// Small Question Mark Help Badge
 .ra-help-btn {
   display: inline-flex;
   align-items: center;
@@ -393,8 +393,7 @@
   width: 100%;
 }
 
-/* Segmented selector buttons inside card */
-
+// Segmented selector buttons inside card
 .ra-seg-options {
   display: flex;
   gap: 6px;
@@ -418,8 +417,7 @@
   font-weight: 600;
 }
 
-/* User Clarification Popover Card */
-
+// User Clarification Popover Card
 .ra-help-popover {
   z-index: var(--z-help);
   background: var(--bg-tooltip);
@@ -440,4 +438,3 @@
   font-weight: 700;
   color: var(--text-on-accent);
 }
-

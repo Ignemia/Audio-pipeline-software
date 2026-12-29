@@ -1,4 +1,5 @@
 // Inside a node's settings: sub-tabs, two-line choices and the parts only one node has.
+
 .ra-subtabs {
   grid-column: 1 / -1;
 }
@@ -39,7 +40,11 @@
   background: var(--bg-chip);
 }
 
-.ra-param-card--wide, .ra-subtabs__panel > .ra-param-card:only-child {
+.ra-param-card--wide {
+  grid-column: 1 / -1;
+}
+
+.ra-subtabs__panel > .ra-param-card:only-child {
   grid-column: 1 / -1;
 }
 
@@ -60,13 +65,13 @@
 // Every mark in the same cell; RaSliderScale.vue moves each to its value.
 .ra-param-scale--placed {
   display: grid;
+}
 
-  > span {
-    position: relative;
-    grid-area: 1 / 1;
-    justify-self: start;
-    white-space: nowrap;
-  }
+.ra-param-scale--placed > span {
+  position: relative;
+  grid-area: 1 / 1;
+  justify-self: start;
+  white-space: nowrap;
 }
 
 .ra-two-line {
@@ -150,25 +155,23 @@
 }
 
 // Echo cancellation has the most to show: tighter, so that its live card stays above the tabs
-.ra-node-dialog:has(.ra-live-card--aec) {
-  .ra-modal-body {
-    gap: 8px;
-    padding-top: 8px;
-    padding-bottom: 8px;
-  }
+.ra-node-dialog:has(.ra-live-card--aec) .ra-modal-body {
+  gap: 8px;
+  padding-top: 8px;
+  padding-bottom: 8px;
+}
 
-  .ra-param-grid {
-    gap: 10px;
-  }
+.ra-node-dialog:has(.ra-live-card--aec) .ra-param-grid {
+  gap: 10px;
+}
 
-  .ra-subtabs__panel {
-    row-gap: 8px;
-  }
+.ra-node-dialog:has(.ra-live-card--aec) .ra-subtabs__panel {
+  row-gap: 8px;
+}
 
-  .ra-live-card--aec .ra-live-card__tile {
-    padding-top: 5px;
-    padding-bottom: 5px;
-  }
+.ra-node-dialog:has(.ra-live-card--aec) .ra-live-card--aec .ra-live-card__tile {
+  padding-top: 5px;
+  padding-bottom: 5px;
 }
 
 // Live cards
@@ -219,7 +222,19 @@
   border-radius: 0 var(--radius-pill) var(--radius-pill) 0;
 }
 
-.ra-io-meter-track, .ra-gate-live-track, .ra-normalizer-meter-lane, .ra-scream-meter-lane {
+.ra-io-meter-track {
+  border-radius: var(--radius-pill);
+}
+
+.ra-gate-live-track {
+  border-radius: var(--radius-pill);
+}
+
+.ra-normalizer-meter-lane {
+  border-radius: var(--radius-pill);
+}
+
+.ra-scream-meter-lane {
   border-radius: var(--radius-pill);
 }
 
@@ -293,7 +308,11 @@
 }
 
 // Equalizer
-.ra-eq-preset-bar .ra-preset-select, .ra-eq-preset-bar__select {
+.ra-eq-preset-bar .ra-preset-select {
+  height: 26px;
+}
+
+.ra-eq-preset-bar__select {
   height: 26px;
 }
 
@@ -323,14 +342,12 @@
 }
 
 // The name alone needs less room above its control than a name with a value below the control
-.ra-node-dialog .ra-param-card:not(:has(.ra-param-val)) {
-  > .ra-param-label-row > .ra-param-name-wrap {
-    margin-bottom: 4px;
-  }
+.ra-node-dialog .ra-param-card:not(:has(.ra-param-val)) > .ra-param-label-row > .ra-param-name-wrap {
+  margin-bottom: 4px;
+}
 
-  > .ra-seg-options {
-    margin-top: 0;
-  }
+.ra-node-dialog .ra-param-card:not(:has(.ra-param-val)) > .ra-seg-options {
+  margin-top: 0;
 }
 
 // Noise Gate, Basic: few choices, with more room
@@ -341,15 +358,19 @@
 
 .ra-seg-options--roomy {
   gap: 10px;
+}
 
-  .ra-two-line {
-    padding: 10px;
-    font-size: 12px;
-  }
+.ra-seg-options--roomy .ra-two-line {
+  padding: 10px;
+  font-size: 12px;
 }
 
 // Boxes too narrow for device and curve names: these lists are as wide as they need, at least as the box.
-.ra-aec-ref-select::picker(select), .ra-eq-curve-select::picker(select) {
+.ra-aec-ref-select::picker(select) {
+  width: max-content;
+}
+
+.ra-eq-curve-select::picker(select) {
   width: max-content;
 }
 

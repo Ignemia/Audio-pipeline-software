@@ -42,8 +42,8 @@ const panelOf = (id: ReviewPart): Record<string, string> => tabPanelAttrs(isSpli
 </script>
 
 <template>
-  <div id="ra-workspace" class="ra-workspace" :class="{ 'is-narrow': isNarrowCompare, 'is-split': isSplitCompare }">
-    <div v-if="!take" id="ra-empty-state" class="ra-empty-state">
+  <div id="ra-workspace" class="ra-compare__workspace" :class="{ 'is-narrow': isNarrowCompare, 'is-split': isSplitCompare }">
+    <div v-if="!take" id="ra-empty-state" class="ra-compare__empty">
       <h2 v-if="missing === 'loading'">Loading Recordings…</h2>
       <template v-else-if="missing === 'unreachable'">
         <h2>Recordings Not Available</h2>
@@ -60,32 +60,32 @@ const panelOf = (id: ReviewPart): Record<string, string> => tabPanelAttrs(isSpli
       </template>
     </div>
 
-    <div v-else id="ra-review-content" class="ra-review-content">
+    <div v-else id="ra-review-content" class="ra-compare__content">
       <RaTabRow v-if="isSplitCompare" class="ra-subtabs__row" :tabs="PARTS" :active="part" tab-class="ra-subtabs__tab" @select="part = $event" />
 
-      <section v-show="shows('sound')" id="ra-review-panel-transport" class="ra-transport-bar" v-bind="panelOf('sound')">
-        <div class="ra-transport-controls">
-          <button id="ra-btn-play" type="button" class="ra-t-btn ra-t-btn--primary" @click="comparePlayer.togglePlay()">
+      <section v-show="shows('sound')" id="ra-review-panel-transport" class="ra-transport" v-bind="panelOf('sound')">
+        <div class="ra-transport__controls">
+          <button id="ra-btn-play" type="button" class="ra-transport__btn ra-transport__btn--primary" @click="comparePlayer.togglePlay()">
             <svg aria-hidden="true" width="10" height="10" viewBox="0 0 10 10" fill="currentColor"><path :d="review.isPlaying ? 'M2 1h2v8H2zM6 1h2v8H6z' : 'M2 1l7 4-7 4z'"></path></svg><span>{{ review.isPlaying ? 'Pause' : 'Play' }}</span>
           </button>
-          <button id="ra-btn-stop" type="button" class="ra-t-btn" @click="comparePlayer.stop(true)">
+          <button id="ra-btn-stop" type="button" class="ra-transport__btn" @click="comparePlayer.stop(true)">
             <svg aria-hidden="true" width="10" height="10" viewBox="0 0 10 10" fill="currentColor"><path d="M1.5 1.5h7v7h-7z"></path></svg><span>Stop</span>
           </button>
-          <button id="ra-btn-loop" type="button" class="ra-t-btn" :class="{ 'is-on': review.isLooping }" :aria-pressed="review.isLooping" @click="comparePlayer.toggleLoop()">
+          <button id="ra-btn-loop" type="button" class="ra-transport__btn" :class="{ 'is-on': review.isLooping }" :aria-pressed="review.isLooping" @click="comparePlayer.toggleLoop()">
             <svg aria-hidden="true" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M17 3l4 4-4 4M3 11V9a2 2 0 0 1 2-2h16M7 21l-4-4 4-4M21 13v2a2 2 0 0 1-2 2H3"></path></svg><span>Loop: {{ review.isLooping ? 'ON' : 'OFF' }}</span>
           </button>
         </div>
 
-        <RaChoiceRow class="ra-ab-switcher" aria-label="Track you hear" button-class="ra-ab-btn" :options="trackChoices"
+        <RaChoiceRow class="ra-transport__ab" aria-label="Track you hear" button-class="ra-transport__ab-btn" :options="trackChoices"
           :value="review.activeTrack" @change="comparePlayer.setActiveTrack($event)" />
 
-        <label class="ra-vol-wrap">
+        <label class="ra-transport__volume">
           <span>Volume</span>
           <input id="ra-vol-slider" type="range" min="0" max="1.5" step="0.02" :value="review.volume" title="Volume of the playback" aria-label="Volume of the playback" @input="comparePlayer.setVolume(($event.target as HTMLInputElement).value)">
         </label>
       </section>
 
-      <section v-show="shows('sound')" id="ra-review-panel-tracks" class="ra-tracks-grid" v-bind="panelOf('sound')">
+      <section v-show="shows('sound')" id="ra-review-panel-tracks" class="ra-compare__tracks" v-bind="panelOf('sound')">
         <RaReviewTrackCard track="raw" name="Raw Microphone Input" :is-heard="isA" :url="take.raw_audio_url" :peak-db="take.raw_peak_dbfs" :rms-db="take.raw_rms_dbfs" />
         <RaReviewTrackCard track="proc" :name="trackBName" :is-heard="!isA" :url="take.processed_audio_url" :peak-db="take.proc_peak_dbfs" :rms-db="take.proc_rms_dbfs" />
       </section>

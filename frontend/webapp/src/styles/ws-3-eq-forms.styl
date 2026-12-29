@@ -1,5 +1,9 @@
 // Base rules of the help popover, the equalizer, form fields and the loudness meter; sv-*.styl is loaded later and wins.
 
+// The target zone of the loudness meter; the frame around it uses the same place and width.
+$target-zone-left = 32%
+$target-zone-width = 40%
+
 .ra-help-popover-desc {
   color: var(--text-soft);
 }
@@ -36,8 +40,7 @@
   font-weight: 600;
 }
 
-/* EQ Canvas, Band Controls & Faders inside Popup */
-
+// EQ Canvas, Band Controls & Faders inside Popup
 .ra-eq-box-wrap {
   display: flex;
   flex-direction: column;
@@ -87,8 +90,7 @@
   -moz-appearance: textfield;
 }
 
-.ra-eq-band-input::-webkit-outer-spin-button,
-.ra-eq-band-input::-webkit-inner-spin-button {
+.ra-eq-band-input::-webkit-outer-spin-button, .ra-eq-band-input::-webkit-inner-spin-button {
   -webkit-appearance: none;
   margin: 0;
 }
@@ -302,8 +304,7 @@
   position: relative;
 }
 
-/* Frequency input for Advanced Mode customization */
-
+// Frequency input for Advanced Mode customization
 .ra-fader-freq-input {
   font-size: 9.5px;
   font-weight: 700;
@@ -335,8 +336,7 @@
   color: var(--status-danger);
 }
 
-/* Fader mode badge (LP / HP indicator at extreme ends) */
-
+// Fader mode badge (LP / HP indicator at extreme ends)
 .ra-fader-filter-badge {
   height: 14px;
   font-size: 8.5px;
@@ -406,8 +406,7 @@
   color: var(--text-dim);
 }
 
-/* Form fields: group, label, select and hint */
-
+// Form fields: group, label, select and hint
 .ra-form-group {
   display: flex;
   flex-direction: column;
@@ -439,10 +438,7 @@
   font-size: 11px;
 }
 
-/* =========================================================================
- * Dynamic Vocal Normalizer (Compressor & Limiter Live Visualizers)
- * ========================================================================= */
-
+// Dynamic Vocal Normalizer (Compressor & Limiter Live Visualizers)
 .ra-vocal-normalizer-card {
   grid-column: span 2;
   border: 1px solid var(--border-hover);
@@ -499,10 +495,6 @@
   text-transform: uppercase;
 }
 
-// The target zone of the loudness meter; the frame around it uses the same place and width.
-$target-zone-left = 32%
-$target-zone-width = 40%
-
 .ra-zone-whisper {
   width: $target-zone-left;
   background: token-mix('accent-cyan', 12%);
@@ -552,8 +544,7 @@ $target-zone-width = 40%
   display: flex;
 }
 
-/* Scream Guard Limiter Visualizer */
-
+// Scream Guard Limiter Visualizer
 .ra-scream-guard-card {
   grid-column: span 2;
   border: 1px solid var(--border-hover);

@@ -42,7 +42,7 @@ test('Reset Wires asks in the add node menu', async () => {
 
 test('the × of a recording asks before the sound files go', async () => {
   review.takes = [{ recording_id: 'one' }] as typeof review.takes;
-  const button = mountComponent(RaReviewSidebar).page.find('.ra-take-delete-btn');
+  const button = mountComponent(RaReviewSidebar).page.find('.ra-take__delete');
   button.fire('click');
   await nextTick();
   assert.equal(button.textContent, 'Delete?');

@@ -1,6 +1,6 @@
 // Stats: six coloured tiles.
 
-.ra-stats-page {
+.ra-stats {
   display: grid;
   flex: 1 1 0;
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -53,31 +53,23 @@
   font-weight: 600;
 }
 
+// Dotted line: resting the mouse here explains the word.
 .ra-stat-tile__label {
   font-size: 12px;
   font-weight: 600;
-}
-
-// Dotted line: resting the mouse here explains the word.
-.ra-stat-tile__label, .ra-stat-tile__row-name {
   text-decoration: underline dotted token-mix('text-on-tile', 45%);
   text-underline-offset: 3px;
-}
-
-.ra-stat-tile__label {
   align-self: flex-start;
   cursor: help;
 }
 
+.ra-stat-tile__row-name {
+  text-decoration: underline dotted token-mix('text-on-tile', 45%);
+  text-underline-offset: 3px;
+}
+
 .ra-stat-tile__row {
   cursor: help;
-}
-
-.ra-stat-tile__rows {
-  margin-top: auto;
-}
-
-.ra-stat-tile__row {
   ra-flex-row(10px)
   justify-content: space-between;
   height: 35px; // 34 and the line above it
@@ -87,32 +79,23 @@
   white-space: nowrap;
 }
 
+.ra-stat-tile__rows {
+  margin-top: auto;
+}
+
 .ra-stat-tile__row-value {
   font-weight: 700;
 }
 
 // Tight spacing: in a small window, and in one that is too low for the rows.
-.ra-stats-page.is-tight {
+.ra-stats.is-tight {
   gap: 10px;
   padding-top: 12px;
   padding-bottom: 12px;
 }
 
-.ra-stats-page.is-tight .ra-stat-tile {
+.ra-stats.is-tight .ra-stat-tile {
   padding: 10px 14px 4px;
-}
-
-.ra-stats-page.is-tight .ra-stat-tile__title {
-  height: 18px;
-  line-height: 18px;
-}
-
-.ra-stats-page.is-tight .ra-stat-tile__main {
-  margin-top: 6px;
-}
-
-.ra-stats-page.is-tight .ra-stat-tile__row {
-  height: 21px;
 }
 
 // Smaller type and corners: only in the small window.
@@ -120,14 +103,27 @@
   border-radius: var(--radius-tile);
 }
 
+.ra-stats.is-tight .ra-stat-tile__title {
+  height: 18px;
+  line-height: 18px;
+}
+
 .ra-app-window.is-compact .ra-stat-tile__title {
   font-size: 10.5px;
+}
+
+.ra-stats.is-tight .ra-stat-tile__main {
+  margin-top: 6px;
 }
 
 .ra-app-window.is-compact .ra-stat-tile__value {
   font-size: 28px;
   letter-spacing: -0.5px;
   line-height: 30px;
+}
+
+.ra-stats.is-tight .ra-stat-tile__row {
+  height: 21px;
 }
 
 .ra-app-window.is-compact .ra-stat-tile__row {

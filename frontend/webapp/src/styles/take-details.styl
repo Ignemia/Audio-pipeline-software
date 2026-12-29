@@ -1,0 +1,149 @@
+// Compare: the numbers and the settings of the chosen take.
+
+.ra-kpi {
+  padding: 10px 12px;
+  border-radius: var(--radius-tile);
+  background: var(--bg-surface);
+}
+
+.ra-kpi__label {
+  font-size: 9.5px;
+  text-transform: uppercase;
+  color: var(--text-muted);
+  margin-bottom: 5px;
+  font-weight: 700;
+  ra-ellipsis()
+}
+
+.ra-kpi__value {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--text-on-accent);
+  ra-ellipsis()
+}
+
+// Names are longer than numbers
+.ra-kpi__value--mic {
+  font-size: 13px;
+  color: var(--accent-sky);
+}
+
+.ra-kpi__value--target {
+  font-size: 13px;
+  color: var(--status-success);
+}
+
+.ra-snapshot {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  padding: 12px 14px;
+  border-radius: var(--radius-card);
+  background: var(--bg-surface);
+}
+
+.ra-snapshot__title {
+  font-size: 12px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  color: var(--text-muted);
+  margin-bottom: 8px;
+}
+
+.ra-snapshot__grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.ra-snapshot__node {
+  background: var(--bg-panel);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-box);
+  padding: 8px 10px;
+  line-height: 1.5;
+}
+
+.ra-snapshot__node.is-selected {
+  border-color: token-mix('status-success', $tint-edge);
+  background: token-mix('status-success', 6%);
+}
+
+.ra-snapshot__node-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 4px;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--text-on-accent);
+}
+
+.ra-snapshot__status {
+  font-size: 10px;
+  color: var(--status-success);
+}
+
+.ra-snapshot__status.is-off {
+  color: var(--text-dim);
+}
+
+.ra-snapshot__params {
+  font-size: 10.5px;
+  color: var(--text-muted);
+  ra-ellipsis()
+}
+
+.is-narrow .ra-kpi, .is-compact .ra-kpi {
+  padding: 4px 10px;
+}
+
+.is-narrow .ra-kpi__label, .is-compact .ra-kpi__label {
+  margin-bottom: 1px;
+}
+
+.is-compact .ra-kpi__value {
+  font-size: 12px;
+}
+
+.is-compact .ra-snapshot {
+  padding: 7px 10px;
+}
+
+.is-compact .ra-snapshot__title {
+  margin-bottom: 5px;
+  font-size: 10.5px;
+}
+
+.is-narrow .ra-snapshot__grid {
+  gap: 5px;
+}
+
+.is-compact .ra-snapshot__grid {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 5px;
+}
+
+.is-narrow .ra-snapshot__node {
+  padding: 3px 8px;
+}
+
+.is-compact .ra-snapshot__node {
+  padding: 3px 9px;
+}
+
+.is-compact .ra-snapshot__node-header {
+  margin-bottom: 1px;
+  font-size: 11px;
+}
+
+.is-narrow .ra-snapshot__params {
+  font-size: 10px;
+}
+
+.is-compact .ra-snapshot__params {
+  font-size: 9.5px;
+}

@@ -1,6 +1,6 @@
 // Voice preset bar of the equalizer popup (M-14 task 14-002).
-// Every line of the bar keeps its height when the popup body has to scroll.
 
+// Every line of the bar keeps its height when the popup body has to scroll.
 .ra-eq-preset-bar {
   flex-shrink: 0;
   display: flex;
@@ -9,79 +9,79 @@
   background: var(--surface);
   border: 1px solid var(--border);
   padding: 8px 12px;
+}
 
-  &__row {
-    ra-flex-row(8px)
-    flex-wrap: wrap;
-  }
+.ra-eq-preset-bar__row {
+  ra-flex-row(8px)
+  flex-wrap: wrap;
+}
 
-  // Takes what the buttons leave; long names are cut inside the list box.
-  &__select {
-    flex: 1 1 140px;
-    min-width: 0;
-  }
+// Takes what the buttons leave; long names are cut inside the list box.
+.ra-eq-preset-bar__select {
+  flex: 1 1 140px;
+  min-width: 0;
+}
 
-  // Never narrower than its own title and number; the preset list gives up the room.
-  &__hidden {
-    flex: 0 0 auto;
-    min-width: max-content;
-  }
+// Never narrower than its own title and number; the preset list gives up the room.
+.ra-eq-preset-bar__hidden {
+  flex: 0 0 auto;
+  min-width: max-content;
+}
 
-  // Its names need more than the box, which stands at the right end of the line.
-  &__hidden::picker(select) {
-    width: max-content;
-    position-area: block-end span-inline-start;
-  }
+// Its names need more than the box, which stands at the right end of the line.
+.ra-eq-preset-bar__hidden::picker(select) {
+  width: max-content;
+  position-area: block-end span-inline-start;
+}
 
-  // The label and its buttons wrap to the next line together.
-  &__pitch {
-    ra-flex-row(8px)
-  }
+// The label and its buttons wrap to the next line together.
+.ra-eq-preset-bar__pitch {
+  ra-flex-row(8px)
+}
 
-  &__pitch .ra-mode-switch-btn {
-    white-space: nowrap;
-  }
+.ra-eq-preset-bar__pitch .ra-mode-switch-btn {
+  white-space: nowrap;
+}
 
-  &__note {
-    font-size: 10.5px;
-    line-height: 1.4;
-    color: var(--text-muted);
-  }
+.ra-eq-preset-bar__note {
+  font-size: 10.5px;
+  line-height: 1.4;
+  color: var(--text-muted);
+}
 
-  &__error {
-    font-size: 10.5px;
-    color: var(--danger);
-  }
+.ra-eq-preset-bar__error {
+  font-size: 10.5px;
+  color: var(--danger);
+}
 
-  .ra-eq-chip-btn {
-    padding: 4px 8px;
-    white-space: nowrap;
-  }
+.ra-eq-preset-bar .ra-eq-chip-btn {
+  padding: 4px 8px;
+  white-space: nowrap;
 }
 
 .ra-eq-preset-name {
   ra-flex-row(6px)
   flex-wrap: wrap;
+}
 
-  &__input {
-    flex: 1 1 160px;
-    min-width: 0;
-    max-width: 280px;
-    background: var(--bg-input);
-    border: 1px solid var(--border-hover);
-    color: var(--text-on-accent);
-    font-size: 11.5px;
-    padding: 4px 8px;
+.ra-eq-preset-name__input {
+  flex: 1 1 160px;
+  min-width: 0;
+  max-width: 280px;
+  background: var(--bg-input);
+  border: 1px solid var(--border-hover);
+  color: var(--text-on-accent);
+  font-size: 11.5px;
+  padding: 4px 8px;
+}
 
-    &:focus {
-      border-color: var(--accent);
-    }
-  }
+.ra-eq-preset-name__input:focus {
+  border-color: var(--accent);
+}
 
-  &__error {
-    font-size: 10.5px;
-    color: var(--danger);
-  }
+.ra-eq-preset-name__error {
+  font-size: 10.5px;
+  color: var(--danger);
 }
 
 .ra-eq-preset-hidden {
@@ -89,14 +89,14 @@
   flex-wrap: wrap;
   font-size: 10.5px;
   color: var(--text-muted);
+}
 
-  &__label {
-    font-weight: 700;
-  }
+.ra-eq-preset-hidden__label {
+  font-weight: 700;
+}
 
-  &__item {
-    display: inline-flex;
-    align-items: center;
-    gap: 5px;
-  }
+.ra-eq-preset-hidden__item {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
 }

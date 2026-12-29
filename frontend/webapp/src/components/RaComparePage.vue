@@ -37,14 +37,14 @@ onBeforeUnmount(leaveCompare);
 </script>
 
 <template>
-  <main id="ra-review-root" class="ra-compare-page">
-    <header class="ra-topbar">
-      <span class="ra-page-tag">Compare before and after</span>
-      <div class="ra-shortcut-hint">
-        <span v-for="shortcut in KEYS" :key="shortcut.key"><span class="ra-kbd">{{ shortcut.key }}</span> {{ shortcut.does }}</span>
+  <main id="ra-review-root" class="ra-compare">
+    <header class="ra-compare__bar">
+      <span class="ra-compare__tag">Compare before and after</span>
+      <div class="ra-compare__shortcuts">
+        <span v-for="shortcut in KEYS" :key="shortcut.key"><span class="ra-compare__key">{{ shortcut.key }}</span> {{ shortcut.does }}</span>
       </div>
     </header>
-    <div class="ra-layout">
+    <div class="ra-compare__layout">
       <RaReviewSidebar />
       <RaReviewWorkspace />
     </div>

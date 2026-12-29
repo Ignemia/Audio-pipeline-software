@@ -12,8 +12,7 @@
   vertical-align: middle;
 }
 
-/* A band pushed to the bottom removes its range: the whole column turns red */
-
+// A band pushed to the bottom removes its range: the whole column turns red
 input[type=range].ra-fader-slider-v.is-extreme-low {
   accent-color: token-mix('status-danger', 70%, 'text-dim');
 }
@@ -22,8 +21,12 @@ input[type=range].ra-fader-slider-v.is-extreme-low {
   border-radius: var(--radius-panel);
   background: token-mix('status-danger', 13%);
   box-shadow: 0 0 0 3px token-mix('status-danger', 13%);
+}
 
-  .ra-fader-val-input.is-val-extreme, .is-lbl-extreme {
-    color: token-mix('status-danger', 80%, 'text-dim');
-  }
+.ra-fader-col:has(.is-extreme-low) .ra-fader-val-input.is-val-extreme {
+  color: token-mix('status-danger', 80%, 'text-dim');
+}
+
+.ra-fader-col:has(.is-extreme-low) .is-lbl-extreme {
+  color: token-mix('status-danger', 80%, 'text-dim');
 }

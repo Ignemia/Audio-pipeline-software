@@ -1,10 +1,21 @@
 // The graph: node cards, pins, wires and the right-click menu.
 
+$label-gap = 6px
+$record-label-room = 84px // wide enough for "Stop 00:00"
+$cut-note-side = 112px // two round buttons and their gaps
+$cut-note-compact-left = 56px // beside the add button
+$cut-note-compact-right = 190px // two small buttons with both labels
+
 .ra-canvas-bg {
   background-image: radial-gradient(circle, var(--bg-grid-dots) 1px, transparent 1px);
 }
 
-.ra-nodes-flow-container, .ra-wires-svg {
+.ra-nodes-flow-container {
+  min-width: 1146px;
+  min-height: 600px;
+}
+
+.ra-wires-svg {
   min-width: 1146px;
   min-height: 600px;
 }
@@ -196,7 +207,12 @@
 }
 
 // Small window: the whole graph at once
-.is-compact .ra-nodes-flow-container, .is-compact .ra-wires-svg {
+.is-compact .ra-nodes-flow-container {
+  min-width: 0;
+  min-height: 0;
+}
+
+.is-compact .ra-wires-svg {
   min-width: 0;
   min-height: 0;
 }
@@ -253,7 +269,8 @@
 
 // The small card has one extra line: once a row has taken it, a later long one stays on one line.
 // A row that is long only by the words the small window hides keeps its size.
-.is-compact .ra-node-param-val.is-long:not(.is-long-by-extra), .is-compact .ra-node-param-row:has(.is-wrapped) ~ .ra-node-param-row .ra-node-param-val.is-wrapped {
+.is-compact .ra-node-param-val.is-long:not(.is-long-by-extra),
+.is-compact .ra-node-param-row:has(.is-wrapped) ~ .ra-node-param-row .ra-node-param-val.is-wrapped {
   white-space: nowrap;
   font-size: 8px;
   letter-spacing: -0.5px;
@@ -272,19 +289,25 @@
   height: 3px;
 }
 
-.is-compact .ra-round-btn, .is-compact .ra-btn-add-node {
+.is-compact .ra-round-btn {
   width: 32px;
   height: 32px;
 }
 
-.is-compact .ra-graph-actions, .is-compact .ra-add-node-wrapper {
+.is-compact .ra-btn-add-node {
+  width: 32px;
+  height: 32px;
+}
+
+.is-compact .ra-graph-actions {
+  bottom: 6px;
+}
+
+.is-compact .ra-add-node-wrapper {
   bottom: 6px;
 }
 
 // Above the buttons the labels would lie on the cards: they sit beside them, in the free strip.
-$label-gap = 6px
-$record-label-room = 84px // wide enough for "Stop 00:00"
-
 .is-compact .ra-graph-actions .ra-round-btn__label {
   top: 50%;
   bottom: auto;
@@ -303,10 +326,6 @@ $record-label-room = 84px // wide enough for "Stop 00:00"
 }
 
 // The voice is cut off: a line in the free strip between the add button and the round buttons.
-$cut-note-side = 112px // two round buttons and their gaps
-$cut-note-compact-left = 56px // beside the add button
-$cut-note-compact-right = 190px // two small buttons with both labels
-
 .ra-voice-cut {
   position: absolute;
   left: "calc(var(--page-pad) + %s)" % $cut-note-side;

@@ -54,15 +54,15 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <article :id="`ra-card-track-${info.letter}`" class="ra-track-card" :class="{ [`is-listening-${info.letter}`]: isHeard }">
-    <div class="ra-track-head">
-      <div class="ra-track-title-wrap">
-        <span class="ra-track-badge" :class="`ra-badge-${info.letter}`"><span class="ra-compact-word">TRACK </span>{{ info.letter.toUpperCase() }}</span>
-        <span :id="info.titleId" class="ra-track-name" :title="name">{{ name }}</span>
+  <article :id="`ra-card-track-${info.letter}`" class="ra-track" :class="{ [`is-listening-${info.letter}`]: isHeard }">
+    <div class="ra-track__header">
+      <div class="ra-track__title">
+        <span class="ra-track__badge" :class="`ra-track__badge--${info.letter}`"><span class="ra-compact-word">TRACK </span>{{ info.letter.toUpperCase() }}</span>
+        <span :id="info.titleId" class="ra-track__name" :title="name">{{ name }}</span>
       </div>
       <a
         :id="`ra-dl-${track}`"
-        class="ra-dl-link"
+        class="ra-track__download"
         :class="{ 'is-disabled': !url }"
         :href="url || undefined"
         :download="url ? '' : undefined"
@@ -71,7 +71,7 @@ onBeforeUnmount(() => {
         title="Download WAV"
       >⬇<span class="ra-compact-word"> WAV</span></a>
     </div>
-    <div :id="`ra-wrap-${track}`" class="ra-wave-wrap">
+    <div :id="`ra-wrap-${track}`" class="ra-track__wave">
       <canvas
         :id="`ra-wave-${track}`"
         ref="canvas"
@@ -85,11 +85,11 @@ onBeforeUnmount(() => {
         @click="onSeek"
         @keydown="onSeekKey"
       ></canvas>
-      <p v-if="review.soundProblem" class="ra-wave-problem" :role="track === ReviewConstants.TRACK_A ? 'alert' : undefined">{{ review.soundProblem }}</p>
-      <span :id="info.timeId" class="ra-wave-time ra-wave-time--now" :style="{ '--ra-wave-at': progress() }">{{ formatTime(review.positionSec) }}</span>
-      <span class="ra-wave-time ra-wave-time--total">{{ formatTime(review.durationSec) }}</span>
+      <p v-if="review.soundProblem" class="ra-track__wave-problem" :role="track === ReviewConstants.TRACK_A ? 'alert' : undefined">{{ review.soundProblem }}</p>
+      <span :id="info.timeId" class="ra-track__time ra-track__time--now" :style="{ '--ra-wave-at': progress() }">{{ formatTime(review.positionSec) }}</span>
+      <span class="ra-track__time ra-track__time--total">{{ formatTime(review.durationSec) }}</span>
     </div>
-    <div class="ra-track-foot">
+    <div class="ra-track__footer">
       <span>Peak: <b :id="`ra-stat-${track}-peak`">{{ dbfs(peakDb) }}</b></span>
       <span>RMS: <b :id="`ra-stat-${track}-rms`">{{ dbfs(rmsDb) }}</b></span>
     </div>

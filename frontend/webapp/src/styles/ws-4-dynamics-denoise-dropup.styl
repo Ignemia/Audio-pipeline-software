@@ -1,4 +1,5 @@
 // Base rules of limiter meter, ANC pins, the add-node menu and the AI Denoise panel; sv-*.styl is loaded later and wins.
+
 .ra-scream-meter-lane {
   meter-track(28px, var(--bg-inset), var(--border))
 }
@@ -70,16 +71,12 @@
   color: var(--status-yellow);
 }
 
-/* =========================================================================
- * Dynamic Node Management, Drop-up Menu & 2-In/1-Out ANC Architecture
- * ========================================================================= */
-
+// Dynamic Node Management, Drop-up Menu & 2-In/1-Out ANC Architecture
 .is-hidden {
   display: none !important;
 }
 
-/* 2-Input Pin Architecture on ANC Filter */
-
+// 2-Input Pin Architecture on ANC Filter
 .ra-node-two-in .ra-pin-in-anc {
   border-color: var(--status-amber);
   box-shadow: 0 0 6px token-mix('status-amber', 60%);
@@ -113,28 +110,28 @@
   transition: opacity 0.15s;
 }
 
-.ra-node-two-in:hover .ra-pin-in-main::before,
+.ra-node-two-in:hover .ra-pin-in-main::before {
+  opacity: 1;
+}
+
 .ra-node-two-in:hover .ra-pin-in-anc::before {
   opacity: 1;
 }
 
-/* Distinct Wire Color for ANC Ambient Reference */
-
+// Distinct Wire Color for ANC Ambient Reference
 .ra-wire-path.ra-wire-anc {
   stroke: var(--status-amber);
   stroke-dasharray: 6 3;
   filter: drop-shadow(token-mix('status-amber', 50%) 0px 0px 4px);
 }
 
-/* Floating Bottom-Left Add Node Button & Drop-up Wrapper */
-
+// Floating Bottom-Left Add Node Button & Drop-up Wrapper
 .ra-add-node-wrapper {
   position: absolute;
   z-index: var(--z-add-node);
 }
 
-/* Drop-up Menu */
-
+// Drop-up Menu
 .ra-node-dropup-menu {
   position: absolute;
   left: 0;
@@ -262,13 +259,12 @@
   white-space: nowrap;
 }
 
-/* AI Denoise panel */
-
+// AI Denoise panel
 .ra-param-label-row--spaced > .ra-param-name-wrap {
   margin-top: 10px;
 }
 
-/* A model and its state in one line; the download button on the line below */
+// A model and its state in one line; the download button on the line below
 .ra-denoise-model-row {
   ra-flex-row(8px)
   justify-content: space-between;
@@ -287,7 +283,12 @@
   gap: 5px;
 }
 
-.ra-param-label-row.ra-check-row,
+.ra-param-label-row.ra-check-row {
+  ra-flex-row(8px)
+  justify-content: flex-start;
+  cursor: pointer;
+}
+
 .ra-form-label.ra-check-row {
   ra-flex-row(8px)
   justify-content: flex-start;

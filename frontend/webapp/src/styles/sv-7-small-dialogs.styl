@@ -1,12 +1,12 @@
 // The add node menu, help, messages, virtual input, import report and profile question.
 
-// Add node menu
-// The menu is never taller than the page above its button: a longer list scrolls inside it. For that the
-// button's wrapper reaches up to the top of the page and lets the pointer through to the graph.
 $menu-gap = 8px // free strip between the open menu and the tabs
 $menu-lift = 56px // from the lower edge of the wrapper to the menu
 $menu-lift-compact = 40px
 
+// Add node menu
+// The menu is never taller than the page above its button: a longer list scrolls inside it. For that the
+// button's wrapper reaches up to the top of the page and lets the pointer through to the graph.
 .ra-add-node-wrapper {
   display: flex;
   flex-direction: column;
@@ -134,25 +134,27 @@ $menu-lift-compact = 40px
   overflow-y: auto;
   font-size: 11.5px;
   line-height: 1.45;
+}
 
-  .ra-help-popover-header, .ra-help-popover-desc, .ra-help-impact-box {
-    margin-bottom: 10px;
-  }
+.ra-help-popover.is-compact .ra-help-popover-header {
+  margin-bottom: 10px;
+  padding-bottom: 8px;
+}
 
-  .ra-help-popover-header {
-    padding-bottom: 8px;
-  }
+.ra-help-popover.is-compact .ra-help-popover-desc {
+  margin-bottom: 10px;
+}
 
-  .ra-help-impact-box {
-    gap: 8px;
-    padding: 10px 12px;
-    font-size: 11.5px;
-  }
+.ra-help-popover.is-compact .ra-help-impact-box {
+  margin-bottom: 10px;
+  gap: 8px;
+  padding: 10px 12px;
+  font-size: 11.5px;
+}
 
-  .ra-help-suggestions {
-    padding-top: 10px;
-    font-size: 11.5px;
-  }
+.ra-help-popover.is-compact .ra-help-suggestions {
+  padding-top: 10px;
+  font-size: 11.5px;
 }
 
 // Virtual input
@@ -235,7 +237,11 @@ $menu-lift-compact = 40px
   background: var(--accent);
 }
 
-.ra-workstation-mode-card.is-active .ra-mode-card-title, .ra-workstation-mode-card.is-active .ra-form-hint {
+.ra-workstation-mode-card.is-active .ra-mode-card-title {
+  color: var(--text-on-tile);
+}
+
+.ra-workstation-mode-card.is-active .ra-form-hint {
   color: var(--text-on-tile);
 }
 
