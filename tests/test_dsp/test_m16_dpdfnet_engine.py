@@ -122,7 +122,7 @@ class TestDpdfNetEngine:
         """A damaged value is not reported as "not the expected model"."""
         try:
             host = FakeDpdfNetSessionHost()
-            meta = {**host.m_get_metadata(), "erb_norm_init": "0.25,broken"}
+            meta = {**host.m_script_metadata(), "erb_norm_init": "0.25,broken"}
             monkeypatch.setattr(host, "m_get_metadata", lambda: meta)
             started = DpdfNetEngine("x.onnx", session_host=host).m_start()
             assert started.m_is_err() and "broken" in started.m_get_message()
