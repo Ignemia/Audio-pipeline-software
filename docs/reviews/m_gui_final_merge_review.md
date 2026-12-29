@@ -7,7 +7,7 @@ Review only: nothing is fixed until the user says so. Two earlier reviews are fi
 ## Brief for every reviewer
 
 **Where**
-- Your own worktree is `C:/Users/andyo/AppData/Local/Temp/merge-review/Audio-pipeline-software--feature-IMPLEMENT-new_gui/<ID>`.
+- Your own worktree is `%USERPROFILE%/AppData/Local/Temp/merge-review/Audio-pipeline-software--feature-IMPLEMENT-new_gui/<ID>`.
   Work only there and start every command with a `cd` into it. Other checkouts belong to others: never touch them.
   The one file you edit outside is this review file (`F:/Projects/Audio pipeline software-new_gui/docs/reviews/m_gui_final_merge_review.md`).
 - It holds only the files your area needs; missing documents, tests, decks and `dist` are intended.
