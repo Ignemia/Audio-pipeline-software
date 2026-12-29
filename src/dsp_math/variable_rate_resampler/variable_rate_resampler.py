@@ -10,6 +10,7 @@ from src.dsp_math.dsp_constants import DspConstants
 from src.dsp_math.dsp_primitive_constants import DspPrimitiveConstants
 from src.dsp_math.sample_sanitizer import SampleSanitizer
 from src.dsp_math.scratch_buffer import ScratchBuffer
+from src.dsp_math.window_factory import WindowFactory
 
 
 class VariableRateResampler:
@@ -74,17 +75,8 @@ class VariableRateResampler:
             phase_steps = np.arange(self.__m_phases + 1, dtype=np.float64)
             phase_fractions = phase_steps / float(self.__m_phases)
             tap_times = tap_offsets[None, :] - phase_fractions[:, None]
-            arg = np.clip(
-                DspConstants.UNITY - np.square(tap_times / float(self.__m_half)),
-                DspConstants.ZERO,
-                DspConstants.UNITY,
-            )
-            i0_beta = float(np.i0(ClockDriftConstants.KAISER_BETA))
-            win = np.where(
-                np.abs(tap_times) <= float(self.__m_half),
-                np.i0(ClockDriftConstants.KAISER_BETA * np.sqrt(arg))
-                / max(DspPrimitiveConstants.EPSILON, i0_beta),
-                DspConstants.ZERO,
+            win = WindowFactory.s_KaiserAt(
+                tap_times, float(self.__m_half), ClockDriftConstants.KAISER_BETA
             )
             table = cutoff * np.sinc(cutoff * tap_times) * win
             row_sums = np.sum(table, axis=1, keepdims=True)

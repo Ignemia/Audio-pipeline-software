@@ -2,12 +2,13 @@
 
 import numpy as np
 
+from src.dsp_math.dsp_unit_converter import DspUnitConverter
+
 
 class SosResponseEvaluator:
     """Computes what a filter cascade does to each frequency, for curves and fitting."""
 
     MAG_FLOOR: float = 1e-300
-    DB_PER_DECADE: float = 20.0
 
     @staticmethod
     def s_MagnitudeDb(sos: np.ndarray, freqs_hz: np.ndarray, sample_rate: int) -> np.ndarray:
@@ -27,7 +28,7 @@ class SosResponseEvaluator:
                 if np.any(den == 0):
                     raise ValueError("SOS denominator is zero on the unit circle")
                 mag = np.maximum(np.abs(num / den), SosResponseEvaluator.MAG_FLOOR)
-                total += SosResponseEvaluator.DB_PER_DECADE * np.log10(mag)
+                total += DspUnitConverter.s_AmpToDbArray(mag)
             return total
         except Exception as exc:
             raise RuntimeError("SosResponseEvaluator.s_MagnitudeDb failed") from exc

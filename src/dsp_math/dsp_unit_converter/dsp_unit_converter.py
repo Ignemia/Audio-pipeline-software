@@ -110,6 +110,19 @@ class DspUnitConverter:
             pass
 
     @staticmethod
+    def s_AmpToDbArray(source: np.ndarray) -> np.ndarray:
+        """Return 20*log10(source) as a new array, without floor or ceiling.
+
+        source must be above zero. For configuration and telemetry, not the audio thread.
+        """
+        try:
+            return DspConstants.DB_AMP_FACTOR * np.log10(source)
+        except Exception as exc:
+            raise RuntimeError("DspUnitConverter.s_AmpToDbArray failed") from exc
+        finally:
+            pass
+
+    @staticmethod
     def s_DbToLinearInto(source: np.ndarray, out: np.ndarray) -> bool:
         """out = 10**(source / 20.0), without allocating.
 

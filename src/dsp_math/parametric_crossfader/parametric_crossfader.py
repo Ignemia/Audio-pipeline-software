@@ -6,6 +6,7 @@ import numpy as np
 
 from src.dsp_core import DspBaseConstants
 from src.dsp_math.dsp_constants import DspConstants
+from src.dsp_math.dsp_unit_converter import DspUnitConverter
 from src.dsp_math.parametric_crossfader.enums import FadeCurve
 from src.dsp_math.scratch_buffer import ScratchBuffer
 
@@ -38,7 +39,9 @@ class ParametricCrossfader:
         """Rebuild the ramp for sample_rate and fade_ms; cancels any running fade."""
         try:
             rate = max(DspBaseConstants.MIN_SAMPLE_RATE, sample_rate)
-            length = max(1, round(float(fade_ms) * rate / DspBaseConstants.MS_PER_SEC))
+            if not math.isfinite(fade_ms):
+                return False
+            length = max(1, DspUnitConverter.s_MsToSamples(fade_ms, rate))
             if self.__m_curve == FadeCurve.RAISED_COSINE:
                 angle = np.arange(length, dtype=np.float64) * (math.pi / max(1, length - 1))
                 self.__m_one_minus_w = DspConstants.HALF * (DspConstants.UNITY + np.cos(angle))
