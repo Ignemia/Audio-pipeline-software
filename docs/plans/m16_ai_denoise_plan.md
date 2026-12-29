@@ -625,7 +625,7 @@ Commits stay separate: code, Markdown docs, generated deck. Branch `feature/M-16
 ## 13. As built: 16-001 and 16-002 (2026-12-22)
 
 **Differences from the plan**
-- Added classes: `InferenceConstants`, `DenoiseHardwareAdvisor` (the adapter-to-engines table; 16-003's ladder uses it), `DenoiseApiWiring`, and the enums `DenoiseGpuTier`, `DenoisePresetId`.
+- Added classes: `InferenceConstants`, `DenoiseHardwareAdvisor` (the adapter-to-engines table; 16-003's ladder uses it), `DenoiseApiWiring`, and the enums `DenoiseGpuTier` (since removed), `DenoisePresetId`.
 - The model catalog has no `inworld` entry: Inworld is installed by command, not downloaded as a file.
 - `ModelAssetSpec` also carries the title, file name and licence URL. `PinnedModelFetcher` reuses `SileroModelFetcher`, which stays.
 - The installer takes the Inworld package as a zip of the pinned commit, so it does not need git.
@@ -654,7 +654,7 @@ Changes Task 16-003. Where this differs from sections 1, 5, 7, 8 and 9, this sec
 
 ### 14.2 Prioritize denoise on GPU scheduler
 - Setting `gpuPriority`: `auto` (default), `on`, `off`. `auto` = on for Inworld and FastEnhancer-M, off for the other models. The tick box shows the effective value; touching it stores `on` or `off`.
-- Applies at once, without a restart: `D3DKMTSetProcessSchedulingPriorityClass`, High when on, Normal when off, on the app process (DPDFNet) or the Inworld child. Never Realtime, which could freeze the desktop.
+- Applies at once, without a restart: `D3DKMTSetProcessSchedulingPriorityClass`, High when on, Normal when off, on the process that runs the model (the app or the Inworld child), and only when the model runs on the card of the game; DPDFNet runs on the processor and needs none. Never Realtime, which could freeze the desktop.
 - Measured 2026-12-22: a normal (non-administrator) process may set High. Its effect against a running game is **not measured**; if S12 shows none, the option is removed.
 
 Panel texts:
@@ -700,7 +700,7 @@ Panel texts:
 - **Restart:** only a *saved* choice restarts the app, not one previewed in the open popup, and not with `--no-persist`. The new process gets the same command line and the same log files. If it cannot be started after three attempts, the old one has already stopped its audio and ends with an error in the log.
 - **Web page:** `GET /api/state` names the running process; a page that sees another one reloads its settings, so it cannot save the old model back.
 - **Preview (audition):** opening the AI Denoise popup solos the node on a preview copy with its own model. The copy runs on the **processor**, so the graphics card stays free for the live voice. A preview of Inworld uses DPDFNet-8, or passes the microphone when no DPDFNet model is downloaded. It never starts a second Inworld process.
-- **DPDFNet-8 headroom:** 10 ms more delay by default (`DenoiseEngine.m_get_headroom_samples`). DirectML needs about 6.5 ms per hop for this model, and about 10% of hops were late without it.
+- **DPDFNet-8 headroom** (gone since DPDFNet moved to the processor on 2026-12-22, together with the method below): 10 ms more delay by default (`DenoiseEngine.m_get_headroom_samples`). DirectML needs about 6.5 ms per hop for this model, and about 10% of hops were late without it.
 - **GPU priority of Inworld:** the child publishes its own process id, because `python.exe` in a virtual environment only starts the real process.
 - **Warning window:** a native Windows window in the app's colours: Dismiss with a 30 s countdown next to a purple switch button, and a long red "Don't show me this warning again" below. It dismisses itself when the countdown ends. It never takes the keyboard focus, so a full-screen game is not minimized. Tk was dropped: it takes the focus when its first window opens, and it ended the whole app when another thread freed its objects.
 - **`--test-env`:** AI Denoise is unlocked but stays out of the default chain (D12), through `EnvironmentConstants.OPT_IN_NODES`.
@@ -728,7 +728,7 @@ Panel texts:
 | Killed Inworld process | microphone passes meanwhile, back after 3.1 s |
 | Warning window | all three hotkeys work, focus stays where it was, closes when the game ends |
 
-**Open question:** DPDFNet-8 is faster on this processor than on the graphics card and would then cost a game no frames. The decision to run on the graphics card stands until the maintainer changes it.
+**Decided (2026-12-22):** DPDFNet runs on the processor only. DPDFNet-8 was faster there than on the graphics card, and there it costs a game no frames.
 
 **Not yet verified**
 - The listening test (Test Case 27, part B).
