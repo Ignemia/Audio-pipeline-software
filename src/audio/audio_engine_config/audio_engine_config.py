@@ -1,6 +1,6 @@
 """Immutable validated configuration snapshot for AudioEngineService."""
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from src.audio.audio_engine_constants import AudioEngineConstants
 from src.audio.audio_engine_json_keys import AudioEngineJsonKeys
@@ -57,6 +57,20 @@ class AudioEngineConfig:
             ) * TimeUnitConstants.US_PER_SEC
         except Exception:
             return 0.0
+        finally:
+            pass
+
+    def m_differs_only_in_monitor(self, other: "AudioEngineConfig") -> bool:
+        """Return True when only where or whether users hear themselves is another."""
+        try:
+            with_other_monitor = replace(
+                self,
+                m_monitor_target=other.m_monitor_target,
+                m_monitor_enabled=other.m_monitor_enabled,
+            )
+            return self != other and with_other_monitor == other
+        except Exception:
+            return False
         finally:
             pass
 

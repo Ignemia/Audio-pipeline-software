@@ -243,16 +243,24 @@ class AudioEngineService:
         """Toggle live browser page monitoring without restarting mic stream."""
         try:
             with self.__m_lifecycle_lock:
-                self.__m_config = replace(self.__m_config, m_monitor_enabled=enabled)
-                if enabled:
-                    self.__m_browser_stream.m_flush_ring()
-                else:
-                    self.__m_browser_stream.m_reset()
+                self.__m_switch_monitor(replace(self.__m_config, m_monitor_enabled=enabled))
                 return ServiceResult.s_Ok(enabled, AudioEngineConstants.MSG_MONITORING_UPDATED)
         except Exception as exc:
             return ServiceResult.s_Err(
                 AudioEngineConstants.MSG_MONITORING_FAILED.format(error=exc), data=False
             )
+        finally:
+            pass
+
+    def __m_switch_monitor(self, config: AudioEngineConfig) -> bool:
+        """Take a config with another monitor; the next block follows it (lock held)."""
+        try:
+            self.__m_config = config
+            if config.m_monitor_enabled:
+                return self.__m_browser_stream.m_flush_ring()
+            return self.__m_browser_stream.m_reset()
+        except Exception:
+            raise
         finally:
             pass
 
@@ -409,6 +417,7 @@ class AudioEngineService:
     ) -> ServiceResult[ReconfigureOutcome]:
         """Restart with new_config, or with the present one when that fails (lock held).
 
+        Another monitor alone needs no restart: the sent voice and a recording go on.
         While the microphone is lost, the index it had may belong to another one. Then only a
         microphone that was just found, or another one the user chose, is opened.
         """
@@ -416,6 +425,11 @@ class AudioEngineService:
             if (valid := new_config.m_validate()).m_is_err():
                 return valid.m_as_error(ReconfigureOutcome.REFUSED)
             prev_config = self.__m_config
+            if self.m_is_running() and new_config.m_differs_only_in_monitor(prev_config):
+                self.__m_switch_monitor(new_config)
+                return ServiceResult.s_Ok(
+                    ReconfigureOutcome.APPLIED, AudioEngineConstants.MSG_MONITORING_UPDATED
+                )
             was_lost = self.__m_status == AudioEngineStatus.INPUT_LOST
             old_indices = (None, prev_config.m_input_device_index)
             if was_lost and not is_input_found and new_config.m_input_device_index in old_indices:

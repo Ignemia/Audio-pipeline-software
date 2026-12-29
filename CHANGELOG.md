@@ -55,6 +55,11 @@ Phase 3 baseline of 2026-12-04, which covers everything before it.
 - When a noise removal model is ready while you talk, your voice goes on and is blended into the cleaned one.
 - A failed block in a part of the chain is covered without a click and without changing the delay (`KD-077`).
 
+## Changing where you hear yourself (2026-12-29)
+
+- Changing where you hear yourself, or switching the monitor, no longer restarts the sound. The voice you send goes on
+  without a gap, and a running recording goes on too. Before, the microphone closed and opened again.
+
 ## Recordings on a slow disk (2026-12-29)
 
 - When the disk stalls as a recording ends, the recording is no longer saved empty or cut short. The page says that the
