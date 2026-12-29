@@ -39,8 +39,7 @@ $VenvPython = Join-Path $Root '.venv\Scripts\python.exe'
 $MainPy = Join-Path $Root 'main.py'
 $StateDir = Join-Path $Root '.run'
 $StateFile = Join-Path $StateDir 'server.json'
-$OutLog = Join-Path $StateDir 'server.out.log'
-$ErrLog = Join-Path $StateDir 'server.err.log'
+$LogFile = Join-Path $StateDir 'server.log'   # everything the app prints, errors included
 $SetupHashFile = Join-Path $StateDir 'setup.hash'
 $DefaultPort = 8765
 $StartTimeoutS = 45
@@ -223,10 +222,10 @@ function Start-Server([int]$PortNumber, [bool]$UseTestEnv, [string[]]$More) {
     if (Get-Health $PortNumber) { throw "Port $PortNumber already answers; another server is running there. Stop it or use --port." }
 
     New-Item -ItemType Directory -Force $StateDir | Out-Null
-    foreach ($log in @($OutLog, $ErrLog)) { if (Test-Path $log) { Move-Item -Force $log "$log.1" } }
+    if (Test-Path $LogFile) { Move-Item -Force $LogFile "$LogFile.1" }
     # cmd.exe does the redirection: Start-Process -Redirect* would let the server inherit the
     # caller's stdout pipe, and anything capturing run.ps1's output would then wait forever.
-    $cmdLine = "/d /s /c `"`"$VenvPython`" `"$MainPy`" $quoted 1>`"$OutLog`" 2>`"$ErrLog`"`""
+    $cmdLine = "/d /s /c `"`"$VenvPython`" `"$MainPy`" $quoted 1>`"$LogFile`" 2>&1`""
     $env:PYTHONUNBUFFERED = '1'
     $proc = Start-Process -FilePath "$env:ComSpec" -ArgumentList $cmdLine -WorkingDirectory $Root -WindowStyle Hidden -PassThru
     [pscustomobject]@{ pid = $proc.Id; port = $PortNumber; test_env = $UseTestEnv; extra = @($More); started = (Get-Date).ToString('s') } |
@@ -244,7 +243,7 @@ function Start-Server([int]$PortNumber, [bool]$UseTestEnv, [string[]]$More) {
         Start-Sleep -Milliseconds $PollIntervalMs
     }
     Write-Bad "Server did not come up within $StartTimeoutS s. Last log lines:"
-    Get-Content $ErrLog -Tail $FailedStartLogLines -ErrorAction SilentlyContinue
+    Get-Content $LogFile -Tail $FailedStartLogLines -ErrorAction SilentlyContinue
     Stop-Server
     throw 'Start failed.'
 }
@@ -268,7 +267,7 @@ function Show-Status {
     $health = Get-Health $portNumber
     Write-Host "URL    : $(Get-BaseUrl $portNumber)  (healthy: $([bool]$health))"
     Write-Host "VAD    : $(Get-SpeechGateBackend $health)"
-    Write-Host "Logs   : .\run.ps1 logs   ($OutLog)"
+    Write-Host "Logs   : .\run.ps1 logs   ($LogFile)"
 }
 
 # ---------- dispatch ----------
@@ -307,13 +306,9 @@ try {
             if ($LASTEXITCODE -ne 0) { throw "$Command failed." }
         }
         'logs' {
-            foreach ($log in @($ErrLog, $OutLog)) {
-                if (Test-Path $log) {
-                    Write-Info "--- $log"
-                    Get-Content $log -Tail $LogTailLines
-                }
-            }
-            if ($Follow) { Get-Content $ErrLog -Tail 0 -Wait }
+            if (-not (Test-Path $LogFile)) { throw "There is no log yet: $LogFile" }
+            Write-Info "--- $LogFile"
+            Get-Content $LogFile -Tail $LogTailLines -Wait:$Follow
         }
     }
     exit 0

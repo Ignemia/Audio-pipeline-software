@@ -5,6 +5,7 @@ import shutil
 import socket
 import subprocess
 import sys
+import threading
 import time
 from collections.abc import Iterator
 from pathlib import Path
@@ -41,18 +42,27 @@ class TestRunScript:
     """The folder name has a space, brackets and an ampersand, as a real one may."""
 
     @staticmethod
+    def c_Command(checkout: Path) -> list[str]:
+        """The platform's run script as a command."""
+        try:
+            if not WINDOWS:
+                return ["sh", str(checkout / "run.sh")]
+            shell = shutil.which("pwsh") or shutil.which("powershell")
+            if not shell:
+                pytest.skip("no PowerShell")
+            script = str(checkout / "run.ps1")
+            return [shell, "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", script]
+        except Exception:
+            raise
+        finally:
+            pass
+
+    @staticmethod
     def c_Call(checkout: Path, *words: str) -> subprocess.CompletedProcess[str]:
         """Run the platform's script with these words."""
         try:
-            command = ["sh", str(checkout / "run.sh")]
-            if WINDOWS:
-                shell = shutil.which("pwsh") or shutil.which("powershell")
-                if not shell:
-                    pytest.skip("no PowerShell")
-                script = str(checkout / "run.ps1")
-                command = [shell, "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", script]
             return subprocess.run(
-                [*command, *words],
+                [*TestRunScript.c_Command(checkout), *words],
                 capture_output=True,
                 text=True,
                 errors="replace",
@@ -241,3 +251,36 @@ class TestRunScript:
             raise
         finally:
             script.write_text(normal, encoding="utf-8", newline="\n")
+
+    def test_logs_follow_shows_both_streams(self, m_checkout: Path) -> None:
+        """What the app prints and its errors are in one log, also while following it."""
+        try:
+            port = self.c_FreePort()
+            assert self.c_Call(m_checkout, "logs").returncode == 1, "no log yet"
+            assert self.c_Call(m_checkout, "start", "--port", port).returncode == 0
+            follower = subprocess.Popen(
+                [*self.c_Command(m_checkout), "logs", "--follow"],
+                stdout=subprocess.PIPE,
+                stderr=subprocess.STDOUT,
+                text=True,
+                errors="replace",
+                creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+            )
+            limit = threading.Timer(SCRIPT_TIMEOUT_S, follower.kill)
+            limit.start()
+            try:
+                assert follower.stdout is not None
+                wanted = {"said on stdout", "said on stderr"}
+                for line in follower.stdout:
+                    wanted.discard(line.strip())
+                    if not wanted:
+                        break
+                assert not wanted
+            finally:
+                limit.cancel()
+                follower.kill()
+                follower.communicate()
+        except Exception:
+            raise
+        finally:
+            pass

@@ -251,7 +251,8 @@ case "$COMMAND" in
     status)
         show_status ;;
     logs)
-        [ -f "$LOG_FILE" ] && tail -n "$LOG_TAIL_LINES" "$LOG_FILE"
-        [ "$FOLLOW" -eq 1 ] && tail -n 0 -f "$LOG_FILE" ;;
+        [ -f "$LOG_FILE" ] || die "there is no log yet: $LOG_FILE"
+        if [ "$FOLLOW" -eq 1 ]; then exec tail -n "$LOG_TAIL_LINES" -f "$LOG_FILE"
+        else tail -n "$LOG_TAIL_LINES" "$LOG_FILE"; fi ;;
 esac
 exit 0
