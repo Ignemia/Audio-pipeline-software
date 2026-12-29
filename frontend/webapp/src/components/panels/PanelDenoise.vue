@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { PERFORMANCE_TAB } from '../../constants/nodeSubTabs';
 import { DENOISE_POLL_MS } from '../../constants/pollingConstants';
 import { computed } from 'vue';
 import type { NodeBaseState, NodeId } from '../../types/pipeline';
@@ -18,8 +19,6 @@ import HelpBtn from './HelpBtn.vue';
 import SubTabs from './SubTabs.vue';
 
 const props = defineProps<{ type: NodeId; s: NodeBaseState; adv: boolean }>();
-/** Basic has this tab only while there is a priority to choose. */
-const PERFORMANCE_TAB = { id: 'performance', label: 'Performance' };
 /** The text of the input that raised the event. */
 const inputValue = (ev: Event): string => (ev.target as HTMLInputElement).value;
 const limit = computed(() => Number(props.s.limit ?? DENOISE_DEFAULT_LIMIT_DB));
