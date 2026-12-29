@@ -7,4 +7,4 @@ class HardwarePackageInfo(PackageInfoBase):
     """Identity descriptor for the hardware profiling package."""
 
     PACKAGE_NAME: str = "src.hardware"
-    STATUS: PackageStatus = PackageStatus.INITIALIZING  # nothing implemented yet
+    STATUS: PackageStatus = PackageStatus.READY

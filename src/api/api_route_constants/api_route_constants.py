@@ -59,4 +59,5 @@ class ApiRouteConstants:
     ROUTE_MODEL_DOWNLOAD_BY_ID: str = "/api/models/<id>/download"
     ROUTE_MODEL_CANCEL_BY_ID: str = "/api/models/<id>/cancel"
     ROUTE_DENOISE_STATUS: str = "/api/denoise/status"
+    ROUTE_HARDWARE: str = "/api/hardware"
     PARAM_MODEL_ID: str = "id"

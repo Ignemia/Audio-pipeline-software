@@ -18,6 +18,7 @@ from src.api import (
 from src.app.denoise_api_wiring import DenoiseApiWiring
 from src.app.device_routing_parts import DeviceRoutingParts
 from src.app.graph_api_wiring import GraphApiWiring
+from src.app.hardware_api_wiring import HardwareApiWiring
 from src.app.launcher_constants import LauncherConstants
 from src.app.node_delay_estimator import NodeDelayEstimator
 from src.app.settings_api_wiring import SettingsApiWiring
@@ -101,6 +102,7 @@ class CoreApiWiring:
                     vad_reporter=VadHealthReporter(sound.m_pipeline.m_get_voice_activity_sources),
                 ).m_register_routes(router),
                 DenoiseApiWiring.s_Register(router, sound.m_graph),
+                HardwareApiWiring.s_Register(router, sound.m_graph),
                 SpeechGateApiWiring.s_Register(router, self.m_downloads, self.m_vad_hook),
                 EngineControlController(
                     engine=sound.m_engine,

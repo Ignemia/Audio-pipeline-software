@@ -480,6 +480,7 @@ The Vue 3 workstation (`frontend/webapp/`, built to `frontend/webapp/dist/`) is 
 | Speech gate model & health (13-001d) | `/api/models/silero`, `/api/models/silero/download`, `/api/health` `vad` block |
 | VAD push hook for external PTT (13-003; the panel polls only `/status` every 3 s for the client count) | `/api/hooks/vad/stream`, `/api/hooks/vad/status`, `/api/hooks/vad/test` |
 | AI Denoise status: devices with their models, recommendation, model files, Inworld, NPU and node state | `/api/denoise/status` |
+| Parts of this computer, tier, model fits and warnings | `/api/hardware` |
 | Model status and explicit downloads | `/api/models`, `/api/models/<id>`, `/api/models/<id>/download`, `/api/models/<id>/cancel` |
 | Equalizer presets | `/api/eq/presets`, `/api/eq/presets/<id>` |
 | Live spectrum behind equalizer curve | `/api/spectrum/stream` (Server-Sent Events, 30 Hz; one `EventSource` while the equalizer popup is open and visible) |

@@ -23,6 +23,7 @@ from src.api.eq_preset_controller import EqPresetController
 from src.api.eq_preset_report import EqPresetReport
 from src.api.event_stream_responder import EventStreamResponder
 from src.api.graph_controller import GraphController
+from src.api.hardware_controller import HardwareController
 from src.api.health_controller import HealthController
 from src.api.host_origin_guard import HostOriginGuard
 from src.api.http_answer_sender import HttpAnswerSender
@@ -85,6 +86,7 @@ __all__ = [
     "EngineControlController",
     "EqPresetController",
     "GraphController",
+    "HardwareController",
     "HealthController",
     "HostOriginGuard",
     "ISseStreamService",

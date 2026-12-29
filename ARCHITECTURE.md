@@ -260,11 +260,14 @@ The application provides two operational tiers: **Basic Mode** (safe, constraine
 - **Global Scope (Settings page)**: When the user picks the mode on the Settings page and presses **OK**, it acts as a global master switch and applies to **all nodes across the entire pipeline**.
 - **Local Scope (Individual Node Settings Dialog)**: If a user toggles the mode toggle inside an individual node's settings popup, that change applies **strictly and exclusively to that specific node instance**. Other nodes retain their existing individual or global mode configuration.
 
-### 4.2 Hardware Tier Profiling Service (`IHardwareProfilingService`): Planned (M17-M21), not built
+### 4.2 Hardware Report (`src/hardware`): Prototype (Task 21-007)
 
-`src/hardware` holds only a package description, and nothing profiles the computer. The test environment bar has a tier of its own that is not saved.
+`HardwareReportService` reads processor, memory and graphics cards once per start on a thread of its own; neither the start nor the audio waits for it, and nothing leaves the computer. `GET /api/hardware` returns the parts, their classes, the tier and the warnings. Plan: [`m21_hardware_tier_plan.md`](./docs/plans/m21_hardware_tier_plan.md).
 
-- **Tiers**: `Budget PC` (low-TDP / integrated GPU), `Mid-Tier PC` (mid-range multi-core), `High-Tier Rig` (high-core count, discrete RTX GPU).
+- **Tiers** (`PcTierJudge`): `budget` when processor, graphics and memory are all low, `high` when all three are high, else `mid`. A label only; it decides nothing. The class of a part comes from its name and the limits in `ChipLimitConstants`; graphics cards are ranked by AI inference.
+- **Model fits** (`ModelFitJudge`): the speed AI Denoise measured when it loaded a model, else a guess from fast cores or card memory. Above 7 of 10 ms the model gets the warning `model_tight`, above 10 ms `model_too_slow`. Under 8 GB of memory the warning is `low_ram`. No warning changes or blocks a choice.
+- **Only under Windows**: other systems report the number of threads, everything else is unknown and causes no warning.
+- **Later**: Linux and macOS, a short processor test, a saved profile, simulated tiers and the other warnings of the plan.
 - **AI Denoise device and model** (built, M16): chosen from what the computer really has (`InferenceDeviceCatalog`, `DenoiseHardwareAdvisor`), not from this tier; see `DSP_SPECIFICATION.md` section 4.
 
 ---
@@ -548,11 +551,11 @@ simply-voice/
     ├── app_metadata/           # AppMetadata: name and version of the application
     ├── package_info_base/      # PackageInfoBase: base of the package descriptors
     ├── version_constants/      # VersionConstants: the release version
-    ├── api/                    # one class per directory (70): HttpControlServerService, SimplyVoiceHttpRequestHandler, ApiRouter, controllers (also denoise, model and profile), ModelDownloadService, SSE/stream services, HostOriginGuard, DebugController
+    ├── api/                    # one class per directory (71): HttpControlServerService, SimplyVoiceHttpRequestHandler, ApiRouter, controllers (also denoise, model and profile), ModelDownloadService, SSE/stream services, HostOriginGuard, DebugController
     │   api_package_info, api_response_keys, api_route, api_route_constants, api_router, audio_stream_constants, audition_controller,
     │   base_api_controller, base_sse_stream_service, calibration_saver, controller_constants, deadline_socket_reader, debug_controller,
     │   debug_route_constants, denoise_controller, device_controller, engine_control_controller, environment_report, eq_preset_controller, eq_preset_report, event_stream_responder, graph_controller,
-    │   graph_topology_serializer, health_controller, host_origin_guard, http_answer_sender,
+    │   graph_topology_serializer, hardware_controller, health_controller, host_origin_guard, http_answer_sender,
     │   http_control_server_service, http_handler_dependencies, http_server_constants, http_status_mapper, i_recording_file_resolver,
     │   i_sse_stream_service, mime_type_catalog, model_controller,
     │   model_download_constants, model_download_record, model_download_service, model_download_source, monitor_stream_responder, node_controller, node_update_request, output_routing_constants, output_routing_controller,
@@ -617,10 +620,10 @@ simply-voice/
     ├── common/                 # one class per directory (15): General helpers without audio: threads, files, downloads, tool commands
     │   atomic_file_writer, file_digest, file_digest_cache, fixed_rate_loop, json_number, node_id_normalizer, periodic_worker, preset_catalog, repository_root,
     │   service_action_cli, url_path, utc_clock, verified_file_fetcher, visible_command_runner, worker_thread
-    ├── win32/                  # one class per directory (16): Windows calls through ctypes; safe to import on every system
+    ├── win32/                  # one class per directory (18): Windows calls through ctypes; safe to import on every system
     │   audio_thread_priority, com_guard_constants, com_method_caller, com_task_memory, d3dkmt_open_adapter_struct,
     │   d3dkmt_query_adapter_struct, dxgi_adapter_desc_struct, foreground_window, global_hotkey_listener,
-    │   graphics_kernel, guid_struct, named_event, process_handle, process_power_throttling, process_priority_class, windows_com_apartment_scope
+    │   computer_facts, graphics_kernel, guid_struct, memory_status_ex_struct, named_event, process_handle, process_power_throttling, process_priority_class, windows_com_apartment_scope
     ├── dsp_output_controls/    # one class per directory (12): level stages behind ILevelStage: gain, ceiling cap, headroom meter and safety limiter
     │   ceiling_cap, fault_fallback_stage, gain_stage, gain_stage_config, geometry_fade_sequencer, headroom_meter, i_level_stage,
     │   level_stage_constants, limiter_geometry_coordinator, limiter_scratch_bank, safety_limiter,
@@ -693,17 +696,19 @@ simply-voice/
     │   ring_watcher, runtime_log, runtime_log_buffer, runtime_log_dsp_sink, runtime_log_file_writer,
     │   runtime_log_flush_worker, runtime_log_formatter, runtime_log_record, runtime_log_tail_reader, telemetry_trace_recorder,
     │   unhandled_exception_hooks
-    ├── hardware/, scripting/, mcp/  # placeholders that hold only package information (planned: profiler,
-    │                           #   sandbox API, MCP server): hardware_package_info/, scripting_package_info/,
-    │                           #   mcp_package_info/
-    ├── app/                    # one class per directory (46): composition root, API wiring, start reports, denoise supervisor, app restart, game warning
+    ├── hardware/               # one class per directory (11): parts of the computer, their tier and models that are too heavy (section 4.2)
+    │   chip_limit, chip_limit_constants, hardware_constants, hardware_fact_reader, hardware_facts, hardware_package_info,
+    │   hardware_report_service, model_fit_judge, model_fit_result, pc_tier_judge, processor_facts
+    ├── scripting/, mcp/        # placeholders that hold only package information (planned: sandbox API, MCP server):
+    │                           #   scripting_package_info/, mcp_package_info/
+    ├── app/                    # one class per directory (47): composition root, API wiring, start reports, denoise supervisor, app restart, game warning
     │   app_launch_options, app_package_info, app_restart_constants, app_restart_service, application_launcher,
     │   cli_argument_parser_service, console_notice, core_api_wiring, default_pipeline_catalog, denoise_api_wiring,
     │   denoise_node_lookup, denoise_status_publisher, denoise_supervisor, device_routing_parts,
     │   diagnostics_bootstrapper, game_activity_probe, game_warning_actions, game_warning_button, game_warning_constants,
     │   game_warning_message_handler, game_warning_painter, game_warning_policy, game_warning_service,
     │   game_warning_theme_constants,
-    │   game_warning_window, graph_api_wiring, i_game_warning_window, launcher_constants, launch_storage_factory, main_entry_point,
+    │   game_warning_window, graph_api_wiring, hardware_api_wiring, i_game_warning_window, launcher_constants, launch_storage_factory, main_entry_point,
     │   model_change_restarter, node_delay_estimate, node_delay_estimator, part_stopper, process_priority, real_time_preparer, running_game_detector, saved_settings_applier, settings_api_wiring, settings_parts, sound_parts, spectrum_bootstrapper, speech_gate_api_wiring, start_failure_reporter,
     │   stop_signal_listener, voice_delay_reporter
     ├── config/                 # one class per directory (101):

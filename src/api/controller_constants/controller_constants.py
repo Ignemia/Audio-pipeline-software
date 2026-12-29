@@ -16,6 +16,7 @@ class ControllerConstants:
     MSG_HEALTHY: str = "Healthy"
     MSG_PROFILE_APPLIED: str = "Your microphone is set up"
     MSG_DENOISE_STATUS: str = "Denoise status"
+    MSG_HARDWARE: str = "Hardware report"
     MSG_DEVICES_LISTED: str = "Devices listed"
     MSG_DEVICES_REFRESHED: str = "Devices refreshed"
     MSG_STATE_RETRIEVED: str = "State retrieved"
