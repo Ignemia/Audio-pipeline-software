@@ -4,7 +4,11 @@ import { afterEach, test } from 'node:test';
 import './appHarness.ts';
 
 const { bridge, graphEdges, nodeStates, ui } = await import('../src/workstation/wsState.ts');
-const sync = await import('../src/workstation/wsSync.ts');
+const sync = {
+  ...await import('../src/workstation/graphSave.ts'),
+  ...await import('../src/workstation/nodeParamQueue.ts'),
+  ...await import('../src/workstation/settingsSave.ts'),
+};
 const realFetch = globalThis.fetch;
 
 afterEach(() => {

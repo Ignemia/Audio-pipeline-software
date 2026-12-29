@@ -13,7 +13,7 @@ import { showToast } from './toast';
 import { applyMonitorOutput, refreshMonitorOutputs } from './wsMonitorOutput';
 import { adoptDetailLevel, adoptInputDevice, closeReplacedNodePopup } from './wsPopup';
 import { isServerMonitor, refreshOutputRouting, setMonitorRoute } from './wsOutputRouting';
-import { saveGlobalSettingsAndSay, syncFullSettingsSnapshot, syncGlobalSettings, type GlobalSyncPayload } from './wsSync';
+import { type GlobalSyncPayload, saveGlobalSettingsAndSay, syncFullSettingsSnapshot, syncGlobalSettings } from './settingsSave';
 import { adoptBufferSize } from './wsTransport';
 import { adoptMicrophone, globalState, nodeStates, ui } from './wsState';
 

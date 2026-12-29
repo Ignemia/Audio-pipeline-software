@@ -7,7 +7,7 @@ const { bridge, globalState, nodeStates, popup, ui } = await import('../src/work
 const { askOnFirstStart, skipProfiles, profileStore } = await import('../src/workstation/profilesStore.ts');
 const { showSettingsNotice } = await import('../src/workstation/settingsNotice.ts');
 const { cancelNodePopup, handleInputMicChange, openNodePopup } = await import('../src/workstation/wsPopup.ts');
-const { calibrateGateRoomFloor } = await import('../src/workstation/wsSync.ts');
+const { calibrateGateRoomFloor } = await import('../src/workstation/gateCalibration.ts');
 const realTimeout = window.setTimeout;
 
 beforeEach(() => {

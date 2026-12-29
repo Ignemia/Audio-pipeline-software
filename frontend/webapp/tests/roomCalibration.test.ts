@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import { answers, resetPage, settle, writes } from './appHarness.ts';
 
 const { cancelNodePopup, openNodePopup } = await import('../src/workstation/wsPopup.ts');
-const { calibrateGateRoomFloor } = await import('../src/workstation/wsSync.ts');
+const { calibrateGateRoomFloor } = await import('../src/workstation/gateCalibration.ts');
 const { bridge, nodeStates } = await import('../src/workstation/wsState.ts');
 
 test('Cancel after a room calibration keeps the levels it found', async () => {

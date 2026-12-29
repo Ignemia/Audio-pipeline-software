@@ -5,7 +5,7 @@ import { answers, resetPage, settle } from './appHarness.ts';
 
 const { bridge, nodeStates, ui } = await import('../src/workstation/wsState.ts');
 const { resetAllSettings } = await import('../src/workstation/settingsReset.ts');
-const { syncFullSettingsSnapshot } = await import('../src/workstation/wsSync.ts');
+const { syncFullSettingsSnapshot } = await import('../src/workstation/settingsSave.ts');
 
 const FACTORY = { nodes: { gate: { params: { thresh: -48 }, mode: 'basic' } } };
 const NOT_LIVE = 'The settings were saved, but the sound does not use all of them yet.';

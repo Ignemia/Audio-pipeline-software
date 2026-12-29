@@ -5,7 +5,9 @@ import { LOCKED_NODE_TEXT } from '../constants/testEnvironment';
 import type { GraphEdge, InputPin, NodeId, PinId } from '../types/pipeline';
 import { applyWhenSaved } from './savedChange';
 import { showToast } from './toast';
-import { layoutPositionsPayload, markPresetCustom, syncGraphEdges, syncLayout, syncNodeParams } from './wsSync';
+import { syncGraphEdges } from './graphSave';
+import { syncNodeParams } from './nodeParamQueue';
+import { layoutPositionsPayload, markPresetCustom, syncLayout } from './settingsSave';
 import {
   activeNodes,
   CANONICAL_MAIN_CHAIN,

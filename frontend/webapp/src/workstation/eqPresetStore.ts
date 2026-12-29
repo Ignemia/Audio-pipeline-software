@@ -7,7 +7,7 @@ import {
   activePreset, curveFromState, guardActivePreset, keyForOption, loadPreset, ownKey, parsePresetKey, pitchKey,
   sameCurve, type EqPresetLibrary,
 } from './eqPresets';
-import { scheduleNodePreview } from './wsSync';
+import { scheduleNodePreview } from './nodeParamQueue';
 import { bridge, nodeStates, popup } from './wsState';
 
 export const eqPresetState = reactive<{

@@ -8,7 +8,7 @@ import { gateMetrics, levelPercent } from '../../workstation/liveTelemetry';
 import { settingsOf } from '../../workstation/nodeSettings';
 import { liveTelemetry } from '../../workstation/telemetryAge';
 import { bridge } from '../../workstation/wsState';
-import { calibrateGateRoomFloor } from '../../workstation/wsSync';
+import { calibrateGateRoomFloor } from '../../workstation/gateCalibration';
 
 const props = defineProps<{ nodeState: NodeBaseState }>();
 const settings = computed(() => settingsOf('gate', props.nodeState));

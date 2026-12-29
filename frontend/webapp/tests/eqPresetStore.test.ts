@@ -4,7 +4,7 @@ import { afterEach, test } from 'node:test';
 import { requests, settle, writes } from './appHarness.ts';
 
 const { bridge, nodeStates, popup } = await import('../src/workstation/wsState.ts');
-const { cancelNodePreview, flushNodePreview } = await import('../src/workstation/wsSync.ts');
+const { cancelNodePreview, flushNodePreview } = await import('../src/workstation/nodeParamQueue.ts');
 const { choosePitch, choosePreset, deletePreset, eqPresetState, errorPlace, loadEqLibrary, loadVoicePreset, renamePreset, saveAsPreset, setPresetHidden } = await import('../src/workstation/eqPresetStore.ts');
 
 const FREQS = [100, 1000, 8000];

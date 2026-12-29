@@ -30,7 +30,7 @@ import {
   ui,
   windowSize,
 } from '../workstation/wsState';
-import { layoutPositionsPayload, syncLayout } from '../workstation/wsSync';
+import { layoutPositionsPayload, syncLayout } from '../workstation/settingsSave';
 import {
   computeAdaptiveWireBezier,
   computePinDocks,

@@ -11,7 +11,7 @@ import {
 } from '../constants/windowLayout';
 import { WIN_BOUNDS } from '../constants/pipelineDefaults';
 import { bridge, windowSize } from './wsState';
-import { syncLayout } from './wsSync';
+import { syncLayout } from './settingsSave';
 
 export const isCompact = computed(() => windowSize.width < COMPACT_BELOW.width || windowSize.height < COMPACT_BELOW.height);
 

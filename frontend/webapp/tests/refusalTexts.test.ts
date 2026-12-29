@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { answers, resetPage } from './appHarness.ts';
 
-const { syncGlobalSettings } = await import('../src/workstation/wsSync.ts');
+const { syncGlobalSettings } = await import('../src/workstation/settingsSave.ts');
 const { bridge, ui } = await import('../src/workstation/wsState.ts');
 const { BrowserAudioMonitorPlayer } = await import('../src/audio/BrowserAudioMonitorPlayer.ts');
 

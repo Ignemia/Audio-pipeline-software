@@ -12,7 +12,7 @@ const { applyNodePopup, cancelNodePopup, onPopupBodyMutated, openNodePopup, setN
   '../src/workstation/wsPopup.ts'
 );
 const { resetAllSettings } = await import('../src/workstation/settingsReset.ts');
-const { PREVIEW_DEBOUNCE_MS, syncNodeParams } = await import('../src/workstation/wsSync.ts');
+const { PREVIEW_DEBOUNCE_MS, syncNodeParams } = await import('../src/workstation/nodeParamQueue.ts');
 const { eqPresetState } = await import('../src/workstation/eqPresetStore.ts');
 const { API_PATHS } = await import('../src/constants/apiPaths.ts');
 const { importSettingsFile } = await import('../src/workstation/wsSettingsTransfer.ts');

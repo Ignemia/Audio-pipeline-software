@@ -2,7 +2,7 @@
 import { HARDWARE_TIERS } from '../types/pipeline';
 import type { HardwareTier } from '../types/pipeline';
 import { bridge, globalState } from './wsState';
-import { syncGlobalSettings } from './wsSync';
+import { syncGlobalSettings } from './settingsSave';
 
 /** Choose the assumed class of computer. */
 export function setHardwareTier(tier: HardwareTier): void {

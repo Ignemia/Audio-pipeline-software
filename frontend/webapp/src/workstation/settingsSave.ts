@@ -1,0 +1,143 @@
+// Saving what belongs to no single node: the global settings, the card places, and everything at once.
+import { API_PATHS } from '../constants/apiPaths';
+import { CUSTOM_PRESET_ID } from '../constants/overarchingPresets';
+import { TOAST_BRIEF_MS, TOAST_LONG_MS } from '../constants/toastConstants';
+import type { InputPortRole } from '../types/pipeline';
+import { numOrNull, record } from './apiValues';
+import { micDeviceIndex } from './micDevices';
+import { savedNotLiveText } from './savedNotLive';
+import { tellChangeLost } from './saveFailure';
+import { showToast } from './toast';
+import { apiCall, dataOf, isSuccess, messageOf, REFUSED_TEXT } from './wsHttp';
+import {
+  activeNodes,
+  bridge,
+  globalState,
+  graphEdges,
+  isNodeLocked,
+  nodePositions,
+  nodeStates,
+  toDomNodeId,
+  windowSize,
+} from './wsState';
+import { adoptBufferSize } from './wsTransport';
+
+/** The global settings one request can change. */
+export interface GlobalSyncPayload {
+  buffer?: string | number;
+  mic?: string;
+  phones?: string;
+  app_mode?: string;
+  active_overarching?: string;
+  hardware_tier?: string;
+  game_warning?: boolean;
+  input_device_index?: number | null;
+}
+
+/** Save global settings and take over the block size the app answers with. */
+export async function syncGlobalSettings(payload: GlobalSyncPayload): Promise<boolean> {
+  if (!bridge.online) return false;
+  try {
+    const { input_device_index: deviceIndex, ...body }: GlobalSyncPayload = payload;
+    if (typeof deviceIndex === 'number' && !Number.isNaN(deviceIndex)) Object.assign(body, { input_device_index: deviceIndex });
+    const res = await apiCall('PUT', API_PATHS.global, body);
+    if (!isSuccess(res)) {
+      showToast(`The setting was not saved. ${messageOf(res, REFUSED_TEXT)}`, 'error');
+      return false;
+    }
+    const serverBuf = numOrNull(record(dataOf(res)?.engine_config).buffer_size);
+    if (serverBuf !== null) adoptBufferSize(serverBuf);
+    return true;
+  } catch {
+    return tellChangeLost();
+  }
+}
+
+/** Save global settings and say what was saved, or which block size a new microphone brought. */
+export async function saveGlobalSettingsAndSay(payload: GlobalSyncPayload): Promise<boolean> {
+  const previousBuffer = globalState.buffer;
+  if (!(await syncGlobalSettings(payload))) return false;
+  if (payload.buffer === undefined && globalState.buffer !== previousBuffer) {
+    showToast(`Microphone switched. The buffer size is now ${globalState.buffer} samples.`, 'success', TOAST_BRIEF_MS);
+  } else {
+    showToast('Settings saved', 'success', TOAST_BRIEF_MS);
+  }
+  return true;
+}
+
+/** A node was changed by hand: no application preset is in use any more. */
+export function markPresetCustom(alsoSave: GlobalSyncPayload = {}): void {
+  globalState.activeOverarching = CUSTOM_PRESET_ID;
+  void syncGlobalSettings({ ...alsoSave, active_overarching: CUSTOM_PRESET_ID });
+}
+
+/** The card places as the app saves them. */
+export function layoutPositionsPayload(): Record<string, { x: number; y: number }> {
+  const out: Record<string, { x: number; y: number }> = {};
+  for (const [nid, pos] of Object.entries(nodePositions)) out[toDomNodeId(nid)] = { x: pos.x, y: pos.y };
+  return out;
+}
+
+/** Save card places or window size. */
+export async function syncLayout(payload: Record<string, unknown>): Promise<boolean> {
+  if (!bridge.online || bridge.isHydrating) return false;
+  try {
+    const res = await apiCall('PUT', API_PATHS.layout, payload);
+    return isSuccess(res);
+  } catch {
+    return false;
+  }
+}
+
+/** Save the whole page's settings at once. */
+export async function syncFullSettingsSnapshot(): Promise<boolean> {
+  if (!bridge.online) return false;
+  try {
+    const nodesPayload: Record<string, unknown> = {};
+    for (const [nid, st] of Object.entries(nodeStates)) {
+      const cleanParams: Record<string, unknown> = {};
+      for (const [k, v] of Object.entries(st)) {
+        if (!['mode', 'bypassed', '_activePreset'].includes(k)) cleanParams[k] = v;
+      }
+      nodesPayload[nid] = {
+        enabled: !st.bypassed,
+        bypassed: Boolean(st.bypassed),
+        mode: st.mode || globalState.appMode,
+        active_preset: st._activePreset || null,
+        params: cleanParams,
+      };
+    }
+    const unlockedNodes = Array.from(activeNodes).filter((nid) => !isNodeLocked(nid));
+    const edges = graphEdges.value
+      .filter((e) => !isNodeLocked(e.fromNode) && !isNodeLocked(e.toNode))
+      .map((e) => ({ source_id: e.fromNode, target_id: e.toNode, target_port: (e.toPin === 'pin-in-anc' ? 'anc' : 'main') satisfies InputPortRole }));
+    const { mode, selected_node_ids: heardIds } = bridge.activeAudition;
+    const docPayload = {
+      schema_version: bridge.settingsSchemaVersion,
+      global: {
+        app_mode: globalState.appMode,
+        active_overarching: globalState.activeOverarching,
+        hardware_tier: globalState.hardwareTier,
+        game_warning: globalState.gameWarning,
+        input_device_name: globalState.mic,
+        input_device_index: micDeviceIndex(globalState.mic),
+        monitor_device_name: globalState.phones,
+        buffer_size: parseInt(globalState.buffer, 10),
+      },
+      nodes: nodesPayload,
+      // Without the selection the app would switch what is heard to Master Output.
+      graph: { active_nodes: unlockedNodes, edges, audition: { mode, selected_node_ids: heardIds } },
+      layout: { node_positions: layoutPositionsPayload() },
+      ui: { window_width: windowSize.width, window_height: windowSize.height },
+    };
+    const res = await apiCall('PUT', API_PATHS.settings, { settings: docPayload });
+    if (!isSuccess(res)) {
+      showToast(savedNotLiveText(res) ?? `The settings were not saved. ${messageOf(res, REFUSED_TEXT)}`, 'error', TOAST_LONG_MS);
+      return false;
+    }
+    showToast('Preset and settings saved', 'success', TOAST_BRIEF_MS);
+    return true;
+  } catch {
+    return tellChangeLost();
+  }
+}

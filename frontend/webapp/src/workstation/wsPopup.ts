@@ -15,10 +15,9 @@ import { enterPopupAudition, restoreGeneralMonitor } from './wsAudition';
 import { micDeviceIndex } from './micDevices';
 import { showToast } from './toast';
 import { loadEqLibrary } from './eqPresetStore';
-import {
-  cancelNodePreview, markPresetCustom, refreshEqResponse, saveGlobalSettingsAndSay, scheduleNodePreview,
-  syncGlobalSettings, syncNodeParams,
-} from './wsSync';
+import { refreshEqResponse } from './eqResponseStore';
+import { cancelNodePreview, scheduleNodePreview, syncNodeParams } from './nodeParamQueue';
+import { markPresetCustom, saveGlobalSettingsAndSay, syncGlobalSettings } from './settingsSave';
 import { adoptMicrophone, bridge, deepCopy, globalState, isNodeLocked, nodeStates, popup, ui } from './wsState';
 import { adoptBufferSize, burstPlayer } from './wsTransport';
 

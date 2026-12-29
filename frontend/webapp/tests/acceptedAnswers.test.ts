@@ -5,7 +5,11 @@ import { resetPage } from './appHarness.ts';
 
 const { bridge, graphEdges, nodeStates, ui } = await import('../src/workstation/wsState.ts');
 const { acceptedData, isSuccess } = await import('../src/workstation/wsHttp.ts');
-const sync = await import('../src/workstation/wsSync.ts');
+const sync = {
+  ...await import('../src/workstation/graphSave.ts'),
+  ...await import('../src/workstation/nodeParamQueue.ts'),
+  ...await import('../src/workstation/settingsSave.ts'),
+};
 const { deleteTake } = await import('../src/review/takeLibrary.ts');
 const { putOutputRouting } = await import('../src/workstation/wsOutputRouting.ts');
 const { syncAudition } = await import('../src/workstation/wsAudition.ts');

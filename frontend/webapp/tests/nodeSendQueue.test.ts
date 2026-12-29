@@ -5,7 +5,7 @@ import { answers, holdNext, resetPage, sentTo, settle, writes } from './appHarne
 
 const { bridge, nodeStates, popup, ui } = await import('../src/workstation/wsState.ts');
 const { applyNodePopup, applyPopupToggle, cancelNodePopup, openNodePopup } = await import('../src/workstation/wsPopup.ts');
-const { PREVIEW_DEBOUNCE_MS, syncNodeParams } = await import('../src/workstation/wsSync.ts');
+const { PREVIEW_DEBOUNCE_MS, syncNodeParams } = await import('../src/workstation/nodeParamQueue.ts');
 
 const GATE = 'PUT /api/nodes/gate';
 

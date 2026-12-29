@@ -14,7 +14,8 @@ import { outputGainInSpectrum, paintSpectrumLayer } from '../../workstation/spec
 import { spectrumPrefs } from '../../workstation/spectrumPrefs';
 import type { SpectrumFrame } from '../../workstation/spectrumStream';
 import { bridge } from '../../workstation/wsState';
-import { eqResponse, eqResponseFailed, flushNodePreview, scheduleNodePreview } from '../../workstation/wsSync';
+import { eqResponse, eqResponseFailed } from '../../workstation/eqResponseStore';
+import { flushNodePreview, scheduleNodePreview } from '../../workstation/nodeParamQueue';
 
 const props = defineProps<{ nodeState: NodeBaseState; adv: boolean }>();
 const canvas = ref<HTMLCanvasElement | null>(null);
