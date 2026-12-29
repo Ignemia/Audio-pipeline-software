@@ -72,6 +72,11 @@ function nextUsableInChain(after: NodeId): NodeId | undefined {
   return CANONICAL_MAIN_CHAIN.slice(CANONICAL_MAIN_CHAIN.indexOf(after) + 1).find(isUsable);
 }
 
+/** The input of a node that takes the voice. */
+function voiceInputOf(id: NodeId): InputPin {
+  return id === 'anc_filter' ? 'pin-in-main' : 'pin-in';
+}
+
 /** Wire the nodes on the canvas in the usual order. */
 export function resetDefaultWiring(): void {
   const previousEdges = cloneEdges();
@@ -80,30 +85,13 @@ export function resetDefaultWiring(): void {
   const rebuilt: GraphEdge[] = [];
   for (let i = 0; i < chain.length - 1; i++) {
     const successor = chain[i + 1];
-    rebuilt.push(edge(`e_${i + 1}`, chain[i], successor, successor === 'anc_filter' ? 'pin-in-main' : 'pin-in'));
+    rebuilt.push(edge(`e_${i + 1}`, chain[i], successor, voiceInputOf(successor)));
   }
   if (isUsable('anc_input') && isUsable('anc_filter')) {
     rebuilt.push(edge('e-anc-ref', 'anc_input', 'anc_filter', 'pin-in-anc'));
   }
   graphEdges.value = rebuilt;
   void syncGraphEdges(previousEdges, previousActiveNodes);
-}
-
-/** Wires of a newly added ANC filter. */
-function addAncFilterWiring(edges: GraphEdge[]): GraphEdge[] {
-  let next = edges;
-  const firstDownstream = nextUsableInChain('anc_filter');
-  if (!next.some((graphEdge) => graphEdge.toNode === 'anc_filter' && graphEdge.toPin === 'pin-in-main')) {
-    next = next.filter((graphEdge) => !(graphEdge.fromNode === 'input' && graphEdge.toNode === firstDownstream));
-    next.push(edge(`e_${Date.now()}_1`, 'input', 'anc_filter', 'pin-in-main'));
-  }
-  if (isNodeActive('anc_input') && !next.some((graphEdge) => graphEdge.toNode === 'anc_filter' && graphEdge.toPin === 'pin-in-anc')) {
-    next.push(edge(`e_${Date.now()}_2`, 'anc_input', 'anc_filter', 'pin-in-anc'));
-  }
-  if (firstDownstream && !next.some((graphEdge) => graphEdge.fromNode === 'anc_filter')) {
-    next.push(edge(`e_${Date.now()}_3`, 'anc_filter', firstDownstream, 'pin-in'));
-  }
-  return next;
 }
 
 /** True when a wire already runs from the one node to the other. */
@@ -123,9 +111,17 @@ function addChainNodeWiring(type: NodeId, edges: GraphEdge[]): GraphEdge[] {
   if (!before || !split) return edges;
   return [
     ...edges.filter((wire) => wire !== split && wire.fromNode !== type && wire.toNode !== type),
-    edge(`e_${Date.now()}_${type}_in`, before, type, 'pin-in'),
+    edge(`e_${Date.now()}_${type}_in`, before, type, voiceInputOf(type)),
     edge(`e_${Date.now()}_${type}_out`, type, split.toNode, split.toPin),
   ];
+}
+
+/** Wires of a newly added ANC filter: in the sound path like any other card, and from its own microphone. */
+function addAncFilterWiring(edges: GraphEdge[]): GraphEdge[] {
+  const wired = addChainNodeWiring('anc_filter', edges);
+  const isReferenceWired = wired.some((wire) => wire.toNode === 'anc_filter' && wire.toPin === 'pin-in-anc');
+  if (isReferenceWired || !isNodeActive('anc_input')) return wired;
+  return [...wired, edge(`e_${Date.now()}_anc_ref`, 'anc_input', 'anc_filter', 'pin-in-anc')];
 }
 
 /** Why a node cannot be added now: the line in the add node menu and the toast. */
@@ -156,7 +152,7 @@ export function addNode(type: NodeId): void {
   const previousEdges = cloneEdges();
   const previousActiveNodes = Array.from(activeNodes);
   activeNodes.add(type);
-  if (type === 'anc_filter') graphEdges.value = addAncFilterWiring([...graphEdges.value]);
+  if (type === 'anc_filter') graphEdges.value = addAncFilterWiring(graphEdges.value);
   else if (type !== 'anc_input') graphEdges.value = addChainNodeWiring(type, graphEdges.value);
   void syncGraphEdges(previousEdges, previousActiveNodes);
 }

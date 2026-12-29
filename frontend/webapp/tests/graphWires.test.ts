@@ -8,7 +8,7 @@ const { connection } = await import('../src/workstation/connection.ts');
 const { readSettingsDocument } = await import('../src/workstation/settingsDocument.ts');
 const { applyHydratedSettings } = await import('../src/workstation/settingsHydration.ts');
 const { activeNodes, CANONICAL_MAIN_CHAIN, graphEdges } = await import('../src/workstation/wsState.ts');
-const { addNode, connectNodes, removeEdge, removeNode, resetDefaultWiring } = await import('../src/workstation/wsGraph.ts');
+const { addNode, connectNodes, disconnectNode, removeEdge, removeNode, resetDefaultWiring } = await import('../src/workstation/wsGraph.ts');
 
 const EDGES = 'POST /api/graph/edges';
 
@@ -110,6 +110,14 @@ test('without gate and echo canceller the noise cancelling feeds the first filte
   ]);
   removeNode('anc_input');
   assert.deepEqual(wires(), before);
+});
+
+test('the noise cancelling filter goes into the sound path, past a card that is not wired', () => {
+  disconnectNode('gate');
+  connectNodes('input', 'pin-out', 'comp', 'pin-in');
+  addNode('anc_input');
+  addNode('anc_filter');
+  assert.deepEqual(wires(), ['anc_filter comp pin-in', 'anc_input anc_filter pin-in-anc', 'comp output pin-in', 'input anc_filter pin-in-main']);
 });
 
 test('the noise cancelling filter needs its microphone first', () => {
