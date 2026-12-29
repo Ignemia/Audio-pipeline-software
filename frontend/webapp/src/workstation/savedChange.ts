@@ -16,6 +16,8 @@ export type SaveAnswer = boolean | Partial<PageValues>;
 const openValues = new Map<PageKey, OpenValue>();
 let changeCount = 0; // counts changes when noted and when answered, so that an older state can be told
 const changedAt = new Map<PageKey, number>(); // the count at the latest of these of each value
+const notedAt = new Map<PageKey, number>(); // the count when the latest change of each value was noted
+let replacedAt = 0; // the count when other settings last replaced the page's
 
 /** Count one change of a value. */
 function countChange(key: PageKey): void {
@@ -38,7 +40,16 @@ function openValue(key: PageKey, before: unknown): OpenValue {
   open.waiting += 1;
   openValues.set(key, open);
   countChange(key);
+  notedAt.set(key, changeCount);
   return open;
+}
+
+/** Note a value the app took after other settings replaced the page's; true when no newer change of it counts more. */
+function takeOnNewPage(key: PageKey, value: unknown): boolean {
+  const newer = openValues.get(key);
+  countChange(key);
+  if (newer) newer.taken = value;
+  return (notedAt.get(key) ?? 0) <= replacedAt;
 }
 
 /** Note values the app names in an answer; returns those no newer change waits for. */
@@ -55,17 +66,24 @@ function takeUnlessWaiting(named: Partial<PageValues>): Partial<PageValues> {
 /**
  * Save a change the page shows already. `save` answers false for every failure. A refused value goes
  * back only when no newer change of it waits: that one's own answer decides then. Without an app the
- * page holds the only copy, so nothing is taken back.
+ * page holds the only copy, so nothing is taken back. Other settings may replace the page's meanwhile: a
+ * change the app takes after them is shown again, as `takenAnew` names it.
  */
 export async function keepWhenSaved(
   shown: Partial<PageValues>, before: Partial<PageValues>, save: () => Promise<SaveAnswer>,
+  takenAnew: () => Partial<PageValues> = () => shown,
 ): Promise<boolean> {
   const opened = (Object.keys(shown) as PageKey[]).map((key) => ({ key, open: openValue(key, before[key]) }));
   const answer = await save();
   const isTaken = answer !== false;
   const toShow: Partial<PageValues> = {};
+  const replaced = opened.filter(({ key, open }) => openValues.get(key) !== open).map(({ key }) => key);
+  if (isTaken && replaced.length > 0) {
+    const anew = takenAnew();
+    for (const key of replaced) if (key in anew && takeOnNewPage(key, anew[key])) Object.assign(toShow, { [key]: anew[key] });
+  }
   for (const { key, open } of opened) {
-    if (openValues.get(key) !== open) continue; // other settings replaced the page's meanwhile
+    if (replaced.includes(key)) continue;
     open.waiting -= 1;
     countChange(key);
     if (isTaken) open.taken = shown[key];
@@ -78,11 +96,13 @@ export async function keepWhenSaved(
   return isTaken;
 }
 
-/** Show these values and save them; a refused one goes back as above. */
-export async function saveChange(values: Partial<PageValues>, save: () => Promise<SaveAnswer>): Promise<boolean> {
+/** Show these values and save them; a refused one goes back, and one taken late is shown again, as above. */
+export async function saveChange(
+  values: Partial<PageValues>, save: () => Promise<SaveAnswer>, takenAnew?: () => Partial<PageValues>,
+): Promise<boolean> {
   const before = readPage(Object.keys(values) as PageKey[]);
   showOnPage(values);
-  return keepWhenSaved(values, before, save);
+  return keepWhenSaved(values, before, save, takenAnew);
 }
 
 /**
@@ -94,7 +114,8 @@ export function noteWholePage(): () => Partial<PageValues> {
   return () => Object.fromEntries(Object.entries(sent).filter(([name]) => openValues.has(name as PageKey)));
 }
 
-/** The app replaced the page's settings: no answer to an older change may bring back what was before. */
+/** The app replaced the page's settings: a refused older change may not bring back what was before. */
 export function forgetOpenChanges(): void {
   openValues.clear();
+  replacedAt = changeCount;
 }

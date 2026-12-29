@@ -47,7 +47,7 @@ export function showOnPage(values: Partial<PageValues>): void {
   if (buffer !== undefined) adoptBufferSize(parseInt(buffer, 10));
   for (const [name, value] of Object.entries(others)) {
     if (name in globalState) Object.assign(globalState, { [name]: value });
-    else nodeStates[name as NodeId] = value as NodeBaseState;
+    else nodeStates[name as NodeId] = deepCopy(value as NodeBaseState); // the page may change its own later
   }
   if (others.input) adoptMicrophone(globalState.mic);
   if (wiring) showWiring(wiring);

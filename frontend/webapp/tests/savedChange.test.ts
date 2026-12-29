@@ -1,12 +1,16 @@
 // The page shows a change only as far as the app has it.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { answers, resetPage, settle } from './appHarness.ts';
+import type { SaveAnswer } from '../src/workstation/savedChange.ts';
+import { answers, holdNext, resetPage, settle } from './appHarness.ts';
 
-const { forgetOpenChanges, keepWhenSaved } = await import('../src/workstation/savedChange.ts');
+const { forgetOpenChanges, keepWhenSaved, saveChange } = await import('../src/workstation/savedChange.ts');
 const { connection } = await import('../src/workstation/connection.ts');
 const { readWiring } = await import('../src/workstation/pageValues.ts');
 const { createRequestLine } = await import('../src/workstation/requestLine.ts');
+const { importSettingsFile } = await import('../src/workstation/wsSettingsTransfer.ts');
+const { selectGlobalMode } = await import('../src/workstation/settingsEdit.ts');
+const { enterSettings, saveSettings } = await import('../src/workstation/settingsSession.ts');
 const { setNodeBypassed } = await import('../src/workstation/wsGraph.ts');
 const { globalState, graphEdges, nodeStates } = await import('../src/workstation/wsState.ts');
 
@@ -73,4 +77,68 @@ test('a line sends the next request only after the answer to the one before, als
   fail(new Error('gone'));
   await assert.rejects(first);
   assert.equal(await second, 2);
+});
+
+test('a change taken after other settings replaced the page is shown again, a value the app names first', async () => {
+  connection.online = true;
+  for (const [answer, expected] of [[true, '64'], [{ buffer: '512' }, '512'], [false, '256']] as const) {
+    globalState.buffer = '128';
+    let release: (answer: SaveAnswer) => void = () => {};
+    const done = saveChange({ buffer: '64' }, () => new Promise((give) => (release = give)));
+    globalState.buffer = '256';
+    forgetOpenChanges();
+    release(answer);
+    await done;
+    assert.equal(globalState.buffer, expected);
+  }
+});
+
+test('a change taken late never covers one made on the new page, which goes back to it when refused', async () => {
+  connection.online = true;
+  for (const isNewerTaken of [true, false]) {
+    const releases: Array<(isTaken: boolean) => void> = [];
+    const save = (): Promise<boolean> => new Promise((give) => releases.push(give));
+    const older = saveChange({ buffer: '64' }, save);
+    globalState.buffer = '256';
+    forgetOpenChanges();
+    const newer = saveChange({ buffer: '1024' }, save);
+    releases[0](true);
+    await older;
+    assert.equal(globalState.buffer, '1024');
+    releases[1](isNewerTaken);
+    await newer;
+    assert.equal(globalState.buffer, isNewerTaken ? '1024' : '64');
+  }
+});
+
+/** Start an import that brings other gate values, make a change while it waits, and let the app answer. */
+async function changeDuringImport(change: () => unknown): Promise<void> {
+  resetPage();
+  connection.online = true;
+  Object.assign(nodeStates.gate, { bypassed: false, thresh: -40, mode: 'basic' });
+  const releaseImport = holdNext('POST /api/settings/import');
+  const releaseGate = holdNext('PUT /api/nodes/gate');
+  const imported = importSettingsFile({ size: 2, text: async () => '{}' } as unknown as File);
+  await settle();
+  change();
+  await settle();
+  releaseImport({ data: { settings: { nodes: { gate: { params: { thresh: -55 }, mode: 'basic' } } }, report: {}, hydration: {} } });
+  await imported;
+  releaseGate();
+  await settle();
+}
+
+test('a filter switched off during an import is shown off, with the values it was sent with', async () => {
+  await changeDuringImport(() => setNodeBypassed('gate', true));
+  assert.deepEqual([nodeStates.gate.bypassed, nodeStates.gate.thresh], [true, -40]);
+  assert.equal(globalState.activeOverarching, 'custom');
+});
+
+test('a detail level saved during an import leaves the imported values of the filters', async () => {
+  await changeDuringImport(() => {
+    enterSettings();
+    selectGlobalMode('adv');
+    saveSettings();
+  });
+  assert.deepEqual([globalState.appMode, nodeStates.gate.mode, nodeStates.gate.thresh], ['adv', 'adv', -55]);
 });

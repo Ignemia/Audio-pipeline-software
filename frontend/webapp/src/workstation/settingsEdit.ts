@@ -19,6 +19,7 @@ import { adoptDetailLevel, closeReplacedNodePopup } from './wsPopup';
 import { isServerMonitor, refreshOutputRouting, setMonitorRoute } from './wsOutputRouting';
 import { type GlobalSyncPayload, pageValuesOf, saySettingsSaved, sendFullSettings, sendGlobalSettings, syncGlobalSettings } from './settingsSave';
 import { settingsLine } from './requestLine';
+import type { PageValues } from './pageValues';
 import { type SaveAnswer, saveChange } from './savedChange';
 import { deepCopy, globalState, nodeStates, ui } from './wsState';
 
@@ -174,7 +175,10 @@ export function applySettingsDraft(): void {
     buffer: parseInt(draft.buffer, 10),
   };
   const values = { ...pageValuesOf(globals), ...chosenNodes(newMode, preset) };
-  void saveChange(values, () => settingsLine(() => sendSettings(globals, preset, draft.monitorChoice))).then((isTaken) => {
+  /** After other settings came in: a preset sends what the page shows by then, all else only what was chosen. */
+  const takenAnew = (): Partial<PageValues> => (preset ? {} : { ...pageValuesOf(globals), ...chosenNodes(newMode, null) });
+  const save = (): Promise<SaveAnswer> => settingsLine(() => sendSettings(globals, preset, draft.monitorChoice));
+  void saveChange(values, save, takenAnew).then((isTaken) => {
     if (isTaken || !connection.online) return;
     undoDialog();
     if (ui.hasSettingsDraft) refreshSettingsDraft(); // the page was opened again with the refused values
