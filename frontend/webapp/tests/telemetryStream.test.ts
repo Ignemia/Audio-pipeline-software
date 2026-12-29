@@ -7,7 +7,8 @@ import { FakeEventSource, FakeTimers, fakeStreamDeps, lastSource } from './fakeE
 const page = new EventTarget() as EventTarget & { hidden: boolean };
 Object.assign(globalThis, { document: page, EventSource: FakeEventSource });
 
-const { STREAM_EVENT_NAME, STREAM_RETRY_MS, TelemetryStreamClient } = await import('../src/workstation/telemetryStreamClient.ts');
+const { STREAM_EVENT_NAME, TelemetryStreamClient } = await import('../src/workstation/telemetryStreamClient.ts');
+const { STREAM_RETRY_MS } = await import('../src/constants/pollingConstants.ts');
 
 let timers = new FakeTimers();
 let client = new TelemetryStreamClient(fakeStreamDeps(timers));

@@ -10,9 +10,11 @@ import {
 } from '../src/workstation/spectrumLayer.ts';
 import { readChoice, SHOW_KEY, spectrumPrefs, toggleViewAb, VIEW_AB_KEY, writeChoice } from '../src/workstation/spectrumPrefs.ts';
 import {
-  fallFrame, isWithoutAudio, parseSpectrumMessage, SpectrumStream, SPECTRUM_FALL_DB_PER_S, SPECTRUM_FALL_STEP_DB, SPECTRUM_FALL_STEP_MS,
-  SPECTRUM_RETRY_MS, SPECTRUM_STALE_MS, wantsSpectrumStream,
+  fallFrame, isWithoutAudio, parseSpectrumMessage, SpectrumStream, wantsSpectrumStream,
 } from '../src/workstation/spectrumStream.ts';
+import {
+  SPECTRUM_FALL_DB_PER_S, SPECTRUM_FALL_STEP_DB, SPECTRUM_FALL_STEP_MS, SPECTRUM_RETRY_MS, SPECTRUM_STALE_MS,
+} from '../src/constants/pollingConstants.ts';
 import type { EventStreamSource } from '../src/workstation/reconnectingEventSource.ts';
 import type { SpectrumFrame } from '../src/workstation/spectrumStream.ts';
 

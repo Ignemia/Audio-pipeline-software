@@ -1,18 +1,12 @@
 // Live spectrum stream (M-15): one EventSource outside the components, since the equalizer panel is
 // rebuilt on every preset change. No application state is read here; see spectrumFeed.ts.
 import { API_PATHS } from '../constants/apiPaths.ts';
+import { SPECTRUM_FALL_STEP_DB, SPECTRUM_FALL_STEP_MS, SPECTRUM_RETRY_MS, SPECTRUM_STALE_MS } from '../constants/pollingConstants.ts';
 import { ReconnectingEventSource, type EventStreamDeps } from './reconnectingEventSource.ts';
 import { SPECTRUM_SILENCE_DB } from './spectrumLayer.ts';
 
 export const SPECTRUM_EVENT_NAME = 'spectrum';
-export const SPECTRUM_RETRY_MS = 5000;
-export const SPECTRUM_STALE_MS = 500;
 export const SPECTRUM_PACKET_VERSION = 1; // SpectrumStreamConstants.PACKET_VERSION of the backend
-// Without messages the picture goes on as the backend would: its picture rate and its fall speed.
-export const SPECTRUM_RATE_HZ = 30;
-export const SPECTRUM_FALL_DB_PER_S = 35;
-export const SPECTRUM_FALL_STEP_MS = Math.round(1000 / SPECTRUM_RATE_HZ);
-export const SPECTRUM_FALL_STEP_DB = SPECTRUM_FALL_DB_PER_S / SPECTRUM_RATE_HZ;
 
 /** One measurement of the spectrum. */
 export interface SpectrumFrame {

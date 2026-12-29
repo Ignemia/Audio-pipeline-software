@@ -27,3 +27,16 @@ export const EQ_DRAG_INTERVAL_MS = 40;
 export const SPECTRUM_QUIET_MS = 2000;
 /** The browser needs the address of a downloaded file for a moment after the click. */
 export const DOWNLOAD_REVOCATION_MS = 1000;
+/** After this many failures of the telemetry stream in a row the page asks by itself instead. */
+export const STREAM_ERROR_LIMIT = 3;
+/** How soon the telemetry stream is tried again after that. */
+export const STREAM_RETRY_MS = 10_000;
+/** How soon a refused spectrum stream is tried again. */
+export const SPECTRUM_RETRY_MS = 5000;
+/** Without a picture for this long the spectrum starts to fall. */
+export const SPECTRUM_STALE_MS = 500;
+// It then goes on as the app would: the app's picture rate and fall speed.
+export const SPECTRUM_RATE_HZ = 30;
+export const SPECTRUM_FALL_DB_PER_S = 35;
+export const SPECTRUM_FALL_STEP_MS = Math.round(1000 / SPECTRUM_RATE_HZ);
+export const SPECTRUM_FALL_STEP_DB = SPECTRUM_FALL_DB_PER_S / SPECTRUM_RATE_HZ;
