@@ -129,18 +129,17 @@ class DebugController(BaseApiController):
     ) -> ServiceResult[dict[str, object]]:
         """Return flags, log counters, trace path, last captures and the allowed hosts."""
         try:
-            trace_path = self.__m_trace.m_get_trace_path() if self.__m_trace is not None else None
+            trace: dict[str, object] | None = None
+            if self.__m_trace is not None:
+                trace_path = self.__m_trace.m_get_trace_path()
+                trace = {
+                    ApiResponseKeys.PATH: str(trace_path) if trace_path is not None else None,
+                    ApiResponseKeys.CAPPED: self.__m_trace.m_is_capped(),
+                }
             status: dict[str, object] = {
                 ApiResponseKeys.FLAGS: self.__m_options.m_to_status_dict(),
                 ApiResponseKeys.LOG: RuntimeLog.s_GetStatusDict(),
-                ApiResponseKeys.TRACE: (
-                    {
-                        ApiResponseKeys.PATH: str(trace_path) if trace_path is not None else None,
-                        ApiResponseKeys.CAPPED: self.__m_trace.m_is_capped(),
-                    }
-                    if self.__m_trace is not None
-                    else None
-                ),
+                ApiResponseKeys.TRACE: trace,
                 ApiResponseKeys.CAPTURES: (
                     [
                         self.c_Summary(manifest.m_to_dict())
