@@ -121,6 +121,27 @@ class TestWebappSamples:
         finally:
             pass
 
+    def test_the_server_keeps_the_values_of_the_sample_settings(
+        self, Sample_Server: ApiHarness
+    ) -> None:
+        """No value is refused or replaced; the graph is the server's own (no ANC pair here)."""
+        try:
+            state = self.c_Send(Sample_Server, "GET /api/state", None)[1]
+            graph = state["data"]["settings"]["graph"]
+            document = {**SAMPLES["GET /api/state"]["data"]["settings"], "graph": graph}
+            status, answer = self.c_Send(
+                Sample_Server, "PUT /api/settings", {"settings": document}
+            )
+            assert status == 200, answer
+            kept = answer["data"]["settings"]
+            assert {name: kept["global"][name] for name in document["global"]} == document["global"]
+            assert kept["nodes"] == document["nodes"]
+            assert kept["ui"] == document["ui"]
+        except Exception:
+            raise
+        finally:
+            pass
+
     def test_the_denoise_status_has_the_fields_of_the_sample(self) -> None:
         """The one route the API harness has not, for a scripted PC without a graphics card."""
         try:

@@ -10,7 +10,7 @@
         "global": {
           "app_mode": "adv",
           "active_overarching": "far_quiet",
-          "hardware_tier": "low",
+          "hardware_tier": "budget",
           "game_warning": false,
           "usage_profile": "meetings",
           "input_device_name": "Legacy Headset Mic",
