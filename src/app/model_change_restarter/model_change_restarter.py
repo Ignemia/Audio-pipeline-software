@@ -1,0 +1,103 @@
+"""Restarts the app when the saved denoise model or device needs it."""
+
+import time
+
+from src.app.app_restart_constants import AppRestartConstants
+from src.app.app_restart_service import AppRestartService
+from src.app.denoise_node_lookup import DenoiseNodeLookup
+from src.config import PipelineStateStoreService
+from src.diagnostics import RuntimeLog
+from src.dsp_core import AudioNode, NodeIds
+from src.dsp_graph import AudioGraphService
+from src.dsp_nodes.denoise import DenoiseParamKeys
+
+
+class ModelChangeRestarter:
+    """One restart attempt per saved choice; why it did not happen goes to the node status."""
+
+    NODE_ID: str = NodeIds.DENOISE
+    RESTART_PARAM_KEYS: tuple[str, str] = (DenoiseParamKeys.MODEL, DenoiseParamKeys.DEVICE)
+
+    def __init__(
+        self,
+        graph: AudioGraphService,
+        state_store: PipelineStateStoreService,
+        restart: AppRestartService,
+        can_restart: bool = True,
+    ) -> None:
+        """can_restart is False when settings are not saved: a restart would lose the choice."""
+        try:
+            self.__m_nodes: DenoiseNodeLookup = DenoiseNodeLookup(graph)
+            self.__m_store: PipelineStateStoreService = state_store
+            self.__m_restart: AppRestartService = restart
+            self.__m_can_restart: bool = can_restart
+            self.__m_refused: tuple[object, ...] | None = None
+            self.__m_refusal: str = ""  # why the refused choice could not restart
+        except Exception as exc:
+            raise RuntimeError("Failed to initialize ModelChangeRestarter") from exc
+        finally:
+            pass
+
+    def m_restart_for_new_choice(self) -> bool:
+        """Restart once when the saved model or device needs it; True when the app restarted."""
+        try:
+            choice = self.__m_get_pending_choice()
+            if choice is None:
+                self.__m_report_problem("")
+                return False
+            if not self.__m_can_restart:
+                self.__m_report_problem(AppRestartConstants.MSG_NOT_SAVING)
+                return False
+            if choice == self.__m_refused:
+                self.__m_report_problem(self.__m_refusal)
+                return False
+            started = time.monotonic()
+            result = self.__m_restart.m_request_restart(AppRestartConstants.REASON)
+            if result.m_is_err():
+                self.__m_refused = choice  # one attempt per choice
+                self.__m_refusal = result.m_get_message()
+                RuntimeLog.s_Error(self.__m_refusal)
+                self.__m_report_problem(self.__m_refusal)
+                return False
+            took = time.monotonic() - started
+            RuntimeLog.s_Info(f"{result.m_get_message()} ({took:.1f} s)")
+            return True
+        except Exception:
+            return False
+        finally:
+            pass
+
+    def __m_report_problem(self, message: str) -> bool:
+        """Put the reason into the node status, where the panel reads it."""
+        try:
+            node = self.__m_nodes.m_get_status_source()
+            if node is None:
+                return False
+            return node.m_set_restart_problem(message)
+        except Exception:
+            return False
+        finally:
+            pass
+
+    def __m_get_pending_choice(self) -> tuple[object, ...] | None:
+        """Return the saved model and device when they need a restart.
+
+        An open settings popup previews its choice on the live node; only a saved one counts.
+        """
+        try:
+            node = self.__m_nodes.m_get_fixed_model_node()
+            if node is None:
+                return None
+            document = self.__m_store.m_get_document_snapshot()
+            settings = document.m_get_nodes().get(self.NODE_ID)
+            if settings is None:
+                return None
+            saved = settings.m_get_params()
+            live = node.m_get_all_parameters() if isinstance(node, AudioNode) else {}
+            model, device = (saved.get(key, live.get(key)) for key in self.RESTART_PARAM_KEYS)
+            needed = node.m_is_restart_required(str(model), str(device))
+            return (model, device) if needed else None
+        except Exception:
+            return None
+        finally:
+            pass

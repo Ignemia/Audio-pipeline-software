@@ -1,4 +1,4 @@
-"""What DenoiseSupervisor needs from the launcher, without audio, server or window."""
+"""What the denoise supervisor's parts take from the launcher, without audio or a window."""
 
 from src.config import InMemorySettingsRepository, PipelineStateStoreService
 from src.dsp_core import AudioNode, ServiceResult

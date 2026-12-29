@@ -673,7 +673,7 @@ simply-voice/
     ├── hardware/, scripting/, mcp/  # placeholders that hold only package information (planned: profiler,
     │                           #   sandbox API, MCP server): hardware_package_info/, scripting_package_info/,
     │                           #   mcp_package_info/
-    ├── app/                    # one class per directory (33): composition root, API wiring, start reports, denoise supervisor, app restart, game warning
+    ├── app/                    # one class per directory (34): composition root, API wiring, start reports, denoise supervisor, app restart, game warning
     │   app_launch_options, app_package_info, app_restart_constants, app_restart_service, application_launcher, chain_delay_reporter,
     │   cli_argument_parser_service, console_notice, default_pipeline_catalog, denoise_api_wiring,
     │   denoise_node_lookup, denoise_supervisor,
@@ -681,7 +681,7 @@ simply-voice/
     │   game_warning_message_handler, game_warning_painter, game_warning_policy, game_warning_service,
     │   game_warning_theme_constants,
     │   game_warning_window, i_game_warning_window, launcher_constants, launch_storage_factory, main_entry_point,
-    │   running_game_detector, settings_api_wiring, spectrum_bootstrapper, speech_gate_api_wiring, start_failure_reporter,
+    │   model_change_restarter, running_game_detector, settings_api_wiring, spectrum_bootstrapper, speech_gate_api_wiring, start_failure_reporter,
     │   voice_delay_reporter
     ├── config/                 # one class per directory (62):
     │   canvas_layout_arranger, canvas_layout_constants, canvas_layout_upgrader, config_package_info, debounced_flush_timer, default_settings_factory, environment_constants, environment_json_keys,

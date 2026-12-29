@@ -28,6 +28,7 @@ from src.app.i_game_warning_window import IGameWarningWindow
 from src.app.launch_storage_factory import LaunchStorageFactory
 from src.app.launcher_constants import LauncherConstants
 from src.app.main_entry_point import MainEntryPoint
+from src.app.model_change_restarter import ModelChangeRestarter
 from src.app.running_game_detector import RunningGameDetector
 from src.app.settings_api_wiring import SettingsApiWiring
 from src.app.spectrum_bootstrapper import SpectrumBootstrapper
@@ -50,6 +51,7 @@ __all__ = [
     "LaunchStorageFactory",
     "LauncherConstants",
     "MainEntryPoint",
+    "ModelChangeRestarter",
     "DenoiseApiWiring",
     "DenoiseNodeLookup",
     "SettingsApiWiring",

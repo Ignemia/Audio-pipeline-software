@@ -1,9 +1,9 @@
 """What the game warning reads from the running app, and what its buttons change."""
 
-from src.app.application_launcher import ApplicationLauncher
 from src.app.denoise_node_lookup import DenoiseNodeLookup
-from src.config import SettingsJsonKeys
+from src.config import PipelineStateStoreService, SettingsJsonKeys
 from src.dsp_core import NodeIds
+from src.dsp_graph import AudioGraphService
 from src.dsp_inference import (
     InferenceDeviceKey,
     ModelAssetCatalog,
@@ -17,13 +17,16 @@ class GameWarningActions:
     """Reads the denoise node and the settings; the two buttons only save a setting."""
 
     def __init__(
-        self, launcher: ApplicationLauncher, models: ModelAssetLocator | None = None
+        self,
+        graph: AudioGraphService,
+        state_store: PipelineStateStoreService,
+        models: ModelAssetLocator | None = None,
     ) -> None:
         """models says whether the smaller model is installed (tests pass a stub)."""
         try:
-            self.__m_launcher: ApplicationLauncher = launcher
+            self.__m_store: PipelineStateStoreService = state_store
             self.__m_models: ModelAssetLocator = models or ModelAssetLocator()
-            self.__m_nodes: DenoiseNodeLookup = DenoiseNodeLookup(launcher.m_get_graph())
+            self.__m_nodes: DenoiseNodeLookup = DenoiseNodeLookup(graph)
         except Exception as exc:
             raise RuntimeError("Failed to initialize GameWarningActions") from exc
         finally:
@@ -44,7 +47,7 @@ class GameWarningActions:
     def m_is_warning_enabled(self) -> bool:
         """Return the global setting."""
         try:
-            document = self.__m_launcher.m_get_state_store().m_get_document_snapshot()
+            document = self.__m_store.m_get_document_snapshot()
             return document.m_get_global_settings().m_is_game_warning_enabled()
         except Exception:
             return False
@@ -54,8 +57,8 @@ class GameWarningActions:
     def m_disable_warning(self) -> bool:
         """Store "Don't warn me again"."""
         try:
-            store = self.__m_launcher.m_get_state_store()
-            return store.m_update_global_settings({SettingsJsonKeys.GAME_WARNING: False}).m_is_ok()
+            changes: dict[str, object] = {SettingsJsonKeys.GAME_WARNING: False}
+            return self.__m_store.m_update_global_settings(changes).m_is_ok()
         except Exception:
             return False
         finally:
@@ -64,9 +67,8 @@ class GameWarningActions:
     def m_use_smaller_model(self) -> bool:
         """Save FastEnhancer-S, or the processor without it; the supervisor then restarts."""
         try:
-            store = self.__m_launcher.m_get_state_store()
             smaller = self.__m_smaller_choice()
-            return store.m_update_node_settings(NodeIds.DENOISE, params=smaller).m_is_ok()
+            return self.__m_store.m_update_node_settings(NodeIds.DENOISE, params=smaller).m_is_ok()
         except Exception:
             return False
         finally:

@@ -5,10 +5,12 @@ from typing import Any
 from src.app import (
     AppRestartConstants,
     AppRestartService,
+    DenoiseNodeLookup,
     DenoiseSupervisor,
     GameWarningActions,
     GameWarningPolicy,
     GameWarningService,
+    ModelChangeRestarter,
     RunningGameDetector,
 )
 from src.dsp_nodes.denoise import DenoiseEngineId, DenoiseParamKeys
@@ -61,7 +63,11 @@ class TestDenoiseSupervisor:
             steps = AppRestartService(
                 save=lambda: True, stop=lambda: True, launch=self.m_launch, leave=lambda: True
             )
-            return DenoiseSupervisor(self.m_app, can_restart, steps, warning)
+            graph, store = self.m_app.m_get_graph(), self.m_app.m_get_state_store()
+            restarter = ModelChangeRestarter(graph, store, steps, can_restart)
+            return DenoiseSupervisor(
+                DenoiseNodeLookup(graph), restarter, warning, self.m_app.m_is_running
+            )
         except Exception:
             raise
         finally:
@@ -163,8 +169,9 @@ class TestDenoiseSupervisor:
                 self.m_launches = 0
                 self.m_use_game_card()
                 supervisor = self.m_make()
-                buttons = GameWarningActions(self.m_app, StubModelAssetLocator(installed))
                 store = self.m_app.m_get_state_store()
+                graph = self.m_app.m_get_graph()
+                buttons = GameWarningActions(graph, store, StubModelAssetLocator(installed))
                 assert buttons.m_disable_warning()
                 settings = store.m_get_document_snapshot().m_get_global_settings()
                 assert not settings.m_is_game_warning_enabled()

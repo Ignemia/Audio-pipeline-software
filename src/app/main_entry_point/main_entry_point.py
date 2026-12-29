@@ -1,10 +1,18 @@
 """Main execution entry class parsing CLI arguments and running ApplicationLauncher."""
 
+from src.app.app_restart_service import AppRestartService
 from src.app.application_launcher import ApplicationLauncher
 from src.app.cli_argument_parser_service import CliArgumentParserService
+from src.app.denoise_node_lookup import DenoiseNodeLookup
 from src.app.denoise_supervisor import DenoiseSupervisor
 from src.app.enums import AppExitCode
+from src.app.game_warning_actions import GameWarningActions
+from src.app.game_warning_policy import GameWarningPolicy
+from src.app.game_warning_service import GameWarningService
+from src.app.game_warning_window import GameWarningWindow
 from src.app.launcher_constants import LauncherConstants
+from src.app.model_change_restarter import ModelChangeRestarter
+from src.app.running_game_detector import RunningGameDetector
 from src.app.start_failure_reporter import StartFailureReporter
 
 
@@ -27,7 +35,7 @@ class MainEntryPoint:
                 return AppExitCode.OK
 
             launcher = ApplicationLauncher(options=options)
-            supervisor = DenoiseSupervisor(launcher, not options.m_is_no_persist)
+            supervisor = MainEntryPoint.c_BuildSupervisor(launcher, not options.m_is_no_persist)
             StartFailureReporter.s_Check(
                 supervisor.m_start(), LauncherConstants.PART_DENOISE_SUPERVISOR
             )
@@ -37,3 +45,44 @@ class MainEntryPoint:
         finally:
             if supervisor is not None:
                 supervisor.m_stop()
+
+    @staticmethod
+    def c_BuildSupervisor(launcher: ApplicationLauncher, can_restart: bool) -> DenoiseSupervisor:
+        """Put together the game warning, the restart after a model change and their thread."""
+        try:
+            graph, store = launcher.m_get_graph(), launcher.m_get_state_store()
+            buttons = GameWarningActions(graph, store)
+            warning = GameWarningService(
+                detector=RunningGameDetector(),
+                policy=GameWarningPolicy(),
+                window=GameWarningWindow(),
+                is_demanding=buttons.m_is_demanding_beside_games,
+                is_warning_enabled=buttons.m_is_warning_enabled,
+                disable_warning=buttons.m_disable_warning,
+                use_smaller_model=buttons.m_use_smaller_model,
+            )
+
+            def leave() -> bool:
+                """End the supervisor's thread; it exists by the time a restart runs."""
+                try:
+                    return supervisor.m_stop()
+                except Exception:
+                    return False
+                finally:
+                    pass
+
+            restart = AppRestartService(
+                save=lambda: store.m_flush_now().m_is_ok(),  # or the old model comes back
+                stop=lambda: launcher.m_stop().m_is_ok(),
+                launch=AppRestartService.s_Launch,
+                leave=leave,
+            )
+            restarter = ModelChangeRestarter(graph, store, restart, can_restart)
+            supervisor = DenoiseSupervisor(
+                DenoiseNodeLookup(graph), restarter, warning, launcher.m_is_running
+            )
+            return supervisor
+        except Exception as exc:
+            raise RuntimeError(f"No denoise supervisor: {exc}") from exc
+        finally:
+            pass
