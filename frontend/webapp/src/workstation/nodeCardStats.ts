@@ -103,8 +103,8 @@ function denoiseView(nodeState: NodeBaseState): CardView {
 
 /** The badge of the speech gate as it is set. */
 function speechGateBadge(nodeState: NodeBaseState): string {
-  if (nodeState.bypassed) return 'BYPASS';
-  return settingsOf('speech_gate', nodeState).gateMode === 'observe' ? 'OBSERVE' : 'VAD';
+  if (nodeState.bypassed) return 'OFF';
+  return settingsOf('speech_gate', nodeState).gateMode === 'observe' ? 'DETECT ONLY' : 'ON';
 }
 
 /** Badge and colour of the output: whether the voice reaches a virtual input. */
@@ -167,7 +167,7 @@ function ancFilterView(nodeState: NodeBaseState): CardView {
 function gateView(nodeState: NodeBaseState): CardView {
   const lookahead = num(nodeState.lookaheadMs);
   return {
-    badge: nodeState.bypassed ? 'BYPASS' : 'ACTIVE',
+    badge: nodeState.bypassed ? 'OFF' : 'ON',
     badgeClass: nodeState.bypassed ? 'ra-badge--bypassed' : 'ra-badge--active',
     badgeId: 'ra-stat-gate-badge',
     rows: [
@@ -300,7 +300,7 @@ function aecLive(view: CardView, _nodeState: NodeBaseState, telem: TelemetryPack
 /** The badge of the noise gate follows the gate. */
 function gateLive(view: CardView, nodeState: NodeBaseState, telem: TelemetryPacket): CardView {
   if (!telem.node_metrics?.gate) return view;
-  if (nodeState.bypassed) return { ...view, badge: 'BYPASS' };
+  if (nodeState.bypassed) return { ...view, badge: 'OFF' };
   const { state } = readGate(nodeCustomMetrics(telem, 'gate') ?? {});
   return { ...view, badge: state ? GATE_STATE_LOOKS[state].badge : view.badge };
 }

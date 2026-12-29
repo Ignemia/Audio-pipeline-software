@@ -25,8 +25,8 @@ const SETTINGS: [NodeId, Record<string, unknown>, string, string[]][] = [
   ['input', { dev: 'USB Studio Mic (2- Audio)', trim: 3 }, 'SOURCE', ['USB Studio', '+3.0 dB']],
   ['input', { dev: '  ', trim: -2.5 }, 'SOURCE', ['No Device', '−2.5 dB']],
   ['anc_input', { dev: '', delayComp: 2.5, trim: 0 }, 'AUX REF', ['No Device', '2.5 ms', '0.0 dB']],
-  ['gate', { thresh: -48, release: 200, lookaheadMs: 20 }, 'ACTIVE', ['−48.0 dB', '200 ms', '20 ms']],
-  ['gate', { thresh: -36, release: 110, lookaheadMs: 0, bypassed: true }, 'BYPASS', ['−36.0 dB', '110 ms', 'Off']],
+  ['gate', { thresh: -48, release: 200, lookaheadMs: 20 }, 'ON', ['−48.0 dB', '200 ms', '20 ms']],
+  ['gate', { thresh: -36, release: 110, lookaheadMs: 0, bypassed: true }, 'OFF', ['−36.0 dB', '110 ms', 'Off']],
   ['aec', { cancelSpeakerLoop: true, dereverbEnabled: true }, 'ECHO+REV', ['Echo + Room', 'Idle']],
   ['aec', { cancelSpeakerLoop: false, dereverbEnabled: true }, 'DEREV', ['Dereverb Only', 'Idle']],
   ['aec', { cancelSpeakerLoop: false }, 'IDLE', ['Standby', 'Idle']],
@@ -39,9 +39,9 @@ const SETTINGS: [NodeId, Record<string, unknown>, string, string[]][] = [
   ['eq', { bandCount: 10, _activePreset: 'own:p-1' }, '10-BAND', ['10 Bands', 'My preset']],
   ['eq', { gains: [0, 0, 0], _activePreset: null }, '3-BAND', ['3 Bands', 'Custom']],
   ['limiter', { ceiling: -1.5, release: 40 }, '−1.5 dB', ['−1.5 dBFS', '40 ms']],
-  ['speech_gate', { backend: 'heuristic', lookaheadMs: 60 }, 'VAD', ['Heuristic', '60 ms']],
-  ['speech_gate', { gateMode: 'observe' }, 'OBSERVE', ['Silero', '120 ms']],
-  ['speech_gate', { backend: 'heuristic', lookaheadMs: 60, bypassed: true }, 'BYPASS', ['Heuristic', '60 ms']],
+  ['speech_gate', { backend: 'heuristic', lookaheadMs: 60 }, 'ON', ['Heuristic', '60 ms']],
+  ['speech_gate', { gateMode: 'observe' }, 'DETECT ONLY', ['Silero', '120 ms']],
+  ['speech_gate', { backend: 'heuristic', lookaheadMs: 60, bypassed: true }, 'OFF', ['Heuristic', '60 ms']],
 ];
 
 test('a card shows the settings of its node', () => {
@@ -53,10 +53,10 @@ test('a card shows the settings of its node', () => {
 
 test('the gate badge follows the live state, but not while the gate is bypassed', () => {
   const settings = { thresh: -48, release: 200, lookaheadMs: 20 };
-  for (const [live, badge] of [['open', 'OPEN'], ['ATTACK', 'OPEN'], ['hold', 'HOLD'], ['closed', 'CLOSED'], ['release', 'CLOSED'], [7, 'ACTIVE']]) {
+  for (const [live, badge] of [['open', 'OPEN'], ['ATTACK', 'OPEN'], ['hold', 'HOLD'], ['closed', 'CLOSED'], ['release', 'CLOSED'], [7, 'ON']]) {
     assert.equal(card('gate', settings, metrics('gate', { gate_state: live })).badge, badge, String(live));
   }
-  assert.equal(card('gate', { ...settings, bypassed: true }, metrics('gate', { gate_state: 'OPEN' })).badge, 'BYPASS');
+  assert.equal(card('gate', { ...settings, bypassed: true }, metrics('gate', { gate_state: 'OPEN' })).badge, 'OFF');
 });
 
 test('the speech gate card says open or closed, a fault and the fallback detector', () => {
@@ -70,7 +70,7 @@ test('the speech gate card says open or closed, a fault and the fallback detecto
   assert.equal(live({ vad_backend: 'silero_onnx', model_loaded: true }).rows[0], 'Silero');
   assert.equal(live({ vad_backend: 'heuristic', model_loaded: false }).rows[0], 'Heuristic (fallback)');
   assert.equal(card('speech_gate', { backend: 'heuristic' }, metrics('speech_gate', { vad_backend: 'heuristic', model_loaded: false })).rows[0], 'Heuristic');
-  assert.equal(live({}).badge, 'VAD', 'no decision yet');
+  assert.equal(live({}).badge, 'ON', 'no decision yet');
 });
 
 test('the echo card shows the cancelled echo only while the speaker signal arrives', () => {
