@@ -322,8 +322,10 @@ class SettingsRuntimeHydrator:
                 monitor_target=global_cfg.m_get_output_routing().m_get_monitor_output_target(),
                 monitor_enabled=target_monitor,
             )
+            engine_applied = True
             if not engine_cfg.m_equals_engine_settings(cur_engine_cfg):
                 reconf_res = self.__m_engine.m_reconfigure(engine_cfg, is_saved=True)
+                engine_applied = reconf_res.m_is_ok()
                 if reconf_res.m_is_err():
                     warnings.append(
                         f"{StateStoreConstants.MSG_ENGINE_RECONF_WARN_PREFIX}: "
@@ -338,6 +340,7 @@ class SettingsRuntimeHydrator:
                 StateStoreJsonKeys.INPUT_SAMPLE_RATE: in_rate,
                 StateStoreJsonKeys.RESOLVED_BUFFER_SIZE: effective_buffer.value,
                 StateStoreJsonKeys.NODES_APPLIED: nodes_applied,
+                StateStoreJsonKeys.ENGINE_APPLIED: engine_applied,
                 StateStoreJsonKeys.WARNINGS: warnings,
             }
             if not nodes_applied:

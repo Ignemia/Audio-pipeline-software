@@ -7,6 +7,7 @@ from src.config import (
     OutputRoutingSettings,
     RuntimeEnvironmentPolicy,
     SettingsJsonKeys,
+    StateStoreJsonKeys,
     UserSettingsDocument,
 )
 from src.dsp_core import ServiceResult, StatusCode
@@ -39,6 +40,27 @@ def Api_Keep_Omitted_Global(
         return out
     except Exception:
         return raw_doc
+    finally:
+        pass
+
+
+def Api_Is_Engine_Refused(
+    hydration: dict[str, object] | None,
+    document: UserSettingsDocument,
+    saved_doc: UserSettingsDocument,
+) -> bool:
+    """Return True when the engine kept its old microphone, rate or buffer against document.
+
+    An engine that already did not run as saved does not stop a document that keeps those.
+    """
+    try:
+        if hydration is None or hydration.get(StateStoreJsonKeys.ENGINE_APPLIED) is not False:
+            return False
+        wanted = document.m_get_global_settings().m_to_dict()
+        saved = saved_doc.m_get_global_settings().m_to_dict()
+        return any(wanted[key] != saved[key] for key in ControllerConstants.ENGINE_SETTINGS)
+    except Exception as exc:
+        raise RuntimeError("Failed to compare the engine settings") from exc
     finally:
         pass
 

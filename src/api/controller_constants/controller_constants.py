@@ -1,11 +1,20 @@
 """Encapsulated controller error messages and status labels."""
 
-from src.config import SettingsSchemaConstants
+from src.config import SettingsJsonKeys, SettingsSchemaConstants
 
 
 class ControllerConstants:
     """Encapsulated controller error messages and status labels."""
 
+    # What AudioEngineService.m_reconfigure takes from the global settings.
+    ENGINE_SETTINGS: tuple[str, ...] = (
+        SettingsJsonKeys.INPUT_DEVICE_NAME,
+        SettingsJsonKeys.INPUT_DEVICE_HOST_API,
+        SettingsJsonKeys.INPUT_DEVICE_INDEX,
+        SettingsJsonKeys.BUFFER_SIZE,
+        SettingsJsonKeys.SAMPLE_RATE,
+        SettingsJsonKeys.MONITOR_OUTPUT_TARGET,
+    )
     HEADER_CONTENT_DISPOSITION: str = "Content-Disposition"
     CONTENT_DISPOSITION_TEMPLATE: str = 'attachment; filename="{filename}"'
     WARNING_SEPARATOR: str = ". "

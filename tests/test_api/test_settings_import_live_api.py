@@ -62,6 +62,61 @@ class TestSettingsImportLiveApi:
         finally:
             pass
 
+    def test_a_microphone_the_engine_cannot_open_refuses_the_import(self) -> None:
+        """The old microphone runs on, so the file with the other one is not called imported."""
+        try:
+            h = self.m_harness
+            assert h.m_engine.m_start().m_is_ok()
+            h.m_stream_factory.m_fail_device_indices = {4}
+            before = h.m_request_json("GET", ApiRouteConstants.ROUTE_SETTINGS)[1]["data"]
+
+            code, reply = h.m_request_json(
+                "POST",
+                ApiRouteConstants.ROUTE_SETTINGS_IMPORT,
+                {
+                    "global": {"input_device_name": "Scarlett 2i2 Duplex"},
+                    "nodes": {"gate": {"params": {"thresh": -31.0}}},
+                },
+            )
+
+            assert code == HTTPStatus.INTERNAL_SERVER_ERROR
+            assert "Simulated mic open error" in reply["data"]["report"]["entries"][-1]["reason"]
+            assert h.m_engine.m_is_running()
+            after = h.m_request_json("GET", ApiRouteConstants.ROUTE_SETTINGS)[1]["data"]
+            assert after["settings"] == before["settings"]
+            gate = h.m_graph.m_get_node(NodeIds.GATE).m_get_data()
+            assert gate is not None
+            saved_params = before["settings"]["nodes"]["gate"]["params"]
+            assert gate.m_get_all_parameters()["thresh"] == saved_params["thresh"]
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_an_engine_that_already_differs_does_not_stop_other_settings(self) -> None:
+        """A file that keeps the microphone of the settings is imported all the same."""
+        try:
+            h = self.m_harness
+            assert h.m_engine.m_start().m_is_ok()
+            changed = h.m_state_store.m_update_global_settings(
+                {"input_device_name": "Scarlett 2i2 Duplex"}
+            )
+            assert changed.m_is_ok()
+            h.m_stream_factory.m_fail_device_indices = {4}
+
+            code, reply = h.m_request_json(
+                "POST",
+                ApiRouteConstants.ROUTE_SETTINGS_IMPORT,
+                {"nodes": {"gate": {"params": {"thresh": -31.0}}}},
+            )
+
+            assert code == HTTPStatus.OK
+            assert reply["data"]["hydration"]["engine_applied"] is False
+        except Exception:
+            raise
+        finally:
+            pass
+
     @pytest.mark.parametrize(
         "settings_file",
         [{}, {"nodes": {"gate": {"params": {"thresh": "loud"}}}}, {"window": {"width": 900}}],

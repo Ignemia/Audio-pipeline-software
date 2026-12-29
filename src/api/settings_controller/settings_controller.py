@@ -15,6 +15,7 @@ from src.api.controller_constants import ControllerConstants
 from src.api.enums import HttpMethod
 from src.api.settings_answer_builder import SettingsAnswerBuilder
 from src.api.settings_controller.utils import (
+    Api_Is_Engine_Refused,
     Api_Keep_Omitted_Global,
     Api_Keep_Omitted_Presets,
     Api_Validate_Document_Against_Graph,
@@ -343,6 +344,8 @@ class SettingsController(BaseApiController):
             saved_doc = self.__m_state_store.m_get_document_snapshot()
             hydration_res = self.__m_hydrator.m_hydrate_runtime(document, preserve_monitor=True)
             hydration = hydration_res.m_get_data()
+            if hydration_res.m_is_ok() and Api_Is_Engine_Refused(hydration, document, saved_doc):
+                hydration_res = ServiceResult.s_Err(StateStoreConstants.MSG_RUNTIME_NOT_APPLIED)
             if hydration_res.m_is_err():
                 return hydration_res.m_as_error({
                     ApiResponseKeys.HYDRATION: self.__m_put_back(saved_doc, hydration),

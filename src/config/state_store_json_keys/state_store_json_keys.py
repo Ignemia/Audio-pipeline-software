@@ -16,4 +16,5 @@ class StateStoreJsonKeys:
     INPUT_SAMPLE_RATE: str = "input_sample_rate"
     RESOLVED_BUFFER_SIZE: str = "buffer_size"
     NODES_APPLIED: str = "nodes_applied"
+    ENGINE_APPLIED: str = "engine_applied"
 
