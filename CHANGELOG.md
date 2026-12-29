@@ -16,6 +16,8 @@ Phase 3 baseline of 2026-12-04, which covers everything before it.
   **PROBLEM** or **SWITCHED OFF** instead of **FAULT** or **AUTO-BYPASS**.
 - The cards of the two gates read **ON**, **OFF** and **DETECT ONLY**, like their dialogs.
 - A message about a locked filter names the filter by its title, not by its internal name.
+- Messages about the monitor say **You now hear yourself through…** and **You no longer hear yourself**. The sound
+  without any filter is called **Microphone without filters** (was **Raw Bypass**).
 
 ## Your PC and the delay of each filter, first version (2026-12-29)
 

@@ -16,7 +16,7 @@ export function formatAuditionSelectionLabel(aud: AuditionState): string {
   if (aud.mode === 'output') return MASTER_AUDITION_LABEL;
   if (aud.mode === 'input') return 'Mic Input';
   if (aud.mode === 'solo' && ids.length === 1) return `Solo (Mic Input → ${displayName(ids[0])})`;
-  if (ids.length === 0) return aud.mode === 'multi' ? 'Raw Bypass (No Nodes)' : MASTER_AUDITION_LABEL;
+  if (ids.length === 0) return aud.mode === 'multi' ? 'Microphone without filters' : MASTER_AUDITION_LABEL;
   return `Chain (${ids.map(displayName).join(' → ')})`;
 }
 

@@ -297,7 +297,7 @@ class TestAuditionShadowPoolAndValidation:
             )
             assert sel_empty.m_mode == AuditionMode.MULTI_SUBCHAIN
             assert sel_empty.m_selected_ids == ()
-            assert sel_empty.m_get_display_label() == "Raw Bypass (No Nodes)"
+            assert sel_empty.m_get_display_label() == "Microphone without filters"
             pipe.m_set_audition_selection(sel_empty)
             for _ in range(5):
                 blk = pipe.m_process_block(raw)

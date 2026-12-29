@@ -10,7 +10,7 @@ class AuditionConstants:
     CROSSFADE_MS: float = 5.0
     LABEL_MASTER: str = "Master Output"
     LABEL_INPUT_NODE: str = AudioNodeConstants.INPUT_NODE_NAME
-    LABEL_RAW_BYPASS: str = "Raw Bypass (No Nodes)"
+    LABEL_RAW_BYPASS: str = "Microphone without filters"
     LABEL_SOLO: str = "Solo ({input_id} -> {node_id})"
     LABEL_CHAIN: str = "Chain ({node_ids})"
     CHAIN_SEPARATOR: str = " -> "

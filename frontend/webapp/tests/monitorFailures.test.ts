@@ -35,7 +35,7 @@ for (const [name, answer, reason] of FAILURES) {
     assert.equal(await toggleMonitor(), false);
     assert.equal(player.isPlaying(), false);
     assert.equal(monitorButton.value, MONITOR_BUTTON_LOOKS.off);
-    assert.equal(ui.toast.message, `Monitoring is paused in this page, but the app did not confirm it. ${reason}`);
+    assert.equal(ui.toast.message, `You no longer hear yourself, but the app did not confirm it. ${reason}`);
   });
 
   test(`off that is ${name} leaves a monitor of the app on`, async () => {
@@ -66,7 +66,7 @@ test('a stream that ends frees the sound device and is told, also during a recor
   await settle();
   assert.deepEqual(playerCalls, ['stop']);
   assert.equal(monitorButton.value, MONITOR_BUTTON_LOOKS.off);
-  assert.equal(ui.toast.message, 'Live monitoring stopped. Monitor audio stream closed');
+  assert.equal(ui.toast.message, 'You no longer hear yourself. Monitor audio stream closed');
   assert.equal(recording.isRecording, true, 'the recording goes on');
   await toggleRecord();
 });
@@ -87,6 +87,6 @@ test('with a lost microphone the monitor is on and is said to be heard later', a
     await player.stop();
     assert.equal(await toggleMonitor(), true);
     assert.equal(liveMonitor.monitorEnabled, true);
-    assert.equal(ui.toast.message, '🎧 Monitoring is on. You will hear it once the microphone is back.', target);
+    assert.equal(ui.toast.message, '🎧 You will hear yourself once the microphone is back.', target);
   }
 });

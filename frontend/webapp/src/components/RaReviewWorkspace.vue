@@ -52,7 +52,7 @@ const panelOf = (id: ReviewPart): Record<string, string> =>
         <p>{{ NO_RECORDINGS_TEXT }}</p>
       </template>
       <template v-else>
-        <h2>No Dual-Track Recordings Yet</h2>
+        <h2>No Recordings Yet</h2>
         <p>
           In the graph, select any filter (or Master Output) and press the round <b>Record</b> button. The
           <b>Raw Microphone Input</b> and your <b>Selected Monitor Output</b> are recorded at the same time, and you can

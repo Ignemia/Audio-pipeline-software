@@ -193,7 +193,7 @@ Run the DSP contract test suite:
 2. Click the round headphones button (**Monitor**) at the bottom right of the graph view.
 3. Speak into your selected microphone.
 4. Click any node (e.g., `Mic Input`, `Graphic EQ`; close the dialog with **Cancel**) or **Shift-Click** multiple filter nodes to switch audition targets mid-speech; click the `Monitoring: ...` pill in the status bar to return to Master Output.
-5. Click the headphones button again to pause monitoring.
+5. Click the headphones button again; a message says `You no longer hear yourself`.
 
 ### Expected Results:
 - The headphones button is filled while monitoring is on, and the **Output** value in the status bar follows your voice.

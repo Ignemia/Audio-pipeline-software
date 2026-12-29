@@ -110,8 +110,8 @@ async function startRecording(): Promise<boolean> {
     }
     showRecording(true, 0);
     const heard = record(dataOf(res)?.audition);
-    const label = heardNameOf(heard.mode, heard.selected_node_ids, heard.label) || 'Selected Monitor';
-    showToast(`⏺ Recording Raw Mic + ${label} (monitor keeps playing)`, 'success');
+    const label = heardNameOf(heard.mode, heard.selected_node_ids, heard.label) || 'what you hear';
+    showToast(`⏺ Recording: microphone and ${label}`, 'success');
     return true;
   } catch (err) {
     showToast(`The recording did not start. ${failureText(err)}`, 'error');

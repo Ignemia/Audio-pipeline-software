@@ -113,7 +113,7 @@ class TestPhase3AuditionAndUiApi:
             assert code_empty == 200
             assert aud_empty["data"]["mode"] == "multi"
             assert aud_empty["data"]["selected_node_ids"] == []
-            assert aud_empty["data"]["label"] == "Raw Bypass (No Nodes)"
+            assert aud_empty["data"]["label"] == "Microphone without filters"
 
             for _ in range(4):
                 h.m_feed(np.full((128, 1), 0.6, dtype=np.float32))

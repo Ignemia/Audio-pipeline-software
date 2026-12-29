@@ -284,7 +284,7 @@ A signature capability of Simply Voice is the **Selection Audition Engine**: use
 
 | Selection State | Monitored Output Signal | Purpose |
 | :--- | :--- | :--- |
-| **Select `Input` Node** | The microphone after the `Input` node (its 5 Hz filter and gain); untouched is only `Raw Bypass` (chain mode without a node). | Immediate reference check / mic level check. |
+| **Select `Input` Node** | The microphone after the `Input` node (its 5 Hz filter and gain); untouched is only `Microphone without filters` (chain mode without a node). | Immediate reference check / mic level check. |
 | **Select `Output` Node** (Default) | Full graph processed output ($\text{All connected nodes}$). | Production output sent to virtual cable. |
 | **Select a Single DSP Node** (e.g. `Noise Gate`) | $\text{Input} \rightarrow \text{Selected Node} \rightarrow \text{Monitor}$ | **Solo Audition**: Hear *only* the effect of that individual node in isolation. |
 | **Shift-Click Multi-Selection** (e.g. `Gate` + `AI Denoise`) | $\text{Input} \rightarrow \text{Selected Nodes (in graph order)} \rightarrow \text{Monitor}$ | Audition sub-chains (e.g. test Gate + Denoise combo before adding EQ). |

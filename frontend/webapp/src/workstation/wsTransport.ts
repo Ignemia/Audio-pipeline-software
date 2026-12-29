@@ -91,14 +91,14 @@ export const monitorButton = computed(() => MONITOR_BUTTON_LOOKS[monitorButtonSt
 function handleMonitorStreamEnded(reason: string): void {
   liveMonitor.monitorEnabled = false;
   syncPlayerFlag();
-  showToast(`Live monitoring stopped. ${reason || 'The connection ended.'}`, 'error');
+  showToast(`You no longer hear yourself. ${reason || 'The connection ended.'}`, 'error');
   void player.stop();
 }
 
 /** Say where the monitor is heard; without a microphone, that it is heard once that is back. */
 function tellMonitorOn(isServer: boolean, isWaiting: boolean): void {
-  if (isWaiting) showToast('🎧 Monitoring is on. You will hear it once the microphone is back.', 'success');
-  else if (isServer) showToast(`🎧 Monitoring active → ${monitorTargetLabel()}`, 'success');
+  if (isWaiting) showToast('🎧 You will hear yourself once the microphone is back.', 'success');
+  else if (isServer) showToast(`🎧 You now hear yourself through ${monitorTargetLabel()}`, 'success');
   else {
     const target = player.getOutputDevice() ? globalState.phones : SYSTEM_SPEAKERS_TEXT;
     showToast(`🎧 You now hear yourself through ${target}`, 'success');
@@ -144,7 +144,7 @@ async function tellNotStopped(reason: string): Promise<false> {
     return false;
   }
   await adoptMonitorState(false);
-  showToast(`Monitoring is paused in this page, but the app did not confirm it. ${reason}`, 'error');
+  showToast(`You no longer hear yourself, but the app did not confirm it. ${reason}`, 'error');
   return false;
 }
 
@@ -154,7 +154,7 @@ async function stopMonitor(): Promise<boolean> {
     const res = await apiCall('POST', API_PATHS.monitor, { enabled: false });
     if (!isSuccess(res)) return await tellNotStopped(messageOf(res, REFUSED_TEXT));
     await adoptMonitorState(false);
-    showToast('Monitoring paused');
+    showToast('You no longer hear yourself');
     return true;
   } catch (err) {
     return tellNotStopped(failureText(err));

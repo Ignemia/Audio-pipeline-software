@@ -58,6 +58,7 @@ test('the second click switches it off again', async () => {
   assert.deepEqual(sentTo(MONITOR), [{ enabled: true }, { enabled: false }]);
   assert.deepEqual(playerCalls, ['stop']);
   assert.equal(monitorButton.value, MONITOR_BUTTON_LOOKS.off);
+  assert.equal(ui.toast.message, 'You no longer hear yourself');
 });
 
 test('a monitor left on by the app is started by a click, not switched off', async () => {
@@ -110,7 +111,7 @@ test('a stream that ends by itself switches the button off and says why', async 
   await toggleMonitor();
   fakePlayer.endStream('Monitor stream HTTP 503');
   assert.equal(monitorButton.value, MONITOR_BUTTON_LOOKS.off);
-  assert.equal(ui.toast.message, 'Live monitoring stopped. Monitor stream HTTP 503');
+  assert.equal(ui.toast.message, 'You no longer hear yourself. Monitor stream HTTP 503');
 });
 
 test('the echo test and the monitor share the speakers', async () => {
@@ -132,6 +133,7 @@ test('a recording counts its time and ends with a link to the take', async () =>
     assert.equal(recordLabel.value, 'Rec A/B');
     assert.equal(await toggleRecord(), true);
     assert.equal(recording.isRecording, true);
+    assert.equal(ui.toast.message, '⏺ Recording: microphone and Master Output');
     assert.equal(recordLabel.value, 'Stop 0:00');
     nowMs += 65_400;
     assert.equal(timers.size, 1);
