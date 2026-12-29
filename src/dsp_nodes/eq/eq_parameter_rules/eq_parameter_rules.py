@@ -146,15 +146,15 @@ class EqParameterRules:
         finally:
             pass
 
-    @classmethod
-    def c_CheckConsistency(
-        cls, params: dict[str, object], stored: dict[str, Any] | None = None
+    @staticmethod
+    def s_CheckConsistency(
+        params: dict[str, object], stored: dict[str, Any] | None = None
     ) -> ServiceResult[bool]:
         """Check the cross-field rules of stored (the default if None) overlaid with params."""
         try:
-            merged: dict[str, Any] = cls.s_Defaults() if stored is None else {**stored}
+            merged: dict[str, Any] = EqParameterRules.s_Defaults() if stored is None else {**stored}
             for key, value in params.items():
-                parsed = cls.c_Parse(key, value)
+                parsed = EqParameterRules.c_Parse(key, value)
                 if parsed.m_is_err():
                     return parsed.m_as_error(False)
                 merged[key] = parsed.m_get_data()

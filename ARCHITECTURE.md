@@ -563,13 +563,13 @@ simply-voice/
     │   wasapi_property_key_struct, wasapi_render_endpoint,
     │   wasapi_silent_render_keeper, wav_track_writer, wave_format_ex_struct, wave_format_extensible_struct,
     │   worker_command_executor
-    ├── dsp_core/               # one class per directory (51): contracts (AudioNode, ServiceResult, capability interfaces), NodeRegistry,
+    ├── dsp_core/               # one class per directory (52): contracts (AudioNode, ServiceResult, capability interfaces), NodeRegistry,
     │                           #   the fault circuit breaker, node bypass and the logging lanes and debug tap of section 6c (depends on nothing)
     │   audio_node, audio_node_constants, calibration_result, decoded_dsp_event, denoise_status, denoise_status_keys, dsp_base_constants, dsp_component_registry, dsp_deferred_log_queue, dsp_error_text, dsp_event,
     │   dsp_event_catalog, dsp_event_ring, dsp_log, dsp_log_entry, float_param_spec, hard_bypass_switch,
     │   i_async_worker_node, i_audio_tap_sink, i_bypass_transition, i_calibratable, i_denoise_status_source, i_echo_reduction_source,
     │   i_dsp_log_sink, i_fixed_model_node, i_gate_state_source, i_latency_reporting_node, i_linked_parameter_node, i_loopback_consumer,
-    │   i_node_factory, i_reference_aware_node, i_response_curve_node, response_curve, i_upstream_gate_aware, i_voice_activity_source,
+    │   i_node_factory, i_node_parameter_rules, i_reference_aware_node, i_response_curve_node, response_curve, i_upstream_gate_aware, i_voice_activity_source,
     │   node_fault_constants, node_fault_state, node_ids, node_meta, node_parameter_store, node_registry, node_registry_constants,
     │   node_telemetry, power_of_two, sample_rate_range, service_result, service_result_keys, telemetry_keys, vad_status, vad_status_keys,
     │   voice_activity_event
@@ -641,7 +641,7 @@ simply-voice/
     │   ├── virtual_output/ # virtual_output_node
     │   ├── io_common/      # io_level_node, io_node_constants, io_node_param_keys, io_node_telemetry_keys, io_preset_catalog
     │   ├── passthrough/    # passthrough_audio_node, passthrough_constants
-    │   ├── class_node_factory/, default_node_catalog/, catalog_entry/   # the single list of nodes (NodeRegistry entries)
+    │   ├── class_node_factory/, default_node_catalog/, catalog_entry/, node_parameter_rules/   # the single list of nodes (NodeRegistry entries)
     │   ├── denoise/        aligned_output_ring, denoise_constants, denoise_engine, denoise_engine_choice, denoise_engine_factory,
     │   │                          denoise_engine_loader, denoise_engine_planner, denoise_engine_qualifier,
     │   │                          denoise_hardware_advisor, denoise_inference_worker, denoise_model_facts,
@@ -690,7 +690,7 @@ simply-voice/
     │   game_warning_window, graph_api_wiring, i_game_warning_window, launcher_constants, launch_storage_factory, main_entry_point,
     │   model_change_restarter, part_stopper, running_game_detector, saved_settings_applier, settings_api_wiring, settings_parts, sound_parts, spectrum_bootstrapper, speech_gate_api_wiring, start_failure_reporter,
     │   stop_signal_listener, voice_delay_reporter
-    ├── config/                 # one class per directory (96):
+    ├── config/                 # one class per directory (97):
     │   boolean_domain, canvas_layout_arranger, canvas_layout_constants, canvas_layout_upgrader, config_package_info, debounced_flush_timer, default_document_source, default_settings_factory, environment_constants, environment_json_keys,
     │   eq_curve_import_rules, eq_own_preset, eq_preset_library_constants, eq_preset_library_model, eq_preset_library_service,
     │   eq_preset_rules, eq_preset_section_reader,
@@ -700,7 +700,7 @@ simply-voice/
     │   numeric_clamp_helper, output_routing_service, output_routing_settings, parsed_settings, pipeline_state_store_service, report_value_formatter,
     │   runtime_environment_policy, saved_input_device_resolver, saved_node_settings_applier, saved_parameter_cleaner, settings_answer_builder, settings_apply_service, settings_document_editor, settings_document_reader, settings_export_constants, settings_export_service, settings_file_content, settings_file_probe, settings_file_reader, settings_folder_migrator, settings_global_merger, settings_graph_checker, settings_graph_merger,
     │   settings_import_constants, settings_import_entry, settings_import_report, settings_import_service,
-    │   settings_json_keys, settings_layout_merger, settings_load_outcome, settings_node_merger, settings_path_resolver, settings_runtime_hydrator,
+    │   settings_json_keys, settings_layout_merger, settings_load_outcome, settings_node_merger, settings_node_rules, settings_path_resolver, settings_runtime_hydrator,
     │   settings_schema_constants, settings_schema_migrator, settings_sync_status, settings_upgrade_helper, settings_upgrade_v0, settings_upgrade_v1, settings_upgrade_v2, settings_upgrade_v3, settings_upgrade_v4, settings_upgrade_v5, settings_upgrade_v6, settings_upgrade_v7, settings_value_domain_constants,
     │   settings_value_domain_resolver, settings_version_archive, state_store_constants, state_store_json_keys,
     │   storage_constants, tolerant_settings_loader, ui_window_settings, usage_profile_catalog,

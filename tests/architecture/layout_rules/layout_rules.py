@@ -158,6 +158,9 @@ class LayoutRules:
         "mic_input": frozenset(
             {"MicInputNode"}
         ),
+        "node_parameter_rules": frozenset(
+            {"NodeParameterRules"}
+        ),
         "passthrough": frozenset(
             {
                 "PassthroughAudioNode",

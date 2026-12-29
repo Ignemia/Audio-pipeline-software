@@ -4,11 +4,11 @@ import json
 from pathlib import Path
 
 from src.common import AtomicFileWriter
+from src.config.settings_node_rules import SettingsNodeRules
 from src.config.settings_schema_constants import SettingsSchemaConstants
 from src.config.storage_constants import StorageConstants
 from src.config.user_settings_document import UserSettingsDocument
 from src.dsp_core import NodeIds, ServiceResult, StatusCode
-from src.dsp_nodes.eq import EqParameterRules
 
 
 def Config_Describe_Copy(kept: ServiceResult[str], made: str, failed: str) -> str:
@@ -67,7 +67,7 @@ def Config_Is_Eq_Usable(document: UserSettingsDocument) -> bool:
         equalizer = document.m_get_nodes().get(NodeIds.EQ)
         if equalizer is None:
             return True
-        return EqParameterRules.c_CheckConsistency(equalizer.m_get_params()).m_is_ok()
+        return SettingsNodeRules.s_CheckTogether(NodeIds.EQ, equalizer.m_get_params()).m_is_ok()
     except Exception:
         return False
     finally:

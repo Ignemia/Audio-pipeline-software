@@ -37,7 +37,7 @@ class EqParameterConfig:
     def m_check_consistency(self, params: dict[str, object]) -> ServiceResult[bool]:
         """Check the cross-field rules of the stored values overlaid with params."""
         try:
-            return EqParameterRules.c_CheckConsistency(params, self.__m_params)
+            return EqParameterRules.s_CheckConsistency(params, self.__m_params)
         except Exception as exc:
             return ServiceResult.s_Err(f"EQ check error: {exc}", StatusCode.ERROR, False)
         finally:

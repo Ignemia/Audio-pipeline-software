@@ -5,15 +5,20 @@ from src.dsp_nodes.aec import AecConstants, EchoCancellationNode
 from src.dsp_nodes.catalog_entry import CatalogEntry
 from src.dsp_nodes.class_node_factory import ClassNodeFactory
 from src.dsp_nodes.compressor import CompressorConstants, CompressorNode
-from src.dsp_nodes.denoise import DenoiseConstants, DenoiseNode
-from src.dsp_nodes.eq import EqConstants, EqNode
+from src.dsp_nodes.denoise import DenoiseConstants, DenoiseNode, DenoiseParameterConfig
+from src.dsp_nodes.eq import EqConstants, EqNode, EqParameterRules
 from src.dsp_nodes.gate import GateConstants, NoiseGateNode
 from src.dsp_nodes.highpass import HighPassFilterNode, HpfConstants
 from src.dsp_nodes.io_common import IoNodeConstants
 from src.dsp_nodes.limiter import LimiterConstants, PeakLimiterNode
 from src.dsp_nodes.mic_input import MicInputNode
+from src.dsp_nodes.node_parameter_rules import NodeParameterRules
 from src.dsp_nodes.passthrough import PassthroughAudioNode
-from src.dsp_nodes.speech_gate import SpeechGateConstants, SpeechGateNode
+from src.dsp_nodes.speech_gate import (
+    SpeechGateConstants,
+    SpeechGateNode,
+    SpeechGateParameterConfig,
+)
 from src.dsp_nodes.virtual_output import VirtualOutputNode
 
 
@@ -39,6 +44,13 @@ class DefaultNodeCatalog:
                 (NodeIds.COMP, CompressorConstants.DEFAULT_NAME, CompressorNode),
                 (NodeIds.OUTPUT, IoNodeConstants.DEFAULT_OUTPUT_NAME, VirtualOutputNode),
             )
+            rules = {
+                NodeIds.SPEECH_GATE: NodeParameterRules(SpeechGateParameterConfig.s_Defaults),
+                NodeIds.DENOISE: NodeParameterRules(DenoiseParameterConfig().m_get_defaults),
+                NodeIds.EQ: NodeParameterRules(
+                    EqParameterRules.s_Defaults, EqParameterRules.s_CheckConsistency
+                ),
+            }
             stub = NodeImplementationStatus.PASSTHROUGH_STUB
             entries = (
                 *(
@@ -50,6 +62,7 @@ class DefaultNodeCatalog:
                             default_order=position,
                         ),
                         node_class,
+                        rules.get(node_id),
                     )
                     for position, (node_id, display_name, node_class) in enumerate(chain)
                 ),
@@ -90,7 +103,9 @@ class DefaultNodeCatalog:
             if registry is None:
                 return ServiceResult.s_Err("NodeRegistry is required", data=0)
             for entry in DefaultNodeCatalog.s_Entries():
-                res = registry.m_register(entry.m_meta, ClassNodeFactory(entry.m_node_class))
+                res = registry.m_register(
+                    entry.m_meta, ClassNodeFactory(entry.m_node_class), entry.m_rules
+                )
                 if res.m_is_err():
                     return res.m_as_error(count)
                 count += 1

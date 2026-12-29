@@ -5,9 +5,9 @@ from src.config.import_value_classifier import ImportValueClassifier
 from src.config.node_settings_model import NodeSettingsModel
 from src.config.settings_import_constants import SettingsImportConstants
 from src.config.settings_json_keys import SettingsJsonKeys
+from src.config.settings_node_rules import SettingsNodeRules
 from src.config.settings_value_domain_resolver import SettingsValueDomainResolver
 from src.dsp_core import NodeIds
-from src.dsp_nodes.eq import EqParameterRules
 
 
 class EqCurveImportRules:
@@ -63,7 +63,7 @@ class EqCurveImportRules:
                     )
                 }
             together = {**current.m_get_params(), **curve}
-            return {} if EqParameterRules.c_CheckConsistency(together).m_is_ok() else refused
+            return {} if SettingsNodeRules.s_CheckTogether(node_id, together).m_is_ok() else refused
         except Exception:
             return refused
         finally:

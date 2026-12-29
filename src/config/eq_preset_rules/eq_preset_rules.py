@@ -4,7 +4,8 @@ import re
 import unicodedata
 
 from src.config.eq_preset_library_constants import EqPresetLibraryConstants
-from src.dsp_core import ServiceResult, StatusCode
+from src.config.settings_node_rules import SettingsNodeRules
+from src.dsp_core import NodeIds, ServiceResult, StatusCode
 from src.dsp_nodes.eq import EqParameterRules, EqPresetCatalog
 
 
@@ -52,7 +53,7 @@ class EqPresetRules:
                 if parsed.m_is_err():
                     return parsed.m_as_error()
                 curve[key] = parsed.m_get_data()
-            consistent = EqParameterRules.c_CheckConsistency(curve)
+            consistent = SettingsNodeRules.s_CheckTogether(NodeIds.EQ, curve)
             if consistent.m_is_err():
                 return consistent.m_as_error()
             return ServiceResult.s_Ok(curve)

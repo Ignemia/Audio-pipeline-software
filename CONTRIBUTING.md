@@ -139,7 +139,7 @@ python tools/frontend_builder/__init__.py
 A node is finished only when all of these are done:
 
 1. **The node**: `src/dsp_nodes/<node>/`, one class per directory, with an `__init__.py` that re-exports and has the guarded CLI entry, so that it runs offline.
-2. **Its name**: an id in `NodeIds` (`src/dsp_core/node_ids/`) and one `CatalogEntry` in `src/dsp_nodes/default_node_catalog/default_node_catalog.py` (metadata, `*ParamKeys` class).
+2. **Its name**: an id in `NodeIds` (`src/dsp_core/node_ids/`) and one `CatalogEntry` in `src/dsp_nodes/default_node_catalog/default_node_catalog.py` (metadata, node class and, for a node that lists its defaults or checks values together, its `NodeParameterRules`).
 3. **Its settings**: factory defaults in `DefaultSettingsFactory` (parameters, `DEFAULT_ACTIVE_NODE_IDS`, and `DEFAULT_EDGE_CHAIN` if it joins the default chain), its card place in `CanvasLayoutConstants`, and the range of every parameter in `SettingsValueDomainConstants`.
 4. **The web app** (`frontend/webapp/src/`): `types/pipeline.ts`, `constants/pipelineDefaults.ts`, `constants/addNodeMenu.ts`, `workstation/nodeCardStats.ts`, and a panel in `components/panels/` that `components/NodeModal.vue` opens. Built-in presets go in `constants/nodePresets.ts`, and the rows the Compare tab shows in `constants/reviewSnapshot.ts`. Every setting in the panel needs a help mark with its text in `constants/clarifications/` (`tests/helpMarks.test.ts` fails otherwise).
 5. **Its tests**: everything listed for a new node under *Writing Tests*, and the bypass contract below.

@@ -314,12 +314,6 @@
     "src/config/usage_profile_catalog/usage_profile_catalog.py": 1,
     "src/dsp_nodes/denoise/denoise_parameter_config/denoise_parameter_config.py": 1
   },
-  "Internal helper 'EqParameterRules.c_CheckConsistency' is used from another class": {
-    "src/config/eq_curve_import_rules/eq_curve_import_rules.py": 1,
-    "src/config/eq_preset_rules/eq_preset_rules.py": 1,
-    "src/config/local_json_settings_repository/utils.py": 1,
-    "src/dsp_nodes/eq/eq_parameter_config/eq_parameter_config.py": 1
-  },
   "Internal helper 'EqParameterRules.c_Parse' is used from another class": {
     "src/config/eq_preset_rules/eq_preset_rules.py": 1,
     "src/dsp_nodes/eq/eq_node/eq_node.py": 2

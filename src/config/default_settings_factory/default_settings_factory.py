@@ -9,31 +9,23 @@ from src.config.canvas_layout_constants import CanvasLayoutConstants
 from src.config.global_settings_model import GlobalSettingsModel
 from src.config.node_position2_d import NodePosition2D
 from src.config.node_settings_model import NodeSettingsModel
+from src.config.settings_node_rules import SettingsNodeRules
 from src.config.settings_schema_constants import SettingsSchemaConstants
 from src.config.ui_window_settings import UiWindowSettings
 from src.config.user_settings_document import UserSettingsDocument
 from src.dsp_core import DspBaseConstants, NodeConfigMode, NodeIds
 from src.dsp_graph import AuditionSelection, GraphConstants, GraphEdge
-from src.dsp_math import CurveType, LevelDetectMode
+from src.dsp_math import LevelDetectMode
 from src.dsp_nodes.aec import AecDelayMode, AecParamKeys
 from src.dsp_nodes.compressor import (
     CompressorConstants,
     CompressorParamKeys,
 )
 from src.dsp_nodes.default_node_catalog import DefaultNodeCatalog
-from src.dsp_nodes.denoise import DenoiseParameterConfig
-from src.dsp_nodes.eq import EqConstants, EqParamKeys
 from src.dsp_nodes.gate import GateConstants, GateParamKeys
 from src.dsp_nodes.highpass import HpfParamKeys, HpfSlopeOrder
 from src.dsp_nodes.io_common import IoNodeConstants, IoNodeParamKeys
 from src.dsp_nodes.limiter import LimiterConstants, LimiterParamKeys, LimiterReactionMode
-from src.dsp_nodes.speech_gate import (
-    FailPolicy,
-    GateOutputMode,
-    SpeechGateParamKeys,
-    SpeechGatePresetId,
-    VadBackendId,
-)
 
 
 class DefaultSettingsFactory:
@@ -100,28 +92,8 @@ class DefaultSettingsFactory:
             GateParamKeys.AUTO_FLOOR_MARGIN: True,
             GateParamKeys.LOOKAHEAD_MS: GateConstants.CHAIN_DEFAULT_LOOKAHEAD_MS,
         },
-        NodeIds.SPEECH_GATE: {
-            SpeechGateParamKeys.PRESET: SpeechGatePresetId.CONVERSATION.value,
-            SpeechGateParamKeys.SENSITIVITY: 50.0,
-            SpeechGateParamKeys.GATE_MODE: GateOutputMode.GATE.value,
-            SpeechGateParamKeys.FAIL_POLICY: FailPolicy.FAIL_OPEN.value,
-            SpeechGateParamKeys.BACKEND: VadBackendId.SILERO_ONNX.value,
-            SpeechGateParamKeys.ON_THRESH: 0.50,
-            SpeechGateParamKeys.OFF_THRESH: 0.35,
-            SpeechGateParamKeys.ONSET_MS: 40.0,
-            SpeechGateParamKeys.HANGOVER_MS: 300.0,
-            SpeechGateParamKeys.MIN_HOLD_MS: 150.0,
-            SpeechGateParamKeys.SINGING_OPENS_GATE: False,
-            SpeechGateParamKeys.PTT_RELEASE_ALIGN: True,
-            SpeechGateParamKeys.LOOKAHEAD_MS: 120,
-            SpeechGateParamKeys.ATTACK_MS: 5.0,
-            SpeechGateParamKeys.RELEASE_MS: 40.0,
-            SpeechGateParamKeys.SMOOTH_MS: 20.0,
-            SpeechGateParamKeys.FLOOR_DB: -120.0,
-            SpeechGateParamKeys.MIN_LEVEL_DB: -50.0,
-            SpeechGateParamKeys.MODEL_PATH: "",
-        },
-        NodeIds.DENOISE: DenoiseParameterConfig().m_get_defaults(),
+        NodeIds.SPEECH_GATE: SettingsNodeRules.s_GetDefaults(NodeIds.SPEECH_GATE),
+        NodeIds.DENOISE: SettingsNodeRules.s_GetDefaults(NodeIds.DENOISE),
         NodeIds.HPF: {
             HpfParamKeys.CUTOFF: 85,
             HpfParamKeys.SLOPE: HpfSlopeOrder.ORDER_3.value,
@@ -143,17 +115,7 @@ class DefaultSettingsFactory:
             CompressorParamKeys.SIDECHAIN_HPF_HZ: CompressorConstants.DEFAULT_SIDECHAIN_HPF_HZ,
             CompressorParamKeys.AUTO_RELEASE: CompressorConstants.DEFAULT_AUTO_RELEASE,
         },
-        NodeIds.EQ: {
-            EqParamKeys.BAND_COUNT: EqConstants.DEFAULT_BANDS,
-            EqParamKeys.FREQUENCIES: list(EqConstants.DEFAULT_FREQUENCIES),
-            EqParamKeys.GAINS: [0.0] * EqConstants.DEFAULT_BANDS,
-            EqParamKeys.CURVE_TYPE: CurveType.PCHIP.value,
-            EqParamKeys.SLOPES: [0.0] * EqConstants.DEFAULT_BANDS,
-            EqParamKeys.SLOPE_MANUAL: [0] * EqConstants.DEFAULT_BANDS,
-            EqParamKeys.LOCK_HORIZONTAL: True,
-            EqParamKeys.LOCK_VERTICAL: False,
-            EqParamKeys.OUT_GAIN: 0.0,
-        },
+        NodeIds.EQ: SettingsNodeRules.s_GetDefaults(NodeIds.EQ),
         NodeIds.LIMITER: {
             LimiterParamKeys.CEILING: LimiterConstants.DEFAULT_CEILING_DB,
             LimiterParamKeys.RELEASE: LimiterConstants.DEFAULT_RELEASE_MS,
