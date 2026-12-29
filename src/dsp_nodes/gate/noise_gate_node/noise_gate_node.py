@@ -210,19 +210,6 @@ class NoiseGateNode(AudioNode, ICalibratable, ILatencyReportingNode):
         finally:
             pass
 
-    def m_get_effective_thresholds_db(self) -> tuple[float, float]:
-        """Return active open/close thresholds with optional stationarity floor guard."""
-        try:
-            return self.__m_floor_tracker.m_compute_effective_thresholds(
-                self.__m_cfg.m_thresh_db,
-                self.m_get_effective_close_thresh_db(),
-                self.__m_cfg.m_auto_floor_margin,
-            )
-        except Exception:
-            return (self.__m_cfg.m_thresh_db, self.m_get_effective_close_thresh_db())
-        finally:
-            pass
-
     def m_get_gate_state(self) -> GateState:
         """Return current 5-state machine phase."""
         try:

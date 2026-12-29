@@ -127,15 +127,6 @@ class AmbientNoiseFloorTracker:
         finally:
             pass
 
-    def m_get_floor_dbfs(self) -> float:
-        """Return currently tracked stationary ambient noise floor in dBFS."""
-        try:
-            return self.__m_floor_dbfs
-        except Exception:
-            return GateConstants.FLOOR_INIT_DBFS
-        finally:
-            pass
-
     def __m_finish_calibration_block(self) -> bool:
         """Compute calibrated open/close thresholds from pre-allocated P95 block stats."""
         try:

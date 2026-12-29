@@ -194,15 +194,6 @@ class NoiseGateStateMachine:
         finally:
             pass
 
-    def m_get_floor_linear(self) -> float:
-        """Return configured linear attenuation floor."""
-        try:
-            return self.__m_floor_linear
-        except Exception:
-            return DspConstants.ZERO
-        finally:
-            pass
-
     def m_get_hold_remaining_samples(self) -> int:
         """Return remaining hold countdown in samples."""
         try:

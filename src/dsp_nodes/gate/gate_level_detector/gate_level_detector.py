@@ -88,24 +88,6 @@ class GateLevelDetector:
         finally:
             pass
 
-    def m_get_mode(self) -> GateDetectMode:
-        """Return currently configured level detection mode."""
-        try:
-            return self.__m_mode
-        except Exception:
-            return GateDetectMode.RMS
-        finally:
-            pass
-
-    def m_get_last_mean_dbfs(self) -> float:
-        """Return mean sidechain envelope level in dBFS from the latest processed block."""
-        try:
-            return self.__m_last_mean_dbfs
-        except Exception:
-            return DspBaseConstants.SILENCE_DBFS
-        finally:
-            pass
-
     def m_reset(self) -> bool:
         """Clear RMS power integrator state."""
         try:

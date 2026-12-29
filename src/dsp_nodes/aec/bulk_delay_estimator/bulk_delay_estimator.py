@@ -141,24 +141,6 @@ class BulkDelayEstimator:
         finally:
             pass
 
-    def m_get_psr_score(self) -> float:
-        """Return latest GCC-PHAT peak-to-sidelobe ratio."""
-        try:
-            return self.__m_psr_score
-        except Exception:
-            return DspConstants.ZERO
-        finally:
-            pass
-
-    def m_is_degraded(self) -> bool:
-        """Return True when supervisor suspects stale alignment pending re-confirmation."""
-        try:
-            return self.__m_lock_supervisor.m_is_degraded()
-        except Exception:
-            return False
-        finally:
-            pass
-
     def __m_count_missed_peak(self) -> bool:
         """Forget the candidate delay after too many evaluations without a usable peak.
 

@@ -44,15 +44,6 @@ class StationaryPsdTracker:
         finally:
             pass
 
-    def m_get_stationary_psd(self) -> np.ndarray:
-        """Return current tracked stationary noise PSD vector."""
-        try:
-            return self.__m_noise_psd
-        except Exception:
-            return np.zeros(self.__m_bins, dtype=np.float32)
-        finally:
-            pass
-
     def m_reset(self) -> bool:
         """Clear MCRA minimum statistics and stationary noise PSD estimate."""
         try:
