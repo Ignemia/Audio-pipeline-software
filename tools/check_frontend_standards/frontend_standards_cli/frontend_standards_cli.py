@@ -8,11 +8,10 @@ class FrontendStandardsCli:
     """Executes FrontendStandardsScanner and reports any violations."""
 
     @staticmethod
-    def s_Main() -> int:
-        """Scan frontend/ for line limits, Stylus naming, and allowed dependencies."""
+    def s_Main(repo_root: Path | None = None) -> int:
+        """Scan frontend/ of this repository (or repo_root); returns the exit code."""
         exit_code: int = 0
         try:
-            repo_root = Path(__file__).resolve().parents[2]
             from tests.architecture.standards_validator import FrontendStandardsScanner
 
             scanner = FrontendStandardsScanner(repo_root)

@@ -49,7 +49,7 @@ class FrontendStandardsScanner:
         try:
             root = self.__m_repo_root / frontend_rel
             if not root.is_dir():
-                return violations
+                raise FileNotFoundError(f"{root} does not exist")
             for pkg_file in sorted(root.rglob("package.json")):
                 if "node_modules" in pkg_file.parts:
                     continue
