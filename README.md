@@ -168,7 +168,7 @@ Without a terminal, for example in CI, setup never asks. If your Linux distribut
 Then setup takes these steps:
 1. It finds Python 3.12–3.14 and Node.js 22.18 or later.
 2. It creates `.venv`, or rebuilds it if `.venv` uses an unsupported Python such as 3.11.
-3. It installs `requirements.txt`.
+3. It installs the packages of `requirements.lock`: exact versions, each download checked against its checksum.
 4. It downloads and hash-checks the models that are missing, about 31 MB: the Silero speech detector and the AI Denoise models (DPDFNet-2 and -8, FastEnhancer-S and -M), each with its licence text.
 5. It confirms that onnxruntime can load the speech model. On Windows it first installs the Visual C++ runtime that onnxruntime needs if it is missing, using winget. Windows may ask for admin rights.
 6. It builds the web interface (`frontend/webapp/dist/`) and the documentation deck (`docs/plans/index.html`), each only when its sources changed. The first time it also downloads the npm packages.

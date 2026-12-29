@@ -143,18 +143,18 @@ class TestWindowsMlCatalog:
             def run(command: list[str]) -> int:
                 """Fail in the middle of the swap, and offline while putting it back."""
                 commands.append(" ".join(command))
-                if commands[-1].endswith("requirements-npu.txt"):
+                if commands[-1].endswith("requirements-npu.lock"):
                     if isinstance(trouble, BaseException):
                         raise trouble
                     return trouble
-                return int(commands[-1].endswith("requirements.txt") and not is_online)
+                return int(commands[-1].endswith("requirements.lock") and not is_online)
 
             probe = NpuProbe(lambda: (StubDeviceCatalog.INTEL_NPU,))
             result = NpuRuntimeInstaller(probe, run).m_install()
-            assert result.m_is_err() and commands[-1].endswith("requirements.txt")
+            assert result.m_is_err() and commands[-1].endswith("requirements.lock")
             message = result.m_get_message()
             assert (NpuRuntimeInstaller.MSG_RESTORED in message) is is_online
-            repair = '& "C:/my apps/python.exe" -m pip install -r '
+            repair = '& "C:/my apps/python.exe" -m pip install --require-hashes -r '
             assert (repair in message) is not is_online
         except Exception:
             raise
@@ -162,7 +162,7 @@ class TestWindowsMlCatalog:
             pass
 
     def test_installer_restores_the_normal_packages(self) -> None:
-        """A failed step puts requirements.txt back; without an NPU nothing runs at all."""
+        """A failed step puts requirements.lock back; without an NPU nothing runs at all."""
         try:
             commands: list[str] = []
 
@@ -170,11 +170,11 @@ class TestWindowsMlCatalog:
                 """Record the command; fail the install of the NPU requirements."""
                 text = " ".join(command)
                 commands.append(text)
-                return 1 if "requirements-npu.txt" in text else 0
+                return 1 if "requirements-npu.lock" in text else 0
 
             probe = NpuProbe(lambda: (StubDeviceCatalog.INTEL_NPU,))
             assert NpuRuntimeInstaller(probe, run).m_install().m_is_err()
-            assert commands[-1].endswith("requirements.txt")
+            assert commands[-1].endswith("requirements.lock")
             commands.clear()
             assert NpuRuntimeInstaller(NpuProbe(lambda: ()), run).m_install().m_is_err()
             assert commands == []

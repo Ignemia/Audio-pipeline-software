@@ -510,6 +510,7 @@ simply-voice/
 │   ├── frontend_builder/       # Builds the web interface and the docs deck when their sources changed (setup, start, CI)
 │   ├── check_frontend_standards/ # NPM check:standards bridge
 │   ├── model_fetcher/          # Command line of the explicit model downloads (ModelFetcherCli)
+│   ├── lock_renewer/           # Writes requirements*.lock (exact versions and checksums) from the requirements*.txt files
 │   ├── inworld_runtime/        # Installs the optional Inworld runtime (CUDA on Windows, MLX on a Mac)
 │   ├── npu_runtime/            # Installs the optional Windows ML runtime for an Intel NPU
 │   └── runtime_install/        # Steps those installers share (RuntimeInstallSteps)

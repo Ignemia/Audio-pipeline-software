@@ -7,7 +7,7 @@
 #   1. Find Python 3.12-3.14 (python3.13, python3.14, python3.12, python3, python) and Node.js.
 #   2. Create .venv, or rebuild it when it is broken or on an unsupported Python version.
 #      A .venv that is a link to another folder is never deleted or rebuilt.
-#   3. Install requirements.txt.
+#   3. Install the packages at the exact versions and checksums of requirements.lock.
 #   4. Download the speech model (Silero VAD) and the AI Denoise models (DPDFNet, FastEnhancer),
 #      about 31 MB, into assets/models/; verified copies are kept.
 #   5. Check that onnxruntime opens the speech model, so the speech gate runs Silero instead of the
@@ -17,7 +17,7 @@
 # The optional Inworld extra is not installed; see the last lines of this script's output.
 #
 # Usage: ./setup.sh [--dev] [--rebuild] [--install | --manual | --docker]
-#   --dev      also install test/lint tools (requirements-dev.txt) and switch the commit hook on;
+#   --dev      also install test/lint tools (requirements-dev.lock) and switch the commit hook on;
 #              later runs without --dev keep the tools up to date
 #   --rebuild  delete and recreate .venv
 #   --install  install missing programs with the package manager first. On Linux it needs sudo:
@@ -199,15 +199,17 @@ esac
 
 # 3. Dependencies
 step "Installing dependencies"
-"$VPY" -m pip install --disable-pip-version-check -q --upgrade pip || fail "upgrading pip failed"
-"$VPY" -m pip install --disable-pip-version-check -q -r "$ROOT/requirements.txt" \
-    || fail "installing requirements.txt failed (see pip output above)"
+# pip refuses a download whose checksum the lock file does not name.
+install_lock() {
+    "$VPY" -m pip install --disable-pip-version-check -q --require-hashes -r "$ROOT/$1"
+}
+install_lock requirements-pip.lock || fail "installing pip failed"
+install_lock requirements.lock || fail "installing requirements.lock failed (see pip output above)"
 # The tools of an earlier --dev stay up to date, also when run.sh starts this script.
 WITH_DEV=$WANT_DEV
 [ "$WANT_REBUILD" -eq 0 ] && [ "$(dev_recorded "$SETUP_HASH_FILE")" -eq 1 ] && WITH_DEV=1
 if [ "$WITH_DEV" -eq 1 ]; then
-    "$VPY" -m pip install --disable-pip-version-check -q -r "$ROOT/requirements-dev.txt" \
-        || fail "installing requirements-dev.txt failed"
+    install_lock requirements-dev.lock || fail "installing requirements-dev.lock failed"
 fi
 [ "$WANT_DEV" -eq 1 ] && enable_commit_hook
 if ! "$VPY" -c "import sounddevice" >/dev/null 2>&1; then

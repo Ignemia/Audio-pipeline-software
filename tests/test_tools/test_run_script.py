@@ -138,7 +138,7 @@ class TestRunScript:
             (checkout / ".run").mkdir()
             # The SHA-256 of no text: this copy has no requirements files.
             empty = "E3B0C44298FC1C149AFBF4C8996FB92427AE41E4649B934CA495991B7852B855"
-            record = f"{empty} requirements.txt\n"
+            record = f"{empty} requirements-pip.lock requirements.lock\n"
             (checkout / ".run" / "setup.hash").write_text(record, encoding="utf-8")
             yield checkout
         except Exception:
@@ -385,11 +385,11 @@ class TestRunScript:
 
     @staticmethod
     def c_InstalledFiles(checkout: Path) -> list[str]:
-        """The requirements files that setup installed since the last call."""
+        """The lock files that setup installed since the last call."""
         log = checkout / "pip.log"
         try:
             text = log.read_text(encoding="utf-8") if log.is_file() else ""
-            return re.findall(r"install .*-r .*(requirements\S*\.txt)", text)
+            return re.findall(r"install .*-r .*(requirements\S*\.lock)", text)
         except Exception:
             raise
         finally:
@@ -404,10 +404,11 @@ class TestRunScript:
             shutil.copy(ROOT / script, m_checkout / script)
             (m_checkout / "pip").mkdir()
             (m_checkout / "pip" / "__main__.py").write_text(PIP, encoding="utf-8")
-            (m_checkout / "requirements.txt").write_text("a\n", encoding="utf-8")
-            tools = m_checkout / "requirements-dev.txt"
+            (m_checkout / "requirements.lock").write_text("a\n", encoding="utf-8")
+            tools = m_checkout / "requirements-dev.lock"
             port = self.c_FreePort()
-            steps = (([], ["requirements.txt"]), (["--dev"], ["requirements.txt", tools.name]))
+            app = ["requirements-pip.lock", "requirements.lock"]
+            steps = (([], app), (["--dev"], [*app, tools.name]))
             for options, expected in steps:
                 done = self.c_Call(m_checkout, *options, name="setup")
                 assert done.returncode == 0, done.stdout + done.stderr

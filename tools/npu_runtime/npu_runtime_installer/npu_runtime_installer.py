@@ -45,6 +45,15 @@ class NpuRuntimeInstaller:
         finally:
             pass
 
+    def __m_install_step(self, lock: str) -> list[str]:
+        """Return the command that installs a lock file, refusing unknown checksums."""
+        try:
+            return self.__m_pip("install", "--require-hashes", "-r", str(self.__m_root / lock))
+        except Exception:
+            return []
+        finally:
+            pass
+
     def __m_pip(self, *arguments: str) -> list[str]:
         """Return a pip command of this interpreter."""
         try:
@@ -70,7 +79,7 @@ class NpuRuntimeInstaller:
                     "--accept-source-agreements",
                 ],
                 self.__m_pip("uninstall", "-y", *InferenceConstants.NPU_REPLACED_PACKAGES),
-                self.__m_pip("install", "-r", str(self.__m_root / "requirements-npu.txt")),
+                self.__m_install_step("requirements-npu.lock"),
                 [
                     sys.executable,
                     str(self.__m_root / self.PART_SCRIPT),
@@ -111,7 +120,8 @@ class NpuRuntimeInstaller:
         try:
             outcome = self.MSG_RESTORED
             if self.m_remove().m_is_err():
-                command = subprocess.list2cmdline(self.__m_normal_step())  # quotes its paths
+                normal = self.__m_install_step("requirements.lock")
+                command = subprocess.list2cmdline(normal)  # quotes its paths
                 outcome = self.MSG_NOT_RESTORED.format(command=command)
             message = f"{RuntimeInstallSteps.MSG_STEP_FAILED}: {reason}; {outcome}"
             return ServiceResult.s_Err(message, StatusCode.ERROR, False)
@@ -120,20 +130,11 @@ class NpuRuntimeInstaller:
         finally:
             pass
 
-    def __m_normal_step(self) -> list[str]:
-        """Return the command that installs the packages of requirements.txt."""
-        try:
-            return self.__m_pip("install", "-r", str(self.__m_root / "requirements.txt"))
-        except Exception:
-            return []
-        finally:
-            pass
-
     def m_remove(self) -> ServiceResult[bool]:
-        """Return to the packages of requirements.txt."""
+        """Return to the packages of requirements.lock."""
         try:
             self.__m_run(self.__m_pip("uninstall", "-y", InferenceConstants.NPU_PACKAGE))
-            if self.__m_run(self.__m_normal_step()) != 0:
+            if self.__m_run(self.__m_install_step("requirements.lock")) != 0:
                 message = RuntimeInstallSteps.MSG_STEP_FAILED
                 return ServiceResult.s_Err(message, StatusCode.ERROR, False)
             return ServiceResult.s_Ok(True, self.MSG_REMOVED)

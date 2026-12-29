@@ -9,7 +9,7 @@
       1. Find Python 3.12-3.14 (py launcher, then PATH) and Node.js 22.18 or later.
       2. Create .venv, or rebuild it when it is broken or on an unsupported Python version.
          A .venv that is a link to another folder is never deleted or rebuilt.
-      3. Install requirements.txt.
+      3. Install the packages at the exact versions and checksums of requirements.lock.
       4. Download the speech model (Silero VAD) and the AI Denoise models (DPDFNet, FastEnhancer),
          about 31 MB, into assets/models/; verified copies are kept.
       5. Check that onnxruntime opens the speech model, so the speech gate runs Silero instead of
@@ -20,7 +20,7 @@
 
 .EXAMPLE
     .\setup.ps1            # runtime setup
-    .\setup.ps1 --dev      # also install test/lint tools (requirements-dev.txt) and switch the commit hook on;
+    .\setup.ps1 --dev      # also install test/lint tools (requirements-dev.lock) and switch the commit hook on;
                            # later runs without --dev keep the tools up to date
     .\setup.ps1 --rebuild  # delete and recreate .venv
     .\setup.ps1 --install  # install missing programs with winget first; it may ask about licences
@@ -239,8 +239,10 @@ try {
 
     # 3. Dependencies
     Write-Step 'Installing dependencies'
-    & $VenvPython -m pip install --disable-pip-version-check -q --upgrade pip
-    if ($LASTEXITCODE -ne 0) { throw 'Upgrading pip failed.' }
+    # pip refuses a download whose checksum the lock file does not name.
+    $install = @('-m', 'pip', 'install', '--disable-pip-version-check', '--require-hashes')
+    & $VenvPython @install -q -r (Join-Path $Root 'requirements-pip.lock')
+    if ($LASTEXITCODE -ne 0) { throw 'Installing pip failed.' }
     # Windows uses onnxruntime-directml. An older plain onnxruntime shares its files, so remove both first.
     $old = Invoke-Captured $VenvPython @('-m', 'pip', 'show', 'onnxruntime')
     if ($old.Code -eq 0) {
@@ -249,23 +251,28 @@ try {
     }
     # "run.ps1 install-npu" swapped in onnxruntime-windowsml, which shares those files as well: keep it.
     $npu = Invoke-Captured $VenvPython @('-m', 'pip', 'show', 'onnxruntime-windowsml')
-    $requirements = Join-Path $Root 'requirements.txt'
+    $requirements = Join-Path $Root 'requirements.lock'
     if ($npu.Code -eq 0) {
-        $lines = Get-Content $requirements | Where-Object { $_ -notmatch '^onnxruntime' }
-        $requirements = Join-Path $StateDir 'requirements-without-onnxruntime.txt'
+        # A package of the lock file is its line and the indented checksum lines below it.
+        $skip = $false
+        $lines = foreach ($line in Get-Content $requirements) {
+            if ($line -notmatch '^\s') { $skip = $line -match '^onnxruntime' }
+            if (-not $skip) { $line }
+        }
+        $requirements = Join-Path $StateDir 'requirements-without-onnxruntime.lock'
         Set-Content $requirements $lines
     }
-    & $VenvPython -m pip install --disable-pip-version-check -q -r $requirements
-    if ($LASTEXITCODE -ne 0) { throw 'Installing requirements.txt failed (see pip output above).' }
+    & $VenvPython @install -q -r $requirements
+    if ($LASTEXITCODE -ne 0) { throw 'Installing requirements.lock failed (see pip output above).' }
     # The tools of an earlier --dev stay up to date, also when run.ps1 starts this script.
     $withDev = $WantDev -or (-not $WantRebuild -and (Test-DevRecorded $SetupHashFile))
     if ($withDev) {
-        & $VenvPython -m pip install --disable-pip-version-check -q -r (Join-Path $Root 'requirements-dev.txt')
-        if ($LASTEXITCODE -ne 0) { throw 'Installing requirements-dev.txt failed.' }
+        & $VenvPython @install -q -r (Join-Path $Root 'requirements-dev.lock')
+        if ($LASTEXITCODE -ne 0) { throw 'Installing requirements-dev.lock failed.' }
     }
     if ($WantDev) { Enable-CommitHook }
     if ($npu.Code -eq 0) {
-        $pins = Invoke-Captured $VenvPython @('-m', 'pip', 'install', '--disable-pip-version-check', '--dry-run', '-r', (Join-Path $Root 'requirements-npu.txt'))
+        $pins = Invoke-Captured $VenvPython ($install + @('--dry-run', '-r', (Join-Path $Root 'requirements-npu.lock')))
         if ($pins.Code -ne 0 -or $pins.Text -match 'Would install') {
             Write-Step 'Updating the NPU packages'
             & $VenvPython (Join-Path $Root 'tools\npu_runtime\__init__.py') install

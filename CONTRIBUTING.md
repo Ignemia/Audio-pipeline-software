@@ -41,6 +41,11 @@ Missing Python or Node.js: `.\setup.ps1 --install` (`sudo ./setup.sh --install`)
 
 Setup can be run again at any time. It rebuilds `.venv` when it is broken or uses an unsupported Python version. The full command list is in the README section *Install and run*.
 
+**Package versions.** Setup, Docker and CI install only from the `requirements*.lock` files (`pip install --require-hashes`): exact versions with checksums for Windows, Linux and macOS. The `requirements*.txt` files say which packages and ranges are wanted. After a change there, renew the lock files and commit them too; `--upgrade` takes the newest versions the ranges allow:
+```bash
+python tools/lock_renewer/__init__.py [--upgrade]
+```
+
 ### 3. Built pages (not in git)
 `frontend/webapp/dist/`, the built docs deck (`docs/plans/index.html`, `assets/`, `deck_data/`) and the generated deck data (`docs/deck_data/cfg/`, `*.bundle.json`, `metadata.json`) are ignored by git: never commit a build. One tool makes them all:
 

@@ -7,11 +7,11 @@ function Test-NpuPackages {
 }
 
 function Get-SetupRecord([bool]$WithDev) {
-    # The hash of the requirements files that setup installs from, then their names: this shows
+    # The hash of the lock files that setup installs from, then their names: this shows
     # whether --dev was used, and a change in a file that is not installed starts no setup.
-    $names = @('requirements.txt')
-    if ($WithDev) { $names += 'requirements-dev.txt' }
-    if (Test-NpuPackages) { $names += 'requirements-npu.txt' }
+    $names = @('requirements-pip.lock', 'requirements.lock')
+    if ($WithDev) { $names += 'requirements-dev.lock' }
+    if (Test-NpuPackages) { $names += 'requirements-npu.lock' }
     $text = ''
     foreach ($name in $names) {
         $file = Join-Path $Root $name
@@ -24,5 +24,5 @@ function Get-SetupRecord([bool]$WithDev) {
 
 function Test-DevRecorded([string]$RecordFile) {
     # Whether the last setup installed the test and lint tools too.
-    return [bool](Select-String -LiteralPath $RecordFile -SimpleMatch 'requirements-dev.txt' -Quiet -ErrorAction SilentlyContinue)
+    return [bool](Select-String -LiteralPath $RecordFile -SimpleMatch 'requirements-dev.' -Quiet -ErrorAction SilentlyContinue)
 }

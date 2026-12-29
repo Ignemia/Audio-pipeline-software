@@ -8,5 +8,8 @@ scipy>=1.11.2
 # build (GPU on AMD and NVIDIA, CPU provider included); it shares its module name with "onnxruntime", so only
 # one of the two may be installed. No cp315 wheels yet: see KD-012, KD-016.
 onnxruntime-directml>=1.24.0; sys_platform == "win32" and python_version < "3.15"
-onnxruntime>=1.17.0; sys_platform != "win32" and python_version < "3.15"
+onnxruntime>=1.17.0; sys_platform != "win32" and sys_platform != "darwin" and python_version < "3.15"
+# macOS: releases from 1.24 on have no wheels for Intel Macs or before macOS 14 (Darwin 23).
+onnxruntime>=1.17.0; sys_platform == "darwin" and platform_machine != "x86_64" and platform_release >= "23" and python_version < "3.15"
+onnxruntime>=1.17.0,<1.24; sys_platform == "darwin" and (platform_machine == "x86_64" or platform_release < "23") and python_version < "3.15"
 

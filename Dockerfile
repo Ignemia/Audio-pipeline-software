@@ -86,10 +86,11 @@ RUN apt-get update \
 
 WORKDIR /app
 
-COPY requirements.txt ./
+# Exact versions; pip refuses a download whose checksum the lock file does not name.
+COPY requirements-pip.lock requirements.lock ./
 RUN python -m venv "$VIRTUAL_ENV" \
-    && pip install --upgrade pip \
-    && pip install -r requirements.txt
+    && pip install --require-hashes -r requirements-pip.lock \
+    && pip install --require-hashes -r requirements.lock
 
 # ---------------------------------------------------------------------------
 # Test environment: dev tooling + sources + tests. Default command runs the suite.
@@ -97,8 +98,8 @@ RUN python -m venv "$VIRTUAL_ENV" \
 FROM base AS test
 
 # Copied here, so a changed development package does not rebuild the app image.
-COPY requirements-dev.txt ./
-RUN pip install -r requirements-dev.txt
+COPY requirements-dev.lock ./
+RUN pip install --require-hashes -r requirements-dev.lock
 
 COPY . .
 
