@@ -19,8 +19,9 @@ const props = defineProps<{
 }>();
 
 const svgRef = ref<SVGSVGElement | null>(null);
-const { transform, onWheel, onPointerDown, wasDrag, fitTo, zoomBy, reset, forgetDrag } =
-  useCanvasPanZoom(svgRef);
+const {
+  transform, onWheel, onPointerDown, wasDrag, fitTo, revealFocus, zoomBy, reset, forgetDrag,
+} = useCanvasPanZoom(svgRef);
 
 /** Bring the whole drawing into view. */
 function fit(): void {
@@ -59,6 +60,7 @@ defineExpose({ fitTo, wasDrag });
       role="group"
       :aria-label="label"
       @keydown.capture="forgetDrag"
+      @focusin="revealFocus"
       @wheel="zoomOnWheel"
       @pointerdown="onPointerDown"
     >

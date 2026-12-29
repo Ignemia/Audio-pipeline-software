@@ -6,6 +6,8 @@ const MIN_ZOOM = 0.06;
 const MAX_ZOOM = 3;
 const WHEEL_SPEED = 0.0015;
 const DRAG_THRESHOLD_PX = 4;
+/** The room left around a box that the view moves to. */
+const FOCUS_PAD_PX = 16;
 export const ZOOM_STEP = 1.25;
 
 /** The pointer of a running drag, where it went down and where the view was then. */
@@ -15,6 +17,14 @@ interface Drag {
   startY: number;
   viewX: number;
   viewY: number;
+}
+
+/** How far to move a box along one axis so that all of it is in view; one that is too long shows its start. */
+function shiftIntoView(start: number, size: number, viewSize: number): number {
+  const room = viewSize - size;
+  if (start >= 0 && start <= room) return 0;
+  const pad = clampNumber(room / 2, 0, FOCUS_PAD_PX);
+  return clampNumber(start, pad, Math.max(pad, room - pad)) - start;
 }
 
 /** Infinite-canvas pan (drag) and cursor-anchored zoom (wheel) for an SVG viewport. */
@@ -106,6 +116,17 @@ export function useCanvasPanZoom(svgRef: Ref<SVGSVGElement | null>) {
     view.y = (h - area.h * zoom) / 2 - area.y * zoom;
   }
 
+  /** Move the view to the box that the keyboard focus reached, unless it is in view or a drag is running. */
+  function revealFocus(event: FocusEvent): void {
+    const target = event.target as Element | null;
+    const frame = svgRef.value?.getBoundingClientRect();
+    // a click focuses a box too, but the pointer is already on it
+    if (drag || !frame || !target?.matches(':focus-visible')) return;
+    const box = target.getBoundingClientRect();
+    view.x += shiftIntoView(box.left - frame.left, box.width, frame.width);
+    view.y += shiftIntoView(box.top - frame.top, box.height, frame.height);
+  }
+
   /** Zoom in or out around the middle of the drawing area. */
   function zoomBy(factor: number): void {
     const { w, h } = viewportSize();
@@ -119,5 +140,7 @@ export function useCanvasPanZoom(svgRef: Ref<SVGSVGElement | null>) {
 
   onBeforeUnmount(endDrag);
 
-  return { view, transform, onWheel, onPointerDown, wasDrag, fitTo, zoomBy, reset, forgetDrag };
+  return {
+    view, transform, onWheel, onPointerDown, wasDrag, fitTo, revealFocus, zoomBy, reset, forgetDrag,
+  };
 }
