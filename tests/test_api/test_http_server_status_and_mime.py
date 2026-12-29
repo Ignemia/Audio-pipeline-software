@@ -68,6 +68,39 @@ class TestHttpServerStatusAndMime:
         finally:
             other_program.close()
 
+    def test_second_server_is_refused_and_a_restart_gets_the_port_back(
+        self, tmp_path: Path
+    ) -> None:
+        """The first one keeps answering; its port is free at once, also with a page still open."""
+        first = HttpControlServerService(port=0, webapp_dir=tmp_path)
+        second = restarted = first
+        page: socket.socket | None = None
+        try:
+            (tmp_path / "index.html").write_text("<html></html>", encoding="utf-8")
+            assert first.m_start().m_is_ok()
+            port = first.m_get_port()
+            second = HttpControlServerService(port=port, webapp_dir=tmp_path)
+            refused = second.m_start()
+            assert refused.m_is_err()
+            assert f"Port {port} is already in use" in refused.m_get_message()
+            assert second.m_get_status() == HttpServerStatus.ERROR
+            with urllib.request.urlopen(f"{first.m_get_server_url()}/", timeout=5) as answer:
+                assert answer.status == 200
+
+            page = socket.create_connection(("127.0.0.1", port), timeout=5)
+            page.sendall(b"GET / HTTP/1.1\r\nHost: 127.0.0.1\r\n\r\n")
+            assert page.recv(12) == b"HTTP/1.1 200"
+            assert first.m_stop().m_is_ok()
+            restarted = HttpControlServerService(port=port, webapp_dir=tmp_path)
+            assert restarted.m_start().m_is_ok()
+        except Exception:
+            raise
+        finally:
+            if page is not None:
+                page.close()
+            for server in (first, second, restarted):
+                server.m_stop()
+
     def test_port_outside_the_range_ends_in_error(self) -> None:
         """A port that cannot exist is a failed start, not a server left starting."""
         try:

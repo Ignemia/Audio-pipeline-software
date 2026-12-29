@@ -1,6 +1,9 @@
 """Embedded HTTP server lifecycle manager, socket binding, and daemon thread."""
 
+import errno
 import http.server
+import socket
+import sys
 import threading
 from functools import partial
 from pathlib import Path
@@ -155,6 +158,45 @@ class HttpControlServerService:
         finally:
             pass
 
+    def __m_open_port(
+        self, dependencies: HttpHandlerDependencies
+    ) -> http.server.ThreadingHTTPServer:
+        """Return a server that listens on the port as its only owner; raises when it is taken.
+
+        On Windows the address reuse of the standard library lets a second program share the port.
+        Elsewhere it only frees the port of a server that has just ended.
+        """
+        server = http.server.ThreadingHTTPServer(
+            (self.__m_host, self.__m_requested_port),
+            partial(SimplyVoiceHttpRequestHandler, dependencies),
+            bind_and_activate=False,
+        )
+        try:
+            if sys.platform == "win32":
+                server.allow_reuse_address = False
+                server.socket.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
+            server.server_bind()
+            server.server_activate()
+            return server
+        except Exception:
+            server.server_close()
+            raise
+        finally:
+            pass
+
+    def __m_describe_failure(self, exc: Exception) -> str:
+        """Return why the server did not start; a taken port gets the way out as well."""
+        try:
+            if isinstance(exc, OSError) and exc.errno == errno.EADDRINUSE:
+                return HttpServerConstants.MSG_PORT_IN_USE.format(
+                    port=self.__m_requested_port, url=self.m_get_server_url()
+                )
+            return f"Failed to start HTTP server on {self.__m_host}:{self.__m_port}: {exc}"
+        except Exception:
+            raise
+        finally:
+            pass
+
     def m_start(self) -> ServiceResult[bool]:
         """Bind port, configure handler, and launch server on a background daemon thread."""
         try:
@@ -165,10 +207,7 @@ class HttpControlServerService:
             self.__m_shutdown_flag.clear()
 
             self.__m_dependencies = self.__m_bind_dependencies()
-            self.__m_server = http.server.ThreadingHTTPServer(
-                (self.__m_host, self.__m_requested_port),
-                partial(SimplyVoiceHttpRequestHandler, self.__m_dependencies),
-            )
+            self.__m_server = self.__m_open_port(self.__m_dependencies)
             self.__m_port = self.__m_server.server_address[1]
             self.__m_server.daemon_threads = True
             # Before serving, so no early viewer is refused.
@@ -195,9 +234,7 @@ class HttpControlServerService:
                 self.__m_server = None
             self.__m_status = HttpServerStatus.ERROR
             return ServiceResult.s_Err(
-                f"Failed to start HTTP server on {self.__m_host}:{self.__m_port}: {exc}",
-                code=StatusCode.ERROR,
-                data=False,
+                self.__m_describe_failure(exc), code=StatusCode.ERROR, data=False
             )
         finally:
             pass
