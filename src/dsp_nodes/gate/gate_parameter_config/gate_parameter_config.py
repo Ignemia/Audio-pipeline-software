@@ -106,6 +106,16 @@ class GateParameterConfig:
         finally:
             pass
 
+    def m_restore(self, settings: GateSettings) -> bool:
+        """Put back values that m_get_settings returned before a change was refused."""
+        try:
+            self.__m_settings = settings
+            return True
+        except Exception:
+            return False
+        finally:
+            pass
+
     def m_reset_defaults(self) -> bool:
         """Go back to the factory defaults."""
         try:

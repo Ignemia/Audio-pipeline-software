@@ -250,8 +250,11 @@ class NoiseGateNode(AudioNode, ICalibratable, ILatencyReportingNode):
                 return ServiceResult.s_Err(
                     parsed.m_get_message(), code=parsed.m_get_code(), data=False
                 )
+            before = self.__m_cfg.m_get_settings()
             changed = self.__m_cfg.m_store(param_name, canonical, self.m_config_mode)
             if changed and not self.__m_reconfigure_engines():
+                self.__m_cfg.m_restore(before)
+                self.__m_reconfigure_engines()
                 return ServiceResult.s_Err(
                     GateConstants.MSG_SETUP_FAILED, code=StatusCode.ERROR, data=False
                 )

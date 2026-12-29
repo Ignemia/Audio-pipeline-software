@@ -95,6 +95,29 @@ class TestNodeRefusalsReported:
         finally:
             pass
 
+    def test_a_refused_gate_or_echo_value_is_not_used_later(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """The next change of another value runs with the value that the node still shows."""
+        try:
+            gate = NoiseGateNode()
+            echo = EchoCancellationNode()
+            assert gate.m_set_parameter(GateParamKeys.LOOKAHEAD_MS, 10.0).m_is_ok()
+            with monkeypatch.context() as patch:
+                patch.setattr(GateLevelDetector, "m_configure", lambda *_, **__: False)
+                patch.setattr(PbfdafEchoCanceller, "m_configure", lambda *_: False)
+                assert gate.m_set_parameter(GateParamKeys.LOOKAHEAD_MS, 40.0).m_is_err()
+                switch = AecParamKeys.CANCEL_SPEAKER_LOOP
+                assert echo.m_set_parameter(switch, False).m_is_err()
+            assert gate.m_set_parameter(GateParamKeys.ATTACK, 5.0).m_is_ok()
+            assert gate.m_get_latency_samples() == 480
+            assert echo.m_set_parameter(AecParamKeys.TAIL_MS, 64.0).m_is_ok()
+            assert echo.m_is_aec_effective()
+        except Exception:
+            raise
+        finally:
+            pass
+
     @pytest.mark.parametrize(
         ("key", "refused", "kept"),
         [(HpfParamKeys.CUTOFF, 200.0, 120.0), (HpfParamKeys.SLOPE, "6 dB/oct", "24 dB/oct")],
