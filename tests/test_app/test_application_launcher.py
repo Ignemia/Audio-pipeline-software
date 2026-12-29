@@ -1,0 +1,148 @@
+"""ApplicationLauncher: starts that go wrong in part, and a stop in the middle of a take."""
+
+import socket
+from collections.abc import Iterator
+from pathlib import Path
+
+import pytest
+
+from src.app.launcher_constants import LauncherConstants
+from src.config import LocalJsonSettingsRepository, SettingsRuntimeHydrator
+from src.dsp_core import ServiceResult
+from tests.support.launcher_rig import LauncherRig
+
+
+class TestApplicationLauncher:
+    """Mock devices and temporary folders; every test stops the app it started."""
+
+    @pytest.fixture(autouse=True)
+    def m_build(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[bool]:
+        """One app per test."""
+        rig = LauncherRig(tmp_path, monkeypatch)
+        try:
+            self.m_rig: LauncherRig = rig
+            yield True
+        except Exception:
+            raise
+        finally:
+            rig.m_launcher.m_stop()
+
+    def m_warnings(self) -> str:
+        """Return the warnings that the page shows, as one text."""
+        try:
+            status = self.m_rig.m_request("GET", "/api/state")["settings_status"]
+            return "\n".join(status["warnings"])
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_app_starts_without_a_microphone_and_says_so(self) -> None:
+        """The page must open, or the user cannot choose another microphone."""
+        try:
+            self.m_rig.m_streams.m_fail_device_indices = set(range(20))
+            launcher = self.m_rig.m_launcher
+            assert launcher.m_start().m_is_ok()
+            assert launcher.m_is_running()
+            assert launcher.m_get_audio_engine().m_is_running() is False
+            assert LauncherConstants.MSG_ENGINE_START_ERR in self.m_warnings()
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_app_starts_with_settings_that_cannot_be_loaded(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """It runs with the defaults and names the reason."""
+        try:
+            monkeypatch.setattr(
+                LocalJsonSettingsRepository,
+                "m_load",
+                lambda _repository: ServiceResult.s_Err("the folder is locked"),
+            )
+            launcher = self.m_rig.m_launcher
+            assert launcher.m_start().m_is_ok()
+            assert launcher.m_get_audio_engine().m_is_running()
+            assert (
+                f"{LauncherConstants.MSG_SETTINGS_LOAD_ERR}: the folder is locked"
+                in self.m_warnings()
+            )
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_settings_that_cannot_be_applied_stop_the_start(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """The microphone stays closed and no page is served."""
+
+        def fail(*_document: object, **_options: object) -> ServiceResult[dict[str, object]]:
+            """Break off in the middle of the settings."""
+            try:
+                raise RuntimeError("no such graph")
+            except Exception:
+                raise
+            finally:
+                pass
+
+        try:
+            monkeypatch.setattr(SettingsRuntimeHydrator, "m_hydrate_runtime", fail)
+            launcher = self.m_rig.m_launcher
+            started = launcher.m_start()
+            assert started.m_is_err()
+            assert "no such graph" in started.m_get_message()
+            assert launcher.m_is_running() is False
+            assert self.m_rig.m_streams.m_open_count == 0
+            assert self.m_rig.m_server is None
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_taken_port_fails_the_start_and_the_stop_closes_the_microphone(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """The engine starts before the server, so the stop has to end it."""
+        other_program = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+        try:
+            exclusive = getattr(socket, "SO_EXCLUSIVEADDRUSE", None)  # Windows only
+            if exclusive is not None:
+                other_program.setsockopt(socket.SOL_SOCKET, exclusive, 1)
+            other_program.bind((LauncherRig.HOST, 0))
+            other_program.listen()
+            port = other_program.getsockname()[1]
+            rig = LauncherRig(tmp_path / "second", monkeypatch, port)
+            started = rig.m_launcher.m_start()
+            assert started.m_is_err() and str(port) in started.m_get_message()
+            assert rig.m_launcher.m_is_running() is False
+
+            assert rig.m_launcher.m_stop().m_is_ok()
+            assert rig.m_launcher.m_get_audio_engine().m_is_running() is False
+            stream = rig.m_streams.m_last_stream
+            assert stream is None or stream.m_closed
+        except Exception:
+            raise
+        finally:
+            other_program.close()
+
+    def test_stop_during_a_recording_keeps_the_take(self) -> None:
+        """Both tracks and the entry of the list are on the disk afterwards."""
+        try:
+            launcher = self.m_rig.m_launcher
+            assert launcher.m_start().m_is_ok()
+            take = self.m_rig.m_request("POST", "/api/recordings/start")["recording_id"]
+            assert launcher.m_recorder.m_is_recording()
+
+            assert launcher.m_stop().m_is_ok()
+
+            assert launcher.m_recorder.m_is_recording() is False
+            assert launcher.m_get_audio_engine().m_is_running() is False
+            entries = launcher.m_recorder.m_list_recordings()
+            assert [entry.m_get_recording_id() for entry in entries] == [take]
+            assert len(list(self.m_rig.m_recordings_dir.rglob("*.wav"))) == 2
+        except Exception:
+            raise
+        finally:
+            pass
