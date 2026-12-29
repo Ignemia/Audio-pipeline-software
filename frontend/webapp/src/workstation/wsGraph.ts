@@ -152,10 +152,10 @@ export function addNode(type: NodeId): void {
   void syncGraphEdges(previousEdges, previousActiveNodes);
 }
 
-/** The wire that closes the gap a node leaves: where one wire came in and one went out, between nodes on the canvas. */
+/** The wire that closes the gap a node leaves: where one wire brought the voice and one went out, between nodes on the canvas. */
 function wireAcross(type: NodeId): GraphEdge | null {
-  if (type === 'anc_input' || type === 'anc_filter') return null;
-  const incoming = graphEdges.value.filter((wire) => wire.toNode === type);
+  if (type === 'anc_input') return null;
+  const incoming = graphEdges.value.filter((wire) => wire.toNode === type && wire.toPin === voiceInputOf(type));
   const outgoing = graphEdges.value.filter((wire) => wire.fromNode === type);
   if (incoming.length !== 1 || outgoing.length !== 1) return null;
   const [{ fromNode, fromPin }] = incoming;

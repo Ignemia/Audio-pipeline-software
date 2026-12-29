@@ -129,6 +129,15 @@ test('the noise cancelling pair leaves the voice on its way, past a card that is
   assert.deepEqual(wires(), ['comp output pin-in', 'input comp pin-in']);
 });
 
+test('removing only the noise cancelling filter leaves the voice on its way to the output', () => {
+  const before = wires();
+  addNode('anc_input');
+  addNode('anc_filter');
+  removeNode('anc_filter');
+  assert.equal(activeNodes.has('anc_input'), true);
+  assert.deepEqual(wires(), before);
+});
+
 test('the noise cancelling filter needs its microphone first', () => {
   const before = wires();
   addNode('anc_filter');
