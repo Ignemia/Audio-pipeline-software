@@ -2,6 +2,8 @@
 
 from src import AppMetadata
 from src.audio import BufferSizePreset
+from src.config.enums import HardwareTier
+from src.dsp_core import NodeConfigMode
 from src.dsp_nodes.eq import EqConstants
 from src.dsp_nodes.io_common import IoNodeConstants
 
@@ -59,10 +61,15 @@ class SettingsSchemaConstants:
         list(BufferSizePreset)[-1].value,
     )
     MSG_INVALID_SAMPLE_RATE: str = "Sample rate outside supported DSP bounds"
-    MSG_INVALID_APP_MODE: str = "Unsupported app_mode; expected 'basic' or 'adv'"
+    MSG_INVALID_APP_MODE: str = "Unsupported app_mode; expected {}".format(
+        " or ".join(f"'{mode.value}'" for mode in NodeConfigMode)
+    )
     MSG_INVALID_GAME_WARNING: str = "game_warning must be true or false"
     MSG_INVALID_PROFILE: str = "Unknown usage profile"
-    MSG_INVALID_HARDWARE_TIER: str = "Unsupported hardware_tier; expected budget, mid, or high"
+    MSG_INVALID_HARDWARE_TIER: str = "Unsupported hardware_tier; expected {}, or {}".format(
+        ", ".join(tier.value for tier in list(HardwareTier)[:-1]),
+        list(HardwareTier)[-1].value,
+    )
     MSG_INVALID_OVERARCHING: str = "Unsupported active_overarching preset identifier"
     MSG_INVALID_DEVICE_INDEX: str = "Invalid 'input_device_index'"
     MSG_INVALID_POSITION_ENTRY: str = "Node position entry must be an object"
