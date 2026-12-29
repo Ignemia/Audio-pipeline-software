@@ -18,7 +18,7 @@ class ISettingsRepository(ABC):
 
     @abstractmethod
     def m_save(self, document: UserSettingsDocument) -> ServiceResult[Path | None]:
-        """Persist settings document cleanly and atomically."""
+        """Persist the document atomically; a message other than MSG_SAVED_OK is for the user."""
         ...
 
     @abstractmethod

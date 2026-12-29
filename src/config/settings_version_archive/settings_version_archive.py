@@ -144,18 +144,18 @@ class SettingsVersionArchive:
         finally:
             pass
 
-    def m_quarantine_corrupt(self) -> str | None:
-        """Rename a corrupt live file to <name>.corrupt.<utc>; None when it stays."""
+    def m_quarantine_corrupt(self) -> ServiceResult[str]:
+        """Rename a corrupt live file to <name>.corrupt.<utc>; data is that name."""
         try:
-            if not self.__m_path.exists():
-                return None
             stamp = datetime.now(timezone.utc).strftime(StorageConstants.QUARANTINE_TIME_FMT)
             named = f"{self.__m_path.name}{StorageConstants.CORRUPT_SUFFIX_PREFIX}{stamp}"
             candidate = self.__m_unused_path(named, named, ".", "")
             AtomicFileWriter.s_Replace(self.__m_path, candidate)
-            return str(candidate)
-        except OSError:
-            return None
+            return ServiceResult.s_Ok(candidate.name, "")
+        except Exception as exc:
+            return ServiceResult.s_Err(
+                f"{StorageConstants.MSG_QUARANTINE_FAILED}: {exc}", code=StatusCode.ERROR
+            )
         finally:
             pass
 

@@ -23,6 +23,7 @@ from src.config.runtime_environment_policy import RuntimeEnvironmentPolicy
 from src.config.settings_load_outcome import SettingsLoadOutcome
 from src.config.settings_sync_status import SettingsSyncStatus
 from src.config.state_store_constants import StateStoreConstants
+from src.config.storage_constants import StorageConstants
 from src.config.ui_window_settings import UiWindowSettings
 from src.config.user_settings_document import UserSettingsDocument
 from src.dsp_core import NodeConfigMode, ServiceResult, StatusCode
@@ -449,6 +450,10 @@ class PipelineStateStoreService(ISettingsDocumentStore):
                 self.__m_dirty = False
                 self.__m_save_count += 1
                 self.__m_last_saved_iso = now_iso
+                note = save_res.m_get_message()
+                if note != StorageConstants.MSG_SAVED_OK:  # another file was in the way
+                    self.m_add_warning(note)
+                    self.__m_notice = note
                 return ServiceResult.s_Ok(True, StateStoreConstants.MSG_FLUSHED)
         except Exception as exc:
             return Config_Failed(StateStoreConstants.MSG_FLUSH_FAILED, exc, data=False)

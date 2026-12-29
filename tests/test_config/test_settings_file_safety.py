@@ -9,6 +9,7 @@ import pytest
 from src.config import (
     DefaultSettingsFactory,
     LocalJsonSettingsRepository,
+    PipelineStateStoreService,
     SettingsSchemaConstants,
     StorageConstants,
     StorageOrigin,
@@ -79,6 +80,69 @@ class TestSettingsFileSafety:
             assert repo.m_save(loaded.m_get_document()).m_is_ok()
             for written in (path, repo.m_get_backup_path()):
                 json.loads(written.read_text(encoding=StorageConstants.UTF8_ENCODING))
+        except Exception:
+            raise
+        finally:
+            pass
+
+    @staticmethod
+    def c_Lock(monkeypatch: pytest.MonkeyPatch, path: Path) -> bool:
+        """Make every rename of the live file fail, as a program that holds it would."""
+        try:
+            real_replace = os.replace
+
+            def Refuse_Rename(source: str | Path, target: str | Path) -> bool:
+                """Refuse to move the settings file away."""
+                if Path(source) == path:
+                    raise PermissionError("locked")
+                real_replace(source, target)
+                return True
+
+            monkeypatch.setattr(os, "replace", Refuse_Rename)
+            return True
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_a_save_keeps_a_file_that_it_cannot_read(self, tmp_path: Path) -> None:
+        """A typo made while the app runs must not cost the whole file at the next click."""
+        try:
+            repo = LocalJsonSettingsRepository(config_dir=tmp_path)
+            store = PipelineStateStoreService(repository=repo)
+            assert store.m_initialize().m_is_ok() and store.m_flush_now().m_is_ok()
+            path = repo.m_get_settings_path()
+            broken = path.read_text(encoding="utf-8").replace("{", "{,", 1)
+            path.write_text(broken, encoding="utf-8")
+
+            assert store.m_flush_now().m_is_ok()
+            (kept,) = tmp_path.glob("settings.json.corrupt.*")
+            assert kept.read_text(encoding="utf-8") == broken
+            assert json.loads(path.read_text(encoding="utf-8"))["schema_version"] == CURRENT
+            assert kept.name in str(store.m_get_sync_status().m_to_dict()["notice"])
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_an_unreadable_file_that_cannot_be_renamed_is_never_overwritten(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """The load says that it stays, and saving fails instead."""
+        try:
+            repo = LocalJsonSettingsRepository(config_dir=tmp_path)
+            path = repo.m_get_settings_path()
+            path.write_text("{,", encoding="utf-8")
+            self.c_Lock(monkeypatch, path)
+            loaded = repo.m_load().m_get_data()
+            assert loaded is not None
+            assert any(
+                StorageConstants.MSG_QUARANTINE_FAILED in text for text in loaded.m_get_warnings()
+            )
+            refused = repo.m_save(loaded.m_get_document())
+            assert refused.m_is_err()
+            assert StorageConstants.MSG_QUARANTINE_FAILED in refused.m_get_message()
+            assert path.read_text(encoding="utf-8") == "{,"
         except Exception:
             raise
         finally:

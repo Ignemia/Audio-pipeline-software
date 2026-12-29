@@ -128,8 +128,10 @@ class LocalJsonSettingsRepository(ISettingsRepository):
                 kept_as = aside.m_get_data() or self.__m_settings_path.name
                 return self.__m_load_from_before(kept_as, warnings)
             quarantined = self.__m_archive.m_quarantine_corrupt()
-            if quarantined is not None:
-                warnings.append(f"{StorageConstants.PREFIX_QUARANTINED} '{quarantined}'")
+            warnings.append(
+                quarantined.m_get_message()  # it stays, and m_save refuses to replace it
+                or f"{StorageConstants.PREFIX_QUARANTINED} '{quarantined.m_get_data()}'"
+            )
             return None
         except Exception as exc:
             return ServiceResult.s_Err(
@@ -281,7 +283,10 @@ class LocalJsonSettingsRepository(ISettingsRepository):
             pass
 
     def m_save(self, document: UserSettingsDocument) -> ServiceResult[Path | None]:
-        """Atomically persist document to settings.json while rotating valid prior to .bak."""
+        """Atomically persist document to settings.json while rotating valid prior to .bak.
+
+        A file that this app cannot read is renamed first. The message says so.
+        """
         try:
             with self.__m_io_lock:
                 serialized = (
@@ -289,6 +294,7 @@ class LocalJsonSettingsRepository(ISettingsRepository):
                     + StorageConstants.LINE_NEWLINE
                 )
 
+                message = StorageConstants.MSG_SAVED_OK
                 if SettingsFileProbe.s_IsFile(self.__m_settings_path):
                     existing_res = SettingsFileReader.s_Read(self.__m_settings_path)
                     existing = existing_res.m_get_data()
@@ -298,8 +304,17 @@ class LocalJsonSettingsRepository(ISettingsRepository):
                             self.__m_backup_path,
                             existing.m_get_raw_text(),
                         )
-                    elif version := self.__m_archive.m_read_newer_version():
-                        aside = self.__m_archive.m_set_aside(version)
+                    else:
+                        version = self.__m_archive.m_read_newer_version()
+                        aside = (
+                            self.__m_archive.m_set_aside(version)
+                            if version
+                            else self.__m_archive.m_quarantine_corrupt()
+                        )
+                        if not version:
+                            message = StorageConstants.MSG_REPLACED_UNREADABLE.format(
+                                name=aside.m_get_data()
+                            )
                         if aside.m_is_err():
                             return ServiceResult.s_Err(
                                 f"{StorageConstants.MSG_SAVE_FAILED}: {aside.m_get_message()}",
@@ -309,7 +324,7 @@ class LocalJsonSettingsRepository(ISettingsRepository):
                 Config_Write_Atomic_Text(
                     self.__m_temp_path, self.__m_settings_path, serialized
                 )
-                return ServiceResult.s_Ok(self.__m_settings_path, StorageConstants.MSG_SAVED_OK)
+                return ServiceResult.s_Ok(self.__m_settings_path, message)
         except Exception as exc:
             return ServiceResult.s_Err(
                 f"{StorageConstants.MSG_SAVE_FAILED}: {exc}",
