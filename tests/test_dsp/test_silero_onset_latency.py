@@ -1,7 +1,6 @@
 """T-LAT-1: measured Silero onset latency must fit the <= 250 ms product budget (Q4)."""
 
 import numpy as np
-import pytest
 
 from src.dsp_math import StreamingResampler
 from tests.support import SampleAudio
@@ -12,7 +11,7 @@ from tests.support.vad_runner_fixtures import VadRunnerFixtures as F
 class TestSileroOnsetLatency:
     """Informative distribution check; hard-fails only above the product ceiling."""
 
-    def test_onset_detection_delay_fits_default_lookahead(self) -> None:
+    def test_onset_detection_delay_fits_the_latency_budget(self) -> None:
         """Time from the end of the last quiet 10 ms frame (noise floor + 6 dB) to P >= 0.5."""
         try:
             runner = F.s_Make(K.BACKEND_SILERO)
@@ -34,10 +33,10 @@ class TestSileroOnsetLatency:
                 end = ((k + 1) * K.HOP_SILERO) // frame
                 lo = max(0, end - win_frames)
                 quiet = np.flatnonzero(rms_db[lo:end] < quiet_db)
-                if quiet.size:
-                    delays.append((end - (lo + quiet[-1] + 1)) * 10.0)
-            if not delays:
-                pytest.skip("no speech onsets found in sample")
+                # No quiet frame in the window: detected later than the window is long.
+                late = win_frames * 10.0
+                delays.append((end - (lo + quiet[-1] + 1)) * 10.0 if quiet.size else late)
+            assert len(delays) >= 8, "the committed recording holds more speech onsets"
             p95 = float(np.percentile(delays, 95))
             print(
                 f"[T-LAT-1] onsets={len(delays)} p50={np.percentile(delays, 50):.0f} ms "

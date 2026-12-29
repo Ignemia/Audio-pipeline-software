@@ -1,23 +1,31 @@
 """Off-audio-thread denoiser: ring, 48 kHz resampler, hop framer, one engine, output ring."""
 
 import time
-from collections import deque
 from collections.abc import Callable
 
 import numpy as np
 
 from src.common import WorkerThread
-from src.dsp_core import DspLog, ServiceResult, StatusCode
+from src.dsp_core import (
+    DspEventCode,
+    DspLog,
+    ServiceResult,
+    StatusCode,
+    TimeUnitConstants,
+)
 from src.dsp_inference import InferenceConstants
 from src.dsp_math import (
     DspUnitConverter,
     LateHopMonitor,
     MonoHopFramer,
+    ResampledHopSource,
     SpscRingBuffer,
     StreamingResampler,
 )
+from src.dsp_nodes.denoise.aligned_output_ring import AlignedOutputRing
 from src.dsp_nodes.denoise.denoise_constants import DenoiseConstants
 from src.dsp_nodes.denoise.denoise_engine import DenoiseEngine
+from src.dsp_nodes.denoise.engine_restart_limiter import EngineRestartLimiter
 from src.dsp_nodes.denoise.enums import DenoiseHealth
 from src.win32 import AudioThreadPriority
 
@@ -25,10 +33,8 @@ from src.win32 import AudioThreadPriority
 class DenoiseInferenceWorker:
     """The audio thread only calls m_push, m_pull and m_restart_stream; none of them waits.
 
-    Sample n of the output ring always belongs to sample n of the input since the stream started,
-    so a late engine can never shift the voice in time: late samples are skipped. A failed hop is
-    written as well and marked in a second ring. When the input ring overflows (the engine stood
-    still for more than a second) the stream starts afresh.
+    When the input ring overflows (the engine stood still for more than a second) the stream starts
+    afresh.
     """
 
     RATE: int = InferenceConstants.SAMPLE_RATE
@@ -37,40 +43,33 @@ class DenoiseInferenceWorker:
     def __init__(self, clock: Callable[[], float] = time.monotonic) -> None:
         """clock times the restart limit."""
         try:
-            self.__m_clock: Callable[[], float] = clock
+            self.__m_limiter: EngineRestartLimiter = EngineRestartLimiter(clock)
             self.__m_engine: DenoiseEngine | None = None
             self.__m_on_restart: Callable[[], bool] | None = None
             self.__m_monitor: LateHopMonitor = LateHopMonitor(
                 DenoiseConstants.LATE_WINDOW_HOPS, DenoiseConstants.BUSY_PERCENTILE
             )
             self.__m_input: SpscRingBuffer = SpscRingBuffer(DenoiseConstants.RING_CAPACITY)
-            self.__m_output: SpscRingBuffer = SpscRingBuffer(DenoiseConstants.RING_CAPACITY)
-            self.__m_marks: SpscRingBuffer = SpscRingBuffer(DenoiseConstants.RING_CAPACITY)
+            self.__m_output: AlignedOutputRing = AlignedOutputRing(
+                DenoiseConstants.MAX_HOPS_PER_MODEL_HOP * self.HOP
+                + DenoiseConstants.RATE_MARGIN_SAMPLES
+            )
             self.__m_drained: np.ndarray = np.zeros(DenoiseConstants.RING_CAPACITY, np.float32)
-            self.__m_mark_block: np.ndarray = np.zeros(
-                DenoiseConstants.MAX_BLOCK_SAMPLES, np.float32
-            )
-            self.__m_mark_hop: np.ndarray = np.zeros(
-                4 * self.HOP + DenoiseConstants.RATE_MARGIN_SAMPLES, np.float32
-            )
             self.__m_to_model: StreamingResampler = StreamingResampler()
             self.__m_to_host: StreamingResampler = StreamingResampler()
             self.__m_framer: MonoHopFramer = MonoHopFramer(self.HOP)
+            self.__m_source: ResampledHopSource = ResampledHopSource(
+                self.__m_to_model, self.__m_framer
+            )
             self.__m_hop_in: np.ndarray = np.zeros(self.HOP, np.float32)
             self.__m_hop_out: np.ndarray = np.zeros(self.HOP, np.float32)
             self.__m_host_rate: int = self.RATE
             self.__m_wanted_stream: int = 0
             self.__m_done_stream: int = 0
-            self.__m_paused: bool = True
-            self.__m_position: int = 0
-            self.__m_base: int = 0
-            self.__m_missing: bool = False
-            self.__m_missed: int = 0
-            self.__m_seen_missed: int = 0
+            self.__m_stream_start: int = 0  # where the wanted stream begins in the input ring
             self.__m_hop_ok: bool = True
             self.__m_clear_model: bool = True
-            self.__m_fault: bool = False
-            self.__m_restarts: deque[float] = deque(maxlen=DenoiseConstants.MAX_RESTARTS)
+            self.__m_start_up_samples: float = 0  # still to come from a model that began afresh
             self.__m_thread: WorkerThread = WorkerThread(
                 DenoiseConstants.WORKER_THREAD_NAME, self.__m_thread_main
             )
@@ -98,9 +97,8 @@ class DenoiseInferenceWorker:
                 )
             self.m_close_engine()
             self.__m_engine = engine
-            self.__m_fault = False
+            self.__m_limiter.m_clear()
             self.__m_hop_ok = True
-            self.__m_restarts.clear()
             self.__m_monitor.m_reset()
             return self.m_set_host_rate(host_rate)
         except Exception as exc:
@@ -155,12 +153,21 @@ class DenoiseInferenceWorker:
         try:
             if self.__m_engine is None:
                 return 0
-            inside = self.__m_engine.m_get_core_latency_samples()
-            inside += self.__m_to_host.m_get_group_delay_samples()
+            inside = self.__m_count_start_up(self.__m_engine)
             before = self.__m_to_model.m_get_group_delay_samples()
             return round(inside * self.__m_host_rate / self.RATE + before)
         except Exception:
             return 0
+        finally:
+            pass
+
+    def __m_count_start_up(self, engine: DenoiseEngine) -> float:
+        """Return how many 48 kHz samples leave a fresh engine before its first input is through."""
+        try:
+            behind = self.__m_to_host.m_get_group_delay_samples()
+            return engine.m_get_core_latency_samples() + behind
+        except Exception as exc:
+            raise RuntimeError(f"Denoise delay is unknown: {exc}") from exc
         finally:
             pass
 
@@ -178,16 +185,21 @@ class DenoiseInferenceWorker:
         finally:
             pass
 
-    def m_restart_stream(self, clear_model: bool = True) -> bool:
+    def m_restart_stream(self, clear_model: bool = True, is_mid_voice: bool = False) -> bool:
         """Audio thread: forget everything queued; the next block starts a new stream.
 
-        clear_model False keeps what the model has learned about the room noise.
+        Blocks that arrive before the engine is ready for it wait in the input ring.
+
+        clear_model False keeps what the model has learned about the voice and the room noise; a
+        model that starts afresh in the middle of a word swallows its next syllable. is_mid_voice:
+        the microphone goes on without a break, so the silence that a model gives out until its
+        first input is through must not replace the voice; m_pull skips it.
         """
         try:
             self.__m_clear_model = self.__m_clear_model or clear_model
+            self.__m_stream_start = self.__m_input.m_get_write_position()
             self.__m_wanted_stream += 1
-            self.__m_paused = True
-            self.__m_missing = False
+            self.__m_output.m_restart(self.m_get_core_delay() if is_mid_voice else 0)
             if not self.m_is_running():
                 self.__m_begin_stream()
             return True
@@ -197,16 +209,22 @@ class DenoiseInferenceWorker:
             pass
 
     def __m_begin_stream(self) -> bool:
-        """Worker side of m_restart_stream."""
+        """Worker side of m_restart_stream: keep what was queued after it, and say where the
+        output of the new stream begins.
+        """
         try:
             wanted = self.__m_wanted_stream
-            self.__m_input.m_skip(self.__m_input.m_available_read())
+            self.__m_input.m_skip_to(self.__m_stream_start)
             self.__m_framer.m_reset()
             self.__m_to_model.m_reset()
             self.__m_to_host.m_reset()
             clear, self.__m_clear_model = self.__m_clear_model, False
-            if clear and self.__m_engine is not None:
-                self.__m_engine.m_reset()
+            if clear and self.__m_engine is not None and not self.__m_engine.m_reset():
+                # this also runs inline on the audio thread, so an event and no log call
+                DspLog.s_RtEvent(DspEventCode.MODEL_RESET_FAILED, DenoiseConstants.LOG_SLOT)
+            self.__m_output.m_begin_stream()
+            self.__m_hop_ok = True  # a late hop of the old stream says nothing about this one
+            self.__m_start_up_samples = 0  # m_pull skips what a new stream has to skip
             self.__m_done_stream = wanted
             return True
         except Exception:
@@ -215,21 +233,13 @@ class DenoiseInferenceWorker:
             pass
 
     def m_push(self, buf: np.ndarray, sample_count: int) -> int:
-        """Audio thread: queue one block; 0 while a new stream is being prepared."""
+        """Audio thread: queue one block, also while the engine prepares a new stream."""
         try:
-            if self.__m_wanted_stream != self.__m_done_stream:
-                return 0
-            if self.__m_paused:
-                self.__m_base = self.__m_output.m_get_write_position()
-                self.__m_output.m_skip_to(self.__m_base)
-                self.__m_marks.m_skip_to(self.__m_base)
-                self.__m_position = 0
-                self.__m_paused = False
             if self.__m_input.m_available_write() < sample_count:
-                self.m_restart_stream()
-                self.__m_missing = True
+                self.m_restart_stream(clear_model=False, is_mid_voice=True)
+                self.__m_output.m_report_lost_input()
                 return 0
-            self.__m_position += sample_count
+            self.__m_output.m_advance(sample_count)
             return self.__m_input.m_write(buf[:sample_count])
         except Exception:
             return 0
@@ -239,24 +249,9 @@ class DenoiseInferenceWorker:
     def m_pull(self, out: np.ndarray, sample_count: int, lag: int) -> int:
         """Audio thread: write the block that is lag samples old; returns its usable length."""
         try:
-            start = self.__m_position - sample_count - lag
-            if self.__m_paused or start < 0:
+            if self.__m_wanted_stream != self.__m_done_stream:
                 return 0
-            target = self.__m_base + start
-            ready = min(sample_count, self.__m_output.m_get_write_position() - target)
-            self.__m_output.m_skip_to(target)
-            self.__m_marks.m_skip_to(target)
-            if ready <= 0:
-                self.__m_missing = True
-                self.__m_missed += 1
-                return 0
-            marks = self.__m_mark_block[:ready]
-            self.__m_output.m_read_into(out[:ready])
-            self.__m_marks.m_read_into(marks)
-            self.__m_missing = ready < sample_count
-            if self.__m_missing:
-                self.__m_missed += 1
-            return ready if marks.min() > 0.0 else int(marks.argmin())
+            return self.__m_output.m_pull(out, sample_count, lag)
         except Exception:
             return 0
         finally:
@@ -275,31 +270,21 @@ class DenoiseInferenceWorker:
     def __m_drain(self) -> int:
         """Run every complete hop that is queued."""
         try:
+            count = self.__m_input.m_available_read()  # first: later blocks may be a new stream
             if self.__m_wanted_stream != self.__m_done_stream:
                 self.__m_begin_stream()
                 return 0
-            count = self.__m_input.m_available_read()
             if count <= 0:
                 return 0
             samples = self.__m_drained[:count]
             self.__m_input.m_read_into(samples)
-            if not self.__m_to_model.m_is_identity():
-                samples = self.__m_to_model.m_process(samples)
             hops = 0
-            position = 0
-            total = int(samples.shape[0])
-            while position < total:
-                position += self.__m_framer.m_push(samples[position:], total - position)
-                while self.__m_framer.m_pop_hop(self.__m_hop_in):
-                    self.__m_run_hop()
-                    hops += 1
+            for _ in self.__m_source.m_hops(samples, self.__m_hop_in):
+                self.__m_run_hop()
+                hops += 1
             return hops
         except Exception as exc:
-            if not self.__m_fault:  # once, not for every block
-                DspLog.s_Error(
-                    DenoiseConstants.MSG_WORKER_FAILED, DenoiseConstants.LOG_COMPONENT, exc=exc
-                )
-            self.__m_fault = True  # the thread must survive
+            self.__m_limiter.m_report_failure(exc)  # the thread must survive
             return 0
         finally:
             pass
@@ -311,6 +296,7 @@ class DenoiseInferenceWorker:
             if engine is None:
                 return False
             good, spent_ms = self.__m_infer_hop(engine)
+            good = self.__m_pass_start_up(engine) and good
             self.__m_write_hop(good)
             self.__m_account_hop(good, spent_ms)
             if not good and not engine.m_is_alive():
@@ -321,12 +307,28 @@ class DenoiseInferenceWorker:
         finally:
             pass
 
+    def __m_pass_start_up(self, engine: DenoiseEngine) -> bool:
+        """Return False for the hops that a model gives out before its first input is through.
+
+        The fail policy plays then: this silence must not replace the voice.
+        """
+        try:
+            is_through = self.__m_start_up_samples <= 0
+            self.__m_start_up_samples = max(0, self.__m_start_up_samples - self.HOP)
+            if engine.m_has_forgotten_stream():  # counts from the next hop on
+                self.__m_start_up_samples = self.__m_count_start_up(engine)
+            return is_through
+        except Exception as exc:
+            raise RuntimeError(f"Denoise start-up failed: {exc}") from exc
+        finally:
+            pass
+
     def __m_infer_hop(self, engine: DenoiseEngine) -> tuple[bool, float]:
         """Run the model; return whether the hop is usable (silence if not) and its time in ms."""
         try:
             began = time.perf_counter()
             good = engine.m_process_hop(self.__m_hop_in, self.__m_hop_out)
-            spent_ms = (time.perf_counter() - began) * 1000.0
+            spent_ms = (time.perf_counter() - began) * TimeUnitConstants.MS_PER_SEC
             good = good and bool(np.isfinite(self.__m_hop_out).all())
             if not good:
                 self.__m_hop_out.fill(0.0)
@@ -341,12 +343,8 @@ class DenoiseInferenceWorker:
         try:
             samples = self.__m_hop_out
             if not self.__m_to_host.m_is_identity():
-                samples = self.__m_to_host.m_process(samples)
-            marks = self.__m_mark_hop[: samples.shape[0]]
-            marks.fill(1.0 if good else 0.0)
-            self.__m_marks.m_write(marks)  # before the audio: the reader trusts the audio position
-            self.__m_output.m_write(samples)
-            return True
+                samples = self.__m_to_host.m_process_shared(samples)
+            return self.__m_output.m_write(samples, good)
         except Exception as exc:
             raise RuntimeError(f"Denoise output failed: {exc}") from exc
         finally:
@@ -355,12 +353,11 @@ class DenoiseInferenceWorker:
     def __m_account_hop(self, good: bool, spent_ms: float) -> bool:
         """Record the compute time and misses; a good hop clears the fault."""
         try:
-            late = not good or self.__m_missed != self.__m_seen_missed
-            self.__m_seen_missed = self.__m_missed
-            self.__m_monitor.m_record(spent_ms, late)
+            is_late = self.__m_output.m_has_new_misses()
+            self.__m_monitor.m_record(spent_ms, is_late or not good)
             self.__m_hop_ok = good
             if good:
-                self.__m_fault = False
+                self.__m_limiter.m_note_good_hop()
             return True
         except Exception as exc:
             raise RuntimeError(f"Denoise statistics failed: {exc}") from exc
@@ -370,20 +367,17 @@ class DenoiseInferenceWorker:
     def __m_restart_engine(self, engine: DenoiseEngine) -> bool:
         """Start the same model again, a limited number of times per minute."""
         try:
-            now = self.__m_clock()
-            full = len(self.__m_restarts) == DenoiseConstants.MAX_RESTARTS
-            if full and now - self.__m_restarts[0] < DenoiseConstants.RESTART_WINDOW_S:
-                if not self.__m_fault:  # a dead engine comes here on every hop
-                    DspLog.s_Error(DenoiseConstants.MSG_CRASHED, DenoiseConstants.LOG_COMPONENT)
-                self.__m_fault = True
+            if not self.__m_limiter.m_begin_restart():
                 return False
-            self.__m_restarts.append(now)
             DspLog.s_Warning(DenoiseConstants.MSG_RESTARTING, DenoiseConstants.LOG_COMPONENT)
             engine.m_close()
             restarted = engine.m_start()
             started = restarted.m_is_ok()
+            self.__m_limiter.m_end_restart(started)
             if not started:
                 DspLog.s_Warning(restarted.m_get_message(), DenoiseConstants.LOG_COMPONENT)
+            if started:
+                self.__m_start_up_samples = self.__m_count_start_up(engine)
             if started and self.__m_on_restart is not None:
                 self.__m_on_restart()
             return started
@@ -395,9 +389,9 @@ class DenoiseInferenceWorker:
     def m_get_health(self) -> DenoiseHealth:
         """Return RUNNING, DRY while the fail policy plays, or FAULT."""
         try:
-            if self.__m_fault:
+            if self.__m_limiter.m_is_fault():
                 return DenoiseHealth.FAULT
-            if self.__m_missing or not self.__m_hop_ok:
+            if self.__m_output.m_is_missing() or not self.__m_hop_ok:
                 return DenoiseHealth.DRY
             return DenoiseHealth.RUNNING
         except Exception:
@@ -407,10 +401,13 @@ class DenoiseInferenceWorker:
 
     def __m_thread_main(self) -> bool:
         """Drain, and sleep a millisecond when nothing is queued."""
-        priority = AudioThreadPriority()
+        priority: AudioThreadPriority | None = None
         try:
-            priority.m_raise()
-            while self.__m_thread.m_should_run():
+            priority = AudioThreadPriority()
+            raised = priority.m_raise()
+            if raised.m_is_err():
+                DspLog.s_Warning(raised.m_get_message(), DenoiseConstants.LOG_COMPONENT)
+            while self.__m_thread.m_begin_round():
                 waiting = self.__m_wanted_stream != self.__m_done_stream
                 if self.__m_drain() == 0 and not waiting:
                     time.sleep(DenoiseConstants.WORKER_IDLE_S)
@@ -418,7 +415,8 @@ class DenoiseInferenceWorker:
         except Exception:
             return False
         finally:
-            priority.m_restore()
+            if priority is not None:
+                priority.m_restore()
 
     def m_start(self) -> ServiceResult[bool]:
         """Start the thread (idempotent), or keep one that was too busy to stop."""

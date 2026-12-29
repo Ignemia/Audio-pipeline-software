@@ -73,11 +73,27 @@ class TestSpeechGateLatency:
         finally:
             pass
 
+    def test_detect_only_never_warns_about_clipped_onsets(self) -> None:
+        """OBSERVE passes the sound untouched, so a short lookahead clips nothing."""
+        try:
+            node = H.s_Make(ScriptedVadRunner(H.s_Flat(100, 0.9)))
+            params: dict[str, object] = {
+                K.KEY_GATE_MODE: K.MODE_OBSERVE,
+                K.KEY_LOOKAHEAD: 20,
+            }
+            assert node.m_apply_parameter_batch(params).m_is_ok()
+            H.s_Run(node, H.s_Tone(0.1))
+            assert H.s_Metric(node, K.TEL_CLIP_RISK) in (False, 0)
+        except Exception:
+            raise
+        finally:
+            pass
+
     def test_default_lookahead_is_120(self) -> None:
         """Default L = 120 ms (plan 13-001c: no clipped soft onsets; range 20 ms - 4 s)."""
         try:
             node = H.s_Make(ScriptedVadRunner(H.s_Flat(10, 0.9)))
-            assert node.m_get_parameter(K.KEY_LOOKAHEAD).m_get_data() == K.DEFAULT_LOOKAHEAD_MS
+            assert node.m_parameters[K.KEY_LOOKAHEAD] == K.DEFAULT_LOOKAHEAD_MS
             assert K.DEFAULT_LOOKAHEAD_MS == C.DEFAULT_LOOKAHEAD_MS == 120
             assert (C.MIN_LOOKAHEAD_MS, C.MAX_LOOKAHEAD_MS) == (20, 4000)
         except Exception:

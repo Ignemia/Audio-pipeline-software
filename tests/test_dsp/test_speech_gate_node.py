@@ -2,10 +2,15 @@
 
 import numpy as np
 
-from src.dsp_core import AudioNode, NodeImplementationStatus
+from src.dsp_core import (
+    AudioNode,
+    IAsyncWorkerNode,
+    IVoiceActivitySource,
+    NodeIds,
+    NodeImplementationStatus,
+)
 from src.dsp_math import DspUnitConverter
 from tests.support.labeled_speech_segment import LabeledSpeechSegment
-from tests.support.m13_plan_loader import M13PlanLoader
 from tests.support.oracle_probability_builder import OracleProbabilityBuilder
 from tests.support.scripted_vad_runner import ScriptedVadRunner
 from tests.support.speech_gate_harness import SpeechGateHarness as H
@@ -38,12 +43,9 @@ class TestSpeechGateNode:
         """Node id, status and capability interfaces match the plan."""
         try:
             node = H.s_Make(ScriptedVadRunner(H.s_Flat(10, 0.9)))
-            ids = M13PlanLoader.s_Require(K.MODULE_CORE, "NodeIds")
-            src_i = M13PlanLoader.s_Require(K.MODULE_CORE, "IVoiceActivitySource")
-            wrk_i = M13PlanLoader.s_Require(K.MODULE_CORE, "IAsyncWorkerNode")
-            assert isinstance(node, AudioNode) and isinstance(node, src_i)
-            assert isinstance(node, wrk_i)
-            assert node.m_get_node_id() == ids.SPEECH_GATE == "speech_gate"
+            assert isinstance(node, AudioNode) and isinstance(node, IVoiceActivitySource)
+            assert isinstance(node, IAsyncWorkerNode)
+            assert node.m_get_node_id() == NodeIds.SPEECH_GATE == "speech_gate"
             assert node.m_get_implementation_status() == NodeImplementationStatus.IMPLEMENTED
             assert node.m_is_async_worker_running() is False
         except Exception:

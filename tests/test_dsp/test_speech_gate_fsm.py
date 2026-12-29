@@ -2,8 +2,8 @@
 
 import math
 
-from tests.support.m13_plan_loader import M13PlanLoader
-from tests.support.speech_gate_test_constants import SpeechGateTestConstants as K
+from src.dsp_core import VoiceActivityState
+from src.dsp_nodes.speech_gate import SpeechGateStateMachine
 
 HOP_MS = 32.0
 
@@ -21,11 +21,9 @@ class TestSpeechGateStateMachine:
     ) -> tuple:
         """Build a configured FSM and return (fsm, VoiceActivityState enum)."""
         try:
-            cls = M13PlanLoader.s_Require(K.MODULE_NODES, "SpeechGateStateMachine")
-            states = M13PlanLoader.s_Require(K.MODULE_CORE, "VoiceActivityState")
-            fsm = cls()
+            fsm = SpeechGateStateMachine()
             assert fsm.m_configure(on, off, onset, hold, hang)
-            return fsm, states
+            return fsm, VoiceActivityState
         except Exception:
             raise
         finally:
@@ -99,6 +97,36 @@ class TestSpeechGateStateMachine:
             fsm.m_step(0.9, HOP_MS)
             fsm.m_step(0.1, HOP_MS)
             assert fsm.m_step(0.9, HOP_MS) == S.ACTIVE
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_hangover_never_ends_on_a_hop_that_an_open_gate_counts_as_speech(self) -> None:
+        """Silero's values inside one word of a noisy recording: the gate stays open."""
+        try:
+            fsm, S = self.c_Make(hold=150.0)
+            for probability in (0.612, 0.672, 0.668, 0.669, 0.831, 0.505, 0.408):
+                assert fsm.m_step(probability, HOP_MS) == S.ACTIVE
+            for probability in (0.249, 0.199, 0.180, 0.218, 0.319):
+                assert fsm.m_step(probability, HOP_MS) == S.HANGOVER
+            for probability in (0.434, 0.491, 0.478, 0.444, 0.417, 0.389):
+                assert fsm.m_step(probability, HOP_MS) == S.HANGOVER, probability
+            assert fsm.m_step(0.608, HOP_MS) == S.ACTIVE
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_an_expired_hangover_ends_on_the_first_hop_below_off(self) -> None:
+        """Waiting in the hysteresis band does not start the hangover again."""
+        try:
+            fsm, S = self.c_Make(hang=300.0)
+            fsm.m_step(0.9, HOP_MS)
+            assert fsm.m_step(0.1, HOP_MS) == S.HANGOVER
+            for _ in range(20):
+                assert fsm.m_step(0.35, HOP_MS) == S.HANGOVER
+            assert fsm.m_step(0.34, HOP_MS) == S.SILENT
         except Exception:
             raise
         finally:

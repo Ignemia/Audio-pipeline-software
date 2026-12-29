@@ -2,12 +2,15 @@
 
 from collections.abc import Callable
 
-from src.dsp_core import DspLog
+from src.dsp_core import DspLog, ServiceResult, StatusCode
 from src.dsp_inference import GpuSchedulingPriority
 from src.dsp_nodes.denoise.denoise_constants import DenoiseConstants
+from src.dsp_nodes.denoise.denoise_engine import DenoiseEngine
 from src.dsp_nodes.denoise.denoise_engine_choice import DenoiseEngineChoice
 from src.dsp_nodes.denoise.denoise_inference_worker import DenoiseInferenceWorker
+from src.dsp_nodes.denoise.denoise_param_keys import DenoiseParamKeys
 from src.dsp_nodes.denoise.denoise_parameter_config import DenoiseParameterConfig
+from src.dsp_nodes.denoise.enums import DenoiseGpuPriority
 
 
 class DenoisePriorityController:
@@ -33,6 +36,29 @@ class DenoisePriorityController:
         finally:
             pass
 
+    @staticmethod
+    def s_IsPriorityOn(setting: str, engine_id: str) -> bool:
+        """Resolve "auto": demanding models go first on the graphics card, small ones do not."""
+        try:
+            if setting == DenoiseGpuPriority.AUTO.value:
+                return engine_id in DenoiseConstants.DEMANDING_ENGINES
+            return setting == DenoiseGpuPriority.ON.value
+        except Exception:
+            return False
+        finally:
+            pass
+
+    def m_apply_parameters(self, parameters: dict[str, object], is_preview: bool) -> bool:
+        """Apply the setting among the node's parameters; previews leave the priority alone."""
+        try:
+            return not is_preview and self.m_apply(
+                DenoiseParameterConfig.s_Text(parameters, DenoiseParamKeys.GPU_PRIORITY)
+            )
+        except Exception:
+            return False
+        finally:
+            pass
+
     def m_apply(self, setting: str) -> bool:
         """Apply "auto", "on" or "off"; True when denoise now goes before games.
 
@@ -44,8 +70,8 @@ class DenoisePriorityController:
             choice = self.__m_choice_source()
             if engine is None or choice is None or not choice.m_device.m_is_game_card:
                 return False
-            wanted = DenoiseParameterConfig.s_IsPriorityOn(setting, choice.m_engine_id.value)
-            applied = self.__m_priority.m_apply(wanted, engine.m_get_process_handle())
+            wanted = self.s_IsPriorityOn(setting, choice.m_engine_id.value)
+            applied = self.__m_set_level(wanted, engine)
             self.__m_on = wanted and applied.m_is_ok()
             self.__m_message = applied.m_get_message() if wanted else ""
             if wanted and applied.m_is_err():
@@ -53,6 +79,19 @@ class DenoisePriorityController:
             return self.__m_on
         except Exception:
             return False
+        finally:
+            pass
+
+    def __m_set_level(self, wanted: bool, engine: DenoiseEngine) -> ServiceResult[bool]:
+        """Change the process that does the work, never the app in place of a missing one."""
+        try:
+            handle = engine.m_get_process_handle()
+            process = handle.m_get_data()
+            if handle.m_is_err() or process is None:
+                return handle.m_as_error(False)
+            return self.__m_priority.m_apply(wanted, process)
+        except Exception as exc:
+            return ServiceResult.s_Err(str(exc), StatusCode.ERROR, False)
         finally:
             pass
 

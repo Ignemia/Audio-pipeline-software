@@ -3,7 +3,7 @@
 from pathlib import Path
 
 from src.dsp_core import NodeIds
-from tests.support.m11_gate_api_harness import M11GateApiHarness
+from tests.support.api_harness import ApiHarness
 
 PANEL_STATE: dict[str, object] = {
     "mode": "basic",
@@ -17,7 +17,6 @@ PANEL_STATE: dict[str, object] = {
     "onsetMs": 0,
     "hangoverMs": 300,
     "minHoldMs": 150,
-    "singingOpensGate": True,
     "pttReleaseAlign": True,
     "lookaheadMs": 100,
     "attackMs": 5,
@@ -25,7 +24,6 @@ PANEL_STATE: dict[str, object] = {
     "smoothMs": 20,
     "floorDb": -120,
     "minLevelDb": -42,
-    "modelPath": "",
     "bypassed": False,
     "_activePreset": None,
 }
@@ -43,7 +41,7 @@ CHAIN_WITH_SPEECH_GATE: list[str] = [
 
 
 class TestSpeechGateNodeApi:
-    """The node can be added from "+ Add Filter" and configured from PanelSpeechGate."""
+    """The node can be added from "+ Add Filter" and configured from RaPanelSpeechGate."""
 
     @staticmethod
     def s_Edges(chain: list[str]) -> list[dict[str, object]]:
@@ -66,7 +64,7 @@ class TestSpeechGateNodeApi:
 
     def test_add_node_between_gate_and_hpf_and_apply_panel_state(self, tmp_path: Path) -> None:
         """POST /api/graph/edges inserts it; PUT /api/nodes/speech_gate accepts the panel state."""
-        h = M11GateApiHarness(tmp_path / "cfg", tmp_path / "rec")
+        h = ApiHarness(tmp_path / "cfg", tmp_path / "rec")
         try:
             code_e, edge_resp = h.m_request_json(
                 "POST",
@@ -98,7 +96,6 @@ class TestSpeechGateNodeApi:
             params = node_resp["data"]["params"]
             assert params["backend"] == "heuristic"
             assert params["lookaheadMs"] == 100
-            assert params["singingOpensGate"] is True
             assert float(params["minLevelDb"]) == -42.0
             assert abs(float(params["onThresh"]) - 0.38) < 1e-6
             assert abs(float(params["offThresh"]) - 0.23) < 1e-6

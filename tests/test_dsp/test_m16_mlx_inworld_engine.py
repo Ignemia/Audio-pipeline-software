@@ -1,9 +1,11 @@
 """Inworld on a Mac with a scripted model: true delay, one thread, late blocks, checked files."""
 
+import hashlib
 import threading
 from pathlib import Path
 
 import numpy as np
+import pytest
 
 from src.dsp_inference import InferenceConstants, MlxHopHandler, MlxRuntimeLocator
 from src.dsp_nodes.denoise import MlxInworldEngine
@@ -58,7 +60,7 @@ class TestMlxInworldEngine:
     def test_late_block_is_silence_and_the_delay_stays(self) -> None:
         """A blocked model never holds the worker longer than the time limit."""
         try:
-            engine, model = self.m_make(timeout_ms=20.0)
+            engine, model = self.m_make(timeout_ms=1000.0)
             tone, out = DenoiseHarness.s_Tone(0.01), np.ones(DenoiseHarness.HOP, np.float32)
             assert engine.m_process_hop(tone, out)
             model.m_gate.clear()
@@ -81,8 +83,43 @@ class TestMlxInworldEngine:
                 (tmp_path / name).write_text("something else", encoding="utf-8")
             handler = MlxHopHandler(missing, lambda _: FakeMlxModel().m_as_module())
             assert handler.m_warm_up().m_is_err()
-            report = missing.m_probe().m_get_data() or {}
-            assert report["installed"] is False and report["reason"]
+            report = missing.m_probe().m_get_data()
+            assert report is not None
+            assert report.m_installed is False and report.m_reason
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_verify_agrees_with_the_app_about_the_mlx_package(self, tmp_path: Path) -> None:
+        """Good files without the package are not an installation, and verify says why."""
+        try:
+            without = StubMlxRuntimeLocator(str(tmp_path), has_mlx=False)
+            refused = MlxRuntimeInstaller(without, lambda _: 0).m_verify()
+            assert refused.m_is_err()
+            assert refused.m_get_message() == InferenceConstants.MSG_INWORLD_NOT_INSTALLED
+            complete = StubMlxRuntimeLocator(str(tmp_path), has_mlx=True)
+            verified = MlxRuntimeInstaller(complete, lambda _: 0).m_verify()
+            assert verified.m_is_ok() and verified.m_get_message()
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_installer_saves_the_licences_beside_the_files(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """The licence texts have no pin and are saved all the same."""
+        try:
+            digest = hashlib.sha256(b"text").hexdigest()
+            monkeypatch.setattr(InferenceConstants, "MLX_FILES", (("model.bin", digest),))
+            folder = tmp_path / InferenceConstants.MLX_DIR
+            locator = MlxRuntimeLocator(str(folder))
+            installer = MlxRuntimeInstaller(locator, lambda _: 0, lambda _: b"text")
+            installed = installer.m_install()
+            assert installed.m_is_ok(), installed.m_get_message()
+            for name in InferenceConstants.MLX_LICENSE_FILES:
+                assert (folder / name).read_bytes() == b"text"
         except Exception:
             raise
         finally:

@@ -1,5 +1,7 @@
 """Push-to-talk release when the speech gate is unwired, through pipeline, node and broadcaster."""
 
+import pytest
+
 from src.api import VadHookBroadcasterService
 from src.dsp_graph import AudioGraphService, AudioPipelineService, GraphEdge
 from src.dsp_nodes.mic_input import MicInputNode
@@ -8,6 +10,8 @@ from tests.support.scripted_vad_runner import ScriptedVadRunner
 from tests.support.speech_gate_harness import SpeechGateHarness as H
 from tests.support.speech_gate_test_constants import SpeechGateTestConstants as K
 from tests.support.vad_hook_test_helpers import VadHookTestHelpers as V
+
+pytestmark = pytest.mark.integration
 
 WIRED = [GraphEdge("input", "speech_gate"), GraphEdge("speech_gate", "output")]
 

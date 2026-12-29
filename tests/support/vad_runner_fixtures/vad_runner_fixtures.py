@@ -1,27 +1,26 @@
-import importlib.util
+"""Builds VAD runners and the signals and scores their tests share."""
+
 from typing import Any
 
 import numpy as np
-import pytest
 
-from tests.support.m13_plan_loader import M13PlanLoader
-from tests.support.speech_gate_test_constants import SpeechGateTestConstants as K
+from src.dsp_inference import ModelAssetId
+from src.dsp_nodes.speech_gate import VadBackendId, VadRunnerFactory
+from tests.support.required_model_file import RequiredModelFile
+from tests.support.speech_gate_test_constants import SpeechGateTestConstants
 
 
 class VadRunnerFixtures:
     """Runner construction and 16 kHz fixtures shared by the runner / benchmark tests."""
 
     @staticmethod
-    def s_Make(backend: str, model_path: str = "") -> Any:
-        """Create a runner through VadRunnerFactory or skip (absent code / model / onnxruntime)."""
+    def s_Make(backend: str) -> Any:
+        """Create a runner through VadRunnerFactory; skip only without model file or onnxruntime."""
         try:
-            factory = M13PlanLoader.s_Require(K.MODULE_NODES, "VadRunnerFactory")
-            ids = M13PlanLoader.s_Require(K.MODULE_NODES, "VadBackendId")
-            if backend == K.BACKEND_SILERO and importlib.util.find_spec("onnxruntime") is None:
-                pytest.skip("onnxruntime not installed")
-            res = factory.s_Create(ids.s_TryFromStr(backend), model_path)
-            if res.m_is_err():
-                pytest.skip(f"backend {backend} unavailable: {res.m_get_message()}")
+            if backend == SpeechGateTestConstants.BACKEND_SILERO:
+                RequiredModelFile.s_Path(ModelAssetId.SILERO)
+            res = VadRunnerFactory().m_create(VadBackendId.s_TryFromStr(backend))
+            assert res.m_is_ok(), f"{backend}: {res.m_get_message()}"
             return res.m_get_data()
         except Exception:
             raise
@@ -29,7 +28,9 @@ class VadRunnerFixtures:
             pass
 
     @staticmethod
-    def s_Speechlike(seconds: float = 3.0, rate: int = K.MODEL_RATE, seed: int = 7) -> np.ndarray:
+    def s_Speechlike(
+        seconds: float = 3.0, rate: int = SpeechGateTestConstants.MODEL_RATE, seed: int = 7
+    ) -> np.ndarray:
         """Harmonic (f0 = 140 Hz, 20 harmonics) source with 4 Hz syllabic modulation + formant."""
         try:
             rng = np.random.default_rng(seed)
@@ -46,7 +47,7 @@ class VadRunnerFixtures:
 
     @staticmethod
     def s_NoiseAndClicks(
-        seconds: float = 3.0, rate: int = K.MODEL_RATE, seed: int = 11
+        seconds: float = 3.0, rate: int = SpeechGateTestConstants.MODEL_RATE, seed: int = 11
     ) -> np.ndarray:
         """Broadband noise at -35 dBFS with 12 ms keyboard-like clicks every 250 ms."""
         try:
@@ -69,7 +70,7 @@ class VadRunnerFixtures:
         """Run the runner over consecutive hops and return P(speech) per hop."""
         try:
             hop = runner.m_get_hop_samples()
-            out = np.zeros(2, dtype=np.float32)
+            out = np.zeros(1, dtype=np.float32)
             probs = []
             for i in range(0, sig.shape[0] - hop + 1, hop):
                 runner.m_infer_into(np.ascontiguousarray(sig[i : i + hop]), out)

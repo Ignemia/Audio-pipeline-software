@@ -3,7 +3,7 @@
 import numpy as np
 
 from src.dsp_core import ServiceResult, StatusCode
-from src.dsp_inference import InferenceConstants, InworldChildProcess, InworldRuntimeLocator
+from src.dsp_inference import InferenceConstants, InworldChildProcess
 from src.dsp_nodes.denoise.paired_hop_engine import PairedHopEngine
 
 
@@ -12,23 +12,14 @@ class InworldEngine(PairedHopEngine):
 
     def __init__(
         self,
-        locator: InworldRuntimeLocator | None = None,
-        child_script: str | None = None,
-        python_path: str | None = None,
+        child: InworldChildProcess,
         block_timeout_ms: float = InferenceConstants.INWORLD_BLOCK_TIMEOUT_MS,
-        start_timeout_s: float = InferenceConstants.INWORLD_START_TIMEOUT_S,
-        cuda_index: int = -1,
     ) -> None:
-        """child_script and python_path replace the real process in tests.
-
-        cuda_index is the NVIDIA card to use, counted in bus order; -1 is NVIDIA's own choice.
-        """
+        """child is the process to drive; it is started by m_start."""
         try:
             super().__init__()
             self.__m_block_timeout_ms: float = block_timeout_ms
-            self.__m_child: InworldChildProcess = InworldChildProcess(
-                locator, child_script, python_path, start_timeout_s, cuda_index
-            )
+            self.__m_child: InworldChildProcess = child
         except Exception as exc:
             raise RuntimeError("Failed to initialize InworldEngine") from exc
         finally:
@@ -38,8 +29,11 @@ class InworldEngine(PairedHopEngine):
         """Start the process and begin a fresh stream."""
         try:
             started = self.__m_child.m_start()
-            if started.m_is_ok():
-                self.m_reset()
+            if started.m_is_ok() and not self.m_reset():
+                self.m_close()
+                return ServiceResult.s_Err(
+                    InferenceConstants.MSG_INWORLD_START_FAILED, StatusCode.ERROR, False
+                )
             return started
         except Exception as exc:
             self.m_close()
@@ -85,12 +79,12 @@ class InworldEngine(PairedHopEngine):
         finally:
             pass
 
-    def m_get_process_handle(self) -> int | None:
-        """Return the process that uses the card (None while it does not run)."""
+    def m_get_process_handle(self) -> ServiceResult[int]:
+        """Return the process that uses the card; an error while there is none to change."""
         try:
             return self.__m_child.m_get_process_handle()
-        except Exception:
-            return None
+        except Exception as exc:
+            return ServiceResult.s_Err(str(exc), StatusCode.ERROR)
         finally:
             pass
 

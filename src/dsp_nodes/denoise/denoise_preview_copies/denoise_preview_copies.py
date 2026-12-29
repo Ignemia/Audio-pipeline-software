@@ -2,7 +2,7 @@
 
 from collections.abc import Callable
 
-from src.dsp_core import AudioNode, IAsyncWorkerNode
+from src.dsp_core import AudioNode, DspLog, IAsyncWorkerNode, ServiceResult
 from src.dsp_nodes.denoise.denoise_constants import DenoiseConstants
 
 
@@ -28,24 +28,38 @@ class DenoisePreviewCopies:
         try:
             while len(self.__m_copies) < DenoiseConstants.PREVIEW_COPIES:
                 self.__m_copies.append(self.__m_build())
+            is_started = True
             for copy in self.__m_copies:
+                results: list[ServiceResult[bool]] = []
                 if copy.m_get_sample_rate() != sample_rate:
-                    copy.m_set_sample_rate(sample_rate)
+                    results.append(copy.m_set_sample_rate(sample_rate))
                 if isinstance(copy, IAsyncWorkerNode):
-                    copy.m_start_async_worker()
-            return True
+                    results.append(copy.m_start_async_worker())
+                for result in results:
+                    if result.m_is_err():
+                        DspLog.s_Warning(result.m_get_message(), DenoiseConstants.LOG_COMPONENT)
+                        is_started = False
+            return is_started
         except Exception:
             return False
         finally:
             pass
 
     def m_stop(self) -> bool:
-        """Audio stops: join the threads of every copy and unload its model."""
+        """Audio stops: join the threads of every copy and unload its model.
+
+        False when a thread did not end: that copy keeps its model.
+        """
         try:
+            is_stopped = True
             for copy in self.__m_copies:
-                if isinstance(copy, IAsyncWorkerNode):
-                    copy.m_stop_async_worker()
-            return True
+                if not isinstance(copy, IAsyncWorkerNode):
+                    continue
+                result = copy.m_stop_async_worker()
+                if result.m_is_err():
+                    DspLog.s_Warning(result.m_get_message(), DenoiseConstants.LOG_COMPONENT)
+                    is_stopped = False
+            return is_stopped
         except Exception:
             return False
         finally:

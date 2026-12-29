@@ -22,6 +22,7 @@ class FakeDenoiseEngine(DenoiseEngine):
             self.m_can_start: bool = True
             self.m_starts: int = 0
             self.m_hops: int = 0
+            self.m_resets: int = 0
             self.m_open: threading.Event = threading.Event()
             self.m_open.set()
             self.m_entered: threading.Event = threading.Event()
@@ -77,8 +78,9 @@ class FakeDenoiseEngine(DenoiseEngine):
             pass
 
     def m_reset(self) -> bool:
-        """Clear the delay line."""
+        """Clear the delay line and count it."""
         try:
+            self.m_resets += 1
             self.m_history = np.zeros(self.m_core_latency, np.float32)
             return True
         except Exception:

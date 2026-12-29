@@ -1,8 +1,9 @@
-"""Turns per-block hook decisions into edge events with PTT release alignment (plan 2.3)."""
+"""Turns per-block hook decisions into edge events with PTT release alignment."""
 
 import time
 
 from src.dsp_core import VoiceActivityEvent, VoiceActivityReason, VoiceActivityState
+from src.dsp_nodes.speech_gate.speech_gate_block_reading import SpeechGateBlockReading
 from src.dsp_nodes.speech_gate.speech_gate_event_ring import SpeechGateEventRing
 
 
@@ -44,6 +45,32 @@ class VadEdgePublisher:
         """Return True when events are queued for the broadcaster."""
         try:
             return self.__m_enabled
+        except Exception:
+            return False
+        finally:
+            pass
+
+    def m_follow_block(self, reading: SpeechGateBlockReading) -> bool:
+        """Press or release the key for one block; True while the block counts as speech.
+
+        A bypassed or faulted gate and a detector that warms up never hold the key down.
+        """
+        try:
+            if reading.m_is_faulted or not reading.m_is_enabled:  # fading out: the key stays up
+                is_fault = reading.m_is_faulted
+                reason = VoiceActivityReason.FAULT if is_fault else VoiceActivityReason.BYPASS
+                self.m_force_inactive(reason)
+                return False
+            is_active = reading.m_is_speech and reading.m_warmup_hops == 0
+            self.m_update(
+                is_active,
+                reading.m_probability,
+                reading.m_state,
+                reading.m_sample_count,
+                reading.m_release_hold_samples,
+                reading.m_backend,
+            )
+            return is_active
         except Exception:
             return False
         finally:
@@ -136,24 +163,6 @@ class VadEdgePublisher:
             if not self.__m_enabled:
                 return 0
             return self.__m_ring.m_pop_into(out, max_n)
-        except Exception:
-            return 0
-        finally:
-            pass
-
-    def m_is_published_active(self) -> bool:
-        """Return the last published hook state."""
-        try:
-            return self.__m_published_active
-        except Exception:
-            return False
-        finally:
-            pass
-
-    def m_get_dropped(self) -> int:
-        """Return edges dropped because the broadcaster lagged."""
-        try:
-            return self.__m_ring.m_get_dropped()
         except Exception:
             return 0
         finally:
