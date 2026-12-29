@@ -45,7 +45,7 @@ class DeadlineSocketReader(socket.SocketIO):
         finally:
             pass
 
-    def readinto(self, b: Any) -> int:
+    def readinto(self, b: Any) -> int:  # b: the buffer to fill, named as in SocketIO
         """Receive what has arrived; TimeoutError when the request is out of time."""
         try:
             timeout = self.__m_idle_timeout_s
