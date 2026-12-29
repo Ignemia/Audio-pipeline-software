@@ -2,7 +2,7 @@
 
 import numpy as np
 
-from main import DefaultPipelineCatalog
+from src.app import DefaultPipelineCatalog
 from src.dsp_core import NodeConfigMode
 
 

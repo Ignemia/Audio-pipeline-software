@@ -1,6 +1,6 @@
 """DefaultNodeCatalog registration matrix and implemented-status tests."""
 
-from main import DefaultPipelineCatalog
+from src.app import DefaultPipelineCatalog
 from src.config import RuntimeEnvironmentMode, RuntimeEnvironmentPolicy
 from src.dsp_core import NodeIds, NodeImplementationStatus, NodeRegistry
 from src.dsp_nodes.compressor import CompressorNode, CompressorParamKeys

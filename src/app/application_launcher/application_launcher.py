@@ -447,11 +447,8 @@ class ApplicationLauncher:
             if self.__m_options.m_is_headless():
                 ConsoleNotice.s_Info(LauncherConstants.MSG_HEADLESS)
 
-            try:
-                while self.__m_running:
-                    time.sleep(LauncherConstants.MAIN_LOOP_WAIT_S)
-            except KeyboardInterrupt:
-                self.m_stop()
+            while self.__m_running:
+                time.sleep(LauncherConstants.MAIN_LOOP_WAIT_S)
 
             return AppExitCode.OK
         except Exception:

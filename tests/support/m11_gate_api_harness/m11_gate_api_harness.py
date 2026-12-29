@@ -8,7 +8,6 @@ import urllib.request
 from pathlib import Path
 from typing import Any
 
-from main import DefaultPipelineCatalog
 from src.api import (
     ApiRouter,
     DeviceController,
@@ -26,6 +25,7 @@ from src.api import (
     VadHookBroadcasterService,
     VadHookController,
 )
+from src.app import DefaultPipelineCatalog
 from src.audio import (
     AudioEngineConfig,
     AudioEngineService,

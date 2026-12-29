@@ -6,7 +6,7 @@ Also the smoke test of M15. No audio device is opened: recorded voices run throu
 import numpy as np
 import pytest
 
-from main import DefaultPipelineCatalog
+from src.app import DefaultPipelineCatalog
 from src.config import RuntimeEnvironmentMode
 from src.dsp_core import AudioNode, IResponseCurveNode, NodeConfigMode, NodeIds
 from src.dsp_graph import AudioPipelineService

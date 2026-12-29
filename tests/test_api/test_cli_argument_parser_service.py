@@ -4,8 +4,8 @@ from pathlib import Path
 
 import pytest
 
-from main import CliArgumentParserService
 from src.api import HttpServerConstants
+from src.app import CliArgumentParserService
 from src.diagnostics import DiagnosticsConstants
 
 

@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pytest
 
-from main import DefaultPipelineCatalog
+from src.app import DefaultPipelineCatalog
 from src.audio import (
     AudioEngineConfig,
     AudioEngineService,

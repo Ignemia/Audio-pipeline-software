@@ -2,7 +2,7 @@
 
 from pathlib import Path
 
-from main import (
+from src.app import (
     AppLaunchOptions,
     ApplicationLauncher,
     CliArgumentParserService,

@@ -4,8 +4,8 @@ import json
 from pathlib import Path
 from typing import Any
 
-from main import DefaultPipelineCatalog
 from src.api import GraphController
+from src.app import DefaultPipelineCatalog
 from src.config import (
     DefaultSettingsFactory,
     EnvironmentJsonKeys,

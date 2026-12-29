@@ -2,13 +2,13 @@
 
 import threading
 
-from main import DefaultPipelineCatalog
 from src.api import (
     DeviceController,
     EngineControlController,
     OutputRoutingController,
     SettingsController,
 )
+from src.app import DefaultPipelineCatalog
 from src.audio import (
     AudioEngineConfig,
     AudioEngineService,

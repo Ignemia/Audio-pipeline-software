@@ -4,12 +4,12 @@ import json
 import urllib.request
 from pathlib import Path
 
-from main import (
+from src.api import ApiResponseKeys, EngineControlController, MimeTypeCatalog
+from src.app import (
     AppLaunchOptions,
     ApplicationLauncher,
     CliArgumentParserService,
 )
-from src.api import ApiResponseKeys, EngineControlController, MimeTypeCatalog
 from src.audio import DeviceDiscoveryService
 from src.config import SettingsJsonKeys
 from src.dsp_core import ServiceResult

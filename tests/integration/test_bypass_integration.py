@@ -7,7 +7,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from main import DefaultPipelineCatalog
+from src.app import DefaultPipelineCatalog
 from src.audio import AudioEngineConstants
 from src.config import RuntimeEnvironmentMode
 from src.dsp_core import NodeConfigMode, NodeIds

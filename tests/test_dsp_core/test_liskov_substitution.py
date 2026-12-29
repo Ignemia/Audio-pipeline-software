@@ -3,7 +3,7 @@
 import numpy as np
 import pytest
 
-from main import DefaultPipelineCatalog
+from src.app import DefaultPipelineCatalog
 from src.dsp_core import AudioNode
 from tests.support.registry_test_constants import RegistryTestConstants
 

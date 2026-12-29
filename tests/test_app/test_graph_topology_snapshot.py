@@ -1,6 +1,6 @@
 """Graph topology snapshot tests for DefaultPipelineCatalog (refactor stage S3.3)."""
 
-from main import DefaultPipelineCatalog
+from src.app import DefaultPipelineCatalog
 from src.config import RuntimeEnvironmentMode
 from tests.support.registry_test_constants import RegistryTestConstants
 

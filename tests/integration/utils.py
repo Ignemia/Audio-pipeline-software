@@ -4,7 +4,7 @@ from typing import Any
 
 import numpy as np
 
-from main import DefaultPipelineCatalog
+from src.app import DefaultPipelineCatalog
 from src.config import RuntimeEnvironmentMode
 from src.dsp_graph import AudioGraphService, AudioPipelineService
 from tests.integration.integration_constants import IntegrationConstants

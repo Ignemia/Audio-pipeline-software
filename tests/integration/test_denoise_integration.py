@@ -3,7 +3,7 @@
 import numpy as np
 import pytest
 
-from main import DefaultPipelineCatalog
+from src.app import DefaultPipelineCatalog
 from src.config import DefaultSettingsFactory, RuntimeEnvironmentMode
 from src.dsp_graph import AudioGraphService, AudioPipelineService, GraphEdge
 from src.dsp_nodes.denoise import DenoiseNode
