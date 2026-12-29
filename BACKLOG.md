@@ -8,6 +8,14 @@ Work that is finished in code but whose manual hardware tests were deferred by t
 
 ---
 
+## Hear and see the review fixes in the running app
+
+- **Tag:** `Manual testing pending`
+- **State:** implemented; automated tests pass, without a real microphone or speakers.
+- **Covers:** the monitor on a chosen device, a take in Compare, the gate with a fan starting, Solo, unplugging the headset, a buffer size change, a preset change and the notice about a damaged settings file
+- **Manual tests:** Test Case 34
+- **Issues:** none
+
 ## Try the setup paths on real computers (M21 Task 21-006)
 
 - **Tag:** `Manual testing pending`
