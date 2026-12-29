@@ -2,7 +2,6 @@
 
 from typing import Any
 
-from src.dsp_core import DspBaseConstants
 from src.visualizer.pipeline_telemetry_keys import PipelineTelemetryKeys
 
 
@@ -80,42 +79,6 @@ class PipelineTelemetryPacket:
             return self.__m_headroom_pct
         except Exception:
             return 0.0
-        finally:
-            pass
-
-    def m_get_input_peak_dbfs(self) -> float:
-        """Return smoothed input peak level in dBFS."""
-        try:
-            return self.__m_input_peak_dbfs
-        except Exception:
-            return DspBaseConstants.SILENCE_DBFS
-        finally:
-            pass
-
-    def m_get_input_rms_dbfs(self) -> float:
-        """Return smoothed input RMS level in dBFS."""
-        try:
-            return self.__m_input_rms_dbfs
-        except Exception:
-            return DspBaseConstants.SILENCE_DBFS
-        finally:
-            pass
-
-    def m_get_output_peak_dbfs(self) -> float:
-        """Return smoothed output peak level in dBFS."""
-        try:
-            return self.__m_output_peak_dbfs
-        except Exception:
-            return DspBaseConstants.SILENCE_DBFS
-        finally:
-            pass
-
-    def m_get_output_rms_dbfs(self) -> float:
-        """Return smoothed output RMS level in dBFS."""
-        try:
-            return self.__m_output_rms_dbfs
-        except Exception:
-            return DspBaseConstants.SILENCE_DBFS
         finally:
             pass
 

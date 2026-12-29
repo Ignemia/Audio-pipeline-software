@@ -47,7 +47,7 @@ class TestMeterBallisticsCalculator:
     def test_decay_ballistics_60_db_per_second(self) -> None:
         """Verify exponential meter release decays at 60 dB/s and resets to floor."""
         try:
-            meter = MeterBallisticsCalculator(decay_db_per_sec=60.0)
+            meter = MeterBallisticsCalculator()
             loud = np.ones(128, dtype=np.float32)
             p0, _ = meter.m_update(loud, dt_sec=0.01)
             assert abs(p0 - 0.0) < 0.05
@@ -57,7 +57,7 @@ class TestMeterBallisticsCalculator:
             assert abs(p1 - (-30.0)) < 0.05
 
             assert meter.m_reset() is True
-            assert meter.m_get_smoothed_peak_dbfs() == DspBaseConstants.SILENCE_DBFS
+            assert meter.m_update(silence, dt_sec=0.0)[0] == DspBaseConstants.SILENCE_DBFS
         except Exception:
             raise
         finally:

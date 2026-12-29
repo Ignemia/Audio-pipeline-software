@@ -61,7 +61,6 @@ class TelemetryCollectorService(ITelemetryPacketSource):
         executed_nodes: tuple[AudioNode, ...] | list[AudioNode],
         read_ring_metrics: Callable[[], dict[str, RingBufferMetrics]] | None = None,
         audition_label: str = AuditionConstants.LABEL_MASTER,
-        force_emit: bool = False,
         audition_nodes: tuple[AudioNode, ...] | list[AudioNode] = (),
     ) -> bool:
         """Update meter ballistics on every block and publish a packet every EMIT_INTERVAL_MS."""
@@ -86,8 +85,7 @@ class TelemetryCollectorService(ITelemetryPacketSource):
             if block_us > self.__m_window_max_us:
                 self.__m_window_max_us = block_us
             if (
-                not force_emit
-                and self.__m_last_emit_ns != 0
+                self.__m_last_emit_ns != 0
                 and (now_ns - self.__m_last_emit_ns) < self.__m_emit_interval_ns
             ):
                 return False

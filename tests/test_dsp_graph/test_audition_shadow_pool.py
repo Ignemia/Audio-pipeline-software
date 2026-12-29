@@ -65,7 +65,9 @@ class TestAuditionShadowPoolAndValidation:
                 == 2.0
             )
 
-            telem = TelemetryCollectorService(sample_rate=48000, buffer_size=64)
+            telem = TelemetryCollectorService(
+                sample_rate=48000, buffer_size=64, emit_interval_ms=0.0
+            )
             probe.m_set_parameter("scale", 1.0)
             shadow_probe = pipe.m_get_shadow_pool().m_resolve_shadow_node(
                 probe, is_previous=False
@@ -77,7 +79,6 @@ class TestAuditionShadowPoolAndValidation:
                 total_dsp_ns=1000,
                 executed_nodes=(probe,),
                 audition_nodes=(shadow_probe,),
-                force_emit=True,
             )
             pkt = telem.m_get_latest().m_get_data()
             assert pkt is not None
