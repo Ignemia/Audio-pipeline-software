@@ -7,7 +7,7 @@ import { num, numOrNull, record, text } from './apiValues';
 import { denoiseStore, type DenoiseHealth } from './denoiseApi';
 import { eqPresetName } from './eqPresets';
 import { isEchoIdle } from './liveTelemetry';
-import { withMinusSign } from './minusSign';
+import { numberText } from './minusSign';
 import { outputRouting } from './wsOutputRouting';
 
 /** One line of values on a card. */
@@ -40,12 +40,6 @@ function levelPercent(telem: Record<string, unknown>, key: 'input' | 'output'): 
   const floorDb = LevelMeterUiConstants.FLOOR_DBFS;
   return Math.max(0, Math.min(100, ((peakDb - floorDb) / -floorDb) * 100));
 }
-
-/** One decimal place, as shown on a card. */
-const fixed = (value: number): string => withMinusSign(value.toFixed(1));
-
-/** A number with its plus sign. */
-const signed = (value: number): string => `${value > 0 ? '+' : ''}${fixed(value)}`;
 
 /** The card of the echo canceller. */
 function aecView(nodeState: NodeBaseState): CardView {
@@ -112,7 +106,7 @@ export function buildCardView(type: NodeId, nodeState: NodeBaseState): CardView 
         badgeClass: '',
         rows: [
           { label: 'Device:', value: dev, id: 'stat-input-dev' },
-          { label: 'Gain Trim:', value: `${signed(num(nodeState.trim))} dB`, id: 'stat-input-trim' },
+          { label: 'Gain Trim:', value: numberText(num(nodeState.trim), { unit: 'dB', signed: true }), id: 'stat-input-trim' },
         ],
         meter: { kind: 'level', percent: 0 },
       };
@@ -125,8 +119,8 @@ export function buildCardView(type: NodeId, nodeState: NodeBaseState): CardView 
         badgeClass: '',
         rows: [
           { label: 'Device:', value: `${dev.split(' ')[0]} ${dev.split(' ')[1] || ''}`, id: 'stat-ancin-dev' },
-          { label: 'Distance Delay:', value: `${fixed(delay)} ms`, extra: ` (~${Math.round(delay * AncUiConstants.SOUND_CM_PER_MS)}cm)`, id: 'stat-ancin-delay' },
-          { label: 'Trim:', value: `${signed(num(nodeState.trim))} dB`, id: 'stat-ancin-trim' },
+          { label: 'Distance Delay:', value: numberText(delay, { unit: 'ms' }), extra: ` (~${Math.round(delay * AncUiConstants.SOUND_CM_PER_MS)}cm)`, id: 'stat-ancin-delay' },
+          { label: 'Trim:', value: numberText(num(nodeState.trim), { unit: 'dB', signed: true }), id: 'stat-ancin-trim' },
         ],
       };
     }
@@ -137,7 +131,7 @@ export function buildCardView(type: NodeId, nodeState: NodeBaseState): CardView 
         badgeClass: '',
         rows: [
           { label: 'Inputs:', value: 'Main + Ref', color: 'var(--status-amber)' },
-          { label: 'Cancellation:', value: `${fixed(num(nodeState.depthDb))} dB`, id: 'stat-anc-depth' },
+          { label: 'Cancellation:', value: numberText(num(nodeState.depthDb), { unit: 'dB' }), id: 'stat-anc-depth' },
           { label: 'Phase Match:', value: `${Math.round(match)}% Aligned`, id: 'stat-anc-match' },
         ],
       };
@@ -150,7 +144,7 @@ export function buildCardView(type: NodeId, nodeState: NodeBaseState): CardView 
         badgeClass: nodeState.bypassed ? 'ra-badge-bypassed' : 'ra-badge-active',
         badgeId: 'stat-gate-badge',
         rows: [
-          { label: 'Threshold:', value: `${fixed(num(nodeState.thresh))} dB`, id: 'stat-gate-thresh' },
+          { label: 'Threshold:', value: numberText(num(nodeState.thresh), { unit: 'dB' }), id: 'stat-gate-thresh' },
           { label: 'Release:', value: `${nodeState.release} ms`, id: 'stat-gate-rel' },
           { label: 'Pre-Open:', value: num(nodeState.lookaheadMs) > 0 ? `${num(nodeState.lookaheadMs)} ms` : 'Off', id: 'stat-gate-lookahead' },
         ],
@@ -184,8 +178,8 @@ export function buildCardView(type: NodeId, nodeState: NodeBaseState): CardView 
         badgeClass: 'ra-badge-active',
         badgeId: 'stat-comp-badge',
         rows: [
-          { label: 'Threshold:', value: `${fixed(num(nodeState.thresh))} dB`, id: 'stat-comp-thresh' },
-          { label: 'Makeup:', value: `${signed(num(nodeState.makeup))} dB`, id: 'stat-comp-makeup' },
+          { label: 'Threshold:', value: numberText(num(nodeState.thresh), { unit: 'dB' }), id: 'stat-comp-thresh' },
+          { label: 'Makeup:', value: numberText(num(nodeState.makeup), { unit: 'dB', signed: true }), id: 'stat-comp-makeup' },
         ],
       };
     case 'eq': {
@@ -202,18 +196,18 @@ export function buildCardView(type: NodeId, nodeState: NodeBaseState): CardView 
     }
     case 'limiter':
       return {
-        badge: `${fixed(num(nodeState.ceiling))} dB`,
+        badge: numberText(num(nodeState.ceiling), { unit: 'dB' }),
         badgeClass: '',
         badgeId: 'stat-lim-badge',
         badgeColor: 'var(--text-danger)',
         rows: [
-          { label: 'Ceiling:', value: `${fixed(num(nodeState.ceiling))} dBFS`, id: 'stat-lim-ceil' },
+          { label: 'Ceiling:', value: numberText(num(nodeState.ceiling), { unit: 'dBFS' }), id: 'stat-lim-ceil' },
           { label: 'Release:', value: `${nodeState.release} ms`, id: 'stat-lim-rel' },
         ],
       };
     case 'output': {
       const outGain = typeof nodeState.gain === 'number' ? nodeState.gain : typeof nodeState.trim === 'number' ? nodeState.trim : 0.0;
-      const cap = typeof nodeState.outputCap === 'number' && nodeState.outputCap < 0 ? ` · Cap ${fixed(nodeState.outputCap)}` : '';
+      const cap = typeof nodeState.outputCap === 'number' && nodeState.outputCap < 0 ? ` · Cap ${numberText(nodeState.outputCap)}` : '';
       const dest = outputRouting.masterDevice;
       const live = Boolean(dest) && outputRouting.master?.state === 'streaming';
       return {
@@ -221,7 +215,7 @@ export function buildCardView(type: NodeId, nodeState: NodeBaseState): CardView 
         badgeClass: live ? 'ra-badge-active' : '',
         rows: [
           { label: 'Destination:', value: dest ? dest.split(' (')[0] : 'None' },
-          { label: 'Master Out:', value: `${signed(outGain)} dB${cap}`, id: 'stat-out-gain' },
+          { label: 'Master Out:', value: `${numberText(outGain, { unit: 'dB', signed: true })}${cap}`, id: 'stat-out-gain' },
         ],
         meter: { kind: 'level', percent: 0 },
       };
@@ -242,7 +236,7 @@ export function applyTelemetryToCard(type: NodeId, view: CardView, nodeState: No
       if (isEchoIdle(custom)) erle.value = 'Idle';
       else {
         const erleDb = numOrNull(custom[AecUiConstants.TELEM_ERLE_DB]);
-        if (erleDb !== null) erle.value = `${fixed(erleDb)} dB`;
+        if (erleDb !== null) erle.value = numberText(erleDb, { unit: 'dB' });
       }
     }
   }

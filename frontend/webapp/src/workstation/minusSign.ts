@@ -15,3 +15,17 @@ export function withMinusSign(text: string): string {
 export function signedText(value: number, digits = 1): string {
   return `${value > 0 ? '+' : ''}${value.toFixed(digits)}`;
 }
+
+/** How a number is written. */
+export interface NumberTextOptions {
+  digits?: number;
+  unit?: string;
+  /** A plus sign before a number above zero. */
+  signed?: boolean;
+}
+
+/** A number as it is shown: with its decimals, its unit and the minus sign. */
+export function numberText(value: number, { digits = 1, unit = '', signed = false }: NumberTextOptions = {}): string {
+  const written = signed ? signedText(value, digits) : value.toFixed(digits);
+  return withMinusSign(unit ? `${written} ${unit}` : written);
+}

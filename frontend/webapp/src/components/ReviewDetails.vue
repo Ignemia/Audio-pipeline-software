@@ -6,11 +6,11 @@ import { APP_SAMPLE_RATE } from '../constants/audioConstants';
 import { micNameOf } from '../review/reviewFormat';
 import { isNodeOn, snapshotDetails, snapshotText } from '../review/reviewSnapshot';
 import type { RecordingTake } from '../types/review';
-import { withMinusSign } from '../workstation/minusSign';
+import { numberText } from '../workstation/minusSign';
 
 // `panel` holds the tab attributes of both sections while the details are a tab.
 const props = defineProps<{ take: RecordingTake; panel?: Record<string, string> }>();
-const signed = (value: number | undefined): string => withMinusSign(`${Number(value ?? 0) >= 0 ? '+' : ''}${Number(value ?? 0).toFixed(2)} dB`);
+const signed = (value: number | undefined): string => numberText(Number(value ?? 0), { digits: 2, unit: 'dB', signed: true });
 const micName = computed(() => micNameOf(props.take) || 'Default Microphone');
 const titleOf = (nodeId: string): string => (NODE_CATALOG_META as Record<string, { cardTitle: string } | undefined>)[nodeId]?.cardTitle ?? nodeId;
 

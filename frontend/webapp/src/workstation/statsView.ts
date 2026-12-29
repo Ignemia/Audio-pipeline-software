@@ -5,7 +5,7 @@ import type { SinkStatus } from '../types/outputRouting.ts';
 import type { NodeId } from '../types/pipeline.ts';
 import { num, numOrNull, record } from './apiValues.ts';
 import { isEchoIdle, lufsText, nodeCustomMetrics } from './liveTelemetry.ts';
-import { withMinusSign } from './minusSign.ts';
+import { numberText, withMinusSign } from './minusSign.ts';
 
 export const NO_VALUE = '—';
 const DC_OFFSET_DIGITS = 6;
@@ -49,7 +49,7 @@ type Values = Record<string, unknown>;
 function shown(value: unknown, unit = '', digits = 1, sign = ''): string {
   const parsed = numOrNull(value);
   if (parsed === null) return NO_VALUE;
-  return withMinusSign(`${sign}${parsed.toFixed(digits)}${unit ? ` ${unit}` : ''}`);
+  return withMinusSign(`${sign}${numberText(parsed, { digits, unit })}`);
 }
 
 /** The large value of a tile; the unit disappears together with the number. */
