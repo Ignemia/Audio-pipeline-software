@@ -49,6 +49,7 @@ class WasapiLoopbackConstants:
     BYTES_PER_INT24: int = 3
     CAPTURE_POLL_SLEEP_S: float = 0.002
     STOP_JOIN_TIMEOUT_S: float = 1.5
+    OPEN_WAIT_TIMEOUT_S: float = 10.0  # Windows can take seconds to wake a wireless speaker
     READ_ERROR_LIMIT: int = 3  # failed reads in a row before the capture counts as lost
     REOPEN_WAIT_FIRST_S: float = 0.5
     REOPEN_WAIT_MAX_S: float = 5.0
@@ -93,6 +94,7 @@ class WasapiLoopbackConstants:
     MSG_READ_MIX_FMT_FAIL: str = "Failed to read loopback mix format"
     MSG_FORMAT_UNKNOWN: str = "The speaker's sample format is not supported ({bits} bits, {kind})"
     MSG_GET_CAPTURE_SVC_FAIL: str = "Failed to get IAudioCaptureClient service"
+    MSG_OPEN_SLOW: str = "The speaker does not answer yet; its capture starts when it does"
     MSG_START_FAIL: str = "Failed to start the speaker capture"
     MSG_CLOCK_FAIL: str = "Failed to match the speaker's clock"
     MSG_CAPTURE_LOST: str = "Speaker capture for echo cancelling lost; waiting for the speaker"

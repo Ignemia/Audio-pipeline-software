@@ -100,7 +100,7 @@ class LoopbackReferenceService:
             with self.__m_lock:
                 self.__m_target_sample_rate = max(DspBaseConstants.MIN_SAMPLE_RATE, sample_rate)
                 self.__m_block_size = max(LoopbackSyncConstants.MIN_BLOCK_SIZE, block_size)
-                if self.__m_capture_state == LoopbackCaptureState.OFF:
+                if self.m_thread is None:
                     return self.__m_clock.m_configure(
                         self.__m_target_sample_rate,
                         self.__m_target_sample_rate,
@@ -137,18 +137,16 @@ class LoopbackReferenceService:
                     self.__m_go_live,
                     self.__m_go_lost,
                 )
-                open_res = self.__m_link.m_open()
-                if open_res.m_is_err():
-                    self.__m_refresh_device_name()
-                    self.__m_go_lost(open_res.m_get_message())
-                    result = open_res
                 self.m_thread = threading.Thread(
                     target=self.__m_link.m_run,
                     name=WasapiLoopbackConstants.THREAD_NAME,
                     daemon=True,
                 )
                 self.m_thread.start()
-                return result
+                opened = self.__m_link.m_wait_for_first_open(
+                    WasapiLoopbackConstants.OPEN_WAIT_TIMEOUT_S
+                )
+                return result if opened.m_is_ok() else opened
         except Exception as exc:
             return ServiceResult.s_Err(f"Speaker capture could not be started: {exc}", data=False)
         finally:
@@ -201,6 +199,8 @@ class LoopbackReferenceService:
         try:
             self.__m_enabled = False
             self.__m_publish_silence(LoopbackReadState.OFF)
+            if self.__m_capture_state == LoopbackCaptureState.OFF:  # it never ran: name unknown
+                self.__m_refresh_device_name()
             self.__m_capture_state = LoopbackCaptureState.LOST
             return RuntimeLog.s_Warning(
                 WasapiLoopbackConstants.MSG_CAPTURE_LOST,
@@ -265,15 +265,13 @@ class LoopbackReferenceService:
         """Stop background loopback capture thread and release stream handles."""
         try:
             with self.__m_lock:
-                if self.__m_capture_state == LoopbackCaptureState.OFF and self.m_thread is None:
+                if self.m_thread is None:
                     return True
                 self.__m_enabled = False
                 self.m_stop_event.set()
                 thread = self.m_thread
                 if thread is not None and thread.is_alive():
                     thread.join(timeout=WasapiLoopbackConstants.STOP_JOIN_TIMEOUT_S)
-                if self.__m_link is not None and (thread is None or not thread.is_alive()):
-                    self.__m_link.m_close()  # a thread stuck in Windows closes it itself
                 self.m_thread = None
                 self.__m_link = None
                 self.__m_enabled = False  # again: a reopen may have finished during the join

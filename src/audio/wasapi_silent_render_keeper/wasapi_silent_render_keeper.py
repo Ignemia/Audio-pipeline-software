@@ -83,7 +83,7 @@ class WasapiSilentRenderKeeper:
             pass
 
     def m_pump_silence(self) -> bool:
-        """Top up render buffer with zero-cost AUDCLNT_BUFFERFLAGS_SILENT frames."""
+        """Top up the buffer with silence; the caller's thread holds the COM apartment."""
         try:
             if (
                 not self.__m_active
@@ -91,35 +91,34 @@ class WasapiSilentRenderKeeper:
                 or self.__m_render_client is None
             ):
                 return False
-            with WindowsComApartmentScope():
-                padding = ctypes.c_uint32(0)
-                hr_pad = WasapiComVtableCaller.s_CallHr(
-                    self.__m_audio_client,
-                    WasapiLoopbackConstants.SLOT_AC_GET_CURRENT_PADDING,
-                    [ctypes.POINTER(ctypes.c_uint32)],
-                    [ctypes.byref(padding)],
-                )
-                if hr_pad < 0:
-                    return False
-                avail = self.__m_buffer_frames - padding.value
-                if avail <= 0:
-                    return True
-                data_ptr = ctypes.c_void_p()
-                hr_get = WasapiComVtableCaller.s_CallHr(
-                    self.__m_render_client,
-                    WasapiLoopbackConstants.SLOT_ARC_GET_BUFFER,
-                    [ctypes.c_uint32, ctypes.POINTER(ctypes.c_void_p)],
-                    [avail, ctypes.byref(data_ptr)],
-                )
-                if hr_get < 0:
-                    return False
-                WasapiComVtableCaller.s_CallHr(
-                    self.__m_render_client,
-                    WasapiLoopbackConstants.SLOT_ARC_RELEASE_BUFFER,
-                    [ctypes.c_uint32, ctypes.c_uint32],
-                    [avail, WasapiLoopbackConstants.AUDCLNT_BUFFERFLAGS_SILENT],
-                )
+            padding = ctypes.c_uint32(0)
+            hr_pad = WasapiComVtableCaller.s_CallHr(
+                self.__m_audio_client,
+                WasapiLoopbackConstants.SLOT_AC_GET_CURRENT_PADDING,
+                [ctypes.POINTER(ctypes.c_uint32)],
+                [ctypes.byref(padding)],
+            )
+            if hr_pad < 0:
+                return False
+            avail = self.__m_buffer_frames - padding.value
+            if avail <= 0:
                 return True
+            data_ptr = ctypes.c_void_p()
+            hr_get = WasapiComVtableCaller.s_CallHr(
+                self.__m_render_client,
+                WasapiLoopbackConstants.SLOT_ARC_GET_BUFFER,
+                [ctypes.c_uint32, ctypes.POINTER(ctypes.c_void_p)],
+                [avail, ctypes.byref(data_ptr)],
+            )
+            if hr_get < 0:
+                return False
+            WasapiComVtableCaller.s_CallHr(
+                self.__m_render_client,
+                WasapiLoopbackConstants.SLOT_ARC_RELEASE_BUFFER,
+                [ctypes.c_uint32, ctypes.c_uint32],
+                [avail, WasapiLoopbackConstants.AUDCLNT_BUFFERFLAGS_SILENT],
+            )
+            return True
         except Exception:
             return False
         finally:

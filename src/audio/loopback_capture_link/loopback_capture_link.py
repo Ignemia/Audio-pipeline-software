@@ -18,8 +18,8 @@ from src.win32 import AudioThreadPriority, WindowsComApartmentScope
 class LoopbackCaptureLink:
     """Opens, reads and closes the capture of one speaker and reopens it when it is lost.
 
-    One thread at a time: LoopbackReferenceService opens the link and then runs m_run on its
-    capture thread, which reads, closes and reopens it. The audio thread never touches it.
+    LoopbackReferenceService runs m_run on its capture thread; only that thread opens, reads and
+    closes the stream. The audio thread never touches it.
     """
 
     def __init__(
@@ -48,6 +48,10 @@ class LoopbackCaptureLink:
             self.__m_go_lost: Callable[[str], bool] = go_lost
             self.__m_cable_detector: VirtualCableDetector = VirtualCableDetector()
             self.__m_stream: ILoopbackStream | None = None
+            self.__m_is_first_open_done: threading.Event = threading.Event()
+            self.__m_first_open: ServiceResult[bool] = ServiceResult.s_Err(
+                WasapiLoopbackConstants.MSG_START_FAIL, data=False
+            )
             self.__m_captured_default_id: str = ""
             self.__m_refused_default_id: str = ""
             self.__m_next_default_check_s: float = time.monotonic()
@@ -67,10 +71,10 @@ class LoopbackCaptureLink:
         finally:
             pass
 
-    def m_open(self) -> ServiceResult[bool]:
+    def __m_open(self) -> ServiceResult[bool]:
         """Open and start the capture; a stream that does not start is closed again."""
         try:
-            self.m_close()
+            self.__m_close()
             default_id = (
                 self.__m_factory.m_get_default_endpoint_id() if self.__m_follows_default else ""
             )
@@ -80,11 +84,11 @@ class LoopbackCaptureLink:
                 return ServiceResult.s_Err(open_res.m_get_message(), data=False)
             self.__m_stream = stream
             if self.__m_stop_event.is_set():
-                self.m_close()
+                self.__m_close()
                 return ServiceResult.s_Err(WasapiLoopbackConstants.MSG_START_FAIL, data=False)
             live = self.__m_go_live(stream)
             if live.m_is_err():
-                self.m_close()
+                self.__m_close()
                 return live
             self.__m_captured_default_id = default_id
             self.__m_next_default_check_s = (
@@ -93,39 +97,67 @@ class LoopbackCaptureLink:
             self.__m_read_errors = 0
             return ServiceResult.s_Ok(True, open_res.m_get_message())
         except Exception as exc:
-            self.m_close()
+            self.__m_close()
             return ServiceResult.s_Err(f"Speaker capture could not be opened: {exc}", data=False)
         finally:
             pass
 
     def m_run(self) -> int:
-        """Publish captured packets until stopped (thread body); returns the packet count."""
-        packets_processed = 0
+        """Open the speaker and publish its packets until stopped; returns the packet count.
+
+        The thread body. All of it stands in one COM apartment: the Windows objects of the
+        stream are valid only while the apartment they were made in is open.
+        """
         priority = AudioThreadPriority()
         try:
             priority.m_raise()
-            with WindowsComApartmentScope():  # held, so every Windows call below is cheaper
-                while not self.__m_stop_event.is_set():
-                    if self.__m_stream is None:
-                        self.__m_wait_and_reopen()
-                        continue
-                    packet = self.__m_read_packet()
-                    if self.__m_stop_event.is_set():
-                        break
-                    if packet.m_frame_count() > 0:
-                        self.__m_publish_packet(packet)
-                        packets_processed += 1
-                    if self.__m_is_lost():
-                        self.__m_go_lost(WasapiLoopbackConstants.MSG_SPEAKER_GONE)
-                        self.m_close()
-            return packets_processed
+            with WindowsComApartmentScope():
+                return self.__m_capture()
         except Exception as exc:
             if not self.__m_stop_event.is_set():
                 self.__m_go_lost(str(exc))
-            return packets_processed
+            return 0
         finally:
-            self.m_close()
+            self.__m_is_first_open_done.set()
             priority.m_restore()
+
+    def m_wait_for_first_open(self, timeout_s: float) -> ServiceResult[bool]:
+        """Return how the first opening ended; it goes on in the thread after a timeout."""
+        try:
+            if self.__m_is_first_open_done.wait(timeout_s):
+                return self.__m_first_open
+            return ServiceResult.s_Err(WasapiLoopbackConstants.MSG_OPEN_SLOW, data=False)
+        except Exception as exc:
+            return ServiceResult.s_Err(f"Speaker capture could not be opened: {exc}", data=False)
+        finally:
+            pass
+
+    def __m_capture(self) -> int:
+        """Open, read, close and reopen the stream until stopped; closed again at the end."""
+        packets_processed = 0
+        try:
+            self.__m_first_open = self.__m_open()
+            if self.__m_first_open.m_is_err() and not self.__m_stop_event.is_set():
+                self.__m_go_lost(self.__m_first_open.m_get_message())
+            self.__m_is_first_open_done.set()
+            while not self.__m_stop_event.is_set():
+                if self.__m_stream is None:
+                    self.__m_wait_and_reopen()
+                    continue
+                packet = self.__m_read_packet()
+                if self.__m_stop_event.is_set():
+                    break
+                if packet.m_frame_count() > 0:
+                    self.__m_publish_packet(packet)
+                    packets_processed += 1
+                if self.__m_is_lost():
+                    self.__m_go_lost(WasapiLoopbackConstants.MSG_SPEAKER_GONE)
+                    self.__m_close()
+            return packets_processed
+        except Exception:
+            raise
+        finally:
+            self.__m_close()
 
     def __m_wait_and_reopen(self) -> bool:
         """Wait, then try once to open the lost speaker; True when it runs again.
@@ -145,7 +177,7 @@ class LoopbackCaptureLink:
                 return False
             if self.__m_follows_default and self.__m_is_default_virtual():
                 return False
-            return self.m_open().m_is_ok()
+            return self.__m_open().m_is_ok()
         except Exception:
             return False
         finally:
@@ -210,7 +242,7 @@ class LoopbackCaptureLink:
         finally:
             pass
 
-    def m_close(self) -> bool:
+    def __m_close(self) -> bool:
         """Stop and release the capture stream; safe to call when nothing is open."""
         try:
             stream = self.__m_stream

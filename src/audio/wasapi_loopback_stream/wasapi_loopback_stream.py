@@ -249,15 +249,12 @@ class WasapiLoopbackStream(ILoopbackStream):
             pass
 
     def m_read_packet(self, max_frames: int) -> LoopbackPacket:
-        """Pull queued WASAPI loopback packets up to max_frames with QPC metadata."""
+        """Pull queued packets up to max_frames; the caller's thread holds the COM apartment."""
         try:
             mix_format = self.__m_format
             if self.__m_capture_client is None or mix_format is None or not self.__m_started:
                 return LoopbackPacket.s_Empty(is_error=True)
-            with WindowsComApartmentScope():
-                return Audio_Drain_Capture_Packets(
-                    self.__m_capture_client, max_frames, mix_format
-                )
+            return Audio_Drain_Capture_Packets(self.__m_capture_client, max_frames, mix_format)
         except Exception:
             return LoopbackPacket.s_Empty(is_error=True)
         finally:
