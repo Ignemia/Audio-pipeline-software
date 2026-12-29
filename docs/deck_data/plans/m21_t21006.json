@@ -362,16 +362,16 @@
     {
       "id": "T-21006-05",
       "file": "tests/test_tools/test_setup_paths_windows.py",
-      "name": "TestSetupPathsWindows",
-      "verifies": "winget, list and Docker limits with stand-ins.",
+      "name": "test_install_gets_what_is_missing_and_goes_on",
+      "verifies": "TestSetupPathsWindows: winget, list and Docker limits with stand-ins.",
       "threshold": "",
       "status": "written"
     },
     {
       "id": "T-21006-06",
       "file": "tests/test_tools/test_setup_paths_unix.py",
-      "name": "TestSetupPathsUnix",
-      "verifies": "Every package manager, sudo, Homebrew and the Docker guide with stand-ins.",
+      "name": "test_only_the_package_manager_runs_as_root",
+      "verifies": "TestSetupPathsUnix: Every package manager, sudo, Homebrew and the Docker guide with stand-ins.",
       "threshold": "",
       "status": "written"
     },
@@ -386,8 +386,8 @@
     {
       "id": "T-21006-08",
       "file": "tests/test_app/test_docker_sound_devices.py",
-      "name": "TestDockerSoundDevices",
-      "verifies": "The choice reaches the settings and the sound configuration.",
+      "name": "test_the_choice_is_saved_and_the_rest_stays",
+      "verifies": "TestDockerSoundDevices: The choice reaches the settings and the sound configuration.",
       "threshold": "",
       "status": "written"
     },

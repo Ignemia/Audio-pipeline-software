@@ -736,32 +736,32 @@
     {
       "id": "T-21007-01",
       "file": "tests/test_hardware/test_pc_tier_judge.py",
-      "name": "TestPcTierJudge",
-      "verifies": "Both sides of the limits, laptop parts, unreadable names, the parts of the test PC.",
+      "name": "test_the_tier_needs_all_three_parts",
+      "verifies": "TestPcTierJudge: Both sides of the limits, laptop parts, unreadable names, the parts of the test PC.",
       "threshold": "",
       "status": "written"
     },
     {
       "id": "T-21007-02",
       "file": "tests/test_hardware/test_hardware_report.py",
-      "name": "TestHardwareReport",
-      "verifies": "The answer, guessed and measured fits, unknown and unreadable parts.",
+      "name": "test_a_measured_speed_beats_the_guess",
+      "verifies": "TestHardwareReport: The answer, guessed and measured fits, unknown and unreadable parts.",
       "threshold": "",
       "status": "written"
     },
     {
       "id": "T-21007-03",
       "file": "tests/test_app/test_node_delay_estimator.py",
-      "name": "TestNodeDelayEstimator",
-      "verifies": "The delay of every node.",
+      "name": "test_waiting_is_a_part_of_the_reported_delay",
+      "verifies": "TestNodeDelayEstimator: The delay of every node.",
       "threshold": "",
       "status": "written"
     },
     {
       "id": "T-21007-04",
       "file": "tests/test_app/test_voice_delay_reporter.py",
-      "name": "TestVoiceDelayReporter",
-      "verifies": "The rows add up to the total delay.",
+      "name": "test_the_list_adds_up_to_the_total",
+      "verifies": "TestVoiceDelayReporter: The rows add up to the total delay.",
       "threshold": "",
       "status": "written"
     }
