@@ -86,6 +86,22 @@ class TestInworldRuntimeLocator:
         finally:
             pass
 
+    def test_the_users_own_cache_folder_does_not_move_the_weights(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """The child and the installer download where the check looks."""
+        try:
+            monkeypatch.setenv("HF_HUB_CACHE", str(tmp_path / "mine"))
+            monkeypatch.setenv("HUGGINGFACE_HUB_CACHE", str(tmp_path / "older"))
+            environment = InworldRuntimeLocator(str(tmp_path)).m_child_environment()
+            assert environment["HF_HOME"] == str(tmp_path / InferenceConstants.INWORLD_HF_DIR)
+            assert "HF_HUB_CACHE" not in environment
+            assert "HUGGINGFACE_HUB_CACHE" not in environment
+        except Exception:
+            raise
+        finally:
+            pass
+
     def test_damaged_stamp_keeps_the_install_command(self, tmp_path: Path) -> None:
         """A stamp that cannot be read means "install again", not "no NVIDIA card"."""
         try:

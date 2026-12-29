@@ -169,6 +169,8 @@ class InworldRuntimeLocator(IInworldRuntimeLocator):
                 self.__m_dir / InferenceConstants.INWORLD_TRITON_CACHE_DIR
             )
             environment["HF_HOME"] = str(self.__m_dir / InferenceConstants.INWORLD_HF_DIR)
+            for name in InferenceConstants.HF_CACHE_VARIABLES:
+                environment.pop(name, None)
             environment[InferenceConstants.HF_OFFLINE_VARIABLE] = "1"
             environment["PYTHONNOUSERSITE"] = "1"
             environment.pop("PYTHONPATH", None)

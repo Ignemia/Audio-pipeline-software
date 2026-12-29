@@ -147,6 +147,8 @@ class InferenceConstants:
     INWORLD_HF_DIR: str = "hf"  # downloaded weights, inside the runtime folder
     HF_MODEL_FOLDER: str = "hub/models--{repo}/snapshots/{revision}"  # as huggingface_hub names it
     HF_OFFLINE_VARIABLE: str = "HF_HUB_OFFLINE"
+    # huggingface_hub puts these before HF_HOME, so a user's own would move the download
+    HF_CACHE_VARIABLES: tuple[str, ...] = ("HF_HUB_CACHE", "HUGGINGFACE_HUB_CACHE")
     INWORLD_TRITON_CACHE_DIR: str = "triton-cache"
     INWORLD_COMPILER_PATH: tuple[str, ...] = (  # the C compiler that comes with triton
         "Lib",
