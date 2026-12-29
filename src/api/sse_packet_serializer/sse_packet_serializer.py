@@ -2,6 +2,7 @@
 
 import numpy as np
 
+from src.api.api_response_keys import ApiResponseKeys
 from src.api.spectrum_stream_constants import SpectrumStreamConstants
 from src.api.telemetry_stream_constants import TelemetryStreamConstants
 from src.api.telemetry_stream_packet_keys import TelemetryStreamPacketKeys
@@ -133,7 +134,7 @@ class SsePacketSerializer:
     def s_VadSnapshotFrame(events: list[VoiceActivityEvent]) -> bytes:
         """Render the connect-time state of every source as one 'event: snapshot' frame."""
         try:
-            body = {"nodes": [event.m_to_dict() for event in events]}
+            body = {ApiResponseKeys.NODES: [event.m_to_dict() for event in events]}
             data_json = WireJsonEncoder.s_Encode(body)
             return SsePacketSerializer.s_Frame(
                 VadHookConstants.SNAPSHOT_EVENT_NAME, data_json, None

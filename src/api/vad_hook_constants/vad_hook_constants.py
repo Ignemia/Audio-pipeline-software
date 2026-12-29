@@ -11,7 +11,6 @@ class VadHookConstants:
     IDLE_POLL_MS: float = 50.0  # without a client: the states stay known, for a new one
     HEARTBEAT_S: float = 1.0
     CHANNEL_CAPACITY: int = 30
-    MAX_CLIENTS: int = 8
     RETRY_MS: int = 500
     MAX_EVENTS_PER_POLL: int = 16
     EVENT_NAME: str = "vad"

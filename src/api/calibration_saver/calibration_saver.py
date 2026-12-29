@@ -2,6 +2,7 @@
 
 import threading
 
+from src.api.calibration_saver_constants import CalibrationSaverConstants
 from src.common import PeriodicWorker
 from src.config import ISettingsDocumentStore, SettingsDocumentEditor, SettingsSaving
 from src.diagnostics import RuntimeEventCategory, RuntimeLog
@@ -14,11 +15,6 @@ class CalibrationSaver:
     The node uses the measured values at once; only the settings file waits for this.
     """
 
-    CHECK_INTERVAL_S: float = 0.1
-    IDLE_CHECKS: int = 3  # the audio thread ends the measurement just before it has the result
-    THREAD_NAME: str = "calibration-saver"
-    MSG_NOT_SAVED: str = "The measured room levels are in use but could not be saved"
-
     def __init__(self, state_store: ISettingsDocumentStore) -> None:
         """Nothing runs before m_watch."""
         try:
@@ -28,7 +24,9 @@ class CalibrationSaver:
             self.__m_node: ICalibratable | None = None
             self.__m_idle_checks: int = 0
             self.__m_worker: PeriodicWorker = PeriodicWorker(
-                self.THREAD_NAME, self.CHECK_INTERVAL_S, self.__m_check
+                CalibrationSaverConstants.THREAD_NAME,
+                CalibrationSaverConstants.CHECK_INTERVAL_S,
+                self.__m_check,
             )
         except Exception as exc:
             raise RuntimeError("Failed to initialize CalibrationSaver") from exc
@@ -61,7 +59,7 @@ class CalibrationSaver:
                     self.__m_worker.m_request_stop()
                     return self.__m_save(dict(result.m_get_params()))
                 self.__m_idle_checks = 0 if is_measuring else self.__m_idle_checks + 1
-                if self.__m_idle_checks >= self.IDLE_CHECKS:
+                if self.__m_idle_checks >= CalibrationSaverConstants.IDLE_CHECKS:
                     self.__m_worker.m_request_stop()
                 return False
         except Exception:
@@ -80,7 +78,9 @@ class CalibrationSaver:
             )
             if saved.m_is_err():
                 RuntimeLog.s_Error(
-                    self.MSG_NOT_SAVED, RuntimeEventCategory.NODE, reason=saved.m_get_message()
+                    CalibrationSaverConstants.MSG_NOT_SAVED,
+                    RuntimeEventCategory.NODE,
+                    reason=saved.m_get_message(),
                 )
             return saved.m_is_ok()
         except Exception:

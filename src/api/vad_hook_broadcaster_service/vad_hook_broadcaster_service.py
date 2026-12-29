@@ -43,7 +43,7 @@ class VadHookBroadcasterService(BaseSseStreamService):
             self.__m_registry: SseClientRegistry = (
                 registry
                 if registry is not None
-                else SseClientRegistry(VadHookConstants.MAX_CLIENTS)
+                else SseClientRegistry(SseStreamConstants.MAX_CLIENTS)
             )
             self.__m_worker: WorkerThread = WorkerThread(
                 VadHookConstants.THREAD_NAME, self.m_run_loop
@@ -378,7 +378,7 @@ class VadHookBroadcasterService(BaseSseStreamService):
             return {
                 ApiResponseKeys.NODES: nodes,
                 VadHookConstants.KEY_CLIENTS: clients,
-                ApiResponseKeys.MAX_CLIENTS: VadHookConstants.MAX_CLIENTS,
+                ApiResponseKeys.MAX_CLIENTS: SseStreamConstants.MAX_CLIENTS,
                 ApiResponseKeys.DROPPED: self.__m_registry.m_get_total_dropped(),
                 ApiResponseKeys.LAST_EVENT_AGE_MS: (
                     None

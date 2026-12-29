@@ -8,7 +8,7 @@ from src.api import (
     SseClientChannel,
     SseClientRegistry,
     SsePopOutcome,
-    TelemetryStreamConstants,
+    SseStreamConstants,
 )
 
 
@@ -60,11 +60,11 @@ class TestSseClientRegistry:
         """The 9th m_register returns ERROR and the count stays at the cap."""
         try:
             reg = SseClientRegistry()
-            for _ in range(TelemetryStreamConstants.MAX_CLIENTS):
+            for _ in range(SseStreamConstants.MAX_CLIENTS):
                 assert reg.m_register(2).m_is_ok()
             ninth = reg.m_register(2)
             assert ninth.m_is_err()
-            assert reg.m_get_client_count() == TelemetryStreamConstants.MAX_CLIENTS
+            assert reg.m_get_client_count() == SseStreamConstants.MAX_CLIENTS
         except Exception:
             raise
         finally:

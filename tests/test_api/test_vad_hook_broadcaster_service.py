@@ -9,6 +9,7 @@ from unittest.mock import MagicMock
 import pytest
 
 from src.api import SseClientRegistry, SsePopOutcome, VadHookBroadcasterService
+from src.api.sse_stream_constants import SseStreamConstants
 from src.api.vad_hook_constants import VadHookConstants as K
 from src.common import WorkerThread
 from src.diagnostics import RuntimeLog
@@ -156,7 +157,7 @@ class TestVadHookBroadcasterService:
         """The final active:false is queued before the channels are closed."""
         try:
             src = FakeVoiceActivitySource()
-            reg = SseClientRegistry(K.MAX_CLIENTS)
+            reg = SseClientRegistry(SseStreamConstants.MAX_CLIENTS)
             svc = VadHookBroadcasterService(lambda: [src], registry=reg)
             ch = H.s_Open(svc)
             H.s_Drain(ch)
@@ -234,10 +235,10 @@ class TestVadHookBroadcasterService:
         """The 9th client is refused with the hook capacity result."""
         try:
             svc = VadHookBroadcasterService(lambda: [])
-            for _ in range(K.MAX_CLIENTS):
+            for _ in range(SseStreamConstants.MAX_CLIENTS):
                 assert svc.m_open_client().m_is_ok()
             assert svc.m_open_client().m_is_err()
-            assert svc.m_get_status_dict()["clients"] == K.MAX_CLIENTS
+            assert svc.m_get_status_dict()["clients"] == SseStreamConstants.MAX_CLIENTS
         except Exception:
             raise
         finally:

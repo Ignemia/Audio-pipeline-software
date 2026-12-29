@@ -34,7 +34,7 @@ class TelemetryStreamService(BaseSseStreamService):
             self.__m_registry: SseClientRegistry = (
                 registry
                 if registry is not None
-                else SseClientRegistry(TelemetryStreamConstants.MAX_CLIENTS)
+                else SseClientRegistry(SseStreamConstants.MAX_CLIENTS)
             )
             self.__m_period_s: float = 1.0 / max(1.0, rate_hz)
             self.__m_rate_hz: float = rate_hz
@@ -171,7 +171,7 @@ class TelemetryStreamService(BaseSseStreamService):
                 seq = self.__m_seq
             return {
                 ApiResponseKeys.CLIENTS: self.__m_registry.m_get_client_count(),
-                ApiResponseKeys.MAX_CLIENTS: TelemetryStreamConstants.MAX_CLIENTS,
+                ApiResponseKeys.MAX_CLIENTS: SseStreamConstants.MAX_CLIENTS,
                 ApiResponseKeys.SEQ: seq,
                 ApiResponseKeys.DROPPED: self.__m_registry.m_get_total_dropped(),
                 ApiResponseKeys.RATE_HZ: self.__m_rate_hz,

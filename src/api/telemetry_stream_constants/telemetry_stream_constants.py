@@ -9,7 +9,6 @@ class TelemetryStreamConstants:
     ROUTE_TELEMETRY_STREAM: str = "/api/telemetry/stream"
     ROUTE_TELEMETRY_STREAM_STATUS: str = "/api/telemetry/stream/status"
     STREAM_RATE_HZ: float = TelemetryConstants.PAGE_RATE_HZ
-    MAX_CLIENTS: int = 8
     EVENT_NAME: str = "telemetry"
     PACKET_VERSION: int = 1
     THREAD_NAME: str = "SimplyVoiceTelemetryStreamPublisher"
