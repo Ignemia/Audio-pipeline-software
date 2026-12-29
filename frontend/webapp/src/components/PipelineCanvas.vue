@@ -189,51 +189,58 @@ function enterClickConnect(fromNode: NodeId, isAnc: boolean): void {
   window.addEventListener('pointermove', onClickConnectMove);
 }
 
+/** Drag a wire off an output; a press that does not move starts or ends a click connection. */
+function startWire(nodeId: NodeId, ev: PointerEvent): void {
+  stopActivePointer?.();
+  const isAnc = nodeId === 'anc_input';
+  activePin.value = { node: nodeId, pin: 'pin-out' };
+  stopActivePointer = startPointerDrag(ev, {
+    /** The dashed wire follows the drag. */
+    onMove: (move) => updateTempWire(nodeId, isAnc, move.clientX, move.clientY),
+    /** Connect on a pin; a press that did not move starts or ends a click connection. */
+    onDrop: (up, hasMoved) => {
+      hoverPin.value = null;
+      if (hasMoved) {
+        const target = pinFromPoint(up.clientX, up.clientY, nodeId);
+        if (target) connectNodes(nodeId, 'pin-out', target.node, target.pin as InputPin);
+        activePin.value = null;
+        tempWire.value = null;
+      } else if (clickConnect.value && clickConnect.value.fromNode === nodeId) {
+        cancelClickConnect();
+      } else {
+        enterClickConnect(nodeId, isAnc);
+      }
+    },
+    /** A cancelled drag leaves no dashed wire. */
+    onCancel: () => {
+      hoverPin.value = null;
+      activePin.value = null;
+      tempWire.value = null;
+    },
+  });
+}
+
+/** The second click of a click connection: the pressed input takes the wire. */
+function finishClickConnect(nodeId: NodeId, pin: InputPin): void {
+  const source = clickConnect.value?.fromNode;
+  if (source && source !== nodeId) connectNodes(source, 'pin-out', nodeId, pin);
+  cancelClickConnect();
+}
+
+/** Remove the wire that ends in this input. */
+function disconnectInput(nodeId: NodeId, pin: PinId): void {
+  const existing = graphEdges.value.find((wire) => wire.toNode === nodeId && normalizePin(nodePinMap.value[nodeId] || [], wire.toPin) === pin);
+  if (existing) removeEdge(existing.id);
+}
+
 /** A press on a pin starts, completes or removes a wire. */
 function onPinDown(nodeId: NodeId, pin: PinId, ev: PointerEvent): void {
   if (ev.button !== 0) return;
   ev.stopPropagation();
-  if (isNodeLocked(nodeId)) {
-    showToast(LOCKED_NODE_TEXT.wire, 'error');
-    return;
-  }
-  if (pin === 'pin-out') {
-    stopActivePointer?.();
-    const isAnc = nodeId === 'anc_input';
-    activePin.value = { node: nodeId, pin };
-    stopActivePointer = startPointerDrag(ev, {
-      /** The dashed wire follows the drag. */
-      onMove: (move) => updateTempWire(nodeId, isAnc, move.clientX, move.clientY),
-      /** Connect on a pin; a press that did not move starts or ends a click connection. */
-      onDrop: (up, hasMoved) => {
-        hoverPin.value = null;
-        if (hasMoved) {
-          const target = pinFromPoint(up.clientX, up.clientY, nodeId);
-          if (target) connectNodes(nodeId, 'pin-out', target.node, target.pin as InputPin);
-          activePin.value = null;
-          tempWire.value = null;
-        } else if (clickConnect.value && clickConnect.value.fromNode === nodeId) {
-          cancelClickConnect();
-        } else {
-          enterClickConnect(nodeId, isAnc);
-        }
-      },
-      /** A cancelled drag leaves no dashed wire. */
-      onCancel: () => {
-        hoverPin.value = null;
-        activePin.value = null;
-        tempWire.value = null;
-      },
-    });
-    return;
-  }
-  if (clickConnect.value) {
-    if (nodeId !== clickConnect.value.fromNode) connectNodes(clickConnect.value.fromNode, 'pin-out', nodeId, pin as InputPin);
-    cancelClickConnect();
-    return;
-  }
-  const existing = graphEdges.value.find((wire) => wire.toNode === nodeId && normalizePin(nodePinMap.value[nodeId] || [], wire.toPin) === pin);
-  if (existing) removeEdge(existing.id);
+  if (isNodeLocked(nodeId)) showToast(LOCKED_NODE_TEXT.wire, 'error');
+  else if (pin === 'pin-out') startWire(nodeId, ev);
+  else if (clickConnect.value) finishClickConnect(nodeId, pin);
+  else disconnectInput(nodeId, pin);
 }
 
 /** A press on a card, away from its controls, starts a drag. */
