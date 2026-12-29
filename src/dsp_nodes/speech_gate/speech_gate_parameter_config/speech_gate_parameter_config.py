@@ -263,10 +263,11 @@ class SpeechGateParameterConfig:
         """theta_on = 0.80 - 0.60 s/100; theta_off = max(0.01, theta_on - 0.15)."""
         try:
             on = C.SENS_ON_AT_ZERO - C.SENS_ON_SPAN * sens / C.MAX_SENSITIVITY
-            on = round(min(C.MAX_ON_THRESH, max(C.MIN_ON_THRESH, on)), 6)
+            on = round(min(C.MAX_ON_THRESH, max(C.MIN_ON_THRESH, on)), C.THRESHOLD_DECIMALS)
             self.m_values[P.SENSITIVITY] = sens
             self.m_values[P.ON_THRESH] = on
-            self.m_off_raw = round(max(C.OFF_THRESH_FLOOR, on - C.SENS_OFF_GAP), 6)
+            off = max(C.OFF_THRESH_FLOOR, on - C.SENS_OFF_GAP)
+            self.m_off_raw = round(off, C.THRESHOLD_DECIMALS)
             params[P.SENSITIVITY] = sens
             params[P.ON_THRESH] = on
             return self.m_refresh_off(params)
@@ -280,7 +281,7 @@ class SpeechGateParameterConfig:
         try:
             on = self.m_values[P.ON_THRESH]
             hi = max(C.OFF_THRESH_FLOOR, on - C.THRESH_GAP_MIN)
-            eff = round(min(hi, max(C.OFF_THRESH_FLOOR, self.m_off_raw)), 6)
+            eff = round(min(hi, max(C.OFF_THRESH_FLOOR, self.m_off_raw)), C.THRESHOLD_DECIMALS)
             self.m_values[P.OFF_THRESH] = eff
             params[P.OFF_THRESH] = eff
             return True

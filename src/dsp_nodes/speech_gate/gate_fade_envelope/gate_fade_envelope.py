@@ -5,12 +5,13 @@ import math
 import numpy as np
 
 from src.dsp_math import DspUnitConverter, ScratchBuffer
+from src.dsp_nodes.speech_gate.speech_gate_constants import SpeechGateConstants as C
 
 
 class GateFadeEnvelope:
     """phase in [0, 1] ramps linearly; g = floor + (1 - floor) * 0.5 * (1 - cos(pi * phase))."""
 
-    def __init__(self, capacity: int = 4096) -> None:
+    def __init__(self, capacity: int = C.INITIAL_SCRATCH_CAPACITY) -> None:
         """Pre-allocate the ramp index used for vectorized fills."""
         try:
             self.__m_attack_step: float = 1.0

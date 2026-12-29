@@ -108,8 +108,12 @@ def Sgate_Publish_Telemetry(
         telemetry.m_set_custom_metric(T.SPEECH_ACTIVE, active)
         telemetry.m_set_custom_metric(T.VAD_STATE, state.value)
         telemetry.m_set_custom_metric(T.VAD_BACKEND, backend)
-        telemetry.m_set_custom_metric(T.VAD_DECISION_LATENCY_MS, round(decision_latency_ms, 2))
-        telemetry.m_set_custom_metric(T.VAD_INFERENCE_US, round(inference_us, 1))
+        telemetry.m_set_custom_metric(
+            T.VAD_DECISION_LATENCY_MS, round(decision_latency_ms, C.DECISION_LATENCY_DECIMALS)
+        )
+        telemetry.m_set_custom_metric(
+            T.VAD_INFERENCE_US, round(inference_us, C.INFERENCE_US_DECIMALS)
+        )
         telemetry.m_set_custom_metric(T.VAD_FAULT, fault)
         telemetry.m_set_custom_metric(T.LATENCY_SAMPLES, latency_samples)
         telemetry.m_set_custom_metric(T.GAIN_LINEAR, gain)
@@ -149,7 +153,8 @@ def Sgate_Publish_Block(
         )
         inference_ms = inference_us / DspBaseConstants.US_PER_MS
         decision_ms = hop_ms + inference_ms + worker.m_get_resampler_delay_ms()
-        telemetry.m_set_custom_metric(T.INPUT_LEVEL_DBFS, round(engine.m_get_input_level_db(), 1))
+        level_db = round(engine.m_get_input_level_db(), C.LEVEL_DB_DECIMALS)
+        telemetry.m_set_custom_metric(T.INPUT_LEVEL_DBFS, level_db)
         telemetry.m_set_custom_metric(T.LEVEL_GATE_OPEN, engine.m_is_level_open())
         telemetry.m_set_custom_metric(T.VAD_HOPS_DROPPED, worker.m_get_dropped_hops())
         return Sgate_Publish_Telemetry(
