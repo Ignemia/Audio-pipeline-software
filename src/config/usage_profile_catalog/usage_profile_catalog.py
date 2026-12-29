@@ -6,6 +6,7 @@ from typing import ClassVar
 from src.config.default_settings_factory import DefaultSettingsFactory
 from src.config.enums import UsageProfile
 from src.config.settings_json_keys import SettingsJsonKeys
+from src.config.usage_profile_entry import UsageProfileEntry
 from src.dsp_core import NodeIds
 from src.dsp_nodes.aec import AecParamKeys
 from src.dsp_nodes.compressor import (
@@ -34,34 +35,6 @@ class UsageProfileCatalog:
         CompressorParamKeys.MAKEUP: 1.5,
         CompressorParamKeys.WHISPER_BOOST: 3.0,
         CompressorParamKeys.YELL_TAME: 30.0,
-    }
-
-    TEXTS: ClassVar[dict[UsageProfile, tuple[str, str]]] = {
-        UsageProfile.LIGHT_GAMING: (
-            "Gaming on a modest PC",
-            "Takes out background noise with little work for your computer.",
-        ),
-        UsageProfile.STUDIO_STREAMING: (
-            "Streaming with a good microphone",
-            "Keeps the natural sound of your voice. The voice comes a little later than in the "
-            "other profiles, so set the same delay for your camera and game.",
-        ),
-        UsageProfile.GAME_STREAMING: (
-            "Gaming with friends or a small stream",
-            "A clear and even voice for Discord and your stream.",
-        ),
-        UsageProfile.NOISY_HEADSET: (
-            "A headset in a loud place",
-            "Lifts quiet speech, holds back shouting and removes fans and keyboards.",
-        ),
-        UsageProfile.MEETINGS: (
-            "Meetings with loudspeakers",
-            "Removes the echo of your speakers and the room, and strong background noise.",
-        ),
-        UsageProfile.CALLS_AND_CARE: (
-            "Calls where every word counts",
-            "Gentle and natural, for therapy, lessons and support.",
-        ),
     }
 
     @staticmethod
@@ -93,64 +66,87 @@ class UsageProfileCatalog:
             pass
 
     @staticmethod
-    def c_Overrides(profile: UsageProfile) -> dict[str, dict[str, object]]:
-        """Return the nodes between microphone and output, with what differs from the defaults."""
+    def s_Profiles() -> dict[UsageProfile, UsageProfileEntry]:
+        """Return every profile the first-start question offers, in the order it shows them."""
         try:
             talking = UsageProfileCatalog.c_SpeechGate(SpeechGatePresetId.CONVERSATION)
             balanced = UsageProfileCatalog.c_Denoise(DenoisePresetId.BALANCED)
-            if profile == UsageProfile.LIGHT_GAMING:
-                return {
-                    NodeIds.HPF: {},
-                    NodeIds.SPEECH_GATE: talking,
-                    NodeIds.DENOISE: balanced,
-                    NodeIds.COMP: {},
-                }
-            if profile == UsageProfile.STUDIO_STREAMING:
-                return {
-                    NodeIds.HPF: {},
-                    NodeIds.SPEECH_GATE: {},
-                    NodeIds.DENOISE: UsageProfileCatalog.c_Denoise(DenoisePresetId.NATURAL),
-                    NodeIds.LIMITER: {},
-                }
-            if profile == UsageProfile.GAME_STREAMING:
-                return {
-                    NodeIds.HPF: {},
-                    NodeIds.SPEECH_GATE: talking,
-                    NodeIds.DENOISE: balanced,
-                    NodeIds.COMP: {},
-                    NodeIds.LIMITER: {},
-                }
-            if profile == UsageProfile.NOISY_HEADSET:
-                return {
-                    NodeIds.HPF: {},
-                    NodeIds.SPEECH_GATE: UsageProfileCatalog.c_SpeechGate(
-                        SpeechGatePresetId.WHISPER_SENSITIVE
-                    ),
-                    NodeIds.DENOISE: balanced,
-                    NodeIds.COMP: CompressorPresetCatalog.PRESETS[CompressorPresetId.UNIFORM.value],
-                    NodeIds.LIMITER: {},
-                }
-            if profile == UsageProfile.MEETINGS:
-                return {
-                    NodeIds.AEC: {AecParamKeys.DEREVERB_ENABLED: True},
-                    NodeIds.HPF: {},
-                    NodeIds.SPEECH_GATE: talking,
-                    NodeIds.DENOISE: UsageProfileCatalog.c_Denoise(DenoisePresetId.STRONG),
-                    NodeIds.COMP: {},
-                    NodeIds.LIMITER: {},
-                }
-            if profile == UsageProfile.CALLS_AND_CARE:
-                return {
-                    NodeIds.AEC: {},
-                    NodeIds.HPF: {},
-                    NodeIds.SPEECH_GATE: talking,
-                    NodeIds.DENOISE: balanced,
-                    NodeIds.COMP: UsageProfileCatalog.CARE_COMPRESSOR,
-                    NodeIds.LIMITER: {},
-                }
-            return {}
+            return {
+                UsageProfile.LIGHT_GAMING: UsageProfileEntry(
+                    "Gaming on a modest PC",
+                    "Takes out background noise with little work for your computer.",
+                    {
+                        NodeIds.HPF: {},
+                        NodeIds.SPEECH_GATE: talking,
+                        NodeIds.DENOISE: balanced,
+                        NodeIds.COMP: {},
+                    },
+                ),
+                UsageProfile.STUDIO_STREAMING: UsageProfileEntry(
+                    "Streaming with a good microphone",
+                    "Keeps the natural sound of your voice. The voice comes a little later than "
+                    "in the other profiles, so set the same delay for your camera and game.",
+                    {
+                        NodeIds.HPF: {},
+                        NodeIds.SPEECH_GATE: {},
+                        NodeIds.DENOISE: UsageProfileCatalog.c_Denoise(DenoisePresetId.NATURAL),
+                        NodeIds.LIMITER: {},
+                    },
+                ),
+                UsageProfile.GAME_STREAMING: UsageProfileEntry(
+                    "Gaming with friends or a small stream",
+                    "A clear and even voice for Discord and your stream.",
+                    {
+                        NodeIds.HPF: {},
+                        NodeIds.SPEECH_GATE: talking,
+                        NodeIds.DENOISE: balanced,
+                        NodeIds.COMP: {},
+                        NodeIds.LIMITER: {},
+                    },
+                ),
+                UsageProfile.NOISY_HEADSET: UsageProfileEntry(
+                    "A headset in a loud place",
+                    "Lifts quiet speech, holds back shouting and removes fans and keyboards.",
+                    {
+                        NodeIds.HPF: {},
+                        NodeIds.SPEECH_GATE: UsageProfileCatalog.c_SpeechGate(
+                            SpeechGatePresetId.WHISPER_SENSITIVE
+                        ),
+                        NodeIds.DENOISE: balanced,
+                        NodeIds.COMP: CompressorPresetCatalog.PRESETS[
+                            CompressorPresetId.UNIFORM.value
+                        ],
+                        NodeIds.LIMITER: {},
+                    },
+                ),
+                UsageProfile.MEETINGS: UsageProfileEntry(
+                    "Meetings with loudspeakers",
+                    "Removes the echo of your speakers and the room, and strong background noise.",
+                    {
+                        NodeIds.AEC: {AecParamKeys.DEREVERB_ENABLED: True},
+                        NodeIds.HPF: {},
+                        NodeIds.SPEECH_GATE: talking,
+                        NodeIds.DENOISE: UsageProfileCatalog.c_Denoise(DenoisePresetId.STRONG),
+                        NodeIds.COMP: {},
+                        NodeIds.LIMITER: {},
+                    },
+                ),
+                UsageProfile.CALLS_AND_CARE: UsageProfileEntry(
+                    "Calls where every word counts",
+                    "Gentle and natural, for therapy, lessons and support.",
+                    {
+                        NodeIds.AEC: {},
+                        NodeIds.HPF: {},
+                        NodeIds.SPEECH_GATE: talking,
+                        NodeIds.DENOISE: balanced,
+                        NodeIds.COMP: UsageProfileCatalog.CARE_COMPRESSOR,
+                        NodeIds.LIMITER: {},
+                    },
+                    m_asks_for_earbuds=True,
+                ),
+            }
         except Exception as exc:
-            raise RuntimeError(f"Unknown profile: {profile}") from exc
+            raise RuntimeError("Failed to list the usage profiles") from exc
         finally:
             pass
 
@@ -158,10 +154,13 @@ class UsageProfileCatalog:
     def s_Get(profile: UsageProfile) -> dict[str, dict[str, object]]:
         """Return the full parameters of each node between microphone and output, in order."""
         try:
+            entry = UsageProfileCatalog.s_Profiles().get(profile)
+            if entry is None:
+                return {}
             defaults = DefaultSettingsFactory.DEFAULT_NODE_PARAMS
             return {
                 node_id: {**deepcopy(defaults[node_id]), **deepcopy(values)}
-                for node_id, values in UsageProfileCatalog.c_Overrides(profile).items()
+                for node_id, values in entry.m_overrides.items()
             }
         except Exception:
             return {}
@@ -172,7 +171,8 @@ class UsageProfileCatalog:
     def s_AsksForEarbuds(profile: UsageProfile) -> bool:
         """Return True where echo cancellation is left out with earbuds or headphones."""
         try:
-            return profile == UsageProfile.CALLS_AND_CARE
+            entry = UsageProfileCatalog.s_Profiles().get(profile)
+            return entry is not None and entry.m_asks_for_earbuds
         except Exception:
             return False
         finally:
@@ -185,13 +185,11 @@ class UsageProfileCatalog:
             return [
                 {
                     SettingsJsonKeys.PROFILE_ID: profile.value,
-                    SettingsJsonKeys.PROFILE_TITLE: title,
-                    SettingsJsonKeys.PROFILE_TEXT: text,
-                    SettingsJsonKeys.PROFILE_ASKS_EARBUDS: UsageProfileCatalog.s_AsksForEarbuds(
-                        profile
-                    ),
+                    SettingsJsonKeys.PROFILE_TITLE: entry.m_title,
+                    SettingsJsonKeys.PROFILE_TEXT: entry.m_text,
+                    SettingsJsonKeys.PROFILE_ASKS_EARBUDS: entry.m_asks_for_earbuds,
                 }
-                for profile, (title, text) in UsageProfileCatalog.TEXTS.items()
+                for profile, entry in UsageProfileCatalog.s_Profiles().items()
             ]
         except Exception:
             return []

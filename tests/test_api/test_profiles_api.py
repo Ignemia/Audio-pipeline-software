@@ -147,7 +147,7 @@ class TestProfilesApi:
     def c_Chain(profile_id: str) -> dict[str, dict[str, object]]:
         """Return the nodes a profile puts between microphone and output."""
         try:
-            for profile in UsageProfileCatalog.TEXTS:
+            for profile in UsageProfileCatalog.s_Profiles():
                 if profile.value == profile_id:
                     return UsageProfileCatalog.s_Get(profile)
             pytest.fail(profile_id)

@@ -683,7 +683,7 @@ simply-voice/
     │   game_warning_window, i_game_warning_window, launcher_constants, launch_storage_factory, main_entry_point,
     │   model_change_restarter, running_game_detector, saved_settings_applier, settings_api_wiring, spectrum_bootstrapper, speech_gate_api_wiring, start_failure_reporter,
     │   voice_delay_reporter
-    ├── config/                 # one class per directory (62):
+    ├── config/                 # one class per directory (63):
     │   canvas_layout_arranger, canvas_layout_constants, canvas_layout_upgrader, config_package_info, debounced_flush_timer, default_settings_factory, environment_constants, environment_json_keys,
     │   eq_curve_import_rules, eq_own_preset, eq_preset_library_constants, eq_preset_library_model, eq_preset_library_service,
     │   eq_preset_rules, eq_preset_section_reader,
@@ -697,7 +697,7 @@ simply-voice/
     │   settings_schema_constants, settings_schema_migrator, settings_sync_status, settings_value_domain_constants,
     │   settings_value_domain_resolver, settings_version_archive, state_store_constants, state_store_json_keys,
     │   storage_constants, tolerant_settings_loader, ui_window_settings, usage_profile_catalog,
-    │   usage_profile_service, user_settings_document
+    │   usage_profile_entry, usage_profile_service, user_settings_document
     └── visualizer/             # i_spectrum_audio_reader, i_spectrum_source, i_telemetry_packet_source, meter_ballistics_calculator, pipeline_telemetry_keys, pipeline_telemetry_packet, spectrum_analyzer_service, spectrum_constants, spectrum_frame, spectrum_tap, telemetry_collector_service, telemetry_constants, telemetry_spsc_queue, visualizer_package_info
 ```
 
