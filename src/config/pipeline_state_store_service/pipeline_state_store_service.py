@@ -315,7 +315,9 @@ class PipelineStateStoreService(ISettingsDocumentStore):
                 stamped = self.__m_document.m_with_saved_timestamp(now_iso)
                 save_res = self.__m_repository.m_save(stamped)
                 if save_res.m_is_err():
-                    if was_waiting:  # an earlier change still has to be written
+                    # An unsaved change, or an earlier one that waits, still has to be written.
+                    savable = save_res.m_get_code() != StatusCode.INVALID_PARAMETER
+                    if was_waiting or (self.__m_dirty and savable):
                         self.__m_timer.m_schedule(self.__m_retry_sec)
                     return save_res.m_as_error(False)
                 self.__m_document = stamped

@@ -80,6 +80,33 @@ class TestStateStoreAutosave:
         finally:
             pass
 
+    def test_a_live_change_that_a_save_refused_is_tried_again(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """A file held for a moment must not leave the change in memory until the next one."""
+        try:
+            timers = ManualTimer.s_Install(monkeypatch, debounced_flush_timer)
+            repo = RefusingSettingsRepository(tmp_path)
+            store = PipelineStateStoreService(repository=repo)
+            assert store.m_initialize().m_is_ok()
+
+            repo.m_is_full = True
+            assert store.m_update_document(
+                lambda document: SettingsDocumentEditor.s_ChangeLayout(
+                    document, ui={"window_width": 1601}
+                ),
+                SettingsSaving.NOW_OR_NEXT,
+            ).m_is_err()
+            assert timers[-1].m_interval == FIRST_WAIT
+
+            repo.m_is_full = False
+            assert timers[-1].m_fire()
+            assert not store.m_get_sync_status().m_is_dirty()
+        except Exception:
+            raise
+        finally:
+            pass
+
     def test_a_failed_automatic_save_is_repeated_with_a_longer_wait(
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
     ) -> None:
