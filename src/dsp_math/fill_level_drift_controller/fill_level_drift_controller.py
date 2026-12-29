@@ -2,6 +2,7 @@
 
 from src.dsp_core import DspBaseConstants
 from src.dsp_math.clock_drift_constants import ClockDriftConstants
+from src.dsp_math.drift_pi_loop import DriftPiLoop
 from src.dsp_math.dsp_constants import DspConstants
 from src.dsp_math.dsp_unit_converter import DspUnitConverter
 
@@ -24,7 +25,9 @@ class FillLevelDriftController:
             self.__m_rate: float = DspConstants.UNITY
             self.__m_target: float = DspConstants.UNITY
             self.__m_fill_ema: float = DspConstants.UNITY
-            self.__m_z_int: float = DspConstants.ZERO
+            self.__m_loop: DriftPiLoop = DriftPiLoop(
+                sample_rate, ClockDriftConstants.FILL_INIT_DURATION_S
+            )
             self.__m_elapsed_s: float = DspConstants.ZERO
             if not self.m_configure(sample_rate, target_fill_samples):
                 raise ValueError(f"Invalid rate {sample_rate} or target {target_fill_samples}")
@@ -38,7 +41,7 @@ class FillLevelDriftController:
         try:
             self.__m_rate = float(max(1, sample_rate))
             self.__m_target = max(DspConstants.UNITY, float(target_fill_samples))
-            return self.m_reset()
+            return self.__m_loop.m_configure(sample_rate) and self.m_reset()
         except Exception:
             return False
         finally:
@@ -53,19 +56,9 @@ class FillLevelDriftController:
             )
             self.__m_fill_ema += alpha * (float(fill_samples) - self.__m_fill_ema)
             self.__m_elapsed_s += block_s
-            bandwidth_hz = (
-                ClockDriftConstants.PI_INIT_BANDWIDTH_HZ
-                if self.__m_elapsed_s < ClockDriftConstants.FILL_INIT_DURATION_S
-                else ClockDriftConstants.PI_STEADY_BANDWIDTH_HZ
+            return self.__m_loop.m_update(
+                self.__m_fill_ema - self.__m_target, block_s, self.__m_elapsed_s
             )
-            natural_rad_s = DspConstants.TWO_PI * bandwidth_hz
-            proportional_gain = (DspConstants.SQRT_TWO * natural_rad_s) / self.__m_rate
-            integral_gain = (natural_rad_s * natural_rad_s) / self.__m_rate
-            err = self.__m_fill_ema - self.__m_target
-            max_d = ClockDriftConstants.MAX_DRIFT_RATIO
-            self.__m_z_int = max(-max_d, min(max_d, self.__m_z_int + integral_gain * block_s * err))
-            delta = max(-max_d, min(max_d, proportional_gain * err + self.__m_z_int))
-            return DspConstants.UNITY + delta
         except Exception:
             return DspConstants.UNITY
         finally:
@@ -74,7 +67,7 @@ class FillLevelDriftController:
     def m_get_hold_ratio(self) -> float:
         """Return the drift-only ratio (1 + integrator) without advancing the loop (anti-windup)."""
         try:
-            return DspConstants.UNITY + self.__m_z_int
+            return self.__m_loop.m_get_hold_ratio()
         except Exception:
             return DspConstants.UNITY
         finally:
@@ -93,7 +86,7 @@ class FillLevelDriftController:
     def m_get_drift_ppm(self) -> float:
         """Return the integrator's steady-state clock offset estimate in ppm."""
         try:
-            return self.__m_z_int * ClockDriftConstants.PPM_SCALE
+            return self.__m_loop.m_get_drift_ppm()
         except Exception:
             return DspConstants.ZERO
         finally:
@@ -121,7 +114,7 @@ class FillLevelDriftController:
         """Clear the integrator, smoothing state and elapsed time."""
         try:
             self.__m_fill_ema = self.__m_target
-            self.__m_z_int = DspConstants.ZERO
+            self.__m_loop.m_reset()
             self.__m_elapsed_s = DspConstants.ZERO
             return True
         except Exception:

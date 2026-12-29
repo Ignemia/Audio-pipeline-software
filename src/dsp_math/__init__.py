@@ -21,6 +21,7 @@ from src.dsp_math.curve_interpolator_factory import CurveInterpolatorFactory
 from src.dsp_math.curve_knots import CurveKnots
 from src.dsp_math.dc_blocker_filter import DcBlockerFilter
 from src.dsp_math.decay_ballistics import DecayBallistics
+from src.dsp_math.drift_pi_loop import DriftPiLoop
 from src.dsp_math.dry_wet_mixer import DryWetMixer
 from src.dsp_math.dsp_constants import DspConstants
 from src.dsp_math.dsp_primitive_constants import DspPrimitiveConstants
@@ -118,6 +119,7 @@ __all__ = [
     "ClockDriftConstants",
     "PacketTimingDll",
     "ClockDriftController",
+    "DriftPiLoop",
     "ConsumerPhaseFillEstimator",
     "FillLevelDriftController",
     "VariableRateResampler",
