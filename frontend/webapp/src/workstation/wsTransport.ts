@@ -4,6 +4,7 @@ import { computed } from 'vue';
 import { AecEchoTestBurstPlayer } from '../audio/AecEchoTestBurstPlayer';
 import { BrowserAudioMonitorPlayer } from '../audio/BrowserAudioMonitorPlayer';
 import { APP_SAMPLE_RATE_LABEL } from '../constants/audioConstants';
+import { MONITOR_BUTTON_LOOKS, type MonitorButtonState } from '../constants/monitorOutput';
 import { compareHash } from '../constants/appTabs';
 import { APP_NOT_RUNNING_TOAST, TOAST_RECORDING_LINK_MS } from '../constants/toastConstants';
 import { createSpeakerShare, type PausableMonitor } from './speakerShare';
@@ -55,13 +56,15 @@ export const burstPlayer = new AecEchoTestBurstPlayer({
   },
 });
 
-export const monitorButton = computed(() => {
+/** The state of the Monitor button. */
+function monitorButtonState(): MonitorButtonState {
   // D6 (Task 21-002A): monitoring keeps playing during A/B recording.
-  if (bridge.monitorEnabled && isServerMonitor()) return { cls: 'is-active', label: 'ON (SERVER)' };
-  if (bridge.monitorEnabled && bridge.playerPlaying) return { cls: 'is-active', label: 'ON' };
-  if (bridge.monitorEnabled && !bridge.playerPlaying) return { cls: 'is-muted-note', label: 'CLICK TO LISTEN' };
-  return { cls: '', label: 'OFF' };
-});
+  if (!bridge.monitorEnabled) return 'off';
+  if (isServerMonitor()) return 'server';
+  return bridge.playerPlaying ? 'on' : 'waiting';
+}
+
+export const monitorButton = computed(() => MONITOR_BUTTON_LOOKS[monitorButtonState()]);
 
 export const recordLabel = computed(() => (bridge.isRecording ? bridge.recLabel || 'Stop 0:00' : 'Rec A/B'));
 export const popupRecordLabel = computed(() => (bridge.isRecording ? bridge.recLabel || 'Stop 0:00' : 'Rec Solo A/B'));
