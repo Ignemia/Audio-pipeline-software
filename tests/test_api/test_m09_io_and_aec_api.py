@@ -1,6 +1,5 @@
 """End-to-end HTTP integration tests for M09 I/O Conditioning, WASAPI Loopback, and AEC."""
 
-import time
 from pathlib import Path
 from typing import Any
 
@@ -271,7 +270,6 @@ class TestM09IoAndAecApi:
                 == "{mock-render-usb}"
             )
             assert h.m_loopback_service.m_is_enabled() is True
-            time.sleep(0.08)
         except Exception:
             raise
         finally:

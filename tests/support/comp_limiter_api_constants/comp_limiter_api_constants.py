@@ -68,7 +68,6 @@ class CompLimiterApiConstants:
     COMP_ROLLBACK_THRESH_DB: float = -18.0
     COMP_LIVE_THRESH_DB: float = -30.0
     LIMITER_EXPLICIT_RELEASE_MS: float = 120.0
-    SETTLE_S: float = 0.2
     TELEMETRY_KEYS: tuple[str, ...] = (
         CompressorTelemetryKeys.INPUT_DBFS,
         CompressorTelemetryKeys.GAIN_REDUCTION_DB,

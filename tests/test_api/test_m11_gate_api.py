@@ -72,7 +72,6 @@ class TestM11NoiseGateApi:
             assert code == 200
             assert resp["data"]["params"][GateParamKeys.THRESH] == -36.0
             assert h.m_state_store.m_get_sync_status().m_is_dirty() is False
-            time.sleep(0.08)
             _, st1 = h.m_request_json("GET", "/api/state")
             assert st1["data"]["settings_status"]["save_count"] == save_count_before
 

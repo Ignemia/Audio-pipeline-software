@@ -1,6 +1,5 @@
 """HTTP API contract for PeakLimiter bounds, reactionMode presets, and no-reset rollback."""
 
-import time
 from http import HTTPStatus
 from pathlib import Path
 
@@ -175,7 +174,7 @@ class TestLimiterContractApi:
             observe: dict[str, object] = {SettingsJsonKeys.PARAMS: {"gateMode": "observe"}}
             assert h.m_request_json("PUT", "/api/nodes/speech_gate", observe)[0] == HTTPStatus.OK
             assert h.m_request_json("POST", c.SETTINGS_SAVE_PATH, {})[0] == HTTPStatus.OK
-            time.sleep(c.SETTLE_S)
+            assert h.m_state_store.m_get_sync_status().m_is_dirty() is False  # nothing pending
             _, state0 = h.m_request_json("GET", c.STATE_PATH)
             status0 = state0[c.DATA][ApiResponseKeys.SETTINGS_STATUS]
             save_count = status0[c.SAVE_COUNT]
@@ -219,7 +218,7 @@ class TestLimiterContractApi:
             assert h.m_engine.m_get_dsp_error_count() == 0, h.m_engine.m_get_last_dsp_error()
             assert h.m_engine.m_get_blocks_processed() > 0
 
-            time.sleep(c.SETTLE_S)
+            feeder.m_wait_until_processed()
             code, tel = h.m_request_json("GET", c.TELEMETRY_PATH)
             assert code == HTTPStatus.OK
             metrics = tel[c.DATA][c.NODE_METRICS]
@@ -233,7 +232,6 @@ class TestLimiterContractApi:
                 DspBaseConstants.SILENCE_DBFS
             )
 
-            time.sleep(c.SETTLE_S)
             _, state1 = h.m_request_json("GET", c.STATE_PATH)
             status1 = state1[c.DATA][ApiResponseKeys.SETTINGS_STATUS]
             assert status1[c.SAVE_COUNT] == save_count

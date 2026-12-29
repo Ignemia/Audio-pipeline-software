@@ -71,7 +71,6 @@ class TestM13VadHookApi:
         clients = []
         try:
             clients = [SseTestClient(h.m_port, K.ROUTE_STREAM) for _ in range(3)]
-            time.sleep(0.1)
             t0 = time.perf_counter()
             assert h.m_request_json("POST", K.ROUTE_TEST, {"active": True})[0] == 200
             assert h.m_request_json("POST", K.ROUTE_TEST, {"active": False})[0] == 200
