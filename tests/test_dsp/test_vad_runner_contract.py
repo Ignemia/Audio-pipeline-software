@@ -140,7 +140,7 @@ class TestVadRunnerContract:
             monkeypatch.setattr(host, "m_get_input_shape", lambda *_args: (1, 8))
             monkeypatch.setattr(host, "m_run", run)
             runner = SileroVadRunner()
-            assert runner.m_load(__file__).m_is_ok()
+            assert runner.m_load("").m_is_ok()
             return runner
         except Exception:
             raise

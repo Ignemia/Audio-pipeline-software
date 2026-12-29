@@ -23,6 +23,7 @@ class TestPublicApi:
                     "AuditionSelection",
                     "ShadowSlot",
                     "AuditionShadowPool",
+                    "ChainDelay",
                     "PipelineBlockOutput",
                     "INodeGraphView",
                     "PipelineFaultSummary",
