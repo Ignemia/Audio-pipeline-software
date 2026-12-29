@@ -2,7 +2,8 @@
 // The saved takes of Compare.
 import { TEST_ENVIRONMENT_TAG } from '../constants/testEnvironment';
 import { deleteTake, refreshTakes, review, selectTake } from '../review/reviewController';
-import { formatCreated, formatSampleRate, formatTime, isTestTake, micNameOf } from '../review/reviewFormat';
+import { formatCreated, formatTime, isTestTake, micNameOf } from '../review/reviewFormat';
+import { formatSampleRate } from '../workstation/deviceText';
 </script>
 
 <template>

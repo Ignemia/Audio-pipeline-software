@@ -4,6 +4,7 @@ import { AecMacroUiConstants } from '../../constants/dspUiConstants';
 import { DEFAULT_SPEAKER_ID } from '../../constants/pipelineDefaults';
 import type { NodeBaseState, NodeId } from '../../types/pipeline';
 import { num } from '../../workstation/apiValues';
+import { deviceText } from '../../workstation/deviceText';
 import { applyPopupToggle, handleAecStrengthInput } from '../../workstation/wsPopup';
 import { bridge } from '../../workstation/wsState';
 import { syncLoopbackDevice } from '../../workstation/wsSync';
@@ -25,9 +26,7 @@ const refDev = computed(() => (typeof props.s.refDevice === 'string' && props.s.
 const refOptions = computed(() =>
   bridge.playbackOutputs.map((dev) => {
     const id = String(dev.endpoint_id || '');
-    const rate = Number(dev.sample_rate || 48000);
-    const rateTxt = `${(rate / 1000).toFixed(rate % 1000 === 0 ? 0 : 1)} kHz`;
-    return { id, label: `${String(dev.name || id)} (${rateTxt})${dev.is_default ? ' ★' : ''}` };
+    return { id, label: deviceText(String(dev.name || id), Number(dev.sample_rate), dev.is_default) };
   })
 );
 

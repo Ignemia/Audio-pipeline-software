@@ -1,7 +1,7 @@
 // Microphone <option> labels shared by the Settings tab (#cfg-mic) and the Mic Input popup.
-import { APP_SAMPLE_RATE_LABEL } from '../constants/audioConstants';
 import { LOW_QUALITY_MAX_HZ } from '../constants/micConstants';
 import type { AudioDeviceItem } from '../types/pipeline';
+import { deviceText } from './deviceText';
 
 /** One entry of the microphone list. */
 export interface MicOption { value: string; label: string }
@@ -21,9 +21,8 @@ export function pickDefaultInputDevice(devices: AudioDeviceItem[]): AudioDeviceI
 
 /** How a microphone is named in the list. */
 export function micDeviceLabel(dev: AudioDeviceItem): string {
-  const devRates = Array.isArray(dev.rates) ? dev.rates : [];
-  const rates = devRates.length > 0 ? `${(devRates[0] / 1000).toFixed(devRates[0] % 1000 === 0 ? 0 : 1)} kHz` : APP_SAMPLE_RATE_LABEL;
-  return `[${dev.host_api}] ${dev.name} (${rates})${dev.is_default ? ' ★' : ''}`;
+  const rates = Array.isArray(dev.rates) ? dev.rates : [];
+  return `[${dev.host_api}] ${deviceText(dev.name, rates[0], dev.is_default)}`;
 }
 
 /** The entries of the microphone list; examples while the app lists none. */

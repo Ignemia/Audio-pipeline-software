@@ -1,7 +1,8 @@
 // The texts of the Compare view.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { formatCreated, formatSampleRate, formatTime, micNameOf } from '../src/review/reviewFormat.ts';
+import { formatCreated, formatTime, micNameOf } from '../src/review/reviewFormat.ts';
+import { formatSampleRate } from '../src/workstation/deviceText.ts';
 
 test('a time never shows 60 seconds', () => {
   assert.equal(formatTime(4.84), '0:04.84');
