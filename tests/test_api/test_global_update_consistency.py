@@ -107,10 +107,15 @@ class TestGlobalUpdateConsistency:
 
             def Refuse_The_Way_Back(config: AudioEngineConfig) -> ServiceResult[object]:
                 """Change once; after that the device does not open any more."""
-                asked.append(config.m_buffer_size)
-                if len(asked) == 1:
-                    return cast("ServiceResult[object]", reconfigure(config))
-                return ServiceResult.s_Err("device gone", code=StatusCode.ERROR)
+                try:
+                    asked.append(config.m_buffer_size)
+                    if len(asked) == 1:
+                        return cast("ServiceResult[object]", reconfigure(config))
+                    return ServiceResult.s_Err("device gone", code=StatusCode.ERROR)
+                except Exception:
+                    raise
+                finally:
+                    pass
 
             monkeypatch.setattr(engine, "m_reconfigure", Refuse_The_Way_Back)
             res = g.m_put_global(

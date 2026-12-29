@@ -173,7 +173,12 @@ class TestM09AecLifecycleApi:
             blk = np.zeros((128, 1), dtype=np.float32)
             def Aec_Metrics(data: dict[str, Any]) -> dict[str, Any]:
                 """The echo canceller's part of a telemetry snapshot."""
-                return data["node_metrics"]["aec"]["custom_metrics"]
+                try:
+                    return data["node_metrics"]["aec"]["custom_metrics"]
+                except Exception:
+                    raise
+                finally:
+                    pass
 
             h.m_feed_until(
                 blk,

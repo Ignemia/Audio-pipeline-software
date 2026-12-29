@@ -55,10 +55,15 @@ class TestInterruptedTakeRestorer:
 
             def Copy_Track(kind: TrackKind) -> str:
                 """Take the file as it is now."""
-                return shutil.copyfile(
-                    running.m_get_library().m_get_track_path(take, kind),
-                    crashed.m_get_library().m_get_track_path(take, kind),
-                ).name
+                try:
+                    return shutil.copyfile(
+                        running.m_get_library().m_get_track_path(take, kind),
+                        crashed.m_get_library().m_get_track_path(take, kind),
+                    ).name
+                except Exception:
+                    raise
+                finally:
+                    pass
 
             self.c_Record(running, 2)
             Copy_Track(TrackKind.PROCESSED_MONITOR)

@@ -138,8 +138,13 @@ class TestEngineWriteGateApi:
                 device_index: int | None, **stream_setup: Any
             ) -> ServiceResult[IManagedAudioStream]:
                 """Note which microphone is opened."""
-                opened.append(device_index)
-                return open_input(device_index=device_index, **stream_setup)
+                try:
+                    opened.append(device_index)
+                    return open_input(device_index=device_index, **stream_setup)
+                except Exception:
+                    raise
+                finally:
+                    pass
 
             monkeypatch.setattr(h.m_discovery, "m_restart_backend_and_scan", Scan)
             monkeypatch.setattr(h.m_stream_factory, "m_open_input_stream", Open_Input)

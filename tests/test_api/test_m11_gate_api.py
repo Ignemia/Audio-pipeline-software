@@ -157,7 +157,12 @@ class TestM11NoiseGateApi:
 
             def Gate_Metrics(data: dict[str, Any]) -> dict[str, Any]:
                 """The gate's part of a telemetry snapshot."""
-                return data["node_metrics"]["gate"]["custom_metrics"]
+                try:
+                    return data["node_metrics"]["gate"]["custom_metrics"]
+                except Exception:
+                    raise
+                finally:
+                    pass
 
             h.m_feed_until(
                 noise_block,

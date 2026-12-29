@@ -88,8 +88,13 @@ class TestCalibrationSaver:
                 message: str, _category: RuntimeEventCategory, /, **fields: object
             ) -> bool:
                 """Note the message and its reason."""
-                errors.append((message, fields.get("reason")))
-                return True
+                try:
+                    errors.append((message, fields.get("reason")))
+                    return True
+                except Exception:
+                    raise
+                finally:
+                    pass
 
             monkeypatch.setattr(RuntimeLog, "s_Error", Keep_Error)
             assert saver.m_watch(NodeIds.GATE, node).m_is_ok()
