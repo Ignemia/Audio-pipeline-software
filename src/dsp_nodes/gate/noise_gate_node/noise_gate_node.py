@@ -57,7 +57,8 @@ class NoiseGateNode(AudioNode, ICalibratable, ILatencyReportingNode):
                 sample_rate=sample_rate,
                 implementation_status=implementation_status,
             )
-            self.m_install_bypass_transition(BypassCrossfader(sample_rate))
+            if not self.m_install_bypass_transition(BypassCrossfader(sample_rate)):
+                raise RuntimeError(GateConstants.MSG_SETUP_FAILED)
             self.__m_cfg: GateParameterConfig = GateParameterConfig()
             self.__m_batch_preserves_close_thresh: bool = False
             self.__m_pending_cal_persist: tuple[float, float] | None = None
@@ -143,8 +144,8 @@ class NoiseGateNode(AudioNode, ICalibratable, ILatencyReportingNode):
     def __m_reconfigure_engines(self) -> bool:
         """Sync sidechain filter, floor tracker, detector, state machine and look-ahead."""
         try:
-            self.__m_sync_lookahead()
-            return Gate_Reconfigure_Engines(
+            synced = self.__m_sync_lookahead()
+            configured = Gate_Reconfigure_Engines(
                 self.m_sample_rate,
                 self.__m_sidechain_filter,
                 self.__m_floor_tracker,
@@ -160,6 +161,7 @@ class NoiseGateNode(AudioNode, ICalibratable, ILatencyReportingNode):
                 self.__m_cfg.m_release_ms,
                 self.__m_cfg.m_floor_db,
             )
+            return synced and configured
         except Exception:
             return False
         finally:
@@ -246,7 +248,10 @@ class NoiseGateNode(AudioNode, ICalibratable, ILatencyReportingNode):
                     parsed.m_get_message(), code=parsed.m_get_code(), data=False
                 )
             self.__m_pending_cal_persist = None
-            self.__m_floor_tracker.m_start_calibration(dur)
+            if not self.__m_floor_tracker.m_start_calibration(dur):
+                return ServiceResult.s_Err(
+                    GateConstants.MSG_CAL_REFUSED, code=StatusCode.ERROR, data=False
+                )
             return ServiceResult.s_Ok(True, GateConstants.MSG_CAL_STARTED)
         except Exception as exc:
             return ServiceResult.s_Err(
@@ -275,10 +280,15 @@ class NoiseGateNode(AudioNode, ICalibratable, ILatencyReportingNode):
         """Reconfigure sidechain, floor tracker, detector, and ballistics."""
         try:
             res = super().m_set_sample_rate(sample_rate)
-            if res.m_is_ok():
-                self.__m_delay_line.m_configure(NoiseGateNode.c_MaxDelaySamples(self.m_sample_rate))
-                self.__m_delay_samples = 0
-                self.__m_reconfigure_engines()
+            if res.m_is_err():
+                return res
+            longest = NoiseGateNode.c_MaxDelaySamples(self.m_sample_rate)
+            resized = self.__m_delay_line.m_configure(longest)
+            self.__m_delay_samples = 0
+            if not (self.__m_reconfigure_engines() and resized):
+                return ServiceResult.s_Err(
+                    GateConstants.MSG_SETUP_FAILED, code=StatusCode.ERROR, data=False
+                )
             return res
         except Exception as exc:
             return ServiceResult.s_Err(
@@ -291,12 +301,12 @@ class NoiseGateNode(AudioNode, ICalibratable, ILatencyReportingNode):
         """Update Basic/Advanced mode and reconfigure active detector mode."""
         try:
             res = super().m_set_config_mode(mode)
-            self.__m_detector.m_configure(
+            configured = self.__m_detector.m_configure(
                 sample_rate=self.m_sample_rate,
                 mode=self.__m_cfg.m_active_detect_mode(self.m_config_mode),
                 rms_window_ms=self.__m_cfg.m_rms_window_ms,
             )
-            return res
+            return configured and res
         except Exception:
             return False
         finally:
@@ -371,9 +381,8 @@ class NoiseGateNode(AudioNode, ICalibratable, ILatencyReportingNode):
         """Reset all gate parameters and internal engines back to defaults before hydration."""
         try:
             res = super().m_clear_parameters()
-            self.__m_init_default_parameters()
-            self.m_reset()
-            return res
+            restored = self.__m_init_default_parameters()
+            return self.m_reset() and restored and res
         except Exception:
             return False
         finally:

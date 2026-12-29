@@ -28,28 +28,30 @@ def Gate_Reconfigure_Engines(
     release_ms: float,
     floor_db: float,
 ) -> bool:
-    """Reconfigure all Noise Gate sub-engines synchronously."""
+    """Reconfigure all Noise Gate sub-engines; False if one of them refused."""
     try:
-        sidechain_filter.m_configure(
-            sample_rate=sample_rate,
-            enabled=sidechain_enabled,
-            hpf_hz=sidechain_hpf_hz,
-            lpf_hz=sidechain_lpf_hz,
+        configured = (
+            sidechain_filter.m_configure(
+                sample_rate=sample_rate,
+                enabled=sidechain_enabled,
+                hpf_hz=sidechain_hpf_hz,
+                lpf_hz=sidechain_lpf_hz,
+            ),
+            floor_tracker.m_configure(sample_rate=sample_rate),
+            detector.m_configure(
+                sample_rate=sample_rate,
+                mode=detect_mode,
+                rms_window_ms=rms_window_ms,
+            ),
+            state_machine.m_configure_ballistics(
+                sample_rate=sample_rate,
+                attack_ms=attack_ms,
+                hold_ms=hold_ms,
+                release_ms=release_ms,
+                floor_db=floor_db,
+            ),
         )
-        floor_tracker.m_configure(sample_rate=sample_rate)
-        detector.m_configure(
-            sample_rate=sample_rate,
-            mode=detect_mode,
-            rms_window_ms=rms_window_ms,
-        )
-        state_machine.m_configure_ballistics(
-            sample_rate=sample_rate,
-            attack_ms=attack_ms,
-            hold_ms=hold_ms,
-            release_ms=release_ms,
-            floor_db=floor_db,
-        )
-        return True
+        return all(configured)
     except Exception:
         return False
     finally:

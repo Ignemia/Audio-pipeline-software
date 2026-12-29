@@ -59,7 +59,8 @@ class EchoCancellationNode(
                 sample_rate=sample_rate,
                 implementation_status=implementation_status,
             )
-            self.m_install_bypass_transition(BypassCrossfader(sample_rate))
+            if not self.m_install_bypass_transition(BypassCrossfader(sample_rate)):
+                raise RuntimeError(AecConstants.MSG_SETUP_FAILED)
             self.__m_cfg: AecParameterConfig = AecParameterConfig()
             self.__m_delay_est: BulkDelayEstimator = BulkDelayEstimator(sample_rate=sample_rate)
             self.__m_dtd: DoubleTalkDetector = DoubleTalkDetector(
@@ -127,11 +128,18 @@ class EchoCancellationNode(
         """Propagate sample rate updates to delay estimator, PBFDAF, and STFT post-filter."""
         try:
             res = super().m_set_sample_rate(sample_rate)
-            if res.m_is_ok():
-                self.__m_delay_est.m_configure(self.m_sample_rate)
-                self.__m_pbfdaf.m_configure(self.m_sample_rate, self.__m_cfg.m_tail_ms)
-                self.__m_post.m_configure_sample_rate(self.m_sample_rate)
-                self.__m_switch_fade.m_configure(self.m_sample_rate)
+            if res.m_is_err():
+                return res
+            configured = (
+                self.__m_delay_est.m_configure(self.m_sample_rate),
+                self.__m_pbfdaf.m_configure(self.m_sample_rate, self.__m_cfg.m_tail_ms),
+                self.__m_post.m_configure_sample_rate(self.m_sample_rate),
+                self.__m_switch_fade.m_configure(self.m_sample_rate),
+            )
+            if not all(configured):
+                return ServiceResult.s_Err(
+                    AecConstants.MSG_SETUP_FAILED, code=StatusCode.ERROR, data=False
+                )
             return res
         except Exception as exc:
             return ServiceResult.s_Err(
@@ -143,12 +151,14 @@ class EchoCancellationNode(
     def m_clear_parameters(self) -> bool:
         """Reset all AEC fields and adaptive buffers before re-hydration or rollback."""
         try:
-            res = super().m_clear_parameters()
-            self.__m_cfg.m_restore_defaults()
-            self.__m_dtd.m_set_sensitivity(self.__m_cfg.m_dtd_sensitivity)
-            self.__m_pbfdaf.m_configure(self.m_sample_rate, self.__m_cfg.m_tail_ms)
-            Aec_Configure_Post_Filter(self.__m_post, self.__m_cfg)
-            return res
+            done = (
+                super().m_clear_parameters(),
+                self.__m_cfg.m_restore_defaults(),
+                self.__m_dtd.m_set_sensitivity(self.__m_cfg.m_dtd_sensitivity),
+                self.__m_pbfdaf.m_configure(self.m_sample_rate, self.__m_cfg.m_tail_ms),
+                Aec_Configure_Post_Filter(self.__m_post, self.__m_cfg),
+            )
+            return all(done)
         except Exception:
             return False
         finally:
@@ -220,9 +230,12 @@ class EchoCancellationNode(
         try:
             if self.m_config_mode != NodeConfigMode.BASIC:
                 return False
-            self.__m_cfg.m_apply_basic_macros(self.m_parameters)
-            self.__m_dtd.m_set_sensitivity(self.__m_cfg.m_dtd_sensitivity)
-            return Aec_Configure_Post_Filter(self.__m_post, self.__m_cfg)
+            done = (
+                self.__m_cfg.m_apply_basic_macros(self.m_parameters),
+                self.__m_dtd.m_set_sensitivity(self.__m_cfg.m_dtd_sensitivity),
+                Aec_Configure_Post_Filter(self.__m_post, self.__m_cfg),
+            )
+            return all(done)
         except Exception:
             return False
         finally:
@@ -233,7 +246,7 @@ class EchoCancellationNode(
         try:
             res = super().m_set_config_mode(mode)
             if mode == NodeConfigMode.BASIC:
-                self.m_apply_basic_macros()
+                return self.m_apply_basic_macros() and res
             return res
         except Exception:
             return False
@@ -250,8 +263,11 @@ class EchoCancellationNode(
         try:
             res = super().m_apply_parameter_batch(params, enabled=enabled, mode=mode)
             should_derive = bool(params) or mode is not None
-            if res.m_is_ok() and self.m_config_mode == NodeConfigMode.BASIC and should_derive:
-                self.m_apply_basic_macros()
+            derives = self.m_config_mode == NodeConfigMode.BASIC and should_derive
+            if res.m_is_ok() and derives and not self.m_apply_basic_macros():
+                return ServiceResult.s_Err(
+                    AecConstants.MSG_SETUP_FAILED, code=StatusCode.ERROR, data=False
+                )
             return res
         except Exception as exc:
             return ServiceResult.s_Err(

@@ -64,9 +64,11 @@ class HighPassFilterNode(AudioNode):
                 sample_rate=sample_rate,
                 implementation_status=implementation_status,
             )
-            self.m_install_bypass_transition(BypassCrossfader(sample_rate))
+            if not self.m_install_bypass_transition(BypassCrossfader(sample_rate)):
+                raise RuntimeError(HpfConstants.MSG_DSP_REJECTED)
             self.m_parameters = self.__m_config.m_snapshot_params()
-            self.__m_apply_targets()
+            if not self.__m_apply_targets():
+                raise RuntimeError(HpfConstants.MSG_DSP_REJECTED)
         except Exception as exc:
             raise RuntimeError(f"Failed initializing HighPassFilterNode: {exc}") from exc
         finally:
