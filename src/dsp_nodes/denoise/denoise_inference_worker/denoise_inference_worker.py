@@ -34,7 +34,8 @@ class DenoiseInferenceWorker:
     """The audio thread only calls m_push, m_pull and m_restart_stream; none of them waits.
 
     When the input ring overflows (the engine stood still for more than a second) the stream starts
-    afresh.
+    afresh, and also after an error that lost samples. The worker thread only reports that one: the
+    restart belongs to the audio thread.
     """
 
     RATE: int = InferenceConstants.SAMPLE_RATE
@@ -66,6 +67,7 @@ class DenoiseInferenceWorker:
             self.__m_host_rate: int = self.RATE
             self.__m_wanted_stream: int = 0
             self.__m_done_stream: int = 0
+            self.__m_broken_stream: int = -1  # the worker lost samples of it; m_push restarts
             self.__m_stream_start: int = 0  # where the wanted stream begins in the input ring
             self.__m_hop_ok: bool = True
             self.__m_clear_model: bool = True
@@ -235,9 +237,11 @@ class DenoiseInferenceWorker:
     def m_push(self, buf: np.ndarray, sample_count: int) -> int:
         """Audio thread: queue one block, also while the engine prepares a new stream."""
         try:
-            if self.__m_input.m_available_write() < sample_count:
+            is_full = self.__m_input.m_available_write() < sample_count
+            if is_full or self.__m_broken_stream == self.__m_wanted_stream:
                 self.m_restart_stream(clear_model=False, is_mid_voice=True)
                 self.__m_output.m_report_lost_input()
+            if is_full:
                 return 0
             self.__m_output.m_advance(sample_count)
             return self.__m_input.m_write(buf[:sample_count])
@@ -268,13 +272,13 @@ class DenoiseInferenceWorker:
             pass
 
     def __m_drain(self) -> int:
-        """Run every complete hop that is queued."""
+        """Run every complete hop that is queued; a stream that lost samples waits for m_push."""
         try:
             count = self.__m_input.m_available_read()  # first: later blocks may be a new stream
             if self.__m_wanted_stream != self.__m_done_stream:
                 self.__m_begin_stream()
                 return 0
-            if count <= 0:
+            if count <= 0 or self.__m_broken_stream == self.__m_done_stream:
                 return 0
             samples = self.__m_drained[:count]
             self.__m_input.m_read_into(samples)
@@ -284,6 +288,7 @@ class DenoiseInferenceWorker:
                 hops += 1
             return hops
         except Exception as exc:
+            self.__m_broken_stream = self.__m_done_stream  # the output is no longer in line
             self.__m_limiter.m_report_failure(exc)  # the thread must survive
             return 0
         finally:
@@ -324,7 +329,12 @@ class DenoiseInferenceWorker:
             pass
 
     def __m_infer_hop(self, engine: DenoiseEngine) -> tuple[bool, float]:
-        """Run the model; return whether the hop is usable (silence if not) and its time in ms."""
+        """Run the model; return whether the hop is usable (silence if not) and its time in ms.
+
+        The silence of a hop that raised keeps its place, so all later ones stay in time. The model
+        may not have heard it: what it still holds from before would come late and is not played.
+        """
+        began = 0.0
         try:
             began = time.perf_counter()
             good = engine.m_process_hop(self.__m_hop_in, self.__m_hop_out)
@@ -334,7 +344,10 @@ class DenoiseInferenceWorker:
                 self.__m_hop_out.fill(0.0)
             return good, spent_ms
         except Exception as exc:
-            raise RuntimeError(f"Denoise inference failed: {exc}") from exc
+            self.__m_hop_out.fill(0.0)
+            self.__m_limiter.m_report_failure(exc)
+            self.__m_start_up_samples = self.HOP + self.__m_count_start_up(engine)
+            return False, (time.perf_counter() - began) * TimeUnitConstants.MS_PER_SEC
         finally:
             pass
 
@@ -344,7 +357,9 @@ class DenoiseInferenceWorker:
             samples = self.__m_hop_out
             if not self.__m_to_host.m_is_identity():
                 samples = self.__m_to_host.m_process_shared(samples)
-            return self.__m_output.m_write(samples, good)
+            if not self.__m_output.m_write(samples, good):
+                raise RuntimeError("the output ring did not take the hop")
+            return True
         except Exception as exc:
             raise RuntimeError(f"Denoise output failed: {exc}") from exc
         finally:

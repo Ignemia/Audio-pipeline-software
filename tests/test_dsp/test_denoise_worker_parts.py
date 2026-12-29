@@ -6,7 +6,7 @@ import numpy as np
 import pytest
 
 from src.dsp_core import DspEventCode, DspLog, ServiceResult, StatusCode
-from src.dsp_math import MonoHopFramer
+from src.dsp_math import MonoHopFramer, SpscRingBuffer
 from src.dsp_nodes.denoise import (
     DenoiseConstants,
     DenoiseHealth,
@@ -22,6 +22,7 @@ from tests.support.fake_denoise_engine import FakeDenoiseEngine
 from tests.support.fake_denoise_engine_factory import FakeDenoiseEngineFactory
 from tests.support.fake_dpdf_net_session_host import FakeDpdfNetSessionHost
 from tests.support.recording_dsp_log_sink import RecordingDspLogSink
+from tests.support.thread_spy import ThreadSpy
 
 
 class TestDenoiseWorkerParts:
@@ -110,8 +111,13 @@ class TestDenoiseWorkerParts:
             worker.m_close_engine()
 
     def test_the_thread_survives_its_own_errors(self, monkeypatch: pytest.MonkeyPatch) -> None:
-        """TESTS-R4-03: two blocks fail, one log line; the next good hop clears the fault."""
+        """TESTS-R4-03: two blocks fail, one log line; the next good hop clears the fault.
+
+        NEW-75: the stream starts afresh twice, and never on the worker thread.
+        """
         sink = RecordingDspLogSink()
+        restarts = ThreadSpy()
+        report = EngineRestartLimiter.m_report_failure
         node = DenoiseHarness.s_Make(FakeDenoiseEngineFactory(FakeDenoiseEngine()))
         push = MonoHopFramer.m_push
         health: list[str] = []  # what the node says when a block reaches the framer
@@ -123,7 +129,17 @@ class TestDenoiseWorkerParts:
                 health.append(node.m_get_denoise_status().m_health)
                 if len(health) <= 2:
                     raise RuntimeError("scripted framer fault")
+                arrived.release()
                 return push(framer, block, count)
+            except Exception:
+                raise
+            finally:
+                pass
+
+        def report_and_release(limiter: EngineRestartLimiter, exc: Exception) -> bool:
+            """A failed block is through once its failure is known."""
+            try:
+                return report(limiter, exc)
             except Exception:
                 raise
             finally:
@@ -131,9 +147,13 @@ class TestDenoiseWorkerParts:
 
         try:
             monkeypatch.setattr(MonoHopFramer, "m_push", fail_twice)
+            monkeypatch.setattr(EngineRestartLimiter, "m_report_failure", report_and_release)
             DspLog.s_InstallSink(sink)
             assert node.m_start_async_worker().m_is_ok()
-            for _ in range(4):
+            node.m_process(DenoiseHarness.s_Tone(0.01))  # the first block sets the geometry
+            assert arrived.acquire(timeout=30.0), "the thread is gone"
+            restarts.m_install(monkeypatch, DenoiseInferenceWorker, "m_restart_stream")
+            for _ in range(3):
                 node.m_process(DenoiseHarness.s_Tone(0.01))
                 assert arrived.acquire(timeout=30.0), "the thread is gone"
             fault = DenoiseHealth.FAULT.value
@@ -141,11 +161,100 @@ class TestDenoiseWorkerParts:
             assert node.m_is_async_worker_running()
             messages = [entry[2] for entry in sink.m_entries]
             assert messages.count(DenoiseConstants.MSG_WORKER_FAILED) == 1
+            assert restarts.m_thread_names == [threading.current_thread().name] * 2
         except Exception:
             raise
         finally:
             node.m_stop_async_worker()
             DspLog.s_InstallSink(None)
+
+    @pytest.mark.parametrize("failures", [1, 2, 5])
+    @pytest.mark.parametrize(
+        ("owner", "method"),
+        [
+            (FakeDenoiseEngine, "m_process_hop"),
+            (MonoHopFramer, "m_push"),
+            (AlignedOutputRing, "m_write"),
+        ],
+    )
+    def test_the_voice_stays_in_time_after_failed_blocks(
+        self, monkeypatch: pytest.MonkeyPatch, owner: type, method: str, failures: int
+    ) -> None:
+        """NEW-75: every usable sample is the one that belongs there, and the voice comes back."""
+        hop, core_delay = DenoiseHarness.HOP, 960
+        engine = FakeDenoiseEngine(core_latency=core_delay)
+        worker = DenoiseInferenceWorker()
+        original = getattr(owner, method)
+        left = [failures]
+
+        def fail_first(*args: object) -> object:
+            """Raise for the first blocks."""
+            try:
+                left[0] -= 1
+                if left[0] >= 0:
+                    raise RuntimeError("scripted fault")
+                return original(*args)
+            except Exception:
+                raise
+            finally:
+                pass
+
+        try:
+            assert engine.m_start().m_is_ok()
+            assert worker.m_configure(DenoiseHarness.RATE, engine).m_is_ok()
+            lag = worker.m_get_lag(hop, 0.0)
+            blocks = 30
+            voice = np.arange(1, blocks * hop + 1, dtype=np.float32)  # no two samples alike
+            expected = np.concatenate((np.zeros(core_delay + lag, np.float32), voice))
+            out = np.zeros(hop, np.float32)
+            usable = []
+            for index in range(blocks):
+                if index == 10:
+                    monkeypatch.setattr(owner, method, fail_first)
+                place = slice(index * hop, (index + 1) * hop)
+                worker.m_step_sync(voice[place], hop)
+                valid = worker.m_pull(out, hop, lag)
+                usable.append(valid)
+                assert np.array_equal(out[:valid], expected[place][:valid]), index
+            assert left[0] < 0
+            assert failures <= usable[10:].count(0) <= failures + (core_delay + lag) // hop
+            assert usable[-10:] == [hop] * 10
+            assert worker.m_get_health() == DenoiseHealth.RUNNING
+        except Exception:
+            raise
+        finally:
+            worker.m_close_engine()
+
+    def test_a_hop_that_was_half_written_does_not_shift_the_next_stream(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """NEW-75: the marks are in, the audio is not; the ring says so and lines up again."""
+        try:
+            ring = AlignedOutputRing(10)
+            out = np.zeros(10, np.float32)
+            assert ring.m_restart(0) and ring.m_begin_stream()
+            write = SpscRingBuffer.m_write
+            calls: list[int] = []
+
+            def refuse_second(target: SpscRingBuffer, samples: np.ndarray) -> int:
+                """Take the marks and refuse the audio."""
+                try:
+                    calls.append(samples.shape[0])
+                    return 0 if len(calls) == 2 else write(target, samples)
+                except Exception:
+                    raise
+                finally:
+                    pass
+
+            monkeypatch.setattr(SpscRingBuffer, "m_write", refuse_second)
+            assert not ring.m_write(np.zeros(10, np.float32), False)
+            assert ring.m_restart(0) and ring.m_begin_stream()
+            assert ring.m_write(np.ones(10, np.float32), True)
+            assert ring.m_advance(10) and ring.m_pull(out, 10, 0) == 10
+        except Exception:
+            raise
+        finally:
+            pass
 
     def test_a_restarted_engine_never_plays_its_start_up(self) -> None:
         """The voice goes on: silence of the fresh model is not usable, its first voice is."""

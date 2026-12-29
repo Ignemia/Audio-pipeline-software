@@ -25,6 +25,7 @@ class AlignedOutputRing:
             self.__m_mark_hop: np.ndarray = np.zeros(largest_hop, np.float32)
             self.__m_position: int = 0
             self.__m_base: int = 0
+            self.__m_mark_base: int = 0  # another place only after a write that failed halfway
             self.__m_first_voice: int = 0  # output before it is only the start-up of the model
             self.__m_missing: bool = False
             self.__m_missed: int = 0
@@ -92,7 +93,7 @@ class AlignedOutputRing:
             target = self.__m_base + start
             ready = min(sample_count, self.__m_output.m_get_write_position() - target)
             self.__m_output.m_skip_to(target)
-            self.__m_marks.m_skip_to(target)
+            self.__m_marks.m_skip_to(self.__m_mark_base + start)
             if ready <= 0:
                 self.__m_missing = True
                 self.__m_missed += 1
@@ -122,6 +123,7 @@ class AlignedOutputRing:
         """Worker thread: the output of the new stream begins here."""
         try:
             self.__m_base = self.__m_output.m_get_write_position()
+            self.__m_mark_base = self.__m_marks.m_get_write_position()
             return True
         except Exception:
             return False
@@ -129,13 +131,17 @@ class AlignedOutputRing:
             pass
 
     def m_write(self, samples: np.ndarray, good: bool) -> bool:
-        """Worker thread: queue a cleaned hop with its good or bad marks."""
+        """Worker thread: queue a cleaned hop with its good or bad marks.
+
+        False when it was not taken whole: the output is out of line until the next stream.
+        """
         try:
-            marks = self.__m_mark_hop[: samples.shape[0]]
+            count = samples.shape[0]
+            marks = self.__m_mark_hop[:count]
             marks.fill(1.0 if good else 0.0)
-            self.__m_marks.m_write(marks)  # before the audio: the reader trusts the audio position
-            self.__m_output.m_write(samples)
-            return True
+            # the marks go before the audio: the reader trusts the audio position
+            is_marked = self.__m_marks.m_write(marks) == count
+            return self.__m_output.m_write(samples) == count and is_marked
         except Exception as exc:
             raise RuntimeError(f"Denoise output failed: {exc}") from exc
         finally:
