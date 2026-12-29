@@ -193,6 +193,36 @@ class TestHttpOriginGuardAllRoutes:
         finally:
             pass
 
+    def test_no_answer_can_be_framed_or_guessed(self, tmp_path: Path) -> None:
+        """A foreign page could lay the app under its own buttons and catch the clicks."""
+        try:
+            monitor = BrowserAudioStreamService()
+            server, port = self.c_Start(tmp_path, monitor)
+            try:
+                for method, path, extra in (
+                    ("GET", PATHS[0], {}),
+                    ("GET", PATHS[0], EVIL_HOST),
+                    ("GET", "/index.html", {}),
+                    ("HEAD", "/index.html", {}),
+                    ("GET", "/missing.js", {}),
+                    ("OPTIONS", PATHS[0], {}),
+                    ("GET", RECORDING_PATH, {}),
+                    ("GET", MONITOR_PATH, {}),
+                ):
+                    conn = http.client.HTTPConnection("127.0.0.1", port, timeout=3.0)
+                    conn.request(method, path, headers=extra)
+                    answer = conn.getresponse()
+                    policy = answer.getheader("Content-Security-Policy")
+                    assert policy == "frame-ancestors 'none'", (method, path)
+                    assert answer.getheader("X-Content-Type-Options") == "nosniff", (method, path)
+                    conn.close()
+            finally:
+                server.m_stop()
+        except Exception:
+            raise
+        finally:
+            pass
+
     def test_no_response_has_a_cors_header(self, tmp_path: Path) -> None:
         """JSON, static page, error answers and pre-flights carry no Access-Control header."""
         try:

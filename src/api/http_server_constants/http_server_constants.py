@@ -49,6 +49,10 @@ class HttpServerConstants:
         HTTP_REQUEST_TIMEOUT: "The request did not arrive in time",
         HTTP_LENGTH_REQUIRED: "The request must state its length (Content-Length)",
     }
+    SAFETY_HEADERS: tuple[tuple[str, str], ...] = (  # of every answer
+        ("Content-Security-Policy", "frame-ancestors 'none'"),
+        ("X-Content-Type-Options", "nosniff"),
+    )
     MSG_STOPPING: str = "The app is closing"
     MSG_REQUEST_STILL_RUNS: str = "A request was still in progress when the HTTP server stopped"
     MSG_ANSWER_NOT_JSON: str = "The app could not put its answer together"

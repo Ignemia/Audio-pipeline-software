@@ -84,10 +84,15 @@ class SimplyVoiceHttpRequestHandler(http.server.BaseHTTPRequestHandler):
             pass
 
     def send_response(self, code: int, message: str | None = None) -> Any:
-        """Begin an answer; one that cannot take the whole request body is the last one."""
+        """Begin any answer: no other page may show it in a frame or guess its type.
+
+        One that cannot take the whole request body is the last one of its connection.
+        """
         try:
             is_body_taken = self.__m_body.m_discard()
             super().send_response(code, message)
+            for header_name, header_value in HttpServerConstants.SAFETY_HEADERS:
+                self.send_header(header_name, header_value)
             if not is_body_taken:
                 self.send_header(
                     HttpServerConstants.HEADER_CONNECTION, HttpServerConstants.CONNECTION_CLOSE
