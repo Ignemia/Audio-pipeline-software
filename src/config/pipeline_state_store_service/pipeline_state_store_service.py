@@ -200,7 +200,9 @@ class PipelineStateStoreService(ISettingsDocumentStore):
                     return changed
                 flushed = self.m_flush_now()
                 if flushed.m_is_err():
-                    if saving == SettingsSaving.NOW:
+                    # What no file can hold would make every later save fail too.
+                    unsavable = flushed.m_get_code() == StatusCode.INVALID_PARAMETER
+                    if unsavable or saving == SettingsSaving.NOW:
                         self.__m_document = previous
                         self.__m_dirty, self.__m_revision = prev_dirty, prev_revision
                     return flushed.m_as_error()

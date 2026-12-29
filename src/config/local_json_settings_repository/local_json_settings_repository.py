@@ -1,6 +1,5 @@
 """Crash-safe local JSON repository using atomic .tmp + fsync + .bak rotation."""
 
-import json
 import threading
 from pathlib import Path
 
@@ -9,6 +8,7 @@ from src.config.enums import StorageOrigin
 from src.config.i_settings_repository import ISettingsRepository
 from src.config.local_json_settings_repository.utils import (
     Config_Describe_Copy,
+    Config_Encode_Document,
     Config_Is_Eq_Usable,
     Config_Join_Notes,
     Config_Write_Atomic_Text,
@@ -19,7 +19,6 @@ from src.config.settings_file_reader import SettingsFileReader
 from src.config.settings_json_keys import SettingsJsonKeys
 from src.config.settings_load_outcome import SettingsLoadOutcome
 from src.config.settings_path_resolver import SettingsPathResolver
-from src.config.settings_schema_constants import SettingsSchemaConstants
 from src.config.settings_version_archive import SettingsVersionArchive
 from src.config.storage_constants import StorageConstants
 from src.config.user_settings_document import UserSettingsDocument
@@ -312,10 +311,10 @@ class LocalJsonSettingsRepository(ISettingsRepository):
                         f"{StorageConstants.MSG_SAVE_FAILED}: {StorageConstants.MSG_INCOMPLETE}",
                         code=StatusCode.INVALID_PARAMETER,
                     )
-                serialized = (
-                    json.dumps(saved, indent=SettingsSchemaConstants.JSON_INDENT)
-                    + StorageConstants.LINE_NEWLINE
-                )
+                encoding = Config_Encode_Document(saved)
+                serialized = encoding.m_get_data()
+                if encoding.m_is_err() or serialized is None:
+                    return encoding.m_as_error()
 
                 message = StorageConstants.MSG_SAVED_OK
                 if SettingsFileProbe.s_IsFile(self.__m_settings_path):

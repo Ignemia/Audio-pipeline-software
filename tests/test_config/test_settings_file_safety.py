@@ -10,11 +10,14 @@ from src.config import (
     DefaultSettingsFactory,
     LocalJsonSettingsRepository,
     PipelineStateStoreService,
+    SettingsDocumentEditor,
+    SettingsSaving,
     SettingsSchemaConstants,
     StorageConstants,
     StorageOrigin,
 )
 from src.diagnostics import RuntimeEventCategory, RuntimeLog
+from src.dsp_core import NodeIds, StatusCode
 
 CURRENT = SettingsSchemaConstants.CURRENT_SCHEMA_VERSION
 
@@ -214,6 +217,56 @@ class TestSettingsFileSafety:
             )
             assert status["notice"] == message.format(name=kept.name)
             assert logged and logged == status["warnings"]
+        except Exception:
+            raise
+        finally:
+            pass
+
+    @pytest.mark.parametrize(
+        "value", [float("inf"), "x" * StorageConstants.MAX_SETTINGS_FILE_BYTES]
+    )
+    def test_a_value_that_no_file_can_hold_is_never_saved(
+        self, tmp_path: Path, value: object
+    ) -> None:
+        """The file could not be loaded at the next start, and all later changes were lost."""
+        try:
+            repo = LocalJsonSettingsRepository(config_dir=tmp_path)
+            store = PipelineStateStoreService(repository=repo)
+            assert store.m_initialize().m_is_ok() and store.m_flush_now().m_is_ok()
+            refused = store.m_update_document(
+                lambda document: SettingsDocumentEditor.s_ChangeNode(
+                    document, NodeIds.ANC_FILTER, params={"strength": value}
+                ),
+                SettingsSaving.NOW_OR_NEXT,
+            )
+            assert refused.m_get_code() == StatusCode.INVALID_PARAMETER
+
+            assert store.m_update_document(
+                lambda document: SettingsDocumentEditor.s_ChangeNode(
+                    document, NodeIds.GATE, params={"thresh": -35.5}
+                )
+            ).m_is_ok()
+            loaded = LocalJsonSettingsRepository(config_dir=tmp_path).m_load().m_get_data()
+            assert loaded is not None
+            assert loaded.m_get_origin() == StorageOrigin.DISK_PRIMARY
+            gate = loaded.m_get_document().m_get_nodes()[NodeIds.GATE]
+            assert gate.m_get_params()["thresh"] == -35.5
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_a_number_that_is_too_large_is_refused_like_infinity(self, tmp_path: Path) -> None:
+        """As a value it would be infinite, and nothing could be saved any more."""
+        try:
+            repo = LocalJsonSettingsRepository(config_dir=tmp_path)
+            text = self.c_Text(256).replace(
+                "}}", '}, "nodes": {"gate": {"params": {"hold": 1e999}}}}'
+            )
+            repo.m_get_settings_path().write_text(text, encoding="utf-8")
+            assert repo.m_load().m_is_ok()
+            (kept,) = tmp_path.glob("settings.json.corrupt.*")
+            assert kept.read_text(encoding="utf-8") == text
         except Exception:
             raise
         finally:

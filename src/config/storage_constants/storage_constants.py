@@ -123,6 +123,7 @@ class StorageConstants:
         "The settings of the running app were saved."
     )
     MSG_SAVE_FAILED: str = "Failed to persist settings file"
+    MSG_NOT_READABLE_AGAIN: str = "the settings contain a value that a settings file cannot hold"
     MSG_INCOMPLETE: str = "the settings are not complete"
     PREFIX_PRIMARY_REJECTED: str = "Primary settings rejected"
     PREFIX_QUARANTINED: str = "Quarantined corrupt file to"

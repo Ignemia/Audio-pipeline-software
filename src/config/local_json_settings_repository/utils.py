@@ -1,11 +1,13 @@
 """Atomic text write, copy notes and equalizer check for LocalJsonSettingsRepository."""
 
+import json
 from pathlib import Path
 
 from src.common import AtomicFileWriter
+from src.config.settings_schema_constants import SettingsSchemaConstants
 from src.config.storage_constants import StorageConstants
 from src.config.user_settings_document import UserSettingsDocument
-from src.dsp_core import NodeIds, ServiceResult
+from src.dsp_core import NodeIds, ServiceResult, StatusCode
 from src.dsp_nodes.eq import EqParameterRules
 
 
@@ -18,6 +20,33 @@ def Config_Describe_Copy(kept: ServiceResult[str], made: str, failed: str) -> st
         return made.format(name=name)
     except Exception:
         return failed
+    finally:
+        pass
+
+
+def Config_Encode_Document(saved: dict[str, object]) -> ServiceResult[str]:
+    """Return the text of the settings file, or an error when it could not be loaded again."""
+    try:
+        try:
+            text = json.dumps(
+                saved, indent=SettingsSchemaConstants.JSON_INDENT, allow_nan=False
+            ) + StorageConstants.LINE_NEWLINE
+        except (TypeError, ValueError) as exc:
+            return ServiceResult.s_Err(
+                f"{StorageConstants.MSG_SAVE_FAILED}: "
+                f"{StorageConstants.MSG_NOT_READABLE_AGAIN} ({exc})",
+                code=StatusCode.INVALID_PARAMETER,
+            )
+        size = len(text.encode(StorageConstants.UTF8_ENCODING))
+        if size > StorageConstants.MAX_SETTINGS_FILE_BYTES:
+            return ServiceResult.s_Err(
+                f"{StorageConstants.MSG_SAVE_FAILED}: "
+                f"{StorageConstants.MSG_FILE_TOO_LARGE}: {size}",
+                code=StatusCode.INVALID_PARAMETER,
+            )
+        return ServiceResult.s_Ok(text)
+    except Exception:
+        raise
     finally:
         pass
 
