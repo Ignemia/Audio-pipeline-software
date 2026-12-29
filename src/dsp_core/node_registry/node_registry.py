@@ -72,7 +72,7 @@ class NodeRegistry:
             meta, factory = entry
             node = factory.m_create(meta, sample_rate)
             return ServiceResult.s_Ok(node)
-        except (TypeError, ValueError) as exc:
+        except Exception as exc:
             return ServiceResult.s_Err(
                 f"{NodeRegistryConstants.MSG_CREATE_FAILED}: {exc}",
                 code=StatusCode.ERROR,

@@ -81,7 +81,10 @@ class TestNodeRegistry:
         finally:
             pass
 
-    @pytest.mark.parametrize("failure", [ValueError("bad rate"), TypeError("bad argument")])
+    @pytest.mark.parametrize(
+        "failure",
+        [ValueError("bad rate"), TypeError("bad argument"), RuntimeError("Failed creating node")],
+    )
     def test_a_failing_factory_gives_an_error_result(self, failure: Exception) -> None:
         """A factory that refuses its arguments is reported, not raised."""
         try:

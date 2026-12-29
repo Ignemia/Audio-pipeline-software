@@ -1,5 +1,7 @@
 """Builds the default audio graph from the node registry and runtime environment policy."""
 
+from src.app.console_notice import ConsoleNotice
+from src.app.launcher_constants import LauncherConstants
 from src.config import RuntimeEnvironmentMode, RuntimeEnvironmentPolicy
 from src.dsp_core import DspBaseConstants, NodeImplementationStatus, NodeMeta, NodeRegistry
 from src.dsp_graph import AudioGraphService, GraphEdge
@@ -16,8 +18,8 @@ class DefaultPipelineCatalog:
             registry = NodeRegistry()
             DefaultNodeCatalog.s_RegisterAll(registry)
             return registry
-        except Exception:
-            return NodeRegistry()
+        except Exception as exc:
+            raise RuntimeError("Failed to list the default nodes") from exc
         finally:
             pass
 
@@ -51,38 +53,66 @@ class DefaultPipelineCatalog:
             pass
 
     @staticmethod
+    def c_RegisterNodes(graph: AudioGraphService, registry: NodeRegistry) -> set[str]:
+        """Put every implemented node into graph; return the ids, without the ones that failed."""
+        try:
+            registered: set[str] = set()
+            for meta in DefaultPipelineCatalog.c_OrderedMeta(registry):
+                if meta.m_implementation_status != NodeImplementationStatus.IMPLEMENTED:
+                    continue  # locked: listed for the interface, never part of the graph
+                created = registry.m_create(meta.m_node_id, DspBaseConstants.DEFAULT_SAMPLE_RATE)
+                node = created.m_get_data()
+                reason = created.m_get_message()
+                if node is not None:
+                    added = graph.m_register_node(node)
+                    if added.m_is_ok():
+                        registered.add(meta.m_node_id)
+                        continue
+                    reason = added.m_get_message()
+                ConsoleNotice.s_Problem(
+                    LauncherConstants.MSG_NODE_LEFT_OUT.format(
+                        node_id=meta.m_node_id, reason=reason
+                    )
+                )
+            return registered
+        except Exception as exc:
+            raise RuntimeError(f"Failed to register the default nodes: {exc}") from exc
+        finally:
+            pass
+
+    @staticmethod
     def s_BuildGraph(env_policy: RuntimeEnvironmentPolicy | None = None) -> AudioGraphService:
-        """Instantiate an AudioGraphService for the policy's mode (full workstation without one)."""
+        """Instantiate an AudioGraphService for the policy's mode (full workstation without one).
+
+        A node that cannot be built is reported and left out. Without a way from the microphone
+        to the output there is nothing to run: that stops the start.
+        """
         try:
             registry = DefaultPipelineCatalog.s_BuildRegistry()
             graph = AudioGraphService()
             policy = env_policy or RuntimeEnvironmentPolicy(
                 mode=RuntimeEnvironmentMode.FULL_WORKSTATION
             )
-            chain: list[str] = []
-            default_order_ids: list[str] = []
-            for meta in DefaultPipelineCatalog.c_OrderedMeta(registry):
-                if meta.m_default_order is not None:
-                    chain.append(meta.m_node_id)
-                if meta.m_implementation_status != NodeImplementationStatus.IMPLEMENTED:
-                    continue  # locked: listed for the interface, never part of the graph
-                node = registry.m_create(
-                    meta.m_node_id, DspBaseConstants.DEFAULT_SAMPLE_RATE
-                ).m_get_data()
-                if node is not None:
-                    graph.m_register_node(node)
-                if meta.m_default_order is not None:
-                    default_order_ids.append(meta.m_node_id)
-
+            registered = DefaultPipelineCatalog.c_RegisterNodes(graph, registry)
+            chain = [
+                meta.m_node_id
+                for meta in DefaultPipelineCatalog.c_OrderedMeta(registry)
+                if meta.m_default_order is not None
+            ]
+            usable = [node_id for node_id in chain if node_id in registered]
             if policy.m_is_implemented_only():
-                edges = policy.m_build_default_edges(
-                    tuple(default_order_ids), chain[0], chain[-1]
-                )
+                edges = policy.m_build_default_edges(tuple(usable), chain[0], chain[-1])
             else:
-                edges = GraphEdge.s_Chain(chain)
-            graph.m_replace_edges(edges)
+                edges = GraphEdge.s_Chain(usable)
+            wired = graph.m_replace_edges(edges)
+            if wired.m_is_err():
+                raise RuntimeError(wired.m_get_message())
+            if not graph.m_get_active_plan().m_has_complete_path():
+                raise RuntimeError(LauncherConstants.MSG_CHAIN_OPEN)
             return graph
-        except Exception:
-            return AudioGraphService()
+        except Exception as exc:
+            message = LauncherConstants.MSG_CHAIN_FAILED.format(reason=exc)
+            ConsoleNotice.s_Problem(message)
+            raise RuntimeError(message) from exc
         finally:
             pass

@@ -53,6 +53,9 @@ class LauncherConstants:
     MSG_SIGNAL: str = "Signal {signum} received, shutting down..."
     MSG_STARTUP_ERR: str = "Startup error"
     MSG_PART_NOT_STARTED: str = "Did not start: {part}"
+    MSG_NODE_LEFT_OUT: str = "The audio chain runs without '{node_id}': {reason}"
+    MSG_CHAIN_FAILED: str = "The audio chain could not be built: {reason}"
+    MSG_CHAIN_OPEN: str = "no way from the microphone to the output"
     MSG_PORT_RANGE: str = (
         f"HTTP port {{port}} is outside {HttpServerConstants.MIN_PORT} to "
         f"{HttpServerConstants.MAX_PORT}"
