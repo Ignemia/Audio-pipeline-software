@@ -1,9 +1,15 @@
 """SpeechGateNode parameters: domains, sensitivity macro, presets, geometry, sample rate."""
 
 import numpy as np
+import pytest
 
 from src.dsp_core import StatusCode
-from src.dsp_nodes.speech_gate import SpeechGateConstants, SpeechGateParameterConfig
+from src.dsp_nodes.speech_gate import (
+    SpeechDecisionEngine,
+    SpeechGateConstants,
+    SpeechGateNode,
+    SpeechGateParameterConfig,
+)
 from tests.support.scripted_vad_runner import ScriptedVadRunner
 from tests.support.speech_gate_harness import SpeechGateHarness as H
 from tests.support.speech_gate_test_constants import SpeechGateTestConstants as K
@@ -70,6 +76,29 @@ class TestSpeechGateParams:
             ):
                 assert result.m_is_err()
                 assert result.m_get_message() == SpeechGateConstants.MSG_STORE_FAILED
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_a_failed_reconfiguration_is_reported(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        """A value the detector could not take over is no success, nor is a rate or a detector."""
+        try:
+            for step in ("m_configure", "m_configure_rate", "m_install_runner"):
+                node = SpeechGateNode(sample_rate=K.RATE)
+                assert node.m_set_parameter(K.KEY_BACKEND, K.BACKEND_HEURISTIC).m_is_ok()
+                with monkeypatch.context() as patch:
+                    patch.setattr(SpeechDecisionEngine, step, lambda *_args: False)
+                    if step == "m_configure":
+                        assert node.m_set_parameter(K.KEY_ON, 0.6).m_is_err()
+                    elif step == "m_configure_rate":
+                        assert node.m_set_sample_rate(44100).m_is_err()
+                    else:
+                        assert node.m_set_parameter(K.KEY_BACKEND, K.BACKEND_SILERO).m_is_err()
+                        stored = node.m_get_parameter(K.KEY_BACKEND).m_get_data()
+                        assert stored == K.BACKEND_HEURISTIC
+                        restored = node.m_restore_parameter(K.KEY_BACKEND, K.BACKEND_SILERO)
+                        assert restored.m_is_err()
         except Exception:
             raise
         finally:

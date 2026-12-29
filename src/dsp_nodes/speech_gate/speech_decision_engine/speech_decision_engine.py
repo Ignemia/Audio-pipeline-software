@@ -62,8 +62,8 @@ class SpeechDecisionEngine:
         """Point the worker resampler at sample_rate (worker restarted if running)."""
         try:
             self.__m_sample_rate = sample_rate
-            self.__m_level.m_configure(sample_rate, config.m_get(P.MIN_LEVEL_DB))
-            return self.m_install_runner(self.__m_runner, config)
+            level_ok = self.__m_level.m_configure(sample_rate, config.m_get(P.MIN_LEVEL_DB))
+            return self.m_install_runner(self.__m_runner, config) and level_ok
         except Exception:
             return False
         finally:
@@ -72,16 +72,19 @@ class SpeechDecisionEngine:
     def m_configure(self, config: SpeechGateParameterConfig) -> bool:
         """Push thresholds, timers, smoothing and the singing toggle."""
         try:
-            self.__m_fsm.m_configure(
+            fsm_ok = self.__m_fsm.m_configure(
                 config.m_get(P.ON_THRESH),
                 config.m_get(P.OFF_THRESH),
                 config.m_get(P.ONSET_MS),
                 config.m_get(P.MIN_HOLD_MS),
                 config.m_get(P.HANGOVER_MS),
             )
-            self.__m_smoother.m_configure(config.m_get(P.SMOOTH_MS), self.m_get_hop_ms())
-            self.__m_level.m_set_threshold(config.m_get(P.MIN_LEVEL_DB))
-            return self.__m_worker.m_set_singing_opens_gate(config.m_singing_opens_gate)
+            smoother_ok = self.__m_smoother.m_configure(
+                config.m_get(P.SMOOTH_MS), self.m_get_hop_ms()
+            )
+            level_ok = self.__m_level.m_set_threshold(config.m_get(P.MIN_LEVEL_DB))
+            singing_ok = self.__m_worker.m_set_singing_opens_gate(config.m_singing_opens_gate)
+            return fsm_ok and smoother_ok and level_ok and singing_ok
         except Exception:
             return False
         finally:
@@ -128,9 +131,9 @@ class SpeechDecisionEngine:
                         runner_result.m_get_message(), StatusCode.ERROR, False
                     )
                 runner = self.__m_factory.m_create_with_fallback(backend, path)
+            if not self.__m_pinned and not self.m_install_runner(runner, config):
+                return ServiceResult.s_Err(C.MSG_BACKEND_SWITCH_FAILED, StatusCode.ERROR, False)
             self.__m_used_backends.add(backend)
-            if not self.__m_pinned:
-                self.m_install_runner(runner, config)
             return ServiceResult.s_Ok(True, C.MSG_RUNNER_OK)
         except Exception as exc:
             failed = f"{C.MSG_BACKEND_SWITCH_FAILED}: {exc}"

@@ -11,8 +11,8 @@ from src.dsp_nodes.speech_gate.enums import VadBackendId
 from src.dsp_nodes.speech_gate.vad_inference_worker import VadInferenceWorker
 from tests.support.recording_dsp_log_sink import RecordingDspLogSink
 from tests.support.scripted_vad_runner import ScriptedVadRunner
-from tests.support.speech_gate_harness import SpeechGateHarness as H
-from tests.support.speech_gate_test_constants import SpeechGateTestConstants as K
+from tests.support.speech_gate_harness import SpeechGateHarness
+from tests.support.speech_gate_test_constants import SpeechGateTestConstants
 
 BLOCK = 4800
 WAIT_S = 10.0
@@ -26,8 +26,8 @@ class TestSpeechGateFaultLog:
         """A configured worker whose detector raises at its first hop."""
         try:
             worker = VadInferenceWorker()
-            runner = ScriptedVadRunner(H.s_Flat(10, 0.9), K.HOP_20MS, fail_at_hop=0)
-            assert worker.m_configure(K.RATE, runner).m_is_ok()
+            runner = ScriptedVadRunner(SpeechGateHarness.s_Flat(10, 0.9), fail_at_hop=0)
+            assert worker.m_configure(SpeechGateTestConstants.RATE, runner).m_is_ok()
             return worker
         except Exception:
             raise

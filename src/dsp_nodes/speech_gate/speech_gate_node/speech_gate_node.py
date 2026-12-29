@@ -84,9 +84,9 @@ class SpeechGateNode(
         """(Re)build rate-dependent state: delay capacity, worker resampler, fades."""
         try:
             max_delay = DspUnitConverter.s_MsToSamples(C.MAX_LOOKAHEAD_MS, self.m_sample_rate)
-            self.__m_delay.m_configure(max_delay)
+            delay_ok = self.__m_delay.m_configure(max_delay)
             rate_ok = self.__m_engine.m_configure_rate(self.m_sample_rate, self.__m_cfg)
-            return rate_ok and self.__m_reconfigure_dsp()
+            return self.__m_reconfigure_dsp() and delay_ok and rate_ok
         except Exception:
             return False
         finally:
@@ -96,13 +96,13 @@ class SpeechGateNode(
         """Push decision parameters to the engine and ramp times to the fade."""
         try:
             config = self.__m_cfg
-            self.__m_fade.m_configure(
+            fade_ok = self.__m_fade.m_configure(
                 self.m_sample_rate,
                 config.m_get(P.ATTACK_MS),
                 config.m_get(P.RELEASE_MS),
                 config.m_get(P.FLOOR_DB),
             )
-            return self.__m_engine.m_configure(config)
+            return self.__m_engine.m_configure(config) and fade_ok
         except Exception:
             return False
         finally:
@@ -159,15 +159,15 @@ class SpeechGateNode(
             old_geometry = (self.__m_cfg.m_lookahead_ms, self.__m_cfg.m_gate_mode)
             if not self.__m_cfg.m_commit(param_name, normalized, self.m_parameters):
                 return ServiceResult.s_Err(C.MSG_STORE_FAILED, StatusCode.ERROR, False)
-            self.__m_reconfigure_dsp()
+            applied = self.__m_reconfigure_dsp()
             if (self.__m_cfg.m_lookahead_ms, self.__m_cfg.m_gate_mode) != old_geometry:
-                self.__m_request_geometry()
+                applied = self.__m_request_geometry() and applied
             self.m_bump_param_version()
+            if not applied:
+                return ServiceResult.s_Err(C.MSG_APPLY_FAILED, StatusCode.ERROR, False)
             return ServiceResult.s_Ok(True, C.MSG_PARAM_UPDATED.format(name=param_name))
         except Exception as exc:
-            return ServiceResult.s_Err(
-                f"{C.MSG_PARAM_FAILED}: {exc}", StatusCode.ERROR, False
-            )
+            return ServiceResult.s_Err(f"{C.MSG_PARAM_FAILED}: {exc}", StatusCode.ERROR, False)
         finally:
             pass
 
@@ -181,7 +181,9 @@ class SpeechGateNode(
             if not self.__m_cfg.m_commit(param_name, norm, self.m_parameters):
                 return ServiceResult.s_Err(C.MSG_STORE_FAILED, StatusCode.ERROR, False)
             self.m_bump_param_version()
-            return ServiceResult.s_Ok(self.__m_engine.m_restore_backend(norm, self.__m_cfg))
+            if not self.__m_engine.m_restore_backend(norm, self.__m_cfg):
+                return ServiceResult.s_Err(C.MSG_BACKEND_SWITCH_FAILED, StatusCode.ERROR, False)
+            return ServiceResult.s_Ok(True)
         except Exception as exc:
             return ServiceResult.s_Err(str(exc), StatusCode.ERROR, False)
         finally:
@@ -191,12 +193,10 @@ class SpeechGateNode(
         """Restore every key to its default (backend rebuilt when it differs)."""
         try:
             previous = (self.__m_cfg.m_backend, self.__m_cfg.m_model_path)
-            res = super().m_clear_parameters()
-            self.__m_cfg.m_restore_defaults(self.m_parameters)
-            self.__m_engine.m_rebuild_if_changed(previous, self.__m_cfg)
-            self.__m_reconfigure_dsp()
-            self.m_reset()
-            return res
+            done = [super().m_clear_parameters()]
+            done.append(self.__m_cfg.m_restore_defaults(self.m_parameters))
+            done.append(self.__m_engine.m_rebuild_if_changed(previous, self.__m_cfg))
+            return all([*done, self.__m_reconfigure_dsp(), self.m_reset()])
         except Exception:
             return False
         finally:
@@ -206,9 +206,8 @@ class SpeechGateNode(
         """Reconfigure delay capacity, resampler and fades for the new rate."""
         try:
             res = super().m_set_sample_rate(sample_rate)
-            if res.m_is_ok():
-                self.__m_configure_rate()
-                self.m_reset()
+            if res.m_is_ok() and not (self.__m_configure_rate() and self.m_reset()):
+                return ServiceResult.s_Err(C.MSG_SAMPLE_RATE_FAILED, StatusCode.ERROR, False)
             return res
         except Exception as exc:
             return ServiceResult.s_Err(f"{C.MSG_SAMPLE_RATE_FAILED}: {exc}", StatusCode.ERROR)
@@ -238,13 +237,11 @@ class SpeechGateNode(
     def m_reset(self) -> bool:
         """Clear detector, delay, fades and latched faults; warm-up restarts."""
         try:
-            super().m_reset()
-            self.__m_engine.m_reset()
-            self.__m_delay.m_reset()
-            self.__m_fade.m_reset(Sgate_Initial_Open(self.__m_cfg))
-            self.__m_publisher.m_reset()
+            done = [super().m_reset(), self.__m_engine.m_reset(), self.__m_delay.m_reset()]
+            done.append(self.__m_fade.m_reset(Sgate_Initial_Open(self.__m_cfg)))
+            done.append(self.__m_publisher.m_reset())
             self.__m_processed = 0
-            return self.__m_apply_geometry()
+            return self.__m_apply_geometry() and all(done)
         except Exception:
             return False
         finally:
@@ -254,11 +251,10 @@ class SpeechGateNode(
         """Copy parameters only; detector state is not copied, so warm-up restarts."""
         try:
             backend = source.m_get_parameter(P.BACKEND).m_get_data()
-            if backend != self.m_parameters.get(P.BACKEND):
-                self.m_restore_parameter(P.BACKEND, backend)
-            res = super().m_sync_from(source)
-            self.__m_engine.m_restart()
-            return res
+            is_same = backend == self.m_parameters.get(P.BACKEND)
+            restored = is_same or self.m_restore_parameter(P.BACKEND, backend).m_is_ok()
+            copied = super().m_sync_from(source)
+            return self.__m_engine.m_restart() and copied and restored
         except Exception:
             return False
         finally:

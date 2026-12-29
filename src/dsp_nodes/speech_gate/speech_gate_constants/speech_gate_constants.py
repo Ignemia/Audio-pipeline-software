@@ -135,6 +135,7 @@ class SpeechGateConstants:
     MSG_SILERO_LOAD_FAILED: str = "Silero load failed"
     MSG_BACKEND_SWITCH_FAILED: str = "Backend switch failed"
     MSG_STORE_FAILED: str = "Speech gate parameter could not be stored"
+    MSG_APPLY_FAILED: str = "The speech gate could not take over the setting"
     MSG_PARAM_UPDATED: str = "Parameter '{name}' updated"
     MSG_PARAM_FAILED: str = "Failed setting SpeechGate parameter"
     MSG_SAMPLE_RATE_FAILED: str = "Sample rate update failed"
