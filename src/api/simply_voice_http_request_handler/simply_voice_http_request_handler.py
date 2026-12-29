@@ -209,13 +209,6 @@ class SimplyVoiceHttpRequestHandler(http.server.BaseHTTPRequestHandler):
         """Answer GET and HEAD of a GUI file; HEAD gets the headers without the content."""
         try:
             static_service = self.m_dependencies.m_static_service
-            if static_service is None:
-                self.send_error(
-                    HttpServerConstants.HTTP_INTERNAL_ERROR,
-                    HttpServerConstants.MSG_NO_STATIC_SERVICE,
-                )
-                return False
-
             asset_path = static_service.m_resolve_asset_path(self.path)
             if asset_path is None:
                 self.send_error(

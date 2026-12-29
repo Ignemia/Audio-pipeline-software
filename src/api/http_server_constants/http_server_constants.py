@@ -69,7 +69,6 @@ class HttpServerConstants:
     MSG_NO_RECORDINGS: str = "Recordings are not available. Restart the app"
     MSG_BAD_AUDIO_PATH: str = RecorderConstants.MSG_INVALID_ID
     MSG_WAV_UNREADABLE: str = "The sound file of the recording could not be read"
-    MSG_NO_STATIC_SERVICE: str = "The page is not ready yet. Wait a moment, then reload it"
     MSG_RESOURCE_NOT_FOUND: str = "This page or file does not exist: {path}"
     MSG_FILE_UNREADABLE: str = "A file of the page could not be read. Reload the page"
     MSG_STREAM_NOT_STARTED: str = "An event stream could not be started: {route}"
