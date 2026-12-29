@@ -136,7 +136,7 @@ function onOnThresh(ev: Event): void {
         </div>
         <div class="ra-param-card">
           <div class="ra-param-label-row">
-            <span class="ra-param-name-wrap"><span>Gate Output</span></span>
+            <span class="ra-param-name-wrap"><span>Gate Output</span><HelpBtn help-key="sgate_output" /></span>
           </div>
           <div class="ra-seg-options">
             <button class="ra-seg-opt-btn" :class="{ 'is-active': nodeState.gateMode !== 'observe' }" @click="applyPopupToggle('gateMode', 'gate')">Mute Non-Speech</button>
@@ -214,7 +214,7 @@ function onOnThresh(ev: Event): void {
         </div>
         <div class="ra-param-card">
           <div class="ra-param-label-row">
-            <span class="ra-param-name-wrap"><span>Probability Smoothing</span></span>
+            <span class="ra-param-name-wrap"><span>Probability Smoothing</span><HelpBtn help-key="sgate_smoothing" /></span>
             <span class="ra-param-val">{{ Math.round(n(nodeState.smoothMs, 20)) }} ms</span>
           </div>
           <input type="range" class="ra-param-slider" min="0" max="100" step="1" :value="n(nodeState.smoothMs, 20)" @input="nodeState.smoothMs = val($event)">
@@ -240,7 +240,7 @@ function onOnThresh(ev: Event): void {
         </div>
         <div class="ra-param-card">
           <div class="ra-param-label-row">
-            <span class="ra-param-name-wrap"><span>Minimum Open Hold</span></span>
+            <span class="ra-param-name-wrap"><span>Minimum Open Hold</span><HelpBtn help-key="sgate_min_hold" /></span>
             <span class="ra-param-val">{{ Math.round(n(nodeState.minHoldMs, 150)) }} ms</span>
           </div>
           <input type="range" class="ra-param-slider" min="0" max="1000" step="10" :value="n(nodeState.minHoldMs, 150)" @input="setOwned('minHoldMs', val($event))">
@@ -254,14 +254,14 @@ function onOnThresh(ev: Event): void {
         </div>
         <div class="ra-param-card">
           <div class="ra-param-label-row">
-            <span class="ra-param-name-wrap"><span>Fade In (Attack)</span></span>
+            <span class="ra-param-name-wrap"><span>Fade In (Attack)</span><HelpBtn help-key="sgate_attack" /></span>
             <span class="ra-param-val">{{ n(nodeState.attackMs, 5).toFixed(1) }} ms</span>
           </div>
           <input type="range" class="ra-param-slider" min="1" max="20" step="0.5" :value="n(nodeState.attackMs, 5)" @input="nodeState.attackMs = val($event)">
         </div>
         <div class="ra-param-card">
           <div class="ra-param-label-row">
-            <span class="ra-param-name-wrap"><span>Fade Out (Release)</span></span>
+            <span class="ra-param-name-wrap"><span>Fade Out (Release)</span><HelpBtn help-key="sgate_release" /></span>
             <span class="ra-param-val">{{ Math.round(n(nodeState.releaseMs, 40)) }} ms</span>
           </div>
           <input type="range" class="ra-param-slider" min="5" max="300" step="5" :value="n(nodeState.releaseMs, 40)" @input="setOwned('releaseMs', val($event))">
@@ -270,7 +270,7 @@ function onOnThresh(ev: Event): void {
       <template #output>
         <div class="ra-param-card">
           <div class="ra-param-label-row">
-            <span class="ra-param-name-wrap"><span>Closed Floor</span></span>
+            <span class="ra-param-name-wrap"><span>Closed Floor</span><HelpBtn help-key="sgate_floor" /></span>
             <span class="ra-param-val">{{ n(nodeState.floorDb, -120) <= -120 ? 'Full Mute' : `${Math.round(n(nodeState.floorDb))} dB` }}</span>
           </div>
           <input type="range" class="ra-param-slider" min="-120" max="0" step="1" :value="n(nodeState.floorDb, -120)" @input="nodeState.floorDb = val($event)">
@@ -286,7 +286,7 @@ function onOnThresh(ev: Event): void {
         </div>
         <div class="ra-param-card ra-param-card--wide">
           <div class="ra-param-label-row">
-            <span class="ra-param-name-wrap"><span>Push-to-Talk Release Alignment</span></span>
+            <span class="ra-param-name-wrap"><span>Push-to-Talk Release Alignment</span><HelpBtn help-key="sgate_ptt_align" /></span>
             <span class="ra-param-val">{{ nodeState.pttReleaseAlign !== false ? 'On' : 'Off' }}</span>
           </div>
           <div class="ra-seg-options">

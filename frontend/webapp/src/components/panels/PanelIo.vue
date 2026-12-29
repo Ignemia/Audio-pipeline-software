@@ -56,7 +56,7 @@ function setGain(value: number): void {
       <template #input>
         <div class="ra-param-card ra-param-card--wide">
           <div class="ra-param-label-row">
-            <span class="ra-param-name-wrap"><span>Recording Input Microphone</span></span>
+            <span class="ra-param-name-wrap"><span>Recording Input Microphone</span><HelpBtn help-key="io_mic" /></span>
             <span id="val-input-mic-badge" class="ra-param-val">{{ micBadge }}</span>
           </div>
           <select v-select-face id="input-mic-select" class="ra-param-select" @change="handleInputMicChange(val($event))">
@@ -70,7 +70,7 @@ function setGain(value: number): void {
       <template #signal>
         <div class="ra-param-card">
           <div class="ra-param-label-row">
-            <span class="ra-param-name-wrap"><span>5 Hz DC Offset Blocker</span></span>
+            <span class="ra-param-name-wrap"><span>5 Hz DC Offset Blocker</span><HelpBtn help-key="io_dc_block" /></span>
             <span class="ra-param-val">{{ dcOn ? 'Active' : 'Off' }}</span>
           </div>
           <div class="ra-seg-options">
@@ -80,7 +80,7 @@ function setGain(value: number): void {
         </div>
         <div class="ra-param-card">
           <div class="ra-param-label-row">
-            <span class="ra-param-name-wrap"><span>Polarity (180° Phase Invert)</span></span>
+            <span class="ra-param-name-wrap"><span>Polarity (180° Phase Invert)</span><HelpBtn help-key="io_polarity" /></span>
             <span class="ra-param-val">{{ phaseInv ? 'Inverted' : 'Normal (0°)' }}</span>
           </div>
           <div class="ra-seg-options">
@@ -99,7 +99,7 @@ function setGain(value: number): void {
         <ParamSlider class="ra-param-card--wide" :slider="outputGain" @change="setGain" />
         <div class="ra-param-card ra-param-card--wide">
           <div class="ra-param-label-row">
-            <span class="ra-param-name-wrap"><span>Output Volume Cap (Ceiling)</span><HelpBtn help-key="lim_ceiling" /></span>
+            <span class="ra-param-name-wrap"><span>Output Volume Cap (Ceiling)</span><HelpBtn help-key="io_cap" /></span>
             <span id="val-io-cap" class="ra-param-val">{{ outCap.toFixed(1) }} dBFS</span>
           </div>
           <input type="range" class="ra-param-slider" min="-36" max="0" step="0.5" :value="outCap" @input="nodeState.outputCap = parseFloat(val($event))">

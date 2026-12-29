@@ -227,7 +227,7 @@ onBeforeUnmount(() => {
         </div>
         <div class="ra-param-card">
           <div class="ra-param-label-row">
-            <span class="ra-param-name-wrap"><span>Lookahead Buffer</span></span>
+            <span class="ra-param-name-wrap"><span>Lookahead Buffer</span><HelpBtn help-key="comp_lookahead" /></span>
             <span id="val-comp-la" class="ra-param-val">{{ num(nodeState.lookahead, CompressorUiConstants.DEFAULT_LOOKAHEAD_MS).toFixed(1) }} ms</span>
           </div>
           <input type="range" class="ra-param-slider" :min="CompressorUiConstants.MIN_LOOKAHEAD_MS" :max="CompressorUiConstants.MAX_LOOKAHEAD_MS" step="0.5" :value="num(nodeState.lookahead, CompressorUiConstants.DEFAULT_LOOKAHEAD_MS)" @input="nodeState.lookahead = parseFloat(val($event))">

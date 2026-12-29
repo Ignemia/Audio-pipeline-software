@@ -1,4 +1,6 @@
 // The help text of every setting: what it does and suggested values.
+import { ANC_CLARIFICATIONS } from './clarificationsAnc.ts';
+import { SPEECH_GATE_CLARIFICATIONS } from './clarificationsSpeechGate.ts';
 import { EQ_MAX_DB } from './eqLimits.ts';
 
 export interface ParamClarification {
@@ -13,48 +15,8 @@ export interface ParamClarification {
 }
 
 export const PARAM_CLARIFICATIONS: Record<string, ParamClarification> = {
-  anc_input_dev: {
-    title: 'ANC Reference Microphone',
-    desc: 'Selects the auxiliary hardware microphone directed away from the speaker to sample ambient room noise.',
-    higher: 'Pointing away from mouth prevents your voice from being cancelled by the subtraction engine.',
-    lower: 'Must be on low-jitter audio drivers to prevent timing drift.',
-    suggestions: 'Rear-facing mic capsule, webcam mic pointing into room, or desk room sensor.'
-  },
-  anc_input_trim: {
-    title: 'Ambient Gain Trim',
-    desc: 'Calibrates the input amplitude of the room noise reference to match room acoustic levels on the main mic.',
-    higher: 'Amplifies weak room sensor microphones.',
-    lower: 'Prevents clipping on loud background clatter.',
-    suggestions: 'Calibrate so ambient noise matches main microphone room level.'
-  },
-  anc_input_delay: {
-    title: 'Physical Distance Delay Compensation',
-    desc: 'Compensates for the sound wave arrival time difference between the mouth mic and ambient noise mic.',
-    higher: 'Sound travels at ~343 m/s (~1 ms per 34 cm). Match the physical distance between your two microphones.',
-    lower: 'Accurate time alignment is mandatory for constructive destructive interference.',
-    suggestions: 'Headset rear capsule: 0.5–1.0 ms | Desk mic to room mic: 2.0–5.0 ms'
-  },
-  anc_filter_strength: {
-    title: 'ANC Cancellation Depth',
-    desc: 'Controls how aggressively the ambient microphone signal is subtracted from the primary vocal stream.',
-    higher: 'Higher depths eliminate louder background hums, but require accurate phase alignment to prevent hollow acoustic artifacts.',
-    lower: 'Subtle depths preserve 100% natural vocal body while gently attenuating steady room drones.',
-    suggestions: 'General streaming: 75–85% (-16 to -20 dB) | Heavy AC/Fans: 90–95%'
-  },
-  anc_filter_phase: {
-    title: 'Fine Phase Alignment',
-    desc: 'Fine-tunes phase offset to achieve exact 180° inverted destructive wave cancellation at the subtraction junction.',
-    higher: 'Adjust until ambient noise nulls out completely on the audition monitor.',
-    lower: 'Misalignment causes comb filtering or incomplete cancellation.',
-    suggestions: 'Listen via Audition monitor while adjusting to find the acoustic null point.'
-  },
-  anc_filter_leak: {
-    title: 'Voice Bleed Protection',
-    desc: 'Prevents the ANC filter from subtracting speech if your voice faintly bleeds into the ambient reference mic.',
-    higher: 'Protects voice warmth and fullness; pauses subtraction when voice energy is detected in the reference.',
-    lower: 'Maximum noise cancellation, but may slightly thin voice if room mic is close to mouth.',
-    suggestions: 'Recommended: 45–60% for desk mics, 35–45% for rear headset capsules.'
-  },
+  ...ANC_CLARIFICATIONS,
+  ...SPEECH_GATE_CLARIFICATIONS,
   gate_thresh: {
     title: 'Open Threshold',
     desc: 'The volume level required to open the gate and let your voice through.',
@@ -206,69 +168,6 @@ export const PARAM_CLARIFICATIONS: Record<string, ParamClarification> = {
     suggestions: 'Leave On for live vocals (Default); turn Off only when replicating a fixed hardware behaviour'
   },
 
-  sgate_sensitivity: {
-    title: 'Speech Sensitivity',
-    desc: 'How readily the neural detector decides you are speaking. Sets the open threshold (0.80 → 0.20 speech probability) and the close threshold 0.15 below it.',
-    higher: 'Opens for softer or more distant speech and whispers, but may let some loud non-speech sounds through.',
-    lower: 'Only clear, confident speech opens the gate; very quiet words may be missed.',
-    suggestions: 'Normal speaking: 50 (Default) | Whispering / far mic: 65 – 80 | Very noisy room: 30 – 40'
-  },
-  sgate_singing: {
-    title: 'Singing Opens Gate',
-    desc: 'Whether singing counts as speaking. Off by default: only speech opens the gate.',
-    higher: 'On: humming and singing also open the gate (needs a detector with a singing head; Silero tends to treat singing as speech anyway).',
-    lower: 'Off: the gate is tuned for spoken words only.',
-    suggestions: 'Off for gaming / calls (Default) | On for karaoke or music streams'
-  },
-  sgate_lookahead: {
-    title: 'Lookahead (Pre-Roll)',
-    desc: 'How far the audio is delayed so the detector can decide before the first syllable reaches the output. Prevents clipped word onsets.',
-    higher: 'Safer onsets (no clipped first consonant) at the cost of more latency.',
-    lower: 'Less latency, but the first few milliseconds of a word may be faded in.',
-    suggestions: '120 ms (Default, keeps soft word starts) | 60 ms for fast push-to-talk | Range 20 ms – 4 s: every extra ms is extra delay'
-  },
-  sgate_min_level: {
-    title: 'Minimum Voice Level',
-    desc: 'The input must be at least this loud (dBFS, watch the Live Input Level meter) before detected speech can open the gate. Rejects quiet voices from another room, a call on speakers or a TV, even though they are real speech. Once open, the gate tolerates dips 6 dB below this level.',
-    higher: 'Only close, loud speech opens the gate; soft talkers or low mic gain may be cut.',
-    lower: 'Quieter and more distant speech opens the gate too. -80 turns the level check off.',
-    suggestions: 'Set it a few dB below your own speaking level on the meter | Default: -50 dBFS'
-  },
-  sgate_min_speech: {
-    title: 'Minimum Speech Time',
-    desc: 'Speech must be detected continuously for at least this long before the gate opens. Finger snaps, key clicks and door knocks are shorter than a syllable, so they are ignored even when they are loud.',
-    higher: 'Ignores longer noises too, but the gate opens later: anything above the Lookahead (pre-roll) cuts the start of your first word.',
-    lower: 'Opens almost instantly on the first syllable, but short loud clicks can slip through.',
-    suggestions: '40 – 80 ms against clicks and typing (Default 40 ms) | Keep it below the Lookahead to avoid clipped word starts'
-  },
-  sgate_hangover: {
-    title: 'Close Delay (Hangover)',
-    desc: 'How long speech must be absent before the gate closes, so pauses between words do not chop the sentence.',
-    higher: 'Smoother sentences with natural pauses, but more trailing room noise after you stop.',
-    lower: 'Tighter muting between phrases; very short pauses may close the gate.',
-    suggestions: 'Conversation: 300 ms (Default) | Fast PTT: 150 ms | Whispering: 450 ms'
-  },
-  sgate_thresholds: {
-    title: 'Open / Close Probability',
-    desc: 'Hysteresis on the smoothed speech probability: the gate opens above the open threshold and closes below the close threshold. Close is always kept at least 0.05 below open.',
-    higher: 'Higher thresholds reject more non-speech but can miss soft speech.',
-    lower: 'Lower thresholds catch soft speech but admit more false triggers.',
-    suggestions: 'Open 0.50 / Close 0.35 (Default)'
-  },
-  sgate_fail_policy: {
-    title: 'Fail Policy',
-    desc: 'What the gate does while the detector is warming up, missing its model, stalled or faulted.',
-    higher: 'Fail Open: your voice always passes (gate behaves as bypass) — safest for calls.',
-    lower: 'Fail Closed: audio stays muted until the detector works — safest for privacy.',
-    suggestions: 'Fail Open (Default)'
-  },
-  sgate_backend: {
-    title: 'Detector Backend',
-    desc: 'Silero VAD (ONNX neural network) or the built-in spectral heuristic. If the Silero model is not installed the node falls back to the heuristic.',
-    higher: 'Silero: far better speech vs. noise separation; needs onnxruntime and the downloaded model.',
-    lower: 'Heuristic: no dependencies, but keyboard clicks and tonal noise can trigger it.',
-    suggestions: 'Silero (Default) | install: py tools/model_fetcher/__init__.py'
-  },
 
   hpf_cutoff: {
     title: 'Cutoff Frequency',
@@ -488,5 +387,94 @@ export const PARAM_CLARIFICATIONS: Record<string, ParamClarification> = {
     higher: '45–60 ms preserves natural room warmth longer before suppressing late decay.',
     lower: '20–32 ms starts dereverb earlier for a very dry studio close-mic tone.',
     suggestions: 'Default: 32 ms'
+  },
+  gate_rms_window: {
+    title: 'RMS Integration Window',
+    desc: 'Length of the averaging window the RMS level detector measures over.',
+    higher: 'Longer windows ignore short peaks and react more calmly.',
+    lower: 'Shorter windows follow the start of a syllable more closely.',
+    suggestions: '15 ms (Default)'
+  },
+  gate_sidechain: {
+    title: 'Sidechain Voice Bandpass',
+    desc: 'The gate judges loudness on the voice range only. Your sound itself is not filtered.',
+    higherTag: 'On',
+    higher: 'On: rumble and hiss do not open the gate.',
+    lowerTag: 'Off',
+    lower: 'Off: every sound counts, at any pitch.',
+    suggestions: 'On (Default)'
+  },
+  gate_sc_hpf: {
+    title: 'Sidechain High-Pass',
+    desc: 'Sounds below this pitch are not counted when the gate measures loudness.',
+    higher: 'Ignores more rumble and desk thumps.',
+    lower: 'Counts deep voices fully.',
+    suggestions: '250 Hz (Default)'
+  },
+  gate_sc_lpf: {
+    title: 'Sidechain Low-Pass',
+    desc: 'Sounds above this pitch are not counted when the gate measures loudness.',
+    higher: 'Counts sharp consonants fully.',
+    lower: 'Ignores more hiss and key clicks.',
+    suggestions: '4500 Hz (Default)'
+  },
+  comp_lookahead: {
+    title: 'Lookahead Buffer',
+    desc: 'Delays the sound a little so the compressor turns down before a loud peak arrives.',
+    higher: 'Catches sudden shouts better, with more delay.',
+    lower: '0 ms adds no delay.',
+    suggestions: '0 ms (Default)'
+  },
+  io_mic: {
+    title: 'Recording Input Microphone',
+    desc: 'The microphone your voice is taken from.',
+    higherTag: 'Better',
+    higher: 'A headset or a USB microphone near your mouth gives the cleanest voice.',
+    lowerTag: 'Weaker',
+    lower: 'A webcam or laptop microphone picks up much more room.',
+    suggestions: 'The microphone closest to your mouth'
+  },
+  io_dc_block: {
+    title: '5 Hz DC Offset Blocker',
+    desc: 'Removes a constant offset that some microphones add to the signal.',
+    higherTag: 'On',
+    higher: 'On: the signal stays centred, which leaves the full level range free.',
+    lowerTag: 'Off',
+    lower: 'Off: the signal passes as the microphone delivers it.',
+    suggestions: 'On (Default)'
+  },
+  io_polarity: {
+    title: 'Polarity',
+    desc: 'Turns the signal upside down. You cannot hear it on one microphone alone.',
+    higherTag: 'Inverted',
+    higher: 'Inverted: for a cable or device that delivers the signal reversed, or when two mixed microphones sound thin.',
+    lowerTag: 'Normal',
+    lower: 'Normal: the usual choice.',
+    suggestions: 'Normal (Default)'
+  },
+  io_stream: {
+    title: 'Stream Into Virtual Input',
+    desc: 'Sends your finished sound to a virtual cable, so that Discord, OBS or Zoom can use it as a microphone.',
+    higherTag: 'Set',
+    higher: 'Pick the playback side of the cable here, then pick the matching microphone in the other program.',
+    lowerTag: 'None',
+    lower: 'None: only this app hears the result.',
+    suggestions: 'A virtual cable such as CABLE Input'
+  },
+  io_cap: {
+    title: 'Output Volume Cap (Ceiling)',
+    desc: 'The loudest level the output sends on. Anything louder is held there.',
+    higher: '0 dBFS uses the whole range.',
+    lower: 'A lower cap leaves room, but holds loud moments back sooner.',
+    suggestions: '0 dBFS (Default)'
+  },
+  aec_guard: {
+    title: 'Divergence Guard',
+    desc: 'Watches the echo canceller and resets it when its estimate of the echo goes wrong.',
+    higherTag: 'On',
+    higher: 'On: a wrong estimate is dropped at once, so echo removal does not add noise.',
+    lowerTag: 'Off',
+    lower: 'Off: it is left to recover on its own.',
+    suggestions: 'On (Default)'
   }
 };

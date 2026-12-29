@@ -155,7 +155,7 @@ const suppressionSliders = computed(() => [
         <ParamSlider v-for="slider in suppressionSliders" :key="slider.id" :slider="slider" @change="nodeState[slider.key] = $event" />
         <div class="ra-param-card ra-param-card--wide">
           <div class="ra-param-label-row">
-            <span class="ra-param-name-wrap"><span>Divergence Guard</span></span>
+            <span class="ra-param-name-wrap"><span>Divergence Guard</span><HelpBtn help-key="aec_guard" /></span>
             <span class="ra-param-val">{{ divGuard ? 'Active' : 'Off' }}</span>
           </div>
           <div class="ra-seg-options">

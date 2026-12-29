@@ -25,9 +25,9 @@ const lookaheadLabel = (ms: number): string => (ms <= 0 ? 'Off' : `${ms} ms`);
 const formatWholeHz = (value: number): string => `${Math.round(value)} Hz`;
 
 const sidechainSliders = computed(() => [
-  nodeSlider(props.nodeState, { id: 'val-gate-rms-win', label: 'RMS Integration Window', key: 'rmsWindowMs', min: 2, max: 50, step: 0.5 }, 15, (value) => `${value.toFixed(1)} ms`),
-  nodeSlider(props.nodeState, { id: 'val-gate-sc-hpf', label: 'Sidechain High-Pass', key: 'sidechainHpfHz', min: 20, max: 500, step: 10 }, 250, formatWholeHz),
-  nodeSlider(props.nodeState, { id: 'val-gate-sc-lpf', label: 'Sidechain Low-Pass', key: 'sidechainLpfHz', min: 1500, max: 20000, step: 100 }, 4500, formatWholeHz),
+  nodeSlider(props.nodeState, { id: 'val-gate-rms-win', label: 'RMS Integration Window', help: 'gate_rms_window', key: 'rmsWindowMs', min: 2, max: 50, step: 0.5 }, 15, (value) => `${value.toFixed(1)} ms`),
+  nodeSlider(props.nodeState, { id: 'val-gate-sc-hpf', label: 'Sidechain High-Pass', help: 'gate_sc_hpf', key: 'sidechainHpfHz', min: 20, max: 500, step: 10 }, 250, formatWholeHz),
+  nodeSlider(props.nodeState, { id: 'val-gate-sc-lpf', label: 'Sidechain Low-Pass', help: 'gate_sc_lpf', key: 'sidechainLpfHz', min: 1500, max: 20000, step: 100 }, 4500, formatWholeHz),
 ]);
 
 /** In Basic the close level follows the open level. */
@@ -144,7 +144,7 @@ function onBasicThresh(ev: Event): void {
       <template #detection>
         <div class="ra-param-card">
           <div class="ra-param-label-row">
-            <span class="ra-param-name-wrap"><span>Level Detector Mode</span></span>
+            <span class="ra-param-name-wrap"><span>Level Detector Mode</span><HelpBtn help-key="comp_detect_mode" /></span>
             <span class="ra-param-val">{{ nodeState.detectMode || 'RMS' }}</span>
           </div>
           <div class="ra-seg-options ra-seg-options--detect">
@@ -154,7 +154,7 @@ function onBasicThresh(ev: Event): void {
         </div>
         <div class="ra-param-card">
           <div class="ra-param-label-row">
-            <span class="ra-param-name-wrap"><span>Sidechain Voice Bandpass</span></span>
+            <span class="ra-param-name-wrap"><span>Sidechain Voice Bandpass</span><HelpBtn help-key="gate_sidechain" /></span>
             <span class="ra-param-val">{{ nodeState.sidechainEnabled !== false ? 'On' : 'Off' }}</span>
           </div>
           <div class="ra-seg-options">

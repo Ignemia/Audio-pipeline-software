@@ -61,7 +61,7 @@ function onStrength(ev: Event): void {
         </div>
         <div class="ra-param-card ra-param-card--wide">
           <div class="ra-param-label-row">
-            <span class="ra-param-name-wrap"><span>Cancellation Frequency Range</span></span>
+            <span class="ra-param-name-wrap"><span>Cancellation Frequency Range</span><HelpBtn help-key="anc_band" /></span>
           </div>
           <select v-select-face class="ra-form-select" @change="nodeState.filterBand = val($event)">
             <option value="Full Band (40 Hz - 8 kHz)" :selected="str(nodeState.filterBand).includes('Full')">Full Band (40 Hz – 8 kHz) — Complete Spectrum</option>
@@ -91,7 +91,7 @@ function onStrength(ev: Event): void {
       <template #algorithm>
         <div class="ra-param-card">
           <div class="ra-param-label-row">
-            <span class="ra-param-name-wrap"><span>Adaptive Algorithm Architecture</span></span>
+            <span class="ra-param-name-wrap"><span>Adaptive Algorithm Architecture</span><HelpBtn help-key="anc_algorithm" /></span>
           </div>
           <select v-select-face class="ra-form-select" @change="nodeState.algorithm = val($event)">
             <option value="NLMS" selected>Normalized LMS (NLMS) — Low CPU</option>
@@ -101,7 +101,7 @@ function onStrength(ev: Event): void {
         </div>
         <div class="ra-param-card">
           <div class="ra-param-label-row">
-            <span class="ra-param-name-wrap"><span>Adaptive Filter Order / Taps</span></span>
+            <span class="ra-param-name-wrap"><span>Adaptive Filter Order / Taps</span><HelpBtn help-key="anc_order" /></span>
           </div>
           <select v-select-face class="ra-form-select" @change="nodeState.filterOrder = val($event)">
             <option value="64 Taps">64 Taps (Low Latency / 1.3 ms)</option>
@@ -113,14 +113,14 @@ function onStrength(ev: Event): void {
       <template #tuning>
         <div class="ra-param-card">
           <div class="ra-param-label-row">
-            <span class="ra-param-name-wrap"><span>Learning Step Size (&mu;)</span></span>
+            <span class="ra-param-name-wrap"><span>Learning Step Size (&mu;)</span><HelpBtn help-key="anc_step" /></span>
             <span id="val-anc-mu" class="ra-param-val">{{ n(nodeState.muStep).toFixed(3) }}</span>
           </div>
           <input type="range" class="ra-param-slider" min="0.005" max="0.05" step="0.002" :value="nodeState.muStep" @input="nodeState.muStep = parseFloat(val($event))">
         </div>
         <div class="ra-param-card">
           <div class="ra-param-label-row">
-            <span class="ra-param-name-wrap"><span>Spectral Oversubtraction (&alpha;)</span></span>
+            <span class="ra-param-name-wrap"><span>Spectral Oversubtraction (&alpha;)</span><HelpBtn help-key="anc_oversubtraction" /></span>
             <span id="val-anc-alpha" class="ra-param-val">{{ alpha.toFixed(2) }}</span>
           </div>
           <input type="range" class="ra-param-slider" min="1.0" max="2.5" step="0.05" value="1.40" @input="alpha = parseFloat(val($event))">

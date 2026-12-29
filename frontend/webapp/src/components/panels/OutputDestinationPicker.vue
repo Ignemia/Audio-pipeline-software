@@ -6,6 +6,7 @@ import { withSavedDevice } from '../../workstation/deviceOptions';
 import { usePolling } from '../../workstation/polling';
 import { outputRouting, refreshDevices, refreshOutputRouting, setMasterDestination, unflagVirtualInput } from '../../workstation/wsOutputRouting';
 import { bridge } from '../../workstation/wsState';
+import HelpBtn from './HelpBtn.vue';
 
 
 const options = computed(() => {
@@ -60,7 +61,7 @@ usePolling(refreshOutputRouting, OUTPUT_ROUTING_POLL_MS, () => bridge.online);
 <template>
   <div class="ra-param-card ra-param-card--wide">
     <div class="ra-param-label-row">
-      <span class="ra-param-name-wrap"><span>Stream Into Virtual Input</span></span>
+      <span class="ra-param-name-wrap"><span>Stream Into Virtual Input</span><HelpBtn help-key="io_stream" /></span>
       <span class="ra-param-val ra-vout-status" :class="status.cls">{{ status.text }}</span>
     </div>
     <select v-select-face id="output-dest-select" class="ra-param-select" :disabled="!bridge.online" :value="outputRouting.masterDevice" @change="onSelect">

@@ -52,7 +52,7 @@ function setNum(key: string, event: Event): void {
         </div>
         <div class="ra-param-card ra-param-card--wide">
           <div class="ra-param-label-row">
-            <span class="ra-param-name-wrap"><span>Polarity Inversion</span></span>
+            <span class="ra-param-name-wrap"><span>Polarity Inversion</span><HelpBtn help-key="anc_polarity" /></span>
             <span class="ra-param-val">{{ nodeState.phaseInvert ? '180° Inverted' : '0° Normal' }}</span>
           </div>
           <div class="ra-seg-options">
@@ -68,7 +68,7 @@ function setNum(key: string, event: Event): void {
       <template #device>
         <div class="ra-param-card ra-param-card--wide">
           <div class="ra-param-label-row">
-            <span class="ra-param-name-wrap"><span>Hardware Sensor Device</span></span>
+            <span class="ra-param-name-wrap"><span>Hardware Sensor Device</span><HelpBtn help-key="anc_device" /></span>
           </div>
           <select v-select-face class="ra-form-select" @change="nodeState.dev = ($event.target as HTMLSelectElement).value">
             <option value="Realtek Audio (Rear Ambient Mic)" :selected="deviceName().includes('Realtek')">Realtek Audio (Rear Desk Mic)</option>
@@ -78,7 +78,7 @@ function setNum(key: string, event: Event): void {
         </div>
         <div class="ra-param-card ra-param-card--wide">
           <div class="ra-param-label-row">
-            <span class="ra-param-name-wrap"><span>Ring Buffer Length</span></span>
+            <span class="ra-param-name-wrap"><span>Ring Buffer Length</span><HelpBtn help-key="anc_buffer" /></span>
           </div>
           <select v-select-face class="ra-form-select" @change="nodeState.bufferLen = ($event.target as HTMLSelectElement).value">
             <option value="128">128 Samples (2.67 ms) — Ultra-Low Jitter</option>
@@ -90,7 +90,7 @@ function setNum(key: string, event: Event): void {
       <template #signal>
         <div class="ra-param-card">
           <div class="ra-param-label-row">
-            <span class="ra-param-name-wrap"><span>Ambient Pre-Filter Rumble Cut</span></span>
+            <span class="ra-param-name-wrap"><span>Ambient Pre-Filter Rumble Cut</span><HelpBtn help-key="anc_prefilter" /></span>
           </div>
           <select v-select-face class="ra-form-select" @change="nodeState.preFilter = ($event.target as HTMLSelectElement).value">
             <option value="none">Flat / No Cut</option>
@@ -100,7 +100,7 @@ function setNum(key: string, event: Event): void {
         </div>
         <div class="ra-param-card">
           <div class="ra-param-label-row">
-            <span class="ra-param-name-wrap"><span>Exact Fine Delay (Samples)</span></span>
+            <span class="ra-param-name-wrap"><span>Exact Fine Delay (Samples)</span><HelpBtn help-key="anc_fine_delay" /></span>
             <span id="val-ancin-spl" class="ra-param-val">{{ Math.round(toNumber(nodeState.delayComp) * 48) }} spl</span>
           </div>
           <input type="range" class="ra-param-slider" min="0" max="720" step="1" :value="Math.round(toNumber(nodeState.delayComp) * 48)"
@@ -108,7 +108,7 @@ function setNum(key: string, event: Event): void {
         </div>
         <div class="ra-param-card ra-param-card--wide">
           <div class="ra-param-label-row">
-            <span class="ra-param-name-wrap"><span>DC Offset Removal</span></span>
+            <span class="ra-param-name-wrap"><span>DC Offset Removal</span><HelpBtn help-key="anc_dc" /></span>
           </div>
           <div class="ra-seg-options">
             <button class="ra-seg-opt-btn is-active" @click="setNodeConfigMode('adv')">Enabled (Highpass 5Hz)</button>
