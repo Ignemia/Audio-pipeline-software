@@ -76,6 +76,25 @@ class TestSpeechGateFault:
         finally:
             pass
 
+    @pytest.mark.expects_node_faults
+    @pytest.mark.parametrize("policy", [K.POLICY_OPEN, K.POLICY_CLOSED])
+    def test_a_crashed_node_shows_its_fault(
+        self, monkeypatch: pytest.MonkeyPatch, policy: str
+    ) -> None:
+        """Telemetry and status say fault and no speech instead of the last good block."""
+        try:
+            node = self.c_CrashedNode(monkeypatch, {K.KEY_FAIL_POLICY: policy})
+            assert H.s_Metric(node, "speech_active") is True
+            H.s_Run(node, H.s_Tone(0.2))
+            assert H.s_Metric(node, K.TEL_FAULT) is True
+            assert H.s_Metric(node, "speech_active") is False
+            assert H.s_Metric(node, K.TEL_GAIN) == (1.0 if policy == K.POLICY_OPEN else 0.0)
+            assert node.m_get_vad_status().m_vad_fault is True
+        except Exception:
+            raise
+        finally:
+            pass
+
     @staticmethod
     def c_CrashedNode(monkeypatch: pytest.MonkeyPatch, params: dict[str, object]) -> Any:
         """A node that heard speech for a second and whose own code fails from now on."""

@@ -218,6 +218,26 @@ def Sgate_Publish_Block(
         pass
 
 
+def Sgate_Report_Fault(telemetry: NodeTelemetry, cfg: SpeechGateParameterConfig) -> float:
+    """Show a block the node could not process: fault, no speech, and the gain that is returned.
+
+    The fail policy decides that gain, except in OBSERVE, which never mutes.
+    """
+    gain = 1.0
+    try:
+        if cfg.m_gate_mode == GateOutputMode.GATE and cfg.m_fail_policy == FailPolicy.FAIL_CLOSED:
+            gain = 0.0
+        telemetry.m_set_custom_metric(T.VAD_FAULT, True)
+        telemetry.m_set_custom_metric(T.SPEECH_ACTIVE, False)
+        telemetry.m_set_custom_metric(T.VAD_STATE, VoiceActivityState.SILENT.value)
+        telemetry.m_set_custom_metric(T.GAIN_LINEAR, gain)
+        return gain
+    except Exception:
+        return gain
+    finally:
+        pass
+
+
 def Sgate_Build_Vad_Status(
     engine: SpeechDecisionEngine,
     cfg: SpeechGateParameterConfig,

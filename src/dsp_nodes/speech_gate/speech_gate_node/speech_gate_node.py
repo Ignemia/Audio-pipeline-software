@@ -20,7 +20,7 @@ from src.dsp_core import (
     VoiceActivityReason,
 )
 from src.dsp_math import BypassCrossfader, CircularDelayLine, DspUnitConverter
-from src.dsp_nodes.speech_gate.enums import FailPolicy, GateOutputMode, VadExecutionMode
+from src.dsp_nodes.speech_gate.enums import GateOutputMode, VadExecutionMode
 from src.dsp_nodes.speech_gate.gate_fade_envelope import GateFadeEnvelope
 from src.dsp_nodes.speech_gate.gate_scratch_buffers import GateScratchBuffers
 from src.dsp_nodes.speech_gate.speech_decision_engine import SpeechDecisionEngine
@@ -32,6 +32,7 @@ from src.dsp_nodes.speech_gate.speech_gate_node.utils import (
     Sgate_Initial_Open,
     Sgate_Is_Silent,
     Sgate_Log_Edge,
+    Sgate_Report_Fault,
     Sgate_Switch_Detector,
 )
 from src.dsp_nodes.speech_gate.speech_gate_param_keys import SpeechGateParamKeys as P
@@ -432,13 +433,13 @@ class SpeechGateNode(
         try:
             self.__m_silent = False
             self.__m_publisher.m_force_inactive(VoiceActivityReason.FAULT)
+            gain = Sgate_Report_Fault(self.m_telemetry, self.__m_cfg)
             n = int(audio_buffer.shape[0])
             if n > self.__m_scratch.m_get_capacity():
                 return audio_buffer
             delayed = self.__m_scratch.m_get_delayed(n)
             self.__m_delay.m_write_and_read(audio_buffer, delayed, self.__m_active_delay)
-            is_gate = self.__m_cfg.m_gate_mode == GateOutputMode.GATE  # OBSERVE never mutes
-            if is_gate and self.__m_cfg.m_fail_policy == FailPolicy.FAIL_CLOSED:
+            if gain == 0.0:
                 delayed.fill(0.0)
             return delayed
         except Exception:
