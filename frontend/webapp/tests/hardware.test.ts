@@ -51,12 +51,20 @@ test('what is not known says so', () => {
 });
 
 test('a look that failed is not "no graphics card"', async () => {
-  for (const [rating, words] of [['unknown', /Graphics\s*Unknown/], ['low', /Graphics\s*None found/]] as const) {
-    hardwareStore.report = readHardwareReport({ ...REPORT, graphics: [], graphics_rating: rating });
+  for (const [graphics, words] of [[null, /Graphics\s*Unknown/], [[], /Graphics\s*None found/]] as const) {
+    hardwareStore.report = readHardwareReport({ ...REPORT, graphics });
     const { page, unmount } = mountComponent(RaSettingsComputer);
     assert.match(page.textContent, words);
     unmount();
   }
+});
+
+test('a PC of which no part is known has no class', () => {
+  hardwareStore.report = readHardwareReport({ state: 'ready', tier: null, processor: {}, graphics: null, memory_mb: 0, warnings: [] });
+  const { page, unmount } = mountComponent(RaSettingsComputer);
+  assert.match(page.textContent, /Class\s*Unknown.*Graphics\s*Unknown/);
+  assert.doesNotMatch(page.textContent, /Mid-range|None found/);
+  unmount();
 });
 
 test('the hint is only for the chosen model on its device', () => {

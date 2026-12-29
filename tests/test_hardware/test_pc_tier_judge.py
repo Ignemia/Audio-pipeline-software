@@ -146,6 +146,7 @@ class TestPcTierJudge:
             assert PcTierJudge.s_Judge(HIGH, HIGH, HIGH) == HardwareTier.HIGH
             assert PcTierJudge.s_Judge(HIGH, LOW, HIGH) == HardwareTier.MID
             assert PcTierJudge.s_Judge(LOW, PartRating.UNKNOWN, LOW) == HardwareTier.MID
+            assert PcTierJudge.s_Judge(*(PartRating.UNKNOWN,) * 3) is None
         except Exception:
             raise
         finally:

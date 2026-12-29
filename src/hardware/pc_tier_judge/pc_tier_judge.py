@@ -96,14 +96,19 @@ class PcTierJudge:
     @staticmethod
     def s_Judge(
         processor: PartRating, graphics: PartRating, memory: PartRating
-    ) -> HardwareTier:
-        """Return BUDGET for three low parts, HIGH for three high ones, else MID."""
+    ) -> HardwareTier | None:
+        """Return BUDGET for three low parts, HIGH for three high ones, else MID.
+
+        None when no part is known.
+        """
         try:
             ratings = {processor, graphics, memory}
+            if ratings == {PartRating.UNKNOWN}:
+                return None
             if ratings == {PartRating.LOW}:
                 return HardwareTier.BUDGET
             return HardwareTier.HIGH if ratings == {PartRating.HIGH} else HardwareTier.MID
         except Exception:
-            return HardwareTier.MID
+            return None
         finally:
             pass

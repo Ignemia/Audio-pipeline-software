@@ -165,7 +165,8 @@ class TestHardwareReport:
             service = self.c_Service(monkeypatch, (0,) * 3, 4000, is_windows=False)
             service.m_check()
             report = service.m_get_report()
-            assert (report["state"], report["tier"], report["warnings"]) == ("ready", "mid", [])
+            assert (report["state"], report["tier"], report["warnings"]) == ("ready", None, [])
+            assert report["graphics"] is None  # an empty list would say that there is no card
             assert report["graphics_rating"] == "unknown" and report["memory_mb"] == 0
             broken = self.c_Service(monkeypatch, (), 0)
             monkeypatch.setattr(ComputerFacts, "s_GetMemoryMb", None)

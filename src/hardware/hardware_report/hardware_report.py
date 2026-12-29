@@ -15,7 +15,7 @@ class HardwareReport:
 
     m_state: ReportState
     m_facts: HardwareFacts
-    m_tier: HardwareTier
+    m_tier: HardwareTier | None  # None: no part is known
     m_processor_rating: PartRating
     m_graphics_rating: PartRating
     m_memory_rating: PartRating
@@ -26,9 +26,10 @@ class HardwareReport:
         """Return the answer of GET /api/hardware."""
         try:
             processor = self.m_facts.m_processor
+            cards = self.m_facts.m_graphics
             return {
                 HardwareReportKeys.STATE: self.m_state.value,
-                HardwareReportKeys.TIER: self.m_tier.value,
+                HardwareReportKeys.TIER: self.m_tier.value if self.m_tier else None,
                 HardwareReportKeys.PROCESSOR: {
                     HardwareReportKeys.NAME: processor.m_name,
                     HardwareReportKeys.CORES: processor.m_cores,
@@ -36,14 +37,16 @@ class HardwareReport:
                     HardwareReportKeys.THREADS: processor.m_threads,
                     HardwareReportKeys.RATING: self.m_processor_rating.value,
                 },
-                HardwareReportKeys.GRAPHICS: [
+                HardwareReportKeys.GRAPHICS: None  # nobody could look
+                if cards is None
+                else [
                     {
                         HardwareReportKeys.KEY: card.m_key,
                         HardwareReportKeys.NAME: card.m_name,
                         HardwareReportKeys.MEMORY_MB: card.m_memory_mb,
                         HardwareReportKeys.USED_BY_GAMES: card.m_is_game_card,
                     }
-                    for card in self.m_facts.m_graphics or ()
+                    for card in cards
                 ],
                 HardwareReportKeys.GRAPHICS_RATING: self.m_graphics_rating.value,
                 HardwareReportKeys.MEMORY_MB: self.m_facts.m_memory_mb,
