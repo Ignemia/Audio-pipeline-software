@@ -145,17 +145,6 @@ class AuditionRenderer:
         finally:
             pass
 
-    def m_reset(self) -> bool:
-        """End a running fade and reset every clone."""
-        try:
-            self.__m_crossfader.m_reset()
-            self.__m_shadow_pool.m_reset_all()
-            return True
-        except Exception:
-            return False
-        finally:
-            pass
-
     def m_begin_block(self, sample_count: int) -> bool:
         """DSP thread: get the buffer and the clones ready for the next block."""
         try:

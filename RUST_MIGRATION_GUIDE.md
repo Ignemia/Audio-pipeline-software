@@ -180,7 +180,7 @@ A port can be judged against these without writing new Python:
 
 ### 6.5 Behaviours To Decide Before or During a Port
 
-- `KD-003`: resolved in M11.2 Step 4 (`AudioPipelineService.m_reset_all_nodes()` now resets audition shadow clones via `AuditionShadowPool.m_reset_all()` — see `KNOWN_DEFECTS.md`).
+- `KD-003`: resolved in M11.2 Step 4 (every audio start, `AudioPipelineService.m_update_sample_rate()`, also resets the audition shadow clones via `AuditionShadowPool.m_reset_all()` — see `KNOWN_DEFECTS.md`).
 - Gate floor tracker (stationarity-gated median of sub-window means) and the AEC MCRA tracker (two-buffer running minimum) are different algorithms; only the latter is a shared primitive (`SubWindowMinimum`).
 - The gate envelope is a per-sample loop; a vectorised envelope follower was deliberately not introduced in Python.
 - Live open-speaker verification (`KD-001`, `KD-002`) is still pending for the Python AEC/gate and should precede any port of those two nodes.

@@ -17,7 +17,7 @@ class TestResetAllNodes:
     """Pins the surviving reset_all_nodes behaviour."""
 
     def test_resets_every_graph_node_and_crossfader(self) -> None:
-        """Verify m_reset_all_nodes resets live nodes and active/previous shadow clones."""
+        """An audio start resets live nodes, both sides of the shadow clones and the fade."""
         try:
             graph = AudioGraphService()
             nodes: list[ResetSpyNode] = [
@@ -56,7 +56,7 @@ class TestResetAllNodes:
             fade = vars(audition)["_AuditionRenderer__m_crossfader"]
             assert fade.m_is_active()  # a block is shorter than the fade
 
-            assert pipe.m_reset_all_nodes() is True
+            assert pipe.m_update_sample_rate(48000).m_is_ok()
             assert not fade.m_is_active()
             assert all(isinstance(n, ResetSpyNode) and n.m_reset_calls >= 1 for n in nodes)
             assert active_shadow.m_reset_calls == pre_active_resets + 1

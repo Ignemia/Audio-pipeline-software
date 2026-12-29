@@ -152,18 +152,6 @@ class AudioPipelineService:
         finally:
             pass
 
-    def m_reset_all_nodes(self) -> bool:
-        """Reset all registered nodes, audition shadow clones, and crossfade state."""
-        try:
-            for node in self.__m_graph.m_get_all_nodes():
-                node.m_reset()
-                node.m_get_fault_state().m_clear()
-            return self.__m_audition.m_reset()
-        except Exception:
-            return False
-        finally:
-            pass
-
     def m_start_async_workers(self) -> int:
         """Start every graph and shadow-clone worker thread (engine start); returns the count."""
         try:

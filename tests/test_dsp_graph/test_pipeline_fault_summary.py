@@ -38,7 +38,7 @@ class TestPipelineFaultSummary:
             assert summary.m_get_last_error().startswith("RuntimeError: boom")
 
             probe.m_broken = False
-            assert pipeline.m_reset_all_nodes()
+            assert pipeline.m_update_sample_rate(pipeline.m_sample_rate).m_is_ok()
             pipeline.m_process_block(block)
             cleared = pipeline.m_build_fault_summary()
             assert cleared.m_get_bypassed_ids() == () and cleared.m_get_failing_ids() == ()

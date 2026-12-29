@@ -663,7 +663,7 @@ Rejected: opening at once on any sound and closing when Silero disagrees. It nee
 - Leftover from an earlier refactor; the shadow-pool reset was never wired into the surviving method.
 
 #### Resolution
-- **Fixed in M11.2 Step 4**: `AudioPipelineService.m_reset_all_nodes()` calls `AuditionShadowPool.m_reset_all()` alongside resetting all graph nodes and the crossfader (`ParametricCrossfader`), and `AudioNode.m_reset()` was updated to reset telemetry `peak_dbfs`/`rms_dbfs` to `SILENCE_DBFS`. Verified in `tests/test_dsp_graph/test_reset_all_nodes.py::TestResetAllNodes::test_resets_every_graph_node_and_crossfader`, which asserts that live nodes and the active and previous shadow clones are reset.
+- **Fixed in M11.2 Step 4**: `AudioPipelineService.m_reset_all_nodes()` calls `AuditionShadowPool.m_reset_all()` alongside resetting all graph nodes and the crossfader (`ParametricCrossfader`), and `AudioNode.m_reset()` was updated to reset telemetry `peak_dbfs`/`rms_dbfs` to `SILENCE_DBFS`. Verified in `tests/test_dsp_graph/test_reset_all_nodes.py::TestResetAllNodes::test_resets_every_graph_node_and_crossfader`, which asserts that live nodes and the active and previous shadow clones are reset. The method was removed later: the app resets all of this with `m_update_sample_rate()` at every audio start, which the test now calls.
 
 ---
 
