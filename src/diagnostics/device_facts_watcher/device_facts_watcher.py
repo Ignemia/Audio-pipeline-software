@@ -6,6 +6,7 @@ from typing import Any
 from src.diagnostics.enums import RuntimeEventCategory
 from src.diagnostics.i_probe_watcher import IProbeWatcher
 from src.diagnostics.runtime_log import RuntimeLog
+from src.dsp_core import DspLogSeverity
 
 
 class DeviceFactsWatcher(IProbeWatcher):
@@ -23,8 +24,10 @@ class DeviceFactsWatcher(IProbeWatcher):
             pass
 
     def m_poll(self) -> int:
-        """Log the facts once, then their changes."""
+        """Log the facts once, then their changes; without --dev nothing is read."""
         try:
+            if not RuntimeLog.s_IsEnabled(DspLogSeverity.INFO):
+                return 0
             facts = dict(self.__m_read_facts())
             category = RuntimeEventCategory.DEVICE
             if not self.__m_baseline:
