@@ -35,6 +35,27 @@ test('a new card lands between its neighbours of the usual order', () => {
   assert.deepEqual(wires(), order.slice(1).map((id, at) => `${order[at]} ${id} pin-in`).sort());
 });
 
+test('a new card goes into the sound path, past a card that is not wired', () => {
+  connectNodes('input', 'pin-out', 'comp', 'pin-in');
+  graphEdges.value = graphEdges.value.filter((wire) => wire.toNode !== 'gate' && wire.fromNode !== 'gate');
+  addNode('aec');
+  assert.deepEqual(wires(), ['aec comp pin-in', 'comp output pin-in', 'input aec pin-in']);
+});
+
+test('a card that leads out of the sound path does not take the new one with it', () => {
+  connectNodes('input', 'pin-out', 'comp', 'pin-in'); // the gate still hears the microphone
+  addNode('aec');
+  assert.deepEqual(wires(), ['aec comp pin-in', 'comp output pin-in', 'input aec pin-in', 'input gate pin-in']);
+});
+
+test('without a wired path a new card gets no wires', () => {
+  graphEdges.value = graphEdges.value.filter(({ toNode }) => toNode !== 'output');
+  const before = wires();
+  addNode('aec');
+  assert.equal(activeNodes.has('aec'), true);
+  assert.deepEqual(wires(), before);
+});
+
 test('removing a card closes the gap, and adding it again gives the same wires', () => {
   const before = wires();
   removeNode('gate');

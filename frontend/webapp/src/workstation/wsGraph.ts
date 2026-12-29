@@ -8,6 +8,7 @@ import { saveNodeByHand } from './nodeSave';
 import { showToast } from './toast';
 import { syncGraphEdges } from './graphSave';
 import { saveCardPlaces } from './settingsSave';
+import { computeMasterWiredNodeIds } from './wsAudition';
 import { activeNodes, CANONICAL_MAIN_CHAIN, graphEdges, isNodeActive, nodePositions, nodeStates } from './wsState';
 
 /** A copy of the wires, to go back to. */
@@ -110,27 +111,21 @@ function isLinked(edges: GraphEdge[], from: NodeId, to: NodeId): boolean {
   return edges.some((wire) => wire.fromNode === from && wire.toNode === to);
 }
 
-/** Wire a newly added node into the chain. */
+/**
+ * Put a newly added node into the sound path, behind the nearest node of the usual order that the sound
+ * runs through. A card beside the path does not count. Without a path the new card stays without wires.
+ */
 function addChainNodeWiring(type: NodeId, edges: GraphEdge[]): GraphEdge[] {
-  let next = edges;
-  const chain = CANONICAL_MAIN_CHAIN;
-  const pred = chain.slice(0, Math.max(0, chain.indexOf(type))).reverse().find(isUsable);
-  const succ = nextUsableInChain(type);
-  if (!pred) return next;
-  const outEdge = next.find((graphEdge) => graphEdge.fromNode === pred && graphEdge.toNode !== type);
-  if (outEdge) {
-    next = next.filter((graphEdge) => graphEdge.id !== outEdge.id);
-    if (!isLinked(next, pred, type)) next.push(edge(`e_${Date.now()}_${type}_in`, pred, type, 'pin-in'));
-    if (!isLinked(next, type, outEdge.toNode)) {
-      next.push(edge(`e_${Date.now()}_${type}_out`, type, outEdge.toNode, outEdge.toPin));
-    }
-    return next;
-  }
-  if (!isLinked(next, pred, type)) next.push(edge(`e_${Date.now()}_${type}_in`, pred, type, 'pin-in'));
-  if (succ && !isLinked(next, type, succ)) {
-    next.push(edge(`e_${Date.now()}_${type}_out`, type, succ, succ === 'anc_filter' ? 'pin-in-main' : 'pin-in'));
-  }
-  return next;
+  const path = new Set(computeMasterWiredNodeIds());
+  if (path.has(type)) return edges;
+  const before = CANONICAL_MAIN_CHAIN.slice(0, CANONICAL_MAIN_CHAIN.indexOf(type)).reverse().find((id) => path.has(id));
+  const split = edges.find((wire) => wire.fromNode === before && path.has(wire.toNode));
+  if (!before || !split) return edges;
+  return [
+    ...edges.filter((wire) => wire !== split && wire.fromNode !== type && wire.toNode !== type),
+    edge(`e_${Date.now()}_${type}_in`, before, type, 'pin-in'),
+    edge(`e_${Date.now()}_${type}_out`, type, split.toNode, split.toPin),
+  ];
 }
 
 /** Why a node cannot be added now: the line in the add node menu and the toast. */
@@ -162,7 +157,7 @@ export function addNode(type: NodeId): void {
   const previousActiveNodes = Array.from(activeNodes);
   activeNodes.add(type);
   if (type === 'anc_filter') graphEdges.value = addAncFilterWiring([...graphEdges.value]);
-  else if (type !== 'anc_input') graphEdges.value = addChainNodeWiring(type, [...graphEdges.value]);
+  else if (type !== 'anc_input') graphEdges.value = addChainNodeWiring(type, graphEdges.value);
   void syncGraphEdges(previousEdges, previousActiveNodes);
 }
 
