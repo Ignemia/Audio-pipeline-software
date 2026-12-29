@@ -35,7 +35,7 @@ class TestRouteRegistration:
         [
             DenoiseController(MagicMock(), MagicMock(), MagicMock()),
             DeviceController(MagicMock()),
-            OutputRoutingController(MagicMock(), MagicMock(), write_lock=threading.RLock()),
+            OutputRoutingController(MagicMock(), write_lock=threading.RLock()),
         ],
     )
     def test_controller_reports_a_refused_route(

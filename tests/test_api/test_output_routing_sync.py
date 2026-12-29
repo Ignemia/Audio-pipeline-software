@@ -84,7 +84,7 @@ class TestOutputRoutingSync:
             rig = OutputRoutingRig()
             try:
                 opens = self.s_RouteAll(rig)
-                assert rig.m_ctrl.m_apply_saved()
+                assert rig.m_routing.m_apply_saved()
                 assert len(rig.m_factory.m_output_opens) == opens
                 state = self.s_Sink(rig, OutputSinkJsonKeys.MASTER)[OutputSinkJsonKeys.STATE]
                 assert state == OutputSinkState.STREAMING.value

@@ -58,7 +58,7 @@ class SettingsController(BaseApiController):
 
         on_hydrated runs after a replace, reset or import has been hydrated and persisted, so
         services holding their own runtime copy (server-side output routing) re-sync to it.
-        write_lock (shared with OutputRoutingController) serialises replace, reset and import
+        write_lock (shared with OutputRoutingService) serialises replace, reset and import
         against routing writes, so a replace cannot write back a stale routing snapshot.
         """
         try:

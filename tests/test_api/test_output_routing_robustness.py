@@ -99,7 +99,7 @@ class TestOutputRoutingRobustness:
                     raise RuntimeError("scan failed")
 
                 with pytest.raises(RuntimeError):
-                    rig.m_ctrl.m_run_refresh(failing_scan)
+                    rig.m_routing.m_run_refresh(failing_scan)
                 assert first is not None and first.m_closed
                 assert rig.m_factory.m_last_output_stream is not first
                 state = self.s_Master(rig)[OutputSinkJsonKeys.STATE]
@@ -174,26 +174,26 @@ class TestOutputRoutingRobustness:
         try:
             rig = OutputRoutingRig()
             try:
-                assert rig.m_ctrl.m_retry_failed() == 0
+                assert rig.m_routing.m_retry_failed() == 0
                 rig.m_put({SettingsJsonKeys.MASTER_OUTPUT_DEVICE: CABLE})
                 stream = rig.m_factory.m_last_output_stream
                 assert stream is not None
                 stream.m_stop()
                 opens = len(rig.m_factory.m_output_opens)
                 for _ in range(K.STOPPED_CONFIRM_CHECKS - 1):
-                    assert rig.m_ctrl.m_retry_failed() == 0
-                assert rig.m_ctrl.m_retry_failed() == 1
+                    assert rig.m_routing.m_retry_failed() == 0
+                assert rig.m_routing.m_retry_failed() == 1
                 assert len(rig.m_factory.m_output_opens) == opens + 1
                 state = self.s_Master(rig)[OutputSinkJsonKeys.STATE]
                 assert state == OutputSinkState.STREAMING.value
-                assert rig.m_ctrl.m_retry_failed() == 0
+                assert rig.m_routing.m_retry_failed() == 0
                 rig.m_put(
                     {
                         SettingsJsonKeys.USER_VIRTUAL_OUTPUTS: [MIC],
                         SettingsJsonKeys.MASTER_OUTPUT_DEVICE: MIC,
                     }
                 )
-                assert rig.m_ctrl.m_retry_failed() == 0
+                assert rig.m_routing.m_retry_failed() == 0
                 assert self.s_Master(rig)[OutputSinkJsonKeys.STATE] == OutputSinkState.ERROR.value
             finally:
                 rig.m_close()
@@ -211,13 +211,13 @@ class TestOutputRoutingRobustness:
                 rig.m_factory.m_fail_device_indices.add(cable_idx)
                 rig.m_put({SettingsJsonKeys.MASTER_OUTPUT_DEVICE: CABLE})
                 assert self.s_Master(rig)[OutputSinkJsonKeys.STATE] == OutputSinkState.ERROR.value
-                assert rig.m_ctrl.m_retry_failed() == 1
+                assert rig.m_routing.m_retry_failed() == 1
                 assert self.s_Master(rig)[OutputSinkJsonKeys.STATE] == OutputSinkState.ERROR.value
                 rig.m_factory.m_fail_device_indices.discard(cable_idx)
-                assert rig.m_ctrl.m_retry_failed() == 1
+                assert rig.m_routing.m_retry_failed() == 1
                 state = self.s_Master(rig)[OutputSinkJsonKeys.STATE]
                 assert state == OutputSinkState.STREAMING.value
-                assert rig.m_ctrl.m_retry_failed() == 0
+                assert rig.m_routing.m_retry_failed() == 0
             finally:
                 rig.m_close()
         except Exception:
@@ -243,7 +243,7 @@ class TestOutputRoutingRobustness:
 
             monkeypatch.setattr(rig.m_engine.m_output_bus, "m_get_master", Break_Bus)
             with pytest.raises(RuntimeError, match="bus gone"):
-                rig.m_ctrl.m_retry_failed()
+                rig.m_routing.m_retry_failed()
         except Exception:
             raise
         finally:

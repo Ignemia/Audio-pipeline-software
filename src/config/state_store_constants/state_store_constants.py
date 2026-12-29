@@ -57,5 +57,7 @@ class StateStoreConstants:
     MSG_SOLO_NOT_RESET: str = "The copies of the nodes for the monitor could not be reset"
     MSG_SPEAKER_CAPTURE: str = "The echo canceller runs without the sound of the speakers"
     MSG_WIRING_NOT_APPLIED: str = "The wiring could not be applied on the DSP worker"
+    MSG_MONITOR_NOT_MOVED: str = "The monitor could not be moved to another output"
+    MSG_MONITOR_NAME_STR: str = "Field 'monitor_device_name' must be a string"
     MSG_ENGINE_RECONF_WARN_PREFIX: str = "Engine reconfigure warning"
 

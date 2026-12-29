@@ -41,6 +41,7 @@ from src.audio import (
     LoopbackReferenceService,
 )
 from src.config import (
+    OutputRoutingService,
     PipelineStateStoreService,
     RuntimeEnvironmentMode,
     RuntimeEnvironmentPolicy,
@@ -138,7 +139,7 @@ class ApiHarness:
             self.m_vad_hook: VadHookBroadcasterService = SpeechGateApiWiring.s_BuildHook(
                 self.m_pipeline, self.m_engine
             )
-            self.m_output_routing: OutputRoutingController
+            self.m_output_routing: OutputRoutingService
             self.m_router: ApiRouter = ApiRouter()
             self.m_server: HttpControlServerService = self.__m_wire_server()
             assert self.m_server.m_start().m_is_ok()
@@ -154,7 +155,7 @@ class ApiHarness:
             guard = HostOriginGuard.s_Build(self.HOST)
             write_lock = threading.RLock()
             telemetry_stream = TelemetryStreamService(source=self.m_telemetry)
-            self.m_output_routing = OutputRoutingController(
+            self.m_output_routing = OutputRoutingService(
                 engine=self.m_engine,
                 discovery=self.m_discovery,
                 state_store=self.m_state_store,
@@ -179,7 +180,7 @@ class ApiHarness:
                     virtual_classifier=self.m_output_routing.m_classify,
                     refresh_guard=self.m_output_routing.m_run_refresh,
                 ),
-                self.m_output_routing,
+                OutputRoutingController(self.m_output_routing, write_lock=write_lock),
                 EngineControlController(
                     self.m_engine,
                     self.m_discovery,

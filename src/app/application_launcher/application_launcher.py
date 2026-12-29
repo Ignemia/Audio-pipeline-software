@@ -51,6 +51,7 @@ from src.common import RepositoryRoot
 from src.config import (
     EnvironmentConstants,
     ISettingsRepository,
+    OutputRoutingService,
     PipelineStateStoreService,
     RuntimeEnvironmentPolicy,
     SettingsRuntimeHydrator,
@@ -151,7 +152,7 @@ class ApplicationLauncher:
             # One write gate for routing writes, settings replace/reset/import, device refresh
             # and reconnect, so they never interleave across HTTP request threads.
             self.__m_write_lock: threading.RLock = threading.RLock()
-            self.__m_output_routing: OutputRoutingController = OutputRoutingController(
+            self.__m_output_routing: OutputRoutingService = OutputRoutingService(
                 engine=self.__m_engine,
                 discovery=self.__m_discovery,
                 state_store=self.__m_state_store,
@@ -221,7 +222,9 @@ class ApplicationLauncher:
                     virtual_classifier=self.__m_output_routing.m_classify,
                     refresh_guard=self.__m_input_pass.m_run_refresh,
                 ).m_register_routes(router),
-                self.__m_output_routing.m_register_routes(router),
+                OutputRoutingController(
+                    self.__m_output_routing, write_lock=self.__m_write_lock
+                ).m_register_routes(router),
                 EngineControlController(
                     engine=self.__m_engine,
                     discovery=self.__m_discovery,

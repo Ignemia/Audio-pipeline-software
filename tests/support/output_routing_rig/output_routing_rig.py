@@ -1,4 +1,4 @@
-"""Hardware-free OutputRoutingController rig: mock engine, VB-Cable discovery, in-memory store."""
+"""Hardware-free output routing rig: mock engine, VB-Cable discovery, in-memory store."""
 
 import threading
 
@@ -20,6 +20,7 @@ from src.audio import (
 )
 from src.config import (
     InMemorySettingsRepository,
+    OutputRoutingService,
     PipelineStateStoreService,
     SettingsRuntimeHydrator,
 )
@@ -78,11 +79,14 @@ class OutputRoutingRig:
             )
             self.m_store.m_initialize()
             self.m_lock: threading.RLock = threading.RLock()
-            self.m_ctrl: OutputRoutingController = OutputRoutingController(
+            self.m_routing: OutputRoutingService = OutputRoutingService(
                 engine=self.m_engine,
                 discovery=self.m_discovery,
                 state_store=self.m_store,
                 write_lock=self.m_lock,
+            )
+            self.m_ctrl: OutputRoutingController = OutputRoutingController(
+                self.m_routing, write_lock=self.m_lock
             )
             self.m_hydrator: SettingsRuntimeHydrator = SettingsRuntimeHydrator(
                 self.m_discovery, self.m_graph, pipeline, self.m_engine
@@ -91,13 +95,13 @@ class OutputRoutingRig:
                 self.m_store,
                 self.m_hydrator,
                 graph=self.m_graph,
-                on_hydrated=self.m_ctrl.m_apply_saved,
+                on_hydrated=self.m_routing.m_apply_saved,
                 write_lock=self.m_lock,
             )
             self.m_devices: DeviceController = DeviceController(
                 self.m_discovery,
-                virtual_classifier=self.m_ctrl.m_classify,
-                refresh_guard=self.m_ctrl.m_run_refresh,
+                virtual_classifier=self.m_routing.m_classify,
+                refresh_guard=self.m_routing.m_run_refresh,
             )
         except Exception:
             raise
@@ -117,7 +121,7 @@ class OutputRoutingRig:
                 self.m_browser_stream,
                 state_store=self.m_store,
                 command_executor=executor,
-                on_reconfigured=self.m_ctrl.m_apply_saved,
+                on_reconfigured=self.m_routing.m_apply_saved,
             )
         except Exception:
             raise

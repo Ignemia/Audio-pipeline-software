@@ -60,7 +60,7 @@ class EngineControlController(BaseApiController):
         """Bind the services; get_voice_delay_ms returns the total delay of the voice.
 
         on_reconfigured runs after every engine reconfigure of this controller, so the output sinks
-        (OutputRoutingController.m_apply_saved) follow a new buffer size.
+        (OutputRoutingService.m_apply_saved) follow a new buffer size.
         """
         try:
             self.__m_on_reconfigured: Callable[[], bool] | None = on_reconfigured

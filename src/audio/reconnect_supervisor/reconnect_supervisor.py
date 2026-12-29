@@ -19,7 +19,7 @@ class ReconnectSupervisor:
 
     A start after a timed-out stop lets the present thread go on (WorkerThread), so two passes
     never run side by side. Reopening after shutdown is prevented by the pass itself
-    (OutputRoutingController.m_shutdown under the write gate).
+    (OutputRoutingService.m_shutdown under the write gate).
     """
 
     def __init__(

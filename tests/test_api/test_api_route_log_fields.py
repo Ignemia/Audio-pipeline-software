@@ -22,8 +22,7 @@ class TestApiRouteLogFields:
             router = ApiRouter()
             DenoiseController(MagicMock(), MagicMock(), MagicMock()).m_register_routes(router)
             DeviceController(MagicMock()).m_register_routes(router)
-            OutputRoutingController(
-                MagicMock(), MagicMock(), write_lock=threading.RLock()
+            OutputRoutingController(MagicMock(), write_lock=threading.RLock()
             ).m_register_routes(router)
             EqPresetController(MagicMock(), threading.RLock()).m_register_routes(router)
             ProfileController(MagicMock(), threading.RLock()).m_register_routes(router)

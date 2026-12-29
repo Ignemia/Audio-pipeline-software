@@ -66,7 +66,7 @@ class TestFailedSideResultsApi:
             engine_api = rig.m_build_engine_ctrl()
             reset = rig.m_settings.m_reset_settings({}, {})
             assert ControllerConstants.WARN_OUTPUTS not in reset.m_get_message()
-            monkeypatch.setattr(rig.m_ctrl, "m_apply_master", lambda: False)
+            monkeypatch.setattr(rig.m_routing, "m_apply_master", lambda: False)
 
             answers = (
                 rig.m_settings.m_reset_settings({}, {}),

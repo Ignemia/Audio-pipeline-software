@@ -59,7 +59,7 @@ class MicReconnectRig:
     def __m_run_refresh(
         self, scan_devices: Callable[[], ServiceResult[list[AudioDeviceInfo]]]
     ) -> ServiceResult[list[AudioDeviceInfo]]:
-        """Count refreshes and run the scan, like OutputRoutingController.m_run_refresh."""
+        """Count refreshes and run the scan, like OutputRoutingService.m_run_refresh."""
         try:
             self.m_refresh_calls += 1
             return scan_devices()

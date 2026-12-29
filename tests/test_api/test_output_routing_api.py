@@ -13,7 +13,7 @@ from src.api import (
     OutputRoutingConstants,
 )
 from src.audio import MonitorOutputTarget, OutputSinkJsonKeys
-from src.config import SettingsJsonKeys
+from src.config import SettingsJsonKeys, StateStoreConstants
 from src.dsp_core import ServiceResult, StatusCode
 from tests.support.output_routing_rig import OutputRoutingRig
 
@@ -181,7 +181,7 @@ class TestOutputRoutingApi:
                 }
                 res = rig.m_ctrl.m_put_routing({}, patch)
                 assert res.m_get_code() == StatusCode.INVALID_PARAMETER
-                assert res.m_get_message() == OutputRoutingConstants.MSG_MONITOR_NAME_STR
+                assert res.m_get_message() == StateStoreConstants.MSG_MONITOR_NAME_STR
                 assert rig.m_store.m_get_state_dict() == before
                 assert not rig.m_engine.m_output_bus.m_get_monitor().m_is_active()
             finally:
@@ -257,7 +257,7 @@ class TestOutputRoutingApi:
                 sources = {v["name"]: v[OutputRoutingConstants.KEY_VIRTUAL_SOURCE] for v in virt}
                 assert sources == {CABLE: "auto", SCARLETT: "user"}
                 dev_ctrl = DeviceController(
-                    rig.m_discovery, virtual_classifier=rig.m_ctrl.m_classify
+                    rig.m_discovery, virtual_classifier=rig.m_routing.m_classify
                 )
                 payload = dev_ctrl.m_get_devices({}, {}).m_get_data()
                 assert payload is not None

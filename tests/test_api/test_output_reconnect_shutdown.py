@@ -91,7 +91,7 @@ class TestOutputReconnectShutdown:
                 def retry_pass() -> int:
                     """Signal entry and invoke m_retry_failed."""
                     entered.set()
-                    return rig.m_ctrl.m_retry_failed()
+                    return rig.m_routing.m_retry_failed()
 
                 sup = ReconnectSupervisor(retry_pass, 0.01, 0.05)
                 with rig.m_lock:
@@ -101,7 +101,7 @@ class TestOutputReconnectShutdown:
                     assert not sup.m_stop(BLOCKED_STOP_TIMEOUT_S)
                     assert sup.m_is_running()
                 assert in_resolve.wait(JOIN_TIMEOUT_S)
-                shutdown = threading.Thread(target=rig.m_ctrl.m_shutdown)
+                shutdown = threading.Thread(target=rig.m_routing.m_shutdown)
                 shutdown.start()
                 shutdown.join(BLOCKED_STOP_TIMEOUT_S)
                 assert shutdown.is_alive()
@@ -111,7 +111,7 @@ class TestOutputReconnectShutdown:
                 assert sup.m_stop(JOIN_TIMEOUT_S)
                 opens = len(factory.m_output_opens)
                 assert not self.s_MasterStreaming(rig)
-                assert rig.m_ctrl.m_retry_failed() == 0
+                assert rig.m_routing.m_retry_failed() == 0
                 assert len(factory.m_output_opens) == opens
             finally:
                 rig.m_close()
@@ -163,15 +163,15 @@ class TestOutputReconnectShutdown:
             try:
                 rig.m_put({SettingsJsonKeys.MASTER_OUTPUT_DEVICE: CABLE})
                 assert self.s_MasterStreaming(rig)
-                assert rig.m_ctrl.m_shutdown()
-                assert rig.m_ctrl.m_is_shut_down()
+                assert rig.m_routing.m_shutdown()
+                assert rig.m_routing.m_is_shut_down()
                 assert not self.s_MasterStreaming(rig)
                 opens = len(rig.m_factory.m_output_opens)
-                assert not rig.m_ctrl.m_apply_saved()
+                assert not rig.m_routing.m_apply_saved()
                 rig.m_ctrl.m_put_routing({}, {SettingsJsonKeys.MASTER_OUTPUT_DEVICE: CABLE})
-                rig.m_ctrl.m_run_refresh(lambda: ServiceResult.s_Ok([]))
-                assert rig.m_ctrl.m_retry_failed() == 0
-                assert rig.m_ctrl.m_shutdown()
+                rig.m_routing.m_run_refresh(lambda: ServiceResult.s_Ok([]))
+                assert rig.m_routing.m_retry_failed() == 0
+                assert rig.m_routing.m_shutdown()
                 assert len(rig.m_factory.m_output_opens) == opens
                 assert not self.s_MasterStreaming(rig)
             finally:
