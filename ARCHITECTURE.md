@@ -85,7 +85,7 @@ The rules of the codebase (one class per directory and file, where module-level 
 | **Speech hook broadcaster** | `VadHookBroadcasterService` | server start | server stop | yes | Push-to-talk events |
 | **`output-reconnect`** and **`input-reconnect`** | two `ReconnectSupervisor` | app start | app stop | yes | Reconnect passes (table below) |
 | **Model download** | `ModelDownloadService` | a download request | with the download | yes | Fetches and checks a model |
-| **Settings flush timer** | `PipelineStateStoreService` (`DebouncedFlushTimer`) | a settings change | fires once, or `m_shutdown` | yes | Saves the settings file |
+| **Settings flush timer** | `PipelineStateStoreService` (`DebouncedFlushTimer`) | a settings change | fires once, or `m_shutdown`; again after a longer wait when the save failed | yes | Saves the settings file |
 | **Log writer and probes** | `DiagnosticsBootstrapper` (`RuntimeLog`, engine status, telemetry trace, debug capture) | app start (the trace and capture threads only with `--telemetry`) | app stop, the log writer last | yes | Section 6c |
 | **Denoise supervisor** | `DenoiseSupervisor` | `main.py` | exit or restart | **no** | One denoise model per session (section 10) |
 | **Game warning window and its hotkeys** | `GameWarningWindow`, `GlobalHotkeyListener` | a warning is shown | the warning is closed | yes | Native window and global keys |

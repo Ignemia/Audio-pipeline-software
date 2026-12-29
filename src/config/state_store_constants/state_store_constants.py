@@ -7,6 +7,8 @@ class StateStoreConstants:
     DEBOUNCE_TIMER_NAME: str = "SimplyVoiceSettingsAutosave"
     AUTOSAVE_DEBOUNCE_SEC: float = 0.25
     MIN_DEBOUNCE_SEC: float = 0.01
+    AUTOSAVE_RETRY_SEC: float = 5.0  # doubled after every failure
+    AUTOSAVE_RETRY_MAX_SEC: float = 300.0
     MSG_INITIALIZED: str = "Pipeline state store initialized"
     MSG_LOAD_FAILED: str = "Settings could not be loaded"
     MSG_UPDATE_FAILED: str = "The settings change failed"
@@ -18,6 +20,7 @@ class StateStoreConstants:
     MSG_REPLACE_FAILED: str = "Replacing the settings failed"
     MSG_RESET_FAILED: str = "Resetting the settings failed"
     MSG_FLUSH_FAILED: str = "Saving the settings failed"
+    MSG_AUTOSAVE_FAILED: str = "The changed settings could not be saved yet"
     MSG_SHUTDOWN_FAILED: str = "Shutting down the settings store failed"
     MSG_GLOBAL_UPDATED: str = "Global settings updated"
     MSG_NODE_UPDATED: str = "Node settings updated"

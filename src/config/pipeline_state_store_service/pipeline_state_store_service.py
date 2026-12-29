@@ -37,6 +37,8 @@ class PipelineStateStoreService(ISettingsDocumentStore):
             self.__m_origin: StorageOrigin = StorageOrigin.FACTORY_DEFAULTS
             self.__m_warnings: list[str] = []
             self.__m_notice: str = ""
+            self.__m_notice_after_save: str = ""
+            self.__m_retry_sec: float = StateStoreConstants.AUTOSAVE_RETRY_SEC
             self.__m_dirty: bool = False
             self.__m_revision: int = 0
             self.__m_save_count: int = 0
@@ -70,11 +72,12 @@ class PipelineStateStoreService(ISettingsDocumentStore):
                     RuntimeLog.s_Warning(warning, RuntimeEventCategory.SETTINGS)
                 self.__m_notice = outcome.m_get_notice()
                 self.__m_last_saved_iso = self.__m_document.m_get_saved_at_iso()
-                self.__m_dirty = False
+                self.__m_notice_after_save = outcome.m_get_notice_after_save()
 
                 stale = outcome.m_was_migrated() or self.__m_origin == StorageOrigin.DISK_BACKUP
-                if stale and self.m_flush_now().m_is_ok():
-                    self.__m_add_notice_locked(outcome.m_get_notice_after_save())
+                self.__m_dirty = stale
+                if stale:
+                    self.__m_save_automatically_locked()
 
                 return ServiceResult.s_Ok(outcome, StateStoreConstants.MSG_INITIALIZED)
         except Exception as exc:
@@ -150,7 +153,7 @@ class PipelineStateStoreService(ISettingsDocumentStore):
         """Mark dirty and (re)start the debounce wait while holding __m_lock."""
         try:
             self.__m_dirty = True
-            return self.__m_timer.m_schedule()
+            return self.__m_timer.m_schedule() or self.__m_save_automatically_locked()
         except Exception:
             return False
         finally:
@@ -162,7 +165,39 @@ class PipelineStateStoreService(ISettingsDocumentStore):
             with self.__m_lock:
                 if not self.__m_timer.m_is_current(expected_gen) or not self.__m_dirty:
                     return False
-                return self.m_flush_now().m_is_ok()
+                return self.__m_save_automatically_locked()
+        except Exception:
+            return False
+        finally:
+            pass
+
+    def __m_save_automatically_locked(self) -> bool:
+        """Save without a request that could take the answer: log a failure and try again later."""
+        try:
+            flushed = self.m_flush_now()
+            if flushed.m_is_ok():
+                return True
+            failed, reason = StateStoreConstants.MSG_AUTOSAVE_FAILED, flushed.m_get_message()
+            RuntimeLog.s_Error(failed, RuntimeEventCategory.SETTINGS, reason=reason)
+            self.__m_drop_autosave_warning_locked()
+            self.m_add_warning(f"{failed}: {reason}")
+            if flushed.m_get_code() != StatusCode.INVALID_PARAMETER:  # that would fail forever
+                self.__m_timer.m_schedule(self.__m_retry_sec)
+                self.__m_retry_sec = min(
+                    self.__m_retry_sec * 2, StateStoreConstants.AUTOSAVE_RETRY_MAX_SEC
+                )
+            return False
+        except Exception:
+            return False
+        finally:
+            pass
+
+    def __m_drop_autosave_warning_locked(self) -> bool:
+        """Remove the warning about changes that were not saved yet."""
+        try:
+            failed = StateStoreConstants.MSG_AUTOSAVE_FAILED
+            self.__m_warnings = [text for text in self.__m_warnings if not text.startswith(failed)]
+            return True
         except Exception:
             return False
         finally:
@@ -247,16 +282,23 @@ class PipelineStateStoreService(ISettingsDocumentStore):
         """Cancel any pending debounce timer, stamp timestamp, and save via repository."""
         try:
             with self.__m_lock:
+                was_waiting = self.__m_timer.m_is_waiting()
                 self.__m_timer.m_cancel()
                 now_iso = DefaultSettingsFactory.s_UtcNowIso()
                 stamped = self.__m_document.m_with_saved_timestamp(now_iso)
                 save_res = self.__m_repository.m_save(stamped)
                 if save_res.m_is_err():
+                    if was_waiting:  # an earlier change still has to be written
+                        self.__m_timer.m_schedule(self.__m_retry_sec)
                     return save_res.m_as_error(False)
                 self.__m_document = stamped
                 self.__m_dirty = False
                 self.__m_save_count += 1
                 self.__m_last_saved_iso = now_iso
+                self.__m_retry_sec = StateStoreConstants.AUTOSAVE_RETRY_SEC
+                self.__m_drop_autosave_warning_locked()
+                self.__m_add_notice_locked(self.__m_notice_after_save)
+                self.__m_notice_after_save = ""
                 note = save_res.m_get_message()
                 if note != StorageConstants.MSG_SAVED_OK:  # another file was in the way
                     self.m_add_warning(note)
@@ -273,7 +315,14 @@ class PipelineStateStoreService(ISettingsDocumentStore):
             with self.__m_lock:
                 self.__m_timer.m_close()
                 if self.__m_dirty:
-                    return self.m_flush_now()
+                    flushed = self.m_flush_now()
+                    if flushed.m_is_err():
+                        RuntimeLog.s_Error(
+                            StateStoreConstants.MSG_SHUTDOWN_FAILED,
+                            RuntimeEventCategory.SETTINGS,
+                            reason=flushed.m_get_message(),
+                        )
+                    return flushed
                 return ServiceResult.s_Ok(True, StateStoreConstants.MSG_SHUTDOWN_OK)
         except Exception as exc:
             return Config_Failed(StateStoreConstants.MSG_SHUTDOWN_FAILED, exc, data=False)
