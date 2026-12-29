@@ -1,5 +1,7 @@
 """Thread timer naming, debounce bounds, and state store diagnostic messages."""
 
+from src.config.storage_constants import StorageConstants
+
 
 class StateStoreConstants:
     """Thread timer naming, debounce bounds, and state store diagnostic messages."""
@@ -58,7 +60,7 @@ class StateStoreConstants:
     # DSP worker. Worst caller wait is this plus CLAIMED_GRACE_S (2.0 s).
     NODE_APPLY_TIMEOUT_S: float = 2.0
     MSG_AUDITION_NOT_APPLIED: str = "What you listen to could not be changed"
-    MSG_FLUSHED: str = "The settings were saved"
+    MSG_FLUSHED: str = StorageConstants.MSG_SAVED_OK
     MSG_SHUTDOWN_OK: str = "Pipeline state store shut down cleanly"
     MSG_RUNTIME_HYDRATED: str = "The audio runs with your settings"
     MSG_SAVED_MIC_MISSING_PREFIX: str = "Your saved microphone was not found:"

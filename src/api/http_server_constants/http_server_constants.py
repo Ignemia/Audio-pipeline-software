@@ -3,6 +3,7 @@
 from http import HTTPStatus
 from typing import ClassVar
 
+from src.audio import RecorderConstants
 from src.diagnostics import LoggedFailure
 from src.dsp_core import DspBaseConstants
 
@@ -66,7 +67,7 @@ class HttpServerConstants:
     MSG_NO_API_ROUTER: str = "The app is not ready yet. Wait a moment, then try again"
     MSG_NO_MONITOR_STREAM: str = "Listening in the browser is not available. Restart the app"
     MSG_NO_RECORDINGS: str = "Recordings are not available. Restart the app"
-    MSG_BAD_AUDIO_PATH: str = "This recording does not exist"
+    MSG_BAD_AUDIO_PATH: str = RecorderConstants.MSG_INVALID_ID
     MSG_WAV_UNREADABLE: str = "The sound file of the recording could not be read"
     MSG_NO_STATIC_SERVICE: str = "The page is not ready yet. Wait a moment, then reload it"
     MSG_RESOURCE_NOT_FOUND: str = "This page or file does not exist: {path}"
