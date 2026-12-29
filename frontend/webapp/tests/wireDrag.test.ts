@@ -7,9 +7,11 @@ import { firePage, mountComponent, type PageNode } from './mountComponent.ts';
 
 const { default: PipelineCanvas } = await import('../src/components/PipelineCanvas.vue');
 const { connection } = await import('../src/workstation/connection.ts');
-const { activeNodes, graphEdges, nodePositions, popup, ui } = await import('../src/workstation/wsState.ts');
+const { activeNodes, graphEdges, nodePositions, popup, ui, windowSize } = await import('../src/workstation/wsState.ts');
 
 const { page } = mountComponent(PipelineCanvas);
+Object.assign(page.find('#nodes-container'), { clientWidth: 1146, clientHeight: 600 });
+for (const card of page.findAll('.ra-audio-node')) Object.assign(card, { offsetWidth: 240, offsetHeight: 150 });
 let underPointer: PageNode | null = null;
 Object.assign(document, { elementFromPoint: () => underPointer });
 
@@ -74,4 +76,18 @@ test('a dragged card stays where it is dropped and is saved', async () => {
   await settle();
   assert.ok(nodePositions.gate.x > 100 && nodePositions.gate.y > 100);
   assert.equal(sentTo('PUT /api/layout').length, 1);
+});
+
+test('a card cannot be dragged off the canvas, in either window size', async () => {
+  const title = page.find('[data-node-id="gate"]').find('.ra-node-title');
+  for (const [size, last] of [[{ width: 1200, height: 800 }, { x: 906, y: 450 }], [{ width: 720, height: 480 }, { x: 1510, y: 450 / 0.56 }]] as const) {
+    Object.assign(windowSize, size);
+    nodePositions.gate = { x: 100, y: 100 };
+    pointer(title, 5000);
+    assert.deepEqual({ x: Math.round(nodePositions.gate.x), y: Math.round(nodePositions.gate.y) }, { x: last.x, y: Math.round(last.y) });
+    pointer(title, -9000);
+    assert.deepEqual({ ...nodePositions.gate }, { x: 10, y: 10 });
+  }
+  Object.assign(windowSize, { width: 1200, height: 800 });
+  await settle();
 });

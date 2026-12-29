@@ -58,7 +58,7 @@ A filled monitor button means the node is heard in the monitor. `LOCKED` or a fa
 ### 2.1 Free 2D Node Drag-and-Drop
 - Every node card can be freely dragged across the 2D plane with immediate real-time cable repositioning.
 - Card coordinates are persisted in `nodePositions[nodeId]` and saved with workstation presets.
-- Cards maintain safe boundaries preventing placement beyond the visible canvas margins.
+- A dragged card stays whole on the canvas: 10 px inside its top and left edge, and not past the right and the lower one.
 - Default places are a grid of 4 columns (57, 340, 623, 906) and 3 rows (40, 234, 428), filled in signal order: the first row left to right, the second right to left. Older layouts are moved apart once (settings schema 9).
 
 ### 2.2 Interactive Cable Rewiring

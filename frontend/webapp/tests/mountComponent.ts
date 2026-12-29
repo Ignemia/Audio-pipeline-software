@@ -31,6 +31,8 @@ export class PageNode {
   style: Record<string, string> = {};
   offsetWidth = 0;
   offsetHeight = 0;
+  clientWidth = 0;
+  clientHeight = 0;
 
   constructor(tag: string, text = '') {
     this.tag = tag;
