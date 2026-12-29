@@ -42,7 +42,7 @@ class TestModelAssetLocator:
         finally:
             pass
 
-    def test_onnx_host_rejects_non_model_and_wrong_io_names(self, tmp_path: Path) -> None:
+    def test_onnx_host_rejects_a_non_model(self, tmp_path: Path) -> None:
         """OnnxSessionHost.m_load errors (no exception) for garbage files; lazy-imports."""
         try:
             if importlib.util.find_spec("onnxruntime") is None:
