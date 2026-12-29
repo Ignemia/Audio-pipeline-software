@@ -61,25 +61,18 @@ export function setVolume(value: string): void {
   if (masterGain && audioCtx) masterGain.gain.setTargetAtTime(parseFloat(value), audioCtx.currentTime, 0.01);
 }
 
-/** Read the list of takes and select one, the preferred one if it is there. */
-export async function refreshTakes(preferredId: string | null = null): Promise<boolean> {
-  const visit = releaseCount;
+/** Read the list of takes; false when the server does not answer. With an empty list no take stays open. */
+async function loadTakeList(): Promise<boolean> {
   try {
     const res = await fetch(API_PATHS.recordings, { cache: 'no-store' });
     const json = await res.json();
-    const list: RecordingTake[] = json && json.data && Array.isArray(json.data.recordings) ? json.data.recordings : [];
-    review.takes = list;
+    review.takes = json && json.data && Array.isArray(json.data.recordings) ? json.data.recordings : [];
     review.loadError = false;
-    if (list.length === 0) {
+    if (review.takes.length === 0) {
       review.selectedTake = null;
       stopPlayback(true);
       clearLoadedAudio();
-      return true;
     }
-    const targetId = preferredId || (review.selectedTake && review.selectedTake.recording_id);
-    const found = list.find((t) => t.recording_id === targetId) || list[0];
-    if (visit !== releaseCount) return false;
-    await selectTake(found);
     return true;
   } catch {
     review.loadError = true;
@@ -87,8 +80,29 @@ export async function refreshTakes(preferredId: string | null = null): Promise<b
   }
 }
 
-/** Delete a take and show the list without it. */
+/** Open the preferred take if it is in the list, else the open one, else the first. */
+async function chooseTake(preferredId: string | null): Promise<boolean> {
+  const targetId = preferredId || review.selectedTake?.recording_id;
+  const found = review.takes.find((take) => take.recording_id === targetId) || review.takes[0];
+  return found ? selectTake(found) : false;
+}
+
+/** Read the list of takes and load one of them again, the preferred one if it is there. */
+export async function refreshTakes(preferredId: string | null = null): Promise<boolean> {
+  const visit = releaseCount;
+  try {
+    if (!(await loadTakeList()) || visit !== releaseCount) return false;
+    await chooseTake(preferredId);
+    return true;
+  } catch {
+    review.loadError = true;
+    return false;
+  }
+}
+
+/** Delete a take and show the list without it; an open take that stays is not touched. */
 export async function deleteTake(recId: string): Promise<boolean> {
+  const visit = releaseCount;
   try {
     const res = await fetch(`${API_PATHS.recordings}/${encodeURIComponent(recId)}`, { method: 'DELETE' });
     if (res.ok) {
@@ -97,7 +111,8 @@ export async function deleteTake(recId: string): Promise<boolean> {
         clearLoadedAudio();
         review.selectedTake = null;
       }
-      await refreshTakes();
+      const isListed = await loadTakeList();
+      if (isListed && !review.selectedTake && visit === releaseCount) await chooseTake(null);
     }
     return res.ok;
   } catch {

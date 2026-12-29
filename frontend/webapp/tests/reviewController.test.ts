@@ -158,6 +158,24 @@ test('deleting the last take clears buffers and prevents playing deleted audio',
   assert.equal(togglePlay(), false);
 });
 
+test('deleting another take leaves the open one loaded and playing', async () => {
+  globalThis.fetch = async () => okResponse(5);
+  assert.equal(await selectTake(TAKE), true);
+  assert.equal(togglePlay(), true);
+
+  const fetched: string[] = [];
+  globalThis.fetch = async (url, init) => {
+    fetched.push(String(url));
+    if (init && init.method === 'DELETE') return { ok: true, status: 200 } as Response;
+    return { ok: true, status: 200, json: async () => ({ data: { recordings: [TAKE] } }) } as Response;
+  };
+
+  assert.equal(await deleteTake('another'), true);
+  assert.equal(review.isPlaying, true);
+  assert.equal(getDurationSec(), 5);
+  assert.deepEqual(fetched, [`${API_PATHS.recordings}/another`, API_PATHS.recordings]);
+});
+
 test('switching takes clears prior buffers immediately before new buffers finish loading', async () => {
   const pending: (() => void)[] = [];
   globalThis.fetch = async () => okResponse(4);
