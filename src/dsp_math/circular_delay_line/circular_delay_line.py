@@ -19,7 +19,8 @@ class CircularDelayLine:
             self.__m_capacity: int = 0
             self.__m_buf: np.ndarray = np.zeros(1, dtype=np.float32)
             self.__m_write_pos: int = 0
-            self.m_configure(max_delay_samples=max_delay_samples)
+            if not self.m_configure(max_delay_samples=max_delay_samples):
+                raise ValueError(f"Invalid maximum delay {max_delay_samples}")
         except Exception as exc:
             raise RuntimeError("Failed to initialize CircularDelayLine") from exc
         finally:

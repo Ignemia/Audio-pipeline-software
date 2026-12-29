@@ -32,8 +32,8 @@ class DryWetMixer:
             self.__m_ramp: np.ndarray = np.zeros(0, np.float32)
             self.__m_clean: np.ndarray = np.zeros(0, np.float32)
             self.__m_policy: np.ndarray = np.zeros(0, np.float32)
-            self.m_configure(sample_rate)
-            self.__m_ensure(block)
+            if not (self.m_configure(sample_rate) and self.__m_ensure(block)):
+                raise ValueError(f"Invalid rate {sample_rate} or block size {block}")
         except Exception as exc:
             raise RuntimeError("Failed to initialize DryWetMixer") from exc
         finally:
@@ -43,9 +43,9 @@ class DryWetMixer:
         """Set the fade lengths for a sample rate."""
         try:
             self.__m_fade = max(1, DspUnitConverter.s_MsToSamples(self.FADE_MS, sample_rate))
-            self.__m_gain.m_configure(sample_rate, self.GAIN_SMOOTH_MS)
-            self.__m_declicker.m_configure(self.__m_fade)
-            return self.m_reset()
+            smoothed = self.__m_gain.m_configure(sample_rate, self.GAIN_SMOOTH_MS)
+            faded = self.__m_declicker.m_configure(self.__m_fade)
+            return self.m_reset() and smoothed and faded
         except Exception:
             return False
         finally:
@@ -153,7 +153,8 @@ class DryWetMixer:
     ) -> bool:
         """Write sample_count samples; only the first wet_valid samples of wet exist."""
         try:
-            self.__m_ensure(sample_count)
+            if not self.__m_ensure(sample_count):
+                raise RuntimeError("scratch buffers cannot be grown")
             valid = max(0, min(wet_valid, sample_count))
             if self.__m_mute:
                 self.__m_policy[:sample_count] = 0.0

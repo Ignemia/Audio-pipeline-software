@@ -29,7 +29,8 @@ class ParametricCrossfader:
             self.__m_active: bool = False
             self.__m_one_minus_w: np.ndarray = np.zeros(1, dtype=np.float64)
             self.__m_scratch: np.ndarray = np.zeros(max(1, max_block), dtype=np.float64)
-            self.m_configure(sample_rate, fade_ms)
+            if not self.m_configure(sample_rate, fade_ms):
+                raise ValueError(f"Invalid rate {sample_rate} or fade time {fade_ms} ms")
         except Exception as exc:
             raise RuntimeError("Failed to initialize ParametricCrossfader") from exc
         finally:

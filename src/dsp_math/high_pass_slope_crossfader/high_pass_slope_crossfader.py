@@ -108,9 +108,9 @@ class HighPassSlopeCrossfader:
         try:
             active = self.__m_engines[self.__m_active]
             if not primed:
-                self.__m_fader.m_reset()
+                cancelled = self.__m_fader.m_reset()
                 self.__m_pending = self.NO_PENDING
-                return active.m_set_order(order) and active.m_reset()
+                return active.m_set_order(order) and active.m_reset() and cancelled
             if self.__m_fader.m_is_active():
                 self.__m_pending = order
                 return True
@@ -162,9 +162,9 @@ class HighPassSlopeCrossfader:
     def m_reset(self) -> bool:
         """Cancel any fade, apply a latched order, zero both cascades and snap their smoothers."""
         try:
-            self.__m_fader.m_reset()
+            cancelled = self.__m_fader.m_reset()
             ok = self.__m_apply_pending_order()
-            return all(e.m_reset() for e in self.__m_engines) and ok
+            return all(e.m_reset() for e in self.__m_engines) and ok and cancelled
         except Exception:
             return False
         finally:

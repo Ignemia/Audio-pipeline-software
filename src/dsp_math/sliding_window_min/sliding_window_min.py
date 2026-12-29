@@ -54,7 +54,8 @@ class SlidingWindowMin:
             self.__m_window_len = length
             hist_len = max(0, length - 1)
             self.__m_hist = np.full(hist_len, self.HISTORY_FILL, dtype=np.float64)
-            self.__m_ensure_block_scratch(self.__m_capacity)
+            if not self.__m_ensure_block_scratch(self.__m_capacity):
+                return False
             return self.m_reset()
         except Exception:
             return False
@@ -72,7 +73,8 @@ class SlidingWindowMin:
                 return count
             hist_len = window_len - 1
             total = hist_len + count
-            self.__m_ensure_block_scratch(count)
+            if not self.__m_ensure_block_scratch(count):
+                raise RuntimeError("scratch buffers cannot be grown")
             work = self.__m_work[:total]
             out = self.__m_min_out[:total]
             np.copyto(work[:hist_len], self.__m_hist)

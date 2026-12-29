@@ -91,7 +91,8 @@ class TruePeakOversampler:
         try:
             if src is None or out_peaks is None or count <= 0:
                 return DspConstants.ZERO
-            self.__m_ensure_scratch(count)
+            if not self.__m_ensure_scratch(count):
+                raise RuntimeError("scratch buffers cannot be grown")
             group_delay = self.GROUP_DELAY_SAMPLES
             ext = self.__m_x_ext[: group_delay + count]
             peak_view = self.__m_peak_f64[:count]

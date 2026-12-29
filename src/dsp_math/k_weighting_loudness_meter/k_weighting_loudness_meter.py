@@ -110,11 +110,13 @@ class KWeightingLoudnessMeter:
             ):
                 return False
             sos = self.c_BuildKWeightingSos(sample_rate)
-            self.__m_cascade.m_set_sos(sos)
+            if not self.__m_cascade.m_set_sos(sos):
+                return False
             window = DspUnitConverter.s_MsToSamples(self.MOMENTARY_WINDOW_MS, sample_rate)
             self.__m_win_samples = max(1, window)
             self.__m_ring_sq_i64 = np.zeros(self.__m_win_samples, dtype=np.int64)
-            self.__m_ensure_scratch(DspPrimitiveConstants.DEFAULT_DELAY_BLOCK_CAPACITY)
+            if not self.__m_ensure_scratch(DspPrimitiveConstants.DEFAULT_DELAY_BLOCK_CAPACITY):
+                return False
             return self.m_reset()
         except Exception:
             return False
@@ -126,7 +128,8 @@ class KWeightingLoudnessMeter:
         try:
             if samples is None or count <= 0:
                 return self.__m_momentary_lufs
-            self.__m_ensure_scratch(count)
+            if not self.__m_ensure_scratch(count):
+                raise RuntimeError("scratch buffers cannot be grown")
             kw_view = self.__m_kw_buf[:count]
             self.__m_cascade.m_process_into(samples[:count], kw_view)
             sq_view = self.__m_sq_f64[:count]

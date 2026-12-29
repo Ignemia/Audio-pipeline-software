@@ -56,9 +56,7 @@ class PacketTimingDll:
         try:
             self.__m_sample_rate = max(DspBaseConstants.MIN_SAMPLE_RATE, sample_rate)
             self.__m_packet_frames = max(1, packet_frames)
-            self.__m_recompute_loop_coefficients()
-            self.m_reset()
-            return True
+            return self.m_reset()
         except Exception:
             return False
         finally:
@@ -81,12 +79,12 @@ class PacketTimingDll:
     def m_reset(self) -> bool:
         """Clear DLL initialization and restore nominal period estimate."""
         try:
-            self.__m_recompute_loop_coefficients()
+            computed = self.__m_recompute_loop_coefficients()
             self.__m_period_start_s = DspConstants.ZERO
             self.__m_next_packet_s = self.__m_nominal_period_s
             self.__m_period_s = self.__m_nominal_period_s
             self.__m_initialized = False
-            return True
+            return computed
         except Exception:
             return False
         finally:

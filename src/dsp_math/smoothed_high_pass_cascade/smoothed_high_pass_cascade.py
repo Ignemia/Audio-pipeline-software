@@ -73,9 +73,9 @@ class SmoothedHighPassCascade:
         """Re-target the sample rate, snap smoothers to target and clear filter state."""
         try:
             self.__m_sample_rate = sample_rate
-            self.__m_log2_cutoff.m_configure(self.__m_sample_rate, smooth_ms)
-            self.__m_q_smoother.m_configure(self.__m_sample_rate, smooth_ms)
-            return self.m_reset()
+            cutoff_ok = self.__m_log2_cutoff.m_configure(self.__m_sample_rate, smooth_ms)
+            q_ok = self.__m_q_smoother.m_configure(self.__m_sample_rate, smooth_ms)
+            return self.m_reset() and cutoff_ok and q_ok
         except Exception:
             return False
         finally:
@@ -108,10 +108,11 @@ class SmoothedHighPassCascade:
         try:
             if cutoff_hz <= 0.0 or q_eff <= 0.0:
                 return False
-            self.__m_log2_cutoff.m_set_target(math.log2(float(cutoff_hz)), immediate)
-            self.__m_q_smoother.m_set_target(float(q_eff), immediate)
+            log2_hz = math.log2(float(cutoff_hz))
+            cutoff_ok = self.__m_log2_cutoff.m_set_target(log2_hz, immediate)
+            q_ok = self.__m_q_smoother.m_set_target(float(q_eff), immediate)
             self.__m_dirty = True
-            return True
+            return cutoff_ok and q_ok
         except Exception:
             return False
         finally:
@@ -120,10 +121,11 @@ class SmoothedHighPassCascade:
     def m_copy_smoothed_state_from(self, other: "SmoothedHighPassCascade") -> bool:
         """Start from other's current smoothed cutoff and Q (filter state is not copied)."""
         try:
-            self.__m_log2_cutoff.m_set_target(math.log2(other.m_get_smoothed_cutoff_hz()), True)
-            self.__m_q_smoother.m_set_target(other.m_get_smoothed_q(), True)
+            log2_hz = math.log2(other.m_get_smoothed_cutoff_hz())
+            cutoff_ok = self.__m_log2_cutoff.m_set_target(log2_hz, True)
+            q_ok = self.__m_q_smoother.m_set_target(other.m_get_smoothed_q(), True)
             self.__m_dirty = True
-            return True
+            return cutoff_ok and q_ok
         except Exception:
             return False
         finally:
@@ -192,11 +194,12 @@ class SmoothedHighPassCascade:
     def m_reset(self) -> bool:
         """Zero filter state and snap smoothers to their targets."""
         try:
-            self.__m_log2_cutoff.m_set_target(self.__m_log2_cutoff.m_get_target(), True)
-            self.__m_q_smoother.m_set_target(self.__m_q_smoother.m_get_target(), True)
+            cutoff = self.__m_log2_cutoff
+            cutoff_ok = cutoff.m_set_target(cutoff.m_get_target(), True)
+            q_ok = self.__m_q_smoother.m_set_target(self.__m_q_smoother.m_get_target(), True)
             self.__m_dirty = True
-            self.__m_cascade.m_reset()
-            return self.__m_rebuild()
+            cleared = self.__m_cascade.m_reset()
+            return self.__m_rebuild() and cutoff_ok and q_ok and cleared
         except Exception:
             return False
         finally:

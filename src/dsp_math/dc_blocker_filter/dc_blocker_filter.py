@@ -24,7 +24,8 @@ class DcBlockerFilter:
             self.__m_denominator: np.ndarray = np.ones(2, dtype=np.float64)
             self.__m_filter_state: np.ndarray = np.zeros(1, dtype=np.float64)
             self.__m_dc_est: float = DspConstants.ZERO
-            self.m_configure(sample_rate=sample_rate, cutoff_hz=cutoff_hz)
+            if not self.m_configure(sample_rate=sample_rate, cutoff_hz=cutoff_hz):
+                raise ValueError(f"Invalid rate {sample_rate} or cutoff {cutoff_hz} Hz")
         except Exception as exc:
             raise RuntimeError("Failed to initialize DcBlockerFilter") from exc
         finally:
@@ -48,8 +49,7 @@ class DcBlockerFilter:
             self.__m_numerator[1] = -k_gain
             self.__m_denominator[0] = DspConstants.UNITY
             self.__m_denominator[1] = -radius
-            self.m_reset()
-            return True
+            return self.m_reset()
         except Exception:
             return False
         finally:

@@ -34,7 +34,8 @@ class ParameterSmoother:
                 DspPrimitiveConstants.DEFAULT_DELAY_BLOCK_CAPACITY,
                 dtype=np.float64,
             )
-            self.m_configure(sample_rate=sample_rate, smooth_ms=smooth_ms)
+            if not self.m_configure(sample_rate=sample_rate, smooth_ms=smooth_ms):
+                raise ValueError(f"Invalid rate {sample_rate} or smoothing time {smooth_ms} ms")
         except Exception as exc:
             raise RuntimeError("Failed to initialize ParameterSmoother") from exc
         finally:

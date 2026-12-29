@@ -76,7 +76,8 @@ class CascadedBoxSmoother:
                 histories.append(np.zeros(box_len - 1, dtype=np.int64))
             self.__m_box_lens = tuple(lens)
             self.__m_histories_i64 = histories
-            self.__m_ensure_scratch(self.__m_capacity)
+            if not self.__m_ensure_scratch(self.__m_capacity):
+                return False
             return self.m_reset(initial_value=initial_value)
         except Exception:
             return False
@@ -91,7 +92,8 @@ class CascadedBoxSmoother:
             if self.__m_span_samples <= 0:
                 np.copyto(dst[:count], src[:count], casting="unsafe")
                 return count
-            self.__m_ensure_scratch(count)
+            if not self.__m_ensure_scratch(count):
+                raise RuntimeError("scratch buffers cannot be grown")
             f64_view = self.__m_f64_work[:count]
             work = self.__m_work_i64[:count]
             scale = float(self.FIXED_SCALE)
