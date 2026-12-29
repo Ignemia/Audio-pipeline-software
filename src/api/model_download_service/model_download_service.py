@@ -174,7 +174,7 @@ class ModelDownloadService:
                 ApiResponseKeys.LOADED: record.m_is_loaded,
                 ApiResponseKeys.PATH: str(path),
             }
-        except Exception:
-            return {}
+        except Exception as exc:
+            raise RuntimeError(f"Model status unavailable: {exc}") from exc
         finally:
             pass

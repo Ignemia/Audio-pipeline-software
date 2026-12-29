@@ -102,7 +102,7 @@ def Api_Serialize_Node_State(node: AudioNode) -> dict[str, object]:
             if curve.m_is_ok() and data is not None:
                 state[ApiResponseKeys.RESPONSE] = Api_Serialize_Response_Curve(data)
         return state
-    except Exception:
-        return {}
+    except Exception as exc:
+        raise RuntimeError(f"Node state unavailable: {exc}") from exc
     finally:
         pass

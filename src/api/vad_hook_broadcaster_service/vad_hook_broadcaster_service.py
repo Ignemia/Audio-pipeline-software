@@ -358,7 +358,7 @@ class VadHookBroadcasterService(BaseSseStreamService):
                 ),
                 ApiResponseKeys.RUNNING: self.__m_worker.m_is_running(),
             }
-        except Exception:
-            return {}
+        except Exception as exc:
+            raise RuntimeError(f"Speech hook status unavailable: {exc}") from exc
         finally:
             pass

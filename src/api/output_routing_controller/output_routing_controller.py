@@ -321,8 +321,8 @@ class OutputRoutingController(BaseApiController):
                 self.__m_engine.m_output_bus.m_get_status_dict()
             )
             return result
-        except Exception:
-            return {}
+        except Exception as exc:
+            raise RuntimeError(f"Output routing unavailable: {exc}") from exc
         finally:
             pass
 

@@ -308,7 +308,7 @@ class DeviceDiscoveryService:
                     device.m_to_dict() for device in self.m_get_output_devices()
                 ],
             }
-        except Exception:
-            return {}
+        except Exception as exc:
+            raise RuntimeError(f"Device list unavailable: {exc}") from exc
         finally:
             pass

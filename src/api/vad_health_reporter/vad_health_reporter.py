@@ -33,7 +33,10 @@ class VadHealthReporter:
             pass
 
     def m_get_vad_dict(self) -> dict[str, object]:
-        """Return nodes, any_fault and model_present (verified against the pinned SHA-256)."""
+        """Return nodes, any_fault and model_present (verified against the pinned SHA-256).
+
+        A detector that cannot be read is a fault, so /api/health still answers.
+        """
         try:
             nodes: list[dict[str, object]] = []
             for source in self.__m_provider():
@@ -49,7 +52,7 @@ class VadHealthReporter:
         except Exception:
             return {
                 ApiResponseKeys.NODES: [],
-                ApiResponseKeys.ANY_FAULT: False,
+                ApiResponseKeys.ANY_FAULT: True,
                 ApiResponseKeys.MODEL_PRESENT: False,
             }
         finally:

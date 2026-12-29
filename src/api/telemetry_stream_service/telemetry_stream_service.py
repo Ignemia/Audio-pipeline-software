@@ -165,8 +165,8 @@ class TelemetryStreamService(BaseSseStreamService):
                 ApiResponseKeys.RATE_HZ: self.__m_rate_hz,
                 ApiResponseKeys.RUNNING: self.__m_worker.m_is_running(),
             }
-        except Exception:
-            return {}
+        except Exception as exc:
+            raise RuntimeError(f"Stream status unavailable: {exc}") from exc
         finally:
             pass
 

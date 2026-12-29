@@ -97,8 +97,8 @@ class DeviceController(BaseApiController):
                     if dev.m_to_dict().get(LoopbackJsonKeys.NAME) not in virtual_names
                 ]
             return payload
-        except Exception:
-            return {}
+        except Exception as exc:
+            raise RuntimeError(f"Device list unavailable: {exc}") from exc
         finally:
             pass
 
