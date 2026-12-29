@@ -84,6 +84,32 @@ class TestVariableRateResampler:
         finally:
             pass
 
+    @pytest.mark.parametrize(
+        ("src_rate", "block"),
+        [(48000, 2048), (48000, 4096), (96000, 1024), (192000, 8192), (48000, 20000)],
+    )
+    def test_a_large_block_keeps_the_filter_history(self, src_rate: int, block: int) -> None:
+        """Two large blocks give the same sound as many small ones, also where the buffer grows."""
+        try:
+            turns = 2.0 * math.pi * 1000.0 * np.arange(9 * block) / src_rate
+            tone = (0.5 * np.sin(turns)).astype(np.float32)
+            rendered = []
+            for size in (block, block // 8):
+                resampler = VariableRateResampler(src_rate=src_rate, dst_rate=48000)
+                out = np.zeros(2 * block, dtype=np.float32)
+                position = 0
+                for start in range(0, 2 * block, size):
+                    need = resampler.m_needed_source_samples(size)
+                    chunk = tone[position : position + need]
+                    assert resampler.m_synthesize_into(chunk, out[start : start + size], size)
+                    position += need
+                rendered.append(out)
+            np.testing.assert_allclose(rendered[0], rendered[1], atol=1e-5)
+        except Exception:
+            raise
+        finally:
+            pass
+
     def test_unity_passthrough_and_non_finite_scrubbing(self) -> None:
         """Verify unity passthrough scrubs non-finite inputs and bad sample rates error."""
         try:

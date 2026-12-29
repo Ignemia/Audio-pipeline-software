@@ -34,11 +34,7 @@ class VariableRateResampler:
             self.__m_offsets: np.ndarray = np.arange(
                 -(self.__m_half - 1), self.__m_half + 1, dtype=np.int32
             )
-            cap = max(
-                ClockDriftConstants.WORK_INITIAL_CAPACITY,
-                self.__m_taps * ClockDriftConstants.WORK_MIN_TAP_SPANS,
-            )
-            self.__m_work_buf: np.ndarray = np.zeros(cap, dtype=np.float32)
+            self.__m_work_buf: np.ndarray = np.zeros(self.__m_taps, dtype=np.float32)
             self.__m_work_len: int = self.__m_taps
             self.__m_phase: float = float(self.__m_half - 1)
             configured = self.m_configure(src_rate=src_rate, dst_rate=dst_rate)
@@ -63,10 +59,28 @@ class VariableRateResampler:
             self.__m_dst_rate = dst_rate
             self.__m_nominal_step = float(self.__m_src_rate) / float(self.__m_dst_rate)
             self.__m_poly_table = PolyphaseKernelDesigner.s_FractionalPhases(src_rate, dst_rate)
+            self.__m_reserve_history()
             self.m_reset()
             return ServiceResult.s_Ok(True, ClockDriftConstants.MSG_CONFIGURED)
         except Exception as exc:
             return ServiceResult.s_Err(str(exc), code=StatusCode.ERROR, data=False)
+        finally:
+            pass
+
+    def __m_reserve_history(self) -> int:
+        """Make room for the largest block Settings offers, so the audio thread never grows it."""
+        try:
+            largest_step = self.__m_nominal_step * (
+                DspConstants.UNITY + ClockDriftConstants.MAX_DRIFT_RATIO
+            )
+            capacity = self.__m_taps * ClockDriftConstants.WORK_MIN_TAP_SPANS + math.ceil(
+                DspBaseConstants.MAX_BLOCK_SAMPLES * largest_step
+            )
+            if self.__m_work_buf.shape[0] < capacity:
+                self.__m_work_buf = np.zeros(capacity, dtype=np.float32)
+            return self.__m_work_buf.shape[0]
+        except Exception as exc:
+            raise RuntimeError("VariableRateResampler.__m_reserve_history failed") from exc
         finally:
             pass
 
@@ -122,15 +136,17 @@ class VariableRateResampler:
             pass
 
     def __m_append_sanitized_history(self, new_src: np.ndarray) -> int:
-        """Append sanitized source samples into pre-allocated __m_work_buf."""
+        """Append sanitized source samples; only a block above the largest one grows the buffer."""
         try:
             n_new = int(new_src.shape[0])
             if n_new <= 0:
                 return self.__m_work_len
             needed_cap = self.__m_work_len + n_new
             if self.__m_work_buf.shape[0] < needed_cap:
-                self.__m_work_buf = ScratchBuffer.s_Ensure(
-                    self.__m_work_buf, max(needed_cap, self.__m_work_buf.shape[0] * 2)
+                self.__m_work_buf = ScratchBuffer.s_GrowKeeping(
+                    self.__m_work_buf,
+                    max(needed_cap, self.__m_work_buf.shape[0] * 2),
+                    self.__m_work_len,
                 )
             SampleSanitizer.s_SanitizeInto(
                 new_src, self.__m_work_buf[self.__m_work_len : needed_cap]

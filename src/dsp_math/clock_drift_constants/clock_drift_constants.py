@@ -6,7 +6,7 @@ class ClockDriftConstants:
 
     PHASES: int = 256
     TAPS: int = 16
-    # The work buffer of the resampler holds at least this many filter lengths.
+    # The work buffer of the resampler holds the largest block and this many filter lengths.
     WORK_MIN_TAP_SPANS: int = 4
     KAISER_BETA: float = 8.5
     CUTOFF_RATIO: float = 0.90
@@ -31,8 +31,6 @@ class ClockDriftConstants:
     JITTER_GUARD_MS: float = 5.0
     EMERGENCY_HIGH_MULT: int = 8
     EMERGENCY_MIN_SAMPLES: int = 4096
-
-    WORK_INITIAL_CAPACITY: int = 1024
 
     MSG_INVALID_RATE: str = "Invalid clock-drift resampler sample rate"
     MSG_CONFIGURED: str = "Clock-drift synchronizer configured"
