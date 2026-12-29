@@ -309,6 +309,11 @@ class TestCompressorNode:
             assert node.m_get_latency_samples() == 0
             assert node.m_set_parameter(CompressorParamKeys.LOOKAHEAD, 2.0).m_is_ok()
             assert node.m_get_latency_samples() == 96
+            assert node.m_set_parameter(CompressorParamKeys.RATIO, 1.0).m_is_ok()
+            assert node.m_set_parameter(CompressorParamKeys.MAKEUP, 0.0).m_is_ok()
+            assert node.m_reset()
+            sig = self.c_Tone(-12.0, 4096)
+            np.testing.assert_allclose(self.c_RunBlocks(node, sig)[96:], sig[:-96], atol=1e-6)
         except Exception:
             raise
         finally:
