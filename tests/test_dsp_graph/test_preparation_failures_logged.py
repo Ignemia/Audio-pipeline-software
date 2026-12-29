@@ -8,7 +8,13 @@ from src.dsp_core import DspLog
 from src.dsp_graph import AudioGraphService, AudioPipelineService, GraphConstants
 from src.dsp_graph.audition_shadow_pool import AuditionShadowPool
 from src.dsp_graph.voice_model_reloader import VoiceModelReloader
-from src.dsp_nodes.speech_gate import SpeechGateNode
+from src.dsp_nodes.speech_gate import (
+    HeuristicVadRunner,
+    SileroVadRunner,
+    SpeechGateNode,
+    SpeechGateParamKeys,
+    VadRunnerFactory,
+)
 
 
 class TestPreparationFailuresLogged:
@@ -49,6 +55,30 @@ class TestPreparationFailuresLogged:
             assert [item.m_host for item in prepared] == [broken, working]
             assert prepared[0].m_detector is None
             assert logged.call_args.args[1] == "speech_gate"
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_a_detector_that_cannot_be_built_is_reported(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """The speech gate passes the failure on; the log keeps the reason."""
+        try:
+            logged = Mock(return_value=True)
+            monkeypatch.setattr(DspLog, "s_Error", logged)
+            node = SpeechGateNode()
+            broken = Mock(side_effect=OSError("model file locked"))
+            monkeypatch.setattr(HeuristicVadRunner, "m_is_ready", lambda _runner: False)
+            monkeypatch.setattr(SileroVadRunner, "m_is_ready", lambda _runner: False)
+            monkeypatch.setattr(VadRunnerFactory, "m_create_with_fallback", broken)
+            graph, pool = Mock(), Mock()
+            graph.m_get_all_nodes.return_value = [node]
+            pool.m_get_nodes.return_value = []
+            backend = str(node.m_get_all_parameters()[SpeechGateParamKeys.BACKEND])
+            prepared = VoiceModelReloader(graph, pool).m_prepare(backend)
+            assert [(item.m_host, item.m_detector) for item in prepared] == [(node, None)]
+            assert "model file locked" in str(logged.call_args.kwargs["exc"])
         except Exception:
             raise
         finally:

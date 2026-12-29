@@ -24,7 +24,10 @@ class IVoiceModelHost(ABC):
 
     @abstractmethod
     def m_prepare_vad_model(self, backend: str) -> IPreparedVoiceDetector | None:
-        """Off the DSP thread: load a detector for backend; None when the node does not use it."""
+        """Off the DSP thread: load a detector for backend; None when the node does not use it.
+
+        Raises when the preparation fails; the caller logs it.
+        """
         ...
 
     @abstractmethod

@@ -292,8 +292,9 @@ class DetectorRunnerHost:
     ) -> PreparedDetectorRunner | None:
         """Off the DSP thread: build the runner for backend (runner None = already running).
 
-        Returns None for a pinned runner or when another detector is configured. The result is
-        handed to m_reload_runner by the caller, so no state is shared.
+        Returns None for a pinned runner or when another detector is configured; raises when
+        the preparation fails, so that this is not taken for None. The result is handed to
+        m_reload_runner by the caller, so no state is shared.
         """
         try:
             self.__m_supply.m_retry_failed()
@@ -306,8 +307,8 @@ class DetectorRunnerHost:
                 return PreparedDetectorRunner(config.m_backend, None)
             runner = self.__m_factory.m_create_with_fallback(config.m_backend)
             return PreparedDetectorRunner(config.m_backend, runner)
-        except Exception:
-            return None
+        except Exception as exc:
+            raise RuntimeError(f"Preparing the speech detector failed: {exc}") from exc
         finally:
             pass
 

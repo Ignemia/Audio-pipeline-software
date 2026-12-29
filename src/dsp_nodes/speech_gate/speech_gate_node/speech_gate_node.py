@@ -376,8 +376,8 @@ class SpeechGateNode(
         """Off the DSP thread: load the detector when this node is configured for backend."""
         try:
             return self.__m_engine.m_get_host().m_prepare_runner(self.__m_cfg, backend)
-        except Exception:
-            return None
+        except Exception as exc:
+            raise RuntimeError(f"Speech gate detector not prepared: {exc}") from exc
         finally:
             pass
 
