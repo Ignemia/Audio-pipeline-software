@@ -412,6 +412,10 @@ class ApplicationLauncher:
                     return start_res
 
                 print(f"[{AppMetadata.NAME}] {start_res.m_get_message()}")
+                if self.__m_options.m_get_http_host() in HostOriginGuard.WILDCARD_HOSTS:
+                    hosts = ", ".join(sorted(self.__m_origin_guard.m_get_allowed_hosts()))
+                    notice = LauncherConstants.MSG_WILDCARD_HOSTS.format(hosts=hosts)
+                    print(f"[{AppMetadata.NAME}] {notice}")
                 url = self.__m_http_server.m_get_server_url()
                 print(
                     f"[{AppMetadata.NAME}] {LauncherConstants.MSG_OPEN_WORKSTATION}: {url}/"

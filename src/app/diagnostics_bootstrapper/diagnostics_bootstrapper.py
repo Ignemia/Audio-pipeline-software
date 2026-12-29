@@ -195,45 +195,83 @@ class DiagnosticsBootstrapper:
         router: ApiRouter,
         guard: HostOriginGuard | None,
     ) -> bool:
-        """Create the --telemetry services and register the /api/debug routes for active flags."""
+        """Create the --telemetry services and register the /api/debug routes for active flags.
+
+        False when the services or the routes could not be set up; the routes are registered
+        even without the services.
+        """
         try:
-            root = self.__m_diag.m_get_root_dir()
             if guard is not None:
                 self.__m_allowed_hosts = sorted(guard.m_get_allowed_hosts())
             if self.__m_probe is not None:
                 self.__m_probe.m_add_watcher(DeadlineWatcher(telemetry))
+            services_ready = True
             if self.__m_diag.m_is_telemetry_enabled():
-                subdirs = (
-                    DiagnosticsConstants.TELEMETRY_SUBDIR,
-                    DiagnosticsConstants.SAMPLES_SUBDIR,
+                services_ready = self.__m_create_telemetry_services(
+                    telemetry, pipeline, get_sample_rate
                 )
-                layout = DebugDirectoryResolver.s_EnsureLayout(root, subdirs)
-                if layout.m_is_err():
-                    RuntimeLog.s_Error(layout.m_get_message(), RuntimeEventCategory.PROBE)
-                else:
-                    self.__m_trace = TelemetryTraceRecorder(
-                        telemetry,
-                        root / DiagnosticsConstants.TELEMETRY_SUBDIR,
-                        read_load=self.__m_load.m_get_last,
-                        run_stamp=self.__m_run_stamp,
-                    )
-                    self.__m_capture = DebugSampleCaptureService(
-                        root / DiagnosticsConstants.SAMPLES_SUBDIR, Float32WavFileWriter.s_Write
-                    )
-                    self.__m_capture.m_set_providers(
-                        self.__m_trace.m_get_recent_packets, self.c_LogWindow, get_sample_rate
-                    )
-                    StartFailureReporter.s_Check(
-                        pipeline.m_add_tap_sink(self.__m_capture),
-                        LauncherConstants.PART_CAPTURE_TAP,
-                    )
-                    self.__m_pipeline = pipeline
-                    self.__m_print_telemetry_banner()
-                    RuntimeLog.s_Debug(
-                        f"--telemetry enabled: {DiagnosticsConstants.TELEMETRY_RISK_NOTICE}",
-                        RuntimeEventCategory.PROBE,
-                        root=str(root),
-                    )
+            registered = self.__m_register_debug_routes(
+                pipeline, describe_context, get_sample_rate, router, guard
+            )
+            return services_ready and registered
+        except Exception:
+            return False
+        finally:
+            pass
+
+    def __m_create_telemetry_services(
+        self,
+        telemetry: ITelemetryPacketSource,
+        pipeline: AudioPipelineService,
+        get_sample_rate: Callable[[], int],
+    ) -> bool:
+        """Create the trace recorder and the sample capture; False without their folders."""
+        try:
+            root = self.__m_diag.m_get_root_dir()
+            subdirs = (DiagnosticsConstants.TELEMETRY_SUBDIR, DiagnosticsConstants.SAMPLES_SUBDIR)
+            layout = DebugDirectoryResolver.s_EnsureLayout(root, subdirs)
+            if layout.m_is_err():
+                RuntimeLog.s_Error(layout.m_get_message(), RuntimeEventCategory.PROBE)
+                return False
+            self.__m_trace = TelemetryTraceRecorder(
+                telemetry,
+                root / DiagnosticsConstants.TELEMETRY_SUBDIR,
+                read_load=self.__m_load.m_get_last,
+                run_stamp=self.__m_run_stamp,
+            )
+            self.__m_capture = DebugSampleCaptureService(
+                root / DiagnosticsConstants.SAMPLES_SUBDIR, Float32WavFileWriter.s_Write
+            )
+            self.__m_capture.m_set_providers(
+                self.__m_trace.m_get_recent_packets, self.c_LogWindow, get_sample_rate
+            )
+            StartFailureReporter.s_Check(
+                pipeline.m_add_tap_sink(self.__m_capture), LauncherConstants.PART_CAPTURE_TAP
+            )
+            self.__m_pipeline = pipeline
+            self.__m_print_telemetry_banner()
+            RuntimeLog.s_Debug(
+                f"--telemetry enabled: {DiagnosticsConstants.TELEMETRY_RISK_NOTICE}",
+                RuntimeEventCategory.PROBE,
+                root=str(root),
+            )
+            return True
+        except Exception as exc:
+            RuntimeLog.s_Error("No telemetry services", RuntimeEventCategory.PROBE, exc=exc)
+            return False
+        finally:
+            pass
+
+    def __m_register_debug_routes(
+        self,
+        pipeline: AudioPipelineService,
+        describe_context: Callable[[], dict[str, Any]],
+        get_sample_rate: Callable[[], int],
+        router: ApiRouter,
+        guard: HostOriginGuard | None,
+    ) -> bool:
+        """Register the /api/debug routes for the active flags."""
+        try:
 
             def list_known_taps() -> frozenset[str]:
                 """Return node ids of the active master chain."""
@@ -287,10 +325,6 @@ class DiagnosticsBootstrapper:
                 allowed_hosts=self.__m_allowed_hosts,
                 libraries=self.c_LibraryVersions(),
             )
-            if self.__m_options.m_get_http_host() in HostOriginGuard.WILDCARD_HOSTS:
-                hosts = ", ".join(self.__m_allowed_hosts)
-                notice = LauncherConstants.MSG_WILDCARD_HOSTS.format(hosts=hosts)
-                print(f"[{AppMetadata.NAME}] {notice}")
             if self.__m_diag.m_is_dev_enabled():
                 logs_dir = self.__m_diag.m_get_root_dir() / DiagnosticsConstants.LOGS_SUBDIR
                 notice = LauncherConstants.MSG_DEV_LOG.format(logs_dir=logs_dir)

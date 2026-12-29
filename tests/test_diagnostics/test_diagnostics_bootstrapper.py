@@ -107,6 +107,26 @@ class TestDiagnosticsBootstrapper:
             RuntimeLog.s_Shutdown()
             DspLog.s_InstallSink(None)
 
+    def test_telemetry_without_its_folder_is_reported_as_not_attached(
+        self, tmp_path: Path
+    ) -> None:
+        """A probe folder that cannot be created must not count as set up."""
+        try:
+            blocked = tmp_path / "probes"
+            blocked.write_text("a file stands where the folder should be", encoding="utf-8")
+            options = AppLaunchOptions(telemetry_trace=True, debug_dir=blocked)
+            boot = DiagnosticsBootstrapper(options, tmp_path, {})
+            pipeline = AudioPipelineService(
+                graph_service=AudioGraphService(), sample_rate=48000, buffer_size=64
+            )
+            assert not boot.m_attach_probes(
+                FakeTelemetrySource(fresh=True), pipeline, dict, lambda: 48000, ApiRouter(), None
+            )
+        except Exception:
+            raise
+        finally:
+            RuntimeLog.s_Shutdown()
+
     def test_a_capture_of_the_running_chain_finishes_with_log_lines(self, tmp_path: Path) -> None:
         """The wired route knows the chain's nodes, and its manifest carries the log window."""
         probes = tmp_path / "probes"
