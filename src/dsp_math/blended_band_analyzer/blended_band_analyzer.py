@@ -115,7 +115,7 @@ class BlendedBandAnalyzer:
             levels_db[self.__m_long_bands] += self.__m_long_share * self.__m_long_powers
             levels_db[self.__m_short_bands] += self.__m_short_share * self.__m_short_powers
             converted = DspUnitConverter.s_PowerToDbInto(
-                levels_db, self.MIN_POWER, self.FLOOR_DB, self.CEILING_DB
+                levels_db, levels_db, self.MIN_POWER, self.FLOOR_DB, self.CEILING_DB
             )
             return int(levels_db.shape[0]) if converted else 0
         except Exception:

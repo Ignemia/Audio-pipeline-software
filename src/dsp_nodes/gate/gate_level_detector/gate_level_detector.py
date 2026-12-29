@@ -153,6 +153,7 @@ class GateLevelDetector:
             self.__m_zi[0] = float(zf[0])
             DspUnitConverter.s_PowerToDbInto(
                 power,
+                power,
                 GateConstants.POWER_EPSILON,
                 DspBaseConstants.SILENCE_DBFS,
                 DspConstants.ZERO,

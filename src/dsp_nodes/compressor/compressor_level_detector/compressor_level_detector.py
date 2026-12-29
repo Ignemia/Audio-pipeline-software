@@ -122,6 +122,7 @@ class CompressorLevelDetector:
                 return count
             if not DspUnitConverter.s_PowerToDbInto(
                 power,
+                power,
                 DspPrimitiveConstants.EPSILON,
                 CompressorConstants.LEVEL_FLOOR_DB,
                 CompressorConstants.LEVEL_CEIL_DB,
@@ -151,6 +152,7 @@ class CompressorLevelDetector:
             )
             self.__m_zi_up[:] = final_state
             if not DspUnitConverter.s_PowerToDbInto(
+                power,
                 power,
                 DspPrimitiveConstants.EPSILON,
                 CompressorConstants.LEVEL_FLOOR_DB,

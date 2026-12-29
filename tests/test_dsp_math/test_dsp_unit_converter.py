@@ -46,7 +46,7 @@ class TestUnitConverterAdditions:
             assert np.isfinite(out).all()
             assert out[0] == -120.0 and out[2] == 0.0 and out[3] == 0.0
             power = np.array([0.0, 0.25, 4.0], dtype=np.float64)
-            DspUnitConverter.s_PowerToDbInto(power, 1e-12, -120.0, 0.0)
+            DspUnitConverter.s_PowerToDbInto(power, power, 1e-12, -120.0, 0.0)
             assert np.isfinite(power).all()
             assert power[0] == -120.0 and abs(power[1] - (-6.0206)) < 1e-3 and power[2] == 0.0
         except Exception:
@@ -89,9 +89,28 @@ class TestUnitConverterAdditions:
             with pytest.raises(RuntimeError):
                 DspUnitConverter.s_AmpToDbInto(source.copy(), short, 1e-12, -120.0, 0.0)
             with pytest.raises(RuntimeError):
-                DspUnitConverter.s_PowerToDbInto(np.zeros(4, dtype=np.int32), 1e-12, -120.0, 0.0)
+                DspUnitConverter.s_PowerToDbInto(source, short, 1e-12, -120.0, 0.0)
             with pytest.raises(RuntimeError):
                 DspUnitConverter.s_DbToLinearInto(source, short)
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_array_conversions_leave_the_source_unchanged(self) -> None:
+        """All three take (source, out); only out changes, and out may be the source."""
+        try:
+            source = np.array([-2.0, 0.5, 1.0], dtype=np.float64)
+            kept = source.copy()
+            out = np.zeros(3, dtype=np.float64)
+            DspUnitConverter.s_AmpToDbInto(source, out, 1e-12, -120.0, 40.0)
+            np.testing.assert_allclose(out, 20.0 * np.log10(np.abs(kept)))
+            DspUnitConverter.s_PowerToDbInto(np.abs(source), out, 1e-12, -120.0, 40.0)
+            np.testing.assert_allclose(out, 10.0 * np.log10(np.abs(kept)))
+            DspUnitConverter.s_DbToLinearInto(source, out)
+            np.testing.assert_array_equal(source, kept)
+            DspUnitConverter.s_AmpToDbInto(source, source, 1e-12, -120.0, 40.0)
+            np.testing.assert_allclose(source, 20.0 * np.log10(np.abs(kept)))
         except Exception:
             raise
         finally:

@@ -62,23 +62,24 @@ class DspUnitConverter:
 
     @staticmethod
     def s_AmpToDbInto(
-        work: np.ndarray,
+        source: np.ndarray,
         out: np.ndarray,
         epsilon: float,
         floor_db: float,
         ceil_db: float,
     ) -> bool:
-        """In place: out = clip(20*log10(max(|work|, epsilon)), floor_db, ceil_db).
+        """out = clip(20*log10(max(|source|, epsilon)), floor_db, ceil_db).
 
-        Raises when it cannot convert, so no caller goes on with the last block's values.
+        source stays unchanged unless it is out. Computed in the dtype of out. Raises when it
+        cannot convert, so no caller goes on with the last block's values.
         """
         try:
-            scalar = work.dtype.type
-            np.abs(work, out=work)
-            np.maximum(work, scalar(epsilon), out=work)
-            np.log10(work, out=work)
-            np.multiply(work, scalar(DspConstants.DB_AMP_FACTOR), out=work)
-            np.clip(work, scalar(floor_db), scalar(ceil_db), out=out)
+            scalar = out.dtype.type
+            np.abs(source, out=out)
+            np.maximum(out, scalar(epsilon), out=out)
+            np.log10(out, out=out)
+            np.multiply(out, scalar(DspConstants.DB_AMP_FACTOR), out=out)
+            np.clip(out, scalar(floor_db), scalar(ceil_db), out=out)
             return True
         except Exception as exc:
             raise RuntimeError("DspUnitConverter.s_AmpToDbInto failed") from exc
@@ -87,20 +88,21 @@ class DspUnitConverter:
 
     @staticmethod
     def s_PowerToDbInto(
-        power: np.ndarray,
+        source: np.ndarray,
+        out: np.ndarray,
         epsilon: float,
         floor_db: float,
         ceil_db: float,
     ) -> bool:
-        """In place: power = clip(10*log10(max(power, epsilon)), floor_db, ceil_db).
+        """out = clip(10*log10(max(source, epsilon)), floor_db, ceil_db).
 
-        Raises when it cannot convert.
+        source stays unchanged unless it is out. Raises when it cannot convert.
         """
         try:
-            np.maximum(power, epsilon, out=power)
-            np.log10(power, out=power)
-            np.multiply(power, DspConstants.DB_POWER_FACTOR, out=power)
-            np.clip(power, floor_db, ceil_db, out=power)
+            np.maximum(source, epsilon, out=out)
+            np.log10(out, out=out)
+            np.multiply(out, DspConstants.DB_POWER_FACTOR, out=out)
+            np.clip(out, floor_db, ceil_db, out=out)
             return True
         except Exception as exc:
             raise RuntimeError("DspUnitConverter.s_PowerToDbInto failed") from exc
@@ -108,14 +110,14 @@ class DspUnitConverter:
             pass
 
     @staticmethod
-    def s_DbToLinearInto(db_buf: np.ndarray, out: np.ndarray) -> bool:
-        """Out-of-place zero-alloc conversion: out = 10**(db_buf / 20.0).
+    def s_DbToLinearInto(source: np.ndarray, out: np.ndarray) -> bool:
+        """out = 10**(source / 20.0), without allocating.
 
-        Raises when it cannot convert.
+        source stays unchanged unless it is out. Raises when it cannot convert.
         """
         try:
             scalar = out.dtype.type
-            np.divide(db_buf, scalar(DspConstants.DB_AMP_FACTOR), out=out, casting="unsafe")
+            np.divide(source, scalar(DspConstants.DB_AMP_FACTOR), out=out, casting="unsafe")
             np.power(scalar(DspConstants.DB_BASE), out, out=out)
             return True
         except Exception as exc:
