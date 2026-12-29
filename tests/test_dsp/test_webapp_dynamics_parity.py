@@ -192,7 +192,7 @@ class TestWebappDynamicsParity:
         """The page derives the same echo values from a Basic strength as the node."""
         try:
             if not NODE_MODULES.is_dir():
-                pytest.skip("needs the installed webapp packages (npm ci)")
+                WebappModuleRunner.s_Unavailable("needs the installed webapp packages (npm ci)")
             page = WebappModuleRunner.s_Evaluate(
                 """
                 const { applyAecBasicMacros } = await import('./src/workstation/aecDialog.ts');
