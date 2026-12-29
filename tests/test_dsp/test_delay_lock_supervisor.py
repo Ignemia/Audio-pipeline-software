@@ -59,7 +59,6 @@ class TestDelayLockSupervisor:
             assert probe_16 == 38
             assert sup_48.m_reset() is True
             assert sup_48.m_is_degraded() is False
-            assert sup_48.m_get_unlock_count() == 0
         except Exception:
             raise
         finally:
@@ -91,7 +90,6 @@ class TestDelayLockSupervisor:
             )
             assert allow_probe_2 is True
             assert trigger_unlock_2 is True
-            assert sup.m_get_unlock_count() == 1
 
             assert sup.m_on_lock_acquired(divergence_resets=4) is True
             for _ in range(20):
@@ -117,7 +115,6 @@ class TestDelayLockSupervisor:
                     unlocked_after_cd = True
                     break
             assert unlocked_after_cd is True
-            assert sup.m_get_unlock_count() == 2
         except Exception:
             raise
         finally:
@@ -148,23 +145,32 @@ class TestDelayLockSupervisor:
                 )
                 assert trig_s is False
 
+            # Silence froze the count: 12 more bad blocks reach the probe at 112.
+            for blocks in range(101, 113):
+                assert sup.m_observe(True, True, 1e-2, 0.0, 0) == (blocks == 112, False)
+            assert sup.m_is_degraded() is True
+
+            for healthy in range(1, 33):
+                assert sup.m_observe(True, True, 1e-2, 8.0, 5)[1] is False
+                assert sup.m_is_degraded() is (healthy < 32)
+
+            # The healthy run also forgot the bad blocks: the next probe needs all 112 again.
+            needed = 0
+            while not sup.m_observe(True, True, 1e-2, 0.0, 5)[0] and needed < 500:
+                needed += 1
+            assert needed + 1 == 112
+
             for _ in range(32):
-                sup.m_observe(
-                    is_locked=True,
-                    has_ref=True,
-                    ref_energy=1e-2,
-                    erle_db=8.0,
-                    divergence_resets=5,
-                )
+                assert sup.m_observe(True, True, 1e-2, 8.0, 5)[1] is False
             assert sup.m_is_degraded() is False
 
-            sup.m_observe(
+            _, unlock = sup.m_observe(
                 is_locked=True, has_ref=True, ref_energy=1e-2, erle_db=1.0, divergence_resets=6
             )
+            assert unlock is False
             assert sup.m_is_degraded() is True
             assert sup.m_on_in_tail_confirmed(divergence_resets=6) is True
             assert sup.m_is_degraded() is False
-            assert sup.m_get_unlock_count() == 0
         except Exception:
             raise
         finally:

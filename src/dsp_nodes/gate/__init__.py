@@ -12,31 +12,36 @@ from pathlib import Path
 if __name__ == "__main__":
     sys.path.insert(
         0,
-        str(next(p for p in Path(__file__).resolve().parents if (p / "pyproject.toml").is_file())),
+        str(
+            next(
+                folder
+                for folder in Path(__file__).resolve().parents
+                if (folder / "pyproject.toml").is_file()
+            )
+        ),
     )
 
 from src.dsp_nodes.gate.ambient_noise_floor_tracker import AmbientNoiseFloorTracker
-from src.dsp_nodes.gate.enums import GateDetectMode, GateState
+from src.dsp_nodes.gate.enums import GateState
 from src.dsp_nodes.gate.gate_constants import GateConstants
 from src.dsp_nodes.gate.gate_level_detector import GateLevelDetector
 from src.dsp_nodes.gate.gate_param_keys import GateParamKeys
-from src.dsp_nodes.gate.gate_preset_catalog import GatePresetCatalog
 from src.dsp_nodes.gate.gate_sidechain_filter import GateSidechainFilter
 from src.dsp_nodes.gate.gate_telemetry_keys import GateTelemetryKeys
 from src.dsp_nodes.gate.noise_gate_node import NoiseGateNode
 from src.dsp_nodes.gate.noise_gate_state_machine import NoiseGateStateMachine
+from src.dsp_nodes.gate.room_noise_calibrator import RoomNoiseCalibrator
 
 __all__ = [
     "GateState",
-    "GateDetectMode",
     "GateConstants",
     "GateParamKeys",
     "GateTelemetryKeys",
-    "GatePresetCatalog",
     "GateSidechainFilter",
     "AmbientNoiseFloorTracker",
     "GateLevelDetector",
     "NoiseGateStateMachine",
+    "RoomNoiseCalibrator",
     "NoiseGateNode",
 ]
 

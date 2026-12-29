@@ -2,7 +2,7 @@
 
 
 class CompressorParamKeys:
-    """Canonical parameter keys matching mockup JSON state and schema."""
+    """Canonical parameter keys of REST payloads and saved settings."""
 
     THRESH: str = "thresh"
     RATIO: str = "ratio"

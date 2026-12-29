@@ -7,5 +7,3 @@ class HpfParamKeys:
     CUTOFF: str = "cutoff"
     SLOPE: str = "slope"
     Q_FACTOR: str = "qFactor"
-
-    ALL_KEYS: tuple[str, ...] = (CUTOFF, SLOPE, Q_FACTOR)

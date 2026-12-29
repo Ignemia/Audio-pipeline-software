@@ -3,15 +3,25 @@
 import math
 
 import numpy as np
+import pytest
 
 from src.dsp_nodes.aec import (
     AecOperatingState,
+    AecParamKeys,
     AecTelemetryKeys,
     ClosedLoopHowlSuppressor,
     EchoCancellationNode,
     SpectralPostFilterService,
 )
-from tests.test_dsp.utils import Aec_Apply_Sparse_Rir, Aec_Make_Far_End_Signal
+from src.dsp_nodes.aec.aec_settings import AecSettings
+from tests.support.sample_audio import SampleAudio
+from tests.test_dsp.utils import (
+    VOICE_TOLERANCE_DB,
+    Aec_Apply_Sparse_Rir,
+    Aec_Make_Far_End_Signal,
+    Dsp_Set_Node_Params,
+    Dsp_Voice_Gain_Db,
+)
 
 
 class TestAecRecoveryAndHowl:
@@ -46,6 +56,10 @@ class TestAecRecoveryAndHowl:
             jump_out = float(np.max(np.abs(np.diff(y_tail))))
             assert rms_out <= 1.05 * rms_in
             assert jump_out <= 1.8 * jump_in
+            level = Dsp_Voice_Gain_Db(
+                np.concatenate(outs), voice, aec.m_get_latency_samples(), 48000
+            )
+            assert abs(level) <= VOICE_TOLERANCE_DB, level
 
             self_ref = np.zeros(n_total, dtype=np.float32)
             self_ref[1920:] = 0.7 * voice[:-1920]
@@ -63,6 +77,33 @@ class TestAecRecoveryAndHowl:
         finally:
             pass
 
+    @pytest.mark.parametrize("speaker", ["speaker_1_clean", "speaker_2_clean"])
+    def test_a_voice_that_also_plays_from_the_speakers_is_not_cancelled(
+        self, speaker: str
+    ) -> None:
+        """Listening to oneself costs the voice a few dB, never the voice.
+
+        A real voice, because the canceller can predict steady tones from their own delayed copy
+        and rightly takes them away.
+        """
+        try:
+            voice = SampleAudio.s_Named(speaker, 6.0)
+            monitor = np.zeros_like(voice)
+            monitor[1920:] = 0.7 * voice[:-1920]
+            aec = EchoCancellationNode(sample_rate=48000)
+            outs: list[np.ndarray] = []
+            for idx in range(0, voice.shape[0], 128):
+                aec.m_set_reference_buffer(monitor[idx : idx + 128], has_signal=True)
+                outs.append(aec.m_process(voice[idx : idx + 128]).copy())
+            level = Dsp_Voice_Gain_Db(
+                np.concatenate(outs), voice, aec.m_get_latency_samples(), 48000
+            )
+            assert -2.0 * VOICE_TOLERANCE_DB <= level <= VOICE_TOLERANCE_DB, level
+        except Exception:
+            raise
+        finally:
+            pass
+
     def test_dereverb_stationary_noise_transparency_and_reverb_tail_suppression(self) -> None:
         """MCRA Dereverb passes steady noise within <0.75 dB while cutting reverb tails >=5 dB."""
         try:
@@ -71,9 +112,14 @@ class TestAecRecoveryAndHowl:
             steady_noise = (0.004 * rng.standard_normal(sr * 3)).astype(np.float32)
 
             aec = EchoCancellationNode(sample_rate=sr)
-            aec.m_set_parameter("cancelSpeakerLoop", False)
-            aec.m_set_parameter("dereverbEnabled", True)
-            aec.m_set_parameter("dereverbStrength", 100.0)
+            Dsp_Set_Node_Params(
+                aec,
+                {
+                    AecParamKeys.CANCEL_SPEAKER_LOOP: False,
+                    AecParamKeys.DEREVERB_ENABLED: True,
+                    AecParamKeys.DEREVERB_STRENGTH: 100.0,
+                },
+            )
 
             out_steady = np.concatenate(
                 [
@@ -120,7 +166,7 @@ class TestAecRecoveryAndHowl:
         """ClosedLoopHowlSuppressor notches persistent howl but protects vowels during DTD."""
         try:
             bins = 257
-            howl = ClosedLoopHowlSuppressor(bins=bins)
+            howl = ClosedLoopHowlSuppressor()
             psd = np.full(bins, 1e-6, dtype=np.float32)
             psd[40] = 0.05
             out_gain = np.ones(bins, dtype=np.float32)
@@ -231,27 +277,26 @@ class TestAecRecoveryAndHowl:
             ).astype(np.float32)
             mic_dt = echo_dt + near_v
             aec_dt = EchoCancellationNode(sample_rate=sr)
-            aec_dt.m_set_parameter("resDepthDb", 0.0)
-            jumps = 0
+            Dsp_Set_Node_Params(aec_dt, {AecParamKeys.RES_DEPTH_DB: 0.0})
+            estimator = aec_dt.m_get_delay_estimator()
             outs_dt: list[np.ndarray] = []
             for idx in range(0, len(ref_dt), 128):
-                prev_app = aec_dt.m_get_delay_estimator().m_get_applied_delay_samples()
+                delay_before = estimator.m_get_estimated_delay_ms()
                 aec_dt.m_set_reference_buffer(ref_dt[idx : idx + 128], True)
-                y = aec_dt.m_process(mic_dt[idx : idx + 128]).copy()
-                if (
-                    idx >= sr * 2
-                    and aec_dt.m_get_delay_estimator().m_get_applied_delay_samples() != prev_app
-                ):
-                    jumps += 1
-                outs_dt.append(y)
-            assert jumps == 0
-            assert aec_dt.m_get_delay_estimator().m_get_unlock_count() == 0
+                outs_dt.append(aec_dt.m_process(mic_dt[idx : idx + 128]).copy())
+                if idx >= sr * 2:
+                    assert estimator.m_is_locked()
+                    assert estimator.m_get_estimated_delay_ms() == delay_before
             y_dt = np.concatenate(outs_dt)[sr * 2 + 4096 :]
             v_dt = near_v[sr * 2 + 4096 :]
             corr = float(np.dot(y_dt, v_dt)) / (
                 math.sqrt(float(np.sum(y_dt**2)) * float(np.sum(v_dt**2))) + 1e-12
             )
             assert corr >= 0.90
+            level = Dsp_Voice_Gain_Db(
+                np.concatenate(outs_dt), near_v, aec_dt.m_get_latency_samples(), sr * 2 + 4096
+            )
+            assert abs(level) <= VOICE_TOLERANCE_DB, level
         except Exception:
             raise
         finally:
@@ -261,7 +306,7 @@ class TestAecRecoveryAndHowl:
         """Step 3 emergency howl catches feedback under latched DTD & holds post-reset RES."""
         try:
             bins = 257
-            howl = ClosedLoopHowlSuppressor(bins=bins)
+            howl = ClosedLoopHowlSuppressor()
             psd = np.full(bins, 1e-6, dtype=np.float32)
             psd[40] = 0.05
             out_gain = np.ones(bins, dtype=np.float32)
@@ -303,12 +348,14 @@ class TestAecRecoveryAndHowl:
             rng = np.random.default_rng(5)
             post = SpectralPostFilterService(sample_rate=sr)
             post.m_configure_post_params(
-                res_depth_db=18.0,
-                gain_floor_db=-24.0,
-                dereverb_enabled=False,
-                dereverb_strength=0.0,
-                room_rt60_ms=450.0,
-                early_reflect_ms=32.0,
+                AecSettings(
+                    m_res_depth_db=18.0,
+                    m_gain_floor_db=-24.0,
+                    m_dereverb_enabled=False,
+                    m_dereverb_strength=0.0,
+                    m_room_rt60_ms=450.0,
+                    m_early_reflect_ms=32.0,
+                )
             )
             assert post.m_notify_linear_reset() is True
             ref_sig = (0.20 * rng.standard_normal(sr)).astype(np.float32)
@@ -318,15 +365,16 @@ class TestAecRecoveryAndHowl:
             out_blk = np.zeros(128, dtype=np.float32)
             outs: list[np.ndarray] = []
             for idx in range(0, len(ref_sig), 128):
-                post.m_process_block(
-                    err_blk=err_sig[idx : idx + 128],
-                    echo_est=zero_echo,
+                post.m_process_hop(
+                    err_hop=err_sig[idx : idx + 128],
+                    echo_hop=zero_echo,
                     aec_active=True,
-                    out_blk=out_blk,
+                    out_hop=out_blk,
                     stft_required=True,
                     dtd_active=False,
                     aligned_ref=ref_sig[idx : idx + 128],
                     linear_erle_db=0.0,
+                    keep_path=False,
                 )
                 outs.append(out_blk.copy())
             in_rms = float(np.sqrt(np.mean(np.square(err_sig[sr // 4 :]))))

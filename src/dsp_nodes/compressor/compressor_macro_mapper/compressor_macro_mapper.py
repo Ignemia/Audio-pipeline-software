@@ -1,9 +1,8 @@
 """Decoupled Basic-mode macro mapper and Advanced-mode profile resolver."""
 
-from src.dsp_math import DspConstants
+from src.dsp_math import DspConstants, SoftKneeCurve
 from src.dsp_nodes.compressor.compressor_constants import CompressorConstants
 from src.dsp_nodes.compressor.effective_compressor_profile import EffectiveCompressorProfile
-from src.dsp_nodes.compressor.soft_knee_gain_computer import SoftKneeGainComputer
 
 
 class CompressorMacroMapper:
@@ -19,34 +18,34 @@ class CompressorMacroMapper:
     ) -> EffectiveCompressorProfile:
         """Resolve decoupled Basic-mode macros into a monotonic EffectiveCompressorProfile."""
         try:
-            yt = max(
+            yell_tame = max(
                 CompressorConstants.MIN_YELL_TAME_PCT,
                 min(CompressorConstants.MAX_YELL_TAME_PCT, float(yell_tame_pct)),
             )
-            yt_norm = yt / CompressorConstants.BASIC_PCT_DIVISOR
+            yell_tame_norm = yell_tame / CompressorConstants.BASIC_PCT_DIVISOR
             thresh_db = CompressorConstants.BASIC_THRESH_BASE_DB - (
-                CompressorConstants.BASIC_THRESH_SLOPE_DB * yt
+                CompressorConstants.BASIC_THRESH_SLOPE_DB * yell_tame
             )
             ratio = (
                 CompressorConstants.BASIC_RATIO_BASE
-                + CompressorConstants.BASIC_RATIO_LIN * yt_norm
-                + CompressorConstants.BASIC_RATIO_QUAD * (yt_norm * yt_norm)
+                + CompressorConstants.BASIC_RATIO_LIN * yell_tame_norm
+                + CompressorConstants.BASIC_RATIO_QUAD * (yell_tame_norm * yell_tame_norm)
             )
             attack_ms = CompressorConstants.BASIC_ATTACK_BASE_MS - (
-                CompressorConstants.BASIC_ATTACK_SPAN_MS * yt_norm
+                CompressorConstants.BASIC_ATTACK_SPAN_MS * yell_tame_norm
             )
-            wb = max(
+            boost_db = max(
                 CompressorConstants.MIN_WHISPER_BOOST_DB,
                 min(CompressorConstants.MAX_WHISPER_BOOST_DB, float(whisper_boost_db)),
             )
             upward_ratio = DspConstants.UNITY + (
-                CompressorConstants.BASIC_UPWARD_RATIO_SLOPE * wb
+                CompressorConstants.BASIC_UPWARD_RATIO_SLOPE * boost_db
             )
-            gr_ref = SoftKneeGainComputer.s_ComputeNominalGrDb(
+            gr_ref = SoftKneeCurve.s_ReductionDb(
                 thresh_db=thresh_db,
                 ratio=ratio,
                 knee_db=knee_db,
-                ref_db=CompressorConstants.NOMINAL_SPEECH_REF_DBFS,
+                level_db=CompressorConstants.NOMINAL_SPEECH_REF_DBFS,
             )
             raw_makeup = (
                 CompressorConstants.BASIC_MAKEUP_GR_WEIGHT * gr_ref
@@ -54,7 +53,7 @@ class CompressorMacroMapper:
                 + float(target_vol_db)
             )
             makeup_db = max(
-                CompressorConstants.BASIC_MAKEUP_MIN_DB,
+                CompressorConstants.MIN_MAKEUP_DB,
                 min(CompressorConstants.BASIC_MAKEUP_MAX_DB, raw_makeup),
             )
             return EffectiveCompressorProfile(
@@ -64,11 +63,8 @@ class CompressorMacroMapper:
                 m_attack_ms=attack_ms,
                 m_release_ms=float(release_ms),
                 m_makeup_db=makeup_db,
-                m_upward_max_db=wb,
+                m_upward_max_db=boost_db,
                 m_upward_ratio=upward_ratio,
-                m_upward_thresh_db=CompressorConstants.UPWARD_THRESH_DB,
-                m_upward_floor_db=CompressorConstants.UPWARD_FLOOR_DB,
-                m_upward_cutoff_db=CompressorConstants.UPWARD_CUTOFF_DB,
             )
         except Exception as exc:
             raise RuntimeError(f"Basic profile resolution failed: {exc}") from exc
@@ -95,9 +91,6 @@ class CompressorMacroMapper:
                 m_makeup_db=float(makeup_db),
                 m_upward_max_db=DspConstants.ZERO,
                 m_upward_ratio=CompressorConstants.UPWARD_MIN_RATIO,
-                m_upward_thresh_db=CompressorConstants.UPWARD_THRESH_DB,
-                m_upward_floor_db=CompressorConstants.UPWARD_FLOOR_DB,
-                m_upward_cutoff_db=CompressorConstants.UPWARD_CUTOFF_DB,
             )
         except Exception as exc:
             raise RuntimeError(f"Advanced profile resolution failed: {exc}") from exc

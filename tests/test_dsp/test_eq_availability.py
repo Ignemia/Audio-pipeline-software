@@ -2,7 +2,7 @@
 
 from typing import Any
 
-from src.api.graph_controller.utils import Api_Serialize_Node_State
+from src.api.node_controller.utils import Api_Serialize_Node_State
 from src.dsp_core import NodeIds, NodeImplementationStatus
 from src.dsp_nodes.default_node_catalog import DefaultNodeCatalog
 from src.dsp_nodes.passthrough import PassthroughAudioNode

@@ -17,6 +17,7 @@ class GateTelemetryKeys:
     EFFECTIVE_OPEN_THRESH_DB: str = "effective_open_thresh_db"
     EFFECTIVE_CLOSE_THRESH_DB: str = "effective_close_thresh_db"
     IS_CALIBRATING: str = "is_calibrating"
+    CALIBRATION_RESULT: str = "calibration_result"  # only once a calibration was started
     SIDECHAIN_ENABLED: str = "sidechain_enabled"
     LATENCY_SAMPLES: str = "latency_samples"
 
