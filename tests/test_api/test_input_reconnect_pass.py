@@ -258,6 +258,46 @@ class TestInputReconnectPass:
         finally:
             rig.m_close()
 
+    @pytest.mark.parametrize("was_lost", [False, True])
+    def test_mic_chosen_during_the_scan_is_kept(self, tmp_path: Path, was_lost: bool) -> None:
+        """PUT /api/global does not wait for the scan: its microphone wins over the old one."""
+        rig = MicReconnectRig(tmp_path)
+        try:
+            if was_lost:
+                assert self.s_LoseMic(rig)
+            else:
+                assert rig.m_engine.m_start().m_is_ok() and rig.m_feed_block()
+            other = next(
+                d
+                for d in rig.m_discovery.m_get_input_devices()
+                if d.m_get_name() != MicReconnectRig.MIC_NAME
+            )
+
+            def Choose_During_Scan() -> ServiceResult[list[AudioDeviceInfo]]:
+                """Open and save the other microphone while the devices are scanned."""
+                try:
+                    found = rig.m_discovery.m_restart_backend_and_scan()
+                    cfg = AudioEngineConfig(input_device_index=other.m_get_index())
+                    assert rig.m_engine.m_reconfigure(cfg).m_is_ok()
+                    patch: dict[str, object] = {"input_device_name": other.m_get_name()}
+                    assert rig.m_store.m_update_global_settings(patch).m_is_ok()
+                    return found
+                except Exception:
+                    raise
+                finally:
+                    pass
+
+            rig.m_pass.m_run_refresh(Choose_During_Scan)
+            assert rig.m_engine.m_is_running()
+            index = rig.m_engine.m_get_config().m_get_input_device_index()
+            assert index is not None
+            device = rig.m_discovery.m_find_device_by_index(index).m_get_data()
+            assert device is not None and device.m_get_name() == other.m_get_name()
+        except Exception:
+            raise
+        finally:
+            rig.m_close()
+
     def test_refresh_with_the_mic_gone_waits_for_it(self, tmp_path: Path) -> None:
         """The mic vanished during the scan: INPUT_LOST, and the normal reconnect finds it later."""
         rig = MicReconnectRig(tmp_path)

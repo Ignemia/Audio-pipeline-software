@@ -185,9 +185,27 @@ class InputReconnectPass:
         finally:
             pass
 
+    def __m_follow_choice_of_scan(self) -> bool:
+        """Wait for the mic saved during the scan; False when its request opened one itself.
+
+        The name counts: the index belongs to the device list from before the scan.
+        """
+        try:
+            _index, saved_name = self.__m_current_choice()
+            if saved_name and saved_name != self.__m_lost_choice[1]:
+                self.__m_lost_name = saved_name
+                return True
+            return not self.__m_engine.m_is_running()
+        except Exception:
+            return True
+        finally:
+            pass
+
     def __m_reopen_lost(self) -> bool:
         """Find the lost mic by name in the current device list and restart the engine on it."""
         try:
+            if not self.__m_follow_choice_of_scan():
+                return True
             found = self.__m_discovery.m_find_device_by_name(
                 self.__m_lost_name, AudioDeviceDirection.INPUT
             ).m_get_data()
