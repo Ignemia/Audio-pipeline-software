@@ -540,7 +540,7 @@ simply-voice/
     │   sse_client_channel, sse_client_registry, sse_packet_serializer, sse_stream_constants, static_asset_service, telemetry_controller,
     │   telemetry_stream_constants, telemetry_stream_packet_keys, telemetry_stream_service, vad_health_reporter,
     │   vad_hook_broadcaster_service, vad_hook_constants, vad_hook_controller, wire_json_encoder
-    ├── audio/                  # one class per directory (64): engine, devices, streams, loopback, recorder, hardware output bus, Float32WavFileWriter (debug captures)
+    ├── audio/                  # one class per directory (66): engine, devices, streams, loopback, recorder, hardware output bus, Float32WavFileWriter (debug captures)
     │   audio_device_info, audio_engine_config, audio_engine_constants, audio_engine_json_keys, audio_engine_service,
     │   audio_package_info, browser_audio_stream_service, browser_stream_constants,
     │   input_reconnect_constants, input_reconnect_pass, reconnect_constants, reconnect_supervisor,
@@ -551,8 +551,8 @@ simply-voice/
     │   loopback_capture_link, loopback_client_handles, loopback_diagnostics, loopback_json_keys, loopback_packet,
     │   loopback_reference_service, loopback_sync_constants, loopback_target, loopback_target_resolver,
     │   master_output_constants, output_sink_json_keys, output_sink_status, packet_timing_snapshot, pending_command,
-    │   port_audio_library, recorder_constants, recording_manifest, recording_manifest_keys,
-    │   sound_device_backend_provider, sound_device_managed_stream, sound_device_stream_factory, track_levels,
+    │   port_audio_library, recorder_constants, recording_library, recording_manifest, recording_manifest_keys,
+    │   sound_device_backend_provider, sound_device_managed_stream, sound_device_stream_factory, track_level_accumulator, track_levels,
     │   virtual_cable_constants, virtual_cable_detector, wasapi_audio_client, wasapi_com_vtable_caller,
     │   wasapi_loopback_constants, wasapi_loopback_enumerator,
     │   wasapi_loopback_stream, wasapi_loopback_stream_factory, wasapi_prop_variant_struct, wasapi_property_key_struct,

@@ -13,6 +13,7 @@ from src.audio import (
     AudioEngineService,
     DeviceDiscoveryService,
     DualTrackRecorderService,
+    RecordingLibrary,
     RecordingManifest,
     RecordingManifestKeys,
     TrackKind,
@@ -37,6 +38,7 @@ class RecordingController(BaseApiController):
         """Bind dual-track recorder, engine, pipeline, and device discovery."""
         try:
             self.__m_recorder: DualTrackRecorderService = recorder
+            self.__m_library: RecordingLibrary = recorder.m_get_library()
             self.__m_engine: AudioEngineService = engine
             self.__m_pipeline: AudioPipelineService = pipeline
             self.__m_discovery: DeviceDiscoveryService | None = discovery
@@ -226,7 +228,7 @@ class RecordingController(BaseApiController):
     ) -> ServiceResult[dict[str, object]]:
         """Return newest-first list of saved dual-track recording manifests."""
         try:
-            takes = self.__m_recorder.m_list_recordings()
+            takes = self.__m_library.m_list_recordings()
             manifests = [self.__m_to_payload(take) for take in takes]
             return ServiceResult.s_Ok(
                 {
@@ -248,7 +250,7 @@ class RecordingController(BaseApiController):
         """Delete WAV files and manifest for rec_id."""
         try:
             rec_id = params.get(ApiRouteConstants.PARAM_REC_ID, "")
-            res = self.__m_recorder.m_delete_recording(rec_id)
+            res = self.__m_library.m_delete_recording(rec_id)
             if res.m_is_err():
                 return res.m_as_error()
             return ServiceResult.s_Ok({ApiResponseKeys.DELETED_ID: rec_id}, res.m_get_message())
@@ -266,7 +268,7 @@ class RecordingController(BaseApiController):
                     f"Track '{track_name}' not found",
                     code=StatusCode.NOT_FOUND,
                 )
-            return self.__m_recorder.m_get_audio_file_path(recording_id=rec_id, track=track)
+            return self.__m_library.m_get_audio_file_path(recording_id=rec_id, track=track)
         except Exception as exc:
             return ServiceResult.s_Err(f"Failed to resolve recording file: {exc}")
         finally:

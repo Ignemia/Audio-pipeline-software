@@ -1,6 +1,5 @@
 """Lock-free dual SPSC recorder capturing Raw Mic and Selected Monitor tracks for A/B review."""
 
-import re
 import threading
 import time
 from datetime import datetime, timezone
@@ -8,20 +7,16 @@ from pathlib import Path
 
 import numpy as np
 
-from src.audio.dual_track_recorder_service.utils import (
-    Audio_Generate_Recording_Id,
-    Audio_Load_Manifests,
-    Audio_Measure_Levels,
-    Audio_Write_Manifest_Json,
-)
 from src.audio.enums import RecorderStatus, TrackKind
 from src.audio.recorder_constants import RecorderConstants
+from src.audio.recording_library import RecordingLibrary
 from src.audio.recording_manifest import RecordingManifest
+from src.audio.track_level_accumulator import TrackLevelAccumulator
 from src.audio.wav_track_writer import WavTrackWriter
 from src.common import RuntimeEnvironmentMode
 from src.dsp_core import DspBaseConstants, ServiceResult, StatusCode
 from src.dsp_graph import AuditionSelection
-from src.dsp_math import LevelMeter, RingBufferConstants, SpscRingBuffer
+from src.dsp_math import RingBufferConstants, SpscRingBuffer
 
 
 class DualTrackRecorderService:
@@ -38,12 +33,8 @@ class DualTrackRecorderService:
         try:
             if storage_dir is None:
                 repo_root = Path(__file__).resolve().parent.parent.parent.parent
-                self.__m_storage_dir: Path = (
-                    repo_root / RecorderConstants.RECORDINGS_REL_DIR
-                ).resolve()
-            else:
-                self.__m_storage_dir = storage_dir.resolve()
-
+                storage_dir = repo_root / RecorderConstants.RECORDINGS_REL_DIR
+            self.__m_library: RecordingLibrary = RecordingLibrary(storage_dir)
             self.m_sample_rate: int = sample_rate
             self.__m_take_rate: int = sample_rate  # rate of both files of the running take
             self.__m_take_notice: str = ""  # why the running take accepts no more sound
@@ -63,21 +54,25 @@ class DualTrackRecorderService:
             self.__m_writer_thread: threading.Thread | None = None
             self.__m_stop_event: threading.Event = threading.Event()
             self.__m_lifecycle_lock: threading.Lock = threading.Lock()
-            self.__m_id_regex: re.Pattern[str] = re.compile(RecorderConstants.SAFE_ID_PATTERN)
-
             self.__m_active_id: str = ""
             self.__m_active_created_iso: str = ""
             self.__m_active_audition: AuditionSelection = AuditionSelection()
             self.__m_active_params: dict[str, object] = {}
             self.__m_active_input_device_name: str = ""
             self.__m_active_input_device_index: int | None = None
-            self.__m_raw_peak_lin: float = 0.0
-            self.__m_proc_peak_lin: float = 0.0
-            self.__m_raw_sum_sq: float = 0.0
-            self.__m_proc_sum_sq: float = 0.0
-            self.__m_stats_frames: int = 0
+            self.__m_raw_levels: TrackLevelAccumulator = TrackLevelAccumulator()
+            self.__m_proc_levels: TrackLevelAccumulator = TrackLevelAccumulator()
         except Exception as exc:
             raise RuntimeError(f"Failed initializing DualTrackRecorderService: {exc}") from exc
+        finally:
+            pass
+
+    def m_get_library(self) -> RecordingLibrary:
+        """Return the finished takes."""
+        try:
+            return self.__m_library
+        except Exception as exc:
+            raise RuntimeError(f"Recording library unavailable: {exc}") from exc
         finally:
             pass
 
@@ -136,19 +131,15 @@ class DualTrackRecorderService:
                         code=StatusCode.INVALID_PARAMETER,
                     )
 
-                rec_id = Audio_Generate_Recording_Id(audition)
-                self.__m_storage_dir.mkdir(parents=True, exist_ok=True)
-                suffixes = RecorderConstants.TRACK_SUFFIXES
-                raw_path = self.__m_storage_dir / f"{rec_id}{suffixes[TrackKind.RAW_INPUT]}"
-                proc_path = (
-                    self.__m_storage_dir / f"{rec_id}{suffixes[TrackKind.PROCESSED_MONITOR]}"
-                )
+                rec_id = RecordingLibrary.s_MakeRecordingId(audition)
 
                 self.__m_take_rate = self.m_sample_rate
                 self.__m_take_notice = ""
                 open_res = self.__m_wav_writer.m_open_pair(
-                    raw_path=raw_path,
-                    proc_path=proc_path,
+                    raw_path=self.__m_library.m_get_track_path(rec_id, TrackKind.RAW_INPUT),
+                    proc_path=self.__m_library.m_get_track_path(
+                        rec_id, TrackKind.PROCESSED_MONITOR
+                    ),
                     sample_rate=self.__m_take_rate,
                 )
                 if open_res.m_is_err():
@@ -170,11 +161,8 @@ class DualTrackRecorderService:
                 self.__m_active_params = dict(node_params_snapshot) if node_params_snapshot else {}
                 self.__m_active_input_device_name = input_device_name
                 self.__m_active_input_device_index = input_device_index
-                self.__m_raw_peak_lin = 0.0
-                self.__m_proc_peak_lin = 0.0
-                self.__m_raw_sum_sq = 0.0
-                self.__m_proc_sum_sq = 0.0
-                self.__m_stats_frames = 0
+                self.__m_raw_levels = TrackLevelAccumulator()
+                self.__m_proc_levels = TrackLevelAccumulator()
 
                 self.__m_status = RecorderStatus.RECORDING
                 self.__m_writer_thread = threading.Thread(
@@ -218,26 +206,6 @@ class DualTrackRecorderService:
         finally:
             pass
 
-    def __m_accumulate_stats(self, raw_chunk: np.ndarray, proc_chunk: np.ndarray) -> bool:
-        """Update running peak linear amplitudes and sum-of-squares energy stats."""
-        try:
-            if raw_chunk.size == 0:
-                return False
-            raw_pk = LevelMeter.s_Peak(raw_chunk)
-            proc_pk = LevelMeter.s_Peak(proc_chunk)
-            if raw_pk > self.__m_raw_peak_lin:
-                self.__m_raw_peak_lin = raw_pk
-            if proc_pk > self.__m_proc_peak_lin:
-                self.__m_proc_peak_lin = proc_pk
-            self.__m_raw_sum_sq += LevelMeter.s_Energy(raw_chunk, np.float64)
-            self.__m_proc_sum_sq += LevelMeter.s_Energy(proc_chunk, np.float64)
-            self.__m_stats_frames += int(raw_chunk.shape[0])
-            return True
-        except Exception:
-            return False
-        finally:
-            pass
-
     def __m_writer_loop(self) -> int:
         """Drain dual SPSC rings continuously to WAV files until stopped and emptied."""
         try:
@@ -255,7 +223,8 @@ class DualTrackRecorderService:
                     self.__m_proc_ring.m_read_into(proc_view)
                     if self.__m_wav_writer.m_get_frames_written() < max_frames:
                         self.__m_wav_writer.m_write_frames(raw_view, proc_view)
-                        self.__m_accumulate_stats(raw_view, proc_view)
+                        self.__m_raw_levels.m_add(raw_view)
+                        self.__m_proc_levels.m_add(proc_view)
                     elif not self.__m_take_notice:
                         self.__m_take_notice = RecorderConstants.NOTICE_LONGEST_TAKE
                     continue
@@ -314,12 +283,8 @@ class DualTrackRecorderService:
                     audition_label=self.__m_active_audition.m_get_display_label(),
                     selected_node_ids=self.__m_active_audition.m_get_selected_ids(),
                     node_params_snapshot=self.__m_active_params,
-                    raw_levels=Audio_Measure_Levels(
-                        self.__m_raw_peak_lin, self.__m_raw_sum_sq, self.__m_stats_frames
-                    ),
-                    processed_levels=Audio_Measure_Levels(
-                        self.__m_proc_peak_lin, self.__m_proc_sum_sq, self.__m_stats_frames
-                    ),
+                    raw_levels=self.__m_raw_levels.m_measure(),
+                    processed_levels=self.__m_proc_levels.m_measure(),
                     environment_mode=self.__m_environment_mode,
                     aec_avg_erle_db=aec_avg_erle_db,
                     loopback_device_name=loopback_device_name,
@@ -330,84 +295,11 @@ class DualTrackRecorderService:
                 )
 
                 self.__m_status = RecorderStatus.IDLE
-                if not Audio_Write_Manifest_Json(self.__m_storage_dir, manifest):
+                if not self.__m_library.m_save_manifest(manifest):
                     return ServiceResult.s_Err(RecorderConstants.MSG_MANIFEST_NOT_SAVED)
                 return ServiceResult.s_Ok(manifest, RecorderConstants.MSG_STOPPED)
         except Exception as exc:
             self.__m_status = RecorderStatus.ERROR
             return ServiceResult.s_Err(f"Stop recording failed: {exc}", code=StatusCode.ERROR)
-        finally:
-            pass
-
-    def __m_is_valid_recording_id(self, recording_id: str) -> bool:
-        """Validate recording_id strictly against safe character pattern."""
-        try:
-            return bool(self.__m_id_regex.match(recording_id))
-        except Exception:
-            return False
-        finally:
-            pass
-
-    def m_get_audio_file_path(
-        self,
-        recording_id: str,
-        track: TrackKind,
-    ) -> ServiceResult[Path]:
-        """Resolve a recording's WAV path with strict storage_dir confinement."""
-        try:
-            if not self.__m_is_valid_recording_id(recording_id):
-                return ServiceResult.s_Err(
-                    RecorderConstants.MSG_INVALID_ID,
-                    code=StatusCode.INVALID_PARAMETER,
-                )
-            suffix = RecorderConstants.TRACK_SUFFIXES[track]
-            candidate = (self.__m_storage_dir / f"{recording_id}{suffix}").resolve()
-            if not candidate.is_relative_to(self.__m_storage_dir) or not candidate.is_file():
-                return ServiceResult.s_Err(
-                    f"{RecorderConstants.MSG_NOT_FOUND}: {recording_id}/{track.value}",
-                    code=StatusCode.NOT_FOUND,
-                )
-            return ServiceResult.s_Ok(candidate)
-        except Exception as exc:
-            return ServiceResult.s_Err(f"Failed locating audio track: {exc}")
-        finally:
-            pass
-
-    def m_list_recordings(self) -> list[RecordingManifest]:
-        """Load and return all saved RecordingManifests sorted newest-first."""
-        try:
-            return Audio_Load_Manifests(self.__m_storage_dir)
-        except Exception:
-            return []
-        finally:
-            pass
-
-    def m_delete_recording(self, recording_id: str) -> ServiceResult[bool]:
-        """Delete WAV track pair and manifest JSON for recording_id safely."""
-        try:
-            if not self.__m_is_valid_recording_id(recording_id):
-                return ServiceResult.s_Err(
-                    RecorderConstants.MSG_INVALID_ID,
-                    code=StatusCode.INVALID_PARAMETER,
-                    data=False,
-                )
-            removed_any = False
-            for suffix in (
-                *RecorderConstants.TRACK_SUFFIXES.values(),
-                RecorderConstants.META_SUFFIX,
-            ):
-                target = (self.__m_storage_dir / f"{recording_id}{suffix}").resolve()
-                if target.is_relative_to(self.__m_storage_dir) and target.is_file():
-                    target.unlink()
-                    removed_any = True
-            if not removed_any:
-                return ServiceResult.s_Err(
-                    f"{RecorderConstants.MSG_NOT_FOUND}: {recording_id}",
-                    code=StatusCode.NOT_FOUND,
-                    data=False,
-                )
-            return ServiceResult.s_Ok(True, RecorderConstants.MSG_DELETED)
-        except Exception as exc:
-            return ServiceResult.s_Err(f"Failed deleting recording: {exc}", data=False)
         finally:
             pass

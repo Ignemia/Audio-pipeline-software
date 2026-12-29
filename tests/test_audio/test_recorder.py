@@ -13,6 +13,7 @@ from src.audio import (
     DualTrackRecorderService,
     RecorderConstants,
     RecorderStatus,
+    RecordingLibrary,
     RecordingManifestKeys,
     TrackKind,
 )
@@ -67,8 +68,9 @@ class TestDualTrackRecorderService:
             assert abs(float(str(payload[RecordingManifestKeys.DURATION_SEC])) - 0.1) < 0.002
             assert abs(float(str(payload[RecordingManifestKeys.RMS_DELTA_DB])) - (-6.02)) < 0.1
 
-            raw_path = recorder.m_get_audio_file_path(rec_id, TrackKind.RAW_INPUT).m_get_data()
-            proc_path = recorder.m_get_audio_file_path(
+            library = recorder.m_get_library()
+            raw_path = library.m_get_audio_file_path(rec_id, TrackKind.RAW_INPUT).m_get_data()
+            proc_path = recorder.m_get_library().m_get_audio_file_path(
                 rec_id, TrackKind.PROCESSED_MONITOR
             ).m_get_data()
             assert raw_path is not None and raw_path.is_file()
@@ -83,15 +85,15 @@ class TestDualTrackRecorderService:
                 assert w_raw.getnframes() == total
                 assert w_proc.getnframes() == total
 
-            listed = recorder.m_list_recordings()
+            listed = recorder.m_get_library().m_list_recordings()
             assert len(listed) == 1
             assert listed[0].m_get_recording_id() == rec_id
 
-            del_res = recorder.m_delete_recording(rec_id)
+            del_res = recorder.m_get_library().m_delete_recording(rec_id)
             assert del_res.m_is_ok()
             assert not raw_path.exists()
             assert not proc_path.exists()
-            assert recorder.m_list_recordings() == []
+            assert recorder.m_get_library().m_list_recordings() == []
         except Exception:
             raise
         finally:
@@ -118,7 +120,8 @@ class TestDualTrackRecorderService:
             assert payload[RecordingManifestKeys.SAMPLE_RATE] == 48000
             assert payload[RecordingManifestKeys.DURATION_SEC] == 0.02
             assert "sample rate" in str(payload[RecordingManifestKeys.NOTICE])
-            raw_path = recorder.m_get_audio_file_path(take_id, TrackKind.RAW_INPUT).m_get_data()
+            library = recorder.m_get_library()
+            raw_path = library.m_get_audio_file_path(take_id, TrackKind.RAW_INPUT).m_get_data()
             with wave.open(str(raw_path), "rb") as raw_track:
                 assert raw_track.getframerate() == 48000
                 assert raw_track.getnframes() == 960
@@ -165,7 +168,7 @@ class TestDualTrackRecorderService:
             assert payload[RecordingManifestKeys.FRAME_COUNT] == taken
             assert payload[RecordingManifestKeys.DROPPED_FRAMES] == 12 * 4096 - taken
             assert "missing" in str(payload[RecordingManifestKeys.NOTICE])
-            assert recorder.m_list_recordings()[0].m_to_dict() == payload
+            assert recorder.m_get_library().m_list_recordings()[0].m_to_dict() == payload
         except Exception:
             raise
         finally:
@@ -210,10 +213,10 @@ class TestDualTrackRecorderService:
     def test_path_traversal_recording_id_rejected(self, tmp_path: Path) -> None:
         """Verify unsafe path traversal recording IDs are rejected on read and delete."""
         try:
-            recorder = DualTrackRecorderService(storage_dir=tmp_path, environment_mode=None)
+            library = RecordingLibrary(tmp_path)
             for bad_id in ("../etc/passwd", "..\\..\\secret", "a/b", "x"):
-                assert recorder.m_get_audio_file_path(bad_id, TrackKind.RAW_INPUT).m_is_err()
-                assert recorder.m_delete_recording(bad_id).m_is_err()
+                assert library.m_get_audio_file_path(bad_id, TrackKind.RAW_INPUT).m_is_err()
+                assert library.m_delete_recording(bad_id).m_is_err()
         except Exception:
             raise
         finally:
@@ -228,8 +231,7 @@ class TestDualTrackRecorderService:
                 '"raw_peak_dbfs": "loud", "raw_rms_dbfs": -20.0}',
                 encoding="utf-8",
             )
-            recorder = DualTrackRecorderService(storage_dir=tmp_path, environment_mode=None)
-            takes = recorder.m_list_recordings()
+            takes = RecordingLibrary(tmp_path).m_list_recordings()
             assert [take.m_get_recording_id() for take in takes] == ["rec_damaged"]
             payload = takes[0].m_to_dict()
             assert payload[RecordingManifestKeys.SAMPLE_RATE] == 48000

@@ -233,7 +233,9 @@ class TestRuntimeEnvironmentPolicy:
             recorder = launcher.m_recorder
             recording_id = str(recorder.m_start_recording(AuditionSelection()).m_get_data())
             assert recorder.m_stop_recording().m_is_ok()
-            raw_track = recorder.m_get_audio_file_path(recording_id, TrackKind.RAW_INPUT)
+            raw_track = recorder.m_get_library().m_get_audio_file_path(
+                recording_id, TrackKind.RAW_INPUT
+            )
             test_folder = recordings / EnvironmentConstants.TEST_ENV_RECORDINGS_SUBDIR
             assert Path(str(raw_track.m_get_data())).parent == test_folder
             launcher.m_stop()

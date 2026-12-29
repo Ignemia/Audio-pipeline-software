@@ -139,7 +139,7 @@ class TestApplicationLauncher:
 
             assert launcher.m_recorder.m_is_recording() is False
             assert launcher.m_get_audio_engine().m_is_running() is False
-            entries = launcher.m_recorder.m_list_recordings()
+            entries = launcher.m_recorder.m_get_library().m_list_recordings()
             assert [entry.m_get_recording_id() for entry in entries] == [take]
             assert len(list(self.m_rig.m_recordings_dir.rglob("*.wav"))) == 2
         except Exception:

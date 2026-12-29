@@ -55,11 +55,13 @@ from src.audio.port_audio_library import PortAudioLibrary
 from src.audio.reconnect_constants import ReconnectConstants
 from src.audio.reconnect_supervisor import ReconnectSupervisor
 from src.audio.recorder_constants import RecorderConstants
+from src.audio.recording_library import RecordingLibrary
 from src.audio.recording_manifest import RecordingManifest
 from src.audio.recording_manifest_keys import RecordingManifestKeys
 from src.audio.sound_device_backend_provider import SoundDeviceBackendProvider
 from src.audio.sound_device_managed_stream import SoundDeviceManagedStream
 from src.audio.sound_device_stream_factory import SoundDeviceStreamFactory
+from src.audio.track_level_accumulator import TrackLevelAccumulator
 from src.audio.track_levels import TrackLevels
 from src.audio.virtual_cable_constants import VirtualCableConstants
 from src.audio.virtual_cable_detector import VirtualCableDetector
@@ -89,6 +91,7 @@ __all__ = [
     "LoopbackClientHandles",
     "OutputSinkState",
     "OutputSinkStatus",
+    "TrackLevelAccumulator",
     "TrackLevels",
     "AudioEngineJsonKeys",
     "LoopbackSyncConstants",
@@ -138,6 +141,7 @@ __all__ = [
     "ReconnectSupervisor",
     "RecorderConstants",
     "RecorderStatus",
+    "RecordingLibrary",
     "RecordingManifest",
     "RecordingManifestKeys",
     "RingBufferConstants",
