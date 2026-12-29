@@ -114,6 +114,11 @@ function Invoke-Captured([string]$Exe, [string[]]$ArgList) {
     } finally { $ErrorActionPreference = $old }
 }
 
+function Test-Pip([string]$Python) {
+    # An interrupted "-m venv" leaves a Python that runs but has no pip, and setup needs pip.
+    return (Invoke-Captured $Python @('-m', 'pip', '--version')).Code -eq 0
+}
+
 function Test-VcRuntime {
     # onnxruntime needs the Microsoft Visual C++ 2015-2022 runtime; Python ships only part of it.
     foreach ($dll in @('msvcp140.dll', 'vcruntime140.dll', 'vcruntime140_1.dll')) {
@@ -178,17 +183,18 @@ try {
     Write-Step 'Checking .venv'
     $venvVersion = ''
     if (Test-Path $VenvPython) { $venvVersion = Get-PyVersion @($VenvPython) }
+    $venvUsable = (Test-Supported $venvVersion) -and (Test-Pip $VenvPython)
     $venvLink = Get-LinkTarget $VenvDir
     if ($venvLink) {
         # Deleting through a link would empty a folder that another checkout may be using.
-        if ($WantRebuild -or -not (Test-Supported $venvVersion)) {
+        if ($WantRebuild -or -not $venvUsable) {
             throw ".venv is a link to $venvLink, so setup will not delete or rebuild it. To give this folder its own .venv, remove only the link (cmd /c rmdir `"$VenvDir`") and run setup again."
         }
         Write-Notice ".venv is a link to $venvLink; packages are installed there, for every folder that uses it"
     }
-    if ((Test-Path $VenvDir) -and ($WantRebuild -or -not (Test-Supported $venvVersion))) {
+    if ((Test-Path $VenvDir) -and ($WantRebuild -or -not $venvUsable)) {
         if ($WantRebuild) { Write-Notice 'Rebuilding .venv as asked (--rebuild)' }
-        elseif ($venvVersion) { Write-Notice ".venv uses Python $venvVersion (supported: $SupportedRange); rebuilding it" }
+        elseif ($venvVersion -and -not (Test-Supported $venvVersion)) { Write-Notice ".venv uses Python $venvVersion (supported: $SupportedRange); rebuilding it" }
         else { Write-Notice '.venv is broken; recreating it' }
         Remove-Venv
     }
@@ -204,7 +210,10 @@ try {
         $pre = @()
         if ($python.Length -gt 1) { $pre = $python[1..($python.Length - 1)] }
         & $exe @pre -m venv $VenvDir
-        if ($LASTEXITCODE -ne 0) { throw 'Creating .venv failed.' }
+        if ($LASTEXITCODE -ne 0) {
+            if (Test-Path $VenvDir) { Remove-Item -Recurse -Force $VenvDir }   # a half-made one would be kept next time
+            throw 'Creating .venv failed.'
+        }
     }
     Write-Ok ".venv ready (Python $(Get-PyVersion @($VenvPython)))"
 

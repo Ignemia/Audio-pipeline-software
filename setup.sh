@@ -68,7 +68,8 @@ is_supported() {
 
 find_python() {
     for minor in $SUPPORTED_MINORS; do
-        if command -v "python3.$minor" >/dev/null 2>&1; then
+        # Started once: a pyenv placeholder is on PATH but runs nothing.
+        if is_supported "$(py_version "python3.$minor")"; then
             command -v "python3.$minor"; return 0
         fi
     done
@@ -105,17 +106,20 @@ step "Checking .venv"
 VPY=$(venv_python)
 VVER=""
 [ -n "$VPY" ] && VVER=$(py_version "$VPY")
+# An interrupted or incomplete "-m venv" leaves a Python that runs but has no pip.
+VENV_USABLE=0
+is_supported "$VVER" && "$VPY" -m pip --version >/dev/null 2>&1 && VENV_USABLE=1
 if [ -L "$VENV_DIR" ]; then
     # Deleting or rebuilding through a link would change a folder another checkout may be using.
     VENV_TARGET=$(readlink "$VENV_DIR" 2>/dev/null || echo "another folder")
-    if [ "$WANT_REBUILD" -eq 1 ] || ! is_supported "$VVER"; then
+    if [ "$WANT_REBUILD" -eq 1 ] || [ "$VENV_USABLE" -eq 0 ]; then
         fail ".venv is a link to $VENV_TARGET, so setup will not delete or rebuild it. To give this folder its own .venv, remove only the link (rm \"$VENV_DIR\") and run setup again."
     fi
     warn ".venv is a link to $VENV_TARGET; packages are installed there, for every folder that uses it"
 fi
-if [ -d "$VENV_DIR" ] && { [ "$WANT_REBUILD" -eq 1 ] || ! is_supported "$VVER"; }; then
+if [ -d "$VENV_DIR" ] && { [ "$WANT_REBUILD" -eq 1 ] || [ "$VENV_USABLE" -eq 0 ]; }; then
     if [ "$WANT_REBUILD" -eq 1 ]; then warn "Rebuilding .venv as asked (--rebuild)"
-    elif [ -n "$VVER" ]; then warn ".venv uses Python $VVER (supported: $SUPPORTED_RANGE); rebuilding it"
+    elif [ -n "$VVER" ] && ! is_supported "$VVER"; then warn ".venv uses Python $VVER (supported: $SUPPORTED_RANGE); rebuilding it"
     else warn ".venv is broken; recreating it"; fi
     [ -x "$ROOT/run.sh" ] && "$ROOT/run.sh" stop >/dev/null 2>&1
     rm -rf "$VENV_DIR"
@@ -123,7 +127,10 @@ fi
 if [ -z "$(venv_python)" ]; then
     PY=$(find_python) || fail "No Python $SUPPORTED_RANGE found. Install one, e.g. 'sudo apt install python3.12 python3.12-venv' (Debian/Ubuntu) or 'brew install python@3.13' (macOS), then run setup again."
     step "Creating .venv with $PY (Python $(py_version "$PY"))"
-    "$PY" -m venv "$VENV_DIR" || fail "Creating .venv failed (on Debian/Ubuntu install the matching pythonX.Y-venv package)."
+    if ! "$PY" -m venv "$VENV_DIR"; then
+        rm -rf "$VENV_DIR"   # a half-made one would be kept next time
+        fail "Creating .venv failed (on Debian/Ubuntu install the matching pythonX.Y-venv package)."
+    fi
 fi
 VPY=$(venv_python)
 [ -n "$VPY" ] || fail ".venv has no python executable"
