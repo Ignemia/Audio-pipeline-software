@@ -535,7 +535,7 @@ simply-voice/
     │   api_package_info, api_response_keys, api_route, api_route_constants, api_router, audio_stream_constants, audition_controller,
     │   base_api_controller, base_sse_stream_service, calibration_saver, controller_constants, deadline_socket_reader, debug_controller,
     │   debug_route_constants, denoise_controller, device_controller, engine_control_controller, environment_report, eq_preset_controller, event_stream_responder, graph_controller,
-    │   health_controller, host_origin_guard, http_answer_sender,
+    │   graph_topology_serializer, health_controller, host_origin_guard, http_answer_sender,
     │   http_control_server_service, http_handler_dependencies, http_server_constants, http_status_mapper, i_recording_file_resolver,
     │   i_sse_stream_service, mime_type_catalog, model_controller,
     │   model_download_constants, model_download_record, model_download_service, model_download_source, monitor_stream_responder, node_controller, node_update_request, output_routing_constants, output_routing_controller,

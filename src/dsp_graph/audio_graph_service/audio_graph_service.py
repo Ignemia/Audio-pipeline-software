@@ -7,7 +7,6 @@ from src.dsp_graph.compiled_execution_plan import CompiledExecutionPlan
 from src.dsp_graph.execution_plan_compiler import ExecutionPlanCompiler
 from src.dsp_graph.graph_constants import GraphConstants
 from src.dsp_graph.graph_edge import GraphEdge
-from src.dsp_graph.graph_json_keys import GraphJsonKeys
 from src.dsp_graph.i_node_graph_view import INodeGraphView
 
 
@@ -98,6 +97,16 @@ class AudioGraphService(INodeGraphView):
         finally:
             pass
 
+    def m_get_plan_with_edges(self) -> tuple[CompiledExecutionPlan, list[GraphEdge]]:
+        """Return the active plan and the wires it was compiled from, as one snapshot."""
+        try:
+            with self.__m_lock:
+                return self.__m_compiled_plan, list(self.__m_edges)
+        except Exception as exc:
+            raise RuntimeError("Graph topology unavailable") from exc
+        finally:
+            pass
+
     def m_get_active_plan(self) -> CompiledExecutionPlan:
         """Lock-free atomic read of the current frozen execution plan."""
         try:
@@ -181,32 +190,3 @@ class AudioGraphService(INodeGraphView):
             return ServiceResult.s_Err(str(exc), code=StatusCode.ERROR)
         finally:
             pass
-
-    def m_to_topology_dict(self) -> dict[str, object]:
-        """Serialize full graph nodes, edges, and compiled order for REST."""
-        try:
-            with self.__m_lock:
-                return {
-                    GraphJsonKeys.VERSION: self.__m_compiled_plan.m_version,
-                    GraphJsonKeys.NODES: [
-                        {
-                            "node_id": node.m_get_node_id(),
-                            "name": node.m_get_name(),
-                            "enabled": node.m_is_enabled(),
-                            "mode": node.m_get_config_mode().value,
-                            GraphJsonKeys.IMPLEMENTATION_STATUS: (
-                                node.m_get_implementation_status().value
-                            ),
-                            GraphJsonKeys.IS_IMPLEMENTED: node.m_is_implemented(),
-                            "params": node.m_get_all_parameters(),
-                        }
-                        for node in self.__m_nodes.values()
-                    ],
-                    GraphJsonKeys.EDGES: [edge.m_to_dict() for edge in self.__m_edges],
-                    GraphJsonKeys.ORDERED_IDS: list(self.__m_compiled_plan.m_ordered_ids),
-                }
-        except Exception:
-            return {}
-        finally:
-            pass
-

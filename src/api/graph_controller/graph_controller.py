@@ -9,6 +9,7 @@ from src.api.controller_constants import ControllerConstants
 from src.api.enums import HttpMethod
 from src.api.environment_report import EnvironmentReport
 from src.api.graph_controller.utils import Api_Parse_Edge_Payload
+from src.api.graph_topology_serializer import GraphTopologySerializer
 from src.api.speaker_capture_switch import SpeakerCaptureSwitch
 from src.audio import INodeCommandExecutor
 from src.config import (
@@ -76,7 +77,7 @@ class GraphController(BaseApiController):
     ) -> ServiceResult[dict[str, object]]:
         """Return full DAG topology, compiled execution order, and environment gate metadata."""
         try:
-            topology = self.__m_graph.m_to_topology_dict()
+            topology = GraphTopologySerializer.s_ToDict(self.__m_graph)
             topology[ApiResponseKeys.ENVIRONMENT] = EnvironmentReport.s_Describe(
                 self.__m_env_policy, self.__m_graph
             )

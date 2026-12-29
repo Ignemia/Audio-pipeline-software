@@ -19,6 +19,7 @@ from src.api.engine_control_controller.utils import (
 )
 from src.api.enums import HttpMethod
 from src.api.environment_report import EnvironmentReport
+from src.api.graph_topology_serializer import GraphTopologySerializer
 from src.audio import (
     AudioEngineConfig,
     AudioEngineService,
@@ -130,13 +131,12 @@ class EngineControlController(BaseApiController):
             pass
 
     def m_get_state(
-        self,
-        _params: dict[str, str],
-        _payload: dict[str, object],
+        self, _params: dict[str, str], _payload: dict[str, object]
     ) -> ServiceResult[dict[str, object]]:
         """Return unified engine, graph, audition, monitor stream, recorder, and settings state."""
         try:
             loopback = self.__m_engine.m_get_loopback_service()
+            graph = self.__m_pipeline.m_get_graph()
             result: dict[str, object] = {
                 ApiResponseKeys.ENGINE_STATUS: self.__m_engine.m_get_status().value,
                 ApiResponseKeys.INSTANCE: os.getpid(),
@@ -151,9 +151,9 @@ class EngineControlController(BaseApiController):
                 ApiResponseKeys.IS_RECORDING: self.__m_recorder.m_is_recording(),
                 ApiResponseKeys.RECORDING_SEC: self.__m_recorder.m_get_recorded_sec(),
                 ApiResponseKeys.AUDITION: self.__m_pipeline.m_get_audition_selection().m_to_dict(),
-                ApiResponseKeys.GRAPH: self.__m_pipeline.m_get_graph().m_to_topology_dict(),
+                ApiResponseKeys.GRAPH: GraphTopologySerializer.s_ToDict(graph),
                 ApiResponseKeys.ENVIRONMENT: EnvironmentReport.s_Describe(
-                    self.__m_env_policy, self.__m_pipeline.m_get_graph()
+                    self.__m_env_policy, graph
                 ),
             }
             if self.__m_get_voice_delay_ms is not None:

@@ -26,10 +26,10 @@ class TestGraphFailureResults:
             for node_id in ("input", "output"):
                 graph.m_register_node(PassthroughAudioNode(node_id, node_id))
             graph.m_replace_edges([GraphEdge("input", "output")])
-            before = graph.m_to_topology_dict()
+            before = (graph.m_get_plan_with_edges(), graph.m_get_all_nodes())
             monkeypatch.setattr(ExecutionPlanCompiler, "s_Sort", Mock(return_value=None))
             assert graph.m_register_node(PassthroughAudioNode("extra", "Extra")).m_is_err()
-            assert graph.m_to_topology_dict() == before
+            assert (graph.m_get_plan_with_edges(), graph.m_get_all_nodes()) == before
         except Exception:
             raise
         finally:
