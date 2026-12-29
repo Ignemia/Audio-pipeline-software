@@ -10,6 +10,7 @@ from src.audio import (
     DeviceDiscoveryService,
     DualTrackRecorderService,
     IAudioStreamFactory,
+    LoopbackReferenceService,
 )
 from src.config import RuntimeEnvironmentPolicy
 from src.dsp_graph import AudioGraphService, AudioPipelineService
@@ -25,8 +26,9 @@ class SoundParts:
         recordings_dir: Path,
         discovery: DeviceDiscoveryService | None = None,
         stream_factory: IAudioStreamFactory | None = None,
+        loopback_service: LoopbackReferenceService | None = None,
     ) -> None:
-        """discovery and stream_factory replace the real sound devices in tests."""
+        """The last three replace the real sound devices in tests."""
         try:
             self.m_discovery: DeviceDiscoveryService = (
                 discovery if discovery is not None else DeviceDiscoveryService()
@@ -47,6 +49,7 @@ class SoundParts:
                 browser_stream=self.m_browser_stream,
                 recorder=self.m_recorder,
                 stream_factory=stream_factory,
+                loopback_service=loopback_service,
                 config=AudioEngineConfig(),
             )
         except Exception as exc:

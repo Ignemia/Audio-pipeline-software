@@ -8,7 +8,7 @@ import pytest
 
 from src.api import AudioStreamConstants
 from src.app import AppLaunchOptions, ApplicationLauncher
-from src.audio import DeviceDiscoveryService
+from src.audio import DeviceDiscoveryService, LoopbackReferenceService
 from src.config import (
     EqPresetLibraryConstants,
     SettingsExportConstants,
@@ -20,6 +20,7 @@ from tests.support.gui_contract_constants import GuiContractConstants
 from tests.support.http_server_capture import HttpServerCapture
 from tests.support.mock_audio_backend_provider import MockAudioBackendProvider
 from tests.support.mock_audio_stream_factory import MockAudioStreamFactory
+from tests.support.mock_loopback_factory import MockLoopbackFactory
 
 application_launcher = importlib.import_module(
     "src.app.application_launcher.application_launcher"
@@ -41,6 +42,7 @@ class TestGuiBackendContract:
                 AppLaunchOptions(m_config_dir=config_dir, m_is_no_persist=True),
                 discovery=DeviceDiscoveryService(backend=MockAudioBackendProvider()),
                 stream_factory=MockAudioStreamFactory(),
+                loopback_service=LoopbackReferenceService(factory=MockLoopbackFactory()),
             )
             try:
                 assert launcher.m_start().m_is_err()  # the captured server does not start

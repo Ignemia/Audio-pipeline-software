@@ -27,6 +27,7 @@ from src.audio import (
     DeviceDiscoveryService,
     DualTrackRecorderService,
     IAudioStreamFactory,
+    LoopbackReferenceService,
 )
 from src.common import RepositoryRoot
 from src.config import EnvironmentConstants, PipelineStateStoreService, RuntimeEnvironmentPolicy
@@ -43,11 +44,12 @@ class ApplicationLauncher:
         options: AppLaunchOptions,
         discovery: DeviceDiscoveryService | None = None,
         stream_factory: IAudioStreamFactory | None = None,
+        loopback_service: LoopbackReferenceService | None = None,
     ) -> None:
         """Compose sound, settings, device routing and API; nothing is opened yet.
 
-        stream_factory replaces the sounddevice factory (tests pass a mock, because m_start opens
-        the microphone stream).
+        Tests pass mocks for stream_factory and loopback_service, because m_start opens the
+        microphone and, for the echo canceller, listens to the speakers.
         """
         try:
             self.__m_options: AppLaunchOptions = options
@@ -63,7 +65,11 @@ class ApplicationLauncher:
             )
             storage = LaunchStorageFactory(options, repo_root)
             self.__m_sound: SoundParts = SoundParts(
-                self.__m_env_policy, storage.m_get_recordings_dir(), discovery, stream_factory
+                self.__m_env_policy,
+                storage.m_get_recordings_dir(),
+                discovery,
+                stream_factory,
+                loopback_service,
             )
             self.m_telemetry: TelemetryCollectorService = self.__m_sound.m_telemetry
             self.m_recorder: DualTrackRecorderService = self.__m_sound.m_recorder

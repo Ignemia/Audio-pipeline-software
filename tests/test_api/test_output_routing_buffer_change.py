@@ -7,11 +7,17 @@ import pytest
 
 from src.api import ApiRouteConstants, ApiRouter, HttpMethod
 from src.app import AppLaunchOptions, ApplicationLauncher
-from src.audio import DeviceDiscoveryService, MasterOutputConstants, OutputSinkJsonKeys
+from src.audio import (
+    DeviceDiscoveryService,
+    LoopbackReferenceService,
+    MasterOutputConstants,
+    OutputSinkJsonKeys,
+)
 from src.config import SettingsJsonKeys
 from tests.support.failing_command_executor import FailingCommandExecutor
 from tests.support.mock_audio_backend_provider import MockAudioBackendProvider
 from tests.support.mock_audio_stream_factory import MockAudioStreamFactory
+from tests.support.mock_loopback_factory import MockLoopbackFactory
 from tests.support.output_routing_rig import OutputRoutingRig
 
 RATE = 48000
@@ -176,6 +182,7 @@ class TestOutputRoutingBufferChange:
             ),
             discovery=DeviceDiscoveryService(backend=MockAudioBackendProvider()),
             stream_factory=MockAudioStreamFactory(),
+            loopback_service=LoopbackReferenceService(factory=MockLoopbackFactory()),
         )
         try:
             sink = launcher.m_get_audio_engine().m_output_bus.m_get_master()

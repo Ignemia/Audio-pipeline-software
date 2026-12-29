@@ -10,9 +10,10 @@ import pytest
 from src.api import HttpControlServerService
 from src.app import AppLaunchOptions, ApplicationLauncher, LaunchStorageFactory
 from src.app.application_launcher import application_launcher
-from src.audio import DeviceDiscoveryService
+from src.audio import DeviceDiscoveryService, LoopbackReferenceService
 from tests.support.mock_audio_backend_provider import MockAudioBackendProvider
 from tests.support.mock_audio_stream_factory import MockAudioStreamFactory
+from tests.support.mock_loopback_factory import MockLoopbackFactory
 
 
 class LauncherRig:
@@ -38,6 +39,7 @@ class LauncherRig:
                 ),
                 discovery=DeviceDiscoveryService(backend=MockAudioBackendProvider()),
                 stream_factory=self.m_streams,
+                loopback_service=LoopbackReferenceService(factory=MockLoopbackFactory()),
             )
         except Exception:
             raise

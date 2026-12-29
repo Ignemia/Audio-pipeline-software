@@ -11,10 +11,11 @@ from src.api.denoise_controller import DenoiseController
 from src.api.device_controller import DeviceController
 from src.api.output_routing_controller import OutputRoutingController
 from src.app import AppLaunchOptions, ApplicationLauncher
-from src.audio import DeviceDiscoveryService
+from src.audio import DeviceDiscoveryService, LoopbackReferenceService
 from tests.support.api_harness import ApiHarness
 from tests.support.mock_audio_backend_provider import MockAudioBackendProvider
 from tests.support.mock_audio_stream_factory import MockAudioStreamFactory
+from tests.support.mock_loopback_factory import MockLoopbackFactory
 
 
 class TestRouteRegistration:
@@ -62,6 +63,7 @@ class TestRouteRegistration:
             AppLaunchOptions(m_config_dir=tmp_path / "app", m_is_no_persist=True),
             discovery=DeviceDiscoveryService(backend=MockAudioBackendProvider()),
             stream_factory=MockAudioStreamFactory(),
+            loopback_service=LoopbackReferenceService(factory=MockLoopbackFactory()),
         )
         harness = ApiHarness(tmp_path / "cfg", tmp_path / "rec")
         try:
@@ -89,6 +91,7 @@ class TestRouteRegistration:
             ),
             discovery=DeviceDiscoveryService(backend=MockAudioBackendProvider()),
             stream_factory=MockAudioStreamFactory(),
+            loopback_service=LoopbackReferenceService(factory=MockLoopbackFactory()),
         )
         try:
             assert launcher.m_start().m_is_err()

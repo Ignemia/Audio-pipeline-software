@@ -8,10 +8,11 @@ import pytest
 from src.api import HttpControlServerService
 from src.app import AppLaunchOptions, ApplicationLauncher
 from src.app.application_launcher.utils import App_Freeze_Startup_Heap
-from src.audio import AudioEngineService, DeviceDiscoveryService
+from src.audio import AudioEngineService, DeviceDiscoveryService, LoopbackReferenceService
 from src.dsp_core import ServiceResult
 from tests.support.mock_audio_backend_provider import MockAudioBackendProvider
 from tests.support.mock_audio_stream_factory import MockAudioStreamFactory
+from tests.support.mock_loopback_factory import MockLoopbackFactory
 
 
 class TestStartupHeapFreeze:
@@ -46,6 +47,7 @@ class TestStartupHeapFreeze:
             ),
             discovery=DeviceDiscoveryService(backend=MockAudioBackendProvider()),
             stream_factory=MockAudioStreamFactory(),
+            loopback_service=LoopbackReferenceService(factory=MockLoopbackFactory()),
         )
         try:
             assert launcher.m_start().m_is_ok()

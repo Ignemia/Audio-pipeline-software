@@ -11,7 +11,7 @@ from src.app import (
     CliArgumentParserService,
     DefaultPipelineCatalog,
 )
-from src.audio import DeviceDiscoveryService, RecorderConstants, TrackKind
+from src.audio import DeviceDiscoveryService, LoopbackReferenceService, RecorderConstants, TrackKind
 from src.config import (
     DefaultDocumentSource,
     EnvironmentConstants,
@@ -23,6 +23,7 @@ from src.dsp_core import NodeImplementationStatus
 from src.dsp_graph import AudioGraphService, AuditionSelection, GraphEdge
 from src.dsp_nodes.passthrough import PassthroughAudioNode
 from tests.support.mock_audio_backend_provider import MockAudioBackendProvider
+from tests.support.mock_loopback_factory import MockLoopbackFactory
 
 
 class TestRuntimeEnvironmentPolicy:
@@ -227,6 +228,7 @@ class TestRuntimeEnvironmentPolicy:
             launcher = ApplicationLauncher(
                 options=opts,
                 discovery=DeviceDiscoveryService(backend=MockAudioBackendProvider()),
+                loopback_service=LoopbackReferenceService(factory=MockLoopbackFactory()),
             )
             edges = launcher.m_get_graph().m_get_edges()
             links = {(edge.m_source_id, edge.m_target_id) for edge in edges}

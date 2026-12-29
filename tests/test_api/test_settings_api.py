@@ -12,7 +12,7 @@ from src.app import (
     ApplicationLauncher,
     CliArgumentParserService,
 )
-from src.audio import DeviceDiscoveryService
+from src.audio import DeviceDiscoveryService, LoopbackReferenceService
 from src.config import (
     RuntimeEnvironmentMode,
     SettingsDocumentEditor,
@@ -23,6 +23,7 @@ from src.dsp_core import ServiceResult
 from tests.support.api_harness import ApiHarness
 from tests.support.mock_audio_backend_provider import MockAudioBackendProvider
 from tests.support.mock_audio_stream_factory import MockAudioStreamFactory
+from tests.support.mock_loopback_factory import MockLoopbackFactory
 
 
 class TestSettingsPersistenceApi:
@@ -219,6 +220,7 @@ class TestSettingsPersistenceApi:
             with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as probe:
                 probe.bind(("127.0.0.1", 0))
                 free_port = int(probe.getsockname()[1])
+            loopback = LoopbackReferenceService(factory=MockLoopbackFactory())
             launcher = ApplicationLauncher(
                 AppLaunchOptions(
                     m_http_port=free_port,
@@ -228,9 +230,11 @@ class TestSettingsPersistenceApi:
                 ),
                 discovery=DeviceDiscoveryService(backend=MockAudioBackendProvider()),
                 stream_factory=MockAudioStreamFactory(),
+                loopback_service=loopback,
             )
             try:
                 assert launcher.m_start().m_is_ok()
+                assert loopback.m_is_enabled(), "the echo canceller listens to the mock speakers"
                 assert launcher.m_get_audio_engine().m_is_running(), "engine must run from startup"
                 state_url = f"http://127.0.0.1:{free_port}/api/state"
                 with urllib.request.urlopen(state_url, timeout=10) as reply:
