@@ -13,6 +13,7 @@ from src.config import (
     SettingsImportConstants,
     SettingsJsonKeys,
     SettingsSchemaConstants,
+    StateStoreJsonKeys,
 )
 from src.dsp_core import NodeIds
 from tests.support.api_harness import ApiHarness
@@ -142,15 +143,15 @@ class TestSettingsTransferApi:
             assert body["success"] is True
             assert body["message"] == SettingsImportConstants.MSG_IMPORT_OK
             data = body["data"]
-            report = data[ApiResponseKeys.REPORT]
+            report = data[SettingsImportConstants.REPORT]
             assert TransferApiProbe.s_Count(report, ImportAction.CLAMPED) == 0
             assert TransferApiProbe.s_Count(report, ImportAction.REJECTED) == 0
             assert TransferApiProbe.s_Count(report, ImportAction.APPLIED) > 0
-            assert data[ApiResponseKeys.LIVE_APPLIED] is True
-            assert data[ApiResponseKeys.PERSISTED] is True
+            assert data[StateStoreJsonKeys.LIVE_APPLIED] is True
+            assert data[StateStoreJsonKeys.PERSISTED] is True
             assert ApiResponseKeys.SETTINGS in data
-            assert ApiResponseKeys.SETTINGS_STATUS in data
-            assert ApiResponseKeys.HYDRATION in data
+            assert StateStoreJsonKeys.SETTINGS_STATUS in data
+            assert StateStoreJsonKeys.HYDRATION in data
             re_exported = harness.m_request_json("GET", ApiRouteConstants.ROUTE_SETTINGS_EXPORT)[1][
                 "data"
             ][ApiResponseKeys.DOCUMENT]
@@ -200,7 +201,7 @@ class TestSettingsTransferApi:
                 assert merged_nodes[node_id] == current_nodes[node_id], node_id
             assert merged[SettingsJsonKeys.GRAPH] == current[SettingsJsonKeys.GRAPH]
             assert merged[SettingsJsonKeys.UI] == current[SettingsJsonKeys.UI]
-            report = body["data"][ApiResponseKeys.REPORT]
+            report = body["data"][SettingsImportConstants.REPORT]
             assert TransferApiProbe.s_Count(report, ImportAction.APPLIED) == 1
             live_gate = harness.m_graph.m_get_node(NodeIds.GATE).m_get_data()
             assert live_gate is not None
@@ -244,7 +245,7 @@ class TestSettingsTransferApi:
                 == current[SettingsJsonKeys.GLOBAL][SettingsJsonKeys.BUFFER_SIZE]
             )
             assert (
-                body["data"][ApiResponseKeys.REPORT][ImportReportJsonKeys.SUMMARY][
+                body["data"][SettingsImportConstants.REPORT][ImportReportJsonKeys.SUMMARY][
                     ImportAction.REJECTED.value
                 ]
                 == 0

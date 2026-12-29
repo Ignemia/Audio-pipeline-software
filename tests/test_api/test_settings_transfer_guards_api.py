@@ -11,6 +11,7 @@ from src.config import (
     SettingsImportConstants,
     SettingsImportReport,
     SettingsJsonKeys,
+    StateStoreJsonKeys,
 )
 from src.config.import_report_paths import ImportReportPaths
 from src.dsp_core import NodeIds
@@ -46,7 +47,7 @@ class TestSettingsTransferGuardsApi:
             body = harness.m_request_json("POST", ApiRouteConstants.ROUTE_SETTINGS_IMPORT, payload)[
                 1
             ]
-            report = body["data"][ApiResponseKeys.REPORT]
+            report = body["data"][SettingsImportConstants.REPORT]
             assert TransferApiProbe.s_Count(report, ImportAction.CLAMPED) == 1
             clamped = [
                 entry
@@ -110,7 +111,7 @@ class TestSettingsTransferGuardsApi:
                 "POST", ApiRouteConstants.ROUTE_SETTINGS_IMPORT, payload
             )
             assert code == HTTPStatus.OK
-            report = body["data"][ApiResponseKeys.REPORT]
+            report = body["data"][SettingsImportConstants.REPORT]
             assert set(report.keys()) == {
                 ImportReportJsonKeys.SUMMARY,
                 ImportReportJsonKeys.NOTES,
@@ -234,10 +235,10 @@ class TestSettingsTransferGuardsApi:
             assert body["message"] == SettingsImportConstants.MSG_VERSION_FUTURE
             refusal = body["data"][SettingsImportConstants.REFUSAL]
             assert refusal == SettingsImportConstants.REFUSAL_NEWER_SCHEMA
-            report = body["data"][ApiResponseKeys.REPORT]
+            report = body["data"][SettingsImportConstants.REPORT]
             assert TransferApiProbe.s_Count(report, ImportAction.REJECTED) == 1
-            assert body["data"][ApiResponseKeys.LIVE_APPLIED] is False
-            assert body["data"][ApiResponseKeys.PERSISTED] is False
+            assert body["data"][StateStoreJsonKeys.LIVE_APPLIED] is False
+            assert body["data"][StateStoreJsonKeys.PERSISTED] is False
             after_status = harness.m_state_store.m_get_sync_status()
             assert SyncStatusProbe.s_Revision(after_status) == (
                 SyncStatusProbe.s_Revision(before_status)
@@ -280,9 +281,9 @@ class TestSettingsTransferGuardsApi:
             assert code == HTTPStatus.INTERNAL_SERVER_ERROR
             assert body["success"] is False
             assert body["message"] == SettingsImportConstants.MSG_LIVE_REJECTED
-            assert body["data"][ApiResponseKeys.LIVE_APPLIED] is False
-            assert body["data"][ApiResponseKeys.PERSISTED] is False
-            report = body["data"][ApiResponseKeys.REPORT]
+            assert body["data"][StateStoreJsonKeys.LIVE_APPLIED] is False
+            assert body["data"][StateStoreJsonKeys.PERSISTED] is False
+            report = body["data"][SettingsImportConstants.REPORT]
             assert TransferApiProbe.s_Count(report, ImportAction.APPLIED) == 1
             assert ImportReportPaths.LIVE in TransferApiProbe.s_EntryPaths(
                 report, ImportAction.REJECTED
@@ -326,7 +327,7 @@ class TestSettingsTransferGuardsApi:
                 "POST", ApiRouteConstants.ROUTE_SETTINGS_IMPORT, payload
             )
             assert code == HTTPStatus.OK
-            report = body["data"][ApiResponseKeys.REPORT]
+            report = body["data"][SettingsImportConstants.REPORT]
             rejected_entries = [
                 entry
                 for entry in report[ImportReportJsonKeys.ENTRIES]
@@ -337,7 +338,7 @@ class TestSettingsTransferGuardsApi:
                 TransferApiConstants.LOCKED_NODE_ID in json.dumps(entry)
                 for entry in rejected_entries
             )
-            assert body["data"][ApiResponseKeys.PERSISTED] is True
+            assert body["data"][StateStoreJsonKeys.PERSISTED] is True
             merged_edges = body["data"][ApiResponseKeys.SETTINGS][SettingsJsonKeys.GRAPH][
                 SettingsJsonKeys.EDGES
             ]

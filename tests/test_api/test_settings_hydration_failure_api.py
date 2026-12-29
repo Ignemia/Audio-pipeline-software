@@ -138,9 +138,8 @@ class TestSettingsHydrationFailure:
             assert code == HTTPStatus.INTERNAL_SERVER_ERROR
             assert body["success"] is False
             assert body["message"] == StateStoreConstants.MSG_RUNTIME_NOT_APPLIED
-            assert (
-                body["data"][ApiResponseKeys.HYDRATION][StateStoreJsonKeys.NODES_APPLIED] is False
-            )
+            hydration = body["data"][StateStoreJsonKeys.HYDRATION]
+            assert hydration[StateStoreJsonKeys.NODES_APPLIED] is False
             assert ApiResponseKeys.SETTINGS in body["data"]
         except Exception:
             raise
@@ -157,9 +156,8 @@ class TestSettingsHydrationFailure:
             code, body = h.m_request_json("POST", "/api/settings/reset", {})
             assert code == HTTPStatus.INTERNAL_SERVER_ERROR
             assert body["success"] is False
-            assert (
-                body["data"][ApiResponseKeys.HYDRATION][StateStoreJsonKeys.NODES_APPLIED] is False
-            )
+            hydration = body["data"][StateStoreJsonKeys.HYDRATION]
+            assert hydration[StateStoreJsonKeys.NODES_APPLIED] is False
         except Exception:
             raise
         finally:
@@ -172,11 +170,12 @@ class TestSettingsHydrationFailure:
             doc = self.c_CurrentSettings(h)
             code, body = h.m_request_json("PUT", "/api/settings", {"settings": doc})
             assert code == HTTPStatus.OK
-            hydration = body["data"][ApiResponseKeys.HYDRATION]
+            hydration = body["data"][StateStoreJsonKeys.HYDRATION]
             assert hydration[StateStoreJsonKeys.NODES_APPLIED] is True
             code, body = h.m_request_json("POST", "/api/settings/reset", {})
             assert code == HTTPStatus.OK
-            assert body["data"][ApiResponseKeys.HYDRATION][StateStoreJsonKeys.NODES_APPLIED] is True
+            hydration = body["data"][StateStoreJsonKeys.HYDRATION]
+            assert hydration[StateStoreJsonKeys.NODES_APPLIED] is True
         except Exception:
             raise
         finally:

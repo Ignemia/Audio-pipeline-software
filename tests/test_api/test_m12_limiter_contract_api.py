@@ -5,8 +5,7 @@ from pathlib import Path
 
 import pytest
 
-from src.api import ApiResponseKeys
-from src.config import SettingsJsonKeys
+from src.config import SettingsJsonKeys, StateStoreJsonKeys
 from src.dsp_core import DspBaseConstants, NodeIds
 from src.dsp_nodes.compressor import (
     CompressorConstants,
@@ -176,7 +175,7 @@ class TestLimiterContractApi:
             assert h.m_request_json("POST", c.SETTINGS_SAVE_PATH, {})[0] == HTTPStatus.OK
             assert h.m_state_store.m_get_sync_status().m_is_dirty() is False  # nothing pending
             _, state0 = h.m_request_json("GET", c.STATE_PATH)
-            status0 = state0[c.DATA][ApiResponseKeys.SETTINGS_STATUS]
+            status0 = state0[c.DATA][StateStoreJsonKeys.SETTINGS_STATUS]
             save_count = status0[c.SAVE_COUNT]
 
             assert h.m_engine.m_start().m_is_ok()
@@ -233,7 +232,7 @@ class TestLimiterContractApi:
             )
 
             _, state1 = h.m_request_json("GET", c.STATE_PATH)
-            status1 = state1[c.DATA][ApiResponseKeys.SETTINGS_STATUS]
+            status1 = state1[c.DATA][StateStoreJsonKeys.SETTINGS_STATUS]
             assert status1[c.SAVE_COUNT] == save_count
         except Exception:
             raise

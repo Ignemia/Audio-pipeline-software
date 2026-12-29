@@ -1,6 +1,6 @@
 """Canonical REST payload keys across all controllers."""
 
-from src.config import SettingsImportConstants, StateStoreJsonKeys
+from src.config import StateStoreJsonKeys
 
 
 class ApiResponseKeys:
@@ -45,11 +45,9 @@ class ApiResponseKeys:
     PROFILE_TITLE: str = "title"
     PROFILE_TEXT: str = "text"
     PROFILE_ASKS_EARBUDS: str = "asks_for_earbuds"
-    SETTINGS_STATUS: str = StateStoreJsonKeys.SETTINGS_STATUS
     ENVIRONMENT: str = "environment"
     PREVIEW: str = "preview"
     GLOBAL_SETTINGS: str = "global_settings"
-    HYDRATION: str = SettingsImportConstants.HYDRATION
     MONITOR_ENABLED: str = "monitor_enabled"
     STREAM_URL: str = "stream_url"
     SELECTED_NODE_IDS: str = "selected_node_ids"
@@ -65,9 +63,6 @@ class ApiResponseKeys:
     DOWNLOAD_HEADERS: str = "download_headers"
     SECTIONS: str = "sections"
     SCHEMA_VERSION: str = "schema_version"
-    REPORT: str = SettingsImportConstants.REPORT
-    LIVE_APPLIED: str = SettingsImportConstants.LIVE_APPLIED
-    PERSISTED: str = SettingsImportConstants.PERSISTED
     CALIBRATING: str = "calibrating"
     DURATION_MS: str = "duration_ms"
     NODES: str = "nodes"
