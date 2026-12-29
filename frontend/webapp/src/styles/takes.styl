@@ -74,6 +74,11 @@
   cursor: pointer;
 }
 
+// The list scrolls, so it cuts off whatever stands outside of a card: the focus ring lies inside.
+.ra-take__select:focus-visible {
+  outline-offset: -3px;
+}
+
 .ra-take__label {
   display: block;
   margin-bottom: 5px;

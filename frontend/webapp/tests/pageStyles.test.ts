@@ -29,6 +29,12 @@ test('the install commands and the path of the settings can be selected', () => 
   }
 });
 
+test('the focus ring of a row in a scrolling list lies inside the row', () => {
+  for (const selector of ['.ra-take__select:focus-visible', '.ra-vout__item:focus-visible']) {
+    assert.equal(valueOf(selector, 'outline-offset'), '-3px', selector);
+  }
+});
+
 test('a button that cannot be used fades and does not answer the pointer', () => {
   assert.equal(valueOf('button:disabled:not(.ra-add-node__action)', 'cursor'), 'default');
   // The buttons that the page switches off while they stay visible.

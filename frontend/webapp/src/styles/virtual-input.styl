@@ -91,6 +91,11 @@
   overflow: hidden;
 }
 
+// The list scrolls, so it cuts off whatever stands outside of a row: the focus ring lies inside.
+.ra-vout__item:focus-visible {
+  outline-offset: -3px;
+}
+
 .ra-vout__item.is-recording {
   opacity: 0.7;
 }
