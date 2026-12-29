@@ -8,6 +8,21 @@ Phase 3 baseline of 2026-12-04, which covers everything before it.
 
 # Unreleased
 
+## The volume sliders do what they say (2026-12-29)
+
+- The lower half of **Target Output Volume** in the compressor now makes your voice quieter, and so does the button
+  **Soft (-6 dB)**. Before, everything below about -2 dB sounded the same. If you saved such a value, your voice is
+  quieter now; set the slider to about -2 dB to get the old sound. The ready-made setups sound as before.
+- A large change of the microphone gain or of the output gain while you talk no longer clicks. The change also goes on
+  smoothly when the smoothing time is changed during it.
+- **Close Threshold** of the Noise Gate can no longer be set above the open threshold. There it had no effect.
+- Changing the timing of the limiter while you talk no longer ticks in a deep voice.
+
+## Changes made in another tab (2026-12-29)
+
+- When the app is open in two tabs, each takes over the settings that were changed in the other one. Before, the older
+  tab could overwrite them. An open filter dialog says that its values were changed in another window.
+
 ## One list of ready-made setups (2026-12-29)
 
 - **Settings → Set Up Everything at Once** and the question at the first start now offer the same eight setups. New are
@@ -40,15 +55,27 @@ Phase 3 baseline of 2026-12-04, which covers everything before it.
   while the page starts.
 - The health text in the status bar reads **All OK**, **Errors: 2** or **Filter problem**. A card with a problem says
   **PROBLEM** or **SWITCHED OFF** instead of **FAULT** or **AUTO-BYPASS**.
-- The cards of the two gates read **ON**, **OFF** and **DETECT ONLY**, like their dialogs.
+- The cards of the two gates read **ON**, **OFF** and **DETECT ONLY**, like their dialogs. Every other card that is
+  switched off now says **OFF** too, instead of its last setting.
 - A warning from the start, for example about a missing microphone, no longer disappears with the next message. The
   status bar shows **Notice**, and resting the mouse on it shows the warning until it is no longer true.
+- A click on the health text in the status bar, or Enter on it, opens **What the app reports** with all warnings and
+  errors.
 - A screen reader now says the short messages at the top of the window.
 - A message about a locked filter names the filter by its title, not by its internal name.
 - One thing has one name: the page and its messages say **filter** (no longer also node or chain), **setup** for the
   ready-made setups (no longer also profile or preset), and **Not available yet** for the filters that are still planned.
 - Messages about the monitor say **You now hear yourself through…** and **You no longer hear yourself**. The sound
   without any filter is called **Microphone without filters** (was **Raw Bypass**).
+- The filter dialogs and their help boxes use plain words and say first what you hear. Some new names are **Scream
+  Guard**, **Even Out My Volume**, **Rumble and Pop Filter** and **How Fast the Volume Comes Back**. The box for the
+  graphics card in AI Denoise is called **Noise removal goes before my game**.
+- Every setting of Echo Cancelling has the same name in its dialog and in its help. **Dereverb Strength**, **Manual Delay
+  Offset** and the Noise Gate's **Level Detector Mode** have a help text of their own.
+- While a model is downloaded, its card says **Downloading…** with the size.
+- The list of microphones shows the names alone. The sound system stands before a name only when that name is listed more
+  than once.
+- When the room cannot be measured for the Noise Gate because no sound runs, the message says what to do.
 
 ## Your PC and the delay of each filter, first version (2026-12-29)
 
@@ -57,7 +84,7 @@ Phase 3 baseline of 2026-12-04, which covers everything before it.
 - **AI Denoise** says in one line when the model is close to the limit of your PC or too slow for it, and names a
   lighter one.
 - Every filter dialog shows its **Estimated filter delay**, in Advanced also its parts. A click on **Total delay** in the
-  status bar lists all nodes, the longest first. While no sound runs the numbers are estimates ("about").
+  status bar lists all filters, the longest first. While no sound runs the numbers are estimates ("about").
 - The class of the computer is no longer a saved setting (settings schema 11). Older settings files and exports still
   load; the old value is left out.
 - The buttons for simulated PCs are gone from the test bar.
@@ -87,6 +114,10 @@ Phase 3 baseline of 2026-12-04, which covers everything before it.
 
 - Switching the speech gate on while you talk no longer clicks: your voice fades in. The short silence before it, as
   long as the look-ahead, stays.
+- A speech gate that fails no longer clicks. With **Mute** chosen under **If detection fails** your voice fades out within
+  10 ms, otherwise it fades in.
+- With **Mute** chosen there, listening to the speech gate and AI Denoise together no longer starts with a hole of about
+  0.4 s.
 - The first **Solo** of a filter with a delay (echo canceller, limiter, AI Denoise, speech gate) no longer starts with a short silence
   and a jump to full sound: the microphone plays until the filter has sound, then fades over. Your sent voice is
   not affected.
@@ -126,26 +157,28 @@ Phase 3 baseline of 2026-12-04, which covers everything before it.
 - Changing where you hear yourself, or switching the monitor, no longer restarts the sound. The voice you send goes on
   without a gap, and a running recording goes on too. Before, the microphone closed and opened again.
 
-## Wires, usage profiles and settings files (2026-12-29)
+## Wires, ready-made setups and settings files (2026-12-29)
 
 - A wire can be clicked again: point at it to see it in red with a hint, click it to remove it. Until now only the
   input pin and the right-click menu removed a wire.
 - Changing the wires while you talk no longer clicks: the sound fades from the old chain to the new one in 5 ms.
-- The add node menu puts a new card into the path that your voice takes. Before, it could end up beside it when a wire had
+- The **Add filter** menu puts a new card into the path that your voice takes. Before, it could end up beside it when a wire had
   been drawn past a card.
-- A usage profile, an import or a reset during a call touches only the filters whose settings change. The others go on,
+- A setup, an import or a reset during a call touches only the filters whose settings change. The others go on,
   so the echo canceller keeps what it has learned about your room.
-- A usage profile keeps the speech detector you chose and what happens when it fails.
+- A setup keeps the speech detector you chose and what happens when it fails.
 - The microphone and output levels in older export files are taken over. Before, the import refused them.
 - A limiter speed that a settings file names brings its own times with it.
+- An import that changes one filter leaves the values of the other filters alone. Before, a value that differs from the
+  chosen preset could go back to that of the preset.
 - An equalizer preset of your own that an imported file names but does not hold is shown as **Custom**, and the import
   report says so.
 - Exported files no longer hold the names of your microphone, speakers and outputs. In older files they are skipped, and
   the import report says so.
 - Saved values or wires that the app cannot use at the start are still replaced, but the settings file is copied first
   and the message names the copy.
-- Quick changes made just before an import, a reset or a usage profile no longer overwrite a part of it.
-- A preset, a reset or a usage profile that the app could use only in part says what was left out.
+- Quick changes made just before an import, a reset or a setup no longer overwrite a part of it.
+- A preset, a reset or a setup that the app could use only in part says what was left out.
 - `PUT /api/settings` with only some sections keeps the others. Before, it put filters, wires and card places back to the
   defaults. A document without `schema_version` is read as one of today.
 
@@ -163,19 +196,20 @@ Phase 3 baseline of 2026-12-04, which covers everything before it.
   voice, which would then be removed.
 - Changing between **Basic** and **Advanced** also starts or stops listening to the speakers when the echo canceller
   needs it.
-- While your microphone is unplugged, a usage profile, an import or a preset no longer switches to another microphone.
+- While your microphone is unplugged, a setup, an import or a preset no longer switches to another microphone.
 - A recording of **Microphone without filters** stands at the same moment as the raw track.
 - Without WASAPI (Linux) a microphone that is listed twice can be chosen in both places.
 
 ## Smaller fixes on the page (2026-12-29)
 
-- A choice in a node dialog keeps the keyboard focus. **Lock gain** of the equalizer also locks the faders and number
+- A choice in a filter dialog keeps the keyboard focus. **Lock gain** of the equalizer also locks the faders and number
   boxes.
 - Messages appear over the title bar and no longer cover buttons and sliders.
 - A double click on a button that asks first no longer confirms it at once.
 - The keys of Compare also work after the volume slider was used, and Space presses a button chosen with Tab.
 - Filters that are switched off show no old readings. With a silent microphone the live card says **No sound arrives.**
 - With a lost microphone the monitor says that you will hear it once the microphone is back.
+- The slider **Double-Talk Sensitivity** of the echo canceller can be put on its default again.
 - The curves of the equalizer and the high-pass filter are sharp at 125 and 150 % Windows scaling.
 
 ## Recordings on a slow disk (2026-12-29)
@@ -227,6 +261,8 @@ Phase 3 baseline of 2026-12-04, which covers everything before it.
 - Page 5 opens with the whole application as one graph: every module with its classes and all relations between them.
   Pan and zoom, close and open modules, point at a class to see what it uses and what uses it, click it for its
   flowcharts. "Whole application" leads back to the same place.
+- The deck is easier to use without a mouse: the view follows the keyboard focus, and a screen reader says what is chosen
+  and reads the sequence diagrams.
 - `docker compose up docs-deck` builds the deck and its data in Docker and shows it on http://127.0.0.1:8770/.
 
 ## Echo canceller, resampler and internal rate (2026-12-29)
@@ -253,6 +289,8 @@ Phase 3 baseline of 2026-12-04, which covers everything before it.
   manager runs as root; everything in the folder stays yours. A version that does not fit is named, not installed.
 - `./setup.sh --docker` on Linux: choose the main microphone, an ANC microphone (not used yet) and the virtual cable.
   The container uses the sound server of the desktop. On Windows and Mac it explains the limits.
+- When a crash cut off the record that setup keeps, the next start runs setup again. On Windows every start ended with an
+  error until now.
 - **The built web interface and documentation deck are no longer in git.** Setup builds them, and every start builds the
   web interface again when its sources changed. Node.js 22.18 or later is needed for that. If a build fails, the app
   starts with the earlier one. In an existing folder run `run.ps1 restart` (`run.sh restart`) once after the update.
