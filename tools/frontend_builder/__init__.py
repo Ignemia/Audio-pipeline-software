@@ -6,7 +6,8 @@ Usage:
     py tools/frontend_builder/__init__.py deck       (docs/plans)
 
 Exit codes: 0 ready, 1 there is no build, 3 the build failed and the earlier one stays in use.
-It needs only the standard library, so that a start of the app waits as short as possible.
+The builder itself needs only the standard library, so that a start of the app waits as short as
+possible. A build of the deck also runs tools/docs_extractor, which needs the app's packages.
 """
 
 import sys

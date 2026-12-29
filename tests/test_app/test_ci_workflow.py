@@ -71,6 +71,25 @@ class TestCiWorkflow:
         finally:
             pass
 
+    def test_every_job_installs_the_app_packages_before_it_runs_python(self) -> None:
+        """The tools and the tests import src, so a job without NumPy stops at its first command.
+
+        An older pip than the pinned one cannot read the lock files on every system.
+        """
+        try:
+            github = (ROOT / ".github/workflows/tests.yml").read_text(encoding="utf-8")
+            jobs = dict(re.findall(r"(?ms)^  (\w+):\n(    name: .*?)(?=^  \w+:\n|\Z)", github))
+            assert "frontend" in jobs
+            for name, job in jobs.items():
+                pip = job.find("python -m pip install --require-hashes -r requirements-pip.lock\n")
+                install = job.find("python -m pip install --require-hashes -r requirements.lock")
+                first = re.search(r"python (?:tools/|-m pytest\b)", job)
+                assert first and 0 <= pip < install < first.start(), name
+        except Exception:
+            raise
+        finally:
+            pass
+
     def test_one_windows_job_must_run_the_webapp_tests(self) -> None:
         """The Python jobs get the Node of the frontend job; one has the packages and no skips."""
         try:
