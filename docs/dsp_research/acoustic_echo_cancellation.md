@@ -70,18 +70,19 @@
   - However, live open-speaker vocal self-monitoring (`KD-002`, `51448a7`) still exhibited vocal feedback looping and divergence resets (`4–10` `div_rst`, `-5.0 dB` to `+0.2 dB` speech SNR over an `85 ms` closed loop) for two algorithmic reasons:
     1. **Binary Geigel Deadlock on Continuous Double-Talk**: During continuous speech over a delayed `85 ms` monitor loop, pure echo-only windows are scarce, leaving `_path_gain_est` stuck at `1.00`. Once `has_learned_echo` flips `True`, `effective_geigel_cap` collapses to `1.70`, causing binary `alpha_dtd = 0.0` to freeze `_w_shadow` across **all 129 frequency bins simultaneously** (`45–100%` freeze duty cycle).
     2. **Un-Normalized Near-End Speech Energy in Shadow NLMS**: Standard PBFDAF normalizes only by reference power `S_xx[k]`, omitting near-end speech error power `S_ee[k]` from the denominator. When double-talk escapes the binary DTD, weights over-step and trigger divergence resets.
-- **Imperative Fix — Valin (2007) Continuous Per-Bin Error-Normalized Step Size **[AEC-3]** on `_w_shadow`**:
-  - Reuse `echo_bg_spec` (`_w_shadow * x_ordered`, zero extra FFT):
-    $$S_{ee}[k] = 0.70 \, S_{ee}[k] + 0.30 \, |E[k]|^2, \qquad S_{yy}[k] = 0.70 \, S_{yy}[k] + 0.30 \, |Y_{\text{bg}}[k]|^2$$
-  - Track asymmetric global residual-to-echo leakage factor $\eta \in [0.04, 1.0]$ (`alpha_up = 0.96`, `alpha_dn = 0.85`):
-    $$\hat{\eta}_{\text{inst}} = \operatorname{clamp}\!\left(\frac{\sum_k S_{ee}[k]}{\sum_k S_{yy}[k] + \epsilon}, \; 0.04, \; 1.0\right)$$
-  - Seed cold-start expected echo PSD conservatively from bounded path gain $g_{\text{cold}} = \operatorname{clamp}(\text{dtd.get\_path\_gain\_estimate}(), 1.0, 6.0)$:
-    $$\hat{S}_{\text{echo\_proxy}}[k] = \max\!\left(S_{yy}[k], \; \frac{\text{inst\_sxx}[k]}{P} \cdot 0.5 \, g_{\text{cold}}\right)$$
-    $$\hat{R}_{\text{res}}[k] = \eta \, \hat{S}_{\text{echo\_proxy}}[k] + 0.08 \, \frac{S_{xx}[k]}{P}$$
-  - Continuous per-bin learning rate (no binary shadow freeze):
-    $$\mu[k] = \min\!\left(\mu_{\text{cap}}, \; \frac{0.85 \, \hat{R}_{\text{res}}[k]}{\max(|E[k]|^2, S_{ee}[k]) + 10^{-6}}\right), \qquad \mu_{\text{cap}} = \text{stepSize} \in [0.20, 0.85]$$
-  - Including instantaneous $|E[k]|^2$ in the denominator guarantees bounded weight updates $\Delta W_{\text{bg}} \propto \frac{1}{|E[k]|}$ during loud speech bursts while still converging aggressively in inter-harmonic bins where echo dominates (`div_rst = 0`).
-  - `DoubleTalkDetector` (with `2aa4654`'s zero-lag `_path_gain_est`) is preserved cleanly for telemetry (`dtd_active`), $g_{\text{cold}}$ seeding, and `ClosedLoopHowlSuppressor` speech gating.
+- **The learning step that the app runs (`ShadowWeightAdapter`).** It is the project's own step, named after the idea of Valin (2007) **[AEC-3]**: learn less where the error holds more than echo. **[AEC-3]** has no stored copy, so this form was not checked against it (review round 7), and every constant below is a **project choice**. $E$ is the error spectrum of the shadow filter, $Y_{\text{bg}}$ its echo estimate, $X_p$ the reference spectrum of partition $p$ of $P$:
+  $$S_{ee}[k] = 0.70 \, S_{ee}[k] + 0.30 \, |E[k]|^2, \qquad S_{yy}[k] = 0.70 \, S_{yy}[k] + 0.30 \, |Y_{\text{bg}}[k]|^2$$
+  $$X[k] = \sum_p |X_p[k]|^2, \qquad S_{xx}[k] = 0.78 \, S_{xx}[k] + 0.22 \, X[k]$$
+  - The leakage $\eta$ follows $\operatorname{clamp}\!\left(\sum_k S_{ee} / (\sum_k S_{yy} + \epsilon), \, 0.04, \, 1\right)$, keeping 0.96 of its old value when it rises and 0.85 when it falls. It starts at 0.25 and holds while $\sum_k S_{yy} \le 10^{-5}$.
+  - Residual echo expected, with $g$ the path gain of `DoubleTalkDetector` clamped to $[1, 6]$:
+    $$\hat{R}[k] = \eta \, \max\!\left(S_{yy}[k], \; 0.5 \, g \, X[k] / P\right) + 0.08 \, S_{xx}[k] / P$$
+  - Learning rate per bin, $\mu_{\text{cap}}$ = `stepSize` $\in [0.20, 0.85]$:
+    $$\mu[k] = \min\!\left(\mu_{\text{cap}}, \; \frac{0.85 \, \hat{R}[k]}{\max(|E[k]|^2, S_{ee}[k]) + 10^{-6}}\right)$$
+  - Weight update, divided by the reference power, with $\delta = \max(10^{-5}, \, 0.01 \cdot \operatorname{mean}(S_{xx}))$:
+    $$W_p[k] \leftarrow (1 - 10^{-4}) \, W_p[k] + \overline{X_p[k]} \, \frac{\mu[k] \, E[k]}{S_{xx}[k] + \delta}$$
+    The impulse response of every partition is then cut to its first 128 samples, so the filter stays linear.
+  - No binary decision freezes the shadow filter: with loud own speech $|E[k]|^2$ is large and the step small, in bins where echo dominates it stays large.
+  - `DoubleTalkDetector` stays for the telemetry (`dtd_active`), the path gain $g$ and the speech gate of `ClosedLoopHowlSuppressor`.
 - **Evaluated Alternatives (Intentionally Deferred for Vocal Transparency)**:
   - Schroeder (1964) **[AEC-12]** (`±3–5 Hz` frequency shifting) breaks loop phase coherence unconditionally, but audibly detunes pitch and causes comb/beating on natural speech self-monitoring.
   - PEM-AFROW **[AEC-14]** / Spriet et al. **[AEC-13]** pre-whiten via LPC prediction; Valin + WebRTC RES + `aec -> gate` + solo-audition protection already lifts `KD-002` closed-loop SNR by `+10.0` to `+13.7 dB` (`corr = 0.83–0.95`, `div_rst = 0`, `tail <= -120 dBFS`) with zero LPC whitening coloration.
