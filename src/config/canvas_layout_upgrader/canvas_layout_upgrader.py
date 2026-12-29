@@ -8,7 +8,6 @@ from src.config.canvas_layout_constants import CanvasLayoutConstants
 from src.config.default_settings_factory import DefaultSettingsFactory
 from src.config.numeric_clamp_helper import NumericClampHelper
 from src.config.settings_json_keys import SettingsJsonKeys
-from src.config.settings_schema_constants import SettingsSchemaConstants
 from src.dsp_graph import GraphConstants, GraphJsonKeys
 
 
@@ -126,7 +125,7 @@ class CanvasLayoutUpgrader:
         """Return one coordinate, its distance from the first card grown by ratio."""
         try:
             spread = max(0.0, new_origin + (value - old_origin) * ratio)
-            return round(spread, SettingsSchemaConstants.COORD_ROUND_DIGITS)
+            return round(spread, CanvasLayoutConstants.SPREAD_ROUND_DIGITS)
         except Exception as exc:
             raise ValueError("Failed to spread a card place") from exc
         finally:

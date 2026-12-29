@@ -52,3 +52,5 @@ class CanvasLayoutConstants:
     )
     # The default window; a layout that needs more width is arranged anew.
     FULL_WIDTH: float = float(SettingsSchemaConstants.DEFAULT_WINDOW_WIDTH)
+    # Spread places keep one decimal, as every upgrade before did; saved files rely on it.
+    SPREAD_ROUND_DIGITS: int = 1
