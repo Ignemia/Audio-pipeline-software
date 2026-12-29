@@ -35,7 +35,7 @@ class GlobalSettingsModel:
             self.__m_input_device_name: str = input_device_name
             self.__m_input_device_host_api: str = input_device_host_api
             self.__m_input_device_index: int | None = input_device_index
-            self.__m_monitor_device_name: str = monitor_device_name
+            self.__m_monitor_device_name: str = self.s_ReadMonitorName(monitor_device_name)
             self.__m_buffer_size: BufferSizePreset = buffer_size
             self.__m_sample_rate: int = sample_rate
             self.__m_game_warning: bool = game_warning
@@ -120,8 +120,20 @@ class GlobalSettingsModel:
         finally:
             pass
 
+    @staticmethod
+    def s_ReadMonitorName(name: str) -> str:
+        """Return the name of a monitor device; the old text for the default output reads as ''."""
+        try:
+            trimmed = name.strip()
+            is_default = trimmed == SettingsSchemaConstants.LEGACY_MONITOR_DEVICE_NAME
+            return SettingsSchemaConstants.DEFAULT_MONITOR_DEVICE_NAME if is_default else trimmed
+        except Exception as exc:
+            raise ValueError(f"Unreadable monitor device name: {exc}") from exc
+        finally:
+            pass
+
     def m_get_monitor_device_name(self) -> str:
-        """Return saved monitor output target label."""
+        """Return the name of the monitor device; empty for the default output."""
         try:
             return self.__m_monitor_device_name
         except Exception:

@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import { computed } from 'vue';
-import { MONITOR_DEFAULT_LABEL } from '../constants/monitorOutput';
 import { audioDevices } from '../workstation/audioDevices';
 import { connection } from '../workstation/connection';
 import { unlistedReason, withSavedDevice } from '../workstation/deviceOptions';
@@ -11,7 +10,7 @@ import { outputRouting } from '../workstation/wsOutputRouting';
 
 const micOptions = computed(() => micOptionsFor(audioDevices.inputDevices, settingsDraft.mic, outputRouting.devicesRead));
 const browserMonitorOptions = computed(() => {
-  const opts = [{ value: monitorChoiceOf(false, MONITOR_DEFAULT_LABEL), label: 'This page (the speakers Windows is using)' }];
+  const opts = [{ value: monitorChoiceOf(false, ''), label: 'This page (the speakers Windows is using)' }];
   if (monitorOutput.routingSupported) for (const d of monitorOutput.devices) opts.push({ value: monitorChoiceOf(false, d.label), label: d.label });
   const saved = settingsDraft.monitorChoice;
   if (saved.target !== 'browser') return opts;

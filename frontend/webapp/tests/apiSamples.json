@@ -283,7 +283,7 @@
     "data": {
       "master_output_device": "",
       "monitor_output_target": "browser",
-      "monitor_device_name": "Browser Page Output (OS Default)",
+      "monitor_device_name": "",
       "user_virtual_outputs": [],
       "virtual_outputs": [],
       "status": {
@@ -409,7 +409,7 @@
     "data": {
       "master_output_device": "",
       "monitor_output_target": "browser",
-      "monitor_device_name": "Browser Page Output (OS Default)",
+      "monitor_device_name": "",
       "user_virtual_outputs": [],
       "virtual_outputs": [],
       "status": {

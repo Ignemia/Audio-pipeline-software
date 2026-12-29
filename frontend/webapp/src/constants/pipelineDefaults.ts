@@ -3,7 +3,6 @@ import { HpfUiConstants } from './hpfUiConstants.ts';
 import { LimiterUiConstants } from './limiterUiConstants.ts';
 import { DEFAULT_CURVE_TYPE } from './eqCurveTypes.ts';
 import { DEFAULT_BANDS, NAMED_BANDS } from './eqLimits.ts';
-import { MONITOR_DEFAULT_LABEL } from './monitorOutput.ts';
 import type { TypedNodeSettings } from '../types/nodeSettings.ts';
 import type { GlobalState, GraphEdge, NodeId, NodeMeta, NodePositionMap, NodeStateMap } from '../types/pipeline.ts';
 
@@ -146,7 +145,7 @@ export function createDefaultGlobalState(): GlobalState {
     hardwareTier: 'high',
     gameWarning: true,
     mic: '',
-    phones: MONITOR_DEFAULT_LABEL,
+    phones: '',
     buffer: '128',
   };
 }

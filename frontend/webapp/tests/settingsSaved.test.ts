@@ -68,7 +68,7 @@ test('a preset saves one complete document', async () => {
   assert.deepEqual(document.global, {
     app_mode: globalState.appMode, active_overarching: 'far_noisy', hardware_tier: globalState.hardwareTier,
     game_warning: globalState.gameWarning, input_device_name: 'Legacy Headset Mic', input_device_index: 2,
-    monitor_device_name: 'Browser Page Output (OS Default)', buffer_size: 480,
+    monitor_device_name: '', buffer_size: 480,
   });
   assert.deepEqual(Object.keys(document.nodes).sort(), Object.keys(nodeStates).sort());
   assert.deepEqual([document.nodes.hpf.bypassed, document.nodes.hpf.enabled], [true, false]);
@@ -146,7 +146,7 @@ test('without a new preset only the global values are saved', async () => {
     path: '/api/global',
     body: {
       app_mode: 'adv', active_overarching: globalState.activeOverarching, hardware_tier: globalState.hardwareTier,
-      mic: 'Legacy Headset Mic', input_device_index: 2, phones: 'Browser Page Output (OS Default)', buffer: 480,
+      mic: 'Legacy Headset Mic', input_device_index: 2, phones: '', buffer: 480,
     },
   }]);
 });

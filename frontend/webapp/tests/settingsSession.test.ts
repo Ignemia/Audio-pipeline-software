@@ -77,9 +77,9 @@ test('a restart whose settings cannot be read leaves the microphone', async () =
   assert.equal(globalState.mic, 'New mic');
 });
 
-/** The app plays the monitor itself, on the device saved under this name. */
-async function loadServerMonitor(device: string): Promise<void> {
-  const route = { monitor_output_target: 'hardware', monitor_device_name: device };
+/** The app or this page plays the monitor, on the device saved under this name. */
+async function loadMonitor(target: 'browser' | 'hardware', device: string): Promise<void> {
+  const route = { monitor_output_target: target, monitor_device_name: device };
   const routing = { ...samples['GET /api/output-routing'].data, ...route };
   answers['GET /api/output-routing'] = { data: routing };
   answers['PUT /api/output-routing'] = { data: routing };
@@ -88,17 +88,24 @@ async function loadServerMonitor(device: string): Promise<void> {
   await loadInitialState();
 }
 
-for (const saved of ['', 'Browser Page Output (OS Default)']) {
-  test(`the default device of the app stays chosen after a reload (saved as "${saved}")`, async () => {
-    globalState.phones = 'Headset';
-    await loadServerMonitor(saved);
-    enterSettings();
-    assert.deepEqual({ ...settingsDraft.monitorChoice }, { target: 'hardware', device: '' });
-    const [sent] = await okBodies();
-    assert.equal(sent.phones, '');
-    assert.deepEqual(sentTo('PUT /api/output-routing'), [{ monitor_output_target: 'hardware', monitor_device_name: '' }]);
-  });
-}
+test('the default device of the app stays chosen after a reload', async () => {
+  globalState.phones = 'Headset';
+  await loadMonitor('hardware', '');
+  enterSettings();
+  assert.deepEqual({ ...settingsDraft.monitorChoice }, { target: 'hardware', device: '' });
+  const [sent] = await okBodies();
+  assert.equal(sent.phones, '');
+  assert.deepEqual(sentTo('PUT /api/output-routing'), [{ monitor_output_target: 'hardware', monitor_device_name: '' }]);
+});
+
+test('the default output of the page stays chosen after a reload', async () => {
+  globalState.phones = 'Headset';
+  await loadMonitor('browser', '');
+  enterSettings();
+  assert.deepEqual({ ...settingsDraft.monitorChoice }, { target: 'browser', device: '' });
+  const [sent] = await okBodies();
+  assert.equal(sent.phones, '');
+});
 
 test('OK after an import saves the imported microphone', async () => {
   answers['POST /api/settings/import'] = { data: { report: {}, settings: settingsWith('New mic') } };

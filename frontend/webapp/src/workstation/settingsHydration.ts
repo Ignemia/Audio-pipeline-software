@@ -54,8 +54,7 @@ function takeGlobals(saved: SavedGlobals): void {
   if (saved.hardwareTier) globalState.hardwareTier = saved.hardwareTier;
   if (saved.gameWarning !== null) globalState.gameWarning = saved.gameWarning;
   if (saved.bufferSize !== null) adoptBufferSize(saved.bufferSize);
-  // For a monitor of the app an empty name is a choice: its default device.
-  if (saved.monitorName || (saved.monitorName !== null && saved.isServerMonitor)) globalState.phones = saved.monitorName;
+  if (saved.monitorName !== null) globalState.phones = saved.monitorName; // empty: the default output
 }
 
 /** Take the values, the detail level and the preset name of every node. */

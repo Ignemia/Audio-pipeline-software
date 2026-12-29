@@ -494,7 +494,7 @@ Run the DSP contract test suite:
 
 ### Expected Results:
 - The monitor always plays on the selected device when it is present, and on the OS default otherwise, with at most one notice per missing device.
-- The saved value in `settings.json` (`global.monitor_device_name`) is the device's display name.
+- The saved value in `settings.json` (`global.monitor_device_name`) is the device's display name, and empty for the default output.
 - No microphone permission prompt appears unless **Show device names** is clicked.
 
 ### Observed Verification Notes

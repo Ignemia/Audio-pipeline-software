@@ -1,6 +1,5 @@
 // The saved settings of the app, read once at the border: a wrong or missing value counts as not saved.
 import { isOverarchingPresetId, type OverarchingPresetId } from '../constants/overarchingPresets';
-import type { MonitorTarget } from '../types/outputRouting';
 import { HARDWARE_TIERS } from '../types/pipeline';
 import type { AuditionState, ConfigMode, HardwareTier, InputPortRole, NodePosition } from '../types/pipeline';
 import { list, numOrNull, record, recordOrNull, text } from './apiValues';
@@ -16,7 +15,6 @@ export interface SavedGlobals {
   micName: string;
   micIndex: number | null;
   monitorName: string | null;
-  isServerMonitor: boolean;
 }
 
 /** The saved values of one node. */
@@ -58,7 +56,6 @@ function readGlobals(raw: Record<string, unknown>): SavedGlobals {
     micName: text(raw.input_device_name).trim(),
     micIndex: numOrNull(raw.input_device_index),
     monitorName: typeof raw.monitor_device_name === 'string' ? raw.monitor_device_name : null,
-    isServerMonitor: raw.monitor_output_target === ('hardware' satisfies MonitorTarget),
   };
 }
 

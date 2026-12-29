@@ -36,7 +36,6 @@ Object.assign(globalThis, { AudioContext: class { setSinkId(): void {} } });
 const { applyMonitorOutput, grantMonitorOutputLabels, initMonitorOutputWatcher, monitorOutput } = await import('../src/workstation/wsMonitorOutput.ts');
 const { applyReplacedSettings } = await import('../src/workstation/applyReplacedSettings.ts');
 const { loadOutputRouting } = await import('../src/workstation/wsOutputRouting.ts');
-const { MONITOR_DEFAULT_LABEL } = await import('../src/constants/monitorOutput.ts');
 const { connection } = await import('../src/workstation/connection.ts');
 const { globalState, ui } = await import('../src/workstation/wsState.ts');
 
@@ -65,7 +64,7 @@ beforeEach(async () => {
   media.tracksStopped = 0;
   answers['GET /api/output-routing'] = { data: samples['GET /api/output-routing'].data };
   await loadOutputRouting();
-  await applyMonitorOutput(MONITOR_DEFAULT_LABEL);
+  await applyMonitorOutput('');
   playerCalls.length = 0;
   clearToast();
 });
@@ -74,7 +73,7 @@ test('the monitor plays on the output with the chosen name', async () => {
   assert.equal(monitorOutput.routingSupported, true);
   assert.deepEqual(monitorOutput.devices.map(({ label }) => label), ['Headset', 'Speakers'], 'no microphones and no system aliases');
   assert.equal(await applyMonitorOutput('Headset'), true);
-  await applyMonitorOutput(MONITOR_DEFAULT_LABEL);
+  await applyMonitorOutput('');
   assert.deepEqual(playerCalls, ['sink id-headset', 'sink default']);
   assert.equal(ui.toast.visible, false);
 });

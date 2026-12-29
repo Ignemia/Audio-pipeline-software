@@ -66,7 +66,9 @@ class SettingsSchemaConstants:
 
     DEFAULT_INPUT_DEVICE_NAME: str = ""
     DEFAULT_INPUT_HOST_API: str = "Windows WASAPI"
-    DEFAULT_MONITOR_DEVICE_NAME: str = "Browser Page Output (OS Default)"
+    DEFAULT_MONITOR_DEVICE_NAME: str = ""  # the default output of the page or of the app
+    # Older settings hold the words the page showed for its default output.
+    LEGACY_MONITOR_DEVICE_NAME: str = "Browser Page Output (OS Default)"
 
     MSG_INVALID_SCHEMA_VERSION: str = "Invalid settings schema_version"
     MSG_NOT_UPGRADED: str = "The settings have an older schema_version and must be upgraded first"

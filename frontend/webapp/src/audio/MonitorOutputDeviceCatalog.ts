@@ -1,10 +1,8 @@
 // Stateless wrapper over navigator.mediaDevices for choosing the live monitor output (KD-006).
-import { MONITOR_DEFAULT_LABEL } from '../constants/monitorOutput';
 import type { MonitorOutputDevice, MonitorOutputListing } from '../types/monitorOutput';
 
 /** The audio outputs of the browser that the live monitor can play on. */
 export class MonitorOutputDeviceCatalog {
-  static DEFAULT_LABEL = MONITOR_DEFAULT_LABEL;
   static DEFAULT_SINK_ID = '';
   static PSEUDO_IDS: readonly string[] = ['default', 'communications'];
 
@@ -63,14 +61,9 @@ export class MonitorOutputDeviceCatalog {
     return true;
   }
 
-  /** True when the name stands for the system's default output. */
-  public isDefaultLabel(label: string): boolean {
-    return !label || label === MonitorOutputDeviceCatalog.DEFAULT_LABEL;
-  }
-
-  /** The browser's id of the output with this name; the default when it is not there. */
+  /** The browser's id of the output with this name; the default for an empty name or when it is not there. */
   public resolveSinkId(label: string, devices: MonitorOutputDevice[]): string {
-    if (this.isDefaultLabel(label)) return MonitorOutputDeviceCatalog.DEFAULT_SINK_ID;
+    if (!label) return MonitorOutputDeviceCatalog.DEFAULT_SINK_ID;
     const hit = devices.find((d) => d.label === label);
     return hit ? hit.deviceId : MonitorOutputDeviceCatalog.DEFAULT_SINK_ID;
   }

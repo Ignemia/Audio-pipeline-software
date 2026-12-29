@@ -1,7 +1,6 @@
 // Controller of the Settings tab: mode cards, overarching preset, devices.
 import { reactive } from 'vue';
 import { PRESET_TEXT } from '../constants/eqPresetConstants';
-import { MONITOR_DEFAULT_LABEL } from '../constants/monitorOutput';
 import { MONITOR_NOT_SET_TOAST, TOAST_LONG_MS } from '../constants/toastConstants';
 import { isOverarchingPresetId, OVERARCHING_PRESETS, type OverarchingPreset, type OverarchingValues } from '../constants/overarchingPresets';
 import type { MonitorChoice } from '../types/outputRouting';
@@ -70,18 +69,16 @@ export function refreshSettingsDraft(): void {
   showSettings(keepEdits({ ...settingsDraft }, filledWith, fresh), fresh);
 }
 
-/** The monitor choice for a saved device name; the browser's default output is saved under its label, which is no device. */
+/** The monitor choice for a saved device name; an empty one is the default output. */
 export function monitorChoiceOf(server: boolean, name: string): MonitorChoice {
-  return { target: server ? 'hardware' : 'browser', device: name === MONITOR_DEFAULT_LABEL ? '' : name };
+  return { target: server ? 'hardware' : 'browser', device: name };
 }
 
 /** Send the monitor to the chosen place and device; false when the app refuses, then the old device stays. */
 async function applyMonitorChoice({ target, device }: MonitorChoice): Promise<boolean> {
-  const server = target === 'hardware';
-  const name = device || (server ? '' : MONITOR_DEFAULT_LABEL);
-  if ((server || isServerMonitor()) && !(await setMonitorRoute(target, name))) return false;
-  globalState.phones = name;
-  await applyMonitorOutput(name);
+  if ((target === 'hardware' || isServerMonitor()) && !(await setMonitorRoute(target, device))) return false;
+  globalState.phones = device;
+  await applyMonitorOutput(device);
   return true;
 }
 

@@ -13,6 +13,7 @@ from src.config import (
 )
 from src.dsp_core import StatusCode
 
+LEGACY_DEFAULT_OUTPUT = "Browser Page Output (OS Default)"  # as older versions saved it
 BAD_KEY = SettingsSchemaConstants.MSG_INVALID_KEY
 
 
@@ -107,6 +108,21 @@ class TestGlobalSettingsFields:
             assert loaded.m_get_input_device_name() == "Desk Mic"
             assert loaded.m_to_dict()[SettingsJsonKeys.MONITOR_DEVICE_NAME] == "Desk Phones"
             assert loaded.m_get_buffer_size().value == 256
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_the_old_text_of_the_default_output_reads_as_the_default(self) -> None:
+        """The default is saved as an empty name, so the words on the page can change."""
+        try:
+            legacy: dict[str, object] = {
+                SettingsJsonKeys.MONITOR_DEVICE_NAME: LEGACY_DEFAULT_OUTPUT
+            }
+            older = GlobalSettingsModel().m_with_updates(legacy).m_get_data()
+            assert older is not None
+            assert older.m_get_monitor_device_name() == ""
+            assert GlobalSettingsModel().m_get_monitor_device_name() == ""
         except Exception:
             raise
         finally:

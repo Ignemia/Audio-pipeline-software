@@ -58,7 +58,7 @@ export async function applyMonitorOutput(label: string): Promise<boolean> {
   if (!monitorOutput.routingSupported) return false;
   await refreshMonitorOutputs();
   const sinkId = catalog.resolveSinkId(label, monitorOutput.devices);
-  const found = catalog.isDefaultLabel(label) || sinkId !== MonitorOutputDeviceCatalog.DEFAULT_SINK_ID;
+  const found = !label || sinkId !== MonitorOutputDeviceCatalog.DEFAULT_SINK_ID;
   if (!found && monitorOutput.missingLabel !== label) {
     const msg = monitorOutput.labelsHidden
       ? `Monitor plays on the OS default. If "${label}" is connected, open Settings → Show device names to route to it.`

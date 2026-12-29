@@ -17,6 +17,7 @@ from src.audio import (
     VirtualOutputSource,
 )
 from src.config.enums import SettingsSaving
+from src.config.global_settings_model import GlobalSettingsModel
 from src.config.i_settings_document_store import ISettingsDocumentStore
 from src.config.output_routing_settings import OutputRoutingSettings
 from src.config.settings_document_editor import SettingsDocumentEditor
@@ -311,7 +312,7 @@ class OutputRoutingService:
                     if saved.m_is_err():
                         return saved.m_as_error()
                 self.__m_routing = routing
-                self.__m_monitor_name = monitor_name.strip()
+                self.__m_monitor_name = GlobalSettingsModel.s_ReadMonitorName(monitor_name)
                 is_applied = True
                 if SettingsJsonKeys.MASTER_OUTPUT_DEVICE in patch:
                     is_applied = self.m_apply_master()
