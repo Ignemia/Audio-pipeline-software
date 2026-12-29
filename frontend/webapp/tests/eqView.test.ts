@@ -1,7 +1,7 @@
 // M14: popup state and plot rules (GUI_SPECIFICATION section 4, EQ-U2, U4; DSP_SPECIFICATION 8.1, R13).
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { bandFrequencies, bandLists, clampBandFrequency, spokenHz, typedFrequency } from '../src/workstation/eqMath.ts';
+import { bandFrequencies, bandLists, clampBandFrequency, spokenHz, typedBandCount, typedFrequency } from '../src/workstation/eqMath.ts';
 import { dbToY, gainLabelY, handleEnd, hzToRatio, nearestItem, parseResponse, plotCursor, ratioToHz, slopeAt, slopeFromPointer, withSlope, yToDb } from '../src/workstation/eqView.ts';
 
 test('a new band count gives lists of one length on the spec frequencies', () => {
@@ -11,6 +11,12 @@ test('a new band count gives lists of one length on the spec frequencies', () =>
   assert.deepEqual(lists.gains, new Array(15).fill(6));
   assert.deepEqual(lists.slopes, new Array(15).fill(0));
   assert.deepEqual(lists.slopeManual, new Array(15).fill(0));
+});
+
+test('an empty, unreadable or zero band count asks for no change', () => {
+  for (const slip of ['', 'ten', '0']) assert.equal(typedBandCount(slip), null, slip);
+  assert.equal(typedBandCount('15'), 15);
+  assert.equal(typedBandCount(7), 7);
 });
 
 test('a band count outside 3 to 32 is clamped', () => {

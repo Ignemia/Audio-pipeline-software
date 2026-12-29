@@ -5,7 +5,7 @@ import { SELECT_AFTER_FOCUS_MS } from '../../constants/canvasConstants';
 import { BAND_COUNT_CHOICES, DEFAULT_BANDS, EQ_MAX_DB, MAX_BANDS, MIN_BANDS } from '../../constants/eqLimits';
 import type { NodeBaseState, NodeId } from '../../types/pipeline';
 import { gainTag, gainTagTitle, snapGain } from '../../workstation/eqGeometry';
-import { bandFrequencies, bandLists, clampBandFrequency, formatHz, spokenHz, typedFrequency } from '../../workstation/eqMath';
+import { bandFrequencies, bandLists, clampBandFrequency, formatHz, spokenHz, typedBandCount, typedFrequency } from '../../workstation/eqMath';
 import { onPopupBodyMutated } from '../../workstation/wsPopup';
 import { popup } from '../../workstation/wsState';
 import EqCanvas from './EqCanvas.vue';
@@ -47,11 +47,11 @@ function rerenderBody(): void {
   onPopupBodyMutated();
 }
 
-/** Keep the curve with another number of bands. */
+/** Keep the curve with another number of bands; a typing slip leaves the curve as it is. */
 function changeEqBandCount(raw: string | number): void {
-  const wanted = parseInt(String(raw), 10) || DEFAULT_BANDS;
-  Object.assign(props.nodeState, bandLists(freqs.value, gains.value, wanted));
-  rerenderBody();
+  const wanted = typedBandCount(raw);
+  if (wanted !== null) Object.assign(props.nodeState, bandLists(freqs.value, gains.value, wanted));
+  rerenderBody(); // the field shows the count in use again
 }
 
 /** Space the bands evenly again. */

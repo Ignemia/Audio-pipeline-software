@@ -71,6 +71,11 @@ export function bandFrequencies(count: number): number[] {
     Math.round(EQ_MIN_HZ * Math.pow(EQ_MAX_HZ / EQ_MIN_HZ, i / (clamped - 1)) * 100) / 100);
 }
 
+/** The band count a user typed; null for an empty, unreadable or zero entry. */
+export function typedBandCount(raw: string | number): number | null {
+  return parseInt(String(raw), 10) || null;
+}
+
 /** The per-band parameters, which the backend only accepts with one common length. */
 export interface EqBandLists {
   bandCount: number;
