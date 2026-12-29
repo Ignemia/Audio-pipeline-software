@@ -315,7 +315,12 @@ class TestPeakLimiterNode:
             orig = dirty.copy()
             out = node.m_process(dirty)
             assert np.isfinite(out).all()
-            np.testing.assert_array_equal(np.isnan(dirty), np.isnan(orig))
+            np.testing.assert_array_equal(dirty, orig)  # NaN equals NaN here
+            loud = self.c_RunBlocks(node, np.full(256, 0.9, dtype=np.float32))  # settle
+            assert not np.array_equal(loud, np.full(256, 0.9, dtype=np.float32))
+            plain = np.full(128, 0.9, dtype=np.float32)
+            node.m_process(plain)
+            np.testing.assert_array_equal(plain, np.full(128, 0.9, dtype=np.float32))
 
             clone = node.m_create_audition_clone()
             assert isinstance(clone, PeakLimiterNode)
