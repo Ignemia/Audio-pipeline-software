@@ -49,7 +49,7 @@ function onFileChange(ev: Event): void {
       <button id="ra-btn-import-settings" type="button" class="ra-btn ra-btn--secondary" :disabled="!connection.online" :title="transferTitle" @click="openImport">↑ Import Settings</button>
       <span class="ra-storage-card__line" aria-hidden="true"></span>
       <RaConfirmButton class="ra-btn ra-btn--secondary is-danger" label="↺ Reset Defaults" question="Really reset?"
-        title="Replaces all settings, nodes and wires. Your own equalizer presets and your recordings stay." @confirm="resetAllSettings()" />
+        title="Replaces all settings, filters and wires. Your own equalizer presets and your recordings stay." @confirm="resetAllSettings()" />
     </div>
     <input id="ra-settings-import-input" ref="fileInputRef" type="file" accept=".json,application/json" hidden @change="onFileChange">
   </div>

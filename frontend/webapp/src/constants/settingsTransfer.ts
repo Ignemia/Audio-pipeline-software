@@ -13,11 +13,11 @@ export class SettingsTransferConstants {
   static MIME_JSON = 'application/json';
   static FALLBACK_FILENAME = 'simplyvoice-settings.json';
   static OFFLINE_HINT = APP_NOT_RUNNING_TOAST.replace('{action}', 'export or import settings');
-  static EXPORT_HINT = 'Saves the audio setup (global settings, node parameters, wiring, layout) as a JSON file';
+  static EXPORT_HINT = 'Saves the audio setup (global settings, filter settings, wiring, layout) as a JSON file';
   static ACTION_LABELS: Record<ImportAction, string> = { applied: 'Applied', clamped: 'Adjusted', rejected: 'Rejected', skipped: 'Skipped' };
   static SECTION_LABELS: Record<string, string> = {
     global: 'Global audio settings',
-    nodes: 'Node parameters',
+    nodes: 'Filter settings',
     graph: 'Graph wiring',
     layout: 'Canvas layout',
     eq_presets: 'Equalizer presets',

@@ -68,7 +68,7 @@ class SettingsGraphChecker:
                 src = edge.m_source_id
                 dst = edge.m_target_id
                 if graph.m_get_node(src).m_is_err() or graph.m_get_node(dst).m_is_err():
-                    return self.c_Refuse(f"Unknown node in settings edge '{src}' -> '{dst}'")
+                    return self.c_Refuse(f"Unknown filter in settings edge '{src}' -> '{dst}'")
             problem = graph.m_find_wiring_problem(edges)
             return self.c_Refuse(problem) if problem else ServiceResult.s_Ok(True)
         except Exception:
@@ -83,7 +83,7 @@ class SettingsGraphChecker:
         try:
             for node_id in document.m_get_audition().m_selected_ids:
                 if graph.m_get_node(node_id).m_is_err():
-                    return self.c_Refuse(f"Unknown node '{node_id}' in audition selection")
+                    return self.c_Refuse(f"Unknown filter '{node_id}' in audition selection")
             return ServiceResult.s_Ok(True)
         except Exception:
             raise

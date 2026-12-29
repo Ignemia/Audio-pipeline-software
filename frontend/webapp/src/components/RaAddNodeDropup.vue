@@ -56,13 +56,13 @@ useListener(document, 'keydown', onKey);
 
 <template>
   <div id="ra-add-node-wrapper" ref="wrapperRef" class="ra-add-node">
-    <button id="ra-btn-add-node" type="button" class="ra-add-node__open" :class="{ 'is-open': ui.dropupOpen }" title="Add Audio Filter / Processing Node" aria-label="Add node" aria-controls="ra-node-dropup-menu" :aria-expanded="ui.dropupOpen" @click="toggleDropup">
+    <button id="ra-btn-add-node" type="button" class="ra-add-node__open" :class="{ 'is-open': ui.dropupOpen }" title="Add filter" aria-label="Add filter" aria-controls="ra-node-dropup-menu" :aria-expanded="ui.dropupOpen" @click="toggleDropup">
       <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"></path></svg>
     </button>
     <div id="ra-node-dropup-menu" class="ra-add-node__menu" :class="{ 'is-open': ui.dropupOpen }">
       <div class="ra-add-node__header">
-        <div class="ra-add-node__title">Audio Processing Nodes</div>
-        <div class="ra-add-node__subtitle">Click a node to add it. Nodes with a ✓ are on the canvas.</div>
+        <div class="ra-add-node__title">Audio Filters</div>
+        <div class="ra-add-node__subtitle">Click a filter to add it. Filters with a ✓ are on the canvas.</div>
       </div>
 
       <template v-for="section in sections" :key="section.title">

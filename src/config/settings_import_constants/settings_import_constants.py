@@ -86,7 +86,7 @@ class SettingsImportConstants:
     )
     MSG_SECTION_FAILED: str = "This part of the file could not be used, so the current values stay"
     MSG_UNKNOWN_KEY: str = "The app does not know this setting, so it was left out"
-    MSG_NODE_UNRECOGNISED: str = "The app does not know this node, so it was left out"
+    MSG_NODE_UNRECOGNISED: str = "The app does not know this filter, so it was left out"
     MSG_INVALID_GLOBAL_SECTION: str = SettingsSchemaConstants.MSG_INVALID_GLOBAL_SECTION
     MSG_INVALID_NODES_SECTION: str = SettingsSchemaConstants.MSG_INVALID_NODES_SECTION
     MSG_INVALID_NODE_ENTRY: str = SettingsSchemaConstants.MSG_INVALID_NODE_ENTRY
@@ -108,12 +108,12 @@ class SettingsImportConstants:
         "This wire goes to a filter that is not in use, so it was left out"
     )
     MSG_NODES_WITHOUT_EDGES: str = (
-        "The file changes the nodes but not their wiring, which would cut off the sound; "
-        "kept the current nodes and wiring"
+        "The file changes the filters but not their wiring, which would cut off the sound; "
+        "kept the current filters and wiring"
     )
     MSG_EDGES_CUT_OFF: str = (
         "Without the refused connections no sound would reach the output; "
-        "kept the current nodes and wiring"
+        "kept the current filters and wiring"
     )
     MSG_EQ_OWN_PRESET_MISSING: str = (
         "The equalizer names a preset of your own that is not in the list; "

@@ -24,8 +24,8 @@ export class DspHealthUiConstants {
   static BADGE_FAULT = 'PROBLEM';
   static BADGE_RECOVERED = 'RECOVERED';
   static readonly DIALOG_TITLE = 'What the app reports';
-  static TOOLTIP_HEALTHY = 'All nodes work.';
+  static TOOLTIP_HEALTHY = 'All filters work.';
   static readonly TOOLTIP_WARNINGS = 'What the app warns about:';
   static readonly TOOLTIP_NO_SOUND = 'The sound could not start, so nobody hears you. Connect your microphone, or choose another one in Settings.';
-  static TOOLTIP_UNKNOWN = 'The app did not report how the nodes work.';
+  static TOOLTIP_UNKNOWN = 'The app did not report how the filters work.';
 }

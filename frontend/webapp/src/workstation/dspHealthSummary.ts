@@ -100,9 +100,9 @@ export function nodeFaultTooltip(summary: DspHealthSummary | null, nodeId: strin
   const lastError = lastErrorOf(summary, entry);
   const state = nodeFaultState(summary, nodeId);
   const headline = {
-    ok: 'No errors reported for this node.',
+    ok: 'No errors reported for this filter.',
     recovered: `Works again. Errors since the start: ${total}.`,
-    failing: `This node has errors now. Errors since the start: ${total}.`,
+    failing: `This filter has errors now. Errors since the start: ${total}.`,
     bypassed: `Switched off after repeated errors (${total} since the start). It is tried again when you change one of its settings.`,
   }[state];
   return lastError ? `${headline}\nLast error: ${lastError}` : headline;
@@ -127,7 +127,7 @@ function filterPillView(summary: DspHealthSummary | null, hasEngineFailed: boole
   const affected = new Set([...summary.bypassed, ...summary.failing]);
   if (summary.degraded) {
     const lines = [
-      'The sound keeps running, but not every node works.',
+      'The sound keeps running, but not every filter works.',
       summary.bypassed.length > 0 ? `Switched off after repeated errors: ${nodeNames(summary.bypassed)}. Tried again when you change a setting of it.` : '',
       summary.failing.length > 0 ? `Errors now: ${nodeNames(summary.failing)}` : '',
       `Errors in a row: ${summary.consecutive}`,

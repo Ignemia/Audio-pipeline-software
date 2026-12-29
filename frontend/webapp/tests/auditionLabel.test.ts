@@ -19,7 +19,7 @@ test('the guard stays named after the app has answered, and goes with the guarde
   answers['POST /api/audition'] = { data: { mode: 'multi', selected_node_ids: ['input', 'aec', 'gate'] } };
   assert.equal(enterPopupAudition('gate'), true);
   await settle();
-  assert.match(auditionPillText.value, /^Chain \(.+\) \(Echo Guard\)$/);
+  assert.match(auditionPillText.value, /^.+ → .+ \(Echo Guard\)$/);
   answers['POST /api/audition'] = { data: { mode: 'output', selected_node_ids: ['output'] } };
   resetAuditionToMaster();
   await settle();

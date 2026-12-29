@@ -17,7 +17,7 @@ export function formatAuditionSelectionLabel(aud: AuditionState): string {
   if (aud.mode === 'input') return 'Mic Input';
   if (aud.mode === 'solo' && ids.length === 1) return `Solo (Mic Input → ${displayName(ids[0])})`;
   if (ids.length === 0) return aud.mode === 'multi' ? 'Microphone without filters' : MASTER_AUDITION_LABEL;
-  return `Chain (${ids.map(displayName).join(' → ')})`;
+  return ids.map(displayName).join(' → ');
 }
 
 /** The same name for a saved selection; the app's own label where its parts are missing. */

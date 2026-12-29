@@ -80,11 +80,11 @@ const MODE_TABS: readonly TabItem<ConfigMode>[] = [
       <div class="ra-modal__title-group">
         <span id="ra-popup-node-title" class="ra-modal__title">{{ popupTitle() }}</span>
         <button id="ra-popup-bypass-btn" class="ra-modal__bypass" :class="{ 'is-bypassed': popup.tempState?.bypassed }"
-          role="switch" aria-label="Node" :aria-checked="!popup.tempState?.bypassed" @click="togglePopupBypass()">
+          role="switch" aria-label="Filter" :aria-checked="!popup.tempState?.bypassed" @click="togglePopupBypass()">
           {{ popup.tempState?.bypassed ? 'Off' : 'On' }}
         </button>
         <button id="ra-popup-rec-btn" class="ra-pill-btn ra-pill-btn--record" :class="{ 'is-recording': recording.isRecording }"
-          title="Record Raw Mic vs. this monitored node without leaving the popup" @click="toggleRecord()">
+          title="Record Raw Mic vs. this monitored filter without leaving the popup" @click="toggleRecord()">
           <span class="ra-pill-btn__dot"></span>
           <span id="ra-popup-rec-label">{{ popupRecordLabel }}</span>
         </button>

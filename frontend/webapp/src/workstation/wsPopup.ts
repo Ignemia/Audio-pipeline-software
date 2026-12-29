@@ -94,7 +94,7 @@ export function togglePopupBypass(): void {
 
 /** Title of the open dialog. */
 export function popupTitle(): string {
-  return popup.nodeType ? `${NODE_CATALOG_META[popup.nodeType].title} Settings` : 'Node Settings';
+  return popup.nodeType ? `${NODE_CATALOG_META[popup.nodeType].title} Settings` : 'Filter Settings';
 }
 
 /** Close the dialog; what is heard stays as it is. */

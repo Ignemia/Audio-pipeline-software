@@ -56,11 +56,11 @@ class RecorderConstants:
         "It holds no sound, because it is shorter than the filters hold the voice back."
     )
     NOTICE_INTERRUPTED: str = (
-        "The app was closed before this recording was described; which nodes and settings it "
+        "The app was closed before this recording was described; which filters and settings it "
         "used is unknown."
     )
     NOTICE_NOT_DESCRIBED: str = (
-        "Its description could not be saved: once the app restarts, the nodes and settings it "
+        "Its description could not be saved: once the app restarts, the filters and settings it "
         "used are unknown."
     )
     MSG_ALREADY_RECORDING: str = "Recording is already in progress"

@@ -376,7 +376,7 @@ Run the DSP contract test suite:
 4. **Compressor Advanced controls**: switch to **Advanced** and, on the **Detection** tab, toggle **Level Detector Mode** (`RMS Envelope (Vocal Smooth)` ↔ `Peak Detector (Transient Fast)`), drag **RMS Integration Window (`rmsWindowMs`)** and **Sidechain High-Pass (`sidechainHpfHz`)**, and on the **Timing** tab flip **Adaptive Release (PDR)** (`On (Adaptive)` ↔ `Off (Fixed)`). Click **Cancel** on the last change to confirm the rollback.
 5. **Limiter popup parity**: click the **`Peak Limiter`** card (`#ra-node-limiter`) and verify all **`5`** presets including **`Opus / Discord Safe (-1.5 dBTP · Encoder Headroom)`**, that the ceiling chips under **Maximum Scream Ceiling** read **`Headphones (-3.0 dBFS)` / `Opus / Discord (-1.5 dBFS)` / `Gamer / Broadcast (-1.0 dBFS)` / `Loud Max (-0.3 dBFS)`**, and that both ceiling sliders (Basic, and **Levels** tab in Advanced) span **`-12..0 dBFS`**.
 6. **Limiter timing controls**: switch **How Fast the Volume Comes Back** (`Fast (Gaming / Screams)` ↔ `Smooth (Radio / Podcast)`), then in **Advanced**, on the **Timing** tab, drag **Release Time**, **Look-ahead** and the newly surfaced **Peak Hold Time (`holdMs`)**, and flip **Adaptive Release (PDR)**. Changing `lookahead` / `holdMs` / reaction mode while audio flows is safe since `KD-005` was fixed (Part 3b, `6b12047`); its live re-test is Test Case 26 part D.
-7. **Live telemetry readouts**: with monitoring on, speak normally and then go silent, watching in **Advanced** mode **Live Compressor Telemetry** (**Momentary Loudness (M)** in LUFS, **Gain Reduction**, **Detector Input**, **Node Output**, **Threshold / Ratio**) and **Live Limiter Telemetry** (**Input True Peak** / **Output True Peak** in dBTP, **Headroom to 0 dBFS**, **Gain Reduction**); push the input gain up and confirm output true-peak stays at the ceiling while headroom shrinks.
+7. **Live telemetry readouts**: with monitoring on, speak normally and then go silent, watching in **Advanced** mode **Live Compressor Telemetry** (**Momentary Loudness (M)** in LUFS, **Gain Reduction**, **Detector Input**, **Filter Output**, **Threshold / Ratio**) and **Live Limiter Telemetry** (**Input True Peak** / **Output True Peak** in dBTP, **Headroom to 0 dBFS**, **Gain Reduction**); push the input gain up and confirm output true-peak stays at the ceiling while headroom shrinks.
 8. **`dsp_health` UI**: confirm `#ra-dsp-health-pill` in the status bar renders (green **`All OK`** state) while the engine runs, and that the `SWITCHED OFF` / `PROBLEM` / `RECOVERED` badge markup on the node cards stays hidden while no node is degraded. There is **no** live fault-injection endpoint, so the degraded transitions themselves are verified only automatically (`tests/test_api/test_dsp_health_api.py` faulting `comp` and recovering it on the next parameter update, plus `tests/test_dsp_core/test_node_fault_containment.py` and `tests/test_audio/test_engine_fault_containment.py`).
 
 ### Expected Results:
@@ -666,7 +666,7 @@ Setup already downloads the DPDFNet and FastEnhancer models. For the steps that 
 **Part B (noise removal)**
 1. Add **AI Denoise** with the round **+** button (it lands directly after the speech gate) and download a model. Within a few seconds the panel says **Running DPDFNet-8** (or the model you chose) without a restart.
 2. Speak with a fan or keyboard running and listen on headphones. Compare **Natural** and **Maximum**, switch the node off and on: no clicks, and your voice keeps its level.
-3. Note **Processing time** and **Late audio** in the panel (Advanced mode, live card above the tabs or on the **Live** tab) and **Estimated node delay** at the bottom of the panel. Late audio should stay near 0%.
+3. Note **Processing time** and **Late audio** in the panel (Advanced mode, live card above the tabs or on the **Live** tab) and **Estimated filter delay** at the bottom of the panel. Late audio should stay near 0%.
 4. Pick another engine and press **OK**. The app restarts by itself, the page says **The app restarted**, and the new model runs. Pick another engine and press **Cancel**: nothing restarts.
 5. Repeat step 2 with Inworld if it is installed.
 
@@ -781,7 +781,7 @@ Use your normal settings (no `--config-dir`, no `--test-env`). Before the first 
 
 7. Open every node in **Basic** and in **Advanced** and look at every tab, at 720 x 480 and 1200 x 800. No dialog needs scrolling, and every control works.
 8. Right-click a card: **Open settings**, **Turn off** / **Turn on**, **Add to monitor** / **Remove from monitor**, **Disconnect** and **Remove** do what they say (Mic Input and Virtual Output have no **Remove**).
-9. Right-click the empty graph: **Add node**, **Auto-Arrange** and **Reset Wires** (it asks first) work. Add a removed node again with the round **+** button.
+9. Right-click the empty graph: **Add filter**, **Auto-Arrange** and **Reset Wires** (it asks first) work. Add a removed node again with the round **+** button.
 
 **Part D, compare a real take** (Task GUI-004)
 

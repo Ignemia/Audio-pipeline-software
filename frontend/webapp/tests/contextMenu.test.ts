@@ -31,5 +31,5 @@ test('the labels say what a click does', () => {
 
 test('the empty canvas offers the graph actions', () => {
   assert.deepEqual(actionsOf(null), ['add', 'arrange', 'resetWiring']);
-  assert.deepEqual(menuItemsFor(null).map((item) => item.label), ['Add node', 'Auto-Arrange', 'Reset Wires']);
+  assert.deepEqual(menuItemsFor(null).map((item) => item.label), ['Add filter', 'Auto-Arrange', 'Reset Wires']);
 });

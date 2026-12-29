@@ -13,7 +13,7 @@ const row = computed(() => engineHealth.nodeDelays.find((entry) => entry.nodeId 
 
 <template>
   <div v-if="row" id="ra-delay-line" class="ra-delay-line" tabindex="0" :title="adv ? PARTS_HELP : HELP">
-    Estimated node delay <b>{{ nodeDelayText(row) }}</b>
+    Estimated filter delay <b>{{ nodeDelayText(row) }}</b>
     <span v-if="adv" class="ra-delay-line__parts">{{ delayPartsText(row) }}</span>
   </div>
 </template>

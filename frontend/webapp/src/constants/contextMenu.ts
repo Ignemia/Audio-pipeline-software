@@ -35,10 +35,10 @@ export interface NodeMenuFacts {
 export const GRAPH_TOOL_LABELS = { arrange: 'Auto-Arrange', resetWiring: 'Reset Wires' } as const;
 
 export const RESET_WIRING_QUESTION = 'Really reset wires?';
-export const RESET_WIRING_LOSS = 'Replaces your own wiring with the usual order of the nodes.';
+export const RESET_WIRING_LOSS = 'Replaces your own wiring with the usual order of the filters.';
 
 const CANVAS_ITEMS: readonly MenuItem[] = [
-  { action: 'add', label: 'Add node' },
+  { action: 'add', label: 'Add filter' },
   { action: 'arrange', label: GRAPH_TOOL_LABELS.arrange },
   { action: 'resetWiring', label: GRAPH_TOOL_LABELS.resetWiring },
 ];

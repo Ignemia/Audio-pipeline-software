@@ -56,7 +56,7 @@ test('the total is the measured one, or the sum of the list while no sound runs'
 test('the dialog of a filter names its delay, its parts only in Advanced', () => {
   for (const adv of [false, true]) {
     const { page, unmount } = mountComponent(RaNodeDelayLine, { type: 'denoise', adv });
-    assert.match(page.textContent, /^Estimated node delay 71 ms/);
+    assert.match(page.textContent, /^Estimated filter delay 71 ms/);
     assert.equal(page.textContent.includes('waiting'), adv);
     unmount();
   }

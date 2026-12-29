@@ -34,7 +34,7 @@ watch(() => profileStore.open, (open) => {
         Your voice now comes {{ voiceDelayText(engineHealth.voiceDelayMs) }} later. {{ OBS_DELAY_HINT }}
         <template v-if="outputRouting.master?.state !== 'streaming'">{{ NO_STREAM_HINT }}</template>
       </div>
-      <div v-else class="ra-hint">Your answer sets up the whole chain. It replaces the nodes and their settings; your sound devices and noise removal model stay. You can change everything later.</div>
+      <div v-else class="ra-hint">Your answer sets up everything. It replaces the filters and their settings; your sound devices and noise removal model stay. You can change everything later.</div>
       <div class="ra-mode-cards">
         <div
           v-for="item in profileStore.profiles"

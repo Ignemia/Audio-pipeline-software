@@ -31,7 +31,7 @@ const SECTIONS: readonly { title: string; entries: EntryText[] }[] = [
     ],
   },
   {
-    title: 'Vocal Processing Chain',
+    title: 'Filters for Your Voice',
     entries: [
       { id: 'gate', icon: '⚡', desc: 'Mutes quiet room noise and breathing between sentences.' },
       { id: 'speech_gate', icon: '🗣️', desc: 'Opens only when you speak and mutes keyboard, fans and other noise. Also tells push-to-talk when you speak.' },

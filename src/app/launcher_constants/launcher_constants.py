@@ -57,8 +57,8 @@ class LauncherConstants:
     MSG_PART_NOT_STARTED: str = "Did not start: {part}"
     MSG_PART_NOT_STOPPED: str = "Did not stop cleanly: {part} ({reason})"
     MSG_STILL_RUNNING: str = "it still runs"
-    MSG_NODE_LEFT_OUT: str = "The audio chain runs without '{node_id}': {reason}"
-    MSG_CHAIN_FAILED: str = "The audio chain could not be built: {reason}"
+    MSG_NODE_LEFT_OUT: str = "The sound runs without the filter '{node_id}': {reason}"
+    MSG_CHAIN_FAILED: str = "The filters could not be connected: {reason}"
     MSG_CHAIN_OPEN: str = "no way from the microphone to the output"
     MSG_PORT_RANGE: str = (
         f"HTTP port {{port}} is outside {HttpServerConstants.MIN_PORT} to "

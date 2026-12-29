@@ -91,7 +91,7 @@ const isFallback = computed(() => Boolean(live.value && live.value.isModelMissin
       <span v-if="adv">Inference: <strong id="ra-sgate-live-infer">{{ live && live.inferenceUs !== null ? `${Math.round(live.inferenceUs)} µs` : '-- µs' }}</strong></span>
     </div>
     <div v-if="live && live.hasFault" class="ra-warning">
-      <span>Speech detector fault: "If detection fails" is set to {{ settings.failPolicy === 'fail_closed' ? 'Mute' : 'Let my mic through' }}. Switch the node off and on again, or restart the app.</span>
+      <span>Speech detector fault: "If detection fails" is set to {{ settings.failPolicy === 'fail_closed' ? 'Mute' : 'Let my mic through' }}. Switch the filter off and on again, or restart the app.</span>
     </div>
     <div v-else-if="live && isFallback && !isModelMissing" class="ra-warning">
       <span>The chosen detector’s model is not loaded, so “{{ detector }}” is in use.</span>

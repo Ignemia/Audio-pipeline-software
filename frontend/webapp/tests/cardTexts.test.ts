@@ -170,5 +170,5 @@ test('a node is marked as bypassed, failing or recovered, and not when it is swi
   assert.deepEqual(states, ['bypassed', 'failing', 'recovered', 'ok', 'ok']);
   assert.deepEqual(states.map(nodeFaultBadgeText), ['SWITCHED OFF', 'PROBLEM', 'RECOVERED', '', '']);
   assert.equal(nodeFaultTooltip(summary, 'gate'), 'Works again. Errors since the start: 4.\nLast error: boom');
-  assert.equal(nodeFaultTooltip(summary, 'aec'), 'No errors reported for this node.');
+  assert.equal(nodeFaultTooltip(summary, 'aec'), 'No errors reported for this filter.');
 });
