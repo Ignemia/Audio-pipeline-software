@@ -14,8 +14,8 @@ class GateConstants:
     MIN_THRESH_DB: float = -80.0
     MAX_THRESH_DB: float = 0.0
     DEFAULT_THRESH_DB: float = -48.0
-    DEFAULT_CLOSE_THRESH_DB: float = -54.0
     BASIC_HYSTERESIS_DB: float = 6.0
+    DEFAULT_CLOSE_THRESH_DB: float = DEFAULT_THRESH_DB - BASIC_HYSTERESIS_DB
     MIN_ATTACK_MS: float = 0.5
     MAX_ATTACK_MS: float = 50.0
     DEFAULT_ATTACK_MS: float = 2.0
@@ -32,7 +32,7 @@ class GateConstants:
     MIN_FLOOR_DB: float = -96.0
     MAX_FLOOR_DB: float = 0.0
     DEFAULT_FLOOR_DB: float = -40.0
-    MUTE_SNAP_DB: float = -96.0
+    MUTE_SNAP_DB: float = MIN_FLOOR_DB  # the lowest floor mutes completely
     DEFAULT_DETECT_MODE: GateDetectMode = GateDetectMode.RMS
     DEFAULT_RMS_WINDOW_MS: float = 15.0
     MIN_RMS_WINDOW_MS: float = 2.0

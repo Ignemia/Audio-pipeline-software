@@ -1,6 +1,7 @@
 """Bounds, filter geometry, thresholds, and messages for EchoCancellationNode."""
 
 from src.dsp_core import DspBaseConstants
+from src.dsp_math import DspPrimitiveConstants
 from src.dsp_nodes.aec.enums import AecDelayMode
 
 
@@ -15,14 +16,14 @@ class AecConstants:
     DEFAULT_DELAY_MODE: AecDelayMode = AecDelayMode.AUTO
     DEFAULT_DEREVERB_ENABLED: bool = False
     DEFAULT_DIVERGENCE_GUARD: bool = True
-    PBFDAF_BLOCK_SIZE: int = 128
-    PBFDAF_FFT_SIZE: int = 256
-    PBFDAF_BINS: int = 129
+    PBFDAF_BLOCK_SIZE: int = DspPrimitiveConstants.DEFAULT_STFT_HOP  # hops feed the post filter
+    PBFDAF_FFT_SIZE: int = 2 * PBFDAF_BLOCK_SIZE  # 50 % overlap-save
+    PBFDAF_BINS: int = PBFDAF_FFT_SIZE // 2 + 1
     # Larger blocks go through the hop queue in steps; the queue holds one step plus one hop.
     HOP_QUEUE_STEP_SAMPLES: int = 1024
     HOP_QUEUE_CAPACITY: int = 2048
-    # Hop FIFO and STFT overlap (up to 512 samples) plus one hop: output is complete after this.
-    RESUME_WARMUP_SAMPLES: int = 640
+    # STFT overlap (up to one frame) plus one hop of the FIFO: output is complete after this.
+    RESUME_WARMUP_SAMPLES: int = DspPrimitiveConstants.DEFAULT_STFT_SIZE + PBFDAF_BLOCK_SIZE
     MIN_PARTITIONS: int = 12
     MAX_PARTITIONS: int = 96
     MAX_DELAY_MS: float = 250.0
@@ -57,7 +58,7 @@ class AecConstants:
     DEFAULT_REF_DEVICE: str = DspBaseConstants.DEFAULT_SPEAKER_ID
 
     CORR_WINDOW_SAMPLES: int = 16384
-    CORR_FFT_SIZE: int = 32768
+    CORR_FFT_SIZE: int = 2 * CORR_WINDOW_SAMPLES  # zero padded: no circular wrap
     CORR_UPDATE_INTERVAL_BLOCKS: int = 16
     CORR_PRE_MARGIN_SAMPLES: int = 128
     CORR_MIN_PSR: float = 4.5
@@ -110,8 +111,13 @@ class AecConstants:
     SHADOW_PROMOTE_STREAK: int = 2
     FG_DIV_RATIO: float = 1.25
     FG_DIV_DECAY: float = 0.25
-    DEFAULT_PARTITIONS: int = 48
-    DEFAULT_MAX_DELAY_SAMPLES: int = 12000
+    DEFAULT_PARTITIONS: int = (
+        int(DEFAULT_TAIL_MS) * DspBaseConstants.DEFAULT_SAMPLE_RATE
+        // (DspBaseConstants.MS_PER_SEC * PBFDAF_BLOCK_SIZE)
+    )
+    DEFAULT_MAX_DELAY_SAMPLES: int = (
+        int(MAX_DELAY_MS) * DspBaseConstants.DEFAULT_SAMPLE_RATE // DspBaseConstants.MS_PER_SEC
+    )
     GCC_PHAT_MAG_FLOOR_FRAC: float = 1e-4
     ENERGY_ACTIVE_FLOOR: float = 1e-8
     DIV_MIC_FLOOR: float = 1e-5
