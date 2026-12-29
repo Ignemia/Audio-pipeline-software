@@ -158,8 +158,9 @@ class TestNoiseGateM111Upgrades:
             node = NoiseGateNode()
             assert node.m_set_config_mode(NodeConfigMode.ADVANCED)
             settings: dict[str, object] = {
-                GateParamKeys.THRESH: -50.0,
-                GateParamKeys.CLOSE_THRESH: -56.0,
+                # Below the loud fan as the side chain hears it (-52 dB), above the quiet one.
+                GateParamKeys.THRESH: -58.0,
+                GateParamKeys.CLOSE_THRESH: -64.0,
                 GateParamKeys.DETECT_MODE: detect_mode.value,
             }
             Dsp_Set_Node_Params(node, settings)
@@ -167,13 +168,18 @@ class TestNoiseGateM111Upgrades:
             noise[: 2 * 48000] *= DspUnitConverter.s_DbToLinear(-60.0)
             noise[2 * 48000 :] *= DspUnitConverter.s_DbToLinear(-45.0)
             is_open: list[bool] = []
-            floor_db = 0.0
+            floor_db = threshold_db = 0.0
             for idx in range(0, noise.shape[0], 1024):
                 node.m_process(noise[idx : idx + 1024].astype(np.float32))
                 shown = node.m_get_telemetry().m_to_dict()[TelemetryKeys.CUSTOM_METRICS]
                 assert isinstance(shown, dict)
                 is_open.append(bool(shown[GateTelemetryKeys.IS_OPEN]))
                 floor_db = float(str(shown[GateTelemetryKeys.AMBIENT_FLOOR_DBFS]))
+                threshold_db = float(str(shown[GateTelemetryKeys.EFFECTIVE_OPEN_THRESH_DB]))
+            assert any(is_open), "the fan was never loud enough to open the gate"
+            # The peak detector reads steady noise 5 dB higher, and so does its threshold.
+            margin_db = 6.5 if detect_mode == GateDetectMode.RMS else 11.5
+            assert threshold_db == pytest.approx(floor_db + margin_db, abs=0.01)
             assert float(np.mean(is_open[-2 * 48000 // 1024 :])) < 0.05
             assert floor_db > -56.0
         except Exception:
