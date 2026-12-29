@@ -1,4 +1,4 @@
-"""ASYNC_WORKER decisions step once per VAD hop (KD-018 C1): no skipped hops, no time credit."""
+"""Decisions step once per VAD hop (KD-018 C1): no skipped hops, no time credit."""
 
 import math
 import time
@@ -50,9 +50,9 @@ class TestSpeechGateAsyncHops:
 
     @staticmethod
     def c_Engine(script: np.ndarray, cfg: SpeechGateParameterConfig) -> SpeechDecisionEngine:
-        """Engine around a scripted 32 ms runner, configured and switched to ASYNC_WORKER."""
+        """Engine around a scripted 32 ms runner, configured and switched to the worker."""
         try:
-            engine = SpeechDecisionEngine(ScriptedVadRunner(script, K.HOP_SILERO), cfg, False)
+            engine = SpeechDecisionEngine(ScriptedVadRunner(script, K.HOP_SILERO), cfg)
             assert engine.m_configure_rate(K.RATE, cfg)
             assert engine.m_start_async().m_is_ok()
             return engine
@@ -63,10 +63,10 @@ class TestSpeechGateAsyncHops:
 
     @staticmethod
     def c_WaitForHops(engine: Any, hops: int) -> bool:
-        """Block until the worker has inferred `hops` hops (its published sequence number)."""
+        """Block until the worker has inferred `hops` hops (the scripted runner counts them)."""
         try:
             deadline = time.time() + WAIT_S
-            while engine.m_get_worker().m_get_slot().m_read()[1] < hops:
+            while engine.m_get_host().m_get_runner().m_index < hops:
                 if time.time() > deadline:
                     return False
                 time.sleep(0.001)
@@ -167,12 +167,27 @@ class TestSpeechGateAsyncHops:
         finally:
             pass
 
+    def test_one_inline_block_longer_than_the_queue_steps_every_hop(self) -> None:
+        """Inline inference shares the hop queue: a long block must not drop decisions."""
+        try:
+            hops = 300  # more than HOP_QUEUE_CAPACITY
+            script = np.ones(hops, dtype=np.float32)
+            engine = SpeechDecisionEngine(ScriptedVadRunner(script, K.HOP_SILERO), self.c_Config())
+            assert engine.m_configure_rate(K.RATE, self.c_Config())
+            block = np.zeros((hops + 1) * HOST_PER_HOP, dtype=np.float32)
+            assert engine.m_run(block, hops * HOST_PER_HOP + K.RATE // 100) == hops
+            assert engine.m_get_host().m_get_worker().m_get_dropped_hops() == 0
+        except Exception:
+            raise
+        finally:
+            pass
+
     def test_hop_queue_drains_in_order_and_resets(self) -> None:
         """m_drain_hops returns queued decisions oldest first; m_reset empties the queue."""
         try:
             script = np.arange(1, 9, dtype=np.float32) / 10.0
             engine = self.c_Engine(script, self.c_Config())
-            worker = engine.m_get_worker()
+            worker = engine.m_get_host().m_get_worker()
             out = np.zeros(16, dtype=np.float32)
             try:
                 worker.m_push(H.s_Tone(5 * HOST_PER_HOP / K.RATE), 5 * HOST_PER_HOP)

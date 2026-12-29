@@ -47,7 +47,7 @@ class InworldHopHandler(DelayedHopHandler):
             )
             return True
         except Exception as exc:
-            raise RuntimeError(f"Inworld stream failed: {exc}") from exc
+            raise RuntimeError(f"{InferenceConstants.MSG_INWORLD_STREAM_FAILED}: {exc}") from exc
         finally:
             pass
 
@@ -57,7 +57,7 @@ class InworldHopHandler(DelayedHopHandler):
             chunk = self.__m_torch.from_numpy(np.array(block, dtype=np.float32))
             return self.__m_session.push(chunk).reshape(-1).float().cpu().numpy()
         except Exception as exc:
-            raise RuntimeError(f"Inworld inference failed: {exc}") from exc
+            raise RuntimeError(f"{InferenceConstants.MSG_INWORLD_INFERENCE_FAILED}: {exc}") from exc
         finally:
             pass
 
@@ -80,7 +80,7 @@ class InworldHopHandler(DelayedHopHandler):
             measured = self.m_measure(InferenceConstants.INWORLD_WARMUP_BLOCKS)
             times = measured.m_get_data()
             if measured.m_is_err() or times is None:
-                return ServiceResult.s_Err(measured.m_get_message(), StatusCode.ERROR, False)
+                return measured.m_as_error(False)
             self.__m_p99_ms = float(
                 np.percentile(
                     times[InferenceConstants.INWORLD_WARMUP_SKIP :],

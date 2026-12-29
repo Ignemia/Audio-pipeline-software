@@ -6,12 +6,19 @@ import numpy as np
 import pytest
 
 from src.dsp_inference import GpuVendor, InferenceDevice, InferenceDeviceInfo
-from src.dsp_nodes.denoise import DenoiseOutputCheck, FastEnhancerEngine
+from src.dsp_nodes.denoise import (
+    DenoiseConstants,
+    DenoiseEngineId,
+    DenoiseOutputCheck,
+    FastEnhancerEngine,
+)
 from tests.support.denoise_harness import DenoiseHarness
 from tests.support.fake_denoise_engine import FakeDenoiseEngine
 from tests.support.fake_fast_enhancer_session_host import FakeFastEnhancerSessionHost
 
 CARD = InferenceDeviceInfo(InferenceDevice.DIRECTML, "gpu-x-0", "Card", GpuVendor.AMD, 8000)
+SMALL = DenoiseConstants.MODELS[DenoiseEngineId.FASTENHANCER_S]
+MEDIUM = DenoiseConstants.MODELS[DenoiseEngineId.FASTENHANCER_M]
 
 
 class TestFastEnhancerEngine:
@@ -22,7 +29,8 @@ class TestFastEnhancerEngine:
         """Return a started engine and its session."""
         try:
             host = FakeFastEnhancerSessionHost()
-            engine = FastEnhancerEngine("x.onnx", hop, CARD, host)
+            facts = SMALL if hop == SMALL.m_hop_samples else MEDIUM
+            engine = FastEnhancerEngine("x.onnx", facts, CARD, host)
             assert engine.m_start().m_is_ok()
             return engine, host
         except Exception:
@@ -84,13 +92,32 @@ class TestFastEnhancerEngine:
         finally:
             pass
 
+    def test_a_restart_looks_the_card_up_again(self) -> None:
+        """The card's number may have moved; a card that is gone is not replaced by another."""
+        try:
+            host = FakeFastEnhancerSessionHost()
+            moved = InferenceDeviceInfo(InferenceDevice.DIRECTML, CARD.m_key, "Card", index=3)
+            found: list[InferenceDeviceInfo | None] = [moved, None]
+            engine = FastEnhancerEngine("x.onnx", SMALL, CARD, host, lambda _: found.pop(0))
+            assert engine.m_start().m_is_ok() and host.m_device_seen is CARD  # no second look
+            assert engine.m_close() and engine.m_start().m_is_ok()
+            assert host.m_device_seen is moved
+            assert engine.m_close()
+            gone = engine.m_start()
+            assert gone.m_is_err() and gone.m_get_message() == DenoiseConstants.MSG_DEVICE_GONE
+            assert not engine.m_is_alive()
+        except Exception:
+            raise
+        finally:
+            pass
+
     def test_wrong_model_file_is_refused(self) -> None:
         """A file with other tensors is an error, not a crash."""
         try:
             host = FakeFastEnhancerSessionHost()
             with pytest.MonkeyPatch.context() as patch:
                 patch.setattr(host, "SHAPES", (("spec_in", (1, 257, 1, 2)), ("cache", (1, 4))))
-                started = FastEnhancerEngine("x.onnx", 512, CARD, host).m_start()
+                started = FastEnhancerEngine("x.onnx", SMALL, CARD, host).m_start()
             assert started.m_is_err() and started.m_get_message()
         except Exception:
             raise

@@ -12,7 +12,13 @@ from pathlib import Path
 if __name__ == "__main__":
     sys.path.insert(
         0,
-        str(next(p for p in Path(__file__).resolve().parents if (p / "pyproject.toml").is_file())),
+        str(
+            next(
+                folder
+                for folder in Path(__file__).resolve().parents
+                if (folder / "pyproject.toml").is_file()
+            )
+        ),
     )
 
 from src.dsp_nodes.denoise.denoise_constants import DenoiseConstants
@@ -45,6 +51,7 @@ from src.dsp_nodes.denoise.enums import (
 )
 from src.dsp_nodes.denoise.fast_enhancer_engine import FastEnhancerEngine
 from src.dsp_nodes.denoise.i_denoise_engine_factory import IDenoiseEngineFactory
+from src.dsp_nodes.denoise.i_denoise_engine_planner import IDenoiseEnginePlanner
 from src.dsp_nodes.denoise.inworld_engine import InworldEngine
 from src.dsp_nodes.denoise.mlx_inworld_engine import MlxInworldEngine
 from src.dsp_nodes.denoise.paired_hop_engine import PairedHopEngine
@@ -78,6 +85,7 @@ __all__ = [
     "DpdfNetEngine",
     "FastEnhancerEngine",
     "IDenoiseEngineFactory",
+    "IDenoiseEnginePlanner",
     "InworldEngine",
     "MlxInworldEngine",
     "PairedHopEngine",

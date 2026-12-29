@@ -1,5 +1,6 @@
 """Parent side of the Inworld process: start it, exchange blocks with it, end it."""
 
+import contextlib
 import os
 import signal
 import subprocess
@@ -12,9 +13,11 @@ from typing import IO
 import numpy as np
 
 from src.dsp_core import DspLog, ServiceResult, StatusCode
+from src.dsp_inference.enums import HopChannelStatus
+from src.dsp_inference.hop_channel_parent import HopChannelParent
 from src.dsp_inference.inference_constants import InferenceConstants
 from src.dsp_inference.inworld_runtime_locator import InworldRuntimeLocator
-from src.dsp_inference.shared_hop_channel import SharedHopChannel
+from src.dsp_inference.inworld_runtime_state import InworldRuntimeState
 from src.win32 import ProcessHandle
 
 
@@ -27,7 +30,7 @@ class InworldChildProcess:
         child_script: str | None = None,
         python_path: str | None = None,
         start_timeout_s: float = InferenceConstants.INWORLD_START_TIMEOUT_S,
-        cuda_index: int = -1,
+        cuda_index: int = InferenceConstants.CUDA_INDEX_UNKNOWN,
     ) -> None:
         """child_script and python_path replace the real process in tests.
 
@@ -39,7 +42,7 @@ class InworldChildProcess:
             self.__m_python: str | None = python_path
             self.__m_cuda_index: int = cuda_index
             self.__m_start_timeout_s: float = start_timeout_s
-            self.__m_channel: SharedHopChannel = SharedHopChannel(
+            self.__m_channel: HopChannelParent = HopChannelParent(
                 InferenceConstants.INWORLD_BLOCK_SAMPLES
             )
             self.__m_process: subprocess.Popen | None = None
@@ -57,9 +60,9 @@ class InworldChildProcess:
         try:
             if self.__m_python:
                 return ServiceResult.s_Ok(self.__m_python, "")
-            report = self.__m_locator.m_probe().m_get_data() or {}
-            if not report.get("installed"):
-                reason = str(report.get("reason", InferenceConstants.MSG_INWORLD_NOT_INSTALLED))
+            report = self.__m_locator.m_probe().m_get_data() or InworldRuntimeState()
+            if not report.m_installed:
+                reason = report.m_reason or InferenceConstants.MSG_INWORLD_NOT_INSTALLED
                 return ServiceResult.s_Err(reason, StatusCode.ERROR, "")
             return ServiceResult.s_Ok(str(self.__m_locator.m_python_path()), "")
         except Exception as exc:
@@ -87,10 +90,10 @@ class InworldChildProcess:
         try:
             found = self.__m_python_path()
             if found.m_is_err():
-                return ServiceResult.s_Err(found.m_get_message(), StatusCode.ERROR, False)
+                return found.m_as_error(False)
             created = self.__m_channel.m_create()
             if created.m_is_err():
-                return ServiceResult.s_Err(created.m_get_message(), StatusCode.ERROR, False)
+                return created.m_as_error(False)
             log_dir = self.__m_locator.m_get_dir()
             log_dir = log_dir if log_dir.is_dir() else Path(tempfile.gettempdir())
             # Held open for the child's lifetime and closed in m_close.
@@ -109,11 +112,11 @@ class InworldChildProcess:
                 creationflags=flags,
             )
             deadline = time.perf_counter() + self.__m_start_timeout_s
-            while self.__m_channel.m_get_status() == SharedHopChannel.STATUS_STARTING:
+            while self.__m_channel.m_get_status() == HopChannelStatus.STARTING:
                 if self.__m_process.poll() is not None or time.perf_counter() > deadline:
                     break
-                time.sleep(0.02)
-            if self.__m_channel.m_get_status() != SharedHopChannel.STATUS_READY:
+                time.sleep(InferenceConstants.INWORLD_START_POLL_S)
+            if self.__m_channel.m_get_status() != HopChannelStatus.READY:
                 reason = f"{InferenceConstants.MSG_INWORLD_START_FAILED}: {self.__m_log_tail()}"
                 self.m_close()
                 return ServiceResult.s_Err(reason, StatusCode.ERROR, False)
@@ -132,9 +135,14 @@ class InworldChildProcess:
             pass
 
     def m_is_alive(self) -> bool:
-        """Return True while the child runs."""
+        """Return True while the child runs and answers.
+
+        One that reported a failure takes a while to end, and must be restarted at once.
+        """
         try:
-            return self.__m_process is not None and self.__m_process.poll() is None
+            if self.__m_process is None or self.__m_process.poll() is not None:
+                return False
+            return self.__m_channel.m_get_status() == HopChannelStatus.READY
         except Exception:
             return False
         finally:
@@ -169,31 +177,69 @@ class InworldChildProcess:
         finally:
             pass
 
-    def m_get_process_handle(self) -> int | None:
-        """Return the process that uses the card (None while it does not run)."""
+    def m_get_process_handle(self) -> ServiceResult[int]:
+        """Return the process that uses the card; an error while there is none to change."""
         try:
-            return self.__m_gpu_process.m_get_value() if self.__m_gpu_process else None
-        except Exception:
-            return None
+            handle = self.__m_gpu_process.m_get_value() if self.__m_gpu_process else None
+            if handle is None:
+                return ServiceResult.s_Err(
+                    InferenceConstants.MSG_PRIORITY_REFUSED, StatusCode.ERROR
+                )
+            return ServiceResult.s_Ok(handle, "")
+        except Exception as exc:
+            return ServiceResult.s_Err(str(exc), StatusCode.ERROR)
+        finally:
+            pass
+
+    def __m_end_process(self) -> bool:
+        """Ask the child to stop, then end it by force; False when it still runs."""
+        try:
+            if self.__m_process is None:
+                return True
+            self.__m_channel.m_request_stop()
+            if self.__m_wait_for_end():
+                return True
+            DspLog.s_Warning(InferenceConstants.MSG_INWORLD_HUNG, InferenceConstants.LOG_COMPONENT)
+            with contextlib.suppress(OSError):  # it may have ended just now
+                if self.__m_child_pid > 0:
+                    os.kill(self.__m_child_pid, signal.SIGTERM)  # a hung child behind it
+            with contextlib.suppress(OSError):
+                self.__m_process.kill()
+            if self.__m_wait_for_end():
+                return True
+            DspLog.s_Error(
+                InferenceConstants.MSG_INWORLD_NOT_ENDED, InferenceConstants.LOG_COMPONENT
+            )
+            return False
+        except Exception as exc:
+            DspLog.s_Error(
+                InferenceConstants.MSG_INWORLD_NOT_ENDED, InferenceConstants.LOG_COMPONENT, exc=exc
+            )
+            return False
+        finally:
+            pass
+
+    def __m_wait_for_end(self) -> bool:
+        """Wait two seconds for the child; False when it still runs."""
+        try:
+            if self.__m_process is not None:
+                self.__m_process.wait(timeout=InferenceConstants.INWORLD_STOP_TIMEOUT_S)
+            return True
+        except subprocess.TimeoutExpired:
+            return False
+        except OSError as exc:
+            raise RuntimeError("Waiting for the Inworld process failed") from exc
         finally:
             pass
 
     def m_close(self) -> bool:
-        """Stop the child (kill it after two seconds) and release the channel."""
+        """Stop the child (kill it after two seconds) and release the channel.
+
+        Log, handle and shared memory are released even when the child cannot be ended (False).
+        """
         try:
-            if self.__m_process is not None:
-                self.__m_channel.m_request_stop()
-                try:
-                    self.__m_process.wait(timeout=InferenceConstants.INWORLD_STOP_TIMEOUT_S)
-                except subprocess.TimeoutExpired:
-                    DspLog.s_Warning(
-                        InferenceConstants.MSG_INWORLD_HUNG, InferenceConstants.LOG_COMPONENT
-                    )
-                    if self.__m_child_pid > 0:
-                        os.kill(self.__m_child_pid, signal.SIGTERM)  # a hung child behind it
-                    self.__m_process.kill()
-                    self.__m_process.wait(timeout=InferenceConstants.INWORLD_STOP_TIMEOUT_S)
-                self.__m_process = None
+            ended = self.__m_end_process()
+            self.__m_process = None
             self.__m_child_pid = 0  # Windows reuses ids; a later child reports its own
             if self.__m_gpu_process is not None:
                 self.__m_gpu_process.m_close()
@@ -201,7 +247,7 @@ class InworldChildProcess:
             if self.__m_log is not None:
                 self.__m_log.close()
                 self.__m_log = None
-            return self.__m_channel.m_close()
+            return self.__m_channel.m_close() and ended
         except Exception:
             return False
         finally:

@@ -1,4 +1,4 @@
-"""DenoiseEngineFactory stand-in: hands out one scripted engine and records the requests."""
+"""Planner and factory stand-in: hands out one scripted engine and records the requests."""
 
 from src.dsp_core import ServiceResult, StatusCode
 from src.dsp_inference import InferenceDevice, InferenceDeviceInfo
@@ -6,14 +6,14 @@ from src.dsp_nodes.denoise import (
     DenoiseEngine,
     DenoiseEngineChoice,
     DenoiseEngineId,
-    DenoiseSpeedCheck,
     IDenoiseEngineFactory,
+    IDenoiseEnginePlanner,
 )
 from tests.support.fake_denoise_engine import FakeDenoiseEngine
 
 
-class FakeDenoiseEngineFactory(IDenoiseEngineFactory):
-    """Same methods as DenoiseEngineFactory; engine None = nothing installed."""
+class FakeDenoiseEngineFactory(IDenoiseEngineFactory, IDenoiseEnginePlanner):
+    """Same methods as the real planner and factory; engine None = nothing installed."""
 
     PROCESSOR: InferenceDeviceInfo = InferenceDeviceInfo(InferenceDevice.CPU, "cpu", "Processor")
     GAME_CARD: InferenceDeviceInfo = InferenceDeviceInfo(
@@ -62,15 +62,6 @@ class FakeDenoiseEngineFactory(IDenoiseEngineFactory):
             if self.m_engine is None:
                 return ServiceResult.s_Err("no model installed", StatusCode.ERROR)
             return ServiceResult.s_Ok(self.m_engine, "")
-        except Exception:
-            raise
-        finally:
-            pass
-
-    def m_create_speed_check(self) -> DenoiseSpeedCheck:
-        """Return a timer that does not wait."""
-        try:
-            return DenoiseSpeedCheck(is_paced=False)
         except Exception:
             raise
         finally:

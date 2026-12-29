@@ -29,7 +29,7 @@ class MlxHopHandler(DelayedHopHandler):
         try:
             super().__init__()
             self.__m_locator: MlxRuntimeLocator = locator or MlxRuntimeLocator()
-            self.__m_load_code: Callable[[Path], Any] = load_code or MlxHopHandler.s_LoadCode
+            self.__m_load_code: Callable[[Path], Any] = load_code or MlxHopHandler.c_LoadCode
             self.__m_model: Any = None
             self.__m_stream: Any = None
         except Exception as exc:
@@ -38,7 +38,7 @@ class MlxHopHandler(DelayedHopHandler):
             pass
 
     @staticmethod
-    def s_LoadCode(path: Path) -> Any:
+    def c_LoadCode(path: Path) -> Any:
         """Import the program file that belongs to the weights; its hash was checked before."""
         try:
             spec = importlib.util.spec_from_file_location(InferenceConstants.MLX_MODULE_NAME, path)
@@ -61,7 +61,7 @@ class MlxHopHandler(DelayedHopHandler):
             )
             return True
         except Exception as exc:
-            raise RuntimeError(f"Inworld stream failed: {exc}") from exc
+            raise RuntimeError(f"{InferenceConstants.MSG_INWORLD_STREAM_FAILED}: {exc}") from exc
         finally:
             pass
 
@@ -70,7 +70,7 @@ class MlxHopHandler(DelayedHopHandler):
         try:
             return np.asarray(self.__m_stream.push(block), np.float32)
         except Exception as exc:
-            raise RuntimeError(f"Inworld inference failed: {exc}") from exc
+            raise RuntimeError(f"{InferenceConstants.MSG_INWORLD_INFERENCE_FAILED}: {exc}") from exc
         finally:
             pass
 
@@ -85,7 +85,7 @@ class MlxHopHandler(DelayedHopHandler):
             self.__m_model = code.VoiceIsolator(folder, InferenceConstants.INWORLD_LOOKAHEAD_FRAMES)
             measured = self.m_measure(InferenceConstants.MLX_WARMUP_BLOCKS)
             if measured.m_is_err():
-                return ServiceResult.s_Err(measured.m_get_message(), StatusCode.ERROR, False)
+                return measured.m_as_error(False)
             return ServiceResult.s_Ok(True, InferenceConstants.MSG_INWORLD_READY)
         except Exception as exc:
             return ServiceResult.s_Err(

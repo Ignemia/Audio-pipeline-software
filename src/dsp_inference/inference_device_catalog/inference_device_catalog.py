@@ -3,6 +3,7 @@
 import platform
 import sys
 
+from src.dsp_core import DspLog
 from src.dsp_inference.enums import GpuVendor, InferenceDevice, InferenceDeviceKey
 from src.dsp_inference.gpu_adapter_info import GpuAdapterInfo
 from src.dsp_inference.gpu_adapter_probe import GpuAdapterProbe
@@ -24,6 +25,7 @@ class InferenceDeviceCatalog:
         try:
             self.__m_adapters: GpuAdapterProbe = adapter_probe or GpuAdapterProbe()
             self.__m_npu: NpuProbe = npu_probe or NpuProbe()
+            self.__m_has_failed: bool = False  # the last listing of the cards broke off
             self.__m_is_apple: bool = (
                 InferenceDeviceCatalog.s_IsApple() if is_apple is None else is_apple
             )
@@ -43,18 +45,18 @@ class InferenceDeviceCatalog:
             pass
 
     @staticmethod
-    def s_GameCard(adapters: tuple[GpuAdapterInfo, ...]) -> GpuAdapterInfo | None:
+    def c_GameCard(adapters: tuple[GpuAdapterInfo, ...]) -> GpuAdapterInfo | None:
         """Return the card games run on: the one behind the main screen, or the strongest.
 
         Windows lists the card behind the main screen first. On a laptop that is often the
         built-in graphics, while games run on the separate card.
         """
         try:
-            playing = [card for card in adapters if not InferenceDeviceCatalog.s_IsWorkCard(card)]
+            playing = [card for card in adapters if not InferenceDeviceCatalog.c_IsWorkCard(card)]
             if not playing:
                 return None
             first = min(playing, key=lambda card: card.m_index)
-            if first.m_vram_mb >= InferenceConstants.SEPARATE_CARD_MB:
+            if first.m_is_separate_card():
                 return first
             return max(playing, key=lambda card: card.m_vram_mb)
         except Exception:
@@ -63,7 +65,7 @@ class InferenceDeviceCatalog:
             pass
 
     @staticmethod
-    def s_IsWorkCard(card: GpuAdapterInfo) -> bool:
+    def c_IsWorkCard(card: GpuAdapterInfo) -> bool:
         """Return True for professional cards, which are bought for work and not for games."""
         try:
             return any(
@@ -76,24 +78,25 @@ class InferenceDeviceCatalog:
             pass
 
     @staticmethod
-    def s_CudaIndex(card: GpuAdapterInfo, adapters: tuple[GpuAdapterInfo, ...]) -> int:
+    def c_CudaIndex(card: GpuAdapterInfo, adapters: tuple[GpuAdapterInfo, ...]) -> int:
         """Return NVIDIA's number of a card when cards are counted in bus order; -1 unknown."""
         try:
             own = [item for item in adapters if item.m_vendor == GpuVendor.NVIDIA]
             places = sorted(item.m_bus for item in own if item.m_bus is not None)
             if card.m_bus is None or card not in own or len(places) != len(own):
-                return -1
+                return InferenceConstants.CUDA_INDEX_UNKNOWN
             return places.index(card.m_bus)
         except Exception:
-            return -1
+            return InferenceConstants.CUDA_INDEX_UNKNOWN
         finally:
             pass
 
     def __m_cards(self) -> list[InferenceDeviceInfo]:
         """Return every graphics card; equal cards are numbered in bus order."""
         try:
+            self.__m_has_failed = False
             adapters = self.__m_adapters.m_list_adapters()
-            game_card = InferenceDeviceCatalog.s_GameCard(adapters)
+            game_card = InferenceDeviceCatalog.c_GameCard(adapters)
             cards: list[InferenceDeviceInfo] = []
             for card in adapters:
                 equal = [item for item in adapters if item.m_model_key == card.m_model_key]
@@ -110,11 +113,17 @@ class InferenceDeviceCatalog:
                         card.m_vram_mb,
                         card.m_index,
                         card is game_card,
-                        InferenceDeviceCatalog.s_CudaIndex(card, adapters),
+                        InferenceDeviceCatalog.c_CudaIndex(card, adapters),
                     )
                 )
             return cards
-        except Exception:
+        except Exception as exc:
+            self.__m_has_failed = True
+            DspLog.s_Warning(
+                InferenceConstants.MSG_DEVICES_FAILED,
+                InferenceConstants.LOG_COMPONENT,
+                error=str(exc),
+            )
             return []
         finally:
             pass
@@ -144,8 +153,30 @@ class InferenceDeviceCatalog:
                     )
                 )
             return tuple(found)
-        except Exception:
+        except Exception as exc:
+            DspLog.s_Warning(
+                InferenceConstants.MSG_DEVICES_FAILED,
+                InferenceConstants.LOG_COMPONENT,
+                error=str(exc),
+            )
             return (InferenceDeviceInfo.s_Processor(),)
+        finally:
+            pass
+
+    def m_list_graphics(self) -> tuple[InferenceDeviceInfo, ...] | None:
+        """Return the graphics cards, or None when nobody could look: that is not "no card"."""
+        try:
+            cards = tuple(item for item in self.m_list() if item.m_is_graphics())
+            if not cards and (self.__m_has_failed or self.__m_adapters.m_has_failed()):
+                return None
+            return cards
+        except Exception as exc:
+            DspLog.s_Warning(
+                InferenceConstants.MSG_DEVICES_FAILED,
+                InferenceConstants.LOG_COMPONENT,
+                error=str(exc),
+            )
+            return None
         finally:
             pass
 

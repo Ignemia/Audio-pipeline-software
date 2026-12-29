@@ -14,7 +14,6 @@ class ModelAssetSpec:
         size_bytes: int,
         license_id: str,
         license_url: str,
-        commercial_ok: bool,
     ) -> None:
         """Store the pin."""
         try:
@@ -26,7 +25,6 @@ class ModelAssetSpec:
             self.__m_size_bytes: int = size_bytes
             self.__m_license_id: str = license_id
             self.__m_license_url: str = license_url
-            self.__m_commercial_ok: bool = commercial_ok
         except Exception as exc:
             raise RuntimeError("Failed to initialize ModelAssetSpec") from exc
         finally:
@@ -73,6 +71,16 @@ class ModelAssetSpec:
             pass
 
     @property
+    def m_size_bytes(self) -> int:
+        """Size of the file."""
+        try:
+            return self.__m_size_bytes
+        except Exception:
+            return 0
+        finally:
+            pass
+
+    @property
     def m_license_url(self) -> str:
         """Licence text saved next to the model."""
         try:
@@ -88,10 +96,8 @@ class ModelAssetSpec:
             return {
                 "id": self.__m_model_id,
                 "title": self.__m_title,
-                "file_name": self.__m_file_name,
                 "download_bytes": self.__m_size_bytes,
                 "license": self.__m_license_id,
-                "commercial_ok": self.__m_commercial_ok,
             }
         except Exception:
             return {}

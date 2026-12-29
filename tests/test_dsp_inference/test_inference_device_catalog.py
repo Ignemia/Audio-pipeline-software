@@ -50,7 +50,7 @@ class TestInferenceDeviceCatalog:
         """First separate card; on a laptop the strongest; never a professional card."""
         try:
             card = StubDeviceCatalog.s_Card
-            game = InferenceDeviceCatalog.s_GameCard
+            game = InferenceDeviceCatalog.c_GameCard
             built_in = card(0, "Intel(R) UHD Graphics", GpuVendor.INTEL, 128)
             fast = card(1, "NVIDIA GeForce RTX 4060 Laptop GPU", GpuVendor.NVIDIA, 8000)
             work = card(0, "NVIDIA RTX A2000", GpuVendor.NVIDIA, 6000)
@@ -69,7 +69,7 @@ class TestInferenceDeviceCatalog:
             amd = card(0, "AMD Radeon RX 7600", GpuVendor.AMD, 8000, 1)
             late = card(1, "NVIDIA GeForce RTX 5070", GpuVendor.NVIDIA, 12000, 9)
             early = card(2, "NVIDIA GeForce RTX 3060", GpuVendor.NVIDIA, 12000, 2)
-            number = InferenceDeviceCatalog.s_CudaIndex
+            number = InferenceDeviceCatalog.c_CudaIndex
             cards = (amd, late, early)
             assert [number(item, cards) for item in cards] == [-1, 1, 0]
             hidden = card(3, "NVIDIA GeForce GTX 1650", GpuVendor.NVIDIA, 4000)

@@ -1,33 +1,27 @@
-"""Builders and drivers for SpeechGateNode tests (single place to adapt to the final API)."""
+"""Builders and drivers for SpeechGateNode tests (shared node setup)."""
 
 from typing import Any
 
 import numpy as np
+import pytest
 
-from tests.support.m13_plan_loader import M13PlanLoader
-from tests.support.speech_gate_test_constants import SpeechGateTestConstants as K
+from src.dsp_core import ServiceResult
+from src.dsp_nodes.speech_gate import SpeechGateNode, VadInferenceWorker
+from tests.support.block_runner import BlockRunner
+from tests.support.speech_gate_test_constants import SpeechGateTestConstants
+from tests.support.tone_generator import ToneGenerator
 
 
 class SpeechGateHarness:
-    """Assumed contract: SpeechGateNode(sample_rate, runner, execution_mode) - plan section 3."""
+    """Builds SpeechGateNode(sample_rate, runner) and drives it."""
 
     @staticmethod
-    def s_NodeClass() -> Any:
-        """Return SpeechGateNode or skip."""
+    def s_Make(
+        runner: Any, params: dict[str, Any] | None = None, rate: int = SpeechGateTestConstants.RATE
+    ) -> Any:
+        """Build a node around runner and apply params (asserts they commit)."""
         try:
-            return M13PlanLoader.s_Require(K.MODULE_NODES, "SpeechGateNode")
-        except Exception:
-            raise
-        finally:
-            pass
-
-    @staticmethod
-    def s_Make(runner: Any, params: dict[str, Any] | None = None, rate: int = K.RATE) -> Any:
-        """Build a SYNCHRONOUS node around runner and apply params (asserts they commit)."""
-        try:
-            node_cls = SpeechGateHarness.s_NodeClass()
-            mode_cls = M13PlanLoader.s_Require(K.MODULE_NODES, "VadExecutionMode")
-            node = node_cls(sample_rate=rate, runner=runner, execution_mode=mode_cls.SYNCHRONOUS)
+            node = SpeechGateNode(sample_rate=rate, runner=runner)
             if params:
                 res = node.m_apply_parameter_batch(params)
                 assert res.m_is_ok(), res.m_get_message()
@@ -38,14 +32,26 @@ class SpeechGateHarness:
             pass
 
     @staticmethod
-    def s_Run(node: Any, signal: np.ndarray, block: int = K.BLOCK) -> np.ndarray:
+    def s_UseWorkerWithoutThread(monkeypatch: pytest.MonkeyPatch, node: Any) -> bool:
+        """Switch node to its worker but start no thread, so that only the audio side runs."""
+        try:
+            with monkeypatch.context() as patched:
+                started = ServiceResult.s_Ok(True, "no thread")
+                patched.setattr(VadInferenceWorker, "m_start", lambda _worker: started)
+                assert node.m_start_async_worker().m_is_ok()
+            return True
+        except Exception:
+            raise
+        finally:
+            pass
+
+    @staticmethod
+    def s_Run(
+        node: Any, signal: np.ndarray, block: int = SpeechGateTestConstants.BLOCK
+    ) -> np.ndarray:
         """Process signal block by block and return the concatenated (copied) output."""
         try:
-            out = np.zeros_like(signal)
-            for start in range(0, signal.shape[0], block):
-                chunk = np.ascontiguousarray(signal[start : start + block])
-                out[start : start + chunk.shape[0]] = node.m_process(chunk)
-            return out
+            return BlockRunner.s_Run(node.m_process, signal, block)
         except Exception:
             raise
         finally:
@@ -63,12 +69,14 @@ class SpeechGateHarness:
 
     @staticmethod
     def s_Tone(
-        seconds: float, rate: int = K.RATE, amp: float = 0.3, hz: float = 220.0
+        seconds: float,
+        rate: int = SpeechGateTestConstants.RATE,
+        amp: float = 0.3,
+        hz: float = 220.0,
     ) -> np.ndarray:
-        """Constant-amplitude sine used as a gain probe (content is irrelevant to scripted."""
+        """Constant-amplitude sine used as a gain probe (a scripted runner ignores the content)."""
         try:
-            t = np.arange(int(seconds * rate), dtype=np.float64) / rate
-            return (amp * np.sin(2.0 * np.pi * hz * t)).astype(np.float32)
+            return ToneGenerator.s_Sine(hz, int(seconds * rate), rate, amp).astype(np.float32)
         except Exception:
             raise
         finally:

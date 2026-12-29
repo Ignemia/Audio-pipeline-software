@@ -25,15 +25,15 @@ class TestOracleProbabilityBuilder:
             pass
 
     def test_scripted_runner_plays_holds_last_and_injects_faults(self) -> None:
-        """Runner plays the script, holds the last value, writes NaN for the missing head."""
+        """Runner plays the script, holds the last value and fails on demand."""
         try:
             import numpy as np
 
             r = ScriptedVadRunner(np.array([0.1, 0.9], dtype=np.float32), fail_at_hop=3)
-            out = np.zeros(2, dtype=np.float32)
+            out = np.zeros(1, dtype=np.float32)
             hop = np.zeros(320, dtype=np.float32)
             r.m_infer_into(hop, out)
-            assert abs(out[0] - 0.1) < 1e-6 and np.isnan(out[1])
+            assert abs(out[0] - 0.1) < 1e-6
             r.m_infer_into(hop, out)
             r.m_infer_into(hop, out)
             assert abs(out[0] - 0.9) < 1e-6
