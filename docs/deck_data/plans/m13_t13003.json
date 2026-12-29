@@ -52,7 +52,7 @@
       "change": "edit",
       "layer": "dsp_core",
       "module": "src/dsp_core/i_voice_activity_source/i_voice_activity_source.py",
-      "doc": "A node whose decisions are broadcast (push hook, virtual push-to-talk).",
+      "doc": "A node whose decisions are broadcast (push hook, virtual push-to-talk). Reloading the detector moved later to IVoiceModelHost.",
       "attributes": [],
       "methods": [
         {
@@ -76,13 +76,8 @@
           "doc": "DSP thread: publish active:false now when the node stops being processed."
         },
         {
-          "name": "m_reload_vad_model",
-          "signature": "(prepared: Any) -> bool",
-          "doc": "DSP thread: install the prepared detector (never builds); True when it runs."
-        },
-        {
           "name": "m_get_vad_status",
-          "signature": "() -> dict[str, object]",
+          "signature": "() -> VadStatus",
           "doc": "Return node_id, active, probability, state, backend, model_loaded and vad_fault."
         }
       ]
@@ -134,7 +129,7 @@
         },
         {
           "name": "m_get_vad_status",
-          "signature": "() -> dict[str, object]",
+          "signature": "() -> VadStatus",
           "doc": "Return the hook state merged with model_loaded / vad_fault telemetry."
         },
         {
@@ -154,7 +149,7 @@
         },
         {
           "name": "m_reload_vad_model",
-          "signature": "(prepared: Any) -> bool",
+          "signature": "(prepared: IPreparedVoiceDetector | None) -> ServiceResult[bool]",
           "doc": "DSP thread: install the prepared detector (no restart); True when it runs."
         }
       ]
@@ -371,7 +366,7 @@
       "methods": [
         {
           "name": "m_is_allowed",
-          "signature": "(host: str | None, origin: str | None) -> bool",
+          "signature": "(host: str | None, origin: str | None, fetch_site: str | None=None) -> bool",
           "doc": "Host must be allowed; Origin may be absent, otherwise its hostname must be allowed."
         }
       ]
@@ -423,12 +418,12 @@
         },
         {
           "name": "m_reload_voice_models",
-          "signature": "(prepared: list[tuple[IVoiceActivitySource, Any]]) -> ServiceResult[bool]",
+          "signature": "(prepared: list[PreparedVoiceModel]) -> ServiceResult[bool]",
           "doc": "DSP thread: install prepared detectors; ERROR when none or any one did not load."
         },
         {
           "name": "m_process_block",
-          "signature": "(raw_input: np.ndarray, far_end_reference: np.ndarray | None = None, ref_has_signal: bool = False) -> PipelineBlockOutput",
+          "signature": "(raw_input: np.ndarray, far_end_reference: np.ndarray | None=None, ref_has_signal: bool=False) -> PipelineBlockOutput",
           "doc": "Compute Master DAG output and crossfaded Monitor output for one block."
         }
       ]
@@ -449,8 +444,40 @@
         },
         {
           "name": "s_Register",
-          "signature": "(router: ApiRouter, pipeline: AudioPipelineService, hook: VadHookBroadcasterService, executor: INodeCommandExecutor, fetch_model: Callable[[Path], ServiceResult[str]], model_path: str | None) -> bool",
+          "signature": "(router: ApiRouter, downloads: ModelDownloadService, hook: VadHookBroadcasterService) -> bool",
           "doc": "Register GET/POST /api/models/silero* and the /api/hooks/vad status and test routes."
+        }
+      ]
+    },
+    {
+      "name": "IVoiceModelHost",
+      "stereotype": "interface",
+      "change": "existing",
+      "layer": "dsp_core",
+      "module": "src/dsp_core/i_voice_model_host/i_voice_model_host.py",
+      "doc": "A node that loads a detector off the DSP thread and installs it on it.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_reload_vad_model",
+          "signature": "(prepared: IPreparedVoiceDetector | None) -> ServiceResult[bool]",
+          "doc": "DSP thread: install the prepared detector (never builds)."
+        }
+      ]
+    },
+    {
+      "name": "VadStatus",
+      "stereotype": "class",
+      "change": "existing",
+      "layer": "dsp_core",
+      "module": "src/dsp_core/vad_status/vad_status.py",
+      "doc": "The latest decision of a source together with the state of its model.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_to_dict",
+          "signature": "() -> dict[str, object]",
+          "doc": "Serialize to the JSON-safe status entry."
         }
       ]
     }
@@ -549,6 +576,18 @@
     {
       "src": "SsePacketSerializer",
       "dst": "VoiceActivityEvent",
+      "kind": "uses",
+      "label": ""
+    },
+    {
+      "src": "SpeechGateNode",
+      "dst": "IVoiceModelHost",
+      "kind": "implements",
+      "label": ""
+    },
+    {
+      "src": "IVoiceActivitySource",
+      "dst": "VadStatus",
       "kind": "uses",
       "label": ""
     }

@@ -57,7 +57,7 @@
       "methods": [
         {
           "name": "m_start",
-          "signature": "(model_id: str) -> ServiceResult[bool]",
+          "signature": "(model_id: str=ModelAssetId.SILERO.value) -> ServiceResult[bool]",
           "doc": "Start the download thread; ERROR ('already running', HTTP 409) while one is active."
         },
         {
@@ -72,7 +72,7 @@
         },
         {
           "name": "m_get_status_dict",
-          "signature": "(model_id: str) -> dict[str, object]",
+          "signature": "(model_id: str=ModelAssetId.SILERO.value) -> dict[str, object]",
           "doc": "Return state, present, sha256_ok, size_bytes, error, loaded and path."
         }
       ]
@@ -82,8 +82,8 @@
       "stereotype": "enum",
       "change": "new",
       "layer": "api",
-      "module": "src/api/model_download_service/enums.py",
-      "doc": "IDLE, RUNNING, DONE, FAILED.",
+      "module": "src/api/model_download_record/enums.py",
+      "doc": "IDLE, RUNNING, CANCELLING, DONE, FAILED.",
       "attributes": [],
       "methods": []
     },
@@ -146,23 +146,18 @@
       ]
     },
     {
-      "name": "SileroModelFetcher",
+      "name": "PinnedModelFetcher",
       "stereotype": "class",
-      "change": "edit",
-      "layer": "model_fetcher",
-      "module": "tools/model_fetcher/silero_model_fetcher/silero_model_fetcher.py",
-      "doc": "Downloads one pinned file, verifies SHA-256 and writes it atomically into dest_dir.",
+      "change": "existing",
+      "layer": "dsp_inference",
+      "module": "src/dsp_inference/pinned_model_fetcher/pinned_model_fetcher.py",
+      "doc": "Replaced SileroModelFetcher: saves the licence of one model, then downloads the model beside it and checks its hash.",
       "attributes": [],
       "methods": [
         {
           "name": "m_fetch",
-          "signature": "(dest_dir: str | Path) -> ServiceResult[str]",
-          "doc": "Download, verify and atomically write; nothing is written on any error."
-        },
-        {
-          "name": "s_FetchModelAndLicense",
-          "signature": "(dest_dir: str | Path, opener: Callable[[str], bytes] | None = None) -> ServiceResult[str]",
-          "doc": "Fetch the MIT LICENSE first, then the pinned model; returns the model path."
+          "signature": "(spec: ModelAssetSpec, dest_dir: str | Path) -> ServiceResult[str]",
+          "doc": "Save the licence text, then download, verify and write the model."
         }
       ]
     },
@@ -177,7 +172,7 @@
       "methods": [
         {
           "name": "m_resolve",
-          "signature": "(spec: ModelAssetSpec, override: str) -> ServiceResult[str]",
+          "signature": "(spec: ModelAssetSpec, override: str='') -> ServiceResult[str]",
           "doc": "Return the verified absolute model path, or an error (missing / hash mismatch)."
         }
       ]
@@ -193,17 +188,17 @@
       "methods": [
         {
           "name": "m_get_vad_status",
-          "signature": "() -> dict[str, object]",
+          "signature": "() -> VadStatus",
           "doc": "Return the hook state merged with model_loaded / vad_fault telemetry."
         },
         {
           "name": "m_prepare_vad_model",
-          "signature": "(backend: str) -> Any",
+          "signature": "(backend: str) -> IPreparedVoiceDetector | None",
           "doc": "Off the DSP thread: load the detector when this node is configured for backend."
         },
         {
           "name": "m_reload_vad_model",
-          "signature": "(prepared: Any) -> bool",
+          "signature": "(prepared: IPreparedVoiceDetector | None) -> ServiceResult[bool]",
           "doc": "DSP thread: install the prepared detector (no restart); True when it runs."
         }
       ]
@@ -214,20 +209,9 @@
       "change": "edit",
       "layer": "dsp_nodes",
       "module": "src/dsp_nodes/speech_gate/speech_decision_engine/speech_decision_engine.py",
-      "doc": "Owns the VAD runner and turns hop probabilities into a gate decision.",
+      "doc": "Turns the hop probabilities of the detector into a gate decision. Loading and swapping the detector moved later to DetectorRunnerHost.",
       "attributes": [],
-      "methods": [
-        {
-          "name": "m_prepare_runner",
-          "signature": "(config: SpeechGateParameterConfig, backend: str) -> tuple[VadBackendId, str, Any] | None",
-          "doc": "Off the DSP thread: build the runner for backend (runner None = already running)."
-        },
-        {
-          "name": "m_reload_runner",
-          "signature": "(config: SpeechGateParameterConfig, prepared: tuple[VadBackendId, str, Any] | None) -> bool",
-          "doc": "DSP thread: install a prepared runner, never build one; True when the backend runs."
-        }
-      ]
+      "methods": []
     },
     {
       "name": "AudioPipelineService",
@@ -240,12 +224,12 @@
       "methods": [
         {
           "name": "m_prepare_voice_models",
-          "signature": "(backend: str) -> list[tuple[IVoiceActivitySource, Any]]",
+          "signature": "(backend: str) -> list[PreparedVoiceModel]",
           "doc": "Off the DSP thread: load a detector for every source configured for backend."
         },
         {
           "name": "m_reload_voice_models",
-          "signature": "(prepared: list[tuple[IVoiceActivitySource, Any]]) -> ServiceResult[bool]",
+          "signature": "(prepared: list[PreparedVoiceModel]) -> ServiceResult[bool]",
           "doc": "DSP thread: install prepared detectors; ERROR when none or any one did not load."
         }
       ]
@@ -266,8 +250,18 @@
         },
         {
           "name": "s_Register",
-          "signature": "(router: ApiRouter, pipeline: AudioPipelineService, hook: VadHookBroadcasterService, executor: INodeCommandExecutor, fetch_model: Callable[[Path], ServiceResult[str]], model_path: str | None) -> bool",
+          "signature": "(router: ApiRouter, downloads: ModelDownloadService, hook: VadHookBroadcasterService) -> bool",
           "doc": "Register GET/POST /api/models/silero* and the /api/hooks/vad status and test routes."
+        },
+        {
+          "name": "s_BuildDownloads",
+          "signature": "(pipeline: AudioPipelineService, executor: INodeCommandExecutor, fetch_model: Callable[[Path], ServiceResult[str]] | None=None, model_path: str | None=None) -> ModelDownloadService",
+          "doc": "Create the download of every catalog model; its m_stop ends a running one."
+        },
+        {
+          "name": "s_BuildHook",
+          "signature": "(pipeline: AudioPipelineService, engine: AudioEngineService) -> VadHookBroadcasterService",
+          "doc": "Create the push-to-talk broadcaster over the live speech sources."
         }
       ]
     },
@@ -322,6 +316,95 @@
           "doc": "Golden output of the SYNCHRONOUS speech_gate on the heuristic runner (append-only)."
         }
       ]
+    },
+    {
+      "name": "DetectorRunnerHost",
+      "stereotype": "class",
+      "change": "existing",
+      "layer": "dsp_nodes",
+      "module": "src/dsp_nodes/speech_gate/detector_runner_host/detector_runner_host.py",
+      "doc": "Creates, switches, reloads and restores the VAD runner; decides nothing about speech.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_prepare_runner",
+          "signature": "(config: SpeechGateParameterConfig, backend: str) -> PreparedDetectorRunner | None",
+          "doc": "Off the DSP thread: build the runner for backend (runner None = already running)."
+        },
+        {
+          "name": "m_reload_runner",
+          "signature": "(config: SpeechGateParameterConfig, prepared: IPreparedVoiceDetector | None) -> ServiceResult[bool]",
+          "doc": "DSP thread: install a prepared runner, never build one; OK when a model runs."
+        }
+      ]
+    },
+    {
+      "name": "IVoiceModelHost",
+      "stereotype": "interface",
+      "change": "existing",
+      "layer": "dsp_core",
+      "module": "src/dsp_core/i_voice_model_host/i_voice_model_host.py",
+      "doc": "A node that loads a detector off the DSP thread and installs it on it.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_prepare_vad_model",
+          "signature": "(backend: str) -> IPreparedVoiceDetector | None",
+          "doc": "Off the DSP thread: load a detector for backend; None when the node does not use it."
+        },
+        {
+          "name": "m_reload_vad_model",
+          "signature": "(prepared: IPreparedVoiceDetector | None) -> ServiceResult[bool]",
+          "doc": "DSP thread: install the prepared detector (never builds)."
+        }
+      ]
+    },
+    {
+      "name": "IPreparedVoiceDetector",
+      "stereotype": "interface",
+      "change": "existing",
+      "layer": "dsp_core",
+      "module": "src/dsp_core/i_prepared_voice_detector/i_prepared_voice_detector.py",
+      "doc": "What IVoiceModelHost hands out and takes back; only the host that made it reads it.",
+      "attributes": [],
+      "methods": []
+    },
+    {
+      "name": "VadStatus",
+      "stereotype": "class",
+      "change": "existing",
+      "layer": "dsp_core",
+      "module": "src/dsp_core/vad_status/vad_status.py",
+      "doc": "The latest decision of a source together with the state of its model.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_to_dict",
+          "signature": "() -> dict[str, object]",
+          "doc": "Serialize to the JSON-safe status entry."
+        }
+      ]
+    },
+    {
+      "name": "VoiceModelReloader",
+      "stereotype": "class",
+      "change": "existing",
+      "layer": "dsp_graph",
+      "module": "src/dsp_graph/voice_model_reloader/voice_model_reloader.py",
+      "doc": "Knows the speech sources of the graph and of the solo clones.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_prepare",
+          "signature": "(backend: str) -> list[PreparedVoiceModel]",
+          "doc": "Off the DSP thread: load a detector for every source configured for backend."
+        },
+        {
+          "name": "m_reload",
+          "signature": "(prepared: list[PreparedVoiceModel]) -> ServiceResult[bool]",
+          "doc": "DSP thread: install prepared detectors; ERROR when none or a graph node's did not load."
+        }
+      ]
     }
   ],
   "relations": [
@@ -333,7 +416,7 @@
     },
     {
       "src": "ModelDownloadService",
-      "dst": "SileroModelFetcher",
+      "dst": "PinnedModelFetcher",
       "kind": "uses",
       "label": ""
     },
@@ -396,6 +479,42 @@
       "dst": "SpeechGateModelApi",
       "kind": "uses",
       "label": ""
+    },
+    {
+      "src": "SpeechDecisionEngine",
+      "dst": "DetectorRunnerHost",
+      "kind": "composes",
+      "label": "detector"
+    },
+    {
+      "src": "SpeechGateNode",
+      "dst": "IVoiceModelHost",
+      "kind": "implements",
+      "label": ""
+    },
+    {
+      "src": "AudioPipelineService",
+      "dst": "VoiceModelReloader",
+      "kind": "composes",
+      "label": ""
+    },
+    {
+      "src": "VoiceModelReloader",
+      "dst": "IVoiceModelHost",
+      "kind": "uses",
+      "label": "loads and installs"
+    },
+    {
+      "src": "IVoiceModelHost",
+      "dst": "IPreparedVoiceDetector",
+      "kind": "uses",
+      "label": ""
+    },
+    {
+      "src": "PinnedModelFetcher",
+      "dst": "ModelAssetLocator",
+      "kind": "uses",
+      "label": ""
     }
   ],
   "sequences": [
@@ -407,7 +526,7 @@
         "SpeechGateModelApi",
         "ModelController",
         "ModelDownloadService",
-        "SileroModelFetcher",
+        "PinnedModelFetcher",
         "AudioPipelineService"
       ],
       "messages": [
@@ -431,8 +550,8 @@
         },
         {
           "from": "ModelDownloadService",
-          "to": "SileroModelFetcher",
-          "text": "s_FetchModelAndLicense(dir)",
+          "to": "PinnedModelFetcher",
+          "text": "m_fetch(spec, dir)",
           "note": "pinned URL + SHA-256, atomic write"
         },
         {
@@ -481,12 +600,12 @@
     },
     {
       "id": "S3",
-      "title": "ModelDownloadState, ModelDownloadService (single-flight, reload hook), fetcher s_FetchModelAndLicense",
+      "title": "ModelDownloadState, ModelDownloadService (single-flight, reload hook), pinned model fetch",
       "layer": "api",
       "files": [
         "src/api/model_download_service/model_download_service.py",
-        "src/api/model_download_service/enums.py",
-        "tools/model_fetcher/silero_model_fetcher/silero_model_fetcher.py"
+        "src/api/model_download_record/enums.py",
+        "src/dsp_inference/pinned_model_fetcher/pinned_model_fetcher.py"
       ],
       "tests": [
         "T-13001D-04",
@@ -607,7 +726,7 @@
       "id": "T-13001D-08",
       "file": "MANUAL_TESTING_PLAN.md",
       "name": "TC21 speech gate (13-001/b/c/d) with real mic",
-      "verifies": "Manual: download button, fault banner, Basic presets, T-LAT-1 onset latency, singing toggle note (deferred to BACKLOG.md).",
+      "verifies": "Manual: download button, fault banner, Basic presets, T-LAT-1 onset latency, deferred to BACKLOG.md; the singing toggle was removed on 2026-12-29.",
       "threshold": "",
       "status": "pending"
     },
@@ -703,7 +822,7 @@
     },
     {
       "id": "D7",
-      "text": "AS-BUILT: the service receives the fetcher as an injected callable (SileroModelFetcher.s_FetchModelAndLicense, licence first, then the model) from SpeechGateApiWiring, so src/api never imports tools/. The Docker runtime image copies tools/model_fetcher for that reason."
+      "text": "AS-BUILT: SpeechGateApiWiring (src/app) builds the download of each catalog model from PinnedModelFetcher (src/dsp_inference; licence first, then the model) and gives it to ModelDownloadService. Nothing is injected from tools/, and the Docker runtime image does not copy tools/model_fetcher."
     },
     {
       "id": "D8",
