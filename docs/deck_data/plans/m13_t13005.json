@@ -5,7 +5,7 @@
   "version": "1.1",
   "status": "plan",
   "title": "Push-to-Talk Scanner: Local Labeled Recordings",
-  "summary": "DEFERRED to the last prototype stage (user, 2026-12-19), together with user customisation and CNN training. A standalone push-to-talk scanner app, started from the main app, runs for at most 4 hours and notifies the user every hour that it is still running (the notice can be hidden permanently). Every press saves the audio from 10 s before the press to 10 s after, with the press as a label, into %LOCALAPPDATA%/<appname>/labeled-recordings/<timestamp>/ (recording.mp4 + labels .jsonl). Local only; data leaves the machine only through the explicit submit click.",
+  "summary": "DEFERRED to the last prototype stage (user, 2026-12-19), together with user customisation. The network training it was meant to serve was removed on 2026-12-29. A standalone push-to-talk scanner app, started from the main app, runs for at most 4 hours and notifies the user every hour that it is still running (the notice can be hidden permanently). Every press saves the audio from 10 s before the press to 10 s after, with the press as a label, into %LOCALAPPDATA%/<appname>/labeled-recordings/<timestamp>/ (recording.mp4 + labels .jsonl). Local only; data leaves the machine only through the explicit submit click.",
   "source_md": "docs/plans/m13_005_ptt_scanner_plan.md",
   "research": [
     {
@@ -330,22 +330,6 @@
       "doc": "Window of the standalone scanner that the main app starts (D9): key picker, on/off with a visible recording sign, hourly notice, clip list, playback, label check, delete, submit.",
       "attributes": [],
       "methods": []
-    },
-    {
-      "name": "DatasetManifest",
-      "stereotype": "class",
-      "change": "edit",
-      "layer": "vad_training",
-      "module": "tools/vad_training/dataset_manifest/dataset_manifest.py",
-      "doc": "Imports submitted clips with their licence, style and labels.",
-      "attributes": [],
-      "methods": [
-        {
-          "name": "m_add_labeled_clips",
-          "signature": "(folder: Path) -> ServiceResult[int]",
-          "doc": "Read recording.mp4 and .jsonl pairs."
-        }
-      ]
     }
   ],
   "relations": [
@@ -441,12 +425,6 @@
     },
     {
       "src": "SetupAdvisor",
-      "dst": "LabeledClipManifest",
-      "kind": "uses",
-      "label": ""
-    },
-    {
-      "src": "DatasetManifest",
       "dst": "LabeledClipManifest",
       "kind": "uses",
       "label": ""
@@ -616,16 +594,15 @@
     },
     {
       "id": "S6",
-      "title": "Submit (destination by O1) and training import",
-      "layer": "labeling/tools",
+      "title": "Submit (destination by O1)",
+      "layer": "labeling",
       "files": [
-        "src/labeling/submission_packager/submission_packager.py",
-        "tools/vad_training/dataset_manifest/dataset_manifest.py"
+        "src/labeling/submission_packager/submission_packager.py"
       ],
       "tests": [
         "T-13005-09"
       ],
-      "gate": "pytest tests/test_labeling/test_submission_packager.py tests/test_tools -q"
+      "gate": "pytest tests/test_labeling/test_submission_packager.py -q"
     },
     {
       "id": "S7",
@@ -801,7 +778,7 @@
     },
     {
       "id": "O4",
-      "text": "OPEN (user): licence of submitted clips. Release weights may only use CC0 or CC BY data (13-002 D4). Proposed: CC0, stated in the consent text, because CC BY would need a name for every speaker."
+      "text": "OPEN (user): licence of submitted clips. Proposed: CC0, stated in the consent text, because CC BY would need a name for every speaker."
     },
     {
       "id": "D9",
@@ -817,7 +794,7 @@
     },
     {
       "id": "D12",
-      "text": "User 2026-12-19: not implemented now; it is built in the last prototype stage together with user customisation and CNN training."
+      "text": "User 2026-12-19: not implemented now; it is built in the last prototype stage together with user customisation."
     },
     {
       "id": "O5",

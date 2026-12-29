@@ -35,18 +35,6 @@ Their licence files are part of each installed package.
 | Vue (built into the web app and the documentation pages) | MIT |
 | axios, lodash-es (built into the documentation pages only) | MIT |
 
-## Training tools (only from `requirements-training.txt`)
-
-The app does not install or load them; they train the project's own speech detector.
-
-| Package | Licence |
-|---|---|
-| PyTorch | BSD-style |
-| ONNX | Apache-2.0 |
-| ONNX Script | MIT |
-| webrtcvad-wheels (and the WebRTC code inside it) | MIT, BSD-3-Clause |
-| soundfile | BSD-3-Clause |
-
 ## Downloaded models (`assets/models/`)
 
 Setup or the app downloads them, with their licence texts. None of them is part of this repository.

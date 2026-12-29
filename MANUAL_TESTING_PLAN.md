@@ -39,7 +39,7 @@ This document provides step-by-step manual testing verification procedures cover
 ```
 
 ### Expected Results:
-- Output shows no failed test (skipped tests are those that need torch from the training venv or labelled recordings).
+- Output shows no failed test (skipped tests are those that need labelled recordings).
 - All Phase 1 & Phase 2 suites pass:
   - `tests/test_api/test_server.py`, `tests/test_api/test_phase2_api.py`
   - `tests/test_audio/test_devices.py`, `tests/test_dsp_math/test_spsc_ring_buffer.py`, `test_recorder.py`, `test_engine.py`

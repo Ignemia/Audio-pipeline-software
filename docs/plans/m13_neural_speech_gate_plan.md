@@ -245,6 +245,6 @@ Speaker-aware gating (mute non-target speakers) needs a speaker embedding or a P
 
 ## Task plans (written 2026-12-09)
 - 13-001d health/model API: [`m13_001d_health_model_api_plan.md`](./m13_001d_health_model_api_plan.md)
-- 13-002 causal CNN: [`m13_002_causal_cnn_plan.md`](./m13_002_causal_cnn_plan.md)
+- 13-002 own detector: removed on 2026-12-29, so its plan is gone too
 - 13-003 multi-client hook: [`m13_003_vad_hook_plan.md`](./m13_003_vad_hook_plan.md)
 - 13-005 push-to-talk scanner (deferred): [`m13_005_ptt_scanner_plan.md`](./m13_005_ptt_scanner_plan.md)

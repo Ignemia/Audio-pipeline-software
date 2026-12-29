@@ -1,6 +1,6 @@
 # M13 Plan v1.1: Push-to-Talk Scanner: Local Labeled Recordings
 
-> **Status: deferred (user, 2026-12-19).** Built in the last prototype stage together with user customisation and CNN training. Section 9 D9-D12 record the user's new requirements (standalone app, 4 h limit, hourly notice, %LOCALAPPDATA% storage); they replace the in-app parts of v1.0.
+> **Status: deferred (user, 2026-12-19).** Built in the last prototype stage together with user customisation. The network training it was meant to serve was removed on 2026-12-29. Section 9 D9-D12 record the user's new requirements (standalone app, 4 h limit, hourly notice, %LOCALAPPDATA% storage); they replace the in-app parts of v1.0.
 > **Interactive view**: docs deck `docs/plans/index.html#/milestone?m=m13&tab=plan` (data: `docs/deck_data/plans/m13_t13005.json`).
 > **Research**: [GetAsyncKeyState](https://learn.microsoft.com/windows/win32/api/winuser/nf-winuser-getasynckeystate) (one key, works without focus, blocked by UIPI), [Chronset](https://link.springer.com/10.3758/s13428-016-0830-1) (speech onsets still need human checks). No published dataset with push-to-talk press labels was found, so press-to-speech delays must be measured on our own clips.
 
@@ -36,7 +36,6 @@ Why the existing parts are not enough: the A/B recorder starts by hand and has n
 | `PttScannerController` | class | **new** | api | `src/api/ptt_scanner_controller/ptt_scanner_controller.py` |
 | `PttScannerPage` | class | **new** | webapp | `frontend/webapp/src/components/PttScannerPage.vue` |
 | `PttScannerApi` | class | **new** | webapp | `frontend/webapp/src/workstation/pttScannerApi.ts` |
-| `DatasetManifest` | class | **edit** | vad_training | `tools/vad_training/dataset_manifest/dataset_manifest.py` |
 
 ## 3. Class Diagram
 ```mermaid
@@ -59,7 +58,6 @@ classDiagram
   class PttScannerController
   class PttScannerPage
   class PttScannerApi
-  class DatasetManifest
   AudioTapFanOut <|.. IAudioTapSink
   AudioTapFanOut ..> RawPreRollTap
   RawPreRollTap <|.. IAudioTapSink
@@ -82,7 +80,6 @@ classDiagram
   SetupAdvisor ..> LabeledClipManifest
   PttScannerPage ..> PttScannerApi
   PttScannerApi ..> PttScannerController
-  DatasetManifest ..> LabeledClipManifest
 ```
 
 ## 4. Signatures
@@ -193,11 +190,6 @@ Key picker, on/off switch with a visible recording sign, clip list with timeline
 Reactive state and calls of the scanner page.
 
 
-### `DatasetManifest` (edit, vad_training)
-Imports submitted clips with their licence, style and labels.
-
-- `m_add_labeled_clips(folder: Path) -> ServiceResult[int]`: Read WAV + JSON pairs.
-
 ## 5. Constants & Parameters
 | Constant | Value | Rationale |
 |---|---|---|
@@ -242,7 +234,7 @@ sequenceDiagram
 | S3 | Clip recorder, manifest, local store | labeling | `src/labeling/ptt_clip_recorder/ptt_clip_recorder.py`, `src/labeling/labeled_clip_manifest/labeled_clip_manifest.py`, `src/labeling/labeled_clip_store/labeled_clip_store.py` | `pytest tests/test_labeling -q` |
 | S4 | Service, REST routes, wiring | labeling/api | `src/labeling/ptt_scanner_service/ptt_scanner_service.py`, `src/api/ptt_scanner_controller/ptt_scanner_controller.py` | `pytest tests/test_api/test_ptt_scanner_api.py tests/integration/test_ptt_scanner_integration.py -q` |
 | S5 | Scanner page in the webapp | webapp | `frontend/webapp/src/components/PttScannerPage.vue`, `frontend/webapp/src/workstation/pttScannerApi.ts` | `npm run check:standards; npm run typecheck; npm run build (in frontend/)` |
-| S6 | Submit (destination by O1) and training import | labeling/tools | `src/labeling/submission_packager/submission_packager.py`, `tools/vad_training/dataset_manifest/dataset_manifest.py` | `pytest tests/test_labeling/test_submission_packager.py tests/test_tools -q` |
+| S6 | Submit (destination by O1) | labeling | `src/labeling/submission_packager/submission_packager.py` | `pytest tests/test_labeling/test_submission_packager.py -q` |
 | S7 | Stage B: setup assistant with setting proposals (O3) | labeling/webapp | `src/labeling/setup_advisor/setup_advisor.py` | `pytest tests/test_labeling/test_setup_advisor.py -q` |
 
 ## 8. TDD Test Contract (none written yet; tests come before the code)
@@ -275,11 +267,11 @@ sequenceDiagram
 - **O1**: OPEN (user): where does a submission go? Proposed: the button builds a zip and saves it for the user to send, because no server exists. Alternative: upload over HTTPS to a server you host; then you must provide the address, storage and a way to delete a submission.
 - **O2**: OPEN (user): does '10 seconds after' count from the release or from the press? Proposed: from the release, so long presses are complete.
 - **O3**: OPEN (user): build the setup assistant (S7) in the same go or after the recorder has proved itself on real clips? Proposed: after, because its rules need real clips to be tuned.
-- **O4**: OPEN (user): licence of submitted clips. Release weights may only use CC0 or CC BY data (13-002 D4). Proposed: CC0, stated in the consent text, because CC BY would need a name for every speaker.
+- **O4**: OPEN (user): licence of submitted clips. Proposed: CC0, stated in the consent text, because CC BY would need a name for every speaker.
 - **D9**: User 2026-12-19: the scanner is a standalone application that the main app starts; the in-app page and REST routes of v1.0 are replaced by the launch button and the scanner's own window.
 - **D10**: User 2026-12-19: one scanner session runs for at most 4 hours, then stops by itself. Every hour it notifies the user that it is still running; the user can hide that notice permanently.
 - **D11**: User 2026-12-19: storage is shared at %LOCALAPPDATA%/<appname>/labeled-recordings/<timestamp-directory>/ with recording.mp4 and a .jsonl label file (replaces labeled_recordings/ in the repo, D7).
-- **D12**: User 2026-12-19: not implemented now; it is built in the last prototype stage together with user customisation and CNN training.
+- **D12**: User 2026-12-19: not implemented now; it is built in the last prototype stage together with user customisation.
 - **O5**: OPEN (ask when the task starts): MP4 usually holds lossy AAC; training and label timing prefer lossless audio (FLAC or WAV). Keep MP4 with a lossless codec, or switch the file type?
 
 ## 10. Risks

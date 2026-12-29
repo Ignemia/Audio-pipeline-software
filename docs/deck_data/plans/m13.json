@@ -5,7 +5,7 @@
   "version": "3.0",
   "status": "done",
   "title": "Neural Speech Gate `speech_gate` (As-Built: 13-001 core, 13-001b level gate, 13-001c onset protection)",
-  "summary": "Speech_gate node in the default chain: Silero v5 ONNX and heuristic runners on an async worker, probability smoother, 5-state gate with click-free fades, minLevelDb level gate (-50 dBFS, 6 dB hysteresis), close delay, onsetMs and lookahead 20-4000 ms (default 120), VadEdgePublisher/SpeechGateEventRing feed the hook. The 13-001d health/model API, the 13-002 CNN runtime and training toolchain and the 13-003 hook were built on 2026-12-17 (their own plans); the 13-002 training run, 13-004 speaker recognition and the 13-005 push-to-talk scanner are deferred.",
+  "summary": "Speech_gate node in the default chain: Silero v5 ONNX and heuristic runners on an async worker, probability smoother, 5-state gate with click-free fades, minLevelDb level gate (-50 dBFS, 6 dB hysteresis), close delay, onsetMs and lookahead 20-4000 ms (default 120), VadEdgePublisher/SpeechGateEventRing feed the hook. The 13-001d health/model API and the 13-003 hook were built on 2026-12-17 (their own plans); the own detector of 13-002 was removed on 2026-12-29; 13-004 speaker recognition and the 13-005 push-to-talk scanner are deferred.",
   "source_md": "docs/plans/m13_neural_speech_gate_plan.md",
   "research": [
     {
@@ -955,7 +955,7 @@
     },
     {
       "id": "D3",
-      "text": "Built on 2026-12-17 (own plans): 13-001d health/model API, 13-002 causal CNN runtime and toolchain, 13-003 multi-client hook. Not built: the 13-002 training run, 13-004 speaker recognition, 13-005 push-to-talk scanner (all deferred)."
+      "text": "Built on 2026-12-17 (own plans): 13-001d health/model API, 13-003 multi-client hook. The own detector of 13-002 was removed on 2026-12-29. Not built: 13-004 speaker recognition, 13-005 push-to-talk scanner (all deferred)."
     }
   ]
 }

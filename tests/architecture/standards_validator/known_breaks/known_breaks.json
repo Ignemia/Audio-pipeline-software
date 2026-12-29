@@ -270,11 +270,7 @@
     "tests/test_dsp_math/test_parametric_crossfader.py": 1,
     "tests/test_dsp_math/test_smoothed_high_pass_cascade.py": 1,
     "tests/test_golden/test_speech_gate_determinism.py": 1,
-    "tests/test_tools/test_onnx_exporter_parity.py": 1,
-    "tests/test_tools/test_resonant_vad_cnn_size.py": 1,
     "tests/test_tools/test_silero_model_fetcher.py": 1,
-    "tests/test_tools/test_vad_dataset.py": 1,
-    "tests/test_tools/test_vad_training_cli.py": 1,
     "tests/validation/test_gate_labeled_corpus.py": 1,
     "tests/validation/test_gate_oracle_validation.py": 1,
     "tests/validation/test_gate_segment_validator.py": 1

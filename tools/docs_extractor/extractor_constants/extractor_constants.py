@@ -83,7 +83,6 @@ class ExtractorConstants:
     # Layers that only plans name; they stand right of the packages in the plan diagram
     PLAN_ONLY_LAYERS: tuple[str, ...] = (
         "webapp",
-        "vad_training",
         "labeling",
         "model_fetcher",
         "tools",
