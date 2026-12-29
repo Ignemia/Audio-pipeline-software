@@ -4,7 +4,7 @@ import { ANC_REFERENCE_MICS, NO_REFERENCE_MIC_LABEL } from '../../constants/ancC
 import { AncUiConstants } from '../../constants/ancUiConstants';
 import type { NodeBaseState, NodeId } from '../../types/pipeline';
 import { settingsOf } from '../../workstation/nodeSettings';
-import { applyPopupToggle, setNodeConfigMode } from '../../workstation/wsPopup';
+import { applyPopupToggle } from '../../workstation/wsPopup';
 import RaHelpBtn from './RaHelpBtn.vue';
 import RaParamChoice from './RaParamChoice.vue';
 import RaParamSlider from './RaParamSlider.vue';
@@ -97,9 +97,6 @@ function setNum(key: string, value: number): void {
           id: 'ra-val-ancin-spl', label: 'Exact Fine Delay (Samples)', help: 'anc_fine_delay', value: delaySamples(),
           ...AncUiConstants.DELAY_SAMPLES_SLIDER, text: `${delaySamples()} spl`
         }" @change="nodeState.delayComp = $event / AncUiConstants.SAMPLES_PER_MS" />
-        <RaParamChoice class="ra-param-card--wide" label="DC Offset Removal" help="anc_dc"
-          :options="[{ value: true, label: 'Enabled (Highpass 5Hz)' }, { value: false, label: 'Disabled' }]" :value="true"
-          @change="setNodeConfigMode('adv')" />
       </template>
     </RaSubTabs>
   </div>

@@ -85,15 +85,6 @@ export const ANC_CLARIFICATIONS = {
     lower: 'For two microphones close together.',
     suggestions: 'Planned node: it does not process sound yet.'
   },
-  anc_dc: {
-    title: 'DC Offset Removal',
-    desc: 'Removes a constant offset that some microphones add to the signal.',
-    higherTag: 'Enabled',
-    higher: 'The signal stays centred around silence.',
-    lowerTag: 'Disabled',
-    lower: 'The signal is passed as the microphone delivers it.',
-    suggestions: 'Planned node: it does not process sound yet.'
-  },
   anc_band: {
     title: 'Cancellation Frequency Range',
     desc: 'The part of the sound the room noise is removed from.',
