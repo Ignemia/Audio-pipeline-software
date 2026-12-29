@@ -12,6 +12,7 @@ from src.api import ApiRouter
 from src.api.enums import HttpMethod
 from src.app import SettingsApiWiring
 from src.config import EqPresetLibraryService, RuntimeEnvironmentPolicy, UsageProfileCatalog
+from src.dsp_core import NodeIds
 from tests.support.eq_preset_library_rig import EqPresetLibraryRig
 from tests.support.persistent_api_harness import PersistentApiHarness
 
@@ -86,8 +87,12 @@ class TestProfilesApi:
             for item in listed["profiles"]:
                 status, _ = self.c_Send(router, HttpMethod.POST, APPLY, {"profile": item["id"]})
                 assert status == 200, item["id"]
-                edges = harness.m_graph.m_get_edges()
-                assert len(edges) == len(self.c_Chain(item["id"])) + 1
+                nodes = list(self.c_Chain(item["id"]))
+                assert self.c_AssertApplied(router, harness, item["id"], nodes)
+            earbuds: dict[str, object] = {"profile": "calls_and_care", "earbuds": True}
+            assert self.c_Send(router, HttpMethod.POST, APPLY, earbuds)[0] == 200
+            without_echo = [n for n in self.c_Chain("calls_and_care") if n != NodeIds.AEC]
+            assert self.c_AssertApplied(router, harness, "calls_and_care", without_echo)
             before = harness.m_state_store.m_get_state_dict()
             wrong: tuple[dict[str, object], ...] = (
                 {},
@@ -102,6 +107,25 @@ class TestProfilesApi:
             raise
         finally:
             harness.m_shutdown()
+
+    @staticmethod
+    def c_AssertApplied(
+        router: ApiRouter, harness: PersistentApiHarness, profile_id: str, nodes: list[str]
+    ) -> bool:
+        """The profile is named as current and its nodes are wired in a row, in this order."""
+        try:
+            listed = TestProfilesApi.c_Send(router, HttpMethod.GET, "/api/profiles")[1]
+            assert listed["current"] == profile_id
+            order = [NodeIds.INPUT, *nodes, NodeIds.OUTPUT]
+            edges = harness.m_graph.m_get_edges()
+            wires = {(edge.m_get_source_id(), edge.m_get_target_id()) for edge in edges}
+            assert len(edges) == len(order) - 1, profile_id
+            assert wires == set(zip(order, order[1:], strict=False)), profile_id
+            return True
+        except Exception:
+            raise
+        finally:
+            pass
 
     @staticmethod
     def c_Send(
