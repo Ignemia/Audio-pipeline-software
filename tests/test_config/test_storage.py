@@ -20,8 +20,8 @@ from src.config import (
     StorageConstants,
     StorageOrigin,
     UiWindowSettings,
-    UserSettingsDocument,
 )
+from tests.support.parsed_document import ParsedDocument
 
 
 class TestLocalSettingsStorage:
@@ -69,8 +69,7 @@ class TestLocalSettingsStorage:
             global2 = raw2[SettingsJsonKeys.GLOBAL]
             assert isinstance(global2, dict)
             global2[SettingsJsonKeys.BUFFER_SIZE] = 64
-            parsed2 = UserSettingsDocument.s_FromDict(raw2).m_get_data()
-            assert parsed2 is not None
+            parsed2 = ParsedDocument.s_Of(raw2)
             assert repo.m_save(parsed2).m_is_ok()
             assert repo.m_get_backup_path().is_file()
 
@@ -97,8 +96,7 @@ class TestLocalSettingsStorage:
             global1 = raw1[SettingsJsonKeys.GLOBAL]
             assert isinstance(global1, dict)
             global1[SettingsJsonKeys.BUFFER_SIZE] = 256
-            parsed1 = UserSettingsDocument.s_FromDict(raw1).m_get_data()
-            assert parsed1 is not None
+            parsed1 = ParsedDocument.s_Of(raw1)
             assert repo.m_save(parsed1).m_is_ok()
             assert repo.m_save(parsed1).m_is_ok()
 
@@ -242,8 +240,7 @@ class TestLocalSettingsStorage:
                     raw_ui = raw[SettingsJsonKeys.UI]
                     assert isinstance(raw_ui, dict)
                     raw_ui[SettingsJsonKeys.WINDOW_WIDTH] = 800 + (idx % 50)
-                    d = UserSettingsDocument.s_FromDict(raw).m_get_data()
-                    assert d is not None
+                    d = ParsedDocument.s_Of(raw)
                     return repo.m_save(d).m_is_ok()
                 except Exception:
                     raise

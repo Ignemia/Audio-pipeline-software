@@ -36,6 +36,7 @@ from src.visualizer import TelemetryCollectorService
 from tests.support.manual_timer import ManualTimer
 from tests.support.mock_audio_backend_provider import MockAudioBackendProvider
 from tests.support.mock_audio_stream_factory import MockAudioStreamFactory
+from tests.support.parsed_document import ParsedDocument
 
 
 class TestStateStoreAndHydrator:
@@ -282,8 +283,7 @@ class TestStateStoreAndHydrator:
             raw_glob[SettingsJsonKeys.INPUT_DEVICE_INDEX] = 99
             raw_glob[SettingsJsonKeys.BUFFER_SIZE] = 256
 
-            parsed_doc = UserSettingsDocument.s_FromDict(raw).m_get_data()
-            assert parsed_doc is not None
+            parsed_doc = ParsedDocument.s_Of(raw)
 
             hyd_res = hydrator.m_hydrate_runtime(parsed_doc, preserve_monitor=False)
             assert hyd_res.m_is_ok()
@@ -298,8 +298,7 @@ class TestStateStoreAndHydrator:
             assert isinstance(unp_glob, dict)
             unp_glob[SettingsJsonKeys.INPUT_DEVICE_NAME] = "Unplugged Ghost Mic"
             unp_glob[SettingsJsonKeys.INPUT_DEVICE_INDEX] = 2
-            unplugged_doc = UserSettingsDocument.s_FromDict(raw_unplugged).m_get_data()
-            assert unplugged_doc is not None
+            unplugged_doc = ParsedDocument.s_Of(raw_unplugged)
             hyd_unplugged = hydrator.m_hydrate_runtime(unplugged_doc).m_get_data()
             assert hyd_unplugged is not None
             assert hyd_unplugged[StateStoreJsonKeys.RESOLVED_INPUT_INDEX] == 1
@@ -374,8 +373,7 @@ class TestStateStoreAndHydrator:
             aec_entry = raw_nodes["aec"]
             assert isinstance(aec_entry, dict)
             aec_entry[SettingsJsonKeys.ENABLED] = False
-            disabled_doc = UserSettingsDocument.s_FromDict(raw_disabled).m_get_data()
-            assert disabled_doc is not None
+            disabled_doc = ParsedDocument.s_Of(raw_disabled)
             assert hydrator.m_hydrate_runtime(disabled_doc).m_is_ok()
             assert engine.m_is_loopback_wanted() is False
             assert engine.m_get_loopback_service().m_is_enabled() is False

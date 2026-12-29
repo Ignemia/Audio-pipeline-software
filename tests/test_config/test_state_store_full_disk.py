@@ -61,8 +61,8 @@ class TestStateStoreFullDisk:
                 id="audition",
             ),
             pytest.param(
-                lambda store: store.m_replace_document(
-                    DefaultSettingsFactory.s_CreateDefaultDocument().m_to_dict()
+                lambda store: store.m_store_document(
+                    DefaultSettingsFactory.s_CreateDefaultDocument()
                 ),
                 lambda doc: TestStateStoreFullDisk.c_Buffer(doc)
                 != TestStateStoreFullDisk.USER_BUFFER,

@@ -1,0 +1,68 @@
+"""What reading a settings object gave."""
+
+from src.config.user_settings_document import UserSettingsDocument
+from src.dsp_core import ServiceResult, StatusCode
+
+
+class ParsedSettings:
+    """The document with defaults for every part that cannot be used, and the list of those."""
+
+    def __init__(
+        self,
+        document: UserSettingsDocument,
+        refused: tuple[str, ...] = (),
+        refused_presets: tuple[str, ...] = (),
+        upgraded: bool = False,
+    ) -> None:
+        """Every refused part is the reason with the place.
+
+        refused_presets also names own presets that were only given another name.
+        """
+        try:
+            self.__m_document: UserSettingsDocument = document
+            self.__m_refused: tuple[str, ...] = refused
+            self.__m_refused_presets: tuple[str, ...] = refused_presets
+            self.__m_upgraded: bool = upgraded
+        except Exception as exc:
+            raise ValueError("Failed to initialize ParsedSettings") from exc
+        finally:
+            pass
+
+    def m_get_document(self) -> UserSettingsDocument:
+        """Return the usable settings."""
+        try:
+            return self.__m_document
+        except Exception as exc:
+            raise RuntimeError("Failed to read the settings document") from exc
+        finally:
+            pass
+
+    def m_get_refused(self) -> tuple[str, ...]:
+        """Return the parts that got a default; the equalizer presets keep their own list."""
+        try:
+            return self.__m_refused
+        except Exception as exc:
+            raise RuntimeError("Failed to read the refused parts") from exc
+        finally:
+            pass
+
+    def m_was_upgraded(self) -> bool:
+        """Return True when the object had an older schema version."""
+        try:
+            return self.__m_upgraded
+        except Exception as exc:
+            raise RuntimeError("Failed to read the upgrade flag") from exc
+        finally:
+            pass
+
+    def m_as_complete(self) -> ServiceResult[UserSettingsDocument]:
+        """Return the document, or an error that names every refused part."""
+        try:
+            problems = (*self.__m_refused, *self.__m_refused_presets)
+            if problems:
+                return ServiceResult.s_Err("; ".join(problems), code=StatusCode.INVALID_PARAMETER)
+            return ServiceResult.s_Ok(self.__m_document)
+        except Exception as exc:
+            return ServiceResult.s_Err(str(exc), code=StatusCode.ERROR)
+        finally:
+            pass

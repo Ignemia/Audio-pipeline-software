@@ -1,24 +1,15 @@
 """Aggregate root holding the complete serializable workstation configuration."""
 
 from src import AppMetadata
-from src.config.default_settings_factory import DefaultSettingsFactory
+from src.common import NodeIdNormalizer
 from src.config.eq_preset_library_model import EqPresetLibraryModel
-from src.config.eq_preset_section_reader import EqPresetSectionReader
 from src.config.global_settings_model import GlobalSettingsModel
 from src.config.node_position2_d import NodePosition2D
 from src.config.node_settings_model import NodeSettingsModel
 from src.config.settings_json_keys import SettingsJsonKeys
 from src.config.settings_schema_constants import SettingsSchemaConstants
-from src.config.settings_schema_migrator import SettingsSchemaMigrator
 from src.config.ui_window_settings import UiWindowSettings
-from src.config.user_settings_document.utils import (
-    Config_Normalize_Active_Nodes,
-    Config_Parse_Graph_Section,
-    Config_Parse_Layout_And_Ui,
-    Config_Parse_Nodes_Section,
-)
-from src.dsp_core import ServiceResult, StatusCode
-from src.dsp_graph import AuditionSelection, GraphEdge
+from src.dsp_graph import AuditionSelection, GraphConstants, GraphEdge
 
 
 class UserSettingsDocument:
@@ -243,111 +234,16 @@ class UserSettingsDocument:
     def s_NormalizeActiveNodes(raw_active: list[object]) -> list[str]:
         """Normalize active node IDs and guarantee mandatory input/output endpoints."""
         try:
-            return Config_Normalize_Active_Nodes(raw_active)
+            cleaned = [
+                NodeIdNormalizer.s_Normalize(item)
+                for item in raw_active
+                if isinstance(item, str) and item.strip()
+            ]
+            for required_id in (GraphConstants.INPUT_NODE_ID, GraphConstants.OUTPUT_NODE_ID):
+                if required_id not in cleaned:
+                    cleaned.append(required_id)
+            return list(dict.fromkeys(cleaned))
         except Exception as exc:
             raise RuntimeError("Failed to normalize the active nodes") from exc
-        finally:
-            pass
-
-    @staticmethod
-    def s_FromDict(
-        raw: object,
-        strict: bool = False,
-    ) -> ServiceResult["UserSettingsDocument"]:
-        """Parse settings JSON object (strict for PUT API, lenient per-field for disk load)."""
-        try:
-            if not isinstance(raw, dict):
-                return ServiceResult.s_Err(
-                    SettingsSchemaConstants.MSG_INVALID_ROOT,
-                    code=StatusCode.INVALID_PARAMETER,
-                )
-
-            defaults = DefaultSettingsFactory.s_CreateDefaultDocument()
-            raw_ver = raw.get(
-                SettingsJsonKeys.SCHEMA_VERSION,
-                SettingsSchemaConstants.CURRENT_SCHEMA_VERSION,
-            )
-            version = SettingsSchemaMigrator.s_ParseSchemaVersion(raw_ver)
-            parsed_ver = version.m_get_data()
-            if version.m_is_err() or parsed_ver is None:
-                return version.m_as_error()
-
-            app_ver = str(raw.get(SettingsJsonKeys.APP_VERSION, AppMetadata.VERSION))
-            saved_iso = str(
-                raw.get(SettingsJsonKeys.SAVED_AT_ISO, defaults.m_get_saved_at_iso())
-            )
-
-            global_cfg = defaults.m_get_global_settings()
-            if SettingsJsonKeys.GLOBAL in raw:
-                raw_global = raw[SettingsJsonKeys.GLOBAL]
-                if strict:
-                    global_result = GlobalSettingsModel.s_FromDict(raw_global)
-                    parsed_global = global_result.m_get_data()
-                    if global_result.m_is_err() or parsed_global is None:
-                        return ServiceResult.s_Err(
-                            global_result.m_get_message(), code=StatusCode.INVALID_PARAMETER
-                        )
-                    global_cfg = parsed_global
-                else:
-                    global_cfg, _ = GlobalSettingsModel.s_FromDictLenient(raw_global)
-
-            nodes_res = Config_Parse_Nodes_Section(raw, defaults.m_get_nodes(), strict)
-            merged_nodes = nodes_res.m_get_data()
-            if nodes_res.m_is_err() or merged_nodes is None:
-                return ServiceResult.s_Err(
-                    nodes_res.m_get_message(), code=StatusCode.INVALID_PARAMETER
-                )
-
-            graph_res = Config_Parse_Graph_Section(
-                raw,
-                defaults.m_get_active_nodes(),
-                defaults.m_get_edges(),
-                defaults.m_get_audition(),
-                strict,
-            )
-            graph_data = graph_res.m_get_data()
-            if graph_res.m_is_err() or graph_data is None:
-                return ServiceResult.s_Err(
-                    graph_res.m_get_message(), code=StatusCode.INVALID_PARAMETER
-                )
-            active_nodes, edges, audition = graph_data
-
-            layout_res = Config_Parse_Layout_And_Ui(
-                raw, defaults.m_get_node_positions(), defaults.m_get_ui(), strict
-            )
-            layout_data = layout_res.m_get_data()
-            if layout_res.m_is_err() or layout_data is None:
-                return ServiceResult.s_Err(
-                    layout_res.m_get_message(), code=StatusCode.INVALID_PARAMETER
-                )
-            merged_positions, ui_cfg = layout_data
-
-            eq_presets = EqPresetSectionReader.s_ReadSaved(
-                raw.get(SettingsJsonKeys.EQ_PRESETS), can_rename=not strict
-            )
-            if strict and eq_presets.m_get_problems():
-                return ServiceResult.s_Err(
-                    "; ".join(eq_presets.m_get_problems()), code=StatusCode.INVALID_PARAMETER
-                )
-
-            doc = UserSettingsDocument(
-                schema_version=SettingsSchemaConstants.CURRENT_SCHEMA_VERSION,
-                app_version=app_ver,
-                saved_at_iso=saved_iso,
-                global_settings=global_cfg,
-                nodes=merged_nodes,
-                active_nodes=active_nodes,
-                edges=edges,
-                node_positions=merged_positions,
-                audition=audition,
-                ui=ui_cfg,
-                eq_presets=eq_presets,
-            )
-            return ServiceResult.s_Ok(doc, SettingsSchemaConstants.MSG_DOCUMENT_PARSED)
-        except Exception as exc:
-            return ServiceResult.s_Err(
-                f"{SettingsSchemaConstants.MSG_INVALID_ROOT}: {exc}",
-                code=StatusCode.INVALID_PARAMETER,
-            )
         finally:
             pass

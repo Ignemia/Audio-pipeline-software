@@ -9,10 +9,10 @@ from src.config import (
     DefaultSettingsFactory,
     SettingsUpgradeV2,
     SettingsUpgradeV3,
-    UserSettingsDocument,
 )
 from src.dsp_nodes.compressor import CompressorNode, CompressorPresetCatalog
 from src.dsp_nodes.limiter import LimiterPresetCatalog, PeakLimiterNode
+from tests.support.parsed_document import ParsedDocument
 from tests.support.v4_migration_test_data import V4MigrationTestData
 
 # Parameters the app starts with on purpose with another value than the bare node.
@@ -79,8 +79,7 @@ class TestSchemaV4FactoryDefaults:
                 migrated = data.c_MigrateOk(
                     data.c_V3Doc(comp=comp or None, limiter=limiter or None)
                 )
-                doc = UserSettingsDocument.s_FromDict(migrated).m_get_data()
-                assert doc is not None
+                doc = ParsedDocument.s_Of(migrated)
                 comp_params = doc.m_get_nodes()["comp"].m_get_params()
                 limiter_params = doc.m_get_nodes()["limiter"].m_get_params()
                 assert CompressorNode().m_apply_parameter_batch(comp_params).m_is_ok()

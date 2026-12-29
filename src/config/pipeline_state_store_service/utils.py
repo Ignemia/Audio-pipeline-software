@@ -8,8 +8,6 @@ from src.config.global_settings_model import GlobalSettingsModel
 from src.config.node_position2_d import NodePosition2D
 from src.config.runtime_environment_policy import RuntimeEnvironmentPolicy
 from src.config.settings_json_keys import SettingsJsonKeys
-from src.config.settings_schema_constants import SettingsSchemaConstants
-from src.config.settings_schema_migrator import SettingsSchemaMigrator
 from src.config.state_store_constants import StateStoreConstants
 from src.config.user_settings_document import UserSettingsDocument
 from src.dsp_core import ServiceResult, StatusCode
@@ -141,35 +139,6 @@ def Config_Merge_Node_Positions_Map(
     except Exception as exc:
         return Config_Failed(
             StateStoreConstants.MSG_POSITIONS_FAILED, exc, code=StatusCode.INVALID_PARAMETER
-        )
-    finally:
-        pass
-
-
-def Config_Migrate_And_Parse_Document(
-    raw_data: dict[str, object],
-    strict: bool,
-) -> ServiceResult[UserSettingsDocument]:
-    """Migrate and parse a full replacement settings dictionary."""
-    try:
-        if not isinstance(raw_data, dict):
-            return ServiceResult.s_Err(
-                SettingsSchemaConstants.MSG_INVALID_ROOT,
-                code=StatusCode.INVALID_PARAMETER,
-            )
-        mig_res = SettingsSchemaMigrator.s_Migrate(raw_data)
-        mig_data = mig_res.m_get_data()
-        if mig_res.m_is_err() or mig_data is None:
-            return mig_res.m_as_error()
-
-        doc_res = UserSettingsDocument.s_FromDict(mig_data, strict=strict)
-        parsed_doc = doc_res.m_get_data()
-        if doc_res.m_is_err() or parsed_doc is None:
-            return doc_res.m_as_error()
-        return ServiceResult.s_Ok(parsed_doc)
-    except Exception as exc:
-        return Config_Failed(
-            StateStoreConstants.MSG_REPLACE_FAILED, exc, code=StatusCode.INVALID_PARAMETER
         )
     finally:
         pass

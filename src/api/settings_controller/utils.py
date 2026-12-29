@@ -83,19 +83,12 @@ def Api_Keep_Omitted_Presets(
 def Api_Validate_Document_Against_Graph(
     graph: AudioGraphService | None,
     env_policy: RuntimeEnvironmentPolicy,
-    raw_doc: dict[str, object],
+    doc: UserSettingsDocument,
 ) -> ServiceResult[bool]:
     """Validate graph edges, audition targets and every node's parameter values."""
     try:
         if graph is None:
             return ServiceResult.s_Ok(True)
-
-        doc_res = UserSettingsDocument.s_FromDict(raw_doc, strict=True)
-        doc = doc_res.m_get_data()
-        if doc_res.m_is_err() or doc is None:
-            return ServiceResult.s_Err(
-                doc_res.m_get_message(), code=StatusCode.INVALID_PARAMETER
-            )
 
         for edge in doc.m_get_edges():
             src = edge.m_get_source_id()

@@ -4,7 +4,7 @@ from pathlib import Path
 
 import numpy as np
 
-from src.config import SettingsRuntimeHydrator, UserSettingsDocument
+from src.config import SettingsDocumentReader, SettingsRuntimeHydrator
 from src.dsp_graph import AuditionMode
 from tests.support.api_harness import ApiHarness
 
@@ -127,8 +127,8 @@ class TestPhase3AuditionAndUiApi:
             )
             assert code_bad == 400
 
-            doc_empty_res = UserSettingsDocument.s_FromDict(
-                h.m_state_store.m_get_state_dict(), strict=True
+            doc_empty_res = SettingsDocumentReader.s_ReadComplete(
+                h.m_state_store.m_get_state_dict()
             )
             doc_empty = doc_empty_res.m_get_data()
             assert doc_empty_res.m_is_ok() and doc_empty is not None
@@ -156,8 +156,8 @@ class TestPhase3AuditionAndUiApi:
                 )[0]
                 == 200
             )
-            doc_out = UserSettingsDocument.s_FromDict(
-                h.m_state_store.m_get_state_dict(), strict=True
+            doc_out = SettingsDocumentReader.s_ReadComplete(
+                h.m_state_store.m_get_state_dict()
             ).m_get_data()
             assert doc_out is not None
             assert hydrator.m_hydrate_runtime(doc_out, preserve_monitor=True).m_is_ok()

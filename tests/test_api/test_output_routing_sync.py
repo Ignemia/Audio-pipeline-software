@@ -7,7 +7,11 @@ from src.audio import (
     OutputSinkJsonKeys,
     OutputSinkState,
 )
-from src.config import OutputRoutingSettings, SettingsJsonKeys, UserSettingsDocument
+from src.config import (
+    OutputRoutingSettings,
+    SettingsDocumentReader,
+    SettingsJsonKeys,
+)
 from tests.support.output_routing_rig import OutputRoutingRig
 
 CABLE = OutputRoutingRig.CABLE
@@ -184,7 +188,7 @@ class TestOutputRoutingSync:
                 glob[SettingsJsonKeys.MONITOR_OUTPUT_TARGET] = "hardware"
                 glob[SettingsJsonKeys.MONITOR_DEVICE_NAME] = PHONES
                 raw[SettingsJsonKeys.GLOBAL] = glob
-                document = UserSettingsDocument.s_FromDict(raw, strict=True).m_get_data()
+                document = SettingsDocumentReader.s_ReadComplete(raw).m_get_data()
                 assert document is not None
                 assert rig.m_settings.m_apply_imported_document(document).m_is_ok()
                 master = self.s_Sink(rig, OutputSinkJsonKeys.MASTER)

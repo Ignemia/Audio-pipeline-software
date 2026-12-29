@@ -16,17 +16,18 @@ from src.config import (
     NumericClampHelper,
     OverarchingPresetId,
     PipelineStateStoreService,
+    SettingsDocumentReader,
     SettingsJsonKeys,
     SettingsSchemaConstants,
     SettingsSchemaMigrator,
     SettingsUpgradeV1,
     SettingsUpgradeV2,
     UiWindowSettings,
-    UserSettingsDocument,
 )
 from src.dsp_core import NodeConfigMode, StatusCode
 from src.dsp_graph import GraphEdge
 from tests.support.eq_preset_library_rig import EqPresetLibraryRig
+from tests.support.parsed_document import ParsedDocument
 from tests.support.strict_refusal_cases import StrictRefusalCases
 
 
@@ -84,23 +85,20 @@ class TestSettingsSchema:
                 "hidden": ["radio"],
             }
             assert raw != doc.m_to_dict()
-            parsed_res = UserSettingsDocument.s_FromDict(raw, strict=True)
+            parsed_res = SettingsDocumentReader.s_ReadComplete(raw)
             assert parsed_res.m_is_ok()
             parsed = parsed_res.m_get_data()
             assert parsed is not None
             assert parsed.m_to_dict() == raw
 
-            partial_bad = {
+            partial_bad: dict[str, object] = {
                 SettingsJsonKeys.GLOBAL: {
                     SettingsJsonKeys.APP_MODE: "adv",
                     SettingsJsonKeys.HARDWARE_TIER: "budget",
                     SettingsJsonKeys.BUFFER_SIZE: 999,
                 }
             }
-            lenient_res = UserSettingsDocument.s_FromDict(partial_bad, strict=False)
-            assert lenient_res.m_is_ok()
-            lenient_doc = lenient_res.m_get_data()
-            assert lenient_doc is not None
+            lenient_doc = ParsedDocument.s_Of(partial_bad)
             assert lenient_doc.m_get_global_settings().m_get_app_mode() == NodeConfigMode.ADVANCED
             assert lenient_doc.m_get_global_settings().m_get_hardware_tier() == HardwareTier.BUDGET
             assert (
@@ -108,7 +106,12 @@ class TestSettingsSchema:
                 == BufferSizePreset.LOW_LATENCY
             )
 
-            strict_res = UserSettingsDocument.s_FromDict(partial_bad, strict=True)
+            strict_res = SettingsDocumentReader.s_ReadComplete(
+                {
+                    SettingsJsonKeys.SCHEMA_VERSION: SettingsSchemaConstants.CURRENT_SCHEMA_VERSION,
+                    **partial_bad,
+                }
+            )
             assert strict_res.m_is_err()
         except Exception:
             raise
@@ -129,7 +132,7 @@ class TestSettingsSchema:
             assert store.m_initialize().m_is_ok()
             before = store.m_get_document_snapshot().m_to_dict()
 
-            refused = store.m_replace_document({**before, **broken}, strict=True)
+            refused = SettingsDocumentReader.s_ReadComplete({**before, **broken})
 
             assert refused.m_is_err()
             assert refused.m_get_code() == StatusCode.INVALID_PARAMETER
@@ -190,10 +193,7 @@ class TestSettingsSchema:
                 == SettingsSchemaConstants.CURRENT_SCHEMA_VERSION
             )
 
-            doc_res = UserSettingsDocument.s_FromDict(mig_data, strict=False)
-            assert doc_res.m_is_ok()
-            doc = doc_res.m_get_data()
-            assert doc is not None
+            doc = ParsedDocument.s_Of(mig_data)
             assert doc.m_get_global_settings().m_get_app_mode() == NodeConfigMode.ADVANCED
             assert doc.m_get_global_settings().m_get_buffer_size() == BufferSizePreset.BALANCED
 
@@ -243,8 +243,7 @@ class TestSettingsSchema:
                 mig_te[SettingsJsonKeys.SCHEMA_VERSION]
                 == SettingsSchemaConstants.CURRENT_SCHEMA_VERSION
             )
-            doc_te = UserSettingsDocument.s_FromDict(mig_te).m_get_data()
-            assert doc_te is not None
+            doc_te = ParsedDocument.s_Of(mig_te)
             assert doc_te.m_get_active_nodes() == [
                 "input",
                 "aec",
@@ -279,8 +278,7 @@ class TestSettingsSchema:
             }
             res_full = SettingsSchemaMigrator.s_Migrate(v1_full)
             assert res_full.m_is_ok()
-            doc_full = UserSettingsDocument.s_FromDict(res_full.m_get_data()).m_get_data()
-            assert doc_full is not None
+            doc_full = ParsedDocument.s_Of(res_full.m_get_data())
             assert len(doc_full.m_get_active_nodes()) == 10
             assert "aec" in doc_full.m_get_active_nodes()
             assert len(doc_full.m_get_edges()) == 9
@@ -302,8 +300,7 @@ class TestSettingsSchema:
             }
             res_custom = SettingsSchemaMigrator.s_Migrate(v1_custom)
             assert res_custom.m_is_ok()
-            doc_custom = UserSettingsDocument.s_FromDict(res_custom.m_get_data()).m_get_data()
-            assert doc_custom is not None
+            doc_custom = ParsedDocument.s_Of(res_custom.m_get_data())
             assert doc_custom.m_get_active_nodes() == ["input", "gate", "output"]
             assert len(doc_custom.m_get_edges()) == 2
             assert doc_custom.m_get_node_positions()["node-gate"].m_get_x() == 417.5
@@ -382,8 +379,7 @@ class TestSettingsSchema:
                 mig_def[SettingsJsonKeys.SCHEMA_VERSION]
                 == SettingsSchemaConstants.CURRENT_SCHEMA_VERSION
             )
-            doc_def = UserSettingsDocument.s_FromDict(mig_def).m_get_data()
-            assert doc_def is not None
+            doc_def = ParsedDocument.s_Of(mig_def)
             assert doc_def.m_get_active_nodes() == [
                 "input",
                 "aec",
@@ -435,8 +431,7 @@ class TestSettingsSchema:
             }
             res_cust = SettingsSchemaMigrator.s_Migrate(v2_custom)
             assert res_cust.m_is_ok()
-            doc_cust = UserSettingsDocument.s_FromDict(res_cust.m_get_data()).m_get_data()
-            assert doc_cust is not None
+            doc_cust = ParsedDocument.s_Of(res_cust.m_get_data())
             assert [
                 (e.m_get_source_id(), e.m_get_target_id()) for e in doc_cust.m_get_edges()
             ] == [
@@ -461,8 +456,7 @@ class TestSettingsSchema:
             }
             res_perm = SettingsSchemaMigrator.s_Migrate(v2_permuted)
             assert res_perm.m_is_ok()
-            doc_perm = UserSettingsDocument.s_FromDict(res_perm.m_get_data()).m_get_data()
-            assert doc_perm is not None
+            doc_perm = ParsedDocument.s_Of(res_perm.m_get_data())
             assert doc_perm.m_get_active_nodes() == [
                 "input",
                 "aec",

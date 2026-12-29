@@ -2,7 +2,7 @@
 
 from copy import deepcopy
 from datetime import datetime, timezone
-from typing import TYPE_CHECKING, ClassVar
+from typing import ClassVar
 
 from src import AppMetadata
 from src.common import NodeIdNormalizer
@@ -12,6 +12,7 @@ from src.config.node_position2_d import NodePosition2D
 from src.config.node_settings_model import NodeSettingsModel
 from src.config.settings_schema_constants import SettingsSchemaConstants
 from src.config.ui_window_settings import UiWindowSettings
+from src.config.user_settings_document import UserSettingsDocument
 from src.dsp_core import DspBaseConstants, NodeConfigMode
 from src.dsp_graph import AuditionSelection, GraphConstants, GraphEdge
 from src.dsp_math import CurveType
@@ -20,9 +21,6 @@ from src.dsp_nodes.denoise import DenoiseParameterConfig
 from src.dsp_nodes.eq import EqConstants
 from src.dsp_nodes.io_common import IoNodeConstants
 from src.dsp_nodes.limiter import LimiterConstants
-
-if TYPE_CHECKING:
-    from src.config.user_settings_document import UserSettingsDocument
 
 
 class DefaultSettingsFactory:
@@ -261,11 +259,9 @@ class DefaultSettingsFactory:
             pass
 
     @staticmethod
-    def s_CreateDefaultDocument() -> "UserSettingsDocument":
+    def s_CreateDefaultDocument() -> UserSettingsDocument:
         """Build complete factory-default UserSettingsDocument."""
         try:
-            from src.config.user_settings_document import UserSettingsDocument
-
             return UserSettingsDocument(
                 schema_version=SettingsSchemaConstants.CURRENT_SCHEMA_VERSION,
                 app_version=AppMetadata.VERSION,

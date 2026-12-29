@@ -9,6 +9,7 @@ import pytest
 from src.config import (
     DefaultSettingsFactory,
     ImportAction,
+    SettingsDocumentReader,
     SettingsExportService,
     SettingsJsonKeys,
     StorageConstants,
@@ -205,7 +206,7 @@ class TestEqPresetTransfer:
             assert status["warnings"] == []
             again.m_save("Next")
             assert [own["title"] for own in again.m_file()[SECTION]["own"]] == [*titles, "Next"]
-            strict = UserSettingsDocument.s_FromDict(raw, strict=True)
+            strict = SettingsDocumentReader.s_ReadComplete(raw)
             assert strict.m_is_err()
         except Exception:
             raise
@@ -244,7 +245,7 @@ class TestEqPresetTransfer:
             assert again.m_equalizer().m_get_active_preset() == "boost"
             assert again.m_titles() == []
             assert again.m_store.m_get_sync_status().m_to_dict()["warnings"]
-            assert UserSettingsDocument.s_FromDict(raw, strict=True).m_is_err()
+            assert SettingsDocumentReader.s_ReadComplete(raw).m_is_err()
         except Exception:
             raise
         finally:

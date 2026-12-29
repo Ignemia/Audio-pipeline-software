@@ -3,11 +3,9 @@
 import json
 from pathlib import Path
 
+from src.config.settings_document_reader import SettingsDocumentReader
 from src.config.settings_file_content import SettingsFileContent
-from src.config.settings_schema_constants import SettingsSchemaConstants
-from src.config.settings_schema_migrator import SettingsSchemaMigrator
 from src.config.storage_constants import StorageConstants
-from src.config.user_settings_document import UserSettingsDocument
 from src.dsp_core import ServiceResult, StatusCode
 
 
@@ -42,24 +40,11 @@ class SettingsFileReader:
                     code=StatusCode.INVALID_PARAMETER,
                 )
 
-            if not isinstance(decoded, dict):
-                return ServiceResult.s_Err(
-                    SettingsSchemaConstants.MSG_INVALID_ROOT,
-                    code=StatusCode.INVALID_PARAMETER,
-                )
-
-            migrated = SettingsSchemaMigrator.s_NeedsMigration(decoded)
-            mig_res = SettingsSchemaMigrator.s_Migrate(decoded)
-            mig_data = mig_res.m_get_data()
-            if mig_res.m_is_err() or mig_data is None:
-                return mig_res.m_as_error()
-
-            doc_res = UserSettingsDocument.s_FromDict(mig_data, strict=False)
-            doc = doc_res.m_get_data()
-            if doc_res.m_is_err() or doc is None:
-                return doc_res.m_as_error()
-
-            return ServiceResult.s_Ok(SettingsFileContent(doc, migrated, raw_text))
+            reading = SettingsDocumentReader.s_Read(decoded)
+            parsed = reading.m_get_data()
+            if reading.m_is_err() or parsed is None:
+                return reading.m_as_error()
+            return ServiceResult.s_Ok(SettingsFileContent(parsed, raw_text))
         except Exception as exc:
             return ServiceResult.s_Err(
                 f"{StorageConstants.MSG_READ_ERR} '{file_path}': {exc}",

@@ -24,6 +24,7 @@ from src.api.settings_layout_updater import SettingsLayoutUpdater
 from src.config import (
     PipelineStateStoreService,
     RuntimeEnvironmentPolicy,
+    SettingsDocumentReader,
     SettingsExportConstants,
     SettingsExportService,
     SettingsImportService,
@@ -186,13 +187,17 @@ class SettingsController(BaseApiController):
                 raw_doc = Api_Keep_Omitted_Global(raw_doc, saved_doc.m_get_global_settings())
                 raw_doc = Api_Keep_Omitted_Presets(raw_doc, saved_doc.m_get_eq_presets())
 
+                reading = SettingsDocumentReader.s_ReadComplete(raw_doc)
+                wanted = reading.m_get_data()
+                if reading.m_is_err() or wanted is None:
+                    return reading.m_as_error()
                 validation = Api_Validate_Document_Against_Graph(
-                    self.__m_graph, self.__m_env_policy, raw_doc
+                    self.__m_graph, self.__m_env_policy, wanted
                 )
                 if validation.m_is_err():
                     return validation.m_as_error()
 
-                replacement = self.__m_state_store.m_replace_document(raw_doc, strict=True)
+                replacement = self.__m_state_store.m_store_document(wanted)
                 doc = replacement.m_get_data()
                 if replacement.m_is_err() or doc is None:
                     return replacement.m_as_error()
@@ -310,7 +315,7 @@ class SettingsController(BaseApiController):
         try:
             with self.__m_lock:
                 checked = Api_Validate_Document_Against_Graph(
-                    self.__m_graph, self.__m_env_policy, document.m_to_dict()
+                    self.__m_graph, self.__m_env_policy, document
                 )
                 if checked.m_is_err():
                     return checked.m_as_error()

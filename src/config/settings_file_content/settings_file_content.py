@@ -1,16 +1,16 @@
 """What one readable settings file held."""
 
+from src.config.parsed_settings import ParsedSettings
 from src.config.user_settings_document import UserSettingsDocument
 
 
 class SettingsFileContent:
-    """Immutable result of reading a settings file: document, upgrade flag and text."""
+    """Immutable result of reading a settings file: what it held and its text."""
 
-    def __init__(self, document: UserSettingsDocument, migrated: bool, raw_text: str) -> None:
+    def __init__(self, parsed: ParsedSettings, raw_text: str) -> None:
         """raw_text is the file as it is on disk, before any upgrade."""
         try:
-            self.__m_document: UserSettingsDocument = document
-            self.__m_migrated: bool = migrated
+            self.__m_parsed: ParsedSettings = parsed
             self.__m_raw_text: str = raw_text
         except Exception as exc:
             raise ValueError("Failed to initialize SettingsFileContent") from exc
@@ -20,7 +20,7 @@ class SettingsFileContent:
     def m_get_document(self) -> UserSettingsDocument:
         """Return the parsed document."""
         try:
-            return self.__m_document
+            return self.__m_parsed.m_get_document()
         except Exception as exc:
             raise RuntimeError("Failed to read the settings document") from exc
         finally:
@@ -29,7 +29,7 @@ class SettingsFileContent:
     def m_was_migrated(self) -> bool:
         """Return True when the file has an older schema version."""
         try:
-            return self.__m_migrated
+            return self.__m_parsed.m_was_upgraded()
         except Exception as exc:
             raise RuntimeError("Failed to read the upgrade flag") from exc
         finally:

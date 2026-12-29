@@ -14,10 +14,10 @@ from src.config import (
     SettingsSchemaMigrator,
     SettingsUpgradeV7,
     StorageConstants,
-    UserSettingsDocument,
 )
 from tests.support.eq_preset_library_rig import EqPresetLibraryRig as Rig
 from tests.support.loader_probe import LoaderProbe
+from tests.support.parsed_document import ParsedDocument
 
 SECTION = SettingsJsonKeys.EQ_PRESETS
 
@@ -88,10 +88,7 @@ class TestSchema8Upgrade:
         """ "_activePreset" would otherwise bring the old name back while loading."""
         try:
             raw = self.c_Old(None, [1.0] * 10, _activePreset="warm")
-            document = UserSettingsDocument.s_FromDict(
-                SettingsSchemaMigrator.s_Migrate(raw).m_get_data()
-            ).m_get_data()
-            assert document is not None
+            document = ParsedDocument.s_Of(SettingsSchemaMigrator.s_Migrate(raw).m_get_data())
             assert document.m_get_nodes()["eq"].m_get_active_preset() is None
         except Exception:
             raise

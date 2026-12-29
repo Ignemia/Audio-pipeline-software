@@ -9,9 +9,9 @@ import pytest
 from src.api import ApiResponseKeys, ApiRouteConstants
 from src.config import SettingsJsonKeys, StateStoreConstants, StateStoreJsonKeys
 from src.config.node_settings_model import NodeSettingsModel
-from src.config.user_settings_document import UserSettingsDocument
 from src.dsp_core import NodeConfigMode, ServiceResult
 from tests.support.api_harness import ApiHarness
+from tests.support.parsed_document import ParsedDocument
 from tests.support.review_fix_constants import ReviewFixConstants as C
 
 
@@ -54,13 +54,32 @@ class TestSettingsParamValidationApi:
         finally:
             h.m_shutdown()
 
+    def test_put_settings_upgrades_a_document_of_an_older_version(self, tmp_path: Path) -> None:
+        """Verify an old document is checked after its upgrade, when its keys have today's names."""
+        h = ApiHarness(tmp_path / "cfg", tmp_path / "rec")
+        try:
+            doc = h.m_state_store.m_get_state_dict()
+            doc[SettingsJsonKeys.SCHEMA_VERSION] = 5
+            nodes = doc[SettingsJsonKeys.NODES]
+            assert isinstance(nodes, dict)
+            params = nodes["denoise"][SettingsJsonKeys.PARAMS]
+            params.pop("device")
+            params["adapter"] = 1
+            code, resp = h.m_request_json("PUT", C.SETTINGS_PATH, {"settings": doc})
+            assert code == HTTPStatus.OK, resp
+            saved = h.m_state_store.m_get_document_snapshot().m_get_nodes()["denoise"]
+            assert "adapter" not in saved.m_get_params()
+            assert "device" in saved.m_get_params()
+        except Exception:
+            raise
+        finally:
+            h.m_shutdown()
+
     def test_hydration_drops_only_the_invalid_key_and_warns(self, tmp_path: Path) -> None:
         """Verify a saved file with one bad value keeps the node's other params and enabled."""
         h = ApiHarness(tmp_path / "cfg", tmp_path / "rec")
         try:
-            doc_res = UserSettingsDocument.s_FromDict(self.c_DocWithBadGate(h))
-            doc = doc_res.m_get_data()
-            assert doc_res.m_is_ok() and doc is not None, doc_res.m_get_message()
+            doc = ParsedDocument.s_Of(self.c_DocWithBadGate(h))
             hyd = h.m_hydrator.m_hydrate_runtime(doc)
             data = hyd.m_get_data()
             assert hyd.m_is_ok() and isinstance(data, dict), hyd.m_get_message()
@@ -131,8 +150,7 @@ class TestSettingsParamValidationApi:
         """Verify the startup/import cleanup keeps valid values, enabled and mode."""
         h = ApiHarness(tmp_path / "cfg", tmp_path / "rec")
         try:
-            doc = UserSettingsDocument.s_FromDict(self.c_DocWithBadGate(h)).m_get_data()
-            assert doc is not None
+            doc = ParsedDocument.s_Of(self.c_DocWithBadGate(h))
             cleaned, removed = h.m_hydrator.m_strip_invalid_params(doc)
             gate = cleaned.m_get_nodes()[C.GATE_ID]
             assert removed == 1 and C.BAD_KEY not in gate.m_get_params()

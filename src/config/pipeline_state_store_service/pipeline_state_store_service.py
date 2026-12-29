@@ -17,7 +17,6 @@ from src.config.pipeline_state_store_service.utils import (
     Config_Drop_Locked_Nodes,
     Config_Failed,
     Config_Merge_Node_Positions_Map,
-    Config_Migrate_And_Parse_Document,
 )
 from src.config.runtime_environment_policy import RuntimeEnvironmentPolicy
 from src.config.settings_load_outcome import SettingsLoadOutcome
@@ -376,24 +375,6 @@ class PipelineStateStoreService(ISettingsDocumentStore):
                 return ServiceResult.s_Ok(ui_cfg, StateStoreConstants.MSG_LAYOUT_UPDATED)
         except Exception as exc:
             return Config_Failed(StateStoreConstants.MSG_UI_WINDOW_FAILED, exc)
-        finally:
-            pass
-
-    def m_replace_document(
-        self,
-        raw_data: dict[str, object],
-        strict: bool = True,
-    ) -> ServiceResult[UserSettingsDocument]:
-        """Migrate, validate (strictly unless strict is False) and persist a full replacement."""
-        try:
-            parse_res = Config_Migrate_And_Parse_Document(raw_data, strict)
-            parsed_doc = parse_res.m_get_data()
-            if parse_res.m_is_err() or parsed_doc is None:
-                return parse_res.m_as_error()
-
-            return self.m_store_document(parsed_doc)
-        except Exception as exc:
-            return Config_Failed(StateStoreConstants.MSG_REPLACE_FAILED, exc)
         finally:
             pass
 
