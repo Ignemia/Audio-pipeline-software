@@ -71,14 +71,14 @@ watch(() => [props.nodeState.cutoff, props.nodeState.slope, props.nodeState.qFac
           <span class="ra-param-name-wrap"><span>Cutoff Frequency</span><HelpBtn help-key="hpf_cutoff" /></span>
           <span id="val-hpf-cut" class="ra-param-val">{{ nodeState.cutoff }} Hz</span>
         </div>
-        <input type="range" aria-label="Cutoff Frequency" class="ra-param-slider" :min="HpfUiConstants.MIN_CUTOFF_HZ" :max="HpfUiConstants.MAX_CUTOFF_HZ" step="5" :value="nodeState.cutoff" @input="nodeState.cutoff = parseInt(inputValue($event))">
+        <input type="range" aria-label="Cutoff Frequency" class="ra-param-slider" v-bind="HpfUiConstants.CUTOFF_SLIDER" :value="nodeState.cutoff" @input="nodeState.cutoff = parseInt(inputValue($event))">
       </div>
       <div class="ra-param-card">
         <div class="ra-param-label-row">
           <span class="ra-param-name-wrap"><span>Q Resonance Factor</span><HelpBtn help-key="hpf_q" /></span>
           <span id="val-hpf-q" class="ra-param-val">{{ Number(nodeState.qFactor ?? HpfUiConstants.NEUTRAL_Q).toFixed(3) }}</span>
         </div>
-        <input type="range" aria-label="Q Resonance Factor" class="ra-param-slider" min="0.5" max="2.0" step="0.05" :value="nodeState.qFactor" @input="setQ(inputValue($event))">
+        <input type="range" aria-label="Q Resonance Factor" class="ra-param-slider" v-bind="HpfUiConstants.Q_SLIDER" :value="nodeState.qFactor" @input="setQ(inputValue($event))">
       </div>
       <div class="ra-param-card ra-param-card--wide">
         <div class="ra-param-label-row">

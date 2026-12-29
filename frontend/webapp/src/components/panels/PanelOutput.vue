@@ -1,6 +1,7 @@
 <script setup lang="ts">
 // The dialog of the virtual output: where it goes, its gain and its volume cap.
 import { computed } from 'vue';
+import { IoUiConstants } from '../../constants/ioUiConstants';
 import type { NodeBaseState, NodeId } from '../../types/pipeline';
 import { num } from '../../workstation/apiValues';
 import HelpBtn from './HelpBtn.vue';
@@ -33,7 +34,7 @@ const smoothing = computed(() => smoothingSlider(num(props.nodeState.gainSmoothM
             <span class="ra-param-name-wrap"><span>Output Volume Cap (Ceiling)</span><HelpBtn help-key="io_cap" /></span>
             <span id="val-io-cap" class="ra-param-val">{{ outCap.toFixed(1) }} dBFS</span>
           </div>
-          <input type="range" aria-label="Output Volume Cap (Ceiling)" class="ra-param-slider" min="-36" max="0" step="0.5" :value="outCap" @input="nodeState.outputCap = parseFloat(inputValue($event))">
+          <input type="range" aria-label="Output Volume Cap (Ceiling)" class="ra-param-slider" v-bind="IoUiConstants.CAP_SLIDER" :value="outCap" @input="nodeState.outputCap = parseFloat(inputValue($event))">
         </div>
         <ParamSlider v-if="adv" class="ra-param-card--wide" :slider="smoothing" @change="nodeState.gainSmoothMs = $event" />
       </template>

@@ -33,7 +33,7 @@ test('every setting changes the drawn curve', () => {
 test('the neutral Q gives 3 dB less at the cutoff, and the strongest resonance stays in the picture', () => {
   for (const slope of SLOPES) {
     assert.ok(Math.abs(hpfGainDb(85, 85, slope, HpfUiConstants.NEUTRAL_Q) + 3.01) < 0.02, slope);
-    for (const y of drawn(HpfUiConstants.MAX_CUTOFF_HZ, slope, 2)) assert.ok(y > 0, slope);
+    for (const y of drawn(HpfUiConstants.CUTOFF_SLIDER.max, slope, 2)) assert.ok(y > 0, slope);
   }
 });
 

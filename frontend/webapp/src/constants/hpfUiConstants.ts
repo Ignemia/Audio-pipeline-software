@@ -1,3 +1,5 @@
+import type { SliderRange } from './sliderRange.ts';
+
 /** Mirrors HpfSlopeOrder in src/dsp_nodes/highpass/enums.py. */
 export type HpfSlope = '6 dB/oct' | '12 dB/oct' | '18 dB/oct' | '24 dB/oct';
 
@@ -9,8 +11,8 @@ export class HpfUiConstants {
   static SLOPE_ORDER_3: HpfSlope = '18 dB/oct';
   static SLOPE_ORDER_4: HpfSlope = '24 dB/oct';
 
-  static MIN_CUTOFF_HZ = 20;
-  static MAX_CUTOFF_HZ = 300;
+  static readonly CUTOFF_SLIDER: SliderRange = { min: 20, max: 300, step: 5 };
+  static readonly Q_SLIDER: SliderRange = { min: 0.5, max: 2, step: 0.05 };
   static DEFAULT_CUTOFF_HZ = 85;
   /** Butterworth response: maximally flat, the neutral resonance. */
   static NEUTRAL_Q = 0.707;
