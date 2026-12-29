@@ -2,6 +2,7 @@
 
 from src.common import NodeIdNormalizer
 from src.config.enums import UsageProfile
+from src.config.global_settings_model import GlobalSettingsModel
 from src.config.node_position2_d import NodePosition2D
 from src.config.node_settings_model import NodeSettingsModel
 from src.config.node_settings_model.enums import PresetChange
@@ -42,6 +43,25 @@ class SettingsDocumentEditor:
             pass
 
     @staticmethod
+    def s_LeaveSetup(settings: GlobalSettingsModel) -> GlobalSettingsModel:
+        """Return the settings after a node differs from the ready-made setup in use.
+
+        The page then shows "Custom". An answer that is still missing stays missing, so the
+        question still comes.
+        """
+        try:
+            if not settings.m_get_usage_profile().m_is_setup():
+                return settings
+            left = settings.m_with_updates(
+                {SettingsJsonKeys.USAGE_PROFILE: UsageProfile.SKIPPED.value}
+            )
+            return left.m_get_data() or settings
+        except Exception as exc:
+            raise ValueError("Failed to leave the ready-made setup") from exc
+        finally:
+            pass
+
+    @staticmethod
     def s_ChangeNode(
         document: UserSettingsDocument,
         node_id: str,
@@ -53,8 +73,7 @@ class SettingsDocumentEditor:
     ) -> ServiceResult[UserSettingsDocument]:
         """Change the given values of one node; the others stay as they are.
 
-        A ready-made setup is no longer in use once a node differs from it; the page then shows
-        "Custom". An answer that is still missing stays missing, so the question still comes.
+        A node that really changes ends the use of a ready-made setup.
         """
         try:
             norm_id = NodeIdNormalizer.s_Normalize(node_id)
@@ -68,12 +87,8 @@ class SettingsDocumentEditor:
             )
             nodes[norm_id] = changed_node
             settings = document.m_get_global_settings()
-            is_changed = changed_node.m_to_dict() != node.m_to_dict()
-            if is_changed and settings.m_get_usage_profile().m_is_setup():
-                left = settings.m_with_updates(
-                    {SettingsJsonKeys.USAGE_PROFILE: UsageProfile.SKIPPED.value}
-                ).m_get_data()
-                settings = left or settings
+            if changed_node.m_to_dict() != node.m_to_dict():
+                settings = SettingsDocumentEditor.s_LeaveSetup(settings)
             return ServiceResult.s_Ok(
                 document.m_with_updates(global_settings=settings, nodes=nodes),
                 StateStoreConstants.MSG_NODE_UPDATED,

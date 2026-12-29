@@ -18,7 +18,7 @@ class SettingsUpgradeV0(ISettingsUpgradeStep):
                 document[SettingsJsonKeys.GLOBAL] = global_sec
             for flat_key in (
                 SettingsJsonKeys.APP_MODE,
-                SettingsJsonKeys.ACTIVE_OVERARCHING,
+                SettingsSchemaConstants.REMOVED_OVERARCHING,
                 SettingsSchemaConstants.REMOVED_HARDWARE_TIER,
                 SettingsJsonKeys.BUFFER_SIZE,
                 SettingsJsonKeys.BUFFER_ALIAS,

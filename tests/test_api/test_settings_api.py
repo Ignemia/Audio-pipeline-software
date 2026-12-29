@@ -32,7 +32,6 @@ class TestSettingsPersistenceApi:
                 "/api/global",
                 {
                     "app_mode": "adv",
-                    "active_overarching": "broadcast_pro",
                     "mic": "Legacy Headset Mic",
                     "buffer": 256,
                 },

@@ -12,7 +12,6 @@ from src.config import (
     NodePosition2D,
     NodeSettingsModel,
     NumericClampHelper,
-    OverarchingPresetId,
     SettingsDocumentReader,
     SettingsJsonKeys,
     SettingsSchemaConstants,
@@ -46,10 +45,6 @@ class TestSettingsSchema:
             assert len(doc.m_get_edges()) == 9
             assert doc.m_get_global_settings().m_get_buffer_size() == BufferSizePreset.LOW_LATENCY
             assert doc.m_get_global_settings().m_get_app_mode() == NodeConfigMode.BASIC
-            assert (
-                doc.m_get_global_settings().m_to_dict()[SettingsJsonKeys.ACTIVE_OVERARCHING]
-                == OverarchingPresetId.CLOSE_BALANCED.value
-            )
             assert doc.m_get_ui().m_get_width() == 1200
             assert doc.m_get_ui().m_get_height() == 800
             assert nodes["gate"].m_get_params()["thresh"] == -48.0

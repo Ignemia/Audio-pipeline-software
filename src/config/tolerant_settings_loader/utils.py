@@ -72,18 +72,24 @@ def Config_Drop_Upgrade_Defaults(
     """Return the upgraded file without the defaults and empty sections an upgrade filled in.
 
     A saved settings file needs them; an imported one must not reset what it does not name,
-    nor report as skipped what it never had.
+    nor report as skipped what it never had. Settings that are gone come back, so that the
+    report names them.
     """
     try:
         kept = dict(upgraded)
         raw_global = raw.get(SettingsJsonKeys.GLOBAL)
         new_global = upgraded.get(SettingsJsonKeys.GLOBAL)
         profile = SettingsJsonKeys.USAGE_PROFILE
-        if isinstance(new_global, dict) and not (
-            isinstance(raw_global, dict) and profile in raw_global
-        ):
+        old_global = raw_global if isinstance(raw_global, dict) else {}
+        if isinstance(new_global, dict):
+            removed = SettingsSchemaConstants.REMOVED_GLOBAL_FIELDS & old_global.keys()
             kept[SettingsJsonKeys.GLOBAL] = {
-                key: value for key, value in new_global.items() if key != profile
+                **{
+                    key: value
+                    for key, value in new_global.items()
+                    if key != profile or profile in old_global
+                },
+                **{key: old_global[key] for key in sorted(removed)},
             }
 
         raw_nodes = raw.get(SettingsJsonKeys.NODES)
@@ -112,6 +118,26 @@ def Config_Drop_Upgrade_Defaults(
         return {key: value for key, value in kept.items() if key in raw or value != {}}
     except Exception as exc:
         raise ValueError("Failed to drop the defaults of an upgrade") from exc
+    finally:
+        pass
+
+
+def Config_Leaves_Setup(
+    work: dict[str, object],
+    before: dict[str, NodeSettingsModel],
+    after: dict[str, NodeSettingsModel],
+) -> bool:
+    """Return whether the file changes a node without naming the setup its values belong to."""
+    try:
+        section = work.get(SettingsJsonKeys.GLOBAL)
+        if isinstance(section, dict) and SettingsJsonKeys.USAGE_PROFILE in section:
+            return False
+        return any(
+            node_id not in before or node.m_to_dict() != before[node_id].m_to_dict()
+            for node_id, node in after.items()
+        )
+    except Exception as exc:
+        raise ValueError("Failed to compare the nodes of a settings file") from exc
     finally:
         pass
 

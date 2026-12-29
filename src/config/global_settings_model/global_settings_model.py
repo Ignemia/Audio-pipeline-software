@@ -1,7 +1,7 @@
 """Validated global workstation settings snapshot."""
 
 from src.audio import BufferSizePreset
-from src.config.enums import OverarchingPresetId, UsageProfile
+from src.config.enums import UsageProfile
 from src.config.global_settings_patch import GlobalSettingsPatch
 from src.config.output_routing_settings import OutputRoutingSettings
 from src.config.settings_json_keys import SettingsJsonKeys
@@ -16,7 +16,6 @@ class GlobalSettingsModel:
     def __init__(
         self,
         app_mode: NodeConfigMode = NodeConfigMode.BASIC,
-        active_overarching: OverarchingPresetId = OverarchingPresetId.CLOSE_BALANCED,
         input_device_name: str = SettingsSchemaConstants.DEFAULT_INPUT_DEVICE_NAME,
         input_device_host_api: str = SettingsSchemaConstants.DEFAULT_INPUT_HOST_API,
         input_device_index: int | None = None,
@@ -30,7 +29,6 @@ class GlobalSettingsModel:
         """Initialize global workstation settings snapshot."""
         try:
             self.__m_app_mode: NodeConfigMode = app_mode
-            self.__m_active_overarching: OverarchingPresetId = active_overarching
             self.__m_input_device_name: str = input_device_name
             self.__m_input_device_host_api: str = input_device_host_api
             self.__m_input_device_index: int | None = input_device_index
@@ -170,7 +168,6 @@ class GlobalSettingsModel:
             return ServiceResult.s_Ok(
                 GlobalSettingsModel(
                     app_mode=pick(keys.APP_MODE, self.__m_app_mode),
-                    active_overarching=pick(keys.ACTIVE_OVERARCHING, self.__m_active_overarching),
                     input_device_name=pick(keys.INPUT_DEVICE_NAME, self.__m_input_device_name),
                     input_device_host_api=pick(
                         keys.INPUT_DEVICE_HOST_API, self.__m_input_device_host_api
@@ -201,7 +198,6 @@ class GlobalSettingsModel:
         try:
             return {
                 SettingsJsonKeys.APP_MODE: self.__m_app_mode.value,
-                SettingsJsonKeys.ACTIVE_OVERARCHING: self.__m_active_overarching.value,
                 SettingsJsonKeys.GAME_WARNING: self.__m_game_warning,
                 SettingsJsonKeys.USAGE_PROFILE: self.__m_usage_profile.value,
                 SettingsJsonKeys.INPUT_DEVICE_NAME: self.__m_input_device_name,

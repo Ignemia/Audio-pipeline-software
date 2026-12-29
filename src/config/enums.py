@@ -29,18 +29,6 @@ class UsageProfile(TextEnum):
             pass
 
 
-class OverarchingPresetId(TextEnum):
-    """Pipeline-wide vocal preset identifiers matching overarchingPresets.ts."""
-
-    CLOSE_BALANCED = "close_balanced"
-    CLOSE_NOISY = "close_noisy"
-    CLOSE_CONSTRUCTION = "close_construction"
-    FAR_QUIET = "far_quiet"
-    FAR_NOISY = "far_noisy"
-    BROADCAST_PRO = "broadcast_pro"
-    CUSTOM = "custom"
-
-
 class SettingsSaving(Enum):
     """When a change of the settings is written, and what happens when that fails."""
 

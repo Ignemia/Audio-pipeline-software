@@ -15,6 +15,6 @@ class TransferApiConstants:
     GHOST_NODE_ID: str = "ghost"
     LOCKED_NODE_ID: str = NodeIds.ANC_FILTER
     OFF_DOMAIN_BUFFER_SIZE: int = 96
-    FILENAME_PREFIX: str = "simplyvoice-settings-v11-"
+    FILENAME_PREFIX: str = "simplyvoice-settings-v12-"
     GATE_PARAM_KEY: str = "thresh"
     UNKNOWN_PARAM: str = "bass"

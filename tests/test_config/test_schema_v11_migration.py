@@ -18,6 +18,7 @@ from src.config.import_report_constants.enums import ImportAction
 from tests.support.old_settings_file import OldSettingsFile
 
 TIER = SettingsSchemaConstants.REMOVED_HARDWARE_TIER
+LAST_WITH_TIER = 10
 OLD_VERSIONS = range(SettingsSchemaConstants.CURRENT_SCHEMA_VERSION)
 
 
@@ -46,7 +47,8 @@ class TestSchemaV11Migration:
         """Everything was changed; OldSettingsFile names what an upgrade changes on purpose."""
         try:
             old = OldSettingsFile(version)
-            assert TIER in (old.m_content if version == 0 else old.m_content["global"])
+            names_tier = TIER in (old.m_content if version == 0 else old.m_content["global"])
+            assert names_tier == (version <= LAST_WITH_TIER)
             saved = self.c_SavedFrom(tmp_path, old.m_content)
             assert saved["schema_version"] == SettingsSchemaConstants.CURRENT_SCHEMA_VERSION
             assert set(saved) == set(old.m_expected)  # no flat key and no other section is left
@@ -61,7 +63,6 @@ class TestSchemaV11Migration:
         ("flat_key", "value", "saved_key"),
         [
             ("app_mode", "adv", "app_mode"),
-            ("active_overarching", "far_noisy", "active_overarching"),
             ("buffer_size", 256, "buffer_size"),
             ("buffer", 256, "buffer_size"),
             ("mic", "My mic", "input_device_name"),

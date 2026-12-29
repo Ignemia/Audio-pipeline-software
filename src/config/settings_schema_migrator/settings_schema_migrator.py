@@ -17,6 +17,7 @@ from src.config.settings_upgrade_v6 import SettingsUpgradeV6
 from src.config.settings_upgrade_v7 import SettingsUpgradeV7
 from src.config.settings_upgrade_v9 import SettingsUpgradeV9
 from src.config.settings_upgrade_v10 import SettingsUpgradeV10
+from src.config.settings_upgrade_v11 import SettingsUpgradeV11
 from src.diagnostics import LoggedFailure, RuntimeEventCategory
 from src.dsp_core import ServiceResult, StatusCode
 
@@ -78,6 +79,7 @@ class SettingsSchemaMigrator:
                 CanvasLayoutUpgrader,
                 SettingsUpgradeV9,
                 SettingsUpgradeV10,
+                SettingsUpgradeV11,
             )
         except Exception as exc:
             raise RuntimeError("Failed to list the upgrade steps") from exc

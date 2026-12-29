@@ -7,10 +7,9 @@
       "is_recording": false,
       "recording_sec": 0.0,
       "settings": {
-        "schema_version": 11,
+        "schema_version": 12,
         "global": {
           "app_mode": "adv",
-          "active_overarching": "far_quiet",
           "game_warning": false,
           "usage_profile": "meetings",
           "input_device_name": "Legacy Headset Mic",
@@ -418,7 +417,6 @@
       "mic": "Shure MV7",
       "phones": "Desk speakers",
       "app_mode": "basic",
-      "active_overarching": "custom",
       "game_warning": true,
       "input_device_index": 1
     },
@@ -431,7 +429,7 @@
   },
   "PUT /api/settings": {
     "needs": ["settings"],
-    "body": {"settings": {"schema_version": 11, "global": {"app_mode": "basic"}}},
+    "body": {"settings": {"schema_version": 12, "global": {"app_mode": "basic"}}},
     "data": {"settings": {}, "hydration": {"buffer_size": 128}}
   },
   "POST /api/settings/reset": {

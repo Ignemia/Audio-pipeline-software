@@ -4,7 +4,7 @@ from collections.abc import Callable
 from typing import ClassVar
 
 from src.config.canvas_layout_arranger import CanvasLayoutArranger
-from src.config.enums import OverarchingPresetId, UsageProfile
+from src.config.enums import UsageProfile
 from src.config.i_settings_document_store import ISettingsDocumentStore
 from src.config.node_position2_d import NodePosition2D
 from src.config.node_settings_model import NodeSettingsModel
@@ -79,10 +79,7 @@ class UsageProfileService:
                 nodes.pop(NodeIds.AEC, None)
             trim_db = UsageProfileCatalog.s_GetInputTrimDb(profile)
             changed = document.m_get_global_settings().m_with_updates(
-                {
-                    SettingsJsonKeys.USAGE_PROFILE: profile.value,
-                    SettingsJsonKeys.ACTIVE_OVERARCHING: OverarchingPresetId.CUSTOM.value,
-                }
+                {SettingsJsonKeys.USAGE_PROFILE: profile.value}
             )
             shared = changed.m_get_data()
             if changed.m_is_err() or shared is None:

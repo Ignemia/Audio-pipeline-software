@@ -3,6 +3,7 @@
 from src.config.import_report_paths import ImportReportPaths
 from src.config.removed_detector_replacer import RemovedDetectorReplacer
 from src.config.runtime_environment_policy import RuntimeEnvironmentPolicy
+from src.config.settings_document_editor import SettingsDocumentEditor
 from src.config.settings_global_merger import SettingsGlobalMerger
 from src.config.settings_graph_merger import SettingsGraphMerger
 from src.config.settings_import_constants import SettingsImportConstants
@@ -14,6 +15,7 @@ from src.config.settings_schema_constants import SettingsSchemaConstants
 from src.config.settings_value_domain_resolver import SettingsValueDomainResolver
 from src.config.tolerant_settings_loader.utils import (
     Config_Drop_Missing_Own_Preset,
+    Config_Leaves_Setup,
     Config_Merge_Eq_Presets,
     Config_Record_Skipped_Content,
     Config_Resolve_Version,
@@ -79,6 +81,8 @@ class TolerantSettingsLoader:
                 current.m_get_global_settings(),
                 report,
             )
+            if Config_Leaves_Setup(work, current.m_get_nodes(), merged_nodes):
+                merged_global = SettingsDocumentEditor.s_LeaveSetup(merged_global)
             active_nodes, edges = self.__m_graph_merger.m_merge(
                 work.get(SettingsJsonKeys.GRAPH),
                 current,

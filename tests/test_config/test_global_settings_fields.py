@@ -25,11 +25,6 @@ class TestGlobalSettingsFields:
         [
             (SettingsJsonKeys.APP_MODE, "expert", SettingsSchemaConstants.MSG_INVALID_APP_MODE),
             (
-                SettingsJsonKeys.ACTIVE_OVERARCHING,
-                "loudest",
-                SettingsSchemaConstants.MSG_INVALID_OVERARCHING,
-            ),
-            (
                 SettingsJsonKeys.USAGE_PROFILE,
                 "nobody",
                 SettingsSchemaConstants.MSG_INVALID_PROFILE,

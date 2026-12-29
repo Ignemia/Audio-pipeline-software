@@ -16,7 +16,6 @@ class SettingsJsonKeys:
     SECTIONS: tuple[str, ...] = (GLOBAL, NODES, GRAPH, LAYOUT, UI, EQ_PRESETS)
 
     APP_MODE: str = "app_mode"
-    ACTIVE_OVERARCHING: str = "active_overarching"
     GAME_WARNING: str = "game_warning"
     USAGE_PROFILE: str = "usage_profile"
     INPUT_DEVICE_NAME: str = "input_device_name"

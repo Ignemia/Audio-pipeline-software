@@ -37,7 +37,11 @@ class SettingsSchemaConstants:
     }
     # Global fields that older files name and no version uses any more.
     REMOVED_HARDWARE_TIER: str = "hardware_tier"  # the app looks at the computer itself
-    REMOVED_GLOBAL_FIELDS: ClassVar[frozenset[str]] = frozenset({REMOVED_HARDWARE_TIER})
+    REMOVED_OVERARCHING: str = "active_overarching"  # there is one list of ready-made setups
+    OVERARCHING_OWN_VALUES: str = "custom"  # its value when no preset was in use
+    REMOVED_GLOBAL_FIELDS: ClassVar[frozenset[str]] = frozenset(
+        {REMOVED_HARDWARE_TIER, REMOVED_OVERARCHING}
+    )
     # Former defaults that a saved Advanced node still gets for values its file does not name, so
     # that it sounds as before. In Basic mode the strength sets these values.
     LEGACY_ADVANCED_DEFAULTS: ClassVar[dict[str, dict[str, object]]] = {
@@ -95,7 +99,6 @@ class SettingsSchemaConstants:
     MSG_FLAG_NOT_BOOL: str = "'{field}' can only be on or off (true or false)"
     MSG_INVALID_PROFILE: str = "The app does not know this setup"
     MSG_PROFILE_FAILED: str = "The setup could not be made"
-    MSG_INVALID_OVERARCHING: str = "The app does not know this preset"
     MSG_INVALID_DEVICE_INDEX: str = "The number of the microphone cannot be used"
     MSG_INVALID_POSITION_MAP: str = "The places of the cards cannot be read"
     MSG_INVALID_POSITION_ENTRY: str = "The place of a card cannot be read"

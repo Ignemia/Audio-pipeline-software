@@ -35,7 +35,7 @@ class OldSettingsFile:
     NEW_IN_V4_LIMITER: dict[str, object] = {"holdMs": 0.5, "autoRelease": True}
     FLAT_IN_V0: tuple[str, ...] = (
         "app_mode",
-        "active_overarching",
+        SettingsSchemaConstants.REMOVED_OVERARCHING,
         "buffer_size",
         "input_device_name",
         SettingsSchemaConstants.REMOVED_HARDWARE_TIER,
@@ -51,6 +51,7 @@ class OldSettingsFile:
                 DefaultSettingsFactory.s_CreateDefaultDocument().m_to_dict()
             )
             steps_back = (
+                self.__m_back_to_v11,
                 self.__m_back_to_v10,
                 self.__m_back_to_v9,
                 self.__m_back_to_v8,
@@ -92,6 +93,17 @@ class OldSettingsFile:
             for key in added:
                 del saved[key]
             expected.update(added)
+            return True
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def __m_back_to_v11(self) -> bool:
+        """The settings page had presets of its own; one of them had replaced the setup."""
+        try:
+            self.m_content["global"][SettingsSchemaConstants.REMOVED_OVERARCHING] = "far_noisy"
+            self.m_expected["global"]["usage_profile"] = "skipped"
             return True
         except Exception:
             raise
