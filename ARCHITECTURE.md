@@ -668,7 +668,7 @@ simply-voice/
     │   │                          denoise_node, denoise_output_check, denoise_param_keys, denoise_parameter_config,
     │   │                          denoise_preset_catalog, denoise_preview_copies, denoise_priority_controller,
     │   │                          denoise_rate_change, denoise_rest_controller,
-    │   │                          denoise_speed_check, denoise_status_reporter, denoise_stream_aligner,
+    │   │                          denoise_speed_budget, denoise_speed_check, denoise_status_reporter, denoise_stream_aligner,
     │   │                          denoise_telemetry_keys, dpdf_net_engine, engine_restart_limiter, fast_enhancer_engine,
     │   │                          i_denoise_engine_factory, i_denoise_engine_planner, inworld_engine, mlx_inworld_engine, onnx_hop_engine,
     │   │                          paired_hop_engine

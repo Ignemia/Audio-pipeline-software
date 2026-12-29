@@ -46,7 +46,7 @@ class TestFreshStream:
             choice = DenoiseEngineChoice(
                 DenoiseEngineId.DPDFNET_8, FakeDenoiseEngineFactory.PROCESSOR
             )
-            assert qualifier.m_start(choice, is_timed=False).m_is_err()
+            assert qualifier.m_start(choice, budget=None).m_is_err()
             assert not engine.m_is_alive()
         except Exception:
             raise
@@ -70,11 +70,11 @@ class TestFreshStream:
                 factory, "m_create", lambda _: ServiceResult.s_Ok(next(engines), "")
             )
             monkeypatch.setattr(reference, "m_start", Mock(return_value=silent_error))
-            refused = qualifier.m_start(choice, is_timed=False)
+            refused = qualifier.m_start(choice, budget=None)
             assert refused.m_is_err() and refused.m_get_message()
             assert not engine.m_is_alive()
             engines = iter((reference,))
-            assert qualifier.m_start(choice, is_timed=False).m_is_err()
+            assert qualifier.m_start(choice, budget=None).m_is_err()
         except Exception:
             raise
         finally:

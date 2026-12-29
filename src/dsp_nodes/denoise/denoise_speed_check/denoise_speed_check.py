@@ -10,6 +10,7 @@ from src.dsp_inference import InferenceConstants
 from src.dsp_math import DspUnitConverter
 from src.dsp_nodes.denoise.denoise_constants import DenoiseConstants
 from src.dsp_nodes.denoise.denoise_engine import DenoiseEngine
+from src.dsp_nodes.denoise.denoise_speed_budget import DenoiseSpeedBudget
 from src.win32 import AudioThreadPriority
 
 
@@ -26,20 +27,20 @@ class DenoiseSpeedCheck:
             pass
 
     @staticmethod
-    def s_IsFastEnough(p95_ms: float) -> bool:
-        """Compare the slow blocks with the time available.
-
-        Models that pair two hops have no more: their output is due as soon after the second hop.
-        """
+    def s_IsFastEnough(p95_ms: float, budget: DenoiseSpeedBudget) -> bool:
+        """Compare the time per hop in the slow blocks with the time there is."""
         try:
-            return p95_ms <= DenoiseConstants.SPEED_LIMIT_P95_MS
+            return p95_ms <= budget.m_limit_ms
         except Exception:
             return False
         finally:
             pass
 
-    def m_measure(self, engine: DenoiseEngine) -> float:
-        """Return the time that 95% of the blocks stay below, in ms; infinite when it fails.
+    def m_measure(self, engine: DenoiseEngine, budget: DenoiseSpeedBudget) -> float:
+        """Return the time per hop that 95% of the blocks stay below, in ms; infinite on failure.
+
+        A block brings several hops at once, so their times count together (KD-073). That is also
+        fair to models that pair two hops and work on every second one only.
 
         A slow result is measured again: the app itself is busy while it starts, and a model
         refused for that reason would be missing for the whole session. The best result counts.
@@ -49,10 +50,10 @@ class DenoiseSpeedCheck:
             priority.m_raise()
             best_ms = float("inf")
             for _ in range(DenoiseConstants.SPEED_CHECK_ATTEMPTS):
-                measured_ms = self.__m_measure_once(engine)
+                measured_ms = self.__m_measure_once(engine, budget.m_hops)
                 best_ms = min(best_ms, measured_ms)
                 is_failing = not math.isfinite(measured_ms)
-                if is_failing or DenoiseSpeedCheck.s_IsFastEnough(best_ms):
+                if is_failing or DenoiseSpeedCheck.s_IsFastEnough(best_ms, budget):
                     break
             return best_ms
         except Exception:
@@ -60,8 +61,8 @@ class DenoiseSpeedCheck:
         finally:
             priority.m_restore()
 
-    def __m_measure_once(self, engine: DenoiseEngine) -> float:
-        """Time one second of quiet noise; infinite when too many blocks fail."""
+    def __m_measure_once(self, engine: DenoiseEngine, hops_in_a_row: int) -> float:
+        """Time one second of quiet noise; infinite when too many hops fail."""
         try:
             hop = InferenceConstants.HOP_SAMPLES
             level = float(DspUnitConverter.s_DbToLinear(DenoiseConstants.SPEED_CHECK_LEVEL_DB))
@@ -84,7 +85,9 @@ class DenoiseSpeedCheck:
                     time.sleep(pause)
             if failed > DenoiseConstants.SPEED_CHECK_MAX_FAILED:
                 return float("inf")
-            return float(np.percentile(times, DenoiseConstants.SPEED_CHECK_PERCENTILE))
+            shares = np.full(hops_in_a_row, 1.0 / hops_in_a_row)
+            means = np.convolve(times, shares, mode="valid")
+            return float(np.percentile(means, DenoiseConstants.SPEED_CHECK_PERCENTILE))
         except Exception:
             return float("inf")
         finally:

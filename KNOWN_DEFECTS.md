@@ -289,20 +289,22 @@ A listener on a call hears "random bursts of clicking sounds" from the app's vir
 
 #### Technical Root Cause
 - The delay is one hop plus one block, with no reserve at an "Extra stability buffer" of 0 ms, the default until 2026-12-29. The policy "dry" then mixes in the untouched microphone at full level, although the model had just reduced it by up to 60 dB.
-- `SPEED_LIMIT_P95_MS = 10` accepts models that need 30 ms for the three hops which can fall into one block of 21 ms.
+- `SPEED_LIMIT_P95_MS = 10` alone accepted models that need 30 ms for the three hops which can fall into one block of 21 ms.
 
 #### Workaround
 - Set "Extra stability buffer" to 20 ms, or "When the PC can't keep up" to "Mute".
 
 #### Planned Resolution Path
-- Judge the speed by the hops of one block, not by one hop.
+- Done, see "Fixed". Left: "Left to do".
 
 #### Fixed (2026-12-29)
 - The policy "dry" plays the microphone at the level that the output had last, for up to 100 ms, and then rises to the full level within 100 ms (`DryWetMixer`). No delay. Measured on two noisy sample voices with DPDFNet-8, 288 single late blocks of 1024 samples: pieces of 5 ms more than 15 dB louder than the clean output `47` % before, `9` % now; the middle late block in a pause has `-78` dBFS instead of `-25`. What is left are blocks at the end of a word. The price: a word that starts in a late block begins up to 21 ms later (`14` % of the pieces are more than 6 dB too quiet). Cost: about `2` µs per block of 21 ms, `13` µs for a late one.
 - "Extra stability buffer" is 20 ms by default (approved by the maintainer on 2026-12-29); it costs 20 ms of delay and can be lowered in the dialog (Advanced, Performance). New setups, a reset to the defaults and settings files from before the buffer existed (schema 4 and older) get it.
+- The speed check at the start counts the hops of one block together (`DenoiseSpeedBudget`): at 1024 samples three hops have to fit into 21.3 ms plus the stability buffer. Without a buffer that is `7.1` ms per hop instead of `10`, with 20 ms it stays `10`. A model that is too slow gives way to the next one, as before.
 
 #### Left to do
 - Setups that are saved with 0 ms keep it: the file does not say whether somebody chose the 0 or never touched it. There the buffer has to be raised by hand.
+- The speed is checked when the model is loaded. A larger device buffer or a smaller stability buffer chosen later is not checked again before the next start of the app.
 
 ---
 

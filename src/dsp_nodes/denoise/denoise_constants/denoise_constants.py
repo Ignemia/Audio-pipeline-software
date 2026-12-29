@@ -74,7 +74,8 @@ class DenoiseConstants:
     SPEED_CHECK_LEVEL_DB: float = -40.0
     SPEED_CHECK_PERCENTILE: float = 95.0
     SPEED_CHECK_MAX_FAILED: int = 5
-    SPEED_LIMIT_P95_MS: float = HOP_MS  # the whole hop (user decision, 2026-12-22)
+    # The whole hop (user decision, 2026-12-22); large blocks may leave less (DenoiseSpeedBudget).
+    SPEED_LIMIT_P95_MS: float = HOP_MS
     OUTPUT_CHECK_HOPS: int = 100
     OUTPUT_CHECK_HARMONICS: int = 20
     OUTPUT_CHECK_LEVELS_DB: tuple[float, ...] = (-20.0, -55.0)
@@ -126,7 +127,7 @@ class DenoiseConstants:
     MSG_PROCESSOR_ONLY: str = "DPDFNet runs on the processor, because it would fill a graphics card"
     MSG_DEVICE_GONE: str = "The chosen device is not in this computer"
     MSG_NO_CARD_MODEL: str = "No model for this device is downloaded yet"
-    MSG_TOO_SLOW: str = "it needs {ms:.1f} ms, more than the {limit:.0f} ms there are"
+    MSG_TOO_SLOW: str = "it needs {ms:.1f} ms, more than the {limit:.1f} ms there are"
     MSG_UNSTABLE: str = "it fails while running"
     MSG_STAYS_OFF: str = "Noise removal stays off"
     MSG_WRONG_OUTPUT: str = "it changes the sound differently from the processor"

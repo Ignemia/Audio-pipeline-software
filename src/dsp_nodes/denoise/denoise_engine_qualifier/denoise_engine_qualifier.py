@@ -8,6 +8,7 @@ from src.dsp_nodes.denoise.denoise_constants import DenoiseConstants
 from src.dsp_nodes.denoise.denoise_engine import DenoiseEngine
 from src.dsp_nodes.denoise.denoise_engine_choice import DenoiseEngineChoice
 from src.dsp_nodes.denoise.denoise_output_check import DenoiseOutputCheck
+from src.dsp_nodes.denoise.denoise_speed_budget import DenoiseSpeedBudget
 from src.dsp_nodes.denoise.denoise_speed_check import DenoiseSpeedCheck
 from src.dsp_nodes.denoise.i_denoise_engine_factory import IDenoiseEngineFactory
 
@@ -31,9 +32,12 @@ class DenoiseEngineQualifier:
             pass
 
     def m_start(
-        self, choice: DenoiseEngineChoice, is_timed: bool
+        self, choice: DenoiseEngineChoice, budget: DenoiseSpeedBudget | None
     ) -> ServiceResult[DenoiseEngine]:
-        """Start one choice, time it, and compare its sound on kinds of chips that are new."""
+        """Start one choice, time it, and compare its sound on kinds of chips that are new.
+
+        budget None: it is not timed.
+        """
         engine: DenoiseEngine | None = None
         try:
             created = self.__m_factory.m_create(choice)
@@ -41,8 +45,8 @@ class DenoiseEngineQualifier:
             if created.m_is_err() or engine is None:
                 return created.m_as_error()
             checked = engine.m_start()
-            if checked.m_is_ok() and is_timed:
-                checked = self.__m_check_speed(engine)
+            if checked.m_is_ok() and budget is not None:
+                checked = self.__m_check_speed(engine, budget)
             if checked.m_is_ok() and choice.m_device.m_kind == InferenceDevice.NPU:
                 checked = self.__m_check_output(engine, choice)
             if checked.m_is_ok() and not engine.m_reset():
@@ -62,18 +66,18 @@ class DenoiseEngineQualifier:
         finally:
             pass
 
-    def __m_check_speed(self, engine: DenoiseEngine) -> ServiceResult[bool]:
+    def __m_check_speed(
+        self, engine: DenoiseEngine, budget: DenoiseSpeedBudget
+    ) -> ServiceResult[bool]:
         """Time the engine; the error says why it is too slow for this computer."""
         try:
             check = self.__m_speed_check
-            p95_ms = check.m_measure(engine)
-            if check.s_IsFastEnough(p95_ms):
+            p95_ms = check.m_measure(engine, budget)
+            if check.s_IsFastEnough(p95_ms, budget):
                 return ServiceResult.s_Ok(True, "")
             if not math.isfinite(p95_ms):
                 return ServiceResult.s_Err(DenoiseConstants.MSG_UNSTABLE, StatusCode.ERROR, False)
-            message = DenoiseConstants.MSG_TOO_SLOW.format(
-                ms=p95_ms, limit=DenoiseConstants.SPEED_LIMIT_P95_MS
-            )
+            message = DenoiseConstants.MSG_TOO_SLOW.format(ms=p95_ms, limit=budget.m_limit_ms)
             return ServiceResult.s_Err(message, StatusCode.ERROR, False)
         except Exception as exc:
             return ServiceResult.s_Err(str(exc), StatusCode.ERROR, False)

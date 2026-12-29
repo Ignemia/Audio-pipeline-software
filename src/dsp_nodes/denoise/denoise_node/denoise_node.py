@@ -409,13 +409,15 @@ class DenoiseNode(
         finally:
             pass
 
-    def __m_request_engine(self) -> bool:
+    def __m_request_engine(self, sample_count: int) -> bool:
         """Audio thread: while audio runs, ask the loader to load in the background."""
         try:
             return self.__m_async and self.__m_loader.m_request(
                 *self.__m_config.m_get_asked(self.m_parameters, self.__m_preview_model),
                 self.m_sample_rate,
                 self.m_on_engine_loaded,
+                sample_count,
+                DenoiseParameterConfig.s_StabilityMs(self.m_parameters),
             )
         except Exception:
             return False
@@ -440,7 +442,7 @@ class DenoiseNode(
             if sample_count <= 0 or sample_count > DenoiseConstants.MAX_BLOCK_SAMPLES:
                 return audio_buffer
             if not self.__m_ready:
-                self.__m_request_engine()
+                self.__m_request_engine(sample_count)
                 return self.__m_play_without_engine(audio_buffer, sample_count)
             if self.__m_stream.m_needs_geometry(sample_count):
                 stability_ms = DenoiseParameterConfig.s_StabilityMs(self.m_parameters)

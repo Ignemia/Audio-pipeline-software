@@ -9,6 +9,7 @@ from src.dsp_nodes.denoise.denoise_constants import DenoiseConstants
 from src.dsp_nodes.denoise.denoise_engine_choice import DenoiseEngineChoice
 from src.dsp_nodes.denoise.denoise_engine_qualifier import DenoiseEngineQualifier
 from src.dsp_nodes.denoise.denoise_inference_worker import DenoiseInferenceWorker
+from src.dsp_nodes.denoise.denoise_speed_budget import DenoiseSpeedBudget
 from src.dsp_nodes.denoise.denoise_speed_check import DenoiseSpeedCheck
 from src.dsp_nodes.denoise.enums import DenoiseEngineId, DenoiseHealth, DenoiseLoadState
 from src.dsp_nodes.denoise.i_denoise_engine_factory import IDenoiseEngineFactory
@@ -40,7 +41,7 @@ class DenoiseEngineLoader:
             self.__m_state: DenoiseLoadState = DenoiseLoadState.WAITING
             self.__m_message: str = DenoiseConstants.MSG_WAITING
             self.__m_wake: threading.Event = threading.Event()
-            self.__m_job: tuple[str, str, int, Callable[[], bool]] | None = None
+            self.__m_job: tuple[str, str, int, Callable[[], bool], int, float] | None = None
             self.__m_switch_in: Callable[[], bool] | None = None
             self.__m_thread: WorkerThread = WorkerThread(
                 DenoiseConstants.LOADER_THREAD_NAME, self.__m_serve
@@ -66,17 +67,21 @@ class DenoiseEngineLoader:
         device: str,
         host_rate: int,
         on_loaded: Callable[[], bool] | None = None,
+        block: int = 0,
+        stability_ms: float = 0.0,
     ) -> ServiceResult[bool]:
         """Choose, start and time the engine; takes seconds, a first NPU start up to a minute.
 
-        It counts as loading until on_loaded is through, so no false fault shows in between.
+        block and stability_ms say how fast it must be; block 0: not known yet. It counts as
+        loading until on_loaded is through, so no false fault shows in between.
         """
         result: ServiceResult[bool] = ServiceResult.s_Err("", StatusCode.ERROR, False)
         try:
             with self.__m_lock:
                 self.__m_state = DenoiseLoadState.LOADING
                 self.__m_message = DenoiseConstants.MSG_LOADING
-                result = self.__m_load_locked(model, device, host_rate)
+                budget = DenoiseSpeedBudget.s_ForBlock(block, host_rate, stability_ms)
+                result = self.__m_load_locked(model, device, host_rate, budget)
                 if result.m_is_err():
                     self.__m_message = result.m_get_message()
             self.__m_log_outcome(result)
@@ -122,7 +127,9 @@ class DenoiseEngineLoader:
         finally:
             pass
 
-    def __m_load_locked(self, model: str, device: str, host_rate: int) -> ServiceResult[bool]:
+    def __m_load_locked(
+        self, model: str, device: str, host_rate: int, budget: DenoiseSpeedBudget
+    ) -> ServiceResult[bool]:
         """Body of m_load: take the first choice that starts and is fast enough."""
         try:
             planned = self.__m_planner.m_plan(model, device)
@@ -137,7 +144,9 @@ class DenoiseEngineLoader:
             problems: list[str] = []
             self.__m_refused = []
             for choice in choices:
-                started = self.__m_qualifier.m_start(choice, self.__m_is_timed)
+                started = self.__m_qualifier.m_start(
+                    choice, budget if self.__m_is_timed else None
+                )
                 engine = started.m_get_data()
                 if started.m_is_err() or engine is None:
                     self.__m_refused.append(choice)
@@ -188,7 +197,13 @@ class DenoiseEngineLoader:
             pass
 
     def m_request(
-        self, model: str, device: str, host_rate: int, on_loaded: Callable[[], bool]
+        self,
+        model: str,
+        device: str,
+        host_rate: int,
+        on_loaded: Callable[[], bool],
+        block: int,
+        stability_ms: float,
     ) -> bool:
         """Audio thread: hand the load to the armed thread, once. Starts no thread."""
         try:
@@ -196,7 +211,7 @@ class DenoiseEngineLoader:
             if not waiting or not self.__m_thread.m_is_running():
                 return False
             self.__m_state = DenoiseLoadState.LOADING
-            self.__m_job = (model, device, host_rate, on_loaded)
+            self.__m_job = (model, device, host_rate, on_loaded, block, stability_ms)
             self.__m_wake.set()
             return True
         except Exception:
