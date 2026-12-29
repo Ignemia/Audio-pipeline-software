@@ -179,19 +179,23 @@ class TestBufferSizeAutoMatchIntegration:
                 assert factory.m_last_stream is not None
                 assert recorder.m_start_recording(AuditionSelection()).m_is_ok()
 
-                start_blocks = engine.m_get_blocks_processed()
-                for _ in range(inject_chunks):
-                    factory.m_last_stream.m_inject_samples(tone_512)
-                    time.sleep(0.002)
+                # Three rounds: a take starts to hold sound once the filters let the first out.
+                for _ in range(3):
+                    wanted_blocks = (
+                        engine.m_get_blocks_processed() + inject_chunks * 512 // preset.value
+                    )
+                    for _ in range(inject_chunks):
+                        factory.m_last_stream.m_inject_samples(tone_512)
+                        time.sleep(0.002)
 
-                deadline = time.monotonic() + 5.0
-                while (
-                    engine.m_get_blocks_processed() < start_blocks + min_blocks
-                    and time.monotonic() < deadline
-                ):
-                    time.sleep(0.01)
+                    deadline = time.monotonic() + 5.0
+                    while (
+                        engine.m_get_blocks_processed() < wanted_blocks
+                        and time.monotonic() < deadline
+                    ):
+                        time.sleep(0.01)
+                    assert engine.m_get_blocks_processed() >= wanted_blocks
 
-                assert engine.m_get_blocks_processed() >= start_blocks + min_blocks
                 manifest = recorder.m_stop_recording().m_get_data()
                 assert manifest is not None
                 frame_count = int(str(manifest.m_to_dict()[RecordingManifestKeys.FRAME_COUNT]))

@@ -159,14 +159,11 @@ class TestPhase3EnvAndRecordingApi:
             )
             assert h.m_request_json("POST", "/api/recordings/start", {})[0] == 200
 
-            t = np.arange(128, dtype=np.float32) / 48000.0
-            mic_block = (0.4 * np.sin(2.0 * np.pi * 440.0 * t)).astype(np.float32).reshape(128, 1)
-            assert h.m_stream_factory.m_last_stream is not None
-            for _ in range(8):
-                h.m_stream_factory.m_last_stream.m_inject_samples(mic_block)
-            deadline = time.monotonic() + 2.0
-            while h.m_engine.m_get_blocks_processed() < 8 and time.monotonic() < deadline:
-                time.sleep(0.005)
+            # Longer than the filters hold the voice back: before that a take has no sound.
+            t = np.arange(12 * 1024, dtype=np.float32) / 48000.0
+            sound = (0.4 * np.sin(2.0 * np.pi * 440.0 * t)).astype(np.float32).reshape(-1, 1)
+            for part in np.split(sound, 12):
+                assert h.m_feed(part)
 
             code, stop_resp = h.m_request_json("POST", "/api/recordings/stop", {})
             assert code == 200
