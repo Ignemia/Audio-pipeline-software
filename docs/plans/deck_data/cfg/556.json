@@ -1,1 +1,1 @@
-{"class_id":556,"class_name":"IDenoiseEnginePlanner","file":"src/dsp_nodes/denoise/i_denoise_engine_planner/i_denoise_engine_planner.py","methods":{"m_plan":{"fn":"m_plan","nodes":[[0,"entry","enter m_plan()"],[1,"exit","end"]],"edges":[[0,1,"then"]]}}}
+{"class_id":556,"class_name":"IDenoiseEngineFactory","file":"src/dsp_nodes/denoise/i_denoise_engine_factory/i_denoise_engine_factory.py","methods":{"m_create":{"fn":"m_create","nodes":[[0,"entry","enter m_create()"],[1,"exit","end"]],"edges":[[0,1,"then"]]}}}

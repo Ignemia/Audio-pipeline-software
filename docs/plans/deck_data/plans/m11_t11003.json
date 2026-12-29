@@ -497,7 +497,7 @@
         "T-M112-06",
         "T-M112-07"
       ],
-      "gate": "pytest tests/test_audio/test_periodic_clock_drift_loopback.py tests/test_dsp/test_audition_shadow_pool.py -q"
+      "gate": "pytest tests/test_audio/test_periodic_clock_drift_loopback.py tests/test_dsp_graph/test_audition_shadow_pool.py -q"
     }
   ],
   "tests": [
@@ -551,7 +551,7 @@
     },
     {
       "id": "T-M112-07",
-      "file": "tests/test_dsp/test_audition_shadow_pool.py",
+      "file": "tests/test_dsp_graph/test_audition_shadow_pool.py",
       "name": "test_shadow_pool_clear_and_reset",
       "verifies": "Shadow pool reset",
       "threshold": "",
