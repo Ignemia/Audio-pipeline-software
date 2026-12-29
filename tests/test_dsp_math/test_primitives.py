@@ -98,18 +98,24 @@ class TestDspPrimitives:
         finally:
             pass
 
-    def test_circular_delay_line_alignment_across_wraparound(self) -> None:
-        """Verify circular delay line read/write stays sample-exact across wraparound."""
+    @pytest.mark.parametrize("delay", [0, 1, 200])
+    def test_circular_delay_line_alignment_across_wraparound(self, delay: int) -> None:
+        """A ramp stays sample-exact while the ring wraps and while it grows."""
         try:
             delay_line = CircularDelayLine(max_delay_samples=200)
-            out = np.zeros(64, dtype=np.float32)
-            imp = np.zeros(64, dtype=np.float32)
-            imp[10] = 0.75
-            delay_line.m_write_and_read(imp, out, delay_samples=64)
-            np.testing.assert_allclose(out, 0.0, atol=1e-6)
-            zeros = np.zeros(64, dtype=np.float32)
-            delay_line.m_write_and_read(zeros, out, delay_samples=64)
-            assert abs(float(out[10]) - 0.75) < 1e-6
+            assert delay_line.m_configure(max_delay_samples=200, block_samples=64)
+            # Uneven blocks over several ring lengths (264), two of them above the reserve.
+            sizes = [64, 1, 63, 40, 64, 64, 17, 64, 64, 64, 300, 64, 5, 64, 500, 64, 64, 64]
+            ramp = np.arange(1, sum(sizes) + 1, dtype=np.float32)
+            chunks: list[np.ndarray] = []
+            start = 0
+            for size in sizes:
+                out = np.zeros(size, dtype=np.float32)
+                assert delay_line.m_write_and_read(ramp[start : start + size], out, delay) == size
+                chunks.append(out)
+                start += size
+            expected = np.concatenate([np.zeros(delay, dtype=np.float32), ramp])[: ramp.shape[0]]
+            np.testing.assert_array_equal(np.concatenate(chunks), expected)
         except Exception:
             raise
         finally:
