@@ -48,6 +48,7 @@ $Builder = Join-Path $Root 'tools\frontend_builder\__init__.py'
 $DeckLogFile = Join-Path $StateDir 'deck-build.log'
 $BuildEndedWithOldOne = 3   # exit code of the builder: the earlier build stays in use
 $DefaultPort = 8765
+$MaxPort = 65535
 $StartTimeoutS = 45
 $StopTimeoutS = 10
 $HttpTimeoutS = 3
@@ -71,7 +72,15 @@ while ($index -lt $args.Count) {
     $argument = [string]$args[$index]
     if ($index -eq 0 -and $Commands -contains $argument) { $Command = $argument }
     elseif ($argument -eq '--test-env') { $TestEnv = $true }
-    elseif ($argument -eq '--port') { $index++; $Port = [int]$args[$index] }
+    elseif ($argument -eq '--port') {
+        $index++
+        $number = [string]$args[$index]
+        if ($number -notmatch '^[0-9]{1,5}$' -or [int]$number -lt 1 -or [int]$number -gt $MaxPort) {
+            Write-Bad "run.ps1: --port needs a number from 1 to $MaxPort, not '$number'"
+            exit 1
+        }
+        $Port = [int]$number
+    }
     elseif ($argument -eq '--setup') { $ForceSetup = $true }
     elseif ($argument -eq '--follow') { $Follow = $true }
     elseif ($index -eq 0 -and $argument -notlike '-*') {

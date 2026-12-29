@@ -45,6 +45,7 @@ DECK_LOG_FILE="$STATE_DIR/deck-build.log"
 BUILD_ENDED_WITH_OLD_ONE=3   # exit code of the builder: the earlier build stays in use
 LOWEST_PRIORITY=19
 DEFAULT_PORT=8765
+MAX_PORT=65535
 START_TIMEOUT_S=45
 STOP_TIMEOUT_S=10   # per signal
 HTTP_TIMEOUT_S=3
@@ -84,7 +85,10 @@ while [ "$words_left" -gt 0 ]; do
         --test-env) TEST_ENV=1; FLAGS_GIVEN=1 ;;
         --port)
             PORT=${1:-}; FLAGS_GIVEN=1
-            [ "$words_left" -gt 0 ] && { shift; words_left=$((words_left - 1)); } ;;
+            wrong_port="--port needs a number from 1 to $MAX_PORT, not '$PORT'"
+            case "$PORT" in ""|*[!0-9]*|??????*) die "$wrong_port" ;; esac
+            [ "$PORT" -ge 1 ] && [ "$PORT" -le "$MAX_PORT" ] || die "$wrong_port"
+            shift; words_left=$((words_left - 1)) ;;
         --setup) FORCE_SETUP=1 ;;
         --follow) FOLLOW=1 ;;
         --) ;;

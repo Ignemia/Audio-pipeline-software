@@ -276,6 +276,19 @@ class TestRunScript:
         finally:
             pass
 
+    @pytest.mark.parametrize("words", [[], ["abc"], ["0"], ["65536"]])
+    def test_a_wrong_port_is_named(self, m_checkout: Path, words: list[str]) -> None:
+        """No number from 1 to 65535 after --port: nothing starts."""
+        try:
+            done = self.c_Call(m_checkout, "start", "--port", *words)
+            assert done.returncode == 1
+            assert "from 1 to 65535" in " ".join((done.stdout + done.stderr).split())
+            assert not (m_checkout / "arguments.json").exists()
+        except Exception:
+            raise
+        finally:
+            pass
+
     def test_stop_ends_a_server_started_by_hand(self, m_checkout: Path) -> None:
         """"python main.py" typed in the folder names no path, and stop still finds it."""
         try:
