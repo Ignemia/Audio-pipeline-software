@@ -35,6 +35,11 @@ export function modelSize(bytes: number): string {
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 }
 
+/** What stands beside a model while it is downloaded; without a size when the app does not know it. */
+export function downloadingText(bytes: number): string {
+  return bytes > 0 ? `Downloading… (${modelSize(bytes)})` : 'Downloading…';
+}
+
 /** Turn one server entry into a model file status. */
 function parseModelFile(data: Record<string, unknown>): ModelFileStatus {
   return {

@@ -33,7 +33,8 @@ test('a damaged file says what to do', () => {
 
 test('the other states of the file', () => {
   assert.deepEqual([modelStateText(null, false), modelStateText(null, true)], ['Checking…', 'The app does not answer']);
-  assert.equal(modelStateText({ ...status, state: 'running' }, false), 'Downloading…');
+  assert.equal(modelStateText({ ...status, state: 'running' }, false), 'Downloading… (2.1 MB)');
+  assert.equal(modelStateText({ ...status, state: 'running', downloadBytes: 0 }, false), 'Downloading…');
   assert.equal(modelStateText(status, false), 'Not installed');
   assert.equal(modelStateText({ ...status, present: true, sha256Ok: true }, false), 'Installed (2.1 MB)');
 });

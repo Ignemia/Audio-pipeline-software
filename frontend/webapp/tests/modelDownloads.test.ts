@@ -90,3 +90,18 @@ test('the denoise models carry the state of their files, and a lost server is ma
   assert.equal(denoiseStore.offline, true);
   assert.equal(denoiseStore.status?.node.health, 'missing_model', 'the last known state stays');
 });
+
+test('a noise removal model says that it is being downloaded, and how large it is', async () => {
+  const model = { id: 'dpdfnet2', title: 'DPDFNet', license: 'MIT', download_bytes: 2097152 };
+  answers['GET /api/denoise/status'] = { data: { models: [model] } };
+  const { default: RaDenoiseModelCard } = await import('../src/components/panels/RaDenoiseModelCard.vue');
+  const rows: string[] = [];
+  for (const state of ['idle', 'running']) {
+    answers['GET /api/models'] = { data: { models: [{ id: 'dpdfnet2', state }] } };
+    assert.equal(await refreshDenoiseStatus(), true);
+    const { page, unmount } = mountComponent(RaDenoiseModelCard, { adv: true, device: 'cpu' });
+    rows.push(page.find('.ra-denoise-model').find('.ra-param-card__name').textContent);
+    unmount();
+  }
+  assert.deepEqual(rows, ['DPDFNet · 2.0 MB · MIT', 'DPDFNet · Downloading… (2.0 MB)']);
+});
