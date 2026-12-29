@@ -141,18 +141,6 @@ class SettingsImportReport:
         finally:
             pass
 
-    def m_get_grouped_entries(self) -> dict[str, list[SettingsImportEntry]]:
-        """Return entries rolled up by section/node group, preserving first-seen order."""
-        try:
-            grouped: dict[str, list[SettingsImportEntry]] = {}
-            for entry in self.__m_entries:
-                grouped.setdefault(entry.m_get_group_key(), []).append(entry)
-            return grouped
-        except Exception:
-            return {}
-        finally:
-            pass
-
     def m_to_dict(self) -> dict[str, object]:
         """Serialize summary, notes, and entries for the REST response payload."""
         try:

@@ -24,15 +24,6 @@ class SettingsImportService:
         finally:
             pass
 
-    def m_get_loader(self) -> TolerantSettingsLoader:
-        """Return the injected tolerant loader."""
-        try:
-            return self.__m_loader
-        except Exception as exc:
-            raise RuntimeError("Failed to access tolerant loader") from exc
-        finally:
-            pass
-
     def m_import_payload(
         self,
         payload: dict[str, object],

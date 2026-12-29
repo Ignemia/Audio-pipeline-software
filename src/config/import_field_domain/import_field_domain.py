@@ -198,15 +198,6 @@ class ImportFieldDomain:
         finally:
             pass
 
-    def m_get_members(self) -> tuple[object, ...]:
-        """Return the enumerated member values."""
-        try:
-            return self.__m_members
-        except Exception:
-            return ()
-        finally:
-            pass
-
     def m_get_bounds(self) -> tuple[float, float] | None:
         """Return the inclusive interval, or None when the domain publishes no bound."""
         try:
@@ -347,8 +338,8 @@ class ImportFieldDomain:
                     minimum=bounds[0], maximum=bounds[1]
                 )
             if self.__m_kind == ImportFieldKind.ENUM:
-                return ImportDomainMessages.MEMBERS_TEMPLATE.format(
-                    members=", ".join(str(member) for member in self.__m_members)
+                return ImportDomainMessages.MEMBER_JOINER.join(
+                    str(member) for member in self.__m_members
                 )
             return ImportDomainMessages.UNBOUNDED_TEMPLATE
         except Exception:
