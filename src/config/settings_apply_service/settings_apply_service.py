@@ -211,11 +211,16 @@ class SettingsApplyService:
         That is every section, every global value and every part of the graph and the layout.
         A client that does not know one of them must not put it back to its default without a
         word. The result is upgraded to the current version first, so that no upgrade step
-        takes a saved value for an old one.
+        takes a saved value for an old one. A document without a version is one of today, as in
+        an import; only a settings file without one is of the first version.
         """
         try:
             keys = SettingsJsonKeys
-            filled = {keys.EQ_PRESETS: saved_doc.m_get_eq_presets().m_to_dict(), **raw_doc}
+            filled = {
+                keys.SCHEMA_VERSION: SettingsSchemaConstants.CURRENT_SCHEMA_VERSION,
+                keys.EQ_PRESETS: saved_doc.m_get_eq_presets().m_to_dict(),
+                **raw_doc,
+            }
             raw_global = raw_doc.get(keys.GLOBAL, {})
             if isinstance(raw_global, dict):
                 saved_global = saved_doc.m_get_global_settings().m_to_dict()

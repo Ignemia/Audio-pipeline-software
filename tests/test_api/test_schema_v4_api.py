@@ -69,3 +69,20 @@ class TestSchemaV4ApiStampContract:
             raise
         finally:
             h.m_shutdown()
+
+    def test_a_document_without_a_stamp_is_not_upgraded(self, tmp_path: Path) -> None:
+        """The values of today are saved as they are, not taken for those of the first version."""
+        h = ApiHarness(tmp_path / "cfg", tmp_path / "rec", RuntimeEnvironmentMode.FULL_WORKSTATION)
+        try:
+            _, resp = h.m_request_json("GET", "/api/settings")
+            document = resp["data"][ApiResponseKeys.SETTINGS]
+            nodes = document[SettingsJsonKeys.NODES]
+            nodes["denoise"]["params"].update({"model": "dpdfnet8", "device": "cpu"})
+            del document[SettingsJsonKeys.SCHEMA_VERSION]
+            code, answer = h.m_request_json("PUT", "/api/settings", {"settings": document})
+            assert code == 200, answer
+            assert answer["data"][ApiResponseKeys.SETTINGS][SettingsJsonKeys.NODES] == nodes
+        except Exception:
+            raise
+        finally:
+            h.m_shutdown()
