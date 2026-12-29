@@ -6,6 +6,7 @@ import { answers, resetPage, samples, sentTo, settle, writes } from './appHarnes
 const { activeNodes, bridge, globalState, graphEdges, nodePositions, nodeStates, windowSize } = await import('../src/workstation/wsState.ts');
 const { discardSettings, enterSettings, saveSettings } = await import('../src/workstation/settingsSession.ts');
 const { onSelectGlobalMic, onSelectGlobalOverarching, selectGlobalMode } = await import('../src/workstation/settingsEdit.ts');
+const { syncAuditionStateFromServer } = await import('../src/workstation/wsAudition.ts');
 const { OVERARCHING_PRESETS } = await import('../src/constants/overarchingPresets.ts');
 const defaults = await import('../src/constants/pipelineDefaults.ts');
 
@@ -76,6 +77,16 @@ test('a preset saves one complete document', async () => {
   );
   assert.deepEqual(document.layout.node_positions['node-gate'], { x: 111, y: 222 });
   assert.deepEqual(document.ui, { window_width: 1001, window_height: 702 });
+});
+
+test('a preset saves what is heard now, so that the app does not switch it', async () => {
+  for (const heard of [{ mode: 'multi', selected_node_ids: ['input', 'gate'] }, { mode: 'output', selected_node_ids: ['output'] }]) {
+    syncAuditionStateFromServer(heard);
+    resetPage();
+    const [document] = await saveWith(() => onSelectGlobalOverarching('far_quiet'));
+    assert.deepEqual(document.graph.audition, heard);
+    assert.deepEqual(sentTo('POST /api/audition'), []);
+  }
 });
 
 test('the page keeps its own marks out of the values of a node', async () => {

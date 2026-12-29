@@ -183,6 +183,7 @@ export async function syncFullSettingsSnapshot(): Promise<boolean> {
     const edges = graphEdges.value
       .filter((e) => !isNodeLocked(e.fromNode) && !isNodeLocked(e.toNode))
       .map((e) => ({ source_id: e.fromNode, target_id: e.toNode, target_port: (e.toPin === 'pin-in-anc' ? 'anc' : 'main') satisfies InputPortRole }));
+    const { mode, selected_node_ids: heardIds } = bridge.activeAudition;
     const docPayload = {
       schema_version: bridge.settingsSchemaVersion,
       global: {
@@ -196,7 +197,8 @@ export async function syncFullSettingsSnapshot(): Promise<boolean> {
         buffer_size: parseInt(globalState.buffer, 10),
       },
       nodes: nodesPayload,
-      graph: { active_nodes: unlockedNodes, edges },
+      // Without the selection the app would switch what is heard to Master Output.
+      graph: { active_nodes: unlockedNodes, edges, audition: { mode, selected_node_ids: heardIds } },
       layout: { node_positions: layoutPositionsPayload() },
       ui: { window_width: windowSize.width, window_height: windowSize.height },
     };
