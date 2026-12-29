@@ -28,9 +28,21 @@ Phase 3 baseline of 2026-12-04, which covers everything before it.
 - On Windows the buffer of the output device is 50 ms instead of 20 ms, so the app may hand over its sound up to 45 ms
   late without a hole. Your voice and the headphone monitor arrive about 30 ms later; **Total delay** shows it for your
   voice (`KD-071`).
+- While your headset plays sound, the echo canceller no longer puts fine clicks and crackle on your voice: it blends
+  each change of its echo estimate. Measured on sample recordings; listening on a call is still open (`KD-069`).
+- A late AI Denoise block plays your microphone as quiet as the sound before it instead of at full level, so no puff of
+  room noise comes between words. A word that starts in such a block can begin up to 21 ms later (`KD-073`).
+- **Extra stability buffer** of AI Denoise is 20 ms by default instead of 0, so your voice arrives 20 ms later. New
+  setups, a reset to the defaults and settings files from before the buffer existed get it; a saved value stays, so
+  raise a saved 0 ms by hand (`KD-073`).
+- The speed check at start counts all the work that can fall into one block. At large buffer sizes without a stability
+  buffer, a model that is too slow for that now gives way to the next one (`KD-073`).
+- When a noise removal model is ready while you talk, your voice goes on and is blended into the cleaned one.
+- A failed block in a part of the chain is covered without a click and without changing the delay (`KD-077`).
 
-## A lost microphone is never replaced by another one (2026-12-29)
+## A lost or late microphone (2026-12-29)
 
+- When no microphone is there at the start, the sound starts by itself once one is plugged in.
 - While the app waits for a lost microphone, the monitor, a recording or a new buffer size no longer open whatever
   device has its old number. Changes are kept and used once the microphone is back; a recording is refused with
   "Waiting for the microphone to come back". Choosing another microphone still works at once.
@@ -43,6 +55,9 @@ Phase 3 baseline of 2026-12-04, which covers everything before it.
   control it and listen.
 - `stop` and `restart` of the run scripts end only this folder's app. Before, they could end another program that had its
   old process number or had `main.py` open.
+- In turn they can miss an app started through a wrapper, such as `python -m debugpy main.py`: `run.sh` no longer finds
+  it, and on Windows it is found only when this folder's `.venv` runs it as `main.py` without a path. End such an app
+  where you started it.
 
 ## The ResonantVAD detector is removed (2026-12-29)
 
@@ -177,6 +192,8 @@ A review of the whole code base and the fixes it led to. The reference audio of 
 - A saved device that is not connected shows in every device list. A refused setting says why.
 - A node has one name everywhere, for example **Virtual Output**, **High-Pass Filter**, **Speech Gate (VAD)** and
   **Peak Limiter**, on its card, in the add node menu and in dialogs.
+- Both gates say **OPEN** and **CLOSED**, on their cards and in their dialogs (the Noise Gate no longer says **GATED**).
+  Cards and dialogs name the microphone gain, the denoise model and the equalizer preset alike.
 - **Audition Target** is now **Monitored**, **Selected Filter** is **Monitored Sound**, and the switch of a node dialog
   reads **On** / **Off**. A preset list with no preset chosen reads **Custom**.
 - Help texts use plain words and name their choices. Two settings were renamed: **Target Output Volume (What Others
@@ -191,6 +208,9 @@ A review of the whole code base and the fixes it led to. The reference audio of 
 - Problems at the start (no microphone, a saved microphone that is missing, refused saved values) are shown once as a
   message. While the sound could not start, the status bar says **No Sound** instead of **DSP Healthy**.
 - When a missing wire cuts your voice off from the output, the graph says so and offers **Reset Wires**.
+- When the app does not take a change (wires, the **OK** of a node dialog, **Settings**, another microphone), the page
+  goes back to what the app uses. Quick changes reach the app in the order you made them.
+- **OK** on **Settings** changes the nodes between **Basic** and **Advanced** only when you changed the level of detail.
 - A page gives a read 15 s and a change 30 s, then says **The app does not answer**.
 - The **Monitor** and **Rec A/B** buttons show what really runs, also after a failed request, a double click or a
   change made in another tab. A choice of what to monitor that the app refuses is taken back.
@@ -220,8 +240,8 @@ A review of the whole code base and the fixes it led to. The reference audio of 
 - A take names what was monitored as the status bar does.
 - 16-bit and 24-bit WAV files are written with the scale they are read with, so samples read from a file and written
   again stay the same.
-- A take that is not complete says why when you stop it: it reached 5 minutes, the sample rate changed, the disk was
-  too slow or sound could not be written.
+- A take that is not complete says why: it reached 5 minutes, the sample rate changed, the disk was too slow or sound
+  could not be written.
 - A recording that reaches 5 minutes, or that the disk takes no more sound of, is ended and saved by the app at once.
   Before, the button went on counting while nothing was recorded.
 - Both tracks of a new recording stand at the same moment, so switching A/B in Compare no longer jumps by the delay of
@@ -246,6 +266,13 @@ A review of the whole code base and the fixes it led to. The reference audio of 
   changes nothing, and one that changes the nodes without their wiring keeps the current nodes and wiring.
 - An import or usage profile the audio cannot take over is taken back. An import with audio settings the engine cannot
   run is refused.
+- A settings file that another program holds for a moment, such as a virus scanner, is read again instead of being set
+  aside as damaged. While it cannot be read, nothing is saved over it.
+- Changes you make while an import, a reset or a usage profile is applied are no longer lost. A reset or an output
+  choice that cannot be saved is refused and changes nothing.
+- An import whose wiring would cut your voice off keeps the current wiring.
+- The path of the speech detector's model is no longer exported or imported, and a path outside `assets/models` is
+  refused.
 - An own equalizer preset whose name the app now uses is kept with a number, such as **Name (2)**.
 - A saved microphone that is not connected stays saved. Limiter times set by hand survive a restart.
 
