@@ -184,7 +184,7 @@ export function buildCardView(type: NodeId, nodeState: NodeBaseState): CardView 
         badgeId: 'stat-comp-badge',
         rows: [
           { label: 'Threshold:', value: `${fixed(num(nodeState.thresh))} dB`, id: 'stat-comp-thresh' },
-          { label: 'Makeup:', value: `+${fixed(num(nodeState.makeup))} dB`, id: 'stat-comp-makeup' },
+          { label: 'Makeup:', value: `${signed(num(nodeState.makeup))} dB`, id: 'stat-comp-makeup' },
         ],
       };
     case 'eq': {

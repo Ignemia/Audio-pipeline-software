@@ -29,6 +29,7 @@ const SETTINGS: [NodeId, Record<string, unknown>, string, string[]][] = [
   ['aec', { cancelSpeakerLoop: false }, 'IDLE', ['Standby', 'Idle']],
   ['hpf', { cutoff: 85, slope: '18 dB/oct' }, '85 Hz', ['85 Hz', '18 dB/oct']],
   ['comp', { ratio: 3.5, thresh: -20, makeup: 2.5 }, '3.5:1', ['−20.0 dB', '+2.5 dB']],
+  ['comp', { ratio: 2, thresh: -20, makeup: -3 }, '2.0:1', ['−20.0 dB', '−3.0 dB']],
   ['eq', { bandCount: 10, _activePreset: 'own:p-1' }, '10-BAND', ['10 Bands', 'My preset']],
   ['eq', { gains: [0, 0, 0], _activePreset: null }, '3-BAND', ['3 Bands', 'Custom']],
   ['limiter', { ceiling: -1.5, release: 40 }, '−1.5 dB', ['−1.5 dBFS', '40 ms']],
