@@ -45,12 +45,10 @@ class SettingsController(BaseApiController):
         hydrator: SettingsRuntimeHydrator,
         graph: AudioGraphService | None = None,
         env_policy: RuntimeEnvironmentPolicy | None = None,
-        exporter: SettingsExportService | None = None,
-        importer: SettingsImportService | None = None,
         on_hydrated: Callable[[], bool] | None = None,
         write_lock: threading.RLock | None = None,
     ) -> None:
-        """Bind store, hydrator, graph, policy, exporter, importer and the post-hydration hook.
+        """Bind store, hydrator, graph, policy and the post-hydration hook.
 
         on_hydrated runs after a replace, reset or import has been hydrated and persisted, so
         services holding their own runtime copy (server-side output routing) re-sync to it.
@@ -69,15 +67,9 @@ class SettingsController(BaseApiController):
             self.__m_env_policy: RuntimeEnvironmentPolicy = (
                 env_policy if env_policy is not None else RuntimeEnvironmentPolicy()
             )
-            self.__m_exporter: SettingsExportService = (
-                exporter if exporter is not None else SettingsExportService()
-            )
-            self.__m_importer: SettingsImportService = (
-                importer
-                if importer is not None
-                else SettingsImportService(
-                    TolerantSettingsLoader(graph=graph, env_policy=self.__m_env_policy)
-                )
+            self.__m_exporter: SettingsExportService = SettingsExportService()
+            self.__m_importer: SettingsImportService = SettingsImportService(
+                TolerantSettingsLoader(graph=graph, env_policy=self.__m_env_policy)
             )
         except Exception:
             raise
