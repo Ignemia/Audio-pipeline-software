@@ -3,6 +3,7 @@
 import math
 
 import numpy as np
+import pytest
 
 from src.dsp_core import NodeImplementationStatus, StatusCode
 from src.dsp_nodes.io_common import (
@@ -100,6 +101,22 @@ class TestIoNodes:
             poison = np.array([0.1, float("nan"), float("inf")] + [0.0] * 61, dtype=np.float32)
             safe = out_node.m_process(poison)
             assert np.all(np.isfinite(safe))
+        except Exception:
+            raise
+        finally:
+            pass
+
+    @pytest.mark.parametrize("key", ["gain", "gainSmoothMs"])
+    @pytest.mark.parametrize("bad", [float("nan"), True, "loud", -1000.0, 1000.0])
+    def test_virtual_output_refuses_bad_gain_values(self, key: str, bad: object) -> None:
+        """A refused gain or smoothing time reports why and keeps the old value."""
+        try:
+            out_node = VirtualOutputNode(sample_rate=48000)
+            assert out_node.m_set_parameter(key, 3.0).m_is_ok()
+            result = out_node.m_set_parameter(key, bad)
+            assert result.m_is_err()
+            assert result.m_get_code() == StatusCode.INVALID_PARAMETER
+            assert out_node.m_get_all_parameters()[key] == 3.0
         except Exception:
             raise
         finally:
