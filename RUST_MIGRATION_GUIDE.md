@@ -155,7 +155,7 @@ Python modules are one class per file (related enums may share one `enums.py`; `
 | `FftEngine`, `StftFrameProcessor` | `numpy.fft.rfft/irfft`, periodic sqrt-Hann, COLA scale | different FFT libraries round differently: tolerance, not bit equality |
 | gate level detector | `scipy.signal.lfilter` power smoothing, `log10` with explicit floors | floors and epsilon are constants, not magic numbers |
 | epsilon policy | single amplitude epsilon `1e-12` (`DspPrimitiveConstants.EPSILON`) for all dB math; display floor `-120 dBFS` | telemetry and recorder use the same path |
-| dynamics primitives (M12) | `SlidingWindowMin` (`i64`+`f64` deque), `CascadedBoxSmoother` (`i64` `1 << 32` fixed-point), `TruePeakOversampler` (BS.1770-4 48-tap 4-phase + EBU Tech 3341 DC norm), `KWeightingLoudnessMeter` (`400 ms` MS) | zero float drift over long sessions; exact `O(1)` lookahead min; zero hard clipper in `SafetyLimiter` |
+| dynamics primitives (M12) | `SlidingWindowMin` (`f64` history block), `CascadedBoxSmoother` (`i64` `1 << 32` fixed-point), `TruePeakOversampler` (BS.1770-4 48-tap 4-phase + EBU Tech 3341 DC norm), `KWeightingLoudnessMeter` (`400 ms` MS) | zero float drift over long sessions; exact causal lookahead min; zero hard clipper in `SafetyLimiter` |
 
 Buffers are float32; filter state and accumulators are float64. Constants have one source (`src/dsp_math/dsp_constants/`, `src/dsp_math/dsp_primitive_constants/`, `DspBaseConstants`, the per-node `*ParamKeys` classes).
 

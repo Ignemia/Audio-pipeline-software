@@ -1,4 +1,4 @@
-"""Unit tests for SlidingWindowMin (van Herk block fast path & Lemire O(1) deque)."""
+"""Unit tests for SlidingWindowMin (van Herk block path)."""
 
 import numpy as np
 
@@ -50,41 +50,17 @@ class TestSlidingWindowMin:
         finally:
             pass
 
-    def test_scalar_deque_matches_bruteforce_and_hybrid_handoff(self) -> None:
-        """Verify scalar deque and mixed scalar/block handoff match exact minimum."""
-        try:
-            rng = np.random.default_rng(7)
-            x = rng.normal(loc=-4.0, scale=5.0, size=320).astype(np.float64)
-            for win in (4, 5, 73, 96):
-                expected = self.c_BruteCausalMin(x, win)
-                sw_scalar = SlidingWindowMin(window_len=win)
-                got_scalar = np.array(
-                    [sw_scalar.m_push_and_min(float(v)) for v in x], dtype=np.float64
-                )
-                np.testing.assert_array_equal(got_scalar, expected)
-
-                sw_hybrid = SlidingWindowMin(window_len=win)
-                got_hybrid = np.zeros_like(x)
-                for i in range(85):
-                    got_hybrid[i] = sw_hybrid.m_push_and_min(float(x[i]))
-                assert sw_hybrid.m_process_block_into(x[85:213], got_hybrid[85:213], 128) == 128
-                for i in range(213, x.shape[0]):
-                    got_hybrid[i] = sw_hybrid.m_push_and_min(float(x[i]))
-                np.testing.assert_array_equal(got_hybrid, expected)
-        except Exception:
-            raise
-        finally:
-            pass
-
     def test_configure_reset_and_zero_count_edge_cases(self) -> None:
         """Verify reset, minimum window clamping, and zero-count processing guard."""
         try:
             sw = SlidingWindowMin(window_len=12)
             assert sw.m_get_window_len() == 12
-            assert sw.m_push_and_min(-10.0) == -10.0
-            assert sw.m_push_and_min(0.0) == -10.0
+            out = np.zeros(2)
+            assert sw.m_process_block_into(np.array([-10.0, 0.0]), out, 2) == 2
+            np.testing.assert_array_equal(out, [-10.0, -10.0])
             assert sw.m_reset() is True
-            assert sw.m_push_and_min(0.0) == 0.0
+            assert sw.m_process_block_into(np.zeros(2), out, 2) == 2
+            np.testing.assert_array_equal(out, [0.0, 0.0])
             assert sw.m_configure(0) is True
             assert sw.m_get_window_len() == 1
             assert sw.m_process_block_into(np.zeros(4), np.zeros(4), 0) == 0

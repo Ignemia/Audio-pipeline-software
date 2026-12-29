@@ -61,9 +61,8 @@ Implements ITU-R BS.1770-4 / BS.1770-5 `[DP-1]` two-stage K-weighting (`BiquadSo
 
 ### 2.3 `SlidingWindowMin` (`src/dsp_math/sliding_window_min/sliding_window_min.py`)
 
-- **Critical Empirical Finding #4 — Hybrid van Herk-Gil-Werman + Lemire Architecture (`[DP-5, DP-6]`)**:
+- **Critical Empirical Finding #4 — van Herk-Gil-Werman Block Minimum (`[DP-5]`)**:
   - **`process_block_into(src, dst, count)` (Block Fast Path)**: Copies `[(W-1) carried history, src[:count]]` into pre-allocated scratch and runs C-speed `scipy.ndimage.minimum_filter1d(work, size=W)` sliced at `[W // 2 : W // 2 + count]`. Empirically verified **bit-exact** against brute-force causal minima $\min_{0 \le k < W} x[n-k]$ for both even and odd window lengths (`W = 4, 5, 72, 73, 96, 97`), executing at **`2.22 µs/block`** (`128` samples, `W = 97`).
-  - **`push_and_min(value)` (Scalar Path)**: Implements Lemire's (2006) $O(1)$ monotonic increasing ring-deque (`_idx: int64`, `_val: float64`, $\le 3$ comparisons/sample), sharing synchronized history with block calls.
 
 ### 2.4 `CascadedBoxSmoother` (`src/dsp_math/cascaded_box_smoother/cascaded_box_smoother.py`) & `SafetyLimiter` (`src/dsp_output_controls/safety_limiter/safety_limiter.py`)
 
@@ -90,7 +89,7 @@ Implements ITU-R BS.1770-4 / BS.1770-5 `[DP-1]` two-stage K-weighting (`BiquadSo
 | :--- | :--- | :--- | :--- |
 | **`TruePeakOversampler`** | 48-tap 4-phase BS.1770 Table 3 + `\|x[n-6]\|` | `0..20 kHz` error `[-0.265, +0.045] dBTP`; group delay `6` smp | EBU Tech 3341 `[-0.4, +0.2] dBTP` (`[DP-1, DP-2]`) |
 | **`KWeightingLoudnessMeter`** | Bilinear Stage 1/2 + `400 ms` MS (`-0.691`) | `997 Hz` `0 dBFS` $\to$ `-3.0107 LUFS` (`48k`), `-3.0079` (`44.1k`), `-3.0281` (`96k`) | Target `-3.0103 LUFS` (`[DP-1, DP-3]`) |
-| **`SlidingWindowMin`** | `minimum_filter1d` (block) + Lemire deque (scalar) | `2.22 µs / 128-smp blk` (`W = 97`), bit-exact `slice [W//2:W//2+n]` | `<= 3` cmp/smp scalar (`[DP-5, DP-6]`) |
+| **`SlidingWindowMin`** | `minimum_filter1d` (block) | `2.22 µs / 128-smp blk` (`W = 97`), bit-exact `slice [W//2:W//2+n]` | block path only (`[DP-5]`) |
 | **`CascadedBoxSmoother`** | `FIXED_SCALE = 1 << 32`, `DEFAULT_STAGES = 3` | Unity DC `1.0 ± 1e-9`; zero float drift; `-18 dB/oct` rolloff | `[DP-4]` |
 | **`SafetyLimiter`** | `N_hold_eff = max(N_hold, 4)` (TP), dual PDR | Impulse/Nyquist/`12 kHz`/vocal `<= -1.00 dBTP` & `dBFS`; `~110–147 µs/blk`; `0.00e+00` split diff | Zero hard clipping (`[DP-1, DP-4]`) |
 
@@ -101,7 +100,7 @@ Implements ITU-R BS.1770-4 / BS.1770-5 `[DP-1]` two-stage K-weighting (`BiquadSo
 | Library | Module Path | Class & Contract (`->` non-`None` returns) | Unit Test Target |
 | :--- | :--- | :--- | :--- |
 | `src/dsp_math` | `unit_converter.py` | `DspUnitConverter.db_to_linear_into(db_buf, out) -> bool` | `tests/test_dsp_math/test_dsp_unit_converter.py` |
-| `src/dsp_math` | `sliding_window_min.py` | `SlidingWindowMin` (`configure`, `push_and_min`, `process_block_into`, `get_window_len`, `reset`) | `tests/test_dsp_math/test_sliding_window_min.py` |
+| `src/dsp_math` | `sliding_window_min.py` | `SlidingWindowMin` (`configure`, `process_block_into`, `get_window_len`, `reset`) | `tests/test_dsp_math/test_sliding_window_min.py` |
 | `src/dsp_math` | `cascaded_box_smoother.py` | `CascadedBoxSmoother` (`configure`, `process_block_into`, `get_span_samples`, `get_kernel_length`, `reset`) | `tests/test_dsp_math/test_cascaded_box_smoother.py` |
 | `src/dsp_math` | `true_peak_oversampler.py` | `TruePeakOversampler` (`detect_peaks_into`, `get_group_delay_samples`, `reset`) | `tests/test_dsp_math/test_true_peak_oversampler.py` |
 | `src/dsp_math` | `k_weighting_loudness_meter.py` | `KWeightingLoudnessMeter` (`configure`, `process_block`, `get_momentary_lufs`, `reset`) | `tests/test_dsp_math/test_k_weighting_loudness_meter.py` |

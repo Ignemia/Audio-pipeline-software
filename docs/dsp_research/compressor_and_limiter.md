@@ -420,7 +420,7 @@ This section maps the peer-reviewed mathematics and preset audits in Sections 2�
 | Research Spec (§) | Simply Voice Library / Package | Class / Component | Key Contract / Constraint |
 | :--- | :--- | :--- | :--- |
 | **§3.2 / §4.3** Log-lin arrays | `src/dsp_math/dsp_unit_converter/dsp_unit_converter.py` | `DspUnitConverter.db_to_linear_into()` | Single home for vectorized $10^{\text{dB}/20}$; uses `DspConstants` |
-| **§4.3** Lookahead min | `src/dsp_math/sliding_window_min/sliding_window_min.py` | `SlidingWindowMin` | Hybrid van Herk-Gil-Werman (`minimum_filter1d`) block fast path + Lemire $O(1)$ scalar ring-deque, distinct from STFT `SubWindowMinimum` |
+| **§4.3** Lookahead min | `src/dsp_math/sliding_window_min/sliding_window_min.py` | `SlidingWindowMin` | van Herk-Gil-Werman (`minimum_filter1d`) block path, distinct from STFT `SubWindowMinimum` |
 | **§4.3 / §6** Drift-free 3-box FIR | `src/dsp_math/cascaded_box_smoother/cascaded_box_smoother.py` | `CascadedBoxSmoother` | Fixed-point `int64` (`1 << 32`) + vectorized `cumsum`, $K=3$ box stages ($C^2$ S-curve), conservative `// L` negative floor |
 | **§4.2** 4× BS.1770 True-Peak | `src/dsp_math/true_peak_oversampler/true_peak_oversampler.py` | `TruePeakOversampler` | Unmodified normative 48-tap BS.1770-4/5 Table 3 polyphase FIR (`lfilter`) + aligned `\|x[n - 6]\|` impulse guard, delay `6` smp (see [`dynamics_primitives.md`](./dynamics_primitives.md)) |
 | **§3.7** BS.1770 K-Weighting | `src/dsp_math/k_weighting_loudness_meter/k_weighting_loudness_meter.py` | `KWeightingLoudnessMeter` | 2-stage K-weighting `BiquadSosCascade` + `400 ms` sliding MS $\to$ Momentary LUFS |
