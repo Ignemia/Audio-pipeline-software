@@ -320,17 +320,9 @@ class ApplicationLauncher:
         finally:
             pass
 
-    def m_start(self) -> ServiceResult[bool]:
-        """Scan devices, hydrate saved settings, apply routing, start the engine and HTTP server."""
+    def __m_load_settings(self) -> ServiceResult[bool]:
+        """Read the saved settings and put them into the running parts; warnings are kept."""
         try:
-            report = StartFailureReporter.s_Check
-            report(self.__m_diagnostics.m_start(), LauncherConstants.PART_DIAGNOSTICS)
-            if not report(self.__m_routes_wired, LauncherConstants.PART_API_ROUTES):
-                return ServiceResult.s_Err(
-                    LauncherConstants.MSG_API_ROUTES_ERR, StatusCode.ERROR, False
-                )
-            scanned = self.__m_discovery.m_scan_devices().m_is_ok()
-            report(scanned, LauncherConstants.PART_DEVICE_SCAN)
             init_res = self.__m_state_store.m_initialize()
             if init_res.m_is_err():
                 warn_msg = (
@@ -349,11 +341,78 @@ class ApplicationLauncher:
                 if isinstance(raw_warnings, list):
                     for warn in raw_warnings:
                         self.__m_state_store.m_add_warning(str(warn))
+            return ServiceResult.s_Ok(True)
+        except Exception as exc:
+            return ServiceResult.s_Err(f"{LauncherConstants.MSG_STARTUP_FAILED}: {exc}", data=False)
+        finally:
+            pass
+
+    def __m_start_audio(self) -> ServiceResult[bool]:
+        """Apply the output routing, then start the engine and the reconnect of lost devices."""
+        try:
+            report = StartFailureReporter.s_Check
             report(self.__m_output_routing.m_apply_saved(), LauncherConstants.PART_OUTPUT_ROUTING)
             report(self.__m_reconnect.m_start(), LauncherConstants.PART_OUTPUT_RECONNECT)
             App_Freeze_Startup_Heap()  # before the microphone starts
-            self.__m_start_engine()
+            self.__m_start_engine()  # without a microphone the app still starts
             report(self.__m_input_reconnect.m_start(), LauncherConstants.PART_INPUT_RECONNECT)
+            return ServiceResult.s_Ok(True)
+        except Exception as exc:
+            return ServiceResult.s_Err(f"{LauncherConstants.MSG_STARTUP_FAILED}: {exc}", data=False)
+        finally:
+            pass
+
+    def __m_start_http(self) -> ServiceResult[bool]:
+        """Start the HTTP server, when it is wanted, and print where the pages are."""
+        try:
+            if not self.__m_options.m_is_http_enabled:
+                return ServiceResult.s_Ok(True)
+            self.__m_http_server = HttpControlServerService(
+                host=self.__m_options.m_http_host,
+                port=self.__m_options.m_http_port,
+                api_router=self.__m_api_router,
+                browser_audio_stream=self.__m_browser_stream,
+                recording_controller=self.__m_recording_controller,
+                origin_guard=self.__m_origin_guard,
+                streams=(self.__m_telemetry_stream, self.__m_vad_hook, self.__m_spectrum_stream),
+            )
+            start_res = self.__m_http_server.m_start()
+            if start_res.m_is_err():
+                return start_res
+
+            ConsoleNotice.s_Info(start_res.m_get_message())
+            if self.__m_options.m_http_host in HostOriginGuard.WILDCARD_HOSTS:
+                hosts = ", ".join(sorted(self.__m_origin_guard.m_get_allowed_hosts()))
+                ConsoleNotice.s_Info(LauncherConstants.MSG_WILDCARD_HOSTS.format(hosts=hosts))
+            url = self.__m_http_server.m_get_server_url()
+            ConsoleNotice.s_Info(
+                f"{LauncherConstants.MSG_OPEN_WORKSTATION}: {url}/"
+                f"  |  {LauncherConstants.MSG_COMPARE_RECORDINGS}: "
+                f"{url}/{LauncherConstants.COMPARE_PAGE_HASH}"
+            )
+            return ServiceResult.s_Ok(True)
+        except Exception as exc:
+            return ServiceResult.s_Err(f"{LauncherConstants.MSG_STARTUP_FAILED}: {exc}", data=False)
+        finally:
+            pass
+
+    def m_start(self) -> ServiceResult[bool]:
+        """Scan devices, load the saved settings, start the audio and then the HTTP server."""
+        try:
+            report = StartFailureReporter.s_Check
+            report(self.__m_diagnostics.m_start(), LauncherConstants.PART_DIAGNOSTICS)
+            if not report(self.__m_routes_wired, LauncherConstants.PART_API_ROUTES):
+                return ServiceResult.s_Err(
+                    LauncherConstants.MSG_API_ROUTES_ERR, StatusCode.ERROR, False
+                )
+            scanned = self.__m_discovery.m_scan_devices().m_is_ok()
+            report(scanned, LauncherConstants.PART_DEVICE_SCAN)
+            loaded = self.__m_load_settings()
+            if loaded.m_is_err():
+                return loaded
+            audio = self.__m_start_audio()
+            if audio.m_is_err():
+                return audio
             storage_loc = self.__m_settings_repo.m_get_location_descriptor()
             ConsoleNotice.s_Info(f"{LauncherConstants.MSG_SETTINGS_STORAGE}: {storage_loc}")
             env_label = (
@@ -362,33 +421,9 @@ class ApplicationLauncher:
                 else EnvironmentConstants.LABEL_FULL_WORKSTATION
             )
             ConsoleNotice.s_Info(f"{LauncherConstants.MSG_ENV_MODE}: {env_label}")
-
-            if self.__m_options.m_is_http_enabled:
-                self.__m_http_server = HttpControlServerService(
-                    host=self.__m_options.m_http_host,
-                    port=self.__m_options.m_http_port,
-                    api_router=self.__m_api_router,
-                    browser_audio_stream=self.__m_browser_stream,
-                    recording_controller=self.__m_recording_controller,
-                    origin_guard=self.__m_origin_guard,
-                    streams=(
-                        self.__m_telemetry_stream, self.__m_vad_hook, self.__m_spectrum_stream
-                    ),
-                )
-                start_res = self.__m_http_server.m_start()
-                if start_res.m_is_err():
-                    return start_res
-
-                ConsoleNotice.s_Info(start_res.m_get_message())
-                if self.__m_options.m_http_host in HostOriginGuard.WILDCARD_HOSTS:
-                    hosts = ", ".join(sorted(self.__m_origin_guard.m_get_allowed_hosts()))
-                    ConsoleNotice.s_Info(LauncherConstants.MSG_WILDCARD_HOSTS.format(hosts=hosts))
-                url = self.__m_http_server.m_get_server_url()
-                ConsoleNotice.s_Info(
-                    f"{LauncherConstants.MSG_OPEN_WORKSTATION}: {url}/"
-                    f"  |  {LauncherConstants.MSG_COMPARE_RECORDINGS}: "
-                    f"{url}/{LauncherConstants.COMPARE_PAGE_HASH}"
-                )
+            served = self.__m_start_http()
+            if served.m_is_err():
+                return served
 
             self.__m_running = True
             return ServiceResult.s_Ok(True, LauncherConstants.MSG_STARTED)
