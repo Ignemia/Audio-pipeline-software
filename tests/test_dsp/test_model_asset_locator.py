@@ -1,5 +1,6 @@
 """ModelAssetLocator / OnnxSessionHost: pinned-hash model handling without redistribution (Q2)."""
 
+import hashlib
 import importlib.util
 import subprocess
 import sys
@@ -7,7 +8,13 @@ from pathlib import Path
 
 import pytest
 
-from src.dsp_inference import ModelAssetCatalog, ModelAssetLocator, OnnxSessionHost
+from src.dsp_inference import (
+    InferenceConstants,
+    ModelAssetCatalog,
+    ModelAssetLocator,
+    ModelAssetSpec,
+    OnnxSessionHost,
+)
 from src.dsp_nodes.speech_gate import SpeechGateConstants
 from tests.support.speech_gate_test_constants import SpeechGateTestConstants as K
 
@@ -25,6 +32,28 @@ class TestModelAssetLocator:
             bad = tmp_path / "silero_vad.onnx"
             bad.write_bytes(b"not a model")
             assert loc.m_resolve(spec, str(bad)).m_is_err()
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_a_matching_file_is_accepted_until_its_content_changes(self, tmp_path: Path) -> None:
+        """The pinned bytes are accepted; the cached fingerprint does not outlive the file."""
+        try:
+            model = tmp_path / "model.onnx"
+            model.write_bytes(b"pinned bytes")
+            digest = hashlib.sha256(b"pinned bytes").hexdigest()
+            spec = ModelAssetSpec(
+                "model", "model", model.name, "", digest, model.stat().st_size, "MIT", "", True
+            )
+            locator = ModelAssetLocator()
+            accepted = locator.m_resolve(spec, str(model))
+            assert accepted.m_is_ok(), accepted.m_get_message()
+            assert accepted.m_get_data() == str(model.resolve())
+            model.write_bytes(b"other bytes, longer")
+            refused = locator.m_resolve(spec, str(model))
+            assert refused.m_is_err()
+            assert refused.m_get_message().startswith(InferenceConstants.MSG_MODEL_HASH)
         except Exception:
             raise
         finally:
