@@ -3,11 +3,13 @@
 from collections.abc import Callable
 
 from src.common.worker_thread import WorkerThread
-from src.dsp_core import ServiceResult, StatusCode
+from src.dsp_core import DspLog, ServiceResult, StatusCode
 
 
 class PeriodicWorker:
     """Runs one step per interval on its own thread; a failed step does not end the rhythm."""
+
+    MSG_STEP_FAILED: str = "A periodic step failed; not logged again until a step works"
 
     def __init__(
         self,
@@ -20,6 +22,8 @@ class PeriodicWorker:
         try:
             self.__m_interval_s: float = interval_s
             self.__m_run_step: Callable[[], object] = run_step
+            self.__m_name: str = name
+            self.__m_is_failing: bool = False  # the error of this run of failures is logged
             self.__m_worker: WorkerThread = WorkerThread(name, self.__m_run, is_daemon)
         except Exception as exc:
             raise RuntimeError("Failed to initialize PeriodicWorker") from exc
@@ -30,8 +34,12 @@ class PeriodicWorker:
         """Run the step; after an error the next round runs as planned."""
         try:
             self.__m_run_step()
+            self.__m_is_failing = False
             return True
-        except Exception:
+        except Exception as exc:
+            if not self.__m_is_failing:
+                self.__m_is_failing = True
+                DspLog.s_Error(self.MSG_STEP_FAILED, self.__m_name, exc=exc)
             return False
         finally:
             pass

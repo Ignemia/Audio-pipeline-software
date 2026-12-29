@@ -78,8 +78,8 @@ class SpectrumStreamService(BaseSseStreamService):
             return FixedRateLoop.s_Run(
                 self.m_publish_once, self.__m_period_s, self.__m_clock, wait
             )
-        except Exception:
-            return False
+        except Exception as exc:
+            raise RuntimeError("The spectrum publisher stopped") from exc
         finally:
             pass
 

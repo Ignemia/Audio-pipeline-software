@@ -16,6 +16,7 @@ class FixedRateLoop:
         """Step once per period until wait_for_stop(seconds to the next step) is True.
 
         A late step is followed by the next one at once; missed steps are not made up.
+        An error of a step ends the loop and is raised with its cause.
         """
         try:
             next_due = read_clock()
@@ -26,7 +27,7 @@ class FixedRateLoop:
                 next_due = max(next_due, now)
                 if wait_for_stop(next_due - now):
                     return True
-        except Exception:
-            return False
+        except Exception as exc:
+            raise RuntimeError("A step at a fixed rate failed") from exc
         finally:
             pass

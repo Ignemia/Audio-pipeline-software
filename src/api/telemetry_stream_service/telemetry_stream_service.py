@@ -96,8 +96,8 @@ class TelemetryStreamService(BaseSseStreamService):
             return FixedRateLoop.s_Run(
                 self.__m_publish_if_watched, self.__m_period_s, self.__m_clock, self.__m_wait
             )
-        except Exception:
-            return False
+        except Exception as exc:
+            raise RuntimeError("The telemetry publisher stopped") from exc
         finally:
             pass
 
