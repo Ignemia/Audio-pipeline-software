@@ -37,7 +37,7 @@ source .venv/bin/activate
 .\run.ps1 restart            # same flags; re-runs setup when requirements changed
 .\stop.ps1                   # ./stop.sh
 ```
-Missing Python or Node.js: `.\setup.ps1 --install` (`sudo ./setup.sh --install`) gets them, `--manual` lists them.
+Missing Python or Node.js (on Linux also PortAudio and, on Debian and Ubuntu, `python3-venv`): `.\setup.ps1 --install` (`sudo ./setup.sh --install`) gets them, `--manual` lists them.
 
 Setup can be run again at any time. It rebuilds `.venv` when it is broken or uses an unsupported Python version. The full command list is in the README section *Install and run*.
 

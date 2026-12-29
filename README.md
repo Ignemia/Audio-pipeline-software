@@ -144,6 +144,7 @@ Library layering (enforced by `tests/architecture/`): `dsp_core` ← `dsp_math` 
 - Python 3.12–3.14, 64-bit; 3.12 or 3.13 on an Intel Mac and before macOS 14; on Windows always the x64 one, also on an ARM computer (CI-gated on Windows; Python 3.15 runs without Silero because onnxruntime has no wheel yet, see `KD-012`).
 - Windows 10/11 for the full feature set (WASAPI loopback for AEC). Linux works without AEC loopback.
 - Node.js 22.18 or later: it builds the web interface on your computer. Setup can install it for you, and Docker does not need it.
+- Linux: the PortAudio library (the sound library) and, on Debian and Ubuntu, the `python3-venv` package. Setup says when one is missing.
 - Optional: a virtual audio cable (e.g. VB-Audio Virtual Cable) to send the processed voice to other apps.
 
 ### Install and run (one command)
@@ -152,7 +153,7 @@ git clone https://github.com/Ignemia/Audio-pipeline-software.git
 cd Audio-pipeline-software
 .\run.ps1 --test-env          # Linux/macOS: ./run.sh --test-env
 ```
-On the first start, `run.ps1` / `run.sh` calls `setup.ps1` / `setup.sh` for you. When Python or Node.js is missing, setup asks how you want to go on:
+On the first start, `run.ps1` / `run.sh` calls `setup.ps1` / `setup.sh` for you. When Python, Node.js or one of the Linux packages above is missing, setup asks how you want to go on:
 
 | Way | Windows | Linux and macOS |
 | :--- | :--- | :--- |
