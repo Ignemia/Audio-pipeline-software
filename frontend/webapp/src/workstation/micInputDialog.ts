@@ -1,10 +1,10 @@
 // The microphone chosen in the Mic Input dialog: in use at once, and put back by Cancel with its buffer size.
 import type { NodeBaseState } from '../types/pipeline';
+import { connection } from './connection';
 import { micDeviceIndex } from './micDevices';
 import { syncNodeParams } from './nodeParamQueue';
 import { saveGlobalSettingsAndSay, syncGlobalSettings, type GlobalSyncPayload } from './settingsSave';
-import { adoptMicrophone, globalState, popup } from './wsState';
-import { adoptBufferSize } from './wsTransport';
+import { globalState, popup, redrawPopup } from './wsState';
 
 let priorBuffer: string | null = null;
 let wasMicSwitched = false; // in the open dialog; each switch can bring another buffer size
@@ -36,15 +36,24 @@ export function adoptInputDevice(newMic: string | null): boolean {
 export function handleInputMicChange(micName: string): void {
   if (popup.tempState) popup.tempState.dev = micName;
   wasMicSwitched = true;
-  adoptMicrophone(micName);
-  void saveGlobalSettingsAndSay({ mic: micName, input_device_index: micDeviceIndex(micName) });
-  if (popup.tempState) void syncNodeParams('input', popup.tempState, true);
+  void switchMic(micName, popup.tempState);
+}
+
+/** Use a microphone; when the app does not take it, the open dialog shows the one in use again. */
+async function switchMic(micName: string, nodeState: NodeBaseState | null): Promise<boolean> {
+  const isTaken = await saveGlobalSettingsAndSay({ mic: micName, input_device_index: micDeviceIndex(micName) });
+  if (!nodeState || popup.tempState !== nodeState || nodeState.dev !== micName) return isTaken; // closed, or a newer choice
+  if (isTaken) void syncNodeParams('input', nodeState, true);
+  else if (connection.online) {
+    nodeState.dev = globalState.mic;
+    redrawPopup();
+  }
+  return isTaken;
 }
 
 /** OK: use the chosen microphone; returns what to save with the node. */
 export function takeChosenMic(nodeState: NodeBaseState): GlobalSyncPayload {
   if (typeof nodeState.dev !== 'string' || !nodeState.dev) return {};
-  adoptMicrophone(nodeState.dev);
   return { mic: nodeState.dev, input_device_index: micDeviceIndex(nodeState.dev) };
 }
 
@@ -52,8 +61,6 @@ export function takeChosenMic(nodeState: NodeBaseState): GlobalSyncPayload {
 export function restoreMic(before: NodeBaseState, nodeState: NodeBaseState): void {
   if (!before.dev || !(wasMicSwitched || before.dev !== nodeState.dev)) return;
   const mic = String(before.dev);
-  adoptMicrophone(mic);
   const buffer = priorBuffer ? parseInt(priorBuffer, 10) : undefined;
-  if (buffer) adoptBufferSize(buffer);
   void syncGlobalSettings({ mic, input_device_index: micDeviceIndex(mic), ...(buffer ? { buffer } : {}) });
 }

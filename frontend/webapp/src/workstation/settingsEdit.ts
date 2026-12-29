@@ -90,7 +90,6 @@ export function setGameWarning(enabled: boolean): void {
 /** Sent only when the user changed it, so a choice made with the hotkey is not undone. */
 function applyGameWarning(): void {
   if (settingsDraft.gameWarning === null) return;
-  globalState.gameWarning = settingsDraft.gameWarning;
   void syncGlobalSettings({ game_warning: settingsDraft.gameWarning });
 }
 

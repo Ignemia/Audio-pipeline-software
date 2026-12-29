@@ -8,8 +8,8 @@ import { syncGlobalSettings } from './settingsSave';
 /** Choose the assumed class of computer. */
 export function setHardwareTier(tier: HardwareTier): void {
   if (!HARDWARE_TIERS.includes(tier)) return;
-  globalState.hardwareTier = tier;
-  if (!connection.isHydrating) void syncGlobalSettings({ hardware_tier: tier });
+  if (connection.isHydrating) globalState.hardwareTier = tier;
+  else void syncGlobalSettings({ hardware_tier: tier });
 }
 
 /** Go on to the next class of computer. */

@@ -1,77 +1,91 @@
 // Saving what belongs to no single node: the global settings, the card places, and everything at once.
 import { API_PATHS } from '../constants/apiPaths';
-import { CUSTOM_PRESET_ID } from '../constants/overarchingPresets';
+import { CUSTOM_PRESET_ID, type OverarchingPresetId } from '../constants/overarchingPresets';
 import { TOAST_BRIEF_MS, TOAST_LONG_MS } from '../constants/toastConstants';
-import type { InputPortRole } from '../types/pipeline';
+import type { ConfigMode, GlobalState, HardwareTier, InputPortRole } from '../types/pipeline';
 import { numOrNull, record } from './apiValues';
 import { appFacts, isNodeLocked } from './appFacts';
 import { tellChangeWarning } from './changeWarning';
 import { connection } from './connection';
 import { micDeviceIndex } from './micDevices';
+import { readGlobals, showOnPage } from './pageValues';
+import { settingsLine } from './requestLine';
+import { keepWhenSaved, type SaveAnswer } from './savedChange';
 import { savedNotLiveText } from './savedNotLive';
 import { tellChangeLost } from './saveFailure';
 import { showToast } from './toast';
 import { listening } from './wsAudition';
 import { apiCall, dataOf, failureText, isSuccess, messageOf, REFUSED_TEXT } from './wsHttp';
 import { activeNodes, globalState, graphEdges, nodePositions, nodeStates, toDomNodeId, windowSize } from './wsState';
-import { adoptBufferSize } from './wsTransport';
 
 /** The global settings one request can change. */
 export interface GlobalSyncPayload {
   buffer?: string | number;
   mic?: string;
   phones?: string;
-  app_mode?: string;
-  active_overarching?: string;
-  hardware_tier?: string;
+  app_mode?: ConfigMode;
+  active_overarching?: OverarchingPresetId;
+  hardware_tier?: HardwareTier;
   game_warning?: boolean;
   input_device_index?: number | null;
 }
 
-/** How a change of the global settings ended: in use and saved, in use only, or refused. */
-type GlobalSaveEnd = 'saved' | 'onlyInUse' | 'refused';
+/** The values of a request under the names the page has for them. */
+function pageValuesOf(payload: GlobalSyncPayload): Partial<GlobalState> {
+  const values = {
+    buffer: payload.buffer === undefined ? undefined : String(payload.buffer),
+    mic: payload.mic,
+    phones: payload.phones,
+    appMode: payload.app_mode,
+    activeOverarching: payload.active_overarching,
+    hardwareTier: payload.hardware_tier,
+    gameWarning: payload.game_warning,
+  };
+  return Object.fromEntries(Object.entries(values).filter(([, value]) => value !== undefined));
+}
 
-/** Send global settings, take over the block size the app answers with, and say what went wrong. */
-async function sendGlobalSettings(payload: GlobalSyncPayload): Promise<GlobalSaveEnd> {
-  if (!connection.online) return 'refused';
+/** Says that a change worked; gets the block size the app runs with now. */
+type Confirm = (samples: number | null) => void;
+
+/** Send global settings once, and say what went wrong. */
+async function sendGlobalSettings(payload: GlobalSyncPayload, confirm: Confirm): Promise<SaveAnswer> {
+  if (!connection.online) return false;
   try {
     const { input_device_index: deviceIndex, ...body }: GlobalSyncPayload = payload;
     if (typeof deviceIndex === 'number' && !Number.isNaN(deviceIndex)) Object.assign(body, { input_device_index: deviceIndex });
     const res = await apiCall('PUT', API_PATHS.global, body);
     if (!isSuccess(res)) {
       showToast(`The setting was not saved. ${messageOf(res, REFUSED_TEXT)}`, 'error');
-      return 'refused';
+      return false;
     }
-    const serverBuf = numOrNull(record(dataOf(res)?.engine_config).buffer_size);
-    if (serverBuf !== null) adoptBufferSize(serverBuf);
-    return tellChangeWarning(res) ? 'onlyInUse' : 'saved';
+    const samples = numOrNull(record(dataOf(res)?.engine_config).buffer_size);
+    if (!tellChangeWarning(res)) confirm(samples);
+    return samples === null || { buffer: String(samples) };
   } catch {
-    tellChangeLost();
-    return 'refused';
+    return tellChangeLost();
   }
 }
 
-/** Save global settings; false when the app does not use them. */
-export async function syncGlobalSettings(payload: GlobalSyncPayload): Promise<boolean> {
-  return (await sendGlobalSettings(payload)) !== 'refused';
+/** Show global settings and save them after the changes before them; false when the app does not use them. */
+export async function syncGlobalSettings(payload: GlobalSyncPayload, confirm: Confirm = () => {}): Promise<boolean> {
+  const values = pageValuesOf(payload);
+  const before = readGlobals(values);
+  showOnPage(values);
+  return keepWhenSaved(values, before, () => settingsLine(() => sendGlobalSettings(payload, confirm)));
 }
 
 /** Save global settings and say what was saved, or which block size a new microphone brought. */
 export async function saveGlobalSettingsAndSay(payload: GlobalSyncPayload): Promise<boolean> {
   const previousBuffer = globalState.buffer;
-  const end = await sendGlobalSettings(payload);
-  if (end !== 'saved') return end === 'onlyInUse'; // the reason is shown already
-  if (payload.buffer === undefined && globalState.buffer !== previousBuffer) {
-    showToast(`Microphone switched. The buffer size is now ${globalState.buffer} samples.`, 'success', TOAST_BRIEF_MS);
-  } else {
-    showToast('Settings saved', 'success', TOAST_BRIEF_MS);
-  }
-  return true;
+  return syncGlobalSettings(payload, (samples) => {
+    const isNewBuffer = payload.buffer === undefined && samples !== null && String(samples) !== previousBuffer;
+    const text = isNewBuffer ? `Microphone switched. The buffer size is now ${samples} samples.` : 'Settings saved';
+    showToast(text, 'success', TOAST_BRIEF_MS);
+  });
 }
 
 /** A node was changed by hand: no application preset is in use any more. */
 export function markPresetCustom(alsoSave: GlobalSyncPayload = {}): void {
-  globalState.activeOverarching = CUSTOM_PRESET_ID;
   void syncGlobalSettings({ ...alsoSave, active_overarching: CUSTOM_PRESET_ID });
 }
 
@@ -100,8 +114,13 @@ export async function saveCardPlaces(): Promise<boolean> {
   return syncLayout({ node_positions: layoutPositionsPayload() }, 'card places were');
 }
 
-/** Save the whole page's settings at once. */
-export async function syncFullSettingsSnapshot(): Promise<boolean> {
+/** Save the whole page's settings at once, after the changes before them. */
+export function syncFullSettingsSnapshot(): Promise<boolean> {
+  return settingsLine(sendFullSettings);
+}
+
+/** Send the settings the page shows when it is their turn. */
+async function sendFullSettings(): Promise<boolean> {
   if (!connection.online) return false;
   try {
     const nodesPayload: Record<string, unknown> = {};
