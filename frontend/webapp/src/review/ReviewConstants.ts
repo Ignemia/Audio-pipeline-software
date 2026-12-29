@@ -21,6 +21,8 @@ export class ReviewConstants {
   static SWITCH_RAMP_SEC = 0.005;
   /** An arrow key on the waveform moves this far. */
   static SEEK_STEP_SEC = 1;
+  /** Kinds of an input that take no text, so the keys of Compare stay with the page. */
+  static INPUTS_WITHOUT_TEXT: readonly string[] = ['range', 'checkbox', 'radio', 'button', 'submit', 'reset', 'color', 'file'];
   static TRACK_A: ReviewTrack = 'raw';
   static TRACK_B: ReviewTrack = 'proc';
   static TRACKS: Record<ReviewTrack, ReviewTrackInfo> = {

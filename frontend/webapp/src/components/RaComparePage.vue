@@ -2,7 +2,7 @@
 // Compare: listen to a recording before and after the filters. Its keys work only while it is open, and leaving stops the sound.
 import { onBeforeUnmount, onMounted, watch } from 'vue';
 import { parseAppHash, takeIdOf } from '../constants/appTabs';
-import { onReviewKeydown } from '../review/reviewKeys';
+import { onReviewFocusin, onReviewKeydown } from '../review/reviewKeys';
 import { review } from '../review/reviewState';
 import { leaveCompare, refreshTakes } from '../review/takeLibrary';
 import { useListener } from '../workstation/listener';
@@ -31,6 +31,7 @@ watch(() => review.isPlaying, (isPlaying) => void shareSpeakers(isPlaying), { fl
 watch(() => review.takes, (takes) => showRecordingCount(takes.length));
 
 useListener(window, 'keydown', onKeydown);
+useListener(window, 'focusin', onReviewFocusin);
 useListener(window, 'hashchange', openTakeOfAddress);
 onMounted(openTakeOfAddress);
 onBeforeUnmount(leaveCompare);
