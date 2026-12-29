@@ -154,9 +154,9 @@ class TestHardwareReport:
             service.m_check()
             report: dict[str, Any] = service.m_get_report()
             found = report["fits"][0]
-            assert (found["fit"], found["basis"], found["p95_ms"]) == ("unknown", "none", None)
-            warned = {(item["model"], item["device"]) for item in report["warnings"]}
-            assert ("dpdfnet8", "cpu") not in warned
+            assert (found["fit"], found["basis"], found["p95_ms"]) == ("failed", "measured", None)
+            about_it = [item for item in report["warnings"] if item["model"] == "dpdfnet8"]
+            assert [(item["id"], item["device"]) for item in about_it] == [("model_failed", "cpu")]
         except Exception:
             raise
         finally:

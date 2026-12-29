@@ -86,6 +86,7 @@ class HardwareReportBuilder:
             warnings = [
                 HardwareReportBuilder.c_WarnOfModel(warning_id, item)
                 for warning_id, fit in (
+                    (HardwareWarningId.MODEL_FAILED, ModelFit.FAILED),
                     (HardwareWarningId.MODEL_TOO_SLOW, ModelFit.TOO_SLOW),
                     (HardwareWarningId.MODEL_TIGHT, ModelFit.TIGHT),
                 )

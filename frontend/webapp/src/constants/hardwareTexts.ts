@@ -39,9 +39,12 @@ export function processorText(name: string, cores: number): string {
   return cores > 0 && !/\d-Core/.test(name) ? `${name} · ${cores} cores` : name;
 }
 
-/** Whether a model fits its device, in one or two sentences. */
+/** Whether a model fits its device, or did not run there, in a few sentences. */
 export function modelWarningText({ id, model, basis, p95Ms, limitMs }: HardwareWarning, kind: DeviceKind, offered: readonly string[]): string {
   const name = `**${denoiseEngineName(model)}**`;
+  if (id === 'model_failed') {
+    return `${name} did not run on your ${DEVICE_WORDS[kind]}: its test at the start failed. That does not mean your PC is too slow. A newer driver or a new download of the model may help.`;
+  }
   const start = basis === 'guessed' ? 'Probably: ' : '';
   const about = basis === 'measured' ? '' : 'about ';
   const time = p95Ms === null ? '' : `: it needs ${about}${p95Ms.toFixed(1)} of ${limitMs} ms`;

@@ -30,8 +30,10 @@ class ModelFitJudge:
             for speed in reversed(speeds):
                 if (speed.m_model, speed.m_device) == (model, device.m_key):
                     if not math.isfinite(speed.m_p95_ms):
-                        # the check failed, so the speed is unknown: no warning about the parts
-                        return ModelFitResult(model, device.m_key)
+                        # the check failed, so the speed is unknown: nothing against the parts
+                        return ModelFitResult(
+                            model, device.m_key, ModelFit.FAILED, FigureBasis.MEASURED
+                        )
                     fit = ModelFitJudge.c_FitOf(speed.m_p95_ms)
                     return ModelFitResult(
                         model, device.m_key, fit, FigureBasis.MEASURED, speed.m_p95_ms

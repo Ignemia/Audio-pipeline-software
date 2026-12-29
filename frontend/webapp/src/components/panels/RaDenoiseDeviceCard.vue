@@ -34,12 +34,12 @@ const suggested = computed(() => (device.value === 'auto' ? findDevice(status.va
 const npuNeedsInstall = computed(() => needsNpuInstall(status.value, device.value));
 const restartNeeded = computed(() => Boolean(status.value?.node.restart_required));
 const restartProblem = computed(() => status.value?.node.restart_problem ?? '');
-/** Says when the model is too heavy for the device; empty when it fits or nobody knows. */
+/** Says when the model is too heavy for the device or did not run there; else empty. */
 const heavyText = computed(() => {
   const used = findDevice(status.value, device.value);
   const model = engineInUse(status.value, device.value, settings.value.model);
   const warning = hardwareStore.report?.warnings.find((entry) =>
-    (entry.id === 'model_too_slow' || entry.id === 'model_tight') && entry.model === model && entry.device === used?.key);
+    entry.id !== 'low_ram' && entry.model === model && entry.device === used?.key);
   return used && warning ? modelWarningText(warning, used.kind, used.models) : '';
 });
 /** The hint takes the place of the usual line where the dialog has no room for both. */

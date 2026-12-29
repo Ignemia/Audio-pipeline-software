@@ -85,6 +85,9 @@ test('a guess is called one, and a number stands only where there is one', () =>
   const guess = { ...tight, id: 'model_too_slow' as const, basis: 'guessed' as const, p95Ms: null };
   assert.match(modelWarningText(guess, 'directml', offered), /^Probably: .* is too slow for your graphics card\. The app/);
   assert.match(lowMemoryText(7.8), /only 8 GB of memory/);
+  const failed = { ...guess, id: 'model_failed' as const, basis: 'measured' as const };
+  assert.match(modelWarningText(failed, 'directml', offered), /^\*\*DPDFNet-8\*\* did not run on your graphics card/);
+  assert.doesNotMatch(modelWarningText(failed, 'directml', offered), /is too slow for|close to the limit/);
 });
 
 test('two equal graphics cards are two rows with keys of their own', async (context) => {

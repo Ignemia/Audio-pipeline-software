@@ -12,7 +12,7 @@ export type HardwareState = 'checking' | 'ready' | 'failed';
 export type FigureBasis = 'measured' | 'guessed' | 'none';
 
 /** Mirrors HardwareWarningId of the app. */
-export type HardwareWarningId = 'model_too_slow' | 'model_tight' | 'low_ram';
+export type HardwareWarningId = 'model_failed' | 'model_too_slow' | 'model_tight' | 'low_ram';
 
 /** One hint of the app; the page has the words for its id. */
 export interface HardwareWarning {

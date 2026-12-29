@@ -27,6 +27,7 @@ class ModelFit(StrEnum):
     GOOD = "good"
     TIGHT = "tight"
     TOO_SLOW = "too_slow"
+    FAILED = "failed"  # did not run here: says nothing about speed
 
 
 class FigureBasis(StrEnum):
@@ -48,6 +49,7 @@ class ReportState(StrEnum):
 class HardwareWarningId(StrEnum):
     """The page has the words for each."""
 
+    MODEL_FAILED = "model_failed"
     MODEL_TOO_SLOW = "model_too_slow"
     MODEL_TIGHT = "model_tight"
     LOW_RAM = "low_ram"
