@@ -1,20 +1,13 @@
 """End-to-end HTTP restart persistence, non-dropout updates, CLI flags, and Launcher tests."""
 
-import json
-import socket
-import urllib.request
 from pathlib import Path
 
 import pytest
 
 from src.api import ApiResponseKeys, EngineControlController, MimeTypeCatalog
 from src.api.controller_constants import ControllerConstants
-from src.app import (
-    AppLaunchOptions,
-    ApplicationLauncher,
-    CliArgumentParserService,
-)
-from src.audio import DeviceDiscoveryService, LoopbackReferenceService
+from src.app import CliArgumentParserService
+from src.audio import DeviceDiscoveryService
 from src.config import (
     RuntimeEnvironmentMode,
     SettingsDocumentEditor,
@@ -23,9 +16,8 @@ from src.config import (
 )
 from src.dsp_core import ServiceResult
 from tests.support.api_harness import ApiHarness
+from tests.support.launcher_rig import LauncherRig
 from tests.support.mock_audio_backend_provider import MockAudioBackendProvider
-from tests.support.mock_audio_stream_factory import MockAudioStreamFactory
-from tests.support.mock_loopback_factory import MockLoopbackFactory
 
 
 class TestSettingsPersistenceApi:
@@ -205,10 +197,12 @@ class TestSettingsPersistenceApi:
         finally:
             h2.m_shutdown()
 
-    def test_cli_flags_and_application_launcher_no_persist(self, tmp_path: Path) -> None:
+    def test_cli_flags_and_application_launcher_no_persist(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
         """Verify CLI config flags and ApplicationLauncher --no-persist isolation."""
         try:
-            cfg_dir = tmp_path / "cli_cfg"
+            cfg_dir = tmp_path / "cfg"
             parsed = CliArgumentParserService.s_ParseArguments(
                 ["--config-dir", str(cfg_dir), "--no-persist", "-hl"]
             )
@@ -218,29 +212,13 @@ class TestSettingsPersistenceApi:
             assert opts.m_config_dir == cfg_dir
             assert opts.m_is_no_persist is True
 
-            with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as probe:
-                probe.bind(("127.0.0.1", 0))
-                free_port = int(probe.getsockname()[1])
-            loopback = LoopbackReferenceService(factory=MockLoopbackFactory())
-            launcher = ApplicationLauncher(
-                AppLaunchOptions(
-                    m_http_port=free_port,
-                    m_http_host="127.0.0.1",
-                    m_config_dir=cfg_dir,
-                    m_is_no_persist=True,
-                ),
-                discovery=DeviceDiscoveryService(backend=MockAudioBackendProvider()),
-                stream_factory=MockAudioStreamFactory(),
-                loopback_service=loopback,
-            )
+            rig = LauncherRig(tmp_path, monkeypatch, is_no_persist=opts.m_is_no_persist)
+            launcher = rig.m_launcher
             try:
                 assert launcher.m_start().m_is_ok()
-                assert loopback.m_is_enabled(), "the echo canceller listens to the mock speakers"
+                assert rig.m_loopback.m_is_enabled(), "the echo canceller hears the mock speakers"
                 assert launcher.m_get_audio_engine().m_is_running(), "engine must run from startup"
-                state_url = f"http://127.0.0.1:{free_port}/api/state"
-                with urllib.request.urlopen(state_url, timeout=10) as reply:
-                    state = json.loads(reply.read())
-                data = state.get("data", state)
+                data = rig.m_request("GET", "/api/state")
                 rows = data["node_delays"]
                 assert (rows[0]["node_id"], rows[-1]["node_id"]) == ("input", "output")
                 total_ms = sum(row["total_ms"] for row in rows)
@@ -256,6 +234,7 @@ class TestSettingsPersistenceApi:
                 )
             finally:
                 assert launcher.m_stop().m_is_ok()
+            assert rig.m_config_dir == cfg_dir
             assert (cfg_dir / "settings.json").exists() is False
         except Exception:
             raise

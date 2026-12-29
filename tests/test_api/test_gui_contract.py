@@ -7,7 +7,7 @@ from pathlib import Path
 import pytest
 
 from src.api import AudioStreamConstants
-from src.app import AppLaunchOptions, ApplicationLauncher
+from src.app import AppLaunchOptions, ApplicationLauncher, LaunchStorageFactory
 from src.audio import DeviceDiscoveryService, LoopbackReferenceService
 from src.config import (
     EqPresetLibraryConstants,
@@ -32,14 +32,17 @@ class TestGuiBackendContract:
 
     @classmethod
     def c_ServedPatterns(
-        cls, config_dir: Path, monkeypatch: pytest.MonkeyPatch
+        cls, folder: Path, monkeypatch: pytest.MonkeyPatch
     ) -> list[re.Pattern[str]]:
         """Matchers for the routes and streams the app itself would serve."""
         try:
             served = HttpServerCapture()
             monkeypatch.setattr(application_launcher, "HttpControlServerService", served)
+            monkeypatch.setattr(  # a start describes the cut-off takes it finds there
+                LaunchStorageFactory, "m_get_recordings_dir", lambda _storage: folder / "rec"
+            )
             launcher = ApplicationLauncher(
-                AppLaunchOptions(m_config_dir=config_dir, m_is_no_persist=True),
+                AppLaunchOptions(m_config_dir=folder / "cfg", m_is_no_persist=True),
                 discovery=DeviceDiscoveryService(backend=MockAudioBackendProvider()),
                 stream_factory=MockAudioStreamFactory(),
                 loopback_service=LoopbackReferenceService(factory=MockLoopbackFactory()),

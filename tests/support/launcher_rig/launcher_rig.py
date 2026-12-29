@@ -21,7 +21,13 @@ class LauncherRig:
 
     HOST: str = "127.0.0.1"
 
-    def __init__(self, folder: Path, monkeypatch: pytest.MonkeyPatch, port: int = 0) -> None:
+    def __init__(
+        self,
+        folder: Path,
+        monkeypatch: pytest.MonkeyPatch,
+        port: int = 0,
+        is_no_persist: bool = False,
+    ) -> None:
         """Build the app; port 0 lets the system choose a free one."""
         try:
             self.m_config_dir: Path = folder / "cfg"
@@ -33,13 +39,19 @@ class LauncherRig:
             )
             monkeypatch.setattr(application_launcher, "App_Freeze_Startup_Heap", lambda: True)
             monkeypatch.setattr(application_launcher, "HttpControlServerService", self.m_serve)
+            self.m_loopback: LoopbackReferenceService = LoopbackReferenceService(
+                factory=MockLoopbackFactory()
+            )
             self.m_launcher: ApplicationLauncher = ApplicationLauncher(
                 AppLaunchOptions(
-                    m_http_port=port, m_http_host=self.HOST, m_config_dir=self.m_config_dir
+                    m_http_port=port,
+                    m_http_host=self.HOST,
+                    m_config_dir=self.m_config_dir,
+                    m_is_no_persist=is_no_persist,
                 ),
                 discovery=DeviceDiscoveryService(backend=MockAudioBackendProvider()),
                 stream_factory=self.m_streams,
-                loopback_service=LoopbackReferenceService(factory=MockLoopbackFactory()),
+                loopback_service=self.m_loopback,
             )
         except Exception:
             raise
