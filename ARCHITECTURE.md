@@ -186,11 +186,11 @@ model file of a chosen detector) keeps `INVALID_PARAMETER`, 400. Test: `tests/te
 
 Turning a node off or on is a 20 ms fade instead of a cut, and a node that comes back never replays old sound:
 
-- **Gaps in the chain (`KD-024`)**: `IBypassTransition.m_force_resume()` makes the next block resume like after a bypass. `AudioNode.m_resume_after_gap()` calls it; `AudioPipelineService` does so for a node that is wired now and was not before, and `AuditionShadowPool` for a solo clone that was not rendered in the block before. `speech_gate`, `input` and `output` also use `BypassCrossfader` (`KD-023`).
+- **Gaps in the chain (`KD-024`)**: `IBypassTransition.m_force_resume()` makes the next block resume like after a bypass. `AudioNode.m_resume_after_gap()` calls it; `AudioPipelineService` does so for a node that is wired now and was not before, and `AuditionShadowPool` for a solo clone that was not rendered in the block before. `speech_gate`, `input` and `output` also blend their bypass (`KD-023`).
 - **Saved values**: `AudioNode.m_restore_parameter` is called when a saved value fails to apply. The default tries again; a node may keep a choice that is not available on this machine (speech gate backend, `KD-039`).
 - **Strategy**: `AudioNode` owns an `IBypassTransition`. Each `m_process` call runs `m_begin_block(enabled)`, then, unless the answer is `PASSTHROUGH`, `m_process_core` and `m_finish_block(dry, wet)`. On `RESUME` it first calls the node's `m_prepare_resume()` and passes the returned warm-up to `m_start_warmup()`.
-- **Implementations**: `HardBypassSwitch` (`src/dsp_core`, default, stateless) and `BypassCrossfader` (`src/dsp_math`). The interface is in `dsp_core` because `AudioNode` drives it and `dsp_core` may import nothing; the blend is in `dsp_math` because it is a formula.
-- **Opting in**: one line in the node's constructor, `self.m_install_bypass_transition(BypassCrossfader(sample_rate))`. Today: `hpf`, `gate`, `comp`, `limiter`, `aec`, `denoise`, `eq`, and the three nodes named above. How to add a node: [`CONTRIBUTING.md`](./CONTRIBUTING.md).
+- **Implementations**: `HardBypassSwitch` (`src/dsp_core`, default, stateless), `BypassCrossfader` (`src/dsp_math`) and `FaultCoverCrossfader`, the same blend that also covers failed blocks (`m_cover_fault`, `KD-077`). The interface is in `dsp_core` because `AudioNode` drives it and `dsp_core` may import nothing; the blend is in `dsp_math` because it is a formula.
+- **Opting in**: one line in the node's constructor, `self.m_install_bypass_transition(FaultCoverCrossfader(sample_rate))`; the speech gate, which covers its own faults, takes `BypassCrossfader`. Today: `hpf`, `gate`, `comp`, `limiter`, `aec`, `denoise`, `eq`, and the three nodes named above. How to add a node: [`CONTRIBUTING.md`](./CONTRIBUTING.md).
 - **Threading**: the transition runs only on the DSP worker. It allocates only if a block is larger than its 8192-sample buffer.
 
 Behaviour: [`DSP_SPECIFICATION.md`](./DSP_SPECIFICATION.md) §1.1. Reasons and measurements: [`m10_002_click_free_bypass_plan.md`](./docs/plans/m10_002_click_free_bypass_plan.md).
@@ -592,7 +592,7 @@ simply-voice/
     │   node_fault_constants, node_fault_state, node_ids, node_meta, node_parameter_store, node_registry, node_registry_constants,
     │   node_telemetry, power_of_two, sample_rate_range, service_result, service_result_keys, telemetry_keys, vad_status, vad_status_keys,
     │   voice_activity_event
-    ├── dsp_math/               # one class per directory (77): the single source of DSP math: constants and conversions, level meter and
+    ├── dsp_math/               # one class per directory (78): the single source of DSP math: constants and conversions, level meter and
     │                           #   smoothing, filters, FFT/STFT, resampling and drift control, ring buffer, dynamics, bypass fade,
     │                           #   equalizer and spectrum maths (depends on dsp_core)
     │   audio_format_adapter, audio_hop_framer, b_spline_interpolator, band_power_analyzer, biquad_designer,
@@ -600,7 +600,7 @@ simply-voice/
     │   circular_arc_interpolator, circular_delay_line, clock_drift_constants, clock_drift_controller,
     │   consumer_phase_fill_estimator, curve_interpolator_factory, curve_knots, dc_blocker_filter, decay_ballistics, decoupled_gain_envelope,
     │   drift_pi_loop, dry_wet_mixer, dsp_constants, dsp_primitive_constants, dsp_unit_converter, dsp_value_validator,
-    │   eq_gain_fitter, eq_section_designer, fading_delay_line, fft_engine, fill_level_drift_controller, handle_spline_interpolator,
+    │   eq_gain_fitter, eq_section_designer, fading_delay_line, fault_cover_crossfader, fft_engine, fill_level_drift_controller, handle_spline_interpolator,
     │   high_pass_slope_crossfader, high_pass_sos_designer, i_curve_interpolator, k_weighting_loudness_meter,
     │   k_weighting_sos_designer, late_hop_monitor, level_meter, mono_hop_framer,
     │   monotone_spline_interpolator, one_pole_rms_follower, one_pole_smoother, packet_timing_dll, parameter_smoother, parametric_crossfader,

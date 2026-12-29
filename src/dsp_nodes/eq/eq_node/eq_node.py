@@ -17,7 +17,7 @@ from src.dsp_core import (
     ServiceResult,
     StatusCode,
 )
-from src.dsp_math import BypassCrossfader, SampleSanitizer, ScratchBuffer
+from src.dsp_math import FaultCoverCrossfader, SampleSanitizer, ScratchBuffer
 from src.dsp_nodes.eq.eq_constants import EqConstants
 from src.dsp_nodes.eq.eq_design import EqDesign
 from src.dsp_nodes.eq.eq_design_slot import EqDesignSlot
@@ -62,7 +62,7 @@ class EqNode(AudioNode, IAsyncWorkerNode, IResponseCurveNode, ILinkedParameterNo
                 sample_rate=sample_rate,
                 implementation_status=implementation_status,
             )
-            self.m_install_bypass_transition(BypassCrossfader(sample_rate))
+            self.m_install_bypass_transition(FaultCoverCrossfader(sample_rate))
             self.m_parameters.update(self.__m_config.m_snapshot_params())
             self.__m_request_design()
         except Exception as exc:

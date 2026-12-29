@@ -16,7 +16,7 @@ from src.dsp_core import (
     ServiceResult,
     StatusCode,
 )
-from src.dsp_math import BypassCrossfader, DspConstants, SampleSanitizer, ScratchBuffer
+from src.dsp_math import DspConstants, FaultCoverCrossfader, SampleSanitizer, ScratchBuffer
 from src.dsp_nodes.limiter.enums import LimiterReactionMode
 from src.dsp_nodes.limiter.limiter_constants import LimiterConstants
 from src.dsp_nodes.limiter.limiter_param_keys import LimiterParamKeys
@@ -48,7 +48,7 @@ class PeakLimiterNode(AudioNode, ILatencyReportingNode):
                 sample_rate=sample_rate,
                 implementation_status=implementation_status,
             )
-            self.m_install_bypass_transition(BypassCrossfader(sample_rate))
+            self.m_install_bypass_transition(FaultCoverCrossfader(sample_rate))
             self.__m_fallback: FaultFallbackStage = FaultFallbackStage()
             self.__m_reaction_mode: LimiterReactionMode = LimiterReactionMode.FAST
             self.__m_safety_limiter: SafetyLimiter = SafetyLimiter(

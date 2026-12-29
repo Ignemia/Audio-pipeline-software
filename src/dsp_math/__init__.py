@@ -32,6 +32,7 @@ from src.dsp_math.enums import CurveType, EqSectionKind, LevelDetectMode
 from src.dsp_math.eq_gain_fitter import EqGainFitter
 from src.dsp_math.eq_section_designer import EqSectionDesigner
 from src.dsp_math.fading_delay_line import FadingDelayLine
+from src.dsp_math.fault_cover_crossfader import FaultCoverCrossfader
 from src.dsp_math.fft_engine import FftEngine
 from src.dsp_math.fill_level_drift_controller import FillLevelDriftController
 from src.dsp_math.handle_spline_interpolator import HandleSplineInterpolator
@@ -105,6 +106,7 @@ __all__ = [
     "BypassCrossfader",
     "FadeCurve",
     "DecoupledGainEnvelope",
+    "FaultCoverCrossfader",
     "FftEngine",
     "WindowFactory",
     "StepDeclicker",

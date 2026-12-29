@@ -7,6 +7,7 @@ from typing import Final
 import numpy as np
 
 from src.dsp_core.audio_node.utils import (
+    Node_Delay_Samples,
     Params_Apply_Batch,
     Params_Apply_Each,
     Params_Apply_Exact,
@@ -435,7 +436,7 @@ class AudioNode(ABC):
             if action == BypassAction.PASSTHROUGH:
                 self.m_telemetry.m_set_bypassed(True)
                 self.m_telemetry.m_update_timing(0)
-                return audio_buffer
+                return self.__m_bypass.m_pass(audio_buffer)
             is_rearmed = self.__m_fault.m_rearm_if_changed(self.__m_store.m_get_version())
             if self.__m_fault.m_is_tripped():
                 return self.m_contain_fault(audio_buffer)
@@ -473,10 +474,10 @@ class AudioNode(ABC):
     def m_contain_fault(self, audio_buffer: np.ndarray) -> np.ndarray:
         """Report a faulted block as bypassed, end any transition, return the fail-over output."""
         try:
-            self.__m_bypass.m_reset()
             self.m_telemetry.m_set_bypassed(True)
             self.m_telemetry.m_update_timing(0)
-            return self.m_fault_fallback(audio_buffer)
+            delay = Node_Delay_Samples(self)
+            return self.__m_bypass.m_cover_fault(audio_buffer, delay, self.m_fault_fallback)
         except Exception:
             return audio_buffer
         finally:

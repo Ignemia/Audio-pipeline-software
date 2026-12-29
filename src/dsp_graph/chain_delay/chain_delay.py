@@ -8,11 +8,9 @@ class ChainDelay:
 
     @staticmethod
     def s_GetNodeSamples(node: AudioNode) -> int:
-        """Return a node's delay; 0 while it is off or was switched off after a fault."""
+        """Return a node's delay; 0 while it is off. A broken node keeps its delay."""
         try:
             if not isinstance(node, ILatencyReportingNode) or not node.m_is_enabled():
-                return 0
-            if node.m_get_fault_state().m_is_tripped() and not node.m_keeps_delay_when_tripped():
                 return 0
             return node.m_get_latency_samples()
         except Exception as exc:

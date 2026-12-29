@@ -19,7 +19,6 @@ kept as history; there is nothing left to check for them.
 | `KD-073` | High | Open | A Late Denoise Block Lets the Raw Microphone Through for About 21 ms |
 | `KD-074` | High | Open | The Output Skips Queued Sound Without a Blend After a Stall |
 | `KD-076` | High | Open | The Compressor Raises the Voice After the Limiter, and the Output Cuts the Peaks Off |
-| `KD-077` | Medium | Open | A Failed Block in a Node Is Replaced by the Raw Input Without a Fade or the Right Delay |
 | `KD-078` | Medium | Open | Key and Mouse Clicks Pass While the Speech Gate Is Open |
 | `KD-079` | Critical | Open | Audio, API and Web Page Are Not Independent Layers |
 | `KD-080` | Low | Open | The Start and Setup Scripts Are Written Twice and Drift Apart |
@@ -343,30 +342,6 @@ A listener on a call hears "random bursts of clicking sounds" from the app's vir
   - the limiter after the compressor in the default chain: changes a decided order, the golden vectors and the sound of existing setups;
   - an output cap that lowers the level smoothly instead of clipping: works for every chain, but needs lookahead or a soft curve.
 - To answer: how each sounds on loud speech, laughing and shouting, what each costs in delay, what happens to saved chains, and how often the clipping happens with the maintainer's own settings.
-
----
-
-### `KD-077` — A Failed Block in a Node Is Replaced by the Raw Input Without a Fade or the Right Delay
-
-- **Status**: `Open` (2026-12-28; no failure seen in the logs that exist, so this is a possible cause only)
-- **Severity**: `Medium`
-- **Component**: `src/dsp_core/audio_node/audio_node.py` (`m_process`, `m_fault_fallback`), `src/audio/dsp_worker_thread/dsp_worker_thread.py` (`__m_dsp_worker_loop`)
-- **Reported During**: sweep for `KD-068`, 2026-12-28
-
-#### Observed Behavior
-- Heard: a click at both ends of one 21 ms block, with older or newer sound in between.
-- Trigger: any exception inside a node.
-- Measured offline: `19` forced failures added `7` – `17` click-like events in the gate, echo canceller, denoiser, equalizer, limiter and compressor, with steps up to `-10 dBFS`. The high-pass, speech gate and output handled them without a click.
-
-#### Technical Root Cause
-- `m_fault_fallback` returns the input as it is. In a node with a delay that is a jump in time, and nothing blends it.
-- An exception outside the nodes drops the whole block (`m_record_dsp_error`), which leads to `KD-070`.
-
-#### Workaround
-- None. "DSP Faults" in the status bar counts these failures.
-
-#### Planned Resolution Path
-- Use the node's delayed dry signal as the fallback and blend into and out of it (`BypassCrossfader`).
 
 ---
 
@@ -2099,6 +2074,30 @@ The speech gate had the same problem after rewiring; it is fixed (`KD-036`).
 - At the start `RealTimePreparer` (`src/app`) forbids Windows both measures, ignoring the timer request and slowing the processor (`ProcessPowerThrottling`, `src/win32`). No delay. Windows 10 knows only the second one and never does the first.
 - When Windows refuses, the app runs on and its log says so, also without `--dev`.
 - Tests: `tests/test_win32/test_windows_calls.py`, `tests/test_app/test_real_time_preparer.py`, `tests/test_app/test_main_entry_point.py`.
+
+---
+
+### `KD-077` — A Failed Block in a Node Is Replaced by the Raw Input Without a Fade or the Right Delay
+
+- **Status**: `Resolved` (2026-12-29; no failure was ever seen in a log, so the clicks of `KD-068` have other causes)
+- **Severity**: `Medium`
+- **Component**: `src/dsp_core/audio_node/audio_node.py` (`m_process`, `m_contain_fault`)
+- **Reported During**: sweep for `KD-068`, 2026-12-28
+
+#### Observed Behavior
+- Heard: a click at both ends of one 21 ms block, with older or newer sound in between.
+- Trigger: any exception inside a node.
+- Measured with forced failures and a loud 40 + 150 Hz tone: steps of `-18` to `+3 dBFS` between two samples.
+
+#### Technical Root Cause
+- `m_fault_fallback` got the input as it was. In a node with a delay that is a jump in time, and nothing blended it.
+
+#### Resolution
+- `FaultCoverCrossfader` (`src/dsp_math`) stores the input of every node that blends its bypass. A failed block is the input at the node's own delay; the step to it decays in 10 ms, and the node comes back like after a bypass. The largest step is now `-41 dBFS`.
+- A node that stays broken keeps its delay, so the delay of the chain does not change. The output keeps its cap.
+- Left as it was: the speech gate, which has its own delayed fault output. If it fails while it is shut, "fail open" lets the sound in at once.
+- An exception outside the nodes still drops the whole block: see `KD-070`.
+- Tests: `tests/test_dsp/test_fault_cover.py`, `tests/test_dsp_math/test_fault_cover_crossfader.py`.
 
 ---
 

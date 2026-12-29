@@ -16,7 +16,7 @@ from src.dsp_core import (
     ServiceResult,
     StatusCode,
 )
-from src.dsp_math import BypassCrossfader, DspValueValidator
+from src.dsp_math import DspValueValidator, FaultCoverCrossfader
 from src.dsp_nodes.gate.enums import CalibrationOutcome, GateState
 from src.dsp_nodes.gate.gate_block_processor import GateBlockProcessor
 from src.dsp_nodes.gate.gate_constants import GateConstants
@@ -45,7 +45,7 @@ class NoiseGateNode(AudioNode, ICalibratable, ILatencyReportingNode):
                 sample_rate=sample_rate,
                 implementation_status=implementation_status,
             )
-            if not self.m_install_bypass_transition(BypassCrossfader(sample_rate)):
+            if not self.m_install_bypass_transition(FaultCoverCrossfader(sample_rate)):
                 raise RuntimeError(GateConstants.MSG_SETUP_FAILED)
             self.__m_cfg: GateParameterConfig = GateParameterConfig()
             self.__m_pending_cal_persist: tuple[float, float] | None = None

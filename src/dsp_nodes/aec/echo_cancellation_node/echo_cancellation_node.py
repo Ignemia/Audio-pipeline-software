@@ -18,7 +18,7 @@ from src.dsp_core import (
     StatusCode,
     TelemetryKeys,
 )
-from src.dsp_math import BypassCrossfader, DspConstants, SampleSanitizer
+from src.dsp_math import BypassCrossfader, DspConstants, FaultCoverCrossfader, SampleSanitizer
 from src.dsp_nodes.aec.aec_constants import AecConstants
 from src.dsp_nodes.aec.aec_parameter_config import AecParameterConfig
 from src.dsp_nodes.aec.aec_scratch_bank import AecScratchBank
@@ -51,7 +51,7 @@ class EchoCancellationNode(
                 sample_rate=sample_rate,
                 implementation_status=implementation_status,
             )
-            if not self.m_install_bypass_transition(BypassCrossfader(sample_rate)):
+            if not self.m_install_bypass_transition(FaultCoverCrossfader(sample_rate)):
                 raise RuntimeError(AecConstants.MSG_SETUP_FAILED)
             self.__m_cfg: AecParameterConfig = AecParameterConfig()
             self.__m_hops: EchoHopProcessor = EchoHopProcessor(

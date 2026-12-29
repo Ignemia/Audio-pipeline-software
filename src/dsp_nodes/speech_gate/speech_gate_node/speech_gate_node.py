@@ -227,15 +227,6 @@ class SpeechGateNode(
         finally:
             pass
 
-    def m_keeps_delay_when_tripped(self) -> bool:
-        """The fault output goes through the lookahead line too, so the delay stays."""
-        try:
-            return True
-        except Exception:
-            return True
-        finally:
-            pass
-
     def m_reset(self) -> bool:
         """Clear detector, delay, fades and latched faults; warm-up restarts."""
         try:

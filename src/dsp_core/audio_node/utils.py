@@ -5,11 +5,22 @@ from typing import TYPE_CHECKING
 from src.dsp_core.audio_node_constants import AudioNodeConstants
 from src.dsp_core.dsp_log import DspLog
 from src.dsp_core.enums import NodeConfigMode
+from src.dsp_core.i_latency_reporting_node import ILatencyReportingNode
 from src.dsp_core.node_parameter_store import NodeParameterStore
 from src.dsp_core.service_result import ServiceResult
 
 if TYPE_CHECKING:
     from src.dsp_core.audio_node.audio_node import AudioNode
+
+
+def Node_Delay_Samples(node: "AudioNode") -> int:
+    """Return how far the output of node is behind its input; 0 for a node without a delay."""
+    try:
+        return node.m_get_latency_samples() if isinstance(node, ILatencyReportingNode) else 0
+    except Exception:
+        return 0
+    finally:
+        pass
 
 
 def Params_Apply_Batch(

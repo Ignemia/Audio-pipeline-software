@@ -156,7 +156,7 @@ A node whose output differs from its input should fade when it is switched off o
 
 1. **Install the fade** in the constructor, after `super().__init__`:
    ```python
-   self.m_install_bypass_transition(BypassCrossfader(sample_rate))
+   self.m_install_bypass_transition(FaultCoverCrossfader(sample_rate))
    ```
 2. **Override `m_prepare_resume() -> int`**. It runs once, on the DSP thread, before the first block after a bypass.
    - **Clear** everything that holds sound: filter state, delay lines, FIFOs, STFT overlap, level history.

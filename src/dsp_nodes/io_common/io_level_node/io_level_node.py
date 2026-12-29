@@ -9,7 +9,7 @@ from src.dsp_core import (
     ServiceResult,
     StatusCode,
 )
-from src.dsp_math import BypassCrossfader, DspUnitConverter
+from src.dsp_math import DspUnitConverter, FaultCoverCrossfader
 from src.dsp_nodes.io_common.io_node_constants import IoNodeConstants
 from src.dsp_nodes.io_common.io_node_param_keys import IoNodeParamKeys
 from src.dsp_output_controls import (
@@ -43,7 +43,7 @@ class IoLevelNode(AudioNode):
                 sample_rate=sample_rate,
                 implementation_status=implementation_status,
             )
-            self.m_install_bypass_transition(BypassCrossfader(sample_rate))
+            self.m_install_bypass_transition(FaultCoverCrossfader(sample_rate))
             self.__m_gain_key: str = gain_key
             self.__m_fallback: FaultFallbackStage = FaultFallbackStage()
             self.m_gain: GainStage = GainStage(

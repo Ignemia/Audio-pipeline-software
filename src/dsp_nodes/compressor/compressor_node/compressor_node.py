@@ -13,7 +13,7 @@ from src.dsp_core import (
     ServiceResult,
     StatusCode,
 )
-from src.dsp_math import BypassCrossfader, DspUnitConverter
+from src.dsp_math import DspUnitConverter, FaultCoverCrossfader
 from src.dsp_nodes.compressor.compressor_constants import CompressorConstants
 from src.dsp_nodes.compressor.compressor_engine import CompressorEngine
 from src.dsp_nodes.compressor.compressor_parameter_config import CompressorParameterConfig
@@ -39,7 +39,7 @@ class CompressorNode(AudioNode, ILatencyReportingNode):
                 node_id=node_id, name=name, sample_rate=sample_rate,
                 implementation_status=implementation_status,
             )
-            self.m_install_bypass_transition(BypassCrossfader(sample_rate))
+            self.m_install_bypass_transition(FaultCoverCrossfader(sample_rate))
             self.__m_cfg: CompressorParameterConfig = CompressorParameterConfig()
             self.__m_publisher: CompressorTelemetryPublisher = CompressorTelemetryPublisher(
                 self.m_telemetry, self.__m_cfg

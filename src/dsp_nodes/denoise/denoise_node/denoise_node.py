@@ -20,7 +20,7 @@ from src.dsp_core import (
     StatusCode,
 )
 from src.dsp_inference import GpuSchedulingPriority
-from src.dsp_math import BypassCrossfader, DspUnitConverter, SleepState
+from src.dsp_math import DspUnitConverter, FaultCoverCrossfader, SleepState
 from src.dsp_nodes.denoise.denoise_constants import DenoiseConstants
 from src.dsp_nodes.denoise.denoise_engine_factory import DenoiseEngineFactory
 from src.dsp_nodes.denoise.denoise_engine_loader import DenoiseEngineLoader
@@ -68,7 +68,7 @@ class DenoiseNode(
         """engine_factory, gpu_priority, engine_planner and speed_check are replaced in tests."""
         try:
             super().__init__(node_id, name, sample_rate, implementation_status)
-            self.m_install_bypass_transition(BypassCrossfader(sample_rate))
+            self.m_install_bypass_transition(FaultCoverCrossfader(sample_rate))
             self.__m_config: DenoiseParameterConfig = DenoiseParameterConfig()
             self.m_parameters.update(self.__m_config.m_get_defaults())
             planner = engine_planner or DenoiseEnginePlanner()

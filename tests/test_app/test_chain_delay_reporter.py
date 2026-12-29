@@ -9,6 +9,7 @@ from src.app import ChainDelayReporter, VoiceDelayReporter
 from src.audio import AudioEngineService
 from src.dsp_core import AudioNode, ServiceResult
 from src.dsp_graph import AudioGraphService, GraphEdge
+from src.dsp_nodes.limiter import PeakLimiterNode
 from src.dsp_nodes.passthrough import PassthroughAudioNode
 from src.dsp_nodes.speech_gate import SpeechGateNode
 from src.visualizer import TelemetryCollectorService
@@ -87,28 +88,15 @@ class TestChainDelayReporter:
             pass
 
     @pytest.mark.expects_node_faults
-    def test_a_tripped_node_does_not_count(self) -> None:
-        """The breaker passes the sound on undelayed."""
+    @pytest.mark.parametrize("node_class", [SpeechGateNode, PeakLimiterNode])
+    def test_a_tripped_node_still_counts(self, node_class: type[AudioNode]) -> None:
+        """Its fault output is as late as its sound was, so the voice stays late (KD-077)."""
         try:
-            first = StubDelayNode(self.FIRST_SAMPLES, "first")
-            second = StubDelayNode(self.SECOND_SAMPLES, "second")
-            graph = self.c_Graph(first, second)
-            assert self.c_Trip(first)
-            assert self.c_Delay(graph) == 2.0
-        except Exception:
-            raise
-        finally:
-            pass
-
-    @pytest.mark.expects_node_faults
-    def test_a_tripped_speech_gate_still_counts(self) -> None:
-        """Its fault output stays in the lookahead line, so the voice stays late."""
-        try:
-            gate = SpeechGateNode(sample_rate=self.RATE)
-            graph = self.c_Graph(gate)
+            node = node_class(node_id="held", name="Held", sample_rate=self.RATE)
+            graph = self.c_Graph(node)
             before = self.c_Delay(graph)
             assert before > 0.0
-            assert self.c_Trip(gate)
+            assert self.c_Trip(node)
             assert self.c_Delay(graph) == before
         except Exception:
             raise

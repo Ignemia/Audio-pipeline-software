@@ -12,8 +12,8 @@ from src.dsp_core import (
     StatusCode,
 )
 from src.dsp_math import (
-    BypassCrossfader,
     DspConstants,
+    FaultCoverCrossfader,
     HighPassSlopeCrossfader,
     HighPassSosDesigner,
     SampleSanitizer,
@@ -63,7 +63,7 @@ class HighPassFilterNode(AudioNode):
                 sample_rate=sample_rate,
                 implementation_status=implementation_status,
             )
-            if not self.m_install_bypass_transition(BypassCrossfader(sample_rate)):
+            if not self.m_install_bypass_transition(FaultCoverCrossfader(sample_rate)):
                 raise RuntimeError(HpfConstants.MSG_DSP_REJECTED)
             self.m_parameters.update(self.__m_config.m_snapshot_params())
             if not self.__m_apply_targets():
