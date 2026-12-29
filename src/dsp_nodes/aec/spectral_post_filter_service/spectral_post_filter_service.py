@@ -412,13 +412,12 @@ class SpectralPostFilterService:
             )
             self.__m_g_total *= self.__m_g_howl
             np.clip(self.__m_g_total, gain_floor, DspConstants.UNITY, out=self.__m_g_total)
-            alpha_gain = np.where(
-                self.__m_g_total < self.__m_gain_smooth,
-                np.float32(AecConstants.POST_GAIN_ATTACK),
-                np.float32(AecConstants.POST_GAIN_RELEASE),
-            )
-            self.__m_gain_smooth = OnePoleSmoother.s_Blend(
-                self.__m_gain_smooth, self.__m_g_total, alpha_gain
+            self.__m_gain_smooth = OnePoleSmoother.s_BlendRiseFall(
+                self.__m_gain_smooth,
+                self.__m_g_total,
+                rising=np.float32(AecConstants.POST_GAIN_RELEASE),
+                falling=np.float32(AecConstants.POST_GAIN_ATTACK),  # a falling gain attacks
+                tie_rises=True,
             )
             self.__m_err_stft.m_synthesize_block(spec_err * self.__m_gain_smooth, out_hop)
             return self.__m_dereverb_reduction_db

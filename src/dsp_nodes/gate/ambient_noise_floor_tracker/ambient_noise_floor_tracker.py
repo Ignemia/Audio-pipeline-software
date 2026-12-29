@@ -193,12 +193,13 @@ class AmbientNoiseFloorTracker:
                     GateConstants.FLOOR_STATIONARY_CEILING_DBFS,
                     float(np.median(self.__m_sub_ring)),
                 )
-                alpha = (
-                    GateConstants.FLOOR_DOWN_SMOOTH
-                    if target < self.__m_floor_dbfs
-                    else GateConstants.FLOOR_UP_SMOOTH
+                self.__m_floor_dbfs = OnePoleSmoother.s_BlendRiseFall(
+                    self.__m_floor_dbfs,
+                    target,
+                    rising=GateConstants.FLOOR_UP_SMOOTH,
+                    falling=GateConstants.FLOOR_DOWN_SMOOTH,
+                    tie_rises=True,
                 )
-                self.__m_floor_dbfs = OnePoleSmoother.s_Blend(self.__m_floor_dbfs, target, alpha)
             elif sub_mean < self.__m_floor_dbfs:
                 alpha_v = GateConstants.FLOOR_VALLEY_SMOOTH
                 self.__m_floor_dbfs = OnePoleSmoother.s_Blend(

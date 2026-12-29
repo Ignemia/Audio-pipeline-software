@@ -15,6 +15,7 @@ from src.dsp_math import (
     DspUnitConverter,
     DspValueValidator,
     FadeCurve,
+    OnePoleSmoother,
     ParameterSmoother,
     SampleSanitizer,
     StftFrameProcessor,
@@ -198,6 +199,25 @@ class TestDspPrimitives:
             with pytest.raises(RuntimeError):
                 smoother.m_fill_ramp(short, 8)
             assert smoother.m_fill_ramp(short, 0) is True
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_one_pole_blend_picks_alpha_by_direction(self) -> None:
+        """A rising value uses one coefficient, a falling one the other; ties are chosen."""
+        try:
+            assert OnePoleSmoother.s_BlendRiseFall(1.0, 2.0, 0.75, 0.5) == 1.25
+            assert OnePoleSmoother.s_BlendRiseFall(1.0, 0.0, 0.75, 0.5) == 0.5
+            previous = np.array([1.0, 1.0], dtype=np.float32)
+            blended = OnePoleSmoother.s_BlendRiseFall(
+                previous,
+                np.array([2.0, 0.0], dtype=np.float32),
+                np.float32(0.75),
+                np.float32(0.5),
+            )
+            assert blended.dtype == np.float32
+            np.testing.assert_array_equal(blended, [1.25, 0.5])
         except Exception:
             raise
         finally:

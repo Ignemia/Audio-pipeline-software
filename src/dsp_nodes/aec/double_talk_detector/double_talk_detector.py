@@ -169,13 +169,11 @@ class DoubleTalkDetector:
                         DspConstants.UNITY,
                         min(AecConstants.DTD_MAX_PATH_GAIN, inst_path_gain),
                     )
-                    p_s = (
-                        AecConstants.DTD_PATH_GAIN_UP_SMOOTH
-                        if clamped_gain > self.__m_path_gain_est
-                        else AecConstants.DTD_PATH_GAIN_DOWN_SMOOTH
-                    )
-                    self.__m_path_gain_est = OnePoleSmoother.s_Blend(
-                        self.__m_path_gain_est, clamped_gain, p_s
+                    self.__m_path_gain_est = OnePoleSmoother.s_BlendRiseFall(
+                        self.__m_path_gain_est,
+                        clamped_gain,
+                        rising=AecConstants.DTD_PATH_GAIN_UP_SMOOTH,
+                        falling=AecConstants.DTD_PATH_GAIN_DOWN_SMOOTH,
                     )
                     dtd_trigger = False
                 elif (

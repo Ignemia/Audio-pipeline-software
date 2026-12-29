@@ -235,12 +235,12 @@ class PbfdafEchoCanceller:
                         ee_tot / (yy_tot + DspPrimitiveConstants.EPSILON),
                     ),
                 )
-                a_eta = (
-                    AecConstants.VALIN_ETA_UP_SMOOTH
-                    if inst_eta > self.__m_leak_est
-                    else AecConstants.VALIN_ETA_DOWN_SMOOTH
+                self.__m_leak_est = OnePoleSmoother.s_BlendRiseFall(
+                    self.__m_leak_est,
+                    inst_eta,
+                    rising=AecConstants.VALIN_ETA_UP_SMOOTH,
+                    falling=AecConstants.VALIN_ETA_DOWN_SMOOTH,
                 )
-                self.__m_leak_est = OnePoleSmoother.s_Blend(self.__m_leak_est, inst_eta, a_eta)
 
             g_cold = (
                 max(
