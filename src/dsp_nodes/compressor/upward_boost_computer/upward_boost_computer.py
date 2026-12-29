@@ -8,7 +8,7 @@ from src.dsp_math import DspConstants
 from src.dsp_nodes.compressor.compressor_constants import CompressorConstants
 
 
-class SoftKneeGainComputer:
+class UpwardBoostComputer:
     """Stateless vectorized 3-zone upward booster."""
 
     @staticmethod

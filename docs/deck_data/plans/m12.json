@@ -57,11 +57,11 @@
       ]
     },
     {
-      "name": "SoftKneeGainComputer",
+      "name": "UpwardBoostComputer",
       "stereotype": "class",
       "change": "existing",
       "layer": "dsp_nodes",
-      "module": "src/dsp_nodes/compressor/soft_knee_gain_computer/soft_knee_gain_computer.py",
+      "module": "src/dsp_nodes/compressor/upward_boost_computer/upward_boost_computer.py",
       "doc": "Stateless vectorized 3-zone upward booster; the downward curve is SoftKneeCurve.",
       "attributes": [],
       "methods": [
@@ -523,7 +523,7 @@
   "relations": [
     {
       "src": "CompressorNode",
-      "dst": "SoftKneeGainComputer",
+      "dst": "UpwardBoostComputer",
       "kind": "composes",
       "label": ""
     },
@@ -670,7 +670,7 @@
       "layer": "dsp_nodes",
       "files": [
         "src/dsp_nodes/compressor/compressor_node/compressor_node.py",
-        "src/dsp_nodes/compressor/soft_knee_gain_computer/soft_knee_gain_computer.py"
+        "src/dsp_nodes/compressor/upward_boost_computer/upward_boost_computer.py"
       ],
       "tests": [
         "T-M12-01"

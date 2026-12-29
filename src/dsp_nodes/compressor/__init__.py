@@ -32,7 +32,7 @@ from src.dsp_nodes.compressor.compressor_sidechain_filter import CompressorSidec
 from src.dsp_nodes.compressor.compressor_telemetry_keys import CompressorTelemetryKeys
 from src.dsp_nodes.compressor.effective_compressor_profile import EffectiveCompressorProfile
 from src.dsp_nodes.compressor.enums import CompressorPresetId
-from src.dsp_nodes.compressor.soft_knee_gain_computer import SoftKneeGainComputer
+from src.dsp_nodes.compressor.upward_boost_computer import UpwardBoostComputer
 
 __all__ = [
     "CompressorPresetId",
@@ -41,7 +41,7 @@ __all__ = [
     "CompressorConstants",
     "CompressorPresetCatalog",
     "EffectiveCompressorProfile",
-    "SoftKneeGainComputer",
+    "UpwardBoostComputer",
     "CompressorMacroMapper",
     "CompressorSidechainFilter",
     "CompressorLevelDetector",

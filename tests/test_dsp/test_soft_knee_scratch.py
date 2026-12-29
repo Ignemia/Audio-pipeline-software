@@ -1,10 +1,10 @@
-"""SoftKneeGainComputer results do not depend on what the caller's work arrays held."""
+"""UpwardBoostComputer results do not depend on what the caller's work arrays held."""
 
 import numpy as np
 import pytest
 
 from src.dsp_math import SoftKneeCurve
-from src.dsp_nodes.compressor import SoftKneeGainComputer
+from src.dsp_nodes.compressor import UpwardBoostComputer
 from tests.support.review_fix_constants import ReviewFixConstants
 
 
@@ -69,10 +69,10 @@ class TestSoftKneeScratch:
                     ReviewFixConstants.GC_UP_RATIO,
                     ReviewFixConstants.GC_UP_THRESH_DB,
                 )
-                SoftKneeGainComputer.s_ComputeUpwardBoostInto(
+                UpwardBoostComputer.s_ComputeUpwardBoostInto(
                     x, hot, n, *args, scratch=rng.uniform(size=n), mask=rng.uniform(size=n) > 0.5
                 )
-                SoftKneeGainComputer.s_ComputeUpwardBoostInto(
+                UpwardBoostComputer.s_ComputeUpwardBoostInto(
                     x, cold, n, *args, scratch=np.zeros(n), mask=np.zeros(n, dtype=np.bool_)
                 )
                 assert np.array_equal(hot, cold)

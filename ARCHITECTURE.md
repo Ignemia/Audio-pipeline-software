@@ -644,7 +644,7 @@ simply-voice/
     │   │                          compressor_level_detector, compressor_macro_mapper, compressor_node, compressor_param_keys,
     │   │                          compressor_parameter_config, compressor_preset_catalog, compressor_scratch_bank,
     │   │                          compressor_sidechain_filter, compressor_telemetry_keys,
-    │   │                          effective_compressor_profile, soft_knee_gain_computer, compressor_block_reading,
+    │   │                          effective_compressor_profile, upward_boost_computer, compressor_block_reading,
     │   │                          compressor_telemetry_publisher
     │   ├── limiter/        # limiter_constants, limiter_param_keys, limiter_preset_catalog,
     │   │                          limiter_telemetry_keys, limiter_timing, limiter_parameter_config,

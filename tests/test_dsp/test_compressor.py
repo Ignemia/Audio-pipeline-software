@@ -18,7 +18,7 @@ from src.dsp_nodes.compressor import (
     CompressorParamKeys,
     CompressorPresetCatalog,
     CompressorTelemetryKeys,
-    SoftKneeGainComputer,
+    UpwardBoostComputer,
 )
 
 
@@ -162,7 +162,7 @@ class TestCompressorNode:
                     scratch,
                     mask,
                 )
-                SoftKneeGainComputer.s_ComputeUpwardBoostInto(
+                UpwardBoostComputer.s_ComputeUpwardBoostInto(
                     lv,
                     up,
                     lv.shape[0],

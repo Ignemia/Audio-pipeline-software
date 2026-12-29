@@ -1,6 +1,6 @@
 # DSP Research Dossier Addendum: `CompressorNode` Numerical Validation (`Task 12-001`)
 
-> **Target**: `src/dsp_nodes/compressor/` (`CompressorNode`, `SoftKneeGainComputer`, `CompressorBallisticsSmoother`, `CompressorSidechainFilter`, `CompressorLevelDetector`, `CompressorMacroMapper`)
+> **Target**: `src/dsp_nodes/compressor/` (`CompressorNode`, `UpwardBoostComputer`, `CompressorBallisticsSmoother`, `CompressorSidechainFilter`, `CompressorLevelDetector`, `CompressorMacroMapper`)
 > **Parent Dossier**: [`compressor_and_limiter.md`](./compressor_and_limiter.md) (equations §3, presets §7, mapping §8) · **Primitives**: [`dynamics_primitives.md`](./dynamics_primitives.md)
 > **Status**: Complete — every equation the node implements was prototyped in Python 3.12 (`numpy` / `scipy`, 48 kHz) and benchmarked before implementation. Prototype source: session scratch script `comp_proto.py` (not shipped).
 

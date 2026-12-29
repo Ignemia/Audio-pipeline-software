@@ -20,7 +20,7 @@ from src.dsp_nodes.compressor.compressor_parameter_config import CompressorParam
 from src.dsp_nodes.compressor.compressor_scratch_bank import CompressorScratchBank
 from src.dsp_nodes.compressor.compressor_sidechain_filter import CompressorSidechainFilter
 from src.dsp_nodes.compressor.effective_compressor_profile import EffectiveCompressorProfile
-from src.dsp_nodes.compressor.soft_knee_gain_computer import SoftKneeGainComputer
+from src.dsp_nodes.compressor.upward_boost_computer import UpwardBoostComputer
 
 
 class CompressorEngine:
@@ -217,7 +217,7 @@ class CompressorEngine:
             ) != block_length:
                 raise RuntimeError("level detector failed")
             if profile.m_upward_max_db > DspConstants.ZERO:
-                SoftKneeGainComputer.s_ComputeUpwardBoostInto(
+                UpwardBoostComputer.s_ComputeUpwardBoostInto(
                     bank.m_up_db_buf, bank.m_up_target_buf, block_length,
                     profile.m_upward_max_db, profile.m_upward_ratio,
                     CompressorConstants.UPWARD_THRESH_DB, CompressorConstants.UPWARD_FLOOR_DB,

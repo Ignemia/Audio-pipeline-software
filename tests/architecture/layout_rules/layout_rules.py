@@ -37,7 +37,7 @@ class LayoutRules:
                 "CompressorConstants",
                 "CompressorPresetCatalog",
                 "EffectiveCompressorProfile",
-                "SoftKneeGainComputer",
+                "UpwardBoostComputer",
                 "CompressorMacroMapper",
                 "CompressorSidechainFilter",
                 "CompressorLevelDetector",
