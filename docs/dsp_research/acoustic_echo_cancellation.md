@@ -61,7 +61,7 @@
 - **Verified `ClosedLoopHowlSuppressor` Rules**:
   1. **PNPR** (*Peak-to-Neighboring Power Ratio*): bin power divided by outer 9-bin mean (`k-5..k+5` excluding inner `k-1..k+1`) exceeds `HOWL_PNPR_LINEAR = 16.0` (`+12 dB`).
   2. **PAPR** (*Peak-to-Average Power Ratio*): bin power divided by frame mean power exceeds `HOWL_PAPR_LINEAR = 16.0` (`+12 dB`).
-  3. **IPMP** (*Interframe Peak Magnitude Persistence*): sustained across `HOWL_STREAK_HOPS = 6` consecutive STFT hops (`16.0 ms`) with `psd_raw[k] > HOWL_MIN_BIN_POWER` (`1e-6`).
+  3. **IPMP** (*Interframe Peak Magnitude Persistence*): sustained over STFT hops with `psd_raw[k] > HOWL_MIN_BIN_POWER` (`1e-6`): a bin's streak count goes up by 1 on a hop that passes and down by 1 on a miss (never below 0), and the bin counts from `HOWL_STREAK_HOPS = 6` on (`16.0 ms` at the earliest).
   4. **Speech-Safe DTD Gate**: Evaluated **strictly when `has_ref and not dtd_active`** so stationary acoustic feedback howl (`KD-001`) is notched smoothly toward `gainFloorDb` (`max(gain_floor, 1 / sqrt(pnpr))`) without ever notching voiced speech formants.
 
 ### 2.5 Continuous Per-Bin Error-Normalized Learning Rate vs. Binary Geigel DTD (`KD-002`) — **[AEC-3, AEC-10, AEC-13, AEC-14]**
