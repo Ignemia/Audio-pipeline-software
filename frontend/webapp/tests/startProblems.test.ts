@@ -9,7 +9,7 @@ const stored = new Map<string, string>();
 Object.assign(window, {
   localStorage: { getItem: (key: string) => stored.get(key) ?? null, setItem: (key: string, value: string) => stored.set(key, value) },
 });
-const { default: AppStatusBar } = await import('../src/components/AppStatusBar.vue');
+const { default: RaAppStatusBar } = await import('../src/components/RaAppStatusBar.vue');
 const { connection } = await import('../src/workstation/connection.ts');
 const { showSettingsNotice } = await import('../src/workstation/settingsNotice.ts');
 const { loadInitialState, noteServerGone, pollServerState } = await import('../src/workstation/statePoll.ts');
@@ -56,7 +56,7 @@ test('a warning is told when it is new, and again after it was gone', async () =
 });
 
 test('an engine that could not start is no healthy one, for as long as that lasts', async () => {
-  const { page } = mountComponent(AppStatusBar);
+  const { page } = mountComponent(RaAppStatusBar);
   /** What the status bar says about the filters. */
   const label = async (): Promise<string> => {
     await nextTick();

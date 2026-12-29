@@ -201,7 +201,7 @@ First start asks **"What do you mostly do?"**. The answer fills in existing sett
 
 - **Delay:** the speech gate looks 120 ms ahead by default. With 71 ms for noise removal that is about 190 ms before the call even starts; ITU-T G.114 recommends staying below 150 ms one way in total. Profiles for conversation therefore use 60 ms (about 130 ms together). Studio streaming keeps 120 ms and shows the number to enter in OBS.
 - **Bluetooth hint:** when the chosen microphone runs at 24 kHz or less, the app suggests another one. Bluetooth call mode lowers the quality before we ever get the sound.
-- **Classes:** `UsageProfile` (enum), `UsageProfileCatalog` (`s_Get(profile) -> dict`), `UsageProfileService` (`m_apply(profile) -> ServiceResult[bool]`), `GET /api/profiles`, `POST /api/profiles/apply`, `ProfilePicker.vue`.
+- **Classes:** `UsageProfile` (enum), `UsageProfileCatalog` (`s_Get(profile) -> dict`), `UsageProfileService` (`m_apply(profile) -> ServiceResult[bool]`), `GET /api/profiles`, `POST /api/profiles/apply`, `RaProfilePicker.vue`.
 
 ## 6. Steps
 

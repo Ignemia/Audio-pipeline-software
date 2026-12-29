@@ -1,22 +1,22 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, watch, type WatchStopHandle } from 'vue';
-import AddNodeDropup from './components/AddNodeDropup.vue';
-import AddVirtualInputDialog from './components/AddVirtualInputDialog.vue';
-import AppStatusBar from './components/AppStatusBar.vue';
-import AppTabs from './components/AppTabs.vue';
-import AppTitleBar from './components/AppTitleBar.vue';
-import AppToast from './components/AppToast.vue';
-import GraphActions from './components/GraphActions.vue';
-import ComparePage from './components/ComparePage.vue';
-import HelpPopover from './components/HelpPopover.vue';
-import ImportReportModal from './components/ImportReportModal.vue';
-import NodeModal from './components/NodeModal.vue';
-import PipelineCanvas from './components/PipelineCanvas.vue';
-import ProfilePicker from './components/ProfilePicker.vue';
-import SettingsPage from './components/SettingsPage.vue';
-import StatsPage from './components/StatsPage.vue';
-import TestEnvironmentBar from './components/TestEnvironmentBar.vue';
-import VoicePathNotice from './components/VoicePathNotice.vue';
+import RaAddNodeDropup from './components/RaAddNodeDropup.vue';
+import RaAddVirtualInputDialog from './components/RaAddVirtualInputDialog.vue';
+import RaAppStatusBar from './components/RaAppStatusBar.vue';
+import RaAppTabs from './components/RaAppTabs.vue';
+import RaAppTitleBar from './components/RaAppTitleBar.vue';
+import RaAppToast from './components/RaAppToast.vue';
+import RaGraphActions from './components/RaGraphActions.vue';
+import RaComparePage from './components/RaComparePage.vue';
+import RaHelpPopover from './components/RaHelpPopover.vue';
+import RaImportReportModal from './components/RaImportReportModal.vue';
+import RaNodeModal from './components/RaNodeModal.vue';
+import RaPipelineCanvas from './components/RaPipelineCanvas.vue';
+import RaProfilePicker from './components/RaProfilePicker.vue';
+import RaSettingsPage from './components/RaSettingsPage.vue';
+import RaStatsPage from './components/RaStatsPage.vue';
+import RaTestEnvironmentBar from './components/RaTestEnvironmentBar.vue';
+import RaVoicePathNotice from './components/RaVoicePathNotice.vue';
 import { WIN_BOUNDS } from './constants/pipelineDefaults';
 import { RESIZE_HANDLES } from './constants/windowLayout';
 import { appFacts } from './workstation/appFacts';
@@ -100,7 +100,7 @@ onBeforeUnmount(() => {
 
 <template>
   <div class="ra-desktop-workbench">
-    <TestEnvironmentBar v-if="isTestEnv" />
+    <RaTestEnvironmentBar v-if="isTestEnv" />
 
     <div id="desktop-viewport" class="ra-desktop-viewport">
       <div
@@ -109,25 +109,25 @@ onBeforeUnmount(() => {
         :class="{ 'is-compact': isCompact, 'is-resizing': isResizing }"
         :style="{ width: `${windowSize.width}px`, height: `${windowSize.height}px`, minWidth: `${WIN_BOUNDS.MIN_W}px` }"
       >
-        <AppTitleBar :is-test-env="isTestEnv" />
+        <RaAppTitleBar :is-test-env="isTestEnv" />
 
         <div id="app-inner-frame" class="ra-app-inner-frame">
-          <AppTabs />
+          <RaAppTabs />
           <div v-show="activeTab === 'graph'" id="page-graph" class="ra-graph-page">
-            <PipelineCanvas />
-            <AddNodeDropup />
-            <GraphActions />
-            <VoicePathNotice />
+            <RaPipelineCanvas />
+            <RaAddNodeDropup />
+            <RaGraphActions />
+            <RaVoicePathNotice />
           </div>
-          <StatsPage v-if="activeTab === 'stats'" />
-          <SettingsPage v-if="activeTab === 'settings'" />
-          <ComparePage v-if="activeTab === 'compare'" />
-          <AppStatusBar />
-          <NodeModal />
-          <ImportReportModal />
-          <AddVirtualInputDialog />
-          <ProfilePicker />
-          <AppToast />
+          <RaStatsPage v-if="activeTab === 'stats'" />
+          <RaSettingsPage v-if="activeTab === 'settings'" />
+          <RaComparePage v-if="activeTab === 'compare'" />
+          <RaAppStatusBar />
+          <RaNodeModal />
+          <RaImportReportModal />
+          <RaAddVirtualInputDialog />
+          <RaProfilePicker />
+          <RaAppToast />
         </div>
 
         <div
@@ -148,6 +148,6 @@ onBeforeUnmount(() => {
         </div>
       </div>
     </div>
-    <HelpPopover />
+    <RaHelpPopover />
   </div>
 </template>

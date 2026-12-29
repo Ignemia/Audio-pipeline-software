@@ -16,7 +16,7 @@
 
 > §0 to §8 below are the plan of 2026-12-08, kept as written. Where they differ, this part applies.
 
-- `#cfg-phones` is in `SettingsDevices.vue` on the Settings page; `GlobalSettingsModal.vue` and `wsGlobalPopup.ts` are gone. The choice waits for **OK** and is applied from `settingsEdit.ts`. The list has two groups: through this browser page, and (Task 21-002A) directly from the server.
+- `#cfg-phones` is in `RaSettingsDevices.vue` on the Settings page; `GlobalSettingsModal.vue` and `wsGlobalPopup.ts` are gone. The choice waits for **OK** and is applied from `settingsEdit.ts`. The list has two groups: through this browser page, and (Task 21-002A) directly from the server.
 - The dropdown is always enabled. Without `AudioContext.setSinkId` the browser group holds only the default output, and a hint says that choosing a device needs Chrome or Edge.
 - Devices with the same name are told apart as "name (2)", "name (3)" (`disambiguateLabels` in `MonitorOutputDeviceCatalog.ts`).
 - The player is `BrowserAudioMonitorPlayer.ts`; the default label is `MONITOR_DEFAULT_LABEL` in `constants/monitorOutput.ts`. With a server-side monitor `applyMonitorOutput` does nothing, and a missing device is reported once per browser tab.

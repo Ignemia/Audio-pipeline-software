@@ -16,11 +16,11 @@ import { showsGraph } from '../workstation/viewRules';
 import { isTightDialog } from '../workstation/windowLayout';
 import { popup, reviewHref } from '../workstation/wsState';
 import { popupRecordLabel, recording, toggleRecord } from '../workstation/abRecording';
-import AppDialog from './AppDialog.vue';
-import EqPresetBar from './EqPresetBar.vue';
-import EqSpectrumSwitches from './EqSpectrumSwitches.vue';
-import NodePresetBar from './NodePresetBar.vue';
-import TabRow, { type TabItem } from './TabRow.vue';
+import RaAppDialog from './RaAppDialog.vue';
+import RaEqPresetBar from './RaEqPresetBar.vue';
+import RaEqSpectrumSwitches from './RaEqSpectrumSwitches.vue';
+import RaNodePresetBar from './RaNodePresetBar.vue';
+import RaTabRow, { type TabItem } from './RaTabRow.vue';
 import RaPanelAec from './panels/RaPanelAec.vue';
 import RaPanelAncFilter from './panels/RaPanelAncFilter.vue';
 import RaPanelAncInput from './panels/RaPanelAncInput.vue';
@@ -58,7 +58,7 @@ const PANELS: Record<NodeId, NodeDialog> = {
   denoise: { panel: RaPanelDenoise },
   hpf: { panel: RaPanelHpf },
   comp: { panel: RaPanelComp },
-  eq: { panel: RaPanelEq, presetBar: EqPresetBar, headerExtras: EqSpectrumSwitches, isWide: true, isBusy: () => eqPresetState.busy },
+  eq: { panel: RaPanelEq, presetBar: RaEqPresetBar, headerExtras: RaEqSpectrumSwitches, isWide: true, isBusy: () => eqPresetState.busy },
   limiter: { panel: RaPanelLimiter },
 };
 
@@ -72,7 +72,7 @@ const MODE_TABS: readonly TabItem<ConfigMode>[] = [
 </script>
 
 <template>
-  <AppDialog id="node-modal" class="ra-node-overlay" :class="{ 'is-compact': isTightDialog }" :open="isOpen" title-id="popup-node-title"
+  <RaAppDialog id="node-modal" class="ra-node-overlay" :class="{ 'is-compact': isTightDialog }" :open="isOpen" title-id="popup-node-title"
     window-id="node-modal-window" :window-class="{ 'ra-node-dialog': true, 'ra-modal-window-wide': Boolean(entry?.isWide) }"
     :header-class="{ 'has-spectrum-switch': Boolean(entry?.headerExtras) }" close-title="Cancel changes" @close="cancelNodePopup()">
     <template #heading>
@@ -92,13 +92,13 @@ const MODE_TABS: readonly TabItem<ConfigMode>[] = [
       </div>
     </template>
 
-    <TabRow id="popup-mode-toggle" class="ra-mode-tabs" aria-label="Detail level" :tabs="MODE_TABS" :active="popup.configMode" tab-class="ra-mode-tab" @select="setNodeConfigMode" />
+    <RaTabRow id="popup-mode-toggle" class="ra-mode-tabs" aria-label="Detail level" :tabs="MODE_TABS" :active="popup.configMode" tab-class="ra-mode-tab" @select="setNodeConfigMode" />
 
     <div id="popup-node-body" class="ra-modal-body" role="tabpanel" :aria-labelledby="isAdv ? 'btn-mode-adv' : 'btn-mode-basic'" @input="onPopupBodyMutated()" @change="onPopupBodyMutated()">
       <template v-if="popup.nodeType && popup.tempState && entry">
         <!-- Not keyed: an open name field stays when a preset or the mode redraws the panel. -->
         <component :is="entry.presetBar" v-if="entry.presetBar" :state="popup.tempState" :adv="isAdv" />
-        <NodePresetBar v-else :key="`preset-${popup.renderKey}`" :type="popup.nodeType" :state="popup.tempState" />
+        <RaNodePresetBar v-else :key="`preset-${popup.renderKey}`" :type="popup.nodeType" :state="popup.tempState" />
         <component
           :is="entry.panel"
           :key="`${popup.nodeType}-${popup.configMode}-${popup.renderKey}`"
@@ -113,5 +113,5 @@ const MODE_TABS: readonly TabItem<ConfigMode>[] = [
       <button type="button" class="ra-btn-secondary" @click="cancelNodePopup()">Cancel</button>
       <button type="button" class="ra-btn-primary" :disabled="entry?.isBusy?.()" @click="applyNodePopup()">OK</button>
     </div>
-  </AppDialog>
+  </RaAppDialog>
 </template>

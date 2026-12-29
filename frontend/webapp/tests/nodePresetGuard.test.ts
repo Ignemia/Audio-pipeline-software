@@ -5,7 +5,7 @@ import { nextTick } from 'vue';
 import { answers, resetPage, sentTo, settle } from './appHarness.ts';
 import { mountComponent } from './mountComponent.ts';
 
-const { default: NodeModal } = await import('../src/components/NodeModal.vue');
+const { default: RaNodeModal } = await import('../src/components/RaNodeModal.vue');
 const { connection } = await import('../src/workstation/connection.ts');
 const { NODE_PRESETS } = await import('../src/constants/nodePresets.ts');
 const { calibrateGateRoomFloor } = await import('../src/workstation/gateCalibration.ts');
@@ -20,7 +20,7 @@ beforeEach(async () => {
 });
 
 test('a moved slider and a switch clear the preset, and it can be chosen again', async () => {
-  const { page, unmount } = mountComponent(NodeModal);
+  const { page, unmount } = mountComponent(RaNodeModal);
   openNodePopup('gate');
   applyNodePreset('close_quiet');
   await nextTick();

@@ -7,7 +7,7 @@ import { audioDevices } from '../workstation/audioDevices';
 import { activeTab } from '../workstation/useAppTab';
 import { showsGraph } from '../workstation/viewRules';
 import { flagVirtualInput, loadServerDevices, noPlaybackText, outputRouting } from '../workstation/wsOutputRouting';
-import AppDialog from './AppDialog.vue';
+import RaAppDialog from './RaAppDialog.vue';
 
 const pendingInput = ref<ServerAudioDevice | null>(null);
 const busy = ref(false);
@@ -50,7 +50,7 @@ function close(): void {
 </script>
 
 <template>
-  <AppDialog id="add-virtual-input-modal" :open="outputRouting.addOpen && showsGraph(activeTab)" title-id="ra-add-virtual-input-title"
+  <RaAppDialog id="add-virtual-input-modal" :open="outputRouting.addOpen && showsGraph(activeTab)" title-id="ra-add-virtual-input-title"
     title="＋ Add a New Virtual Input" window-class="ra-modal-window-wide" close-title="Close" @close="close">
     <div class="ra-modal-body">
       <div class="ra-vout-notice">
@@ -88,5 +88,5 @@ function close(): void {
     <div class="ra-modal-footer">
       <button class="ra-btn-secondary" @click="close">Close</button>
     </div>
-  </AppDialog>
+  </RaAppDialog>
 </template>

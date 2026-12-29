@@ -392,7 +392,7 @@
       "title": "Preset bar and spectrum scale",
       "layer": "frontend",
       "files": [
-        "frontend/webapp/src/components/EqPresetBar.vue",
+        "frontend/webapp/src/components/RaEqPresetBar.vue",
         "frontend/webapp/src/workstation/eqPresets.ts"
       ],
       "tests": [

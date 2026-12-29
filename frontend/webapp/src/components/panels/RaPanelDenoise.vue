@@ -13,7 +13,7 @@ import { settingsOf } from '../../workstation/nodeSettings';
 import { applyPopupToggle, clearPresetSelection } from '../../workstation/wsPopup';
 import { priorityEffect, priorityWhy } from './denoiseCopy';
 import { findDevice, modelsFor } from './denoiseDevices';
-import ChoiceRow from '../ChoiceRow.vue';
+import RaChoiceRow from '../RaChoiceRow.vue';
 import RaDenoiseDeviceCard from './RaDenoiseDeviceCard.vue';
 import RaDenoiseLiveCard from './RaDenoiseLiveCard.vue';
 import RaDenoiseModelCard from './RaDenoiseModelCard.vue';
@@ -71,7 +71,7 @@ function setPreset(id: DenoisePresetId | 'custom'): void {
           step: 1, text: denoiseStrengthText(limit)
         }" @change="setLimit($event)">
           <template #above>
-            <ChoiceRow class="ra-seg-options" button-class="ra-seg-opt-btn" aria-label="Strength" :options="STRENGTH_CHOICES"
+            <RaChoiceRow class="ra-seg-options" button-class="ra-seg-opt-btn" aria-label="Strength" :options="STRENGTH_CHOICES"
               :value="settings.preset" @change="setPreset($event)" />
           </template>
         </RaParamSlider>

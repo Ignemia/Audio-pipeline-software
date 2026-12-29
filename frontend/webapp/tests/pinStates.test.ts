@@ -56,6 +56,6 @@ test('the pins say how to connect and disconnect', () => {
 });
 
 test('a wire names itself with a title element, which browsers show on SVG', () => {
-  const canvas = readFileSync(new URL('../src/components/PipelineCanvas.vue', import.meta.url), 'utf8');
+  const canvas = readFileSync(new URL('../src/components/RaPipelineCanvas.vue', import.meta.url), 'utf8');
   assert.match(canvas, /<g v-for="w in wires"[^>]*>\s*<title>\{\{ WIRE_TITLE \}\}<\/title>/);
 });

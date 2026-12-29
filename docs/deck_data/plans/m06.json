@@ -210,12 +210,12 @@
       ]
     },
     {
-      "name": "SettingsDevices",
+      "name": "RaSettingsDevices",
       "stereotype": "class",
       "change": "edit",
       "layer": "webapp",
-      "module": "frontend/webapp/src/components/SettingsDevices.vue",
-      "doc": "Devices part of the Settings tab (SettingsPage.vue): #cfg-phones lists real devices; Show device names button; unsupported-browser note.",
+      "module": "frontend/webapp/src/components/RaSettingsDevices.vue",
+      "doc": "Devices part of the Settings tab (RaSettingsPage.vue): #cfg-phones lists real devices; Show device names button; unsupported-browser note.",
       "attributes": [],
       "methods": []
     },
@@ -277,13 +277,13 @@
       "label": "hydrate / watch"
     },
     {
-      "src": "SettingsDevices",
+      "src": "RaSettingsDevices",
       "dst": "wsMonitorOutput",
       "kind": "uses",
       "label": "device list"
     },
     {
-      "src": "SettingsDevices",
+      "src": "RaSettingsDevices",
       "dst": "wsGlobalPopup",
       "kind": "uses",
       "label": "OK"
@@ -294,7 +294,7 @@
       "id": "apply",
       "title": "Apply on OK",
       "participants": [
-        "SettingsDevices",
+        "RaSettingsDevices",
         "wsGlobalPopup",
         "wsMonitorOutput",
         "MonitorOutputDeviceCatalog",
@@ -302,7 +302,7 @@
       ],
       "messages": [
         {
-          "from": "SettingsDevices",
+          "from": "RaSettingsDevices",
           "to": "wsGlobalPopup",
           "text": "applySettingsDraft()",
           "note": "phones synced to server as before"
@@ -394,7 +394,7 @@
       "title": "Settings dropdown with real devices; default label",
       "layer": "webapp",
       "files": [
-        "frontend/webapp/src/components/SettingsDevices.vue",
+        "frontend/webapp/src/components/RaSettingsDevices.vue",
         "frontend/webapp/src/constants/pipelineDefaults.ts",
         "frontend/webapp/src/styles/ws-3-eq-forms.styl",
         "frontend/webapp/src/workstation/wsTransport.ts"

@@ -5,7 +5,7 @@ import { VOICE_CUT_TEXT } from '../constants/canvasConstants';
 import { GRAPH_TOOL_LABELS, RESET_WIRING_LOSS, RESET_WIRING_QUESTION } from '../constants/contextMenu';
 import { computeMasterWiredNodeIds } from '../workstation/wsAudition';
 import { resetDefaultWiring } from '../workstation/wsGraph';
-import ConfirmButton from './ConfirmButton.vue';
+import RaConfirmButton from './RaConfirmButton.vue';
 
 const isCut = computed(() => computeMasterWiredNodeIds().length === 0);
 </script>
@@ -15,7 +15,7 @@ const isCut = computed(() => computeMasterWiredNodeIds().length === 0);
   <div class="ra-voice-cut" role="status">
     <div v-if="isCut" class="ra-voice-cut__note">
       <span>{{ VOICE_CUT_TEXT }}</span>
-      <ConfirmButton class="ra-btn-secondary" :label="GRAPH_TOOL_LABELS.resetWiring" :question="RESET_WIRING_QUESTION" :title="RESET_WIRING_LOSS" @confirm="resetDefaultWiring()" />
+      <RaConfirmButton class="ra-btn-secondary" :label="GRAPH_TOOL_LABELS.resetWiring" :question="RESET_WIRING_QUESTION" :title="RESET_WIRING_LOSS" @confirm="resetDefaultWiring()" />
     </div>
   </div>
 </template>

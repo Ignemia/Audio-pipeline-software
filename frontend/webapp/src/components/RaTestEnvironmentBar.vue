@@ -10,7 +10,7 @@ import { openAppTab } from '../workstation/useAppTab';
 import { cycleHardwareTier, setHardwareTier } from '../workstation/hardwareTier';
 import { setWindowSize } from '../workstation/windowLayout';
 import { globalState, windowSize } from '../workstation/wsState';
-import ChoiceRow from './ChoiceRow.vue';
+import RaChoiceRow from './RaChoiceRow.vue';
 
 const SIZES = [
   { id: 'btn-size-720', width: WIN_BOUNDS.MIN_W, height: WIN_BOUNDS.MIN_H },
@@ -44,9 +44,9 @@ const envLabel = computed(() => appFacts.environment.label || TEST_ENVIRONMENT_N
     <span id="top-bar-env-pill" class="ra-test-bar__env" title="Only filters that are really implemented can be used.">
       <span id="top-bar-env-label">{{ envLabel }}</span>
     </span>
-    <ChoiceRow class="ra-choice-row" aria-label="Window size" :options="SIZE_CHOICES" :value="activeSize" @change="pickSize" />
+    <RaChoiceRow class="ra-choice-row" aria-label="Window size" :options="SIZE_CHOICES" :value="activeSize" @change="pickSize" />
     <span id="ribbon-dim-badge" class="ra-test-bar__size" title="Drag the edges or corners of the window to resize it">{{ windowSize.width }} × {{ windowSize.height }} px</span>
-    <ChoiceRow class="ra-choice-row" aria-label="Simulated PC" title="Preview how latency hints adapt to other PCs. Noise removal always uses your real graphics card."
+    <RaChoiceRow class="ra-choice-row" aria-label="Simulated PC" title="Preview how latency hints adapt to other PCs. Noise removal always uses your real graphics card."
       :options="TIER_CHOICES" :value="globalState.hardwareTier" @change="setHardwareTier" />
     <button id="top-bar-hw-pill" type="button" class="ra-test-bar__btn" title="Click for the next simulated PC" @click="cycleHardwareTier()">
       <span id="top-bar-hw-label">PC: {{ tierLabel }}</span>

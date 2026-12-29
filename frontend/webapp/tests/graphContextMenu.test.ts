@@ -5,11 +5,11 @@ import { nextTick } from 'vue';
 import './appHarness.ts';
 import { body, firePage, mountComponent } from './mountComponent.ts';
 
-const { default: GraphContextMenu } = await import('../src/components/GraphContextMenu.vue');
+const { default: RaGraphContextMenu } = await import('../src/components/RaGraphContextMenu.vue');
 const { contextMenu, openContextMenu } = await import('../src/workstation/contextMenu.ts');
 const { activeTab } = await import('../src/workstation/useAppTab.ts');
 
-mountComponent(GraphContextMenu);
+mountComponent(RaGraphContextMenu);
 beforeEach(async () => {
   activeTab.value = 'graph';
   openContextMenu({ kind: 'canvas' }, 10, 10);

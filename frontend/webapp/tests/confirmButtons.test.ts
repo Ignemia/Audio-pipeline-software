@@ -5,9 +5,9 @@ import { nextTick } from 'vue';
 import { resetPage, sentTo, settle } from './appHarness.ts';
 import { mountComponent, type PageNode } from './mountComponent.ts';
 
-const { default: AddNodeDropup } = await import('../src/components/AddNodeDropup.vue');
-const { default: SettingsStorageCard } = await import('../src/components/SettingsStorageCard.vue');
-const { default: ReviewSidebar } = await import('../src/components/ReviewSidebar.vue');
+const { default: RaAddNodeDropup } = await import('../src/components/RaAddNodeDropup.vue');
+const { default: RaSettingsStorageCard } = await import('../src/components/RaSettingsStorageCard.vue');
+const { default: RaReviewSidebar } = await import('../src/components/RaReviewSidebar.vue');
 const { connection } = await import('../src/workstation/connection.ts');
 const { review } = await import('../src/review/reviewState.ts');
 const { activeNodes } = await import('../src/workstation/wsState.ts');
@@ -30,19 +30,19 @@ async function pressed(button: PageNode, key: string): Promise<number[]> {
 }
 
 test('Reset Defaults asks, takes the question back, and then resets', async () => {
-  const button = mountComponent(SettingsStorageCard).page.find('.is-danger');
+  const button = mountComponent(RaSettingsStorageCard).page.find('.is-danger');
   assert.match(button.attr('title') ?? '', /own equalizer presets.*stay/);
   assert.deepEqual(await pressed(button, 'POST /api/settings/reset'), [0, 0, 0, 1]);
 });
 
 test('Reset Wires asks in the add node menu', async () => {
-  const button = mountComponent(AddNodeDropup).page.find('.ra-dropup-tools').findAll('button')[1];
+  const button = mountComponent(RaAddNodeDropup).page.find('.ra-dropup-tools').findAll('button')[1];
   assert.deepEqual(await pressed(button, 'POST /api/graph/edges'), [0, 0, 0, 1]);
 });
 
 test('the × of a recording asks before the sound files go', async () => {
   review.takes = [{ recording_id: 'one' }] as typeof review.takes;
-  const button = mountComponent(ReviewSidebar).page.find('.ra-take-delete-btn');
+  const button = mountComponent(RaReviewSidebar).page.find('.ra-take-delete-btn');
   button.fire('click');
   await nextTick();
   assert.equal(button.textContent, 'Delete?');
@@ -54,7 +54,7 @@ test('the × of a recording asks before the sound files go', async () => {
 
 test('a click on the row of a node adds it, and only Remove takes it away', async () => {
   activeNodes.delete('hpf');
-  const { page } = mountComponent(AddNodeDropup);
+  const { page } = mountComponent(RaAddNodeDropup);
   const row = page.findAll('.ra-dropup-item').find((item) => item.textContent.includes('High-Pass Filter')) as PageNode;
   row.fire('click');
   await settle();

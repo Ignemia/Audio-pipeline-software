@@ -797,11 +797,11 @@
       ]
     },
     {
-      "name": "SettingsStorageCard",
+      "name": "RaSettingsStorageCard",
       "stereotype": "class",
       "change": "edit",
       "layer": "webapp",
-      "module": "frontend/webapp/src/components/SettingsStorageCard.vue",
+      "module": "frontend/webapp/src/components/RaSettingsStorageCard.vue",
       "doc": "The export, import and reset buttons of the Settings tab.",
       "attributes": [],
       "methods": []
@@ -881,7 +881,7 @@
       "label": ""
     },
     {
-      "src": "SettingsStorageCard",
+      "src": "RaSettingsStorageCard",
       "dst": "wsSettingsTransfer",
       "kind": "uses",
       "label": ""
@@ -898,7 +898,7 @@
       "id": "import",
       "title": "Import a settings file",
       "participants": [
-        "SettingsStorageCard",
+        "RaSettingsStorageCard",
         "wsSettingsTransfer",
         "SettingsController",
         "SettingsImportService",
@@ -906,7 +906,7 @@
       ],
       "messages": [
         {
-          "from": "SettingsStorageCard",
+          "from": "RaSettingsStorageCard",
           "to": "wsSettingsTransfer",
           "text": "importSettingsFile(file)",
           "note": ""
@@ -1008,7 +1008,7 @@
       "layer": "webapp",
       "files": [
         "frontend/webapp/src/workstation/wsSettingsTransfer.ts",
-        "frontend/webapp/src/components/SettingsStorageCard.vue"
+        "frontend/webapp/src/components/RaSettingsStorageCard.vue"
       ],
       "tests": [
         "T-21001A-10"

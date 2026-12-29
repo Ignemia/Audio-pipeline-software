@@ -28,6 +28,10 @@ class FrontendStandardsScanner:
         re.compile(r"^\s*import\s*['\"]([^'\"]+)['\"]", re.M),
         re.compile(r"\b(?:import|require)\s*\(\s*['\"]([^'\"]+)['\"]"),
     )
+    __RE_VUE_IMPORT: re.Pattern[str] = re.compile(
+        r"\bimport\s+(\w+)[^;'\"]*?from\s*['\"][^'\"]+\.vue['\"]"
+    )
+    __RE_COMPONENT: re.Pattern[str] = re.compile(r"Ra[A-Z]\w*")
     __CLASS_PREFIXES: tuple[str, ...] = ("ra-", "is-", "has-")
 
     def __init__(self, repo_root: Path | None = None) -> None:
@@ -77,6 +81,7 @@ class FrontendStandardsScanner:
             text = path.read_text(encoding="utf-8")
             if "src" in path.relative_to(self.__m_repo_root).parts:
                 ok = self.__m_check_imports(rel, text, violations)
+                ok = self.__m_check_component_names(path, rel, text, violations) and ok
             if path.suffix == ".vue":
                 ok = self.__m_check_vue(rel, text, violations) and ok
             hard, soft = (
@@ -84,6 +89,31 @@ class FrontendStandardsScanner:
                 StandardsConfig.SOFT_FRONTEND_CODE_LINES,
             )
             return self.__m_check_length(rel, text, hard, soft, violations) and ok
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def __m_check_component_names(
+        self, path: Path, rel: str, source: str, violations: list[StandardsViolation]
+    ) -> bool:
+        """A Vue component is Ra<Name>: its file, and the name it is imported with."""
+        try:
+            names = [(1, path.stem)] if path.suffix == ".vue" else []
+            for found in self.__RE_VUE_IMPORT.finditer(source):
+                names.append((source.count("\n", 0, found.start()) + 1, found[1]))
+            bad = [(line, name) for line, name in names if not self.__RE_COMPONENT.fullmatch(name)]
+            for line, name in bad:
+                violations.append(
+                    StandardsViolation(
+                        StandardsRuleId.VUE_NAMING,
+                        ViolationSeverity.ERROR,
+                        rel,
+                        line,
+                        f"Component '{name}' must be named Ra<Name>",
+                    )
+                )
+            return not bad
         except Exception:
             raise
         finally:

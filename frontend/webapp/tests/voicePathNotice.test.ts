@@ -6,7 +6,7 @@ import { resetPage, sentTo, settle } from './appHarness.ts';
 import { mountComponent } from './mountComponent.ts';
 
 Object.assign(window, { matchMedia: () => ({ matches: false, addEventListener: () => {}, removeEventListener: () => {} }) });
-const { default: AppWorkstation } = await import('../src/AppWorkstation.vue');
+const { default: RaAppWorkstation } = await import('../src/RaAppWorkstation.vue');
 const { connection } = await import('../src/workstation/connection.ts');
 const { disconnectNode, removeEdge } = await import('../src/workstation/wsGraph.ts');
 const { graphEdges } = await import('../src/workstation/wsState.ts');
@@ -14,7 +14,7 @@ const { graphEdges } = await import('../src/workstation/wsState.ts');
 const LINE = /^Your voice does not reach the output: a wire is missing\. Reset Wires$/;
 
 test('a cut voice is said on the graph until the wires are reset', async () => {
-  const { page, unmount } = mountComponent(AppWorkstation);
+  const { page, unmount } = mountComponent(RaAppWorkstation);
   await settle();
   resetPage();
   connection.online = true;

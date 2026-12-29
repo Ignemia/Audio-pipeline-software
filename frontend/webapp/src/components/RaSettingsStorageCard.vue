@@ -7,7 +7,7 @@ import { SettingsTransferConstants } from '../constants/settingsTransfer';
 import { exportSettings, importSettingsFile } from '../workstation/wsSettingsTransfer';
 import { ui } from '../workstation/wsState';
 import { resetAllSettings } from '../workstation/settingsReset';
-import ConfirmButton from './ConfirmButton.vue';
+import RaConfirmButton from './RaConfirmButton.vue';
 
 const fileInputRef = ref<HTMLInputElement | null>(null);
 const transferTitle = computed(() => (connection.online ? SettingsTransferConstants.EXPORT_HINT : SettingsTransferConstants.OFFLINE_HINT));
@@ -48,7 +48,7 @@ function onFileChange(ev: Event): void {
       <button id="btn-export-settings" type="button" class="ra-btn-secondary" :disabled="!connection.online" :title="transferTitle" @click="exportSettings()">↓ Export Settings</button>
       <button id="btn-import-settings" type="button" class="ra-btn-secondary" :disabled="!connection.online" :title="transferTitle" @click="openImport">↑ Import Settings</button>
       <span class="ra-storage-card__line" aria-hidden="true"></span>
-      <ConfirmButton class="ra-btn-secondary is-danger" label="↺ Reset Defaults" question="Really reset?"
+      <RaConfirmButton class="ra-btn-secondary is-danger" label="↺ Reset Defaults" question="Really reset?"
         title="Replaces all settings, nodes and wires. Your own equalizer presets and your recordings stay." @confirm="resetAllSettings()" />
     </div>
     <input id="settings-import-input" ref="fileInputRef" type="file" accept=".json,application/json" hidden @change="onFileChange">

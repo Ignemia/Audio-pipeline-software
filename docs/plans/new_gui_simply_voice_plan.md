@@ -68,23 +68,23 @@ All paths are under `frontend/webapp/src`.
 | `workstation/subTabs.ts`, `tabStep.ts`, `liveCardRoom.ts`, `liveCardDecision.ts` | the open sub-tab of each node and which tabs a dialog has; arrow keys in a tab row; whether a dialog has room for its live card (measured in the page, decided without it) |
 | `workstation/placement.ts`, `selectFace.ts`, `minusSign.ts`, `liveTelemetry.ts` | menus and help boxes stay inside the window; what a closed dropdown shows and the side and width of its open list; the minus sign; live readouts of the dialogs |
 | `workstation/statsView.ts` | `buildStatsTiles({ telemetry, stream, isRunning, isAnswering }: StatsInput): StatsTile[]`, a pure function |
-| `components/AppTabs.vue`, `AppStatusBar.vue` | Main tabs and status bar |
-| `components/GraphActions.vue` | Round Monitor and Record buttons, same ids and handlers as today |
-| `components/StatsPage.vue`, `StatTile.vue` | Stats |
-| `components/SettingsPage.vue`, `SettingsPresets.vue`, `SettingsDevices.vue`, `SettingsBuffer.vue`, `SettingsStorageCard.vue` | Replace `GlobalSettingsModal.vue`; a small window shows one section at a time |
+| `components/RaAppTabs.vue`, `RaAppStatusBar.vue` | Main tabs and status bar |
+| `components/RaGraphActions.vue` | Round Monitor and Record buttons, same ids and handlers as today |
+| `components/RaStatsPage.vue`, `RaStatTile.vue` | Stats |
+| `components/RaSettingsPage.vue`, `RaSettingsPresets.vue`, `RaSettingsDevices.vue`, `RaSettingsBuffer.vue`, `RaSettingsStorageCard.vue` | Replace `GlobalSettingsModal.vue`; a small window shows one section at a time |
 | `workstation/settingsSession.ts` | Keeps unsaved settings until OK or Cancel |
 | `workstation/settingsDraft.ts`, `settingsNotice.ts`, `savedChange.ts`, `speakerShare.ts`, `telemetryAge.ts`, `telemetryFreshness.ts` | what an unsaved setting keeps; the one-time settings message; a graph change only once the server took it; the monitor waits for another sound; old telemetry shows as a dash |
 | `review/reviewFormat.ts`, `review/reviewSnapshot.ts`, `constants/reviewSnapshot.ts` | how Compare words a take and its recorded settings |
-| `components/ComparePage.vue`, `ReviewSidebar.vue`, `ReviewWorkspace.vue`, `ReviewTrackCard.vue`, `ReviewDetails.vue` | Compare; `review.html` only forwards to it |
+| `components/RaComparePage.vue`, `RaReviewSidebar.vue`, `RaReviewWorkspace.vue`, `RaReviewTrackCard.vue`, `RaReviewDetails.vue` | Compare; `review.html` only forwards to it |
 | `constants/contextMenu.ts` | `type MenuTarget = { kind: 'node'; id: NodeId } \| { kind: 'canvas' }`; `type MenuAction`; `menuItemsFor(facts: NodeMenuFacts \| null): MenuItem[]` |
 | `workstation/contextMenu.ts` | `openContextMenu(target, x, y)`; `closeContextMenu()`; `runMenuAction(action: MenuAction): void` |
-| `components/ContextMenu.vue` | Draws the items; knows nothing about nodes, so the final design can replace it alone |
-| `components/TestEnvironmentBar.vue` | Replaces `TopRibbon.vue` |
+| `components/RaContextMenu.vue` | Draws the items; knows nothing about nodes, so the final design can replace it alone |
+| `components/RaTestEnvironmentBar.vue` | Replaces `TopRibbon.vue` |
 | `components/panels/RaSubTabs.vue` | Props `type`, `adv`, `isSplit`, `extraTab`; one slot per tab |
-| `components/TabRow.vue` | Every tab row: props `tabs`, `active`, `tabClass`, `activeClass`; emits `select`; arrow keys, `role="tablist"` |
-| `components/DialogCloseButton.vue` | The close button of the dialogs |
+| `components/RaTabRow.vue` | Every tab row: props `tabs`, `active`, `tabClass`, `activeClass`; emits `select`; arrow keys, `role="tablist"` |
+| `components/RaDialogCloseButton.vue` | The close button of the dialogs |
 
-Changed: `AppWorkstation`, `NodeModal`, `NodeCard`, `PipelineCanvas`, `AddNodeDropup`, the remaining dialogs and all panels. `WorkstationHeader` is removed after its parts have moved.
+Changed: `RaAppWorkstation`, `RaNodeModal`, `RaNodeCard`, `RaPipelineCanvas`, `RaAddNodeDropup`, the remaining dialogs and all panels. `WorkstationHeader` is removed after its parts have moved.
 
 ### Filter time and total delay
 

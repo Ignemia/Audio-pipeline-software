@@ -1,4 +1,4 @@
-// The import report as ImportReportModal.vue shows it.
+// The import report as RaImportReportModal.vue shows it.
 import { NODE_CATALOG_META } from '../constants/pipelineDefaults';
 import { IMPORT_ACTIONS, SettingsTransferConstants, type ImportAction } from '../constants/settingsTransfer';
 import { list, num, record, text } from './apiValues';

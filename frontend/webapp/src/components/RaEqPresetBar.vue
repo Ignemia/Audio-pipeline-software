@@ -12,9 +12,9 @@ import {
 } from '../workstation/eqPresetStore';
 import { isTightDialog } from '../workstation/windowLayout';
 import { showToast } from '../workstation/toast';
-import ConfirmButton from './ConfirmButton.vue';
-import EqHiddenPresets from './EqHiddenPresets.vue';
-import EqPresetNameField from './EqPresetNameField.vue';
+import RaConfirmButton from './RaConfirmButton.vue';
+import RaEqHiddenPresets from './RaEqHiddenPresets.vue';
+import RaEqPresetNameField from './RaEqPresetNameField.vue';
 
 const props = defineProps<{ state: NodeBaseState; adv: boolean }>();
 
@@ -106,23 +106,23 @@ async function submitName(title: string): Promise<void> {
         :disabled="eqPresetState.busy" @click="openField('save')">Save as preset</button>
       <template v-if="active?.own">
         <button type="button" class="ra-eq-chip-btn" :disabled="eqPresetState.busy" @click="openField('rename')">Rename</button>
-        <ConfirmButton :key="active.id" class="ra-eq-chip-btn ra-eq-preset-bar__delete" label="Delete" question="Really delete?"
+        <RaConfirmButton :key="active.id" class="ra-eq-chip-btn ra-eq-preset-bar__delete" label="Delete" question="Really delete?"
           :disabled="eqPresetState.busy" @confirm="deletePreset(active.id)" />
       </template>
       <button v-if="active && canHide" type="button" class="ra-eq-chip-btn" :disabled="eqPresetState.busy"
         title="Take this preset off the list. Advanced mode brings it back." @click="setPresetHidden(active.id, true)">
         Hide
       </button>
-      <EqHiddenPresets v-if="isTightDialog && adv && hidden.length" :items="hidden" :busy="eqPresetState.busy"
+      <RaEqHiddenPresets v-if="isTightDialog && adv && hidden.length" :items="hidden" :busy="eqPresetState.busy"
         @show="setPresetHidden($event, false)" />
     </div>
 
-    <EqPresetNameField v-if="naming" :key="naming" :initial="naming === 'rename' ? (active?.title ?? '') : ''"
+    <RaEqPresetNameField v-if="naming" :key="naming" :initial="naming === 'rename' ? (active?.title ?? '') : ''"
       :error="nameError" :busy="eqPresetState.busy" @submit="submitName" @cancel="closeField" />
     <p v-if="eqPresetState.error && errorAt === 'line'" class="ra-eq-preset-bar__error" role="alert">{{ eqPresetState.error }}</p>
     <p v-if="note" class="ra-eq-preset-bar__note">{{ note }}</p>
     <p v-if="active?.hidden" class="ra-eq-preset-bar__note">{{ PRESET_TEXT.hiddenActive }}</p>
-    <EqHiddenPresets v-if="!isTightDialog && adv && hidden.length" :items="hidden" :busy="eqPresetState.busy"
+    <RaEqHiddenPresets v-if="!isTightDialog && adv && hidden.length" :items="hidden" :busy="eqPresetState.busy"
       @show="setPresetHidden($event, false)" />
   </div>
 </template>

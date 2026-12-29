@@ -30,9 +30,9 @@ test('the headphones button of every canvas node adds that node to what is heard
 
 // node --test cannot load a component, so the wiring of the button is checked in its source.
 test('a card has the headphones button and the canvas answers it', () => {
-  const card = source('../src/components/NodeCard.vue');
+  const card = source('../src/components/RaNodeCard.vue');
   assert.match(card, /class="ra-node-monitor-btn"[\s\S]*?:data-node="meta\.id"[\s\S]*?emit\('toggle-monitor', meta\.id\)/);
-  assert.match(source('../src/components/PipelineCanvas.vue'), /@toggle-monitor="toggleGeneralMonitorNode"/);
+  assert.match(source('../src/components/RaPipelineCanvas.vue'), /@toggle-monitor="toggleGeneralMonitorNode"/);
 });
 
 // Another denoise model restarts the app, so no preset picks one.

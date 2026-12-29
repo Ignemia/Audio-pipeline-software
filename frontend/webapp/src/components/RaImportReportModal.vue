@@ -3,7 +3,7 @@ import { computed } from 'vue';
 import { SettingsTransferConstants } from '../constants/settingsTransfer';
 import { buildReportChips, buildReportGroups } from '../workstation/importReportView';
 import { ui } from '../workstation/wsState';
-import AppDialog from './AppDialog.vue';
+import RaAppDialog from './RaAppDialog.vue';
 
 const chips = computed(() => buildReportChips(ui.importReport));
 const notes = computed(() => ui.importReport?.notes ?? []);
@@ -16,7 +16,7 @@ function close(): void {
 </script>
 
 <template>
-  <AppDialog id="import-report-modal" :open="ui.importReportOpen" title-id="ra-import-report-title" title="📥 Settings Import Report"
+  <RaAppDialog id="import-report-modal" :open="ui.importReportOpen" title-id="ra-import-report-title" title="📥 Settings Import Report"
     close-title="Close" @close="close">
     <div class="ra-modal-body">
       <div id="import-report-summary" class="ra-import-report-summary">
@@ -51,5 +51,5 @@ function close(): void {
     <div class="ra-modal-footer">
       <button class="ra-btn-primary" @click="close">Done</button>
     </div>
-  </AppDialog>
+  </RaAppDialog>
 </template>

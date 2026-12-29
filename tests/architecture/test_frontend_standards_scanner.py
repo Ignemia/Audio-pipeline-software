@@ -24,7 +24,7 @@ COMPONENT = """<template>
   <div class="ra-box big" :class="kind"></div>
 </template>
 <script setup lang="ts">
-import { ref } from 'vue';
+import { ref } from 'vue'; import Lid from './RaLid.vue';
 import { sortBy } from 'lodash-es';
 import { http } from '@shared/index';
 import {
@@ -67,6 +67,8 @@ class TestFrontendStandardsScanner:
             assert found == {
                 ("page.styl", 3, ".primary"),
                 ("page.styl", 7, ".active"),
+                ("Box.vue", 1, "Box"),
+                ("Box.vue", 5, "Lid"),
                 ("Box.vue", 2, ".big"),
                 ("Box.vue", 14, ".label"),
                 ("Box.vue", 10, "chart.js"),
@@ -87,7 +89,7 @@ class TestFrontendStandardsScanner:
                 StandardsConfig.SOFT_FRONTEND_CODE_LINES,
             ),
             (
-                "long.vue",
+                "RaLong.vue",
                 StandardsConfig.HARD_FRONTEND_CODE_LINES,
                 StandardsConfig.SOFT_FRONTEND_CODE_LINES,
             ),

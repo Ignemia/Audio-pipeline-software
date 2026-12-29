@@ -23,7 +23,7 @@ Four tabs below the title bar: **Graph view**, **Stats**, **Settings** and **Com
 - **Total delay** is `voice_delay_ms` of `GET /api/state`, made by `VoiceDelayReporter`: the microphone stream's own delay (at least one block), the time the filters the sound runs through hold the voice back (a card that is not wired in or was switched off after a fault does not count; the Speech Gate keeps its look-ahead even then), the computing time, and, while a virtual input is streaming, the sound waiting for it plus the delay of that device. The drivers report the device delays, so the real one can differ a little. No running sound, or no complete path to the virtual output, shows a dash. The first-start question gives the same number for OBS. The page reads it every 5 s, so the number follows a change after up to 5 seconds; it shows a dash while the app does not answer or cannot calculate it.
 - **Stats**: six tiles made from the live telemetry in `workstation/statsView.ts`. Every name with a dotted line explains itself when the mouse rests on it. A value nobody measured is a dash: the node is off or removed, no stream runs, the server is offline or no telemetry has arrived for two seconds. **Dropouts** in the Stream tile is the number at **Stream Into Virtual Input**, and **Lost at microphone** counts sound lost before the filters got it (`microphone_losses` of `GET /api/state`), also while no stream runs. Below 670 px of height the tiles have the tight spacing of the small window, so that all rows stay inside their tile.
 - **Settings**: one page. Changes wait for **OK**; opening another view keeps the fields you changed (the others show the values in use), **Cancel** and Escape discard them. A level of detail that was not changed leaves every node on its own Basic or Advanced; a changed one goes to all of them. Escape never discards a node dialog that waits behind another view. Below 1100 x 800 the sections become tabs, so nothing scrolls.
-- **Compare** (`ComparePage.vue`): the saved takes on the left; play, A/B switch, both waveforms, measurements and the settings of the recording on the right. `#compare?id=<recording>` opens one take. `review.html?id=…`, the former page, forwards there. Below 1200 px width the measurements take three columns and the track heads show only the letter and the download sign.
+- **Compare** (`RaComparePage.vue`): the saved takes on the left; play, A/B switch, both waveforms, measurements and the settings of the recording on the right. `#compare?id=<recording>` opens one take. `review.html?id=…`, the former page, forwards there. Below 1200 px width the measurements take three columns and the track heads show only the letter and the download sign.
   - Space, A, B, T and L work only while Compare is open and no dialog is over it. Leaving it stops the playback and frees the sound device.
   - A recording whose sound cannot be loaded says so in place of its waveform, and one that was not deleted gives the reason above the list.
   - With the focus on a waveform the arrow keys move by one second, Home and End to the ends.
@@ -55,7 +55,7 @@ A filled monitor button means the node is heard in the monitor. `LOCKED` or a fa
 
 **Bypass (Task 10-002)**: the card shows the new state at once. The sound of every working node follows with a 20 ms fade; switching on can first wait for the node's delay to fill, rounded up to whole audio blocks (at most 20 ms for the nodes of the default chain, except AI Denoise, which waits for its own delay). Only the placeholder nodes switch immediately.
 
-**Live bar**: Mic Input and Virtual Output show the peak level (`peak_dbfs`, -80 to 0 dBFS, the same as in their dialogs) as a 4 px bar that changes from green to yellow to red. Speech Gate shows a full bar: green when open or bypassed, red when closed, none without telemetry. Built in `nodeCardStats.ts` (`CardView.meter`) and `NodeCard.vue`.
+**Live bar**: Mic Input and Virtual Output show the peak level (`peak_dbfs`, -80 to 0 dBFS, the same as in their dialogs) as a 4 px bar that changes from green to yellow to red. Speech Gate shows a full bar: green when open or bypassed, red when closed, none without telemetry. Built in `nodeCardStats.ts` (`CardView.meter`) and `RaNodeCard.vue`.
 
 ### 2.1 Free 2D Node Drag-and-Drop
 - Every node card can be freely dragged across the 2D plane with immediate real-time cable repositioning.
@@ -80,14 +80,14 @@ A filled monitor button means the node is heard in the monitor. `LOCKED` or a fa
 - **Connect to…** lists the inputs of the other nodes, so that a wire needs no dragging. The menu key and Shift+F10 open the menu of the card that has the focus.
 - **Turn off** / **Turn on** is saved like the switch in the dialog and sets the application preset to Custom.
 - The menu closes on Escape, Tab, a click elsewhere, scrolling and a change of view. The arrow keys move through it.
-- It replaces the × button on the cards. `constants/contextMenu.ts` decides the entries, `workstation/contextMenu.ts` runs them, `GraphContextMenu.vue` closes the menu when the graph moves or leaves, and `ContextMenu.vue` only draws it, so the final design can replace it alone.
+- It replaces the × button on the cards. `constants/contextMenu.ts` decides the entries, `workstation/contextMenu.ts` runs them, `RaGraphContextMenu.vue` closes the menu when the graph moves or leaves, and `RaContextMenu.vue` only draws it, so the final design can replace it alone.
 
 ### 2.4 Node Settings Dialog and Its Tabs
 
 In every dialog and in the help box Tab goes around inside, and closing it gives the focus back to what opened it (`workstation/dialogFocus.ts`).
 In **Basic** the live cards of the inputs and outputs, the gates and the echo canceller say in one sentence what happens (`workstation/liveSentences.ts`), for example `Your voice passes.`; their measurements, the push-to-talk hook address and the stream's buffer and drift show in **Advanced** only.
 
-`NodeModal.vue` shows the title, the **Basic** and **Advanced** tabs, the preset, the node's panel, and **Cancel** and **OK**. Every tab row of the app (`TabRow.vue`) moves with the arrow keys.
+`RaNodeModal.vue` shows the title, the **Basic** and **Advanced** tabs, the preset, the node's panel, and **Cancel** and **OK**. Every tab row of the app (`RaTabRow.vue`) moves with the arrow keys.
 Many panels group their cards in a second row of tabs (`RaSubTabs.vue`; the tabs are listed in `constants/nodeSubTabs.ts`):
 
 | Node | Basic | Advanced |
@@ -122,7 +122,7 @@ High-Pass and Graphic EQ have no second row.
 
 ### 3.1 Geometric Shape Grammar
 To make signal flow universally identifiable at a glance without reading text labels:
-- **Input Sockets = Square ($\square$)**: $12\text{px} \times 12\text{px}$ square with subtle $2\text{px}$ beveled corners (`.ra-pin-in`, `components/NodeCard.vue`). Symbolizes a receiving terminal / sink.
+- **Input Sockets = Square ($\square$)**: $12\text{px} \times 12\text{px}$ square with subtle $2\text{px}$ beveled corners (`.ra-pin-in`, `components/RaNodeCard.vue`). Symbolizes a receiving terminal / sink.
 - **Output Sockets = Circle ($\bigcirc$)**: $14\text{px} \times 14\text{px}$ circular jack (`.ra-pin-out`). Symbolizes an emitting source / transmitter.
 
 ### 3.2 Adaptive Multi-Edge Pin Docking
@@ -254,7 +254,7 @@ To eliminate volume jumps between soft whispers and loud gaming screams, the dyn
 While the app does not answer or sends no live values, both dynamics cards are empty: `Your level` has no bar and reads `-- dB`, and the badge says `No reading`. The live telemetry cards hold their `-- LUFS` / `-- dBTP` / `-- dB` placeholders. Nothing moves that was not measured.
 
 ### 5.5 As-Built: DSP Health Display (M12 Task 12-002B **Part B**, shipped)
-`GET /api/state` returns `dsp_errors = {count, last_error}` and `dsp_health = {degraded, consecutive_errors, bypassed_nodes, failing_nodes, faulted_nodes}` (a node's circuit breaker auto-bypasses it after `8` consecutive failed blocks, and the limiter fails safe to a hard clamp instead of passing peaks through). `loadInitialState()` (`workstation/statePoll.ts`) reads both keys and `pollServerState()` reads them again every `DSP_HEALTH_POLL_MS = 5000` ms. `applyDspHealth()` stores them and `workstation/dspHealthSummary.ts` turns them into the status bar pill (`AppStatusBar.vue`) and the node badges (`PipelineCanvas.vue`, `NodeCard.vue`):
+`GET /api/state` returns `dsp_errors = {count, last_error}` and `dsp_health = {degraded, consecutive_errors, bypassed_nodes, failing_nodes, faulted_nodes}` (a node's circuit breaker auto-bypasses it after `8` consecutive failed blocks, and the limiter fails safe to a hard clamp instead of passing peaks through). `loadInitialState()` (`workstation/statePoll.ts`) reads both keys and `pollServerState()` reads them again every `DSP_HEALTH_POLL_MS = 5000` ms. `applyDspHealth()` stores them and `workstation/dspHealthSummary.ts` turns them into the status bar pill (`RaAppStatusBar.vue`) and the node badges (`RaPipelineCanvas.vue`, `RaNodeCard.vue`):
 - **Status bar text** (`#dsp-health-pill` with `#dsp-health-label`, coloured text in the status bar, no dot): `DSP Healthy` (`.ra-app-status__health.is-ok`, green), `DSP Faults: N` (`.is-warn`, amber, when `dsp_errors.count` > 0 but nothing is degraded; N is the total of contained node failures plus whole blocks dropped by an error no node contained) or `DSP Degraded (N)` (`.is-degraded`, red pulsing, counting auto-bypassed plus failing nodes), each carrying a multi-line tooltip with the names of the affected nodes, the errors in a row, the error total (`dsp_errors.count`) and `last_error`. Per-node state shows on the node badges (`RECOVERED` / `FAULT` / `AUTO-BYPASS`). Disabled nodes and nodes outside the active chain are never listed as bypassed or failing and show no badge; faults of the audition clones of the current selection are listed as `<node id> (audition)` and do not add to `dsp_errors.count`.
 - **Per-node canvas badges**: `.ra-node-fault-badge` on the affected `.ra-audio-node` header reading `AUTO-BYPASS` (breaker open), `FAULT` (failing now, breaker not yet tripped) or `RECOVERED`, with an amber (`.is-faulted`) or red-and-dimmed (`.is-fault-bypassed`) card outline and a `last_error` tooltip including the node's `total_failures`. Cards are drawn for `ALL_CANVAS_NODES`, with DOM ids from `toDomNodeId()`.
 - **Fail-safe**: `applyDspHealth(null, null)` hides the pill and strips every badge. `noteServerGone()` calls it when the page cannot reach the app at its start and whenever a `GET /api/state` poll fails, and a state reply without `dsp_health` has the same effect, so a missing payload can never masquerade as a health verdict. A failed poll also shows **Offline** in the status bar until the next good poll or live packet.
@@ -296,7 +296,7 @@ In the test environment bar, the **Hardware Tier Selector** (`Budget` / `Mid-Tie
 
 The first two share a line, the red button fills the line below. `GameWarningPainter` draws the window (440 x 240 at 96 dpi, scaled to the screen) in the colours of `sv-0-tokens.styl`. It never takes the keyboard focus and closes by itself when the game ends. It may not be visible over exclusive full screen; the hotkeys still work.
 
-### First-start question (`ProfilePicker.vue`)
+### First-start question (`RaProfilePicker.vue`)
 
 A new installation asks **What do you mostly do?** once. The answer sets up the whole chain with existing nodes and settings; sound devices, noise removal model and device stay. **Keep my settings** closes it for good. **Set up for what I do…** on the Settings tab opens it again. People who already have saved settings are not asked.
 
@@ -349,7 +349,7 @@ A circular floating `+` button in the bottom-left canvas corner opens the add no
 - **Canvas & Graph Tools**:
   - **`📐 Auto-Arrange`**: Automatically aligns nodes into clean, logical signal tiers with standardized spacing.
   - **`🔄 Reset Wires`**: Wires the nodes on the canvas in the usual order. It replaces your own wiring, so it asks first, also in the right-click menu.
-- **Cut voice**: while no wire leads from the microphone to the output (`computeMasterWiredNodeIds()` is empty, the app sends silence), a red line at the bottom of the graph says `Your voice does not reach the output: a wire is missing.` with the button `Reset Wires`, which asks first here too (`VoicePathNotice.vue`). A screen reader speaks it when it appears.
+- **Cut voice**: while no wire leads from the microphone to the output (`computeMasterWiredNodeIds()` is empty, the app sends silence), a red line at the bottom of the graph says `Your voice does not reach the output: a wire is missing.` with the button `Reset Wires`, which asks first here too (`RaVoicePathNotice.vue`). A screen reader speaks it when it appears.
 
 ### 8.1 As-Built: Speech Gate (VAD) Node (M13 Task 13-001)
 
@@ -402,7 +402,7 @@ The **Where You Hear Yourself** dropdown on the Settings page (`#page-settings`)
 
 - **↻ Refresh devices (`#output-dest-refresh`, `KD-011`)**: next to the output list in the Output popup. It posts `POST /api/devices/refresh`; the server closes the microphone stream for the rescan and reopens it by name, so audio pauses for a moment. The server refuses the rescan while an audio stream is still open or just opening, because it would free that stream; the list then stays as it was. The microphone, playback and routing lists are updated afterwards and a toast says `Device list refreshed`. Disabled while it runs and while the server is offline.
 - **Output node → Stream Into Virtual Input** (`RaOutputDestinationPicker.vue`, `#output-dest-select`): `None (do not stream into a virtual input)` is the default, followed by every virtual input from `GET /api/output-routing` (`virtual_outputs`). Devices the user added show `(added by you)`, and a saved device that is gone shows `(not connected)`. While the lists are read, and while the app does not answer, the device lists say that instead (`Looking for devices…`, `The app does not answer`); only a list that was read says `(not connected)` or `No virtual cable found. Install one, for example VB-Cable, then press “↻ Refresh devices”.` The status text reads `Streaming · buffer <ms> · drift <ppm> · dropouts <n>` (every loss on the way into the device: underruns, overruns, hard skips, holes in the device's own buffer, dropped and failed blocks and failed device callbacks; the **Stats** tile shows the same number), `Device not found: <name>` or the error (open failure, a recording device: *This is a recording device…*, a stream the device stopped: *The device stopped the stream…*), polled every 2 s while the panel is open. The server retries a failed open or a stopped stream on its own (every 2 s, backing off to 30 s), so the status returns to `Streaming` without user action once the device is usable again. A **↻ Reconnect** button (`#output-dest-reconnect`) retries the saved destination at once, and shows only when the sink status reports `retryable: true` (a failed open or a stream the device stopped); it is hidden while streaming, for `missing` and for a recording device, where retrying cannot help. Against a server that does not send `retryable`, it shows for any `error` except the recording-device one. A recording device shows its reason only. An imported destination that does not exist on this machine shows `Device not found`; when missing, a hint says `Nothing is being sent. Connect the device, then press “↻ Refresh devices”.`, so no restart is needed. Added devices appear as chips with ✕ (un-flag).
-- **＋ Add a new virtual input…** opens `AddVirtualInputDialog.vue` (`#add-virtual-input-modal`). A large yellow notice explains that a "virtual input" is really a playback device whose audio reappears as a virtual microphone. **Playback devices** not already recognised are listed first; clicking one flags it (`user_virtual_outputs`) and selects it. **Recording devices** follow. Clicking one shows why it cannot receive audio and offers *I know what I'm doing, add it* (D1).
+- **＋ Add a new virtual input…** opens `RaAddVirtualInputDialog.vue` (`#add-virtual-input-modal`). A large yellow notice explains that a "virtual input" is really a playback device whose audio reappears as a virtual microphone. **Playback devices** not already recognised are listed first; clicking one flags it (`user_virtual_outputs`) and selects it. **Recording devices** follow. Clicking one shows why it cannot receive audio and offers *I know what I'm doing, add it* (D1).
 - **Settings → Where You Hear Yourself** has two groups. *Through this browser page* covers the browser devices from §9.0. *Directly from the app (no browser needed)* lists `Default output device` and every non-virtual server playback device. A server choice sends `PUT /api/output-routing { monitor_output_target: 'hardware', monitor_device_name }`. The 🎧 Monitor button then only toggles `POST /api/monitor` and shows `ON (APP)`.
 - **D6**: Rec A/B no longer mutes the monitor, and `MUTED (REC)` is gone. The output node card shows `Destination: <device>` / `None` with a `VIRTUAL IN` / `NOT CONNECTED` / `NO STREAM` badge.
 
@@ -410,7 +410,7 @@ The **Where You Hear Yourself** dropdown on the Settings page (`#page-settings`)
 
 The **Local Settings Storage** strip at the foot of the Settings page (`#page-settings`) carries
 the settings-file surface. It shows the resolved `settings.json` path in `#settings-storage-path`
-(`"Not connected"` offline) and three buttons in a `.ra-storage-card__actions` group (`SettingsStorageCard.vue`):
+(`"Not connected"` offline) and three buttons in a `.ra-storage-card__actions` group (`RaSettingsStorageCard.vue`):
 
 - **`↓ Export Settings`** (`#btn-export-settings`) — calls
   `exportSettings()` (`workstation/wsSettingsTransfer.ts`), which requests `GET /api/settings/export` and
@@ -433,7 +433,7 @@ the settings-file surface. It shows the resolved `settings.json` path in `#setti
 `disabled` and carry the `SettingsTransferConstants.OFFLINE_HINT` tooltip (Reset Defaults stays available, as
 before). An offline page therefore never issues a doomed request and never fabricates a file.
 
-**Import report dialog** (`#import-report-modal`, `ImportReportModal.vue`, in the
+**Import report dialog** (`#import-report-modal`, `RaImportReportModal.vue`, in the
 shared `.ra-modal-overlay` / `.ra-modal-window` scaffold — there is no second dialog framework):
 
 - **Action chips** (`#import-report-summary`): `Applied` / `Clamped` / `Rejected` / `Skipped` with live counts,

@@ -6,12 +6,12 @@ import { discardSettings, saveSettings } from '../workstation/settingsSession';
 import { settingsDraft, selectGlobalMode } from '../workstation/settingsEdit';
 import { tabPanelAttrs } from '../workstation/tabStep';
 import { ui, windowSize } from '../workstation/wsState';
-import ChoiceRow from './ChoiceRow.vue';
-import SettingsBuffer from './SettingsBuffer.vue';
-import SettingsDevices from './SettingsDevices.vue';
-import SettingsPresets from './SettingsPresets.vue';
-import SettingsStorageCard from './SettingsStorageCard.vue';
-import TabRow from './TabRow.vue';
+import RaChoiceRow from './RaChoiceRow.vue';
+import RaSettingsBuffer from './RaSettingsBuffer.vue';
+import RaSettingsDevices from './RaSettingsDevices.vue';
+import RaSettingsPresets from './RaSettingsPresets.vue';
+import RaSettingsStorageCard from './RaSettingsStorageCard.vue';
+import RaTabRow from './RaTabRow.vue';
 
 const MODE_CHOICES: { value: ConfigMode; label: string; id: string }[] = [
   { value: 'basic', label: 'Basic', id: 'card-mode-basic' },
@@ -39,7 +39,7 @@ const panelOf = (id: SettingsSection): Record<string, string> => tabPanelAttrs(h
   <main id="page-settings" class="ra-settings-page" :class="{ 'has-tabs': hasTabs }">
     <div class="ra-settings-top">
       <span>Detail level</span>
-      <ChoiceRow id="settings-mode-toggle" class="ra-choice-row ra-choice-row--track" aria-label="Detail level" :options="MODE_CHOICES"
+      <RaChoiceRow id="settings-mode-toggle" class="ra-choice-row ra-choice-row--track" aria-label="Detail level" :options="MODE_CHOICES"
         :value="settingsDraft.mode" @change="selectGlobalMode" />
       <div class="ra-settings-top__save">
         <span id="settings-save-hint" class="ra-settings-top__hint">OK saves your settings changes. Cancel discards them.</span>
@@ -51,11 +51,11 @@ const panelOf = (id: SettingsSection): Record<string, string> => tabPanelAttrs(h
       <b>Advanced is on:</b> OK sets all filters to Advanced mode. You can switch any of them back to Basic individually.
     </div>
 
-    <TabRow v-if="hasTabs" class="ra-mode-tabs ra-settings-tabs" aria-label="Settings" :tabs="sectionTabs" :active="section" tab-class="ra-mode-tab" @select="section = $event" />
+    <RaTabRow v-if="hasTabs" class="ra-mode-tabs ra-settings-tabs" aria-label="Settings" :tabs="sectionTabs" :active="section" tab-class="ra-mode-tab" @select="section = $event" />
 
     <div class="ra-settings-body">
       <div v-show="isShown('preset') || isShown('storage')" class="ra-settings-column">
-        <SettingsPresets v-show="isShown('preset')" id="settings-panel-preset" v-bind="panelOf('preset')" />
+        <RaSettingsPresets v-show="isShown('preset')" id="settings-panel-preset" v-bind="panelOf('preset')" />
         <hr v-if="!hasTabs" class="ra-settings-line">
         <div v-show="isShown('storage')" id="settings-panel-note" class="ra-settings-note" v-bind="panelOf('storage')">
           <b>Listening and recording</b>
@@ -67,11 +67,11 @@ const panelOf = (id: SettingsSection): Record<string, string> => tabPanelAttrs(h
       <div v-show="isShown('devices') || isShown('buffer')" class="ra-settings-column">
         <div v-show="isShown('devices')" id="settings-panel-devices" class="ra-settings-group" v-bind="panelOf('devices')">
           <div class="ra-settings-section-title">Microphone and Listening</div>
-          <SettingsDevices />
+          <RaSettingsDevices />
         </div>
-        <SettingsBuffer v-show="isShown('buffer')" id="settings-panel-buffer" v-bind="panelOf('buffer')" />
+        <RaSettingsBuffer v-show="isShown('buffer')" id="settings-panel-buffer" v-bind="panelOf('buffer')" />
       </div>
     </div>
-    <SettingsStorageCard v-show="isShown('storage')" id="settings-panel-storage" v-bind="panelOf('storage')" />
+    <RaSettingsStorageCard v-show="isShown('storage')" id="settings-panel-storage" v-bind="panelOf('storage')" />
   </main>
 </template>

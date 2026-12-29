@@ -19,8 +19,8 @@ import { getAppliedMonitorNodeIds, listening, toggleGeneralMonitorNode } from '.
 import { removeEdge } from '../workstation/wsGraph';
 import { openNodePopup } from '../workstation/wsPopup';
 import { activeNodes, ALL_CANVAS_NODES, nodePositions, nodeStates, popup, ui } from '../workstation/wsState';
-import GraphContextMenu from './GraphContextMenu.vue';
-import NodeCard from './NodeCard.vue';
+import RaGraphContextMenu from './RaGraphContextMenu.vue';
+import RaNodeCard from './RaNodeCard.vue';
 
 const svgRef = ref<SVGSVGElement | null>(null);
 const containerRef = ref<HTMLElement | null>(null);
@@ -86,7 +86,7 @@ onBeforeUnmount(drag.stop);
       class="ra-nodes-flow-container"
       @pointerdown="onPointerDown"
     >
-      <NodeCard
+      <RaNodeCard
         v-for="c in cards"
         :key="c.id"
         :meta="c.meta"
@@ -111,6 +111,6 @@ onBeforeUnmount(drag.stop);
         @pin-down="(pin, ev) => onPinDown(c.id, pin, ev)"
       />
     </div>
-    <GraphContextMenu />
+    <RaGraphContextMenu />
   </main>
 </template>

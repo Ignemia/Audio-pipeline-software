@@ -881,7 +881,7 @@ Plan: [`docs/plans/new_gui_simply_voice_plan.md`](./docs/plans/new_gui_simply_vo
     - [x] Black box testing
     - [x] Manual testing (open every node in Basic and Advanced and use the right-click menu) *(deferred to [`BACKLOG.md`](./BACKLOG.md))*
 
-### Task GUI-004: Compare as a tab (`frontend/webapp/src/components/ComparePage.vue`)
+### Task GUI-004: Compare as a tab (`frontend/webapp/src/components/RaComparePage.vue`)
 - [x] Recordings are compared inside the app. `review.html` forwards to the tab, the browser monitor pauses while a take plays, and styles nothing used are removed.
   - [x] Plan
   - [x] Plan review
@@ -895,7 +895,7 @@ Plan: [`docs/plans/new_gui_simply_voice_plan.md`](./docs/plans/new_gui_simply_vo
     - [x] Manual testing (record a take with a real microphone and compare it) *(deferred to [`BACKLOG.md`](./BACKLOG.md))*
 
 ### Task GUI-005: Final right-click menu
-- [ ] The menu of GUI-003 in the user's own design. It is drawn by `ContextMenu.vue` alone, so nothing else has to change.
+- [ ] The menu of GUI-003 in the user's own design. It is drawn by `RaContextMenu.vue` alone, so nothing else has to change.
   - [ ] Plan
   - [ ] Plan review
   - [ ] Implement

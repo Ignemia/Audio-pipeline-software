@@ -12,7 +12,7 @@ import { settingsOf } from '../../workstation/nodeSettings';
 import { applyPopupToggle } from '../../workstation/wsPopup';
 import RaCompLiveCard from './RaCompLiveCard.vue';
 import RaCompNormalizerCard from './RaCompNormalizerCard.vue';
-import ChoiceRow from '../ChoiceRow.vue';
+import RaChoiceRow from '../RaChoiceRow.vue';
 import RaSliderScale from './RaSliderScale.vue';
 import RaParamChoice from './RaParamChoice.vue';
 import RaParamSlider from './RaParamSlider.vue';
@@ -59,7 +59,7 @@ const detMode = computed(() => (settings.value.detectMode === CompressorUiConsta
           help: 'comp_target_vol', value: targetVolume, min: CompressorUiConstants.MIN_TARGET_VOL_DB,
           max: CompressorUiConstants.MAX_TARGET_VOL_DB, step: 0.5, text: `${signedText(targetVolume)} dB`
         }" @change="handleCompMacro('targetVol', $event)">
-          <ChoiceRow class="ra-target-vol-pills" button-class="ra-seg-opt-btn ra-seg-opt-btn--tinted" is-two-line
+          <RaChoiceRow class="ra-target-vol-pills" button-class="ra-seg-opt-btn ra-seg-opt-btn--tinted" is-two-line
             aria-label="Target Output Volume (What Others Hear)" :options="COMP_TARGET_VOL_CHOICES" :value="targetVolume"
             @change="handleCompMacro('targetVol', $event)" />
         </RaParamSlider>

@@ -13,10 +13,10 @@ import { heardNameOf } from '../workstation/auditionLabel';
 import { tabPanelAttrs } from '../workstation/tabStep';
 import { isNarrowCompare, isSplitCompare } from '../workstation/windowLayout';
 import { hashOf } from '../constants/appTabs';
-import ChoiceRow from './ChoiceRow.vue';
-import ReviewDetails from './ReviewDetails.vue';
-import ReviewTrackCard from './ReviewTrackCard.vue';
-import TabRow, { type TabItem } from './TabRow.vue';
+import RaChoiceRow from './RaChoiceRow.vue';
+import RaReviewDetails from './RaReviewDetails.vue';
+import RaReviewTrackCard from './RaReviewTrackCard.vue';
+import RaTabRow, { type TabItem } from './RaTabRow.vue';
 
 type ReviewPart = 'sound' | 'details';
 const PARTS: readonly TabItem<ReviewPart>[] = [
@@ -61,7 +61,7 @@ const panelOf = (id: ReviewPart): Record<string, string> => tabPanelAttrs(isSpli
     </div>
 
     <div v-else id="review-content" class="ra-review-content">
-      <TabRow v-if="isSplitCompare" class="ra-subtabs__row" :tabs="PARTS" :active="part" tab-class="ra-subtabs__tab" @select="part = $event" />
+      <RaTabRow v-if="isSplitCompare" class="ra-subtabs__row" :tabs="PARTS" :active="part" tab-class="ra-subtabs__tab" @select="part = $event" />
 
       <section v-show="shows('sound')" id="review-panel-transport" class="ra-transport-bar" v-bind="panelOf('sound')">
         <div class="ra-transport-controls">
@@ -76,7 +76,7 @@ const panelOf = (id: ReviewPart): Record<string, string> => tabPanelAttrs(isSpli
           </button>
         </div>
 
-        <ChoiceRow class="ra-ab-switcher" aria-label="Track you hear" button-class="ra-ab-btn" :options="trackChoices"
+        <RaChoiceRow class="ra-ab-switcher" aria-label="Track you hear" button-class="ra-ab-btn" :options="trackChoices"
           :value="review.activeTrack" @change="comparePlayer.setActiveTrack($event)" />
 
         <label class="ra-vol-wrap">
@@ -86,11 +86,11 @@ const panelOf = (id: ReviewPart): Record<string, string> => tabPanelAttrs(isSpli
       </section>
 
       <section v-show="shows('sound')" id="review-panel-tracks" class="ra-tracks-grid" v-bind="panelOf('sound')">
-        <ReviewTrackCard track="raw" name="Raw Microphone Input" :is-heard="isA" :url="take.raw_audio_url" :peak-db="take.raw_peak_dbfs" :rms-db="take.raw_rms_dbfs" />
-        <ReviewTrackCard track="proc" :name="trackBName" :is-heard="!isA" :url="take.processed_audio_url" :peak-db="take.proc_peak_dbfs" :rms-db="take.proc_rms_dbfs" />
+        <RaReviewTrackCard track="raw" name="Raw Microphone Input" :is-heard="isA" :url="take.raw_audio_url" :peak-db="take.raw_peak_dbfs" :rms-db="take.raw_rms_dbfs" />
+        <RaReviewTrackCard track="proc" :name="trackBName" :is-heard="!isA" :url="take.processed_audio_url" :peak-db="take.proc_peak_dbfs" :rms-db="take.proc_rms_dbfs" />
       </section>
 
-      <ReviewDetails v-if="shows('details')" :take="take" :panel="panelOf('details')" />
+      <RaReviewDetails v-if="shows('details')" :take="take" :panel="panelOf('details')" />
     </div>
   </div>
 </template>

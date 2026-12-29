@@ -7,7 +7,7 @@ import { placeBeside } from '../workstation/placement';
 import { useDialogFocus } from '../workstation/dialogFocus';
 import { closeHelp } from '../workstation/helpBox';
 import { ui } from '../workstation/wsState';
-import DialogCloseButton from './DialogCloseButton.vue';
+import RaDialogCloseButton from './RaDialogCloseButton.vue';
 
 const data = computed((): ParamClarification | null => (ui.help ? PARAM_CLARIFICATIONS[ui.help.key] ?? null : null));
 
@@ -37,7 +37,7 @@ useDialogFocus(boxRef, () => ui.help !== null);
     <div v-if="ui.help && data" ref="boxRef" class="ra-help-popover" role="dialog" aria-labelledby="ra-help-title" tabindex="-1" :class="{ 'is-compact': isLow }" :style="style">
       <div class="ra-help-popover-header">
         <div id="ra-help-title" class="ra-help-popover-title">💡 {{ data.title }}</div>
-        <DialogCloseButton title="Close" @click="closeHelp()" />
+        <RaDialogCloseButton title="Close" @click="closeHelp()" />
       </div>
       <div class="ra-help-popover-desc">{{ data.desc }}</div>
       <div class="ra-help-impact-box">

@@ -526,11 +526,11 @@
       "methods": []
     },
     {
-      "name": "AddVirtualInputDialog",
+      "name": "RaAddVirtualInputDialog",
       "stereotype": "class",
       "change": "new",
       "layer": "webapp",
-      "module": "frontend/webapp/src/components/AddVirtualInputDialog.vue",
+      "module": "frontend/webapp/src/components/RaAddVirtualInputDialog.vue",
       "doc": "All remaining devices with the large notice; recording devices confirm-on-click (D1).",
       "attributes": [],
       "methods": []
@@ -732,7 +732,7 @@
       "label": ""
     },
     {
-      "src": "AddVirtualInputDialog",
+      "src": "RaAddVirtualInputDialog",
       "dst": "wsOutputRouting",
       "kind": "uses",
       "label": "flag"
@@ -989,8 +989,8 @@
       "files": [
         "frontend/webapp/src/workstation/wsOutputRouting.ts",
         "frontend/webapp/src/components/panels/RaOutputDestinationPicker.vue",
-        "frontend/webapp/src/components/AddVirtualInputDialog.vue",
-        "frontend/webapp/src/components/SettingsDevices.vue",
+        "frontend/webapp/src/components/RaAddVirtualInputDialog.vue",
+        "frontend/webapp/src/components/RaSettingsDevices.vue",
         "frontend/webapp/src/workstation/wsTransport.ts"
       ],
       "tests": [

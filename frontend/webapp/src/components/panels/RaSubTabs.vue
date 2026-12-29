@@ -8,7 +8,7 @@ import type { NodeId } from '../../types/pipeline';
 import { useCrowdedDialog } from '../../workstation/liveCardRoom';
 import { chosenSubTab, dialogTabs, openSubTab } from '../../workstation/subTabs';
 import { closeHelp } from '../../workstation/helpBox';
-import TabRow from '../TabRow.vue';
+import RaTabRow from '../RaTabRow.vue';
 
 const props = defineProps<{ type: NodeId; adv: boolean; isSplit?: boolean; extraTab?: SubTab }>();
 const slots = useSlots();
@@ -49,7 +49,7 @@ function open(id: string): void {
 <template>
   <slot v-if="!hasLiveTab" :name="LIVE_TAB.id" />
   <div v-if="tabs.length > 0" class="ra-subtabs">
-    <TabRow class="ra-subtabs__row" :tabs="rowTabs" :active="active ?? ''" tab-class="ra-subtabs__tab" @select="open" />
+    <RaTabRow class="ra-subtabs__row" :tabs="rowTabs" :active="active ?? ''" tab-class="ra-subtabs__tab" @select="open" />
     <div
       v-for="tab in tabs"
       v-show="tab.id === active"

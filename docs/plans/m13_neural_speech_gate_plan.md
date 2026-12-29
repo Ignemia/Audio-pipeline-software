@@ -71,7 +71,7 @@ PortAudio callback ──SpscRingBuffer──▶ AudioEngineService DSP worker t
 | `src/api/health_controller/` (+ engine `m_get_dsp_health`) | surface `vad_fault`, `model_loaded` | api | edit |
 | `.gitignore` | `assets/models/*.onnx`, `assets/models/LICENSE-*` (fetched, not redistributed, Q2); (the planned `assets/models/MODEL_CARD.md` was not written; URL, commit and SHA-256 are pinned in the code) | repo | edit |
 | `frontend/webapp/src/constants/pipelineDefaults.ts` · `nodePresets.ts` · `clarifications.ts` | node def (`domId: 'node-speech-gate'`, removable), presets, help text | ui | edit |
-| `frontend/webapp/src/components/AddNodeDropup.vue` · `NodeModal.vue` · `panels/liveTelemetry.ts` | "+ Add Filter" entry, panel routing, telemetry binding | ui | edit |
+| `frontend/webapp/src/components/RaAddNodeDropup.vue` · `RaNodeModal.vue` · `panels/liveTelemetry.ts` | "+ Add Filter" entry, panel routing, telemetry binding | ui | edit |
 | `frontend/webapp/src/components/panels/RaPanelSpeechGate.vue`, `RaSpeechGateLiveCard.vue` | popup (Basic/Advanced), **prominent "Singing opens gate" toggle at the top of Basic mode** (Q5), probability meter, state chip, hook-client count, fault banner, **"Download Silero model" action when the model is missing** (Q2); no placement warnings (D9 ❌); reuse the existing panel visual language (no new graphics; memory 005) | ui | new |
 | `tests/support/scripted_vad_runner/` | `ScriptedVadRunner` (test double) | tests | new |
 

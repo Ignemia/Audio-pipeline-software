@@ -10,7 +10,7 @@ import { buildStatsTiles } from '../workstation/statsView';
 import { isTightStats } from '../workstation/windowLayout';
 import { loadOutputRouting, outputRouting } from '../workstation/wsOutputRouting';
 import { activeNodes, nodeStates } from '../workstation/wsState';
-import StatTile from './StatTile.vue';
+import RaStatTile from './RaStatTile.vue';
 
 /** True while the node is on the canvas and not bypassed. */
 const isRunning = (id: NodeId): boolean => activeNodes.has(id) && !nodeStates[id].bypassed;
@@ -29,6 +29,6 @@ usePolling(() => connection.online && loadOutputRouting(), OUTPUT_ROUTING_POLL_M
 
 <template>
   <main id="page-stats" class="ra-stats-page" :class="{ 'is-tight': isTightStats }">
-    <StatTile v-for="tile in tiles" :key="tile.id" :tile="tile" />
+    <RaStatTile v-for="tile in tiles" :key="tile.id" :tile="tile" />
   </main>
 </template>

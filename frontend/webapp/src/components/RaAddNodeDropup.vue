@@ -8,7 +8,7 @@ import { isNodeLocked } from '../workstation/appFacts';
 import { useListener } from '../workstation/listener';
 import { addBlockedReason, autoArrangeNodes, addNode, removeNode, resetDefaultWiring } from '../workstation/wsGraph';
 import { isNodeActive, ui } from '../workstation/wsState';
-import ConfirmButton from './ConfirmButton.vue';
+import RaConfirmButton from './RaConfirmButton.vue';
 
 const wrapperRef = ref<HTMLElement | null>(null);
 
@@ -89,7 +89,7 @@ useListener(document, 'keydown', onKey);
       <div class="ra-dropup-section-label">Canvas &amp; Graph Tools</div>
       <div class="ra-dropup-tools">
         <button type="button" class="ra-dropup-tool-btn" @click="autoArrangeNodes()">📐 {{ GRAPH_TOOL_LABELS.arrange }}</button>
-        <ConfirmButton class="ra-dropup-tool-btn" :label="`🔄 ${GRAPH_TOOL_LABELS.resetWiring}`" :question="RESET_WIRING_QUESTION" :title="RESET_WIRING_LOSS" @confirm="resetDefaultWiring()" />
+        <RaConfirmButton class="ra-dropup-tool-btn" :label="`🔄 ${GRAPH_TOOL_LABELS.resetWiring}`" :question="RESET_WIRING_QUESTION" :title="RESET_WIRING_LOSS" @confirm="resetDefaultWiring()" />
       </div>
     </div>
   </div>

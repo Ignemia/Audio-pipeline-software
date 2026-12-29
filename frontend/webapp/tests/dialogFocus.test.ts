@@ -5,9 +5,9 @@ import { nextTick } from 'vue';
 import './appHarness.ts';
 import { body, firePage, mountComponent, PageNode } from './mountComponent.ts';
 
-const { default: ContextMenu } = await import('../src/components/ContextMenu.vue');
-const { default: HelpPopover } = await import('../src/components/HelpPopover.vue');
-const { default: ImportReportModal } = await import('../src/components/ImportReportModal.vue');
+const { default: RaContextMenu } = await import('../src/components/RaContextMenu.vue');
+const { default: RaHelpPopover } = await import('../src/components/RaHelpPopover.vue');
+const { default: RaImportReportModal } = await import('../src/components/RaImportReportModal.vue');
 const { ui } = await import('../src/workstation/wsState.ts');
 
 const hasFocus = (node?: PageNode): boolean => (document as unknown as { activeElement: PageNode }).activeElement === node;
@@ -20,8 +20,8 @@ const drawn = async (): Promise<void> => {
 
 Object.assign(window, { matchMedia: () => ({ matches: false, addEventListener: () => {}, removeEventListener: () => {} }) });
 const opener = new PageNode('button');
-const { page } = mountComponent(ImportReportModal);
-mountComponent(HelpPopover);
+const { page } = mountComponent(RaImportReportModal);
+mountComponent(RaHelpPopover);
 
 test('Tab goes around in the dialog, and closing it gives the focus back', async () => {
   opener.focus();
@@ -78,7 +78,7 @@ test('a focus that the user moved elsewhere stays there', async () => {
 test('the right-click menu gives the focus back before it does what was chosen', () => {
   opener.focus();
   let wasBack = false;
-  const { page: menu } = mountComponent(ContextMenu, {
+  const { page: menu } = mountComponent(RaContextMenu, {
     items: [{ action: 'open', label: 'Open settings' }], x: 0, y: 0, onChoose: () => (wasBack = hasFocus(opener)),
   });
   menu.find('button').focus();

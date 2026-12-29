@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { ref } from 'vue';
 import { useDialogFocus } from '../workstation/dialogFocus';
-import DialogCloseButton from './DialogCloseButton.vue';
+import RaDialogCloseButton from './RaDialogCloseButton.vue';
 
 const props = defineProps<{
   open: boolean;
@@ -28,7 +28,7 @@ useDialogFocus(dialog, () => props.open);
         <slot name="heading">
           <div :id="titleId" class="ra-modal-title">{{ title }}</div>
         </slot>
-        <DialogCloseButton :title="closeTitle" @click="emit('close')" />
+        <RaDialogCloseButton :title="closeTitle" @click="emit('close')" />
       </div>
       <slot />
     </div>

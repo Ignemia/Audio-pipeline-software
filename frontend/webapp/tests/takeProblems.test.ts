@@ -4,8 +4,8 @@ import { test } from 'node:test';
 import { answers, resetPage, takeMistakes } from './appHarness.ts';
 import { mountComponent } from './mountComponent.ts';
 
-const { default: ReviewSidebar } = await import('../src/components/ReviewSidebar.vue');
-const { default: ReviewTrackCard } = await import('../src/components/ReviewTrackCard.vue');
+const { default: RaReviewSidebar } = await import('../src/components/RaReviewSidebar.vue');
+const { default: RaReviewTrackCard } = await import('../src/components/RaReviewTrackCard.vue');
 const { review } = await import('../src/review/reviewState.ts');
 const { deleteTake, selectTake } = await import('../src/review/takeLibrary.ts');
 
@@ -14,14 +14,14 @@ const TAKE = { recording_id: 'one', raw_audio_url: '/raw', processed_audio_url: 
 test('a browser that makes no sound says so at the take, not as a missing list', async () => {
   assert.equal(await selectTake(TAKE), false); // the window of the test has no sound output
   assert.equal(review.loadError, false);
-  const { page, unmount } = mountComponent(ReviewTrackCard, { track: 'raw', name: 'Raw', isHeard: true });
+  const { page, unmount } = mountComponent(RaReviewTrackCard, { track: 'raw', name: 'Raw', isHeard: true });
   assert.match(page.find('.ra-wave-problem').textContent, /cannot play/);
   unmount();
 });
 
 test('a take that was not deleted says why, until the next try', async () => {
   resetPage();
-  const shown = (): string[] => mountComponent(ReviewSidebar).page.findAll('.ra-takes-error').map((line) => line.textContent);
+  const shown = (): string[] => mountComponent(RaReviewSidebar).page.findAll('.ra-takes-error').map((line) => line.textContent);
   const key = `DELETE /api/recordings/${TAKE.recording_id}`;
   answers[key] = { isRefused: true, message: 'It is still being recorded.' };
   assert.equal(await deleteTake('one'), false);

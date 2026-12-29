@@ -2,7 +2,7 @@
 // One setting with a few choices: its name, what is chosen in words, and a button for each choice. A class given by
 // the parent goes on the card, and the slot is what stands under the buttons.
 import type { HelpKey } from '../../constants/clarifications';
-import ChoiceRow, { type ChoiceOption } from '../ChoiceRow.vue';
+import RaChoiceRow, { type ChoiceOption } from '../RaChoiceRow.vue';
 import RaHelpBtn from './RaHelpBtn.vue';
 
 defineProps<{
@@ -30,7 +30,7 @@ const emit = defineEmits<{ change: [value: Value] }>();
       <span class="ra-param-name-wrap"><span>{{ label }}</span><RaHelpBtn :help-key="help" /></span>
       <span v-if="text !== undefined" :id="textId" class="ra-param-val" :class="{ 'ra-param-val--below': isTextBelow }">{{ text }}</span>
     </div>
-    <ChoiceRow class="ra-seg-options" :class="layout && `ra-seg-options--${layout}`" button-class="ra-seg-opt-btn" :aria-label="label"
+    <RaChoiceRow class="ra-seg-options" :class="layout && `ra-seg-options--${layout}`" button-class="ra-seg-opt-btn" :aria-label="label"
       :options="options" :value="value" :is-two-line="isTwoLine" @change="emit('change', $event)" />
     <slot />
   </div>

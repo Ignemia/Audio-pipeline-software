@@ -20,7 +20,7 @@ class TestGuiChoiceLists:
             block = block[: block.index("} satisfies")]
             assert set(re.findall(r"^  (\w+): \{", block, re.MULTILINE)) == expected
 
-            tab = (SOURCE / "components" / "SettingsPresets.vue").read_text(encoding="utf-8")
+            tab = (SOURCE / "components" / "RaSettingsPresets.vue").read_text(encoding="utf-8")
             # The choices of the settings tab are the table itself, so they cannot differ from it.
             assert "OVERARCHING_OPTIONS = Object.entries(OVERARCHING_PRESETS).map(" in tab
         except Exception:
@@ -37,7 +37,7 @@ class TestGuiChoiceLists:
             assert listed is not None
             assert re.findall(r"'(\w+)'", listed.group(1)) == expected
 
-            bar = (SOURCE / "components" / "TestEnvironmentBar.vue").read_text(encoding="utf-8")
+            bar = (SOURCE / "components" / "RaTestEnvironmentBar.vue").read_text(encoding="utf-8")
             assert re.findall(r"tier: '(\w+)'", bar) == expected
         except Exception:
             raise

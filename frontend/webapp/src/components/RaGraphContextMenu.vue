@@ -5,7 +5,7 @@ import { closeContextMenu, contextMenu, runMenuAction } from '../workstation/con
 import { useListener } from '../workstation/listener';
 import { activeTab } from '../workstation/useAppTab';
 import { showsGraph } from '../workstation/viewRules';
-import ContextMenu from './ContextMenu.vue';
+import RaContextMenu from './RaContextMenu.vue';
 
 // The address can change without a click.
 watch(activeTab, (tab) => !showsGraph(tab) && closeContextMenu());
@@ -15,6 +15,6 @@ useListener(document, 'scroll', closeContextMenu, true);
 
 <template>
   <Teleport to="body">
-    <ContextMenu v-if="contextMenu.target" :key="`${contextMenu.x}-${contextMenu.y}-${contextMenu.items[0]?.action}`" :items="contextMenu.items" :x="contextMenu.x" :y="contextMenu.y" @choose="runMenuAction" @close="closeContextMenu()" />
+    <RaContextMenu v-if="contextMenu.target" :key="`${contextMenu.x}-${contextMenu.y}-${contextMenu.items[0]?.action}`" :items="contextMenu.items" :x="contextMenu.x" :y="contextMenu.y" @choose="runMenuAction" @close="closeContextMenu()" />
   </Teleport>
 </template>

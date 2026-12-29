@@ -9,8 +9,8 @@ import { useListener } from '../workstation/listener';
 import { isDialogOpen } from '../workstation/openDialogs';
 import { showRecordingCount } from '../workstation/abRecording';
 import { shareSpeakers } from '../workstation/wsTransport';
-import ReviewSidebar from './ReviewSidebar.vue';
-import ReviewWorkspace from './ReviewWorkspace.vue';
+import RaReviewSidebar from './RaReviewSidebar.vue';
+import RaReviewWorkspace from './RaReviewWorkspace.vue';
 
 const KEYS = [
   { key: 'Space', does: 'Play/Pause' }, { key: 'A', does: 'Raw' }, { key: 'B', does: 'Filter' }, { key: 'T', does: 'Toggle A/B' }, { key: 'L', does: 'Loop' },
@@ -45,8 +45,8 @@ onBeforeUnmount(leaveCompare);
       </div>
     </header>
     <div class="ra-layout">
-      <ReviewSidebar />
-      <ReviewWorkspace />
+      <RaReviewSidebar />
+      <RaReviewWorkspace />
     </div>
   </main>
 </template>

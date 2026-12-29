@@ -625,51 +625,51 @@
       "methods": []
     },
     {
-      "name": "AppTabs",
+      "name": "RaAppTabs",
       "stereotype": "class",
       "change": "new",
       "layer": "webapp",
-      "module": "frontend/webapp/src/components/AppTabs.vue",
+      "module": "frontend/webapp/src/components/RaAppTabs.vue",
       "doc": "The main tabs: Graph view, Stats, Settings and Compare.",
       "attributes": [],
       "methods": []
     },
     {
-      "name": "StatsPage",
+      "name": "RaStatsPage",
       "stereotype": "class",
       "change": "new",
       "layer": "webapp",
-      "module": "frontend/webapp/src/components/StatsPage.vue",
+      "module": "frontend/webapp/src/components/RaStatsPage.vue",
       "doc": "The Stats tab: tiles with the live numbers, blank when the server stops answering.",
       "attributes": [],
       "methods": []
     },
     {
-      "name": "SettingsPage",
+      "name": "RaSettingsPage",
       "stereotype": "class",
       "change": "new",
       "layer": "webapp",
-      "module": "frontend/webapp/src/components/SettingsPage.vue",
+      "module": "frontend/webapp/src/components/RaSettingsPage.vue",
       "doc": "The Settings tab; a small window shows one section at a time.",
       "attributes": [],
       "methods": []
     },
     {
-      "name": "AppStatusBar",
+      "name": "RaAppStatusBar",
       "stereotype": "class",
       "change": "new",
       "layer": "webapp",
-      "module": "frontend/webapp/src/components/AppStatusBar.vue",
+      "module": "frontend/webapp/src/components/RaAppStatusBar.vue",
       "doc": "The one status bar: health, output peak, filter time and total delay.",
       "attributes": [],
       "methods": []
     },
     {
-      "name": "ContextMenu",
+      "name": "RaContextMenu",
       "stereotype": "class",
       "change": "new",
       "layer": "webapp",
-      "module": "frontend/webapp/src/components/ContextMenu.vue",
+      "module": "frontend/webapp/src/components/RaContextMenu.vue",
       "doc": "Draws the entries it is given and reports the chosen one.",
       "attributes": [],
       "methods": []
@@ -685,11 +685,11 @@
       "methods": []
     },
     {
-      "name": "ComparePage",
+      "name": "RaComparePage",
       "stereotype": "class",
       "change": "new",
       "layer": "webapp",
-      "module": "frontend/webapp/src/components/ComparePage.vue",
+      "module": "frontend/webapp/src/components/RaComparePage.vue",
       "doc": "The Compare tab: listen to a recording before and after the filters.",
       "attributes": [],
       "methods": []
@@ -879,10 +879,10 @@
       "title": "App frame, Stats and Settings",
       "layer": "webapp",
       "files": [
-        "frontend/webapp/src/components/AppTabs.vue",
-        "frontend/webapp/src/components/StatsPage.vue",
-        "frontend/webapp/src/components/SettingsPage.vue",
-        "frontend/webapp/src/components/AppStatusBar.vue"
+        "frontend/webapp/src/components/RaAppTabs.vue",
+        "frontend/webapp/src/components/RaStatsPage.vue",
+        "frontend/webapp/src/components/RaSettingsPage.vue",
+        "frontend/webapp/src/components/RaAppStatusBar.vue"
       ],
       "tests": [
         "T-GUI-06",
@@ -899,7 +899,7 @@
       "files": [
         "src/config/canvas_layout_arranger/canvas_layout_arranger.py",
         "src/config/canvas_layout_upgrader/canvas_layout_upgrader.py",
-        "frontend/webapp/src/components/ContextMenu.vue",
+        "frontend/webapp/src/components/RaContextMenu.vue",
         "frontend/webapp/src/components/panels/RaSubTabs.vue"
       ],
       "tests": [
@@ -919,7 +919,7 @@
       "title": "Compare as a tab",
       "layer": "webapp",
       "files": [
-        "frontend/webapp/src/components/ComparePage.vue",
+        "frontend/webapp/src/components/RaComparePage.vue",
         "frontend/webapp/src/reviewMain.ts"
       ],
       "tests": [
@@ -950,7 +950,7 @@
         "src/app/chain_delay_reporter/chain_delay_reporter.py",
         "src/api/engine_control_controller/engine_control_controller.py",
         "src/dsp_nodes/aec/echo_cancellation_node/echo_cancellation_node.py",
-        "frontend/webapp/src/components/AppStatusBar.vue"
+        "frontend/webapp/src/components/RaAppStatusBar.vue"
       ],
       "tests": [
         "T-GUI-12",

@@ -9,7 +9,7 @@ import { NO_STREAM_HINT, OBS_DELAY_HINT } from '../workstation/statsView';
 import { voiceDelayText } from '../workstation/statusBarTexts';
 import { outputRouting } from '../workstation/wsOutputRouting';
 import { globalState } from '../workstation/wsState';
-import AppDialog from './AppDialog.vue';
+import RaAppDialog from './RaAppDialog.vue';
 
 const chosen = ref('');
 const earbuds = ref(false);
@@ -23,7 +23,7 @@ watch(() => profileStore.open, (open) => {
 </script>
 
 <template>
-  <AppDialog id="profile-modal" :open="profileStore.open" title-id="ra-profile-title" title="What do you mostly do?"
+  <RaAppDialog id="profile-modal" :open="profileStore.open" title-id="ra-profile-title" title="What do you mostly do?"
     close-title="Keep my settings" @close="skipProfiles()">
     <div class="ra-modal-body ra-profile-body">
       <div class="ra-form-hint">Your answer sets up the whole chain. It replaces the nodes and their settings; your sound devices and noise removal model stay. You can change everything later.</div>
@@ -62,5 +62,5 @@ watch(() => profileStore.open, (open) => {
       <button id="btn-profile-keep" class="ra-btn-secondary" @click="skipProfiles()">{{ isDone ? 'Close' : 'Keep my settings' }}</button>
       <button id="btn-profile-apply" class="ra-btn-primary" :disabled="!profile || profileStore.busy" @click="applyProfile(chosen, earbuds)">Set up my microphone</button>
     </div>
-  </AppDialog>
+  </RaAppDialog>
 </template>

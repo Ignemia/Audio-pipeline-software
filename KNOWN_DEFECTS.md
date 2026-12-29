@@ -815,7 +815,7 @@ The maintainer keeps the rounding: a value that is slightly off is taken over, n
 
 - **Status**: `Resolved` (Task 6-004, 2026-12-08); verified live by the user 2026-12-12 (`MANUAL_TESTING_PLAN.md` Test Case 19)
 - **Severity**: `Medium` (no audio loss, but the setting looks functional and is not; users with headphones and speakers can't keep the monitor off the speakers without changing the Windows default device, which also feeds KD-002)
-- **Component**: `SettingsDevices.vue` (`#cfg-phones`), `BrowserAudioMonitorPlayer` (`frontend/webapp/src/audio/BrowserAudioMonitorPlayer.ts`), `settingsEdit.ts`, `pipelineDefaults.ts`
+- **Component**: `RaSettingsDevices.vue` (`#cfg-phones`), `BrowserAudioMonitorPlayer` (`frontend/webapp/src/audio/BrowserAudioMonitorPlayer.ts`), `settingsEdit.ts`, `pipelineDefaults.ts`
 - **Reported During**: User live hardware check, Global Settings → Monitor Output Target = `Headphones (Sony INZONE H9)` (2026-12-08)
 
 #### Observed Behavior
@@ -977,7 +977,7 @@ The maintainer keeps the rounding: a value that is slightly off is taken over, n
 
 - **Status**: `Resolved` (fix implemented 2026-12-12; the live re-test on the workbench PC, Test Case 8 at `512`, then `1024` or `2048`, is in `BACKLOG.md`)
 - **Severity**: `High` (about 29% of mic audio was dropped before recording or audition, so every take was unusable on the affected PC)
-- **Component**: `BufferSizePreset` (`src/audio/enums.py`), `AudioEngineService` input ring (`src/audio/audio_engine_service/`), `DeviceDiscoveryService` / `AudioDeviceInfo` (`src/audio/`), `EngineControlController` (`src/api/engine_control_controller/`), `SettingsRuntimeHydrator` (`src/config/settings_runtime_hydrator/`), `SettingsBuffer.vue` (`frontend/webapp/src/components/`)
+- **Component**: `BufferSizePreset` (`src/audio/enums.py`), `AudioEngineService` input ring (`src/audio/audio_engine_service/`), `DeviceDiscoveryService` / `AudioDeviceInfo` (`src/audio/`), `EngineControlController` (`src/api/engine_control_controller/`), `SettingsRuntimeHydrator` (`src/config/settings_runtime_hydrator/`), `RaSettingsBuffer.vue` (`frontend/webapp/src/components/`)
 - **Reported During**: Workbench PC live run (HyperX QuadCast, Windows 11, Ryzen 5 4600G, Python 3.11.9, `origin/main` `3eed8de7`, 2026-12-10)
 
 #### Observed Behavior

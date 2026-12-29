@@ -5,12 +5,12 @@ import { nextTick } from 'vue';
 import { resetPage, sentTo, settle } from './appHarness.ts';
 import { firePage, mountComponent, type PageNode } from './mountComponent.ts';
 
-const { default: PipelineCanvas } = await import('../src/components/PipelineCanvas.vue');
+const { default: RaPipelineCanvas } = await import('../src/components/RaPipelineCanvas.vue');
 const { connection } = await import('../src/workstation/connection.ts');
 const { activeNodes, graphEdges, nodePositions, popup, ui, windowSize } = await import('../src/workstation/wsState.ts');
 const { cancelNodePopup } = await import('../src/workstation/wsPopup.ts');
 
-const { page } = mountComponent(PipelineCanvas);
+const { page } = mountComponent(RaPipelineCanvas);
 Object.assign(page.find('#nodes-container'), { clientWidth: 1146, clientHeight: 600 });
 for (const card of page.findAll('.ra-audio-node')) Object.assign(card, { offsetWidth: 240, offsetHeight: 150 });
 let underPointer: PageNode | null = null;
