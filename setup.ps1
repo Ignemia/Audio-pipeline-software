@@ -248,13 +248,13 @@ try {
     }
 
     # 5. End-to-end check: onnxruntime must open the verified model
-    $verify = "import sys; sys.path.insert(0, '.'); import onnxruntime as ort; from src.dsp_inference import ModelAssetCatalog, ModelAssetLocator; resolved = ModelAssetLocator().m_resolve(ModelAssetCatalog.s_Get('silero').m_get_data()); assert resolved.m_is_ok(), resolved.m_get_message(); ort.InferenceSession(resolved.m_get_data(), providers=['CPUExecutionProvider']); print('onnxruntime ' + ort.__version__ + ', model ' + resolved.m_get_data())"
+    $verify = @((Join-Path $Root 'tools\model_fetcher\__init__.py'), '--verify')
     if (-not (Test-VcRuntime)) { Install-VcRuntime }
-    $check = Invoke-Captured $VenvPython @('-c', $verify)
+    $check = Invoke-Captured $VenvPython $verify
     if ($check.Code -ne 0 -and $check.Text -match 'DLL load failed|onnxruntime_pybind11_state') {
         Write-Notice 'onnxruntime cannot load its native DLLs; installing or repairing the Visual C++ runtime'
         Install-VcRuntime
-        $check = Invoke-Captured $VenvPython @('-c', $verify)
+        $check = Invoke-Captured $VenvPython $verify
     }
     if ($check.Code -ne 0) {
         $hint = ''

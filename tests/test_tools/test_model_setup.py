@@ -5,11 +5,13 @@ from pathlib import Path
 
 import pytest
 
+from src.dsp_core import ServiceResult, StatusCode
 from src.dsp_inference import (
     ModelAssetCatalog,
     ModelAssetId,
     ModelAssetLocator,
     ModelAssetSpec,
+    OnnxSessionHost,
     PinnedModelFetcher,
 )
 from tools.model_fetcher import ModelFetcherCli
@@ -109,6 +111,31 @@ class TestModelSetup:
             assert ModelFetcherCli.s_FetchMissing(serve) == expected
             assert not (tmp_path / f"{broken}.onnx").exists()
             assert len(PinnedModelFetcher.s_Missing()) == 1
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_verify_names_why_the_speech_model_cannot_be_used(
+        self,
+        monkeypatch: pytest.MonkeyPatch,
+        tmp_path: Path,
+        capsys: pytest.CaptureFixture[str],
+    ) -> None:
+        """A missing file and one that onnxruntime cannot open both stop setup, with the reason."""
+        try:
+            self.c_Install(monkeypatch, tmp_path)
+            assert ModelFetcherCli.s_Verify() == ModelFetcherCli.EXIT_REQUIRED_MISSING
+            assert "silero" in capsys.readouterr().err.lower()
+            (tmp_path / "silero.onnx").write_bytes(PAYLOAD)
+            reason = "DLL load failed while importing onnxruntime_pybind11_state"
+            failed = ServiceResult.s_Err(reason, StatusCode.ERROR, False)
+            monkeypatch.setattr(OnnxSessionHost, "m_load", lambda _host, _path: failed)
+            assert ModelFetcherCli.s_Verify() == ModelFetcherCli.EXIT_REQUIRED_MISSING
+            assert reason in capsys.readouterr().err
+            opened = ServiceResult.s_Ok(True)
+            monkeypatch.setattr(OnnxSessionHost, "m_load", lambda _host, _path: opened)
+            assert ModelFetcherCli.s_Verify() == ModelFetcherCli.EXIT_READY
         except Exception:
             raise
         finally:

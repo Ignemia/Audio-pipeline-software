@@ -1,4 +1,4 @@
-"""Command line of the pinned model downloads: check, fetch what is missing, fetch by id."""
+"""Command line of the pinned model downloads: check, open, fetch what is missing or by id."""
 
 import sys
 from collections.abc import Callable
@@ -8,6 +8,7 @@ from src.dsp_inference import (
     ModelAssetCatalog,
     ModelAssetId,
     ModelAssetLocator,
+    OnnxSessionHost,
     PinnedModelFetcher,
 )
 
@@ -35,6 +36,33 @@ class ModelFetcherCli:
             return ModelFetcherCli.EXIT_REQUIRED_MISSING
         finally:
             pass
+
+    @staticmethod
+    def s_Verify() -> int:
+        """CLI: open the verified speech model as the app does; the output names the reason."""
+        host: OnnxSessionHost | None = None
+        try:
+            spec = ModelAssetCatalog.s_Get(ModelAssetId.SILERO).m_get_data()
+            if spec is None:
+                raise ValueError(f"{ModelAssetId.SILERO} is not in the catalog")
+            found = ModelAssetLocator().m_resolve(spec)
+            path = found.m_get_data()
+            if found.m_is_err() or not path:
+                print(found.m_get_message(), file=sys.stderr)
+                return ModelFetcherCli.EXIT_REQUIRED_MISSING
+            host = OnnxSessionHost()
+            loaded = host.m_load(path)
+            if loaded.m_is_err():
+                print(loaded.m_get_message(), file=sys.stderr)
+                return ModelFetcherCli.EXIT_REQUIRED_MISSING
+            print(f"onnxruntime opens {path}")
+            return ModelFetcherCli.EXIT_READY
+        except Exception as exc:
+            print(f"Opening the speech model failed: {exc}", file=sys.stderr)
+            return ModelFetcherCli.EXIT_REQUIRED_MISSING
+        finally:
+            if host is not None:
+                host.m_unload()
 
     @staticmethod
     def s_FetchMissing(opener: Callable[[str], bytes] | None = None) -> int:
