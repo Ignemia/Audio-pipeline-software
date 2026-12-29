@@ -73,8 +73,8 @@ class DefaultSettingsFactory:
             "depthDb": -18.0,
             "phaseAlign": 0.0,
             "leakProtect": 45,
-            "filterBand": "Full Band (40 Hz - 8 kHz)",
-            "filterOrder": "128 Taps (NLMS)",
+            "filterBand": "full",
+            "filterOrder": "128",
             "muStep": 0.015,
         },
         NodeIds.GATE: {

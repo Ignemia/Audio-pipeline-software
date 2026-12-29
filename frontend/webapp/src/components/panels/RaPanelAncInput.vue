@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue';
-import { ANC_REFERENCE_MICS, NO_REFERENCE_MIC_LABEL } from '../../constants/ancChoices';
+import { ANC_REFERENCE_MICS, ancChoiceCode, NO_REFERENCE_MIC_LABEL } from '../../constants/ancChoices';
 import { AncUiConstants } from '../../constants/ancUiConstants';
 import type { NodeBaseState, NodeId } from '../../types/pipeline';
 import { settingsOf } from '../../workstation/nodeSettings';
@@ -14,6 +14,7 @@ import { signedText } from '../../workstation/minusSign';
 const props = defineProps<{ type: NodeId; nodeState: NodeBaseState; adv: boolean }>();
 /** The settings to show; changes are written to the node's state. */
 const settings = computed(() => settingsOf('anc_input', props.nodeState));
+const chosenMic = computed(() => ancChoiceCode(ANC_REFERENCE_MICS, settings.value.dev));
 /** The delay compensation in samples at the app's rate. */
 const delaySamples = (): number => Math.round(settings.value.delayComp * AncUiConstants.SAMPLES_PER_MS);
 /** How far apart the microphones are for the delay compensation to fit, in centimetres. */
@@ -34,7 +35,7 @@ function setNum(key: string, value: number): void {
           </div>
           <select v-select-face aria-label="Ambient Noise Reference Microphone" class="ra-select" @change="nodeState.dev = ($event.target as HTMLSelectElement).value">
             <option v-if="!settings.dev" value="" selected>{{ NO_REFERENCE_MIC_LABEL }}</option>
-            <option v-for="mic in ANC_REFERENCE_MICS" :key="mic.value" :value="mic.value" :selected="settings.dev.includes(mic.match)">{{ mic.label }}</option>
+            <option v-for="mic in ANC_REFERENCE_MICS" :key="mic.value" :value="mic.value" :selected="chosenMic === mic.value">{{ mic.label }}</option>
           </select>
         </div>
         <RaParamSlider class="ra-param-card--wide" :slider="{
@@ -68,7 +69,7 @@ function setNum(key: string, value: number): void {
           </div>
           <select v-select-face aria-label="Hardware Sensor Device" class="ra-select" @change="nodeState.dev = ($event.target as HTMLSelectElement).value">
             <option v-if="!settings.dev" value="" selected>{{ NO_REFERENCE_MIC_LABEL }}</option>
-            <option v-for="mic in ANC_REFERENCE_MICS" :key="mic.value" :value="mic.value" :selected="settings.dev.includes(mic.match)">{{ mic.shortLabel }}</option>
+            <option v-for="mic in ANC_REFERENCE_MICS" :key="mic.value" :value="mic.value" :selected="chosenMic === mic.value">{{ mic.shortLabel }}</option>
           </select>
         </div>
         <div class="ra-param-card ra-param-card--wide">

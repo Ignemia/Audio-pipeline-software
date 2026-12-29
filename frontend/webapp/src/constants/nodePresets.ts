@@ -8,15 +8,15 @@ import { type PresetOption } from './presetOption.ts';
 
 export const NODE_PRESETS: Partial<Record<NodeId, Record<string, PresetOption>>> = {
   anc_input: {
-    rear_desk: { label: 'Rear Desk Mic (Facing Fans & Keyboard)', values: { dev: 'Realtek Audio (Rear Ambient Mic)', trim: 0.0, delayComp: 2.5, phaseInvert: false } },
-    headset_back: { label: 'Headset Rear Capsule (Ambient Ear-Cup)', values: { dev: 'Headset Ambient Capsule', trim: -2.0, delayComp: 0.8, phaseInvert: false } },
-    webcam_room: { label: 'Webcam Mic (Room Ambient Sensor)', values: { dev: 'HD Webcam Mic (Room Sensor)', trim: 3.0, delayComp: 4.2, phaseInvert: false } }
+    rear_desk: { label: 'Rear Desk Mic (Facing Fans & Keyboard)', values: { dev: 'realtek', trim: 0.0, delayComp: 2.5, phaseInvert: false } },
+    headset_back: { label: 'Headset Rear Capsule (Ambient Ear-Cup)', values: { dev: 'headset', trim: -2.0, delayComp: 0.8, phaseInvert: false } },
+    webcam_room: { label: 'Webcam Mic (Room Ambient Sensor)', values: { dev: 'webcam', trim: 3.0, delayComp: 4.2, phaseInvert: false } }
   },
   anc_filter: {
-    fans_ac: { label: 'PC Fans & Air Conditioner Hum', values: { strength: 90, depthDb: -22.0, phaseAlign: 0.2, leakProtect: 40, filterBand: 'Low-Mid (Fans/AC: 40 Hz - 2 kHz)' } },
-    keyboard_clatter: { label: 'Mechanical Keyboard & Mouse Clatter', values: { strength: 75, depthDb: -16.0, phaseAlign: -0.5, leakProtect: 55, filterBand: 'Mid-High (Keyboard/Clicks: 500 Hz - 6 kHz)' } },
-    street_traffic: { label: 'Window Traffic & Street Rumble', values: { strength: 85, depthDb: -20.0, phaseAlign: 1.0, leakProtect: 35, filterBand: 'Low Rumble (Traffic & Sub-bass: 30 Hz - 800 Hz)' } },
-    balanced_office: { label: 'Balanced Room Subtraction', values: { strength: 80, depthDb: -18.0, phaseAlign: 0.0, leakProtect: 50, filterBand: 'Full Band (40 Hz - 8 kHz)' } }
+    fans_ac: { label: 'PC Fans & Air Conditioner Hum', values: { strength: 90, depthDb: -22.0, phaseAlign: 0.2, leakProtect: 40, filterBand: 'low_mid' } },
+    keyboard_clatter: { label: 'Mechanical Keyboard & Mouse Clatter', values: { strength: 75, depthDb: -16.0, phaseAlign: -0.5, leakProtect: 55, filterBand: 'mid_high' } },
+    street_traffic: { label: 'Window Traffic & Street Rumble', values: { strength: 85, depthDb: -20.0, phaseAlign: 1.0, leakProtect: 35, filterBand: 'low_rumble' } },
+    balanced_office: { label: 'Balanced Room Subtraction', values: { strength: 80, depthDb: -18.0, phaseAlign: 0.0, leakProtect: 50, filterBand: 'full' } }
   },
   gate: {
     close_quiet: { label: 'Mic Closer to Face · Quiet Room', values: { thresh: -42, closeThresh: -48, attack: 2.0, hold: 60, release: 140, floor: -18, sidechainEnabled: true, sidechainHpfHz: 120.0, sidechainLpfHz: 6000.0, rmsWindowMs: 15.0, autoFloorMargin: true } },

@@ -80,7 +80,7 @@ export function createDefaultNodeStates(): NodeStateMap {
     anc_input: { mode: 'basic', dev: '', trim: 0.0, delayComp: 2.5, phaseInvert: false, bypassed: false },
     anc_filter: {
       mode: 'basic', strength: 85, depthDb: -18.0, phaseAlign: 0.0, leakProtect: 45,
-      filterBand: 'Full Band (40 Hz - 8 kHz)', filterOrder: '128 Taps (NLMS)', muStep: 0.015, bypassed: false,
+      filterBand: 'full', filterOrder: '128', muStep: 0.015, bypassed: false,
     },
     gate: {
       mode: 'basic', thresh: -48.0, closeThresh: -54.0, attack: 2.0, hold: 150, release: 200, floor: -40,

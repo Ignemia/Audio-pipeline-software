@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue';
-import { ANC_FILTER_BANDS } from '../../constants/ancChoices';
+import { ANC_FILTER_BANDS, ANC_FILTER_ORDERS, ancChoiceCode } from '../../constants/ancChoices';
 import { AncUiConstants } from '../../constants/ancUiConstants';
 import type { NodeBaseState, NodeId } from '../../types/pipeline';
 import { settingsOf } from '../../workstation/nodeSettings';
@@ -13,6 +13,9 @@ import { inputValue } from '../../workstation/inputEvents';
 const props = defineProps<{ type: NodeId; nodeState: NodeBaseState; adv: boolean }>();
 /** The settings to show; changes are written to the node's state. */
 const settings = computed(() => settingsOf('anc_filter', props.nodeState));
+
+const chosenBand = computed(() => ancChoiceCode(ANC_FILTER_BANDS, settings.value.filterBand));
+const chosenOrder = computed(() => ancChoiceCode(ANC_FILTER_ORDERS, settings.value.filterOrder));
 
 /** The strength also sets how deep the filter cuts. */
 function onStrength(strength: number): void {
@@ -63,7 +66,7 @@ function onStrength(strength: number): void {
             <span class="ra-param-card__name"><span>Cancellation Frequency Range</span><RaHelpBtn help-key="anc_band" /></span>
           </div>
           <select v-select-face aria-label="Cancellation Frequency Range" class="ra-select" @change="nodeState.filterBand = inputValue($event)">
-            <option v-for="band in ANC_FILTER_BANDS" :key="band.value" :value="band.value" :selected="settings.filterBand.includes(band.match)">{{ band.label }}</option>
+            <option v-for="band in ANC_FILTER_BANDS" :key="band.value" :value="band.value" :selected="chosenBand === band.value">{{ band.label }}</option>
           </select>
         </div>
       </template>
@@ -95,9 +98,7 @@ function onStrength(strength: number): void {
             <span class="ra-param-card__name"><span>Adaptive Filter Order / Taps</span><RaHelpBtn help-key="anc_order" /></span>
           </div>
           <select v-select-face aria-label="Adaptive Filter Order / Taps" class="ra-select" @change="nodeState.filterOrder = inputValue($event)">
-            <option value="64 Taps">64 Taps (Low Latency / 1.3 ms)</option>
-            <option value="128 Taps (NLMS)" :selected="settings.filterOrder.includes('128')">128 Taps (Standard Balance / 2.6 ms)</option>
-            <option value="256 Taps">256 Taps (Deep Room Modeling / 5.3 ms)</option>
+            <option v-for="order in ANC_FILTER_ORDERS" :key="order.value" :value="order.value" :selected="chosenOrder === order.value">{{ order.label }}</option>
           </select>
         </div>
       </template>
