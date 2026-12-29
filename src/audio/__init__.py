@@ -73,6 +73,7 @@ from src.audio.recorder_constants import RecorderConstants
 from src.audio.recording_library import RecordingLibrary
 from src.audio.recording_manifest import RecordingManifest
 from src.audio.recording_manifest_keys import RecordingManifestKeys
+from src.audio.running_take import RunningTake
 from src.audio.sound_device_backend_provider import SoundDeviceBackendProvider
 from src.audio.sound_device_managed_stream import SoundDeviceManagedStream
 from src.audio.sound_device_stream_factory import SoundDeviceStreamFactory
@@ -178,6 +179,7 @@ __all__ = [
     "RecordingLibrary",
     "RecordingManifest",
     "RecordingManifestKeys",
+    "RunningTake",
     "RingBufferConstants",
     "RingBufferKeys",
     "RingBufferMetrics",
