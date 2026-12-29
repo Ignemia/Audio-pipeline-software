@@ -80,13 +80,13 @@ Detailed Markdown Specifications & Living Records:
 | **Phase 3** | **13** | Neural Speech Gate & Multi-Client API Hook Node | `speech_gate` node (Silero v5, heuristic stand-in), level gate, onset protection, lookahead, and multi-client SSE hook (`/api/hooks/vad/stream`) for external Push-to-Talk | 🟢 Completed 2026-12-21 for Phases 1-3 (13-001/13-001b/13-001c/13-001d/13-003 implemented; manual TC21/TC23 in backlog). Deferred to the late prototype stage by the user: 13-004 speaker recognition, 13-005 push-to-talk scanner |
 | **Phase 4: Graphic EQ + Live RTA & AI / Acoustic Noise Reduction** | **14** | Multi-Band Graphic EQ Node | Visual equalizer with 3 to 32 bands, band removal, six curve types and the actual response in the popup; ten voice presets and own presets | 🟢 Implemented (code reviewed; manual TC29/TC31 in backlog) |
 | **Phase 4** | **15** | Live Vocal Spectrum | Measured spectrum before and after the equalizer, streamed behind its curve | 🟢 Implemented (code reviewed; manual TC30 and the load comparison on an idle computer in backlog) |
-| **Phase 4** | **16** | AI Denoise: DPDFNet, FastEnhancer & Inworld | DPDFNet on the processor, FastEnhancer and Inworld on graphics cards and NPUs, Inworld in its own process, late-frame fallback, settings & GUI | 🟢 Implemented |
+| **Phase 4** | **16** | AI Denoise: DPDFNet, FastEnhancer & Inworld | DPDFNet on the processor, FastEnhancer and Inworld on graphics cards and NPUs, Inworld in its own process, late-frame fallback, settings & GUI | 🟢 Implemented (code reviewed; manual TC27/TC28 in backlog) |
 | **Phase 4** | **17** | Dual-Mic Acoustic Noise Cancellation (ANC Input & Filter) | Aux reference mic capture (`anc_input`) + 2-In/1-Out NLMS adaptive subtraction (`anc_filter`) | ⚪ Pending |
 | **Phase 4** | **M-GUI** | New GUI and the Name Simply Voice | New look after the Simply Voice design, tabs for Graph view, Stats, Settings and Compare, node settings in sub-tabs, rename with settings migration | 🟡 Implemented (automated gate green, code reviewed and merged; manual tests and the final right-click menu pending) |
 | **Phase 5: Extensibility, MCP Agent Control & Packaging** | **18** | Multi-Instance Custom Node Spawning & Reordering | Backend factory for `+` Add Node menu, custom node wizard, cloning, and wire topology | ⚪ Pending |
 | **Phase 5** | **19** | Programmable Python Script Node Sandbox | Safe `UserScriptContext` DSP sandbox with declarative parameters in mockup modal | ⚪ Pending |
 | **Phase 5** | **20** | Embedded MCP Server Connector for AI Agent Control | Live Model Context Protocol server exposing graph, node params, and vocal telemetry | ⚪ Pending |
-| **Phase 5** | **21** | Shareable Preset Libraries, Virtual Cable Provisioning, Packaging | Shareable JSON preset import/export, VB-Cable silent installer, standalone launcher + app-mode window | 🟡 **Partial** — Task 21-001A manual settings export/import landed & live-verified 2026-12-04, Task 21-002A virtual-input output landed 2026-12-08 Task 21-006 setup paths landed 2026-12-29 (21-001, 21-002B, 21-003, 21-005 and 21-007 open) |
+| **Phase 5** | **21** | Shareable Preset Libraries, Virtual Cable Provisioning, Packaging | Shareable JSON preset import/export, VB-Cable silent installer, standalone launcher + app-mode window | 🟡 **Partial** — Task 21-001A manual settings export/import landed & live-verified 2026-12-04, Task 21-002A virtual-input output landed 2026-12-08, Task 21-006 setup paths landed 2026-12-29 (21-001, 21-002B, 21-003, 21-005 and 21-007 open) |
 
 ## ✅ Phase 1–3 Hardware Verification Checklist (pending items, 2026-12-09)
 
@@ -106,8 +106,6 @@ Everything below is **not** covered by automated tests and has no dated verified
 | 10 | Virtual-input output stream | M21 / 21-002A | MTP TC20 | 📋 [`BACKLOG.md`](./BACKLOG.md) |
 | 11 | Live telemetry stream in the browser, fallback and resume | M04 / 4-001, 4-002 | MTP TC22 | 📋 [`BACKLOG.md`](./BACKLOG.md) |
 | 12 | Debug probes on live hardware (`--dev --telemetry`) | M04 / 4-003 | MTP TC24 | 📋 [`BACKLOG.md`](./BACKLOG.md) |
-
----
 
 ---
 
