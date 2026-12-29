@@ -13,6 +13,8 @@ from src.dsp_core import NodeConfigMode
 from src.dsp_nodes.aec import EchoCancellationNode
 from tests.support.periodic_drift_mock_factory import PeriodicDriftMockFactory
 
+QPC_START_S = 90_000.0  # the hardware clock counts from the start of the PC
+
 
 class TestPeriodicClockDriftLoopbackAndAec:
     """Verifies consumer-pull ASRC LoopbackReferenceService with +200 ppm drift & ERLE."""
@@ -87,8 +89,11 @@ class TestPeriodicClockDriftLoopbackAndAec:
             while mic_pos + 280 < n_mic:
                 while next_wake <= t_cons and (pkt_idx + 1) * pkt_frames <= n_spk:
                     chunk = x_spk[pkt_idx * pkt_frames : (pkt_idx + 1) * pkt_frames]
-                    qpc_ts = next_pkt_t + float(rng.uniform(-1.5e-5, 1.5e-5))
-                    factory.m_stream.m_push_packet(chunk, qpc_ts)
+                    # As from WASAPI: the thread wakes up to 2 ms off, the hardware time is exact.
+                    hardware_s = next_pkt_t + float(rng.uniform(-1.5e-5, 1.5e-5))
+                    factory.m_stream.m_push_packet(
+                        chunk, next_wake, hardware_s=QPC_START_S + hardware_s
+                    )
                     pkt_idx += 1
                     next_pkt_t = float(pkt_idx + 1) * true_pkt_period_s
                     next_wake = max(

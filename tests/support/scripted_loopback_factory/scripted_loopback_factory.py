@@ -17,7 +17,7 @@ class ScriptedLoopbackFactory(ILoopbackStreamFactory):
         CABLE: "CABLE Input (VB-Audio Virtual Cable)",
     }
 
-    def __init__(self, period_frames: int = 480) -> None:
+    def __init__(self, period_frames: int = 480, is_event_driven: bool = False) -> None:
         """Start with the headset as the default speaker and everything working."""
         try:
             self.m_is_plugged_in: bool = True
@@ -26,6 +26,7 @@ class ScriptedLoopbackFactory(ILoopbackStreamFactory):
             self.m_default_id: str = ScriptedLoopbackFactory.HEADSET
             self.m_streams: list[ScriptedLoopbackStream] = []
             self.__m_period_frames: int = period_frames
+            self.__m_is_event_driven: bool = is_event_driven
         except Exception:
             raise
         finally:
@@ -61,7 +62,10 @@ class ScriptedLoopbackFactory(ILoopbackStreamFactory):
             if not self.m_is_plugged_in:
                 return ServiceResult.s_Err("speaker is unplugged")
             stream = ScriptedLoopbackStream(
-                self.__m_period_frames, self.m_can_start, self.m_sample_rate
+                self.__m_period_frames,
+                self.m_can_start,
+                self.m_sample_rate,
+                self.__m_is_event_driven,
             )
             self.m_streams.append(stream)
             return ServiceResult.s_Ok(stream)

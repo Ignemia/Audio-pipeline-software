@@ -46,11 +46,11 @@ class TestLoopbackReopen:
         finally:
             pass
 
-    @pytest.fixture
-    def m_speakers(self) -> Speakers:
-        """Provide speakers under the test's control."""
+    @pytest.fixture(params=[False, True], ids=["polled", "event_driven"])
+    def m_speakers(self, request: pytest.FixtureRequest) -> Speakers:
+        """Provide speakers under the test's control: polled ones, and as WASAPI wakes us."""
         try:
-            return Speakers()
+            return Speakers(is_event_driven=request.param)
         except Exception:
             raise
         finally:
@@ -107,7 +107,7 @@ class TestLoopbackReopen:
         try:
             for _ in range(cls.PERIODS):
                 tone = np.full(cls.PERIOD, 0.3, dtype=np.float32)
-                speakers.m_streams[-1].m_packets.append(
+                speakers.m_streams[-1].m_deliver(
                     LoopbackPacket(tone, is_silent=False, arrival_s=time.perf_counter())
                 )
             queued = cls.PERIODS * cls.PERIOD

@@ -26,14 +26,19 @@ class PeriodicDriftMockStream(ILoopbackStream):
             pass
 
     def m_push_packet(
-        self, samples: np.ndarray, time_s: float, is_discontinuity: bool = False
+        self,
+        samples: np.ndarray,
+        time_s: float,
+        is_discontinuity: bool = False,
+        hardware_s: float = 0.0,
     ) -> bool:
-        """Queue one packet captured at ``time_s`` for the capture thread."""
+        """Queue one packet that arrives at ``time_s``; ``hardware_s`` is its own time stamp."""
         try:
             packet = LoopbackPacket(
                 samples.astype(np.float32),
                 is_silent=False,
                 is_discontinuity=is_discontinuity,
+                qpc_ns=round(hardware_s * 1e9),
                 arrival_s=time_s,
             )
             with self.__m_lock:
