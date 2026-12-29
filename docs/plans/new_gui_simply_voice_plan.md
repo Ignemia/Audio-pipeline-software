@@ -88,7 +88,7 @@ Changed: `AppWorkstation`, `NodeModal`, `NodeCard`, `PipelineCanvas`, `AddNodeDr
 
 ### Filter time and total delay
 
-Asked for by the user on 2026-12-28, after the Go. These signatures, and those of the two subsections below, were written down as built; they have had no plan review of their own.
+Asked for by the user on 2026-12-28, after the Go. These signatures, and those of the two subsections below, were written down as built; they had no plan review of their own. The user signed off "Filter time" and "Total delay" on 2026-12-29.
 
 The status bar shows "Filter time" (computing time of one block) and "Total delay" (`#voice-delay`). `GET /api/state` sends the total as `voice_delay_ms`; the usage-profile dialog reads the same value from `GET /api/state` (`GET /api/profiles` returns only the choices and saved answer).
 

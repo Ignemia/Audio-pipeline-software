@@ -861,7 +861,7 @@ Plan: [`docs/plans/new_gui_simply_voice_plan.md`](./docs/plans/new_gui_simply_vo
 - [x] Shared colours, fonts and controls after the Simply Voice design. Graph view, Stats, Settings and Compare are tabs with one status bar. Testing controls appear only with `--test-env`.
 - [x] The status bar shows "Filter time" and "Total delay" (user, 2026-12-28): `VoiceDelayReporter.m_get_total_ms` adds microphone, filters (`ChainDelayReporter.m_get_delay_ms`), computing time and virtual input, and `GET /api/state` sends it as `voice_delay_ms`. Streams report their delay with `IManagedAudioStream.m_get_latency_ms`, and Echo Cancellation now reports its own.
   - [x] Plan
-  - [ ] Plan review (2026-12-26 scope approved; 2026-12-28 Filter time / Total delay post-Go addition pending user sign-off — see `docs/plans/new_gui_simply_voice_plan.md`)
+  - [x] Plan review (2026-12-26 scope approved; 2026-12-28 Filter time / Total delay post-Go addition signed off by the user 2026-12-29 — see `docs/plans/new_gui_simply_voice_plan.md`)
   - [x] Implement
   - [x] Implementation code review ([`m_gui_merge_readiness_review.md`](./docs/reviews/m_gui_merge_readiness_review.md), [`m_gui_final_merge_review.md`](./docs/reviews/m_gui_final_merge_review.md))
   - [x] Write unit tests
