@@ -13,14 +13,10 @@ class NpuRuntimeInstaller:
     """Not tried on real hardware yet; when a step fails, the normal packages come back."""
 
     TOOL: str = "npu_runtime"
-    PACKAGES: tuple[str, ...] = ("onnxruntime-directml", "onnxruntime")
-    NPU_PACKAGE: str = "onnxruntime-windowsml"
-    RUNTIME_ID: str = "Microsoft.WindowsAppRuntime.2"
-    RUNTIME_VERSION: str = "2.3.1"
     MSG_NO_NPU: str = "No supported NPU found (Intel Core Ultra 200 or newer is needed)"
     MSG_TERMS: str = (
         "Windows now downloads Intel's OpenVINO part. Its licence terms are listed at "
-        "https://learn.microsoft.com/windows/ai/new-windows-ml/supported-execution-providers"
+        f"{InferenceConstants.NPU_TERMS_URL}"
     )
     MSG_STEP_FAILED: str = "Installation step failed"
     MSG_RESTORED: str = "the normal packages were put back"
@@ -65,13 +61,13 @@ class NpuRuntimeInstaller:
                     "install",
                     "-e",
                     "--id",
-                    self.RUNTIME_ID,
+                    InferenceConstants.NPU_RUNTIME_ID,
                     "-v",
-                    self.RUNTIME_VERSION,
+                    InferenceConstants.NPU_RUNTIME_VERSION,
                     "--accept-package-agreements",
                     "--accept-source-agreements",
                 ],
-                self.__m_pip("uninstall", "-y", *self.PACKAGES),
+                self.__m_pip("uninstall", "-y", *InferenceConstants.NPU_REPLACED_PACKAGES),
                 self.__m_pip("install", "-r", str(self.__m_root / "requirements-npu.txt")),
                 [sys.executable, "-c", self.FETCH.format(root=self.__m_root)],
             ]
@@ -105,7 +101,7 @@ class NpuRuntimeInstaller:
     def m_remove(self) -> ServiceResult[bool]:
         """Return to the packages of requirements.txt."""
         try:
-            self.__m_run(self.__m_pip("uninstall", "-y", self.NPU_PACKAGE))
+            self.__m_run(self.__m_pip("uninstall", "-y", InferenceConstants.NPU_PACKAGE))
             requirements = str(self.__m_root / "requirements.txt")
             code = self.__m_run(self.__m_pip("install", "-r", requirements))
             if code != 0:

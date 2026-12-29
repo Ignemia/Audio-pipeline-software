@@ -56,6 +56,16 @@ class InferenceConstants:
         "winui3.microsoft.windows.applicationmodel.dynamicdependency.bootstrap"
     )
     NPU_INSTALL_COMMAND: str = "run.ps1 install-npu"
+    NPU_PACKAGE: str = "onnxruntime-windowsml"  # takes the place of the packages below
+    NPU_REPLACED_PACKAGES: tuple[str, ...] = ("onnxruntime-directml", "onnxruntime")
+    # The Windows App Runtime and its Python bindings (requirements-npu.txt) belong together:
+    # change both pins at once.
+    NPU_RUNTIME_ID: str = "Microsoft.WindowsAppRuntime.2"
+    NPU_RUNTIME_VERSION: str = "2.3.1"
+    NPU_BINDINGS_VERSION: str = "2.3.0"
+    NPU_TERMS_URL: str = (
+        "https://learn.microsoft.com/windows/ai/new-windows-ml/supported-execution-providers"
+    )
     MSG_NPU_MISSING: str = "Windows found no usable NPU"
     MSG_WINML_MISSING: str = "NPU support is not installed"
     MSG_WINML_UNSUPPORTED: str = "Windows offers no NPU support for this computer"

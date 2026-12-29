@@ -1,13 +1,16 @@
 """WindowsMlCatalog and the NPU installer with scripted packages; nothing is downloaded."""
 
+import re
 from types import SimpleNamespace
 from typing import Any
 from unittest.mock import Mock
 
 import pytest
 
+from src.common import RepositoryRoot
 from src.dsp_core import ServiceResult, StatusCode
 from src.dsp_inference import (
+    InferenceConstants,
     InferenceDevice,
     InferenceDeviceInfo,
     NpuProbe,
@@ -109,6 +112,18 @@ class TestWindowsMlCatalog:
             npu = InferenceDeviceInfo(InferenceDevice.NPU, "npu", "NPU")
             loaded = OnnxSessionHost(winml).m_load("model.onnx", npu)
             assert loaded.m_is_err() and loaded.m_get_message() == "no part"
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_npu_requirements_keep_the_pinned_pair(self) -> None:
+        """The Python bindings of the requirements are the ones the runtime pin belongs to."""
+        try:
+            lines = (RepositoryRoot.s_Find() / "requirements-npu.txt").read_text("utf-8")
+            pins = re.findall(r"^wasdk-[^=]+==([\d.]+)", lines, re.MULTILINE)
+            assert pins and set(pins) == {InferenceConstants.NPU_BINDINGS_VERSION}
+            assert f"\n{InferenceConstants.NPU_PACKAGE}==" in lines
         except Exception:
             raise
         finally:
