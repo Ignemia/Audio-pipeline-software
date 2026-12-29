@@ -10,6 +10,7 @@ import HelpBtn from './HelpBtn.vue';
 import SubTabs from './SubTabs.vue';
 import LimiterLiveCard from './LimiterLiveCard.vue';
 import { nodeCustomMetrics } from '../../workstation/liveTelemetry';
+import { reactionText } from '../../workstation/limiterReaction';
 
 const props = defineProps<{ type: NodeId; nodeState: NodeBaseState; adv: boolean }>();
 /** The value of the input or list an event came from. */
@@ -25,9 +26,7 @@ const lookahead = computed(() => num(props.nodeState.lookahead, LimiterUiConstan
 const holdMs = computed(() => num(props.nodeState.holdMs, LimiterUiConstants.DEFAULT_HOLD_MS));
 const truePeak = computed(() => props.nodeState.truePeak !== false);
 const autoRel = computed(() => props.nodeState.autoRelease !== false);
-const reactionLabel = computed(() =>
-  rMode.value === LimiterUiConstants.REACTION_FAST ? `Instant (${LimiterUiConstants.FAST_RELEASE_MS.toFixed(0)} ms)` : `Smooth (${LimiterUiConstants.SMOOTH_RELEASE_MS.toFixed(0)} ms)`
-);
+const reactionLabel = computed(() => reactionText(rMode.value, release.value));
 
 // Animation of the Basic mode Scream Guard.
 const barWidth = ref('');
