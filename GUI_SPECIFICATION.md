@@ -272,7 +272,7 @@ A hydration failure (`PUT /api/settings`, `POST /api/settings/reset` answering H
 
 **Your PC** (`RaSettingsComputer.vue`; data from `GET /api/hardware`, polled every 3 s while it or the AI Denoise dialog is open): class, processor, graphics and memory, plus one line when the memory is low (`low_ram`). The class is only a rough guide and changes nothing. While the app sends no report, neither the tab nor the button is there.
 
-**Warning line** (`RaHardwareHint.vue`): one line under the model list of AI Denoise when the chosen model is close to the limit of the chosen device (`model_tight`) or too slow for it (`model_too_slow`). It is no pop-up and blocks nothing. With **Automatic** it appears only once the running model is known. In small dialogs it takes the place of the line about the restart.
+**Warning line** (`RaHardwareHint.vue`): one line under the model list of AI Denoise when the chosen model is close to the limit of the chosen device (`model_tight`) or too slow for it (`model_too_slow`). With a measurement (the 95th percentile of the time per 10 ms hop) up to 7 ms is good, above 7 up to 10 ms is close to the limit and above 10 ms is too slow. Without one the app guesses from the parts, for the processor from the number of fast cores (below 4, or below 8 for DPDFNet-8), for a graphics card from its kind and memory: a tester judges such a line as a guess. It is no pop-up and blocks nothing. With **Automatic** it appears only once the running model is known. In small dialogs it takes the place of the line about the restart.
 
 **AI Denoise popup** (`RaPanelDenoise.vue`, `RaDenoiseLiveCard.vue`, `RaDenoiseDeviceCard.vue`, `RaDenoiseModelCard.vue`; data from `GET /api/denoise/status`, polled every 2 s while open):
 
