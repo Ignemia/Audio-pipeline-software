@@ -160,9 +160,12 @@ class TestSmokeNodes:
             clip = (SmokeSignals.s_Vocal().copy() * DspUnitConverter.s_DbToLinear(18.0)).astype(
                 np.float32
             )
+            ceiling = DspUnitConverter.s_DbToLinear(SmokeConstants.LIMITER_CEILING_DB)
+            assert float(np.max(np.abs(clip))) > ceiling
             node = PeakLimiterNode(sample_rate=SmokeConstants.RATE)
             out = Smoke_Run_Blocks(node, clip)
             assert np.isfinite(out).all()
+            assert float(np.max(np.abs(out))) <= ceiling + SmokeConstants.LIMITER_PEAK_TOL
             metrics = node.m_get_telemetry().m_to_dict()["custom_metrics"]
             assert float(metrics[LimiterTelemetryKeys.OUTPUT_TRUE_PEAK_DBTP]) <= -1.0 + 0.05
         except Exception:
