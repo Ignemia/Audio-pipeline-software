@@ -61,20 +61,12 @@
   cursor: ns-resize;
 }
 
-.ra-app-window__handle--t:hover {
-  background: token-mix('accent', 35%);
-}
-
 .ra-app-window__handle--b {
   bottom: -4px;
   left: 10px;
   right: 10px;
   height: 8px;
   cursor: ns-resize;
-}
-
-.ra-app-window__handle--b:hover {
-  background: token-mix('accent', 35%);
 }
 
 .ra-app-window__handle--l {
@@ -85,10 +77,6 @@
   cursor: ew-resize;
 }
 
-.ra-app-window__handle--l:hover {
-  background: token-mix('accent', 35%);
-}
-
 .ra-app-window__handle--r {
   right: -4px;
   top: 10px;
@@ -97,32 +85,32 @@
   cursor: ew-resize;
 }
 
-.ra-app-window__handle--r:hover {
+.ra-app-window__handle--t:hover, .ra-app-window__handle--b:hover,
+.ra-app-window__handle--l:hover, .ra-app-window__handle--r:hover {
   background: token-mix('accent', 35%);
 }
 
 .ra-app-window__handle--tl {
   top: -4px;
   left: -4px;
-  width: 14px;
-  height: 14px;
   cursor: nwse-resize;
 }
 
 .ra-app-window__handle--tr {
   top: -4px;
   right: -4px;
-  width: 14px;
-  height: 14px;
   cursor: nesw-resize;
 }
 
 .ra-app-window__handle--bl {
   bottom: -4px;
   left: -4px;
+  cursor: nesw-resize;
+}
+
+.ra-app-window__handle--tl, .ra-app-window__handle--tr, .ra-app-window__handle--bl {
   width: 14px;
   height: 14px;
-  cursor: nesw-resize;
 }
 
 .ra-app-window__handle--br {
