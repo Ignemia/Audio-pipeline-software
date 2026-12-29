@@ -36,6 +36,7 @@ from src.dsp_inference.model_asset_locator import ModelAssetLocator
 from src.dsp_inference.model_asset_spec import ModelAssetSpec
 from src.dsp_inference.npu_probe import NpuProbe
 from src.dsp_inference.onnx_session_host import OnnxSessionHost
+from src.dsp_inference.pinned_model_fetcher import PinnedModelFetcher
 from src.dsp_inference.shared_hop_channel import SharedHopChannel
 from src.dsp_inference.windows_ml_catalog import WindowsMlCatalog
 
@@ -70,6 +71,7 @@ __all__ = [
     "ModelAssetSpec",
     "NpuProbe",
     "OnnxSessionHost",
+    "PinnedModelFetcher",
     "SharedHopChannel",
     "WindowsMlCatalog",
 ]

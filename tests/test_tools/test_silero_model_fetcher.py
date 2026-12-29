@@ -8,10 +8,9 @@ from typing import Any
 
 import pytest
 
-from src.dsp_inference import ModelAssetCatalog, ModelAssetId
+from src.dsp_inference import ModelAssetCatalog, ModelAssetId, PinnedModelFetcher
 from tests.support.m13_plan_loader import M13PlanLoader
 from tests.support.speech_gate_test_constants import SpeechGateTestConstants as K
-from tools.model_fetcher import PinnedModelFetcher
 
 PAYLOAD = b"pretend-onnx-bytes"
 

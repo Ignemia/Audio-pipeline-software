@@ -10,14 +10,15 @@ from src.dsp_inference import (
     ModelAssetId,
     ModelAssetLocator,
     ModelAssetSpec,
+    PinnedModelFetcher,
 )
-from tools.model_fetcher import PinnedModelFetcher
+from tools.model_fetcher import ModelFetcherCli
 
 PAYLOAD = b"pretend-onnx-bytes"
 
 
 class TestModelSetup:
-    """PinnedModelFetcher.s_FetchMissing and s_Check over a stand-in catalog."""
+    """ModelFetcherCli.s_FetchMissing and s_Check over a stand-in catalog."""
 
     @staticmethod
     def c_Spec(model_id: str) -> ModelAssetSpec:
@@ -68,13 +69,13 @@ class TestModelSetup:
                 asked.append(url)
                 return PAYLOAD
 
-            assert PinnedModelFetcher.s_Check() == PinnedModelFetcher.EXIT_REQUIRED_MISSING
-            assert PinnedModelFetcher.s_FetchMissing(serve) == PinnedModelFetcher.EXIT_READY
+            assert ModelFetcherCli.s_Check() == ModelFetcherCli.EXIT_REQUIRED_MISSING
+            assert ModelFetcherCli.s_FetchMissing(serve) == ModelFetcherCli.EXIT_READY
             assert len(asked) == 4
             assert (tmp_path / "dpdfnet8.onnx").read_bytes() == PAYLOAD
             assert (tmp_path / PinnedModelFetcher.SILERO_LICENSE_FILE_NAME).is_file()
-            assert PinnedModelFetcher.s_Check() == PinnedModelFetcher.EXIT_READY
-            assert PinnedModelFetcher.s_FetchMissing(serve) == PinnedModelFetcher.EXIT_READY
+            assert ModelFetcherCli.s_Check() == ModelFetcherCli.EXIT_READY
+            assert ModelFetcherCli.s_FetchMissing(serve) == ModelFetcherCli.EXIT_READY
             assert len(asked) == 4
         except Exception:
             raise
@@ -84,8 +85,8 @@ class TestModelSetup:
     @pytest.mark.parametrize(
         ("broken", "expected"),
         [
-            (ModelAssetId.DPDFNET_8.value, PinnedModelFetcher.EXIT_OPTIONAL_MISSING),
-            (ModelAssetId.SILERO.value, PinnedModelFetcher.EXIT_REQUIRED_MISSING),
+            (ModelAssetId.DPDFNET_8.value, ModelFetcherCli.EXIT_OPTIONAL_MISSING),
+            (ModelAssetId.SILERO.value, ModelFetcherCli.EXIT_REQUIRED_MISSING),
         ],
     )
     def test_exit_code_tells_setup_which_failure_it_can_live_with(
@@ -105,7 +106,7 @@ class TestModelSetup:
                     raise OSError("offline")
                 return PAYLOAD
 
-            assert PinnedModelFetcher.s_FetchMissing(serve) == expected
+            assert ModelFetcherCli.s_FetchMissing(serve) == expected
             assert not (tmp_path / f"{broken}.onnx").exists()
             assert len(PinnedModelFetcher.s_Missing()) == 1
         except Exception:

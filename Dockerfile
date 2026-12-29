@@ -55,9 +55,6 @@ COPY docker/asound-pulse.conf /etc/simply-voice/asound-pulse.conf
 COPY docker/entrypoint.sh /usr/local/bin/simply-voice-entrypoint
 COPY pyproject.toml main.py ./
 COPY src ./src
-# The app imports the explicit Silero model fetcher (src/app/speech_gate_api_wiring).
-COPY tools/__init__.py ./tools/__init__.py
-COPY tools/model_fetcher ./tools/model_fetcher
 COPY frontend/webapp/dist ./frontend/webapp/dist
 
 # Recordings are written to <repo root>/recordings (/app/recordings); compose mounts the

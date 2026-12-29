@@ -13,8 +13,7 @@ from src.api import (
     ModelDownloadSource,
 )
 from src.dsp_core import ServiceResult
-from src.dsp_inference import ModelAssetCatalog, ModelAssetSpec
-from tools.model_fetcher import PinnedModelFetcher
+from src.dsp_inference import ModelAssetCatalog, ModelAssetSpec, PinnedModelFetcher
 
 
 class TestModelApi:

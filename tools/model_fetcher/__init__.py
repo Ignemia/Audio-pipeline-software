@@ -14,16 +14,16 @@ _REPO_ROOT = str(Path(__file__).resolve().parents[2])
 if _REPO_ROOT not in sys.path:
     sys.path.insert(0, _REPO_ROOT)
 
-from tools.model_fetcher.pinned_model_fetcher import PinnedModelFetcher  # noqa: E402
+from tools.model_fetcher.model_fetcher_cli import ModelFetcherCli  # noqa: E402
 from tools.model_fetcher.silero_model_fetcher import SileroModelFetcher  # noqa: E402
 
-__all__ = ["PinnedModelFetcher", "SileroModelFetcher"]
+__all__ = ["ModelFetcherCli", "SileroModelFetcher"]
 
 if __name__ == "__main__":
     if sys.argv[1:] == ["--all"]:
-        raise SystemExit(PinnedModelFetcher.s_FetchMissing())
+        raise SystemExit(ModelFetcherCli.s_FetchMissing())
     if sys.argv[1:] == ["--check"]:
-        raise SystemExit(PinnedModelFetcher.s_Check())
+        raise SystemExit(ModelFetcherCli.s_Check())
     if sys.argv[1:]:
-        raise SystemExit(PinnedModelFetcher.s_Main(sys.argv[1:]))
+        raise SystemExit(ModelFetcherCli.s_Main(sys.argv[1:]))
     raise SystemExit(SileroModelFetcher.s_Main())

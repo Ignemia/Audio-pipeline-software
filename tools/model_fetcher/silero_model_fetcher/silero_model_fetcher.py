@@ -12,8 +12,8 @@ from src.dsp_inference import (
     ModelAssetId,
     ModelAssetLocator,
     ModelAssetSpec,
+    PinnedModelFetcher,
 )
-from tools.model_fetcher.pinned_model_fetcher import PinnedModelFetcher
 
 
 class SileroModelFetcher:

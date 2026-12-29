@@ -1,18 +1,15 @@
 """Explicit, hash-verified download of any catalog model and its licence text."""
 
-import sys
 from collections.abc import Callable
 from pathlib import Path
 
 from src.common import VerifiedFileFetcher
 from src.dsp_core import ServiceResult, StatusCode
-from src.dsp_inference import (
-    InferenceConstants,
-    ModelAssetCatalog,
-    ModelAssetId,
-    ModelAssetLocator,
-    ModelAssetSpec,
-)
+from src.dsp_inference.enums import ModelAssetId
+from src.dsp_inference.inference_constants import InferenceConstants
+from src.dsp_inference.model_asset_catalog import ModelAssetCatalog
+from src.dsp_inference.model_asset_locator import ModelAssetLocator
+from src.dsp_inference.model_asset_spec import ModelAssetSpec
 
 
 class PinnedModelFetcher:
@@ -22,10 +19,6 @@ class PinnedModelFetcher:
     SILERO_LICENSE_FILE_NAME: str = "LICENSE-silero-vad"  # the name installed copies have
     MSG_OK: str = "Model fetched and verified"
     MSG_LICENSE_MISSING: str = "Model fetched, but its licence text could not be saved"
-    EXIT_READY: int = 0
-    EXIT_REQUIRED_MISSING: int = 1  # the speech model: setup cannot do without it
-    EXIT_OPTIONAL_MISSING: int = 3  # AI denoise models: the app can download them later
-    BYTES_PER_MB: int = 1_000_000
 
     def __init__(self, opener: Callable[[str], bytes] | None = None) -> None:
         """Opener defaults to a urllib GET (injected in tests)."""
@@ -103,70 +96,5 @@ class PinnedModelFetcher:
             )
         except Exception as exc:
             raise RuntimeError(f"Failed to check the models: {exc}") from exc
-        finally:
-            pass
-
-    @staticmethod
-    def s_Check() -> int:
-        """CLI: name the models still to download; never touches the network."""
-        try:
-            missing = PinnedModelFetcher.s_Missing()
-            for spec in missing:
-                print(f"Missing or wrong hash: {spec.m_file_name}")
-            if missing:
-                return PinnedModelFetcher.EXIT_REQUIRED_MISSING
-            return PinnedModelFetcher.EXIT_READY
-        except Exception as exc:
-            print(f"Model check failed: {exc}", file=sys.stderr)
-            return PinnedModelFetcher.EXIT_REQUIRED_MISSING
-        finally:
-            pass
-
-    @staticmethod
-    def s_FetchMissing(opener: Callable[[str], bytes] | None = None) -> int:
-        """CLI: download every catalog model that is not verified yet, licence text first."""
-        try:
-            status = PinnedModelFetcher.EXIT_READY
-            fetcher = PinnedModelFetcher(opener)
-            missing = PinnedModelFetcher.s_Missing()
-            if not missing:
-                print("All models are present and verified")
-            for spec in missing:
-                size_bytes = int(str(spec.m_to_dict().get("download_bytes", 0)))
-                size_mb = size_bytes / PinnedModelFetcher.BYTES_PER_MB
-                print(f"Downloading {spec.m_file_name} ({size_mb:.1f} MB)", flush=True)
-                result = fetcher.m_fetch_license_first(spec, ModelAssetLocator.s_ModelDir())
-                if result.m_is_ok():
-                    continue
-                print(f"{spec.m_file_name}: {result.m_get_message()}", file=sys.stderr, flush=True)
-                if spec.m_model_id == ModelAssetId.SILERO:
-                    status = PinnedModelFetcher.EXIT_REQUIRED_MISSING
-                elif status == PinnedModelFetcher.EXIT_READY:
-                    status = PinnedModelFetcher.EXIT_OPTIONAL_MISSING
-            return status
-        except Exception as exc:
-            print(f"{InferenceConstants.MSG_MODEL_FETCH_FAILED}: {exc}", file=sys.stderr)
-            return PinnedModelFetcher.EXIT_REQUIRED_MISSING
-        finally:
-            pass
-
-    @staticmethod
-    def s_Main(model_ids: list[str]) -> int:
-        """CLI: fetch the named catalog models into assets/models."""
-        try:
-            for model_id in model_ids:
-                found = ModelAssetCatalog.s_Get(model_id)
-                spec = found.m_get_data()
-                if spec is None:
-                    print(found.m_get_message(), file=sys.stderr)
-                    return 1
-                result = PinnedModelFetcher().m_fetch(spec, ModelAssetLocator.s_ModelDir())
-                print(result.m_get_message(), result.m_get_data())
-                if result.m_is_err():
-                    return 1
-            return 0
-        except Exception as exc:
-            print(f"{InferenceConstants.MSG_MODEL_FETCH_FAILED}: {exc}", file=sys.stderr)
-            return 1
         finally:
             pass

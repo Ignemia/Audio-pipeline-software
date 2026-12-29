@@ -15,9 +15,8 @@ from src.api import (
 from src.audio import AudioEngineService, INodeCommandExecutor
 from src.dsp_core import IVoiceActivitySource, ServiceResult, StatusCode
 from src.dsp_graph import AudioPipelineService
-from src.dsp_inference import ModelAssetCatalog, ModelAssetId
+from src.dsp_inference import ModelAssetCatalog, ModelAssetId, PinnedModelFetcher
 from src.dsp_nodes.speech_gate import VadBackendId
-from tools.model_fetcher import PinnedModelFetcher, SileroModelFetcher
 
 
 class SpeechGateApiWiring:
@@ -81,9 +80,7 @@ class SpeechGateApiWiring:
         pipeline: AudioPipelineService,
         hook: VadHookBroadcasterService,
         executor: INodeCommandExecutor,
-        fetch_model: Callable[
-            [Path], ServiceResult[str]
-        ] = SileroModelFetcher.s_FetchModelAndLicense,
+        fetch_model: Callable[[Path], ServiceResult[str]] | None = None,
         model_path: str | None = None,
     ) -> bool:
         """Register GET/POST /api/models/silero* and the /api/hooks/vad status and test routes.
@@ -92,16 +89,17 @@ class SpeechGateApiWiring:
         the DSP command executor, so audio keeps flowing and node state has one writer.
         """
         try:
-            fetch_pinned = PinnedModelFetcher().m_fetch
-            sources = {
-                spec.m_model_id: ModelDownloadSource(partial(fetch_pinned, spec))
-                for spec in ModelAssetCatalog.s_All()
-            }
-            sources[ModelAssetId.SILERO.value] = ModelDownloadSource(
-                fetch_model,
-                model_path or "",
-                lambda: SpeechGateApiWiring.s_ReloadDetectors(pipeline, executor),
-            )
+            fetcher = PinnedModelFetcher()
+            sources: dict[str, ModelDownloadSource] = {}
+            for spec in ModelAssetCatalog.s_All():
+                if spec.m_model_id != ModelAssetId.SILERO:
+                    sources[spec.m_model_id] = ModelDownloadSource(partial(fetcher.m_fetch, spec))
+                    continue
+                sources[spec.m_model_id] = ModelDownloadSource(  # never without its licence
+                    fetch_model or partial(fetcher.m_fetch_license_first, spec),
+                    model_path or "",
+                    lambda: SpeechGateApiWiring.s_ReloadDetectors(pipeline, executor),
+                )
             downloads = ModelDownloadService(sources)
             models_ok = ModelController(downloads).m_register_routes(router)
             return VadHookController(hook).m_register_routes(router) and models_ok
