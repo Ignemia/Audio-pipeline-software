@@ -40,8 +40,13 @@ class TakeFinisher:
         finally:
             pass
 
-    def m_finish(self, notice: str = "") -> ServiceResult[RecordingManifest]:
-        """End and save the running take; a notice says why it ended without the user."""
+    def m_finish(
+        self, notice: str = "", take_id: str = ""
+    ) -> ServiceResult[RecordingManifest]:
+        """End and save the running take; a notice says why it ended without the user.
+
+        With a take_id only that take is ended.
+        """
         try:
             if self.__m_recorder is None:
                 return ServiceResult.s_Err(
@@ -49,10 +54,22 @@ class TakeFinisher:
                 )
             reduction_db, speaker = self.__m_read_echo_facts()
             return self.__m_recorder.m_stop_recording(
-                aec_avg_erle_db=reduction_db, loopback_device_name=speaker, notice=notice
+                aec_avg_erle_db=reduction_db,
+                loopback_device_name=speaker,
+                notice=notice,
+                take_id=take_id,
             )
         except Exception as exc:
             return ServiceResult.s_Err(f"Finishing the recording failed: {exc}")
+        finally:
+            pass
+
+    def m_end_full_take(self, take_id: str) -> bool:
+        """Save a take that can hold no more sound; False when it has ended already."""
+        try:
+            return self.m_finish(take_id=take_id).m_is_ok()
+        except Exception:
+            return False
         finally:
             pass
 

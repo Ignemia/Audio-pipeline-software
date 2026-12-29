@@ -2,6 +2,7 @@
 
 import threading
 import time
+from collections.abc import Callable
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -58,8 +59,8 @@ class DualTrackRecorderService(ITakeBlockSink):
                 RecorderConstants.DISK_CHUNK_FRAMES, dtype=np.float32
             )
             self.__m_wav_writer: WavTrackWriter = WavTrackWriter()
-            self.__m_writer_thread: threading.Thread | None = None
             self.__m_stop_event: threading.Event = threading.Event()
+            self.__m_all_written: threading.Event = threading.Event()  # one for each take
             self.__m_lifecycle_lock: threading.Lock = threading.Lock()
             self.__m_active_id: str = ""
             self.__m_active_created_iso: str = ""
@@ -150,8 +151,13 @@ class DualTrackRecorderService(ITakeBlockSink):
         node_params_snapshot: dict[str, object] | None = None,
         input_device_name: str = "",
         input_device_index: int | None = None,
+        end_full_take: Callable[[str], object] | None = None,
     ) -> ServiceResult[str]:
-        """Open dual WAV files and start background writer thread; returns recording_id."""
+        """Open dual WAV files and start background writer thread; returns recording_id.
+
+        A take that reached the longest duration or cannot be written any more ends by itself:
+        the writer thread calls end_full_take with its id, or else saves it without details.
+        """
         try:
             with self.__m_lifecycle_lock:
                 if self.__m_status == RecorderStatus.RECORDING:
@@ -185,6 +191,7 @@ class DualTrackRecorderService(ITakeBlockSink):
                 self.__m_dropped_frames = 0
                 self.__m_unwritten_frames = 0
                 self.__m_stop_event.clear()
+                self.__m_all_written = threading.Event()
 
                 self.__m_active_id = rec_id
                 self.__m_active_created_iso = datetime.now(timezone.utc).isoformat()
@@ -196,12 +203,12 @@ class DualTrackRecorderService(ITakeBlockSink):
                 self.__m_proc_levels = TrackLevelAccumulator()
 
                 self.__m_status = RecorderStatus.RECORDING
-                self.__m_writer_thread = threading.Thread(
-                    target=self.__m_writer_loop,
+                threading.Thread(
+                    target=self.__m_write_take,
+                    args=(rec_id, self.__m_all_written, end_full_take),
                     name=RecorderConstants.WRITER_THREAD_NAME,
                     daemon=True,
-                )
-                self.__m_writer_thread.start()
+                ).start()
                 return ServiceResult.s_Ok(rec_id, RecorderConstants.MSG_STARTED)
         except Exception as exc:
             RuntimeLog.s_Error(
@@ -240,9 +247,33 @@ class DualTrackRecorderService(ITakeBlockSink):
         finally:
             pass
 
-    def __m_writer_loop(self) -> int:
-        """Drain dual SPSC rings continuously to WAV files until stopped and emptied."""
+    def __m_write_take(
+        self,
+        take_id: str,
+        all_written: threading.Event,
+        end_full_take: Callable[[str], object] | None,
+    ) -> bool:
+        """Writer thread: write one take; True when it ended the take because it is full."""
         try:
+            is_full = self.__m_writer_loop()
+            all_written.set()  # before the end: a stop by the user must not wait for this thread
+            if not is_full or self.__m_stop_event.is_set():
+                return False
+            if end_full_take is not None:
+                end_full_take(take_id)
+                return True
+            return self.m_stop_recording(take_id=take_id).m_is_ok()
+        except Exception as exc:
+            return not RuntimeLog.s_Error(
+                RecorderConstants.MSG_STOP_FAILED, RuntimeEventCategory.RECORDING, exc=exc
+            )
+        finally:
+            all_written.set()
+
+    def __m_writer_loop(self) -> bool:
+        """Drain both rings to the WAV files until stopped; True when the take is full."""
+        try:
+            is_full = False
             max_frames = int(RecorderConstants.MAX_DURATION_SEC * float(self.__m_take_rate))
             while True:
                 avail = min(
@@ -262,18 +293,22 @@ class DualTrackRecorderService(ITakeBlockSink):
                         self.__m_raw_levels.m_add(raw_view[:written])
                         self.__m_proc_levels.m_add(proc_view[:written])
                         if written < avail and is_first_failure:
+                            is_full = True
                             self.__m_note_write_failure(self.__m_wav_writer.m_get_failure())
-                    elif not self.__m_take_notice:
-                        self.__m_take_notice = RecorderConstants.NOTICE_LONGEST_TAKE
+                    else:
+                        is_full = True
+                        self.__m_take_notice = (
+                            self.__m_take_notice or RecorderConstants.NOTICE_LONGEST_TAKE
+                        )
                     continue
 
-                if self.__m_stop_event.is_set():
+                if is_full or self.__m_stop_event.is_set():
                     break
                 time.sleep(RecorderConstants.WRITER_POLL_SEC)
-            return self.__m_wav_writer.m_get_frames_written()
+            return is_full
         except Exception as exc:
             self.__m_note_write_failure(str(exc), exc)
-            return self.__m_wav_writer.m_get_frames_written()
+            return True
         finally:
             pass
 
@@ -315,14 +350,17 @@ class DualTrackRecorderService(ITakeBlockSink):
         aec_avg_erle_db: float | None = None,
         loopback_device_name: str = "",
         notice: str = "",
+        take_id: str = "",
     ) -> ServiceResult[RecordingManifest]:
         """Flush rings, finalize WAV headers, write manifest JSON, and return manifest.
 
         A notice says why the take ends without the user; one it has already stays.
+        With a take_id only that take is ended, never one that was started after it.
         """
         try:
             with self.__m_lifecycle_lock:
-                if self.__m_status != RecorderStatus.RECORDING:
+                is_other_take = bool(take_id) and take_id != self.__m_active_id
+                if self.__m_status != RecorderStatus.RECORDING or is_other_take:
                     return ServiceResult.s_Err(
                         RecorderConstants.MSG_NOT_RECORDING,
                         code=StatusCode.INVALID_PARAMETER,
@@ -331,9 +369,7 @@ class DualTrackRecorderService(ITakeBlockSink):
                 self.__m_status = RecorderStatus.FINALIZING
                 self.__m_take_notice = self.__m_take_notice or notice
                 self.__m_stop_event.set()
-                if self.__m_writer_thread is not None and self.__m_writer_thread.is_alive():
-                    self.__m_writer_thread.join(timeout=RecorderConstants.WRITER_JOIN_TIMEOUT_SEC)
-                self.__m_writer_thread = None
+                self.__m_all_written.wait(timeout=RecorderConstants.WRITER_JOIN_TIMEOUT_SEC)
 
                 close_res = self.__m_wav_writer.m_close_pair()
                 if close_res.m_is_err():

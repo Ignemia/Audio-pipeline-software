@@ -190,6 +190,8 @@ A review of the whole code base and the fixes it led to. The reference audio of 
   again stay the same.
 - A take that is not complete says why when you stop it: it reached 5 minutes, the sample rate changed, the disk was
   too slow or sound could not be written.
+- A recording that reaches 5 minutes, or that the disk takes no more sound of, is ended and saved by the app at once.
+  Before, the button went on counting while nothing was recorded.
 - Refreshing the list keeps the open take.
 
 ### Settings files

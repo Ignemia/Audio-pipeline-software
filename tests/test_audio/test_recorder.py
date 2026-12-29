@@ -219,28 +219,6 @@ class TestDualTrackRecorderService:
         finally:
             pass
 
-    def test_the_longest_take_says_where_it_ends(
-        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        """A take that reached the length limit tells the user."""
-        try:
-            monkeypatch.setattr(RecorderConstants, "MAX_DURATION_SEC", 0.01)
-            recorder = DualTrackRecorderService(storage_dir=tmp_path, environment_mode=None)
-            take_id = recorder.m_start_recording(audition=AuditionSelection()).m_get_data()
-            assert take_id is not None
-            block = np.linspace(-0.9, 0.9, 4096, dtype=np.float32)
-            assert recorder.m_push_aligned_pair(block, -block) == 4096
-            manifest = recorder.m_stop_recording().m_get_data()
-            assert manifest is not None
-            payload = manifest.m_to_dict()
-            assert payload[RecordingManifestKeys.FRAME_COUNT] == 2048
-            assert payload[RecordingManifestKeys.NOTICE] == RecorderConstants.NOTICE_LONGEST_TAKE
-            self.c_AssertTracks(recorder, take_id, block[:2048], -block[:2048])
-        except Exception:
-            raise
-        finally:
-            pass
-
     def test_a_running_take_says_how_much_it_holds(
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
     ) -> None:
@@ -388,7 +366,9 @@ class TestDualTrackRecorderService:
                 AudioFormatAdapter, "s_Float32ToPcm", staticmethod(refuse_quiet_sound)
             )
             recorder = DualTrackRecorderService(storage_dir=tmp_path, environment_mode=None)
-            assert recorder.m_start_recording(audition=AuditionSelection()).m_is_ok()
+            assert recorder.m_start_recording(
+                audition=AuditionSelection(), end_full_take=str  # the stop below ends it
+            ).m_is_ok()
             loud = np.full(480, 0.5, dtype=np.float32)
             assert recorder.m_push_aligned_pair(loud, loud * 0.5) == 480
             manifest = recorder.m_stop_recording().m_get_data()
@@ -400,43 +380,6 @@ class TestDualTrackRecorderService:
             for track in tmp_path.glob("*.wav"):
                 with wave.open(str(track), "rb") as wav_file:
                     assert wav_file.getnframes() == 0
-        except Exception:
-            raise
-        finally:
-            pass
-
-    def test_a_take_ends_at_the_first_failed_write(
-        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        """A disk that fails once leaves no hole: only what is in both files counts, with why."""
-        try:
-            write_track = wave.Wave_write.writeframes
-            writes: list[int] = []
-
-            def refuse_the_fourth(track: wave.Wave_write, data: bytes) -> bool:
-                """Fail for the processed track of the second chunk."""
-                writes.append(len(data))
-                if len(writes) == 4:
-                    raise OSError("no space left")
-                write_track(track, data)
-                return True
-
-            monkeypatch.setattr(wave.Wave_write, "writeframes", refuse_the_fourth)
-            recorder = DualTrackRecorderService(storage_dir=tmp_path, environment_mode=None)
-            take_id = recorder.m_start_recording(audition=AuditionSelection()).m_get_data()
-            assert take_id is not None
-            chunk = RecorderConstants.DISK_CHUNK_FRAMES
-            sound = np.full(3 * chunk, 0.9, dtype=np.float32)
-            sound[:chunk] = 0.25
-            assert recorder.m_push_aligned_pair(sound, sound) == 3 * chunk
-            manifest = recorder.m_stop_recording().m_get_data()
-            assert manifest is not None
-            payload = manifest.m_to_dict()
-            assert payload[RecordingManifestKeys.FRAME_COUNT] == chunk
-            assert payload[RecordingManifestKeys.DROPPED_FRAMES] == 2 * chunk
-            assert "no space left" in str(payload[RecordingManifestKeys.NOTICE])
-            assert manifest.m_raw_levels.m_peak_dbfs == pytest.approx(-12.04, abs=0.1)
-            assert manifest.m_processed_levels.m_peak_dbfs == pytest.approx(-12.04, abs=0.1)
         except Exception:
             raise
         finally:

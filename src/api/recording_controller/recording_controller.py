@@ -173,6 +173,7 @@ class RecordingController(BaseApiController):
                 node_params_snapshot=params_snapshot,
                 input_device_name=mic_name,
                 input_device_index=mic_idx,
+                end_full_take=self.__m_take_finisher.m_end_full_take,
             )
             rec_id = res.m_get_data()
             if res.m_is_err() or rec_id is None:
