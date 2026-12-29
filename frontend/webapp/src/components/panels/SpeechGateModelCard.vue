@@ -1,18 +1,18 @@
 <script setup lang="ts">
-import { HOOK_POLL_MS, MODEL_POLL_MS } from '../../constants/pollingConstants';
+import { MODEL_POLL_MS } from '../../constants/pollingConstants';
 import { computed } from 'vue';
 import { usePolling } from '../../workstation/polling';
 import {
-  refreshHookClients,
   refreshModelStatus,
   speechGateModel,
   startModelDownload,
 } from '../../workstation/speechGateModelStore';
 import { modelSize } from '../../workstation/modelsApi';
 import ModelDownloadButton from './ModelDownloadButton.vue';
+import SpeechGateHookCard from './SpeechGateHookCard.vue';
 
-// Detector model + push-to-talk hook status: shows whether the Silero model is installed, offers the
-// explicit download (never automatic, plan 13-001d D1) and the number of connected hook clients.
+// Detector model: shows whether the Silero model is installed and offers the explicit download
+// (never automatic, plan 13-001d D1).
 const status = computed(() => speechGateModel.status);
 const running = computed(() => status.value.state === 'running');
 const ready = computed(() => status.value.present && status.value.sha256Ok);
@@ -35,7 +35,6 @@ async function refreshModel(): Promise<void> {
   await refreshModelStatus();
 }
 usePolling(refreshModel, MODEL_POLL_MS);
-usePolling(refreshHookClients, HOOK_POLL_MS);
 </script>
 
 <template>
@@ -64,9 +63,6 @@ usePolling(refreshHookClients, HOOK_POLL_MS);
     <div v-else-if="status.state === 'done' && ready" class="ra-sgate-model__done">
       Model downloaded and loaded; no restart needed.
     </div>
-    <div class="ra-gate-live-foot">
-      <span>Push-to-talk hook clients: <strong id="sgate-hook-clients">{{ speechGateModel.hookKnown ? speechGateModel.hookClients : '--' }}</strong></span>
-      <span>/api/hooks/vad/stream</span>
-    </div>
+    <SpeechGateHookCard />
   </div>
 </template>

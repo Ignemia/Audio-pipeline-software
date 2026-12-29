@@ -11,6 +11,7 @@ export const API_PATHS = {
   graphEdges: '/api/graph/edges',
   health: '/api/health',
   hookStatus: '/api/hooks/vad/status',
+  hookStream: '/api/hooks/vad/stream',
   layout: '/api/layout',
   models: '/api/models',
   monitor: '/api/monitor',
