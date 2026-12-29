@@ -77,13 +77,13 @@ $menu-lift-compact = 40px
 }
 
 .ra-add-node__subtitle {
-  font-size: var(--size-small);
+  font-size: var(--size-base);
   color: var(--text-dim);
   margin-top: 1px;
 }
 
 .ra-add-node__section {
-  font-size: var(--size-small);
+  font-size: var(--size-base);
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.5px;
@@ -149,11 +149,12 @@ $menu-lift-compact = 40px
   font-size: var(--size-base);
   font-weight: 700;
   color: var(--text-on-accent);
-  ra-flex-row(6px)
+  ra-flex-row(2px 6px)
+  flex-wrap: wrap;
 }
 
 .ra-add-node__tag {
-  font-size: var(--size-tiny);
+  font-size: var(--size-base);
   font-weight: 700;
   padding: 1px 5px;
   border-radius: var(--radius-pill);
@@ -170,14 +171,14 @@ $menu-lift-compact = 40px
 }
 
 .ra-add-node__item-desc {
-  font-size: var(--size-small);
+  font-size: var(--size-base);
   color: var(--text-muted-soft);
   line-height: 1.3;
 }
 
 .ra-add-node__action {
   padding: 4px 9px;
-  font-size: var(--size-small);
+  font-size: var(--size-base);
   font-weight: 700;
   cursor: pointer;
   border: none;

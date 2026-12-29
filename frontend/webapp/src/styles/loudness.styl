@@ -29,7 +29,7 @@ $target-zone-width = 40%
 }
 
 .ra-loudness__status {
-  font-size: var(--size-small);
+  font-size: var(--size-base);
   font-weight: 700;
   padding: 2px 8px;
   border: 1px solid;
@@ -54,7 +54,7 @@ $target-zone-width = 40%
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: var(--size-small);
+  font-size: var(--size-base);
   font-weight: 700;
   letter-spacing: 0.3px;
   text-transform: uppercase;
@@ -96,7 +96,8 @@ $target-zone-width = 40%
 .ra-loudness__values {
   ra-flex-row(8px)
   justify-content: space-between;
-  font-size: var(--size-small);
+  font-size: var(--size-base);
+  line-height: 13px;
 }
 
 // The values below the meter
@@ -107,13 +108,14 @@ $target-zone-width = 40%
   flex-direction: column;
   align-items: flex-start;
   gap: 2px;
-  padding: 7px 12px;
+  padding: 7px 9px;
   border-radius: var(--radius-box);
   color: var(--text-on-tile);
 }
 
 .ra-loudness__value strong {
   font-size: var(--size-large);
+  line-height: normal;
   white-space: nowrap;
 }
 
@@ -177,7 +179,7 @@ $target-zone-width = 40%
   position: absolute;
   top: -1px;
   background: var(--status-danger);
-  font-size: var(--size-tiny);
+  font-size: var(--size-base);
   font-weight: 700;
   padding: 1px 4px;
   border-radius: var(--radius-bar);
@@ -188,7 +190,7 @@ $target-zone-width = 40%
 }
 
 .ra-scream-guard__blocked {
-  font-size: var(--size-small);
+  font-size: var(--size-base);
   font-weight: 700;
   padding: 3px 8px;
   border: 1px solid;

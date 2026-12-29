@@ -24,7 +24,6 @@
 
 .ra-badge.is-wide, .ra-badge--fault.is-wide {
   padding: 0 6px;
-  font-size: var(--size-small);
   letter-spacing: var(--tracking-label);
 }
 
@@ -95,11 +94,17 @@
 .is-compact .ra-badge, .is-compact .ra-badge--locked, .is-compact .ra-badge--fault {
   height: 14px;
   padding: 0 2px;
-  font-size: var(--size-tiny);
+  font-size: var(--size-base);
 }
 
 // Closer letters, so that a long badge leaves the name of the node on one line
 .is-compact .ra-badge.is-wide, .is-compact .ra-badge--fault.is-wide {
+  letter-spacing: -0.8px;
+}
+
+// The longest words fit beside the name only in the smallest size.
+.is-compact .ra-badge.is-longest, .is-compact .ra-badge--fault.is-longest {
+  font-size: var(--size-tiny);
   letter-spacing: -0.7px;
 }
 

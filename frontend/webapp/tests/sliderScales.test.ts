@@ -13,8 +13,10 @@ const style = (name: string): string => readFileSync(new URL(`../src/styles/${na
 
 /** A character of the mono font is this part of its size wide. */
 const ADVANCE = 0.6001;
-const markSize = style('param-card').match(/^\.ra-param-scale \{[^}]*font-size: var\((--[\w-]+)\)/m)?.[1];
-const CHARACTER_PX = ADVANCE * Number(style('tokens').match(new RegExp(`^ +${markSize}: ([\\d.]+)px`, 'm'))?.[1]);
+const scaleRule = style('param-card').match(/^\.ra-param-scale \{([^}]*)\}/m)?.[1] ?? '';
+const markSize = scaleRule.match(/font-size: var\((--[\w-]+)\)/)?.[1];
+const MARK_SPACING_PX = Number(scaleRule.match(/letter-spacing: (-?[\d.]+)px/)?.[1] ?? 0);
+const CHARACTER_PX = ADVANCE * Number(style('tokens').match(new RegExp(`^ +${markSize}: ([\\d.]+)px`, 'm'))?.[1]) + MARK_SPACING_PX;
 // The narrowest scales are in the large window: there the cards have more padding than in a small one.
 const HALF_CARD_PX = 268;
 const COMP_CARD_PX = 282;

@@ -2,7 +2,7 @@
 
 $cut-note-side = 112px // two round buttons and their gaps
 $cut-note-compact-left = 56px // beside the add button
-$cut-note-compact-right = 190px // two small buttons with both labels
+$cut-note-compact-right = 214px // two small buttons and the longest label, "CLICK TO LISTEN"
 $label-gap = 6px
 $record-label-room = 84px // wide enough for "Stop 00:00"
 
@@ -76,7 +76,7 @@ $record-label-room = 84px // wide enough for "Stop 00:00"
   background: var(--bg-bar);
   color: var(--text-primary);
   font-family: var(--font-ui);
-  font-size: var(--size-small);
+  font-size: var(--size-base);
   font-weight: 700;
   white-space: nowrap;
 }
@@ -157,5 +157,6 @@ $record-label-room = 84px // wide enough for "Stop 00:00"
 .is-compact .ra-voice-cut__note {
   gap: 8px;
   padding: 2px 2px 2px 12px;
-  font-size: var(--size-small);
+  font-size: var(--size-base);
+  line-height: 13px; // two lines are no taller than the buttons beside them
 }

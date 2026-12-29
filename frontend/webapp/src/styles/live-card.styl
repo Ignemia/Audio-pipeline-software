@@ -52,7 +52,8 @@
 }
 
 .ra-live-card__label {
-  font-size: var(--size-tiny);
+  font-size: var(--size-base);
+  line-height: 12px;
   color: var(--text-muted);
   ra-flex-row(4px)
   justify-content: space-between;
@@ -70,6 +71,11 @@
   gap: 7px;
 }
 
+// Five tiles take two rows here anyway: three in a row keep every label on one line.
+.ra-live-card__grid:has(> :nth-child(5)):not(.is-compact *) {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
 .ra-live-card__head--next {
   margin-top: 10px;
 }
@@ -81,7 +87,7 @@
   padding: 0 14px;
   border-radius: var(--radius-pill);
   background: var(--bg-control);
-  font-size: var(--size-small);
+  font-size: var(--size-base);
   white-space: nowrap;
 }
 
@@ -103,7 +109,7 @@
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  font-size: var(--size-small);
+  font-size: var(--size-base);
   font-weight: 700;
   padding: 2px 7px;
   background: token-mix('text-muted-soft', 14%);
@@ -148,7 +154,7 @@
 .ra-io-meter__foot {
   display: flex;
   justify-content: space-between;
-  font-size: var(--size-small);
+  font-size: var(--size-base);
   color: var(--text-dim);
 }
 
@@ -165,7 +171,7 @@
 .ra-level-row {
   ra-flex-row(10px)
   color: var(--text-secondary);
-  font-size: var(--size-small);
+  font-size: var(--size-base);
   white-space: nowrap;
 }
 

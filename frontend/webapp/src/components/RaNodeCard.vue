@@ -40,7 +40,9 @@ const LONG_ROW = 24;
 /** Rows a card has room for; a long value of a card with fewer rows breaks into a second line. The styles cap it. */
 const CARD_ROWS = 3;
 /** A badge with more characters is set tighter, so that the name of the node stays whole. */
-const WIDE_BADGE = 10;
+const WIDE_BADGE = 8;
+/** Only one with more characters than this is smaller than other texts, and only in the small window. */
+const LONGEST_BADGE = 10;
 
 const pins = computed(() => pinsForLayout(props.meta.pins));
 
@@ -50,6 +52,11 @@ function valueClasses(row: CardRow): Record<string, boolean> {
   const isLong = shown + (row.extra?.length ?? 0) > LONG_ROW;
   const hasFreeRow = props.view.rows.length < CARD_ROWS;
   return { 'is-long': isLong && !hasFreeRow, 'is-long-by-extra': isLong && shown <= LONG_ROW, 'is-wrapped': isLong && hasFreeRow };
+}
+
+/** How a badge is set: the longer its text, the tighter. */
+function badgeClasses(text: string): Record<string, boolean> {
+  return { 'is-wide': text.length > WIDE_BADGE, 'is-longest': text.length > LONGEST_BADGE };
 }
 
 /** The side a pin sits on: where its wire docks it, else inputs left and the output right. */
@@ -158,12 +165,12 @@ function onCardOpen(ev: MouseEvent | KeyboardEvent): void {
         <span class="ra-node__title">{{ meta.title }}</span>
       </div>
       <span v-if="locked" class="ra-badge--locked">LOCKED</span>
-      <span v-else-if="faultState !== 'ok'" class="ra-badge--fault" :class="[`is-${faultState}`, { 'is-wide': faultBadge.length > WIDE_BADGE }]" :title="faultTooltip">{{ faultBadge }}</span>
+      <span v-else-if="faultState !== 'ok'" class="ra-badge--fault" :class="[`is-${faultState}`, badgeClasses(faultBadge)]" :title="faultTooltip">{{ faultBadge }}</span>
       <span
         v-show="!locked && faultState === 'ok'"
         :id="view.badgeId"
         class="ra-badge"
-        :class="[view.badgeClass, { 'is-wide': view.badge.length > WIDE_BADGE }]"
+        :class="[view.badgeClass, badgeClasses(view.badge)]"
         :style="view.badgeColor ? { color: view.badgeColor } : undefined"
       >{{ view.badge }}</span>
     </div>
