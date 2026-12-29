@@ -50,6 +50,7 @@ done
 SUPPORTED_RANGE="3.$OLDEST_MINOR-3.$NEWEST_MINOR"
 
 WEB_INTERFACE="$ROOT/frontend/webapp/dist/index.html"
+ONLY_DENOISE_MODELS_MISSING=3   # exit code of tools/model_fetcher: the app can download them later
 BUILD_ENDED_WITH_OLD_ONE=3    # exit code of tools/frontend_builder: the earlier build stays in use
 
 WANT_DEV=0
@@ -221,12 +222,12 @@ if ! "$VPY" -c "import sounddevice" >/dev/null 2>&1; then
 fi
 ok "Dependencies installed"
 
-# 4. Speech and AI denoise models. Exit 3: only denoise models could not be downloaded.
+# 4. Speech and AI denoise models.
 step "Checking the speech and AI Denoise models"
 "$VPY" "$ROOT/tools/model_fetcher/__init__.py" --all
 case $? in
     0) ok "Models ready" ;;
-    3) warn "Some AI Denoise models could not be downloaded. Run setup again, or download them in the app." ;;
+    "$ONLY_DENOISE_MODELS_MISSING") warn "Some AI Denoise models could not be downloaded. Run setup again, or download them in the app." ;;
     *) fail "downloading the Silero model failed (network or hash mismatch)" ;;
 esac
 

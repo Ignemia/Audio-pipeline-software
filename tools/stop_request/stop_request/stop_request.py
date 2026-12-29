@@ -6,6 +6,8 @@ import sys
 import threading
 from typing import Any
 
+from tools.stop_request.enums import StopRequestOutcome
+
 
 class StopRequest:
     """Joins the console of the server for a moment and presses Ctrl+Break in it.
@@ -18,22 +20,19 @@ class StopRequest:
     WHOLE_CONSOLE: int = 0  # as process group: everything in the console
     MAX_PROCESSES: int = 64
     ARRIVAL_TIMEOUT_S: float = 5.0
-    EXIT_SENT: int = 0
-    EXIT_NOT_SENT: int = 1
-    EXIT_USAGE: int = 2
     USAGE: str = "Usage: python tools/stop_request/__init__.py PID [PID ...]"
 
     @staticmethod
-    def s_Main(args: list[str]) -> int:
+    def s_Main(args: list[str]) -> StopRequestOutcome:
         """Ask the server with these process ids to end; 0 when it was asked."""
         try:
             if not args or not all(word.isdecimal() for word in args):
                 print(StopRequest.USAGE, file=sys.stderr)
-                return StopRequest.EXIT_USAGE
+                return StopRequestOutcome.USAGE
             is_sent = StopRequest.s_Send([int(word) for word in args])
-            return StopRequest.EXIT_SENT if is_sent else StopRequest.EXIT_NOT_SENT
+            return StopRequestOutcome.SENT if is_sent else StopRequestOutcome.NOT_SENT
         except Exception:
-            return StopRequest.EXIT_NOT_SENT
+            return StopRequestOutcome.NOT_SENT
         finally:
             pass
 

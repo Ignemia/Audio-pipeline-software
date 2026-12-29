@@ -14,7 +14,7 @@ from src.dsp_inference import (
     PinnedModelFetcher,
 )
 from tests.support.stand_in_model_spec import StandInModelSpec
-from tools.model_fetcher import ModelFetcherCli
+from tools.model_fetcher import ModelFetcherCli, ModelFetchOutcome
 
 PAYLOAD = b"pretend-onnx-bytes"
 
@@ -61,13 +61,13 @@ class TestModelSetup:
                 asked.append(url)
                 return PAYLOAD
 
-            assert ModelFetcherCli.s_Check() == ModelFetcherCli.EXIT_REQUIRED_MISSING
-            assert ModelFetcherCli.s_FetchMissing(serve) == ModelFetcherCli.EXIT_READY
+            assert ModelFetcherCli.s_Check() == ModelFetchOutcome.REQUIRED_MISSING
+            assert ModelFetcherCli.s_FetchMissing(serve) == ModelFetchOutcome.READY
             assert len(asked) == 4
             assert (tmp_path / "dpdfnet8.onnx").read_bytes() == PAYLOAD
             assert (tmp_path / PinnedModelFetcher.SILERO_LICENSE_FILE_NAME).is_file()
-            assert ModelFetcherCli.s_Check() == ModelFetcherCli.EXIT_READY
-            assert ModelFetcherCli.s_FetchMissing(serve) == ModelFetcherCli.EXIT_READY
+            assert ModelFetcherCli.s_Check() == ModelFetchOutcome.READY
+            assert ModelFetcherCli.s_FetchMissing(serve) == ModelFetchOutcome.READY
             assert len(asked) == 4
         except Exception:
             raise
@@ -77,8 +77,8 @@ class TestModelSetup:
     @pytest.mark.parametrize(
         ("broken", "expected"),
         [
-            (ModelAssetId.DPDFNET_8.value, ModelFetcherCli.EXIT_OPTIONAL_MISSING),
-            (ModelAssetId.SILERO.value, ModelFetcherCli.EXIT_REQUIRED_MISSING),
+            (ModelAssetId.DPDFNET_8.value, ModelFetchOutcome.OPTIONAL_MISSING),
+            (ModelAssetId.SILERO.value, ModelFetchOutcome.REQUIRED_MISSING),
         ],
     )
     def test_exit_code_tells_setup_which_failure_it_can_live_with(
@@ -115,17 +115,17 @@ class TestModelSetup:
         """A missing file and one that onnxruntime cannot open both stop setup, with the reason."""
         try:
             self.c_Install(monkeypatch, tmp_path)
-            assert ModelFetcherCli.s_Verify() == ModelFetcherCli.EXIT_REQUIRED_MISSING
+            assert ModelFetcherCli.s_Verify() == ModelFetchOutcome.REQUIRED_MISSING
             assert "silero" in capsys.readouterr().err.lower()
             (tmp_path / "silero.onnx").write_bytes(PAYLOAD)
             reason = "DLL load failed while importing onnxruntime_pybind11_state"
             failed = ServiceResult.s_Err(reason, StatusCode.ERROR, False)
             monkeypatch.setattr(OnnxSessionHost, "m_load", lambda _host, _path: failed)
-            assert ModelFetcherCli.s_Verify() == ModelFetcherCli.EXIT_REQUIRED_MISSING
+            assert ModelFetcherCli.s_Verify() == ModelFetchOutcome.REQUIRED_MISSING
             assert reason in capsys.readouterr().err
             opened = ServiceResult.s_Ok(True)
             monkeypatch.setattr(OnnxSessionHost, "m_load", lambda _host, _path: opened)
-            assert ModelFetcherCli.s_Verify() == ModelFetcherCli.EXIT_READY
+            assert ModelFetcherCli.s_Verify() == ModelFetchOutcome.READY
         except Exception:
             raise
         finally:

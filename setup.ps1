@@ -44,6 +44,7 @@ $SupportedRange = "3.$($MinorBounds.Minimum)-3.$($MinorBounds.Maximum)"
 $PythonSystem = 'win-amd64'     # what sysconfig.get_platform() says; also right on an ARM computer
 $WingetVcRedistId = 'Microsoft.VCRedist.2015+.x64'
 $VcRedistUrl = 'https://aka.ms/vs/17/release/vc_redist.x64.exe'
+$OnlyDenoiseModelsMissing = 3  # exit code of tools/model_fetcher: the app can download them later
 $BuildEndedWithOldOne = 3      # exit code of tools/frontend_builder: the earlier build stays in use
 
 $Paths = @('--install', '--manual', '--docker')
@@ -282,11 +283,11 @@ try {
     }
     Write-Ok 'Dependencies installed'
 
-    # 4. Speech and AI denoise models. Exit 3: only denoise models could not be downloaded.
+    # 4. Speech and AI denoise models.
     Write-Step 'Checking the speech and AI Denoise models'
     & $VenvPython (Join-Path $Root 'tools\model_fetcher\__init__.py') --all
     $modelsCode = $LASTEXITCODE
-    if ($modelsCode -eq 3) {
+    if ($modelsCode -eq $OnlyDenoiseModelsMissing) {
         Write-Notice 'Some AI Denoise models could not be downloaded. Run setup again, or download them in the app.'
     } elseif ($modelsCode -ne 0) {
         throw 'Downloading the Silero model failed (network or hash mismatch).'

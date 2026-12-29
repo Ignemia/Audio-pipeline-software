@@ -11,9 +11,10 @@ _REPO_ROOT = str(Path(__file__).resolve().parents[2])
 if _REPO_ROOT not in sys.path:
     sys.path.insert(0, _REPO_ROOT)
 
+from tools.stop_request.enums import StopRequestOutcome  # noqa: E402
 from tools.stop_request.stop_request import StopRequest  # noqa: E402
 
-__all__ = ["StopRequest"]
+__all__ = ["StopRequest", "StopRequestOutcome"]
 
 if __name__ == "__main__":
     raise SystemExit(StopRequest.s_Main(sys.argv[1:]))

@@ -15,9 +15,10 @@ _REPO_ROOT = str(Path(__file__).resolve().parents[2])
 if _REPO_ROOT not in sys.path:
     sys.path.insert(0, _REPO_ROOT)
 
+from tools.model_fetcher.enums import ModelFetchOutcome  # noqa: E402
 from tools.model_fetcher.model_fetcher_cli import ModelFetcherCli  # noqa: E402
 
-__all__ = ["ModelFetcherCli"]
+__all__ = ["ModelFetchOutcome", "ModelFetcherCli"]
 
 if __name__ == "__main__":
     if sys.argv[1:] == ["--all"]:
