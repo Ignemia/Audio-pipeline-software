@@ -37,6 +37,7 @@ class HttpControlServerService:
         """Configure bind address, static root, router, PCM and event streams, and guard."""
         try:
             self.__m_host: str = host
+            self.__m_requested_port: int = port  # 0: the system picks a free one
             self.__m_port: int = port
             self.__m_status: HttpServerStatus = HttpServerStatus.NOT_INITIATED
 
@@ -84,6 +85,15 @@ class HttpControlServerService:
         finally:
             pass
 
+    def m_get_port(self) -> int:
+        """Return the port the server listens on; before the first start, the requested one."""
+        try:
+            return self.__m_port
+        except Exception:
+            return 0
+        finally:
+            pass
+
     def m_get_server_url(self) -> str:
         """Return complete HTTP base URL."""
         try:
@@ -121,9 +131,10 @@ class HttpControlServerService:
             self.__m_shutdown_flag.clear()
 
             self.__m_server = http.server.ThreadingHTTPServer(
-                (self.__m_host, self.__m_port),
+                (self.__m_host, self.__m_requested_port),
                 partial(SimplyVoiceHttpRequestHandler, self.__m_bind_dependencies()),
             )
+            self.__m_port = self.__m_server.server_address[1]
             self.__m_server.daemon_threads = True
             # Before serving, so no early viewer is refused.
             for stream in self.__m_streams:

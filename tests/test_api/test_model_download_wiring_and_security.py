@@ -2,7 +2,6 @@
 
 import http.client
 import json
-import socket
 import time
 from pathlib import Path
 
@@ -29,9 +28,6 @@ class TestModelDownloadWiringAndSecurity:
     ) -> tuple[HttpControlServerService, int, list[int], SpyNodeCommandExecutor]:
         """Server with the model routes wired through SpeechGateApiWiring."""
         try:
-            with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
-                s.bind(("127.0.0.1", 0))
-                port = int(s.getsockname()[1])
             router = ApiRouter()
             pipeline = AudioPipelineService(graph_service=AudioGraphService())
             reloads: list[int] = []
@@ -57,11 +53,12 @@ class TestModelDownloadWiringAndSecurity:
             )
             server = HttpControlServerService(
                 host="127.0.0.1",
-                port=port,
+                port=0,
                 api_router=router,
                 origin_guard=HostOriginGuard.s_Build("127.0.0.1"),
             )
             assert server.m_start().m_is_ok()
+            port = server.m_get_port()
             return server, port, reloads, executor
         except Exception:
             raise

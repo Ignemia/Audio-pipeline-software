@@ -1,7 +1,6 @@
 """KD-014: every API route checks Host and Origin, and no response carries a CORS header."""
 
 import http.client
-import socket
 from pathlib import Path
 
 import pytest
@@ -22,9 +21,6 @@ class TestHttpOriginGuardAllRoutes:
     def c_Start(tmp_path: Path) -> tuple[HttpControlServerService, int]:
         """Start a loopback server with one GET, one POST route and one static page."""
         try:
-            with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
-                s.bind(("127.0.0.1", 0))
-                port = int(s.getsockname()[1])
             (tmp_path / "index.html").write_text("<html></html>", encoding="utf-8")
             router = ApiRouter()
             for path in PATHS:
@@ -39,12 +35,13 @@ class TestHttpOriginGuardAllRoutes:
                     )
             server = HttpControlServerService(
                 host="127.0.0.1",
-                port=port,
+                port=0,
                 webapp_dir=tmp_path,
                 api_router=router,
                 origin_guard=HostOriginGuard.s_Build("127.0.0.1"),
             )
             assert server.m_start().m_is_ok()
+            port = server.m_get_port()
             return server, port
         except Exception:
             raise

@@ -1,7 +1,6 @@
 """Integration tests for the /api/debug routes (flag gating, Host guard, tail, mark, samples)."""
 
 import json
-import socket
 import urllib.error
 import urllib.request
 from pathlib import Path
@@ -33,9 +32,6 @@ class TestDebugControllerApi:
     ) -> tuple[HttpControlServerService, int]:
         """Start a server with a DebugController for the given flags."""
         try:
-            with socket.socket() as s:
-                s.bind(("127.0.0.1", 0))
-                port = int(s.getsockname()[1])
             options = DiagnosticsOptions(dev, telemetry, tmp_path / "root")
             RuntimeLog.s_Configure(dev, tmp_path / "root" / "logs", flush_interval_s=300.0)
             capture = DebugSampleCaptureService(
@@ -56,9 +52,10 @@ class TestDebugControllerApi:
                 guard=guard,
             ).m_register_routes(router)
             server = HttpControlServerService(
-                host="127.0.0.1", port=port, api_router=router, origin_guard=guard
+                host="127.0.0.1", port=0, api_router=router, origin_guard=guard
             )
             assert server.m_start().m_is_ok()
+            port = server.m_get_port()
             return server, port
         except Exception:
             raise

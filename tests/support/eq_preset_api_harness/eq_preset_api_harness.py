@@ -32,14 +32,14 @@ class EqPresetApiHarness:
                 lambda: True,
                 threading.RLock(),
             )
-            self.m_port: int = PersistentApiHarness.s_FreePort()
             self.m_server: HttpControlServerService = HttpControlServerService(
                 host="127.0.0.1",
-                port=self.m_port,
+                port=0,
                 api_router=router,
                 origin_guard=HostOriginGuard.s_Build("127.0.0.1"),
             )
             assert self.m_server.m_start().m_is_ok()
+            self.m_port: int = self.m_server.m_get_port()
         except Exception:
             raise
         finally:

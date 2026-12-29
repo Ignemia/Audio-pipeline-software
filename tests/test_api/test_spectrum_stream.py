@@ -17,7 +17,6 @@ from src.api import (
 )
 from src.diagnostics import RuntimeLog
 from tests.support.fake_spectrum_source import FakeSpectrumSource
-from tests.support.live_api_harness import LiveApiHarness
 from tests.support.sse_test_client import SseTestClient
 
 
@@ -323,11 +322,11 @@ class TestSpectrumStream:
         """Real server on a free loopback port: frames arrive; disconnecting stops the source."""
         source = FakeSpectrumSource()
         service = SpectrumStreamService(source)
-        port = LiveApiHarness.s_FreePort()
-        server = HttpControlServerService(host="127.0.0.1", port=port, streams=(service,))
+        server = HttpControlServerService(host="127.0.0.1", port=0, streams=(service,))
         clients: list[SseTestClient] = []
         try:
             assert server.m_start().m_is_ok()
+            port = server.m_get_port()
             route = SpectrumStreamConstants.ROUTE_SPECTRUM_STREAM
             clients = [SseTestClient(port, route), SseTestClient(port, route)]
             for client in clients:
@@ -351,11 +350,10 @@ class TestSpectrumStream:
 
     def test_route_without_service_is_not_found(self) -> None:
         """A server built without the spectrum stream answers 404."""
-        port = LiveApiHarness.s_FreePort()
-        server = HttpControlServerService(host="127.0.0.1", port=port)
-        connection = http.client.HTTPConnection("127.0.0.1", port, timeout=5.0)
+        server = HttpControlServerService(host="127.0.0.1", port=0)
+        assert server.m_start().m_is_ok()
+        connection = http.client.HTTPConnection("127.0.0.1", server.m_get_port(), timeout=5.0)
         try:
-            assert server.m_start().m_is_ok()
             connection.request("GET", SpectrumStreamConstants.ROUTE_SPECTRUM_STREAM)
             assert connection.getresponse().status == 404
         except Exception:

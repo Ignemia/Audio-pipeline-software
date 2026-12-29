@@ -124,15 +124,15 @@ class PersistentApiHarness:
             ).m_register_routes(self.m_router)
             self.m_recording_ctrl.m_register_routes(self.m_router)
 
-            self.m_port: int = self.s_FreePort()
             self.m_server: HttpControlServerService = HttpControlServerService(
                 host="127.0.0.1",
-                port=self.m_port,
+                port=0,
                 api_router=self.m_router,
                 browser_audio_stream=self.m_browser_stream,
                 recording_controller=self.m_recording_ctrl,
             )
             assert self.m_server.m_start().m_is_ok()
+            self.m_port: int = self.m_server.m_get_port()
         except Exception:
             raise
         finally:

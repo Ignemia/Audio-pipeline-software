@@ -1,7 +1,6 @@
 """In-process live HTTP test harness backed by hardware-free mocks."""
 
 import json
-import socket
 import urllib.error
 import urllib.request
 from pathlib import Path
@@ -85,27 +84,15 @@ class LiveApiHarness:
             TelemetryController(self.m_telemetry).m_register_routes(self.m_router)
             self.m_recording_ctrl.m_register_routes(self.m_router)
 
-            self.m_port: int = self.s_FreePort()
             self.m_server: HttpControlServerService = HttpControlServerService(
                 host="127.0.0.1",
-                port=self.m_port,
+                port=0,
                 api_router=self.m_router,
                 browser_audio_stream=self.m_browser_stream,
                 recording_controller=self.m_recording_ctrl,
             )
             assert self.m_server.m_start().m_is_ok()
-        except Exception:
-            raise
-        finally:
-            pass
-
-    @staticmethod
-    def s_FreePort() -> int:
-        """Allocate and return free local TCP port."""
-        try:
-            with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
-                s.bind(("127.0.0.1", 0))
-                return int(s.getsockname()[1])
+            self.m_port: int = self.m_server.m_get_port()
         except Exception:
             raise
         finally:

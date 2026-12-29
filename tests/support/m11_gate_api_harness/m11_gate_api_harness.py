@@ -1,7 +1,6 @@
 """In-process persistent HTTP server harness booted in IMPLEMENTED_ONLY mode."""
 
 import json
-import socket
 import threading
 import urllib.error
 import urllib.request
@@ -167,16 +166,16 @@ class M11GateApiHarness:
             VadHookController(self.m_vad_hook).m_register_routes(self.m_router)
             self.m_recording_ctrl.m_register_routes(self.m_router)
 
-            self.m_port: int = self.s_FreePort()
             self.m_server: HttpControlServerService = HttpControlServerService(
                 host="127.0.0.1",
-                port=self.m_port,
+                port=0,
                 api_router=self.m_router,
                 browser_audio_stream=self.m_browser_stream,
                 recording_controller=self.m_recording_ctrl,
                 streams=(self.m_vad_hook,),
             )
             assert self.m_server.m_start().m_is_ok()
+            self.m_port: int = self.m_server.m_get_port()
         except Exception:
             raise
         finally:
@@ -192,18 +191,6 @@ class M11GateApiHarness:
             return ServiceResult.s_Ok(str(target))
         except Exception as exc:
             return ServiceResult.s_Err(str(exc))
-        finally:
-            pass
-
-    @staticmethod
-    def s_FreePort() -> int:
-        """Bind ephemeral localhost port and return its number."""
-        try:
-            with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
-                s.bind(("127.0.0.1", 0))
-                return int(s.getsockname()[1])
-        except Exception:
-            raise
         finally:
             pass
 

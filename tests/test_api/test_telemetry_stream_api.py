@@ -23,17 +23,6 @@ from tests.support.fake_telemetry_source import FakeTelemetrySource
 class TestTelemetryStreamApi:
     """T-M04-08..11, 14..16 against a live HttpControlServerService."""
 
-    def __m_free_port(self) -> int:
-        """Find an available TCP port."""
-        try:
-            with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
-                s.bind(("127.0.0.1", 0))
-                return int(s.getsockname()[1])
-        except Exception:
-            raise
-        finally:
-            pass
-
     def __m_start(
         self,
         source: FakeTelemetrySource,
@@ -42,7 +31,6 @@ class TestTelemetryStreamApi:
     ) -> tuple[HttpControlServerService, TelemetryStreamService, int]:
         """Start a server with a stream service, guard and status route."""
         try:
-            port = self.__m_free_port()
             stream = TelemetryStreamService(source, SseClientRegistry(max_clients), rate_hz=rate_hz)
             guard = HostOriginGuard.s_Build("127.0.0.1")
             router = ApiRouter()
@@ -51,12 +39,13 @@ class TestTelemetryStreamApi:
             ).m_register_routes(router)
             server = HttpControlServerService(
                 host="127.0.0.1",
-                port=port,
+                port=0,
                 api_router=router,
                 streams=(stream,),
                 origin_guard=guard,
             )
             assert server.m_start().m_is_ok()
+            port = server.m_get_port()
             return server, stream, port
         except Exception:
             raise

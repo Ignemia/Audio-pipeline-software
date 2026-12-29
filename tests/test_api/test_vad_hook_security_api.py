@@ -2,7 +2,6 @@
 
 import http.client
 import json
-import socket
 
 from src.api import (
     ApiRouter,
@@ -24,21 +23,19 @@ class TestVadHookSecurityApi:
     ) -> tuple[HttpControlServerService, VadHookBroadcasterService, int]:
         """Start a server exposing the hook with a Host/Origin guard."""
         try:
-            with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
-                s.bind(("127.0.0.1", 0))
-                port = int(s.getsockname()[1])
             src = FakeVoiceActivitySource()
             hook = VadHookBroadcasterService(lambda: [src], SseClientRegistry(max_clients))
             router = ApiRouter()
             VadHookController(hook).m_register_routes(router)
             server = HttpControlServerService(
                 host="127.0.0.1",
-                port=port,
+                port=0,
                 api_router=router,
                 origin_guard=HostOriginGuard.s_Build("127.0.0.1"),
                 streams=(hook,),
             )
             assert server.m_start().m_is_ok()
+            port = server.m_get_port()
             return server, hook, port
         except Exception:
             raise

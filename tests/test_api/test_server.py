@@ -16,17 +16,6 @@ from src.api import HttpControlServerService, HttpServerStatus, SimplyVoiceHttpR
 class TestHttpControlServerLifecycle:
     """Integration test suite verifying live HTTP server startup, delivery, and shutdown."""
 
-    def __m_get_free_port(self) -> int:
-        """Find an available TCP port for testing."""
-        try:
-            with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
-                s.bind(("127.0.0.1", 0))
-                return int(s.getsockname()[1])
-        except Exception:
-            raise
-        finally:
-            pass
-
     def __m_read_http_response(self, sock: socket.socket) -> bytes:
         """Read one complete Content-Length HTTP/1.1 response from an open socket."""
         try:
@@ -56,8 +45,7 @@ class TestHttpControlServerLifecycle:
     def test_server_live_lifecycle_and_static_serving(self) -> None:
         """Start server, fetch mockup pages over HTTP, and shut down cleanly."""
         try:
-            port = self.__m_get_free_port()
-            server = HttpControlServerService(host="127.0.0.1", port=port)
+            server = HttpControlServerService(host="127.0.0.1", port=0)
 
             assert server.m_get_status() == HttpServerStatus.NOT_INITIATED
             assert not server.m_is_running()
@@ -67,7 +55,10 @@ class TestHttpControlServerLifecycle:
             assert server.m_get_status() == HttpServerStatus.RUNNING
             assert server.m_is_running()
 
+            port = server.m_get_port()
+            assert port > 0
             base_url = server.m_get_server_url()
+            assert base_url.endswith(f":{port}")
 
             req = urllib.request.Request(f"{base_url}/")
             with urllib.request.urlopen(req, timeout=3.0) as resp:
@@ -123,11 +114,11 @@ class TestHttpControlServerLifecycle:
         self, capsys: pytest.CaptureFixture[str]
     ) -> None:
         """Abrupt TCP RST on idle HTTP/1.1 keep-alive sockets must not print tracebacks."""
-        port = self.__m_get_free_port()
         server = HttpControlServerService(
-            host="127.0.0.1", port=port, keep_alive_timeout_s=5.0
+            host="127.0.0.1", port=0, keep_alive_timeout_s=5.0
         )
         assert server.m_start().m_is_ok()
+        port = server.m_get_port()
         try:
             sockets: list[socket.socket] = []
             for _ in range(2):
@@ -162,11 +153,11 @@ class TestHttpControlServerLifecycle:
         self, capsys: pytest.CaptureFixture[str]
     ) -> None:
         """Idle HTTP/1.1 keep-alive connections must close cleanly after keep_alive_timeout_s."""
-        port = self.__m_get_free_port()
         server = HttpControlServerService(
-            host="127.0.0.1", port=port, keep_alive_timeout_s=0.15
+            host="127.0.0.1", port=0, keep_alive_timeout_s=0.15
         )
         assert server.m_start().m_is_ok()
+        port = server.m_get_port()
         try:
             with socket.create_connection(("127.0.0.1", port), timeout=3.0) as sock:
                 sock.sendall(
