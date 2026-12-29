@@ -28,7 +28,7 @@ class CliConstants:
     HELP_REPORT: str = "Write a JSON report (levels, telemetry, settings used)"
     HELP_OVERWRITE: str = "Allow replacing an existing output file"
     HELP_VERBOSE: str = "Print every DSP log entry and real-time event to stderr"
-    DEFAULT_BLOCK: int = 128
+    DEFAULT_BLOCK: int = DspBaseConstants.DEFAULT_BUFFER_SIZE
     MIN_BLOCK: int = 16
     MAX_BLOCK: int = DspBaseConstants.MAX_BLOCK_SAMPLES
     DEFAULT_BIT_DEPTH: str = BitDepth.FLOAT32.value
@@ -37,7 +37,13 @@ class CliConstants:
     SETTINGS_ENABLED_KEY: str = "enabled"
     SETTINGS_BYPASSED_KEY: str = "bypassed"
     SETTINGS_MODE_KEY: str = "mode"
-    SETTINGS_META_KEYS: tuple[str, ...] = ("enabled", "bypassed", "mode", "active_preset")
+    SETTINGS_PRESET_KEY: str = "active_preset"
+    SETTINGS_META_KEYS: tuple[str, ...] = (
+        SETTINGS_ENABLED_KEY,
+        SETTINGS_BYPASSED_KEY,
+        SETTINGS_MODE_KEY,
+        SETTINGS_PRESET_KEY,
+    )
     MODE_BASIC: str = "basic"
     MODE_ADVANCED: str = "adv"
     PCM24_BYTES: int = 3

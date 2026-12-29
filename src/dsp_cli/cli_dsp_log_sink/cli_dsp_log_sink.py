@@ -6,6 +6,7 @@ from collections.abc import Mapping
 
 from src.dsp_core import (
     DspEventCatalog,
+    DspEventRing,
     DspLog,
     DspLogSeverity,
     IDspLogSink,
@@ -15,7 +16,7 @@ from src.dsp_core import (
 class CliDspLogSink(IDspLogSink):
     """Quiet mode prints ERROR and above; verbose mode prints every severity and event."""
 
-    DRAIN_BATCH: int = 4096
+    DRAIN_BATCH: int = DspEventRing.DEFAULT_CAPACITY  # one drain empties a full ring
     PREFIX: str = "[dsp] "
 
     def __init__(self, verbose: bool = False) -> None:
