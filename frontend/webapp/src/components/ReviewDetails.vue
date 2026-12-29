@@ -41,28 +41,24 @@ const snapshot = computed(() => {
       <div class="ra-kpi-label">Audition Target</div>
       <div id="kpi-audition" class="ra-kpi-val ra-kpi-val--target" :title="take.audition_label">{{ take.audition_label || 'Master Output' }}</div>
     </div>
-    <div class="ra-kpi-card">
-      <div class="ra-kpi-label">Peak Delta (B − A)</div>
+    <div class="ra-kpi-card" title="Louder or quieter than the microphone at the loudest moment (B minus A)">
+      <div class="ra-kpi-label">Loudest Moment</div>
       <div id="kpi-peak-delta" class="ra-kpi-val">{{ signed(take.peak_delta_db) }}</div>
     </div>
-    <div class="ra-kpi-card">
-      <div class="ra-kpi-label">RMS Delta (B − A)</div>
+    <div class="ra-kpi-card" title="Louder or quieter than the microphone on average (B minus A)">
+      <div class="ra-kpi-label">Average Loudness</div>
       <div id="kpi-rms-delta" class="ra-kpi-val">{{ signed(take.rms_delta_db) }}</div>
     </div>
     <div class="ra-kpi-card">
       <div class="ra-kpi-label">Sample Rate</div>
       <div id="kpi-sr" class="ra-kpi-val">{{ Number(take.sample_rate || APP_SAMPLE_RATE).toLocaleString() }} Hz</div>
     </div>
-    <div class="ra-kpi-card">
-      <div class="ra-kpi-label">Aligned Frames</div>
-      <div id="kpi-frames" class="ra-kpi-val">{{ Number(take.frame_count || 0).toLocaleString() }}</div>
-    </div>
   </section>
 
   <section id="review-panel-snapshot" class="ra-snapshot-card" v-bind="panel">
-    <div class="ra-snapshot-title">Captured Pipeline &amp; Filter Parameter Snapshot</div>
+    <div class="ra-snapshot-title">Settings Used for This Recording</div>
     <div id="snapshot-grid" class="ra-snapshot-grid">
-      <div v-if="snapshot.length === 0" class="ra-snap-params">No node parameter metadata captured.</div>
+      <div v-if="snapshot.length === 0" class="ra-snap-params">No settings were saved with this recording.</div>
       <div v-for="n in snapshot" :key="n.nodeId" class="ra-snap-node" :class="{ 'is-selected': n.isSelected }">
         <div class="ra-snap-node-head">
           <span>{{ n.title }}</span>

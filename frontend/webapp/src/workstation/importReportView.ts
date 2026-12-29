@@ -1,10 +1,13 @@
 // The import report as ImportReportModal.vue shows it.
+import { NODE_CATALOG_META } from '../constants/pipelineDefaults';
 import { IMPORT_ACTIONS, SettingsTransferConstants, type ImportAction } from '../constants/settingsTransfer';
 import { list, record } from './apiValues';
 
 /** One field of the import report. */
 export interface ImportReportRow {
   path: string;
+  /** The setting in words. */
+  name: string;
   action: string;
   from: string;
   to: string;
@@ -23,6 +26,19 @@ function formatValue(value: unknown): string {
   if (value === null || value === undefined) return '—';
   if (typeof value === 'object') return Array.isArray(value) ? 'array' : 'object';
   return String(value);
+}
+
+/** A setting key as words: `closeThresh` reads "Close threshold". */
+function settingName(key: string): string {
+  const words = key.replace(/([a-z0-9])([A-Z])/g, '$1 $2').split(/[_\s]+/);
+  const text = words.map((word) => SettingsTransferConstants.KEY_WORDS[word.toLowerCase()] ?? word.toLowerCase()).join(' ');
+  return text.charAt(0).toUpperCase() + text.slice(1);
+}
+
+/** The name of a part of the settings: a node by its card title, anything else by its key. */
+function partName(key: string): string {
+  const node = (NODE_CATALOG_META as Record<string, { cardTitle: string } | undefined>)[key];
+  return node?.cardTitle ?? settingName(key);
 }
 
 /** How many fields had each result. */
@@ -54,11 +70,12 @@ export function buildReportGroups(report: Record<string, unknown> | null): Impor
     const key = parts.length > 1 ? parts.slice(0, 2).join('.') : parts[0];
     const groupKey = `${section}::${key}`;
     if (!grouped.has(groupKey)) {
-      grouped.set(groupKey, { title: key, section, rows: [] });
+      grouped.set(groupKey, { title: partName(parts[1] ?? head), section, rows: [] });
       order.push(groupKey);
     }
     grouped.get(groupKey)!.rows.push({
       path,
+      name: parts.length > 2 ? settingName(parts.slice(2).join(' ')) : partName(parts[1] ?? head),
       action: String(entry.action ? entry.action : 'skipped'),
       from: formatValue(entry.from),
       to: formatValue(entry.to),

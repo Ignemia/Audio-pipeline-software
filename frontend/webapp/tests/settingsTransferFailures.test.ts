@@ -130,8 +130,8 @@ test('the report counts each action and groups the rows by section', () => {
   assert.deepEqual(buildReportChips(report).map((chip) => `${chip.label} ${chip.count}`), ['Applied 2', 'Clamped 0', 'Rejected 1', 'Skipped 0']);
   assert.deepEqual(buildReportNotes(report), ['upgraded', '']);
   const groups = buildReportGroups(report);
-  assert.deepEqual(groups.map((group) => [group.section, group.title, group.rows.length]), [['Node parameters', 'nodes.gate', 2], ['mystery', 'mystery', 1]]);
-  assert.deepEqual(groups[0].rows[0], { path: 'nodes.gate.thresh', action: 'clamped', from: '-200', to: '-90', reason: 'below range' });
+  assert.deepEqual(groups.map((group) => [group.section, group.title, group.rows.length]), [['Node parameters', 'Noise Gate', 2], ['mystery', 'Mystery', 1]]);
+  assert.deepEqual(groups[0].rows[0], { path: 'nodes.gate.thresh', name: 'Threshold', action: 'clamped', from: '-200', to: '-90', reason: 'below range' });
   assert.deepEqual([groups[0].rows[1].from, groups[0].rows[1].to], ['—', 'array']);
   assert.deepEqual([groups[1].rows[0].action, groups[1].rows[0].from], ['skipped', 'object']);
   assert.deepEqual([buildReportGroups(null), buildReportNotes({ notes: 'x' })], [[], []]);

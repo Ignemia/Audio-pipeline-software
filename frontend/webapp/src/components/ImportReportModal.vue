@@ -29,11 +29,14 @@ function close(): void {
       </div>
       <div id="import-report-groups" class="ra-import-report-groups">
         <template v-if="groups.length > 0">
+          <div class="ra-import-report-row ra-import-report-head">
+            <span>Setting</span><span>Result</span><span>In the file</span><span>Now used</span><span>Why</span>
+          </div>
           <div v-for="g in groups" :key="`${g.section}::${g.title}`" class="ra-import-report-group">
             <div class="ra-import-report-group-title"><span>{{ g.title }}</span><span>{{ g.section }} · {{ g.rows.length }}</span></div>
             <div class="ra-import-report-rows">
               <div v-for="(r, i) in g.rows" :key="i" class="ra-import-report-row">
-                <span class="ra-import-cell ra-import-path">{{ r.path }}</span>
+                <span class="ra-import-cell ra-import-path" :title="r.path">{{ r.name }}</span>
                 <span class="ra-import-cell ra-import-action" :class="`ra-import-${r.action}`">{{ r.action }}</span>
                 <span class="ra-import-cell">{{ r.from }}</span>
                 <span class="ra-import-cell">{{ r.to }}</span>
@@ -46,7 +49,6 @@ function close(): void {
       </div>
     </div>
     <div class="ra-modal-footer">
-      <button class="ra-btn-secondary" @click="close">Close</button>
       <button class="ra-btn-primary" @click="close">Done</button>
     </div>
   </AppDialog>

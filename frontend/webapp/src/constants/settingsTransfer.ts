@@ -25,6 +25,11 @@ export class SettingsTransferConstants {
     persist: 'Local storage',
     $: 'Settings file',
   };
+  /** Words of a setting key that read differently in a name. */
+  static KEY_WORDS: Record<string, string> = {
+    db: 'dB', hz: 'Hz', ms: 'ms', pct: '%', rms: 'RMS', thresh: 'threshold', hpf: 'high-pass', lpf: 'low-pass',
+    res: 'residual', dtd: 'double-talk',
+  };
   static TOASTS = {
     fileTooLarge: 'Import refused: the file is larger than 1 MiB.',
     fileNotJson: 'Import refused: the file is not valid JSON.',
