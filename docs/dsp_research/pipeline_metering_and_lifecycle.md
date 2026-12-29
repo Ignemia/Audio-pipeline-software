@@ -28,12 +28,12 @@
 ### 2.2 `KD-003` Audition Shadow Clone Lifecycle & Reset Invariant
 - **Defect Summary (resolved in M11.2 Step 4)**: the reset of all nodes reset the crossfader and every graph node, but not the audition shadow pool.
 - **Consequence**: During Solo/Multi audition transitions, pooled clones of the `AuditionShadowPool` (active and previous) retained stale filter states (IIR memory, PBFDAF weights, noise gate envelopes, STFT ring buffers) across pipeline sample-rate changes or reset actions.
-- **Fix**: `AudioPipelineService.m_reset_all_nodes() -> bool` also calls `m_reset_all()` of the shadow pool; `tests/test_dsp_graph/test_reset_all_nodes.py::TestResetAllNodes` verifies that the shadow clones are reset.
+- **Fix**: `AudioPipelineService.m_update_sample_rate()`, which runs at every audio start, resets the graph nodes and, through `AuditionRenderer.m_configure_rate()`, calls `m_reset_all()` of the shadow pool; `tests/test_dsp_graph/test_reset_all_nodes.py::TestResetAllNodes` verifies that the shadow clones are reset.
 
 ### 2.3 Set-Based DAG Isomorphism Guard in `SettingsSchemaMigrator`
 - **Defect Summary (resolved)**: the V1-to-V2 and V2-to-V3 steps of `SettingsSchemaMigrator` compared `norm_active` and `edge_pairs` using ordered tuple equality (`norm_active == cls.V2_TEST_ENV_NODES and edge_pairs == cls.V2_TEST_ENV_EDGES`).
 - **Real-World Failure Mode**: When users enabled AEC or Gate via `+ Add Filter` in earlier sessions, `active_nodes` was appended (`["input", "output", "aec", "gate"]`) or edges were serialized in creation order rather than topological order. Even when the graph represented the exact uncustomized legacy `gate -> aec` chain, ordered tuple equality silently failed and left V2 users stranded with `gate -> aec` instead of migrating to canonical `aec -> gate`.
-- **Canonical Set-Isomorphism Predicate (`Config_Matches_Topology`, `src/config/settings_schema_migrator/utils.py`)**:
+- **Canonical Set-Isomorphism Predicate (`SettingsUpgradeHelper.c_IsSameChain`, `src/config/settings_upgrade_helper/settings_upgrade_helper.py`)**:
   Two finite simple DAG configurations `(V, E)` and `(V_exp, E_exp)` match uncustomized defaults iff:
   $$|V| = |V_{\text{exp}}| \;\land\; \operatorname{frozenset}(V) = \operatorname{frozenset}(V_{\text{exp}}) \;\land\; |E| = |E_{\text{exp}}| \;\land\; \operatorname{frozenset}(E) = \operatorname{frozenset}(E_{\text{exp}})$$
   Checking cardinality + set equality repairs permutation differences without misclassifying genuinely custom graphs (e.g. removed nodes, added custom edges, or bypassed AEC).
@@ -44,7 +44,7 @@
 
 1. **Golden Vector Telemetry Isolation**: `GoldenVectorSuite.c_TelemetryArrays()` only extracts `custom_metrics` (not `peak_dbfs` / `rms_dbfs`), and standalone unit runs invoke `node.m_process()` rather than `AudioPipelineService`, guaranteeing zero impact on `tests/test_golden/test_golden_vectors.py`.
 2. **Empty-Buffer & Bypass Guard on `LevelMeter.s_PeakDbfs()`**: an empty block gives `DspBaseConstants.SILENCE_DBFS` (`-120.0`) instead of raising `ValueError: zero-size array to reduction operation maximum`. When a node is bypassed inside `AudioNode.m_process()`, `ChainExecutor.s_Run()` passes the passthrough buffer cleanly so its telemetry meter still reflects live pass-through signal amplitude alongside `is_bypassed=True`.
-3. **Architecture Dependency & Layout Integrity**: `LevelMeter.s_PeakDbfs()` keeps `src/dsp_math/level_meter/level_meter.py` strictly single-class and lets `MeterBallisticsCalculator.s_ComputeInstantDbfs()` reuse `LevelMeter.s_PeakDbfs()` & `LevelMeter.s_RmsDbfs()` directly (one home per formula!).
+3. **Architecture Dependency & Layout Integrity**: `LevelMeter.s_PeakDbfs()` keeps `src/dsp_math/level_meter/level_meter.py` strictly single-class and lets `MeterBallisticsCalculator.m_update()` reuse `LevelMeter.s_PeakDbfs()` & `LevelMeter.s_RmsDbfs()` directly (one home per formula!).
 
 ---
 
@@ -54,16 +54,16 @@
 | :--- | :---: | :--- |
 | `LevelMeter.s_PeakDbfs()` floor | `DspBaseConstants.SILENCE_DBFS` (`-120.0 dBFS`) | Project definition: clamp at the silence floor + empty-array guard |
 | `ChainExecutor.s_Run()` | Updates `node.m_get_telemetry().m_update_levels(...)` | Keeps `src/dsp_core` below `src/dsp_math` per `test_all_edges_allowed` **[PML-4]** |
-| `AudioPipelineService.m_reset_all_nodes()` | Calls `m_reset_all()` of the shadow pool | Resolves `KD-003` stale shadow clone memory across resets |
-| `Config_Matches_Topology()` | Cardinality + `frozenset` equality on nodes & edges | Upgrades permuted legacy V1/V2 graphs to V3 while protecting custom topologies |
+| `AudioPipelineService.m_update_sample_rate()` | Resets every node and, through `AuditionRenderer.m_configure_rate()`, the shadow pool (`m_reset_all()`) | Resolves `KD-003` stale shadow clone memory across resets |
+| `SettingsUpgradeHelper.c_IsSameChain()` | Cardinality + `frozenset` equality on nodes & edges | Upgrades permuted legacy V1/V2 graphs to V3 while protecting custom topologies |
 
 ---
 
 ## 5. Direct Mapping to Simply Voice Classes
 
 - [`LevelMeter`](../../src/dsp_math/level_meter/level_meter.py): `s_PeakDbfs(samples: np.ndarray) -> float` with empty-buffer safety and single-source clamp (`-120.0 dBFS`).
-- [`MeterBallisticsCalculator`](../../src/visualizer/meter_ballistics_calculator/meter_ballistics_calculator.py): Reuses `LevelMeter.s_PeakDbfs()` directly inside `s_ComputeInstantDbfs()`.
+- [`MeterBallisticsCalculator`](../../src/visualizer/meter_ballistics_calculator/meter_ballistics_calculator.py): `m_update()` uses `LevelMeter.s_PeakDbfs()` and `LevelMeter.s_RmsDbfs()` directly.
 - [`AudioNode`](../../src/dsp_core/audio_node/audio_node.py): `m_reset()` resets telemetry `peak_dbfs` / `rms_dbfs` to `DspBaseConstants.SILENCE_DBFS` without adding external imports.
-- [`AudioPipelineService`](../../src/dsp_graph/audio_pipeline_service/audio_pipeline_service.py): `m_reset_all_nodes()` also resets the shadow pool (`KD-003`, resolved); the node levels are set by `ChainExecutor.s_Run()`.
-- [`SettingsSchemaMigrator`](../../src/config/settings_schema_migrator/settings_schema_migrator.py): its V1-to-V2 and V2-to-V3 steps use the set-based check `Config_Matches_Topology()` (`utils.py` beside it).
+- [`AudioPipelineService`](../../src/dsp_graph/audio_pipeline_service/audio_pipeline_service.py): `m_update_sample_rate()` also resets the shadow pool (`KD-003`, resolved); the node levels are set by `ChainExecutor.s_Run()`.
+- [`SettingsSchemaMigrator`](../../src/config/settings_schema_migrator/settings_schema_migrator.py): its V1-to-V2, V2-to-V3 and V3-to-V4 steps (`SettingsUpgradeV1` to `SettingsUpgradeV3`) use the set-based check `SettingsUpgradeHelper.c_IsSameChain()`.
 - [`TestResetAllNodes`](../../tests/test_dsp_graph/test_reset_all_nodes.py) & [`KNOWN_DEFECTS.md`](../../KNOWN_DEFECTS.md): pinned shadow reset assertion; `KD-003` is resolved.
