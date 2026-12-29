@@ -19,11 +19,13 @@ from src.api.device_controller import DeviceController
 from src.api.engine_control_controller import EngineControlController
 from src.api.enums import HttpMethod, HttpServerStatus
 from src.api.eq_preset_controller import EqPresetController
+from src.api.event_stream_responder import EventStreamResponder
 from src.api.graph_controller import GraphController
 from src.api.graph_edge_parser import GraphEdgeParser
 from src.api.graph_edge_parser_constants import GraphEdgeParserConstants
 from src.api.health_controller import HealthController
 from src.api.host_origin_guard import HostOriginGuard
+from src.api.http_answer_sender import HttpAnswerSender
 from src.api.http_control_server_service import HttpControlServerService
 from src.api.http_server_constants import HttpServerConstants
 from src.api.http_status_mapper import HttpStatusMapper
@@ -33,11 +35,13 @@ from src.api.mime_type_catalog import MimeTypeCatalog
 from src.api.model_controller import ModelController
 from src.api.model_download_service import ModelDownloadService, ModelDownloadState
 from src.api.model_download_source import ModelDownloadSource
+from src.api.monitor_stream_responder import MonitorStreamResponder
 from src.api.node_controller import NodeController
 from src.api.node_update_request import NodeUpdateRequest
 from src.api.output_routing_constants import OutputRoutingConstants
 from src.api.output_routing_controller import OutputRoutingController
 from src.api.profile_controller import ProfileController
+from src.api.recording_audio_responder import RecordingAudioResponder
 from src.api.recording_controller import RecordingController
 from src.api.settings_answer_builder import SettingsAnswerBuilder
 from src.api.settings_controller import SettingsController
@@ -127,4 +131,8 @@ __all__ = [
     "VadHookConstants",
     "VadHookController",
     "WireJsonEncoder",
+    "RecordingAudioResponder",
+    "MonitorStreamResponder",
+    "HttpAnswerSender",
+    "EventStreamResponder",
 ]

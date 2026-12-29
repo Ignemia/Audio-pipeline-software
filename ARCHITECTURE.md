@@ -528,15 +528,15 @@ simply-voice/
     ├── app_metadata/           # AppMetadata: name and version of the application
     ├── package_info_base/      # PackageInfoBase: base of the package descriptors
     ├── version_constants/      # VersionConstants: the release version
-    ├── api/                    # one class per directory (65): HttpControlServerService, SimplyVoiceHttpRequestHandler, ApiRouter, controllers (also denoise, model and profile), ModelDownloadService, SSE/stream services, HostOriginGuard, DebugController
+    ├── api/                    # one class per directory (69): HttpControlServerService, SimplyVoiceHttpRequestHandler, ApiRouter, controllers (also denoise, model and profile), ModelDownloadService, SSE/stream services, HostOriginGuard, DebugController
     │   api_package_info, api_response_keys, api_route, api_route_constants, api_router, audio_stream_constants, audition_controller,
     │   base_api_controller, base_sse_stream_service, calibration_saver, controller_constants, deadline_socket_reader, debug_controller,
-    │   debug_route_constants, denoise_controller, device_controller, engine_control_controller, eq_preset_controller, graph_controller,
-    │   graph_edge_parser, graph_edge_parser_constants, health_controller, host_origin_guard,
+    │   debug_route_constants, denoise_controller, device_controller, engine_control_controller, eq_preset_controller, event_stream_responder, graph_controller,
+    │   graph_edge_parser, graph_edge_parser_constants, health_controller, host_origin_guard, http_answer_sender,
     │   http_control_server_service, http_handler_dependencies, http_server_constants, http_status_mapper, i_recording_file_resolver,
     │   i_sse_stream_service, mime_type_catalog, model_controller,
-    │   model_download_constants, model_download_record, model_download_service, model_download_source, node_controller, node_update_request, output_routing_constants, output_routing_controller,
-    │   profile_controller, recording_controller, request_gate, resolved_input_device, simply_voice_http_request_handler, settings_answer_builder, settings_controller,
+    │   model_download_constants, model_download_record, model_download_service, model_download_source, monitor_stream_responder, node_controller, node_update_request, output_routing_constants, output_routing_controller,
+    │   profile_controller, recording_audio_responder, recording_controller, request_gate, resolved_input_device, simply_voice_http_request_handler, settings_answer_builder, settings_controller,
     │   settings_layout_updater, socket_peer_probe, speaker_capture_switch, spectrum_stream_constants, spectrum_stream_service,
     │   sse_client_channel, sse_client_registry, sse_packet_serializer, sse_stream_constants, static_asset_service, telemetry_controller,
     │   telemetry_stream_constants, telemetry_stream_packet_keys, telemetry_stream_service, vad_health_reporter,

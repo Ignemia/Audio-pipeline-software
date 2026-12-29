@@ -6,9 +6,6 @@
     "src/app/game_warning_window/game_warning_window.py": 1,
     "src/win32/global_hotkey_listener/global_hotkey_listener.py": 1
   },
-  "'__m_stream_browser_monitor_pcm': only assignments and definitions may stand before the try block": {
-    "src/api/simply_voice_http_request_handler/simply_voice_http_request_handler.py": 1
-  },
   "'m_request_restart': only assignments and definitions may stand before the try block": {
     "src/app/app_restart_service/app_restart_service.py": 1
   },

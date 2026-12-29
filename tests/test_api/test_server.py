@@ -13,7 +13,12 @@ from unittest.mock import MagicMock
 
 import pytest
 
-from src.api import HttpControlServerService, HttpServerStatus, SimplyVoiceHttpRequestHandler
+from src.api import (
+    HttpAnswerSender,
+    HttpControlServerService,
+    HttpServerStatus,
+    SimplyVoiceHttpRequestHandler,
+)
 
 
 class TestHttpControlServerLifecycle:
@@ -235,13 +240,9 @@ class TestHttpControlServerLifecycle:
     def test_answers_send_non_finite_numbers_as_null(self) -> None:
         """A browser cannot parse Infinity or NaN, so no REST answer may carry them."""
         try:
-            handler = object.__new__(SimplyVoiceHttpRequestHandler)
-            handler.send_response = MagicMock()
-            handler.send_header = MagicMock()
-            handler.end_headers = MagicMock()
-            handler.wfile = MagicMock()
+            handler = MagicMock()
             payload: dict[str, object] = {"gain": float("inf"), "levels": [float("nan"), 1.5]}
-            assert handler.m_send_json_response(200, payload)
+            assert HttpAnswerSender(handler).m_send_json(200, payload)
             sent = handler.wfile.write.call_args.args[0]
             assert json.loads(sent) == {"gain": None, "levels": [None, 1.5]}
         except Exception:
@@ -263,15 +264,10 @@ class TestHttpControlServerLifecycle:
             assert handler.handle_one_request() is False
             assert handler.close_connection is True
 
-            handler_w = object.__new__(SimplyVoiceHttpRequestHandler)
+            handler_w = MagicMock()
             handler_w.close_connection = initial_close
-            handler_w.send_response = MagicMock()
-            handler_w.send_header = MagicMock()
-            handler_w.end_headers = MagicMock()
-            mock_wfile = MagicMock()
-            mock_wfile.write.side_effect = BrokenPipeError("client gone")
-            handler_w.wfile = mock_wfile
-            assert handler_w.m_send_bytes_response(200, "text/plain", b"hi") is False
+            handler_w.wfile.write.side_effect = BrokenPipeError("client gone")
+            assert HttpAnswerSender(handler_w).m_send_bytes(200, "text/plain", b"hi") is False
             assert handler_w.close_connection is True
         except Exception:
             raise
