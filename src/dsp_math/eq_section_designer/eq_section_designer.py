@@ -81,8 +81,8 @@ class EqSectionDesigner:
             zeros = (b0, 0.5 * (root0 - root1), -big_b2 / (4.0 * b0))
             poles = (1.0, a1, a2)
             top, bottom = (zeros, poles) if gain_db >= 0.0 else (poles, zeros)
-            row[0:3] = top
-            row[3:6] = bottom
+            # Section order: b0, b1, b2, a0, a1, a2; dividing by a0 makes it 1.
+            row[:] = (*top, *bottom)
             row /= bottom[0]
             return True
         except Exception:
@@ -139,12 +139,13 @@ class EqSectionDesigner:
             beta = math.sqrt(amp) * math.sin(w0) / quality
             plus, minus = amp + 1.0, amp - 1.0
             a0 = plus + side * minus * cos_w0 + beta
-            row[0] = amp * (plus - side * minus * cos_w0 + beta) / a0
-            row[1] = side * 2.0 * amp * (minus - side * plus * cos_w0) / a0
-            row[2] = amp * (plus - side * minus * cos_w0 - beta) / a0
-            row[3] = 1.0
-            row[4] = -side * 2.0 * (minus + side * plus * cos_w0) / a0
-            row[5] = (plus + side * minus * cos_w0 - beta) / a0
+            b0 = amp * (plus - side * minus * cos_w0 + beta) / a0
+            b1 = side * 2.0 * amp * (minus - side * plus * cos_w0) / a0
+            b2 = amp * (plus - side * minus * cos_w0 - beta) / a0
+            a1 = -side * 2.0 * (minus + side * plus * cos_w0) / a0
+            a2 = (plus + side * minus * cos_w0 - beta) / a0
+            # Section order: b0, b1, b2, 1, a1, a2 (a0 is divided out).
+            row[:] = (b0, b1, b2, 1.0, a1, a2)
             return True
         except Exception:
             return False

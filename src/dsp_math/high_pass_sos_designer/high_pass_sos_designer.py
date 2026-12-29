@@ -58,12 +58,9 @@ class HighPassSosDesigner:
     def c_WriteIdentitySection(dst_row: np.ndarray) -> bool:
         """Write the pass-through section [1, 0, 0, 1, 0, 0] into dst_row."""
         try:
-            dst_row[0] = DspConstants.UNITY
-            dst_row[1] = DspConstants.ZERO
-            dst_row[2] = DspConstants.ZERO
-            dst_row[3] = DspConstants.UNITY
-            dst_row[4] = DspConstants.ZERO
-            dst_row[5] = DspConstants.ZERO
+            # Section order: b0, b1, b2, a0, a1, a2 (see BiquadSosCascade.SOS_COLUMNS).
+            unity, zero = DspConstants.UNITY, DspConstants.ZERO
+            dst_row[:] = (unity, zero, zero, unity, zero, zero)
             return True
         except Exception:
             return False
@@ -77,12 +74,9 @@ class HighPassSosDesigner:
             # k = tan(pi * fc / fs), the bilinear prewarp
             k = math.tan(math.pi * float(cutoff_hz) / float(sample_rate))
             norm = DspConstants.UNITY / (DspConstants.UNITY + k)
-            dst_row[0] = norm
-            dst_row[1] = -norm
-            dst_row[2] = DspConstants.ZERO
-            dst_row[3] = DspConstants.UNITY
-            dst_row[4] = (k - DspConstants.UNITY) * norm
-            dst_row[5] = DspConstants.ZERO
+            # Section order: b0, b1, b2, a0, a1, a2 (see BiquadSosCascade.SOS_COLUMNS).
+            a1 = (k - DspConstants.UNITY) * norm
+            dst_row[:] = (norm, -norm, DspConstants.ZERO, DspConstants.UNITY, a1, DspConstants.ZERO)
             return True
         except Exception:
             return False
@@ -103,12 +97,10 @@ class HighPassSosDesigner:
             alpha = math.sin(w0) / (2.0 * float(q_factor))
             inv_a0 = DspConstants.UNITY / (DspConstants.UNITY + alpha)
             b0 = (DspConstants.UNITY + cos_w0) * 0.5 * inv_a0
-            dst_row[0] = b0
-            dst_row[1] = -2.0 * b0
-            dst_row[2] = b0
-            dst_row[3] = DspConstants.UNITY
-            dst_row[4] = -2.0 * cos_w0 * inv_a0
-            dst_row[5] = (DspConstants.UNITY - alpha) * inv_a0
+            # Section order: b0, b1, b2, a0, a1, a2 (see BiquadSosCascade.SOS_COLUMNS).
+            a1 = -2.0 * cos_w0 * inv_a0
+            a2 = (DspConstants.UNITY - alpha) * inv_a0
+            dst_row[:] = (b0, -2.0 * b0, b0, DspConstants.UNITY, a1, a2)
             return True
         except Exception:
             return False

@@ -20,9 +20,10 @@ class SosResponseEvaluator:
             z1 = np.exp(-1j * w)
             z2 = z1 * z1
             total = np.zeros(w.shape, dtype=np.float64)
-            for row in np.asarray(sos, dtype=np.float64):
-                num = row[0] + row[1] * z1 + row[2] * z2
-                den = row[3] + row[4] * z1 + row[5] * z2
+            # Section order: b0, b1, b2, a0, a1, a2 (see BiquadSosCascade.SOS_COLUMNS).
+            for b0, b1, b2, a0, a1, a2 in np.asarray(sos, dtype=np.float64):
+                num = b0 + b1 * z1 + b2 * z2
+                den = a0 + a1 * z1 + a2 * z2
                 if np.any(den == 0):
                     raise ValueError("SOS denominator is zero on the unit circle")
                 mag = np.maximum(np.abs(num / den), SosResponseEvaluator.MAG_FLOOR)
