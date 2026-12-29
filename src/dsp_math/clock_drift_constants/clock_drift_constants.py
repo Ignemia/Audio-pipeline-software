@@ -18,6 +18,9 @@ class ClockDriftConstants:
     PI_INIT_BANDWIDTH_HZ: float = 0.25
     PI_INIT_DURATION_S: float = 3.0
     PI_STEADY_BANDWIDTH_HZ: float = 0.05
+    # Fill-level loop: smoothing of the measured fill and length of the fast start.
+    FILL_SMOOTH_S: float = 0.2
+    FILL_INIT_DURATION_S: float = 2.0
     MAX_DRIFT_RATIO: float = 0.005
     PPM_SCALE: float = 1_000_000.0
     UNITY_RATIO_DEADBAND: float = 1e-7

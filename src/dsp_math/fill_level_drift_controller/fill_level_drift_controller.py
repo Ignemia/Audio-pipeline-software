@@ -16,9 +16,6 @@ class FillLevelDriftController:
     output sample, so a too-full ring drains back toward the target.
     """
 
-    FILL_SMOOTH_S: float = 0.2
-    INIT_DURATION_S: float = 2.0
-
     def __init__(
         self,
         sample_rate: int = DspBaseConstants.DEFAULT_SAMPLE_RATE,
@@ -51,12 +48,12 @@ class FillLevelDriftController:
         """Return the step ratio for the next producer block given the current ring fill."""
         try:
             tb = float(max(1, block_frames)) / self.__m_rate
-            alpha = DspConstants.UNITY - math.exp(-tb / self.FILL_SMOOTH_S)
+            alpha = DspConstants.UNITY - math.exp(-tb / ClockDriftConstants.FILL_SMOOTH_S)
             self.__m_fill_ema += alpha * (float(fill_samples) - self.__m_fill_ema)
             self.__m_elapsed_s += tb
             bw = (
                 ClockDriftConstants.PI_INIT_BANDWIDTH_HZ
-                if self.__m_elapsed_s < self.INIT_DURATION_S
+                if self.__m_elapsed_s < ClockDriftConstants.FILL_INIT_DURATION_S
                 else ClockDriftConstants.PI_STEADY_BANDWIDTH_HZ
             )
             wn = DspConstants.TWO_PI * bw
