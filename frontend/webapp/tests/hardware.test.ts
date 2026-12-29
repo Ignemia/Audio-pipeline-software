@@ -10,6 +10,7 @@ const { readHardwareReport } = await import('../src/workstation/hardwareApi.ts')
 const { default: RaSettingsComputer } = await import('../src/components/RaSettingsComputer.vue');
 const { default: RaDenoiseDeviceCard } = await import('../src/components/panels/RaDenoiseDeviceCard.vue');
 const { denoiseStore } = await import('../src/workstation/denoiseStore.ts');
+const { windowSize } = await import('../src/workstation/wsState.ts');
 
 const HARDWARE = 'GET /api/hardware';
 const TIGHT = { id: 'model_tight', node_id: 'denoise', model: 'dpdfnet8', device: 'cpu', basis: 'measured', numbers: { p95_ms: 8.24, limit_ms: 10 } };
@@ -75,6 +76,32 @@ test('the hint is only for the chosen model on its device', () => {
     assert.equal(page.findAll('#ra-denoise-heavy').length, count, model);
     unmount();
   }
+});
+
+/** The texts below the two lists of the device card: which of trouble, hint and usual line are shown. */
+function deviceCardTexts(node: object, hasLiveTab: boolean): string[] {
+  denoiseStore.status = { devices: DEVICES, models: [], inworld: {}, npu: {}, node } as unknown as typeof denoiseStore.status;
+  const { page, unmount } = mountComponent(RaDenoiseDeviceCard, { nodeState: { model: 'dpdfnet8', device: 'cpu', failPolicy: 'mute' }, hasLiveTab });
+  const shown = ['trouble', 'heavy', 'restart-hint'].filter((id) => page.findAll(`#ra-denoise-${id}`).length > 0);
+  const words = page.findAll('#ra-denoise-trouble').map((line) => line.textContent);
+  unmount();
+  return [...shown, ...words];
+}
+
+test('the first tab says that no noise is removed where the live card is a tab of its own', () => {
+  const before = { ...windowSize };
+  Object.assign(windowSize, { width: 720, height: 480 });
+  const paused = "Noise removal paused: the PC can't keep up. Your microphone is muted.";
+  assert.deepEqual(deviceCardTexts({ health: 'dry' }, true), ['trouble', paused]);
+  assert.match(deviceCardTexts({ health: 'missing_model' }, true)[1], /^Noise removal is not active/);
+  assert.match(deviceCardTexts({ health: 'fault' }, true)[1], /pick another model/);
+  assert.deepEqual(deviceCardTexts({ health: 'dry' }, false), ['restart-hint'], 'the live card above the tabs says it');
+  assert.deepEqual(deviceCardTexts({ health: 'running' }, true), ['restart-hint']);
+  assert.deepEqual(deviceCardTexts({ health: 'dry', restart_required: true }, true), ['restart-hint']);
+  hardwareStore.report = readHardwareReport(REPORT);
+  assert.deepEqual(deviceCardTexts({ health: 'dry' }, true), ['trouble', paused], 'one text in a low window');
+  assert.deepEqual(deviceCardTexts({ health: 'running' }, true), ['heavy']);
+  Object.assign(windowSize, before);
 });
 
 test('a guess is called one, and a number stands only where there is one', () => {

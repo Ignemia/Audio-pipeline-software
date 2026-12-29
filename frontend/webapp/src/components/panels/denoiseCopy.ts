@@ -1,6 +1,6 @@
 // Plain-language texts of the AI Denoise popup.
 import type { DenoiseDevice, DenoiseModel, DenoiseStatus } from '../../workstation/denoiseApi';
-import { denoiseEngineName } from '../../constants/denoiseConstants';
+import { DENOISE_TROUBLED, denoiseEngineName } from '../../constants/denoiseConstants';
 import { DENOISE_FAIL_LABEL } from '../../constants/settingLabels';
 
 const NPU_NEEDS_DOWNLOAD = 'The AI processor needs an extra download first.';
@@ -24,6 +24,12 @@ export function statusHeadline(status: DenoiseStatus | null, isMuted: boolean, i
   if (health === 'warming_up') return 'Starting the noise remover…';
   if (health === 'running') return asleep ? 'Resting while you are silent.' : `Running ${denoiseEngineName(engine)}.`;
   return sentence(message || 'Noise removal is off');
+}
+
+/** The same sentence while no noise is removed although it should be; else empty. */
+export function troubleText(status: DenoiseStatus | null, isMuted: boolean, isOffline: boolean): string {
+  const isTroubled = !isOffline && DENOISE_TROUBLED.some((health) => health === status?.node.health);
+  return isTroubled ? statusHeadline(status, isMuted, isOffline) : '';
 }
 
 /** Which model runs on which device. */

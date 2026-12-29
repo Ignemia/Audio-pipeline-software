@@ -9,13 +9,17 @@ import type { ReadOutcome } from '../../workstation/deviceOptions';
 import { settingsOf } from '../../workstation/nodeSettings';
 import { isTightDialog } from '../../workstation/windowLayout';
 import { applyPopupToggle } from '../../workstation/wsPopup';
-import { NPU_HINT_ON_MODELS_TAB, NPU_HINT_RUN_COMMAND, recommendation, restartHint } from './denoiseCopy';
+import { NPU_HINT_ON_MODELS_TAB, NPU_HINT_RUN_COMMAND, recommendation, restartHint, troubleText } from './denoiseCopy';
 import { deviceLabel, engineInUse, findDevice, isInstalled, missingDeviceLabel, modelsFor, needsNpuInstall } from './denoiseDevices';
 import RaHardwareHint from '../RaHardwareHint.vue';
 import RaHelpBtn from './RaHelpBtn.vue';
 
 // Where noise removal runs, and with which model. Only pairs that the server lists are offered.
-const props = defineProps<{ nodeState: NodeBaseState }>();
+const props = defineProps<{
+  nodeState: NodeBaseState;
+  /** What noise removal does now stands on a tab of its own, so this card tells of trouble. */
+  hasLiveTab?: boolean;
+}>();
 /** The settings to show; changes are written to the node's state. */
 const settings = computed(() => settingsOf('denoise', props.nodeState));
 const status = computed(() => denoiseStore.status);
@@ -42,8 +46,13 @@ const heavyText = computed(() => {
     entry.id !== 'low_ram' && entry.model === model && entry.device === used?.key);
   return used && warning ? modelWarningText(warning, used.kind, used.models) : '';
 });
-/** The hint takes the place of the usual line where the dialog has no room for both. */
-const hasRestartLine = computed(() => !(heavyText.value && isTightDialog.value) || restartNeeded.value || restartProblem.value !== '');
+const isRestartAsked = computed(() => restartNeeded.value || restartProblem.value !== '');
+/** Says that no noise is removed; a restart that is asked for comes first. */
+const trouble = computed(() => (props.hasLiveTab && !isRestartAsked.value
+  ? troubleText(status.value, settings.value.failPolicy === 'mute', denoiseStore.offline) : ''));
+/** Where the dialog has no room for two texts, trouble comes before the hint and the hint before the usual line. */
+const hasHeavyHint = computed(() => heavyText.value !== '' && !(trouble.value && isTightDialog.value));
+const hasRestartLine = computed(() => isRestartAsked.value || !(heavyText.value && isTightDialog.value));
 /** The value of the list that raised the event. */
 const selectedValue = (ev: Event): string => (ev.target as HTMLSelectElement).value;
 
@@ -83,7 +92,8 @@ function setDevice(key: string): void {
         {{ engine.label }}{{ engine.value === 'auto' || isInstalled(status, engine.value) ? '' : ' · not installed' }}
       </option>
     </select>
-    <RaHardwareHint v-if="heavyText" id="ra-denoise-heavy" :text="heavyText" />
-    <div v-if="hasRestartLine" id="ra-denoise-restart-hint" class="ra-hint" :class="{ 'is-warning': restartNeeded || restartProblem }">{{ restartHint(restartNeeded, restartProblem) }}</div>
+    <RaHardwareHint v-if="hasHeavyHint" id="ra-denoise-heavy" :text="heavyText" />
+    <div v-if="trouble" id="ra-denoise-trouble" class="ra-hint is-warning">{{ trouble }}</div>
+    <div v-else-if="hasRestartLine" id="ra-denoise-restart-hint" class="ra-hint" :class="{ 'is-warning': isRestartAsked }">{{ restartHint(restartNeeded, restartProblem) }}</div>
   </div>
 </template>

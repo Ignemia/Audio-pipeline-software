@@ -1,6 +1,6 @@
 // Badge text and class and the parameter rows of each canvas node, derived from the
 // committed node state.
-import { denoiseEngineName, denoiseStrengthText } from '../constants/denoiseConstants';
+import { DENOISE_TROUBLED, denoiseEngineName, denoiseStrengthText } from '../constants/denoiseConstants';
 import { GATE_STATE_LOOKS, SPEECH_GATE_WORDS } from '../constants/gateStates';
 import { AncUiConstants } from '../constants/ancUiConstants.ts';
 import type { DenoiseHealth } from '../types/denoise';
@@ -88,7 +88,7 @@ function denoiseView(nodeState: NodeBaseState): CardView {
   const node = connection.isOffline ? null : denoiseStore.status?.node;
   const built = Boolean(node && node.health !== 'not_built');
   const engine = denoiseEngineName(node?.engine || String(nodeState.model ?? 'auto'));
-  const troubled = node?.health === 'dry' || node?.health === 'fault' || node?.health === 'missing_model';
+  const troubled = DENOISE_TROUBLED.some((health) => health === node?.health);
   const resting = node?.health === 'running' && node.asleep;
   const words = node?.health ? DENOISE_CARD_WORDS[node.health] : null;
   const liveStatus = resting ? 'Resting' : words?.status;

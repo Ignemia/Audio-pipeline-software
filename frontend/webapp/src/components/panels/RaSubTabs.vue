@@ -2,7 +2,7 @@
 // The cards of a node in tabs, one slot per tab. Every tab stays in the page, so live values and element ids
 // never go away. The slot "live" is above the tabs, or a tab of its own when the dialog has no room for it.
 // A node and mode without tabs shows all other slots together.
-import { computed, useSlots } from 'vue';
+import { computed } from 'vue';
 import { SPLIT_TABS, LIVE_TAB, MAIN_TAB, type SubTab } from '../../constants/nodeSubTabs';
 import type { NodeId } from '../../types/pipeline';
 import { useCrowdedDialog } from '../../workstation/liveCardRoom';
@@ -11,7 +11,8 @@ import { closeHelp } from '../../workstation/helpBox';
 import RaTabRow from '../RaTabRow.vue';
 
 const props = defineProps<{ type: NodeId; adv: boolean; isSplit?: boolean; extraTab?: SubTab }>();
-const slots = useSlots();
+/** A card may ask whether the live card is a tab. */
+const slots = defineSlots<Record<string, (cards: { key?: string; hasLiveTab?: boolean }) => unknown>>();
 
 const isCrowded = useCrowdedDialog();
 const choice = computed(() =>
@@ -59,7 +60,7 @@ function open(id: string): void {
       role="tabpanel"
       :aria-labelledby="`ra-subtab-${tab.id}`"
     >
-      <slot v-for="name in slotsOf(tab.id)" :key="name" :name="name" />
+      <slot v-for="name in slotsOf(tab.id)" :key="name" :name="name" :has-live-tab="hasLiveTab" />
     </div>
   </div>
   <template v-else>

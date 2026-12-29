@@ -1,6 +1,6 @@
 // AI Denoise ranges, engines and strength presets. Mirrors DenoiseConstants, DenoiseParameterConfig and
 // DenoisePresetCatalog (src/dsp_nodes/denoise); tests/test_config/test_denoise_gui_defaults.py compares them.
-import type { DenoiseEngineId } from '../types/denoise.ts';
+import type { DenoiseEngineId, DenoiseHealth } from '../types/denoise.ts';
 
 export const DENOISE_LIMIT_MIN_DB = 6;
 export const DENOISE_LIMIT_MAX_DB = 60;
@@ -36,6 +36,9 @@ const MODEL_IDS = Object.keys(DENOISE_MODELS) as DenoiseEngineId[];
 export const DENOISE_ENGINES = MODEL_IDS.map((value) => ({ value, label: DENOISE_MODELS[value].label }));
 export const DENOISE_DEMANDING: string[] = MODEL_IDS.filter((id) => DENOISE_MODELS[id].isDemanding);
 export const DENOISE_PROCESSOR_MODELS: string[] = MODEL_IDS.filter((id) => DENOISE_MODELS[id].runsOnCpu);
+
+/** The states in which no noise is removed although it should be. */
+export const DENOISE_TROUBLED: readonly DenoiseHealth[] = ['dry', 'missing_model', 'fault'];
 
 export const DENOISE_PRESETS = [
   { id: 'natural', label: 'Natural', limit: 12 },

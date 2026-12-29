@@ -62,8 +62,8 @@ function setPreset(id: DenoisePresetId | 'custom'): void {
   <div class="ra-param-grid">
     <RaSubTabs :type="type" :adv="adv" :extra-tab="!adv && onGameCard ? PERFORMANCE_TAB : undefined">
       <template #live><RaDenoiseLiveCard :adv="adv" :is-muted="settings.failPolicy === 'mute'" /></template>
-      <template #processing>
-        <RaDenoiseDeviceCard :node-state="nodeState" />
+      <template #processing="{ hasLiveTab }">
+        <RaDenoiseDeviceCard :node-state="nodeState" :has-live-tab="hasLiveTab" />
         <RaParamSlider class="ra-param-card--wide" :slider="{
           id: 'ra-val-denoise-lim', inputId: 'ra-slider-denoise-limit', label: 'Strength', help: 'denoise_limit',
           spokenLabel: 'Noise removal strength', value: limit, min: DENOISE_LIMIT_MIN_DB, max: DENOISE_LIMIT_MAX_DB,
