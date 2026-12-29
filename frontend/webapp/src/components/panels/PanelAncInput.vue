@@ -44,7 +44,7 @@ function setNum(key: string, event: Event): void {
           </div>
           <input type="range" class="ra-param-slider" min="0" max="15" step="0.1" :value="s.delayComp" @input="setNum('delayComp', $event)">
           <div class="ra-form-hint ra-param-note">
-            Est. Mic Spacing: <strong id="val-ancin-dist" style="color:var(--status-amber);">{{ (toNumber(s.delayComp) * 0.343).toFixed(2) }}m (~{{ Math.round(toNumber(s.delayComp) * 34.3) }}cm)</strong>
+            Est. Mic Spacing: <strong id="val-ancin-dist" class="ra-param-note__value">{{ (toNumber(s.delayComp) * 0.343).toFixed(2) }}m (~{{ Math.round(toNumber(s.delayComp) * 34.3) }}cm)</strong>
           </div>
         </div>
         <div class="ra-param-card ra-param-card--wide">

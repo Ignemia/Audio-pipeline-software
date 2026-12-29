@@ -38,27 +38,27 @@ usePolling(refreshHookClients, HOOK_POLL_MS);
         {{ !speechGateModel.known ? '--' : running ? 'Downloading…' : ready ? `Installed (${sizeText})` : status.present ? 'Hash mismatch' : 'Not installed' }}
       </span>
     </div>
-    <div v-if="speechGateModel.known && !ready" class="ra-aec-loop-warning" style="margin-top:6px;">
+    <div v-if="speechGateModel.known && !ready" class="ra-aec-loop-warning ra-sgate-model__block">
       <span>The built-in heuristic detector is in use. The neural Silero model (MIT licence, about 2 MB) is downloaded from its official repository only when you press the button, and its SHA-256 is verified before it is saved.</span>
     </div>
-    <div v-if="speechGateModel.known && (!ready || status.state === 'failed')" class="ra-seg-options" style="margin-top:6px;">
+    <div v-if="speechGateModel.known && (!ready || status.state === 'failed')" class="ra-seg-options ra-sgate-model__block">
       <ModelDownloadButton id="btn-sgate-model-download" :state="status.state" label="Download Silero Model" retry-label="Retry Download" @start="startModelDownload" />
     </div>
-    <div v-if="status.state === 'failed' && status.error" id="sgate-model-error" class="ra-aec-loop-warning" style="margin-top:6px;">
+    <div v-if="status.state === 'failed' && status.error" id="sgate-model-error" class="ra-aec-loop-warning ra-sgate-model__block">
       <span>Download failed: {{ status.error }}</span>
     </div>
-    <div v-else-if="speechGateModel.message" class="ra-aec-loop-warning" style="margin-top:6px;">
+    <div v-else-if="speechGateModel.message" class="ra-aec-loop-warning ra-sgate-model__block">
       <span>{{ speechGateModel.message }}</span>
     </div>
-    <div v-else-if="status.state === 'done' && ready && !status.loaded" id="sgate-model-not-loaded" class="ra-aec-loop-warning" style="margin-top:6px;">
+    <div v-else-if="status.state === 'done' && ready && !status.loaded" id="sgate-model-not-loaded" class="ra-aec-loop-warning ra-sgate-model__block">
       <span>Downloaded, but not in use yet: {{ status.error || 'restart audio to load it' }}</span>
     </div>
-    <div v-else-if="status.state === 'done' && ready" style="font-size:9.5px; color:var(--text-dim); margin-top:4px;">
+    <div v-else-if="status.state === 'done' && ready" class="ra-sgate-model__done">
       Model downloaded and loaded; no restart needed.
     </div>
-    <div class="ra-gate-live-foot" style="margin-top:8px;">
+    <div class="ra-gate-live-foot">
       <span>Push-to-talk hook clients: <strong id="sgate-hook-clients">{{ speechGateModel.hookKnown ? speechGateModel.hookClients : '--' }}</strong></span>
-      <span style="color:var(--text-dim);">/api/hooks/vad/stream</span>
+      <span>/api/hooks/vad/stream</span>
     </div>
   </div>
 </template>

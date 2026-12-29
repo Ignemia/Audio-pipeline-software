@@ -309,6 +309,17 @@
   margin-top: 4px;
 }
 
+// Speech Gate model card: its notices and the download button sit a little lower
+.ra-node-dialog .ra-param-card > .ra-sgate-model__block {
+  margin-top: 6px;
+}
+
+.ra-sgate-model__done {
+  margin-top: 4px;
+  font-size: 9.5px;
+  color: var(--text-dim);
+}
+
 // The name alone needs less room above its control than a name with a value below the control
 .ra-node-dialog .ra-param-card:not(:has(.ra-param-val)) {
   > .ra-param-label-row > .ra-param-name-wrap {
@@ -356,6 +367,10 @@
 }
 
 // Yell clamp and microphone spacing: a small note under the control
+.ra-param-note__value {
+  color: var(--status-amber);
+}
+
 .ra-form-hint.ra-param-note {
   margin-top: 4px;
   line-height: 1.2;
