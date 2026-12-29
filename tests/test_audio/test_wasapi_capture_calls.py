@@ -267,6 +267,13 @@ class TestWasapiCaptureCalls:
             enumerator = 0x100
             monkeypatch.setattr(sys, "platform", "win32")
             monkeypatch.setattr(stream_mod, "WindowsComApartmentScope", nullcontext)
+            closed: list[bool] = []
+            event = SimpleNamespace(
+                m_is_open=lambda: True,
+                m_get_handle=lambda: 99,
+                m_close=lambda: closed.append(True),
+            )
+            monkeypatch.setattr(stream_utils, "NamedEvent", lambda **_: event)
             monkeypatch.setattr(
                 WasapiComVtableCaller,
                 "s_CreateDeviceEnumerator",
@@ -301,6 +308,7 @@ class TestWasapiCaptureCalls:
                 assert com.m_released == [enumerator, DEVICE, CAPTURE, CLIENT]
             else:
                 assert com.m_released == [enumerator, DEVICE, CLIENT]
+            assert closed == [True]
         except Exception:
             raise
         finally:
