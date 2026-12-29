@@ -141,24 +141,6 @@ class VadEdgePublisher:
         finally:
             pass
 
-    def m_is_published_active(self) -> bool:
-        """Return the last published hook state."""
-        try:
-            return self.__m_published_active
-        except Exception:
-            return False
-        finally:
-            pass
-
-    def m_get_dropped(self) -> int:
-        """Return edges dropped because the broadcaster lagged."""
-        try:
-            return self.__m_ring.m_get_dropped()
-        except Exception:
-            return 0
-        finally:
-            pass
-
     def m_reset(self) -> bool:
         """Release (if active) and clear pending countdowns."""
         try:

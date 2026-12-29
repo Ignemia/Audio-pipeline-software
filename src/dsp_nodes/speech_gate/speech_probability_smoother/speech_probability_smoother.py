@@ -47,15 +47,6 @@ class SpeechProbabilitySmoother:
         finally:
             pass
 
-    def m_get_value(self) -> float:
-        """Return the last smoothed probability."""
-        try:
-            return self.__m_value
-        except Exception:
-            return 0.0
-        finally:
-            pass
-
     def m_reset(self, p0: float) -> bool:
         """Restart from p0 (clamped to [0, 1])."""
         try:

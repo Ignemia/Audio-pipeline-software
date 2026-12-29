@@ -61,15 +61,6 @@ class SpeechGateEventRing:
         finally:
             pass
 
-    def m_get_pending(self) -> int:
-        """Return queued events."""
-        try:
-            return self.__m_write - self.__m_read
-        except Exception:
-            return 0
-        finally:
-            pass
-
     def m_get_dropped(self) -> int:
         """Return events dropped because the consumer lagged."""
         try:
