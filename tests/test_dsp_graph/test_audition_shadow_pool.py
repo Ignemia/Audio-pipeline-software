@@ -241,7 +241,7 @@ class TestAuditionShadowPoolAndValidation:
             assert out_node.m_set_parameter("outputCap", -40.0).m_is_err()
             assert out_node.m_set_parameter("phaseInvert", "yes").m_is_err()
             assert out_node.m_clear_parameters() is True
-            assert out_node.m_get_all_parameters() == {}
+            assert out_node.m_get_all_parameters() == {"trim": 0.0}  # as after the constructor
         except Exception:
             raise
         finally:

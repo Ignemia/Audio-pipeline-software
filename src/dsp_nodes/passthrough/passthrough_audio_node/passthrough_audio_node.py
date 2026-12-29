@@ -62,13 +62,14 @@ class PassthroughAudioNode(AudioNode):
             pass
 
     def m_clear_parameters(self) -> bool:
-        """Reset cached gain, cap, and polarity fields alongside parameter dictionary."""
+        """Return gain, cap and polarity to their defaults and show the trim of 0 dB."""
         ok = False
         try:
             self.__m_cap_enabled = False
             gain_ok = self.__m_gain.m_restore_defaults()
             cap_ok = self.__m_cap.m_restore_defaults()
             ok = super().m_clear_parameters()
+            self.m_parameters[IoNodeParamKeys.TRIM] = self.__m_gain.m_get_gain_db()
             return ok and gain_ok and cap_ok
         except Exception:
             return False
