@@ -23,6 +23,15 @@ from src.diagnostics import RuntimeEventCategory, RuntimeLog
 from src.dsp_core import NodeIds, StatusCode
 
 CURRENT = SettingsSchemaConstants.CURRENT_SCHEMA_VERSION
+DAMAGES: tuple[dict[str, object], ...] = (
+    {"global": {"buffer_size": "large"}},
+    {"nodes": []},
+    {"nodes": {"gate": {"enabled": "false"}}},
+    {"nodes": {"gate": {"params": 4}}},
+    {"graph": {"edges": [{"source_id": "input"}]}},
+    {"layout": {"node_positions": {"node-gate": 5}}},
+    {"ui": "big"},
+)
 
 
 class TestSettingsFileSafety:
@@ -184,18 +193,7 @@ class TestSettingsFileSafety:
         finally:
             pass
 
-    @pytest.mark.parametrize(
-        "damage",
-        [
-            {"global": {"buffer_size": "large"}},
-            {"nodes": []},
-            {"nodes": {"gate": {"enabled": "false"}}},
-            {"nodes": {"gate": {"params": 4}}},
-            {"graph": {"edges": [{"source_id": "input"}]}},
-            {"layout": {"node_positions": {"node-gate": 5}}},
-            {"ui": "big"},
-        ],
-    )
+    @pytest.mark.parametrize("damage", DAMAGES)
     @pytest.mark.parametrize("version", [CURRENT, CURRENT - 1])
     def test_a_file_with_an_unusable_part_is_kept_and_named(
         self, tmp_path: Path, damage: dict[str, object], version: int
@@ -214,6 +212,63 @@ class TestSettingsFileSafety:
                 assert kept.name in str(status["notice"])
                 assert ("settings.v" in str(status["notice"])) == (version < CURRENT)
                 assert kept.read_text(encoding="utf-8") == text
+        except Exception:
+            raise
+        finally:
+            pass
+
+    @staticmethod
+    def c_SaveTwiceFromBackup(folder: Path, backup_text: str, main_text: str) -> str:
+        """Start with this .bak file and save twice; return the notice for the user."""
+        try:
+            repo = LocalJsonSettingsRepository(config_dir=folder)
+            repo.m_get_backup_path().write_text(backup_text, encoding="utf-8")
+            if main_text:
+                repo.m_get_settings_path().write_text(main_text, encoding="utf-8")
+            store = PipelineStateStoreService(repository=repo)
+            assert store.m_initialize().m_is_ok()
+            for _ in range(2):
+                assert store.m_flush_now().m_is_ok()
+            assert repo.m_get_backup_path().read_text(encoding="utf-8") != backup_text
+            return str(store.m_get_sync_status().m_to_dict()["notice"])
+        except Exception:
+            raise
+        finally:
+            pass
+
+    @pytest.mark.parametrize("damage", DAMAGES)
+    @pytest.mark.parametrize("version", [CURRENT, CURRENT - 1])
+    @pytest.mark.parametrize(
+        "main_text",
+        ["", "{,", json.dumps({"schema_version": CURRENT + 1})],
+        ids=["missing", "damaged", "newer"],
+    )
+    def test_a_backup_with_an_unusable_part_is_kept_when_it_is_used(
+        self, tmp_path: Path, damage: dict[str, object], version: int, main_text: str
+    ) -> None:
+        """The second save replaces the .bak file, and with it the only copy of the values."""
+        try:
+            text = json.dumps({"schema_version": version, **damage})
+            notice = self.c_SaveTwiceFromBackup(tmp_path, text, main_text)
+            (kept,) = tmp_path.glob("settings.damaged-settings*.json")
+            assert kept.read_text(encoding="utf-8") == text
+            assert kept.name in notice
+        except Exception:
+            raise
+        finally:
+            pass
+
+    @pytest.mark.parametrize("main_text", ["", "{,"], ids=["missing", "damaged"])
+    def test_a_backup_of_an_older_version_is_kept_when_it_is_used(
+        self, tmp_path: Path, main_text: str
+    ) -> None:
+        """After an update of the app the .bak file is the one of the old version."""
+        try:
+            text = self.c_Text(256, CURRENT - 1)
+            notice = self.c_SaveTwiceFromBackup(tmp_path, text, main_text)
+            kept = tmp_path / f"settings.v{CURRENT - 1}.json"
+            assert kept.read_text(encoding="utf-8") == text
+            assert kept.name in notice
         except Exception:
             raise
         finally:
