@@ -1,8 +1,6 @@
 """Unit tests for NoiseGate M11.1 sidechain HPF, stationarity floor tracker, & calibration."""
 
 import math
-import wave
-from pathlib import Path
 
 import numpy as np
 import pytest
@@ -84,25 +82,15 @@ class TestNoiseGateM111Upgrades:
             assert node.m_set_parameter(GateParamKeys.FLOOR, -80.0).m_is_ok()
             assert node.m_set_parameter(GateParamKeys.AUTO_FLOOR_MARGIN, True).m_is_ok()
 
-            wav_path = Path("recordings/test_env/rec_20261201_152202_737_output_raw.wav")
-            if wav_path.exists():
-                with wave.open(str(wav_path), "rb") as wf:
-                    raw = (
-                        np.frombuffer(wf.readframes(wf.getnframes()), dtype=np.int16).astype(
-                            np.float32
-                        )
-                        / 32768.0
-                    )
-            else:
-                rng = np.random.default_rng(7)
-                t = np.arange(48000 * 5, dtype=np.float64) / 48000.0
-                fan = (
-                    DspUnitConverter.s_DbToLinear(-50.0)
-                    * math.sqrt(2.0)
-                    * np.sin(2.0 * math.pi * 237.3 * t)
-                )
-                hiss = DspUnitConverter.s_DbToLinear(-54.0) * rng.standard_normal(len(t))
-                raw = (fan + hiss).astype(np.float32)
+            rng = np.random.default_rng(7)
+            t = np.arange(48000 * 5, dtype=np.float64) / 48000.0
+            fan = (
+                DspUnitConverter.s_DbToLinear(-50.0)
+                * math.sqrt(2.0)
+                * np.sin(2.0 * math.pi * 237.3 * t)
+            )
+            hiss = DspUnitConverter.s_DbToLinear(-54.0) * rng.standard_normal(len(t))
+            raw = (fan + hiss).astype(np.float32)
 
             closed_blocks = 0
             total_blocks = 0

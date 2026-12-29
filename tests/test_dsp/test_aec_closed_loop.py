@@ -1,9 +1,7 @@
 """Closed-loop speaker feedback and high-gain DTD tests for EchoCancellationNode."""
 
 import math
-import wave
 from functools import partial
-from pathlib import Path
 
 import numpy as np
 import pytest
@@ -133,22 +131,10 @@ class TestAecClosedLoopFeedback:
         """Continuous real speech + idle room tail preserves voice with zero divergence."""
         try:
             sr = 48000
-            room_path = Path("recordings/test_env/rec_20261201_152202_737_output_raw.wav")
             speech = SampleAudio.s_Named("speaker_2_clean", 7.5)[int(0.5 * sr) :]
 
-            if room_path.exists():
-                with wave.open(str(room_path), "rb") as wf:
-                    raw_r = (
-                        np.frombuffer(wf.readframes(wf.getnframes()), dtype=np.int16).astype(
-                            np.float32
-                        )
-                        / 32768.0
-                    )
-                room_tail = raw_r[: int(3.5 * sr)]
-            else:
-                rng_r = np.random.default_rng(17)
-                room_tail = (0.0035 * rng_r.standard_normal(int(3.5 * sr))).astype(np.float32)
-
+            rng_r = np.random.default_rng(17)
+            room_tail = (0.0035 * rng_r.standard_normal(int(3.5 * sr))).astype(np.float32)
             dry_voice_only = np.concatenate([speech, np.zeros_like(room_tail)])
             mic_scenario = np.concatenate([speech, room_tail])
 
