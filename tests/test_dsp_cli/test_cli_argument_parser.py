@@ -56,3 +56,22 @@ class TestArgumentParserInternals:
             raise
         finally:
             pass
+
+    def test_report_path_is_checked_before_the_render(self, tmp_path: Path) -> None:
+        """A report never replaces a file of the run, or an old one without --overwrite."""
+        try:
+            wav = SampleAudio.s_WriteWav(tmp_path / "in.wav", SampleAudio.s_Seconds(0.1))
+            old = tmp_path / "old.json"
+            old.write_text("{}")
+            base = ["-i", str(wav), "-o", str(tmp_path / "out.wav"), "--report"]
+            for refused in (wav, tmp_path / "out.wav", old, tmp_path / "nope" / "r.json"):
+                assert CliArgumentParser.s_Parse("gate", [*base, str(refused)]).m_is_err()
+            assert CliArgumentParser.s_Parse("gate", [*base, str(old), "--overwrite"]).m_is_ok()
+            assert CliArgumentParser.s_Parse(
+                "gate", [*base, str(wav), "--overwrite"]
+            ).m_is_err()
+            assert CliArgumentParser.s_Parse("gate", [*base, str(tmp_path / "r.json")]).m_is_ok()
+        except Exception:
+            raise
+        finally:
+            pass

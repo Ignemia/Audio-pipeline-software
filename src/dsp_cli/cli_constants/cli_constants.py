@@ -27,7 +27,7 @@ class CliConstants:
     BIT_DEPTH_CHOICES: str = ", ".join(depth.value for depth in BitDepth)
     HELP_BIT_DEPTH: str = f"Output encoding, one of: {BIT_DEPTH_CHOICES}"
     HELP_REPORT: str = "Write a JSON report (levels, telemetry, settings used)"
-    HELP_OVERWRITE: str = "Allow replacing an existing output file"
+    HELP_OVERWRITE: str = "Allow replacing an existing output or report file"
     HELP_VERBOSE: str = "Print every DSP log entry and real-time event to stderr"
     DEFAULT_BLOCK: int = DspBaseConstants.DEFAULT_BUFFER_SIZE
     MIN_BLOCK: int = 16
@@ -51,6 +51,7 @@ class CliConstants:
     ENCODING: str = "utf-8"
     MSG_INPUT_MISSING: str = "Input file not found"
     MSG_OUTPUT_EXISTS: str = "Output file already exists (use --overwrite)"
+    MSG_REPORT_CLASH: str = "Report path is also a file this run reads or writes"
     MSG_OUTPUT_DIR_MISSING: str = "Output directory does not exist"
     MSG_REFERENCE_MISSING: str = "Reference file not found"
     MSG_BLOCK_RANGE: str = "Block size outside allowed range"

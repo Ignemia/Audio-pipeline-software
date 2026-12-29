@@ -115,14 +115,22 @@ class CliArgumentParser:
                 return ServiceResult.s_Err(
                     CliConstants.MSG_BIT_DEPTH, code=StatusCode.INVALID_PARAMETER
                 )
+            params_path = Path(ns.params) if ns.params else None
+            report_path = Path(ns.report) if ns.report else None
+            if report_path is not None:
+                checked = CliArgumentParser.c_ValidateReport(
+                    report_path, (input_path, output_path, params_path, ref_path), ns.overwrite
+                )
+                if checked.m_is_err():
+                    return ServiceResult.s_Err(checked.m_get_message(), code=checked.m_get_code())
             request = CliRequest(
                 input_path=input_path,
                 output_path=output_path,
-                params_path=Path(ns.params) if ns.params else None,
+                params_path=params_path,
                 reference_path=ref_path,
                 block=ns.block,
                 bit_depth=depth,
-                report_path=Path(ns.report) if ns.report else None,
+                report_path=report_path,
                 verbose=bool(ns.verbose),
             )
             return ServiceResult.s_Ok(request)
@@ -131,3 +139,25 @@ class CliArgumentParser:
         finally:
             pass
 
+    @staticmethod
+    def c_ValidateReport(
+        report_path: Path, run_paths: tuple[Path | None, ...], overwrite: bool
+    ) -> ServiceResult[bool]:
+        """Refuse a report that would replace a file of this run, or that cannot be written."""
+        try:
+            resolved = report_path.resolve()
+            if any(path is not None and path.resolve() == resolved for path in run_paths):
+                problem = CliConstants.MSG_REPORT_CLASH
+            elif report_path.exists() and not overwrite:
+                problem = CliConstants.MSG_OUTPUT_EXISTS
+            elif not resolved.parent.is_dir():
+                problem = CliConstants.MSG_OUTPUT_DIR_MISSING
+            else:
+                return ServiceResult.s_Ok(True)
+            return ServiceResult.s_Err(
+                f"{problem}: {report_path}", code=StatusCode.INVALID_PARAMETER, data=False
+            )
+        except Exception as exc:
+            return ServiceResult.s_Err(str(exc), code=StatusCode.ERROR, data=False)
+        finally:
+            pass
