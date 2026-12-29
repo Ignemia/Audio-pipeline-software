@@ -343,7 +343,10 @@ class TestSettingsPersistenceApi:
                 SettingsJsonKeys.MONITOR_DEVICE_NAME: "Phones",
                 SettingsJsonKeys.INPUT_DEVICE_NAME: "Old mic",
             }
-            assert harness.m_state_store.m_update_global_settings(patch).m_is_ok()
+            changed = harness.m_state_store.m_update_document(
+                lambda document: SettingsDocumentEditor.s_ChangeGlobal(document, patch)
+            )
+            assert changed.m_is_ok()
             saved = harness.m_state_store.m_get_state_dict()
             graph = saved[SettingsJsonKeys.GRAPH]
             assert isinstance(graph, dict)
