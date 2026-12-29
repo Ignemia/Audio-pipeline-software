@@ -36,7 +36,7 @@ const layout = computed(() => layoutCfg(props.cfg));
     <span class="ra-text-dim">An arrow shows what runs next; its word says when.</span>
   </div>
   <RaPanZoomCanvas
-    svg-class="ra-cfg-svg"
+    svg-class="ra-framed-svg"
     :label="`Flowchart of ${cfg.fn}`"
     :content="{ x: 0, y: 0, w: layout.width, h: layout.height }"
     :height="CFG_VIEW_H"

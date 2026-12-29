@@ -1,3 +1,4 @@
+import { clampNumber } from '@shared/types/common';
 import { computed, onBeforeUnmount, reactive, type Ref } from 'vue';
 import type { Rect } from '../components/svgGeometry';
 
@@ -6,11 +7,6 @@ const MAX_ZOOM = 3;
 const WHEEL_SPEED = 0.0015;
 const DRAG_THRESHOLD_PX = 4;
 export const ZOOM_STEP = 1.25;
-
-/** The value, kept between the two limits. */
-function clamp(value: number, low: number, high: number): number {
-  return Math.min(high, Math.max(low, value));
-}
 
 /** The pointer of a running drag, where it went down and where the view was then. */
 interface Drag {
@@ -37,7 +33,7 @@ export function useCanvasPanZoom(svgRef: Ref<SVGSVGElement | null>) {
 
   /** Zoom so that the point under (pointX, pointY) stays where it is. */
   function zoomAt(pointX: number, pointY: number, nextZoom: number): void {
-    const zoom = clamp(nextZoom, MIN_ZOOM, MAX_ZOOM);
+    const zoom = clampNumber(nextZoom, MIN_ZOOM, MAX_ZOOM);
     view.x = pointX - (pointX - view.x) * (zoom / view.zoom);
     view.y = pointY - (pointY - view.y) * (zoom / view.zoom);
     view.zoom = zoom;
@@ -104,7 +100,7 @@ export function useCanvasPanZoom(svgRef: Ref<SVGSVGElement | null>) {
   function fitTo(area: Rect, pad = 40, maxZoom = 1.1): void {
     const { w, h } = viewportSize();
     const fitting = Math.min((w - pad * 2) / area.w, (h - pad * 2) / area.h, maxZoom);
-    const zoom = clamp(fitting, MIN_ZOOM, MAX_ZOOM);
+    const zoom = clampNumber(fitting, MIN_ZOOM, MAX_ZOOM);
     view.zoom = zoom;
     view.x = (w - area.w * zoom) / 2 - area.x * zoom;
     view.y = (h - area.h * zoom) / 2 - area.y * zoom;

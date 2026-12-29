@@ -45,7 +45,7 @@ function openNeighbour(cls: DecodedClass, wasDrag: boolean): void {
   </div>
   <RaPanZoomCanvas
     v-slot="{ wasDrag }"
-    svg-class="ra-uml-svg"
+    svg-class="ra-framed-svg"
     :label="`Classes related to ${cls.name}`"
     :content="{ x: 0, y: 0, w: UML_VIEW_W, h: picture.height }"
     :height="picture.viewHeight"
