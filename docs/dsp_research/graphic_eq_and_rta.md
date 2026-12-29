@@ -13,9 +13,6 @@ Grounds `DSP_SPECIFICATION.md` section 8. The analyzer (M15) has its own dossier
 | Vicanek, "Matched second order digital filters", 2016 (not peer reviewed). https://www.vicanek.de/articles/BiquadFits.pdf | Read; re-checked numerically; no stored copy (review round 7) |
 | Bristow-Johnson, Audio EQ Cookbook, W3C. https://www.w3.org/TR/audio-eq-cookbook/ | Relevant sections |
 | Wishnick, "Time-varying filters for musical applications", DAFx-14. https://dafx14.fau.de/papers/dafx14_aaron_wishnick_time_varying_filters_for_.pdf | Read |
-| Orfanidis, "Lecture notes on elliptic filter design", 2006, listed at https://www.ece.rutgers.edu/~orfanidi/ece521/ | Not read; located by search. The design itself uses SciPy `ellipord` / `ellip` |
-| Bolton, "Biarc curves", Computer-Aided Design 7(2), 1975. https://doi.org/10.1016/0010-4485(75)90086-X | Not read; citation from secondary indexes |
-| Fritsch, Carlson, "Monotone piecewise cubic interpolation", SIAM J. Numer. Anal. 17(2), 1980. https://doi.org/10.1137/0717021 | Not read; citation from secondary indexes |
 
 ## 2. Foundations
 - **Interaction:** neighbouring peaking filters add in dB, so gains are solved, not copied (Välimäki & Reiss).
