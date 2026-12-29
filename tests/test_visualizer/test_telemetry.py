@@ -6,7 +6,7 @@ from unittest.mock import Mock, patch
 import numpy as np
 
 from src.audio import RingBufferMetrics
-from src.dsp_core import TelemetryKeys
+from src.dsp_core import DspEventCode, DspLog, TelemetryKeys
 from src.dsp_nodes.passthrough import PassthroughAudioNode
 from src.visualizer import (
     PipelineTelemetryKeys,
@@ -150,6 +150,31 @@ class TestTelemetryCollector:
             assert values == {"gate": (-18.0, -21.0), "solo": (-30.0, -33.0)}
             assert snap[PipelineTelemetryKeys.OVERRUN_COUNT] == 5
             assert snap[PipelineTelemetryKeys.UNDERRUN_COUNT] == 7
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_failed_cycle_is_reported_not_just_skipped(self) -> None:
+        """A broken cycle pushes its exception; a packet that is not due pushes nothing."""
+        try:
+            ring = DspLog.s_GetEventRing()
+            collector = TelemetryCollectorService(emit_interval_ms=60_000.0)
+            buf = np.zeros(128, dtype=np.float32)
+            ring.m_drain(ring.DEFAULT_CAPACITY)
+            assert collector.m_collect_cycle(buf, buf, 1000, ())
+            assert not collector.m_collect_cycle(buf, buf, 1000, ())
+            assert ring.m_drain(ring.DEFAULT_CAPACITY) == []
+            assert collector.m_reset()
+
+            def read_ring_metrics() -> dict[str, RingBufferMetrics]:
+                """Fail like a broken ring."""
+                raise RuntimeError("rings")
+
+            assert not collector.m_collect_cycle(buf, buf, 1000, (), read_ring_metrics)
+            assert [event[0] for event in ring.m_drain(ring.DEFAULT_CAPACITY)] == [
+                DspEventCode.NODE_EXCEPTION
+            ]
         except Exception:
             raise
         finally:

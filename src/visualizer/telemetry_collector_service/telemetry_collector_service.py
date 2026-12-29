@@ -6,7 +6,7 @@ from typing import Any
 
 import numpy as np
 
-from src.dsp_core import AudioNode, DspBaseConstants, ServiceResult, StatusCode
+from src.dsp_core import AudioNode, DspBaseConstants, DspLog, ServiceResult, StatusCode
 from src.dsp_graph.audition_constants import AuditionConstants
 from src.dsp_math import RingBufferMetrics
 from src.visualizer.i_telemetry_packet_source import ITelemetryPacketSource
@@ -63,19 +63,57 @@ class TelemetryCollectorService(ITelemetryPacketSource):
         audition_label: str = AuditionConstants.LABEL_MASTER,
         audition_nodes: tuple[AudioNode, ...] | list[AudioNode] = (),
     ) -> bool:
-        """Update meter ballistics on every block and publish a packet every EMIT_INTERVAL_MS."""
+        """Update meters and load on every block; publish a packet every EMIT_INTERVAL_MS.
+
+        False: no packet is due yet, or the cycle failed (reported as a real-time event).
+        """
         try:
             block_len = (
                 int(input_buffer.shape[0]) if input_buffer.size > 0 else self.__m_buffer_size
             )
             dt_sec = float(block_len) / float(self.m_sample_rate)
-
-            in_peak, in_rms = self.__m_in_meter.m_update(input_buffer, dt_sec)
-            out_peak, out_rms = self.__m_out_meter.m_update(output_buffer, dt_sec)
+            input_levels = self.__m_in_meter.m_update(input_buffer, dt_sec)
+            output_levels = self.__m_out_meter.m_update(output_buffer, dt_sec)
 
             now_ns = time.perf_counter_ns()
             block_us = float(max(0, total_dsp_ns)) / DspBaseConstants.NS_PER_US
-            if block_us > dt_sec * DspBaseConstants.US_PER_SEC:
+            deadline_us = self.__m_deadline_us(block_len)
+            self.__m_update_load(block_us, deadline_us, now_ns)
+            if not self.__m_is_due(now_ns):
+                return False
+
+            self.__m_last_emit_ns = now_ns
+            # one reference swap: readers need no lock
+            self.__m_latest_packet = self.__m_build_packet(
+                now_ns,
+                block_us,
+                deadline_us,
+                input_levels,
+                output_levels,
+                (*executed_nodes, *audition_nodes),
+                read_ring_metrics,
+                audition_label,
+            )
+            return True
+        except Exception as exc:
+            DspLog.s_RtException(TelemetryConstants.LOG_SLOT, exc)
+            return False
+        finally:
+            pass
+
+    def __m_deadline_us(self, block_len: int) -> float:
+        """Time one block of block_len samples may take, in microseconds."""
+        try:
+            return (float(block_len) / float(self.m_sample_rate)) * DspBaseConstants.US_PER_SEC
+        except Exception as exc:
+            raise RuntimeError("Failed computing the block deadline") from exc
+        finally:
+            pass
+
+    def __m_update_load(self, block_us: float, deadline_us: float, now_ns: int) -> bool:
+        """Count a missed deadline and keep the slowest block of the last two windows."""
+        try:
+            if block_us > deadline_us:
                 self.__m_deadline_misses += 1
             if now_ns - self.__m_window_start_ns >= TelemetryConstants.MAX_WINDOW_NS:
                 long_gap = now_ns - self.__m_window_start_ns >= 2 * TelemetryConstants.MAX_WINDOW_NS
@@ -84,27 +122,42 @@ class TelemetryCollectorService(ITelemetryPacketSource):
                 self.__m_window_start_ns = now_ns
             if block_us > self.__m_window_max_us:
                 self.__m_window_max_us = block_us
-            if (
-                self.__m_last_emit_ns != 0
-                and (now_ns - self.__m_last_emit_ns) < self.__m_emit_interval_ns
-            ):
-                return False
+            return True
+        except Exception as exc:
+            raise RuntimeError("Failed updating the load figures") from exc
+        finally:
+            pass
 
-            self.__m_last_emit_ns = now_ns
-            total_dsp_us = float(max(0, total_dsp_ns)) / DspBaseConstants.NS_PER_US
-            deadline_us = (
-                float(block_len) / float(self.m_sample_rate)
-            ) * DspBaseConstants.US_PER_SEC
+    def __m_is_due(self, now_ns: int) -> bool:
+        """True for the first block and once per emit interval."""
+        try:
+            return (
+                self.__m_last_emit_ns == 0
+                or (now_ns - self.__m_last_emit_ns) >= self.__m_emit_interval_ns
+            )
+        except Exception as exc:
+            raise RuntimeError("Failed checking the emit interval") from exc
+        finally:
+            pass
+
+    def __m_build_packet(
+        self,
+        now_ns: int,
+        block_us: float,
+        deadline_us: float,
+        input_levels: tuple[float, float],
+        output_levels: tuple[float, float],
+        nodes: tuple[AudioNode, ...],
+        read_ring_metrics: Callable[[], dict[str, RingBufferMetrics]] | None,
+        audition_label: str,
+    ) -> PipelineTelemetryPacket:
+        """Put one packet together; the levels are (peak, rms) pairs in dBFS."""
+        try:
             raw_headroom = (
-                TelemetryConstants.PERCENT_MAX * (1.0 - (total_dsp_us / deadline_us))
+                TelemetryConstants.PERCENT_MAX * (1.0 - (block_us / deadline_us))
                 if deadline_us > 0.0
                 else 0.0
             )
-            headroom_pct = max(
-                0.0,
-                min(TelemetryConstants.PERCENT_MAX, raw_headroom),
-            )
-
             overruns = 0
             underruns = 0
             if read_ring_metrics is not None:
@@ -113,20 +166,18 @@ class TelemetryCollectorService(ITelemetryPacketSource):
                     underruns += metric.m_get_underrun_count()
 
             node_map: dict[str, dict[str, object]] = {}
-            for node in executed_nodes:
-                node_map[node.m_get_node_id()] = node.m_get_telemetry().m_to_dict()
-            for node in audition_nodes:
+            for node in nodes:
                 node_map[node.m_get_node_id()] = node.m_get_telemetry().m_to_dict()
 
-            packet = PipelineTelemetryPacket(
+            return PipelineTelemetryPacket(
                 timestamp_ns=now_ns,
-                total_dsp_us=total_dsp_us,
+                total_dsp_us=block_us,
                 deadline_us=deadline_us,
-                headroom_pct=headroom_pct,
-                input_peak_dbfs=in_peak,
-                input_rms_dbfs=in_rms,
-                output_peak_dbfs=out_peak,
-                output_rms_dbfs=out_rms,
+                headroom_pct=max(0.0, min(TelemetryConstants.PERCENT_MAX, raw_headroom)),
+                input_peak_dbfs=input_levels[0],
+                input_rms_dbfs=input_levels[1],
+                output_peak_dbfs=output_levels[0],
+                output_rms_dbfs=output_levels[1],
                 node_metrics=node_map,
                 overrun_count=overruns,
                 underrun_count=underruns,
@@ -134,10 +185,8 @@ class TelemetryCollectorService(ITelemetryPacketSource):
                 deadline_miss_count=self.__m_deadline_misses,
                 max_dsp_us=max(self.__m_window_max_us, self.__m_prev_window_max_us),
             )
-            self.__m_latest_packet = packet  # one reference swap: readers need no lock
-            return True
-        except Exception:
-            return False
+        except Exception as exc:
+            raise RuntimeError("Failed building the telemetry packet") from exc
         finally:
             pass
 
@@ -164,9 +213,7 @@ class TelemetryCollectorService(ITelemetryPacketSource):
             if pkt is not None:
                 return pkt.m_to_dict()
 
-            deadline_us = (
-                float(self.__m_buffer_size) / float(self.m_sample_rate)
-            ) * DspBaseConstants.US_PER_SEC
+            deadline_us = self.__m_deadline_us(self.__m_buffer_size)
             return PipelineTelemetryPacket(
                 timestamp_ns=time.perf_counter_ns(),
                 total_dsp_us=0.0,

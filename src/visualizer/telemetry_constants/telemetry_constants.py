@@ -1,6 +1,6 @@
 """Encapsulated ballistics, queue capacity, and timing conversion constants."""
 
-from src.dsp_core import DspBaseConstants
+from src.dsp_core import DspBaseConstants, DspLog
 
 
 class TelemetryConstants:
@@ -13,5 +13,6 @@ class TelemetryConstants:
     EMIT_INTERVAL_MS: float = DspBaseConstants.MS_PER_SEC / (PAGE_RATE_HZ * PACKETS_PER_READ)
     MAX_WINDOW_NS: int = DspBaseConstants.NS_PER_SEC
     PERCENT_MAX: float = 100.0
+    LOG_SLOT: int = DspLog.s_RegisterComponent("telemetry")  # real-time failure events
     MSG_NO_PACKET: str = "No telemetry packets available yet"
 
