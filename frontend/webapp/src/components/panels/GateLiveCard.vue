@@ -4,7 +4,7 @@ import { GateUiConstants } from '../../constants/dspUiConstants';
 import { GATE_STATE_LOOKS } from '../../constants/gateStates';
 import type { GateState, NodeBaseState } from '../../types/pipeline';
 import { numOrNull } from '../../workstation/apiValues';
-import { levelPercent, nodeCustomMetrics } from '../../workstation/liveTelemetry';
+import { gateMetrics, levelPercent } from '../../workstation/liveTelemetry';
 import { bridge } from '../../workstation/wsState';
 import { calibrateGateRoomFloor } from '../../workstation/wsSync';
 
@@ -17,23 +17,14 @@ const closeEffDb = computed(() =>
 const threshPct = computed(() => levelPercent(openDb.value).toFixed(1));
 const closePct = computed(() => levelPercent(closeEffDb.value).toFixed(1));
 
-/** The gate's own state; without one it is guessed from the level and the threshold. */
-function gateState(reported: unknown, envDb: number): string {
-  if (typeof reported === 'string') return reported.toUpperCase();
-  return envDb >= Number(props.nodeState.thresh || -48.0) ? 'OPEN' : 'CLOSED';
-}
-
 // Updates the gate readings from the telemetry poll.
 const live = computed(() => {
-  const telem = bridge.latestTelemetry;
-  if (!telem) return null;
-  const custom = nodeCustomMetrics(telem, 'gate') ?? {};
-  const envDb = numOrNull(custom.input_env_dbfs) ?? numOrNull(telem.input_rms_dbfs) ?? -80.0;
-  const state = gateState(custom.gate_state, envDb);
+  const custom = gateMetrics(bridge.latestTelemetry);
+  if (!custom) return null;
   return {
-    envDb,
+    envDb: custom.input_env_dbfs,
     grDb: numOrNull(custom.gain_reduction_db),
-    state,
+    state: custom.gate_state.toUpperCase(),
     floorDb: numOrNull(custom.ambient_floor_dbfs),
     effOpen: numOrNull(custom.effective_open_thresh_db),
     effClose: numOrNull(custom.effective_close_thresh_db),

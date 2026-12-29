@@ -6,7 +6,7 @@ import {
   LevelMeterUiConstants,
   SILENCE_TEXT,
 } from '../constants/dspUiConstants.ts';
-import { num, record } from './apiValues.ts';
+import { num, numOrNull, record } from './apiValues.ts';
 import { withMinusSign } from './minusSign.ts';
 
 /** The values one node reports. */
@@ -59,6 +59,14 @@ function isBypassed(telem: Record<string, unknown>, nodeId: string): boolean {
 export function compMetrics(telem: Record<string, unknown> | null): Metrics | null {
   if (!telem || isBypassed(telem, 'comp')) return null;
   return nodeCustomMetrics(telem, 'comp') ?? {};
+}
+
+/** What the gate measured; null when the packet holds nothing from a gate that runs. */
+export function gateMetrics(telem: Record<string, unknown> | null): (Metrics & { gate_state: string; input_env_dbfs: number }) | null {
+  if (!telem || isBypassed(telem, 'gate')) return null;
+  const metrics = nodeCustomMetrics(telem, 'gate');
+  if (typeof metrics?.gate_state !== 'string' || numOrNull(metrics.input_env_dbfs) === null) return null;
+  return metrics as Metrics & { gate_state: string; input_env_dbfs: number };
 }
 
 /** A level with its unit, or dashes without a number. */
