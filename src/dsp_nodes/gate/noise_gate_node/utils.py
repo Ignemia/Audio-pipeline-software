@@ -105,7 +105,8 @@ def Gate_Parse_Float_Param(param_name: str, value: object) -> ServiceResult[floa
                 code=StatusCode.INVALID_PARAMETER,
                 data=0.0,
             )
-        return DspValueValidator.s_ParseFiniteFloat(value, spec[0], spec[1], spec[2])
+        minimum, maximum, message = spec
+        return DspValueValidator.s_ParseFiniteFloat(value, minimum, maximum, message)
     except Exception as exc:
         return ServiceResult.s_Err(
             f"Parameter parse error: {exc}",

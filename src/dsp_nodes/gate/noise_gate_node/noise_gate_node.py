@@ -262,8 +262,9 @@ class NoiseGateNode(AudioNode, ICalibratable, ILatencyReportingNode):
             if res is None:
                 return None
             self.__m_pending_cal_persist = None
+            open_db, close_db = res
             return CalibrationResult(
-                {GateParamKeys.THRESH: res[0], GateParamKeys.CLOSE_THRESH: res[1]}
+                {GateParamKeys.THRESH: open_db, GateParamKeys.CLOSE_THRESH: close_db}
             )
         except Exception:
             return None
@@ -449,10 +450,11 @@ class NoiseGateNode(AudioNode, ICalibratable, ILatencyReportingNode):
                 )
                 self.__m_latency_published = True
             if calibrated_pair is not None:
-                self.__m_cfg.m_thresh_db = calibrated_pair[0]
-                self.__m_cfg.m_close_thresh_db = calibrated_pair[1]
-                self.m_parameters[GateParamKeys.THRESH] = calibrated_pair[0]
-                self.m_parameters[GateParamKeys.CLOSE_THRESH] = calibrated_pair[1]
+                open_db, close_db = calibrated_pair
+                self.__m_cfg.m_thresh_db = open_db
+                self.__m_cfg.m_close_thresh_db = close_db
+                self.m_parameters[GateParamKeys.THRESH] = open_db
+                self.m_parameters[GateParamKeys.CLOSE_THRESH] = close_db
                 self.m_bump_param_version()
                 self.__m_pending_cal_persist = calibrated_pair
             return self.__m_bank.m_out_buf[:block_length]

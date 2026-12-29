@@ -90,12 +90,10 @@ def Gate_Run_Block(
         peak_env_db = detector.m_detect_dbfs_into(sc_buf, env_db_buf, block_length)
         amb_floor_db = floor_tracker.m_update_block(env_db_buf, block_length)
         calibrated_pair = floor_tracker.m_consume_calibrated_thresholds()
-        active_thresh = calibrated_pair[0] if calibrated_pair is not None else thresh_db
-        active_close = (
-            min(calibrated_pair[0], calibrated_pair[1])
-            if calibrated_pair is not None
-            else eff_close_thresh_db
-        )
+        active_thresh, active_close = thresh_db, eff_close_thresh_db
+        if calibrated_pair is not None:
+            active_thresh, calibrated_close = calibrated_pair
+            active_close = min(active_thresh, calibrated_close)
         open_eff, close_eff = floor_tracker.m_compute_effective_thresholds(
             active_thresh, active_close, auto_floor_margin
         )
