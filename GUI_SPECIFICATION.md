@@ -349,6 +349,7 @@ A circular floating `+` button in the bottom-left canvas corner opens the add no
 - **Canvas & Graph Tools**:
   - **`📐 Auto-Arrange`**: Automatically aligns nodes into clean, logical signal tiers with standardized spacing.
   - **`🔄 Reset Wires`**: Wires the nodes on the canvas in the usual order. It replaces your own wiring, so it asks first, also in the right-click menu.
+- **Cut voice**: while no wire leads from the microphone to the output (`computeMasterWiredNodeIds()` is empty, the app sends silence), a red line at the bottom of the graph says `Your voice does not reach the output: a wire is missing.` with the button `Reset Wires`, which asks first here too (`VoicePathNotice.vue`). A screen reader speaks it when it appears.
 
 ### 8.1 As-Built: Speech Gate (VAD) Node (M13 Task 13-001)
 

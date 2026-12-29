@@ -16,6 +16,7 @@ import ProfilePicker from './components/ProfilePicker.vue';
 import SettingsPage from './components/SettingsPage.vue';
 import StatsPage from './components/StatsPage.vue';
 import TestEnvironmentBar from './components/TestEnvironmentBar.vue';
+import VoicePathNotice from './components/VoicePathNotice.vue';
 import { WIN_BOUNDS } from './constants/pipelineDefaults';
 import { RESIZE_HANDLES } from './constants/windowLayout';
 import { appFacts } from './workstation/appFacts';
@@ -116,6 +117,7 @@ onBeforeUnmount(() => {
             <PipelineCanvas />
             <AddNodeDropup />
             <GraphActions />
+            <VoicePathNotice />
           </div>
           <StatsPage v-if="activeTab === 'stats'" />
           <SettingsPage v-if="activeTab === 'settings'" />

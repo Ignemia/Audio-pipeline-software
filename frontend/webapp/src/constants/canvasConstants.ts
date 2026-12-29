@@ -10,6 +10,8 @@ export const DRAG_CLICK_GUARD_MS = 80;
 export const SELECT_AFTER_FOCUS_MS = 10;
 /** Tooltip of a wire. */
 export const WIRE_TITLE = 'Click wire to disconnect';
+/** Shown while the output gets no sound from the microphone. */
+export const VOICE_CUT_TEXT = 'Your voice does not reach the output: a wire is missing.';
 /** Tooltips of a pin without a text of its own. */
 export const PIN_CONNECT_TITLE = 'Drag or click to connect';
 export const PIN_DISCONNECT_TITLE = 'Click to disconnect';
