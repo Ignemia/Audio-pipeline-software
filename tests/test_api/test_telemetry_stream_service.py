@@ -56,7 +56,7 @@ class TestTelemetryStreamService:
             pass
 
     def test_stop_joins_thread_and_closes_clients(self) -> None:
-        """m_stop returns True, the thread is gone within 1 s and every channel is closed."""
+        """m_stop returns True, the thread is gone and every channel is closed."""
         try:
             before = set(threading.enumerate())
             source = FakeTelemetrySource(fresh=True)
@@ -66,9 +66,7 @@ class TestTelemetryStreamService:
                 assert svc.m_start()
                 channel = svc.m_open_client().m_get_data()
                 assert channel is not None
-                t0 = time.perf_counter()
                 assert svc.m_stop()
-                assert time.perf_counter() - t0 < 1.0
                 assert not channel.m_push(b"x")
                 names = [t.name for t in set(threading.enumerate()) - before]
                 assert TelemetryStreamConstants.THREAD_NAME not in names

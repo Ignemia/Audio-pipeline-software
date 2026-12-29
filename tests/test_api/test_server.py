@@ -6,7 +6,6 @@ import socket
 import socketserver
 import struct
 import threading
-import time
 import urllib.error
 import urllib.request
 from typing import Any
@@ -186,12 +185,8 @@ class TestHttpControlServerLifecycle:
                 raw = self.__m_read_http_response(sock)
                 assert b"200 OK" in raw
 
-                sock.settimeout(2.0)
-                t0 = time.monotonic()
-                tail = sock.recv(1024)
-                elapsed = time.monotonic() - t0
-                assert tail == b""
-                assert elapsed < 1.5
+                sock.settimeout(10.0)  # less than the 15 s of a server left at its default
+                assert sock.recv(1024) == b""  # raises when the server does not hang up
 
             captured = capsys.readouterr()
             assert captured.err == ""

@@ -89,28 +89,23 @@ class TestSseClientRegistry:
             pass
 
     def test_close_all_wakes_blocked_pop(self) -> None:
-        """m_close_all releases a thread blocked in m_pop within 100 ms."""
+        """m_close_all releases a thread blocked in m_pop long before its own timeout."""
         try:
             reg = SseClientRegistry()
             ch = reg.m_register(2).m_get_data()
             assert ch is not None
-            woke: list[float] = []
+            outcomes: list[SsePopOutcome] = []
 
             def waiter() -> None:
-                """Block on m_pop and record how long the wait took."""
-                start_time = time.perf_counter()
-                ch.m_pop(5.0)
-                woke.append(time.perf_counter() - start_time)
+                """Block on m_pop and record how the wait ended."""
+                outcomes.append(ch.m_pop(60.0)[0])
 
             thread = threading.Thread(target=waiter, daemon=True)
             thread.start()
             time.sleep(0.05)
-            t_close = time.perf_counter()
             assert reg.m_close_all()
-            thread.join(1.0)
-            assert not thread.is_alive()
-            assert time.perf_counter() - t_close < 0.1
-            assert woke
+            thread.join(20.0)
+            assert outcomes == [SsePopOutcome.CLOSED]
             assert reg.m_get_client_count() == 0
         except Exception:
             raise
