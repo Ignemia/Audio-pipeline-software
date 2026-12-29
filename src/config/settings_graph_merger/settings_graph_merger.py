@@ -98,7 +98,12 @@ class SettingsGraphMerger:
                     report,
                 )
             return active_nodes, edges
-        except Exception:
+        except Exception as exc:
+            report.m_reject(
+                ImportReportPaths.GRAPH,
+                None,
+                f"{SettingsImportConstants.MSG_SECTION_FAILED}: {exc}",
+            )
             return (list(current.m_get_active_nodes()), list(current.m_get_edges()))
         finally:
             pass
@@ -157,7 +162,12 @@ class SettingsGraphMerger:
                     continue
                 cleaned.append(nid)
             return UserSettingsDocument.s_NormalizeActiveNodes(cleaned)
-        except Exception:
+        except Exception as exc:
+            report.m_reject(
+                Config_Join_Path(ImportReportPaths.GRAPH, SettingsJsonKeys.ACTIVE_NODES),
+                None,
+                f"{SettingsImportConstants.MSG_SECTION_FAILED}: {exc}",
+            )
             return list(current.m_get_active_nodes())
         finally:
             pass
@@ -232,7 +242,12 @@ class SettingsGraphMerger:
                         seen.add(Config_Edge_Signature(edge))
                         kept.append(edge)
             return kept
-        except Exception:
+        except Exception as exc:
+            report.m_reject(
+                Config_Join_Path(ImportReportPaths.GRAPH, SettingsJsonKeys.EDGES),
+                None,
+                f"{SettingsImportConstants.MSG_SECTION_FAILED}: {exc}",
+            )
             return fallback
         finally:
             pass
@@ -302,7 +317,12 @@ class SettingsGraphMerger:
                     continue
                 merged[dom_key] = NodePosition2D(x=coords[0], y=coords[1])
             return merged
-        except Exception:
+        except Exception as exc:
+            report.m_reject(
+                ImportReportPaths.POSITIONS,
+                None,
+                f"{SettingsImportConstants.MSG_SECTION_FAILED}: {exc}",
+            )
             return {
                 key: NodePosition2D(pos.m_get_x(), pos.m_get_y())
                 for key, pos in base_map.items()

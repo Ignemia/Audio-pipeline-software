@@ -1,9 +1,14 @@
-"""The report of an import that the live audio refuses."""
+"""The report of an import that the live audio refuses or that cannot merge a section."""
+
+import pytest
 
 from src.config import (
     DefaultSettingsFactory,
+    ImportAction,
     ImportReportJsonKeys,
+    NodeSettingsModel,
     SettingsImportConstants,
+    SettingsImportReport,
     SettingsImportService,
     StateStoreConstants,
     TolerantSettingsLoader,
@@ -47,6 +52,39 @@ class TestSettingsImportService:
                 for entry in report[ImportReportJsonKeys.ENTRIES]
             ]
             assert reasons == ["first warning; second warning"]
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_a_section_that_cannot_be_merged_is_reported(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """Values listed as applied are followed by the refusal of their section."""
+        try:
+
+            def fail(*_args: object, **_kwargs: object) -> ServiceResult[NodeSettingsModel]:
+                """Break the step that builds the merged node."""
+                try:
+                    raise RuntimeError("broken")
+                finally:
+                    pass
+
+            monkeypatch.setattr(NodeSettingsModel, "s_FromDict", fail)
+            report = SettingsImportReport()
+
+            TolerantSettingsLoader().m_load(
+                {"nodes": {"gate": {"params": {"thresh": -30.0}}}},
+                DefaultSettingsFactory.s_CreateDefaultDocument(),
+                report,
+            )
+
+            refused = [
+                entry.m_to_dict()
+                for entry in report.m_get_entries()
+                if entry.m_get_action() == ImportAction.REJECTED
+            ]
+            assert [entry[ImportReportJsonKeys.PATH] for entry in refused] == ["nodes"]
         except Exception:
             raise
         finally:

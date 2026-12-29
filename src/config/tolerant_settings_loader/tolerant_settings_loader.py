@@ -155,7 +155,12 @@ class TolerantSettingsLoader:
                     continue
                 merged = updated
             return merged
-        except Exception:
+        except Exception as exc:
+            report.m_reject(
+                ImportReportPaths.GLOBAL,
+                None,
+                f"{SettingsImportConstants.MSG_SECTION_FAILED}: {exc}",
+            )
             return base
         finally:
             pass
@@ -211,7 +216,12 @@ class TolerantSettingsLoader:
                     continue
                 merged[nid] = parsed_node
             return merged
-        except Exception:
+        except Exception as exc:
+            report.m_reject(
+                ImportReportPaths.NODES,
+                None,
+                f"{SettingsImportConstants.MSG_SECTION_FAILED}: {exc}",
+            )
             return dict(base_map)
         finally:
             pass
@@ -270,7 +280,12 @@ class TolerantSettingsLoader:
             if accepted:
                 cleaned[SettingsJsonKeys.PARAMS] = accepted
             return cleaned
-        except Exception:
+        except Exception as exc:
+            report.m_reject(
+                path,
+                None,
+                f"{SettingsImportConstants.MSG_SECTION_FAILED}: {exc}",
+            )
             return {}
         finally:
             pass
@@ -285,7 +300,12 @@ class TolerantSettingsLoader:
         """Delegate graph merge to SettingsGraphMerger."""
         try:
             return self.__m_graph_merger.m_merge_graph(section, current, known_nodes, report)
-        except Exception:
+        except Exception as exc:
+            report.m_reject(
+                ImportReportPaths.GRAPH,
+                None,
+                f"{SettingsImportConstants.MSG_SECTION_FAILED}: {exc}",
+            )
             return (list(current.m_get_active_nodes()), list(current.m_get_edges()))
         finally:
             pass
@@ -302,7 +322,12 @@ class TolerantSettingsLoader:
             return self.__m_graph_merger.m_merge_positions(
                 section, base_map, known_nodes, report
             )
-        except Exception:
+        except Exception as exc:
+            report.m_reject(
+                ImportReportPaths.POSITIONS,
+                None,
+                f"{SettingsImportConstants.MSG_SECTION_FAILED}: {exc}",
+            )
             return dict(base_map)
         finally:
             pass

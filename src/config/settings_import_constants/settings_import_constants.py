@@ -80,6 +80,7 @@ class SettingsImportConstants:
     MSG_EQ_PRESET_WITHOUT_CURVE: str = (
         "The file names an equalizer preset without its curve; kept the current preset"
     )
+    MSG_SECTION_FAILED: str = "This part could not be merged; kept the current values"
     MSG_UNKNOWN_KEY: str = "Unrecognised key for this target; nothing was written"
     MSG_NODE_UNRECOGNISED: str = "Unrecognised node identifier for this build; nothing was created"
     MSG_INVALID_GLOBAL_SECTION: str = SettingsSchemaConstants.MSG_INVALID_GLOBAL_SECTION
