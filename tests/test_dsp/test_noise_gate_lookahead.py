@@ -88,7 +88,7 @@ class TestNoiseGateLookahead:
             sig = self.c_Signal()
             plain = self.c_Run(NoiseGateNode(sample_rate=RATE), sig)
             node = NoiseGateNode(sample_rate=RATE)
-            assert node.m_get_parameter(GateParamKeys.LOOKAHEAD_MS).m_get_data() == 0.0
+            assert node.m_parameters[GateParamKeys.LOOKAHEAD_MS] == 0.0
             assert node.m_set_parameter(GateParamKeys.LOOKAHEAD_MS, 0.0).m_is_ok()
             assert np.array_equal(self.c_Run(node, sig), plain)
             assert node.m_get_latency_samples() == 0

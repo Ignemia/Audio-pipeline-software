@@ -130,7 +130,7 @@ class TestHighPassReview:
             else:
                 assert node.m_set_sample_rate(M10HpfTestConstants.FS).m_is_ok()
             gain = self.c_Gain(node, M10HpfTestConstants.DEFAULT_CUTOFF_HZ / 2.0)
-            assert node.m_get_parameter(HpfParamKeys.SLOPE).m_get_data() == "6 dB/oct"
+            assert node.m_parameters[HpfParamKeys.SLOPE] == "6 dB/oct"
             assert abs(gain - M10HpfTestConstants.HALF_FC_DB[0]) < M10ReviewConstants.GAIN_TOL_DB, (
                 gain
             )
@@ -206,10 +206,10 @@ class TestHighPassReview:
         """T-REV-11: a slope the DSP could not apply is an error and is not stored."""
         try:
             node = HighPassFilterNode(sample_rate=M10HpfTestConstants.FS)
-            slope = node.m_get_parameter(HpfParamKeys.SLOPE).m_get_data()
+            slope = node.m_parameters[HpfParamKeys.SLOPE]
             monkeypatch.setattr(HighPassSlopeCrossfader, method, lambda *_args: False)
             assert node.m_set_parameter(HpfParamKeys.SLOPE, "24 dB/oct").m_is_err()
-            assert node.m_get_parameter(HpfParamKeys.SLOPE).m_get_data() == slope
+            assert node.m_parameters[HpfParamKeys.SLOPE] == slope
         except Exception:
             raise
         finally:
@@ -221,7 +221,7 @@ class TestHighPassReview:
         """T-REV-11: the old slope keeps filtering, also after the next accepted change."""
         try:
             node = HighPassFilterNode(sample_rate=M10HpfTestConstants.FS)
-            cutoff = float(str(node.m_get_parameter(HpfParamKeys.CUTOFF).m_get_data()))
+            cutoff = float(str(node.m_parameters[HpfParamKeys.CUTOFF]))
             before = self.c_Gain(node, cutoff / 2.0)
             freqs = np.array([cutoff / 4.0, cutoff / 2.0, cutoff, 2.0 * cutoff])
             response = node.m_get_magnitude_response_db(freqs)

@@ -227,7 +227,7 @@ class TestNoiseGateCoreBehavior:
                 assert node.m_apply_parameter_batch(batch, mode=NodeConfigMode.BASIC).m_is_ok()
                 stored.append(
                     tuple(
-                        node.m_get_parameter(key).m_get_data()
+                        node.m_parameters[key]
                         for key in (GateParamKeys.THRESH, GateParamKeys.CLOSE_THRESH)
                     )
                 )

@@ -113,7 +113,7 @@ class TestSoloSwitchApi:
             assert changed.m_is_ok()
             assert rig.m_hear(3)[-1] == SOLO_GATE
             clone = rig.m_pipe.m_get_shadow_pool().m_get_current().m_get_nodes()[-1]
-            assert clone.m_get_parameter(K.KEY_BACKEND).m_get_data() == K.BACKEND_HEURISTIC
+            assert clone.m_parameters[K.KEY_BACKEND] == K.BACKEND_HEURISTIC
             assert rig.m_audio_thread_worked() == []
         except Exception:
             raise

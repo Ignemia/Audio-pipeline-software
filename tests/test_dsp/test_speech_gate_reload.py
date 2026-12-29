@@ -247,13 +247,13 @@ class TestSpeechGateReload:
             assert node.m_apply_parameter_batch(batch, enabled=False).m_is_err()
             assert node.m_restore_parameter(K.KEY_MODEL_PATH, "missing.onnx").m_is_ok()
             assert node.m_apply_parameter_batch(batch, enabled=False).m_is_ok()
-            assert node.m_get_parameter(K.KEY_HANGOVER).m_get_data() == 400.0
+            assert node.m_parameters[K.KEY_HANGOVER] == 400.0
             assert not node.m_is_enabled()
             assert node.m_set_enabled(True)
             H.s_Run(node, H.s_Tone(0.1))
             assert node.m_get_vad_status().m_backend == K.BACKEND_HEURISTIC
             clone = node.m_create_audition_clone()
-            assert clone.m_get_parameter(K.KEY_HANGOVER).m_get_data() == 400.0
+            assert clone.m_parameters[K.KEY_HANGOVER] == 400.0
         except Exception:
             raise
         finally:
@@ -272,7 +272,7 @@ class TestSpeechGateReload:
             node = self.c_Node()
             assert node.m_set_parameter(K.KEY_BACKEND, K.BACKEND_HEURISTIC).m_is_ok()
             assert node.m_restore_parameter(K.KEY_BACKEND, "Silero_ONNX").m_is_ok()
-            assert node.m_get_parameter(K.KEY_BACKEND).m_get_data() == SILERO
+            assert node.m_parameters[K.KEY_BACKEND] == SILERO
             assert node.m_prepare_vad_model(SILERO) is not None
         except Exception:
             raise
@@ -308,7 +308,7 @@ class TestSpeechGateReload:
             H.s_Run(node, H.s_Tone(0.1))
             expected = SILERO if download_works else "heuristic"
             assert node.m_get_vad_status().m_backend == expected
-            assert node.m_get_parameter(K.KEY_BACKEND).m_get_data() == SILERO
+            assert node.m_parameters[K.KEY_BACKEND] == SILERO
         except Exception:
             raise
         finally:
@@ -336,11 +336,11 @@ class TestSpeechGateReload:
             }
             assert node.m_apply_parameter_batch(preview).m_is_ok()
             assert node.m_apply_parameter_batch(saved).m_is_ok()
-            assert node.m_get_parameter(K.KEY_MODEL_PATH).m_get_data() == missing
+            assert node.m_parameters[K.KEY_MODEL_PATH] == missing
             assert node.m_apply_parameter_batch(preview).m_is_ok()
             mode = node.m_get_config_mode()
             assert node.m_restore_parameter_snapshot(saved, enabled=True, mode=mode).m_is_ok()
-            assert node.m_get_parameter(K.KEY_MODEL_PATH).m_get_data() == missing
+            assert node.m_parameters[K.KEY_MODEL_PATH] == missing
             assert node.m_clear_parameters()
             assert node.m_set_parameter(K.KEY_MODEL_PATH, missing).m_is_err()
         except Exception:
@@ -357,11 +357,11 @@ class TestSpeechGateReload:
             node = self.c_Node()
             refused = node.m_set_parameter(K.KEY_MODEL_PATH, "missing.onnx")
             assert refused.m_is_err() and "not found" in refused.m_get_message()
-            assert node.m_get_parameter(K.KEY_MODEL_PATH).m_get_data() == ""
+            assert node.m_parameters[K.KEY_MODEL_PATH] == ""
             H.s_Run(node, H.s_Tone(0.1))
             assert node.m_get_vad_status().m_backend == SILERO  # the scripted one, still running
             assert node.m_restore_parameter(K.KEY_MODEL_PATH, "missing.onnx").m_is_ok()
-            assert node.m_get_parameter(K.KEY_MODEL_PATH).m_get_data() == "missing.onnx"
+            assert node.m_parameters[K.KEY_MODEL_PATH] == "missing.onnx"
             clone = node.m_create_audition_clone()
             assert clone.m_get_all_parameters() == node.m_get_all_parameters()
             assert node.m_set_parameter(K.KEY_MODEL_PATH, "").m_is_ok()
@@ -383,13 +383,13 @@ class TestSpeechGateReload:
                 values = {K.KEY_BACKEND: K.BACKEND_HEURISTIC, K.KEY_MODEL_PATH: own_file}
                 both: dict[str, object] = {key: values[key] for key in keys}
                 assert node.m_apply_parameter_batch(both).m_is_ok(), keys
-                assert node.m_get_parameter(K.KEY_MODEL_PATH).m_get_data() == own_file
+                assert node.m_parameters[K.KEY_MODEL_PATH] == own_file
                 assert node.m_set_parameter(K.KEY_BACKEND, SILERO).m_is_ok()
                 H.s_Run(node, H.s_Tone(0.1))
                 assert node.m_get_vad_status().m_backend == SILERO  # not the heuristic one
                 bad: dict[str, object] = {K.KEY_BACKEND: SILERO, K.KEY_MODEL_PATH: "missing.onnx"}
                 assert node.m_apply_parameter_batch(bad, enabled=False).m_is_err()
-                assert node.m_get_parameter(K.KEY_BACKEND).m_get_data() == SILERO
+                assert node.m_parameters[K.KEY_BACKEND] == SILERO
                 assert node.m_is_enabled()
             started = VadRunnerFactory.s_CreateWithFallback(VadBackendId.SILERO_ONNX, own_file)
             assert started.m_get_backend_id() == VadBackendId.SILERO_ONNX  # at the next start too
@@ -439,7 +439,7 @@ class TestSpeechGateReload:
                 later: dict[str, object] = {**saved, K.KEY_HANGOVER: 300.0}
                 assert node.m_apply_parameter_batch(later, enabled=False).m_is_ok()
                 H.s_Run(node, H.s_Tone(0.1))
-                assert node.m_get_parameter(K.KEY_BACKEND).m_get_data() == SILERO
+                assert node.m_parameters[K.KEY_BACKEND] == SILERO
         except Exception:
             raise
         finally:

@@ -476,7 +476,7 @@ class TestStateStoreAndHydrator:
             in_node = graph.m_get_node("input").m_get_data()
             assert in_node is not None
             assert (
-                in_node.m_get_parameter("dev").m_get_data()
+                in_node.m_parameters["dev"]
                 == "Line 1/2 (M-Audio M-Track Solo and Duo)"
             )
         except Exception:

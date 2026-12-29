@@ -50,20 +50,14 @@ class TestAudioNodeContract:
             pass
 
     def test_parameter_get_and_set(self) -> None:
-        """Verify parameter storage, retrieval, and error reporting on missing keys."""
+        """Verify parameter storage and retrieval."""
         try:
             node = DummyGainNode(default_gain=2.5)
-            get_res = node.m_get_parameter("gain")
-            assert get_res.m_is_ok()
-            assert get_res.m_get_data() == 2.5
+            assert node.m_parameters["gain"] == 2.5
 
             set_res = node.m_set_parameter("gain", 4.0)
             assert set_res.m_is_ok()
-            assert node.m_get_parameter("gain").m_get_data() == 4.0
-
-            missing_res = node.m_get_parameter("non_existent")
-            assert missing_res.m_is_err()
-            assert missing_res.m_get_code() == StatusCode.INVALID_PARAMETER
+            assert node.m_parameters["gain"] == 4.0
         except Exception:
             raise
         finally:

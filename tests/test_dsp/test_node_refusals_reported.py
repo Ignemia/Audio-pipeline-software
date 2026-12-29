@@ -154,7 +154,7 @@ class TestNodeRefusalsReported:
                 patch.setattr(HighPassSlopeCrossfader, "m_set_targets", lambda *_: False)
                 assert node.m_set_parameter(key, refused).m_is_err()
             assert node.m_set_parameter(HpfParamKeys.Q_FACTOR, 0.9).m_is_ok()
-            assert node.m_get_parameter(key).m_get_data() == kept
+            assert node.m_parameters[key] == kept
             assert np.allclose(node.m_get_magnitude_response_db(frequencies), before)
         except Exception:
             raise
@@ -188,7 +188,7 @@ class TestNodeRefusalsReported:
 
             monkeypatch.setattr(SosResponseEvaluator, "s_MagnitudeDb", c_Raise)
             assert node.m_set_parameter(HpfParamKeys.CUTOFF, 120.0).m_is_ok()
-            assert node.m_get_parameter(HpfParamKeys.CUTOFF).m_get_data() == 120.0
+            assert node.m_parameters[HpfParamKeys.CUTOFF] == 120.0
         except Exception:
             raise
         finally:

@@ -95,13 +95,13 @@ class TestHighPassFilterNode:
                 assert node.m_set_parameter(HpfParamKeys.Q_FACTOR, bad).m_is_err()
             assert node.m_set_parameter(HpfParamKeys.SLOPE, "36 dB/oct").m_is_err()
             assert node.m_set_parameter(HpfParamKeys.SLOPE, 4).m_is_ok()
-            assert node.m_get_parameter(HpfParamKeys.SLOPE).m_get_data() == "24 dB/oct"
+            assert node.m_parameters[HpfParamKeys.SLOPE] == "24 dB/oct"
             res = node.m_apply_parameter_batch(
                 {HpfParamKeys.CUTOFF: 120.0, HpfParamKeys.Q_FACTOR: 9.0}
             )
             assert res.m_is_err()
             assert (
-                node.m_get_parameter(HpfParamKeys.CUTOFF).m_get_data()
+                node.m_parameters[HpfParamKeys.CUTOFF]
                 == M10HpfTestConstants.DEFAULT_CUTOFF_HZ
             )
         except Exception:
@@ -115,15 +115,15 @@ class TestHighPassFilterNode:
             node = self.c_Node()
             assert node.m_get_node_id() == "hpf" and node.m_is_implemented()
             assert (
-                node.m_get_parameter(HpfParamKeys.CUTOFF).m_get_data()
+                node.m_parameters[HpfParamKeys.CUTOFF]
                 == M10HpfTestConstants.DEFAULT_CUTOFF_HZ
             )
             assert (
-                node.m_get_parameter(HpfParamKeys.SLOPE).m_get_data()
+                node.m_parameters[HpfParamKeys.SLOPE]
                 == M10HpfTestConstants.DEFAULT_SLOPE
             )
             assert (
-                node.m_get_parameter(HpfParamKeys.Q_FACTOR).m_get_data()
+                node.m_parameters[HpfParamKeys.Q_FACTOR]
                 == M10HpfTestConstants.DEFAULT_Q
             )
         except Exception:
@@ -179,7 +179,7 @@ class TestHighPassFilterNode:
                 < M10HpfTestConstants.STEADY_TOL_DB
             )
             assert (
-                node.m_get_parameter(HpfParamKeys.Q_FACTOR).m_get_data()
+                node.m_parameters[HpfParamKeys.Q_FACTOR]
                 == M10HpfTestConstants.MAX_Q
             )
         except Exception:
@@ -193,8 +193,8 @@ class TestHighPassFilterNode:
             for preset_id, (fc, slope) in M10HpfTestConstants.PRESETS.items():
                 node = self.c_Node()
                 assert node.m_apply_parameter_batch(HpfPresetCatalog.PRESETS[preset_id]).m_is_ok()
-                assert node.m_get_parameter(HpfParamKeys.CUTOFF).m_get_data() == fc
-                assert node.m_get_parameter(HpfParamKeys.SLOPE).m_get_data() == slope
+                assert node.m_parameters[HpfParamKeys.CUTOFF] == fc
+                assert node.m_parameters[HpfParamKeys.SLOPE] == slope
         except Exception:
             raise
         finally:
@@ -254,10 +254,10 @@ class TestHighPassFilterNode:
         try:
             node = self.c_Node(params={HpfParamKeys.CUTOFF: 120.0, HpfParamKeys.SLOPE: "12 dB/oct"})
             clone = node.m_create_audition_clone()
-            assert clone.m_get_parameter(HpfParamKeys.CUTOFF).m_get_data() == 120.0
+            assert clone.m_parameters[HpfParamKeys.CUTOFF] == 120.0
             other = self.c_Node()
             assert other.m_sync_from(node)
-            assert other.m_get_parameter(HpfParamKeys.SLOPE).m_get_data() == "12 dB/oct"
+            assert other.m_parameters[HpfParamKeys.SLOPE] == "12 dB/oct"
             loud = np.ones(M10HpfTestConstants.BLOCK, dtype=np.float32)
             silence = np.zeros(M10HpfTestConstants.BLOCK, dtype=np.float32)
             node.m_process(loud)

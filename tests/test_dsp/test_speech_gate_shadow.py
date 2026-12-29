@@ -19,7 +19,7 @@ class TestSpeechGateShadow:
             node = H.s_Make(ScriptedVadRunner(H.s_Flat(400, 0.95), K.HOP_20MS))
             assert node.m_set_parameter(K.KEY_LOOKAHEAD, 100).m_is_ok()
             clone = node.m_create_audition_clone()
-            assert clone.m_get_parameter(K.KEY_LOOKAHEAD).m_get_data() == 100
+            assert clone.m_parameters[K.KEY_LOOKAHEAD] == 100
             assert type(clone) is type(node) and clone is not node
             assert node.m_is_vad_broadcast_enabled() is True
             assert clone.m_is_vad_broadcast_enabled() is False
@@ -94,7 +94,7 @@ class TestSpeechGateShadow:
             assert H.s_Metric(clone, "speech_active") is True
             assert node.m_set_parameter(K.KEY_HANGOVER, 400.0).m_is_ok()
             assert clone.m_sync_from(node)
-            assert clone.m_get_parameter(K.KEY_HANGOVER).m_get_data() == 400.0
+            assert clone.m_parameters[K.KEY_HANGOVER] == 400.0
             clone.m_process(H.s_Tone(0.0027))
             assert H.s_Metric(clone, K.TEL_WARMUP) == 0
             assert H.s_Metric(clone, "speech_active") is True
@@ -111,7 +111,7 @@ class TestSpeechGateShadow:
             node.m_set_parameter(K.KEY_LOOKAHEAD, 100)
             H.s_Run(node, H.s_Tone(1.0))
             assert clone.m_sync_from(node)
-            assert clone.m_get_parameter(K.KEY_LOOKAHEAD).m_get_data() == 100
+            assert clone.m_parameters[K.KEY_LOOKAHEAD] == 100
             clone.m_process(H.s_Tone(0.0027))
             assert H.s_Metric(clone, K.TEL_WARMUP) == K.WARMUP_HOPS
         except Exception:

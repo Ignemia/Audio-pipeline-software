@@ -26,7 +26,7 @@ class TestSpeechGateParams:
             node = H.s_Make(ScriptedVadRunner(H.s_Flat(5, 0.5), K.HOP_20MS))
             def get_param(key: str) -> object:
                 """Return the current parameter value from the speech gate node."""
-                return node.m_get_parameter(key).m_get_data()
+                return node.m_parameters[key]
 
             assert get_param(K.KEY_ON) == K.DEFAULT_ON and get_param(K.KEY_OFF) == K.DEFAULT_OFF
             assert get_param(K.KEY_LOOKAHEAD) == K.DEFAULT_LOOKAHEAD_MS
@@ -99,7 +99,7 @@ class TestSpeechGateParams:
                         assert node.m_set_sample_rate(44100).m_is_err()
                     else:
                         assert node.m_set_parameter(K.KEY_BACKEND, K.BACKEND_SILERO).m_is_err()
-                        stored = node.m_get_parameter(K.KEY_BACKEND).m_get_data()
+                        stored = node.m_parameters[K.KEY_BACKEND]
                         assert stored == K.BACKEND_HEURISTIC
                         restored = node.m_restore_parameter(K.KEY_BACKEND, K.BACKEND_SILERO)
                         assert restored.m_is_err()
@@ -114,7 +114,7 @@ class TestSpeechGateParams:
             node = H.s_Make(ScriptedVadRunner(H.s_Flat(5, 0.5), K.HOP_20MS))
             res = node.m_apply_parameter_batch({K.KEY_HANGOVER: 500, K.KEY_ON: 9.0})
             assert res.m_is_err() and res.m_get_code() == StatusCode.INVALID_PARAMETER
-            assert node.m_get_parameter(K.KEY_HANGOVER).m_get_data() == 300
+            assert node.m_parameters[K.KEY_HANGOVER] == 300
         except Exception:
             raise
         finally:
@@ -126,8 +126,8 @@ class TestSpeechGateParams:
             node = H.s_Make(ScriptedVadRunner(H.s_Flat(5, 0.5), K.HOP_20MS))
             for s, on, off in ((50, 0.50, 0.35), (0, 0.80, 0.65), (100, 0.20, 0.05)):
                 assert node.m_set_parameter(K.KEY_SENSITIVITY, s).m_is_ok()
-                assert abs(node.m_get_parameter(K.KEY_ON).m_get_data() - on) < 1e-6
-                assert abs(node.m_get_parameter(K.KEY_OFF).m_get_data() - off) < 1e-6
+                assert abs(node.m_parameters[K.KEY_ON] - on) < 1e-6
+                assert abs(node.m_parameters[K.KEY_OFF] - off) < 1e-6
         except Exception:
             raise
         finally:
@@ -151,8 +151,8 @@ class TestSpeechGateParams:
         try:
             node = H.s_Make(ScriptedVadRunner(H.s_Flat(5, 0.5), K.HOP_20MS))
             assert node.m_apply_parameter_batch({K.KEY_ON: 0.20, K.KEY_OFF: 0.19}).m_is_ok()
-            on = node.m_get_parameter(K.KEY_ON).m_get_data()
-            off = node.m_get_parameter(K.KEY_OFF).m_get_data()
+            on = node.m_parameters[K.KEY_ON]
+            off = node.m_parameters[K.KEY_OFF]
             assert off <= on - K.THRESH_GAP_MIN + 1e-9 and off >= K.OFF_FLOOR
         except Exception:
             raise
@@ -172,12 +172,12 @@ class TestSpeechGateParams:
             for name, (on, off, hang, hold, look) in expected.items():
                 assert node.m_set_parameter(K.KEY_PRESET, name).m_is_ok(), name
                 got = [
-                    node.m_get_parameter(k).m_get_data()
+                    node.m_parameters[k]
                     for k in (K.KEY_ON, K.KEY_OFF, K.KEY_HANGOVER, K.KEY_MIN_HOLD, K.KEY_LOOKAHEAD)
                 ]
                 assert got == [on, off, hang, hold, look], name
             assert node.m_set_parameter(K.KEY_HANGOVER, 321).m_is_ok()
-            assert node.m_get_parameter(K.KEY_PRESET).m_get_data() == K.PRESET_CUSTOM
+            assert node.m_parameters[K.KEY_PRESET] == K.PRESET_CUSTOM
         except Exception:
             raise
         finally:
@@ -198,7 +198,7 @@ class TestSpeechGateParams:
                 mode = loaded.m_get_config_mode()
                 assert loaded.m_apply_saved_batch(saved, enabled=True, mode=mode).m_is_ok()
                 assert loaded.m_get_all_parameters() == saved
-                assert loaded.m_get_parameter(K.KEY_PRESET).m_get_data() == name
+                assert loaded.m_parameters[K.KEY_PRESET] == name
         except Exception:
             raise
         finally:
@@ -210,11 +210,11 @@ class TestSpeechGateParams:
             node = H.s_Make(ScriptedVadRunner(H.s_Flat(5, 0.5), K.HOP_20MS))
             assert node.m_set_parameter("minLevelDb", -35.0).m_is_ok()
             assert node.m_set_parameter(K.KEY_PRESET, "conversation").m_is_ok()
-            assert node.m_get_parameter("minLevelDb").m_get_data() == -35.0
+            assert node.m_parameters["minLevelDb"] == -35.0
             assert node.m_set_parameter(K.KEY_PRESET, "whisper_sensitive").m_is_ok()
-            assert node.m_get_parameter("minLevelDb").m_get_data() == -50.0
+            assert node.m_parameters["minLevelDb"] == -50.0
             assert node.m_set_parameter("minLevelDb", -40.0).m_is_ok()
-            assert node.m_get_parameter(K.KEY_PRESET).m_get_data() == "whisper_sensitive"
+            assert node.m_parameters[K.KEY_PRESET] == "whisper_sensitive"
         except Exception:
             raise
         finally:

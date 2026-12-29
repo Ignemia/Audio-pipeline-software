@@ -328,9 +328,9 @@ class TestAuditionShadowPoolAndValidation:
                     assert pool.m_get_current().m_resolve_shadow_node(primary) is clone
             assert refusal.call_count == 1
             assert clone.m_get_param_version() == old_version
-            assert clone.m_get_parameter("gain").m_get_data() == 2.0
+            assert clone.m_parameters["gain"] == 2.0
             assert pool.m_get_current().m_prepare_clones((primary,), ())
-            assert clone.m_get_parameter("gain").m_get_data() == 3.0
+            assert clone.m_parameters["gain"] == 3.0
             assert clone.m_get_param_version() == primary.m_get_param_version()
         except Exception:
             raise

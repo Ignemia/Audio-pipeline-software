@@ -149,7 +149,7 @@ class TestBypassClickContract:
             for _ in range(4):
                 node.m_process(np.zeros(BypassTestConstants.BLOCK, dtype=np.float32))
             node.m_set_enabled(True)
-            cutoff = float(str(node.m_get_parameter(HpfParamKeys.CUTOFF).m_get_data()))
+            cutoff = float(str(node.m_parameters[HpfParamKeys.CUTOFF]))
             gain = HpfResponseProbe.s_MeasuredGainDb(
                 node.m_process, cutoff / 2.0, BypassTestConstants.FS, BypassTestConstants.BLOCK
             )

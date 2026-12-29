@@ -69,7 +69,7 @@ class TestModelPathStaysLocal:
             monkeypatch.setattr(Path, "is_file", look)
             assert node.m_apply_parameter_batch({KEY: path}).m_is_err()
             assert node.m_restore_parameter(KEY, path).m_is_err()
-            assert node.m_get_parameter(KEY).m_get_data() == ""
+            assert node.m_parameters[KEY] == ""
             assert SileroVadRunner().m_load(path).m_is_err()
             assert opened == []
         except Exception:

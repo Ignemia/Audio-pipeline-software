@@ -110,10 +110,10 @@ class TestIoNodes:
             clone = out_node.m_create_audition_clone()
             assert isinstance(clone, VirtualOutputNode)
             assert clone.m_get_all_parameters() == out_node.m_get_all_parameters()
-            assert clone.m_get_parameter("outputCap").m_get_data() == -12.0412
+            assert clone.m_parameters["outputCap"] == -12.0412
             assert clone.m_set_parameter("gainSmoothMs", 0.0).m_is_ok()
             assert clone.m_set_parameter("outputCap", 0.0).m_is_ok()
-            assert out_node.m_get_parameter("outputCap").m_get_data() == -12.0412
+            assert out_node.m_parameters["outputCap"] == -12.0412
 
             poison = np.array([0.1, float("nan"), float("inf")] + [0.0] * 61, dtype=np.float32)
             safe = out_node.m_process(poison)

@@ -77,7 +77,7 @@ class TestSpeechGateLatency:
         """Default L = 120 ms (plan 13-001c: no clipped soft onsets; range 20 ms - 4 s)."""
         try:
             node = H.s_Make(ScriptedVadRunner(H.s_Flat(10, 0.9)))
-            assert node.m_get_parameter(K.KEY_LOOKAHEAD).m_get_data() == K.DEFAULT_LOOKAHEAD_MS
+            assert node.m_parameters[K.KEY_LOOKAHEAD] == K.DEFAULT_LOOKAHEAD_MS
             assert K.DEFAULT_LOOKAHEAD_MS == C.DEFAULT_LOOKAHEAD_MS == 120
             assert (C.MIN_LOOKAHEAD_MS, C.MAX_LOOKAHEAD_MS) == (20, 4000)
         except Exception:

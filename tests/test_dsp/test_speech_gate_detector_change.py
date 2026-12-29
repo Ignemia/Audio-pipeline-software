@@ -119,7 +119,7 @@ class TestSpeechGateDetectorChange:
             refused = node.m_set_parameter(Keys.KEY_BACKEND, Keys.BACKEND_HEURISTIC)
             assert refused.m_is_err() and "not loaded" in refused.m_get_message()
             assert loads == []
-            assert node.m_get_parameter(Keys.KEY_BACKEND).m_get_data() == Keys.BACKEND_SILERO
+            assert node.m_parameters[Keys.KEY_BACKEND] == Keys.BACKEND_SILERO
             assert self.c_PlayUntil(node, lambda: running.m_calls > 5)
         except Exception:
             raise
@@ -207,7 +207,7 @@ class TestSpeechGateDetectorChange:
             assert refused.m_is_err()
             assert SpeechGateConstants.MSG_DETECTOR_KEPT in refused.m_get_message()
             assert "missing.onnx" in refused.m_get_message()
-            assert node.m_get_parameter(Keys.KEY_MODEL_PATH).m_get_data() == ""
+            assert node.m_parameters[Keys.KEY_MODEL_PATH] == ""
             assert node.m_restore_parameter(Keys.KEY_MODEL_PATH, "missing.onnx").m_is_ok()
             Harness.s_Run(node, Harness.s_Tone(0.1))
             assert node.m_get_vad_status().m_backend == Keys.BACKEND_SILERO

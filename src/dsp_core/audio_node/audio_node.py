@@ -327,22 +327,6 @@ class AudioNode(ABC):
         finally:
             pass
 
-    def m_get_parameter(self, param_name: str) -> ServiceResult[object]:
-        """Retrieve the value of an existing node parameter."""
-        try:
-            if param_name in self.m_parameters:
-                return ServiceResult.s_Ok(self.m_parameters[param_name])
-            return ServiceResult.s_Err(
-                AudioNodeConstants.MSG_PARAMETER_NOT_FOUND.format(
-                    name=param_name, node_id=self.m_node_id
-                ),
-                code=StatusCode.INVALID_PARAMETER,
-            )
-        except Exception as exc:
-            return ServiceResult.s_Err(str(exc), StatusCode.ERROR)
-        finally:
-            pass
-
     def m_set_parameter(self, param_name: str, value: object) -> ServiceResult[bool]:
         """Set a parameter value and bump version."""
         try:

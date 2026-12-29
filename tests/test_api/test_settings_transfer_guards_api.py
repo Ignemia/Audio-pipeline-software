@@ -63,7 +63,7 @@ class TestSettingsTransferGuardsApi:
             live_gate = harness.m_graph.m_get_node(NodeIds.GATE).m_get_data()
             assert live_gate is not None
             assert (
-                live_gate.m_get_parameter(TransferApiConstants.GATE_PARAM_KEY).m_get_data()
+                live_gate.m_parameters[TransferApiConstants.GATE_PARAM_KEY]
                 == GateConstants.MIN_THRESH_DB
             )
         except Exception:
