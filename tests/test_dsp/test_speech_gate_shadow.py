@@ -1,4 +1,4 @@
-"""Audition shadow clones: lazy worker, no broadcast, warm-up, sync (decision D10)."""
+"""Audition shadow clones: they start no worker, no broadcast, warm-up, sync (decision D10)."""
 
 import time
 
@@ -39,7 +39,7 @@ class TestSpeechGateShadow:
         finally:
             pass
 
-    def test_clone_edges_are_not_published_and_worker_is_lazy(
+    def test_clone_edges_are_not_published_and_no_thread_starts(
         self, monkeypatch: pytest.MonkeyPatch
     ) -> None:
         """A clone that hears speech queues no PTT event; without a primary thread, no thread."""
@@ -58,17 +58,22 @@ class TestSpeechGateShadow:
         finally:
             pass
 
-    def test_clone_of_a_running_node_starts_its_own_worker_silently(
+    def test_clone_of_a_running_node_waits_for_the_control_thread(
         self, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        """The thread starts with the first block, not with the copy, and publishes nothing."""
-        monkeypatch.setattr(VadRunnerFactory, "m_create_with_fallback", self.c_SpeechRunner)
+        """The copy decides inline and starts no thread; with a worker it uses that."""
         node = H.s_Make(self.c_SpeechRunner())
         clone = None
         try:
+            monkeypatch.setattr(VadRunnerFactory, "m_create_with_fallback", self.c_SpeechRunner)
             assert node.m_start_async_worker().m_is_ok()
             clone = node.m_create_audition_clone()
             assert clone.m_is_async_worker_running() is False
+            H.s_Run(clone, H.s_Tone(1.0))
+            assert clone.m_is_async_worker_running() is False
+            assert clone.m_get_vad_snapshot().m_active is True
+            assert clone.m_start_async_worker().m_is_ok()
+            assert clone.m_reset()
             tone = H.s_Tone(0.02)
             deadline = time.monotonic() + 10.0
             while not clone.m_get_vad_snapshot().m_active and time.monotonic() < deadline:

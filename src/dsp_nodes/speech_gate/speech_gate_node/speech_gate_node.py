@@ -71,7 +71,6 @@ class SpeechGateNode(
             self.__m_detector: GateDetectorSettings = GateDetectorSettings(
                 self.__m_engine, self.__m_cfg, self.m_parameters
             )
-            self.__m_lazy_async: bool = False
             self.__m_bypass_released: bool = False
             self.__m_output: GateOutputStage = GateOutputStage()
             self.__m_publisher: VadEdgePublisher = VadEdgePublisher(node_id)
@@ -253,11 +252,11 @@ class SpeechGateNode(
             pass
 
     def m_create_audition_clone(self) -> AudioNode:
-        """Shadow clone: own runner, never broadcasts, lazy worker when the primary is async."""
+        """Shadow clone: own runner, never broadcasts, no worker before the graph starts one."""
         try:
             clone = super().m_create_audition_clone()
             if isinstance(clone, SpeechGateNode):
-                clone.m_configure_as_shadow(self.m_is_async_worker_running())
+                clone.m_configure_as_shadow()
                 self.__m_engine.m_get_host().m_add_copy(clone.__m_engine.m_get_host())
             return clone
         except Exception as exc:
@@ -265,11 +264,10 @@ class SpeechGateNode(
         finally:
             pass
 
-    def m_configure_as_shadow(self, lazy_async: bool) -> bool:
-        """Disable broadcasting; start the worker on first m_process when lazy_async."""
+    def m_configure_as_shadow(self) -> bool:
+        """Disable broadcasting: only the original gate moves the push-to-talk hook."""
         try:
             self.__m_publisher.m_set_enabled(False)
-            self.__m_lazy_async = lazy_async
             return True
         except Exception:
             return False
@@ -289,7 +287,6 @@ class SpeechGateNode(
         """Join the inference thread and infer inline again; the hook is released."""
         try:
             res = self.__m_engine.m_stop_async()
-            self.__m_lazy_async = False
             self.__m_publisher.m_force_inactive(VoiceActivityReason.STOP)
             return res
         except Exception as exc:
@@ -394,12 +391,9 @@ class SpeechGateNode(
             pass
 
     def m_process(self, audio_buffer: np.ndarray) -> np.ndarray:
-        """Start a lazy shadow worker once, then run the AudioNode template."""
+        """Release the hook of a gate that was switched off, then run the AudioNode template."""
         try:
             self.__m_output.m_begin_block()
-            if self.__m_lazy_async and not self.__m_engine.m_is_running():
-                self.__m_lazy_async = False
-                self.m_start_async_worker()
             if self.m_enabled:
                 self.__m_bypass_released = False
             elif not self.__m_bypass_released:  # the key goes up at once, the audio fades (KD-023)

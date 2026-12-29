@@ -36,9 +36,6 @@
   "'test_blocked_worker_makes_hydrate_runtime_fail_instead_of_silently_succeeding': only assignments and definitions may stand before the try block": {
     "tests/test_api/test_settings_hydration_failure_api.py": 1
   },
-  "'test_clone_of_a_running_node_starts_its_own_worker_silently': only assignments and definitions may stand before the try block": {
-    "tests/test_dsp/test_speech_gate_shadow.py": 1
-  },
   "'test_engine_runs_a_child_process': only assignments and definitions may stand before the try block": {
     "tests/test_dsp_inference/test_inworld_runtime_locator.py": 1
   },
