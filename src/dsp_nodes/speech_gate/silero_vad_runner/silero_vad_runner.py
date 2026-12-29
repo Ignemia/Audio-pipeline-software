@@ -98,7 +98,10 @@ class SileroVadRunner(VadModelRunner):
             np.copyto(model_input[0, context_samples:], new_samples, casting="unsafe")
             result = self.__m_host.m_run(self.__m_feeds)
             probability = float(np.asarray(result[0]).reshape(-1)[0])
-            np.copyto(self.__m_state, np.asarray(result[1]), casting="unsafe")
+            state = np.asarray(result[1])
+            if not math.isfinite(probability) or not np.isfinite(state).all():
+                return self.m_reject_hop(out)
+            np.copyto(self.__m_state, state, casting="unsafe")
             model_input[0, :context_samples] = model_input[0, -context_samples:]
             out[0] = self.s_LimitProbability(probability)
             out[1] = math.nan

@@ -1,5 +1,6 @@
 """ResonantVAD-CNN ONNX runner: log-mel -> CMVN -> stateful causal CNN, two probability heads."""
 
+import math
 from pathlib import Path
 from typing import ClassVar
 
@@ -129,8 +130,10 @@ class ResonantCnnRunner(VadModelRunner):
             result = self.__m_host.m_run(self.__m_feeds)
             probs = np.asarray(result[self.__m_probs_index]).reshape(-1)
             state = np.asarray(result[self.__m_state_index]).reshape(self.__m_state.shape)
-            np.copyto(self.__m_state, state)
             speech = float(probs[ResonantCnnConstants.PROB_SPEECH_INDEX])
+            if not math.isfinite(speech) or not np.isfinite(state).all():
+                return self.m_reject_hop(out)
+            np.copyto(self.__m_state, state)
             singing = float(probs[ResonantCnnConstants.PROB_SINGING_INDEX])
             out[0] = self.s_LimitProbability(speech)
             out[1] = self.s_LimitProbability(singing)

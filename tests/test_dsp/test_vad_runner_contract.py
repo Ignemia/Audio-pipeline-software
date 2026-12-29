@@ -1,9 +1,13 @@
 """Liskov contract suite shared by every VadModelRunner backend (plan section 3)."""
 
+from collections.abc import Callable
+
 import numpy as np
 import pytest
 
-from src.dsp_nodes.speech_gate import ResonantCnnRunner, VadModelRunner
+from src.dsp_core import ServiceResult
+from src.dsp_inference import ModelAssetLocator, OnnxSessionHost
+from src.dsp_nodes.speech_gate import ResonantCnnRunner, SileroVadRunner, VadModelRunner
 from src.dsp_nodes.speech_gate.enums import VadBackendId
 from src.dsp_nodes.speech_gate.vad_inference_worker import VadInferenceWorker
 from tests.support.blocking_vad_runner import BlockingVadRunner
@@ -100,6 +104,61 @@ class TestVadRunnerContract:
             assert len(probs) > 20
             assert all(0.0 <= value <= 1.0 for value in probs)
             assert all(np.isfinite(feeds["features"]).all() for feeds in host.m_feeds_seen)
+        except Exception:
+            raise
+        finally:
+            pass
+
+    @pytest.mark.parametrize("runner_class", [SileroVadRunner, ResonantCnnRunner])
+    def test_a_damaged_model_state_is_not_carried_on(
+        self, monkeypatch: pytest.MonkeyPatch, runner_class: type[VadModelRunner]
+    ) -> None:
+        """A NaN result is refused and the next hop starts from a clean state."""
+        try:
+            states: list[np.ndarray] = []
+
+            def run(_host: OnnxSessionHost, feeds: dict[str, np.ndarray]) -> list[np.ndarray]:
+                """One NaN in the state of the first hop; each state adds 1 to the one before."""
+                state = next(feeds[name] for name in ("state", "state_in") if name in feeds)
+                states.append(state.copy())
+                following = state + 1.0
+                if len(states) == 1:
+                    following[..., 0] = np.nan
+                return [np.array([[0.7, 0.2]], dtype=np.float32), following]
+
+            runner = self.c_LoadedRunner(monkeypatch, runner_class, run)
+            out = np.zeros(2, dtype=np.float32)
+            hop = np.zeros(runner.m_get_hop_samples(), dtype=np.float32)
+            assert runner.m_infer_into(hop, out) is False and np.isnan(out[0])
+            assert runner.m_infer_into(hop, out) is True and abs(float(out[0]) - 0.7) < 1e-6
+            assert runner.m_infer_into(hop, out) is True
+            assert [float(state.max()) for state in states] == [0.0, 0.0, 1.0]
+        except Exception:
+            raise
+        finally:
+            pass
+
+    @staticmethod
+    def c_LoadedRunner(
+        monkeypatch: pytest.MonkeyPatch, runner_class: type[VadModelRunner], run: Callable
+    ) -> VadModelRunner:
+        """A real runner whose session is replaced by run; no model file is needed."""
+        try:
+            names: dict[type[VadModelRunner], tuple[str, ...]] = {
+                SileroVadRunner: ("input", "state", "sr"),
+                ResonantCnnRunner: ("features", "state_in"),
+            }
+            loaded = ServiceResult.s_Ok(True)
+            host, locator = OnnxSessionHost, ModelAssetLocator
+            monkeypatch.setattr(locator, "m_resolve", lambda *_args: ServiceResult.s_Ok(__file__))
+            monkeypatch.setattr(host, "m_load", lambda *_args: loaded)
+            monkeypatch.setattr(host, "m_get_input_names", lambda _host: names[runner_class])
+            monkeypatch.setattr(host, "m_get_output_names", lambda _host: ("probs", "state_out"))
+            monkeypatch.setattr(host, "m_get_input_shape", lambda *_args: (1, 8))
+            monkeypatch.setattr(host, "m_run", run)
+            runner = runner_class()
+            assert runner.m_load(__file__).m_is_ok()
+            return runner
         except Exception:
             raise
         finally:

@@ -53,6 +53,7 @@ class VadInferenceWorker:
             self.__m_dropped_hops: int = 0
             self.__m_runner: Any = None
             self.__m_fault: bool = False
+            self.__m_unusable_hops: int = 0  # in a row
             self.__m_is_inline: bool = True  # detection runs on the audio thread
             self.__m_log_slot: int = DspLog.s_RegisterComponent(SpeechGateConstants.LOG_COMPONENT)
             self.__m_singing_opens: bool = False
@@ -177,11 +178,20 @@ class VadInferenceWorker:
             pass
 
     def __m_latch_fault(self, exc: Exception) -> bool:
-        """Remember the failure and log it once; the audio thread may only push an event."""
+        """Remember the first failure and log it."""
         try:
             if self.__m_fault:
                 return False
             self.__m_fault = True
+            return self.__m_log_failure(exc)
+        except Exception:
+            return False
+        finally:
+            pass
+
+    def __m_log_failure(self, exc: Exception) -> bool:
+        """Log on the lane of the calling thread; the audio thread may only push an event."""
+        try:
             if self.__m_is_inline:
                 return DspLog.s_RtException(self.__m_log_slot, exc)
             return DspLog.s_Error(
@@ -199,12 +209,25 @@ class VadInferenceWorker:
             if runner is None or self.__m_fault or not runner.m_is_ready():
                 return None
             started_ns = time.perf_counter_ns()
-            runner.m_infer_into(self.__m_hop, self.__m_out)
+            is_answered = runner.m_infer_into(self.__m_hop, self.__m_out)
             spent_ns = time.perf_counter_ns() - started_ns
             self.__m_last_inference_us = spent_ns / DspBaseConstants.NS_PER_US
+            self.__m_count_unusable(is_answered and math.isfinite(self.__m_out[0]))
             return self.__m_effective_probability(runner)
         except Exception as exc:
             raise RuntimeError(f"Detector failed: {exc}") from exc
+        finally:
+            pass
+
+    def __m_count_unusable(self, is_usable: bool) -> int:
+        """Count hops without a usable answer in a row; one usable hop ends that fault."""
+        try:
+            self.__m_unusable_hops = 0 if is_usable else self.__m_unusable_hops + 1
+            if self.__m_unusable_hops == SpeechGateConstants.MAX_UNUSABLE_HOPS:
+                self.__m_log_failure(RuntimeError(SpeechGateConstants.MSG_UNUSABLE_HOPS))
+            return self.__m_unusable_hops
+        except Exception as exc:
+            raise RuntimeError("Counting unusable hops failed") from exc
         finally:
             pass
 
@@ -315,6 +338,7 @@ class VadInferenceWorker:
             if self.__m_runner is not None:
                 self.__m_runner.m_reset()
             self.__m_fault = False
+            self.__m_unusable_hops = 0
             self.__m_last_inference_us = 0.0
             return True
         except Exception:
@@ -323,9 +347,10 @@ class VadInferenceWorker:
             pass
 
     def m_has_fault(self) -> bool:
-        """Return True after a failed detection (latched until m_reset)."""
+        """Return True after an error (until m_reset) and while the answers are unusable."""
         try:
-            return self.__m_fault
+            repeats = self.__m_unusable_hops >= SpeechGateConstants.MAX_UNUSABLE_HOPS
+            return self.__m_fault or repeats
         except Exception:
             return True
         finally:

@@ -20,6 +20,17 @@ class VadModelRunner(ABC):
     HOP_SAMPLES: ClassVar[int]  # hop length in model-rate samples
     HAS_SINGING_HEAD: ClassVar[bool] = False  # out[1] carries a real singing probability
 
+    def m_reject_hop(self, out: np.ndarray) -> bool:
+        """Answer a hop whose result is unusable: NaN out, clean state, False (for the caller)."""
+        try:
+            out[:] = math.nan
+            self.m_reset()  # NaN in the recurrent state would spoil every later hop
+            return False
+        except Exception as exc:
+            raise RuntimeError(f"{type(self).__name__} could not reset: {exc}") from exc
+        finally:
+            pass
+
     @staticmethod
     def s_LimitProbability(value: float) -> float:
         """Return a model output limited to 0..1; NaN stays NaN so it never counts."""
@@ -94,7 +105,10 @@ class VadModelRunner(ABC):
 
     @abstractmethod
     def m_infer_into(self, hop: np.ndarray, out: np.ndarray) -> bool:
-        """Write out[0] = P(speech), out[1] = P(singing) or NaN for one hop."""
+        """Write out[0] = P(speech), out[1] = P(singing) or NaN for one hop.
+
+        False: this hop has no usable answer, the state is clean again and the next hop may work.
+        """
         ...
 
     @abstractmethod

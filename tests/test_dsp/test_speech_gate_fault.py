@@ -113,6 +113,25 @@ class TestSpeechGateFault:
         finally:
             pass
 
+    def test_unusable_answers_are_a_fault_until_a_usable_one(self) -> None:
+        """A detector that keeps answering NaN fails open; it heals without a reset."""
+        try:
+            runner = ScriptedVadRunner(H.s_Flat(400, 0.02), K.HOP_20MS)
+            node = H.s_Make(runner, BASE)
+            H.s_Run(node, H.s_Tone(1.0))
+            runner.m_speech = H.s_Flat(400, float("nan"))
+            out = H.s_Run(node, H.s_Tone(1.0))
+            assert H.s_Metric(node, K.TEL_FAULT) is True
+            assert float(np.sqrt(np.mean(out[-K.RATE // 4 :] ** 2))) > 0.15
+            runner.m_speech = H.s_Flat(400, 0.02)
+            out = H.s_Run(node, H.s_Tone(1.0))
+            assert H.s_Metric(node, K.TEL_FAULT) is False
+            assert float(np.max(np.abs(out[-K.RATE // 2 :]))) < 1e-3
+        except Exception:
+            raise
+        finally:
+            pass
+
     def test_recovery_after_reset_clears_fault(self) -> None:
         """Once the runner is healthy again, m_reset clears the fault and gating resumes."""
         try:

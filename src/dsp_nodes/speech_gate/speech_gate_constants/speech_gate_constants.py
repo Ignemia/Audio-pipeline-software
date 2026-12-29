@@ -46,6 +46,7 @@ class SpeechGateConstants:
     INITIAL_SCRATCH_CAPACITY: int = 4096
     HOP_QUEUE_CAPACITY: int = 256  # KD-018 C1: every async hop decision reaches the FSM
     WARMUP_HOPS: int = 10
+    MAX_UNUSABLE_HOPS: int = 2  # this many in a row are a fault, until a usable one
     STALL_MS: int = 500
     WORKER_IDLE_SLEEP_MS: int = 2
     WORKER_JOIN_TIMEOUT_S: float = 2.0
@@ -130,6 +131,7 @@ class SpeechGateConstants:
     MSG_WORKER_START_FAILED: str = "VAD worker start failed"
     MSG_WORKER_STOP_FAILED: str = "VAD worker stop failed"
     MSG_DETECTOR_FAILED: str = "Speech detection failed"
+    MSG_UNUSABLE_HOPS: str = "The speech detector gives no usable answer"
     MSG_DETECTOR_REPLACED: str = "The chosen speech detector could not load, another one runs"
     MSG_RUNNER_FAILED: str = "VAD runner creation failed"
     MSG_SILERO_LOAD_FAILED: str = "Silero load failed"
