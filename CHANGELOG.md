@@ -8,6 +8,34 @@ Phase 3 baseline of 2026-12-04, which covers everything before it.
 
 # Unreleased
 
+## The page says what is wrong and what to do (2026-12-30)
+
+- A click on **The app does not answer** in the status bar opens what to do.
+- When AI Denoise removes no noise, because the PC is too slow, a model is missing or something failed, the first tab of
+  its dialog says so too. Before, only the **Live** tab did.
+- After the question at the first start, the window says that others hear you only once you choose a virtual input under
+  **Virtual Output**. While a virtual input is in use, it shows the delay for OBS as before.
+- When your microphone only delivers telephone quality, that question names the microphone and says that you can choose
+  another one in Settings.
+- When a speech detector that you choose does not load, the message says why, and that the present one goes on.
+- With **Echo Cancelling** switched off in its dialog, the live card and **Stats** say that it is off. They used to say
+  that no sound comes from your speakers.
+- **What the app reports** marks a filter that has a problem only in what you hear yourself with **(monitor)**. It used
+  to say **(audition)**.
+
+## Smaller fixes to sound and page (2026-12-30)
+
+- After a long whistling tone while your speakers play, the echo canceller no longer cuts your voice at the pitch of
+  that tone.
+- After an error inside AI Denoise your voice stays in time. Before, it could come too early from then on, or AI Denoise
+  stopped removing noise.
+- When AI Denoise moves from the graphics card of your game to another device, the app gives back its priority on that
+  card, so your game goes first there again.
+- The slider **Residual Echo Suppression** of the echo canceller moves in steps of 0.5 dB, so it can be put on its
+  default of 16.5 dB again.
+- Escape in the **Add filter** menu puts the keyboard focus back on the **+** button.
+- The app also closes when a write to its log file hangs, for example on a disk that does not answer.
+
 ## The volume sliders do what they say (2026-12-29)
 
 - The lower half of **Target Output Volume** in the compressor now makes your voice quieter, and so does the button
