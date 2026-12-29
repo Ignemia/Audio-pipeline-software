@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 import { clampNumber } from '../../../../shared/src/types/common';
+import { COMP_TARGET_VOL_CHOICES } from '../../constants/basicChoices';
 import { CompressorUiConstants, SILENCE_TEXT } from '../../constants/dspUiConstants';
 import type { NodeBaseState, NodeId } from '../../types/pipeline';
 import { num } from '../../workstation/apiValues';
@@ -18,12 +19,6 @@ deriveCompSimpleFromDsp(props.nodeState);
 
 /** The value of the input or list an event came from. */
 const val = (ev: Event): string => (ev.target as HTMLInputElement).value;
-const TARGET_VOL_CHOICES: readonly { value: number; label: string }[] = [
-  { value: -6, label: 'Soft (-6 dB)' },
-  { value: 0, label: 'Discord / Stream (0 dB)' },
-  { value: 3, label: 'YouTube Loud (+3 dB)' },
-  { value: 6, label: 'Max Broadcast (+6 dB)' },
-];
 const whisperBoost = computed(() => num(props.nodeState.whisperBoost, CompressorUiConstants.DEFAULT_WHISPER_BOOST_DB));
 const yellTame = computed(() => num(props.nodeState.yellTame, CompressorUiConstants.DEFAULT_YELL_TAME_PCT));
 const targetVolume = computed(() => num(props.nodeState.targetVol, CompressorUiConstants.DEFAULT_TARGET_VOL_DB));
@@ -169,7 +164,7 @@ onBeforeUnmount(() => {
           </div>
           <input id="slider-comp-tv" type="range" class="ra-param-slider" :min="CompressorUiConstants.MIN_TARGET_VOL_DB" :max="CompressorUiConstants.MAX_TARGET_VOL_DB" step="0.5" :value="targetVolume" @input="onMacro('targetVol', val($event))">
           <div class="ra-target-vol-pills">
-            <button v-for="p in TARGET_VOL_CHOICES" :key="p.value"
+            <button v-for="p in COMP_TARGET_VOL_CHOICES" :key="p.value"
               type="button" class="ra-seg-opt-btn ra-seg-opt-btn--tinted ra-two-line" :class="{ 'is-active': targetVolume === p.value }" :data-val="p.value" @click="onMacro('targetVol', p.value)"><ChipLabel :text="p.label" /></button>
           </div>
         </div>

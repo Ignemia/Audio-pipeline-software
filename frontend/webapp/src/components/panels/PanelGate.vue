@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue';
+import { GATE_FLOOR_CHOICES } from '../../constants/basicChoices';
 import { GateUiConstants } from '../../constants/dspUiConstants';
 import type { NodeBaseState, NodeId } from '../../types/pipeline';
 import { applyPopupToggle } from '../../workstation/wsPopup';
@@ -60,9 +61,8 @@ function onBasicThresh(ev: Event): void {
             <span class="ra-param-name-wrap"><span>Muting Style</span><HelpBtn help-key="gate_floor" /></span>
           </div>
           <div class="ra-seg-options ra-seg-options--roomy">
-            <button class="ra-seg-opt-btn ra-two-line" :class="{ 'is-active': nodeState.floor === -18 }" @click="applyPopupToggle('floor', -18)"><ChipLabel text="Natural Broadcast (-18 dB)" /></button>
-            <button class="ra-seg-opt-btn ra-two-line" :class="{ 'is-active': nodeState.floor === -40 }" @click="applyPopupToggle('floor', -40)"><ChipLabel text="Clean Room (-40 dB)" /></button>
-            <button class="ra-seg-opt-btn ra-two-line" :class="{ 'is-active': nodeState.floor === -80 }" @click="applyPopupToggle('floor', -80)"><ChipLabel text="Hard Mute (-80 dB)" /></button>
+            <button v-for="choice in GATE_FLOOR_CHOICES" :key="choice.value" class="ra-seg-opt-btn ra-two-line"
+              :class="{ 'is-active': nodeState.floor === choice.value }" @click="applyPopupToggle('floor', choice.value)"><ChipLabel :text="choice.label" /></button>
           </div>
         </div>
         <div class="ra-param-card ra-param-card--wide">

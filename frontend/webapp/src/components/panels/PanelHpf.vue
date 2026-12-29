@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { onMounted, ref, watch } from 'vue';
 import type { NodeBaseState, NodeId } from '../../types/pipeline';
+import { HPF_CUTOFF_CHOICES } from '../../constants/basicChoices';
 import { HpfUiConstants } from '../../constants/dspUiConstants';
 import { drawHpfCurve } from '../../workstation/hpfCanvas';
 import { setNodeConfigMode } from '../../workstation/wsPopup';
@@ -50,9 +51,8 @@ watch(() => props.nodeState.cutoff, redraw);
         <span id="val-hpf-basic" class="ra-param-val">{{ nodeState.cutoff }} Hz</span>
       </div>
       <div class="ra-seg-options">
-        <button class="ra-seg-opt-btn" :class="{ 'is-active': nodeState.cutoff === 65 }" @click="pickBasic(65)">Gentle (65 Hz)</button>
-        <button class="ra-seg-opt-btn" :class="{ 'is-active': nodeState.cutoff === 85 }" @click="pickBasic(85)">Standard (85 Hz)</button>
-        <button class="ra-seg-opt-btn" :class="{ 'is-active': nodeState.cutoff === 110 }" @click="pickBasic(110)">Heavy Bump Cut (110 Hz)</button>
+        <button v-for="choice in HPF_CUTOFF_CHOICES" :key="choice.value" class="ra-seg-opt-btn"
+          :class="{ 'is-active': nodeState.cutoff === choice.value }" @click="pickBasic(choice.value)">{{ choice.label }}</button>
       </div>
     </div>
   </div>
