@@ -122,9 +122,8 @@ class AuditionShadowPool:
     def m_reset_all(self) -> bool:
         """Reset all cached shadow nodes (full reset: a settings load or an audio start)."""
         try:
-            for node in self.m_get_nodes():
-                node.m_reset()
-            return True
+            results = [node.m_reset() for node in self.m_get_nodes()]
+            return all(results)
         except Exception:
             return False
         finally:
@@ -140,8 +139,15 @@ class AuditionShadowPool:
                 clones = self.m_get_nodes()
                 for node in clones:
                     is_worker = isinstance(node, IAsyncWorkerNode)
-                    if is_worker and node.m_get_sample_rate() != sample_rate:
-                        node.m_set_sample_rate(sample_rate)
+                    if not is_worker or node.m_get_sample_rate() == sample_rate:
+                        continue
+                    taken = node.m_set_sample_rate(sample_rate)
+                    if taken.m_is_err():
+                        DspLog.s_Warning(
+                            GraphConstants.MSG_RATE_REFUSED,
+                            node.m_get_node_id(),
+                            reason=taken.m_get_message(),
+                        )
                 return NodeWorkerSupervisor.s_StartAll(clones)
         except Exception as exc:
             DspLog.s_Error(GraphConstants.MSG_WORKERS_FAILED, exc=exc)

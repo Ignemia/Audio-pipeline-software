@@ -21,6 +21,7 @@ from src.dsp_graph.audio_graph_service import AudioGraphService
 from src.dsp_graph.audio_pipeline_service.utils import (
     Pipeline_Evaluate_Chain,
     Pipeline_Inject_Reference,
+    Pipeline_Set_Node_Rate,
 )
 from src.dsp_graph.audio_tap_fan_out import AudioTapFanOut
 from src.dsp_graph.audition_constants import AuditionConstants
@@ -188,9 +189,15 @@ class AudioPipelineService:
                 )
             self.m_sample_rate = sample_rate
             self.__m_crossfader.m_configure(sample_rate, AuditionConstants.CROSSFADE_MS)
+            refused: list[str] = []
             for node in self.__m_graph.m_get_all_nodes():
-                node.m_set_sample_rate(sample_rate)
-            self.__m_shadow_pool.m_reset_all()
+                if not Pipeline_Set_Node_Rate(node, sample_rate):
+                    refused.append(node.m_get_node_id())
+            if not self.__m_shadow_pool.m_reset_all():
+                refused.append(GraphConstants.PART_SOLO_CLONES)
+            if refused:
+                message = GraphConstants.MSG_RATE_REFUSED_BY.format(names=", ".join(refused))
+                return ServiceResult.s_Err(message, data=False)
             return ServiceResult.s_Ok(True, "Pipeline sample rate updated")
         except Exception as exc:
             return ServiceResult.s_Err(str(exc), code=StatusCode.ERROR, data=False)

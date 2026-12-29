@@ -5,7 +5,7 @@ from typing import cast
 import numpy as np
 import pytest
 
-from src.dsp_core import AudioNode, StatusCode
+from src.dsp_core import AudioNode, DspLog, ServiceResult, StatusCode
 from src.dsp_graph import (
     AudioGraphService,
     AudioPipelineService,
@@ -15,6 +15,7 @@ from src.dsp_graph import (
 )
 from src.dsp_nodes.passthrough import PassthroughAudioNode
 from tests.support.dummy_gain_node import DummyGainNode
+from tests.support.recording_dsp_log_sink import RecordingDspLogSink
 
 
 class TestAudioPipelineService:
@@ -113,6 +114,40 @@ class TestAudioPipelineService:
                 assert refused.m_get_code() == StatusCode.INVALID_PARAMETER
             assert pipe.m_get_audition_selection() == selected
             assert pipe.m_sample_rate == 48000
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_a_node_that_refuses_the_rate_is_named(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        """The other nodes still get the rate; the answer and the log name the one that did not."""
+        sink = RecordingDspLogSink()
+        DspLog.s_InstallSink(sink)
+        try:
+            pipe = self.s_MakePipeline()
+            nodes = {node.m_get_node_id(): node for node in pipe.m_get_graph().m_get_all_nodes()}
+            refusal = ServiceResult.s_Err("too fast", data=False)
+            monkeypatch.setattr(nodes["node_a"], "m_set_sample_rate", lambda _rate: refusal)
+            answer = pipe.m_update_sample_rate(44100)
+            assert answer.m_is_err() and "node_a" in answer.m_get_message()
+            assert nodes["node_b"].m_get_sample_rate() == 44100
+            assert [entry[1] for entry in sink.m_entries] == ["node_a"]
+            assert sink.m_payloads[0][1] == {"reason": "too fast"}
+        except Exception:
+            raise
+        finally:
+            DspLog.s_InstallSink(None)
+
+    def test_a_clone_that_does_not_reset_is_reported(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """A clone that keeps old sound makes the rate change an error."""
+        try:
+            pipe = self.s_MakePipeline()
+            pipe.m_set_audition_selection(AuditionSelection.s_FromNodeIds(["node_a"]))
+            clone = pipe.m_process_block(np.zeros(128, np.float32)).m_get_audition_nodes()[-1]
+            monkeypatch.setattr(clone, "m_reset", lambda: False)
+            assert pipe.m_update_sample_rate(48000).m_is_err()
         except Exception:
             raise
         finally:
