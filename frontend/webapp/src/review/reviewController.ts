@@ -288,6 +288,11 @@ export function seekTo(targetSec: number): boolean {
 
 /** Switch repeating on or off. */
 export function toggleLoop(): boolean {
+  if (review.isPlaying && audioCtx) {
+    // Count from here on, so that rounds already played are not taken for time past the end.
+    offsetSec = getCurrentPositionSec();
+    startCtxTime = Math.max(startCtxTime, audioCtx.currentTime);
+  }
   review.isLooping = !review.isLooping;
   if (rawSource) rawSource.loop = review.isLooping;
   if (procSource) procSource.loop = review.isLooping;

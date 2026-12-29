@@ -384,6 +384,21 @@ test('the position follows the sound clock, goes round with Loop and ends withou
   near(review.positionSec, 4);
 });
 
+test('switching Loop off after a round leaves the play line where the sound is', async () => {
+  globalThis.fetch = twoTracks;
+  assert.equal(await selectTake(TAKE), true);
+  toggleLoop();
+  const startedAt = context!.currentTime;
+  togglePlay();
+  playFor(RAW_SEC + 4, startedAt);
+  near(review.positionSec, 4);
+  toggleLoop();
+  playFor(RAW_SEC + 4, startedAt);
+  near(review.positionSec, 4);
+  playFor(RAW_SEC + 5, startedAt);
+  near(review.positionSec, 5);
+});
+
 test('the volume reaches the sound output', async () => {
   globalThis.fetch = twoTracks;
   await selectTake(TAKE);
