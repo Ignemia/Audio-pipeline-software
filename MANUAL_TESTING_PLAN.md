@@ -22,7 +22,7 @@ This document provides step-by-step manual testing verification procedures cover
 ### Finding your way in the app
 - Four tabs below the title bar: **Graph view**, **Stats**, **Settings** and **Compare**. The status bar at the bottom shows the output level, the filter time, the total delay, **DSP Healthy** and what you are monitoring.
 - **Graph view**: click a node card to open its settings. The headphones button at the top left of a card adds or removes that node from the monitor. The round buttons are **+** (add a node, bottom left), **Monitor** (headphones) and **Record** (circle, bottom right).
-- **Remove a node**: right-click its card and choose **Remove**. Mic Input and Virtual Cable cannot be removed.
+- **Remove a node**: right-click its card and choose **Remove**. Mic Input and Virtual Output cannot be removed.
 - **Node settings**: **Basic** and **Advanced** are tabs at the top. Many nodes have a second row of tabs (for example *Input* and *Signal*). Where the window has no room, the live meters are the tab **Live**.
 - **Settings**: changes are saved with **OK**, which returns to the graph. In a window smaller than 1100 x 800 the page has the tabs **Preset**, **Devices**, **Buffer** and **Storage**.
 - **Test environment** (`--test-env` only): a bar above the window with window sizes, simulated PCs and preset and mode labels.
@@ -90,7 +90,7 @@ This document provides step-by-step manual testing verification procedures cover
 - The full Simply Voice dark DAW workbench renders smoothly:
   - The tabs **Graph view**, **Stats**, **Settings** and **Compare**, with a status bar at the bottom.
   - Only with `--test-env`: a bar above the window with window sizes (`720 × 480`, `1200 × 800`, `1600 × 900`) and simulated PC buttons (`Budget PC`, `Mid-Tier PC`, `High-Tier Rig`). This start command shows no such bar.
-  - Interactive connected audio nodes (`Mic Input` $\rightarrow$ `Noise Gate` $\rightarrow$ `Echo Cancellation` $\rightarrow$ `High-Pass` $\rightarrow$ `Speech Gate` $\rightarrow$ `AI Denoise` $\rightarrow$ `Graphic EQ` $\rightarrow$ `Limiter` $\rightarrow$ `Compressor` $\rightarrow$ `Virtual Cable`).
+  - Interactive connected audio nodes (`Mic Input` $\rightarrow$ `Noise Gate` $\rightarrow$ `Echo Cancellation` $\rightarrow$ `High-Pass Filter` $\rightarrow$ `Speech Gate (VAD)` $\rightarrow$ `AI Denoise` $\rightarrow$ `Graphic EQ` $\rightarrow$ `Peak Limiter` $\rightarrow$ `Compressor` $\rightarrow$ `Virtual Output`).
   - Smooth Bezier cables connecting the geometric sockets ($\square$ Square Inputs, $\bigcirc$ Circle Outputs).
 4. Click on any node (e.g. `Graphic EQ` or `Compressor`):
    - The centered settings dialog opens over the blurred graph, with **Basic** / **Advanced** tabs, parameter sliders and presets.
@@ -227,7 +227,7 @@ Run the DSP contract test suite:
 5. Click the record button again. The label above it shows the recording time.
 6. Click the **Open in Compare ↗** link in the toast (or open the **Compare** tab: `http://127.0.0.1:8765/#compare`).
 7. In Compare:
-   - Inspect **Track A — Raw Microphone Input** (left cyan waveform) next to **Track B — Selected Monitor Output** (right emerald waveform).
+   - Inspect **Track A — Raw Microphone Input** (left cyan waveform) next to **Track B**, named after what you monitored (right emerald waveform).
    - Click **Play** (or press `Space`), switch **Loop** on (`L`), and press **`T`** (or `A` / `B`) to toggle seamlessly between Raw and Filtered mid-playback.
    - Click anywhere on either waveform to seek both playheads in lockstep.
    - Verify the Loudest Moment and Average Loudness differences, the Sample Rate and the "Settings Used for This Recording" panel.
@@ -250,7 +250,7 @@ Run the DSP contract test suite:
 2. Open `http://127.0.0.1:8765/` and inspect the test environment bar and canvas.
 3. Click the round **+** button (bottom left) and try clicking any node that is still locked (they are in the **Not available** group) (as of 2026-12-09 `Noise Gate`, `High-Pass Filter` and `Speech Gate` are implemented and unlocked, `AI Denoise` since 2026-12-22, `Graphic EQ` since M14; `ANC` stays locked).
 4. Open **`Mic Input`** (`input`), verify the **5 Hz DC Offset Blocker** and **Polarity (180° Phase Invert)** controls appear on the **Signal** tab, drag the Gain slider on the **Input** tab, then click **Cancel**.
-5. Re-open **`Virtual Cable`** (`output`) or **`Mic Input`** (`input`), enable monitoring or adjust Gain, click **Rec Solo A/B** *inside the popup header*, speak for 3 seconds, click the same button (now **Stop** with the time) inside the popup, then click **Compare ↗** (opens the **Compare** tab).
+5. Re-open **`Virtual Output`** (`output`) or **`Mic Input`** (`input`), enable monitoring or adjust Gain, click **Rec Solo A/B** *inside the popup header*, speak for 3 seconds, click the same button (now **Stop** with the time) inside the popup, then click **Compare ↗** (opens the **Compare** tab).
 
 ### Expected Results:
 - The bar above the window shows **Implemented-Only Test Env**; unimplemented cards show **`LOCKED`**, and in the add node menu they are listed under **Not available** with a **Locked** button.
@@ -269,7 +269,7 @@ Run the DSP contract test suite:
 2. Turn on **Monitor** (round headphones button) (using headphones).
 3. Click **`Mic Input`** (`input`), verify the **Live Meter Card** (above the tabs, or on the **Live** tab) displays Peak dBFS, RMS dBFS, `SAFE` LED, and live **DC Offset Est**.
 4. On the **Input** tab, drag **Microphone Input Gain** cleanly from `-12 dB` to `+12 dB` and verify smooth click-free volume change; on the **Signal** tab toggle **5 Hz DC Offset Blocker** (`On` ↔ `Off`) and **Polarity (180° Phase Invert)** (`Normal` ↔ `Invert`), then switch to **Advanced** mode inside the modal (tab **Input**) to test **Gain Smoothing Time (`gainSmoothMs`)** (`0.0–30.0 ms`).
-5. Click **`Virtual Cable`** (`output`; in Advanced mode open its **Levels** tab) and drag **Output Master Gain** up while lowering **Output Volume Cap (Ceiling)** (e.g. `-12.0 dBFS` or `-18.0 dBFS`), then speak loudly.
+5. Click **`Virtual Output`** (`output`; in Advanced mode open its **Levels** tab) and drag **Output Master Gain** up while lowering **Output Volume Cap (Ceiling)** (e.g. `-12.0 dBFS` or `-18.0 dBFS`), then speak loudly.
 6. Click **Cancel** without saving to confirm settings revert cleanly, or click **OK** and refresh the page to verify persistence.
 
 ### Expected Results:
@@ -314,7 +314,7 @@ Run the DSP contract test suite:
 
 ### Steps:
 1. Launch Simply Voice with `.\.venv\Scripts\python.exe main.py -w 8765 -hl --test-env` (hard-refresh browser with `Ctrl+Shift+R` if already open).
-2. Confirm the canvas boots with the **10 nodes** of the default chain ([`DSP_SPECIFICATION.md`](./DSP_SPECIFICATION.md) section 3), starting **`Mic Input → Noise Gate → Echo Cancellation`** and ending **`Virtual Cable`**.
+2. Confirm the canvas boots with the **10 nodes** of the default chain ([`DSP_SPECIFICATION.md`](./DSP_SPECIFICATION.md) section 3), starting **`Mic Input → Noise Gate → Echo Cancellation`** and ending **`Virtual Output`**.
 3. Turn on **Monitor** (round headphones button) and click **`Noise Gate`** (`#node-gate`) to open its modal (auto-soloing `input → gate`).
 4. **Basic Mode & Dual-Threshold Live Meter**:
    - Stay silent and verify `#gate-live-state-badge` reads **`CLOSED`**, `#stat-gate-badge` on the canvas card reads **`GATED`**, and `#gate-live-gr` reads **`GR: 40.0 dB`** (the default floor of `-40 dB`).
@@ -329,7 +329,7 @@ Run the DSP contract test suite:
    - Click the round **+** button → **`+ Add`** on **Noise Gate**: confirm it re-splices cleanly back to `Mic Input → Noise Gate → Echo Cancellation → …`.
    - Repeat **Remove** and `+ Add` on **`Echo Cancellation`** to confirm `Mic Input → Noise Gate → High-Pass Filter` bridging and restoration.
 7. **`KD-001` Idle Ambient Feedback Check**:
-   - Click **`Virtual Cable`** (`output`) to monitor the full default chain (`input → gate → aec → …`) over open speakers and gradually raise `Mic Input` trim above `-8.0 dB` while silent.
+   - Click **`Virtual Output`** (`output`) to monitor the full default chain (`input → gate → aec → …`) over open speakers and gradually raise `Mic Input` trim above `-8.0 dB` while silent.
    - Verify idle room noise stays `40 dB` down (`GR: 40.0 dB`; `80 dB` with **Hard Mute**) when `Noise Gate` is `CLOSED` without self-oscillating, and that speaking + speaker echo playback still cancels cleanly without AEC weight washout.
 
 ### Expected Results:
@@ -359,7 +359,7 @@ Run the DSP contract test suite:
 ### Expected Results:
 - Each command prints one summary line (node, frames, channels, rate, input/output peak and RMS) and exits `0`; output length equals input length.
 - `--report` writes JSON with levels, final telemetry, settings and warnings.
-- Unknown parameter exits `3` and lists the valid parameter names; existing output without `--overwrite` exits `2`.
+- Unknown parameter exits `3` and lists the valid parameter names; an existing output or report file without `--overwrite` exits `2`.
 - AEC without `-r` prints a warning that audio passes through unprocessed and exits `0`.
 - Settings may be a flat parameter object, a per-node object (`enabled`, `mode`, `params`), or the full application `settings.json` (the entry for that node is used).
 
@@ -371,10 +371,10 @@ Run the DSP contract test suite:
 
 ### Steps:
 1. Launch Simply Voice with `.\.venv\Scripts\python.exe main.py -w 8765 -hl --test-env` and hard-refresh the browser with `Ctrl+Shift+R` so the rebuilt webapp (`frontend/webapp/dist`) loads.
-2. Confirm the canvas boots with **10 active nodes / 9 edges** in exact order: **`Mic Input → Noise Gate → Echo Cancellation → High-Pass Filter → Speech Gate → AI Denoise → Graphic EQ → Peak Limiter → Compressor → Virtual Cable`** (the limiter comes before the compressor).
+2. Confirm the canvas boots with **10 active nodes / 9 edges** in exact order: **`Mic Input → Noise Gate → Echo Cancellation → High-Pass Filter → Speech Gate (VAD) → AI Denoise → Graphic EQ → Peak Limiter → Compressor → Virtual Output`** (the limiter comes before the compressor).
 3. **Compressor Basic popup parity**: click **`Compressor`** (`#node-comp`) and verify the **Preset** list offers all **`6`** presets (`Balanced Streamer`, `Uniform Vocal`, `Boost Whispers`, `Limit Yells`, `Pro Broadcast Radio`, `Gentle Natural Voice`; the values of `balanced` are the default), then sweep **Boost Whispers (Quiet Speech)** and **Limit Yells (Ear Saver)**, and click the **Target Output Volume** buttons (`Soft (-6 dB)` / `Discord / Stream (0 dB)` / `YouTube Loud (+3 dB)` / `Max Broadcast (+6 dB)`) while speaking. Basic mode uses the ported quadratic `CompressorMacroUiMapper.resolveBasic()`, so the audible change must stay smooth and monotonic, and the **Whisper Lift** / **Scream Tamed** / **Target Vocal Level** telemetry pills must track the sliders.
 4. **Compressor Advanced controls**: switch to **Advanced** and, on the **Detection** tab, toggle **Level Detector Mode** (`RMS Envelope (Vocal Smooth)` ↔ `Peak Detector (Transient Fast)`), drag **RMS Integration Window (`rmsWindowMs`)** and **Sidechain High-Pass (`sidechainHpfHz`)**, and on the **Timing** tab flip **Adaptive Release (PDR)** (`On (Adaptive)` ↔ `Off (Fixed)`). Click **Cancel** on the last change to confirm the rollback.
-5. **Limiter popup parity**: click the **`Limiter`** card (`#node-limiter`) and verify all **`5`** presets including **`Opus / Discord Safe (-1.5 dBTP · Encoder Headroom)`**, that the ceiling chips under **Maximum Scream Ceiling** read **`Headphones (-3.0 dBFS)` / `Opus / Discord (-1.5 dBFS)` / `Gamer / Broadcast (-1.0 dBFS)` / `Loud Max (-0.3 dBFS)`**, and that both ceiling sliders (Basic, and **Levels** tab in Advanced) span **`-12..0 dBFS`**.
+5. **Limiter popup parity**: click the **`Peak Limiter`** card (`#node-limiter`) and verify all **`5`** presets including **`Opus / Discord Safe (-1.5 dBTP · Encoder Headroom)`**, that the ceiling chips under **Maximum Scream Ceiling** read **`Headphones (-3.0 dBFS)` / `Opus / Discord (-1.5 dBFS)` / `Gamer / Broadcast (-1.0 dBFS)` / `Loud Max (-0.3 dBFS)`**, and that both ceiling sliders (Basic, and **Levels** tab in Advanced) span **`-12..0 dBFS`**.
 6. **Limiter timing controls**: switch **Yell Clamp Reaction & Recovery** (`Fast (Gaming / Screams)` ↔ `Smooth (Radio / Podcast)`), then in **Advanced**, on the **Timing** tab, drag **Release Time**, **Lookahead Buffer** and the newly surfaced **Peak Hold Time (`holdMs`)**, and flip **Adaptive Release (PDR)**. Changing `lookahead` / `holdMs` / reaction mode while audio flows is safe since `KD-005` was fixed (Part 3b, `6b12047`); its live re-test is Test Case 26 part D.
 7. **Live telemetry readouts**: with monitoring on, speak normally and then go silent, watching in **Advanced** mode **Live Compressor Telemetry** (**Momentary Loudness (M)** in LUFS, **Gain Reduction**, **Detector Input**, **Node Output**, **Effective Curve**) and **Live Limiter Telemetry** (**Input True Peak** / **Output True Peak** in dBTP, **Headroom to 0 dBFS**, **Gain Reduction**); push the input gain up and confirm output true-peak stays at the ceiling while headroom shrinks.
 8. **`dsp_health` UI**: confirm `#dsp-health-pill` in the status bar renders (green **`DSP Healthy`** state) while the engine runs, and that the `AUTO-BYPASS` / `FAULT` / `RECOVERED` badge markup on the node cards stays hidden while no node is degraded. There is **no** live fault-injection endpoint, so the degraded transitions themselves are verified only automatically (`tests/test_api/test_dsp_health_api.py` faulting `comp` and recovering it on the next parameter update, plus `tests/test_dsp_core/test_node_fault_containment.py` and `tests/test_audio/test_engine_fault_containment.py`).
@@ -439,7 +439,7 @@ Run the DSP contract test suite:
 ### Steps:
 **A. Controls and sound**
 1. Launch Simply Voice with `.\.venv\Scripts\python.exe main.py -w 8765 -hl --test-env` and hard-refresh the browser (`Ctrl+Shift+R`). Use headphones.
-2. Confirm the canvas boots with **10 active nodes** in this order: **`Mic Input → Noise Gate → Echo Cancellation → High-Pass Filter → Speech Gate → AI Denoise → Graphic EQ → Peak Limiter → Compressor → Virtual Cable`**, and that `High-Pass Filter` shows no lock badge. A chain saved earlier in `settings.json` is kept as it was; if `hpf` is missing from it: add the node with the round **+** button → **High-Pass Filter**, or start from a fresh config, and continue.
+2. Confirm the canvas boots with **10 active nodes** in this order: **`Mic Input → Noise Gate → Echo Cancellation → High-Pass Filter → Speech Gate (VAD) → AI Denoise → Graphic EQ → Peak Limiter → Compressor → Virtual Output`**, and that `High-Pass Filter` shows no lock badge. A chain saved earlier in `settings.json` is kept as it was; if `hpf` is missing from it: add the node with the round **+** button → **High-Pass Filter**, or start from a fresh config, and continue.
 3. **Presets**: open the `High-Pass Filter` popup. The preset bar lists **`Mic Closer to Face · Rumble & Pop Cleanup (85 Hz, 18 dB/oct)`**, **`Mic Further from Face · Natural Body, Singing-Safe (65 Hz, 12 dB/oct)`** and **`Heavy Desk Vibrations / AC Rumble (110 Hz, 24 dB/oct)`**. Apply each one and confirm Cutoff and Slope update to the listed values.
 4. **Rumble test**: with monitoring on (headphones button) and the node solo-auditioned, knock lightly on the desk or play a low hum (a phone tone generator at 40 Hz works). Toggle the node's bypass: the thump/hum must drop clearly when the filter is active, and normal speech must sound the same apart from slightly less boom.
 5. **Cutoff sweep** (**Advanced** mode): while speaking continuously, drag **Cutoff** slowly from 20 Hz to 300 Hz and back, then flick it fast end to end. Listen for clicks, zipper noise or pops. A gradual thinning of the voice above roughly 150 Hz is expected; clicks are not.
@@ -508,7 +508,7 @@ Run the DSP contract test suite:
 **Objective**: Verify that the master output reaches another app through an existing virtual cable, that devices can be added as virtual inputs, that the monitor can play straight from the server, and that monitor, cable and Rec A/B run together.
 
 ### Steps
-1. Start `python main.py -w 8765 -hl --test-env` and open the workstation. Open the **Virtual Cable** node (in Advanced mode: its **Routing** tab).
+1. Start `python main.py -w 8765 -hl --test-env` and open the workstation. Open the **Virtual Output** node (in Advanced mode: its **Routing** tab).
 2. **Stream Into Virtual Input** shows `None` by default. The list contains only virtual-mic feeds (for example `CABLE Input`, `VoiceMeeter Input`, `SteelSeries Sonar - Microphone`, `Speakers (Steam Streaming Microphone)`), not Sonar Chat/Gaming/Media or Steam Streaming Speakers.
 3. Select the cable. The status turns `Streaming · buffer ≈20 ms · drift … · dropouts 0`. In Discord, OBS or Zoom (or Windows Sound → Recording → the cable's virtual microphone → Listen), select the matching virtual microphone and speak: the processed voice arrives.
 4. Speak for 5 minutes. `dropouts` stays at 0 or near 0 and the drift settles to a small constant.
@@ -608,7 +608,7 @@ Run the DSP contract test suite:
 3. Plug the microphone back in, into a different USB port if possible (Windows may give it a new device index). Within about 30 s (the retry interval grows to 30 s while the mic is away) a toast says "Microphone reconnected", `engine_status` is `RUNNING` again, and the meters and monitor show your voice without restarting the app.
 4. Repeat steps 1 and 3 twice in a row: each cycle recovers.
 5. With `--dev`, the runtime log shows `Microphone stopped delivering audio` and `Microphone reconnected` `DEVICE` entries with the device name and new index.
-6. **Refresh button (`KD-011`, `KD-007`)**: with audio running, open the **Virtual Cable** popup (in Advanced mode: **Routing** tab) and press **↻ Refresh devices**. Audio pauses for a moment and comes back on the same microphone by itself (no error toast, `engine_status` returns to `RUNNING`). Connect a virtual cable or a USB device first and it shows up in the list afterwards.
+6. **Refresh button (`KD-011`, `KD-007`)**: with audio running, open the **Virtual Output** popup (in Advanced mode: **Routing** tab) and press **↻ Refresh devices**. Audio pauses for a moment and comes back on the same microphone by itself (no error toast, `engine_status` returns to `RUNNING`). Connect a virtual cable or a USB device first and it shows up in the list afterwards.
 
 
 ---
@@ -627,12 +627,12 @@ Run the DSP contract test suite:
 4. Click **Compare ↗** (**Compare** tab) and play the take; switch between A and B with `T`.
 
 **B. Limiter A/B (Raw vs. Limited)**
-5. Open the **Limiter**, pick **Gamer Scream Shield** (ceiling **-1.0 dBFS**), click **OK**.
+5. Open the **Peak Limiter**, pick **Gamer Scream Shield** (ceiling **-1.0 dBFS**), click **OK**.
 6. Open **Mic Input** and raise **Microphone Input Gain** to **+12 dB** so loud speech goes over full scale. Click **OK**.
-7. Open the **Limiter** again, click **Rec Solo A/B**, shout or clap near the mic a few times, then click **Stop** and **Compare ↗**.
+7. Open the **Peak Limiter** again, click **Rec Solo A/B**, shout or clap near the mic a few times, then click **Stop** and **Compare ↗**.
 
 **C. `Scream Blocked` badge** (keep Microphone Input Gain at +12 dB)
-8. Open the **Limiter** in **Basic** mode and watch the badge in the **Brickwall Peak & Scream Guard** card (above the tabs, or on the **Live** tab) while you speak quietly, then shout.
+8. Open the **Peak Limiter** in **Basic** mode and watch the badge in the **Brickwall Peak & Scream Guard** card (above the tabs, or on the **Live** tab) while you speak quietly, then shout.
 9. Click the **Headphones (-3.0 dBFS)** ceiling chip and shout again.
 
 **D. `KD-005` live re-test** (keep Microphone Input Gain at +12 dB, keep making loud sound: talk loudly, clap, or play loud music near the mic)
@@ -780,7 +780,7 @@ Use your normal settings (no `--config-dir`, no `--test-env`). Before the first 
 **Part C, nodes and the right-click menu** (Task GUI-003)
 
 7. Open every node in **Basic** and in **Advanced** and look at every tab, at 720 x 480 and 1200 x 800. No dialog needs scrolling, and every control works.
-8. Right-click a card: **Open settings**, **Turn off** / **Turn on**, **Add to monitor** / **Remove from monitor**, **Disconnect** and **Remove** do what they say (Mic Input and Virtual Cable have no **Remove**).
+8. Right-click a card: **Open settings**, **Turn off** / **Turn on**, **Add to monitor** / **Remove from monitor**, **Disconnect** and **Remove** do what they say (Mic Input and Virtual Output have no **Remove**).
 9. Right-click the empty graph: **Add node**, **Auto-Arrange** and **Reset Wires** work. Add a removed node again with the round **+** button.
 
 **Part D, compare a real take** (Task GUI-004)
