@@ -2,8 +2,10 @@
 
 from enum import Enum
 
+from src.common import TextEnum
 
-class AecDelayMode(Enum):
+
+class AecDelayMode(TextEnum):
     """Acoustic delay alignment mode."""
 
     AUTO = "auto"

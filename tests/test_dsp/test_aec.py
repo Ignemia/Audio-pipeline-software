@@ -34,7 +34,8 @@ class TestEchoCancellationNode:
 
             aec.m_set_config_mode(NodeConfigMode.ADVANCED)
             assert aec.m_set_parameter(AecParamKeys.TAIL_MS, 160.0).m_is_ok()
-            assert aec.m_set_parameter(AecParamKeys.DELAY_MODE, "manual").m_is_ok()
+            assert aec.m_set_parameter(AecParamKeys.DELAY_MODE, "Manual").m_is_ok()
+            assert aec.m_get_parameter(AecParamKeys.DELAY_MODE).m_get_data() == "manual"
             assert aec.m_set_parameter(AecParamKeys.MANUAL_DELAY_MS, 45.0).m_is_ok()
             assert aec.m_set_parameter(AecParamKeys.DEREVERB_ENABLED, True).m_is_ok()
         except Exception:
