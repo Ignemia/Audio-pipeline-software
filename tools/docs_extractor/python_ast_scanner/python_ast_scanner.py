@@ -144,12 +144,13 @@ class PythonAstScanner:
                         continue
                     if self.__m_is_overload(item):
                         continue
-                    sig = self.__m_format_signature(item)
-                    summary = (ast.get_docstring(item) or "").split("\n", 1)[0]
-                    methods_meta.append(
-                        [strings.m_intern(text) for text in (item.name, sig, summary)]
-                    )
-                    cfgs[item.name] = self.__m_cfg_builder.m_build_cfg(item)
+                    for name, function_node, graph in self.__m_cfg_builder.m_build_all(item):
+                        sig = self.__m_format_signature(function_node)
+                        summary = (ast.get_docstring(function_node) or "").split("\n", 1)[0]
+                        methods_meta.append(
+                            [strings.m_intern(text) for text in (name, sig, summary)]
+                        )
+                        cfgs[name] = graph
 
                 class_records.append(
                     {
