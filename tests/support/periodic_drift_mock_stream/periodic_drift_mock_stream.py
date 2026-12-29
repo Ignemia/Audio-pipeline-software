@@ -1,6 +1,6 @@
 """Periodic 480-frame hardware-like mock exposing native device period."""
 
-import time
+import threading
 
 import numpy as np
 
@@ -16,6 +16,62 @@ class PeriodicDriftMockStream(ILoopbackStream):
             self.m_sample_rate: int = sample_rate
             self.__m_period_frames: int = period_frames
             self.__m_started: bool = False
+            self.__m_packets: list[LoopbackPacket] = []
+            self.__m_lock: threading.Lock = threading.Lock()
+            self.__m_has_data: threading.Event = threading.Event()
+            self.__m_consumed: threading.Event = threading.Event()
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def m_push_packet(
+        self, samples: np.ndarray, time_s: float, is_discontinuity: bool = False
+    ) -> bool:
+        """Queue one packet captured at ``time_s`` for the capture thread."""
+        try:
+            packet = LoopbackPacket(
+                samples.astype(np.float32),
+                is_silent=False,
+                is_discontinuity=is_discontinuity,
+                arrival_s=time_s,
+            )
+            with self.__m_lock:
+                self.__m_packets.append(packet)
+                self.__m_consumed.clear()
+                self.__m_has_data.set()
+            return True
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def m_wait_consumed(self) -> bool:
+        """Block until the capture thread has published every queued packet."""
+        try:
+            return self.__m_consumed.wait(10.0)
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def m_is_event_driven(self) -> bool:
+        """The stream wakes the capture thread when a packet arrives."""
+        try:
+            return True
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def m_wait_for_packet(self, timeout_ms: int) -> bool:
+        """Sleep until a packet is queued; asking with an empty queue ends the hand-over."""
+        try:
+            with self.__m_lock:
+                if not self.__m_packets:
+                    self.__m_has_data.clear()
+                    self.__m_consumed.set()
+            return self.__m_has_data.wait(timeout_ms / 1000.0)
         except Exception:
             raise
         finally:
@@ -70,10 +126,13 @@ class PeriodicDriftMockStream(ILoopbackStream):
             pass
 
     def m_read_packet(self, max_frames: int) -> LoopbackPacket:
-        """Return silent empty packet."""
+        """Pop the oldest queued packet; an empty one when nothing is queued."""
         try:
             _ = max_frames
-            return LoopbackPacket(np.zeros(0, dtype=np.float32), arrival_s=time.perf_counter())
+            with self.__m_lock:
+                if self.__m_packets:
+                    return self.__m_packets.pop(0)
+            return LoopbackPacket.s_Empty()
         except Exception:
             raise
         finally:
