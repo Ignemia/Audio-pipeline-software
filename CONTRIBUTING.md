@@ -8,7 +8,7 @@ Thank you for contributing to Simply Voice! Please follow these guidelines to en
 
 ### 1. Prerequisites
 - **Python 3.12–3.14** (64-bit; CI requires Windows 3.12–3.14; 3.15 is informational because onnxruntime/Silero has no wheel yet, `KD-012`)
-- **Node.js 22.18 or later** (only for frontend changes in `frontend/webapp/` or `frontend/docs-deck/`; the webapp tests run TypeScript directly with `node --test`)
+- **Node.js 22.18 or later** (setup and start build the web interface with it; the webapp tests run TypeScript directly with `node --test`)
 - **Git**
 - A working microphone and headphones (to prevent audio feedback loops during testing)
 - A virtual audio cable driver (e.g. VB-Audio Virtual Cable) installed on your system
@@ -37,7 +37,20 @@ source .venv/bin/activate
 .\run.ps1 restart            # same flags; re-runs setup when requirements changed
 .\stop.ps1                   # ./stop.sh
 ```
+Missing Python or Node.js: `.\setup.ps1 --install` (`sudo ./setup.sh --install`) gets them, `--manual` lists them.
+
 Setup can be run again at any time. It rebuilds `.venv` when it is broken or uses an unsupported Python version. The full command list is in the README section *Install and run*.
+
+### 3. Built pages (not in git)
+`frontend/webapp/dist/`, the built docs deck (`docs/plans/index.html`, `assets/`, `deck_data/`) and the generated deck data (`docs/deck_data/cfg/`, `*.bundle.json`, `metadata.json`) are ignored by git: never commit a build. One tool makes them all:
+
+```bash
+python tools/frontend_builder/__init__.py          # both; "webapp" or "deck" builds only that one
+```
+
+It compares a fingerprint of the sources with the one in the last build (`build-stamp.json`, written by the tool) and does nothing when they agree. `npm --prefix frontend run build`, setup and every start call it. It builds beside the old build and swaps at the end, so a failed build changes nothing, and it runs `npm ci` only when `package-lock.json` changed. A `frontend/node_modules` that is a link to another folder is used as it is. While you work on a page, `npm --prefix frontend run dev` (or `dev:deck`) shows changes at once.
+
+Tracked beside them, and edited by hand or generated from the roadmap: `docs/plans/*.md`, `docs/plans/_legacy/`, `docs/deck_data/plans/`, `phases.json` and `milestones.json`.
 
 ---
 
@@ -58,7 +71,7 @@ pytest -m smoke          # fast per-module checks on the real vocal sample
 pytest -m integration    # multi-module end-to-end checks
 ```
 
-CI (`.github/workflows/tests.yml`) runs Ruff + Pyrefly, the docs-deck drift check (`tools/docs_extractor/__init__.py --verify`) and the architecture tests in its `lint` job, and the full suite with coverage (smoke tests included) in its test jobs, on pushes to `dev`, `testing`, `main`, and `experimental`, and on pull requests targeting those branches (pushes to `feature/*` and `bugfixing/*` do not trigger CI until a PR is opened): Windows Python 3.12–3.14 must pass; Windows 3.15 and Ubuntu are informational. The frontend gate runs in its own `frontend` job on Windows; it fails when the committed `frontend/webapp/dist` or docs deck page is not the build of the sources. `.gitlab-ci.yml` mirrors the two stages.
+CI (`.github/workflows/tests.yml`) runs Ruff + Pyrefly, the docs-deck check (`tools/docs_extractor/__init__.py --verify`: the bundles can be generated, the roadmap and plan data are current) and the architecture tests in its `lint` job, and the full suite with coverage (smoke tests included) in its test jobs, on pushes to `dev`, `testing`, `main`, and `experimental`, and on pull requests targeting those branches (pushes to `feature/*` and `bugfixing/*` do not trigger CI until a PR is opened): Windows Python 3.12–3.14 must pass; Windows 3.15 and Ubuntu are informational. The frontend gate runs in its own `frontend` job on Windows: it builds both pages with `tools/frontend_builder`, as setup does, and fails when a build changes a tracked file. `.gitlab-ci.yml` mirrors the jobs.
 
 ### Writing Tests
 - Tests that need a graphics card are opt-in. Inworld's 60 s live test: run `.\run.ps1 install-inworld`, close games, then set `RA_LIVE_GPU=1` and run `pytest tests/validation/test_m16_inworld_live.py -s`. Model files come from setup, or from `py tools/model_fetcher/__init__.py --all` (`--check` only reports what is missing). On a Mac, `python tools/inworld_runtime/__init__.py install` gets Inworld.
@@ -69,6 +82,8 @@ CI (`.github/workflows/tests.yml`) runs Ruff + Pyrefly, the docs-deck drift chec
 - Never let a test write into the real `assets/models/` or `recordings/`: give `ModelDownloadService` / `SpeechGateApiWiring` a `tmp_path` model path. The session fixture `Guard_Real_Model_Assets` in `tests/conftest.py` fails the run when a real file changes and puts the models back. `Isolate_User_Folders` points `LOCALAPPDATA` and `XDG_CONFIG_HOME` to a temporary folder; on Linux and macOS the settings are in the home folder, so give the app a `config_dir` there.
 - ResonantVAD-CNN tooling tests (`tests/test_tools/`) skip the torch cases in the normal venv. Run them in the training venv: `py -m venv .venv-train; .venv-train\Scripts\pip install -r requirements-training.txt pytest; .venv-train\Scripts\python -m pytest tests/test_tools` (details in `tools/vad_training/README.md`).
 - A node that fails in a block hands its input back, which looks like clean audio. `Fail_On_Node_Faults` in `tests/conftest.py` therefore fails every test in which a node failed; mark a test that makes a node fail with `@pytest.mark.expects_node_faults`.
+- The setup scripts are tested with stand-ins for `winget`, `docker` and every package manager (`tests/test_tools/test_setup_paths_windows.py`, `test_setup_paths_unix.py`); never let a test install a program. `setup.sh` tests run on Linux only, for example in WSL.
+- No test may need a build: a fresh clone has none.
 - Respect the architecture tests in `tests/architecture/` (library import rules, one class per file, no node-to-node imports).
 - Ensure tests verify edge cases:
   - Feeding completely silent input (`np.zeros`).
@@ -93,7 +108,7 @@ pytest tests/architecture/ -q
 npm --prefix frontend run check:standards
 npm --prefix frontend run typecheck
 npm --prefix frontend test
-npm --prefix frontend run build
+python tools/frontend_builder/__init__.py
 ```
 
 ### Conventions
@@ -306,7 +321,7 @@ experimental  (standalone: unapproved experiments, not integrated into main)
 - [ ] Branch is up to date with its target branch (`dev`).
 - [ ] All tests pass cleanly.
 - [ ] Ruff, Pyrefly, `pytest tests/architecture/`, `pytest -q` and the frontend gate pass with 0 errors / 0 warnings.
-- [ ] `python tools/docs_extractor/__init__.py` was re-run and `--verify` reports no drift.
+- [ ] `python tools/docs_extractor/__init__.py` was re-run when the roadmap changed, and `--verify` reports no drift. No built page or generated bundle is in the commit.
 - [ ] Relevant documentation files (`DSP_SPECIFICATION.md`, `ARCHITECTURE.md`, `POC_DEVELOPMENT_PLAN.md`, `CHANGELOG.md`, etc.) have been updated.
 
 ## Licence of contributions

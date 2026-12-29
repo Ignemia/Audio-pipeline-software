@@ -304,7 +304,7 @@ Run the DSP contract test suite:
 ### Observed Hardware Verification Notes (`2026-11-29`) & Known Defect (`KD-001`)
 - **Live Result**: `Mic Input → Echo Cancellation` was verified on real Windows hardware and works decently across normal operating trim (`<= -8 dB`), continuous `AudioWorklet` monitoring (`MonitorRingProcessor`), and `44.1 kHz` / `96 kHz` audio endpoints.
 - **Known Defect (`KD-001` — Deferred Room for Improvement)**: When **`Mic Input` gain (`trim`) is raised above `-8.0 dB`** during live `input → aec` monitoring over open speakers, ambient room noise triggers an audible acoustic feedback tail even without external audio playback. See [`KNOWN_DEFECTS.md`](./KNOWN_DEFECTS.md) for workaround and planned follow-up alongside **Milestone 11 (`Noise Gate`)**.
-- **Browser Cache Tip**: After pulling frontend updates to `the webapp (rebuild `frontend/webapp/dist/` first)`, perform a hard refresh (`Ctrl+Shift+R`) so the latest inline `MonitorRingProcessor` `AudioWorklet` loads cleanly.
+- **Browser Cache Tip**: After pulling frontend updates (the next start builds the web interface again), perform a hard refresh (`Ctrl+Shift+R`) so the latest inline `MonitorRingProcessor` `AudioWorklet` loads cleanly.
 
 ---
 
@@ -788,6 +788,46 @@ Use your normal settings (no `--config-dir`, no `--test-env`). Before the first 
 10. Switch monitoring on, record a few seconds with the round record button and open **Compare**.
 11. Press **Play**: the monitor pauses while the take plays. `A`, `B`, `T`, `Space` and `L` work. Open the **Graph view**: playback stops and the monitor comes back.
 12. Open `http://127.0.0.1:8765/review.html`: it lands on the **Compare** tab.
+
+### Observed Verification Notes
+- **Live Result**: pending (deferred to `BACKLOG.md`).
+
+---
+
+## 🧪 Test Case 33 (BACKLOG.md "Try the setup paths on real computers", Task 21-006): Setup Paths and Built Pages
+
+Use a computer, or a fresh virtual machine, on which Python 3.12–3.14 and Node.js are **not** installed. Clone the repository into a new folder for each part.
+
+**Part A, Windows with winget**
+
+1. Open PowerShell in the folder and run `.\run.ps1 --test-env`. Setup lists Python and Node.js as missing and asks how to go on.
+2. Type `m`: it lists both with the needed version and the download page, and nothing is installed. Start again and type `i`.
+3. winget asks about its terms in the same window. Accept them; confirm the Windows question for Node.js.
+4. Without a new terminal, setup finds both, finishes, and the app starts. Open http://127.0.0.1:8765/.
+
+**Part B, Linux** (each of Debian or Ubuntu, Fedora, Arch, openSUSE that you have)
+
+5. Run `./setup.sh` in a terminal and type `i`: it names `sudo ./setup.sh --install` and the manual list, and stops.
+6. Run `sudo ./setup.sh --install`: one overview of the packages, no further question. If Node.js of the distribution is too old, setup says so and names nodejs.org.
+7. `ls -ld .venv .run frontend/node_modules frontend/webapp/dist assets/models`: everything belongs to you, not to root.
+
+**Part C, Mac**
+
+8. Without Homebrew, `./setup.sh --install` names https://brew.sh/. With it, Python and Node.js are installed without sudo. `sudo ./setup.sh --install` is refused.
+
+**Part D, Docker on a Linux desktop**
+
+9. Make a virtual cable: `pactl load-module module-null-sink sink_name=voice_cable sink_properties=device.description=VoiceCable`.
+10. Run `./setup.sh --docker`. Choose your microphone, press Enter for the ANC microphone, choose VoiceCable. The app starts.
+11. Open the page and speak: the input meter moves. **Settings** shows `microphone` as input and `virtual_cable` as output.
+12. Record from "Monitor of VoiceCable" in another program: you hear the processed voice, without dropouts for five minutes. With dropouts, note the buffer size on **Settings** and try 512 and 1024. The microphone still works in other programs at the same time.
+13. `docker compose stop app`, then `docker compose up -d app`: the choice is kept. Log out and in again, start again: sound works.
+
+**Part E, the page after an update** (any computer)
+
+14. Change a text in `frontend/webapp/src` and run `.\run.ps1 restart` (`./run.sh restart`): the page shows it after a reload. A second restart does not build again.
+15. Break a file there and restart: a warning with the reason, and the app runs with the earlier page. Take the change back.
+16. During the first minute after a start with changed Python code, listen to the monitor: the build of the documentation deck in the background causes no dropouts.
 
 ### Observed Verification Notes
 - **Live Result**: pending (deferred to `BACKLOG.md`).

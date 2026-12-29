@@ -20,7 +20,7 @@ Hierarchy:
 - **Active Phase**: `Phase 4 (Graphic EQ + Live RTA & AI / Acoustic Noise Reduction)` — M14 (visual equalizer and voice presets), M15 (live spectrum) and M16 (AI Denoise) are implemented, with their manual tests in [`BACKLOG.md`](./BACKLOG.md); M17 is pending.
 - **M-GUI** (new GUI and the name Simply Voice): implemented, code reviewed and merged (PR #7); manual test TC32 is in the backlog, the final right-click menu (Task GUI-005) is open. Last review: [`m_gui_final_merge_review.md`](./docs/reviews/m_gui_final_merge_review.md).
 - **Phases 1–3**: implemented (M01–M13); their open hardware checks are in [`BACKLOG.md`](./BACKLOG.md) and in the **Phase 1–3 Hardware Verification Checklist** below. Deferred to the late prototype stage: the ResonantVAD-CNN training run and acceptance benchmark (Task 13-002), speaker recognition (13-004) and the push-to-talk scanner (13-005). `--telemetry` is **EXPERIMENTAL - SAFETY NOT GUARANTEED - USE AT YOUR OWN RISK**.
-- **Phase 5**: M21 Tasks 21-001A (settings export/import) and 21-002A (virtual-input output) are implemented; 21-001, 21-002B, 21-003, 21-004, 21-005 and M18–M20 are open.
+- **Phase 5**: M21 Tasks 21-001A (settings export/import), 21-002A (virtual-input output) and 21-006 (setup paths, built pages out of git) are implemented, 21-006 without its code review; 21-001, 21-002B, 21-003, 21-004, 21-005 and M18–M20 are open.
 - **Parallel Refactor Track (DSP Library Set)**: complete (S0–S4); Rust stages S5/S6 are intentionally documentation only (`RUST_MIGRATION_GUIDE.md` section 6). Legacy plan: [`docs/plans/_legacy/dsp_library_set_plan.html`](./docs/plans/_legacy/dsp_library_set_plan.html).
 - **Manual Verification Guide**: [`MANUAL_TESTING_PLAN.md`](./MANUAL_TESTING_PLAN.md) (Test Cases 1–13, 16, 17 and 19 verified, TC17 without its restart leg; all others in [`BACKLOG.md`](./BACKLOG.md)).
 - **Known Defects Register**: [`KNOWN_DEFECTS.md`](./KNOWN_DEFECTS.md). Open: `KD-068` to `KD-078` (clicking bursts heard on calls, first priority), `KD-067` (total delay too long), `KD-061` (echo canceller resets itself in the closed-loop test). Deferred: `KD-008`, `KD-009` (output sink, until Phase 5 is complete), `KD-063`, `KD-064` (Inworld, Rust rewrite). All other entries are resolved; the hardware checks still due are in [`BACKLOG.md`](./BACKLOG.md).
@@ -40,16 +40,16 @@ Every deliverable follows a strict **SOLID OOP Microservices** design and an exp
    - **`Plan review` (MANDATORY USER GATE)**: the agent links the plan and pauses. **No implementation code is written until the user signs off.**
    - **`Implement`**: bottom-up by layer (`dsp_core` → `dsp_math` → `dsp_output_controls` → `dsp_nodes` → `dsp_graph` → `dsp_cli` → `config` → `audio` → `visualizer` → `api` → `main.py`), gate after every layer.
    - **`Implementation code review`**, **`Write unit tests`** (tests are written before implementation where the plan has a TDD contract), and multi-layered **`Testing`** (`Integration`, `Smoke`, `Black box`, `Manual`).
-   - **Mandatory sync after tests pass**: regenerate AST/CFG bundles (`py tools/docs_extractor/__init__.py`), set the plan JSON status to `done` and its tests to `written`, update `DSP_SPECIFICATION.md`, `ARCHITECTURE.md`, `GUI_SPECIFICATION.md`, this file, `MANUAL_TESTING_PLAN.md` and `CHANGELOG.md`. Never mark `[x]` while the deck or tests lag the code. `--verify` fails on drift of the deck bundles, `milestones.json`/`phases.json` (generated from this file) and the `docs/plans/deck_data` copy.
+   - **Mandatory sync after tests pass**: regenerate AST/CFG bundles (`py tools/docs_extractor/__init__.py`), set the plan JSON status to `done` and its tests to `written`, update `DSP_SPECIFICATION.md`, `ARCHITECTURE.md`, `GUI_SPECIFICATION.md`, this file, `MANUAL_TESTING_PLAN.md` and `CHANGELOG.md`. Never mark `[x]` while the deck or tests lag the code. `--verify` fails when a deck bundle cannot be generated and on drift of `milestones.json`/`phases.json` (generated from this file). The bundles and the built deck are not in git; `tools/frontend_builder` makes them.
 3. **As-built back-fill rule**: for milestones implemented before the Plan-tab workflow existed, the plan document is generated from the code and marked *As-built* (no approval gate); original HTML decks stay unedited in `docs/plans/_legacy/`.
 
 ---
 
 ## 🗺️ 5-Phase / 22-Milestone Overview
 
-Plans (docs deck: `docs/plans/index.html`, build via `frontend/docs-deck`; markdown sources in `docs/plans/`, deck data in `docs/deck_data/plans/`):
+Plans (docs deck: `docs/plans/index.html`, built by setup, by every start and by `python tools/frontend_builder/__init__.py deck`; markdown sources in `docs/plans/`, deck data in `docs/deck_data/plans/`):
 - **As-built plans**: [M01](./docs/plans/m01_scaffold_contracts_asbuilt.md) · [M02](./docs/plans/m02_http_server_asbuilt.md) · [M03](./docs/plans/m03_settings_store_asbuilt.md) · [M05](./docs/plans/m05_device_enumeration_asbuilt.md) · [M06 6-001..6-003](./docs/plans/m06_ring_buffer_monitor_asbuilt.md) · [M07](./docs/plans/m07_telemetry_meters_asbuilt.md) · [M08](./docs/plans/m08_dag_audition_recorder_asbuilt.md) · [M09](./docs/plans/m09_io_and_aec_asbuilt.md) · [M10](./docs/plans/m10_high_pass_filter_plan.md) · [M11](./docs/plans/m11_noise_gate_asbuilt.md) · [M11.1](./docs/plans/m11_1_idle_room_asbuilt.md) · [M11.2](./docs/plans/m11_2_loopback_aec_asbuilt.md) · [M12](./docs/plans/m12_dynamics_asbuilt.md) · [M13 13-001/b/c](./docs/plans/m13_neural_speech_gate_plan.md) · [M13 13-001c](./docs/plans/m13_001c_onset_protection_plan.md)
-- **Task plans**: [M04 4-001/4-002](./docs/plans/m04_telemetry_stream_plan.md) · [M04 4-003](./docs/plans/m04_003_debug_probes_plan.md) · [M06 6-004](./docs/plans/m06_monitor_output_device_plan.md) · [M10 10-002](./docs/plans/m10_002_click_free_bypass_plan.md) · [M12 12-003](./docs/plans/m12_003_kd004_residual_plan.md) · [M13 13-005](./docs/plans/m13_005_ptt_scanner_plan.md) · [M21 21-002A](./docs/plans/m21_virtual_input_output_plan.md) · [M21 output routing](./docs/plans/m21_output_routing_robustness_plan.md) · [M21 output fill estimate](./docs/plans/m21_output_fill_estimator_plan.md) · [docs-deck Plan view](./docs/plans/docs_deck_plan_view_plan.md)
+- **Task plans**: [M04 4-001/4-002](./docs/plans/m04_telemetry_stream_plan.md) · [M04 4-003](./docs/plans/m04_003_debug_probes_plan.md) · [M06 6-004](./docs/plans/m06_monitor_output_device_plan.md) · [M10 10-002](./docs/plans/m10_002_click_free_bypass_plan.md) · [M12 12-003](./docs/plans/m12_003_kd004_residual_plan.md) · [M13 13-005](./docs/plans/m13_005_ptt_scanner_plan.md) · [M21 21-002A](./docs/plans/m21_virtual_input_output_plan.md) · [M21 output routing](./docs/plans/m21_output_routing_robustness_plan.md) · [M21 output fill estimate](./docs/plans/m21_output_fill_estimator_plan.md) · [M21 21-006](./docs/plans/m21_setup_paths_plan.md) · [docs-deck Plan view](./docs/plans/docs_deck_plan_view_plan.md)
 - **Phase 4 plans**: [M14](./docs/plans/m14_visual_eq_plan.md) · [M14 14-002](./docs/plans/m14_002_voice_presets_plan.md) · [M15](./docs/plans/m15_live_spectrum_plan.md) · [M16 16-001..16-003](./docs/plans/m16_ai_denoise_plan.md) · [M16 16-004..16-007](./docs/plans/m16_people_first_denoise_plan.md) · [M-GUI](./docs/plans/new_gui_simply_voice_plan.md)
 - **M13 as-built plans (2026-12-17)**: [13-001d](./docs/plans/m13_001d_health_model_api_plan.md) · [13-002](./docs/plans/m13_002_causal_cnn_plan.md) · [13-003](./docs/plans/m13_003_vad_hook_plan.md)
 - **Legacy HTML decks (archived, unedited)**: [`docs/plans/_legacy/index.html`](./docs/plans/_legacy/index.html) (overarching roadmap, phase 1–3 decks, M04, M09, M11, M11.1, M11.2, M12, settings storage/export, refactor plans)
@@ -86,7 +86,7 @@ Detailed Markdown Specifications & Living Records:
 | **Phase 5: Extensibility, MCP Agent Control & Packaging** | **18** | Multi-Instance Custom Node Spawning & Reordering | Backend factory for `+` Add Node menu, custom node wizard, cloning, and wire topology | ⚪ Pending |
 | **Phase 5** | **19** | Programmable Python Script Node Sandbox | Safe `UserScriptContext` DSP sandbox with declarative parameters in mockup modal | ⚪ Pending |
 | **Phase 5** | **20** | Embedded MCP Server Connector for AI Agent Control | Live Model Context Protocol server exposing graph, node params, and vocal telemetry | ⚪ Pending |
-| **Phase 5** | **21** | Shareable Preset Libraries, Virtual Cable Provisioning, Packaging & Rust Blueprint | Shareable JSON preset import/export, VB-Cable silent installer, standalone launcher + app-mode window, finalized Rust guide | 🟡 **Partial** — Task 21-001A manual settings export/import landed & live-verified 2026-12-04, Task 21-002A virtual-input output landed 2026-12-08 (21-001, 21-002B and 21-003 to 21-005 open) |
+| **Phase 5** | **21** | Shareable Preset Libraries, Virtual Cable Provisioning, Packaging & Rust Blueprint | Shareable JSON preset import/export, VB-Cable silent installer, standalone launcher + app-mode window, finalized Rust guide | 🟡 **Partial** — Task 21-001A manual settings export/import landed & live-verified 2026-12-04, Task 21-002A virtual-input output landed 2026-12-08 Task 21-006 setup paths landed 2026-12-29 (21-001, 21-002B and 21-003 to 21-005 open) |
 
 ## ✅ Phase 1–3 Hardware Verification Checklist (pending items, 2026-12-09)
 
@@ -1033,6 +1033,17 @@ Goal: Own order of the processing steps, safe scripting, control by AI agents ov
   - [ ] Write unit tests
   - [ ] Testing
     - [ ] Manual testing
+
+### Task 21-006: Setup Paths & Built Pages Out of Git (`setup_parts/`, `tools/frontend_builder/`) *(added 2026-12-29 at user request)*
+- [x] Offer three ways to get what is missing (install with winget or the system's package manager, a manual list, a guided Docker path on Linux), and build the web interface and the docs deck in setup and at start instead of keeping the builds in git
+  - [x] Plan ([`docs/plans/m21_setup_paths_plan.md`](./docs/plans/m21_setup_paths_plan.md))
+  - [x] Plan review (approved by the user 2026-12-29)
+  - [x] Implement (2026-12-29)
+  - [ ] Implementation code review
+  - [x] Write unit tests (`tests/test_tools/test_frontend_builder.py`, `test_setup_paths_windows.py`, `test_setup_paths_unix.py`, `test_run_script.py`, `tests/test_app/test_docker_sound_devices.py`)
+  - [x] Testing
+    - [x] Integration testing (first setup, second setup, start and rebuild in a fresh clone on Windows; the Docker guide against a sound server without real devices)
+    - [x] Manual testing (Test Case 33) *(deferred to [`BACKLOG.md`](./BACKLOG.md))*
 
 ### Task 21-003: Standalone Windows Bundle & App-Mode Launcher (`installer/build_package.py`)
 - [ ] Package the Python HTTP server, DSP engine, ONNX models, the built webapp (`frontend/webapp/dist/`), and bundled Virtual Cable installer via PyInstaller, launching the app automatically in a borderless desktop app-mode window (`pywebview` / Edge `--app=http://127.0.0.1:<port>`)

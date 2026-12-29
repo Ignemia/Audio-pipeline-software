@@ -8,6 +8,15 @@ Work that is finished in code but whose manual hardware tests were deferred by t
 
 ---
 
+## Try the setup paths on real computers (M21 Task 21-006)
+
+- **Tag:** `Manual testing pending`
+- **State:** implemented; automated tests pass. Tried for real: setup, start and rebuild on Windows with Python and Node.js present, and the Docker guide in WSL against a sound server without real devices (both streams ran, but the audio thread was too slow there and the output had about ten gaps per second). Only with stand-ins: `winget` and every package manager.
+- **Who can do this:** anyone with a fresh Windows, Linux or Mac, best a virtual machine
+- **Covers:** the licence questions of winget and the new programs in the same window, `sudo ./setup.sh --install` on real distributions, Homebrew, a real microphone and virtual cable in Docker on a Linux desktop, and the deck build in the background while you speak
+- **Manual tests:** Test Case 33
+- **Issues:** none
+
 ## Try the new look by hand (M-GUI)
 
 - **Tag:** `Manual testing pending`

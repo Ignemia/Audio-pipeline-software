@@ -8,6 +8,22 @@ Phase 3 baseline of 2026-12-04, which covers everything before it.
 
 # Unreleased
 
+## Setup paths and built pages (2026-12-29)
+
+- **Setup asks how to go on when Python or Node.js is missing**: install them for you, list what to install, or use
+  Docker. `--install`, `--manual` and `--docker` answer beforehand. Without a terminal it never asks.
+- `setup.ps1 --install` uses winget in the open window, so you see and answer its licence questions. The new programs
+  are found without a new terminal.
+- `sudo ./setup.sh --install` knows apt, dnf, pacman, zypper and apk, and Homebrew without sudo. Only the package
+  manager runs as root; everything in the folder stays yours. A version that does not fit is named, not installed.
+- `./setup.sh --docker` on Linux: choose the main microphone, an ANC microphone (not used yet) and the virtual cable.
+  The container uses the sound server of the desktop. On Windows and Mac it explains the limits.
+- **The built web interface and documentation deck are no longer in git.** Setup builds them, and every start builds the
+  web interface again when its sources changed. Node.js 22.18 or later is needed for that. If a build fails, the app
+  starts with the earlier one. In an existing folder run `run.ps1 restart` (`run.sh restart`) once after the update.
+- The Docker image builds the web interface itself, and CI builds both pages instead of comparing them.
+- `docs_extractor --verify` checks that the deck can be generated and that the roadmap and plan data are current.
+
 ## Full code review fixes (2026-12-28)
 
 A review of the whole code base and the fixes it led to. The reference audio of the golden tests is unchanged.

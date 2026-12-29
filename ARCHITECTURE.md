@@ -469,7 +469,7 @@ simply-voice/
 ├── ARCHITECTURE.md
 ├── DSP_SPECIFICATION.md
 ├── POC_DEVELOPMENT_PLAN.md
-├── MANUAL_TESTING_PLAN.md      # Hardware test cases TC1–TC32 + --test-env guide
+├── MANUAL_TESTING_PLAN.md      # Hardware test cases TC1–TC33 + --test-env guide
 ├── KNOWN_DEFECTS.md            # Defect register (KD-001 … KD-078) & deferred improvements
 ├── CHANGELOG.md
 ├── RUST_MIGRATION_GUIDE.md     # Rust blueprint (documentation only)
@@ -480,33 +480,35 @@ simply-voice/
 ├── LICENSING.md
 ├── THIRD_PARTY_NOTICES.md
 ├── requirements*.txt           # runtime, dev, CI, training, Intel NPU
-├── setup.ps1 / setup.sh        # .venv, dependencies and model downloads
-├── run.ps1 / run.sh            # Start, restart, status and logs of the background server
+├── setup.ps1 / setup.sh        # programs, .venv, dependencies, model downloads, built pages
+├── setup_parts/                # Sourced by them: what is missing, menu, package managers, Docker guide, new PATH
+├── run.ps1 / run.sh            # Start (after a check of the web interface), restart, status and logs
 ├── requirements_hash.ps1 / .sh # Shared by the setup and run scripts: did the installed requirements change?
 ├── stop.ps1 / stop.sh
 ├── pyproject.toml              # Ruff / Pyrefly / pytest config
-├── Dockerfile                  # base -> test / runtime stages
+├── Dockerfile                  # webapp (Node.js) and base -> test / runtime stages
 ├── docker-compose.yml          # app, app-test-env, tests, sca services
 ├── docker-compose.wslg.yml     # opt-in WSLg PulseAudio bridge (PULSE_SERVER + /mnt/wslg)
 ├── .github/workflows/tests.yml # CI: lint, Windows py3.12–3.14 required (3.15 + Ubuntu informational), docs drift, frontend
-├── .gitlab-ci.yml              # SCA + test stages
+├── .gitlab-ci.yml              # SCA, frontend and test jobs
 ├── .githooks/                  # pre-commit gate, switched on by setup --dev
-├── docker/                     # entrypoint, health check and PulseAudio settings of the image
+├── docker/                     # entrypoint, health check, PulseAudio settings, saving the chosen devices
 ├── main.py                     # Entry point (starts the audio engine and the HTTP server)
 ├── frontend/
 │   ├── shared/                 # @simply-voice/shared: Stylus tokens/mixins/base, axios HttpClient, shared Ra* SFCs
-│   ├── webapp/                 # Vue 3 + Vite + TS + Stylus workstation UI + A/B review -> dist/ (HTTP static root)
+│   ├── webapp/                 # Vue 3 + Vite + TS + Stylus workstation UI + A/B review -> dist/ (HTTP static root, not in git)
 │   └── docs-deck/              # 6-page Vue 3 architecture/UML/CFG/module deck -> docs/plans/; the Milestone page has
 │                               #   a Plan tab rendering docs/deck_data/plans/<milestone>.json
 ├── docs/
-│   ├── plans/                  # Plan documents (*.md), built docs deck (index.html, assets/), _legacy/ HTML decks
-│   ├── deck_data/              # Generated UML/module bundles, per-method CFGs, phases/milestones JSON, plans/<id>.json
+│   ├── plans/                  # Plan documents (*.md), _legacy/ HTML decks; built, not in git: index.html, assets/, deck_data/
+│   ├── deck_data/              # phases/milestones JSON, plans/<id>.json; generated, not in git: UML/module bundles, CFGs
 │   ├── dsp_research/           # Research grounding (DOIs/URLs) required before a DSP plan
 │   ├── releases/               # Release notes
 │   ├── USER_STORIES.md         # Who the app is for
 │   └── reviews/                # Code/plan review briefings
 ├── tools/
-│   ├── docs_extractor/         # Strict-Python AST + per-function CFG extractor -> docs/deck_data/ (--verify CI gate)
+│   ├── docs_extractor/         # Strict-Python AST + per-function CFG extractor -> docs/deck_data/ (--bundles for the builder, --verify CI gate)
+│   ├── frontend_builder/       # Builds the web interface and the docs deck when their sources changed (setup, start, CI)
 │   ├── check_frontend_standards/ # NPM check:standards bridge
 │   ├── model_fetcher/          # Command line of the explicit model downloads (ModelFetcherCli)
 │   ├── inworld_runtime/        # Installs the optional Inworld runtime (CUDA on Windows, MLX on a Mac)
@@ -708,6 +710,22 @@ simply-voice/
 > **Enforced Structure (2026 Standards Overhaul)**: Every class across `src/`, `tools/`, and `tests/support/` lives in its own `<class_snake_case>/<class_snake_case>.py` package (`500` lines hard / `250` soft), uses Extended Hungarian notation (`s_Upper`, `c_Upper`, `m_snake`, `__m_snake`), returns explicit non-`None` typed outputs, and enforces `docstring` + `try...except...finally` guards. Frontend code strictly allows `vue`, `lodash`/`lodash-es`, `three`, and `axios`, with `.ra-*` / `.is-*` / `.has-*` BEM Stylus classes (`#id` selectors forbidden in `.styl`). Validated continuously by `tests/architecture/` (`test_dependencies.py`, `test_module_layout.py`, `test_standards.py`, `test_docs_sync.py`).
 
 ---
+
+### Built pages (`tools/frontend_builder/`)
+
+The web interface and the documentation deck are build outputs: git ignores them, and setup, every start, CI and the Docker image make them from the sources.
+
+| Class | Job |
+| :--- | :--- |
+| `BuildTarget` | What one build reads and writes: `s_Webapp()` and `s_Deck()` |
+| `SourceFingerprint` | SHA-256 over names and contents of the sources; line endings and leftovers of editors do not count, so Windows and Linux agree |
+| `BuildStamp` | `build-stamp.json` inside the build: that fingerprint and the files of the build. A missing file counts as a change |
+| `NodeTools`, `NpmPackages` | Node.js of the version in `frontend/webapp/package.json`; `npm ci` only for a new `package-lock.json` or another kind of computer, never through a link |
+| `OutputSwap` | The new build is made in `frontend/.build/` and renamed into place; a failed or interrupted swap puts the old build back |
+| `BuildLock` | A lock of the operating system: two starts at once build once, and a crash leaves no lock behind |
+| `FrontendBuilder`, `FrontendBuilderCli` | Exit code 0: ready, 1: no build at all (the start stops and names the setup command), 3: failed, the earlier build is used (the start warns and goes on) |
+
+The check of the web interface needs only Python's standard library and about 0.1 s. The deck also depends on every Python source, because its diagrams come from them; `run` refreshes it at the lowest priority after the app answers.
 
 ## 12. Cross-Reference Documentation
 
