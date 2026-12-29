@@ -135,16 +135,22 @@ class TestMainEntryPoint:
         finally:
             pass
 
-    def test_error_while_building_ends_with_1(self, monkeypatch: pytest.MonkeyPatch) -> None:
-        """Nothing was started, so nothing has to be stopped."""
+    def test_error_while_building_ends_with_1_and_its_reason(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+    ) -> None:
+        """Nothing was started, so nothing has to be stopped; console and log name the reason."""
         try:
+            RuntimeLog.s_Configure(False, tmp_path / "logs", run_stamp="s")
             monkeypatch.setattr(main_entry_point, "ApplicationLauncher", self.c_Fail)
             assert MainEntryPoint.s_Execute(["main.py"]) == 1
             assert self.m_calls == []
+            assert "no such device" in capsys.readouterr().err
+            text = (tmp_path / "logs" / "run-s.log").read_text(encoding="utf-8")
+            assert "CRITICAL" in text and "RuntimeError: no such device" in text
         except Exception:
             raise
         finally:
-            pass
+            RuntimeLog.s_Shutdown()
 
     @staticmethod
     def c_CatchHandlers(monkeypatch: pytest.MonkeyPatch) -> dict[int, Callable[..., object]]:

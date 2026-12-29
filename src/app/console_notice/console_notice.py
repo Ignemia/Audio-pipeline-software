@@ -41,3 +41,18 @@ class ConsoleNotice:
             return False
         finally:
             pass
+
+    @staticmethod
+    def s_Fatal(text: str, exc: BaseException) -> bool:
+        """Print ``text`` to the error console and write it, with the traceback, to disk at once.
+
+        False when there is no log yet; then the console is the only place.
+        """
+        try:
+            print(f"[{AppMetadata.NAME}] {text}", file=sys.stderr)
+            is_logged = RuntimeLog.s_Critical(text, RuntimeEventCategory.LIFECYCLE, exc=exc)
+            return is_logged and RuntimeLog.s_Flush().m_is_ok()
+        except Exception:
+            return False
+        finally:
+            pass

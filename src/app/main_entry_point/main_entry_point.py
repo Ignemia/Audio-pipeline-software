@@ -3,6 +3,7 @@
 from src.app.app_restart_service import AppRestartService
 from src.app.application_launcher import ApplicationLauncher
 from src.app.cli_argument_parser_service import CliArgumentParserService
+from src.app.console_notice import ConsoleNotice
 from src.app.denoise_node_lookup import DenoiseNodeLookup
 from src.app.denoise_supervisor import DenoiseSupervisor
 from src.app.enums import AppExitCode
@@ -41,7 +42,8 @@ class MainEntryPoint:
                 supervisor.m_start(), LauncherConstants.PART_DENOISE_SUPERVISOR
             )
             return launcher.m_run_blocking()
-        except Exception:
+        except Exception as exc:
+            ConsoleNotice.s_Fatal(f"{LauncherConstants.MSG_STARTUP_ERR}: {exc}", exc)
             return AppExitCode.FAILED
         finally:
             if supervisor is not None:
