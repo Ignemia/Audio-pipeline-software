@@ -5,6 +5,8 @@ from collections.abc import Callable
 from src.config.import_report_constants.enums import ImportAction
 from src.config.settings_import_constants import SettingsImportConstants
 from src.config.settings_import_report import SettingsImportReport
+from src.config.state_store_constants import StateStoreConstants
+from src.config.state_store_json_keys import StateStoreJsonKeys
 from src.config.tolerant_settings_loader import TolerantSettingsLoader
 from src.config.user_settings_document import UserSettingsDocument
 from src.dsp_core import ServiceResult, StatusCode
@@ -57,6 +59,10 @@ class SettingsImportService:
                     if persisted
                     else SettingsImportConstants.MSG_LIVE_REJECTED
                 )
+                reason = headline if persisted else apply_res.m_get_message()
+                if reason.startswith(StateStoreConstants.MSG_RUNTIME_NOT_APPLIED):
+                    # That text speaks of a save, which an import has not made at this point.
+                    reason = self.__m_describe_hydration(callback_data)
                 report.m_record(
                     (
                         SettingsImportConstants.PATH_PERSIST
@@ -66,7 +72,7 @@ class SettingsImportService:
                     ImportAction.REJECTED,
                     None,
                     None,
-                    headline if persisted else apply_res.m_get_message(),
+                    reason,
                 )
                 return ServiceResult.s_Err(
                     headline,
@@ -82,6 +88,21 @@ class SettingsImportService:
                 f"{SettingsImportConstants.MSG_LIVE_REJECTED}: {exc}",
                 code=StatusCode.ERROR,
             )
+        finally:
+            pass
+
+    def __m_describe_hydration(self, callback_data: dict[str, object]) -> str:
+        """Return the warnings of the refused live apply, or a general reason without any."""
+        try:
+            hydration = callback_data.get(SettingsImportConstants.HYDRATION)
+            if not isinstance(hydration, dict):
+                return SettingsImportConstants.MSG_LIVE_FAILED
+            warnings = hydration.get(StateStoreJsonKeys.WARNINGS)
+            if not isinstance(warnings, list) or not warnings:
+                return SettingsImportConstants.MSG_LIVE_FAILED
+            return "; ".join(str(warning) for warning in warnings)
+        except Exception:
+            return SettingsImportConstants.MSG_LIVE_FAILED
         finally:
             pass
 

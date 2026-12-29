@@ -44,7 +44,7 @@ class ApiResponseKeys:
     ENVIRONMENT: str = "environment"
     PREVIEW: str = "preview"
     GLOBAL_SETTINGS: str = "global_settings"
-    HYDRATION: str = "hydration"
+    HYDRATION: str = SettingsImportConstants.HYDRATION
     MONITOR_ENABLED: str = "monitor_enabled"
     STREAM_URL: str = "stream_url"
     SELECTED_NODE_IDS: str = "selected_node_ids"

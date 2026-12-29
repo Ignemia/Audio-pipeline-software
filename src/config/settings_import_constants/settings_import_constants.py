@@ -14,6 +14,7 @@ class SettingsImportConstants:
     REPORT: str = "report"
     LIVE_APPLIED: str = "live_applied"
     PERSISTED: str = "persisted"
+    HYDRATION: str = "hydration"
     # Why a whole file was refused, for a client that explains it in its own words.
     REFUSAL: str = "refusal"
     REFUSAL_NEWER_SCHEMA: str = "newer_schema"
@@ -102,5 +103,6 @@ class SettingsImportConstants:
     MSG_SKIPPED_METADATA: str = "Document envelope metadata is informational and is not imported"
     MSG_ROOT_NOT_OBJECT: str = SettingsSchemaConstants.MSG_INVALID_ROOT
     MSG_LIVE_REJECTED: str = "Live audio runtime refused the imported settings; nothing persisted"
+    MSG_LIVE_FAILED: str = "The audio could not take over the imported settings"
     MSG_PERSIST_FAILED: str = "Imported settings could not be written to local storage"
 
