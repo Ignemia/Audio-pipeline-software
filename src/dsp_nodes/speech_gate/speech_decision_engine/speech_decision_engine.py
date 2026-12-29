@@ -94,15 +94,26 @@ class SpeechDecisionEngine:
             pass
 
     def m_install_runner(self, runner: Any, config: SpeechGateParameterConfig) -> bool:
-        """Swap the backend only when the worker accepts it; the detector restarts (warm-up)."""
+        """Swap the backend only when the worker accepts it; the detector restarts (warm-up).
+
+        A thread too busy to stop keeps its worker and runner until it ends; new ones take over.
+        """
         try:
             was_running = self.__m_worker.m_is_running()
-            if was_running:
-                self.__m_worker.m_stop()
+            is_left = was_running and self.__m_worker.m_stop().m_is_err()
+            if is_left and runner is self.__m_runner:
+                if self.__m_pinned:
+                    self.__m_worker.m_start()  # takes the stop back
+                    return False
+                runner = self.__m_factory.m_create_with_fallback(
+                    config.m_backend, config.m_model_path
+                )
+            if is_left:
+                self.__m_worker = VadInferenceWorker.s_ReplaceBusy()
             configured_ok = self.__m_worker.m_configure(self.__m_sample_rate, runner).m_is_ok()
             if configured_ok:
                 self.__m_runner = runner
-            else:
+            elif not is_left:
                 self.__m_worker.m_configure(self.__m_sample_rate, self.__m_runner)
             self.m_restart()
             if was_running:
@@ -253,11 +264,16 @@ class SpeechDecisionEngine:
             pass
 
     def m_reset(self) -> bool:
-        """Clear the worker (latched fault included) and restart the detector."""
+        """Clear the worker (latched fault included) and restart the detector.
+
+        False when its thread is too busy to stop: the thread keeps its objects and goes on.
+        """
         try:
             was_running = self.__m_worker.m_is_running()
-            if was_running:
-                self.__m_worker.m_stop()
+            if was_running and self.__m_worker.m_stop().m_is_err():
+                self.m_restart()
+                self.__m_worker.m_start()  # takes the stop back
+                return False
             self.__m_worker.m_reset()
             self.m_restart()
             if was_running:
@@ -282,10 +298,10 @@ class SpeechDecisionEngine:
             pass
 
     def m_stop_async(self) -> ServiceResult[bool]:
-        """Join the inference thread and return to inline (synchronous) inference."""
+        """Join the inference thread; inline inference starts only once that thread is gone."""
         try:
             stop_result = self.__m_worker.m_stop()
-            self.__m_async = False
+            self.__m_async = stop_result.m_is_err()
             return stop_result
         except Exception as exc:
             return ServiceResult.s_Err(str(exc), StatusCode.ERROR, False)

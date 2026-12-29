@@ -10,7 +10,12 @@ import pytest
 from src.app import DefaultPipelineCatalog
 from src.dsp_graph import AudioPipelineService
 from src.dsp_nodes.denoise import DenoiseConstants
-from src.dsp_nodes.speech_gate import SpeechGateConstants, SpeechGateNode, VadExecutionMode
+from src.dsp_nodes.speech_gate import (
+    SpeechGateConstants,
+    SpeechGateNode,
+    VadExecutionMode,
+    VadRunnerFactory,
+)
 from src.dsp_nodes.speech_gate.vad_inference_worker import VadInferenceWorker
 from tests.support.blocking_vad_runner import BlockingVadRunner
 from tests.support.scripted_vad_runner import ScriptedVadRunner
@@ -118,6 +123,73 @@ class TestSpeechGateLifecycle:
             raise
         finally:
             pass
+
+    @staticmethod
+    def c_BusyNode(
+        monkeypatch: pytest.MonkeyPatch, runners: list[BlockingVadRunner], is_pinned: bool
+    ) -> SpeechGateNode:
+        """A running node whose first detector hangs in a hop; builds take the next runner."""
+        try:
+            monkeypatch.setattr(SpeechGateConstants, "WORKER_JOIN_TIMEOUT_S", 0.05)
+            waiting = iter(runners)
+            monkeypatch.setattr(
+                VadRunnerFactory,
+                "s_CreateWithFallback",
+                staticmethod(lambda *_args: next(waiting)),
+            )
+            node = SpeechGateNode(sample_rate=K.RATE, runner=runners[0] if is_pinned else None)
+            assert node.m_start_async_worker().m_is_ok()
+            H.s_Run(node, H.s_Tone(0.1))
+            assert runners[0].m_entered.wait(10.0)
+            return node
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_a_new_rate_leaves_a_busy_detector_behind(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """The hanging thread keeps its own objects; a second detector runs at the new rate."""
+        busy, fresh = BlockingVadRunner(), BlockingVadRunner()
+        node = self.c_BusyNode(monkeypatch, [busy, fresh], is_pinned=False)
+        try:
+            fresh.m_open.set()
+            assert node.m_set_sample_rate(44100).m_is_ok()
+            assert node.m_is_async_worker_running()
+            busy.m_open.set()
+            deadline = time.monotonic() + 10.0
+            while fresh.m_hops < 5 and time.monotonic() < deadline:
+                H.s_Run(node, H.s_Tone(0.05, rate=44100))
+                time.sleep(0.005)
+            assert fresh.m_hops >= 5
+            assert busy.m_hops <= 3  # the 0.1 s it was given before the change, nothing later
+        except Exception:
+            raise
+        finally:
+            busy.m_open.set()
+            assert node.m_stop_async_worker().m_is_ok()
+
+    def test_a_busy_thread_keeps_its_detector_after_a_failed_stop(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """Neither a reset nor a stop hands its objects to the audio thread."""
+        runner = BlockingVadRunner()
+        node = self.c_BusyNode(monkeypatch, [runner], is_pinned=True)
+        try:
+            assert node.m_reset() is False
+            assert node.m_stop_async_worker().m_is_err()
+            started = time.monotonic()
+            H.s_Run(node, H.s_Tone(0.1))  # inline detection would wait for the hanging hop
+            assert time.monotonic() - started < 15.0 and runner.m_hops == 0
+            runner.m_open.set()
+            assert node.m_start_async_worker().m_is_ok()
+        except Exception:
+            raise
+        finally:
+            runner.m_open.set()
+            monkeypatch.setattr(SpeechGateConstants, "WORKER_JOIN_TIMEOUT_S", 10.0)
+            assert node.m_stop_async_worker().m_is_ok()
 
     def test_worker_that_was_too_busy_to_stop_goes_on(
         self, monkeypatch: pytest.MonkeyPatch

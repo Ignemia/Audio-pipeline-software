@@ -292,6 +292,17 @@ class VadInferenceWorker:
         finally:
             pass
 
+    @staticmethod
+    def s_ReplaceBusy() -> "VadInferenceWorker":
+        """A new worker in place of one whose thread did not stop, so no two threads share one."""
+        try:
+            DspLog.s_Warning(SpeechGateConstants.MSG_WORKER_LEFT, SpeechGateConstants.LOG_COMPONENT)
+            return VadInferenceWorker()
+        except Exception as exc:
+            raise RuntimeError("Replacing the speech detection worker failed") from exc
+        finally:
+            pass
+
     def m_start(self) -> ServiceResult[bool]:
         """Start the worker thread (idempotent), or keep one that was too busy to stop."""
         try:

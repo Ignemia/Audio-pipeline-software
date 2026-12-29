@@ -221,9 +221,10 @@ class SpeechGateNode(
         """Reconfigure delay capacity, resampler and fades for the new rate."""
         try:
             res = super().m_set_sample_rate(sample_rate)
-            if res.m_is_ok() and not (self.__m_configure_rate() and self.m_reset()):
-                return ServiceResult.s_Err(C.MSG_SAMPLE_RATE_FAILED, StatusCode.ERROR, False)
-            return res
+            is_set = self.m_sample_rate == sample_rate  # a failed first reset is made good here
+            if is_set and self.__m_configure_rate() and self.m_reset():
+                return ServiceResult.s_Ok(True, "")
+            return res if res.m_is_err() else ServiceResult.s_Err(C.MSG_SAMPLE_RATE_FAILED)
         except Exception as exc:
             return ServiceResult.s_Err(f"{C.MSG_SAMPLE_RATE_FAILED}: {exc}", StatusCode.ERROR)
         finally:

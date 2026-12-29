@@ -130,6 +130,7 @@ class SpeechGateConstants:
     MSG_WORKER_CONFIGURE_FAILED: str = "VAD worker configure failed"
     MSG_WORKER_START_FAILED: str = "VAD worker start failed"
     MSG_WORKER_STOP_FAILED: str = "VAD worker stop failed"
+    MSG_WORKER_LEFT: str = "A busy speech detection thread was replaced by a new one"
     MSG_DETECTOR_FAILED: str = "Speech detection failed"
     MSG_UNUSABLE_HOPS: str = "The speech detector gives no usable answer"
     MSG_DETECTOR_REPLACED: str = "The chosen speech detector could not load, another one runs"
