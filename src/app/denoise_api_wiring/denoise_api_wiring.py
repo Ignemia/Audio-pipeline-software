@@ -2,6 +2,8 @@
 
 from src.api import ApiRouter, DenoiseController
 from src.app.denoise_node_lookup import DenoiseNodeLookup
+from src.app.launcher_constants import LauncherConstants
+from src.diagnostics import RuntimeLog
 from src.dsp_core import DenoiseStatus
 from src.dsp_graph import INodeGraphView
 from src.dsp_inference import InferenceDeviceCatalog, InworldRuntimeProbe
@@ -37,7 +39,8 @@ class DenoiseApiWiring:
                 lambda: DenoiseApiWiring.s_RetryLoadAndGetNodeStatus(graph),
             )
             return controller.m_register_routes(router)
-        except Exception:
+        except Exception as exc:
+            RuntimeLog.s_Error(LauncherConstants.MSG_API_ROUTES_ERR, exc=exc)
             return False
         finally:
             pass

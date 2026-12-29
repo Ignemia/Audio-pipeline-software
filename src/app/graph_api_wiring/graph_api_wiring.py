@@ -7,8 +7,10 @@ from src.api import (
     NodeController,
     SpeakerCaptureSwitch,
 )
+from src.app.launcher_constants import LauncherConstants
 from src.audio import AudioEngineService
 from src.config import ISettingsDocumentStore, RuntimeEnvironmentPolicy
+from src.diagnostics import RuntimeLog
 from src.dsp_graph import AudioPipelineService
 
 
@@ -34,7 +36,8 @@ class GraphApiWiring:
                 NodeController(graph, env_policy, executor, capture, state_store),
             )
             return all(controller.m_register_routes(router) for controller in controllers)
-        except Exception:
+        except Exception as exc:
+            RuntimeLog.s_Error(LauncherConstants.MSG_API_ROUTES_ERR, exc=exc)
             return False
         finally:
             pass

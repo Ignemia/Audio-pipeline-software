@@ -50,7 +50,9 @@ class ApplicationLauncher:
             self.__m_diagnostics: DiagnosticsBootstrapper = DiagnosticsBootstrapper(
                 options, repo_root
             )
-            self.__m_diagnostics.m_configure()
+            StartFailureReporter.s_Check(
+                self.__m_diagnostics.m_configure().m_is_ok(), LauncherConstants.PART_DIAGNOSTICS
+            )
             self.__m_env_policy: RuntimeEnvironmentPolicy = RuntimeEnvironmentPolicy(
                 mode=options.m_environment_mode
             )
@@ -87,6 +89,7 @@ class ApplicationLauncher:
     def __m_attach_diagnostics(self) -> bool:
         """Let the diagnostics watch the engine, the devices and the audio chain."""
         try:
+            report = StartFailureReporter.s_Check
             attached = self.__m_diagnostics.m_attach_engine(
                 self.__m_engine,
                 self.__m_engine.m_output_bus.m_get_statuses,
@@ -106,6 +109,8 @@ class ApplicationLauncher:
                 self.__m_api.m_router,
                 self.__m_api.m_origin_guard,
             )
+            report(attached, LauncherConstants.PART_ENGINE_PROBE)
+            report(probed, LauncherConstants.PART_DEBUG_PROBES)
             return attached and probed
         except Exception:
             return False

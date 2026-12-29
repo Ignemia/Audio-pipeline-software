@@ -13,7 +13,9 @@ from src.api import (
     VadHookBroadcasterService,
     VadHookController,
 )
+from src.app.launcher_constants import LauncherConstants
 from src.audio import AudioEngineService, INodeCommandExecutor
+from src.diagnostics import RuntimeLog
 from src.dsp_core import IVoiceActivitySource, ServiceResult, StatusCode
 from src.dsp_graph import AudioPipelineService
 from src.dsp_inference import ModelAssetCatalog, ModelAssetId, PinnedModelFetcher
@@ -115,7 +117,8 @@ class SpeechGateApiWiring:
         try:
             models_ok = ModelController(downloads).m_register_routes(router)
             return VadHookController(hook).m_register_routes(router) and models_ok
-        except Exception:
+        except Exception as exc:
+            RuntimeLog.s_Error(LauncherConstants.MSG_API_ROUTES_ERR, exc=exc)
             return False
         finally:
             pass

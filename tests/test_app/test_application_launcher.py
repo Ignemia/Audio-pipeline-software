@@ -7,7 +7,8 @@ from unittest.mock import MagicMock
 
 import pytest
 
-from src.api import ModelDownloadService
+from src.api import HealthController, ModelDownloadService
+from src.app import DiagnosticsBootstrapper
 from src.app.launcher_constants import LauncherConstants
 from src.config import (
     LocalJsonSettingsRepository,
@@ -78,6 +79,43 @@ class TestApplicationLauncher:
             reason = f"{LauncherConstants.MSG_SETTINGS_LOAD_ERR}: the folder is locked"
             assert reason in self.m_warnings()
             assert reason in logged
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_routes_that_cannot_be_built_stop_the_start_with_the_reason_in_the_log(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """A page without some of its routes would only look broken."""
+        try:
+            logged: list[str] = []
+            monkeypatch.setattr(
+                RuntimeLog,
+                "s_Error",
+                lambda message, *_args, exc=None, **_fields: logged.append(f"{message}: {exc}"),
+            )
+            monkeypatch.setattr(
+                HealthController, "m_register_routes", MagicMock(side_effect=OSError("no health"))
+            )
+            launcher = LauncherRig(tmp_path / "second", monkeypatch).m_launcher
+            assert launcher.m_start().m_is_err()
+            assert launcher.m_get_audio_engine().m_is_running() is False
+            assert any("no health" in line for line in logged)
+            launcher.m_stop()
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_missing_probes_are_named(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+    ) -> None:
+        """The app runs without them, but a debug session must not look for them in vain."""
+        try:
+            monkeypatch.setattr(DiagnosticsBootstrapper, "m_attach_probes", lambda *_parts: False)
+            LauncherRig(tmp_path / "second", monkeypatch).m_launcher.m_stop()
+            assert "the debug probes and their routes" in capsys.readouterr().err
         except Exception:
             raise
         finally:

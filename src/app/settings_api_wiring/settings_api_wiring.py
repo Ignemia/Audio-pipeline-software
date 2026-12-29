@@ -4,6 +4,7 @@ import threading
 from collections.abc import Callable
 
 from src.api import ApiRouter, EqPresetController, ProfileController, SettingsController
+from src.app.launcher_constants import LauncherConstants
 from src.config import (
     EqPresetLibraryService,
     PipelineStateStoreService,
@@ -12,6 +13,7 @@ from src.config import (
     SettingsRuntimeHydrator,
     UsageProfileService,
 )
+from src.diagnostics import RuntimeLog
 from src.dsp_graph import AudioGraphService
 
 
@@ -46,7 +48,8 @@ class SettingsApiWiring:
             presets = EqPresetController(EqPresetLibraryService(state_store), write_lock)
             controllers = (settings, profiles, presets)
             return all(controller.m_register_routes(router) for controller in controllers)
-        except Exception:
+        except Exception as exc:
+            RuntimeLog.s_Error(LauncherConstants.MSG_API_ROUTES_ERR, exc=exc)
             return False
         finally:
             pass

@@ -19,6 +19,7 @@ from src.app.chain_delay_reporter import ChainDelayReporter
 from src.app.denoise_api_wiring import DenoiseApiWiring
 from src.app.device_routing_parts import DeviceRoutingParts
 from src.app.graph_api_wiring import GraphApiWiring
+from src.app.launcher_constants import LauncherConstants
 from src.app.settings_api_wiring import SettingsApiWiring
 from src.app.settings_parts import SettingsParts
 from src.app.sound_parts import SoundParts
@@ -26,6 +27,7 @@ from src.app.spectrum_bootstrapper import SpectrumBootstrapper
 from src.app.speech_gate_api_wiring import SpeechGateApiWiring
 from src.app.voice_delay_reporter import VoiceDelayReporter
 from src.config import RuntimeEnvironmentPolicy
+from src.diagnostics import RuntimeLog
 
 
 class CoreApiWiring:
@@ -79,7 +81,8 @@ class CoreApiWiring:
                 self.m_recording_controller.m_register_routes(self.m_router),
             ]
             return all(registered)
-        except Exception:
+        except Exception as exc:
+            RuntimeLog.s_Error(LauncherConstants.MSG_API_ROUTES_ERR, exc=exc)
             return False
         finally:
             pass
@@ -123,7 +126,8 @@ class CoreApiWiring:
                 ).m_register_routes(router),
             ]
             return all(registered)
-        except Exception:
+        except Exception as exc:
+            RuntimeLog.s_Error(LauncherConstants.MSG_API_ROUTES_ERR, exc=exc)
             return False
         finally:
             pass
@@ -153,7 +157,8 @@ class CoreApiWiring:
                 ),
             ]
             return all(registered)
-        except Exception:
+        except Exception as exc:
+            RuntimeLog.s_Error(LauncherConstants.MSG_API_ROUTES_ERR, exc=exc)
             return False
         finally:
             pass
