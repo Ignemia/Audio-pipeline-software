@@ -9,6 +9,7 @@ from src.dsp_nodes.speech_gate import (
     SpeechGateConstants,
     SpeechGateNode,
     SpeechGateParameterConfig,
+    SpeechGatePresetCatalog,
 )
 from tests.support.scripted_vad_runner import ScriptedVadRunner
 from tests.support.speech_gate_harness import SpeechGateHarness as H
@@ -161,6 +162,27 @@ class TestSpeechGateParams:
                 assert got == [on, off, hang, hold, look], name
             assert node.m_set_parameter(K.KEY_HANGOVER, 321).m_is_ok()
             assert node.m_get_parameter(K.KEY_PRESET).m_get_data() == K.PRESET_CUSTOM
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_a_preset_survives_a_restart_after_a_moved_sensitivity(self) -> None:
+        """The preset takes the sensitivity along, so the saved values select it again."""
+        try:
+            for name in SpeechGatePresetCatalog.PRESETS:
+                node = H.s_Make(ScriptedVadRunner(H.s_Flat(5, 0.5), K.HOP_20MS))
+                assert node.m_set_parameter(K.KEY_SENSITIVITY, 60.0).m_is_ok()
+                assert node.m_set_parameter(K.KEY_PRESET, name).m_is_ok()
+                saved = node.m_get_all_parameters()
+                on = SpeechGateParameterConfig()
+                assert on.m_apply_sensitivity(on.c_ToFloat(saved[K.KEY_SENSITIVITY]), {})
+                assert on.m_get(K.KEY_ON) == saved[K.KEY_ON], name
+                loaded = H.s_Make(ScriptedVadRunner(H.s_Flat(5, 0.5), K.HOP_20MS))
+                mode = loaded.m_get_config_mode()
+                assert loaded.m_apply_saved_batch(saved, enabled=True, mode=mode).m_is_ok()
+                assert loaded.m_get_all_parameters() == saved
+                assert loaded.m_get_parameter(K.KEY_PRESET).m_get_data() == name
         except Exception:
             raise
         finally:

@@ -585,7 +585,7 @@ $$a = 10^{\,dB/20}, \qquad dB = 20\log_{10}\!\big(\max(|x|,\varepsilon)\big), \q
 | Parameter | Unit | Range | Default | Notes |
 | :--- | :--- | :--- | :--- | :--- |
 | `preset` | Enum | `conversation` \| `noisy_desk` \| `whisper_sensitive` \| `fast_ptt` \| `custom` | `conversation` | Editing a preset-owned value selects `custom` |
-| `sensitivity` | scalar | `[0, 100]` | `50` | Sets `onThresh` $= 0.80 - 0.60\,s/100$ and `offThresh` $= \max(0.01, \text{onThresh} - 0.15)$ |
+| `sensitivity` | scalar | `[0, 100]` | `50` | Sets `onThresh` $= 0.80 - 0.60\,s/100$ and `offThresh` $= \max(0.01, \text{onThresh} - 0.15)$; a preset sets the value that belongs to its `onThresh` |
 | `gateMode` | Enum | `gate` \| `observe` | `gate` | `observe` passes the sound and only reports |
 | `failPolicy` | Enum | `fail_open` \| `fail_closed` | `fail_open` | Output while the detector is faulted |
 | `backend` | Enum | `silero_onnx` \| `resonant_cnn` \| `heuristic` | `silero_onnx` | Speech detector |

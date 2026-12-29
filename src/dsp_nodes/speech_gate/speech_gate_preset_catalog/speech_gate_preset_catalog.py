@@ -14,10 +14,14 @@ class SpeechGatePresetCatalog(PresetCatalog):
     The whisper preset also sets the minimum input level back to its default: a raised level
     condition forces the speech probability to 0 below it and keeps whispers out whatever the
     detector says (KD-018). It is not an owned key, so editing it later keeps the preset name.
+
+    SENSITIVITY is the slider place that belongs to ON_THRESH. It stands first: applied as one
+    of several values it sets both thresholds, and those of the preset have to win.
     """
 
     PRESETS: ClassVar[dict[str, dict[str, object]]] = {
         SpeechGatePresetId.CONVERSATION.value: {
+            P.SENSITIVITY: 50.0,
             P.ON_THRESH: 0.50,
             P.OFF_THRESH: 0.35,
             P.HANGOVER_MS: 300.0,
@@ -26,6 +30,7 @@ class SpeechGatePresetCatalog(PresetCatalog):
             P.RELEASE_MS: 40.0,
         },
         SpeechGatePresetId.NOISY_DESK.value: {
+            P.SENSITIVITY: 25.0,
             P.ON_THRESH: 0.65,
             P.OFF_THRESH: 0.45,
             P.HANGOVER_MS: 350.0,
@@ -34,6 +39,7 @@ class SpeechGatePresetCatalog(PresetCatalog):
             P.RELEASE_MS: 40.0,
         },
         SpeechGatePresetId.WHISPER_SENSITIVE.value: {
+            P.SENSITIVITY: 75.0,
             P.ON_THRESH: 0.35,
             P.OFF_THRESH: 0.22,
             P.HANGOVER_MS: 450.0,
@@ -43,6 +49,7 @@ class SpeechGatePresetCatalog(PresetCatalog):
             P.MIN_LEVEL_DB: C.DEFAULT_MIN_LEVEL_DB,
         },
         SpeechGatePresetId.FAST_PTT.value: {
+            P.SENSITIVITY: 50.0,
             P.ON_THRESH: 0.50,
             P.OFF_THRESH: 0.35,
             P.HANGOVER_MS: 150.0,
