@@ -69,6 +69,6 @@ export const REFUSED_TEXT = 'The app refused it.';
 
 /** The reason the app gives, or the fallback. */
 export function messageOf(result: ApiResult, fallback: string): string {
-  const m = result.json ? result.json.message : null;
-  return typeof m === 'string' && m ? m : fallback;
+  const message = result.json ? result.json.message : null;
+  return typeof message === 'string' && message ? message : fallback;
 }

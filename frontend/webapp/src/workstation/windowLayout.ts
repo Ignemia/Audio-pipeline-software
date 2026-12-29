@@ -31,9 +31,9 @@ export const isSplitCompare = computed(() => isCompact.value || windowSize.heigh
 export const canvasScale = computed(() => (isCompact.value ? COMPACT_CANVAS_SCALE : { x: 1, y: 1 }));
 
 /** Take a window size, kept within its limits. */
-export function showWindowSize(w: number, h: number): void {
-  windowSize.width = clampNumber(Math.round(w), WIN_BOUNDS.MIN_W, WIN_BOUNDS.MAX_W);
-  windowSize.height = clampNumber(Math.round(h), WIN_BOUNDS.MIN_H, WIN_BOUNDS.MAX_H);
+export function showWindowSize(width: number, height: number): void {
+  windowSize.width = clampNumber(Math.round(width), WIN_BOUNDS.MIN_W, WIN_BOUNDS.MAX_W);
+  windowSize.height = clampNumber(Math.round(height), WIN_BOUNDS.MIN_H, WIN_BOUNDS.MAX_H);
 }
 
 /** Save the window size as it is now; nothing while the saved values are being loaded. */
@@ -42,8 +42,8 @@ export function saveWindowSize(): void {
 }
 
 /** A window size the user chose: take it and save it. */
-export function setWindowSize(w: number, h: number): void {
-  showWindowSize(w, h);
+export function setWindowSize(width: number, height: number): void {
+  showWindowSize(width, height);
   saveWindowSize();
 }
 

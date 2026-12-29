@@ -138,7 +138,7 @@ export function healthPillView(summary: DspHealthSummary | null, hasEngineFailed
       visible: true,
       stateClass: 'is-degraded',
       label: affected.size > 0 ? `${DspHealthUiConstants.LABEL_DEGRADED} (${affected.size})` : DspHealthUiConstants.LABEL_DEGRADED,
-      title: lines.filter((l) => l.length > 0).join('\n'),
+      title: lines.filter((line) => line.length > 0).join('\n'),
     };
   }
   if (summary.errorCount > 0) {

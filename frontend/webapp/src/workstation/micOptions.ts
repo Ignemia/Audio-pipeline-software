@@ -10,9 +10,9 @@ export interface MicOption { value: string; label: string }
 /** The microphone to start with; a real one before a virtual one. */
 export function pickDefaultInputDevice(devices: AudioDeviceItem[]): AudioDeviceItem | undefined {
   if (devices.length === 0) return undefined;
-  const physical = devices.filter((d) => !d.is_virtual);
+  const physical = devices.filter((device) => !device.is_virtual);
   const candidates = physical.length > 0 ? physical : devices;
-  return candidates.find((d) => d.is_default) ?? candidates[0];
+  return candidates.find((device) => device.is_default) ?? candidates[0];
 }
 
 /** How a microphone is named in the list. */
@@ -37,7 +37,7 @@ export function micOfListValue(value: string): { name: string; system: string } 
 
 /** The entries of the microphone list with the saved one; one that says why while there is none. */
 export function micOptionsFor(devices: AudioDeviceItem[], saved: string, read: ReadOutcome, system = ''): MicOption[] {
-  const listed = devices.map((d) => ({ value: micListValue(devices, d.name, d.host_api ?? ''), label: micDeviceLabel(d) }));
+  const listed = devices.map((device) => ({ value: micListValue(devices, device.name, device.host_api ?? ''), label: micDeviceLabel(device) }));
   const empty = [{ value: '', label: unreadText(read) || 'No microphone found' }];
   return withSavedDevice(listed.length > 0 ? listed : empty, micListValue(devices, saved, system), unlistedReason(read));
 }

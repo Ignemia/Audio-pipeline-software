@@ -125,7 +125,7 @@ export async function flagVirtualInput(name: string, select: boolean): Promise<b
 
 /** Take that mark away again. */
 export async function unflagVirtualInput(name: string): Promise<boolean> {
-  const flags = outputRouting.userFlags.filter((n) => n !== name);
+  const flags = outputRouting.userFlags.filter((flaggedName) => flaggedName !== name);
   const patch: OutputRoutingPayload = { user_virtual_outputs: flags };
   if (outputRouting.masterDevice === name) patch.master_output_device = '';
   const ok = await putOutputRouting(patch);

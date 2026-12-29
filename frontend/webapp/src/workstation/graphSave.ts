@@ -23,13 +23,13 @@ export function noteWiringReplaced(): void {
 
 /** The wires as the app takes them. */
 function edgesPayload(edges: GraphEdge[]): Array<Record<string, unknown>> {
-  return edges.map((e) => ({
-    id: e.id,
-    fromNode: toStoredNodeId(e.fromNode),
-    fromPin: e.fromPin,
-    toNode: toStoredNodeId(e.toNode),
-    toPin: e.toPin,
-    ...(isAncEdge(e) ? { isAnc: true } : {}),
+  return edges.map((edge) => ({
+    id: edge.id,
+    fromNode: toStoredNodeId(edge.fromNode),
+    fromPin: edge.fromPin,
+    toNode: toStoredNodeId(edge.toNode),
+    toPin: edge.toPin,
+    ...(isAncEdge(edge) ? { isAnc: true } : {}),
   }));
 }
 

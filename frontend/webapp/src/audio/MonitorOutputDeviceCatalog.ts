@@ -16,12 +16,12 @@ export class MonitorOutputDeviceCatalog {
     const empty: MonitorOutputListing = { devices: [], labelsHidden: false };
     if (!navigator.mediaDevices || typeof navigator.mediaDevices.enumerateDevices !== 'function') return empty;
     try {
-      const outputs = (await navigator.mediaDevices.enumerateDevices()).filter((d) => d.kind === 'audiooutput');
+      const outputs = (await navigator.mediaDevices.enumerateDevices()).filter((device) => device.kind === 'audiooutput');
       const devices = outputs
-        .filter((d) => d.deviceId !== '' && d.label !== '' && !MonitorOutputDeviceCatalog.PSEUDO_IDS.includes(d.deviceId))
-        .map((d) => ({ deviceId: d.deviceId, label: d.label }));
+        .filter((device) => device.deviceId !== '' && device.label !== '' && !MonitorOutputDeviceCatalog.PSEUDO_IDS.includes(device.deviceId))
+        .map((device) => ({ deviceId: device.deviceId, label: device.label }));
       this.disambiguateLabels(devices);
-      return { devices, labelsHidden: outputs.length > 0 && outputs.every((d) => d.label === '') };
+      return { devices, labelsHidden: outputs.length > 0 && outputs.every((device) => device.label === '') };
     } catch {
       return empty;
     }
@@ -64,7 +64,7 @@ export class MonitorOutputDeviceCatalog {
   /** The browser's id of the output with this name; the default for an empty name or when it is not there. */
   public resolveSinkId(label: string, devices: MonitorOutputDevice[]): string {
     if (!label) return MonitorOutputDeviceCatalog.DEFAULT_SINK_ID;
-    const hit = devices.find((d) => d.label === label);
+    const hit = devices.find((device) => device.label === label);
     return hit ? hit.deviceId : MonitorOutputDeviceCatalog.DEFAULT_SINK_ID;
   }
 

@@ -13,7 +13,7 @@ const pendingInput = ref<ServerAudioDevice | null>(null);
 const busy = ref(false);
 const warningRef = ref<HTMLElement | null>(null);
 
-const playback = computed(() => outputRouting.serverOutputs.filter((d) => !d.is_virtual));
+const playback = computed(() => outputRouting.serverOutputs.filter((device) => !device.is_virtual));
 const recording = computed(() => audioDevices.inputDevices);
 
 watch(

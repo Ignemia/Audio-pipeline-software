@@ -118,5 +118,5 @@ export function buildReportGroups(report: ImportReport | null): ImportReportGrou
       reason: entry.reason,
     });
   }
-  return order.map((k) => grouped.get(k)!);
+  return order.map((groupKey) => grouped.get(groupKey)!);
 }

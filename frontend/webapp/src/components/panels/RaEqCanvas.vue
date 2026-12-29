@@ -75,15 +75,15 @@ watchEffect(() => {
 }, { flush: 'post' });
 
 /** Pointer position in the CSS pixels the plot is drawn in, with its size; null when unmounted or zero-sized. */
-function localXY(e: PointerEvent): { x: number; y: number; w: number; h: number } | null {
-  const el = canvas.value;
-  if (!el) return null;
-  const rect = el.getBoundingClientRect();
-  const { clientWidth: w, clientHeight: h } = el; // el.width counts screen pixels
-  if (rect.width <= 0 || rect.height <= 0 || w <= 2 * PLOT_MARGIN || h <= 0) return null;
-  const x = (e.clientX - rect.left) * (w / rect.width);
-  const y = (e.clientY - rect.top) * (h / rect.height);
-  return { x, y, w, h };
+function localXY(e: PointerEvent): { x: number; y: number; width: number; height: number } | null {
+  const plot = canvas.value;
+  if (!plot) return null;
+  const rect = plot.getBoundingClientRect();
+  const { clientWidth: width, clientHeight: height } = plot; // plot.width counts screen pixels
+  if (rect.width <= 0 || rect.height <= 0 || width <= 2 * PLOT_MARGIN || height <= 0) return null;
+  const x = (e.clientX - rect.left) * (width / rect.width);
+  const y = (e.clientY - rect.top) * (height / rect.height);
+  return { x, y, width, height };
 }
 
 /** The point or handle under the pointer, whichever is closer. */
@@ -105,36 +105,36 @@ function setCursor(e: PointerEvent, item: EqPoint | EqHandle | null, grabbing: b
 
 /** Set the slope of a point so that its handle follows the pointer. */
 function moveHandle(at: NonNullable<ReturnType<typeof localXY>>, hz: number, grabbed: EqHandle): void {
-  const i = grabbed.index;
+  const band = grabbed.index;
   const frequencies = list('frequencies');
   const gains = list('gains');
-  if (i < 0 || i >= frequencies.length || i >= gains.length || !Number.isFinite(hz) || hz <= 0) return;
+  if (band < 0 || band >= frequencies.length || band >= gains.length || !Number.isFinite(hz) || hz <= 0) return;
   const beside = grabbed.side < 0
-    ? Math.min(hz, frequencies[i] / HANDLE_MIN_HZ_RATIO)
-    : Math.max(hz, frequencies[i] * HANDLE_MIN_HZ_RATIO);
-  const slope = slopeFromPointer(frequencies[i], gains[i], beside, yToDb(at.y, at.h));
+    ? Math.min(hz, frequencies[band] / HANDLE_MIN_HZ_RATIO)
+    : Math.max(hz, frequencies[band] * HANDLE_MIN_HZ_RATIO);
+  const slope = slopeFromPointer(frequencies[band], gains[band], beside, yToDb(at.y, at.height));
   if (!Number.isFinite(slope)) return;
-  Object.assign(props.nodeState, withSlope(frequencies.length, list('slopes'), list('slopeManual'), i, slope));
+  Object.assign(props.nodeState, withSlope(frequencies.length, list('slopes'), list('slopeManual'), band, slope));
 }
 
 /** Move the grabbed point or handle and let the change be heard. */
 function drag(e: PointerEvent): void {
   const at = localXY(e);
   if (!at) return;
-  const hz = ratioToHz((at.x - PLOT_MARGIN) / (at.w - 2 * PLOT_MARGIN));
+  const hz = ratioToHz((at.x - PLOT_MARGIN) / (at.width - 2 * PLOT_MARGIN));
   if (!Number.isFinite(hz) || hz <= 0) return;
   if (handle) moveHandle(at, hz, handle);
   else {
-    const i = dragged.value;
+    const band = dragged.value;
     const free = freedom(e);
     const gains = list('gains');
     const frequencies = list('frequencies');
-    if (free.gain && i >= 0 && i < gains.length) {
-      const nextGain = snapGain(yToDb(at.y, at.h));
-      if (Number.isFinite(nextGain)) gains[i] = nextGain;
+    if (free.gain && band >= 0 && band < gains.length) {
+      const nextGain = snapGain(yToDb(at.y, at.height));
+      if (Number.isFinite(nextGain)) gains[band] = nextGain;
     }
-    if (free.frequency && i >= 0 && i < frequencies.length) {
-      frequencies[i] = clampBandFrequency(frequencies, i, Math.round(hz));
+    if (free.frequency && band >= 0 && band < frequencies.length) {
+      frequencies[band] = clampBandFrequency(frequencies, band, Math.round(hz));
     }
   }
   setCursor(e, handle ?? points[dragged.value] ?? null, true);

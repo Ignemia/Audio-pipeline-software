@@ -82,17 +82,17 @@ const monitorTitle = computed(() => {
 
 // The level bar is uncovered from the left as the sound gets louder.
 const meterFillStyle = computed((): Record<string, string> | undefined => {
-  const m = props.view.meter;
-  if (!m || m.kind !== 'level') return undefined;
-  return { clipPath: `inset(0 ${(100 - m.percent).toFixed(1)}% 0 0)` };
+  const meter = props.view.meter;
+  if (!meter || meter.kind !== 'level') return undefined;
+  return { clipPath: `inset(0 ${(100 - meter.percent).toFixed(1)}% 0 0)` };
 });
 
 const meterTitle = computed((): string => {
-  const m = props.view.meter;
-  if (!m) return '';
-  if (m.kind === 'level') return 'Live peak level';
-  if (m.open === null) return 'Gate state: no data';
-  return m.open ? 'Gate open' : 'Gate closed';
+  const meter = props.view.meter;
+  if (!meter) return '';
+  if (meter.kind === 'level') return 'Live peak level';
+  if (meter.open === null) return 'Gate state: no data';
+  return meter.open ? 'Gate open' : 'Gate closed';
 });
 
 /** A click on the card, Enter or Space, with Shift or without. */

@@ -140,8 +140,8 @@ function nodesPayload(): Record<string, unknown> {
 export function fullSettingsDocument(): Record<string, unknown> {
   const unlockedNodes = Array.from(activeNodes).filter((nid) => !isNodeLocked(nid));
   const edges = graphEdges.value
-    .filter((e) => !isNodeLocked(e.fromNode) && !isNodeLocked(e.toNode))
-    .map((e) => ({ source_id: e.fromNode, target_id: e.toNode, target_port: (e.toPin === 'pin-in-anc' ? 'anc' : 'main') satisfies InputPortRole }));
+    .filter((edge) => !isNodeLocked(edge.fromNode) && !isNodeLocked(edge.toNode))
+    .map((edge) => ({ source_id: edge.fromNode, target_id: edge.toNode, target_port: (edge.toPin === 'pin-in-anc' ? 'anc' : 'main') satisfies InputPortRole }));
   const { mode, selected_node_ids: heardIds } = listening.activeAudition;
   return {
     schema_version: appFacts.settingsSchemaVersion,

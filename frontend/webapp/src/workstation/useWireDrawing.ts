@@ -51,8 +51,8 @@ export function useWireDrawing(container: Ref<HTMLElement | null>, svg: Ref<SVGS
   function pinCenter(id: NodeId, pin: PinId, svgRect: DOMRect): { x: number; y: number } | null {
     const el = nodeEl(id)?.querySelector<HTMLElement>(`[data-pin="${pin}"]`);
     if (!el) return null;
-    const r = el.getBoundingClientRect();
-    return { x: r.left + r.width / 2 - svgRect.left, y: r.top + r.height / 2 - svgRect.top };
+    const pinRect = el.getBoundingClientRect();
+    return { x: pinRect.left + pinRect.width / 2 - svgRect.left, y: pinRect.top + pinRect.height / 2 - svgRect.top };
   }
 
   /** Put the pins on their sides and compute every wire. */

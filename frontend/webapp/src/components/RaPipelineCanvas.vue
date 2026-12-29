@@ -34,12 +34,12 @@ const healthSummary = computed(() => engineHealth.dspHealth);
 const appliedMonitor = computed(() => getAppliedMonitorNodeIds());
 const cards = computed(() =>
   ALL_CANVAS_NODES.map((id) => {
-    const st = nodeStates[id];
+    const nodeState = nodeStates[id];
     const fault = nodeFaultState(healthSummary.value, id);
     return {
       id,
       meta: NODE_CATALOG_META[id],
-      view: applyTelemetryToCard(id, buildCardView(id, st), st, liveTelemetry.value),
+      view: applyTelemetryToCard(id, buildCardView(id, nodeState), nodeState, liveTelemetry.value),
       fault,
       faultBadge: nodeFaultBadgeText(fault),
       faultTooltip: fault === 'ok' ? '' : nodeFaultTooltip(healthSummary.value, id),
