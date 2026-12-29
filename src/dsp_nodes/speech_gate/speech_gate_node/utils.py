@@ -264,7 +264,7 @@ def Sgate_Finish_Block(
             cfg,
             (hook_active, faulted, state, backend),
             (latency, gain, warmup),
-            DspBaseConstants.MS_PER_SEC * sample_count / sample_rate,
+            DspUnitConverter.s_SamplesToMs(sample_count, sample_rate),
         )
     except Exception:
         return False

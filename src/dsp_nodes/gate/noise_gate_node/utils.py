@@ -188,7 +188,7 @@ def Gate_Publish_Telemetry(
     try:
         gain_db = DspUnitConverter.s_LinearToDb(gain_linear, floor_db=DspBaseConstants.SILENCE_DBFS)
         gain_reduction_db = max(DspConstants.ZERO, -gain_db)
-        hold_rem_ms = float(hold_rem_samples) * DspBaseConstants.MS_PER_SEC / float(sample_rate)
+        hold_rem_ms = DspUnitConverter.s_SamplesToMs(hold_rem_samples, sample_rate)
 
         telemetry.m_set_custom_metric(GateTelemetryKeys.GATE_STATE, end_state.value)
         telemetry.m_set_custom_metric(

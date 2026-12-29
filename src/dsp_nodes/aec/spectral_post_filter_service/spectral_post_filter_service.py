@@ -233,9 +233,9 @@ class SpectralPostFilterService:
                 self.__m_psd_transient,
                 casting="unsafe",
             )
-            hop_ms = (
-                float(DspPrimitiveConstants.DEFAULT_STFT_HOP) * DspBaseConstants.MS_PER_SEC
-            ) / float(self.m_sample_rate)
+            hop_ms = DspUnitConverter.s_SamplesToMs(
+                DspPrimitiveConstants.DEFAULT_STFT_HOP, self.m_sample_rate
+            )
             d_early = max(
                 1,
                 min(

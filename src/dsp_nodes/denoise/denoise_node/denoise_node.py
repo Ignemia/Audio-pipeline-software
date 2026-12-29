@@ -20,7 +20,7 @@ from src.dsp_core import (
     StatusCode,
 )
 from src.dsp_inference import GpuSchedulingPriority
-from src.dsp_math import BypassCrossfader, DryWetMixer, SleepState
+from src.dsp_math import BypassCrossfader, DryWetMixer, DspUnitConverter, SleepState
 from src.dsp_nodes.denoise.denoise_constants import DenoiseConstants
 from src.dsp_nodes.denoise.denoise_engine_factory import DenoiseEngineFactory
 from src.dsp_nodes.denoise.denoise_engine_loader import DenoiseEngineLoader
@@ -478,7 +478,7 @@ class DenoiseNode(
         try:
             status = self.__m_reporter.m_build(
                 self.__m_reporter.m_get_health(self.m_enabled, self.__m_ready),
-                DspBaseConstants.MS_PER_SEC * self.m_get_latency_samples() / self.m_sample_rate,
+                DspUnitConverter.s_SamplesToMs(self.m_get_latency_samples(), self.m_sample_rate),
                 self.__m_stream.m_get_reduction_db(),
             )
             status.m_restart_required = self.m_is_restart_required()

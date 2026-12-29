@@ -108,9 +108,7 @@ class BulkDelayEstimator:
     def m_get_estimated_delay_ms(self) -> float:
         """Return the bulk delay in ms: the GCC-PHAT estimate, or the set value in manual mode."""
         try:
-            return (float(self.__m_estimated_lag) * DspBaseConstants.MS_PER_SEC) / float(
-                self.m_sample_rate
-            )
+            return DspUnitConverter.s_SamplesToMs(self.__m_estimated_lag, self.m_sample_rate)
         except Exception:
             return DspConstants.ZERO
         finally:

@@ -5,6 +5,7 @@ import math
 from src.dsp_core import DspBaseConstants, ServiceResult, StatusCode
 from src.dsp_math.clock_drift_constants import ClockDriftConstants
 from src.dsp_math.dsp_constants import DspConstants
+from src.dsp_math.dsp_unit_converter import DspUnitConverter
 
 
 class ClockDriftController:
@@ -191,7 +192,7 @@ class ClockDriftController:
     def m_get_fill_ms(self) -> float:
         """Return latest sawtooth-free buffer fill estimate in milliseconds."""
         try:
-            return (self.__m_last_fill_dst * DspBaseConstants.MS_PER_SEC) / float(self.__m_dst_rate)
+            return DspUnitConverter.s_SamplesToMs(self.__m_last_fill_dst, self.__m_dst_rate)
         except Exception:
             return DspConstants.ZERO
         finally:
@@ -200,8 +201,7 @@ class ClockDriftController:
     def m_get_target_fill_ms(self) -> float:
         """Return target continuous fill level in milliseconds."""
         try:
-            target_dst = self.__m_target_fill_dst
-            return (target_dst * DspBaseConstants.MS_PER_SEC) / float(self.__m_dst_rate)
+            return DspUnitConverter.s_SamplesToMs(self.__m_target_fill_dst, self.__m_dst_rate)
         except Exception:
             return DspConstants.ZERO
         finally:
