@@ -2,10 +2,10 @@
 
 from copy import deepcopy
 
-from src.config.global_settings_model import GlobalSettingsModel
+from src.config.node_settings_model.enums import PresetChange
 from src.config.settings_json_keys import SettingsJsonKeys
 from src.config.settings_schema_constants import SettingsSchemaConstants
-from src.dsp_core import NodeConfigMode, ServiceResult, StatusCode
+from src.dsp_core import DspBaseConstants, NodeConfigMode, ServiceResult, StatusCode
 
 
 class NodeSettingsModel:
@@ -19,13 +19,13 @@ class NodeSettingsModel:
         active_preset: str | None = None,
         params: dict[str, object] | None = None,
     ) -> None:
-        """Initialize per-node configuration snapshot."""
+        """params is taken over: the caller does not change its values afterwards."""
         try:
-            self.m_node_id: str = node_id
-            self.m_enabled: bool = enabled
+            self.__m_node_id: str = node_id
+            self.__m_enabled: bool = enabled
             self.__m_mode: NodeConfigMode = mode
             self.__m_active_preset: str | None = active_preset
-            self.__m_params: dict[str, object] = deepcopy(params) if params is not None else {}
+            self.__m_params: dict[str, object] = dict(params) if params is not None else {}
         except Exception as exc:
             raise ValueError("Failed to initialize NodeSettingsModel") from exc
         finally:
@@ -34,7 +34,7 @@ class NodeSettingsModel:
     def m_get_node_id(self) -> str:
         """Return canonical node identifier."""
         try:
-            return self.m_node_id
+            return self.__m_node_id
         except Exception:
             return ""
         finally:
@@ -43,18 +43,9 @@ class NodeSettingsModel:
     def m_is_enabled(self) -> bool:
         """Return True if node is active (not bypassed)."""
         try:
-            return self.m_enabled
+            return self.__m_enabled
         except Exception:
             return False
-        finally:
-            pass
-
-    def m_is_bypassed(self) -> bool:
-        """Return True if node is bypassed."""
-        try:
-            return not self.m_enabled
-        except Exception:
-            return True
         finally:
             pass
 
@@ -80,23 +71,8 @@ class NodeSettingsModel:
         """Return deep copy of node parameter dictionary."""
         try:
             return deepcopy(self.__m_params)
-        except Exception:
-            return {}
-        finally:
-            pass
-
-    def m_clone(self) -> "NodeSettingsModel":
-        """Return an independent copy of this NodeSettingsModel."""
-        try:
-            return NodeSettingsModel(
-                node_id=self.m_node_id,
-                enabled=self.m_enabled,
-                mode=self.__m_mode,
-                active_preset=self.__m_active_preset,
-                params=self.__m_params,
-            )
-        except Exception:
-            return NodeSettingsModel(node_id=self.m_node_id)
+        except Exception as exc:
+            raise RuntimeError("Failed to copy the node parameters") from exc
         finally:
             pass
 
@@ -105,32 +81,20 @@ class NodeSettingsModel:
         enabled: bool | None = None,
         mode: NodeConfigMode | None = None,
         params: dict[str, object] | None = None,
-        active_preset: str | None = None,
-        clear_active_preset: bool = False,
+        active_preset: str | None | PresetChange = PresetChange.KEEP,
     ) -> "NodeSettingsModel":
-        """Return updated NodeSettingsModel merging supplied fields."""
+        """Return updated NodeSettingsModel merging supplied fields; a preset of None clears."""
         try:
-            next_enabled = self.m_enabled if enabled is None else enabled
+            next_enabled = self.__m_enabled if enabled is None else enabled
             next_mode = self.__m_mode if mode is None else mode
-            next_preset: str | None
-            if clear_active_preset:
-                next_preset = None
-            elif active_preset is not None:
-                next_preset = active_preset
-            else:
-                next_preset = self.__m_active_preset
-            next_params = deepcopy(self.__m_params)
+            next_preset: str | None = (
+                self.__m_active_preset if active_preset is PresetChange.KEEP else active_preset
+            )
+            next_params = dict(self.__m_params)
             if params is not None:
-                for param_key, param_value in params.items():
-                    key_str = param_key
-                    if key_str == SettingsJsonKeys.ACTIVE_PRESET_LEGACY:
-                        next_preset = (
-                            param_value
-                            if isinstance(param_value, str) and param_value.strip()
-                            else None
-                        )
-                        continue
+                for key_str, param_value in params.items():
                     if key_str in (
+                        SettingsJsonKeys.ACTIVE_PRESET_LEGACY,
                         SettingsJsonKeys.BYPASSED,
                         SettingsJsonKeys.ENABLED,
                         SettingsJsonKeys.MODE,
@@ -139,14 +103,14 @@ class NodeSettingsModel:
                         continue
                     next_params[key_str] = deepcopy(param_value)
             return NodeSettingsModel(
-                node_id=self.m_node_id,
+                node_id=self.__m_node_id,
                 enabled=next_enabled,
                 mode=next_mode,
                 active_preset=next_preset,
                 params=next_params,
             )
-        except Exception:
-            return self.m_clone()
+        except Exception as exc:
+            raise RuntimeError("Failed to change the node settings") from exc
         finally:
             pass
 
@@ -154,14 +118,14 @@ class NodeSettingsModel:
         """Serialize node settings to canonical JSON dictionary."""
         try:
             return {
-                SettingsJsonKeys.ENABLED: self.m_enabled,
-                SettingsJsonKeys.BYPASSED: not self.m_enabled,
+                SettingsJsonKeys.ENABLED: self.__m_enabled,
+                SettingsJsonKeys.BYPASSED: not self.__m_enabled,
                 SettingsJsonKeys.MODE: self.__m_mode.value,
                 SettingsJsonKeys.ACTIVE_PRESET: self.__m_active_preset,
                 SettingsJsonKeys.PARAMS: deepcopy(self.__m_params),
             }
-        except Exception:
-            return {}
+        except Exception as exc:
+            raise RuntimeError("Failed to serialize the node settings") from exc
         finally:
             pass
 
@@ -178,7 +142,7 @@ class NodeSettingsModel:
                     f"{SettingsSchemaConstants.MSG_INVALID_NODE_ENTRY}: '{node_id}'",
                     code=StatusCode.INVALID_PARAMETER,
                 )
-            seed = base.m_clone() if base is not None else NodeSettingsModel(node_id=node_id)
+            seed = base if base is not None else NodeSettingsModel(node_id=node_id)
 
             next_enabled: bool | None = None
             if isinstance(data.get(SettingsJsonKeys.ENABLED), bool):
@@ -186,30 +150,37 @@ class NodeSettingsModel:
             elif isinstance(data.get(SettingsJsonKeys.BYPASSED), bool):
                 next_enabled = not bool(data[SettingsJsonKeys.BYPASSED])
 
-            next_mode = GlobalSettingsModel.s_TryParseMode(data.get(SettingsJsonKeys.MODE))
+            next_mode = NodeConfigMode.s_TryFromStr(data.get(SettingsJsonKeys.MODE))
 
-            next_preset: str | None = None
-            clear_preset = False
+            next_preset: str | None | PresetChange = PresetChange.KEEP
             if SettingsJsonKeys.ACTIVE_PRESET in data:
-                raw_p = data[SettingsJsonKeys.ACTIVE_PRESET]
-                if isinstance(raw_p, str) and raw_p.strip():
-                    next_preset = raw_p.strip()
-                else:
-                    clear_preset = True
+                raw_preset = data[SettingsJsonKeys.ACTIVE_PRESET]
+                named = isinstance(raw_preset, str) and raw_preset.strip()
+                next_preset = raw_preset.strip() if named else None
 
             raw_params = data.get(SettingsJsonKeys.PARAMS)
             parsed_params: dict[str, object] | None = (
-                {str(k): v for k, v in raw_params.items()}
+                {str(key): value for key, value in raw_params.items()}
                 if isinstance(raw_params, dict)
                 else None
             )
+            renamed = SettingsSchemaConstants.LEGACY_PARAM_NAMES.get(node_id, {})
+            if parsed_params is not None:
+                for old_name in [name for name in parsed_params if name in renamed]:
+                    parsed_params[renamed[old_name]] = parsed_params.pop(old_name)
+                for old_name in DspBaseConstants.REMOVED_PARAMS.get(node_id, ()):
+                    parsed_params.pop(old_name, None)
+            legacy_key = SettingsJsonKeys.ACTIVE_PRESET_LEGACY
+            if parsed_params is not None and legacy_key in parsed_params:
+                # Old files keep the preset among the parameters; it wins over the field.
+                legacy = parsed_params[legacy_key]
+                next_preset = legacy if isinstance(legacy, str) and legacy.strip() else None
             return ServiceResult.s_Ok(
                 seed.m_with_updates(
                     enabled=next_enabled,
                     mode=next_mode,
                     params=parsed_params,
                     active_preset=next_preset,
-                    clear_active_preset=clear_preset,
                 )
             )
         except Exception as exc:
@@ -217,5 +188,30 @@ class NodeSettingsModel:
                 f"{SettingsSchemaConstants.MSG_INVALID_NODE_ENTRY}: {exc}",
                 code=StatusCode.INVALID_PARAMETER,
             )
+        finally:
+            pass
+
+    @staticmethod
+    def s_FindRefused(node_id: str, data: object) -> list[str]:
+        """Return a message for every field of data that s_FromDict leaves at its old value."""
+        try:
+            if not isinstance(data, dict):
+                return [f"{SettingsSchemaConstants.MSG_INVALID_NODE_ENTRY}: '{node_id}'"]
+            keys = SettingsJsonKeys
+            preset = data.get(keys.ACTIVE_PRESET)
+            usable = {
+                keys.ENABLED: isinstance(data.get(keys.ENABLED), bool),
+                keys.BYPASSED: isinstance(data.get(keys.BYPASSED), bool),
+                keys.MODE: NodeConfigMode.s_TryFromStr(data.get(keys.MODE)) is not None,
+                keys.ACTIVE_PRESET: preset is None or isinstance(preset, str),
+                keys.PARAMS: isinstance(data.get(keys.PARAMS), dict),
+            }
+            return [
+                SettingsSchemaConstants.MSG_INVALID_NODE_KEY.format(key=key, node=node_id)
+                for key, is_usable in usable.items()
+                if key in data and not is_usable
+            ]
+        except Exception as exc:
+            raise RuntimeError("Failed to check the fields of a node") from exc
         finally:
             pass

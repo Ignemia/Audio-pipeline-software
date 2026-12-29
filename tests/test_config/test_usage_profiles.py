@@ -1,20 +1,22 @@
 """First-start profiles: valid chains, one change, the user's own choices kept (T-16006-01)."""
 
+from collections.abc import Callable
+
 import pytest
 
 from src.config import (
     DefaultSettingsFactory,
     InMemorySettingsRepository,
     PipelineStateStoreService,
+    SettingsDocumentEditor,
     UsageProfile,
     UsageProfileCatalog,
     UsageProfileService,
     UserSettingsDocument,
 )
-from src.dsp_core import ServiceResult, StatusCode
+from src.dsp_core import NodeConfigMode, ServiceResult, StatusCode
 
-PROFILES: tuple[UsageProfile, ...] = tuple(UsageProfileCatalog.TEXTS)
-TOP_ROW_Y: float = 70.0
+PROFILES: tuple[UsageProfile, ...] = tuple(UsageProfileCatalog.s_Profiles())
 
 
 class TestUsageProfiles:
@@ -35,9 +37,15 @@ class TestUsageProfiles:
         finally:
             pass
 
-    def m_record(self, document: UserSettingsDocument) -> ServiceResult[dict[str, object]]:
-        """Remember the document."""
+    def m_record(
+        self, build: Callable[[], ServiceResult[UserSettingsDocument]]
+    ) -> ServiceResult[dict[str, object]]:
+        """Build the document and remember it."""
         try:
+            built = build()
+            document = built.m_get_data()
+            if document is None:
+                return built.m_as_error()
             self.m_applied.append(document)
             return ServiceResult.s_Ok({}, "")
         except Exception:
@@ -56,7 +64,7 @@ class TestUsageProfiles:
             assert chain[0] == "input" and chain[-1] == "output"
             assert chain.index("speech_gate") < chain.index("denoise")
             edges = document.m_get_edges()
-            links = [(edge.m_get_source_id(), edge.m_get_target_id()) for edge in edges]
+            links = [(edge.m_source_id, edge.m_target_id) for edge in edges]
             assert links == list(zip(chain, chain[1:], strict=False))
             nodes = document.m_get_nodes()
             defaults = DefaultSettingsFactory.DEFAULT_NODE_PARAMS
@@ -78,7 +86,8 @@ class TestUsageProfiles:
         """Natural for the studio, Strong for meetings, Balanced for the rest."""
         try:
             limits = {
-                item: UsageProfileCatalog.s_Get(item)["denoise"]["limit"] for item in PROFILES
+                item: (UsageProfileCatalog.s_Get(item).m_get_data() or {})["denoise"]["limit"]
+                for item in PROFILES
             }
             assert limits.pop(UsageProfile.STUDIO_STREAMING) == 12.0
             assert limits.pop(UsageProfile.MEETINGS) == 42.0
@@ -98,12 +107,38 @@ class TestUsageProfiles:
                 "aec": {"refDevice": "My speakers"},
             }
             for node_id, params in kept.items():
-                assert self.m_store.m_update_node_settings(node_id, params=params).m_is_ok()
+                assert self.m_store.m_update_document(
+                    lambda document, node_id=node_id, params=params: (
+                        SettingsDocumentEditor.s_ChangeNode(document, node_id, params=params)
+                    )
+                ).m_is_ok()
             assert self.m_service.m_apply(UsageProfile.MEETINGS).m_is_ok()
             nodes = self.m_applied[0].m_get_nodes()
             for node_id, params in kept.items():
                 after = nodes[node_id].m_get_params()
                 assert {key: after[key] for key in params} == params
+        except Exception:
+            raise
+        finally:
+            pass
+
+    @pytest.mark.parametrize("profile", PROFILES)
+    def test_profile_nodes_go_to_basic_mode(self, profile: UsageProfile) -> None:
+        """In Advanced the compressor ignores the whisper and yell values of a profile."""
+        try:
+            advanced = NodeConfigMode.ADVANCED
+            written = UsageProfileCatalog.s_Get(profile).m_get_data() or {}
+            others = {"input", "eq"} - set(written)
+            for node_id in (*written, *others):
+                assert self.m_store.m_update_document(
+                    lambda document, node_id=node_id: SettingsDocumentEditor.s_ChangeNode(
+                        document, node_id, mode=advanced
+                    )
+                ).m_is_ok()
+            assert self.m_service.m_apply(profile).m_is_ok()
+            nodes = self.m_applied[0].m_get_nodes()
+            assert {nodes[node_id].m_get_mode() for node_id in written} == {NodeConfigMode.BASIC}
+            assert all(nodes[node_id].m_get_mode() == advanced for node_id in others)
         except Exception:
             raise
         finally:

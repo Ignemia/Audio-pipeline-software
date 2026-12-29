@@ -18,21 +18,10 @@ class ISettingsRepository(ABC):
 
     @abstractmethod
     def m_save(self, document: UserSettingsDocument) -> ServiceResult[Path | None]:
-        """Persist settings document cleanly and atomically."""
-        ...
-
-    @abstractmethod
-    def m_exists(self) -> bool:
-        """Return True if a persisted settings payload currently exists."""
-        ...
-
-    @abstractmethod
-    def m_delete(self) -> ServiceResult[bool]:
-        """Delete persisted settings payload from storage."""
+        """Persist the document atomically; a message other than MSG_SAVED_OK is for the user."""
         ...
 
     @abstractmethod
     def m_get_location_descriptor(self) -> str:
         """Return human-readable storage path or URI."""
         ...
-

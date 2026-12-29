@@ -1,0 +1,173 @@
+"""Puts the saved values of the settings file into the live nodes."""
+
+from src.config.node_settings_model import NodeSettingsModel
+from src.config.state_store_constants import StateStoreConstants
+from src.dsp_core import (
+    AudioNode,
+    ILinkedParameterNode,
+    IVoiceModelHost,
+    NodeConfigMode,
+    ServiceResult,
+    StatusCode,
+)
+from src.dsp_graph import INodeGraphView
+
+
+class SavedNodeSettingsApplier:
+    """One bad value or node never costs the saved values of the others."""
+
+    def __init__(self, graph: INodeGraphView) -> None:
+        """Bind the graph whose nodes take the values."""
+        try:
+            self.__m_graph: INodeGraphView = graph
+        except Exception as exc:
+            raise ValueError("Failed to initialize SavedNodeSettingsApplier") from exc
+        finally:
+            pass
+
+    def m_prepare(self, doc_nodes: dict[str, NodeSettingsModel]) -> bool:
+        """Before m_apply, off the DSP thread: load the speech detectors the document names."""
+        try:
+            for live_node in self.__m_graph.m_get_all_nodes():
+                if isinstance(live_node, IVoiceModelHost):
+                    node_cfg = doc_nodes.get(live_node.m_get_node_id())
+                    params = {} if node_cfg is None else dict(node_cfg.m_get_params())
+                    live_node.m_prepare_vad_change(params, from_defaults=True)
+            return True
+        except Exception:
+            return False
+        finally:
+            pass
+
+    def m_apply(
+        self,
+        doc_nodes: dict[str, NodeSettingsModel],
+        app_mode: NodeConfigMode,
+    ) -> ServiceResult[list[str]]:
+        """Reset and re-apply every live node from the document (runs on the DSP worker).
+
+        Returns the rejected "<node>.<key>: <reason>" entries. A bad value or a failing
+        node never discards the rest of that node's, or any other node's, saved config.
+        """
+        try:
+            rejected: list[str] = []
+            failed = False
+            for live_node in self.__m_graph.m_get_all_nodes():
+                nid = live_node.m_get_node_id()
+                try:
+                    node_cfg = doc_nodes.get(nid)
+                    cleared = live_node.m_clear_parameters()
+                    was_reset = live_node.m_reset()
+                    if not cleared or not was_reset:
+                        rejected.append(f"{nid}: {StateStoreConstants.MSG_NODE_NOT_RESET}")
+                    if node_cfg is None:
+                        switched = live_node.m_set_enabled(True)
+                        mode_set = live_node.m_set_config_mode(app_mode)
+                        if not switched or not mode_set:
+                            rejected.append(f"{nid}: {StateStoreConstants.MSG_NODE_NOT_SWITCHED}")
+                        continue
+                    rejected.extend(self.__m_apply_saved_node(live_node, node_cfg))
+                except Exception as exc:
+                    failed = True
+                    rejected.append(f"{nid}: {exc}")
+            if failed:
+                return ServiceResult.s_Err(
+                    StateStoreConstants.MSG_NODE_PARAMS_NOT_APPLIED,
+                    code=StatusCode.ERROR,
+                    data=rejected,
+                )
+            return ServiceResult.s_Ok(rejected)
+        except Exception as exc:
+            return ServiceResult.s_Err(f"{exc}", code=StatusCode.ERROR, data=[])
+        finally:
+            pass
+
+    def __m_apply_saved_node(self, live_node: AudioNode, node_cfg: NodeSettingsModel) -> list[str]:
+        """Apply one saved node: valid keys as one batch, single keys only if that fails too.
+
+        The batch keeps rules that link keys (gate thresholds, AEC Basic strength, KD-028).
+        """
+        try:
+            params = dict(node_cfg.m_get_params())
+            enabled = node_cfg.m_is_enabled()
+            mode = node_cfg.m_get_mode()
+            if live_node.m_apply_saved_batch(params, enabled=enabled, mode=mode).m_is_ok():
+                return []
+            nid = live_node.m_get_node_id()
+            valid, rejected = SavedNodeSettingsApplier.s_SplitParams(live_node, params)
+            if rejected and (
+                live_node.m_apply_saved_batch(valid, enabled=enabled, mode=mode).m_is_ok()
+            ):
+                return rejected
+            switched = live_node.m_set_enabled(enabled)
+            mode_set = live_node.m_set_config_mode(mode)
+            if not switched or not mode_set:
+                rejected.append(f"{nid}: {StateStoreConstants.MSG_NODE_NOT_SWITCHED}")
+            for key, value in valid.items():
+                res = live_node.m_set_parameter(key, value)
+                if res.m_is_err():
+                    live_node.m_restore_parameter(key, value)  # may keep it with a fallback
+                    rejected.append(f"{nid}.{key}: {res.m_get_message()}")
+            return rejected
+        except Exception as exc:
+            raise RuntimeError(f"Failed applying saved node settings: {exc}") from exc
+        finally:
+            pass
+
+    @staticmethod
+    def s_SplitParams(
+        live_node: AudioNode,
+        params: dict[str, object],
+    ) -> tuple[dict[str, object], list[str]]:
+        """Return the saved values the node accepts and one "<node>...: <reason>" per refusal.
+
+        Linked values that are fine alone but do not fit together are refused as a group, so the
+        node keeps its own (the equalizer its flat curve) instead of lists it can never use.
+        """
+        try:
+            nid = live_node.m_get_node_id()
+            valid: dict[str, object] = {}
+            rejected: list[str] = []
+            rejected_keys: set[str] = set()
+            for key, value in params.items():
+                checked = live_node.m_validate_parameter(key, value)
+                if checked.m_is_ok():
+                    valid[key] = value
+                else:
+                    rejected_keys.add(key)
+                    rejected.append(f"{nid}.{key}: {checked.m_get_message()}")
+            linked_keys = SavedNodeSettingsApplier.s_GetLinkedKeys(live_node)
+            if linked_keys:
+                linked_key_rejected = bool(rejected_keys & set(linked_keys))
+                together = live_node.m_validate_parameter_batch(valid)
+                if linked_key_rejected or together.m_is_err():
+                    for key in linked_keys:
+                        valid.pop(key, None)
+                    reason = (
+                        together.m_get_message()
+                        if together.m_is_err()
+                        else StateStoreConstants.MSG_SAVED_CURVE_NOT_USED
+                    )
+                    if together.m_is_err():
+                        rejected.append(
+                            f"{nid}: {reason}; {StateStoreConstants.MSG_SAVED_CURVE_NOT_USED}"
+                        )
+                    else:
+                        rejected.append(f"{nid}: {reason}")
+            return valid, rejected
+        except Exception as exc:
+            raise RuntimeError(f"Failed checking saved node parameters: {exc}") from exc
+        finally:
+            pass
+
+    @staticmethod
+    def s_GetLinkedKeys(live_node: AudioNode) -> tuple[str, ...]:
+        """Return the keys the node can only take together; none for most nodes."""
+        try:
+            if not isinstance(live_node, ILinkedParameterNode):
+                return ()
+            return live_node.m_get_linked_parameter_keys()
+        except Exception as exc:
+            raise RuntimeError(f"Failed reading linked parameter keys: {exc}") from exc
+        finally:
+            pass

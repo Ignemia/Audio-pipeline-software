@@ -1,8 +1,9 @@
 """Ordered entries plus per-action counts and free-form notes, bounded by MAX_REPORT_ENTRIES."""
 
-from src.config.enums import ImportAction
 from src.config.import_report_constants import ImportReportConstants
+from src.config.import_report_constants.enums import ImportAction
 from src.config.import_report_json_keys import ImportReportJsonKeys
+from src.config.report_value_formatter import ReportValueFormatter
 from src.config.settings_import_entry import SettingsImportEntry
 
 
@@ -48,6 +49,42 @@ class SettingsImportReport:
             return True
         except Exception:
             return False
+        finally:
+            pass
+
+    def m_reject(self, path: str, raw: object, reason: str) -> bool:
+        """Refuse a value of the file and say why; the value is shortened for the report."""
+        try:
+            shown = ReportValueFormatter.s_DescribeValue(raw)
+            return self.m_record(path, ImportAction.REJECTED, shown, None, reason)
+        except Exception:
+            return False
+        finally:
+            pass
+
+    def m_take_object(self, path: str, raw: object, reason: str) -> dict | None:
+        """Return raw when it is an object; otherwise refuse it by its shape and return None."""
+        try:
+            if isinstance(raw, dict):
+                return raw
+            shape = ReportValueFormatter.s_DescribeShape(raw)
+            self.m_record(path, ImportAction.REJECTED, shape, None, reason)
+            return None
+        except Exception:
+            return None
+        finally:
+            pass
+
+    def m_take_list(self, path: str, raw: object, reason: str) -> list | None:
+        """Return raw when it is a list; otherwise refuse it by its shape and return None."""
+        try:
+            if isinstance(raw, list):
+                return raw
+            shape = ReportValueFormatter.s_DescribeShape(raw)
+            self.m_record(path, ImportAction.REJECTED, shape, None, reason)
+            return None
+        except Exception:
+            return None
         finally:
             pass
 
@@ -117,18 +154,6 @@ class SettingsImportReport:
         finally:
             pass
 
-    def m_get_grouped_entries(self) -> dict[str, list[SettingsImportEntry]]:
-        """Return entries rolled up by section/node group, preserving first-seen order."""
-        try:
-            grouped: dict[str, list[SettingsImportEntry]] = {}
-            for entry in self.__m_entries:
-                grouped.setdefault(entry.m_get_group_key(), []).append(entry)
-            return grouped
-        except Exception:
-            return {}
-        finally:
-            pass
-
     def m_to_dict(self) -> dict[str, object]:
         """Serialize summary, notes, and entries for the REST response payload."""
         try:
@@ -140,8 +165,6 @@ class SettingsImportReport:
                         dropped=self.__m_dropped,
                     )
                 )
-            if not self.__m_entries and not notes:
-                notes.append(ImportReportConstants.EMPTY_SUMMARY_NOTE)
             return {
                 ImportReportJsonKeys.SUMMARY: self.m_get_summary(),
                 ImportReportJsonKeys.NOTES: notes,

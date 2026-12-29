@@ -1,6 +1,7 @@
 """Settings V4 to V6: old denoise values become the M16 set, and the card becomes a device."""
 
 from src.config import SettingsSchemaConstants, SettingsSchemaMigrator
+from src.dsp_nodes.denoise import DenoiseConstants
 
 
 class TestSchemaV4ToV5Migration:
@@ -72,6 +73,20 @@ class TestSchemaV4ToV5Migration:
             params = nodes["denoise"]["params"]
             assert isinstance(params, dict)
             assert params["model"] == "auto" and params["limit"] == 60.0
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_stability_buffer_changes_only_where_nobody_could_choose_it(self) -> None:
+        """KD-073: a saved 0 ms may be a choice and stays; older documents get the new 20 ms."""
+        try:
+            older = self.c_Migrate({"model": "RNNoise"})["denoise"]["params"]
+            assert isinstance(older, dict)
+            assert older["stabilityMs"] == DenoiseConstants.DEFAULT_STABILITY_MS == 20.0
+            saved: dict[str, object] = {"model": "auto", "stabilityMs": 0.0}
+            kept = self.c_Migrate(saved, SettingsSchemaConstants.CURRENT_SCHEMA_VERSION)
+            assert kept["denoise"]["params"] == saved
         except Exception:
             raise
         finally:

@@ -1,0 +1,139 @@
+"""PipelineStateStoreService: a save that nobody asked for is tried again when it fails."""
+
+import json
+from pathlib import Path
+
+import pytest
+
+from src.config import (
+    PipelineStateStoreService,
+    SettingsDocumentEditor,
+    SettingsSaving,
+    SettingsSchemaConstants,
+    StateStoreConstants,
+)
+from src.config.debounced_flush_timer import debounced_flush_timer
+from src.diagnostics import RuntimeLog
+from tests.support.manual_timer import ManualTimer
+from tests.support.refusing_settings_repository import RefusingSettingsRepository
+
+FIRST_WAIT: float = StateStoreConstants.AUTOSAVE_RETRY_SEC
+
+
+class TestStateStoreAutosave:
+    """The disk is full for a while; the timers are fired by hand."""
+
+    @staticmethod
+    def c_Resize(store: PipelineStateStoreService, width: int) -> bool:
+        """Change the window size, which is saved a moment later."""
+        try:
+            return store.m_update_document(
+                lambda document: SettingsDocumentEditor.s_ChangeLayout(
+                    document, ui={"window_width": width}
+                ),
+                SettingsSaving.SOON,
+            ).m_is_ok()
+        except Exception:
+            raise
+        finally:
+            pass
+
+    @staticmethod
+    def c_IsWarned(store: PipelineStateStoreService) -> bool:
+        """Return True while the status says that changes are not saved."""
+        try:
+            warnings = str(store.m_get_sync_status().m_to_dict()["warnings"])
+            return StateStoreConstants.MSG_AUTOSAVE_FAILED in warnings
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_a_failed_automatic_save_is_repeated_with_a_longer_wait(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """It is logged, the status says so, and both end with the save that works."""
+        try:
+            timers = ManualTimer.s_Install(monkeypatch, debounced_flush_timer)
+            logged: list[str] = []
+
+            def Take_Error(message: str, *_others: object, **_fields: object) -> bool:
+                """Remember what would go to the log."""
+                logged.append(message)
+                return True
+
+            monkeypatch.setattr(RuntimeLog, "s_Error", Take_Error)
+            repo = RefusingSettingsRepository(tmp_path)
+            store = PipelineStateStoreService(repository=repo)
+            assert store.m_initialize().m_is_ok()
+            repo.m_is_full = True
+            assert self.c_Resize(store, 1400)
+            timers[-1].m_fire()
+            assert self.c_IsWarned(store) and store.m_get_sync_status().m_is_dirty()
+            assert timers[-1].m_interval == FIRST_WAIT
+            timers[-1].m_fire()
+            assert timers[-1].m_interval == 2 * FIRST_WAIT
+            assert logged == [StateStoreConstants.MSG_AUTOSAVE_FAILED] * 2
+
+            repo.m_is_full = False
+            timers[-1].m_fire()
+            assert not store.m_get_sync_status().m_is_dirty() and not self.c_IsWarned(store)
+            saved = json.loads(repo.m_get_settings_path().read_text(encoding="utf-8"))
+            assert saved["ui"]["window_width"] == 1400
+            repo.m_is_full = True
+            assert self.c_Resize(store, 1500)
+            timers[-1].m_fire()
+            assert timers[-1].m_interval == FIRST_WAIT
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_a_refused_change_does_not_stop_the_save_of_an_earlier_one(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """The refused save stopped the timer of the card that was moved just before."""
+        try:
+            timers = ManualTimer.s_Install(monkeypatch, debounced_flush_timer)
+            repo = RefusingSettingsRepository(tmp_path)
+            store = PipelineStateStoreService(repository=repo)
+            assert store.m_initialize().m_is_ok()
+            assert self.c_Resize(store, 1400)
+            repo.m_is_full = True
+            assert store.m_update_document(
+                lambda document: SettingsDocumentEditor.s_ChangeGlobal(
+                    document, {"buffer_size": 64}
+                )
+            ).m_is_err()
+            repo.m_is_full = False
+            timers[-1].m_fire()
+            saved = json.loads(repo.m_get_settings_path().read_text(encoding="utf-8"))
+            assert saved["ui"]["window_width"] == 1400
+            assert saved["global"]["buffer_size"] != 64
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_an_upgrade_that_is_saved_later_is_reported_then(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """The first save at the start fails, the repeated one works."""
+        try:
+            timers = ManualTimer.s_Install(monkeypatch, debounced_flush_timer)
+            repo = RefusingSettingsRepository(tmp_path)
+            older = SettingsSchemaConstants.CURRENT_SCHEMA_VERSION - 1
+            path = repo.m_get_settings_path()
+            path.write_text(json.dumps({"schema_version": older}), encoding="utf-8")
+            repo.m_is_full = True
+            store = PipelineStateStoreService(repository=repo)
+            assert store.m_initialize().m_is_ok()
+            assert store.m_get_sync_status().m_to_dict()["notice"] == ""
+            repo.m_is_full = False
+            timers[-1].m_fire()
+            assert f"settings.v{older}.json" in str(store.m_get_sync_status().m_to_dict()["notice"])
+            assert json.loads(path.read_text(encoding="utf-8"))["schema_version"] == older + 1
+        except Exception:
+            raise
+        finally:
+            pass

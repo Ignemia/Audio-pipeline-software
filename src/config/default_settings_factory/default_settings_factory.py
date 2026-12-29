@@ -1,86 +1,74 @@
 """Single source of truth for factory-default node params, positions, and topology."""
 
 from copy import deepcopy
-from datetime import datetime, timezone
-from typing import TYPE_CHECKING, ClassVar
+from typing import ClassVar
 
 from src import AppMetadata
+from src.common import NodeIdNormalizer, UtcClock
 from src.config.canvas_layout_constants import CanvasLayoutConstants
 from src.config.global_settings_model import GlobalSettingsModel
 from src.config.node_position2_d import NodePosition2D
 from src.config.node_settings_model import NodeSettingsModel
+from src.config.settings_node_rules import SettingsNodeRules
 from src.config.settings_schema_constants import SettingsSchemaConstants
 from src.config.ui_window_settings import UiWindowSettings
-from src.dsp_core import NodeConfigMode
+from src.config.user_settings_document import UserSettingsDocument
+from src.dsp_core import DspBaseConstants, NodeConfigMode, NodeIds
 from src.dsp_graph import AuditionSelection, GraphConstants, GraphEdge
-from src.dsp_math import CurveType
-from src.dsp_nodes.denoise import DenoiseParameterConfig
-from src.dsp_nodes.eq import EqConstants
-
-if TYPE_CHECKING:
-    from src.config.user_settings_document import UserSettingsDocument
+from src.dsp_math import LevelDetectMode
+from src.dsp_nodes.aec import AecConstants, AecDelayMode, AecParamKeys
+from src.dsp_nodes.compressor import (
+    CompressorConstants,
+    CompressorParamKeys,
+)
+from src.dsp_nodes.default_node_catalog import DefaultNodeCatalog
+from src.dsp_nodes.gate import GateConstants, GateParamKeys
+from src.dsp_nodes.highpass import HpfParamKeys, HpfSlopeOrder
+from src.dsp_nodes.io_common import IoNodeConstants, IoNodeParamKeys
+from src.dsp_nodes.limiter import LimiterConstants, LimiterParamKeys, LimiterReactionMode
 
 
 class DefaultSettingsFactory:
     """Single source of truth for factory-default node params, positions, and topology."""
 
-    DEFAULT_ACTIVE_NODE_IDS: ClassVar[tuple[str, ...]] = (
-        "input",
-        "gate",
-        "aec",
-        "hpf",
-        "speech_gate",
-        "denoise",
-        "eq",
-        "limiter",
-        "comp",
-        "output",
-    )
+    DEFAULT_ACTIVE_NODE_IDS: ClassVar[tuple[str, ...]] = DefaultNodeCatalog.s_DefaultChainIds()
 
-    DEFAULT_EDGE_CHAIN: ClassVar[tuple[tuple[str, str], ...]] = (
-        ("input", "gate"),
-        ("gate", "aec"),
-        ("aec", "hpf"),
-        ("hpf", "speech_gate"),
-        ("speech_gate", "denoise"),
-        ("denoise", "eq"),
-        ("eq", "limiter"),
-        ("limiter", "comp"),
-        ("comp", "output"),
+    DEFAULT_EDGE_CHAIN: ClassVar[tuple[tuple[str, str], ...]] = tuple(
+        zip(DEFAULT_ACTIVE_NODE_IDS, DEFAULT_ACTIVE_NODE_IDS[1:], strict=False)
     )
 
     DEFAULT_NODE_PARAMS: ClassVar[dict[str, dict[str, object]]] = {
-        "input": {
-            "dev": "",
-            "trim": 0.0,
-            "dcBlock": True,
-            "phaseInvert": False,
-            "gainSmoothMs": 5.0,
+        NodeIds.INPUT: {
+            IoNodeParamKeys.DEV: "",
+            IoNodeParamKeys.TRIM: 0.0,
+            IoNodeParamKeys.DC_BLOCK: True,
+            IoNodeParamKeys.PHASE_INVERT: False,
+            IoNodeParamKeys.GAIN_SMOOTH_MS: 5.0,
         },
-        "aec": {
-            "cancelSpeakerLoop": True,
-            "refDevice": "default",
-            "aecStrength": 75,
-            "tailMs": 128.0,
-            "delayMode": "auto",
-            "manualDelayMs": 0.0,
-            "stepSize": 0.45,
-            "dtdSensitivity": 0.55,
-            "resDepthDb": 18.0,
-            "gainFloorDb": -24.0,
-            "dereverbEnabled": False,
-            "dereverbStrength": 45,
-            "roomRt60Ms": 450.0,
-            "earlyReflectMs": 32.0,
-            "divergenceGuard": True,
+        NodeIds.AEC: {
+            AecParamKeys.CANCEL_SPEAKER_LOOP: True,
+            AecParamKeys.REF_DEVICE: DspBaseConstants.DEFAULT_SPEAKER_ID,
+            AecParamKeys.AEC_STRENGTH: 75,
+            AecParamKeys.TAIL_MS: 128.0,
+            AecParamKeys.DELAY_MODE: AecDelayMode.AUTO.value,
+            AecParamKeys.MANUAL_DELAY_MS: 0.0,
+            AecParamKeys.STEP_SIZE: AecConstants.DEFAULT_STEP_SIZE,
+            AecParamKeys.DTD_SENSITIVITY: AecConstants.DEFAULT_DTD_SENS,
+            AecParamKeys.RES_DEPTH_DB: AecConstants.DEFAULT_RES_DEPTH_DB,
+            AecParamKeys.GAIN_FLOOR_DB: -24.0,
+            AecParamKeys.DEREVERB_ENABLED: False,
+            AecParamKeys.DEREVERB_STRENGTH: 45,
+            AecParamKeys.ROOM_RT60_MS: 450.0,
+            AecParamKeys.EARLY_REFLECT_MS: 32.0,
+            AecParamKeys.DIVERGENCE_GUARD: True,
         },
-        "anc_input": {
-            "dev": "Realtek Audio (Rear Ambient Mic)",
+        NodeIds.ANC_INPUT: {
+            "dev": IoNodeConstants.DEFAULT_INPUT_DEV,
             "trim": 0.0,
             "delayComp": 2.5,
             "phaseInvert": False,
         },
-        "anc_filter": {
+        NodeIds.ANC_FILTER: {
             "strength": 85,
             "depthDb": -18.0,
             "phaseAlign": 0.0,
@@ -89,118 +77,61 @@ class DefaultSettingsFactory:
             "filterOrder": "128 Taps (NLMS)",
             "muStep": 0.015,
         },
-        "gate": {
-            "thresh": -48.0,
-            "closeThresh": -54.0,
-            "attack": 2.0,
-            "hold": 150,
-            "release": 200,
-            "floor": -40,
-            "detectMode": "RMS",
-            "rmsWindowMs": 15.0,
-            "sidechainEnabled": True,
-            "sidechainHpfHz": 250.0,
-            "sidechainLpfHz": 4500.0,
-            "autoFloorMargin": True,
-            "lookaheadMs": 20.0,
+        NodeIds.GATE: {
+            GateParamKeys.THRESH: -48.0,
+            GateParamKeys.CLOSE_THRESH: -54.0,
+            GateParamKeys.ATTACK: 2.0,
+            GateParamKeys.HOLD: 150,
+            GateParamKeys.RELEASE: 200,
+            GateParamKeys.FLOOR: -40,
+            GateParamKeys.DETECT_MODE: LevelDetectMode.RMS.value,
+            GateParamKeys.RMS_WINDOW_MS: 15.0,
+            GateParamKeys.SIDECHAIN_ENABLED: True,
+            GateParamKeys.SIDECHAIN_HPF_HZ: 250.0,
+            GateParamKeys.SIDECHAIN_LPF_HZ: 4500.0,
+            GateParamKeys.AUTO_FLOOR_MARGIN: True,
+            GateParamKeys.LOOKAHEAD_MS: GateConstants.CHAIN_DEFAULT_LOOKAHEAD_MS,
         },
-        "speech_gate": {
-            "preset": "conversation",
-            "sensitivity": 50.0,
-            "gateMode": "gate",
-            "failPolicy": "fail_open",
-            "backend": "silero_onnx",
-            "onThresh": 0.50,
-            "offThresh": 0.35,
-            "onsetMs": 40.0,
-            "hangoverMs": 300.0,
-            "minHoldMs": 150.0,
-            "singingOpensGate": False,
-            "pttReleaseAlign": True,
-            "lookaheadMs": 120,
-            "attackMs": 5.0,
-            "releaseMs": 40.0,
-            "smoothMs": 20.0,
-            "floorDb": -120.0,
-            "minLevelDb": -50.0,
-            "modelPath": "",
+        NodeIds.SPEECH_GATE: SettingsNodeRules.s_GetDefaults(NodeIds.SPEECH_GATE),
+        NodeIds.DENOISE: SettingsNodeRules.s_GetDefaults(NodeIds.DENOISE),
+        NodeIds.HPF: {
+            HpfParamKeys.CUTOFF: 85,
+            HpfParamKeys.SLOPE: HpfSlopeOrder.ORDER_3.value,
+            HpfParamKeys.Q_FACTOR: 0.707,
         },
-        "denoise": DenoiseParameterConfig().m_get_defaults(),
-        "hpf": {
-            "cutoff": 85,
-            "slope": "18 dB/oct",
-            "qFactor": 0.707,
+        NodeIds.COMP: {
+            CompressorParamKeys.THRESH: CompressorConstants.DEFAULT_THRESH_DB,
+            CompressorParamKeys.RATIO: CompressorConstants.DEFAULT_RATIO,
+            CompressorParamKeys.KNEE: CompressorConstants.DEFAULT_KNEE_DB,
+            CompressorParamKeys.ATTACK: CompressorConstants.DEFAULT_ATTACK_MS,
+            CompressorParamKeys.RELEASE: CompressorConstants.DEFAULT_RELEASE_MS,
+            CompressorParamKeys.LOOKAHEAD: CompressorConstants.DEFAULT_LOOKAHEAD_MS,
+            CompressorParamKeys.MAKEUP: CompressorConstants.DEFAULT_MAKEUP_DB,
+            CompressorParamKeys.WHISPER_BOOST: CompressorConstants.DEFAULT_WHISPER_BOOST_DB,
+            CompressorParamKeys.YELL_TAME: CompressorConstants.DEFAULT_YELL_TAME_PCT,
+            CompressorParamKeys.TARGET_VOL: CompressorConstants.DEFAULT_TARGET_VOL_DB,
+            CompressorParamKeys.DETECT_MODE: LevelDetectMode.RMS.value,
+            CompressorParamKeys.RMS_WINDOW_MS: CompressorConstants.DEFAULT_RMS_WINDOW_MS,
+            CompressorParamKeys.SIDECHAIN_HPF_HZ: CompressorConstants.DEFAULT_SIDECHAIN_HPF_HZ,
+            CompressorParamKeys.AUTO_RELEASE: CompressorConstants.DEFAULT_AUTO_RELEASE,
         },
-        "comp": {
-            "thresh": -20.0,
-            "ratio": 3.5,
-            "knee": 6.0,
-            "attack": 12.0,
-            "release": 100.0,
-            "lookahead": 0.0,
-            "makeup": 2.5,
-            "whisperBoost": 4.5,
-            "yellTame": 45.0,
-            "targetVol": 0.0,
-            "detectMode": "RMS",
-            "rmsWindowMs": 10.0,
-            "sidechainHpfHz": 100.0,
-            "autoRelease": True,
+        NodeIds.EQ: SettingsNodeRules.s_GetDefaults(NodeIds.EQ),
+        NodeIds.LIMITER: {
+            LimiterParamKeys.CEILING: LimiterConstants.DEFAULT_CEILING_DB,
+            LimiterParamKeys.RELEASE: LimiterConstants.DEFAULT_RELEASE_MS,
+            LimiterParamKeys.LOOKAHEAD: LimiterConstants.DEFAULT_LOOKAHEAD_MS,
+            LimiterParamKeys.HOLD_MS: LimiterConstants.DEFAULT_HOLD_MS,
+            LimiterParamKeys.REACTION_MODE: LimiterReactionMode.FAST.value,
+            LimiterParamKeys.TRUE_PEAK: LimiterConstants.DEFAULT_TRUE_PEAK,
+            LimiterParamKeys.AUTO_RELEASE: LimiterConstants.DEFAULT_AUTO_RELEASE,
         },
-        "eq": {
-            "bandCount": EqConstants.DEFAULT_BANDS,
-            "frequencies": list(EqConstants.DEFAULT_FREQUENCIES),
-            "gains": [0.0] * EqConstants.DEFAULT_BANDS,
-            "curveType": CurveType.PCHIP.value,
-            "slopes": [0.0] * EqConstants.DEFAULT_BANDS,
-            "slopeManual": [0] * EqConstants.DEFAULT_BANDS,
-            "lockHorizontal": True,
-            "lockVertical": False,
-            "outGain": 0.0,
-        },
-        "limiter": {
-            "ceiling": -1.0,
-            "release": 35.0,
-            "lookahead": 1.5,
-            "holdMs": 0.5,
-            "reactionMode": "fast",
-            "truePeak": True,
-            "autoRelease": True,
-        },
-        "output": {
-            "dest": "VB-Cable In",
-            "gain": 0.0,
-            "outputCap": 0.0,
-            "gainSmoothMs": 5.0,
+        NodeIds.OUTPUT: {
+            IoNodeParamKeys.DEST: IoNodeConstants.DEFAULT_OUTPUT_DEST,
+            IoNodeParamKeys.GAIN: 0.0,
+            IoNodeParamKeys.OUTPUT_CAP: 0.0,
+            IoNodeParamKeys.GAIN_SMOOTH_MS: 5.0,
         },
     }
-
-    @staticmethod
-    def s_UtcNowIso() -> str:
-        """Return current UTC ISO-8601 timestamp string."""
-        try:
-            return datetime.now(timezone.utc).isoformat()
-        except Exception:
-            return ""
-        finally:
-            pass
-
-    @staticmethod
-    def s_ToDomNodeId(raw_id: str) -> str:
-        """Convert canonical node_id (e.g. 'anc_input') into DOM ID ('node-anc-input')."""
-        try:
-            from src.api import NodeIdNormalizer
-
-            norm = NodeIdNormalizer.s_Normalize(raw_id)
-            hyphenated = norm.replace(
-                SettingsSchemaConstants.ANCHOR_UNDERSCORE,
-                SettingsSchemaConstants.ANCHOR_HYPHEN,
-            )
-            return f"{SettingsSchemaConstants.DOM_PREFIX}{hyphenated}"
-        except Exception:
-            return f"{SettingsSchemaConstants.DOM_PREFIX}{raw_id}"
-        finally:
-            pass
 
     @staticmethod
     def s_CreateDefaultNodes() -> dict[str, NodeSettingsModel]:
@@ -216,8 +147,8 @@ class DefaultSettingsFactory:
                 )
                 for node_id, params in DefaultSettingsFactory.DEFAULT_NODE_PARAMS.items()
             }
-        except Exception:
-            return {}
+        except Exception as exc:
+            raise RuntimeError("Failed to build the default nodes") from exc
         finally:
             pass
 
@@ -226,8 +157,8 @@ class DefaultSettingsFactory:
         """Return default active canvas node IDs."""
         try:
             return list(DefaultSettingsFactory.DEFAULT_ACTIVE_NODE_IDS)
-        except Exception:
-            return []
+        except Exception as exc:
+            raise RuntimeError("Failed to list the default active nodes") from exc
         finally:
             pass
 
@@ -238,8 +169,8 @@ class DefaultSettingsFactory:
             return [
                 GraphEdge(src, dst) for src, dst in DefaultSettingsFactory.DEFAULT_EDGE_CHAIN
             ]
-        except Exception:
-            return []
+        except Exception as exc:
+            raise RuntimeError("Failed to build the default edges") from exc
         finally:
             pass
 
@@ -248,24 +179,24 @@ class DefaultSettingsFactory:
         """Return default 2D canvas positions for all nodes."""
         try:
             return {
-                dom_id: NodePosition2D(x=coords[0], y=coords[1])
-                for dom_id, coords in CanvasLayoutConstants.DEFAULT_NODE_POSITIONS.items()
+                NodeIdNormalizer.s_ToDomNodeId(node_id): NodePosition2D(x=place_x, y=place_y)
+                for node_id, (place_x, place_y) in (
+                    CanvasLayoutConstants.DEFAULT_NODE_POSITIONS.items()
+                )
             }
-        except Exception:
-            return {}
+        except Exception as exc:
+            raise RuntimeError("Failed to build the default card places") from exc
         finally:
             pass
 
     @staticmethod
-    def s_CreateDefaultDocument() -> "UserSettingsDocument":
+    def s_CreateDefaultDocument() -> UserSettingsDocument:
         """Build complete factory-default UserSettingsDocument."""
         try:
-            from src.config.user_settings_document import UserSettingsDocument
-
             return UserSettingsDocument(
                 schema_version=SettingsSchemaConstants.CURRENT_SCHEMA_VERSION,
                 app_version=AppMetadata.VERSION,
-                saved_at_iso=DefaultSettingsFactory.s_UtcNowIso(),
+                saved_at_iso=UtcClock.s_NowIso(),
                 global_settings=GlobalSettingsModel(),
                 nodes=DefaultSettingsFactory.s_CreateDefaultNodes(),
                 active_nodes=DefaultSettingsFactory.s_CreateDefaultActiveNodes(),

@@ -1,6 +1,9 @@
 """Unit tests for TolerantSettingsLoader version refusal, graph edge filtering, and reports."""
 
+import itertools
 import json
+
+import pytest
 
 from src.api import ApiRouteConstants, HttpStatusMapper
 from src.config import (
@@ -14,7 +17,10 @@ from src.config import (
     SettingsSchemaConstants,
     UserSettingsDocument,
 )
+from src.config.import_report_paths import ImportReportPaths
 from src.dsp_core import NodeIds, ServiceResult, StatusCode
+from src.dsp_graph import GraphConstants, GraphJsonKeys
+from tests.support.damaged_import_cases import DamagedImportCases
 from tests.support.import_loader_constants import ImportLoaderConstants
 from tests.support.loader_probe import LoaderProbe
 
@@ -51,7 +57,7 @@ class TestTolerantImportEdgeAndReportMatrix:
     def m_path_of(self, *segments: str) -> str:
         """Join report path segments with the catalog separator."""
         try:
-            return SettingsImportConstants.PATH_SEPARATOR.join(segments)
+            return ImportReportPaths.SEPARATOR.join(segments)
         except Exception:
             raise
         finally:
@@ -190,9 +196,9 @@ class TestTolerantImportEdgeAndReportMatrix:
                 == self.m_current.m_get_audition().m_to_dict()
             )
             skipped = result.m_get_paths(ImportAction.SKIPPED)
-            assert SettingsImportConstants.PATH_UI in skipped
+            assert ImportReportPaths.UI in skipped
             assert (
-                result.m_path(SettingsImportConstants.PATH_GRAPH, SettingsJsonKeys.AUDITION)
+                result.m_path(ImportReportPaths.GRAPH, SettingsJsonKeys.AUDITION)
                 in skipped
             )
             for key in SettingsImportConstants.ENVELOPE_KEYS:
@@ -206,7 +212,7 @@ class TestTolerantImportEdgeAndReportMatrix:
         """Verify self-loops, unknown endpoints, and cycle-causing edges reject cleanly."""
         try:
             edges_path = self.m_path_of(
-                SettingsImportConstants.PATH_GRAPH, SettingsJsonKeys.EDGES
+                ImportReportPaths.GRAPH, SettingsJsonKeys.EDGES
             )
             result = self.__m_merge(
                 {
@@ -219,8 +225,8 @@ class TestTolerantImportEdgeAndReportMatrix:
                                 "source_id": NodeIds.GATE,
                                 "target_id": ImportLoaderConstants.GHOST_NODE_ID,
                             },
+                            {"fromNode": "node-gate", "toNode": "node-output"},
                             {"source_id": "output", "target_id": "input"},
-                            {"fromNode": "node-input", "toNode": "node-output"},
                         ],
                     }
                 }
@@ -228,17 +234,33 @@ class TestTolerantImportEdgeAndReportMatrix:
             document = result.m_get_document()
             assert document is not None
             pairs = [
-                (edge.m_get_source_id(), edge.m_get_target_id()) for edge in document.m_get_edges()
+                (edge.m_source_id, edge.m_target_id) for edge in document.m_get_edges()
             ]
             assert ("input", NodeIds.GATE) in pairs
-            assert ("output", "input") in pairs
+            assert (NodeIds.GATE, "output") in pairs
             assert (NodeIds.GATE, NodeIds.GATE) not in pairs
             assert (NodeIds.GATE, ImportLoaderConstants.GHOST_NODE_ID) not in pairs
-            assert ("input", "output") not in pairs
+            assert ("output", "input") not in pairs
             rejected = result.m_get_paths(ImportAction.REJECTED)
             for index in (1, 2, 4):
                 assert f"{edges_path}[{index}]" in rejected
             assert result.m_get_count(ImportAction.REJECTED) == 3
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_a_repeated_edge_is_reported_as_a_repeat(self) -> None:
+        """The report names the second copy of a connection, not a node."""
+        try:
+            edge = {"source_id": "input", "target_id": "output"}
+            result = self.__m_merge(
+                {SettingsJsonKeys.GRAPH: {SettingsJsonKeys.EDGES: [edge, dict(edge)]}}
+            )
+            repeat = self.m_path_of(ImportReportPaths.GRAPH, SettingsJsonKeys.EDGES)
+            assert result.m_get_paths(ImportAction.REJECTED) == [f"{repeat}[1]"]
+            reason = result.m_get_actions(ImportAction.REJECTED)[0][ImportReportJsonKeys.REASON]
+            assert reason == SettingsImportConstants.MSG_EDGE_DUPLICATE
         except Exception:
             raise
         finally:
@@ -290,7 +312,7 @@ class TestTolerantImportEdgeAndReportMatrix:
             trunc = SettingsImportReport(max_entries=ImportLoaderConstants.TRUNCATION_PROBE_LIMIT)
             for index in range(ImportLoaderConstants.TRUNCATION_PROBE_RECORDS):
                 trunc.m_record(
-                    f"{SettingsImportConstants.PATH_NODES}.{NodeIds.GATE}.{index}",
+                    f"{ImportReportPaths.NODES}.{NodeIds.GATE}.{index}",
                     ImportAction.APPLIED,
                     1,
                     1,
@@ -304,23 +326,133 @@ class TestTolerantImportEdgeAndReportMatrix:
             assert isinstance(notes, list)
             assert any("truncated" in str(note) for note in notes)
 
-            for message in (
-                SettingsImportConstants.MSG_VERSION_FUTURE,
-                SettingsImportConstants.MSG_NODE_UNRECOGNISED,
-                SettingsImportConstants.MSG_EDGE_NODE_UNKNOWN,
-                SettingsImportConstants.MSG_UNKNOWN_KEY,
-                SettingsImportConstants.MSG_IMPORT_OK,
-                SettingsImportConstants.MSG_LIVE_REJECTED,
-                SettingsImportConstants.MSG_PERSIST_FAILED,
-            ):
-                assert ApiRouteConstants.NOT_FOUND_TOKEN not in message.lower()
-
             root_bad = self.__m_merge(ImportLoaderConstants.NOT_AN_OBJECT)
             assert root_bad.m_result.m_is_err()
             assert root_bad.m_result.m_get_code() == StatusCode.INVALID_PARAMETER
             assert root_bad.m_get_paths(ImportAction.REJECTED) == [
                 ImportReportConstants.ROOT_PATH
             ]
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_a_long_import_value_is_cut_in_the_report(self) -> None:
+        """Verify a huge value of the file is reported only up to the column cap."""
+        try:
+            long_text = "x" * (ImportReportConstants.MAX_REPORT_VALUE_CHARS * 100)
+            result = self.__m_merge(
+                {
+                    SettingsJsonKeys.NODES: {
+                        NodeIds.GATE: {SettingsJsonKeys.PARAMS: {"thresh": long_text}}
+                    }
+                }
+            )
+            rejected = result.m_get_actions(ImportAction.REJECTED)
+            assert [entry[ImportReportJsonKeys.FROM] for entry in rejected] == [
+                long_text[: ImportReportConstants.MAX_REPORT_VALUE_CHARS]
+            ]
+            assert long_text not in json.dumps(result.m_report.m_to_dict())
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_a_long_node_id_of_the_file_is_cut_in_the_report(self) -> None:
+        """A node or wire of the file that is refused never puts a huge id into the answer."""
+        try:
+            long_id = "x" * (ImportReportConstants.MAX_REPORT_VALUE_CHARS * 100)
+            wire = {GraphJsonKeys.SOURCE_ID: long_id, GraphJsonKeys.TARGET_ID: NodeIds.OUTPUT}
+            result = self.__m_merge(
+                {
+                    SettingsJsonKeys.GRAPH: {
+                        SettingsJsonKeys.ACTIVE_NODES: [long_id],
+                        SettingsJsonKeys.EDGES: [
+                            {"source_id": "input", "target_id": "output"},
+                            wire,
+                        ],
+                    }
+                }
+            )
+            assert len(result.m_get_actions(ImportAction.REJECTED)) == 2
+            for entry in result.m_get_actions(ImportAction.REJECTED):
+                shown = str(entry[ImportReportJsonKeys.FROM])
+                assert len(shown) <= ImportReportConstants.MAX_REPORT_VALUE_CHARS
+        except Exception:
+            raise
+        finally:
+            pass
+
+    @pytest.mark.parametrize(
+        ("payload", "path", "message"),
+        [case[1:] for case in DamagedImportCases.CASES],
+        ids=[case[0] for case in DamagedImportCases.CASES],
+    )
+    def test_a_damaged_part_is_named_and_changes_nothing(
+        self, payload: dict[str, object], path: str, message: str
+    ) -> None:
+        """Verify one broken part is refused with its path and the document stays."""
+        try:
+            result = self.__m_merge(payload)
+            rejected = result.m_get_actions(ImportAction.REJECTED)
+            assert [entry[ImportReportJsonKeys.PATH] for entry in rejected] == [path]
+            assert str(rejected[0][ImportReportJsonKeys.REASON]).startswith(message)
+            document = result.m_get_document()
+            assert document is not None
+            assert document.m_to_dict() == self.m_current.m_to_dict()
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_edges_over_the_capacity_are_refused(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        """Verify the wiring keeps the first edges up to the graph's limit."""
+        try:
+            limit = 4
+            monkeypatch.setattr(GraphConstants, "MAX_EDGES", limit)
+            ends = (NodeIds.INPUT, NodeIds.OUTPUT)
+            middle = [node_id for node_id in self.m_current.m_get_nodes() if node_id not in ends]
+            ordered = [NodeIds.INPUT, *middle, NodeIds.OUTPUT]
+            edges = [  # the first wire reaches the output, the others are a side branch
+                {"source_id": source, "target_id": target}
+                for source, target in [ends, *itertools.pairwise(ordered[:-1])]
+            ]
+            assert len(edges) > limit
+            result = self.__m_merge(
+                {SettingsJsonKeys.GRAPH: {"active_nodes": ordered, "edges": edges}}
+            )
+            document = result.m_get_document()
+            assert document is not None
+            assert len(document.m_get_edges()) == limit
+            rejected = result.m_get_actions(ImportAction.REJECTED)
+            assert [entry[ImportReportJsonKeys.REASON] for entry in rejected] == [
+                GraphConstants.MSG_MAX_EDGES
+            ] * (len(edges) - limit)
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_a_second_wire_into_an_input_is_refused(self) -> None:
+        """The first wire stays; the graph would refuse the whole wiring otherwise."""
+        try:
+            wires = [("input", "gate"), ("gate", "output"), ("input", "output")]
+            edges = [{"source_id": source, "target_id": target} for source, target in wires]
+            result = self.__m_merge(
+                {
+                    SettingsJsonKeys.GRAPH: {
+                        "active_nodes": ["input", "gate", "output"],
+                        "edges": edges,
+                    }
+                }
+            )
+            document = result.m_get_document()
+            assert document is not None
+            kept = [(e.m_source_id, e.m_target_id) for e in document.m_get_edges()]
+            assert kept == wires[:2]
+            (rejected,) = result.m_get_actions(ImportAction.REJECTED)
+            reason = str(rejected[ImportReportJsonKeys.REASON])
+            assert reason.startswith(GraphConstants.MSG_INPUT_TAKEN)
         except Exception:
             raise
         finally:

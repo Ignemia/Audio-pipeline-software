@@ -3,7 +3,7 @@
 import threading
 from pathlib import Path
 
-from src.config.default_settings_factory import DefaultSettingsFactory
+from src.config.default_document_source import DefaultDocumentSource
 from src.config.enums import StorageOrigin
 from src.config.i_settings_repository import ISettingsRepository
 from src.config.settings_load_outcome import SettingsLoadOutcome
@@ -15,12 +15,10 @@ from src.dsp_core import ServiceResult, StatusCode
 class InMemorySettingsRepository(ISettingsRepository):
     """Ephemeral thread-safe in-memory repository for unit tests and --no-persist runs."""
 
-    def __init__(self, defaults: DefaultSettingsFactory | None = None) -> None:
-        """Initialize ephemeral in-memory repository."""
+    def __init__(self, defaults: DefaultDocumentSource | None = None) -> None:
+        """defaults makes the document of a start; nothing was saved before it."""
         try:
-            self.__m_defaults: DefaultSettingsFactory = (
-                defaults if defaults is not None else DefaultSettingsFactory()
-            )
+            self.__m_defaults: DefaultDocumentSource = defaults or DefaultDocumentSource()
             self.__m_document: UserSettingsDocument | None = None
             self.__m_lock: threading.RLock = threading.RLock()
         except Exception as exc:
@@ -35,9 +33,8 @@ class InMemorySettingsRepository(ISettingsRepository):
                 if self.__m_document is None:
                     return ServiceResult.s_Ok(
                         SettingsLoadOutcome(
-                            document=self.__m_defaults.s_CreateDefaultDocument(),
+                            document=self.__m_defaults.m_create(),
                             origin=StorageOrigin.FACTORY_DEFAULTS,
-                            source_path=None,
                             migrated=False,
                             warnings=(),
                         ),
@@ -45,9 +42,8 @@ class InMemorySettingsRepository(ISettingsRepository):
                     )
                 return ServiceResult.s_Ok(
                     SettingsLoadOutcome(
-                        document=self.__m_document.m_clone(),
+                        document=self.__m_document,
                         origin=StorageOrigin.MEMORY,
-                        source_path=None,
                         migrated=False,
                         warnings=(),
                     ),
@@ -61,39 +57,14 @@ class InMemorySettingsRepository(ISettingsRepository):
             pass
 
     def m_save(self, document: UserSettingsDocument) -> ServiceResult[Path | None]:
-        """Store a cloned snapshot in memory."""
+        """Store the snapshot in memory."""
         try:
             with self.__m_lock:
-                self.__m_document = document.m_clone()
+                self.__m_document = document
                 return ServiceResult.s_Ok(None, StorageConstants.MSG_SAVED_OK)
         except Exception as exc:
             return ServiceResult.s_Err(
                 f"{StorageConstants.MSG_SAVE_FAILED}: {exc}", code=StatusCode.ERROR
-            )
-        finally:
-            pass
-
-    def m_exists(self) -> bool:
-        """Return True if an in-memory settings snapshot has been saved."""
-        try:
-            with self.__m_lock:
-                return self.__m_document is not None
-        except Exception:
-            return False
-        finally:
-            pass
-
-    def m_delete(self) -> ServiceResult[bool]:
-        """Clear saved in-memory snapshot."""
-        try:
-            with self.__m_lock:
-                self.__m_document = None
-                return ServiceResult.s_Ok(True, StorageConstants.MSG_DELETED_OK)
-        except Exception as exc:
-            return ServiceResult.s_Err(
-                f"{StorageConstants.MSG_DELETE_ERR}: {exc}",
-                code=StatusCode.ERROR,
-                data=False,
             )
         finally:
             pass
@@ -106,4 +77,3 @@ class InMemorySettingsRepository(ISettingsRepository):
             return ""
         finally:
             pass
-

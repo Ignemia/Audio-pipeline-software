@@ -13,16 +13,13 @@ class SettingsJsonKeys:
     LAYOUT: str = "layout"
     UI: str = "ui"
     EQ_PRESETS: str = "eq_presets"
+    SECTIONS: tuple[str, ...] = (GLOBAL, NODES, GRAPH, LAYOUT, UI, EQ_PRESETS)
 
     APP_MODE: str = "app_mode"
     ACTIVE_OVERARCHING: str = "active_overarching"
     HARDWARE_TIER: str = "hardware_tier"
     GAME_WARNING: str = "game_warning"
     USAGE_PROFILE: str = "usage_profile"
-    PROFILE_ID: str = "id"
-    PROFILE_TITLE: str = "title"
-    PROFILE_TEXT: str = "text"
-    PROFILE_ASKS_EARBUDS: str = "asks_for_earbuds"
     INPUT_DEVICE_NAME: str = "input_device_name"
     INPUT_DEVICE_HOST_API: str = "input_device_host_api"
     INPUT_DEVICE_INDEX: str = "input_device_index"
@@ -55,6 +52,6 @@ class SettingsJsonKeys:
 
     WINDOW_WIDTH: str = "window_width"
     WINDOW_HEIGHT: str = "window_height"
-    WIDTH_ALIAS: str = "width"
-    HEIGHT_ALIAS: str = "height"
+    WIDTH_LEGACY: str = "width"
+    HEIGHT_LEGACY: str = "height"
 

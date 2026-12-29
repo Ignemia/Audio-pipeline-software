@@ -1,8 +1,9 @@
 """Stateless helpers for TolerantSettingsLoader version and skipped content handling."""
 
-from src.config.enums import ImportAction
+from src.common import NodeIdNormalizer
 from src.config.eq_preset_library_model import EqPresetLibraryModel
 from src.config.eq_preset_section_reader import EqPresetSectionReader
+from src.config.import_report_constants.enums import ImportAction
 from src.config.import_report_paths import ImportReportPaths
 from src.config.numeric_clamp_helper import NumericClampHelper
 from src.config.report_value_formatter import ReportValueFormatter
@@ -11,32 +12,29 @@ from src.config.settings_import_report import SettingsImportReport
 from src.config.settings_json_keys import SettingsJsonKeys
 from src.config.settings_schema_constants import SettingsSchemaConstants
 from src.config.settings_schema_migrator import SettingsSchemaMigrator
+from src.dsp_core import ServiceResult, StatusCode
 
 
 def Config_Resolve_Version(
     raw: dict[str, object],
     report: SettingsImportReport,
-) -> dict[str, object] | None:
-    """Gate on schema_version and reuse the migrator for older files."""
+) -> ServiceResult[dict[str, object]]:
+    """Gate on schema_version and reuse the migrator; an error says why the file cannot be read."""
     try:
         key = SettingsJsonKeys.SCHEMA_VERSION
         raw_version = raw.get(key)
         if raw_version is None:
             report.m_add_note(SettingsImportConstants.MSG_VERSION_ABSENT)
-            return raw
+            return ServiceResult.s_Ok(raw)
         parsed = NumericClampHelper.s_ParseInt(raw_version)
         if parsed is None or parsed < SettingsSchemaConstants.MIN_SCHEMA_VERSION:
             report.m_add_note(SettingsImportConstants.MSG_VERSION_UNPARSABLE)
-            return raw
+            return ServiceResult.s_Ok(raw)
         if parsed > SettingsSchemaConstants.CURRENT_SCHEMA_VERSION:
-            report.m_record(
-                key,
-                ImportAction.REJECTED,
-                parsed,
-                None,
-                SettingsImportConstants.MSG_VERSION_FUTURE,
+            report.m_reject(key, parsed, SettingsImportConstants.MSG_VERSION_FUTURE)
+            return ServiceResult.s_Err(
+                SettingsImportConstants.MSG_VERSION_FUTURE, code=StatusCode.INVALID_PARAMETER
             )
-            return None
         if parsed < SettingsSchemaConstants.CURRENT_SCHEMA_VERSION:
             mig_res = SettingsSchemaMigrator.s_Migrate(raw)
             migrated = mig_res.m_get_data()
@@ -46,19 +44,97 @@ def Config_Resolve_Version(
                     ImportAction.SKIPPED,
                     parsed,
                     None,
-                    f"{mig_res.m_get_message()}; merged at the current version instead",
+                    f"{mig_res.m_get_message()}; {SettingsImportConstants.MSG_MIGRATION_SKIPPED}",
                 )
-                return raw
+                return ServiceResult.s_Ok(raw)
             report.m_add_note(
                 SettingsImportConstants.MSG_MIGRATED.format(
                     version=parsed,
                     current=SettingsSchemaConstants.CURRENT_SCHEMA_VERSION,
                 )
             )
-            return migrated
-        return raw
-    except Exception:
-        return None
+            return ServiceResult.s_Ok(Config_Drop_Upgrade_Defaults(raw, migrated))
+        return ServiceResult.s_Ok(raw)
+    except Exception as exc:
+        return ServiceResult.s_Err(
+            f"{SettingsImportConstants.MSG_VERSION_CHECK_FAILED}: {exc}", code=StatusCode.ERROR
+        )
+    finally:
+        pass
+
+
+def Config_Drop_Upgrade_Defaults(
+    raw: dict[str, object], upgraded: dict[str, object]
+) -> dict[str, object]:
+    """Return the upgraded file without the defaults an upgrade filled in.
+
+    A saved settings file needs them; an imported one must not reset what it does not name.
+    """
+    try:
+        kept = dict(upgraded)
+        raw_global = raw.get(SettingsJsonKeys.GLOBAL)
+        new_global = upgraded.get(SettingsJsonKeys.GLOBAL)
+        profile = SettingsJsonKeys.USAGE_PROFILE
+        if isinstance(new_global, dict) and not (
+            isinstance(raw_global, dict) and profile in raw_global
+        ):
+            kept[SettingsJsonKeys.GLOBAL] = {
+                key: value for key, value in new_global.items() if key != profile
+            }
+
+        raw_nodes = raw.get(SettingsJsonKeys.NODES)
+        new_nodes = upgraded.get(SettingsJsonKeys.NODES)
+        if isinstance(raw_nodes, dict) and isinstance(new_nodes, dict):
+            kept[SettingsJsonKeys.NODES] = {
+                raw_id: Config_Drop_Added_Params(raw_id, raw_nodes.get(raw_id), entry)
+                for raw_id, entry in new_nodes.items()
+            }
+
+        raw_layout = raw.get(SettingsJsonKeys.LAYOUT)
+        new_layout = upgraded.get(SettingsJsonKeys.LAYOUT)
+        if isinstance(raw_layout, dict) and isinstance(new_layout, dict):
+            old_places = raw_layout.get(SettingsJsonKeys.NODE_POSITIONS)
+            new_places = new_layout.get(SettingsJsonKeys.NODE_POSITIONS)
+            if isinstance(old_places, dict) and isinstance(new_places, dict):
+                named = {NodeIdNormalizer.s_Normalize(str(raw_id)) for raw_id in old_places}
+                kept[SettingsJsonKeys.LAYOUT] = {
+                    **new_layout,
+                    SettingsJsonKeys.NODE_POSITIONS: {
+                        raw_id: place
+                        for raw_id, place in new_places.items()
+                        if NodeIdNormalizer.s_Normalize(str(raw_id)) in named
+                    },
+                }
+        return kept
+    except Exception as exc:
+        raise ValueError("Failed to drop the defaults of an upgrade") from exc
+    finally:
+        pass
+
+
+def Config_Drop_Added_Params(raw_id: str, raw_entry: object, entry: object) -> object:
+    """Return a node entry of the upgraded file with only the parameters the file explains."""
+    try:
+        if not isinstance(raw_entry, dict) or not isinstance(entry, dict):
+            return entry
+        params = entry.get(SettingsJsonKeys.PARAMS)
+        if not isinstance(params, dict):
+            return entry
+        raw_params = raw_entry.get(SettingsJsonKeys.PARAMS)
+        named = set(raw_params) if isinstance(raw_params, dict) else set()
+        sources = SettingsImportConstants.UPGRADED_FROM.get(
+            NodeIdNormalizer.s_Normalize(raw_id), {}
+        )
+        return {
+            **entry,
+            SettingsJsonKeys.PARAMS: {
+                key: value
+                for key, value in params.items()
+                if key in named or sources.get(key) in named
+            },
+        }
+    except Exception as exc:
+        raise ValueError(f"Failed to read the upgraded node '{raw_id}'") from exc
     finally:
         pass
 
@@ -132,12 +208,11 @@ def Config_Merge_Eq_Presets(
         def record_applied(path: str, old: object, new: object) -> bool:
             """Report one part that was taken over; lists are shown by their shape."""
             try:
-                shape_of = ReportValueFormatter.s_DescribeShape
                 return report.m_record(
                     path,
                     ImportAction.APPLIED,
-                    shape_of(old) if isinstance(old, list) else old,
-                    shape_of(new) if isinstance(new, list) else new,
+                    ReportValueFormatter.s_DescribeShape(old) if isinstance(old, list) else old,
+                    ReportValueFormatter.s_DescribeShape(new) if isinstance(new, list) else new,
                     SettingsImportConstants.MSG_APPLIED,
                 )
             except Exception:
@@ -145,12 +220,10 @@ def Config_Merge_Eq_Presets(
             finally:
                 pass
 
-        reader = EqPresetSectionReader(record_refused, record_applied, can_replace=True)
+        reader = EqPresetSectionReader(record_refused, record_applied)
         return reader.m_read(section, base)
     except Exception as exc:
-        report.m_record(
-            SettingsImportConstants.PATH_EQ_PRESETS, ImportAction.REJECTED, None, None, str(exc)
-        )
+        report.m_reject(ImportReportPaths.EQ_PRESETS, None, str(exc))
         return base
     finally:
         pass

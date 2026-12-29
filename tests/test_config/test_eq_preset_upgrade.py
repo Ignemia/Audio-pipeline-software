@@ -6,15 +6,18 @@ from typing import Any
 
 import pytest
 
+from src.common import NodeIdNormalizer
 from src.config import (
     DefaultSettingsFactory,
     SettingsJsonKeys,
     SettingsSchemaConstants,
     SettingsSchemaMigrator,
-    UserSettingsDocument,
+    SettingsUpgradeV7,
+    StorageConstants,
 )
 from tests.support.eq_preset_library_rig import EqPresetLibraryRig as Rig
 from tests.support.loader_probe import LoaderProbe
+from tests.support.parsed_document import ParsedDocument
 
 SECTION = SettingsJsonKeys.EQ_PRESETS
 
@@ -85,10 +88,7 @@ class TestSchema8Upgrade:
         """ "_activePreset" would otherwise bring the old name back while loading."""
         try:
             raw = self.c_Old(None, [1.0] * 10, _activePreset="warm")
-            document = UserSettingsDocument.s_FromDict(
-                SettingsSchemaMigrator.s_Migrate(raw).m_get_data()
-            ).m_get_data()
-            assert document is not None
+            document = ParsedDocument.s_Of(SettingsSchemaMigrator.s_Migrate(raw).m_get_data())
             assert document.m_get_nodes()["eq"].m_get_active_preset() is None
         except Exception:
             raise
@@ -98,7 +98,7 @@ class TestSchema8Upgrade:
     def test_a_saved_old_file_loads_as_schema_8(self, tmp_path: Path) -> None:
         """Start-up upgrades the file on disk."""
         try:
-            path = tmp_path / SettingsSchemaConstants.SETTINGS_FILENAME
+            path = tmp_path / StorageConstants.SETTINGS_FILENAME
             path.write_text(json.dumps(self.c_Old("far", [2.0] * 10)), encoding="utf-8")
             rig = Rig(tmp_path)
             assert rig.m_equalizer().m_get_active_preset() is None
@@ -135,12 +135,32 @@ class TestSchema8Upgrade:
         """s_Migrate returns an error when any upgrade step returns False."""
         try:
             monkeypatch.setattr(
-                SettingsSchemaMigrator,
-                "c_UpgradeV7ToV8",
-                classmethod(lambda _cls, _upgraded: False),
+                SettingsUpgradeV7, "s_Upgrade", staticmethod(lambda _document: False)
             )
             result = SettingsSchemaMigrator.s_Migrate({"schema_version": 7, "nodes": {}})
             assert result.m_is_err()
+        except Exception:
+            raise
+        finally:
+            pass
+
+    @pytest.mark.parametrize("version", [2, 3, 4, 5, 6, 7, 9])
+    def test_a_step_that_breaks_off_refuses_the_upgrade(
+        self, version: int, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """A half upgraded document must not get the new version number: no step would run again."""
+        try:
+            document = DefaultSettingsFactory.s_CreateDefaultDocument().m_to_dict()
+            document[SettingsJsonKeys.SCHEMA_VERSION] = version
+            document.pop(SettingsJsonKeys.GRAPH)  # its helper always reported failures
+
+            def Run_Out_Of_Memory(_raw_id: str) -> str:
+                """Fail in the middle of a step."""
+                raise MemoryError("no room")
+
+            monkeypatch.setattr(NodeIdNormalizer, "s_Normalize", Run_Out_Of_Memory)
+            result = SettingsSchemaMigrator.s_Migrate(document)
+            assert result.m_get_message() == SettingsSchemaConstants.MSG_MIGRATION_FAILED
         except Exception:
             raise
         finally:

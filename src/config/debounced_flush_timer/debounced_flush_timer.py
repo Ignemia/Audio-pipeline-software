@@ -61,14 +61,25 @@ class DebouncedFlushTimer:
         finally:
             pass
 
-    def m_schedule(self) -> bool:
-        """(Re)start the wait; False once closed."""
+    def m_is_waiting(self) -> bool:
+        """Return True from a schedule until the next cancel, also after the timer has fired."""
+        try:
+            return self.__m_timer is not None
+        except Exception:
+            return False
+        finally:
+            pass
+
+    def m_schedule(self, wait_sec: float | None = None) -> bool:
+        """(Re)start the wait, the usual one unless wait_sec is given; False once closed."""
         try:
             self.m_cancel()
             if self.__m_closed:
                 return False
             timer = threading.Timer(
-                self.__m_debounce_sec, self.__m_run_flush, args=(self.__m_generation,)
+                self.__m_debounce_sec if wait_sec is None else wait_sec,
+                self.__m_run_flush,
+                args=(self.__m_generation,),
             )
             timer.daemon = True
             timer.name = StateStoreConstants.DEBOUNCE_TIMER_NAME

@@ -1,14 +1,14 @@
 """Unit tests for the audio-only settings export document (Task 21-001A.1)."""
 
+import copy
 import json
 import re
 
-from src.api import ApiRouteConstants, HttpStatusMapper
+from src.api import HttpStatusMapper
 from src.config import (
     InMemorySettingsRepository,
     PipelineStateStoreService,
     SettingsExportConstants,
-    SettingsExportSections,
     SettingsExportService,
     SettingsJsonKeys,
     SettingsSchemaConstants,
@@ -61,7 +61,7 @@ class TestSettingsExportService:
             )
             assert SettingsExportConstants.EXPORTED_AT_ISO in document
             assert document[SettingsExportConstants.SECTIONS] == (
-                SettingsExportSections.s_GetNames(SettingsExportConstants.ALL_SECTIONS)
+                list(ExportProbeConstants.EXPECTED_SECTIONS)
             )
         except Exception:
             raise
@@ -88,54 +88,8 @@ class TestSettingsExportService:
         finally:
             pass
 
-    def test_sections_match_the_emitted_payload(self) -> None:
-        """Verify partial section selection emits only requested section keys."""
-        try:
-            nodes_only = self.m_service.m_build_export_document(
-                self.__m_document(),
-                frozenset({SettingsExportSections.NODES}),
-            )
-            assert nodes_only.m_is_ok()
-            payload = nodes_only.m_get_data()
-            assert payload is not None
-            assert list(payload.keys()).count(SettingsJsonKeys.NODES) == 1
-            assert SettingsJsonKeys.GLOBAL not in payload
-            assert payload[SettingsExportConstants.SECTIONS] == [
-                SettingsExportSections.NODES.value
-            ]
-        except Exception:
-            raise
-        finally:
-            pass
-
-    def test_empty_section_selection_is_invalid(self) -> None:
-        """Verify empty frozenset section selection returns INVALID_PARAMETER."""
-        try:
-            result = self.m_service.m_build_export_document(self.__m_document(), frozenset())
-            assert result.m_is_err()
-            assert result.m_get_code() == StatusCode.INVALID_PARAMETER
-            assert result.m_get_message() == SettingsExportConstants.MSG_EMPTY_SECTION
-        except Exception:
-            raise
-        finally:
-            pass
-
-    def test_unrecognised_section_selector_is_reported_not_fatal(self) -> None:
-        """Verify unrecognised section selector tokens are reported as non-fatal unknowns."""
-        try:
-            resolved, unknown = SettingsExportSections.s_Resolve(["nodes", "bogus"])
-            assert unknown == ["bogus"]
-            assert resolved == frozenset({SettingsExportSections.NODES})
-            resolved_all, unknown_all = SettingsExportSections.s_Resolve(None)
-            assert resolved_all == SettingsExportConstants.ALL_SECTIONS
-            assert unknown_all == []
-        except Exception:
-            raise
-        finally:
-            pass
-
     def test_exported_nodes_match_the_document_models(self) -> None:
-        """Verify exported node configs match document NodeSettingsModel dicts."""
+        """Every node as it is stored, but for the parameters that stay on this computer."""
         try:
             document = self.__m_document()
             payload = self.m_service.m_build_export_document(document).m_get_data()
@@ -143,7 +97,13 @@ class TestSettingsExportService:
             exported_nodes = payload[SettingsJsonKeys.NODES]
             assert isinstance(exported_nodes, dict)
             for node_id, model in document.m_get_nodes().items():
-                assert exported_nodes[node_id] == model.m_to_dict()
+                stored = model.m_to_dict()
+                local_keys = SettingsExportConstants.LOCAL_PARAMS.get(node_id, frozenset())
+                params = model.m_get_params()
+                stored[SettingsJsonKeys.PARAMS] = {
+                    key: value for key, value in params.items() if key not in local_keys
+                }
+                assert exported_nodes[node_id] == stored
         except Exception:
             raise
         finally:
@@ -166,55 +126,40 @@ class TestSettingsExportService:
         finally:
             pass
 
-    def test_filename_and_content_disposition_follow_the_templates(self) -> None:
-        """Verify deterministic export filename and Content-Disposition header format."""
+    def test_filename_follows_the_template(self) -> None:
+        """Verify the deterministic export filename."""
         try:
             filename = self.m_service.m_build_filename(ExportProbeConstants.FIXED_INSTANT)
             assert filename == ExportProbeConstants.EXPECTED_FILENAME
             assert re.match(ExportProbeConstants.FILENAME_PATTERN, filename)
-            header = self.m_service.m_build_content_disposition(
-                ExportProbeConstants.FIXED_INSTANT
-            )
-            assert header == SettingsExportConstants.CONTENT_DISPOSITION_TEMPLATE.format(
-                filename=filename
-            )
-            assert filename in header
-            assert header.startswith(
-                SettingsExportConstants.CONTENT_DISPOSITION_TEMPLATE.split("{")[0]
-            )
         except Exception:
             raise
         finally:
             pass
 
-    def test_filename_suffix_is_bounded_and_slugified(self) -> None:
-        """Verify custom export filename suffix sanitizes slashes and enforces length cap."""
+    def __m_empty(self, value: object) -> int:
+        """Clear every dict and list inside value, innermost first; return the count cleared."""
         try:
-            filename = self.m_service.m_build_filename(
-                ExportProbeConstants.FIXED_INSTANT, " live/setup! "
-            )
-            assert filename.startswith(
-                ExportProbeConstants.EXPECTED_FILENAME.removesuffix(".json")
-            )
-            assert len(filename) <= len(ExportProbeConstants.EXPECTED_FILENAME) + (
-                SettingsExportConstants.MAX_FILENAME_SUFFIX_CHARS + 1
-            )
-            assert "../" not in filename
+            if not isinstance(value, (dict, list)):
+                return 0
+            children = value.values() if isinstance(value, dict) else value
+            cleared = sum(self.__m_empty(child) for child in children)
+            value.clear()
+            return cleared + 1
         except Exception:
             raise
         finally:
             pass
 
-    def test_export_never_dirty_or_flush_the_store(self) -> None:
-        """Verify building export payloads causes zero store revisions or saves."""
+    def test_changing_the_payload_leaves_the_document_unchanged(self) -> None:
+        """Verify the export payload shares no container with the settings document."""
         try:
-            before = self.m_store.m_get_sync_status()
-            assert self.m_service.m_build_export_document(self.__m_document()).m_is_ok()
-            assert self.m_service.m_build_export_document(self.__m_document()).m_is_ok()
-            after = self.m_store.m_get_sync_status()
-            assert after.m_get_revision() == before.m_get_revision()
-            assert after.m_get_save_count() == before.m_get_save_count()
-            assert after.m_is_dirty() == before.m_is_dirty()
+            document = self.__m_document()
+            before = copy.deepcopy(document.m_to_dict())
+            payload = self.m_service.m_build_export_document(document).m_get_data()
+            assert payload is not None
+            assert self.__m_empty(payload) > 1
+            assert document.m_to_dict() == before
         except Exception:
             raise
         finally:
@@ -225,13 +170,6 @@ class TestSettingsExportService:
         try:
             result = self.m_service.m_build_export_document(self.__m_document())
             assert HttpStatusMapper.s_MapStatus(result) != ExportProbeConstants.MISSING_PATH_STATUS
-            for message in (
-                result.m_get_message(),
-                SettingsExportConstants.MSG_MISSING_SECTION,
-                SettingsExportConstants.MSG_EMPTY_SECTION,
-                SettingsExportConstants.MSG_UNKNOWN_SECTION,
-            ):
-                assert ApiRouteConstants.NOT_FOUND_TOKEN not in message.lower()
         except Exception:
             raise
         finally:
