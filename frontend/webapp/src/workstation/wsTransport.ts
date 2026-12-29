@@ -2,6 +2,7 @@
 import { computed } from 'vue';
 import { AecEchoTestBurstPlayer } from '../audio/AecEchoBurstPlayer';
 import { BrowserAudioMonitorPlayer } from '../audio/MonitorRingWorklet';
+import { APP_SAMPLE_RATE_LABEL } from '../constants/audioConstants';
 import { compareHash } from '../constants/appTabs';
 import { APP_NOT_RUNNING_TOAST, TOAST_RECORDING_LINK_MS } from '../constants/toastConstants';
 import { createSpeakerShare, type PausableMonitor } from './speakerShare';
@@ -103,7 +104,7 @@ export async function toggleMonitor(): Promise<boolean> {
       const streamUrl = (data && typeof data.stream_url === 'string' && data.stream_url) || '/api/audio/monitor/stream';
       await player.start(streamUrl, (reason) => handleMonitorStreamEnded(reason));
       const target = player.getOutputDevice() ? globalState.phones : 'active browser output';
-      showToast(`🎧 Live browser monitoring active (48 kHz mono → ${target})`, 'success');
+      showToast(`🎧 Live browser monitoring active (${APP_SAMPLE_RATE_LABEL} mono → ${target})`, 'success');
     } else {
       await player.stop();
       showToast('Monitoring paused');

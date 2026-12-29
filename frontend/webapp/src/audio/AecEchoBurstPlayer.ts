@@ -1,6 +1,7 @@
 // Echo test sound of the echo canceller.
 // Plays a 120 ms alignment chirp followed by a speech-cadence band-limited noise burst so the
 // AEC node has a speaker reference to converge on. Pauses and resumes browser monitoring around it.
+import { APP_SAMPLE_RATE } from '../constants/audioConstants';
 import type { PausableMonitor } from '../workstation/speakerShare';
 
 /** The monitor the echo test plays beside; it is told when the test starts and ends. */
@@ -11,7 +12,6 @@ export interface AecBurstMonitorHost extends PausableMonitor {
 /** Plays a short sound through the speakers, so that the echo canceller has an echo to remove. */
 export class AecEchoTestBurstPlayer {
   static DURATION_SEC = 2.5;
-  static SAMPLE_RATE = 48000;
   static CHIRP_SEC = 0.12;
   static CHIRP_START_HZ = 600;
   static CHIRP_SWEEP_HZ = 1200;
@@ -57,7 +57,7 @@ export class AecEchoTestBurstPlayer {
     if (this.audioCtx.state === 'suspended') {
       await this.audioCtx.resume();
     }
-    const sampleRate = this.audioCtx.sampleRate || AecEchoTestBurstPlayer.SAMPLE_RATE;
+    const sampleRate = this.audioCtx.sampleRate || APP_SAMPLE_RATE;
     const totalSamples = Math.floor(sampleRate * AecEchoTestBurstPlayer.DURATION_SEC);
     const buffer = this.audioCtx.createBuffer(1, totalSamples, sampleRate);
     const samples = buffer.getChannelData(0);

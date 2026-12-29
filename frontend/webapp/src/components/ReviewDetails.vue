@@ -2,7 +2,8 @@
 // The numbers of a take and the settings it was recorded with.
 import { computed } from 'vue';
 import { NODE_CATALOG_META } from '../constants/pipelineDefaults';
-import { DEFAULT_SAMPLE_RATE, micNameOf } from '../review/reviewFormat';
+import { APP_SAMPLE_RATE } from '../constants/audioConstants';
+import { micNameOf } from '../review/reviewFormat';
 import { isNodeOn, snapshotDetails, snapshotText } from '../review/reviewSnapshot';
 import type { RecordingTake } from '../types/review';
 import { withMinusSign } from '../workstation/minusSign';
@@ -48,7 +49,7 @@ const snapshot = computed(() => {
     </div>
     <div class="ra-kpi-card">
       <div class="ra-kpi-label">Sample Rate</div>
-      <div id="kpi-sr" class="ra-kpi-val">{{ Number(take.sample_rate || DEFAULT_SAMPLE_RATE).toLocaleString() }} Hz</div>
+      <div id="kpi-sr" class="ra-kpi-val">{{ Number(take.sample_rate || APP_SAMPLE_RATE).toLocaleString() }} Hz</div>
     </div>
     <div class="ra-kpi-card">
       <div class="ra-kpi-label">Aligned Frames</div>

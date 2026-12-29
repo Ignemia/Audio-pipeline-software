@@ -1,7 +1,7 @@
 // Texts of the Compare view.
+import { APP_SAMPLE_RATE } from '../constants/audioConstants.ts';
 import type { RecordingTake } from '../types/review.ts';
 
-export const DEFAULT_SAMPLE_RATE = 48000;
 const MS_PER_DAY = 86_400_000;
 
 /** Minutes, seconds and hundredths, such as 0:04.84. */
@@ -26,7 +26,7 @@ export function formatCreated(iso: string | undefined, now: Date = new Date()): 
 
 /** "48 kHz" or "44.1 kHz"; takes without a saved rate were recorded at 48 kHz. */
 export function formatSampleRate(hz: number | undefined): string {
-  return `${Number(hz || DEFAULT_SAMPLE_RATE) / 1000} kHz`;
+  return `${Number(hz || APP_SAMPLE_RATE) / 1000} kHz`;
 }
 
 /** The microphone a take was made with; empty when it is not known. */

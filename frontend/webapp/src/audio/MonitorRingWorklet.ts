@@ -1,6 +1,10 @@
 // Live monitor playback in the browser.
 // Streams float32 mono PCM from /api/audio/monitor/stream into an AudioWorklet ring buffer,
 // falling back to scheduled AudioBufferSourceNodes when AudioWorklet is unavailable.
+import {
+  APP_SAMPLE_RATE, DEFAULT_BLOCK_SAMPLES, MAX_SAMPLE_RATE, MIN_SAMPLE_RATE, MONITOR_MIN_MAX_QUEUED_SAMPLES,
+  MONITOR_MIN_QUEUED_SAMPLES, MONITOR_QUEUE_HEADROOM_SAMPLES, MONITOR_STARVED_FADE,
+} from '../constants/audioConstants';
 /** Told why the monitor stream ended on its own. */
 type StreamEndedHandler = (reason: string) => void;
 /** Told which output could not be opened. */
@@ -13,7 +17,6 @@ interface SinkCapableAudioContext extends AudioContext {
 
 /** Plays the live monitor stream of the app in this page. */
 export class BrowserAudioMonitorPlayer {
-  static SAMPLE_RATE = 48000;
   static BYTES_PER_SAMPLE = 4;
   static JITTER_CUSHION_SEC = 0.045;
   static MAX_LAG_SEC = 0.16;
@@ -28,10 +31,8 @@ class MonitorRingProcessor extends AudioWorkletProcessor {
     this.writePos = 0;
     this.readPos = 0;
     this.primed = false;
-    const initBuf = (options && options.processorOptions && options.processorOptions.engineBufferSize) || 128;
-    this.primeSamples = Math.max(768, initBuf);
-    this.targetQueued = Math.max(768, initBuf);
-    this.maxQueued = Math.min(this.cap - 1024, Math.max(1536, initBuf * 2 + 1024));
+    const initBuf = options && options.processorOptions && options.processorOptions.engineBufferSize;
+    this.setBuffer(initBuf || ${DEFAULT_BLOCK_SAMPLES});
     this.lastOut = 0.0;
     this.srcRate = (options && options.processorOptions && options.processorOptions.streamSampleRate) || sampleRate;
     this.fracPhase = 0.0;
@@ -43,10 +44,7 @@ class MonitorRingProcessor extends AudioWorkletProcessor {
         return;
       }
       if (msg.type === 'bufferSize' && Number.isFinite(msg.bufferSize) && msg.bufferSize > 0) {
-        const b = Math.round(msg.bufferSize);
-        this.primeSamples = Math.max(768, b);
-        this.targetQueued = Math.max(768, b);
-        this.maxQueued = Math.min(this.cap - 1024, Math.max(1536, b * 2 + 1024));
+        this.setBuffer(Math.round(msg.bufferSize));
         return;
       }
       if (msg.type === 'reset') {
@@ -77,6 +75,13 @@ class MonitorRingProcessor extends AudioWorkletProcessor {
     };
   }
 
+  setBuffer(block) {
+    this.primeSamples = Math.max(${MONITOR_MIN_QUEUED_SAMPLES}, block);
+    this.targetQueued = this.primeSamples;
+    const ceiling = block * 2 + ${MONITOR_QUEUE_HEADROOM_SAMPLES};
+    this.maxQueued = Math.min(this.cap - ${MONITOR_QUEUE_HEADROOM_SAMPLES}, Math.max(${MONITOR_MIN_MAX_QUEUED_SAMPLES}, ceiling));
+  }
+
   process(_inputs, outputs) {
     const out = outputs[0] && outputs[0][0];
     if (!out) return true;
@@ -87,7 +92,7 @@ class MonitorRingProcessor extends AudioWorkletProcessor {
         this.readPos = this.writePos;
       }
       for (let i = 0; i < out.length; i++) {
-        this.lastOut *= 0.92;
+        this.lastOut *= ${MONITOR_STARVED_FADE};
         out[i] = this.lastOut;
       }
       return true;
@@ -103,7 +108,7 @@ class MonitorRingProcessor extends AudioWorkletProcessor {
           out[i] = s;
         } else {
           this.primed = false;
-          this.lastOut *= 0.92;
+          this.lastOut *= ${MONITOR_STARVED_FADE};
           out[i] = this.lastOut;
         }
       }
@@ -129,7 +134,7 @@ class MonitorRingProcessor extends AudioWorkletProcessor {
         this.primed = false;
         this.readPos = this.writePos;
         this.fracPhase = 0.0;
-        this.lastOut *= 0.92;
+        this.lastOut *= ${MONITOR_STARVED_FADE};
         out[i] = this.lastOut;
       }
     }
@@ -146,8 +151,8 @@ registerProcessor('monitor-ring-processor', MonitorRingProcessor);
   private abortController: AbortController | null = null;
   private nextPlayTime = 0;
   private active = false;
-  private streamSampleRate = BrowserAudioMonitorPlayer.SAMPLE_RATE;
-  private engineBufferSize = 128;
+  private streamSampleRate = APP_SAMPLE_RATE;
+  private engineBufferSize = DEFAULT_BLOCK_SAMPLES;
   private onStreamEnded: StreamEndedHandler | null = null;
   private sinkId = ''; // the device the user chose; kept when setSinkId fails so later contexts retry it
   private appliedSinkId = ''; // the device the open context actually plays on
@@ -232,8 +237,8 @@ registerProcessor('monitor-ring-processor', MonitorRingProcessor);
   }
 
   /** Make and resume the audio context and its worklet; needs a click of the user. */
-  public async prepareAudioContext(preferredRate: number = BrowserAudioMonitorPlayer.SAMPLE_RATE): Promise<boolean> {
-    const targetRate = Number.isFinite(preferredRate) && preferredRate >= 8000 ? preferredRate : BrowserAudioMonitorPlayer.SAMPLE_RATE;
+  public async prepareAudioContext(preferredRate: number = APP_SAMPLE_RATE): Promise<boolean> {
+    const targetRate = Number.isFinite(preferredRate) && preferredRate >= MIN_SAMPLE_RATE ? preferredRate : APP_SAMPLE_RATE;
     if (!this.audioCtx || this.audioCtx.state === 'closed') {
       const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
       try {
@@ -322,7 +327,7 @@ registerProcessor('monitor-ring-processor', MonitorRingProcessor);
         return false;
       }
       const rawRate = parseInt(response.headers.get('X-Audio-Sample-Rate') || '', 10);
-      if (Number.isFinite(rawRate) && rawRate >= 8000 && rawRate <= 192000) {
+      if (Number.isFinite(rawRate) && rawRate >= MIN_SAMPLE_RATE && rawRate <= MAX_SAMPLE_RATE) {
         this.streamSampleRate = rawRate;
         if (this.workletReady && this.workletNode) {
           this.workletNode.port.postMessage({ type: 'rate', sampleRate: rawRate });
@@ -373,7 +378,7 @@ registerProcessor('monitor-ring-processor', MonitorRingProcessor);
       this.workletNode.port.postMessage(floatSamples, [floatSamples.buffer]);
       return true;
     }
-    const sampleRate = this.streamSampleRate || BrowserAudioMonitorPlayer.SAMPLE_RATE;
+    const sampleRate = this.streamSampleRate || APP_SAMPLE_RATE;
     const buf = this.audioCtx.createBuffer(1, floatSamples.length, sampleRate);
     buf.getChannelData(0).set(floatSamples);
     const src = this.audioCtx.createBufferSource();
