@@ -25,7 +25,6 @@ from src.dsp_nodes.default_node_catalog import DefaultNodeCatalog
 from src.dsp_nodes.gate import GateConstants, GateParamKeys
 from src.dsp_nodes.highpass import HpfConstants, HpfParamKeys, HpfSlopeOrder
 from src.dsp_nodes.io_common import IoNodeConstants, IoNodeParamKeys
-from src.dsp_nodes.limiter import LimiterConstants, LimiterParamKeys, LimiterReactionMode
 
 
 class DefaultSettingsFactory:
@@ -117,15 +116,7 @@ class DefaultSettingsFactory:
             CompressorParamKeys.AUTO_RELEASE: CompressorConstants.DEFAULT_AUTO_RELEASE,
         },
         NodeIds.EQ: SettingsNodeRules.s_GetDefaults(NodeIds.EQ),
-        NodeIds.LIMITER: {
-            LimiterParamKeys.CEILING: LimiterConstants.DEFAULT_CEILING_DB,
-            LimiterParamKeys.RELEASE: LimiterConstants.DEFAULT_RELEASE_MS,
-            LimiterParamKeys.LOOKAHEAD: LimiterConstants.DEFAULT_LOOKAHEAD_MS,
-            LimiterParamKeys.HOLD_MS: LimiterConstants.DEFAULT_HOLD_MS,
-            LimiterParamKeys.REACTION_MODE: LimiterReactionMode.FAST.value,
-            LimiterParamKeys.TRUE_PEAK: LimiterConstants.DEFAULT_TRUE_PEAK,
-            LimiterParamKeys.AUTO_RELEASE: LimiterConstants.DEFAULT_AUTO_RELEASE,
-        },
+        NodeIds.LIMITER: SettingsNodeRules.s_GetDefaults(NodeIds.LIMITER),
         NodeIds.OUTPUT: {
             IoNodeParamKeys.GAIN: 0.0,
             IoNodeParamKeys.OUTPUT_CAP: 0.0,
