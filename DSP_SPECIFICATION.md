@@ -510,7 +510,7 @@ Grounded in [`docs/dsp_research/acoustic_echo_cancellation.md`](./docs/dsp_resea
 | `tailMs` | ms | `[32, 256]` | `128` | Echo tail covered by the filter partitions |
 | `delayMode` | Enum | `auto` \| `manual` | `auto` | Bulk delay estimate or fixed value |
 | `manualDelayMs` | ms | `[0, 250]` | `0` | Used when `delayMode` is `manual` |
-| `stepSize` | scalar | `[0.05, 0.85]` | `0.45` | Highest adaptation step |
+| `stepSize` | scalar | `[0.05, 0.85]` | `0.45` | Highest adaptation step: used as `1.65 * stepSize`, limited to `[0.20, 0.85]`, so values below about `0.12` and above about `0.52` change nothing more |
 | `dtdSensitivity` | scalar | `[0.10, 0.90]` | `0.55` | Double-talk detector |
 | `resDepthDb` | dB | `[0, 36]` | `18` | Residual echo suppression depth |
 | `gainFloorDb` | dB | `[-60, -6]` | `-24` | Lowest gain of the spectral post-filter |
