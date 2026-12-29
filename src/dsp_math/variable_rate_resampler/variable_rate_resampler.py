@@ -90,15 +90,6 @@ class VariableRateResampler:
         finally:
             pass
 
-    def m_get_group_delay_src_samples(self) -> float:
-        """Return linear-phase FIR interpolation half-span in source samples."""
-        try:
-            return float(self.__m_half - 1)
-        except Exception:
-            return DspConstants.ZERO
-        finally:
-            pass
-
     def m_is_unity_passthrough_ready(self, ratio_corr: float = DspConstants.UNITY) -> bool:
         """Return True when integer-aligned unity rate allows zero-transient passthrough."""
         try:

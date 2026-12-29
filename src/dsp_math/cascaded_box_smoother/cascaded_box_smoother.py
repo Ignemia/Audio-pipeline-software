@@ -129,24 +129,6 @@ class CascadedBoxSmoother:
         finally:
             pass
 
-    def m_get_span_samples(self) -> int:
-        """Return smoothing span S = L_sm - 1 in samples."""
-        try:
-            return self.__m_span_samples
-        except Exception:
-            return 0
-        finally:
-            pass
-
-    def m_get_kernel_length(self) -> int:
-        """Return total cascaded FIR kernel length L_sm = S + 1 in samples."""
-        try:
-            return self.__m_span_samples + 1
-        except Exception:
-            return 1
-        finally:
-            pass
-
     def m_reset(self, initial_value: float = DspConstants.ZERO) -> bool:
         """Fill every stage delay history with clamped finite quantized initial_value."""
         try:

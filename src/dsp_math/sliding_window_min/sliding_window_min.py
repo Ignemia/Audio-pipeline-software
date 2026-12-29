@@ -90,15 +90,6 @@ class SlidingWindowMin:
         finally:
             pass
 
-    def m_get_window_len(self) -> int:
-        """Return configured causal window length W."""
-        try:
-            return self.__m_window_len
-        except Exception:
-            return self.MIN_WINDOW_LEN
-        finally:
-            pass
-
     def m_reset(self) -> bool:
         """Clear the carried history back to the +inf sentinel state."""
         try:

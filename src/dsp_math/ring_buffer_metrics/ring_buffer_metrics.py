@@ -49,15 +49,6 @@ class RingBufferMetrics:
         finally:
             pass
 
-    def m_get_fill_ratio(self) -> float:
-        """Return normalized fill ratio in [0.0, 1.0]."""
-        try:
-            return self.__m_fill_ratio
-        except Exception:
-            return DspConstants.ZERO
-        finally:
-            pass
-
     def m_get_overrun_count(self) -> int:
         """Return cumulative producer overrun events."""
         try:

@@ -21,13 +21,12 @@ class TestBiquadSosCascadeInPlace:
         finally:
             pass
 
-    def test_t_bsc_01_section_count_and_output_unchanged(self) -> None:
-        """T-BSC-01: m_get_section_count exists; output equals scipy sosfilt with carried state."""
+    def test_t_bsc_01_output_unchanged(self) -> None:
+        """T-BSC-01: the output equals scipy sosfilt with carried state."""
         try:
             casc = BiquadSosCascade()
             sos = self.c_Sos(K.DEFAULT_CUTOFF_HZ)
             assert casc.m_set_sos(sos)
-            assert casc.m_get_section_count() == 2
             x = np.random.default_rng(1).standard_normal(4 * K.BLOCK).astype(np.float32)
             out = np.zeros_like(x)
             for s in range(0, x.shape[0], K.BLOCK):

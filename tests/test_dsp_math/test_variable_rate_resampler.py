@@ -5,12 +5,14 @@ import math
 import numpy as np
 import pytest
 
-from src.dsp_math import VariableRateResampler
+from src.dsp_math import ClockDriftConstants, VariableRateResampler
 from tests.support.allocation_meter import AllocationMeter
 
 
 class TestVariableRateResampler:
     """Verifies multi-tone SNR, cross-rate synthesis, chunk continuity, and NaN/Inf scrubbing."""
+
+    GROUP_DELAY: float = ClockDriftConstants.TAPS / 2.0 - 1.0  # in source samples
 
     def test_high_snr_across_voice_and_upper_band_at_drifted_rate(self) -> None:
         """Verify >80 dB SNR across 1k-12k tones under +150 ppm drift."""
@@ -26,7 +28,7 @@ class TestVariableRateResampler:
             for freq_hz in (1000.0, 4000.0, 8000.0, 12000.0):
                 resamp.m_reset()
                 src_sig = np.sin(2.0 * math.pi * freq_hz * t_src).astype(np.float32)
-                phase0 = resamp.m_get_group_delay_src_samples()
+                phase0 = self.GROUP_DELAY
                 chunks: list[np.ndarray] = []
                 src_ptr = 0
                 out_dst = np.zeros(out_blk, dtype=np.float32)
@@ -73,7 +75,7 @@ class TestVariableRateResampler:
             rendered = np.concatenate(chunks).astype(np.float64)
             idx_out = np.arange(500, rendered.shape[0], dtype=np.float64)
             step = float(src_sr) / float(dst_sr)
-            src_coords = (resamp.m_get_group_delay_src_samples() + idx_out * step) - 16.0
+            src_coords = (self.GROUP_DELAY + idx_out * step) - 16.0
             expected = np.sin(2.0 * math.pi * 1000.0 * (src_coords / float(src_sr)))
             err = rendered[500:] - expected
             snr_db = 10.0 * math.log10(

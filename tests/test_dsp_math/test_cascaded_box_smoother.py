@@ -13,8 +13,6 @@ class TestCascadedBoxSmoother:
         try:
             span = 72
             smoother = CascadedBoxSmoother(span_samples=span, initial_value=0.0)
-            assert smoother.m_get_span_samples() == span
-            assert smoother.m_get_kernel_length() == span + 1
             impulse = np.zeros(128, dtype=np.float64)
             impulse[0] = 1.0
             ir = np.zeros_like(impulse)

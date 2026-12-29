@@ -45,15 +45,6 @@ class BiquadSosCascade:
         finally:
             pass
 
-    def m_get_section_count(self) -> int:
-        """Return the number of active second-order sections."""
-        try:
-            return self.__m_sections
-        except Exception:
-            return 0
-        finally:
-            pass
-
     def m_reset(self) -> bool:
         """Zero out DF2T section state registers."""
         try:

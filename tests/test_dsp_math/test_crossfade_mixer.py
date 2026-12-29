@@ -15,7 +15,6 @@ class TestCrossfadeMixer:
             mixer = ParametricCrossfader(
                 48000, AuditionConstants.CROSSFADE_MS, 128, FadeCurve.RAISED_COSINE
             )
-            assert mixer.m_get_fade_length() == 240
             assert mixer.m_is_active() is False
 
             prev_sig = np.full(128, -0.5, dtype=np.float32)

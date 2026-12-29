@@ -58,15 +58,6 @@ class ParametricCrossfader:
         finally:
             pass
 
-    def m_get_fade_length(self) -> int:
-        """Return the fade length in samples."""
-        try:
-            return self.__m_fade_len
-        except Exception:
-            return 0
-        finally:
-            pass
-
     def m_start(self) -> bool:
         """Arm a fresh fade starting at its first sample."""
         try:

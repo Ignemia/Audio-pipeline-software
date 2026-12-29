@@ -54,7 +54,6 @@ class TestSlidingWindowMin:
         """Verify reset, minimum window clamping, and zero-count processing guard."""
         try:
             sw = SlidingWindowMin(window_len=12)
-            assert sw.m_get_window_len() == 12
             out = np.zeros(2)
             assert sw.m_process_block_into(np.array([-10.0, 0.0]), out, 2) == 2
             np.testing.assert_array_equal(out, [-10.0, -10.0])
@@ -62,7 +61,8 @@ class TestSlidingWindowMin:
             assert sw.m_process_block_into(np.zeros(2), out, 2) == 2
             np.testing.assert_array_equal(out, [0.0, 0.0])
             assert sw.m_configure(0) is True
-            assert sw.m_get_window_len() == 1
+            assert sw.m_process_block_into(np.array([-10.0, 0.0]), out, 2) == 2
+            np.testing.assert_array_equal(out, [-10.0, 0.0])
             assert sw.m_process_block_into(np.zeros(4), np.zeros(4), 0) == 0
         except Exception:
             raise

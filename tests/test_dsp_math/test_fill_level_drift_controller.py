@@ -50,7 +50,7 @@ class TestFillLevelDriftController:
         try:
             ctrl = FillLevelDriftController()
             assert ctrl.m_configure(44100, 882.0)
-            assert ctrl.m_get_target_fill_samples() == 882.0
+            assert ctrl.m_update(882.0, 128) == 1.0
             for _ in range(500):
                 ctrl.m_update(4000, 128)
             assert ctrl.m_get_drift_ppm() != 0.0

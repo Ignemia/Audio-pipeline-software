@@ -101,15 +101,6 @@ class FillLevelDriftController:
         finally:
             pass
 
-    def m_get_target_fill_samples(self) -> float:
-        """Return the configured target fill in samples."""
-        try:
-            return self.__m_target
-        except Exception:
-            return DspConstants.UNITY
-        finally:
-            pass
-
     def m_reset(self) -> bool:
         """Clear the integrator, smoothing state and elapsed time."""
         try:

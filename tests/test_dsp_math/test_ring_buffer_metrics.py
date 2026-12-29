@@ -12,7 +12,6 @@ class TestRingBufferMetrics:
             metrics = RingBufferMetrics(1024, 341, 2, 5)
             assert metrics.m_get_capacity() == 1024 and metrics.m_get_unread_samples() == 341
             assert metrics.m_get_overrun_count() == 2 and metrics.m_get_underrun_count() == 5
-            assert metrics.m_get_fill_ratio() == 341 / 1024
             assert metrics.m_to_dict() == {
                 RingBufferKeys.CAPACITY: 1024,
                 RingBufferKeys.UNREAD_SAMPLES: 341,
@@ -28,7 +27,7 @@ class TestRingBufferMetrics:
     def test_no_capacity_means_empty(self) -> None:
         """A capacity of zero never divides."""
         try:
-            assert RingBufferMetrics(0, 0, 0, 0).m_get_fill_ratio() == 0.0
+            assert RingBufferMetrics(0, 0, 0, 0).m_to_dict()[RingBufferKeys.FILL_RATIO] == 0.0
         except Exception:
             raise
         finally:
