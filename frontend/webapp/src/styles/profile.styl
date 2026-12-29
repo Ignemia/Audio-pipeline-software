@@ -70,6 +70,14 @@
   gap: 12px;
 }
 
+// The name of a microphone inside a sentence; a long one must not give the text another line
+.ra-profile-mic {
+  display: inline-block;
+  max-width: 40ch;
+  vertical-align: bottom;
+  ra-ellipsis()
+}
+
 // The profile card in the settings
 .ra-profile-card {
   card-frame()

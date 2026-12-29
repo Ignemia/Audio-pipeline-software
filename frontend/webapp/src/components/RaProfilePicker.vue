@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue';
-import { LOW_QUALITY_MIC_HINT } from '../constants/micConstants';
 import { EARBUDS_QUESTION, OTHERS_HEAR_HINT } from '../constants/profileText';
 import { audioDevices } from '../workstation/audioDevices';
 import { isLowQualityMic } from '../workstation/micOptions';
@@ -20,7 +19,7 @@ const profile = computed(() => findProfile(chosen.value) ?? null);
 const isDone = computed(() => Boolean(profile.value) && profileStore.current === chosen.value);
 /** Only then do other programs get the voice with the filters. */
 const isStreaming = computed(() => outputRouting.master?.state === 'streaming');
-const micHint = computed(() => isLowQualityMic(audioDevices.inputDevices.find((dev) => dev.name === globalState.mic)));
+const hasWeakMic = computed(() => isLowQualityMic(audioDevices.inputDevices.find((dev) => dev.name === globalState.mic)));
 
 watch(() => profileStore.open, (open) => {
   if (open) chosen.value = profileStore.current;
@@ -58,7 +57,9 @@ watch(() => profileStore.open, (open) => {
           <div class="ra-hint">{{ item.text }}</div>
         </div>
       </div>
-      <div v-if="micHint" id="ra-profile-mic-hint" class="ra-warning"><span>{{ LOW_QUALITY_MIC_HINT }}</span></div>
+      <div v-if="hasWeakMic" id="ra-profile-mic-hint" class="ra-warning">
+        <span>Your microphone <b class="ra-profile-mic" :title="globalState.mic">{{ globalState.mic }}</b> only delivers telephone quality, as Bluetooth headsets do during calls. You can choose another one in Settings.</span>
+      </div>
     </div>
     <div class="ra-modal__footer">
       <!-- Below the cards it would be cut off in a small window; the footer never scrolls. -->

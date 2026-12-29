@@ -319,7 +319,7 @@ The same eight setups are the list **Set Up Everything at Once** on the Settings
 
 The other five use 60 ms of speech gate look-ahead to keep calls quick. Afterwards the window says that others hear the filters only through a virtual input chosen under **Virtual Output**; once one is streaming, it shows the total delay to enter in OBS instead.
 
-**Low-quality microphone hint:** a microphone that runs at 24 kHz or less, such as Bluetooth earbuds in a call, shows a hint in the microphone popup and in this window.
+**Low-quality microphone hint:** a microphone that runs at 24 kHz or less, such as Bluetooth earbuds in a call, shows a hint in the microphone popup and in this window. Here the hint names the microphone and says that another one can be chosen in Settings.
 
 ---
 

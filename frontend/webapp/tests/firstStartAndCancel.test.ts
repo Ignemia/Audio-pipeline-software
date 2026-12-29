@@ -256,3 +256,20 @@ test('the answered question says that others need a virtual input, and the delay
   engineHealth.voiceDelayMs = 0;
   Object.assign(profileStore, { open: false, profiles: [], current: '' });
 });
+
+test('the question names the microphone that only delivers telephone quality', async () => {
+  const mic = globalState.mic;
+  audioDevices.inputDevices = [{ name: 'Desk mic', rates: [48000] }, { name: 'Earbuds', rates: [16000] }] as never;
+  Object.assign(profileStore, { open: true, profiles: [] });
+  const { page, unmount } = mountComponent(RaProfilePicker);
+  globalState.mic = 'Earbuds';
+  await nextTick();
+  assert.match(page.find('#ra-profile-mic-hint').textContent, /Your microphone Earbuds only delivers telephone quality.*another one in Settings/);
+  globalState.mic = 'Desk mic';
+  await nextTick();
+  assert.equal(page.findAll('#ra-profile-mic-hint').length, 0);
+  unmount();
+  audioDevices.inputDevices = [];
+  globalState.mic = mic;
+  profileStore.open = false;
+});

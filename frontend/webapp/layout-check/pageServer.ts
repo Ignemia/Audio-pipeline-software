@@ -31,8 +31,8 @@ const EVERY_NODE = {
   audition: { mode: 'multi', selected_node_ids: [] },
 };
 
-/** A Bluetooth headset during a call. */
-const WEAK_MIC = { rates: [16000] };
+/** A Bluetooth headset during a call, with a long name. */
+const WEAK_MIC = { name: 'Headset Microphone (WH-1000XM5 Hands-Free AG Audio)', rates: [16000] };
 
 /** The answer to a request, from the samples; the saved window has the size that is checked. */
 function answerTo(key: string, { size, shown, setup, hasWeakMic }: Served): object {
@@ -40,6 +40,7 @@ function answerTo(key: string, { size, shown, setup, hasWeakMic }: Served): obje
   const data = structuredClone(known ? samples[known].data : {});
   if (key === 'GET /api/profiles') data.current = setup;
   if (key === 'GET /api/devices' && hasWeakMic) for (const mic of data.inputs as object[]) Object.assign(mic, WEAK_MIC);
+  if (data.settings?.global && hasWeakMic) data.settings.global.input_device_name = WEAK_MIC.name;
   if (key === 'GET /api/state') Object.assign(data, shown.isCrowded ? LONG_READINGS : {}, shown.state);
   if (shown.isCrowded && key === 'POST /api/audition') Object.assign(data, LONG_AUDITION);
   if (shown.isCrowded && data.settings?.nodes) data.settings.nodes.speech_gate.params.gateMode = 'observe';
