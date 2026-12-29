@@ -19,6 +19,7 @@ from src.dsp_nodes.passthrough import PassthroughAudioNode
 from src.dsp_nodes.speech_gate import SpeechGateNode
 from src.dsp_nodes.speech_gate.vad_inference_worker import VadInferenceWorker
 from src.dsp_nodes.speech_gate.vad_runner_factory import VadRunnerFactory
+from tests.support.audition_switcher import AuditionSwitcher
 from tests.support.recording_dsp_log_sink import RecordingDspLogSink
 from tests.support.scripted_vad_runner import ScriptedVadRunner
 from tests.support.thread_spy import ThreadSpy
@@ -91,7 +92,7 @@ class TestSoloCloneWorkers:
         try:
             assert pipe.m_start_async_workers() == 1
             solo = AuditionSelection.s_FromNodeIds([NodeIds.SPEECH_GATE])
-            assert pipe.m_switch_audition(solo, lambda select: select()).m_is_ok()
+            assert AuditionSwitcher.s_Switch(pipe, solo).m_is_ok()
             clone = self.c_Play(pipe, detector_runs)
             assert clone.m_is_async_worker_running()
 
@@ -121,7 +122,7 @@ class TestSoloCloneWorkers:
         sink = RecordingDspLogSink()
         try:
             solo = AuditionSelection.s_FromNodeIds([NodeIds.SPEECH_GATE])
-            assert pipe.m_switch_audition(solo, lambda select: select()).m_is_ok()
+            assert AuditionSwitcher.s_Switch(pipe, solo).m_is_ok()
             assert pipe.m_start_async_workers() == 2
             DspLog.s_InstallSink(sink)
             with monkeypatch.context() as patch:
@@ -150,7 +151,7 @@ class TestSoloCloneWorkers:
         pipe, detector_runs = self.c_Rig(monkeypatch)
         try:
             solo = AuditionSelection.s_FromNodeIds([NodeIds.SPEECH_GATE])
-            assert pipe.m_switch_audition(solo, lambda select: select()).m_is_ok()
+            assert AuditionSwitcher.s_Switch(pipe, solo).m_is_ok()
             assert pipe.m_start_async_workers() == 2
             assert self.c_Play(pipe, detector_runs).m_is_async_worker_running()
             assert threading.current_thread().name not in detector_runs.m_thread_names

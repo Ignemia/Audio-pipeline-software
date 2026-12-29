@@ -14,6 +14,7 @@ from src.dsp_nodes.default_node_catalog import DefaultNodeCatalog
 from tests.smoke.smoke_constants import SmokeConstants
 from tests.smoke.smoke_signals import SmokeSignals
 from tests.smoke.utils import Smoke_Run_Blocks
+from tests.support.audition_switcher import AuditionSwitcher
 
 pytestmark = pytest.mark.smoke
 
@@ -98,7 +99,7 @@ class TestSmokeCoreAndGraph:
                     sample_rate=SmokeConstants.RATE,
                     buffer_size=SmokeConstants.BLOCK,
                 )
-                assert pipe.m_set_audition_selection(selection).m_is_ok()
+                assert AuditionSwitcher.s_Switch(pipe, selection).m_is_ok()
                 monitor = np.zeros_like(clip)
                 master = np.zeros_like(clip)
                 for idx in range(0, clip.shape[0], SmokeConstants.BLOCK):

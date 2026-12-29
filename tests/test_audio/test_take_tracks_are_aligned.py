@@ -20,6 +20,7 @@ from src.dsp_math import RingCopy
 from src.dsp_nodes.compressor import CompressorNode, CompressorParamKeys
 from src.dsp_nodes.limiter import PeakLimiterNode
 from src.dsp_nodes.passthrough import PassthroughAudioNode
+from tests.support.audition_switcher import AuditionSwitcher
 from tests.support.stub_delay_node import StubDelayNode
 
 RATE = 48000
@@ -107,7 +108,7 @@ class TestTakeTracksAreAligned:
             limiter = PeakLimiterNode()
             assert limiter.m_get_latency_samples() > 0
             pipeline = self.c_Pipeline(StubDelayNode(STUB_DELAY), compressor, limiter)
-            switched = pipeline.m_switch_audition(selection, lambda switch: switch())
+            switched = AuditionSwitcher.s_Switch(pipeline, selection)
             assert switched.m_is_ok()
             silence = np.zeros(20 * BLOCK, dtype=np.float32)
             for block in np.split(silence, 20):  # the crossfade to the selection ends here

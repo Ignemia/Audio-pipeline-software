@@ -93,7 +93,7 @@
       "change": "existing",
       "layer": "dsp_graph",
       "module": "src/dsp_graph/audio_pipeline_service/audio_pipeline_service.py",
-      "doc": "Evaluates Master DAG chain and dynamic 4-mode Audition monitor output. m_reset_all_nodes was removed later.",
+      "doc": "Evaluates Master DAG chain and dynamic 4-mode Audition monitor output. m_reset_all_nodes and m_set_audition_selection were removed later.",
       "attributes": [],
       "methods": [
         {
@@ -112,9 +112,9 @@
           "doc": "Return currently active AuditionSelection."
         },
         {
-          "name": "m_set_audition_selection",
-          "signature": "(selection: AuditionSelection) -> ServiceResult[bool]",
-          "doc": "Switch audition target and arm a 5 ms crossfade if target changed."
+          "name": "m_switch_audition",
+          "signature": "(selection: AuditionSelection, run_on_dsp_thread: Callable[[Callable[[], ServiceResult[bool]]], ServiceResult[bool]]) -> ServiceResult[bool]",
+          "doc": "Prepare the clones of the new selection, then switch on the DSP thread with a 5 ms crossfade."
         },
         {
           "name": "m_update_sample_rate",

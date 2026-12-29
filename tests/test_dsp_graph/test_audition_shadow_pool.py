@@ -18,6 +18,7 @@ from src.dsp_graph import (
 from src.dsp_nodes.passthrough import PassthroughAudioNode
 from src.dsp_nodes.virtual_output import VirtualOutputNode
 from src.visualizer import TelemetryCollectorService
+from tests.support.audition_switcher import AuditionSwitcher
 from tests.support.dummy_gain_node import DummyGainNode
 from tests.support.stateful_accumulator_probe_node import StatefulAccumulatorProbeNode
 
@@ -48,7 +49,7 @@ class TestAuditionShadowPoolAndValidation:
             ref0 = ref_node.m_process(raw)
             np.testing.assert_allclose(out0.m_master_buffer, ref0, atol=1e-6)
 
-            pipe.m_set_audition_selection(AuditionSelection.s_FromNodeIds(["probe"]))
+            AuditionSwitcher.s_Switch(pipe, AuditionSelection.s_FromNodeIds(["probe"]))
             out1 = pipe.m_process_block(raw)
             ref1 = ref_node.m_process(raw)
             np.testing.assert_allclose(out1.m_master_buffer, ref1, atol=1e-6)
@@ -157,7 +158,7 @@ class TestAuditionShadowPoolAndValidation:
             raw = np.full(64, 0.25, dtype=np.float32)
 
             assert in_node.m_set_parameter("trim", -12.0412).m_is_ok()
-            pipe.m_set_audition_selection(AuditionSelection.s_FromNodeIds(["input"]))
+            AuditionSwitcher.s_Switch(pipe, AuditionSelection.s_FromNodeIds(["input"]))
             out_in = pipe.m_process_block(raw)
             for _ in range(4):
                 out_in = pipe.m_process_block(raw)
@@ -170,7 +171,7 @@ class TestAuditionShadowPoolAndValidation:
 
             assert in_node.m_set_parameter("trim", 6.0206).m_is_ok()
             assert out_node.m_set_parameter("gain", -6.0206).m_is_ok()
-            pipe.m_set_audition_selection(AuditionSelection.s_FromNodeIds(["anc_filter"]))
+            AuditionSwitcher.s_Switch(pipe, AuditionSelection.s_FromNodeIds(["anc_filter"]))
             out_solo_echo = pipe.m_process_block(raw)
             for _ in range(4):
                 out_solo_echo = pipe.m_process_block(raw)
@@ -183,7 +184,7 @@ class TestAuditionShadowPoolAndValidation:
             assert in_node.m_set_parameter("trim", 12.0412).m_is_ok()
             assert out_node.m_set_parameter("gain", 6.0206).m_is_ok()
             assert out_node.m_set_parameter("outputCap", -12.0412).m_is_ok()
-            pipe.m_set_audition_selection(AuditionSelection.s_FromNodeIds(["output"]))
+            AuditionSwitcher.s_Switch(pipe, AuditionSelection.s_FromNodeIds(["output"]))
             out_master = pipe.m_process_block(raw)
             for _ in range(4):
                 out_master = pipe.m_process_block(raw)
@@ -197,7 +198,7 @@ class TestAuditionShadowPoolAndValidation:
             assert out_node.m_set_parameter("outputCap", 0.0).m_is_ok()
             sel_io = AuditionSelection.s_FromNodeIds(["input", "output"])
             assert sel_io.m_mode == AuditionMode.MULTI_SUBCHAIN
-            pipe.m_set_audition_selection(sel_io)
+            AuditionSwitcher.s_Switch(pipe, sel_io)
             out_io = pipe.m_process_block(raw)
             for _ in range(4):
                 out_io = pipe.m_process_block(raw)
@@ -207,8 +208,8 @@ class TestAuditionShadowPoolAndValidation:
                 "output",
             ]
 
-            pipe.m_set_audition_selection(
-                AuditionSelection.s_FromNodeIds(["mid_skip", "anc_filter"])
+            AuditionSwitcher.s_Switch(
+                pipe, AuditionSelection.s_FromNodeIds(["mid_skip", "anc_filter"])
             )
             out_sub = pipe.m_process_block(raw)
             for _ in range(4):
@@ -276,7 +277,7 @@ class TestAuditionShadowPoolAndValidation:
             )
             assert sel_only_out.m_mode == AuditionMode.MULTI_SUBCHAIN
             assert sel_only_out.m_selected_ids == ("output",)
-            pipe.m_set_audition_selection(sel_only_out)
+            AuditionSwitcher.s_Switch(pipe, sel_only_out)
             blk = pipe.m_process_block(raw)
             for _ in range(4):
                 blk = pipe.m_process_block(raw)
@@ -287,7 +288,7 @@ class TestAuditionShadowPoolAndValidation:
                 ["anc_filter"], explicit_mode=AuditionMode.MULTI_SUBCHAIN
             )
             assert sel_only_anc.m_mode == AuditionMode.MULTI_SUBCHAIN
-            pipe.m_set_audition_selection(sel_only_anc)
+            AuditionSwitcher.s_Switch(pipe, sel_only_anc)
             for _ in range(5):
                 blk = pipe.m_process_block(raw)
             np.testing.assert_allclose(blk.m_monitor_buffer, 0.2, atol=1e-4)
@@ -299,7 +300,7 @@ class TestAuditionShadowPoolAndValidation:
             assert sel_empty.m_mode == AuditionMode.MULTI_SUBCHAIN
             assert sel_empty.m_selected_ids == ()
             assert sel_empty.m_get_display_label() == "Microphone without filters"
-            pipe.m_set_audition_selection(sel_empty)
+            AuditionSwitcher.s_Switch(pipe, sel_empty)
             for _ in range(5):
                 blk = pipe.m_process_block(raw)
             np.testing.assert_allclose(blk.m_monitor_buffer, 0.4, atol=1e-5)

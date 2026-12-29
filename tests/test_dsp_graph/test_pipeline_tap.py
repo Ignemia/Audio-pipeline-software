@@ -9,6 +9,7 @@ from src.dsp_graph import (
     AuditionSelection,
     GraphEdge,
 )
+from tests.support.audition_switcher import AuditionSwitcher
 from tests.support.dummy_gain_node import DummyGainNode
 from tests.support.recording_audio_tap_sink import RecordingAudioTapSink
 
@@ -72,7 +73,7 @@ class TestPipelineTap:
             pipe = self.__m_pipeline()
             sink = RecordingAudioTapSink(armed=True)
             pipe.m_add_tap_sink(sink)
-            pipe.m_set_audition_selection(AuditionSelection(AuditionMode.SOLO_NODE, ("gain",)))
+            AuditionSwitcher.s_Switch(pipe, AuditionSelection(AuditionMode.SOLO_NODE, ("gain",)))
             pipe.m_process_block(np.full(64, 0.25, dtype=np.float32))
             assert [t for t, _ in sink.m_offers] == ["raw", "input", "gain", "output"]
         except Exception:

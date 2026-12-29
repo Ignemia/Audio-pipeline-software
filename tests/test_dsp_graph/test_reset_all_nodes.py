@@ -10,6 +10,7 @@ from src.dsp_graph import (
     AuditionSelection,
     GraphEdge,
 )
+from tests.support.audition_switcher import AuditionSwitcher
 from tests.support.reset_spy_node import ResetSpyNode
 
 
@@ -32,15 +33,15 @@ class TestResetAllNodes:
                 sample_rate=48000,
                 buffer_size=128,
             )
-            pipe.m_set_audition_selection(AuditionSelection(AuditionMode.MIC_INPUT))
+            AuditionSwitcher.s_Switch(pipe, AuditionSelection(AuditionMode.MIC_INPUT))
             signal = np.full(128, 0.5, dtype=np.float32)
             pipe.m_process_block(signal)
             peak_db = nodes[0].m_get_telemetry().m_to_dict()[TelemetryKeys.PEAK_DBFS]
             rms_db = nodes[1].m_get_telemetry().m_to_dict()[TelemetryKeys.RMS_DBFS]
             assert abs(peak_db - (-6.02)) < 0.1
             assert abs(rms_db - (-6.02)) < 0.1
-            pipe.m_set_audition_selection(
-                AuditionSelection(AuditionMode.SOLO_NODE, ("output",))
+            AuditionSwitcher.s_Switch(
+                pipe, AuditionSelection(AuditionMode.SOLO_NODE, ("output",))
             )
             pipe.m_process_block(signal)
 

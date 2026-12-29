@@ -15,6 +15,7 @@ from src.dsp_graph import (
     GraphEdge,
 )
 from src.dsp_nodes.passthrough import PassthroughAudioNode
+from tests.support.audition_switcher import AuditionSwitcher
 from tests.support.counting_lock import CountingLock
 from tests.support.dummy_gain_node import DummyGainNode
 from tests.support.recording_dsp_log_sink import RecordingDspLogSink
@@ -57,7 +58,7 @@ class TestAudioPipelineService:
 
             sel_raw = AuditionSelection.s_FromNodeIds(["input"])
             assert sel_raw.m_mode == AuditionMode.MIC_INPUT
-            pipe.m_set_audition_selection(sel_raw)
+            AuditionSwitcher.s_Switch(pipe, sel_raw)
 
             b1 = pipe.m_process_block(raw)
             first_monitor = b1.m_monitor_buffer.copy()  # good until the next block
@@ -70,7 +71,7 @@ class TestAudioPipelineService:
 
             sel_solo = AuditionSelection.s_FromNodeIds(["node_a"])
             assert sel_solo.m_mode == AuditionMode.SOLO_NODE
-            pipe.m_set_audition_selection(sel_solo)
+            AuditionSwitcher.s_Switch(pipe, sel_solo)
             out_solo = b3
             for _ in range(3):
                 out_solo = pipe.m_process_block(raw)
@@ -79,7 +80,7 @@ class TestAudioPipelineService:
 
             sel_multi = AuditionSelection.s_FromNodeIds(["node_b", "node_a"])
             assert sel_multi.m_mode == AuditionMode.MULTI_SUBCHAIN
-            pipe.m_set_audition_selection(sel_multi)
+            AuditionSwitcher.s_Switch(pipe, sel_multi)
             out_multi = out_solo
             for _ in range(3):
                 out_multi = pipe.m_process_block(raw)
@@ -111,8 +112,8 @@ class TestAudioPipelineService:
         try:
             pipe = self.s_MakePipeline()
             selected = AuditionSelection.s_FromNodeIds(["node_a"])
-            assert pipe.m_set_audition_selection(selected).m_is_ok()
-            missing = pipe.m_set_audition_selection(cast(AuditionSelection, None))
+            assert AuditionSwitcher.s_Switch(pipe, selected).m_is_ok()
+            missing = AuditionSwitcher.s_Switch(pipe, cast(AuditionSelection, None))
             for refused in (missing, pipe.m_update_sample_rate(0)):
                 assert refused.m_is_err()
                 assert refused.m_get_code() == StatusCode.INVALID_PARAMETER
@@ -137,7 +138,7 @@ class TestAudioPipelineService:
             assert graph.m_register_node(DummyGainNode("loose", default_gain=0.5)).m_is_ok()
             lock = CountingLock()
             monkeypatch.setattr(graph, "_AudioGraphService__m_lock", lock)
-            pipe.m_set_audition_selection(AuditionSelection.s_FromNodeIds(node_ids))
+            AuditionSwitcher.s_Switch(pipe, AuditionSelection.s_FromNodeIds(node_ids))
             raw = np.full(128, 0.8, dtype=np.float32)
             for _ in range(4):
                 block = pipe.m_process_block(raw)
@@ -173,7 +174,7 @@ class TestAudioPipelineService:
         """A clone that keeps old sound makes the rate change an error."""
         try:
             pipe = self.s_MakePipeline()
-            pipe.m_set_audition_selection(AuditionSelection.s_FromNodeIds(["node_a"]))
+            AuditionSwitcher.s_Switch(pipe, AuditionSelection.s_FromNodeIds(["node_a"]))
             clone = pipe.m_process_block(np.zeros(128, np.float32)).m_audition_nodes[-1]
             monkeypatch.setattr(clone, "m_reset", lambda: False)
             assert pipe.m_update_sample_rate(48000).m_is_err()
@@ -187,7 +188,7 @@ class TestAudioPipelineService:
         try:
             pipe = self.s_MakePipeline()
             selected = AuditionSelection.s_FromNodeIds(["node_a"])
-            assert pipe.m_set_audition_selection(selected).m_is_ok()
+            assert AuditionSwitcher.s_Switch(pipe, selected).m_is_ok()
             raw = np.full(128, 0.8, dtype=np.float32)
             first = pipe.m_process_block(raw).m_monitor_buffer
             second = pipe.m_process_block(raw).m_monitor_buffer  # 5 ms: still fading
@@ -206,7 +207,7 @@ class TestAudioPipelineService:
             raw = np.full(128, 0.8, dtype=np.float32)
             selected = AuditionSelection.s_FromNodeIds(["input"])
             assert selected.m_mode == AuditionMode.MIC_INPUT
-            assert pipe.m_set_audition_selection(selected).m_is_ok()
+            assert AuditionSwitcher.s_Switch(pipe, selected).m_is_ok()
             for _ in range(3):
                 block = pipe.m_process_block(raw)
             np.testing.assert_allclose(block.m_monitor_buffer, raw, atol=1e-6)
@@ -235,13 +236,15 @@ class TestAudioPipelineService:
                     pass
 
             monkeypatch.setattr(broken, "m_create_audition_clone", refuse)
-            for node in (PassthroughAudioNode("input", "Mic Input"), broken):
-                graph.m_register_node(node)
+            graph.m_register_node(PassthroughAudioNode("input", "Mic Input"))
             graph.m_register_node(PassthroughAudioNode("output", "Virtual Output"))
-            graph.m_replace_edges([GraphEdge("input", "node_a"), GraphEdge("node_a", "output")])
+            graph.m_replace_edges([GraphEdge("input", "output")])
             pipe = AudioPipelineService(graph_service=graph, sample_rate=48000, buffer_size=128)
             selected = AuditionSelection.s_FromNodeIds(["node_a"])
-            assert pipe.m_set_audition_selection(selected).m_is_ok()
+            assert AuditionSwitcher.s_Switch(pipe, selected).m_is_ok()
+            # A switch would refuse the broken node; one that joins later is copied in a block.
+            graph.m_register_node(broken)
+            graph.m_replace_edges([GraphEdge("input", "node_a"), GraphEdge("node_a", "output")])
             raw = np.full(128, 0.8, dtype=np.float32)
             ring = DspLog.s_GetEventRing()
             ring.m_drain(ring.DEFAULT_CAPACITY)

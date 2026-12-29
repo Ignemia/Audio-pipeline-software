@@ -16,6 +16,7 @@ from src.audio.wasapi_loopback_stream.dsp import Audio_Decode_Loopback_Bytes
 from src.dsp_graph import AudioGraphService, AudioPipelineService, AuditionSelection, GraphEdge
 from src.dsp_nodes.mic_input import MicInputNode
 from src.dsp_nodes.virtual_output import VirtualOutputNode
+from tests.support.audition_switcher import AuditionSwitcher
 from tests.support.mock_loopback_factory import MockLoopbackFactory
 from tests.support.reference_echo_probe_node import ReferenceEchoProbeNode
 
@@ -127,7 +128,7 @@ class TestLoopbackReferenceService:
             )
 
             pipe = AudioPipelineService(graph_service=graph, sample_rate=48000, buffer_size=128)
-            pipe.m_set_audition_selection(AuditionSelection.s_FromNodeIds(["aec"]))
+            AuditionSwitcher.s_Switch(pipe, AuditionSelection.s_FromNodeIds(["aec"]))
 
             ref_block = np.full(128, 0.25, dtype=np.float32)
             mic_block = np.full(128, 0.25, dtype=np.float32)

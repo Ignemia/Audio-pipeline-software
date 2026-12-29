@@ -10,6 +10,7 @@ from src.dsp_core import NodeIds
 from src.dsp_graph import AudioGraphService, AudioPipelineService, AuditionSelection, GraphEdge
 from src.dsp_math import ParametricCrossfader
 from src.dsp_nodes.passthrough import PassthroughAudioNode
+from tests.support.audition_switcher import AuditionSwitcher
 from tests.support.bypass_probe import BypassProbe
 from tests.support.bypass_test_constants import BypassTestConstants
 from tests.support.hpf_click_meter import HpfClickMeter
@@ -52,7 +53,7 @@ class TestSoloSwitchClicks:
             for index, start in enumerate(range(0, total, block)):
                 if index % part == 0:
                     wanted = AuditionSelection.s_FromNodeIds(selections[index // part])
-                    assert pipe.m_switch_audition(wanted, lambda select: select()).m_is_ok()
+                    assert AuditionSwitcher.s_Switch(pipe, wanted).m_is_ok()
                 output = pipe.m_process_block(
                     tone[start : start + block].copy(),
                     far_end_reference=speaker[start : start + block] if with_speaker else None,

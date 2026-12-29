@@ -8,6 +8,7 @@ import pytest
 from src.audio import MonitorOutputTarget, RecordingManifestKeys
 from src.dsp_core import NodeIds
 from src.dsp_graph import AuditionSelection
+from tests.support.audition_switcher import AuditionSwitcher
 from tests.support.browser_pcm_reader import BrowserPcmReader
 from tests.support.bypass_probe import BypassProbe
 from tests.support.dummy_gain_node import DummyGainNode
@@ -81,7 +82,7 @@ class TestEngineMasterOutput:
             )
             try:
                 solo = AuditionSelection.s_FromNodeIds(["first"])
-                assert stack.m_pipeline.m_set_audition_selection(solo).m_is_ok()
+                assert AuditionSwitcher.s_Switch(stack.m_pipeline, solo).m_is_ok()
                 master = heard = np.empty(0)
                 for _ in range(SOLO_SETTLE_BLOCKS):
                     assert stack.m_feed(1, voice)
@@ -128,7 +129,7 @@ class TestEngineMasterOutput:
             )
             try:
                 solo = AuditionSelection.s_FromNodeIds([node_id])
-                assert stack.m_pipeline.m_set_audition_selection(solo).m_is_ok()
+                assert AuditionSwitcher.s_Switch(stack.m_pipeline, solo).m_is_ok()
                 time_s = np.arange(LOUD_BLOCKS * stack.BLOCK) / stack.RATE
                 loud = (0.7 * np.sin(2.0 * np.pi * 150.0 * time_s)).astype(np.float32)
                 before = self.c_PageLevel(stack, loud)

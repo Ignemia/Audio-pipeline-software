@@ -13,6 +13,7 @@ from src.dsp_graph import (
 )
 from src.dsp_nodes.default_node_catalog import DefaultNodeCatalog
 from src.dsp_nodes.passthrough import PassthroughAudioNode
+from tests.support.audition_switcher import AuditionSwitcher
 from tests.support.failing_node import FailingNode
 from tests.support.fault_test_constants import FaultTestConstants
 from tests.support.review_fix_constants import ReviewFixConstants
@@ -102,7 +103,7 @@ class TestFaultHealthScope:
             )
             pipeline = AudioPipelineService(graph_service=graph)
             solo = AuditionSelection.s_FromNodeIds([ReviewFixConstants.PROBE_ID])
-            assert pipeline.m_set_audition_selection(solo).m_is_ok()
+            assert AuditionSwitcher.s_Switch(pipeline, solo).m_is_ok()
             block = Dsp_Fault_Tone()
             pipeline.m_process_block(block)
             clone = pipeline.m_get_shadow_pool().m_get_current().m_resolve_shadow_node(probe)
@@ -114,7 +115,7 @@ class TestFaultHealthScope:
             assert not probe.m_get_fault_state().m_is_tripped()
             assert summary.m_get_total_failures() == 0
 
-            assert pipeline.m_set_audition_selection(AuditionSelection()).m_is_ok()
+            assert AuditionSwitcher.s_Switch(pipeline, AuditionSelection()).m_is_ok()
             assert pipeline.m_build_fault_summary().m_get_bypassed_ids() == ()
         except Exception:
             raise

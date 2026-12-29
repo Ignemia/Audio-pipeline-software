@@ -93,6 +93,12 @@ class AuditionRenderer:
         chain never waits. One request at a time: each prepares for what the last one left.
         """
         try:
+            if selection is None:
+                return ServiceResult.s_Err(
+                    AuditionConstants.MSG_INVALID_AUDITION_MODE,
+                    code=StatusCode.INVALID_PARAMETER,
+                    data=False,
+                )
             with self.__m_switch_lock:
                 if not self.__m_prepare_clones(selection):
                     return ServiceResult.s_Err(
@@ -132,12 +138,6 @@ class AuditionRenderer:
         The clones heard until now play the fade-out, so the sound goes on without a jump.
         """
         try:
-            if selection is None:
-                return ServiceResult.s_Err(
-                    AuditionConstants.MSG_INVALID_AUDITION_MODE,
-                    code=StatusCode.INVALID_PARAMETER,
-                    data=False,
-                )
             if selection == self.__m_active_selection:
                 return ServiceResult.s_Ok(True, AuditionConstants.MSG_AUDITION_UPDATED)
             self.__m_prev_selection = self.__m_active_selection

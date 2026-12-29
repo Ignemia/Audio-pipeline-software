@@ -1,5 +1,7 @@
 """QUALITY-GRAPH-20: the first Solo of a node with a delay starts from the sound heard before."""
 
+from collections.abc import Callable
+
 import numpy as np
 import pytest
 
@@ -70,7 +72,7 @@ class TestFirstSolo:
             pipe = cls.c_Rig(node)
             loaded: list[AudioNode] = []
 
-            def switch(wanted: AuditionSelection) -> ServiceResult[bool]:
+            def run(switch: Callable[[], ServiceResult[bool]]) -> ServiceResult[bool]:
                 """Give a new copy of AI Denoise its own engine, as its loader does; switch."""
                 try:
                     for clone in pipe.m_get_shadow_pool().m_get_nodes():
@@ -78,7 +80,7 @@ class TestFirstSolo:
                             factory.m_engine = FakeDenoiseEngine()
                             assert clone.m_load_engine().m_is_ok()
                             loaded.append(clone)
-                    return pipe.m_set_audition_selection(wanted)
+                    return switch()
                 except Exception:
                     raise
                 finally:
@@ -93,7 +95,7 @@ class TestFirstSolo:
                     assert pipe.m_get_shadow_pool().m_reset_all()
                 if index % part == 0:
                     wanted = AuditionSelection.s_FromNodeIds(selections[index // part])
-                    switched = pipe.m_switch_audition(wanted, lambda _, new=wanted: switch(new))
+                    switched = pipe.m_switch_audition(wanted, run)
                     assert switched.m_is_ok()
                 output = pipe.m_process_block(tone[index * block : (index + 1) * block].copy())
                 heard.append(output.m_monitor_buffer.copy())
