@@ -19,7 +19,7 @@ Silero v5 is excellent but external (fetched, not bundled) and has no singing ou
 | `StreamingCmvn` | class | **new** | dsp_nodes | `src/dsp_nodes/speech_gate/streaming_cmvn/streaming_cmvn.py` |
 | `ResonantCnnRunner` | class | **new** | dsp_nodes | `src/dsp_nodes/speech_gate/resonant_cnn_runner/resonant_cnn_runner.py` |
 | `ResonantCnnConstants` | class | **new** | dsp_nodes | `src/dsp_nodes/speech_gate/resonant_cnn_constants/resonant_cnn_constants.py` |
-| `OnnxSessionHost` | class | **edit** | dsp_nodes | `src/dsp_nodes/speech_gate/onnx_session_host/onnx_session_host.py` |
+| `OnnxSessionHost` | class | **edit** | dsp_inference | `src/dsp_inference/onnx_session_host/onnx_session_host.py` |
 | `VadRunnerFactory` | class | **edit** | dsp_nodes | `src/dsp_nodes/speech_gate/vad_runner_factory/vad_runner_factory.py` |
 | `VadBackendId` | enum | **edit** | dsp_nodes | `src/dsp_nodes/speech_gate/enums.py` |
 | `TorchModuleHost` | class | **new** | vad_training | `tools/vad_training/torch_module_host/torch_module_host.py` |
@@ -137,7 +137,7 @@ One 20 ms hop in (window 32 ms = 192 overlap + 320 new samples), P(speech), P(si
 The streaming ONNX contract shared by the runtime runner and tools/vad_training.
 
 
-### `OnnxSessionHost` (edit, dsp_nodes)
+### `OnnxSessionHost` (edit, dsp_inference)
 Single-threaded CPU inference session loaded on demand via importlib.
 
 - `m_get_input_shape(name: str) -> tuple[int, ...]`: Return the static input shape (symbolic dims become 1); empty when unknown.
@@ -309,7 +309,7 @@ sequenceDiagram
 | S2 | MelFilterbank and StreamingCmvn (real-time side, no torch) | dsp_math/dsp_nodes | `src/dsp_math/mel_filterbank/mel_filterbank.py`, `src/dsp_nodes/speech_gate/streaming_cmvn/streaming_cmvn.py` | `pytest tests/test_dsp_math/test_mel_filterbank.py tests/test_dsp/test_streaming_cmvn.py -q` |
 | S3 | Training tooling behind TorchModuleHost (type-checked, torch lazy) | tools | `tools/vad_training/torch_module_host/torch_module_host.py`, `tools/vad_training/vad_augmenter/vad_augmenter.py`, `tools/vad_training/teacher_labeler/teacher_labeler.py`, `tools/vad_training/vad_dataset/vad_dataset.py` | `pytest tests/test_tools -q` |
 | S4 | Model, trainer, exporter, benchmark, CLI and the synthetic smoke run (training venv) | tools | `tools/vad_training/resonant_vad_cnn/resonant_vad_cnn.py`, `tools/vad_training/vad_trainer/vad_trainer.py`, `tools/vad_training/onnx_exporter/onnx_exporter.py`, `tools/vad_training/vad_benchmark/vad_benchmark.py`, `tools/vad_training/vad_training_cli/vad_training_cli.py` | `py tools/vad_training/__init__.py smoke (training venv)` |
-| S5 | ResonantCnnRunner + factory backend + singing support + UI backend button | dsp_nodes | `src/dsp_nodes/speech_gate/resonant_cnn_runner/resonant_cnn_runner.py`, `src/dsp_nodes/speech_gate/vad_runner_factory/vad_runner_factory.py`, `src/dsp_nodes/speech_gate/onnx_session_host/onnx_session_host.py` | `pytest tests/test_dsp/test_resonant_cnn_runner.py -q` |
+| S5 | ResonantCnnRunner + factory backend + singing support + UI backend button | dsp_nodes | `src/dsp_nodes/speech_gate/resonant_cnn_runner/resonant_cnn_runner.py`, `src/dsp_nodes/speech_gate/vad_runner_factory/vad_runner_factory.py`, `src/dsp_inference/onnx_session_host/onnx_session_host.py` | `pytest tests/test_dsp/test_resonant_cnn_runner.py -q` |
 | S6 | Real training run and acceptance benchmark (skipped by the user, in BACKLOG.md) and docs sync | docs | `docs/dsp_research/neural_vad_gate.md`, `DSP_SPECIFICATION.md` | `py tools/docs_extractor/__init__.py --verify` |
 
 ## 8. TDD Test Contract (automated tests written and passing; not done: T-13002-09)
