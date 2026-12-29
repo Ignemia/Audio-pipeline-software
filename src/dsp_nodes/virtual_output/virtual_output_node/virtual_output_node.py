@@ -4,6 +4,7 @@ import numpy as np
 
 from src.dsp_core import (
     AudioNode,
+    AudioNodeConstants,
     DspBaseConstants,
     NodeIds,
     NodeImplementationStatus,
@@ -100,9 +101,16 @@ class VirtualOutputNode(AudioNode):
         """Reconfigure gain and ceiling smoothers on sample rate change."""
         try:
             res = super().m_set_sample_rate(sample_rate)
-            if res.m_is_ok():
-                self.__m_gain.m_configure(self.m_sample_rate)
-                self.__m_cap.m_configure(self.m_sample_rate)
+            if res.m_is_err():
+                return res
+            results = [
+                self.__m_gain.m_configure(self.m_sample_rate),
+                self.__m_cap.m_configure(self.m_sample_rate),
+            ]
+            if not all(results):
+                return ServiceResult.s_Err(
+                    AudioNodeConstants.MSG_SAMPLE_RATE_NOT_TAKEN, code=StatusCode.ERROR, data=False
+                )
             return res
         except Exception as exc:
             return ServiceResult.s_Err(

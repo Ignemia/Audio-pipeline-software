@@ -7,6 +7,7 @@ import numpy as np
 from src.common import JsonNumber
 from src.dsp_core import (
     AudioNode,
+    AudioNodeConstants,
     DspBaseConstants,
     ILatencyReportingNode,
     NodeConfigMode,
@@ -151,7 +152,10 @@ class PeakLimiterNode(AudioNode, ILatencyReportingNode):
             res = super().m_set_sample_rate(sample_rate)
             if res.m_is_err():
                 return res
-            self.__m_safety_limiter.m_configure(self.m_sample_rate)
+            if not self.__m_safety_limiter.m_configure(self.m_sample_rate):
+                return ServiceResult.s_Err(
+                    AudioNodeConstants.MSG_SAMPLE_RATE_NOT_TAKEN, code=StatusCode.ERROR, data=False
+                )
             return res
         except Exception as exc:
             return ServiceResult.s_Err(

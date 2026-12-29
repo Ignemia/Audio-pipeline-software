@@ -4,6 +4,7 @@ import numpy as np
 
 from src.dsp_core import (
     AudioNode,
+    AudioNodeConstants,
     BypassAction,
     DspBaseConstants,
     NodeIds,
@@ -85,10 +86,10 @@ class MicInputNode(AudioNode):
         """Populate canonical default dictionary values."""
         try:
             self.__m_dc_block = True
-            self.__m_dc_filter.m_configure(
+            filter_ok = self.__m_dc_filter.m_configure(
                 sample_rate=self.m_sample_rate, cutoff_hz=IoNodeConstants.DC_CUTOFF_HZ
             )
-            if not self.__m_gain.m_restore_defaults():
+            if not self.__m_gain.m_restore_defaults() or not filter_ok:
                 return False
             self.m_parameters[IoNodeParamKeys.DEV] = IoNodeConstants.DEFAULT_INPUT_DEV
             self.m_parameters[IoNodeParamKeys.TRIM] = self.__m_gain.m_get_gain_db()
@@ -105,13 +106,19 @@ class MicInputNode(AudioNode):
         """Reconfigure DC blocker and smoother coefficients on sample rate change."""
         try:
             res = super().m_set_sample_rate(sample_rate)
-            if res.m_is_ok():
-                self.__m_dc_switch.m_configure(self.m_sample_rate)
+            if res.m_is_err():
+                return res
+            results = [
+                self.__m_dc_switch.m_configure(self.m_sample_rate),
                 self.__m_dc_filter.m_configure(
-                    sample_rate=self.m_sample_rate,
-                    cutoff_hz=IoNodeConstants.DC_CUTOFF_HZ,
+                    sample_rate=self.m_sample_rate, cutoff_hz=IoNodeConstants.DC_CUTOFF_HZ
+                ),
+                self.__m_gain.m_configure(self.m_sample_rate),
+            ]
+            if not all(results):
+                return ServiceResult.s_Err(
+                    AudioNodeConstants.MSG_SAMPLE_RATE_NOT_TAKEN, code=StatusCode.ERROR, data=False
                 )
-                self.__m_gain.m_configure(self.m_sample_rate)
             return res
         except Exception as exc:
             return ServiceResult.s_Err(

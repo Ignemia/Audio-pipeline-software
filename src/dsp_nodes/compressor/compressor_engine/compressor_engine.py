@@ -98,14 +98,17 @@ class CompressorEngine:
             pass
 
     def m_configure(self, sample_rate: int, profile: EffectiveCompressorProfile) -> bool:
-        """Take over a new sample rate and the current settings."""
+        """Take over a new sample rate and the settings; False if a part refused them."""
         try:
-            self.__m_makeup.m_configure(
-                sample_rate=sample_rate, smooth_ms=CompressorConstants.MAKEUP_SMOOTH_MS
-            )
-            self.__m_lufs.m_configure(sample_rate)
-            self.__m_delay_fade.m_configure(sample_rate, CompressorConstants.LOOKAHEAD_FADE_MS)
-            return self.m_refresh(sample_rate, profile, snap_makeup=True)
+            results = [
+                self.__m_makeup.m_configure(sample_rate, CompressorConstants.MAKEUP_SMOOTH_MS),
+                self.__m_lufs.m_configure(sample_rate),
+                self.__m_delay_fade.m_configure(
+                    sample_rate, CompressorConstants.LOOKAHEAD_FADE_MS
+                ),
+                self.m_refresh(sample_rate, profile, snap_makeup=True),
+            ]
+            return all(results)
         except Exception:
             return False
         finally:

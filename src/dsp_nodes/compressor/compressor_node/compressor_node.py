@@ -4,6 +4,7 @@ import numpy as np
 
 from src.dsp_core import (
     AudioNode,
+    AudioNodeConstants,
     DspBaseConstants,
     ILatencyReportingNode,
     NodeConfigMode,
@@ -97,8 +98,8 @@ class CompressorNode(AudioNode, ILatencyReportingNode):
         """Switch between BASIC (decoupled macros + upward lift) and ADVANCED (pure downward)."""
         try:
             res = super().m_set_config_mode(mode)
-            self.__m_refresh_active_engines()
-            return res
+            refreshed = self.__m_refresh_active_engines()
+            return res and refreshed
         except Exception:
             return False
         finally:
@@ -110,7 +111,11 @@ class CompressorNode(AudioNode, ILatencyReportingNode):
             res = super().m_set_sample_rate(sample_rate)
             if res.m_is_err():
                 return res
-            self.__m_engine.m_configure(self.m_sample_rate, self.__m_resolve_active_profile())
+            profile = self.__m_resolve_active_profile()
+            if not self.__m_engine.m_configure(self.m_sample_rate, profile):
+                return ServiceResult.s_Err(
+                    AudioNodeConstants.MSG_SAMPLE_RATE_NOT_TAKEN, code=StatusCode.ERROR, data=False
+                )
             return res
         except Exception as exc:
             return ServiceResult.s_Err(
@@ -144,8 +149,16 @@ class CompressorNode(AudioNode, ILatencyReportingNode):
                     parsed.m_get_message(), code=parsed.m_get_code(), data=False
                 )
             shown = parsed.m_get_data()
-            if self.__m_cfg.m_store(param_name, shown):
+            previous = self.__m_cfg.m_snapshot_params().get(param_name)
+            is_known = self.__m_cfg.m_store(param_name, shown)
+            if is_known and not self.__m_refresh_active_engines():
+                self.__m_cfg.m_store(param_name, previous)
                 self.__m_refresh_active_engines()
+                return ServiceResult.s_Err(
+                    AudioNodeConstants.MSG_PARAMETER_NOT_TAKEN.format(name=param_name),
+                    code=StatusCode.ERROR,
+                    data=False,
+                )
             return super().m_set_parameter(param_name, shown)
         except Exception as exc:
             return ServiceResult.s_Err(

@@ -17,6 +17,8 @@ class AudioNodeConstants:
     MSG_NO_SCHEMA: str = "Parameter '{name}' ({kind}) accepted without a validation schema"
     MSG_PARAMETER_NOT_FOUND: str = "Parameter '{name}' not found on node '{node_id}'"
     MSG_PARAMETER_UPDATED: str = "Parameter '{name}' updated"
+    MSG_PARAMETER_NOT_TAKEN: str = "A part of the node refused '{name}'; the old value stays"
+    MSG_SAMPLE_RATE_NOT_TAKEN: str = "Sample rate changed, but a part of the node refused it"
     MSG_SAMPLE_RATE_OUT_OF_RANGE: str = (
         "Sample rate {rate} Hz is outside supported range "
         f"[{DspBaseConstants.MIN_SAMPLE_RATE}, {DspBaseConstants.MAX_SAMPLE_RATE}]"
