@@ -9,7 +9,7 @@ from src.app.console_notice import ConsoleNotice
 from src.app.denoise_node_lookup import DenoiseNodeLookup
 from src.config import ISettingsReader
 from src.diagnostics import FirstErrorLog, RuntimeEventCategory, RuntimeLog
-from src.dsp_core import AudioNode, NodeIds
+from src.dsp_core import AudioNode, NodeIds, ServiceResult
 from src.dsp_graph import INodeGraphView
 from src.dsp_nodes.denoise import DenoiseParamKeys
 
@@ -41,6 +41,7 @@ class ModelChangeRestarter:
             self.__m_errors: FirstErrorLog = FirstErrorLog(RuntimeEventCategory.LIFECYCLE)
             self.__m_refused: tuple[object, ...] | None = None
             self.__m_refusal: str = ""  # why the refused choice could not restart
+            self.__m_shown: str = ""  # the reason in the node status
         except Exception as exc:
             raise RuntimeError("Failed to initialize ModelChangeRestarter") from exc
         finally:
@@ -49,7 +50,11 @@ class ModelChangeRestarter:
     def m_restart_for_new_choice(self) -> bool:
         """Restart once when the saved model or device needs it; True when the app restarted."""
         try:
-            choice = self.__m_get_pending_choice()
+            pending = self.__m_get_pending_choice()
+            if pending.m_is_err():
+                self.__m_explain_unread_choice()
+                return False
+            choice = pending.m_get_data()
             if choice is None:
                 self.__m_refused = None  # choosing the same again is a new attempt
                 self.__m_report_problem("")
@@ -87,6 +92,7 @@ class ModelChangeRestarter:
             node = self.__m_nodes.m_get_status_source()
             if node is None:
                 return False
+            self.__m_shown = message
             return node.m_set_restart_problem(message)
         except Exception as exc:
             self.__m_errors.m_report("The restart problem could not be shown", exc)
@@ -94,26 +100,40 @@ class ModelChangeRestarter:
         finally:
             pass
 
-    def __m_get_pending_choice(self) -> tuple[object, ...] | None:
-        """Return the saved model and device when they need a restart.
+    def __m_explain_unread_choice(self) -> bool:
+        """Keep the shown reason; without one, say why a restart that is needed does not come."""
+        try:
+            node = self.__m_nodes.m_get_fixed_model_node()
+            if self.__m_shown or node is None or not node.m_is_restart_required():
+                return False
+            return self.__m_report_problem(AppRestartConstants.MSG_CHOICE_UNREADABLE)
+        except Exception as exc:
+            self.__m_errors.m_report("The restart problem could not be shown", exc)
+            return False
+        finally:
+            pass
+
+    def __m_get_pending_choice(self) -> ServiceResult[tuple[object, ...] | None]:
+        """Return the saved model and device when they need a restart, else None.
 
         An open settings popup previews its choice on the live node; only a saved one counts.
+        An error means that the choice could not be read, so nothing is known about it.
         """
         try:
             node = self.__m_nodes.m_get_fixed_model_node()
             if node is None:
-                return None
+                return ServiceResult.s_Ok(None)
             document = self.__m_store.m_get_document_snapshot()
             settings = document.m_get_nodes().get(self.NODE_ID)
             if settings is None:
-                return None
+                return ServiceResult.s_Ok(None)
             saved = settings.m_get_params()
             live = node.m_get_all_parameters() if isinstance(node, AudioNode) else {}
             model, device = (saved.get(key, live.get(key)) for key in self.RESTART_PARAM_KEYS)
             needed = node.m_is_restart_required(str(model), str(device))
-            return (model, device) if needed else None
+            return ServiceResult.s_Ok((model, device) if needed else None)
         except Exception as exc:
             self.__m_errors.m_report("The saved denoise choice could not be read", exc)
-            return None
+            return ServiceResult.s_Err(str(exc))
         finally:
             pass

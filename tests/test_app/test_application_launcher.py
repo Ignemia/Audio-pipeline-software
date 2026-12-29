@@ -10,7 +10,7 @@ import numpy as np
 import pytest
 
 from src.api import HealthController, HostOriginGuard, ModelDownloadService
-from src.app import DiagnosticsBootstrapper
+from src.app import AppRestartConstants, DiagnosticsBootstrapper
 from src.app.console_notice import ConsoleNotice
 from src.app.launcher_constants import LauncherConstants
 from src.audio import DualTrackRecorderService, ReconnectSupervisor
@@ -382,6 +382,29 @@ class TestApplicationLauncher:
             assert launcher.m_get_busy_reason() == ""
             monkeypatch.setattr(ModelDownloadService, "m_is_running", lambda _downloads: True)
             assert "download" in launcher.m_get_busy_reason()
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_a_failed_check_for_a_recording_keeps_the_app_busy(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """A restart could cut off the recording; the log gets the reason once."""
+        try:
+            launcher = self.m_rig.m_launcher
+            logged: list[str] = []
+            with monkeypatch.context() as patch:
+                patch.setattr(
+                    RuntimeLog, "s_Error", lambda message, *_args, **_kwargs: logged.append(message)
+                )
+                patch.setattr(
+                    launcher.m_recorder, "m_is_recording", MagicMock(side_effect=OSError("lost"))
+                )
+                for _ in range(2):
+                    assert launcher.m_get_busy_reason() == AppRestartConstants.MSG_WAITS_FOR_CHECK
+            assert logged == ["The check for a running recording failed"]
+            assert launcher.m_get_busy_reason() == ""
         except Exception:
             raise
         finally:

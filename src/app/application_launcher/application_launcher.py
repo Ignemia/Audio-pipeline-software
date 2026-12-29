@@ -30,6 +30,7 @@ from src.audio import (
 )
 from src.common import RepositoryRoot
 from src.config import PipelineStateStoreService, RuntimeEnvironmentPolicy
+from src.diagnostics import FirstErrorLog, RuntimeEventCategory
 from src.dsp_core import ServiceResult
 from src.dsp_graph import AudioGraphService
 from src.hardware import HardwareFactReader
@@ -110,6 +111,7 @@ class ApplicationLauncher:
             self.__m_running: bool = False
             self.__m_signals: StopSignalListener = StopSignalListener()
             self.__m_stop_lock: threading.Lock = threading.Lock()  # a restart stops it too
+            self.__m_errors: FirstErrorLog = FirstErrorLog(RuntimeEventCategory.LIFECYCLE)
         except Exception:
             raise
         finally:
@@ -192,15 +194,19 @@ class ApplicationLauncher:
             pass
 
     def m_get_busy_reason(self) -> str:
-        """Return what a restart has to wait for; empty when it would cut nothing off."""
+        """Return what a restart has to wait for; empty when it would cut nothing off.
+
+        A check that fails counts as busy: a recording may be running.
+        """
         try:
             if self.m_recorder.m_is_recording():
                 return AppRestartConstants.MSG_WAITS_FOR_RECORDING
             if self.__m_api.m_downloads.m_is_running():
                 return AppRestartConstants.MSG_WAITS_FOR_DOWNLOAD
             return ""
-        except Exception:
-            return ""
+        except Exception as exc:
+            self.__m_errors.m_report("The check for a running recording failed", exc)
+            return AppRestartConstants.MSG_WAITS_FOR_CHECK
         finally:
             pass
 

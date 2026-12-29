@@ -240,6 +240,49 @@ class TestDenoiseSupervisor:
         finally:
             pass
 
+    def test_a_read_error_keeps_the_refused_choice_and_its_reason(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """One bad read must not start the refused restart a second time."""
+        try:
+            self.m_launch_ok = False
+            supervisor = self.m_make()
+            self.m_choose(DenoiseEngineId.DPDFNET_2, saved=True)
+            assert not supervisor.m_tick() and self.m_launches == 1
+            store = self.m_app.m_get_state_store()
+            with monkeypatch.context() as patch:
+                patch.setattr(store, "m_get_document_snapshot", self.c_Unreadable)
+                assert not supervisor.m_tick()
+                problem = self.m_node.m_get_denoise_status().m_restart_problem
+                assert problem == AppRestartConstants.MSG_NOT_LAUNCHED
+            assert not supervisor.m_tick() and self.m_launches == 1
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_a_choice_that_stays_unreadable_is_explained(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """The restart waits for a good read; until then the panel says so, and only if needed."""
+        try:
+            supervisor = self.m_make()
+            store = self.m_app.m_get_state_store()
+            with monkeypatch.context() as patch:
+                patch.setattr(store, "m_get_document_snapshot", self.c_Unreadable)
+                assert not supervisor.m_tick()
+                assert self.m_node.m_get_denoise_status().m_restart_problem == ""
+                self.m_choose(DenoiseEngineId.DPDFNET_2, saved=False)
+                assert not supervisor.m_tick() and self.m_launches == 0
+                problem = self.m_node.m_get_denoise_status().m_restart_problem
+                assert problem == AppRestartConstants.MSG_CHOICE_UNREADABLE
+            self.m_choose(DenoiseEngineId.DPDFNET_2, saved=True)
+            assert supervisor.m_tick() and self.m_launches == 1
+        except Exception:
+            raise
+        finally:
+            pass
+
     @staticmethod
     def c_Unreadable() -> object:
         """Fail like a broken settings store."""
