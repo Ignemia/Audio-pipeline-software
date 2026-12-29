@@ -65,7 +65,6 @@ class StandardsConfig:
             "vue",
             "lodash",
             "lodash-es",
-            "three",
             "axios",
         }
     )
