@@ -13,7 +13,10 @@ from src.dsp_math.scratch_buffer import ScratchBuffer
 
 
 class StreamingResampler:
-    """Stateful rational polyphase FIR resampler preserving phase continuity."""
+    """Stateful rational polyphase FIR resampler preserving phase continuity.
+
+    It never clips: peaks above full scale are limited where the sound leaves the app.
+    """
 
     def __init__(
         self,
@@ -191,28 +194,16 @@ class StreamingResampler:
                 self.__m_output, self.__m_output_limit(chunk_len)
             )
             block = self.__m_input[hist_len : hist_len + chunk_len]
-            self.c_CleanInto(chunk, block)
+            SampleSanitizer.s_SanitizeInto(chunk, block)
             if self.__m_is_identity:
                 np.copyto(self.__m_output[:chunk_len], block)
                 return self.__m_output[:chunk_len]
             out = self.__m_output[: self.__m_filter(chunk_len)]
-            self.c_CleanInto(out, out)
+            SampleSanitizer.s_SanitizeInto(out, out)
             self.__m_input[:hist_len] = self.__m_input[chunk_len : chunk_len + hist_len]
             return out
         except Exception as exc:
             raise RuntimeError("StreamingResampler.m_process_shared failed") from exc
-        finally:
-            pass
-
-    @staticmethod
-    def c_CleanInto(source: np.ndarray, out: np.ndarray) -> bool:
-        """Copy source into out without NaN and Inf and within full scale."""
-        try:
-            SampleSanitizer.s_SanitizeInto(source, out)
-            np.clip(out, ResamplerConstants.MIN_CLIP, ResamplerConstants.MAX_CLIP, out=out)
-            return True
-        except Exception as exc:
-            raise RuntimeError("StreamingResampler samples cannot be cleaned") from exc
         finally:
             pass
 

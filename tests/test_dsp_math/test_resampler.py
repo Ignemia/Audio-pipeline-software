@@ -202,6 +202,21 @@ class TestStreamingResampler:
         finally:
             pass
 
+    @pytest.mark.parametrize("rates", [(48000, 48000), (44100, 48000), (48000, 16000)])
+    def test_peaks_above_full_scale_are_not_clipped(self, rates: tuple[int, int]) -> None:
+        """A loud sound is the same sound at another level, at every rate."""
+        try:
+            times = np.arange(rates[0] // 10) / rates[0]
+            quiet = (0.5 * np.sin(2.0 * np.pi * 440.0 * times)).astype(np.float32)
+            expected = 4.0 * StreamingResampler(*rates).m_process(quiet)
+            loud = StreamingResampler(*rates).m_process(4.0 * quiet)
+            assert float(np.max(np.abs(loud))) > 1.99
+            np.testing.assert_allclose(loud, expected, atol=1e-6)
+        except Exception:
+            raise
+        finally:
+            pass
+
     def test_cleaning_a_clean_block_makes_no_mask(self) -> None:
         """Every node cleans its input, so the usual block must cost no array."""
         try:

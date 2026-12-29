@@ -20,6 +20,8 @@ Phase 3 baseline of 2026-12-04, which covers everything before it.
 - The step size of the echo canceller is now the highest learning rate itself, `0.20` to `0.85`, so its whole slider
   works. Before, everything below `0.12` and above `0.52` changed nothing.
 - Settings schema 10: saved step sizes are converted once, the sound stays the same (the default `0.45` is now `0.7425`).
+- Sound above full scale is no longer clipped when the sample rate is converted, so AI Denoise sounds the same at every
+  rate. The output still limits it.
 
 ## Setup paths and built pages (2026-12-29)
 
