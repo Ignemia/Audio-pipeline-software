@@ -16,9 +16,13 @@ def Config_Resolve_Saved_Input_Device(
 ) -> tuple[int | None, int, str | None]:
     """Resolve mic by (1) Name+HostAPI, (2) Name, (3) Index if unnamed, (4) OS Default."""
     try:
-        discovery.m_ensure_scanned()
-
         target_rate = global_cfg.m_get_sample_rate()
+        if not discovery.m_get_cached_devices():
+            scan = discovery.m_scan_devices()
+            if scan.m_is_err():
+                warning = f"{StateStoreConstants.MSG_DEVICE_SCAN_FAILED}: {scan.m_get_message()}"
+                return (None, target_rate, warning)
+
         saved_name = global_cfg.m_get_input_device_name().strip()
         saved_api = global_cfg.m_get_input_device_host_api().strip()
         saved_idx = global_cfg.m_get_input_device_index()

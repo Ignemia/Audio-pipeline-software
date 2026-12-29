@@ -1,0 +1,90 @@
+"""Failures reported by return value while saved settings are applied."""
+
+from unittest.mock import MagicMock
+
+import pytest
+
+from src.app import DefaultPipelineCatalog
+from src.audio import DeviceDiscoveryService
+from src.config import (
+    DefaultSettingsFactory,
+    GlobalSettingsModel,
+    SettingsRuntimeHydrator,
+    StateStoreConstants,
+    UsageProfile,
+    UsageProfileCatalog,
+)
+from src.config.settings_runtime_hydrator.utils import Config_Resolve_Saved_Input_Device
+from src.dsp_core import NodeIds
+from src.dsp_nodes.speech_gate import SpeechGatePresetCatalog
+from tests.support.mock_audio_backend_provider import MockAudioBackendProvider
+
+
+class TestHydrationFailures:
+    """A call that answers False or an error is named, not counted as done."""
+
+    @pytest.mark.parametrize(
+        ("method", "reason"),
+        [
+            ("m_reset", StateStoreConstants.MSG_NODE_NOT_RESET),
+            ("m_clear_parameters", StateStoreConstants.MSG_NODE_NOT_RESET),
+            ("m_set_enabled", StateStoreConstants.MSG_NODE_NOT_SWITCHED),
+            ("m_set_config_mode", StateStoreConstants.MSG_NODE_NOT_SWITCHED),
+        ],
+    )
+    def test_a_node_that_answers_false_is_named(
+        self, monkeypatch: pytest.MonkeyPatch, method: str, reason: str
+    ) -> None:
+        """A node without saved settings that cannot be prepared is listed as rejected."""
+        try:
+            graph = DefaultPipelineCatalog.s_BuildGraph()
+            node = graph.m_get_node(NodeIds.HPF).m_get_data()
+            assert node is not None
+            monkeypatch.setattr(node, method, lambda *_args: False)
+            hydrator = SettingsRuntimeHydrator(
+                MagicMock(), graph, MagicMock(), MagicMock(), command_executor=MagicMock()
+            )
+            document = DefaultSettingsFactory.s_CreateDefaultDocument()
+            saved = document.m_get_nodes()
+            del saved[NodeIds.HPF]
+
+            result = hydrator.m_apply_node_settings(
+                saved, document.m_get_global_settings().m_get_app_mode()
+            )
+
+            assert result.m_get_data() == [f"{NodeIds.HPF}: {reason}"]
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_a_failed_device_scan_is_not_a_missing_microphone(self) -> None:
+        """The warning says that the devices could not be listed."""
+        try:
+            backend = MockAudioBackendProvider()
+            backend.m_host_apis = []
+
+            found, _rate, warning = Config_Resolve_Saved_Input_Device(
+                DeviceDiscoveryService(backend=backend), GlobalSettingsModel()
+            )
+
+            assert found is None
+            assert warning is not None
+            assert warning.startswith(StateStoreConstants.MSG_DEVICE_SCAN_FAILED)
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_a_missing_speech_gate_preset_gives_no_profile(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """A profile is not offered for use with the defaults in place of its preset."""
+        try:
+            monkeypatch.setattr(SpeechGatePresetCatalog, "c_GetPreset", lambda _name: None)
+
+            assert UsageProfileCatalog.s_Get(UsageProfile.LIGHT_GAMING) == {}
+        except Exception:
+            raise
+        finally:
+            pass

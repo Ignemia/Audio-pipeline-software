@@ -41,7 +41,9 @@ class UsageProfileCatalog:
     def c_SpeechGate(preset: SpeechGatePresetId) -> dict[str, object]:
         """Return a speech gate preset with the short lookahead for conversations."""
         try:
-            values = SpeechGatePresetCatalog.c_GetPreset(preset.value) or {}
+            values = SpeechGatePresetCatalog.c_GetPreset(preset.value)
+            if values is None:
+                raise ValueError(f"No speech gate preset: {preset.value}")
             return {
                 **values,
                 SpeechGateParamKeys.LOOKAHEAD_MS: UsageProfileCatalog.TALKING_LOOKAHEAD_MS,

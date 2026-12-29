@@ -50,6 +50,9 @@ class StateStoreConstants:
     MSG_INVALID_POSITIONS: str = SettingsSchemaConstants.MSG_INVALID_POSITION_MAP
     MSG_SAVED_MIC_MISSING_PREFIX: str = "Saved microphone was not found"
     MSG_SAVED_MIC_FALLBACK_SUFFIX: str = "falling back to default input"
+    MSG_DEVICE_SCAN_FAILED: str = "The audio devices could not be listed"
+    MSG_NODE_NOT_RESET: str = "the node could not be reset"
+    MSG_NODE_NOT_SWITCHED: str = "on/off or the mode could not be set"
     MSG_SAVED_GRAPH_REJECTED_PREFIX: str = "Saved graph rejected"
     MSG_SAVED_GRAPH_RESTORED_SUFFIX: str = "restored default linear chain"
     MSG_ENGINE_RECONF_WARN_PREFIX: str = "Engine reconfigure warning"

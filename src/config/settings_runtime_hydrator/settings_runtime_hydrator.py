@@ -76,11 +76,15 @@ class SettingsRuntimeHydrator:
                 nid = live_node.m_get_node_id()
                 try:
                     node_cfg = doc_nodes.get(nid)
-                    live_node.m_clear_parameters()
-                    live_node.m_reset()
+                    cleared = live_node.m_clear_parameters()
+                    was_reset = live_node.m_reset()
+                    if not cleared or not was_reset:
+                        rejected.append(f"{nid}: {StateStoreConstants.MSG_NODE_NOT_RESET}")
                     if node_cfg is None:
-                        live_node.m_set_enabled(True)
-                        live_node.m_set_config_mode(app_mode)
+                        switched = live_node.m_set_enabled(True)
+                        mode_set = live_node.m_set_config_mode(app_mode)
+                        if not switched or not mode_set:
+                            rejected.append(f"{nid}: {StateStoreConstants.MSG_NODE_NOT_SWITCHED}")
                         continue
                     rejected.extend(self.__m_apply_saved_node(live_node, node_cfg))
                 except Exception as exc:
@@ -115,8 +119,10 @@ class SettingsRuntimeHydrator:
                 live_node.m_apply_parameter_batch(valid, enabled=enabled, mode=mode).m_is_ok()
             ):
                 return rejected
-            live_node.m_set_enabled(enabled)
-            live_node.m_set_config_mode(mode)
+            switched = live_node.m_set_enabled(enabled)
+            mode_set = live_node.m_set_config_mode(mode)
+            if not switched or not mode_set:
+                rejected.append(f"{nid}: {StateStoreConstants.MSG_NODE_NOT_SWITCHED}")
             for key, value in valid.items():
                 res = live_node.m_set_parameter(key, value)
                 if res.m_is_err():
