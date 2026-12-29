@@ -20,6 +20,7 @@ from src.config import (
 )
 from src.diagnostics import RuntimeLog
 from src.dsp_core import ServiceResult
+from src.hardware import HardwareFacts, HardwareReportService
 from tests.support.launcher_rig import LauncherRig
 
 
@@ -58,6 +59,30 @@ class TestApplicationLauncher:
             monkeypatch.setattr(HostOriginGuard, "LOOPBACK_HOSTS", frozenset())
             assert self.m_rig.m_launcher.m_start().m_is_ok()
             assert any("can also make it play the live audio" in line for line in said)
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_the_parts_of_the_computer_are_read_by_a_start_only(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """Building the app asks nothing; the reader that was passed in is the one asked."""
+        try:
+            monkeypatch.setattr(  # read at once, on this thread
+                HardwareReportService,
+                "m_start",
+                lambda service: ServiceResult.s_Ok(service.m_check()),
+            )
+            reader = MagicMock()
+            reader.m_read.return_value = HardwareFacts()
+            rig = LauncherRig(tmp_path / "second", monkeypatch, hardware_reader=reader)
+            try:
+                assert reader.m_read.call_count == 0
+                assert rig.m_launcher.m_start().m_is_ok()
+                assert reader.m_read.call_count == 1
+            finally:
+                rig.m_launcher.m_stop()
         except Exception:
             raise
         finally:

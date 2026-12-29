@@ -30,6 +30,7 @@ from src.app.speech_gate_api_wiring import SpeechGateApiWiring
 from src.app.voice_delay_reporter import VoiceDelayReporter
 from src.config import RuntimeEnvironmentPolicy
 from src.diagnostics import RuntimeLog
+from src.hardware import HardwareFactReader, HardwareReportService
 
 
 class CoreApiWiring:
@@ -42,6 +43,7 @@ class CoreApiWiring:
         sound: SoundParts,
         settings: SettingsParts,
         routing: DeviceRoutingParts,
+        hardware_reader: HardwareFactReader | None = None,
     ) -> None:
         """Build router and streams; http_host decides which Host names are answered."""
         try:
@@ -50,6 +52,9 @@ class CoreApiWiring:
             self.__m_settings: SettingsParts = settings
             self.__m_routing: DeviceRoutingParts = routing
             self.m_router: ApiRouter = ApiRouter()
+            self.m_hardware: HardwareReportService = HardwareApiWiring.s_Build(
+                sound.m_graph, hardware_reader
+            )
             self.m_origin_guard: HostOriginGuard = HostOriginGuard.s_Build(http_host)
             self.m_telemetry_stream: TelemetryStreamService = TelemetryStreamService(
                 source=sound.m_telemetry
@@ -103,7 +108,7 @@ class CoreApiWiring:
                     vad_reporter=VadHealthReporter(sound.m_pipeline.m_get_voice_activity_sources),
                 ).m_register_routes(router),
                 DenoiseApiWiring.s_Register(router, sound.m_graph),
-                HardwareApiWiring.s_Register(router, sound.m_graph),
+                HardwareApiWiring.s_Register(router, self.m_hardware),
                 SpeechGateApiWiring.s_Register(router, self.m_downloads, self.m_vad_hook),
                 EngineControlController(
                     engine=sound.m_engine,

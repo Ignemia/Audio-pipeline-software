@@ -83,6 +83,8 @@ class StartSequence:
             bound = self.__m_take_port()  # a second app ends here, before it repairs any file
             if bound.m_is_err():
                 return bound
+            hardware = self.__m_api.m_hardware.m_start()  # reads in the background
+            report(hardware.m_is_ok(), LauncherConstants.PART_HARDWARE_REPORT)
             scanned = self.__m_sound.m_discovery.m_scan_devices().m_is_ok()
             report(scanned, LauncherConstants.PART_DEVICE_SCAN)
             self.__m_sound.m_recorder.m_restore_interrupted_takes()

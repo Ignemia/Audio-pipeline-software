@@ -11,6 +11,7 @@ from src.api import HttpControlServerService
 from src.app import AppLaunchOptions, ApplicationLauncher, LaunchStorageFactory
 from src.app.start_sequence import start_sequence
 from src.audio import DeviceDiscoveryService, LoopbackReferenceService
+from src.hardware import HardwareFactReader
 from tests.support.mock_audio_backend_provider import MockAudioBackendProvider
 from tests.support.mock_audio_stream_factory import MockAudioStreamFactory
 from tests.support.mock_loopback_factory import MockLoopbackFactory
@@ -27,6 +28,7 @@ class LauncherRig:
         monkeypatch: pytest.MonkeyPatch,
         port: int = 0,
         is_no_persist: bool = False,
+        hardware_reader: HardwareFactReader | None = None,
     ) -> None:
         """Build the app; port 0 lets the system choose a free one."""
         try:
@@ -52,6 +54,8 @@ class LauncherRig:
                 discovery=DeviceDiscoveryService(backend=MockAudioBackendProvider()),
                 stream_factory=self.m_streams,
                 loopback_service=self.m_loopback,
+                # the graphics cards and the registry of this computer are not asked
+                hardware_reader=hardware_reader or HardwareFactReader(is_windows=False),
             )
         except Exception:
             raise

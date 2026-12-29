@@ -16,6 +16,7 @@ from src.config import (
 )
 from src.config.import_report_paths import ImportReportPaths
 from src.dsp_nodes.eq import EqPresetCatalog
+from src.hardware import HardwareFactReader
 from tests.support.gui_contract_constants import GuiContractConstants
 from tests.support.http_server_capture import HttpServerCapture
 from tests.support.mock_audio_backend_provider import MockAudioBackendProvider
@@ -44,6 +45,7 @@ class TestGuiBackendContract:
                 discovery=DeviceDiscoveryService(backend=MockAudioBackendProvider()),
                 stream_factory=MockAudioStreamFactory(),
                 loopback_service=LoopbackReferenceService(factory=MockLoopbackFactory()),
+                hardware_reader=HardwareFactReader(is_windows=False),
             )
             try:
                 assert launcher.m_start().m_is_err()  # the captured server does not start

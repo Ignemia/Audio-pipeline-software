@@ -77,6 +77,7 @@ class LauncherConstants:
     PART_STOP_SIGNALS: str = "the clean stop with Ctrl+C"
     PART_HTTP_SERVER: str = "the HTTP server"
     PART_DOWNLOADS: str = "the model download"
+    PART_HARDWARE_REPORT: str = "the report about the parts of this computer"
     PART_RECORDING: str = "the recording"
     PART_ENGINE: str = "the audio engine"
     PART_OUTPUTS: str = "the sound outputs"

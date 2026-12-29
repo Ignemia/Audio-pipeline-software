@@ -32,6 +32,7 @@ from src.common import RepositoryRoot
 from src.config import PipelineStateStoreService, RuntimeEnvironmentPolicy
 from src.dsp_core import ServiceResult
 from src.dsp_graph import AudioGraphService
+from src.hardware import HardwareFactReader
 from src.visualizer import TelemetryCollectorService
 
 
@@ -44,11 +45,13 @@ class ApplicationLauncher:
         discovery: DeviceDiscoveryService | None = None,
         stream_factory: IAudioStreamFactory | None = None,
         loopback_service: LoopbackReferenceService | None = None,
+        hardware_reader: HardwareFactReader | None = None,
     ) -> None:
         """Compose sound, settings, device routing and API; nothing is opened yet.
 
         Tests pass mocks for stream_factory and loopback_service, because m_start opens the
-        microphone and, for the echo canceller, listens to the speakers.
+        microphone and, for the echo canceller, listens to the speakers; and hardware_reader,
+        because it asks the graphics cards and the registry.
         """
         try:
             self.__m_options: AppLaunchOptions = options
@@ -86,6 +89,7 @@ class ApplicationLauncher:
                 self.__m_sound,
                 self.__m_settings,
                 self.__m_routing,
+                hardware_reader,
             )
             self.__m_denoise_status: DenoiseStatusPublisher = DenoiseStatusPublisher(
                 DenoiseNodeLookup(self.__m_sound.m_graph)

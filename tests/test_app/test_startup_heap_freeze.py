@@ -10,6 +10,7 @@ from src.app import AppLaunchOptions, ApplicationLauncher
 from src.app.start_sequence.utils import App_Freeze_Startup_Heap
 from src.audio import AudioEngineService, DeviceDiscoveryService, LoopbackReferenceService
 from src.dsp_core import ServiceResult
+from src.hardware import HardwareFactReader
 from tests.support.mock_audio_backend_provider import MockAudioBackendProvider
 from tests.support.mock_audio_stream_factory import MockAudioStreamFactory
 from tests.support.mock_loopback_factory import MockLoopbackFactory
@@ -48,6 +49,7 @@ class TestStartupHeapFreeze:
             discovery=DeviceDiscoveryService(backend=MockAudioBackendProvider()),
             stream_factory=MockAudioStreamFactory(),
             loopback_service=LoopbackReferenceService(factory=MockLoopbackFactory()),
+            hardware_reader=HardwareFactReader(is_windows=False),
         )
         try:
             assert launcher.m_start().m_is_ok()

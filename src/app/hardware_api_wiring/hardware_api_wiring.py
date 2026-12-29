@@ -12,16 +12,24 @@ class HardwareApiWiring:
     """Binds the measured speeds of AI Denoise to GET /api/hardware."""
 
     @staticmethod
-    def s_Register(router: ApiRouter, graph: INodeGraphView) -> bool:
-        """Start reading the parts in the background and register the route."""
+    def s_Build(
+        graph: INodeGraphView, reader: HardwareFactReader | None = None
+    ) -> HardwareReportService:
+        """Return the report; nothing is read until the start of the app starts it."""
         try:
-            service = HardwareReportService(
-                HardwareFactReader(),
+            return HardwareReportService(
+                reader or HardwareFactReader(),
                 lambda: DenoiseApiWiring.s_GetNodeStatus(graph).m_speed_results,
             )
-            started = service.m_start()
-            if started.m_is_err():
-                RuntimeLog.s_Error(started.m_get_message())
+        except Exception:
+            raise
+        finally:
+            pass
+
+    @staticmethod
+    def s_Register(router: ApiRouter, service: HardwareReportService) -> bool:
+        """Register the route of the report."""
+        try:
             return HardwareController(service.m_get_report).m_register_routes(router)
         except Exception as exc:
             RuntimeLog.s_Error(LauncherConstants.MSG_API_ROUTES_ERR, exc=exc)
