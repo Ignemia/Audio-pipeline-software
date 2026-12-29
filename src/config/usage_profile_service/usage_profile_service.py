@@ -11,7 +11,7 @@ from src.config.node_settings_model import NodeSettingsModel
 from src.config.settings_json_keys import SettingsJsonKeys
 from src.config.usage_profile_catalog import UsageProfileCatalog
 from src.config.user_settings_document import UserSettingsDocument
-from src.dsp_core import NodeIds, ServiceResult, StatusCode
+from src.dsp_core import NodeConfigMode, NodeIds, ServiceResult, StatusCode
 from src.dsp_graph import AuditionSelection, GraphConstants, GraphEdge
 from src.dsp_nodes.aec import AecParamKeys
 from src.dsp_nodes.denoise import DenoiseParamKeys
@@ -98,7 +98,10 @@ class UsageProfileService:
     def c_SwitchOn(
         saved: dict[str, NodeSettingsModel], profile_nodes: dict[str, dict[str, object]]
     ) -> dict[str, NodeSettingsModel]:
-        """Return saved with the profile's nodes on with its parameters, keeping the KEPT ones."""
+        """Return saved with the profile's nodes on with its parameters, keeping the KEPT ones.
+
+        They go to Basic mode: in Advanced, some nodes ignore values the profile sets.
+        """
         try:
             switched = dict(saved)
             for node_id, params in profile_nodes.items():
@@ -109,7 +112,7 @@ class UsageProfileService:
                 switched[node_id] = NodeSettingsModel(
                     node_id=node_id,
                     enabled=True,
-                    mode=before.m_get_mode(),
+                    mode=NodeConfigMode.BASIC,
                     active_preset=None,
                     params=params,
                 )

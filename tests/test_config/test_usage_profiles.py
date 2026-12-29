@@ -11,7 +11,7 @@ from src.config import (
     UsageProfileService,
     UserSettingsDocument,
 )
-from src.dsp_core import ServiceResult, StatusCode
+from src.dsp_core import NodeConfigMode, ServiceResult, StatusCode
 
 PROFILES: tuple[UsageProfile, ...] = tuple(UsageProfileCatalog.s_Profiles())
 
@@ -104,6 +104,24 @@ class TestUsageProfiles:
             for node_id, params in kept.items():
                 after = nodes[node_id].m_get_params()
                 assert {key: after[key] for key in params} == params
+        except Exception:
+            raise
+        finally:
+            pass
+
+    @pytest.mark.parametrize("profile", PROFILES)
+    def test_profile_nodes_go_to_basic_mode(self, profile: UsageProfile) -> None:
+        """In Advanced the compressor ignores the whisper and yell values of a profile."""
+        try:
+            advanced = NodeConfigMode.ADVANCED
+            written = UsageProfileCatalog.s_Get(profile).m_get_data() or {}
+            others = {"input", "eq"} - set(written)
+            for node_id in (*written, *others):
+                assert self.m_store.m_update_node_settings(node_id, mode=advanced).m_is_ok()
+            assert self.m_service.m_apply(profile).m_is_ok()
+            nodes = self.m_applied[0].m_get_nodes()
+            assert {nodes[node_id].m_get_mode() for node_id in written} == {NodeConfigMode.BASIC}
+            assert all(nodes[node_id].m_get_mode() == advanced for node_id in others)
         except Exception:
             raise
         finally:
