@@ -3,7 +3,10 @@
 import pytest
 
 from src.dsp_core import ServiceResult, StatusCode
+from src.dsp_inference import InferenceDevice, InferenceDeviceInfo
 from src.dsp_nodes.denoise import (
+    DenoiseConstants,
+    DenoiseEngineChoice,
     DenoiseEngineId,
     DenoiseEngineLoader,
     DenoiseHealth,
@@ -172,6 +175,56 @@ class TestDenoiseFixedModel:
             node = DenoiseHarness.s_Make(FakeDenoiseEngineFactory(FakeDenoiseEngine()))
             assert node.m_set_parameter(DenoiseParamKeys.MODEL, "dpdfnet8").m_is_ok()
             assert node.m_is_restart_required() is False
+        except Exception:
+            raise
+        finally:
+            pass
+
+    @pytest.mark.parametrize("processor_works", [True, False])
+    def test_a_garbled_npu_is_closed_and_the_next_choice_tried(
+        self, monkeypatch: pytest.MonkeyPatch, processor_works: bool
+    ) -> None:
+        """Half the level on the NPU: the processor carries the voice, or a reason is given."""
+        try:
+            npu = InferenceDeviceInfo(InferenceDevice.NPU, "npu", "NPU")
+            processor = InferenceDeviceInfo.s_Processor()
+            built: list[FakeDenoiseEngine] = []
+            factory = FakeDenoiseEngineFactory(FakeDenoiseEngine())
+            choices = tuple(
+                DenoiseEngineChoice(DenoiseEngineId.FASTENHANCER_M, place)
+                for place in (npu, processor)
+            )
+
+            def create(choice: DenoiseEngineChoice) -> ServiceResult[FakeDenoiseEngine]:
+                """The NPU halves the level; the processor is right, when it starts at all."""
+                try:
+                    is_npu = choice.m_device.m_kind == InferenceDevice.NPU
+                    engine = FakeDenoiseEngine(gain=0.5 if is_npu else 1.0)
+                    # Built in order: the NPU engine, its reference, then the processor's turn.
+                    engine.m_can_start = processor_works or len(built) < 2
+                    built.append(engine)
+                    return ServiceResult.s_Ok(engine, "")
+                except Exception:
+                    raise
+                finally:
+                    pass
+
+            monkeypatch.setattr(factory, "m_create", create)
+            monkeypatch.setattr(factory, "m_plan", lambda *_: ServiceResult.s_Ok(choices, ""))
+            loader = DenoiseEngineLoader(
+                factory, factory, DenoiseInferenceWorker(), DenoiseSpeedCheck(is_paced=False)
+            )
+            result = loader.m_load("auto", "auto", 48000)
+            assert result.m_is_ok() == processor_works
+            tried, reference, used = built
+            assert not tried.m_alive and not reference.m_alive
+            if processor_works:
+                assert loader.m_get_choice() == choices[1] and used.m_alive
+                assert DenoiseConstants.MSG_WRONG_OUTPUT in result.m_get_message()
+            else:
+                assert loader.m_get_choice() is None
+                assert result.m_get_message().startswith(DenoiseConstants.MSG_STAYS_OFF)
+                assert "scripted start failure" in result.m_get_message()
         except Exception:
             raise
         finally:
