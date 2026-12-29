@@ -8,7 +8,7 @@ Simply Voice is designed as a **real-time audio processing pipeline** with a str
 1. **Real-Time Safety**: The low-level audio callback must never block on disk I/O, network, lock contention, or heavy UI rendering.
 2. **Modular Node Pipeline**: Every DSP block (Gate, Compressor, EQ, Denoise) implements a uniform interface, allowing nodes to be dynamically reordered, bypassed, or soloed without stopping audio streams.
 3. **Rust Prototyping Parity**: The Python codebase mimics the structural conventions, thread synchronization models, and ownership semantics of modern audio Rust (e.g. `cpal`, `rtrb`, `crossbeam`).
-4. **Visual-First Ergonomics**: Visualizers (RTA spectrum, peak meters, gain reduction) receive downsampled telemetry via dedicated lock-free queues to keep UI rendering completely isolated from audio computation.
+4. **Visual-First Ergonomics**: Visualizers (RTA spectrum, peak meters, gain reduction) receive downsampled data through lock-free hand-overs (the newest telemetry packet, the spectrum ring buffers) to keep UI rendering completely isolated from audio computation.
 5. **Strict SOLID OOP & Microservices Design**: Every domain responsibility is isolated into a single-responsibility service class with explicit interfaces, named constants instead of raw numbers and strings, and an explicit return value on every method.
 
 ---
@@ -56,7 +56,7 @@ The rules of the codebase (one class per directory and file, where module-level 
                     │ write(processed)                │ write(telemetry)
                     ▼                                 ▼
    ┌─────────────────────────────────┐   ┌───────────────────────────────┐
-   │ Output Lock-Free Ring Buffer    │   │ Telemetry Stream Queue (SPSC) │
+   │ Output Lock-Free Ring Buffer    │   │ Latest Telemetry Packet       │
    └────────────────┬────────────────┘   └───────────────┬───────────────┘
                     │ read()                             │ snapshot + SSE stream (M04)
                     ▼                                    ▼
