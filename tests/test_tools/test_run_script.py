@@ -1,0 +1,150 @@
+"""run.ps1 / run.sh start, stop and restart a stand-in server in a copy of the checkout."""
+
+import json
+import shutil
+import socket
+import subprocess
+import sys
+from collections.abc import Iterator
+from pathlib import Path
+
+import pytest
+
+ROOT = Path(__file__).resolve().parents[2]
+WINDOWS = sys.platform == "win32"
+SCRIPT_TIMEOUT_S = 180
+SCRIPT_FILES = ("run.ps1", "setup.ps1", "run.sh", "setup.sh", "requirements_hash.sh")
+
+# Answers /api/health, notes its arguments and ends by itself should a test leave it behind.
+SERVER = '''
+import http.server, json, pathlib, sys, threading, os
+root = pathlib.Path(__file__).resolve().parent
+(root / "arguments.json").write_text(json.dumps(sys.argv[1:]), encoding="utf-8")
+print("said on stdout")
+print("said on stderr", file=sys.stderr)
+threading.Timer(300, lambda: os._exit(3)).start()
+class Answer(http.server.BaseHTTPRequestHandler):
+    def do_GET(self):
+        self.send_response(200)
+        self.end_headers()
+        self.wfile.write(b"{}")
+    def log_message(self, *args):
+        pass
+port = int(sys.argv[sys.argv.index("-w") + 1])
+http.server.HTTPServer(("127.0.0.1", port), Answer).serve_forever()
+'''
+
+
+class TestRunScript:
+    """The folder name has a space, brackets and an ampersand, as a real one may."""
+
+    @staticmethod
+    def c_Call(checkout: Path, *words: str) -> subprocess.CompletedProcess[str]:
+        """Run the platform's script with these words."""
+        try:
+            command = ["sh", str(checkout / "run.sh")]
+            if WINDOWS:
+                shell = shutil.which("pwsh") or shutil.which("powershell")
+                if not shell:
+                    pytest.skip("no PowerShell")
+                script = str(checkout / "run.ps1")
+                command = [shell, "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", script]
+            return subprocess.run(
+                [*command, *words],
+                capture_output=True,
+                text=True,
+                errors="replace",
+                timeout=SCRIPT_TIMEOUT_S,
+                creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+                check=False,
+            )
+        except Exception:
+            raise
+        finally:
+            pass
+
+    @pytest.fixture
+    def m_checkout(self, tmp_path: Path) -> Iterator[Path]:
+        """A copy whose setup and model check are done, with a stand-in for main.py."""
+        checkout = tmp_path / "Audio (copy) R&D"
+        try:
+            checkout.mkdir()
+            for name in SCRIPT_FILES:
+                shutil.copy(ROOT / name, checkout / name)
+            (checkout / "main.py").write_text(SERVER, encoding="utf-8")
+            fetcher = checkout / "tools" / "model_fetcher" / "__init__.py"
+            fetcher.parent.mkdir(parents=True)
+            fetcher.write_text("", encoding="utf-8")
+            # Setup must not run here: it would install packages.
+            stub = checkout / ("setup.ps1" if WINDOWS else "setup.sh")
+            body = "throw 'setup was called'\n" if WINDOWS else "#!/bin/sh\nexit 1\n"
+            stub.write_text(body, encoding="utf-8", newline="\n")
+            subprocess.run(
+                [sys.executable, "-m", "venv", "--without-pip", str(checkout / ".venv")],
+                timeout=SCRIPT_TIMEOUT_S,
+                creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+                check=True,
+            )
+            (checkout / ".run").mkdir()
+            # The SHA-256 of no text: this copy has no requirements files.
+            empty = "E3B0C44298FC1C149AFBF4C8996FB92427AE41E4649B934CA495991B7852B855"
+            (checkout / ".run" / "setup.hash").write_text(f"{empty}\n", encoding="utf-8")
+            yield checkout
+        except Exception:
+            raise
+        finally:
+            self.c_Call(checkout, "stop")
+
+    @staticmethod
+    def c_FreePort() -> str:
+        """A port nobody listens on."""
+        try:
+            with socket.create_server(("127.0.0.1", 0)) as free:
+                return str(free.getsockname()[1])
+        except Exception:
+            raise
+        finally:
+            pass
+
+    @staticmethod
+    def c_Arguments(checkout: Path) -> list[str]:
+        """What the stand-in server got."""
+        try:
+            return json.loads((checkout / "arguments.json").read_text(encoding="utf-8"))
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_arguments_reach_the_server_unchanged(self, m_checkout: Path) -> None:
+        """Spaces, & and a last backslash survive the start, and the restart that replays them."""
+        try:
+            port = self.c_FreePort()
+            special = "C:\\R&D (new)\\my ^cfg\\" if WINDOWS else "/tmp/R&D *  $HOME/my `cfg`"
+            extra = ["--config-dir", special, "--no-persist"]
+            done = self.c_Call(m_checkout, "start", "--port", port, *extra)
+            assert done.returncode == 0, done.stdout + done.stderr
+            assert self.c_Arguments(m_checkout) == ["-w", port, "-hl", *extra]
+            (m_checkout / "arguments.json").unlink()
+            done = self.c_Call(m_checkout, "restart")
+            assert done.returncode == 0, done.stdout + done.stderr
+            assert self.c_Arguments(m_checkout) == ["-w", port, "-hl", *extra]
+        except Exception:
+            raise
+        finally:
+            pass
+
+    @pytest.mark.skipif(not WINDOWS, reason="cmd.exe starts the server on Windows only")
+    @pytest.mark.parametrize("value", ["%TEMP%", 'a"b'])
+    def test_what_cmd_would_change_is_refused(self, m_checkout: Path, value: str) -> None:
+        """Quotes do not protect these two characters, so the server is not started."""
+        try:
+            port = self.c_FreePort()
+            done = self.c_Call(m_checkout, "start", "--port", port, "--config-dir", value)
+            assert done.returncode == 1
+            assert "cannot be passed on" in " ".join((done.stdout + done.stderr).split())
+            assert not (m_checkout / "arguments.json").exists()
+        except Exception:
+            raise
+        finally:
+            pass

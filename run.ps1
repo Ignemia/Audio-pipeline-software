@@ -168,20 +168,26 @@ function Get-MainArgs([int]$PortNumber, [bool]$UseTestEnv, [string[]]$More) {
     return $mainArgs
 }
 
+function ConvertTo-CmdArgument([string]$Text) {
+    # One argument inside the cmd.exe line: quotes keep spaces, & and the like as they are.
+    if ($Text -match '["%]') { throw "The argument '$Text' cannot be passed on: it holds a quote or a percent sign." }
+    # A backslash before the closing quote would escape it, so the last ones are doubled.
+    return '"' + ($Text -replace '(\\+)$', '$1$1') + '"'
+}
+
 function Start-Server([int]$PortNumber, [bool]$UseTestEnv, [string[]]$More) {
     if ((Get-ServerProcesses).Count -gt 0) {
         Write-Info 'Server is already running. Use: .\run.ps1 restart'
         Show-Status
         return
     }
+    $mainArgs = Get-MainArgs $PortNumber $UseTestEnv $More
+    $quoted = ($mainArgs | ForEach-Object { ConvertTo-CmdArgument $_ }) -join ' '
     if (Test-SetupNeeded) { Invoke-Setup }
     if (Get-Health $PortNumber) { throw "Port $PortNumber already answers; another server is running there. Stop it or use --port." }
 
-    $mainArgs = Get-MainArgs $PortNumber $UseTestEnv $More
-
     New-Item -ItemType Directory -Force $StateDir | Out-Null
     foreach ($log in @($OutLog, $ErrLog)) { if (Test-Path $log) { Move-Item -Force $log "$log.1" } }
-    $quoted = ($mainArgs | ForEach-Object { if ($_ -match '\s') { "`"$_`"" } else { $_ } }) -join ' '
     # cmd.exe does the redirection: Start-Process -Redirect* would let the server inherit the
     # caller's stdout pipe, and anything capturing run.ps1's output would then wait forever.
     $cmdLine = "/d /s /c `"`"$VenvPython`" `"$MainPy`" $quoted 1>`"$OutLog`" 2>`"$ErrLog`"`""
