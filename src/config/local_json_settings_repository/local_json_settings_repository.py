@@ -16,7 +16,6 @@ from src.config.local_json_settings_repository.utils import (
 from src.config.settings_load_outcome import SettingsLoadOutcome
 from src.config.settings_path_resolver import SettingsPathResolver
 from src.config.settings_schema_constants import SettingsSchemaConstants
-from src.config.settings_schema_migrator import SettingsSchemaMigrator
 from src.config.settings_version_archive import SettingsVersionArchive
 from src.config.storage_constants import StorageConstants
 from src.config.user_settings_document import UserSettingsDocument
@@ -26,20 +25,10 @@ from src.dsp_core import ServiceResult, StatusCode
 class LocalJsonSettingsRepository(ISettingsRepository):
     """Crash-safe local JSON repository using atomic .tmp + fsync + .bak rotation."""
 
-    def __init__(
-        self,
-        settings_path: Path | None = None,
-        config_dir: Path | None = None,
-        migrator: SettingsSchemaMigrator | None = None,
-        defaults: DefaultSettingsFactory | None = None,
-        archive: SettingsVersionArchive | None = None,
-    ) -> None:
+    def __init__(self, config_dir: Path | None = None) -> None:
         """Initialize atomic local JSON settings repository."""
         try:
-            if settings_path is not None:
-                resolved = settings_path.expanduser().resolve()
-            else:
-                resolved = SettingsPathResolver.s_ResolveSettingsFile(override_dir=config_dir)
+            resolved = SettingsPathResolver.s_ResolveSettingsFile(override_dir=config_dir)
 
             self.__m_settings_path: Path = resolved
             self.__m_backup_path: Path = Path(
@@ -49,13 +38,7 @@ class LocalJsonSettingsRepository(ISettingsRepository):
             self.__m_backup_temp_path: Path = Path(
                 f"{self.__m_backup_path}{StorageConstants.TEMP_SUFFIX}"
             )
-            self.__m_migrator: SettingsSchemaMigrator = (
-                migrator if migrator is not None else SettingsSchemaMigrator()
-            )
-            self.__m_defaults: DefaultSettingsFactory = (
-                defaults if defaults is not None else DefaultSettingsFactory()
-            )
-            self.__m_archive: SettingsVersionArchive = archive or SettingsVersionArchive(resolved)
+            self.__m_archive: SettingsVersionArchive = SettingsVersionArchive(resolved)
             self.__m_io_lock: threading.RLock = threading.RLock()
         except Exception as exc:
             raise ValueError("Failed to initialize LocalJsonSettingsRepository") from exc
@@ -114,7 +97,7 @@ class LocalJsonSettingsRepository(ISettingsRepository):
     ) -> ServiceResult[SettingsLoadOutcome] | None:
         """Load settings.json; None when it was corrupt and is quarantined now."""
         try:
-            parsed = Config_Try_Parse_Settings_File(self.__m_settings_path, self.__m_migrator)
+            parsed = Config_Try_Parse_Settings_File(self.__m_settings_path)
             data = parsed.m_get_data()
             if parsed.m_is_ok() and data is not None:
                 doc, migrated, raw = data
@@ -159,7 +142,7 @@ class LocalJsonSettingsRepository(ISettingsRepository):
         try:
             if not self.__m_backup_path.is_file():
                 return None
-            parsed = Config_Try_Parse_Settings_File(self.__m_backup_path, self.__m_migrator)
+            parsed = Config_Try_Parse_Settings_File(self.__m_backup_path)
             data = parsed.m_get_data()
             if not parsed.m_is_ok() or data is None:
                 warnings.append(
@@ -198,7 +181,7 @@ class LocalJsonSettingsRepository(ISettingsRepository):
         try:
             return ServiceResult.s_Ok(
                 SettingsLoadOutcome(
-                    document=self.__m_defaults.s_CreateDefaultDocument(),
+                    document=DefaultSettingsFactory.s_CreateDefaultDocument(),
                     origin=StorageOrigin.FACTORY_DEFAULTS,
                     migrated=False,
                     warnings=tuple(warnings),
@@ -250,7 +233,7 @@ class LocalJsonSettingsRepository(ISettingsRepository):
         """After going back to this version: use its own last file, else the defaults."""
         try:
             for path in (self.__m_backup_path, *self.__m_archive.m_list_copies()):
-                parsed = Config_Try_Parse_Settings_File(path, self.__m_migrator).m_get_data()
+                parsed = Config_Try_Parse_Settings_File(path).m_get_data()
                 if parsed is None:
                     continue
                 self.__m_keep_refused_content(parsed[0], parsed[2], warnings)
@@ -283,9 +266,7 @@ class LocalJsonSettingsRepository(ISettingsRepository):
                 )
 
                 if self.__m_settings_path.is_file():
-                    existing_res = Config_Try_Parse_Settings_File(
-                        self.__m_settings_path, self.__m_migrator
-                    )
+                    existing_res = Config_Try_Parse_Settings_File(self.__m_settings_path)
                     existing_data = existing_res.m_get_data()
                     if existing_res.m_is_ok() and existing_data is not None:
                         _doc, _migrated, existing_text = existing_data

@@ -33,7 +33,6 @@ class PipelineStateStoreService:
     def __init__(
         self,
         repository: ISettingsRepository,
-        defaults: DefaultSettingsFactory | None = None,
         debounce_sec: float = StateStoreConstants.AUTOSAVE_DEBOUNCE_SEC,
         env_policy: RuntimeEnvironmentPolicy | None = None,
         graph: AudioGraphService | None = None,
@@ -41,16 +40,11 @@ class PipelineStateStoreService:
         """Initialize thread-safe pipeline state store."""
         try:
             self.__m_repository: ISettingsRepository = repository
-            self.__m_defaults: DefaultSettingsFactory = (
-                defaults if defaults is not None else DefaultSettingsFactory()
-            )
             self.__m_env_policy: RuntimeEnvironmentPolicy | None = env_policy
             self.__m_graph: AudioGraphService | None = graph
             self.__m_lock: threading.RLock = threading.RLock()
             self.__m_document: UserSettingsDocument = (
-                Config_Create_Environment_Default_Document(
-                    self.__m_defaults, self.__m_env_policy, self.__m_graph
-                )
+                Config_Create_Environment_Default_Document(self.__m_env_policy, self.__m_graph)
             )
             self.__m_origin: StorageOrigin = StorageOrigin.FACTORY_DEFAULTS
             self.__m_warnings: list[str] = []
@@ -85,7 +79,7 @@ class PipelineStateStoreService:
                     and self.__m_env_policy.m_is_implemented_only()
                 ):
                     self.__m_document = Config_Create_Environment_Default_Document(
-                        self.__m_defaults, self.__m_env_policy, self.__m_graph
+                        self.__m_env_policy, self.__m_graph
                     )
                 else:
                     self.__m_document = Config_Drop_Locked_Nodes(
@@ -127,7 +121,7 @@ class PipelineStateStoreService:
             with self.__m_lock:
                 return self.__m_document.m_clone()
         except Exception:
-            return self.__m_defaults.s_CreateDefaultDocument()
+            return DefaultSettingsFactory.s_CreateDefaultDocument()
         finally:
             pass
 
@@ -431,7 +425,7 @@ class PipelineStateStoreService:
         try:
             with self.__m_lock:
                 fresh = Config_Create_Environment_Default_Document(
-                    self.__m_defaults, self.__m_env_policy, self.__m_graph
+                    self.__m_env_policy, self.__m_graph
                 ).m_with_updates(eq_presets=self.__m_document.m_get_eq_presets())
                 self.__m_timer.m_cancel()
                 self.__m_replace_internal_locked(fresh)

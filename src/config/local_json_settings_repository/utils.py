@@ -26,7 +26,6 @@ def Config_Reject_Non_Finite_Constant(raw_token: str) -> object:
 
 def Config_Try_Parse_Settings_File(
     file_path: Path,
-    migrator: SettingsSchemaMigrator,
 ) -> ServiceResult[tuple[UserSettingsDocument, bool, str]]:
     """Read, size-check, JSON-decode, migrate, and validate a settings file."""
     try:
@@ -58,8 +57,8 @@ def Config_Try_Parse_Settings_File(
                 code=StatusCode.INVALID_PARAMETER,
             )
 
-        migrated = migrator.s_NeedsMigration(decoded)
-        mig_res = migrator.s_Migrate(decoded)
+        migrated = SettingsSchemaMigrator.s_NeedsMigration(decoded)
+        mig_res = SettingsSchemaMigrator.s_Migrate(decoded)
         mig_data = mig_res.m_get_data()
         if mig_res.m_is_err() or mig_data is None:
             return ServiceResult.s_Err(mig_res.m_get_message(), code=mig_res.m_get_code())

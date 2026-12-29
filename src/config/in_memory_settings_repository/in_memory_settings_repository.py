@@ -15,12 +15,9 @@ from src.dsp_core import ServiceResult, StatusCode
 class InMemorySettingsRepository(ISettingsRepository):
     """Ephemeral thread-safe in-memory repository for unit tests and --no-persist runs."""
 
-    def __init__(self, defaults: DefaultSettingsFactory | None = None) -> None:
+    def __init__(self) -> None:
         """Initialize ephemeral in-memory repository."""
         try:
-            self.__m_defaults: DefaultSettingsFactory = (
-                defaults if defaults is not None else DefaultSettingsFactory()
-            )
             self.__m_document: UserSettingsDocument | None = None
             self.__m_lock: threading.RLock = threading.RLock()
         except Exception as exc:
@@ -35,7 +32,7 @@ class InMemorySettingsRepository(ISettingsRepository):
                 if self.__m_document is None:
                     return ServiceResult.s_Ok(
                         SettingsLoadOutcome(
-                            document=self.__m_defaults.s_CreateDefaultDocument(),
+                            document=DefaultSettingsFactory.s_CreateDefaultDocument(),
                             origin=StorageOrigin.FACTORY_DEFAULTS,
                             migrated=False,
                             warnings=(),

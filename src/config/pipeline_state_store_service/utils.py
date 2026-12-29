@@ -14,13 +14,12 @@ from src.dsp_graph import AudioGraphService, AuditionSelection, GraphConstants
 
 
 def Config_Create_Environment_Default_Document(
-    defaults: DefaultSettingsFactory,
     env_policy: RuntimeEnvironmentPolicy | None,
     graph: AudioGraphService | None,
 ) -> UserSettingsDocument:
     """Create factory defaults filtered to implemented nodes when in test env mode."""
     try:
-        base_doc = defaults.s_CreateDefaultDocument()
+        base_doc = DefaultSettingsFactory.s_CreateDefaultDocument()
         if env_policy is None or not env_policy.m_is_implemented_only() or graph is None:
             return base_doc
 
@@ -44,7 +43,7 @@ def Config_Create_Environment_Default_Document(
         parsed = UserSettingsDocument.s_FromDict(raw).m_get_data()
         return parsed if parsed is not None else base_doc
     except Exception:
-        return defaults.s_CreateDefaultDocument()
+        return DefaultSettingsFactory.s_CreateDefaultDocument()
     finally:
         pass
 
