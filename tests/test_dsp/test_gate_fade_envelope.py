@@ -139,3 +139,50 @@ class TestGateFadeEnvelope:
             raise
         finally:
             pass
+
+    @pytest.mark.parametrize("block", [16, 64, 512])
+    @pytest.mark.parametrize("is_opening", [True, False])
+    @pytest.mark.parametrize(("floor_db", "moved_db"), [(-80.0, -12.0), (-12.0, -80.0)])
+    def test_a_closed_level_moved_during_a_fade_glides(
+        self, floor_db: float, moved_db: float, is_opening: bool, block: int
+    ) -> None:
+        """Half-way through an attack or a release: no step, and it ends exactly at the target."""
+        try:
+            attack_ms, release_ms = 20.0, 40.0
+            env = self.c_Make(attack_ms, release_ms, floor_db)
+            samples_per_ms = SpeechGateTestConstants.RATE // 1000
+            gains: list[np.ndarray] = []
+
+            def fade(milliseconds: float, is_open: bool) -> bool:
+                """Move toward is_open for at least that long, block by block."""
+                try:
+                    for _ in range(math.ceil(milliseconds * samples_per_ms / block)):
+                        gain = np.zeros(block, dtype=np.float32)
+                        assert env.m_fill_gain(gain, block, is_open) == block
+                        gains.append(gain)
+                    return True
+                except Exception:
+                    raise
+                finally:
+                    pass
+
+            if not is_opening:
+                fade(2.0 * attack_ms, True)
+                assert env.m_is_unity()
+            fade((attack_ms if is_opening else release_ms) / 2.0, is_opening)
+            assert not env.m_is_unity() and not env.m_is_closed()
+            assert env.m_configure(SpeechGateTestConstants.RATE, attack_ms, release_ms, moved_db)
+            assert env.m_is_floor_gliding()
+            fade(2.0 * release_ms, is_opening)
+            assert gains[-1][-1] == np.float32(1.0 if is_opening else 10.0 ** (moved_db / 20.0))
+            fade(2.0 * release_ms, False)
+            np.testing.assert_allclose(gains[-1], 10.0 ** (moved_db / 20.0), rtol=1e-6)
+            assert not env.m_is_floor_gliding()
+            glide = abs(10.0 ** (moved_db / 20.0) - 10.0 ** (floor_db / 20.0))
+            fastest = (math.pi / 2.0) / (attack_ms * samples_per_ms)
+            allowed = fastest + glide / (release_ms * samples_per_ms)
+            assert float(np.max(np.abs(np.diff(np.concatenate(gains))))) <= 1.01 * allowed
+        except Exception:
+            raise
+        finally:
+            pass
