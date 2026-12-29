@@ -292,6 +292,7 @@ class VadHookBroadcasterService(BaseSseStreamService):
 
     def m_open_client(self) -> ServiceResult[SseClientChannel]:
         """Register a client and seed it with one snapshot frame of every node's state."""
+        channel: SseClientChannel | None = None
         try:
             with self.__m_lock:
                 res = self.__m_registry.m_register(VadHookConstants.CHANNEL_CAPACITY)
@@ -303,6 +304,8 @@ class VadHookBroadcasterService(BaseSseStreamService):
                     channel.m_push(frame)
             return res
         except Exception as exc:
+            if channel is not None:
+                self.__m_registry.m_unregister(channel)  # the caller never learns of it
             return ServiceResult.s_Err(f"VAD hook open failed: {exc}", StatusCode.ERROR)
         finally:
             pass

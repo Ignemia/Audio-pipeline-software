@@ -133,6 +133,7 @@ class TelemetryStreamService(BaseSseStreamService):
 
     def m_open_client(self) -> ServiceResult[SseClientChannel]:
         """Register a client and seed its channel with the newest frame (preamble: handler)."""
+        channel: SseClientChannel | None = None
         try:
             res = self.__m_registry.m_register(SseStreamConstants.CHANNEL_CAPACITY)
             channel = res.m_get_data()
@@ -151,6 +152,8 @@ class TelemetryStreamService(BaseSseStreamService):
                     channel.m_push(seed)
             return res
         except Exception as exc:
+            if channel is not None:
+                self.__m_registry.m_unregister(channel)  # the caller never learns of it
             return ServiceResult.s_Err(f"Telemetry stream open failed: {exc}")
         finally:
             pass

@@ -75,6 +75,26 @@ class TestTelemetryStreamService:
         finally:
             pass
 
+    def test_a_client_that_gets_no_first_packet_keeps_no_place(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """A page reconnects by itself: refused clients must not fill the places."""
+        try:
+            source = FakeTelemetrySource(fresh=True)
+            service = TelemetryStreamService(source, SseClientRegistry())
+            with monkeypatch.context() as broken:
+                failure = MagicMock(side_effect=RuntimeError("no packet"))
+                broken.setattr(source, "m_get_latest", failure)
+                for _ in range(SseStreamConstants.MAX_CLIENTS + 1):
+                    assert service.m_open_client().m_is_err()
+                assert failure.call_count == SseStreamConstants.MAX_CLIENTS + 1
+            assert service.m_get_status_dict()["clients"] == 0
+            assert service.m_open_client().m_is_ok()
+        except Exception:
+            raise
+        finally:
+            pass
+
     def test_nothing_is_written_while_no_page_is_open(self) -> None:
         """The loop leaves the source alone; a page that opens gets a frame of that moment."""
         try:

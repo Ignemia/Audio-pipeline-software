@@ -244,6 +244,26 @@ class TestVadHookBroadcasterService:
         finally:
             pass
 
+    def test_a_client_that_gets_no_snapshot_keeps_no_place(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """A page reconnects by itself: refused clients must not fill the places for the tools."""
+        try:
+            src = FakeVoiceActivitySource()
+            svc = VadHookBroadcasterService(lambda: [src])
+            with monkeypatch.context() as broken:
+                failure = MagicMock(side_effect=RuntimeError("broken"))
+                broken.setattr(src, "m_get_vad_snapshot", failure)
+                for _ in range(SseStreamConstants.MAX_CLIENTS + 1):
+                    assert svc.m_open_client().m_is_err()
+                assert failure.call_count == SseStreamConstants.MAX_CLIENTS + 1
+            assert svc.m_get_status_dict()["clients"] == 0
+            assert H.s_Drain(H.s_Open(svc))[0].startswith(b"event: snapshot")
+        except Exception:
+            raise
+        finally:
+            pass
+
     def test_connect_snapshot_can_never_arrive_after_a_newer_edge(
         self, monkeypatch: pytest.MonkeyPatch
     ) -> None:
