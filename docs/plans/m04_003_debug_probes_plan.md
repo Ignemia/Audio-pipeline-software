@@ -706,7 +706,7 @@ sequenceDiagram
 ## 9. Decisions
 - **D1**: Flags (user, 2026-12-10, revised): logging is always on through the static RuntimeLog; --dev only widens it from DEBUG/ERROR/CRITICAL to every severity and enables /api/debug status/tail/mark. --telemetry = 10 Hz telemetry trace + on-request audio capture (agent's design, D10). Neither flag: a clean run writes nothing; errors and debug entries still go to the log. The M04 live stream is always on and unrelated to --telemetry.
 - **D2**: Location (user): <repo>/debug_probes/ (git- and docker-ignored, Docker volume), overridable with --debug-dir or SIMPLY_VOICE_DEBUG_DIR; logs/ is created on the first written entry.
-- **D3**: Caps (user): action log 10 MB x 5 files, samples 500 MB total (oldest capture deleted first), 30 s (raised to 300 s by the user on 2026-12-13, KD-018) and 8 taps per capture, one capture at a time; telemetry trace stops at 50 MB per run (agent addition).
+- **D3**: Caps (user): action log 10 MB x 5 files, samples 500 MB total (oldest capture deleted first), 30 s (raised to 300 s by the user on 2026-12-13, KD-018) and 8 taps per capture, one capture at a time; telemetry trace stops at 50 MB per run (agent addition). Logs and traces of older runs are deleted at the start: the newest 20 runs are kept (`DiagnosticsConstants.RUNS_KEPT`, `PD-002`).
 - **D4**: Payloads (user): full parameter values are logged; everything stays local and the app holds no secrets. Free-text fields are truncated at 4096 chars.
 - **D5**: Format (user, revised): the log uses the standard logging text layout (not JSON lines) with category, location, key=value fields and indented stacks; the telemetry trace stays JSON lines; captures are float32 WAV so they are bit-exact.
 - **D6**: Audio-thread safety: RuntimeLog takes a lock and allocates, so it is never called from audio callbacks or m_process. Audio-side problems reach the log through EngineStatusProbe polling the engine's public getters. Captures use buffers allocated on the control thread; the audio thread only copies slices and flips flags; the writer thread polls.
@@ -752,7 +752,7 @@ Set this plan to `done` and its tests to `written`; regenerate deck bundles; doc
 ## Deviations (implementation 2026-12-10)
 - **V1**: `DebugDirectoryResolver.s_EnsureLayout(root, subdirs)` creates only the requested subdirectories (`logs/` is created lazily by the writer); `DiagnosticsPackageInfo` was added and all constants are declared up front.
 - **V2**: `RuntimeLogBuffer.m_append` returns the accepted flag; the early-sync condition is the separate `m_is_flush_due()`.
-- **V3**: Lane-B real-time deferral uses a bounded deque (256) inside `DspLog`, drained by the RuntimeLog sync; there is no `DEFERRED_MESSAGE` event code and the object ring only carries node exceptions.
+- **V3**: Lane-B real-time deferral uses a bounded queue (`DspDeferredLogQueue`, 256 entries) inside `DspLog`, drained by the RuntimeLog sync; there is no `DEFERRED_MESSAGE` event code, and a caught exception travels as the payload of its event.
 - **V4**: `RuntimeLog.s_Write(severity, message, category, fields, exc, stack_skip)` is the single entry used by `s_Debug`..`s_Critical`, the DSP sink and the event drain (`stack_skip < 0` = no call stack).
 - **V5**: Log files are `run-<utc>.log` (current) plus `.log.1`..`.log.4`; the tail reader walks rotated parts. `UNLOGGED_GET_ROUTES` also lists `/api/state`, and `/api/debug/log/tail/<n>` counts as polling.
 - **V6**: `sys.excepthook` and `threading.excepthook` replacements chain to the previous hooks.
@@ -772,6 +772,7 @@ Set this plan to `done` and its tests to `written`; regenerate deck bundles; doc
 - **V20**: `DebugController` receives `known_taps`, `sample_rate` and `context` as callables, lists capture summaries, and returns the full manifest by id; the Host guard for `/api/debug/*` runs in the handler dispatch.
 - **V21**: Debug routes exist only for active flags: status for either flag, log tail and mark with `--dev`, samples with `--telemetry`.
 - **V22**: Known limitation: the final log push on a real SIGINT/SIGTERM is covered by unit tests and the launcher's `finally`, but was not exercised against a live process by the agent.
+- **V23** (noted 2026-12-29): `DspObjectRing` and `RuntimeEventCategorizer`, named in the sections above, are not in the code. A caught exception travels as the payload of `DspEventRing.m_push`, lane-B entries of the real-time thread wait in `DspDeferredLogQueue`, and each `ApiRoute` carries its `RuntimeEventCategory`, which `ApiActionLogger` (V7) writes with the request.
 
 ## Quality fixes after the first live run (2026-12-10, user approval entry 20261210-026)
 
