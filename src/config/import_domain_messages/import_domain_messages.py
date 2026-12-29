@@ -5,6 +5,8 @@ class ImportDomainMessages:
     """Reason and bound wording templates rendered into report entries."""
 
     BOUNDS_TEMPLATE: str = "[{minimum}, {maximum}]"
+    MINIMUM_TEMPLATE: str = "at least {minimum}"
+    MAXIMUM_TEMPLATE: str = "at most {maximum}"
     UNBOUNDED_TEMPLATE: str = "the supported range"
     MEMBER_JOINER: str = ", "
     NUMERIC_EXPECTED: str = "Expected a finite number"

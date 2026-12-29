@@ -70,17 +70,6 @@ class NumberRangeDomain(IImportFieldDomain):
         finally:
             pass
 
-    def __m_get_bounds(self) -> tuple[float, float] | None:
-        """Return the inclusive interval, or None when a side has no limit."""
-        try:
-            if self.__m_minimum is None or self.__m_maximum is None:
-                return None
-            return (self.__m_minimum, self.__m_maximum)
-        except Exception:
-            return None
-        finally:
-            pass
-
     def m_is_in_domain(self, value: object) -> bool:
         """Return True when an already-parsed value sits inside the interval."""
         try:
@@ -116,11 +105,16 @@ class NumberRangeDomain(IImportFieldDomain):
     def m_describe_bounds(self) -> str:
         """Return the interval as it is shown in a report reason."""
         try:
-            bounds = self.__m_get_bounds()
-            if bounds is None:
-                return ImportDomainMessages.UNBOUNDED_TEMPLATE
-            minimum, maximum = bounds
-            return ImportDomainMessages.BOUNDS_TEMPLATE.format(minimum=minimum, maximum=maximum)
+            minimum, maximum = self.__m_minimum, self.__m_maximum
+            if minimum is not None and maximum is not None:
+                return ImportDomainMessages.BOUNDS_TEMPLATE.format(
+                    minimum=minimum, maximum=maximum
+                )
+            if minimum is not None:
+                return ImportDomainMessages.MINIMUM_TEMPLATE.format(minimum=minimum)
+            if maximum is not None:
+                return ImportDomainMessages.MAXIMUM_TEMPLATE.format(maximum=maximum)
+            return ImportDomainMessages.UNBOUNDED_TEMPLATE
         except Exception:
             return ImportDomainMessages.UNBOUNDED_TEMPLATE
         finally:

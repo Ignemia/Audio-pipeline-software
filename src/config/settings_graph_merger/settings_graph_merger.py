@@ -44,8 +44,8 @@ class SettingsGraphMerger:
             if policy is None or graph is None:
                 return True
             return policy.m_is_node_id_usable(node_id, graph)
-        except Exception:
-            return False
+        except Exception as exc:
+            raise RuntimeError(f"Failed to judge the node {node_id}: {exc}") from exc
         finally:
             pass
 
