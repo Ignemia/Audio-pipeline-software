@@ -2,6 +2,7 @@
 
 import http.client
 import json
+import socket
 import threading
 import time
 
@@ -17,6 +18,8 @@ class SseTestClient:
             self.__m_stop: threading.Event = threading.Event()
             self.__m_conn = http.client.HTTPConnection("127.0.0.1", port, timeout=5.0)
             self.__m_conn.request("GET", path, headers={"Accept": "text/event-stream"})
+            # The response takes the socket over, so keep it for m_close.
+            self.__m_socket: socket.socket = self.__m_conn.sock
             self.m_response = self.__m_conn.getresponse()
             self.__m_thread = threading.Thread(target=self.__m_read_loop, daemon=True)
             self.__m_thread.start()
@@ -67,11 +70,14 @@ class SseTestClient:
             pass
 
     def m_close(self) -> bool:
-        """Stop reading and close the socket."""
+        """Stop reading and close the connection, so that the server sees the client leave."""
         try:
             self.__m_stop.set()
-            self.__m_conn.close()
+            if self.__m_socket.fileno() >= 0:
+                self.__m_socket.shutdown(socket.SHUT_RDWR)  # wakes the reader
             self.__m_thread.join(timeout=2.0)
+            self.m_response.close()
+            self.__m_conn.close()
             return True
         except Exception:
             return False

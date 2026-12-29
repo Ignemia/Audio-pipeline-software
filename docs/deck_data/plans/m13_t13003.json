@@ -787,8 +787,8 @@
     {
       "id": "T-13003-09",
       "file": "tests/test_api/test_m13_vad_hook_api.py",
-      "name": "test_slow_client_does_not_delay_others_and_heartbeat_arrives",
-      "verifies": "Heartbeat comment arrives; slow client isolated.",
+      "name": "test_heartbeat_arrives_on_an_idle_stream",
+      "verifies": "Heartbeat comment arrives (slow clients: broadcaster tests).",
       "threshold": "",
       "status": "written"
     },

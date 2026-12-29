@@ -90,26 +90,21 @@ class TestM13VadHookApi:
                 c.m_close()
             h.m_shutdown()
 
-    def test_slow_client_does_not_delay_others_and_heartbeat_arrives(self, tmp_path: Path) -> None:
-        """A client that never reads is dropped-oldest while a healthy one keeps receiving."""
+    def test_heartbeat_arrives_on_an_idle_stream(self, tmp_path: Path) -> None:
+        """With no edges to send, the client still gets comment lines that keep it connected."""
         h = self.c_Harness(tmp_path)
-        slow = good = None
+        client = None
         try:
-            slow = SseTestClient(h.m_port, K.ROUTE_STREAM)
-            slow.m_close()
-            good = SseTestClient(h.m_port, K.ROUTE_STREAM)
-            for i in range(201):  # ends on a release, so no timed release follows
-                h.m_request_json("POST", K.ROUTE_TEST, {"active": bool(i % 2)})
-            assert len(good.m_wait_for(100, timeout_s=5.0)) >= 100
-            deadline = time.monotonic() + 5.0
-            while good.m_comments < 1 and time.monotonic() < deadline:
+            client = SseTestClient(h.m_port, K.ROUTE_STREAM)
+            deadline = time.monotonic() + 10.0
+            while client.m_comments < 1 and time.monotonic() < deadline:
                 time.sleep(0.02)
-            assert good.m_comments >= 1
+            assert client.m_comments >= 1
         except Exception:
             raise
         finally:
-            if good is not None:
-                good.m_close()
+            if client is not None:
+                client.m_close()
             h.m_shutdown()
 
     def test_release_is_emitted_on_shutdown(self, tmp_path: Path) -> None:
