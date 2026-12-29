@@ -16,6 +16,8 @@ class NodeTelemetry:
             self.__m_execution_time_ns: int = 0
             self.__m_peak_dbfs: float = DspBaseConstants.SILENCE_DBFS
             self.__m_rms_dbfs: float = DspBaseConstants.SILENCE_DBFS
+            self.__m_loudest_peak_dbfs: float = DspBaseConstants.SILENCE_DBFS
+            self.__m_loudest_rms_dbfs: float = DspBaseConstants.SILENCE_DBFS
             self.__m_is_bypassed: bool = False
             self.__m_custom_metrics: dict[str, float | str | bool] = {}
         except Exception as exc:
@@ -34,10 +36,12 @@ class NodeTelemetry:
             pass
 
     def m_update_levels(self, peak_dbfs: float, rms_dbfs: float) -> bool:
-        """Update signal amplitude levels in dBFS."""
+        """Update signal amplitude levels in dBFS and the loudest ones since the last packet."""
         try:
             self.__m_peak_dbfs = peak_dbfs
             self.__m_rms_dbfs = rms_dbfs
+            self.__m_loudest_peak_dbfs = max(self.__m_loudest_peak_dbfs, peak_dbfs)
+            self.__m_loudest_rms_dbfs = max(self.__m_loudest_rms_dbfs, rms_dbfs)
             return True
         except Exception:
             return False
@@ -99,6 +103,24 @@ class NodeTelemetry:
             return self.__m_is_bypassed
         except Exception:
             return False
+        finally:
+            pass
+
+    def m_take_packet(self) -> dict[str, Any]:
+        """Serialize with the loudest levels since the last call; only the telemetry packet asks.
+
+        A packet comes once for many blocks. The level of its last block alone would miss most
+        short peaks.
+        """
+        try:
+            packet = self.m_to_dict()
+            packet[TelemetryKeys.PEAK_DBFS] = self.__m_loudest_peak_dbfs
+            packet[TelemetryKeys.RMS_DBFS] = self.__m_loudest_rms_dbfs
+            self.__m_loudest_peak_dbfs = DspBaseConstants.SILENCE_DBFS
+            self.__m_loudest_rms_dbfs = DspBaseConstants.SILENCE_DBFS
+            return packet
+        except Exception:
+            return {}
         finally:
             pass
 

@@ -290,7 +290,7 @@ The collector publishes a `PipelineTelemetryPacket` every `TelemetryConstants.EM
 - `deadline_us`: Time the block may take ($T_{\text{deadline}} = \frac{N_{\text{samples}}}{f_s}$).
 - `headroom_pct`: Share of the deadline that is left, `0` to `100`.
 - `input_peak_dbfs`, `input_rms_dbfs`, `output_peak_dbfs`, `output_rms_dbfs`: The four levels of the pipeline.
-- `node_metrics`: Mapping of node id to that node's execution time, levels, bypass state and own metrics.
+- `node_metrics`: Mapping of node id to that node's execution time, levels (the loudest since the packet before), bypass state and own metrics.
 - `overrun_count`, `underrun_count`: Cumulative counts of the ring buffers.
 - `deadline_miss_count`: Cumulative count of blocks whose DSP time exceeded their deadline (spikes between the 10 Hz trace samples are therefore never lost).
 - `max_dsp_us`: Slowest block of the last one to two seconds (tumbling 1 s windows, current and previous).

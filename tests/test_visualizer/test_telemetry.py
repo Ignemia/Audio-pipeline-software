@@ -155,6 +155,33 @@ class TestTelemetryCollector:
         finally:
             pass
 
+    def test_a_short_peak_between_two_packets_is_reported_once(self) -> None:
+        """The packet tells the loudest moment since the one before, not its last block."""
+        try:
+            interval_ns = int(TelemetryConstants.EMIT_INTERVAL_MS * 1_000_000)
+            start = 5_000_000_000
+            collector = TelemetryCollectorService()
+            node = PassthroughAudioNode(node_id="gate", name="Noise Gate")
+            buf = np.zeros(128, dtype=np.float32)
+            blocks = [(-40.0, -50.0), (-1.0, -9.0), (-40.0, -50.0), (-42.0, -52.0)]
+            clock = Mock(
+                side_effect=[start, start + 1, start + interval_ns, start + 2 * interval_ns]
+            )
+            shown = []
+            with patch.object(time, "perf_counter_ns", clock):
+                for peak, rms in blocks:
+                    node.m_get_telemetry().m_update_levels(peak, rms)
+                    if collector.m_collect_cycle(buf, buf, 1000, (node,)):
+                        snap = collector.m_get_snapshot_dict()
+                        values = snap[PipelineTelemetryKeys.NODE_METRICS]["gate"]
+                        levels = (values[TelemetryKeys.PEAK_DBFS], values[TelemetryKeys.RMS_DBFS])
+                        shown.append(levels)
+            assert shown == [(-40.0, -50.0), (-1.0, -9.0), (-42.0, -52.0)]
+        except Exception:
+            raise
+        finally:
+            pass
+
     def test_failed_cycle_is_reported_not_just_skipped(self) -> None:
         """A broken cycle pushes its exception; a packet that is not due pushes nothing."""
         try:

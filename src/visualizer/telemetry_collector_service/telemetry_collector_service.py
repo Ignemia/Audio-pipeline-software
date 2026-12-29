@@ -167,7 +167,7 @@ class TelemetryCollectorService(ITelemetryPacketSource):
 
             node_map: dict[str, dict[str, object]] = {}
             for node in nodes:
-                node_map[node.m_get_node_id()] = node.m_get_telemetry().m_to_dict()
+                node_map[node.m_get_node_id()] = node.m_get_telemetry().m_take_packet()
 
             return PipelineTelemetryPacket(
                 timestamp_ns=now_ns,
