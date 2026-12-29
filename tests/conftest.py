@@ -1,9 +1,11 @@
 """Session-wide pytest fixtures: keep test runs off the repository files and the speakers."""
 
 import os
+import subprocess
 import sys
 from collections.abc import Iterator
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -53,6 +55,36 @@ def Keep_Test_Priority() -> Iterator[None]:
     try:
         patch.setattr(ProcessPriorityClass, "s_Set", staticmethod(lambda _class: False))
         patch.setattr(os, "setpriority", refuse, raising=False)
+        yield
+    except Exception:
+        raise
+    finally:
+        patch.undo()
+
+
+@pytest.fixture(scope="session", autouse=True)
+def Open_No_Console_Windows() -> Iterator[None]:
+    """A program that a test starts gets no console window, which could take the focus.
+
+    Windows opens one for every console program when the tests themselves run without a console.
+    What such a program starts in turn shares its hidden console.
+    """
+    patch = pytest.MonkeyPatch()
+    real_start = subprocess.Popen.__init__
+    no_window = getattr(subprocess, "CREATE_NO_WINDOW", 0)  # 0 outside Windows
+
+    def start_hidden(process: subprocess.Popen[Any], *arguments: Any, **options: Any) -> Any:
+        """Start the program as asked, only without a window; None, as of every constructor."""
+        try:
+            options["creationflags"] = options.get("creationflags", 0) | no_window
+            return real_start(process, *arguments, **options)
+        except Exception:
+            raise
+        finally:
+            pass
+
+    try:
+        patch.setattr(subprocess.Popen, "__init__", start_hidden)
         yield
     except Exception:
         raise

@@ -35,7 +35,11 @@ class WebappModuleRunner:
         """
         try:
             node = shutil.which("node")
-            if node is None or subprocess.run([node, "-e", CAN_READ_TYPESCRIPT]).returncode:
+            if node is None or (
+                subprocess.run(
+                    [node, "-e", CAN_READ_TYPESCRIPT], timeout=NODE_TIMEOUT_S, check=False
+                ).returncode
+            ):
                 pytest.skip("needs a Node.js that runs TypeScript files (22.18 or newer)")
             options = ["--import", preload] if preload else []
             if not preload:
