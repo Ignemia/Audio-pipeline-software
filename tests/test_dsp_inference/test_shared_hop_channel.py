@@ -102,6 +102,36 @@ class TestHopChannel:
             child.m_close()
             parent.m_close()
 
+    def test_a_failed_reset_is_never_reported_as_done(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """The model would go on with the old sound; a failed child is started again instead."""
+        parent = HopChannelParent()
+        child = HopChannelChild()
+        handler = EchoHopHandler(0.0)
+        app = ProcessHandle(os.getpid(), ProcessHandle.ACCESS_SYNCHRONIZE)
+        server: threading.Thread | None = None
+        try:
+            monkeypatch.setattr(handler, "m_reset", Mock(return_value=False))
+            assert child.m_attach(str(parent.m_create().m_get_data())).m_is_ok()
+            assert child.m_set_status(HopChannelStatus.READY)
+            server = threading.Thread(target=child.m_serve, args=(handler, app), daemon=True)
+            server.start()
+            assert parent.m_request_reset()
+            assert not parent.m_wait_for_reset(5000.0)
+            assert parent.m_get_status() == HopChannelStatus.FAILED
+            server.join(timeout=10.0)
+            assert not server.is_alive()
+        except Exception:
+            raise
+        finally:
+            parent.m_request_stop()
+            if server is not None:
+                server.join(timeout=10.0)
+            app.m_close()
+            child.m_close()
+            parent.m_close()
+
     def test_child_opens_the_app_before_the_warm_up(self, monkeypatch: pytest.MonkeyPatch) -> None:
         """The handle exists before the slow part, and is what the loop watches."""
         try:

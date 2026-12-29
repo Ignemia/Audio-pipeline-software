@@ -67,6 +67,8 @@ class HopChannelChild:
     def m_serve(self, handler: IHopHandler, parent: ProcessHandle) -> bool:
         """Answer hops until the end; True when the parent said stop or exited.
 
+        A hop or a fresh stream that fails ends it with the status FAILED.
+
         parent is the caller's handle to the app, opened before anything that takes long, so
         that Windows cannot give the app's id to another program in between.
         """
@@ -88,7 +90,10 @@ class HopChannelChild:
                 incoming[:] = self.__m_memory.m_input
                 if int(self.__m_memory.m_words[HopChannelWord.RESET]) != seen_reset:
                     seen_reset = int(self.__m_memory.m_words[HopChannelWord.RESET])
-                    handler.m_reset()
+                    if not handler.m_reset():  # the old sound is still in it: start again
+                        self.m_set_status(HopChannelStatus.FAILED)
+                        self.__m_reply.m_set()  # the parent waits for the reset
+                        return False
                     self.__m_memory.m_words[HopChannelWord.RESET_DONE] = seen_reset
                     self.__m_reply.m_set()
                 if sequence == answered:
