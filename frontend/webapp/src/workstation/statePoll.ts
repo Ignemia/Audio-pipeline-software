@@ -10,6 +10,7 @@ import { connection, setHydrating, setOffline } from './connection';
 import { refreshDenoiseStatus } from './denoiseStore';
 import type { NodeDelay } from './nodeDelays';
 import { createPoller } from './polling';
+import { changeMark, isChangedSince } from './savedChange';
 import { readServerState, type ServerState } from './serverState';
 import { applyEnvironmentState, applyHydratedSettings } from './settingsHydration';
 import { tellNewWarnings } from './settingsNotice';
@@ -111,11 +112,14 @@ async function reloadAfterRestart(): Promise<boolean> {
 }
 
 /** Show what changes by itself. */
-async function applyPolledState(state: ServerState, mark: number): Promise<boolean> {
+async function applyPolledState(state: ServerState, mark: number, settingsMark: number): Promise<boolean> {
   adoptRecordingState(state, mark); // started or stopped in another tab, or an answer was lost
   noteEngineStatus(state.engineStatus);
   // "Don't warn me again" can be pressed in the game-start window; a stale page must not undo it.
-  globalState.gameWarning = state.settings?.globals.gameWarning ?? globalState.gameWarning;
+  // The state may have been asked for before a change of the tick here.
+  if (!isChangedSince('gameWarning', settingsMark)) {
+    globalState.gameWarning = state.settings?.globals.gameWarning ?? globalState.gameWarning;
+  }
   engineHealth.voiceDelayMs = state.voiceDelayMs;
   engineHealth.nodeDelays = state.nodeDelays;
   engineHealth.microphoneLosses = state.microphoneLosses;
@@ -151,11 +155,12 @@ export async function pollServerState(): Promise<boolean> {
   if (!connection.online) return false;
   try {
     const mark = recordingMark();
+    const settingsMark = changeMark();
     const state = await requestServerState();
     if (!state) return noteServerGone();
     setOffline(false);
     refreshRunningNodes();
-    return await applyPolledState(state, mark);
+    return await applyPolledState(state, mark, settingsMark);
   } catch {
     return noteServerGone();
   }

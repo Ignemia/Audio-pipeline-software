@@ -6,6 +6,7 @@ import { answers, holdNext, requests, resetPage, samples, sentTo, settle, writes
 const { audioDevices } = await import('../src/workstation/audioDevices.ts');
 const { connection } = await import('../src/workstation/connection.ts');
 const { globalState, popup } = await import('../src/workstation/wsState.ts');
+const { syncGlobalSettings } = await import('../src/workstation/settingsSave.ts');
 const { engineHealth, loadInitialState, pollServerState } = await import('../src/workstation/statePoll.ts');
 const { askForUsage } = await import('../src/workstation/profilesStore.ts');
 const { discardSettings, enterSettings, saveSettings } = await import('../src/workstation/settingsSession.ts');
@@ -191,4 +192,24 @@ test('the total delay is taken over, and is unknown while no sound runs', async 
   answers['GET /api/state'] = { data: { voice_delay_ms: 0 } };
   await pollServerState();
   assert.equal(voiceDelayText(engineHealth.voiceDelayMs), '—');
+});
+
+test('a state asked for before the game warning tick changed does not put the old one back', async () => {
+  const older = { data: { settings: { global: { game_warning: true } } } };
+  for (const isSaved of [true, false]) {
+    globalState.gameWarning = true;
+    const release = holdNext('GET /api/state');
+    const polled = pollServerState();
+    const answerSave = isSaved ? null : holdNext('PUT /api/global');
+    const saved = syncGlobalSettings({ game_warning: false });
+    if (!answerSave) await saved;
+    release(older);
+    await polled;
+    assert.equal(globalState.gameWarning, false, isSaved ? 'saved meanwhile' : 'still waiting');
+    answerSave?.();
+    await saved;
+  }
+  answers['GET /api/state'] = older;
+  await pollServerState();
+  assert.equal(globalState.gameWarning, true, 'a later question counts again');
 });

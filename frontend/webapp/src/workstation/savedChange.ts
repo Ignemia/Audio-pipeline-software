@@ -14,12 +14,30 @@ type PageKey = keyof PageValues;
 export type SaveAnswer = boolean | Partial<PageValues>;
 
 const openValues = new Map<PageKey, OpenValue>();
+let changeCount = 0; // counts changes when noted and when answered, so that an older state can be told
+const changedAt = new Map<PageKey, number>(); // the count at the latest of these of each value
+
+/** Count one change of a value. */
+function countChange(key: PageKey): void {
+  changedAt.set(key, ++changeCount);
+}
+
+/** A mark for a question about the state that is sent now; isChangedSince wants it with the answer. */
+export function changeMark(): number {
+  return changeCount;
+}
+
+/** Whether the answer to a question sent at the mark may hold an older value than the page. */
+export function isChangedSince(key: PageKey, mark: number): boolean {
+  return openValues.has(key) || (changedAt.get(key) ?? 0) > mark;
+}
 
 /** Note one more change of a value; `before` is what the app holds if none was waiting yet. */
 function openValue(key: PageKey, before: unknown): OpenValue {
   const open = openValues.get(key) ?? { waiting: 0, taken: before };
   open.waiting += 1;
   openValues.set(key, open);
+  countChange(key);
   return open;
 }
 
@@ -49,6 +67,7 @@ export async function keepWhenSaved(
   for (const { key, open } of opened) {
     if (openValues.get(key) !== open) continue; // other settings replaced the page's meanwhile
     open.waiting -= 1;
+    countChange(key);
     if (isTaken) open.taken = shown[key];
     if (open.waiting > 0) continue;
     openValues.delete(key);
