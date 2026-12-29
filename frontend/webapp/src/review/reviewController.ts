@@ -1,5 +1,6 @@
 // Synchronized dual-track Web Audio playback of two takes with click-free A/B gain
 // switching. The reactive `review` state drives the Vue templates.
+import { openAudioContext, resumeAudioContext } from '../audio/openAudioContext.ts';
 import { API_PATHS } from '../constants/apiPaths.ts';
 import { reactive } from 'vue';
 import { clampNumber } from '../../../shared/src/types/common.ts';
@@ -37,12 +38,11 @@ let rafId: number | null = null;
 let releaseCount = 0; // a take that is still loading when Compare is left is dropped
 let loadSerial = 0; // monotonic id invalidating stale take loads even for the same recording_id
 
-/** The audio context of the page, made on first use and resumed. */
-function ensureAudioContext(): AudioContext {
+/** The audio context of the page, made on first use and resumed; null when there is no sound. */
+function ensureAudioContext(): AudioContext | null {
   if (!audioCtx) {
-    const w = window as unknown as { webkitAudioContext?: typeof AudioContext };
-    const Ctor = window.AudioContext || w.webkitAudioContext;
-    audioCtx = new Ctor();
+    audioCtx = openAudioContext();
+    if (!audioCtx) return null;
     gainA = audioCtx.createGain();
     gainB = audioCtx.createGain();
     masterGain = audioCtx.createGain();
@@ -52,7 +52,7 @@ function ensureAudioContext(): AudioContext {
     masterGain.connect(audioCtx.destination);
     applyTrackGains(true);
   }
-  if (audioCtx.state === 'suspended') void audioCtx.resume();
+  void resumeAudioContext(audioCtx);
   return audioCtx;
 }
 
@@ -137,6 +137,10 @@ export async function selectTake(take: RecordingTake): Promise<boolean> {
   const serial = loadSerial;
   const visit = releaseCount;
   const ctx = ensureAudioContext();
+  if (!ctx) {
+    review.loadError = true;
+    return false;
+  }
   try {
     const [rawResp, procResp] = await Promise.all([
       fetch(String(take.raw_audio_url), { cache: 'no-store' }),
@@ -221,6 +225,7 @@ function startPlayback(): boolean {
   const duration = getDurationSec();
   if (!rawBuffer || !procBuffer || duration <= 0 || !gainA || !gainB) return false;
   const ctx = ensureAudioContext();
+  if (!ctx) return false;
   teardownSources();
   if (offsetSec >= duration - 0.01) offsetSec = 0;
   const srcA = ctx.createBufferSource();

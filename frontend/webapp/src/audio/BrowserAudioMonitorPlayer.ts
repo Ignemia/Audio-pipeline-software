@@ -3,9 +3,17 @@
 // falling back to scheduled AudioBufferSourceNodes when AudioWorklet is unavailable.
 import { API_PATHS } from '../constants/apiPaths';
 import {
-  APP_SAMPLE_RATE, DEFAULT_BLOCK_SAMPLES, MAX_SAMPLE_RATE, MIN_SAMPLE_RATE, MONITOR_MIN_MAX_QUEUED_SAMPLES,
-  MONITOR_MIN_QUEUED_SAMPLES, MONITOR_QUEUE_HEADROOM_SAMPLES, MONITOR_STARVED_FADE,
+  APP_SAMPLE_RATE,
+  DEFAULT_BLOCK_SAMPLES,
+  MAX_SAMPLE_RATE,
+  MIN_SAMPLE_RATE,
+  MONITOR_MIN_MAX_QUEUED_SAMPLES,
+  MONITOR_MIN_QUEUED_SAMPLES,
+  MONITOR_QUEUE_HEADROOM_SAMPLES,
+  MONITOR_STARVED_FADE,
+  NO_SOUND_TEXT,
 } from '../constants/audioConstants';
+import { openAudioContext, resumeAudioContext } from './openAudioContext';
 /** Told why the monitor stream ended on its own. */
 type StreamEndedHandler = (reason: string) => void;
 /** Told which output could not be opened. */
@@ -237,27 +245,25 @@ registerProcessor('monitor-ring-processor', MonitorRingProcessor);
     }
   }
 
-  /** Make and resume the audio context and its worklet; needs a click of the user. */
+  /** Make and resume the audio context and its worklet; needs a click. False without sound. */
   public async prepareAudioContext(preferredRate: number = APP_SAMPLE_RATE): Promise<boolean> {
     const targetRate = Number.isFinite(preferredRate) && preferredRate >= MIN_SAMPLE_RATE ? preferredRate : APP_SAMPLE_RATE;
     if (!this.audioCtx || this.audioCtx.state === 'closed') {
-      const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
       try {
-        this.audioCtx = new AudioCtx({ sampleRate: targetRate, latencyHint: 'interactive' });
+        this.audioCtx = openAudioContext({ sampleRate: targetRate, latencyHint: 'interactive' });
       } catch {
         try {
-          this.audioCtx = new AudioCtx({ latencyHint: 'interactive' });
+          this.audioCtx = openAudioContext({ latencyHint: 'interactive' });
         } catch {
-          this.audioCtx = new AudioCtx();
+          this.audioCtx = openAudioContext();
         }
       }
+      if (!this.audioCtx) return false;
       this.workletReady = false;
       this.workletNode = null;
       await this.applySinkId();
     }
-    if (this.audioCtx.state === 'suspended') {
-      await this.audioCtx.resume();
-    }
+    await resumeAudioContext(this.audioCtx);
     if (!this.workletReady && this.audioCtx.audioWorklet && typeof this.audioCtx.audioWorklet.addModule === 'function') {
       try {
         if (!this.workletBlobUrl) {
@@ -301,7 +307,7 @@ registerProcessor('monitor-ring-processor', MonitorRingProcessor);
   /** Play the stream from this address. */
   public async start(streamUrl: string = API_PATHS.monitorStream, onStreamEnded: StreamEndedHandler | null = null): Promise<boolean> {
     this.abortStreamReader();
-    await this.prepareAudioContext(this.streamSampleRate);
+    if (!(await this.prepareAudioContext(this.streamSampleRate))) throw new Error(NO_SOUND_TEXT);
     this.onStreamEnded = typeof onStreamEnded === 'function' ? onStreamEnded : null;
     this.nextPlayTime = (this.audioCtx?.currentTime ?? 0) + BrowserAudioMonitorPlayer.JITTER_CUSHION_SEC;
     if (this.workletReady && this.workletNode) {

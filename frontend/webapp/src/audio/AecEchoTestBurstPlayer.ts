@@ -3,6 +3,7 @@
 // AEC node has a speaker reference to converge on. Pauses and resumes browser monitoring around it.
 import { APP_SAMPLE_RATE } from '../constants/audioConstants.ts';
 import type { PausableMonitor } from '../workstation/speakerShare';
+import { openAudioContext, resumeAudioContext } from './openAudioContext.ts';
 
 /** The monitor the echo test plays beside; it is told when the test starts and ends. */
 export interface AecBurstMonitorHost extends PausableMonitor {
@@ -54,23 +55,19 @@ export class AecEchoTestBurstPlayer {
 
   /** Play the test sound, with the monitor waiting; false when this browser cannot make a sound. */
   public async play(): Promise<boolean> {
-    const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
-    if (!AudioCtx) return false;
+    if (!this.audioCtx || this.audioCtx.state === 'closed') this.audioCtx = openAudioContext();
+    const audioCtx = this.audioCtx;
+    if (!audioCtx) return false;
     this.resumeMonitorAfter = this.host.isMonitorPlaying();
     if (this.resumeMonitorAfter) {
       await this.host.pauseMonitor();
     }
-    if (!this.audioCtx || this.audioCtx.state === 'closed') {
-      this.audioCtx = new AudioCtx();
-    }
-    if (this.audioCtx.state === 'suspended') {
-      await this.audioCtx.resume();
-    }
-    const sampleRate = this.audioCtx.sampleRate || APP_SAMPLE_RATE;
+    await resumeAudioContext(audioCtx);
+    const sampleRate = audioCtx.sampleRate || APP_SAMPLE_RATE;
     const samples = AecEchoTestBurstPlayer.renderBurst(sampleRate);
-    const buffer = this.audioCtx.createBuffer(1, samples.length, sampleRate);
+    const buffer = audioCtx.createBuffer(1, samples.length, sampleRate);
     buffer.getChannelData(0).set(samples);
-    const src = this.connectThroughBand(this.audioCtx, buffer);
+    const src = this.connectThroughBand(audioCtx, buffer);
     this.sources = [src];
     this.active = true;
     this.host.onBurstStateChange(true);

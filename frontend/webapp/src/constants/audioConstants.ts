@@ -15,3 +15,6 @@ export const MONITOR_MIN_MAX_QUEUED_SAMPLES = 1536;
 export const MONITOR_QUEUE_HEADROOM_SAMPLES = 1024;
 /** What is left of the last sample with every further one while the monitor has nothing to play. */
 export const MONITOR_STARVED_FADE = 0.92;
+
+/** What a failed monitor says in a browser without Web Audio. */
+export const NO_SOUND_TEXT = 'This browser cannot play sound';
