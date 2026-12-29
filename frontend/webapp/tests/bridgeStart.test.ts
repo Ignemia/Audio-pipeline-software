@@ -1,0 +1,178 @@
+// The page connects to the app, keeps asking, falls back from the stream to asking, and stops again.
+import assert from 'node:assert/strict';
+import { beforeEach, test } from 'node:test';
+import { answers, resetPage, samples, sentTo, settle } from './appHarness.ts';
+import { FakeEventSource, FakeTimers, lastSource } from './fakeEventSource.ts';
+
+const { DSP_HEALTH_POLL_MS, TELEMETRY_POLL_MS } = await import('../src/constants/pollingConstants.ts');
+const page = new EventTarget() as EventTarget & Record<string, unknown>;
+Object.assign(page, { hidden: false, getElementById: () => null, querySelector: () => null, querySelectorAll: () => [] });
+let repeats = new FakeTimers();
+let waits = new FakeTimers();
+let frames: (() => void)[] = [];
+Object.assign(globalThis, { document: page, EventSource: FakeEventSource });
+Object.assign(window, {
+  setTimeout: (run: () => void, delayMs: number) => waits.set(run, delayMs),
+  clearTimeout: (id: number) => waits.clear(id),
+  setInterval: (run: () => void, delayMs: number) => repeats.set(run, delayMs),
+  clearInterval: (id: number) => repeats.clear(id),
+  requestAnimationFrame: (run: () => void) => frames.push(run),
+  cancelAnimationFrame: () => { frames = []; },
+});
+
+const { bridge, globalState, ui } = await import('../src/workstation/wsState.ts');
+const { STREAM_RETRY_MS } = await import('../src/workstation/telemetryStreamClient.ts');
+const { disposeBridge, initBridge, pollServerState } = await import('../src/workstation/wsBridge.ts');
+
+const START_READS = ['health', 'devices', 'output-routing', 'state', 'recordings'].map((name) => `GET /api/${name}`);
+const SNAPSHOT = 'GET /api/telemetry/snapshot';
+
+/** The next poll of the app's state finds this. */
+async function pollFinds(state: Record<string, unknown>): Promise<void> {
+  answers['GET /api/state'] = { data: { ...samples['GET /api/state'].data, ...state } };
+  await pollServerState();
+}
+
+/** The server streams one packet. */
+function sendPacket(data: Record<string, unknown>): void {
+  lastSource().send('telemetry', JSON.stringify({ v: 1, seq: 1, t_ns: 1, data, rta: null }));
+}
+
+/** The browser draws. */
+function draw(): void {
+  for (const run of frames.splice(0)) run();
+}
+
+beforeEach(() => {
+  disposeBridge();
+  resetPage();
+  repeats = new FakeTimers();
+  waits = new FakeTimers();
+  frames = [];
+  FakeEventSource.opened = [];
+  Object.assign(bridge, { online: false, isOffline: false, offlineText: '', recCount: 0, voiceDelayMs: 0 });
+  ui.toast.message = '';
+  ui.toast.visible = false;
+  for (const key of [...START_READS, SNAPSHOT]) answers[key] = { data: structuredClone(samples[key].data) };
+  answers['GET /api/recordings'] = { data: { count: 4, recordings: [] } };
+});
+
+test('a start reads the devices, the routing and the state, and then listens', async () => {
+  assert.equal(await initBridge(), true);
+  for (const key of START_READS) assert.equal(sentTo(key).length, 1, key);
+  assert.equal(bridge.online, true);
+  assert.equal(bridge.isHydrating, false);
+  assert.equal(bridge.recCount, 4);
+  assert.equal(globalState.mic, 'Legacy Headset Mic', 'the saved microphone, not the default one');
+  assert.deepEqual(repeats.delays(), [DSP_HEALTH_POLL_MS], 'the live values come by stream');
+  assert.equal(FakeEventSource.opened.length, 1);
+});
+
+test('without an app the page says so and asks for nothing more', async () => {
+  for (const answer of [{ isLost: true }, { isRefused: true }]) {
+    answers['GET /api/health'] = answer;
+    assert.equal(await initBridge(), false);
+    assert.equal(bridge.online, false);
+    assert.equal(bridge.isOffline, true);
+    assert.equal(bridge.offlineText, 'Offline');
+    assert.equal(bridge.latestDspHealth, null);
+    assert.equal(bridge.isHydrating, false);
+  }
+  assert.equal(sentTo('GET /api/state').length, 0);
+  assert.deepEqual(repeats.delays(), []);
+  assert.equal(FakeEventSource.opened.length, 0);
+});
+
+test('a second start leaves one regular poll and one stream', async () => {
+  await initBridge();
+  await initBridge();
+  assert.deepEqual(repeats.delays(), [DSP_HEALTH_POLL_MS]);
+  assert.deepEqual(FakeEventSource.opened.map(({ isClosed }) => isClosed), [true, false]);
+});
+
+test('several packets before the browser draws show only the newest', async () => {
+  await initBridge();
+  bridge.latestTelemetry = null;
+  bridge.isOffline = true;
+  sendPacket({ total_dsp_us: 100, output_peak_dbfs: -9 });
+  sendPacket({ total_dsp_us: 200, output_peak_dbfs: -6 });
+  assert.equal(frames.length, 1);
+  assert.equal(bridge.latestTelemetry, null, 'nothing is shown before the browser draws');
+  draw();
+  assert.equal(bridge.dspTimeUs, 200);
+  assert.equal(bridge.outputPeakDb, -6);
+  assert.equal(bridge.isOffline, false);
+  sendPacket({});
+  draw();
+  assert.equal(bridge.dspTimeUs, 0);
+  assert.ok(bridge.outputPeakDb <= -120, 'no measured level is silence, not 0 dB');
+});
+
+test('a lost stream is replaced by asking until packets come again', async () => {
+  answers[SNAPSHOT] = { data: { total_dsp_us: 321, output_peak_dbfs: -12, node_metrics: {} } };
+  await initBridge();
+  lastSource().fail(true);
+  await settle();
+  assert.equal(bridge.dspTimeUs, 321);
+  assert.deepEqual(repeats.delays().sort((a, b) => a - b), [TELEMETRY_POLL_MS, DSP_HEALTH_POLL_MS].sort((a, b) => a - b));
+  repeats.elapse(TELEMETRY_POLL_MS, false);
+  await settle();
+  assert.equal(sentTo(SNAPSHOT).length, 2);
+  waits.elapse(STREAM_RETRY_MS);
+  assert.ok(repeats.delays().includes(TELEMETRY_POLL_MS), 'an open stream alone says nothing');
+  sendPacket({});
+  assert.deepEqual(repeats.delays(), [DSP_HEALTH_POLL_MS]);
+});
+
+test('the microphone toasts come once per change', async () => {
+  await initBridge();
+  await pollFinds({ engine_status: 'RUNNING' });
+  assert.equal(ui.toast.message, '', 'a running microphone needs no message');
+  await pollFinds({ engine_status: 'INPUT_LOST' });
+  assert.match(ui.toast.message, /Microphone stream stopped/);
+  assert.equal(ui.toast.variant, 'error');
+  ui.toast.message = '';
+  await pollFinds({ engine_status: 'INPUT_LOST' });
+  assert.equal(ui.toast.message, '', 'the same loss is not told twice');
+  await pollFinds({ engine_status: 'RUNNING' });
+  assert.match(ui.toast.message, /Microphone reconnected/);
+  assert.equal(ui.toast.variant, 'success');
+});
+
+test('a microphone switched off after a loss is no reconnection', async () => {
+  await initBridge();
+  await pollFinds({ engine_status: 'INPUT_LOST' });
+  await pollFinds({ engine_status: 'STOPPED' });
+  ui.toast.message = '';
+  await pollFinds({ engine_status: 'RUNNING' });
+  assert.equal(ui.toast.message, '');
+});
+
+test('a state the server does not answer takes the total delay away', async () => {
+  await initBridge();
+  await pollFinds({ voice_delay_ms: 42 });
+  assert.equal(bridge.voiceDelayMs, 42);
+  answers['GET /api/state'] = { isLost: true };
+  assert.equal(await pollServerState(), false);
+  assert.equal(bridge.voiceDelayMs, 0);
+});
+
+test('a new process of the app is told once and its settings are read again', async () => {
+  await initBridge();
+  await pollFinds({ instance: 77 });
+  assert.equal(ui.toast.message, 'The app restarted');
+  assert.equal(sentTo('GET /api/devices').length, 2);
+  ui.toast.message = '';
+  await pollFinds({ instance: 77 });
+  assert.equal(ui.toast.message, '');
+});
+
+test('a closed page neither listens nor asks', async () => {
+  await initBridge();
+  sendPacket({ total_dsp_us: 900 });
+  disposeBridge();
+  draw();
+  assert.notEqual(bridge.dspTimeUs, 900);
+  assert.equal(lastSource().isClosed, true);
+  assert.deepEqual(repeats.delays(), []);
+});
