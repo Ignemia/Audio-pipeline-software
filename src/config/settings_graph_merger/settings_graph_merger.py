@@ -10,7 +10,6 @@ from src.config.runtime_environment_policy import RuntimeEnvironmentPolicy
 from src.config.settings_graph_merger.utils import (
     Config_Describe_Edge,
     Config_Describe_Edge_Rejection,
-    Config_Edge_Signature,
     Config_Has_Path,
 )
 from src.config.settings_import_constants import SettingsImportConstants
@@ -215,7 +214,7 @@ class SettingsGraphMerger:
                 return fallback
             active_ids = set(active_nodes)
             kept: list[GraphEdge] = []
-            seen: set[tuple[str, str, str]] = set()
+            seen: set[GraphEdge] = set()
             requested: list[GraphEdge] = []
             for index, item in enumerate(items):
                 entry_path = ImportReportPaths.s_Index(path, index)
@@ -237,7 +236,7 @@ class SettingsGraphMerger:
                 if rejection is not None:
                     report.m_reject(entry_path, label, rejection)
                     continue
-                seen.add(Config_Edge_Signature(edge))
+                seen.add(edge)
                 kept.append(edge)
             if self.__m_env_policy is not None:
                 # Join the chain again where a locked node was taken out of it.
@@ -248,7 +247,7 @@ class SettingsGraphMerger:
                         )
                         is None
                     ):
-                        seen.add(Config_Edge_Signature(edge))
+                        seen.add(edge)
                         kept.append(edge)
             return kept
         except Exception as exc:

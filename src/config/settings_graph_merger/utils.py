@@ -6,20 +6,6 @@ from src.config.settings_import_constants import SettingsImportConstants
 from src.dsp_graph import GraphConstants, GraphEdge
 
 
-def Config_Edge_Signature(edge: GraphEdge) -> tuple[str, str, str]:
-    """Return the identity tuple that makes an edge unique in the merged list."""
-    try:
-        return (
-            edge.m_source_id,
-            edge.m_target_id,
-            edge.m_target_port.value,
-        )
-    except Exception:
-        return ("", "", "")
-    finally:
-        pass
-
-
 def Config_Describe_Edge(edge: GraphEdge) -> str:
     """Render an edge as the short label shown in the report's 'from' column."""
     try:
@@ -71,7 +57,7 @@ def Config_Describe_Edge_Rejection(
     edge: GraphEdge,
     active_ids: set[str],
     known_ids: set[str],
-    seen: set[tuple[str, str, str]],
+    seen: set[GraphEdge],
     kept: list[GraphEdge],
     is_node_usable: Callable[[str], bool],
 ) -> str | None:
@@ -87,7 +73,7 @@ def Config_Describe_Edge_Rejection(
         for nid in (edge.m_source_id, edge.m_target_id):
             if nid not in active_ids:
                 return f"{SettingsImportConstants.MSG_EDGE_NODE_INACTIVE}: '{nid}'"
-        if Config_Edge_Signature(edge) in seen:
+        if edge in seen:
             return SettingsImportConstants.MSG_EDGE_DUPLICATE
         if len(kept) >= GraphConstants.MAX_EDGES:
             return GraphConstants.MSG_MAX_EDGES
