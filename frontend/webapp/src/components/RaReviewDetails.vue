@@ -3,6 +3,7 @@
 import { computed } from 'vue';
 import { NODE_CATALOG_META } from '../constants/pipelineDefaults';
 import { APP_SAMPLE_RATE } from '../constants/audioConstants';
+import { AVERAGE_TEXT, LOUDEST_TEXT } from '../review/ReviewConstants';
 import { micNameOf } from '../review/reviewFormat';
 import { isNodeOn, snapshotDetails, snapshotText } from '../review/reviewSnapshot';
 import type { NodeId } from '../types/pipeline';
@@ -45,11 +46,11 @@ const snapshot = computed(() => {
       <div id="ra-kpi-audition" class="ra-kpi__value ra-kpi__value--target" :title="heard">{{ heard || 'Master Output' }}</div>
     </div>
     <div class="ra-kpi" title="Louder or quieter than the microphone at the loudest moment (B minus A)">
-      <div class="ra-kpi__label">Loudest Moment</div>
+      <div class="ra-kpi__label">{{ LOUDEST_TEXT }}</div>
       <div id="ra-kpi-peak-delta" class="ra-kpi__value">{{ signed(take.peak_delta_db) }}</div>
     </div>
     <div class="ra-kpi" title="Louder or quieter than the microphone on average (B minus A)">
-      <div class="ra-kpi__label">Average Loudness</div>
+      <div class="ra-kpi__label">{{ AVERAGE_TEXT }}</div>
       <div id="ra-kpi-rms-delta" class="ra-kpi__value">{{ signed(take.rms_delta_db) }}</div>
     </div>
     <div class="ra-kpi">

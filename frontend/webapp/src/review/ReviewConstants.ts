@@ -16,6 +16,10 @@ export const NO_SOUND_OUTPUT = 'This browser cannot play the recording.';
 /** Said before the reason. */
 export const NOT_DELETED = 'The recording was not deleted.';
 
+/** The two measured levels, named the same at each track and in the figures below them. */
+export const LOUDEST_TEXT = 'Loudest Moment';
+export const AVERAGE_TEXT = 'Average Loudness';
+
 /** Addresses, tracks and timings of the Compare page. */
 export class ReviewConstants {
   static SWITCH_RAMP_SEC = 0.005;

@@ -4,7 +4,7 @@ import { onBeforeUnmount, onMounted, ref } from 'vue';
 import { clampNumber } from '../../../shared/src/types/common';
 import { LevelMeterUiConstants } from '../constants/levelMeterUiConstants';
 import { comparePlayer } from '../review/comparePlayer';
-import { ReviewConstants } from '../review/ReviewConstants';
+import { AVERAGE_TEXT, LOUDEST_TEXT, ReviewConstants } from '../review/ReviewConstants';
 import { formatTime } from '../review/reviewFormat';
 import { review, reviewCanvases } from '../review/reviewState';
 import type { ReviewTrack } from '../types/review';
@@ -90,8 +90,8 @@ onBeforeUnmount(() => {
       <span class="ra-track__time ra-track__time--total">{{ formatTime(review.durationSec) }}</span>
     </div>
     <div class="ra-track__footer">
-      <span>Peak: <b :id="`ra-stat-${track}-peak`">{{ dbfs(peakDb) }}</b></span>
-      <span>RMS: <b :id="`ra-stat-${track}-rms`">{{ dbfs(rmsDb) }}</b></span>
+      <span>{{ LOUDEST_TEXT }}: <b :id="`ra-stat-${track}-peak`">{{ dbfs(peakDb) }}</b></span>
+      <span>{{ AVERAGE_TEXT }}: <b :id="`ra-stat-${track}-rms`">{{ dbfs(rmsDb) }}</b></span>
     </div>
   </article>
 </template>

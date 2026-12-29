@@ -141,9 +141,10 @@
 .ra-track__footer {
   padding: 10px 14px;
   border-top: 1px solid var(--border);
-  ra-flex-row(8px)
+  ra-flex-row(2px 8px)
+  flex-wrap: wrap; // a narrow card has the two levels below each other
   justify-content: space-between;
-  font-size: var(--size-medium);
+  font-size: var(--size-base);
   color: var(--text-muted);
   white-space: nowrap;
 }
@@ -166,7 +167,10 @@
   min-height: 0;
 }
 
+.is-narrow .ra-track__footer {
+  padding: 4px 14px;
+}
+
 .is-compact .ra-track__footer {
   padding: 7px 10px;
-  font-size: var(--size-base);
 }
