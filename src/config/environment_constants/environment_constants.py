@@ -20,6 +20,7 @@ class EnvironmentConstants:
     LABEL_IMPLEMENTED_ONLY: str = "Implemented-Only Test Env"
 
     MSG_NODE_LOCKED_PREFIX: str = "Node is locked because it is not implemented yet"
+    MSG_NODE_UNKNOWN: str = "Node '{node_id}' not found"
     MSG_EDGE_LOCKED: str = "Graph edge references a node that is locked (not implemented yet)"
     MSG_AUDITION_LOCKED: str = (
         "Audition target references a node that is locked (not implemented yet)"
