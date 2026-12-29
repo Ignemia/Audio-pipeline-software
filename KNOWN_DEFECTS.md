@@ -188,7 +188,7 @@ The state before the fix of 2026-12-29:
 #### Left to do
 - Pause the canceller while it finds no echo: it still works on the voice, only without steps.
 - A delay jump (`EchoHopProcessor.__m_align_reference`) or a missing reference block after a stall (`KD-068`) still changes the estimate at once.
-- A listening test on a call.
+- A listening test on a call (`BACKLOG.md`, "Listen to a call for clicks").
 
 ---
 
@@ -219,6 +219,7 @@ The state before the fix of 2026-12-29:
 #### What Remains
 - A stall of more than about 50 ms still loses sound inside Windows. It is counted, but its edge is hard, because PortAudio does not say where it is. The output has run dry by then as well.
 - A larger reserve needs more delay after a stall, or an output that drops what is too late (`KD-074`).
+- Not yet tried with a real microphone (`BACKLOG.md`, "Listen to a call for clicks").
 
 ---
 
@@ -252,6 +253,7 @@ The state before the fix of 2026-12-29:
 #### Left to do
 - Setups that are saved with 0 ms keep it: the file does not say whether somebody chose the 0 or never touched it. There the buffer has to be raised by hand.
 - The speed is checked when the model is loaded. A larger device buffer or a smaller stability buffer chosen later is not checked again before the next start of the app.
+- Only measured offline; listening under load is open (`BACKLOG.md`, "Listen to a call for clicks").
 
 ---
 
