@@ -18,9 +18,7 @@ class TestSpeechGateCatalog:
                 key=lambda m: m.m_default_order or 0,
             )
             ids = [m.m_node_id for m in chain]
-            if meta.m_default_order is None:
-                assert meta.m_optional is True
-            else:
+            if meta.m_default_order is not None:
                 assert ids.index("speech_gate") > max(ids.index("aec"), ids.index("gate"))
             assert ids[0] == "input" and ids[-1] == "output"
         except Exception:

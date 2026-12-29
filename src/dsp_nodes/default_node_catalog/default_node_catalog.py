@@ -1,19 +1,18 @@
 """Data-driven catalog of every node kind available to the workstation."""
 
 from src.dsp_core import NodeIds, NodeImplementationStatus, NodeMeta, NodeRegistry, ServiceResult
-from src.dsp_nodes.aec import AecParamKeys, EchoCancellationNode
+from src.dsp_nodes.aec import EchoCancellationNode
 from src.dsp_nodes.catalog_entry import CatalogEntry
 from src.dsp_nodes.class_node_factory import ClassNodeFactory
-from src.dsp_nodes.compressor import CompressorConstants, CompressorNode, CompressorParamKeys
-from src.dsp_nodes.denoise import DenoiseConstants, DenoiseNode, DenoiseParamKeys
-from src.dsp_nodes.eq import EqConstants, EqNode, EqParamKeys
-from src.dsp_nodes.gate import GateParamKeys, NoiseGateNode
-from src.dsp_nodes.highpass import HighPassFilterNode, HpfConstants, HpfParamKeys
-from src.dsp_nodes.io_common import IoNodeParamKeys
-from src.dsp_nodes.limiter import LimiterConstants, LimiterParamKeys, PeakLimiterNode
+from src.dsp_nodes.compressor import CompressorConstants, CompressorNode
+from src.dsp_nodes.denoise import DenoiseConstants, DenoiseNode
+from src.dsp_nodes.eq import EqConstants, EqNode
+from src.dsp_nodes.gate import NoiseGateNode
+from src.dsp_nodes.highpass import HighPassFilterNode, HpfConstants
+from src.dsp_nodes.limiter import LimiterConstants, PeakLimiterNode
 from src.dsp_nodes.mic_input import MicInputNode
 from src.dsp_nodes.passthrough import PassthroughAudioNode
-from src.dsp_nodes.speech_gate import SpeechGateConstants, SpeechGateNode, SpeechGateParamKeys
+from src.dsp_nodes.speech_gate import SpeechGateConstants, SpeechGateNode
 from src.dsp_nodes.virtual_output import VirtualOutputNode
 
 
@@ -28,26 +27,16 @@ class DefaultNodeCatalog:
         entries: tuple[CatalogEntry, ...] = ()
         try:
             chain = (  # this order is the order of the default chain
-                (NodeIds.INPUT, "Mic Input", IoNodeParamKeys, MicInputNode),
-                (NodeIds.GATE, "Noise Gate", GateParamKeys, NoiseGateNode),
-                (NodeIds.AEC, "Echo Cancellation", AecParamKeys, EchoCancellationNode),
-                (NodeIds.HPF, HpfConstants.DEFAULT_NAME, HpfParamKeys, HighPassFilterNode),
-                (
-                    NodeIds.SPEECH_GATE,
-                    SpeechGateConstants.DEFAULT_NAME,
-                    SpeechGateParamKeys,
-                    SpeechGateNode,
-                ),
-                (NodeIds.DENOISE, DenoiseConstants.DEFAULT_NAME, DenoiseParamKeys, DenoiseNode),
-                (NodeIds.EQ, EqConstants.DEFAULT_NAME, EqParamKeys, EqNode),
-                (NodeIds.LIMITER, LimiterConstants.DEFAULT_NAME, LimiterParamKeys, PeakLimiterNode),
-                (
-                    NodeIds.COMP,
-                    CompressorConstants.DEFAULT_NAME,
-                    CompressorParamKeys,
-                    CompressorNode,
-                ),
-                (NodeIds.OUTPUT, "Virtual Output", IoNodeParamKeys, VirtualOutputNode),
+                (NodeIds.INPUT, "Mic Input", MicInputNode),
+                (NodeIds.GATE, "Noise Gate", NoiseGateNode),
+                (NodeIds.AEC, "Echo Cancellation", EchoCancellationNode),
+                (NodeIds.HPF, HpfConstants.DEFAULT_NAME, HighPassFilterNode),
+                (NodeIds.SPEECH_GATE, SpeechGateConstants.DEFAULT_NAME, SpeechGateNode),
+                (NodeIds.DENOISE, DenoiseConstants.DEFAULT_NAME, DenoiseNode),
+                (NodeIds.EQ, EqConstants.DEFAULT_NAME, EqNode),
+                (NodeIds.LIMITER, LimiterConstants.DEFAULT_NAME, PeakLimiterNode),
+                (NodeIds.COMP, CompressorConstants.DEFAULT_NAME, CompressorNode),
+                (NodeIds.OUTPUT, "Virtual Output", VirtualOutputNode),
             )
             stub = NodeImplementationStatus.PASSTHROUGH_STUB
             entries = (
@@ -58,20 +47,17 @@ class DefaultNodeCatalog:
                             display_name,
                             NodeImplementationStatus.IMPLEMENTED,
                             default_order=position,
-                            param_keys=param_keys,
                         ),
                         node_class,
                     )
-                    for position, (node_id, display_name, param_keys, node_class) in enumerate(
-                        chain
-                    )
+                    for position, (node_id, display_name, node_class) in enumerate(chain)
                 ),
                 CatalogEntry(
-                    NodeMeta(NodeIds.ANC_INPUT, "ANC Mic Input", stub, optional=True),
+                    NodeMeta(NodeIds.ANC_INPUT, "ANC Mic Input", stub),
                     PassthroughAudioNode,
                 ),
                 CatalogEntry(
-                    NodeMeta(NodeIds.ANC_FILTER, "ANC Filter", stub, optional=True),
+                    NodeMeta(NodeIds.ANC_FILTER, "ANC Filter", stub),
                     PassthroughAudioNode,
                 ),
             )

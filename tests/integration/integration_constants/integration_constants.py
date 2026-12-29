@@ -1,6 +1,20 @@
 """Geometry, parameter values, and tolerances for integration tests."""
 
+from collections.abc import Mapping
+from types import MappingProxyType
+from typing import ClassVar
+
+from src.dsp_core import NodeIds
+from src.dsp_nodes.aec import AecParamKeys
+from src.dsp_nodes.compressor import CompressorParamKeys
 from src.dsp_nodes.default_node_catalog import DefaultNodeCatalog
+from src.dsp_nodes.denoise import DenoiseParamKeys
+from src.dsp_nodes.eq import EqParamKeys
+from src.dsp_nodes.gate import GateParamKeys
+from src.dsp_nodes.highpass import HpfParamKeys
+from src.dsp_nodes.io_common import IoNodeParamKeys
+from src.dsp_nodes.limiter import LimiterParamKeys
+from src.dsp_nodes.speech_gate import SpeechGateParamKeys
 from tests.support import SampleAudioConstants
 
 
@@ -28,11 +42,30 @@ class IntegrationConstants:
     COMP_TARGET_VOL_DB: float = -3.0
     LIMITER_CEILING_DB: float = -2.0
     LIMITER_RELEASE_MS: float = 60.0
+    PARAM_KEYS: ClassVar[Mapping[str, type]] = MappingProxyType(
+        {
+            NodeIds.INPUT: IoNodeParamKeys,
+            NodeIds.GATE: GateParamKeys,
+            NodeIds.AEC: AecParamKeys,
+            NodeIds.HPF: HpfParamKeys,
+            NodeIds.SPEECH_GATE: SpeechGateParamKeys,
+            NodeIds.DENOISE: DenoiseParamKeys,
+            NodeIds.EQ: EqParamKeys,
+            NodeIds.LIMITER: LimiterParamKeys,
+            NodeIds.COMP: CompressorParamKeys,
+            NodeIds.OUTPUT: IoNodeParamKeys,
+        }
+    )
     # (node id, class, parameter keys) of every node of the default chain, in its order there.
+    CHAIN_IDS: tuple[str, ...] = DefaultNodeCatalog.s_DefaultChainIds()
+    NODE_CLASSES: ClassVar[Mapping[str, type]] = MappingProxyType(
+        {entry.m_meta.m_node_id: entry.m_node_class for entry in DefaultNodeCatalog.s_Entries()}
+    )
     NODE_FLAGS: tuple[tuple[str, type, type], ...] = tuple(
-        (entry.m_meta.m_node_id, entry.m_node_class, entry.m_meta.m_param_keys or object)
-        for entry in sorted(
-            (one for one in DefaultNodeCatalog.s_Entries() if not one.m_meta.m_optional),
-            key=lambda one: one.m_meta.m_default_order or 0,
+        zip(
+            CHAIN_IDS,
+            map(NODE_CLASSES.__getitem__, CHAIN_IDS),
+            map(PARAM_KEYS.__getitem__, CHAIN_IDS),
+            strict=True,
         )
     )

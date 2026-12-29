@@ -3,9 +3,9 @@
 from src.app import DefaultPipelineCatalog
 from src.config import RuntimeEnvironmentMode, RuntimeEnvironmentPolicy
 from src.dsp_core import NodeIds, NodeImplementationStatus, NodeRegistry
-from src.dsp_nodes.compressor import CompressorNode, CompressorParamKeys
+from src.dsp_nodes.compressor import CompressorNode
 from src.dsp_nodes.default_node_catalog import DefaultNodeCatalog
-from src.dsp_nodes.limiter import LimiterParamKeys, PeakLimiterNode
+from src.dsp_nodes.limiter import PeakLimiterNode
 from tests.support.registry_test_constants import RegistryTestConstants
 
 
@@ -13,7 +13,7 @@ class TestDefaultNodeCatalog:
     """Catalog equals the legacy hard-coded lists."""
 
     def test_entries_match_legacy_matrix_and_order(self) -> None:
-        """Verify default catalog ordering, optionality, and implementation flags."""
+        """Verify default catalog ordering, optional kinds, and implementation flags."""
         try:
             registry = NodeRegistry()
             res = DefaultNodeCatalog.s_RegisterAll(registry)
@@ -30,7 +30,7 @@ class TestDefaultNodeCatalog:
             ]
             assert tuple(chain) == RegistryTestConstants.DEFAULT_CHAIN
             assert (
-                tuple(m.m_node_id for m in metas if m.m_optional)
+                tuple(m.m_node_id for m in metas if m.m_default_order is None)
                 == RegistryTestConstants.OPTIONAL
             )
             implemented = {
@@ -60,14 +60,13 @@ class TestDefaultNodeCatalog:
         try:
             registry = DefaultPipelineCatalog.s_BuildRegistry()
             expected = (
-                (NodeIds.COMP, CompressorNode, CompressorParamKeys),
-                (NodeIds.LIMITER, PeakLimiterNode, LimiterParamKeys),
+                (NodeIds.COMP, CompressorNode),
+                (NodeIds.LIMITER, PeakLimiterNode),
             )
-            for node_id, node_class, param_keys in expected:
+            for node_id, node_class in expected:
                 meta = next((m for m in registry.m_list_meta() if m.m_node_id == node_id), None)
                 assert meta is not None
                 assert meta.m_implementation_status == NodeImplementationStatus.IMPLEMENTED
-                assert meta.m_param_keys is param_keys
                 node = registry.m_create(node_id, RegistryTestConstants.RATE).m_get_data()
                 assert isinstance(node, node_class) and node.m_is_implemented()
 
