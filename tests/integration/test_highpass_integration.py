@@ -1,22 +1,24 @@
 """M10 integration: the high-pass filter inside the real implemented-only pipeline and API."""
 
 import time
+from http import HTTPStatus
 from pathlib import Path
 
 import numpy as np
 import pytest
 
-from main import DefaultPipelineCatalog
-from src.config import RuntimeEnvironmentMode
+from src.app import DefaultPipelineCatalog
+from src.config import RuntimeEnvironmentMode, RuntimeEnvironmentPolicy
 from src.dsp_core import AudioNode, NodeIds
 from src.dsp_graph import AudioPipelineService
 from src.dsp_nodes.highpass import HpfParamKeys
+from tests.support.api_harness import ApiHarness
 from tests.support.hpf_click_meter import HpfClickMeter
 from tests.support.hpf_response_probe import HpfResponseProbe
 from tests.support.live_audio_feeder import LiveAudioFeeder
+from tests.support.live_update_test_constants import LiveUpdateTestConstants as L
 from tests.support.m10_hpf_test_constants import M10HpfTestConstants as K
 from tests.support.m10_review_constants import M10ReviewConstants as R
-from tests.support.m11_gate_api_harness import M11GateApiHarness
 
 pytestmark = pytest.mark.integration
 
@@ -29,15 +31,13 @@ class TestHighPassIntegration:
         """Build the implemented-only pipeline with every other processor bypassed."""
         try:
             graph = DefaultPipelineCatalog.s_BuildGraph(
-                env_mode=RuntimeEnvironmentMode.IMPLEMENTED_ONLY
+                RuntimeEnvironmentPolicy(mode=RuntimeEnvironmentMode.IMPLEMENTED_ONLY)
             )
             nodes = {node.m_get_node_id(): node for node in graph.m_get_all_nodes()}
             for node_id, node in nodes.items():
                 if node_id not in (NodeIds.INPUT, NodeIds.OUTPUT):
                     node.m_set_enabled(hpf_enabled and node_id == NodeIds.HPF)
-            pipe = AudioPipelineService(
-                graph_service=graph, sample_rate=K.FS, buffer_size=K.BLOCK
-            )
+            pipe = AudioPipelineService(graph_service=graph, sample_rate=K.FS, buffer_size=K.BLOCK)
             return pipe, nodes[NodeIds.HPF]
         except Exception:
             raise
@@ -51,7 +51,7 @@ class TestHighPassIntegration:
 
             def process(block: np.ndarray) -> np.ndarray:
                 """Return the master buffer of one block."""
-                return pipe.m_process_block(block.copy()).m_get_master_buffer()
+                return pipe.m_process_block(block.copy()).m_master_buffer
 
             return HpfClickMeter.s_RunBlocks(process, x, K.BLOCK)
         except Exception:
@@ -93,20 +93,21 @@ class TestHighPassIntegration:
 
     def test_t_int_03_live_http_updates_cost_no_blocks(self, tmp_path: Path) -> None:
         """T-INT-03: slope / cutoff / Q PUTs while audio flows raise no DSP error."""
-        h = M11GateApiHarness(tmp_path / "cfg", tmp_path / "rec")
-        feeder = LiveAudioFeeder(h)
+        h = ApiHarness(tmp_path / "cfg", tmp_path / "rec")
+        feeder = LiveAudioFeeder(h, L.REAL_TIME_BLOCK_S)
         try:
             assert h.m_engine.m_start().m_is_ok()
             feeder.m_start()
-            before = h.m_engine.m_get_blocks_processed()
             codes: set[int] = set()
             deadline = time.monotonic() + R.LIVE_STRESS_S
             while time.monotonic() < deadline:
                 for params in R.HPF_SEQUENCE:
                     body: dict[str, object] = {"params": params, "mode": "adv", "preview": True}
                     codes.add(h.m_request_json("PUT", R.NODE_PATH, body)[0])
-            assert codes == {R.HTTP_OK}
-            assert h.m_engine.m_get_blocks_processed() > before
+            assert codes == {HTTPStatus.OK}
+            assert feeder.m_stop(), "the feeder thread failed"
+            assert feeder.m_wait_until_processed() == feeder.m_get_blocks_sent() > 0
+            assert feeder.m_get_longest_wait_s() < L.MAX_ROOM_WAIT_S
             assert h.m_engine.m_get_dsp_error_count() == 0, h.m_engine.m_get_last_dsp_error()
             for node in h.m_graph.m_get_all_nodes():
                 if node.m_get_node_id() == NodeIds.HPF:
@@ -119,7 +120,7 @@ class TestHighPassIntegration:
 
     def test_t_int_04_settings_export_import_round_trip(self, tmp_path: Path) -> None:
         """T-INT-04: exported hpf values restore the live node after it was changed."""
-        h = M11GateApiHarness(tmp_path / "cfg", tmp_path / "rec")
+        h = ApiHarness(tmp_path / "cfg", tmp_path / "rec")
         try:
             tuned: dict[str, object] = {
                 HpfParamKeys.CUTOFF: 120.0,
@@ -132,14 +133,14 @@ class TestHighPassIntegration:
                 HpfParamKeys.Q_FACTOR: 0.5,
             }
             code, _ = h.m_request_json("PUT", R.NODE_PATH, {"mode": "adv", "params": tuned})
-            assert code == R.HTTP_OK
+            assert code == HTTPStatus.OK
             code, exported = h.m_request_json("GET", "/api/settings/export")
-            assert code == R.HTTP_OK
+            assert code == HTTPStatus.OK
             code, _ = h.m_request_json("PUT", R.NODE_PATH, {"params": changed})
-            assert code == R.HTTP_OK
+            assert code == HTTPStatus.OK
             document = exported["data"]["document"]
             code, _ = h.m_request_json("POST", "/api/settings/import", document)
-            assert code == R.HTTP_OK
+            assert code == HTTPStatus.OK
             params = h.m_request_json("GET", R.NODE_PATH)[1]["data"]["params"]
             assert {key: params[key] for key in tuned} == tuned
         except Exception:

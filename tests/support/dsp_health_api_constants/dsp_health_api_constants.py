@@ -8,7 +8,6 @@ class DspHealthApiConstants:
     """Node id, wait timing, and the valid parameter used to re-arm the compressor."""
 
     NODE_ID: str = "comp"
-    HTTP_OK: int = 200
     WAIT_S: float = 5.0
     POLL_S: float = 0.01
     PARAM_RATIO: float = 3.0

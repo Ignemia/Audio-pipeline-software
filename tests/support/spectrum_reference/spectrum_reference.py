@@ -2,6 +2,8 @@
 
 import numpy as np
 
+from tests.support.tone_generator import ToneGenerator
+
 
 class SpectrumReference:
     """Band layout from the specification (centres 1000 * G^(k/12), G = 10^0.3) and signals."""
@@ -59,7 +61,7 @@ class SpectrumReference:
     def s_Tone(frequency_hz: float, count: int, rate: int, phase: float = 0.7) -> np.ndarray:
         """A full-scale sine."""
         try:
-            return np.sin(2.0 * np.pi * frequency_hz * np.arange(count) / rate + phase)
+            return ToneGenerator.s_Sine(frequency_hz, count, rate, phase=phase)
         except Exception:
             raise
         finally:

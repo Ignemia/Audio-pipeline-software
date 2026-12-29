@@ -6,8 +6,8 @@ Also the smoke test of M15. No audio device is opened: recorded voices run throu
 import numpy as np
 import pytest
 
-from main import DefaultPipelineCatalog
-from src.config import RuntimeEnvironmentMode
+from src.app import DefaultPipelineCatalog
+from src.config import RuntimeEnvironmentMode, RuntimeEnvironmentPolicy
 from src.dsp_core import AudioNode, IResponseCurveNode, NodeConfigMode, NodeIds
 from src.dsp_graph import AudioPipelineService
 from tests.support.eq_probe import EqProbe
@@ -35,7 +35,7 @@ class TestEqSpectrumIntegration:
         """The default chain with the shaped curve, and its equalizer."""
         try:
             graph = DefaultPipelineCatalog.s_BuildGraph(
-                env_mode=RuntimeEnvironmentMode.IMPLEMENTED_ONLY
+                RuntimeEnvironmentPolicy(mode=RuntimeEnvironmentMode.IMPLEMENTED_ONLY)
             )
             nodes = {node.m_get_node_id(): node for node in graph.m_get_all_nodes()}
             equalizer = nodes[NodeIds.EQ]
@@ -69,8 +69,8 @@ class TestEqSpectrumIntegration:
             assert isinstance(equalizer, IResponseCurveNode)
             report = equalizer.m_get_response_curve().m_get_data()
             assert report is not None
-            drawn_hz = np.asarray(report["freqs_hz"], dtype=np.float64)
-            drawn_db = np.asarray(report["response_db"], dtype=np.float64)
+            drawn_hz = np.asarray(report.m_freqs_hz, dtype=np.float64)
+            drawn_db = np.asarray(report.m_response_db, dtype=np.float64)
             drawn = np.interp(np.log(freqs), np.log(drawn_hz), drawn_db)
             heard = ~np.isnan(shift)
             low, shaped = heard & (freqs < self.LOW_HZ), heard & (freqs > self.CURVE_FROM_HZ)
@@ -99,7 +99,7 @@ class TestEqSpectrumIntegration:
                     assert rig.m_service.m_start()
                 blocks = [
                     rig.m_pipeline.m_process_block(voice[start : start + self.BLOCK].copy())
-                    .m_get_master_buffer()
+                    .m_master_buffer
                     .copy()
                     for start in range(0, voice.shape[0], self.BLOCK)
                 ]

@@ -25,6 +25,7 @@ class FakeWindowsDesktop:
             self.m_is_exclusive: bool = False
             self.m_steam_app: int | None = None
             self.m_alive: set[int] = set()
+            self.m_started: dict[int, int] = {}
         except Exception:
             raise
         finally:
@@ -71,6 +72,7 @@ class FakeWindowsDesktop:
                 SimpleNamespace(
                     m_is_running=lambda: pid in self.m_alive,
                     m_get_program_name=lambda: self.m_program,
+                    m_get_start_time=lambda: self.m_started.get(pid, 1),
                 )
             )
         except Exception:
@@ -128,7 +130,8 @@ class FakeWindowsDesktop:
     def __m_window_area(self, window: Any, area: Any) -> int:
         """Write the window rectangle."""
         try:
-            area._obj[:] = self.m_area
+            rect = area._obj
+            rect.left, rect.top, rect.right, rect.bottom = self.m_area
             return 1 if window else 0
         except Exception:
             raise

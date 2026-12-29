@@ -15,6 +15,7 @@ class DrainThread:
         try:
             self.__m_executor: WorkerCommandExecutor = executor
             self.__m_drain: bool = drain
+            self.__m_failure: Exception | None = None
             self.__m_stop: threading.Event = threading.Event()
             self.__m_thread: threading.Thread = threading.Thread(
                 target=self.__m_run,
@@ -38,12 +39,12 @@ class DrainThread:
             pass
 
     def m_stop(self) -> bool:
-        """Signal thread stop, join, and detach worker."""
+        """Halt the thread and detach the worker; raises when the thread hangs or failed."""
         try:
-            self.__m_stop.set()
-            self.__m_thread.join(timeout=ExecutorTestConstants.JOIN_S)
-            self.__m_executor.m_detach_worker(self.__m_thread)
-            return not self.__m_thread.is_alive()
+            try:
+                return self.m_halt()
+            finally:
+                self.__m_executor.m_detach_worker(self.__m_thread)
         except Exception:
             raise
         finally:
@@ -63,7 +64,10 @@ class DrainThread:
         try:
             self.__m_stop.set()
             self.__m_thread.join(timeout=ExecutorTestConstants.JOIN_S)
-            return not self.__m_thread.is_alive()
+            if self.__m_failure is not None:
+                raise RuntimeError("the drain thread failed") from self.__m_failure
+            assert not self.__m_thread.is_alive(), "the drain thread hangs"
+            return True
         except Exception:
             raise
         finally:
@@ -86,7 +90,8 @@ class DrainThread:
                     self.__m_executor.m_drain()
                 time.sleep(ExecutorTestConstants.POLL_S)
             return True
-        except Exception:
-            raise
+        except Exception as exc:
+            self.__m_failure = exc  # m_stop raises it in the test's own thread
+            return False
         finally:
             pass

@@ -28,7 +28,7 @@ def Smoke_Run_Blocks(node: Any, signal: np.ndarray, ref: np.ndarray | None = Non
 def Smoke_Rms_Db(x: np.ndarray) -> float:
     """Compute float64 RMS dBFS level for smoke test checks."""
     try:
-        return LevelMeter.s_RmsDbfs(x, np.float64)
+        return LevelMeter.s_RmsDbfs(x, dtype=np.float64)
     except Exception:
         raise
     finally:
