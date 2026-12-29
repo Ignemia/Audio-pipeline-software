@@ -1,6 +1,7 @@
 """Each echo canceller setting changes what the canceller does, not only what it stores."""
 
 import numpy as np
+import pytest
 
 from src.dsp_core import NodeConfigMode
 from src.dsp_nodes.aec import AecParamKeys, AecTelemetryKeys, EchoCancellationNode
@@ -82,6 +83,29 @@ class TestAecSettingEffects:
             mic = Aec_Apply_Sparse_Rir(ref, delay_samples=960)
             out, _ = self.c_Run(node, ref, mic)
             assert self.c_PowerDb(mic[-48000:]) - self.c_PowerDb(out[-48000:]) > 15.0
+        except Exception:
+            raise
+        finally:
+            pass
+
+    @pytest.mark.parametrize("first", [20.0, "auto"])
+    def test_a_new_manual_delay_learns_from_the_start(self, first: object) -> None:
+        """What was learned at the old delay is dropped: it would hold up the new learning."""
+        try:
+            if first == "auto":
+                node = self.c_Node({AecParamKeys.DELAY_MODE: "auto"})
+            else:
+                node = self.c_Node({AecParamKeys.MANUAL_DELAY_MS: first})
+            ref = self.c_Noise(7, 48000 * 4)
+            mic = Aec_Apply_Sparse_Rir(ref, delay_samples=2400)
+            learned = 48000 * 2
+            self.c_Run(node, ref[:learned], mic[:learned])
+            assert node.m_set_parameter(AecParamKeys.MANUAL_DELAY_MS, 5.0).m_is_ok()
+            assert node.m_set_parameter(AecParamKeys.DELAY_MODE, "manual").m_is_ok()
+            out, _ = self.c_Run(node, ref[learned:], mic[learned:])
+            soon = slice(19200, 24000)  # 0.4 to 0.5 s after the change
+            removed = self.c_PowerDb(mic[learned:][soon]) - self.c_PowerDb(out[soon])
+            assert removed > 7.0, removed
         except Exception:
             raise
         finally:

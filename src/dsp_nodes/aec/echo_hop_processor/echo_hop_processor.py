@@ -252,18 +252,21 @@ class EchoHopProcessor:
         """Delay the speaker hop to its echo; after a jump the adaptive filter starts over."""
         try:
             settings = self.__m_settings
-            self.__m_delay_est.m_push_and_align(
-                ref_in=ref_hop,
-                mic_in=mic_hop,
-                aligned_out=self.__m_hop_aligned,
-                manual_ms=settings.m_manual_delay_ms,
-                auto_mode=(settings.m_delay_mode == AecDelayMode.AUTO),
-                current_erle_db=self.__m_pbfdaf.m_get_erle_db(),
-                tail_samples=self.__m_pbfdaf.m_get_partitions() * AecConstants.PBFDAF_BLOCK_SIZE,
-                dtd_active=self.__m_dtd.m_is_double_talk(),
-                has_ref=ref_active,
-                divergence_resets=self.__m_pbfdaf.m_get_divergence_resets(),
-            )
+            resets = self.__m_pbfdaf.m_get_divergence_resets()
+            self.__m_delay_est.m_push_history(ref_hop, mic_hop)
+            if settings.m_delay_mode == AecDelayMode.AUTO:
+                hop = AecConstants.PBFDAF_BLOCK_SIZE
+                self.__m_delay_est.m_track_delay(
+                    ref_in=ref_hop,
+                    current_erle_db=self.__m_pbfdaf.m_get_erle_db(),
+                    tail_samples=self.__m_pbfdaf.m_get_partitions() * hop,
+                    dtd_active=self.__m_dtd.m_is_double_talk(),
+                    has_ref=ref_active,
+                    divergence_resets=resets,
+                )
+            else:
+                self.__m_delay_est.m_set_manual_delay(settings.m_manual_delay_ms, resets)
+            self.__m_delay_est.m_align(ref_hop, self.__m_hop_aligned)
             if not self.__m_delay_est.m_consume_delay_jump():
                 return False
             self.__m_pbfdaf.m_reset()

@@ -24,18 +24,16 @@ class TestBulkDelayStreak:
     ) -> int:
         """One block in automatic mode: speaker playing, nothing cancelled yet, no double talk."""
         try:
-            return estimator.m_push_and_align(
+            estimator.m_push_history(ref, mic)
+            estimator.m_track_delay(
                 ref,
-                mic,
-                out,
-                0.0,
-                auto_mode=True,
                 current_erle_db=0.0,
                 tail_samples=0,
                 dtd_active=False,
                 has_ref=True,
                 divergence_resets=0,
             )
+            return estimator.m_align(ref, out)
         except Exception:
             raise
         finally:
