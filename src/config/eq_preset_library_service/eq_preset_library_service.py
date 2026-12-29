@@ -7,7 +7,7 @@ from src.config.eq_own_preset import EqOwnPreset
 from src.config.eq_preset_library_constants import EqPresetLibraryConstants
 from src.config.eq_preset_library_model import EqPresetLibraryModel
 from src.config.eq_preset_rules import EqPresetRules
-from src.config.pipeline_state_store_service import PipelineStateStoreService
+from src.config.i_settings_document_store import ISettingsDocumentStore
 from src.config.user_settings_document import UserSettingsDocument
 from src.dsp_core import NodeIds, ServiceResult, StatusCode
 from src.dsp_nodes.eq import EqPresetCatalog
@@ -19,10 +19,10 @@ class EqPresetLibraryService:
     Every change is made and saved in one step; a refused change leaves all as it was.
     """
 
-    def __init__(self, state_store: PipelineStateStoreService) -> None:
+    def __init__(self, state_store: ISettingsDocumentStore) -> None:
         """Keep the store that owns the settings document."""
         try:
-            self.__m_store: PipelineStateStoreService = state_store
+            self.__m_store: ISettingsDocumentStore = state_store
         except Exception as exc:
             raise RuntimeError("Failed to initialize EqPresetLibraryService") from exc
         finally:

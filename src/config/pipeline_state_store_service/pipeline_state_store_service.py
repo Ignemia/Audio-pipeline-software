@@ -7,6 +7,7 @@ from src.config.debounced_flush_timer import DebouncedFlushTimer
 from src.config.default_settings_factory import DefaultSettingsFactory
 from src.config.enums import StorageOrigin
 from src.config.global_settings_model import GlobalSettingsModel
+from src.config.i_settings_document_store import ISettingsDocumentStore
 from src.config.i_settings_repository import ISettingsRepository
 from src.config.node_settings_model import NodeSettingsModel
 from src.config.node_settings_model.enums import PresetChange
@@ -28,7 +29,7 @@ from src.dsp_core import NodeConfigMode, ServiceResult, StatusCode
 from src.dsp_graph import AudioGraphService, AuditionSelection, GraphEdge
 
 
-class PipelineStateStoreService:
+class PipelineStateStoreService(ISettingsDocumentStore):
     """Thread-safe workstation state store with debounced layout persistence (zero RT locks)."""
 
     def __init__(

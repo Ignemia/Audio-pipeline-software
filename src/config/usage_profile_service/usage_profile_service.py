@@ -5,9 +5,9 @@ from typing import ClassVar
 
 from src.config.canvas_layout_arranger import CanvasLayoutArranger
 from src.config.enums import OverarchingPresetId, UsageProfile
+from src.config.i_settings_document_store import ISettingsDocumentStore
 from src.config.node_position2_d import NodePosition2D
 from src.config.node_settings_model import NodeSettingsModel
-from src.config.pipeline_state_store_service import PipelineStateStoreService
 from src.config.settings_json_keys import SettingsJsonKeys
 from src.config.settings_schema_constants import SettingsSchemaConstants
 from src.config.usage_profile_catalog import UsageProfileCatalog
@@ -37,7 +37,7 @@ class UsageProfileService:
 
     def __init__(
         self,
-        state_store: PipelineStateStoreService,
+        state_store: ISettingsDocumentStore,
         apply: Callable[[UserSettingsDocument], ServiceResult[dict[str, object]]],
     ) -> None:
         """Keep the settings store and the step that applies a changed document.
@@ -45,7 +45,7 @@ class UsageProfileService:
         apply validates a whole document, makes it live and saves it; or changes nothing.
         """
         try:
-            self.__m_store: PipelineStateStoreService = state_store
+            self.__m_store: ISettingsDocumentStore = state_store
             self.__m_apply: Callable[
                 [UserSettingsDocument], ServiceResult[dict[str, object]]
             ] = apply
