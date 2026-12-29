@@ -47,6 +47,6 @@ class HardwareFactReader:
                 self.__m_computer.s_GetMemoryMb(),
             )
         except Exception as exc:
-            raise RuntimeError("The parts of this computer cannot be read") from exc
+            raise RuntimeError("Asking about processor, graphics cards or memory failed") from exc
         finally:
             pass

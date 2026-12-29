@@ -1,5 +1,6 @@
 """Unit tests for SafetyLimiter brickwall overshoot protection, passband, and PDR."""
 
+import inspect
 import math
 
 import numpy as np
@@ -40,8 +41,9 @@ class TestSafetyLimiter:
             geometry = limiter.m_get_geometry_coordinator()
             assert geometry.m_lookahead_ms == 1.5
             assert geometry.m_hold_ms == 0.5
-            assert limiter.m_get_true_peak() is True
-            assert limiter.m_get_auto_release() is True
+            assert geometry.m_true_peak is True
+            defaults = inspect.signature(SafetyLimiter).parameters
+            assert defaults["auto_release"].default is True
             assert limiter.m_get_latency_samples() == 78
         except Exception:
             raise

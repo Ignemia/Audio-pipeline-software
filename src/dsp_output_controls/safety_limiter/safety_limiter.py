@@ -411,24 +411,6 @@ class SafetyLimiter(ILevelStage):
         finally:
             pass
 
-    def m_get_true_peak(self) -> bool:
-        """Return whether 4x True-Peak detection is enabled."""
-        try:
-            return self.__m_geom.m_true_peak
-        except Exception:
-            return True
-        finally:
-            pass
-
-    def m_get_auto_release(self) -> bool:
-        """Return whether dual-stage Program-Dependent Release is enabled."""
-        try:
-            return self.__m_auto_release
-        except Exception:
-            return True
-        finally:
-            pass
-
     def m_get_last_gain_reduction_db(self) -> float:
         """Return deepest gain reduction (<= 0.0 dB) from most recent block."""
         try:

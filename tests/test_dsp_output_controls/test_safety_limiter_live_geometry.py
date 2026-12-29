@@ -208,7 +208,7 @@ class TestSafetyLimiterLiveGeometry:
                     geometry = lim.m_get_geometry_coordinator()
                     assert lim.m_set_lookahead_ms(geometry.m_lookahead_ms).m_is_ok()
                     assert lim.m_set_hold_ms(geometry.m_hold_ms).m_is_ok()
-                    return lim.m_set_true_peak(lim.m_get_true_peak()).m_is_ok()
+                    return lim.m_set_true_peak(geometry.m_true_peak).m_is_ok()
                 except Exception:
                     raise
                 finally:
@@ -264,7 +264,7 @@ class TestSafetyLimiterLiveGeometry:
             sig = Limiter_Make_Tone(3000.0)
             assert self.c_WarmUp(limiter, sig) is True
             assert limiter.m_set_true_peak(False).m_is_ok()
-            assert limiter.m_get_true_peak() is False
+            assert limiter.m_get_geometry_coordinator().m_true_peak is False
             assert limiter.m_get_geometry_coordinator().m_active_true_peak is True
             assert limiter.m_get_latency_samples() == LiveGeometryConstants.FAST_LATENCY_SAMPLES
             for _ in range(4):
