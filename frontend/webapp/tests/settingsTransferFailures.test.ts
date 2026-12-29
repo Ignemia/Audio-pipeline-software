@@ -154,9 +154,9 @@ test('the report counts each action and groups the rows by section', () => {
 });
 
 test('the report names a setting as its dialog does', () => {
-  const keys = ['gate.lookaheadMs', 'gate.floor', 'speech_gate.floorDb', 'speech_gate.failPolicy', 'gate.closeThresh'];
-  const entries = keys.map((key) => ({ path: `nodes.${key}`, action: 'applied', from: 1, to: 2 }));
+  const keys = ['gate.lookaheadMs', 'gate.floor', 'speech_gate.floorDb', 'speech_gate.failPolicy', 'denoise.failPolicy', 'gate.closeThresh'];
+  const entries = keys.map((key) => ({ path: `nodes.${key.replace('.', '.params.')}`, action: 'applied', from: 1, to: 2 }));
   const report = readImportReport({ counts: { applied: keys.length }, entries });
   const names = buildReportGroups(report).flatMap((group) => group.rows.map((row) => row.name));
-  assert.deepEqual(names.sort(), ['Close threshold', 'If detection fails', 'Level when closed', 'Level when closed', 'Look-ahead']);
+  assert.deepEqual(names.sort(), ['Close threshold', 'If detection fails', 'Level when closed', 'Level when closed', 'Look-ahead', "When the PC can't keep up"]);
 });

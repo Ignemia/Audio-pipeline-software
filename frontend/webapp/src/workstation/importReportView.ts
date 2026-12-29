@@ -62,9 +62,9 @@ function formatValue(value: unknown): string {
   return String(value);
 }
 
-/** A setting key as words: `closeThresh` reads "Close threshold". */
-function settingName(key: string): string {
-  const named = SettingsTransferConstants.KEY_NAMES[key];
+/** A setting key as words: `closeThresh` reads "Close threshold". `part` is the node it belongs to. */
+function settingName(key: string, part = ''): string {
+  const named = SettingsTransferConstants.KEY_NAMES[`${part}.${key}`] ?? SettingsTransferConstants.KEY_NAMES[key];
   if (named) return named;
   const words = key.replace(/([a-z0-9])([A-Z])/g, '$1 $2').split(/[_\s]+/);
   const text = words.map((word) => SettingsTransferConstants.KEY_WORDS[word.toLowerCase()] ?? word.toLowerCase()).join(' ');
@@ -75,6 +75,13 @@ function settingName(key: string): string {
 function partName(key: string): string {
   const node = (NODE_CATALOG_META as Record<string, { title: string } | undefined>)[key];
   return node?.title ?? settingName(key);
+}
+
+/** The name of one field: the setting inside its part, or the part itself. */
+function fieldName(parts: string[]): string {
+  const [head, part, ...inner] = parts;
+  const keys = inner.length > 1 && inner[0] === SettingsTransferConstants.PARAMS_KEY ? inner.slice(1) : inner;
+  return keys.length > 0 ? settingName(keys.join(' '), part) : partName(part ?? head);
 }
 
 /** How many fields had each result. */
@@ -103,7 +110,7 @@ export function buildReportGroups(report: ImportReport | null): ImportReportGrou
     }
     grouped.get(groupKey)!.rows.push({
       path,
-      name: parts.length > 2 ? settingName(parts.slice(2).join(' ')) : partName(parts[1] ?? head),
+      name: fieldName(parts),
       action: entry.action,
       result: SettingsTransferConstants.ACTION_LABELS[entry.action as ImportAction] ?? entry.action,
       from: formatValue(entry.from),

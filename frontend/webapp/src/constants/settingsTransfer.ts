@@ -31,11 +31,14 @@ export class SettingsTransferConstants {
     db: 'dB', hz: 'Hz', ms: 'ms', pct: '%', rms: 'RMS', thresh: 'threshold', hpf: 'high-pass', lpf: 'low-pass',
     res: 'residual', dtd: 'double-talk',
   };
-  /** Setting keys whose name on the page is not made of the words of the key. */
+  /** The part of a node's path that holds its values; it is no word of a name. */
+  static PARAMS_KEY = 'params';
+  /** Setting keys whose name on the page is not made of the words of the key; `node.key` counts for that node only. */
   static KEY_NAMES: Record<string, string> = {
     lookahead: 'Look-ahead', lookaheadMs: 'Look-ahead',
     floor: 'Level when closed', floorDb: 'Level when closed',
-    failPolicy: 'If detection fails', cancelSpeakerLoop: 'Echo cancelling',
+    'speech_gate.failPolicy': 'If detection fails', 'denoise.failPolicy': "When the PC can't keep up",
+    cancelSpeakerLoop: 'Echo cancelling',
     aecStrength: 'Echo cancelling strength',
   };
   static TOASTS = {
