@@ -159,6 +159,17 @@ class DebugController(BaseApiController):
         finally:
             pass
 
+    @staticmethod
+    def c_FlushLog() -> dict[str, object]:
+        """Write the buffered log; returns the reason as a warning when the disk refuses."""
+        try:
+            flushed = RuntimeLog.s_Flush()
+            return {ApiResponseKeys.WARNING: flushed.m_get_message()} if flushed.m_is_err() else {}
+        except Exception:
+            raise
+        finally:
+            pass
+
     def m_get_log_tail(
         self, params: dict[str, str], _payload: dict[str, object]
     ) -> ServiceResult[dict[str, object]]:
@@ -172,13 +183,11 @@ class DebugController(BaseApiController):
                         DebugRouteConstants.MSG_LINES_INVALID, code=StatusCode.INVALID_PARAMETER
                     )
                 lines = int(raw)
-            RuntimeLog.s_Flush()
+            problem = DebugController.c_FlushLog()
             path = RuntimeLog.s_GetLogPath()
             if path is None:
-                return ServiceResult.s_Ok(
-                    {ApiResponseKeys.ENTRIES: [], ApiResponseKeys.PATH: None},
-                    DebugRouteConstants.MSG_NO_LOG,
-                )
+                empty: dict[str, object] = {ApiResponseKeys.ENTRIES: [], ApiResponseKeys.PATH: None}
+                return ServiceResult.s_Ok({**empty, **problem}, DebugRouteConstants.MSG_NO_LOG)
             res = RuntimeLogTailReader.s_ReadTail(path, lines)
             entries = res.m_get_data()
             if res.m_is_err() or entries is None:
@@ -186,6 +195,7 @@ class DebugController(BaseApiController):
             found: dict[str, object] = {
                 ApiResponseKeys.ENTRIES: entries,
                 ApiResponseKeys.PATH: str(path),
+                **problem,
             }
             return ServiceResult.s_Ok(found, DebugRouteConstants.MSG_LOG_TAIL)
         except Exception as exc:
@@ -208,8 +218,11 @@ class DebugController(BaseApiController):
                     DebugRouteConstants.MSG_MARK_REQUIRED, code=StatusCode.INVALID_PARAMETER
                 )
             logged = RuntimeLog.s_Info(f"mark: {note}", RuntimeEventCategory.PROBE, note=note)
-            RuntimeLog.s_Flush()
-            marked: dict[str, object] = {ApiResponseKeys.NOTE: note, ApiResponseKeys.LOGGED: logged}
+            marked: dict[str, object] = {
+                ApiResponseKeys.NOTE: note,
+                ApiResponseKeys.LOGGED: logged,
+                **DebugController.c_FlushLog(),
+            }
             return ServiceResult.s_Ok(marked, DebugRouteConstants.MSG_MARK_WRITTEN)
         except Exception as exc:
             return ServiceResult.s_Err(f"Mark failed: {exc}")

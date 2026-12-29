@@ -223,11 +223,18 @@ class LoopbackClockSynchronizer:
             pass
 
     def __m_prime(self, count: int, now_s: float) -> bool:
-        """Start once enough sound is queued, trimmed to the level the drift control holds."""
+        """Start once enough sound is queued, trimmed to the level the drift control holds.
+
+        A drift control that does not take a longer block stays unstarted; the next block tries
+        again.
+        """
         try:
             if count > self.__m_unit_frames:
+                former_frames = self.__m_unit_frames
                 self.__m_unit_frames = count
-                self.__m_configure_drift()
+                if self.__m_configure_drift().m_is_err():
+                    self.__m_unit_frames = former_frames
+                    return False
             threshold = self.__m_drift_ctrl.m_get_prime_threshold_src()
             available = self.__m_ring.m_available_read()
             if not self.__m_timing_dll.m_is_initialized() or available < threshold:

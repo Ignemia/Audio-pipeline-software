@@ -4,6 +4,8 @@ import numpy as np
 import pytest
 
 from src.audio import LoopbackClockSynchronizer, LoopbackPacket, LoopbackReadState
+from src.dsp_core import ServiceResult
+from src.dsp_math import ClockDriftController
 
 RATE = 48000
 PERIOD = 480
@@ -59,6 +61,29 @@ class TestLoopbackBacklogSkip:
             assert clock.m_read_block(out, block, now_s) is LoopbackReadState.ACTIVE
             assert clock.m_get_diagnostics().m_hard_skip_count == 1
             assert abs(ring.m_available_read() - start_level) <= FILTER_SPAN + block // 200
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_a_longer_block_waits_until_the_drift_control_takes_it(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """A refused block length never plays at the former level; the next block tries again."""
+        try:
+            block = 1024
+            clock = LoopbackClockSynchronizer(RATE, block)
+            assert clock.m_configure(RATE, RATE, block, PERIOD).m_is_ok()
+            longer = 2 * block
+            out = np.zeros(longer, dtype=np.float32)
+            sent = self.s_Queue(clock, 0, longer + GUARD + PERIOD)
+            now_s = 1.0 + sent * PERIOD_S
+            refusal = ServiceResult.s_Err("refused", data=False)
+            monkeypatch.setattr(ClockDriftController, "m_configure", lambda *_a, **_k: refusal)
+            for _ in range(2):
+                assert clock.m_read_block(out, longer, now_s) is LoopbackReadState.PRIMING
+            monkeypatch.undo()
+            assert clock.m_read_block(out, longer, now_s) is LoopbackReadState.ACTIVE
         except Exception:
             raise
         finally:

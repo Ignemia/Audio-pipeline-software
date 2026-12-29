@@ -6,6 +6,8 @@ import urllib.request
 from pathlib import Path
 from typing import Any
 
+import pytest
+
 from src.api import (
     ApiRouter,
     DebugController,
@@ -21,6 +23,7 @@ from src.diagnostics import (
     RuntimeLog,
     TelemetryTraceRecorder,
 )
+from src.dsp_core import ServiceResult
 from tests.support.fake_telemetry_source import FakeTelemetrySource
 
 
@@ -134,6 +137,31 @@ class TestDebugControllerApi:
                 assert status == 200
                 marks = [e for e in entries if "repro start" in e]
                 assert marks and "PROBE" in marks[0]
+            finally:
+                server.m_stop()
+        except Exception:
+            raise
+        finally:
+            RuntimeLog.s_Shutdown()
+
+    def test_a_log_that_cannot_be_written_is_said(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """Mark and tail name the refused flush, so that old entries do not pass as current."""
+        try:
+            server, port = self.__m_start(tmp_path, True, False)
+            try:
+                mark = {"note": "repro start"}
+                _status, doc = self.__m_call(port, "POST", "/api/debug/mark", mark)
+                assert "warning" not in doc["data"]
+                refusal = ServiceResult.s_Err("disk full", data=0)
+                monkeypatch.setattr(RuntimeLog, "s_Flush", lambda: refusal)
+                _status, doc = self.__m_call(port, "POST", "/api/debug/mark", mark)
+                assert doc["data"]["warning"] == "disk full"
+                status, doc = self.__m_call(port, "GET", "/api/debug/log/tail/10")
+                assert status == 200 and doc["data"]["entries"]
+                assert doc["data"]["warning"] == "disk full"
+                monkeypatch.undo()
             finally:
                 server.m_stop()
         except Exception:
