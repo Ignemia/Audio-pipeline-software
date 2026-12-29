@@ -1,6 +1,6 @@
 // Minimal fetch wrapper for the app's API: no-store GETs, JSON bodies.
 import { CHANGE_TIMEOUT_MS, READ_TIMEOUT_MS } from '../constants/pollingConstants.ts';
-import { NO_ANSWER_PREVIEW_TOAST } from '../constants/toastConstants.ts';
+import { NO_ANSWER_SENTENCE } from '../constants/toastConstants.ts';
 import { recordOrNull } from './apiValues.ts';
 
 /** The answer to one request. */
@@ -87,7 +87,7 @@ export function errorText(err: unknown): string {
 /** Why an action failed, in words for the user: a request that nothing answers throws a TypeError or runs out of time. */
 export function failureText(err: unknown): string {
   const isUnanswered = err instanceof TypeError || (err instanceof Error && err.name === 'TimeoutError');
-  return isUnanswered ? NO_ANSWER_PREVIEW_TOAST : errorText(err);
+  return isUnanswered ? NO_ANSWER_SENTENCE : errorText(err);
 }
 
 /** Stands in for the reason when the app gives none. */

@@ -1,6 +1,6 @@
 // Model files on the server, for every panel that uses one. A download only ever starts from a button.
 import { API_PATHS } from '../constants/apiPaths';
-import { NO_ANSWER_PREVIEW_TOAST } from '../constants/toastConstants';
+import { NO_ANSWER_SENTENCE } from '../constants/toastConstants';
 import { list, num, text } from './apiValues';
 import { apiCall, fetchData, isSuccess, messageOf } from './wsHttp';
 
@@ -76,7 +76,7 @@ async function askForModel(modelId: string, action: 'download' | 'cancel', failu
     if (isSuccess(res)) return { ok: true };
     return { ok: false, error: messageOf(res, failure) };
   } catch {
-    return { ok: false, error: `${failure}. ${NO_ANSWER_PREVIEW_TOAST}` };
+    return { ok: false, error: `${failure}. ${NO_ANSWER_SENTENCE}` };
   }
 }
 
