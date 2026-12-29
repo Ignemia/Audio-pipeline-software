@@ -22,6 +22,9 @@ from src.win32 import GlobalHotkeyListener
 class TestGameWarningWindow:
     """Opened off the hotkeys, so nothing on the machine is disturbed."""
 
+    EXTENDED_STYLE: int = -20
+    NEVER_ACTIVATE: int = 0x08000000
+    MESSAGE_MOUSE_ACTIVATE: int = 0x0021
     MESSAGE_COMMAND: int = 0x0111
     MESSAGE_MOUSE_UP: int = 0x0202
 
@@ -216,14 +219,22 @@ class TestGameWarningWindow:
             pass
 
     def test_it_never_takes_the_keyboard(self) -> None:
-        """A full-screen game minimizes when it loses the focus."""
+        """A full-screen game minimizes when it loses the focus, to a click just the same."""
         try:
             window = GameWarningWindow()
             assert window.m_show(self.m_choose).m_is_ok()
             if sys.platform == "win32":
                 user = ctypes.WinDLL("user32")
                 user.GetForegroundWindow.restype = ctypes.c_void_p
-                assert user.GetForegroundWindow() != self.s_Find()
+                user.GetWindowLongPtrW.restype = ctypes.c_ssize_t
+                user.SendMessageW.restype = ctypes.c_ssize_t
+                found = self.s_Find()
+                assert found != 0
+                assert user.GetForegroundWindow() != found
+                handle = ctypes.c_void_p(found)
+                assert user.GetWindowLongPtrW(handle, self.EXTENDED_STYLE) & self.NEVER_ACTIVATE
+                answer = user.SendMessageW(handle, self.MESSAGE_MOUSE_ACTIVATE, 0, 0)
+                assert answer == GameWarningMessageHandler.CLICK_WITHOUT_FOCUS == 3
             assert window.m_close() and self.s_WaitClosed()
         except Exception:
             raise
