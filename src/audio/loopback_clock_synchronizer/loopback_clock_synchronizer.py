@@ -293,7 +293,7 @@ class LoopbackClockSynchronizer:
             start_level = self.__m_drift_ctrl.m_get_prime_threshold_src()
             limit = max(
                 round(ClockDriftConstants.EMERGENCY_START_LEVELS * start_level),
-                ClockDriftConstants.EMERGENCY_MIN_SAMPLES,
+                round(LoopbackSyncConstants.BACKLOG_KEPT_S * self.__m_src_rate),
                 ClockDriftConstants.EMERGENCY_HIGH_MULT * self.__m_get_measured_packet_frames(),
             )
             queued = self.__m_ring.m_available_read()

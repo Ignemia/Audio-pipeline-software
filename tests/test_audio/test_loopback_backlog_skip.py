@@ -66,6 +66,53 @@ class TestLoopbackBacklogSkip:
         finally:
             pass
 
+    @staticmethod
+    def s_Play(src_rate: int, block: int, stall_s: float) -> tuple[int, int]:
+        """Play 2 s that stall after the first; returns the hard skips and the silent blocks.
+
+        Packets and blocks that were due during the stall come at its end, packets first.
+        """
+        try:
+            clock = LoopbackClockSynchronizer(RATE, block)
+            packet_frames = src_rate // 100
+            assert clock.m_configure(src_rate, RATE, block, packet_frames).m_is_ok()
+            packets = [(index * PERIOD_S, True) for index in range(1, 200)]
+            count = 2 * RATE // block
+            blocks = [(index * block / RATE + 0.003, False) for index in range(1, count)]
+            due = [
+                (1.0 + stall_s if 1.0 <= time_s < 1.0 + stall_s else time_s, not is_packet)
+                for time_s, is_packet in packets + blocks
+            ]
+            states: list[LoopbackReadState] = []
+            out = np.zeros(block, dtype=np.float32)
+            for time_s, is_block in sorted(due):
+                if is_block:
+                    states.append(clock.m_read_block(out, block, time_s))
+                    continue
+                sound = np.zeros(packet_frames, dtype=np.float32)
+                assert clock.m_ingest(LoopbackPacket(sound, m_arrival_s=time_s))
+            playing = states[states.index(LoopbackReadState.ACTIVE) :]
+            silent = sum(state is not LoopbackReadState.ACTIVE for state in playing)
+            return clock.m_get_diagnostics().m_hard_skip_count, silent
+        except Exception:
+            raise
+        finally:
+            pass
+
+    @pytest.mark.parametrize("block", [64, 512, 1024, 4096])
+    @pytest.mark.parametrize("src_rate", [16000, 44100, 48000, 96000, 192000])
+    def test_a_stall_as_long_as_windows_keeps_the_sound_loses_none(
+        self, src_rate: int, block: int
+    ) -> None:
+        """The capture buffer of Windows holds 100 ms; a stall of 300 ms is still cut."""
+        try:
+            assert self.s_Play(src_rate, block, stall_s=0.1) == (0, 0)
+            assert self.s_Play(src_rate, block, stall_s=0.3)[0] == 1
+        except Exception:
+            raise
+        finally:
+            pass
+
     def test_a_longer_block_waits_until_the_drift_control_takes_it(
         self, monkeypatch: pytest.MonkeyPatch
     ) -> None:
