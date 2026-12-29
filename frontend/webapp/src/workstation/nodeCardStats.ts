@@ -114,15 +114,18 @@ function outputBadge(destination?: string | null): Pick<CardView, 'badge' | 'bad
   return { badge: destination ? 'NOT CONNECTED' : 'NO STREAM', badgeClass: '' };
 }
 
+/** The first two words of a device name, as the cards show it. */
+function shortDeviceName(name: unknown): string {
+  return typeof name === 'string' && name.trim() ? name.trim().split(' ').slice(0, 2).join(' ') : 'No Device';
+}
+
 /** The card of the microphone. */
 function inputView(nodeState: NodeBaseState): CardView {
-  const dev = typeof nodeState.dev === 'string' ? nodeState.dev.trim() : '';
-  const shortName = dev.split(' ').slice(0, 2).join(' ');
   return {
     badge: 'SOURCE',
     badgeClass: '',
     rows: [
-      { label: 'Device:', value: shortName || 'No Device', id: 'stat-input-dev' },
+      { label: 'Device:', value: shortDeviceName(nodeState.dev), id: 'stat-input-dev' },
       savedRow('Gain Trim:', 'stat-input-trim', nodeState),
     ],
     meter: { kind: 'level', percent: 0 },
@@ -131,13 +134,12 @@ function inputView(nodeState: NodeBaseState): CardView {
 
 /** The card of the reference microphone. */
 function ancInputView(nodeState: NodeBaseState): CardView {
-  const [first, second] = String(nodeState.dev ?? '').split(' ');
   const delay = num(nodeState.delayComp);
   return {
     badge: 'AUX REF',
     badgeClass: '',
     rows: [
-      { label: 'Device:', value: `${first} ${second || ''}`, id: 'stat-ancin-dev' },
+      { label: 'Device:', value: shortDeviceName(nodeState.dev), id: 'stat-ancin-dev' },
       {
         label: 'Distance Delay:',
         value: numberText(delay, { unit: 'ms' }),

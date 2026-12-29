@@ -7,7 +7,7 @@ from src.audio import BufferSizePreset
 from src.config.enums import HardwareTier
 from src.dsp_core import NodeConfigMode, NodeIds
 from src.dsp_nodes.eq import EqConstants
-from src.dsp_nodes.io_common import IoNodeConstants, IoNodeParamKeys
+from src.dsp_nodes.io_common import IoNodeParamKeys
 
 
 class SettingsSchemaConstants:
@@ -29,7 +29,7 @@ class SettingsSchemaConstants:
     PARAM_MATCH_TOLERANCE: float = 1e-3
     COORD_MATCH_TOLERANCE: float = 1e-3  # places of cards
     # Old default master destination; settings that still hold it read as None.
-    LEGACY_DEFAULT_DEST: str = IoNodeConstants.DEFAULT_OUTPUT_DEST
+    LEGACY_DEFAULT_DEST: str = "VB-Cable In"
     # Parameter names of old files per node; each is read as the name the node takes.
     LEGACY_INPUT_NAMES: ClassVar[dict[str, str]] = {
         "gain": IoNodeParamKeys.TRIM,

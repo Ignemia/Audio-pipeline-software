@@ -78,7 +78,7 @@ export function createDefaultNodeStates(): NodeStateMap {
       gainFloorDb: -24, dereverbEnabled: false, dereverbStrength: 45, roomRt60Ms: 450, earlyReflectMs: 32,
       divergenceGuard: true, bypassed: false,
     },
-    anc_input: { mode: 'basic', dev: 'Realtek Audio (Rear Ambient Mic)', trim: 0.0, delayComp: 2.5, phaseInvert: false, bypassed: false },
+    anc_input: { mode: 'basic', dev: '', trim: 0.0, delayComp: 2.5, phaseInvert: false, bypassed: false },
     anc_filter: {
       mode: 'basic', strength: 85, depthDb: -18.0, phaseAlign: 0.0, leakProtect: 45,
       filterBand: 'Full Band (40 Hz - 8 kHz)', filterOrder: '128 Taps (NLMS)', muStep: 0.015, bypassed: false,
@@ -134,7 +134,7 @@ export function createDefaultNodeStates(): NodeStateMap {
       autoRelease: LimiterUiConstants.DEFAULT_AUTO_RELEASE,
       bypassed: false,
     },
-    output: { dest: 'VB-Cable In', gain: 0.0, outputCap: 0.0, gainSmoothMs: 5.0, bypassed: false },
+    output: { dest: '', gain: 0.0, outputCap: 0.0, gainSmoothMs: 5.0, bypassed: false },
   } satisfies TypedNodeSettings;
 }
 

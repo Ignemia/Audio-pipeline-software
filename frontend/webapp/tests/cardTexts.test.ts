@@ -24,6 +24,7 @@ const metrics = (id: string, custom: Record<string, unknown>) => ({ node_metrics
 const SETTINGS: [NodeId, Record<string, unknown>, string, string[]][] = [
   ['input', { dev: 'USB Studio Mic (2- Audio)', trim: 3 }, 'SOURCE', ['USB Studio', '+3.0 dB']],
   ['input', { dev: '  ', trim: -2.5 }, 'SOURCE', ['No Device', '−2.5 dB']],
+  ['anc_input', { dev: '', delayComp: 2.5, trim: 0 }, 'AUX REF', ['No Device', '2.5 ms', '0.0 dB']],
   ['gate', { thresh: -48, release: 200, lookaheadMs: 20 }, 'ACTIVE', ['−48.0 dB', '200 ms', '20 ms']],
   ['gate', { thresh: -36, release: 110, lookaheadMs: 0, bypassed: true }, 'BYPASS', ['−36.0 dB', '110 ms', 'Off']],
   ['aec', { cancelSpeakerLoop: true, dereverbEnabled: true }, 'ECHO+REV', ['Echo + Room', 'Idle']],

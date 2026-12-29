@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue';
-import { ANC_REFERENCE_MICS } from '../../constants/ancChoices';
+import { ANC_REFERENCE_MICS, NO_REFERENCE_MIC_LABEL } from '../../constants/ancChoices';
 import { AncUiConstants } from '../../constants/ancUiConstants';
 import type { NodeBaseState, NodeId } from '../../types/pipeline';
 import { settingsOf } from '../../workstation/nodeSettings';
@@ -33,6 +33,7 @@ function setNum(key: string, value: number): void {
             <span class="ra-param-name-wrap"><span>Ambient Noise Reference Microphone</span><HelpBtn help-key="anc_input_dev" /></span>
           </div>
           <select v-select-face aria-label="Ambient Noise Reference Microphone" class="ra-form-select" @change="nodeState.dev = ($event.target as HTMLSelectElement).value">
+            <option v-if="!settings.dev" value="" selected>{{ NO_REFERENCE_MIC_LABEL }}</option>
             <option v-for="mic in ANC_REFERENCE_MICS" :key="mic.value" :value="mic.value" :selected="settings.dev.includes(mic.match)">{{ mic.label }}</option>
           </select>
         </div>
@@ -66,6 +67,7 @@ function setNum(key: string, value: number): void {
             <span class="ra-param-name-wrap"><span>Hardware Sensor Device</span><HelpBtn help-key="anc_device" /></span>
           </div>
           <select v-select-face aria-label="Hardware Sensor Device" class="ra-form-select" @change="nodeState.dev = ($event.target as HTMLSelectElement).value">
+            <option v-if="!settings.dev" value="" selected>{{ NO_REFERENCE_MIC_LABEL }}</option>
             <option v-for="mic in ANC_REFERENCE_MICS" :key="mic.value" :value="mic.value" :selected="settings.dev.includes(mic.match)">{{ mic.shortLabel }}</option>
           </select>
         </div>

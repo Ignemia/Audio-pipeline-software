@@ -63,7 +63,7 @@ class DefaultSettingsFactory:
             AecParamKeys.DIVERGENCE_GUARD: True,
         },
         NodeIds.ANC_INPUT: {
-            "dev": "Realtek Audio (Rear Ambient Mic)",
+            "dev": IoNodeConstants.DEFAULT_INPUT_DEV,
             "trim": 0.0,
             "delayComp": 2.5,
             "phaseInvert": False,

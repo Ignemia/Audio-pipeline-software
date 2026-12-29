@@ -17,7 +17,7 @@ class IoNodeConstants:
     DC_CUTOFF_HZ: float = 5.0
     INITIAL_SCRATCH_CAPACITY: int = DspBaseConstants.MAX_BLOCK_SAMPLES
     DEFAULT_INPUT_DEV: str = ""
-    DEFAULT_OUTPUT_DEST: str = "VB-Cable In"
+    DEFAULT_OUTPUT_DEST: str = ""
     MSG_INVALID_GAIN: str = (
         f"Gain/trim must be a finite number in [{MIN_GAIN_DB}, +{MAX_GAIN_DB}] dB"
     )

@@ -2,8 +2,10 @@
 
 from typing import Any
 
-from src.config import DefaultSettingsFactory
+from src.config import DefaultSettingsFactory, OutputRoutingSettings, SettingsSchemaConstants
+from src.dsp_core import NodeIds
 from src.dsp_nodes.denoise import DenoiseParameterConfig
+from src.dsp_nodes.virtual_output import VirtualOutputNode
 from tests.support.webapp_module_runner import WebappModuleRunner
 
 # The page keeps these beside a node's parameters; the backend keeps them on the node itself.
@@ -17,6 +19,20 @@ READ_DEFAULTS = (
 
 class TestWebappDefaults:
     """Evaluates pipelineDefaults.ts, so a changed default cannot differ between the two."""
+
+    def test_no_default_names_a_device(self) -> None:
+        """A device of the maintainer's computer is no default for everybody."""
+        try:
+            defaults = DefaultSettingsFactory.DEFAULT_NODE_PARAMS
+            named = [defaults[node]["dev"] for node in (NodeIds.INPUT, NodeIds.ANC_INPUT)]
+            assert [*named, defaults[NodeIds.OUTPUT]["dest"]] == ["", "", ""]
+            assert VirtualOutputNode().m_get_all_parameters()["dest"] == ""
+            legacy = SettingsSchemaConstants.LEGACY_DEFAULT_DEST
+            assert OutputRoutingSettings(legacy).m_get_master_output_device() == ""
+        except Exception:
+            raise
+        finally:
+            pass
 
     def test_nodes_wiring_and_global_values_match_the_backend(self) -> None:
         """Every node's parameters, the default edges and the global settings are the same."""

@@ -60,7 +60,7 @@
             "bypassed": false,
             "mode": "adv",
             "active_preset": null,
-            "params": {"dev": "Realtek Audio (Rear Ambient Mic)", "trim": 0.0, "delayComp": 2.5, "phaseInvert": false}
+            "params": {"dev": "", "trim": 0.0, "delayComp": 2.5, "phaseInvert": false}
           },
           "anc_filter": {
             "enabled": true,
@@ -206,7 +206,7 @@
             "bypassed": false,
             "mode": "adv",
             "active_preset": null,
-            "params": {"dest": "VB-Cable In", "gain": 0.0, "outputCap": 0.0, "gainSmoothMs": 5.0}
+            "params": {"dest": "", "gain": 0.0, "outputCap": 0.0, "gainSmoothMs": 5.0}
           }
         },
         "graph": {

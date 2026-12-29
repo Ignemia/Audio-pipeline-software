@@ -9,6 +9,9 @@ export const ANC_REFERENCE_MICS: readonly { value: string; match: string; label:
   { value: 'Secondary USB Mic', match: 'Secondary', label: 'Secondary USB Condenser Mic (Room Reference)', shortLabel: 'Secondary USB Condenser Mic' },
 ];
 
+/** Shown while no reference microphone is chosen. */
+export const NO_REFERENCE_MIC_LABEL = 'No microphone chosen';
+
 /** The frequency ranges the canceller can work in. */
 export const ANC_FILTER_BANDS: readonly { value: string; match: string; label: string }[] = [
   { value: 'Full Band (40 Hz - 8 kHz)', match: 'Full', label: 'Full Band (40 Hz – 8 kHz) — Complete Spectrum' },
