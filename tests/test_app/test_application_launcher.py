@@ -8,8 +8,9 @@ from unittest.mock import MagicMock
 import numpy as np
 import pytest
 
-from src.api import HealthController, ModelDownloadService
+from src.api import HealthController, HostOriginGuard, ModelDownloadService
 from src.app import DiagnosticsBootstrapper
+from src.app.console_notice import ConsoleNotice
 from src.app.launcher_constants import LauncherConstants
 from src.audio import DualTrackRecorderService
 from src.config import (
@@ -42,6 +43,21 @@ class TestApplicationLauncher:
         try:
             status = self.m_rig.m_request("GET", "/api/state")["settings_status"]
             return "\n".join(status["warnings"])
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_an_address_of_the_network_is_named_at_the_start(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """Also one address, not only all of them; loopback stands in for it here."""
+        try:
+            said: list[str] = []
+            monkeypatch.setattr(ConsoleNotice, "s_Info", said.append)
+            monkeypatch.setattr(HostOriginGuard, "LOOPBACK_HOSTS", frozenset())
+            assert self.m_rig.m_launcher.m_start().m_is_ok()
+            assert any("can also make it play the live audio" in line for line in said)
         except Exception:
             raise
         finally:

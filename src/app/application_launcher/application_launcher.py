@@ -319,9 +319,9 @@ class ApplicationLauncher:
                 return start_res
 
             ConsoleNotice.s_Info(start_res.m_get_message())
-            if self.__m_options.m_http_host in HostOriginGuard.WILDCARD_HOSTS:
+            if self.__m_options.m_http_host not in HostOriginGuard.LOOPBACK_HOSTS:
                 hosts = ", ".join(sorted(self.__m_api.m_origin_guard.m_get_allowed_hosts()))
-                ConsoleNotice.s_Info(LauncherConstants.MSG_WILDCARD_HOSTS.format(hosts=hosts))
+                ConsoleNotice.s_Info(LauncherConstants.MSG_NETWORK_HOSTS.format(hosts=hosts))
             url = self.__m_http_server.m_get_server_url()
             ConsoleNotice.s_Info(
                 f"{LauncherConstants.MSG_OPEN_WORKSTATION}: {url}/"

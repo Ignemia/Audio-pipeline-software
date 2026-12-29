@@ -99,10 +99,12 @@ class LauncherConstants:
     MSG_TELEMETRY_SCOPE: str = (
         "  - development machines only; never use during a live broadcast or call"
     )
-    MSG_WILDCARD_HOSTS: str = (
-        "Bound to all interfaces: everyone in the network can listen to the microphone, load "
-        "recordings and change settings. The live telemetry stream and /api/debug check the Host "
-        "name ({hosts}; " + FLAG_HTTP_HOST + " <ip> allows one more), which keeps nobody out."
+    MSG_NETWORK_HOSTS: str = (
+        "Open to the network: everyone in it can listen to the microphone, load recordings and "
+        "change settings. The live telemetry stream and /api/debug check the Host name ({hosts}; "
+        + FLAG_HTTP_HOST
+        + " <ip> allows one more), which keeps nobody out. Any web page opened in a browser there "
+        "can also make it play the live audio."
     )
     MSG_DEV_LOG: str = "Runtime log (--dev, every severity): {logs_dir}"
     MAIN_LOOP_WAIT_S: float = 0.1
