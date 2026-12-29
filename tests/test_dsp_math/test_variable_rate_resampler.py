@@ -124,7 +124,7 @@ class TestVariableRateResampler:
                 need = resampler.m_needed_source_samples(block, 1.001)
                 return resampler.m_synthesize_into(source[:need], out, block, 1.001)
 
-            assert AllocationMeter.s_PeakBytes(render, repeats=3) < out.nbytes // 2
+            assert AllocationMeter.s_PeakBytes(render, repeats=3) < block // 2
         except Exception:
             raise
         finally:

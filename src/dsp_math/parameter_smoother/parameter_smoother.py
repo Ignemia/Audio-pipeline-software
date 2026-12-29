@@ -7,6 +7,7 @@ from src.dsp_core import DspBaseConstants
 from src.dsp_math.dsp_constants import DspConstants
 from src.dsp_math.dsp_primitive_constants import DspPrimitiveConstants
 from src.dsp_math.dsp_unit_converter import DspUnitConverter
+from src.dsp_math.scratch_buffer import ScratchBuffer
 
 
 class ParameterSmoother:
@@ -30,7 +31,7 @@ class ParameterSmoother:
                 [DspConstants.UNITY, DspConstants.ZERO], dtype=np.float64
             )
             self.__m_filter_state: np.ndarray = np.zeros(1, dtype=np.float64)
-            self.__m_ones_scratch: np.ndarray = np.ones(
+            self.__m_step_scratch: np.ndarray = np.zeros(
                 DspPrimitiveConstants.DEFAULT_DELAY_BLOCK_CAPACITY,
                 dtype=np.float64,
             )
@@ -152,9 +153,9 @@ class ParameterSmoother:
                 self.__m_current = self.__m_target
                 dst[:count] = np.float32(self.__m_target)
                 return True
-            if self.__m_ones_scratch.shape[0] < count:
-                self.__m_ones_scratch = np.ones(count, dtype=np.float64)
-            step_in = self.__m_ones_scratch[:count] * self.__m_target
+            self.__m_step_scratch = ScratchBuffer.s_Ensure(self.__m_step_scratch, count)
+            step_in = self.__m_step_scratch[:count]
+            step_in.fill(self.__m_target)
             self.__m_filter_state[0] = self.__m_alpha * self.__m_current
             ramp, _ = signal.lfilter(
                 self.__m_numerator, self.__m_denominator, step_in, zi=self.__m_filter_state

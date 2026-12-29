@@ -76,11 +76,8 @@ class BiquadSosCascade:
             if self.__m_sections <= 0:
                 np.copyto(dst[:n], src[:n], casting="unsafe")
                 return n
-            out_f64, zf = signal.sosfilt(
-                self.__m_sos,
-                np.asarray(src[:n], dtype=np.float64),
-                zi=self.__m_filter_state,
-            )
+            # sosfilt makes its own float64 copy of the input.
+            out_f64, zf = signal.sosfilt(self.__m_sos, src[:n], zi=self.__m_filter_state)
             self.__m_filter_state[:, :] = zf
             if not math.isfinite(float(zf.sum())):
                 # A NaN or Inf would circle in the recursion for good.

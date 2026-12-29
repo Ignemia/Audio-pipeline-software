@@ -346,7 +346,7 @@ class DenoiseInferenceWorker:
         try:
             samples = self.__m_hop_out
             if not self.__m_to_host.m_is_identity():
-                samples = self.__m_to_host.m_process(samples)
+                samples = self.__m_to_host.m_process_shared(samples)
             marks = self.__m_mark_hop[: samples.shape[0]]
             marks.fill(1.0 if good else 0.0)
             self.__m_marks.m_write(marks)  # before the audio: the reader trusts the audio position

@@ -31,7 +31,7 @@ class ResampledHopSource:
         """
         try:
             if not self.__m_resampler.m_is_identity():
-                samples = self.__m_resampler.m_process(samples)
+                samples = self.__m_resampler.m_process_shared(samples)
             position = 0
             total = int(samples.shape[0])
             while position < total:

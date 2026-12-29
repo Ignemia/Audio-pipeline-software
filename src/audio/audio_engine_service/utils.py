@@ -44,7 +44,7 @@ def Audio_Process_Engine_Block(
     """Pull mic+loopback audio, run DSP DAG, route monitor/recorder, and emit telemetry."""
     try:
         in_ring.m_read_into(scratch_in)
-        raw_norm = resampler.m_process(scratch_in)
+        raw_norm = resampler.m_process_shared(scratch_in)  # as scratch_in: this block only
         ref_len = int(raw_norm.shape[0])
         next_ref = (
             scratch_ref

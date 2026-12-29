@@ -5,7 +5,8 @@ import math
 import numpy as np
 import pytest
 
-from src.dsp_math import StreamingResampler
+from src.dsp_math import SampleSanitizer, StreamingResampler
+from tests.support.allocation_meter import AllocationMeter
 
 
 class TestStreamingResampler:
@@ -173,6 +174,47 @@ class TestStreamingResampler:
             steady = self.c_DownTone(src_rate, dst_rate, freq_hz)[dst_rate // 4 :]
             level_db = 20.0 * math.log10(float(np.sqrt(2.0 * np.mean(steady**2))) / 0.5 + 1e-12)
             assert level_db <= limit_db
+        except Exception:
+            raise
+        finally:
+            pass
+
+    @pytest.mark.parametrize("rates", [(48000, 48000), (44100, 48000), (48000, 16000)])
+    def test_the_shared_result_is_the_same_sound_without_new_arrays(
+        self, rates: tuple[int, int]
+    ) -> None:
+        """The audio thread reads it before the next block; m_process hands out copies."""
+        try:
+            block = 4096
+            copying, sharing = StreamingResampler(*rates), StreamingResampler(*rates)
+            noise = np.random.default_rng(2).normal(0.0, 0.2, 3 * block).astype(np.float32)
+            noise[[5, block]] = np.nan, np.inf
+            for start in range(0, 3 * block, block):
+                chunk = noise[start : start + block]
+                np.testing.assert_array_equal(
+                    sharing.m_process_shared(chunk), copying.m_process(chunk)
+                )
+            clean = noise[-block:]
+            peak = AllocationMeter.s_PeakBytes(lambda: sharing.m_process_shared(clean), repeats=3)
+            assert peak < block
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_cleaning_a_clean_block_makes_no_mask(self) -> None:
+        """Every node cleans its input, so the usual block must cost no array."""
+        try:
+            source = np.full(8192, 0.25, dtype=np.float32)
+            out = np.zeros(8192, dtype=np.float32)
+            peak = AllocationMeter.s_PeakBytes(
+                lambda: SampleSanitizer.s_SanitizeInto(source, out), repeats=3
+            )
+            assert peak < 4096
+            np.testing.assert_array_equal(out, source)
+            source[[0, 7, 8191]] = np.nan, np.inf, -np.inf
+            assert SampleSanitizer.s_SanitizeInto(source, out) == 3
+            assert out[[0, 7, 8191]].tolist() == [0.0, 0.0, 0.0] and out[1] == 0.25
         except Exception:
             raise
         finally:
