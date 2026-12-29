@@ -186,6 +186,7 @@ model file of a chosen detector) keeps `INVALID_PARAMETER`, 400. Test: `tests/te
 
 Turning a node off or on is a 20 ms fade instead of a cut, and a node that comes back never replays old sound:
 
+- **Changed wiring**: the new chain counts from the next block on. `WiringChangeFader` fades from the last sample of the old one over `GraphConstants.WIRING_FADE_MS` (5 ms), also to the silence of a cut path. It adds no delay and is never louder than the two sounds.
 - **Gaps in the chain (`KD-024`)**: `IBypassTransition.m_force_resume()` makes the next block resume like after a bypass. `AudioNode.m_resume_after_gap()` calls it; `AudioPipelineService` does so for a node that is wired now and was not before, and `AuditionShadowPool` for a solo clone that was not rendered in the block before. A new or reset solo clone has `AudioNode.m_set_dry_start(True)`: if it has a delay, its first block is its input and the next one resumes, so the first Solo has no gap. The nodes of the voice chain do not use it. `speech_gate`, `input` and `output` also blend their bypass (`KD-023`).
 - **Saved values**: `AudioNode.m_restore_parameter` is called when a saved value fails to apply. The default tries again; a node may keep a choice that is not available on this machine (speech gate backend, `KD-039`).
 - **Strategy**: `AudioNode` owns an `IBypassTransition`. Each `m_process` call runs `m_begin_block(enabled)`, then, unless the answer is `PASSTHROUGH`, `m_process_core` and `m_finish_block(dry, wet)`. On `RESUME` it first calls the node's `m_prepare_resume()` and passes the returned warm-up to `m_start_warmup()`.
@@ -680,11 +681,11 @@ simply-voice/
     │   │                          eq_filter_bank, eq_node, eq_param_keys, eq_parameter_config, eq_parameter_rules, eq_preset_catalog,
     │   │                          eq_removal_designer, eq_response_reporter, eq_settings, eq_voice_preset
     │   └── (planned: anc_input/, anc_filter/, custom_node/)
-    ├── dsp_graph/              # one class per directory (21): the DAG (Kahn sort), pipeline execution with audition and crossfade, the
+    ├── dsp_graph/              # one class per directory (22): the DAG (Kahn sort), pipeline execution with audition and crossfade, the
     │                           #   per-node circuit-breaker roll-up for /api/state and one audio tap for several listeners
     │   audio_graph_service, audio_pipeline_service, audio_tap_fan_out, audition_constants, audition_renderer, audition_selection,
     │   audition_shadow_pool, chain_delay, chain_executor, chain_membership_tracker, compiled_execution_plan, dsp_package_info, execution_plan_compiler, graph_constants, graph_edge, graph_json_keys, i_node_graph_view,
-    │   node_worker_supervisor, pipeline_block_output, pipeline_fault_summary, shadow_slot, voice_model_reloader, prepared_voice_model, shadow_clone_table
+    │   node_worker_supervisor, pipeline_block_output, pipeline_fault_summary, shadow_slot, voice_model_reloader, prepared_voice_model, shadow_clone_table, wiring_change_fader
     ├── dsp_cli/                # one class per directory (15): offline per-node runner (arguments, settings loader, WAV I/O, block renderer,
     │                           #   report writer)
     │   audio_clip, cli_argument_parser, cli_constants, cli_dsp_log_sink, cli_report_keys,

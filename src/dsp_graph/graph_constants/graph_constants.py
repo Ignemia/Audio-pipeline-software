@@ -12,6 +12,7 @@ class GraphConstants:
     MAX_EDGES: int = 128
     # the only nodes with a second input for a noise reference (InputPortRole.ANC_REF)
     REFERENCE_INPUT_NODE_IDS: frozenset[str] = frozenset({NodeIds.ANC_FILTER})
+    WIRING_FADE_MS: float = 5.0  # from the old chain to the new one, as Solo fades
     LOG_SLOT: int = DspLog.s_RegisterComponent("audio_graph")  # real-time failure events
     MSG_NODE_REGISTERED: str = "Node registered in audio graph"
     MSG_NODE_EXISTS: str = "Node ID already exists in audio graph"
@@ -29,6 +30,7 @@ class GraphConstants:
     MSG_RATE_REFUSED: str = "A node did not take the new sample rate"
     MSG_RATE_REFUSED_BY: str = "Without the new sample rate: {names}"
     PART_SOLO_CLONES: str = "solo clones"
+    PART_WIRING_FADE: str = "fade of a changed wiring"
     MSG_PREVIEW_NOT_PREPARED: str = "A node copy for the preview could not be prepared"
     MSG_NO_FAULT_SUMMARY: str = "The failures of the nodes could not be summed up"
     MSG_WORKER_NOT_STARTED: str = "The background worker of a node did not start"

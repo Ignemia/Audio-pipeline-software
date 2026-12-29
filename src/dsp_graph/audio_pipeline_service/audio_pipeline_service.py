@@ -27,6 +27,7 @@ from src.dsp_graph.pipeline_block_output import PipelineBlockOutput
 from src.dsp_graph.pipeline_fault_summary import PipelineFaultSummary
 from src.dsp_graph.prepared_voice_model import PreparedVoiceModel
 from src.dsp_graph.voice_model_reloader import VoiceModelReloader
+from src.dsp_graph.wiring_change_fader import WiringChangeFader
 from src.dsp_math import ScratchBuffer
 
 
@@ -50,6 +51,7 @@ class AudioPipelineService:
                 graph_service, self.__m_audition.m_get_shadow_pool()
             )
             self.__m_membership: ChainMembershipTracker = ChainMembershipTracker()
+            self.__m_wiring: WiringChangeFader = WiringChangeFader(sample_rate, buffer_size)
             self.__m_scratch_silence: np.ndarray = np.zeros(buffer_size, dtype=np.float32)
             self.__m_taps: AudioTapFanOut = AudioTapFanOut()
         except Exception as exc:
@@ -143,6 +145,8 @@ class AudioPipelineService:
                     refused.append(node.m_get_node_id())
             if not self.__m_audition.m_configure_rate(sample_rate):
                 refused.append(GraphConstants.PART_SOLO_CLONES)
+            if not self.__m_wiring.m_configure(sample_rate):
+                refused.append(GraphConstants.PART_WIRING_FADE)
             if refused:
                 message = GraphConstants.MSG_RATE_REFUSED_BY.format(names=", ".join(refused))
                 return ServiceResult.s_Err(message, data=False)
@@ -242,9 +246,11 @@ class AudioPipelineService:
             is_reference_heard = ref_has_signal and far_end_reference is not None
             ordered_nodes = plan.m_ordered_nodes
             master = silence
-            if plan.m_has_complete_path and ordered_nodes:
-                ChainExecutor.s_BindReference(ordered_nodes, reference, is_reference_heard)
-                master = ChainExecutor.s_Run(raw_input, ordered_nodes, active_tap)
+            heard_nodes = ordered_nodes if plan.m_has_complete_path else ()
+            if heard_nodes:
+                ChainExecutor.s_BindReference(heard_nodes, reference, is_reference_heard)
+                master = ChainExecutor.s_Run(raw_input, heard_nodes, active_tap)
+            master = self.__m_wiring.m_join(heard_nodes, master)
             monitor, label = self.__m_audition.m_render(
                 raw_input, master, plan, reference, is_reference_heard
             )

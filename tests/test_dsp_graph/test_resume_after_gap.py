@@ -75,8 +75,9 @@ class TestResumeAfterGap:
             assert graph.m_replace_edges(around).m_is_ok()
             for i in range(LOUD_BLOCKS):
                 pipe.m_process_block(self.c_Loud(i))
-            assert graph.m_replace_edges(through).m_is_ok()
             silence = np.zeros(B.BLOCK, dtype=np.float32)
+            pipe.m_process_block(silence.copy())  # nothing of the bare wire is left to fade out
+            assert graph.m_replace_edges(through).m_is_ok()
             peaks = [
                 float(np.max(np.abs(pipe.m_process_block(silence.copy()).m_master_buffer)))
                 for _ in range(SILENT_BLOCKS)
