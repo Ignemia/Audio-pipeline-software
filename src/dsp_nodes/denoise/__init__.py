@@ -41,6 +41,7 @@ from src.dsp_nodes.denoise.denoise_speed_check import DenoiseSpeedCheck
 from src.dsp_nodes.denoise.denoise_status_reporter import DenoiseStatusReporter
 from src.dsp_nodes.denoise.denoise_stream_aligner import DenoiseStreamAligner
 from src.dsp_nodes.denoise.denoise_telemetry_keys import DenoiseTelemetryKeys
+from src.dsp_nodes.denoise.denoise_yardstick import DenoiseYardstick
 from src.dsp_nodes.denoise.dpdf_net_engine import DpdfNetEngine
 from src.dsp_nodes.denoise.enums import (
     DenoiseEngineId,
@@ -82,6 +83,7 @@ __all__ = [
     "DenoiseStatusReporter",
     "DenoiseStreamAligner",
     "DenoiseTelemetryKeys",
+    "DenoiseYardstick",
     "DpdfNetEngine",
     "FastEnhancerEngine",
     "IDenoiseEngineFactory",
