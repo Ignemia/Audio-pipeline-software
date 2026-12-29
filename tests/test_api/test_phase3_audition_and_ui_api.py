@@ -1,6 +1,5 @@
 """HTTP tests for multi-node audition ordering, & strict multi bypass."""
 
-import time
 from pathlib import Path
 
 import numpy as np
@@ -32,15 +31,9 @@ class TestPhase3AuditionAndUiApi:
 
             assert h.m_request_json("POST", "/api/monitor", {"enabled": True})[0] == 200
             assert h.m_stream_factory.m_last_stream is not None
-            before = h.m_engine.m_get_blocks_processed()
-            h.m_stream_factory.m_last_stream.m_inject_samples(
-                np.full((128, 1), 0.8, dtype=np.float32)
-            )
-            deadline = time.monotonic() + 2.0
-            while h.m_engine.m_get_blocks_processed() < before + 1 and time.monotonic() < deadline:
-                time.sleep(0.005)
+            h.m_feed(np.full((128, 1), 0.8, dtype=np.float32))
             snap = h.m_telemetry.m_get_snapshot_dict()
-            assert float(str(snap["output_peak_dbfs"])) < -12.0
+            assert -15.0 < float(str(snap["output_peak_dbfs"])) < -12.0  # 0.8 less 12 dB
 
             code, aud_chain = h.m_request_json(
                 "POST",
@@ -69,15 +62,7 @@ class TestPhase3AuditionAndUiApi:
             )
             # The first block, played before the cap was set, still waits in front of this one.
             h.m_browser_stream.m_read_pcm_chunk(128)
-            before2 = h.m_engine.m_get_blocks_processed()
-            h.m_stream_factory.m_last_stream.m_inject_samples(
-                np.full((128, 1), 0.8, dtype=np.float32)
-            )
-            deadline = time.monotonic() + 2.0
-            while (
-                h.m_engine.m_get_blocks_processed() < before2 + 1 and time.monotonic() < deadline
-            ):
-                time.sleep(0.005)
+            h.m_feed(np.full((128, 1), 0.8, dtype=np.float32))
             pcm = np.frombuffer(h.m_browser_stream.m_read_pcm_chunk(128), dtype="<f4")
             assert 0.24 <= np.max(np.abs(pcm)) <= 0.26
         except Exception:
@@ -116,19 +101,9 @@ class TestPhase3AuditionAndUiApi:
             assert aud_out["data"]["selected_node_ids"] == ["output"]
 
             for _ in range(4):
-                before = h.m_engine.m_get_blocks_processed()
-                h.m_stream_factory.m_last_stream.m_inject_samples(
-                    np.full((128, 1), 0.1, dtype=np.float32)
-                )
-                deadline = time.monotonic() + 2.0
-                while (
-                    h.m_engine.m_get_blocks_processed() < before + 1
-                    and time.monotonic() < deadline
-                ):
-                    time.sleep(0.005)
+                h.m_feed(np.full((128, 1), 0.1, dtype=np.float32))
             pcm_out_only = np.frombuffer(h.m_browser_stream.m_read_pcm_chunk(512), dtype="<f4")
-            assert len(pcm_out_only) >= 512
-            assert np.max(np.abs(pcm_out_only[-128:])) <= 0.12
+            assert 0.08 <= np.max(np.abs(pcm_out_only[-128:])) <= 0.12
 
             code_empty, aud_empty = h.m_request_json(
                 "POST",
@@ -141,19 +116,9 @@ class TestPhase3AuditionAndUiApi:
             assert aud_empty["data"]["label"] == "Raw Bypass (No Nodes)"
 
             for _ in range(4):
-                before2 = h.m_engine.m_get_blocks_processed()
-                h.m_stream_factory.m_last_stream.m_inject_samples(
-                    np.full((128, 1), 0.6, dtype=np.float32)
-                )
-                deadline = time.monotonic() + 2.0
-                while (
-                    h.m_engine.m_get_blocks_processed() < before2 + 1
-                    and time.monotonic() < deadline
-                ):
-                    time.sleep(0.005)
+                h.m_feed(np.full((128, 1), 0.6, dtype=np.float32))
             pcm_raw = np.frombuffer(h.m_browser_stream.m_read_pcm_chunk(512), dtype="<f4")
-            assert len(pcm_raw) >= 512
-            assert np.max(np.abs(pcm_raw[-128:])) >= 0.5
+            assert 0.5 <= np.max(np.abs(pcm_raw[-128:])) <= 0.61  # neither gain nor cap
 
             code_bad, _ = h.m_request_json(
                 "POST",

@@ -2,10 +2,13 @@
 
 import json
 import threading
+import time
 import urllib.error
 import urllib.request
 from pathlib import Path
 from typing import Any
+
+import numpy as np
 
 from src.api import (
     ApiRouter,
@@ -63,6 +66,7 @@ class ApiHarness:
 
     HOST: str = "127.0.0.1"
     REQUEST_TIMEOUT_S: float = 5.0
+    FEED_TIMEOUT_S: float = 20.0
     MIC_INDEX: int = 1
 
     def __init__(
@@ -267,6 +271,24 @@ class ApiHarness:
                     return (resp.status, json.loads(resp.read().decode("utf-8")))
             except urllib.error.HTTPError as error:
                 return (error.code, json.loads(error.read().decode("utf-8")))
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def m_feed(self, samples: np.ndarray) -> bool:
+        """Send samples into the open microphone and wait until all of them are processed."""
+        try:
+            stream = self.m_stream_factory.m_last_stream
+            assert stream is not None, "no microphone is open"
+            block_size = self.m_engine.m_get_config().m_get_buffer_size_samples()
+            target = self.m_engine.m_get_blocks_processed() + samples.shape[0] // block_size
+            stream.m_inject_samples(samples)
+            deadline = time.monotonic() + self.FEED_TIMEOUT_S
+            while self.m_engine.m_get_blocks_processed() < target:
+                assert time.monotonic() < deadline, "the engine did not process the samples"
+                time.sleep(0.002)
+            return True
         except Exception:
             raise
         finally:
