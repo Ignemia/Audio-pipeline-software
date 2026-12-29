@@ -11,12 +11,9 @@ class BSplineInterpolator(ICurveInterpolator):
 
     SAMPLES_PER_SEGMENT: int = 256
 
-    def m_evaluate(self, knots: CurveKnots, query_x: np.ndarray) -> np.ndarray:
-        """Return the gain in dB at query_x, flat beyond the end points."""
+    def m_draw(self, knots: CurveKnots, query_x: np.ndarray) -> np.ndarray:
+        """Return the gain in dB at query_x, which lies between the end points."""
         try:
-            if len(knots.m_x) < 2:
-                return knots.m_flat(query_x)
-            query = np.clip(query_x, knots.m_x[0], knots.m_x[-1])
             x, y = knots.m_x, knots.m_y  # points: log2 Hz, dB
             # The points with one phantom point added at each end: px = log2 Hz, py = dB.
             px = np.concatenate([[2.0 * x[0] - x[1]], x, [2.0 * x[-1] - x[-2]]])
@@ -37,8 +34,8 @@ class BSplineInterpolator(ICurveInterpolator):
             )
             curve_x = np.concatenate([basis @ px[i : i + 4] for i in range(len(px) - 3)])
             curve_y = np.concatenate([basis @ py[i : i + 4] for i in range(len(py) - 3)])
-            return np.interp(query, curve_x, curve_y)
+            return np.interp(query_x, curve_x, curve_y)
         except Exception as exc:
-            raise RuntimeError("BSplineInterpolator.m_evaluate failed") from exc
+            raise RuntimeError("BSplineInterpolator.m_draw failed") from exc
         finally:
             pass
