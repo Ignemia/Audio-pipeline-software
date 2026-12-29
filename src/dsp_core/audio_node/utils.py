@@ -80,8 +80,14 @@ def Params_Apply_Each(
 def Params_Apply_Exact(
     node: "AudioNode", params: dict[str, object], enabled: bool, mode: NodeConfigMode
 ) -> ServiceResult[bool]:
-    """Apply stored values as they are, also those that a preset key among them would replace."""
+    """Apply stored values as they are, also those that a preset key among them would replace.
+
+    They are set in the order of the node's own keys, where a preset stands before the values
+    it chooses, so the order in a settings file decides nothing.
+    """
     try:
+        places = {key: place for place, key in enumerate(node.m_parameters)}
+        params = dict(sorted(params.items(), key=lambda item: places.get(item[0], len(places))))
         res = node.m_apply_parameter_batch(params, enabled=enabled, mode=mode)
         is_replaced = any(node.m_parameters.get(key) != value for key, value in params.items())
         if res.m_is_ok() and is_replaced:

@@ -5,6 +5,7 @@ from pathlib import Path
 
 from src.dsp_cli import NodeSettingsLoader
 from src.dsp_nodes.aec import AecParamKeys
+from src.dsp_nodes.speech_gate import SpeechGateNode, SpeechGateParamKeys
 
 
 class TestSettingsLoaderErrors:
@@ -26,6 +27,23 @@ class TestSettingsLoaderErrors:
             badmode.write_text(json.dumps({"mode": "turbo"}))
             assert NodeSettingsLoader.s_Load(badmode, "gate").m_is_err()
             assert NodeSettingsLoader.s_Load(tmp_path / "ghost.json", "gate").m_is_err()
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_a_preset_in_the_file_replaces_none_of_its_values(self, tmp_path: Path) -> None:
+        """The order of the keys does not decide what is rendered."""
+        try:
+            path = tmp_path / "p.json"
+            keys = SpeechGateParamKeys
+            values = {keys.HANGOVER_MS: 900, keys.PRESET: "conversation"}
+            path.write_text(json.dumps(values))
+            settings = NodeSettingsLoader.s_Load(path, "speech_gate").m_get_data()
+            node = SpeechGateNode()
+            assert settings is not None and NodeSettingsLoader.s_Apply(node, settings).m_is_ok()
+            assert node.m_parameters[keys.HANGOVER_MS] == 900
+            assert node.m_parameters[keys.PRESET] == "custom"
         except Exception:
             raise
         finally:

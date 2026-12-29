@@ -154,8 +154,11 @@ class NodeSettingsLoader:
                     code=StatusCode.INVALID_PARAMETER,
                     data=False,
                 )
-            applied = node.m_apply_parameter_batch(
-                settings.m_params, enabled=settings.m_enabled, mode=settings.m_mode
+            # saved values as they are: the order of the keys must not let a preset win
+            applied = node.m_apply_saved_batch(
+                settings.m_params,
+                enabled=settings.m_enabled,
+                mode=settings.m_mode or node.m_get_config_mode(),
             )
             if applied.m_is_err():
                 return ServiceResult.s_Err(
