@@ -29,6 +29,12 @@ A review of the whole code base and the fixes it led to. The reference audio of 
   refused while another audio stream is still open or just opening; the list then stays as it was.
 - A recording whose second file cannot be created leaves no half-opened take. A capture that cannot start names the
   Windows call that failed.
+- An infinite sample becomes silence instead of a full-scale one, and a NaN no longer stays in a filter or the loudness
+  reading. The limiter also holds its ceiling for peaks above +48 dBFS.
+- The compressor's RMS level stays current in Peak mode. A detector filter that is switched on starts without old sound.
+  The deadline of an audio block follows the microphone's sample rate.
+- A part that refuses a setting or a reset now counts as a fault. A refused setup raises an error instead of going on,
+  for example a high-pass design, or a sample rate that is not a whole number from 8 to 192 kHz.
 
 ### AI Denoise
 
@@ -38,6 +44,11 @@ A review of the whole code base and the fixes it led to. The reference audio of 
 - Clearer errors: a start without a fresh stream or shared memory, a DPDFNet start state that cannot be built, a damaged
   Inworld install mark, a failed hardware detection. Inworld's process no longer waits on the wrong process at start.
 - Apple model files are only asked for on a Mac with an Apple chip.
+- An engine that cannot be switched in is reported. A restarted stream forgets a late answer, and the graphics card is
+  looked up again before a model restarts.
+- The panel lists only noise removal models.
+- The game warning names only the hotkeys Windows granted and offers **Switch to a smaller model** only when the app
+  can restart itself. A restart that fails because the app cannot start itself says so.
 
 ### Web page
 
@@ -46,6 +57,35 @@ A review of the whole code base and the fixes it led to. The reference audio of 
 - Controls that cannot be used all look faded in the same way, and all sliders follow one colour rule.
 - The old processing device setting "any graphics card" also means a Mac's graphics.
 - `npm run dev` forwards the app's requests to the running app.
+- Messages say **the app**, not server or backend. Settings, presets, the add node menu and the page titles use plain
+  words. Two buffer sizes are now called **Default** and **Troubleshooting**.
+- Every setting in the node dialogs has a help mark. Wires and pins have tooltips.
+- A card or live view without data shows dashes or **IDLE** instead of a guess or an old value, also for a bypassed
+  compressor or limiter.
+- Messages stay for a few named times: 2.8 s for a confirmation, 5.2 s for an error that needs reading.
+- A saved device that is not connected shows in every device list. A refused setting says why.
+
+### Recordings and Compare
+
+- Deleting another take keeps the open one playing. Switching **Loop** keeps the play line in place.
+- Loading, an app that does not answer and "no recordings" read differently; so does the list of virtual inputs.
+- The measurements are called **Loudest Moment** and **Average Loudness**, and the number of frames is gone.
+
+### Settings files
+
+- The import report names settings in words, under the card title of their node.
+- Error messages about settings say what happened. The settings file records the app version that saved it.
+- Moving the settings folder also copies a `settings.json` that is a link; very large other files stay behind, and the
+  app names them. One copy is kept per upgrade.
+
+### HTTP server, logging and diagnostics
+
+- The server takes at most 64 open connections and gives a request 30 s to arrive. A port outside 0-65535 or a route that
+  cannot be registered fails the start. Node parameters that are not an object are refused. A part that did not start is
+  named.
+- A debug capture that cannot finish keeps the audio it has and ends as failed.
+- The log is no longer flooded by an error that goes on. A lost microphone is logged without `--dev`, and the app's
+  console lines are in the runtime log too.
 
 ### Start, setup and development
 
@@ -60,6 +100,8 @@ A review of the whole code base and the fixes it led to. The reference audio of 
   runs with `python -m tests.golden.golden_recorder_cli`.
 - Much of the code was tidied (shared classes and constants, clearer names), and many tests were added or made able to
   fail.
+- `-hl`, `--headless` and `--no-gui` are still accepted and do nothing, without a message.
+- The model downloader is now `src/dsp_inference/pinned_model_fetcher`. A download without a pinned hash is refused.
 
 ### Documentation deck
 
@@ -69,6 +111,8 @@ A review of the whole code base and the fixes it led to. The reference audio of 
 - Roadmap texts are shown formatted, phases show their goal, ticked items are counted and open ones named. Plainer words,
   and every method is described.
 - The decorative knot and its 3D library are gone, which makes the pages much smaller.
+- The class graph shows with arrows who uses a class and what it uses, and says what it leaves out. The class list is
+  grouped by area and finds a class by its name, task or function.
 
 Findings and priorities: `docs/reviews/full_tree_review/` (branch `review/full-tree-review`).
 
