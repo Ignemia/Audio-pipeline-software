@@ -1,6 +1,7 @@
 // What the Basic strength of the echo canceller sets.
 import { clampNumber } from '../../../shared/src/types/common.ts';
 import { AecMacroUiConstants } from '../constants/aecMacroUiConstants.ts';
+import { AecUiConstants } from '../constants/aecUiConstants.ts';
 import type { NodeBaseState } from '../types/pipeline';
 import { settingsOf } from './nodeSettings';
 import { popup } from './wsState';
@@ -9,12 +10,15 @@ import { popup } from './wsState';
 export function applyAecBasicMacros(nodeState: NodeBaseState): boolean {
   const pct = clampNumber(settingsOf('aec', nodeState).aecStrength, 0, 100);
   nodeState.aecStrength = pct;
+  const { min: lowestStep, max: highestStep } = AecUiConstants.STEP_SIZE_SLIDER;
   if (pct <= 0) {
-    nodeState.stepSize = AecMacroUiConstants.STEP_SIZE_BASE;
+    nodeState.stepSize = lowestStep;
     nodeState.resDepthDb = 0;
   } else {
     const frac = pct / 100.0;
-    nodeState.stepSize = Math.round((AecMacroUiConstants.STEP_SIZE_BASE + AecMacroUiConstants.STEP_SIZE_SPAN * frac) * 10000) / 10000;
+    const scale = AecMacroUiConstants.STEP_SIZE_SCALE;
+    const step = AecMacroUiConstants.STEP_SIZE_BASE + AecMacroUiConstants.STEP_SIZE_SPAN * frac;
+    nodeState.stepSize = clampNumber(Math.round(step * scale) / scale, lowestStep, highestStep);
     nodeState.resDepthDb = Math.round(AecMacroUiConstants.RES_DEPTH_SPAN_DB * frac * 100) / 100;
     nodeState.dtdSensitivity = Math.round((AecMacroUiConstants.DTD_BASE + AecMacroUiConstants.DTD_SPAN * frac) * 10000) / 10000;
   }

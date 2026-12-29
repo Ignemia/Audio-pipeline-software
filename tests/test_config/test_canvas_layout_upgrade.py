@@ -36,7 +36,8 @@ class TestCanvasLayoutUpgrade:
             result = SettingsSchemaMigrator.s_Migrate(document)
             assert result.m_is_ok()
             data: Any = result.m_get_data()
-            assert data[SettingsJsonKeys.SCHEMA_VERSION] == SettingsSchemaConstants.SCHEMA_V9
+            version = data[SettingsJsonKeys.SCHEMA_VERSION]
+            assert version == SettingsSchemaConstants.CURRENT_SCHEMA_VERSION
             return data[SettingsJsonKeys.LAYOUT][SettingsJsonKeys.NODE_POSITIONS]
         except Exception:
             raise

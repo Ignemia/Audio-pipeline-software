@@ -7,7 +7,7 @@
       "is_recording": false,
       "recording_sec": 0.0,
       "settings": {
-        "schema_version": 9,
+        "schema_version": 10,
         "global": {
           "app_mode": "adv",
           "active_overarching": "far_quiet",
@@ -44,7 +44,7 @@
               "tailMs": 128.0,
               "delayMode": "auto",
               "manualDelayMs": 0.0,
-              "stepSize": 0.45,
+              "stepSize": 0.7425,
               "dtdSensitivity": 0.55,
               "resDepthDb": 18.0,
               "gainFloorDb": -24.0,
@@ -350,7 +350,7 @@
   },
   "PUT /api/settings": {
     "needs": ["settings"],
-    "body": {"settings": {"schema_version": 9, "global": {"app_mode": "basic"}}},
+    "body": {"settings": {"schema_version": 10, "global": {"app_mode": "basic"}}},
     "data": {"settings": {}, "hydration": {"buffer_size": 128}}
   },
   "POST /api/settings/reset": {

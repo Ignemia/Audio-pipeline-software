@@ -81,6 +81,7 @@ from src.config.settings_upgrade_v4 import SettingsUpgradeV4
 from src.config.settings_upgrade_v5 import SettingsUpgradeV5
 from src.config.settings_upgrade_v6 import SettingsUpgradeV6
 from src.config.settings_upgrade_v7 import SettingsUpgradeV7
+from src.config.settings_upgrade_v9 import SettingsUpgradeV9
 from src.config.settings_value_domain_constants import SettingsValueDomainConstants
 from src.config.settings_value_domain_resolver import SettingsValueDomainResolver
 from src.config.settings_version_archive import SettingsVersionArchive
@@ -146,6 +147,7 @@ __all__ = [
     "SettingsUpgradeV5",
     "SettingsUpgradeV6",
     "SettingsUpgradeV7",
+    "SettingsUpgradeV9",
     "ParsedSettings",
     "SettingsDocumentReader",
     "DefaultDocumentSource",

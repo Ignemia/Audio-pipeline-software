@@ -11,7 +11,7 @@ from src.dsp_nodes.io_common import IoNodeConstants
 class SettingsSchemaConstants:
     """Centralized schema versions, bounds, defaults, and diagnostic messages."""
 
-    CURRENT_SCHEMA_VERSION: int = 9
+    CURRENT_SCHEMA_VERSION: int = 10
     MIN_SCHEMA_VERSION: int = 0
     SCHEMA_V0: int = 0
     SCHEMA_V1: int = 1
@@ -23,6 +23,7 @@ class SettingsSchemaConstants:
     SCHEMA_V7: int = 7
     SCHEMA_V8: int = 8
     SCHEMA_V9: int = 9
+    SCHEMA_V10: int = 10
     PARAM_MATCH_TOLERANCE: float = 1e-3
     COORD_MATCH_TOLERANCE: float = 1e-3  # places of cards
     # Old default master destination; settings that still hold it read as None.

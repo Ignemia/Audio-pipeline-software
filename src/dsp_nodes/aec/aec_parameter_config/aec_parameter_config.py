@@ -6,7 +6,7 @@ from types import MappingProxyType
 from typing import Any, ClassVar
 
 from src.dsp_core import FloatParamSpec, NodeConfigMode, ServiceResult, StatusCode
-from src.dsp_math import DspConstants, DspValueValidator
+from src.dsp_math import DspConstants, DspUnitConverter, DspValueValidator
 from src.dsp_nodes.aec.aec_constants import AecConstants
 from src.dsp_nodes.aec.aec_param_keys import AecParamKeys
 from src.dsp_nodes.aec.aec_settings import AecSettings
@@ -202,7 +202,7 @@ class AecParameterConfig:
         try:
             strength = self.__m_settings.m_aec_strength
             if strength <= DspConstants.ZERO:
-                step_size = AecConstants.BASIC_MIN_STEP_SIZE
+                step_size = AecConstants.MIN_STEP_SIZE
                 self.__m_settings = replace(
                     self.__m_settings, m_step_size=step_size, m_res_depth_db=DspConstants.ZERO
                 )
@@ -211,9 +211,13 @@ class AecParameterConfig:
                     AecParamKeys.RES_DEPTH_DB: DspConstants.ZERO,
                 }
             share = strength / AecConstants.PERCENT_DIVISOR
-            step_size = round(
-                AecConstants.BASIC_MIN_STEP_SIZE + AecConstants.BASIC_SPAN_STEP_SIZE * share,
-                AecConstants.MACRO_DECIMALS,
+            step_size = DspUnitConverter.s_Clamp(
+                round(
+                    AecConstants.BASIC_MIN_STEP_SIZE + AecConstants.BASIC_SPAN_STEP_SIZE * share,
+                    AecConstants.STEP_SIZE_DECIMALS,
+                ),
+                AecConstants.MIN_STEP_SIZE,
+                AecConstants.MAX_STEP_SIZE,
             )
             depth_db = round(
                 AecConstants.BASIC_MAX_RES_DEPTH_DB * share, AecConstants.GAIN_DECIMALS

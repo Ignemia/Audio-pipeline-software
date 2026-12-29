@@ -144,7 +144,7 @@ class TestSchema8Upgrade:
         finally:
             pass
 
-    @pytest.mark.parametrize("version", [2, 3, 4, 5, 6, 7])
+    @pytest.mark.parametrize("version", [2, 3, 4, 5, 6, 7, 9])
     def test_a_step_that_breaks_off_refuses_the_upgrade(
         self, version: int, monkeypatch: pytest.MonkeyPatch
     ) -> None:

@@ -36,12 +36,13 @@ class AecConstants:
     MIN_TAIL_MS: float = 32.0
     MAX_TAIL_MS: float = 256.0
     # User settings, their ranges and defaults (same document, sections 2.2, 2.3 and 3).
-    # Larger: the step learns faster but less stably, the sensitivity sees double talk sooner,
+    # The step size is the highest learning rate itself. Larger: it learns faster but less
+    # stably, the sensitivity sees double talk sooner,
     # the depth and the strengths cut more, a higher gain floor cuts less, a longer RT60
     # expects more reverberation.
-    MIN_STEP_SIZE: float = 0.05
+    MIN_STEP_SIZE: float = 0.20
     MAX_STEP_SIZE: float = 0.85
-    DEFAULT_STEP_SIZE: float = 0.45
+    DEFAULT_STEP_SIZE: float = 0.7425
     MIN_DTD_SENS: float = 0.10
     MAX_DTD_SENS: float = 0.90
     DEFAULT_DTD_SENS: float = 0.55
@@ -114,8 +115,6 @@ class AecConstants:
     VALIN_COLD_PROXY_HALF: float = 0.5
     VALIN_COLD_FLOOR_SCALE: float = 0.08
     VALIN_STEP_SCALE: float = 0.85
-    VALIN_MU_MIN_CAP: float = 0.20
-    VALIN_MU_STEP_MULT: float = 1.65
     VALIN_SEE_EPS: float = 1e-6
     VALIN_YY_MIN_SUM: float = 1e-5
     # Echo loss meter and the two-filter guards (same document, 2.1). Higher divergence
@@ -226,9 +225,11 @@ class AecConstants:
     HOWL_EMERGENCY_MIN_BIN_POWER: float = 1e-4
     HOWL_EMERGENCY_STREAK_HOPS: int = 18
 
-    # What the Basic strength slider sets: value at 0 %, plus the span up to 100 %.
-    BASIC_MIN_STEP_SIZE: float = 0.10
-    BASIC_SPAN_STEP_SIZE: float = 0.45
+    # What the Basic strength slider sets: value at 0 %, plus the span up to 100 %. The step
+    # size stays at its lowest value up to about 5 %.
+    BASIC_MIN_STEP_SIZE: float = 0.165
+    BASIC_SPAN_STEP_SIZE: float = 0.7425
+    STEP_SIZE_DECIMALS: int = 6
     BASIC_MAX_RES_DEPTH_DB: float = 22.0
     BASIC_MIN_DTD_SENS: float = 0.45
     BASIC_SPAN_DTD_SENS: float = 0.30

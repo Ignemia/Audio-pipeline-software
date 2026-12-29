@@ -14,6 +14,12 @@ Phase 3 baseline of 2026-12-04, which covers everything before it.
   Pan and zoom, close and open modules, point at a class to see what it uses and what uses it, click it for its
   flowcharts. "Whole application" leads back to the same place.
 
+## Echo canceller, resampler and internal rate (2026-12-29)
+
+- The step size of the echo canceller is now the highest learning rate itself, `0.20` to `0.85`, so its whole slider
+  works. Before, everything below `0.12` and above `0.52` changed nothing.
+- Settings schema 10: saved step sizes are converted once, the sound stays the same (the default `0.45` is now `0.7425`).
+
 ## Setup paths and built pages (2026-12-29)
 
 - **Setup asks how to go on when Python or Node.js is missing**: install them for you, list what to install, or use

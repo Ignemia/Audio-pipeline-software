@@ -69,12 +69,8 @@ class ShadowWeightAdapter:
     def c_StepLimit(step_size: float) -> float:
         """Return the largest learning rate that the step-size setting allows."""
         try:
-            if float(step_size) <= DspConstants.ZERO:
-                return DspConstants.ZERO
             return DspUnitConverter.s_Clamp(
-                float(step_size) * AecConstants.VALIN_MU_STEP_MULT,
-                AecConstants.VALIN_MU_MIN_CAP,
-                AecConstants.MAX_STEP_SIZE,
+                float(step_size), DspConstants.ZERO, AecConstants.MAX_STEP_SIZE
             )
         except Exception as exc:
             raise RuntimeError(f"Learning rate limit failed: {exc}") from exc

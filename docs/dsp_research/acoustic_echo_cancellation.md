@@ -73,7 +73,7 @@
     $$\hat{S}_{\text{echo\_proxy}}[k] = \max\!\left(S_{yy}[k], \; \frac{\text{inst\_sxx}[k]}{P} \cdot 0.5 \, g_{\text{cold}}\right)$$
     $$\hat{R}_{\text{res}}[k] = \eta \, \hat{S}_{\text{echo\_proxy}}[k] + 0.08 \, \frac{S_{xx}[k]}{P}$$
   - Continuous per-bin learning rate (no binary shadow freeze):
-    $$\mu[k] = \min\!\left(\mu_{\text{cap}}, \; \frac{0.85 \, \hat{R}_{\text{res}}[k]}{\max(|E[k]|^2, S_{ee}[k]) + 10^{-6}}\right), \qquad \mu_{\text{cap}} = \min(0.85, \max(0.20, 1.65 \, \mu_{\text{user}}))$$
+    $$\mu[k] = \min\!\left(\mu_{\text{cap}}, \; \frac{0.85 \, \hat{R}_{\text{res}}[k]}{\max(|E[k]|^2, S_{ee}[k]) + 10^{-6}}\right), \qquad \mu_{\text{cap}} = \text{stepSize} \in [0.20, 0.85]$$
   - Including instantaneous $|E[k]|^2$ in the denominator guarantees bounded weight updates $\Delta W_{\text{bg}} \propto \frac{1}{|E[k]|}$ during loud speech bursts while still converging aggressively in inter-harmonic bins where echo dominates (`div_rst = 0`).
   - `DoubleTalkDetector` (with `2aa4654`'s zero-lag `_path_gain_est`) is preserved cleanly for telemetry (`dtd_active`), $g_{\text{cold}}$ seeding, and `ClosedLoopHowlSuppressor` speech gating.
 - **Evaluated Alternatives (Intentionally Deferred for Vocal Transparency)**:
@@ -115,16 +115,16 @@
 
 ## 3. Specialist-Recommended Default Settings Matrix
 
-As built (`AecPresetCatalog`, mirrored in the webapp's `nodePresets.ts`). Every preset uses `delayMode = auto`; `tail` is in ms at 48 kHz. The last column is what Basic mode derives from `aecStrength` $s$: `stepSize` $= 0.10 + 0.45\,s/100$, `dtdSensitivity` $= 0.45 + 0.30\,s/100$, `resDepthDb` $= 22\,s/100$.
+As built (`AecPresetCatalog`, mirrored in the webapp's `nodePresets.ts`). Every preset uses `delayMode = auto`; `tail` is in ms at 48 kHz. The last column is what Basic mode derives from `aecStrength` $s$: `stepSize` $= \max(0.20,\ 0.165 + 0.7425\,s/100)$, `dtdSensitivity` $= 0.45 + 0.30\,s/100$, `resDepthDb` $= 22\,s/100$.
 
 | Scenario / Preset | `cancelSpeakerLoop` | `aecStrength` | `tailMs` (Partitions) | `dereverbEnabled` / `dereverbStrength` | `roomRt60Ms` | Basic: `stepSize` / `dtdSensitivity` / `resDepthDb` | Reference Basis |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :--- |
-| **`desk_speakers` (Factory Default)** | `True` | `75` | `128 ms` (`48`) | `False` / `40` | not set | `0.4375` / `0.675` / `16.5 dB` | WebRTC AEC3 desktop window **[AEC-10]** |
-| **`headphone_leak` (Near-Field Bleed)** | `True` | `55` | `64 ms` (`24`) | `False` / not set | not set | `0.3475` / `0.615` / `12.1 dB` (preset sets `resDepthDb = 12`) | Short-tail ITU-T P.340 **[AEC-11]** |
-| **`living_room` (Reverberant Speakers)** | `True` | `88` | `200 ms` (`75`) | `True` / `65` | `650 ms` | `0.496` / `0.714` / `19.4 dB` | Conference room tail **[AEC-7, AEC-11]** |
+| **`desk_speakers` (Factory Default)** | `True` | `75` | `128 ms` (`48`) | `False` / `40` | not set | `0.721875` / `0.675` / `16.5 dB` | WebRTC AEC3 desktop window **[AEC-10]** |
+| **`headphone_leak` (Near-Field Bleed)** | `True` | `55` | `64 ms` (`24`) | `False` / not set | not set | `0.573375` / `0.615` / `12.1 dB` (preset sets `resDepthDb = 12`) | Short-tail ITU-T P.340 **[AEC-11]** |
+| **`living_room` (Reverberant Speakers)** | `True` | `88` | `200 ms` (`75`) | `True` / `65` | `650 ms` | `0.8184` / `0.714` / `19.4 dB` | Conference room tail **[AEC-7, AEC-11]** |
 | **`dereverb_only` (Headphones + Echoey Room)** | `False` | `0` | not set | `True` / `55` | `500 ms` | cancellation off | Lebart/Habets LRSV **[AEC-6, AEC-7]** |
 
-No preset sets `gainFloorDb` or `earlyReflectMs`, and in Advanced mode no preset sets `stepSize` or `dtdSensitivity`: these keep their current value (defaults `-24 dB`, `32 ms`, `0.45`, `0.55`). The per-preset values this dossier first proposed for them were not built.
+No preset sets `gainFloorDb` or `earlyReflectMs`, and in Advanced mode no preset sets `stepSize` or `dtdSensitivity`: these keep their current value (defaults `-24 dB`, `32 ms`, `0.7425`, `0.55`). The per-preset values this dossier first proposed for them were not built.
 
 ---
 

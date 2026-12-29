@@ -52,7 +52,7 @@ class DefaultSettingsFactory:
             AecParamKeys.TAIL_MS: 128.0,
             AecParamKeys.DELAY_MODE: AecDelayMode.AUTO.value,
             AecParamKeys.MANUAL_DELAY_MS: 0.0,
-            AecParamKeys.STEP_SIZE: 0.45,
+            AecParamKeys.STEP_SIZE: 0.7425,
             AecParamKeys.DTD_SENSITIVITY: 0.55,
             AecParamKeys.RES_DEPTH_DB: 18.0,
             AecParamKeys.GAIN_FLOOR_DB: -24.0,

@@ -511,7 +511,7 @@ Grounded in [`docs/dsp_research/acoustic_echo_cancellation.md`](./docs/dsp_resea
 | `tailMs` | ms | `[32, 256]` | `128` | Echo tail covered by the filter partitions |
 | `delayMode` | Enum | `auto` \| `manual` | `auto` | Bulk delay estimate or fixed value |
 | `manualDelayMs` | ms | `[0, 250]` | `0` | Used when `delayMode` is `manual` |
-| `stepSize` | scalar | `[0.05, 0.85]` | `0.45` | Highest adaptation step: used as `1.65 * stepSize`, limited to `[0.20, 0.85]`, so values below about `0.12` and above about `0.52` change nothing more |
+| `stepSize` | scalar | `[0.20, 0.85]` | `0.7425` | Highest adaptation step $\mu_{\text{cap}}$, used as it is. Settings of schema 9 and older held a value that was multiplied by `1.65` and then limited to this range; they are converted once and sound the same |
 | `dtdSensitivity` | scalar | `[0.10, 0.90]` | `0.55` | Double-talk detector |
 | `resDepthDb` | dB | `[0, 36]` | `18` | Residual echo suppression depth |
 | `gainFloorDb` | dB | `[-60, -6]` | `-24` | Lowest gain of the spectral post-filter |
@@ -521,7 +521,7 @@ Grounded in [`docs/dsp_research/acoustic_echo_cancellation.md`](./docs/dsp_resea
 | `earlyReflectMs` | ms | `[20, 60]` | `32` | Early reflections that are kept |
 | `divergenceGuard` | bool | `True` \| `False` | `True` | Resets a diverging shadow filter |
 
-In Basic Mode `aecStrength` derives `stepSize` $= 0.10 + 0.45\,a$, `resDepthDb` $= 22\,a$ and `dtdSensitivity` $= 0.45 + 0.30\,a$ with $a = \text{aecStrength}/100$; at $0\%$ adaptation and suppression are off.
+In Basic Mode `aecStrength` derives `stepSize` $= \max(0.20,\ 0.165 + 0.7425\,a)$, `resDepthDb` $= 22\,a$ and `dtdSensitivity` $= 0.45 + 0.30\,a$ with $a = \text{aecStrength}/100$; at $0\%$ adaptation and suppression are off.
 
 ---
 

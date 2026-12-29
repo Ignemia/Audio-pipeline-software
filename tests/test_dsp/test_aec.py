@@ -58,7 +58,7 @@ class TestEchoCancellationNode:
                 aec,
                 {
                     AecParamKeys.RES_DEPTH_DB: 18.0,
-                    AecParamKeys.STEP_SIZE: 0.55,
+                    AecParamKeys.STEP_SIZE: 0.85,
                 },
             )
             n_total = 48000 * 2
@@ -372,7 +372,7 @@ class TestEchoCancellationNode:
                 aec,
                 {
                     AecParamKeys.RES_DEPTH_DB: 18.0,
-                    AecParamKeys.STEP_SIZE: 0.55,
+                    AecParamKeys.STEP_SIZE: 0.85,
                 },
             )
             n_train = 48000 * 2

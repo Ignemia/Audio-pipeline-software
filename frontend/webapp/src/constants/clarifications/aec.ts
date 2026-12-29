@@ -53,9 +53,9 @@ export const AEC_CLARIFICATIONS = {
   aec_step: {
     title: 'PBFDAF Adaptation Step Size',
     desc: 'Controls how quickly the partitioned frequency-domain NLMS weights adapt to speaker movement or room changes.',
-    higher: '0.46–0.52 adapts fastest after moving your mic or chair, slightly noisier steady state. Above 0.52 nothing changes.',
-    lower: '0.12–0.45 gives deep steady-state cancellation and strong robustness to vocal bursts. Below 0.12 nothing changes.',
-    suggestions: 'Balanced: 0.45 (Default)'
+    higher: '0.76–0.85 adapts fastest after moving your mic or chair, slightly noisier steady state.',
+    lower: '0.20–0.74 gives deep steady-state cancellation and strong robustness to vocal bursts.',
+    suggestions: 'Balanced: 0.7425 (Default)'
   },
   aec_dtd: {
     title: 'Double-Talk Detector Sensitivity',

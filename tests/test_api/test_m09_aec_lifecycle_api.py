@@ -66,7 +66,7 @@ class TestM09AecLifecycleApi:
                 "params": {
                     AecParamKeys.CANCEL_SPEAKER_LOOP: True,
                     AecParamKeys.AEC_STRENGTH: 0.0,
-                    AecParamKeys.STEP_SIZE: 0.45,
+                    AecParamKeys.STEP_SIZE: 0.7425,
                     AecParamKeys.DTD_SENSITIVITY: 0.55,
                     AecParamKeys.RES_DEPTH_DB: 18.0,
                     AecParamKeys.DEREVERB_ENABLED: False,
