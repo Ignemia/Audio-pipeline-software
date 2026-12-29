@@ -1,7 +1,7 @@
 """Ordered entries plus per-action counts and free-form notes, bounded by MAX_REPORT_ENTRIES."""
 
-from src.config.enums import ImportAction
 from src.config.import_report_constants import ImportReportConstants
+from src.config.import_report_constants.enums import ImportAction
 from src.config.import_report_json_keys import ImportReportJsonKeys
 from src.config.settings_import_entry import SettingsImportEntry
 

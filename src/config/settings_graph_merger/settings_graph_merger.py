@@ -1,8 +1,8 @@
 """Stateless graph and layout section merger helpers."""
 
 from src.config.default_settings_factory import DefaultSettingsFactory
-from src.config.enums import ImportAction
 from src.config.import_classification import ImportClassification
+from src.config.import_report_constants.enums import ImportAction
 from src.config.import_report_paths import ImportReportPaths
 from src.config.node_position2_d import NodePosition2D
 from src.config.node_settings_model import NodeSettingsModel

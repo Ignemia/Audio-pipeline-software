@@ -2,8 +2,8 @@
 
 from enum import Enum
 
-from src.config.enums import ImportFieldKind
 from src.config.import_domain_messages import ImportDomainMessages
+from src.config.import_field_domain.enums import ImportFieldKind
 from src.config.numeric_clamp_helper import NumericClampHelper
 
 

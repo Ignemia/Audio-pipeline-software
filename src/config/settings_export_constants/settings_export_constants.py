@@ -2,7 +2,7 @@
 
 from typing import ClassVar
 
-from src.config.enums import SettingsExportSections
+from src.config.settings_export_constants.enums import SettingsExportSections
 
 
 class SettingsExportConstants:

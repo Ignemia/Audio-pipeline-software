@@ -2,7 +2,7 @@
 
 from typing import ClassVar
 
-from src.config.enums import ImportAction
+from src.config.import_report_constants.enums import ImportAction
 
 
 class ImportReportConstants:

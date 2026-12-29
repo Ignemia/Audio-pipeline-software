@@ -2,7 +2,7 @@
 
 from collections.abc import Callable
 
-from src.config.enums import ImportAction
+from src.config.import_report_constants.enums import ImportAction
 from src.config.settings_import_constants import SettingsImportConstants
 from src.config.settings_import_report import SettingsImportReport
 from src.config.tolerant_settings_loader import TolerantSettingsLoader

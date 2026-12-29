@@ -5,10 +5,7 @@ from src.config.config_package_info import ConfigPackageInfo
 from src.config.default_settings_factory import DefaultSettingsFactory
 from src.config.enums import (
     HardwareTier,
-    ImportAction,
-    ImportFieldKind,
     OverarchingPresetId,
-    SettingsExportSections,
     StorageOrigin,
     UsageProfile,
 )
@@ -26,7 +23,9 @@ from src.config.i_settings_repository import ISettingsRepository
 from src.config.import_classification import ImportClassification
 from src.config.import_domain_messages import ImportDomainMessages
 from src.config.import_field_domain import ImportFieldDomain
+from src.config.import_field_domain.enums import ImportFieldKind
 from src.config.import_report_constants import ImportReportConstants
+from src.config.import_report_constants.enums import ImportAction
 from src.config.import_report_json_keys import ImportReportJsonKeys
 from src.config.import_report_paths import ImportReportPaths
 from src.config.in_memory_settings_repository import InMemorySettingsRepository
@@ -39,6 +38,7 @@ from src.config.pipeline_state_store_service import PipelineStateStoreService
 from src.config.report_value_formatter import ReportValueFormatter
 from src.config.runtime_environment_policy import RuntimeEnvironmentPolicy
 from src.config.settings_export_constants import SettingsExportConstants
+from src.config.settings_export_constants.enums import SettingsExportSections
 from src.config.settings_export_service import SettingsExportService
 from src.config.settings_folder_migrator import SettingsFolderMigrator
 from src.config.settings_graph_merger import SettingsGraphMerger

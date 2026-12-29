@@ -1,7 +1,7 @@
 """Immutable record of one examined settings path with its before and after values."""
 
-from src.config.enums import ImportAction
 from src.config.import_report_constants import ImportReportConstants
+from src.config.import_report_constants.enums import ImportAction
 from src.config.import_report_json_keys import ImportReportJsonKeys
 
 

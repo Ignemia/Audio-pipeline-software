@@ -1,8 +1,8 @@
 """Stateless helpers for TolerantSettingsLoader version and skipped content handling."""
 
-from src.config.enums import ImportAction
 from src.config.eq_preset_library_model import EqPresetLibraryModel
 from src.config.eq_preset_section_reader import EqPresetSectionReader
+from src.config.import_report_constants.enums import ImportAction
 from src.config.import_report_paths import ImportReportPaths
 from src.config.numeric_clamp_helper import NumericClampHelper
 from src.config.report_value_formatter import ReportValueFormatter

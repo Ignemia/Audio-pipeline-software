@@ -2,9 +2,9 @@
 
 from collections.abc import Callable
 
-from src.config.enums import ImportAction
 from src.config.import_classification import ImportClassification
 from src.config.import_field_domain import ImportFieldDomain
+from src.config.import_report_constants.enums import ImportAction
 from src.config.numeric_clamp_helper import NumericClampHelper
 from src.config.report_value_formatter import ReportValueFormatter
 from src.config.settings_import_constants import SettingsImportConstants

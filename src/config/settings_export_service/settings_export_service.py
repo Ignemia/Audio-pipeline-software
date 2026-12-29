@@ -3,8 +3,8 @@
 from datetime import datetime
 
 from src.config.default_settings_factory import DefaultSettingsFactory
-from src.config.enums import SettingsExportSections
 from src.config.settings_export_constants import SettingsExportConstants
+from src.config.settings_export_constants.enums import SettingsExportSections
 from src.config.settings_json_keys import SettingsJsonKeys
 from src.config.settings_schema_constants import SettingsSchemaConstants
 from src.config.user_settings_document import UserSettingsDocument

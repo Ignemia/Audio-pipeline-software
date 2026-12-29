@@ -1,10 +1,10 @@
 """Side-effect-free merge of a partial settings file onto a baseline document."""
 
-from src.config.enums import ImportAction
 from src.config.eq_curve_import_rules import EqCurveImportRules
 from src.config.global_settings_model import GlobalSettingsModel
 from src.config.import_classification import ImportClassification
 from src.config.import_field_domain import ImportFieldDomain
+from src.config.import_report_constants.enums import ImportAction
 from src.config.import_report_paths import ImportReportPaths
 from src.config.node_position2_d import NodePosition2D
 from src.config.node_settings_model import NodeSettingsModel
