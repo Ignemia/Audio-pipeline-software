@@ -5,6 +5,7 @@ import re
 import shutil
 import subprocess
 import sys
+import threading
 from pathlib import Path
 
 import pytest
@@ -48,7 +49,11 @@ class TestStopRequest:
         try:
             assert other.stdout is not None
             # The line comes from the second process, so it is in the console too.
-            assert other.stdout.readline().strip() == "here"
+            read_line, said = other.stdout.readline, []
+            reader = threading.Thread(target=lambda: said.append(read_line()), daemon=True)
+            reader.start()
+            reader.join(TIMEOUT_S)
+            assert said == ["here\n"]
             tool = str(ROOT / "tools" / "stop_request" / "__init__.py")
             asked = subprocess.run(
                 [sys.executable, tool, str(other.pid)],
