@@ -9,6 +9,7 @@ import {
   FOCUS_MAX_ZOOM,
   FOCUS_PAD,
   isHiddenModule,
+  isModuleName,
   type ModuleBox,
 } from '../components/moduleCanvasLayout';
 import type { DecodedClass, DecodedEdge, DeckPageId, ModuleEntry } from '../types/deck';
@@ -104,6 +105,11 @@ function setAllExpanded(open: boolean): void {
   void nextTick(fitAll);
 }
 
+/** A choice from the list searches at once; typed text waits for Enter. */
+function onSearchInput(): void {
+  if (isModuleName(visibleModules.value, search.value)) onSearch();
+}
+
 /** Go to the module whose name is, or else holds, the searched text. */
 function onSearch(): void {
   const q = search.value.trim().toLowerCase();
@@ -152,7 +158,7 @@ onMounted(async () => {
         placeholder="Find module…"
         aria-label="Find module"
         @keydown.enter="onSearch"
-        @change="onSearch"
+        @input="onSearchInput"
       />
       <datalist id="ra-modcanvas-modules">
         <option v-for="m in visibleModules" :key="m.module" :value="m.module" />

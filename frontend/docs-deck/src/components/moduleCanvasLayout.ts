@@ -66,6 +66,11 @@ export interface CanvasLayout {
   bounds: Rect;
 }
 
+/** True when the text is the whole name of one of the modules, as a choice from a list is. */
+export function isModuleName(modules: ModuleEntry[], text: string): boolean {
+  return modules.some((mod) => mod.module === text);
+}
+
 /** Package modules with no classes and functions only re-export; they are folded into their dependencies. */
 export function isHiddenModule(mod: ModuleEntry): boolean {
   return mod.class_ids.length === 0 && mod.module !== 'main';
