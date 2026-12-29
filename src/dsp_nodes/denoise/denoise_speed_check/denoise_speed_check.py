@@ -5,7 +5,7 @@ import time
 
 import numpy as np
 
-from src.dsp_core import TimeUnitConstants
+from src.dsp_core import DspLog, TimeUnitConstants
 from src.dsp_inference import InferenceConstants
 from src.dsp_math import DspUnitConverter
 from src.dsp_nodes.denoise.denoise_constants import DenoiseConstants
@@ -48,7 +48,9 @@ class DenoiseSpeedCheck:
         priority: AudioThreadPriority | None = None
         try:
             priority = AudioThreadPriority()
-            priority.m_raise()
+            raised = priority.m_raise()
+            if raised.m_is_err():
+                DspLog.s_Warning(raised.m_get_message(), DenoiseConstants.LOG_COMPONENT)
             best_ms = float("inf")
             for _ in range(DenoiseConstants.SPEED_CHECK_ATTEMPTS):
                 measured_ms = self.__m_measure_once(engine, budget.m_hops)

@@ -120,7 +120,9 @@ class LoopbackCaptureLink:
         priority: AudioThreadPriority | None = None
         try:
             priority = AudioThreadPriority()
-            priority.m_raise()
+            raised = priority.m_raise()
+            if raised.m_is_err():
+                RuntimeLog.s_Warning(raised.m_get_message(), RuntimeEventCategory.DEVICE)
             with WindowsComApartmentScope():
                 return self.__m_capture()
         except Exception as exc:

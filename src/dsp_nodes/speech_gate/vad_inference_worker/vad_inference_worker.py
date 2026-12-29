@@ -307,7 +307,9 @@ class VadInferenceWorker:
         priority: AudioThreadPriority | None = None
         try:
             priority = AudioThreadPriority()
-            priority.m_raise()
+            raised = priority.m_raise()
+            if raised.m_is_err():
+                DspLog.s_Warning(raised.m_get_message(), SpeechGateConstants.LOG_COMPONENT)
             self.__m_is_inline = False
             idle_s = SpeechGateConstants.WORKER_IDLE_SLEEP_MS / TimeUnitConstants.MS_PER_SEC
             while self.__m_thread.m_begin_round():

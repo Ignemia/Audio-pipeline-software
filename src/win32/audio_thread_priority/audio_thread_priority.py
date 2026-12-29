@@ -23,6 +23,7 @@ class AudioThreadPriority:
             self.__m_set: Callable[[str], int] = setter or AudioThreadPriority.s_WindowsSet
             self.__m_revert: Callable[[int], bool] = reverter or AudioThreadPriority.s_WindowsRevert
             self.__m_handle: int = 0
+            self.__m_is_offered: bool = setter is not None or sys.platform == "win32"
         except Exception as exc:
             raise RuntimeError("Failed to initialize AudioThreadPriority") from exc
         finally:
@@ -59,10 +60,15 @@ class AudioThreadPriority:
             pass
 
     def m_raise(self) -> ServiceResult[bool]:
-        """Join the "Pro Audio" class; the thread works on normally when Windows refuses."""
+        """Join the "Pro Audio" class; the thread works on normally when Windows refuses.
+
+        Other systems have no such class: that is Ok(False), not an error.
+        """
         try:
             if self.__m_handle == 0:
                 self.__m_handle = self.__m_set(self.TASK)
+            if self.__m_handle == 0 and not self.__m_is_offered:
+                return ServiceResult.s_Ok(False, "")
             if self.__m_handle == 0:
                 return ServiceResult.s_Err(self.MSG_REFUSED, StatusCode.ERROR, False)
             return ServiceResult.s_Ok(True, "")

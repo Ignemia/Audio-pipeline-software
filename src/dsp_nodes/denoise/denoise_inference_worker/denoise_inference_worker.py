@@ -404,7 +404,9 @@ class DenoiseInferenceWorker:
         priority: AudioThreadPriority | None = None
         try:
             priority = AudioThreadPriority()
-            priority.m_raise()
+            raised = priority.m_raise()
+            if raised.m_is_err():
+                DspLog.s_Warning(raised.m_get_message(), DenoiseConstants.LOG_COMPONENT)
             while self.__m_thread.m_begin_round():
                 waiting = self.__m_wanted_stream != self.__m_done_stream
                 if self.__m_drain() == 0 and not waiting:

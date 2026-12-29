@@ -7,6 +7,7 @@ from src.audio.audio_engine_constants import AudioEngineConstants
 from src.audio.dsp_error_tracker import DspErrorTracker
 from src.audio.engine_block_processor import EngineBlockProcessor
 from src.audio.worker_command_executor import WorkerCommandExecutor
+from src.diagnostics import RuntimeEventCategory, RuntimeLog
 from src.dsp_core import DspLog, ServiceResult
 from src.dsp_graph import AudioPipelineService
 from src.win32 import AudioThreadPriority
@@ -134,7 +135,9 @@ class DspWorkerThread:
         priority: AudioThreadPriority | None = None
         try:
             priority = AudioThreadPriority()
-            priority.m_raise()
+            raised = priority.m_raise()
+            if raised.m_is_err():
+                RuntimeLog.s_Warning(raised.m_get_message(), RuntimeEventCategory.ENGINE)
             return self.__m_dsp_worker_loop()
         except Exception:
             return 0
