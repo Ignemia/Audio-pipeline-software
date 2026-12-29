@@ -29,6 +29,7 @@ function replaceToast(message: string, variant: ToastVariant, durationMs: number
 
 /** Show a short message. While a warning is shown only an error takes its place; anything else waits. */
 export function showToast(message: string, variant: ToastVariant = 'plain', durationMs = TOAST_DEFAULT_MS, link: ToastLink | null = null): boolean {
+  /** Put this message on the page now. */
   const show = (): boolean => replaceToast(message, variant, durationMs, link);
   if (!isWarning || !ui.toast.visible || variant === 'error') return show();
   showWaiting = show;

@@ -50,7 +50,9 @@ export function useWindowResize(): WindowResize {
       window.removeEventListener('pointercancel', onCancel);
       if (persist) saveWindowSize();
     };
+    /** The pointer was released: keep the new size. */
     const onUp = (): void => cleanup(true);
+    /** The drag was broken off: do not save the size. */
     const onCancel = (): void => cleanup(false);
     stopActiveResize = onCancel;
     window.addEventListener('mousemove', onMove);

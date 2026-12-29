@@ -28,6 +28,7 @@ export interface DragSlot {
 function startPointerDrag(start: PointerEvent, { onMove, onDrop, onCancel }: PointerDragHandlers): () => void {
   let hasMoved = false;
   let isOver = false;
+  /** Report how far the pointer has moved. */
   const move = (ev: PointerEvent): void => {
     const dx = ev.clientX - start.clientX;
     const dy = ev.clientY - start.clientY;
@@ -43,9 +44,11 @@ function startPointerDrag(start: PointerEvent, { onMove, onDrop, onCancel }: Poi
     window.removeEventListener('pointercancel', cancel);
     return true;
   };
+  /** The pointer was released: the drag ends where it is. */
   const drop = (ev: PointerEvent): void => {
     if (finish()) onDrop(ev, hasMoved);
   };
+  /** End the drag without a drop. */
   const cancel = (): void => {
     if (finish()) onCancel(hasMoved);
   };

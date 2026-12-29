@@ -54,6 +54,7 @@ function answerTo(key: string, { size, shown, setup, hasWeakMic }: Served): obje
 function sendTelemetry(answer: ServerResponse, served: Served): void {
   answer.writeHead(200, { 'content-type': 'text/event-stream' });
   let count = 0;
+  /** Write one reading as an event; none while the readings are paused. */
   const send = (): void => {
     if (served.shown.mode !== 'answers') return;
     const data = { ...samples['GET /api/telemetry/snapshot'].data, timestamp_ns: ++count };

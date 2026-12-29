@@ -70,6 +70,7 @@ function applySettingsDraft(): void {
     isAllSaved = true;
     if (setup === null) saySettingsSaved();
   };
+  /** Send the chosen values once the changes before them are saved. */
   const save = (): Promise<SaveAnswer> => settingsLine(() => sendSettings(globals, draft.monitorChoice, confirm));
   void saveChange(chosen(), save, chosen).then((isTaken) => {
     if (isTaken || !connection.online) return;

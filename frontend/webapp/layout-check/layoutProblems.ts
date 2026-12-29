@@ -14,22 +14,27 @@ export function layoutProblems(root: string, mayScroll: string): string[] {
   const area = document.querySelector(root);
   if (!area) return [`${root} is not on the page`];
   const problems = new Set<string>();
+  /** The words of an element, shortened, and its id: how a problem names it. */
   const nameOf = (element: Element): string => {
     const words = element.getAttribute('aria-label') ?? element.textContent?.trim() ?? '';
     return `"${words.replace(/\s+/g, ' ').slice(0, 40)}"${element.id ? ` #${element.id}` : ''}`;
   };
+  /** True when the element is drawn, so neither hidden nor fully transparent. */
   const isSeen = (element: Element): boolean => element.checkVisibility({ opacityProperty: true, visibilityProperty: true });
+  /** How far two boxes overlap along one axis; negative is the gap between them. */
   const shared = (first: Box, second: Box, low: 'left' | 'top', high: 'right' | 'bottom'): number =>
     Math.min(first[high], second[high]) - Math.max(first[low], second[low]);
 
   /** What lies over a part of a list can be scrolled away from it. */
   const listAround = (element: Element): Element | null => element.closest(mayScroll);
+  /** True when the inner box lies in the outer one, give or take a rounded pixel. */
   const isInside = (inner: Box, outer: Box): boolean =>
     shared(inner, outer, 'left', 'right') >= inner.right - inner.left - SLACK_PX
     && shared(inner, outer, 'top', 'bottom') >= inner.bottom - inner.top - SLACK_PX;
   /** A name the user gave may end in "…" when the pointer shows all of it. */
   const isShortened = (element: Element): boolean => getComputedStyle(element).textOverflow === 'ellipsis' && element.hasAttribute('title');
 
+  /** True for words and sliders, which need room around them. */
   const keepsGap = ({ element, isText }: Part): boolean => isText || element.matches('input[type=range]');
 
   /** The nearest element around the text that is not part of a line. */

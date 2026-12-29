@@ -36,6 +36,7 @@ export function repeatWiringChange(before: Wiring, after: Wiring, current: Wirin
   if (addedNodes.some((id) => current.activeNodes.includes(id))) return null;
   const activeNodes = [...current.activeNodes.filter((id) => !removedNodes.includes(id)), ...addedNodes];
   const kept = wiresMissingIn(current.edges, removedWires);
+  /** True when both cards of the wire are there and its input is still free. */
   const isWireable = (wire: GraphEdge): boolean =>
     activeNodes.includes(wire.fromNode) && activeNodes.includes(wire.toNode) && !kept.some((other) => isSameInput(wire, other));
   if (!addedWires.every(isWireable)) return null;

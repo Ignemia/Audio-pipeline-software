@@ -36,6 +36,7 @@ async function waitForCalibration(durationMs: number): Promise<{ outcome: string
 
 /** What the measurement changed, with the old numbers to go back to. */
 function changeText(before: Record<string, unknown>, now: Record<string, unknown>): string {
+  /** The new value of a setting, with the old one in brackets. */
   const change = (key: string): string =>
     `${numberText(Number(now[key]), { unit: 'dB' })} (before ${numberText(Number(before[key]))})`;
   return `Room measured. The gate now opens at ${change('thresh')} and closes at ${change('closeThresh')}.`;
