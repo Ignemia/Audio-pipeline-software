@@ -47,6 +47,7 @@ function draw(): void {
 
 beforeEach(() => {
   disposeBridge();
+  checkTelemetryAge();
   resetPage();
   repeats = new FakeTimers();
   waits = new FakeTimers();
@@ -123,6 +124,26 @@ test('a lost stream is replaced by asking until packets come again', async () =>
   assert.ok(repeats.delays().includes(TELEMETRY_POLL_MS), 'an open stream alone says nothing');
   sendPacket({});
   assert.deepEqual(repeats.delays(), [DSP_HEALTH_POLL_MS]);
+});
+
+test('the last packet of a stopped engine, sent again and again, grows old', async (context) => {
+  let now = 1000;
+  context.mock.method(performance, 'now', () => now);
+  const packet = { timestamp_ns: 5_000_000, total_dsp_us: 321, node_metrics: {} };
+  answers[SNAPSHOT] = { data: packet };
+  await initBridge();
+  lastSource().fail(true);
+  await settle();
+  assert.equal(liveTelemetry.value?.total_dsp_us, 321);
+  for (const timestamp_ns of [packet.timestamp_ns, packet.timestamp_ns + 1]) {
+    answers[SNAPSHOT] = { data: { ...packet, timestamp_ns } };
+    now += TELEMETRY_STALE_MS + 1;
+    repeats.elapse(TELEMETRY_POLL_MS, false);
+    await settle();
+    checkTelemetryAge();
+    assert.equal(liveTelemetry.value !== null, timestamp_ns !== packet.timestamp_ns);
+    assert.equal(bridge.isOffline, false, 'the app itself answers');
+  }
 });
 
 test('the microphone toasts come once per change', async () => {

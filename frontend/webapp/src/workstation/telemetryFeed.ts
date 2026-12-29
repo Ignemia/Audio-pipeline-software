@@ -2,7 +2,7 @@
 import { API_PATHS } from '../constants/apiPaths';
 import { LevelMeterUiConstants } from '../constants/levelMeterUiConstants.ts';
 import { TELEMETRY_POLL_MS } from '../constants/pollingConstants';
-import { num } from './apiValues';
+import { num, numOrNull } from './apiValues';
 import { createPoller } from './polling';
 import { TelemetryStreamClient } from './telemetryStreamClient';
 import { fetchData } from './wsHttp';
@@ -13,10 +13,15 @@ let isPolling = false;
 let pendingPacket: Record<string, unknown> | null = null;
 let packetFrameId: number | null = null;
 
-/** Show one packet of live values. */
+/**
+ * Show one packet of live values. The app answers with its last packet again when no sound runs, so
+ * only one with a new time stamp counts as measured now.
+ */
 function applyTelemetryPacket(packet: Record<string, unknown>): boolean {
+  const measuredAt = numOrNull(packet.timestamp_ns);
+  const isRepeated = measuredAt !== null && measuredAt === numOrNull(bridge.latestTelemetry?.timestamp_ns);
   bridge.latestTelemetry = packet;
-  bridge.telemetryAtMs = performance.now();
+  if (!isRepeated) bridge.telemetryAtMs = performance.now();
   bridge.isOffline = false;
   bridge.outputPeakDb = num(packet.output_peak_dbfs, LevelMeterUiConstants.NO_LEVEL_DBFS);
   bridge.dspTimeUs = num(packet.total_dsp_us);

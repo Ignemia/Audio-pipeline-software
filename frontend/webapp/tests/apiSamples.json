@@ -326,7 +326,7 @@
   "GET /api/hooks/vad/status": {
     "data": {"nodes": [{"node_id": "speech_gate", "backend": "", "model_loaded": false, "vad_fault": false}]}
   },
-  "GET /api/telemetry/snapshot": {"data": {"total_dsp_us": 0.0, "output_peak_dbfs": -120.0, "node_metrics": {}}},
+  "GET /api/telemetry/snapshot": {"data": {"timestamp_ns": 123456789, "total_dsp_us": 0.0, "output_peak_dbfs": -120.0, "node_metrics": {}}},
   "PUT /api/global": {
     "needs": [],
     "body": {
