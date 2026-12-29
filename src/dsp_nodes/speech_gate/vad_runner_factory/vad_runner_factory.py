@@ -22,28 +22,6 @@ class VadRunnerFactory(IVadRunnerFactory):
     def m_create(
         self, backend: VadBackendId | None, model_path: str
     ) -> ServiceResult[VadModelRunner]:
-        """Return a ready runner, or an error (IVadRunnerFactory)."""
-        try:
-            return VadRunnerFactory.s_Create(backend, model_path)
-        except Exception as exc:
-            failed = f"{SpeechGateConstants.MSG_RUNNER_FAILED}: {exc}"
-            return ServiceResult.s_Err(failed, StatusCode.ERROR)
-        finally:
-            pass
-
-    def m_create_with_fallback(
-        self, backend: VadBackendId | None, model_path: str
-    ) -> VadModelRunner:
-        """Return the requested runner or its stand-in (IVadRunnerFactory)."""
-        try:
-            return VadRunnerFactory.s_CreateWithFallback(backend, model_path)
-        except Exception:
-            return HeuristicVadRunner()
-        finally:
-            pass
-
-    @staticmethod
-    def s_Create(backend: VadBackendId | None, model_path: str) -> ServiceResult[VadModelRunner]:
         """Return a ready runner, or an error (unknown backend, missing model, no ORT)."""
         try:
             runner_class = VadRunnerFactory.RUNNERS.get(backend)
@@ -63,8 +41,9 @@ class VadRunnerFactory(IVadRunnerFactory):
         finally:
             pass
 
-    @staticmethod
-    def s_CreateWithFallback(backend: VadBackendId | None, model_path: str) -> VadModelRunner:
+    def m_create_with_fallback(
+        self, backend: VadBackendId | None, model_path: str
+    ) -> VadModelRunner:
         """Return the requested runner, or the first stand-in that loads.
 
         A file that is not for this backend gives way to its default model; the heuristic one
@@ -75,7 +54,7 @@ class VadRunnerFactory(IVadRunnerFactory):
             if model_path:
                 choices.append((backend, SpeechGateConstants.DEFAULT_MODEL_PATH))
             for wanted, path in choices:
-                res = VadRunnerFactory.s_Create(wanted, path)
+                res = self.m_create(wanted, path)
                 runner = res.m_get_data()
                 if res.m_is_ok() and runner is not None:
                     return runner

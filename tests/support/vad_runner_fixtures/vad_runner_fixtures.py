@@ -19,7 +19,7 @@ class VadRunnerFixtures:
         try:
             if backend == SpeechGateTestConstants.BACKEND_SILERO:
                 RequiredModelFile.s_Path(ModelAssetId.SILERO)
-            res = VadRunnerFactory.s_Create(VadBackendId.s_TryFromStr(backend), model_path)
+            res = VadRunnerFactory().m_create(VadBackendId.s_TryFromStr(backend), model_path)
             assert res.m_is_ok(), f"{backend}: {res.m_get_message()}"
             return res.m_get_data()
         except Exception:

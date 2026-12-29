@@ -937,7 +937,7 @@ The maintainer keeps the rounding: a value that is slightly off is taken over, n
 
 #### Observed Behavior
 - `pip install -r requirements.txt` fails without a Rust toolchain on **every** supported Python version: `deepfilternet 0.5.6` needs `DeepFilterLib 0.5.6` (last release 2023-08), which ships Windows wheels only for cp38 to cp311. It also pins `numpy<2.0` and `packaging<24`, which conflict with the numpy 2.x stack.
-- On Python 3.15, `onnxruntime` (1.32.0, latest) has no `cp315` wheel, so it cannot be installed. `VadRunnerFactory.s_CreateWithFallback` then silently uses `HeuristicVadRunner` instead of Silero (verified: 3.12.10 / 3.14.10 load Silero, 3.15.2 falls back to heuristic). Only the node card shows the active detector.
+- On Python 3.15, `onnxruntime` (1.32.0, latest) has no `cp315` wheel, so it cannot be installed. `VadRunnerFactory.m_create_with_fallback` then silently uses `HeuristicVadRunner` instead of Silero (verified: 3.12.10 / 3.14.10 load Silero, 3.15.2 falls back to heuristic). Only the node card shows the active detector.
 - Everything else works: the test suite passes on 3.13 (742 passed, 6 skipped), 3.14 (742 passed, 6 skipped) and 3.15 (736 passed, 12 skipped: Silero tests skip without `onnxruntime`); ruff, pyrefly and the docs drift check are clean on 3.15. All other runtime, dev and training packages have 3.15 wheels.
 - `pyproject.toml` still declares `requires-python = ">=3.10"`, but numpy 2.5 and scipy 1.18 need 3.12 or newer.
 

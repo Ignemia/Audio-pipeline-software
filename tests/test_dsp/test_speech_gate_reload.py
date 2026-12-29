@@ -45,7 +45,7 @@ class TestSpeechGateReload:
                 return runner
 
             monkeypatch.setattr(
-                VadRunnerFactory, "s_CreateWithFallback", staticmethod(fake_factory)
+                VadRunnerFactory, "m_create_with_fallback", staticmethod(fake_factory)
             )
             return builds
         except Exception:
@@ -217,7 +217,7 @@ class TestSpeechGateReload:
                 return runner
 
             monkeypatch.setattr(
-                VadRunnerFactory, "s_CreateWithFallback", staticmethod(ready_runner)
+                VadRunnerFactory, "m_create_with_fallback", staticmethod(ready_runner)
             )
             pipe.m_reload_voice_models(pipe.m_prepare_voice_models(SILERO))
             assert len(made) == 2
@@ -285,7 +285,7 @@ class TestSpeechGateReload:
     ) -> None:
         """Silero takes over from the heuristic detector once its model is there."""
         try:
-            real_create = VadRunnerFactory.s_Create
+            real_create = VadRunnerFactory().m_create
             installed = [False]
 
             def fake_create(backend: VadBackendId, path: str) -> ServiceResult:
@@ -298,7 +298,7 @@ class TestSpeechGateReload:
                     return real_create(backend, path)
                 return ServiceResult.s_Err("model file not found", StatusCode.ERROR)
 
-            monkeypatch.setattr(VadRunnerFactory, "s_Create", staticmethod(fake_create))
+            monkeypatch.setattr(VadRunnerFactory, "m_create", staticmethod(fake_create))
             node = self.c_Node()
             H.s_Run(node, H.s_Tone(0.1))
             assert node.m_get_vad_status().m_backend == "heuristic"
@@ -353,7 +353,7 @@ class TestSpeechGateReload:
     ) -> None:
         """An edit is refused, a saved value stays with a stand-in, and a clone copies both."""
         try:
-            monkeypatch.setattr(VadRunnerFactory, "s_Create", staticmethod(self.c_CreateByPath))
+            monkeypatch.setattr(VadRunnerFactory, "m_create", staticmethod(self.c_CreateByPath))
             node = self.c_Node()
             refused = node.m_set_parameter(K.KEY_MODEL_PATH, "missing.onnx")
             assert refused.m_is_err() and "not found" in refused.m_get_message()
@@ -376,7 +376,7 @@ class TestSpeechGateReload:
     ) -> None:
         """Both keys change together in a batch; a lone backend edit leaves the other's file."""
         try:
-            monkeypatch.setattr(VadRunnerFactory, "s_Create", staticmethod(self.c_CreateByPath))
+            monkeypatch.setattr(VadRunnerFactory, "m_create", staticmethod(self.c_CreateByPath))
             own_file = "other.onnx"
             for keys in ((K.KEY_BACKEND, K.KEY_MODEL_PATH), (K.KEY_MODEL_PATH, K.KEY_BACKEND)):
                 node = self.c_Node()
@@ -391,7 +391,7 @@ class TestSpeechGateReload:
                 assert node.m_apply_parameter_batch(bad, enabled=False).m_is_err()
                 assert node.m_parameters[K.KEY_BACKEND] == SILERO
                 assert node.m_is_enabled()
-            started = VadRunnerFactory.s_CreateWithFallback(VadBackendId.SILERO_ONNX, own_file)
+            started = VadRunnerFactory().m_create_with_fallback(VadBackendId.SILERO_ONNX, own_file)
             assert started.m_get_backend_id() == VadBackendId.SILERO_ONNX  # at the next start too
         except Exception:
             raise
@@ -417,7 +417,7 @@ class TestSpeechGateReload:
     ) -> None:
         """KD-050: also the default Silero without its model, and over several previews."""
         try:
-            real_create = VadRunnerFactory.s_Create
+            real_create = VadRunnerFactory().m_create
 
             def fake_create(backend: VadBackendId, path: str) -> ServiceResult:
                 """Only the built-in detector is available."""
@@ -425,7 +425,7 @@ class TestSpeechGateReload:
                     return real_create(backend, path)
                 return ServiceResult.s_Err("model file not found", StatusCode.ERROR)
 
-            monkeypatch.setattr(VadRunnerFactory, "s_Create", staticmethod(fake_create))
+            monkeypatch.setattr(VadRunnerFactory, "m_create", staticmethod(fake_create))
             for reload_settings in (False, True):
                 node = self.c_Node()
                 if reload_settings:

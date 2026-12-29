@@ -44,7 +44,7 @@ class TestSpeechGateShadow:
     ) -> None:
         """A clone that hears speech queues no PTT event; without a primary thread, no thread."""
         try:
-            monkeypatch.setattr(VadRunnerFactory, "s_CreateWithFallback", self.c_SpeechRunner)
+            monkeypatch.setattr(VadRunnerFactory, "m_create_with_fallback", self.c_SpeechRunner)
             node = H.s_Make(self.c_SpeechRunner())
             clone = node.m_create_audition_clone()
             assert clone.m_is_async_worker_running() is False
@@ -62,7 +62,7 @@ class TestSpeechGateShadow:
         self, monkeypatch: pytest.MonkeyPatch
     ) -> None:
         """The thread starts with the first block, not with the copy, and publishes nothing."""
-        monkeypatch.setattr(VadRunnerFactory, "s_CreateWithFallback", self.c_SpeechRunner)
+        monkeypatch.setattr(VadRunnerFactory, "m_create_with_fallback", self.c_SpeechRunner)
         node = H.s_Make(self.c_SpeechRunner())
         clone = None
         try:

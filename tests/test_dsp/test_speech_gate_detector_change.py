@@ -35,7 +35,7 @@ class TestSpeechGateDetectorChange:
         """A gate whose own detector is runner; audio does not run yet."""
         try:
             with monkeypatch.context() as patched:
-                patched.setattr(VadRunnerFactory, "s_CreateWithFallback", lambda *_args: runner)
+                patched.setattr(VadRunnerFactory, "m_create_with_fallback", lambda *_args: runner)
                 return SpeechGateNode(sample_rate=Keys.RATE)
         except Exception:
             raise
@@ -85,7 +85,7 @@ class TestSpeechGateDetectorChange:
             assert node.m_start_async_worker().m_is_ok()
             assert self.c_PlayUntil(node, busy.m_entered.is_set)
             monkeypatch.setattr(
-                VadRunnerFactory, "s_Create", staticmethod(lambda *_args: ServiceResult.s_Ok(fresh))
+                VadRunnerFactory, "m_create", staticmethod(lambda *_args: ServiceResult.s_Ok(fresh))
             )
             with monkeypatch.context() as patched:
                 waits = self.c_NeverJoin(patched)
@@ -113,7 +113,7 @@ class TestSpeechGateDetectorChange:
         node = self.c_Node(monkeypatch, running)
         loads: list[object] = []
         try:
-            for name in ("s_Create", "s_CreateWithFallback"):
+            for name in ("m_create", "m_create_with_fallback"):
                 monkeypatch.setattr(VadRunnerFactory, name, staticmethod(loads.append))
             assert node.m_start_async_worker().m_is_ok()
             refused = node.m_set_parameter(Keys.KEY_BACKEND, Keys.BACKEND_HEURISTIC)
@@ -132,7 +132,7 @@ class TestSpeechGateDetectorChange:
         """A saved choice without its file runs the built-in detector; a retry loads the file."""
         node = self.c_Node(monkeypatch, HeuristicVadRunner())
         is_there = [False]
-        real_create = VadRunnerFactory.s_Create
+        real_create = VadRunnerFactory().m_create
 
         def create(backend: VadBackendId, path: str) -> ServiceResult:
             """The built-in detector always, Silero once its file is there."""
@@ -144,7 +144,7 @@ class TestSpeechGateDetectorChange:
 
         silero: dict[str, object] = {Keys.KEY_BACKEND: Keys.BACKEND_SILERO}
         try:
-            monkeypatch.setattr(VadRunnerFactory, "s_Create", staticmethod(create))
+            monkeypatch.setattr(VadRunnerFactory, "m_create", staticmethod(create))
             assert node.m_set_parameter(Keys.KEY_BACKEND, Keys.BACKEND_HEURISTIC).m_is_ok()
             assert node.m_start_async_worker().m_is_ok()
             assert node.m_prepare_vad_change(silero, from_defaults=True)

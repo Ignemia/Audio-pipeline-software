@@ -40,8 +40,8 @@ class TestLiveDetectorChangeApi:
         waits = ThreadSpy()
         h = ApiHarness(tmp_path / "cfg", tmp_path / "rec")
         try:
-            monkeypatch.setattr(VadRunnerFactory, "s_CreateWithFallback", staticmethod(load))
-            monkeypatch.setattr(VadRunnerFactory, "s_Create", staticmethod(create))
+            monkeypatch.setattr(VadRunnerFactory, "m_create_with_fallback", staticmethod(load))
+            monkeypatch.setattr(VadRunnerFactory, "m_create", staticmethod(create))
             waits.m_install(monkeypatch, VadInferenceWorker, "m_stop")
             assert h.m_engine.m_start().m_is_ok()
             _, answer = h.m_request_json("GET", "/api/settings")

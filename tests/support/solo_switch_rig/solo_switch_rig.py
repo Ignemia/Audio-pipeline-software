@@ -36,11 +36,11 @@ class SoloSwitchRig:
             self.m_heard: list[tuple[str, ...]] = []  # soloed node ids of every block
             self.__m_stop: threading.Event = threading.Event()
             monkeypatch.setattr(
-                VadRunnerFactory, "s_CreateWithFallback", staticmethod(self.m_load_detector)
+                VadRunnerFactory, "m_create_with_fallback", staticmethod(self.m_load_detector)
             )
             monkeypatch.setattr(
                 VadRunnerFactory,
-                "s_Create",
+                "m_create",
                 staticmethod(lambda *_args: ServiceResult.s_Ok(self.m_load_detector())),
             )
             self.m_gate: SpeechGateNode = SpeechGateNode(sample_rate=self.RATE)

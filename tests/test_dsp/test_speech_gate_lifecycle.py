@@ -141,7 +141,7 @@ class TestSpeechGateLifecycle:
             waiting = iter(runners)
             monkeypatch.setattr(
                 VadRunnerFactory,
-                "s_CreateWithFallback",
+                "m_create_with_fallback",
                 staticmethod(lambda *_args: next(waiting)),
             )
             node = SpeechGateNode(sample_rate=K.RATE, runner=runners[0] if is_pinned else None)

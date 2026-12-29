@@ -38,7 +38,7 @@ class TestSoloCloneWorkers:
         try:
             monkeypatch.setattr(
                 VadRunnerFactory,
-                "s_CreateWithFallback",
+                "m_create_with_fallback",
                 staticmethod(lambda *_args: ScriptedVadRunner(np.full(1, 0.9))),
             )
             spy = ThreadSpy()
