@@ -11,12 +11,15 @@ from types import SimpleNamespace
 import numpy as np
 import pytest
 
+from src.common import FileDigest
+from src.dsp_core import ServiceResult
 from src.dsp_inference import (
     InferenceConstants,
     InworldChildProcess,
     InworldRuntimeLocator,
     SharedHopChannel,
 )
+from src.dsp_inference.inworld_child_main import InworldChildMain
 from src.dsp_nodes.denoise import InworldEngine
 from tools.inworld_runtime import InworldRuntimeInstaller
 from tools.runtime_install.runtime_install_steps import RuntimeInstallSteps
@@ -98,6 +101,36 @@ class TestInworldRuntimeLocator:
             stamp.write_text(json.dumps(InworldRuntimeLocator.s_ExpectedStamp()), encoding="utf-8")
             message = installer.m_install().m_get_message()
             assert message.startswith(RuntimeInstallSteps.MSG_STEP_FAILED)
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_an_install_that_does_not_start_says_so(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """A failed check is a start failure, not a speed check to wait for."""
+        try:
+            monkeypatch.setattr(sys, "platform", "win32")
+            monkeypatch.setattr(shutil, "which", lambda _: "nvidia-smi")
+            free = SimpleNamespace(free=InferenceConstants.INWORLD_REQUIRED_FREE_BYTES)
+            monkeypatch.setattr(shutil, "disk_usage", lambda _: free)
+            pinned = ServiceResult.s_Ok(InferenceConstants.INWORLD_WEIGHTS_SHA256, "")
+            monkeypatch.setattr(FileDigest, "s_OfFile", lambda _: pinned)
+            runtime = tmp_path / InferenceConstants.INWORLD_RUNTIME_DIR
+            downloads = runtime / InferenceConstants.INWORLD_HF_DIR
+            downloads.mkdir(parents=True)
+            (downloads / InferenceConstants.INWORLD_WEIGHTS_FILE).write_bytes(b"")
+
+            def c_Run(command: list[str], _: dict[str, str]) -> int:
+                return int(InworldChildMain.VERIFY_FLAG in command)
+
+            installer = InworldRuntimeInstaller(
+                InworldRuntimeLocator(str(runtime)), c_Run, lambda _: b"text"
+            )
+            message = installer.m_install().m_get_message()
+            assert InferenceConstants.MSG_INWORLD_START_FAILED in message
+            assert "speed" not in message
         except Exception:
             raise
         finally:

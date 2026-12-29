@@ -29,9 +29,8 @@ class InworldRuntimeInstaller(IRuntimeInstaller):
         f"({InferenceConstants.INWORLD_REQUIRED_FREE_BYTES // (1 << 30)} GB needed)"
     )
     MSG_WEIGHTS: str = "Downloaded weights do not match the pinned SHA-256"
-    MSG_CHECK_LATER: str = (
-        ". The speed check did not pass right now (see the line above); the app uses DPDFNet "
-        "until it does."
+    MSG_NOT_STARTED_HINT: str = (
+        " (the reason is in the lines above); the app uses DPDFNet until Inworld starts."
     )
 
     def __init__(
@@ -133,7 +132,8 @@ class InworldRuntimeInstaller(IRuntimeInstaller):
             expected = json.dumps(InworldRuntimeLocator.s_ExpectedStamp(), indent=2)
             AtomicFileWriter.s_Write(stamp, expected.encode("utf-8"))
             verified = self.m_verify()
-            note = "" if verified.m_is_ok() else self.MSG_CHECK_LATER
+            failed = f". {verified.m_get_message()}{self.MSG_NOT_STARTED_HINT}"
+            note = "" if verified.m_is_ok() else failed
             return ServiceResult.s_Ok(True, RuntimeInstallSteps.MSG_INWORLD_INSTALLED + note)
         except Exception as exc:
             message = f"{RuntimeInstallSteps.MSG_STEP_FAILED}: {exc}"
