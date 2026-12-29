@@ -14,7 +14,7 @@ from src.config.settings_schema_migrator import SettingsSchemaMigrator
 from src.config.ui_window_settings import UiWindowSettings
 from src.config.user_settings_document import UserSettingsDocument
 from src.dsp_core import ServiceResult, StatusCode
-from src.dsp_graph import AuditionSelection, GraphEdge
+from src.dsp_graph import AuditionMode, AuditionSelection, GraphEdge
 
 
 class SettingsDocumentReader:
@@ -237,7 +237,7 @@ class SettingsDocumentReader:
             if section is None:
                 return None
             raw_mode = section.get(keys.MODE)
-            mode = AuditionSelection.s_TryParseMode(raw_mode) if raw_mode is not None else None
+            mode = AuditionMode.s_TryFromStr(raw_mode) if raw_mode is not None else None
             if raw_mode is not None and mode is None:
                 refused.append(f"{message} ({keys.MODE})")
             selected = section.get(keys.SELECTED_NODE_IDS)

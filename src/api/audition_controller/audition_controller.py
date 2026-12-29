@@ -22,6 +22,7 @@ from src.dsp_core import ServiceResult, StatusCode
 from src.dsp_graph import (
     AudioPipelineService,
     AuditionConstants,
+    AuditionMode,
     AuditionSelection,
     INodeGraphView,
 )
@@ -121,7 +122,7 @@ class AuditionController(BaseApiController):
             raw_mode = payload.get(AuditionConstants.KEY_MODE)
             parsed_mode = None
             if raw_mode is not None:
-                parsed_mode = AuditionSelection.s_TryParseMode(raw_mode)
+                parsed_mode = AuditionMode.s_TryFromStr(raw_mode)
                 if parsed_mode is None:
                     return ServiceResult.s_Err(
                         AuditionConstants.MSG_INVALID_AUDITION_MODE,

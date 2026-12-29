@@ -23,22 +23,6 @@ class AuditionSelection:
             pass
 
     @staticmethod
-    def s_TryParseMode(raw: object) -> AuditionMode | None:
-        """Parse an optional explicit audition mode string into AuditionMode."""
-        try:
-            if not isinstance(raw, str):
-                return None
-            cleaned = raw.strip().lower()
-            for member in AuditionMode:
-                if member.value == cleaned:
-                    return member
-            return None
-        except Exception:
-            return None
-        finally:
-            pass
-
-    @staticmethod
     def s_FromNodeIds(
         node_ids: list[str] | tuple[str, ...],
         explicit_mode: AuditionMode | None = None,

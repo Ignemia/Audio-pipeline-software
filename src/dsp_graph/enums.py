@@ -2,8 +2,10 @@
 
 from enum import Enum
 
+from src.dsp_core import TextEnum
 
-class AuditionMode(Enum):
+
+class AuditionMode(TextEnum):
     """Four interactive audition states matching canvas node selection."""
 
     MASTER_OUTPUT = "output"
