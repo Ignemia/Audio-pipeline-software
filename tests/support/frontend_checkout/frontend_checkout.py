@@ -60,6 +60,7 @@ class FrontendCheckout:
     LOCK_FILE: str = "frontend/package-lock.json"
     BUILT_PAGE: str = "frontend/webapp/dist/index.html"
     BUILT_DECK: str = "docs/plans/index.html"
+    BUILD_TIMEOUT_S: float = 60.0
 
     def __init__(self, root: Path) -> None:
         """Write the sources and the stand-ins into root."""
@@ -149,10 +150,18 @@ class FrontendCheckout:
             pass
 
     def m_build(self, *targets: str) -> tuple[int, str]:
-        """Run the builder to its end: exit code and what it said."""
+        """Run the builder to its end: exit code and what it said.
+
+        A builder that does not end is killed, so that it lets go of the temporary folder.
+        """
         try:
             builder = self.m_start(*targets)
-            output, _ = builder.communicate(timeout=60)
+            try:
+                output, _ = builder.communicate(timeout=self.BUILD_TIMEOUT_S)
+            except subprocess.TimeoutExpired as expired:
+                builder.kill()
+                output, _ = builder.communicate(timeout=self.BUILD_TIMEOUT_S)
+                raise RuntimeError(f"The builder did not end; it said:\n{output}") from expired
             return builder.returncode, output
         except Exception:
             raise
