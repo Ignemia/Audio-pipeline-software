@@ -166,7 +166,7 @@ test('the pill says all OK, counts the faults or counts the filters with a probl
   assert.match(healthPillView(faults).title, /^Errors since the start: 3\..*\nLast error: gate: boom$/);
   const degraded = health({ degraded: true, bypassed_nodes: ['gate (audition)'], failing_nodes: ['hpf'], consecutive_errors: 2 });
   assert.deepEqual(pill(degraded), ['is-degraded', 'Filter problem (2)']);
-  assert.match(healthPillView(degraded).title, /errors: Noise Gate \(audition\)\. Tried again .*\nErrors now: High-Pass Filter\nErrors in a row: 2/);
+  assert.match(healthPillView(degraded).title, /errors: Noise Gate \(monitor\)\. Tried again .*\nErrors now: High-Pass Filter\nErrors in a row: 2/);
   assert.deepEqual(pill(health({ degraded: true })), ['is-degraded', 'Filter problem']);
 });
 

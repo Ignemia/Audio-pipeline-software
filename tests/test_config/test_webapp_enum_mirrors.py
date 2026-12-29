@@ -18,6 +18,7 @@ from src.config.enums import UsageProfile
 from src.config.import_report_constants.enums import ImportAction
 from src.dsp_core import NodeConfigMode, NodeIds, VoiceActivityState
 from src.dsp_graph.enums import AuditionMode, InputPortRole
+from src.dsp_graph.pipeline_fault_summary import PipelineFaultSummary
 from src.dsp_inference.enums import ModelAssetId
 from src.dsp_math import LevelDetectMode
 from src.dsp_nodes.aec.enums import AecDelayMode, AecOperatingState
@@ -143,6 +144,10 @@ class TestWebappEnumMirrors:
                 (
                     "workstation/speakerCapture.ts",
                     f"CAPTURE_LOST = '{LoopbackCaptureState.LOST.value}';",
+                ),
+                (
+                    "constants/dspHealthUiConstants.ts",
+                    f"MONITOR_COPY_MARK = '{PipelineFaultSummary.AUDITION_ID_SUFFIX}';",
                 ),
                 (
                     "constants/micConstants.ts",

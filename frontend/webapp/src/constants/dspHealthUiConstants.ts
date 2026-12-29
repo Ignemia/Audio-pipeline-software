@@ -14,6 +14,8 @@ export class DspHealthUiConstants {
   static readonly KEY_NODE_ID = 'node_id';
   static readonly KEY_TOTAL_FAILURES = 'total_failures';
   static readonly KEY_ACTIVE = 'active';
+  /** PipelineFaultSummary.AUDITION_ID_SUFFIX: the copy of a filter that only the monitor hears. */
+  static readonly MONITOR_COPY_MARK = ' (audition)';
 
   static LABEL_HEALTHY = 'All OK';
   static LABEL_DEGRADED = 'Filter problem';
@@ -23,6 +25,7 @@ export class DspHealthUiConstants {
   static BADGE_AUTO_BYPASS = 'SWITCHED OFF';
   static BADGE_FAULT = 'PROBLEM';
   static BADGE_RECOVERED = 'RECOVERED';
+  static readonly MONITOR_COPY_WORDS = ' (monitor)';
   static readonly DIALOG_TITLE = 'What the app reports';
   static TOOLTIP_HEALTHY = 'All filters work.';
   static readonly TOOLTIP_WARNINGS = 'What the app warns about:';

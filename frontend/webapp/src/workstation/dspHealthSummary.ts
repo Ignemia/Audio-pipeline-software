@@ -85,11 +85,12 @@ function lastErrorOf(summary: DspHealthSummary | null, entry: FaultedNode | unde
   return summary ? summary.lastError : '';
 }
 
-/** Nodes of the report by the names on their cards; the copy that only the monitor hears keeps its mark. */
+/** Nodes of the report by the names on their cards; the copy that only the monitor hears is marked. */
 function nodeNames(ids: string[]): string {
   return ids.map((entry) => {
-    const [id, ...mark] = entry.split(' ');
-    return [NODE_CATALOG_META[id as NodeId]?.title ?? id, ...mark].join(' ');
+    const isMonitorCopy = entry.endsWith(DspHealthUiConstants.MONITOR_COPY_MARK);
+    const id = isMonitorCopy ? entry.slice(0, -DspHealthUiConstants.MONITOR_COPY_MARK.length) : entry;
+    return `${NODE_CATALOG_META[id as NodeId]?.title ?? id}${isMonitorCopy ? DspHealthUiConstants.MONITOR_COPY_WORDS : ''}`;
   }).join(', ');
 }
 
