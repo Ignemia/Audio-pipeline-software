@@ -7,8 +7,10 @@ import numpy as np
 import pytest
 from scipy.io import wavfile
 
+from src.dsp_inference import ModelAssetId
 from src.dsp_nodes.speech_gate import SpeechGateNode, VadExecutionMode
 from tests.support.gate_segment_validator import GateSegmentValidator
+from tests.support.required_model_file import RequiredModelFile
 from tests.support.speech_gate_harness import SpeechGateHarness as H
 from tests.support.speech_gate_test_constants import SpeechGateTestConstants as K
 from tests.support.speech_label_reader import SpeechLabelReader
@@ -56,6 +58,8 @@ class TestGateLabeledCorpus:
             backend = (
                 K.BACKEND_SILERO if importlib.util.find_spec("onnxruntime") else K.BACKEND_HEURISTIC
             )
+            if backend == K.BACKEND_SILERO:
+                RequiredModelFile.s_Path(ModelAssetId.SILERO)
             failures: list[str] = []
             for wav, label in pairs:
                 sig, rate = self.c_Mono(wav)
@@ -72,8 +76,7 @@ class TestGateLabeledCorpus:
                         K.KEY_SMOOTH: 0.0,
                     }
                 )
-                if res.m_is_err():
-                    pytest.skip(f"backend {backend} unavailable: {res.m_get_message()}")
+                assert res.m_is_ok(), f"{backend}: {res.m_get_message()}"
                 out = H.s_Run(node, sig)
                 lag = int(LOOK_MS * rate / 1000)
                 ref = np.concatenate((np.zeros(lag, np.float32), sig))[: sig.shape[0]]

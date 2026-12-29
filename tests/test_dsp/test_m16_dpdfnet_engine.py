@@ -5,17 +5,13 @@ from typing import Any
 import numpy as np
 import pytest
 
-from src.dsp_inference import (
-    ModelAssetCatalog,
-    ModelAssetId,
-    ModelAssetLocator,
-    OnnxSessionHost,
-)
+from src.dsp_inference import ModelAssetId
 from src.dsp_nodes.denoise import DpdfNetEngine
 from tests.support import SampleAudio
 from tests.support.denoise_harness import DenoiseHarness
 from tests.support.dpdf_net_reference_loop import DpdfNetReferenceLoop
 from tests.support.fake_dpdf_net_session_host import FakeDpdfNetSessionHost
+from tests.support.required_model_file import RequiredModelFile
 
 
 class TestDpdfNetEngine:
@@ -23,14 +19,9 @@ class TestDpdfNetEngine:
 
     @staticmethod
     def c_ModelPath(model_id: str) -> str:
-        """Return the verified model file, or skip."""
+        """Return the verified model file, or skip when it is not installed."""
         try:
-            spec = ModelAssetCatalog.s_Get(model_id).m_get_data()
-            assert spec is not None
-            found = ModelAssetLocator().m_resolve(spec)
-            if found.m_is_err() or not OnnxSessionHost.s_IsRuntimeAvailable():
-                pytest.skip(f"{model_id} or onnxruntime is not installed")
-            return str(found.m_get_data())
+            return RequiredModelFile.s_Path(ModelAssetId(model_id))
         except Exception:
             raise
         finally:

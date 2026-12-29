@@ -1,12 +1,12 @@
 """Builds VAD runners and the signals and scores their tests share."""
 
-import importlib.util
 from typing import Any
 
 import numpy as np
-import pytest
 
+from src.dsp_inference import ModelAssetId
 from src.dsp_nodes.speech_gate import VadBackendId, VadRunnerFactory
+from tests.support.required_model_file import RequiredModelFile
 from tests.support.speech_gate_test_constants import SpeechGateTestConstants
 
 
@@ -15,16 +15,12 @@ class VadRunnerFixtures:
 
     @staticmethod
     def s_Make(backend: str, model_path: str = "") -> Any:
-        """Create a runner through VadRunnerFactory or skip (absent model / onnxruntime)."""
+        """Create a runner through VadRunnerFactory; skip only without model file or onnxruntime."""
         try:
-            if (
-                backend == SpeechGateTestConstants.BACKEND_SILERO
-                and importlib.util.find_spec("onnxruntime") is None
-            ):
-                pytest.skip("onnxruntime not installed")
+            if backend == SpeechGateTestConstants.BACKEND_SILERO:
+                RequiredModelFile.s_Path(ModelAssetId.SILERO)
             res = VadRunnerFactory.s_Create(VadBackendId.s_TryFromStr(backend), model_path)
-            if res.m_is_err():
-                pytest.skip(f"backend {backend} unavailable: {res.m_get_message()}")
+            assert res.m_is_ok(), f"{backend}: {res.m_get_message()}"
             return res.m_get_data()
         except Exception:
             raise
