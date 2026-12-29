@@ -17,12 +17,11 @@ class TestNodeTelemetry:
             pass
 
     def test_timing_conversions(self) -> None:
-        """Verify nanoseconds to microseconds and milliseconds conversions."""
+        """Verify nanoseconds to microseconds conversion."""
         try:
             self.telemetry.m_update_timing(1_500_000)
             assert self.telemetry.m_get_execution_time_ns() == 1_500_000
             assert abs(self.telemetry.m_get_execution_time_us() - 1500.0) < 1e-6
-            assert abs(self.telemetry.m_get_execution_time_ms() - 1.5) < 1e-6
         except Exception:
             raise
         finally:

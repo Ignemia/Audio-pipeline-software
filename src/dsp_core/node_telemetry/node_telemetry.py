@@ -88,15 +88,6 @@ class NodeTelemetry:
         finally:
             pass
 
-    def m_get_execution_time_ms(self) -> float:
-        """Return last execution time in milliseconds."""
-        try:
-            return self.__m_execution_time_ns / DspBaseConstants.NS_PER_MS
-        except Exception:
-            return 0.0
-        finally:
-            pass
-
     def m_is_bypassed(self) -> bool:
         """Return True if node was bypassed on the last processing cycle."""
         try:
@@ -130,9 +121,7 @@ class NodeTelemetry:
         try:
             out = {
                 TelemetryKeys.NODE_ID: self.__m_node_id,
-                TelemetryKeys.EXECUTION_TIME_NS: self.__m_execution_time_ns,
                 TelemetryKeys.EXECUTION_TIME_US: self.m_get_execution_time_us(),
-                TelemetryKeys.EXECUTION_TIME_MS: self.m_get_execution_time_ms(),
                 TelemetryKeys.PEAK_DBFS: self.__m_peak_dbfs,
                 TelemetryKeys.RMS_DBFS: self.__m_rms_dbfs,
                 TelemetryKeys.IS_BYPASSED: self.__m_is_bypassed,
