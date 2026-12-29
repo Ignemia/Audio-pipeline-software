@@ -13,8 +13,8 @@ Phase 3 baseline of 2026-12-04, which covers everything before it.
 - A click on **The app does not answer** in the status bar opens what to do.
 - When AI Denoise removes no noise, because the PC is too slow, a model is missing or something failed, the first tab of
   its dialog says so too. Before, only the **Live** tab did.
-- After the question at the first start, the window says that others hear you only once you choose a virtual input under
-  **Virtual Output**. While a virtual input is in use, it shows the delay for OBS as before.
+- After the question at the first start, the window says to choose a virtual input under **Virtual Output**, so that
+  others hear you with the filters. While a virtual input is in use, it shows the delay for OBS as before.
 - When your microphone only delivers telephone quality, that question names the microphone and says that you can choose
   another one in Settings.
 - When a speech detector that you choose does not load, the message says why, and that the present one goes on.
