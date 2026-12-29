@@ -9,7 +9,7 @@ class PresetCatalog:
     PRESETS: ClassVar[dict[str, dict[str, object]]] = {}
 
     @classmethod
-    def c_GetPreset(cls, preset_id: object) -> dict[str, object] | None:
+    def s_GetPreset(cls, preset_id: object) -> dict[str, object] | None:
         """Return a copy of a preset's values, or None; case and outer spaces do not matter."""
         try:
             if not isinstance(preset_id, str):

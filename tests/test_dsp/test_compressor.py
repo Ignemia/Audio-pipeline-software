@@ -140,7 +140,7 @@ class TestCompressorNode:
             lv = np.arange(-70.0, 6.01, 0.25, dtype=np.float64)
             assert len(CompressorPresetCatalog.PRESETS) == 6
             for pid in CompressorPresetCatalog.PRESETS:
-                preset = CompressorPresetCatalog.c_GetPreset(pid)
+                preset = CompressorPresetCatalog.s_GetPreset(pid)
                 assert preset is not None
                 profile = CompressorMacroMapper.s_ResolveBasic(
                     whisper_boost_db=self.c_AsFloat(preset[CompressorParamKeys.WHISPER_BOOST]),
@@ -191,7 +191,7 @@ class TestCompressorNode:
         try:
             node = CompressorNode(sample_rate=self.RATE)
             node.m_set_config_mode(NodeConfigMode.BASIC)
-            preset = CompressorPresetCatalog.c_GetPreset("uniform")
+            preset = CompressorPresetCatalog.s_GetPreset("uniform")
             assert preset is not None
             for k, v in preset.items():
                 assert node.m_set_parameter(k, v).m_is_ok()

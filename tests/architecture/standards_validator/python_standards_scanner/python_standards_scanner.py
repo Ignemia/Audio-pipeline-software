@@ -261,7 +261,9 @@ class PythonStandardsScanner:
                     )
                     is_valid = False
             elif not is_exempt and not name.startswith("test_"):
-                if Ast_Has_Decorator(func_node, "staticmethod"):
+                is_static = Ast_Has_Decorator(func_node, "staticmethod")
+                if is_static or Ast_Has_Decorator(func_node, "classmethod"):
+                    kind = "Static" if is_static else "Class"
                     if not (
                         self.__RE_STATIC.match(name) or self.__RE_CLASS_STATIC.match(name)
                     ):
@@ -271,20 +273,8 @@ class PythonStandardsScanner:
                                 ViolationSeverity.ERROR,
                                 rel_str,
                                 func_node.lineno,
-                                f"Static method '{name}' must use "
+                                f"{kind} method '{name}' must use "
                                 f"s_UpperCamelCase or c_UpperCamelCase",
-                            )
-                        )
-                        is_valid = False
-                elif Ast_Has_Decorator(func_node, "classmethod"):
-                    if not self.__RE_CLASS_STATIC.match(name):
-                        violations.append(
-                            StandardsViolation(
-                                StandardsRuleId.NAMING_CONVENTION,
-                                ViolationSeverity.ERROR,
-                                rel_str,
-                                func_node.lineno,
-                                f"Class method '{name}' must use c_UpperCamelCase",
                             )
                         )
                         is_valid = False

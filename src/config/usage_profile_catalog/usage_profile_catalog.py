@@ -41,7 +41,7 @@ class UsageProfileCatalog:
     def c_SpeechGate(preset: SpeechGatePresetId) -> dict[str, object]:
         """Return a speech gate preset with the short lookahead for conversations."""
         try:
-            values = SpeechGatePresetCatalog.c_GetPreset(preset.value)
+            values = SpeechGatePresetCatalog.s_GetPreset(preset.value)
             if values is None:
                 raise ValueError(f"No speech gate preset: {preset.value}")
             return {
@@ -58,7 +58,7 @@ class UsageProfileCatalog:
     def c_Denoise(preset: DenoisePresetId) -> dict[str, object]:
         """Return the limit and the name of a denoise preset."""
         try:
-            values = DenoisePresetCatalog.c_GetPreset(preset.value)
+            values = DenoisePresetCatalog.s_GetPreset(preset.value)
             if values is None:
                 raise ValueError(f"No denoise preset: {preset.value}")
             return values

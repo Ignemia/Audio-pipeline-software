@@ -104,7 +104,7 @@ class TestPeakLimiterNode:
             isp = (2.0 * np.sin(2.0 * math.pi * 0.25 * idx + math.pi / 4.0)).astype(np.float32)
 
             for pid in LimiterPresetCatalog.PRESETS:
-                preset = LimiterPresetCatalog.c_GetPreset(pid)
+                preset = LimiterPresetCatalog.s_GetPreset(pid)
                 assert preset is not None
                 ceiling = self.c_AsFloat(preset[LimiterParamKeys.CEILING])
 
@@ -147,7 +147,7 @@ class TestPeakLimiterNode:
         """Verify preset batch timings and standalone reactionMode toggle behavior."""
         try:
             node = PeakLimiterNode(sample_rate=self.RATE)
-            loud_max = LimiterPresetCatalog.c_GetPreset("loud_max")
+            loud_max = LimiterPresetCatalog.s_GetPreset("loud_max")
             assert loud_max is not None
             assert node.m_apply_parameter_batch(loud_max).m_is_ok()
             params = node.m_get_all_parameters()

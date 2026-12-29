@@ -65,11 +65,11 @@ class TestValues:
             PRESETS: ClassVar[dict[str, dict[str, object]]] = {"calm": {"gain": 1.0}}
 
         try:
-            found = _Presets.c_GetPreset(" Calm ")
+            found = _Presets.s_GetPreset(" Calm ")
             assert found == {"gain": 1.0}
             found["gain"] = 9.0
-            assert _Presets.c_GetPreset("calm") == {"gain": 1.0}
-            assert _Presets.c_GetPreset("loud") is None and _Presets.c_GetPreset(None) is None
+            assert _Presets.s_GetPreset("calm") == {"gain": 1.0}
+            assert _Presets.s_GetPreset("loud") is None and _Presets.s_GetPreset(None) is None
             assert tuple(_Presets.PRESETS) == ("calm",) and PresetCatalog.PRESETS == {}
         except Exception:
             raise

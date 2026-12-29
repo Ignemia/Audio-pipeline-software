@@ -273,7 +273,7 @@ class SpeechGateParameterConfig:
         """Load the preset's owned keys (custom keeps current values)."""
         try:
             params[SpeechGateParamKeys.PRESET] = preset
-            values = SpeechGatePresetCatalog.c_GetPreset(preset)
+            values = SpeechGatePresetCatalog.s_GetPreset(preset)
             if values is None:
                 return True
             for key, value in values.items():

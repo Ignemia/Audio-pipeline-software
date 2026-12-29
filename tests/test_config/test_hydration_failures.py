@@ -133,7 +133,7 @@ class TestHydrationFailures:
     ) -> None:
         """A profile is not offered for use with the defaults in place of its preset."""
         try:
-            monkeypatch.setattr(SpeechGatePresetCatalog, "c_GetPreset", lambda _name: None)
+            monkeypatch.setattr(SpeechGatePresetCatalog, "s_GetPreset", lambda _name: None)
 
             result = UsageProfileCatalog.s_Get(UsageProfile.LIGHT_GAMING)
 

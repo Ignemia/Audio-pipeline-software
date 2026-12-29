@@ -281,7 +281,8 @@ class TestPythonStandardsScanner:
             ("staticmethod", "c_Make", True),
             ("staticmethod", "m_make", False),
             ("classmethod", "c_Make", True),
-            ("classmethod", "s_Make", False),
+            ("classmethod", "s_Make", True),
+            ("classmethod", "m_make", False),
             ("property", "m_value", True),
             ("property", "value", False),
         ],
@@ -289,7 +290,7 @@ class TestPythonStandardsScanner:
     def test_reports_method_names_that_do_not_fit_their_kind(
         self, tmp_path: Path, decorator: str, name: str, is_allowed: bool
     ) -> None:
-        """s_ and c_ belong to static methods, c_ to class methods and m_ to the others."""
+        """s_ and c_ belong to static and class methods and m_ to the others."""
         try:
             source = self.c_ClassFile(
                 f"    @{decorator}\n    def {name}(self) -> bool:\n{METHOD_SHELL}"
