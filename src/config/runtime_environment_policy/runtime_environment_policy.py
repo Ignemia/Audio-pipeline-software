@@ -223,26 +223,3 @@ class RuntimeEnvironmentPolicy:
             return list(edges)
         finally:
             pass
-
-    def m_build_default_edges(
-        self,
-        implemented_order: tuple[str, ...],
-        input_id: str,
-        output_id: str,
-    ) -> list[GraphEdge]:
-        """Wire the implemented nodes from input to output, without the opt-in ones."""
-        try:
-            if len(implemented_order) < EnvironmentConstants.MIN_CHAIN_NODES:
-                return []
-            left_out = (input_id, output_id, *EnvironmentConstants.OPT_IN_NODES)
-            chain = [nid for nid in implemented_order if nid not in left_out]
-            ordered = (
-                [input_id, *chain, output_id]
-                if input_id in implemented_order and output_id in implemented_order
-                else list(implemented_order)
-            )
-            return GraphEdge.s_Chain(ordered)
-        except Exception:
-            return []
-        finally:
-            pass

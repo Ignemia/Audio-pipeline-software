@@ -13,6 +13,7 @@ from src.app import (
 )
 from src.audio import DeviceDiscoveryService, RecorderConstants, TrackKind
 from src.config import (
+    DefaultDocumentSource,
     EnvironmentConstants,
     EnvironmentJsonKeys,
     RuntimeEnvironmentMode,
@@ -114,15 +115,14 @@ class TestRuntimeEnvironmentPolicy:
     def test_auto_chains_implemented_nodes_progressively(self) -> None:
         """Verify default edge builder links implemented nodes sequentially."""
         try:
-            policy = RuntimeEnvironmentPolicy(mode=RuntimeEnvironmentMode.IMPLEMENTED_ONLY)
-            baseline_edges = policy.m_build_default_edges(
+            baseline_edges = DefaultDocumentSource.s_BuildDefaultEdges(
                 ("input", "output"), "input", "output"
             )
             assert [(e.m_source_id, e.m_target_id) for e in baseline_edges] == [
                 ("input", "output")
             ]
 
-            progressed_edges = policy.m_build_default_edges(
+            progressed_edges = DefaultDocumentSource.s_BuildDefaultEdges(
                 ("input", "hpf", "gate", "output"),
                 "input",
                 "output",

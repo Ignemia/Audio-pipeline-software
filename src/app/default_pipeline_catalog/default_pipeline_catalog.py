@@ -2,7 +2,11 @@
 
 from src.app.console_notice import ConsoleNotice
 from src.app.launcher_constants import LauncherConstants
-from src.config import RuntimeEnvironmentMode, RuntimeEnvironmentPolicy
+from src.config import (
+    DefaultDocumentSource,
+    RuntimeEnvironmentMode,
+    RuntimeEnvironmentPolicy,
+)
 from src.dsp_core import DspBaseConstants, NodeImplementationStatus, NodeMeta, NodeRegistry
 from src.dsp_graph import AudioGraphService, GraphEdge
 from src.dsp_nodes.default_node_catalog import DefaultNodeCatalog
@@ -101,7 +105,9 @@ class DefaultPipelineCatalog:
             ]
             usable = [node_id for node_id in chain if node_id in registered]
             if policy.m_is_implemented_only():
-                edges = policy.m_build_default_edges(tuple(usable), chain[0], chain[-1])
+                edges = DefaultDocumentSource.s_BuildDefaultEdges(
+                    tuple(usable), chain[0], chain[-1]
+                )
             else:
                 edges = GraphEdge.s_Chain(usable)
             wired = graph.m_replace_edges(edges)
