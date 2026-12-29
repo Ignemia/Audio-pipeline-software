@@ -3,6 +3,7 @@
 import pytest
 
 from src.app import DefaultPipelineCatalog
+from src.app.launcher_constants import LauncherConstants
 from src.config import RuntimeEnvironmentMode, RuntimeEnvironmentPolicy
 from src.dsp_core import NodeIds, NodeRegistry, ServiceResult
 from src.dsp_nodes.compressor import CompressorNode
@@ -62,7 +63,8 @@ class TestDefaultPipelineCatalog:
         """An app that could only be silent says so instead of starting."""
         try:
             self.c_Break(monkeypatch, VirtualOutputNode)
-            with pytest.raises(RuntimeError, match="could not be built"):
+            told = LauncherConstants.MSG_CHAIN_FAILED.format(reason="")
+            with pytest.raises(RuntimeError, match=told):
                 DefaultPipelineCatalog.s_BuildGraph(RuntimeEnvironmentPolicy(mode=mode))
             assert f"'{NodeIds.OUTPUT}'" in capsys.readouterr().err
         except Exception:
