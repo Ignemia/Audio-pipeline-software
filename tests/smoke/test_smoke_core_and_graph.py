@@ -22,7 +22,7 @@ class TestSmokeCoreAndGraph:
     """Registry, resolver, and pipeline on real audio."""
 
     def test_registry_creates_and_runs_every_node(self) -> None:
-        """Verify every registered node initializes and outputs bounded finite samples."""
+        """Verify every registered node, as it is created, hands the voice on within bounds."""
         try:
             registry = NodeRegistry()
             assert DefaultNodeCatalog.s_RegisterAll(registry).m_is_ok()
@@ -31,6 +31,9 @@ class TestSmokeCoreAndGraph:
                 node = registry.m_create(meta.m_node_id, SmokeConstants.RATE).m_get_data()
                 out = Smoke_Run_Blocks(node, clip)
                 assert out.shape == clip.shape and np.isfinite(out).all(), meta.m_node_id
+                peak = float(np.max(np.abs(out)))
+                in_bounds = SmokeConstants.AUDIBLE_PEAK <= peak <= SmokeConstants.PEAK_LIMIT
+                assert in_bounds, f"{meta.m_node_id}: {peak}"
         except Exception:
             raise
         finally:

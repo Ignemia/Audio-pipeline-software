@@ -37,14 +37,13 @@ class TestSpeechProbabilitySmoother:
             pass
 
     def test_nan_input_does_not_poison_state(self) -> None:
-        """A NaN raw probability keeps the previous smoothed value finite."""
+        """A NaN raw probability keeps the previous smoothed value; the next one counts again."""
         try:
             sm = SpeechProbabilitySmoother()
             sm.m_configure(smooth_ms=20.0, hop_ms=32.0)
             sm.m_reset(0.3)
-            out = sm.m_step(float("nan"))
-            assert math.isfinite(out) and 0.0 <= out <= 1.0
-            assert math.isfinite(sm.m_step(0.5))
+            assert sm.m_step(float("nan")) == 0.3
+            assert 0.3 < sm.m_step(0.5) < 0.5
         except Exception:
             raise
         finally:
