@@ -15,16 +15,16 @@ class DecoupledGainEnvelope:
     def __init__(self) -> None:
         """Start without reduction or boost, with coefficients that do not smooth."""
         try:
-            self.__m_a_att: float = DspConstants.ZERO
-            self.__m_a_rel_fast: float = DspConstants.ZERO
-            self.__m_a_rel_slow: float = DspConstants.ZERO
-            self.__m_a_charge: float = DspConstants.ZERO
-            self.__m_a_up_in: float = DspConstants.ZERO
-            self.__m_a_up_out: float = DspConstants.ZERO
-            self.__m_y1_fast: float = DspConstants.ZERO
-            self.__m_y1_slow: float = DspConstants.ZERO
-            self.__m_y_l: float = DspConstants.ZERO
-            self.__m_up_smooth: float = DspConstants.ZERO
+            self.__m_attack_coeff: float = DspConstants.ZERO
+            self.__m_release_coeff: float = DspConstants.ZERO
+            self.__m_slow_decay_coeff: float = DspConstants.ZERO
+            self.__m_slow_charge_coeff: float = DspConstants.ZERO
+            self.__m_boost_rise_coeff: float = DspConstants.ZERO
+            self.__m_boost_fall_coeff: float = DspConstants.ZERO
+            self.__m_fast_release_state: float = DspConstants.ZERO
+            self.__m_slow_release_state: float = DspConstants.ZERO
+            self.__m_release_state: float = DspConstants.ZERO
+            self.__m_boost_state: float = DspConstants.ZERO
         except Exception as exc:
             raise RuntimeError("Failed to initialize DecoupledGainEnvelope") from exc
         finally:
@@ -45,12 +45,12 @@ class DecoupledGainEnvelope:
             coeffs = (attack, release, slow_decay, slow_charge, boost_rise, boost_fall)
             if not all(DspConstants.ZERO <= coeff < DspConstants.UNITY for coeff in coeffs):
                 return False
-            self.__m_a_att = attack
-            self.__m_a_rel_fast = release
-            self.__m_a_rel_slow = slow_decay
-            self.__m_a_charge = slow_charge
-            self.__m_a_up_in = boost_rise
-            self.__m_a_up_out = boost_fall
+            self.__m_attack_coeff = attack
+            self.__m_release_coeff = release
+            self.__m_slow_decay_coeff = slow_decay
+            self.__m_slow_charge_coeff = slow_charge
+            self.__m_boost_rise_coeff = boost_rise
+            self.__m_boost_fall_coeff = boost_fall
             return True
         except Exception:
             return False
@@ -75,21 +75,21 @@ class DecoupledGainEnvelope:
                 return True
             gr_list = gr_target[:num_samples].tolist()
             up_list = up_target[:num_samples].tolist()
-            y1_fast = self.__m_y1_fast
-            y1_slow = self.__m_y1_slow
-            release_state = self.__m_y_l
-            up_smooth = self.__m_up_smooth
-            att_coeff = self.__m_a_att
+            y1_fast = self.__m_fast_release_state
+            y1_slow = self.__m_slow_release_state
+            release_state = self.__m_release_state
+            up_smooth = self.__m_boost_state
+            att_coeff = self.__m_attack_coeff
             one_minus_att = DspConstants.UNITY - att_coeff
-            rel_fast_coeff = self.__m_a_rel_fast
+            rel_fast_coeff = self.__m_release_coeff
             one_minus_rel_fast = DspConstants.UNITY - rel_fast_coeff
-            rel_slow_coeff = self.__m_a_rel_slow
+            rel_slow_coeff = self.__m_slow_decay_coeff
             one_minus_rel_slow = DspConstants.UNITY - rel_slow_coeff
-            charge_coeff = self.__m_a_charge
+            charge_coeff = self.__m_slow_charge_coeff
             one_minus_charge = DspConstants.UNITY - charge_coeff
-            up_in_coeff = self.__m_a_up_in
+            up_in_coeff = self.__m_boost_rise_coeff
             one_minus_up_in = DspConstants.UNITY - up_in_coeff
-            up_out_coeff = self.__m_a_up_out
+            up_out_coeff = self.__m_boost_fall_coeff
             one_minus_up_out = DspConstants.UNITY - up_out_coeff
 
             for idx in range(num_samples):
@@ -110,10 +110,10 @@ class DecoupledGainEnvelope:
                     up_smooth = up_out_coeff * up_smooth + one_minus_up_out * target_up
                 out_up[idx] = up_smooth
 
-            self.__m_y1_fast = y1_fast
-            self.__m_y1_slow = y1_slow
-            self.__m_y_l = release_state
-            self.__m_up_smooth = up_smooth
+            self.__m_fast_release_state = y1_fast
+            self.__m_slow_release_state = y1_slow
+            self.__m_release_state = release_state
+            self.__m_boost_state = up_smooth
             return True
         except Exception as exc:
             raise RuntimeError(f"DecoupledGainEnvelope failed: {exc}") from exc
@@ -123,10 +123,10 @@ class DecoupledGainEnvelope:
     def m_reset(self) -> bool:
         """Zero out fast/slow release, attack, and upward boost envelope states."""
         try:
-            self.__m_y1_fast = DspConstants.ZERO
-            self.__m_y1_slow = DspConstants.ZERO
-            self.__m_y_l = DspConstants.ZERO
-            self.__m_up_smooth = DspConstants.ZERO
+            self.__m_fast_release_state = DspConstants.ZERO
+            self.__m_slow_release_state = DspConstants.ZERO
+            self.__m_release_state = DspConstants.ZERO
+            self.__m_boost_state = DspConstants.ZERO
             return True
         except Exception:
             return False
