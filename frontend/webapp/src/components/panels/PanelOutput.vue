@@ -33,7 +33,7 @@ const smoothing = computed(() => smoothingSlider(num(props.nodeState.gainSmoothM
             <span class="ra-param-name-wrap"><span>Output Volume Cap (Ceiling)</span><HelpBtn help-key="io_cap" /></span>
             <span id="val-io-cap" class="ra-param-val">{{ outCap.toFixed(1) }} dBFS</span>
           </div>
-          <input type="range" class="ra-param-slider" min="-36" max="0" step="0.5" :value="outCap" @input="nodeState.outputCap = parseFloat(inputValue($event))">
+          <input type="range" aria-label="Output Volume Cap (Ceiling)" class="ra-param-slider" min="-36" max="0" step="0.5" :value="outCap" @input="nodeState.outputCap = parseFloat(inputValue($event))">
         </div>
         <ParamSlider v-if="adv" class="ra-param-card--wide" :slider="smoothing" @change="nodeState.gainSmoothMs = $event" />
       </template>

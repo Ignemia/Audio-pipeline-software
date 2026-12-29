@@ -140,8 +140,8 @@ function toggleV(): void {
             @focus="target($event).select()"
             @change="changeEqBandCount(target($event).value)"
             @keydown.enter="target($event).blur()">
-          <div class="ra-eq-quick-chips">
-            <button v-for="n in BAND_COUNT_CHOICES" :key="n" type="button" class="ra-eq-chip-btn" :class="{ 'is-active': count === n }" @click="changeEqBandCount(n)">{{ n }}</button>
+          <div class="ra-eq-quick-chips" role="group" aria-label="Number of bands">
+            <button v-for="n in BAND_COUNT_CHOICES" :key="n" type="button" class="ra-eq-chip-btn" :class="{ 'is-active': count === n }" :aria-pressed="count === n" @click="changeEqBandCount(n)">{{ n }}</button>
           </div>
         </div>
       </div>
@@ -155,13 +155,13 @@ function toggleV(): void {
             </select>
           </div>
           <div class="ra-eq-lock-group">
-            <button id="btn-eq-lock-freq" type="button" class="ra-eq-toggle-btn" :class="hLocked ? 'is-locked' : 'is-unlocked'"
+            <button id="btn-eq-lock-freq" type="button" class="ra-eq-toggle-btn" :class="hLocked ? 'is-locked' : 'is-unlocked'" :aria-pressed="hLocked"
               :title="hLocked ? H_LOCKED_TITLE : H_FREE_TITLE" @click="toggleH">
-              {{ hLocked ? 'Lock Freq (↔)' : 'Free Freq (↔)' }}
+              Lock frequency
             </button>
-            <button id="btn-eq-lock-gain" type="button" class="ra-eq-toggle-btn" :class="{ 'is-locked': vLocked }"
+            <button id="btn-eq-lock-gain" type="button" class="ra-eq-toggle-btn" :class="{ 'is-locked': vLocked }" :aria-pressed="vLocked"
               :title="vLocked ? V_LOCKED_TITLE : V_FREE_TITLE" @click="toggleV">
-              {{ vLocked ? 'Lock Gain (↕)' : '↕ Gain Free' }}
+              Lock gain
             </button>
           </div>
           <button type="button" class="ra-btn-adv-reset-log" title="Reset all band frequencies to standard logarithmic octave distribution" @click="resetEqFrequenciesToLog">
@@ -173,9 +173,9 @@ function toggleV(): void {
             <span class="ra-eq-toggle-status-badge" title="Basic Mode: Frequencies are fixed at standard logarithmic intervals. Switch to Advanced Mode to drag or customize frequencies.">
               Freq Fixed (Log)
             </span>
-            <button id="btn-eq-lock-gain" type="button" class="ra-eq-toggle-btn" :class="{ 'is-locked': vLocked }"
+            <button id="btn-eq-lock-gain" type="button" class="ra-eq-toggle-btn" :class="{ 'is-locked': vLocked }" :aria-pressed="vLocked"
               :title="vLocked ? V_LOCKED_TITLE : V_FREE_TITLE" @click="toggleV">
-              {{ vLocked ? 'Lock Gain (↕)' : '↕ Gain Free' }}
+              Lock gain
             </button>
           </div>
         </template>
@@ -201,9 +201,9 @@ function toggleV(): void {
           :min="-EQ_MAX_DB" :max="EQ_MAX_DB" step="0.1" :value="gainAt(i)"
           :aria-label="`${spokenHz(frequency)} gain`" :aria-valuetext="`${signedText(gainAt(i))} dB`" @input="onFaderInput(i, target($event).value)">
         <input :id="`eq-val-${i}`" type="text" class="ra-fader-val-input" :class="{ 'is-val-extreme': gainTag(gains, i) }"
-          :value="signedText(gainAt(i))" :title="GAIN_TITLE"
+          :value="signedText(gainAt(i))" :aria-label="`${spokenHz(frequency)} gain in dB`" :title="GAIN_TITLE"
           @focus="selectLater" @blur="onValBlur($event, i)" @keydown="onValKeydown($event, i)">
-        <input v-if="adv" type="text" class="ra-fader-freq-input" :class="{ 'is-lbl-extreme': gainTag(gains, i) }" :value="formatHz(frequency)"
+        <input v-if="adv" type="text" class="ra-fader-freq-input" :class="{ 'is-lbl-extreme': gainTag(gains, i) }" :value="formatHz(frequency)" :aria-label="`Frequency of the ${spokenHz(frequency)} band`"
           title="Advanced Mode: Click to type exact frequency in Hz or kHz (e.g. 80Hz, 1.2k)"
           @focus="selectLater" @blur="onFreqBlur($event, i)" @keydown="onFreqKeydown($event, i)">
         <span v-else class="ra-fader-lbl" :class="{ 'is-lbl-extreme': gainTag(gains, i) }" :title="`${frequency} Hz`">{{ formatHz(frequency) }}</span>

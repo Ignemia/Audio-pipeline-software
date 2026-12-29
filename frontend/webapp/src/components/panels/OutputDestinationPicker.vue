@@ -64,7 +64,7 @@ usePolling(refreshOutputRouting, OUTPUT_ROUTING_POLL_MS, () => bridge.online);
       <span class="ra-param-name-wrap"><span>Stream Into Virtual Input</span><HelpBtn help-key="io_stream" /></span>
       <span class="ra-param-val ra-vout-status" :class="status.cls">{{ status.text }}</span>
     </div>
-    <select v-select-face id="output-dest-select" class="ra-param-select" :disabled="!bridge.online" :value="outputRouting.masterDevice" @change="onSelect">
+    <select v-select-face aria-label="Stream Into Virtual Input" id="output-dest-select" class="ra-param-select" :disabled="!bridge.online" :value="outputRouting.masterDevice" @change="onSelect">
       <option v-for="o in options" :key="o.value" :value="o.value">{{ o.label }}</option>
     </select>
     <div class="ra-vout-row">

@@ -63,7 +63,7 @@ function setPreset(id: DenoisePresetId, presetLimit: number): void {
             <span class="ra-param-name-wrap"><span>Strength</span><HelpBtn help-key="denoise_limit" /></span>
             <span id="val-denoise-lim" class="ra-param-val">{{ denoiseStrengthText(limit) }}</span>
           </div>
-          <div class="ra-seg-options">
+          <div class="ra-seg-options" role="group" aria-label="Strength">
             <button v-for="preset in DENOISE_PRESETS" :key="preset.id" :id="`btn-denoise-preset-${preset.id}`" class="ra-seg-opt-btn" :class="{ 'is-active': nodeState.preset === preset.id }" :aria-pressed="nodeState.preset === preset.id" @click="setPreset(preset.id, preset.limit)">{{ preset.label }}</button>
           </div>
           <input id="slider-denoise-limit" type="range" class="ra-param-slider" aria-label="Noise removal strength" :min="DENOISE_LIMIT_MIN_DB" :max="DENOISE_LIMIT_MAX_DB" step="1" :value="limit" @input="setLimit(inputValue($event))">
@@ -85,7 +85,7 @@ function setPreset(id: DenoisePresetId, presetLimit: number): void {
         <template v-if="adv">
           <div class="ra-param-card">
             <div class="ra-param-label-row"><span class="ra-param-name-wrap"><span>When the PC can't keep up</span><HelpBtn help-key="denoise_fail" /></span></div>
-            <div class="ra-seg-options">
+            <div class="ra-seg-options" role="group" aria-label="When the PC can't keep up">
               <button class="ra-seg-opt-btn" :class="{ 'is-active': nodeState.failPolicy !== 'mute' }" :aria-pressed="nodeState.failPolicy !== 'mute'" @click="applyPopupToggle('failPolicy', 'dry')">Let my mic through</button>
               <button class="ra-seg-opt-btn" :class="{ 'is-active': nodeState.failPolicy === 'mute' }" :aria-pressed="nodeState.failPolicy === 'mute'" @click="applyPopupToggle('failPolicy', 'mute')">Mute</button>
             </div>

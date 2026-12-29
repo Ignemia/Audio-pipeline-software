@@ -41,7 +41,7 @@ const smoothing = computed(() => smoothingSlider(num(props.nodeState.gainSmoothM
             <span class="ra-param-name-wrap"><span>Recording Input Microphone</span><HelpBtn help-key="io_mic" /></span>
             <span id="val-input-mic-badge" class="ra-param-val">{{ micBadge }}</span>
           </div>
-          <select v-select-face id="input-mic-select" class="ra-param-select" @change="handleInputMicChange(inputValue($event))">
+          <select v-select-face aria-label="Recording Input Microphone" id="input-mic-select" class="ra-param-select" @change="handleInputMicChange(inputValue($event))">
             <option v-for="o in micOptions" :key="o.value" :value="o.value" :selected="o.value === selectedMic">{{ o.label }}</option>
           </select>
           <div v-if="isLowQuality" id="input-mic-quality" class="ra-form-hint">{{ LOW_QUALITY_MIC_HINT }}</div>
@@ -55,9 +55,9 @@ const smoothing = computed(() => smoothingSlider(num(props.nodeState.gainSmoothM
             <span class="ra-param-name-wrap"><span>5 Hz DC Offset Blocker</span><HelpBtn help-key="io_dc_block" /></span>
             <span class="ra-param-val">{{ dcOn ? 'Active' : 'Off' }}</span>
           </div>
-          <div class="ra-seg-options">
-            <button class="ra-seg-opt-btn" :class="{ 'is-active': dcOn }" @click="applyPopupToggle('dcBlock', true)">On (5 Hz)</button>
-            <button class="ra-seg-opt-btn" :class="{ 'is-active': !dcOn }" @click="applyPopupToggle('dcBlock', false)">Off</button>
+          <div class="ra-seg-options" role="group" aria-label="5 Hz DC Offset Blocker">
+            <button class="ra-seg-opt-btn" :class="{ 'is-active': dcOn }" :aria-pressed="dcOn" @click="applyPopupToggle('dcBlock', true)">On (5 Hz)</button>
+            <button class="ra-seg-opt-btn" :class="{ 'is-active': !dcOn }" :aria-pressed="!dcOn" @click="applyPopupToggle('dcBlock', false)">Off</button>
           </div>
         </div>
         <div class="ra-param-card">
@@ -65,9 +65,9 @@ const smoothing = computed(() => smoothingSlider(num(props.nodeState.gainSmoothM
             <span class="ra-param-name-wrap"><span>Polarity (180° Phase Invert)</span><HelpBtn help-key="io_polarity" /></span>
             <span class="ra-param-val">{{ phaseInv ? 'Inverted' : 'Normal (0°)' }}</span>
           </div>
-          <div class="ra-seg-options">
-            <button class="ra-seg-opt-btn" :class="{ 'is-active': !phaseInv }" @click="applyPopupToggle('phaseInvert', false)">Normal (0°)</button>
-            <button class="ra-seg-opt-btn" :class="{ 'is-active': phaseInv }" @click="applyPopupToggle('phaseInvert', true)">Invert (180°)</button>
+          <div class="ra-seg-options" role="group" aria-label="Polarity (180° Phase Invert)">
+            <button class="ra-seg-opt-btn" :class="{ 'is-active': !phaseInv }" :aria-pressed="!phaseInv" @click="applyPopupToggle('phaseInvert', false)">Normal (0°)</button>
+            <button class="ra-seg-opt-btn" :class="{ 'is-active': phaseInv }" :aria-pressed="phaseInv" @click="applyPopupToggle('phaseInvert', true)">Invert (180°)</button>
           </div>
         </div>
       </template>

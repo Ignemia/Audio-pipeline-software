@@ -56,9 +56,9 @@ watch(() => [props.nodeState.cutoff, props.nodeState.slope, props.nodeState.qFac
         <span class="ra-param-name-wrap"><span>Desk Rumble &amp; Plosive Filter</span><HelpBtn help-key="hpf_cutoff" /></span>
         <span id="val-hpf-basic" class="ra-param-val">{{ nodeState.cutoff }} Hz</span>
       </div>
-      <div class="ra-seg-options">
+      <div class="ra-seg-options" role="group" aria-label="Desk Rumble &amp; Plosive Filter">
         <button v-for="choice in HPF_CUTOFF_CHOICES" :key="choice.value" class="ra-seg-opt-btn"
-          :class="{ 'is-active': nodeState.cutoff === choice.value }" @click="applyPopupToggle('cutoff', choice.value)">{{ choice.label }}</button>
+          :class="{ 'is-active': nodeState.cutoff === choice.value }" :aria-pressed="nodeState.cutoff === choice.value" @click="applyPopupToggle('cutoff', choice.value)">{{ choice.label }}</button>
       </div>
     </div>
   </div>
@@ -71,20 +71,20 @@ watch(() => [props.nodeState.cutoff, props.nodeState.slope, props.nodeState.qFac
           <span class="ra-param-name-wrap"><span>Cutoff Frequency</span><HelpBtn help-key="hpf_cutoff" /></span>
           <span id="val-hpf-cut" class="ra-param-val">{{ nodeState.cutoff }} Hz</span>
         </div>
-        <input type="range" class="ra-param-slider" :min="HpfUiConstants.MIN_CUTOFF_HZ" :max="HpfUiConstants.MAX_CUTOFF_HZ" step="5" :value="nodeState.cutoff" @input="nodeState.cutoff = parseInt(inputValue($event))">
+        <input type="range" aria-label="Cutoff Frequency" class="ra-param-slider" :min="HpfUiConstants.MIN_CUTOFF_HZ" :max="HpfUiConstants.MAX_CUTOFF_HZ" step="5" :value="nodeState.cutoff" @input="nodeState.cutoff = parseInt(inputValue($event))">
       </div>
       <div class="ra-param-card">
         <div class="ra-param-label-row">
           <span class="ra-param-name-wrap"><span>Q Resonance Factor</span><HelpBtn help-key="hpf_q" /></span>
           <span id="val-hpf-q" class="ra-param-val">{{ Number(nodeState.qFactor ?? HpfUiConstants.NEUTRAL_Q).toFixed(3) }}</span>
         </div>
-        <input type="range" class="ra-param-slider" min="0.5" max="2.0" step="0.05" :value="nodeState.qFactor" @input="setQ(inputValue($event))">
+        <input type="range" aria-label="Q Resonance Factor" class="ra-param-slider" min="0.5" max="2.0" step="0.05" :value="nodeState.qFactor" @input="setQ(inputValue($event))">
       </div>
       <div class="ra-param-card ra-param-card--wide">
         <div class="ra-param-label-row">
           <span class="ra-param-name-wrap"><span>Filter Slope</span><HelpBtn help-key="hpf_slope" /></span>
         </div>
-        <select v-select-face class="ra-form-select" @change="nodeState.slope = inputValue($event)">
+        <select v-select-face aria-label="Filter Slope" class="ra-form-select" @change="nodeState.slope = inputValue($event)">
           <option v-for="o in SLOPES" :key="o.value" :value="o.value" :selected="nodeState.slope === o.value">{{ o.label }}</option>
         </select>
       </div>
