@@ -155,12 +155,11 @@
 }
 
 .ra-node__value {
-  overflow: hidden;
   color: var(--text-primary);
   font-size: var(--size-large);
   font-weight: 700;
   text-align: right;
-  text-overflow: ellipsis;
+  ra-ellipsis()
 }
 
 .ra-node__value.is-long {

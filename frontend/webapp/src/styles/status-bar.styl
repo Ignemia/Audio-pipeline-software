@@ -85,10 +85,9 @@
 }
 
 .ra-app-status__health {
-  overflow: hidden;
   color: var(--text-success);
   font-weight: 700;
-  text-overflow: ellipsis;
+  ra-ellipsis()
 }
 
 .ra-app-status__health.is-warn {
@@ -104,9 +103,8 @@
   max-width: 45%;
   margin-left: auto;
   padding: 0 12px;
-  overflow: hidden;
   font: 600 var(--size-base)/21px var(--font-ui);
-  text-overflow: ellipsis;
+  ra-ellipsis()
   cursor: pointer;
 }
 
