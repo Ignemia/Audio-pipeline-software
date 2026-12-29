@@ -187,20 +187,26 @@ class TestWorkerCommandExecutor:
             executor = WorkerCommandExecutor()
             worker = DrainThread(executor)
             worker.m_start()
+            started, grace = threading.Event(), threading.Event()
+            waits: list[float] = []
             try:
 
                 def slow() -> ServiceResult[str]:
-                    """Sleep briefly to outlast initial caller wait."""
+                    """Finish only after the caller's first wait has timed out."""
                     try:
-                        time.sleep(ExecutorTestConstants.SLOW_COMMAND_S)
+                        started.set()
+                        grace.wait(ExecutorTestConstants.JOIN_S)
                         return ServiceResult.s_Ok(ExecutorTestConstants.RESULT_OK)
                     except Exception:
                         raise
                     finally:
                         pass
 
-                res = executor.m_execute(slow, ExecutorTestConstants.SHORT_TIMEOUT_S)
+                wait = self.s_CountTimeoutsFrom(started, grace, waits)
+                with patch.object(PendingCommand, "m_wait", autospec=True, side_effect=wait):
+                    res = executor.m_execute(slow, ExecutorTestConstants.SHORT_TIMEOUT_S)
                 assert res.m_is_ok() and res.m_get_data() == ExecutorTestConstants.RESULT_OK
+                assert len(waits) == 2
             finally:
                 worker.m_stop()
         except Exception:
