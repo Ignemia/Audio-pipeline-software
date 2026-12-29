@@ -209,7 +209,7 @@ class SpeechGateNode(
             previous = (self.__m_cfg.m_backend, self.__m_cfg.m_model_path)
             done = [super().m_clear_parameters()]
             done.append(self.__m_cfg.m_restore_defaults(self.m_parameters))
-            done.append(self.__m_engine.m_rebuild_if_changed(previous, self.__m_cfg))
+            done.append(self.__m_engine.m_get_host().m_rebuild_if_changed(previous, self.__m_cfg))
             return all([*done, self.__m_reconfigure_dsp(), self.m_reset()])
         except Exception:
             return False
@@ -385,7 +385,7 @@ class SpeechGateNode(
     def m_prepare_vad_model(self, backend: str) -> Any:
         """Off the DSP thread: load the detector when this node is configured for backend."""
         try:
-            return self.__m_engine.m_prepare_runner(self.__m_cfg, backend)
+            return self.__m_engine.m_get_host().m_prepare_runner(self.__m_cfg, backend)
         except Exception:
             return None
         finally:
@@ -394,7 +394,7 @@ class SpeechGateNode(
     def m_reload_vad_model(self, prepared: Any) -> bool:
         """DSP thread: install the prepared detector (no restart); True when it runs."""
         try:
-            return self.__m_engine.m_reload_runner(self.__m_cfg, prepared)
+            return self.__m_engine.m_get_host().m_reload_runner(self.__m_cfg, prepared)
         except Exception:
             return False
         finally:

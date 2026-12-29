@@ -66,7 +66,7 @@ class TestSpeechGateAsyncHops:
         """Block until the worker has inferred `hops` hops (the scripted runner counts them)."""
         try:
             deadline = time.time() + WAIT_S
-            while engine.m_get_runner().m_index < hops:
+            while engine.m_get_host().m_get_runner().m_index < hops:
                 if time.time() > deadline:
                     return False
                 time.sleep(0.001)
@@ -178,7 +178,7 @@ class TestSpeechGateAsyncHops:
             assert engine.m_configure_rate(K.RATE, self.c_Config())
             block = np.zeros((hops + 1) * HOST_PER_HOP, dtype=np.float32)
             assert engine.m_run(block, hops * HOST_PER_HOP + K.RATE // 100) == hops
-            assert engine.m_get_worker().m_get_dropped_hops() == 0
+            assert engine.m_get_host().m_get_worker().m_get_dropped_hops() == 0
         except Exception:
             raise
         finally:
@@ -189,7 +189,7 @@ class TestSpeechGateAsyncHops:
         try:
             script = np.arange(1, 9, dtype=np.float32) / 10.0
             engine = self.c_Engine(script, self.c_Config())
-            worker = engine.m_get_worker()
+            worker = engine.m_get_host().m_get_worker()
             out = np.zeros(16, dtype=np.float32)
             try:
                 worker.m_push(H.s_Tone(5 * HOST_PER_HOP / K.RATE), 5 * HOST_PER_HOP)

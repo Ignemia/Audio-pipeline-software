@@ -5,6 +5,7 @@ import pytest
 
 from src.dsp_core import StatusCode
 from src.dsp_nodes.speech_gate import (
+    DetectorRunnerHost,
     SpeechDecisionEngine,
     SpeechGateConstants,
     SpeechGateNode,
@@ -89,7 +90,9 @@ class TestSpeechGateParams:
                 node = SpeechGateNode(sample_rate=K.RATE)
                 assert node.m_set_parameter(K.KEY_BACKEND, K.BACKEND_HEURISTIC).m_is_ok()
                 with monkeypatch.context() as patch:
-                    patch.setattr(SpeechDecisionEngine, step, lambda *_args: False)
+                    is_host_step = step == "m_install_runner"
+                    owner = DetectorRunnerHost if is_host_step else SpeechDecisionEngine
+                    patch.setattr(owner, step, lambda *_args: False)
                     if step == "m_configure":
                         assert node.m_set_parameter(K.KEY_ON, 0.6).m_is_err()
                     elif step == "m_configure_rate":

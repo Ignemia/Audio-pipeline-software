@@ -1,0 +1,262 @@
+"""Owns the detector of one speech gate: which runner is loaded and the worker that runs it."""
+
+from collections.abc import Callable, Mapping
+from typing import Any
+
+from src.dsp_core import ServiceResult, StatusCode
+from src.dsp_nodes.speech_gate.enums import VadBackendId
+from src.dsp_nodes.speech_gate.i_vad_runner_factory import IVadRunnerFactory
+from src.dsp_nodes.speech_gate.speech_gate_constants import SpeechGateConstants
+from src.dsp_nodes.speech_gate.speech_gate_param_keys import SpeechGateParamKeys
+from src.dsp_nodes.speech_gate.speech_gate_parameter_config import SpeechGateParameterConfig
+from src.dsp_nodes.speech_gate.vad_inference_worker import VadInferenceWorker
+from src.dsp_nodes.speech_gate.vad_runner_factory import VadRunnerFactory
+
+
+class DetectorRunnerHost:
+    """Creates, switches, reloads and restores the VAD runner; decides nothing about speech.
+
+    An injected runner (tests, offline tools) is pinned: backend/modelPath edits are still
+    validated by building the backend, but the injected runner keeps running.
+    """
+
+    def __init__(
+        self,
+        runner: Any,
+        config: SpeechGateParameterConfig,
+        runner_factory: IVadRunnerFactory | None,
+        restart_decision: Callable[[], bool],
+        configure_decision: Callable[[SpeechGateParameterConfig], bool],
+    ) -> None:
+        """Bind (or build) the runner and create its worker.
+
+        A new runner starts the decision over: restart_decision runs before the worker goes on,
+        configure_decision after it, because the hop length may have changed.
+        """
+        try:
+            self.__m_factory: IVadRunnerFactory = runner_factory or VadRunnerFactory()
+            self.__m_pinned: bool = runner is not None
+            self.__m_runner: Any = (
+                runner
+                if runner is not None
+                else self.__m_factory.m_create_with_fallback(config.m_backend, config.m_model_path)
+            )
+            self.__m_worker: VadInferenceWorker = VadInferenceWorker()
+            self.__m_sample_rate: int = 0
+            self.__m_restart_decision: Callable[[], bool] = restart_decision
+            self.__m_configure_decision: Callable[[SpeechGateParameterConfig], bool] = (
+                configure_decision
+            )
+            self.__m_used_choices: set[tuple[VadBackendId, str]] = {
+                (config.m_backend, config.m_model_path)
+            }
+        except Exception as exc:
+            raise RuntimeError(f"Failed to initialize DetectorRunnerHost: {exc}") from exc
+        finally:
+            pass
+
+    def m_configure_rate(self, sample_rate: int, config: SpeechGateParameterConfig) -> bool:
+        """Point the worker resampler at sample_rate (worker restarted if running)."""
+        try:
+            self.__m_sample_rate = sample_rate
+            return self.m_install_runner(self.__m_runner, config)
+        except Exception:
+            return False
+        finally:
+            pass
+
+    def m_has_fault(self) -> bool:
+        """Return True after a runner exception or while the runner is not ready."""
+        try:
+            return self.__m_worker.m_has_fault() or not self.__m_runner.m_is_ready()
+        except Exception:
+            return True
+        finally:
+            pass
+
+    def m_install_runner(self, runner: Any, config: SpeechGateParameterConfig) -> bool:
+        """Swap the backend only when the worker accepts it; the detector restarts (warm-up).
+
+        A thread too busy to stop keeps its worker and runner until it ends; new ones take over.
+        """
+        try:
+            was_running = self.__m_worker.m_is_running()
+            is_left = was_running and self.__m_worker.m_stop().m_is_err()
+            if is_left and runner is self.__m_runner:
+                if self.__m_pinned:
+                    self.__m_worker.m_start()  # takes the stop back
+                    return False
+                runner = self.__m_factory.m_create_with_fallback(
+                    config.m_backend, config.m_model_path
+                )
+            if is_left:
+                self.__m_worker = VadInferenceWorker.s_ReplaceBusy()
+            configured_ok = self.__m_worker.m_configure(self.__m_sample_rate, runner).m_is_ok()
+            if configured_ok:
+                self.__m_runner = runner
+            elif not is_left:
+                self.__m_worker.m_configure(self.__m_sample_rate, self.__m_runner)
+            self.__m_restart_decision()
+            if was_running:
+                self.__m_worker.m_start()
+            return configured_ok and self.__m_configure_decision(config)
+        except Exception:
+            return False
+        finally:
+            pass
+
+    def m_switch_backend(
+        self, changes: Mapping[str, object], config: SpeechGateParameterConfig
+    ) -> ServiceResult[bool]:
+        """Build the detector for new backend/modelPath values; errors keep the old runner.
+
+        A choice that was configured since the settings were loaded stays selectable without
+        its model, so Cancel and rollback can always return to it (KD-046, KD-050).
+        """
+        try:
+            backend = VadBackendId(changes.get(SpeechGateParamKeys.BACKEND, config.m_backend))
+            path = str(changes.get(SpeechGateParamKeys.MODEL_PATH, config.m_model_path))
+            if backend == config.m_backend and path == config.m_model_path:
+                return ServiceResult.s_Ok(True, "")
+            runner_result = self.__m_factory.m_create(backend, path)
+            if runner_result.m_is_err() and path and path == config.m_model_path:
+                # that file was chosen for the other detector
+                default_path = SpeechGateConstants.DEFAULT_MODEL_PATH
+                runner_result = self.__m_factory.m_create(backend, default_path)
+            runner = runner_result.m_get_data()
+            if runner_result.m_is_err() or runner is None:
+                if (backend, path) not in self.__m_used_choices:
+                    return ServiceResult.s_Err(
+                        runner_result.m_get_message(), StatusCode.ERROR, False
+                    )
+                runner = self.__m_factory.m_create_with_fallback(backend, path)
+            if not self.__m_pinned and not self.m_install_runner(runner, config):
+                return ServiceResult.s_Err(
+                    SpeechGateConstants.MSG_BACKEND_SWITCH_FAILED, StatusCode.ERROR, False
+                )
+            self.__m_used_choices.add((backend, path))
+            return ServiceResult.s_Ok(True, SpeechGateConstants.MSG_RUNNER_OK)
+        except Exception as exc:
+            failed = f"{SpeechGateConstants.MSG_BACKEND_SWITCH_FAILED}: {exc}"
+            return ServiceResult.s_Err(failed, StatusCode.ERROR, False)
+        finally:
+            pass
+
+    def m_rebuild_if_changed(
+        self, previous: tuple[VadBackendId, str], config: SpeechGateParameterConfig
+    ) -> bool:
+        """After a defaults restore, rebuild an unpinned runner whose backend/path changed."""
+        try:
+            self.__m_used_choices = {(config.m_backend, config.m_model_path)}
+            if (config.m_backend, config.m_model_path) == previous or self.__m_pinned:
+                return True
+            return self.__m_rebuild(config)
+        except Exception:
+            return False
+        finally:
+            pass
+
+    def m_restore_backend(self, config: SpeechGateParameterConfig) -> bool:
+        """Saved choice whose model is missing: keep it, run the fallback (KD-039)."""
+        try:
+            self.__m_used_choices.add((config.m_backend, config.m_model_path))
+            return self.__m_pinned or self.__m_rebuild(config)
+        except Exception:
+            return False
+        finally:
+            pass
+
+    def __m_rebuild(self, config: SpeechGateParameterConfig) -> bool:
+        """Control thread: build and install the runner for the current backend/path."""
+        try:
+            runner = self.__m_factory.m_create_with_fallback(config.m_backend, config.m_model_path)
+            return self.m_install_runner(runner, config)
+        except Exception:
+            return False
+        finally:
+            pass
+
+    def m_prepare_runner(
+        self, config: SpeechGateParameterConfig, backend: str
+    ) -> tuple[VadBackendId, str, Any] | None:
+        """Off the DSP thread: build the runner for backend (runner None = already running).
+
+        Returns None for a pinned runner or when backend changes nothing: the configured detector
+        is another one and it runs. If that one is missing, backend may be a better fallback
+        (KD-042). The result is handed to m_reload_runner by the caller, so no state is shared.
+        """
+        try:
+            asked = VadBackendId.s_TryFromStr(backend)
+            wanted = config.m_backend
+            current = self.__m_runner
+            running = current.m_get_backend_id() if current.m_is_ready() else None
+            if self.__m_pinned or (wanted != asked and running == wanted):
+                return None
+            if running is not None and running == asked:
+                return (config.m_backend, config.m_model_path, None)
+            runner = self.__m_factory.m_create_with_fallback(config.m_backend, config.m_model_path)
+            return (config.m_backend, config.m_model_path, runner)
+        except Exception:
+            return None
+        finally:
+            pass
+
+    def m_reload_runner(
+        self, config: SpeechGateParameterConfig, prepared: tuple[VadBackendId, str, Any] | None
+    ) -> bool:
+        """DSP thread: install a prepared runner, never build one; True when a model runs.
+
+        A model that stands in for a missing one counts, the heuristic last resort does not.
+        A missing or stale preparation (settings changed meanwhile) keeps the current runner.
+        """
+        try:
+            if prepared is None or prepared[:2] != (config.m_backend, config.m_model_path):
+                return False
+            if prepared[2] is not None and not self.m_install_runner(prepared[2], config):
+                return False
+            stands_in = self.__m_runner.m_get_backend_id() != VadBackendId.HEURISTIC
+            ready = bool(self.__m_runner.m_is_ready())
+            return self.m_is_model_loaded(config) or (ready and stands_in)
+        except Exception:
+            return False
+        finally:
+            pass
+
+    def m_is_model_loaded(self, config: SpeechGateParameterConfig) -> bool:
+        """Ready runner of the requested backend (or the pinned runner)."""
+        try:
+            ready = bool(self.__m_runner.m_is_ready())
+            return ready and (
+                self.__m_pinned or self.__m_runner.m_get_backend_id() == config.m_backend
+            )
+        except Exception:
+            return False
+        finally:
+            pass
+
+    def m_get_hop_ms(self) -> float:
+        """Return the runner hop duration in milliseconds."""
+        try:
+            return float(self.__m_runner.m_get_hop_ms())
+        except Exception:
+            return 0.0
+        finally:
+            pass
+
+    def m_get_runner(self) -> Any:
+        """Return the active runner."""
+        try:
+            return self.__m_runner
+        except Exception:
+            return None
+        finally:
+            pass
+
+    def m_get_worker(self) -> VadInferenceWorker:
+        """Return the inference worker (telemetry: drops, inference time, delay)."""
+        try:
+            return self.__m_worker
+        except Exception as exc:
+            raise RuntimeError("VAD worker unavailable") from exc
+        finally:
+            pass

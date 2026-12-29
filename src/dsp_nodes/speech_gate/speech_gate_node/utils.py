@@ -59,13 +59,13 @@ def Sgate_Switch_Detector(
                 return check.m_as_error(False)
             changes[key] = check.m_get_data()
         if not is_restored:
-            switched = engine.m_switch_backend(changes, cfg)
+            switched = engine.m_get_host().m_switch_backend(changes, cfg)
             if switched.m_is_err():
                 return switched
         for key, value in changes.items():
             if not cfg.m_commit(key, value, stored):
                 return ServiceResult.s_Err(C.MSG_STORE_FAILED, StatusCode.ERROR, False)
-        if is_restored and changes and not engine.m_restore_backend(cfg):
+        if is_restored and changes and not engine.m_get_host().m_restore_backend(cfg):
             return ServiceResult.s_Err(C.MSG_BACKEND_SWITCH_FAILED, StatusCode.ERROR, False)
         return ServiceResult.s_Ok(True, "")
     except Exception as exc:
@@ -179,8 +179,9 @@ def Sgate_Publish_Block(
     try:
         active, fault, state, backend = decision
         latency, gain, warmup = gate
-        worker = engine.m_get_worker()
-        hop_ms = engine.m_get_hop_ms()
+        host = engine.m_get_host()
+        worker = host.m_get_worker()
+        hop_ms = host.m_get_hop_ms()
         inference_us = worker.m_get_last_inference_us()
         clip_risk = Sgate_Onset_Clip_Risk(
             float(cfg.m_lookahead_ms),
@@ -209,7 +210,7 @@ def Sgate_Publish_Block(
             gain,
             clip_risk,
             worker.m_get_dropped_samples(),
-            engine.m_is_model_loaded(cfg),
+            host.m_is_model_loaded(cfg),
             warmup,
         )
     except Exception:
@@ -252,7 +253,7 @@ def Sgate_Build_Vad_Status(
             probability=round(event.m_probability, DspBaseConstants.PROBABILITY_DECIMALS),
             state=event.m_state.value,
             backend=event.m_backend,
-            model_loaded=engine.m_is_model_loaded(cfg),
+            model_loaded=engine.m_get_host().m_is_model_loaded(cfg),
             vad_fault=is_tripped or engine.m_is_faulted(),
         )
     except Exception:
@@ -316,7 +317,7 @@ def Sgate_Finish_Block(
         sample_count, gain, latency, sample_rate = block
         warmup = engine.m_get_warmup()
         hook_active = enabled and not faulted and warmup == 0 and engine.m_is_open()
-        backend = Sgate_Backend_Name(engine.m_get_runner())
+        backend = Sgate_Backend_Name(engine.m_get_host().m_get_runner())
         state = engine.m_get_state()
         if faulted or not enabled:  # fading out after a bypass: the key stays up
             reason = VoiceActivityReason.FAULT if faulted else VoiceActivityReason.BYPASS

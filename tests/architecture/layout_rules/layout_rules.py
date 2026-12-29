@@ -193,6 +193,7 @@ class LayoutRules:
                 "IVadRunnerFactory",
                 "VadRunnerFactory",
                 "VadInferenceWorker",
+                "DetectorRunnerHost",
                 "SpeechDecisionEngine",
                 "SpeechGateNode",
             }

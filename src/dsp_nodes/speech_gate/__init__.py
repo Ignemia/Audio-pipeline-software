@@ -23,6 +23,7 @@ if __name__ == "__main__":
         ),
     )
 
+from src.dsp_nodes.speech_gate.detector_runner_host import DetectorRunnerHost
 from src.dsp_nodes.speech_gate.enums import (
     FailPolicy,
     GateOutputMode,
@@ -79,6 +80,7 @@ __all__ = [
     "IVadRunnerFactory",
     "VadRunnerFactory",
     "VadInferenceWorker",
+    "DetectorRunnerHost",
     "SpeechDecisionEngine",
     "SpeechGateNode",
 ]
