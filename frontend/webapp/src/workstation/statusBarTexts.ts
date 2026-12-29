@@ -12,7 +12,7 @@ export function voiceDelayText(delayMs: number): string {
 export function totalDelayText(delayMs: number, rows: readonly NodeDelay[]): string {
   if (delayMs > 0 || rows.length === 0) return voiceDelayText(delayMs);
   const sumMs = sumOfDelays(rows);
-  return sumMs > 0 ? `about ${voiceDelayText(sumMs)}` : '0 ms'; // filters that add nothing
+  return Math.round(sumMs) > 0 ? `about ${voiceDelayText(sumMs)}` : '0 ms'; // filters that add nothing
 }
 
 /** The peak level of what is monitored; a dash without live values. */
