@@ -1,18 +1,10 @@
 // With a screen reader every setting of the dialogs has a name, and every choice says whether it is chosen.
 import assert from 'node:assert/strict';
-import { readdirSync, readFileSync } from 'node:fs';
 import { test } from 'node:test';
+import { nextTick } from 'vue';
 import './appHarness.ts';
 import { mountComponent } from './mountComponent.ts';
-import { openPanels } from './nodePanels.ts';
-
-const { createDefaultNodeStates } = await import('../src/constants/pipelineDefaults.ts');
-
-const FOLDER = new URL('../src/components/panels/', import.meta.url);
-const templates = readdirSync(FOLDER).filter((name) => name.endsWith('.vue')).map((name) => {
-  const source = readFileSync(new URL(name, FOLDER), 'utf8');
-  return { name, text: source.slice(source.indexOf('<template>')) };
-});
+import { openPanel, openPanels, panelPart } from './nodePanels.ts';
 
 test('every slider, list and typed value has a name, and a slider says its value in words', async () => {
   const pages = (await openPanels()).map(({ page }) => page);
@@ -38,9 +30,8 @@ test('every choice button reports whether it is chosen, and its group says of wh
 });
 
 test('a press on a choice is taken and shown', async () => {
-  const { default: RaParamChoice } = await import('../src/components/panels/RaParamChoice.vue');
   const chosen: unknown[] = [];
-  const { page } = mountComponent(RaParamChoice, {
+  const { page } = mountComponent(await panelPart('RaParamChoice'), {
     label: 'Mode', help: 'comp_detect_mode', value: false, onChange: (value: unknown) => chosen.push(value),
     options: [{ value: true, label: 'On' }, { value: false, label: 'Off' }],
   });
@@ -50,18 +41,20 @@ test('a press on a choice is taken and shown', async () => {
   assert.deepEqual(chosen, [true]);
 });
 
-test('a lock button keeps its name', () => {
-  const eq = templates.find(({ name }) => name === 'RaPanelEq.vue')?.text ?? '';
-  assert.match(eq, />\s*Lock frequency\s*</);
-  assert.match(eq, />\s*Lock gain\s*</);
-  assert.doesNotMatch(eq, /Gain Free|Free Freq/);
+test('a lock button keeps its name and says whether it is on', async () => {
+  const { page } = await openPanel('eq', true);
+  for (const [id, name, isOn] of [['freq', 'Lock frequency', true], ['gain', 'Lock gain', false]] as const) {
+    const button = page.find(`#ra-btn-eq-lock-${id}`);
+    assert.deepEqual([button.textContent, button.attr('aria-pressed')], [name, String(isOn)]);
+    button.fire('click');
+    await nextTick();
+    assert.deepEqual([button.textContent, button.attr('aria-pressed')], [name, String(!isOn)]);
+  }
 });
 
 test('"Lock gain" also locks the faders and number boxes of the bands', async () => {
-  const { default: RaPanelEq } = await import('../src/components/panels/RaPanelEq.vue');
   for (const lockVertical of [false, true]) {
-    const nodeState = { ...createDefaultNodeStates().eq, lockVertical };
-    const { page } = mountComponent(RaPanelEq, { type: 'eq', nodeState, adv: false });
+    const { page } = await openPanel('eq', false, { lockVertical });
     const bands = [...page.findAll('.ra-fader__slider'), ...page.findAll('.ra-fader__gain')];
     assert.ok(bands.length > 1);
     assert.deepEqual(bands.map((input) => input.disabled), bands.map(() => lockVertical));

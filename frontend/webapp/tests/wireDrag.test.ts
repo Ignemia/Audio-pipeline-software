@@ -6,6 +6,7 @@ import { resetPage, sentTo, settle } from './appHarness.ts';
 import { firePage, mountComponent, type PageNode } from './mountComponent.ts';
 
 const { default: RaPipelineCanvas } = await import('../src/components/RaPipelineCanvas.vue');
+const { WIRE_TITLE } = await import('../src/constants/canvasConstants.ts');
 const { connection } = await import('../src/workstation/connection.ts');
 const { activeNodes, graphEdges, nodePositions, popup, ui, windowSize } = await import('../src/workstation/wsState.ts');
 const { cancelNodePopup } = await import('../src/workstation/wsPopup.ts');
@@ -125,6 +126,8 @@ test('a click on a wire removes it, but not while it only ends a started connect
   graphEdges.value = [{ id: 'w1', fromNode: 'gate', fromPin: 'pin-out', toNode: 'hpf', toPin: 'pin-in' }];
   await settle();
   const wire = page.find('.ra-wires__hitbox');
+  // Browsers show a title element on a drawing, and ignore a title attribute there.
+  assert.equal(page.find('.ra-wires__group').find('title').textContent, WIRE_TITLE);
   pointer(pin('input', 'pin-out'));
   pointer(wire);
   assert.deepEqual(wiresTo('hpf'), ['gate'], 'the press ended the connection');

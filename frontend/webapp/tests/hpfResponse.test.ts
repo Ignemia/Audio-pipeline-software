@@ -1,10 +1,14 @@
 // The curve of the high-pass shows the filter that runs: cutoff, slope and Q all change it.
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
+import { nextTick } from 'vue';
 import { HpfUiConstants } from '../src/constants/hpfUiConstants.ts';
 import { drawHpfCurve } from '../src/workstation/hpfCanvas.ts';
 import { hpfGainDb } from '../src/workstation/hpfResponse.ts';
+import './appHarness.ts';
+import { fireResize } from './mountComponent.ts';
+import { openPanel } from './nodePanels.ts';
+import { sizeCanvas } from './pageCanvas.ts';
 
 const WIDTH = 360;
 const HEIGHT = 140;
@@ -37,9 +41,19 @@ test('the neutral Q gives 3 dB less at the cutoff, and the strongest resonance s
   }
 });
 
-// node --test cannot load a component, so what redraws the curve is checked in its source.
-test('the panel redraws for each setting and for a new size', () => {
-  const panel = readFileSync(new URL('../src/components/panels/RaPanelHpf.vue', import.meta.url), 'utf8');
-  assert.match(panel, /watch\(\(\) => \[settings\.value\.cutoff, settings\.value\.slope, settings\.value\.qFactor\], redraw\)/);
-  assert.match(panel, /new ResizeObserver\(redraw\)/);
+test('the panel redraws for each setting and for a new size', async () => {
+  const { page, nodeState, unmount } = await openPanel('hpf', true);
+  const plot = await sizeCanvas(page.find('#ra-hpf-canvas'), WIDTH, HEIGHT);
+  let before = structuredClone(plot.lines[0].points);
+  assert.equal(before.length, WIDTH + 1);
+  for (const change of [{ cutoff: 120 }, { slope: HpfUiConstants.SLOPE_ORDER_2 }, { qFactor: 1.5 }]) {
+    Object.assign(nodeState, change);
+    await nextTick();
+    assert.notDeepEqual(plot.lines[0].points, before, JSON.stringify(change));
+    before = structuredClone(plot.lines[0].points);
+  }
+  const box = page.find('.ra-hpf-curve');
+  assert.equal((await sizeCanvas(page.find('#ra-hpf-canvas'), WIDTH / 2, HEIGHT)).lines[0].points.length, WIDTH / 2 + 1);
+  unmount();
+  assert.equal(fireResize(box), 0, 'the closed panel listens no more');
 });

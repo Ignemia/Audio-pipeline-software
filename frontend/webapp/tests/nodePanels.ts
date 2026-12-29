@@ -1,5 +1,5 @@
 // Every node dialog on the page of mountComponent.ts. Import it after appHarness.ts.
-import type { Component } from 'vue';
+import { reactive, type Component } from 'vue';
 import type { NodeBaseState, NodeId } from '../src/types/pipeline.ts';
 import { mountComponent, PageNode } from './mountComponent.ts';
 
@@ -29,7 +29,7 @@ export async function panelPart(name: string): Promise<Component> {
 
 /** The dialog of one node with its default settings, or with these ones changed. */
 export async function openPanel(type: NodeId, adv: boolean, changes: Record<string, unknown> = {}): Promise<OpenPanel> {
-  const nodeState = { ...createDefaultNodeStates()[type], ...changes } as NodeBaseState;
+  const nodeState = reactive({ ...createDefaultNodeStates()[type], ...changes }) as NodeBaseState;
   return { type, adv, nodeState, ...mountComponent(await panelPart(PANELS[type]), { type, nodeState, adv }) };
 }
 

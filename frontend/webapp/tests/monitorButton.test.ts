@@ -1,16 +1,16 @@
 // The headphones button of the cards, and the model that no preset may change.
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
+import { nextTick } from 'vue';
 import './appHarness.ts';
+import { mountComponent } from './mountComponent.ts';
 
+const { default: RaPipelineCanvas } = await import('../src/components/RaPipelineCanvas.vue');
 const { listening, toggleGeneralMonitorNode } = await import('../src/workstation/wsAudition.ts');
-const { activeNodes, graphEdges } = await import('../src/workstation/wsState.ts');
+const { activeNodes, graphEdges, popup } = await import('../src/workstation/wsState.ts');
 const { ALL_CANVAS_NODES } = await import('../src/constants/pipelineDefaults.ts');
 const { NODE_PRESETS } = await import('../src/constants/nodePresets.ts');
 const { OVERARCHING_PRESETS } = await import('../src/constants/overarchingPresets.ts');
-
-const source = (path: string): string => readFileSync(new URL(path, import.meta.url), 'utf8');
 
 test('the headphones button of every canvas node adds that node to what is heard', () => {
   assert.deepEqual(
@@ -28,11 +28,20 @@ test('the headphones button of every canvas node adds that node to what is heard
   }
 });
 
-// node --test cannot load a component, so the wiring of the button is checked in its source.
-test('a card has the headphones button and the canvas answers it', () => {
-  const card = source('../src/components/RaNodeCard.vue');
-  assert.match(card, /class="ra-monitor-btn"[\s\S]*?:data-node="meta\.id"[\s\S]*?emit\('toggle-monitor', meta\.id\)/);
-  assert.match(source('../src/components/RaPipelineCanvas.vue'), /@toggle-monitor="toggleGeneralMonitorNode"/);
+test('a press on the headphones button of a card is answered and shown, and opens nothing', async () => {
+  graphEdges.value = [];
+  activeNodes.add('gate');
+  Object.assign(listening, { generalMonitorCustom: false, activeAudition: { mode: 'multi', selected_node_ids: [] } });
+  listening.generalMonitorIds.clear();
+  const { page, unmount } = mountComponent(RaPipelineCanvas);
+  const button = page.find('[data-node-id="gate"]').find('.ra-monitor-btn');
+  assert.equal(button.attr('aria-pressed'), 'false');
+  button.fire('click');
+  await nextTick();
+  assert.deepEqual([...listening.generalMonitorIds], ['gate']);
+  assert.equal(button.attr('aria-pressed'), 'true');
+  assert.equal(popup.nodeType, null);
+  unmount();
 });
 
 // Another denoise model restarts the app, so no preset picks one.

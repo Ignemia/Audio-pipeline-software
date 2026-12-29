@@ -62,6 +62,10 @@ export class PageNode {
     return this.isShown ? [{}] : [];
   }
 
+  get parentElement(): PageNode | null {
+    return this.parent;
+  }
+
   get tabIndex(): number {
     const own = this.attr('tabindex');
     return own === null ? (/^(a|button|input|select|textarea)$/.test(this.tag) ? 0 : -1) : Number(own);

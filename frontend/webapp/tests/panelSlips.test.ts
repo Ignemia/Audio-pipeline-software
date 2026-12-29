@@ -1,29 +1,37 @@
-// node --test cannot load a component, so these two rules are checked in the sources.
+// Small slips of the dialogs that were seen before and must not come back.
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import './appHarness.ts';
+import { openPanel } from './nodePanels.ts';
+import { sizeCanvas } from './pageCanvas.ts';
 
 const { createDefaultNodeStates } = await import('../src/constants/pipelineDefaults.ts');
-const { settingsOf } = await import('../src/workstation/nodeSettings.ts');
+const { dbToY, xOfHz } = await import('../src/workstation/eqView.ts');
+const { levelPercent } = await import('../src/workstation/liveTelemetry.ts');
 
-function source(path: string): string {
-  return readFileSync(new URL(path, import.meta.url), 'utf8').replaceAll('\r\n', '\n');
-}
-
-test('only the main mouse button grabs something on the equalizer canvas', () => {
-  const onDown = source('../src/components/panels/RaEqCanvas.vue').match(/^function onDown\([\s\S]*?^}/m)?.[0] ?? '';
-  assert.match(onDown, /if \(e\.button !== 0\) return;/);
+test('only the main mouse button grabs something on the equalizer canvas', async () => {
+  const { page, nodeState } = await openPanel('eq', false);
+  const { canvas } = await sizeCanvas(page.find('#ra-eq-canvas'), 600, 240);
+  const gains = nodeState.gains as number[];
+  const onFirstBand = { clientX: xOfHz((nodeState.frequencies as number[])[0], 600), clientY: dbToY(0, 240) };
+  for (const button of [2, 1, 0]) {
+    canvas.fire('pointerdown', { ...onFirstBand, button });
+    canvas.fire('pointermove', { ...onFirstBand, clientY: dbToY(6, 240) });
+    canvas.fire('pointerup', onFirstBand);
+    assert.equal(gains[0], button === 0 ? 6 : 0, `button ${button}`);
+  }
 });
 
-test('the manual delay slider without a stored delay shows the default delay', () => {
-  const call = source('../src/components/panels/RaPanelAec.vue').match(/^const manualDelaySlider [\s\S]*?\)\);$/m)?.[0] ?? '';
-  assert.match(call, /nodeSlider\(\s*settings\.value,[\s\S]*key: 'manualDelayMs',[\s\S]*\},\s*formatMs/);
-  assert.equal(settingsOf('aec', { bypassed: false }).manualDelayMs, createDefaultNodeStates().aec.manualDelayMs);
+test('the manual delay slider without a stored delay shows the default delay', async () => {
+  const { page } = await openPanel('aec', true, { manualDelayMs: undefined });
+  const delay = createDefaultNodeStates().aec.manualDelayMs;
+  assert.equal(page.find('[aria-label="Manual Delay Offset"]').attr('value'), String(delay));
+  assert.equal(page.find('#ra-val-aec-manual-delay').textContent, `${delay} ms`);
 });
 
-test('the gate card draws the stored close threshold in both modes', () => {
-  const calc = source('../src/components/panels/RaGateLiveCard.vue').match(/^const closeEffDb [\s\S]*?\)\);$/m)?.[0] ?? '';
-  assert.match(calc, /settings\.value\.closeThresh/);
-  assert.doesNotMatch(calc, /adv|HYSTERESIS/);
+test('the gate card draws the stored close threshold in both modes', async () => {
+  for (const adv of [false, true]) {
+    const { page } = await openPanel('gate', adv, { thresh: -40, closeThresh: -52 });
+    assert.deepEqual(page.find('#ra-gate-live-close-marker').attrs.style, { left: `${levelPercent(-52).toFixed(1)}%` });
+  }
 });
