@@ -85,9 +85,9 @@
 }
 
 .ra-app-status__health {
+  flex: none; // whole at any length: what is monitored gives way, its tooltip has all of it
   color: var(--text-success);
   font-weight: 700;
-  ra-ellipsis()
 }
 
 .ra-app-status__health.is-warn {

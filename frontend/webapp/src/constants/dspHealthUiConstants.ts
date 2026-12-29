@@ -18,7 +18,7 @@ export class DspHealthUiConstants {
   static LABEL_HEALTHY = 'All OK';
   static LABEL_DEGRADED = 'Filter problem';
   static LABEL_FAULTS = 'Errors';
-  static readonly LABEL_WARNING = 'Notice'; // a longer word has no room in the small window
+  static readonly LABEL_WARNING = 'Notice'; // short, so that what is monitored stays readable beside it
   static readonly LABEL_NO_SOUND = 'No Sound';
   static BADGE_AUTO_BYPASS = 'SWITCHED OFF';
   static BADGE_FAULT = 'PROBLEM';

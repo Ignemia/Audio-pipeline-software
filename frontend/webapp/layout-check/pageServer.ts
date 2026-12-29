@@ -4,6 +4,7 @@ import { createServer, type Server, type ServerResponse } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { extname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { LONG_AUDITION, LONG_READINGS, LONG_FILTER_TIME_US, type ShownState } from './shownStates.ts';
 
 export const BUILT_PAGE = fileURLToPath(new URL('../dist', import.meta.url));
 const SAMPLES_FILE = new URL('../tests/apiSamples.json', import.meta.url);
@@ -12,13 +13,15 @@ const TELEMETRY_PATH = '/api/telemetry/stream';
 export const TELEMETRY_EVERY_MS = 250;
 
 export interface WindowSize { width: number; height: number }
+/** What is served now; it is read at every request. */
+export interface Served { size: WindowSize; shown: ShownState }
 
-interface SavedSettings { global: Record<string, unknown>; graph: Record<string, unknown>; layout: Record<string, unknown>; ui: Record<string, unknown> }
+interface SavedSettings { global: Record<string, unknown>; graph: Record<string, unknown>; layout: Record<string, unknown>; nodes: Record<string, { params: Record<string, unknown> }>; ui: Record<string, unknown> }
 type Sample = { data: Record<string, unknown> & { settings?: SavedSettings; graph?: Record<string, unknown> } };
 
 const samples = JSON.parse(readFileSync(SAMPLES_FILE, 'utf8')) as Record<string, Sample>;
 /** Every node, so that every dialog can be opened. */
-const NODES = Object.keys((samples['GET /api/state'].data.settings as unknown as { nodes: object }).nodes);
+export const NODES = Object.keys(samples['GET /api/state'].data.settings?.nodes ?? {});
 const EVERY_NODE = {
   active_nodes: NODES,
   edges: NODES.slice(1).map((node, i) => ({ source_id: NODES[i], target_id: node, target_port: 'main' })),
@@ -26,10 +29,13 @@ const EVERY_NODE = {
 };
 
 /** The answer to a request, from the samples; the saved window has the size that is checked. */
-function answerTo(key: string, size: WindowSize): object {
+function answerTo(key: string, { size, shown }: Served): object {
   const known = Object.keys(samples).find((name) => name.replace(/[{}]/g, '') === key);
   const data = structuredClone(known ? samples[known].data : {});
   if (key === 'GET /api/profiles') data.current = (data.profiles as Array<{ id: string }>)[0].id; // the question of the first start is answered
+  if (key === 'GET /api/state') Object.assign(data, shown.isCrowded ? LONG_READINGS : {}, shown.state);
+  if (shown.isCrowded && key === 'POST /api/audition') Object.assign(data, LONG_AUDITION);
+  if (shown.isCrowded && data.settings?.nodes) data.settings.nodes.speech_gate.params.gateMode = 'observe';
   if (data.settings?.ui) {
     Object.assign(data.settings, { graph: EVERY_NODE, layout: { node_positions: {} } });
     data.settings.ui = { window_width: size.width, window_height: size.height };
@@ -37,11 +43,13 @@ function answerTo(key: string, size: WindowSize): object {
   return { success: true, code: 'OK', message: '', data };
 }
 
-function sendTelemetry(answer: ServerResponse): void {
+function sendTelemetry(answer: ServerResponse, served: Served): void {
   answer.writeHead(200, { 'content-type': 'text/event-stream' });
   let count = 0;
   const send = (): void => {
+    if (served.shown.mode !== 'answers') return;
     const data = { ...samples['GET /api/telemetry/snapshot'].data, timestamp_ns: ++count };
+    if (served.shown.isCrowded) Object.assign(data, { total_dsp_us: LONG_FILTER_TIME_US });
     answer.write(`id: ${count}\nevent: telemetry\ndata: ${JSON.stringify({ v: 1, seq: count, t_ns: count, data })}\n\n`);
   };
   send();
@@ -49,14 +57,15 @@ function sendTelemetry(answer: ServerResponse): void {
   answer.on('close', () => clearInterval(timer));
 }
 
-/** The server and its address; `size` is read at every request. */
-export async function servePage(size: WindowSize): Promise<{ server: Server; address: string }> {
+/** The server and its address. */
+export async function servePage(served: Served): Promise<{ server: Server; address: string }> {
   const server = createServer((request, answer) => {
     const { pathname } = new URL(request.url ?? '/', 'http://localhost');
-    if (pathname === TELEMETRY_PATH) return void sendTelemetry(answer);
+    if (pathname === TELEMETRY_PATH) return void sendTelemetry(answer, served);
     if (pathname.startsWith('/api/')) {
-      answer.writeHead(200, { 'content-type': 'application/json' });
-      return void answer.end(JSON.stringify(answerTo(`${request.method} ${pathname}`, size)));
+      if (served.shown.mode === 'waits') return;
+      answer.writeHead(served.shown.mode === 'refuses' ? 503 : 200, { 'content-type': 'application/json' });
+      return void answer.end(JSON.stringify(answerTo(`${request.method} ${pathname}`, served)));
     }
     const file = join(BUILT_PAGE, pathname === '/' ? 'index.html' : pathname);
     if (!existsSync(file)) return void answer.writeHead(404).end();

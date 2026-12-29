@@ -3,10 +3,12 @@
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { WIN_BOUNDS } from '../src/constants/pipelineDefaults.ts';
+import { DSP_HEALTH_POLL_MS } from '../src/constants/pollingConstants.ts';
 import { COMPACT_BELOW } from '../src/constants/windowLayout.ts';
 import { findBrowser, HiddenBrowser } from './browser.ts';
 import { layoutProblems } from './layoutProblems.ts';
-import { BUILT_PAGE, servePage, TELEMETRY_EVERY_MS, type WindowSize } from './pageServer.ts';
+import { BUILT_PAGE, NODES, type Served, servePage, TELEMETRY_EVERY_MS, type WindowSize } from './pageServer.ts';
+import { CONNECTING_STATE, rareStates, USUAL_STATE } from './shownStates.ts';
 
 /** Room around the app's window, so that its frame and shadow are in the picture. */
 const MARGIN_PX = 48;
@@ -21,6 +23,7 @@ const SIZES: Record<string, WindowSize> = {
   big: { width: WIN_BOUNDS.MAX_W, height: WIN_BOUNDS.MAX_H },
 };
 const APP = '#ra-app-window';
+const STATUS_BAR = '.ra-app-status';
 /** The pages by their address. */
 const PAGES = { graph: '#ra-page-graph', stats: '#ra-page-stats', compare: '#ra-review-root', settings: '#ra-page-settings' };
 type PageName = keyof typeof PAGES;
@@ -30,12 +33,18 @@ const OTHER_LEVEL = '#ra-settings-mode-toggle [aria-pressed=false]';
 /** A list of ten nodes: longer than the window by design. */
 const MAY_SCROLL = '#ra-node-dropup-menu';
 const DIALOG = '#ra-node-modal-window';
-/** No animations, and a count of the requests that wait for their answer. */
+/** No animations, a count of the requests that wait for their answer, and a way to ask for the state of the app at once. */
 const PREPARE = `window.openRequests = 0;
 const send = window.fetch.bind(window);
 window.fetch = (...request) => {
   window.openRequests += 1;
   return send(...request).finally(() => { window.openRequests -= 1; });
+};
+const repeat = window.setInterval.bind(window);
+window.stateQuestions = [];
+window.setInterval = (task, delay, ...rest) => {
+  if (delay === ${DSP_HEALTH_POLL_MS}) window.stateQuestions.push(task);
+  return repeat(task, delay, ...rest);
 };
 addEventListener('DOMContentLoaded', () => {
   const style = document.createElement('style');
@@ -61,18 +70,21 @@ class LayoutCheck {
   places = 0;
   private readonly browser: HiddenBrowser;
   private readonly address: string;
+  private readonly served: Served;
   private readonly pictures: string | undefined;
   private sizeName = '';
 
-  constructor(browser: HiddenBrowser, address: string, pictures: string | undefined) {
+  constructor(browser: HiddenBrowser, address: string, served: Served, pictures: string | undefined) {
     this.browser = browser;
     this.address = address;
+    this.served = served;
     this.pictures = pictures;
   }
 
   /** Check every place in a window of this size. */
   async run(sizeName: string, size: WindowSize): Promise<boolean> {
     this.sizeName = sizeName;
+    Object.assign(this.served.size, size);
     await this.browser.resize(size.width + MARGIN_PX, size.height + MARGIN_PX);
     for (const page of ['stats', 'compare', 'settings'] as const) {
       await this.open(page);
@@ -81,7 +93,7 @@ class LayoutCheck {
     await this.lookAtPresets();
     await this.open('graph');
     await this.look('graph', PAGES.graph);
-    for (const bar of ['.ra-title-bar', '.ra-app-status']) await this.look(bar.slice(1), bar);
+    for (const bar of ['.ra-title-bar', STATUS_BAR]) await this.look(bar.slice(1), bar);
     await this.step(`await press(document.querySelector('#ra-btn-add-node'))`);
     await this.look('add filter menu', MAY_SCROLL);
     await this.step(`await press(document.querySelector('#ra-btn-add-node'))`);
@@ -94,6 +106,32 @@ class LayoutCheck {
       }
       await this.step(`document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); await tick()`);
     }
+    return this.lookAtRareStates();
+  }
+
+  /** The cards and the status bar while something is wrong. */
+  private async lookAtRareStates(): Promise<boolean> {
+    for (const [i, [name, shown]] of rareStates(NODES).entries()) {
+      this.served.shown = shown;
+      if (i === 0) await this.open('graph');
+      // Live values that are still on their way would say that the app answers.
+      else await this.step(`await new Promise((done) => setTimeout(done, ${TELEMETRY_EVERY_MS})); for (const ask of window.stateQuestions) ask(); await tick()`);
+      await this.look(`graph with ${name}`, PAGES.graph);
+      await this.look(`status bar with ${name}`, STATUS_BAR);
+    }
+    this.served.shown = USUAL_STATE;
+    return true;
+  }
+
+  /** The status bar before the first answer. */
+  async lookAtStart(): Promise<boolean> {
+    this.sizeName = 'first';
+    this.served.shown = CONNECTING_STATE;
+    await this.browser.resize(WIN_BOUNDS.DEFAULT_W + MARGIN_PX, WIN_BOUNDS.DEFAULT_H + MARGIN_PX);
+    await this.browser.show(`${this.address}#graph`);
+    await this.step(`while (!document.querySelector('${STATUS_BAR}')) await frame(); await document.fonts.ready; await frame()`);
+    await this.look('status bar while connecting', STATUS_BAR);
+    this.served.shown = USUAL_STATE;
     return true;
   }
 
@@ -161,14 +199,15 @@ async function main(pictures: string | undefined): Promise<number> {
   }
   if (pictures) mkdirSync(pictures, { recursive: true });
   const start = Date.now();
-  const size: WindowSize = { width: 0, height: 0 };
-  const { server, address } = await servePage(size);
+  const served: Served = { size: { width: 0, height: 0 }, shown: USUAL_STATE };
+  const { server, address } = await servePage(served);
   let browser: HiddenBrowser | null = null;
   try {
     browser = await HiddenBrowser.open(program);
     await browser.runFirst(PREPARE);
-    const check = new LayoutCheck(browser, address, pictures);
-    for (const [name, wanted] of Object.entries(SIZES)) await check.run(name, Object.assign(size, wanted));
+    const check = new LayoutCheck(browser, address, served, pictures);
+    for (const [name, wanted] of Object.entries(SIZES)) await check.run(name, wanted);
+    await check.lookAtStart();
     const news = check.problems.filter((problem) => !KNOWN.some((known) => known.test(problem)));
     for (const problem of news) console.log(problem);
     const seconds = ((Date.now() - start) / 1000).toFixed(1);
