@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-from src.dsp_inference import InferenceConstants, SharedHopChannel
+from src.dsp_inference import InferenceConstants, InworldChildProcess, SharedHopChannel
 from src.dsp_nodes.denoise import InworldEngine
 from tests.support import hop_child_script
 
@@ -25,7 +25,9 @@ class TestInworldChildId:
         monkeypatch.setenv("RA_HOP_SIZE", "960")
         monkeypatch.setattr(InferenceConstants, "INWORLD_STOP_TIMEOUT_S", 0.2)
         engine = InworldEngine(
-            child_script=hop_child_script.__file__, python_path=sys.executable
+            InworldChildProcess(
+                child_script=hop_child_script.__file__, python_path=sys.executable
+            )
         )
         try:
             started = engine.m_start()

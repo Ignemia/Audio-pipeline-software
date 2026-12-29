@@ -9,7 +9,12 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from src.dsp_inference import InferenceConstants, InworldRuntimeLocator, SharedHopChannel
+from src.dsp_inference import (
+    InferenceConstants,
+    InworldChildProcess,
+    InworldRuntimeLocator,
+    SharedHopChannel,
+)
 from src.dsp_nodes.denoise import InworldEngine
 from tools.inworld_runtime import InworldRuntimeInstaller
 
@@ -48,7 +53,8 @@ class TestInworldRuntimeLocator:
             assert report["installed"] is True and report["reason"] == ""
             environment = InworldRuntimeLocator(str(runtime)).m_child_environment()
             assert environment["HF_HUB_OFFLINE"] == "1" and "PYTHONPATH" not in environment
-            missing = InworldEngine(InworldRuntimeLocator(str(tmp_path / "none")))
+            absent = InworldRuntimeLocator(str(tmp_path / "none"))
+            missing = InworldEngine(InworldChildProcess(absent))
             assert missing.m_start().m_get_message() == InferenceConstants.MSG_INWORLD_NOT_INSTALLED
         except Exception:
             raise
@@ -122,12 +128,10 @@ class TestInworldRuntimeLocator:
     def test_engine_runs_a_child_process(self, monkeypatch: pytest.MonkeyPatch) -> None:
         """Start, pair hops into 20 ms blocks, report the delay, stop (echo child)."""
         monkeypatch.setenv("RA_HOP_SIZE", str(InferenceConstants.INWORLD_BLOCK_SAMPLES))
-        engine = InworldEngine(
-            child_script=str(ECHO_CHILD),
-            python_path=sys.executable,
-            block_timeout_ms=1000.0,
-            start_timeout_s=30.0,
+        child_process = InworldChildProcess(
+            child_script=str(ECHO_CHILD), python_path=sys.executable, start_timeout_s=30.0
         )
+        engine = InworldEngine(child_process, block_timeout_ms=1000.0)
         try:
             started = engine.m_start()
             assert started.m_is_ok(), started.m_get_message()

@@ -3,7 +3,7 @@
 import numpy as np
 
 from src.dsp_core import ServiceResult, StatusCode
-from src.dsp_inference import InferenceConstants, InworldChildProcess, InworldRuntimeLocator
+from src.dsp_inference import InferenceConstants, InworldChildProcess
 from src.dsp_nodes.denoise.paired_hop_engine import PairedHopEngine
 
 
@@ -12,23 +12,14 @@ class InworldEngine(PairedHopEngine):
 
     def __init__(
         self,
-        locator: InworldRuntimeLocator | None = None,
-        child_script: str | None = None,
-        python_path: str | None = None,
+        child: InworldChildProcess,
         block_timeout_ms: float = InferenceConstants.INWORLD_BLOCK_TIMEOUT_MS,
-        start_timeout_s: float = InferenceConstants.INWORLD_START_TIMEOUT_S,
-        cuda_index: int = InferenceConstants.CUDA_INDEX_UNKNOWN,
     ) -> None:
-        """child_script and python_path replace the real process in tests.
-
-        cuda_index is the NVIDIA card to use, counted in bus order; -1 is NVIDIA's own choice.
-        """
+        """child is the process to drive; it is started by m_start."""
         try:
             super().__init__()
             self.__m_block_timeout_ms: float = block_timeout_ms
-            self.__m_child: InworldChildProcess = InworldChildProcess(
-                locator, child_script, python_path, start_timeout_s, cuda_index
-            )
+            self.__m_child: InworldChildProcess = child
         except Exception as exc:
             raise RuntimeError("Failed to initialize InworldEngine") from exc
         finally:

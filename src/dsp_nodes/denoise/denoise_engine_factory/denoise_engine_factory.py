@@ -6,6 +6,7 @@ from src.dsp_core import ServiceResult, StatusCode
 from src.dsp_inference import (
     InferenceDevice,
     InferenceDeviceCatalog,
+    InworldChildProcess,
     InworldRuntimeState,
     ModelAssetLocator,
 )
@@ -57,7 +58,8 @@ class DenoiseEngineFactory(IDenoiseEngineFactory):
             if choice.m_device.m_kind == InferenceDevice.APPLE_GPU:
                 return ServiceResult.s_Ok(MlxInworldEngine())
             if engine_id == DenoiseEngineId.INWORLD:
-                return ServiceResult.s_Ok(InworldEngine(cuda_index=choice.m_device.m_cuda_index))
+                child = InworldChildProcess(cuda_index=choice.m_device.m_cuda_index)
+                return ServiceResult.s_Ok(InworldEngine(child))
             facts = DenoiseConstants.MODELS.get(engine_id)
             if facts is None:
                 return ServiceResult.s_Err(
