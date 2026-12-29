@@ -13,6 +13,7 @@ from src.dsp_nodes.speech_gate import (
     SileroVadRunner,
     VadOutputColumn,
 )
+from tools.vad_training.clip_scorer import ClipScorer
 from tools.vad_training.enums import VocalStyle
 from tools.vad_training.labelled_clip import LabelledClip
 from tools.vad_training.vad_dataset import VadDataset
@@ -143,16 +144,11 @@ class VadBenchmark:
             hop = int(runner.m_get_hop_samples())
             frame_ends = np.arange(VadTrainingConstants.SEGMENT_FRAMES) + 1
             ends = frame_ends * VadTrainingConstants.HOP_SAMPLES // hop
-            out = np.zeros(len(VadOutputColumn), dtype=np.float32)
             rows = []
             for clip in items:
-                audio = clip.m_audio
-                runner.m_reset()
-                per_hop = np.zeros(audio.shape[0] // hop + 1, dtype=np.float32)
-                for h in range(per_hop.shape[0] - 1):
-                    runner.m_infer_into(audio[h * hop : (h + 1) * hop], out)
-                    speech = out[VadOutputColumn.SPEECH]
-                    per_hop[h + 1] = 0.0 if np.isnan(speech) else speech
+                speech = ClipScorer.s_SpeechPerHop(runner, clip.m_audio)
+                answered = np.where(np.isnan(speech), 0.0, speech)
+                per_hop = np.concatenate((np.zeros(1), answered)).astype(np.float32)
                 rows.append(per_hop[ends])
             return np.stack(rows)
         except Exception as exc:

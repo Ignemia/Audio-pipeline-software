@@ -5,12 +5,8 @@ from typing import Any
 import numpy as np
 
 from src.dsp_core import ServiceResult, StatusCode
-from src.dsp_nodes.speech_gate import (
-    IVadRunnerFactory,
-    VadBackendId,
-    VadOutputColumn,
-    VadRunnerFactory,
-)
+from src.dsp_nodes.speech_gate import IVadRunnerFactory, VadBackendId, VadRunnerFactory
+from tools.vad_training.clip_scorer import ClipScorer
 from tools.vad_training.vad_training_constants import VadTrainingConstants
 
 
@@ -45,16 +41,14 @@ class TeacherLabeler:
                 if created.m_is_err() or runner is None:
                     return ServiceResult.s_Err(created.m_get_message(), StatusCode.ERROR)
                 self.__m_runner = runner
-            runner.m_reset()
+            speech = ClipScorer.s_SpeechPerHop(runner, clean)
             hop = int(runner.m_get_hop_samples())
-            n_hops = clean.shape[0] // hop
-            out = np.zeros(len(VadOutputColumn), dtype=np.float32)
-            decisions = np.zeros(max(n_hops, 1), dtype=np.float32)
+            decisions = np.zeros(max(speech.shape[0], 1), dtype=np.float32)
             active = False
-            for i in range(n_hops):
-                runner.m_infer_into(clean[i * hop : (i + 1) * hop].astype(np.float32), out)
-                p = float(out[VadOutputColumn.SPEECH])
-                active = (p >= self.__m_on) if not active else (p > self.__m_off)
+            for i, probability in enumerate(speech.tolist()):
+                stays_on = active and probability > self.__m_off
+                turns_on = not active and probability >= self.__m_on
+                active = stays_on or turns_on
                 decisions[i] = 1.0 if active else 0.0
             frames = clean.shape[0] // VadTrainingConstants.HOP_SAMPLES
             centers = (np.arange(frames) + 0.5) * VadTrainingConstants.HOP_SAMPLES
