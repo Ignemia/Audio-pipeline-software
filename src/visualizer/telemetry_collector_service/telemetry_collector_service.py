@@ -1,24 +1,19 @@
 """Aggregates per-node timings, dBFS ballistics, and deadline headroom per EMIT_INTERVAL_MS."""
 
-from __future__ import annotations
-
 import time
-from typing import TYPE_CHECKING, Any
+from collections.abc import Callable
+from typing import Any
 
 import numpy as np
 
 from src.dsp_core import AudioNode, DspBaseConstants, ServiceResult, StatusCode
 from src.dsp_graph.audition_constants import AuditionConstants
+from src.dsp_math import RingBufferMetrics
 from src.visualizer.i_telemetry_packet_source import ITelemetryPacketSource
 from src.visualizer.meter_ballistics_calculator import MeterBallisticsCalculator
 from src.visualizer.pipeline_telemetry_packet import PipelineTelemetryPacket
 from src.visualizer.telemetry_constants import TelemetryConstants
 from src.visualizer.telemetry_spsc_queue import TelemetrySpscQueue
-
-if TYPE_CHECKING:
-    from collections.abc import Callable
-
-    from src.audio import RingBufferMetrics
 
 
 class TelemetryCollectorService(ITelemetryPacketSource):
