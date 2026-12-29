@@ -16,6 +16,7 @@ from src.api.global_settings_controller.utils import (
     Api_Parse_App_Mode,
     Api_Resolve_Input_Device,
 )
+from src.api.speaker_capture_switch import SpeakerCaptureSwitch
 from src.audio import (
     AudioEngineConfig,
     AudioEngineService,
@@ -46,6 +47,7 @@ class GlobalSettingsController(BaseApiController):
         engine: AudioEngineService,
         discovery: DeviceDiscoveryService,
         pipeline: AudioPipelineService,
+        speaker_capture: SpeakerCaptureSwitch,
         state_store: ISettingsDocumentStore | None = None,
         command_executor: INodeCommandExecutor | None = None,
         on_reconfigured: Callable[[], bool] | None = None,
@@ -69,6 +71,7 @@ class GlobalSettingsController(BaseApiController):
             )
             self.__m_discovery: DeviceDiscoveryService = discovery
             self.__m_pipeline: AudioPipelineService = pipeline
+            self.__m_speaker_capture: SpeakerCaptureSwitch = speaker_capture
             self.__m_state_store: ISettingsDocumentStore | None = state_store
         except Exception:
             raise
@@ -344,6 +347,10 @@ class GlobalSettingsController(BaseApiController):
                     applied = self.__m_apply_config(cur, new_cfg, device.m_name, target_mode)
                     if applied.m_is_err():
                         return applied.m_as_error()
+                    # the level decides whether the echo canceller works at a strength of 0 %
+                    captured = ServiceResult.s_Ok(False)
+                    if target_mode is not None:
+                        captured = self.__m_speaker_capture.m_sync()
 
                     store_patch: dict[str, object] = dict(payload)
                     store_patch[SettingsJsonKeys.BUFFER_SIZE] = buffer_preset.value
@@ -354,7 +361,7 @@ class GlobalSettingsController(BaseApiController):
                         store_patch[SettingsJsonKeys.INPUT_DEVICE_HOST_API] = device.m_host_api
                     saved = self.__m_save_global(store_patch)
                 return self.m_answer_live(
-                    self.__m_describe_global(), applied.m_get_data() or "", saved
+                    self.__m_describe_global(), applied.m_get_data() or "", captured, saved
                 )
         except Exception as exc:
             return ServiceResult.s_Err(f"Global settings update failed: {exc}")

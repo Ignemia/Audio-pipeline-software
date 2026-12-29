@@ -8,6 +8,7 @@ from src.api import (
     GlobalSettingsController,
     OutputRoutingController,
     SettingsController,
+    SpeakerCaptureSwitch,
 )
 from src.app import DefaultPipelineCatalog
 from src.audio import (
@@ -119,6 +120,7 @@ class OutputRoutingRig:
                 self.m_engine,
                 self.m_discovery,
                 self.m_pipeline,
+                SpeakerCaptureSwitch(self.m_engine, self.m_pipeline),
                 state_store=self.m_store,
                 command_executor=executor,
                 on_reconfigured=self.m_routing.m_apply_saved,

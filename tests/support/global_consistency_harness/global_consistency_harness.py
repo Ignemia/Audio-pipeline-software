@@ -2,7 +2,7 @@
 
 from pathlib import Path
 
-from src.api import GlobalSettingsController
+from src.api import GlobalSettingsController, SpeakerCaptureSwitch
 from src.audio import INodeCommandExecutor
 from src.dsp_core import NodeConfigMode, ServiceResult
 from src.dsp_graph import GraphConstants
@@ -22,6 +22,7 @@ class GlobalConsistencyHarness:
                 self.m_harness.m_engine,
                 self.m_harness.m_discovery,
                 self.m_harness.m_pipeline,
+                SpeakerCaptureSwitch(self.m_harness.m_engine, self.m_harness.m_pipeline),
                 state_store=self.m_harness.m_state_store,
                 command_executor=executor,
                 write_lock=self.m_harness.m_write_lock,

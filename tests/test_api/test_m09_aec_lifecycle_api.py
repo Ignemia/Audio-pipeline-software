@@ -91,6 +91,28 @@ class TestM09AecLifecycleApi:
         finally:
             h.m_shutdown()
 
+    def test_the_level_starts_and_stops_the_speaker_capture(self, tmp_path: Path) -> None:
+        """At a strength of 0 % the canceller works, and hears the speakers, in Advanced only."""
+        h = ApiHarness(tmp_path / "cfg", tmp_path / "rec")
+        try:
+            assert h.m_engine.m_start().m_is_ok()
+            wires = [
+                {"source_id": "input", "target_id": "aec"},
+                {"source_id": "aec", "target_id": "output"},
+            ]
+            graph = {"edges": wires, "active_nodes": ["input", "aec", "output"]}
+            assert h.m_request_json("POST", "/api/graph/edges", graph)[0] == 200
+            off = {"mode": "basic", "params": {AecParamKeys.AEC_STRENGTH: 0.0}}
+            assert h.m_request_json("PUT", "/api/nodes/aec", off)[0] == 200
+            assert h.m_loopback_service.m_is_enabled() is False
+            for level, is_captured in (("adv", True), ("basic", False)):
+                assert h.m_request_json("PUT", "/api/global", {"app_mode": level})[0] == 200
+                assert h.m_loopback_service.m_is_enabled() is is_captured
+        except Exception:
+            raise
+        finally:
+            h.m_shutdown()
+
     def test_engine_reconfigure_and_restart_preserves_armed_loopback(
         self, tmp_path: Path
     ) -> None:
