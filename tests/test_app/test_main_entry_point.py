@@ -160,7 +160,12 @@ class TestMainEntryPoint:
             monkeypatch.setattr(
                 sys.modules[StopSignalListener.__module__],
                 "signal",
-                SimpleNamespace(signal=handlers.__setitem__),
+                SimpleNamespace(
+                    SIGINT=signal.SIGINT,
+                    SIGTERM=signal.SIGTERM,
+                    SIGBREAK=21,  # Windows only; the number it has there
+                    signal=handlers.__setitem__,
+                ),
             )
             return handlers
         except Exception:
@@ -168,9 +173,9 @@ class TestMainEntryPoint:
         finally:
             pass
 
-    @pytest.mark.parametrize("signum", [signal.SIGINT, signal.SIGTERM])
+    @pytest.mark.parametrize("name", ["SIGINT", "SIGTERM", "SIGBREAK"])
     def test_signal_ends_the_running_app_with_0(
-        self, signum: signal.Signals, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+        self, name: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
     ) -> None:
         """Ctrl+C arrives while the main thread waits; microphone and server are closed then.
 
@@ -178,6 +183,7 @@ class TestMainEntryPoint:
         """
         rig = LauncherRig(tmp_path, monkeypatch)
         handlers = self.c_CatchHandlers(monkeypatch)
+        signum = {"SIGINT": signal.SIGINT, "SIGTERM": signal.SIGTERM, "SIGBREAK": 21}[name]
         was_running: list[bool] = []
 
         def press(_seconds: float) -> None:

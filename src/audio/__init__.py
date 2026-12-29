@@ -39,6 +39,7 @@ from src.audio.i_managed_audio_stream import IManagedAudioStream
 from src.audio.i_node_command_executor import INodeCommandExecutor
 from src.audio.input_reconnect_constants import InputReconnectConstants
 from src.audio.input_reconnect_pass import InputReconnectPass
+from src.audio.interrupted_take_restorer import InterruptedTakeRestorer
 from src.audio.loopback_capture_link import LoopbackCaptureLink
 from src.audio.loopback_client_handles import LoopbackClientHandles
 from src.audio.loopback_clock_synchronizer import LoopbackClockSynchronizer
@@ -151,6 +152,7 @@ __all__ = [
     "RecorderConstants",
     "ReconfigureOutcome",
     "RecorderStatus",
+    "InterruptedTakeRestorer",
     "RecordingLibrary",
     "RecordingManifest",
     "RecordingManifestKeys",

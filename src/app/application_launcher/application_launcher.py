@@ -191,6 +191,7 @@ class ApplicationLauncher:
                 )
             scanned = self.__m_sound.m_discovery.m_scan_devices().m_is_ok()
             report(scanned, LauncherConstants.PART_DEVICE_SCAN)
+            self.m_recorder.m_restore_interrupted_takes()
             return ServiceResult.s_Ok(True)
         except Exception as exc:
             return ServiceResult.s_Err(f"{LauncherConstants.MSG_STARTUP_FAILED}: {exc}", data=False)

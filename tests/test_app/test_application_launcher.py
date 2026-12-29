@@ -5,11 +5,13 @@ from collections.abc import Iterator
 from pathlib import Path
 from unittest.mock import MagicMock
 
+import numpy as np
 import pytest
 
 from src.api import HealthController, ModelDownloadService
 from src.app import DiagnosticsBootstrapper
 from src.app.launcher_constants import LauncherConstants
+from src.audio import DualTrackRecorderService
 from src.config import (
     LocalJsonSettingsRepository,
     PipelineStateStoreService,
@@ -263,6 +265,34 @@ class TestApplicationLauncher:
             assert stopped.m_is_err() and saved.call_count == 1
             assert "driver hangs" in stopped.m_get_message()
             assert "the disk is full" in stopped.m_get_message()
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_a_take_that_was_cut_off_is_listed_after_the_next_start(self) -> None:
+        """Ending the process leaves both tracks; without a description Compare never shows them."""
+        try:
+            launcher = self.m_rig.m_launcher
+            assert launcher.m_start().m_is_ok()
+            take = self.m_rig.m_request("POST", "/api/recordings/start")["recording_id"]
+            sound = np.full(480, 0.5, dtype=np.float32)
+            assert launcher.m_recorder.m_push_aligned_pair(sound, sound) == 480
+            assert launcher.m_stop().m_is_ok()
+            folder = self.m_rig.m_recordings_dir
+            (description,) = folder.glob("*_meta.json")
+            description.unlink()  # what an ended process leaves
+            (folder / "rec_20260101_100000_000_broken_raw.wav").write_bytes(b"")
+
+            recorder = DualTrackRecorderService(folder, environment_mode=None)
+            assert recorder.m_restore_interrupted_takes() == 1
+            (entry,) = recorder.m_get_library().m_list_recordings()
+            facts = entry.m_to_dict()
+            assert facts["recording_id"] == take and str(facts["created_iso"]).startswith("20")
+            assert isinstance(facts["frame_count"], int) and facts["frame_count"] >= 480
+            assert facts["raw_peak_dbfs"] == pytest.approx(-6.02, abs=0.1)
+            assert "closed during this recording" in str(facts["notice"])
+            assert recorder.m_restore_interrupted_takes() == 0
         except Exception:
             raise
         finally:

@@ -8,6 +8,7 @@ from pathlib import Path
 import numpy as np
 
 from src.audio.enums import RecorderStatus, TrackKind
+from src.audio.interrupted_take_restorer import InterruptedTakeRestorer
 from src.audio.recorder_constants import RecorderConstants
 from src.audio.recording_library import RecordingLibrary
 from src.audio.recording_manifest import RecordingManifest
@@ -36,6 +37,9 @@ class DualTrackRecorderService:
                 repo_root = Path(__file__).resolve().parent.parent.parent.parent
                 storage_dir = repo_root / RecorderConstants.RECORDINGS_REL_DIR
             self.__m_library: RecordingLibrary = RecordingLibrary(storage_dir)
+            self.__m_restorer: InterruptedTakeRestorer = InterruptedTakeRestorer(
+                storage_dir, self.__m_library, environment_mode
+            )
             self.m_sample_rate: int = sample_rate
             self.__m_take_rate: int = sample_rate  # rate of both files of the running take
             self.__m_take_notice: str = ""  # why the running take accepts no more sound
@@ -75,6 +79,17 @@ class DualTrackRecorderService:
             return self.__m_library
         except Exception as exc:
             raise RuntimeError(f"Recording library unavailable: {exc}") from exc
+        finally:
+            pass
+
+    def m_restore_interrupted_takes(self) -> int:
+        """At the start: list the takes that were running when the app was ended from outside."""
+        try:
+            if self.__m_status == RecorderStatus.RECORDING:
+                return 0
+            return self.__m_restorer.m_restore()
+        except Exception:
+            return 0
         finally:
             pass
 

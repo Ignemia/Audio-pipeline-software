@@ -40,6 +40,9 @@ class RecorderConstants:
         "The disk was too slow: {lost_ms} ms of sound are missing, so the recording has jumps."
     )
     NOTICE_NOT_WRITTEN: str = "{lost_ms} ms of sound could not be written; is the disk full?"
+    NOTICE_INTERRUPTED: str = (
+        "The app was closed during this recording; which nodes and settings it used is unknown."
+    )
     MSG_ALREADY_RECORDING: str = "Recording is already in progress"
     MSG_NOT_RECORDING: str = "No active recording to stop"
     MSG_NOT_FOUND: str = "Recording not found"
@@ -52,6 +55,7 @@ class RecorderConstants:
     MSG_MANIFEST_UNREADABLE: str = "The description of a recording cannot be read; it is not listed"
     MSG_NOT_AN_OBJECT: str = "not a JSON object"
     MSG_LIST_FAILED: str = "The recordings could not be listed"
+    MSG_RESTORE_FAILED: str = "Interrupted recordings could not be looked for"
     MSG_START_FAILED: str = "The recording could not be started"
     MSG_STOP_FAILED: str = "The recording could not be finished"
     MSG_WRITER_ENDED: str = "The recording stopped writing to the disk"

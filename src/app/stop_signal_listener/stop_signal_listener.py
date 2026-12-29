@@ -11,7 +11,7 @@ class StopSignalListener:
     for a lock that the interrupted code holds, and a second Ctrl+C would stop everything twice.
     """
 
-    SIGNALS: tuple[signal.Signals, ...] = (signal.SIGINT, signal.SIGTERM)
+    SIGNAL_NAMES: tuple[str, ...] = ("SIGINT", "SIGTERM", "SIGBREAK")  # Ctrl+Break: Windows only
 
     def __init__(self) -> None:
         """Nothing is changed before m_install."""
@@ -26,7 +26,10 @@ class StopSignalListener:
     def m_install(self) -> bool:
         """Main thread: take over the signals; False when the system refused one."""
         try:
-            for signum in self.SIGNALS:
+            for name in self.SIGNAL_NAMES:
+                signum = getattr(signal, name, None)
+                if signum is None:
+                    continue
                 self.__m_previous[signum] = signal.signal(signum, self.m_note)
             return True
         except Exception:

@@ -544,10 +544,10 @@ simply-voice/
     │   sse_client_channel, sse_client_registry, sse_packet_serializer, sse_stream_constants, static_asset_service, telemetry_controller,
     │   telemetry_stream_constants, telemetry_stream_packet_keys, telemetry_stream_service, vad_health_reporter,
     │   vad_hook_broadcaster_service, vad_hook_constants, vad_hook_controller, wire_json_encoder
-    ├── audio/                  # one class per directory (70): engine, devices, streams, loopback, recorder, hardware output bus, Float32WavFileWriter (debug captures)
+    ├── audio/                  # one class per directory (71): engine, devices, streams, loopback, recorder, hardware output bus, Float32WavFileWriter (debug captures)
     │   audio_device_info, audio_engine_config, audio_engine_constants, audio_engine_json_keys, audio_engine_service,
     │   audio_package_info, browser_audio_stream_service, browser_stream_constants,
-    │   input_reconnect_constants, input_reconnect_pass, reconnect_constants, reconnect_supervisor,
+    │   input_reconnect_constants, input_reconnect_pass, interrupted_take_restorer, reconnect_constants, reconnect_supervisor,
     │   command_executor_constants, device_constants, device_discovery_service, device_json_keys,
     │   drift_corrected_output_feed, dual_track_recorder_service, float32_wav_file_writer, hardware_output_bus, hardware_output_stream_service,
     │   i_audio_backend_provider, i_audio_stream_factory, i_loopback_stream, i_loopback_stream_factory,
