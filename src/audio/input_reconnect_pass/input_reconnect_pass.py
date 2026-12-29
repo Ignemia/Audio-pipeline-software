@@ -15,8 +15,8 @@ from src.dsp_core import ServiceResult
 class InputReconnectPass:
     """Detects a microphone that stopped delivering audio and reopens it when it returns.
 
-    Run by an ReconnectSupervisor thread. While the engine runs, a pass compares the
-    processed-block counter with the previous pass; STALL_CONFIRM_CHECKS passes without a new
+    Run by an ReconnectSupervisor thread. While the engine runs, a pass compares the counters of
+    processed and failed blocks with the previous pass; STALL_CONFIRM_CHECKS passes without a new
     block mean the stream died (unplugged, disabled, taken over), so the engine is stopped
     with status INPUT_LOST. While INPUT_LOST, each pass re-initialises PortAudio through
     run_refresh (which closes and reopens the output sinks around the scan), finds the
@@ -44,7 +44,7 @@ class InputReconnectPass:
             self.__m_run_refresh = run_refresh
             self.__m_is_shut_down: Callable[[], bool] = is_shut_down
             self.__m_lock: threading.RLock = write_lock
-            self.__m_last_blocks: int = -1
+            self.__m_last_blocks: tuple[int, int] | None = None  # processed, failed
             self.__m_stall_checks: int = 0
             self.__m_lost_name: str = ""
             self.__m_lost_choice: tuple[int | None, str] = (None, "")
@@ -66,7 +66,7 @@ class InputReconnectPass:
                 if status == AudioEngineStatus.RUNNING:
                     self.__m_lost_name = ""  # whichever mic runs now is the one to wait for
                     return self.__m_watch()
-                self.__m_last_blocks = -1
+                self.__m_last_blocks = None
                 self.__m_stall_checks = 0
                 if status == AudioEngineStatus.INPUT_LOST:
                     return self.__m_try_reopen()
@@ -78,9 +78,15 @@ class InputReconnectPass:
             pass
 
     def __m_watch(self) -> int:
-        """Count passes without a new processed block; stop the engine as INPUT_LOST after N."""
+        """Count passes without a new block; stop the engine as INPUT_LOST after N.
+
+        A block whose processing failed came from a live microphone, so it counts too.
+        """
         try:
-            blocks = self.__m_engine.m_get_blocks_processed()
+            blocks = (
+                self.__m_engine.m_get_blocks_processed(),
+                self.__m_engine.m_get_dsp_error_count(),
+            )
             if blocks != self.__m_last_blocks:
                 self.__m_last_blocks = blocks
                 self.__m_stall_checks = 0
@@ -90,7 +96,7 @@ class InputReconnectPass:
                 return 0
             self.__m_remember_lost_mic()
             self.__m_stall_checks = 0
-            self.__m_last_blocks = -1
+            self.__m_last_blocks = None
             self.__m_engine.m_stop(AudioEngineStatus.INPUT_LOST)
             RuntimeLog.s_Warning(
                 InputReconnectConstants.MSG_LOST,

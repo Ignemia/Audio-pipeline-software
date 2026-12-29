@@ -45,6 +45,20 @@ class TestInputReconnectPass:
         finally:
             rig.m_close()
 
+    def test_a_fault_in_every_block_is_not_a_lost_mic(self, tmp_path: Path) -> None:
+        """The mic delivers and the processing fails: the engine goes on and shows the fault."""
+        rig = MicReconnectRig(tmp_path)
+        try:
+            assert rig.m_engine.m_start().m_is_ok()
+            for _ in range(5):
+                assert rig.m_engine.m_record_dsp_error(ValueError("broken block"))
+                assert rig.m_pass.m_run() == 0
+            assert rig.m_engine.m_get_status() == AudioEngineStatus.RUNNING
+        except Exception:
+            raise
+        finally:
+            rig.m_close()
+
     def test_stalled_mic_is_reported_lost(self, tmp_path: Path) -> None:
         """Two passes without a processed block stop the engine with status INPUT_LOST."""
         rig = MicReconnectRig(tmp_path)
