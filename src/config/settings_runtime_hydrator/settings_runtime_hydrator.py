@@ -1,4 +1,4 @@
-"""Applies a UserSettingsDocument onto live discovery, graph, pipeline, and engine services."""
+"""Applies a UserSettingsDocument to the running app, at the start and on every replacement."""
 
 from collections.abc import Callable
 from dataclasses import replace
@@ -45,7 +45,7 @@ class SettingsRuntimeHydrator:
         env_policy: RuntimeEnvironmentPolicy | None = None,
         command_executor: INodeCommandExecutor | None = None,
     ) -> None:
-        """Initialize startup runtime hydrator."""
+        """Bind the live services; the start, an import, a profile and a reset use it."""
         try:
             self.__m_discovery: DeviceDiscoveryService = discovery
             self.__m_graph: AudioGraphService = graph
