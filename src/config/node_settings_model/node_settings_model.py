@@ -50,15 +50,6 @@ class NodeSettingsModel:
         finally:
             pass
 
-    def m_is_bypassed(self) -> bool:
-        """Return True if node is bypassed."""
-        try:
-            return not self.m_enabled
-        except Exception:
-            return True
-        finally:
-            pass
-
     def m_get_mode(self) -> NodeConfigMode:
         """Return node configuration mode (BASIC or ADVANCED)."""
         try:

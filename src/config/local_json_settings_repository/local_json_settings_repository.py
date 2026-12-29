@@ -133,7 +133,6 @@ class LocalJsonSettingsRepository(ISettingsRepository):
                     SettingsLoadOutcome(
                         document=doc,
                         origin=StorageOrigin.DISK_PRIMARY,
-                        source_path=self.__m_settings_path,
                         migrated=migrated,
                         warnings=tuple(warnings),
                         notice=self.__m_upgrade_notice(raw, migrated),
@@ -189,7 +188,6 @@ class LocalJsonSettingsRepository(ISettingsRepository):
                 SettingsLoadOutcome(
                     document=doc,
                     origin=StorageOrigin.DISK_BACKUP,
-                    source_path=self.__m_backup_path,
                     migrated=migrated,
                     warnings=tuple(warnings),
                     notice=self.__m_upgrade_notice(raw, migrated),
@@ -212,7 +210,6 @@ class LocalJsonSettingsRepository(ISettingsRepository):
                 SettingsLoadOutcome(
                     document=self.__m_defaults.s_CreateDefaultDocument(),
                     origin=StorageOrigin.FACTORY_DEFAULTS,
-                    source_path=None,
                     migrated=False,
                     warnings=tuple(warnings),
                     notice=notice,
@@ -271,7 +268,6 @@ class LocalJsonSettingsRepository(ISettingsRepository):
                     SettingsLoadOutcome(
                         document=parsed[0],
                         origin=StorageOrigin.DISK_BACKUP,
-                        source_path=path,
                         migrated=parsed[1],
                         warnings=tuple(warnings),
                         notice=StorageConstants.MSG_NEWER_OLD_USED.format(name=newer),

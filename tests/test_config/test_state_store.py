@@ -78,7 +78,7 @@ class TestStateStoreAndHydrator:
 
             snap2 = store.m_get_document_snapshot()
             assert snap2.m_get_nodes()["gate"].m_get_mode() == NodeConfigMode.BASIC
-            assert snap2.m_get_nodes()["gate"].m_is_bypassed() is True
+            assert snap2.m_get_nodes()["gate"].m_is_enabled() is False
             assert snap2.m_get_nodes()["gate"].m_get_params()["thresh"] == -35.5
             assert snap2.m_get_nodes()["gate"].m_get_active_preset() is None
             assert snap2.m_get_nodes()["eq"].m_get_mode() == NodeConfigMode.ADVANCED
@@ -92,7 +92,7 @@ class TestStateStoreAndHydrator:
                 reloaded.m_get_global_settings().m_get_buffer_size()
                 == BufferSizePreset.ULTRA_LOW
             )
-            assert reloaded.m_get_nodes()["gate"].m_is_bypassed() is True
+            assert reloaded.m_get_nodes()["gate"].m_is_enabled() is False
             assert reloaded.m_get_nodes()["gate"].m_get_active_preset() is None
         except Exception:
             raise

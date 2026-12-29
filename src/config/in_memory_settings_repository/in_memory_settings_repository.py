@@ -37,7 +37,6 @@ class InMemorySettingsRepository(ISettingsRepository):
                         SettingsLoadOutcome(
                             document=self.__m_defaults.s_CreateDefaultDocument(),
                             origin=StorageOrigin.FACTORY_DEFAULTS,
-                            source_path=None,
                             migrated=False,
                             warnings=(),
                         ),
@@ -47,7 +46,6 @@ class InMemorySettingsRepository(ISettingsRepository):
                     SettingsLoadOutcome(
                         document=self.__m_document.m_clone(),
                         origin=StorageOrigin.MEMORY,
-                        source_path=None,
                         migrated=False,
                         warnings=(),
                     ),

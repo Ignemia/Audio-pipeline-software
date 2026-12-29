@@ -12,19 +12,6 @@ class HardwareTier(TextEnum):
     MID = "mid"
     HIGH = "high"
 
-    @classmethod
-    def s_FromStr(cls, raw: object) -> "HardwareTier":
-        """Normalize raw string into a valid HardwareTier, defaulting to HIGH."""
-        try:
-            parsed = cls.s_TryFromStr(raw)
-            if parsed is not None:
-                return parsed
-            return cls.HIGH
-        except Exception:
-            return cls.HIGH
-        finally:
-            pass
-
 
 class UsageProfile(TextEnum):
     """Answer to "What do you mostly do?"; NOT_ASKED shows the question at the next start."""
@@ -49,19 +36,6 @@ class OverarchingPresetId(TextEnum):
     FAR_NOISY = "far_noisy"
     BROADCAST_PRO = "broadcast_pro"
     CUSTOM = "custom"
-
-    @classmethod
-    def s_FromStr(cls, raw: object) -> "OverarchingPresetId":
-        """Normalize raw string into OverarchingPresetId, defaulting to CLOSE_BALANCED."""
-        try:
-            parsed = cls.s_TryFromStr(raw)
-            if parsed is not None:
-                return parsed
-            return cls.CLOSE_BALANCED
-        except Exception:
-            return cls.CLOSE_BALANCED
-        finally:
-            pass
 
 
 class StorageOrigin(Enum):

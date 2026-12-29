@@ -59,7 +59,6 @@ from src.config.settings_version_archive import SettingsVersionArchive
 from src.config.state_store_constants import StateStoreConstants
 from src.config.state_store_json_keys import StateStoreJsonKeys
 from src.config.storage_constants import StorageConstants
-from src.config.storage_json_keys import StorageJsonKeys
 from src.config.tolerant_settings_loader import TolerantSettingsLoader
 from src.config.ui_window_settings import UiWindowSettings
 from src.config.usage_profile_catalog import UsageProfileCatalog
@@ -103,7 +102,6 @@ __all__ = [
     "DefaultSettingsFactory",
     "SettingsSchemaMigrator",
     "SettingsVersionArchive",
-    "StorageJsonKeys",
     "StorageConstants",
     "SettingsLoadOutcome",
     "SettingsPathResolver",

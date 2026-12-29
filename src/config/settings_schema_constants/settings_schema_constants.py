@@ -87,7 +87,6 @@ class SettingsSchemaConstants:
     MSG_INVALID_ACTIVE_NODES: str = "Field 'active_nodes' must be a list of node IDs"
     MSG_INVALID_EDGES_LIST: str = "Field 'edges' must be a list of edge objects"
     MSG_INVALID_AUDITION_SECTION: str = "Field 'audition' must be an object"
-    MSG_NODE_NOT_FOUND: str = "Settings node entry not found"
     MSG_MIGRATED_OK: str = "Settings schema migrated cleanly"
     MSG_MIGRATION_FAILED: str = "Settings schema migration failed"
     MSG_DOCUMENT_PARSED: str = "Settings document parsed cleanly"
