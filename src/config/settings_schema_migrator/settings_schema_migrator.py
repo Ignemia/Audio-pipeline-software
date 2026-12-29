@@ -1,6 +1,7 @@
 """Upgrades older settings dictionaries to CURRENT_SCHEMA_VERSION sequentially."""
 
 from copy import deepcopy
+from itertools import pairwise
 from typing import ClassVar
 
 from src.config.canvas_layout_constants import CanvasLayoutConstants
@@ -30,19 +31,13 @@ class SettingsSchemaMigrator:
     """Upgrades older settings dictionaries to CURRENT_SCHEMA_VERSION sequentially."""
 
     LEGACY_V1_TEST_ENV_NODES: ClassVar[tuple[str, ...]] = ("input", "output")
-    LEGACY_V1_TEST_ENV_EDGES: ClassVar[tuple[tuple[str, str], ...]] = (("input", "output"),)
+    LEGACY_V1_TEST_ENV_EDGES: ClassVar[tuple[tuple[str, str], ...]] = tuple(
+        pairwise(LEGACY_V1_TEST_ENV_NODES)
+    )
     V2_TEST_ENV_NODES: ClassVar[tuple[str, ...]] = ("input", "gate", "aec", "output")
-    V2_TEST_ENV_EDGES: ClassVar[tuple[tuple[str, str], ...]] = (
-        ("input", "gate"),
-        ("gate", "aec"),
-        ("aec", "output"),
-    )
+    V2_TEST_ENV_EDGES: ClassVar[tuple[tuple[str, str], ...]] = tuple(pairwise(V2_TEST_ENV_NODES))
     V3_TEST_ENV_NODES: ClassVar[tuple[str, ...]] = ("input", "aec", "gate", "output")
-    V3_TEST_ENV_EDGES: ClassVar[tuple[tuple[str, str], ...]] = (
-        ("input", "aec"),
-        ("aec", "gate"),
-        ("gate", "output"),
-    )
+    V3_TEST_ENV_EDGES: ClassVar[tuple[tuple[str, str], ...]] = tuple(pairwise(V3_TEST_ENV_NODES))
     V4_TEST_ENV_NODES: ClassVar[tuple[str, ...]] = (
         "input",
         "aec",
@@ -51,13 +46,7 @@ class SettingsSchemaMigrator:
         "limiter",
         "output",
     )
-    V4_TEST_ENV_EDGES: ClassVar[tuple[tuple[str, str], ...]] = (
-        ("input", "aec"),
-        ("aec", "gate"),
-        ("gate", "comp"),
-        ("comp", "limiter"),
-        ("limiter", "output"),
-    )
+    V4_TEST_ENV_EDGES: ClassVar[tuple[tuple[str, str], ...]] = tuple(pairwise(V4_TEST_ENV_NODES))
     V3_LEGACY_COMP_PARAMS: ClassVar[dict[str, object]] = {
         "thresh": -20.0,
         "ratio": 3.5,
@@ -88,16 +77,7 @@ class SettingsSchemaMigrator:
         "limiter",
         "output",
     )
-    V2_FULL_EDGES: ClassVar[tuple[tuple[str, str], ...]] = (
-        ("input", "gate"),
-        ("gate", "aec"),
-        ("aec", "denoise"),
-        ("denoise", "hpf"),
-        ("hpf", "comp"),
-        ("comp", "eq"),
-        ("eq", "limiter"),
-        ("limiter", "output"),
-    )
+    V2_FULL_EDGES: ClassVar[tuple[tuple[str, str], ...]] = tuple(pairwise(V2_FULL_NODES))
     V2_NODE_POSITIONS: ClassVar[dict[str, tuple[float, float]]] = {
         "node-input": (40.0, 70.0),
         "node-gate": (260.0, 70.0),
@@ -128,14 +108,8 @@ class SettingsSchemaMigrator:
         "limiter",
         "output",
     )
-    LEGACY_V1_FULL_EDGES: ClassVar[tuple[tuple[str, str], ...]] = (
-        ("input", "gate"),
-        ("gate", "denoise"),
-        ("denoise", "hpf"),
-        ("hpf", "comp"),
-        ("comp", "eq"),
-        ("eq", "limiter"),
-        ("limiter", "output"),
+    LEGACY_V1_FULL_EDGES: ClassVar[tuple[tuple[str, str], ...]] = tuple(
+        pairwise(LEGACY_V1_FULL_NODES)
     )
     LEGACY_V1_NODE_POSITIONS: ClassVar[dict[str, tuple[float, float]]] = {
         "node-input": (50.0, 70.0),
@@ -187,7 +161,6 @@ class SettingsSchemaMigrator:
         """Move legacy v0 flat keys into global; add nodes, graph, layout and ui empty."""
         try:
             Config_Upgrade_V0_Flat_Keys(upgraded)
-            upgraded[SettingsJsonKeys.SCHEMA_VERSION] = SettingsSchemaConstants.SCHEMA_V1
             return True
         except Exception:
             return False
@@ -224,8 +197,6 @@ class SettingsSchemaMigrator:
                         dom_id: NodePosition2D(*place).m_to_dict()
                         for dom_id, place in cls.V2_NODE_POSITIONS.items()
                     }
-
-            upgraded[SettingsJsonKeys.SCHEMA_VERSION] = SettingsSchemaConstants.SCHEMA_V2
             return True
         except Exception:
             return False
@@ -268,8 +239,6 @@ class SettingsSchemaMigrator:
             raw_nodes = upgraded.get(SettingsJsonKeys.NODES)
             if isinstance(raw_nodes, dict):
                 Config_Upgrade_V2_Gate_Params(raw_nodes, cls.V2_LEGACY_GATE_PARAMS)
-
-            upgraded[SettingsJsonKeys.SCHEMA_VERSION] = SettingsSchemaConstants.SCHEMA_V3
             return True
         except Exception:
             return False
@@ -300,8 +269,6 @@ class SettingsSchemaMigrator:
                     NodeIds.LIMITER,
                     cls.V3_LEGACY_LIMITER_PARAMS,
                 )
-
-            upgraded[SettingsJsonKeys.SCHEMA_VERSION] = SettingsSchemaConstants.SCHEMA_V4
             return True
         except Exception:
             return False
@@ -315,7 +282,6 @@ class SettingsSchemaMigrator:
             raw_nodes = upgraded.get(SettingsJsonKeys.NODES)
             if isinstance(raw_nodes, dict):
                 Config_Upgrade_V4_Denoise(raw_nodes)
-            upgraded[SettingsJsonKeys.SCHEMA_VERSION] = SettingsSchemaConstants.SCHEMA_V5
             return True
         except Exception:
             return False
@@ -332,7 +298,6 @@ class SettingsSchemaMigrator:
             raw_global = upgraded.get(SettingsJsonKeys.GLOBAL)
             if isinstance(raw_global, dict):
                 raw_global.setdefault(SettingsJsonKeys.USAGE_PROFILE, UsageProfile.SKIPPED.value)
-            upgraded[SettingsJsonKeys.SCHEMA_VERSION] = SettingsSchemaConstants.SCHEMA_V6
             return True
         except Exception:
             return False
@@ -346,7 +311,6 @@ class SettingsSchemaMigrator:
             raw_nodes = upgraded.get(SettingsJsonKeys.NODES)
             if isinstance(raw_nodes, dict):
                 Config_Upgrade_V6_Eq(raw_nodes, cls.V6_LEGACY_EQ_GAINS)
-            upgraded[SettingsJsonKeys.SCHEMA_VERSION] = SettingsSchemaConstants.SCHEMA_V7
             return True
         except Exception:
             return False
@@ -360,7 +324,6 @@ class SettingsSchemaMigrator:
             raw_nodes = upgraded.get(SettingsJsonKeys.NODES)
             if isinstance(raw_nodes, dict):
                 Config_Upgrade_V7_Eq_Preset(raw_nodes)
-            upgraded[SettingsJsonKeys.SCHEMA_VERSION] = SettingsSchemaConstants.SCHEMA_V8
             return True
         except Exception:
             return False

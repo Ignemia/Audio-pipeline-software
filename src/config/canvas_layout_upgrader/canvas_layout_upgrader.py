@@ -8,7 +8,6 @@ from src.config.canvas_layout_constants import CanvasLayoutConstants
 from src.config.default_settings_factory import DefaultSettingsFactory
 from src.config.numeric_clamp_helper import NumericClampHelper
 from src.config.settings_json_keys import SettingsJsonKeys
-from src.config.settings_schema_constants import SettingsSchemaConstants
 from src.dsp_graph import GraphConstants, GraphJsonKeys
 
 
@@ -32,7 +31,6 @@ class CanvasLayoutUpgrader:
                     CanvasLayoutUpgrader.c_DropRawAliases(saved, arranged)
                     places.update(arranged)
                 saved.update(places)
-            upgraded[SettingsJsonKeys.SCHEMA_VERSION] = SettingsSchemaConstants.SCHEMA_V9
             return True
         except Exception:
             return False
