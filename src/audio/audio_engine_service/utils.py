@@ -10,6 +10,7 @@ import numpy as np
 
 from src.audio.audio_engine_config import AudioEngineConfig
 from src.audio.audio_engine_constants import AudioEngineConstants
+from src.audio.browser_audio_stream_service import BrowserAudioStreamService
 from src.audio.dual_track_recorder_service import DualTrackRecorderService
 from src.audio.enums import MonitorOutputTarget
 from src.audio.hardware_output_bus import HardwareOutputBus
@@ -38,7 +39,7 @@ def Audio_Process_Engine_Block(
     loopback: LoopbackReferenceService,
     pipeline: AudioPipelineService,
     recorder: DualTrackRecorderService | None,
-    browser_stream: object,
+    browser_stream: BrowserAudioStreamService,
     output_bus: HardwareOutputBus,
     telemetry: TelemetryCollectorService,
     read_ring_metrics: Callable[[], dict[str, RingBufferMetrics]],
@@ -69,9 +70,7 @@ def Audio_Process_Engine_Block(
         if recorder is not None and recorder.m_is_recording():
             recorder.m_push_aligned_pair(raw_norm, monitor_buf)
         if monitor_on and target == MonitorOutputTarget.BROWSER_PAGE:
-            push_monitor_block = getattr(browser_stream, "m_push_monitor_block", None)
-            if callable(push_monitor_block):
-                push_monitor_block(monitor_buf)
+            browser_stream.m_push_monitor_block(monitor_buf)
         hw_monitor = (
             monitor_buf if monitor_on and target == MonitorOutputTarget.HARDWARE_DEVICE else None
         )
@@ -155,7 +154,7 @@ def Audio_Ensure_Input_Ring(
 def Audio_Reset_Engine_Buffers(
     cfg: AudioEngineConfig,
     in_ring: SpscRingBuffer,
-    browser_stream: object,
+    browser_stream: BrowserAudioStreamService,
     loopback: LoopbackReferenceService,
     resampler: StreamingResampler,
     pipeline: AudioPipelineService,
@@ -168,9 +167,7 @@ def Audio_Reset_Engine_Buffers(
     try:
         sized_ring = Audio_Ensure_Input_Ring(in_ring, block_size)
         sized_ring.m_reset()
-        set_sample_rate = getattr(browser_stream, "m_set_sample_rate", None)
-        if callable(set_sample_rate):
-            set_sample_rate(sample_rate)
+        browser_stream.m_set_sample_rate(sample_rate)
         scratch_in = np.zeros(block_size, dtype=np.float32)
         scratch_ref = np.zeros(block_size * 2, dtype=np.float32)
         loopback.m_update_sample_rate(sample_rate=sample_rate, block_size=block_size)
