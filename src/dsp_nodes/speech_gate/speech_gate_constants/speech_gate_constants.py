@@ -127,11 +127,10 @@ class SpeechGateConstants:
     MSG_DETECTOR_FAILED: str = "Speech detection failed"
     MSG_UNUSABLE_HOPS: str = "The speech detector gives no usable answer"
     MSG_DETECTOR_REPLACED: str = "The chosen speech detector could not load, another one runs"
+    MSG_DETECTOR_KEPT: str = "The present speech detector goes on, the chosen one did not load"
     MSG_RUNNER_FAILED: str = "VAD runner creation failed"
     MSG_SILERO_LOAD_FAILED: str = "Silero load failed"
-    MSG_NOT_LOADED_AHEAD: str = (
-        "The speech detector was not loaded before the change; the present one goes on"
-    )
+    MSG_NOT_LOADED_AHEAD: str = "The speech detector was not loaded before the change"
     MSG_RELOAD_NOT_PREPARED: str = "No detector was prepared for this speech gate"
     MSG_RELOAD_STALE: str = (
         "The speech gate's detector settings changed while the model was loading"

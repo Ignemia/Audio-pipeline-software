@@ -2,7 +2,7 @@
 
 from collections.abc import Callable, Mapping
 
-from src.dsp_core import IPreparedVoiceDetector, ServiceResult, StatusCode
+from src.dsp_core import DspLog, IPreparedVoiceDetector, ServiceResult, StatusCode
 from src.dsp_nodes.speech_gate.detector_supply import DetectorSupply
 from src.dsp_nodes.speech_gate.enums import VadBackendId
 from src.dsp_nodes.speech_gate.i_vad_runner_factory import IVadRunnerFactory
@@ -139,8 +139,11 @@ class DetectorRunnerHost:
                 runner_result = self.__m_supply.m_create(backend, default_path)
             runner = runner_result.m_get_data()
             if runner_result.m_is_err() or runner is None:
+                kept = f"{SpeechGateConstants.MSG_DETECTOR_KEPT}: {runner_result.m_get_message()}"
                 if (backend, path) not in self.__m_used_choices:
-                    return runner_result.m_as_error(False)
+                    return ServiceResult.s_Err(kept, runner_result.m_get_code(), False)
+                if self.__m_is_running(backend):
+                    return ServiceResult.s_Ok(True, kept)
                 runner = self.__m_supply.m_create_with_fallback(backend, path)
             if runner is None:
                 return runner_result.m_as_error(False)
@@ -171,7 +174,7 @@ class DetectorRunnerHost:
             pass
 
     def m_restore_backend(self, config: SpeechGateParameterConfig) -> bool:
-        """Saved choice whose model is missing: keep it, run the fallback (KD-039)."""
+        """Saved choice whose model is missing: keep it, run what runs or a fallback (KD-039)."""
         try:
             self.__m_used_choices.add((config.m_backend, config.m_model_path))
             return self.__m_pinned or self.__m_rebuild(config)
@@ -183,13 +186,34 @@ class DetectorRunnerHost:
     def __m_rebuild(self, config: SpeechGateParameterConfig) -> bool:
         """Install the runner for the current backend/path.
 
-        One that was not loaded before while audio runs is not needed when that model runs already.
+        One that does not load never replaces a running detector of the same backend.
         """
         try:
+            if self.__m_is_running(config.m_backend):
+                wanted = self.__m_supply.m_create(config.m_backend, config.m_model_path)
+                present = wanted.m_get_data()
+                if wanted.m_is_ok() and present is not None:
+                    return self.m_install_runner(present, config)
+                DspLog.s_Warning(
+                    SpeechGateConstants.MSG_DETECTOR_KEPT,
+                    SpeechGateConstants.LOG_COMPONENT,
+                    backend=str(config.m_backend),
+                    reason=wanted.m_get_message(),
+                )
+                return True
             runner = self.__m_supply.m_create_with_fallback(config.m_backend, config.m_model_path)
             if runner is None:
                 return self.m_is_model_loaded(config)
             return self.m_install_runner(runner, config)
+        except Exception:
+            return False
+        finally:
+            pass
+
+    def __m_is_running(self, backend: VadBackendId) -> bool:
+        """Return True while the model of this backend is loaded and answers."""
+        try:
+            return self.__m_runner.m_is_ready() and self.__m_runner.m_get_backend_id() == backend
         except Exception:
             return False
         finally:

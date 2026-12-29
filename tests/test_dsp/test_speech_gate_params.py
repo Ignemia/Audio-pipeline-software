@@ -236,27 +236,6 @@ class TestSpeechGateParams:
         finally:
             pass
 
-    def test_failed_backend_switch_keeps_old_runner(self) -> None:
-        """silero_onnx + bad modelPath never replaces the running runner; audio keeps flowing."""
-        try:
-            node = H.s_Make(
-                ScriptedVadRunner(H.s_Flat(400, 0.95), K.HOP_20MS),
-                {K.KEY_BACKEND: K.BACKEND_HEURISTIC},
-            )
-            H.s_Run(node, H.s_Tone(0.1))
-            backend_before = H.s_Metric(node, "vad_backend")
-            res = node.m_apply_parameter_batch(
-                {K.KEY_BACKEND: K.BACKEND_SILERO, K.KEY_MODEL_PATH: "Z:/nope.onnx"}
-            )
-            out = H.s_Run(node, H.s_Tone(1.0))
-            # Errors (no onnxruntime) or succeeds via fallback; the pinned runner is kept.
-            assert res.m_is_err() or H.s_Metric(node, "vad_backend") == backend_before
-            assert np.isfinite(out).all() and float(np.max(np.abs(out[-4800:]))) > 0.05
-        except Exception:
-            raise
-        finally:
-            pass
-
     def test_sample_rate_change_supported_rates_and_rejection(self) -> None:
         """44.1 / 48 / 96 kHz are accepted and keep lookahead in ms; invalid rates are rejected."""
         try:

@@ -2,13 +2,16 @@
 
 import time
 from collections.abc import Callable
+from pathlib import Path
 
 import numpy as np
 import pytest
 
 from src.dsp_core import ServiceResult, StatusCode
+from src.dsp_inference import ModelAssetId, ModelAssetLocator
 from src.dsp_nodes.speech_gate import (
     HeuristicVadRunner,
+    SpeechGateConstants,
     SpeechGateNode,
     VadBackendId,
     VadInferenceWorker,
@@ -16,6 +19,7 @@ from src.dsp_nodes.speech_gate import (
     VadRunnerFactory,
 )
 from tests.support.blocking_vad_runner import BlockingVadRunner
+from tests.support.required_model_file import RequiredModelFile
 from tests.support.scripted_vad_runner import ScriptedVadRunner
 from tests.support.speech_gate_harness import SpeechGateHarness as Harness
 from tests.support.speech_gate_test_constants import SpeechGateTestConstants as Keys
@@ -182,3 +186,35 @@ class TestSpeechGateDetectorChange:
             raise
         finally:
             assert node.m_stop_async_worker().m_is_ok()
+
+    @pytest.mark.parametrize("is_threaded", [False, True])
+    def test_a_wrong_model_path_keeps_the_running_silero(
+        self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path, is_threaded: bool
+    ) -> None:
+        """An edit is refused and a saved path is kept; neither brings the simple detector."""
+        node = SpeechGateNode(sample_rate=Keys.RATE)
+        try:
+            RequiredModelFile.s_Path(ModelAssetId.SILERO)
+            Harness.s_Run(node, Harness.s_Tone(0.1))
+            assert node.m_get_vad_status().m_backend == Keys.BACKEND_SILERO
+            if is_threaded:
+                assert node.m_start_async_worker().m_is_ok()
+            gone = str(tmp_path / "gone.onnx")  # the default model cannot stand in either
+            monkeypatch.setattr(ModelAssetLocator, "s_PathFor", staticmethod(lambda _spec: gone))
+            wrong: dict[str, object] = {Keys.KEY_MODEL_PATH: "missing.onnx"}
+            assert node.m_prepare_vad_change(wrong)
+            refused = node.m_apply_parameter_batch(wrong)
+            assert refused.m_is_err()
+            assert SpeechGateConstants.MSG_DETECTOR_KEPT in refused.m_get_message()
+            assert "missing.onnx" in refused.m_get_message()
+            assert node.m_get_parameter(Keys.KEY_MODEL_PATH).m_get_data() == ""
+            assert node.m_restore_parameter(Keys.KEY_MODEL_PATH, "missing.onnx").m_is_ok()
+            Harness.s_Run(node, Harness.s_Tone(0.1))
+            assert node.m_get_vad_status().m_backend == Keys.BACKEND_SILERO
+            started = SpeechGateNode(sample_rate=Keys.RATE)
+            Harness.s_Run(started, Harness.s_Tone(0.1))
+            assert started.m_get_vad_status().m_backend == Keys.BACKEND_HEURISTIC
+        except Exception:
+            raise
+        finally:
+            node.m_stop_async_worker()
