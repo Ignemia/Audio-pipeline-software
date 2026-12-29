@@ -2,6 +2,8 @@
 
 from typing import ClassVar
 
+from src.config.settings_schema_constants import SettingsSchemaConstants
+
 
 class CanvasLayoutConstants:
     """The card grid, the default places, and what older settings files used."""
@@ -43,6 +45,10 @@ class CanvasLayoutConstants:
     LEGACY_AEC_PLACE: tuple[float, float] = (520.0, 70.0)
     LEGACY_ORIGIN: tuple[float, float] = (40.0, 70.0)
     LEGACY_STEP: tuple[float, float] = (230.0, 165.0)
-    GRID_STEP: tuple[float, float] = (283.0, 194.0)
+    # One column: from the first to the second card. One row: from the first to the fifth.
+    GRID_STEP: tuple[float, float] = (
+        GRID_PLACES[1][0] - GRID_PLACES[0][0],
+        GRID_PLACES[4][1] - GRID_PLACES[0][1],
+    )
     # The default window; a layout that needs more width is arranged anew.
-    FULL_WIDTH: float = 1200.0
+    FULL_WIDTH: float = float(SettingsSchemaConstants.DEFAULT_WINDOW_WIDTH)
