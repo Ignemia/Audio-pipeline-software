@@ -41,6 +41,14 @@ test('refused wires come back', async () => {
   assert.deepEqual(graphEdges.value.map((wire) => wire.id), before);
 });
 
+test('wires come back when the server gives no answer', async () => {
+  globalThis.fetch = async () => Promise.reject(new Error('server gone'));
+  const before = graphEdges.value.map((wire) => wire.id);
+  disconnectNode('gate');
+  await settle();
+  assert.deepEqual(graphEdges.value.map((wire) => wire.id), before);
+});
+
 test('refused addNode, removeNode and resetDefaultWiring restore both activeNodes and edges', async () => {
   answers['POST /api/graph/edges'] = { isRefused: true };
 

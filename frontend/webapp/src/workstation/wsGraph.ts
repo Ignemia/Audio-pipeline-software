@@ -60,7 +60,6 @@ export function disconnectNode(id: NodeId): void {
 export async function setNodeBypassed(id: NodeId, bypassed: boolean): Promise<void> {
   await applyWhenSaved(
     () => syncNodeParams(id, { ...nodeStates[id], bypassed }),
-    () => bridge.online,
     () => {
       nodeStates[id].bypassed = bypassed;
       markPresetCustom();
