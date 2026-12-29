@@ -1,7 +1,7 @@
 """Stores what PUT /api/layout sends: node places, visible nodes and the window size."""
 
-from src.api.api_response_keys import ApiResponseKeys
 from src.api.controller_constants import ControllerConstants
+from src.api.settings_answer_builder import SettingsAnswerBuilder
 from src.api.settings_layout_updater.utils import Api_Apply_Ui_Layout_Update
 from src.config import PipelineStateStoreService, SettingsJsonKeys
 from src.dsp_core import ServiceResult, StatusCode
@@ -72,10 +72,10 @@ class SettingsLayoutUpdater:
                     code=StatusCode.INVALID_PARAMETER,
                 )
 
-            updated_fields[ApiResponseKeys.SETTINGS_STATUS] = (
-                self.__m_state_store.m_get_sync_status().m_to_dict()
+            return ServiceResult.s_Ok(
+                SettingsAnswerBuilder.s_WithStatus(self.__m_state_store, updated_fields),
+                ControllerConstants.MSG_LAYOUT_UPDATED,
             )
-            return ServiceResult.s_Ok(updated_fields, ControllerConstants.MSG_LAYOUT_UPDATED)
         except Exception as exc:
             return ServiceResult.s_Err(f"Layout update failed: {exc}")
         finally:

@@ -12,6 +12,7 @@ from src.api.base_api_controller import BaseApiController
 from src.api.controller_constants import ControllerConstants
 from src.api.engine_control_controller.utils import Api_Resolve_Input_Device
 from src.api.enums import HttpMethod
+from src.api.settings_answer_builder import SettingsAnswerBuilder
 from src.audio import (
     AudioEngineConfig,
     AudioEngineService,
@@ -154,9 +155,7 @@ class EngineControlController(BaseApiController):
                     result[ApiResponseKeys.VOICE_DELAY_MS] = delay.m_get_data()
             if self.__m_state_store is not None:
                 result[ApiResponseKeys.SETTINGS] = self.__m_state_store.m_get_state_dict()
-                result[ApiResponseKeys.SETTINGS_STATUS] = (
-                    self.__m_state_store.m_get_sync_status().m_to_dict()
-                )
+                result = SettingsAnswerBuilder.s_WithStatus(self.__m_state_store, result)
             return ServiceResult.s_Ok(result, ControllerConstants.MSG_STATE_RETRIEVED)
         except Exception as exc:
             return ServiceResult.s_Err(f"Failed to retrieve engine state: {exc}")
@@ -330,8 +329,8 @@ class EngineControlController(BaseApiController):
                     .m_get_global_settings()
                     .m_to_dict()
                 )
-                response_data[ApiResponseKeys.SETTINGS_STATUS] = (
-                    self.__m_state_store.m_get_sync_status().m_to_dict()
+                response_data = SettingsAnswerBuilder.s_WithStatus(
+                    self.__m_state_store, response_data
                 )
             return response_data
         except Exception:

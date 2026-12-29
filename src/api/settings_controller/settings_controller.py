@@ -13,6 +13,7 @@ from src.api.api_router import ApiRouter
 from src.api.base_api_controller import BaseApiController
 from src.api.controller_constants import ControllerConstants
 from src.api.enums import HttpMethod
+from src.api.settings_answer_builder import SettingsAnswerBuilder
 from src.api.settings_controller.utils import (
     Api_Apply_Checked_Document,
     Api_Keep_Omitted_Global,
@@ -156,13 +157,11 @@ class SettingsController(BaseApiController):
     ) -> ServiceResult[dict[str, object]]:
         """Return full serialized UserSettingsDocument and persistence status."""
         try:
+            saved: dict[str, object] = {
+                ApiResponseKeys.SETTINGS: self.__m_state_store.m_get_state_dict()
+            }
             return ServiceResult.s_Ok(
-                {
-                    ApiResponseKeys.SETTINGS: self.__m_state_store.m_get_state_dict(),
-                    ApiResponseKeys.SETTINGS_STATUS: (
-                        self.__m_state_store.m_get_sync_status().m_to_dict()
-                    ),
-                },
+                SettingsAnswerBuilder.s_WithStatus(self.__m_state_store, saved),
                 ControllerConstants.MSG_SETTINGS_RETRIEVED,
             )
         except Exception as exc:
@@ -217,20 +216,9 @@ class SettingsController(BaseApiController):
 
             hydration = self.__m_hydrator.m_hydrate_runtime(doc, preserve_monitor=True)
             self.__m_notify_hydrated()
-            replace_data: dict[str, object] = {
-                ApiResponseKeys.SETTINGS: doc.m_to_dict(),
-                ApiResponseKeys.SETTINGS_STATUS: (
-                    self.__m_state_store.m_get_sync_status().m_to_dict()
-                ),
-                ApiResponseKeys.HYDRATION: hydration.m_get_data(),
-            }
-            if hydration.m_is_err():
-                return ServiceResult.s_Err(
-                    hydration.m_get_message(),
-                    code=hydration.m_get_code(),
-                    data=replace_data,
-                )
-            return ServiceResult.s_Ok(replace_data, replacement.m_get_message())
+            return SettingsAnswerBuilder.s_AfterHydration(
+                self.__m_state_store, doc, hydration, replacement.m_get_message()
+            )
         except Exception as exc:
             return ServiceResult.s_Err(f"Settings replace failed: {exc}")
         finally:
@@ -249,11 +237,7 @@ class SettingsController(BaseApiController):
                     flush_res.m_get_message(), code=flush_res.m_get_code()
                 )
             return ServiceResult.s_Ok(
-                {
-                    ApiResponseKeys.SETTINGS_STATUS: (
-                        self.__m_state_store.m_get_sync_status().m_to_dict()
-                    ),
-                },
+                SettingsAnswerBuilder.s_WithStatus(self.__m_state_store, {}),
                 flush_res.m_get_message(),
             )
         except Exception as exc:
@@ -291,20 +275,9 @@ class SettingsController(BaseApiController):
 
             hydration = self.__m_hydrator.m_hydrate_runtime(fresh_doc, preserve_monitor=False)
             self.__m_notify_hydrated()
-            reset_data: dict[str, object] = {
-                ApiResponseKeys.SETTINGS: fresh_doc.m_to_dict(),
-                ApiResponseKeys.SETTINGS_STATUS: (
-                    self.__m_state_store.m_get_sync_status().m_to_dict()
-                ),
-                ApiResponseKeys.HYDRATION: hydration.m_get_data(),
-            }
-            if hydration.m_is_err():
-                return ServiceResult.s_Err(
-                    hydration.m_get_message(),
-                    code=hydration.m_get_code(),
-                    data=reset_data,
-                )
-            return ServiceResult.s_Ok(reset_data, reset_res.m_get_message())
+            return SettingsAnswerBuilder.s_AfterHydration(
+                self.__m_state_store, fresh_doc, hydration, reset_res.m_get_message()
+            )
         except Exception as exc:
             return ServiceResult.s_Err(f"Settings reset failed: {exc}")
         finally:
@@ -422,16 +395,14 @@ class SettingsController(BaseApiController):
                     },
                 )
             self.__m_notify_hydrated()
+            applied: dict[str, object] = {
+                ApiResponseKeys.SETTINGS: stored.m_to_dict(),
+                ApiResponseKeys.HYDRATION: hydration,
+                ApiResponseKeys.LIVE_APPLIED: True,
+                ApiResponseKeys.PERSISTED: True,
+            }
             return ServiceResult.s_Ok(
-                {
-                    ApiResponseKeys.SETTINGS: stored.m_to_dict(),
-                    ApiResponseKeys.SETTINGS_STATUS: (
-                        self.__m_state_store.m_get_sync_status().m_to_dict()
-                    ),
-                    ApiResponseKeys.HYDRATION: hydration,
-                    ApiResponseKeys.LIVE_APPLIED: True,
-                    ApiResponseKeys.PERSISTED: True,
-                },
+                SettingsAnswerBuilder.s_WithStatus(self.__m_state_store, applied),
                 replace_res.m_get_message(),
             )
         except Exception as exc:

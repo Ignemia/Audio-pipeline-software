@@ -36,6 +36,7 @@ from src.api.output_routing_constants import OutputRoutingConstants
 from src.api.output_routing_controller import OutputRoutingController
 from src.api.profile_controller import ProfileController
 from src.api.recording_controller import RecordingController
+from src.api.settings_answer_builder import SettingsAnswerBuilder
 from src.api.settings_controller import SettingsController
 from src.api.simply_voice_http_request_handler import SimplyVoiceHttpRequestHandler
 from src.api.socket_peer_probe import SocketPeerProbe
@@ -99,6 +100,7 @@ __all__ = [
     "RecordingController",
     "SimplyVoiceHttpRequestHandler",
     "ProfileController",
+    "SettingsAnswerBuilder",
     "SettingsController",
     "SpectrumStreamConstants",
     "SocketPeerProbe",
