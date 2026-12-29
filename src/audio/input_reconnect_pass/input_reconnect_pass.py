@@ -135,30 +135,41 @@ class InputReconnectPass:
         PortAudio frees every open stream when it is re-initialised. Closing the engine's input
         first keeps its status true, and the mic is found again by name in the fresh list, so a
         device refresh from the webapp costs a short gap instead of a silent dead stream
-        (KD-007, KD-011).
+        (KD-007, KD-011). A mic that was lost before and is plugged in again is reopened too.
         """
         try:
             with self.__m_lock:
-                running = self.__m_engine.m_get_status() == AudioEngineStatus.RUNNING
-                if running:
+                status = self.__m_engine.m_get_status()
+                if status == AudioEngineStatus.RUNNING:
                     self.__m_remember_lost_mic()
                     self.__m_engine.m_stop(AudioEngineStatus.INPUT_LOST)
+                elif status == AudioEngineStatus.INPUT_LOST:
+                    self.__m_keep_waiting_for_mic()
                 try:
                     return self.__m_run_refresh(scan_devices)
                 finally:
-                    if running:
+                    if status in (AudioEngineStatus.RUNNING, AudioEngineStatus.INPUT_LOST):
                         self.__m_reopen_lost()
         except Exception as exc:
             raise RuntimeError(f"Device refresh failed: {exc}") from exc
         finally:
             pass
 
+    def __m_keep_waiting_for_mic(self) -> str:
+        """Return the mic to wait for: the known one, or one saved while waiting (KD-047)."""
+        try:
+            if not self.__m_lost_name or self.__m_current_choice() != self.__m_lost_choice:
+                self.__m_remember_lost_mic()
+            return self.__m_lost_name
+        except Exception:
+            return self.__m_lost_name
+        finally:
+            pass
+
     def __m_try_reopen(self) -> int:
         """Refresh the device list, find the lost mic by name and restart the engine on it."""
         try:
-            if not self.__m_lost_name or self.__m_current_choice() != self.__m_lost_choice:
-                self.__m_remember_lost_mic()  # another mic was saved while waiting (KD-047)
-            if not self.__m_lost_name:
+            if not self.__m_keep_waiting_for_mic():
                 return 1  # no name to look for; keep waiting with backoff
             self.__m_run_refresh(lambda: self.__m_discovery.m_restart_backend_and_scan())
             self.__m_reopen_lost()

@@ -259,6 +259,24 @@ class TestInputReconnectPass:
         finally:
             rig.m_close()
 
+    def test_refresh_reopens_a_lost_mic_that_is_back(self, tmp_path: Path) -> None:
+        """The list shows the mic again, so its sound comes back now, not after the next wait."""
+        rig = MicReconnectRig(tmp_path)
+        try:
+            assert self.s_LoseMic(rig)
+            rig.m_unplug()
+            assert rig.m_pass.m_run() == 1 and not rig.m_engine.m_is_running()
+            rig.m_pass.m_run_refresh(self.c_Scan(rig, "shift"))
+            assert rig.m_engine.m_is_running() and rig.m_feed_block()
+            index = rig.m_engine.m_get_config().m_get_input_device_index()
+            assert index is not None
+            found = rig.m_discovery.m_find_device_by_index(index).m_get_data()
+            assert found is not None and found.m_get_name() == MicReconnectRig.MIC_NAME
+        except Exception:
+            raise
+        finally:
+            rig.m_close()
+
     def test_refresh_with_a_stopped_engine_only_scans(self, tmp_path: Path) -> None:
         """A user who stopped the engine does not get audio back from a device refresh."""
         rig = MicReconnectRig(tmp_path)
