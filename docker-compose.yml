@@ -7,9 +7,10 @@
 #   docker compose -f docker-compose.yml -f docker-compose.wslg.yml up --build app-test-env
 #                                           # WSL2: route audio through the WSLg PulseAudio server
 #
-# Note: without the WSLg override (or a `--device /dev/snd` passthrough on a Linux host) the
-# container has no access to host audio hardware: the control API / web GUI work, but device
-# discovery is empty.
+# Note: on a Linux host, `./setup.sh --docker` lets you choose the sound devices and writes them to
+# docker-compose.override.yml, which these commands then read by themselves. Without that file (or
+# the WSLg override) the container has no access to host audio hardware: the control API / web GUI
+# work, but device discovery is empty.
 
 # The dev image of "tests" and "sca".
 x-test-image: &test-image

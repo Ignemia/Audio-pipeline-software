@@ -1,9 +1,30 @@
 # syntax=docker/dockerfile:1
-# Multi-stage image: `base` (runtime deps) -> `test` (pytest env) / `runtime` (headless app).
+# Multi-stage image: `webapp` (Node.js, builds the web interface) and `base` (runtime deps) ->
+# `test` (pytest env) / `runtime` (headless app).
 #
 # All dependencies are installed into a virtual environment at /opt/venv (put first on PATH).
 
 ARG PYTHON_VERSION=3.12
+ARG NODE_VERSION=22
+
+# ---------------------------------------------------------------------------
+# The web interface. Only its dist folder goes into the app image.
+# ---------------------------------------------------------------------------
+FROM node:${NODE_VERSION}-slim AS webapp
+
+WORKDIR /build/frontend
+
+# The packages first, so a changed page does not download them again.
+COPY frontend/package.json frontend/package-lock.json ./
+COPY frontend/shared/package.json ./shared/
+COPY frontend/webapp/package.json ./webapp/
+COPY frontend/docs-deck/package.json ./docs-deck/
+RUN npm ci --include=dev --no-audit --no-fund
+
+COPY frontend/tsconfig.base.json ./
+COPY frontend/shared ./shared
+COPY frontend/webapp ./webapp
+RUN npm --workspace=webapp run build
 
 FROM python:${PYTHON_VERSION}-slim AS base
 
@@ -50,19 +71,21 @@ FROM base AS runtime
 RUN apt-get update \
     && apt-get install -y --no-install-recommends libasound2-plugins \
     && rm -rf /var/lib/apt/lists/*
-COPY docker/asound-pulse.conf /etc/simply-voice/asound-pulse.conf
+COPY docker/asound-pulse.conf docker/pulse-client.conf /etc/simply-voice/
 
 COPY docker/entrypoint.sh /usr/local/bin/simply-voice-entrypoint
 COPY docker/healthcheck.py /usr/local/bin/simply-voice-healthcheck.py
-COPY pyproject.toml main.py ./
+COPY pyproject.toml main.py docker/store_devices.py ./
 COPY src ./src
-COPY frontend/webapp/dist ./frontend/webapp/dist
+COPY --from=webapp /build/frontend/webapp/dist ./frontend/webapp/dist
 
 # Recordings are written to <repo root>/recordings (/app/recordings); compose mounts the
 # resonant-recordings volume there so takes survive container rebuilds, and simply-voice-models at
-# assets/models. A new volume takes the owner of the folder in the image. The user number is fixed
-# for the host's debug_probes folder (docker-compose.yml).
-RUN useradd --uid 1000 --create-home --shell /usr/sbin/nologin simplyvoice \
+# assets/models. A new volume takes the owner of the folder in the image. The user number counts
+# for the host's debug_probes folder (docker-compose.yml) and for its sound server, which answers
+# only its own user ("setup.sh --docker" passes that number).
+ARG SIMPLY_VOICE_UID=1000
+RUN useradd --uid "$SIMPLY_VOICE_UID" --create-home --shell /usr/sbin/nologin simplyvoice \
     && mkdir -p /data/config /app/recordings /app/assets/models \
     && chown -R simplyvoice:simplyvoice /data /app
 USER simplyvoice

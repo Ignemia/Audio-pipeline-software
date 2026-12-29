@@ -29,5 +29,17 @@ reports
 pyrefly_full_report.txt
 data/vad
 
-# Frontend dependencies (the built frontend/webapp/dist is tracked and stays in the context)
+# Frontend dependencies and builds (the image builds the web interface itself)
 **/node_modules
+frontend/.build
+frontend/webapp/dist
+docs/plans/index.html
+docs/plans/build-stamp.json
+docs/plans/assets
+docs/plans/deck_data
+docs/deck_data/cfg
+docs/deck_data/*.bundle.json
+docs/deck_data/metadata.json
+
+# The sound devices of this computer (setup.sh --docker)
+docker-compose.override.yml

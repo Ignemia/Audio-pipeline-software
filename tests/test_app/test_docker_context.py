@@ -22,6 +22,27 @@ class TestDockerContext:
         finally:
             pass
 
+    def test_the_image_builds_the_page_itself(self) -> None:
+        """A build of the host would hide that the sources in the image do not build."""
+        try:
+            root = Path(__file__).resolve().parents[2]
+            ignored = set((root / ".dockerignore").read_text(encoding="utf-8").splitlines())
+            assert {"frontend/webapp/dist", "docs/plans/deck_data", "**/node_modules"} <= ignored
+            assert {"frontend/.build", "docker-compose.override.yml"} <= ignored
+            image = (root / "Dockerfile").read_text(encoding="utf-8")
+            page_stage = image[image.index(" AS webapp") : image.index(" AS base")]
+            workspaces = re.findall(r"(?m)^COPY (frontend/\S+)/package\.json ", page_stage)
+            assert sorted(workspaces) == [
+                "frontend/docs-deck",
+                "frontend/shared",
+                "frontend/webapp",
+            ], "npm ci needs the package file of every workspace"
+            assert "COPY --from=webapp /build/frontend/webapp/dist ./frontend/webapp/dist" in image
+        except Exception:
+            raise
+        finally:
+            pass
+
     def test_docker_files_reach_the_test_image(self) -> None:
         """Tests read these files, also inside the image (docker compose run --rm tests)."""
         try:
