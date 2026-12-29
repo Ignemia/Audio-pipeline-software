@@ -5,8 +5,8 @@ import numpy as np
 from src.dsp_core import DspBaseConstants
 from src.dsp_math import CircularDelayLine, DspConstants, DspUnitConverter, LevelMeter
 from src.dsp_nodes.aec.aec_constants import AecConstants
-from src.dsp_nodes.aec.bulk_delay_estimator.dsp import Aec_Compute_Gcc_Phat_Peak
 from src.dsp_nodes.aec.delay_lock_supervisor import DelayLockSupervisor
+from src.dsp_nodes.aec.gcc_phat_search import GccPhatSearch
 
 
 class BulkDelayEstimator:
@@ -29,7 +29,10 @@ class BulkDelayEstimator:
             self.__m_mic_hist: np.ndarray = np.zeros(
                 AecConstants.CORR_WINDOW_SAMPLES, dtype=np.float32
             )
-            self.__m_squares: np.ndarray = np.zeros(AecConstants.CORR_FFT_SIZE, dtype=np.float32)
+            self.__m_squares: np.ndarray = np.zeros(
+                AecConstants.CORR_WINDOW_SAMPLES, dtype=np.float32
+            )
+            self.__m_search: GccPhatSearch = GccPhatSearch()
             self.__m_block_counter: int = 0
             self.__m_estimated_lag: int = 0
             self.__m_applied_delay: int = 0
@@ -83,6 +86,7 @@ class BulkDelayEstimator:
     def m_clear_history(self) -> bool:
         """Forget stored sound and delay candidates; keep the applied delay and its lock."""
         try:
+            self.__m_search.m_cancel()
             self.__m_delay_line.m_reset()
             self.__m_ref_hist.fill(DspConstants.ZERO)
             self.__m_mic_hist.fill(DspConstants.ZERO)
@@ -162,17 +166,15 @@ class BulkDelayEstimator:
         finally:
             pass
 
-    def __m_run_gcc_phat(
+    def __m_judge_search(
         self,
         current_erle_db: float,
         tail_samples: int,
         divergence_resets: int,
     ) -> bool:
-        """Evaluate GCC-PHAT peak and apply non-destructive re-lock hysteresis."""
+        """Evaluate the peak of an ended search and apply non-destructive re-lock hysteresis."""
         try:
-            res = Aec_Compute_Gcc_Phat_Peak(
-                self.__m_ref_hist, self.__m_mic_hist, self.__m_max_delay_samples, self.__m_squares
-            )
+            res = self.__m_search.m_get_peak()
             if res is None:
                 self.__m_count_missed_peak()
                 return False
@@ -294,7 +296,10 @@ class BulkDelayEstimator:
         has_ref: bool,
         divergence_resets: int,
     ) -> bool:
-        """Automatic mode: search the delay in the history; True on a hop with a search."""
+        """Automatic mode: search the delay in the history; True on the hop that ends a search.
+
+        A search starts every few hops and does one part per hop, so it ends some hops later.
+        """
         try:
             allow_dtd_probe, trigger_unlock = self.__m_lock_supervisor.m_observe(
                 is_locked=self.__m_is_locked,
@@ -307,19 +312,24 @@ class BulkDelayEstimator:
                 self.__m_is_locked = False
                 self.__m_prev_candidate_lag = -1
                 self.__m_cand_streak = 0
+                self.__m_search.m_cancel()  # it belongs to the streak that ends here
+            has_ended = self.__m_search.m_advance()
+            if has_ended:
+                self.__m_judge_search(
+                    current_erle_db=current_erle_db,
+                    tail_samples=tail_samples,
+                    divergence_resets=divergence_resets,
+                )
             if not has_ref:
-                return False
+                return has_ended
             self.__m_block_counter += 1
             is_due = self.__m_block_counter % AecConstants.CORR_UPDATE_INTERVAL_BLOCKS == 0
             is_masked = self.__m_is_locked and dtd_active and not allow_dtd_probe
-            if not is_due or is_masked:
-                return False
-            self.__m_run_gcc_phat(
-                current_erle_db=current_erle_db,
-                tail_samples=tail_samples,
-                divergence_resets=divergence_resets,
-            )
-            return True
+            if is_due and not is_masked:
+                self.__m_search.m_start(
+                    self.__m_ref_hist, self.__m_mic_hist, self.__m_max_delay_samples
+                )
+            return has_ended
         except Exception as exc:
             raise RuntimeError(f"Delay tracking failed: {exc}") from exc
         finally:
@@ -333,6 +343,7 @@ class BulkDelayEstimator:
                 0,
                 self.__m_max_delay_samples,
             )
+            self.__m_search.m_cancel()
             self.__m_estimated_lag = samples
             self.__m_is_locked = True
             self.__m_lock_supervisor.m_on_lock_acquired(divergence_resets)

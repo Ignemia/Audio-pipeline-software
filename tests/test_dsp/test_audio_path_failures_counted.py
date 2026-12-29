@@ -9,7 +9,7 @@ import pytest
 from src.dsp_core import AudioNode, NodeConfigMode
 from src.dsp_math import DspUnitConverter, ScratchBufferSet, SubWindowMinimum
 from src.dsp_nodes.aec import AecParamKeys, DoubleTalkDetector, EchoCancellationNode
-from src.dsp_nodes.aec.bulk_delay_estimator import bulk_delay_estimator
+from src.dsp_nodes.aec.gcc_phat_search import GccPhatSearch
 from src.dsp_nodes.aec.pbfdaf_echo_canceller.dsp import Aec_Project_Non_Amplifying
 from src.dsp_nodes.gate import NoiseGateNode
 from tests.test_dsp.utils import Aec_Make_Far_End_Signal
@@ -51,7 +51,8 @@ class TestAudioPathFailuresCounted:
         ("owner", "helper"),
         [
             (DoubleTalkDetector, "m_get_path_gain_estimate"),  # learning step of the filter
-            (bulk_delay_estimator, "Aec_Compute_Gcc_Phat_Peak"),
+            (GccPhatSearch, "m_start"),
+            (GccPhatSearch, "m_get_peak"),
             (SubWindowMinimum, "m_prime"),
         ],
     )

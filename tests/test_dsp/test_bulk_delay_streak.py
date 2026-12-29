@@ -5,14 +5,12 @@ import pytest
 
 from src.dsp_nodes.aec.aec_constants import AecConstants
 from src.dsp_nodes.aec.bulk_delay_estimator import BulkDelayEstimator
+from src.dsp_nodes.aec.gcc_phat_search import GccPhatSearch
 
 BLOCK = AecConstants.PBFDAF_BLOCK_SIZE
 INTERVAL = AecConstants.CORR_UPDATE_INTERVAL_BLOCKS
 LAG = 2000
 STRONG = AecConstants.CORR_RELOCK_MIN_PSR + 1.0
-TARGET = (
-    "src.dsp_nodes.aec.bulk_delay_estimator.bulk_delay_estimator.Aec_Compute_Gcc_Phat_Peak"
-)
 
 
 class TestBulkDelayStreak:
@@ -44,11 +42,11 @@ class TestBulkDelayStreak:
         """Feed the estimator until every outcome is used; True when it locked."""
         try:
             results = iter(outcomes)
-            monkeypatch.setattr(TARGET, lambda *_: next(results))
+            monkeypatch.setattr(GccPhatSearch, "m_get_peak", lambda _: next(results))
             estimator = BulkDelayEstimator()
             block = np.full(BLOCK, 0.1, dtype=np.float32)
             out = np.zeros(BLOCK, dtype=np.float32)
-            for _ in range(len(outcomes) * INTERVAL):
+            for _ in range((len(outcomes) + 1) * INTERVAL - 1):  # the last search ends later
                 TestBulkDelayStreak.s_Push(estimator, block, block, out)
             return estimator.m_is_locked()
         except Exception:

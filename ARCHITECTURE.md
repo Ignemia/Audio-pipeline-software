@@ -611,7 +611,7 @@ simply-voice/
     │   ├── aec/            # aec_constants, aec_param_keys, aec_parameter_config, aec_preset_catalog, aec_scratch_bank,
     │   │                          aec_settings, aec_telemetry_keys, bulk_delay_estimator, closed_loop_howl_suppressor,
     │   │                          delay_lock_supervisor, double_talk_detector, echo_cancellation_node,
-    │   │                          echo_hop_processor, echo_hop_reading, late_reverb_suppressor,
+    │   │                          echo_hop_processor, echo_hop_reading, gcc_phat_search, late_reverb_suppressor,
     │   │                          pbfdaf_echo_canceller, residual_echo_suppressor, shadow_weight_adapter,
     │   │                          spectral_post_filter_service, stationary_psd_tracker
     │   ├── gate/           # ambient_noise_floor_tracker, gate_block_processor, gate_block_reading, gate_constants,

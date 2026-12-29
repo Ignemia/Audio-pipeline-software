@@ -238,8 +238,8 @@ class TestEchoCancellationNode:
             assert estimator.m_push_history(history, history)
 
             def search_once() -> int:
-                """Go on until the search that is due every few blocks has run."""
-                for _ in range(AecConstants.CORR_UPDATE_INTERVAL_BLOCKS):
+                """Go on until a search has started and all its parts have run."""
+                for _ in range(2 * AecConstants.CORR_UPDATE_INTERVAL_BLOCKS):
                     if estimator.m_track_delay(ref_blk, 0.0, 4096, False, True, 0):
                         return 1
                 raise AssertionError("no search was due")
