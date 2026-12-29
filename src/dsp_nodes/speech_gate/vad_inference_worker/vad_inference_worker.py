@@ -2,7 +2,6 @@
 
 import math
 import time
-from typing import Any
 
 import numpy as np
 
@@ -17,6 +16,7 @@ from src.dsp_math import (
 )
 from src.dsp_nodes.speech_gate.enums import VadOutputColumn
 from src.dsp_nodes.speech_gate.speech_gate_constants import SpeechGateConstants
+from src.dsp_nodes.speech_gate.vad_model_runner import VadModelRunner
 from src.win32 import AudioThreadPriority
 
 
@@ -52,7 +52,7 @@ class VadInferenceWorker:
             )
             self.__m_hop_one: np.ndarray = np.zeros(1, dtype=np.float32)
             self.__m_dropped_hops: int = 0
-            self.__m_runner: Any = None
+            self.__m_runner: VadModelRunner | None = None
             self.__m_fault: bool = False
             self.__m_unusable_hops: int = 0  # in a row
             self.__m_is_inline: bool = True  # detection runs on the audio thread
@@ -68,7 +68,7 @@ class VadInferenceWorker:
         finally:
             pass
 
-    def m_configure(self, host_rate: int, runner: Any) -> ServiceResult[bool]:
+    def m_configure(self, host_rate: int, runner: VadModelRunner) -> ServiceResult[bool]:
         """Bind runner and resample host_rate -> model rate; call only while stopped."""
         try:
             if runner is None:
@@ -79,7 +79,7 @@ class VadInferenceWorker:
             if res.m_is_err():
                 return res
             self.__m_size_ring(host_rate)
-            hop = int(runner.m_get_hop_samples())
+            hop = runner.m_get_hop_samples()
             if not self.__m_framer.m_configure(hop):
                 invalid = f"{SpeechGateConstants.MSG_INVALID_HOP} {hop}"
                 return ServiceResult.s_Err(invalid, StatusCode.ERROR, False)
@@ -246,7 +246,7 @@ class VadInferenceWorker:
         finally:
             pass
 
-    def __m_effective_probability(self, runner: Any) -> float:
+    def __m_effective_probability(self, runner: VadModelRunner) -> float:
         """p_speech, or max(p_speech, p_singing) when singing opens the gate (NaN kept)."""
         try:
             p_speech = float(self.__m_out[VadOutputColumn.SPEECH])

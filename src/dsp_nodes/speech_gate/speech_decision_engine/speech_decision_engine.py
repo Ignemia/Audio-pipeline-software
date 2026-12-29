@@ -1,7 +1,5 @@
 """Decision side of the speech gate: hop probabilities -> smoother -> FSM, with warm-up."""
 
-from typing import Any
-
 import numpy as np
 
 from src.dsp_core import DspBaseConstants, ServiceResult, StatusCode, VoiceActivityState
@@ -14,6 +12,7 @@ from src.dsp_nodes.speech_gate.speech_gate_parameter_config import SpeechGatePar
 from src.dsp_nodes.speech_gate.speech_gate_state_machine import SpeechGateStateMachine
 from src.dsp_nodes.speech_gate.speech_level_gate import SpeechLevelGate
 from src.dsp_nodes.speech_gate.speech_probability_smoother import SpeechProbabilitySmoother
+from src.dsp_nodes.speech_gate.vad_model_runner import VadModelRunner
 
 
 class SpeechDecisionEngine:
@@ -24,7 +23,7 @@ class SpeechDecisionEngine:
 
     def __init__(
         self,
-        runner: Any,
+        runner: VadModelRunner | None,
         config: SpeechGateParameterConfig,
         runner_factory: IVadRunnerFactory | None = None,
     ) -> None:

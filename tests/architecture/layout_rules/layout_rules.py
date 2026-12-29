@@ -183,6 +183,7 @@ class LayoutRules:
                 "SpeechProbabilitySmoother",
                 "SpeechLevelGate",
                 "StreamingCmvn",
+                "IVadHopScorer",
                 "CnnFeatureFrontEnd",
                 "GateFadeEnvelope",
                 "SpeechGateEventRing",

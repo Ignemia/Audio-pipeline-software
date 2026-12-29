@@ -1,7 +1,5 @@
 """Neural speech gate: lookahead-delayed hard gate driven by a per-hop VAD (M13)."""
 
-from typing import Any
-
 import numpy as np
 
 from src.dsp_core import (
@@ -38,6 +36,7 @@ from src.dsp_nodes.speech_gate.speech_gate_param_keys import SpeechGateParamKeys
 from src.dsp_nodes.speech_gate.speech_gate_parameter_config import SpeechGateParameterConfig
 from src.dsp_nodes.speech_gate.speech_gate_status_reporter import SpeechGateStatusReporter
 from src.dsp_nodes.speech_gate.vad_edge_publisher import VadEdgePublisher
+from src.dsp_nodes.speech_gate.vad_model_runner import VadModelRunner
 
 
 class SpeechGateNode(
@@ -56,7 +55,7 @@ class SpeechGateNode(
         name: str = C.DEFAULT_NAME,
         sample_rate: int = DspBaseConstants.DEFAULT_SAMPLE_RATE,
         implementation_status: NodeImplementationStatus = NodeImplementationStatus.IMPLEMENTED,
-        runner: Any = None,
+        runner: VadModelRunner | None = None,
     ) -> None:
         """Build the decision engine, output stage, publisher and default parameters."""
         try:

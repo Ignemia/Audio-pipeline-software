@@ -2,9 +2,11 @@
 
 from pathlib import Path
 
+import numpy as np
 import pytest
 
 from src.dsp_core import ServiceResult, StatusCode
+from tests.support.scripted_vad_runner import ScriptedVadRunner
 from tools.vad_training.enums import DatasetSplit, ManifestRole
 from tools.vad_training.manifest_entry import ManifestEntry
 from tools.vad_training.optional_module_host import OptionalModuleHost
@@ -84,7 +86,8 @@ class TestVadTrainer:
             entries = manifest.m_iter_shippable()
             labeler = TeacherLabeler(SyntheticEnergyRunner())
             if case == "no teacher":
-                labeler = TeacherLabeler(object())
+                broken = ScriptedVadRunner(np.zeros(1, dtype=np.float32), fail_at_hop=0)
+                labeler = TeacherLabeler(broken)
             elif case == "no speech clips":
                 entries = [e for e in entries if e.m_role != ManifestRole.SPEECH]
             else:

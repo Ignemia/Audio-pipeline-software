@@ -5,13 +5,13 @@ from typing import Any
 import numpy as np
 
 from src.dsp_core import ServiceResult, StatusCode
-from src.dsp_nodes.speech_gate import VadOutputColumn
+from src.dsp_nodes.speech_gate import IVadHopScorer, VadOutputColumn
 from tools.vad_training.optional_module_host import OptionalModuleHost
 from tools.vad_training.vad_training_constants import VadTrainingConstants
 
 
-class WebrtcVadRunner:
-    """Duck-typed VadModelRunner: a hard 0/1 decision per 20 ms hop, no singing head."""
+class WebrtcVadRunner(IVadHopScorer):
+    """Hop scorer: a hard 0/1 decision per 20 ms hop, no singing head."""
 
     MODULE: str = "webrtcvad"
     AGGRESSIVENESS: int = 2

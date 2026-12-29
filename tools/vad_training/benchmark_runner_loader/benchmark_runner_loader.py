@@ -1,10 +1,14 @@
 """Loads the detectors the benchmark command compares."""
 
 from pathlib import Path
-from typing import Any
 
 from src.dsp_core import ServiceResult, StatusCode
-from src.dsp_nodes.speech_gate import HeuristicVadRunner, ResonantCnnRunner, SileroVadRunner
+from src.dsp_nodes.speech_gate import (
+    HeuristicVadRunner,
+    IVadHopScorer,
+    ResonantCnnRunner,
+    SileroVadRunner,
+)
 from tools.vad_training.vad_training_constants import VadTrainingConstants
 from tools.vad_training.webrtc_vad_runner import WebrtcVadRunner
 
@@ -13,14 +17,14 @@ class BenchmarkRunnerLoader:
     """The trained model, and Silero, WebRTC VAD and the heuristic as far as they are there."""
 
     @staticmethod
-    def s_Load(model: Path) -> ServiceResult[dict[str, Any]]:
+    def s_Load(model: Path) -> ServiceResult[dict[str, IVadHopScorer]]:
         """Return the runners by report name; ERROR when the requested model cannot be loaded."""
         try:
             cnn = ResonantCnnRunner()
             loaded = cnn.m_load(str(model))
             if loaded.m_is_err():
                 return loaded.m_as_error()
-            runners: dict[str, Any] = {
+            runners: dict[str, IVadHopScorer] = {
                 VadTrainingConstants.BENCHMARK_MODEL_KEY: cnn,
                 "heuristic": HeuristicVadRunner(),
             }

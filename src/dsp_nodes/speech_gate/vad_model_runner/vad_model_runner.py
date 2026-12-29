@@ -1,7 +1,7 @@
 """Abstract per-hop speech detector backend (Silero ONNX, heuristic, ResonantVAD-CNN)."""
 
 import math
-from abc import ABC, abstractmethod
+from abc import abstractmethod
 from typing import ClassVar
 
 import numpy as np
@@ -9,10 +9,11 @@ import numpy as np
 from src.dsp_core import ServiceResult, StatusCode
 from src.dsp_math import DspUnitConverter
 from src.dsp_nodes.speech_gate.enums import VadBackendId
+from src.dsp_nodes.speech_gate.i_vad_hop_scorer import IVadHopScorer
 from src.dsp_nodes.speech_gate.speech_gate_constants import SpeechGateConstants
 
 
-class VadModelRunner(ABC):
+class VadModelRunner(IVadHopScorer):
     """Stateful detector consuming fixed 16 kHz hops (failures: see m_infer_into)."""
 
     BACKEND_ID: ClassVar[VadBackendId]  # the backend identity
@@ -111,9 +112,4 @@ class VadModelRunner(ABC):
         Raises when the detector is broken. Never an invented 0: that would mute speech, while
         the worker turns both cases into a fault and the fail policy applies.
         """
-        ...
-
-    @abstractmethod
-    def m_reset(self) -> bool:
-        """Clear recurrent state and context."""
         ...

@@ -35,6 +35,7 @@ from src.dsp_nodes.speech_gate.enums import (
 from src.dsp_nodes.speech_gate.gate_fade_envelope import GateFadeEnvelope
 from src.dsp_nodes.speech_gate.gate_output_stage import GateOutputStage
 from src.dsp_nodes.speech_gate.heuristic_vad_runner import HeuristicVadRunner
+from src.dsp_nodes.speech_gate.i_vad_hop_scorer import IVadHopScorer
 from src.dsp_nodes.speech_gate.i_vad_runner_factory import IVadRunnerFactory
 from src.dsp_nodes.speech_gate.resonant_cnn_constants import ResonantCnnConstants
 from src.dsp_nodes.speech_gate.resonant_cnn_runner import ResonantCnnRunner
@@ -82,6 +83,7 @@ __all__ = [
     "ResonantCnnRunner",
     "SileroVadRunner",
     "HeuristicVadRunner",
+    "IVadHopScorer",
     "IVadRunnerFactory",
     "VadRunnerFactory",
     "VadInferenceWorker",

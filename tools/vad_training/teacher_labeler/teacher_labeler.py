@@ -1,11 +1,14 @@
 """Frame labels from a teacher detector (Silero) run on CLEAN speech with on/off hysteresis."""
 
-from typing import Any
-
 import numpy as np
 
 from src.dsp_core import ServiceResult, StatusCode
-from src.dsp_nodes.speech_gate import IVadRunnerFactory, VadBackendId, VadRunnerFactory
+from src.dsp_nodes.speech_gate import (
+    IVadHopScorer,
+    IVadRunnerFactory,
+    VadBackendId,
+    VadRunnerFactory,
+)
 from tools.vad_training.clip_scorer import ClipScorer
 from tools.vad_training.vad_training_constants import VadTrainingConstants
 
@@ -15,14 +18,14 @@ class TeacherLabeler:
 
     def __init__(
         self,
-        runner: Any = None,
+        runner: IVadHopScorer | None = None,
         on_threshold: float = VadTrainingConstants.TEACHER_ON,
         off_threshold: float = VadTrainingConstants.TEACHER_OFF,
         factory: IVadRunnerFactory | None = None,
     ) -> None:
         """Bind a runner (default: Silero via the factory) and the hysteresis thresholds."""
         try:
-            self.__m_runner: Any = runner
+            self.__m_runner: IVadHopScorer | None = runner
             self.__m_factory: IVadRunnerFactory = factory or VadRunnerFactory()
             self.__m_on: float = on_threshold
             self.__m_off: float = off_threshold
@@ -42,7 +45,7 @@ class TeacherLabeler:
                     return created.m_as_error()
                 self.__m_runner = runner
             speech = ClipScorer.s_SpeechPerHop(runner, clean)
-            hop = int(runner.m_get_hop_samples())
+            hop = runner.m_get_hop_samples()
             decisions = np.zeros(max(speech.shape[0], 1), dtype=np.float32)
             active = False
             for i, probability in enumerate(speech.tolist()):

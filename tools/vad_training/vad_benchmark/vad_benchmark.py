@@ -1,11 +1,11 @@
 """Frame-level benchmark of VAD runners on the same audio, overall, per SNR and per vocal style."""
 
-from typing import Any
+from collections.abc import Mapping
 
 import numpy as np
 
 from src.dsp_core import ServiceResult, StatusCode
-from src.dsp_nodes.speech_gate import VadOutputColumn
+from src.dsp_nodes.speech_gate import IVadHopScorer, VadOutputColumn
 from tools.vad_training.clip_scorer import ClipScorer
 from tools.vad_training.enums import VocalStyle
 from tools.vad_training.labelled_clip import LabelledClip
@@ -21,10 +21,10 @@ class VadBenchmark:
     use human labels for a final claim.
     """
 
-    def __init__(self, runners: dict[str, Any]) -> None:
+    def __init__(self, runners: Mapping[str, IVadHopScorer]) -> None:
         """Keep the runners to score, by the name each has in the report."""
         try:
-            self.__m_runners: dict[str, Any] = dict(runners)
+            self.__m_runners: dict[str, IVadHopScorer] = dict(runners)
         except Exception as exc:
             raise RuntimeError("Failed to initialize VadBenchmark") from exc
         finally:
@@ -73,7 +73,7 @@ class VadBenchmark:
         self,
         report: dict[str, float],
         prefix: str,
-        runner: Any,
+        runner: IVadHopScorer,
         items: list[LabelledClip],
         with_styles: bool,
     ) -> bool:
@@ -120,10 +120,10 @@ class VadBenchmark:
         finally:
             pass
 
-    def m_score(self, runner: Any, items: list[LabelledClip]) -> np.ndarray:
+    def m_score(self, runner: IVadHopScorer, items: list[LabelledClip]) -> np.ndarray:
         """Speech scores [N, T]; frame t uses the last hop finished by its end (causal)."""
         try:
-            hop = int(runner.m_get_hop_samples())
+            hop = runner.m_get_hop_samples()
             frame_ends = np.arange(VadTrainingConstants.SEGMENT_FRAMES) + 1
             ends = frame_ends * VadTrainingConstants.HOP_SAMPLES // hop
             rows = []

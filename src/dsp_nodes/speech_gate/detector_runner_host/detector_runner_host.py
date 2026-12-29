@@ -1,7 +1,6 @@
 """Owns the detector of one speech gate: which runner is loaded and the worker that runs it."""
 
 from collections.abc import Callable, Mapping
-from typing import Any
 
 from src.dsp_core import IPreparedVoiceDetector, ServiceResult, StatusCode
 from src.dsp_nodes.speech_gate.enums import VadBackendId
@@ -11,6 +10,7 @@ from src.dsp_nodes.speech_gate.speech_gate_constants import SpeechGateConstants
 from src.dsp_nodes.speech_gate.speech_gate_param_keys import SpeechGateParamKeys
 from src.dsp_nodes.speech_gate.speech_gate_parameter_config import SpeechGateParameterConfig
 from src.dsp_nodes.speech_gate.vad_inference_worker import VadInferenceWorker
+from src.dsp_nodes.speech_gate.vad_model_runner import VadModelRunner
 from src.dsp_nodes.speech_gate.vad_runner_factory import VadRunnerFactory
 
 
@@ -23,7 +23,7 @@ class DetectorRunnerHost:
 
     def __init__(
         self,
-        runner: Any,
+        runner: VadModelRunner | None,
         config: SpeechGateParameterConfig,
         runner_factory: IVadRunnerFactory | None,
         restart_decision: Callable[[], bool],
@@ -37,7 +37,7 @@ class DetectorRunnerHost:
         try:
             self.__m_factory: IVadRunnerFactory = runner_factory or VadRunnerFactory()
             self.__m_pinned: bool = runner is not None
-            self.__m_runner: Any = (
+            self.__m_runner: VadModelRunner = (
                 runner
                 if runner is not None
                 else self.__m_factory.m_create_with_fallback(config.m_backend, config.m_model_path)
@@ -75,7 +75,9 @@ class DetectorRunnerHost:
         finally:
             pass
 
-    def m_install_runner(self, runner: Any, config: SpeechGateParameterConfig) -> bool:
+    def m_install_runner(
+        self, runner: VadModelRunner, config: SpeechGateParameterConfig
+    ) -> bool:
         """Swap the backend only when the worker accepts it; the detector restarts (warm-up).
 
         A thread too busy to stop keeps its worker and runner until it ends; new ones take over.
@@ -218,7 +220,7 @@ class DetectorRunnerHost:
             if runner is not None and not self.m_install_runner(runner, config):
                 return False
             stands_in = self.__m_runner.m_get_backend_id() != VadBackendId.HEURISTIC
-            ready = bool(self.__m_runner.m_is_ready())
+            ready = self.__m_runner.m_is_ready()
             return self.m_is_model_loaded(config) or (ready and stands_in)
         except Exception:
             return False
@@ -228,7 +230,7 @@ class DetectorRunnerHost:
     def m_is_model_loaded(self, config: SpeechGateParameterConfig) -> bool:
         """Ready runner of the requested backend (or the pinned runner)."""
         try:
-            ready = bool(self.__m_runner.m_is_ready())
+            ready = self.__m_runner.m_is_ready()
             return ready and (
                 self.__m_pinned or self.__m_runner.m_get_backend_id() == config.m_backend
             )
@@ -246,12 +248,12 @@ class DetectorRunnerHost:
         finally:
             pass
 
-    def m_get_runner(self) -> Any:
+    def m_get_runner(self) -> VadModelRunner:
         """Return the active runner."""
         try:
             return self.__m_runner
-        except Exception:
-            return None
+        except Exception as exc:
+            raise RuntimeError("VAD runner unavailable") from exc
         finally:
             pass
 

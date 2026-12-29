@@ -3,12 +3,12 @@
 import numpy as np
 
 from src.dsp_math import LevelMeter
-from src.dsp_nodes.speech_gate import VadOutputColumn
+from src.dsp_nodes.speech_gate import IVadHopScorer, VadOutputColumn
 from tools.vad_training.vad_training_constants import VadTrainingConstants
 
 
-class SyntheticEnergyRunner:
-    """Duck-typed VadModelRunner: p = 1 when a 20 ms hop of the clean clip is loud.
+class SyntheticEnergyRunner(IVadHopScorer):
+    """Hop scorer: p = 1 when a 20 ms hop of the clean clip is loud.
 
     Valid only because the synthetic voice clips are silent between syllables. Never use it to
     label real recordings.
