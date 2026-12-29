@@ -16,13 +16,15 @@ class TestDenoiseOffline:
         try:
             factory = FakeDenoiseEngineFactory(FakeDenoiseEngine(gain=0.25))
             clip = AudioClip(48000, [np.full(48000, 0.4, np.float32)])
-            result = OfflineBlockRenderer.s_Render(
-                lambda: DenoiseNode(engine_factory=factory), clip, None, 480
-            )
+            node = DenoiseNode(engine_factory=factory)
+            result = OfflineBlockRenderer.s_Render(lambda: node, clip, None, 480)
             assert result.m_is_ok(), result.m_get_message()
             data = result.m_get_data()
             assert data is not None
-            assert float(data.m_clip.m_channels[0][-1]) < 0.2
+            delay = node.m_get_latency_samples()
+            assert 0 < delay < 48000 // 4
+            # A quarter of 0.4, plus the little of the microphone the default strength leaves in.
+            np.testing.assert_allclose(data.m_clip.m_channels[0][delay:], 0.1, atol=0.02)
         except Exception:
             raise
         finally:
