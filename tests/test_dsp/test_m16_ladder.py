@@ -1,10 +1,14 @@
 """One model per session: chosen at startup, kept when late, changed only by a restart."""
 
+import pytest
+
+from src.dsp_core import ServiceResult, StatusCode
 from src.dsp_nodes.denoise import (
     DenoiseEngineId,
     DenoiseEngineLoader,
     DenoiseHealth,
     DenoiseInferenceWorker,
+    DenoiseNode,
     DenoiseParamKeys,
     DenoisePriorityController,
 )
@@ -65,6 +69,40 @@ class TestDenoiseFixedModel:
             raise
         finally:
             pass
+
+    def test_an_engine_that_cannot_be_switched_in_is_an_error(self) -> None:
+        """The model does not count as loaded, and the reason is kept for the panel."""
+        try:
+            engine = FakeDenoiseEngine()
+            loader = DenoiseEngineLoader(
+                FakeDenoiseEngineFactory(engine), DenoiseInferenceWorker()
+            )
+            result = loader.m_load("auto", "auto", 48000, lambda: False)
+            assert result.m_is_err() and loader.m_get_choice() is None
+            assert loader.m_get_message() == result.m_get_message()
+            assert loader.m_get_idle_health() == DenoiseHealth.FAULT
+            assert loader.m_forget_failure()  # a new attempt is possible
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_a_worker_that_does_not_start_fails_the_load(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """The node is not ready without its thread, and says so."""
+        refused = ServiceResult.s_Err("no thread", StatusCode.ERROR, False)
+        monkeypatch.setattr(DenoiseInferenceWorker, "m_start", lambda _: refused)
+        node = DenoiseNode(engine_factory=FakeDenoiseEngineFactory(FakeDenoiseEngine()))
+        try:
+            assert node.m_start_async_worker().m_is_ok()  # nothing to run yet
+            loaded = node.m_load_engine()
+            assert loaded.m_is_err() and node.m_get_engine_id() is None
+            assert node.m_get_latency_samples() == 0
+        except Exception:
+            raise
+        finally:
+            node.m_stop_async_worker()
 
     def test_no_switch_when_late(self) -> None:
         """Ten seconds of trouble change the health, never the engine."""

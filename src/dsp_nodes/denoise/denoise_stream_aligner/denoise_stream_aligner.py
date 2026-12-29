@@ -2,6 +2,7 @@
 
 import numpy as np
 
+from src.dsp_core import DspLog
 from src.dsp_math import CircularDelayLine, DryWetMixer, DspUnitConverter
 from src.dsp_nodes.denoise.denoise_constants import DenoiseConstants
 from src.dsp_nodes.denoise.denoise_inference_worker import DenoiseInferenceWorker
@@ -31,15 +32,25 @@ class DenoiseStreamAligner:
             pass
 
     def m_size(self, host_rate: int) -> bool:
-        """An engine is loaded: size the delay line for the longest delay it can need."""
+        """An engine is loaded: size the delay line for the longest delay it can need.
+
+        False, with a log line, when the resamplers or the delay line refuse.
+        """
         try:
-            self.__m_worker.m_set_host_rate(host_rate)
+            rated = self.__m_worker.m_set_host_rate(host_rate)
+            if rated.m_is_err():
+                DspLog.s_Warning(rated.m_get_message(), DenoiseConstants.LOG_COMPONENT)
+                return False
             lag = self.__m_worker.m_get_lag(
                 DenoiseConstants.MAX_BLOCK_SAMPLES, DenoiseConstants.MAX_STABILITY_MS
             )
-            self.__m_delay_line.m_configure(
+            if not self.__m_delay_line.m_configure(
                 self.__m_worker.m_get_core_delay() + lag, DenoiseConstants.MAX_BLOCK_SAMPLES
-            )
+            ):
+                DspLog.s_Warning(
+                    DenoiseConstants.MSG_NO_DELAY_LINE, DenoiseConstants.LOG_COMPONENT
+                )
+                return False
             self.__m_block = 0
             self.__m_new_geometry = True
             return True

@@ -73,13 +73,28 @@ class DenoiseEngineLoader:
                 if result.m_is_err():
                     self.__m_message = result.m_get_message()
             self.__m_log_outcome(result)
-            if result.m_is_ok() and on_loaded is not None:
-                on_loaded()
+            if result.m_is_ok() and on_loaded is not None and not on_loaded():
+                return self.__m_drop_engine(DenoiseConstants.MSG_SWITCH_IN_FAILED)
             return result
         except Exception as exc:
             return ServiceResult.s_Err(str(exc), StatusCode.ERROR, False)
         finally:
             self.__m_loading = False
+
+    def __m_drop_engine(self, reason: str) -> ServiceResult[bool]:
+        """Close an engine that could not be switched in, so a new attempt can be made."""
+        try:
+            with self.__m_lock:
+                self.__m_choice = None
+                self.__m_message = reason
+                if not self.__m_worker.m_close_engine():
+                    reason = f"{reason}. {DenoiseConstants.MSG_STILL_RUNNING}"
+            DspLog.s_Warning(reason, DenoiseConstants.LOG_COMPONENT)
+            return ServiceResult.s_Err(reason, StatusCode.ERROR, False)
+        except Exception as exc:
+            return ServiceResult.s_Err(str(exc), StatusCode.ERROR, False)
+        finally:
+            pass
 
     def __m_log_outcome(self, result: ServiceResult[bool]) -> bool:
         """Write which model runs, or why none does, to the log."""

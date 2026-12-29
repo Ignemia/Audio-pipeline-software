@@ -8,6 +8,7 @@ from src.dsp_core import (
     AudioNode,
     DenoiseStatus,
     DspBaseConstants,
+    DspLog,
     IAsyncWorkerNode,
     IDenoiseStatusSource,
     IFixedModelNode,
@@ -129,7 +130,8 @@ class DenoiseNode(
             if check.m_is_err():
                 return check
             before = self.m_parameters.get(param_name)
-            self.__m_config.m_commit(param_name, value, self.m_parameters)
+            if not self.__m_config.m_commit(param_name, value, self.m_parameters):
+                return ServiceResult.s_Err(DenoiseConstants.MSG_NOT_STORED, StatusCode.ERROR, False)
             changed = self.m_parameters.get(param_name) != before
             Denoise_Apply_Mix(self.__m_mixer, self.m_parameters, self.__m_stream.m_is_unstarted())
             if changed and param_name == DenoiseParamKeys.STABILITY_MS:
@@ -170,7 +172,9 @@ class DenoiseNode(
             Denoise_Apply_Mix(self.__m_mixer, self.m_parameters, True)
             if self.__m_ready:
                 self.__m_ready = False
-                self.m_on_engine_loaded()
+                if not self.m_on_engine_loaded():
+                    message = DenoiseConstants.MSG_SWITCH_IN_FAILED
+                    return ServiceResult.s_Err(message, StatusCode.ERROR, False)
             return result
         except Exception as exc:
             return ServiceResult.s_Err(str(exc), StatusCode.ERROR, False)
@@ -182,10 +186,9 @@ class DenoiseNode(
         try:
             if self.__m_ready:
                 return ServiceResult.s_Ok(True, "")
-            loaded = self.__m_loader.m_load(*self.__m_asked(), self.m_sample_rate)
-            if loaded.m_is_ok():
-                self.m_on_engine_loaded()
-            return loaded
+            return self.__m_loader.m_load(
+                *self.__m_asked(), self.m_sample_rate, self.m_on_engine_loaded
+            )
         except Exception as exc:
             return ServiceResult.s_Err(str(exc), StatusCode.ERROR, False)
         finally:
@@ -194,12 +197,16 @@ class DenoiseNode(
     def m_on_engine_loaded(self) -> bool:
         """Size the delay line, start the worker when audio runs, then switch the engine in."""
         try:
-            self.__m_stream.m_size(self.m_sample_rate)
+            if not self.__m_stream.m_size(self.m_sample_rate):
+                return False
             self.__m_rest.m_reset()
             self.__m_apply_priority()
             with self.__m_switch:
                 if self.__m_async:
-                    self.__m_worker.m_start()
+                    started = self.__m_worker.m_start()
+                    if started.m_is_err():
+                        DspLog.s_Warning(started.m_get_message(), DenoiseConstants.LOG_COMPONENT)
+                        return False
                 self.__m_ready = True
             return True
         except Exception:
@@ -255,9 +262,16 @@ class DenoiseNode(
                 self.__m_async = True
                 ready = self.__m_ready
                 started = self.__m_worker.m_start() if ready else ServiceResult.s_Ok(True, "")
-            self.__m_loader.m_arm()
-            if not self.__m_is_shadow:
-                self.__m_previews.m_start(self.m_sample_rate)
+            armed = self.__m_loader.m_arm()
+            if not self.__m_is_shadow and not self.__m_previews.m_start(self.m_sample_rate):
+                DspLog.s_Warning(
+                    DenoiseConstants.MSG_PREVIEWS_NOT_STARTED, DenoiseConstants.LOG_COMPONENT
+                )
+            if not armed:
+                message = DenoiseConstants.MSG_LOADER_NOT_STARTED
+                DspLog.s_Warning(message, DenoiseConstants.LOG_COMPONENT)
+                if not ready:  # without it nothing is loaded
+                    return ServiceResult.s_Err(message, StatusCode.ERROR, False)
             return started
         except Exception as exc:
             return ServiceResult.s_Err(str(exc), StatusCode.ERROR, False)
