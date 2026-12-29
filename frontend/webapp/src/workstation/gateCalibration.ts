@@ -12,6 +12,7 @@ import { GATE_TELEMETRY } from '../constants/telemetryKeys';
 import { APP_NOT_RUNNING_TOAST, TOAST_LONG_MS } from '../constants/toastConstants';
 import { num, numOrNull, record } from './apiValues';
 import { connection } from './connection';
+import { numberText } from './minusSign';
 import { dropChangedPreset } from './nodePresetGuard';
 import { showToast } from './toast';
 import { apiCall, dataOf, failureText, fetchData, isSuccess, messageOf, REFUSED_TEXT } from './wsHttp';
@@ -35,7 +36,8 @@ async function waitForCalibration(durationMs: number): Promise<{ outcome: string
 
 /** What the measurement changed, with the old numbers to go back to. */
 function changeText(before: Record<string, unknown>, now: Record<string, unknown>): string {
-  const change = (key: string): string => `${Number(now[key]).toFixed(1)} dB (before ${Number(before[key]).toFixed(1)})`;
+  const change = (key: string): string =>
+    `${numberText(Number(now[key]), { unit: 'dB' })} (before ${numberText(Number(before[key]))})`;
   return `Room measured. The gate now opens at ${change('thresh')} and closes at ${change('closeThresh')}.`;
 }
 

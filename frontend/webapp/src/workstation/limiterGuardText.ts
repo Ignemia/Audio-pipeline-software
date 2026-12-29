@@ -1,4 +1,5 @@
 // What the badge of the limiter's Basic view says.
+import { numberText } from './minusSign.ts';
 
 /** What the view knows about the limiter now. */
 export interface LimiterGuardState {
@@ -12,5 +13,5 @@ export interface LimiterGuardState {
 export function limiterGuardText(state: LimiterGuardState): string {
   if (state.isBypassed) return 'Limiter is off';
   if (!state.isMeasured) return 'No reading';
-  return state.isLimiting ? `Scream Blocked (-${state.gainReductionDb.toFixed(1)} dB)` : 'Below the ceiling';
+  return state.isLimiting ? `Scream Blocked (${numberText(-state.gainReductionDb, { unit: 'dB' })})` : 'Below the ceiling';
 }

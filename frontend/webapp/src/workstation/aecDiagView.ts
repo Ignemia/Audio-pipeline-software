@@ -1,5 +1,6 @@
 // What the live card of the echo cancellation shows.
 import { dbText } from './liveTelemetry.ts';
+import { numberText } from './minusSign.ts';
 import { aecReading, type AecReading } from './nodeReadings.ts';
 import type { TelemetryPacket } from './telemetryPacket.ts';
 
@@ -43,7 +44,7 @@ function cancellerView(reading: AecReading): Pick<AecDiagView, 'delay' | 'erle' 
   const isProtecting = reading.isDoubleTalk;
   return {
     delay: delayText(reading),
-    erle: `${(reading.erleDb ?? 0).toFixed(1)} dB`,
+    erle: numberText(reading.erleDb ?? 0, { unit: 'dB' }),
     doubleTalk: isProtecting ? 'VOICE PROTECTED (DOUBLE-TALK)' : 'ADAPTING FILTER',
     doubleTalkClass: isProtecting ? WARNING : ACTIVE,
   };
@@ -55,12 +56,12 @@ export function aecDiagView(telem: TelemetryPacket | null): AecDiagView {
   if (!reading) return UNMEASURED;
   const { isLoopbackActive, howlBins } = reading;
   return {
-    loop: `${(reading.loopbackDbfs ?? NO_LOOPBACK_DBFS).toFixed(1)} dBFS`,
+    loop: numberText(reading.loopbackDbfs ?? NO_LOOPBACK_DBFS, { unit: 'dBFS' }),
     loopLed: isLoopbackActive ? 'LOOP ACTIVE' : 'LOOP IDLE',
     loopClass: isLoopbackActive ? ACTIVE : '',
     ...cancellerView(reading),
     howl: howlBins > 0 ? `NOTCHING (${howlBins})` : 'CLEAR',
     howlClass: howlBins > 0 ? WARNING : ACTIVE,
-    dereverb: `-${(reading.dereverbDb ?? 0).toFixed(1)} dB`,
+    dereverb: numberText(-(reading.dereverbDb ?? 0), { unit: 'dB' }),
   };
 }

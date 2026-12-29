@@ -3,7 +3,7 @@ import { clampNumber } from '../../../shared/src/types/common.ts';
 import { CompressorUiConstants } from '../constants/compressorUiConstants.ts';
 import { LevelMeterUiConstants, SILENCE_TEXT } from '../constants/levelMeterUiConstants.ts';
 import { num } from './apiValues.ts';
-import { withMinusSign } from './minusSign.ts';
+import { numberText, withMinusSign } from './minusSign.ts';
 import type { Metrics, TelemetryPacket } from './telemetryPacket.ts';
 
 /** The own values of a node in this packet; null without them. */
@@ -37,12 +37,13 @@ export function levelPercent(db: number, floorDb = LevelMeterUiConstants.FLOOR_D
 
 /** DC offset and headroom of an input or output; dashes when the node reports none. */
 export function ioTexts(dcOffset: number | null, headroomDb: number | null): { dc: string; headroom: string } {
-  return { dc: dcOffset === null ? '--' : dcOffset.toFixed(6), headroom: dbText(headroomDb, 'dB') };
+  const dc = dcOffset === null ? '--' : numberText(dcOffset, { digits: 6 });
+  return { dc, headroom: dbText(headroomDb, 'dB') };
 }
 
 /** A level with its unit, or dashes without a number. */
 export function dbText(value: number | null, suffix: string): string {
-  return value === null ? `-- ${suffix}` : `${value.toFixed(1)} ${suffix}`;
+  return value === null ? `-- ${suffix}` : numberText(value, { unit: suffix });
 }
 
 /** A loudness as text; silence and no reading have their own words. */

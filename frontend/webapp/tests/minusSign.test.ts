@@ -25,4 +25,5 @@ test('a number is written with its decimals, unit and sign', () => {
   assert.equal(numberText(2.5, { unit: 'dB', signed: true }), '+2.5 dB');
   assert.equal(numberText(0, { digits: 2, unit: 'dB', signed: true }), '0.00 dB');
   assert.equal(numberText(-12.34, { digits: 0, unit: 'dBFS' }), `${MINUS_SIGN}12 dBFS`);
+  assert.equal(numberText(-0.01, { unit: 'dB' }), '0.0 dB');
 });

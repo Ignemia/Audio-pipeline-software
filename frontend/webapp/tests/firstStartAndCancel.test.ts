@@ -115,14 +115,14 @@ test('a room calibration takes the measured thresholds to the gate and to its op
   answers['GET /api/nodes/gate'] = answerAs('DONE', -52);
   openNodePopup('gate');
   const answer = holdNext('GET /api/nodes/gate');
-  const before = [nodeStates.gate.thresh, nodeStates.gate.closeThresh].map((level) => Number(level).toFixed(1));
+  const before = [nodeStates.gate.thresh, nodeStates.gate.closeThresh].map((level) => Number(level).toFixed(1).replace('-', '−'));
   const calibrated = calibrateGateRoomFloor();
   await settle();
   answer(answerAs('RUNNING', -48)); // the audio is late: the old level is no result
   assert.equal(await calibrated, true);
   assert.deepEqual([nodeStates.gate.thresh, nodeStates.gate.closeThresh], [-52, -58]);
   assert.deepEqual([popup.tempState?.thresh, popup.tempState?.closeThresh], [-52, -58]);
-  assert.equal(ui.toast.message, `Room measured. The gate now opens at -52.0 dB (before ${before[0]}) and closes at -58.0 dB (before ${before[1]}).`);
+  assert.equal(ui.toast.message, `Room measured. The gate now opens at −52.0 dB (before ${before[0]}) and closes at −58.0 dB (before ${before[1]}).`);
   assert.equal(calibration.calibrating, false);
   cancelNodePopup();
 });

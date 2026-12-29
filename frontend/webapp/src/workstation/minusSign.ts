@@ -26,6 +26,7 @@ export interface NumberTextOptions {
 
 /** A number as it is shown: with its decimals, its unit and the minus sign. */
 export function numberText(value: number, { digits = 1, unit = '', signed = false }: NumberTextOptions = {}): string {
-  const written = signed ? signedText(value, digits) : value.toFixed(digits);
+  const shown = Number(value.toFixed(digits)) === 0 ? 0 : value; // never a zero with a sign
+  const written = signed ? signedText(shown, digits) : shown.toFixed(digits);
   return withMinusSign(unit ? `${written} ${unit}` : written);
 }
