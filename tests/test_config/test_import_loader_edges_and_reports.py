@@ -225,8 +225,8 @@ class TestTolerantImportEdgeAndReportMatrix:
                                 "source_id": NodeIds.GATE,
                                 "target_id": ImportLoaderConstants.GHOST_NODE_ID,
                             },
+                            {"fromNode": "node-gate", "toNode": "node-output"},
                             {"source_id": "output", "target_id": "input"},
-                            {"fromNode": "node-input", "toNode": "node-output"},
                         ],
                     }
                 }
@@ -237,10 +237,10 @@ class TestTolerantImportEdgeAndReportMatrix:
                 (edge.m_source_id, edge.m_target_id) for edge in document.m_get_edges()
             ]
             assert ("input", NodeIds.GATE) in pairs
-            assert ("output", "input") in pairs
+            assert (NodeIds.GATE, "output") in pairs
             assert (NodeIds.GATE, NodeIds.GATE) not in pairs
             assert (NodeIds.GATE, ImportLoaderConstants.GHOST_NODE_ID) not in pairs
-            assert ("input", "output") not in pairs
+            assert ("output", "input") not in pairs
             rejected = result.m_get_paths(ImportAction.REJECTED)
             for index in (1, 2, 4):
                 assert f"{edges_path}[{index}]" in rejected
@@ -367,7 +367,10 @@ class TestTolerantImportEdgeAndReportMatrix:
                 {
                     SettingsJsonKeys.GRAPH: {
                         SettingsJsonKeys.ACTIVE_NODES: [long_id],
-                        SettingsJsonKeys.EDGES: [wire],
+                        SettingsJsonKeys.EDGES: [
+                            {"source_id": "input", "target_id": "output"},
+                            wire,
+                        ],
                     }
                 }
             )
@@ -410,9 +413,9 @@ class TestTolerantImportEdgeAndReportMatrix:
             ends = (NodeIds.INPUT, NodeIds.OUTPUT)
             middle = [node_id for node_id in self.m_current.m_get_nodes() if node_id not in ends]
             ordered = [NodeIds.INPUT, *middle, NodeIds.OUTPUT]
-            edges = [
+            edges = [  # the first wire reaches the output, the others are a side branch
                 {"source_id": source, "target_id": target}
-                for source, target in itertools.pairwise(ordered)
+                for source, target in [ends, *itertools.pairwise(ordered[:-1])]
             ]
             assert len(edges) > limit
             result = self.__m_merge(

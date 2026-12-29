@@ -105,6 +105,10 @@ class SettingsImportConstants:
         "The file changes the nodes but not their wiring, which would cut off the sound; "
         "kept the current nodes and wiring"
     )
+    MSG_EDGES_CUT_OFF: str = (
+        "Without the refused connections no sound would reach the output; "
+        "kept the current nodes and wiring"
+    )
     MSG_SKIPPED_UI_SECTION: str = "Exports are audio-only; window state is never imported"
     MSG_SKIPPED_AUDITION: str = "Monitor routing is transient session state and is never imported"
     MSG_SKIPPED_METADATA: str = "Document envelope metadata is informational and is not imported"

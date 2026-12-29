@@ -5,13 +5,16 @@ import pytest
 from src.config import (
     DefaultSettingsFactory,
     ImportAction,
+    ImportReportJsonKeys,
     NodePosition2D,
+    SettingsImportConstants,
     UsageProfile,
     UserSettingsDocument,
 )
 from src.dsp_core import NodeIds
 from src.dsp_graph import GraphEdge
 from src.dsp_nodes.denoise import DenoiseParamKeys
+from tests.support.import_loader_constants import ImportLoaderConstants
 from tests.support.loader_probe import LoaderProbe
 
 
@@ -164,6 +167,46 @@ class TestImportPartialFiles:
             assert merged.m_get_active_nodes() == current.m_get_active_nodes()
             assert merged.m_get_edges() == current.m_get_edges()
             assert "graph.active_nodes" in probe.m_get_paths(ImportAction.REJECTED)
+        except Exception:
+            raise
+        finally:
+            pass
+
+    @pytest.mark.parametrize("target_id", [ImportLoaderConstants.GHOST_NODE_ID, NodeIds.LIMITER])
+    def test_a_chain_cut_by_refused_wires_keeps_the_current_one(self, target_id: str) -> None:
+        """A node this app does not have, or one missing on the canvas, muted the output."""
+        try:
+            current = DefaultSettingsFactory.s_CreateDefaultDocument()
+            canvas = [NodeIds.INPUT, NodeIds.GATE, NodeIds.OUTPUT]
+            wires = GraphEdge.s_Chain([NodeIds.INPUT, NodeIds.GATE, target_id, NodeIds.OUTPUT])
+            section = {"active_nodes": canvas, "edges": [wire.m_to_dict() for wire in wires]}
+
+            probe = LoaderProbe(current, {"graph": section})
+
+            merged = probe.m_get_document()
+            assert merged is not None
+            assert merged.m_get_active_nodes() == current.m_get_active_nodes()
+            assert merged.m_get_edges() == current.m_get_edges()
+            assert probe.m_get_count(ImportAction.APPLIED) == 0
+            refused = probe.m_get_actions(ImportAction.REJECTED)[-1]
+            assert refused[ImportReportJsonKeys.PATH] == "graph.edges"
+            assert refused[ImportReportJsonKeys.REASON] == SettingsImportConstants.MSG_EDGES_CUT_OFF
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_an_open_chain_of_the_file_itself_is_taken(self) -> None:
+        """Nothing was refused: the user saved the wiring like this."""
+        try:
+            wires = GraphEdge.s_Chain([NodeIds.INPUT, NodeIds.GATE])
+            probe = LoaderProbe(
+                DefaultSettingsFactory.s_CreateDefaultDocument(),
+                {"graph": {"edges": [wire.m_to_dict() for wire in wires]}},
+            )
+            merged = probe.m_get_document()
+            assert merged is not None
+            assert list(merged.m_get_edges()) == wires
         except Exception:
             raise
         finally:

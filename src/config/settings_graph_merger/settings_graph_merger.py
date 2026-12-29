@@ -78,6 +78,7 @@ class SettingsGraphMerger:
                     known_ids,
                     report,
                 )
+            refused_before = report.m_get_count(ImportAction.REJECTED)
             if SettingsJsonKeys.EDGES in fields:
                 edges = self.__m_merge_edges(
                     fields.get(SettingsJsonKeys.EDGES),
@@ -88,6 +89,14 @@ class SettingsGraphMerger:
                 )
             if not isinstance(fields.get(SettingsJsonKeys.EDGES), list):
                 return self.__m_fit_kept_edges(active_nodes, current, report)
+            is_refused = report.m_get_count(ImportAction.REJECTED) > refused_before
+            if is_refused and self.__m_is_cut_off(edges, current):
+                report.m_reject(
+                    ImportReportPaths.s_Join(ImportReportPaths.GRAPH, SettingsJsonKeys.EDGES),
+                    fields.get(SettingsJsonKeys.EDGES),
+                    SettingsImportConstants.MSG_EDGES_CUT_OFF,
+                )
+                return list(current.m_get_active_nodes()), list(current.m_get_edges())
             for key in (SettingsJsonKeys.ACTIVE_NODES, SettingsJsonKeys.EDGES):
                 if isinstance(fields.get(key), list):
                     self.__m_record_taken_list(key, report)
@@ -99,6 +108,18 @@ class SettingsGraphMerger:
                 f"{SettingsImportConstants.MSG_SECTION_FAILED}: {exc}",
             )
             return (list(current.m_get_active_nodes()), list(current.m_get_edges()))
+        finally:
+            pass
+
+    def __m_is_cut_off(self, edges: list[GraphEdge], current: UserSettingsDocument) -> bool:
+        """Return True when these wires lead nowhere, but the current ones reach the output."""
+        try:
+            ends = (GraphConstants.INPUT_NODE_ID, GraphConstants.OUTPUT_NODE_ID)
+            return not Config_Has_Path(edges, *ends) and Config_Has_Path(
+                list(current.m_get_edges()), *ends
+            )
+        except Exception as exc:
+            raise RuntimeError("Failed to follow the wiring to the output") from exc
         finally:
             pass
 
@@ -136,8 +157,7 @@ class SettingsGraphMerger:
                 for edge in edges
                 if edge.m_source_id in on_canvas and edge.m_target_id in on_canvas
             ]
-            ends = (GraphConstants.INPUT_NODE_ID, GraphConstants.OUTPUT_NODE_ID)
-            if Config_Has_Path(kept, *ends) or not Config_Has_Path(edges, *ends):
+            if not self.__m_is_cut_off(kept, current):
                 if active_nodes != current.m_get_active_nodes():
                     self.__m_record_taken_list(SettingsJsonKeys.ACTIVE_NODES, report)
                 return active_nodes, kept
