@@ -109,13 +109,7 @@ class ApiRouter:
             for route in self.m_routes:
                 params = route.m_match(method, clean_path)
                 if params is not None:
-                    try:
-                        res = route.m_invoke(params, payload)
-                    except Exception as exc:
-                        err_res: ServiceResult[dict[str, object]] = LoggedFailure.s_Unexpected(
-                            exc, RuntimeEventCategory.API
-                        )
-                        return (ApiRouteConstants.HTTP_INTERNAL_ERROR, err_res.m_to_dict())
+                    res = route.m_invoke(params, payload)
                     status_code = HttpStatusMapper.s_MapStatus(res)
                     return (status_code, res.m_to_dict())
 
