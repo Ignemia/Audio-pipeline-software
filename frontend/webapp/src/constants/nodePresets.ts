@@ -40,9 +40,9 @@ export const NODE_PRESETS: Record<string, Record<string, PresetOption>> = {
     far: { label: 'Mic Further from Face · Natural Body, Singing-Safe (65 Hz, 12 dB/oct)', values: { cutoff: 65, slope: '12 dB/oct', qFactor: HpfUiConstants.NEUTRAL_Q } },
     heavy_desk: { label: 'Heavy Desk Vibrations / AC Rumble (110 Hz, 24 dB/oct)', values: { cutoff: 110, slope: '24 dB/oct', qFactor: HpfUiConstants.NEUTRAL_Q } }
   },
-  // 1:1 mirror of CompressorPresetCatalog.PRESETS (src/dsp_nodes/compressor/presets.py)
+  // 1:1 mirror of CompressorPresetCatalog.PRESETS (src/dsp_nodes/compressor/compressor_preset_catalog)
   comp: CompressorPresetUiCatalog.PRESETS,
-  // 1:1 mirror of LimiterPresetCatalog.PRESETS (src/dsp_nodes/limiter/presets.py)
+  // 1:1 mirror of LimiterPresetCatalog.PRESETS (src/dsp_nodes/limiter/limiter_preset_catalog)
   limiter: LimiterPresetUiCatalog.PRESETS,
   input: {
     close: { label: 'Mic Closer (0.0 dB Normal Trim)', values: { trim: 0.0, dcBlock: true, phaseInvert: false } },

@@ -41,22 +41,23 @@ export class AecUiConstants {
  *
  * The mirrored ranges, defaults and keys below follow the Python implementation and
  * are changed there first. Sources:
- *   Compressor : src/dsp_nodes/compressor/constants.py (CompressorConstants),
- *                keys.py (CompressorParamKeys / CompressorTelemetryKeys),
- *                modes.py (CompressorDetectMode / CompressorPresetId),
- *                presets.py (CompressorPresetCatalog),
- *                macro_mapper.py (CompressorMacroMapper.resolve_basic),
- *                gain_computer.py (SoftKneeGainComputer.compute_nominal_gr_db)
- *   Limiter    : src/dsp_nodes/limiter/constants.py (LimiterConstants),
- *                src/dsp_output_controls/constants.py (LevelStageConstants),
- *                keys.py (LimiterParamKeys / LimiterTelemetryKeys),
- *                modes.py (LimiterReactionMode / LimiterPresetId),
- *                presets.py (LimiterPresetCatalog)
+ *   Compressor : src/dsp_nodes/compressor/: compressor_constants (CompressorConstants),
+ *                compressor_param_keys, compressor_telemetry_keys,
+ *                enums.py (CompressorDetectMode / CompressorPresetId),
+ *                compressor_preset_catalog (CompressorPresetCatalog),
+ *                compressor_macro_mapper (CompressorMacroMapper.s_ResolveBasic),
+ *                src/dsp_math/soft_knee_curve (SoftKneeCurve.s_ReductionDb)
+ *   Limiter    : src/dsp_nodes/limiter/: limiter_constants (LimiterConstants),
+ *                limiter_param_keys, limiter_telemetry_keys,
+ *                enums.py (LimiterReactionMode / LimiterPresetId),
+ *                limiter_preset_catalog (LimiterPresetCatalog);
+ *                src/dsp_output_controls/level_stage_constants (LevelStageConstants)
  *   Noise gate : src/dsp_nodes/gate/gate_constants (GateConstants)
- *   Echo       : src/dsp_nodes/aec, AecParameterConfig (Basic macros)
- *   Defaults   : src/config/schema.py DefaultSettingsFactory.DEFAULT_NODE_PARAMS
- *   DSP health : src/audio/engine.py AudioEngineService.get_dsp_health(),
- *                src/dsp_core/node_fault_state.py NodeFaultState.to_dict()
+ *   Echo       : src/dsp_nodes/aec/aec_parameter_config (Basic macros)
+ *   Defaults   : src/config/default_settings_factory
+ *                (DefaultSettingsFactory.DEFAULT_NODE_PARAMS)
+ *   DSP health : src/audio/audio_engine_service (AudioEngineService.m_get_dsp_health),
+ *                src/dsp_core/node_fault_state (NodeFaultState.m_to_dict)
  * ========================================================================= */
 /** High-pass popup: the cutoff slider and the curve sketch (pixel values) share these. */
 export class HpfUiConstants {
@@ -253,7 +254,7 @@ export class CompressorMacroUiMapper {
     return Math.round(value * CompressorMacroUiMapper.DISPLAY_DECIMALS) / CompressorMacroUiMapper.DISPLAY_DECIMALS;
   }
 
-  /** Mirror of SoftKneeGainComputer.compute_nominal_gr_db() */
+  /** Mirror of SoftKneeCurve.s_ReductionDb() (src/dsp_math/soft_knee_curve) */
   static nominalGrDb(threshDb: number, ratio: number, kneeDb: number): number {
     if (ratio <= 1.0) return 0.0;
     const invSlope = 1.0 - (1.0 / ratio);
@@ -267,7 +268,7 @@ export class CompressorMacroUiMapper {
     return Math.max(0.0, (invSlope * Math.pow(delta + halfW, 2)) / (2.0 * kneeDb));
   }
 
-  /** Mirror of CompressorMacroMapper.resolve_basic() */
+  /** Mirror of CompressorMacroMapper.s_ResolveBasic() */
   static resolveBasic(whisperBoostDb: number, yellTamePct: number, targetVolDb: number, kneeDb: number, releaseMs: number): Record<string, number> {
     const yellTame = CompressorMacroUiMapper.clamp(
       yellTamePct,

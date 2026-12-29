@@ -138,6 +138,7 @@ function drag(e: PointerEvent): void {
 
 /** Grab the point or handle under the pointer. */
 function onDown(e: PointerEvent): void {
+  if (e.button !== 0) return;
   const at = localXY(e);
   if (!at) return;
   const hit = itemAt(at.x, at.y);
