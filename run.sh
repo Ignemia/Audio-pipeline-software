@@ -41,6 +41,7 @@ ARGS_FILE="$STATE_DIR/server.args"
 LOG_FILE="$STATE_DIR/server.log"
 SETUP_HASH_FILE="$STATE_DIR/setup.hash"
 BUILDER="$ROOT/tools/frontend_builder/__init__.py"
+PROBE="$ROOT/tools/run_probe/__init__.py"
 DECK_LOG_FILE="$STATE_DIR/deck-build.log"
 BUILD_ENDED_WITH_OLD_ONE=3   # exit code of the builder: the earlier build stays in use
 LOWEST_PRIORITY=19
@@ -132,7 +133,7 @@ working_folder() {
 http_get() {
     if command -v curl >/dev/null 2>&1; then curl -fsS --max-time "$HTTP_TIMEOUT_S" "$1" 2>/dev/null
     elif command -v wget >/dev/null 2>&1; then wget -q -T "$HTTP_TIMEOUT_S" -O - "$1" 2>/dev/null
-    else "$(venv_python)" -c "import sys, urllib.request; sys.stdout.write(urllib.request.urlopen(sys.argv[1], timeout=float(sys.argv[2])).read().decode())" "$1" "$HTTP_TIMEOUT_S" 2>/dev/null
+    else "$(venv_python)" "$PROBE" get "$1" "$HTTP_TIMEOUT_S" 2>/dev/null
     fi
 }
 
@@ -144,17 +145,7 @@ speech_gate_backend() {
     # $1: the answer of GET /api/health. Prints its first speech gate.
     vpy=$(venv_python)
     [ -n "$vpy" ] || { echo "unknown (.venv is missing)"; return; }
-    printf '%s' "$1" | "$vpy" -c '
-import json, sys
-try:
-    nodes = json.load(sys.stdin)["data"]["vad"]["nodes"]
-except (ValueError, KeyError, TypeError):
-    sys.exit(print("unknown (health answer not readable)"))
-gate = nodes[0] if nodes else {}
-if not gate.get("backend"):
-    sys.exit(print("unknown (speech gate not in the chain?)"))
-print("%s (model_loaded: %s)" % (gate["backend"], "true" if gate.get("model_loaded") else "false"))
-'
+    printf '%s' "$1" | "$vpy" "$PROBE" gate
 }
 
 # shellcheck source=requirements_hash.sh

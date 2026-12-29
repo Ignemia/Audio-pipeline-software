@@ -115,6 +115,7 @@ class TestRunScript:
             for name in SCRIPT_FILES:
                 shutil.copy(ROOT / name, checkout / name)
             shutil.copytree(ROOT / "setup_parts", checkout / "setup_parts")
+            shutil.copytree(ROOT / "tools" / "run_probe", checkout / "tools" / "run_probe")
             builder = checkout / "tools" / "frontend_builder" / "__init__.py"
             builder.parent.mkdir(parents=True)
             builder.write_text(BUILDER, encoding="utf-8")
