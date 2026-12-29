@@ -15,6 +15,7 @@ from src.dsp_inference import (
 )
 from src.dsp_math import MonoHopFramer, SpscRingBuffer, StftFrameProcessor, WindowFactory
 from src.dsp_nodes.denoise.denoise_constants import DenoiseConstants
+from src.dsp_nodes.denoise.denoise_model_facts import DenoiseModelFacts
 from src.dsp_nodes.denoise.onnx_hop_engine import OnnxHopEngine
 
 
@@ -33,12 +34,15 @@ class FastEnhancerEngine(OnnxHopEngine):
     def __init__(
         self,
         model_path: str,
-        model_hop: int,
+        facts: DenoiseModelFacts,
         device: InferenceDeviceInfo,
         session_host: OnnxSessionHost | None = None,
         find_device: Callable[[str], InferenceDeviceInfo | None] | None = None,
     ) -> None:
-        """session_host replaces onnxruntime in tests, find_device the look at this computer."""
+        """facts gives the hop and the delay of the model.
+
+        session_host replaces onnxruntime in tests, find_device the look at this computer.
+        """
         try:
             super().__init__(session_host, (1, self.BINS, 1, 2))
             self.__m_find_device: Callable[[str], InferenceDeviceInfo | None] = (
@@ -46,7 +50,9 @@ class FastEnhancerEngine(OnnxHopEngine):
             )
             self.__m_was_loaded: bool = False
             self.__m_path: str = model_path
+            self.__m_core_latency: int = facts.m_core_latency_samples
             self.__m_device: InferenceDeviceInfo = device
+            model_hop = facts.m_hop_samples
             self.__m_model_hop: int = model_hop
             self.__m_fill: int = model_hop - math.gcd(self.HOP, model_hop)
             self.__m_stft: StftFrameProcessor = StftFrameProcessor(self.WINDOW, self.WINDOW // 2)
@@ -142,7 +148,7 @@ class FastEnhancerEngine(OnnxHopEngine):
     def m_get_core_latency_samples(self) -> int:
         """Return the overlap of the transform plus the silence that bridges the two hops."""
         try:
-            return self.WINDOW - self.__m_model_hop + self.__m_fill
+            return self.__m_core_latency
         except Exception:
             return 0
         finally:

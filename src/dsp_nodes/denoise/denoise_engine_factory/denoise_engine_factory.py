@@ -49,9 +49,7 @@ class DenoiseEngineFactory(IDenoiseEngineFactory):
             file = str(path.m_get_data())
             if facts.m_is_processor_only:
                 return ServiceResult.s_Ok(DpdfNetEngine(file))
-            return ServiceResult.s_Ok(
-                FastEnhancerEngine(file, facts.m_hop_samples, choice.m_device)
-            )
+            return ServiceResult.s_Ok(FastEnhancerEngine(file, facts, choice.m_device))
         except Exception as exc:
             return ServiceResult.s_Err(str(exc), StatusCode.ERROR)
         finally:

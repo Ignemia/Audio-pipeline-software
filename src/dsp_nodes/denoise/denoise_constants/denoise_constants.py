@@ -32,22 +32,37 @@ class DenoiseConstants:
     PRESET_MATCH_TOLERANCE_DB: float = 0.5
 
     LEGACY_ADAPTER_KEY: str = "adapter"
+    FASTENHANCER_WINDOW: int = 1024
     FASTENHANCER_S_HOP: int = 512
     FASTENHANCER_M_HOP: int = 320
+    DPDFNET_CORE_LATENCY_SAMPLES: int = 2400
+    INWORLD_STREAM_DELAY_SAMPLES: int = 2944  # its process reports the same once it runs
     # One row per model, in display order.
     MODELS: ClassVar[dict[DenoiseEngineId, DenoiseModelFacts]] = {
-        DenoiseEngineId.INWORLD: DenoiseModelFacts("Inworld", is_demanding=True),
+        DenoiseEngineId.INWORLD: DenoiseModelFacts(
+            "Inworld",
+            INWORLD_STREAM_DELAY_SAMPLES + InferenceConstants.HOP_SAMPLES,  # works on hop pairs
+            is_demanding=True,
+        ),
         DenoiseEngineId.DPDFNET_8: DenoiseModelFacts(
-            InferenceConstants.DPDFNET8_NAME, is_processor_only=True
+            InferenceConstants.DPDFNET8_NAME,
+            DPDFNET_CORE_LATENCY_SAMPLES,
+            is_processor_only=True,
         ),
         DenoiseEngineId.DPDFNET_2: DenoiseModelFacts(
-            InferenceConstants.DPDFNET2_NAME, is_processor_only=True
+            InferenceConstants.DPDFNET2_NAME,
+            DPDFNET_CORE_LATENCY_SAMPLES,
+            is_processor_only=True,
         ),
         DenoiseEngineId.FASTENHANCER_S: DenoiseModelFacts(
-            InferenceConstants.FASTENHANCER_S_NAME, hop_samples=FASTENHANCER_S_HOP
+            InferenceConstants.FASTENHANCER_S_NAME,
+            # The overlap plus the silence that bridges the model's hop and the app's.
+            FASTENHANCER_WINDOW - math.gcd(InferenceConstants.HOP_SAMPLES, FASTENHANCER_S_HOP),
+            hop_samples=FASTENHANCER_S_HOP,
         ),
         DenoiseEngineId.FASTENHANCER_M: DenoiseModelFacts(
             InferenceConstants.FASTENHANCER_M_NAME,
+            FASTENHANCER_WINDOW - math.gcd(InferenceConstants.HOP_SAMPLES, FASTENHANCER_M_HOP),
             is_demanding=True,
             hop_samples=FASTENHANCER_M_HOP,
         ),
@@ -62,8 +77,6 @@ class DenoiseConstants:
 
     WARMUP_HOPS: int = 30
     MLX_THREAD_NAME: str = "denoise-mlx"
-    DPDFNET_CORE_LATENCY_SAMPLES: int = 2400
-    FASTENHANCER_WINDOW: int = 1024
     HOP_MS: float = (
         DspBaseConstants.MS_PER_SEC
         * InferenceConstants.HOP_SAMPLES
