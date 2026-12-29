@@ -5,6 +5,7 @@ import { test } from 'node:test';
 import './appHarness.ts';
 
 const { createDefaultNodeStates } = await import('../src/constants/pipelineDefaults.ts');
+const { settingsOf } = await import('../src/workstation/nodeSettings.ts');
 
 function source(path: string): string {
   return readFileSync(new URL(path, import.meta.url), 'utf8').replaceAll('\r\n', '\n');
@@ -15,14 +16,14 @@ test('only the main mouse button grabs something on the equalizer canvas', () =>
   assert.match(onDown, /if \(e\.button !== 0\) return;/);
 });
 
-test('the manual delay slider falls back to the default delay', () => {
+test('the manual delay slider without a stored delay shows the default delay', () => {
   const call = source('../src/components/panels/PanelAec.vue').match(/^const manualDelaySlider [\s\S]*?\)\);$/m)?.[0] ?? '';
-  const fallback = Number(call.match(/\},\s*(\d+),\s*formatMs/)?.[1]);
-  assert.equal(fallback, createDefaultNodeStates().aec.manualDelayMs);
+  assert.match(call, /nodeSlider\(\s*settings\.value,[\s\S]*key: 'manualDelayMs',[\s\S]*\},\s*formatMs/);
+  assert.equal(settingsOf('aec', { bypassed: false }).manualDelayMs, createDefaultNodeStates().aec.manualDelayMs);
 });
 
 test('the gate card draws the stored close threshold in both modes', () => {
   const calc = source('../src/components/panels/GateLiveCard.vue').match(/^const closeEffDb [\s\S]*?\)\);$/m)?.[0] ?? '';
-  assert.match(calc, /nodeState\.closeThresh/);
+  assert.match(calc, /settings\.value\.closeThresh/);
   assert.doesNotMatch(calc, /adv|HYSTERESIS/);
 });

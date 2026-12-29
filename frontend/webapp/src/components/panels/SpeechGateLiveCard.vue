@@ -2,9 +2,10 @@
 import { computed } from 'vue';
 import { clampNumber } from '../../../../shared/src/types/common';
 import { SPEECH_GATE_TELEMETRY } from '../../constants/telemetryKeys';
-import type { NodeBaseState, SpeechGateNodeState, VoiceActivityState } from '../../types/pipeline';
+import type { NodeBaseState, VoiceActivityState } from '../../types/pipeline';
 import { numOrNull } from '../../workstation/apiValues';
 import { detectorName } from '../../workstation/cardValueTexts';
+import { settingsOf } from '../../workstation/nodeSettings';
 import { isModelMissing } from '../../workstation/speechGateModelStore';
 import { bridge } from '../../workstation/wsState';
 import { levelPercent, nodeCustomMetrics } from '../../workstation/liveTelemetry';
@@ -12,15 +13,14 @@ import { levelPercent, nodeCustomMetrics } from '../../workstation/liveTelemetry
 // Live readout of the SpeechGateNode telemetry (SpeechGateTelemetryKeys): probability meter with
 // open/close markers, FSM state pill, backend, decision latency and fault / model-missing banners.
 const props = defineProps<{ nodeState: NodeBaseState }>();
-/** The same settings, with the values of a set typed. */
-const settings = computed(() => props.nodeState as SpeechGateNodeState);
+const settings = computed(() => settingsOf('speech_gate', props.nodeState));
 /** A probability as a place on the bar. */
 const probabilityPercent = (p: number): number => clampNumber(p * 100, 0, 100);
-const onPct = computed(() => probabilityPercent(Number(props.nodeState.onThresh ?? 0.5)).toFixed(1));
-const offPct = computed(() => probabilityPercent(Number(props.nodeState.offThresh ?? 0.35)).toFixed(1));
+const onPct = computed(() => probabilityPercent(settings.value.onThresh).toFixed(1));
+const offPct = computed(() => probabilityPercent(settings.value.offThresh).toFixed(1));
 // Input level meter spans -80 .. 0 dBFS (levelPercent); the hysteresis mirrors SpeechGateConstants.LEVEL_HYSTERESIS_DB.
 const LEVEL_HYSTERESIS_DB = 6;
-const minLevel = computed(() => Number(props.nodeState.minLevelDb ?? -50));
+const minLevel = computed(() => settings.value.minLevelDb);
 const levelOn = computed(() => minLevel.value > -80);
 
 const live = computed(() => {

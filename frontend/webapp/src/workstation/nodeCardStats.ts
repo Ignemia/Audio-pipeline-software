@@ -5,7 +5,7 @@ import { GATE_STATE_LOOKS } from '../constants/gateStates';
 import { GATE_TELEMETRY, SPEECH_GATE_TELEMETRY } from '../constants/telemetryKeys';
 import { AecUiConstants } from '../constants/aecUiConstants.ts';
 import { AncUiConstants } from '../constants/ancUiConstants.ts';
-import type { GateState, NodeBaseState, NodeId, SpeechGateNodeState } from '../types/pipeline';
+import type { GateState, NodeBaseState, NodeId } from '../types/pipeline';
 import { num, numOrNull, record, text } from './apiValues';
 import { aecWords, detectorName, SAVED_ROW_TEXTS, type SavedValues } from './cardValueTexts';
 import { CompressorMacroUiMapper } from './compressorMacroUiMapper';
@@ -14,6 +14,7 @@ import { denoiseStore } from './denoiseStore';
 import { eqPresetName } from './eqPresets';
 import { isEchoIdle, levelPercent, nodeCustomMetrics, peakDbfs, type LevelSide } from './liveTelemetry';
 import { numberText } from './minusSign';
+import { settingsOf } from './nodeSettings';
 import { outputRouting } from './wsOutputRouting';
 
 /** One line of values on a card. */
@@ -103,7 +104,7 @@ function denoiseView(nodeState: NodeBaseState): CardView {
 /** The badge of the speech gate as it is set. */
 function speechGateBadge(nodeState: NodeBaseState): string {
   if (nodeState.bypassed) return 'BYPASS';
-  return (nodeState as SpeechGateNodeState).gateMode === 'observe' ? 'OBSERVE' : 'VAD';
+  return settingsOf('speech_gate', nodeState).gateMode === 'observe' ? 'OBSERVE' : 'VAD';
 }
 
 /** Badge and colour of the output: whether the voice reaches a virtual input. */
@@ -310,7 +311,7 @@ function liveDetector(
   isModelMissing: boolean,
 ): Partial<CardRow> {
   const name = detectorName(active);
-  const chosen = (nodeState as SpeechGateNodeState).backend;
+  const chosen = settingsOf('speech_gate', nodeState).backend;
   if (chosen === 'heuristic' || !isModelMissing) return { value: name };
   return { value: `${name} (fallback)`, color: 'var(--status-amber)' };
 }

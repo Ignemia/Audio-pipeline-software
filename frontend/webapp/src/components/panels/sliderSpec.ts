@@ -1,6 +1,4 @@
 import type { HelpKey } from '../../constants/clarifications';
-import type { NodeBaseState } from '../../types/pipeline';
-import { num } from '../../workstation/apiValues';
 
 /** What a ParamSlider shows. */
 export interface SliderSpec {
@@ -20,13 +18,15 @@ export interface SliderSpec {
 /** A slider that writes one value of a node. */
 export type NodeSliderSpec = SliderSpec & { key: string };
 
+/** The names of the settings that are numbers. */
+type NumberKey<S> = { [K in keyof S]: S[K] extends number ? K : never }[keyof S] & string;
+
 /** The slider of a node's value: `key` names the value it writes, `formatValue` how the value reads. */
-export function nodeSlider(
-  state: NodeBaseState,
-  spec: Omit<NodeSliderSpec, 'value' | 'text'>,
-  fallback: number,
+export function nodeSlider<S>(
+  settings: S,
+  spec: Omit<SliderSpec, 'value' | 'text'> & { key: NumberKey<S> },
   formatValue: (value: number) => string,
 ): NodeSliderSpec {
-  const value = num(state[spec.key], fallback);
+  const value = settings[spec.key] as number;
   return { ...spec, value, text: formatValue(value) };
 }

@@ -22,6 +22,6 @@ test('a preset and a probability outside the slider have their own place', () =>
 // node --test cannot load a component, so the wiring of the slider is checked in its source.
 test('the slider takes its value from the open probability', () => {
   const panel = readFileSync(new URL('../src/components/panels/PanelSpeechGate.vue', import.meta.url), 'utf8');
-  assert.match(panel, /const sensitivity = computed\(\(\) => sensitivityOf\(numberOr\(props\.nodeState\.onThresh, 0\.5\)\)\);/);
+  assert.match(panel, /const sensitivity = computed\(\(\) => sensitivityOf\(settings\.value\.onThresh\)\);/);
   assert.match(panel, /id="slider-sgate-sens"[^>]*:value="sensitivity"/);
 });

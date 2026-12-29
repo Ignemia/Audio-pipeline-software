@@ -121,14 +121,6 @@ export type SpeechGateFailPolicy = 'fail_open' | 'fail_closed';
 /** A speech gate preset; mirrors SpeechGatePresetId of the same file. */
 export type SpeechGatePresetId = 'conversation' | 'noisy_desk' | 'whisper_sensitive' | 'fast_ptt' | 'custom';
 
-/** The settings of the speech gate whose values are one of a set. */
-export interface SpeechGateNodeState extends NodeBaseState {
-  preset?: SpeechGatePresetId;
-  gateMode?: SpeechGateMode;
-  failPolicy?: SpeechGateFailPolicy;
-  backend?: VadBackendId;
-}
-
 /** The phase of the noise gate; mirrors GateState in src/dsp_nodes/gate/enums.py. */
 export type GateState = 'CLOSED' | 'ATTACK' | 'OPEN' | 'HOLD' | 'RELEASE';
 

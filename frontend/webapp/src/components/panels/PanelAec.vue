@@ -1,11 +1,10 @@
 <script setup lang="ts">
 import { computed } from 'vue';
-import { AecMacroUiConstants } from '../../constants/aecMacroUiConstants';
 import { AecUiConstants } from '../../constants/aecUiConstants';
 import { DEFAULT_SPEAKER_ID } from '../../constants/pipelineDefaults';
 import type { NodeBaseState, NodeId } from '../../types/pipeline';
-import { num } from '../../workstation/apiValues';
 import { deviceText } from '../../workstation/deviceText';
+import { settingsOf } from '../../workstation/nodeSettings';
 import { applyPopupToggle, handleAecStrengthInput } from '../../workstation/wsPopup';
 import { bridge } from '../../workstation/wsState';
 import { syncLoopbackDevice } from '../../workstation/wsSync';
@@ -17,12 +16,14 @@ import SubTabs from './SubTabs.vue';
 import { inputValue } from '../../workstation/inputEvents';
 
 const props = defineProps<{ type: NodeId; nodeState: NodeBaseState; adv: boolean }>();
+/** The settings to show; changes are written to the node's state. */
+const settings = computed(() => settingsOf('aec', props.nodeState));
 
-const cancelLoop = computed(() => props.nodeState.cancelSpeakerLoop !== false);
-const dereverbOn = computed(() => Boolean(props.nodeState.dereverbEnabled));
-const delayMode = computed(() => (props.nodeState.delayMode === 'manual' ? 'manual' : 'auto'));
-const divGuard = computed(() => props.nodeState.divergenceGuard !== false);
-const refDev = computed(() => (typeof props.nodeState.refDevice === 'string' && props.nodeState.refDevice ? props.nodeState.refDevice : DEFAULT_SPEAKER_ID));
+const cancelLoop = computed(() => settings.value.cancelSpeakerLoop);
+const dereverbOn = computed(() => settings.value.dereverbEnabled);
+const delayMode = computed(() => (settings.value.delayMode === 'manual' ? 'manual' : 'auto'));
+const divGuard = computed(() => settings.value.divergenceGuard);
+const refDev = computed(() => settings.value.refDevice || DEFAULT_SPEAKER_ID);
 
 const refOptions = computed(() =>
   bridge.playbackOutputs.map((dev) => {
@@ -35,14 +36,14 @@ const refOptions = computed(() =>
 function onRefDevice(ev: Event): void {
   const v = inputValue(ev);
   props.nodeState.refDevice = v;
-  void syncLoopbackDevice(v, Boolean(props.nodeState.cancelSpeakerLoop));
+  void syncLoopbackDevice(v, settings.value.cancelSpeakerLoop);
 }
 
 /** A time in milliseconds with its unit. */
 const formatMs = (value: number): string => `${value} ms`;
 
 const tailSlider = computed(() => nodeSlider(
-  props.nodeState,
+  settings.value,
   {
     id: 'val-aec-tail',
     label: 'Adaptive Tail Length',
@@ -50,11 +51,10 @@ const tailSlider = computed(() => nodeSlider(
     key: 'tailMs',
     ...AecUiConstants.TAIL_SLIDER,
   },
-  128,
   formatMs,
 ));
 const manualDelaySlider = computed(() => nodeSlider(
-  props.nodeState,
+  settings.value,
   {
     id: 'val-aec-manual-delay',
     label: 'Manual Delay Offset',
@@ -62,12 +62,11 @@ const manualDelaySlider = computed(() => nodeSlider(
     key: 'manualDelayMs',
     ...AecUiConstants.MANUAL_DELAY_SLIDER,
   },
-  0,
   formatMs,
 ));
 const suppressionSliders = computed(() => [
   nodeSlider(
-    props.nodeState,
+    settings.value,
     {
       id: 'val-aec-step',
       label: 'PBFDAF Step Size (μ)',
@@ -75,11 +74,10 @@ const suppressionSliders = computed(() => [
       key: 'stepSize',
       ...AecUiConstants.STEP_SIZE_SLIDER,
     },
-    0.45,
     (value) => value.toFixed(2),
   ),
   nodeSlider(
-    props.nodeState,
+    settings.value,
     {
       id: 'val-aec-dtd',
       label: 'Double-Talk Sensitivity',
@@ -87,11 +85,10 @@ const suppressionSliders = computed(() => [
       key: 'dtdSensitivity',
       ...AecUiConstants.DTD_SLIDER,
     },
-    0.55,
     (value) => value.toFixed(2),
   ),
   nodeSlider(
-    props.nodeState,
+    settings.value,
     {
       id: 'val-aec-res',
       label: 'Residual Echo Suppression',
@@ -99,11 +96,10 @@ const suppressionSliders = computed(() => [
       key: 'resDepthDb',
       ...AecUiConstants.RES_DEPTH_SLIDER,
     },
-    18,
     (value) => `${value} dB`,
   ),
   nodeSlider(
-    props.nodeState,
+    settings.value,
     {
       id: 'val-aec-floor',
       label: 'Spectral Gain Floor',
@@ -111,7 +107,6 @@ const suppressionSliders = computed(() => [
       key: 'gainFloorDb',
       ...AecUiConstants.GAIN_FLOOR_SLIDER,
     },
-    -24,
     (value) => `${value} dBFS`,
   ),
 ]);
@@ -147,9 +142,9 @@ const suppressionSliders = computed(() => [
         <div class="ra-param-card ra-param-card--wide">
           <div class="ra-param-label-row">
             <span class="ra-param-name-wrap"><span>AEC Cancellation Strength</span><HelpBtn help-key="aec_strength" /></span>
-            <span id="val-aec-strength" class="ra-param-val">{{ num(nodeState.aecStrength, AecMacroUiConstants.DEFAULT_STRENGTH_PCT) }}%</span>
+            <span id="val-aec-strength" class="ra-param-val">{{ settings.aecStrength }}%</span>
           </div>
-          <input type="range" aria-label="AEC Cancellation Strength" class="ra-param-slider" v-bind="AecUiConstants.STRENGTH_SLIDER" :value="num(nodeState.aecStrength, AecMacroUiConstants.DEFAULT_STRENGTH_PCT)" @input="handleAecStrengthInput(inputValue($event))">
+          <input type="range" aria-label="AEC Cancellation Strength" class="ra-param-slider" v-bind="AecUiConstants.STRENGTH_SLIDER" :value="settings.aecStrength" @input="handleAecStrengthInput(inputValue($event))">
         </div>
       </template>
       <template #reverb>
@@ -166,9 +161,9 @@ const suppressionSliders = computed(() => [
         <div class="ra-param-card">
           <div class="ra-param-label-row">
             <span class="ra-param-name-wrap"><span>Dereverb Strength</span><HelpBtn help-key="aec_dereverb" /></span>
-            <span id="val-aec-dereverb-str" class="ra-param-val">{{ num(nodeState.dereverbStrength, 45) }}%</span>
+            <span id="val-aec-dereverb-str" class="ra-param-val">{{ settings.dereverbStrength }}%</span>
           </div>
-          <input type="range" aria-label="Dereverb Strength" class="ra-param-slider" v-bind="AecUiConstants.STRENGTH_SLIDER" :value="num(nodeState.dereverbStrength, 45)" @input="nodeState.dereverbStrength = parseFloat(inputValue($event))">
+          <input type="range" aria-label="Dereverb Strength" class="ra-param-slider" v-bind="AecUiConstants.STRENGTH_SLIDER" :value="settings.dereverbStrength" @input="nodeState.dereverbStrength = parseFloat(inputValue($event))">
         </div>
       </template>
     </SubTabs>
@@ -200,9 +195,9 @@ const suppressionSliders = computed(() => [
         <div class="ra-param-card">
           <div class="ra-param-label-row">
             <span class="ra-param-name-wrap"><span>AEC Cancellation Strength</span><HelpBtn help-key="aec_strength" /></span>
-            <span id="val-aec-strength" class="ra-param-val">{{ num(nodeState.aecStrength, AecMacroUiConstants.DEFAULT_STRENGTH_PCT) }}%</span>
+            <span id="val-aec-strength" class="ra-param-val">{{ settings.aecStrength }}%</span>
           </div>
-          <input type="range" aria-label="AEC Cancellation Strength" class="ra-param-slider" v-bind="AecUiConstants.STRENGTH_SLIDER" :value="num(nodeState.aecStrength, AecMacroUiConstants.DEFAULT_STRENGTH_PCT)" @input="nodeState.aecStrength = parseFloat(inputValue($event))">
+          <input type="range" aria-label="AEC Cancellation Strength" class="ra-param-slider" v-bind="AecUiConstants.STRENGTH_SLIDER" :value="settings.aecStrength" @input="nodeState.aecStrength = parseFloat(inputValue($event))">
         </div>
         <ParamSlider :slider="tailSlider" @change="nodeState[tailSlider.key] = $event" />
         <div class="ra-param-card">
@@ -244,23 +239,23 @@ const suppressionSliders = computed(() => [
         <div class="ra-param-card">
           <div class="ra-param-label-row">
             <span class="ra-param-name-wrap"><span>Dereverb Strength</span><HelpBtn help-key="aec_dereverb" /></span>
-            <span id="val-aec-dereverb-str" class="ra-param-val">{{ num(nodeState.dereverbStrength, 45) }}%</span>
+            <span id="val-aec-dereverb-str" class="ra-param-val">{{ settings.dereverbStrength }}%</span>
           </div>
-          <input type="range" aria-label="Dereverb Strength" class="ra-param-slider" v-bind="AecUiConstants.STRENGTH_SLIDER" :value="num(nodeState.dereverbStrength, 45)" @input="nodeState.dereverbStrength = parseFloat(inputValue($event))">
+          <input type="range" aria-label="Dereverb Strength" class="ra-param-slider" v-bind="AecUiConstants.STRENGTH_SLIDER" :value="settings.dereverbStrength" @input="nodeState.dereverbStrength = parseFloat(inputValue($event))">
         </div>
         <div class="ra-param-card ra-param-card--wide">
           <div class="ra-param-label-row">
             <span class="ra-param-name-wrap"><span>Room RT60 Decay</span><HelpBtn help-key="aec_rt60" /></span>
-            <span id="val-aec-rt60" class="ra-param-val">{{ num(nodeState.roomRt60Ms, 450) }} ms</span>
+            <span id="val-aec-rt60" class="ra-param-val">{{ settings.roomRt60Ms }} ms</span>
           </div>
-          <input type="range" aria-label="Room RT60 Decay" class="ra-param-slider" v-bind="AecUiConstants.ROOM_RT60_SLIDER" :value="num(nodeState.roomRt60Ms, 450)" @input="nodeState.roomRt60Ms = parseFloat(inputValue($event))">
+          <input type="range" aria-label="Room RT60 Decay" class="ra-param-slider" v-bind="AecUiConstants.ROOM_RT60_SLIDER" :value="settings.roomRt60Ms" @input="nodeState.roomRt60Ms = parseFloat(inputValue($event))">
         </div>
         <div class="ra-param-card ra-param-card--wide">
           <div class="ra-param-label-row">
             <span class="ra-param-name-wrap"><span>Early Reflection Protection</span><HelpBtn help-key="aec_early" /></span>
-            <span id="val-aec-early" class="ra-param-val">{{ num(nodeState.earlyReflectMs, 32) }} ms</span>
+            <span id="val-aec-early" class="ra-param-val">{{ settings.earlyReflectMs }} ms</span>
           </div>
-          <input type="range" aria-label="Early Reflection Protection" class="ra-param-slider" v-bind="AecUiConstants.EARLY_REFLECT_SLIDER" :value="num(nodeState.earlyReflectMs, 32)" @input="nodeState.earlyReflectMs = parseFloat(inputValue($event))">
+          <input type="range" aria-label="Early Reflection Protection" class="ra-param-slider" v-bind="AecUiConstants.EARLY_REFLECT_SLIDER" :value="settings.earlyReflectMs" @input="nodeState.earlyReflectMs = parseFloat(inputValue($event))">
         </div>
       </template>
     </SubTabs>
