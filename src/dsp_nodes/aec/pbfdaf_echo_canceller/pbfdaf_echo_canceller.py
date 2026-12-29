@@ -212,10 +212,8 @@ class PbfdafEchoCanceller:
             err_spec = FftEngine.s_Rfft(self.__m_err_padded, n=n_fft).astype(
                 np.complex64, copy=False
             )
-            inst_see = np.real(err_spec * np.conj(err_spec)).astype(np.float32, copy=False)
-            inst_syy = np.real(echo_bg_spec * np.conj(echo_bg_spec)).astype(
-                np.float32, copy=False
-            )
+            inst_see = FftEngine.s_Power(err_spec)
+            inst_syy = FftEngine.s_Power(echo_bg_spec)
             self.__m_error_power = OnePoleSmoother.s_Blend(
                 self.__m_error_power, inst_see, AecConstants.VALIN_SPEC_SMOOTH
             )
@@ -366,9 +364,7 @@ class PbfdafEchoCanceller:
             ):
                 self.__m_weights *= np.float32(AecConstants.FG_DIV_DECAY)
 
-            inst_pow = np.sum(np.real(x_ordered * np.conj(x_ordered)), axis=0).astype(
-                np.float32, copy=False
-            )
+            inst_pow = np.sum(FftEngine.s_Power(x_ordered), axis=0)
             self.__m_ref_power = OnePoleSmoother.s_Blend(
                 self.__m_ref_power, inst_pow, AecConstants.SXX_DECAY
             )

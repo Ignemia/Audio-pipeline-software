@@ -7,6 +7,7 @@ from src.dsp_math import (
     DspConstants,
     DspPrimitiveConstants,
     DspUnitConverter,
+    FftEngine,
     LevelMeter,
     OnePoleSmoother,
     StftFrameProcessor,
@@ -306,7 +307,7 @@ class SpectralPostFilterService:
         try:
             hop = DspPrimitiveConstants.DEFAULT_STFT_HOP
             spec_err = self.__m_err_stft.m_analyze_block(err_hop)
-            psd_inst = np.real(spec_err * np.conj(spec_err)).astype(np.float32, copy=False)
+            psd_inst = FftEngine.s_Power(spec_err)
             self.__m_smooth_spectrum_3bin(psd_inst, self.__m_psd_tmp)
             s_err = AecConstants.RES_POST_PSD_SMOOTH
             self.__m_psd_err_smooth = OnePoleSmoother.s_Blend(
@@ -316,7 +317,7 @@ class SpectralPostFilterService:
             self.__m_g_total.fill(DspConstants.UNITY)
 
             spec_echo = self.__m_echo_stft.m_analyze_block(echo_hop)
-            psd_echo_inst = np.real(spec_echo * np.conj(spec_echo)).astype(np.float32, copy=False)
+            psd_echo_inst = FftEngine.s_Power(spec_echo)
             self.__m_smooth_spectrum_3bin(psd_echo_inst, self.__m_psd_tmp)
             self.__m_psd_echo_smooth = OnePoleSmoother.s_Blend(
                 self.__m_psd_echo_smooth, self.__m_psd_tmp, s_err
@@ -325,7 +326,7 @@ class SpectralPostFilterService:
             hold_decay = np.float32(AecConstants.RES_FALLBACK_HOLD_DECAY)
             if aligned_ref is not None:
                 spec_ref = self.__m_ref_stft.m_analyze_block(aligned_ref[:hop])
-                psd_ref = np.real(spec_ref * np.conj(spec_ref)).astype(np.float32, copy=False)
+                psd_ref = FftEngine.s_Power(spec_ref)
                 np.maximum(psd_ref, hold_decay * self.__m_psd_ref_hold, out=self.__m_psd_ref_hold)
                 ref_energy = LevelMeter.s_Power(aligned_ref[:hop])
             else:

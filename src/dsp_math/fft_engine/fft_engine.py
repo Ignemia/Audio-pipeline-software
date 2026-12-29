@@ -29,3 +29,13 @@ class FftEngine:
             raise RuntimeError("FftEngine.s_Irfft failed") from exc
         finally:
             pass
+
+    @staticmethod
+    def s_Power(spectrum: np.ndarray) -> np.ndarray:
+        """Return the power of every bin of a spectrum as a new float32 array."""
+        try:
+            return np.real(spectrum * np.conj(spectrum)).astype(np.float32, copy=False)
+        except Exception as exc:
+            raise RuntimeError("FftEngine.s_Power failed") from exc
+        finally:
+            pass
