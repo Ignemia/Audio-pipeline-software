@@ -79,7 +79,7 @@ class MonitorStreamResponder:
             except OSError:
                 pass
             return True
-        except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError, OSError):
+        except OSError:
             return True
         finally:
             pass

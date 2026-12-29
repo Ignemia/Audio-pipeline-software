@@ -60,7 +60,7 @@ class EventStreamResponder:
                 self.__m_request.wfile.write(frame)
                 self.__m_request.wfile.flush()
             return True
-        except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError, OSError):
+        except OSError:
             return True
         finally:
             if channel is not None:
