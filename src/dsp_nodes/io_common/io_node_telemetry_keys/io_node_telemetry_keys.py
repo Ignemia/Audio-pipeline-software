@@ -5,8 +5,6 @@ class IoNodeTelemetryKeys:
     """Canonical telemetry custom_metrics keys published by I/O nodes."""
 
     TRIM_DB: str = "trim_db"
-    DC_BLOCK: str = "dc_block"
-    PHASE_INVERT: str = "phase_invert"
     GAIN_SMOOTH_MS: str = "gain_smooth_ms"
     DC_OFFSET_EST: str = "dc_offset_est"
     GAIN_DB: str = "gain_db"

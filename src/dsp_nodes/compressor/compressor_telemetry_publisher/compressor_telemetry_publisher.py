@@ -89,17 +89,15 @@ class CompressorTelemetryPublisher:
     def __m_publish_descriptors(
         self, profile: EffectiveCompressorProfile, latency_samples: int
     ) -> bool:
-        """Publish active detector, threshold, ratio, latency and release descriptors."""
+        """Publish the threshold, ratio and latency in use."""
         try:
             decimals = DspBaseConstants.TELEMETRY_DECIMALS
             metric = self.__m_telemetry.m_set_custom_metric
-            metric(CompressorTelemetryKeys.DETECT_MODE, self.__m_config.m_detect_mode.value)
             metric(
                 CompressorTelemetryKeys.EFFECTIVE_THRESH_DB, round(profile.m_thresh_db, decimals)
             )
             metric(CompressorTelemetryKeys.EFFECTIVE_RATIO, round(profile.m_ratio, decimals))
             metric(CompressorTelemetryKeys.LATENCY_SAMPLES, latency_samples)
-            metric(CompressorTelemetryKeys.AUTO_RELEASE, self.__m_config.m_auto_release)
             return True
         except Exception:
             return False

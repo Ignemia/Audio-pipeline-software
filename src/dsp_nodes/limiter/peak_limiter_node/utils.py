@@ -1,7 +1,6 @@
 """Helper function for PeakLimiterNode telemetry emission."""
 
 from src.dsp_core import DspBaseConstants, NodeTelemetry
-from src.dsp_nodes.limiter.enums import LimiterReactionMode
 from src.dsp_nodes.limiter.limiter_telemetry_keys import LimiterTelemetryKeys
 from src.dsp_output_controls import SafetyLimiter
 
@@ -9,7 +8,6 @@ from src.dsp_output_controls import SafetyLimiter
 def Limiter_Publish_Telemetry(
     telemetry: NodeTelemetry,
     safety_limiter: SafetyLimiter,
-    reaction_mode: LimiterReactionMode,
     headroom_db: float,
 ) -> bool:
     """Publish PeakLimiterNode telemetry custom metrics from current SafetyLimiter state."""
@@ -42,18 +40,6 @@ def Limiter_Publish_Telemetry(
         telemetry.m_set_custom_metric(
             LimiterTelemetryKeys.LATENCY_SAMPLES,
             safety_limiter.m_get_latency_samples(),
-        )
-        telemetry.m_set_custom_metric(
-            LimiterTelemetryKeys.REACTION_MODE,
-            reaction_mode.value,
-        )
-        telemetry.m_set_custom_metric(
-            LimiterTelemetryKeys.TRUE_PEAK,
-            safety_limiter.m_get_true_peak(),
-        )
-        telemetry.m_set_custom_metric(
-            LimiterTelemetryKeys.AUTO_RELEASE,
-            safety_limiter.m_get_auto_release(),
         )
         return True
     except Exception:

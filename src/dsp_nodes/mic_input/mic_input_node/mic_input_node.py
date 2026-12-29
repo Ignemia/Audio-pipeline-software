@@ -195,12 +195,6 @@ class MicInputNode(IoLevelNode):
                 IoNodeTelemetryKeys.TRIM_DB, self.m_gain.m_get_gain_db()
             )
             self.m_telemetry.m_set_custom_metric(
-                IoNodeTelemetryKeys.DC_BLOCK, self.__m_dc_block
-            )
-            self.m_telemetry.m_set_custom_metric(
-                IoNodeTelemetryKeys.PHASE_INVERT, self.m_gain.m_get_invert()
-            )
-            self.m_telemetry.m_set_custom_metric(
                 IoNodeTelemetryKeys.GAIN_SMOOTH_MS, self.m_gain.m_get_smooth_ms()
             )
             dc_est = (

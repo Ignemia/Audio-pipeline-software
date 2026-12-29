@@ -275,7 +275,6 @@ class PeakLimiterNode(AudioNode, ILatencyReportingNode):
             idle_ok = Limiter_Publish_Telemetry(
                 self.m_telemetry,
                 self.__m_safety_limiter,
-                self.__m_reaction_mode,
                 HeadroomMeter.s_HeadroomDb(self.__m_out_buf, 0),  # no samples: silence
             )
             return base_ok and limiter_ok and idle_ok
@@ -325,7 +324,6 @@ class PeakLimiterNode(AudioNode, ILatencyReportingNode):
             Limiter_Publish_Telemetry(
                 self.m_telemetry,
                 self.__m_safety_limiter,
-                self.__m_reaction_mode,
                 headroom,
             )
             return out_view
