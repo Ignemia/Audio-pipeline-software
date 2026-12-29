@@ -4,6 +4,7 @@ import math
 import threading
 import wave
 from pathlib import Path
+from unittest.mock import MagicMock
 
 import numpy as np
 import pytest
@@ -399,6 +400,62 @@ class TestDualTrackRecorderService:
             for track in tmp_path.glob("*.wav"):
                 with wave.open(str(track), "rb") as wav_file:
                     assert wav_file.getnframes() == 0
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_a_take_ends_at_the_first_failed_write(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """A disk that fails once leaves no hole: only what is in both files counts, with why."""
+        try:
+            write_track = wave.Wave_write.writeframes
+            writes: list[int] = []
+
+            def refuse_the_fourth(track: wave.Wave_write, data: bytes) -> bool:
+                """Fail for the processed track of the second chunk."""
+                writes.append(len(data))
+                if len(writes) == 4:
+                    raise OSError("no space left")
+                write_track(track, data)
+                return True
+
+            monkeypatch.setattr(wave.Wave_write, "writeframes", refuse_the_fourth)
+            recorder = DualTrackRecorderService(storage_dir=tmp_path, environment_mode=None)
+            take_id = recorder.m_start_recording(audition=AuditionSelection()).m_get_data()
+            assert take_id is not None
+            chunk = RecorderConstants.DISK_CHUNK_FRAMES
+            sound = np.full(3 * chunk, 0.9, dtype=np.float32)
+            sound[:chunk] = 0.25
+            assert recorder.m_push_aligned_pair(sound, sound) == 3 * chunk
+            manifest = recorder.m_stop_recording().m_get_data()
+            assert manifest is not None
+            payload = manifest.m_to_dict()
+            assert payload[RecordingManifestKeys.FRAME_COUNT] == chunk
+            assert payload[RecordingManifestKeys.DROPPED_FRAMES] == 2 * chunk
+            assert "no space left" in str(payload[RecordingManifestKeys.NOTICE])
+            assert manifest.m_raw_levels.m_peak_dbfs == pytest.approx(-12.04, abs=0.1)
+            assert manifest.m_processed_levels.m_peak_dbfs == pytest.approx(-12.04, abs=0.1)
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_a_failed_close_still_closes_the_other_track(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """Both files are free afterwards, and the take says that its end may be missing."""
+        try:
+            tracks = [MagicMock(), MagicMock()]
+            tracks[0].close.side_effect = OSError("drive removed")
+            monkeypatch.setattr(wave, "open", MagicMock(side_effect=tracks))
+            recorder = DualTrackRecorderService(storage_dir=tmp_path, environment_mode=None)
+            assert recorder.m_start_recording(audition=AuditionSelection()).m_is_ok()
+            manifest = recorder.m_stop_recording().m_get_data()
+            assert manifest is not None
+            assert "drive removed" in manifest.m_notice
+            tracks[1].close.assert_called_once()
         except Exception:
             raise
         finally:

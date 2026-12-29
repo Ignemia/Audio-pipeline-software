@@ -255,10 +255,13 @@ class DualTrackRecorderService:
                     self.__m_raw_ring.m_read_into(raw_view)
                     self.__m_proc_ring.m_read_into(proc_view)
                     if self.__m_wav_writer.m_get_frames_written() < max_frames:
+                        is_first_failure = not self.__m_wav_writer.m_get_failure()
                         written = self.__m_wav_writer.m_write_frames(raw_view, proc_view)
                         self.__m_unwritten_frames += avail - written
-                        self.__m_raw_levels.m_add(raw_view)
-                        self.__m_proc_levels.m_add(proc_view)
+                        self.__m_raw_levels.m_add(raw_view[:written])
+                        self.__m_proc_levels.m_add(proc_view[:written])
+                        if written < avail and is_first_failure:
+                            self.__m_note_write_failure(self.__m_wav_writer.m_get_failure())
                     elif not self.__m_take_notice:
                         self.__m_take_notice = RecorderConstants.NOTICE_LONGEST_TAKE
                     continue
@@ -268,10 +271,24 @@ class DualTrackRecorderService:
                 time.sleep(RecorderConstants.WRITER_POLL_SEC)
             return self.__m_wav_writer.m_get_frames_written()
         except Exception as exc:
-            RuntimeLog.s_Error(
-                RecorderConstants.MSG_WRITER_ENDED, RuntimeEventCategory.RECORDING, exc=exc
-            )
+            self.__m_note_write_failure(str(exc), exc)
             return self.__m_wav_writer.m_get_frames_written()
+        finally:
+            pass
+
+    def __m_note_write_failure(self, reason: str, exc: Exception | None = None) -> bool:
+        """Log why the disk takes no more sound; the take ends there, if it has not before."""
+        try:
+            ended_here = RecorderConstants.NOTICE_WRITE_FAILED.format(reason=reason)
+            self.__m_take_notice = self.__m_take_notice or ended_here
+            return RuntimeLog.s_Error(
+                RecorderConstants.MSG_WRITER_ENDED,
+                RuntimeEventCategory.RECORDING,
+                exc=exc,
+                reason=reason,
+            )
+        except Exception:
+            return False
         finally:
             pass
 
@@ -319,7 +336,7 @@ class DualTrackRecorderService:
 
                 close_res = self.__m_wav_writer.m_close_pair()
                 if close_res.m_is_err():
-                    RuntimeLog.s_Error(close_res.m_get_message(), RuntimeEventCategory.RECORDING)
+                    self.__m_note_write_failure(close_res.m_get_message())
                 total_frames = close_res.m_get_data() or 0
 
                 manifest = RecordingManifest(
