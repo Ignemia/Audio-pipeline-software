@@ -6,11 +6,15 @@ from pathlib import Path
 
 import pytest
 
+from src.audio import RecorderConstants
 from src.audio.loopback_reference_service import loopback_reference_service
+from src.common import RepositoryRoot
+from src.config import StorageConstants
 from src.diagnostics import DiagnosticsConstants
 from src.dsp_inference import ModelAssetCatalog, ModelAssetLocator
 from tests.support.mock_loopback_factory import MockLoopbackFactory
 from tests.support.node_fault_watch import NodeFaultWatch
+from tests.support.real_file_guard import RealFileGuard
 
 
 @pytest.fixture(scope="session", autouse=True)
@@ -47,21 +51,39 @@ def Mute_Real_Speaker_Capture() -> Iterator[None]:
 
 @pytest.fixture(scope="session", autouse=True)
 def Guard_Real_Model_Assets() -> Iterator[None]:
-    """Fail the session when a test overwrote the real Silero model in assets/models."""
-    spec = ModelAssetCatalog.s_Get("silero").m_get_data()
-    assert spec is not None
-    path = Path(ModelAssetLocator.s_PathFor(spec))
-    before = path.read_bytes() if path.is_file() else None
+    """Fail the session when a test changed a real model or recording; put the models back."""
+    models = [Path(ModelAssetLocator.s_PathFor(spec)) for spec in ModelAssetCatalog.s_All()]
+    recordings = RepositoryRoot.s_Find() / RecorderConstants.RECORDINGS_REL_DIR
+    guard = RealFileGuard(models, recordings)
     try:
         yield
     except Exception:
         raise
     finally:
-        after = path.read_bytes() if path.is_file() else None
-        if after != before:
-            if before is None:
-                path.unlink(missing_ok=True)
-            pytest.fail(f"A test modified the real model file {path}; use tmp_path model paths")
+        changed = guard.m_restore()
+        if changed:
+            names = ", ".join(str(path) for path in changed)
+            pytest.fail(f"A test changed real files: {names}; use tmp_path (models are restored)")
+
+
+@pytest.fixture(scope="session", autouse=True)
+def Isolate_User_Folders(tmp_path_factory: pytest.TempPathFactory) -> Iterator[None]:
+    """Code that asks for the user's settings folder gets a temporary one.
+
+    On Linux and macOS the settings are in the home folder, which stays the real one.
+    """
+    patch = pytest.MonkeyPatch()
+    try:
+        folder = str(tmp_path_factory.mktemp("user_folders"))
+        for name in (StorageConstants.ENV_LOCALAPPDATA, StorageConstants.ENV_XDG_CONFIG_HOME):
+            patch.setenv(name, folder)
+        for name in (StorageConstants.ENV_CONFIG_DIR, StorageConstants.FORMER_ENV_CONFIG_DIR):
+            patch.delenv(name, raising=False)
+        yield
+    except Exception:
+        raise
+    finally:
+        patch.undo()
 
 
 @pytest.fixture(autouse=True)

@@ -1,7 +1,4 @@
 {
-  "'Guard_Real_Model_Assets': only assignments and definitions may stand before the try block": {
-    "tests/conftest.py": 1
-  },
   "'__m_dsp_worker_loop': only assignments and definitions may stand before the try block": {
     "src/audio/audio_engine_service/audio_engine_service.py": 1
   },

@@ -2,13 +2,15 @@
 
 from pathlib import Path
 
+import pytest
+
 from src.app import (
     AppLaunchOptions,
     ApplicationLauncher,
     CliArgumentParserService,
     DefaultPipelineCatalog,
 )
-from src.audio import DeviceDiscoveryService, TrackKind
+from src.audio import DeviceDiscoveryService, RecorderConstants, TrackKind
 from src.config import (
     EnvironmentConstants,
     EnvironmentJsonKeys,
@@ -209,9 +211,13 @@ class TestRuntimeEnvironmentPolicy:
         finally:
             pass
 
-    def test_application_launcher_isolates_test_env_paths(self, tmp_path: Path) -> None:
+    def test_application_launcher_isolates_test_env_paths(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
         """Verify test-env mode isolates recording directories cleanly."""
         try:
+            recordings = tmp_path / "recordings"  # an absolute folder replaces the one of the app
+            monkeypatch.setattr(RecorderConstants, "RECORDINGS_REL_DIR", str(recordings))
             opts = AppLaunchOptions(
                 m_config_dir=tmp_path / "custom_test_cfg",
                 m_is_no_persist=False,
@@ -228,7 +234,8 @@ class TestRuntimeEnvironmentPolicy:
             recording_id = str(recorder.m_start_recording(AuditionSelection()).m_get_data())
             assert recorder.m_stop_recording().m_is_ok()
             raw_track = recorder.m_get_audio_file_path(recording_id, TrackKind.RAW_INPUT)
-            assert EnvironmentConstants.TEST_ENV_RECORDINGS_SUBDIR in str(raw_track.m_get_data())
+            test_folder = recordings / EnvironmentConstants.TEST_ENV_RECORDINGS_SUBDIR
+            assert Path(str(raw_track.m_get_data())).parent == test_folder
             launcher.m_stop()
         except Exception:
             raise
