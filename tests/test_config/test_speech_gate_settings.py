@@ -13,7 +13,7 @@ class TestSpeechGateSettings:
         """speech_gate -> node-speech-gate, positioned, defaults equal the plan table."""
         try:
             assert NodeIdNormalizer.s_ToDomNodeId("speech_gate") == "node-speech-gate"
-            assert "node-speech-gate" in CanvasLayoutConstants.DEFAULT_NODE_POSITIONS
+            assert "speech_gate" in CanvasLayoutConstants.DEFAULT_NODE_POSITIONS
             params = DefaultSettingsFactory.DEFAULT_NODE_PARAMS["speech_gate"]
             assert (
                 params[SpeechGateTestConstants.KEY_LOOKAHEAD]

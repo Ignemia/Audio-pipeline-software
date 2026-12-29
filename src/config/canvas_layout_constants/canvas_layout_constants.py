@@ -3,6 +3,7 @@
 from typing import ClassVar
 
 from src.config.settings_schema_constants import SettingsSchemaConstants
+from src.dsp_core import NodeIds
 
 
 class CanvasLayoutConstants:
@@ -26,18 +27,18 @@ class CanvasLayoutConstants:
         (906.0, 428.0),
     )
     DEFAULT_NODE_POSITIONS: ClassVar[dict[str, tuple[float, float]]] = {
-        "node-input": GRID_PLACES[0],
-        "node-gate": GRID_PLACES[1],
-        "node-aec": GRID_PLACES[2],
-        "node-hpf": GRID_PLACES[3],
-        "node-speech-gate": GRID_PLACES[4],
-        "node-denoise": GRID_PLACES[5],
-        "node-eq": GRID_PLACES[6],
-        "node-limiter": GRID_PLACES[7],
-        "node-comp": GRID_PLACES[8],
-        "node-output": GRID_PLACES[9],
-        "node-anc-input": GRID_PLACES[10],
-        "node-anc-filter": GRID_PLACES[11],
+        NodeIds.INPUT: GRID_PLACES[0],
+        NodeIds.GATE: GRID_PLACES[1],
+        NodeIds.AEC: GRID_PLACES[2],
+        NodeIds.HPF: GRID_PLACES[3],
+        NodeIds.SPEECH_GATE: GRID_PLACES[4],
+        NodeIds.DENOISE: GRID_PLACES[5],
+        NodeIds.EQ: GRID_PLACES[6],
+        NodeIds.LIMITER: GRID_PLACES[7],
+        NodeIds.COMP: GRID_PLACES[8],
+        NodeIds.OUTPUT: GRID_PLACES[9],
+        NodeIds.ANC_INPUT: GRID_PLACES[10],
+        NodeIds.ANC_FILTER: GRID_PLACES[11],
     }
 
     # Before settings schema 9 the cards were 190 px wide and stood closer together.

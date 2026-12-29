@@ -3,6 +3,7 @@
 from itertools import combinations
 from typing import Any
 
+from src.common import NodeIdNormalizer
 from src.config import (
     DefaultSettingsFactory,
     SettingsJsonKeys,
@@ -173,7 +174,10 @@ class TestCanvasLayoutUpgrade:
             places = CanvasLayoutArranger.s_Arrange(chain)
             assert {
                 dom: (place["x"], place["y"]) for dom, place in places.items()
-            } == CanvasLayoutConstants.DEFAULT_NODE_POSITIONS
+            } == {
+                NodeIdNormalizer.s_ToDomNodeId(node_id): place
+                for node_id, place in CanvasLayoutConstants.DEFAULT_NODE_POSITIONS.items()
+            }
             assert not self.c_HasOverlap(places)
             for place in places.values():
                 right_edge = place["x"] + CanvasLayoutConstants.CARD_WIDTH

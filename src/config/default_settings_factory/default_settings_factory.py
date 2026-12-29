@@ -4,7 +4,7 @@ from copy import deepcopy
 from typing import ClassVar
 
 from src import AppMetadata
-from src.common import UtcClock
+from src.common import NodeIdNormalizer, UtcClock
 from src.config.canvas_layout_constants import CanvasLayoutConstants
 from src.config.global_settings_model import GlobalSettingsModel
 from src.config.node_position2_d import NodePosition2D
@@ -218,8 +218,8 @@ class DefaultSettingsFactory:
         """Return default 2D canvas positions for all nodes."""
         try:
             return {
-                dom_id: NodePosition2D(x=place_x, y=place_y)
-                for dom_id, (place_x, place_y) in (
+                NodeIdNormalizer.s_ToDomNodeId(node_id): NodePosition2D(x=place_x, y=place_y)
+                for node_id, (place_x, place_y) in (
                     CanvasLayoutConstants.DEFAULT_NODE_POSITIONS.items()
                 )
             }
