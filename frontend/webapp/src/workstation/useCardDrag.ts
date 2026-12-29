@@ -1,12 +1,13 @@
 // Moves a card of the graph with the pointer.
 import { ref, type Ref } from 'vue';
 import { clampNumber } from '../../../shared/src/types/common.ts';
-import { CANVAS_MARGIN_PX, DRAG_CLICK_GUARD_MS } from '../constants/canvasConstants';
+import { CANVAS_MARGIN_PX } from '../constants/canvasConstants';
 import type { NodeId, NodePosition } from '../types/pipeline';
+import { ignoreClickAfterDrag } from './dragClickGuard';
 import type { DragSlot } from './pointerDrag';
 import { saveCardPlaces } from './settingsSave';
 import { canvasScale } from './windowLayout';
-import { nodePositions, ui } from './wsState';
+import { nodePositions } from './wsState';
 
 export interface CardDrag {
   /** The card that is being moved. */
@@ -44,10 +45,7 @@ export function useCardDrag(drag: DragSlot): CardDrag {
     const endCardDrag = (hasMoved: boolean, persist: boolean): void => {
       if (!hasMoved) return;
       draggingId.value = null;
-      ui.justDraggedNode = true;
-      window.setTimeout(() => {
-        ui.justDraggedNode = false;
-      }, DRAG_CLICK_GUARD_MS);
+      ignoreClickAfterDrag();
       if (persist) void saveCardPlaces();
     };
     drag.start(ev, {

@@ -3,6 +3,7 @@ import { computed, onBeforeUnmount, ref, type ComputedRef, type Ref } from 'vue'
 import { LOCKED_NODE_TEXT } from '../constants/testEnvironment';
 import type { InputPin, NodeId, PinId } from '../types/pipeline';
 import { isNodeLocked } from './appFacts';
+import { ignoreClickAfterDrag } from './dragClickGuard';
 import { useListener } from './listener';
 import type { DragSlot } from './pointerDrag';
 import { showToast } from './toast';
@@ -104,6 +105,7 @@ export function useWireConnect(svg: Ref<SVGSVGElement | null>, { docks, pinCente
       onDrop: (up, hasMoved) => {
         hoverPin.value = null;
         if (hasMoved) {
+          ignoreClickAfterDrag(); // let go over its own card, the wire would open it
           const target = pinFromPoint(up.clientX, up.clientY, nodeId);
           if (target) connectNodes(nodeId, 'pin-out', target.node, target.pin as InputPin);
           activePin.value = null;

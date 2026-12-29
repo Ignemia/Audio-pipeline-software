@@ -132,6 +132,7 @@ function onCardClick(ev: MouseEvent): void {
       :title="pinTitle(meta.id, pin, wired.includes(pin))"
       :style="docks[pin]?.style"
       @pointerdown="emit('pin-down', pin, $event)"
+      @click.stop
     />
     <div class="ra-node-header" :class="`ra-node-header--${meta.category}`">
       <div class="ra-node-title-group">

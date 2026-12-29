@@ -8,6 +8,7 @@ import { firePage, mountComponent, type PageNode } from './mountComponent.ts';
 const { default: PipelineCanvas } = await import('../src/components/PipelineCanvas.vue');
 const { connection } = await import('../src/workstation/connection.ts');
 const { activeNodes, graphEdges, nodePositions, popup, ui, windowSize } = await import('../src/workstation/wsState.ts');
+const { cancelNodePopup } = await import('../src/workstation/wsPopup.ts');
 
 const { page } = mountComponent(PipelineCanvas);
 Object.assign(page.find('#nodes-container'), { clientWidth: 1146, clientHeight: 600 });
@@ -25,6 +26,9 @@ function pointer(from: PageNode, by = 0, to: PageNode = from): void {
   underPointer = to;
   if (by) firePage(window, 'pointermove', { clientX: by, clientY: by });
   firePage(window, 'pointerup', { clientX: by, clientY: by });
+  let clicked: PageNode | null = to;
+  while (clicked && !clicked.contains(from)) clicked = clicked.parent;
+  clicked?.fire('click');
 }
 
 beforeEach(async () => {
@@ -68,6 +72,30 @@ test('Escape and a press beside the pins end a connection that was started by a 
     pointer(pin('hpf', 'pin-in'));
     assert.deepEqual(wiresTo('hpf'), []);
   }
+});
+
+test('no press on a pin opens the settings of its node', () => {
+  graphEdges.value = [];
+  const card = page.find('[data-node-id="gate"]');
+  const out = pin('gate', 'pin-out');
+  pointer(out);
+  pointer(out); // the second click ends the connection
+  assert.equal(popup.nodeType, null, 'two clicks on the output');
+  pointer(out);
+  pointer(pin('hpf', 'pin-in'));
+  assert.equal(popup.nodeType, null, 'the click that connects');
+  pointer(pin('hpf', 'pin-in'));
+  assert.deepEqual(wiresTo('hpf'), []);
+  assert.equal(popup.nodeType, null, 'the click that disconnects');
+  pointer(out, 50, card.find('.ra-node-title'));
+  assert.equal(popup.nodeType, null, 'a wire let go over its own card');
+});
+
+test('a click on a card opens its settings', async () => {
+  pointer(page.find('[data-node-id="gate"]').find('.ra-node-title'));
+  assert.equal(popup.nodeType, 'gate');
+  cancelNodePopup();
+  await settle();
 });
 
 test('a dragged card stays where it is dropped and is saved', async () => {
