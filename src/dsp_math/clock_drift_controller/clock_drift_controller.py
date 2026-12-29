@@ -5,7 +5,6 @@ import math
 from src.dsp_core import DspBaseConstants, ServiceResult, StatusCode
 from src.dsp_math.clock_drift_constants import ClockDriftConstants
 from src.dsp_math.dsp_constants import DspConstants
-from src.dsp_math.packet_timing_dll import PacketTimingDll
 
 
 class ClockDriftController:
@@ -142,19 +141,22 @@ class ClockDriftController:
         resampler_queued_src: float,
         out_count: int,
         now_s: float,
-        dll: PacketTimingDll,
+        packet_progress: float,
+        packet_frames: int,
     ) -> float:
-        """Update critically-damped PI loop and return ratio correction (1 + delta_r)."""
+        """Update critically-damped PI loop and return ratio correction (1 + delta_r).
+
+        packet_progress and packet_frames come from the producer's timing loop: the part of the
+        current packet that has passed, and its size in source frames (0: the configured size).
+        """
         try:
-            if dll is None:
-                return DspConstants.UNITY
             now_val = float(now_s)
             rate_scale = float(self.__m_dst_rate) / float(self.__m_src_rate)
-            frac_pkt = dll.m_estimate_progress(now_val)
-            dll_frames = dll.m_get_packet_frames()
-            pkt_frames = dll_frames if dll_frames > 0 else self.__m_packet_frames
+            pkt_frames = packet_frames if packet_frames > 0 else self.__m_packet_frames
             est_fill_dst = (
-                float(avail_src) + frac_pkt * float(pkt_frames) + float(resampler_queued_src)
+                float(avail_src)
+                + packet_progress * float(pkt_frames)
+                + float(resampler_queued_src)
             ) * rate_scale
             self.__m_last_fill_dst = est_fill_dst
             err_spl = est_fill_dst - self.__m_target_fill_dst

@@ -125,7 +125,8 @@ def Audio_Pull_Periodic_Resampled(
             resampler_queued_src=resampler.m_get_queued_src_samples(),
             out_count=count,
             now_s=now_s,
-            dll=timing_dll,
+            packet_progress=timing_dll.m_estimate_progress(now_s),
+            packet_frames=timing_dll.m_get_packet_frames(),
         )
         need = resampler.m_needed_source_samples(count, ratio_corr)
         if avail < need:
