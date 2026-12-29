@@ -67,11 +67,28 @@ class AlignedOutputRing:
             pass
 
     def m_pull(self, out: np.ndarray, sample_count: int, lag: int) -> int:
-        """Audio thread: write the block that is lag samples old; returns its usable length."""
+        """Audio thread: write the block that is lag samples old; returns its usable length.
+
+        Before a fresh stream there was nothing, so its first block may begin with silence. A
+        stream that starts mid-voice waits: the microphone covers that part.
+        """
         try:
             start = self.__m_position - sample_count - lag
-            if start < self.__m_first_voice:
+            silent = max(0, -start) if self.__m_first_voice == 0 else 0
+            if start + silent < self.__m_first_voice or silent >= sample_count:
                 return 0
+            out[:silent] = 0.0
+            cleaned = self.__m_pull_cleaned(out[silent:sample_count], start + silent)
+            return silent + cleaned if cleaned > 0 else 0
+        except Exception:
+            return 0
+        finally:
+            pass
+
+    def __m_pull_cleaned(self, out: np.ndarray, start: int) -> int:
+        """Fill out with the cleaned samples from input sample start; returns how many are good."""
+        try:
+            sample_count = out.shape[0]
             target = self.__m_base + start
             ready = min(sample_count, self.__m_output.m_get_write_position() - target)
             self.__m_output.m_skip_to(target)

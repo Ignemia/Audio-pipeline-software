@@ -9,6 +9,7 @@ from src.dsp_nodes.denoise.aligned_output_ring import AlignedOutputRing
 from src.dsp_nodes.denoise.engine_restart_limiter import EngineRestartLimiter
 from tests.support.denoise_harness import DenoiseHarness
 from tests.support.fake_denoise_engine import FakeDenoiseEngine
+from tests.support.fake_denoise_engine_factory import FakeDenoiseEngineFactory
 
 
 class TestDenoiseWorkerParts:
@@ -100,6 +101,42 @@ class TestDenoiseWorkerParts:
             assert ring.m_advance(10) and ring.m_pull(out, 10, 0) == 0
             assert ring.m_advance(10) and ring.m_pull(out, 10, 0) == 10
             assert out[0] == 10.0
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_a_fresh_stream_uses_the_covered_part_of_a_block(self) -> None:
+        """Silence stands for the time before the stream; late samples still count as missing."""
+        try:
+            ring = AlignedOutputRing(20)
+            out = np.full(10, 9.0, np.float32)
+            assert ring.m_restart(0) and ring.m_begin_stream()
+            assert ring.m_advance(10) and ring.m_pull(out, 10, 14) == 0  # all before the stream
+            assert ring.m_write(np.arange(1, 7, dtype=np.float32), True)
+            assert ring.m_advance(10) and ring.m_pull(out, 10, 14) == 10
+            assert np.array_equal(out, [0, 0, 0, 0, 1, 2, 3, 4, 5, 6])
+            assert not ring.m_is_missing()
+            assert ring.m_restart(0) and ring.m_begin_stream()
+            assert ring.m_advance(20) and ring.m_pull(out, 10, 14) == 0  # nothing cleaned yet
+            assert ring.m_is_missing()
+        except Exception:
+            raise
+        finally:
+            pass
+
+    @pytest.mark.parametrize("block", [480, 1024, 2048, 4096, 8192])
+    @pytest.mark.parametrize("run", ["first", "after a reset"])
+    def test_no_raw_microphone_at_the_start_of_a_stream(self, block: int, run: str) -> None:
+        """An engine that removes everything leaves silence, whatever the block size."""
+        try:
+            engine = FakeDenoiseEngine(core_latency=480, gain=0.0)
+            node = DenoiseHarness.s_Make(FakeDenoiseEngineFactory(engine))
+            noise = np.random.default_rng(9).normal(0.0, 0.1, 5 * block).astype(np.float32)
+            if run != "first":
+                DenoiseHarness.s_Run(node, noise, block)
+                assert node.m_reset()
+            assert not np.any(DenoiseHarness.s_Run(node, noise, block))
         except Exception:
             raise
         finally:
