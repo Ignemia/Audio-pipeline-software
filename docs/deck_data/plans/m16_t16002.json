@@ -2,8 +2,8 @@
   "schema": 1,
   "milestone_id": "m16",
   "task_id": "16-002",
-  "version": "1.2 (as built, final test run pending)",
-  "status": "implementing",
+  "version": "1.3",
+  "status": "done",
   "title": "Inworld engine in its own process (high-tier NVIDIA)",
   "summary": "Runs Inworld Voice Isolator with fused kernels and CUDA graphs in a separate Python environment and process, connected by shared memory, so PyTorch never enters the main app and a GPU crash only costs a ladder step.",
   "source_md": "docs/plans/m16_ai_denoise_plan.md",
@@ -108,32 +108,11 @@
       ]
     },
     {
-      "name": "SharedHopChannel",
-      "stereotype": "class",
-      "change": "new",
-      "layer": "dsp_inference",
-      "module": "src/dsp_inference/shared_hop_channel/shared_hop_channel.py",
-      "doc": "Shared-memory hop slots, sequence numbers, status word and two named events.",
-      "attributes": [],
-      "methods": [
-        {
-          "name": "m_exchange",
-          "signature": "(hop_in: np.ndarray, hop_out: np.ndarray, timeout_ms: float) -> bool",
-          "doc": "Parent call."
-        },
-        {
-          "name": "m_serve",
-          "signature": "(handler: IHopHandler) -> int",
-          "doc": "Child loop; exits when the parent dies."
-        }
-      ]
-    },
-    {
       "name": "IHopHandler",
       "stereotype": "interface",
       "change": "new",
       "layer": "dsp_inference",
-      "module": "src/dsp_inference/ihop_handler/ihop_handler.py",
+      "module": "src/dsp_inference/i_hop_handler/i_hop_handler.py",
       "doc": "Child-side callback.",
       "attributes": [],
       "methods": [
@@ -176,7 +155,7 @@
       "methods": [
         {
           "name": "s_Main",
-          "signature": "(argv: list[str]) -> int",
+          "signature": "(argv: list[str]) -> InworldChildExit",
           "doc": "Exit code tells the parent why it stopped."
         }
       ]
@@ -192,7 +171,7 @@
       "methods": [
         {
           "name": "m_probe",
-          "signature": "() -> ServiceResult[dict[str, object]]",
+          "signature": "() -> ServiceResult[InworldRuntimeState]",
           "doc": "installed, versions, reason when unusable"
         }
       ]
@@ -207,9 +186,308 @@
       "attributes": [],
       "methods": [
         {
+          "name": "m_install",
+          "signature": "() -> ServiceResult[bool]",
+          "doc": "Create the environment, fetch and check the weights, verify speed, write the stamp."
+        },
+        {
+          "name": "m_verify",
+          "signature": "() -> ServiceResult[bool]",
+          "doc": "Run the child's warm-up check and show its delay and speed."
+        },
+        {
+          "name": "m_remove",
+          "signature": "() -> ServiceResult[bool]",
+          "doc": "Delete the runtime folder, only if it is one of ours."
+        }
+      ]
+    },
+    {
+      "name": "DelayedHopHandler",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "dsp_inference",
+      "module": "src/dsp_inference/delayed_hop_handler/delayed_hop_handler.py",
+      "doc": "One 20 ms block in, one block out, a fixed number of samples later.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "__init__",
+          "signature": "() -> None",
+          "doc": "The delay is unknown until m_measure."
+        },
+        {
+          "name": "m_open_stream",
+          "signature": "() -> bool",
+          "doc": "Open a fresh stream of the loaded model."
+        },
+        {
+          "name": "m_push",
+          "signature": "(block: np.ndarray) -> np.ndarray",
+          "doc": "Feed one block and return the samples that became final."
+        },
+        {
+          "name": "m_warm_up",
+          "signature": "() -> ServiceResult[bool]",
+          "doc": "Load the model, measure the delay and leave a fresh stream."
+        },
+        {
+          "name": "m_get_delay_samples",
+          "signature": "() -> int",
+          "doc": "Return the fixed stream delay measured at warm-up."
+        },
+        {
+          "name": "m_measure",
+          "signature": "(blocks: int) -> ServiceResult[list[float]]",
+          "doc": "Warm up on noise, learn the delay, and leave a fresh stream; data is ms per block."
+        },
+        {
+          "name": "m_reset",
+          "signature": "() -> bool",
+          "doc": "Start a fresh stream and get its slow first blocks over with, on silence."
+        },
+        {
+          "name": "m_handle",
+          "signature": "(hop_in: np.ndarray, hop_out: np.ndarray) -> bool",
+          "doc": "Return the block that left the delay queue."
+        }
+      ]
+    },
+    {
+      "name": "PairedHopEngine",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "dsp_nodes",
+      "module": "src/dsp_nodes/denoise/paired_hop_engine/paired_hop_engine.py",
+      "doc": "Pairing adds one hop of delay.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "__init__",
+          "signature": "() -> None",
+          "doc": "Start with an empty pair."
+        },
+        {
+          "name": "m_exchange_block",
+          "signature": "(block_in: np.ndarray, block_out: np.ndarray) -> bool",
+          "doc": "Clean one block; False when it is late or failed."
+        },
+        {
+          "name": "m_reset_stream",
+          "signature": "() -> bool",
+          "doc": "Get a fresh stream from the model and wait until it is ready."
+        },
+        {
+          "name": "m_get_block_delay_samples",
+          "signature": "() -> int",
+          "doc": "Return the delay of the model itself."
+        },
+        {
+          "name": "m_process_hop",
+          "signature": "(hop_in: np.ndarray, hop_out: np.ndarray) -> bool",
+          "doc": "Collect two hops, clean them as one block, return the cleaned hops one by one."
+        },
+        {
+          "name": "m_get_core_latency_samples",
+          "signature": "() -> int",
+          "doc": "Return the delay of the model plus the hop spent on pairing."
+        },
+        {
+          "name": "m_reset",
+          "signature": "() -> bool",
+          "doc": "Start a fresh stream with an empty pair."
+        }
+      ]
+    },
+    {
+      "name": "InworldChildProcess",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "dsp_inference",
+      "module": "src/dsp_inference/inworld_child_process/inworld_child_process.py",
+      "doc": "One child on an NVIDIA card, with its channel, its log and its process handle.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "__init__",
+          "signature": "(locator: InworldRuntimeLocator | None=None, child_script: str | None=None, python_path: str | None=None, start_timeout_s: float=InferenceConstants.INWORLD_START_TIMEOUT_S, cuda_index: int=InferenceConstants.CUDA_INDEX_UNKNOWN) -> None",
+          "doc": "child_script and python_path replace the real process in tests."
+        },
+        {
+          "name": "m_start",
+          "signature": "() -> ServiceResult[bool]",
+          "doc": "Spawn the child and wait until it is warm (the first start compiles kernels)."
+        },
+        {
+          "name": "m_is_alive",
+          "signature": "() -> bool",
+          "doc": "Return True while the child runs."
+        },
+        {
+          "name": "m_exchange",
+          "signature": "(block_in: np.ndarray, block_out: np.ndarray, timeout_ms: float) -> bool",
+          "doc": "Send one block to the child and wait for the clean one."
+        },
+        {
+          "name": "m_reset_stream",
+          "signature": "() -> bool",
+          "doc": "Worker thread: get a fresh stream from the child and wait until it is ready."
+        },
+        {
+          "name": "m_get_delay_samples",
+          "signature": "() -> int",
+          "doc": "Return the child's stream delay."
+        },
+        {
+          "name": "m_get_process_handle",
+          "signature": "() -> ServiceResult[int]",
+          "doc": "Return the process that uses the card (None while it does not run)."
+        },
+        {
+          "name": "m_close",
+          "signature": "() -> bool",
+          "doc": "Stop the child (kill it after two seconds) and release the channel."
+        }
+      ]
+    },
+    {
+      "name": "InworldRuntimeProbe",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "dsp_inference",
+      "module": "src/dsp_inference/inworld_runtime_probe/inworld_runtime_probe.py",
+      "doc": "A Mac with an Apple chip asks about the MLX files, the rest about the CUDA environment.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "s_Probe",
+          "signature": "() -> InworldRuntimeState",
+          "doc": "Return the state of the installed Inworld runtime; unknown when it cannot be read."
+        }
+      ]
+    },
+    {
+      "name": "InworldRuntimeCli",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "tools",
+      "module": "tools/inworld_runtime/inworld_runtime_cli/inworld_runtime_cli.py",
+      "doc": "A Mac with an Apple chip gets the MLX files; everything else the CUDA environment.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "c_Installer",
+          "signature": "() -> IRuntimeInstaller",
+          "doc": "Return the installer for this computer."
+        },
+        {
           "name": "s_Main",
           "signature": "(argv: list[str]) -> int",
-          "doc": "install, verify, remove"
+          "doc": "CLI entry point."
+        }
+      ]
+    },
+    {
+      "name": "IRuntimeInstaller",
+      "stereotype": "interface",
+      "change": "new",
+      "layer": "tools",
+      "module": "tools/inworld_runtime/i_runtime_installer/i_runtime_installer.py",
+      "doc": "The three actions of `run.ps1 install-inworld` and its companions.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_install",
+          "signature": "() -> ServiceResult[bool]",
+          "doc": "Fetch and set up the runtime."
+        },
+        {
+          "name": "m_verify",
+          "signature": "() -> ServiceResult[bool]",
+          "doc": "Check what is installed."
+        },
+        {
+          "name": "m_remove",
+          "signature": "() -> ServiceResult[bool]",
+          "doc": "Delete what was installed."
+        }
+      ]
+    },
+    {
+      "name": "HopChannelParent",
+      "stereotype": "class",
+      "change": "existing",
+      "layer": "dsp_inference",
+      "module": "src/dsp_inference/hop_channel_parent/hop_channel_parent.py",
+      "doc": "Replaced SharedHopChannel together with the other two HopChannel classes. Creates the channel, sends hops and waits for the replies, never longer than asked.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_create",
+          "signature": "() -> ServiceResult[str]",
+          "doc": "Create the memory and events; data is the channel name."
+        },
+        {
+          "name": "m_exchange",
+          "signature": "(hop_in: np.ndarray, hop_out: np.ndarray, timeout_ms: float) -> bool",
+          "doc": "Send one hop and wait for its reply; False when late or failed."
+        },
+        {
+          "name": "m_close",
+          "signature": "() -> bool",
+          "doc": "Release the handles and the memory, which is unlinked."
+        }
+      ]
+    },
+    {
+      "name": "HopChannelChild",
+      "stereotype": "class",
+      "change": "existing",
+      "layer": "dsp_inference",
+      "module": "src/dsp_inference/hop_channel_child/hop_channel_child.py",
+      "doc": "Replaced SharedHopChannel together with the other two HopChannel classes. Attaches to the parent's channel by name, publishes its state and serves the hops.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_attach",
+          "signature": "(name: str) -> ServiceResult[bool]",
+          "doc": "Open the parent's memory and events."
+        },
+        {
+          "name": "m_serve",
+          "signature": "(handler: IHopHandler, parent: ProcessHandle) -> bool",
+          "doc": "Answer hops until the end; True when the parent said stop or exited."
+        },
+        {
+          "name": "m_close",
+          "signature": "() -> bool",
+          "doc": "Release the handles and the memory."
+        }
+      ]
+    },
+    {
+      "name": "HopChannelMemory",
+      "stereotype": "class",
+      "change": "existing",
+      "layer": "dsp_inference",
+      "module": "src/dsp_inference/hop_channel_memory/hop_channel_memory.py",
+      "doc": "Replaced SharedHopChannel together with the other two HopChannel classes. Layout and lifetime only; who may write which word is up to the two ends.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_create",
+          "signature": "(name: str) -> bool",
+          "doc": "Parent: make the block, cleared; m_close removes it again."
+        },
+        {
+          "name": "m_attach",
+          "signature": "(name: str) -> bool",
+          "doc": "Child: open the parent's block."
+        },
+        {
+          "name": "m_close",
+          "signature": "() -> bool",
+          "doc": "Release the block (the owner unlinks it); from now on the status is FAILED."
         }
       ]
     }
@@ -223,7 +501,7 @@
     },
     {
       "src": "InworldEngine",
-      "dst": "SharedHopChannel",
+      "dst": "HopChannelParent",
       "kind": "composes",
       "label": ""
     },
@@ -235,7 +513,7 @@
     },
     {
       "src": "InworldChildMain",
-      "dst": "SharedHopChannel",
+      "dst": "HopChannelChild",
       "kind": "uses",
       "label": ""
     },
@@ -250,6 +528,18 @@
       "dst": "IHopHandler",
       "kind": "implements",
       "label": ""
+    },
+    {
+      "src": "HopChannelParent",
+      "dst": "HopChannelMemory",
+      "kind": "composes",
+      "label": ""
+    },
+    {
+      "src": "HopChannelChild",
+      "dst": "HopChannelMemory",
+      "kind": "composes",
+      "label": ""
     }
   ],
   "sequences": [
@@ -258,24 +548,25 @@
       "title": "One hop through the child process",
       "participants": [
         "InworldEngine",
-        "SharedHopChannel",
+        "HopChannelParent",
+        "HopChannelChild",
         "InworldHopHandler"
       ],
       "messages": [
         {
           "from": "InworldEngine",
-          "to": "SharedHopChannel",
+          "to": "HopChannelParent",
           "text": "m_exchange(hop)",
           "note": "worker thread, deadline 9 ms"
         },
         {
-          "from": "SharedHopChannel",
+          "from": "HopChannelChild",
           "to": "InworldHopHandler",
           "text": "m_handle(in, out)",
           "note": "child process, about 3.2 ms on the RTX 4070 Ti"
         },
         {
-          "from": "SharedHopChannel",
+          "from": "HopChannelParent",
           "to": "InworldEngine",
           "text": "sequence number + samples",
           "note": "no reply = late or fault, then the ladder steps"
@@ -290,7 +581,9 @@
       "layer": "dsp_inference",
       "files": [
         "src/dsp_nodes/denoise/denoise_engine/denoise_engine.py",
-        "src/dsp_inference/shared_hop_channel/shared_hop_channel.py"
+        "src/dsp_inference/hop_channel_parent/hop_channel_parent.py",
+        "src/dsp_inference/hop_channel_child/hop_channel_child.py",
+        "src/dsp_inference/hop_channel_memory/hop_channel_memory.py"
       ],
       "tests": [
         "T-16002-01",

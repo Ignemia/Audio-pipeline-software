@@ -1,0 +1,1261 @@
+{
+  "schema": 1,
+  "milestone_id": "m21",
+  "task_id": "21-001A",
+  "version": "1.0",
+  "status": "done",
+  "title": "Manual Settings Export / Import, Tolerant (As-Built)",
+  "summary": "Export the audio setup as a shareable JSON file and load a partial or hand-edited file back into the running pipeline: values are merged onto the current settings, numbers are clamped, unknown or wrong values are rejected, and a per-field report says what happened. Live-verified by the user on 2026-12-04.",
+  "source_md": "docs/plans/_legacy/settings_export_import_plan.html",
+  "research": [
+    {
+      "id": "PY-JSON",
+      "label": "Python json module",
+      "url": "https://docs.python.org/3/library/json.html"
+    }
+  ],
+  "classes": [
+    {
+      "name": "SettingsExportConstants",
+      "stereotype": "constants",
+      "change": "new",
+      "layer": "config",
+      "module": "src/config/settings_export_constants/settings_export_constants.py",
+      "doc": "Envelope keys, filename templates, and export diagnostics. The section selector (SettingsExportSections) was removed later: an export always holds SECTION_NAMES.",
+      "attributes": [
+        "FILE_STEM: str",
+        "DOCUMENT_KIND: str",
+        "DOCUMENT_KIND_VALUE: str",
+        "EXPORTED_AT_ISO: str",
+        "SECTIONS: str",
+        "FILENAME_TEMPLATE: str",
+        "FALLBACK_FILENAME: str",
+        "EXPORT_DATE_FORMAT: str",
+        "SECTION_NAMES: tuple[str, ...]",
+        "LOCAL_PARAMS: ClassVar[dict[str, frozenset[str]]]",
+        "LOCAL_GLOBAL_FIELDS: ClassVar[frozenset[str]]",
+        "MSG_EXPORT_OK: str",
+        "MSG_MISSING_SECTION: str"
+      ],
+      "methods": []
+    },
+    {
+      "name": "SettingsExportService",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "config",
+      "module": "src/config/settings_export_service/settings_export_service.py",
+      "doc": "Projects the authoritative settings document into an audio-only shareable document. SettingsController.m_export_settings builds the Content-Disposition value from ControllerConstants.CONTENT_DISPOSITION_TEMPLATE now.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_build_export_document",
+          "signature": "(document: UserSettingsDocument) -> ServiceResult[dict[str, object]]",
+          "doc": "Build the stamped audio-only export document; ui and audition are never emitted."
+        },
+        {
+          "name": "m_build_filename",
+          "signature": "(now_utc: datetime) -> str",
+          "doc": "Render the download filename from the schema version and the UTC export date."
+        }
+      ]
+    },
+    {
+      "name": "ImportAction",
+      "stereotype": "enum",
+      "change": "new",
+      "layer": "config",
+      "module": "src/config/import_report_constants/enums.py",
+      "doc": "Disposition recorded for every field a tolerant settings import examined. m_get_label and m_get_ui_class were removed; the webapp names the actions.",
+      "attributes": [
+        "APPLIED = 'applied'",
+        "CLAMPED = 'clamped'",
+        "REJECTED = 'rejected'",
+        "SKIPPED = 'skipped'"
+      ],
+      "methods": []
+    },
+    {
+      "name": "ImportReportJsonKeys",
+      "stereotype": "constants",
+      "change": "new",
+      "layer": "config",
+      "module": "src/config/import_report_json_keys/import_report_json_keys.py",
+      "doc": "Canonical JSON keys of the serialized import report.",
+      "attributes": [
+        "PATH: str",
+        "ACTION: str",
+        "FROM: str",
+        "TO: str",
+        "REASON: str",
+        "ENTRIES: str",
+        "SUMMARY: str",
+        "NOTES: str"
+      ],
+      "methods": []
+    },
+    {
+      "name": "ImportReportConstants",
+      "stereotype": "constants",
+      "change": "new",
+      "layer": "config",
+      "module": "src/config/import_report_constants/import_report_constants.py",
+      "doc": "Report size bound, value labels and overflow wording. The per-action labels and CSS classes were removed here; the webapp names the actions (constants/settingsTransfer.ts).",
+      "attributes": [
+        "MAX_REPORT_ENTRIES: int",
+        "MAX_REPORT_VALUE_CHARS: int",
+        "ROOT_PATH: str",
+        "NULL_LABEL: str",
+        "OBJECT_LABEL: str",
+        "ARRAY_LABEL: str",
+        "BOOLEAN_LABEL: str",
+        "BELOW_LABEL: str",
+        "ABOVE_LABEL: str",
+        "OVERFLOW_NOTE_TEMPLATE: str"
+      ],
+      "methods": []
+    },
+    {
+      "name": "ReportValueFormatter",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "config",
+      "module": "src/config/report_value_formatter/report_value_formatter.py",
+      "doc": "Renders raw and merged values into report columns without leaking whole blobs.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "s_DescribeValue",
+          "signature": "(raw: object) -> object",
+          "doc": "Return a JSON-safe representation of one value for the report's from/to columns."
+        },
+        {
+          "name": "s_DescribeShape",
+          "signature": "(raw: object) -> str",
+          "doc": "Name the shape of an object, array, boolean or null; cut a text or number to length."
+        },
+        {
+          "name": "s_Truncate",
+          "signature": "(text: str) -> str",
+          "doc": "Bound a reported string so a 1 MiB file cannot inflate the response."
+        },
+        {
+          "name": "s_DescribeDirection",
+          "signature": "(parsed: object, clamped: object) -> str",
+          "doc": "Return \"below\" when the value was under its clamped one, otherwise \"above\"."
+        }
+      ]
+    },
+    {
+      "name": "SettingsImportEntry",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "config",
+      "module": "src/config/settings_import_entry/settings_import_entry.py",
+      "doc": "Immutable record of one examined settings path with its before and after values. The other getters were removed later; m_to_dict is what is read.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "__init__",
+          "signature": "(path: str, action: ImportAction, from_value: object=None, to_value: object=None, reason: str='') -> None",
+          "doc": "Initialize settings import report entry."
+        },
+        {
+          "name": "m_get_action",
+          "signature": "() -> ImportAction",
+          "doc": "Return the recorded disposition."
+        },
+        {
+          "name": "m_to_dict",
+          "signature": "() -> dict[str, object]",
+          "doc": "Serialize the entry for the REST report payload."
+        }
+      ]
+    },
+    {
+      "name": "SettingsImportReport",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "config",
+      "module": "src/config/settings_import_report/settings_import_report.py",
+      "doc": "Ordered entries plus per-action counts and notes, bounded by MAX_REPORT_ENTRIES. The listed getters that are gone (entries, notes, total, emptiness, grouping) were removed later.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "__init__",
+          "signature": "(max_entries: int=ImportReportConstants.MAX_REPORT_ENTRIES) -> None",
+          "doc": "Initialize empty import report."
+        },
+        {
+          "name": "m_record",
+          "signature": "(path: str, action: ImportAction, from_value: object=None, to_value: object=None, reason: str='') -> bool",
+          "doc": "Append one field decision, counting every action even when truncated."
+        },
+        {
+          "name": "m_add_note",
+          "signature": "(note: str) -> bool",
+          "doc": "Append a report-level note, ignoring blank or duplicated text."
+        },
+        {
+          "name": "m_get_count",
+          "signature": "(action: ImportAction) -> int",
+          "doc": "Return how many fields received one disposition."
+        },
+        {
+          "name": "m_get_summary",
+          "signature": "() -> dict[str, int]",
+          "doc": "Return per-action counts keyed by the serialized action values."
+        },
+        {
+          "name": "m_to_dict",
+          "signature": "() -> dict[str, object]",
+          "doc": "Serialize summary, notes, and entries for the REST response payload."
+        },
+        {
+          "name": "m_reject",
+          "signature": "(path: str, raw: object, reason: str) -> bool",
+          "doc": "Refuse a value of the file and say why; the value is shortened for the report."
+        },
+        {
+          "name": "m_note_refusal",
+          "signature": "(refusal: str) -> bool",
+          "doc": "Keep why the whole file was refused."
+        },
+        {
+          "name": "m_get_refusal",
+          "signature": "() -> str",
+          "doc": "Return why the whole file was refused, or \"\" when no such reason was noted."
+        },
+        {
+          "name": "m_take_object",
+          "signature": "(path: str, raw: object, reason: str) -> dict | None",
+          "doc": "Return raw when it is an object; otherwise refuse it by its shape and return None."
+        },
+        {
+          "name": "m_take_list",
+          "signature": "(path: str, raw: object, reason: str) -> list | None",
+          "doc": "Return raw when it is a list; otherwise refuse it by its shape and return None."
+        }
+      ]
+    },
+    {
+      "name": "ImportDomainMessages",
+      "stereotype": "constants",
+      "change": "new",
+      "layer": "config",
+      "module": "src/config/import_domain_messages/import_domain_messages.py",
+      "doc": "Reason and bound wording templates rendered into report entries.",
+      "attributes": [
+        "BOUNDS_TEMPLATE: str",
+        "MINIMUM_TEMPLATE: str",
+        "MAXIMUM_TEMPLATE: str",
+        "UNBOUNDED_TEMPLATE: str",
+        "MEMBER_JOINER: str",
+        "NUMERIC_EXPECTED: str",
+        "INTEGER_EXPECTED: str",
+        "BOOLEAN_EXPECTED: str",
+        "STRING_EXPECTED: str",
+        "LIST_EXPECTED: str",
+        "TEXT_LIST_EXPECTED: str",
+        "ENUM_EXPECTED: str"
+      ],
+      "methods": []
+    },
+    {
+      "name": "ImportFieldDomain",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "config",
+      "module": "src/config/import_field_domain/import_field_domain.py",
+      "doc": "Builds one accepted value space for each shape a settings value can have. The behaviour moved later into the classes of IImportFieldDomain, which replaced ImportFieldKind.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "s_FloatRange",
+          "signature": "(minimum: float | None=None, maximum: float | None=None) -> IImportFieldDomain",
+          "doc": "Build an inclusive continuous interval (unbounded on a side left as None)."
+        },
+        {
+          "name": "s_IntRange",
+          "signature": "(minimum: int | None=None, maximum: int | None=None, allows_none: bool=False) -> IImportFieldDomain",
+          "doc": "Build an inclusive integer interval."
+        },
+        {
+          "name": "s_Boolean",
+          "signature": "() -> IImportFieldDomain",
+          "doc": "Build a strict boolean domain (bool-only, so 1 and 'true' are rejected)."
+        },
+        {
+          "name": "s_Text",
+          "signature": "(allows_none: bool=False, pattern: str='') -> IImportFieldDomain",
+          "doc": "Build a text domain, optionally nullable as active_preset is."
+        },
+        {
+          "name": "s_NumberList",
+          "signature": "() -> IImportFieldDomain",
+          "doc": "Build a list-of-finite-numbers domain (EQ band arrays)."
+        },
+        {
+          "name": "s_TextList",
+          "signature": "() -> IImportFieldDomain",
+          "doc": "Build a list-of-strings domain (user-flagged virtual input names); may be empty."
+        },
+        {
+          "name": "s_Enumerated",
+          "signature": "(members: tuple[object, ...]) -> IImportFieldDomain",
+          "doc": "Build a discrete domain that rejects anything outside its member set."
+        },
+        {
+          "name": "s_OfEnum",
+          "signature": "(enum_class: type[Enum]) -> IImportFieldDomain",
+          "doc": "Build a discrete domain whose members ARE the owning Enum's values."
+        },
+        {
+          "name": "s_FromDefaultValue",
+          "signature": "(default: object) -> IImportFieldDomain | None",
+          "doc": "Derive a type-only domain from a factory default value (passthrough stub nodes)."
+        }
+      ]
+    },
+    {
+      "name": "SettingsValueDomainConstants",
+      "stereotype": "constants",
+      "change": "new",
+      "layer": "config",
+      "module": "src/config/settings_value_domain_constants/settings_value_domain_constants.py",
+      "doc": "Domain tables for global fields, node control keys, and every node parameter.",
+      "attributes": [
+        "NODE_POSITION_DOMAIN: ClassVar[IImportFieldDomain]",
+        "GATE_THRESH_DOMAIN: ClassVar[IImportFieldDomain]",
+        "IO_GAIN_DOMAIN: ClassVar[IImportFieldDomain]",
+        "IO_SMOOTH_DOMAIN: ClassVar[IImportFieldDomain]",
+        "GLOBAL_FIELDS: ClassVar[dict[str, IImportFieldDomain]]",
+        "NODE_CONTROL_FIELDS: ClassVar[dict[str, IImportFieldDomain]]",
+        "GATE_FIELDS: ClassVar[dict[str, IImportFieldDomain]]",
+        "SPEECH_GATE_FIELDS: ClassVar[dict[str, IImportFieldDomain]]",
+        "AEC_FIELDS: ClassVar[dict[str, IImportFieldDomain]]",
+        "COMPRESSOR_FIELDS: ClassVar[dict[str, IImportFieldDomain]]",
+        "HPF_FIELDS: ClassVar[dict[str, IImportFieldDomain]]",
+        "LIMITER_FIELDS: ClassVar[dict[str, IImportFieldDomain]]",
+        "INPUT_FIELDS: ClassVar[dict[str, IImportFieldDomain]]",
+        "OUTPUT_FIELDS: ClassVar[dict[str, IImportFieldDomain]]",
+        "DENOISE_FIELDS: ClassVar[dict[str, IImportFieldDomain]]",
+        "EQ_FIELDS: ClassVar[dict[str, IImportFieldDomain]]",
+        "OWNED_NODE_FIELDS: ClassVar[dict[str, dict[str, IImportFieldDomain]]]"
+      ],
+      "methods": []
+    },
+    {
+      "name": "SettingsValueDomainResolver",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "config",
+      "module": "src/config/settings_value_domain_resolver/settings_value_domain_resolver.py",
+      "doc": "Maps a settings path to the value space already owned by a node or model. The layout merger takes SettingsValueDomainConstants.NODE_POSITION_DOMAIN itself; the two listing methods were removed.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_resolve_node_field",
+          "signature": "(node_id: str, key: str) -> IImportFieldDomain | None",
+          "doc": "Return the domain for one node parameter, deriving it for passthrough stubs."
+        },
+        {
+          "name": "m_resolve_global_field",
+          "signature": "(key: str) -> IImportFieldDomain | None",
+          "doc": "Return the domain for one global settings field (legacy aliases included)."
+        },
+        {
+          "name": "m_resolve_node_control",
+          "signature": "(key: str) -> IImportFieldDomain | None",
+          "doc": "Return the domain for a node-level control key (enabled, bypassed, mode, preset)."
+        }
+      ]
+    },
+    {
+      "name": "SettingsImportConstants",
+      "stereotype": "constants",
+      "change": "new",
+      "layer": "config",
+      "module": "src/config/settings_import_constants/settings_import_constants.py",
+      "doc": "Response keys, dotted path prefixes, and the import reason catalog.",
+      "attributes": [
+        "REPORT: str",
+        "LIVE_APPLIED: str",
+        "PERSISTED: str",
+        "HYDRATION: str",
+        "REFUSAL: str",
+        "REFUSAL_NEWER_SCHEMA: str",
+        "EDGE_ARROW: str",
+        "KNOWN_ROOT_KEYS: ClassVar[frozenset[str]]",
+        "EQ_CURVE_FIELDS: ClassVar[frozenset[str]]",
+        "UPGRADED_FROM: ClassVar[dict[str, dict[str, str]]]",
+        "ENVELOPE_KEYS: ClassVar[frozenset[str]]",
+        "MSG_IMPORT_OK: str",
+        "MSG_IMPORT_EMPTY: str",
+        "MSG_VERSION_ABSENT: str",
+        "MSG_VERSION_UNPARSABLE: str",
+        "MSG_VERSION_FUTURE: str",
+        "MSG_VERSION_CHECK_FAILED: str",
+        "MSG_MIGRATED: str",
+        "MSG_MIGRATION_SKIPPED: str",
+        "MSG_APPLIED: str",
+        "MSG_CLAMPED: str",
+        "MSG_COERCED: str",
+        "MSG_BAD_TYPE: str",
+        "MSG_ENUM_REJECTED: str",
+        "MSG_NULL_REJECTED: str",
+        "MSG_EQ_CURVE_REFUSED: str",
+        "MSG_EQ_PRESET_WITHOUT_CURVE: str",
+        "MSG_SECTION_FAILED: str",
+        "MSG_UNKNOWN_KEY: str",
+        "MSG_NODE_UNRECOGNISED: str",
+        "MSG_INVALID_GLOBAL_SECTION: str",
+        "MSG_INVALID_NODES_SECTION: str",
+        "MSG_INVALID_NODE_ENTRY: str",
+        "MSG_INVALID_GRAPH_SECTION: str",
+        "MSG_INVALID_LAYOUT_SECTION: str",
+        "MSG_INVALID_PARAMS_SECTION: str",
+        "MSG_INVALID_ACTIVE_NODES: str",
+        "MSG_INVALID_EDGES_LIST: str",
+        "MSG_INVALID_EDGE_ENTRY: str",
+        "MSG_INVALID_POSITION_MAP: str",
+        "MSG_INVALID_POSITION_ENTRY: str",
+        "MSG_INVALID_POSITION_COORDS: str",
+        "MSG_EDGE_NODE_UNKNOWN: str",
+        "MSG_EDGE_DUPLICATE: str",
+        "MSG_NODE_LOCKED: str",
+        "MSG_EDGE_NODE_INACTIVE: str",
+        "MSG_NODES_WITHOUT_EDGES: str",
+        "MSG_EDGES_CUT_OFF: str",
+        "MSG_EQ_OWN_PRESET_MISSING: str",
+        "MSG_SKIPPED_UI_SECTION: str",
+        "MSG_SKIPPED_AUDITION: str",
+        "MSG_SKIPPED_REMOVED_PARAM: str",
+        "MSG_SKIPPED_LOCAL_PARAM: str",
+        "MSG_SKIPPED_METADATA: str",
+        "MSG_ROOT_NOT_OBJECT: str",
+        "MSG_LIVE_REJECTED: str",
+        "MSG_LIVE_FAILED: str",
+        "MSG_PERSIST_FAILED: str"
+      ],
+      "methods": []
+    },
+    {
+      "name": "ImportReportPaths",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "config",
+      "module": "src/config/import_report_paths/import_report_paths.py",
+      "doc": "Root report paths for whole-section decisions. The dotted path constants of SettingsImportConstants moved here.",
+      "attributes": [
+        "SEPARATOR: str",
+        "INDEX_OPEN: str",
+        "INDEX_CLOSE: str",
+        "ROOT: str",
+        "GLOBAL: str",
+        "NODES: str",
+        "GRAPH: str",
+        "LAYOUT: str",
+        "UI: str",
+        "EQ_PRESETS: str",
+        "LIVE: str",
+        "PERSIST: str",
+        "AUDITION: str",
+        "POSITIONS: str"
+      ],
+      "methods": [
+        {
+          "name": "s_Join",
+          "signature": "(parent: str, child: str) -> str",
+          "doc": "Build a dotted report path segment."
+        },
+        {
+          "name": "s_Index",
+          "signature": "(parent: str, index: int) -> str",
+          "doc": "Build an array report path such as 'graph.edges[3]'."
+        }
+      ]
+    },
+    {
+      "name": "ImportClassification",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "config",
+      "module": "src/config/import_classification/import_classification.py",
+      "doc": "Outcome of classifying one raw value against its domain, with its report wording.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "__init__",
+          "signature": "(accepted: bool, value: object=None, action: ImportAction=ImportAction.REJECTED, reason: str='') -> None",
+          "doc": "Initialize field import classification outcome."
+        },
+        {
+          "name": "m_is_accepted",
+          "signature": "() -> bool",
+          "doc": "Return True when the caller may write the value into the merged document."
+        },
+        {
+          "name": "m_get_value",
+          "signature": "() -> object",
+          "doc": "Return the value to write (already clamped or coerced into the domain)."
+        },
+        {
+          "name": "m_get_action",
+          "signature": "() -> ImportAction",
+          "doc": "Return the disposition to record for this field."
+        },
+        {
+          "name": "m_get_reason",
+          "signature": "() -> str",
+          "doc": "Return the wording explaining the disposition."
+        }
+      ]
+    },
+    {
+      "name": "TolerantSettingsLoader",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "config",
+      "module": "src/config/tolerant_settings_loader/tolerant_settings_loader.py",
+      "doc": "Side-effect-free merge of a partial settings file onto a baseline document. The sections moved later into one merger class each and the classification into ImportValueClassifier.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "__init__",
+          "signature": "(graph: INodeGraphView | None=None, env_policy: RuntimeEnvironmentPolicy | None=None) -> None",
+          "doc": "Initialize tolerant settings loader."
+        },
+        {
+          "name": "m_load",
+          "signature": "(raw: object, current: UserSettingsDocument, report: SettingsImportReport) -> ServiceResult[UserSettingsDocument]",
+          "doc": "Migrate, merge, clamp, report; refuse a non-object root or a newer schema_version."
+        }
+      ]
+    },
+    {
+      "name": "SettingsImportService",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "config",
+      "module": "src/config/settings_import_service/settings_import_service.py",
+      "doc": "Orchestrates tolerant load, live application, then persistence for one import request.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "__init__",
+          "signature": "(loader: TolerantSettingsLoader) -> None",
+          "doc": "Initialize settings import orchestrator."
+        },
+        {
+          "name": "m_import_payload",
+          "signature": "(payload: dict[str, object], current_doc: UserSettingsDocument, apply_and_persist: Callable[[UserSettingsDocument], ServiceResult[dict[str, object]]]) -> ServiceResult[dict[str, object]]",
+          "doc": "Merge a file onto the current document, then apply live and persist via callback."
+        }
+      ]
+    },
+    {
+      "name": "SettingsController",
+      "stereotype": "class",
+      "change": "edit",
+      "layer": "api",
+      "module": "src/api/settings_controller/settings_controller.py",
+      "doc": "Serves GET /api/settings/export and POST /api/settings/import. Applying moved later into SettingsApplyService.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_export_settings",
+          "signature": "(_params: dict[str, str], _payload: dict[str, object]) -> ServiceResult[dict[str, object]]",
+          "doc": "Return the audio-only export document plus server-built download metadata."
+        },
+        {
+          "name": "m_import_settings",
+          "signature": "(_params: dict[str, str], payload: dict[str, object]) -> ServiceResult[dict[str, object]]",
+          "doc": "POST /api/settings/import under the write gate."
+        }
+      ]
+    },
+    {
+      "name": "wsSettingsTransfer",
+      "stereotype": "constants",
+      "change": "new",
+      "layer": "webapp",
+      "module": "frontend/webapp/src/workstation/wsSettingsTransfer.ts",
+      "doc": "Saves the settings as a file, sends a chosen file and builds the import report.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "exportSettings",
+          "signature": "(): Promise<boolean>",
+          "doc": "Save the settings of the app as a file."
+        },
+        {
+          "name": "importSettingsFile",
+          "signature": "(file: File | null): Promise<boolean>",
+          "doc": "Check a settings file, send it to the app and show the report."
+        }
+      ]
+    },
+    {
+      "name": "RaSettingsStorageCard",
+      "stereotype": "class",
+      "change": "edit",
+      "layer": "webapp",
+      "module": "frontend/webapp/src/components/RaSettingsStorageCard.vue",
+      "doc": "The export, import and reset buttons of the Settings tab.",
+      "attributes": [],
+      "methods": []
+    },
+    {
+      "name": "IImportFieldDomain",
+      "stereotype": "interface",
+      "change": "existing",
+      "layer": "config",
+      "module": "src/config/i_import_field_domain/i_import_field_domain.py",
+      "doc": "Parses, bounds and describes the values of one settings field.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_parse",
+          "signature": "(raw: object) -> object | None",
+          "doc": "Coerce a raw value into this domain's Python shape; None when wrong."
+        },
+        {
+          "name": "m_describe_expected_type",
+          "signature": "() -> str",
+          "doc": "Return the wording naming the value shape this domain accepts."
+        },
+        {
+          "name": "m_allows_null",
+          "signature": "() -> bool",
+          "doc": "Return True when an explicit null is an accepted value."
+        },
+        {
+          "name": "m_is_numeric",
+          "signature": "() -> bool",
+          "doc": "Return True when continuous clamping applies to this domain."
+        },
+        {
+          "name": "m_is_enumerated",
+          "signature": "() -> bool",
+          "doc": "Return True when membership (not a numeric range) defines the domain."
+        },
+        {
+          "name": "m_is_in_domain",
+          "signature": "(value: object) -> bool",
+          "doc": "Return True when an already-parsed value sits inside the domain."
+        },
+        {
+          "name": "m_clamp",
+          "signature": "(value: object) -> object",
+          "doc": "Snap a parsed numeric value into the inclusive interval; pass others through."
+        },
+        {
+          "name": "m_describe_bounds",
+          "signature": "() -> str",
+          "doc": "Return the short bound description rendered into a clamped or rejected reason."
+        }
+      ]
+    },
+    {
+      "name": "NumberRangeDomain",
+      "stereotype": "class",
+      "change": "existing",
+      "layer": "config",
+      "module": "src/config/number_range_domain/number_range_domain.py",
+      "doc": "Accepts numbers and clamps them; a limit left as None is no limit on that side.",
+      "attributes": [],
+      "methods": []
+    },
+    {
+      "name": "ListDomain",
+      "stereotype": "class",
+      "change": "existing",
+      "layer": "config",
+      "module": "src/config/list_domain/list_domain.py",
+      "doc": "Accepts a list when every item of it is accepted.",
+      "attributes": [],
+      "methods": []
+    },
+    {
+      "name": "MemberDomain",
+      "stereotype": "class",
+      "change": "existing",
+      "layer": "config",
+      "module": "src/config/member_domain/member_domain.py",
+      "doc": "Rejects anything outside its member set.",
+      "attributes": [],
+      "methods": []
+    },
+    {
+      "name": "TextDomain",
+      "stereotype": "class",
+      "change": "existing",
+      "layer": "config",
+      "module": "src/config/text_domain/text_domain.py",
+      "doc": "Accepts text; a pattern narrows it to texts that match it whole.",
+      "attributes": [],
+      "methods": []
+    },
+    {
+      "name": "BooleanDomain",
+      "stereotype": "class",
+      "change": "existing",
+      "layer": "config",
+      "module": "src/config/boolean_domain/boolean_domain.py",
+      "doc": "Accepts a bool only, so 1 and 'true' are rejected.",
+      "attributes": [],
+      "methods": []
+    },
+    {
+      "name": "SettingsGlobalMerger",
+      "stereotype": "class",
+      "change": "existing",
+      "layer": "config",
+      "module": "src/config/settings_global_merger/settings_global_merger.py",
+      "doc": "Takes over each valid field on its own, so a bad one never costs the others.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_merge",
+          "signature": "(section: object, base: GlobalSettingsModel, report: SettingsImportReport) -> GlobalSettingsModel",
+          "doc": "Apply every in-domain global field onto the current model, one field at a time."
+        }
+      ]
+    },
+    {
+      "name": "SettingsNodeMerger",
+      "stereotype": "class",
+      "change": "existing",
+      "layer": "config",
+      "module": "src/config/settings_node_merger/settings_node_merger.py",
+      "doc": "Takes over each valid value on its own; an equalizer curve only as a whole.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_merge",
+          "signature": "(section: object, base_map: dict[str, NodeSettingsModel], report: SettingsImportReport) -> dict[str, NodeSettingsModel]",
+          "doc": "Merge each referenced node onto its current model without touching siblings."
+        }
+      ]
+    },
+    {
+      "name": "SettingsGraphMerger",
+      "stereotype": "class",
+      "change": "existing",
+      "layer": "config",
+      "module": "src/config/settings_graph_merger/settings_graph_merger.py",
+      "doc": "Merges canvas nodes and wires; refuses every wire the graph could not run.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_merge",
+          "signature": "(section: object, current: UserSettingsDocument, known_nodes: dict[str, NodeSettingsModel], report: SettingsImportReport) -> tuple[list[str], list[GraphEdge]]",
+          "doc": "Merge the canvas node set and wiring, pre-validating every edge before it lands."
+        }
+      ]
+    },
+    {
+      "name": "SettingsLayoutMerger",
+      "stereotype": "class",
+      "change": "existing",
+      "layer": "config",
+      "module": "src/config/settings_layout_merger/settings_layout_merger.py",
+      "doc": "A card moves only when both of its coordinates are valid.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_merge",
+          "signature": "(section: object, base_map: dict[str, NodePosition2D], known_nodes: dict[str, NodeSettingsModel], report: SettingsImportReport) -> dict[str, NodePosition2D]",
+          "doc": "Merge canvas coordinates, clamping them into the NodePosition2D bounds."
+        }
+      ]
+    },
+    {
+      "name": "ImportValueClassifier",
+      "stereotype": "class",
+      "change": "existing",
+      "layer": "config",
+      "module": "src/config/import_value_classifier/import_value_classifier.py",
+      "doc": "The same answer and the same report line for a value of any section.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "s_Preview",
+          "signature": "(domain: IImportFieldDomain, raw: object, refusal: str='') -> ImportClassification",
+          "doc": "Decide one value's disposition, including its report wording, without recording it."
+        },
+        {
+          "name": "s_Classify",
+          "signature": "(domain: IImportFieldDomain, raw: object) -> ImportClassification",
+          "doc": "Decide one value's disposition against its domain alone."
+        },
+        {
+          "name": "s_Record",
+          "signature": "(outcome: ImportClassification, path: str, raw: object, report: SettingsImportReport) -> bool",
+          "doc": "Write the report entry describing how one raw value was handled."
+        }
+      ]
+    },
+    {
+      "name": "SettingsApplyService",
+      "stereotype": "class",
+      "change": "existing",
+      "layer": "config",
+      "module": "src/config/settings_apply_service/settings_apply_service.py",
+      "doc": "Replaces, resets and imports the settings, live and saved, one request at a time.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_import",
+          "signature": "(payload: dict[str, object]) -> ServiceResult[dict[str, object]]",
+          "doc": "Merge a settings file onto the settings, make the result live and save it."
+        },
+        {
+          "name": "m_apply_imported_document",
+          "signature": "(document: UserSettingsDocument) -> ServiceResult[dict[str, object]]",
+          "doc": "Apply a merged document to the live runtime first, persist to disk second (KD-004-6)."
+        },
+        {
+          "name": "m_apply_built_document",
+          "signature": "(build: Callable[[], ServiceResult[UserSettingsDocument]]) -> ServiceResult[dict[str, object]]",
+          "doc": "Build a document from the current one, check it, make it live and save it."
+        }
+      ]
+    }
+  ],
+  "relations": [
+    {
+      "src": "SettingsController",
+      "dst": "SettingsExportService",
+      "kind": "uses",
+      "label": ""
+    },
+    {
+      "src": "SettingsExportService",
+      "dst": "SettingsExportConstants",
+      "kind": "uses",
+      "label": ""
+    },
+    {
+      "src": "SettingsImportService",
+      "dst": "TolerantSettingsLoader",
+      "kind": "composes",
+      "label": ""
+    },
+    {
+      "src": "SettingsImportService",
+      "dst": "SettingsImportReport",
+      "kind": "uses",
+      "label": ""
+    },
+    {
+      "src": "TolerantSettingsLoader",
+      "dst": "SettingsValueDomainResolver",
+      "kind": "uses",
+      "label": ""
+    },
+    {
+      "src": "SettingsValueDomainResolver",
+      "dst": "ImportFieldDomain",
+      "kind": "uses",
+      "label": ""
+    },
+    {
+      "src": "SettingsImportReport",
+      "dst": "SettingsImportEntry",
+      "kind": "composes",
+      "label": ""
+    },
+    {
+      "src": "SettingsImportEntry",
+      "dst": "ImportAction",
+      "kind": "uses",
+      "label": ""
+    },
+    {
+      "src": "RaSettingsStorageCard",
+      "dst": "wsSettingsTransfer",
+      "kind": "uses",
+      "label": ""
+    },
+    {
+      "src": "wsSettingsTransfer",
+      "dst": "SettingsController",
+      "kind": "uses",
+      "label": ""
+    },
+    {
+      "src": "NumberRangeDomain",
+      "dst": "IImportFieldDomain",
+      "kind": "implements",
+      "label": ""
+    },
+    {
+      "src": "ImportFieldDomain",
+      "dst": "NumberRangeDomain",
+      "kind": "uses",
+      "label": "builds"
+    },
+    {
+      "src": "ListDomain",
+      "dst": "IImportFieldDomain",
+      "kind": "implements",
+      "label": ""
+    },
+    {
+      "src": "ImportFieldDomain",
+      "dst": "ListDomain",
+      "kind": "uses",
+      "label": "builds"
+    },
+    {
+      "src": "MemberDomain",
+      "dst": "IImportFieldDomain",
+      "kind": "implements",
+      "label": ""
+    },
+    {
+      "src": "ImportFieldDomain",
+      "dst": "MemberDomain",
+      "kind": "uses",
+      "label": "builds"
+    },
+    {
+      "src": "TextDomain",
+      "dst": "IImportFieldDomain",
+      "kind": "implements",
+      "label": ""
+    },
+    {
+      "src": "ImportFieldDomain",
+      "dst": "TextDomain",
+      "kind": "uses",
+      "label": "builds"
+    },
+    {
+      "src": "BooleanDomain",
+      "dst": "IImportFieldDomain",
+      "kind": "implements",
+      "label": ""
+    },
+    {
+      "src": "ImportFieldDomain",
+      "dst": "BooleanDomain",
+      "kind": "uses",
+      "label": "builds"
+    },
+    {
+      "src": "SettingsValueDomainResolver",
+      "dst": "IImportFieldDomain",
+      "kind": "uses",
+      "label": ""
+    },
+    {
+      "src": "TolerantSettingsLoader",
+      "dst": "SettingsGlobalMerger",
+      "kind": "composes",
+      "label": ""
+    },
+    {
+      "src": "TolerantSettingsLoader",
+      "dst": "SettingsNodeMerger",
+      "kind": "composes",
+      "label": ""
+    },
+    {
+      "src": "TolerantSettingsLoader",
+      "dst": "SettingsGraphMerger",
+      "kind": "composes",
+      "label": ""
+    },
+    {
+      "src": "TolerantSettingsLoader",
+      "dst": "SettingsLayoutMerger",
+      "kind": "composes",
+      "label": ""
+    },
+    {
+      "src": "SettingsGlobalMerger",
+      "dst": "ImportValueClassifier",
+      "kind": "uses",
+      "label": ""
+    },
+    {
+      "src": "SettingsNodeMerger",
+      "dst": "ImportValueClassifier",
+      "kind": "uses",
+      "label": ""
+    },
+    {
+      "src": "SettingsLayoutMerger",
+      "dst": "ImportValueClassifier",
+      "kind": "uses",
+      "label": ""
+    },
+    {
+      "src": "ImportValueClassifier",
+      "dst": "IImportFieldDomain",
+      "kind": "uses",
+      "label": ""
+    },
+    {
+      "src": "ImportValueClassifier",
+      "dst": "ImportClassification",
+      "kind": "uses",
+      "label": ""
+    },
+    {
+      "src": "SettingsController",
+      "dst": "SettingsApplyService",
+      "kind": "uses",
+      "label": ""
+    },
+    {
+      "src": "SettingsApplyService",
+      "dst": "SettingsImportService",
+      "kind": "uses",
+      "label": ""
+    }
+  ],
+  "sequences": [
+    {
+      "id": "import",
+      "title": "Import a settings file",
+      "participants": [
+        "RaSettingsStorageCard",
+        "wsSettingsTransfer",
+        "SettingsController",
+        "SettingsApplyService",
+        "SettingsImportService",
+        "TolerantSettingsLoader"
+      ],
+      "messages": [
+        {
+          "from": "RaSettingsStorageCard",
+          "to": "wsSettingsTransfer",
+          "text": "importSettingsFile(file)",
+          "note": ""
+        },
+        {
+          "from": "wsSettingsTransfer",
+          "to": "SettingsController",
+          "text": "POST /api/settings/import",
+          "note": ""
+        },
+        {
+          "from": "SettingsController",
+          "to": "SettingsApplyService",
+          "text": "m_import(payload)",
+          "note": ""
+        },
+        {
+          "from": "SettingsApplyService",
+          "to": "SettingsImportService",
+          "text": "merge onto the current document",
+          "note": ""
+        },
+        {
+          "from": "SettingsImportService",
+          "to": "TolerantSettingsLoader",
+          "text": "clamp or reject per field",
+          "note": "apply first, then persist"
+        }
+      ]
+    }
+  ],
+  "steps": [
+    {
+      "id": "S1",
+      "title": "Audio-only export document",
+      "layer": "config",
+      "files": [
+        "src/config/settings_export_constants/settings_export_constants.py",
+        "src/config/settings_export_service/settings_export_service.py"
+      ],
+      "tests": [
+        "T-21001A-01",
+        "T-21001A-02"
+      ],
+      "gate": "pytest tests/test_config -q"
+    },
+    {
+      "id": "S2",
+      "title": "Import report and value domains",
+      "layer": "config",
+      "files": [
+        "src/config/import_report_constants/enums.py",
+        "src/config/import_report_json_keys/import_report_json_keys.py",
+        "src/config/import_report_constants/import_report_constants.py",
+        "src/config/report_value_formatter/report_value_formatter.py",
+        "src/config/settings_import_entry/settings_import_entry.py",
+        "src/config/settings_import_report/settings_import_report.py",
+        "src/config/import_domain_messages/import_domain_messages.py",
+        "src/config/i_import_field_domain/i_import_field_domain.py",
+        "src/config/number_range_domain/number_range_domain.py",
+        "src/config/list_domain/list_domain.py",
+        "src/config/member_domain/member_domain.py",
+        "src/config/text_domain/text_domain.py",
+        "src/config/boolean_domain/boolean_domain.py",
+        "src/config/import_field_domain/import_field_domain.py",
+        "src/config/settings_value_domain_constants/settings_value_domain_constants.py",
+        "src/config/settings_value_domain_resolver/settings_value_domain_resolver.py"
+      ],
+      "tests": [
+        "T-21001A-03",
+        "T-21001A-04"
+      ],
+      "gate": "pytest tests/test_config -q"
+    },
+    {
+      "id": "S3",
+      "title": "Tolerant import service",
+      "layer": "config",
+      "files": [
+        "src/config/settings_import_constants/settings_import_constants.py",
+        "src/config/import_report_paths/import_report_paths.py",
+        "src/config/import_classification/import_classification.py",
+        "src/config/import_value_classifier/import_value_classifier.py",
+        "src/config/settings_global_merger/settings_global_merger.py",
+        "src/config/settings_node_merger/settings_node_merger.py",
+        "src/config/settings_graph_merger/settings_graph_merger.py",
+        "src/config/settings_layout_merger/settings_layout_merger.py",
+        "src/config/tolerant_settings_loader/tolerant_settings_loader.py",
+        "src/config/settings_import_service/settings_import_service.py",
+        "src/config/settings_apply_service/settings_apply_service.py"
+      ],
+      "tests": [
+        "T-21001A-05",
+        "T-21001A-06",
+        "T-21001A-07"
+      ],
+      "gate": "pytest tests/test_config -q"
+    },
+    {
+      "id": "S4",
+      "title": "REST routes",
+      "layer": "api",
+      "files": [
+        "src/api/settings_controller/settings_controller.py"
+      ],
+      "tests": [
+        "T-21001A-08",
+        "T-21001A-09"
+      ],
+      "gate": "pytest tests/test_api -q"
+    },
+    {
+      "id": "S5",
+      "title": "Buttons and import report in the webapp",
+      "layer": "webapp",
+      "files": [
+        "frontend/webapp/src/workstation/wsSettingsTransfer.ts",
+        "frontend/webapp/src/components/RaSettingsStorageCard.vue"
+      ],
+      "tests": [
+        "T-21001A-10"
+      ],
+      "gate": "npm run check:standards; npm run typecheck; npm run build (in frontend/)"
+    }
+  ],
+  "tests": [
+    {
+      "id": "T-21001A-01",
+      "file": "tests/test_config/test_export_service.py",
+      "name": "test_export_is_audio_only",
+      "verifies": "Only the audio setup leaves the machine.",
+      "threshold": "",
+      "status": "written"
+    },
+    {
+      "id": "T-21001A-02",
+      "file": "tests/test_config/test_export_service.py",
+      "name": "test_export_document_is_a_stamped_object_root",
+      "verifies": "The file says what it is and which schema it has.",
+      "threshold": "",
+      "status": "written"
+    },
+    {
+      "id": "T-21001A-03",
+      "file": "tests/test_config/test_settings_value_domain_resolver.py",
+      "name": "test_every_default_node_param_resolves_to_a_domain",
+      "verifies": "Every node parameter has an import rule.",
+      "threshold": "",
+      "status": "written"
+    },
+    {
+      "id": "T-21001A-04",
+      "file": "tests/test_config/test_import_loader_edges_and_reports.py",
+      "name": "test_report_entries_shape_truncation_and_no_404_token_leak",
+      "verifies": "The report is bounded and well formed.",
+      "threshold": "",
+      "status": "written"
+    },
+    {
+      "id": "T-21001A-05",
+      "file": "tests/test_config/test_import_loader.py",
+      "name": "test_partial_nodes_merge_keeps_current_values",
+      "verifies": "A partial file keeps everything it does not name.",
+      "threshold": "",
+      "status": "written"
+    },
+    {
+      "id": "T-21001A-06",
+      "file": "tests/test_config/test_import_loader.py",
+      "name": "test_out_of_range_numerics_are_clamped_to_the_owning_bound",
+      "verifies": "Numbers are clamped to the node's own limits.",
+      "threshold": "",
+      "status": "written"
+    },
+    {
+      "id": "T-21001A-07",
+      "file": "tests/test_config/test_import_loader_edges_and_reports.py",
+      "name": "test_future_schema_version_refuses_the_whole_file",
+      "verifies": "A file from a newer app changes nothing.",
+      "threshold": "",
+      "status": "written"
+    },
+    {
+      "id": "T-21001A-08",
+      "file": "tests/test_api/test_settings_transfer_api.py",
+      "name": "test_export_then_import_roundtrip_is_clean",
+      "verifies": "Export, import, export gives the same settings.",
+      "threshold": "",
+      "status": "written"
+    },
+    {
+      "id": "T-21001A-09",
+      "file": "tests/test_api/test_settings_transfer_guards_api.py",
+      "name": "test_wire_guards_reject_oversized_malformed_and_non_object_roots",
+      "verifies": "Bad requests are refused.",
+      "threshold": "",
+      "status": "written"
+    },
+    {
+      "id": "T-21001A-10",
+      "file": "MANUAL_TESTING_PLAN.md",
+      "name": "TC17 settings export and import roundtrip",
+      "verifies": "Verified live by the user on 2026-12-04.",
+      "threshold": "",
+      "status": "written"
+    }
+  ],
+  "decisions": [
+    {
+      "id": "D1",
+      "text": "Audio-only export: ui, the audition state and the save time never leave the machine (user, 2026-12-04)."
+    },
+    {
+      "id": "D2",
+      "text": "An import merges onto the current settings, never onto the factory defaults."
+    },
+    {
+      "id": "D3",
+      "text": "Continuous numbers are clamped; discrete values are rejected, never snapped."
+    },
+    {
+      "id": "D4",
+      "text": "Apply to the running pipeline first, persist second."
+    }
+  ]
+}

@@ -3,15 +3,15 @@
   "milestone_id": "m21",
   "task_id": "21-002A",
   "version": "1.3",
-  "status": "implementing",
+  "status": "done",
   "title": "Stream the Main Output Into an Existing Virtual Input",
   "summary": "Detect virtual-mic feeds (VB-Audio CABLE/VoiceMeeter, Virtual Cable/Mic, Sonar Microphone, Steam Streaming Microphone), let the user flag any other playback device as a virtual input, and stream the master output into the chosen one through a drift-corrected server-side output stream (PI fill loop + ASRC on the DSP worker, copy-only device callback). Routing lives in global settings behind GET/PUT /api/output-routing; the monitor can also play from the server into a device. Default destination None; virtual inputs are hidden from the AEC reference list; monitor, cable and Rec A/B run together. v1.3 (2026-12-09 verification): any block length (low-rate mics), research stall guards (prime and trim, integrator hold, re-prime, hard skip, one callback per WASAPI period), routing kept across settings replace/reset/import, refresh-safe sinks, recording-device and stopped-stream errors, Reconnect.",
   "source_md": "docs/plans/m21_virtual_input_output_plan.md",
   "research": [
     {
       "id": "LCS",
-      "label": "docs/dsp_research/loopback_clock_sync.md (reused ASRC)",
-      "url": "docs/dsp_research/loopback_clock_sync.md"
+      "label": "Laakso et al. 1996, Splitting the Unit Delay (reused ASRC; loopback_clock_sync.md)",
+      "url": "https://doi.org/10.1109/79.482137"
     },
     {
       "id": "SD",
@@ -35,13 +35,13 @@
     },
     {
       "id": "ORR",
-      "label": "Output routing robustness dossier + plan (items 2-6)",
-      "url": "docs/plans/m21_output_routing_robustness_plan.md"
+      "label": "PortAudio: initializing and terminating (m21_output_routing_robustness_plan.md, items 2-6)",
+      "url": "https://files.portaudio.com/docs/v19-doxydocs/initializing_portaudio.html"
     },
     {
       "id": "OFE",
-      "label": "docs/dsp_research/output_fill_estimator.md (KD-010)",
-      "url": "docs/dsp_research/output_fill_estimator.md"
+      "label": "Adriaensen 2012, Controlling Adaptive Resampling (output_fill_estimator.md, KD-010)",
+      "url": "https://kokkinizita.linuxaudio.org/papers/adapt-resamp.pdf"
     }
   ],
   "classes": [
@@ -81,10 +81,26 @@
       "doc": "Classifies playback endpoints as auto-detected or user-flagged virtual inputs.",
       "attributes": [],
       "methods": [
-        "m_is_auto_virtual(device_name) -> bool",
-        "m_get_source(device_name, user_flagged) -> VirtualOutputSource | None",
-        "m_is_virtual(device_name, user_flagged) -> bool",
-        "s_NormalizeFlags(names) -> tuple[str, ...]"
+        {
+          "name": "m_is_auto_virtual",
+          "signature": "(device_name: str) -> bool",
+          "doc": "Return True when the device name matches a known virtual-cable pattern."
+        },
+        {
+          "name": "m_get_source",
+          "signature": "(device_name: str, user_flagged: tuple[str, ...]) -> VirtualOutputSource | None",
+          "doc": "Return AUTO or USER for a virtual input, None for an ordinary device (auto wins)."
+        },
+        {
+          "name": "m_is_virtual_microphone",
+          "signature": "(device_name: str) -> bool",
+          "doc": "Return True when a capture device is a virtual microphone, judged by its name."
+        },
+        {
+          "name": "s_NormalizeFlags",
+          "signature": "(names: object) -> tuple[str, ...]",
+          "doc": "Trim, de-duplicate (order kept) and cap a user-flagged name list."
+        }
       ]
     },
     {
@@ -93,19 +109,18 @@
       "change": "new",
       "layer": "audio",
       "module": "src/audio/master_output_constants/master_output_constants.py",
-      "doc": "Output stream sizing, states, status keys and messages.",
+      "doc": "Output stream sizing and messages. The target fill went from 20 to 40 ms (KD-070) and Windows got a 50 ms device buffer (KD-071). The states are OutputSinkState and the status keys OutputSinkJsonKeys now.",
       "attributes": [
         "OUTPUT_CHANNELS = 2",
-        "TARGET_FILL_MS = 20.0",
+        "TARGET_FILL_MS = 40.0",
         "HOST_PERIOD_FRAMES = 0",
         "EMERGENCY_MIN_FRAMES = 4096",
         "EMERGENCY_PUSH_FACTOR = 8",
         "RING_CAPACITY = 16384",
         "PUSH_CHUNK_FRAMES = 256",
         "CALLBACK_SCRATCH_FRAMES = 8192",
+        "WASAPI_LATENCY_S = 0.05",
         "LATENCY_HINT = 'low'",
-        "STATE_NONE | STATE_STREAMING | STATE_MISSING | STATE_ERROR",
-        "KEY_HARD_SKIPS",
         "MSG_RECORDING_DEVICE",
         "MSG_STREAM_STOPPED"
       ],
@@ -117,20 +132,59 @@
       "change": "new",
       "layer": "audio",
       "module": "src/audio/hardware_output_stream_service/hardware_output_stream_service.py",
-      "doc": "One playback device: DSP-worker push (PI ratio once per block, ASRC in <=256-sample chunks, SPSC ring) and a copy-only, allocation-free callback per WASAPI period with the loopback_clock_sync.md section 4 guards (prime and trim, integrator held while unprimed, re-prime after underrun, hard skip). KD-010: the PI loop is fed the sawtooth-free fill (ConsumerPhaseFillEstimator) from the device-read timestamp the callback publishes under a seqlock; the clock is injectable. Review fixes: read-only status getter; stop confirmed over STOPPED_CONFIRM_CHECKS (2) reconnect checks; hard-skip limit clamped below ring capacity; open check follows the fill target; status exposes retryable.",
+      "doc": "One playback device: DSP-worker push (PI ratio once per block, ASRC in <=256-sample chunks, SPSC ring) and a copy-only, allocation-free callback per WASAPI period with the loopback_clock_sync.md section 4 guards (prime and trim, integrator held while unprimed, re-prime after underrun, hard skip). KD-010: the PI loop is fed the sawtooth-free fill (ConsumerPhaseFillEstimator) from the device-read timestamp the callback publishes under a seqlock; the clock is injectable. Review fixes: read-only status getter; stop confirmed over STOPPED_CONFIRM_CHECKS (2) reconnect checks; hard-skip limit clamped below ring capacity; open check follows the fill target; status exposes retryable. The ring, the resampling and the device callback moved later into DriftCorrectedOutputFeed; m_audio_callback is its method, held here as an attribute.",
       "attributes": [],
       "methods": [
-        "m_open(device_index, device_name, sample_rate, block_size) -> ServiceResult[bool]",
-        "m_close() -> bool",
-        "m_set_missing(device_name) -> bool",
-        "m_set_error(device_name, message, retryable=False) -> bool",
-        "m_is_active() -> bool",
-        "m_is_open_on(device_index, sample_rate, block_size) -> bool",
-        "m_push_block(block) -> int",
-        "m_audio_callback(outdata, frames, time_info, status) -> bool",
-        "m_get_status_dict() -> dict (hard_skips; stopped stream -> error)",
-        "m_check_stream() -> bool",
-        "m_is_retryable() -> bool"
+        {
+          "name": "m_open",
+          "signature": "(device_index: int, device_name: str, sample_rate: int, block_size: int) -> ServiceResult[bool]",
+          "doc": "(Re)open the stream on device_index at the engine rate; closes any previous stream."
+        },
+        {
+          "name": "m_close",
+          "signature": "() -> bool",
+          "doc": "Close the stream and return to the None state."
+        },
+        {
+          "name": "m_set_missing",
+          "signature": "(device_name: str) -> bool",
+          "doc": "Close any stream and report that the saved device is not present."
+        },
+        {
+          "name": "m_set_error",
+          "signature": "(device_name: str, message: str, retryable: bool=False) -> bool",
+          "doc": "Close any stream and report that device_name cannot be used, with the reason."
+        },
+        {
+          "name": "m_is_active",
+          "signature": "() -> bool",
+          "doc": "Return True while a stream is open and accepting blocks."
+        },
+        {
+          "name": "m_is_open_on",
+          "signature": "(device_index: int, sample_rate: int, block_size: int) -> bool",
+          "doc": "Return True while a running stream on device_index at sample_rate has the fill target block_size implies, so an engine buffer change re-opens it with the new target."
+        },
+        {
+          "name": "m_push_block",
+          "signature": "(block: np.ndarray) -> int",
+          "doc": "DSP worker: resample block by the PI ratio in bounded chunks; return samples queued."
+        },
+        {
+          "name": "m_get_status_dict",
+          "signature": "() -> dict[str, Any]",
+          "doc": "Return m_get_status() as the API's dictionary."
+        },
+        {
+          "name": "m_close_if_stopped",
+          "signature": "() -> bool",
+          "doc": "Turn a stream the device stopped on its own into a retryable error; True if it did."
+        },
+        {
+          "name": "m_is_retryable",
+          "signature": "() -> bool",
+          "doc": "Return True when a reconnect should re-open this sink (open failed or stream stopped)."
+        }
       ]
     },
     {
@@ -142,11 +196,31 @@
       "doc": "AudioEngineService.m_output_bus: master sink (every block) and server monitor sink (target HARDWARE_DEVICE).",
       "attributes": [],
       "methods": [
-        "m_get_master() -> HardwareOutputStreamService",
-        "m_get_monitor() -> HardwareOutputStreamService",
-        "m_push(master_block, monitor_block) -> bool",
-        "m_close_all() -> bool",
-        "m_get_status_dict() -> dict"
+        {
+          "name": "m_get_master",
+          "signature": "() -> HardwareOutputStreamService",
+          "doc": "Return the master-output (virtual input) sink."
+        },
+        {
+          "name": "m_get_monitor",
+          "signature": "() -> HardwareOutputStreamService",
+          "doc": "Return the server-side monitor sink."
+        },
+        {
+          "name": "m_push",
+          "signature": "(master_block: np.ndarray | None, monitor_block: np.ndarray | None) -> bool",
+          "doc": "DSP worker: feed both sinks; a None block or inactive sink is skipped."
+        },
+        {
+          "name": "m_close_all",
+          "signature": "() -> bool",
+          "doc": "Close both sinks (engine shutdown)."
+        },
+        {
+          "name": "m_get_status_dict",
+          "signature": "() -> dict[str, Any]",
+          "doc": "Return both sinks' status dictionaries."
+        }
       ]
     },
     {
@@ -161,13 +235,41 @@
         "INIT_DURATION_S = 2.0"
       ],
       "methods": [
-        "m_configure(sample_rate, target_fill_samples) -> bool",
-        "m_update(fill_samples: float, block_frames) -> float",
-        "m_get_hold_ratio() -> float",
-        "m_reseed_fill() -> bool",
-        "m_get_drift_ppm() -> float",
-        "m_get_fill_ms() -> float",
-        "m_reset() -> bool"
+        {
+          "name": "m_configure",
+          "signature": "(sample_rate: int, target_fill_samples: float) -> bool",
+          "doc": "Re-target the loop and reset its state."
+        },
+        {
+          "name": "m_update",
+          "signature": "(fill_samples: float, block_frames: int) -> float",
+          "doc": "Return the step ratio for the next producer block given the current ring fill."
+        },
+        {
+          "name": "m_get_hold_ratio",
+          "signature": "() -> float",
+          "doc": "Return the drift-only ratio (1 + integrator) without advancing the loop (anti-windup)."
+        },
+        {
+          "name": "m_reseed_fill",
+          "signature": "() -> bool",
+          "doc": "Re-seed the smoothed fill at the target after a resync, keeping the drift estimate."
+        },
+        {
+          "name": "m_get_drift_ppm",
+          "signature": "() -> float",
+          "doc": "Return the integrator's steady-state clock offset estimate in ppm."
+        },
+        {
+          "name": "m_get_fill_ms",
+          "signature": "() -> float",
+          "doc": "Return the smoothed ring fill in milliseconds."
+        },
+        {
+          "name": "m_reset",
+          "signature": "() -> bool",
+          "doc": "Clear the integrator, smoothing state and elapsed time."
+        }
       ]
     },
     {
@@ -179,7 +281,11 @@
       "doc": "Adds output stream creation (non-abstract default returns Err).",
       "attributes": [],
       "methods": [
-        "m_open_output_stream(device_index, sample_rate, block_size, channels, callback) -> ServiceResult[IManagedAudioStream]"
+        {
+          "name": "m_open_output_stream",
+          "signature": "(device_index: int, sample_rate: int, block_size: int, channels: int, callback: Callable[[np.ndarray, int, object, object], bool]) -> ServiceResult[IManagedAudioStream]",
+          "doc": "Open a float32 hardware output stream."
+        }
       ]
     },
     {
@@ -188,11 +294,19 @@
       "change": "edit",
       "layer": "audio",
       "module": "src/audio/sound_device_stream_factory/sound_device_stream_factory.py",
-      "doc": "sounddevice.OutputStream float32, latency 'low', WasapiSettings(auto_convert=True) on WASAPI, stereo -> mono fallback.",
+      "doc": "sounddevice.OutputStream float32, a 50 ms device buffer on WASAPI (KD-071) and latency 'low' elsewhere, WasapiSettings(auto_convert=True) on WASAPI, stereo -> mono fallback.",
       "attributes": [],
       "methods": [
-        "m_open_output_stream(device_index, sample_rate, block_size, channels, callback) -> ServiceResult[IManagedAudioStream]",
-        "c_BuildOutputExtraSettings(sd_mod, device_index) -> WasapiSettings | None"
+        {
+          "name": "m_open_output_stream",
+          "signature": "(device_index: int, sample_rate: int, block_size: int, channels: int, callback: Callable[[np.ndarray, int, object, object], bool]) -> ServiceResult[IManagedAudioStream]",
+          "doc": "Open sounddevice.OutputStream, falling back from the requested channels to mono."
+        },
+        {
+          "name": "c_BuildOutputExtraSettings",
+          "signature": "(sd_mod: Any, device_index: int) -> Any",
+          "doc": "Return WasapiSettings(auto_convert=True) for WASAPI devices so shared mode resamples."
+        }
       ]
     },
     {
@@ -239,11 +353,31 @@
         "KEYS"
       ],
       "methods": [
-        "m_get_master_output_device() -> str",
-        "m_get_monitor_output_target() -> MonitorOutputTarget",
-        "m_get_user_virtual_outputs() -> tuple[str, ...]",
-        "m_with_updates(patch) -> ServiceResult[OutputRoutingSettings]",
-        "m_to_dict() -> dict"
+        {
+          "name": "m_get_master_output_device",
+          "signature": "() -> str",
+          "doc": "Return the master-output destination device name ('' = None)."
+        },
+        {
+          "name": "m_get_monitor_output_target",
+          "signature": "() -> MonitorOutputTarget",
+          "doc": "Return where the live monitor plays: the browser page or a server-opened device."
+        },
+        {
+          "name": "m_get_user_virtual_outputs",
+          "signature": "() -> tuple[str, ...]",
+          "doc": "Return output device names the user flagged as virtual inputs."
+        },
+        {
+          "name": "m_with_updates",
+          "signature": "(patch: dict[str, object]) -> ServiceResult[OutputRoutingSettings]",
+          "doc": "Return a validated copy with any routing keys in patch applied."
+        },
+        {
+          "name": "m_to_dict",
+          "signature": "() -> dict[str, object]",
+          "doc": "Serialize routing fields into the flat global-settings dictionary shape."
+        }
       ]
     },
     {
@@ -255,7 +389,11 @@
       "doc": "Composes OutputRoutingSettings (additive keys, no schema bump).",
       "attributes": [],
       "methods": [
-        "m_get_output_routing() -> OutputRoutingSettings"
+        {
+          "name": "m_get_output_routing",
+          "signature": "() -> OutputRoutingSettings",
+          "doc": "Return master-output destination, monitor target and flagged virtual inputs."
+        }
       ]
     },
     {
@@ -264,21 +402,19 @@
       "change": "new",
       "layer": "api",
       "module": "src/api/output_routing_controller/output_routing_controller.py",
-      "doc": "GET/PUT /api/output-routing; resolves names to indices, opens/keeps/closes sinks, D1 recording-device error, applied at startup, after settings hydration and around device refresh. Shares the launcher write gate (RLock) with SettingsController; m_run_refresh closes, scans and re-opens as one step; m_retry_failed is the reconnect pass.",
+      "doc": "GET/PUT /api/output-routing under the launcher write gate. Classifying, opening, refreshing, reconnecting and shutting down moved later into OutputRoutingService.",
       "attributes": [],
       "methods": [
-        "m_get_routing(params, payload) -> ServiceResult[dict]",
-        "m_put_routing(params, payload) -> ServiceResult[dict]",
-        "m_classify(device_name) -> VirtualOutputSource | None",
-        "m_apply_master() -> bool",
-        "m_apply_monitor() -> bool",
-        "m_apply_saved() -> bool",
-        "m_suspend_for_refresh() -> bool",
-        "m_resume_after_refresh() -> bool",
-        "m_run_refresh(fn_scan) -> object",
-        "m_retry_failed() -> int",
-        "m_shutdown() -> bool",
-        "m_is_shut_down() -> bool"
+        {
+          "name": "m_get_routing",
+          "signature": "(_params: dict[str, str], _payload: dict[str, object]) -> ServiceResult[dict[str, object]]",
+          "doc": "GET /api/output-routing."
+        },
+        {
+          "name": "m_put_routing",
+          "signature": "(_params: dict[str, str], payload: dict[str, object]) -> ServiceResult[dict[str, object]]",
+          "doc": "PUT /api/output-routing under the write gate."
+        }
       ]
     },
     {
@@ -287,10 +423,14 @@
       "change": "edit",
       "layer": "api",
       "module": "src/api/device_controller/device_controller.py",
-      "doc": "is_virtual / virtual_source flags, virtual_outputs list, AEC reference filter; before/after refresh hooks around PortAudio re-init.",
+      "doc": "is_virtual / virtual_source flags, virtual_outputs list, AEC reference filter; a refresh guard around PortAudio re-init.",
       "attributes": [],
       "methods": [
-        "__init__(..., virtual_classifier, before_refresh, after_refresh)"
+        {
+          "name": "__init__",
+          "signature": "(discovery: DeviceDiscoveryService, loopback_service: LoopbackReferenceService | None=None, virtual_classifier: Callable[[str], VirtualOutputSource | None] | None=None, refresh_guard: Callable[[Callable[[], ServiceResult[list[AudioDeviceInfo]]]], ServiceResult[list[AudioDeviceInfo]]] | None=None) -> None",
+          "doc": "Store discovery, loopback service, virtual-input classifier and refresh guard."
+        }
       ]
     },
     {
@@ -299,10 +439,14 @@
       "change": "edit",
       "layer": "api",
       "module": "src/api/settings_controller/settings_controller.py",
-      "doc": "PUT /api/settings keeps routing keys the client omits (Api_Keep_Omitted_Global); on_hydrated hook after replace/reset/import.",
+      "doc": "PUT /api/settings keeps the routing keys the client omits (SettingsApplyService.c_FillOmitted). Applying, and the hook after replace/reset/import, moved later into SettingsApplyService.",
       "attributes": [],
       "methods": [
-        "__init__(..., on_hydrated)"
+        {
+          "name": "__init__",
+          "signature": "(state_store: PipelineStateStoreService, apply_service: SettingsApplyService) -> None",
+          "doc": "Bind the store the answers come from and the service that changes everything."
+        }
       ]
     },
     {
@@ -316,21 +460,21 @@
       "methods": []
     },
     {
-      "name": "OutputDestinationPicker",
+      "name": "RaOutputDestinationPicker",
       "stereotype": "class",
       "change": "new",
       "layer": "webapp",
-      "module": "frontend/webapp/src/components/panels/OutputDestinationPicker.vue",
+      "module": "frontend/webapp/src/components/panels/RaOutputDestinationPicker.vue",
       "doc": "Stream Into Virtual Input: None, virtual inputs (auto/user), live status, Add, Reconnect.",
       "attributes": [],
       "methods": []
     },
     {
-      "name": "AddVirtualInputDialog",
+      "name": "RaAddVirtualInputDialog",
       "stereotype": "class",
       "change": "new",
       "layer": "webapp",
-      "module": "frontend/webapp/src/components/AddVirtualInputDialog.vue",
+      "module": "frontend/webapp/src/components/RaAddVirtualInputDialog.vue",
       "doc": "All remaining devices with the large notice; recording devices confirm-on-click (D1).",
       "attributes": [],
       "methods": []
@@ -356,19 +500,34 @@
       "methods": []
     },
     {
-      "name": "OutputReconnectSupervisor",
+      "name": "ReconnectSupervisor",
       "stereotype": "class",
-      "change": "new",
-      "layer": "api",
-      "module": "src/api/output_reconnect_supervisor/output_reconnect_supervisor.py",
-      "doc": "Daemon thread running OutputRoutingController.m_retry_failed every 2 s; the wait doubles to 30 s after any pass with attempts and resets after a quiet pass. Keeps its thread until it exits (no second thread); the launcher then calls m_shutdown so nothing re-opens during teardown.",
+      "change": "existing",
+      "layer": "audio",
+      "module": "src/audio/reconnect_supervisor/reconnect_supervisor.py",
+      "doc": "Replaced OutputReconnectSupervisor; it takes the pass as a callable (here OutputRoutingService.m_retry_failed). Every 2 s; the wait doubles to 30 s after any pass with attempts and resets after a quiet pass. Keeps its thread until it exits; the launcher then calls m_shutdown so nothing re-opens during teardown.",
       "attributes": [],
       "methods": [
-        "m_tick() -> float",
-        "m_start() -> bool",
-        "m_stop(timeout_s=2.0) -> bool",
-        "m_is_running() -> bool",
-        "m_is_alive() -> bool"
+        {
+          "name": "m_tick",
+          "signature": "() -> float",
+          "doc": "Run one reconnect pass and return the wait before the next one."
+        },
+        {
+          "name": "m_start",
+          "signature": "() -> bool",
+          "doc": "Start the daemon thread (idempotent); True when it is running."
+        },
+        {
+          "name": "m_stop",
+          "signature": "(timeout_s: float=ReconnectConstants.STOP_TIMEOUT_S) -> bool",
+          "doc": "Stop the thread and wait for it; False when a pass is still in flight."
+        },
+        {
+          "name": "m_is_running",
+          "signature": "() -> bool",
+          "doc": "Return True while the thread exists, including one still finishing a pass."
+        }
       ]
     },
     {
@@ -383,9 +542,135 @@
         "MID_PHASE = 0.5"
       ],
       "methods": [
-        "m_configure(sample_rate) -> bool",
-        "m_get_phase(now_s, last_read_s, last_read_frames) -> float",
-        "m_estimate(fill, now_s, last_read_s, last_read_frames) -> float"
+        {
+          "name": "m_configure",
+          "signature": "(sample_rate: int) -> bool",
+          "doc": "Set the consumer sample rate."
+        },
+        {
+          "name": "m_get_phase",
+          "signature": "(now_s: float, last_read_s: float, last_read_frames: int) -> float",
+          "doc": "Return the elapsed fraction of the consumer period, clamped to [0, MAX_PHASE]."
+        },
+        {
+          "name": "m_estimate",
+          "signature": "(fill: int, now_s: float, last_read_s: float, last_read_frames: int) -> float",
+          "doc": "Return the sawtooth-free fill; the raw fill before the first read is known."
+        }
+      ]
+    },
+    {
+      "name": "DriftCorrectedOutputFeed",
+      "stereotype": "class",
+      "change": "existing",
+      "layer": "audio",
+      "module": "src/audio/drift_corrected_output_feed/drift_corrected_output_feed.py",
+      "doc": "Resamples mono DSP blocks into a ring that the callback of a playback device empties.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_push_block",
+          "signature": "(block: np.ndarray) -> int",
+          "doc": "DSP worker: resample block by the PI ratio in bounded chunks; return samples queued."
+        },
+        {
+          "name": "m_audio_callback",
+          "signature": "(outdata: np.ndarray, frames: int, time_info: object, status: object) -> bool",
+          "doc": "PortAudio callback: copy queued mono into every channel; silence until primed."
+        }
+      ]
+    },
+    {
+      "name": "OutputRoutingService",
+      "stereotype": "class",
+      "change": "existing",
+      "layer": "config",
+      "module": "src/config/output_routing_service/output_routing_service.py",
+      "doc": "Took over the routing work of OutputRoutingController: resolves names to indices, opens, keeps and closes the sinks, D1 recording-device error, applied at startup, after settings changes and around device refresh, under the shared write gate.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_classify",
+          "signature": "(device_name: str) -> VirtualOutputSource | None",
+          "doc": "Return AUTO/USER when device_name is a virtual input, else None."
+        },
+        {
+          "name": "m_apply_master",
+          "signature": "() -> bool",
+          "doc": "Open, close or mark missing the master-output stream; a no-op after m_shutdown."
+        },
+        {
+          "name": "m_apply_monitor",
+          "signature": "() -> bool",
+          "doc": "Point the engine monitor at the browser page or a server device; no-op after shutdown."
+        },
+        {
+          "name": "m_apply_saved",
+          "signature": "() -> bool",
+          "doc": "Reload the persisted routing (after settings hydration) and apply it at startup."
+        },
+        {
+          "name": "m_suspend_for_refresh",
+          "signature": "() -> bool",
+          "doc": "Close both sinks before PortAudio is re-initialised (it would free their streams)."
+        },
+        {
+          "name": "m_resume_after_refresh",
+          "signature": "() -> bool",
+          "doc": "Re-open the saved routing on the refreshed device list (indices may have moved)."
+        },
+        {
+          "name": "m_run_refresh",
+          "signature": "(scan_devices: Callable[[], ServiceResult[list[AudioDeviceInfo]]]) -> ServiceResult[list[AudioDeviceInfo]]",
+          "doc": "Close the sinks, run the forced device scan and re-open them as one gated step."
+        },
+        {
+          "name": "m_retry_failed",
+          "signature": "() -> int",
+          "doc": "Reconnect pass: mark stopped sinks, re-open retryable ones; return how many needed it."
+        },
+        {
+          "name": "m_shutdown",
+          "signature": "() -> bool",
+          "doc": "Close both sinks under the write gate and refuse every later reopen; idempotent."
+        },
+        {
+          "name": "m_is_shut_down",
+          "signature": "() -> bool",
+          "doc": "Return True once m_shutdown has run."
+        }
+      ]
+    },
+    {
+      "name": "SettingsApplyService",
+      "stereotype": "class",
+      "change": "existing",
+      "layer": "config",
+      "module": "src/config/settings_apply_service/settings_apply_service.py",
+      "doc": "Replaces, resets and imports the settings, live and saved, one request at a time.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "c_FillOmitted",
+          "signature": "(raw_doc: dict[str, object], saved_doc: UserSettingsDocument) -> dict[str, object]",
+          "doc": "Return raw_doc with what it leaves out taken from the saved settings."
+        }
+      ]
+    },
+    {
+      "name": "InputReconnectPass",
+      "stereotype": "class",
+      "change": "existing",
+      "layer": "audio",
+      "module": "src/audio/input_reconnect_pass/input_reconnect_pass.py",
+      "doc": "Detects a microphone that stopped delivering audio and reopens it when it returns.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_run_refresh",
+          "signature": "(scan_devices: Callable[[], ServiceResult[list[AudioDeviceInfo]]]) -> ServiceResult[list[AudioDeviceInfo]]",
+          "doc": "Run a forced device scan with the mic stream closed on purpose, then reopen the mic."
+        }
       ]
     }
   ],
@@ -415,19 +700,19 @@
       "label": ""
     },
     {
-      "src": "HardwareOutputStreamService",
+      "src": "DriftCorrectedOutputFeed",
       "dst": "FillLevelDriftController",
       "kind": "composes",
       "label": ""
     },
     {
-      "src": "HardwareOutputStreamService",
+      "src": "DriftCorrectedOutputFeed",
       "dst": "VariableRateResampler",
       "kind": "composes",
       "label": ""
     },
     {
-      "src": "HardwareOutputStreamService",
+      "src": "DriftCorrectedOutputFeed",
       "dst": "SpscRingBuffer",
       "kind": "composes",
       "label": ""
@@ -457,40 +742,28 @@
       "label": ""
     },
     {
-      "src": "OutputRoutingController",
+      "src": "OutputRoutingService",
       "dst": "AudioEngineService",
       "kind": "uses",
       "label": "output bus, monitor target"
     },
     {
-      "src": "OutputRoutingController",
+      "src": "OutputRoutingService",
       "dst": "VirtualCableDetector",
       "kind": "uses",
       "label": ""
     },
     {
-      "src": "OutputRoutingController",
+      "src": "OutputRoutingService",
       "dst": "OutputRoutingSettings",
       "kind": "uses",
       "label": ""
     },
     {
       "src": "DeviceController",
-      "dst": "OutputRoutingController",
+      "dst": "OutputRoutingService",
       "kind": "uses",
       "label": "classifier, refresh hooks"
-    },
-    {
-      "src": "SettingsController",
-      "dst": "OutputRoutingController",
-      "kind": "uses",
-      "label": "on_hydrated"
-    },
-    {
-      "src": "SettingsController",
-      "dst": "SettingsRuntimeHydrator",
-      "kind": "uses",
-      "label": ""
     },
     {
       "src": "SettingsRuntimeHydrator",
@@ -499,28 +772,70 @@
       "label": "monitor target"
     },
     {
-      "src": "OutputDestinationPicker",
+      "src": "RaOutputDestinationPicker",
       "dst": "wsOutputRouting",
       "kind": "uses",
       "label": ""
     },
     {
-      "src": "AddVirtualInputDialog",
+      "src": "RaAddVirtualInputDialog",
       "dst": "wsOutputRouting",
       "kind": "uses",
       "label": "flag"
     },
     {
-      "src": "OutputReconnectSupervisor",
-      "dst": "OutputRoutingController",
+      "src": "DriftCorrectedOutputFeed",
+      "dst": "ConsumerPhaseFillEstimator",
+      "kind": "uses",
+      "label": "fill estimate"
+    },
+    {
+      "src": "HardwareOutputStreamService",
+      "dst": "DriftCorrectedOutputFeed",
+      "kind": "composes",
+      "label": ""
+    },
+    {
+      "src": "OutputRoutingController",
+      "dst": "OutputRoutingService",
+      "kind": "uses",
+      "label": "routing routes"
+    },
+    {
+      "src": "ReconnectSupervisor",
+      "dst": "OutputRoutingService",
       "kind": "uses",
       "label": "m_retry_failed"
     },
     {
-      "src": "HardwareOutputStreamService",
-      "dst": "ConsumerPhaseFillEstimator",
+      "src": "SettingsController",
+      "dst": "SettingsApplyService",
       "kind": "uses",
-      "label": "fill estimate"
+      "label": "replace / reset / import"
+    },
+    {
+      "src": "SettingsApplyService",
+      "dst": "SettingsRuntimeHydrator",
+      "kind": "uses",
+      "label": ""
+    },
+    {
+      "src": "SettingsApplyService",
+      "dst": "OutputRoutingService",
+      "kind": "uses",
+      "label": "on_hydrated"
+    },
+    {
+      "src": "DeviceController",
+      "dst": "InputReconnectPass",
+      "kind": "uses",
+      "label": "refresh guard"
+    },
+    {
+      "src": "InputReconnectPass",
+      "dst": "OutputRoutingService",
+      "kind": "uses",
+      "label": "m_run_refresh"
     }
   ],
   "sequences": [
@@ -528,15 +843,16 @@
       "id": "pick",
       "title": "Pick destination",
       "participants": [
-        "OutputDestinationPicker",
+        "RaOutputDestinationPicker",
         "wsOutputRouting",
         "OutputRoutingController",
+        "OutputRoutingService",
         "GlobalSettingsModel",
         "HardwareOutputStreamService"
       ],
       "messages": [
         {
-          "from": "OutputDestinationPicker",
+          "from": "RaOutputDestinationPicker",
           "to": "wsOutputRouting",
           "text": "setMasterDestination(name)",
           "note": ""
@@ -549,12 +865,18 @@
         },
         {
           "from": "OutputRoutingController",
+          "to": "OutputRoutingService",
+          "text": "m_update(patch)",
+          "note": "under the write gate"
+        },
+        {
+          "from": "OutputRoutingService",
           "to": "GlobalSettingsModel",
           "text": "persist routing",
           "note": "m_update_global_settings"
         },
         {
-          "from": "OutputRoutingController",
+          "from": "OutputRoutingService",
           "to": "HardwareOutputStreamService",
           "text": "m_open(index, name, rate, block)",
           "note": "HTTP thread; '' closes; already open -> kept; recording device -> m_set_error"
@@ -568,6 +890,7 @@
         "AudioEngineService",
         "HardwareOutputBus",
         "HardwareOutputStreamService",
+        "DriftCorrectedOutputFeed",
         "FillLevelDriftController",
         "VariableRateResampler",
         "SpscRingBuffer"
@@ -587,18 +910,24 @@
         },
         {
           "from": "HardwareOutputStreamService",
+          "to": "DriftCorrectedOutputFeed",
+          "text": "m_push_block(block)",
+          "note": ""
+        },
+        {
+          "from": "DriftCorrectedOutputFeed",
           "to": "FillLevelDriftController",
           "text": "m_update(fill, n) -> ratio",
           "note": "once per block"
         },
         {
-          "from": "HardwareOutputStreamService",
+          "from": "DriftCorrectedOutputFeed",
           "to": "VariableRateResampler",
           "text": "m_synthesize_into(chunk, ratio)",
           "note": "chunks <= 256 samples"
         },
         {
-          "from": "HardwareOutputStreamService",
+          "from": "DriftCorrectedOutputFeed",
           "to": "SpscRingBuffer",
           "text": "m_write / m_read_into",
           "note": "device callback copies to every channel"
@@ -610,34 +939,42 @@
       "title": "Settings hydration and device refresh",
       "participants": [
         "SettingsController",
+        "SettingsApplyService",
         "SettingsRuntimeHydrator",
-        "OutputRoutingController",
-        "DeviceController"
+        "OutputRoutingService",
+        "DeviceController",
+        "InputReconnectPass"
       ],
       "messages": [
         {
           "from": "SettingsController",
+          "to": "SettingsApplyService",
+          "text": "m_replace / m_reset / m_import",
+          "note": ""
+        },
+        {
+          "from": "SettingsApplyService",
           "to": "SettingsRuntimeHydrator",
           "text": "m_hydrate_runtime(doc)",
           "note": "monitor target from doc"
         },
         {
-          "from": "SettingsController",
-          "to": "OutputRoutingController",
+          "from": "SettingsApplyService",
+          "to": "OutputRoutingService",
           "text": "on_hydrated -> m_apply_saved()",
           "note": "replace/reset/import; idempotent"
         },
         {
           "from": "DeviceController",
-          "to": "OutputRoutingController",
-          "text": "before_refresh -> m_suspend_for_refresh()",
-          "note": "before Pa_Terminate"
+          "to": "InputReconnectPass",
+          "text": "refresh_guard(scan_devices)",
+          "note": "forced rescan"
         },
         {
-          "from": "DeviceController",
-          "to": "OutputRoutingController",
-          "text": "after_refresh -> m_resume_after_refresh()",
-          "note": "new indices"
+          "from": "InputReconnectPass",
+          "to": "OutputRoutingService",
+          "text": "m_run_refresh(scan_devices)",
+          "note": "sinks closed before Pa_Terminate, re-opened on the new indices"
         }
       ]
     }
@@ -677,6 +1014,7 @@
         "src/audio/master_output_constants/master_output_constants.py",
         "src/dsp_math/fill_level_drift_controller/fill_level_drift_controller.py",
         "src/audio/hardware_output_stream_service/hardware_output_stream_service.py",
+        "src/audio/drift_corrected_output_feed/drift_corrected_output_feed.py",
         "src/audio/hardware_output_bus/hardware_output_bus.py"
       ],
       "tests": [
@@ -691,7 +1029,19 @@
         "T-HOS-10",
         "T-HOS-11",
         "T-HOS-12",
-        "T-FLD-01"
+        "T-FLD-01",
+        "T-CPF-01",
+        "T-CPF-02",
+        "T-CPF-03",
+        "T-HOS-13",
+        "T-HOS-14",
+        "T-HOS-15",
+        "T-HOS-16",
+        "T-HOS-17",
+        "T-HOS-18",
+        "T-HOS-19",
+        "T-HOS-20",
+        "T-ORR-04"
       ],
       "gate": "pytest tests/test_audio -q"
     },
@@ -718,8 +1068,10 @@
         "src/config/output_routing_settings/output_routing_settings.py",
         "src/config/global_settings_model/global_settings_model.py",
         "src/config/settings_runtime_hydrator/settings_runtime_hydrator.py",
+        "src/config/output_routing_service/output_routing_service.py",
         "src/api/output_routing_controller/output_routing_controller.py",
         "src/api/device_controller/device_controller.py",
+        "src/config/settings_apply_service/settings_apply_service.py",
         "src/api/settings_controller/settings_controller.py",
         "src/app/application_launcher/application_launcher.py"
       ],
@@ -731,7 +1083,15 @@
         "T-API-04",
         "T-API-05",
         "T-API-06",
-        "T-API-07"
+        "T-API-07",
+        "T-ORR-01",
+        "T-ORR-02",
+        "T-ORR-03",
+        "T-ORR-05",
+        "T-ORR-06",
+        "T-ORR-07",
+        "T-ORR-08",
+        "T-ORR-09"
       ],
       "gate": "pytest tests/test_api tests/test_config -q"
     },
@@ -741,9 +1101,9 @@
       "layer": "webapp",
       "files": [
         "frontend/webapp/src/workstation/wsOutputRouting.ts",
-        "frontend/webapp/src/components/panels/OutputDestinationPicker.vue",
-        "frontend/webapp/src/components/AddVirtualInputDialog.vue",
-        "frontend/webapp/src/components/GlobalSettingsModal.vue",
+        "frontend/webapp/src/components/panels/RaOutputDestinationPicker.vue",
+        "frontend/webapp/src/components/RaAddVirtualInputDialog.vue",
+        "frontend/webapp/src/components/RaSettingsDevices.vue",
         "frontend/webapp/src/workstation/wsTransport.ts"
       ],
       "tests": [
@@ -759,8 +1119,7 @@
         "POC_DEVELOPMENT_PLAN.md",
         "ARCHITECTURE.md",
         "GUI_SPECIFICATION.md",
-        "MANUAL_TESTING_PLAN.md",
-        "RUST_MIGRATION_GUIDE.md"
+        "MANUAL_TESTING_PLAN.md"
       ],
       "tests": [],
       "gate": "full gate"
@@ -770,7 +1129,7 @@
     {
       "id": "T-VCD-01",
       "file": "tests/test_audio/test_virtual_cable_detector.py",
-      "name": "t-vcd-01",
+      "name": "test_known_virtual_inputs_are_auto_detected",
       "verifies": "VB-Audio names -> AUTO; speakers / CABLE Output -> not virtual",
       "threshold": "",
       "status": "written"
@@ -778,7 +1137,7 @@
     {
       "id": "T-VCD-02",
       "file": "tests/test_audio/test_virtual_cable_detector.py",
-      "name": "t-vcd-02",
+      "name": "test_user_flags_mark_devices_and_auto_wins",
       "verifies": "user flags -> USER; auto wins",
       "threshold": "",
       "status": "written"
@@ -786,7 +1145,7 @@
     {
       "id": "T-HOS-01",
       "file": "tests/test_audio/test_hardware_output_stream_service.py",
-      "name": "t-hos-01",
+      "name": "test_open_requests_stereo_at_engine_rate",
       "verifies": "m_open asks for stereo at the engine rate/block; failed open -> error; close/missing states",
       "threshold": "",
       "status": "written"
@@ -794,7 +1153,7 @@
     {
       "id": "T-HOS-02",
       "file": "tests/test_audio/test_hardware_output_stream_service.py",
-      "name": "t-hos-02",
+      "name": "test_callback_silent_until_primed_then_duplicates_mono",
       "verifies": "mono duplicated to both channels",
       "threshold": "",
       "status": "written"
@@ -802,15 +1161,15 @@
     {
       "id": "T-HOS-03",
       "file": "tests/test_audio/test_hardware_output_stream_service.py",
-      "name": "t-hos-03",
-      "verifies": "device clock +/-200 ppm (480-frame callbacks): no xruns, fill within 5 ms of 20 ms, drift estimate tracks; PI law also in test_fill_level_drift_controller.py",
+      "name": "test_tracks_device_clock_skew",
+      "verifies": "device clock +/-200 ppm (480-frame callbacks): no xruns, fill within 5 ms of the target (40 ms since KD-070), drift estimate tracks; PI law also in test_fill_level_drift_controller.py",
       "threshold": "",
       "status": "written"
     },
     {
       "id": "T-HOS-04",
       "file": "tests/test_audio/test_hardware_output_stream_service.py",
-      "name": "t-hos-04",
+      "name": "test_underrun_counts_and_reprimes",
       "verifies": "underrun zero-fill / overflow drop-oldest counted; callback never raises",
       "threshold": "",
       "status": "written"
@@ -818,7 +1177,7 @@
     {
       "id": "T-HOS-05",
       "file": "tests/test_audio/test_hardware_output_stream_service.py",
-      "name": "t-hos-05",
+      "name": "test_callback_allocates_no_audio_buffers",
       "verifies": "no allocation in the device callback after warm-up",
       "threshold": "",
       "status": "written"
@@ -826,7 +1185,7 @@
     {
       "id": "T-ENG-01",
       "file": "tests/test_audio/test_engine_master_output.py",
-      "name": "t-eng-01",
+      "name": "test_hardware_monitor_and_master_during_recording",
       "verifies": "master (not audition) pushed every block, incl. recording",
       "threshold": "",
       "status": "written"
@@ -834,7 +1193,7 @@
     {
       "id": "T-API-01",
       "file": "tests/test_api/test_output_routing_api.py",
-      "name": "t-api-01",
+      "name": "test_defaults_none_destination_and_lists_auto_virtual",
       "verifies": "/api/devices flags; absent user entries; AEC list excludes virtual",
       "threshold": "",
       "status": "written"
@@ -842,7 +1201,7 @@
     {
       "id": "T-API-02",
       "file": "tests/test_api/test_output_routing_api.py",
-      "name": "t-api-02",
+      "name": "test_master_destination_opens_persists_and_clears",
       "verifies": "user_virtual_outputs persist/dedupe/cap; dest opens/closes sink",
       "threshold": "",
       "status": "written"
@@ -850,7 +1209,7 @@
     {
       "id": "T-API-03",
       "file": "tests/test_api/test_output_routing_api.py",
-      "name": "t-api-03",
+      "name": "test_missing_device_and_legacy_default",
       "verifies": "legacy 'VB-Cable In' hydrates as None",
       "threshold": "",
       "status": "written"
@@ -858,7 +1217,7 @@
     {
       "id": "T-SMK-01",
       "file": "tests/smoke/test_smoke_master_output.py",
-      "name": "t-smk-01",
+      "name": "test_vocal_reaches_virtual_input_sink",
       "verifies": "engine + dest + 1 s blocks + stop on mock backend",
       "threshold": "",
       "status": "written"
@@ -874,7 +1233,7 @@
     {
       "id": "T-ENG-02",
       "file": "tests/test_audio/test_engine_master_output.py",
-      "name": "t-eng-02",
+      "name": "test_browser_monitor_keeps_playing_while_recording",
       "verifies": "recording + monitor + cable all receive every block (D6)",
       "threshold": "",
       "status": "written"
@@ -882,7 +1241,7 @@
     {
       "id": "T-HOS-06",
       "file": "tests/test_audio/test_engine_master_output.py",
-      "name": "t-hos-06",
+      "name": "test_hardware_monitor_and_master_during_recording",
       "verifies": "monitor sink gets monitor buffer, cable sink gets master, same block",
       "threshold": "",
       "status": "written"
@@ -890,7 +1249,7 @@
     {
       "id": "T-API-04",
       "file": "tests/test_api/test_output_routing_api.py",
-      "name": "t-api-04",
+      "name": "test_server_monitor_routes_engine_to_hardware",
       "verifies": "monitor_target hardware + POST /api/monitor opens server sink; browser closes it",
       "threshold": "",
       "status": "written"
@@ -898,7 +1257,7 @@
     {
       "id": "T-HOS-07",
       "file": "tests/test_audio/test_hardware_output_stream_service.py",
-      "name": "t-hos-07",
+      "name": "test_long_blocks_from_low_rate_mic_stream_without_xruns",
       "verifies": "16 kHz / 8 kHz mic -> 384/768-sample blocks into a sink opened at 64-256: no xruns, fill held",
       "threshold": "",
       "status": "written"
@@ -906,7 +1265,7 @@
     {
       "id": "T-HOS-08",
       "file": "tests/test_audio/test_hardware_output_stream_service.py",
-      "name": "t-hos-08",
+      "name": "test_stopped_device_stream_reports_error",
       "verifies": "m_is_open_on(index, rate); device-stopped stream -> error MSG_STREAM_STOPPED; m_set_error reason",
       "threshold": "",
       "status": "written"
@@ -914,7 +1273,7 @@
     {
       "id": "T-API-05",
       "file": "tests/test_api/test_output_routing_sync.py",
-      "name": "t-api-05",
+      "name": "test_recording_device_destination_reports_error_reason",
       "verifies": "D1 recording device -> error MSG_RECORDING_DEVICE; re-apply keeps open streams",
       "threshold": "",
       "status": "written"
@@ -922,7 +1281,7 @@
     {
       "id": "T-API-06",
       "file": "tests/test_api/test_output_routing_sync.py",
-      "name": "t-api-06",
+      "name": "test_device_refresh_closes_before_reinit_and_reopens_after",
       "verifies": "POST /api/devices/refresh closes sinks before PortAudio re-init and reopens after",
       "threshold": "",
       "status": "written"
@@ -930,7 +1289,7 @@
     {
       "id": "T-API-07",
       "file": "tests/test_api/test_output_routing_sync.py",
-      "name": "t-api-07",
+      "name": "test_settings_replace_without_routing_keys_keeps_routing",
       "verifies": "PUT /api/settings without routing keys keeps routing; reset clears it and closes sinks; import applies it live",
       "threshold": "",
       "status": "written"
@@ -956,7 +1315,7 @@
       "file": "tests/test_audio/test_hardware_output_stream_guards.py",
       "name": "test_producer_stall_reprimes_without_windup",
       "verifies": "60 ms DSP stall: one underrun, re-prime at target, |drift| < 400 ppm, latency restored",
-      "threshold": "1 underrun, 0 hard skips, |drift| < 400 ppm, fill within 3 ms of 20 ms",
+      "threshold": "1 underrun, 0 hard skips, |drift| < 400 ppm, fill within 3 ms of the target (40 ms since KD-070)",
       "status": "written"
     },
     {
@@ -1010,16 +1369,16 @@
     {
       "id": "T-ORR-05",
       "file": "tests/test_api/test_output_routing_robustness.py",
-      "name": "test_retry_pass_reopens_stopped_sink_only / test_failed_open_is_retried_until_it_succeeds",
-      "verifies": "reconnect re-opens stopped sinks and failed opens; recording devices never retried (stop confirmed on the second pass)",
+      "name": "test_retry_pass_reopens_stopped_sink_only",
+      "verifies": "reconnect re-opens stopped sinks and failed opens; recording devices never retried (stop confirmed on the second pass) (also test_failed_open_is_retried_until_it_succeeds)",
       "threshold": "attempt counts 1 then 0; states as listed",
       "status": "written"
     },
     {
       "id": "T-ORR-06",
-      "file": "tests/test_api/test_output_reconnect_supervisor.py",
-      "name": "test_backoff_doubles_to_max_and_resets / test_failing_pass_backs_off / test_thread_runs_passes_and_stops",
-      "verifies": "backoff doubles after a pass with attempts (to 30 s) and resets after a quiet pass; thread start/stop",
+      "file": "tests/test_audio/test_output_reconnect_supervisor.py",
+      "name": "test_backoff_doubles_to_max_and_resets",
+      "verifies": "backoff doubles after a pass with attempts (to 30 s) and resets after a quiet pass; thread start/stop (also test_failing_pass_backs_off, test_thread_runs_passes_and_stops)",
       "threshold": "waits [4,8,16,30,30,30,2,4]; stop joins within 2 s",
       "status": "written"
     },
@@ -1131,7 +1490,7 @@
       "id": "T-ORR-09",
       "file": "tests/test_api/test_output_reconnect_shutdown.py",
       "name": "test_shutdown_makes_every_reopen_a_no_op",
-      "verifies": "after m_shutdown, PUT/apply/refresh/retry open nothing; idempotent",
+      "verifies": "after OutputRoutingService.m_shutdown, PUT/apply/refresh/retry open nothing; idempotent",
       "threshold": "0 opens",
       "status": "written"
     }
@@ -1143,7 +1502,7 @@
     },
     {
       "id": "D2",
-      "text": "POC: WASAPI only, de-duplicated. Rust: list devices from all cpal hosts (RUST_MIGRATION_GUIDE.md)."
+      "text": "POC: WASAPI only, de-duplicated."
     },
     {
       "id": "D3",
@@ -1171,19 +1530,19 @@
     },
     {
       "id": "D9",
-      "text": "As built 2026-12-08: detection narrowed to virtual-mic feeds (Sonar Microphone, Steam Streaming Microphone, VB-Audio, VoiceMeeter, Virtual Cable/Mic); Sonar Chat/Gaming/Media and Steam Streaming Speakers are listening sinks and stay AEC references. Routing lives in global settings (master_output_device, monitor_output_target, user_virtual_outputs) behind PUT /api/output-routing; FillLevelDriftController (dsp_math) + HardwareOutputBus added; 20 ms target fill."
+      "text": "As built 2026-12-08: detection narrowed to virtual-mic feeds (Sonar Microphone, Steam Streaming Microphone, VB-Audio, VoiceMeeter, Virtual Cable/Mic); Sonar Chat/Gaming/Media and Steam Streaming Speakers are listening sinks and stay AEC references. Routing lives in global settings (master_output_device, monitor_output_target, user_virtual_outputs) behind PUT /api/output-routing; FillLevelDriftController (dsp_math) + HardwareOutputBus added; 20 ms target fill (40 ms since KD-070)."
     },
     {
       "id": "D10",
-      "text": "v1.3 verification 2026-12-09 (user: 'update as needed'): push renders any block length in <=256-sample chunks (low-rate mics broke the sink); hydrator takes the monitor target from the document; routing re-applies idempotently after settings replace/reset/import and PUT /api/settings keeps omitted routing keys; refresh closes sinks before PortAudio re-init and reopens after; recording devices report error with the reason (D1); a device-stopped stream reports error; picker gains Reconnect. Pre-existing KD-007: refresh still frees the mic input stream."
+      "text": "v1.3 verification 2026-12-09 (user: 'update as needed'): push renders any block length in <=256-sample chunks (low-rate mics broke the sink); hydrator takes the monitor target from the document; routing re-applies idempotently after settings replace/reset/import and PUT /api/settings keeps omitted routing keys; refresh closes sinks before PortAudio re-init and reopens after; recording devices report error with the reason (D1); a device-stopped stream reports error; picker gains Reconnect. KD-007 (resolved 2026-12-20): refresh had freed the mic input stream."
     },
     {
       "id": "D11",
-      "text": "v1.3 stall guards per loopback_clock_sync.md section 4: prime at target + (device period + push)/2 and trim the excess; integrator held while unprimed; fill reseeded after underrun or hard skip; emergency trim past device period + max(4096, 8 pushes) (hard_skips, shown as dropouts); stream opened with blocksize 0 so a callback is one WASAPI period. Open: fill sampled at push time aliases the device period (timestamped sawtooth-free estimator needs a plan); KD-007 refresh stops the mic stream."
+      "text": "v1.3 stall guards per loopback_clock_sync.md section 4: prime at target + (device period + push)/2 and trim the excess; integrator held while unprimed; fill reseeded after underrun or hard skip; emergency trim past device period + max(4096, 8 pushes) (hard_skips, shown as dropouts); stream opened with blocksize 0 so a callback is one WASAPI period. Open: fill sampled at push time aliases the device period (timestamped sawtooth-free estimator needs a plan); KD-007 (refresh stopped the mic stream) was resolved on 2026-12-20."
     },
     {
       "id": "D12",
-      "text": "Robustness follow-up (2026-12-09, m21_output_routing_robustness_plan.md): one write gate shared by settings replace/reset/import, routing PUT, refresh and reconnect; atomic refresh guard; sticky, retryable stopped-stream state; OutputReconnectSupervisor (2 s -> 30 s backoff). Devices first plugged in after startup still need a restart (KD-007, no non-destructive PortAudio rescan)."
+      "text": "Robustness follow-up (2026-12-09, m21_output_routing_robustness_plan.md): one write gate shared by settings replace/reset/import, routing PUT, refresh and reconnect; atomic refresh guard; sticky, retryable stopped-stream state; OutputReconnectSupervisor, now ReconnectSupervisor (2 s -> 30 s backoff). Devices first plugged in after startup still need a restart (no non-destructive PortAudio rescan)."
     },
     {
       "id": "D13",
@@ -1191,7 +1550,7 @@
     },
     {
       "id": "D14",
-      "text": "Review fixes for ce19043 (2026-12-10): read-only status getter with stop confirmed over 2 reconnect checks; hard-skip limit clamped below ring capacity; fill target change re-opens; OutputRoutingController.m_shutdown under the write gate; supervisor keeps its thread until exit; status retryable drives the Reconnect button. Open: buffer-size changes via the engine-control endpoint do not re-apply routing; slow PI convergence with pushes >= 2048 (KD-008/KD-009)."
+      "text": "Review fixes for ce19043 (2026-12-10): read-only status getter with stop confirmed over 2 reconnect checks; hard-skip limit clamped below ring capacity; fill target change re-opens; OutputRoutingController.m_shutdown, now OutputRoutingService.m_shutdown, under the write gate; supervisor keeps its thread until exit; status retryable drives the Reconnect button. Open: buffer-size changes via the engine-control endpoint do not re-apply routing; slow PI convergence with pushes >= 2048 (KD-008/KD-009)."
     }
   ]
 }

@@ -5,7 +5,7 @@
   "version": "1.0",
   "status": "done",
   "title": "Telemetry Collector & Browser Meters (As-Built)",
-  "summary": "Per-node nanosecond timing and Peak/RMS dBFS metering collected off the audio thread into a lock-free telemetry queue, served as snapshots via GET /api/telemetry/snapshot (SSE streaming is planned in M04) and rendered by the webapp meters.",
+  "summary": "Per-node nanosecond timing and Peak/RMS dBFS metering collected by the DSP thread; only the newest packet is kept, served as snapshots via GET /api/telemetry/snapshot (M04 added the SSE stream; polling is the fallback) and rendered by the webapp meters. The telemetry queue of the first version was removed later.",
   "source_md": "docs/plans/m07_telemetry_meters_asbuilt.md",
   "research": [
     {
@@ -26,7 +26,7 @@
       "change": "existing",
       "layer": "visualizer",
       "module": "src/visualizer/telemetry_collector_service/telemetry_collector_service.py",
-      "doc": "Aggregates per-node timings, dBFS ballistics, and deadline headroom at ~60 FPS.",
+      "doc": "Aggregates per-node timings, dBFS ballistics, and deadline headroom at ~60 FPS. Only the newest packet is kept, in one reference; the queue, m_get_queue and m_reset were removed later.",
       "attributes": [],
       "methods": [
         {
@@ -35,17 +35,12 @@
           "doc": "Update sample rate and buffer size used for dt_sec and deadline calculations."
         },
         {
-          "name": "m_get_queue",
-          "signature": "() -> TelemetrySpscQueue",
-          "doc": "Return underlying drop-oldest telemetry queue."
-        },
-        {
           "name": "m_collect_cycle",
-          "signature": "(input_buffer: np.ndarray, output_buffer: np.ndarray, total_dsp_ns: int, executed_nodes: tuple[AudioNode, ...] | list[AudioNode], ring_metrics: dict[str, RingBufferMetrics] | None=None, audition_label: str=TelemetryConstants.DEFAULT_AUDITION_LABEL, force_emit: bool=False, audition_nodes: tuple[AudioNode, ...] | list[AudioNode]=()) -> bool",
-          "doc": "Update meter ballistics on every block and publish throttled packet at ~60 FPS."
+          "signature": "(input_buffer: np.ndarray, output_buffer: np.ndarray, total_dsp_ns: int, executed_nodes: tuple[AudioNode, ...] | list[AudioNode], read_ring_metrics: Callable[[], dict[str, RingBufferMetrics]] | None=None, audition_label: str=AuditionConstants.LABEL_MASTER, audition_nodes: tuple[AudioNode, ...] | list[AudioNode]=()) -> bool",
+          "doc": "Update meters and load on every block; publish a packet every EMIT_INTERVAL_MS."
         },
         {
-          "name": "m_pop_latest",
+          "name": "m_get_latest",
           "signature": "() -> ServiceResult[PipelineTelemetryPacket]",
           "doc": "Return newest available telemetry packet without blocking."
         },
@@ -53,52 +48,6 @@
           "name": "m_get_snapshot_dict",
           "signature": "() -> dict[str, Any]",
           "doc": "Return JSON-ready snapshot dictionary (returns silence defaults if idle)."
-        },
-        {
-          "name": "m_reset",
-          "signature": "() -> bool",
-          "doc": "Reset meters, throttle timer, and telemetry queue."
-        }
-      ]
-    },
-    {
-      "name": "TelemetrySpscQueue",
-      "stereotype": "class",
-      "change": "existing",
-      "layer": "visualizer",
-      "module": "src/visualizer/telemetry_spsc_queue/telemetry_spsc_queue.py",
-      "doc": "Bounded non-blocking drop-oldest queue isolating DSP worker from HTTP consumers.",
-      "attributes": [],
-      "methods": [
-        {
-          "name": "m_push_drop_oldest",
-          "signature": "(packet: PipelineTelemetryPacket) -> bool",
-          "doc": "Enqueue packet without blocking; drops oldest entry when full."
-        },
-        {
-          "name": "m_pop_oldest",
-          "signature": "() -> PipelineTelemetryPacket | None",
-          "doc": "Pop and return oldest packet, or None when empty."
-        },
-        {
-          "name": "m_peek_latest",
-          "signature": "() -> PipelineTelemetryPacket | None",
-          "doc": "Return most recent packet without removing it, or None when empty."
-        },
-        {
-          "name": "m_get_dropped_count",
-          "signature": "() -> int",
-          "doc": "Return total packets overwritten due to consumer lag."
-        },
-        {
-          "name": "m_get_size",
-          "signature": "() -> int",
-          "doc": "Return current queued packet count."
-        },
-        {
-          "name": "m_clear",
-          "signature": "() -> bool",
-          "doc": "Empty queue and reset dropped counter."
         }
       ]
     },
@@ -108,48 +57,22 @@
       "change": "existing",
       "layer": "visualizer",
       "module": "src/visualizer/pipeline_telemetry_packet/pipeline_telemetry_packet.py",
-      "doc": "Immutable snapshot of one pipeline telemetry frame for browser consumption.",
-      "attributes": [],
+      "doc": "Immutable snapshot of one pipeline telemetry frame for browser consumption. Its values are public attributes; the getters were removed later.",
+      "attributes": [
+        "m_timestamp_ns: int",
+        "m_total_dsp_us: float",
+        "m_deadline_us: float",
+        "m_headroom_pct: float",
+        "m_input_peak_dbfs: float",
+        "m_input_rms_dbfs: float",
+        "m_output_peak_dbfs: float",
+        "m_output_rms_dbfs: float"
+      ],
       "methods": [
         {
-          "name": "m_get_timestamp_ns",
-          "signature": "() -> int",
-          "doc": "Return monotonic capture timestamp in nanoseconds."
-        },
-        {
-          "name": "m_get_total_dsp_us",
-          "signature": "() -> float",
-          "doc": "Return total DSP processing time in microseconds."
-        },
-        {
-          "name": "m_get_deadline_us",
-          "signature": "() -> float",
-          "doc": "Return audio buffer real-time deadline in microseconds."
-        },
-        {
-          "name": "m_get_headroom_pct",
-          "signature": "() -> float",
-          "doc": "Return remaining buffer headroom percentage in [0.0, 100.0]."
-        },
-        {
-          "name": "m_get_input_peak_dbfs",
-          "signature": "() -> float",
-          "doc": "Return smoothed input peak level in dBFS."
-        },
-        {
-          "name": "m_get_input_rms_dbfs",
-          "signature": "() -> float",
-          "doc": "Return smoothed input RMS level in dBFS."
-        },
-        {
-          "name": "m_get_output_peak_dbfs",
-          "signature": "() -> float",
-          "doc": "Return smoothed output peak level in dBFS."
-        },
-        {
-          "name": "m_get_output_rms_dbfs",
-          "signature": "() -> float",
-          "doc": "Return smoothed output RMS level in dBFS."
+          "name": "m_to_dict",
+          "signature": "() -> dict[str, Any]",
+          "doc": "Serialize packet to a JSON-safe dictionary."
         }
       ]
     },
@@ -159,7 +82,7 @@
       "change": "existing",
       "layer": "visualizer",
       "module": "src/visualizer/telemetry_constants/telemetry_constants.py",
-      "doc": "Encapsulated ballistics, queue capacity, and timing conversion constants.",
+      "doc": "Meter ballistics, packet pacing and telemetry messages.",
       "attributes": [],
       "methods": []
     },
@@ -169,33 +92,13 @@
       "change": "existing",
       "layer": "visualizer",
       "module": "src/visualizer/meter_ballistics_calculator/meter_ballistics_calculator.py",
-      "doc": "Computes instantaneous Peak/RMS dBFS and applies instant-attack / decay smoothing.",
+      "doc": "Computes instantaneous Peak/RMS dBFS and applies instant-attack / decay smoothing. Its other methods were removed later; m_update returns the smoothed pair.",
       "attributes": [],
       "methods": [
-        {
-          "name": "s_ComputeInstantDbfs",
-          "signature": "(samples: np.ndarray) -> tuple[float, float]",
-          "doc": "Compute instantaneous (peak_dbfs, rms_dbfs) safely clamped above FLOOR_DBFS."
-        },
         {
           "name": "m_update",
           "signature": "(samples: np.ndarray, dt_sec: float) -> tuple[float, float]",
           "doc": "Update ballistic peak/RMS levels over dt_sec and return smoothed tuple."
-        },
-        {
-          "name": "m_get_smoothed_peak_dbfs",
-          "signature": "() -> float",
-          "doc": "Return current smoothed peak dBFS."
-        },
-        {
-          "name": "m_get_smoothed_rms_dbfs",
-          "signature": "() -> float",
-          "doc": "Return current smoothed RMS dBFS."
-        },
-        {
-          "name": "m_reset",
-          "signature": "() -> bool",
-          "doc": "Reset smoothed levels to digital silence floor."
         }
       ]
     },
@@ -210,12 +113,12 @@
       "methods": [
         {
           "name": "s_Rms",
-          "signature": "(samples: np.ndarray, dtype: type=np.float32) -> float",
+          "signature": "(samples: np.ndarray, dtype: type | None=None) -> float",
           "doc": "Root-mean-square of a 1-D block, accumulated in dtype."
         },
         {
           "name": "s_MeanSquare",
-          "signature": "(samples: np.ndarray, n: int) -> float",
+          "signature": "(samples: np.ndarray, n: int | None=None, dtype: type | None=None) -> float",
           "doc": "Mean square of samples[:n] via a dot product (no temporary array; RT-safe)."
         },
         {
@@ -235,7 +138,7 @@
         },
         {
           "name": "s_RmsDbfs",
-          "signature": "(samples: np.ndarray, dtype: type=np.float32, floor_db: float=DspBaseConstants.SILENCE_DBFS) -> float",
+          "signature": "(samples: np.ndarray, floor_db: float=DspBaseConstants.SILENCE_DBFS, dtype: type | None=None) -> float",
           "doc": "RMS expressed in dBFS using the shared converter."
         }
       ]
@@ -260,15 +163,30 @@
           "doc": "Return latest pipeline Peak/RMS dBFS, per-node ns metrics, and headroom."
         }
       ]
+    },
+    {
+      "name": "DspLoadTracker",
+      "stereotype": "class",
+      "change": "existing",
+      "layer": "visualizer",
+      "module": "src/visualizer/dsp_load_tracker/dsp_load_tracker.py",
+      "doc": "Follows the computing time of every block; the DSP thread calls it, nothing is allocated.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_add_block",
+          "signature": "(block_us: float, deadline_us: float, now_ns: int) -> bool",
+          "doc": "Count a missed deadline and keep the slowest block; True when it was in time."
+        },
+        {
+          "name": "m_get_headroom_pct",
+          "signature": "() -> float",
+          "doc": "Return the unused share of the deadline of the last block, 0 to 100."
+        }
+      ]
     }
   ],
   "relations": [
-    {
-      "src": "TelemetryCollectorService",
-      "dst": "TelemetrySpscQueue",
-      "kind": "composes",
-      "label": ""
-    },
     {
       "src": "TelemetryCollectorService",
       "dst": "PipelineTelemetryPacket",
@@ -292,6 +210,12 @@
       "dst": "TelemetryCollectorService",
       "kind": "uses",
       "label": ""
+    },
+    {
+      "src": "TelemetryCollectorService",
+      "dst": "DspLoadTracker",
+      "kind": "composes",
+      "label": "load of each block"
     }
   ],
   "sequences": [
@@ -301,7 +225,6 @@
       "participants": [
         "TelemetryCollectorService",
         "LevelMeter",
-        "TelemetrySpscQueue",
         "TelemetryController"
       ],
       "messages": [
@@ -309,13 +232,7 @@
           "from": "TelemetryCollectorService",
           "to": "LevelMeter",
           "text": "peak/rms of block",
-          "note": "per node, audio thread"
-        },
-        {
-          "from": "TelemetryCollectorService",
-          "to": "TelemetrySpscQueue",
-          "text": "m_push(packet)",
-          "note": "every EMIT_INTERVAL_MS (16.6)"
+          "note": "input and output block, DSP thread"
         },
         {
           "from": "TelemetryController",
@@ -343,10 +260,9 @@
     },
     {
       "id": "S2",
-      "title": "Telemetry queue, packet and collector",
+      "title": "Telemetry packet and collector",
       "layer": "visualizer",
       "files": [
-        "src/visualizer/telemetry_spsc_queue/telemetry_spsc_queue.py",
         "src/visualizer/pipeline_telemetry_packet/pipeline_telemetry_packet.py",
         "src/visualizer/telemetry_collector_service/telemetry_collector_service.py"
       ],
@@ -372,7 +288,7 @@
     {
       "id": "T-M07-01",
       "file": "tests/test_dsp_math/test_level_meter.py",
-      "name": "test_level_meter",
+      "name": "test_full_scale_sine_is_minus_three_db",
       "verifies": "LevelMeter peak/RMS",
       "threshold": "",
       "status": "written"
@@ -380,7 +296,7 @@
     {
       "id": "T-M07-02",
       "file": "tests/test_visualizer/test_meter_ballistics.py",
-      "name": "test_meter_ballistics",
+      "name": "test_decay_ballistics_60_db_per_second",
       "verifies": "Meter ballistics",
       "threshold": "",
       "status": "written"
@@ -388,7 +304,7 @@
     {
       "id": "T-M07-03",
       "file": "tests/test_visualizer/test_telemetry.py",
-      "name": "test_telemetry",
+      "name": "test_collector_computes_headroom_and_node_metrics",
       "verifies": "Telemetry collector",
       "threshold": "",
       "status": "written"
@@ -397,7 +313,7 @@
   "decisions": [
     {
       "id": "D1",
-      "text": "Telemetry is snapshot-polled (160 ms) until M04 delivers the SSE stream."
+      "text": "M04 delivered the SSE stream; the 160 ms snapshot poll stays as the fallback."
     },
     {
       "id": "D2",
@@ -405,7 +321,7 @@
     },
     {
       "id": "D3",
-      "text": "Open: manual live-meter check ticked per MTP TC3/TC12 verified notes."
+      "text": "Done: manual live-meter check ticked per MTP TC3/TC12 verified notes."
     }
   ]
 }
