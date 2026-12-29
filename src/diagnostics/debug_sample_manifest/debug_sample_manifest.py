@@ -147,7 +147,8 @@ class DebugSampleManifest:
                 dict(data.get("context", {})),
             )
             manifest.m_set_state(
-                SampleCaptureState(str(data.get("state", "FAILED"))), str(data.get("error", ""))
+                SampleCaptureState(str(data.get("state", SampleCaptureState.FAILED))),
+                str(data.get("error", "")),
             )
             manifest.m_set_results(
                 dict(data.get("frames_written", {})),

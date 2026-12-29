@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue';
-import type { PlanClass, PlanRelation } from '../types/plan';
+import type { PlanClass, PlanRelation, PlanRelationKind } from '../types/plan';
 import RaPanZoomCanvas from './RaPanZoomCanvas.vue';
 import { layoutPlanDiagram, PLAN_VIEW_MAX_H } from './planDiagramLayout';
 
@@ -25,7 +25,7 @@ function selectBox(name: string, wasDrag: boolean): void {
 }
 
 /** The arrow head of a relation; a composition has its mark at the start. */
-function markerEnd(kind: string): string | undefined {
+function markerEnd(kind: PlanRelationKind): string | undefined {
   if (kind === 'inherits' || kind === 'implements') return 'url(#ra-plan-tri)';
   if (kind === 'uses') return 'url(#ra-plan-arrow)';
   return undefined;

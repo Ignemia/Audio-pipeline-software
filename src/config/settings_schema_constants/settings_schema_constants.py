@@ -3,7 +3,7 @@
 from typing import ClassVar
 
 from src import AppMetadata
-from src.audio import BufferSizePreset
+from src.audio import BufferSizePreset, HostApiType
 from src.dsp_core import (
     DspBaseConstants,
     NodeConfigMode,
@@ -64,7 +64,7 @@ class SettingsSchemaConstants:
     MAX_NODE_POS_COORD: float = 10000.0
 
     DEFAULT_INPUT_DEVICE_NAME: str = ""
-    DEFAULT_INPUT_HOST_API: str = "Windows WASAPI"
+    DEFAULT_INPUT_HOST_API: str = HostApiType.WASAPI.value
     DEFAULT_MONITOR_DEVICE_NAME: str = ""  # the default output of the page or of the app
     # Older settings hold the words the page showed for its default output.
     LEGACY_MONITOR_DEVICE_NAME: str = "Browser Page Output (OS Default)"

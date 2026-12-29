@@ -94,10 +94,7 @@ class RecordingManifest:
             parsed_erle = JsonNumber.s_Float(data.get(RecordingManifestKeys.AEC_AVG_ERLE_DB))
             parsed_dev_idx = JsonNumber.s_Int(data.get(RecordingManifestKeys.INPUT_DEVICE_INDEX))
             raw_mode = data.get(RecordingManifestKeys.AUDITION_MODE)
-            audition_mode = next(
-                (mode for mode in AuditionMode if mode.value == raw_mode),
-                AuditionMode.MASTER_OUTPUT,
-            )
+            audition_mode = AuditionMode.s_TryFromStr(raw_mode) or AuditionMode.MASTER_OUTPUT
             sample_rate = JsonNumber.s_Int(data.get(RecordingManifestKeys.SAMPLE_RATE))
             frame_count = JsonNumber.s_Int(data.get(RecordingManifestKeys.FRAME_COUNT))
             return RecordingManifest(

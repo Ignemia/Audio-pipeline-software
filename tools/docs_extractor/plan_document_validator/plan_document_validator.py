@@ -164,7 +164,8 @@ class PlanDocumentValidator:
                 if test.get("status") not in frozenset(PlanTestStatus):
                     errors.append(f"test '{tid}': unknown status")
                 rel = str(test.get("file", ""))
-                if test.get("status") == "written" and not (self.__m_root / rel).is_file():
+                is_written = test.get("status") == PlanTestStatus.WRITTEN
+                if is_written and not (self.__m_root / rel).is_file():
                     errors.append(f"test '{tid}': file '{rel}' does not exist")
             return errors
         except Exception:
