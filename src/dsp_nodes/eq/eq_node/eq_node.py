@@ -23,6 +23,7 @@ from src.dsp_nodes.eq.eq_design import EqDesign
 from src.dsp_nodes.eq.eq_design_slot import EqDesignSlot
 from src.dsp_nodes.eq.eq_design_worker import EqDesignWorker
 from src.dsp_nodes.eq.eq_filter_bank import EqFilterBank
+from src.dsp_nodes.eq.eq_node.enums import EqRequestOutcome
 from src.dsp_nodes.eq.eq_node.utils import Eq_Publish_Telemetry
 from src.dsp_nodes.eq.eq_param_keys import EqParamKeys
 from src.dsp_nodes.eq.eq_parameter_config import EqParameterConfig
@@ -69,19 +70,21 @@ class EqNode(AudioNode, IAsyncWorkerNode, IResponseCurveNode, ILinkedParameterNo
         finally:
             pass
 
-    def __m_request_design(self) -> bool:
-        """Have the current settings designed if they are new."""
+    def __m_request_design(self) -> EqRequestOutcome:
+        """Have the current settings designed if they are new or their design failed."""
         try:
             if self.__m_follower:
-                return False
+                return EqRequestOutcome.FOLLOWS_ANOTHER
             with self.__m_request_lock:
                 if not self.__m_config.m_check_consistency({}).m_is_ok():
-                    return False
+                    return EqRequestOutcome.LISTS_DISAGREE
                 request = (self.__m_config.m_get_settings(self.m_config_mode), self.m_sample_rate)
-                if request == self.__m_requested:
-                    return False
+                if request == self.__m_requested and not self.__m_worker.m_has_failed(request):
+                    return EqRequestOutcome.UNCHANGED
                 self.__m_requested = request
-                return self.__m_worker.m_submit(*request)
+                if self.__m_worker.m_submit(*request):
+                    return EqRequestOutcome.SUBMITTED
+                return EqRequestOutcome.FAILED
         except Exception as exc:
             raise RuntimeError(f"EQ design request failed: {exc}") from exc
         finally:
@@ -90,7 +93,7 @@ class EqNode(AudioNode, IAsyncWorkerNode, IResponseCurveNode, ILinkedParameterNo
     def m_on_parameters_changed(self) -> bool:
         """A single change or the end of a batch asks for a new design."""
         try:
-            return self.__m_request_design()
+            return self.__m_request_design() == EqRequestOutcome.SUBMITTED
         except Exception as exc:
             DspLog.s_Error("EQ design failed", self.m_node_id, exc=exc)
             return False

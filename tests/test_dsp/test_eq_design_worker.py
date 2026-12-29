@@ -14,6 +14,8 @@ from src.dsp_nodes.eq.eq_constants import EqConstants
 from src.dsp_nodes.eq.eq_design_slot import EqDesignSlot
 from src.dsp_nodes.eq.eq_design_worker import EqDesignWorker
 from src.dsp_nodes.eq.eq_designer import EqDesigner
+from src.dsp_nodes.eq.eq_node import EqNode
+from src.dsp_nodes.eq.eq_param_keys import EqParamKeys
 from tests.support.eq_probe import EqProbe
 from tests.support.recording_dsp_log_sink import RecordingDspLogSink
 
@@ -228,3 +230,43 @@ class TestEqDesignWorker:
             raise
         finally:
             pass
+
+    @pytest.mark.parametrize("threaded", [False, True])
+    def test_a_failed_design_is_tried_again(
+        self, monkeypatch: pytest.MonkeyPatch, threaded: bool
+    ) -> None:
+        """The same settings are designed again after a failure, but not after a success."""
+        try:
+            node = EqNode()
+            if threaded:
+                assert node.m_start_async_worker().m_is_ok()
+            original = EqDesigner.s_Design
+            calls: list[bool] = []
+            finished = threading.Semaphore(0)
+
+            def design(settings: Any, sample_rate: int) -> ServiceResult[Any]:
+                """Refuse the first design only."""
+                try:
+                    calls.append(True)
+                    if len(calls) == 1:
+                        return ServiceResult.s_Err("no design", StatusCode.ERROR)
+                    return original(settings, sample_rate)
+                finally:
+                    finished.release()
+
+            monkeypatch.setattr(EqDesigner, "s_Design", staticmethod(design))
+            assert node.m_set_parameter(EqParamKeys.OUT_GAIN, 3.0).m_is_ok()
+            assert finished.acquire(timeout=self.WAIT_S)
+            deadline = time.monotonic() + self.WAIT_S
+            while not node.m_on_parameters_changed() and time.monotonic() < deadline:
+                time.sleep(0.002)  # the thread may still be noting the failure
+            assert finished.acquire(timeout=self.WAIT_S)
+            assert node.m_stop_async_worker().m_is_ok() or not threaded
+            repeated = len(calls)
+            assert repeated >= 2
+            assert not node.m_on_parameters_changed()
+            assert len(calls) == repeated
+        except Exception:
+            raise
+        finally:
+            node.m_stop_async_worker()

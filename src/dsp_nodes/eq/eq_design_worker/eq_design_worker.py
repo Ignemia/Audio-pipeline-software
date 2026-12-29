@@ -22,6 +22,7 @@ class EqDesignWorker:
         try:
             self.__m_slot: EqDesignSlot = slot
             self.__m_pending: tuple[EqSettings, int] | None = None
+            self.__m_failed: tuple[EqSettings, int] | None = None
             self.__m_is_accepting: bool = False
             self.__m_queue_lock: threading.Lock = threading.Lock()
             self.__m_design_lock: threading.Lock = threading.Lock()
@@ -100,6 +101,7 @@ class EqDesignWorker:
         """Queue the newest request, or design it here when no thread takes it."""
         try:
             with self.__m_queue_lock:
+                self.__m_failed = None
                 is_queued = self.__m_is_accepting
                 if is_queued:
                     self.__m_pending = (settings, sample_rate)
@@ -107,6 +109,16 @@ class EqDesignWorker:
                 self.__m_wake.set()
                 return True
             return self.__m_design(settings, sample_rate)
+        except Exception as exc:
+            DspLog.s_Error("EQ design request failed", EqConstants.WORKER_NAME, exc=exc)
+            return False
+        finally:
+            pass
+
+    def m_has_failed(self, request: tuple[EqSettings, int]) -> bool:
+        """Return True if request was the last design and failed, so that it may be repeated."""
+        try:
+            return self.__m_failed == request
         except Exception:
             return False
         finally:
@@ -114,6 +126,7 @@ class EqDesignWorker:
 
     def __m_design(self, settings: EqSettings, sample_rate: int) -> bool:
         """Design one request and publish it; a failure is logged and keeps the old design."""
+        is_published = False
         try:
             with self.__m_design_lock:
                 result = EqDesigner.s_Design(settings, sample_rate)
@@ -121,12 +134,14 @@ class EqDesignWorker:
                 if result.m_is_err() or design is None:
                     DspLog.s_Error(result.m_get_message(), EqConstants.WORKER_NAME)
                     return False
-                return self.__m_slot.m_publish(design)
+                is_published = self.__m_slot.m_publish(design)
+                return is_published
         except Exception as exc:
             DspLog.s_Error("EQ design failed", EqConstants.WORKER_NAME, exc=exc)
             return False
         finally:
-            pass
+            if not is_published:
+                self.__m_failed = (settings, sample_rate)
 
     def __m_take(self) -> tuple[EqSettings, int] | None:
         """Thread: take the newest request; without one after a stop, refuse further ones."""
