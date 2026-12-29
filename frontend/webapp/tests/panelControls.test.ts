@@ -99,8 +99,6 @@ const CONTROLS: Record<NodeId, Record<ConfigMode, Control[]>> = {
     adv: [
       control('Preset', 'delayComp dev trim'),
       control('Hardware Sensor Device', 'dev'),
-      control('Ring Buffer Length', 'bufferLen'),
-      control('Ambient Pre-Filter Rumble Cut', 'preFilter'),
       control('Exact Fine Delay (Samples)', 'delayComp', { delayComp: [0, 15] }),
     ],
   },
@@ -116,7 +114,6 @@ const CONTROLS: Record<NodeId, Record<ConfigMode, Control[]>> = {
     ],
     adv: [
       ANC_FILTER_PRESET,
-      control('Adaptive Algorithm Architecture', 'algorithm'),
       control('Adaptive Filter Order / Taps', 'filterOrder'),
       control('Learning Step Size (μ)', 'muStep'),
     ],
@@ -276,12 +273,6 @@ const CONTROLS: Record<NodeId, Record<ConfigMode, Control[]>> = {
   },
 };
 
-/**
- * Lists of the Advanced ANC dialogs whose setting neither the start values nor the app know, and
- * which never show the choice. Take an entry out when its list is repaired.
- */
-const KNOWN_DEAD = ['bufferLen', 'preFilter', 'algorithm'];
-
 const { page } = mountComponent(RaNodeModal);
 const controlsOnPage = () =>
   page.find('#ra-popup-node-body').querySelectorAll('input[type="range"], select, [role="group"]');
@@ -338,14 +329,11 @@ async function checkControl(type: NodeId, mode: ConfigMode, index: number, want:
     for (const key of Object.keys(after)) {
       if (key.startsWith('_') || JSON.stringify(after[key]) === JSON.stringify(before[key])) continue;
       changed.add(key);
-      if (KNOWN_DEAD.includes(key)) continue;
       assert.ok(key in startValues, `${name} writes ${key}, which the node does not have`);
       assert.equal(typeof after[key], typeof startValues[key], `${name} writes ${key} as another type`);
     }
     stored.push(after);
-    if (!keys.some((key) => KNOWN_DEAD.includes(key))) {
-      assert.ok(shows(controlsOnPage()[index], place), `${name} does not show ${place} after the move`);
-    }
+    assert.ok(shows(controlsOnPage()[index], place), `${name} does not show ${place} after the move`);
   }
   assert.deepEqual([...changed].sort(), [...keys].sort(), `${name} changes other settings`);
   if (first.tag === 'input') {

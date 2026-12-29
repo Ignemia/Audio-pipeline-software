@@ -72,29 +72,9 @@ function setNum(key: string, value: number): void {
             <option v-for="mic in ANC_REFERENCE_MICS" :key="mic.value" :value="mic.value" :selected="chosenMic === mic.value">{{ mic.shortLabel }}</option>
           </select>
         </div>
-        <div class="ra-param-card ra-param-card--wide">
-          <div class="ra-param-card__head">
-            <span class="ra-param-card__name"><span>Ring Buffer Length</span><RaHelpBtn help-key="anc_buffer" /></span>
-          </div>
-          <select v-select-face aria-label="Ring Buffer Length" class="ra-select" @change="nodeState.bufferLen = ($event.target as HTMLSelectElement).value">
-            <option value="128">128 Samples (2.67 ms) — Ultra-Low Jitter</option>
-            <option value="256" selected>256 Samples (5.33 ms) — Balanced</option>
-            <option value="512">512 Samples (10.67 ms) — Safe</option>
-          </select>
-        </div>
       </template>
       <template #signal>
-        <div class="ra-param-card">
-          <div class="ra-param-card__head">
-            <span class="ra-param-card__name"><span>Ambient Pre-Filter Rumble Cut</span><RaHelpBtn help-key="anc_prefilter" /></span>
-          </div>
-          <select v-select-face aria-label="Ambient Pre-Filter Rumble Cut" class="ra-select" @change="nodeState.preFilter = ($event.target as HTMLSelectElement).value">
-            <option value="none">Flat / No Cut</option>
-            <option value="40hz" selected>40 Hz Low-Cut (Sub-sonic Rumble)</option>
-            <option value="80hz">80 Hz Low-Cut (Eliminate Handling Thumps)</option>
-          </select>
-        </div>
-        <RaParamSlider :slider="{
+        <RaParamSlider class="ra-param-card--wide" :slider="{
           id: 'ra-val-ancin-spl', label: 'Exact Fine Delay (Samples)', help: 'anc_fine_delay', value: delaySamples(),
           ...AncUiConstants.DELAY_SAMPLES_SLIDER, text: `${delaySamples()} spl`
         }" @change="nodeState.delayComp = $event / AncUiConstants.SAMPLES_PER_MS" />

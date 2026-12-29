@@ -81,17 +81,7 @@ function onStrength(strength: number): void {
     </RaSubTabs>
     <RaSubTabs v-else :type="type" :adv="adv">
       <template #algorithm>
-        <div class="ra-param-card">
-          <div class="ra-param-card__head">
-            <span class="ra-param-card__name"><span>Adaptive Algorithm Architecture</span><RaHelpBtn help-key="anc_algorithm" /></span>
-          </div>
-          <select v-select-face aria-label="Adaptive Algorithm Architecture" class="ra-select" @change="nodeState.algorithm = inputValue($event)">
-            <option value="NLMS" selected>Normalized LMS (NLMS) — Low CPU</option>
-            <option value="APF">Affine Projection Filter (APF) — Faster Convergence</option>
-            <option value="RLS">Recursive Least Squares (RLS) — Studio Precision</option>
-          </select>
-        </div>
-        <div class="ra-param-card">
+        <div class="ra-param-card ra-param-card--wide">
           <div class="ra-param-card__head">
             <span class="ra-param-card__name"><span>Adaptive Filter Order / Taps</span><RaHelpBtn help-key="anc_order" /></span>
           </div>

@@ -67,20 +67,6 @@ export const ANC_CLARIFICATIONS = {
     lower: 'A capsule close to your mouth would take your voice away too.',
     suggestions: PLANNED_NODE_TEXT
   },
-  anc_buffer: {
-    title: 'Ring Buffer Length',
-    desc: 'How much sound of the room microphone is held so that both microphones stay in step.',
-    higher: 'Safer against dropouts, with more delay.',
-    lower: 'Less delay, but dropouts are more likely.',
-    suggestions: PLANNED_NODE_TEXT
-  },
-  anc_prefilter: {
-    title: 'Ambient Rumble Cut',
-    desc: 'Removes deep rumble from the room microphone before it is used.',
-    higher: '80 Hz also takes away handling thumps.',
-    lower: '40 Hz or no cut keeps more of the low noise to subtract.',
-    suggestions: PLANNED_NODE_TEXT
-  },
   anc_fine_delay: {
     title: 'Exact Fine Delay',
     desc: 'The distance delay between the two microphones, counted in single samples.',
@@ -95,15 +81,6 @@ export const ANC_CLARIFICATIONS = {
     higher: 'Full band treats everything.',
     lowerTag: 'Narrow',
     lower: 'A narrower band aims at one noise: fans (low) or keyboard clicks (high).',
-    suggestions: PLANNED_NODE_TEXT
-  },
-  anc_algorithm: {
-    title: 'Adaptive Algorithm',
-    desc: 'The method that learns how the noise reaches your microphone.',
-    higherTag: 'Faster learning',
-    higher: 'APF and RLS learn faster and need more computing power.',
-    lowerTag: 'Lighter',
-    lower: 'NLMS is simple and light.',
     suggestions: PLANNED_NODE_TEXT
   },
   anc_order: {
