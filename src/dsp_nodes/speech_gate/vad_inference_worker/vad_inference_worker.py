@@ -8,7 +8,13 @@ import numpy as np
 
 from src.common import WorkerThread
 from src.dsp_core import DspBaseConstants, ServiceResult, StatusCode
-from src.dsp_math import DspUnitConverter, MonoHopFramer, SpscRingBuffer, StreamingResampler
+from src.dsp_math import (
+    DspUnitConverter,
+    MonoHopFramer,
+    ResampledHopSource,
+    SpscRingBuffer,
+    StreamingResampler,
+)
 from src.dsp_nodes.speech_gate.speech_gate_constants import SpeechGateConstants
 from src.win32 import AudioThreadPriority
 
@@ -32,6 +38,9 @@ class VadInferenceWorker:
             self.__m_resampler: StreamingResampler = StreamingResampler()
             self.__m_framer: MonoHopFramer = MonoHopFramer(
                 SpeechGateConstants.HEURISTIC_HOP_SAMPLES
+            )
+            self.__m_source: ResampledHopSource = ResampledHopSource(
+                self.__m_resampler, self.__m_framer
             )
             self.__m_hop: np.ndarray = np.zeros(
                 SpeechGateConstants.HEURISTIC_HOP_SAMPLES, dtype=np.float32
@@ -161,18 +170,12 @@ class VadInferenceWorker:
     def __m_consume(self, samples: np.ndarray, queue_hops: bool) -> int:
         """Resample, frame and infer; returns hops processed."""
         try:
-            resampled = self.__m_resampler.m_process(samples)
             hops = 0
-            pos = 0
-            total = int(resampled.shape[0])
-            while pos < total:
-                pos += self.__m_framer.m_push(resampled[pos:], total - pos)
-                while self.__m_framer.m_has_hop():
-                    self.__m_framer.m_pop_hop(self.__m_hop)
-                    probability = self.__m_infer_hop()
-                    if probability is not None:
-                        self.__m_store_hop(probability, queue_hops)
-                    hops += 1
+            for _ in self.__m_source.m_hops(samples, self.__m_hop):
+                probability = self.__m_infer_hop()
+                if probability is not None:
+                    self.__m_store_hop(probability, queue_hops)
+                hops += 1
             return hops
         except Exception:
             return 0

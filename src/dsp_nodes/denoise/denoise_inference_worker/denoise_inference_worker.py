@@ -13,6 +13,7 @@ from src.dsp_math import (
     DspUnitConverter,
     LateHopMonitor,
     MonoHopFramer,
+    ResampledHopSource,
     SpscRingBuffer,
     StreamingResampler,
 )
@@ -58,6 +59,9 @@ class DenoiseInferenceWorker:
             self.__m_to_model: StreamingResampler = StreamingResampler()
             self.__m_to_host: StreamingResampler = StreamingResampler()
             self.__m_framer: MonoHopFramer = MonoHopFramer(self.HOP)
+            self.__m_source: ResampledHopSource = ResampledHopSource(
+                self.__m_to_model, self.__m_framer
+            )
             self.__m_hop_in: np.ndarray = np.zeros(self.HOP, np.float32)
             self.__m_hop_out: np.ndarray = np.zeros(self.HOP, np.float32)
             self.__m_host_rate: int = self.RATE
@@ -290,16 +294,10 @@ class DenoiseInferenceWorker:
                 return 0
             samples = self.__m_drained[:count]
             self.__m_input.m_read_into(samples)
-            if not self.__m_to_model.m_is_identity():
-                samples = self.__m_to_model.m_process(samples)
             hops = 0
-            position = 0
-            total = int(samples.shape[0])
-            while position < total:
-                position += self.__m_framer.m_push(samples[position:], total - position)
-                while self.__m_framer.m_pop_hop(self.__m_hop_in):
-                    self.__m_run_hop()
-                    hops += 1
+            for _ in self.__m_source.m_hops(samples, self.__m_hop_in):
+                self.__m_run_hop()
+                hops += 1
             return hops
         except Exception as exc:
             if not self.__m_fault:  # once, not for every block

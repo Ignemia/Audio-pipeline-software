@@ -582,7 +582,7 @@ simply-voice/
     │   high_pass_slope_crossfader, high_pass_sos_designer, i_curve_interpolator, k_weighting_loudness_meter,
     │   late_hop_monitor, level_meter, mel_filterbank, mono_hop_framer,
     │   monotone_spline_interpolator, one_pole_smoother, packet_timing_dll, parameter_smoother, parametric_crossfader,
-    │   polyline_interpolator, resampler_constants, ring_buffer_constants, ring_buffer_keys, ring_buffer_metrics, ring_copy,
+    │   polyline_interpolator, resampled_hop_source, resampler_constants, ring_buffer_constants, ring_buffer_keys, ring_buffer_metrics, ring_copy,
     │   sample_sanitizer, scratch_buffer, scratch_buffer_set, silence_sleep_controller, sliding_window_min, smoothed_high_pass_cascade, soft_knee_curve,
     │   sos_response_evaluator, spsc_ring_buffer, step_declicker, stft_frame_processor, streaming_resampler, sub_window_minimum,
     │   switchable_sos_filter, true_peak_oversampler, variable_rate_resampler, window_factory
