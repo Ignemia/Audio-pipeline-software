@@ -262,15 +262,17 @@ class SpeechGateNode(
             pass
 
     def m_sync_from(self, source: AudioNode) -> bool:
-        """Copy parameters only; detector state is not copied, so warm-up restarts."""
+        """Copy parameters only; the detector warms up again when it or the audio path changed."""
         try:
+            old_geometry = (self.__m_cfg.m_lookahead_ms, self.__m_cfg.m_gate_mode)
             wanted, own = source.m_get_all_parameters(), self.m_parameters
             is_same = all(wanted.get(key) == own.get(key) for key in (P.BACKEND, P.MODEL_PATH))
             restored = is_same or Sgate_Switch_Detector(
                 self.__m_engine, self.__m_cfg, own, wanted, is_restored=True
             ).m_is_ok()
             copied = super().m_sync_from(source)
-            return self.__m_engine.m_restart() and copied and restored
+            moved = (self.__m_cfg.m_lookahead_ms, self.__m_cfg.m_gate_mode) != old_geometry
+            return (not moved or self.__m_engine.m_restart()) and copied and restored
         except Exception:
             return False
         finally:

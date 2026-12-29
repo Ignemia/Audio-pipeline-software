@@ -83,8 +83,26 @@ class TestSpeechGateShadow:
             if clone is not None:
                 clone.m_stop_async_worker()
 
+    def test_slider_step_while_soloed_keeps_the_detector_warm(self) -> None:
+        """A threshold or time copied to the clone starts no new warm-up; its decision stays."""
+        try:
+            node = H.s_Make(ScriptedVadRunner(H.s_Flat(400, 0.95), K.HOP_20MS))
+            clone = H.s_Make(ScriptedVadRunner(H.s_Flat(400, 0.95), K.HOP_20MS))
+            H.s_Run(clone, H.s_Tone(1.0))
+            assert H.s_Metric(clone, "speech_active") is True
+            assert node.m_set_parameter(K.KEY_HANGOVER, 400.0).m_is_ok()
+            assert clone.m_sync_from(node)
+            assert clone.m_get_parameter(K.KEY_HANGOVER).m_get_data() == 400.0
+            clone.m_process(H.s_Tone(0.0027))
+            assert H.s_Metric(clone, K.TEL_WARMUP) == 0
+            assert H.s_Metric(clone, "speech_active") is True
+        except Exception:
+            raise
+        finally:
+            pass
+
     def test_sync_from_copies_params_but_restarts_warmup(self) -> None:
-        """m_sync_from copies parameters; detector state is NOT copied: warm-up restarts at 10."""
+        """A new lookahead is copied, the detector state is not: warm-up restarts at 10."""
         try:
             node = H.s_Make(ScriptedVadRunner(H.s_Flat(400, 0.95), K.HOP_20MS))
             clone = node.m_create_audition_clone()
