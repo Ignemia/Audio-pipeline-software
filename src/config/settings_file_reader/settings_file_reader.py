@@ -2,8 +2,10 @@
 
 import json
 import math
+import time
 from pathlib import Path
 
+from src.common import AtomicFileWriter
 from src.config.settings_document_reader import SettingsDocumentReader
 from src.config.settings_file_content import SettingsFileContent
 from src.config.settings_node_rules import SettingsNodeRules
@@ -17,7 +19,11 @@ class SettingsFileReader:
 
     @staticmethod
     def s_Read(file_path: Path) -> ServiceResult[SettingsFileContent]:
-        """Read, size-check, JSON-decode, migrate, and validate a settings file."""
+        """Read, size-check, JSON-decode, migrate, and validate a settings file.
+
+        The code ERROR says that the file could not be read, so its content may be good; any
+        other code that the content cannot be used.
+        """
         try:
             try:
                 file_size = file_path.stat().st_size
@@ -26,7 +32,7 @@ class SettingsFileReader:
                         f"{StorageConstants.MSG_FILE_TOO_LARGE}: {file_size}",
                         code=StatusCode.INVALID_PARAMETER,
                     )
-                raw_text = file_path.read_text(encoding=StorageConstants.READ_ENCODING)
+                raw_text = SettingsFileReader.s_ReadText(file_path)
             except OSError as exc:
                 return ServiceResult.s_Err(
                     f"{StorageConstants.MSG_READ_ERR} '{file_path}': {exc}",
@@ -48,13 +54,31 @@ class SettingsFileReader:
             reading = SettingsDocumentReader.s_Read(decoded)
             parsed = reading.m_get_data()
             if reading.m_is_err() or parsed is None:
-                return reading.m_as_error()
+                return ServiceResult.s_Err(
+                    reading.m_get_message(), code=StatusCode.INVALID_PARAMETER
+                )
             return ServiceResult.s_Ok(SettingsFileContent(parsed, raw_text))
         except Exception as exc:
+            is_unread = isinstance(exc, MemoryError)
             return ServiceResult.s_Err(
                 f"{StorageConstants.MSG_READ_ERR} '{file_path}': {exc}",
-                code=StatusCode.ERROR,
+                code=StatusCode.ERROR if is_unread else StatusCode.INVALID_PARAMETER,
             )
+        finally:
+            pass
+
+    @staticmethod
+    def s_ReadText(file_path: Path) -> str:
+        """Return the text of a file; a virus scanner or a backup may hold it for a moment."""
+        try:
+            for _ in range(1, AtomicFileWriter.REPLACE_ATTEMPTS):
+                try:
+                    return file_path.read_text(encoding=StorageConstants.READ_ENCODING)
+                except PermissionError:
+                    time.sleep(AtomicFileWriter.REPLACE_PAUSE_S)
+            return file_path.read_text(encoding=StorageConstants.READ_ENCODING)
+        except Exception:
+            raise
         finally:
             pass
 

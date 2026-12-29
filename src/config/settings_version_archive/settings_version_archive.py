@@ -5,6 +5,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from src.common import AtomicFileWriter
+from src.config.settings_file_reader import SettingsFileReader
 from src.config.settings_json_keys import SettingsJsonKeys
 from src.config.settings_schema_constants import SettingsSchemaConstants
 from src.config.storage_constants import StorageConstants
@@ -137,14 +138,19 @@ class SettingsVersionArchive:
             pass
 
     def m_read_newer_version(self) -> int:
-        """Return the schema version of a file that a newer app wrote, 0 for any other."""
+        """Return the schema version of a file that a newer app wrote, 0 for any other.
+
+        Raises OSError when the file cannot be read.
+        """
         try:
             if self.__m_path.stat().st_size > StorageConstants.MAX_SETTINGS_FILE_BYTES:
                 return 0
-            raw = json.loads(self.__m_path.read_text(encoding=StorageConstants.READ_ENCODING))
+            raw = json.loads(SettingsFileReader.s_ReadText(self.__m_path))
             version = raw.get(SettingsJsonKeys.SCHEMA_VERSION) if isinstance(raw, dict) else None
             newest = SettingsSchemaConstants.CURRENT_SCHEMA_VERSION
             return version if isinstance(version, int) and version > newest else 0
+        except OSError:
+            raise
         except Exception:
             return 0
         finally:
