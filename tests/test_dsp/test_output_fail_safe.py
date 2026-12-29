@@ -6,6 +6,9 @@ import numpy as np
 import pytest
 
 from src.dsp_core import AudioNode
+from src.dsp_math import ScratchBuffer
+from src.dsp_nodes.compressor import CompressorNode
+from src.dsp_nodes.compressor.compressor_scratch_bank import CompressorScratchBank
 from src.dsp_nodes.limiter import PeakLimiterNode
 from src.dsp_nodes.mic_input import MicInputNode
 from src.dsp_nodes.virtual_output import VirtualOutputNode
@@ -77,6 +80,42 @@ class TestOutputFailSafe:
             assert node.m_set_parameter("gain", C.ATTENUATE_DB).m_is_ok()
             self.c_BreakGain(monkeypatch)
             self.c_AssertFailSafe(node, C.ATTENUATED_PEAK)
+        except Exception:
+            raise
+        finally:
+            pass
+
+    @pytest.mark.parametrize("factory", [VirtualOutputNode, MicInputNode])
+    def test_a_buffer_that_cannot_grow_is_a_fault(
+        self, factory: Callable[[], AudioNode], monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """Without room for the block, raw sound must not pass as a success."""
+        try:
+            node = factory()
+
+            def Refuse_To_Grow(*_args: object) -> np.ndarray:
+                """Stand for a machine without free memory."""
+                try:
+                    raise MemoryError("no room")
+                finally:
+                    pass
+
+            monkeypatch.setattr(ScratchBuffer, "s_Ensure", staticmethod(Refuse_To_Grow))
+            self.c_AssertFailSafe(node, 1.0)
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_a_compressor_buffer_that_cannot_grow_is_counted(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """The compressor reports the block as a fault too."""
+        try:
+            node = CompressorNode()
+            monkeypatch.setattr(CompressorScratchBank, "m_ensure", lambda _bank, _count: False)
+            node.m_process(np.zeros(C.BLOCK, dtype=np.float32))
+            assert node.m_get_fault_state().m_get_total_failures() == 1
         except Exception:
             raise
         finally:

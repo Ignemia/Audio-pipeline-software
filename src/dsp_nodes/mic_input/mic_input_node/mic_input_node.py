@@ -101,17 +101,6 @@ class MicInputNode(AudioNode):
         finally:
             pass
 
-    def __m_ensure_scratch_capacity(self, block_len: int) -> bool:
-        """Grow pre-allocated scratch buffers only when block size exceeds capacity."""
-        try:
-            self.__m_scratch = ScratchBuffer.s_Ensure(self.__m_scratch, block_len)
-            self.__m_out_buf = ScratchBuffer.s_Ensure(self.__m_out_buf, block_len)
-            return True
-        except Exception:
-            return False
-        finally:
-            pass
-
     def m_set_sample_rate(self, sample_rate: int) -> ServiceResult[bool]:
         """Reconfigure DC blocker and smoother coefficients on sample rate change."""
         try:
@@ -275,8 +264,8 @@ class MicInputNode(AudioNode):
             block_length = int(audio_buffer.shape[0])
             if block_length <= 0:
                 return audio_buffer
-            if not self.__m_ensure_scratch_capacity(block_length):
-                return audio_buffer
+            self.__m_scratch = ScratchBuffer.s_Ensure(self.__m_scratch, block_length)
+            self.__m_out_buf = ScratchBuffer.s_Ensure(self.__m_out_buf, block_length)
             SampleSanitizer.s_SanitizeInto(audio_buffer, self.__m_scratch)
             self.__m_block_dc(block_length)
             if not self.__m_gain.m_process_inplace(self.__m_out_buf, block_length):

@@ -87,16 +87,6 @@ class VirtualOutputNode(AudioNode):
         finally:
             pass
 
-    def __m_ensure_scratch_capacity(self, block_len: int) -> bool:
-        """Grow pre-allocated buffers only when block length increases."""
-        try:
-            self.__m_out_buf = ScratchBuffer.s_Ensure(self.__m_out_buf, block_len)
-            return True
-        except Exception:
-            return False
-        finally:
-            pass
-
     def m_get_clipped_samples(self) -> int:
         """Return cumulative sample count clipped at +-1.0 hardware boundary."""
         try:
@@ -231,8 +221,7 @@ class VirtualOutputNode(AudioNode):
             block_length = int(audio_buffer.shape[0])
             if block_length <= 0:
                 return audio_buffer
-            if not self.__m_ensure_scratch_capacity(block_length):
-                return audio_buffer
+            self.__m_out_buf = ScratchBuffer.s_Ensure(self.__m_out_buf, block_length)
             SampleSanitizer.s_SanitizeInto(audio_buffer, self.__m_out_buf)
             if not self.__m_gain.m_process_inplace(self.__m_out_buf, block_length):
                 raise RuntimeError("GainStage.m_process_inplace reported failure")
