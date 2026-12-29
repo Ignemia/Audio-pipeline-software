@@ -64,15 +64,6 @@ class BrowserAudioStreamService(IMonitorBlockSink):
         finally:
             pass
 
-    def m_get_chunk_frames(self) -> int:
-        """Return default frame count per HTTP PCM chunk."""
-        try:
-            return self.__m_chunk_frames
-        except Exception:
-            return BrowserStreamConstants.STREAM_CHUNK_FRAMES
-        finally:
-            pass
-
     def m_begin_session(self) -> int:
         """Start a new single-consumer HTTP stream session, superseding any stale listener."""
         try:
