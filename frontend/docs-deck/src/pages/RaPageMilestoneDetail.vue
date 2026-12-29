@@ -50,7 +50,7 @@ const progress = computed(() => milestoneProgress(milestone.value?.tasks ?? []))
         :value="milestone.id"
         @change="emit('navigate', { page: 'milestone', m: ($event.target as HTMLSelectElement).value, tab: activeTab })"
       >
-        <option v-for="ms in milestones" :key="ms.id" :value="ms.id">{{ ms.label }}: {{ plainText(ms.title) }}</option>
+        <option v-for="option in milestones" :key="option.id" :value="option.id">{{ option.label }}: {{ plainText(option.title) }}</option>
       </select>
       <button type="button" class="ra-btn ra-btn--sm" @click="emit('navigate', { page: 'milestones' })">All Milestones</button>
     </div>
@@ -101,12 +101,12 @@ const progress = computed(() => milestoneProgress(milestone.value?.tasks ?? []))
         </div>
         <ul class="ra-task-list">
           <li
-            v-for="(d, i) in task.deliverables"
+            v-for="(deliverable, i) in task.deliverables"
             :key="i"
             class="ra-task-list__item"
-            :class="{ 'is-done': d.done }"
+            :class="{ 'is-done': deliverable.done }"
           >
-            {{ d.done ? '[x]' : '[ ]' }} <RaRichText :text="d.text" />
+            {{ deliverable.done ? '[x]' : '[ ]' }} <RaRichText :text="deliverable.text" />
           </li>
         </ul>
       </article>

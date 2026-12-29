@@ -62,15 +62,15 @@ function close(): void {
       </div>
       <div class="ra-settings__title">Playback devices (can receive the stream)</div>
       <div class="ra-vout__list">
-        <button v-for="d in playback" :key="`o-${d.index}`" type="button" class="ra-vout__item" :disabled="busy" @click="pick(d.name)">
-          <span>🔈 {{ d.name }}</span><span class="ra-vout__item-tag">Use as virtual input</span>
+        <button v-for="device in playback" :key="`o-${device.index}`" type="button" class="ra-vout__item" :disabled="busy" @click="pick(device.name)">
+          <span>🔈 {{ device.name }}</span><span class="ra-vout__item-tag">Use as virtual input</span>
         </button>
         <div v-if="playback.length === 0" class="ra-vout__hint">{{ noPlaybackText() }}</div>
       </div>
       <div v-if="recording.length > 0" class="ra-settings__title">Recording devices (cannot receive the stream)</div>
       <div v-if="recording.length > 0" class="ra-vout__list">
-        <button v-for="d in recording" :key="`i-${d.index}`" type="button" class="ra-vout__item is-recording" :disabled="busy" @click="warnAbout(d)">
-          <span>🎙 {{ d.name }}</span><span class="ra-vout__item-tag">Recording device</span>
+        <button v-for="device in recording" :key="`i-${device.index}`" type="button" class="ra-vout__item is-recording" :disabled="busy" @click="warnAbout(device)">
+          <span>🎙 {{ device.name }}</span><span class="ra-vout__item-tag">Recording device</span>
         </button>
       </div>
       <div v-if="pendingInput" ref="warningRef" class="ra-vout__confirm">

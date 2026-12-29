@@ -80,7 +80,7 @@ function isLinked(src: string, dst: string): boolean {
         <text :x="box.x + 10" :y="box.y + 32" class="ra-plan-box__meta">
           «{{ box.cls.stereotype }}» · {{ box.cls.change }}{{ inCode.has(box.cls.name) ? ' · ✓ in code' : '' }}
         </text>
-        <text v-for="(line, li) in box.lines" :key="li" :x="box.x + 10" :y="box.y + 52 + li * 15" class="ra-plan-box__line">{{ line }}</text>
+        <text v-for="(line, lineIndex) in box.lines" :key="lineIndex" :x="box.x + 10" :y="box.y + 52 + lineIndex * 15" class="ra-plan-box__line">{{ line }}</text>
       </g>
   </RaPanZoomCanvas>
 </template>

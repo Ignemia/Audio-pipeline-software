@@ -31,7 +31,7 @@ const phaseMilestones = computed(() =>
   <div v-if="phase" class="ra-ctrl-stack">
     <div class="ra-flex-row ra-flex-row--between">
       <select class="ra-field-input ra-deck-select" aria-label="Phase" :value="phase.id" @change="emit('navigate', { page: 'phase', p: ($event.target as HTMLSelectElement).value })">
-        <option v-for="ph in phases" :key="ph.id" :value="ph.id">Phase {{ ph.number }}: {{ plainText(ph.title) }}</option>
+        <option v-for="option in phases" :key="option.id" :value="option.id">Phase {{ option.number }}: {{ plainText(option.title) }}</option>
       </select>
       <button type="button" class="ra-btn ra-btn--sm" @click="emit('navigate', { page: 'main' })">Back to Main Hub</button>
     </div>
@@ -46,9 +46,9 @@ const phaseMilestones = computed(() =>
 
     <section class="ra-deck-grid">
       <RaMilestoneCard
-        v-for="ms in phaseMilestones"
-        :key="ms.id"
-        :milestone="ms"
+        v-for="milestone in phaseMilestones"
+        :key="milestone.id"
+        :milestone="milestone"
         @open="emit('navigate', { page: 'milestone', m: $event })"
       />
     </section>

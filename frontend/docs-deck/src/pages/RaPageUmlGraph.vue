@@ -79,7 +79,7 @@ function showApplication(): void {
       <input v-model="search" class="ra-field-input" placeholder="Filter name, task or function..." aria-label="Filter by name, description or function" />
       <select v-model="moduleFilter" class="ra-field-input" aria-label="Module">
         <option value="all">All Modules ({{ allModules.length }})</option>
-        <option v-for="m in allModules" :key="m" :value="m">{{ m }}</option>
+        <option v-for="moduleName in allModules" :key="moduleName" :value="moduleName">{{ moduleName }}</option>
       </select>
 
       <p v-if="filteredClasses.length === 0">No class found for {{ filterText }}.</p>
@@ -141,15 +141,15 @@ function showApplication(): void {
         <p v-else class="ra-text-dim">This class has no functions.</p>
         <div class="ra-flex-row ra-flex-row--wrap ra-flex-row--below">
           <button
-            v-for="m in activeClass.methods"
-            :key="m.name"
+            v-for="method in activeClass.methods"
+            :key="method.name"
             type="button"
             class="ra-method-chip"
-            :class="{ 'is-active': activeMethodName === m.name }"
-            @click="emit('navigate', { page: 'uml', cls: activeClass.id, fn: m.name })"
+            :class="{ 'is-active': activeMethodName === method.name }"
+            @click="emit('navigate', { page: 'uml', cls: activeClass.id, fn: method.name })"
           >
-            {{ m.name }}{{ m.signature }}
-            <span v-if="m.doc" class="ra-method-chip__doc">{{ m.doc }}</span>
+            {{ method.name }}{{ method.signature }}
+            <span v-if="method.doc" class="ra-method-chip__doc">{{ method.doc }}</span>
           </button>
         </div>
       </div>

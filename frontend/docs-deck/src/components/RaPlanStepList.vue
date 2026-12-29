@@ -40,10 +40,10 @@ function toggleStep(stepId: string): void {
         </div>
       </div>
       <ul class="ra-plan-attr-list">
-        <li v-for="f in step.files" :key="f"><code class="ra-plan-mono">{{ f }}</code></li>
+        <li v-for="file in step.files" :key="file"><code class="ra-plan-mono">{{ file }}</code></li>
       </ul>
       <div v-if="step.tests.length" class="ra-plan-chip-row">
-        <span v-for="t in step.tests" :key="t" class="ra-plan-chip">{{ t }}</span>
+        <span v-for="testId in step.tests" :key="testId" class="ra-plan-chip">{{ testId }}</span>
       </div>
       <code class="ra-plan-mono ra-text-dim">gate: {{ step.gate }}</code>
     </li>

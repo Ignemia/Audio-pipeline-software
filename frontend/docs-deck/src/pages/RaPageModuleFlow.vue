@@ -163,7 +163,7 @@ onMounted(async () => {
         @input="onSearchInput"
       />
       <datalist id="ra-modcanvas-modules">
-        <option v-for="m in visibleModules" :key="m.module" :value="m.module" />
+        <option v-for="entry in visibleModules" :key="entry.module" :value="entry.module" />
       </datalist>
       <button type="button" class="ra-btn ra-btn--sm" @click="setAllExpanded(true)">Expand all</button>
       <button type="button" class="ra-btn ra-btn--sm" @click="setAllExpanded(false)">Collapse all</button>

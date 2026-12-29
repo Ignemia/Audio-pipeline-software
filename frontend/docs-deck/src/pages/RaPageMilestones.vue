@@ -52,9 +52,9 @@ const filtered = computed(() =>
 
     <div class="ra-deck-grid">
       <RaMilestoneCard
-        v-for="ms in filtered"
-        :key="ms.id"
-        :milestone="ms"
+        v-for="milestone in filtered"
+        :key="milestone.id"
+        :milestone="milestone"
         @open="emit('navigate', { page: 'milestone', m: $event })"
       />
     </div>

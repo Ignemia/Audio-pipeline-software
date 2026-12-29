@@ -16,7 +16,7 @@ const summary = computed(() => OVERARCHING_PRESETS[settingsDraft.overarching]?.s
     <div class="ra-settings__title">Set Up Everything at Once</div>
     <div class="ra-profile-card">
       <select v-select-face id="ra-global-overarching-select" class="ra-profile-card__select" aria-label="Application preset" :value="settingsDraft.overarching" @change="onSelectGlobalOverarching(($event.target as HTMLSelectElement).value)">
-        <option v-for="o in OVERARCHING_OPTIONS" :key="o.value" :value="o.value">{{ o.label }}</option>
+        <option v-for="option in OVERARCHING_OPTIONS" :key="option.value" :value="option.value">{{ option.label }}</option>
       </select>
       <div id="ra-overarching-summary" class="ra-profile-card__summary">{{ summary }}</div>
     </div>

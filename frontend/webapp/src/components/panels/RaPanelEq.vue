@@ -144,7 +144,7 @@ function toggleV(): void {
             @change="onBandCountTyped(target($event))"
             @keydown.enter="target($event).blur()">
           <div class="ra-eq__chips" role="group" aria-label="Number of bands">
-            <button v-for="n in BAND_COUNT_CHOICES" :key="n" type="button" class="ra-eq__chip" :class="{ 'is-active': count === n }" :aria-pressed="count === n" @click="changeEqBandCount(n)">{{ n }}</button>
+            <button v-for="choice in BAND_COUNT_CHOICES" :key="choice" type="button" class="ra-eq__chip" :class="{ 'is-active': count === choice }" :aria-pressed="count === choice" @click="changeEqBandCount(choice)">{{ choice }}</button>
           </div>
         </div>
       </div>
@@ -154,7 +154,7 @@ function toggleV(): void {
           <div class="ra-eq__curve-box">
             <label class="ra-eq__curve-label" for="ra-eq-curve-select" title="Interpolation curve algorithm between EQ band points">Curve:</label>
             <select v-select-face id="ra-eq-curve-select" class="ra-eq__curve-select" :value="curveType" @change="nodeState.curveType = target($event).value">
-              <option v-for="c in EQ_CURVE_CHOICES" :key="c.value" :value="c.value">{{ c.label }}</option>
+              <option v-for="curve in EQ_CURVE_CHOICES" :key="curve.value" :value="curve.value">{{ curve.label }}</option>
             </select>
           </div>
           <div class="ra-eq__locks">

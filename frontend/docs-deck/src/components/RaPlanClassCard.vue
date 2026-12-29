@@ -31,17 +31,17 @@ const emit = defineEmits<{
     <code class="ra-plan-mono">{{ cls.module }}</code>
     <p class="ra-text-dim">{{ cls.doc }}</p>
     <ul v-if="cls.attributes.length" class="ra-plan-attr-list">
-      <li v-for="(a, i) in cls.attributes" :key="i"><code class="ra-plan-mono">{{ a }}</code></li>
+      <li v-for="(attribute, i) in cls.attributes" :key="i"><code class="ra-plan-mono">{{ attribute }}</code></li>
     </ul>
     <table v-if="cls.methods.length" class="ra-plan-table">
       <thead>
         <tr><th>Method</th><th>Signature</th><th>Purpose</th></tr>
       </thead>
       <tbody>
-        <tr v-for="m in cls.methods" :key="m.name">
-          <td><code class="ra-plan-mono">{{ m.name }}</code></td>
-          <td><code class="ra-plan-mono">{{ m.signature }}</code></td>
-          <td>{{ m.doc }}</td>
+        <tr v-for="method in cls.methods" :key="method.name">
+          <td><code class="ra-plan-mono">{{ method.name }}</code></td>
+          <td><code class="ra-plan-mono">{{ method.signature }}</code></td>
+          <td>{{ method.doc }}</td>
         </tr>
       </tbody>
     </table>

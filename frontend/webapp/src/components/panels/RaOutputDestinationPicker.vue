@@ -69,7 +69,7 @@ usePolling(refreshOutputRouting, OUTPUT_ROUTING_POLL_MS, () => connection.online
       <span class="ra-param-card__value ra-vout__status" :class="status.cls">{{ status.text }}</span>
     </div>
     <select v-select-face aria-label="Stream Into Virtual Input" id="ra-output-dest-select" class="ra-param-card__select" :disabled="!connection.online" :value="outputRouting.masterDevice" @change="onSelect">
-      <option v-for="o in options" :key="o.value" :value="o.value">{{ o.label }}</option>
+      <option v-for="option in options" :key="option.value" :value="option.value">{{ option.label }}</option>
     </select>
     <div class="ra-vout__row">
       <button type="button" class="ra-btn ra-btn--secondary ra-vout__add" :disabled="!connection.online" @click="outputRouting.addOpen = true">＋ Add a new virtual input…</button>
@@ -79,7 +79,7 @@ usePolling(refreshOutputRouting, OUTPUT_ROUTING_POLL_MS, () => connection.online
     </div>
     <div v-if="isMissing" class="ra-vout__hint">Nothing is being sent. Connect the device, then press “↻ Refresh devices”.</div>
     <div v-if="userFlags.length > 0" class="ra-vout__flags">
-      <span v-for="n in userFlags" :key="n" class="ra-vout__flag">{{ n }}<button type="button" class="ra-vout__flag-close" :title="`Stop treating ${n} as a virtual input`" @click="unflagVirtualInput(n)">✕</button></span>
+      <span v-for="name in userFlags" :key="name" class="ra-vout__flag">{{ name }}<button type="button" class="ra-vout__flag-close" :title="`Stop treating ${name} as a virtual input`" @click="unflagVirtualInput(name)">✕</button></span>
     </div>
   </div>
 </template>

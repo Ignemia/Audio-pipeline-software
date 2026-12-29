@@ -46,7 +46,7 @@ const smoothing = computed(() => smoothingSlider(settings.value.gainSmoothMs));
             <span id="ra-val-input-mic-badge" class="ra-param-card__value">{{ micBadge }}</span>
           </div>
           <select v-select-face aria-label="Recording Input Microphone" id="ra-input-mic-select" class="ra-param-card__select" @change="handleInputMicChange(inputValue($event))">
-            <option v-for="o in micOptions" :key="o.value" :value="o.value" :selected="o.value === selectedValue">{{ o.label }}</option>
+            <option v-for="option in micOptions" :key="option.value" :value="option.value" :selected="option.value === selectedValue">{{ option.label }}</option>
           </select>
           <div v-if="isLowQuality" id="ra-input-mic-quality" class="ra-hint">{{ LOW_QUALITY_MIC_HINT }}</div>
         </div>

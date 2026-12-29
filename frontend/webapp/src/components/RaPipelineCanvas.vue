@@ -85,10 +85,10 @@ onBeforeUnmount(drag.stop);
 <template>
   <main id="ra-canvas-bg" class="ra-graph__canvas" @scroll="scheduleDraw" @contextmenu.prevent="onContextMenu">
     <svg id="ra-wires-svg" ref="svgRef" class="ra-wires">
-      <g v-for="w in wires" :key="w.id" class="ra-wires__group" @pointerdown="onWirePress" @click.stop="onWireClick(w.id)">
+      <g v-for="wire in wires" :key="wire.id" class="ra-wires__group" @pointerdown="onWirePress" @click.stop="onWireClick(wire.id)">
         <title>{{ WIRE_TITLE }}</title>
-        <path :d="w.d" class="ra-wires__hitbox" />
-        <path :d="w.d" class="ra-wires__path" :class="{ 'ra-wires__path--anc': w.isAnc }" />
+        <path :d="wire.d" class="ra-wires__hitbox" />
+        <path :d="wire.d" class="ra-wires__path" :class="{ 'ra-wires__path--anc': wire.isAnc }" />
       </g>
       <path v-if="tempWire" :d="tempPath" class="ra-wires__temp" :class="{ 'ra-wires__temp--anc': tempWire.isAnc }" />
     </svg>
@@ -99,27 +99,27 @@ onBeforeUnmount(drag.stop);
       @pointerdown="onPointerDown"
     >
       <RaNodeCard
-        v-for="c in cards"
-        :key="c.id"
-        :meta="c.meta"
-        :view="c.view"
-        :position="cardPlace(c.id)"
-        :hidden="!activeNodes.has(c.id)"
-        :locked="isNodeLocked(c.id)"
-        :monitored="appliedMonitor.has(c.id)"
-        :selected="ui.selectedNodeId === c.id"
-        :bypassed="Boolean(nodeStates[c.id].bypassed)"
-        :dragging="draggingId === c.id"
-        :fault-state="c.fault"
-        :fault-badge="c.faultBadge"
-        :fault-tooltip="c.faultTooltip"
-        :docks="docks[c.id] ?? {}"
-        :wired="wiredInputs[c.id] ?? []"
-        :active-pin="activePin && activePin.node === c.id ? activePin.pin : null"
-        :hover-pin="hoverPin && hoverPin.node === c.id ? hoverPin.pin : null"
-        @open="(shift) => onCardOpen(c.id, shift)"
+        v-for="card in cards"
+        :key="card.id"
+        :meta="card.meta"
+        :view="card.view"
+        :position="cardPlace(card.id)"
+        :hidden="!activeNodes.has(card.id)"
+        :locked="isNodeLocked(card.id)"
+        :monitored="appliedMonitor.has(card.id)"
+        :selected="ui.selectedNodeId === card.id"
+        :bypassed="Boolean(nodeStates[card.id].bypassed)"
+        :dragging="draggingId === card.id"
+        :fault-state="card.fault"
+        :fault-badge="card.faultBadge"
+        :fault-tooltip="card.faultTooltip"
+        :docks="docks[card.id] ?? {}"
+        :wired="wiredInputs[card.id] ?? []"
+        :active-pin="activePin && activePin.node === card.id ? activePin.pin : null"
+        :hover-pin="hoverPin && hoverPin.node === card.id ? hoverPin.pin : null"
+        @open="(shift) => onCardOpen(card.id, shift)"
         @toggle-monitor="toggleGeneralMonitorNode"
-        @pin-down="(pin, ev) => onPinDown(c.id, pin, ev)"
+        @pin-down="(pin, ev) => onPinDown(card.id, pin, ev)"
       />
     </div>
     <RaGraphContextMenu />

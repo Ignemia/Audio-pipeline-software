@@ -20,27 +20,27 @@ function close(): void {
     close-title="Close" @close="close">
     <div class="ra-modal__body">
       <div id="ra-import-report-summary" class="ra-import__summary">
-        <span v-for="c in chips" :key="c.action" class="ra-import__chip" :class="`ra-import__chip--${c.action}`">
-          <span>{{ c.label }}</span><span class="ra-import__chip-count">{{ c.count }}</span>
+        <span v-for="chip in chips" :key="chip.action" class="ra-import__chip" :class="`ra-import__chip--${chip.action}`">
+          <span>{{ chip.label }}</span><span class="ra-import__chip-count">{{ chip.count }}</span>
         </span>
       </div>
       <div id="ra-import-report-notes" class="ra-import__notes">
-        <div v-for="(n, i) in notes" :key="i">• {{ n }}</div>
+        <div v-for="(note, i) in notes" :key="i">• {{ note }}</div>
       </div>
       <div id="ra-import-report-groups">
         <template v-if="groups.length > 0">
           <div class="ra-import__row ra-import__row--head">
             <span>Setting</span><span>Result</span><span>In the file</span><span>Now used</span><span>Why</span>
           </div>
-          <div v-for="g in groups" :key="`${g.section}::${g.title}`" class="ra-import__group">
-            <div class="ra-import__group-title"><span>{{ g.title }}</span><span>{{ g.section }} · {{ g.rows.length }}</span></div>
+          <div v-for="group in groups" :key="`${group.section}::${group.title}`" class="ra-import__group">
+            <div class="ra-import__group-title"><span>{{ group.title }}</span><span>{{ group.section }} · {{ group.rows.length }}</span></div>
             <div class="ra-import__rows">
-              <div v-for="(r, i) in g.rows" :key="i" class="ra-import__row">
-                <span class="ra-import__cell ra-import__path" :title="r.path">{{ r.name }}</span>
-                <span class="ra-import__cell ra-import__action" :class="`ra-import__action--${r.action}`">{{ r.result }}</span>
-                <span class="ra-import__cell">{{ r.from }}</span>
-                <span class="ra-import__cell">{{ r.to }}</span>
-                <span class="ra-import__cell">{{ r.reason }}</span>
+              <div v-for="(row, i) in group.rows" :key="i" class="ra-import__row">
+                <span class="ra-import__cell ra-import__path" :title="row.path">{{ row.name }}</span>
+                <span class="ra-import__cell ra-import__action" :class="`ra-import__action--${row.action}`">{{ row.result }}</span>
+                <span class="ra-import__cell">{{ row.from }}</span>
+                <span class="ra-import__cell">{{ row.to }}</span>
+                <span class="ra-import__cell">{{ row.reason }}</span>
               </div>
             </div>
           </div>

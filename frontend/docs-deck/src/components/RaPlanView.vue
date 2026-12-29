@@ -98,8 +98,8 @@ const statusTone = computed<PillTone>(() => (doc.value ? STATUS_TONE[doc.value.s
   <div v-else-if="state === 'none'" class="ra-deck-card">No plan data for this milestone (docs/deck_data/plans/).</div>
   <div v-else-if="state === 'ready' && !doc && failedFiles.length === 0" class="ra-deck-card" role="alert">
     <span>There is no plan "{{ task }}" for this milestone. </span>
-    <button v-for="d in docs" :key="d.task_id" type="button" class="ra-btn ra-btn--sm" @click="emit('pick-task', d.task_id)">
-      {{ d.task_id }} · {{ d.status }}
+    <button v-for="plan in docs" :key="plan.task_id" type="button" class="ra-btn ra-btn--sm" @click="emit('pick-task', plan.task_id)">
+      {{ plan.task_id }} · {{ plan.status }}
     </button>
   </div>
   <div v-else-if="state === 'error' || !doc" class="ra-deck-card" role="alert">
@@ -110,14 +110,14 @@ const statusTone = computed<PillTone>(() => (doc.value ? STATUS_TONE[doc.value.s
     <div v-if="failedFiles.length > 0" class="ra-deck-card ra-text-dim">Some plan files failed to load: {{ failedFiles.join(', ') }}</div>
     <div v-if="docs.length > 1" class="ra-plan-chip-row">
       <button
-        v-for="d in docs"
-        :key="d.task_id"
+        v-for="plan in docs"
+        :key="plan.task_id"
         type="button"
         class="ra-btn ra-btn--sm"
-        :class="{ 'ra-btn--primary': d.task_id === doc.task_id }"
-        @click="emit('pick-task', d.task_id)"
+        :class="{ 'ra-btn--primary': plan.task_id === doc.task_id }"
+        @click="emit('pick-task', plan.task_id)"
       >
-        {{ d.task_id }} · {{ d.status }}
+        {{ plan.task_id }} · {{ plan.status }}
       </button>
     </div>
     <section class="ra-deck-card">
@@ -131,7 +131,7 @@ const statusTone = computed<PillTone>(() => (doc.value ? STATUS_TONE[doc.value.s
       <p>{{ doc.summary }}</p>
       <code class="ra-plan-mono ra-text-dim">{{ doc.source_md }}</code>
       <div class="ra-plan-chip-row">
-        <a v-for="r in doc.research" :key="r.id" class="ra-plan-chip" :href="r.url" target="_blank" rel="noopener">[{{ r.id }}] {{ r.label }}</a>
+        <a v-for="source in doc.research" :key="source.id" class="ra-plan-chip" :href="source.url" target="_blank" rel="noopener">[{{ source.id }}] {{ source.label }}</a>
       </div>
     </section>
 
@@ -161,7 +161,7 @@ const statusTone = computed<PillTone>(() => (doc.value ? STATUS_TONE[doc.value.s
     <section class="ra-deck-card">
       <strong>Decisions</strong>
       <ul class="ra-plan-attr-list">
-        <li v-for="d in doc.decisions" :key="d.id"><strong>{{ d.id }}</strong> — {{ d.text }}</li>
+        <li v-for="decision in doc.decisions" :key="decision.id"><strong>{{ decision.id }}</strong> — {{ decision.text }}</li>
       </ul>
     </section>
   </div>

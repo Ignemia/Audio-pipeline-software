@@ -14,7 +14,7 @@ const active = computed(() => (props.state._activePreset ? String(props.state._a
     <span class="ra-preset-bar__label">Preset:</span>
     <select v-select-face aria-label="Preset" class="ra-preset-bar__select" :value="active" @change="applyNodePreset(($event.target as HTMLSelectElement).value)">
       <option value="" disabled>Custom</option>
-      <option v-for="(p, k) in dict" :key="k" :value="k">{{ p.label }}</option>
+      <option v-for="(preset, presetKey) in dict" :key="presetKey" :value="presetKey">{{ preset.label }}</option>
     </select>
   </div>
 </template>

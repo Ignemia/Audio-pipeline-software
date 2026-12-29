@@ -45,10 +45,10 @@ const rows = computed(() =>
           <path d="M0,0 L10,5 L0,10 Z" class="ra-plan-marker-solid" />
         </marker>
       </defs>
-      <g v-for="p in sequence.participants" :key="p">
-        <rect :x="(laneX.get(p) ?? 0) - LANE_W / 2 + 8" y="6" :width="LANE_W - 16" height="28" rx="5" class="ra-plan-lane__head" />
-        <text :x="laneX.get(p) ?? 0" y="24" text-anchor="middle" class="ra-plan-box__meta">{{ p }}</text>
-        <line :x1="laneX.get(p) ?? 0" y1="34" :x2="laneX.get(p) ?? 0" :y2="height - 6" class="ra-plan-lifeline" />
+      <g v-for="participant in sequence.participants" :key="participant">
+        <rect :x="(laneX.get(participant) ?? 0) - LANE_W / 2 + 8" y="6" :width="LANE_W - 16" height="28" rx="5" class="ra-plan-lane__head" />
+        <text :x="laneX.get(participant) ?? 0" y="24" text-anchor="middle" class="ra-plan-box__meta">{{ participant }}</text>
+        <line :x1="laneX.get(participant) ?? 0" y1="34" :x2="laneX.get(participant) ?? 0" :y2="height - 6" class="ra-plan-lifeline" />
       </g>
       <g v-for="(row, i) in rows" :key="i" class="ra-plan-msg">
         <path :d="row.d" marker-end="url(#ra-plan-seq-arrow)" />

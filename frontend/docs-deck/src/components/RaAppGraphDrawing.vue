@@ -90,8 +90,8 @@ onDeactivated(() => {
     <g v-if="hot" class="ra-appgraph__hot">
       <path :d="joinPaths(hot.out)" class="ra-modcanvas__link is-out" />
       <path :d="joinPaths(hot.in)" class="ra-modcanvas__link is-in" />
-      <rect v-for="(at, i) in usedFrames" :key="`out${i}`" :x="at.x" :y="at.y" :width="at.w" :height="at.h" rx="6" class="ra-modcanvas__link is-out" />
-      <rect v-for="(at, i) in userFrames" :key="`in${i}`" :x="at.x" :y="at.y" :width="at.w" :height="at.h" rx="6" class="ra-modcanvas__link is-in" />
+      <rect v-for="(frame, i) in usedFrames" :key="`out${i}`" :x="frame.x" :y="frame.y" :width="frame.w" :height="frame.h" rx="6" class="ra-modcanvas__link is-out" />
+      <rect v-for="(frame, i) in userFrames" :key="`in${i}`" :x="frame.x" :y="frame.y" :width="frame.w" :height="frame.h" rx="6" class="ra-modcanvas__link is-in" />
     </g>
   </g>
 </template>

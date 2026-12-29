@@ -5,9 +5,9 @@ defineProps<{ pills: readonly { id: string; label: string; text: string }[] }>()
 
 <template>
   <div class="ra-live-card__grid">
-    <div v-for="p in pills" :key="p.id" class="ra-live-card__tile">
-      <span class="ra-live-card__label"><span>{{ p.label }}</span></span>
-      <span :id="p.id" class="ra-live-card__value">{{ p.text }}</span>
+    <div v-for="pill in pills" :key="pill.id" class="ra-live-card__tile">
+      <span class="ra-live-card__label"><span>{{ pill.label }}</span></span>
+      <span :id="pill.id" class="ra-live-card__value">{{ pill.text }}</span>
     </div>
   </div>
 </template>

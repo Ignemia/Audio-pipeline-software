@@ -63,12 +63,12 @@ const snapshot = computed(() => {
     <div class="ra-snapshot__title">Settings Used for This Recording</div>
     <div id="ra-snapshot-grid" class="ra-snapshot__grid">
       <div v-if="snapshot.length === 0" class="ra-snapshot__params">No settings were saved with this recording.</div>
-      <div v-for="n in snapshot" :key="n.nodeId" class="ra-snapshot__node" :class="{ 'is-selected': n.isSelected }">
+      <div v-for="node in snapshot" :key="node.nodeId" class="ra-snapshot__node" :class="{ 'is-selected': node.isSelected }">
         <div class="ra-snapshot__node-header">
-          <span>{{ n.title }}</span>
-          <span class="ra-snapshot__status" :class="{ 'is-off': !n.isOn }">{{ n.isOn ? 'ON' : 'OFF' }}</span>
+          <span>{{ node.title }}</span>
+          <span class="ra-snapshot__status" :class="{ 'is-off': !node.isOn }">{{ node.isOn ? 'ON' : 'OFF' }}</span>
         </div>
-        <div class="ra-snapshot__params" :title="n.details">{{ n.text }}</div>
+        <div class="ra-snapshot__params" :title="node.details">{{ node.text }}</div>
       </div>
     </div>
   </section>

@@ -36,17 +36,17 @@ function onMicChange(ev: Event): void {
   <div class="ra-field">
     <label class="ra-field__label" for="ra-cfg-mic">Microphone</label>
     <select v-select-face id="ra-cfg-mic" class="ra-select" :value="selectedMic" @change="onMicChange">
-      <option v-for="o in micOptions" :key="o.value" :value="o.value">{{ o.label }}</option>
+      <option v-for="option in micOptions" :key="option.value" :value="option.value">{{ option.label }}</option>
     </select>
   </div>
   <div class="ra-field">
     <label class="ra-field__label" for="ra-cfg-phones">Where You Hear Yourself</label>
     <select v-select-face id="ra-cfg-phones" v-model="settingsDraft.monitorChoice" class="ra-select">
       <optgroup label="Through this browser page">
-        <option v-for="o in browserMonitorOptions" :key="o.value.device" :value="o.value">{{ o.label }}</option>
+        <option v-for="option in browserMonitorOptions" :key="option.value.device" :value="option.value">{{ option.label }}</option>
       </optgroup>
       <optgroup v-if="connection.online" label="Directly from the app (no browser needed)">
-        <option v-for="o in serverMonitorOptions" :key="o.value.device" :value="o.value">{{ o.label }}</option>
+        <option v-for="option in serverMonitorOptions" :key="option.value.device" :value="option.value">{{ option.label }}</option>
       </optgroup>
     </select>
     <div v-if="isServerChoice" class="ra-hint">

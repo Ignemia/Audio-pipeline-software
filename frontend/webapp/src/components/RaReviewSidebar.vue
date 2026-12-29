@@ -24,30 +24,30 @@ const heardOf = (t: RecordingTake): string => heardNameOf(t.audition_mode, t.sel
       <template v-else>
         <div v-if="review.deleteProblem" class="ra-takes__error" role="alert">{{ review.deleteProblem }}</div>
         <div
-          v-for="t in review.takes"
-          :key="t.recording_id"
+          v-for="take in review.takes"
+          :key="take.recording_id"
           class="ra-take"
-          :class="{ 'is-active': review.selectedTake?.recording_id === t.recording_id }"
-          :title="micNameOf(t)"
+          :class="{ 'is-active': review.selectedTake?.recording_id === take.recording_id }"
+          :title="micNameOf(take)"
         >
           <!-- a mouse click keeps the focus where it was, so Space still plays afterwards -->
           <button
             type="button"
             class="ra-take__select"
-            :aria-pressed="review.selectedTake?.recording_id === t.recording_id"
+            :aria-pressed="review.selectedTake?.recording_id === take.recording_id"
             @mousedown.prevent
-            @click="selectTake(t)"
+            @click="selectTake(take)"
             @keydown.space.stop
           >
-            <span class="ra-take__label" :title="heardOf(t)">{{ heardOf(t) || t.recording_id }}</span>
+            <span class="ra-take__label" :title="heardOf(take)">{{ heardOf(take) || take.recording_id }}</span>
             <span class="ra-take__meta">
-              <span>{{ formatTime(Number(t.duration_sec ?? 0)) }}</span>
-              <span>{{ formatSampleRate(t.sample_rate) }}</span>
+              <span>{{ formatTime(Number(take.duration_sec ?? 0)) }}</span>
+              <span>{{ formatSampleRate(take.sample_rate) }}</span>
             </span>
-            <span class="ra-take__time">{{ formatCreated(t.created_iso) || t.recording_id }}</span>
-            <span v-if="isTestTake(t)" class="ra-take__env">{{ TEST_ENVIRONMENT_TAG }}</span>
+            <span class="ra-take__time">{{ formatCreated(take.created_iso) || take.recording_id }}</span>
+            <span v-if="isTestTake(take)" class="ra-take__env">{{ TEST_ENVIRONMENT_TAG }}</span>
           </button>
-          <RaConfirmButton class="ra-take__delete" label="×" question="Delete?" title="Delete this recording and both its sound files" spoken-label="Delete recording" @confirm="deleteTake(t.recording_id)" />
+          <RaConfirmButton class="ra-take__delete" label="×" question="Delete?" title="Delete this recording and both its sound files" spoken-label="Delete recording" @confirm="deleteTake(take.recording_id)" />
         </div>
       </template>
     </div>
