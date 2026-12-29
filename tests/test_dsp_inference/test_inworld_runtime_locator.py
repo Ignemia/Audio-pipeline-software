@@ -221,7 +221,7 @@ class TestInworldRuntimeLocator:
             started = engine.m_start()
             assert started.m_is_ok(), started.m_get_message()
             assert engine.m_get_core_latency_samples() == 2944 + 480
-            handle = engine.m_get_process_handle()  # the real child, not the venv launcher
+            handle = engine.m_get_process_handle().m_get_data()  # not the venv launcher
             assert handle is not None
             child = ctypes.WinDLL("kernel32").GetProcessId(ctypes.c_void_p(handle))
             assert child not in (0, os.getpid())

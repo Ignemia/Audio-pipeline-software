@@ -79,12 +79,12 @@ class InworldEngine(PairedHopEngine):
         finally:
             pass
 
-    def m_get_process_handle(self) -> int | None:
-        """Return the process that uses the card (None while it does not run)."""
+    def m_get_process_handle(self) -> ServiceResult[int]:
+        """Return the process that uses the card; an error while there is none to change."""
         try:
             return self.__m_child.m_get_process_handle()
-        except Exception:
-            return None
+        except Exception as exc:
+            return ServiceResult.s_Err(str(exc), StatusCode.ERROR)
         finally:
             pass
 

@@ -5,7 +5,7 @@ from abc import ABC, abstractmethod
 import numpy as np
 
 from src.dsp_core import ServiceResult, StatusCode
-from src.dsp_inference import InferenceConstants
+from src.dsp_inference import GpuSchedulingPriority, InferenceConstants
 from src.dsp_nodes.denoise.denoise_constants import DenoiseConstants
 
 
@@ -58,12 +58,12 @@ class DenoiseEngine(ABC):
         finally:
             pass
 
-    def m_get_process_handle(self) -> int | None:
-        """Return the process doing the GPU work; None is this process."""
+    def m_get_process_handle(self) -> ServiceResult[int]:
+        """Return the process doing the GPU work: the app itself, or an engine's own process."""
         try:
-            return None
-        except Exception:
-            return None
+            return ServiceResult.s_Ok(GpuSchedulingPriority.THIS_PROCESS, "")
+        except Exception as exc:
+            return ServiceResult.s_Err(str(exc), StatusCode.ERROR)
         finally:
             pass
 

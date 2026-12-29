@@ -171,12 +171,17 @@ class InworldChildProcess:
         finally:
             pass
 
-    def m_get_process_handle(self) -> int | None:
-        """Return the process that uses the card (None while it does not run)."""
+    def m_get_process_handle(self) -> ServiceResult[int]:
+        """Return the process that uses the card; an error while there is none to change."""
         try:
-            return self.__m_gpu_process.m_get_value() if self.__m_gpu_process else None
-        except Exception:
-            return None
+            handle = self.__m_gpu_process.m_get_value() if self.__m_gpu_process else None
+            if handle is None:
+                return ServiceResult.s_Err(
+                    InferenceConstants.MSG_PRIORITY_REFUSED, StatusCode.ERROR
+                )
+            return ServiceResult.s_Ok(handle, "")
+        except Exception as exc:
+            return ServiceResult.s_Err(str(exc), StatusCode.ERROR)
         finally:
             pass
 

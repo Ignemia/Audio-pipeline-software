@@ -27,12 +27,11 @@ class GpuSchedulingPriority:
         finally:
             pass
 
-    def m_apply(self, enabled: bool, process_handle: int | None = None) -> ServiceResult[bool]:
-        """Set High or Normal and confirm it by reading it back; None is this process."""
+    def m_apply(self, enabled: bool, process_handle: int = THIS_PROCESS) -> ServiceResult[bool]:
+        """Set High or Normal and confirm it by reading it back."""
         try:
-            handle = self.THIS_PROCESS if process_handle is None else process_handle
             level = GpuSchedulingLevel.HIGH if enabled else GpuSchedulingLevel.NORMAL
-            if self.__m_set(handle, level) == 0 and self.__m_get(handle) == level:
+            if self.__m_set(process_handle, level) == 0 and self.__m_get(process_handle) == level:
                 return ServiceResult.s_Ok(enabled, "")
             return ServiceResult.s_Err(
                 InferenceConstants.MSG_PRIORITY_REFUSED, StatusCode.ERROR, False

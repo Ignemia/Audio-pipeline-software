@@ -14,6 +14,7 @@ from src.dsp_inference import (
     HopChannelParent,
     HopChannelStatus,
     InferenceConstants,
+    InworldChildProcess,
     MlxHopHandler,
 )
 from src.dsp_nodes.denoise import (
@@ -23,6 +24,7 @@ from src.dsp_nodes.denoise import (
     DenoiseInferenceWorker,
     DenoisePriorityController,
     DenoiseSpeedCheck,
+    InworldEngine,
     MlxInworldEngine,
 )
 from src.win32 import ProcessHandle
@@ -232,6 +234,32 @@ class TestStallsAndRestarts:
                 worker.m_step_sync(DenoiseHarness.s_Tone(0.01), DenoiseHarness.HOP)
             assert engine.m_starts == 2
             assert api.m_requested == [GpuSchedulingLevel.HIGH] * 2
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_the_app_never_gets_the_priority_of_a_missing_process(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """While Inworld's process is away the switch reports an error and changes nothing."""
+        try:
+            engine = FakeDenoiseEngine()
+            away = InworldEngine(InworldChildProcess())
+            monkeypatch.setattr(engine, "m_get_process_handle", away.m_get_process_handle)
+            factory = FakeDenoiseEngineFactory(engine, place=FakeDenoiseEngineFactory.GAME_CARD)
+            worker = DenoiseInferenceWorker()
+            api = FakeGpuPriorityApi()
+            loader = DenoiseEngineLoader(
+                factory, factory, worker, DenoiseSpeedCheck(is_paced=False)
+            )
+            boost = DenoisePriorityController(
+                worker, GpuSchedulingPriority(api.m_set, api.m_get), loader.m_get_choice
+            )
+            assert loader.m_load("inworld", "auto", DenoiseHarness.RATE).m_is_ok()
+            assert not boost.m_apply("on") and not boost.m_is_on()
+            assert boost.m_get_message() == InferenceConstants.MSG_PRIORITY_REFUSED
+            assert api.m_requested == []
         except Exception:
             raise
         finally:
