@@ -7,6 +7,7 @@ import numpy as np
 from src.dsp_core import DspBaseConstants, ServiceResult, StatusCode
 from src.dsp_math.clock_drift_constants import ClockDriftConstants
 from src.dsp_math.dsp_constants import DspConstants
+from src.dsp_math.dsp_primitive_constants import DspPrimitiveConstants
 from src.dsp_math.dsp_unit_converter import DspUnitConverter
 from src.dsp_math.scratch_buffer import ScratchBuffer
 
@@ -81,13 +82,13 @@ class VariableRateResampler:
             win = np.where(
                 np.abs(u) <= float(self.__m_half),
                 np.i0(ClockDriftConstants.KAISER_BETA * np.sqrt(arg))
-                / max(ClockDriftConstants.EPSILON_NORM, i0_beta),
+                / max(DspPrimitiveConstants.EPSILON, i0_beta),
                 DspConstants.ZERO,
             )
             table = cutoff * np.sinc(cutoff * u) * win
             row_sums = np.sum(table, axis=1, keepdims=True)
             row_sums = np.where(
-                np.abs(row_sums) > ClockDriftConstants.EPSILON_NORM,
+                np.abs(row_sums) > DspPrimitiveConstants.EPSILON,
                 row_sums,
                 DspConstants.UNITY,
             )

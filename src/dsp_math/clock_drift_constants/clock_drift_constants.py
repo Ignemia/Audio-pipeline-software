@@ -28,7 +28,6 @@ class ClockDriftConstants:
     EMERGENCY_MIN_SAMPLES: int = 4096
 
     WORK_INITIAL_CAPACITY: int = 1024
-    EPSILON_NORM: float = 1e-12
 
     MSG_INVALID_RATE: str = "Invalid clock-drift resampler sample rate"
     MSG_CONFIGURED: str = "Clock-drift synchronizer configured"

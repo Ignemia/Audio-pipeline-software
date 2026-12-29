@@ -4,13 +4,14 @@ import numpy as np
 
 from src.dsp_core import DspBaseConstants
 from src.dsp_math.band_power_analyzer import BandPowerAnalyzer
+from src.dsp_math.dsp_primitive_constants import DspPrimitiveConstants
 from src.dsp_math.dsp_unit_converter import DspUnitConverter
 
 
 class BlendedBandAnalyzer:
     """Joins two FFT lengths without a step (docs/dsp_research/realtime_spectrum.md)."""
 
-    REFERENCE_RATE: int = 48000
+    REFERENCE_RATE: int = DspBaseConstants.DEFAULT_SAMPLE_RATE
     LONG_LENGTH: int = 8192
     SHORT_LENGTH: int = 2048
     BLEND_START_HZ: float = 1131.0
@@ -21,7 +22,7 @@ class BlendedBandAnalyzer:
     HIGHEST_HZ: float = 20000.0
     FLOOR_DB: float = DspBaseConstants.SILENCE_DBFS
     CEILING_DB: float = 24.0
-    MIN_POWER: float = 1e-12
+    MIN_POWER: float = DspPrimitiveConstants.EPSILON  # the power of SILENCE_DBFS
 
     def __init__(self, sample_rate: int) -> None:
         """Prepare both lengths for the sample rate."""
