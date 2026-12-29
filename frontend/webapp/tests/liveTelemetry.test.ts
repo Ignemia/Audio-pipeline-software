@@ -46,4 +46,9 @@ test('the speech gate counts as silent and complete until it says otherwise', ()
   assert.deepEqual([state, isModelMissing, isActive, isLevelGateOpen], ['SILENT', false, null, null]);
   assert.equal(read({ model_loaded: false })?.isModelMissing, true);
   assert.equal(speechGateReading({}), null);
+  // Switched off, the values are those of its last block; a faulted gate is skipped too and must say so.
+  const skipped = (metrics: Record<string, unknown>) =>
+    speechGateReading({ node_metrics: { speech_gate: { is_bypassed: true, custom_metrics: metrics } } });
+  assert.equal(skipped({ speech_active: true, input_level_dbfs: -20 }), null);
+  assert.equal(skipped({ vad_fault: true })?.hasFault, true);
 });

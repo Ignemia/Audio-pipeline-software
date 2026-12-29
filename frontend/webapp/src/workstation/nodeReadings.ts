@@ -204,8 +204,13 @@ export function gateReading(telem: TelemetryPacket | null): (GateReading & { sta
   return state && inputEnvDbfs !== null ? { ...reading, state, inputEnvDbfs } : null;
 }
 
-/** What the speech gate measured; null when the packet holds nothing from it. */
+/**
+ * What the speech gate measured; null when the packet holds nothing from it, or while it is switched
+ * off. A faulted gate is skipped too and still tells of its fault.
+ */
 export function speechGateReading(telem: TelemetryPacket | null): SpeechGateReading | null {
   const metrics = nodeCustomMetrics(telem, 'speech_gate');
-  return metrics && readSpeechGate(metrics);
+  if (!telem || !metrics) return null;
+  const reading = readSpeechGate(metrics);
+  return isBypassed(telem, 'speech_gate') && !reading.hasFault ? null : reading;
 }
