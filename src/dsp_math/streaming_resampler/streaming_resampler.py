@@ -52,13 +52,37 @@ class StreamingResampler:
             self.__m_phase = 0
             self.__m_skip = 0
             if src_rate == dst_rate:
-                self.__m_up_factor = 1
-                self.__m_down_factor = 1
-                self.__m_is_identity = True
-                self.__m_taps_per_phase = 1
-                self.__m_poly_taps = np.ones((1, 1), dtype=np.float32)
-                self.__m_history = np.zeros(0, dtype=np.float32)
-                return ServiceResult.s_Ok(True, ResamplerConstants.MSG_CONFIGURED)
+                ready = self.__m_set_identity()
+            else:
+                ready = self.__m_design_filter(src_rate, dst_rate)
+            if not ready:
+                return ServiceResult.s_Err(
+                    ResamplerConstants.MSG_INVALID_RATE, code=StatusCode.ERROR, data=False
+                )
+            return ServiceResult.s_Ok(True, ResamplerConstants.MSG_CONFIGURED)
+        except Exception as exc:
+            return ServiceResult.s_Err(str(exc), code=StatusCode.ERROR, data=False)
+        finally:
+            pass
+
+    def __m_set_identity(self) -> bool:
+        """Set up the pass-through used when both rates match."""
+        try:
+            self.__m_up_factor = 1
+            self.__m_down_factor = 1
+            self.__m_is_identity = True
+            self.__m_taps_per_phase = 1
+            self.__m_poly_taps = np.ones((1, 1), dtype=np.float32)
+            self.__m_history = np.zeros(0, dtype=np.float32)
+            return True
+        except Exception:
+            return False
+        finally:
+            pass
+
+    def __m_design_filter(self, src_rate: int, dst_rate: int) -> bool:
+        """Build the filter phases and an empty history for two different rates."""
+        try:
             divisor = math.gcd(src_rate, dst_rate)
             up_factor = dst_rate // divisor
             down_factor = src_rate // divisor
@@ -88,9 +112,9 @@ class StreamingResampler:
             self.__m_taps_per_phase = taps_per_phase
             self.__m_poly_taps = poly
             self.__m_history = np.zeros(taps_per_phase - 1, dtype=np.float32)
-            return ServiceResult.s_Ok(True, ResamplerConstants.MSG_CONFIGURED)
+            return True
         except Exception as exc:
-            return ServiceResult.s_Err(str(exc), code=StatusCode.ERROR, data=False)
+            raise RuntimeError(f"StreamingResampler filter design failed: {exc}") from exc
         finally:
             pass
 

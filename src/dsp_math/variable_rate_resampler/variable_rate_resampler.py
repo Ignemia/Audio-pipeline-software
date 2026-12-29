@@ -166,6 +166,51 @@ class VariableRateResampler:
         finally:
             pass
 
+    def __m_drop_history(self, drop: int) -> int:
+        """Remove the oldest drop samples from the work buffer; return how many remain."""
+        try:
+            remaining = self.__m_work_len - drop
+            self.__m_work_buf[:remaining] = self.__m_work_buf[drop : self.__m_work_len]
+            self.__m_work_len = remaining
+            return remaining
+        except Exception as exc:
+            raise RuntimeError("VariableRateResampler.__m_drop_history failed") from exc
+        finally:
+            pass
+
+    def __m_positions(
+        self, count: int, step: float, total_len: int
+    ) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+        """Return input index, filter phase and blend weight of every output sample."""
+        try:
+            pos = self.__m_phase + np.arange(count, dtype=np.float64) * step
+            idx = np.floor(pos).astype(np.int32)
+            frac = np.clip(pos - idx, DspConstants.ZERO, DspConstants.UNITY)
+            phase_pos = frac * float(self.__m_phases)
+            phase_index = np.clip(np.floor(phase_pos).astype(np.int32), 0, self.__m_phases - 1)
+            alpha = (phase_pos - phase_index).astype(np.float32)
+            max_safe_idx = max(self.__m_half - 1, total_len - self.__m_half - 1)
+            np.clip(idx, self.__m_half - 1, max_safe_idx, out=idx)
+            return idx, phase_index, alpha
+        except Exception as exc:
+            raise RuntimeError("VariableRateResampler.__m_positions failed") from exc
+        finally:
+            pass
+
+    def __m_interpolate(
+        self, idx: np.ndarray, phase_index: np.ndarray, alpha: np.ndarray
+    ) -> np.ndarray:
+        """Filter the work buffer at idx, blending the two neighbouring phases."""
+        try:
+            win_x = self.__m_work_buf[idx[:, None] + self.__m_offsets[None, :]]
+            lower_out = np.einsum("ij,ij->i", win_x, self.__m_poly_table[phase_index])
+            upper_out = np.einsum("ij,ij->i", win_x, self.__m_poly_table[phase_index + 1])
+            return lower_out + alpha * (upper_out - lower_out)
+        except Exception as exc:
+            raise RuntimeError("VariableRateResampler.__m_interpolate failed") from exc
+        finally:
+            pass
+
     def m_passthrough_into(
         self, new_src: np.ndarray, out_dst: np.ndarray, out_count: int
     ) -> int:
@@ -179,9 +224,7 @@ class VariableRateResampler:
             SampleSanitizer.s_SanitizeInto(new_src[:req], out_dst[:req])
             self.__m_append_sanitized_history(out_dst[:req])
             if self.__m_work_len > self.__m_taps:
-                drop = self.__m_work_len - self.__m_taps
-                self.__m_work_buf[: self.__m_taps] = self.__m_work_buf[drop : self.__m_work_len]
-                self.__m_work_len = self.__m_taps
+                self.__m_drop_history(self.__m_work_len - self.__m_taps)
             self.__m_phase = float(self.__m_half)
             return req
         except Exception as exc:
@@ -205,29 +248,15 @@ class VariableRateResampler:
                 return 0
             total_len = self.__m_append_sanitized_history(new_src)
             step = self.__m_nominal_step * float(ratio_corr)
-            pos = self.__m_phase + np.arange(req, dtype=np.float64) * step
-            idx = np.floor(pos).astype(np.int32)
-            frac = np.clip(pos - idx, DspConstants.ZERO, DspConstants.UNITY)
-            phase_pos = frac * float(self.__m_phases)
-            phase_index = np.clip(np.floor(phase_pos).astype(np.int32), 0, self.__m_phases - 1)
-            alpha = (phase_pos - phase_index).astype(np.float32)
-            max_safe_idx = max(self.__m_half - 1, total_len - self.__m_half - 1)
-            np.clip(idx, self.__m_half - 1, max_safe_idx, out=idx)
-            win_x = self.__m_work_buf[idx[:, None] + self.__m_offsets[None, :]]
-            lower_out = np.einsum("ij,ij->i", win_x, self.__m_poly_table[phase_index])
-            upper_out = np.einsum("ij,ij->i", win_x, self.__m_poly_table[phase_index + 1])
-            rendered = lower_out + alpha * (upper_out - lower_out)
+            idx, phase_index, alpha = self.__m_positions(req, step, total_len)
+            rendered = self.__m_interpolate(idx, phase_index, alpha)
             SampleSanitizer.s_SanitizeInto(rendered, out_dst[:req])
             next_phase = self.__m_phase + float(req) * step
             max_drop = max(0, total_len - self.__m_taps)
             drop = max(0, min(max_drop, math.floor(next_phase) - (self.__m_half - 1)))
             if drop > 0:
-                rem = total_len - drop
-                self.__m_work_buf[:rem] = self.__m_work_buf[drop:total_len]
-                self.__m_work_len = rem
-                self.__m_phase = next_phase - float(drop)
-            else:
-                self.__m_phase = next_phase
+                self.__m_drop_history(drop)
+            self.__m_phase = next_phase - float(drop)
             return req
         except Exception as exc:
             raise RuntimeError("VariableRateResampler.m_synthesize_into failed") from exc

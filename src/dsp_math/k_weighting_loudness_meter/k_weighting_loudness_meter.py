@@ -123,13 +123,9 @@ class KWeightingLoudnessMeter:
         finally:
             pass
 
-    def m_process_block(self, samples: np.ndarray, count: int) -> float:
-        """Filter samples[:count], update 400 ms energy ring, and return Momentary LUFS."""
+    def __m_block_energy(self, samples: np.ndarray, count: int) -> np.ndarray:
+        """K-weight samples[:count] and return their squares as fixed-point integers."""
         try:
-            if samples is None or count <= 0:
-                return self.__m_momentary_lufs
-            if not self.__m_ensure_scratch(count):
-                raise RuntimeError("scratch buffers cannot be grown")
             kw_view = self.__m_kw_buf[:count]
             self.__m_cascade.m_process_into(samples[:count], kw_view)
             sq_view = self.__m_sq_f64[:count]
@@ -140,25 +136,43 @@ class KWeightingLoudnessMeter:
             np.multiply(sq_view, float(self.ENERGY_SCALE), out=sq_view)
             np.rint(sq_view, out=sq_view)
             np.copyto(blk_i64, sq_view, casting="unsafe")
+            return blk_i64
+        except Exception as exc:
+            raise RuntimeError("KWeightingLoudnessMeter.__m_block_energy failed") from exc
+        finally:
+            pass
+
+    def __m_push_energy(self, blk_i64: np.ndarray, count: int) -> bool:
+        """Put the block into the 400 ms ring and keep the running sum."""
+        try:
             win = self.__m_win_samples
             if count >= win:
                 np.copyto(self.__m_ring_sq_i64, blk_i64[count - win : count])
                 self.__m_running_sum_i64 = int(np.sum(self.__m_ring_sq_i64, dtype=np.int64))
                 self.__m_ring_pos = 0
-            else:
-                pos = self.__m_ring_pos
-                first = min(count, win - pos)
-                second = count - first
-                old_sum = int(np.sum(self.__m_ring_sq_i64[pos : pos + first], dtype=np.int64))
-                if second > 0:
-                    old_sum += int(np.sum(self.__m_ring_sq_i64[:second], dtype=np.int64))
-                np.copyto(self.__m_ring_sq_i64[pos : pos + first], blk_i64[:first])
-                if second > 0:
-                    np.copyto(self.__m_ring_sq_i64[:second], blk_i64[first:count])
-                new_sum = int(np.sum(blk_i64, dtype=np.int64))
-                self.__m_running_sum_i64 = max(0, self.__m_running_sum_i64 - old_sum + new_sum)
-                self.__m_ring_pos = (pos + count) % win
-            denom = float(win) * float(self.ENERGY_SCALE)
+                return True
+            pos = self.__m_ring_pos
+            first = min(count, win - pos)
+            second = count - first
+            old_sum = int(np.sum(self.__m_ring_sq_i64[pos : pos + first], dtype=np.int64))
+            if second > 0:
+                old_sum += int(np.sum(self.__m_ring_sq_i64[:second], dtype=np.int64))
+            np.copyto(self.__m_ring_sq_i64[pos : pos + first], blk_i64[:first])
+            if second > 0:
+                np.copyto(self.__m_ring_sq_i64[:second], blk_i64[first:count])
+            new_sum = int(np.sum(blk_i64, dtype=np.int64))
+            self.__m_running_sum_i64 = max(0, self.__m_running_sum_i64 - old_sum + new_sum)
+            self.__m_ring_pos = (pos + count) % win
+            return True
+        except Exception as exc:
+            raise RuntimeError("KWeightingLoudnessMeter.__m_push_energy failed") from exc
+        finally:
+            pass
+
+    def __m_read_lufs(self) -> float:
+        """Turn the running sum into Momentary LUFS and keep it."""
+        try:
+            denom = float(self.__m_win_samples) * float(self.ENERGY_SCALE)
             mean_sq = float(self.__m_running_sum_i64) / denom
             raw_lufs = (
                 DspUnitConverter.s_PowerRatioToDb(mean_sq, min_ratio=DspPrimitiveConstants.EPSILON)
@@ -166,6 +180,21 @@ class KWeightingLoudnessMeter:
             )
             self.__m_momentary_lufs = max(self.MIN_LUFS_DB, min(self.MAX_LUFS_DB, raw_lufs))
             return self.__m_momentary_lufs
+        except Exception as exc:
+            raise RuntimeError("KWeightingLoudnessMeter.__m_read_lufs failed") from exc
+        finally:
+            pass
+
+    def m_process_block(self, samples: np.ndarray, count: int) -> float:
+        """Filter samples[:count], update 400 ms energy ring, and return Momentary LUFS."""
+        try:
+            if samples is None or count <= 0:
+                return self.__m_momentary_lufs
+            if not self.__m_ensure_scratch(count):
+                raise RuntimeError("scratch buffers cannot be grown")
+            if not self.__m_push_energy(self.__m_block_energy(samples, count), count):
+                raise RuntimeError("energy ring cannot be updated")
+            return self.__m_read_lufs()
         except Exception as exc:
             raise RuntimeError("KWeightingLoudnessMeter.m_process_block failed") from exc
         finally:

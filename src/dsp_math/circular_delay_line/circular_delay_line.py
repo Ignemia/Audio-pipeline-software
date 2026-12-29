@@ -58,28 +58,33 @@ class CircularDelayLine:
         finally:
             pass
 
-    def m_write_and_read(self, src: np.ndarray, dst: np.ndarray, delay_samples: int) -> int:
-        """Write src and copy it, delayed by delay_samples, into dst of the same length."""
+    def __m_grow(self, block_len: int) -> bool:
+        """Grow the storage when a block no longer fits beside the longest delay."""
         try:
-            if src is None or dst is None:
-                return 0
-            block_len = int(src.shape[0])
-            if block_len <= 0:
-                return 0
-            if self.__m_capacity < self.__m_max_delay + block_len:
-                old_cap = self.__m_capacity
-                new_cap = (
-                    self.__m_max_delay
-                    + block_len
-                    + DspPrimitiveConstants.DEFAULT_DELAY_BLOCK_CAPACITY
-                )
-                grown = np.zeros(new_cap, dtype=np.float32)
-                tail = min(old_cap, new_cap)
-                for idx in range(tail):
-                    grown[idx] = self.__m_buf[(self.__m_write_pos - tail + idx) % old_cap]
-                self.__m_buf = grown
-                self.__m_capacity = new_cap
-                self.__m_write_pos = tail % new_cap
+            if self.__m_capacity >= self.__m_max_delay + block_len:
+                return True
+            old_cap = self.__m_capacity
+            new_cap = (
+                self.__m_max_delay
+                + block_len
+                + DspPrimitiveConstants.DEFAULT_DELAY_BLOCK_CAPACITY
+            )
+            grown = np.zeros(new_cap, dtype=np.float32)
+            tail = min(old_cap, new_cap)
+            for idx in range(tail):
+                grown[idx] = self.__m_buf[(self.__m_write_pos - tail + idx) % old_cap]
+            self.__m_buf = grown
+            self.__m_capacity = new_cap
+            self.__m_write_pos = tail % new_cap
+            return True
+        except Exception as exc:
+            raise RuntimeError("CircularDelayLine.__m_grow failed") from exc
+        finally:
+            pass
+
+    def __m_write(self, src: np.ndarray, block_len: int) -> bool:
+        """Append the block at the write cursor, around the end of the ring."""
+        try:
             w_start = self.__m_write_pos
             first = self.__m_capacity - w_start
             if block_len <= first:
@@ -88,6 +93,22 @@ class CircularDelayLine:
                 self.__m_buf[w_start:] = src[:first]
                 self.__m_buf[: block_len - first] = src[first:block_len]
             self.__m_write_pos = (w_start + block_len) % self.__m_capacity
+            return True
+        except Exception as exc:
+            raise RuntimeError("CircularDelayLine.__m_write failed") from exc
+        finally:
+            pass
+
+    def m_write_and_read(self, src: np.ndarray, dst: np.ndarray, delay_samples: int) -> int:
+        """Write src and copy it, delayed by delay_samples, into dst of the same length."""
+        try:
+            if src is None or dst is None:
+                return 0
+            block_len = int(src.shape[0])
+            if block_len <= 0:
+                return 0
+            if not (self.__m_grow(block_len) and self.__m_write(src, block_len)):
+                raise RuntimeError("delay storage cannot take the block")
             return self.m_read_latest(dst[:block_len], delay_samples)
         except Exception as exc:
             raise RuntimeError("CircularDelayLine.m_write_and_read failed") from exc
