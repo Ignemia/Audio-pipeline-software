@@ -177,19 +177,24 @@ class TestBandPowerAnalyzer:
         finally:
             pass
 
-    def test_too_short_input_or_wrong_output_returns_zero(self) -> None:
+    def test_too_short_input_or_wrong_output_raises(self) -> None:
         """Nothing is written when the history is too short or the result array does not fit."""
         try:
             blended = BlendedBandAnalyzer(48000)
             levels = np.full(blended.m_get_centers_hz().shape[0], 7.0)
             short = np.ones(blended.m_get_history_length() - 1)
-            assert blended.m_analyze_into(short, levels) == 0
-            assert blended.m_analyze_into(np.ones(8192), levels[:-1]) == 0
+            with pytest.raises(RuntimeError, match="8191 samples, 8192 needed"):
+                blended.m_analyze_into(short, levels)
+            with pytest.raises(RuntimeError):
+                blended.m_analyze_into(np.ones(8192), levels[:-1])
             assert np.all(levels == 7.0)
             single = BandPowerAnalyzer(2048, 48000, np.asarray([1000.0]))
             power = np.full(1, 7.0)
-            assert single.m_analyze_into(np.ones(2047), power) == 0 and power[0] == 7.0
-            assert single.m_analyze_into(np.ones(2048), np.zeros(2)) == 0
+            with pytest.raises(RuntimeError):
+                single.m_analyze_into(np.ones(2047), power)
+            assert power[0] == 7.0
+            with pytest.raises(RuntimeError):
+                single.m_analyze_into(np.ones(2048), np.zeros(2))
         except Exception:
             raise
         finally:

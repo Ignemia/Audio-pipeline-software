@@ -4,10 +4,11 @@ import threading
 import time
 
 import numpy as np
+import pytest
 
 from src.audio import RingBufferKeys
 from src.audio import SpscRingBuffer as AudioRing
-from src.dsp_math import SpscRingBuffer
+from src.dsp_math import RingCopy, SpscRingBuffer
 
 
 class TestSpscRingBuffer:
@@ -86,6 +87,30 @@ class TestSpscRingBuffer:
             assert metrics[RingBufferKeys.UNDERRUN_COUNT] == 1
             assert ring.m_reset() is True
             assert ring.m_available_read() == 0
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_a_failed_transfer_counts_and_never_repeats_old_sound(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """Not the last block again but silence, and both failures show in the counters."""
+        try:
+            ring = SpscRingBuffer(capacity=256)
+            ring.m_write(np.ones(100, dtype=np.float32))
+
+            def fail_to_copy(*_: object) -> int:
+                """Stand in for a copy that breaks."""
+                raise ValueError("broken")
+
+            monkeypatch.setattr(RingCopy, "s_CopyOut", fail_to_copy)
+            monkeypatch.setattr(RingCopy, "s_CopyIn", fail_to_copy)
+            out = np.full(64, 9.0, dtype=np.float32)
+            assert ring.m_read_into(out) == 0
+            assert not out.any() and ring.m_get_underrun_count() == 1
+            assert ring.m_write(out) == 0 and ring.m_get_overrun_count() == 1
+            assert ring.m_available_read() == 100
         except Exception:
             raise
         finally:

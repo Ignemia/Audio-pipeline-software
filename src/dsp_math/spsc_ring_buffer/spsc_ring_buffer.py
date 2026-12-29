@@ -82,7 +82,11 @@ class SpscRingBuffer:
             pass
 
     def m_write(self, samples: np.ndarray) -> int:
-        """Write contiguous float32 samples without blocking or allocating."""
+        """Write contiguous float32 samples without blocking or allocating.
+
+        Returns how many were taken. Lost samples, also those of a failed write, count as an
+        overrun.
+        """
         try:
             n = int(samples.shape[0])
             if n == 0:
@@ -100,12 +104,16 @@ class SpscRingBuffer:
             self.__m_write_pos += to_write
             return to_write
         except Exception:
+            self.__m_overrun_count += 1
             return 0
         finally:
             pass
 
     def m_read_into(self, out_buffer: np.ndarray) -> int:
-        """Copy available samples into pre-allocated out_buffer; zero-fills on underrun."""
+        """Copy available samples into pre-allocated out_buffer; zero-fills on underrun.
+
+        A failed read counts as an underrun too and gives silence, never the old samples.
+        """
         try:
             requested = int(out_buffer.shape[0])
             if requested == 0:
@@ -123,7 +131,18 @@ class SpscRingBuffer:
                 self.__m_underrun_count += 1
             return to_read
         except Exception:
+            return self.__m_fail_read(out_buffer)
+        finally:
+            pass
+
+    def __m_fail_read(self, out_buffer: np.ndarray) -> int:
+        """Count a failed read and silence out_buffer; it returns 0 samples."""
+        try:
+            self.__m_underrun_count += 1
+            out_buffer.fill(DspConstants.ZERO)
             return 0
+        except Exception:
+            return 0  # the audio callback goes on; there is no buffer to silence
         finally:
             pass
 

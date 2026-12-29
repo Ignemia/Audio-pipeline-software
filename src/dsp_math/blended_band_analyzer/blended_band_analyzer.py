@@ -101,28 +101,25 @@ class BlendedBandAnalyzer:
             pass
 
     def m_analyze_into(self, samples: np.ndarray, levels_db: np.ndarray) -> int:
-        """Write the band levels of the newest samples (0 dB = full-scale sine)."""
+        """Write the band levels of the newest samples (0 dB = full-scale sine).
+
+        Returns the band count. Raises when the levels cannot be measured.
+        """
         try:
             if levels_db.shape != self.__m_centers_hz.shape:
-                return 0
-            if (
-                self.__m_long_powers.shape[0] > 0
-                and self.__m_long.m_analyze_into(samples, self.__m_long_powers) == 0
-            ):
-                return 0
-            if (
-                self.__m_short_powers.shape[0] > 0
-                and self.__m_short.m_analyze_into(samples, self.__m_short_powers) == 0
-            ):
-                return 0
+                raise ValueError(f"levels has {levels_db.shape}, not {self.__m_centers_hz.shape}")
+            if self.__m_long_powers.shape[0] > 0:
+                self.__m_long.m_analyze_into(samples, self.__m_long_powers)
+            if self.__m_short_powers.shape[0] > 0:
+                self.__m_short.m_analyze_into(samples, self.__m_short_powers)
             levels_db.fill(0.0)
             levels_db[self.__m_long_bands] += self.__m_long_share * self.__m_long_powers
             levels_db[self.__m_short_bands] += self.__m_short_share * self.__m_short_powers
-            converted = DspUnitConverter.s_PowerToDbInto(
+            DspUnitConverter.s_PowerToDbInto(
                 levels_db, levels_db, self.MIN_POWER, self.FLOOR_DB, self.CEILING_DB
             )
-            return int(levels_db.shape[0]) if converted else 0
-        except Exception:
-            return 0
+            return int(levels_db.shape[0])
+        except Exception as exc:
+            raise RuntimeError(f"Band levels cannot be measured: {exc}") from exc
         finally:
             pass

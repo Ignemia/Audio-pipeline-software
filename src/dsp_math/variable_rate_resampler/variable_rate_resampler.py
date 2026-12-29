@@ -116,8 +116,8 @@ class VariableRateResampler:
             last_pos = self.__m_phase + float(out_count - 1) * step
             max_idx = math.floor(last_pos) + self.__m_half
             return max(0, max_idx + 1 - self.__m_work_len)
-        except Exception:
-            return 0
+        except Exception as exc:
+            raise RuntimeError("VariableRateResampler.m_needed_source_samples failed") from exc
         finally:
             pass
 
