@@ -10,6 +10,7 @@ import pytest
 from src.api import ModelDownloadService
 from src.app.launcher_constants import LauncherConstants
 from src.config import LocalJsonSettingsRepository, SettingsRuntimeHydrator
+from src.diagnostics import RuntimeLog
 from src.dsp_core import ServiceResult
 from tests.support.launcher_rig import LauncherRig
 
@@ -56,8 +57,12 @@ class TestApplicationLauncher:
     def test_app_starts_with_settings_that_cannot_be_loaded(
         self, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        """It runs with the defaults and names the reason."""
+        """It runs with the defaults, names the reason and logs it also without --dev."""
         try:
+            logged: list[str] = []
+            monkeypatch.setattr(
+                RuntimeLog, "s_Error", lambda message, *_args, **_fields: logged.append(message)
+            )
             monkeypatch.setattr(
                 LocalJsonSettingsRepository,
                 "m_load",
@@ -66,10 +71,9 @@ class TestApplicationLauncher:
             launcher = self.m_rig.m_launcher
             assert launcher.m_start().m_is_ok()
             assert launcher.m_get_audio_engine().m_is_running()
-            assert (
-                f"{LauncherConstants.MSG_SETTINGS_LOAD_ERR}: the folder is locked"
-                in self.m_warnings()
-            )
+            reason = f"{LauncherConstants.MSG_SETTINGS_LOAD_ERR}: the folder is locked"
+            assert reason in self.m_warnings()
+            assert reason in logged
         except Exception:
             raise
         finally:

@@ -179,7 +179,7 @@ class ApplicationLauncher:
                     f"{LauncherConstants.MSG_SETTINGS_LOAD_ERR}: {init_res.m_get_message()}"
                 )
                 self.__m_state_store.m_add_warning(warn_msg)
-                ConsoleNotice.s_Warning(warn_msg)
+                ConsoleNotice.s_Problem(warn_msg)
             applied = SavedSettingsApplier(
                 self.__m_state_store, self.__m_settings.m_hydrator
             ).m_apply()
