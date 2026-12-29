@@ -56,11 +56,11 @@ class EqParameterRules:
     def s_ParseCurveType(value: object) -> ServiceResult[object]:
         """The name of a way to draw the curve."""
         try:
-            names = [member.value for member in CurveType]
-            if value in names:
-                return ServiceResult.s_Ok(value)
-            expected = EqConstants.EXPECTED_CURVE_TYPE.format(names=", ".join(names))
-            return ServiceResult.s_Err(expected)
+            curve_type = DspValueValidator.s_ParseEnum(value, CurveType).m_get_data()
+            if curve_type is not None:
+                return ServiceResult.s_Ok(curve_type.value)
+            names = ", ".join(member.value for member in CurveType)
+            return ServiceResult.s_Err(EqConstants.EXPECTED_CURVE_TYPE.format(names=names))
         except Exception as exc:
             return ServiceResult.s_Err(str(exc), StatusCode.ERROR)
         finally:

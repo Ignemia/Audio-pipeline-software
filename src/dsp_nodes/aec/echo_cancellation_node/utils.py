@@ -50,17 +50,15 @@ def Aec_Parse_Param(param_name: str, value: object) -> ServiceResult[object]:
                 )
             return ServiceResult.s_Ok(value.strip() or AecConstants.DEFAULT_REF_DEVICE)
         if param_name == AecParamKeys.DELAY_MODE:
-            parsed_m = DspValueValidator.s_ParseStrChoice(
-                value,
-                (AecDelayMode.AUTO.value, AecDelayMode.MANUAL.value),
-                AecConstants.MSG_INVALID_DELAY_MODE,
+            parsed_m = DspValueValidator.s_ParseEnum(
+                value, AecDelayMode, AecConstants.MSG_INVALID_DELAY_MODE
             )
-            mode_str = parsed_m.m_get_data()
-            if parsed_m.m_is_err() or mode_str is None:
+            mode = parsed_m.m_get_data()
+            if parsed_m.m_is_err() or mode is None:
                 return ServiceResult.s_Err(
                     parsed_m.m_get_message(), code=parsed_m.m_get_code(), data=value
                 )
-            return ServiceResult.s_Ok(mode_str)
+            return ServiceResult.s_Ok(mode.value)
         return ServiceResult.s_Ok(value)
     except Exception as exc:
         return ServiceResult.s_Err(

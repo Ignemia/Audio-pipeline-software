@@ -13,6 +13,7 @@ from src.dsp_math import (
     DcBlockerFilter,
     DspUnitConverter,
     DspValueValidator,
+    FadeCurve,
     ParameterSmoother,
     SampleSanitizer,
     StftFrameProcessor,
@@ -66,6 +67,10 @@ class TestDspPrimitives:
                 == "fast"
             )
             assert DspValueValidator.s_ParseStrChoice("turbo", ("fast", "smooth")).m_is_err()
+            parsed = DspValueValidator.s_ParseEnum(" raised_cosine ", FadeCurve)
+            assert parsed.m_get_data() is FadeCurve.RAISED_COSINE
+            assert DspValueValidator.s_ParseEnum("turbo", FadeCurve).m_is_err()
+            assert DspValueValidator.s_ParseEnum(3, FadeCurve).m_is_err()
         except Exception:
             raise
         finally:
