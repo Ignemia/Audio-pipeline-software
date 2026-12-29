@@ -289,6 +289,25 @@ class TestRunScript:
         finally:
             pass
 
+    @pytest.mark.skipif(not WINDOWS, reason="only Windows has an old code page for files")
+    def test_the_log_takes_every_letter(
+        self, m_checkout: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """A Cyrillic folder or device name reaches the log as it is."""
+        try:
+            monkeypatch.delenv("PYTHONIOENCODING", raising=False)
+            monkeypatch.delenv("PYTHONUTF8", raising=False)
+            server = 'print("\\u041c\\u0438\\u043a")\n' + SERVER
+            (m_checkout / "main.py").write_text(server, encoding="utf-8")
+            done = self.c_Call(m_checkout, "start", "--port", self.c_FreePort())
+            assert done.returncode == 0, done.stdout + done.stderr
+            log = (m_checkout / ".run" / "server.log").read_text(encoding="utf-8")
+            assert "\u041c\u0438\u043a" in log
+        except Exception:
+            raise
+        finally:
+            pass
+
     def test_stop_ends_a_server_started_by_hand(self, m_checkout: Path) -> None:
         """"python main.py" typed in the folder names no path, and stop still finds it."""
         try:

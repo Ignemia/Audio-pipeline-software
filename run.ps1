@@ -252,6 +252,8 @@ function Start-Server([int]$PortNumber, [bool]$UseTestEnv, [string[]]$More) {
     # caller's stdout pipe, and anything capturing run.ps1's output would then wait forever.
     $cmdLine = "/d /s /c `"`"$VenvPython`" `"$MainPy`" $quoted 1>`"$LogFile`" 2>&1`""
     $env:PYTHONUNBUFFERED = '1'
+    # The log is a file: without this, Python writes it in the old Windows code page.
+    $env:PYTHONIOENCODING = 'utf-8'
     $proc = Start-Process -FilePath "$env:ComSpec" -ArgumentList $cmdLine -WorkingDirectory $Root -WindowStyle Hidden -PassThru
     $record = [ordered]@{
         pid      = $proc.Id
@@ -275,7 +277,7 @@ function Start-Server([int]$PortNumber, [bool]$UseTestEnv, [string[]]$More) {
         Start-Sleep -Milliseconds $PollIntervalMs
     }
     Write-Bad "Server did not come up within $StartTimeoutS s. Last log lines:"
-    Get-Content $LogFile -Tail $FailedStartLogLines -ErrorAction SilentlyContinue
+    Get-Content $LogFile -Encoding utf8 -Tail $FailedStartLogLines -ErrorAction SilentlyContinue
     Stop-Server
     throw 'Start failed.'
 }
@@ -342,7 +344,7 @@ try {
         'logs' {
             if (-not (Test-Path $LogFile)) { throw "There is no log yet: $LogFile" }
             Write-Info "--- $LogFile"
-            Get-Content $LogFile -Tail $LogTailLines -Wait:$Follow
+            Get-Content $LogFile -Encoding utf8 -Tail $LogTailLines -Wait:$Follow
         }
     }
     exit 0
