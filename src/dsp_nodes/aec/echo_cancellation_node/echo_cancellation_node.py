@@ -149,11 +149,11 @@ class EchoCancellationNode(
             pass
 
     def m_clear_parameters(self) -> bool:
-        """Reset all AEC fields and adaptive buffers before re-hydration or rollback."""
+        """Restore the default settings before re-hydration or rollback."""
         try:
             done = (
                 super().m_clear_parameters(),
-                self.__m_cfg.m_restore_defaults(),
+                self.__m_cfg.m_restore_defaults(self.m_parameters),
                 self.__m_dtd.m_set_sensitivity(self.__m_cfg.m_dtd_sensitivity),
                 self.__m_pbfdaf.m_configure(self.m_sample_rate, self.__m_cfg.m_tail_ms),
                 Aec_Configure_Post_Filter(self.__m_post, self.__m_cfg),

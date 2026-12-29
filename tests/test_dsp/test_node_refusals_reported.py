@@ -118,3 +118,16 @@ class TestNodeRefusalsReported:
             raise
         finally:
             pass
+
+    def test_cleared_echo_parameters_are_listed_with_their_defaults(self) -> None:
+        """A key that a settings file leaves out is still in the node's answer."""
+        try:
+            node = EchoCancellationNode()
+            defaults = node.m_get_all_parameters()
+            assert node.m_set_parameter(AecParamKeys.AEC_STRENGTH, 40).m_is_ok()
+            assert node.m_clear_parameters()
+            assert node.m_get_all_parameters() == defaults
+        except Exception:
+            raise
+        finally:
+            pass
