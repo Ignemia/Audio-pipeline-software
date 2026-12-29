@@ -15,6 +15,7 @@ from src.dsp_math import (
     DspUnitConverter,
     DspValueValidator,
     FadeCurve,
+    OnePoleRmsFollower,
     OnePoleSmoother,
     ParameterSmoother,
     SampleSanitizer,
@@ -211,6 +212,22 @@ class TestDspPrimitives:
             assert isinstance(DspUnitConverter.s_Clamp(5, 1, 3), int)
             assert DspUnitConverter.s_Clamp(-2.0, -1.0, 1.0) == -1.0
             assert DspUnitConverter.s_Clamp(0.5, -1.0, 1.0) == 0.5
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_rms_follower_carries_its_power_across_blocks(self) -> None:
+        """Two halves give the power of one block; a reset starts silent again."""
+        try:
+            samples = (0.5 * np.sin(np.arange(512) * 0.1)).astype(np.float32)
+            whole, halves = OnePoleRmsFollower(16), OnePoleRmsFollower(16)
+            assert whole.m_configure(15.0, 48000) and halves.m_configure(15.0, 48000)
+            expected = whole.m_follow(samples)
+            first, second = halves.m_follow(samples[:256]), halves.m_follow(samples[256:])
+            np.testing.assert_array_equal(np.concatenate([first, second]), expected)
+            assert halves.m_reset()
+            np.testing.assert_array_equal(halves.m_follow(samples), expected)
         except Exception:
             raise
         finally:

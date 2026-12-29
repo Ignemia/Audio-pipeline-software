@@ -41,6 +41,7 @@ from src.dsp_math.level_meter import LevelMeter
 from src.dsp_math.mel_filterbank import MelFilterbank
 from src.dsp_math.mono_hop_framer import MonoHopFramer
 from src.dsp_math.monotone_spline_interpolator import MonotoneSplineInterpolator
+from src.dsp_math.one_pole_rms_follower import OnePoleRmsFollower
 from src.dsp_math.one_pole_smoother import OnePoleSmoother
 from src.dsp_math.packet_timing_dll import PacketTimingDll
 from src.dsp_math.parameter_smoother import ParameterSmoother
@@ -84,6 +85,7 @@ __all__ = [
     "DspValueValidator",
     "LevelMeter",
     "OnePoleSmoother",
+    "OnePoleRmsFollower",
     "ParameterSmoother",
     "DcBlockerFilter",
     "FilterKind",

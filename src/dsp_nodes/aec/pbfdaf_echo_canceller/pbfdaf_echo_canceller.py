@@ -368,9 +368,8 @@ class PbfdafEchoCanceller:
             inst_pow = np.sum(np.real(x_ordered * np.conj(x_ordered)), axis=0).astype(
                 np.float32, copy=False
             )
-            self.__m_ref_power = (
-                AecConstants.SXX_DECAY * self.__m_ref_power
-                + (DspConstants.UNITY - AecConstants.SXX_DECAY) * inst_pow
+            self.__m_ref_power = OnePoleSmoother.s_Blend(
+                self.__m_ref_power, inst_pow, AecConstants.SXX_DECAY
             )
             self.__m_adapt_shadow(
                 err_bg=err_bg, echo_bg_spec=echo_bg_spec, x_ordered=x_ordered, inst_pow=inst_pow,
