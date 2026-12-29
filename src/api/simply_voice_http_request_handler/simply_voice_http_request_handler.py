@@ -103,15 +103,8 @@ class SimplyVoiceHttpRequestHandler(http.server.BaseHTTPRequestHandler):
         category = RuntimeEventCategory.API
         try:
             if self.m_dependencies.m_api_router is None:
-                return self.m_send_json_response(
-                    HttpServerConstants.HTTP_NOT_FOUND,
-                    ServiceResult.s_Err(
-                        "API router not initialized", StatusCode.ERROR
-                    ).m_to_dict(),
-                )
-            if not self.__m_is_origin_allowed():  # every API route, KD-014
-                return self.__m_send_stream_error(
-                    HttpServerConstants.HTTP_FORBIDDEN, HttpServerConstants.MSG_FORBIDDEN
+                return self.__m_send_error(
+                    HttpServerConstants.HTTP_NOT_FOUND, "API router not initialized"
                 )
             route = self.m_dependencies.m_api_router.m_find_route(method, self.path)
             if route is not None:
@@ -134,9 +127,8 @@ class SimplyVoiceHttpRequestHandler(http.server.BaseHTTPRequestHandler):
             return self.m_send_json_response(status_code=status_code, payload=payload)
         except Exception as exc:
             ApiActionLogger.s_LogFailure(method.name, self.path, exc, category)
-            return self.m_send_json_response(
-                HttpServerConstants.HTTP_INTERNAL_ERROR,
-                ServiceResult.s_Err(f"API dispatch failed: {exc}", StatusCode.ERROR).m_to_dict(),
+            return self.__m_send_error(
+                HttpServerConstants.HTTP_INTERNAL_ERROR, f"API dispatch failed: {exc}"
             )
         finally:
             pass
@@ -144,20 +136,10 @@ class SimplyVoiceHttpRequestHandler(http.server.BaseHTTPRequestHandler):
     def __m_stream_browser_monitor_pcm(self) -> bool:
         """Stream live f32le PCM chunks over HTTP chunked transfer to browser Web Audio API."""
         stream_svc = self.m_dependencies.m_browser_audio_stream
-        if not self.__m_is_origin_allowed():
-            return self.__m_send_stream_error(
-                HttpServerConstants.HTTP_FORBIDDEN, HttpServerConstants.MSG_FORBIDDEN
-            )
         if stream_svc is None:
-            try:
-                return self.m_send_json_response(
-                    HttpServerConstants.HTTP_NOT_FOUND,
-                    ServiceResult.s_Err("Browser monitor audio stream unavailable").m_to_dict(),
-                )
-            except Exception:
-                return False
-            finally:
-                pass
+            return self.__m_send_error(
+                HttpServerConstants.HTTP_NOT_FOUND, "Browser monitor audio stream unavailable"
+            )
 
         session_id = stream_svc.m_begin_session()
         try:
@@ -207,19 +189,11 @@ class SimplyVoiceHttpRequestHandler(http.server.BaseHTTPRequestHandler):
         finally:
             pass
 
-    def __m_send_stream_error(self, status_code: int, message: str) -> bool:
-        """Send a small JSON error for a streaming route without any CORS header."""
+    def __m_send_error(self, status_code: int, message: str, closes: bool = False) -> bool:
+        """Send a failed result as JSON; closes ends the connection after it."""
         try:
-            body = json.dumps(ServiceResult.s_Err(message).m_to_dict()).encode("utf-8")
-            self.send_response(status_code)
-            self.send_header("Content-Type", "application/json; charset=utf-8")
-            self.send_header("Content-Length", str(len(body)))
-            self.send_header("Cache-Control", "no-store")
-            self.send_header("Connection", "close")
-            self.end_headers()
-            self.wfile.write(body)
-            self.close_connection = True
-            return True
+            payload = ServiceResult.s_Err(message).m_to_dict()
+            return self.m_send_json_response(status_code, payload, closes)
         except Exception:
             self.close_connection = True
             return False
@@ -228,24 +202,15 @@ class SimplyVoiceHttpRequestHandler(http.server.BaseHTTPRequestHandler):
 
     def __m_stream_sse(self, stream: ISseStreamService) -> bool:
         """Stream Server-Sent-Events frames of one broadcaster until the client leaves."""
-        try:
-            if not self.__m_is_origin_allowed():
-                return self.__m_send_stream_error(
-                    HttpServerConstants.HTTP_FORBIDDEN, HttpServerConstants.MSG_FORBIDDEN
-                )
-        except Exception:
-            self.close_connection = True
-            return False
-        finally:
-            pass
         channel = None
         try:
             open_res = stream.m_open_client()
             channel = open_res.m_get_data()
             if open_res.m_is_err() or channel is None:
-                return self.__m_send_stream_error(
+                return self.__m_send_error(
                     HttpServerConstants.HTTP_SERVICE_UNAVAILABLE,
                     open_res.m_get_message() or stream.m_get_capacity_message(),
+                    closes=True,
                 )
             self.send_response(HttpServerConstants.HTTP_OK)
             for header_name, header_value in stream.m_get_stream_headers().items():
@@ -278,23 +243,17 @@ class SimplyVoiceHttpRequestHandler(http.server.BaseHTTPRequestHandler):
     def __m_serve_recording_wav(self, clean_path: str) -> bool:
         """Serve GET /api/recordings/<rec_id>/audio/<track> as audio/wav."""
         try:
-            if not self.__m_is_origin_allowed():
-                return self.__m_send_stream_error(
-                    HttpServerConstants.HTTP_FORBIDDEN, HttpServerConstants.MSG_FORBIDDEN
-                )
             if self.m_dependencies.m_recording_controller is None:
-                return self.m_send_json_response(
-                    HttpServerConstants.HTTP_NOT_FOUND,
-                    ServiceResult.s_Err("Recording service unavailable").m_to_dict(),
+                return self.__m_send_error(
+                    HttpServerConstants.HTTP_NOT_FOUND, "Recording service unavailable"
                 )
             prefix = ApiRouteConstants.ROUTE_RECORDING_AUDIO_PREFIX
             segment = ApiRouteConstants.ROUTE_RECORDING_AUDIO_SEGMENT
             remainder = clean_path[len(prefix) :]
             parts = remainder.split(segment)
             if len(parts) != 2:
-                return self.m_send_json_response(
-                    HttpServerConstants.HTTP_NOT_FOUND,
-                    ServiceResult.s_Err("Invalid recording audio path").m_to_dict(),
+                return self.__m_send_error(
+                    HttpServerConstants.HTTP_NOT_FOUND, "Invalid recording audio path"
                 )
 
             rec_id, track_name = parts[0], parts[1]
@@ -310,9 +269,8 @@ class SimplyVoiceHttpRequestHandler(http.server.BaseHTTPRequestHandler):
             try:
                 wav_bytes = wav_path.read_bytes()
             except OSError:
-                return self.m_send_json_response(
-                    HttpServerConstants.HTTP_INTERNAL_ERROR,
-                    ServiceResult.s_Err("Failed to read WAV recording").m_to_dict(),
+                return self.__m_send_error(
+                    HttpServerConstants.HTTP_INTERNAL_ERROR, "Failed to read WAV recording"
                 )
             return self.m_send_bytes_response(
                 status_code=HttpServerConstants.HTTP_OK,
@@ -320,55 +278,70 @@ class SimplyVoiceHttpRequestHandler(http.server.BaseHTTPRequestHandler):
                 data=wav_bytes,
             )
         except Exception as exc:
-            return self.m_send_json_response(
-                HttpServerConstants.HTTP_INTERNAL_ERROR,
-                ServiceResult.s_Err(f"Recording audio error: {exc}").m_to_dict(),
+            return self.__m_send_error(
+                HttpServerConstants.HTTP_INTERNAL_ERROR, f"Recording audio error: {exc}"
             )
         finally:
             pass
 
-    def do_GET(self) -> bool:
-        """Handle HTTP GET requests across PCM audio stream, WAV recordings, API, and GUI."""
+    def __m_handle_api(self) -> bool:
+        """The one gate of every API route (KD-014), then the stream, WAV file or REST answer."""
         try:
-            clean_path = self.path.split("?")[0].split("#")[0].rstrip("/") or "/"
-
+            if not self.__m_is_origin_allowed():  # the request body is not read: close
+                return self.__m_send_error(
+                    HttpServerConstants.HTTP_FORBIDDEN,
+                    HttpServerConstants.MSG_FORBIDDEN,
+                    closes=True,
+                )
+            method = HttpMethod(self.command)
+            if method != HttpMethod.GET:
+                return self.__m_handle_api_dispatch(method)
+            clean_path = self.path.split("?")[0].split("#")[0].rstrip("/")
             for stream in self.m_dependencies.m_streams:
                 if clean_path == stream.m_get_route():
                     return self.__m_stream_sse(stream)
-
             if clean_path == AudioStreamConstants.ROUTE_MONITOR_STREAM:
                 return self.__m_stream_browser_monitor_pcm()
-
             if (
                 clean_path.startswith(ApiRouteConstants.ROUTE_RECORDING_AUDIO_PREFIX)
                 and ApiRouteConstants.ROUTE_RECORDING_AUDIO_SEGMENT in clean_path
             ):
                 return self.__m_serve_recording_wav(clean_path)
+            return self.__m_handle_api_dispatch(method)
+        except Exception:
+            self.close_connection = True
+            return False
+        finally:
+            pass
 
-            if clean_path.startswith(ApiRouteConstants.API_PREFIX):
-                return self.__m_handle_api_dispatch(HttpMethod.GET)
-
-            if self.m_dependencies.m_static_service is None:
+    def __m_serve_static(self, sends_body: bool) -> bool:
+        """Answer GET and HEAD of a GUI file; HEAD gets the headers without the content."""
+        try:
+            static_service = self.m_dependencies.m_static_service
+            if static_service is None:
                 self.send_error(
                     HttpServerConstants.HTTP_INTERNAL_ERROR, "Static service uninitialized"
                 )
                 return False
 
-            asset_path = self.m_dependencies.m_static_service.m_resolve_asset_path(self.path)
+            asset_path = static_service.m_resolve_asset_path(self.path)
             if asset_path is None:
                 self.send_error(
                     HttpServerConstants.HTTP_NOT_FOUND, f"Resource not found: {self.path}"
                 )
                 return False
 
-            content_bytes = self.m_dependencies.m_static_service.m_read_asset_bytes(asset_path)
+            mime_type = static_service.m_get_mime_type(asset_path)
+            if not sends_body:
+                return self.__m_send_headers(
+                    HttpServerConstants.HTTP_OK, mime_type, asset_path.stat().st_size
+                )
+            content_bytes = static_service.m_read_asset_bytes(asset_path)
             if content_bytes is None:
                 self.send_error(
                     HttpServerConstants.HTTP_INTERNAL_ERROR, "Failed to read file"
                 )
                 return False
-
-            mime_type = self.m_dependencies.m_static_service.m_get_mime_type(asset_path)
             return self.m_send_bytes_response(
                 status_code=HttpServerConstants.HTTP_OK,
                 content_type=mime_type,
@@ -380,59 +353,36 @@ class SimplyVoiceHttpRequestHandler(http.server.BaseHTTPRequestHandler):
         finally:
             pass
 
+    def do_GET(self) -> bool:
+        """Handle HTTP GET requests: an API route, else a GUI file."""
+        try:
+            clean_path = self.path.split("?")[0].split("#")[0].rstrip("/")
+            if clean_path.startswith(ApiRouteConstants.API_PREFIX):
+                return self.__m_handle_api()
+            return self.__m_serve_static(sends_body=True)
+        except Exception:
+            self.close_connection = True
+            return False
+        finally:
+            pass
+
     def do_POST(self) -> bool:
-        """Handle HTTP POST REST requests."""
+        """Handle the writing REST requests (POST, PUT, DELETE; self.command names the verb)."""
         try:
-            return self.__m_handle_api_dispatch(HttpMethod.POST)
+            return self.__m_handle_api()
         except Exception:
             self.close_connection = True
             return False
         finally:
             pass
 
-    def do_PUT(self) -> bool:
-        """Handle HTTP PUT REST requests."""
-        try:
-            return self.__m_handle_api_dispatch(HttpMethod.PUT)
-        except Exception:
-            self.close_connection = True
-            return False
-        finally:
-            pass
-
-    def do_DELETE(self) -> bool:
-        """Handle HTTP DELETE REST requests."""
-        try:
-            return self.__m_handle_api_dispatch(HttpMethod.DELETE)
-        except Exception:
-            self.close_connection = True
-            return False
-        finally:
-            pass
+    do_PUT = do_POST
+    do_DELETE = do_POST
 
     def do_HEAD(self) -> bool:
         """Handle HTTP HEAD requests."""
         try:
-            if self.m_dependencies.m_static_service is None:
-                self.send_error(
-                    HttpServerConstants.HTTP_INTERNAL_ERROR, "Static service uninitialized"
-                )
-                return False
-
-            asset_path = self.m_dependencies.m_static_service.m_resolve_asset_path(self.path)
-            if asset_path is None:
-                self.send_error(
-                    HttpServerConstants.HTTP_NOT_FOUND, f"Resource not found: {self.path}"
-                )
-                return False
-
-            mime_type = self.m_dependencies.m_static_service.m_get_mime_type(asset_path)
-            self.send_response(HttpServerConstants.HTTP_OK)
-            self.send_header("Content-Type", mime_type)
-            self.send_header("Content-Length", str(asset_path.stat().st_size))
-            self.send_header("Cache-Control", "no-cache, no-store, must-revalidate")
-            self.end_headers()
-            return True
+            return self.__m_serve_static(sends_body=False)
         except Exception:
             self.close_connection = True
             return False
@@ -453,16 +403,30 @@ class SimplyVoiceHttpRequestHandler(http.server.BaseHTTPRequestHandler):
         finally:
             pass
 
-    def m_send_bytes_response(
-        self, status_code: int, content_type: str, data: bytes
+    def __m_send_headers(
+        self, status_code: int, content_type: str, length: int, closes: bool = False
     ) -> bool:
-        """Send a binary HTTP response with no-cache headers (and no CORS header, KD-014)."""
+        """Send status and the headers of every file and REST answer (no CORS header, KD-014)."""
         try:
             self.send_response(status_code)
             self.send_header("Content-Type", content_type)
-            self.send_header("Content-Length", str(len(data)))
+            self.send_header("Content-Length", str(length))
             self.send_header("Cache-Control", "no-cache, no-store, must-revalidate")
+            if closes:
+                self.send_header("Connection", "close")
             self.end_headers()
+            return True
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def m_send_bytes_response(
+        self, status_code: int, content_type: str, data: bytes, closes: bool = False
+    ) -> bool:
+        """Send a binary HTTP response with no-cache headers."""
+        try:
+            self.__m_send_headers(status_code, content_type, len(data), closes)
             self.wfile.write(data)
             return True
         except Exception:
@@ -472,7 +436,7 @@ class SimplyVoiceHttpRequestHandler(http.server.BaseHTTPRequestHandler):
             pass
 
     def m_send_json_response(
-        self, status_code: int, payload: dict[str, object]
+        self, status_code: int, payload: dict[str, object], closes: bool = False
     ) -> bool:
         """Send a JSON HTTP response."""
         try:
@@ -481,6 +445,7 @@ class SimplyVoiceHttpRequestHandler(http.server.BaseHTTPRequestHandler):
                 status_code=status_code,
                 content_type=MimeTypeCatalog.MIME_MAP[".json"],
                 data=json_bytes,
+                closes=closes,
             )
         except Exception:
             return False
