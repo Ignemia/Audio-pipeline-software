@@ -81,9 +81,8 @@ def Config_Drop_Locked_Nodes(
 def Config_Apply_Global_Patch(
     document: UserSettingsDocument,
     patch: dict[str, object],
-    propagate_mode: bool,
 ) -> ServiceResult[tuple[UserSettingsDocument, GlobalSettingsModel]]:
-    """Apply validated global settings patch onto document, propagating mode if requested."""
+    """Apply validated global settings patch onto document; a new app_mode goes to all nodes."""
     try:
         cur_global = document.m_get_global_settings()
         upd_res = cur_global.m_with_updates(patch)
@@ -92,7 +91,7 @@ def Config_Apply_Global_Patch(
             return ServiceResult.s_Err(upd_res.m_get_message(), code=upd_res.m_get_code())
 
         nodes = document.m_get_nodes()
-        if propagate_mode and SettingsJsonKeys.APP_MODE in patch:
+        if SettingsJsonKeys.APP_MODE in patch:
             target_mode = next_global.m_get_app_mode()
             nodes = {
                 nid: model.m_with_updates(mode=target_mode) for nid, model in nodes.items()

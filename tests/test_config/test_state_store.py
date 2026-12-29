@@ -52,8 +52,7 @@ class TestStateStoreAndHydrator:
                     SettingsJsonKeys.APP_MODE: "adv",
                     SettingsJsonKeys.HARDWARE_TIER: "budget",
                     SettingsJsonKeys.BUFFER_SIZE: 64,
-                },
-                propagate_mode=True,
+                }
             )
             assert res.m_is_ok()
             snap1 = store.m_get_document_snapshot()
@@ -139,10 +138,10 @@ class TestStateStoreAndHydrator:
             saves_before_reset = store.m_get_sync_status().m_get_save_count()
             assert store.m_update_ui_window(1400, 820).m_is_ok()
             pending = timers[-1]
-            assert store.m_reset_to_defaults(persist=False).m_is_ok()
+            assert store.m_reset_to_defaults().m_is_ok()
             assert pending.m_cancelled
             assert pending.m_fire() is False
-            assert store.m_get_sync_status().m_get_save_count() == saves_before_reset
+            assert store.m_get_sync_status().m_get_save_count() == saves_before_reset + 1
 
             assert store.m_update_ui_window(1600, 900).m_is_ok()
             assert store.m_get_sync_status().m_is_dirty() is True

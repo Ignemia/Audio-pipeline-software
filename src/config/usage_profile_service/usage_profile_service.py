@@ -158,7 +158,7 @@ class UsageProfileService:
         """Remember that the question was answered with "keep my settings"."""
         try:
             saved = self.__m_store.m_update_global_settings(
-                {SettingsJsonKeys.USAGE_PROFILE: UsageProfile.SKIPPED.value}, propagate_mode=False
+                {SettingsJsonKeys.USAGE_PROFILE: UsageProfile.SKIPPED.value}
             )
             if saved.m_is_err():
                 return ServiceResult.s_Err(saved.m_get_message(), saved.m_get_code())

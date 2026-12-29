@@ -308,10 +308,7 @@ class EngineControlController(BaseApiController):
         try:
             if self.__m_state_store is None:
                 return ServiceResult.s_Ok(False)
-            store_res = self.__m_state_store.m_update_global_settings(
-                store_patch,
-                propagate_mode=True,
-            )
+            store_res = self.__m_state_store.m_update_global_settings(store_patch)
             if store_res.m_is_err():
                 return ServiceResult.s_Err(store_res.m_get_message(), code=store_res.m_get_code())
             return ServiceResult.s_Ok(True)

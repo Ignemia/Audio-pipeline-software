@@ -395,7 +395,7 @@ class OutputRoutingController(BaseApiController):
             if res.m_is_err() or routing is None:
                 return ServiceResult.s_Err(res.m_get_message(), code=StatusCode.INVALID_PARAMETER)
             if self.__m_store is not None:
-                store_res = self.__m_store.m_update_global_settings(patch, propagate_mode=False)
+                store_res = self.__m_store.m_update_global_settings(patch)
                 if store_res.m_is_err():
                     return ServiceResult.s_Err(
                         store_res.m_get_message(), code=store_res.m_get_code()

@@ -292,7 +292,7 @@ class SettingsController(BaseApiController):
     ) -> ServiceResult[dict[str, object]]:
         """Restore factory default settings, re-hydrate runtime, and persist immediately."""
         try:
-            reset_res = self.__m_state_store.m_reset_to_defaults(persist=True)
+            reset_res = self.__m_state_store.m_reset_to_defaults()
             fresh_doc = reset_res.m_get_data()
             if reset_res.m_is_err() or fresh_doc is None:
                 return ServiceResult.s_Err(

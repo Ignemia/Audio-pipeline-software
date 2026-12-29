@@ -218,16 +218,12 @@ class PipelineStateStoreService:
             pass
 
     def m_update_global_settings(
-        self,
-        patch: dict[str, object],
-        propagate_mode: bool = True,
+        self, patch: dict[str, object]
     ) -> ServiceResult[GlobalSettingsModel]:
-        """Update global settings, optionally propagate app_mode to all nodes, and flush."""
+        """Update global settings, give a new app_mode to all nodes, and flush."""
         try:
             with self.__m_lock:
-                apply_res = Config_Apply_Global_Patch(
-                    self.__m_document, patch, propagate_mode
-                )
+                apply_res = Config_Apply_Global_Patch(self.__m_document, patch)
                 apply_data = apply_res.m_get_data()
                 if apply_res.m_is_err() or apply_data is None:
                     return ServiceResult.s_Err(
@@ -430,7 +426,7 @@ class PipelineStateStoreService:
         finally:
             pass
 
-    def m_reset_to_defaults(self, persist: bool = True) -> ServiceResult[UserSettingsDocument]:
+    def m_reset_to_defaults(self) -> ServiceResult[UserSettingsDocument]:
         """Restore factory defaults; the user's own and hidden equalizer presets stay."""
         try:
             with self.__m_lock:
@@ -440,14 +436,11 @@ class PipelineStateStoreService:
                 self.__m_timer.m_cancel()
                 self.__m_replace_internal_locked(fresh)
                 self.__m_warnings.clear()
-                if persist:
-                    flush_res = self.m_flush_now()
-                    if flush_res.m_is_err():
-                        return ServiceResult.s_Err(
-                            flush_res.m_get_message(), code=flush_res.m_get_code()
-                        )
-                else:
-                    self.__m_dirty = False
+                flush_res = self.m_flush_now()
+                if flush_res.m_is_err():
+                    return ServiceResult.s_Err(
+                        flush_res.m_get_message(), code=flush_res.m_get_code()
+                    )
                 return ServiceResult.s_Ok(
                     self.__m_document.m_clone(), StateStoreConstants.MSG_RESET_OK
                 )
