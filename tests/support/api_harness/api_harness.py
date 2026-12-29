@@ -56,6 +56,7 @@ from tests.support.mock_audio_backend_provider import MockAudioBackendProvider
 from tests.support.mock_audio_stream_factory import MockAudioStreamFactory
 from tests.support.mock_loopback_factory import MockLoopbackFactory
 from tests.support.refusing_settings_repository import RefusingSettingsRepository
+from tests.support.swappable_command_executor import SwappableCommandExecutor
 
 
 class ApiHarness:
@@ -125,12 +126,16 @@ class ApiHarness:
                 defaults=defaults,
             )
             assert self.m_state_store.m_initialize().m_is_ok()
+            self.m_executor: SwappableCommandExecutor = SwappableCommandExecutor(
+                self.m_engine.m_get_command_executor()
+            )
             self.m_hydrator: SettingsRuntimeHydrator = SettingsRuntimeHydrator(
                 discovery=self.m_discovery,
                 graph=self.m_graph,
                 pipeline=self.m_pipeline,
                 engine=self.m_engine,
                 env_policy=self.m_env_policy,
+                command_executor=self.m_executor,
             )
             assert self.m_hydrator.m_hydrate_runtime(
                 self.m_state_store.m_get_document_snapshot()

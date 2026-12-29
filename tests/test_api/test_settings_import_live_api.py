@@ -39,8 +39,8 @@ class TestSettingsImportLiveApi:
             h = self.m_harness
             wires = h.m_graph.m_get_edges()
             refused_calls = {1} if can_go_back else range(1, 100)
-            h.m_hydrator.m_executor = ScriptedCommandExecutor(
-                h.m_hydrator.m_executor, refused_calls
+            h.m_executor.m_inner = ScriptedCommandExecutor(
+                h.m_executor.m_inner, refused_calls
             )
 
             code, reply = h.m_request_json(
@@ -74,8 +74,8 @@ class TestSettingsImportLiveApi:
             assert h.m_state_store.m_update_document(
                 lambda document: SettingsDocumentEditor.s_SetWiring(document, wires)
             ).m_is_ok()
-            busy = ScriptedCommandExecutor(h.m_hydrator.m_executor, {0})
-            h.m_hydrator.m_executor = busy
+            busy = ScriptedCommandExecutor(h.m_executor.m_inner, {0})
+            h.m_executor.m_inner = busy
 
             code, _reply = h.m_request_json(
                 "POST",
@@ -291,7 +291,7 @@ class TestSettingsImportLiveApi:
         """The answer is an error with the report; no node is reset and nothing is saved."""
         try:
             h = self.m_harness
-            h.m_hydrator.m_executor = FailingCommandExecutor("must not be asked", False)
+            h.m_executor.m_inner = FailingCommandExecutor("must not be asked", False)
             saves = h.m_state_store.m_get_sync_status().m_get_save_count()
 
             code, reply = h.m_request_json(

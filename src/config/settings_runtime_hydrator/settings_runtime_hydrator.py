@@ -55,7 +55,7 @@ class SettingsRuntimeHydrator:
             self.__m_devices: SavedInputDeviceResolver = SavedInputDeviceResolver(discovery)
             self.__m_nodes: SavedNodeSettingsApplier = SavedNodeSettingsApplier(graph)
             self.__m_cleaner: SavedParameterCleaner = SavedParameterCleaner(graph)
-            self.m_executor: INodeCommandExecutor = (
+            self.__m_executor: INodeCommandExecutor = (
                 command_executor
                 if command_executor is not None
                 else engine.m_get_command_executor()
@@ -153,7 +153,7 @@ class SettingsRuntimeHydrator:
         try:
             warnings: list[str] = []
 
-            edge_res = self.m_executor.m_execute(
+            edge_res = self.__m_executor.m_execute(
                 lambda: self.__m_graph.m_replace_edges(document.m_get_edges()),
                 timeout_s=StateStoreConstants.NODE_APPLY_TIMEOUT_S,
             )
@@ -179,7 +179,7 @@ class SettingsRuntimeHydrator:
                     )
                 else:
                     fallback_edges = DefaultSettingsFactory.s_CreateDefaultEdges()
-                edge_res = self.m_executor.m_execute(
+                edge_res = self.__m_executor.m_execute(
                     lambda: self.__m_graph.m_replace_edges(fallback_edges),
                     timeout_s=StateStoreConstants.NODE_APPLY_TIMEOUT_S,
                 )
@@ -190,7 +190,7 @@ class SettingsRuntimeHydrator:
 
             doc_nodes = document.m_get_nodes()
             app_mode = document.m_get_global_settings().m_get_app_mode()
-            nodes_res = self.m_executor.m_execute(
+            nodes_res = self.__m_executor.m_execute(
                 lambda: self.m_apply_node_settings(doc_nodes, app_mode),
                 timeout_s=StateStoreConstants.NODE_APPLY_TIMEOUT_S,
             )
@@ -231,7 +231,7 @@ class SettingsRuntimeHydrator:
                 selection = AuditionSelection.s_FromNodeIds([GraphConstants.OUTPUT_NODE_ID])
             audition_res = self.__m_pipeline.m_switch_audition(
                 selection,
-                lambda select: self.m_executor.m_execute(
+                lambda select: self.__m_executor.m_execute(
                     lambda: self.__m_apply_audition_selection(select),
                     timeout_s=StateStoreConstants.NODE_APPLY_TIMEOUT_S,
                 ),
@@ -266,7 +266,7 @@ class SettingsRuntimeHydrator:
                         if rec_buf is not None:
                             effective_buffer = rec_buf
                     dev_name = resolved_dev.m_name
-                    dev_res = self.m_executor.m_execute(
+                    dev_res = self.__m_executor.m_execute(
                         lambda: self.__m_apply_input_device_name(dev_name),
                         timeout_s=StateStoreConstants.NODE_APPLY_TIMEOUT_S,
                     )

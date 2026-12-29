@@ -254,7 +254,7 @@ class TestSettingsTransferGuardsApi:
             before_doc = harness.m_request_json("GET", ApiRouteConstants.ROUTE_SETTINGS)[1]
             before_status = harness.m_state_store.m_get_sync_status()
             before_disk = TransferApiProbe.s_DiskSettings(harness)
-            harness.m_hydrator.m_executor = FailingCommandExecutor(
+            harness.m_executor.m_inner = FailingCommandExecutor(
                 HydrationFailureTestConstants.STUB_FAILURE, False
             )
             code, body = harness.m_request_json(

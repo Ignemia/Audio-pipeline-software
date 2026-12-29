@@ -48,8 +48,8 @@ class TestSettingsHydrationFailure:
         """Verify healthy hydration succeeds and passes dedicated hydration timeout."""
         h = ApiHarness(tmp_path / "cfg", tmp_path / "rec")
         try:
-            spy = SpyNodeCommandExecutor(h.m_hydrator.m_executor)
-            h.m_hydrator.m_executor = spy
+            spy = SpyNodeCommandExecutor(h.m_executor.m_inner)
+            h.m_executor.m_inner = spy
             res = h.m_hydrator.m_hydrate_runtime(h.m_state_store.m_get_document_snapshot())
             data = res.m_get_data()
             assert res.m_is_ok()
@@ -69,7 +69,7 @@ class TestSettingsHydrationFailure:
         h = ApiHarness(tmp_path / "cfg", tmp_path / "rec")
         try:
             stub = FailingCommandExecutor(HydrationFailureTestConstants.STUB_FAILURE, False)
-            h.m_hydrator.m_executor = stub
+            h.m_executor.m_inner = stub
             res = h.m_hydrator.m_hydrate_runtime(h.m_state_store.m_get_document_snapshot())
             data = res.m_get_data()
             assert res.m_is_err()
@@ -108,7 +108,7 @@ class TestSettingsHydrationFailure:
             executor = WorkerCommandExecutor()
             blocker.start()
             executor.m_attach_worker(blocker)
-            h.m_hydrator.m_executor = executor
+            h.m_executor.m_inner = executor
             res = h.m_hydrator.m_hydrate_runtime(h.m_state_store.m_get_document_snapshot())
             data = res.m_get_data()
             assert res.m_is_err()
@@ -131,7 +131,7 @@ class TestSettingsHydrationFailure:
         h = ApiHarness(tmp_path / "cfg", tmp_path / "rec")
         try:
             doc = self.c_CurrentSettings(h)
-            h.m_hydrator.m_executor = FailingCommandExecutor(
+            h.m_executor.m_inner = FailingCommandExecutor(
                 HydrationFailureTestConstants.STUB_FAILURE, False
             )
             code, body = h.m_request_json("PUT", "/api/settings", {"settings": doc})
@@ -151,7 +151,7 @@ class TestSettingsHydrationFailure:
         """Verify POST /api/settings/reset returns 500 when executor fails live apply."""
         h = ApiHarness(tmp_path / "cfg", tmp_path / "rec")
         try:
-            h.m_hydrator.m_executor = FailingCommandExecutor(
+            h.m_executor.m_inner = FailingCommandExecutor(
                 HydrationFailureTestConstants.STUB_FAILURE, False
             )
             code, body = h.m_request_json("POST", "/api/settings/reset", {})
