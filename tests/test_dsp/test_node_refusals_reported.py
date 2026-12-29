@@ -4,7 +4,7 @@ import numpy as np
 import pytest
 
 from src.dsp_core import NodeConfigMode, TelemetryKeys
-from src.dsp_math import BypassCrossfader, SosResponseEvaluator
+from src.dsp_math import BypassCrossfader, HighPassSlopeCrossfader, SosResponseEvaluator
 from src.dsp_nodes.aec import (
     AecParamKeys,
     AecTelemetryKeys,
@@ -90,6 +90,30 @@ class TestNodeRefusalsReported:
             assert echo.m_set_parameter(AecParamKeys.DEREVERB_ENABLED, True).m_is_err()
             assert echo.m_set_parameter(AecParamKeys.AEC_STRENGTH, 60).m_is_err()
             assert echo.m_set_config_mode(NodeConfigMode.BASIC) is False
+        except Exception:
+            raise
+        finally:
+            pass
+
+    @pytest.mark.parametrize(
+        ("key", "refused", "kept"),
+        [(HpfParamKeys.CUTOFF, 200.0, 120.0), (HpfParamKeys.SLOPE, "6 dB/oct", "24 dB/oct")],
+    )
+    def test_a_refused_high_pass_value_is_not_used_later(
+        self, monkeypatch: pytest.MonkeyPatch, key: str, refused: object, kept: object
+    ) -> None:
+        """The next change of another value runs with the value that the node still shows."""
+        try:
+            node = HighPassFilterNode()
+            assert node.m_set_parameter(key, kept).m_is_ok()
+            frequencies = np.array([50.0, 100.0, 200.0])
+            before = node.m_get_magnitude_response_db(frequencies)
+            with monkeypatch.context() as patch:
+                patch.setattr(HighPassSlopeCrossfader, "m_set_targets", lambda *_: False)
+                assert node.m_set_parameter(key, refused).m_is_err()
+            assert node.m_set_parameter(HpfParamKeys.Q_FACTOR, 0.9).m_is_ok()
+            assert node.m_get_parameter(key).m_get_data() == kept
+            assert np.allclose(node.m_get_magnitude_response_db(frequencies), before)
         except Exception:
             raise
         finally:

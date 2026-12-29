@@ -155,6 +155,22 @@ class HighPassFilterNode(AudioNode):
         finally:
             pass
 
+    def __m_apply(self, param_name: str) -> bool:
+        """Hand the stored values to the DSP after param_name has changed."""
+        try:
+            is_slope_set = True
+            if param_name == HpfParamKeys.SLOPE:
+                order = self.__m_config.m_get_slope().m_get_order_int()
+                if self.__m_primed:
+                    is_slope_set = self.__m_fader.m_fade_to_order(order)
+                else:
+                    is_slope_set = self.__m_fader.m_set_order_now(order)
+            return self.__m_apply_targets() and is_slope_set
+        except Exception:
+            return False
+        finally:
+            pass
+
     def m_set_parameter(self, param_name: str, value: object) -> ServiceResult[bool]:
         """Validate, store canonically and forward to the DSP (slope changes crossfade)."""
         try:
@@ -162,18 +178,11 @@ class HighPassFilterNode(AudioNode):
             canonical = parsed.m_get_data()
             if parsed.m_is_err():
                 return ServiceResult.s_Err(parsed.m_get_message(), parsed.m_get_code(), False)
-            if self.__m_config.m_store(param_name, canonical):
-                slope_ok = True
-                if param_name == HpfParamKeys.SLOPE:
-                    order = self.__m_config.m_get_slope().m_get_order_int()
-                    if self.__m_primed:
-                        slope_ok = self.__m_fader.m_fade_to_order(order)
-                    else:
-                        slope_ok = self.__m_fader.m_set_order_now(order)
-                if not (self.__m_apply_targets() and slope_ok):
-                    return ServiceResult.s_Err(
-                        HpfConstants.MSG_DSP_REJECTED, StatusCode.ERROR, False
-                    )
+            before = self.__m_config.m_snapshot_params()
+            if self.__m_config.m_store(param_name, canonical) and not self.__m_apply(param_name):
+                self.__m_config.m_store(param_name, before[param_name])
+                self.__m_apply(param_name)
+                return ServiceResult.s_Err(HpfConstants.MSG_DSP_REJECTED, StatusCode.ERROR, False)
             return super().m_set_parameter(param_name, canonical)
         except Exception as exc:
             return ServiceResult.s_Err(
