@@ -20,11 +20,14 @@ class MathTestConstants:
         "np.fft.irfft",
         "signal.butter",
         "np.hanning",
+        "np.fft.rfftfreq",
+        "rfftfreq",
+        "signal.firwin",
+        "firwin",
+        "signal.ellip",
+        "ellip",
     )
-    GUARDED_DIRS: tuple = (
-        "src/dsp_nodes",
-        "src/dsp",
-        "src/audio",
-        "src/visualizer",
-        "src/dsp_cli",
-    )
+    EXPONENTIAL_CALLS: tuple = ("math.exp", "np.exp")  # banned only as a decay, exp(-t)
+    DECIBEL_BASE: float = 10.0  # 10 ** x converts decibels by hand
+    GUARDED_ROOTS: tuple[str, ...] = ("src", "tools")
+    LIBRARY_DIR: str = "src/dsp_math"

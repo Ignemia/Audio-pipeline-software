@@ -1,10 +1,10 @@
-"""Scenario values and known-defect reasons for the M10 review tests (2026-12-19)."""
+"""Scenario values for the M10 review tests (2026-12-19)."""
 
 from pathlib import Path
 
 
 class M10ReviewConstants:
-    """Stimuli, tolerances and xfail reasons shared by the M10 review tests."""
+    """Stimuli and tolerances shared by the M10 review tests."""
 
     TONE_AMP: float = 0.5
     RMS_FLOOR: float = 1e-12
@@ -24,7 +24,6 @@ class M10ReviewConstants:
     RUMBLE_AMP: float = 0.1
     MIN_RUMBLE_CUT_DB: float = 15.0
     LIVE_STRESS_S: float = 1.5
-    HTTP_OK: int = 200
     NODE_PATH: str = "/api/nodes/hpf"
     HPF_SEQUENCE: tuple[dict[str, object], ...] = (
         {"slope": "24 dB/oct"},
@@ -42,10 +41,14 @@ class M10ReviewConstants:
         / "constants"
         / "nodePresets.ts"
     )
+    HPF_UI_TS: Path = PRESETS_TS.with_name("hpfUiConstants.ts")
+    TS_NEUTRAL_Q_NAME: str = "HpfUiConstants.NEUTRAL_Q"
+    TS_NEUTRAL_Q_PATTERN: str = r"static NEUTRAL_Q = ([\d.]+);"
     TS_HPF_BLOCK_PATTERN: str = r"\n  hpf: \{\n(.*?)\n  \},"
     TS_PRESET_PATTERN: str = r"(\w+): \{ label: '[^']*', values: \{ ([^}]*) \} \}"
     TS_VALUE_PATTERN: str = r"(\w+): ('[^']*'|[\d.]+)"
     OVERARCHING_TS: Path = PRESETS_TS.with_name("overarchingPresets.ts")
-    TS_OVERARCHING_HPF_PATTERN: str = r"nodeStates\.hpf\.cutoff = [^\n]*"
-    TS_OVERARCHING_Q: str = "nodeStates.hpf.qFactor = 0.707;"
+    # The high-pass values of one preset.
+    TS_OVERARCHING_HPF_PATTERN: str = r"\n      hpf: \{ cutoff: [^}\n]*\}"
+    TS_OVERARCHING_Q: str = "qFactor: 0.707 }"
     OVERARCHING_COUNT: int = 6

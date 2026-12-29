@@ -22,11 +22,9 @@ class ReviewFixConstants:
     BAD_VALUE: float = 99999.0
     COUPLED_CASES: tuple[tuple[str, dict[str, object], dict[str, object]], ...] = (
         (NodeIds.GATE, {"closeThresh": -55.0, "thresh": -40.0}, {"hold": 99999.0}),
-        (NodeIds.AEC, {"aecStrength": 90.0, "stepSize": 0.1}, {"tailMs": 99999.0}),
+        (NodeIds.AEC, {"aecStrength": 90.0, "stepSize": 0.3}, {"tailMs": 99999.0}),
     )
     SETTINGS_PATH: str = "/api/settings"
-    HTTP_OK: int = 200
-    HTTP_BAD_REQUEST: int = 400
     GC_SEED: int = 7
     GC_TRIALS: int = 50
     GC_MAX_N: int = 512

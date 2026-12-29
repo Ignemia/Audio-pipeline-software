@@ -1,14 +1,20 @@
 """Geometry, parameter values, and tolerances for integration tests."""
 
+from collections.abc import Mapping
+from types import MappingProxyType
+from typing import ClassVar
+
 from src.dsp_core import NodeIds
-from src.dsp_nodes.aec import AecParamKeys, EchoCancellationNode
-from src.dsp_nodes.compressor import CompressorNode, CompressorParamKeys
-from src.dsp_nodes.gate import GateParamKeys, NoiseGateNode
-from src.dsp_nodes.highpass import HighPassFilterNode, HpfParamKeys
+from src.dsp_nodes.aec import AecParamKeys
+from src.dsp_nodes.compressor import CompressorParamKeys
+from src.dsp_nodes.default_node_catalog import DefaultNodeCatalog
+from src.dsp_nodes.denoise import DenoiseParamKeys
+from src.dsp_nodes.eq import EqParamKeys
+from src.dsp_nodes.gate import GateParamKeys
+from src.dsp_nodes.highpass import HpfParamKeys
 from src.dsp_nodes.io_common import IoNodeParamKeys
-from src.dsp_nodes.limiter import LimiterParamKeys, PeakLimiterNode
-from src.dsp_nodes.mic_input import MicInputNode
-from src.dsp_nodes.virtual_output import VirtualOutputNode
+from src.dsp_nodes.limiter import LimiterParamKeys
+from src.dsp_nodes.speech_gate import SpeechGateParamKeys
 from tests.support import SampleAudioConstants
 
 
@@ -22,6 +28,8 @@ class IntegrationConstants:
     REF_OFFSET_S: float = 9.0
     ECHO_MIX: float = 1.0
     CHAIN_ATOL: float = 1e-5
+    # A curve on the ten default bands, so a missing equalizer changes the chain output.
+    EQ_GAINS: tuple[float, ...] = (6.0, 6.0, 0.0, -6.0, -6.0, 0.0, 3.0, 3.0, -6.0, -6.0)
     PEAK_LIMIT: float = 1.0
     MIC_TRIM_DB: float = 3.0
     OUT_GAIN_DB: float = 2.0
@@ -34,12 +42,30 @@ class IntegrationConstants:
     COMP_TARGET_VOL_DB: float = -3.0
     LIMITER_CEILING_DB: float = -2.0
     LIMITER_RELEASE_MS: float = 60.0
-    NODE_FLAGS: tuple = (
-        (NodeIds.INPUT, MicInputNode, IoNodeParamKeys),
-        (NodeIds.AEC, EchoCancellationNode, AecParamKeys),
-        (NodeIds.GATE, NoiseGateNode, GateParamKeys),
-        (NodeIds.HPF, HighPassFilterNode, HpfParamKeys),
-        (NodeIds.COMP, CompressorNode, CompressorParamKeys),
-        (NodeIds.LIMITER, PeakLimiterNode, LimiterParamKeys),
-        (NodeIds.OUTPUT, VirtualOutputNode, IoNodeParamKeys),
+    PARAM_KEYS: ClassVar[Mapping[str, type]] = MappingProxyType(
+        {
+            NodeIds.INPUT: IoNodeParamKeys,
+            NodeIds.GATE: GateParamKeys,
+            NodeIds.AEC: AecParamKeys,
+            NodeIds.HPF: HpfParamKeys,
+            NodeIds.SPEECH_GATE: SpeechGateParamKeys,
+            NodeIds.DENOISE: DenoiseParamKeys,
+            NodeIds.EQ: EqParamKeys,
+            NodeIds.LIMITER: LimiterParamKeys,
+            NodeIds.COMP: CompressorParamKeys,
+            NodeIds.OUTPUT: IoNodeParamKeys,
+        }
+    )
+    # (node id, class, parameter keys) of every node of the default chain, in its order there.
+    CHAIN_IDS: tuple[str, ...] = DefaultNodeCatalog.s_DefaultChainIds()
+    NODE_CLASSES: ClassVar[Mapping[str, type]] = MappingProxyType(
+        {entry.m_meta.m_node_id: entry.m_node_class for entry in DefaultNodeCatalog.s_Entries()}
+    )
+    NODE_FLAGS: tuple[tuple[str, type, type], ...] = tuple(
+        zip(
+            CHAIN_IDS,
+            map(NODE_CLASSES.__getitem__, CHAIN_IDS),
+            map(PARAM_KEYS.__getitem__, CHAIN_IDS),
+            strict=True,
+        )
     )

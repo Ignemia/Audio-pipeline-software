@@ -1,87 +1,84 @@
-"""AST rule: no blocking log calls inside m_process / m_process_core call chains."""
+"""AST rule: no blocking log calls in anything the audio threads run."""
 
 import ast
 from pathlib import Path
 
+from tests.architecture.standards_validator.python_call_index import PythonCallIndex, Reach
+
 
 class RtLogCallScanner:
-    """Flags DspLog/RuntimeLog calls reachable from m_process or m_process_core.
+    """Flags log calls and prints reachable from the audio path.
 
-    Reachability follows self.<method>() calls inside the same class. Only DspLog.s_RtEvent and
-    DspLog.s_RtException are allowed on the audio path; everything else on DspLog or RuntimeLog
-    takes a lock or allocates and belongs on control paths.
+    The path starts at the block methods of the nodes and at the callbacks of the audio engine and
+    goes through every call PythonCallIndex can resolve. Only DspLog.s_RtEvent and
+    DspLog.s_RtException are allowed there; everything else on DspLog or RuntimeLog, `print` and
+    `logging` take a lock or allocate and belong on control paths.
     """
 
-    ROOT_METHODS: frozenset[str] = frozenset({"m_process", "m_process_core"})
-    ALLOWED_DSP_CALLS: frozenset[str] = frozenset({"s_RtEvent", "s_RtException"})
-    FORBIDDEN_OWNERS: frozenset[str] = frozenset({"DspLog", "RuntimeLog"})
+    ROOT_NAMES: frozenset[str] = frozenset(
+        {
+            "m_process",
+            "m_process_core",
+            "__m_on_input_callback",
+            "__m_dsp_worker_loop",
+            "m_audio_callback",
+        }
+    )
+    # Called by code of the audio path, but not while sound runs.
+    CONTROL_SIDE: dict[str, str] = {
+        "DenoiseInferenceWorker.m_step_sync": "runs only offline, without a worker thread",
+        "ShadowCloneTable.__m_ensure_slot": "m_prepare_clones has built the clone before; "
+        "when only its settings are copied, DspLog parks the messages of the audio thread",
+    }
+    # The two marks stand at the start and the end of the audio thread and only keep its number.
+    ALLOWED_DSP_CALLS: frozenset[str] = frozenset(
+        {"s_RtEvent", "s_RtException", "s_MarkRealtimeThread", "s_UnmarkRealtimeThread"}
+    )
+    LOG_CLASSES: frozenset[str] = frozenset({"DspLog", "RuntimeLog"})
+    FORBIDDEN_OWNERS: frozenset[str] = LOG_CLASSES | {"logging", "logger"}
 
     @staticmethod
-    def c_SelfCalls(func_node: ast.FunctionDef | ast.AsyncFunctionDef) -> set[str]:
-        """Return names of methods called as self.<name>(...) inside a function."""
+    def c_ForbiddenName(call: ast.Call) -> str:
+        """Return the name of a call that may not stand on the audio path; else ''."""
         try:
-            names: set[str] = set()
-            for node in ast.walk(func_node):
-                if (
-                    isinstance(node, ast.Call)
-                    and isinstance(node.func, ast.Attribute)
-                    and isinstance(node.func.value, ast.Name)
-                    and node.func.value.id == "self"
-                ):
-                    names.add(node.func.attr)
-            return names
+            called = call.func
+            if isinstance(called, ast.Name):
+                return called.id if called.id == "print" else ""
+            if not isinstance(called, ast.Attribute) or not isinstance(called.value, ast.Name):
+                return ""
+            owner = called.value.id
+            is_allowed = owner == "DspLog" and called.attr in RtLogCallScanner.ALLOWED_DSP_CALLS
+            if owner not in RtLogCallScanner.FORBIDDEN_OWNERS or is_allowed:
+                return ""
+            return f"{owner}.{called.attr}"
         except Exception:
-            return set()
+            raise
         finally:
             pass
 
-    @staticmethod
-    def c_Reachable(methods: dict[str, ast.FunctionDef | ast.AsyncFunctionDef]) -> set[str]:
-        """Return the methods reachable from the audio-path roots."""
+    def m_find_reachable(self, root: Path) -> tuple[PythonCallIndex, dict[Reach, Reach | None]]:
+        """Return the index of the code under root and all functions on the audio path."""
         try:
-            pending = [n for n in methods if n in RtLogCallScanner.ROOT_METHODS]
-            seen: set[str] = set()
-            while pending:
-                name = pending.pop()
-                if name in seen:
-                    continue
-                seen.add(name)
-                for callee in RtLogCallScanner.c_SelfCalls(methods[name]):
-                    if callee in methods and callee not in seen:
-                        pending.append(callee)
-            return seen
+            index = PythonCallIndex(root)
+            stop_at = self.LOG_CLASSES | self.CONTROL_SIDE.keys()
+            return index, index.m_find_reachable(self.ROOT_NAMES, stop_at)
         except Exception:
-            return set()
+            raise
         finally:
             pass
 
-    def m_scan_file(self, path: Path) -> list[str]:
-        """Return 'file:line method -> Owner.call' for every forbidden call on the audio path."""
+    def m_scan_tree(self, root: Path) -> list[str]:
+        """Return 'file:line owner.function -> call' for every forbidden call on the audio path."""
+        found: list[str] = []
         try:
-            tree = ast.parse(path.read_text(encoding="utf-8"))
-            found: list[str] = []
-            for cls in (n for n in ast.walk(tree) if isinstance(n, ast.ClassDef)):
-                methods = {
-                    n.name: n
-                    for n in cls.body
-                    if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef))
-                }
-                for name in sorted(RtLogCallScanner.c_Reachable(methods)):
-                    for node in ast.walk(methods[name]):
-                        if not (
-                            isinstance(node, ast.Call)
-                            and isinstance(node.func, ast.Attribute)
-                            and isinstance(node.func.value, ast.Name)
-                        ):
-                            continue
-                        owner, attr = node.func.value.id, node.func.attr
-                        if owner not in self.FORBIDDEN_OWNERS:
-                            continue
-                        if owner == "DspLog" and attr in self.ALLOWED_DSP_CALLS:
-                            continue
-                        found.append(f"{path.name}:{node.lineno} {name} -> {owner}.{attr}")
+            index, reached = self.m_find_reachable(root)
+            for key in sorted({(owner, name) for owner, name, _ in reached}):
+                for node in ast.walk(index.m_functions[key]):
+                    if isinstance(node, ast.Call) and (name := self.c_ForbiddenName(node)):
+                        place = f"{index.m_files[key]}:{node.lineno}"
+                        found.append(f"{place} {key[0]}.{key[1]} -> {name}")
             return found
-        except (SyntaxError, UnicodeDecodeError, OSError):
-            return []
+        except Exception:
+            raise
         finally:
             pass

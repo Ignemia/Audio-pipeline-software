@@ -4,12 +4,16 @@ import ast
 import re
 from pathlib import Path
 
+from tests.architecture.standards_validator.python_naming_scanner import PythonNamingScanner
 from tests.architecture.standards_validator.python_standards_scanner.utils import (
     Ast_Check_Try_Except_Finally,
     Ast_Has_Decorator,
     Ast_Has_Docstring,
     Ast_Is_Enum_Class,
     Naming_To_Snake_Case,
+)
+from tests.architecture.standards_validator.python_structure_scanner import (
+    PythonStructureScanner,
 )
 from tests.architecture.standards_validator.standards_config import (
     StandardsConfig,
@@ -31,6 +35,8 @@ class PythonStandardsScanner:
     def __init__(self, repo_root: Path | None = None) -> None:
         """Initialize scanner anchored at repository root."""
         try:
+            self.__m_naming_scanner: PythonNamingScanner = PythonNamingScanner()
+            self.__m_structure_scanner: PythonStructureScanner = PythonStructureScanner()
             self.__m_repo_root: Path = (
                 repo_root.resolve()
                 if repo_root is not None
@@ -45,17 +51,13 @@ class PythonStandardsScanner:
         """Scan all Python files under rel_roots and return violations."""
         violations: list[StandardsViolation] = []
         try:
-            if not rel_roots:
-                return violations
             for rel in rel_roots:
                 target = self.__m_repo_root / rel
-                if not target.exists():
-                    continue
-                if target.is_file() and target.suffix == ".py":
-                    violations.extend(self.m_scan_file(target))
-                elif target.is_dir():
-                    for py_file in sorted(target.rglob("*.py")):
-                        violations.extend(self.m_scan_file(py_file))
+                files = [target] if target.is_file() else sorted(target.rglob("*.py"))
+                if not files:
+                    raise FileNotFoundError(f"{target} has no Python file to check")
+                for py_file in files:
+                    violations.extend(self.m_scan_file(py_file))
             return violations
         except Exception as exc:
             raise RuntimeError(f"Root scan failed: {exc}") from exc
@@ -66,8 +68,6 @@ class PythonStandardsScanner:
         """Scan one Python file and return all detected violations."""
         violations: list[StandardsViolation] = []
         try:
-            if not py_path.is_file():
-                return violations
             rel_str = py_path.relative_to(self.__m_repo_root).as_posix()
             text = py_path.read_text(encoding="utf-8")
             line_count = len(text.splitlines())
@@ -95,6 +95,8 @@ class PythonStandardsScanner:
             tree = ast.parse(text, filename=rel_str)
             self.__m_check_layout(py_path, rel_str, tree, violations)
             self.__m_check_functions(rel_str, tree, violations)
+            violations.extend(self.__m_naming_scanner.m_scan(rel_str, tree))
+            violations.extend(self.__m_structure_scanner.m_scan(rel_str, tree))
             return violations
         except SyntaxError as exc:
             rel_str = py_path.as_posix()
@@ -124,7 +126,7 @@ class PythonStandardsScanner:
             top_classes = [n for n in tree.body if isinstance(n, ast.ClassDef)]
             non_enum = [c for c in top_classes if not Ast_Is_Enum_Class(c)]
             fname = py_path.name
-            if fname == "__init__.py":
+            if fname in ("__init__.py", "__main__.py"):
                 if top_classes:
                     violations.append(
                         StandardsViolation(
@@ -132,7 +134,7 @@ class PythonStandardsScanner:
                             ViolationSeverity.ERROR,
                             rel_str,
                             top_classes[0].lineno,
-                            "__init__.py must not declare classes",
+                            f"{fname} must not declare classes",
                         )
                     )
                     ok = False
@@ -202,7 +204,7 @@ class PythonStandardsScanner:
                 ok = False
             return ok
         except Exception:
-            return False
+            raise
         finally:
             pass
 
@@ -217,21 +219,21 @@ class PythonStandardsScanner:
         try:
             for node in tree.body:
                 if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
-                    if not self.__m_validate_fn(rel_str, node, None, violations):
+                    if not self.__m_validate_function(rel_str, node, None, violations):
                         ok = False
-                elif isinstance(node, ast.ClassDef) and not Ast_Is_Enum_Class(node):
+                elif isinstance(node, ast.ClassDef):
                     for item in node.body:
                         if isinstance(item, (ast.FunctionDef, ast.AsyncFunctionDef)) and not (
-                            self.__m_validate_fn(rel_str, item, node, violations)
+                            self.__m_validate_function(rel_str, item, node, violations)
                         ):
                             ok = False
             return ok
         except Exception:
-            return False
+            raise
         finally:
             pass
 
-    def __m_validate_fn(
+    def __m_validate_function(
         self,
         rel_str: str,
         func_node: ast.FunctionDef | ast.AsyncFunctionDef,
@@ -243,7 +245,9 @@ class PythonStandardsScanner:
         try:
             name = func_node.name
             is_dunder = name.startswith("__") and name.endswith("__")
-            is_exempt = is_dunder or name in StandardsConfig.EXEMPT_STDLIB_OVERRIDES
+            is_exempt = is_dunder or (
+                cls_node is not None and name in StandardsConfig.s_GetLibraryNames(cls_node)
+            )
             if cls_node is None:
                 if not name.startswith("test_") and not self.__RE_UTIL_FN.match(name):
                     violations.append(
@@ -257,7 +261,9 @@ class PythonStandardsScanner:
                     )
                     is_valid = False
             elif not is_exempt and not name.startswith("test_"):
-                if Ast_Has_Decorator(func_node, "staticmethod"):
+                is_static = Ast_Has_Decorator(func_node, "staticmethod")
+                if is_static or Ast_Has_Decorator(func_node, "classmethod"):
+                    kind = "Static" if is_static else "Class"
                     if not (
                         self.__RE_STATIC.match(name) or self.__RE_CLASS_STATIC.match(name)
                     ):
@@ -267,20 +273,8 @@ class PythonStandardsScanner:
                                 ViolationSeverity.ERROR,
                                 rel_str,
                                 func_node.lineno,
-                                f"Static method '{name}' must use "
+                                f"{kind} method '{name}' must use "
                                 f"s_UpperCamelCase or c_UpperCamelCase",
-                            )
-                        )
-                        is_valid = False
-                elif Ast_Has_Decorator(func_node, "classmethod"):
-                    if not self.__RE_CLASS_STATIC.match(name):
-                        violations.append(
-                            StandardsViolation(
-                                StandardsRuleId.NAMING_CONVENTION,
-                                ViolationSeverity.ERROR,
-                                rel_str,
-                                func_node.lineno,
-                                f"Class method '{name}' must use c_UpperCamelCase",
                             )
                         )
                         is_valid = False
@@ -300,26 +294,21 @@ class PythonStandardsScanner:
                             )
                         )
                         is_valid = False
-            if name != "__init__" and not name.startswith("test_"):
-                return_annotation = func_node.returns
-                is_none_ret = (
-                    return_annotation is None
-                    or (
-                        isinstance(return_annotation, ast.Constant)
-                        and return_annotation.value is None
+            if (
+                name != "__init__"
+                and not name.startswith("test_")
+                and PythonStructureScanner.s_IsNoneReturn(func_node)
+            ):
+                violations.append(
+                    StandardsViolation(
+                        StandardsRuleId.RETURN_TYPE,
+                        ViolationSeverity.ERROR,
+                        rel_str,
+                        func_node.lineno,
+                        f"'{name}' must declare an explicit non-None return annotation",
                     )
                 )
-                if is_none_ret:
-                    violations.append(
-                        StandardsViolation(
-                            StandardsRuleId.RETURN_TYPE,
-                            ViolationSeverity.ERROR,
-                            rel_str,
-                            func_node.lineno,
-                            f"'{name}' must declare an explicit non-None return annotation",
-                        )
-                    )
-                    is_valid = False
+                is_valid = False
             if not Ast_Has_Decorator(func_node, "overload") and not Ast_Has_Docstring(func_node):
                 violations.append(
                     StandardsViolation(
@@ -345,6 +334,6 @@ class PythonStandardsScanner:
                 is_valid = False
             return is_valid
         except Exception:
-            return False
+            raise
         finally:
             pass

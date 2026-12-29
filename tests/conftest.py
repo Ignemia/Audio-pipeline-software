@@ -1,4 +1,4 @@
-"""Session-wide pytest fixtures: keep debug probe output out of the repository."""
+"""Session-wide pytest fixtures: keep test runs off the repository files and the speakers."""
 
 import os
 from collections.abc import Iterator
@@ -6,8 +6,16 @@ from pathlib import Path
 
 import pytest
 
+from src.audio import RecorderConstants
+from src.audio.loopback_reference_service import loopback_reference_service
+from src.common import RepositoryRoot
+from src.config import StorageConstants
 from src.diagnostics import DiagnosticsConstants
 from src.dsp_inference import ModelAssetCatalog, ModelAssetLocator
+from src.win32 import ProcessPriorityClass
+from tests.support.mock_loopback_factory import MockLoopbackFactory
+from tests.support.node_fault_watch import NodeFaultWatch
+from tests.support.real_file_guard import RealFileGuard
 
 
 @pytest.fixture(scope="session", autouse=True)
@@ -28,19 +36,97 @@ def Isolate_Debug_Directory(tmp_path_factory: pytest.TempPathFactory) -> Iterato
 
 
 @pytest.fixture(scope="session", autouse=True)
+def Keep_Test_Priority() -> Iterator[None]:
+    """No test may put its process before the programs that somebody uses on this computer."""
+
+    def refuse(*_arguments: int) -> bool:
+        """Answer as a system that does not allow it."""
+        try:
+            raise PermissionError("tests keep the priority they were started with")
+        except Exception:
+            raise
+        finally:
+            pass
+
+    patch = pytest.MonkeyPatch()
+    try:
+        patch.setattr(ProcessPriorityClass, "s_Set", staticmethod(lambda _class: False))
+        patch.setattr(os, "setpriority", refuse, raising=False)
+        yield
+    except Exception:
+        raise
+    finally:
+        patch.undo()
+
+
+@pytest.fixture(scope="session", autouse=True)
+def Mute_Real_Speaker_Capture() -> Iterator[None]:
+    """An app or engine that a test builds without a speaker capture gets a fake one."""
+    patch = pytest.MonkeyPatch()
+    try:
+        patch.setattr(
+            loopback_reference_service, "WasapiLoopbackStreamFactory", MockLoopbackFactory
+        )
+        yield
+    except Exception:
+        raise
+    finally:
+        patch.undo()
+
+
+@pytest.fixture(scope="session", autouse=True)
 def Guard_Real_Model_Assets() -> Iterator[None]:
-    """Fail the session when a test overwrote the real Silero model in assets/models."""
-    spec = ModelAssetCatalog.s_Get("silero").m_get_data()
-    assert spec is not None
-    path = Path(ModelAssetLocator.s_PathFor(spec))
-    before = path.read_bytes() if path.is_file() else None
+    """Fail the session when a test changed a real model or recording; put the models back."""
+    models = [Path(ModelAssetLocator.s_PathFor(spec)) for spec in ModelAssetCatalog.s_All()]
+    recordings = RepositoryRoot.s_Find() / RecorderConstants.RECORDINGS_REL_DIR
+    guard = RealFileGuard(models, recordings)
     try:
         yield
     except Exception:
         raise
     finally:
-        after = path.read_bytes() if path.is_file() else None
-        if after != before:
-            if before is None:
-                path.unlink(missing_ok=True)
-            pytest.fail(f"A test modified the real model file {path}; use tmp_path model paths")
+        changed = guard.m_restore()
+        if changed:
+            names = ", ".join(str(path) for path in changed)
+            pytest.fail(f"A test changed real files: {names}; use tmp_path (models are restored)")
+
+
+@pytest.fixture(scope="session", autouse=True)
+def Isolate_User_Folders(tmp_path_factory: pytest.TempPathFactory) -> Iterator[None]:
+    """Code that asks for the user's settings folder gets a temporary one.
+
+    On Linux and macOS the settings are in the home folder, which stays the real one.
+    """
+    patch = pytest.MonkeyPatch()
+    try:
+        folder = str(tmp_path_factory.mktemp("user_folders"))
+        for name in (StorageConstants.ENV_LOCALAPPDATA, StorageConstants.ENV_XDG_CONFIG_HOME):
+            patch.setenv(name, folder)
+        for name in (StorageConstants.ENV_CONFIG_DIR, StorageConstants.FORMER_ENV_CONFIG_DIR):
+            patch.delenv(name, raising=False)
+        yield
+    except Exception:
+        raise
+    finally:
+        patch.undo()
+
+
+@pytest.fixture(autouse=True)
+def Fail_On_Node_Faults(request: pytest.FixtureRequest) -> Iterator[None]:
+    """Fail a test in which a node could not process a block, unless it is marked for that.
+
+    AudioNode.m_process catches every error and hands back its input, which is finite, free of
+    clicks and at the right level: without this check a node that never works passes most tests.
+    """
+    watch = NodeFaultWatch()
+    patch = pytest.MonkeyPatch()
+    try:
+        watch.m_install(patch)
+        yield
+        failures = watch.m_get_failures()
+        if failures and request.node.get_closest_marker(NodeFaultWatch.MARKER) is None:
+            pytest.fail(f"{len(failures)} blocks failed in a node, the first with {failures[0]}")
+    except Exception:
+        raise
+    finally:
+        patch.undo()

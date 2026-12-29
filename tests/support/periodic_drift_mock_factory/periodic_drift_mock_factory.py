@@ -20,18 +20,20 @@ class PeriodicDriftMockFactory(ILoopbackStreamFactory):
         finally:
             pass
 
-    def m_list_render_devices(self) -> list[LoopbackDeviceInfo]:
+    def m_list_render_devices(self) -> ServiceResult[list[LoopbackDeviceInfo]]:
         """Return periodic USB speaker render device descriptor."""
         try:
-            return [
-                LoopbackDeviceInfo(
-                    endpoint_id="{mock-periodic}",
-                    name="Mock Periodic USB Speakers",
-                    sample_rate=self.m_stream.m_get_native_sample_rate(),
-                    channels=2,
-                    is_default=True,
-                )
-            ]
+            return ServiceResult.s_Ok(
+                [
+                    LoopbackDeviceInfo(
+                        m_endpoint_id="{mock-periodic}",
+                        m_name="Mock Periodic USB Speakers",
+                        m_sample_rate=self.m_stream.m_get_native_sample_rate(),
+                        m_channels=2,
+                        m_is_default=True,
+                    )
+                ]
+            )
         except Exception:
             raise
         finally:

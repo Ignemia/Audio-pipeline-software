@@ -1,30 +1,35 @@
-"""Hardware-free OutputRoutingController rig: mock engine, VB-Cable discovery, in-memory store."""
+"""Hardware-free output routing rig: mock engine, VB-Cable discovery, in-memory store."""
 
 import threading
 
-from main import DefaultPipelineCatalog
 from src.api import (
-    BrowserAudioStreamService,
     DeviceController,
+    EngineControlController,
     OutputRoutingController,
     SettingsController,
 )
+from src.app import DefaultPipelineCatalog
 from src.audio import (
     AudioEngineConfig,
     AudioEngineService,
+    BrowserAudioStreamService,
     DeviceDiscoveryService,
+    DualTrackRecorderService,
+    INodeCommandExecutor,
     LoopbackReferenceService,
 )
 from src.config import (
     InMemorySettingsRepository,
+    OutputRoutingService,
     PipelineStateStoreService,
+    SettingsApplyService,
     SettingsRuntimeHydrator,
 )
 from src.dsp_graph import AudioGraphService, AudioPipelineService
 from src.visualizer import TelemetryCollectorService
-from tests.support.api_mock_loopback_factory import ApiMockLoopbackFactory
 from tests.support.mock_audio_backend_provider import MockAudioBackendProvider
 from tests.support.mock_audio_stream_factory import MockAudioStreamFactory
+from tests.support.mock_loopback_factory import MockLoopbackFactory
 
 
 class OutputRoutingRig:
@@ -47,50 +52,79 @@ class OutputRoutingRig:
                     "max_input_channels": 0,
                     "max_output_channels": 2,
                     "default_samplerate": 48000.0,
+                    MockAudioBackendProvider.RATES: {48000},
                 }
             )
-            backend.m_supported_map[len(backend.m_devices) - 1] = {48000}
             self.m_discovery: DeviceDiscoveryService = DeviceDiscoveryService(backend=backend)
-            self.m_discovery.m_scan_devices(force_refresh=True)
+            self.m_discovery.m_restart_backend_and_scan()
             self.m_factory: MockAudioStreamFactory = MockAudioStreamFactory()
-            self.m_graph: AudioGraphService = DefaultPipelineCatalog.s_BuildDefaultGraph()
+            self.m_graph: AudioGraphService = DefaultPipelineCatalog.s_BuildGraph()
             pipeline = AudioPipelineService(graph_service=self.m_graph)
+            self.m_pipeline: AudioPipelineService = pipeline
+            self.m_browser_stream: BrowserAudioStreamService = BrowserAudioStreamService(
+                chunk_frames=256
+            )
             self.m_loopback_service: LoopbackReferenceService = LoopbackReferenceService(
-                factory=ApiMockLoopbackFactory()
+                factory=MockLoopbackFactory()
             )
             self.m_engine: AudioEngineService = AudioEngineService(
                 pipeline=pipeline,
                 telemetry=TelemetryCollectorService(),
-                browser_stream=BrowserAudioStreamService(chunk_frames=256),
+                browser_stream=self.m_browser_stream,
                 loopback_service=self.m_loopback_service,
                 stream_factory=self.m_factory,
-                config=AudioEngineConfig(input_device_index=1),
+                config=AudioEngineConfig(m_input_device_index=1),
             )
             self.m_store: PipelineStateStoreService = PipelineStateStoreService(
                 repository=InMemorySettingsRepository(), debounce_sec=0.01
             )
             self.m_store.m_initialize()
             self.m_lock: threading.RLock = threading.RLock()
-            self.m_ctrl: OutputRoutingController = OutputRoutingController(
+            self.m_routing: OutputRoutingService = OutputRoutingService(
                 engine=self.m_engine,
                 discovery=self.m_discovery,
                 state_store=self.m_store,
                 write_lock=self.m_lock,
             )
+            self.m_ctrl: OutputRoutingController = OutputRoutingController(
+                self.m_routing, write_lock=self.m_lock
+            )
             self.m_hydrator: SettingsRuntimeHydrator = SettingsRuntimeHydrator(
                 self.m_discovery, self.m_graph, pipeline, self.m_engine
             )
-            self.m_settings: SettingsController = SettingsController(
+            self.m_apply: SettingsApplyService = SettingsApplyService(
                 self.m_store,
                 self.m_hydrator,
                 graph=self.m_graph,
-                on_hydrated=self.m_ctrl.m_apply_saved,
+                on_hydrated=self.m_routing.m_apply_saved,
                 write_lock=self.m_lock,
             )
+            self.m_settings: SettingsController = SettingsController(self.m_store, self.m_apply)
             self.m_devices: DeviceController = DeviceController(
                 self.m_discovery,
-                virtual_classifier=self.m_ctrl.m_classify,
-                refresh_guard=self.m_ctrl.m_run_refresh,
+                virtual_classifier=self.m_routing.m_classify,
+                refresh_guard=self.m_routing.m_run_refresh,
+            )
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def m_build_engine_ctrl(
+        self, executor: INodeCommandExecutor | None = None
+    ) -> EngineControlController:
+        """Return an engine controller wired like the launcher does it."""
+        try:
+            return EngineControlController(
+                self.m_engine,
+                self.m_discovery,
+                self.m_pipeline,
+                DualTrackRecorderService(environment_mode=None),
+                self.m_browser_stream,
+                state_store=self.m_store,
+                command_executor=executor,
+                on_reconfigured=self.m_routing.m_apply_saved,
+                write_lock=self.m_lock,
             )
         except Exception:
             raise

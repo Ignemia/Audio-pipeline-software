@@ -7,35 +7,38 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from main import DefaultPipelineCatalog
-from src.api import BrowserAudioStreamService
+from src.app import DefaultPipelineCatalog
 from src.audio import (
     AudioEngineConfig,
     AudioEngineService,
+    BrowserAudioStreamService,
     BufferSizePreset,
     DeviceDiscoveryService,
     DeviceJsonKeys,
     DualTrackRecorderService,
     LoopbackReferenceService,
     RecorderConstants,
+    RecordingManifestKeys,
+    TrackKind,
 )
 from src.config import (
     LocalJsonSettingsRepository,
     PipelineStateStoreService,
+    SettingsDocumentEditor,
     SettingsJsonKeys,
     SettingsRuntimeHydrator,
 )
 from src.dsp_graph import AudioPipelineService, AuditionSelection
 from src.visualizer import TelemetryCollectorService
-from tests.support.api_mock_loopback_factory import ApiMockLoopbackFactory
 from tests.support.mock_audio_backend_provider import MockAudioBackendProvider
 from tests.support.mock_audio_stream_factory import MockAudioStreamFactory
+from tests.support.mock_loopback_factory import MockLoopbackFactory
 
 pytestmark = pytest.mark.integration
 
 
 class TestBufferSizeAutoMatchIntegration:
-    """Verifies fresh-install hydration auto-matching and full 8-node 512/8192 streaming."""
+    """Verifies fresh-install hydration auto-matching and full-graph 512/8192 streaming."""
 
     @staticmethod
     def s_ReadWavFloat(path: Path) -> np.ndarray:
@@ -61,16 +64,16 @@ class TestBufferSizeAutoMatchIntegration:
         MockAudioStreamFactory,
         DualTrackRecorderService,
     ]:
-        """Compose discovery, default 8-node graph, engine, store, and hydrator."""
+        """Compose discovery, default graph, engine, store, and hydrator."""
         try:
             discovery = DeviceDiscoveryService(backend=backend)
-            discovery.m_scan_devices(force_refresh=False)
-            graph = DefaultPipelineCatalog.s_BuildDefaultGraph()
+            discovery.m_scan_devices()
+            graph = DefaultPipelineCatalog.s_BuildGraph()
             pipeline = AudioPipelineService(graph_service=graph)
             telemetry = TelemetryCollectorService()
             browser = BrowserAudioStreamService(chunk_frames=256)
-            recorder = DualTrackRecorderService(storage_dir=rec_dir)
-            loopback = LoopbackReferenceService(factory=ApiMockLoopbackFactory())
+            recorder = DualTrackRecorderService(storage_dir=rec_dir, environment_mode=None)
+            loopback = LoopbackReferenceService(factory=MockLoopbackFactory())
             factory = MockAudioStreamFactory()
             engine = AudioEngineService(
                 pipeline=pipeline,
@@ -81,7 +84,7 @@ class TestBufferSizeAutoMatchIntegration:
                 loopback_service=loopback,
             )
             repo = LocalJsonSettingsRepository(config_dir=cfg_dir)
-            store = PipelineStateStoreService(repository=repo, graph=graph, debounce_sec=0.05)
+            store = PipelineStateStoreService(repository=repo, debounce_sec=0.05)
             hydrator = SettingsRuntimeHydrator(
                 discovery=discovery,
                 graph=graph,
@@ -109,16 +112,19 @@ class TestBufferSizeAutoMatchIntegration:
             assert store1.m_initialize().m_is_ok()
             hyd1 = hydrator1.m_hydrate_runtime(store1.m_get_document_snapshot())
             assert hyd1.m_is_ok()
-            assert engine1.m_get_config().m_get_input_device_index() == 1
-            assert engine1.m_get_config().m_get_buffer_size_preset() == BufferSizePreset.SAFE
+            assert engine1.m_get_config().m_input_device_index == 1
+            assert engine1.m_get_config().m_buffer_size == BufferSizePreset.STABLE
 
             # User explicitly overrides buffer size to 256 and saves it with the resolved mic
-            upd = store1.m_update_global_settings(
-                {
-                    SettingsJsonKeys.INPUT_DEVICE_INDEX: 1,
-                    SettingsJsonKeys.INPUT_DEVICE_NAME: "Shure MV7 USB Microphone",
-                    SettingsJsonKeys.BUFFER_SIZE: BufferSizePreset.STABLE.value,
-                }
+            upd = store1.m_update_document(
+                lambda document: SettingsDocumentEditor.s_ChangeGlobal(
+                    document,
+                    {
+                        SettingsJsonKeys.INPUT_DEVICE_INDEX: 1,
+                        SettingsJsonKeys.INPUT_DEVICE_NAME: "Shure MV7 USB Microphone",
+                        SettingsJsonKeys.BUFFER_SIZE: BufferSizePreset.BALANCED.value,
+                    },
+                )
             )
             assert upd.m_is_ok()
             assert store1.m_flush_now().m_is_ok()
@@ -134,8 +140,8 @@ class TestBufferSizeAutoMatchIntegration:
             assert store2.m_initialize().m_is_ok()
             hyd2 = hydrator2.m_hydrate_runtime(store2.m_get_document_snapshot())
             assert hyd2.m_is_ok()
-            assert engine2.m_get_config().m_get_input_device_index() == 1
-            assert engine2.m_get_config().m_get_buffer_size_preset() == BufferSizePreset.STABLE
+            assert engine2.m_get_config().m_input_device_index == 1
+            assert engine2.m_get_config().m_buffer_size == BufferSizePreset.BALANCED
         except Exception:
             raise
         finally:
@@ -145,7 +151,7 @@ class TestBufferSizeAutoMatchIntegration:
     def test_full_default_pipeline_streams_and_records_at_512_and_8192_without_overruns(
         self, tmp_path: Path
     ) -> None:
-        """Full 8-node default graph streams and records cleanly at 512 and 8192 samples."""
+        """The full default graph streams and records cleanly at 512 and 8192 samples."""
         cfg_dir = tmp_path / "cfg"
         rec_dir = tmp_path / "rec"
         backend = MockAudioBackendProvider()
@@ -155,14 +161,14 @@ class TestBufferSizeAutoMatchIntegration:
             tone_512 = (0.2 * np.sin(2.0 * np.pi * 440.0 * t)).astype(np.float32).reshape(-1, 1)
 
             for preset, expected_cap, inject_chunks, min_blocks in (
-                (BufferSizePreset.SAFE, 4096, 8, 4),
+                (BufferSizePreset.STABLE, 4096, 8, 4),
                 (BufferSizePreset.EXTREME, 32768, 32, 2),
             ):
                 reconf = engine.m_reconfigure(
                     AudioEngineConfig(
-                        input_device_index=1,
-                        buffer_size=preset,
-                        monitor_enabled=True,
+                        m_input_device_index=1,
+                        m_buffer_size=preset,
+                        m_monitor_enabled=True,
                     )
                 )
                 assert reconf.m_is_ok()
@@ -173,30 +179,36 @@ class TestBufferSizeAutoMatchIntegration:
                 assert factory.m_last_stream is not None
                 assert recorder.m_start_recording(AuditionSelection()).m_is_ok()
 
-                start_blocks = engine.m_get_blocks_processed()
-                for _ in range(inject_chunks):
-                    factory.m_last_stream.m_inject_samples(tone_512)
-                    time.sleep(0.002)
+                # Three rounds: a take starts to hold sound once the filters let the first out.
+                for _ in range(3):
+                    wanted_blocks = (
+                        engine.m_get_blocks_processed() + inject_chunks * 512 // preset.value
+                    )
+                    for _ in range(inject_chunks):
+                        factory.m_last_stream.m_inject_samples(tone_512)
+                        time.sleep(0.002)
 
-                deadline = time.monotonic() + 5.0
-                while (
-                    engine.m_get_blocks_processed() < start_blocks + min_blocks
-                    and time.monotonic() < deadline
-                ):
-                    time.sleep(0.01)
+                    deadline = time.monotonic() + 5.0
+                    while (
+                        engine.m_get_blocks_processed() < wanted_blocks
+                        and time.monotonic() < deadline
+                    ):
+                        time.sleep(0.01)
+                    assert engine.m_get_blocks_processed() >= wanted_blocks
 
-                assert engine.m_get_blocks_processed() >= start_blocks + min_blocks
                 manifest = recorder.m_stop_recording().m_get_data()
                 assert manifest is not None
-                assert manifest.m_get_frame_count() >= min_blocks * preset.value
+                frame_count = int(str(manifest.m_to_dict()[RecordingManifestKeys.FRAME_COUNT]))
+                assert frame_count >= min_blocks * preset.value
 
-                rec_id = manifest.m_get_recording_id()
-                raw_wav = self.s_ReadWavFloat(rec_dir / f"{rec_id}{RecorderConstants.RAW_SUFFIX}")
+                rec_id = manifest.m_recording_id
+                suffixes = RecorderConstants.TRACK_SUFFIXES
+                raw_wav = self.s_ReadWavFloat(rec_dir / f"{rec_id}{suffixes[TrackKind.RAW_INPUT]}")
                 proc_wav = self.s_ReadWavFloat(
-                    rec_dir / f"{rec_id}{RecorderConstants.PROCESSED_SUFFIX}"
+                    rec_dir / f"{rec_id}{suffixes[TrackKind.PROCESSED_MONITOR]}"
                 )
-                assert raw_wav.shape[0] == manifest.m_get_frame_count()
-                assert proc_wav.shape[0] == manifest.m_get_frame_count()
+                assert raw_wav.shape[0] == frame_count
+                assert proc_wav.shape[0] == frame_count
                 assert np.isfinite(raw_wav).all() and np.isfinite(proc_wav).all()
                 assert float(np.max(np.abs(proc_wav))) <= 1.0
 

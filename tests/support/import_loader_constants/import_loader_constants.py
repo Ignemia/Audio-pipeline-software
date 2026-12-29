@@ -27,7 +27,6 @@ class ImportLoaderConstants:
     UNKNOWN_PARAM: str = "bass"
     ADV_MODE_TEXT: str = "ADV"
     PEAK_MODE_TEXT: str = "peak"
-    NON_FINITE_TEXT: str = "NaN"
     NOT_A_LIST: str = "not-a-list"
     NOT_AN_OBJECT: int = 7
     TRUNCATION_PROBE_LIMIT: int = 4

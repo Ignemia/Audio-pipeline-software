@@ -7,12 +7,16 @@ from src.dsp_core import DspLogSeverity, IDspLogSink
 
 
 class RecordingDspLogSink(IDspLogSink):
-    """Accepts every severity and records (severity, component, message, stack_skip, thread)."""
+    """Accepts every severity and records (severity, component, message, stack_skip, thread).
+
+    m_payloads holds (exception, fields) of the same entry at the same index.
+    """
 
     def __init__(self) -> None:
         """Create the empty recording sink."""
         try:
             self.m_entries: list[tuple[DspLogSeverity, str, str, int, str]] = []
+            self.m_payloads: list[tuple[BaseException | None, dict[str, object]]] = []
         except Exception:
             raise
         finally:
@@ -38,7 +42,7 @@ class RecordingDspLogSink(IDspLogSink):
     ) -> bool:
         """Record the entry."""
         try:
-            _ = (exc, fields)
+            self.m_payloads.append((exc, dict(fields)))
             self.m_entries.append(
                 (severity, component, message, stack_skip, threading.current_thread().name)
             )

@@ -4,7 +4,13 @@ from src.audio import IAudioBackendProvider
 
 
 class MockAudioBackendProvider(IAudioBackendProvider):
-    """Deterministic hardware-free audio backend stub."""
+    """Deterministic hardware-free audio backend stub.
+
+    A device row carries the rates its driver accepts under RATES; a row without them accepts
+    none. A probe also has to fit the direction and channel count of the row, as in PortAudio.
+    """
+
+    RATES: str = "supported_samplerates"
 
     def __init__(self) -> None:
         """Initialize deterministic MME/WASAPI device tables and probe capabilities."""
@@ -28,6 +34,7 @@ class MockAudioBackendProvider(IAudioBackendProvider):
                     "max_input_channels": 2,
                     "max_output_channels": 0,
                     "default_samplerate": 48000.0,
+                    MockAudioBackendProvider.RATES: {48000, 44100},
                 },
                 {
                     "name": "Legacy Headset Mic",
@@ -42,6 +49,7 @@ class MockAudioBackendProvider(IAudioBackendProvider):
                     "max_input_channels": 0,
                     "max_output_channels": 2,
                     "default_samplerate": 48000.0,
+                    MockAudioBackendProvider.RATES: {48000},
                 },
                 {
                     "name": "Scarlett 2i2 Duplex",
@@ -49,14 +57,9 @@ class MockAudioBackendProvider(IAudioBackendProvider):
                     "max_input_channels": 2,
                     "max_output_channels": 2,
                     "default_samplerate": 48000.0,
+                    MockAudioBackendProvider.RATES: {48000, 44100, 16000},
                 },
             ]
-            self.m_supported_map: dict[int, set[int]] = {
-                1: {48000, 44100},
-                2: set(),
-                3: {48000},
-                4: {48000, 44100, 16000},
-            }
             self.m_default_indices: tuple[int, int] = (1, 3)
         except Exception:
             raise
@@ -97,10 +100,17 @@ class MockAudioBackendProvider(IAudioBackendProvider):
         sample_rate: int,
         is_input: bool,
     ) -> bool:
-        """Report whether configured device supports the probed sample rate."""
+        """Report whether the device takes these channels in this direction at this rate."""
         try:
-            _ = (channels, is_input)
-            return sample_rate in self.m_supported_map.get(device_index, set())
+            if not 0 <= device_index < len(self.m_devices):
+                return False
+            device = self.m_devices[device_index]
+            key = "max_input_channels" if is_input else "max_output_channels"
+            limit = device.get(key)
+            rates = device.get(MockAudioBackendProvider.RATES)
+            if not isinstance(limit, int) or not 1 <= channels <= limit:
+                return False
+            return isinstance(rates, set) and sample_rate in rates
         except Exception:
             raise
         finally:

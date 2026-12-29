@@ -4,7 +4,7 @@ import json
 
 from src.api import ApiRouter
 from src.config import ImportAction, ImportReportJsonKeys, SettingsExportConstants
-from tests.support.m11_gate_api_harness import M11GateApiHarness
+from tests.support.api_harness import ApiHarness
 
 
 class TransferApiProbe:
@@ -51,7 +51,7 @@ class TransferApiProbe:
             pass
 
     @staticmethod
-    def s_DiskSettings(harness: M11GateApiHarness) -> str | None:
+    def s_DiskSettings(harness: ApiHarness) -> str | None:
         """Return the persisted settings.json text, or None when nothing was written yet."""
         try:
             path = harness.m_repo.m_get_settings_path()
@@ -62,7 +62,7 @@ class TransferApiProbe:
             pass
 
     @staticmethod
-    def s_AssertDiskUnchanged(harness: M11GateApiHarness, before: str | None) -> bool:
+    def s_AssertDiskUnchanged(harness: ApiHarness, before: str | None) -> bool:
         """Assert the persisted file still holds exactly the previous text (or is absent)."""
         try:
             assert TransferApiProbe.s_DiskSettings(harness) == before

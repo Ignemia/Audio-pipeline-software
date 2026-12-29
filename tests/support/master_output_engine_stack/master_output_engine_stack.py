@@ -1,21 +1,25 @@
-"""Passthrough engine + mock streams with the master/monitor hardware sinks open (21-002A)."""
+"""Engine + mock streams with the master/monitor hardware sinks open (21-002A)."""
 
 import time
+from itertools import pairwise
 from pathlib import Path
 
 import numpy as np
 
-from src.api import BrowserAudioStreamService
 from src.audio import (
     AudioEngineConfig,
     AudioEngineService,
+    BrowserAudioStreamService,
     DualTrackRecorderService,
+    LoopbackReferenceService,
     MonitorOutputTarget,
 )
+from src.dsp_core import AudioNode
 from src.dsp_graph import AudioGraphService, AudioPipelineService, GraphEdge
 from src.dsp_nodes.passthrough import PassthroughAudioNode
 from src.visualizer import TelemetryCollectorService
 from tests.support.mock_audio_stream_factory import MockAudioStreamFactory
+from tests.support.mock_loopback_factory import MockLoopbackFactory
 
 
 class MasterOutputEngineStack:
@@ -24,26 +28,41 @@ class MasterOutputEngineStack:
     RATE: int = 48000
     BLOCK: int = 128
 
-    def __init__(self, tmp_path: Path, target: MonitorOutputTarget) -> None:
-        """Build input -> output passthrough engine, open both sinks, start the engine."""
+    def __init__(
+        self, tmp_path: Path, target: MonitorOutputTarget, filters: tuple[AudioNode, ...] = ()
+    ) -> None:
+        """Build input -> filters -> output, open both sinks, start the engine."""
         try:
             graph = AudioGraphService()
-            graph.m_register_node(PassthroughAudioNode("input", "Mic Input"))
-            graph.m_register_node(PassthroughAudioNode("output", "Virtual Output"))
-            graph.m_replace_edges([GraphEdge("input", "output")])
+            chain: list[AudioNode] = [
+                PassthroughAudioNode("input", "Mic Input"),
+                *filters,
+                PassthroughAudioNode("output", "Virtual Output"),
+            ]
+            for node in chain:
+                graph.m_register_node(node)
+            graph.m_replace_edges(
+                [
+                    GraphEdge(source.m_get_node_id(), target_node.m_get_node_id())
+                    for source, target_node in pairwise(chain)
+                ]
+            )
+            self.m_pipeline: AudioPipelineService = AudioPipelineService(graph_service=graph)
             self.m_browser: BrowserAudioStreamService = BrowserAudioStreamService(chunk_frames=256)
             self.m_recorder: DualTrackRecorderService = DualTrackRecorderService(
-                storage_dir=tmp_path
+                storage_dir=tmp_path, environment_mode=None
             )
             self.m_factory: MockAudioStreamFactory = MockAudioStreamFactory()
+            self.m_telemetry: TelemetryCollectorService = TelemetryCollectorService()
             self.m_engine: AudioEngineService = AudioEngineService(
-                pipeline=AudioPipelineService(graph_service=graph),
-                telemetry=TelemetryCollectorService(),
+                pipeline=self.m_pipeline,
+                telemetry=self.m_telemetry,
                 browser_stream=self.m_browser,
                 recorder=self.m_recorder,
+                loopback_service=LoopbackReferenceService(factory=MockLoopbackFactory()),
                 stream_factory=self.m_factory,
                 config=AudioEngineConfig(
-                    input_device_index=1, monitor_enabled=True, monitor_target=target
+                    m_input_device_index=1, m_monitor_enabled=True, m_monitor_target=target
                 ),
             )
             bus = self.m_engine.m_output_bus
