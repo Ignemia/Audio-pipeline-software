@@ -106,7 +106,30 @@ class TestSettingsValueDomainResolver:
             pass
 
     def test_stub_node_params_are_type_checked_without_invented_bounds(self) -> None:
-        """Verify stubbed node parameters validate type cleanly without unbounded clamping."""
+        """The ANC nodes publish no range yet: only the type of a value is checked."""
+        try:
+            texts = ImportDomainMessages
+            stubs = (NodeIds.ANC_INPUT, NodeIds.ANC_FILTER)
+            assert self.m_resolver.m_get_owned_node_ids().isdisjoint(stubs)
+            for node_id, key, value, wrong, expected in (
+                (NodeIds.ANC_INPUT, "trim", -500.0, "loud", texts.NUMERIC_EXPECTED),
+                (NodeIds.ANC_FILTER, "strength", 900.0, True, texts.NUMERIC_EXPECTED),
+                (NodeIds.ANC_INPUT, "phaseInvert", True, "yes", texts.BOOLEAN_EXPECTED),
+                (NodeIds.ANC_FILTER, "filterBand", "Any", 5, texts.STRING_EXPECTED),
+            ):
+                domain = self.m_resolver.m_resolve_node_field(node_id, key)
+                assert domain is not None, f"{node_id}.{key}"
+                assert domain.m_describe_expected_type() == expected
+                assert domain.m_get_bounds() is None
+                assert domain.m_parse(value) == value and domain.m_clamp(value) == value
+                assert domain.m_parse(wrong) is None
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_equalizer_gains_are_a_list_of_numbers(self) -> None:
+        """A list of numbers is taken as floats; anything else is refused."""
         try:
             eq_gains = self.m_resolver.m_resolve_node_field(NodeIds.EQ, "gains")
             assert eq_gains is not None
