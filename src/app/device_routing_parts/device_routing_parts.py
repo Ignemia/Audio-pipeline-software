@@ -54,7 +54,7 @@ class DeviceRoutingParts:
                 write_lock=self.m_write_lock,
             )
             self.__m_warnings: SolvedWarningCleaner = SolvedWarningCleaner(
-                engine, discovery, state_store, self.m_write_lock
+                engine, discovery, state_store, state_store.m_drop_warnings, self.m_write_lock
             )
             self.m_input_reconnect: ReconnectSupervisor = ReconnectSupervisor(
                 self.__m_run_input_pass, thread_name=InputReconnectConstants.THREAD_NAME

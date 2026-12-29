@@ -102,7 +102,9 @@ class OutputRoutingRig:
                 on_hydrated=self.m_routing.m_apply_saved,
                 write_lock=self.m_lock,
             )
-            self.m_settings: SettingsController = SettingsController(self.m_store, self.m_apply)
+            self.m_settings: SettingsController = SettingsController(
+                self.m_store, self.m_apply, self.m_store.m_flush_now
+            )
             self.m_devices: DeviceController = DeviceController(
                 self.m_discovery,
                 virtual_classifier=self.m_routing.m_classify,

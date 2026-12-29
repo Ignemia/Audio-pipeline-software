@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from datetime import datetime, timezone
 
 from src.api.api_response_keys import ApiResponseKeys
@@ -13,7 +14,7 @@ from src.api.controller_constants import ControllerConstants
 from src.api.enums import HttpMethod
 from src.api.settings_layout_updater import SettingsLayoutUpdater
 from src.config import (
-    PipelineStateStoreService,
+    ISettingsDocumentStore,
     SettingsAnswerBuilder,
     SettingsApplyService,
     SettingsExportConstants,
@@ -28,11 +29,18 @@ class SettingsController(BaseApiController):
     """Exposes /api/settings* and /api/layout for full local settings persistence and reset."""
 
     def __init__(
-        self, state_store: PipelineStateStoreService, apply_service: SettingsApplyService
+        self,
+        state_store: ISettingsDocumentStore,
+        apply_service: SettingsApplyService,
+        save_now: Callable[[], ServiceResult[bool]],
     ) -> None:
-        """Bind the store the answers come from and the service that changes everything."""
+        """state_store gives the answers, apply_service changes everything at once.
+
+        save_now writes the settings without waiting for the next automatic save.
+        """
         try:
-            self.__m_state_store: PipelineStateStoreService = state_store
+            self.__m_state_store: ISettingsDocumentStore = state_store
+            self.__m_save_now: Callable[[], ServiceResult[bool]] = save_now
             self.__m_apply: SettingsApplyService = apply_service
             self.__m_layout: SettingsLayoutUpdater = SettingsLayoutUpdater(state_store)
             self.__m_exporter: SettingsExportService = SettingsExportService()
@@ -136,7 +144,7 @@ class SettingsController(BaseApiController):
     ) -> ServiceResult[dict[str, object]]:
         """Force immediate flush of any pending debounced writes to disk."""
         try:
-            flush_res = self.__m_state_store.m_flush_now()
+            flush_res = self.__m_save_now()
             if flush_res.m_is_err():
                 return flush_res.m_as_error()
             return ServiceResult.s_Ok(

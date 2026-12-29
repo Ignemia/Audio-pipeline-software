@@ -40,7 +40,7 @@ class SettingsApiWiring:
                 on_hydrated=on_hydrated,
                 write_lock=write_lock,
             )
-            settings = SettingsController(state_store, apply_service)
+            settings = SettingsController(state_store, apply_service, state_store.m_flush_now)
             profiles = ProfileController(
                 UsageProfileService(state_store, apply_service.m_apply_built_document),
                 write_lock,
