@@ -13,6 +13,7 @@ from src.api import ApiRouter, DebugController, HostOriginGuard
 from src.app.app_launch_options import AppLaunchOptions
 from src.app.console_notice import ConsoleNotice
 from src.app.launcher_constants import LauncherConstants
+from src.app.part_stopper import PartStopper
 from src.app.start_failure_reporter import StartFailureReporter
 from src.audio import Float32WavFileWriter, OutputSinkStatus
 from src.diagnostics import (
@@ -242,10 +243,9 @@ class DiagnosticsBootstrapper:
             self.__m_capture.m_set_providers(
                 self.__m_trace.m_get_recent_packets, self.c_LogWindow, get_sample_rate
             )
-            StartFailureReporter.s_Check(
-                pipeline.m_add_tap_sink(self.__m_capture), LauncherConstants.PART_CAPTURE_TAP
-            )
-            self.__m_pipeline = pipeline
+            has_tap = pipeline.m_add_tap_sink(self.__m_capture)
+            StartFailureReporter.s_Check(has_tap, LauncherConstants.PART_CAPTURE_TAP)
+            self.__m_pipeline = pipeline if has_tap else None
             self.__m_print_telemetry_banner()
             RuntimeLog.s_Debug(
                 f"--telemetry enabled: {DiagnosticsConstants.TELEMETRY_RISK_NOTICE}",
@@ -354,26 +354,34 @@ class DiagnosticsBootstrapper:
         """Stop probes, make the final log push (drains DSP events), then remove sink and hook.
 
         The shared log, sink and hook are only torn down when this instance installed the current
-        setup; a newer launcher in the same process keeps its logging.
+        setup; a newer launcher in the same process keeps its logging. False when a part did not
+        end well: it is named in the log, a log that cannot be written on the console alone.
         """
         try:
-            self.__m_load.m_stop()
-            if self.__m_capture is not None:
-                self.__m_capture.m_stop()
-                if self.__m_pipeline is not None:
-                    self.__m_pipeline.m_remove_tap_sink(self.__m_capture)
+            stopper = PartStopper()
+            stop_part = stopper.m_stop_part
+            stop_part(LauncherConstants.PART_LOAD_PROBE, self.__m_load.m_stop)
+            capture, pipeline = self.__m_capture, self.__m_pipeline
+            if capture is not None:
+                stop_part(LauncherConstants.PART_CAPTURE_WRITER, capture.m_stop)
+                if pipeline is not None:
+                    self.__m_pipeline = None  # a second stop has no tap left to remove
+                    stop_part(
+                        LauncherConstants.PART_CAPTURE_TAP,
+                        lambda: pipeline.m_remove_tap_sink(capture),
+                    )
             if self.__m_trace is not None:
-                self.__m_trace.m_stop()
+                stop_part(LauncherConstants.PART_TRACE_RECORDER, self.__m_trace.m_stop)
             if self.__m_probe is not None:
-                self.__m_probe.m_stop()
+                stop_part(LauncherConstants.PART_ENGINE_PROBE, self.__m_probe.m_stop)
             self.__m_started = False
-            if RuntimeLog.s_GetGeneration() != self.__m_generation:
-                return True
-            res = RuntimeLog.s_Shutdown()
-            RuntimeLog.s_SetPreFlushHook(None)
-            DspLog.s_InstallSink(None)
-            return res.m_is_ok()
-        except Exception:
+            if RuntimeLog.s_GetGeneration() == self.__m_generation:
+                stop_part(LauncherConstants.PART_LOG_SYNC, RuntimeLog.s_Shutdown)
+                RuntimeLog.s_SetPreFlushHook(None)
+                DspLog.s_InstallSink(None)
+            return stopper.m_get_result().m_is_ok()
+        except Exception as exc:
+            ConsoleNotice.s_Problem(f"{LauncherConstants.MSG_STOP_ERR}: {exc}")
             return False
         finally:
             pass

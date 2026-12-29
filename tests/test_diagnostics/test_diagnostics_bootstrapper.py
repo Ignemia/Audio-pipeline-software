@@ -12,7 +12,7 @@ import pytest
 from src.api import ApiRouter, HostOriginGuard, HttpMethod
 from src.app import AppLaunchOptions, DiagnosticsBootstrapper
 from src.diagnostics import DiagnosticsConstants, RuntimeLog, TelemetryTraceRecorder
-from src.dsp_core import DspLog, DspLogSeverity
+from src.dsp_core import DspLog, DspLogSeverity, ServiceResult
 from src.dsp_graph import AudioGraphService, AudioPipelineService, GraphEdge
 from tests.support.dummy_gain_node import DummyGainNode
 from tests.support.fake_engine_status_view import FakeEngineStatusView
@@ -334,6 +334,53 @@ class TestDiagnosticsBootstrapper:
         finally:
             boot.m_stop()
             RuntimeLog.s_Shutdown()
+            DspLog.s_InstallSink(None)
+
+    def test_parts_that_do_not_stop_are_named(
+        self,
+        tmp_path: Path,
+        monkeypatch: pytest.MonkeyPatch,
+        capsys: pytest.CaptureFixture[str],
+    ) -> None:
+        """A hanging trace thread reaches the log; a log that cannot be written, the console."""
+        probes = tmp_path / "probes"
+        options = AppLaunchOptions(m_is_telemetry_trace=True, m_debug_dir=probes)
+        boot = DiagnosticsBootstrapper(options, tmp_path, {})
+        shut_down = RuntimeLog.s_Shutdown
+
+        def shut_down_badly() -> ServiceResult[int]:
+            """Close the log and report that the last lines were lost."""
+            try:
+                shut_down()
+                return ServiceResult.s_Err("disk full")
+            except Exception:
+                raise
+            finally:
+                pass
+
+        try:
+            pipeline = AudioPipelineService(
+                graph_service=AudioGraphService(), sample_rate=48000, buffer_size=64
+            )
+            assert boot.m_configure().m_is_ok()
+            assert boot.m_attach_probes(
+                FakeTelemetrySource(fresh=True), pipeline, dict, lambda: 48000, ApiRouter(), None
+            )
+            with monkeypatch.context() as patch:
+                patch.setattr(TelemetryTraceRecorder, "m_stop", lambda _self: False)
+                patch.setattr(RuntimeLog, "s_Shutdown", shut_down_badly)
+                assert not boot.m_stop()
+            log = next((probes / DiagnosticsConstants.LOGS_SUBDIR).glob("run-*.log"))
+            text = log.read_text(encoding="utf-8")
+            assert "Did not stop cleanly: the telemetry trace" in text
+            assert text.count("Did not stop cleanly") == 1
+            printed = capsys.readouterr().err
+            assert "the writing of the runtime log (disk full)" in printed
+            assert boot.m_stop()  # nothing is left, the audio tap neither
+        except Exception:
+            raise
+        finally:
+            shut_down()
             DspLog.s_InstallSink(None)
 
     def test_stopping_an_older_instance_keeps_the_newer_log_alive(self, tmp_path: Path) -> None:
