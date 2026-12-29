@@ -3,6 +3,7 @@
 import math
 
 import numpy as np
+import pytest
 
 from src.dsp_math import DspConstants, DspUnitConverter
 
@@ -75,6 +76,22 @@ class TestUnitConverterAdditions:
             assert DspUnitConverter.s_StepToCoeff(0.01, 0.2) == math.exp(-0.01 / 0.2)
             assert DspUnitConverter.s_StepToCoeff(0.01, 0.0) == 0.0
             assert DspUnitConverter.s_StepToCoeff(0.01, -1.0) == 0.0
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_array_conversions_raise_instead_of_leaving_old_values(self) -> None:
+        """A target that cannot take the result is an error, not a silent False."""
+        try:
+            source = np.zeros(4, dtype=np.float32)
+            short = np.zeros(2, dtype=np.float32)
+            with pytest.raises(RuntimeError):
+                DspUnitConverter.s_AmpToDbInto(source.copy(), short, 1e-12, -120.0, 0.0)
+            with pytest.raises(RuntimeError):
+                DspUnitConverter.s_PowerToDbInto(np.zeros(4, dtype=np.int32), 1e-12, -120.0, 0.0)
+            with pytest.raises(RuntimeError):
+                DspUnitConverter.s_DbToLinearInto(source, short)
         except Exception:
             raise
         finally:

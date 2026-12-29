@@ -68,10 +68,11 @@ class DspUnitConverter:
         floor_db: float,
         ceil_db: float,
     ) -> bool:
-        """In place: out = clip(20*log10(max(|work|, epsilon)), floor_db, ceil_db)."""
+        """In place: out = clip(20*log10(max(|work|, epsilon)), floor_db, ceil_db).
+
+        Raises when it cannot convert, so no caller goes on with the last block's values.
+        """
         try:
-            if work is None or out is None:
-                return False
             scalar = work.dtype.type
             np.abs(work, out=work)
             np.maximum(work, scalar(epsilon), out=work)
@@ -79,8 +80,8 @@ class DspUnitConverter:
             np.multiply(work, scalar(DspConstants.DB_AMP_FACTOR), out=work)
             np.clip(work, scalar(floor_db), scalar(ceil_db), out=out)
             return True
-        except Exception:
-            return False
+        except Exception as exc:
+            raise RuntimeError("DspUnitConverter.s_AmpToDbInto failed") from exc
         finally:
             pass
 
@@ -91,32 +92,34 @@ class DspUnitConverter:
         floor_db: float,
         ceil_db: float,
     ) -> bool:
-        """In place: power = clip(10*log10(max(power, epsilon)), floor_db, ceil_db)."""
+        """In place: power = clip(10*log10(max(power, epsilon)), floor_db, ceil_db).
+
+        Raises when it cannot convert.
+        """
         try:
-            if power is None:
-                return False
             np.maximum(power, epsilon, out=power)
             np.log10(power, out=power)
             np.multiply(power, DspConstants.DB_POWER_FACTOR, out=power)
             np.clip(power, floor_db, ceil_db, out=power)
             return True
-        except Exception:
-            return False
+        except Exception as exc:
+            raise RuntimeError("DspUnitConverter.s_PowerToDbInto failed") from exc
         finally:
             pass
 
     @staticmethod
     def s_DbToLinearInto(db_buf: np.ndarray, out: np.ndarray) -> bool:
-        """Out-of-place zero-alloc conversion: out = 10**(db_buf / 20.0)."""
+        """Out-of-place zero-alloc conversion: out = 10**(db_buf / 20.0).
+
+        Raises when it cannot convert.
+        """
         try:
-            if db_buf is None or out is None:
-                return False
             scalar = out.dtype.type
             np.divide(db_buf, scalar(DspConstants.DB_AMP_FACTOR), out=out, casting="unsafe")
             np.power(scalar(DspConstants.DB_BASE), out, out=out)
             return True
-        except Exception:
-            return False
+        except Exception as exc:
+            raise RuntimeError("DspUnitConverter.s_DbToLinearInto failed") from exc
         finally:
             pass
 
