@@ -12,7 +12,6 @@ This document tracks verified real-world defects, acoustic corner cases, and def
 | `KD-069` | Critical | In Progress | The Echo Canceller Makes Steps Every 2.7 ms While the Headset Plays Sound |
 | `KD-072` | High | Mitigated | A Late Microphone Callback or a Full Input Buffer Cuts Samples Out of the Voice |
 | `KD-073` | High | In Progress | A Late Denoise Block Lets the Raw Microphone Through for About 21 ms |
-| `KD-074` | High | In Progress | The Output Skips Queued Sound Without a Blend After a Stall |
 | `KD-076` | High | Open | The Compressor Raises the Voice After the Limiter, and the Output Cuts the Peaks Off |
 | `KD-078` | Medium | Open | Key and Mouse Clicks Pass While the Speech Gate Is Open |
 | `KD-079` | Critical | Open | Audio, API and Web Page Are Not Independent Layers |
@@ -253,33 +252,6 @@ The state before the fix of 2026-12-29:
 #### Left to do
 - Setups that are saved with 0 ms keep it: the file does not say whether somebody chose the 0 or never touched it. There the buffer has to be raised by hand.
 - The speed is checked when the model is loaded. A larger device buffer or a smaller stability buffer chosen later is not checked again before the next start of the app.
-
----
-
-### `KD-074` — The Output Skips Queued Sound Without a Blend After a Stall
-
-- **Status**: `In Progress` (2026-12-28; the output is fixed since 2026-12-29, the echo reference is left)
-- **Severity**: `High`
-- **Component**: `src/audio/drift_corrected_output_feed/drift_corrected_output_feed.py` (`m_audio_callback`), fixed; the same for the echo reference in `src/audio/loopback_clock_synchronizer/loopback_clock_synchronizer.py`
-- **Reported During**: diagnosis of `KD-068`, 2026-12-28
-
-#### Observed Behavior
-- Heard: one sharp click and a missing piece of a word, shortly after a gap.
-- Trigger: a stall of the output callback while the DSP thread catches up.
-- Measured in the bench: up to `10` skips in 45 s in the new build under load, up to `33` per minute in the old one, `0` without load. It is counted as `hard_skips`.
-
-#### Technical Root Cause
-- When the ring is over-filled, `m_skip` moves the read position in one step. The samples before and after do not fit together. The skip when the sound starts again after a hole does the same, but from silence (`KD-070`).
-- In the echo reference such a skip moves the reference and restarts the steps of `KD-069`.
-
-#### Workaround
-- None. The measures of `KD-068` prevent most of it.
-
-#### Planned Resolution Path
-- For the echo reference: decide it together with what is left of `KD-069`. Nobody hears the reference, so a blend there only helps if the canceller takes the jump better with it.
-
-#### Fixed (2026-12-29)
-- The output blends over 5 ms from the first skipped samples into the sound at the new read position (`OutputCutFader.m_skip`), and the sound that starts again after a hole fades in. No delay. A skip during a running blend waits for its end. Measured as in `KD-070`: the largest step was `0.93` and is `0.030` now. Test: `tests/test_audio/test_output_cuts.py`.
 
 ---
 
@@ -1823,6 +1795,7 @@ The speech gate had the same problem after rewiring; it is fixed (`KD-036`).
 
 #### Resolution
 - All five use `WorkerThread` (`src/common`), and so does `ReconnectSupervisor`, which had its own correct version. Test: `test_restart_while_the_publisher_is_busy_keeps_one_thread`.
+- The recording writer and the speaker capture had the same fault in threads of their own; both were corrected on 2026-12-29.
 
 ---
 
@@ -1867,9 +1840,37 @@ The speech gate had the same problem after rewiring; it is fixed (`KD-036`).
 #### Resolution
 - `FaultCoverCrossfader` (`src/dsp_math`) stores the input of every node that blends its bypass. A failed block is the input at the node's own delay; the step to it decays in 10 ms, and the node comes back like after a bypass. The largest step is now `-41 dBFS`.
 - A node that stays broken keeps its delay, so the delay of the chain does not change. The output keeps its cap.
-- Left as it was: the speech gate, which has its own delayed fault output. If it fails while it is shut, "fail open" lets the sound in at once.
+- The speech gate has its own delayed fault output. Since 2026-12-29 a shut gate that fails with **Let my mic through** opens with its attack instead of at once, and the next good block goes on from the gain it reached. With **Mute** the silence still comes at once, also when the gate was open.
 - An exception outside the nodes still drops the whole block: see `KD-070`.
 - Tests: `tests/test_dsp/test_fault_cover.py`, `tests/test_dsp_math/test_fault_cover_crossfader.py`.
+
+---
+
+### `KD-074` — The Output Skips Queued Sound Without a Blend After a Stall
+
+- **Status**: `Resolved` (2026-12-29, automated tests; the check on a real call is in `BACKLOG.md`)
+- **Severity**: `High`
+- **Component**: `src/audio/drift_corrected_output_feed/drift_corrected_output_feed.py` (`m_audio_callback`); the echo reference in `src/audio/loopback_clock_synchronizer/loopback_clock_synchronizer.py`
+- **Reported During**: diagnosis of `KD-068`, 2026-12-28
+
+#### Observed Behavior
+- Heard: one sharp click and a missing piece of a word, shortly after a gap.
+- Trigger: a stall of the output callback while the DSP thread catches up.
+- Measured in the bench: up to `10` skips in 45 s in the new build under load, up to `33` per minute in the old one, `0` without load. It is counted as `hard_skips`.
+
+#### Technical Root Cause
+- When the ring is over-filled, `m_skip` moves the read position in one step. The samples before and after do not fit together. The skip when the sound starts again after a hole does the same, but from silence (`KD-070`).
+- In the echo reference such a skip moves the reference and restarts the steps of `KD-069`.
+
+#### Workaround
+- None. The measures of `KD-068` prevent most of it.
+
+#### Planned Resolution Path
+- Done, see "Fixed".
+
+#### Fixed (2026-12-29)
+- The output blends over 5 ms from the first skipped samples into the sound at the new read position (`OutputCutFader.m_skip`), and the sound that starts again after a hole fades in. No delay. A skip during a running blend waits for its end. Measured as in `KD-070`: the largest step was `0.93` and is `0.030` now. Test: `tests/test_audio/test_output_cuts.py`.
+- The echo reference: after such a skip it stayed one block late for seconds. It is now cut to the start level less the block just read, and a block that only comes late is caught up by the next read. It still skips without a blend, on purpose: nobody hears it, and a blend does not repair the jump in delay. Test: `tests/test_audio/test_loopback_backlog_skip.py`.
 
 ---
 
