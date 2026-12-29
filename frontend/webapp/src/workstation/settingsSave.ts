@@ -117,48 +117,57 @@ export async function saveCardPlaces(): Promise<boolean> {
   return syncLayout({ node_positions: layoutPositionsPayload() }, 'card places were');
 }
 
+/** The values of every node as the app saves them. */
+function nodesPayload(): Record<string, unknown> {
+  const nodes: Record<string, unknown> = {};
+  for (const [nid, st] of Object.entries(nodeStates)) {
+    const cleanParams: Record<string, unknown> = {};
+    for (const [k, v] of Object.entries(st)) {
+      if (!['mode', 'bypassed', '_activePreset'].includes(k)) cleanParams[k] = v;
+    }
+    nodes[nid] = {
+      enabled: !st.bypassed,
+      bypassed: Boolean(st.bypassed),
+      mode: st.mode || globalState.appMode,
+      active_preset: st._activePreset || null,
+      params: cleanParams,
+    };
+  }
+  return nodes;
+}
+
+/** Everything the page shows, as the document the app saves. */
+export function fullSettingsDocument(): Record<string, unknown> {
+  const unlockedNodes = Array.from(activeNodes).filter((nid) => !isNodeLocked(nid));
+  const edges = graphEdges.value
+    .filter((e) => !isNodeLocked(e.fromNode) && !isNodeLocked(e.toNode))
+    .map((e) => ({ source_id: e.fromNode, target_id: e.toNode, target_port: (e.toPin === 'pin-in-anc' ? 'anc' : 'main') satisfies InputPortRole }));
+  const { mode, selected_node_ids: heardIds } = listening.activeAudition;
+  return {
+    schema_version: appFacts.settingsSchemaVersion,
+    global: {
+      app_mode: globalState.appMode,
+      active_overarching: globalState.activeOverarching,
+      game_warning: globalState.gameWarning,
+      input_device_name: globalState.mic,
+      input_device_index: micDeviceIndex(globalState.mic, globalState.micSystem),
+      monitor_device_name: globalState.phones,
+      buffer_size: parseInt(globalState.buffer, 10),
+    },
+    nodes: nodesPayload(),
+    // Without the selection the app would switch what is heard to Master Output.
+    graph: { active_nodes: unlockedNodes, edges, audition: { mode, selected_node_ids: heardIds } },
+    layout: { node_positions: layoutPositionsPayload() },
+    ui: { window_width: windowSize.width, window_height: windowSize.height },
+  };
+}
+
 /** Send everything the page shows at once; `confirm` says that all of it is saved and in use. */
 export async function sendFullSettings(confirm: () => void = sayPresetSaved): Promise<SaveAnswer> {
   if (!connection.online) return false;
   try {
-    const nodesPayload: Record<string, unknown> = {};
-    for (const [nid, st] of Object.entries(nodeStates)) {
-      const cleanParams: Record<string, unknown> = {};
-      for (const [k, v] of Object.entries(st)) {
-        if (!['mode', 'bypassed', '_activePreset'].includes(k)) cleanParams[k] = v;
-      }
-      nodesPayload[nid] = {
-        enabled: !st.bypassed,
-        bypassed: Boolean(st.bypassed),
-        mode: st.mode || globalState.appMode,
-        active_preset: st._activePreset || null,
-        params: cleanParams,
-      };
-    }
-    const unlockedNodes = Array.from(activeNodes).filter((nid) => !isNodeLocked(nid));
-    const edges = graphEdges.value
-      .filter((e) => !isNodeLocked(e.fromNode) && !isNodeLocked(e.toNode))
-      .map((e) => ({ source_id: e.fromNode, target_id: e.toNode, target_port: (e.toPin === 'pin-in-anc' ? 'anc' : 'main') satisfies InputPortRole }));
-    const { mode, selected_node_ids: heardIds } = listening.activeAudition;
-    const docPayload = {
-      schema_version: appFacts.settingsSchemaVersion,
-      global: {
-        app_mode: globalState.appMode,
-        active_overarching: globalState.activeOverarching,
-        game_warning: globalState.gameWarning,
-        input_device_name: globalState.mic,
-        input_device_index: micDeviceIndex(globalState.mic, globalState.micSystem),
-        monitor_device_name: globalState.phones,
-        buffer_size: parseInt(globalState.buffer, 10),
-      },
-      nodes: nodesPayload,
-      // Without the selection the app would switch what is heard to Master Output.
-      graph: { active_nodes: unlockedNodes, edges, audition: { mode, selected_node_ids: heardIds } },
-      layout: { node_positions: layoutPositionsPayload() },
-      ui: { window_width: windowSize.width, window_height: windowSize.height },
-    };
     const takenChanges = noteWholePage();
-    const res = await apiCall('PUT', API_PATHS.settings, { settings: docPayload });
+    const res = await apiCall('PUT', API_PATHS.settings, { settings: fullSettingsDocument() });
     if (!isSaved(res)) {
       showToast(`The settings were not saved. ${messageOf(res, REFUSED_TEXT)}`, 'error', TOAST_LONG_MS);
       return false;

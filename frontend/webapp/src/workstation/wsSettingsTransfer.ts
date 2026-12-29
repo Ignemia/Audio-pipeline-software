@@ -7,7 +7,7 @@ import { triggerBrowserDownload } from './browserDownload';
 import { connection } from './connection';
 import { tellNotLive } from './savedNotLive';
 import { showToast } from './toast';
-import { text } from './apiValues';
+import { recordOrNull, text } from './apiValues';
 import { readImportReport } from './importReportView';
 import { apiCall, type ApiResult, dataOf, failureText, isSuccess, messageOf, REFUSED_TEXT } from './wsHttp';
 import { ui } from './wsState';
@@ -44,6 +44,18 @@ function isImportInUse(res: ApiResult): boolean {
   return isSuccess(res) || dataOf(res)?.live_applied === true;
 }
 
+/** Read and check a settings file; null when it is none, and the user is told why. */
+export async function readSettingsFile(file: File): Promise<Record<string, unknown> | null> {
+  if (file.size > SettingsTransferConstants.MAX_FILE_BYTES) {
+    showToast(SettingsTransferConstants.TOASTS.fileTooLarge, 'error', TOAST_LONG_MS);
+    return null;
+  }
+  const parsed: unknown = await file.text().then(JSON.parse).catch(() => null);
+  const content = Array.isArray(parsed) ? null : recordOrNull(parsed);
+  if (!content) showToast(SettingsTransferConstants.TOASTS.notSettingsFile, 'error', TOAST_LONG_MS);
+  return content;
+}
+
 /** Check a settings file, send it to the app and show the report. */
 export async function importSettingsFile(file: File | null): Promise<boolean> {
   if (!connection.online) {
@@ -51,24 +63,11 @@ export async function importSettingsFile(file: File | null): Promise<boolean> {
     return false;
   }
   if (!file) return false;
-  if (file.size > SettingsTransferConstants.MAX_FILE_BYTES) {
-    showToast(SettingsTransferConstants.TOASTS.fileTooLarge, 'error', TOAST_LONG_MS);
-    return false;
-  }
-  let parsed: unknown = null;
-  try {
-    parsed = JSON.parse(await file.text());
-  } catch {
-    showToast(SettingsTransferConstants.TOASTS.notSettingsFile, 'error', TOAST_LONG_MS);
-    return false;
-  }
-  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
-    showToast(SettingsTransferConstants.TOASTS.notSettingsFile, 'error', TOAST_LONG_MS);
-    return false;
-  }
+  const content = await readSettingsFile(file);
+  if (!content) return false;
   try {
     const res = await replaceSettings(
-      () => apiCall('POST', API_PATHS.settingsImport, parsed),
+      () => apiCall('POST', API_PATHS.settingsImport, content),
       (data) => applyReplacedSettings(data, true),
       isImportInUse,
     );
