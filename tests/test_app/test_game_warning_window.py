@@ -4,6 +4,7 @@ import ctypes
 import os
 import sys
 import threading
+from unittest.mock import MagicMock
 
 import pytest
 
@@ -15,6 +16,7 @@ from src.app import (
     GameWarningThemeConstants,
     GameWarningWindow,
 )
+from src.diagnostics import RuntimeLog
 from src.win32 import GlobalHotkeyListener
 
 
@@ -22,6 +24,8 @@ from src.win32 import GlobalHotkeyListener
 class TestGameWarningWindow:
     """Opened hidden and without the hotkeys, so nothing on the machine is disturbed."""
 
+    MODULE: str = "src.app.game_warning_window.game_warning_window"
+    WAIT_S: float = 60.0
     HIDDEN: int = 0
     SHOWN_WITHOUT_ACTIVATING: int = 4
     APP_SHOWS_WITH: int = GameWarningWindow.SHOW_WITHOUT_FOCUS  # before a test hides it
@@ -114,6 +118,56 @@ class TestGameWarningWindow:
             raise
         finally:
             pass
+
+    def test_a_hotkey_presses_its_button_and_only_ours_are_named(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """The hotkeys are the only answer that does not leave the game."""
+        window = GameWarningWindow()
+        try:
+            dismiss, switch, never = GameWarningConstants.BUTTONS
+            listener, log_warning = MagicMock(), MagicMock()
+            listener.m_get_registered.return_value = frozenset(
+                {dismiss.m_get_key_code(), switch.m_get_key_code()}
+            )
+            build_listener = MagicMock(return_value=listener)
+            painters: list[GameWarningPainter] = []
+
+            def build_painter(scale: float) -> GameWarningPainter:
+                """Keep the painter that the window draws with."""
+                try:
+                    painters.append(GameWarningPainter(scale))
+                    return painters[0]
+                except Exception:
+                    raise
+                finally:
+                    pass
+
+            monkeypatch.setattr(f"{self.MODULE}.GlobalHotkeyListener", build_listener)
+            monkeypatch.setattr(f"{self.MODULE}.GameWarningPainter", build_painter)
+            monkeypatch.setattr(RuntimeLog, "s_Warning", log_warning)
+            monkeypatch.setattr(GameWarningConstants, "WINDOW_READY_TIMEOUT_S", self.WAIT_S)
+            assert window.m_show(self.m_choose).m_is_ok()
+            listener.m_start.assert_called_once_with()
+            assert [painters[0].m_get_hotkey_label(button) for button in (dismiss, switch)] == [
+                dismiss.m_get_hotkey_label(),
+                switch.m_get_hotkey_label(),
+            ]
+            assert painters[0].m_get_hotkey_label(never) == ""
+            message = str(log_warning.call_args.args[0])
+            assert message.endswith(f"not available: {never.m_get_hotkey_label()}")
+            commands = build_listener.call_args.args[1]
+            assert list(commands) == [
+                button.m_get_key_code() for button in GameWarningConstants.BUTTONS
+            ]
+            assert commands[switch.m_get_key_code()]()
+            assert self.m_done.wait(self.WAIT_S)
+            assert self.m_seen == [GameWarningAction.SMALLER_MODEL]
+        except Exception:
+            raise
+        finally:
+            window.m_close()
+            assert self.s_WaitClosed()
 
     def test_a_warning_of_another_process_is_not_found(
         self, monkeypatch: pytest.MonkeyPatch
