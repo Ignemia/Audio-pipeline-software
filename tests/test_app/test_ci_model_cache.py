@@ -1,26 +1,43 @@
-"""The CI cache of the speech model is dropped when the pinned model changes."""
+"""CI fetches every pinned model, and drops its cache when a pin changes."""
 
 import re
 from pathlib import Path
 
-from src.dsp_inference import ModelAssetCatalog, ModelAssetId
+from src.dsp_inference import ModelAssetCatalog
 
 ROOT = Path(__file__).resolve().parents[2]
 
+# Where each CI file names the file that its model cache depends on.
+CACHE_KEYS = (
+    (".github/workflows/tests.yml", r"key: models-\$\{\{ hashFiles\('([^']+)'\) \}\}"),
+    (".gitlab-ci.yml", r"key:\n +files:\n +- (\S+)"),
+)
+
 
 class TestCiModelCache:
-    """Reads the workflow; nothing is downloaded."""
+    """Reads the workflows; nothing is downloaded."""
 
-    def test_cache_key_hashes_the_file_with_the_pin(self) -> None:
+    def test_cache_key_hashes_the_file_with_the_pins(self) -> None:
         """A new pin must change the key, or the old model comes back from the cache."""
         try:
-            workflow = (ROOT / ".github/workflows/tests.yml").read_text(encoding="utf-8")
-            keys = re.findall(r"key: silero-vad-\$\{\{ hashFiles\('([^']+)'\) \}\}", workflow)
-            assert len(keys) == 1
-            pin = ModelAssetCatalog.s_Get(ModelAssetId.SILERO.value).m_get_data()
-            assert pin is not None
-            hashed = (ROOT / keys[0]).read_text(encoding="utf-8")
-            assert pin.m_sha256 in hashed.upper()
+            for name, pattern in CACHE_KEYS:
+                keys = re.findall(pattern, (ROOT / name).read_text(encoding="utf-8"))
+                assert len(keys) == 1, name
+                hashed = (ROOT / keys[0]).read_text(encoding="utf-8").upper()
+                for spec in ModelAssetCatalog.s_All():
+                    assert spec.m_sha256.upper() in hashed, spec.m_file_name
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_every_model_is_fetched_before_the_full_suite(self) -> None:
+        """--all fails the job when a model is missing, so no model test skips unseen."""
+        try:
+            for name, _pattern in CACHE_KEYS:
+                text = (ROOT / name).read_text(encoding="utf-8")
+                fetch = text.find("python tools/model_fetcher/__init__.py --all\n")
+                assert 0 <= fetch < text.find("python -m pytest -q -rs --cov"), name
         except Exception:
             raise
         finally:

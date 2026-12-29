@@ -31,12 +31,20 @@ sca:ruff-and-pyrefly:
 
 test:pytest:
   stage: test
+  cache:
+    key:
+      files:
+        - src/dsp_inference/inference_constants/inference_constants.py
+    paths:
+      - assets/models
   before_script:
     - apt-get update && apt-get install -y --no-install-recommends libportaudio2
     - python -m pip install --upgrade pip
     - python -m pip install -r requirements-ci.txt
+    # Fails when a model is missing: the tests that run a real model would skip without it.
+    - python tools/model_fetcher/__init__.py --all
   script:
-    - python -m pytest -q --cov=src --cov-report=term-missing:skip-covered --cov-report=xml
+    - python -m pytest -q -rs --cov=src --cov-report=term-missing:skip-covered --cov-report=xml
   artifacts:
     when: always
     paths:
