@@ -7,31 +7,25 @@ import pytest
 
 from src.dsp_core import ServiceResult
 from src.dsp_inference import ModelAssetLocator, OnnxSessionHost
-from src.dsp_nodes.speech_gate import ResonantCnnRunner, SileroVadRunner, VadModelRunner
+from src.dsp_nodes.speech_gate import SileroVadRunner, VadModelRunner
 from src.dsp_nodes.speech_gate.enums import VadBackendId
 from src.dsp_nodes.speech_gate.vad_inference_worker import VadInferenceWorker
 from tests.support.blocking_vad_runner import BlockingVadRunner
-from tests.support.fake_onnx_session_host import FakeOnnxSessionHost
 from tests.support.scripted_vad_runner import ScriptedVadRunner
 from tests.support.speech_gate_test_constants import SpeechGateTestConstants as K
 from tests.support.vad_runner_fixtures import VadRunnerFixtures as F
 
 SCRIPTED = "scripted"
 BLOCKING = "blocking"
-RESONANT = "resonant_cnn"  # the real runner; its model is scripted
 
 
 class TestVadRunnerContract:
     """Hop size, [0, 1] output, finiteness with extreme input and reset determinism."""
 
     @staticmethod
-    def c_Make(backend: str, host: FakeOnnxSessionHost | None = None) -> VadModelRunner:
+    def c_Make(backend: str) -> VadModelRunner:
         """Return a real backend or one of the two test doubles."""
         try:
-            if backend == RESONANT:
-                resonant = ResonantCnnRunner(host or FakeOnnxSessionHost())
-                assert resonant.m_load(__file__).m_is_ok()
-                return resonant
             if backend == SCRIPTED:
                 return ScriptedVadRunner(np.array([0.2, 0.9], dtype=np.float32))
             if backend == BLOCKING:
@@ -45,13 +39,12 @@ class TestVadRunnerContract:
             pass
 
     @pytest.mark.parametrize(
-        "backend", [K.BACKEND_HEURISTIC, K.BACKEND_SILERO, RESONANT, SCRIPTED, BLOCKING]
+        "backend", [K.BACKEND_HEURISTIC, K.BACKEND_SILERO, SCRIPTED, BLOCKING]
     )
     def test_contract(self, backend: str) -> None:
         """Every backend and test double honours the VadModelRunner contract."""
         try:
-            host = FakeOnnxSessionHost()
-            runner = self.c_Make(backend, host)
+            runner = self.c_Make(backend)
             assert isinstance(runner.m_get_backend_id(), VadBackendId)
             assert runner.m_is_ready() and runner.m_get_model_sample_rate() == K.MODEL_RATE
             hop = runner.m_get_hop_samples()
@@ -82,16 +75,15 @@ class TestVadRunnerContract:
         finally:
             pass
 
-    @pytest.mark.parametrize("backend", [K.BACKEND_HEURISTIC, K.BACKEND_SILERO, RESONANT])
+    @pytest.mark.parametrize("backend", [K.BACKEND_HEURISTIC, K.BACKEND_SILERO])
     def test_damaged_samples_do_not_poison_the_detector(self, backend: str) -> None:
         """NaN and infinity from the microphone leave later probabilities usable.
 
         Through the worker, which is what feeds a runner: it replaces such samples.
         """
         try:
-            host = FakeOnnxSessionHost()
             worker = VadInferenceWorker()
-            assert worker.m_configure(K.RATE, self.c_Make(backend, host)).m_is_ok()
+            assert worker.m_configure(K.RATE, self.c_Make(backend)).m_is_ok()
             signal = F.s_Speechlike(1.0, K.RATE)
             signal[: K.BLOCK] = np.nan
             signal[K.BLOCK * 3] = np.inf
@@ -103,30 +95,26 @@ class TestVadRunnerContract:
                 probs.extend(float(value) for value in decisions[:count])
             assert len(probs) > 20
             assert all(0.0 <= value <= 1.0 for value in probs)
-            assert all(np.isfinite(feeds["features"]).all() for feeds in host.m_feeds_seen)
         except Exception:
             raise
         finally:
             pass
 
-    @pytest.mark.parametrize("runner_class", [SileroVadRunner, ResonantCnnRunner])
-    def test_a_damaged_model_state_is_not_carried_on(
-        self, monkeypatch: pytest.MonkeyPatch, runner_class: type[VadModelRunner]
-    ) -> None:
+    def test_a_damaged_model_state_is_not_carried_on(self, monkeypatch: pytest.MonkeyPatch) -> None:
         """A NaN result is refused and the next hop starts from a clean state."""
         try:
             states: list[np.ndarray] = []
 
             def run(_host: OnnxSessionHost, feeds: dict[str, np.ndarray]) -> list[np.ndarray]:
                 """One NaN in the state of the first hop; each state adds 1 to the one before."""
-                state = next(feeds[name] for name in ("state", "state_in") if name in feeds)
+                state = feeds["state"]
                 states.append(state.copy())
                 following = state + 1.0
                 if len(states) == 1:
                     following[..., 0] = np.nan
                 return [np.array([[0.7, 0.2]], dtype=np.float32), following]
 
-            runner = self.c_LoadedRunner(monkeypatch, runner_class, run)
+            runner = self.c_LoadedRunner(monkeypatch, run)
             out = np.zeros(2, dtype=np.float32)
             hop = np.zeros(runner.m_get_hop_samples(), dtype=np.float32)
             assert runner.m_infer_into(hop, out) is False and np.isnan(out[0])
@@ -139,24 +127,19 @@ class TestVadRunnerContract:
             pass
 
     @staticmethod
-    def c_LoadedRunner(
-        monkeypatch: pytest.MonkeyPatch, runner_class: type[VadModelRunner], run: Callable
-    ) -> VadModelRunner:
+    def c_LoadedRunner(monkeypatch: pytest.MonkeyPatch, run: Callable) -> VadModelRunner:
         """A real runner whose session is replaced by run; no model file is needed."""
         try:
-            names: dict[type[VadModelRunner], tuple[str, ...]] = {
-                SileroVadRunner: ("input", "state", "sr"),
-                ResonantCnnRunner: ("features", "state_in"),
-            }
+            names = ("input", "state", "sr")
             loaded = ServiceResult.s_Ok(True)
             host, locator = OnnxSessionHost, ModelAssetLocator
             monkeypatch.setattr(locator, "m_resolve", lambda *_args: ServiceResult.s_Ok(__file__))
             monkeypatch.setattr(host, "m_load", lambda *_args: loaded)
-            monkeypatch.setattr(host, "m_get_input_names", lambda _host: names[runner_class])
+            monkeypatch.setattr(host, "m_get_input_names", lambda _host: names)
             monkeypatch.setattr(host, "m_get_output_names", lambda _host: ("probs", "state_out"))
             monkeypatch.setattr(host, "m_get_input_shape", lambda *_args: (1, 8))
             monkeypatch.setattr(host, "m_run", run)
-            runner = runner_class()
+            runner = SileroVadRunner()
             assert runner.m_load(__file__).m_is_ok()
             return runner
         except Exception:

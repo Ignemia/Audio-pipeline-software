@@ -7,13 +7,12 @@ from src.dsp_core import ServiceResult, StatusCode
 from src.dsp_graph import AudioGraphService, AudioPipelineService
 from src.dsp_nodes.speech_gate import (
     HeuristicVadRunner,
-    ResonantCnnRunner,
+    SileroVadRunner,
     SpeechGateNode,
     VadBackendId,
     VadRunnerFactory,
 )
 from src.dsp_nodes.speech_gate.prepared_detector_runner import PreparedDetectorRunner
-from tests.support.fake_onnx_session_host import FakeOnnxSessionHost
 from tests.support.scripted_vad_runner import ScriptedVadRunner
 from tests.support.speech_gate_harness import SpeechGateHarness as H
 from tests.support.speech_gate_test_constants import SpeechGateTestConstants as K
@@ -209,12 +208,11 @@ class TestSpeechGateReload:
             pipe = AudioPipelineService(graph_service=graph)
             clone = pipe.m_get_shadow_pool().m_get_current().m_resolve_shadow_node(node)
             assert isinstance(clone, SpeechGateNode)
-            made: list[ResonantCnnRunner] = []
+            made: list[ScriptedVadRunner] = []
 
-            def ready_runner(*_args: object) -> ResonantCnnRunner:
+            def ready_runner(*_args: object) -> ScriptedVadRunner:
                 """Return a new, loaded detector for every build."""
-                runner = ResonantCnnRunner(FakeOnnxSessionHost())
-                assert runner.m_load(__file__).m_is_ok()
+                runner = ScriptedVadRunner(H.s_Flat(100, 0.9))
                 made.append(runner)
                 return runner
 
@@ -234,24 +232,26 @@ class TestSpeechGateReload:
         finally:
             pass
 
-    def test_saved_backend_without_its_model_does_not_block_later_edits(
+    def test_saved_model_that_is_missing_does_not_block_later_edits(
         self, monkeypatch: pytest.MonkeyPatch
     ) -> None:
         """KD-039: the saved choice is kept with a fallback; picking a missing one still fails."""
         try:
             monkeypatch.setattr(
-                ResonantCnnRunner,
+                SileroVadRunner,
                 "m_load",
                 lambda *_args: ServiceResult.s_Err("model file not found", StatusCode.ERROR),
             )
             node = self.c_Node()
-            batch: dict[str, object] = {K.KEY_BACKEND: K.BACKEND_RESONANT, K.KEY_HANGOVER: 400.0}
+            batch: dict[str, object] = {K.KEY_MODEL_PATH: "missing.onnx", K.KEY_HANGOVER: 400.0}
             assert node.m_apply_parameter_batch(batch, enabled=False).m_is_err()
-            assert node.m_restore_parameter(K.KEY_BACKEND, K.BACKEND_RESONANT).m_is_ok()
+            assert node.m_restore_parameter(K.KEY_MODEL_PATH, "missing.onnx").m_is_ok()
             assert node.m_apply_parameter_batch(batch, enabled=False).m_is_ok()
             assert node.m_get_parameter(K.KEY_HANGOVER).m_get_data() == 400.0
             assert not node.m_is_enabled()
-            assert node.m_get_vad_status().m_backend != K.BACKEND_RESONANT
+            assert node.m_set_enabled(True)
+            H.s_Run(node, H.s_Tone(0.1))
+            assert node.m_get_vad_status().m_backend == K.BACKEND_HEURISTIC
             clone = node.m_create_audition_clone()
             assert clone.m_get_parameter(K.KEY_HANGOVER).m_get_data() == 400.0
         except Exception:
@@ -265,24 +265,25 @@ class TestSpeechGateReload:
         """KD-043: the normalized name is stored, so settings and running config agree."""
         try:
             monkeypatch.setattr(
-                ResonantCnnRunner,
+                SileroVadRunner,
                 "m_load",
                 lambda *_args: ServiceResult.s_Err("model file not found", StatusCode.ERROR),
             )
             node = self.c_Node()
-            assert node.m_restore_parameter(K.KEY_BACKEND, "Resonant_CNN").m_is_ok()
-            assert node.m_get_parameter(K.KEY_BACKEND).m_get_data() == K.BACKEND_RESONANT
-            assert node.m_prepare_vad_model(K.BACKEND_RESONANT) is not None
+            assert node.m_set_parameter(K.KEY_BACKEND, K.BACKEND_HEURISTIC).m_is_ok()
+            assert node.m_restore_parameter(K.KEY_BACKEND, "Silero_ONNX").m_is_ok()
+            assert node.m_get_parameter(K.KEY_BACKEND).m_get_data() == SILERO
+            assert node.m_prepare_vad_model(SILERO) is not None
         except Exception:
             raise
         finally:
             pass
 
     @pytest.mark.parametrize("download_works", [True, False])
-    def test_download_replaces_the_fallback_of_a_missing_resonant_model(
+    def test_download_replaces_the_fallback_of_the_missing_model(
         self, monkeypatch: pytest.MonkeyPatch, download_works: bool
     ) -> None:
-        """KD-042: Silero takes over from the heuristic detector while ResonantVAD is missing."""
+        """KD-042: Silero takes over from the heuristic detector once its model is there."""
         try:
             real_create = VadRunnerFactory.s_Create
             installed = [False]
@@ -299,7 +300,6 @@ class TestSpeechGateReload:
 
             monkeypatch.setattr(VadRunnerFactory, "s_Create", staticmethod(fake_create))
             node = self.c_Node()
-            assert node.m_restore_parameter(K.KEY_BACKEND, K.BACKEND_RESONANT).m_is_ok()
             H.s_Run(node, H.s_Tone(0.1))
             assert node.m_get_vad_status().m_backend == "heuristic"
             installed[0] = download_works
@@ -308,50 +308,53 @@ class TestSpeechGateReload:
             H.s_Run(node, H.s_Tone(0.1))
             expected = SILERO if download_works else "heuristic"
             assert node.m_get_vad_status().m_backend == expected
-            assert node.m_get_parameter(K.KEY_BACKEND).m_get_data() == K.BACKEND_RESONANT
+            assert node.m_get_parameter(K.KEY_BACKEND).m_get_data() == SILERO
         except Exception:
             raise
         finally:
             pass
 
-    def test_cancel_and_rollback_return_to_a_saved_missing_backend(
+    def test_cancel_and_rollback_return_to_a_saved_missing_model(
         self, monkeypatch: pytest.MonkeyPatch
     ) -> None:
         """KD-046: after previewing another detector the saved choice is accepted again."""
         try:
             monkeypatch.setattr(
-                ResonantCnnRunner,
+                SileroVadRunner,
                 "m_load",
                 lambda *_args: ServiceResult.s_Err("model file not found", StatusCode.ERROR),
             )
+            missing = "missing.onnx"
             node = self.c_Node()
-            assert node.m_set_parameter(K.KEY_BACKEND, K.BACKEND_RESONANT).m_is_err()
-            assert node.m_restore_parameter(K.KEY_BACKEND, K.BACKEND_RESONANT).m_is_ok()
+            assert node.m_set_parameter(K.KEY_MODEL_PATH, missing).m_is_err()
+            assert node.m_restore_parameter(K.KEY_MODEL_PATH, missing).m_is_ok()
             saved = node.m_get_all_parameters()
-            preview: dict[str, object] = {**saved, K.KEY_BACKEND: "heuristic"}
+            preview: dict[str, object] = {
+                **saved,
+                K.KEY_BACKEND: "heuristic",
+                K.KEY_MODEL_PATH: "",
+            }
             assert node.m_apply_parameter_batch(preview).m_is_ok()
             assert node.m_apply_parameter_batch(saved).m_is_ok()
-            assert node.m_get_parameter(K.KEY_BACKEND).m_get_data() == K.BACKEND_RESONANT
+            assert node.m_get_parameter(K.KEY_MODEL_PATH).m_get_data() == missing
             assert node.m_apply_parameter_batch(preview).m_is_ok()
             mode = node.m_get_config_mode()
             assert node.m_restore_parameter_snapshot(saved, enabled=True, mode=mode).m_is_ok()
-            assert node.m_get_parameter(K.KEY_BACKEND).m_get_data() == K.BACKEND_RESONANT
+            assert node.m_get_parameter(K.KEY_MODEL_PATH).m_get_data() == missing
             assert node.m_clear_parameters()
-            assert node.m_set_parameter(K.KEY_BACKEND, K.BACKEND_RESONANT).m_is_err()
+            assert node.m_set_parameter(K.KEY_MODEL_PATH, missing).m_is_err()
         except Exception:
             raise
         finally:
             pass
 
-    @pytest.mark.parametrize("backend", [SILERO, K.BACKEND_RESONANT])
     def test_model_path_that_does_not_load_keeps_the_running_detector(
-        self, monkeypatch: pytest.MonkeyPatch, backend: str
+        self, monkeypatch: pytest.MonkeyPatch
     ) -> None:
         """An edit is refused, a saved value stays with a stand-in, and a clone copies both."""
         try:
             monkeypatch.setattr(VadRunnerFactory, "s_Create", staticmethod(self.c_CreateByPath))
             node = self.c_Node()
-            assert node.m_set_parameter(K.KEY_BACKEND, backend).m_is_ok()
             refused = node.m_set_parameter(K.KEY_MODEL_PATH, "missing.onnx")
             assert refused.m_is_err() and "not found" in refused.m_get_message()
             assert node.m_get_parameter(K.KEY_MODEL_PATH).m_get_data() == ""
@@ -374,17 +377,17 @@ class TestSpeechGateReload:
         """Both keys change together in a batch; a lone backend edit leaves the other's file."""
         try:
             monkeypatch.setattr(VadRunnerFactory, "s_Create", staticmethod(self.c_CreateByPath))
-            own_file = f"{K.BACKEND_RESONANT}.onnx"
+            own_file = "other.onnx"
             for keys in ((K.KEY_BACKEND, K.KEY_MODEL_PATH), (K.KEY_MODEL_PATH, K.KEY_BACKEND)):
                 node = self.c_Node()
-                values = {K.KEY_BACKEND: K.BACKEND_RESONANT, K.KEY_MODEL_PATH: own_file}
+                values = {K.KEY_BACKEND: K.BACKEND_HEURISTIC, K.KEY_MODEL_PATH: own_file}
                 both: dict[str, object] = {key: values[key] for key in keys}
                 assert node.m_apply_parameter_batch(both).m_is_ok(), keys
                 assert node.m_get_parameter(K.KEY_MODEL_PATH).m_get_data() == own_file
                 assert node.m_set_parameter(K.KEY_BACKEND, SILERO).m_is_ok()
                 H.s_Run(node, H.s_Tone(0.1))
                 assert node.m_get_vad_status().m_backend == SILERO  # not the heuristic one
-                bad: dict[str, object] = {**both, K.KEY_MODEL_PATH: "missing.onnx"}
+                bad: dict[str, object] = {K.KEY_BACKEND: SILERO, K.KEY_MODEL_PATH: "missing.onnx"}
                 assert node.m_apply_parameter_batch(bad, enabled=False).m_is_err()
                 assert node.m_get_parameter(K.KEY_BACKEND).m_get_data() == SILERO
                 assert node.m_is_enabled()
@@ -432,7 +435,6 @@ class TestSpeechGateReload:
                 for _ in range(2):
                     preview: dict[str, object] = {**saved, K.KEY_BACKEND: "heuristic"}
                     assert node.m_apply_parameter_batch(preview).m_is_ok()
-                    assert node.m_set_parameter(K.KEY_BACKEND, K.BACKEND_RESONANT).m_is_err()
                     assert node.m_apply_parameter_batch(saved).m_is_ok()
                 later: dict[str, object] = {**saved, K.KEY_HANGOVER: 300.0}
                 assert node.m_apply_parameter_batch(later, enabled=False).m_is_ok()

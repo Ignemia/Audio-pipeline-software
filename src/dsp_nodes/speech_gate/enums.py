@@ -23,12 +23,11 @@ class VadBackendId(TextEnum):
     """Detector backends selectable through the backend parameter."""
 
     SILERO_ONNX = "silero_onnx"
-    RESONANT_CNN = "resonant_cnn"
     HEURISTIC = "heuristic"
 
 
 class VadOutputColumn(IntEnum):
-    """Column of a detector's answer and of the training labels."""
+    """Column of a detector's answer."""
 
     SPEECH = 0
     SINGING = 1

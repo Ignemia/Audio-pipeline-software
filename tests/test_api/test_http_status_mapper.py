@@ -13,7 +13,7 @@ class TestHttpStatusMapper:
         ("code", "message", "status"),
         [
             (StatusCode.NOT_FOUND, "Unknown id", 404),
-            (StatusCode.INVALID_PARAMETER, "ResonantVAD-CNN model file not found", 400),
+            (StatusCode.INVALID_PARAMETER, "Silero model file not found", 400),
             (StatusCode.ERROR, "The driver says: device not found", 500),
             (StatusCode.CONFLICT, "Busy", 409),
         ],

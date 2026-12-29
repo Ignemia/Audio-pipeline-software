@@ -1,4 +1,4 @@
-"""Speech Gate presets (hypotheses, calibrated later by the 13-002 benchmark)."""
+"""Speech Gate presets."""
 
 from typing import ClassVar
 

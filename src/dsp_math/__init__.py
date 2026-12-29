@@ -42,7 +42,6 @@ from src.dsp_math.k_weighting_loudness_meter import KWeightingLoudnessMeter
 from src.dsp_math.k_weighting_sos_designer import KWeightingSosDesigner
 from src.dsp_math.late_hop_monitor import LateHopMonitor
 from src.dsp_math.level_meter import LevelMeter
-from src.dsp_math.mel_filterbank import MelFilterbank
 from src.dsp_math.mono_hop_framer import MonoHopFramer
 from src.dsp_math.monotone_spline_interpolator import MonotoneSplineInterpolator
 from src.dsp_math.one_pole_rms_follower import OnePoleRmsFollower
@@ -107,7 +106,6 @@ __all__ = [
     "FadeCurve",
     "DecoupledGainEnvelope",
     "FftEngine",
-    "MelFilterbank",
     "WindowFactory",
     "StepDeclicker",
     "StftFrameProcessor",

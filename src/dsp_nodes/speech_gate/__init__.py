@@ -23,7 +23,6 @@ if __name__ == "__main__":
         ),
     )
 
-from src.dsp_nodes.speech_gate.cnn_feature_front_end import CnnFeatureFrontEnd
 from src.dsp_nodes.speech_gate.detector_runner_host import DetectorRunnerHost
 from src.dsp_nodes.speech_gate.enums import (
     FailPolicy,
@@ -35,10 +34,7 @@ from src.dsp_nodes.speech_gate.enums import (
 from src.dsp_nodes.speech_gate.gate_fade_envelope import GateFadeEnvelope
 from src.dsp_nodes.speech_gate.gate_output_stage import GateOutputStage
 from src.dsp_nodes.speech_gate.heuristic_vad_runner import HeuristicVadRunner
-from src.dsp_nodes.speech_gate.i_vad_hop_scorer import IVadHopScorer
 from src.dsp_nodes.speech_gate.i_vad_runner_factory import IVadRunnerFactory
-from src.dsp_nodes.speech_gate.resonant_cnn_constants import ResonantCnnConstants
-from src.dsp_nodes.speech_gate.resonant_cnn_runner import ResonantCnnRunner
 from src.dsp_nodes.speech_gate.silero_vad_runner import SileroVadRunner
 from src.dsp_nodes.speech_gate.speech_decision_engine import SpeechDecisionEngine
 from src.dsp_nodes.speech_gate.speech_gate_block_reading import SpeechGateBlockReading
@@ -53,7 +49,6 @@ from src.dsp_nodes.speech_gate.speech_gate_status_reporter import SpeechGateStat
 from src.dsp_nodes.speech_gate.speech_gate_telemetry_keys import SpeechGateTelemetryKeys
 from src.dsp_nodes.speech_gate.speech_level_gate import SpeechLevelGate
 from src.dsp_nodes.speech_gate.speech_probability_smoother import SpeechProbabilitySmoother
-from src.dsp_nodes.speech_gate.streaming_cmvn import StreamingCmvn
 from src.dsp_nodes.speech_gate.vad_edge_publisher import VadEdgePublisher
 from src.dsp_nodes.speech_gate.vad_inference_worker import VadInferenceWorker
 from src.dsp_nodes.speech_gate.vad_model_runner import VadModelRunner
@@ -73,17 +68,12 @@ __all__ = [
     "SpeechGateStateMachine",
     "SpeechProbabilitySmoother",
     "SpeechLevelGate",
-    "StreamingCmvn",
-    "CnnFeatureFrontEnd",
     "GateFadeEnvelope",
     "SpeechGateEventRing",
     "VadEdgePublisher",
     "VadModelRunner",
-    "ResonantCnnConstants",
-    "ResonantCnnRunner",
     "SileroVadRunner",
     "HeuristicVadRunner",
-    "IVadHopScorer",
     "IVadRunnerFactory",
     "VadRunnerFactory",
     "VadInferenceWorker",

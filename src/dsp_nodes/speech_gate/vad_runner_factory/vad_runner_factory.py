@@ -6,7 +6,6 @@ from src.dsp_core import DspLog, ServiceResult, StatusCode
 from src.dsp_nodes.speech_gate.enums import VadBackendId
 from src.dsp_nodes.speech_gate.heuristic_vad_runner import HeuristicVadRunner
 from src.dsp_nodes.speech_gate.i_vad_runner_factory import IVadRunnerFactory
-from src.dsp_nodes.speech_gate.resonant_cnn_runner import ResonantCnnRunner
 from src.dsp_nodes.speech_gate.silero_vad_runner import SileroVadRunner
 from src.dsp_nodes.speech_gate.speech_gate_constants import SpeechGateConstants
 from src.dsp_nodes.speech_gate.vad_model_runner import VadModelRunner
@@ -18,7 +17,6 @@ class VadRunnerFactory(IVadRunnerFactory):
     RUNNERS: ClassVar[dict[VadBackendId | None, type[VadModelRunner]]] = {
         VadBackendId.HEURISTIC: HeuristicVadRunner,
         VadBackendId.SILERO_ONNX: SileroVadRunner,
-        VadBackendId.RESONANT_CNN: ResonantCnnRunner,
     }
 
     def m_create(
@@ -69,15 +67,13 @@ class VadRunnerFactory(IVadRunnerFactory):
     def s_CreateWithFallback(backend: VadBackendId | None, model_path: str) -> VadModelRunner:
         """Return the requested runner, or the first stand-in that loads.
 
-        A file that is not for this backend gives way to its default model, ResonantCNN then to
-        Silero; the heuristic one always works.
+        A file that is not for this backend gives way to its default model; the heuristic one
+        always works.
         """
         try:
             choices = [(backend, model_path)]
             if model_path:
                 choices.append((backend, SpeechGateConstants.DEFAULT_MODEL_PATH))
-            if backend == VadBackendId.RESONANT_CNN:
-                choices.append((VadBackendId.SILERO_ONNX, SpeechGateConstants.DEFAULT_MODEL_PATH))
             for wanted, path in choices:
                 res = VadRunnerFactory.s_Create(wanted, path)
                 runner = res.m_get_data()

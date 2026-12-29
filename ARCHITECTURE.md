@@ -582,7 +582,7 @@ simply-voice/
     │   drift_pi_loop, dry_wet_mixer, dsp_constants, dsp_primitive_constants, dsp_unit_converter, dsp_value_validator,
     │   eq_gain_fitter, eq_section_designer, fading_delay_line, fft_engine, fill_level_drift_controller, handle_spline_interpolator,
     │   high_pass_slope_crossfader, high_pass_sos_designer, i_curve_interpolator, k_weighting_loudness_meter,
-    │   k_weighting_sos_designer, late_hop_monitor, level_meter, mel_filterbank, mono_hop_framer,
+    │   k_weighting_sos_designer, late_hop_monitor, level_meter, mono_hop_framer,
     │   monotone_spline_interpolator, one_pole_rms_follower, one_pole_smoother, packet_timing_dll, parameter_smoother, parametric_crossfader,
     │   polyline_interpolator, polyphase_interpolator, polyphase_kernel_designer, program_release_envelope, resampled_hop_source, resampler_constants, ring_buffer_constants, ring_buffer_keys, ring_buffer_metrics, ring_copy,
     │   sample_fifo, sample_sanitizer, scratch_buffer, scratch_buffer_set, silence_sleep_controller, sliding_window_min, smoothed_high_pass_cascade, soft_knee_curve,
@@ -629,12 +629,12 @@ simply-voice/
     │   │                          peak_limiter_node
     │   ├── highpass/       # high_pass_filter_node, hpf_constants, hpf_param_keys, hpf_parameter_config,
     │   │                          hpf_preset_catalog, hpf_telemetry_keys
-    │   ├── speech_gate/    cnn_feature_front_end, detector_runner_host, gate_fade_envelope, gate_output_stage, gate_scratch_buffers, heuristic_vad_runner, i_vad_hop_scorer, i_vad_runner_factory, resonant_cnn_constants, resonant_cnn_runner,
+    │   ├── speech_gate/    detector_runner_host, gate_fade_envelope, gate_output_stage, gate_scratch_buffers, heuristic_vad_runner, i_vad_runner_factory,
     │   │                          silero_vad_runner, speech_decision_engine, speech_delay_line, speech_gate_block_reading, speech_gate_constants,
     │   │                          speech_gate_event_ring, speech_gate_node, speech_gate_param_keys,
     │   │                          speech_gate_parameter_config, speech_gate_preset_catalog, speech_gate_state_machine,
     │   │                          speech_gate_status_reporter, speech_gate_telemetry_keys, speech_level_gate, speech_probability_smoother,
-    │   │                          streaming_cmvn, vad_edge_publisher, vad_inference_worker, vad_model_runner,
+    │   │                          vad_edge_publisher, vad_inference_worker, vad_model_runner,
     │   │                          vad_runner_factory, prepared_detector_runner
     │   ├── mic_input/      # mic_input_node
     │   ├── virtual_output/ # virtual_output_node

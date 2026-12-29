@@ -182,16 +182,14 @@ class DetectorRunnerHost:
     ) -> PreparedDetectorRunner | None:
         """Off the DSP thread: build the runner for backend (runner None = already running).
 
-        Returns None for a pinned runner or when backend changes nothing: the configured detector
-        is another one and it runs. If that one is missing, backend may be a better fallback
-        (KD-042). The result is handed to m_reload_runner by the caller, so no state is shared.
+        Returns None for a pinned runner or when another detector is configured. The result is
+        handed to m_reload_runner by the caller, so no state is shared.
         """
         try:
             asked = VadBackendId.s_TryFromStr(backend)
-            wanted = config.m_backend
             current = self.__m_runner
             running = current.m_get_backend_id() if current.m_is_ready() else None
-            if self.__m_pinned or (wanted != asked and running == wanted):
+            if self.__m_pinned or config.m_backend != asked:
                 return None
             if running is not None and running == asked:
                 return PreparedDetectorRunner(config.m_backend, config.m_model_path, None)
@@ -207,7 +205,7 @@ class DetectorRunnerHost:
     ) -> ServiceResult[bool]:
         """DSP thread: install a prepared runner, never build one; OK when a model runs.
 
-        A model that stands in for a missing one counts, the heuristic last resort does not.
+        The heuristic stand-in for a missing model does not count.
         A missing or stale preparation (settings changed meanwhile) keeps the current runner.
         The error says which of these it was.
         """
@@ -223,9 +221,7 @@ class DetectorRunnerHost:
             runner = prepared.m_runner
             if runner is not None and not self.m_install_runner(runner, config):
                 return ServiceResult.s_Err(refused, StatusCode.ERROR, False)
-            stands_in = self.__m_runner.m_get_backend_id() != VadBackendId.HEURISTIC
-            ready = self.__m_runner.m_is_ready()
-            if self.m_is_model_loaded(config) or (ready and stands_in):
+            if self.m_is_model_loaded(config):
                 return ServiceResult.s_Ok(True, SpeechGateConstants.MSG_RUNNER_OK)
             fallback = SpeechGateConstants.MSG_RELOAD_FALLBACK
             return ServiceResult.s_Err(fallback, StatusCode.ERROR, False)

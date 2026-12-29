@@ -87,7 +87,7 @@ class TestSoloSwitchApi:
             assert rig.m_click(GATE) and rig.m_click(NodeIds.OUTPUT)
             assert len(rig.m_hear(5)) == 5
             changed = rig.m_executor.m_execute(
-                lambda: rig.m_gate.m_set_parameter(K.KEY_BACKEND, K.BACKEND_RESONANT)
+                lambda: rig.m_gate.m_set_parameter(K.KEY_BACKEND, K.BACKEND_HEURISTIC)
             )
             assert changed.m_is_ok()
             rig.m_loads.clear()  # the node itself still changes on the audio thread
