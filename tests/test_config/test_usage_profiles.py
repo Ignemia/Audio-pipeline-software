@@ -159,6 +159,32 @@ class TestUsageProfiles:
         finally:
             pass
 
+    @pytest.mark.parametrize(
+        ("before", "expected"),
+        [("warm:low", "radio:low"), ("radio:high", "radio:high"), ("own:low", "radio:general")],
+    )
+    def test_a_far_microphone_keeps_the_pitch_of_the_voice(
+        self, before: str, expected: str
+    ) -> None:
+        """The curve is the one for the voice of the preset in use, as the settings page did."""
+        try:
+            assert self.m_store.m_update_document(
+                lambda document: SettingsDocumentEditor.s_ChangeNode(
+                    document, "eq", active_preset=before
+                )
+            ).m_is_ok()
+            assert self.m_service.m_apply(UsageProfile.FAR_QUIET).m_is_ok()
+            equalizer = self.m_applied[0].m_get_nodes()["eq"]
+            assert equalizer.m_get_active_preset() == expected
+            preset = EqPresetCatalog.s_Find("radio")
+            assert preset is not None
+            curve = preset.m_curves[VoicePitch(expected.partition(":")[2])]
+            assert equalizer.m_get_params()["gains"] == list(curve)
+        except Exception:
+            raise
+        finally:
+            pass
+
     @pytest.mark.parametrize("profile", PROFILES)
     def test_only_a_far_microphone_changes_the_level(self, profile: UsageProfile) -> None:
         """The device and every other value of the microphone stay as they are."""

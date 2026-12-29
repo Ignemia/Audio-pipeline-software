@@ -25,7 +25,7 @@ class UsageProfileService:
     """Applies the chosen usage profile to the settings as one change.
 
     Sound devices, the speech detector, the noise removal model and where it runs stay as the
-    user set them.
+    user set them; an equalizer voice preset stays the one for the pitch of their voice.
     """
 
     KEPT: ClassVar[dict[str, tuple[str, ...]]] = {
@@ -68,13 +68,15 @@ class UsageProfileService:
     ) -> ServiceResult[UserSettingsDocument]:
         """Return the current settings with the chain of the profile."""
         try:
-            chosen = UsageProfileCatalog.s_Get(profile)
+            document = self.__m_store.m_get_document_snapshot()
+            equalizer = document.m_get_nodes().get(NodeIds.EQ, NodeSettingsModel(NodeIds.EQ))
+            pitch = UsageProfileCatalog.s_GetVoicePitch(equalizer.m_get_active_preset())
+            chosen = UsageProfileCatalog.s_Get(profile, pitch)
             nodes = chosen.m_get_data()
             if chosen.m_is_err() or nodes is None:
                 return chosen.m_as_error()
             if has_earbuds and UsageProfileCatalog.s_AsksForEarbuds(profile):
                 nodes.pop(NodeIds.AEC, None)
-            document = self.__m_store.m_get_document_snapshot()
             trim_db = UsageProfileCatalog.s_GetInputTrimDb(profile)
             changed = document.m_get_global_settings().m_with_updates(
                 {

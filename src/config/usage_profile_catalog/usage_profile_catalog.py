@@ -125,13 +125,28 @@ class UsageProfileCatalog:
             pass
 
     @staticmethod
-    def c_Equalizer(preset_id: str) -> dict[str, object]:
-        """Return the curve of a built-in voice preset for any voice, and its name."""
+    def s_GetVoicePitch(active_preset: str | None) -> VoicePitch:
+        """Return the pitch the equalizer preset in use is for; GENERAL when it names none."""
+        try:
+            name = active_preset or ""
+            pitch = name.rpartition(":")[2]
+            is_own = name.startswith(EqPresetLibraryConstants.ACTIVE_OWN_PREFIX)
+            if is_own or pitch not in set(VoicePitch):
+                return VoicePitch.GENERAL
+            return VoicePitch(pitch)
+        except Exception as exc:
+            raise ValueError(f"No voice pitch in {active_preset!r}") from exc
+        finally:
+            pass
+
+    @staticmethod
+    def c_Equalizer(preset_id: str, pitch: VoicePitch) -> dict[str, object]:
+        """Return the curve of a built-in voice preset for this voice, and its name."""
         try:
             preset = EqPresetCatalog.s_Find(preset_id)
             if preset is None:
                 raise ValueError(f"No equalizer preset: {preset_id}")
-            gains = [float(gain) for gain in preset.m_curves[VoicePitch.GENERAL]]
+            gains = [float(gain) for gain in preset.m_curves[pitch]]
             return {
                 EqParamKeys.BAND_COUNT: len(gains),
                 EqParamKeys.FREQUENCIES: list(EqPresetCatalog.FREQUENCIES),
@@ -139,7 +154,7 @@ class UsageProfileCatalog:
                 EqParamKeys.SLOPES: [0.0] * len(gains),
                 EqParamKeys.SLOPE_MANUAL: [0] * len(gains),
                 SettingsJsonKeys.ACTIVE_PRESET: EqPresetLibraryConstants.ACTIVE_PITCH_KEY.format(
-                    preset=preset_id, pitch=VoicePitch.GENERAL.value
+                    preset=preset_id, pitch=pitch.value
                 ),
             }
         except Exception as exc:
@@ -149,7 +164,7 @@ class UsageProfileCatalog:
 
     @staticmethod
     def c_FarChain(
-        values: dict[str, dict[str, object]], eq_preset_id: str
+        values: dict[str, dict[str, object]], eq_preset_id: str, pitch: VoicePitch
     ) -> dict[str, dict[str, object]]:
         """Return the default chain with these values, a voice preset and a smooth limiter."""
         try:
@@ -159,7 +174,7 @@ class UsageProfileCatalog:
             smooth.update(SettingsNodeRules.s_GetChosenValues(NodeIds.LIMITER, smooth))
             chosen = {
                 **values,
-                NodeIds.EQ: UsageProfileCatalog.c_Equalizer(eq_preset_id),
+                NodeIds.EQ: UsageProfileCatalog.c_Equalizer(eq_preset_id, pitch),
                 NodeIds.LIMITER: {**values[NodeIds.LIMITER], **smooth},
             }
             between = DefaultSettingsFactory.DEFAULT_ACTIVE_NODE_IDS[1:-1]
@@ -170,8 +185,13 @@ class UsageProfileCatalog:
             pass
 
     @staticmethod
-    def s_Profiles() -> dict[UsageProfile, UsageProfileEntry]:
-        """Return every profile the first-start question offers, in the order it shows them."""
+    def s_Profiles(
+        pitch: VoicePitch = VoicePitch.GENERAL,
+    ) -> dict[UsageProfile, UsageProfileEntry]:
+        """Return every profile the first-start question offers, in the order it shows them.
+
+        A voice preset of the equalizer is the one for a voice of this pitch.
+        """
         try:
             talking = UsageProfileCatalog.c_SpeechGate(SpeechGatePresetId.CONVERSATION)
             balanced = UsageProfileCatalog.c_Denoise(DenoisePresetId.BALANCED)
@@ -251,14 +271,16 @@ class UsageProfileCatalog:
                 UsageProfile.FAR_QUIET: UsageProfileEntry(
                     "Microphone further away, quiet room",
                     "For a desk microphone 30 to 50 cm away. Lifts your voice and keeps it warm.",
-                    UsageProfileCatalog.c_FarChain(UsageProfileCatalog.FAR_QUIET_VALUES, "radio"),
+                    UsageProfileCatalog.c_FarChain(
+                        UsageProfileCatalog.FAR_QUIET_VALUES, "radio", pitch
+                    ),
                     m_input_trim_db=UsageProfileCatalog.FAR_QUIET_TRIM_DB,
                 ),
                 UsageProfile.FAR_NOISY: UsageProfileEntry(
                     "Microphone further away, noisy place",
                     "Lifts your voice and removes much more noise, like traffic or a fan.",
                     UsageProfileCatalog.c_FarChain(
-                        UsageProfileCatalog.FAR_NOISY_VALUES, "clarity"
+                        UsageProfileCatalog.FAR_NOISY_VALUES, "clarity", pitch
                     ),
                     m_input_trim_db=UsageProfileCatalog.FAR_NOISY_TRIM_DB,
                 ),
@@ -269,13 +291,15 @@ class UsageProfileCatalog:
             pass
 
     @staticmethod
-    def s_Get(profile: UsageProfile) -> ServiceResult[dict[str, dict[str, object]]]:
+    def s_Get(
+        profile: UsageProfile, pitch: VoicePitch = VoicePitch.GENERAL
+    ) -> ServiceResult[dict[str, dict[str, object]]]:
         """Return the full parameters of each node between microphone and output, in order.
 
         A node that uses one of its presets by name has that name with them, as ACTIVE_PRESET.
         """
         try:
-            entry = UsageProfileCatalog.s_Profiles().get(profile)
+            entry = UsageProfileCatalog.s_Profiles(pitch).get(profile)
             if entry is None:
                 return ServiceResult.s_Err(
                     SettingsSchemaConstants.MSG_INVALID_PROFILE, StatusCode.INVALID_PARAMETER
