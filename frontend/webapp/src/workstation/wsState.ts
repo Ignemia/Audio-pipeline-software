@@ -82,6 +82,7 @@ export const bridge = reactive({
   dspHealth: null as DspHealthSummary | null,
   inputDevices: [] as AudioDeviceItem[],
   playbackOutputs: [] as AudioDeviceItem[],
+  playbackProblem: '', // why the speakers could not be listed
   settingsSchemaVersion: SETTINGS_SCHEMA_FALLBACK_VERSION as number,
   environment: {
     mode: 'full_workstation',

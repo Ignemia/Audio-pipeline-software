@@ -13,6 +13,7 @@ from src.audio import (
     WasapiComVtableCaller,
     WasapiLoopbackEnumerator,
     WasapiLoopbackStream,
+    WasapiLoopbackStreamFactory,
     WasapiMixFormat,
     WasapiRenderEndpoint,
     WaveFormatExStruct,
@@ -352,6 +353,35 @@ class TestWasapiCaptureCalls:
             assert listed[1].m_to_dict()["channels"] is None
             opened = {enumerator, collection, first, second, second + 1}
             assert opened <= set(com.m_released)
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_a_list_without_a_length_is_a_failed_scan(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """ARCH-AUDIO-03: a refused GetCount is an error with its code, not "no speakers"."""
+        try:
+            com = ScriptedComCalls(monkeypatch)
+            enumerator, collection = 0x100, 0x200
+            monkeypatch.setattr(sys, "platform", "win32")
+            monkeypatch.setattr(enum_mod, "WindowsComApartmentScope", nullcontext)
+            monkeypatch.setattr(
+                enum_mod.WasapiComVtableCaller,
+                "s_CreateDeviceEnumerator",
+                lambda: ServiceResult.s_Ok(ctypes.c_void_p(enumerator)),
+            )
+            refused = ScriptedComCalls.s_Set({}, hresult=-1)
+            com.m_on(enumerator, Wasapi.SLOT_GET_DEFAULT_ENDPOINT, refused)
+            found = ScriptedComCalls.s_Set({2: collection})
+            com.m_on(enumerator, Wasapi.SLOT_ENUM_ENDPOINTS, found)
+            com.m_on(
+                collection, Wasapi.SLOT_COLL_GET_COUNT, ScriptedComCalls.s_Set({}, hresult=-1)
+            )
+            listed = WasapiLoopbackStreamFactory().m_list_render_devices()
+            assert listed.m_is_err() and "0xFFFFFFFF" in listed.m_get_message()
+            assert {enumerator, collection} <= set(com.m_released)
         except Exception:
             raise
         finally:

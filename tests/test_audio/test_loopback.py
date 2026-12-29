@@ -176,7 +176,7 @@ class TestLoopbackReferenceService:
                 assert svc.m_start_capture(MockLoopbackFactory.SPEAKERS).m_is_ok()
                 assert svc.m_is_enabled() is True
 
-                assert svc.m_update_sample_rate(sample_rate=48000, block_size=256) is True
+                assert svc.m_update_sample_rate(sample_rate=48000, block_size=256).m_is_ok()
                 assert svc.m_is_enabled() is True
                 assert svc.m_get_active_endpoint_id() == MockLoopbackFactory.SPEAKERS
 

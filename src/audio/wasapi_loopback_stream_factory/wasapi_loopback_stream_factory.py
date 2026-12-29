@@ -21,13 +21,12 @@ class WasapiLoopbackStreamFactory(ILoopbackStreamFactory):
         finally:
             pass
 
-    def m_list_render_devices(self) -> list[LoopbackDeviceInfo]:
-        """Return available Windows speaker output endpoints."""
+    def m_list_render_devices(self) -> ServiceResult[list[LoopbackDeviceInfo]]:
+        """Return available Windows speaker output endpoints, or why they cannot be read."""
         try:
-            res = self.__m_enumerator.m_enumerate_render_devices()
-            return res.m_get_data() or []
-        except Exception:
-            return []
+            return self.__m_enumerator.m_enumerate_render_devices()
+        except Exception as exc:
+            return ServiceResult.s_Err(f"WASAPI render scan error: {exc}", data=[])
         finally:
             pass
 

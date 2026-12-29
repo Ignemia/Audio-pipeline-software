@@ -90,10 +90,14 @@ class DeviceController(BaseApiController):
             if self.__m_classify is not None:
                 virtual_names = self.__m_annotate_outputs(payload)
             if self.__m_loopback is not None:
+                listed = self.__m_loopback.m_list_devices()
+                if listed.m_is_err():  # without the list: the page keeps the one it has
+                    payload[ApiResponseKeys.PLAYBACK_PROBLEM] = listed.m_get_message()
+                    return payload
                 # Task 21-002A: a virtual input never carries far-end audio, so AEC skips it.
                 payload[ApiResponseKeys.PLAYBACK_OUTPUTS] = [
                     dev.m_to_dict()
-                    for dev in self.__m_loopback.m_list_devices()
+                    for dev in listed.m_get_data() or []
                     if dev.m_to_dict().get(LoopbackJsonKeys.NAME) not in virtual_names
                 ]
             return payload

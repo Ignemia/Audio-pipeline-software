@@ -95,10 +95,10 @@ class TestLoopbackRearmRace:
             deadline = time.monotonic() + C.PROBE_S
             while time.monotonic() < deadline:
                 assert svc.m_start_capture(ToneLoopbackFactory.ENDPOINT_B).m_is_ok()
-                assert svc.m_update_sample_rate(*C.RATES[0])
+                assert svc.m_update_sample_rate(*C.RATES[0]).m_is_ok()
                 assert svc.m_stop()
                 assert svc.m_start_capture(ToneLoopbackFactory.ENDPOINT_A).m_is_ok()
-                assert svc.m_update_sample_rate(*C.RATES[1])
+                assert svc.m_update_sample_rate(*C.RATES[1]).m_is_ok()
                 cycles += 1
             stop.set()
             reader.join(timeout=C.JOIN_S)

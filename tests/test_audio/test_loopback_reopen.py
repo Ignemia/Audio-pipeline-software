@@ -187,6 +187,21 @@ class TestLoopbackReopen:
         finally:
             pass
 
+    def test_a_capture_that_does_not_come_back_after_a_rate_change_is_an_error(
+        self, m_service: LoopbackReferenceService, m_speakers: Speakers
+    ) -> None:
+        """ARCH-AUDIO-03: the new engine rate opens the speaker again, which can fail."""
+        try:
+            assert m_service.m_start_capture(Speakers.HEADSET).m_is_ok()
+            assert m_service.m_update_sample_rate(44100, self.BLOCK).m_is_ok()
+            m_speakers.m_is_plugged_in = False
+            refused = m_service.m_update_sample_rate(48000, self.BLOCK)
+            assert refused.m_is_err() and "unplugged" in refused.m_get_message()
+        except Exception:
+            raise
+        finally:
+            pass
+
     def test_stop_ends_the_retries(
         self, m_service: LoopbackReferenceService, m_speakers: Speakers
     ) -> None:

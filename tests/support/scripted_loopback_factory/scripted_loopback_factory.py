@@ -31,13 +31,15 @@ class ScriptedLoopbackFactory(ILoopbackStreamFactory):
         finally:
             pass
 
-    def m_list_render_devices(self) -> list[LoopbackDeviceInfo]:
+    def m_list_render_devices(self) -> ServiceResult[list[LoopbackDeviceInfo]]:
         """List the speakers and mark the default one."""
         try:
-            return [
-                LoopbackDeviceInfo(speaker_id, name, is_default=speaker_id == self.m_default_id)
-                for speaker_id, name in ScriptedLoopbackFactory.NAMES.items()
-            ]
+            return ServiceResult.s_Ok(
+                [
+                    LoopbackDeviceInfo(speaker_id, name, is_default=speaker_id == self.m_default_id)
+                    for speaker_id, name in ScriptedLoopbackFactory.NAMES.items()
+                ]
+            )
         except Exception:
             raise
         finally:

@@ -42,15 +42,17 @@ class WasapiLoopbackEnumerator:
                         ],
                     )
                     if hr_col < 0 or not coll_ptr.value:
-                        return ServiceResult.s_Ok([])
+                        return self.c_ScanError(hr_col)
 
                     count = ctypes.c_uint32(0)
-                    WasapiComVtableCaller.s_CallHr(
+                    hr_count = WasapiComVtableCaller.s_CallHr(
                         coll_ptr,
                         WasapiLoopbackConstants.SLOT_COLL_GET_COUNT,
                         [ctypes.POINTER(ctypes.c_uint32)],
                         [ctypes.byref(count)],
                     )
+                    if hr_count < 0:
+                        return self.c_ScanError(hr_count)
 
                     devices: list[LoopbackDeviceInfo] = []
                     for idx in range(count.value):
@@ -77,6 +79,19 @@ class WasapiLoopbackEnumerator:
                 finally:
                     WasapiComVtableCaller.s_ReleaseCom(coll_ptr)
                     WasapiComVtableCaller.s_ReleaseCom(enum_ptr)
+        except Exception as exc:
+            return ServiceResult.s_Err(f"WASAPI render scan error: {exc}", data=[])
+        finally:
+            pass
+
+    @staticmethod
+    def c_ScanError(hresult: int) -> ServiceResult[list[LoopbackDeviceInfo]]:
+        """Return the error of a scan that Windows refused, with its code."""
+        try:
+            code = WasapiComVtableCaller.s_FormatHresult(hresult)
+            return ServiceResult.s_Err(
+                WasapiLoopbackConstants.MSG_SCAN_FAIL.format(code=code), data=[]
+            )
         except Exception as exc:
             return ServiceResult.s_Err(f"WASAPI render scan error: {exc}", data=[])
         finally:

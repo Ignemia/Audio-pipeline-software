@@ -137,6 +137,7 @@ const suppressionSliders = computed(() => [
           <select v-select-face aria-label="Speaker Loopback Reference Device" id="aec-ref-device-select" class="ra-form-select ra-aec-ref-select" @change="onRefDevice">
             <option :value="DEFAULT_SPEAKER_ID" :selected="refDev === DEFAULT_SPEAKER_ID">Windows Default Playback Speakers (Auto)</option>
             <option v-for="o in refOptions" :key="o.id" :value="o.id" :selected="refDev === o.id">{{ o.label }}</option>
+            <option v-if="bridge.playbackProblem" disabled>{{ bridge.playbackProblem }}</option>
           </select>
         </div>
         <div class="ra-param-card ra-param-card--wide">
@@ -190,6 +191,7 @@ const suppressionSliders = computed(() => [
           <select v-select-face aria-label="Speaker Loopback Endpoint" id="aec-ref-device-select" class="ra-form-select ra-aec-ref-select" @change="onRefDevice">
             <option :value="DEFAULT_SPEAKER_ID" :selected="refDev === DEFAULT_SPEAKER_ID">Windows Default Playback Speakers (Auto)</option>
             <option v-for="o in refOptions" :key="o.id" :value="o.id" :selected="refDev === o.id">{{ o.label }}</option>
+            <option v-if="bridge.playbackProblem" disabled>{{ bridge.playbackProblem }}</option>
           </select>
         </div>
         <div class="ra-param-card">

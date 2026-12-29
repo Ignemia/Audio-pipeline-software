@@ -14,6 +14,7 @@ from src.audio.i_managed_audio_stream import IManagedAudioStream
 from src.audio.master_output_constants import MasterOutputConstants
 from src.audio.output_sink_json_keys import OutputSinkJsonKeys
 from src.audio.output_sink_status import OutputSinkStatus
+from src.diagnostics import RuntimeEventCategory, RuntimeLog
 from src.dsp_core import DspBaseConstants, ServiceResult, StatusCode
 from src.dsp_math import (
     ConsumerPhaseFillEstimator,
@@ -169,14 +170,18 @@ class HardwareOutputStreamService:
             pass
 
     def __m_close_locked(self) -> bool:
-        """Stop and close the current stream (lock held)."""
+        """Stop and close the current stream (lock held); a failure is logged."""
         try:
             stream = self.__m_stream
             self.__m_stream = None
-            if stream is not None:
-                stream.m_stop()
-                stream.m_close()
-            return True
+            if stream is None:
+                return True
+            is_closed = all([stream.m_stop(), stream.m_close()])
+            if not is_closed:
+                RuntimeLog.s_Warning(
+                    MasterOutputConstants.MSG_NOT_CLOSED, RuntimeEventCategory.DEVICE
+                )
+            return is_closed
         except Exception:
             return False
         finally:
@@ -204,9 +209,7 @@ class HardwareOutputStreamService:
     def m_close(self) -> bool:
         """Close the stream and return to the None state."""
         try:
-            return self.__m_set_idle(
-                "", OutputSinkState.NONE, MasterOutputConstants.MSG_CLOSED
-            )
+            return self.__m_set_idle("", OutputSinkState.NONE, MasterOutputConstants.MSG_CLOSED)
         except Exception:
             return False
         finally:
@@ -228,9 +231,7 @@ class HardwareOutputStreamService:
     def m_set_error(self, device_name: str, message: str, retryable: bool = False) -> bool:
         """Close any stream and report that device_name cannot be used, with the reason."""
         try:
-            return self.__m_set_idle(
-                device_name, OutputSinkState.ERROR, message, retryable
-            )
+            return self.__m_set_idle(device_name, OutputSinkState.ERROR, message, retryable)
         except Exception:
             return False
         finally:
@@ -285,9 +286,7 @@ class HardwareOutputStreamService:
             pass
 
     def m_is_open_on(self, device_index: int, sample_rate: int, block_size: int) -> bool:
-        """Return True while a running stream on device_index at sample_rate has the fill target
-        block_size implies, so an engine buffer change re-opens it with the new target.
-        """
+        """Return True while a stream runs with this device, rate and fill target."""
         try:
             stream = self.__m_stream
             return (

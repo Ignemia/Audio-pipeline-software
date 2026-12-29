@@ -11,7 +11,7 @@ from src.audio.audio_engine_config import AudioEngineConfig
 from src.audio.audio_engine_constants import AudioEngineConstants
 from src.audio.audio_engine_service.utils import (
     Audio_Build_Dsp_Health_Dict,
-    Audio_Close_Stream_Handles,
+    Audio_Close_Input,
     Audio_Ensure_Input_Ring,
     Audio_Is_Worker_Alive,
     Audio_Process_Engine_Block,
@@ -336,7 +336,8 @@ class AudioEngineService:
                         daemon=True,
                     )
                     self.m_worker_thread = new_worker
-                    self.__m_command_executor.m_attach_worker(new_worker)
+                    if not self.__m_command_executor.m_attach_worker(new_worker):
+                        raise RuntimeError(AudioEngineConstants.MSG_WORKER_NOT_ATTACHED)
                     self.__m_pipeline.m_start_async_workers()
                     new_worker.start()
                     if not self.__m_input_stream.m_start():
@@ -351,7 +352,7 @@ class AudioEngineService:
                         new_worker, self.__m_command_executor, self.__m_pipeline
                     ):
                         self.m_worker_thread = None
-                    Audio_Close_Stream_Handles(self.__m_input_stream)
+                    Audio_Close_Input(self.__m_input_stream)
                     self.__m_input_stream = None
                     self.__m_status = AudioEngineStatus.ERROR
                     return ServiceResult.s_Err(f"Audio stream start failed: {exc}", data=False)
@@ -373,7 +374,7 @@ class AudioEngineService:
 
                 self.__m_status = AudioEngineStatus.STOPPING
                 self.__m_stop_event.set()
-                Audio_Close_Stream_Handles(self.__m_input_stream)
+                Audio_Close_Input(self.__m_input_stream)
                 self.__m_input_stream = None
                 retired = Audio_Retire_Worker(
                     self.m_worker_thread, self.__m_command_executor, self.__m_pipeline

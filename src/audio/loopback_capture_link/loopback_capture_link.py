@@ -234,7 +234,7 @@ class LoopbackCaptureLink:
         try:
             return any(
                 self.__m_cable_detector.m_is_auto_virtual(device.m_get_name())
-                for device in self.__m_factory.m_list_render_devices()
+                for device in self.__m_factory.m_list_render_devices().m_get_data() or []
                 if device.m_is_default()
             )
         except Exception:

@@ -22,6 +22,7 @@ class MasterOutputConstants:
     MSG_OPENED: str = "Hardware output stream opened"
     MSG_CLOSED: str = "Hardware output stream closed"
     MSG_OPEN_FAILED: str = "Failed to open hardware output stream: {error}"
+    MSG_NOT_CLOSED: str = "The output could not be closed cleanly"
     MSG_NOT_STARTED: str = "Output stream failed to start"
     MSG_ERROR: str = "Output stream error"
     MSG_DEVICE_NOT_FOUND: str = "Device '{name}' not found"

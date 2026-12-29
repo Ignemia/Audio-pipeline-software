@@ -33,6 +33,7 @@ function asDevices(raw: unknown): ServerAudioDevice[] {
 
 /** Take the device lists of an answer over; a list the answer does not carry stays. */
 function applyDevices(data: Record<string, unknown>): void {
+  bridge.playbackProblem = text(data.playback_problem);
   if (Array.isArray(data.playback_outputs)) bridge.playbackOutputs = data.playback_outputs as typeof bridge.playbackOutputs;
   if (Array.isArray(data.inputs)) bridge.inputDevices = data.inputs as typeof bridge.inputDevices;
   if (Array.isArray(data.outputs)) outputRouting.serverOutputs = data.outputs as ServerAudioDevice[];

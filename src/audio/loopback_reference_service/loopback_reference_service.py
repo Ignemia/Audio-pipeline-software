@@ -58,12 +58,12 @@ class LoopbackReferenceService:
         finally:
             pass
 
-    def m_list_devices(self) -> list[LoopbackDeviceInfo]:
-        """Return render endpoints eligible for loopback reference."""
+    def m_list_devices(self) -> ServiceResult[list[LoopbackDeviceInfo]]:
+        """Return the speakers that can be captured, or why they cannot be read."""
         try:
             return self.__m_factory.m_list_render_devices()
-        except Exception:
-            return []
+        except Exception as exc:
+            return ServiceResult.s_Err(f"Speakers cannot be read: {exc}", data=[])
         finally:
             pass
 
@@ -94,8 +94,8 @@ class LoopbackReferenceService:
         finally:
             pass
 
-    def m_update_sample_rate(self, sample_rate: int, block_size: int) -> bool:
-        """Update DSP sample rate and block size cleanly without racing capture thread."""
+    def m_update_sample_rate(self, sample_rate: int, block_size: int) -> ServiceResult[bool]:
+        """Take a new engine rate and block size; a running capture is opened again for them."""
         try:
             with self.__m_lock:
                 self.__m_target_sample_rate = max(DspBaseConstants.MIN_SAMPLE_RATE, sample_rate)
@@ -106,12 +106,13 @@ class LoopbackReferenceService:
                         self.__m_target_sample_rate,
                         self.__m_block_size,
                         packet_frames=0,
-                    ).m_is_ok()
+                    )
                 self.m_stop()
-                self.m_start_capture(self.__m_active_endpoint)
-                return True
-        except Exception:
-            return False
+                return self.m_start_capture(self.__m_active_endpoint)
+        except Exception as exc:
+            return ServiceResult.s_Err(
+                f"{WasapiLoopbackConstants.MSG_CLOCK_FAIL}: {exc}", data=False
+            )
         finally:
             pass
 
@@ -155,8 +156,9 @@ class LoopbackReferenceService:
     def __m_refresh_device_name(self) -> str:
         """Look up and store the friendly name of the chosen speaker."""
         try:
+            speakers = self.__m_factory.m_list_render_devices().m_get_data() or []
             self.__m_active_device_name = Audio_Resolve_Friendly_Name(
-                self.__m_factory.m_list_render_devices(), self.__m_active_endpoint
+                speakers, self.__m_active_endpoint
             )
             return self.__m_active_device_name
         except Exception:

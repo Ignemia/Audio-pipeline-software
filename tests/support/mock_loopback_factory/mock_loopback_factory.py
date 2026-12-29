@@ -29,25 +29,27 @@ class MockLoopbackFactory(ILoopbackStreamFactory):
         finally:
             pass
 
-    def m_list_render_devices(self) -> list[LoopbackDeviceInfo]:
+    def m_list_render_devices(self) -> ServiceResult[list[LoopbackDeviceInfo]]:
         """Return the two virtual render devices."""
         try:
-            return [
-                LoopbackDeviceInfo(
-                    endpoint_id=MockLoopbackFactory.SPEAKERS,
-                    name="Mock Desk Speakers",
-                    sample_rate=48000,
-                    channels=2,
-                    is_default=True,
-                ),
-                LoopbackDeviceInfo(
-                    endpoint_id=MockLoopbackFactory.INTERFACE,
-                    name="Mock Studio Interface",
-                    sample_rate=48000,
-                    channels=2,
-                    is_default=False,
-                ),
-            ]
+            return ServiceResult.s_Ok(
+                [
+                    LoopbackDeviceInfo(
+                        endpoint_id=MockLoopbackFactory.SPEAKERS,
+                        name="Mock Desk Speakers",
+                        sample_rate=48000,
+                        channels=2,
+                        is_default=True,
+                    ),
+                    LoopbackDeviceInfo(
+                        endpoint_id=MockLoopbackFactory.INTERFACE,
+                        name="Mock Studio Interface",
+                        sample_rate=48000,
+                        channels=2,
+                        is_default=False,
+                    ),
+                ]
+            )
         except Exception:
             raise
         finally:

@@ -99,5 +99,6 @@ class WasapiLoopbackConstants:
     MSG_CLOCK_FAIL: str = "Failed to match the speaker's clock"
     MSG_CAPTURE_LOST: str = "Speaker capture for echo cancelling lost; waiting for the speaker"
     MSG_SPEAKER_GONE: str = "Speaker removed, changed, or no longer the default"
+    MSG_SCAN_FAIL: str = "Windows could not list the speakers: {code}"
     MSG_CAPTURE_RUNNING: str = "Speaker capture for echo cancelling is running"
 

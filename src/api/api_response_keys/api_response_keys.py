@@ -19,6 +19,7 @@ class ApiResponseKeys:
     LAST_ERROR: str = "last_error"
     LOOPBACK: str = "loopback"
     PLAYBACK_OUTPUTS: str = "playback_outputs"
+    PLAYBACK_PROBLEM: str = "playback_problem"
     DEVICE_ID: str = "device_id"
     MONITOR_STREAM_URL: str = "monitor_stream_url"
     MONITOR_MUTED_FOR_RECORDING: str = "monitor_muted_for_recording"

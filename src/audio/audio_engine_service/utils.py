@@ -16,6 +16,7 @@ from src.audio.hardware_output_bus import HardwareOutputBus
 from src.audio.i_managed_audio_stream import IManagedAudioStream
 from src.audio.loopback_reference_service import LoopbackReferenceService
 from src.audio.worker_command_executor import WorkerCommandExecutor
+from src.diagnostics import RuntimeEventCategory, RuntimeLog
 from src.dsp_core import ServiceResult
 from src.dsp_graph import AudioPipelineService, PipelineFaultSummary
 from src.dsp_math import (
@@ -191,16 +192,20 @@ def Audio_Reset_Engine_Buffers(
         pass
 
 
-def Audio_Close_Stream_Handles(stream: IManagedAudioStream | None) -> bool:
-    """Stop and close managed audio stream handle safely."""
+def Audio_Close_Input(stream: IManagedAudioStream | None) -> bool:
+    """Stop and close the microphone; one that stays open can block its next start: logged."""
     try:
         if stream is None:
-            return False
+            return True
+        is_stopped = False
         with contextlib.suppress(Exception):
-            stream.m_stop()
-        with contextlib.suppress(Exception):
-            stream.m_close()
-        return True
+            is_stopped = stream.m_stop()
+        is_closed = stream.m_close() and is_stopped
+        if not is_closed:
+            RuntimeLog.s_Warning(
+                AudioEngineConstants.MSG_INPUT_NOT_CLOSED, RuntimeEventCategory.DEVICE
+            )
+        return is_closed
     except Exception:
         return False
     finally:

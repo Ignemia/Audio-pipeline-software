@@ -116,7 +116,7 @@ class TestWasapiComLifetime:
             )
 
             res = WasapiLoopbackEnumerator().m_enumerate_render_devices()
-            assert res.m_is_ok()
+            assert res.m_is_err() and "0xFFFFFFFF" in res.m_get_message()
             assert res.m_get_data() == []
             assert events == ["com_enter", f"release:{fake_enum.value}", "com_exit"]
         except Exception:

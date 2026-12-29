@@ -3,13 +3,15 @@
 from pathlib import Path
 from typing import Any
 
+import pytest
+
 from src.api import ApiResponseKeys
 from src.audio import LoopbackJsonKeys
 from src.config import (
     EnvironmentJsonKeys,
     SettingsJsonKeys,
 )
-from src.dsp_core import NodeConfigMode, NodeIds
+from src.dsp_core import NodeConfigMode, NodeIds, ServiceResult
 from src.dsp_graph import AuditionMode, GraphConstants
 from src.dsp_nodes.aec import AecDelayMode, AecParamKeys
 from src.dsp_nodes.io_common import IoNodeParamKeys
@@ -59,6 +61,24 @@ class TestM09IoAndAecApi:
             )
             assert code_off == 200
             assert off_resp["data"][LoopbackJsonKeys.ENABLED] is False
+        except Exception:
+            raise
+        finally:
+            h.m_shutdown()
+
+    def test_a_failed_speaker_scan_is_not_an_empty_list(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """ARCH-AUDIO-03: the answer names the reason and leaves the page its last list."""
+        h = ApiHarness(tmp_path / "cfg", tmp_path / "rec")
+        try:
+            monkeypatch.setattr(
+                h.m_loopback_service, "m_list_devices", lambda: ServiceResult.s_Err("refused")
+            )
+            code, devs = h.m_request_json("GET", "/api/devices")
+            assert code == 200
+            assert devs["data"][ApiResponseKeys.PLAYBACK_PROBLEM] == "refused"
+            assert ApiResponseKeys.PLAYBACK_OUTPUTS not in devs["data"]
         except Exception:
             raise
         finally:
