@@ -15,6 +15,7 @@ from src.config import (
     StorageConstants,
     StorageOrigin,
 )
+from tests.support.refusing_settings_repository import RefusingSettingsRepository
 
 CURRENT = SettingsSchemaConstants.CURRENT_SCHEMA_VERSION
 
@@ -69,10 +70,9 @@ class TestSettingsUpgradeFiles:
     ) -> None:
         """Every start upgrades again; it must not pile up copies or repeat the notice."""
         try:
-            repo = LocalJsonSettingsRepository(config_dir=tmp_path)
+            repo = RefusingSettingsRepository(tmp_path)
             old = self.c_Write(repo.m_get_settings_path(), 4, 256)
-            # A folder in the place of the temporary file makes every save fail.
-            Path(f"{repo.m_get_settings_path()}{StorageConstants.TEMP_SUFFIX}").mkdir()
+            repo.m_is_full = True
             for _ in range(3):
                 store = PipelineStateStoreService(repository=repo)
                 assert store.m_initialize().m_is_ok()

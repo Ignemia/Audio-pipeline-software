@@ -9,7 +9,7 @@ class StorageConstants:
     SETTINGS_FILENAME: str = "settings.json"
     BACKUP_SUFFIX: str = ".bak"
     BACKUP_FILENAME: str = f"{SETTINGS_FILENAME}{BACKUP_SUFFIX}"
-    TEMP_SUFFIX: str = ".tmp"
+    TEMP_SUFFIX: str = ".tmp"  # half-written files of earlier versions
     CORRUPT_SUFFIX_PREFIX: str = ".corrupt."
     ENV_CONFIG_DIR: str = "SIMPLY_VOICE_CONFIG_DIR"
     FORMER_ENV_CONFIG_DIR: str = "RESONANT_AUDIO_CONFIG_DIR"  # read when the new one is not set
@@ -69,6 +69,15 @@ class StorageConstants:
     )
     MSG_UPGRADED_NO_COPY: str = (
         "Your settings were updated for this version, but the old file could not be copied."
+    )
+    CHANGED_OUTSIDE_MARK: str = "changed-outside"
+    MSG_OUTSIDE_KEPT: str = (
+        "The settings file held changes that this app had not read, for example of a second "
+        "running copy. It is kept as {name}, and the settings of this app were saved."
+    )
+    MSG_OUTSIDE_NOT_KEPT: str = (
+        "The settings file held changes that this app had not read, and it could not be copied. "
+        "The settings of this app were saved."
     )
     DAMAGED_SETTINGS_MARK: str = "damaged-settings"
     MSG_SETTINGS_KEPT: str = (

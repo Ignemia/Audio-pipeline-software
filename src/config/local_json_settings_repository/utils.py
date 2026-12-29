@@ -74,11 +74,11 @@ def Config_Is_Eq_Usable(document: UserSettingsDocument) -> bool:
         pass
 
 
-def Config_Write_Atomic_Text(temp_path: Path, target_path: Path, payload_text: str) -> bool:
-    """Write text to temp_path, which then replaces target_path in one step."""
+def Config_Write_Atomic_Text(target_path: Path, payload_text: str) -> bool:
+    """Write text to a file of its own, which then replaces target_path in one step."""
     try:
         payload = payload_text.encode(StorageConstants.UTF8_ENCODING)
-        return AtomicFileWriter.s_Write(target_path, payload, temp_path)
+        return AtomicFileWriter.s_Write(target_path, payload)
     except OSError:
         raise
     finally:

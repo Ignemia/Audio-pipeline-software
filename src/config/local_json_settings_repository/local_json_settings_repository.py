@@ -1,4 +1,4 @@
-"""Crash-safe local JSON repository using atomic .tmp + fsync + .bak rotation."""
+"""Crash-safe local JSON repository with atomic writes, fsync and .bak rotation."""
 
 import threading
 from pathlib import Path
@@ -26,7 +26,7 @@ from src.dsp_core import ServiceResult, StatusCode
 
 
 class LocalJsonSettingsRepository(ISettingsRepository):
-    """Crash-safe local JSON repository using atomic .tmp + fsync + .bak rotation."""
+    """Crash-safe local JSON repository with atomic writes, fsync and .bak rotation."""
 
     def __init__(
         self, config_dir: Path | None = None, defaults: DefaultDocumentSource | None = None
@@ -40,10 +40,8 @@ class LocalJsonSettingsRepository(ISettingsRepository):
             self.__m_backup_path: Path = Path(
                 f"{resolved}{StorageConstants.BACKUP_SUFFIX}"
             )
-            self.__m_temp_path: Path = Path(f"{resolved}{StorageConstants.TEMP_SUFFIX}")
-            self.__m_backup_temp_path: Path = Path(
-                f"{self.__m_backup_path}{StorageConstants.TEMP_SUFFIX}"
-            )
+            self.__m_known_text: str | None = None  # what this app last read or wrote
+            self.__m_is_outside_kept: bool = False
             self.__m_archive: SettingsVersionArchive = SettingsVersionArchive(resolved)
             self.__m_io_lock: threading.RLock = threading.RLock()
         except Exception as exc:
@@ -110,6 +108,7 @@ class LocalJsonSettingsRepository(ISettingsRepository):
             content = parsed.m_get_data()
             if parsed.m_is_ok() and content is not None:
                 migrated, raw = content.m_was_migrated(), content.m_get_raw_text()
+                self.__m_known_text = raw
                 return ServiceResult.s_Ok(
                     SettingsLoadOutcome(
                         document=content.m_get_document(),
@@ -318,39 +317,67 @@ class LocalJsonSettingsRepository(ISettingsRepository):
 
                 message = StorageConstants.MSG_SAVED_OK
                 if SettingsFileProbe.s_IsFile(self.__m_settings_path):
-                    existing_res = SettingsFileReader.s_Read(self.__m_settings_path)
-                    existing = existing_res.m_get_data()
-                    if existing_res.m_is_ok() and existing is not None:
-                        Config_Write_Atomic_Text(
-                            self.__m_backup_temp_path,
-                            self.__m_backup_path,
-                            existing.m_get_raw_text(),
-                        )
-                    else:
-                        version = self.__m_archive.m_read_newer_version()
-                        aside = (
-                            self.__m_archive.m_set_aside(version)
-                            if version
-                            else self.__m_archive.m_quarantine_corrupt()
-                        )
-                        if not version:
-                            message = StorageConstants.MSG_REPLACED_UNREADABLE.format(
-                                name=aside.m_get_data()
-                            )
-                        if aside.m_is_err():
-                            return ServiceResult.s_Err(
-                                f"{StorageConstants.MSG_SAVE_FAILED}: {aside.m_get_message()}",
-                                code=StatusCode.ERROR,
-                            )
-
-                Config_Write_Atomic_Text(
-                    self.__m_temp_path, self.__m_settings_path, serialized
-                )
+                    kept = self.__m_keep_existing()
+                    if kept.m_is_err():
+                        return kept.m_as_error()
+                    message = kept.m_get_message()
+                Config_Write_Atomic_Text(self.__m_settings_path, serialized)
+                self.__m_known_text = serialized
                 return ServiceResult.s_Ok(self.__m_settings_path, message)
         except Exception as exc:
             return ServiceResult.s_Err(
                 f"{StorageConstants.MSG_SAVE_FAILED}: {exc}",
                 code=StatusCode.ERROR,
+            )
+        finally:
+            pass
+
+    def __m_keep_existing(self) -> ServiceResult[bool]:
+        """Keep the settings file before it is replaced; the message is that of the save."""
+        try:
+            content = SettingsFileReader.s_Read(self.__m_settings_path).m_get_data()
+            if content is None:
+                return self.__m_move_unreadable()
+            raw = content.m_get_raw_text()
+            message = StorageConstants.MSG_SAVED_OK
+            # Once per run: two running copies would else leave a file at every save.
+            if raw != self.__m_known_text and not self.__m_is_outside_kept:
+                copy = self.__m_archive.m_keep_changed_outside(raw)
+                self.__m_is_outside_kept = copy.m_is_ok()
+                message = Config_Describe_Copy(
+                    copy, StorageConstants.MSG_OUTSIDE_KEPT, StorageConstants.MSG_OUTSIDE_NOT_KEPT
+                )
+            Config_Write_Atomic_Text(self.__m_backup_path, raw)
+            return ServiceResult.s_Ok(True, message)
+        except Exception as exc:
+            return ServiceResult.s_Err(
+                f"{StorageConstants.MSG_SAVE_FAILED}: {exc}", code=StatusCode.ERROR
+            )
+        finally:
+            pass
+
+    def __m_move_unreadable(self) -> ServiceResult[bool]:
+        """Rename a settings file of a newer app or a corrupt one, so that it is not replaced."""
+        try:
+            version = self.__m_archive.m_read_newer_version()
+            aside = (
+                self.__m_archive.m_set_aside(version)
+                if version
+                else self.__m_archive.m_quarantine_corrupt()
+            )
+            if aside.m_is_err():
+                return ServiceResult.s_Err(
+                    f"{StorageConstants.MSG_SAVE_FAILED}: {aside.m_get_message()}",
+                    code=StatusCode.ERROR,
+                )
+            if version:
+                return ServiceResult.s_Ok(True, StorageConstants.MSG_SAVED_OK)
+            return ServiceResult.s_Ok(
+                True, StorageConstants.MSG_REPLACED_UNREADABLE.format(name=aside.m_get_data())
+            )
+        except Exception as exc:
+            return ServiceResult.s_Err(
+                f"{StorageConstants.MSG_SAVE_FAILED}: {exc}", code=StatusCode.ERROR
             )
         finally:
             pass

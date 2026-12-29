@@ -12,7 +12,7 @@ from src.dsp_core import ServiceResult, StatusCode
 
 
 class SettingsVersionArchive:
-    """Keeps settings.v<version>.json and damaged-* copies next to the settings file.
+    """Keeps settings.v<version>.json and copies with another mark next to the settings file.
 
     None is ever overwritten.
     """
@@ -77,6 +77,16 @@ class SettingsVersionArchive:
         finally:
             pass
 
+    def m_keep_changed_outside(self, raw_text: str) -> ServiceResult[str]:
+        """Copy a file that somebody else has written; data is the name of the copy."""
+        try:
+            name = self.__m_copy_once(raw_text, StorageConstants.CHANGED_OUTSIDE_MARK)
+            return ServiceResult.s_Ok(name, "")
+        except Exception as exc:
+            return ServiceResult.s_Err(str(exc), code=StatusCode.ERROR)
+        finally:
+            pass
+
     def m_keep_damaged_settings(self, raw_text: str) -> ServiceResult[str]:
         """Copy a file of which parts were refused; data is the name of the copy."""
         try:
@@ -119,8 +129,7 @@ class SettingsVersionArchive:
                 if copy.is_file() and copy.read_bytes() == payload:
                     return copy.name
             target = self.__m_marked_path(mark)
-            temp = Path(f"{target}{StorageConstants.TEMP_SUFFIX}")
-            AtomicFileWriter.s_Write(target, payload, temp)
+            AtomicFileWriter.s_Write(target, payload)
             return target.name
         except Exception as exc:
             raise RuntimeError("Failed to copy the settings file") from exc
