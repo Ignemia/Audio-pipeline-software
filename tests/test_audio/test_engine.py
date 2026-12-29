@@ -24,7 +24,7 @@ from tests.support.mock_audio_stream_factory import MockAudioStreamFactory
 
 
 class TestAudioEngineService:
-    """Verifies engine start/stop/reconfigure rollback and exclusive monitor vs. recording."""
+    """Verifies engine start, stop and reconfigure rollback, and the monitor while recording."""
 
     @staticmethod
     def s_CreateStack(
@@ -61,10 +61,10 @@ class TestAudioEngineService:
         finally:
             pass
 
-    def test_start_stream_browser_monitor_and_exclusive_recording_diversion(
+    def test_monitor_keeps_playing_while_a_take_is_recorded(
         self, tmp_path: Path
     ) -> None:
-        """Verify live monitor streaming and exclusive browser-mute diversion while recording."""
+        """Start, monitor, record beside the monitor, stop."""
         try:
             engine, factory, browser_stream, recorder, telemetry = self.s_CreateStack(tmp_path)
 
