@@ -7,7 +7,11 @@ from src.dsp_math.dsp_unit_converter import DspUnitConverter
 
 
 class LevelMeter:
-    """Block RMS, per-channel RMS, peak, and dBFS measurements."""
+    """Block RMS, per-channel RMS, peak, and dBFS measurements.
+
+    No or empty input counts as silence; samples that cannot be read raise, so that no detector
+    takes a fault for silence.
+    """
 
     @staticmethod
     def s_Rms(samples: np.ndarray, dtype: type = np.float32) -> float:
@@ -16,8 +20,8 @@ class LevelMeter:
             if samples is None or samples.size == 0:
                 return 0.0
             return float(np.sqrt(np.mean(np.square(samples, dtype=dtype))))
-        except Exception:
-            return 0.0
+        except Exception as exc:
+            raise RuntimeError("LevelMeter.s_Rms failed") from exc
         finally:
             pass
 
@@ -26,8 +30,8 @@ class LevelMeter:
         """Sum of the squared samples, computed in dtype (default: the type of the samples)."""
         try:
             return float(np.sum(np.square(samples, dtype=dtype)))
-        except Exception:
-            return 0.0
+        except Exception as exc:
+            raise RuntimeError("LevelMeter.s_Energy failed") from exc
         finally:
             pass
 
@@ -38,8 +42,8 @@ class LevelMeter:
             if samples is None or samples.size == 0:
                 return 0.0
             return float(np.mean(np.square(samples, dtype=dtype)))
-        except Exception:
-            return 0.0
+        except Exception as exc:
+            raise RuntimeError("LevelMeter.s_Power failed") from exc
         finally:
             pass
 
@@ -52,8 +56,8 @@ class LevelMeter:
                 return 0.0
             block = samples[:count]
             return float(np.dot(block, block)) / count
-        except Exception:
-            return 0.0
+        except Exception as exc:
+            raise RuntimeError("LevelMeter.s_MeanSquare failed") from exc
         finally:
             pass
 
@@ -64,8 +68,8 @@ class LevelMeter:
             if samples is None or samples.size == 0:
                 return np.empty(0, dtype=dtype)
             return np.sqrt(np.mean(np.square(samples, dtype=dtype), axis=0))
-        except Exception:
-            return np.empty(0, dtype=dtype)
+        except Exception as exc:
+            raise RuntimeError("LevelMeter.s_RmsPerChannel failed") from exc
         finally:
             pass
 
@@ -76,8 +80,8 @@ class LevelMeter:
             if samples is None or samples.size == 0:
                 return 0.0
             return float(np.max(np.abs(samples)))
-        except Exception:
-            return 0.0
+        except Exception as exc:
+            raise RuntimeError("LevelMeter.s_Peak failed") from exc
         finally:
             pass
 
@@ -89,8 +93,8 @@ class LevelMeter:
         """Peak expressed in dBFS clamped above floor_db."""
         try:
             return DspUnitConverter.s_LinearToDb(LevelMeter.s_Peak(samples), floor_db)
-        except Exception:
-            return float(floor_db)
+        except Exception as exc:
+            raise RuntimeError("LevelMeter.s_PeakDbfs failed") from exc
         finally:
             pass
 
@@ -103,7 +107,7 @@ class LevelMeter:
         """RMS expressed in dBFS using the shared converter."""
         try:
             return DspUnitConverter.s_LinearToDb(LevelMeter.s_Rms(samples, dtype), floor_db)
-        except Exception:
-            return float(floor_db)
+        except Exception as exc:
+            raise RuntimeError("LevelMeter.s_RmsDbfs failed") from exc
         finally:
             pass

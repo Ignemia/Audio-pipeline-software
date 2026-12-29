@@ -3,6 +3,7 @@
 import math
 
 import numpy as np
+import pytest
 
 from src.dsp_math import DspUnitConverter, LevelMeter
 from tests.support.math_test_constants import MathTestConstants
@@ -57,6 +58,28 @@ class TestLevelMeter:
             stereo = np.stack([np.ones(64, np.float32), np.zeros(64, np.float32)], axis=1)
             per = LevelMeter.s_RmsPerChannel(stereo)
             assert per.shape == (2,) and per[0] == 1.0 and per[1] == 0.0
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_unreadable_samples_raise_instead_of_reading_as_silence(self) -> None:
+        """A detector must see a fault, not -120 dBFS."""
+        try:
+            unreadable = np.array(["no", "sound"], dtype=object)
+            for measure in (
+                LevelMeter.s_Rms,
+                LevelMeter.s_Energy,
+                LevelMeter.s_Power,
+                LevelMeter.s_Peak,
+                LevelMeter.s_PeakDbfs,
+                LevelMeter.s_RmsDbfs,
+                LevelMeter.s_RmsPerChannel,
+            ):
+                with pytest.raises(RuntimeError):
+                    measure(unreadable)
+            with pytest.raises(RuntimeError):
+                LevelMeter.s_MeanSquare(unreadable, 2)
         except Exception:
             raise
         finally:

@@ -19,7 +19,8 @@ class TestTimesAndLoad:
             assert DspUnitConverter.s_ExponentialDecay(np.zeros(1), 4.0).tolist() == [1.0]
             assert DspUnitConverter.s_MsToSamples(0.0, 48000) == 0
             assert DspUnitConverter.s_MsToSamples(-5.0, 48000) == 0
-            assert DspUnitConverter.s_MsToSamples(float("nan"), 48000) == 0
+            with pytest.raises(RuntimeError):
+                DspUnitConverter.s_MsToSamples(float("nan"), 48000)
         except Exception:
             raise
         finally:

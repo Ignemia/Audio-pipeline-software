@@ -115,3 +115,15 @@ class TestUnitConverterAdditions:
             raise
         finally:
             pass
+
+    def test_values_that_cannot_be_converted_raise(self) -> None:
+        """An overflow is no silence, and an endless time is not zero samples."""
+        try:
+            with pytest.raises(RuntimeError):
+                DspUnitConverter.s_DbToLinear(1e5)
+            with pytest.raises(RuntimeError):
+                DspUnitConverter.s_MsToSamples(float("inf"), 48000)
+        except Exception:
+            raise
+        finally:
+            pass

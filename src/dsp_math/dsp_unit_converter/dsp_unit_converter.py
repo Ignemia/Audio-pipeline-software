@@ -13,15 +13,15 @@ TNumber = TypeVar("TNumber", int, float)
 
 
 class DspUnitConverter:
-    """Pure class-encapsulated dB/linear math and time-constant conversion."""
+    """dB/linear math and time-constant conversion; raises when a value cannot be converted."""
 
     @staticmethod
     def s_DbToLinear(db: float) -> float:
         """Convert decibels to linear amplitude."""
         try:
             return float(DspConstants.DB_BASE ** (float(db) / DspConstants.DB_AMP_FACTOR))
-        except Exception:
-            return DspConstants.ZERO
+        except Exception as exc:
+            raise RuntimeError("DspUnitConverter.s_DbToLinear failed") from exc
         finally:
             pass
 
@@ -55,8 +55,8 @@ class DspUnitConverter:
             mag = max(abs(float(linear)), DspPrimitiveConstants.EPSILON)
             val = DspConstants.DB_AMP_FACTOR * math.log10(mag)
             return float(val if val > floor_db else floor_db)
-        except Exception:
-            return float(floor_db)
+        except Exception as exc:
+            raise RuntimeError("DspUnitConverter.s_LinearToDb failed") from exc
         finally:
             pass
 
@@ -68,8 +68,8 @@ class DspUnitConverter:
         """Convert a power ratio to decibels: 10*log10(max(min_ratio, ratio))."""
         try:
             return float(DspConstants.DB_POWER_FACTOR * math.log10(max(min_ratio, float(ratio))))
-        except Exception:
-            return DspPrimitiveConstants.DEFAULT_FLOOR_DB
+        except Exception as exc:
+            raise RuntimeError("DspUnitConverter.s_PowerRatioToDb failed") from exc
         finally:
             pass
 
@@ -182,18 +182,18 @@ class DspUnitConverter:
         """Return the nearest whole number of samples for a time; never negative."""
         try:
             return max(0, round(float(time_ms) * float(sample_rate) / DspBaseConstants.MS_PER_SEC))
-        except Exception:
-            return 0
+        except Exception as exc:
+            raise RuntimeError("DspUnitConverter.s_MsToSamples failed") from exc
         finally:
             pass
 
     @staticmethod
     def s_MsToSampleSpan(time_ms: float, sample_rate: int) -> float:
-        """Return a time in samples without rounding, for ramps and rates; 0.0 on bad input."""
+        """Return a time in samples without rounding, for ramps and rates."""
         try:
             return float(time_ms) * float(sample_rate) / DspBaseConstants.MS_PER_SEC
-        except Exception:
-            return DspConstants.ZERO
+        except Exception as exc:
+            raise RuntimeError("DspUnitConverter.s_MsToSampleSpan failed") from exc
         finally:
             pass
 
@@ -204,8 +204,8 @@ class DspUnitConverter:
             if sample_rate <= 0:
                 return DspConstants.ZERO
             return float(samples) * DspBaseConstants.MS_PER_SEC / float(sample_rate)
-        except Exception:
-            return DspConstants.ZERO
+        except Exception as exc:
+            raise RuntimeError("DspUnitConverter.s_SamplesToMs failed") from exc
         finally:
             pass
 
@@ -217,8 +217,8 @@ class DspUnitConverter:
                 return DspConstants.ZERO
             tau_sec = float(ms) / DspBaseConstants.MS_PER_SEC
             return float(math.exp(-DspConstants.UNITY / (float(sample_rate) * tau_sec)))
-        except Exception:
-            return DspConstants.ZERO
+        except Exception as exc:
+            raise RuntimeError("DspUnitConverter.s_TimeMsToCoeff failed") from exc
         finally:
             pass
 
@@ -230,8 +230,8 @@ class DspUnitConverter:
             if hop_ms <= DspConstants.ZERO:
                 return DspConstants.ZERO
             return float(time_ms) / hop_ms
-        except Exception:
-            return DspConstants.ZERO
+        except Exception as exc:
+            raise RuntimeError("DspUnitConverter.s_MsToHops failed") from exc
         finally:
             pass
 
@@ -243,8 +243,8 @@ class DspUnitConverter:
             return DspUnitConverter.s_StepToCoeff(
                 DspConstants.RT60_LN1000 * float(hop_samples), float(sample_rate) * rt60_sec
             )
-        except Exception:
-            return DspConstants.ZERO
+        except Exception as exc:
+            raise RuntimeError("DspUnitConverter.s_Rt60ToCoeff failed") from exc
         finally:
             pass
 
@@ -259,7 +259,7 @@ class DspUnitConverter:
             if time_s <= DspConstants.ZERO:
                 return DspConstants.ZERO
             return math.exp(-step_s / time_s)
-        except Exception:
-            return DspConstants.ZERO
+        except Exception as exc:
+            raise RuntimeError("DspUnitConverter.s_StepToCoeff failed") from exc
         finally:
             pass
