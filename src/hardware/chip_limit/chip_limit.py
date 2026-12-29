@@ -9,9 +9,9 @@ from src.hardware.enums import PartRating
 
 @dataclass(frozen=True)
 class ChipLimit:
-    """The position of a chip in its line is its number times ten plus the rank of its suffix.
+    """A limit is written like the chip, "70 Ti": its number, then its suffix.
 
-    A pattern without a number stands for a line that is as fast throughout.
+    A pattern without a number group stands for a line that is as fast throughout.
     """
 
     SUFFIX_RANKS: ClassVar[dict[str, int]] = {
@@ -23,8 +23,20 @@ class ChipLimit:
     }
 
     m_pattern: str
-    m_low_up_to: int = 0
-    m_high_from: int | None = None
+    m_low_up_to: str = "0"  # this chip and all below it are low
+    m_high_from: str = ""  # this chip and all above it are high
+    m_fixed: PartRating = PartRating.MIDDLE  # the class of a line without a number
+
+    @staticmethod
+    def c_PositionOf(number: str, suffix: str) -> int:
+        """Return the place of a chip in its line: by the number, then by the suffix."""
+        try:
+            rank = ChipLimit.SUFFIX_RANKS.get(" ".join(suffix.upper().split()), 0)
+            return int(number) * 10 + rank
+        except Exception:
+            raise
+        finally:
+            pass
 
     def m_rate(self, name: str) -> PartRating:
         """Return the class of a chip; UNKNOWN when the name is not of this line."""
@@ -33,11 +45,13 @@ class ChipLimit:
             if found is None:
                 return PartRating.UNKNOWN
             parts = found.groupdict()
-            suffix = " ".join((parts.get("suffix") or "").upper().split())
-            position = int(parts.get("number") or 1) * 10 + self.SUFFIX_RANKS.get(suffix, 0)
-            if position <= self.m_low_up_to:
+            if parts.get("number") is None:
+                return self.m_fixed
+            position = self.c_PositionOf(parts["number"], parts.get("suffix") or "")
+            low, high = self.m_low_up_to.partition(" "), self.m_high_from.partition(" ")
+            if position <= self.c_PositionOf(low[0], low[2]):
                 return PartRating.LOW
-            if self.m_high_from is not None and position >= self.m_high_from:
+            if self.m_high_from and position >= self.c_PositionOf(high[0], high[2]):
                 return PartRating.HIGH
             return PartRating.MIDDLE
         except Exception:
