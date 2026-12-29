@@ -19,6 +19,7 @@ export function splitTabOf(type: NodeId, isSmallWindow: boolean, isAsked: boolea
   return isSmallWindow || isAsked ? SPLIT_TABS[type]?.tab : undefined;
 }
 
+/** Tabs whose id is their label in lower case. */
 const tabs = (...labels: string[]): readonly SubTab[] => labels.map((label) => ({ id: label.toLowerCase(), label }));
 
 export const NODE_SUB_TABS: Partial<Record<NodeId, Partial<Record<ConfigMode, readonly SubTab[]>>>> = {

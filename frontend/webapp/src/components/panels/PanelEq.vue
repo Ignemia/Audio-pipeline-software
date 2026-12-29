@@ -31,34 +31,42 @@ const curveType = computed(() => (isEqCurveType(props.s.curveType) ? props.s.cur
 const hLocked = computed(() => props.s.lockHorizontal !== false);
 const vLocked = computed(() => Boolean(props.s.lockVertical));
 
+/** The gain of a band; 0 when it has none. */
 const gainAt = (i: number): number => (gains.value[i] !== undefined ? gains.value[i] : 0);
+/** The input an event came from. */
 const target = (ev: Event): HTMLInputElement => ev.target as HTMLInputElement;
+/** Select the whole text once the focus has settled. */
 const selectLater = (ev: Event): void => {
   const el = target(ev);
   window.setTimeout(() => el.select(), SELECT_AFTER_FOCUS_MS);
 };
 
+/** Draw the dialog again after the bands changed. */
 function rerenderBody(): void {
   popup.renderKey++;
   onPopupBodyMutated();
 }
 
+/** Keep the curve with another number of bands. */
 function changeEqBandCount(raw: string | number): void {
   const wanted = parseInt(String(raw), 10) || DEFAULT_BANDS;
   Object.assign(props.s, bandLists(freqs.value, gains.value, wanted));
   rerenderBody();
 }
 
+/** Space the bands evenly again. */
 function resetEqFrequenciesToLog(): void {
   props.s.frequencies = bandFrequencies(count.value);
   rerenderBody();
 }
 
+/** A fader moved. */
 function onFaderInput(i: number, raw: string): void {
   if (!Array.isArray(props.s.gains)) return;
   gains.value[i] = parseFloat(raw);
 }
 
+/** Enter takes the typed gain over, Escape puts the old one back. */
 function onValKeydown(ev: KeyboardEvent, i: number): void {
   const el = target(ev);
   if (ev.key === 'Enter') el.blur();
@@ -70,6 +78,7 @@ function onValKeydown(ev: KeyboardEvent, i: number): void {
   }
 }
 
+/** Read the typed gain and set the band to it. */
 function onValBlur(ev: Event, i: number): void {
   if (!Array.isArray(props.s.gains)) return;
   const el = target(ev);
@@ -81,6 +90,7 @@ function onValBlur(ev: Event, i: number): void {
   onPopupBodyMutated();
 }
 
+/** Enter takes the typed frequency over, Escape puts the old one back. */
 function onFreqKeydown(ev: KeyboardEvent, i: number): void {
   const el = target(ev);
   const f = props.s.frequencies as number[] | undefined;
@@ -93,6 +103,7 @@ function onFreqKeydown(ev: KeyboardEvent, i: number): void {
   }
 }
 
+/** Read the typed frequency and move the band to it. */
 function onFreqBlur(ev: Event, i: number): void {
   const f = props.s.frequencies as number[] | undefined;
   if (!Array.isArray(f)) return;
@@ -103,10 +114,12 @@ function onFreqBlur(ev: Event, i: number): void {
   onPopupBodyMutated();
 }
 
+/** Lock or unlock dragging sideways. */
 function toggleH(): void {
   props.s.lockHorizontal = props.s.lockHorizontal === false;
 }
 
+/** Lock or unlock dragging up and down. */
 function toggleV(): void {
   props.s.lockVertical = !props.s.lockVertical;
 }

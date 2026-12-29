@@ -32,16 +32,19 @@ const isMissing = computed(() => Boolean(outputRouting.masterDevice) && outputRo
 // “Refresh devices” to find it, KD-011).
 const canReconnect = computed((): boolean => Boolean(outputRouting.masterDevice) && outputRouting.master?.retryable === true);
 
+/** Stream into the picked device. */
 function onSelect(ev: Event): void {
   void setMasterDestination((ev.target as HTMLSelectElement).value);
 }
 
+/** Open the saved device again. */
 function reconnect(): void {
   void setMasterDestination(outputRouting.masterDevice);
 }
 
 // KD-011: rescan the devices (the server reopens the microphone by itself).
 const refreshing = ref(false);
+/** Look for the devices again. */
 async function refresh(): Promise<void> {
   refreshing.value = true;
   try {

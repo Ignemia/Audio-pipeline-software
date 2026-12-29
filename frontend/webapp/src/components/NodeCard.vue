@@ -60,6 +60,7 @@ function valueClasses(row: CardRow): Record<string, boolean> {
   return { 'is-long': isLong && !hasFreeRow, 'is-long-by-extra': isLong && shown <= LONG_ROW, 'is-wrapped': isLong && hasFreeRow };
 }
 
+/** The classes of one pin: its kind, the side it sits on and what is happening to it. */
 function pinClasses(pin: PinId): Record<string, boolean> {
   const dock = props.docks[pin];
   const isIn = pin !== 'pin-out';
@@ -96,6 +97,7 @@ const meterTitle = computed((): string => {
   return m.open ? 'Gate open' : 'Gate closed';
 });
 
+/** A click on the card, with Shift or without. */
 function onCardClick(ev: MouseEvent): void {
   emit('open', ev.shiftKey);
 }

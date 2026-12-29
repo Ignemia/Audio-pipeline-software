@@ -13,7 +13,9 @@ import SpeechGateSingingHint from './SpeechGateSingingHint.vue';
 // Popup for SpeechGateNode (plan v2.1 §4, Q5): the "Singing opens gate" toggle sits at the top of
 // Basic mode; Advanced exposes every SpeechGateParamKeys value with the backend's ranges.
 const props = defineProps<{ type: NodeId; s: NodeBaseState; adv: boolean }>();
+/** A node value as a number; the fallback without one. */
 const n = (v: unknown, d = 0): number => (v === undefined || v === null ? d : Number(v));
+/** The number of the slider or field an event came from. */
 const val = (ev: Event): number => parseFloat((ev.target as HTMLInputElement).value);
 
 // Lookahead (pre-roll), plan 13-001c: log-scaled 20 ms .. 4 s, default 120 ms (SpeechGateConstants).
@@ -29,31 +31,39 @@ const THRESH_GAP_MIN = 0.05;
 const ONSET_MIN_MS = 20;
 const ONSET_MAX_MS = 3000;
 const ONSET_STEPS = 1000;
+/** The place of the Minimum Speech Time on its logarithmic slider. */
 const onsetToPos = (ms: number): number =>
   Math.round((Math.log(Math.max(ONSET_MIN_MS, ms) / ONSET_MIN_MS) / Math.log(ONSET_MAX_MS / ONSET_MIN_MS)) * ONSET_STEPS);
+/** The Minimum Speech Time of a slider place, in round steps. */
 const posToOnset = (pos: number): number => {
   const ms = ONSET_MIN_MS * Math.pow(ONSET_MAX_MS / ONSET_MIN_MS, pos / ONSET_STEPS);
   return clampNumber(ms < 200 ? Math.round(ms / 5) * 5 : Math.round(ms / 10) * 10, ONSET_MIN_MS, ONSET_MAX_MS);
 };
+/** The place of the look-ahead on its logarithmic slider. */
 const lookaheadToPos = (ms: number): number =>
   Math.round((Math.log(Math.max(LOOKAHEAD_MIN_MS, ms) / LOOKAHEAD_MIN_MS) / Math.log(LOOKAHEAD_MAX_MS / LOOKAHEAD_MIN_MS)) * ONSET_STEPS);
+/** The look-ahead of a slider place, in round steps. */
 const posToLookahead = (pos: number): number => {
   const ms = LOOKAHEAD_MIN_MS * Math.pow(LOOKAHEAD_MAX_MS / LOOKAHEAD_MIN_MS, pos / ONSET_STEPS);
   const step = ms < 200 ? 5 : ms < 1000 ? 10 : 50;
   return clampNumber(Math.round(ms / step) * step, LOOKAHEAD_MIN_MS, LOOKAHEAD_MAX_MS);
 };
+/** A time as milliseconds or seconds. */
 const onsetText = (ms: number): string => (ms >= 1000 ? `${(ms / 1000).toFixed(2)} s` : `${Math.round(ms)} ms`);
 
+/** A value set by hand leaves the preset. */
 function markCustom(): void {
   props.s.preset = 'custom';
   clearPresetSelection();
 }
 
+/** Write a value the presets also set. */
 function setOwned(key: string, value: number): void {
   props.s[key] = value;
   markCustom();
 }
 
+/** The one Basic slider sets both probability thresholds. */
 function onSensitivity(ev: Event): void {
   const sens = val(ev);
   const on = clampNumber(SENS_ON_AT_ZERO - (SENS_ON_SPAN * sens) / 100, 0.06, 0.95);
@@ -63,15 +73,17 @@ function onSensitivity(ev: Event): void {
   markCustom();
 }
 
+/** Take the Minimum Speech Time from its slider. */
 function onOnset(ev: Event): void {
   props.s.onsetMs = posToOnset(val(ev));
 }
 
-// Applied on release (change), not while dragging: every new lookahead re-arms the delay line.
+/** Applied on release (change), not while dragging: every new lookahead re-arms the delay line. */
 function onLookahead(ev: Event): void {
   setOwned('lookaheadMs', posToLookahead(val(ev)));
 }
 
+/** Set the open threshold and keep the close threshold below it. */
 function onOnThresh(ev: Event): void {
   setOwned('onThresh', val(ev));
   const maxOff = Math.max(0.01, n(props.s.onThresh) - THRESH_GAP_MIN);

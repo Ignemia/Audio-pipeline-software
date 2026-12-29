@@ -12,12 +12,16 @@ import { nodeSlider } from './sliderSpec';
 import SubTabs from './SubTabs.vue';
 
 const props = defineProps<{ type: NodeId; s: NodeBaseState; adv: boolean }>();
+/** A node value as a number; the fallback without one. */
 const n = (v: unknown, d = 0): number => (v === undefined || v === null ? d : Number(v));
+/** The value of the input or list an event came from. */
 const val = (ev: Event): string => (ev.target as HTMLInputElement).value;
 // Plan 13-001c: mirrors GateConstants Basic look-ahead choices (0 = Off).
 const LOOKAHEAD_BASIC_MS = [0, 5, 10, 20, 40];
+/** A look-ahead choice in words. */
 const lookaheadLabel = (ms: number): string => (ms <= 0 ? 'Off' : `${ms} ms`);
 
+/** A frequency in whole hertz. */
 const formatWholeHz = (value: number): string => `${Math.round(value)} Hz`;
 
 const sidechainSliders = computed(() => [
@@ -26,6 +30,7 @@ const sidechainSliders = computed(() => [
   nodeSlider(props.s, { id: 'val-gate-sc-lpf', label: 'Sidechain Low-Pass', key: 'sidechainLpfHz', min: 1500, max: 20000, step: 100 }, 4500, formatWholeHz),
 ]);
 
+/** In Basic the close level follows the open level. */
 function onBasicThresh(ev: Event): void {
   props.s.thresh = parseFloat(val(ev));
   props.s.closeThresh = Math.max(GateUiConstants.MIN_THRESH_DB, Number(props.s.thresh) - GateUiConstants.BASIC_HYSTERESIS_DB);

@@ -12,6 +12,7 @@ const tabs = computed(() =>
       : { ...tab, elementId: `tab-${tab.id}`, href: hashOf(tab.id), title: undefined, hasCount: false }
   )
 );
+/** Marks the tab of the open page for screen readers. */
 const ariaCurrentOf = (id: AppTab): 'page' | undefined => (activeTab.value === id ? 'page' : undefined);
 </script>
 

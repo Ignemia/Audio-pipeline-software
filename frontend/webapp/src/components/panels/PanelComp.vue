@@ -16,6 +16,7 @@ import { signedText } from '../../workstation/minusSign';
 const props = defineProps<{ type: NodeId; s: NodeBaseState; adv: boolean }>();
 deriveCompSimpleFromDsp(props.s);
 
+/** The value of the input or list an event came from. */
 const val = (ev: Event): string => (ev.target as HTMLInputElement).value;
 const TARGET_VOL_CHOICES: readonly { value: number; label: string }[] = [
   { value: -6, label: 'Soft (-6 dB)' },
@@ -38,6 +39,7 @@ const liveScream = ref<string | null>(null);
 let animId: number | null = null;
 let animTime = 0;
 
+/** One frame of the level display: live values, or an example while there are none. */
 function frame(): void {
   animTime += 0.05;
   const telem = bridge.online ? bridge.latestTelemetry : null;
@@ -70,6 +72,7 @@ function frame(): void {
   animId = requestAnimationFrame(frame);
 }
 
+/** Set a Basic choice and forget the reading it makes out of date. */
 function onMacro(key: 'whisperBoost' | 'yellTame' | 'targetVol', v: string | number): void {
   handleCompMacro(key, v);
   if (key === 'whisperBoost') liveWhisper.value = null;

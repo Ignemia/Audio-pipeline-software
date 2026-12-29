@@ -15,6 +15,7 @@ const style = computed(() => {
   return { left: `${place.left}px`, top: `${place.top}px` };
 });
 
+/** The entries of the menu, in order. */
 function buttons(): HTMLElement[] {
   return Array.from(menuRef.value?.querySelectorAll<HTMLElement>('button') ?? []);
 }
@@ -26,6 +27,7 @@ function moveFocus(step: number): void {
   all[(now + step + all.length) % all.length]?.focus();
 }
 
+/** Escape and Tab close the menu; the arrow keys, Home and End move in it. */
 function onKeydown(ev: KeyboardEvent): void {
   if (ev.key === 'Escape' || ev.key === 'Tab') emit('close');
   else if (ev.key === 'ArrowDown') moveFocus(1);
@@ -35,6 +37,7 @@ function onKeydown(ev: KeyboardEvent): void {
   ev.stopPropagation();
 }
 
+/** A press outside the menu closes it. */
 function onPointerDown(ev: PointerEvent): void {
   if (!menuRef.value?.contains(ev.target as Node)) emit('close');
 }

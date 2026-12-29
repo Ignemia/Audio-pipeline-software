@@ -7,10 +7,14 @@ import { signedText } from '../../workstation/minusSign';
 
 const props = defineProps<{ type: NodeId; s: NodeBaseState; adv: boolean }>();
 const alpha = ref(1.4);
+/** A node value as a number; 0 without one. */
 const n = (v: unknown): number => Number(v ?? 0);
+/** A node value as a text; empty without one. */
 const str = (v: unknown): string => String(v ?? '');
+/** The value of the input or list an event came from. */
 const val = (ev: Event): string => (ev.target as HTMLInputElement).value;
 
+/** The strength also sets how deep the filter cuts. */
 function onStrength(ev: Event): void {
   props.s.strength = parseInt(val(ev));
   props.s.depthDb = -(Number(val(ev)) * 0.25).toFixed(1);

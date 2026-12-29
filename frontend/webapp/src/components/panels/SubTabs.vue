@@ -39,6 +39,7 @@ function slotsOf(id: string): string[] {
 }
 const rowTabs = computed(() => tabs.value.map((tab) => ({ ...tab, elementId: `subtab-${tab.id}`, controls: `subtab-panel-${tab.id}` })));
 
+/** Show a tab, closing any open help. */
 function open(id: string): void {
   closeHelp();
   openSubTab(props.type, id);

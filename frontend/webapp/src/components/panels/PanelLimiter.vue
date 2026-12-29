@@ -12,6 +12,7 @@ import LimiterLiveCard from './LimiterLiveCard.vue';
 import { nodeCustomMetrics } from '../../workstation/liveTelemetry';
 
 const props = defineProps<{ type: NodeId; s: NodeBaseState; adv: boolean }>();
+/** The value of the input or list an event came from. */
 const val = (ev: Event): string => (ev.target as HTMLInputElement).value;
 
 const ceil = computed(() => (props.s.ceiling !== undefined ? Number(props.s.ceiling) : LimiterUiConstants.DEFAULT_CEILING_DB));
@@ -36,6 +37,7 @@ const grText = ref('0.0');
 let animId: number | null = null;
 let animTime = 0;
 
+/** One frame of the level display: live values, or an example while there are none. */
 function frame(): void {
   animTime += 0.055;
   const c = ceil.value;

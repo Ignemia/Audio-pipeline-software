@@ -27,6 +27,7 @@ const serverMonitorOptions = computed(() => {
 });
 const isServerChoice = computed(() => settingsDraft.monitorChoice.target === 'hardware');
 
+/** Take the picked microphone into the settings. */
 function onMicChange(ev: Event): void {
   onSelectGlobalMic((ev.target as HTMLSelectElement).value);
 }

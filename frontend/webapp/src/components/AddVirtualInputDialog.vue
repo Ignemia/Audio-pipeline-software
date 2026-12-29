@@ -35,6 +35,7 @@ async function warnAbout(device: ServerAudioDevice): Promise<void> {
   warningRef.value?.scrollIntoView({ block: 'nearest' });
 }
 
+/** Use the picked device as a virtual input and close the dialog. */
 async function pick(name: string): Promise<boolean> {
   busy.value = true;
   try {
@@ -46,6 +47,7 @@ async function pick(name: string): Promise<boolean> {
   }
 }
 
+/** Close the dialog. */
 function close(): void {
   outputRouting.addOpen = false;
 }

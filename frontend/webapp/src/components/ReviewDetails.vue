@@ -10,8 +10,10 @@ import { numberText } from '../workstation/minusSign';
 
 // `panel` holds the tab attributes of both sections while the details are a tab.
 const props = defineProps<{ take: RecordingTake; panel?: Record<string, string> }>();
+/** A difference in dB with its sign. */
 const signed = (value: number | undefined): string => numberText(Number(value ?? 0), { digits: 2, unit: 'dB', signed: true });
 const micName = computed(() => micNameOf(props.take) || 'Default Microphone');
+/** The name of a node, or its id when it has none. */
 const titleOf = (nodeId: string): string => (NODE_CATALOG_META as Record<string, { cardTitle: string } | undefined>)[nodeId]?.cardTitle ?? nodeId;
 
 const snapshot = computed(() => {

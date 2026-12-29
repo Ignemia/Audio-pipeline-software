@@ -15,6 +15,7 @@ import { nodeSlider } from './sliderSpec';
 import SubTabs from './SubTabs.vue';
 
 const props = defineProps<{ type: NodeId; s: NodeBaseState; adv: boolean }>();
+/** The value of the input or list an event came from. */
 const val = (ev: Event): string => (ev.target as HTMLInputElement).value;
 
 const cancelLoop = computed(() => props.s.cancelSpeakerLoop !== false);
@@ -30,12 +31,14 @@ const refOptions = computed(() =>
   })
 );
 
+/** Take the picked speaker as the reference of the echo canceller. */
 function onRefDevice(ev: Event): void {
   const v = val(ev);
   props.s.refDevice = v;
   void syncLoopbackDevice(v, Boolean(props.s.cancelSpeakerLoop));
 }
 
+/** A time in milliseconds with its unit. */
 const formatMs = (value: number): string => `${value} ms`;
 
 const tailSlider = computed(() => nodeSlider(props.s, { id: 'val-aec-tail', label: 'Adaptive Tail Length', help: 'aec_tail', key: 'tailMs', min: 32, max: 256, step: 8 }, 128, formatMs));

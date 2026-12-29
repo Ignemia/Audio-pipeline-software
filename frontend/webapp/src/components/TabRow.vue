@@ -16,6 +16,7 @@ const props = defineProps<{ tabs: readonly TabItem<Id>[]; active: Id; tabClass: 
 const emit = defineEmits<{ (e: 'select', id: Id): void }>();
 const rowRef = ref<HTMLElement | null>(null);
 
+/** Move to the next or previous tab and give it the focus. */
 function step(by: number): void {
   emit('select', tabAfter(props.tabs.map((tab) => tab.id), props.active, by));
   void nextTick(() => rowRef.value?.querySelector<HTMLElement>('[aria-selected="true"]')?.focus());

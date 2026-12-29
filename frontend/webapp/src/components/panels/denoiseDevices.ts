@@ -19,7 +19,7 @@ export function deviceLabel(device: DenoiseDevice): string {
   return `${kind}${device.name}${notes.length ? ` (${notes.join(', ')})` : ''}`;
 }
 
-// A saved device that is not in this computer. "gpu" comes from the settings of an older version.
+/** A saved device that is not in this computer. "gpu" comes from the settings of an older version. */
 export function missingDeviceLabel(key: string): string {
   return key === ANY_CARD ? 'The strongest graphics card' : 'A device that is not connected';
 }
@@ -31,7 +31,10 @@ export function findDevice(status: DenoiseStatus | null, key: string): DenoiseDe
   return devices.find((item) => item.key === key) ?? null;
 }
 
-// Automatic is the processor; on a Mac it is the graphics part once Inworld is installed.
+/**
+ * The models a device offers. Automatic is the processor; on a Mac it is the graphics part once
+ * Inworld is installed.
+ */
 export function modelsFor(status: DenoiseStatus | null, key: string): string[] {
   if (key !== 'auto') return findDevice(status, key)?.models ?? PROCESSOR_MODELS;
   const apple = findDevice(status, 'apple');

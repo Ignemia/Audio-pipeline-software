@@ -12,14 +12,18 @@ defineProps<{ isTestEnv: boolean }>();
 const WINDOW_BUTTONS = [
   {
     id: 'min', icon: 'M2 6h8', title: `Minimize to Min (${WIN_BOUNDS.MIN_W}x${WIN_BOUNDS.MIN_H})`,
+    /** Shrink the window to its smallest size. */
     press: () => setWindowSize(WIN_BOUNDS.MIN_W, WIN_BOUNDS.MIN_H),
   },
   {
-    id: 'max', icon: 'M2 2h8v8H2z', press: () => toggleMaxWindow(),
+    id: 'max', icon: 'M2 2h8v8H2z',
     title: `Toggle Max (${WIN_BOUNDS.MAX_W}x${WIN_BOUNDS.MAX_H}) / Default (${WIN_BOUNDS.DEFAULT_W}x${WIN_BOUNDS.DEFAULT_H})`,
+    /** Switch between the largest and the default size. */
+    press: () => toggleMaxWindow(),
   },
   {
     id: 'close', icon: 'M2 2l8 8M10 2l-8 8', title: `Reset to Default (${WIN_BOUNDS.DEFAULT_W}x${WIN_BOUNDS.DEFAULT_H})`,
+    /** Go back to the default size. */
     press: () => setWindowSize(WIN_BOUNDS.DEFAULT_W, WIN_BOUNDS.DEFAULT_H),
   },
 ];

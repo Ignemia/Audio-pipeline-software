@@ -83,15 +83,18 @@ const cards = computed(() =>
   })
 );
 
+/** The card of a node in the page. */
 function nodeEl(id: NodeId): HTMLElement | null {
   return containerRef.value?.querySelector<HTMLElement>(`[data-node-id="${id}"]`) ?? null;
 }
 
+/** Where a shown card is on the screen; null for a hidden one. */
 function visibleRect(id: NodeId): DOMRect | null {
   const el = nodeEl(id);
   return el && !el.classList.contains('is-hidden') ? el.getBoundingClientRect() : null;
 }
 
+/** The middle of a pin, measured from the corner of the wire layer. */
 function pinCenter(id: NodeId, pin: PinId, svgRect: DOMRect): { x: number; y: number } | null {
   const el = nodeEl(id)?.querySelector<HTMLElement>(`[data-pin="${pin}"]`);
   if (!el) return null;
@@ -99,6 +102,7 @@ function pinCenter(id: NodeId, pin: PinId, svgRect: DOMRect): { x: number; y: nu
   return { x: r.left + r.width / 2 - svgRect.left, y: r.top + r.height / 2 - svgRect.top };
 }
 
+/** Put the pins on their sides and compute every wire. */
 async function drawWires(): Promise<void> {
   // Behind another view every card measures zero; the size observer draws again when the graph is back.
   if (!containerRef.value?.offsetParent) return;
@@ -124,6 +128,7 @@ async function drawWires(): Promise<void> {
   wires.value = out;
 }
 
+/** Draw the wires once, after the page has caught up. */
 function scheduleDraw(): void {
   if (drawQueued) return;
   drawQueued = true;
@@ -139,6 +144,7 @@ const tempPath = computed(() => {
   return computeAdaptiveWireBezier(t.x1, t.y1, t.fromSide, t.x2, t.y2, tempWireTargetSide(t.x2 - t.x1, t.y2 - t.y1));
 });
 
+/** The input pin of another node under the pointer. */
 function pinFromPoint(x: number, y: number, excludeNode: NodeId): { node: NodeId; pin: PinId } | null {
   const hovered = document.elementFromPoint(x, y);
   const pinEl = hovered?.closest<HTMLElement>('.ra-pin');
@@ -149,6 +155,7 @@ function pinFromPoint(x: number, y: number, excludeNode: NodeId): { node: NodeId
   return { node, pin };
 }
 
+/** Draw the dashed wire from an output to the pointer. */
 function updateTempWire(fromNode: NodeId, isAnc: boolean, clientX: number, clientY: number): void {
   const svg = svgRef.value;
   if (!svg) return;
@@ -160,10 +167,12 @@ function updateTempWire(fromNode: NodeId, isAnc: boolean, clientX: number, clien
   hoverPin.value = pinFromPoint(clientX, clientY, fromNode);
 }
 
+/** The dashed wire follows the pointer between the two clicks. */
 function onClickConnectMove(ev: PointerEvent): void {
   if (clickConnect.value) updateTempWire(clickConnect.value.fromNode, clickConnect.value.isAnc, ev.clientX, ev.clientY);
 }
 
+/** End a connection that was started by a click. */
 function cancelClickConnect(): void {
   activePin.value = null;
   hoverPin.value = null;
@@ -172,6 +181,7 @@ function cancelClickConnect(): void {
   window.removeEventListener('pointermove', onClickConnectMove);
 }
 
+/** Start a connection that the next click on a pin completes. */
 function enterClickConnect(fromNode: NodeId, isAnc: boolean): void {
   cancelClickConnect();
   clickConnect.value = { fromNode, isAnc };
@@ -179,6 +189,7 @@ function enterClickConnect(fromNode: NodeId, isAnc: boolean): void {
   window.addEventListener('pointermove', onClickConnectMove);
 }
 
+/** A press on a pin starts, completes or removes a wire. */
 function onPinDown(nodeId: NodeId, pin: PinId, ev: PointerEvent): void {
   if (ev.button !== 0) return;
   ev.stopPropagation();
@@ -191,7 +202,9 @@ function onPinDown(nodeId: NodeId, pin: PinId, ev: PointerEvent): void {
     const isAnc = nodeId === 'anc_input';
     activePin.value = { node: nodeId, pin };
     stopActivePointer = startPointerDrag(ev, {
+      /** The dashed wire follows the drag. */
       onMove: (move) => updateTempWire(nodeId, isAnc, move.clientX, move.clientY),
+      /** Connect on a pin; a press that did not move starts or ends a click connection. */
       onDrop: (up, hasMoved) => {
         hoverPin.value = null;
         if (hasMoved) {
@@ -205,6 +218,7 @@ function onPinDown(nodeId: NodeId, pin: PinId, ev: PointerEvent): void {
           enterClickConnect(nodeId, isAnc);
         }
       },
+      /** A cancelled drag leaves no dashed wire. */
       onCancel: () => {
         hoverPin.value = null;
         activePin.value = null;
@@ -222,6 +236,7 @@ function onPinDown(nodeId: NodeId, pin: PinId, ev: PointerEvent): void {
   if (existing) removeEdge(existing.id);
 }
 
+/** A press on a card, away from its controls, starts a drag. */
 function onContainerPointerDown(ev: PointerEvent): void {
   if (ev.button !== 0) return;
   const target = ev.target as HTMLElement;
@@ -244,16 +259,20 @@ function onContainerPointerDown(ev: PointerEvent): void {
     if (persist && !bridge.isHydrating) void syncLayout({ node_positions: layoutPositionsPayload() });
   };
   stopActivePointer = startPointerDrag(ev, {
+    /** Move the card with the pointer. */
     onMove: (_move, { dx, dy, hasMoved }) => {
       if (!hasMoved) return;
       draggingId.value = nodeId;
       nodePositions[nodeId] = { x: Math.max(CANVAS_MARGIN_PX, initX + dx / scale.x), y: Math.max(CANVAS_MARGIN_PX, initY + dy / scale.y) };
     },
+    /** A moved card stays and is saved. */
     onDrop: (_up, hasMoved) => endCardDrag(hasMoved, true),
+    /** A cancelled drag is not saved. */
     onCancel: (hasMoved) => endCardDrag(hasMoved, false),
   });
 }
 
+/** A click opens the node; with Shift it goes into or out of the monitor. */
 function onCardOpen(id: NodeId, shiftKey: boolean): void {
   if (clickConnect.value) return;
   if (!shiftKey) openNodePopup(id);
@@ -267,6 +286,7 @@ function onContextMenu(ev: MouseEvent): void {
   openContextMenu(card ? { kind: 'node', id: card.dataset.nodeId as NodeId } : { kind: 'canvas' }, ev.clientX, ev.clientY);
 }
 
+/** Scrolling closes the menu and moves the wires. */
 function onCanvasScroll(): void {
   closeContextMenu();
   scheduleDraw();
@@ -278,10 +298,12 @@ const cardPlace = (id: NodeId): NodePosition => ({
   y: nodePositions[id].y * canvasScale.value.y,
 });
 
+/** A press beside the pins ends a click connection. */
 function onDocumentPointerDown(ev: PointerEvent): void {
   if (clickConnect.value && !(ev.target as HTMLElement).closest('.ra-pin')) cancelClickConnect();
 }
 
+/** Escape ends a click connection. */
 function onKey(ev: KeyboardEvent): void {
   if (ev.key === 'Escape') cancelClickConnect();
 }

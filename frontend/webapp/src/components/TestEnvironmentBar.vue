@@ -28,6 +28,7 @@ const TIER_CHOICES = TIERS.map(({ id, tier, label, title }) => ({ id: tier, elem
 const activeSize = computed((): string | null =>
   SIZES.find((size) => windowSize.width === size.width && windowSize.height === size.height)?.id ?? null);
 
+/** Give the window one of the listed sizes. */
 function pickSize(id: string): void {
   const size = SIZES.find((entry) => entry.id === id);
   if (size) setWindowSize(size.width, size.height);

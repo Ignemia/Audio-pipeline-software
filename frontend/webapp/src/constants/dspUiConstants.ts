@@ -192,12 +192,14 @@ export class LimiterUiConstants {
   static NO_READING_DBTP_TEXT = '-- dBTP';
   static NO_READING_DB_TEXT = '-- dB';
 
+  /** A level as a place on the meter lane, held inside its ends. */
   static dbToMeterPct(db: number): number {
     const span = LimiterUiConstants.METER_MAX_DB - LimiterUiConstants.METER_MIN_DB;
     const raw = ((db - LimiterUiConstants.METER_MIN_DB) / span) * 100.0;
     return clampNumber(raw, LimiterUiConstants.METER_MIN_PCT, LimiterUiConstants.METER_MAX_PCT);
   }
 
+  /** The times a reaction mode stands for. */
   static reactionTiming(mode: string): { release: number; lookahead: number; holdMs: number } {
     if (mode === LimiterUiConstants.REACTION_SMOOTH) {
       return {
@@ -241,15 +243,17 @@ export class CompressorMacroUiMapper {
   static NOMINAL_SPEECH_REF_DBFS = -18.0;
   static DISPLAY_DECIMALS = 10.0;
 
+  /** The value held between two limits. */
   static clamp(value: number, min: number, max: number): number {
     return clampNumber(value, min, max);
   }
 
+  /** A value rounded for the display. */
   static round1(value: number): number {
     return Math.round(value * CompressorMacroUiMapper.DISPLAY_DECIMALS) / CompressorMacroUiMapper.DISPLAY_DECIMALS;
   }
 
-  // Mirror of SoftKneeGainComputer.compute_nominal_gr_db()
+  /** Mirror of SoftKneeGainComputer.compute_nominal_gr_db() */
   static nominalGrDb(threshDb: number, ratio: number, kneeDb: number): number {
     if (ratio <= 1.0) return 0.0;
     const invSlope = 1.0 - (1.0 / ratio);
@@ -263,7 +267,7 @@ export class CompressorMacroUiMapper {
     return Math.max(0.0, (invSlope * Math.pow(delta + halfW, 2)) / (2.0 * kneeDb));
   }
 
-  // Mirror of CompressorMacroMapper.resolve_basic()
+  /** Mirror of CompressorMacroMapper.resolve_basic() */
   static resolveBasic(whisperBoostDb: number, yellTamePct: number, targetVolDb: number, kneeDb: number, releaseMs: number): Record<string, number> {
     const yt = CompressorMacroUiMapper.clamp(
       yellTamePct,
@@ -310,8 +314,10 @@ export class CompressorMacroUiMapper {
     };
   }
 
-  // Inverse of the quadratic ratio macro, used only for legacy states that carry
-  // Advanced DSP params but no Basic macros.
+  /**
+   * The yell clamp amount that a ratio stands for, for a state that holds
+   * Advanced DSP params but no Basic macros.
+   */
   static yellTameFromRatio(ratio: number): number {
     const discriminant = 1.0 + (4.0 * (ratio - CompressorMacroUiMapper.BASIC_RATIO_BASE));
     if (discriminant <= 0.0) return CompressorUiConstants.MIN_YELL_TAME_PCT;

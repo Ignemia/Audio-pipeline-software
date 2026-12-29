@@ -6,10 +6,12 @@ import { settingsDraft, setSettingsDraftBuffer } from '../workstation/settingsEd
 const bufferSliderIndex = computed(() => bufferSizeToIndex(settingsDraft.buffer));
 const activeBufferOption = computed(() => bufferOptionFor(settingsDraft.buffer));
 
+/** The slider picks a buffer size. */
 function onBufferSliderInput(ev: Event): void {
   setSettingsDraftBuffer(indexToBufferSize(parseInt((ev.target as HTMLInputElement).value, 10)));
 }
 
+/** A button picks a buffer size. */
 function selectBufferPreset(samples: number): void {
   setSettingsDraftBuffer(String(samples));
 }

@@ -86,6 +86,7 @@ export const BUFFER_SIZE_OPTIONS: readonly BufferSizeOption[] = BUFFER_SIZES.map
 
 export const DEFAULT_BUFFER_INDEX = 1; // 128 samples
 
+/** The place of a size on the slider; the nearest one for any other number. */
 export function bufferSizeToIndex(value: string | number): number {
   const num = typeof value === 'number' ? value : parseInt(String(value), 10);
   if (!Number.isFinite(num)) return DEFAULT_BUFFER_INDEX;
@@ -103,11 +104,13 @@ export function bufferSizeToIndex(value: string | number): number {
   return nearestIdx;
 }
 
+/** The size at a place of the slider. */
 export function indexToBufferSize(index: number): string {
   const clamped = clampNumber(Math.round(index), 0, BUFFER_SIZE_OPTIONS.length - 1);
   return String(BUFFER_SIZE_OPTIONS[clamped].samples);
 }
 
+/** The listed option of a buffer size. */
 export function bufferOptionFor(value: string | number): BufferSizeOption {
   return BUFFER_SIZE_OPTIONS[bufferSizeToIndex(value)];
 }

@@ -13,6 +13,7 @@ import ReviewWorkspace from './ReviewWorkspace.vue';
 const KEYS = [
   { key: 'Space', does: 'Play/Pause' }, { key: 'A', does: 'Raw' }, { key: 'B', does: 'Filter' }, { key: 'T', does: 'Toggle A/B' }, { key: 'L', does: 'Loop' },
 ];
+/** Show the recording the address asks for, when it names Compare. */
 function openTakeOfAddress(): void {
   const { hash } = window.location;
   if (parseAppHash(hash) === 'compare') void refreshTakes(takeIdOf(hash));

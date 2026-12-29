@@ -14,11 +14,13 @@ const props = defineProps<{
 }>();
 const info = ReviewConstants.TRACKS[props.track];
 const canvas = ref<HTMLCanvasElement | null>(null);
+/** A level of the track in dBFS. */
 const dbfs = (value: number | undefined): string => numberText(Number(value ?? LevelMeterUiConstants.NO_LEVEL_DBFS), { unit: 'dBFS' });
 /** Position of the play line in percent; the style sheet keeps its time inside the picture. */
 const progress = (): string => `${review.durationSec > 0 ? (review.positionSec / review.durationSec) * 100 : 0}%`;
 const watcher = new ResizeObserver(() => renderWaveforms());
 
+/** Move both tracks to the clicked place. */
 function onSeek(ev: MouseEvent): void {
   const rect = (ev.currentTarget as HTMLCanvasElement).getBoundingClientRect();
   if (rect.width > 0) seekTo(clampNumber((ev.clientX - rect.left) / rect.width, 0, 1) * getDurationSec());

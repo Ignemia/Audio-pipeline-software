@@ -5,6 +5,7 @@ import HelpBtn from './HelpBtn.vue';
 // One setting with a slider: its name, the slider and the value in words. A class given by the parent goes on the card.
 defineProps<{ slider: SliderSpec }>();
 const emit = defineEmits<{ change: [value: number] }>();
+/** Report the number of the slider. */
 const onInput = (ev: Event): void => emit('change', parseFloat((ev.target as HTMLInputElement).value));
 </script>
 

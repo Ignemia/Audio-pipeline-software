@@ -27,7 +27,7 @@ export const DENOISE_PRESETS: { id: string; label: string; limit: number }[] = [
 export const DENOISE_DEFAULT_LIMIT_DB = 28;
 export const DENOISE_FALLBACK_ENGINE = 'dpdfnet8';
 
-// The parameter values a preset sets.
+/** The parameter values a preset sets. */
 export function denoisePresetValues(id: string): { limit: number; preset: string } {
   const limit = DENOISE_PRESETS.find((preset) => preset.id === id)?.limit ?? DENOISE_DEFAULT_LIMIT_DB;
   return { limit, preset: id };

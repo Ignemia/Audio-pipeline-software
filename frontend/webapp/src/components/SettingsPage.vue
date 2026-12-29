@@ -21,6 +21,7 @@ const section = ref<SettingsSection>('preset');
 const isAdvanced = computed(() => settingsDraft.mode === 'adv');
 /** A small window shows one section at a time, so nothing needs scrolling. */
 const hasTabs = computed(() => windowSize.width < SETTINGS_ONE_PAGE.minWidth || windowSize.height < SETTINGS_ONE_PAGE.minHeight);
+/** True while the section is on the page. */
 const isShown = (id: SettingsSection): boolean => !hasTabs.value || section.value === id;
 /** What each section consists of, for screen readers. */
 const SECTION_PANELS: Record<SettingsSection, string> = {
@@ -30,6 +31,7 @@ const SECTION_PANELS: Record<SettingsSection, string> = {
   storage: 'settings-panel-note settings-panel-storage',
 };
 const sectionTabs = SETTINGS_SECTIONS.map((entry) => ({ ...entry, elementId: `settings-tab-${entry.id}`, controls: SECTION_PANELS[entry.id] }));
+/** The attributes of a section that is shown as a tab panel. */
 const panelOf = (id: SettingsSection): Record<string, string> => tabPanelAttrs(hasTabs.value, `settings-tab-${id}`);
 </script>
 

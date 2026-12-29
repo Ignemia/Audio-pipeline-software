@@ -15,6 +15,7 @@ watch(() => ui.importReportOpen, (open) => {
   if (open) void nextTick(() => dialog.value?.focus());
 });
 
+/** Close the report. */
 function close(): void {
   ui.importReportOpen = false;
 }

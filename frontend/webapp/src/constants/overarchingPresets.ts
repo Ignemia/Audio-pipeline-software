@@ -15,6 +15,7 @@ export const OVERARCHING_PRESETS = {
     label: 'Mic Close · Balanced',
     summary: 'Tuned for microphones 5–10 cm from mouth. Rolls off low proximity boom (85 Hz HPF), sets Gate threshold to -40 dB, applies AI denoise (strength 28 dB), gentle 3.2:1 compression, and the Balanced equalizer preset.',
     eqPreset: 'balanced',
+    /** Set the node values of this preset. */
     apply: (nodeStates: NodeStateMap): void => {
       nodeStates.hpf.cutoff = 85; nodeStates.hpf.slope = '18 dB/oct'; nodeStates.hpf.qFactor = HpfUiConstants.NEUTRAL_Q;
       nodeStates.gate.thresh = -40; nodeStates.gate.closeThresh = -46; nodeStates.gate.floor = -75;
@@ -29,6 +30,7 @@ export const OVERARCHING_PRESETS = {
     label: 'Mic Close · Noisy Room / Keyboard',
     summary: 'For close mic speech near mechanical keyboards, mouse clicks, or heavy fan noise. Fast-chatter Gate (-36 dB), AI denoise at strength 35 dB, punchy 3.5:1 compression, and the Balanced equalizer preset.',
     eqPreset: 'balanced',
+    /** Set the node values of this preset. */
     apply: (nodeStates: NodeStateMap): void => {
       nodeStates.hpf.cutoff = 90; nodeStates.hpf.slope = '18 dB/oct'; nodeStates.hpf.qFactor = HpfUiConstants.NEUTRAL_Q;
       nodeStates.gate.thresh = -36; nodeStates.gate.closeThresh = -44; nodeStates.gate.floor = -85;
@@ -43,6 +45,7 @@ export const OVERARCHING_PRESETS = {
     label: 'Mic Close · Construction Outside',
     summary: 'Heavy environmental disturbance. The AI denoiser (strength 44 dB) removes drills and street rumbles, 100 Hz HPF brickwall roll-off, tight gate floor (-90 dB), and the Voice Clarity equalizer preset, which also removes sub-rumble.',
     eqPreset: 'clarity',
+    /** Set the node values of this preset. */
     apply: (nodeStates: NodeStateMap): void => {
       nodeStates.hpf.cutoff = 100; nodeStates.hpf.slope = '24 dB/oct'; nodeStates.hpf.qFactor = HpfUiConstants.NEUTRAL_Q;
       nodeStates.gate.thresh = -34; nodeStates.gate.closeThresh = -42; nodeStates.gate.floor = -90;
@@ -57,6 +60,7 @@ export const OVERARCHING_PRESETS = {
     label: 'Mic Further (30–50cm) · Quiet Room',
     summary: 'For desk stand mics 30–50 cm away in a quiet room. Adds +5.0 dB digital preamp lift, sensitive -48 dB Gate, gentle 65 Hz HPF to preserve chest tone, makeup leveling (+6.5 dB), and the Radio Host equalizer preset for warmth and clarity.',
     eqPreset: 'radio',
+    /** Set the node values of this preset. */
     apply: (nodeStates: NodeStateMap): void => {
       nodeStates.input.trim = 5.0;
       nodeStates.hpf.cutoff = 65; nodeStates.hpf.slope = '12 dB/oct'; nodeStates.hpf.qFactor = HpfUiConstants.NEUTRAL_Q;
@@ -71,6 +75,7 @@ export const OVERARCHING_PRESETS = {
     label: 'Mic Further (30–50cm) · Noisy / Traffic',
     summary: 'For desk mics further away in rooms with street traffic or air conditioning. Balances high digital lift (+4.5 dB) with AI noise removal (40 dB), tighter gate hysteresis, and the Voice Clarity equalizer preset.',
     eqPreset: 'clarity',
+    /** Set the node values of this preset. */
     apply: (nodeStates: NodeStateMap): void => {
       nodeStates.input.trim = 4.5;
       nodeStates.hpf.cutoff = 85; nodeStates.hpf.slope = '18 dB/oct'; nodeStates.hpf.qFactor = HpfUiConstants.NEUTRAL_Q;
@@ -85,6 +90,7 @@ export const OVERARCHING_PRESETS = {
     label: 'Pro Broadcast Studio',
     summary: 'Pristine broadcast radio tone. Gentle 75 Hz Butterworth HPF, transparent AI denoise, 4:1 soft-knee broadcast compression, screaming protection (-1.0 dBFS), and the Radio Host equalizer preset.',
     eqPreset: 'radio',
+    /** Set the node values of this preset. */
     apply: (nodeStates: NodeStateMap): void => {
       nodeStates.hpf.cutoff = 75; nodeStates.hpf.slope = '12 dB/oct'; nodeStates.hpf.qFactor = HpfUiConstants.NEUTRAL_Q;
       nodeStates.gate.thresh = -44; nodeStates.gate.closeThresh = -50; nodeStates.gate.floor = -70;

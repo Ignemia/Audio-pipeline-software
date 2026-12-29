@@ -10,6 +10,7 @@ import { resetAllSettings } from '../workstation/wsSync';
 const fileInputRef = ref<HTMLInputElement | null>(null);
 const transferTitle = computed(() => (bridge.online ? SettingsTransferConstants.EXPORT_HINT : SettingsTransferConstants.OFFLINE_HINT));
 
+/** Ask for a settings file, when the app runs. */
 function openImport(): void {
   if (!bridge.online) {
     showToast(SettingsTransferConstants.OFFLINE_HINT, 'error', TOAST_NORMAL_MS);
@@ -20,6 +21,7 @@ function openImport(): void {
   fileInputRef.value.click();
 }
 
+/** Import the chosen file. */
 function onFileChange(ev: Event): void {
   const input = ev.target as HTMLInputElement;
   const file = input.files && input.files[0];

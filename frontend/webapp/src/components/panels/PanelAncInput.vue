@@ -6,8 +6,11 @@ import SubTabs from './SubTabs.vue';
 import { signedText } from '../../workstation/minusSign';
 
 const props = defineProps<{ type: NodeId; s: NodeBaseState; adv: boolean }>();
+/** A node value as a number; 0 without one. */
 const toNumber = (value: unknown): number => Number(value ?? 0);
+/** The name of the saved reference microphone. */
 const deviceName = (): string => String(props.s.dev ?? '');
+/** Write a slider's number into the node. */
 function setNum(key: string, event: Event): void {
   props.s[key] = parseFloat((event.target as HTMLInputElement).value);
 }

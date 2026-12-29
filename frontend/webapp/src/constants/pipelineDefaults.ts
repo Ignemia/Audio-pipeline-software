@@ -65,6 +65,7 @@ export const NODE_CATALOG_META: Record<NodeId, NodeMeta> = {
   output: { id: 'output', title: 'Virtual Output', cardTitle: 'Virtual Cable', category: 'io', pins: 'in', removable: false },
 };
 
+/** The settings every node starts with. */
 export function createDefaultNodeStates(): NodeStateMap {
   return {
     input: { dev: '', trim: 0.0, bypassed: false, dcBlock: true, phaseInvert: false, gainSmoothMs: 5.0 },
@@ -134,6 +135,7 @@ export function createDefaultNodeStates(): NodeStateMap {
   };
 }
 
+/** The global settings the page starts with. */
 export function createDefaultGlobalState(): GlobalState {
   return {
     appMode: 'basic',
@@ -146,6 +148,7 @@ export function createDefaultGlobalState(): GlobalState {
   };
 }
 
+/** Where the cards stand at first. */
 export function createDefaultNodePositions(): NodePositionMap {
   return {
     input: { x: 57, y: 40 },
@@ -163,6 +166,7 @@ export function createDefaultNodePositions(): NodePositionMap {
   };
 }
 
+/** The wires of the default chain. */
 export function createDefaultGraphEdges(): GraphEdge[] {
   return DEFAULT_CHAIN.slice(1).map((toNode, index): GraphEdge => (
     { id: `def_${index + 1}`, fromNode: DEFAULT_CHAIN[index], fromPin: 'pin-out', toNode, toPin: 'pin-in' }

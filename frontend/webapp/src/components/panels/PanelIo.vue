@@ -16,6 +16,7 @@ import IoLiveMeter from './IoLiveMeter.vue';
 import OutputDestinationPicker from './OutputDestinationPicker.vue';
 
 const props = defineProps<{ type: NodeId; s: NodeBaseState; adv: boolean }>();
+/** The value of the input or list an event came from. */
 const val = (ev: Event): string => (ev.target as HTMLInputElement).value;
 
 const isOut = computed(() => props.type === 'output');
@@ -40,6 +41,7 @@ const inputGain = computed(() => gainSlider('Microphone Input Gain'));
 const outputGain = computed(() => gainSlider('Output Master Gain'));
 const smoothing = computed<SliderSpec>(() => ({ id: 'val-io-smooth', label: 'Gain Smoothing Time (Zipper Guard)', help: 'io_smooth', value: smoothMs.value, min: 0, max: 30, step: 0.5, text: `${smoothMs.value.toFixed(1)} ms` }));
 
+/** The output keeps its level as 'gain', the input as 'trim'. */
 function setGain(value: number): void {
   if (isOut.value) props.s.gain = value;
   else props.s.trim = value;

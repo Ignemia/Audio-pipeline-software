@@ -7,6 +7,7 @@ import { setNodeConfigMode } from '../../workstation/wsPopup';
 import HelpBtn from './HelpBtn.vue';
 
 const props = defineProps<{ type: NodeId; s: NodeBaseState; adv: boolean }>();
+/** The value of the input or list an event came from. */
 const val = (ev: Event): string => (ev.target as HTMLInputElement).value;
 const canvas = ref<HTMLCanvasElement | null>(null);
 const SLOPES: readonly { value: string; label: string }[] = [
@@ -24,11 +25,13 @@ function setQ(raw: string): void {
   props.s.qFactor = Math.abs(q - HpfUiConstants.NEUTRAL_Q) < NEUTRAL_Q_SNAP ? HpfUiConstants.NEUTRAL_Q : q;
 }
 
+/** Take a Basic cutoff over and stay in Basic. */
 function pickBasic(cutoff: number): void {
   props.s.cutoff = cutoff;
   setNodeConfigMode('basic');
 }
 
+/** Draw the response curve, which only Advanced shows. */
 function redraw(): void {
   if (props.adv) drawHpfCurve(canvas.value, Number(props.s.cutoff));
 }

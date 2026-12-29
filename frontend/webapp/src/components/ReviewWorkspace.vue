@@ -23,7 +23,9 @@ const take = computed(() => review.selectedTake);
 const isA = computed(() => review.activeTrack === ReviewConstants.TRACK_A);
 const target = computed(() => take.value?.audition_label || 'Selected Filter');
 const trackBName = computed(() => `${take.value?.audition_label || 'Selected Monitor Output'}${take.value && isTestTake(take.value) ? ` · [${TEST_ENVIRONMENT_TAG}]` : ''}`);
+/** True while the part is on the page. */
 const shows = (id: ReviewPart): boolean => !isSplitCompare.value || part.value === id;
+/** The attributes of a part that is shown as a tab panel. */
 const panelOf = (id: ReviewPart): Record<string, string> => tabPanelAttrs(isSplitCompare.value, `review-tab-${id}`);
 </script>
 

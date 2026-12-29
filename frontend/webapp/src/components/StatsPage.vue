@@ -10,6 +10,7 @@ import { loadOutputRouting, outputRouting } from '../workstation/wsOutputRouting
 import { activeNodes, bridge, nodeStates } from '../workstation/wsState';
 import StatTile from './StatTile.vue';
 
+/** True while the node is on the canvas and not bypassed. */
 const isRunning = (id: NodeId): boolean => activeNodes.has(id) && !nodeStates[id].bypassed;
 // A server that stopped must not leave its last numbers standing as live ones.
 const isFresh = useTelemetryFreshness(() => bridge.telemetryAtMs);

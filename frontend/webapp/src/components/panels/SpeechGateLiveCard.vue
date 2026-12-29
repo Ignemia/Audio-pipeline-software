@@ -10,6 +10,7 @@ import { levelPercent, nodeCustomMetrics } from '../../workstation/liveTelemetry
 // Live readout of the SpeechGateNode telemetry (SpeechGateTelemetryKeys): probability meter with
 // open/close markers, FSM state pill, backend, decision latency and fault / model-missing banners.
 const props = defineProps<{ s: NodeBaseState }>();
+/** A probability as a place on the bar. */
 const pct = (p: number): number => clampNumber(p * 100, 0, 100);
 const onPct = computed(() => pct(Number(props.s.onThresh ?? 0.5)).toFixed(1));
 const offPct = computed(() => pct(Number(props.s.offThresh ?? 0.35)).toFixed(1));

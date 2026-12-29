@@ -11,6 +11,7 @@ const wrapperRef = ref<HTMLElement | null>(null);
 
 const sections = computed(() => addNodeSections((id) => addBlockedReason(id)?.menu ?? null));
 
+/** What the button of a menu entry shows. */
 function badge(id: NodeId): { cls: string; text: string; disabled: boolean } {
   if (addBlockedReason(id) !== null) return { cls: 'ra-btn-locked', text: '🔒 Locked', disabled: true };
   return isNodeActive(id)
@@ -18,15 +19,18 @@ function badge(id: NodeId): { cls: string; text: string; disabled: boolean } {
     : { cls: 'ra-btn-add', text: '+ Add', disabled: false };
 }
 
+/** Open or close the menu from its button. */
 function toggleDropup(ev: MouseEvent): void {
   ev.stopPropagation();
   ui.dropupOpen = !ui.dropupOpen;
 }
 
+/** A press outside the menu closes it. */
 function onDocPointerDown(ev: PointerEvent): void {
   if (wrapperRef.value && !wrapperRef.value.contains(ev.target as Node)) ui.dropupOpen = false;
 }
 
+/** Escape closes the menu. */
 function onKey(ev: KeyboardEvent): void {
   if (ev.key === 'Escape') ui.dropupOpen = false;
 }
