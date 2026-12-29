@@ -1,7 +1,7 @@
-# M06 Plan v1.2: Monitor Output Device Selection (Task 6-004, fixes `KD-006`), Implemented (close-out open)
+# M06 Plan v1.2: Monitor Output Device Selection (Task 6-004, fixes `KD-006`), Implemented and verified
 
 > **Status (v1.2, 2026-12-09): approved 2026-12-08 (D1-D5, entry 20261208-015) and IMPLEMENTED (commit e96452e; the server-side hardware monitor path of Task 21-002A builds on it).** v1.1 added §8, the per-file implementation detail; §2 signatures match. Webapp-only change; no server, DSP, settings-schema or golden-vector change.
-> **Close-out still open:** (1) implementation code review, (2) unit tests (decision O3 in the M04 plan: add a JS test runner such as vitest as a devDependency, or keep Python-side API tests only; the allowed-library rule currently excludes it), (3) manual Test Case 19 (MT-6004-01..06) and the live KD-006 check. KD-006 status stays `Fix Implemented` until TC19 passes.
+> **Closed:** the implementation code review is done (5 findings fixed), and manual Test Case 19 (MT-6004-01..06) with the live `KD-006` check was verified by the user on 2026-12-12; Task 6-004 is closed and `KD-006` is `Resolved`. No unit tests were written then: there was no JS test runner (user decision 2026-12-10, M04 plan O3).
 > **Interactive view**: docs deck `docs/plans/index.html#/milestone?m=m06&tab=plan` (data: `docs/deck_data/plans/m06.json`).
 > **Defect**: [`KNOWN_DEFECTS.md` `KD-006`](../../KNOWN_DEFECTS.md).
 > **References** (platform APIs, not DSP, so the `docs/dsp_research/` gate does not apply):
