@@ -27,10 +27,12 @@ from src.diagnostics.runtime_log import RuntimeLog
 from src.diagnostics.runtime_log_buffer import RuntimeLogBuffer
 from src.diagnostics.runtime_log_dsp_sink import RuntimeLogDspSink
 from src.diagnostics.runtime_log_file_writer import RuntimeLogFileWriter
+from src.diagnostics.runtime_log_flush_worker import RuntimeLogFlushWorker
 from src.diagnostics.runtime_log_formatter import RuntimeLogFormatter
 from src.diagnostics.runtime_log_record import RuntimeLogRecord
 from src.diagnostics.runtime_log_tail_reader import RuntimeLogTailReader
 from src.diagnostics.telemetry_trace_recorder import TelemetryTraceRecorder
+from src.diagnostics.unhandled_exception_hooks import UnhandledExceptionHooks
 
 __all__ = [
     "IProbeWatcher",
@@ -60,9 +62,11 @@ __all__ = [
     "RuntimeLogBuffer",
     "RuntimeLogDspSink",
     "RuntimeLogFileWriter",
+    "RuntimeLogFlushWorker",
     "RuntimeLogFormatter",
     "RuntimeLogRecord",
     "RuntimeLogTailReader",
     "SampleCaptureState",
     "TelemetryTraceRecorder",
+    "UnhandledExceptionHooks",
 ]

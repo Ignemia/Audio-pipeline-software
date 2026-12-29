@@ -8,14 +8,15 @@ import traceback
 from collections.abc import Callable, Mapping
 from datetime import UTC, datetime
 from pathlib import Path
-from types import FrameType, TracebackType
-from typing import Any
+from types import FrameType
 
 from src.diagnostics.diagnostics_constants import DiagnosticsConstants
 from src.diagnostics.enums import RuntimeEventCategory
 from src.diagnostics.runtime_log_buffer import RuntimeLogBuffer
 from src.diagnostics.runtime_log_file_writer import RuntimeLogFileWriter
+from src.diagnostics.runtime_log_flush_worker import RuntimeLogFlushWorker
 from src.diagnostics.runtime_log_formatter import RuntimeLogFormatter
+from src.diagnostics.unhandled_exception_hooks import UnhandledExceptionHooks
 from src.dsp_core import DspLog, DspLogSeverity, ServiceResult, StatusCode
 
 
@@ -30,7 +31,6 @@ class RuntimeLog:
     ALWAYS_ON: frozenset[DspLogSeverity] = frozenset(
         {DspLogSeverity.DEBUG, DspLogSeverity.ERROR, DspLogSeverity.CRITICAL}
     )
-    THREAD_NAME: str = "RuntimeLogFlush"
     JOIN_TIMEOUT_S: float = 2.0
     LOCATION_UNKNOWN: str = "unknown:0 unknown"
     LOCATION_DEFERRED: str = "dsp:0 audio-thread"
@@ -41,13 +41,14 @@ class RuntimeLog:
     __c_writer: RuntimeLogFileWriter | None = None
     __c_dev: bool = False
     __c_interval_s: float = DiagnosticsConstants.FLUSH_INTERVAL_S
-    __c_thread: threading.Thread | None = None
-    __c_wake: threading.Event = threading.Event()
-    __c_stop: threading.Event = threading.Event()
+    __c_worker: RuntimeLogFlushWorker = RuntimeLogFlushWorker(lambda: RuntimeLog.s_Flush())
+    __c_hooks: UnhandledExceptionHooks = UnhandledExceptionHooks(
+        lambda message, exc, location, fields: RuntimeLog.c_WriteUnhandled(
+            message, exc, location, fields
+        ),
+        lambda: RuntimeLog.s_Flush(),
+    )
     __c_atexit_registered: bool = False
-    __c_prev_excepthook: Any = None
-    __c_prev_thread_hook: Any = None
-    __c_hooks_installed: bool = False
     __c_last_flush_utc: str = ""
     __c_pre_flush: Callable[[], int] | None = None
     __c_generation: int = 0
@@ -73,8 +74,6 @@ class RuntimeLog:
                 RuntimeLog.__c_dev = dev_mode
                 RuntimeLog.__c_generation += 1
                 RuntimeLog.__c_interval_s = max(0.01, flush_interval_s)
-                RuntimeLog.__c_wake = threading.Event()
-                RuntimeLog.__c_stop = threading.Event()
                 return ServiceResult.s_Ok(writer.m_get_planned_path())
         except Exception as exc:
             return ServiceResult.s_Err(f"Runtime log configure failed: {exc}")
@@ -111,22 +110,6 @@ class RuntimeLog:
                 return RuntimeLog.LOCATION_UNKNOWN
             module = str(frame.f_globals.get("__name__", "?"))
             return f"{module}:{frame.f_lineno} {frame.f_code.co_name}"
-        except Exception:
-            return RuntimeLog.LOCATION_UNKNOWN
-        finally:
-            pass
-
-    @staticmethod
-    def c_RaiseLocation(trace: TracebackType | None) -> str:
-        """Return 'module:line function' of the place where an exception was raised."""
-        try:
-            if trace is None:
-                return RuntimeLog.LOCATION_UNKNOWN
-            while trace.tb_next is not None:
-                trace = trace.tb_next
-            frame = trace.tb_frame
-            module = str(frame.f_globals.get("__name__", "?"))
-            return f"{module}:{trace.tb_lineno} {frame.f_code.co_name}"
         except Exception:
             return RuntimeLog.LOCATION_UNKNOWN
         finally:
@@ -178,7 +161,7 @@ class RuntimeLog:
                 event_mono_ns,
             )
             if accepted and (severity == DspLogSeverity.CRITICAL or buffer.m_is_flush_due()):
-                RuntimeLog.__c_wake.set()
+                RuntimeLog.__c_worker.m_wake()
             return accepted
         except Exception:
             return False
@@ -267,6 +250,25 @@ class RuntimeLog:
             pass
 
     @staticmethod
+    def c_WriteUnhandled(
+        message: str, exc: BaseException, location: str, fields: dict[str, object]
+    ) -> bool:
+        """Keep the entry of an exception that nobody caught."""
+        try:
+            return RuntimeLog.s_Write(
+                DspLogSeverity.CRITICAL,
+                message,
+                RuntimeEventCategory.LIFECYCLE,
+                fields,
+                exc,
+                location=location,
+            )
+        except Exception:
+            return False
+        finally:
+            pass
+
+    @staticmethod
     def s_GetGeneration() -> int:
         """Return a counter bumped by every s_Configure (lets an owner detect a newer setup)."""
         try:
@@ -325,99 +327,18 @@ class RuntimeLog:
             pass
 
     @staticmethod
-    def c_FlushLoop(stop: threading.Event, wake: threading.Event, interval_s: float) -> bool:
-        """Thread body: wait for the interval (or an early wake), then sync."""
-        try:
-            while not stop.is_set():
-                wake.wait(interval_s)
-                wake.clear()
-                if stop.is_set():
-                    break
-                RuntimeLog.s_Flush()
-            return True
-        except Exception:
-            return False
-        finally:
-            pass
-
-    @staticmethod
-    def c_ProcessHook(
-        exc_type: type[BaseException], exc: BaseException, tb: TracebackType | None
-    ) -> bool:
-        """sys.excepthook replacement: log CRITICAL, write immediately, then chain."""
-        try:
-            RuntimeLog.s_Write(
-                DspLogSeverity.CRITICAL,
-                "Unhandled exception in main thread",
-                RuntimeEventCategory.LIFECYCLE,
-                None,
-                exc,
-                location=RuntimeLog.c_RaiseLocation(tb),
-            )
-            RuntimeLog.s_Flush()
-            previous = RuntimeLog.__c_prev_excepthook
-            if previous is not None:
-                previous(exc_type, exc, tb)
-            return True
-        except Exception:
-            return False
-        finally:
-            pass
-
-    @staticmethod
-    def c_ThreadHook(args: threading.ExceptHookArgs) -> bool:
-        """threading.excepthook replacement: log CRITICAL with the thread name, then chain."""
-        try:
-            thread_name = args.thread.name if args.thread is not None else "?"
-            if args.exc_value is not None:
-                RuntimeLog.s_Write(
-                    DspLogSeverity.CRITICAL,
-                    f"Unhandled exception in thread {thread_name}",
-                    RuntimeEventCategory.LIFECYCLE,
-                    {"thread": thread_name},
-                    args.exc_value,
-                    location=RuntimeLog.c_RaiseLocation(args.exc_traceback),
-                )
-            previous = RuntimeLog.__c_prev_thread_hook
-            if previous is not None:
-                previous(args)
-            return True
-        except Exception:
-            return False
-        finally:
-            pass
-
-    @staticmethod
     def s_Start() -> bool:
         """Start the sync thread, install the unhandled-exception hooks, register atexit."""
         try:
             with RuntimeLog.__c_state_lock:
                 if RuntimeLog.__c_buffer is None:
                     return False
-                thread = RuntimeLog.__c_thread
-                if thread is not None and thread.is_alive():
-                    return True
-                RuntimeLog.__c_thread = threading.Thread(
-                    target=RuntimeLog.c_FlushLoop,
-                    args=(
-                        RuntimeLog.__c_stop,
-                        RuntimeLog.__c_wake,
-                        RuntimeLog.__c_interval_s,
-                    ),
-                    name=RuntimeLog.THREAD_NAME,
-                    daemon=True,
-                )
-                RuntimeLog.__c_thread.start()
-                if not RuntimeLog.__c_hooks_installed:
-                    RuntimeLog.__c_prev_excepthook = sys.excepthook
-                    RuntimeLog.__c_prev_thread_hook = threading.excepthook
-                    sys.excepthook = RuntimeLog.c_ProcessHook  # type: ignore[assignment]
-                    threading.excepthook = RuntimeLog.c_ThreadHook  # type: ignore[assignment]
-                    RuntimeLog.__c_hooks_installed = True
+                is_running = RuntimeLog.__c_worker.m_start(RuntimeLog.__c_interval_s)
+                has_hooks = RuntimeLog.__c_hooks.m_install()
                 if not RuntimeLog.__c_atexit_registered:
                     atexit.register(RuntimeLog.s_Shutdown)
                     RuntimeLog.__c_atexit_registered = True
-                return True
+                return is_running and has_hooks
         except Exception:
             return False
         finally:
@@ -430,17 +351,9 @@ class RuntimeLog:
             with RuntimeLog.__c_state_lock:
                 if RuntimeLog.__c_buffer is None:
                     return ServiceResult.s_Ok(0, "Runtime log not configured")
-                RuntimeLog.__c_stop.set()
-                RuntimeLog.__c_wake.set()
-                thread = RuntimeLog.__c_thread
-                if thread is not None and thread is not threading.current_thread():
-                    thread.join(RuntimeLog.JOIN_TIMEOUT_S)
+                RuntimeLog.__c_worker.m_stop(RuntimeLog.JOIN_TIMEOUT_S)
                 result = RuntimeLog.s_Flush()
-                if RuntimeLog.__c_hooks_installed:
-                    sys.excepthook = RuntimeLog.__c_prev_excepthook
-                    threading.excepthook = RuntimeLog.__c_prev_thread_hook
-                    RuntimeLog.__c_hooks_installed = False
-                RuntimeLog.__c_thread = None
+                RuntimeLog.__c_hooks.m_remove()
                 RuntimeLog.__c_buffer = None
                 RuntimeLog.__c_writer = None
                 return result

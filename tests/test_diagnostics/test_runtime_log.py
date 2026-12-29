@@ -151,7 +151,9 @@ class TestRuntimeLog:
         finally:
             RuntimeLog.s_Shutdown()
 
-    def test_unhandled_exception_names_the_place_that_raised(self, tmp_path: Path) -> None:
+    def test_unhandled_exception_names_the_place_that_raised(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
         """Not the audio thread: the hooks take the last frame of the traceback."""
 
         def break_the_worker() -> bool:
@@ -162,11 +164,13 @@ class TestRuntimeLog:
                 pass
 
         try:
+            monkeypatch.setattr(sys, "excepthook", lambda *_error: True)
             RuntimeLog.s_Configure(False, tmp_path / "logs", flush_interval_s=300.0)
+            assert RuntimeLog.s_Start()
             try:
                 break_the_worker()
             except ValueError as exc:
-                assert RuntimeLog.c_ProcessHook(type(exc), exc, exc.__traceback__)
+                sys.excepthook(type(exc), exc, exc.__traceback__)
             path = RuntimeLog.s_GetLogPath()
             assert path is not None
             header = next(
