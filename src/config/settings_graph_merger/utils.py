@@ -109,7 +109,7 @@ def Config_Describe_Edge_Rejection(
             if nid not in active_ids:
                 return f"{SettingsImportConstants.MSG_EDGE_NODE_INACTIVE}: '{nid}'"
         if Config_Edge_Signature(edge) in seen:
-            return GraphConstants.MSG_NODE_EXISTS
+            return SettingsImportConstants.MSG_EDGE_DUPLICATE
         if len(kept) >= GraphConstants.MAX_EDGES:
             return GraphConstants.MSG_MAX_EDGES
         if Config_Creates_Cycle(kept, edge):

@@ -249,6 +249,22 @@ class TestTolerantImportEdgeAndReportMatrix:
         finally:
             pass
 
+    def test_a_repeated_edge_is_reported_as_a_repeat(self) -> None:
+        """The report names the second copy of a connection, not a node."""
+        try:
+            edge = {"source_id": "input", "target_id": "output"}
+            result = self.__m_merge(
+                {SettingsJsonKeys.GRAPH: {SettingsJsonKeys.EDGES: [edge, dict(edge)]}}
+            )
+            repeat = self.m_path_of(SettingsImportConstants.PATH_GRAPH, SettingsJsonKeys.EDGES)
+            assert result.m_get_paths(ImportAction.REJECTED) == [f"{repeat}[1]"]
+            reason = result.m_get_actions(ImportAction.REJECTED)[0][ImportReportJsonKeys.REASON]
+            assert reason == SettingsImportConstants.MSG_EDGE_DUPLICATE
+        except Exception:
+            raise
+        finally:
+            pass
+
     def test_report_entries_shape_truncation_and_no_404_token_leak(self) -> None:
         """Verify report schema, truncation accuracy, and clean HTTP error messages."""
         try:
