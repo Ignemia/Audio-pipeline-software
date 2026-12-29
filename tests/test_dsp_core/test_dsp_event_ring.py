@@ -2,9 +2,9 @@
 
 import sys
 import threading
-import tracemalloc
 
 from src.dsp_core import DspEventCode, DspEventRing, DspLog
+from tests.support.allocation_meter import AllocationMeter
 
 
 class TestDspEventRing:
@@ -59,26 +59,20 @@ class TestDspEventRing:
             pass
 
     def test_push_creates_no_arrays(self) -> None:
-        """tracemalloc over 3 000 s_RtEvent calls after warm-up: no growth on the producer path."""
+        """3 000 s_RtEvent calls never hold more than a few numbers, not even for a moment."""
         try:
             ring = DspLog.s_GetEventRing()
             ring.m_drain(100_000)
             slot = DspLog.s_RegisterComponent("alloc_probe")
-            for _ in range(200):
-                DspLog.s_RtEvent(DspEventCode.SCRATCH_REALLOCATED, slot, 1.0, 2.0)
-            ring.m_drain(100_000)
-            tracemalloc.start()
-            before = tracemalloc.take_snapshot()
-            for i in range(3000):
-                DspLog.s_RtEvent(DspEventCode.SCRATCH_REALLOCATED, slot, float(i), 2.0)
-            after = tracemalloc.take_snapshot()
-            tracemalloc.stop()
-            grown = sum(
-                s.size_diff
-                for s in after.compare_to(before, "filename")
-                if "dsp_event_ring" in str(s.traceback) or "dsp_log" in str(s.traceback)
-            )
-            assert grown < 2048
+            dropped = ring.m_get_dropped()
+
+            def push() -> bool:
+                """Report one event as a node does."""
+                return DspLog.s_RtEvent(DspEventCode.SCRATCH_REALLOCATED, slot, 1.0, 2.0)
+
+            assert push()
+            assert AllocationMeter.s_PeakBytes(push, repeats=1000) < 1024
+            assert ring.m_get_dropped() == dropped
         except Exception:
             raise
         finally:

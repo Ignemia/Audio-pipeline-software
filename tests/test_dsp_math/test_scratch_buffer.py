@@ -1,12 +1,12 @@
 """ScratchBuffer growth helper tests (refactor stage S4.4-B)."""
 
-import tracemalloc
 from typing import Any
 
 import numpy as np
 import pytest
 
 from src.dsp_math import ScratchBuffer
+from tests.support.allocation_meter import AllocationMeter
 
 
 class TestScratchBuffer:
@@ -75,23 +75,17 @@ class TestScratchBuffer:
             pass
 
     def test_no_allocation_in_steady_state(self) -> None:
-        """Verify repeated calls in steady state allocate negligible heap memory."""
+        """Verify a large enough array is handed back without a new one, not even for a moment."""
         try:
-            small = 128
-            big = 512
-            alloc_limit = 8192
-            arr = np.zeros(big, dtype=np.float32)
-            ScratchBuffer.s_Ensure(arr, small)
-            tracemalloc.start()
-            before = tracemalloc.take_snapshot()
-            for _ in range(100):
-                ScratchBuffer.s_Ensure(arr, small)
-            after = tracemalloc.take_snapshot()
-            tracemalloc.stop()
-            grown = sum(
-                s.size_diff for s in after.compare_to(before, "filename") if s.size_diff > 0
-            )
-            assert grown < alloc_limit
+            size = 4096
+            arr = np.zeros(2 * size, dtype=np.float32)
+            for ask in (
+                lambda: ScratchBuffer.s_Ensure(arr, size),
+                lambda: ScratchBuffer.s_Ensure(arr, size, 1.0),
+                lambda: ScratchBuffer.s_GrowKeeping(arr, size, size),
+            ):
+                ask()
+                assert AllocationMeter.s_PeakBytes(ask, repeats=100) < size // 4
         except Exception:
             raise
         finally:

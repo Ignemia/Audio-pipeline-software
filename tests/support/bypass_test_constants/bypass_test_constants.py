@@ -20,8 +20,6 @@ class BypassTestConstants:
     WET: float = 1.0
     LEVEL_TOL: float = 1e-6
     PROBE_GAIN: float = 2.0
-    ALLOC_BLOCKS: int = 1000
-    ALLOC_LIMIT_BYTES: int = 8192
 
     # Ten default bands: all lifted by 6 dB, and one curve that removes the three lowest bands.
     EQ_BOOST_DB: tuple[float, ...] = (6.0,) * 10

@@ -1,11 +1,10 @@
 """M10 S1: BiquadSosCascade same-shape coefficient updates are in place and allocation-free."""
 
-import tracemalloc
-
 import numpy as np
 from scipy import signal
 
 from src.dsp_math import BiquadSosCascade
+from tests.support.allocation_meter import AllocationMeter
 from tests.support.m10_hpf_test_constants import M10HpfTestConstants as K
 
 
@@ -61,22 +60,22 @@ class TestBiquadSosCascadeInPlace:
             pass
 
     def test_t_bsc_03_same_shape_update_allocation_free(self) -> None:
-        """T-BSC-03: repeated same-shape m_set_sos does not grow the heap."""
+        """T-BSC-03: a same-shape m_set_sos makes no copy of the table, not even for a moment.
+
+        Many sections make the table large enough for one copy to stand out.
+        """
         try:
             casc = BiquadSosCascade()
-            sos_a = self.c_Sos(K.DEFAULT_CUTOFF_HZ)
-            sos_b = self.c_Sos(K.DEFAULT_CUTOFF_HZ * 2.0)
-            casc.m_set_sos(sos_a)
-            tracemalloc.start()
-            before = tracemalloc.take_snapshot()
-            for i in range(K.ALLOC_BLOCKS):
-                casc.m_set_sos(sos_a if i % 2 == 0 else sos_b)
-            after = tracemalloc.take_snapshot()
-            tracemalloc.stop()
-            grown = sum(
-                d.size_diff for d in after.compare_to(before, "filename") if d.size_diff > 0
-            )
-            assert grown < K.ALLOC_LIMIT_BYTES
+            sos_a = np.tile(self.c_Sos(K.DEFAULT_CUTOFF_HZ), (512, 1))
+            sos_b = np.tile(self.c_Sos(K.DEFAULT_CUTOFF_HZ * 2.0), (512, 1))
+            assert casc.m_set_sos(sos_a)
+
+            def switch() -> bool:
+                """Change the coefficients there and back."""
+                return casc.m_set_sos(sos_b) and casc.m_set_sos(sos_a)
+
+            assert switch()
+            assert AllocationMeter.s_PeakBytes(switch, repeats=100) < sos_a.nbytes // 8
         except Exception:
             raise
         finally:
