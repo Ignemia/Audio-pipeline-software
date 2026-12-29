@@ -185,8 +185,13 @@ function Stop-Server {
         # The child may already be gone with its parent; PowerShell 5.1 would turn that stderr into an error.
         & "$env:ComSpec" /d /c "taskkill /PID $($process.ProcessId) /T /F >nul 2>&1"
     }
+    $ids = @($procs | ForEach-Object { [int]$_.ProcessId })
     $deadline = (Get-Date).AddSeconds($StopTimeoutS)
-    while ((Get-ServerProcesses).Count -gt 0 -and (Get-Date) -lt $deadline) { Start-Sleep -Milliseconds $PollIntervalMs }
+    while ((Get-Process -Id $ids -ErrorAction SilentlyContinue) -and (Get-Date) -lt $deadline) { Start-Sleep -Milliseconds $PollIntervalMs }
+    $left = @(Get-Process -Id $ids -ErrorAction SilentlyContinue | ForEach-Object { $_.Id })
+    if ($left.Count -gt 0) {
+        throw "The server still runs $StopTimeoutS s after it was told to end (pid $($left -join ', ')). End it in Task Manager or restart Windows."
+    }
     Clear-ServerPid
     Write-Info "Server stopped ($($procs.Count) process(es))."
 }

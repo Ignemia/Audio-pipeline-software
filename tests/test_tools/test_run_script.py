@@ -18,11 +18,12 @@ SCRIPT_FILES = ("run.ps1", "setup.ps1", "run.sh", "setup.sh", "requirements_hash
 
 # Answers /api/health, notes its arguments and ends by itself should a test leave it behind.
 SERVER = '''
-import http.server, json, pathlib, sys, threading, os
+import http.server, json, os, pathlib, signal, sys, threading
 root = pathlib.Path(__file__).resolve().parent
 (root / "arguments.json").write_text(json.dumps(sys.argv[1:]), encoding="utf-8")
 print("said on stdout")
 print("said on stderr", file=sys.stderr)
+signal.signal(signal.SIGINT, lambda *_: os._exit(0))  # as the app does
 threading.Timer(300, lambda: os._exit(3)).start()
 class Answer(http.server.BaseHTTPRequestHandler):
     def do_GET(self):
@@ -213,3 +214,30 @@ class TestRunScript:
             raise
         finally:
             pass
+
+    def test_a_server_that_does_not_end_is_an_error(self, m_checkout: Path) -> None:
+        """Otherwise a restart keeps the old code running and reports success."""
+        script = m_checkout / ("run.ps1" if WINDOWS else "run.sh")
+        normal = script.read_text(encoding="utf-8")
+        try:
+            port = self.c_FreePort()
+            assert self.c_Call(m_checkout, "start", "--port", port).returncode == 0
+            # The stand-in for the kill command does nothing.
+            if WINDOWS:
+                powerless = normal.replace("taskkill /PID", "rem ").replace(
+                    "$StopTimeoutS = 10", "$StopTimeoutS = 1"
+                )
+            else:
+                powerless = normal.replace('kill -s "$sig"', ": ").replace(
+                    "STOP_TIMEOUT_S=10 ", "STOP_TIMEOUT_S=1 "
+                )
+            assert powerless != normal
+            script.write_text(powerless, encoding="utf-8", newline="\n")
+            done = self.c_Call(m_checkout, "restart")
+            assert done.returncode == 1
+            assert "server still runs" in " ".join((done.stdout + done.stderr).split())
+            assert "Server stopped" not in done.stdout
+        except Exception:
+            raise
+        finally:
+            script.write_text(normal, encoding="utf-8", newline="\n")

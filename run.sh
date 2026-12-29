@@ -162,6 +162,8 @@ stop_server() {
         while [ -n "$(server_pids)" ] && [ "$waited" -lt $((STOP_TIMEOUT_S * POLLS_PER_S)) ]; do sleep "$POLL_INTERVAL_S"; waited=$((waited + 1)); done
         [ -z "$(server_pids)" ] && break
     done
+    pids=$(server_pids)
+    [ -z "$pids" ] || die "the server still runs after SIGKILL (pid $(echo $pids)). It may hang in a driver call; restart the computer to end it."
     rm -f "$PID_FILE"
     info "Server stopped."
 }
