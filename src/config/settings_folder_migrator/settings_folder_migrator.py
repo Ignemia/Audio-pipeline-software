@@ -120,20 +120,25 @@ class SettingsFolderMigrator:
         """
         created: list[Path] = []
         try:
-            sources = SettingsFolderMigrator.c_FilesInOrder(old_dir)
-            for source in sources:
-                info = source.lstat()
-                if stat.S_ISLNK(info.st_mode):
-                    info = source.stat()  # a linked settings file: what it points to is copied
-                if info.st_size > StorageConstants.MAX_SETTINGS_FILE_BYTES:
-                    raise ValueError(
-                        StorageConstants.MSG_FOLDER_FILE_TOO_LARGE.format(name=source.name)
-                    )
-            new_dir.mkdir(parents=True, exist_ok=True)
             primary_names = (
                 StorageConstants.SETTINGS_FILENAME,
                 StorageConstants.BACKUP_FILENAME,
             )
+            sources: list[Path] = []
+            too_large: list[str] = []
+            for source in SettingsFolderMigrator.c_FilesInOrder(old_dir):
+                info = source.lstat()
+                if stat.S_ISLNK(info.st_mode):
+                    info = source.stat()  # a linked settings file: what it points to is copied
+                if info.st_size <= StorageConstants.MAX_SETTINGS_FILE_BYTES:
+                    sources.append(source)
+                elif source.name in primary_names:
+                    raise ValueError(
+                        StorageConstants.MSG_FOLDER_FILE_TOO_LARGE.format(name=source.name)
+                    )
+                else:  # a side file the app does not load, such as a set-aside large file
+                    too_large.append(source.name)
+            new_dir.mkdir(parents=True, exist_ok=True)
             for source in sources:
                 target = new_dir / source.name
                 if SettingsFolderMigrator.c_PathExists(target):
@@ -145,6 +150,11 @@ class SettingsFolderMigrator:
                 AtomicFileWriter.s_Write(target, source.read_bytes(), None)
                 created.append(target)
             message = StorageConstants.MSG_FOLDER_COPIED.format(old=old_dir, new=new_dir)
+            if too_large:
+                left_behind = StorageConstants.MSG_FOLDER_LEFT_BEHIND.format(
+                    files=", ".join(too_large)
+                )
+                message = f"{message}. {left_behind}"
             marked = SettingsFolderMigrator.c_Mark(new_dir)
             if marked.m_is_err():
                 return SettingsFolderMigrator.c_Warn(

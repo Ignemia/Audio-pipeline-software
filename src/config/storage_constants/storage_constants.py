@@ -51,6 +51,9 @@ class StorageConstants:
         "Settings folder file '{name}' exceeds "
         f"{MAX_SETTINGS_FILE_MIB} MiB size limit"
     )
+    MSG_FOLDER_LEFT_BEHIND: str = (
+        f"Files larger than {MAX_SETTINGS_FILE_MIB} MiB were left in the old folder: {{files}}"
+    )
     MSG_FOLDER_ENTRY_EXISTS: str = "Unexpected entry already exists: {target}"
     MSG_READ_ERR: str = "Failed reading settings file"
     MSG_LOADED_PRIMARY: str = "Settings loaded from primary local file"

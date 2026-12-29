@@ -239,18 +239,44 @@ class TestSettingsFolderMigrator:
         finally:
             pass
 
+    def test_oversized_side_file_is_left_behind_and_named(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """A large set-aside file must not keep the settings from moving."""
+        try:
+            side = "settings.json.corrupt.20260101T000000Z"
+            old = FolderMigrationHarness.s_WriteFiles(
+                tmp_path / "old", {SETTINGS: b'{"a": 1}', side: b"x"}
+            )
+            new = tmp_path / "new"
+            with monkeypatch.context() as patch:
+                FolderMigrationHarness.s_FakeLstat(
+                    patch,
+                    old / side,
+                    FolderMigrationConstants.REGULAR_FILE_MODE,
+                    StorageConstants.MAX_SETTINGS_FILE_BYTES + 1,
+                )
+                result = SettingsFolderMigrator.s_Migrate(old, new)
+            assert result.m_get_data() is FolderMoveOutcome.COPIED
+            assert side in result.m_get_message()
+            assert FolderMigrationHarness.s_ReadFiles(new) == {SETTINGS: b'{"a": 1}', **MARKER}
+        except Exception:
+            raise
+        finally:
+            pass
+
     def test_oversized_file_aborts_without_creating_new_dir(
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        """A file exceeding MAX_SETTINGS_FILE_BYTES fails cleanly before reading or mkdir."""
+        """A settings file over MAX_SETTINGS_FILE_BYTES fails before reading or mkdir."""
         try:
-            files = {SETTINGS: b'{"a": 1}', "huge.json": b"x"}
+            files = {SETTINGS: b'{"a": 1}'}
             old = FolderMigrationHarness.s_WriteFiles(tmp_path / "old", files)
             new = tmp_path / "new"
             with monkeypatch.context() as patch:
                 FolderMigrationHarness.s_FakeLstat(
                     patch,
-                    old / "huge.json",
+                    old / SETTINGS,
                     FolderMigrationConstants.REGULAR_FILE_MODE,
                     StorageConstants.MAX_SETTINGS_FILE_BYTES + 1,
                 )
