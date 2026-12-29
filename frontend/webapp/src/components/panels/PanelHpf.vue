@@ -2,7 +2,7 @@
 import { onMounted, ref, watch } from 'vue';
 import type { NodeBaseState, NodeId } from '../../types/pipeline';
 import { HPF_CUTOFF_CHOICES } from '../../constants/basicChoices';
-import { HpfUiConstants } from '../../constants/dspUiConstants';
+import { HpfUiConstants, type HpfSlope } from '../../constants/dspUiConstants';
 import { drawHpfCurve } from '../../workstation/hpfCanvas';
 import { setNodeConfigMode } from '../../workstation/wsPopup';
 import HelpBtn from './HelpBtn.vue';
@@ -11,11 +11,11 @@ const props = defineProps<{ type: NodeId; nodeState: NodeBaseState; adv: boolean
 /** The value of the input or list an event came from. */
 const val = (ev: Event): string => (ev.target as HTMLInputElement).value;
 const canvas = ref<HTMLCanvasElement | null>(null);
-const SLOPES: readonly { value: string; label: string }[] = [
-  { value: '6 dB/oct', label: '6 dB/oct (1st Order Gentle)' },
-  { value: '12 dB/oct', label: '12 dB/oct (2nd Order)' },
-  { value: '18 dB/oct', label: '18 dB/oct (3rd Order, Default)' },
-  { value: '24 dB/oct', label: '24 dB/oct (4th Order Brickwall)' },
+const SLOPES: readonly { value: HpfSlope; label: string }[] = [
+  { value: HpfUiConstants.SLOPE_ORDER_1, label: '6 dB/oct (1st Order Gentle)' },
+  { value: HpfUiConstants.SLOPE_ORDER_2, label: '12 dB/oct (2nd Order)' },
+  { value: HpfUiConstants.SLOPE_ORDER_3, label: '18 dB/oct (3rd Order, Default)' },
+  { value: HpfUiConstants.SLOPE_ORDER_4, label: '24 dB/oct (4th Order Brickwall)' },
 ];
 
 const NEUTRAL_Q_SNAP = 0.01;

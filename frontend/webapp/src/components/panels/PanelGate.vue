@@ -22,6 +22,9 @@ const LOOKAHEAD_BASIC_MS = [0, 5, 10, 20, 40];
 /** A look-ahead choice in words. */
 const lookaheadLabel = (ms: number): string => (ms <= 0 ? 'Off' : `${ms} ms`);
 
+/** The level detector in use; RMS while the state names none. */
+const detMode = computed(() => props.nodeState.detectMode || GateUiConstants.DETECT_MODE_RMS);
+
 /** A frequency in whole hertz. */
 const formatWholeHz = (value: number): string => `${Math.round(value)} Hz`;
 
@@ -145,11 +148,11 @@ function onBasicThresh(ev: Event): void {
         <div class="ra-param-card">
           <div class="ra-param-label-row">
             <span class="ra-param-name-wrap"><span>Level Detector Mode</span><HelpBtn help-key="comp_detect_mode" /></span>
-            <span class="ra-param-val">{{ nodeState.detectMode || 'RMS' }}</span>
+            <span class="ra-param-val">{{ detMode }}</span>
           </div>
           <div class="ra-seg-options ra-seg-options--detect">
-            <button class="ra-seg-opt-btn ra-two-line" :class="{ 'is-active': (nodeState.detectMode || 'RMS') === 'RMS' }" @click="applyPopupToggle('detectMode', 'RMS')"><ChipLabel text="RMS Envelope (Vocal Smooth)" /></button>
-            <button class="ra-seg-opt-btn ra-two-line" :class="{ 'is-active': nodeState.detectMode === 'Peak' }" @click="applyPopupToggle('detectMode', 'Peak')"><ChipLabel text="Peak Detector (Transient Fast)" /></button>
+            <button class="ra-seg-opt-btn ra-two-line" :class="{ 'is-active': detMode === GateUiConstants.DETECT_MODE_RMS }" @click="applyPopupToggle('detectMode', GateUiConstants.DETECT_MODE_RMS)"><ChipLabel text="RMS Envelope (Vocal Smooth)" /></button>
+            <button class="ra-seg-opt-btn ra-two-line" :class="{ 'is-active': detMode === GateUiConstants.DETECT_MODE_PEAK }" @click="applyPopupToggle('detectMode', GateUiConstants.DETECT_MODE_PEAK)"><ChipLabel text="Peak Detector (Transient Fast)" /></button>
           </div>
         </div>
         <div class="ra-param-card">

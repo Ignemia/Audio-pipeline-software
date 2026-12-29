@@ -65,8 +65,17 @@ export class AecUiConstants {
  *   DSP health : src/audio/audio_engine_service (AudioEngineService.m_get_dsp_health),
  *                src/dsp_core/node_fault_state (NodeFaultState.m_to_dict)
  * ========================================================================= */
+/** Mirrors HpfSlopeOrder in src/dsp_nodes/highpass/enums.py. */
+export type HpfSlope = '6 dB/oct' | '12 dB/oct' | '18 dB/oct' | '24 dB/oct';
+
 /** High-pass popup: the cutoff slider and the curve sketch (pixel values) share these. */
 export class HpfUiConstants {
+  // HpfSlopeOrder members
+  static SLOPE_ORDER_1: HpfSlope = '6 dB/oct';
+  static SLOPE_ORDER_2: HpfSlope = '12 dB/oct';
+  static SLOPE_ORDER_3: HpfSlope = '18 dB/oct';
+  static SLOPE_ORDER_4: HpfSlope = '24 dB/oct';
+
   static MIN_CUTOFF_HZ = 20;
   static MAX_CUTOFF_HZ = 300;
   static DEFAULT_CUTOFF_HZ = 85;
@@ -83,8 +92,14 @@ export class HpfUiConstants {
   static CUTOFF_DASH_PX = 3;
 }
 
-/** Noise gate: room calibration and the close level of the Basic view. */
+/** Mirrors GateDetectMode in src/dsp_nodes/gate/enums.py. */
+export type GateDetectMode = 'RMS' | 'Peak';
+
+/** Noise gate: detector modes, room calibration and the close level of the Basic view. */
 export class GateUiConstants {
+  // GateDetectMode members
+  static DETECT_MODE_RMS: GateDetectMode = 'RMS';
+  static DETECT_MODE_PEAK: GateDetectMode = 'Peak';
   /** Waited on top of the calibration before its result is read. */
   static CALIBRATION_MARGIN_MS = 150;
   static MIN_THRESH_DB = -80;

@@ -1,4 +1,4 @@
-"""The webapp's copies of the compressor, limiter, speech gate and echo values equal Python."""
+"""The webapp's copies of the dynamics, gate, high-pass and echo values equal Python."""
 
 import json
 from pathlib import Path
@@ -15,6 +15,8 @@ from src.dsp_nodes.compressor import (
     CompressorMacroMapper,
     CompressorPresetCatalog,
 )
+from src.dsp_nodes.gate.enums import GateDetectMode, GateState
+from src.dsp_nodes.highpass.enums import HpfSlopeOrder
 from src.dsp_nodes.limiter import LimiterConstants, LimiterPresetCatalog, LimiterReactionMode
 from src.dsp_nodes.speech_gate import SpeechGatePresetCatalog
 from tests.support.webapp_module_runner import WebappModuleRunner
@@ -62,6 +64,7 @@ class TestWebappDynamicsParity:
                 """
                 const ui = await import('./src/constants/dspUiConstants.ts');
                 const { NODE_PRESETS } = await import('./src/constants/nodePresets.ts');
+                const { GATE_STATE_LOOKS } = await import('./src/constants/gateStates.ts');
                 const samples = __SAMPLES__;
                 const statics = (type) => Object.fromEntries(Object.entries(type));
                 const values = (presets) => Object.fromEntries(
@@ -71,6 +74,9 @@ class TestWebappDynamicsParity:
                 process.stdout.write(JSON.stringify({
                   compressor: { ...statics(ui.CompressorUiConstants), ...statics(mapper) },
                   limiter: statics(ui.LimiterUiConstants),
+                  gate: statics(ui.GateUiConstants),
+                  highPass: statics(ui.HpfUiConstants),
+                  gateStates: Object.keys(GATE_STATE_LOOKS),
                   compressorPresets: values(NODE_PRESETS.comp),
                   limiterPresets: values(NODE_PRESETS.limiter),
                   speechGatePresets: values(NODE_PRESETS.speech_gate),
@@ -104,6 +110,22 @@ class TestWebappDynamicsParity:
             assert page["compressor"]["DETECT_MODE_PEAK"] == CompressorDetectMode.PEAK.value
             assert page["limiter"]["REACTION_FAST"] == LimiterReactionMode.FAST.value
             assert page["limiter"]["REACTION_SMOOTH"] == LimiterReactionMode.SMOOTH.value
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_gate_and_high_pass_choices(self) -> None:
+        """The page knows exactly the gate states, detector modes and slopes of the backend."""
+        try:
+            page = self.c_PageValues()
+            for copy, prefix, source in (
+                (page["gate"], "DETECT_MODE_", GateDetectMode),
+                (page["highPass"], "SLOPE_", HpfSlopeOrder),
+            ):
+                shown = [value for name, value in copy.items() if name.startswith(prefix)]
+                assert shown == [member.value for member in source], prefix
+            assert sorted(page["gateStates"]) == sorted(state.value for state in GateState)
         except Exception:
             raise
         finally:
