@@ -1,20 +1,21 @@
 // The preset library of the backend: reading its replies and the four requests.
-import { EQ_PRESETS_PATH, PITCH_ORDER, PRESET_TEXT, type VoicePitch } from '../constants/eqPresetConstants.ts';
+import { API_PATHS } from '../constants/apiPaths.ts';
+import { PITCH_ORDER, PRESET_TEXT, type VoicePitch } from '../constants/eqPresetConstants.ts';
 import { isEqCurveType } from '../constants/eqCurveTypes.ts';
 import { MAX_BANDS, MIN_BANDS } from '../constants/eqLimits.ts';
-import { list, record, text } from './apiValues.ts';
+import { list, numberList, record, text } from './apiValues.ts';
 import type { EqPresetCurve, EqPresetLibrary } from './eqPresets.ts';
 import { apiCall, dataOf, isSuccess, messageOf } from './wsHttp.ts';
 
+/** The answer of a preset request: the new library, or why not. */
 export type LibraryReply =
   | { ok: true; library: EqPresetLibrary; savedId: string }
   | { ok: false; error: string };
 
 /** A list of exactly `length` finite numbers, or null. */
 function numbersOf(value: unknown, length: number): number[] | null {
-  return Array.isArray(value) && value.length === length && value.every((item) => Number.isFinite(item))
-    ? (value as number[])
-    : null;
+  const numbers = numberList(value);
+  return numbers?.length === length ? numbers : null;
 }
 
 /** The gains per pitch of a built-in preset; null without any, or with a wrong one. */
@@ -40,15 +41,17 @@ function parseCurve(value: unknown): EqPresetCurve | null {
   const slopes = numbersOf(raw.slopes, count);
   const slopeManual = numbersOf(raw.slopeManual, count);
   const curveType = text(raw.curveType);
-  if (!frequencies || frequencies.some((hz) => hz <= 0) || !gains || !slopes || !slopeManual || !isEqCurveType(curveType)) return null;
+  if (!frequencies || !gains || !slopes || !slopeManual) return null;
+  if (!isEqCurveType(curveType) || frequencies.some((hz) => hz <= 0)) return null;
   return { bandCount: count, frequencies, gains, slopes, slopeManual, curveType };
 }
 
 /** The `data` of a library reply; null when anything in it cannot be read. */
 export function parseLibrary(data: unknown): EqPresetLibrary | null {
   const raw = record(data);
-  const frequencies = Array.isArray(raw.frequencies) ? numbersOf(raw.frequencies, raw.frequencies.length) : null;
-  if (!frequencies || frequencies.length < MIN_BANDS || frequencies.some((hz) => hz <= 0) || !Array.isArray(raw.presets) || !Array.isArray(raw.own)) return null;
+  const frequencies = numberList(raw.frequencies);
+  if (!frequencies || frequencies.length < MIN_BANDS || frequencies.some((hz) => hz <= 0)) return null;
+  if (!Array.isArray(raw.presets) || !Array.isArray(raw.own)) return null;
   const library: EqPresetLibrary = { frequencies, presets: [], own: [] };
   for (const one of list(raw.presets)) {
     const curves = parseCurves(one.curves, frequencies.length);
@@ -69,7 +72,7 @@ export function parseLibrary(data: unknown): EqPresetLibrary | null {
 async function requestLibrary(method: string, path: string, body?: unknown): Promise<LibraryReply> {
   try {
     const res = await apiCall(method, path, body);
-    if (!res.ok || !isSuccess(res)) return { ok: false, error: messageOf(res, PRESET_TEXT.requestFailed) };
+    if (!isSuccess(res)) return { ok: false, error: messageOf(res, PRESET_TEXT.requestFailed) };
     const data = dataOf(res);
     const library = parseLibrary(data);
     if (!library) return { ok: false, error: PRESET_TEXT.badReply };
@@ -80,14 +83,14 @@ async function requestLibrary(method: string, path: string, body?: unknown): Pro
 }
 
 /** The address of one preset. */
-const presetPath = (id: string): string => `${EQ_PRESETS_PATH}/${encodeURIComponent(id)}`;
+const presetPath = (id: string): string => `${API_PATHS.eqPresets}/${encodeURIComponent(id)}`;
 
 /** Read the library. */
-export const fetchLibrary = (): Promise<LibraryReply> => requestLibrary('GET', EQ_PRESETS_PATH);
+export const fetchLibrary = (): Promise<LibraryReply> => requestLibrary('GET', API_PATHS.eqPresets);
 
 /** Save a curve as a new own preset. */
 export const createPreset = (title: string, curve: EqPresetCurve): Promise<LibraryReply> =>
-  requestLibrary('POST', EQ_PRESETS_PATH, { title, curve });
+  requestLibrary('POST', API_PATHS.eqPresets, { title, curve });
 
 /** Rename, hide or show a preset. */
 export const updatePreset = (id: string, change: { title?: string; hidden?: boolean }): Promise<LibraryReply> =>

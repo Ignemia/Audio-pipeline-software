@@ -2,9 +2,9 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { EQ_THEME, HPF_THEME, WAVE_THEME } from '../src/workstation/eqTheme.ts';
+import { EQ_THEME, HPF_THEME, WAVE_THEME } from '../src/constants/eqTheme.ts';
 
-const styles = readFileSync(new URL('../src/styles/sv-0-tokens.styl', import.meta.url), 'utf8');
+const styles = readFileSync(new URL('../src/styles/tokens.styl', import.meta.url), 'utf8');
 /** The value of one CSS colour token. */
 const token = (name: string): string | undefined => styles.match(new RegExp(`--${name}: (#[0-9a-f]+);`))?.[1];
 /** A hex colour, or the colour of an rgba() without its opacity, written as hex. */

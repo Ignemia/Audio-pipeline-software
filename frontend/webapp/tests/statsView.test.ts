@@ -2,10 +2,11 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { SinkStatus } from '../src/types/outputRouting.ts';
+import { sinkDropouts } from '../src/workstation/sinkDropouts.ts';
 import { buildStatsTiles, NO_VALUE, type StatsInput, type StatsTile } from '../src/workstation/statsView.ts';
 
 const STREAM: SinkStatus = {
-  device: 'Cable', device_index: 1, state: 'streaming', message: '', drift_ppm: -40.2, fill_ms: 19.8, underruns: 12, overruns: 0,
+  device: 'Cable', state: 'streaming', message: '', drift_ppm: -40.2, fill_ms: 19.8, underruns: 12, overruns: 0, retryable: false,
 };
 const TELEMETRY = {
   node_metrics: {
@@ -16,12 +17,12 @@ const TELEMETRY = {
   },
 };
 const tilesOf = (input: Partial<StatsInput>): Map<string, StatsTile> =>
-  new Map(buildStatsTiles({ telemetry: TELEMETRY, stream: STREAM, isRunning: () => true, ...input }).map((t) => [t.id, t]));
+  new Map(buildStatsTiles({ telemetry: TELEMETRY, stream: STREAM, isRunning: () => true, ...input }).map((tile) => [tile.id, tile]));
 
 test('live values appear with their units', () => {
   const tiles = tilesOf({});
   assert.equal(tiles.get('input')?.value, '−40.0');
-  assert.deepEqual(tiles.get('input')?.rows.map((r) => r.value), ['−47.4 dBFS', '0.000102', '−54.0 dBFS']);
+  assert.deepEqual(tiles.get('input')?.rows.map((row) => row.value), ['−47.4 dBFS', '0.000102', '−54.0 dBFS']);
   assert.equal(tiles.get('stream')?.value, '12');
   assert.equal(tiles.get('aec')?.value, '12.3');
   assert.equal(tiles.get('aec')?.rows[1].value, 'Notching (2)');
@@ -54,12 +55,26 @@ test('the microphone and the output show dashes when off, not the level of the p
   const tiles = tilesOf({ telemetry, isRunning: (id) => id !== 'input' && id !== 'output' });
   assert.equal(tiles.get('input')?.value, NO_VALUE);
   assert.equal(tiles.get('input')?.rows[0].value, NO_VALUE);
-  assert.deepEqual(tiles.get('output')?.rows.map((r) => r.value), [NO_VALUE, NO_VALUE]);
+  assert.deepEqual(tiles.get('output')?.rows.map((row) => row.value), [NO_VALUE, NO_VALUE]);
 });
 
 test('echo cancellation without speaker sound is idle', () => {
   const telemetry = { node_metrics: { aec: { custom_metrics: { loopback_dbfs: -120, loopback_active: false } } } };
   assert.equal(tilesOf({ telemetry }).get('aec')?.value, 'Idle');
+  assert.equal(tilesOf({ telemetry }).get('aec')?.label, 'No sound from your speakers');
+  assert.equal(tilesOf({ telemetry, isCancellingEcho: false }).get('aec')?.label, 'Echo cancelling is off');
+});
+
+test('dropouts are every loss on the way into the virtual input', () => {
+  const stream = { ...STREAM, underruns: 1, overruns: 2, hard_skips: 4, dropped_blocks: 8, failed_blocks: 16, failed_callbacks: 32, device_holes: 64 };
+  assert.equal(sinkDropouts(stream), 127);
+  assert.equal(tilesOf({ stream }).get('stream')?.value, '127');
+});
+
+test('sound lost at the microphone shows also without a virtual input', () => {
+  const lost = (input: Partial<StatsInput>): string | undefined => tilesOf(input).get('stream')?.rows[2].value;
+  assert.equal(lost({ stream: null, microphoneLosses: 3 }), '3');
+  assert.equal(lost({ microphoneLosses: null }), NO_VALUE);
 });
 
 test('a stream that is not running shows no old numbers', () => {

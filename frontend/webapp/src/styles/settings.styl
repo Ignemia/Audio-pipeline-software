@@ -1,0 +1,270 @@
+// Settings: one page with two columns, or one section at a time in a small window.
+
+.ra-settings {
+  display: flex;
+  ra-fill-column()
+  padding: 18px var(--page-pad) 14px;
+  overflow-y: auto;
+  background: var(--bg-window);
+}
+
+// The design's larger gaps above the switch row and above the columns. They give way when
+// the app has more to show than the usual rows, so that the page still does not scroll: first
+// the lower one, so that the switch stays where it is.
+.ra-settings::before, .ra-settings::after {
+  content: '';
+}
+
+.ra-settings::before {
+  flex: 0 1 25px;
+}
+
+.ra-settings::after {
+  order: 1;
+  flex: 0 100 23px;
+}
+
+.ra-settings:has(.ra-settings__notice)::after {
+  flex-basis: 14px;
+}
+
+// One section at a time
+.ra-settings.has-tabs {
+  padding-top: 12px;
+}
+
+.ra-settings.has-tabs::before, .ra-settings.has-tabs::after {
+  display: none;
+}
+
+.ra-settings__title {
+  font-weight: 700;
+  margin-bottom: 2px;
+  color: var(--text-primary);
+  font-size: var(--size-large);
+  letter-spacing: 0;
+}
+
+.ra-settings.has-tabs .ra-settings__title {
+  display: none;
+}
+
+.ra-settings__body {
+  order: 2;
+  display: flex;
+  flex: none;
+  gap: 28px;
+  padding: 24px 0 12px;
+}
+
+.ra-settings__notice ~ .ra-settings__body {
+  padding-bottom: 8px;
+}
+
+.ra-settings:has(.ra-settings__notice) .ra-settings__body {
+  padding-top: 14px;
+}
+
+.ra-settings.has-tabs .ra-settings__body {
+  padding: 14px 0 0;
+}
+
+.ra-settings__top {
+  ra-flex-row(12px)
+  flex: none;
+  color: var(--text-muted);
+  font-size: var(--size-base);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.ra-settings__top-save {
+  ra-flex-row(8px)
+  margin-left: auto;
+}
+
+.ra-settings__top-save button {
+  height: 28px;
+  padding-top: 0;
+  padding-bottom: 0;
+  font-size: var(--size-base);
+}
+
+.ra-settings__top-hint {
+  margin-right: 6px;
+  color: var(--text-secondary);
+  font-size: var(--size-base);
+  font-weight: 500;
+}
+
+// Low, so that the page still fits at 1100 x 800 with it: the shared padding of the notices, and
+// the round mark in the middle of one line of text.
+.ra-settings__notice {
+  flex: none;
+  margin-top: 14px;
+}
+
+.ra-settings__notice::before {
+  top: 7px;
+}
+
+.ra-settings__notice b {
+  display: inline;
+  font-size: var(--size-medium);
+}
+
+.ra-settings.has-tabs .ra-settings__notice {
+  margin-top: 10px;
+  padding: 8px 14px 8px 48px;
+}
+
+.ra-settings.has-tabs .ra-settings__notice::before {
+  top: 5px;
+  left: 12px;
+  width: 24px;
+  height: 24px;
+  line-height: 24px;
+}
+
+.ra-settings__column {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+
+.ra-settings__group {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.ra-settings__line {
+  width: 100%;
+  margin: 4px 0;
+  border: 0;
+  border-top: 1px solid var(--border);
+}
+
+// The tabs already name the sections.
+.ra-settings.has-tabs .ra-settings__line {
+  display: none;
+}
+
+.ra-settings__note {
+  padding: 12px 16px;
+  border-radius: var(--radius-card);
+  background: token-mix('accent-cyan', 10%);
+  color: var(--text-secondary);
+  font-size: var(--size-base);
+  line-height: 1.45;
+}
+
+.ra-settings__note > b {
+  color: var(--accent-cyan);
+}
+
+.ra-settings__tabs {
+  margin: 12px 0 0;
+}
+
+// Where the settings are kept
+.ra-storage-card {
+  order: 2;
+  ra-flex-row(14px)
+  flex: none;
+  flex-wrap: wrap;
+  padding: 12px 14px;
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-card);
+  background: var(--bg-surface);
+}
+
+.ra-settings.has-tabs .ra-storage-card {
+  margin-top: 14px;
+}
+
+.ra-storage-card__path {
+  cursor: text;
+  user-select: text;
+  ra-ellipsis()
+  color: var(--text-secondary);
+  font-size: var(--size-base);
+}
+
+.ra-storage-card__icon {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: var(--bg-control);
+  color: var(--icon-accent);
+}
+
+.ra-storage-card__text {
+  display: flex;
+  flex: 1 1 320px;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.ra-storage-card__title {
+  font-size: var(--size-medium);
+  font-weight: 700;
+}
+
+.ra-storage-card__actions {
+  ra-flex-row(8px)
+}
+
+.ra-storage-card__actions button {
+  height: 32px;
+  padding: 0 16px;
+  font-size: var(--size-base);
+  font-weight: 700;
+}
+
+.ra-storage-card__actions .is-danger {
+  color: var(--text-danger);
+}
+
+.ra-storage-card__line {
+  width: 1px;
+  height: 24px;
+  margin: 0 8px;
+  background: var(--border-strong);
+}
+
+// The smallest window: less room between the parts, so that no tab scrolls.
+.ra-app-window.is-compact .ra-settings.has-tabs {
+  padding-top: 8px;
+  padding-bottom: 8px;
+}
+
+.ra-app-window.is-compact .ra-settings.has-tabs .ra-settings__body {
+  padding-top: 8px;
+}
+
+.ra-app-window.is-compact .ra-settings__top-hint {
+  display: none;
+}
+
+.ra-app-window.is-compact .ra-settings.has-tabs .ra-settings__notice {
+  margin-top: 8px;
+}
+
+.ra-app-window.is-compact .ra-settings.has-tabs .ra-settings__tabs {
+  margin-top: 8px;
+}
+
+.ra-app-window.is-compact .ra-settings.has-tabs .ra-storage-card {
+  row-gap: 8px;
+  margin-top: 8px;
+  padding-top: 8px;
+  padding-bottom: 8px;
+}

@@ -1,0 +1,113 @@
+// Compare: play, loop, volume and the choice of the track.
+
+.ra-transport {
+  background: var(--bg-surface);
+  border-radius: var(--radius-card);
+  padding: 10px 14px;
+  ra-flex-row(10px)
+  flex-wrap: wrap;
+  justify-content: space-between;
+  flex: none;
+}
+
+.ra-transport__btn {
+  border-radius: var(--radius-pill);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 30px;
+  padding: 0 14px;
+  border: 1px solid transparent;
+  background: var(--bg-control);
+  color: var(--text-main);
+  font: 700 var(--size-base)/1 var(--font-ui);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.ra-transport__btn:hover {
+  border-color: var(--border-hover);
+  color: var(--text-on-accent);
+}
+
+.ra-transport__btn.ra-transport__btn--primary, .ra-transport__btn.ra-transport__btn--primary:hover {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--text-on-tile);
+}
+
+.ra-transport__btn.is-on {
+  border-color: var(--accent);
+  background: token-mix('accent', 22%);
+  color: var(--text-on-accent);
+}
+
+.ra-transport__ab {
+  border-radius: var(--radius-pill);
+  display: inline-flex;
+  background: var(--bg-panel);
+  border: 1px solid var(--border);
+  padding: 3px;
+  gap: 4px;
+  min-width: 0;
+}
+
+.ra-transport__ab-btn {
+  border-radius: var(--radius-pill);
+  height: 22px;
+  max-width: 200px;
+  padding: 0 14px;
+  border: 0;
+  background: transparent;
+  color: var(--text-muted);
+  font: 700 var(--size-base)/1 var(--font-ui);
+  ra-ellipsis()
+  cursor: pointer;
+}
+
+.ra-transport__ab-btn.is-active-a, .ra-transport__ab-btn.is-active-b {
+  background: var(--track-colour);
+  color: var(--text-on-tile);
+}
+
+.ra-transport__controls {
+  ra-flex-row(8px)
+  flex: none;
+}
+
+.ra-transport__volume {
+  ra-flex-row(8px)
+  flex: 1 1 120px;
+  color: var(--text-muted);
+  font-size: var(--size-medium);
+}
+
+.ra-transport__volume input {
+  flex: 1;
+  min-width: 0;
+  height: 18px;
+}
+
+.is-compact .ra-transport {
+  gap: 8px;
+  padding: 8px 10px;
+}
+
+.is-compact .ra-transport__btn {
+  height: 26px;
+  padding: 0 7px;
+}
+
+.is-compact .ra-transport__ab {
+  flex: 1 1 0;
+}
+
+.is-compact .ra-transport__ab-btn {
+  flex: 1 1 0;
+  padding: 0 3px; // so that "A · Raw Mic Input" stays whole
+}
+
+.is-compact .ra-transport__volume {
+  flex-basis: 100%;
+}

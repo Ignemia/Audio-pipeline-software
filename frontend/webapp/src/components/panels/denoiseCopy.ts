@@ -1,6 +1,11 @@
 // Plain-language texts of the AI Denoise popup.
 import type { DenoiseDevice, DenoiseModel, DenoiseStatus } from '../../workstation/denoiseApi';
-import { denoiseEngineName } from '../../constants/denoiseConstants';
+import { DENOISE_TROUBLED, denoiseEngineName } from '../../constants/denoiseConstants';
+import { DENOISE_FAIL_LABEL } from '../../constants/settingLabels';
+
+const NPU_NEEDS_DOWNLOAD = 'The AI processor needs an extra download first.';
+export const NPU_HINT_ON_MODELS_TAB = `${NPU_NEEDS_DOWNLOAD} The command is on the Models tab.`;
+export const NPU_HINT_RUN_COMMAND = `${NPU_NEEDS_DOWNLOAD} Run this command in the app folder:`;
 
 /** The text with exactly one full stop at its end. */
 const sentence = (text: string): string => `${text.replace(/\.$/, '')}.`;
@@ -19,6 +24,12 @@ export function statusHeadline(status: DenoiseStatus | null, isMuted: boolean, i
   if (health === 'warming_up') return 'Starting the noise remover…';
   if (health === 'running') return asleep ? 'Resting while you are silent.' : `Running ${denoiseEngineName(engine)}.`;
   return sentence(message || 'Noise removal is off');
+}
+
+/** The same sentence while no noise is removed although it should be; else empty. */
+export function troubleText(status: DenoiseStatus | null, isMuted: boolean, isOffline: boolean): string {
+  const isTroubled = !isOffline && DENOISE_TROUBLED.some((health) => health === status?.node.health);
+  return isTroubled ? statusHeadline(status, isMuted, isOffline) : '';
 }
 
 /** Which model runs on which device. */
@@ -68,8 +79,8 @@ export function priorityWhy(demanding: boolean): string {
 /** What the current GPU priority choice does. */
 export function priorityEffect(isPrioritized: boolean): string {
   return isPrioritized
-    ? 'Noise removal goes first. Your voice has the best chance of staying clean while you play, but your game and other programs using the graphics card may lose some frame rate or stutter.'
-    : 'Your game goes first. When it keeps the card fully busy, parts of your voice may come through unfiltered, or be muted (see "When the PC can\'t keep up" in Advanced).';
+    ? 'Noise removal goes first on the graphics card. Your voice has the best chance of staying clean while you play, but your game and other programs on that card may lose some frame rate or stutter.'
+    : `Your game goes first on the graphics card. When that card is fully busy, parts of your voice may come through unfiltered, or be muted (see "${DENOISE_FAIL_LABEL}" in Advanced).`;
 }
 
 /** Whether the choice needs a restart, or why the restart was refused. */

@@ -1,53 +1,46 @@
-// Port of the legacy canvas graph editing (connect/remove edges, add/remove/toggle nodes,
-// auto-arrange, default wiring) plus window sizing and hardware-tier simulation.
-import { WIN_BOUNDS, createDefaultNodePositions } from '../constants/pipelineDefaults';
-import type { GraphEdge, HardwareTier, NodeId } from '../types/pipeline';
-import { applyWhenSaved } from './savedChange';
-import { showToast } from './wsBridge';
-import { layoutPositionsPayload, syncGlobalSettings, syncGraphEdges, syncLayout, syncNodeParams } from './wsSync';
-import {
-  activeNodes,
-  CANONICAL_MAIN_CHAIN,
-  bridge,
-  globalState,
-  graphEdges,
-  isNodeActive,
-  isNodeLocked,
-  nodePositions,
-  nodeStates,
-  windowSize,
-} from './wsState';
+// Canvas graph editing: connect and remove edges, add, remove and toggle nodes,
+// auto-arrange, default wiring.
+import { createDefaultNodePositions } from '../constants/pipelineDefaults';
+import { LOCKED_NODE_TEXT } from '../constants/testEnvironment';
+import type { GraphEdge, InputPin, NodeId, PinId } from '../types/pipeline';
+import { isNodeLocked } from './appFacts';
+import { saveNodeByHand } from './nodeSave';
+import { showToast } from './toast';
+import { syncGraphEdges } from './graphSave';
+import { saveCardPlaces } from './settingsSave';
+import { computeMasterWiredNodeIds } from './wsAudition';
+import { activeNodes, CANONICAL_MAIN_CHAIN, graphEdges, isNodeActive, nodePositions, nodeStates } from './wsState';
 
-type InPin = GraphEdge['toPin'];
-
+/** A copy of the wires, to go back to. */
 function cloneEdges(): GraphEdge[] {
-  return graphEdges.value.map((e) => ({ ...e }));
+  return graphEdges.value.map((graphEdge) => ({ ...graphEdge }));
 }
 
-function edge(id: string, fromNode: NodeId, toNode: NodeId, toPin: InPin, isAnc = false): GraphEdge {
-  return { id, fromNode, fromPin: 'pin-out', toNode, toPin, isAnc };
+/** A wire from the output of one node to an input of another. */
+function edge(id: string, fromNode: NodeId, toNode: NodeId, toPin: InputPin): GraphEdge {
+  return { id, fromNode, fromPin: 'pin-out', toNode, toPin };
 }
 
-export function connectNodes(fromNode: NodeId, fromPin: string, toNode: NodeId, toPin: InPin): boolean {
+/** Wire two nodes; the wire replaces the one in that input. */
+export function connectNodes(fromNode: NodeId, fromPin: PinId, toNode: NodeId, toPin: InputPin): boolean {
   if (fromNode === toNode) return false;
   if (isNodeLocked(fromNode) || isNodeLocked(toNode)) {
-    showToast('Cannot wire locked node in Implemented-Only Test Env.', 'error');
+    showToast(LOCKED_NODE_TEXT.wire, 'error');
     return false;
   }
   const previousEdges = cloneEdges();
-  let next = graphEdges.value.filter((e) => !(e.toNode === toNode && e.toPin === toPin));
-  next = next.filter((e) => !(e.fromNode === fromNode && e.fromPin === fromPin && e.toNode === toNode && e.toPin === toPin));
-  const isAnc = toPin === 'pin-in-anc' || fromNode === 'anc_input';
+  const next = graphEdges.value.filter((graphEdge) => !(graphEdge.toNode === toNode && graphEdge.toPin === toPin));
   const edgeId = `edge_${Date.now()}_${Math.random().toString(36).substr(2, 4)}`;
-  next.push({ id: edgeId, fromNode, fromPin, toNode, toPin, isAnc });
+  next.push({ id: edgeId, fromNode, fromPin, toNode, toPin });
   graphEdges.value = next;
   void syncGraphEdges(previousEdges);
   return true;
 }
 
+/** Remove one wire. */
 export function removeEdge(edgeId: string): void {
   const previousEdges = cloneEdges();
-  graphEdges.value = graphEdges.value.filter((e) => e.id !== edgeId);
+  graphEdges.value = graphEdges.value.filter((graphEdge) => graphEdge.id !== edgeId);
   void syncGraphEdges(previousEdges);
 }
 
@@ -58,162 +51,141 @@ export function disconnectNode(id: NodeId): void {
   void syncGraphEdges(previousEdges);
 }
 
-/** Turn a node off or on, saved like the switch in its settings: the application preset becomes "custom". */
+/** Turn a node off or on, saved like the switch in its settings: the ready-made setup becomes "Custom". */
 export async function setNodeBypassed(id: NodeId, bypassed: boolean): Promise<void> {
-  await applyWhenSaved(
-    () => syncNodeParams(id, { ...nodeStates[id], bypassed }),
-    () => bridge.online,
-    () => {
-      nodeStates[id].bypassed = bypassed;
-      globalState.activeOverarching = 'custom';
-      void syncGlobalSettings({ active_overarching: 'custom', silent: true });
-    }
-  );
+  await saveNodeByHand(id, { ...nodeStates[id], bypassed });
 }
 
+/** Put the cards back to their first places. */
 export function autoArrangeNodes(): void {
   Object.assign(nodePositions, createDefaultNodePositions());
-  if (!bridge.isHydrating) void syncLayout({ node_positions: layoutPositionsPayload() });
+  void saveCardPlaces();
 }
 
+/** True for a node on the canvas that is not locked. */
+function isUsable(nid: NodeId): boolean {
+  return isNodeActive(nid) && !isNodeLocked(nid);
+}
+
+/** The input of a node that takes the voice. */
+function voiceInputOf(id: NodeId): InputPin {
+  return id === 'anc_filter' ? 'pin-in-main' : 'pin-in';
+}
+
+/** Wire the nodes on the canvas in the usual order. */
 export function resetDefaultWiring(): void {
   const previousEdges = cloneEdges();
   const previousActiveNodes = Array.from(activeNodes);
-  const implOnly = Boolean(bridge.environment && bridge.environment.implemented_only);
-  const isAvailable = (nid: NodeId): boolean => isNodeActive(nid) && (!implOnly || !isNodeLocked(nid));
-  const chain = CANONICAL_MAIN_CHAIN.filter(isAvailable);
+  const chain = CANONICAL_MAIN_CHAIN.filter(isUsable);
   const rebuilt: GraphEdge[] = [];
   for (let i = 0; i < chain.length - 1; i++) {
-    const nxt = chain[i + 1];
-    rebuilt.push(edge(`e_${i + 1}`, chain[i], nxt, nxt === 'anc_filter' ? 'pin-in-main' : 'pin-in'));
+    const successor = chain[i + 1];
+    rebuilt.push(edge(`e_${i + 1}`, chain[i], successor, voiceInputOf(successor)));
   }
-  if (isAvailable('anc_input') && isAvailable('anc_filter')) {
-    rebuilt.push(edge('e-anc-ref', 'anc_input', 'anc_filter', 'pin-in-anc', true));
+  if (isUsable('anc_input') && isUsable('anc_filter')) {
+    rebuilt.push(edge('e-anc-ref', 'anc_input', 'anc_filter', 'pin-in-anc'));
   }
   graphEdges.value = rebuilt;
   void syncGraphEdges(previousEdges, previousActiveNodes);
 }
 
-function addAncFilterWiring(edges: GraphEdge[]): GraphEdge[] {
-  let next = edges;
-  const firstDownstream: NodeId = isNodeActive('gate') ? 'gate' : isNodeActive('aec') ? 'aec' : 'output';
-  if (!next.some((e) => e.toNode === 'anc_filter' && e.toPin === 'pin-in-main')) {
-    next = next.filter((e) => !(e.fromNode === 'input' && e.toNode === firstDownstream));
-    next.push(edge(`e_${Date.now()}_1`, 'input', 'anc_filter', 'pin-in-main'));
-  }
-  if (isNodeActive('anc_input') && !next.some((e) => e.toNode === 'anc_filter' && e.toPin === 'pin-in-anc')) {
-    next.push(edge(`e_${Date.now()}_2`, 'anc_input', 'anc_filter', 'pin-in-anc', true));
-  }
-  if (!next.some((e) => e.fromNode === 'anc_filter')) {
-    next.push(edge(`e_${Date.now()}_3`, 'anc_filter', firstDownstream, 'pin-in'));
-  }
-  return next;
+/** True when a wire already runs from the one node to the other. */
+function isLinked(edges: GraphEdge[], from: NodeId, to: NodeId): boolean {
+  return edges.some((wire) => wire.fromNode === from && wire.toNode === to);
 }
 
+/**
+ * Put a newly added node into the sound path, behind the nearest node of the usual order that the sound
+ * runs through. A card beside the path does not count. Without a path the new card stays without wires.
+ */
 function addChainNodeWiring(type: NodeId, edges: GraphEdge[]): GraphEdge[] {
-  let next = edges;
-  const chain = CANONICAL_MAIN_CHAIN;
-  const idx = chain.indexOf(type);
-  const usable = (nid: NodeId): boolean => isNodeActive(nid) && !isNodeLocked(nid);
-  let pred: NodeId | null = null;
-  for (let i = idx - 1; i >= 0; i--) if (usable(chain[i])) { pred = chain[i]; break; }
-  let succ: NodeId | null = null;
-  for (let i = idx + 1; i < chain.length; i++) if (usable(chain[i])) { succ = chain[i]; break; }
-  if (!pred) return next;
-  const outEdge = next.find((e) => e.fromNode === pred && e.toNode !== type);
-  if (outEdge) {
-    next = next.filter((e) => e.id !== outEdge.id);
-    if (!next.some((e) => e.fromNode === pred && e.toNode === type)) next.push(edge(`e_${Date.now()}_${type}_in`, pred, type, 'pin-in'));
-    if (!next.some((e) => e.fromNode === type && e.toNode === outEdge.toNode)) {
-      next.push(edge(`e_${Date.now()}_${type}_out`, type, outEdge.toNode, outEdge.toPin));
-    }
-    return next;
-  }
-  if (!next.some((e) => e.fromNode === pred && e.toNode === type)) next.push(edge(`e_${Date.now()}_${type}_in`, pred, type, 'pin-in'));
-  if (succ && !next.some((e) => e.fromNode === type && e.toNode === succ)) {
-    next.push(edge(`e_${Date.now()}_${type}_out`, type, succ, succ === 'anc_filter' ? 'pin-in-main' : 'pin-in'));
-  }
-  return next;
+  const path = new Set(computeMasterWiredNodeIds());
+  if (path.has(type)) return edges;
+  const before = CANONICAL_MAIN_CHAIN.slice(0, CANONICAL_MAIN_CHAIN.indexOf(type)).reverse().find((id) => path.has(id));
+  const split = edges.find((wire) => wire.fromNode === before && path.has(wire.toNode));
+  if (!before || !split) return edges;
+  return [
+    ...edges.filter((wire) => wire !== split && wire.fromNode !== type && wire.toNode !== type),
+    edge(`e_${Date.now()}_${type}_in`, before, type, voiceInputOf(type)),
+    edge(`e_${Date.now()}_${type}_out`, type, split.toNode, split.toPin),
+  ];
 }
 
-export function addNode(type: NodeId): void {
-  if (isNodeLocked(type)) {
-    showToast(`'${type}' is locked in Implemented-Only Test Env until implemented.`, 'error');
-    return;
+/** Wires of a newly added ANC filter: in the sound path like any other card, and from its own microphone. */
+function addAncFilterWiring(edges: GraphEdge[]): GraphEdge[] {
+  const wired = addChainNodeWiring('anc_filter', edges);
+  const isReferenceWired = wired.some((wire) => wire.toNode === 'anc_filter' && wire.toPin === 'pin-in-anc');
+  if (isReferenceWired || !isNodeActive('anc_input')) return wired;
+  return [...wired, edge(`e_${Date.now()}_anc_ref`, 'anc_input', 'anc_filter', 'pin-in-anc')];
+}
+
+/** Why a node cannot be added now: the line in the add node menu and the toast. */
+export interface AddBlock {
+  menu: string;
+  toast: string;
+}
+
+/** The one rule which node may be added; null when it may. */
+export function addBlockedReason(id: NodeId): AddBlock | null {
+  if (isNodeLocked(id)) return { menu: LOCKED_NODE_TEXT.menu, toast: LOCKED_NODE_TEXT.refusal(id) };
+  if (id === 'anc_filter' && !isNodeActive('anc_input')) {
+    return {
+      menu: 'Add the ANC Mic Input first.',
+      toast: 'Add the ANC Mic Input first. The ANC Filter needs it to hear the room noise.',
+    };
   }
-  if (type === 'anc_filter' && !isNodeActive('anc_input')) {
-    showToast('Add the ANC Mic Input first. The ANC Filter needs it to hear the room noise.', 'error');
+  return null;
+}
+
+/** Add a node to the canvas and wire it. */
+export function addNode(type: NodeId): void {
+  const blocked = addBlockedReason(type);
+  if (blocked) {
+    showToast(blocked.toast, 'error');
     return;
   }
   const previousEdges = cloneEdges();
   const previousActiveNodes = Array.from(activeNodes);
   activeNodes.add(type);
-  if (type === 'anc_filter') graphEdges.value = addAncFilterWiring([...graphEdges.value]);
-  else if (type !== 'anc_input') graphEdges.value = addChainNodeWiring(type, [...graphEdges.value]);
+  if (type === 'anc_filter') graphEdges.value = addAncFilterWiring(graphEdges.value);
+  else if (type !== 'anc_input') graphEdges.value = addChainNodeWiring(type, graphEdges.value);
   void syncGraphEdges(previousEdges, previousActiveNodes);
 }
 
+/** The wire that closes the gap a node leaves: where one wire brought the voice and one went out, between nodes on the canvas. */
+function wireAcross(type: NodeId): GraphEdge | null {
+  if (type === 'anc_input') return null;
+  const incoming = graphEdges.value.filter((wire) => wire.toNode === type && wire.toPin === voiceInputOf(type));
+  const outgoing = graphEdges.value.filter((wire) => wire.fromNode === type);
+  if (incoming.length !== 1 || outgoing.length !== 1) return null;
+  const [{ fromNode, fromPin }] = incoming;
+  const [{ toNode, toPin }] = outgoing;
+  if (!isNodeActive(fromNode) || !isNodeActive(toNode) || isLinked(graphEdges.value, fromNode, toNode)) return null;
+  return { id: `e_${Date.now()}_${type}_br`, fromNode, fromPin, toNode, toPin };
+}
+
+/** The wires without the ANC filter: what fed it its voice feeds what it fed. */
+function withoutAncFilter(edges: GraphEdge[]): GraphEdge[] {
+  const voice = edges.find((wire) => wire.toNode === 'anc_filter' && wire.toPin === voiceInputOf('anc_filter'));
+  const others = edges.filter((wire) => wire.fromNode !== 'anc_filter' && wire.toNode !== 'anc_filter');
+  if (!voice) return others;
+  const fed = edges.filter((wire) => wire.fromNode === 'anc_filter');
+  return [...others, ...fed.map(({ toNode, toPin }) => edge(`e_${Date.now()}_${toNode}_br`, voice.fromNode, toNode, toPin))];
+}
+
+/** Remove a node and close the gap in the chain. */
 export function removeNode(type: NodeId): void {
   if (type === 'input' || type === 'output') return;
   const previousEdges = cloneEdges();
   const previousActiveNodes = Array.from(activeNodes);
   activeNodes.delete(type);
-  let bridgeFrom: GraphEdge | null = null;
-  let bridgeTo: GraphEdge | null = null;
-  if (type !== 'anc_input' && type !== 'anc_filter') {
-    const incoming = graphEdges.value.filter((e) => e.toNode === type);
-    const outgoing = graphEdges.value.filter((e) => e.fromNode === type);
-    if (incoming.length === 1 && outgoing.length === 1) {
-      bridgeFrom = incoming[0];
-      bridgeTo = outgoing[0];
-    }
-  }
-  let next = graphEdges.value.filter((e) => e.fromNode !== type && e.toNode !== type);
-  if (bridgeFrom && bridgeTo) {
-    const bf = bridgeFrom;
-    const bt = bridgeTo;
-    if (isNodeActive(bf.fromNode) && isNodeActive(bt.toNode) && !next.some((e) => e.fromNode === bf.fromNode && e.toNode === bt.toNode)) {
-      next.push({ id: `e_${Date.now()}_${type}_br`, fromNode: bf.fromNode, fromPin: bf.fromPin || 'pin-out', toNode: bt.toNode, toPin: bt.toPin || 'pin-in', isAnc: false });
-    }
-  }
+  const across = wireAcross(type);
+  let next = graphEdges.value.filter((graphEdge) => graphEdge.fromNode !== type && graphEdge.toNode !== type);
+  if (across) next.push(across);
   if (type === 'anc_input' && isNodeActive('anc_filter')) {
     activeNodes.delete('anc_filter');
-    next = next.filter((e) => e.fromNode !== 'anc_filter' && e.toNode !== 'anc_filter');
-    const target: NodeId = isNodeActive('gate') ? 'gate' : isNodeActive('aec') ? 'aec' : 'output';
-    if (isNodeActive('input') && !next.some((e) => e.fromNode === 'input')) next.push(edge(`e_${Date.now()}_br`, 'input', target, 'pin-in'));
+    next = withoutAncFilter(next);
   }
   graphEdges.value = next;
   void syncGraphEdges(previousEdges, previousActiveNodes);
-}
-
-export function toggleNode(type: NodeId): void {
-  if (isNodeLocked(type)) {
-    showToast(`'${type}' is locked in Implemented-Only Test Env until implemented.`, 'error');
-    return;
-  }
-  if (isNodeActive(type)) removeNode(type);
-  else addNode(type);
-}
-
-export function setWindowSize(w: number, h: number, skipSync = false): void {
-  windowSize.width = Math.max(WIN_BOUNDS.MIN_W, Math.min(WIN_BOUNDS.MAX_W, Math.round(w)));
-  windowSize.height = Math.max(WIN_BOUNDS.MIN_H, Math.min(WIN_BOUNDS.MAX_H, Math.round(h)));
-  if (!skipSync && !bridge.isHydrating) void syncLayout({ ui: { width: windowSize.width, height: windowSize.height } });
-}
-
-export function toggleMaxWindow(): void {
-  if (windowSize.width === WIN_BOUNDS.MAX_W && windowSize.height === WIN_BOUNDS.MAX_H) setWindowSize(WIN_BOUNDS.DEFAULT_W, WIN_BOUNDS.DEFAULT_H);
-  else setWindowSize(WIN_BOUNDS.MAX_W, WIN_BOUNDS.MAX_H);
-}
-
-export function setHardwareTier(tier: HardwareTier, skipSync = false): void {
-  if (!['budget', 'mid', 'high'].includes(tier)) return;
-  globalState.hardwareTier = tier;
-  if (!skipSync && !bridge.isHydrating) void syncGlobalSettings({ hardware_tier: tier, silent: true });
-}
-
-export function cycleHardwareTier(): void {
-  const order: HardwareTier[] = ['high', 'budget', 'mid'];
-  const current = globalState.hardwareTier || 'high';
-  setHardwareTier(order[(order.indexOf(current) + 1) % order.length]);
 }

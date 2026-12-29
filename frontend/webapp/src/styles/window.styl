@@ -1,0 +1,222 @@
+// The app window on the page: its frame, its resize handles and its title bar.
+
+.ra-desktop {
+  width: 100vw;
+  height: 100vh;
+  display: flex;
+  flex-direction: column;
+  background-color: var(--bg-inset);
+  overflow: hidden;
+}
+
+// It keeps the window in the middle.
+.ra-desktop__viewport {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: auto;
+  position: relative;
+  padding: 24px;
+}
+
+.ra-app-window {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg-app);
+  border-radius: var(--radius-frame);
+  box-shadow: var(--shadow-window), 0 0 0 1px token-mix('text-on-accent', 10%);
+  overflow: visible;
+  transition: box-shadow 0.2s ease;
+  --page-pad: 57px;
+}
+
+.ra-app-window.is-resizing {
+  box-shadow: var(--shadow-window-resizing), 0 0 0 1px var(--accent), 0 0 16px token-mix('accent', 30%);
+}
+
+// Everything below the title bar
+.ra-app-window__frame {
+  flex: 1;
+  position: relative;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  border-bottom-left-radius: var(--radius-frame);
+  border-bottom-right-radius: var(--radius-frame);
+}
+
+// One handle on each side and corner
+.ra-app-window__handle {
+  position: absolute;
+  z-index: var(--z-window-resize);
+}
+
+.ra-app-window__handle--t {
+  top: -4px;
+  left: 10px;
+  right: 10px;
+  height: 8px;
+  cursor: ns-resize;
+}
+
+.ra-app-window__handle--b {
+  bottom: -4px;
+  left: 10px;
+  right: 10px;
+  height: 8px;
+  cursor: ns-resize;
+}
+
+.ra-app-window__handle--l {
+  left: -4px;
+  top: 10px;
+  bottom: 10px;
+  width: 8px;
+  cursor: ew-resize;
+}
+
+.ra-app-window__handle--r {
+  right: -4px;
+  top: 10px;
+  bottom: 10px;
+  width: 8px;
+  cursor: ew-resize;
+}
+
+.ra-app-window__handle--t:hover, .ra-app-window__handle--b:hover,
+.ra-app-window__handle--l:hover, .ra-app-window__handle--r:hover {
+  background: token-mix('accent', 35%);
+}
+
+.ra-app-window__handle--tl {
+  top: -4px;
+  left: -4px;
+  cursor: nwse-resize;
+}
+
+.ra-app-window__handle--tr {
+  top: -4px;
+  right: -4px;
+  cursor: nesw-resize;
+}
+
+.ra-app-window__handle--bl {
+  bottom: -4px;
+  left: -4px;
+  cursor: nesw-resize;
+}
+
+.ra-app-window__handle--tl, .ra-app-window__handle--tr, .ra-app-window__handle--bl {
+  width: 14px;
+  height: 14px;
+}
+
+.ra-app-window__handle--br {
+  bottom: -2px;
+  right: -2px;
+  width: 18px;
+  height: 18px;
+  cursor: nwse-resize;
+  display: flex;
+  align-items: flex-end;
+  justify-content: flex-end;
+  padding: 2px;
+}
+
+.ra-app-window__grip {
+  opacity: 0.6;
+  pointer-events: none;
+}
+
+.ra-app-window__handle--br:hover .ra-app-window__grip {
+  opacity: 1;
+}
+
+// Title bar
+.ra-title-bar {
+  height: 34px;
+  border-bottom: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border-top-left-radius: var(--radius-frame);
+  border-top-right-radius: var(--radius-frame);
+  flex-shrink: 0;
+  padding: 0 6px 0 var(--page-pad);
+  background: var(--bg-bar);
+}
+
+.ra-title-bar__left {
+  ra-flex-row(8px)
+}
+
+.ra-title-bar__dot {
+  background: var(--accent);
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+}
+
+.ra-title-bar__name {
+  font-weight: 700;
+  color: var(--text-primary);
+  font-size: var(--size-medium);
+  letter-spacing: 0;
+}
+
+.ra-title-bar__size {
+  font-size: var(--size-base);
+  font-weight: 600;
+  color: var(--text-muted);
+  background: token-mix('text-on-accent', 6%);
+  padding: 2px 6px;
+  border-radius: var(--radius-chip);
+  margin-left: 4px;
+}
+
+.ra-title-bar__controls {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.ra-title-bar__btn {
+  width: 24px;
+  height: 24px;
+  border-radius: var(--radius-chip);
+  border: none;
+  background: transparent;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: all 0.12s;
+}
+
+.ra-title-bar__btn:hover {
+  background: token-mix('text-on-accent', 10%);
+}
+
+.ra-title-bar__btn svg {
+  width: 12px;
+  height: 12px;
+  fill: none;
+  stroke: var(--icon-window-controls);
+  stroke-width: 1.3;
+}
+
+.ra-title-bar__btn--close:hover {
+  background: var(--status-danger);
+}
+
+.ra-title-bar__btn--close:hover svg {
+  stroke: var(--text-on-tile);
+}
+
+// Every letter of Roboto Mono is equally wide, so a small window needs them closer together.
+.ra-app-window.is-compact {
+  --page-pad: 16px;
+  letter-spacing: var(--tracking-title);
+}

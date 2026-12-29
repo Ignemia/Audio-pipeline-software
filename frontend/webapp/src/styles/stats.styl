@@ -1,0 +1,123 @@
+// Stats: six coloured tiles.
+
+.ra-stats {
+  display: grid;
+  flex: 1 1 0;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-rows: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+  min-height: 0;
+  padding: 24px var(--page-pad);
+  background: var(--bg-window);
+}
+
+.ra-stat-tile {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  padding: 18px 20px 10px;
+  border-radius: var(--radius-window);
+  background: var(--tile-colour);
+  color: var(--text-on-tile);
+}
+
+.ra-stat-tile__title {
+  align-self: flex-start;
+  height: 24px;
+  padding: 0 12px;
+  border-radius: var(--radius-pill);
+  background: var(--text-on-tile);
+  color: var(--tile-colour);
+  font-size: var(--size-base);
+  font-weight: 700;
+  line-height: 24px;
+}
+
+.ra-stat-tile__main {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin-top: 18px;
+  white-space: nowrap;
+}
+
+.ra-stat-tile__value {
+  font-size: var(--size-figure);
+  font-weight: 600;
+  letter-spacing: -1.5px;
+  line-height: 58px;
+}
+
+.ra-stat-tile__unit {
+  font-size: var(--size-title);
+  font-weight: 600;
+}
+
+// Dotted line: resting the mouse here explains the word.
+.ra-stat-tile__label {
+  font-size: var(--size-medium);
+  font-weight: 600;
+  text-decoration: underline dotted token-mix('text-on-tile', 45%);
+  text-underline-offset: 3px;
+  align-self: flex-start;
+  cursor: help;
+}
+
+.ra-stat-tile__row-name {
+  text-decoration: underline dotted token-mix('text-on-tile', 45%);
+  text-underline-offset: 3px;
+}
+
+.ra-stat-tile__row {
+  cursor: help;
+  ra-flex-row(10px)
+  justify-content: space-between;
+  height: 35px; // 34 and the line above it
+  border-top: 1px solid token-mix('text-on-tile', 20%);
+  font-size: var(--size-base);
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.ra-stat-tile__rows {
+  margin-top: auto;
+}
+
+.ra-stat-tile__row-value {
+  font-weight: 700;
+}
+
+// Tight spacing: in a small window, and in one that is too low for the rows.
+.ra-stats.is-tight {
+  gap: 10px;
+  padding-top: 12px;
+  padding-bottom: 12px;
+}
+
+.ra-stats.is-tight .ra-stat-tile {
+  padding: 10px 14px 4px;
+}
+
+// Smaller type and corners: only in the small window.
+.ra-app-window.is-compact .ra-stat-tile {
+  border-radius: var(--radius-tile);
+}
+
+.ra-stats.is-tight .ra-stat-tile__title {
+  height: 18px;
+  line-height: 18px;
+}
+
+.ra-stats.is-tight .ra-stat-tile__main {
+  margin-top: 6px;
+}
+
+.ra-app-window.is-compact .ra-stat-tile__value {
+  font-size: var(--size-figure-small);
+  letter-spacing: -0.5px;
+  line-height: 30px;
+}
+
+.ra-stats.is-tight .ra-stat-tile__row {
+  height: 21px;
+}

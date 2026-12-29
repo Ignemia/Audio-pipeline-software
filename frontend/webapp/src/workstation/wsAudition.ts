@@ -1,102 +1,43 @@
-// Port of the bridge audition / general-monitor logic (master chain, solo, multi, AEC guard).
-import { NODE_CATALOG_META } from '../constants/pipelineDefaults';
-import type { NodeId } from '../types/pipeline';
-import { showToast } from './wsBridge';
-import { apiCall, dataOf, isSuccess } from './wsHttp';
-import {
-  activeNodes,
-  ALL_CANVAS_NODES,
-  bridge,
-  graphEdges,
-  isNodeLocked,
-  nodeStates,
-  popup,
-  ui,
-  type AuditionSelection,
-} from './wsState';
+// Audition and general monitor logic: master chain, solo, multi, echo canceller guard.
+import { API_PATHS } from '../constants/apiPaths';
+import { computed, reactive } from 'vue';
+import { MASTER_AUDITION } from '../constants/auditionConstants';
+import { LOCKED_NODE_TEXT } from '../constants/testEnvironment';
+import type { AuditionMode, AuditionState, NodeId } from '../types/pipeline';
+import { isNodeLocked } from './appFacts';
+import { formatAuditionSelectionLabel } from './auditionLabel';
+import { auditionModeOf } from './auditionAnswer';
+import { tellChangeWarning } from './changeWarning';
+import { connection } from './connection';
+import { signalOrder, wiredChain } from './graphOrder';
+import { showToast } from './toast';
+import { apiCall, dataOf, failureText, isSuccess, messageOf, REFUSED_TEXT } from './wsHttp';
+import { activeNodes, ALL_CANVAS_NODES, graphEdges, nodeStates, popup, ui } from './wsState';
+import { liveMonitor } from './wsTransport';
 
+/** What is heard, and the selection it goes back to. Only this module changes it. */
+export const listening = reactive({
+  generalMonitorCustom: false,
+  generalMonitorIds: new Set<string>(),
+  keepAecOnMonitor: true,
+  activeAudition: MASTER_AUDITION as AuditionState,
+  auditionGuarded: false, // the echo canceller guards the node that is heard
+});
+
+/** The nodes on the canvas that can be heard. */
 function getActiveUnlockedNodes(): string[] {
   return ALL_CANVAS_NODES.filter((nid) => activeNodes.has(nid) && !isNodeLocked(nid));
 }
 
-function kahnSortNodeIds(eligibleIds: string[]): string[] {
-  const eligibleSet = new Set(eligibleIds);
-  if (eligibleSet.size === 0) return [];
-  const inDegree = new Map<string, number>();
-  const adjacency = new Map<string, string[]>();
-  const rank = new Map<string, number>();
-  ALL_CANVAS_NODES.forEach((id, idx) => rank.set(id, idx));
-  const byRank = (a: string, b: string): number => (rank.get(a) ?? 999) - (rank.get(b) ?? 999);
-  for (const id of eligibleSet) {
-    inDegree.set(id, 0);
-    adjacency.set(id, []);
-  }
-  for (const edge of graphEdges.value) {
-    const src = edge.fromNode;
-    const dst = edge.toNode;
-    if (src !== dst && eligibleSet.has(src) && eligibleSet.has(dst)) {
-      adjacency.get(src)!.push(dst);
-      inDegree.set(dst, (inDegree.get(dst) ?? 0) + 1);
-    }
-  }
-  const queue: string[] = [];
-  for (const [id, deg] of inDegree.entries()) if (deg === 0) queue.push(id);
-  queue.sort(byRank);
-  const ordered: string[] = [];
-  while (queue.length > 0) {
-    const curr = queue.shift()!;
-    ordered.push(curr);
-    const neighbors = [...(adjacency.get(curr) ?? [])].sort(byRank);
-    for (const nxt of neighbors) {
-      const nextDeg = (inDegree.get(nxt) ?? 0) - 1;
-      inDegree.set(nxt, nextDeg);
-      if (nextDeg === 0) {
-        queue.push(nxt);
-        queue.sort(byRank);
-      }
-    }
-  }
-  return ordered;
-}
-
+/** The nodes wired between microphone and output. */
 export function computeMasterWiredNodeIds(): string[] {
-  const eligible = getActiveUnlockedNodes();
-  const eligibleSet = new Set(eligible);
-  if (!eligibleSet.has('input') || !eligibleSet.has('output')) return [];
-  const fwd = new Map<string, string[]>();
-  const rev = new Map<string, string[]>();
-  for (const id of eligibleSet) {
-    fwd.set(id, []);
-    rev.set(id, []);
-  }
-  for (const edge of graphEdges.value) {
-    if (eligibleSet.has(edge.fromNode) && eligibleSet.has(edge.toNode)) {
-      fwd.get(edge.fromNode)!.push(edge.toNode);
-      rev.get(edge.toNode)!.push(edge.fromNode);
-    }
-  }
-  const walk = (start: string, graph: Map<string, string[]>): Set<string> => {
-    const seen = new Set<string>();
-    const stack = [start];
-    while (stack.length > 0) {
-      const curr = stack.pop()!;
-      if (seen.has(curr)) continue;
-      seen.add(curr);
-      for (const nxt of graph.get(curr) || []) stack.push(nxt);
-    }
-    return seen;
-  };
-  const fromInput = walk('input', fwd);
-  if (!fromInput.has('output')) return [];
-  const toOutput = walk('output', rev);
-  const orderedAll = kahnSortNodeIds(eligible);
-  if (orderedAll.length === eligible.length) return orderedAll.filter((id) => toOutput.has(id));
-  return Array.from(toOutput);
+  return wiredChain(getActiveUnlockedNodes(), graphEdges.value, 'input', 'output');
 }
 
+/** The wanted nodes in signal order, unwired ones last. */
 function orderNodeIdsByGraph(nodeIds: string[]): string[] {
   const wanted = new Set(nodeIds);
-  const ordered = kahnSortNodeIds(getActiveUnlockedNodes()).filter((id) => wanted.has(id));
+  const ordered = signalOrder(getActiveUnlockedNodes(), graphEdges.value).filter((id) => wanted.has(id));
   const seen = new Set(ordered);
   for (const id of nodeIds) {
     if (!seen.has(id) && activeNodes.has(id as NodeId) && !isNodeLocked(id)) {
@@ -107,10 +48,12 @@ function orderNodeIdsByGraph(nodeIds: string[]): string[] {
   return ordered;
 }
 
+/** The nodes that are heard now. */
 export function getAppliedMonitorNodeIds(): Set<string> {
-  const aud = bridge.activeAudition || { mode: 'output', selected_node_ids: ['output'] };
+  const aud = listening.activeAudition || MASTER_AUDITION;
   const ids = Array.isArray(aud.selected_node_ids) ? aud.selected_node_ids : [];
   const mode = aud.mode || 'output';
+  /** True for a node that can be heard. */
   const isUsable = (id: string): boolean => activeNodes.has(id as NodeId) && !isNodeLocked(id);
   if (mode === 'output') return new Set(computeMasterWiredNodeIds());
   if (mode === 'input') return new Set(isUsable('input') ? ['input'] : []);
@@ -118,98 +61,150 @@ export function getAppliedMonitorNodeIds(): Set<string> {
   return new Set(ids.filter(isUsable));
 }
 
-function displayName(nid: string): string {
-  const meta = NODE_CATALOG_META[nid as NodeId];
-  return meta ? meta.title : nid;
+/** What the status bar says is heard. */
+export const auditionPillText = computed((): string => {
+  const label = formatAuditionSelectionLabel(listening.activeAudition);
+  return listening.auditionGuarded ? `${label} (Echo Guard)` : label;
+});
+
+/** Note what is heard from now on, and whether the echo canceller guards it. */
+function select(selection: AuditionState, guarded = false): void {
+  listening.activeAudition = selection;
+  listening.auditionGuarded = guarded;
 }
 
-export function formatAuditionSelectionLabel(aud: AuditionSelection | null): string | null {
-  if (!aud || typeof aud !== 'object') return null;
-  const ids = Array.isArray(aud.selected_node_ids) ? aud.selected_node_ids : [];
-  if (aud.mode === 'output') return 'Master Output';
-  if (aud.mode === 'input') return 'Mic Input';
-  if (aud.mode === 'solo' && ids.length === 1) return `Solo (Mic Input → ${displayName(ids[0])})`;
-  if (aud.mode === 'multi') {
-    if (ids.length === 0) return 'Raw Bypass (No Nodes)';
-    return `Chain (${ids.map(displayName).join(' → ')})`;
-  }
-  if (ids.length > 0) return `Chain (${ids.map(displayName).join(' → ')})`;
-  return typeof aud.label === 'string' ? aud.label : null;
+/** What is heard, and the own selection it goes back to when a dialog closes. */
+interface HeardState {
+  audition: AuditionState;
+  isGuarded: boolean;
+  ownIds: string[] | null; // null: the whole chain
 }
 
-function setPill(label: string | null): void {
-  bridge.auditionPillText = String(label || 'Master Output');
+/** What the page shows as heard now. */
+function shownState(): HeardState {
+  return {
+    audition: listening.activeAudition,
+    isGuarded: listening.auditionGuarded,
+    ownIds: listening.generalMonitorCustom ? [...listening.generalMonitorIds] : null,
+  };
 }
 
-export async function syncAudition(nodeIds: string[], explicitMode: string | null = null): Promise<boolean> {
-  if (!bridge.online) return false;
-  const reqSeq = ++bridge.auditionRequestSeq;
+let accepted = shownState(); // what the app last said yes to
+let newestRequest = 0;
+let lastRequest: Promise<boolean> | null = null; // null while the app owes no answer
+
+/** Show again what is really heard, and say why the choice did not work. */
+function takeBack(reason: string): boolean {
+  select(accepted.audition, accepted.isGuarded);
+  listening.generalMonitorCustom = accepted.ownIds !== null;
+  listening.generalMonitorIds.clear();
+  for (const id of accepted.ownIds ?? []) listening.generalMonitorIds.add(id);
+  showToast(`What you hear was not changed. ${reason}`, 'error');
+  return false;
+}
+
+/** Send one selection; an answer to an older one than the newest is noted but not shown. */
+async function sendAudition(request: number, payload: Record<string, unknown>, wanted: HeardState): Promise<boolean> {
+  if (request !== newestRequest) return false; // a newer choice waits, this one was never heard
   try {
-    const payload: Record<string, unknown> = { selected_node_ids: nodeIds };
-    if (explicitMode) payload.mode = explicitMode;
-    const res = await apiCall('POST', '/api/audition', payload);
-    if (!res.ok) return false;
-    if (reqSeq !== bridge.auditionRequestSeq) return false;
+    const res = await apiCall('POST', API_PATHS.audition, payload);
+    const isNewest = request === newestRequest;
+    if (!isSuccess(res)) return isNewest && takeBack(messageOf(res, REFUSED_TEXT));
     const data = dataOf(res);
-    if (isSuccess(res) && data) {
-      bridge.activeAudition = {
-        mode: typeof data.mode === 'string' && data.mode ? data.mode : explicitMode || 'output',
-        selected_node_ids: Array.isArray(data.selected_node_ids) ? (data.selected_node_ids as string[]) : [],
-      };
-      const formatted = formatAuditionSelectionLabel(bridge.activeAudition);
-      if (formatted) setPill(formatted);
+    const audition = data ? {
+      mode: auditionModeOf(data.mode, wanted.audition.mode ?? 'output'),
+      selected_node_ids: Array.isArray(data.selected_node_ids) ? (data.selected_node_ids as string[]) : [],
+    } : wanted.audition;
+    accepted = { ...wanted, audition };
+    if (isNewest) {
+      listening.activeAudition = audition;
+      tellChangeWarning(res);
     }
-    return true;
-  } catch {
-    return false;
+    return isNewest;
+  } catch (err) {
+    return request === newestRequest && takeBack(failureText(err));
   }
 }
 
-function setMulti(ordered: string[], sync: boolean): void {
-  bridge.activeAudition = { mode: 'multi', selected_node_ids: ordered };
-  setPill(formatAuditionSelectionLabel(bridge.activeAudition) || 'Raw Bypass (No Nodes)');
-  if (sync) void syncAudition(ordered, 'multi');
+/** Send a selection once the ones before it are answered; of those that wait only the newest is sent. */
+async function queueAudition(payload: Record<string, unknown>): Promise<boolean> {
+  const request = ++newestRequest;
+  const wanted = shownState();
+  /** Send this choice. */
+  const send = (): Promise<boolean> => sendAudition(request, payload, wanted);
+  const sent = lastRequest ? lastRequest.then(send) : send();
+  lastRequest = sent;
+  const isAccepted = await sent;
+  if (lastRequest === sent) lastRequest = null;
+  return isAccepted;
 }
 
+/**
+ * Tell the app what to monitor and take over its answer. One request at a time, so that quick clicks
+ * arrive in their order. A preview is played, but not saved as the user's own choice.
+ */
+export async function syncAudition(
+  nodeIds: string[], explicitMode: AuditionMode | null = null, isPreview = false,
+): Promise<boolean> {
+  if (!connection.online) return false;
+  const payload: Record<string, unknown> = { selected_node_ids: nodeIds };
+  if (explicitMode) payload.mode = explicitMode;
+  if (isPreview) payload.preview = true;
+  return queueAudition(payload);
+}
+
+/** Show the chosen nodes as the chain that is heard. */
+function showChain(ordered: string[]): void {
+  select({ mode: 'multi', selected_node_ids: ordered });
+}
+
+/** Hear the chosen nodes as a chain. */
+function hearChain(ordered: string[]): void {
+  showChain(ordered);
+  void syncAudition(ordered, 'multi');
+}
+
+/** Hear the whole chain again. */
 function setMaster(): void {
-  bridge.activeAudition = { mode: 'output', selected_node_ids: ['output'] };
-  setPill('Master Output');
-  void syncAudition(['output']);
+  select(MASTER_AUDITION);
+  void syncAudition(MASTER_AUDITION.selected_node_ids);
 }
 
+/** Add a node to what is monitored, or take it out. */
 export function toggleGeneralMonitorNode(nodeType: NodeId): boolean {
   if (isNodeLocked(nodeType)) {
-    showToast(`'${nodeType}' is locked in Implemented-Only Test Env.`, 'error');
+    showToast(LOCKED_NODE_TEXT.refusal(nodeType), 'error');
     return false;
   }
   if (!activeNodes.has(nodeType)) return false;
-  if (!bridge.generalMonitorCustom) {
-    bridge.generalMonitorIds.clear();
-    for (const nid of getAppliedMonitorNodeIds()) bridge.generalMonitorIds.add(nid);
-    bridge.generalMonitorCustom = true;
+  if (!listening.generalMonitorCustom) {
+    listening.generalMonitorIds.clear();
+    for (const nid of getAppliedMonitorNodeIds()) listening.generalMonitorIds.add(nid);
+    listening.generalMonitorCustom = true;
   }
-  if (bridge.generalMonitorIds.has(nodeType)) bridge.generalMonitorIds.delete(nodeType);
-  else bridge.generalMonitorIds.add(nodeType);
+  if (listening.generalMonitorIds.has(nodeType)) listening.generalMonitorIds.delete(nodeType);
+  else listening.generalMonitorIds.add(nodeType);
   const masterIds = computeMasterWiredNodeIds();
   const matchesMaster =
     masterIds.length > 0 &&
-    bridge.generalMonitorIds.size === masterIds.length &&
-    masterIds.every((id) => bridge.generalMonitorIds.has(id));
+    listening.generalMonitorIds.size === masterIds.length &&
+    masterIds.every((id) => listening.generalMonitorIds.has(id));
   if (matchesMaster) {
-    bridge.generalMonitorCustom = false;
-    bridge.generalMonitorIds.clear();
+    listening.generalMonitorCustom = false;
+    listening.generalMonitorIds.clear();
     setMaster();
     return true;
   }
-  setMulti(orderNodeIdsByGraph(Array.from(bridge.generalMonitorIds)), true);
+  hearChain(orderNodeIdsByGraph(Array.from(listening.generalMonitorIds)));
   return true;
 }
 
+/** Hear the node whose settings open, behind the echo canceller if that guards; the own choice stays saved. */
 export function enterPopupAudition(type: NodeId): boolean {
   const aec = nodeStates.aec;
   const canGuardWithAec =
-    bridge.monitorEnabled &&
-    bridge.keepAecOnMonitor &&
+    liveMonitor.monitorEnabled &&
+    listening.keepAecOnMonitor &&
     activeNodes.has('aec') &&
     Boolean(aec) &&
     !aec.bypassed &&
@@ -219,71 +214,123 @@ export function enterPopupAudition(type: NodeId): boolean {
   if (canGuardWithAec) {
     const guardedIds = type === 'input' ? ['input', 'aec'] : ['input', 'aec', type];
     const ordered = orderNodeIdsByGraph(guardedIds);
-    bridge.activeAudition = { mode: 'multi', selected_node_ids: ordered };
-    const label = formatAuditionSelectionLabel(bridge.activeAudition);
-    if (label) setPill(`${label} (AEC Guard)`);
-    void syncAudition(ordered, 'multi');
+    select({ mode: 'multi', selected_node_ids: ordered }, true);
+    void syncAudition(ordered, 'multi', true);
     return true;
   }
-  if (type === 'output') bridge.activeAudition = { mode: 'output', selected_node_ids: ['output'] };
-  else if (type === 'input') bridge.activeAudition = { mode: 'input', selected_node_ids: ['input'] };
-  else bridge.activeAudition = { mode: 'solo', selected_node_ids: [type] };
-  const label = formatAuditionSelectionLabel(bridge.activeAudition);
-  if (label) setPill(label);
-  void syncAudition([type]);
+  if (type === 'output') select(MASTER_AUDITION);
+  else if (type === 'input') select({ mode: 'input', selected_node_ids: ['input'] });
+  else select({ mode: 'solo', selected_node_ids: [type] });
+  void syncAudition([type], null, true);
   return true;
 }
 
+/** Keep or drop the echo canceller while one node is heard. */
 export function toggleKeepAecOnMonitor(enabled: boolean): boolean {
-  bridge.keepAecOnMonitor = Boolean(enabled);
+  listening.keepAecOnMonitor = Boolean(enabled);
   if (popup.nodeType) enterPopupAudition(popup.nodeType);
   return true;
 }
 
+/** Go back to what was monitored outside the dialog. */
 export function restoreGeneralMonitor(): boolean {
-  if (bridge.generalMonitorCustom) {
-    for (const nid of Array.from(bridge.generalMonitorIds)) {
-      if (!activeNodes.has(nid as NodeId) || isNodeLocked(nid)) bridge.generalMonitorIds.delete(nid);
+  if (listening.generalMonitorCustom) {
+    for (const nid of Array.from(listening.generalMonitorIds)) {
+      if (!activeNodes.has(nid as NodeId) || isNodeLocked(nid)) listening.generalMonitorIds.delete(nid);
     }
-    setMulti(orderNodeIdsByGraph(Array.from(bridge.generalMonitorIds)), true);
+    hearChain(orderNodeIdsByGraph(Array.from(listening.generalMonitorIds)));
     return true;
   }
   setMaster();
   return true;
 }
 
-export function resetAuditionToMaster(): boolean {
-  bridge.generalMonitorCustom = false;
-  bridge.generalMonitorIds.clear();
+/** The own selection outside the dialogs; null for the whole chain. */
+export function ownSelection(): string[] | null {
+  return listening.generalMonitorCustom ? [...listening.generalMonitorIds] : null;
+}
+
+/** Go back to an own selection noted before. */
+export function returnToSelection(ids: string[] | null): boolean {
+  listening.generalMonitorCustom = ids !== null;
+  listening.generalMonitorIds.clear();
+  for (const id of ids ?? []) listening.generalMonitorIds.add(id);
+  ui.selectedNodeId = null;
   return restoreGeneralMonitor();
 }
 
-export function onGraphTopologyChanged(allowSync = true): boolean {
-  for (const nid of Array.from(bridge.generalMonitorIds)) {
-    if (!activeNodes.has(nid as NodeId) || isNodeLocked(nid)) bridge.generalMonitorIds.delete(nid);
+/** Forget the own selection and hear the whole chain. */
+export function resetAuditionToMaster(): boolean {
+  listening.generalMonitorCustom = false;
+  listening.generalMonitorIds.clear();
+  return restoreGeneralMonitor();
+}
+
+/** Take the nodes this environment locks out of the own selection. */
+export function dropLockedNodes(): void {
+  for (const nid of Array.from(listening.generalMonitorIds)) {
+    if (isNodeLocked(nid)) listening.generalMonitorIds.delete(nid);
   }
-  if (bridge.generalMonitorCustom && !popup.nodeType) {
-    setMulti(orderNodeIdsByGraph(Array.from(bridge.generalMonitorIds)), allowSync && bridge.online && !bridge.isHydrating);
+}
+
+/** Drop nodes that are gone from the selection and order it again. */
+export function onGraphTopologyChanged(): boolean {
+  for (const nid of Array.from(listening.generalMonitorIds)) {
+    if (!activeNodes.has(nid as NodeId) || isNodeLocked(nid)) listening.generalMonitorIds.delete(nid);
+  }
+  if (listening.generalMonitorCustom && !popup.nodeType) {
+    const ordered = orderNodeIdsByGraph(Array.from(listening.generalMonitorIds));
+    if (connection.isHydrating) showChain(ordered);
+    else hearChain(ordered);
   }
   return true;
 }
 
-export function syncAuditionStateFromServer(aud: Record<string, unknown>): boolean {
-  if (!aud || !Array.isArray(aud.selected_node_ids)) return false;
-  const ids = aud.selected_node_ids as string[];
+/** Take over what the app says is monitored. */
+export function syncAuditionStateFromServer(aud: AuditionState | null): boolean {
+  if (!aud) return false;
+  const ids = aud.selected_node_ids;
   ui.selectedNodeId = null;
-  bridge.generalMonitorIds.clear();
+  listening.generalMonitorIds.clear();
   if (aud.mode === 'multi') {
-    bridge.generalMonitorCustom = true;
-    for (const nid of ids) bridge.generalMonitorIds.add(nid);
-    bridge.activeAudition = { mode: 'multi', selected_node_ids: [...ids] };
+    listening.generalMonitorCustom = true;
+    for (const nid of ids) listening.generalMonitorIds.add(nid);
+    select({ mode: 'multi', selected_node_ids: [...ids] });
   } else {
-    bridge.generalMonitorCustom = false;
-    bridge.activeAudition = { mode: typeof aud.mode === 'string' && aud.mode ? aud.mode : 'output', selected_node_ids: [...ids] };
+    listening.generalMonitorCustom = false;
+    select({ mode: aud.mode, selected_node_ids: [...ids] });
     if (aud.mode === 'solo' && ids.length === 1) ui.selectedNodeId = ids[0];
   }
-  const formatted = formatAuditionSelectionLabel(bridge.activeAudition);
-  if (formatted) setPill(formatted);
-  else if (typeof aud.label === 'string') setPill(aud.label);
+  accepted = shownState();
+  return true;
+}
+
+/** Take over the saved choice for when the open dialog closes; what is heard stays. */
+function adoptOwnSelection(saved: AuditionState): boolean {
+  const { activeAudition, auditionGuarded } = listening;
+  const { selectedNodeId } = ui;
+  const { audition, isGuarded } = accepted;
+  syncAuditionStateFromServer(saved);
+  accepted = { ...accepted, audition, isGuarded };
+  select(activeAudition, auditionGuarded);
+  ui.selectedNodeId = selectedNodeId;
+  return true;
+}
+
+/** True when both are the same choice. */
+function isSameAudition(one: AuditionState, other: AuditionState): boolean {
+  return one.mode === other.mode && one.selected_node_ids.join() === other.selected_node_ids.join();
+}
+
+/**
+ * Take over the saved choice of the user. The app may still play the node of a dialog that was open when
+ * its page went away: without a dialog here it goes back to the saved choice. An open dialog stays heard.
+ */
+export function adoptSavedAudition(saved: AuditionState | null, heard: AuditionState | null): boolean {
+  if (popup.nodeType && saved) return adoptOwnSelection(saved);
+  if (!saved || !heard || isSameAudition(saved, heard)) return syncAuditionStateFromServer(heard ?? saved);
+  syncAuditionStateFromServer(saved);
+  accepted = { ...accepted, audition: heard };
+  void queueAudition({ selected_node_ids: saved.selected_node_ids, mode: saved.mode });
   return true;
 }

@@ -1,0 +1,148 @@
+// Compare: the page, its bar and the room for the chosen take.
+
+.ra-compare {
+  display: flex;
+  ra-fill-column()
+  background: var(--bg-window);
+}
+
+.ra-compare__key {
+  border-radius: var(--radius-pill);
+  font-size: var(--size-base);
+  background: var(--bg-control);
+  color: var(--text-on-accent);
+  padding: 2px 6px;
+}
+
+.ra-compare__bar {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  height: 48px;
+  padding: 0 var(--page-pad);
+  border-bottom: 1px solid var(--border-default);
+  background: var(--bg-bar);
+}
+
+.ra-compare__tag {
+  font-size: var(--size-base);
+  font-weight: 700;
+  color: var(--status-success);
+  background: token-mix('status-success', 12%);
+  border: 1px solid token-mix('status-success', 30%);
+  padding: 3px 10px;
+  border-radius: var(--radius-pill);
+  text-transform: uppercase;
+  letter-spacing: 0.4px;
+}
+
+.ra-compare__shortcuts {
+  font-size: var(--size-base);
+  color: var(--text-muted);
+  ra-flex-row(10px)
+}
+
+.ra-compare__layout {
+  display: grid;
+  flex: 1 1 0;
+  grid-template-columns: 300px minmax(0, 1fr);
+  min-height: 0;
+}
+
+.ra-compare__workspace {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  padding: 16px var(--page-pad) 16px 20px;
+  overflow-y: auto;
+}
+
+.ra-compare__content {
+  display: flex;
+  ra-fill-column()
+  gap: 12px;
+}
+
+.ra-compare__empty {
+  margin: auto;
+  max-width: 480px;
+  text-align: center;
+  background: var(--bg-surface);
+  border-radius: var(--radius-window);
+  padding: 36px 28px;
+}
+
+.ra-compare__empty h2 {
+  font-size: var(--size-headline);
+  margin-bottom: 10px;
+  color: var(--text-on-accent);
+}
+
+.ra-compare__empty p {
+  font-size: var(--size-large);
+  color: var(--text-muted);
+  line-height: 1.6;
+  margin-bottom: 20px;
+}
+
+.ra-compare__tracks {
+  display: grid;
+  flex: none;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 12px;
+}
+
+.ra-compare__kpis {
+  display: grid;
+  flex: none;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.ra-compare__notice {
+  margin: 0 0 8px;
+  font-size: var(--size-medium);
+  color: var(--status-warning);
+}
+
+.is-compact .ra-compare__bar {
+  display: none;
+}
+
+.is-compact .ra-compare__layout {
+  grid-template-columns: 196px minmax(0, 1fr);
+}
+
+.is-compact .ra-compare__workspace {
+  padding: 10px var(--page-pad) 10px 10px;
+}
+
+.is-compact .ra-compare__content {
+  gap: 8px;
+}
+
+.is-compact .ra-compare__empty {
+  padding: 22px;
+}
+
+.is-split .ra-compare__tracks {
+  flex: 1 1 0;
+  min-height: 0;
+}
+
+.is-compact .ra-compare__tracks {
+  flex: 1 1 0;
+  gap: 8px;
+  min-height: 0;
+}
+
+// A narrower window: three numbers in a row, and the track heads drop their words so the names fit.
+.is-narrow .ra-compare__kpis, .is-compact .ra-compare__kpis {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+// Track badges, WAV links and Refresh keep their sign and drop their word, so names and the title fit
+.is-narrow .ra-compact-word, .is-compact .ra-compare .ra-compact-word {
+  display: none;
+}

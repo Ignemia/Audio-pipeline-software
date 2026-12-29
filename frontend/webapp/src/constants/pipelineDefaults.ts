@@ -1,10 +1,16 @@
-import { MonitorOutputDeviceCatalog } from '../audio/MonitorOutputDeviceCatalog';
-import { CompressorUiConstants, LimiterUiConstants } from './dspUiConstants';
-import { DEFAULT_CURVE_TYPE } from './eqCurveTypes';
-import { DEFAULT_BANDS, NAMED_BANDS } from './eqLimits';
-import type { GlobalState, GraphEdge, NodeId, NodeMeta, NodePositionMap, NodeStateMap } from '../types/pipeline';
+import { DEFAULT_BLOCK_SAMPLES } from './audioConstants.ts';
+import { CompressorUiConstants } from './compressorUiConstants.ts';
+import { HpfUiConstants } from './hpfUiConstants.ts';
+import { DETECT_MODE_RMS } from './levelDetectorChoices.ts';
+import { LimiterUiConstants } from './limiterUiConstants.ts';
+import { DEFAULT_MIC_SYSTEM } from './micConstants.ts';
+import { DEFAULT_CURVE_TYPE } from './eqCurveTypes.ts';
+import { DEFAULT_BANDS, NAMED_BANDS } from './eqLimits.ts';
+import type { TypedNodeSettings } from '../types/nodeSettings.ts';
+import type { GlobalState, GraphEdge, NodeId, NodeMeta, NodePositionMap, NodeStateMap } from '../types/pipeline.ts';
 
-export const SETTINGS_SCHEMA_FALLBACK_VERSION = 9;
+// Speaker id of the echo canceller that follows the Windows default playback device.
+export const DEFAULT_SPEAKER_ID = 'default';
 
 export const WIN_BOUNDS = {
   MIN_W: 720,
@@ -44,34 +50,38 @@ export const CANONICAL_MAIN_CHAIN: readonly NodeId[] = [
   'output',
 ];
 
+/** The nodes of a new setup, in signal order. */
+export const DEFAULT_CHAIN: readonly NodeId[] = CANONICAL_MAIN_CHAIN.filter((id) => id !== 'anc_filter');
+
 export const NODE_CATALOG_META: Record<NodeId, NodeMeta> = {
-  input: { id: 'input', domId: 'node-input', title: 'Mic Input', cardTitle: 'Mic Input', category: 'io', pins: 'out', removable: false },
-  anc_input: { id: 'anc_input', domId: 'node-anc-input', title: 'ANC Mic Input', cardTitle: 'ANC Mic Input', category: 'io', pins: 'out', removable: true },
-  anc_filter: { id: 'anc_filter', domId: 'node-anc-filter', title: 'ANC Filter', cardTitle: 'ANC Filter', category: 'filter', pins: 'two-in', removable: true },
-  aec: { id: 'aec', domId: 'node-aec', title: 'Echo Cancellation', cardTitle: 'Echo Cancellation', category: 'echo', pins: 'in-out', removable: true },
-  gate: { id: 'gate', domId: 'node-gate', title: 'Noise Gate', cardTitle: 'Noise Gate', category: 'dynamics', pins: 'in-out', removable: true },
-  speech_gate: { id: 'speech_gate', domId: 'node-speech-gate', title: 'Speech Gate (VAD)', cardTitle: 'Speech Gate', category: 'ai', pins: 'in-out', removable: true },
-  denoise: { id: 'denoise', domId: 'node-denoise', title: 'AI Denoise', cardTitle: 'AI Denoise', category: 'ai', pins: 'in-out', removable: true },
-  hpf: { id: 'hpf', domId: 'node-hpf', title: 'High-Pass Filter', cardTitle: 'High-Pass', category: 'filter', pins: 'in-out', removable: true },
-  comp: { id: 'comp', domId: 'node-comp', title: 'Compressor', cardTitle: 'Compressor', category: 'dynamics', pins: 'in-out', removable: true },
-  eq: { id: 'eq', domId: 'node-eq', title: 'Graphic EQ', cardTitle: 'Graphic EQ', category: 'filter', pins: 'in-out', removable: true },
-  limiter: { id: 'limiter', domId: 'node-limiter', title: 'Peak Limiter', cardTitle: 'Limiter', category: 'dynamics', pins: 'in-out', removable: true },
-  output: { id: 'output', domId: 'node-output', title: 'Virtual Output', cardTitle: 'Virtual Cable', category: 'io', pins: 'in', removable: false },
+  input: { id: 'input', title: 'Mic Input', category: 'io', pins: 'out', removable: false },
+  anc_input: { id: 'anc_input', title: 'ANC Mic Input', category: 'io', pins: 'out', removable: true },
+  anc_filter: { id: 'anc_filter', title: 'ANC Filter', category: 'filter', pins: 'two-in', removable: true },
+  aec: { id: 'aec', title: 'Echo Cancelling', category: 'echo', pins: 'in-out', removable: true },
+  gate: { id: 'gate', title: 'Noise Gate', category: 'dynamics', pins: 'in-out', removable: true },
+  speech_gate: { id: 'speech_gate', title: 'Speech Gate (VAD)', category: 'ai', pins: 'in-out', removable: true },
+  denoise: { id: 'denoise', title: 'AI Denoise', category: 'ai', pins: 'in-out', removable: true },
+  hpf: { id: 'hpf', title: 'High-Pass Filter', category: 'filter', pins: 'in-out', removable: true },
+  comp: { id: 'comp', title: 'Compressor', category: 'dynamics', pins: 'in-out', removable: true },
+  eq: { id: 'eq', title: 'Graphic EQ', category: 'filter', pins: 'in-out', removable: true },
+  limiter: { id: 'limiter', title: 'Peak Limiter', category: 'dynamics', pins: 'in-out', removable: true },
+  output: { id: 'output', title: 'Virtual Output', category: 'io', pins: 'in', removable: false },
 };
 
+/** The settings every node starts with. */
 export function createDefaultNodeStates(): NodeStateMap {
   return {
     input: { dev: '', trim: 0.0, bypassed: false, dcBlock: true, phaseInvert: false, gainSmoothMs: 5.0 },
     aec: {
-      mode: 'basic', cancelSpeakerLoop: true, refDevice: 'default', aecStrength: 75, tailMs: 128,
-      delayMode: 'auto', manualDelayMs: 0, stepSize: 0.45, dtdSensitivity: 0.55, resDepthDb: 18,
+      mode: 'basic', cancelSpeakerLoop: true, refDevice: DEFAULT_SPEAKER_ID, aecStrength: 75, tailMs: 128,
+      delayMode: 'auto', manualDelayMs: 0, stepSize: 0.721875, dtdSensitivity: 0.675, resDepthDb: 16.5,
       gainFloorDb: -24, dereverbEnabled: false, dereverbStrength: 45, roomRt60Ms: 450, earlyReflectMs: 32,
       divergenceGuard: true, bypassed: false,
     },
-    anc_input: { mode: 'basic', dev: 'Realtek Audio (Rear Ambient Mic)', trim: 0.0, delayComp: 2.5, phaseInvert: false, bypassed: false },
+    anc_input: { mode: 'basic', dev: '', trim: 0.0, delayComp: 2.5, phaseInvert: false, bypassed: false },
     anc_filter: {
       mode: 'basic', strength: 85, depthDb: -18.0, phaseAlign: 0.0, leakProtect: 45,
-      filterBand: 'Full Band (40 Hz - 8 kHz)', filterOrder: '128 Taps (NLMS)', muStep: 0.015, bypassed: false,
+      filterBand: 'full', filterOrder: '128', muStep: 0.015, bypassed: false,
     },
     gate: {
       mode: 'basic', thresh: -48.0, closeThresh: -54.0, attack: 2.0, hold: 150, release: 200, floor: -40,
@@ -81,14 +91,14 @@ export function createDefaultNodeStates(): NodeStateMap {
     speech_gate: {
       mode: 'basic', preset: 'conversation', sensitivity: 50, gateMode: 'gate', failPolicy: 'fail_open',
       backend: 'silero_onnx', onThresh: 0.5, offThresh: 0.35, onsetMs: 40, hangoverMs: 300, minHoldMs: 150,
-      singingOpensGate: false, pttReleaseAlign: true, lookaheadMs: 120, attackMs: 5, releaseMs: 40,
-      smoothMs: 20, floorDb: -120, minLevelDb: -50, modelPath: '', bypassed: false,
+      pttReleaseAlign: true, lookaheadMs: 120, attackMs: 5, releaseMs: 40,
+      smoothMs: 20, floorDb: -120, minLevelDb: -50, bypassed: false,
     },
     denoise: {
-      mode: 'basic', model: 'auto', limit: 28, preset: 'balanced', failPolicy: 'dry', stabilityMs: 0,
+      mode: 'basic', model: 'auto', limit: 28, preset: 'balanced', failPolicy: 'dry', stabilityMs: 20,
       device: 'auto', gpuPriority: 'auto', bypassed: false,
     },
-    hpf: { mode: 'basic', cutoff: 85, slope: '18 dB/oct', qFactor: 0.707, bypassed: false },
+    hpf: { mode: 'basic', cutoff: 85, slope: HpfUiConstants.DEFAULT_SLOPE, qFactor: HpfUiConstants.NEUTRAL_Q, bypassed: false },
     comp: {
       mode: 'basic',
       thresh: CompressorUiConstants.DEFAULT_THRESH_DB,
@@ -101,7 +111,7 @@ export function createDefaultNodeStates(): NodeStateMap {
       whisperBoost: CompressorUiConstants.DEFAULT_WHISPER_BOOST_DB,
       yellTame: CompressorUiConstants.DEFAULT_YELL_TAME_PCT,
       targetVol: CompressorUiConstants.DEFAULT_TARGET_VOL_DB,
-      detectMode: CompressorUiConstants.DETECT_MODE_RMS,
+      detectMode: DETECT_MODE_RMS,
       rmsWindowMs: CompressorUiConstants.DEFAULT_RMS_WINDOW_MS,
       sidechainHpfHz: CompressorUiConstants.DEFAULT_SIDECHAIN_HPF_HZ,
       autoRelease: CompressorUiConstants.DEFAULT_AUTO_RELEASE,
@@ -124,23 +134,23 @@ export function createDefaultNodeStates(): NodeStateMap {
       autoRelease: LimiterUiConstants.DEFAULT_AUTO_RELEASE,
       bypassed: false,
     },
-    output: { dest: 'VB-Cable In', gain: 0.0, outputCap: 0.0, gainSmoothMs: 5.0, bypassed: false },
-  };
+    output: { gain: 0.0, outputCap: 0.0, gainSmoothMs: 5.0, bypassed: false },
+  } satisfies TypedNodeSettings;
 }
 
+/** The global settings the page starts with. */
 export function createDefaultGlobalState(): GlobalState {
   return {
     appMode: 'basic',
-    activeOverarching: 'close_balanced',
-    hardwareTier: 'high',
     gameWarning: true,
     mic: '',
-    inputDeviceIndex: null,
-    phones: MonitorOutputDeviceCatalog.DEFAULT_LABEL,
-    buffer: '128',
+    micSystem: DEFAULT_MIC_SYSTEM,
+    phones: '',
+    buffer: String(DEFAULT_BLOCK_SAMPLES),
   };
 }
 
+/** Where the cards stand at first. */
 export function createDefaultNodePositions(): NodePositionMap {
   return {
     input: { x: 57, y: 40 },
@@ -158,16 +168,9 @@ export function createDefaultNodePositions(): NodePositionMap {
   };
 }
 
+/** The wires of the default chain. */
 export function createDefaultGraphEdges(): GraphEdge[] {
-  return [
-    { id: 'def_1', fromNode: 'input', fromPin: 'pin-out', toNode: 'gate', toPin: 'pin-in', isAnc: false },
-    { id: 'def_2', fromNode: 'gate', fromPin: 'pin-out', toNode: 'aec', toPin: 'pin-in', isAnc: false },
-    { id: 'def_3', fromNode: 'aec', fromPin: 'pin-out', toNode: 'hpf', toPin: 'pin-in', isAnc: false },
-    { id: 'def_4', fromNode: 'hpf', fromPin: 'pin-out', toNode: 'speech_gate', toPin: 'pin-in', isAnc: false },
-    { id: 'def_5', fromNode: 'speech_gate', fromPin: 'pin-out', toNode: 'denoise', toPin: 'pin-in', isAnc: false },
-    { id: 'def_6', fromNode: 'denoise', fromPin: 'pin-out', toNode: 'eq', toPin: 'pin-in', isAnc: false },
-    { id: 'def_7', fromNode: 'eq', fromPin: 'pin-out', toNode: 'limiter', toPin: 'pin-in', isAnc: false },
-    { id: 'def_8', fromNode: 'limiter', fromPin: 'pin-out', toNode: 'comp', toPin: 'pin-in', isAnc: false },
-    { id: 'def_9', fromNode: 'comp', fromPin: 'pin-out', toNode: 'output', toPin: 'pin-in', isAnc: false },
-  ];
+  return DEFAULT_CHAIN.slice(1).map((toNode, index): GraphEdge => (
+    { id: `def_${index + 1}`, fromNode: DEFAULT_CHAIN[index], fromPin: 'pin-out', toNode, toPin: 'pin-in' }
+  ));
 }

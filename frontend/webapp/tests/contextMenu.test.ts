@@ -3,12 +3,12 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { menuItemsFor, type NodeMenuFacts } from '../src/constants/contextMenu.ts';
 
-const NODE: NodeMenuFacts = { isBypassed: false, isMonitored: true, isConnected: true, isRemovable: true, isLocked: false };
+const NODE: NodeMenuFacts = { isBypassed: false, isMonitored: true, isConnected: true, canConnect: true, isRemovable: true, isLocked: false };
 const actionsOf = (facts: NodeMenuFacts | null): string[] => menuItemsFor(facts).map((item) => item.action);
 const labelsOf = (facts: NodeMenuFacts): string[] => menuItemsFor(facts).map((item) => item.label);
 
 test('a filter offers every node action', () => {
-  assert.deepEqual(actionsOf(NODE), ['open', 'power', 'monitor', 'disconnect', 'remove']);
+  assert.deepEqual(actionsOf(NODE), ['open', 'power', 'monitor', 'connect', 'disconnect', 'remove']);
 });
 
 test('the microphone and the output cannot be removed', () => {
@@ -31,5 +31,5 @@ test('the labels say what a click does', () => {
 
 test('the empty canvas offers the graph actions', () => {
   assert.deepEqual(actionsOf(null), ['add', 'arrange', 'resetWiring']);
-  assert.deepEqual(menuItemsFor(null).map((item) => item.label), ['Add node', 'Auto-Arrange', 'Reset Wires']);
+  assert.deepEqual(menuItemsFor(null).map((item) => item.label), ['Add filter', 'Auto-Arrange', 'Reset Wires']);
 });

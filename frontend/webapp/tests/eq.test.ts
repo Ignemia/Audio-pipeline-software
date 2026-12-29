@@ -17,9 +17,9 @@ function fakeClock(): ThrottleClock & { advance(ms: number): void } {
     advance: (ms: number): void => {
       const end = time + ms;
       for (;;) {
-        const next = timers.filter((t) => t.at <= end).sort((a, b) => a.at - b.at)[0];
+        const next = timers.filter((timer) => timer.at <= end).sort((first, second) => first.at - second.at)[0];
         if (!next) break;
-        timers = timers.filter((t) => t !== next);
+        timers = timers.filter((timer) => timer !== next);
         time = next.at;
         next.run();
       }
@@ -66,7 +66,7 @@ test('EQ-U2: other counts are log-spaced from 20 Hz to 20 kHz', () => {
   for (const count of [3, 12, 32]) {
     const bands = bandFrequencies(count);
     assert.equal(bands.length, count);
-    bands.forEach((f, i) => assert.ok(Math.abs(f / (20 * 1000 ** (i / (count - 1))) - 1) < 0.001));
+    bands.forEach((frequency, i) => assert.ok(Math.abs(frequency / (20 * 1000 ** (i / (count - 1))) - 1) < 0.001));
   }
 });
 
@@ -80,7 +80,7 @@ test('EQ-U3: at most one update per 40 ms and the final position is sent', () =>
   }
   clock.advance(200);
   assert.ok(sent.length >= 2);
-  sent.slice(1).forEach((s, i) => assert.ok(s.at - sent[i].at >= 40));
+  sent.slice(1).forEach((sending, i) => assert.ok(sending.at - sent[i].at >= 40));
   assert.equal(sent[sent.length - 1].value, 49);
 });
 
@@ -94,7 +94,7 @@ test('EQ-U3: release sends the last position at once', () => {
   throttle.flush();
   assert.equal(sent[sent.length - 1], 2);
   clock.advance(200);
-  assert.equal(sent.filter((v) => v === 2).length, 1);
+  assert.equal(sent.filter((value) => value === 2).length, 1);
 });
 
 test('a cancelled update is not sent, and the next one is', () => {

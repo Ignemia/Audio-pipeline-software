@@ -1,13 +1,11 @@
 // Simply Voice shared design tokens (Stylus variables + CSS custom properties)
-// No #id selectors permitted; every utility/component class uses .ra-*, .is-*, or .has-.
+// No #id selectors permitted; every utility/component class uses .ra-*, .is-*, or .has-*.
 
 ra-bg-canvas = #06080d
-ra-bg-app = #0e1117
 ra-bg-node = #161a23
 ra-bg-node-header = #12151d
-ra-bg-panel = #161b24
 ra-bg-input = #1f2533
-ra-bg-tooltip = #1c2230
+ra-bg-hover = #283044
 ra-border = #262c3b
 ra-border-hover = #404b64
 ra-border-selected = #5e72e4
@@ -22,29 +20,34 @@ ra-cyan = #38bdf8
 ra-success = #2dce89
 ra-warning = #fb6340
 ra-danger = #f5365c
+ra-amber = #fbbf24
+ra-cyan-bright = #11cdef
+ra-violet = #a78bfa
 
 ra-font-sans = -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif
 ra-font-mono = "Cascadia Code", Consolas, monospace
 
-:root
-  --ra-bg-canvas ra-bg-canvas
-  --ra-bg-app ra-bg-app
-  --ra-bg-node ra-bg-node
-  --ra-bg-node-header ra-bg-node-header
-  --ra-bg-panel ra-bg-panel
-  --ra-bg-input ra-bg-input
-  --ra-bg-tooltip ra-bg-tooltip
-  --ra-border ra-border
-  --ra-border-hover ra-border-hover
-  --ra-border-selected ra-border-selected
-  --ra-text-main ra-text-main
-  --ra-text-muted ra-text-muted
-  --ra-text-dim ra-text-dim
-  --ra-accent ra-accent
-  --ra-accent-light ra-accent-light
-  --ra-cyan ra-cyan
-  --ra-success ra-success
-  --ra-warning ra-warning
-  --ra-danger ra-danger
-  --ra-font-sans ra-font-sans
-  --ra-font-mono ra-font-mono
+:root {
+  --ra-bg-canvas: ra-bg-canvas;
+  --ra-bg-node: ra-bg-node;
+  --ra-bg-node-header: ra-bg-node-header;
+  --ra-bg-input: ra-bg-input;
+  --ra-bg-hover: ra-bg-hover;
+  --ra-border: ra-border;
+  --ra-border-hover: ra-border-hover;
+  --ra-border-selected: ra-border-selected;
+  --ra-text-main: ra-text-main;
+  --ra-text-muted: ra-text-muted;
+  --ra-text-dim: ra-text-dim;
+  --ra-accent: ra-accent;
+  --ra-accent-light: ra-accent-light;
+  --ra-cyan: ra-cyan;
+  --ra-success: ra-success;
+  --ra-warning: ra-warning;
+  --ra-danger: ra-danger;
+  --ra-amber: ra-amber;
+  --ra-cyan-bright: ra-cyan-bright;
+  --ra-violet: ra-violet;
+  --ra-font-sans: ra-font-sans;
+  --ra-font-mono: ra-font-mono;
+}
