@@ -34,6 +34,14 @@ test('the list holds both entries and shows the one in use', () => {
   assert.equal(values[2], 'Webcam');
 });
 
+test('the sound system stands only at a name that is listed twice, and never as "Other"', () => {
+  const labels = (devices: typeof DEVICES): string[] => micOptionsFor(devices, 'USB Mic', true, devices[0].host_api).map((option) => option.label);
+  assert.deepEqual(labels(DEVICES), ['[ALSA] USB Mic', '[PulseAudio] USB Mic', 'Webcam']);
+  assert.deepEqual(labels(DEVICES.slice(1)), ['USB Mic', 'Webcam']);
+  const unknown = DEVICES.map((device) => ({ ...device, host_api: 'Other' }));
+  assert.deepEqual(labels(unknown), ['USB Mic', 'Webcam'], 'two that cannot be told apart are one entry');
+});
+
 test('the index sent is that of the sound system in use, and none when it is not known', () => {
   assert.equal(micDeviceIndex('USB Mic', 'PulseAudio'), 9);
   assert.equal(micDeviceIndex('USB Mic'), null);

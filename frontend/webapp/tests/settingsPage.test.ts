@@ -72,7 +72,7 @@ beforeEach(async () => {
 test('each choice waits in the page and is sent with OK', async () => {
   requests.length = 0;
   button(page, 'Advanced').fire('click');
-  await pick(page, '#ra-cfg-mic', '[WASAPI] New mic');
+  await pick(page, '#ra-cfg-mic', 'New mic');
   page.find('.ra-buffer__ticks').findAll('button').find((tick) => tick.textContent === '512')?.fire('click');
   page.find('#ra-chk-game-warning').fire('change', { target: { checked: false } });
   await nextTick();
@@ -174,7 +174,7 @@ test('back to the setup in use is no change, and Custom only notes the answer', 
 
 test('Cancel sends nothing and forgets the choices', async () => {
   button(page, 'Advanced').fire('click');
-  await pick(page, '#ra-cfg-mic', '[WASAPI] New mic');
+  await pick(page, '#ra-cfg-mic', 'New mic');
   requests.length = 0;
   button(page, 'Cancel').fire('click');
   await settle();
