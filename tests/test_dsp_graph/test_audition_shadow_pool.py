@@ -110,8 +110,8 @@ class TestAuditionShadowPoolAndValidation:
         finally:
             pass
 
-    def test_shadow_pool_clear_and_reset(self) -> None:
-        """Verify AuditionShadowPool caching, reset, and clear lifecycle."""
+    def test_shadow_pool_cache_and_reset(self) -> None:
+        """Verify AuditionShadowPool caching and reset."""
         try:
             pool = AuditionShadowPool()
             node = StatefulAccumulatorProbeNode("p", initial_scale=1.0)
@@ -124,8 +124,6 @@ class TestAuditionShadowPoolAndValidation:
             assert not np.array_equal(clone.m_process(block), fresh_output)  # it has state
             assert pool.m_reset_all() is True
             np.testing.assert_array_equal(clone.m_process(block), fresh_output)
-            assert pool.m_clear() is True
-            assert pool.m_resolve_shadow_node(node, is_previous=False) is not clone
         except Exception:
             raise
         finally:

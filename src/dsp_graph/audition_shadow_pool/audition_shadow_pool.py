@@ -166,15 +166,3 @@ class AuditionShadowPool:
             return 0
         finally:
             pass
-
-    def m_clear(self) -> bool:
-        """Stop clone workers (no thread is left behind) and discard all cached shadow clones."""
-        try:
-            self.m_stop_async_workers()
-            self.__m_active_clones.clear()
-            self.__m_prev_clones.clear()
-            return True
-        except Exception:
-            return False
-        finally:
-            pass

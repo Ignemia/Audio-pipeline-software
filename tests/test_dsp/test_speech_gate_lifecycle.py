@@ -8,7 +8,7 @@ import numpy as np
 import pytest
 
 from src.app import DefaultPipelineCatalog
-from src.dsp_graph import AudioPipelineService, AuditionShadowPool
+from src.dsp_graph import AudioPipelineService
 from src.dsp_nodes.denoise import DenoiseConstants
 from src.dsp_nodes.speech_gate import SpeechGateConstants, SpeechGateNode, VadExecutionMode
 from src.dsp_nodes.speech_gate.vad_inference_worker import VadInferenceWorker
@@ -114,21 +114,6 @@ class TestSpeechGateLifecycle:
             for _ in range(2):
                 assert worker.m_push(block, block.shape[0]) == block.shape[0]
             assert worker.m_get_dropped_samples() == 0
-        except Exception:
-            raise
-        finally:
-            pass
-
-    def test_shadow_pool_clear_stops_clone_workers(self) -> None:
-        """AuditionShadowPool.m_clear / m_reset_all never leave a running clone worker behind."""
-        try:
-            pipe, node = self.c_Pipeline()
-            pool = AuditionShadowPool()
-            clone: Any = pool.m_resolve_shadow_node(node)
-            assert clone.m_start_async_worker().m_is_ok()
-            assert clone.m_is_async_worker_running() is True
-            assert pool.m_clear()
-            assert clone.m_is_async_worker_running() is False
         except Exception:
             raise
         finally:
