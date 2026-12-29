@@ -4,7 +4,8 @@ import numpy as np
 import pytest
 
 from src.audio import BufferSizePreset
-from src.dsp_nodes.aec import AecConstants, EchoCancellationNode
+from src.dsp_core import NodeConfigMode
+from src.dsp_nodes.aec import AecConstants, AecParamKeys, EchoCancellationNode
 from tests.test_dsp.utils import Aec_Apply_Sparse_Rir, Aec_Make_Far_End_Signal
 
 
@@ -67,6 +68,32 @@ class TestEchoCancellationBlockSizes:
             np.testing.assert_array_equal(
                 actual[queue_delay:], expected[: length - queue_delay]
             )
+        except Exception:
+            raise
+        finally:
+            pass
+
+    @pytest.mark.parametrize("preset", list(BufferSizePreset))
+    def test_without_speaker_sound_the_voice_is_only_delayed(
+        self, preset: BufferSizePreset
+    ) -> None:
+        """The canceller is on and nothing plays: every sample comes out once, unchanged."""
+        try:
+            node = EchoCancellationNode(sample_rate=self.RATE)
+            assert node.m_set_config_mode(NodeConfigMode.ADVANCED)
+            assert node.m_set_parameter(AecParamKeys.RES_DEPTH_DB, 0.0).m_is_ok()
+            assert node.m_is_aec_effective()
+            block = preset.value
+            voice = Aec_Make_Far_End_Signal(BufferSizePreset.EXTREME.value * 3, seed=6)
+            silence = np.zeros(block, dtype=np.float32)
+            out: list[np.ndarray] = []
+            for start in range(0, voice.shape[0], block):
+                node.m_set_reference_buffer(silence, has_signal=False)
+                out.append(node.m_process(voice[start : start + block].copy()).copy())
+            delay = node.m_get_latency_samples()
+            assert delay == (0 if block == self.HOP else self.HOP)
+            expected = np.concatenate((np.zeros(delay, np.float32), voice))[: voice.shape[0]]
+            np.testing.assert_array_equal(np.concatenate(out), expected)
         except Exception:
             raise
         finally:
