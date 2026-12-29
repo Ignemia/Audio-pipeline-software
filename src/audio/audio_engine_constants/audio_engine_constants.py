@@ -40,6 +40,10 @@ class AudioEngineConstants:
         "Audio engine reconfiguration failed and the previous microphone did not start either; "
         "the app keeps trying to reopen it"
     )
+    MSG_WAITING_FOR_INPUT: str = "Waiting for the microphone to come back"
+    MSG_FOUND_NOT_OPENED: str = (
+        "The microphone could not be opened; the app keeps waiting for the lost one"
+    )
     MSG_LOOPBACK_ARMED: str = "Speaker loopback target armed for next engine start"
     MSG_LOOPBACK_OFF: str = "Speaker loopback is off"
     MSG_MONITORING_UPDATED: str = "Browser monitoring state updated"

@@ -117,7 +117,7 @@ class TestEngineFailedStarts:
             pass
 
     def test_a_change_without_a_way_back_leaves_no_worker(self, stack: EngineStack) -> None:
-        """Neither microphone opens: the engine waits for one, and a later start works."""
+        """Neither microphone opens: the engine waits for one, and reopening it later works."""
         try:
             assert stack.m_engine.m_start().m_is_ok()
             stack.m_factory.m_fail_device_indices.update((MIC_INDEX, OTHER_MIC_INDEX))
@@ -130,7 +130,9 @@ class TestEngineFailedStarts:
             assert stack.m_stream().m_closed
 
             stack.m_factory.m_fail_device_indices.clear()
-            assert stack.m_engine.m_start().m_is_ok()
+            assert stack.m_engine.m_start().m_is_err()  # XTHREAD-01: only when it was found again
+            assert stack.m_engine.m_get_status() == AudioEngineStatus.INPUT_LOST
+            assert stack.m_engine.m_reopen_input(stack.m_engine.m_get_config()).m_is_ok()
             assert stack.m_engine.m_get_config().m_input_device_index == MIC_INDEX
             assert stack.m_stream().m_is_active()
         except Exception:

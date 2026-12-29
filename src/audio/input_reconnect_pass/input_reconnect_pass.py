@@ -206,10 +206,19 @@ class InputReconnectPass:
         finally:
             pass
 
+    def __m_is_default_wanted(self) -> bool:
+        """Return True when no microphone was ever chosen: then the system's default one counts."""
+        try:
+            return not self.__m_lost_name and self.__m_lost_choice == (None, "")
+        except Exception:
+            return False
+        finally:
+            pass
+
     def __m_try_reopen(self) -> int:
         """Refresh the device list, find the lost mic by name and restart the engine on it."""
         try:
-            if not self.__m_keep_waiting_for_mic():
+            if not self.__m_keep_waiting_for_mic() and not self.__m_is_default_wanted():
                 return 1  # no name to look for; keep waiting with backoff
             self.__m_rescan()
             self.__m_reopen_lost()
@@ -283,8 +292,12 @@ class InputReconnectPass:
         try:
             if not self.__m_follow_choice_of_scan():
                 return True
-            found = self.__m_discovery.m_find_device_by_name(
-                self.__m_lost_name, AudioDeviceDirection.INPUT, self.__m_lost_host_api
+            found = (
+                self.__m_discovery.m_get_default_input()
+                if self.__m_is_default_wanted()
+                else self.__m_discovery.m_find_device_by_name(
+                    self.__m_lost_name, AudioDeviceDirection.INPUT, self.__m_lost_host_api
+                )
             ).m_get_data()
             if found is None or not self.__m_reopen_on(found):
                 return False
@@ -311,7 +324,7 @@ class InputReconnectPass:
             std_rate = cfg.m_sample_rate
             in_rate = device.m_pick_rate(std_rate) or cfg.m_input_sample_rate
             new_cfg = replace(cfg, m_input_device_index=device.m_index, m_input_sample_rate=in_rate)
-            res = self.__m_engine.m_reconfigure(new_cfg)
+            res = self.__m_engine.m_reopen_input(new_cfg)
             reason = res.m_get_message()
             if res.m_is_ok() and self.__m_engine.m_is_start_owed():  # so far only the config is set
                 reason = self.__m_engine.m_start().m_get_message()

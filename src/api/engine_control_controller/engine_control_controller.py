@@ -24,7 +24,9 @@ from src.api.environment_report import EnvironmentReport
 from src.api.graph_topology_serializer import GraphTopologySerializer
 from src.audio import (
     AudioEngineConfig,
+    AudioEngineConstants,
     AudioEngineService,
+    AudioEngineStatus,
     BrowserAudioStreamService,
     BufferSizePreset,
     DeviceDiscoveryService,
@@ -409,7 +411,10 @@ class EngineControlController(BaseApiController):
         _params: dict[str, str],
         payload: dict[str, object],
     ) -> ServiceResult[dict[str, object]]:
-        """Enable or disable live in-browser monitoring; boots audio engine if needed."""
+        """Enable or disable live in-browser monitoring; boots audio engine if needed.
+
+        With a lost microphone the monitor stays on and is heard as soon as it is back.
+        """
         try:
             if SettingsJsonKeys.ENABLED not in payload or not isinstance(
                 payload[SettingsJsonKeys.ENABLED], bool
@@ -424,7 +429,9 @@ class EngineControlController(BaseApiController):
                 if switched.m_is_err():
                     return switched.m_as_error()
 
-                if enabled and not self.__m_engine.m_is_running():
+                status = self.__m_engine.m_get_status()
+                is_waiting = enabled and status == AudioEngineStatus.INPUT_LOST
+                if enabled and not is_waiting and status != AudioEngineStatus.RUNNING:
                     start_res = self.__m_engine.m_start()
                     if start_res.m_is_err():
                         undone = self.__m_engine.m_set_monitoring_enabled(False)
@@ -441,7 +448,9 @@ class EngineControlController(BaseApiController):
                         ApiResponseKeys.ENGINE_STATUS: self.__m_engine.m_get_status().value,
                         ApiResponseKeys.STREAM_URL: AudioStreamConstants.ROUTE_MONITOR_STREAM,
                     },
-                    ControllerConstants.MSG_MONITOR_UPDATED,
+                    AudioEngineConstants.MSG_WAITING_FOR_INPUT
+                    if is_waiting
+                    else ControllerConstants.MSG_MONITOR_UPDATED,
                 )
         except Exception as exc:
             return ServiceResult.s_Err(f"Monitor update failed: {exc}")

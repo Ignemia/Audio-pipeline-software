@@ -8,6 +8,12 @@ Phase 3 baseline of 2026-12-04, which covers everything before it.
 
 # Unreleased
 
+## A lost microphone is never replaced by another one (2026-12-29)
+
+- While the app waits for a lost microphone, the monitor, a recording or a new buffer size no longer open whatever
+  device has its old number. Changes are kept and used once the microphone is back; a recording is refused with
+  "Waiting for the microphone to come back". Choosing another microphone still works at once.
+
 ## Starting the app a second time (2026-12-29)
 
 - A second app on the same port ends at once and says that the port is in use, before it opens the microphone or
