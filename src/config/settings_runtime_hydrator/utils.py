@@ -61,8 +61,9 @@ def Config_Resolve_Saved_Input_Device(
         if found is None:
             return (None, target_rate, warning)
         return (found.m_get_index(), found.m_pick_rate(target_rate) or target_rate, warning)
-    except Exception:
-        return (None, global_cfg.m_get_sample_rate(), None)
+    except Exception as exc:
+        warning = f"{StateStoreConstants.MSG_DEVICE_LOOKUP_FAILED}: {exc}"
+        return (None, global_cfg.m_get_sample_rate(), warning)
     finally:
         pass
 

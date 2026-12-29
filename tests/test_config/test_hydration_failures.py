@@ -76,6 +76,24 @@ class TestHydrationFailures:
         finally:
             pass
 
+    def test_a_crashed_lookup_is_not_silent(self) -> None:
+        """The warning says that the microphone could not be looked up."""
+        try:
+            discovery = MagicMock()
+            discovery.m_get_input_devices.side_effect = RuntimeError("driver gone")
+
+            found, _rate, warning = Config_Resolve_Saved_Input_Device(
+                discovery, GlobalSettingsModel()
+            )
+
+            assert found is None
+            assert warning is not None
+            assert warning.startswith(StateStoreConstants.MSG_DEVICE_LOOKUP_FAILED)
+        except Exception:
+            raise
+        finally:
+            pass
+
     def test_a_missing_speech_gate_preset_gives_no_profile(
         self, monkeypatch: pytest.MonkeyPatch
     ) -> None:
