@@ -8,7 +8,6 @@ from src.audio import LoopbackJsonKeys
 from src.config import (
     EnvironmentJsonKeys,
     SettingsJsonKeys,
-    UserSettingsDocument,
 )
 from src.dsp_core import NodeConfigMode, NodeIds
 from src.dsp_graph import AuditionMode, GraphConstants
@@ -172,7 +171,7 @@ class TestM09IoAndAecApi:
             h.m_shutdown()
 
     def test_settings_roundtrip_hydrates_aec_and_io_params(self, tmp_path: Path) -> None:
-        """Persisted AEC + MicInput + VirtualOutput settings survive reload & hydration."""
+        """AEC, input and output settings of one run are back on the nodes after a restart."""
         h = M09ApiHarness(tmp_path / "cfg", tmp_path / "rec")
         try:
             assert (
@@ -239,14 +238,13 @@ class TestM09IoAndAecApi:
                 )[0]
                 == 200
             )
+        except Exception:
+            raise
+        finally:
+            h.m_shutdown()
 
-            doc_res = UserSettingsDocument.s_FromDict(
-                h.m_state_store.m_get_state_dict(), strict=True
-            )
-            doc = doc_res.m_get_data()
-            assert doc_res.m_is_ok() and doc is not None
-            assert h.m_hydrator.m_hydrate_runtime(doc, preserve_monitor=True).m_is_ok()
-
+        h = M09ApiHarness(tmp_path / "cfg", tmp_path / "rec")
+        try:
             in_node: Any = h.m_graph.m_get_node(GraphConstants.INPUT_NODE_ID).m_get_data()
             out_node = h.m_graph.m_get_node(GraphConstants.OUTPUT_NODE_ID).m_get_data()
             aec_node = h.m_graph.m_get_node(NodeIds.AEC).m_get_data()
@@ -264,7 +262,10 @@ class TestM09IoAndAecApi:
             aec_params = aec_node.m_get_all_parameters()
             assert aec_params[AecParamKeys.REF_DEVICE] == "{mock-render-usb}"
             assert aec_params[AecParamKeys.TAIL_MS] == 192.0
+            assert aec_params[AecParamKeys.AEC_STRENGTH] == 90.0
+            assert aec_params[AecParamKeys.ROOM_RT60_MS] == 700.0
             assert aec_params[AecParamKeys.DEREVERB_ENABLED] is True
+            assert h.m_engine.m_start().m_is_ok()  # opens the armed speaker capture
             assert (
                 h.m_loopback_service.m_get_status_dict()[LoopbackJsonKeys.ID]
                 == "{mock-render-usb}"
