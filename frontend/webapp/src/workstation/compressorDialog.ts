@@ -15,12 +15,8 @@ export function deriveCompSimpleFromDsp(nodeState: NodeBaseState): void {
 
 /** Set the compressor's values from the Basic ones. */
 function applyCompSimpleMacros(nodeState: NodeBaseState): void {
-  const { whisperBoost, yellTame, targetVol, knee, release } = settingsOf('comp', nodeState);
-  const resolved = CompressorMacroUiMapper.resolveBasic(whisperBoost, yellTame, targetVol, knee, release);
-  nodeState.thresh = resolved.thresh;
-  nodeState.ratio = resolved.ratio;
-  nodeState.attack = resolved.attack;
-  nodeState.makeup = resolved.makeup;
+  const { yellTame, targetVol, knee } = settingsOf('comp', nodeState);
+  Object.assign(nodeState, CompressorMacroUiMapper.resolveBasic(yellTame, targetVol, knee));
 }
 
 /** Take one Basic value of the compressor. */

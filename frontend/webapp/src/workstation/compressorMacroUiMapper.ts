@@ -4,6 +4,14 @@ import { clampNumber } from '../../../shared/src/types/common.ts';
 import { CompressorUiConstants } from '../constants/compressorUiConstants.ts';
 import { num } from './apiValues.ts';
 
+/** What the Basic values work out to. */
+export interface BasicCompValues {
+  thresh: number;
+  ratio: number;
+  attack: number;
+  makeup: number;
+}
+
 export class CompressorMacroUiMapper {
   // Decoupled Basic-mode macro mapping (CompressorConstants BASIC_*)
   static BASIC_PCT_DIVISOR = 100.0;
@@ -20,11 +28,6 @@ export class CompressorMacroUiMapper {
   static BASIC_MAKEUP_MAX_DB = 18.0;
   static NOMINAL_SPEECH_REF_DBFS = -18.0;
   static DISPLAY_DECIMALS = 10.0;
-
-  /** The value held between two limits. */
-  static clamp(value: number, min: number, max: number): number {
-    return clampNumber(value, min, max);
-  }
 
   /** A value rounded for the display. */
   static round1(value: number): number {
@@ -46,19 +49,14 @@ export class CompressorMacroUiMapper {
   }
 
   /** Mirror of CompressorMacroMapper.s_ResolveBasic() */
-  static resolveBasic(whisperBoostDb: number, yellTamePct: number, targetVolDb: number, kneeDb: number, releaseMs: number): Record<string, number> {
-    const yellTame = CompressorMacroUiMapper.clamp(
+  static resolveBasic(yellTamePct: number, targetVolDb: number, kneeDb: number): BasicCompValues {
+    const yellTame = clampNumber(
       yellTamePct,
       CompressorUiConstants.MIN_YELL_TAME_PCT,
       CompressorUiConstants.MAX_YELL_TAME_PCT
     );
     const yellTameNorm = yellTame / CompressorMacroUiMapper.BASIC_PCT_DIVISOR;
-    const whisperBoost = CompressorMacroUiMapper.clamp(
-      whisperBoostDb,
-      CompressorUiConstants.MIN_WHISPER_BOOST_DB,
-      CompressorUiConstants.MAX_WHISPER_BOOST_DB
-    );
-    const targetVolume = CompressorMacroUiMapper.clamp(
+    const targetVolume = clampNumber(
       targetVolDb,
       CompressorUiConstants.MIN_TARGET_VOL_DB,
       CompressorUiConstants.MAX_TARGET_VOL_DB
@@ -78,17 +76,12 @@ export class CompressorMacroUiMapper {
       ratio: CompressorMacroUiMapper.round1(ratio),
       attack: CompressorMacroUiMapper.round1(attackMs),
       makeup: CompressorMacroUiMapper.round1(
-        CompressorMacroUiMapper.clamp(
+        clampNumber(
           rawMakeup,
           CompressorMacroUiMapper.BASIC_MAKEUP_MIN_DB,
           CompressorMacroUiMapper.BASIC_MAKEUP_MAX_DB
         )
-      ),
-      knee: kneeDb,
-      release: releaseMs,
-      whisperBoost,
-      yellTame,
-      targetVol: targetVolume
+      )
     };
   }
 
@@ -98,14 +91,12 @@ export class CompressorMacroUiMapper {
    */
   static running(state: Record<string, unknown>): Record<string, unknown> {
     if (state.mode !== 'basic' || typeof state.yellTame !== 'number') return state;
-    const { thresh, ratio, attack, makeup } = CompressorMacroUiMapper.resolveBasic(
-      num(state.whisperBoost, CompressorUiConstants.DEFAULT_WHISPER_BOOST_DB),
+    const basic = CompressorMacroUiMapper.resolveBasic(
       state.yellTame,
       num(state.targetVol, CompressorUiConstants.DEFAULT_TARGET_VOL_DB),
-      num(state.knee, CompressorUiConstants.DEFAULT_KNEE_DB),
-      num(state.release, CompressorUiConstants.DEFAULT_RELEASE_MS)
+      num(state.knee, CompressorUiConstants.DEFAULT_KNEE_DB)
     );
-    return { ...state, thresh, ratio, attack, makeup };
+    return { ...state, ...basic };
   }
 
   /**
@@ -117,7 +108,7 @@ export class CompressorMacroUiMapper {
     if (discriminant <= 0.0) return CompressorUiConstants.MIN_YELL_TAME_PCT;
     const yellTameNorm = (-1.0 + Math.sqrt(discriminant)) / 4.0;
     const raw = yellTameNorm * CompressorMacroUiMapper.BASIC_PCT_DIVISOR;
-    return CompressorMacroUiMapper.clamp(Math.round(raw / 5.0) * 5.0,
+    return clampNumber(Math.round(raw / 5.0) * 5.0,
       CompressorUiConstants.MIN_YELL_TAME_PCT, CompressorUiConstants.MAX_YELL_TAME_PCT);
   }
 }

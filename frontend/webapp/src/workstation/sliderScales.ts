@@ -40,8 +40,7 @@ function whisperMark(boostDb: number): SliderMark {
 /** A mark at a yell clamp, named like the value above the slider and with the ratio it gives. */
 function yellMark(amountPct: number): SliderMark {
   const range = { min: CompressorUiConstants.MIN_YELL_TAME_PCT, max: CompressorUiConstants.MAX_YELL_TAME_PCT };
-  const { ratio } = CompressorMacroUiMapper.resolveBasic(0, amountPct, 0, CompressorUiConstants.DEFAULT_KNEE_DB,
-    CompressorUiConstants.DEFAULT_RELEASE_MS);
+  const { ratio } = CompressorMacroUiMapper.resolveBasic(amountPct, 0, CompressorUiConstants.DEFAULT_KNEE_DB);
   const { place } = mark(range, amountPct, '');
   return { place, text: `${yellWord(amountPct)} (${ratio}:1)` };
 }

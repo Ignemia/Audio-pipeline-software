@@ -88,7 +88,8 @@ class TestWebappDynamicsParity:
                   compressorPresets: values(NODE_PRESETS.comp),
                   limiterPresets: values(NODE_PRESETS.limiter),
                   speechGatePresets: values(NODE_PRESETS.speech_gate),
-                  macros: samples.macros.map((sample) => mapper.resolveBasic(...sample)),
+                  macros: samples.macros.map(
+                    ([, yell, target, knee]) => mapper.resolveBasic(yell, target, knee)),
                   gains: samples.gains.map((sample) => mapper.nominalGrDb(...sample)),
                   yellTames: samples.ratios.map((ratio) => mapper.yellTameFromRatio(ratio)),
                   reactions: Object.fromEntries(['fast', 'smooth'].map(
@@ -170,7 +171,6 @@ class TestWebappDynamicsParity:
                     ("makeup", profile.m_makeup_db),
                 ):
                     assert abs(shown[key] - value) <= ROUNDING_STEP, (sample, key)
-                assert shown["whisperBoost"] == profile.m_upward_max_db, sample
             for sample, shown_db in zip(GAIN_SAMPLES, page["gains"], strict=True):
                 expected = SoftKneeCurve.s_ReductionDb(
                     *sample, CompressorConstants.NOMINAL_SPEECH_REF_DBFS
