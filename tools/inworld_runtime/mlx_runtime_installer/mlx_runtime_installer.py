@@ -49,7 +49,10 @@ class MlxRuntimeInstaller(IRuntimeInstaller):
             for place, name, digest in wanted:
                 base = f"{InferenceConstants.MLX_URL_PREFIX}{InferenceConstants.MLX_REVISION}"
                 url = f"{base}/{place}{name}"
-                fetched = self.__m_fetcher.m_fetch(url, digest, folder / name)
+                if digest:
+                    fetched = self.__m_fetcher.m_fetch(url, digest, folder / name)
+                else:  # a licence text: nothing runs it and it has no pin
+                    fetched = self.__m_fetcher.m_fetch_unpinned(url, folder / name)
                 if fetched.m_is_err():
                     message = f"{self.MSG_STEP_FAILED}: {fetched.m_get_message()}"
                     return ServiceResult.s_Err(message, StatusCode.ERROR, False)

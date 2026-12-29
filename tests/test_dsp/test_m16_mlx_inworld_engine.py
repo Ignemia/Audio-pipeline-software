@@ -1,9 +1,11 @@
 """Inworld on a Mac with a scripted model: true delay, one thread, late blocks, checked files."""
 
+import hashlib
 import threading
 from pathlib import Path
 
 import numpy as np
+import pytest
 
 from src.dsp_inference import InferenceConstants, MlxHopHandler, MlxRuntimeLocator
 from src.dsp_nodes.denoise import MlxInworldEngine
@@ -99,6 +101,25 @@ class TestMlxInworldEngine:
             complete = StubMlxRuntimeLocator(str(tmp_path), has_mlx=True)
             verified = MlxRuntimeInstaller(complete, lambda _: 0).m_verify()
             assert verified.m_is_ok() and verified.m_get_message()
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_installer_saves_the_licences_beside_the_files(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """The licence texts have no pin and are saved all the same."""
+        try:
+            digest = hashlib.sha256(b"text").hexdigest()
+            monkeypatch.setattr(InferenceConstants, "MLX_FILES", (("model.bin", digest),))
+            folder = tmp_path / InferenceConstants.MLX_DIR
+            locator = MlxRuntimeLocator(str(folder))
+            installer = MlxRuntimeInstaller(locator, lambda _: 0, lambda _: b"text")
+            installed = installer.m_install()
+            assert installed.m_is_ok(), installed.m_get_message()
+            for name in InferenceConstants.MLX_LICENSE_FILES:
+                assert (folder / name).read_bytes() == b"text"
         except Exception:
             raise
         finally:
