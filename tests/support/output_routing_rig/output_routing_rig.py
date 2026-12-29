@@ -50,9 +50,9 @@ class OutputRoutingRig:
                     "max_input_channels": 0,
                     "max_output_channels": 2,
                     "default_samplerate": 48000.0,
+                    MockAudioBackendProvider.RATES: {48000},
                 }
             )
-            backend.m_supported_map[len(backend.m_devices) - 1] = {48000}
             self.m_discovery: DeviceDiscoveryService = DeviceDiscoveryService(backend=backend)
             self.m_discovery.m_restart_backend_and_scan()
             self.m_factory: MockAudioStreamFactory = MockAudioStreamFactory()

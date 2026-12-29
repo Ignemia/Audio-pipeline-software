@@ -106,7 +106,6 @@ class MicReconnectRig:
             }
             self.m_backend.m_devices = [spacer, *self.__m_mic_rows, *self.m_backend.m_devices]
             new_idx = 2  # spacer 0, MME mic 1, WASAPI mic 2
-            self.m_backend.m_supported_map[new_idx] = {48000, 44100}
             return new_idx
         except Exception:
             raise
