@@ -8,9 +8,9 @@
 
 ## 0. Requirement Recap & Pipeline Role
 
-> Chain orders in this document are from 2026-12-07. The default flow changed on 2026-12-08: `input → gate → aec → hpf → speech_gate → limiter → comp → output`.
+> Chain orders in this document are from 2026-12-07. The default flow today (`DefaultSettingsFactory.DEFAULT_EDGE_CHAIN`) is `input → gate → aec → hpf → speech_gate → denoise → eq → limiter → comp → output`.
 
-`HighPassFilterNode` (`NodeIds.HPF = "hpf"`) keeps rank `4` of the canonical chain `input -> aec -> gate -> denoise -> hpf -> comp -> eq -> limiter -> output`.
+`HighPassFilterNode` (`NodeIds.HPF = "hpf"`) runs after `aec`. The plan of 2026-12-07 placed it at rank `4` of the chain `input -> aec -> gate -> denoise -> hpf -> comp -> eq -> limiter -> output`, which is no longer the default order.
 
 - **Placement rationale (corrected)**: a *user-variable* filter must not perturb the echo path the AEC has converged on, so `hpf` stays after `aec`. Post-AEC placement is a choice, not a requirement: WebRTC runs a *fixed* 90 Hz HPF before AEC3. Here `MicInputNode` already applies a fixed 5 Hz `DcBlockerFilter` ahead of `aec`. `hpf` sits before `comp` to take sub-F0 energy out of the audio path and its headroom; the compressor and gate already have their own detection-only sidechain HPFs.
 - **Scope**: the HPF removes sub-F0 rumble, desk thumps, HVAC, handling noise and the sub-100 Hz part of plosive and wind energy. It does **not** correct proximity effect, which is a roughly +6 dB/oct shelf extending to several hundred Hz (still about +9 dB at 200 Hz at 5 cm on a cardioid). That belongs to an `eq` low shelf (M14). It also does not remove plosive energy above about 100 Hz, which needs pop screens or a future event-triggered de-plosive.
@@ -54,7 +54,7 @@ Parameter changes (`cutoff`, `qFactor`, mode) only set smoother targets on both 
 | Path | Class / Content | Layer | Kind |
 | :--- | :--- | :-: | :-: |
 | `src/dsp_math/high_pass_sos_designer/` | `HighPassSosDesigner`: closed-form float64 prewarped 1st-order bilinear + RBJ biquad HPF, fixed `(2, 6)` builder implementing the dominant-stage Q law, analytical `\|H(f)\|` dB evaluator | `dsp_math` | new |
-| `src/dsp_math/parametric_crossfader/` | `ParametricCrossfader`: configurable-length equal-gain linear crossfade with a preallocated ramp (`m_configure`, `m_start`, `m_is_active`, `m_blend_into`, `m_reset`). Separate from `dsp_graph.CrossfadeMixer` (fixed 5 ms raised cosine), which nodes may not import | `dsp_math` | new |
+| `src/dsp_math/parametric_crossfader/` | `ParametricCrossfader`: configurable-length equal-gain linear crossfade with a preallocated ramp (`m_configure`, `m_start`, `m_is_active`, `m_blend_into`, `m_reset`). At the time `dsp_graph.CrossfadeMixer` did the 5 ms audition fade; it is gone since 2026-12-22, and `ParametricCrossfader` does that too | `dsp_math` | new |
 | `src/dsp_math/biquad_sos_cascade/biquad_sos_cascade.py` | `m_set_sos`: same-shape updates become `np.copyto` (no `copy()`, no new `zi`). Shape changes stay a configuration-time path. Add `m_get_section_count()`. Output is unchanged, so golden vectors stay byte-identical | `dsp_math` | edit |
 | `src/dsp_math/parameter_smoother/parameter_smoother.py` | Add `m_advance(count) -> float`: closed-form `current = target + (current − target)·α^count`, snaps within `SNAP_EPSILON`, no allocation | `dsp_math` | edit |
 | `src/dsp_math/__init__.py` | Export `HighPassSosDesigner`, `ParametricCrossfader`, `SmoothedHighPassCascade`, `HighPassSlopeCrossfader` | `dsp_math` | edit |
@@ -73,9 +73,8 @@ Parameter changes (`cutoff`, `qFactor`, mode) only set smoother targets on both 
 | `tests/architecture/layout_rules/layout_rules.py`, `tests/architecture/test_module_layout.py` | `HPF_NAMES` public-symbol snapshot + layout check | `tests` | edit |
 | `tests/test_dsp_math/test_high_pass_sos_designer.py`, `test_parametric_crossfader.py`, `test_parameter_smoother_advance.py`, `test_biquad_sos_cascade_inplace.py` | §6.1 | `tests` | new |
 | `tests/test_dsp/test_highpass.py`, `tests/test_dsp/test_highpass_transients.py` | §6.2–6.3 | `tests` | new |
-| `tests/test_api/test_m10_hpf_api.py`, `tests/golden/golden_vectors.py`, `tests/smoke/` | §6.4 | `tests` | new / append |
+| `tests/test_api/test_m10_hpf_api.py`, `tests/golden/golden_vector_suite/golden_vector_suite.py`, `tests/smoke/` | §6.4 | `tests` | new / append |
 | `frontend/webapp/src/constants/nodePresets.ts` | `hpf.close` / `hpf.far` label text only (§7 O3); values unchanged | webapp | edit |
-| `RUST_MIGRATION_GUIDE.md` | HPF port note: TPT-SVF target (§5.4) | docs | edit |
 
 ---
 
@@ -103,7 +102,8 @@ classDiagram
     }
     class HpfParameterConfig {
         <<new>>
-        +m_set(key, v) ServiceResult
+        +m_parse(key, v) ServiceResult
+        +m_store(key, canonical) bool
         +m_resolve_effective_q(mode) float
     }
     class HighPassSlopeCrossfader {
@@ -220,7 +220,7 @@ class HighPassSosDesigner:
 class ParametricCrossfader:
     """Pre-allocated equal-gain linear crossfade of configurable length (old -> new)."""
 
-    def __init__(self, sample_rate: int, fade_ms: float, max_block: int) -> None: ...
+    def __init__(self, sample_rate: int, fade_ms: float, max_block: int, curve: FadeCurve = FadeCurve.LINEAR) -> None: ...
     def m_configure(self, sample_rate: int, fade_ms: float) -> bool: ...
     def m_start(self) -> bool: ...
     def m_is_active(self) -> bool: ...
@@ -240,16 +240,14 @@ def m_get_section_count(self) -> int: ...       # BiquadSosCascade
 ### 3.4 `src/dsp_nodes/highpass/enums.py`
 
 ```python
-class HpfSlopeOrder(Enum):
+class HpfSlopeOrder(TextEnum):
     ORDER_1 = "6 dB/oct"; ORDER_2 = "12 dB/oct"; ORDER_3 = "18 dB/oct"; ORDER_4 = "24 dB/oct"
     @classmethod
     def c_TryFromInput(cls, raw: object) -> "HpfSlopeOrder | None": ...   # UI strings (case-insensitive) or int 1..4, rejects bool
     def m_get_order_int(self) -> int: ...
 
-class HpfPresetId(Enum):
-    CLOSE = "close"; FAR = "far"; HEAVY_DESK = "heavy_desk"
-    @classmethod
-    def c_TryFromStr(cls, raw: object) -> "HpfPresetId | None": ...
+class HpfPresetId(TextEnum):
+    CLOSE = "close"; FAR = "far"; HEAVY_DESK = "heavy_desk"    # parsed with TextEnum.s_TryFromStr
 ```
 
 ### 3.5 Parameter store (`dsp_nodes/highpass`) and the two relocated `dsp_math` classes
@@ -258,14 +256,14 @@ class HpfPresetId(Enum):
 class HpfParameterConfig:
     """Validated HPF parameter store and effective-Q resolver."""
     def __init__(self) -> None: ...
-    def m_validate(self, key: str, value: object) -> ServiceResult[bool]: ...
-    def m_set(self, key: str, value: object) -> ServiceResult[bool]: ...
+    def m_parse(self, key: str, value: object) -> ServiceResult[object]: ...   # canonical value or error
+    def m_store(self, key: str, canonical: object) -> bool: ...
     def m_get_cutoff_hz(self) -> float: ...
     def m_get_slope(self) -> HpfSlopeOrder: ...
     def m_get_q_factor(self) -> float: ...
     def m_resolve_effective_q(self, mode: NodeConfigMode) -> float: ...   # BASIC -> 1/sqrt(2)
-    def m_snapshot(self) -> dict[str, object]: ...
-    def m_restore(self, snapshot: dict[str, object]) -> bool: ...          # atomic batch rollback
+    def m_snapshot_params(self) -> dict[str, object]: ...
+    def m_reset_defaults(self) -> bool: ...
 
 class SmoothedHighPassCascade:          # src/dsp_math/smoothed_high_pass_cascade/
     """One high-pass cascade with log2-cutoff / Q smoothing and a sub-block coefficient ramp."""
@@ -319,6 +317,8 @@ Same public surface as v2.0: `m_validate_parameter`, `m_set_parameter`, `m_apply
 | `far` | 65 Hz, 12 dB/oct | −0.7 / −1.6 / −3.0 dB | Singing-safe (bass voices down to C2 ≈ 65 Hz) |
 | `heavy_desk` | 110 Hz, 24 dB/oct | −5.0 / −11.4 / −18.3 dB | Cuts into low male F0; document as a trade-off |
 
+Since `KD-022` each preset also sets `qFactor` 0.707, so picking a preset returns Q to its default.
+
 ### 4.3 Telemetry (`HpfTelemetryKeys`)
 
 `cutoff_hz` (target), `smoothed_cutoff_hz`, `slope`, `order`, `q_factor`, `effective_q_factor`, `gain_at_cutoff_db` (= 20·log10(Q_eff) for N ≥ 2, −3.01 for N = 1), `attenuation_half_fc_db` (analytical |H(f_c/2)|, e.g. −18.13 dB at the default), `is_slope_transitioning` (bool). All reset to deterministic rest values in `m_reset()`. Constant names in `HpfTelemetryKeys`: `CUTOFF_HZ`, `SMOOTHED_CUTOFF_HZ`, `SLOPE`, `ORDER`, `Q_FACTOR`, `EFFECTIVE_Q_FACTOR`, `GAIN_AT_CUTOFF_DB`, `ATTENUATION_HALF_FC_DB`, `IS_SLOPE_TRANSITIONING`.
@@ -366,10 +366,6 @@ With f_c = clamp(cutoff, 20, min(300, 0.45·f_s)):
 3. Otherwise: standby engine `m_reset()` (zero state) → `m_set_order(order)` → `m_copy_smoothed_state_from(active)` → `m_set_targets(...)` → crossfader `m_start()`.
 
 During the fade both engines process the block and `y = (1−w)·y_old + w·y_new`, with w linear over 960 samples. At the end the roles swap and any latched slope starts the next fade.
-
-### 5.4 Rust Target (documentation only)
-
-A per-sample smoothed TPT-SVF (Zavalishin / Simper) in a fixed three-stage topology: TPT 1st-order, SVF A, SVF B. 18 dB/oct = TPT1 + SVF (Q = 1.0·ρ); 24 dB/oct = SVF (0.5412) + SVF (1.3066·ρ). Slope morphs ramp the stage mix. Wishnick (DAFx-14) proves this structure stays stable under arbitrary modulation and found that audibility follows sideband energy rather than transient peak size. Golden vectors compare static settings only, because DF2T and SVF outputs differ while parameters are changing.
 
 ---
 
@@ -420,7 +416,7 @@ The metric follows the audit: inputs are band-limited to ≤ 200 Hz, and the cli
 
 ### 6.5 Known limitation (pre-existing, not introduced here)
 
-`scipy.signal.sosfilt` returns new output and `zf` arrays on every call, and the float32 → float64 `asarray` copies. Every existing `BiquadSosCascade` user already has this. While ramping, the 32-sample sub-blocks multiply these short-lived allocations, by 16 calls per 512-sample block. The audit measured about 260 µs per 512-sample block (about 2.4 % of real time) during a ramp and about 23 µs when static. The Rust port removes this. Net heap growth stays zero.
+`scipy.signal.sosfilt` returns new output and `zf` arrays on every call, and the float32 → float64 `asarray` copies. Every existing `BiquadSosCascade` user already has this. While ramping, the 32-sample sub-blocks multiply these short-lived allocations, by 16 calls per 512-sample block. The audit measured about 260 µs per 512-sample block (about 2.4 % of real time) during a ramp and about 23 µs when static. Net heap growth stays zero.
 
 ---
 
@@ -497,7 +493,7 @@ Each step finishes when its listed tests pass (they currently skip; see §10) an
 | S9 | `config` / `api` | `HPF_FIELDS` + `OWNED_NODE_FIELDS`. Update the existing tests that pin the `--test-env` chain or implemented-node list (`test_m09_io_and_aec_api.py`, `test_m11_gate_api.py`, `test_m11_gate_rewire_and_calibrate_api.py`): `hpf` now joins the chain after `gate`. This is an intentional behaviour change | T-API-01..02 + the updated chain tests |
 | S10 | `webapp` | `nodePresets.ts` label text for `close` / `far` (§7 O3); `check:standards`, `typecheck`, `build` | build gates |
 | S11 | `tests` | Golden vectors (append-only: static `close` / `far` / `heavy_desk`, Q = 2 @ 24 dB/oct), smoke test, CLI WAV round-trip | golden + smoke |
-| S12 | docs | `RUST_MIGRATION_GUIDE.md` TPT-SVF note; `py tools/docs_extractor/__init__.py`; `DSP_SPECIFICATION.md`, `ARCHITECTURE.md`, `POC_DEVELOPMENT_PLAN.md`, `MANUAL_TESTING_PLAN.md` (HPF sweep test case), `CHANGELOG.md`; plan data `status: done` | `--verify`, full gate |
+| S12 | docs | `py tools/docs_extractor/__init__.py`; `DSP_SPECIFICATION.md`, `ARCHITECTURE.md`, `POC_DEVELOPMENT_PLAN.md`, `MANUAL_TESTING_PLAN.md` (HPF sweep test case), `CHANGELOG.md`; plan data `status: done` | `--verify`, full gate |
 
 ---
 

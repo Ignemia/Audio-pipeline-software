@@ -3,7 +3,7 @@
 > **Status**: As-built (documentation of existing code; no approval gate). Generated from the code at commit 6f78316 (branch docs/phase1-3-gap-closure) on 2026-12-09 and cross-checked with the legacy deck [`docs/plans/_legacy/m11_1_idle_room_fix_plan.html`](./_legacy/m11_1_idle_room_fix_plan.html) (left unedited) and git history (see git log (M11.1)). Deck data: `docs/deck_data/plans/m11_t11002.json` (Plan tab `#/milestone?m=m11&tab=plan`).
 
 ## 0. Recap
-Idle-room calibration (1.5 s), adaptive floor with autoFloorMargin, hysteresis hardening and recording behaviour fixes for open-speaker use. KD-001/KD-002 stay In Progress pending live speaker re-test.
+Idle-room calibration (1.5 s), adaptive floor with autoFloorMargin, hysteresis hardening and recording behaviour fixes for open-speaker use. KD-001/KD-002 are resolved since 2026-12-12 (with M11.2); only the live 0 / +10 dB speaker check is left ([`BACKLOG.md`](../../BACKLOG.md)).
 
 Tasks covered: `11-002`.
 
@@ -27,7 +27,6 @@ classDiagram
   NoiseGateNode *-- AmbientNoiseFloorTracker
   NoiseGateNode *-- NoiseGateStateMachine
   NoiseGateNode ..> GateParameterConfig
-  GatePresetCatalog ..> GateParameterConfig
 ```
 
 ## 3. Public Surface (first methods per class)
@@ -106,7 +105,7 @@ sequenceDiagram
 
 ## 7. Decisions & Deviations from the Legacy Deck
 - **D1**: Calibration window 1.5 s; adaptive floor via autoFloorMargin (research: noise_gate.md, Martin 2001 / MCRA).
-- **D2**: Open: KD-001 and KD-002 live open-speaker re-test (Task 11-002D manual).
+- **D2**: KD-001 and KD-002 are resolved (2026-12-12); only the live 0 / +10 dB speaker check is left (`BACKLOG.md`).
 
 ## 8. Research & References
 - [MS-1] Martin 2001 minimum statistics: <https://doi.org/10.1109/89.928915>

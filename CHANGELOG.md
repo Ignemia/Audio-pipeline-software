@@ -1,17 +1,606 @@
 # Changelog
 
 All notable changes to Simply Voice *(Python POC, called ResonantAudio until 2026-12)* are documented here.
-This entry is a **cumulative project baseline**, not an increment over a previous release: every milestone
-from the first commit (2026-11-03) through the end of Phase 3 — plus the one Phase 5 slice that was pulled
-forward and landed (§1.15, Task 21-001A) — what each one was supposed to prove, what it
-actually delivered, how it deviated from the original plan, and what the POC is expected to be capable of
-once Phase 3 is fully implemented.
+The newest entries come first: the unreleased work, then each release with its detail log, and at the end the
+Phase 3 baseline of 2026-12-04, which covers everything before it.
 
 ---
 
 # Unreleased
 
-## New look (in progress)
+## The page says what is wrong and what to do (2026-12-30)
+
+- A click on **The app does not answer** in the status bar opens what to do.
+- When AI Denoise removes no noise, because the PC is too slow, a model is missing or something failed, the first tab of
+  its dialog says so too. Before, only the **Live** tab did.
+- After the question at the first start, the window says to choose a virtual input under **Virtual Output**, so that
+  others hear you with the filters. While a virtual input is in use, it shows the delay for OBS as before.
+- When your microphone only delivers telephone quality, that question names the microphone and says that you can choose
+  another one in Settings.
+- When a speech detector that you choose does not load, the message says why, and that the present one goes on.
+- With **Echo Cancelling** switched off in its dialog, the live card and **Stats** say that it is off. They used to say
+  that no sound comes from your speakers.
+- **What the app reports** marks a filter that has a problem only in what you hear yourself with **(monitor)**. It used
+  to say **(audition)**.
+
+## Smaller fixes to sound and page (2026-12-30)
+
+- After a long whistling tone while your speakers play, the echo canceller no longer cuts your voice at the pitch of
+  that tone.
+- After an error inside AI Denoise your voice stays in time. Before, it could come too early from then on, or AI Denoise
+  stopped removing noise.
+- When AI Denoise moves from the graphics card of your game to another device, the app gives back its priority on that
+  card, so your game goes first there again.
+- The slider **Residual Echo Suppression** of the echo canceller moves in steps of 0.5 dB, so it can be put on its
+  default of 16.5 dB again.
+- Escape in the **Add filter** menu puts the keyboard focus back on the **+** button.
+- The app also closes when a write to its log file hangs, for example on a disk that does not answer.
+
+## The volume sliders do what they say (2026-12-29)
+
+- The lower half of **Target Output Volume** in the compressor now makes your voice quieter, and so does the button
+  **Soft (-6 dB)**. Before, everything below about -2 dB sounded the same. If you saved such a value, your voice is
+  quieter now; set the slider to about -2 dB to get the old sound. The ready-made setups sound as before.
+- A large change of the microphone gain or of the output gain while you talk no longer clicks. The change also goes on
+  smoothly when the smoothing time is changed during it.
+- **Close Threshold** of the Noise Gate can no longer be set above the open threshold. There it had no effect.
+- Changing the timing of the limiter while you talk no longer ticks in a deep voice.
+
+## Changes made in another tab (2026-12-29)
+
+- When the app is open in two tabs, each takes over the settings that were changed in the other one. Before, the older
+  tab could overwrite them. An open filter dialog says that its values were changed in another window.
+
+## One list of ready-made setups (2026-12-29)
+
+- **Settings → Set Up Everything at Once** and the question at the first start now offer the same eight setups. New are
+  **Microphone further away, quiet room** and **Microphone further away, noisy place**; they have the values of the two
+  presets of that kind. The list also has **Custom**, your own settings.
+- The other presets of the Settings page (for a close microphone, and Broadcast Pro) are gone, and so is the button
+  **Set up for what I do…**. If you used one of the old presets, everything sounds as before and the list shows
+  **Custom**.
+- As soon as you change a filter after choosing a setup, the list shows **Custom**.
+- A setup chosen on the Settings page puts its filters into Basic, like the answer at the first start.
+- Settings files have version 12 (settings schema 12). Older files and exports still load; the old preset is left out,
+  and an import says so. A copy of the old file is kept as `settings.v11.json`.
+
+## Devices that cannot be read are not called missing (2026-12-29)
+
+- When Windows does not let the app read the sound devices, the page says **The sound devices could not be read**. It
+  used to say that there are none, or that every device is already listed.
+- A chosen output then stays chosen, and the app tries again by itself until it can open it.
+
+## Room echo removal follows the room time that is set (2026-12-29)
+
+- **Room RT60 Decay** of Echo Cancelling now means what it says: the estimated room echo falls by 60 dB in the time that
+  is set. It used to take twice as long, so 450 ms acted like 900 ms.
+- At the default of 450 ms the difference is small: with test voices in rooms of 300 and 450 ms the echo in pauses is
+  lowered as before (within 0.1 dB), in a room of 700 ms by 0.5 dB less. For a long echo set the time of your room.
+
+## Plain words on the main view (2026-12-29)
+
+- The status bar says **The app does not answer** instead of **Offline**, with a hint what to do, and **Connecting…**
+  while the page starts.
+- The health text in the status bar reads **All OK**, **Errors: 2** or **Filter problem**. A card with a problem says
+  **PROBLEM** or **SWITCHED OFF** instead of **FAULT** or **AUTO-BYPASS**.
+- The cards of the two gates read **ON**, **OFF** and **DETECT ONLY**, like their dialogs. Every other card that is
+  switched off now says **OFF** too, instead of its last setting.
+- A warning from the start, for example about a missing microphone, no longer disappears with the next message. The
+  status bar shows **Notice**, and resting the mouse on it shows the warning until it is no longer true.
+- A click on the health text in the status bar, or Enter on it, opens **What the app reports** with all warnings and
+  errors.
+- A screen reader now says the short messages at the top of the window.
+- A message about a locked filter names the filter by its title, not by its internal name.
+- One thing has one name: the page and its messages say **filter** (no longer also node or chain), **setup** for the
+  ready-made setups (no longer also profile or preset), and **Not available yet** for the filters that are still planned.
+- Messages about the monitor say **You now hear yourself through…** and **You no longer hear yourself**. The sound
+  without any filter is called **Microphone without filters** (was **Raw Bypass**).
+- The filter dialogs and their help boxes use plain words and say first what you hear. Some new names are **Scream
+  Guard**, **Even Out My Volume**, **Rumble and Pop Filter** and **How Fast the Volume Comes Back**. The box for the
+  graphics card in AI Denoise is called **Noise removal goes before my game**.
+- Every setting of Echo Cancelling has the same name in its dialog and in its help. **Dereverb Strength**, **Manual Delay
+  Offset** and the Noise Gate's **Level Detector Mode** have a help text of their own.
+- While a model is downloaded, its card says **Downloading…** with the size.
+- The list of microphones shows the names alone. The sound system stands before a name only when that name is listed more
+  than once.
+- When the room cannot be measured for the Noise Gate because no sound runs, the message says what to do.
+- When a filter refuses a value or a wire, the message says why in plain words.
+- Compare calls the two levels of a track **Loudest Moment** and **Average Loudness** everywhere, and its first steps say
+  how to choose the filters that are recorded.
+- Small texts are larger, for example the names on the cards in a small window.
+
+## Your PC and the delay of each filter, first version (2026-12-29)
+
+- **Settings → Your PC** shows the processor, the graphics card, the memory and a rough class of your computer
+  (Budget, Mid-range or High-end PC). The class changes nothing by itself. With little memory a line says so.
+- **AI Denoise** says in one line when the model is close to the limit of your PC or too slow for it, and names a
+  lighter one.
+- Every filter dialog shows its **Estimated filter delay**, in Advanced also its parts. A click on **Total delay** in the
+  status bar lists all filters, the longest first. While no sound runs the numbers are estimates ("about").
+- The class of the computer is no longer a saved setting (settings schema 11). Older settings files and exports still
+  load; the old value is left out.
+- The buttons for simulated PCs are gone from the test bar.
+
+## Test recordings with a clear licence (2026-12-29)
+
+- The six voice clips in `tests/samples` are new. Their speech is published under CC BY 4.0 (University of Edinburgh) and
+  the noise in them is calculated. The licence of the old clips was unknown; they are still in the Git history.
+
+## The speech gate stays open while you talk (2026-12-29)
+
+- After a short dip in your voice the speech gate could close in the middle of speech. Now an open gate closes only
+  while the detector finds too little speech to keep it open.
+
+## The Noise Gate's Peak detector works (2026-12-29)
+
+- With **Peak** the Noise Gate no longer flickers or chops words: its level now falls slowly after each peak of the
+  voice instead of dropping at every zero crossing. **Hold** and the close threshold had no effect with Peak; now they
+  work as with RMS.
+
+## The Noise Gate starts right while you talk (2026-12-29)
+
+- When the sound starts in the middle of a word, the Noise Gate no longer takes your voice for the noise of the room, so
+  it cuts off less of the first second. The Noise Gate's golden reference was recorded anew for this.
+
+## Clicks on calls (2026-12-29)
+
+- Switching the speech gate on while you talk no longer clicks: your voice fades in. The short silence before it, as
+  long as the look-ahead, stays.
+- A speech gate that fails no longer clicks. With **Mute** chosen under **If detection fails** your voice fades out within
+  10 ms, otherwise it fades in.
+- With **Mute** chosen there, listening to the speech gate and AI Denoise together no longer starts with a hole of about
+  0.4 s.
+- The first **Solo** of a filter with a delay (echo canceller, limiter, AI Denoise, speech gate) no longer starts with a short silence
+  and a jump to full sound: the microphone plays until the filter has sound, then fades over. Your sent voice is
+  not affected.
+- The app now runs at high priority (Task Manager shows "High"), so a game that fills the processor no longer stops its
+  sound for a moment while the web page is open. On Linux and macOS this needs a right that most accounts do not have;
+  the app then runs as before.
+- A moment in which the computer is too busy to fetch the microphone's sound (up to about 50 ms) no longer cuts a piece
+  out of your voice. With small buffers this happened after 10 ms already. The delay stays the same (`KD-072`).
+- **Lost at microphone** also counts sound that Windows dropped because the app came too late. Until now this
+  loss was not shown. When the app itself has to leave sound out, the voice goes on without a click (`KD-072`).
+- Windows 11 can no longer slow the app's timers while its window is hidden, for example behind a full-screen game.
+- **Dropouts** also counts the short holes that Windows plays when the app hands over sound too late. Until now the
+  number stayed at 0 while a listener heard clicks (`KD-071`).
+- When the sound for the virtual input runs out, it fades out over 5 ms and fades in again when it returns, and a skip of
+  queued sound after a stall is a 5 ms blend. Both were hard cuts, heard as clicks (`KD-070`, `KD-074`).
+- The app keeps 40 ms of sound ready for the virtual input instead of 20 ms, so a block that is 30 ms late is no longer
+  heard. Your voice arrives up to 20 ms later, less at buffer `1024` and not at all from `2048` on; **Total delay**
+  shows it. The headphone monitor of the app has the same reserve (`KD-070`).
+- On Windows the buffer of the output device is 50 ms instead of 20 ms, so the app may hand over its sound up to 45 ms
+  late without a hole. Your voice and the headphone monitor arrive about 30 ms later; **Total delay** shows it for your
+  voice (`KD-071`).
+- While your headset plays sound, the echo canceller no longer puts fine clicks and crackle on your voice: it blends
+  each change of its echo estimate. Measured on sample recordings; listening on a call is still open (`KD-069`). The
+  echo canceller's reference audio of the golden tests was recorded anew for this.
+- A late AI Denoise block plays your microphone as quiet as the sound before it instead of at full level, so no puff of
+  room noise comes between words. A word that starts in such a block can begin up to 21 ms later (`KD-073`).
+- **Extra stability buffer** of AI Denoise is 20 ms by default instead of 0, so your voice arrives 20 ms later. New
+  setups, a reset to the defaults and settings files from before the buffer existed get it; a saved value stays, so
+  raise a saved 0 ms by hand (`KD-073`).
+- The speed check at start counts all the work that can fall into one block. At large buffer sizes without a stability
+  buffer, a model that is too slow for that now gives way to the next one (`KD-073`).
+- When a noise removal model is ready while you talk, your voice goes on and is blended into the cleaned one.
+- A failed block in a part of the chain is covered without a click and without changing the delay (`KD-077`).
+
+## Changing where you hear yourself (2026-12-29)
+
+- Changing where you hear yourself, or switching the monitor, no longer restarts the sound. The voice you send goes on
+  without a gap, and a running recording goes on too. Before, the microphone closed and opened again.
+
+## Wires, ready-made setups and settings files (2026-12-29)
+
+- A wire can be clicked again: point at it to see it in red with a hint, click it to remove it. Until now only the
+  input pin and the right-click menu removed a wire.
+- Changing the wires while you talk no longer clicks: the sound fades from the old chain to the new one in 5 ms.
+- The **Add filter** menu puts a new card into the path that your voice takes. Before, it could end up beside it when a wire had
+  been drawn past a card.
+- A setup, an import or a reset during a call touches only the filters whose settings change. The others go on,
+  so the echo canceller keeps what it has learned about your room.
+- A setup keeps the speech detector you chose and what happens when it fails.
+- The microphone and output levels in older export files are taken over. Before, the import refused them.
+- A limiter speed that a settings file names brings its own times with it.
+- An import that changes one filter leaves the values of the other filters alone. Before, a value that differs from the
+  chosen preset could go back to that of the preset.
+- An equalizer preset of your own that an imported file names but does not hold is shown as **Custom**, and the import
+  report says so.
+- Exported files no longer hold the names of your microphone, speakers and outputs. In older files they are skipped, and
+  the import report says so.
+- Saved values or wires that the app cannot use at the start are still replaced, but the settings file is copied first
+  and the message names the copy.
+- Quick changes made just before an import, a reset or a setup no longer overwrite a part of it.
+- A preset, a reset or a setup that the app could use only in part says what was left out.
+- `PUT /api/settings` with only some sections keeps the others. Before, it put filters, wires and card places back to the
+  defaults. A document without `schema_version` is read as one of today.
+
+## Devices, echo cancelling and AI Denoise (2026-12-29)
+
+- When DPDFNet-2 is chosen but not downloaded, AI Denoise takes another model and says so. Before, it stayed off from the
+  next start on.
+- After a model failed to load, a reset or an import that changes the model or the processor lets AI Denoise try again.
+  Before, it stayed at fault until the app was restarted.
+- A noise removal model that starts again while you talk no longer leaves a short hole in your voice.
+- The echo canceller keeps the sound of your speakers through a stall of the computer of about 100 ms.
+- When the app cannot hear your speakers, the live card of the echo canceller says why. It used to say that your
+  speakers are quiet.
+- The echo canceller no longer listens to a virtual cable that is the default speaker of Windows: it carries your own
+  voice, which would then be removed.
+- Changing between **Basic** and **Advanced** also starts or stops listening to the speakers when the echo canceller
+  needs it.
+- While your microphone is unplugged, a setup, an import or a preset no longer switches to another microphone.
+- A recording of **Microphone without filters** stands at the same moment as the raw track.
+- Without WASAPI (Linux) a microphone that is listed twice can be chosen in both places.
+
+## Smaller fixes on the page (2026-12-29)
+
+- A choice in a filter dialog keeps the keyboard focus. **Lock gain** of the equalizer also locks the faders and number
+  boxes.
+- Messages appear over the title bar and no longer cover buttons and sliders.
+- A double click on a button that asks first no longer confirms it at once.
+- The keys of Compare also work after the volume slider was used, and Space presses a button chosen with Tab.
+- Filters that are switched off show no old readings. With a silent microphone the live card says **No sound arrives.**
+- With a lost microphone the monitor says that you will hear it once the microphone is back.
+- The slider **Double-Talk Sensitivity** of the echo canceller can be put on its default again.
+- The curves of the equalizer and the high-pass filter are sharp at 125 and 150 % Windows scaling.
+
+## Recordings on a slow disk (2026-12-29)
+
+- When the disk stalls as a recording ends, the recording is no longer saved empty or cut short. The page says that the
+  disk does not answer, and offers the recording once it is saved. Until then no new recording starts: before, two
+  recordings could write into the same files.
+- A disk that stalls while the description of a recording is written no longer holds the stop. A recording whose
+  description cannot be saved is listed in Compare all the same, and says so.
+- An error in the app that damages a block of a recording no longer shifts its two tracks, and the recording says how
+  much sound is concerned.
+
+## A lost or late microphone (2026-12-29)
+
+- When no microphone is there at the start, the sound starts by itself once one is plugged in.
+- While the app waits for a lost microphone, the monitor, a recording or a new buffer size no longer open whatever
+  device has its old number. Changes are kept and used once the microphone is back; a recording is refused with
+  "Waiting for the microphone to come back". Choosing another microphone still works at once.
+
+## Starting the app a second time (2026-12-29)
+
+- A second app on the same port ends at once and says that the port is in use, before it opens the microphone or
+  touches a file. On Windows both ran side by side until now and wrote the same settings.
+- With Docker only your own computer reaches the app. Until now a program on any device in the network could
+  control it and listen.
+- `stop` and `restart` of the run scripts end only this folder's app. Before, they could end another program that had its
+  old process number or had `main.py` open.
+- In turn they can miss an app started through a wrapper, such as `python -m debugpy main.py`: `run.sh` no longer finds
+  it, and on Windows it is found only when this folder's `.venv` runs it as `main.py` without a path. End such an app
+  where you started it.
+
+## The ResonantVAD detector is removed (2026-12-29)
+
+- The own speech detector, which never got a trained model, is gone with its training tools (`tools/vad_training/`),
+  their requirements, tests and plan. Silero stays the detector, the built-in heuristic one its stand-in; both detect
+  exactly as before.
+- Saved settings and exported files that name ResonantVAD load with Silero, and the app says so once.
+- No training data is stored outside of users' and maintainers' computers (`LICENSING.md`).
+
+## Speech gate settings (2026-12-29)
+
+- The setting **Singing Opens Gate** is gone: no speech detector of the app could tell singing from speech, so it never
+  changed anything. Older settings files and exports that hold it load as before.
+- A detector file that cannot be loaded no longer replaces a running Silero with the simple detector. The message says
+  that the present detector goes on, and why.
+
+## Documentation deck (2026-12-29)
+
+- Page 5 opens with the whole application as one graph: every module with its classes and all relations between them.
+  Pan and zoom, close and open modules, point at a class to see what it uses and what uses it, click it for its
+  flowcharts. "Whole application" leads back to the same place.
+- The deck is easier to use without a mouse: the view follows the keyboard focus, and a screen reader says what is chosen
+  and reads the sequence diagrams.
+- `docker compose up docs-deck` builds the deck and its data in Docker and shows it on http://127.0.0.1:8770/.
+
+## Echo canceller, resampler and internal rate (2026-12-29)
+
+- The step size of the echo canceller is now the highest learning rate itself, `0.20` to `0.85`, so its whole slider
+  works. Before, everything below `0.12` and above `0.52` changed nothing.
+- Settings schema 10: saved step sizes are converted once, the sound stays the same (the default `0.45` is now `0.7425`).
+- A new echo canceller starts at exactly the values its strength of 75 % stands for: step size `0.721875`, depth
+  `16.5 dB`, double-talk sensitivity `0.675`. Switching a new one to Advanced shows these instead of `0.7425`, `18 dB` and
+  `0.55`. Saved setups keep their sound. The echo canceller's reference audio of the golden tests was recorded anew for
+  this.
+- Sound above full scale is no longer clipped when the sample rate is converted, so AI Denoise sounds the same at every
+  rate. The output still limits it.
+- The app always calculates at 48 kHz. Another saved internal rate becomes 48 kHz; microphones and speakers keep their
+  own rate and are converted.
+
+## Setup paths and built pages (2026-12-29)
+
+- **Setup asks how to go on when Python or Node.js is missing**: install them for you, list what to install, or use
+  Docker. `--install`, `--manual` and `--docker` answer beforehand. Without a terminal it never asks.
+- `setup.ps1 --install` uses winget in the open window, so you see and answer its licence questions. The new programs
+  are found without a new terminal.
+- `sudo ./setup.sh --install` knows apt, dnf, pacman, zypper and apk, and Homebrew without sudo. Only the package
+  manager runs as root; everything in the folder stays yours. A version that does not fit is named, not installed.
+- `./setup.sh --docker` on Linux: choose the main microphone, an ANC microphone (not used yet) and the virtual cable.
+  The container uses the sound server of the desktop. On Windows and Mac it explains the limits.
+- When a crash cut off the record that setup keeps, the next start runs setup again. On Windows every start ended with an
+  error until now.
+- **The built web interface and documentation deck are no longer in git.** Setup builds them, and every start builds the
+  web interface again when its sources changed. Node.js 22.18 or later is needed for that. If a build fails, the app
+  starts with the earlier one. In an existing folder run `run.ps1 restart` (`run.sh restart`) once after the update.
+- The Docker image builds the web interface itself, and CI builds both pages instead of comparing them.
+- `docs_extractor --verify` checks that the deck can be generated and that the roadmap and plan data are current.
+
+## Full code review fixes (2026-12-28)
+
+A review of the whole code base and the fixes it led to. These fixes left the reference audio of the golden tests
+unchanged; later work above recorded the echo canceller's anew.
+
+### Sound and devices
+
+- The echo canceller lost most of the sound at buffer sizes of 2048 and above. It now keeps every sample.
+- Switching speaker cancelling or dereverb fully on or off fades. After a resume the canceller forgets the old speaker
+  sound and keeps the learned echo. Its delay search drops a lone guess after a long run without new peaks.
+- A change of the compressor lookahead while it runs blends over 20 ms instead of jumping.
+- **Solo** of a node is built away from the audio thread, and its background workers restart with the audio.
+- The audio, speaker capture and speech detector threads run at audio priority. Objects made at start are frozen, so
+  memory clean-up pauses stay out of the audio.
+- The speaker capture reopens when it is lost or the default speaker changes. Outputs reopen when the buffer size
+  changes, and blocks an output drops are counted. All loopback packets count when the two clocks are matched.
+- Starting the engine now fails, and says so, when the microphone does not start. A microphone is opened by the name you
+  picked, not by an old number. A failed microphone change whose way back also fails keeps retrying.
+- **Refresh devices** that fails or runs twice at once no longer leaves the app without devices until a restart. It is
+  refused while another audio stream is still open or just opening; the list then stays as it was.
+- Choosing a microphone that is no longer there is refused and says so. It was saved while the old one stayed open.
+- **Refresh devices** also brings back a lost microphone that is plugged in again, and keeps one you choose meanwhile.
+- A recording whose second file cannot be created leaves no half-opened take. A capture that cannot start names the
+  Windows call that failed.
+- An infinite sample becomes silence instead of a full-scale one, and a NaN no longer stays in a filter or the loudness
+  reading. The limiter also holds its ceiling for peaks above +48 dBFS.
+- The compressor's RMS level stays current in Peak mode. A detector filter that is switched on starts without old sound.
+  The deadline of an audio block follows the microphone's sample rate.
+- A part that refuses a setting or a reset now counts as a fault. A refused setup raises an error instead of going on,
+  for example a high-pass design, or a sample rate that is not a whole number from 8 to 192 kHz.
+- The noise gate, high-pass filter and echo canceller report a setting or a setup their DSP refused as an error. Gate
+  thresholds sent together apply the same way in any order.
+- Room Dereverb at 0 % with residual echo suppression at 0 dB no longer adds 8 ms of delay. After a reset the gate and
+  the echo canceller show idle readings at once.
+- A speech detector on a low-rate microphone no longer overflows its sample buffer at large buffer sizes.
+- A processing graph without an input or an output node is silent. A graph change that cannot be built is refused
+  instead of half applied.
+- Switching the DC blocker blends instead of clicking. Entering, changing and leaving **Solo** no longer clicks, and
+  Solo does not wait while the wiring changes. Audio that starts again in Solo begins clean. A node whose Solo copy
+  cannot be built is reported once, and you hear the master output meanwhile.
+- The noise gate's auto floor follows a room that gets louder, for example a fan that starts, also with the Peak
+  detector. A change of the gate lookahead blends instead of leaving a hole.
+- The echo canceller that is switched on again removes the echo as soon as before, now without clicks from the
+  reflections of the room.
+- The echo canceller learns anew after a change of the manual delay, and learns again after **Basic** at zero strength.
+- Resampling to a second clock keeps its filter history at large buffer sizes. One damaged sample no longer shuts the
+  gate. Blocks that all fail to process no longer stop the engine as if the microphone was lost.
+- **Measure room noise** (it was **Calibrate Room Floor**) says that you must stay silent, and then shows the new and the
+  old levels. It is refused while the audio is stopped, the gate is off or not wired. It gives no levels and
+  says why when the microphone is silent (muted) or the sound changes like speech.
+- A speech detector that fails or gives no usable answer shows as a fault on the Speech Gate, not as silence. A model
+  file that does not load is refused.
+- A node that refuses a new value gets its old settings back. A second wire into one input, or a node that feeds the
+  voice chain without getting sound, is refused with the reason. A node that cannot be built is named and the chain
+  stays.
+- Dropouts are counted in more places: failed output blocks and device callbacks are part of the number at
+  **Stream Into Virtual Input**, and sound Windows loses before the app gets it is counted and logged. **Stats** shows
+  the same number of dropouts, and what was lost at the microphone.
+- The speaker is captured for echo cancelling only while the engine runs. A speaker whose sample rate cannot be
+  converted is refused, and one entry that cannot be read no longer empties the device list.
+
+### AI Denoise
+
+- A slow model is timed up to three times at start before it is refused.
+- No hole in your voice when the model's stream restarts, and blocks that arrive while it starts are kept. The model
+  keeps its memory when AI Denoise is switched on again.
+- Clearer errors: a start without a fresh stream or shared memory, a DPDFNet start state that cannot be built, a damaged
+  Inworld install mark, a failed hardware detection. Inworld's process no longer waits on the wrong process at start.
+- Apple model files are only asked for on a Mac with an Apple chip.
+- An engine that cannot be switched in is reported. A restarted stream forgets a late answer, and the graphics card is
+  looked up again before a model restarts.
+- The panel lists only noise removal models.
+- The game warning names only the hotkeys Windows granted and offers **Switch to a smaller model** only when the app
+  can restart itself. A restart that fails because the app cannot start itself says so.
+- A model that was asked for is used as soon as it has been downloaded, without a restart.
+- After three failed starts in a row the node shows a fault instead of trying forever. A new sample rate is kept while
+  the model is busy, and an Inworld process that stops answering is restarted.
+- A model is never installed without its licence text, and Inworld only counts as installed with its pinned weights.
+
+### Web page
+
+- A locked node stays still under the pointer, the picked pin pulses and the equalizer's output slider has its side gap.
+- **Active** in the add node menu shows red, because it removes the node.
+- Controls that cannot be used all look faded in the same way, and all sliders follow one colour rule.
+- The old processing device setting "any graphics card" also means a Mac's graphics.
+- `npm run dev` forwards the app's requests to the running app.
+- Messages say **the app**, not server or backend. Settings, presets, the add node menu and the page titles use plain
+  words. Two buffer sizes are now called **Default** and **Troubleshooting**.
+- Every setting in the node dialogs has a help mark. Wires and pins have tooltips.
+- A card or live view without data shows dashes or **IDLE** instead of a guess or an old value, also for a bypassed
+  compressor or limiter.
+- Messages stay for a few named times: 2.8 s for a confirmation, 5.2 s for an error that needs reading.
+- A saved device that is not connected shows in every device list. A refused setting says why.
+- A node has one name everywhere, for example **Virtual Output**, **High-Pass Filter**, **Speech Gate (VAD)** and
+  **Peak Limiter**, on its card, in the add node menu and in dialogs.
+- Both gates say **OPEN** and **CLOSED**, on their cards and in their dialogs (the Noise Gate no longer says **GATED**).
+  Cards and dialogs name the microphone gain, the denoise model and the equalizer preset alike.
+- **Audition Target** is now **Monitored**, **Selected Filter** is **Monitored Sound**, and the switch of a node dialog
+  reads **On** / **Off**. A preset list with no preset chosen reads **Custom**.
+- Help texts use plain words and name their choices. Two settings were renamed: **Target Output Volume (What Others
+  Hear)** and the gate's **Close Threshold**.
+- The limiter's reaction shows the release time in use. The speech gate's look-ahead number follows its slider while
+  you drag it. An unreadable EQ band count keeps the current one.
+- The noise gate's **Basic** live view draws the stored close threshold. The speech model download shows the size the
+  app reports.
+- While the app does not answer, the status bar reads **Offline**, and values that are no longer live show dashes.
+- A page opened before the app is ready connects by itself as soon as it can. Until it has read your settings it saves
+  nothing, so its built-in defaults cannot replace them.
+- Problems at the start (no microphone, a saved microphone that is missing, refused saved values) are shown once as a
+  message. While the sound could not start, the status bar says **No Sound** instead of **DSP Healthy**.
+- When a missing wire cuts your voice off from the output, the graph says so and offers **Reset Wires**.
+- When the app does not take a change (wires, the **OK** of a node dialog, **Settings**, another microphone), the page
+  goes back to what the app uses. Quick changes reach the app in the order you made them.
+- **OK** on **Settings** changes the nodes between **Basic** and **Advanced** only when you changed the level of detail.
+- A page gives a read 15 s and a change 30 s, then says **The app does not answer**.
+- The **Monitor** and **Rec A/B** buttons show what really runs, also after a failed request, a double click or a
+  change made in another tab. A choice of what to monitor that the app refuses is taken back.
+- The default device stays chosen for the monitor after a reload.
+- **Cancel** keeps the levels of a room calibration.
+- The compressor curve shows what runs in **Basic**, the high-pass curve shows slope and resonance, and slider marks
+  stand at their values. Help texts name the factory defaults.
+- **Reset Defaults**, **Reset Wires** and the × of a recording ask before they act. In the add node menu a node on the
+  canvas has a ✓, and only its **Remove** button takes it away.
+- The keyboard opens cards, help and the right-click menu, moves in a recording and stays inside an open dialog.
+  **Connect to…** in the right-click menu leads a wire without dragging.
+- A press on a pin no longer opens the settings of its node, and a card cannot be dragged off the canvas.
+- A node's preset reads **Custom** as soon as one of its values is changed, so the preset can be chosen again.
+- In **Basic** the live cards say in one sentence what happens, for example **Your voice passes.** The measurements are in
+  **Advanced**. The warning about the monitor on speakers shows in both.
+- **Your level** in the compressor and the limiter stays empty while nothing is measured.
+- Every pipeline preset sets the same set of values, so none depends on the one before. A speech gate preset sets its
+  own sensitivity, saving a preset keeps what you monitor, and a usage profile sounds the same in **Advanced**.
+- The six application presets sound different: all lift whispers less, and four have a lower limiter ceiling. Saved
+  settings keep their values until a preset is chosen again.
+- A running model download can be cancelled with **Cancel Download**.
+- A change that is in use but cannot be saved stays in use, and the page says that it could not be saved.
+- In the gate dialogs **Muting Style** and **Floor Attenuation** are now **Level when closed**, **Lookahead** is
+  **Look-ahead**, and the speech gate's **Fail Policy** is **If detection fails**.
+- A failed part of an action and a canvas layout that was not saved are told.
+
+### Recordings and Compare
+
+- Deleting another take keeps the open one playing. Switching **Loop** keeps the play line in place.
+- A recording that has no sound or was not deleted says why.
+- Loading, an app that does not answer and "no recordings" read differently; so does the list of virtual inputs.
+- The measurements are called **Loudest Moment** and **Average Loudness**, and the number of frames is gone.
+- A take names what was monitored as the status bar does.
+- 16-bit and 24-bit WAV files are written with the scale they are read with, so samples read from a file and written
+  again stay the same.
+- A take ends and is kept when the microphone is lost or restarted, for example when the device list is refreshed or a
+  microphone setting is changed.
+- A take that is not complete says why: the microphone stopped or was restarted, it reached 5 minutes, the sample rate
+  changed, the disk was too slow or sound could not be written.
+- A recording that reaches 5 minutes, or that the disk takes no more sound of, is ended and saved by the app at once.
+  Before, the button went on counting while nothing was recorded.
+- Both tracks of a new recording stand at the same moment, so switching A/B in Compare no longer jumps by the delay of
+  the filters. Older recordings still open, with their offset.
+- Refreshing the list keeps the open take.
+
+### Settings files
+
+- The import report names settings in words, under the card title of their node.
+- Error messages about settings say what happened. The settings file records the app version that saved it.
+- Moving the settings folder also copies a `settings.json` that is a link; very large other files stay behind, and the
+  app names them. One copy is kept per upgrade.
+- The import report gives clearer reasons: a part that could not be merged, a connection listed twice, a value beyond a
+  one-sided limit, and the section **Equalizer presets**. A refused import no longer speaks of a save, and a failed
+  version check no longer says the file is from a newer version.
+- Loading the settings now warns when the audio devices cannot be listed, when the saved microphone cannot be looked up
+  and when a node cannot be reset or switched.
+- A damaged settings file, or one with parts that cannot be used, is kept under another name, and a notice names it.
+- A save that fails is told and tried again, after 5 s and then less and less often, up to every 5 minutes. A file that
+  could not be loaded again is never written. Changes a second running copy made to the file are kept as a copy.
+- Importing changes only what the file names; an older file no longer resets the rest. A file without a usable value
+  changes nothing, and one that changes the nodes without their wiring keeps the current nodes and wiring.
+- An import or usage profile the audio cannot take over is taken back. An import with audio settings the engine cannot
+  run is refused.
+- A settings file that another program holds for a moment, such as a virus scanner, is read again instead of being set
+  aside as damaged. While it cannot be read, nothing is saved over it.
+- Changes you make while an import, a reset or a usage profile is applied are no longer lost. A reset or an output
+  choice that cannot be saved is refused and changes nothing.
+- An import whose wiring would cut your voice off keeps the current wiring.
+- The path of the speech detector's model is no longer a setting. Older files that hold it load as before.
+- An own equalizer preset whose name the app now uses is kept with a number, such as **Name (2)**.
+- A saved microphone that is not connected stays saved. Limiter times set by hand survive a restart.
+
+### HTTP server, logging and diagnostics
+
+- The server takes at most 64 open connections and gives a request 30 s to arrive. A port outside 0-65535 or a route that
+  cannot be registered fails the start. Node parameters that are not an object are refused. A part that did not start is
+  named.
+- A debug capture that cannot finish keeps the audio it has and ends as failed.
+- The log is no longer flooded by an error that goes on. A lost microphone is logged without `--dev`, and the app's
+  console lines are in the runtime log too.
+- Closing the app first finishes the requests in progress. A page that is still open can no longer switch the microphone
+  on again or change settings that are not written any more.
+- An output, a speaker capture or an event stream that cannot be set up beside a change is told in the answer and the
+  log. It was dropped before.
+- The levels of a room calibration are saved when it ends. They were lost at the next start when the page was closed or
+  asked too early.
+- A sound or picture element of a foreign web page can no longer end your headphone monitoring (`Sec-Fetch-Site`).
+  Numbers like `1e999` are refused.
+- A page of another web server on your computer can no longer use the app: its address must have the app's own port.
+- A refused `Host` or `Origin` now reads **Host or Origin not allowed**. A monitor stream that carries no sound ends
+  about 1 s after its client leaves. Answers and streams carry `null` instead of `Infinity` or `NaN`. `OPTIONS` also
+  lists `HEAD`.
+- `/api/audition` refuses a mode that does not fit the selected nodes instead of playing something else.
+- The telemetry packet no longer has `dropped_packets`; only the newest packet is kept.
+- No other web page can show the app in a frame. A damaged or incomplete request is refused instead of read as empty,
+  and flags, modes and ports of the wrong type are refused.
+- A list or status that cannot be read answers with an error. A running model download ends when the app closes, and
+  downloads are limited in size and time.
+
+### Start, setup and development
+
+- `run` and `setup` refuse mistyped commands and options. The `.sh` scripts send Windows users to the PowerShell ones.
+  Setup names the true reason when it rebuilds `.venv`, and each script has one list of supported Python versions.
+- `setup --dev` switches on the tracked commit hook `.githooks/pre-commit`.
+- `debug.log` is no longer tracked and local state folders are ignored. Unused packages and the lean image option are
+  gone.
+- CI prints what Pyrefly found before it fails, caches the models by the file that pins them, and checks the frontend in
+  its own job.
+- The Rust migration guide (`RUST_MIGRATION_GUIDE.md`) is no longer in the repository: the Rust rewrite is a separate
+  project.
+- The command line prints a node's help once. A node without its description is reported as such. The golden recorder
+  runs with `python -m tests.golden.golden_recorder_cli`.
+- Much of the code was tidied (shared classes and constants, clearer names), and many tests were added or made able to
+  fail.
+- `-hl`, `--headless` and `--no-gui` are still accepted and do nothing, without a message.
+- The model downloader is now `src/dsp_inference/pinned_model_fetcher`. A download without a pinned hash is refused.
+- Offline command line: a node that fails while processing ends the run with exit code 5 and no WAV is written. The
+  report path is checked before rendering, and replacing an existing report needs `--overwrite`. A settings file with a
+  byte-order mark is accepted; `enabled` and `bypassed` must be `true` or `false`. Argument errors print the usage line.
+  A silent reference file counts as no signal, and file names the console cannot encode no longer fail the run.
+- Speech gate: a parameter that cannot be stored says so.
+- Research notes now describe the features as built. The stale `docs/dsp_research/neural_vad_gate.html` is removed; read
+  the `.md` file.
+- `run` passes extra arguments to the app unchanged, keeps all output in one log, keeps the saved flags after a stop or
+  a failed start, and `stop` also finds an app started by hand. A server that does not end is reported.
+- `setup` rebuilds a half-made `.venv`, and test tools and NPU packages are kept up to date. A failed NPU install puts
+  the normal packages back or prints the command that does.
+
+### Documentation deck
+
+- Cards and drawings work with the keyboard. The address keeps the page state.
+- Empty or failed loading says so, and a failed load can be tried again. Ending a drag outside the drawing no longer
+  leaves it stuck.
+- Roadmap texts are shown formatted, phases show their goal, ticked items are counted and open ones named. Plainer words,
+  and every method is described.
+- The decorative knot and its 3D library are gone, which makes the pages much smaller.
+- The class graph shows with arrows who uses a class and what it uses, and says what it leaves out. The class list is
+  grouped by area and finds a class by its name, task or function.
+- Saved links name classes, not positions, so they stay right. Flowcharts run from top to bottom with the text of each
+  step, also show functions outside of classes, and draw `finally`, `break`, `with` and inner functions as they run.
+
+Findings and priorities: `docs/reviews/full_tree_review/` (branch `review/full-tree-review`).
+
+## Filters that are not built yet
+
+- **ANC Mic Input** and **ANC Filter** are locked without `--test-env` too: they do nothing to the sound, so they can no
+  longer be added, wired or monitored. A saved or imported setup that used them keeps the rest of its chain and their
+  stored values.
+
+## Setup and settings folder
+
+- `setup.ps1` / `setup.sh` also download the AI Denoise models, about 31 MB with the speech model, so a fresh checkout is
+  ready to use. `run.ps1` / `run.sh` run setup again when any model is missing.
+- Setup never deletes or rebuilds a `.venv` that is a link to another folder.
+- Linux and macOS keep the settings in `~/.SimplyVoice`. Existing settings are copied there once; the old folder stays as it
+  is. Windows is unchanged.
+
+## New look
 
 - New colours, fonts, buttons, switches, setting cards and dialog frames after the Simply Voice design. Its only font,
   Roboto Mono, ships with the app. The game warning window uses the same colours.
@@ -34,7 +623,8 @@ once Phase 3 is fully implemented.
   Messages no longer block the buttons below them.
 - **Compare** is a tab of the app. A dialog you opened stays open behind it with its changes. The old `review.html` address
   forwards to it. While a recording plays, the live monitor in the browser pauses.
-- Window sizes, simulated PCs and the preset and mode labels appear only with `--test-env`.
+- In **Compare** the key that switches between A and B is now **T**, no longer **Tab**.
+- Window sizes and the preset and mode labels appear only with `--test-env`.
 - **Basic** and **Advanced** in a node's settings are now tabs below the title.
 - A node's settings are grouped in smaller tabs, such as Detection and Timing. In a small window the live values are a tab too,
   so nothing has to scroll.
@@ -81,12 +671,6 @@ once Phase 3 is fully implemented.
 - The presets that set up all filters at once now use the equalizer voice presets, in your pitch configuration.
 - The popup says when the curve or the spectrum is missing, and whether no live audio arrives or nobody speaks.
 
----
-
-# v0.1.0-pre-alpha.1 (2026-12-21) - first release
-
-Full release notes for everything since the first commit: [`docs/releases/v0.1.0-pre-alpha.1.md`](./docs/releases/v0.1.0-pre-alpha.1.md). The entries below are the detail log, newest first; the `POC 0.1.0-RC` baseline further down is the older Phase 3 snapshot of 2026-12-04, written before M10, M13 and M04 were finished.
-
 ## Licence: AGPL-3.0-or-later for the Python version (2026-12-24)
 
 - The project moves from "Apache-2.0 OR MIT" to **AGPL-3.0-or-later**; earlier published versions keep their old terms. The planned Rust version will be closed source, bought once per major version, without DRM (`LICENSING.md`).
@@ -106,47 +690,40 @@ Full release notes for everything since the first commit: [`docs/releases/v0.1.0
 - Known: Inworld can answer late a few times in the first 6 seconds (`KD-064`).
 - The sound is unchanged: all golden vectors are identical.
 
-## M16 AI Denoise: choose the device, rest while silent, first-start question (2026-12-22, Tasks 16-004 to 16-007)
+## M16 AI Denoise (2026-12-22, Tasks 16-001 to 16-007)
 
 The automated tests pass, also live on an RTX 4070 Ti and AMD built-in graphics. Listening and game tests are open. Intel NPU and Mac have never been tried.
 
-- **Run noise removal on** the processor, any graphics card (also a second one) or an Intel NPU. The panel lists what the computer has and only the models that work there.
-- **DPDFNet runs on the processor only**, because it filled graphics cards. **FastEnhancer-S and -M** (MIT, 1 and 2 MB) are new for graphics cards of any brand and NPUs. Inworld can use a chosen second NVIDIA card.
+- **AI Denoise removes noise** with DPDFNet-8 / DPDFNet-2 on the processor, FastEnhancer-S / -M (MIT, 1 and 2 MB) on a graphics card of any brand or an NPU, or Inworld (high-end NVIDIA). **DPDFNet runs on the processor only**, because it filled graphics cards.
+- **Run noise removal on** the processor, any graphics card (also a second one) or an Intel NPU. The panel lists what the computer has and only the models that work there. Inworld can use a chosen second NVIDIA card.
 - **Automatic** uses the processor on Windows and times the model for a second at startup, so a weak PC gets the lighter DPDFNet-2.
+- **Every model must answer within 10 ms** at startup, Inworld too.
+- **Delay** at a 512-sample buffer is about 71 ms with DPDFNet (both models), 41 ms with FastEnhancer-S, 39 ms with FastEnhancer-M and 92 ms with Inworld.
+- **One model per session:** the model is chosen at startup and stays loaded; changing it restarts the app after you save. The "processor as last resort" option is gone.
 - **AI Denoise sits directly after the speech gate by default**, before the EQ, limiter and compressor. Saved chains keep their order.
-- Wires no longer end beside their sockets after a node is added (`KD-062`).
 - **Noise removal rests while you are silent** when a speech gate comes before it.
 - **First start asks "What do you mostly do?"** and sets up the whole chain for one of six kinds of users.
 - **Hint for microphones at 24 kHz or less**, such as Bluetooth earbuds in a call.
 - **Mac:** Inworld on the Mac's own graphics, without PyTorch.
-- **Game warning and GPU priority** apply only to the card the game uses.
-- **Settings V6.** DPDFNet users move from the graphics card to the processor. Before an upgrade the app keeps the old file, for example as `settings.v4.json`, and says so once. To go back to an older build, copy it over `settings.json`; older builds cannot read V6.
+- **New panel** with engine, strength presets, model downloads (DPDFNet-8 and -2, Apache-2.0, hash-checked) and hardware detection.
+- **Game-start warning** in the app's colours with "Dismiss", "Switch to a smaller model" and "Don't show me this warning again". It closes after 30 seconds and never takes the focus from the game. "Warn me when a game starts" is in Application Settings.
+- **"Prioritize denoise on GPU scheduler"** in the AI Denoise panel. Like the game warning, it applies only to the card the game uses.
+- **Previewing AI Denoise** runs on the processor and does not slow the live noise removal down. **Presets keep the chosen model**: AI Denoise presets and room presets change only the strength.
+- **Optional Inworld engine**, installed with `run.ps1 install-inworld` and run in its own process. It works in 20 ms blocks and starts on a busy graphics card instead of refusing.
+- **Windows installs `onnxruntime-directml`** (GPU on AMD and NVIDIA) instead of `onnxruntime`; `setup.ps1` removes the old package first.
+- **Settings V6.** V5 replaced the RNNoise / DeepFilterNet values by the new denoise set, and V6 moves DPDFNet users from the graphics card to the processor. Before an upgrade the app keeps the old file, for example as `settings.v4.json`, and says so once. To go back to an older build, copy it over `settings.json`; older builds cannot read V6.
 - **Settings from a newer version** are no longer called corrupt: the app keeps them as `settings.v<number>.json` and uses the last settings of its own version.
 - New commands: `run.ps1 install-npu` / `remove-npu`.
-- **Presets keep the chosen model.** AI Denoise presets and room presets change only the strength.
-- **Every model must answer within 10 ms** at startup, Inworld too. Before, a slow Inworld passed the check and then came late.
+- New library `src/dsp_inference` (ONNX sessions, model files, GPU detection, Inworld process).
+- With `--test-env` the node is no longer locked; add it with **+ Add Filter**.
+- Wires no longer end beside their sockets after a node is added (`KD-062`).
 - Fixed before release: noise removal could stay off after an audio restart while a model was busy, and lost its GPU priority after its process crashed and came back.
 
-## M16 AI Denoise: the node (2026-12-22, Task 16-003)
+---
 
-- **AI Denoise removes noise** with DPDFNet-8 / DPDFNet-2 (any DirectX 12 card, AMD or NVIDIA) or Inworld (high-end NVIDIA). Download a model in the panel first. The listening test and a test in a real game are still open.
-- **Changing the model restarts the app** after you save, because one model stays loaded for the whole session.
-- **Game-start warning** in the app's colours with "Dismiss", "Switch to a smaller model" and "Don't show me this warning again". It closes after 30 seconds and never takes the focus from the game.
-- **DPDFNet-8** adds 10 ms of delay (81 ms in total at a 512-sample buffer) so that no audio comes late.
-- **Previewing AI Denoise** runs on the processor and no longer slows the live noise removal down.
-- **"Prioritize denoise on GPU scheduler"** now takes effect.
-- With `--test-env` the node is no longer locked; add it with **+ Add Filter**.
+# v0.1.0-pre-alpha.1 (2026-12-21) - first release
 
-## M16 AI Denoise: settings, GUI, downloads and the Inworld engine (2026-12-22, Tasks 16-001 and 16-002)
-
-- **One model per session:** the model is chosen at startup and stays loaded; changing it will restart the app. The "processor as last resort" option is gone.
-- **New options:** "Prioritize denoise on GPU scheduler" in the AI Denoise panel and "Warn me when a game starts" in Application Settings.
-- **Inworld** works in 20 ms blocks (10 ms more delay) and starts on a busy graphics card instead of refusing.
-- **Settings V5:** RNNoise / DeepFilterNet values are replaced by the new denoise set. Older builds cannot read a V5 settings file.
-- **New panel** with engine, strength presets, model downloads (DPDFNet-8 and -2, Apache-2.0, hash-checked) and hardware detection.
-- **Windows now installs `onnxruntime-directml`** (GPU on AMD and NVIDIA) instead of `onnxruntime`; `setup.ps1` removes the old package first.
-- **Optional Inworld engine** for high-end NVIDIA cards, installed with `run.ps1 install-inworld` and run in its own process.
-- New library `src/dsp_inference` (ONNX sessions, model files, GPU detection, Inworld process).
+Full release notes for everything since the first commit: [`docs/releases/v0.1.0-pre-alpha.1.md`](./docs/releases/v0.1.0-pre-alpha.1.md). The entries below are the detail log, newest first; the `POC 0.1.0-RC` baseline further down is the older Phase 3 snapshot of 2026-12-04, written before M10, M13 and M04 were finished.
 
 ## Phases 1-3 completed and test samples replaced (2026-12-21)
 
@@ -184,7 +761,7 @@ The automated tests pass, also live on an RTX 4070 Ti and AMD built-in graphics.
 - **Fixed, `KD-011` and `KD-007`**: a **↻ Refresh devices** button next to the output list. A device refresh closes the microphone stream on purpose and reopens it by name instead of leaving a dead stream.
 - **Fixed, `KD-016`**: the speech gate node card shows `<detector> (fallback)` when the chosen detector's model is missing.
 - **Fixed, `KD-012`**: Python `>=3.12`, `onnxruntime` only below Python 3.15. `deepfilternet` (unused) and the Docker Rust build stage are removed; the image builds without them.
-- **Fixed, `KD-018`**: the whisper preset resets a raised minimum input level (it kept whispers out whatever the detector said). The compressor gap was measured (whisper `11.3 dB` below speech at `whisperBoost 7`, `7.7 dB` at 12) and is a tuning limit, so `whisperBoost 12` is the advice. The detector-model part is deferred by you with the in-house CNN training run (`BACKLOG.md`).
+- **Fixed, `KD-018`**: the whisper preset resets a raised minimum input level (it kept whispers out whatever the detector said). The compressor gap was measured (whisper `11.3 dB` below speech at `whisperBoost 7`, `7.7 dB` at 12) and is a tuning limit, so `whisperBoost 12` is the advice. The detector-model part was deferred by you with the in-house CNN training run; that detector and its training tools are since removed.
 - **Still open**: `KD-008` and `KD-009` (deferred until Phase 5). `KD-001`, `KD-002` and `KD-015` are closed in code; their hardware checks are in `BACKLOG.md`.
 - Plan, measurements and options not taken: [`open_defects_sweep_2026-12-20_plan.md`](./docs/plans/open_defects_sweep_2026-12-20_plan.md).
 
@@ -201,7 +778,7 @@ The automated tests pass, also live on an RTX 4070 Ti and AMD built-in graphics.
 
 - **13-001d, health and model**: `GET /api/health` gains an additive `vad` block (per-node backend, `model_loaded`, `vad_fault`, `any_fault`, `model_present`). `GET /api/models/silero` and `POST /api/models/silero/download` (explicit, single-flight, hash-verified; HTTP 409 while running, new `StatusCode.CONFLICT`) fetch the Silero model and its licence; the detectors reload without an audio restart. New panel card **Detector Model (Silero)** with the download button. Heuristic-runner golden vector appended (archive stays append-only).
 - **13-003, push-to-talk hook**: `GET /api/hooks/vad/stream` (SSE, up to 8 clients, connect snapshot, edges with increasing ids, 1 s keep-alive), `GET /api/hooks/vad/status`, `POST /api/hooks/vad/test`. `active:false` is sent on bypass, fault, stop, a vanished node and server shutdown so a key never sticks. Every hook route and the model routes refuse a foreign `Host` or `Origin`. The HTTP handler's SSE branch is now one generic function for telemetry and the hook. A built-in PTT key press is not built (decision O2). The panel shows the connected client count.
-- **13-002, own CNN**: runtime `MelFilterbank`, `StreamingCmvn`, `ResonantCnnRunner` and backend `resonant_cnn` (cannot be selected until trained weights exist) with a real singing head; training toolchain `tools/vad_training/` (licence-aware manifest, augmenter, Silero teacher, 22,978-parameter causal CNN, trainer, ONNX exporter with parity 1.2e-7, benchmark, CLI `smoke|train|export|benchmark|attribution`). The real training run and the acceptance benchmark were skipped on request (infrastructure only) and are in `BACKLOG.md`.
+- **13-002, own CNN**: runtime `MelFilterbank`, `StreamingCmvn`, `ResonantCnnRunner` and backend `resonant_cnn` (cannot be selected until trained weights exist) with a real singing head; training toolchain `tools/vad_training/` (licence-aware manifest, augmenter, Silero teacher, 22,978-parameter causal CNN, trainer, ONNX exporter with parity 1.2e-7, benchmark, CLI `smoke|train|export|benchmark|attribution`). The real training run and the acceptance benchmark were skipped on request (infrastructure only); the detector and its training tools are since removed.
 - **Review fixes (first review)**: the detector reload runs through the DSP command executor; the hop queue is flushed on the consumer side and `vad_hops_dropped` resets; hook sequence numbers never repeat per node; ONNX outputs are matched by name.
 - **Review fixes (second review, 2026-12-17)**: the push-to-talk key is released when the speech gate is unwired from the chain, and pressed again when it is wired back; a connecting client can no longer get a stale `active:true` snapshot after the release; the Docker runtime image copies `tools/model_fetcher` (it could not start); a rejected popup toggle is reverted, so the untrained CNN backend no longer blocks later edits; the licence is fetched before the model; the model card says when a downloaded model is not in use; detectors are built off the audio thread; a test edge without `hold_ms` releases itself after 500 ms; hook clients get their own 500 ms reconnect hint.
 - **Speech gate review (2026-12-19)**: the detector swap after a download never builds a model on the audio thread and never installs a stale one (the prepared runner is handed over with the command); only gates set to the downloaded backend are counted, and "no gate uses it yet" is reported; a gate that already runs the model is not reset; unwiring a gate also clears its decision, so wiring it back in silence cannot press the key; a runner the worker rejects no longer replaces the working one.
@@ -334,7 +911,7 @@ The automated tests pass, also live on an RTX 4070 Ti and AMD built-in graphics.
 - **Automatic reconnect**: `OutputReconnectSupervisor` re-opens failed or stopped sinks every 2 s, backing off to 30 s. A device first plugged in after startup still needs a restart (`KD-007`).
 - **Tests**: T-ORR-01 – T-ORR-06 (`test_output_routing_robustness.py`, `test_output_reconnect_supervisor.py`).
 
-## M21 · Review fixes for ce19043 (2026-12-10)
+## M21 · Review fixes for 1bc5da44 (2026-12-10)
 
 - **Stream service**: a status read no longer closes a stream (a stop is confirmed over 2 reconnect checks); the hard-skip limit is clamped below the ring capacity so pushes of 2048+ samples still trim instead of overrunning; a buffer-size change re-targets the output fill on the next apply; the status exposes `retryable` (T-HOS-14 – T-HOS-20).
 - **Reconnect shutdown**: the supervisor keeps its thread until it exits and never starts a second one beside it; `OutputRoutingController.m_shutdown` closes the sinks under the write gate, so no reconnect pass or routing write re-opens a sink after shutdown (T-ORR-07 – T-ORR-09). Backoff docstrings now state that the wait doubles after any pass with attempts.
@@ -362,14 +939,14 @@ The automated tests pass, also live on an RTX 4070 Ti and AMD built-in graphics.
 - **Specs & registers**: DSP/ARCHITECTURE/GUI specifications, KNOWN_DEFECTS and MANUAL_TESTING_PLAN (Test Cases 21–23, test count 698/11) brought in line with the code; SSE streams documented as planned, not existing.
 - **Docs deck tooling**: roadmap status parser (yellow marker = in progress, no 12-item cap), `--verify` also checks `milestones.json`/`phases.json` against the POC plan and the `docs/plans/deck_data` copy, stricter `PlanDataValidator`, several plans per milestone with task chips in the Plan tab.
 
-## M13 · Neural Speech Gate `speech_gate` — implemented 2026-12-06..08 (commits 17d8359, 6a858fb, 585e8b3)
+## M13 · Neural Speech Gate `speech_gate` — implemented 2026-12-06..08 (commits 810f3923, a6976580, 33a93314)
 
 - **Node**: Silero v5 ONNX and heuristic runners on an async worker, probability smoother, 5-state gate with click-free fades, default-chain placement after `hpf`, webapp panel with live card; model is fetched, never bundled.
 - **13-001b**: minimum voice level (`minLevelDb` −50 dBFS, 6 dB hysteresis), close delay, input level meter, Minimum Speech Time (`onsetMs`).
 - **13-001c**: onset protection — gate lookahead 0–50 ms (chain default 20), speech-gate lookahead 20–4000 ms (default 120); latency budget 80–160 ms.
-- **Later built**: health/model API (13-001d), own CNN runtime and toolchain (13-002) and the multi-client hook (13-003) landed 2026-12-17 (see Unreleased).
+- **Later built**: health/model API (13-001d), own CNN runtime and toolchain (13-002) and the multi-client hook (13-003) landed 2026-12-17 (see *M13 finished*, 2026-12-17, above).
 
-## M06 · Task 6-004: monitor output device selection (commit e96452e)
+## M06 · Task 6-004: monitor output device selection (commit a6ca8535)
 
 - Webapp monitor output routing (`setSinkId`) fixing KD-006; live check (Test Case 19) and code review pending.
 
@@ -396,12 +973,18 @@ The automated tests pass, also live on an RTX 4070 Ti and AMD built-in graphics.
 
 # POC 0.1.0-RC · PRE-ALPHA — Phase 3 baseline (M01 → M13)
 
+This entry is a **cumulative project baseline**, not an increment over a previous release: every milestone
+from the first commit (2026-11-03) through the end of Phase 3 — plus the one Phase 5 slice that was pulled
+forward and landed (§1.15, Task 21-001A) — what each one was supposed to prove, what it
+actually delivered, how it deviated from the original plan, and what the POC is expected to be capable of
+once Phase 3 is fully implemented.
+
 | | |
 | :--- | :--- |
 | **Tag** | `v0.1.0-rc` — display **"POC - 0.1.0-RC - PRE-ALPHA"** |
 | **Date** | 2026-12-04 |
-| **Baseline** | `main` @ `7fdac30` · package `resonant-audio` `0.1.0` · settings `schema_version` **4** |
-| **History** | 98 commits (85 non-merge) since `368fbe1` (2026-11-03) |
+| **Baseline** | `main` @ `aaa5c611` · package `resonant-audio` `0.1.0` · settings `schema_version` **4** |
+| **History** | 98 commits (85 non-merge) since `5dfe4593` (2026-11-03) |
 | **Automated** | **522 / 522** tests · 19 smoke · 4 integration · 7 architecture guards · 84 golden arrays |
 | **Static** | Ruff `0` · Pyrefly `0 errors / 0 warnings` (pre-commit, GitLab CI, Docker) · `node --check mockup.js` clean |
 | **Manual** | `MANUAL_TESTING_PLAN.md` TC1–TC13 + TC16 + TC17 live-verified on hardware; TC14/TC15 and the KD re-tests open |
@@ -441,7 +1024,7 @@ later AI-generated code could be reviewed by structure rather than by reading ev
 **Verified by:** package-import smoke tests, subclass-enforcement and bypass tests, black-box parameter tests.
 
 **Plan deviation:** the original M01 promised `pytest`/`ruff`/`mypy`; the enforced type gate later became
-**Ruff + Pyrefly** (`395e578`, `9c83524`), and the flat `src/dsp/` tree planned here was later dismantled into
+**Ruff + Pyrefly** (`71437af8`, `93ebdc1f`), and the flat `src/dsp/` tree planned here was later dismantled into
 the layered library set (M12-era S0–S4 track). The original "M01" also carried no architecture-guard idea at
 all — those tests arrived with the refactor.
 
@@ -465,7 +1048,7 @@ manual TC2 (CLI help), TC3 (launch + browser render), TC5 (path traversal reject
 & Dark DAW Theme"* built on **Dear PyGui** (`src/ui/app.py`, `theme.py`), with M03 = `dpg.add_node_editor`
 canvas and M04 = settings modal + inspector dock. All four of those native-GUI milestones were replaced by
 one web-bridge milestone; the HTML mockup that had been a design artifact became the real front-end
-(`d3ab51f` → `c66da4c`).
+(`beb588c8` → `0c245a92`).
 
 **Unlocked capability:** open a browser and manipulate the pipeline that a Python process is running — the
 foundation for every live test in the rest of the plan.
@@ -484,7 +1067,7 @@ foundation for every live test in the rest of the plan.
 **Verified by:** roundtrip serialization, bounds clamping, migration and future-version guards, first-boot
 defaults, atomic `.bak` rotation, corrupt-primary recovery, path priority, concurrent writes, mode-propagation
 and debounce coalescing, unplugged-mic fallback, end-to-end HTTP restart persistence, reset-to-defaults, 400
-handling (TC4-001 suite; `tests/test_config` **80 tests** observed on `main` @ `7fdac30` — **42** at M03's close,
+handling (TC4-001 suite; `tests/test_config` **80 tests** observed on `main` @ `aaa5c611` — **42** at M03's close,
 plus the **38** config-side tests Task 21-001A added in §1.15).
 
 **Plan deviation:** the original plan had *no* settings-persistence milestone — only "Graph Topology & Preset
@@ -504,7 +1087,7 @@ latency, gate state, compressor gain reduction and limiter true-peak/headroom, s
 telemetry queue.
 
 **Not shipped:** `TelemetryStreamService` and the SSE endpoint `GET /api/telemetry/stream` (Task 4-001 is in
-Plan Review; deck `docs/plans/m04_telemetry_stream_plan.html` added 2026-12-04 `ae89d36`), and Task 4-002 —
+Plan Review; deck `docs/plans/m04_telemetry_stream_plan.html` added 2026-12-04 `f5b21ddc`), and Task 4-002 —
 pointing the mockup visualizers at real packets instead of synthetic values at 30–60 FPS. The 2048-FFT RTA bin
 stream is coupled to M15 and is therefore absent.
 
@@ -648,13 +1231,13 @@ feedback was the live pain, and its slope set widened to 4 (6/12/18/24) when the
 **Had to prove:** silence the room without eating the voice, and do it while echo cancellation depends on what
 the gate sees.
 
-**Shipped (M11, `6d83217`):** `src/dsp_nodes/gate/` — Basic mode (`thresh`, `floor`, 6.0 dB auto-hysteresis,
+**Shipped (M11, `828fc55f`):** `src/dsp_nodes/gate/` — Basic mode (`thresh`, `floor`, 6.0 dB auto-hysteresis,
 RMS detection) and Advanced 5-state machine (`CLOSED → ATTACK → OPEN → HOLD → RELEASE`, `closeThresh`,
 `attack`, `hold`, `release`, RMS/Peak `detectMode`), `PUT /api/nodes/gate`, live gate-state + dual-threshold
 envelope streaming into the popup bar, generalized remove-bridge / rank-ordered re-add splice, Schema **V1 → V2**
 migration, lazy loopback arming, and upstream-gate weight preservation inside the canceller.
 
-**Shipped (M11.1, `5b63956`):** `GateSidechainFilter` (4th-order 250 Hz HPF + 2nd-order 4.5 kHz LPF), 15 ms RMS
+**Shipped (M11.1, `8b874d52`):** `GateSidechainFilter` (4th-order 250 Hz HPF + 2nd-order 4.5 kHz LPF), 15 ms RMS
 smoothing, `AmbientNoiseFloorTracker` with `12 × 200 ms` stationarity-gated Min-Stats anti-latch margin,
 non-blocking P95 room calibration through `POST /api/nodes/gate/calibrate`, Valin (2007) continuous per-bin
 error-normalized NLMS step replacing the binary shadow freeze, WebRTC-AEC3-style subtractive RES upgrade,
@@ -663,9 +1246,9 @@ active-tail GCC-PHAT lock hysteresis, **Schema V3 reversing the chain to `input 
 monitor-ring tightening (512 → 256 HTTP frames, 2 ms poll; Worklet 1536/6144/2048 → 768/3072/1024),
 `keepAecOnMonitor` solo-audition guard, and honest AEC/gate UI. `163 / 163`.
 
-**Shipped (M11.2):** Step 1 (`511dcb8`, **live-verified at `-6.0 dB` trim**) — event-driven WASAPI capture +
+**Shipped (M11.2):** Step 1 (`34eaa223`, **live-verified at `-6.0 dB` trim**) — event-driven WASAPI capture +
 Silent Render Keeper + Adriaensen QPC DLL/PI clock controller + Smith-Gossett ASRC, lifting clean open-speaker
-echo handling from `-8.0 dB` to `-6.0 dB`. Steps 2–4 (`e3d8326`, automated-verified, live `0.0 dB` check open) —
+echo handling from `-8.0 dB` to `-6.0 dB`. Steps 2–4 (`ab54b088`, automated-verified, live `0.0 dB` check open) —
 `DelayLockSupervisor` adaptive re-unlock under continuous double-talk, 5-criteria DTD-independent emergency howl
 override with render-envelope RES fallback, `KD-003` shadow reset, set-based Schema V3 topology matching, DIP-clean
 per-node `peak_dbfs`/`rms_dbfs`.
@@ -684,7 +1267,7 @@ original Basic/Advanced task never contemplated.
 **Had to prove:** one milestone can both lift whispers and clamp screams without introducing artifacts, and the
 app can stay stable while a human drags those controls live.
 
-**Shipped (Task 12-000, `fe55b50`):** `src/dsp_math/` dynamics primitives — `db_to_linear_into`,
+**Shipped (Task 12-000, `fa0dcdf9`):** `src/dsp_math/` dynamics primitives — `db_to_linear_into`,
 `SlidingWindowMin` (van Herk-Gil-Werman `minimum_filter1d` fast path + Lemire O(1) monotonic deque),
 `CascadedBoxSmoother` (drift-free `int64` `1 << 32` + vectorized `cumsum`, K=3 box FIR), `TruePeakOversampler`
 (unmodified normative **ITU-R BS.1770-4/5** Table 3 48-tap 4-phase polyphase FIR, aligned `|x[n-6]|` impulse
@@ -693,7 +1276,7 @@ arbitrary rates, 400 ms momentary LUFS), and the reserved `SafetyLimiter` (`src/
 Signalsmith-style 4-stage zero-overshoot brickwall with slow-charging dual-stage PDR and no hard clipping.
 `317 / 317`.
 
-**Shipped (Task 12-001, `5d10170`):** `src/dsp_nodes/compressor/` one-class-per-file package —
+**Shipped (Task 12-001, `af115d6b`):** `src/dsp_nodes/compressor/` one-class-per-file package —
 `CompressorNode`, `SoftKneeGainComputer` ($C^1$ quadratic knee), `CompressorBallisticsSmoother`,
 `CompressorSidechainFilter` (100 Hz 2nd-order Butterworth), `CompressorLevelDetector` (10 ms causal `lfilter`
 RMS/peak downward + 28 ms three-zone upward), `CompressorMacroMapper` ("Boost Whispers" / "Limit Yells" with
@@ -701,12 +1284,12 @@ target-volume pills), `EffectiveCompressorProfile`, `CompressorPresetCatalog` (6
 allow-listed `keys.py`/`modes.py`, guarded CLI `__init__.py`; `-60…-50 dBFS` raised-cosine silence taper,
 `80/10 ms` Basic-mode safety ballistics, momentary LUFS telemetry. `325 / 325`.
 
-**Shipped (Task 12-002, `0d63b87`):** `src/dsp_nodes/limiter/` — `PeakLimiterNode` composing `SafetyLimiter` +
+**Shipped (Task 12-002, `d3fa0275`):** `src/dsp_nodes/limiter/` — `PeakLimiterNode` composing `SafetyLimiter` +
 `HeadroomMeter`, `-12…0 dBTP` ceilings (`-1.0` default), 5 calibrated presets (`gamer_scream`,
 `opus_discord_safe`, `headphone_safe`, `broadcast_master`, `loud_max`), batch-safe preset timing, true-peak +
 headroom telemetry. `330 / 330`.
 
-**Shipped (Task 12-002B, `6969ee7`/`e036961`/`5142766`/`8433e63`/`62800a3`/`6b12047`):** catalog unlock of
+**Shipped (Task 12-002B, `da6b92af`/`596b0506`/`62199c6a`/`f4fb30c6`/`39b280b3`/`f2910345`):** catalog unlock of
 `comp` + `limiter`, **Schema V3 → V4** migration to `input → aec → gate → comp → limiter → output` (idempotent,
 untouched-legacy param refresh, V3 backup kept), `LayoutRules` + `COMP_NAMES`/`LIMITER_NAMES` allow-lists,
 the single-writer `INodeCommandExecutor` family, per-block worker exception guard, fault containment + circuit
@@ -758,7 +1341,7 @@ and without the SSE fan-out pattern it forces external integrations to poll.
 ### 1.14 Cross-cutting: the S0–S4 DSP library-set refactor 🟢
 
 Not a milestone in either plan, but it changed what "implemented" means. On `refactor/dsp-library-set`
-(`f2a959d`, closed out `ae572a7`): **S0** golden vectors (`tests/golden/`) recorded *before* touching code;
+(`0615e98a`, closed out `e93b0e7b`): **S0** golden vectors (`tests/golden/`) recorded *before* touching code;
 **S1/S1.1/S1.2** `DspConstants`, one package per node under `src/dsp_nodes/<node>/`, the `src/dsp_cli/` runner;
 **S2** the `dsp_math` library (LevelMeter, OnePoleSmoother, FftEngine, WindowFactory, BiquadDesigner,
 SubWindowMinimum, primitives, resampler); **S3** `src/dsp_core/` contracts + `ICalibratable` / `ILoopbackConsumer`
@@ -775,7 +1358,7 @@ refactor.
 no way onto another machine except re-tuning it by hand, and the one writable surface — `PUT /api/settings` — is
 strictly all-or-nothing and carries desktop window state with it.
 
-**Shipped** (`7fdac30`, 2026-12-04) — four host-layer modules, two routes, and the GUI to drive them:
+**Shipped** (`aaa5c611`, 2026-12-04) — four host-layer modules, two routes, and the GUI to drive them:
 - `src/config/export_service.py` — `SettingsExportService` (stateless), `SettingsExportSections`,
   `SettingsExportConstants`: a stamped, **audio-only** projection of `UserSettingsDocument.to_dict()`
   (`global` / `nodes` / `graph.active_nodes+edges` / `layout.node_positions`), with `ui`, `graph.audition` and
@@ -911,7 +1494,7 @@ documentation only** — no Rust source, Cargo manifest, FFI or Rust CI exists b
 
 ## 4. Original plan → as-built (decision ledger)
 
-The 2026-11-03 plan (`368fbe1`) was **20 milestones for a native desktop app**. The as-built plan is
+The 2026-11-03 plan (`5dfe4593`) was **20 milestones for a native desktop app**. The as-built plan is
 **5 phases / 21 milestones around a web workbench**. The renumbering map:
 
 | Original | As-built | Nature of change |
@@ -946,11 +1529,11 @@ Other standing decisions:
 | **Thread ownership** | Control threads mutate nodes directly (implied by the original diagrams) | Single-writer `INodeCommandExecutor`; HTTP threads submit closures and wait |
 | **Failure semantics** | Unspecified | Contained per-block faults, 8-failure breaker, `dsp_errors`/`dsp_health`, apply-then-persist, bounded hydration timeouts, atomic batch rollback |
 | **Default pipeline** | `resample → gate → denoise → limiter → compressor → highpass → EQ` | Topology is user data; canonical chain `input → aec → gate → comp → limiter → output` via Schema V2 → V3 → V4 |
-| **Design process** | Markdown specs only | Mandatory interactive 2-axis HTML plan decks with draggable UML + a **Plan review sign-off gate** + a **post-implementation plan-sync** rule + a **cited research dossier before any filter is planned** (`8c7b037`, `1c7eb55`, `bd54195`, `AGENTS.md`) |
-| **Quality gates** | mypy `--strict` + Black | Ruff + Pyrefly at 0/0 across pre-commit, GitLab CI and Docker; CI pinned to Python 3.12 only (3.10 entry removed, `834d406`) |
+| **Design process** | Markdown specs only | Mandatory interactive 2-axis HTML plan decks with draggable UML + a **Plan review sign-off gate** + a **post-implementation plan-sync** rule + a **cited research dossier before any filter is planned** (`60602ae2`, `b4e5289e`, `858e8256`, `AGENTS.md`) |
+| **Quality gates** | mypy `--strict` + Black | Ruff + Pyrefly at 0/0 across pre-commit, GitLab CI and Docker; CI pinned to Python 3.12 only (3.10 entry removed, `d82d50cf`) |
 | **Testing strategy** | Per-milestone unit + smoke | Golden-vector baseline (append-only), architecture guards, GUI↔API contract tests, offline CLI parity, a dedicated `MANUAL_TESTING_PLAN.md` hardware harness, `--test-env`; plus a **drift guard** on the import domain table (`21-001A`): a new node parameter with no value domain fails the build rather than becoming an unclamped hole |
 | **Rust** | Migration blueprint as a POC deliverable + Rust parity columns in every deck + refactor stages S5/S6 | **Documentation only**; writing Rust in the POC is prohibited; S5/S6 dropped |
-| **Name** | *ResonantAudio* assumed | Confirmed placeholder, rebrand at the Rust migration (`abc3c1a`) |
+| **Name** | *ResonantAudio* assumed | Confirmed placeholder, rebrand at the Rust migration (`c727bdc1`) |
 | **Workflow** | Conventional human-authored project | Built via **agentic coding** (primarily Gemini, with occasional Claude and Qwen) under hands-on developer oversight, strict quality standards, and UML/plan-review gates; parallel agent worktrees labelled `unverified agent: worktree <id>:` until reviewed |
 
 ---
@@ -963,7 +1546,7 @@ Other standing decisions:
 | :--- | :--- | :--- | :--- |
 | **KD-003** | `reset_all_nodes()` defined twice; the surviving copy never reset audition shadow clones (the dead copy called a non-existent `graph.list_nodes()`) | Low | Shadow-pool reset wired in; `AudioNode.reset()` clears `peak_dbfs`/`rms_dbfs`. `tests/test_dsp_graph/test_public_api.py::TestResetAllNodes` *(M11.2 Step 4)* |
 | **KD-004** | Live writes from HTTP threads raced the DSP worker: limiter `lookahead`/`holdMs`/`reactionMode` or AEC `tailMs` resizes window/partition arrays mid-block → `ValueError: could not broadcast input array`, worker dies, **engine still reports `RUNNING` with no audio** within 10–90 requests | **High** | `INodeCommandExecutor` + `WorkerCommandExecutor` (`queue.SimpleQueue`, `get_nowait`, non-blocking claim, `0.25 s` / `2.0 s` timeouts, ownership-keyed detach) + per-block worker try/except. Found by stress-probing the live API 2026-12-03. `test_live_node_updates_api.py` proves **0 lost blocks** where the inline path loses **70** |
-| **KD-005** | Changing limiter timing geometry mid-stream let `+4.74 / +6.20 dBTP` through a `-1.0 dBTP` ceiling (a naive reset *also* rang the 4× true-peak filter to `-0.85`/`-0.40 dBTP`; a fade-in alone did nothing) | **High** | `GeometryFadeSequencer`: 1.0 ms fade-out → rebuild at the null → refill hold → 1.0 ms fade-in; unchanged geometry never arms a transition, so steady state is bit-identical. 60-case sweep worst case `-0.996 dBTP`; holds at 8/44.1/96/192 kHz, blocks 32–1024, back-to-back changes 0–96 samples apart (`6b12047`) |
+| **KD-005** | Changing limiter timing geometry mid-stream let `+4.74 / +6.20 dBTP` through a `-1.0 dBTP` ceiling (a naive reset *also* rang the 4× true-peak filter to `-0.85`/`-0.40 dBTP`; a fade-in alone did nothing) | **High** | `GeometryFadeSequencer`: 1.0 ms fade-out → rebuild at the null → refill hold → 1.0 ms fade-in; unchanged geometry never arms a transition, so steady state is bit-identical. 60-case sweep worst case `-0.996 dBTP`; holds at 8/44.1/96/192 kHz, blocks 32–1024, back-to-back changes 0–96 samples apart (`f2910345`) |
 | M12 review #5 / #8 | Rejected batches wiped live DSP state (`clear_parameters()` + `reset()`); `reactionMode` re-applied raw timing on every full-state PUT echo | High / Med | Whole-batch pre-validation with value-only rollback; `reactionMode` is a preset applied only on mode change |
 | M12 review #1 / #7 | `update_edges`, `set_audition`, `calibrate_gate` and hydration steps bypassed the executor; hydration failures were swallowed | High | All writers routed through the executor; `NODE_APPLY_TIMEOUT_S = 2.0` bounds every hydration call; HTTP 500 + `nodes_applied=false`, document preserved |
 | M12 review #6 | `PUT /api/global` persisted a document the engine may have refused | Med | Apply-then-persist with best-effort reconfigure revert |
@@ -971,11 +1554,11 @@ Other standing decisions:
 | M12 review #10 | A deterministically failing node dropped ~**950 blocks/s** while status stayed `RUNNING` | **High** | Fail-open containment, fail-safe limiter clamp, 8-failure circuit breaker, `dsp_errors`/`dsp_health` + UI badges |
 | M11.1 | Gate **latch-up** on an idle room (min-stats floor latched open), non-linear gate-before-AEC behaviour, narrowband howl risk | Med | Stationarity-gated 12 × 200 ms anti-latch margin, voice-band sidechain, canonical `aec → gate` order, DTD-gated howl suppressor |
 | M11.2 Step 1 | Sleep-jittered loopback polling drifted against the sound-card clock, collapsing cancellation at moderate gain | Med | Event-driven WASAPI + Silent Render Keeper + QPC DLL/PI + Smith-Gossett ASRC; live gain ceiling `-8.0 → -6.0 dB` |
-| `2aa4654` | **100 % false double-talk freeze** under positive mic trim (+5 dB) and a 128-sample DTD coherence lag → runaway full-scale howl | **High** | Zero-lag gain-adaptive DTD + Stage-2 coherence test |
-| `eff02e3` | Fragile loopback lifecycle, STFT delay gating gaps, Basic-macro parity gaps after the first M09 hardware pass | Med | Loopback lifecycle hardening + delay gating + macro fixes |
-| `a24bd55` | Non-numeric gate calibration duration returned HTTP **500** instead of 400 (regression introduced by the Pyrefly cleanup) | Low | Route-boundary validation restored |
-| `c5f909a` | No mic selector inside the Mic Input popup; broken `/review.html` navigation; recordings did not persist which mic produced them | Low/Med | UI + recorder metadata fixes; reference vocal sample added |
-| `72c4e8d` | PortAudio silently negotiated a hardware rate different from the request (observed on M-Audio M-Track Solo; octave-down artifact investigated in `docs/recording_analysis_20261204.md`), and the calibration feed outran the input ring | Med | Hard-fail on real stream-rate deviation (`PaStreamInfo.sampleRate`), observed-delivered-block-size diagnostics (`get_negotiated_input_block_size()`), paced calibration feed |
+| `78fbf951` | **100 % false double-talk freeze** under positive mic trim (+5 dB) and a 128-sample DTD coherence lag → runaway full-scale howl | **High** | Zero-lag gain-adaptive DTD + Stage-2 coherence test |
+| `c4ca9529` | Fragile loopback lifecycle, STFT delay gating gaps, Basic-macro parity gaps after the first M09 hardware pass | Med | Loopback lifecycle hardening + delay gating + macro fixes |
+| `c28e73e2` | Non-numeric gate calibration duration returned HTTP **500** instead of 400 (regression introduced by the Pyrefly cleanup) | Low | Route-boundary validation restored |
+| `3fc3a3ac` | No mic selector inside the Mic Input popup; broken `/review.html` navigation; recordings did not persist which mic produced them | Low/Med | UI + recorder metadata fixes; reference vocal sample added |
+| `76bce75b` | PortAudio silently negotiated a hardware rate different from the request (observed on M-Audio M-Track Solo; octave-down artifact investigated in `docs/recording_analysis_20261204.md`), and the calibration feed outran the input ring | Med | Hard-fail on real stream-rate deviation (`PaStreamInfo.sampleRate`), observed-delivered-block-size diagnostics (`get_negotiated_input_block_size()`), paced calibration feed |
 | Toolchain | Ruff `E501`/lint debt, Pyrefly type errors and unused ignores, GitLab Linux runners mis-analysing Windows paths, 3.10 matrix noise | Low | Full cleanup to **0/0**; `python-platform` pinned to `win32`; 3.12-only CI |
 
 ### 5.2 Not fixed yet
@@ -987,9 +1570,9 @@ Other standing decisions:
 | **KD-004 residual** | Not yet audited for the same race: `AudioEngineService.reconfigure`, `update_sample_rate`, `consume_calibration_result`, loopback arming (`_sync_aec_loopback`); reads (`get_node`, telemetry) still execute on HTTP threads | Open follow-up | Avoid hot-swapping device/sample rate *while* audio flows |
 | Batch atomicity residual | `gate` and `aec` do not pre-validate batches, so a rejected batch briefly applies earlier keys before the value-only restore | Open follow-up | Send complete valid batches; expect a brief transient, never state loss |
 | Limiter preset residual | A `reactionMode` change whose derived timing equals the current timing is treated as a full-state echo | Minor | — |
-| Review-process residual | The 2026-12-04 mockup UI sync (`8433e63`) and test deliverables (`62800a3`) cleared every mechanical gate but have not had their own line-by-line review pass | Process | — |
+| Review-process residual | The 2026-12-04 mockup UI sync (`f4fb30c6`) and test deliverables (`39b280b3`) cleared every mechanical gate but have not had their own line-by-line review pass | Process | — |
 | **Pending manual verification** | TC14 (live gate), TC15 (offline runner sweep), KD-001/KD-002 speaker re-test at `0.0 dB`, M03 restart persistence, M05 real device dropdown, M11.2 `0 dB`/`+10 dB`, `comp`/`limiter` Raw-vs-Filtered A/B on `/review.html`, `Scream Blocked` badge vs live peaks, `KD-005` geometry-change-under-flowing-audio re-test | Open | These are the RC's priority test list |
-| **Doc drift** | `ARCHITECTURE.md` §2 still states the mockup "does not render `dsp_health` yet (Part B pending)"; Part B shipped in `8433e63` and `GUI_SPECIFICATION.md` §5.5 records it as shipped | Trivial | Cosmetic; fix on the next doc-sync pass |
+| **Doc drift** | `ARCHITECTURE.md` §2 still states the mockup "does not render `dsp_health` yet (Part B pending)"; Part B shipped in `f4fb30c6` and `GUI_SPECIFICATION.md` §5.5 records it as shipped | Trivial | Cosmetic; fix on the next doc-sync pass |
 | Unmeasured | No end-to-end CPU/latency budget figure published for the full V4 chain on a low-tier machine (per-node ns telemetry exists; the aggregate hardware-tier policy belongs to M16) | Open | Report observed deadline headroom when testing |
 
 ---
@@ -1029,9 +1612,8 @@ presets, `dsp_health`) → TC17 (settings export → hand-edit → tolerant impo
   now captures a verified, live-tested baseline; if the tag must mean "Phase 3 done", land M10 + M13 (and
   ideally M04), promote their rows in §1 and §2, drop them from §3.1, and bump the settings schema if the
   graph changes.
-- This baseline was first written against `main` @ `1b7bae8`; it now points at `7fdac30`, which additionally
-  carries Task 21-001A (deck `e9aac16` → `7fdac30` *feat: add settings export/import with tolerant partial
-  loading*, pushed to `origin`) and the M12 `Part 3b` / `KD-005` fix (`6b12047`). `main` was linearised when
-  21-001A landed, so the earlier merge-shaped commits (`1b7bae8`, `f9c4445`, `2ac2e12`, `163afc3`) are no longer
-  ancestors of the baseline — the tree is the same, the history is not. Test counts, the §1 capability rows and
-  §3 were re-observed on `7fdac30` (`522 / 522`, `98` commits since `368fbe1`).
+- This baseline was first written before Task 21-001A landed; it now points at `aaa5c611`, which additionally
+  carries Task 21-001A (deck `743d163f` → `aaa5c611` *feat: add settings export/import with tolerant partial
+  loading*, pushed to `origin`) and the M12 `Part 3b` / `KD-005` fix (`f2910345`). `main` was linearised when
+  21-001A landed, so the earlier merge commits are not part of its history. Test counts, the §1 capability
+  rows and §3 were re-observed on `aaa5c611` (`522 / 522`, `98` commits since `5dfe4593`).

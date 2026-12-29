@@ -25,6 +25,7 @@ The node already publishes edge events into a lock-free ring (`VadEdgePublisher`
 | `SsePacketSerializer` | class | **edit** | api | `src/api/sse_packet_serializer/sse_packet_serializer.py` |
 | `VadHookConstants` | class | **new** | api | `src/api/vad_hook_constants/vad_hook_constants.py` |
 | `ISseStreamService` | interface | **new** | api | `src/api/i_sse_stream_service/i_sse_stream_service.py` |
+| `BaseSseStreamService` | class | **existing** | api | `src/api/base_sse_stream_service/base_sse_stream_service.py` |
 | `VadHookBroadcasterService` | class | **new** | api | `src/api/vad_hook_broadcaster_service/vad_hook_broadcaster_service.py` |
 | `VadHookController` | class | **new** | api | `src/api/vad_hook_controller/vad_hook_controller.py` |
 | `HostOriginGuard` | class | **existing** | api | `src/api/host_origin_guard/host_origin_guard.py` |
@@ -46,6 +47,7 @@ classDiagram
   class SsePacketSerializer
   class VadHookConstants
   class ISseStreamService
+  class BaseSseStreamService
   class VadHookBroadcasterService
   class VadHookController
   class HostOriginGuard
@@ -59,6 +61,7 @@ classDiagram
   VadHookBroadcasterService ..> SsePacketSerializer
   VadHookBroadcasterService ..> VadHookConstants
   VadHookBroadcasterService <|.. ISseStreamService
+  BaseSseStreamService <|-- VadHookBroadcasterService
   VadHookController ..> VadHookBroadcasterService
   SimplyVoiceHttpRequestHandler ..> ISseStreamService
   SimplyVoiceHttpRequestHandler ..> HostOriginGuard
@@ -85,8 +88,8 @@ A node whose decisions are broadcast (push hook, virtual push-to-talk).
 - `m_consume_vad_events(out: list[VoiceActivityEvent], max_n: int) -> int`: Move up to max_n pending edge events into out; returns the count (broadcaster).
 - `m_is_vad_broadcast_enabled() -> bool`: Return False for audition shadow clones, which must never drive external hooks.
 - `m_release_vad(reason: VoiceActivityReason) -> bool`: DSP thread: publish active:false now when the node stops being processed.
-- `m_reload_vad_model(prepared: Any) -> bool`: DSP thread: install the prepared detector (never builds); True when it runs.
-- `m_get_vad_status() -> dict[str, object]`: Return node_id, active, probability, state, backend, model_loaded and vad_fault.
+- `m_reload_vad_model(prepared: IPreparedVoiceDetector | None) -> ServiceResult[bool]`: DSP thread: install the prepared detector (never builds). Now declared by `IVoiceModelHost`, not by `IVoiceActivitySource`.
+- `m_get_vad_status() -> VadStatus`: Return node_id, active, probability, state, backend, model_loaded and vad_fault.
 
 ### `SpeechGateEventRing` (existing, dsp_nodes)
 Fixed-capacity FIFO; when full the newest event is dropped and counted.
@@ -102,11 +105,11 @@ active:true is published at decision time (L ms of free pre-roll before the audi
 Gates delayed audio on speech; OBSERVE is a unity pass-through that only publishes.
 
 - `m_get_vad_snapshot() -> VoiceActivityEvent`: Return the currently published hook state.
-- `m_get_vad_status() -> dict[str, object]`: Return the hook state merged with model_loaded / vad_fault telemetry.
+- `m_get_vad_status() -> VadStatus`: Return the hook state merged with model_loaded / vad_fault telemetry.
 - `m_consume_vad_events(out: list[VoiceActivityEvent], max_n: int) -> int`: Broadcaster thread: pop pending edge events.
 - `m_is_vad_broadcast_enabled() -> bool`: False for audition shadow clones.
 - `m_release_vad(reason: VoiceActivityReason) -> bool`: Unwired from the chain: release the hook and forget the decision (no stale re-press).
-- `m_reload_vad_model(prepared: Any) -> bool`: DSP thread: install the prepared detector (no restart); True when it runs.
+- `m_reload_vad_model(prepared: IPreparedVoiceDetector | None) -> ServiceResult[bool]` (of `IVoiceModelHost`): DSP thread: install the prepared detector (no restart).
 
 ### `SseClientRegistry` (edit, api)
 Registers, broadcasts to and closes client channels; never blocks the publisher.
@@ -138,6 +141,11 @@ A broadcaster the handler can attach one blocking client thread to.
 - `m_get_retry_ms() -> int`: Return the reconnect hint sent once as the SSE retry field.
 - `m_get_capacity_message() -> str`: Return the 503 message used when the client cap is reached.
 
+### `BaseSseStreamService` (existing, api)
+Base class of the stream services: headers, keep-alive interval and reconnect hint; a stream overrides what differs.
+
+- `m_get_stream_headers() -> dict[str, str]`: Return the SSE response headers (no CORS header: same rule as telemetry).
+
 ### `VadHookBroadcasterService` (new, api)
 Polls every primary speech source, serializes each edge once and never blocks on clients.
 
@@ -148,7 +156,6 @@ Polls every primary speech source, serializes each edge once and never blocks on
 - `m_stop() -> bool`: Stop, drain pending edges, release every active source, flush clients and close them.
 - `m_open_client() -> ServiceResult[SseClientChannel]`: Register a client and seed it with one snapshot frame of every source's state.
 - `m_close_client(channel: SseClientChannel) -> bool`: Unregister a client on disconnect.
-- `m_get_stream_headers() -> dict[str, str]`: Return the SSE response headers (no CORS header: same rule as telemetry).
 - `m_get_keepalive_s() -> float`: Return the idle interval after which a heartbeat comment is written.
 - `m_get_retry_ms() -> int`: Return the reconnect hint sent to the client as the SSE retry field.
 - `m_get_capacity_message() -> str`: Return the 503 message used when the client cap is reached.
@@ -180,14 +187,14 @@ Microservice managing embedded HTTP server lifecycle, socket binding, and daemon
 Evaluates Master DAG chain and dynamic 4-mode Audition monitor output.
 
 - `m_get_voice_activity_sources() -> list[IVoiceActivitySource]`: Return the graph's broadcasting speech sources (audition shadow clones excluded).
-- `m_reload_voice_models(prepared: list[tuple[IVoiceActivitySource, Any]]) -> ServiceResult[bool]`: DSP thread: install prepared detectors; ERROR when none or any one did not load.
+- `m_reload_voice_models(prepared: list[PreparedVoiceModel]) -> ServiceResult[bool]`: DSP thread: install prepared detectors; ERROR when none or any one did not load.
 - `m_process_block(raw_input: np.ndarray, far_end_reference: np.ndarray | None = None, ref_has_signal: bool = False) -> PipelineBlockOutput`: Compute Master DAG output and crossfaded Monitor output for one block.
 
 ### `SpeechGateApiWiring` (new, app)
 Binds the explicit model download (reloading detectors when done) and the hook routes.
 
 - `s_ReloadDetectors(pipeline: AudioPipelineService, executor: INodeCommandExecutor) -> ServiceResult[bool]`: Load detectors on the calling thread, then swap them in on the DSP thread.
-- `s_Register(router: ApiRouter, pipeline: AudioPipelineService, hook: VadHookBroadcasterService, executor: INodeCommandExecutor, fetch_fn: Callable[[Path], ServiceResult[str]] = SileroModelFetcher.s_FetchModelAndLicense, model_path: str | None = None) -> bool`: Register GET/POST /api/models/silero* and the /api/hooks/vad status and test routes.
+- `s_Register(router: ApiRouter, downloads: ModelDownloadService, hook: VadHookBroadcasterService) -> bool`: Register the model download routes and the /api/hooks/vad status and test routes; `s_BuildDownloads` and `s_BuildHook` beside it create the two services (the models are fetched by `PinnedModelFetcher`).
 
 ## 5. Constants & Parameters
 | Constant | Value | Unit | Rationale |
@@ -230,7 +237,7 @@ sequenceDiagram
 | S2 | IVoiceActivitySource status/reload, AudioPipelineService sources, node bypass release | dsp_graph | `src/dsp_core/i_voice_activity_source/i_voice_activity_source.py`, `src/dsp_graph/audio_pipeline_service/audio_pipeline_service.py`, `src/dsp_nodes/speech_gate/speech_gate_node/speech_gate_node.py` | `pytest tests/test_dsp_graph tests/test_dsp/test_speech_gate_hook_state.py -q` |
 | S3 | VadHookBroadcasterService (thread, forced release, snapshot, drain on stop) | api | `src/api/vad_hook_broadcaster_service/vad_hook_broadcaster_service.py` | `pytest tests/test_api/test_vad_hook_broadcaster_service.py -q` |
 | S4 | VadHookController, generic SSE handler branch, /api/hooks guard, server + launcher wiring | api | `src/api/vad_hook_controller/vad_hook_controller.py`, `src/api/simply_voice_http_request_handler/simply_voice_http_request_handler.py`, `src/api/http_control_server_service/http_control_server_service.py`, `src/app/speech_gate_api_wiring/speech_gate_api_wiring.py` | `pytest tests/test_api/test_m13_vad_hook_api.py tests/test_api/test_vad_hook_security_api.py -q` |
-| S5 | Webapp: hook client count in the speech gate panel (O3) | webapp | `frontend/webapp/src/components/panels/SpeechGateModelCard.vue`, `frontend/webapp/src/workstation/speechGateModelApi.ts` | `npm run check:standards; npm run typecheck; npm run build (in frontend/)` |
+| S5 | Webapp: hook client count in the speech gate panel (O3) | webapp | `frontend/webapp/src/components/panels/RaSpeechGateModelCard.vue`, `frontend/webapp/src/workstation/speechHookApi.ts` | `npm run check:standards; npm run typecheck; npm run build (in frontend/)` |
 | S6 | Docs: DSP_SPECIFICATION 13, GUI hook-client count, MANUAL_TESTING_PLAN TC23 | docs | `DSP_SPECIFICATION.md`, `GUI_SPECIFICATION.md`, `MANUAL_TESTING_PLAN.md` | `py tools/docs_extractor/__init__.py --verify` |
 
 ## 8. TDD Test Contract (all written and passing)
@@ -243,8 +250,8 @@ sequenceDiagram
 | T-13003-05 | `tests/test_api/test_vad_hook_broadcaster_service.py` | `test_forced_inactive_on_stop_and_vanished_source` | A held key is released when the source leaves the graph and on stop (node leg: tests/test_dsp/test_speech_gate_hook_state.py). |  | written |
 | T-13003-06 | `tests/test_api/test_vad_hook_broadcaster_service.py` | `test_slow_client_does_not_delay_others` | A non-reading client drops only its own oldest frames. |  | written |
 | T-13003-07 | `tests/test_api/test_m13_vad_hook_api.py` | `test_status_shape` | Status lists nodes with the documented keys. |  | written |
-| T-13003-08 | `tests/test_api/test_m13_vad_hook_api.py` | `test_fan_out_identical_sequences_and_low_latency` | Identical seq at three clients; HTTP round trip plus edge to client socket under 100 ms. | < 100 ms (socket) | written |
-| T-13003-09 | `tests/test_api/test_m13_vad_hook_api.py` | `test_slow_client_does_not_delay_others_and_heartbeat_arrives` | Heartbeat comment arrives; slow client isolated. |  | written |
+| T-13003-08 | `tests/test_api/test_m13_vad_hook_api.py` | `test_fan_out_identical_sequences_to_three_clients` | Identical seq at three clients, in order; the delay is timed by T-13003-20. |  | written |
+| T-13003-09 | `tests/test_api/test_m13_vad_hook_api.py` | `test_heartbeat_arrives_on_an_idle_stream` | Heartbeat comment arrives (slow clients: broadcaster tests). |  | written |
 | T-13003-10 | `tests/test_api/test_m13_vad_hook_api.py` | `test_release_is_emitted_on_shutdown` | Server stop while a key is held delivers active:false before the stream closes. |  | written |
 | T-13003-11 | `tests/test_api/test_vad_hook_security_api.py` | `test_stream_has_no_cors_header_and_cap_returns_503` | No Access-Control-Allow-Origin on the stream; the client beyond the cap gets 503. |  | written |
 | T-13003-12 | `tests/test_api/test_vad_hook_broadcaster_service.py` | `test_stop_delivers_release_to_a_reading_client` | m_stop queues the final release and waits for the handler to drain it before closing. |  | written |
@@ -255,7 +262,7 @@ sequenceDiagram
 | T-13003-17 | `tests/test_api/test_m13_vad_hook_api.py` | `test_test_endpoint_validation` | POST test rejects non-bool active and hold_ms outside 0..5000 with HTTP 400. |  | written |
 | T-13003-18 | `tests/integration/test_vad_hook_topology_integration.py` | `test_unwiring_releases_and_rewiring_presses_again` | Unwiring the gate or breaking the path releases the key; wiring it back while speaking presses it again. |  | written |
 | T-13003-19 | `tests/test_api/test_vad_hook_broadcaster_service.py` | `test_connect_snapshot_can_never_arrive_after_a_newer_edge` | A release racing with a connecting client is delivered after the snapshot. |  | written |
-| T-13003-20 | `tests/test_api/test_vad_hook_broadcaster_service.py` | `test_edge_reaches_the_client_queue_within_20_ms` | Median edge-to-queue delay of the poll thread. | < 20 ms | written |
+| T-13003-20 | `tests/test_api/test_vad_hook_broadcaster_service.py` | `test_edge_reaches_the_client_queue_within_20_ms` | Median edge-to-queue delay of the poll thread; opt-in with `RA_SPEED_CHECK=1`. | < 20 ms | written |
 | T-13003-21 | `tests/test_api/test_m13_vad_hook_api.py` | `test_test_edge_without_hold_releases_itself` | An omitted hold_ms releases after 500 ms. |  | written |
 
 ## 9. Decisions & Open Questions
@@ -269,7 +276,7 @@ sequenceDiagram
 - **D8**: AS-BUILT: POST /api/hooks/vad/test accepts hold_ms (alias holdMs) 0..5000, default 500; an active test edge auto-releases after hold_ms, 0 keeps it held until an explicit active:false; the client cap returns 503.
 - **D9**: AS-BUILT: forced active:false is emitted on node disable/bypass, fault and stop, when the node is unwired from the processed chain (AudioPipelineService releases it on the DSP thread after a topology change and clears its decision, so wiring it back can press again only on new speech), when a source leaves the graph, and on server stop after the queues were drained.
 - **O2**: DECIDED 2026-12-10 (user): ship the hook without PttKeySender; decide the sender after real-app testing. Not built (PttKeySender, T-13003-11 old and S5 old removed).
-- **O3**: DECIDED 2026-12-10 (user): the speech gate panel shows the connected hook-client count (built: SpeechGateModelCard polls GET /api/hooks/vad/status every 3 s).
+- **O3**: DECIDED 2026-12-10 (user): the speech gate panel shows the connected hook-client count (built: RaSpeechGateModelCard polls GET /api/hooks/vad/status every 3 s).
 - **D10**: AS-BUILT (second review): one re-entrant lock orders edges, test edges and connect snapshots, so a new client can never keep a stale active:true. Hook clients get their own 500 ms reconnect hint.
 
 ## 10. Risks

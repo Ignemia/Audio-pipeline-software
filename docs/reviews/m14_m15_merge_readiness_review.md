@@ -38,7 +38,7 @@ Others edit it at the same time: if an edit fails, read again and retry.
   intended behaviour, or re-recorded golden vectors are not: mark `[?]`.
 - **The user's training must not be disturbed.** Every Python test run goes through the quiet runner
   (idle priority, two cores, no GPU, hidden, one run at a time; waiting for its turn is normal), and
-  only targeted tests: `python "C:/Users/andyo/AppData/Local/Temp/claude/s/941713785476/scratchpad/mrl/quiet_run.py" "F:/Projects/Audio pipeline software-eq" "<absolute log file, backslashes>" "F:\Projects\Audio pipeline software-eq\.venv\Scripts\python.exe" -m pytest <paths> -q -p no:cacheprovider`
+  only targeted tests: `python "%USERPROFILE%/AppData/Local/Temp/claude/s/941713785476/scratchpad/mrl/quiet_run.py" "F:/Projects/Audio pipeline software-eq" "<absolute log file, backslashes>" "F:\Projects\Audio pipeline software-eq\.venv\Scripts\python.exe" -m pytest <paths> -q -p no:cacheprovider`
 - Never `ruff format` a directory or an existing file; only files you created.
 - Do not start or stop `main.py` (port 8765 is in use), start no training, download nothing, end no
   process you did not start. No window may open or take focus.

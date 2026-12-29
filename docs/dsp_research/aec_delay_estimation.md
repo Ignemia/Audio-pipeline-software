@@ -42,6 +42,11 @@
 - **Downstream Health Feedback (`FilterAnalyzer` -> `RenderDelayController`)**: In AEC3 **[ADE-9]**, delay alignment is **not one-shot open-loop**; filter convergence and shadow/refined divergence feed back to allow matched-filter lag re-evaluation whenever filter consistency fails.
 - **Non-Destructive Alignment Continuity & Headroom (`delay_headroom_samples`)**: When re-unlocking to allow faster `.initial` acquisition sensitivity, the active delay line must **not** violently zero out `applied_delay` (which causes an audible jump and forces an immediate PBFDAF reset); instead it holds the current alignment until the next confirmed causal lag is locked, while leaving front headroom for late room reflections.
 
+### 2.4 One search over several hops, and forgetting a candidate (as built, project choices)
+No source is claimed for these two parts.
+- **Work spread over hops (`GccPhatSearch`)**: the whole search in one hop is a load peak that a short block may not have time for. It is therefore split into six parts (speaker spectrum, microphone spectrum, cross spectrum, whitening, inverse transform, peak and PSR), and each hop does one. The start copies both signals, so later sound does not change the result, and the result arrives six hops later (16 ms at 48 kHz). A search starts every `CORR_UPDATE_INTERVAL_BLOCKS = 16` hops with speaker sound, so one has ended before the next starts. An unlock and manual mode drop a running search.
+- **Forgetting a candidate (`BulkDelayEstimator`)**: an evaluation has no usable peak when the stored speaker sound is too quiet, no positive peak is found or the PSR is below the threshold of section 2.1. After more than `CORR_STREAK_MAX_MISSED = 8` such evaluations in a row the candidate delay and its streak are cleared (8 evaluations take 0.34 s at 48 kHz); a usable peak starts the count again. Reason: a weak real echo misses some evaluations and still has to lock, but two chance hits far apart must not count as agreeing peaks.
+
 ---
 
 ## 3. Diagnosed Bugs, Failure Modes & Stability Guards
@@ -82,25 +87,29 @@ To resolve all 3 bugs while guaranteeing **zero** regression during genuine huma
 
 ---
 
-## 4. Specialist-Recommended Constants & Thresholds Matrix
+## 4. Constants & Thresholds
 
-| Constant (`AecConstants`) | Value | 48 kHz / 128-hop Equivalent | Literature & Engineering Rationale |
-| :--- | :---: | :---: | :--- |
-| `DELAY_UNLOCK_LOW_ERLE_DB` | `2.5 dB` | — | Deadband `[2.5, 5.0)` dB below `DELAY_RESET_BYPASS_ERLE_DB (5.0)` avoids edge chatter per ITU-T G.168 **[ADE-10]** |
-| `DELAY_DTD_PROBE_MS` | `300.0 ms` | `112–113` hops | Exceeds typical P.340 pause/glottal bursts & golden startup transient (~44 hops) before DTD probing **[ADE-4, ADE-10]** |
-| `DELAY_PROBE_DIV_RESETS` | `1` | 1 reset | Immediate Tier 1 DTD probe on first post-lock shadow divergence while ERLE < 5 dB **[ADE-8, ADE-9]** |
-| `DELAY_UNLOCK_POOR_ERLE_MS` | `850.0 ms` | `319` hops | Long enough to span normal conversational syllables without delay shift before dropping PSR `5.5 -> 4.5` **[ADE-9]** |
-| `DELAY_UNLOCK_DIV_RESETS` | `2` | 2 resets | High-confidence Tier 2 divergence escalation separating channel shift from isolated glitch **[ADE-4, ADE-8]** |
-| `DELAY_HEALTHY_CONFIRM_MS` | `85.0 ms` | `32` hops | Sustained `ERLE >= 5.0 dB` confirms active filter alignment and resets `_div_anchor` **[ADE-9]** |
-| `DELAY_HEALTHY_DECAY_STEP` | `4` | 4 hops / hop | Asymmetric fast recovery prevents cumulative false triggers across intermittent speech **[ADE-5, ADE-9]** |
-| `DELAY_UNLOCK_COOLDOWN_MS` | `512.0 ms` | `192` hops | Minimum anti-thrash hysteresis between Tier 2 unlock transitions (~24× GCC update cadence) **[ADE-9]** |
-| `DELAY_DEGRADED_HEADROOM_FRAC` | `0.50` | `50%` of tail | Guarantees `>= 50%` of `tailMs` remains behind detected lag when degraded (handles room reflections) **[ADE-7, ADE-9]** |
+Every value in this table is a **project choice**. The sources named in the last column stand for the method only; they have no stored copy (review round 7), and no number is taken from them.
+
+| Constant (`AecConstants`) | Value | 48 kHz / 128-hop Equivalent | Project reason | Method |
+| :--- | :---: | :---: | :--- | :--- |
+| `DELAY_UNLOCK_LOW_ERLE_DB` | `2.5 dB` | — | deadband `[2.5, 5.0)` dB below `DELAY_RESET_BYPASS_ERLE_DB` (`5.0`) against chatter at one edge | **[ADE-10]** |
+| `DELAY_DTD_PROBE_MS` | `300.0 ms` | `112` hops | longer than short speech bursts and the start of the golden vector (~44 hops) | **[ADE-4]** |
+| `DELAY_PROBE_DIV_RESETS` | `1` | 1 reset | search during double-talk after the first divergence reset below 5 dB ERLE | **[ADE-8, ADE-9]** |
+| `DELAY_UNLOCK_POOR_ERLE_MS` | `850.0 ms` | `319` hops | spans a few syllables before the lock is dropped | **[ADE-9]** |
+| `DELAY_UNLOCK_DIV_RESETS` | `2` | 2 resets | separates a moved echo path from a single glitch | **[ADE-4, ADE-8]** |
+| `DELAY_HEALTHY_CONFIRM_MS` | `85.0 ms` | `32` hops | this long at `ERLE >= 5.0 dB` forgives earlier divergence resets | **[ADE-9]** |
+| `DELAY_HEALTHY_DECAY_STEP` | `4` | 4 hops / hop | poor time counts down fast, so scattered bad hops do not add up | **[ADE-5, ADE-9]** |
+| `DELAY_UNLOCK_COOLDOWN_MS` | `512.0 ms` | `192` hops | pause between two unlocks (12 search intervals) | **[ADE-9]** |
+| `DELAY_DEGRADED_HEADROOM_FRAC` | `0.50` | `50%` of tail | keeps at least half of `tailMs` behind the found delay when degraded | **[ADE-7, ADE-9]** |
+| `CORR_STREAK_MAX_MISSED` | `8` | 0.34 s of searches | a weak echo may miss evaluations; chance hits far apart must not agree (2.4) | none |
 
 ---
 
 ## 5. Direct Mapping to Simply Voice Classes
 
-- [`DelayLockSupervisor`](../../src/dsp_nodes/aec/delay_lock_supervisor/delay_lock_supervisor.py) *(new single-class internal helper module, intentionally kept out of `aec/__init__.py` `__all__` to honor `LayoutRules.AEC_NAMES`)*: Encapsulates sample-rate-invariant hop conversion, dual-tier escalation `(allow_dtd_probe, trigger_unlock)`, healthy decay forgiveness, cooldown hysteresis, and in-tail confirmation reset (Rust 1:1 equivalent: `struct DelayLockSupervisor`).
-- [`AecConstants`](../../src/dsp_nodes/aec/aec_constants/aec_constants.py): Declares all 9 Step 2 threshold/timing constants cleanly with zero inline magic numbers.
-- [`BulkDelayEstimator`](../../src/dsp_nodes/aec/bulk_delay_estimator/bulk_delay_estimator.py): Composes `DelayLockSupervisor`, restores read-only probing under `allow_dtd_probe`, uses `target_delay = self._applied_delay` non-destructive hold during re-unlock, enforces `has_ref` gating, and applies the dual-regime `in_tail` guard + `on_in_tail_confirmed` callback.
-- [`EchoCancellationNode`](../../src/dsp_nodes/aec/echo_cancellation_node/echo_cancellation_node.py): Passes `has_ref=self._ref_active` and `divergence_resets=self._pbfdaf.get_divergence_resets()` inside `_run_128_hop_pipeline()`, keeping `AecTelemetryKeys` unchanged so frozen golden vectors remain untouched.
+- [`DelayLockSupervisor`](../../src/dsp_nodes/aec/delay_lock_supervisor/delay_lock_supervisor.py): the hop budgets for any sample rate, the two tiers (probing, unlocking), the healthy decay, the cooldown and the in-tail confirmation.
+- [`AecConstants`](../../src/dsp_nodes/aec/aec_constants/aec_constants.py): the thresholds and times of section 4.
+- [`BulkDelayEstimator`](../../src/dsp_nodes/aec/bulk_delay_estimator/bulk_delay_estimator.py): holds `DelayLockSupervisor` and `GccPhatSearch`, judges each found peak (hysteresis, in-tail check), keeps the applied delay while it searches again and delays the reference.
+- [`GccPhatSearch`](../../src/dsp_nodes/aec/gcc_phat_search/gcc_phat_search.py): the GCC-PHAT correlation and its peak-to-sidelobe ratio, spread over several hops.
+- [`EchoHopProcessor`](../../src/dsp_nodes/aec/echo_hop_processor/echo_hop_processor.py): passes whether the speaker plays and how often the canceller has reset itself; the telemetry keys are unchanged.

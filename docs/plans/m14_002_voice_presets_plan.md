@@ -47,7 +47,7 @@ Version 1.1, 2026-12-24. Status: **approved and built 2026-12-24**. Research: [`
 - **Catalogue:** `EqPresetCatalog` (backend) becomes the only source of the curves. New `EqVoicePreset` (id, title, curves by pitch) and
   enum `VoicePitch` (`low`, `general`, `high`). The copies in `nodePresets.ts` go away.
 - **Own and hidden presets:** `EqPresetLibraryModel` in the settings file (schema 8), changed through `EqPresetLibraryService`:
-  `m_save(name, curve)`, `m_update(id, changes)` (name, hidden or both), `m_delete(id)`, each returning `ServiceResult`.
+  `m_save(title, curve)`, `m_update(preset_id, changes)` (`title`, `hidden` or both), `m_delete(preset_id)`, each returning `ServiceResult`.
   `EqPresetSectionReader` reads the saved section, for loading and for import. An import takes over an
   equalizer curve with its preset name as a whole or not at all (`EqCurveImportRules`).
 - **All-filter presets:** each names a voice preset (`eqPreset`) instead of its own 10-band curve, loaded in the
@@ -57,7 +57,7 @@ Version 1.1, 2026-12-24. Status: **approved and built 2026-12-24**. Research: [`
   `settings.damaged-equalizer.json`.
 - **API:** `EqPresetController`: `GET` and `POST /api/eq/presets`, `PUT` and `DELETE /api/eq/presets/<id>`.
 - **Active preset:** stored in the existing `active_preset` as `radio:low`, `radio:general` or `own:<id>`; empty means Custom.
-- **Webapp:** `EqPresetBar.vue` replaces the common preset bar in the equalizer popup; `eqPresets.ts` holds its logic.
+- **Webapp:** `RaEqPresetBar.vue` replaces the common preset bar in the equalizer popup; `eqPresets.ts` holds its logic.
   Limits and curve types are in `constants/eqLimits.ts` and `constants/eqCurveTypes.ts`.
 - **Upgrade to schema 8:** curves stay as they are. A saved old preset name becomes Custom.
 

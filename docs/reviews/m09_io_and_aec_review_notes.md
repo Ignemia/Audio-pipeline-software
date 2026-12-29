@@ -31,7 +31,7 @@
 
 ## 2. High-Level Architectural Intent
 
-Milestone 09 delivers three tightly coupled capabilities inside the **Phase 3 `--test-env` (`implemented_only`) harness** while preparing a zero-allocation blueprint for the future Rust rewrite:
+Milestone 09 delivers three tightly coupled capabilities inside the **Phase 3 `--test-env` (`implemented_only`) harness** while keeping the audio path zero-allocation:
 
 1. **Task `9-001` — Real-Time I/O Conditioning & Shared Primitives**:
    Replace the Phase 2 `PassthroughAudioNode` stubs on `input` and `output` with real `MicInputNode` (`5 Hz` DC offset blocker, `[-24, +24] dB` smoothed trim, `180°` phase invert) and `VirtualOutputNode` (`[-24, +24] dB` master gain, smoothed `[-36, 0] dBFS` `outputCap` ceiling, hard `[-1, +1]` safety guard, clip/cap telemetry).
@@ -111,7 +111,7 @@ If you read the code *tabula rasa*, several invariants and guards will look unus
   - At `0%`, `self._step_size` and `self._res_depth_db` are zeroed internally AND `is_aec_effective()` returns `False`, **while** `self._parameters[AecParamKeys.STEP_SIZE]` keeps `BASIC_MIN_STEP_SIZE` (`0.10`, inside valid schema `[0.05, 0.85]`) so settings persistence / schema validators never reject saved Basic `0%` configs.
 
 ### Decision 6 — Pure-`ctypes` `WasapiLoopbackStream`, ITU 6ch/8ch Downmix & Consumer-Side SPSC `skip()` (`src/audio/loopback.py`)
-- **Why pure `ctypes`**: `sounddevice 0.5.6` / PortAudio does not expose WASAPI loopback capture without custom `pyaudiowpatch` native builds. Talking directly to `ole32` + `IMMDeviceEnumerator` + `IAudioClient::Initialize(..., AUDCLNT_STREAMFLAGS_LOOPBACK)` inside `WindowsComApartmentScope` adds zero native build friction and maps 1:1 to Rust's `wasapi` crate.
+- **Why pure `ctypes`**: `sounddevice 0.5.6` / PortAudio does not expose WASAPI loopback capture without custom `pyaudiowpatch` native builds. Talking directly to `ole32` + `IMMDeviceEnumerator` + `IAudioClient::Initialize(..., AUDCLNT_STREAMFLAGS_LOOPBACK)` inside `WindowsComApartmentScope` adds zero native build friction.
 - **Why ITU 6ch/8ch weights (`ITU_DOWNMIX_6CH` / `ITU_DOWNMIX_8CH`)**: Windows virtual-surround headset endpoints (e.g., Razer/SteelSeries/DTS/Windows Sonic 7.1 devices) expose 6 or 8 channels where stereo playback populates only FL/FR (`ch 0, 1`) while surround channels are `0.0`. Uniform `mean(axis=1)` (`1/8`) attenuated speaker reference by **`-12 dB`** (`-18 dB` power), starving GCC-PHAT and PBFDAF. Explicit ITU weights `(0.5, 0.5, 0.35, 0.0, 0.25, 0.25, ...)` preserve stereo unity level cleanly.
 - **Why drift trimming (`skip()`) moved from `_capture_loop()` to `read_aligned_block()`**: Initially `_capture_loop()` (the producer thread) called `self._ring.skip(excess)` when loopback queued past `MAX_FILL_BLOCKS = 6`. In a lock-free SPSC ring buffer (`SpscRingBuffer`), **`_read_pos` may ONLY be written by the consumer thread**, otherwise producer and consumer race and corrupt sample framing! Moving `skip(avail - target_queued)` strictly inside `read_aligned_block()` restores strict SPSC single-writer safety.
 
@@ -179,7 +179,7 @@ Please scrutinize the uncommitted code directly against these critical invariant
 
 1. **Real-Time & Allocation Audit (`_process_core` / `_dsp_worker_loop`)**:
    - Confirm no locks, disk/network calls, or unbounded per-block allocations sneak into `MicInputNode._process_core()`, `VirtualOutputNode._process_core()`, `EchoCancellationNode._process_core()`, `PbfdafEchoCanceller._process_128_frame()`, `SpectralPostFilterService._process_128_hop()`, or `AudioHopFramer`.
-   - Note any NumPy temporary allocations (`np.fft.rfft`, sliced arithmetic) in `src/dsp_nodes/aec/node.py` that are bounded/acceptable for the Python POC vs. worth noting for future C/Rust porting or minor pre-allocation polish.
+   - Note any NumPy temporary allocations (`np.fft.rfft`, sliced arithmetic) in `src/dsp_nodes/aec/node.py` that are bounded/acceptable for the Python POC vs. worth a minor pre-allocation polish.
 2. **Thread Safety & SPSC / COM Lifecycle**:
    - Verify `LoopbackReferenceService` only mutates `_read_pos` (`skip`, `read_into`) on the audio engine consumer thread (`read_aligned_block`) and `_write_pos` on `_capture_loop`, and cleanly closes COM pointers & joins thread on `stop()`.
    - Verify `HttpControlServerService._stream_browser_monitor_pcm()` cannot interleave superseded sessions on rapid reconnects.

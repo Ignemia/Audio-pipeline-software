@@ -7,7 +7,7 @@ Review only: nothing is fixed until the user says so. Two earlier reviews are fi
 ## Brief for every reviewer
 
 **Where**
-- Your own worktree is `C:/Users/andyo/AppData/Local/Temp/merge-review/Audio-pipeline-software--feature-IMPLEMENT-new_gui/<ID>`.
+- Your own worktree is `%USERPROFILE%/AppData/Local/Temp/merge-review/Audio-pipeline-software--feature-IMPLEMENT-new_gui/<ID>`.
   Work only there and start every command with a `cd` into it. Other checkouts belong to others: never touch them.
   The one file you edit outside is this review file (`F:/Projects/Audio pipeline software-new_gui/docs/reviews/m_gui_final_merge_review.md`).
 - It holds only the files your area needs; missing documents, tests, decks and `dist` are intended.
@@ -146,7 +146,7 @@ Checked, `fc99e23b..43444876`, 129 commits:
 - No `agent_memory`, `debug_probes`, recordings, settings, model weights, secrets or conflict markers. New binary files: only the Roboto Mono fonts. File modes unchanged.
 - No source change after the last `dist` build (7050f474) and only `*.md` changes after the last deck (0d0cae4d).
 - Base: `origin/dev` is still `fc99e23b` (asked GitHub), the branch is directly on top of it, no conflicts.
-- Information, conflicts with other local branches: FP-1 in `ARCHITECTURE.md`, `CHANGELOG.md` and 732 generated files (regenerate); `docs/phase1-3-gap-closure` in 27 files and `feat/buffer-size-slider` in 14, generated files not counted.
+- Information, conflicts with other local branches: `docs/phase1-3-gap-closure` in 27 files and `feat/buffer-size-slider` in 14, generated files not counted.
 
 ## 6. ENUM: enumeration split
 - [ ] ENUM-01 | should | frontend/webapp/src/components/GraphActions.vue:7 | the state of the Monitor button is read back from its texts: `cls !== '' && label !== 'ON'`, while `'ON'` is display text written in `workstation/wsTransport.ts:47`. Rewording it (for example "On") puts the label back above the button, which the user did not want (DESIGN-A-05); no type check or test sees it -> `monitorButton` returns a typed state (`'off' | 'on' | 'server' | 'waiting'`) from which class, label and "has a label" follow

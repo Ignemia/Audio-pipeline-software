@@ -44,7 +44,7 @@ commits.
 - Run targeted tests with `.venv/Scripts/python -m pytest <paths> -q -p no:cacheprovider`.
   Tests that open a window (`tests/test_app/test_game_warning_window.py`) and full-suite runs go
   through the hidden desktop only:
-  `.venv/Scripts/python "C:/Users/andyo/AppData/Local/Temp/claude/s/386301427132/scratchpad/hidden_run.py" "F:/Projects/Audio pipeline software-main" <logfile> <python.exe> -m pytest ...`
+  `.venv/Scripts/python "%USERPROFILE%/AppData/Local/Temp/claude/s/386301427132/scratchpad/hidden_run.py" "F:/Projects/Audio pipeline software-main" <logfile> <python.exe> -m pytest ...`
 - Do not start or stop `main.py` (port 8765 belongs to another session), do not start training, do
   not download models, do not end processes you did not start.
 
