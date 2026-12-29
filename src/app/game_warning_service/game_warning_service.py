@@ -61,8 +61,13 @@ class GameWarningService:
             with self.__m_lock:
                 self.__m_open = True
             shown = self.__m_window.m_show(self.m_handle_action, self.__m_offered)
+            if shown.m_is_err():
+                RuntimeLog.s_Error(shown.m_get_message(), RuntimeEventCategory.LIFECYCLE)
             return shown.m_is_ok()
-        except Exception:
+        except Exception as exc:
+            RuntimeLog.s_Error(
+                "The game warning failed", RuntimeEventCategory.LIFECYCLE, exc=exc
+            )
             return False
         finally:
             pass

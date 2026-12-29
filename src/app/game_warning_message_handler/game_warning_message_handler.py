@@ -9,6 +9,7 @@ from ctypes import wintypes
 from src.app.enums import GameWarningAction
 from src.app.game_warning_constants import GameWarningConstants
 from src.app.game_warning_painter import GameWarningPainter
+from src.diagnostics import RuntimeEventCategory, RuntimeLog
 from src.win32 import WindowMessage
 
 
@@ -149,13 +150,17 @@ class GameWarningMessageHandler:
             pass
 
     def __m_paint(self, target: int) -> int:
-        """Draw the window as it stands."""
+        """Draw the window as it stands; one that cannot be drawn is closed, not left empty."""
         try:
             user, pointer = self.__m_user, ctypes.c_void_p
             area = (ctypes.c_uint64 * 10)()  # larger than PAINTSTRUCT (72 bytes)
             device = user.BeginPaint(pointer(target), area)
-            self.__m_painter.m_paint(device, self.__m_seconds_left, self.__m_hovered)
+            is_drawn = self.__m_painter.m_paint(device, self.__m_seconds_left, self.__m_hovered)
             user.EndPaint(pointer(target), area)
+            if not is_drawn:
+                message = "The game warning was closed because it could not be drawn"
+                RuntimeLog.s_Error(message, RuntimeEventCategory.LIFECYCLE)
+                user.DestroyWindow(pointer(target))
             return 0
         except Exception:
             return 0

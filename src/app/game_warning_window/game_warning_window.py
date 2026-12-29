@@ -136,7 +136,10 @@ class GameWarningWindow:
                 self.__m_window = 0
             choice = handler.m_get_choice()
             return True if choice is None else on_action(choice)
-        except Exception:
+        except Exception as exc:
+            RuntimeLog.s_Error(
+                "The game warning window failed", RuntimeEventCategory.LIFECYCLE, exc=exc
+            )
             return False
         finally:
             ready.set()

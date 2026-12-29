@@ -147,15 +147,22 @@ class TestGameWarning:
         finally:
             pass
 
-    def test_a_window_that_cannot_open_is_reported_and_tried_again_next_game(self) -> None:
+    def test_a_window_that_cannot_open_is_reported_and_tried_again_next_game(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
         """No window and no action; the same game is not retried, the next one warns again."""
         try:
+            logged: list[str] = []
+            monkeypatch.setattr(
+                RuntimeLog, "s_Error", lambda message, *_args, **_fields: logged.append(message)
+            )
             self.m_window = FakeGameWarningWindow(open_fails=True)
             service = self.m_make_service()
             self.m_game = True
             assert not service.m_tick()
             assert not service.m_tick()
             assert not self.m_window.m_is_open and self.m_window.m_shown_count == 1
+            assert logged == ["no window"]
             self.m_game = False
             service.m_tick()
             self.m_window.m_open_fails = False
