@@ -32,6 +32,7 @@ class SettingsGlobalMerger:
     ) -> GlobalSettingsModel:
         """Apply every in-domain global field onto the current model, one field at a time."""
         try:
+            report.m_begin_section()
             merged = base
             if section is None:
                 return merged
@@ -75,9 +76,8 @@ class SettingsGlobalMerger:
                 ImportValueClassifier.s_Record(outcome, path, raw_value, report)
             return merged
         except Exception as exc:
-            report.m_reject(
+            report.m_fail_section(
                 ImportReportPaths.GLOBAL,
-                None,
                 f"{SettingsImportConstants.MSG_SECTION_FAILED}: {exc}",
             )
             return base

@@ -18,6 +18,9 @@ class SettingsImportReport:
             self.__m_counts: dict[ImportAction, int] = dict.fromkeys(ImportAction, 0)
             self.__m_max_entries: int = max(1, max_entries)
             self.__m_dropped: int = 0
+            self.__m_section_start: int = 0  # the report as it was when the section began
+            self.__m_section_dropped: int = 0
+            self.__m_section_counts: dict[ImportAction, int] = dict(self.__m_counts)
             self.__m_refusal: str = ""  # why the whole file was refused, as a word for the page
         except Exception as exc:
             raise ValueError("Failed to initialize SettingsImportReport") from exc
@@ -58,6 +61,30 @@ class SettingsImportReport:
         try:
             shown = ReportValueFormatter.s_DescribeValue(raw)
             return self.m_record(path, ImportAction.REJECTED, shown, None, reason)
+        except Exception:
+            return False
+        finally:
+            pass
+
+    def m_begin_section(self) -> bool:
+        """Remember how far the report is, so that m_fail_section can go back to here."""
+        try:
+            self.__m_section_start = len(self.__m_entries)
+            self.__m_section_dropped = self.__m_dropped
+            self.__m_section_counts = dict(self.__m_counts)
+            return True
+        except Exception as exc:
+            raise RuntimeError("Failed to begin a section of the import report") from exc
+        finally:
+            pass
+
+    def m_fail_section(self, path: str, reason: str) -> bool:
+        """Replace the lines since m_begin_section with one refusal: none of them holds any more."""
+        try:
+            del self.__m_entries[self.__m_section_start :]
+            self.__m_dropped = self.__m_section_dropped
+            self.__m_counts = dict(self.__m_section_counts)
+            return self.m_reject(path, None, reason)
         except Exception:
             return False
         finally:

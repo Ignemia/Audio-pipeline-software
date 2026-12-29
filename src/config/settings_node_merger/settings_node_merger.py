@@ -37,6 +37,7 @@ class SettingsNodeMerger:
     ) -> dict[str, NodeSettingsModel]:
         """Merge each referenced node onto its current model without touching siblings."""
         try:
+            report.m_begin_section()
             merged = dict(base_map)
             if section is None:
                 return merged
@@ -78,9 +79,8 @@ class SettingsNodeMerger:
                 self.c_RecordLines(lines, report)
             return merged
         except Exception as exc:
-            report.m_reject(
+            report.m_fail_section(
                 ImportReportPaths.NODES,
-                None,
                 f"{SettingsImportConstants.MSG_SECTION_FAILED}: {exc}",
             )
             return dict(base_map)
@@ -160,6 +160,7 @@ class SettingsNodeMerger:
                 cleaned[SettingsJsonKeys.PARAMS] = accepted
             return cleaned
         except Exception as exc:
+            lines.clear()  # the values of this node are not taken over
             report.m_reject(
                 path,
                 None,
