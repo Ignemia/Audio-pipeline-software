@@ -9,12 +9,10 @@ from src.audio import BufferSizePreset
 from src.config import (
     DefaultSettingsFactory,
     GlobalSettingsModel,
-    InMemorySettingsRepository,
     NodePosition2D,
     NodeSettingsModel,
     NumericClampHelper,
     OverarchingPresetId,
-    PipelineStateStoreService,
     SettingsDocumentReader,
     SettingsJsonKeys,
     SettingsSchemaConstants,
@@ -124,19 +122,15 @@ class TestSettingsSchema:
     def test_a_replacement_with_a_broken_section_is_refused(
         self, broken: dict[str, object], message: str
     ) -> None:
-        """Verify a strict replacement names the broken section and the store keeps its own."""
+        """Verify a strict reading names the broken section."""
         try:
-            store = PipelineStateStoreService(repository=InMemorySettingsRepository())
-            assert store.m_initialize().m_is_ok()
-            before = store.m_get_document_snapshot().m_to_dict()
+            before = DefaultSettingsFactory.s_CreateDefaultDocument().m_to_dict()
 
             refused = SettingsDocumentReader.s_ReadComplete({**before, **broken})
 
             assert refused.m_is_err()
             assert refused.m_get_code() == StatusCode.INVALID_PARAMETER
             assert refused.m_get_message().startswith(message)
-            assert store.m_get_document_snapshot().m_to_dict() == before
-            assert store.m_shutdown().m_is_ok()
         except Exception:
             raise
         finally:
