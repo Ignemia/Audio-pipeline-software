@@ -1,5 +1,6 @@
 """Detector side of the speech gate: runner + worker -> smoother -> FSM, with warm-up."""
 
+from collections.abc import Mapping
 from typing import Any
 
 import numpy as np
@@ -52,7 +53,9 @@ class SpeechDecisionEngine:
             self.__m_since_hop: int = 0
             self.__m_last_probability: float = 0.0
             self.__m_drop_stale_hops: bool = False
-            self.__m_used_backends: set[VadBackendId] = {config.m_backend}
+            self.__m_used_choices: set[tuple[VadBackendId, str]] = {
+                (config.m_backend, config.m_model_path)
+            }
         except Exception as exc:
             raise RuntimeError(f"Failed to initialize SpeechDecisionEngine: {exc}") from exc
         finally:
@@ -111,29 +114,29 @@ class SpeechDecisionEngine:
             pass
 
     def m_switch_backend(
-        self, key: str, value: object, config: SpeechGateParameterConfig
+        self, changes: Mapping[str, object], config: SpeechGateParameterConfig
     ) -> ServiceResult[bool]:
-        """Build the backend for a backend/modelPath edit; errors keep the old runner.
+        """Build the detector for new backend/modelPath values; errors keep the old runner.
 
-        A backend that was configured since the settings were loaded stays selectable without
+        A choice that was configured since the settings were loaded stays selectable without
         its model, so Cancel and rollback can always return to it (KD-046, KD-050).
         """
         try:
-            backend = VadBackendId(value) if key == P.BACKEND else config.m_backend
-            path = str(value) if key == P.MODEL_PATH else config.m_model_path
+            backend = VadBackendId(changes.get(P.BACKEND, config.m_backend))
+            path = str(changes.get(P.MODEL_PATH, config.m_model_path))
             if backend == config.m_backend and path == config.m_model_path:
                 return ServiceResult.s_Ok(True, "")
             runner_result = self.__m_factory.m_create(backend, path)
             runner = runner_result.m_get_data()
             if runner_result.m_is_err() or runner is None:
-                if key == P.BACKEND and backend not in self.__m_used_backends:
+                if (backend, path) not in self.__m_used_choices:
                     return ServiceResult.s_Err(
                         runner_result.m_get_message(), StatusCode.ERROR, False
                     )
                 runner = self.__m_factory.m_create_with_fallback(backend, path)
             if not self.__m_pinned and not self.m_install_runner(runner, config):
                 return ServiceResult.s_Err(C.MSG_BACKEND_SWITCH_FAILED, StatusCode.ERROR, False)
-            self.__m_used_backends.add(backend)
+            self.__m_used_choices.add((backend, path))
             return ServiceResult.s_Ok(True, C.MSG_RUNNER_OK)
         except Exception as exc:
             failed = f"{C.MSG_BACKEND_SWITCH_FAILED}: {exc}"
@@ -146,7 +149,7 @@ class SpeechDecisionEngine:
     ) -> bool:
         """After a defaults restore, rebuild an unpinned runner whose backend/path changed."""
         try:
-            self.__m_used_backends = {config.m_backend}
+            self.__m_used_choices = {(config.m_backend, config.m_model_path)}
             if (config.m_backend, config.m_model_path) == previous or self.__m_pinned:
                 return True
             return self.__m_rebuild(config)
@@ -211,14 +214,11 @@ class SpeechDecisionEngine:
         finally:
             pass
 
-    def m_restore_backend(self, value: object, config: SpeechGateParameterConfig) -> bool:
-        """Saved backend whose model is missing: keep the choice, run the fallback (KD-039)."""
+    def m_restore_backend(self, config: SpeechGateParameterConfig) -> bool:
+        """Saved choice whose model is missing: keep it, run the fallback (KD-039)."""
         try:
-            self.__m_used_backends.add(VadBackendId(value))
-            runner = self.__m_factory.m_create_with_fallback(
-                VadBackendId(value), config.m_model_path
-            )
-            return self.__m_pinned or self.m_install_runner(runner, config)
+            self.__m_used_choices.add((config.m_backend, config.m_model_path))
+            return self.__m_pinned or self.__m_rebuild(config)
         except Exception:
             return False
         finally:

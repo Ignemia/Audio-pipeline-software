@@ -341,6 +341,45 @@ class TestSpeechGateReload:
         finally:
             pass
 
+    @pytest.mark.parametrize("backend", [SILERO, K.BACKEND_RESONANT])
+    def test_model_path_that_does_not_load_keeps_the_running_detector(
+        self, monkeypatch: pytest.MonkeyPatch, backend: str
+    ) -> None:
+        """An edit is refused, a saved value stays with a stand-in, and a clone copies both."""
+        try:
+            monkeypatch.setattr(VadRunnerFactory, "s_Create", staticmethod(self.c_CreateByPath))
+            node = self.c_Node()
+            assert node.m_set_parameter(K.KEY_BACKEND, backend).m_is_ok()
+            refused = node.m_set_parameter(K.KEY_MODEL_PATH, "missing.onnx")
+            assert refused.m_is_err() and "not found" in refused.m_get_message()
+            assert node.m_get_parameter(K.KEY_MODEL_PATH).m_get_data() == ""
+            H.s_Run(node, H.s_Tone(0.1))
+            assert node.m_get_vad_status().m_backend == SILERO  # the scripted one, still running
+            assert node.m_restore_parameter(K.KEY_MODEL_PATH, "missing.onnx").m_is_ok()
+            assert node.m_get_parameter(K.KEY_MODEL_PATH).m_get_data() == "missing.onnx"
+            clone = node.m_create_audition_clone()
+            assert clone.m_get_all_parameters() == node.m_get_all_parameters()
+            assert node.m_set_parameter(K.KEY_MODEL_PATH, "").m_is_ok()
+            assert node.m_set_parameter(K.KEY_MODEL_PATH, "missing.onnx").m_is_ok()  # Cancel
+        except Exception:
+            raise
+        finally:
+            pass
+
+    @staticmethod
+    def c_CreateByPath(backend: VadBackendId, path: str) -> ServiceResult:
+        """Scripted factory: every default model is there, and so is a file named after it."""
+        try:
+            if backend == VadBackendId.HEURISTIC:
+                return ServiceResult.s_Ok(HeuristicVadRunner())
+            if path in ("", f"{backend.value}.onnx"):
+                return ServiceResult.s_Ok(ScriptedVadRunner(H.s_Flat(100, 0.9)))
+            return ServiceResult.s_Err(f"model file not found: {path}", StatusCode.ERROR)
+        except Exception:
+            raise
+        finally:
+            pass
+
     def test_cancel_returns_to_any_detector_used_since_loading(
         self, monkeypatch: pytest.MonkeyPatch
     ) -> None:

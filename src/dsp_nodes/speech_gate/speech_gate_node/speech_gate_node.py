@@ -32,6 +32,7 @@ from src.dsp_nodes.speech_gate.speech_gate_node.utils import (
     Sgate_Initial_Open,
     Sgate_Is_Silent,
     Sgate_Log_Edge,
+    Sgate_Switch_Detector,
 )
 from src.dsp_nodes.speech_gate.speech_gate_param_keys import SpeechGateParamKeys as P
 from src.dsp_nodes.speech_gate.speech_gate_parameter_config import SpeechGateParameterConfig
@@ -153,7 +154,9 @@ class SpeechGateNode(
                 return ServiceResult.s_Err(check.m_get_message(), check.m_get_code(), False)
             normalized = check.m_get_data()
             if param_name in (P.BACKEND, P.MODEL_PATH):
-                switched = self.__m_engine.m_switch_backend(param_name, normalized, self.__m_cfg)
+                switched = Sgate_Switch_Detector(
+                    self.__m_engine, self.__m_cfg, self.m_parameters, {param_name: normalized}
+                )
                 if switched.m_is_err():
                     return switched
             old_geometry = (self.__m_cfg.m_lookahead_ms, self.__m_cfg.m_gate_mode)
@@ -172,18 +175,15 @@ class SpeechGateNode(
             pass
 
     def m_restore_parameter(self, param_name: str, value: object) -> ServiceResult[bool]:
-        """Saved value: a backend whose model is missing stays selected and runs its fallback."""
+        """Saved value: a detector whose model is missing stays selected and runs its fallback."""
         try:
-            res = self.__m_cfg.m_validate(param_name, value)
-            norm = res.m_get_data()
-            if param_name != P.BACKEND or res.m_is_err():
+            if param_name not in (P.BACKEND, P.MODEL_PATH):
                 return super().m_restore_parameter(param_name, value)
-            if not self.__m_cfg.m_commit(param_name, norm, self.m_parameters):
-                return ServiceResult.s_Err(C.MSG_STORE_FAILED, StatusCode.ERROR, False)
+            saved = {param_name: value}
             self.m_bump_param_version()
-            if not self.__m_engine.m_restore_backend(norm, self.__m_cfg):
-                return ServiceResult.s_Err(C.MSG_BACKEND_SWITCH_FAILED, StatusCode.ERROR, False)
-            return ServiceResult.s_Ok(True)
+            return Sgate_Switch_Detector(
+                self.__m_engine, self.__m_cfg, self.m_parameters, saved, is_restored=True
+            )
         except Exception as exc:
             return ServiceResult.s_Err(str(exc), StatusCode.ERROR, False)
         finally:
@@ -250,9 +250,11 @@ class SpeechGateNode(
     def m_sync_from(self, source: AudioNode) -> bool:
         """Copy parameters only; detector state is not copied, so warm-up restarts."""
         try:
-            backend = source.m_get_parameter(P.BACKEND).m_get_data()
-            is_same = backend == self.m_parameters.get(P.BACKEND)
-            restored = is_same or self.m_restore_parameter(P.BACKEND, backend).m_is_ok()
+            wanted, own = source.m_get_all_parameters(), self.m_parameters
+            is_same = all(wanted.get(key) == own.get(key) for key in (P.BACKEND, P.MODEL_PATH))
+            restored = is_same or Sgate_Switch_Detector(
+                self.__m_engine, self.__m_cfg, own, wanted, is_restored=True
+            ).m_is_ok()
             copied = super().m_sync_from(source)
             return self.__m_engine.m_restart() and copied and restored
         except Exception:

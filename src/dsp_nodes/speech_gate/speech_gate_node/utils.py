@@ -1,5 +1,6 @@
 """Telemetry and timing helpers for SpeechGateNode."""
 
+from collections.abc import Mapping
 from typing import Any
 
 from src.dsp_core import (
@@ -7,6 +8,8 @@ from src.dsp_core import (
     DspEventCode,
     DspLog,
     NodeTelemetry,
+    ServiceResult,
+    StatusCode,
     VadStatus,
     VoiceActivityEvent,
     VoiceActivityReason,
@@ -31,6 +34,43 @@ def Sgate_Backend_Name(runner: Any) -> str:
         return str(getattr(backend, "value", backend))
     except Exception:
         return ""
+    finally:
+        pass
+
+
+def Sgate_Switch_Detector(
+    engine: SpeechDecisionEngine,
+    cfg: SpeechGateParameterConfig,
+    stored: dict[str, object],
+    wanted: Mapping[str, object],
+    is_restored: bool = False,
+) -> ServiceResult[bool]:
+    """Take over backend and modelPath from wanted in one step: a model fits one backend only.
+
+    is_restored keeps a saved choice whose model is missing and runs a stand-in (KD-039).
+    """
+    try:
+        changes: dict[str, object] = {}
+        for key in (P.BACKEND, P.MODEL_PATH):
+            if key not in wanted:
+                continue
+            check = cfg.m_validate(key, wanted[key])
+            if check.m_is_err():
+                return ServiceResult.s_Err(check.m_get_message(), check.m_get_code(), False)
+            changes[key] = check.m_get_data()
+        if not is_restored:
+            switched = engine.m_switch_backend(changes, cfg)
+            if switched.m_is_err():
+                return switched
+        for key, value in changes.items():
+            if not cfg.m_commit(key, value, stored):
+                return ServiceResult.s_Err(C.MSG_STORE_FAILED, StatusCode.ERROR, False)
+        if is_restored and changes and not engine.m_restore_backend(cfg):
+            return ServiceResult.s_Err(C.MSG_BACKEND_SWITCH_FAILED, StatusCode.ERROR, False)
+        return ServiceResult.s_Ok(True, "")
+    except Exception as exc:
+        failed = f"{C.MSG_BACKEND_SWITCH_FAILED}: {exc}"
+        return ServiceResult.s_Err(failed, StatusCode.ERROR, False)
     finally:
         pass
 
