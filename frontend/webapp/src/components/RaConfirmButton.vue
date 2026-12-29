@@ -12,8 +12,9 @@ defineProps<{
 const emit = defineEmits<{ confirm: [] }>();
 const isAsking = ref(false);
 
-/** Ask first, then report the second click. */
-function onClick(): void {
+/** Ask first, then report the second click; the second half of a double click is none. */
+function onClick(event: MouseEvent): void {
+  if (event.detail > 1) return; // nobody has read the question yet
   isAsking.value = !isAsking.value;
   if (!isAsking.value) emit('confirm');
 }

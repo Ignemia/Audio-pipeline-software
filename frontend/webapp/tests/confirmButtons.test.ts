@@ -68,3 +68,14 @@ test('a click on the row of a node adds it, and only Remove takes it away', asyn
   await settle();
   assert.equal(activeNodes.has('hpf'), false);
 });
+
+test('a double click asks and does not confirm', async () => {
+  const button = mountComponent(RaSettingsStorageCard).page.find('.is-danger');
+  button.fire('click', { detail: 1 });
+  button.fire('click', { detail: 2 });
+  await settle();
+  assert.equal(sentTo('POST /api/settings/reset').length, 0);
+  button.fire('click', { detail: 1 });
+  await settle();
+  assert.equal(sentTo('POST /api/settings/reset').length, 1);
+});
