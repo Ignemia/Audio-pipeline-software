@@ -9,15 +9,7 @@ import { bridge } from '../../workstation/wsState';
 
 
 const view = computed(() => {
-  const telem = bridge.latestTelemetry;
-  if (!telem) {
-    return {
-      loop: '-120.0 dBFS', loopLed: 'LOOP IDLE', loopActive: false, delay: '-- ms · SEARCHING', erle: '0.0 dB',
-      dtd: 'STANDBY (NO SPEAKER REF)', dtdWarn: false, dtdActive: false, howl: 'CLEAR', howlWarn: false, howlActive: false,
-      derev: '-0.0 dB',
-    };
-  }
-  const c = nodeCustomMetrics(telem, 'aec') ?? {};
+  const c = nodeCustomMetrics(bridge.latestTelemetry, 'aec') ?? {};
   const idle = isEchoIdle(c);
   const loopActive = Boolean(c[AecUiConstants.TELEM_LOOPBACK_ACTIVE]);
   const dtdOn = Boolean(c.dtd_active);
