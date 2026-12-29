@@ -2,7 +2,7 @@
 
 import re
 
-from src.dsp_inference import InferenceConstants, InferenceDeviceInfo
+from src.dsp_inference import InferenceDeviceInfo
 from src.hardware.chip_limit import ChipLimit
 from src.hardware.chip_limit_constants import ChipLimitConstants
 from src.hardware.enums import HardwareTier, ModelFit, PartRating
@@ -46,8 +46,7 @@ class PcTierJudge:
     def c_RateCard(card: InferenceDeviceInfo) -> PartRating:
         """Rate by name and memory; a name that cannot be read is never above the middle."""
         try:
-            if card.m_memory_mb < InferenceConstants.SEPARATE_CARD_MB:  # built-in graphics
-                return PartRating.LOW
+            # built-in graphics report even less memory of their own
             if card.m_memory_mb <= HardwareConstants.LOW_CARD_GB * HardwareConstants.MB_PER_GB:
                 return PartRating.LOW
             rating = PcTierJudge.c_RateName(card.m_name, ChipLimitConstants.GRAPHICS)
