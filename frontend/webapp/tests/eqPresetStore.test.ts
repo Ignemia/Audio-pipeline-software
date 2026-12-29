@@ -77,7 +77,7 @@ test('a delete that ends after the popup was opened again still forgets the pres
   await loadEqLibrary();
   finishDelete();
   assert.equal(await deleting, true);
-  await new Promise((resolve) => setTimeout(resolve, 20));
+  await settle();
   for (const state of [popup.tempState, popup.snapshot, nodeStates.eq]) assert.equal(state?._activePreset, null);
   assert.deepEqual(eqPresetState.library?.own.map((own) => own.id), ['p-2']);
 });

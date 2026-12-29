@@ -86,6 +86,25 @@ export async function settle(): Promise<boolean> {
   return true;
 }
 
+/**
+ * Keeps the page's timers until the test runs them, so that no test waits for real time.
+ * The returned function runs those that nobody cancelled meanwhile, and lets the answers arrive.
+ */
+export function holdPageTimers(): () => Promise<boolean> {
+  const waiting = new Map<number, () => void>();
+  let lastId = 0;
+  window.setTimeout = ((run: () => void) => {
+    waiting.set(++lastId, run);
+    return lastId;
+  }) as unknown as typeof window.setTimeout;
+  window.clearTimeout = ((id: number) => void waiting.delete(id)) as unknown as typeof window.clearTimeout;
+  return async () => {
+    await settle();
+    for (const [id, run] of [...waiting]) if (waiting.delete(id)) run();
+    return settle();
+  };
+}
+
 /** Keeps the next request to an address waiting; call the result to let it be answered. */
 export function holdNext(key: string): (answer?: Answer) => void {
   let release: (answer?: Answer) => void = () => {};

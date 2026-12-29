@@ -2,7 +2,7 @@
 // neither its OK nor its Cancel may write the old values back.
 import assert from 'node:assert/strict';
 import { beforeEach, test } from 'node:test';
-import { answers, requests, resetPage, settle, writes, type SentRequest } from './appHarness.ts';
+import { answers, holdPageTimers, requests, resetPage, settle, writes, type SentRequest } from './appHarness.ts';
 
 const { audioDevices } = await import('../src/workstation/audioDevices.ts');
 const { connection } = await import('../src/workstation/connection.ts');
@@ -12,7 +12,6 @@ const { discardSettings, enterSettings, saveSettings } = await import('../src/wo
 const { onSelectGlobalMic, onSelectGlobalOverarching, selectGlobalMode } = await import('../src/workstation/settingsEdit.ts');
 const { applyNodePopup, cancelNodePopup, onPopupBodyMutated, openNodePopup, setNodeConfigMode } = await import('../src/workstation/wsPopup.ts');
 const { resetAllSettings } = await import('../src/workstation/settingsReset.ts');
-const { PREVIEW_DEBOUNCE_MS } = await import('../src/constants/pollingConstants.ts');
 const { syncNodeParams } = await import('../src/workstation/nodeParamQueue.ts');
 const { eqPresetState } = await import('../src/workstation/eqPresetStore.ts');
 const { API_PATHS } = await import('../src/constants/apiPaths.ts');
@@ -45,6 +44,8 @@ const REPLACEMENTS: Record<string, () => unknown> = {
     saveSettings();
   },
 };
+
+const runTimers = holdPageTimers();
 
 /** What was sent about nodes and settings; which node is listened to does not count. */
 function valueWrites(): SentRequest[] {
@@ -94,7 +95,7 @@ for (const [source, replace] of Object.entries(REPLACEMENTS)) {
       onPopupBodyMutated(); // a preview that still waits for its delay
       requests.length = 0;
       await replace();
-      await new Promise((done) => setTimeout(done, PREVIEW_DEBOUNCE_MS * 2));
+      await runTimers();
       assert.equal(popup.nodeType, null);
       assert.equal(valueWrites().some((request) => request.path === '/api/nodes/gate'), false);
       const thresh = nodeStates.gate.thresh;
@@ -169,7 +170,7 @@ test('cancelNodePreview supersedes an already-queued preview in nodeSends', asyn
     leaveGateDialogWaiting();
     const inFlight = syncNodeParams('gate', { ...nodeStates.gate, thresh: OLD_THRESH }, true);
     onPopupBodyMutated(); // fires debounce and queues a preview behind inFlight
-    await new Promise((done) => setTimeout(done, PREVIEW_DEBOUNCE_MS * 2));
+    await runTimers();
     requests.length = 0;
     answers['POST /api/settings/reset'] = { data: { settings: REPLACED } };
     await resetAllSettings();

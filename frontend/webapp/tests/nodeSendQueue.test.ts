@@ -1,12 +1,11 @@
 // Switches and saves of one node dialog, while the app is slow to answer or refuses (KD-038, 048, 051, 058).
 import assert from 'node:assert/strict';
 import { beforeEach, test } from 'node:test';
-import { answers, holdNext, resetPage, sentTo, settle, writes } from './appHarness.ts';
+import { answers, holdNext, holdPageTimers, resetPage, sentTo, settle, writes } from './appHarness.ts';
 
 const { connection } = await import('../src/workstation/connection.ts');
 const { nodeStates, popup, ui } = await import('../src/workstation/wsState.ts');
 const { applyNodePopup, applyPopupToggle, cancelNodePopup, openNodePopup } = await import('../src/workstation/wsPopup.ts');
-const { PREVIEW_DEBOUNCE_MS } = await import('../src/constants/pollingConstants.ts');
 const { syncNodeParams } = await import('../src/workstation/nodeParamQueue.ts');
 
 const GATE = 'PUT /api/nodes/gate';
@@ -15,11 +14,8 @@ const GATE = 'PUT /api/nodes/gate';
 const sentValues = (key: string): unknown[] => sentTo(GATE).map((body) => (body.params as Record<string, unknown>)[key]);
 const previews = (): unknown[] => sentTo(GATE).map((body) => body.preview);
 
-/** Wait until a preview that was scheduled has gone out. */
-async function previewSent(): Promise<void> {
-  await new Promise((done) => setTimeout(done, PREVIEW_DEBOUNCE_MS * 2));
-  await settle();
-}
+/** Let a preview that was scheduled go out. */
+const previewSent = holdPageTimers();
 
 beforeEach(async () => {
   cancelNodePopup();
