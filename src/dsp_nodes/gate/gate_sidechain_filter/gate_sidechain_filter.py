@@ -26,6 +26,7 @@ class GateSidechainFilter(SwitchableSosFilter):
         """Initialize sidechain bandpass SOS cascade and design initial filters."""
         try:
             super().__init__()
+            self.__m_designed_edges: tuple[float, float] | None = None  # of half the sample rate
             if not self.m_configure(
                 sample_rate=sample_rate,
                 enabled=enabled,
@@ -45,7 +46,7 @@ class GateSidechainFilter(SwitchableSosFilter):
         hpf_hz: float,
         lpf_hz: float,
     ) -> bool:
-        """Design float64 Butterworth SOS cascade for vocal sidechain detection."""
+        """Take over the vocal band; design its two filters only when an edge moved."""
         try:
             rate_hz = max(DspBaseConstants.MIN_SAMPLE_RATE, sample_rate)
             nyq = float(rate_hz) * DspConstants.HALF
@@ -63,14 +64,18 @@ class GateSidechainFilter(SwitchableSosFilter):
                 GateConstants.MAX_SIDECHAIN_LPF_HZ, nyq * GateConstants.SIDECHAIN_NYQ_LPF_CAP
             )
             lowpass_edge_hz = DspUnitConverter.s_Clamp(float(lpf_hz), lowpass_min_hz, lpf_ceiling)
-            sos_hp = BiquadDesigner.s_ButterSos(
-                FilterKind.HIGHPASS, GateConstants.SIDECHAIN_HPF_ORDER, highpass_edge_hz / nyq
-            )
-            sos_lp = BiquadDesigner.s_ButterSos(
-                FilterKind.LOWPASS, GateConstants.SIDECHAIN_LPF_ORDER, lowpass_edge_hz / nyq
-            )
-            sections = np.vstack([sos_hp, sos_lp])
-            return self.m_set_sections(sections) and self.m_set_active(enabled)
+            edges = (highpass_edge_hz / nyq, lowpass_edge_hz / nyq)
+            if edges != self.__m_designed_edges:
+                sos_hp = BiquadDesigner.s_ButterSos(
+                    FilterKind.HIGHPASS, GateConstants.SIDECHAIN_HPF_ORDER, edges[0]
+                )
+                sos_lp = BiquadDesigner.s_ButterSos(
+                    FilterKind.LOWPASS, GateConstants.SIDECHAIN_LPF_ORDER, edges[1]
+                )
+                if not self.m_set_sections(np.vstack([sos_hp, sos_lp])):
+                    return False
+                self.__m_designed_edges = edges
+            return self.m_set_active(enabled)
         except Exception:
             return False
         finally:
