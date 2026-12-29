@@ -152,7 +152,7 @@
         },
         {
           "name": "m_set_error",
-          "signature": "(device_name: str, message: str, retryable: bool=False) -> bool",
+          "signature": "(device_name: str, message: str) -> bool",
           "doc": "Close any stream and report that device_name cannot be used, with the reason."
         },
         {

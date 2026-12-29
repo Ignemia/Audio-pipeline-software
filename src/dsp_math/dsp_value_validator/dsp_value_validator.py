@@ -70,12 +70,9 @@ class DspValueValidator:
             pass
 
     @staticmethod
-    def s_ParseEnum(
-        val: object,
-        enum_type: type[E],
-        err_msg: str = DspPrimitiveConstants.MSG_INVALID_CHOICE,
-    ) -> ServiceResult[E]:
+    def s_ParseEnum(val: object, enum_type: type[E]) -> ServiceResult[E]:
         """Return the member of enum_type whose text value is val, spaces around it ignored."""
+        err_msg = DspPrimitiveConstants.MSG_INVALID_CHOICE
         try:
             if not isinstance(val, str):
                 return ServiceResult.s_Err(err_msg, code=StatusCode.INVALID_PARAMETER)

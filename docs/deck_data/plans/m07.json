@@ -123,7 +123,7 @@
         },
         {
           "name": "s_RmsPerChannel",
-          "signature": "(samples: np.ndarray, dtype: type=np.float32) -> np.ndarray",
+          "signature": "(samples: np.ndarray) -> np.ndarray",
           "doc": "RMS of each column of an (N, C) block."
         },
         {

@@ -21,18 +21,13 @@ class LoopbackPacket:
     m_is_error: bool = False  # the read failed; not the same as 'no packet yet'
 
     @staticmethod
-    def s_Empty(
-        is_error: bool = False,
-        is_discontinuity: bool = False,
-        qpc_ns: int = 0,
-    ) -> "LoopbackPacket":
+    def s_Empty(is_error: bool = False, is_discontinuity: bool = False) -> "LoopbackPacket":
         """Return a packet without sound, stamped with the time of the call."""
         try:
             return LoopbackPacket(
                 m_samples=np.zeros(0, dtype=np.float32),
                 m_is_silent=True,
                 m_is_discontinuity=is_discontinuity,
-                m_qpc_ns=qpc_ns,
                 m_arrival_s=time.perf_counter(),
                 m_is_error=is_error,
             )

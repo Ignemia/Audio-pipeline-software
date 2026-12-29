@@ -7,6 +7,7 @@ import numpy as np
 from src.config import SettingsDocumentReader, SettingsRuntimeHydrator
 from src.dsp_graph import AuditionMode
 from tests.support.api_harness import ApiHarness
+from tests.support.browser_pcm_reader import BrowserPcmReader
 
 
 class TestPhase3AuditionAndUiApi:
@@ -61,10 +62,10 @@ class TestPhase3AuditionAndUiApi:
                 == 200
             )
             # The first block, played before the cap was set, still waits in front of this one.
-            h.m_browser_stream.m_read_pcm_chunk(128)
             h.m_feed(np.full((128, 1), 0.8, dtype=np.float32))
-            pcm = np.frombuffer(h.m_browser_stream.m_read_pcm_chunk(128), dtype="<f4")
-            assert 0.24 <= np.max(np.abs(pcm)) <= 0.26
+            pcm = BrowserPcmReader.s_ReadQueued(h.m_browser_stream)
+            assert pcm.size == 2 * 128
+            assert 0.24 <= np.max(np.abs(pcm[128:])) <= 0.26
         except Exception:
             raise
         finally:
@@ -102,7 +103,7 @@ class TestPhase3AuditionAndUiApi:
 
             for _ in range(4):
                 h.m_feed(np.full((128, 1), 0.1, dtype=np.float32))
-            pcm_out_only = np.frombuffer(h.m_browser_stream.m_read_pcm_chunk(512), dtype="<f4")
+            pcm_out_only = BrowserPcmReader.s_ReadQueued(h.m_browser_stream)
             assert 0.08 <= np.max(np.abs(pcm_out_only[-128:])) <= 0.12
 
             code_empty, aud_empty = h.m_request_json(
@@ -117,7 +118,7 @@ class TestPhase3AuditionAndUiApi:
 
             for _ in range(4):
                 h.m_feed(np.full((128, 1), 0.6, dtype=np.float32))
-            pcm_raw = np.frombuffer(h.m_browser_stream.m_read_pcm_chunk(512), dtype="<f4")
+            pcm_raw = BrowserPcmReader.s_ReadQueued(h.m_browser_stream)
             assert 0.5 <= np.max(np.abs(pcm_raw[-128:])) <= 0.61  # neither gain nor cap
 
             code_bad, _ = h.m_request_json(

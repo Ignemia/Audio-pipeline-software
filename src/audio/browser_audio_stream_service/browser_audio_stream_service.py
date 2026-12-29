@@ -122,13 +122,12 @@ class BrowserAudioStreamService(IMonitorBlockSink):
         finally:
             pass
 
-    def m_drop_stale_and_check_chunk(self, frame_count: int | None = None) -> bool:
+    def m_drop_stale_and_check_chunk(self) -> bool:
         """Apply a pending flush, then say whether a chunk is queued."""
         try:
-            target = self.__m_chunk_frames if frame_count is None else max(1, frame_count)
             with self.__m_client_lock:  # HTTP threads only; the DSP producer never takes it
                 self.__m_apply_pending_flush()
-            return self.__m_pcm_ring.m_available_read() >= target
+            return self.__m_pcm_ring.m_available_read() >= self.__m_chunk_frames
         except Exception:
             return False
         finally:
@@ -160,36 +159,28 @@ class BrowserAudioStreamService(IMonitorBlockSink):
         finally:
             pass
 
-    def m_read_pcm_chunk(
-        self, frame_count: int | None = None, session_id: int | None = None
-    ) -> bytes:
-        """Pop frame_count f32le PCM bytes.
+    def m_read_pcm_chunk(self, session_id: int | None = None) -> bytes:
+        """Pop one chunk of samples as f32le PCM bytes.
 
         With session_id, a superseded session reads nothing, so an old stream
         thread never consumes samples meant for the new session.
         """
         try:
-            target = self.__m_chunk_frames if frame_count is None else max(1, frame_count)
             with self.__m_client_lock:  # HTTP threads only; the DSP producer never takes it
                 if session_id is not None and session_id != self.__m_session_generation:
                     return b""
-                return self.__m_read_pcm_bytes(target)
+                return self.__m_read_pcm_bytes()
         except Exception:
             return self.__m_silence_bytes
         finally:
             pass
 
-    def __m_read_pcm_bytes(self, target: int) -> bytes:
-        """Consumer read of target samples as f32le bytes, applying any pending flush first."""
+    def __m_read_pcm_bytes(self) -> bytes:
+        """Consumer read of one chunk as f32le bytes, applying any pending flush first."""
         try:
             self.__m_apply_pending_flush()
-            if target == self.__m_chunk_frames:
-                buf = self.__m_read_scratch
-            else:
-                buf = np.zeros(target, dtype=np.float32)
-
-            self.__m_pcm_ring.m_read_into(buf)
-            return buf.astype("<f4", copy=False).tobytes()
+            self.__m_pcm_ring.m_read_into(self.__m_read_scratch)
+            return self.__m_read_scratch.astype("<f4", copy=False).tobytes()
         except Exception:
             return self.__m_silence_bytes
         finally:

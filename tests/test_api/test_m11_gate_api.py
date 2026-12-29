@@ -6,7 +6,6 @@ from typing import Any
 import numpy as np
 
 from src.api import ApiResponseKeys
-from src.audio import BrowserStreamConstants
 from src.config import EnvironmentJsonKeys
 from src.dsp_core import NodeConfigMode
 from src.dsp_math import LevelDetectMode
@@ -17,6 +16,7 @@ from src.dsp_nodes.gate import (
     GateTelemetryKeys,
 )
 from tests.support.api_harness import ApiHarness
+from tests.support.browser_pcm_reader import BrowserPcmReader
 from tests.support.comp_limiter_api_constants import CompLimiterApiConstants
 
 
@@ -151,7 +151,7 @@ class TestM11NoiseGateApi:
             for _ in range(6):
                 h.m_feed(noise_block)
 
-            pcm_closed = np.frombuffer(h.m_browser_stream.m_read_pcm_chunk(6 * 128), dtype="<f4")
+            pcm_closed = BrowserPcmReader.s_ReadQueued(h.m_browser_stream)
             assert len(pcm_closed) >= 128
             assert float(np.max(np.abs(pcm_closed[-128:]))) < amp_noise * 0.015
 
@@ -173,7 +173,7 @@ class TestM11NoiseGateApi:
                     <= 0.5
                 ),
             )
-            h.m_browser_stream.m_read_pcm_chunk(BrowserStreamConstants.MONITOR_RING_CAPACITY)
+            BrowserPcmReader.s_ReadQueued(h.m_browser_stream)
 
             amp_speech = float(10.0 ** (-12.0 / 20.0))
             speech_block = (
@@ -182,7 +182,7 @@ class TestM11NoiseGateApi:
             for _ in range(16):
                 h.m_feed(speech_block)
 
-            pcm_open = np.frombuffer(h.m_browser_stream.m_read_pcm_chunk(16 * 128), dtype="<f4")
+            pcm_open = BrowserPcmReader.s_ReadQueued(h.m_browser_stream)
             assert len(pcm_open) >= 128
             assert float(np.max(np.abs(pcm_open[-128:]))) >= amp_speech * 0.7
             h.m_feed_until(

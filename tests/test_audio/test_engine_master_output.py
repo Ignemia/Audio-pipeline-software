@@ -8,6 +8,7 @@ import pytest
 from src.audio import MonitorOutputTarget, RecordingManifestKeys
 from src.dsp_core import NodeIds
 from src.dsp_graph import AuditionSelection
+from tests.support.browser_pcm_reader import BrowserPcmReader
 from tests.support.bypass_probe import BypassProbe
 from tests.support.dummy_gain_node import DummyGainNode
 from tests.support.master_output_engine_stack import MasterOutputEngineStack
@@ -35,7 +36,7 @@ class TestEngineMasterOutput:
                 monitor = stack.m_drain(monitor=True)
                 np.testing.assert_allclose(master[:, 0], 0.25, atol=2e-3)
                 np.testing.assert_allclose(monitor[:, 1], 0.25, atol=2e-3)
-                assert not stack.m_browser.m_drop_stale_and_check_chunk(256)
+                assert not stack.m_browser.m_drop_stale_and_check_chunk()
                 manifest = stack.m_recorder.m_stop_recording().m_get_data()
                 assert manifest is not None
                 assert manifest.m_to_dict()[RecordingManifestKeys.FRAME_COUNT] == 16 * 128
@@ -53,7 +54,7 @@ class TestEngineMasterOutput:
             try:
                 assert stack.m_recorder.m_start_recording(AuditionSelection()).m_is_ok()
                 assert stack.m_feed(16, 0.5)
-                assert stack.m_browser.m_drop_stale_and_check_chunk(256)
+                assert stack.m_browser.m_drop_stale_and_check_chunk()
                 for _ in range(FADE_IN_BLOCKS):
                     stack.m_drain(monitor=False)
                 np.testing.assert_allclose(stack.m_drain(monitor=False)[:, 0], 0.5, atol=2e-3)
@@ -90,8 +91,8 @@ class TestEngineMasterOutput:
                     assert not heard.any()  # the headphones are silent: the page plays it
                     stack.m_browser.m_flush_ring()
                     assert stack.m_feed(2, voice)
-                    assert stack.m_browser.m_drop_stale_and_check_chunk(256)
-                    heard = np.frombuffer(stack.m_browser.m_read_pcm_chunk(256), dtype="<f4")
+                    assert stack.m_browser.m_drop_stale_and_check_chunk()
+                    heard = np.frombuffer(stack.m_browser.m_read_pcm_chunk(), dtype="<f4")
                 np.testing.assert_allclose(master, voice * first_gain * second_gain, atol=1e-4)
                 np.testing.assert_allclose(heard, voice * first_gain, atol=1e-4)
             finally:
@@ -108,8 +109,8 @@ class TestEngineMasterOutput:
             stack.m_browser.m_flush_ring()  # only what is played from now on
             for block in sound.reshape(-1, stack.BLOCK):
                 assert stack.m_feed_block(block)
-            assert stack.m_browser.m_drop_stale_and_check_chunk(sound.size)
-            heard = np.frombuffer(stack.m_browser.m_read_pcm_chunk(sound.size), dtype="<f4")
+            heard = BrowserPcmReader.s_ReadQueued(stack.m_browser)
+            assert heard.size == sound.size
             return float(np.sqrt(np.mean(heard[-6 * stack.BLOCK :] ** 2)))
         except Exception:
             raise
@@ -138,8 +139,8 @@ class TestEngineMasterOutput:
                 stack.m_browser.m_flush_ring()  # what was played before the stop is not asked
                 assert stack.m_feed(SILENT_BLOCKS, 0.0)
                 count = SILENT_BLOCKS * stack.BLOCK
-                assert stack.m_browser.m_drop_stale_and_check_chunk(count)
-                heard = np.frombuffer(stack.m_browser.m_read_pcm_chunk(count), dtype="<f4")
+                heard = BrowserPcmReader.s_ReadQueued(stack.m_browser)
+                assert heard.size == count
                 assert float(np.max(np.abs(heard))) < 1e-3
                 # silent, but not dead; the echo canceller without a speaker passes the voice
                 assert self.c_PageLevel(stack, loud) == pytest.approx(before, rel=0.05)

@@ -1,14 +1,14 @@
-"""Unit tests for RuntimeLogTailReader (backward reading, category filter, time window)."""
+"""Unit tests for RuntimeLogTailReader (backward reading, time window)."""
 
 from pathlib import Path
 
 import pytest
 
-from src.diagnostics import RuntimeEventCategory, RuntimeLogTailReader
+from src.diagnostics import RuntimeLogTailReader
 
 
 class TestRuntimeLogTailReader:
-    """Tail by entry count, keep stacks whole, filter by category, window by time."""
+    """Tail by entry count, keep stacks whole, window by time."""
 
     @staticmethod
     def c_Entries(count: int) -> str:
@@ -47,15 +47,9 @@ class TestRuntimeLogTailReader:
         finally:
             pass
 
-    def test_category_filter_and_missing_file(self, tmp_path: Path) -> None:
-        """Category filter keeps only matching entries; a missing file is an ERROR result."""
+    def test_missing_file_is_an_error(self, tmp_path: Path) -> None:
+        """Without a file there is an ERROR result, not an empty tail."""
         try:
-            path = tmp_path / "run.log"
-            path.write_text(self.c_Entries(40), encoding="utf-8")
-            res = RuntimeLogTailReader.s_ReadTail(path, 100, RuntimeEventCategory.API)
-            entries = res.m_get_data()
-            assert entries is not None and len(entries) == 20
-            assert all(" API " in e.split("\n")[0] for e in entries)
             assert RuntimeLogTailReader.s_ReadTail(tmp_path / "none.log", 5).m_is_err()
         except Exception:
             raise
@@ -65,18 +59,15 @@ class TestRuntimeLogTailReader:
     def test_scan_limit_counts_skipped_entries(
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        """A category that does not occur must not make the reader walk past its scan limit."""
+        """A window far back must not make the reader walk past its scan limit."""
         try:
             monkeypatch.setattr(RuntimeLogTailReader, "SCAN_MAX_ENTRIES", 2)
             log = tmp_path / "run-x.log"
-            stamp = "2026-12-10 12:00:00.000+0000 INFO     [t]"
-            log.write_text(
-                f"{stamp} PROBE m:1 f - old\n{stamp} API m:1 f - a\n{stamp} API m:1 f - b\n",
-                encoding="utf-8",
-            )
-            res = RuntimeLogTailReader.s_ReadTail(log, 5, RuntimeEventCategory.PROBE)
+            log.write_text(self.c_Entries(3), encoding="utf-8")
+            start = RuntimeLogTailReader.c_ParseTimestampNs("2026-12-10 12:00:00.000+0100")
+            res = RuntimeLogTailReader.s_ReadWindow(log, start, start, 5)
             assert res.m_is_ok()
-            assert res.m_get_data() == []
+            assert res.m_get_data() == []  # only the third entry from the end is inside
         except Exception:
             raise
         finally:

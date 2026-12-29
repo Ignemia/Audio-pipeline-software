@@ -72,12 +72,12 @@ class LevelMeter:
             pass
 
     @staticmethod
-    def s_RmsPerChannel(samples: np.ndarray, dtype: type = np.float32) -> np.ndarray:
+    def s_RmsPerChannel(samples: np.ndarray) -> np.ndarray:
         """RMS of each column of an (N, C) block."""
         try:
             if samples is None or samples.size == 0:
-                return np.empty(0, dtype=dtype)
-            return np.sqrt(np.mean(np.square(samples, dtype=dtype), axis=0))
+                return np.empty(0, dtype=np.float32)
+            return np.sqrt(np.mean(np.square(samples, dtype=np.float32), axis=0))
         except Exception as exc:
             raise RuntimeError("LevelMeter.s_RmsPerChannel failed") from exc
         finally:

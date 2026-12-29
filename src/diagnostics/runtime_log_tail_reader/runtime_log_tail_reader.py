@@ -6,7 +6,7 @@ from datetime import datetime
 from pathlib import Path
 
 from src.diagnostics.diagnostics_constants import DiagnosticsConstants
-from src.diagnostics.enums import LogEntryVerdict, RuntimeEventCategory
+from src.diagnostics.enums import LogEntryVerdict
 from src.dsp_core import ServiceResult, StatusCode, TimeUnitConstants
 
 
@@ -17,7 +17,7 @@ class RuntimeLogTailReader:
     SCAN_MAX_ENTRIES: int = 200_000
     TIME_FORMAT: str = "%Y-%m-%d %H:%M:%S.%f%z"
     __RE_HEADER: re.Pattern[str] = re.compile(
-        r"^(\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}\.\d{3}[+-]\d{4}) +\S+ +\[[^\]]*\] ([A-Z]+) "
+        r"^(\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}\.\d{3}[+-]\d{4}) +\S+ +\[[^\]]*\] [A-Z]+ "
     )
 
     @staticmethod
@@ -116,31 +116,14 @@ class RuntimeLogTailReader:
             pass
 
     @staticmethod
-    def s_ReadTail(
-        path: Path, lines: int, category: RuntimeEventCategory | None = None
-    ) -> ServiceResult[list[str]]:
-        """Return the last N entries (oldest first), optionally of one category."""
-
-        def classify_by_category(entry: str) -> LogEntryVerdict:
-            """Keep every entry, or only those of the wanted category."""
-            try:
-                if category is None:
-                    return LogEntryVerdict.KEEP
-                match = RuntimeLogTailReader.__RE_HEADER.match(entry)
-                if match is None or match.group(2) != category.value:
-                    return LogEntryVerdict.SKIP
-                return LogEntryVerdict.KEEP
-            except Exception:
-                return LogEntryVerdict.SKIP
-            finally:
-                pass
-
+    def s_ReadTail(path: Path, lines: int) -> ServiceResult[list[str]]:
+        """Return the last N entries (oldest first)."""
         try:
             if not path.exists():
                 return ServiceResult.s_Err(f"Log file not found: {path}", code=StatusCode.NOT_FOUND)
             wanted = max(1, min(lines, DiagnosticsConstants.TAIL_MAX_LINES))
             return ServiceResult.s_Ok(
-                RuntimeLogTailReader.c_Collect(path, wanted, classify_by_category)
+                RuntimeLogTailReader.c_Collect(path, wanted, lambda _entry: LogEntryVerdict.KEEP)
             )
         except Exception as exc:
             return ServiceResult.s_Err(f"Log tail failed: {exc}")

@@ -459,8 +459,8 @@
       "methods": [
         {
           "name": "s_ReadTail",
-          "signature": "(path: Path, lines: int, category: RuntimeEventCategory | None=None) -> ServiceResult[list[str]]",
-          "doc": "Last N entries, optionally one category."
+          "signature": "(path: Path, lines: int) -> ServiceResult[list[str]]",
+          "doc": "Last N entries."
         },
         {
           "name": "s_ReadWindow",

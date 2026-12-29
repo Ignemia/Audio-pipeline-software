@@ -83,13 +83,13 @@ class NamedEvent:
         finally:
             pass
 
-    def m_wait_or(self, other: int, timeout_ms: int = INFINITE) -> int:
-        """Wait for this event or another handle; 0 for the event, 1 for the other one."""
+    def m_wait_or(self, other: int) -> int:
+        """Wait without a limit for this event or another handle; 0 is the event, 1 the other."""
         try:
             if not self.__m_value:
                 return self.WAIT_FAILED
             handles = (ctypes.c_void_p * 2)(self.__m_value, other)
-            return self.__m_kernel.WaitForMultipleObjects(2, handles, 0, timeout_ms)
+            return self.__m_kernel.WaitForMultipleObjects(2, handles, 0, self.INFINITE)
         except Exception:
             return self.WAIT_FAILED
         finally:

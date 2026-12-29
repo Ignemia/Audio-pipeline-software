@@ -123,14 +123,12 @@ class HardwareOutputStreamService:
         finally:
             pass
 
-    def __m_set_idle(
-        self, device_name: str, state: OutputSinkState, message: str, retryable: bool = False
-    ) -> bool:
+    def __m_set_idle(self, device_name: str, state: OutputSinkState, message: str) -> bool:
         """Close any stream and record device_name with a non-streaming state and message."""
         try:
             with self.__m_lock:
                 self.__m_close_locked()
-                self.__m_retryable = retryable
+                self.__m_retryable = False
                 self.__m_device_name = device_name
                 self.__m_device_index = -1
                 self.__m_rate = 0
@@ -164,10 +162,10 @@ class HardwareOutputStreamService:
         finally:
             pass
 
-    def m_set_error(self, device_name: str, message: str, retryable: bool = False) -> bool:
+    def m_set_error(self, device_name: str, message: str) -> bool:
         """Close any stream and report that device_name cannot be used, with the reason."""
         try:
-            return self.__m_set_idle(device_name, OutputSinkState.ERROR, message, retryable)
+            return self.__m_set_idle(device_name, OutputSinkState.ERROR, message)
         except Exception:
             return False
         finally:

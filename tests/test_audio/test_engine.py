@@ -25,6 +25,7 @@ from src.diagnostics import RingWatcher, RuntimeLog
 from src.dsp_graph import AudioGraphService, AudioPipelineService, AuditionSelection, GraphEdge
 from src.dsp_nodes.passthrough import PassthroughAudioNode
 from src.visualizer import TelemetryCollectorService
+from tests.support.browser_pcm_reader import BrowserPcmReader
 from tests.support.engine_command_test_constants import EngineCommandTestConstants
 from tests.support.fake_sound_device_module import FakeSoundDeviceModule
 from tests.support.mock_audio_stream_factory import MockAudioStreamFactory
@@ -85,12 +86,12 @@ class TestAudioEngineService:
 
                 deadline = time.monotonic() + EngineCommandTestConstants.WORKER_WAIT_S
                 while time.monotonic() < deadline:
-                    if browser_stream.m_drop_stale_and_check_chunk(256):
+                    if browser_stream.m_drop_stale_and_check_chunk():
                         break
                     time.sleep(0.005)
 
-                assert browser_stream.m_drop_stale_and_check_chunk(256)
-                pcm = np.frombuffer(browser_stream.m_read_pcm_chunk(256), dtype="<f4")
+                assert browser_stream.m_drop_stale_and_check_chunk()
+                pcm = np.frombuffer(browser_stream.m_read_pcm_chunk(), dtype="<f4")
                 np.testing.assert_allclose(pcm, 0.25, atol=1e-5)
 
                 assert recorder.m_start_recording(AuditionSelection()).m_is_ok()
@@ -101,12 +102,13 @@ class TestAudioEngineService:
                 deadline = time.monotonic() + EngineCommandTestConstants.WORKER_WAIT_S
                 while (
                     engine.m_get_blocks_processed() < before_blocks + 4
-                    or not browser_stream.m_drop_stale_and_check_chunk(768)
+                    or browser_stream.m_get_ring_metrics().m_get_unread_samples() < 768
                 ) and time.monotonic() < deadline:
                     time.sleep(0.005)
 
                 # The monitor keeps playing while a take is recorded (256 samples were left).
-                live_pcm = np.frombuffer(browser_stream.m_read_pcm_chunk(768), dtype="<f4")
+                live_pcm = BrowserPcmReader.s_ReadQueued(browser_stream)
+                assert live_pcm.size == 768
                 np.testing.assert_allclose(live_pcm[256:], 0.5, atol=1e-5)
 
                 manifest = recorder.m_stop_recording().m_get_data()
