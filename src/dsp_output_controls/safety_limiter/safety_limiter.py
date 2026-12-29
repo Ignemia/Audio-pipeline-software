@@ -3,12 +3,19 @@
 import numpy as np
 
 from src.dsp_core import DspBaseConstants, SampleRateRange, ServiceResult
-from src.dsp_math import DspConstants, DspValueValidator
+from src.dsp_math import (
+    DspConstants,
+    DspPrimitiveConstants,
+    DspUnitConverter,
+    DspValueValidator,
+    ProgramReleaseEnvelope,
+    SampleSanitizer,
+    TruePeakOversampler,
+)
 from src.dsp_output_controls.i_level_stage import ILevelStage
 from src.dsp_output_controls.level_stage_constants import LevelStageConstants
 from src.dsp_output_controls.limiter_geometry_coordinator import LimiterGeometryCoordinator
 from src.dsp_output_controls.limiter_scratch_bank import LimiterScratchBank
-from src.dsp_output_controls.safety_limiter.dsp import Limiter_Run_Block
 from src.dsp_output_controls.safety_limiter.utils import Limiter_Release_Coeffs
 from src.dsp_output_controls.safety_limiter_constants import SafetyLimiterConstants
 from src.dsp_output_controls.smoothed_level_target import SmoothedLevelTarget
@@ -33,11 +40,7 @@ class SafetyLimiter(ILevelStage):
             self.__m_ceiling_db: float = SafetyLimiterConstants.DEFAULT_CEILING_DB
             self.__m_release_ms: float = SafetyLimiterConstants.DEFAULT_RELEASE_MS
             self.__m_auto_release: bool = auto_release
-            self.__m_fast_coeff: float = DspConstants.ZERO
-            self.__m_slow_decay_coeff: float = DspConstants.ZERO
-            self.__m_slow_charge_coeff: float = DspConstants.ZERO
-            self.__m_fast_env_db: float = DspConstants.ZERO
-            self.__m_slow_env_db: float = DspConstants.ZERO
+            self.__m_release: ProgramReleaseEnvelope = ProgramReleaseEnvelope()
             self.__m_last_gain_reduction_db: float = DspConstants.ZERO
             self.__m_last_input_tp_dbtp: float = DspBaseConstants.SILENCE_DBFS
             self.__m_last_output_tp_dbtp: float = DspBaseConstants.SILENCE_DBFS
@@ -136,10 +139,11 @@ class SafetyLimiter(ILevelStage):
             fast_coeff, slow_decay_coeff, slow_charge_coeff = Limiter_Release_Coeffs(
                 self.__m_release_ms, self.__m_sample_rate
             )
-            self.__m_fast_coeff = fast_coeff
-            self.__m_slow_decay_coeff = slow_decay_coeff
-            self.__m_slow_charge_coeff = slow_charge_coeff
-            return True
+            return self.__m_release.m_configure(
+                fast_coeff=fast_coeff,
+                slow_decay_coeff=slow_decay_coeff,
+                slow_charge_coeff=slow_charge_coeff,
+            )
         except Exception:
             return False
         finally:
@@ -275,9 +279,8 @@ class SafetyLimiter(ILevelStage):
                     return False
                 offset += count
                 if self.__m_geom.m_is_phase_complete():
-                    if self.__m_geom.m_is_faded_out():
-                        self.__m_fast_env_db = DspConstants.ZERO
-                        self.__m_slow_env_db = DspConstants.ZERO
+                    if self.__m_geom.m_is_faded_out() and not self.__m_release.m_reset():
+                        return False
                     # Without a new phase count stays 0 and this loop would never end.
                     if not self.__m_geom.m_advance_phase():
                         return False
@@ -288,37 +291,96 @@ class SafetyLimiter(ILevelStage):
             pass
 
     def __m_process_block(self, audio_buffer: np.ndarray, sample_count: int) -> bool:
-        """Run one contiguous block through Limiter_Run_Block."""
+        """Limit one contiguous block and publish its peaks and gain reduction."""
         try:
-            (
-                block_ok,
-                fast_env_db,
-                slow_env_db,
-                gain_reduction_db,
-                input_tp_dbtp,
-                output_tp_dbtp,
-            ) = Limiter_Run_Block(
-                audio_buffer,
-                sample_count,
-                self.__m_bank,
-                self.__m_ceiling_level,
-                self.__m_geom,
-                self.__m_auto_release,
-                self.__m_fast_env_db,
-                self.__m_slow_env_db,
-                self.__m_fast_coeff,
-                self.__m_slow_decay_coeff,
-                self.__m_slow_charge_coeff,
+            sanitized = self.__m_bank.m_sanitized_buf[:sample_count]
+            SampleSanitizer.s_SanitizeInto(audio_buffer[:sample_count], sanitized)
+            in_peak = self.__m_measure_peak(
+                self.__m_geom.m_in_tp, sanitized, self.__m_bank.m_peak_buf, sample_count
             )
-            if not block_ok:
+            if not self.__m_compute_gain(sample_count):
                 return False
-            self.__m_fast_env_db, self.__m_slow_env_db = fast_env_db, slow_env_db
-            self.__m_last_gain_reduction_db = gain_reduction_db
-            self.__m_last_input_tp_dbtp = input_tp_dbtp
-            self.__m_last_output_tp_dbtp = output_tp_dbtp
+            delayed = self.__m_bank.m_delayed_buf[:sample_count]
+            self.__m_geom.m_delay.m_write_and_read(
+                sanitized, delayed, self.__m_geom.m_get_latency_samples()
+            )
+            np.multiply(
+                delayed,
+                self.__m_bank.m_gain_lin_buf[:sample_count],
+                out=audio_buffer[:sample_count],
+                casting="unsafe",
+            )
+            if not self.__m_geom.m_apply_fade_into(audio_buffer, sample_count):
+                return False
+            out_peak = self.__m_measure_peak(
+                self.__m_geom.m_out_tp, audio_buffer, self.__m_bank.m_out_peak_buf, sample_count
+            )
+            self.__m_last_gain_reduction_db = float(
+                np.min(self.__m_bank.m_gain_db_buf[:sample_count])
+            )
+            self.__m_last_input_tp_dbtp = DspUnitConverter.s_LinearToDb(
+                in_peak, floor_db=DspBaseConstants.SILENCE_DBFS
+            )
+            self.__m_last_output_tp_dbtp = DspUnitConverter.s_LinearToDb(
+                out_peak, floor_db=DspBaseConstants.SILENCE_DBFS
+            )
             return True
         except Exception as exc:
             raise RuntimeError("A limiting step failed") from exc
+        finally:
+            pass
+
+    def __m_measure_peak(
+        self,
+        detector: TruePeakOversampler,
+        samples: np.ndarray,
+        out_peaks: np.ndarray,
+        sample_count: int,
+    ) -> float:
+        """Write the level of each sample into out_peaks and return the highest one."""
+        try:
+            if self.__m_geom.m_active_true_peak:
+                return detector.m_detect_peaks_into(samples, out_peaks, sample_count)
+            np.abs(samples[:sample_count], out=out_peaks[:sample_count])
+            return float(np.max(out_peaks[:sample_count]))
+        except Exception as exc:
+            raise RuntimeError("The peak of the block could not be measured") from exc
+        finally:
+            pass
+
+    def __m_compute_gain(self, sample_count: int) -> bool:
+        """Turn the measured input peaks into the smoothed gain of each sample."""
+        try:
+            bank = self.__m_bank
+            ceiling_db = bank.m_ceil_db_buf[:sample_count]
+            required_db = bank.m_req_db_buf[:sample_count]
+            peak_db = bank.m_peak_db_buf[:sample_count]
+            DspUnitConverter.s_AmpToDbInto(
+                bank.m_peak_buf[:sample_count],
+                peak_db,
+                DspPrimitiveConstants.EPSILON,
+                DspBaseConstants.SILENCE_DBFS,
+                SafetyLimiterConstants.PEAK_CEIL_DB,
+            )
+            self.__m_ceiling_level.m_fill_ramp(ceiling_db, sample_count)
+            np.subtract(ceiling_db, peak_db, out=required_db)
+            np.minimum(required_db, DspConstants.ZERO, out=required_db)
+            self.__m_geom.m_min_win.m_process_block_into(
+                bank.m_req_db_buf, bank.m_min_db_buf, sample_count
+            )
+            if not self.__m_release.m_process_into(
+                bank.m_min_db_buf, bank.m_rel_db_buf, sample_count, self.__m_auto_release
+            ):
+                return False
+            self.__m_geom.m_box_smooth.m_process_block_into(
+                bank.m_rel_db_buf, bank.m_gain_db_buf, sample_count
+            )
+            DspUnitConverter.s_DbToLinearInto(
+                bank.m_gain_db_buf[:sample_count], bank.m_gain_lin_buf[:sample_count]
+            )
+            return True
+        except Exception as exc:
+            raise RuntimeError("The gain of the block could not be computed") from exc
         finally:
             pass
 
@@ -409,13 +471,12 @@ class SafetyLimiter(ILevelStage):
     def m_reset(self) -> bool:
         """Clear all detector, delay, release, smoother, transition, and telemetry states."""
         try:
-            self.__m_fast_env_db = DspConstants.ZERO
-            self.__m_slow_env_db = DspConstants.ZERO
             self.__m_last_gain_reduction_db = DspConstants.ZERO
             self.__m_last_input_tp_dbtp = DspBaseConstants.SILENCE_DBFS
             self.__m_last_output_tp_dbtp = DspBaseConstants.SILENCE_DBFS
             results = (
                 self.__m_ceiling_level.m_reset(self.__m_ceiling_db),
+                self.__m_release.m_reset(),
                 self.__m_geom.m_reset(),
             )
             return all(results)

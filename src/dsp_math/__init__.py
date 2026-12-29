@@ -53,6 +53,7 @@ from src.dsp_math.parametric_crossfader.enums import FadeCurve
 from src.dsp_math.polyline_interpolator import PolylineInterpolator
 from src.dsp_math.polyphase_interpolator import PolyphaseInterpolator
 from src.dsp_math.polyphase_kernel_designer import PolyphaseKernelDesigner
+from src.dsp_math.program_release_envelope import ProgramReleaseEnvelope
 from src.dsp_math.resampled_hop_source import ResampledHopSource
 from src.dsp_math.resampler_constants import ResamplerConstants
 from src.dsp_math.ring_buffer_constants import RingBufferConstants
@@ -80,6 +81,7 @@ from src.dsp_math.variable_rate_resampler import VariableRateResampler
 from src.dsp_math.window_factory import WindowFactory
 
 __all__ = [
+    "ProgramReleaseEnvelope",
     "MonoHopFramer",
     "SampleFifo",
     "RingBufferConstants",
