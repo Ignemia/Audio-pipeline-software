@@ -10,12 +10,15 @@ from src.dsp_nodes.highpass.hpf_param_keys import HpfParamKeys
 class HpfParameterConfig:
     """Parses, stores and resolves cutoff / slope / qFactor for HighPassFilterNode."""
 
+    __m_cutoff_hz: float
+    __m_slope: HpfSlopeOrder
+    __m_q: float
+
     def __init__(self) -> None:
         """Start at the calibrated defaults."""
         try:
-            self.__m_cutoff_hz: float = HpfConstants.DEFAULT_CUTOFF_HZ
-            self.__m_slope: HpfSlopeOrder = HpfConstants.DEFAULT_SLOPE
-            self.__m_q: float = HpfConstants.DEFAULT_Q_FACTOR
+            if not self.m_reset_defaults():
+                raise RuntimeError("Failed restoring HpfParameterConfig defaults")
         except Exception as exc:
             raise RuntimeError("Failed to initialize HpfParameterConfig") from exc
         finally:

@@ -10,22 +10,25 @@ from src.dsp_nodes.gate.gate_param_keys import GateParamKeys
 class GateParameterConfig:
     """Mutable Noise Gate parameter configuration state."""
 
+    m_thresh_db: float
+    m_close_thresh_db: float
+    m_attack_ms: float
+    m_hold_ms: float
+    m_release_ms: float
+    m_floor_db: float
+    m_detect_mode: GateDetectMode
+    m_sidechain_enabled: bool
+    m_sidechain_hpf_hz: float
+    m_sidechain_lpf_hz: float
+    m_rms_window_ms: float
+    m_auto_floor_margin: bool
+    m_lookahead_ms: float
+
     def __init__(self) -> None:
         """Initialize Noise Gate configuration fields to factory defaults."""
         try:
-            self.m_thresh_db: float = GateConstants.DEFAULT_THRESH_DB
-            self.m_close_thresh_db: float = GateConstants.DEFAULT_CLOSE_THRESH_DB
-            self.m_attack_ms: float = GateConstants.DEFAULT_ATTACK_MS
-            self.m_hold_ms: float = GateConstants.DEFAULT_HOLD_MS
-            self.m_release_ms: float = GateConstants.DEFAULT_RELEASE_MS
-            self.m_floor_db: float = GateConstants.DEFAULT_FLOOR_DB
-            self.m_detect_mode: GateDetectMode = GateConstants.DEFAULT_DETECT_MODE
-            self.m_sidechain_enabled: bool = GateConstants.DEFAULT_SIDECHAIN_ENABLED
-            self.m_sidechain_hpf_hz: float = GateConstants.DEFAULT_SIDECHAIN_HPF_HZ
-            self.m_sidechain_lpf_hz: float = GateConstants.DEFAULT_SIDECHAIN_LPF_HZ
-            self.m_rms_window_ms: float = GateConstants.DEFAULT_RMS_WINDOW_MS
-            self.m_auto_floor_margin: bool = GateConstants.DEFAULT_AUTO_FLOOR_MARGIN
-            self.m_lookahead_ms: float = GateConstants.DEFAULT_LOOKAHEAD_MS
+            if not self.m_restore_defaults({}):
+                raise RuntimeError("Failed restoring GateParameterConfig defaults")
         except Exception as exc:
             raise RuntimeError(f"Failed initializing GateParameterConfig: {exc}") from exc
         finally:

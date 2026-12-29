@@ -10,24 +10,27 @@ from src.dsp_nodes.aec.enums import AecDelayMode
 class AecParameterConfig:
     """Mutable EchoCancellationNode parameter fields, defaults, specs, and Basic macros."""
 
+    m_cancel_speaker_loop: bool
+    m_ref_device: str
+    m_aec_strength: float
+    m_tail_ms: float
+    m_delay_mode: AecDelayMode
+    m_manual_delay_ms: float
+    m_step_size: float
+    m_dtd_sensitivity: float
+    m_res_depth_db: float
+    m_gain_floor_db: float
+    m_dereverb_enabled: bool
+    m_dereverb_strength: float
+    m_room_rt60_ms: float
+    m_early_reflect_ms: float
+    m_divergence_guard: bool
+
     def __init__(self) -> None:
         """Initialize AEC and Room Dereverberation parameters to factory defaults."""
         try:
-            self.m_cancel_speaker_loop: bool = AecConstants.DEFAULT_CANCEL_SPEAKER_LOOP
-            self.m_ref_device: str = AecConstants.DEFAULT_REF_DEVICE
-            self.m_aec_strength: float = AecConstants.DEFAULT_AEC_STRENGTH
-            self.m_tail_ms: float = AecConstants.DEFAULT_TAIL_MS
-            self.m_delay_mode: AecDelayMode = AecConstants.DEFAULT_DELAY_MODE
-            self.m_manual_delay_ms: float = AecConstants.MIN_DELAY_MS
-            self.m_step_size: float = AecConstants.DEFAULT_STEP_SIZE
-            self.m_dtd_sensitivity: float = AecConstants.DEFAULT_DTD_SENS
-            self.m_res_depth_db: float = AecConstants.DEFAULT_RES_DEPTH_DB
-            self.m_gain_floor_db: float = AecConstants.DEFAULT_GAIN_FLOOR_DB
-            self.m_dereverb_enabled: bool = AecConstants.DEFAULT_DEREVERB_ENABLED
-            self.m_dereverb_strength: float = AecConstants.DEFAULT_DEREVERB_STRENGTH
-            self.m_room_rt60_ms: float = AecConstants.DEFAULT_RT60_MS
-            self.m_early_reflect_ms: float = AecConstants.DEFAULT_EARLY_REFLECT_MS
-            self.m_divergence_guard: bool = AecConstants.DEFAULT_DIVERGENCE_GUARD
+            if not self.m_restore_defaults():
+                raise RuntimeError("Failed restoring AecParameterConfig defaults")
         except Exception as exc:
             raise RuntimeError(f"Failed initializing AecParameterConfig: {exc}") from exc
         finally:
