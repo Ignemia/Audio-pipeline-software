@@ -6,10 +6,13 @@ export const IMPORT_ACTIONS = ['applied', 'clamped', 'rejected', 'skipped'] as c
 /** One result of an imported field. */
 export type ImportAction = (typeof IMPORT_ACTIONS)[number];
 
+/** The largest settings file that is imported, in megabytes; mirrors MAX_BODY_MB of the app. */
+const MAX_FILE_MB = 1;
+
 /** Addresses, limits and texts of settings export and import. */
 export class SettingsTransferConstants {
   static REFUSAL_NEWER_SCHEMA = 'newer_schema';
-  static MAX_FILE_BYTES = 1048576;
+  static MAX_FILE_BYTES = MAX_FILE_MB * 1024 * 1024;
   static MIME_JSON = 'application/json';
   static FALLBACK_FILENAME = 'simplyvoice-settings.json';
   static OFFLINE_HINT = APP_NOT_RUNNING_TOAST.replace('{action}', 'export or import settings');
@@ -42,7 +45,7 @@ export class SettingsTransferConstants {
     aecStrength: 'Echo cancelling strength',
   };
   static TOASTS = {
-    fileTooLarge: 'The settings were not imported. The file is larger than 1 MB.',
+    fileTooLarge: `The settings were not imported. The file is larger than ${MAX_FILE_MB} MB.`,
     notSettingsFile: 'This is not a settings file of Simply Voice.',
     exportFailed: 'Export failed: {reason}',
     exported: '↓ Exported {filename}',
