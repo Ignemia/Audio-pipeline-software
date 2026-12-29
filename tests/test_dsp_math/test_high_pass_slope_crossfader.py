@@ -143,3 +143,24 @@ class TestHighPassSlopeCrossfader:
             raise
         finally:
             pass
+
+    def test_t_hsx_07_in_place_fade_matches_two_buffers(self) -> None:
+        """T-HSX-07: filtering one array in place gives the same output while a fade runs."""
+        try:
+            x = HpfResponseProbe.s_Tone(60.0, R.TONE_AMP, K.BLOCK * 4, K.FS).astype(np.float32)
+            outputs: list[np.ndarray] = []
+            for in_place in (False, True):
+                fader = self.c_Make(1)
+                warm = x[: K.BLOCK].copy()
+                assert fader.m_process_into(warm, np.zeros_like(warm), K.BLOCK) == K.BLOCK
+                assert fader.m_request_order(4, True)
+                src = x[K.BLOCK : K.BLOCK * 2].copy()
+                dst = src if in_place else np.zeros_like(src)
+                assert fader.m_is_transitioning()
+                assert fader.m_process_into(src, dst, K.BLOCK) == K.BLOCK
+                outputs.append(dst)
+            np.testing.assert_array_equal(outputs[1], outputs[0])
+        except Exception:
+            raise
+        finally:
+            pass

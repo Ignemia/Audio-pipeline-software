@@ -132,16 +132,22 @@ class HighPassSlopeCrossfader:
             pass
 
     def m_process_into(self, src: np.ndarray, dst: np.ndarray, count: int) -> int:
-        """Filter src[:count] into dst[:count], blending the outgoing cascade while fading."""
+        """Filter src[:count] into dst[:count], blending the outgoing cascade while fading.
+
+        src and dst may be the same array.
+        """
         try:
             if count <= 0:
                 return 0
-            self.__m_engines[self.__m_active].m_process_into(src, dst, count)
+            active = self.__m_engines[self.__m_active]
             if not self.__m_fader.m_is_active():
+                active.m_process_into(src, dst, count)
                 return count
             self.__m_old_buf = ScratchBuffer.s_Ensure(self.__m_old_buf, count)
             old = self.__m_old_buf[:count]
+            # The outgoing filter reads first: the incoming one may overwrite src.
             self.__m_engines[1 - self.__m_active].m_process_into(src, old, count)
+            active.m_process_into(src, dst, count)
             remaining = self.__m_fader.m_blend_into(old, dst, dst, count)
             if remaining == 0 and self.__m_pending != self.NO_PENDING:
                 pending = self.__m_pending
