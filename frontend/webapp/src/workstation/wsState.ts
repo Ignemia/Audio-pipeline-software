@@ -71,8 +71,7 @@ export const bridge = reactive({
   recStartEpochMs: 0,
   recLabel: '',
   recCount: 0,
-  isOffline: true, // until the first packet of the app
-  offlineText: 'Offline',
+  isOffline: true, // until the first answer or packet of the app, and again while it does not answer
   outputPeakDb: null as number | null,
   dspTimeUs: null as number | null, // what the filters need for one block
   voiceDelayMs: 0, // total delay; 0 while it is not known

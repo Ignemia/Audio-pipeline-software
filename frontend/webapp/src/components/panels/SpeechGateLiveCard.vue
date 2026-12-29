@@ -7,7 +7,7 @@ import { numOrNull } from '../../workstation/apiValues';
 import { detectorName } from '../../workstation/cardValueTexts';
 import { settingsOf } from '../../workstation/nodeSettings';
 import { isModelMissing } from '../../workstation/speechGateModelStore';
-import { bridge } from '../../workstation/wsState';
+import { liveTelemetry } from '../../workstation/telemetryAge';
 import { levelPercent, nodeCustomMetrics } from '../../workstation/liveTelemetry';
 
 // Live readout of the SpeechGateNode telemetry (SpeechGateTelemetryKeys): probability meter with
@@ -24,7 +24,7 @@ const minLevel = computed(() => settings.value.minLevelDb);
 const levelOn = computed(() => minLevel.value > -80);
 
 const live = computed(() => {
-  const metrics = nodeCustomMetrics(bridge.latestTelemetry, 'speech_gate');
+  const metrics = nodeCustomMetrics(liveTelemetry.value, 'speech_gate');
   if (!metrics) return null;
   const state = metrics[SPEECH_GATE_TELEMETRY.state];
   const backend = metrics[SPEECH_GATE_TELEMETRY.backend];

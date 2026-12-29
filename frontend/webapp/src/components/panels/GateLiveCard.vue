@@ -6,6 +6,7 @@ import type { GateState, NodeBaseState } from '../../types/pipeline';
 import { numOrNull } from '../../workstation/apiValues';
 import { gateMetrics, levelPercent } from '../../workstation/liveTelemetry';
 import { settingsOf } from '../../workstation/nodeSettings';
+import { liveTelemetry } from '../../workstation/telemetryAge';
 import { bridge } from '../../workstation/wsState';
 import { calibrateGateRoomFloor } from '../../workstation/wsSync';
 
@@ -20,7 +21,7 @@ const closePct = computed(() => levelPercent(closeEffDb.value).toFixed(1));
 
 // Updates the gate readings from the telemetry poll.
 const live = computed(() => {
-  const custom = gateMetrics(bridge.latestTelemetry);
+  const custom = gateMetrics(liveTelemetry.value);
   if (!custom) return null;
   return {
     envDb: custom[GATE_TELEMETRY.inputEnvDbfs],

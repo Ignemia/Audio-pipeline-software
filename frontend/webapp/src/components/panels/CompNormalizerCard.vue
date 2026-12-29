@@ -7,7 +7,7 @@ import { SILENCE_TEXT } from '../../constants/levelMeterUiConstants';
 import { compMetrics, dbText, levelPercent, lufsText, type Metrics } from '../../workstation/liveTelemetry';
 import { numOrNull } from '../../workstation/apiValues';
 import { signedText } from '../../workstation/minusSign';
-import { bridge } from '../../workstation/wsState';
+import { liveTelemetry } from '../../workstation/telemetryAge';
 import HelpBtn from './HelpBtn.vue';
 import { useAnimationLoop } from '../../workstation/useAnimationLoop';
 
@@ -42,7 +42,7 @@ function showCompressorReading(reading: Metrics | null): void {
 /** One frame of the level display: live values, or an example while there are none. */
 function frame(): void {
   animTime += 0.05;
-  const telem = bridge.online ? bridge.latestTelemetry : null;
+  const telem = liveTelemetry.value;
   if (telem) {
     const compReading = compMetrics(telem);
     const fullReading = compReading && Object.keys(compReading).length > 0 ? compReading : null;
@@ -65,7 +65,7 @@ function frame(): void {
 }
 
 const lufs = computed(() => {
-  const compReading = compMetrics(bridge.latestTelemetry);
+  const compReading = compMetrics(liveTelemetry.value);
   return compReading ? lufsText(compReading[CompressorUiConstants.TELEM_MOMENTARY_LUFS]) : CompressorUiConstants.LUFS_NO_READING_TEXT;
 });
 

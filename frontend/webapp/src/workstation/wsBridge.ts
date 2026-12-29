@@ -2,7 +2,7 @@
 import { API_PATHS } from '../constants/apiPaths';
 import { refreshDenoiseStatus } from './denoiseStore';
 import { refreshRecordingCount } from './recordingCount';
-import { applyDspHealth, loadInitialState, statePoller } from './statePoll';
+import { loadInitialState, noteServerGone, statePoller } from './statePoll';
 import { startTelemetryTransport, stopTelemetryTransport } from './telemetryFeed';
 import { apiCall, isSuccess } from './wsHttp';
 import { initMonitorOutputWatcher } from './wsMonitorOutput';
@@ -10,13 +10,6 @@ import { loadOutputRouting, loadServerDevices } from './wsOutputRouting';
 import { bridge } from './wsState';
 
 let stopDeviceWatch: (() => void) | null = null;
-
-/** Say in the status bar that there is no app. */
-function setOfflineBadge(label: string): boolean {
-  bridge.isOffline = true;
-  bridge.offlineText = label;
-  return true;
-}
 
 /** Connect to the app and load its state. */
 export async function initBridge(): Promise<boolean> {
@@ -36,9 +29,7 @@ export async function initBridge(): Promise<boolean> {
     return true;
   } catch {
     bridge.online = false;
-    setOfflineBadge('Offline');
-    applyDspHealth(null, null);
-    return false;
+    return noteServerGone();
   } finally {
     bridge.isHydrating = false;
   }

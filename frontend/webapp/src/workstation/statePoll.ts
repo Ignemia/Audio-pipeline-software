@@ -110,9 +110,14 @@ async function applyHealthPoll(data: Record<string, unknown>): Promise<boolean> 
   return noteServerInstance(data.instance) ? reloadAfterRestart() : false;
 }
 
-/** Without an answer the last delay is no longer known to be true; it is typed into OBS. */
-function forgetVoiceDelay(): boolean {
-  bridge.voiceDelayMs = 0;
+/**
+ * The app does not answer: the status bar says so, and nothing it reported last stays as if it were
+ * true now. Changes are still sent, so that each one says itself when it is lost.
+ */
+export function noteServerGone(): boolean {
+  bridge.isOffline = true;
+  bridge.voiceDelayMs = 0; // it is typed into OBS
+  applyDspHealth(null, null);
   return false;
 }
 
@@ -121,11 +126,12 @@ export async function pollServerState(): Promise<boolean> {
   if (!bridge.online) return false;
   try {
     const data = await fetchData(API_PATHS.state);
-    if (!data) return forgetVoiceDelay();
+    if (!data) return noteServerGone();
+    bridge.isOffline = false;
     await applyHealthPoll(data);
     return applyDspHealth(data[DspHealthUiConstants.HEALTH_KEY], data[DspHealthUiConstants.ERRORS_KEY]);
   } catch {
-    return forgetVoiceDelay();
+    return noteServerGone();
   }
 }
 

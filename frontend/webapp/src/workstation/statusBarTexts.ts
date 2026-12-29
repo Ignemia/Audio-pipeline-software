@@ -7,13 +7,13 @@ export function voiceDelayText(delayMs: number): string {
   return delayMs > 0 ? `${Math.round(delayMs)} ms` : NO_VALUE;
 }
 
-/** The peak level of what is monitored; empty before the first packet. */
+/** The peak level of what is monitored; a dash without live values. */
 export function outputPeakText(peakDb: number | null): string {
-  return peakDb === null ? '' : withMinusSign(`${peakDb.toFixed(1)} dB`);
+  return peakDb === null ? NO_VALUE : withMinusSign(`${peakDb.toFixed(1)} dB`);
 }
 
-/** How long the filters take for one block; empty before the first packet. */
+/** How long the filters take for one block; a dash without live values. */
 export function filterTimeText(dspUs: number | null): string {
-  if (dspUs === null) return '';
+  if (dspUs === null) return NO_VALUE;
   return dspUs >= 1000 ? `${(dspUs / 1000).toFixed(2)} ms` : `${dspUs.toFixed(0)} µs`;
 }

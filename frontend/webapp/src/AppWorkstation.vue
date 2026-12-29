@@ -21,6 +21,7 @@ import { RESIZE_HANDLES } from './constants/windowLayout';
 import { askOnFirstStart, skipProfiles, profileStore } from './workstation/profilesStore';
 import { discardSettings, enterSettings } from './workstation/settingsSession';
 import { showSettingsNotice } from './workstation/settingsNotice';
+import { useTelemetryAge } from './workstation/telemetryAge';
 import { activeTab, followAddress } from './workstation/useAppTab';
 import { escapeTarget, type EscapeTarget } from './workstation/viewRules';
 import { useWindowResize } from './workstation/useWindowResize';
@@ -31,6 +32,7 @@ import { cancelNodePopup, closeHelp } from './workstation/wsPopup';
 import { bridge, ui, windowSize } from './workstation/wsState';
 
 const { isResizing, startResize } = useWindowResize();
+useTelemetryAge();
 const isTestEnv = computed(() => Boolean(bridge.environment.implemented_only));
 let stopTabWatch: WatchStopHandle | null = null;
 let isUnmounted = false;

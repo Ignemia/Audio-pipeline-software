@@ -3,9 +3,10 @@
 import { computed } from 'vue';
 import { aecDiagView } from '../../workstation/aecDiagView';
 import { burstPlayer } from '../../workstation/wsTransport';
+import { liveTelemetry } from '../../workstation/telemetryAge';
 import { bridge } from '../../workstation/wsState';
 
-const view = computed(() => aecDiagView(bridge.latestTelemetry));
+const view = computed(() => aecDiagView(liveTelemetry.value));
 </script>
 
 <template>

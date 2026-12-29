@@ -5,7 +5,7 @@ export const MODEL_POLL_MS = 1000;
 export const HOOK_POLL_MS = 3000;
 export const TELEMETRY_POLL_MS = 160;
 export const DSP_HEALTH_POLL_MS = 5000;
-/** How old the newest telemetry may be before Stats shows dashes: a dozen poll intervals. */
+/** How old the newest telemetry may be before the page shows dashes: a dozen poll intervals. */
 export const TELEMETRY_STALE_MS = TELEMETRY_POLL_MS * 12;
-/** How often Stats looks at the age. */
+/** How often the page looks at the age. */
 export const TELEMETRY_AGE_CHECK_MS = 500;

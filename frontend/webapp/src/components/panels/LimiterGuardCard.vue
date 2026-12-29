@@ -6,7 +6,7 @@ import { dbToMeterPct } from '../../workstation/limiterMeter';
 import { SILENCE_TEXT } from '../../constants/levelMeterUiConstants';
 import { limiterGuardText } from '../../workstation/limiterGuardText';
 import { limiterMetrics } from '../../workstation/liveTelemetry';
-import { bridge } from '../../workstation/wsState';
+import { liveTelemetry } from '../../workstation/telemetryAge';
 import HelpBtn from './HelpBtn.vue';
 import { useAnimationLoop } from '../../workstation/useAnimationLoop';
 
@@ -31,7 +31,7 @@ function frame(): void {
   let peakDb = LimiterUiConstants.METER_MIN_DB;
   let grDb = 0.0;
   let isLimiting = false;
-  const telem = bridge.online ? bridge.latestTelemetry : null;
+  const telem = liveTelemetry.value;
   if (telem) {
     const limiterReading = limiterMetrics(telem);
     const outTp = limiterReading ? limiterReading[LimiterUiConstants.TELEM_OUTPUT_TRUE_PEAK_DBTP] : null;

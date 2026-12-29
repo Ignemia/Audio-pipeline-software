@@ -10,6 +10,7 @@ import { nodeFaultBadgeText, nodeFaultState, nodeFaultTooltip, summarizeDspHealt
 import { closeContextMenu, contextMenu, openContextMenu, runMenuAction } from '../workstation/contextMenu';
 import { useListener } from '../workstation/listener';
 import { startPointerDrag } from '../workstation/pointerDrag';
+import { liveTelemetry } from '../workstation/telemetryAge';
 import { activeTab } from '../workstation/useAppTab';
 import { showsGraph } from '../workstation/viewRules';
 import { canvasScale } from '../workstation/windowLayout';
@@ -77,7 +78,7 @@ const cards = computed(() =>
     return {
       id,
       meta: NODE_CATALOG_META[id],
-      view: applyTelemetryToCard(id, buildCardView(id, st), st, bridge.latestTelemetry),
+      view: applyTelemetryToCard(id, buildCardView(id, st), st, liveTelemetry.value),
       fault,
       faultBadge: nodeFaultBadgeText(fault),
       faultTooltip: fault === 'ok' ? '' : nodeFaultTooltip(healthSummary.value, id),

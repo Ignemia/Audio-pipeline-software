@@ -2,11 +2,11 @@
 // Live loudness, gain reduction and levels of the compressor.
 import { computed } from 'vue';
 import { CompressorUiConstants } from '../../constants/compressorUiConstants';
-import { bridge } from '../../workstation/wsState';
+import { liveTelemetry } from '../../workstation/telemetryAge';
 import { compMetrics, dbText, lufsText } from '../../workstation/liveTelemetry';
 import LivePills from './LivePills.vue';
 
-const metrics = computed(() => compMetrics(bridge.latestTelemetry));
+const metrics = computed(() => compMetrics(liveTelemetry.value));
 const led = computed(() => {
   const reading = metrics.value;
   if (!reading) return { text: 'STANDBY', active: false, warn: false };

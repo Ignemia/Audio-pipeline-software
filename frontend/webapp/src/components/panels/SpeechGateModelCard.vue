@@ -8,7 +8,7 @@ import {
   startModelDownload,
 } from '../../workstation/speechGateModelStore';
 import { missingModelText, modelStateText, runningDetectorName } from '../../workstation/speechDetectorTexts';
-import { bridge } from '../../workstation/wsState';
+import { liveTelemetry } from '../../workstation/telemetryAge';
 import ModelDownloadButton from './ModelDownloadButton.vue';
 import SpeechGateHookCard from './SpeechGateHookCard.vue';
 
@@ -19,7 +19,7 @@ const running = computed(() => status.value.state === 'running');
 const ready = computed(() => status.value.present && status.value.sha256Ok);
 
 const stateText = computed(() => modelStateText(speechGateModel.known ? status.value : null, speechGateModel.offline));
-const missingText = computed(() => missingModelText(status.value, runningDetectorName(bridge.latestTelemetry)));
+const missingText = computed(() => missingModelText(status.value, runningDetectorName(liveTelemetry.value)));
 
 // The file only changes during a download, but it is read again each time the panel opens.
 let isFirst = true;

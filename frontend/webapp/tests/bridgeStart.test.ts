@@ -4,7 +4,7 @@ import { beforeEach, test } from 'node:test';
 import { answers, resetPage, samples, sentTo, settle } from './appHarness.ts';
 import { FakeEventSource, FakeTimers, lastSource } from './fakeEventSource.ts';
 
-const { DSP_HEALTH_POLL_MS, TELEMETRY_POLL_MS } = await import('../src/constants/pollingConstants.ts');
+const { DSP_HEALTH_POLL_MS, TELEMETRY_POLL_MS, TELEMETRY_STALE_MS } = await import('../src/constants/pollingConstants.ts');
 const page = new EventTarget() as EventTarget & Record<string, unknown>;
 Object.assign(page, { hidden: false, getElementById: () => null, querySelector: () => null, querySelectorAll: () => [] });
 let repeats = new FakeTimers();
@@ -23,6 +23,7 @@ Object.assign(window, {
 const { bridge, globalState, ui } = await import('../src/workstation/wsState.ts');
 const { STREAM_RETRY_MS } = await import('../src/workstation/telemetryStreamClient.ts');
 const { pollServerState } = await import('../src/workstation/statePoll.ts');
+const { checkTelemetryAge, liveTelemetry } = await import('../src/workstation/telemetryAge.ts');
 const { disposeBridge, initBridge } = await import('../src/workstation/wsBridge.ts');
 
 const START_READS = ['health', 'devices', 'output-routing', 'state', 'recordings'].map((name) => `GET /api/${name}`);
@@ -51,7 +52,7 @@ beforeEach(() => {
   waits = new FakeTimers();
   frames = [];
   FakeEventSource.opened = [];
-  Object.assign(bridge, { online: false, isOffline: false, offlineText: '', recCount: 0, voiceDelayMs: 0 });
+  Object.assign(bridge, { online: false, isOffline: false, recCount: 0, voiceDelayMs: 0 });
   ui.toast.message = '';
   ui.toast.visible = false;
   for (const key of [...START_READS, SNAPSHOT]) answers[key] = { data: structuredClone(samples[key].data) };
@@ -75,7 +76,6 @@ test('without an app the page says so and asks for nothing more', async () => {
     assert.equal(await initBridge(), false);
     assert.equal(bridge.online, false);
     assert.equal(bridge.isOffline, true);
-    assert.equal(bridge.offlineText, 'Offline');
     assert.equal(bridge.latestDspHealth, null);
     assert.equal(bridge.isHydrating, false);
   }
@@ -149,13 +149,38 @@ test('a microphone switched off after a loss is no reconnection', async () => {
   assert.equal(ui.toast.message, '');
 });
 
-test('a state the server does not answer takes the total delay away', async () => {
+test('an app that stops answering leaves nothing it said last, until it answers again', async () => {
+  const health = { voice_delay_ms: 42, dsp_health: { degraded: false }, dsp_errors: { count: 0 } };
   await initBridge();
-  await pollFinds({ voice_delay_ms: 42 });
-  assert.equal(bridge.voiceDelayMs, 42);
-  answers['GET /api/state'] = { isLost: true };
-  assert.equal(await pollServerState(), false);
-  assert.equal(bridge.voiceDelayMs, 0);
+  sendPacket({ total_dsp_us: 100, output_peak_dbfs: -9 });
+  draw();
+  for (const answer of [{ isLost: true }, { isRefused: true }]) {
+    await pollFinds(health);
+    assert.deepEqual([bridge.voiceDelayMs, bridge.isOffline], [42, false]);
+    assert.notEqual(bridge.latestDspHealth, null);
+    assert.equal(liveTelemetry.value?.total_dsp_us, 100);
+    answers['GET /api/state'] = answer;
+    assert.equal(await pollServerState(), false);
+    assert.deepEqual([bridge.voiceDelayMs, bridge.isOffline], [0, true]);
+    assert.deepEqual([bridge.latestDspHealth, bridge.latestDspErrors, liveTelemetry.value], [null, null, null]);
+    assert.equal(bridge.online, true, 'changes are still sent and say themselves when they are lost');
+  }
+});
+
+test('values are live only while packets keep coming', async (context) => {
+  let now = 1000;
+  context.mock.method(performance, 'now', () => now);
+  await initBridge();
+  sendPacket({ total_dsp_us: 100 });
+  draw();
+  checkTelemetryAge();
+  assert.equal(liveTelemetry.value?.total_dsp_us, 100);
+  now += TELEMETRY_STALE_MS + 1;
+  checkTelemetryAge();
+  assert.equal(liveTelemetry.value, null);
+  sendPacket({ total_dsp_us: 200 });
+  draw();
+  assert.equal(liveTelemetry.value?.total_dsp_us, 200);
 });
 
 test('a new process of the app is told once and its settings are read again', async () => {

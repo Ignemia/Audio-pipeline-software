@@ -2,11 +2,11 @@
 // Live true peaks, headroom and gain reduction of the limiter.
 import { computed } from 'vue';
 import { LimiterUiConstants } from '../../constants/limiterUiConstants';
-import { bridge } from '../../workstation/wsState';
+import { liveTelemetry } from '../../workstation/telemetryAge';
 import { dbText, limiterMetrics } from '../../workstation/liveTelemetry';
 import LivePills from './LivePills.vue';
 
-const metrics = computed(() => limiterMetrics(bridge.latestTelemetry));
+const metrics = computed(() => limiterMetrics(liveTelemetry.value));
 const led = computed(() => {
   const reading = metrics.value;
   if (!reading) return { text: 'STANDBY', active: false, warn: false };

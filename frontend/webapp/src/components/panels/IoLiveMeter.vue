@@ -3,11 +3,11 @@
 import { computed } from 'vue';
 import { ioMeterView } from '../../workstation/ioMeterView';
 import type { LevelSide } from '../../workstation/liveTelemetry';
-import { bridge } from '../../workstation/wsState';
+import { liveTelemetry } from '../../workstation/telemetryAge';
 
 const props = defineProps<{ nodeId: LevelSide; isDcBlocked?: boolean }>();
 const isOut = computed(() => props.nodeId === 'output');
-const view = computed(() => ioMeterView(bridge.latestTelemetry, props.nodeId));
+const view = computed(() => ioMeterView(liveTelemetry.value, props.nodeId));
 </script>
 
 <template>
