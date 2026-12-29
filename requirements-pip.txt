@@ -1,0 +1,2 @@
+# The installer of the app environment, at one version (setup, Docker).
+pip==26.3.1

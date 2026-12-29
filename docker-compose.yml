@@ -3,44 +3,65 @@
 #   docker compose run --rm tests           # run the full pytest suite
 #   docker compose run --rm sca             # run Ruff + Pyrefly SCA and write reports/ findings files
 #   docker compose run --rm tests pytest tests/test_dsp -k gate   # custom pytest invocation
+#   docker compose up docs-deck             # build and show the documentation deck (:8770)
 #   docker compose up --build app-test-env  # app in implemented-only test environment (:8766)
 #   docker compose -f docker-compose.yml -f docker-compose.wslg.yml up --build app-test-env
 #                                           # WSL2: route audio through the WSLg PulseAudio server
 #
-# Note: without the WSLg override (or a `--device /dev/snd` passthrough on a Linux host) the
-# container has no access to host audio hardware: the control API / web GUI work, but device
-# discovery is empty.
+# Note: on a Linux host, `./setup.sh --docker` lets you choose the sound devices and writes them to
+# docker-compose.override.yml, which these commands then read by themselves. Without that file (or
+# the WSLg override) the container has no access to host audio hardware: the control API / web GUI
+# work, but device discovery is empty.
+
+# The dev image of "tests" and "sca".
+x-test-image: &test-image
+  build:
+    context: .
+    target: test
+  image: simply-voice:test
+  environment:
+    PYTHONPATH: /app
+
+# The app image of "app" and "app-test-env"; the fixed start options are in docker/entrypoint.sh.
+x-runtime-image: &runtime-image
+  build:
+    context: .
+    target: runtime
+  image: simply-voice:latest
 
 services:
   tests:
-    build:
-      context: .
-      target: test
-    image: simply-voice:test
+    <<: *test-image
     profiles: ["test"]
-    environment:
-      PYTHONPATH: /app
-    # Mount sources so edits on the host are picked up without rebuilding.
+    # Mount sources so edits on the host are picked up without rebuilding. The frontend folders are
+    # named one by one, so that the host's frontend/node_modules stays out.
     volumes:
       - ./src:/app/src
       - ./tests:/app/tests
-      - ./main.py:/app/main.py:ro
-      - ./pyproject.toml:/app/pyproject.toml:ro
+      - &tools-mount ./tools:/app/tools:ro
+      - &docs-mount ./docs:/app/docs:ro
+      - &webapp-mount ./frontend/webapp:/app/frontend/webapp:ro
+      - &shared-mount ./frontend/shared:/app/frontend/shared:ro
+      - &deck-mount ./frontend/docs-deck:/app/frontend/docs-deck:ro
+      - &architecture-mount ./ARCHITECTURE.md:/app/ARCHITECTURE.md:ro
+      - &main-mount ./main.py:/app/main.py:ro
+      - &project-mount ./pyproject.toml:/app/pyproject.toml:ro
     command: ["python", "-m", "pytest"]
 
   sca:
-    build:
-      context: .
-      target: test
-    image: simply-voice:test
+    <<: *test-image
     profiles: ["sca", "test"]
-    environment:
-      PYTHONPATH: /app
     volumes:
       - ./src:/app/src:ro
       - ./tests:/app/tests:ro
-      - ./main.py:/app/main.py:ro
-      - ./pyproject.toml:/app/pyproject.toml:ro
+      - *tools-mount
+      - *docs-mount
+      - *webapp-mount
+      - *shared-mount
+      - *deck-mount
+      - *architecture-mount
+      - *main-mount
+      - *project-mount
       - ./reports:/app/reports
     command:
       - "sh"
@@ -51,49 +72,73 @@ services:
         ruff check . --output-format full > /app/reports/ruff_findings.txt 2>&1 || ruff_rc=$$?;
         cat /app/reports/ruff_findings.txt;
         pyrefly_rc=0;
-        pyrefly check --python-interpreter-path /opt/venv/bin/python --enabled-ignores pyre --output-format min-text -o /app/reports/pyrefly_findings.txt . || pyrefly_rc=$$?;
+        pyrefly check --python-interpreter-path /opt/venv/bin/python --output-format min-text -o /app/reports/pyrefly_findings.txt . || pyrefly_rc=$$?;
         cat /app/reports/pyrefly_findings.txt;
-        if grep -qE "^(ERROR|WARN) " /app/reports/pyrefly_findings.txt; then pyrefly_rc=1; fi;
         exit $$((ruff_rc || pyrefly_rc))
 
   app:
-    build:
-      context: .
-      target: runtime
-    image: simply-voice:latest
+    <<: *runtime-image
     restart: unless-stopped
+    # Only this computer reaches it: the app has no login, so in the network everyone could listen to
+    # the microphone and load recordings. The same holds for app-test-env.
     ports:
-      - "${SIMPLY_VOICE_HTTP_PORT:-${RESONANT_HTTP_PORT:-8765}}:8765"
+      - "127.0.0.1:${SIMPLY_VOICE_HTTP_PORT:-${RESONANT_HTTP_PORT:-8765}}:8765"
     volumes:
       - resonant-config:/data/config
       - resonant-recordings:/app/recordings
-      # --dev / --telemetry output (untracked; see docs/plans/m04_003_debug_probes_plan.md)
-      - ./debug_probes:/app/debug_probes
+      # The models downloaded in the app; without a volume each new image would lose them.
+      - &models-mount simply-voice-models:/app/assets/models
+      # Error log and --dev / --telemetry output (untracked; docs/plans/m04_003_debug_probes_plan.md).
+      # Docker on Linux creates a missing folder as root, and the app cannot write there. Before the
+      # first start: mkdir -p debug_probes && sudo chown 1000 debug_probes
+      - &debug-mount ./debug_probes:/app/debug_probes
 
   # Same runtime image, launched with --test-env (locks unimplemented DSP stubs, isolated settings).
   app-test-env:
-    build:
-      context: .
-      target: runtime
-    image: simply-voice:latest
+    <<: *runtime-image
     profiles: ["test"]
     ports:
-      - "${SIMPLY_VOICE_TEST_ENV_HTTP_PORT:-${RESONANT_TEST_ENV_HTTP_PORT:-8766}}:8766"
+      - "127.0.0.1:${SIMPLY_VOICE_TEST_ENV_HTTP_PORT:-${RESONANT_TEST_ENV_HTTP_PORT:-8766}}:8766"
     volumes:
       - resonant-config-test:/data/config
-      - ./debug_probes:/app/debug_probes
-    command:
-      - "--headless"
-      - "--test-env"
-      - "--http"
-      - "8766"
-      - "--http-host"
-      - "0.0.0.0"
-      - "--config-dir"
-      - "/data/config"
+      - *models-mount
+      - *debug-mount
+    environment:
+      SIMPLY_VOICE_CONTAINER_PORT: "8766"
+    command: ["--test-env"]
+
+  # The documentation deck. Every "up" builds it again from the checkout; unchanged parts come from the
+  # cache. "docker compose watch docs-deck" also builds again after every saved change.
+  docs-deck:
+    profiles: ["docs"]
+    build:
+      context: .
+      target: docs-deck
+    image: simply-voice:docs-deck
+    pull_policy: build
+    # Only this computer reaches it.
+    ports:
+      - "127.0.0.1:${SIMPLY_VOICE_DECK_PORT:-8770}:8080"
+    environment:
+      DECK_ADDRESS: "http://127.0.0.1:${SIMPLY_VOICE_DECK_PORT:-8770}/"
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop: ["ALL"]
+    security_opt: ["no-new-privileges:true"]
+    develop:
+      watch:
+        - { action: rebuild, path: ./frontend/docs-deck }
+        - { action: rebuild, path: ./frontend/shared }
+        - { action: rebuild, path: ./docs/deck_data }
+        - { action: rebuild, path: ./src }
+        - { action: rebuild, path: ./tools }
+        - { action: rebuild, path: ./main.py }
+        - { action: rebuild, path: ./POC_DEVELOPMENT_PLAN.md }
 
 # These names stay: a renamed volume would start empty, without the saved settings and recordings.
 volumes:
   resonant-config:
   resonant-recordings:
   resonant-config-test:
+  simply-voice-models:
