@@ -167,3 +167,30 @@ class TestGameWarning:
             raise
         finally:
             pass
+
+    def test_a_second_press_and_a_late_press_do_nothing(self) -> None:
+        """A click and a hotkey together act once; a press as the game ends does not act."""
+        try:
+            service = self.m_make_service()
+            self.m_game = True
+            service.m_tick()
+            press = self.m_window.m_on_action
+            assert press is not None
+            assert press(GameWarningAction.SMALLER_MODEL)
+            assert not press(GameWarningAction.SMALLER_MODEL)
+            assert self.m_calls == ["smaller"]
+
+            self.m_game = False
+            service.m_tick()
+            self.m_game = True
+            service.m_tick()
+            press = self.m_window.m_on_action
+            assert press is not None and self.m_window.m_shown_count == 2
+            self.m_game = False
+            service.m_tick()
+            assert not press(GameWarningAction.NEVER_AGAIN)
+            assert self.m_calls == ["smaller"]
+        except Exception:
+            raise
+        finally:
+            pass
