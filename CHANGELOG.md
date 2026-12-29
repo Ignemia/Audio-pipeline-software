@@ -369,6 +369,8 @@ unchanged; later work above recorded the echo canceller's anew.
   gone.
 - CI prints what Pyrefly found before it fails, caches the models by the file that pins them, and checks the frontend in
   its own job.
+- The Rust migration guide (`RUST_MIGRATION_GUIDE.md`) is no longer in the repository: the Rust rewrite is a separate
+  project.
 - The command line prints a node's help once. A node without its description is reported as such. The golden recorder
   runs with `python -m tests.golden.golden_recorder_cli`.
 - Much of the code was tidied (shared classes and constants, clearer names), and many tests were added or made able to
