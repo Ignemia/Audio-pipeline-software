@@ -13,6 +13,8 @@ class DspConstants:
     SQRT_TWO: float = math.sqrt(2.0)
     DB_AMP_FACTOR: float = 20.0
     DB_POWER_FACTOR: float = 10.0
+    # Each filter order adds this much slope, as slope names give it (nominal: 20*log10(2)).
+    DB_PER_OCTAVE_PER_ORDER: int = 6
     # ln(1000): the decay over RT60 is 60 dB.
     RT60_LN1000: float = 6.907755278982137
     DB_BASE: float = 10.0
