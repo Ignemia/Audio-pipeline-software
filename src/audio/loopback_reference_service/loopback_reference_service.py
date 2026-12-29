@@ -20,7 +20,7 @@ from src.audio.loopback_reference_service.utils import Audio_Resolve_Friendly_Na
 from src.audio.loopback_sync_constants import LoopbackSyncConstants
 from src.audio.wasapi_loopback_constants import WasapiLoopbackConstants
 from src.audio.wasapi_loopback_stream_factory import WasapiLoopbackStreamFactory
-from src.diagnostics import RuntimeEventCategory, RuntimeLog
+from src.diagnostics import LoggedFailure, RuntimeEventCategory, RuntimeLog
 from src.dsp_core import DspBaseConstants, ServiceResult
 from src.dsp_math import DspConstants, LevelMeter, SpscRingBuffer
 
@@ -67,9 +67,14 @@ class LoopbackReferenceService(IReferenceBlockSource):
     def m_list_devices(self) -> ServiceResult[list[LoopbackDeviceInfo]]:
         """Return the speakers that can be captured, or why they cannot be read."""
         try:
-            return self.__m_factory.m_list_render_devices()
+            listed = self.__m_factory.m_list_render_devices()
+            if listed.m_is_err():
+                raise RuntimeError(listed.m_get_message())
+            return listed
         except Exception as exc:
-            return ServiceResult.s_Err(f"Speakers cannot be read: {exc}", data=[])
+            return LoggedFailure.s_Unexpected(
+                exc, RuntimeEventCategory.DEVICE, WasapiLoopbackConstants.MSG_LIST_FAILED, data=[]
+            )
         finally:
             pass
 
@@ -194,10 +199,9 @@ class LoopbackReferenceService(IReferenceBlockSource):
                 return result if opened.m_is_ok() else opened
         except Exception as exc:
             self.__m_is_opening_late = True
-            RuntimeLog.s_Error(
-                WasapiLoopbackConstants.MSG_START_FAIL, RuntimeEventCategory.DEVICE, exc=exc
+            return LoggedFailure.s_Unexpected(
+                exc, RuntimeEventCategory.DEVICE, WasapiLoopbackConstants.MSG_START_FAIL, data=False
             )
-            return ServiceResult.s_Err(f"Speaker capture could not be started: {exc}", data=False)
         finally:
             pass
 

@@ -10,6 +10,7 @@ import pytest
 
 from src.audio import (
     LoopbackCaptureState,
+    LoopbackDeviceInfo,
     LoopbackJsonKeys,
     LoopbackPacket,
     LoopbackReadState,
@@ -20,6 +21,7 @@ from src.audio import (
     WasapiMixFormat,
 )
 from src.audio.wasapi_loopback_stream.utils import Audio_Drain_Capture_Packets
+from src.dsp_core import ServiceResult
 from tests.support.engine_stack import EngineStack
 from tests.support.scripted_loopback_factory import ScriptedLoopbackFactory as Speakers
 
@@ -75,6 +77,38 @@ class TestLoopbackReopen:
             while not condition() and time.monotonic() < deadline:
                 time.sleep(cls.SHORT_S)
             return condition()
+        except Exception:
+            raise
+        finally:
+            pass
+
+    @staticmethod
+    def c_CountCause(entries: list[str], cause: str) -> int:
+        """Return how many log entries name this cause of a refused opening."""
+        try:
+            start = WasapiLoopbackConstants.MSG_OPEN_CAUSE.format(cause="")
+            return sum(entry.startswith(start) and cause in entry for entry in entries)
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_speakers_that_cannot_be_listed_give_a_plain_sentence(
+        self,
+        m_service: LoopbackReferenceService,
+        m_speakers: Speakers,
+        monkeypatch: pytest.MonkeyPatch,
+        logged_failures: list[str],
+    ) -> None:
+        """NEW-74: the code of Windows stands in the log, not on the page."""
+        try:
+            refusal: ServiceResult[list[LoopbackDeviceInfo]] = ServiceResult.s_Err("0x88890004")
+            monkeypatch.setattr(m_speakers, "m_list_render_devices", lambda: refusal)
+            listed = m_service.m_list_devices()
+            assert listed.m_is_err() and listed.m_get_data() == []
+            assert listed.m_get_message().startswith(WasapiLoopbackConstants.MSG_LIST_FAILED)
+            assert "0x" not in listed.m_get_message()
+            assert any("0x88890004" in entry for entry in logged_failures)
         except Exception:
             raise
         finally:
@@ -152,11 +186,13 @@ class TestLoopbackReopen:
     def test_failed_first_start_is_an_error_and_is_retried(
         self, m_service: LoopbackReferenceService, m_speakers: Speakers, flaw: str
     ) -> None:
-        """A speaker that does not open or start is reported as an error and tried again."""
+        """A speaker that does not open or start is reported in plain words and tried again."""
         try:
             setattr(m_speakers, flaw, False)
             result = m_service.m_start_capture(Speakers.HEADSET)
-            assert result.m_is_err()
+            plain = WasapiLoopbackConstants.MSG_OPEN_FAILED
+            assert result.m_is_err() and result.m_get_message() == plain
+            assert m_service.m_get_status_dict()[LoopbackJsonKeys.REASON] == plain
             assert m_service.m_is_enabled() is False
             assert self.c_State(m_service) == LoopbackCaptureState.LOST.value
 
@@ -170,13 +206,16 @@ class TestLoopbackReopen:
             pass
 
     def test_a_speaker_rate_that_cannot_be_converted_is_refused(
-        self, m_service: LoopbackReferenceService, m_speakers: Speakers
+        self,
+        m_service: LoopbackReferenceService,
+        m_speakers: Speakers,
+        logged_failures: list[str],
     ) -> None:
-        """384 kHz gives an error with the rate, not an echo reference at the wrong speed."""
+        """384 kHz gives an error, with the rate in the log, not a reference at a wrong speed."""
         try:
             m_speakers.m_sample_rate = 384000
             result = m_service.m_start_capture(Speakers.HEADSET)
-            assert result.m_is_err() and "384000" in result.m_get_message()
+            assert result.m_is_err() and self.c_CountCause(logged_failures, "384000") == 1
             assert m_service.m_is_enabled() is False
             assert self.c_State(m_service) == LoopbackCaptureState.LOST.value
 
@@ -188,7 +227,10 @@ class TestLoopbackReopen:
             pass
 
     def test_a_capture_that_does_not_come_back_after_a_rate_change_is_an_error(
-        self, m_service: LoopbackReferenceService, m_speakers: Speakers
+        self,
+        m_service: LoopbackReferenceService,
+        m_speakers: Speakers,
+        logged_failures: list[str],
     ) -> None:
         """ARCH-AUDIO-03: the new engine rate opens the speaker again, which can fail."""
         try:
@@ -196,7 +238,7 @@ class TestLoopbackReopen:
             assert m_service.m_update_sample_rate(44100, self.BLOCK).m_is_ok()
             m_speakers.m_is_plugged_in = False
             refused = m_service.m_update_sample_rate(48000, self.BLOCK)
-            assert refused.m_is_err() and "unplugged" in refused.m_get_message()
+            assert refused.m_is_err() and self.c_CountCause(logged_failures, "unplugged") == 1
         except Exception:
             raise
         finally:

@@ -11,7 +11,7 @@ from src.audio.i_loopback_stream_factory import ILoopbackStreamFactory
 from src.audio.loopback_packet import LoopbackPacket
 from src.audio.virtual_cable_detector import VirtualCableDetector
 from src.audio.wasapi_loopback_constants import WasapiLoopbackConstants
-from src.diagnostics import RuntimeEventCategory, RuntimeLog
+from src.diagnostics import FirstErrorLog, RuntimeEventCategory, RuntimeLog
 from src.dsp_core import ServiceResult
 from src.win32 import AudioThreadPriority, WindowsComApartmentScope
 
@@ -53,6 +53,7 @@ class LoopbackCaptureLink:
             self.__m_first_open: ServiceResult[bool] = ServiceResult.s_Err(
                 WasapiLoopbackConstants.MSG_START_FAIL, data=False
             )
+            self.__m_failures: FirstErrorLog = FirstErrorLog(RuntimeEventCategory.DEVICE)
             self.__m_captured_default_id: str = ""
             self.__m_refused_default_id: str = ""
             self.__m_next_default_check_s: float = time.monotonic()
@@ -90,7 +91,7 @@ class LoopbackCaptureLink:
             open_res = self.__m_factory.m_open_loopback(self.__m_endpoint_id)
             stream = open_res.m_get_data()
             if open_res.m_is_err() or stream is None:
-                return open_res.m_as_error(False)
+                return self.__m_refuse(open_res.m_get_message())
             self.__m_stream = stream
             if self.__m_stop_event.is_set():
                 self.__m_close()
@@ -98,16 +99,29 @@ class LoopbackCaptureLink:
             live = self.__m_go_live(stream)
             if live.m_is_err():
                 self.__m_close()
-                return live
+                return self.__m_refuse(live.m_get_message())
             self.__m_captured_default_id = default_id
             self.__m_next_default_check_s = (
                 time.monotonic() + WasapiLoopbackConstants.DEFAULT_CHECK_INTERVAL_S
             )
             self.__m_read_errors = 0
+            self.__m_failures.m_forget()
             return ServiceResult.s_Ok(True, open_res.m_get_message())
         except Exception as exc:
             self.__m_close()
-            return ServiceResult.s_Err(f"Speaker capture could not be opened: {exc}", data=False)
+            return self.__m_refuse(str(exc), exc)
+        finally:
+            pass
+
+    def __m_refuse(self, cause: str, exc: Exception | None = None) -> ServiceResult[bool]:
+        """Log a new cause once, as the opening is repeated, and return the words for the user."""
+        try:
+            self.__m_failures.m_report(
+                WasapiLoopbackConstants.MSG_OPEN_CAUSE.format(cause=cause), exc
+            )
+            return ServiceResult.s_Err(WasapiLoopbackConstants.MSG_OPEN_FAILED, data=False)
+        except Exception:
+            return ServiceResult.s_Err(WasapiLoopbackConstants.MSG_OPEN_FAILED, data=False)
         finally:
             pass
 
@@ -130,7 +144,7 @@ class LoopbackCaptureLink:
                 WasapiLoopbackConstants.MSG_THREAD_ENDED, RuntimeEventCategory.DEVICE, exc=exc
             )
             if not self.__m_stop_event.is_set():
-                self.__m_go_lost(str(exc))
+                self.__m_go_lost(WasapiLoopbackConstants.MSG_THREAD_ENDED)
             return 0
         finally:
             self.__m_is_first_open_done.set()
@@ -146,7 +160,7 @@ class LoopbackCaptureLink:
             RuntimeLog.s_Warning(slow, RuntimeEventCategory.DEVICE)
             return ServiceResult.s_Err(slow, data=False)
         except Exception as exc:
-            return ServiceResult.s_Err(f"Speaker capture could not be opened: {exc}", data=False)
+            return self.__m_refuse(str(exc), exc)
         finally:
             pass
 

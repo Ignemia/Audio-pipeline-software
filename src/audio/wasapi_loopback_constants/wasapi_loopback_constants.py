@@ -82,7 +82,7 @@ class WasapiLoopbackConstants:
     SLOT_ARC_GET_BUFFER: int = 3
     SLOT_ARC_RELEASE_BUFFER: int = 4
 
-    MSG_LOOPBACK_UPDATED: str = "Loopback reference target updated"
+    MSG_LOOPBACK_UPDATED: str = "The sound of the speakers is used for echo removal"
     MSG_LOOPBACK_OPENED: str = "WASAPI loopback opened"
     MSG_SILENT_KEEPER_STARTED: str = "WASAPI silent render keeper active"
     MSG_SILENT_KEEPER_UNAVAIL: str = "WASAPI silent render keeper unavailable"
@@ -97,8 +97,13 @@ class WasapiLoopbackConstants:
     MSG_GET_CAPTURE_SVC_FAIL: str = "Failed to get IAudioCaptureClient service"
     MSG_OPEN_SLOW: str = "The speaker does not answer yet; its capture starts when it does"
     MSG_FORMER_HELD: str = "Windows does not end the former speaker capture; the next one starts"
-    MSG_THREAD_ENDED: str = "The speaker capture ended by an error"
-    MSG_START_FAIL: str = "Failed to start the speaker capture"
+    MSG_THREAD_ENDED: str = (
+        "The app stopped listening to the speakers because of an error; choose them again"
+    )
+    MSG_START_FAIL: str = "The app could not start to listen to the speakers"
+    MSG_OPEN_FAILED: str = "The speakers could not be opened; the app tries it again by itself"
+    MSG_OPEN_CAUSE: str = "The speakers could not be opened: {cause}"  # for the log
+    MSG_LIST_FAILED: str = "Windows could not list the speakers"
     MSG_CLOCK_FAIL: str = "Failed to match the speaker's clock"
     MSG_CAPTURE_LOST: str = "Speaker capture for echo cancelling lost; waiting for the speaker"
     MSG_SPEAKER_GONE: str = "Speaker removed, changed, or no longer the default"
