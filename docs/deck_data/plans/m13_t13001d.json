@@ -497,7 +497,7 @@
         "T-13001D-13",
         "T-13001D-14"
       ],
-      "gate": "pytest tests/test_api/test_model_download_service.py -q"
+      "gate": "pytest tests/test_api/test_model_download_service.py tests/test_dsp_inference/test_pinned_model_fetcher.py -q"
     },
     {
       "id": "S4",
@@ -653,7 +653,7 @@
     },
     {
       "id": "T-13001D-14",
-      "file": "tests/test_api/test_model_download_service.py",
+      "file": "tests/test_dsp_inference/test_pinned_model_fetcher.py",
       "name": "test_licence_failure_installs_nothing_and_stays_retryable",
       "verifies": "The licence is fetched first; no model is installed without it.",
       "threshold": "",

@@ -227,7 +227,7 @@
     "tests/smoke/test_smoke_speech_gate.py": 1,
     "tests/test_api/test_m10_hpf_api.py": 1,
     "tests/test_api/test_m13_vad_hook_api.py": 1,
-    "tests/test_api/test_solo_switch_api.py": 1,
+    "tests/test_dsp_graph/test_solo_switch_api.py": 1,
     "tests/test_api/test_vad_hook_broadcaster_service.py": 1,
     "tests/test_dsp/test_aec_switch_fade.py": 1,
     "tests/test_dsp/test_gate_fade_envelope.py": 1,

@@ -1263,7 +1263,7 @@
     },
     {
       "id": "T-ORR-06",
-      "file": "tests/test_api/test_output_reconnect_supervisor.py",
+      "file": "tests/test_audio/test_output_reconnect_supervisor.py",
       "name": "test_backoff_doubles_to_max_and_resets",
       "verifies": "backoff doubles after a pass with attempts (to 30 s) and resets after a quiet pass; thread start/stop (also test_failing_pass_backs_off, test_thread_runs_passes_and_stops)",
       "threshold": "waits [4,8,16,30,30,30,2,4]; stop joins within 2 s",
