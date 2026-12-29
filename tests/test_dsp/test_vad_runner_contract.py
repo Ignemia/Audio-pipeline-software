@@ -4,18 +4,43 @@ import numpy as np
 import pytest
 
 from src.dsp_nodes.speech_gate import VadModelRunner
+from src.dsp_nodes.speech_gate.enums import VadBackendId
+from tests.support.blocking_vad_runner import BlockingVadRunner
+from tests.support.scripted_vad_runner import ScriptedVadRunner
 from tests.support.speech_gate_test_constants import SpeechGateTestConstants as K
 from tests.support.vad_runner_fixtures import VadRunnerFixtures as F
+
+SCRIPTED = "scripted"
+BLOCKING = "blocking"
 
 
 class TestVadRunnerContract:
     """Hop size, [0, 1] output, finiteness, reset determinism, zero steady-state allocation."""
 
-    @pytest.mark.parametrize("backend", [K.BACKEND_HEURISTIC, K.BACKEND_SILERO])
-    def test_contract(self, backend: str) -> None:
-        """Every backend honours the VadModelRunner contract."""
+    @staticmethod
+    def c_Make(backend: str) -> VadModelRunner:
+        """Return a real backend or one of the two test doubles."""
         try:
-            runner = F.s_Make(backend)
+            if backend == SCRIPTED:
+                return ScriptedVadRunner(np.array([0.2, 0.9], dtype=np.float32))
+            if backend == BLOCKING:
+                blocking = BlockingVadRunner()
+                blocking.m_open.set()
+                return blocking
+            return F.s_Make(backend)
+        except Exception:
+            raise
+        finally:
+            pass
+
+    @pytest.mark.parametrize(
+        "backend", [K.BACKEND_HEURISTIC, K.BACKEND_SILERO, SCRIPTED, BLOCKING]
+    )
+    def test_contract(self, backend: str) -> None:
+        """Every backend and test double honours the VadModelRunner contract."""
+        try:
+            runner = self.c_Make(backend)
+            assert isinstance(runner.m_get_backend_id(), VadBackendId)
             assert runner.m_is_ready() and runner.m_get_model_sample_rate() == K.MODEL_RATE
             hop = runner.m_get_hop_samples()
             assert hop in (K.HOP_SILERO, K.HOP_20MS)
@@ -42,25 +67,16 @@ class TestVadRunnerContract:
         finally:
             pass
 
-    def test_scripted_runner_satisfies_the_same_surface(self) -> None:
-        """The test double exposes every VadModelRunner method used by the node."""
+    @pytest.mark.parametrize("backend", [SCRIPTED, BLOCKING])
+    def test_a_double_refuses_a_hop_of_the_wrong_length(self, backend: str) -> None:
+        """A node that cuts its hops wrongly fails with a double as it would with a model."""
         try:
-            from tests.support.scripted_vad_runner import ScriptedVadRunner
-
-            r = ScriptedVadRunner(np.array([0.5], dtype=np.float32))
-            for name in (
-                "m_get_backend_id",
-                "m_get_model_sample_rate",
-                "m_get_hop_samples",
-                "m_get_hop_ms",
-                "m_is_ready",
-                "m_supports_singing",
-                "m_infer_into",
-                "m_reset",
-            ):
-                assert callable(getattr(r, name)), name
-            missing = [n for n in dir(VadModelRunner) if n.startswith("m_") and not hasattr(r, n)]
-            assert missing == [], missing
+            runner = self.c_Make(backend)
+            out = np.zeros(2, dtype=np.float32)
+            hop = runner.m_get_hop_samples()
+            for wrong in (hop - 1, hop + 1):
+                with pytest.raises(RuntimeError):
+                    runner.m_infer_into(np.zeros(wrong, np.float32), out)
         except Exception:
             raise
         finally:

@@ -4,9 +4,12 @@ import threading
 
 import numpy as np
 
+from src.dsp_nodes.speech_gate import VadModelRunner
+from src.dsp_nodes.speech_gate.enums import VadBackendId
 
-class BlockingVadRunner:
-    """Counts the hops it finished."""
+
+class BlockingVadRunner(VadModelRunner):
+    """VadModelRunner with the Silero hop; counts the hops it finished."""
 
     def __init__(self) -> None:
         """Start closed."""
@@ -16,6 +19,24 @@ class BlockingVadRunner:
             self.m_hops: int = 0
         except Exception as exc:
             raise RuntimeError("Failed to initialize BlockingVadRunner") from exc
+        finally:
+            pass
+
+    def m_get_backend_id(self) -> VadBackendId:
+        """Return SILERO_ONNX, the backend this stands in for."""
+        try:
+            return VadBackendId.SILERO_ONNX
+        except Exception:
+            return VadBackendId.SILERO_ONNX
+        finally:
+            pass
+
+    def m_get_hop_ms(self) -> float:
+        """Return the duration of the Silero hop."""
+        try:
+            return 32.0
+        except Exception:
+            return 0.0
         finally:
             pass
 
@@ -67,12 +88,15 @@ class BlockingVadRunner:
     def m_infer_into(self, hop: np.ndarray, out: np.ndarray) -> bool:
         """Wait for m_open, then report a half certain hop."""
         try:
+            if hop.shape != (self.m_get_hop_samples(),):
+                raise RuntimeError(f"wrong hop shape {hop.shape}")
             self.m_entered.set()
             self.m_open.wait(20.0)
             self.m_hops += 1
             out[0] = 0.5
-            return hop.size > 0
+            out[1] = np.nan
+            return True
         except Exception:
-            return False
+            raise
         finally:
             pass
