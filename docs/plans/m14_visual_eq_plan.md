@@ -1,5 +1,7 @@
 # M14 Task 14-001: Visual Equalizer, test-first implementation plan
 
+> **Status: implemented; this plan is history.** The current behaviour is in `DSP_SPECIFICATION.md` section 8, and the settings schema has moved on since (`SettingsSchemaConstants.CURRENT_SCHEMA_VERSION`).
+
 ## Context
 `eq` is a passthrough stub; its popup (from the mockup) only draws a line. This builds the DSP and wires the popup,
 per your decisions: drawn curve = target with the real response shown, ±18 dB, only the bottom cuts (HP / LP / CUT),
