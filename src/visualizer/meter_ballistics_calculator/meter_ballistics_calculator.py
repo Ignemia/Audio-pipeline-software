@@ -20,24 +20,11 @@ class MeterBallisticsCalculator:
         finally:
             pass
 
-    @staticmethod
-    def s_ComputeInstantDbfs(samples: np.ndarray) -> tuple[float, float]:
-        """Compute instantaneous (peak_dbfs, rms_dbfs) safely clamped above the silence floor."""
-        try:
-            if samples.size == 0:
-                return (DspBaseConstants.SILENCE_DBFS, DspBaseConstants.SILENCE_DBFS)
-            peak_db = LevelMeter.s_PeakDbfs(samples, DspBaseConstants.SILENCE_DBFS)
-            rms_db = LevelMeter.s_RmsDbfs(samples, DspBaseConstants.SILENCE_DBFS)
-            return (peak_db, rms_db)
-        except Exception:
-            return (DspBaseConstants.SILENCE_DBFS, DspBaseConstants.SILENCE_DBFS)
-        finally:
-            pass
-
     def m_update(self, samples: np.ndarray, dt_sec: float) -> tuple[float, float]:
         """Update ballistic peak/RMS levels over dt_sec and return smoothed tuple."""
         try:
-            inst_peak, inst_rms = MeterBallisticsCalculator.s_ComputeInstantDbfs(samples)
+            inst_peak = LevelMeter.s_PeakDbfs(samples, DspBaseConstants.SILENCE_DBFS)
+            inst_rms = LevelMeter.s_RmsDbfs(samples, DspBaseConstants.SILENCE_DBFS)
             self.__m_smoothed_peak_db = DecayBallistics.s_StepLevel(
                 self.__m_smoothed_peak_db,
                 inst_peak,

@@ -1,10 +1,10 @@
-"""Encapsulated ballistics, queue capacity, and timing conversion constants."""
+"""Meter ballistics, packet pacing and telemetry messages."""
 
 from src.dsp_core import DspLog, TimeUnitConstants
 
 
 class TelemetryConstants:
-    """Encapsulated ballistics, queue capacity, and timing conversion constants."""
+    """Meter ballistics, packet pacing and telemetry messages."""
 
     DECAY_RATE_DB_PER_SEC: float = 60.0
     PAGE_RATE_HZ: float = 30.0  # how often the page's telemetry stream reads the newest packet

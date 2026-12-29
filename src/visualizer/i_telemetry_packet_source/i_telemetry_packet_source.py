@@ -11,5 +11,5 @@ class ITelemetryPacketSource(ABC):
 
     @abstractmethod
     def m_get_latest(self) -> ServiceResult[PipelineTelemetryPacket]:
-        """Return the newest packet (WARNING result when none yet)."""
+        """Return the newest packet (a NO_DATA result when none yet)."""
         raise NotImplementedError

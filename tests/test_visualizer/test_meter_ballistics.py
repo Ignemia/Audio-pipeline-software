@@ -18,11 +18,11 @@ class TestMeterBallisticsCalculator:
             t = np.arange(n, dtype=np.float64) / 48000.0
             sine_fs = np.sin(2.0 * math.pi * 1000.0 * t).astype(np.float32)
 
-            peak_db, rms_db = MeterBallisticsCalculator.s_ComputeInstantDbfs(sine_fs)
+            peak_db, rms_db = MeterBallisticsCalculator().m_update(sine_fs, 0.0)
             assert abs(peak_db - 0.0) < 0.05
             assert abs(rms_db - (-3.01)) < 0.05
 
-            half_peak, half_rms = MeterBallisticsCalculator.s_ComputeInstantDbfs(sine_fs * 0.5)
+            half_peak, half_rms = MeterBallisticsCalculator().m_update(sine_fs * 0.5, 0.0)
             assert abs(half_peak - (-6.02)) < 0.05
             assert abs(half_rms - (-9.03)) < 0.05
         except Exception:
@@ -34,7 +34,7 @@ class TestMeterBallisticsCalculator:
         """Verify all-zero input returns finite SILENCE_DBFS."""
         try:
             silence = np.zeros(128, dtype=np.float32)
-            peak_db, rms_db = MeterBallisticsCalculator.s_ComputeInstantDbfs(silence)
+            peak_db, rms_db = MeterBallisticsCalculator().m_update(silence, 0.0)
             assert math.isfinite(peak_db)
             assert math.isfinite(rms_db)
             assert peak_db == DspBaseConstants.SILENCE_DBFS
