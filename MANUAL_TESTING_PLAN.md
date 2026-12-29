@@ -174,7 +174,7 @@ Run the DSP contract test suite:
 2. Open `http://127.0.0.1:8765/` in Chrome/Edge/Firefox.
 3. Observe the status bar changes from `Offline` to the live **Output** level, **Filter time** (in `µs` or `ms`) and **Total delay** (in `ms`). **Total delay** shows a number while sound runs; without it (for example with no microphone) it shows a dash (`—`), with `Output −120.0 dB` and `Filter time 0 µs`.
 4. Open the **Settings** tab.
-5. Inspect **Microphone Hardware Input** — verify your real system microphones appear with `[Windows WASAPI]` tags and probed sample rates.
+5. Inspect **Microphone** — verify your real system microphones appear with `[Windows WASAPI]` tags and probed sample rates.
 6. On the **Settings** tab, select your microphone and confirm the **Buffer Size** slider (`64`, `128`, `256`, `512`, `1024`, `2048`, `4096`, `8192` samples) auto-matches the microphone's native period with per-value **Choose when / Avoid when** descriptions; optionally drag the slider or click a tick to override it manually, then click **OK**.
 
 ### Expected Results:
@@ -481,11 +481,11 @@ Run the DSP contract test suite:
 
 ## 🧪 Test Case 19 (PASSED — verified live by the user 2026-12-12): Task 6-004 — Monitor Output Device Selection (`KD-006`)
 
-**Objective**: Verify that **Settings → Monitor Output Target** routes the live browser monitor to the chosen device, keeps it across restarts, and falls back cleanly.
+**Objective**: Verify that **Settings → Where You Hear Yourself** routes the live browser monitor to the chosen device, keeps it across restarts, and falls back cleanly.
 
 ### Steps:
 1. Connect the Sony INZONE H9 and the Focusrite Scarlett 2i2. Launch `.\.venv\Scripts\python.exe main.py -w 8765 -hl` and open the webapp in **Chrome or Edge** (hard-refresh, `Ctrl+Shift+R`).
-2. **MT-6004-01 Device list**: open the **Settings** tab (small window: **Devices**). If the note "The browser hides device names…" appears, click **Show device names** and allow microphone access. The dropdown must list `Browser Page Output (Active OS Output Device)` first, then your real outputs (INZONE H9, Scarlett 2i2, speakers) by their Windows names.
+2. **MT-6004-01 Device list**: open the **Settings** tab (small window: **Devices**). If the note "The browser hides device names…" appears, click **Show device names** and allow microphone access. The dropdown must list `This page (the speakers Windows is using)` first, then your real outputs (INZONE H9, Scarlett 2i2, speakers) by their Windows names.
 3. **MT-6004-02 Live switch**: switch monitoring on with the headphones button (plays on the OS default). Open Settings, choose the INZONE H9, press **OK**. The audio must move to the headset without toggling Monitor. Choose the Scarlett, OK: audio moves to the Scarlett headphone out. Choose the OS default option, OK: audio returns to the Windows default device.
 4. **MT-6004-03 Persistence**: choose the INZONE, OK. Press the headphones button twice (off, then on): the start toast reads `… → <INZONE name>` and audio is on the headset. Reload the page and start Monitor again: still on the headset.
 5. **MT-6004-04 Unplug fallback**: with Monitor on the INZONE, unplug its USB dongle. Audio continues on the OS default and one toast says the device was not found. Plug it back in: audio returns to the INZONE without touching Settings. Settings shows the INZONE selected again (while unplugged it shows `(not connected)`).
@@ -513,7 +513,7 @@ Run the DSP contract test suite:
 3. Select the cable. The status turns `Streaming · buffer ≈20 ms · drift … · dropouts 0`. In Discord, OBS or Zoom (or Windows Sound → Recording → the cable's virtual microphone → Listen), select the matching virtual microphone and speak: the processed voice arrives.
 4. Speak for 5 minutes. `dropouts` stays at 0 or near 0 and the drift settles to a small constant.
 5. Click **＋ Add a new virtual input…**. The large yellow notice is shown. Click a recording device: the red explanation and confirm button appear. Cancel. Click a playback device: it is flagged, selected, and shown as a chip with ✕. Click ✕: it disappears and the destination returns to None if it was selected.
-6. **Settings → Monitor Output Target → Directly from the server**: pick your headphones, press **OK**, and then the headphones button. `ON (SERVER)` appears above the button and you hear yourself on the headphones. Close the browser tab: the monitor keeps playing.
+6. **Settings → Where You Hear Yourself → Directly from the app**: pick your headphones, press **OK**, and then the headphones button. `ON (APP)` appears above the button and you hear yourself on the headphones. Close the browser tab: the monitor keeps playing.
 7. With the browser monitor on and the cable streaming, press the record button. The monitor keeps playing, the cable keeps streaming, and the take saves normally.
 8. While streaming, disable the cable device in Windows (Sound → Playback → Disable). Within about 2 s the status turns red (`The device stopped the stream…`). Re-enable it and wait without pressing anything: streaming resumes on its own within about 30 s (automatic reconnect; **↻ Reconnect**, shown while the stream is stopped, does it at once). Disable it again and restart the server: the status shows `Device not found` with the hint to press **↻ Refresh devices** and no **↻ Reconnect** button. Re-enable it and press **↻ Refresh devices**: streaming resumes without a restart.
 9. AEC → reference device list: virtual inputs are not offered.
