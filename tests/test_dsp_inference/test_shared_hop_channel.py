@@ -1,4 +1,4 @@
-"""SharedHopChannel: hops arrive in order, slow replies time out, the child never outlives us."""
+"""Hop channel: hops arrive in order, slow replies time out, the child never outlives us."""
 
 import importlib
 import os
@@ -13,7 +13,7 @@ import numpy as np
 import pytest
 
 from src.dsp_core import ServiceResult
-from src.dsp_inference import HopChannelStatus, InworldChildExit, SharedHopChannel
+from src.dsp_inference import HopChannelChild, HopChannelParent, HopChannelStatus, InworldChildExit
 from src.dsp_inference.inworld_child_main import InworldChildMain
 from src.win32 import ProcessHandle
 from tests.support.echo_hop_handler import EchoHopHandler
@@ -21,13 +21,13 @@ from tests.support.echo_hop_handler import EchoHopHandler
 SUPPORT = Path(__file__).resolve().parents[1] / "support"
 
 
-@pytest.mark.skipif(not SharedHopChannel.s_IsSupported(), reason="named events need Windows")
-class TestSharedHopChannel:
+@pytest.mark.skipif(not HopChannelParent.s_IsSupported(), reason="named events need Windows")
+class TestHopChannel:
     """Real child processes; no GPU needed."""
 
     def test_round_trip_and_timeout(self) -> None:
         """Replies match requests and a late reply is discarded."""
-        channel = SharedHopChannel()
+        channel = HopChannelParent()
         child = None
         try:
             name = channel.m_create().m_get_data()
@@ -65,8 +65,8 @@ class TestSharedHopChannel:
         self, monkeypatch: pytest.MonkeyPatch
     ) -> None:
         """True after a stop; False without a parent handle and after a failed hop."""
-        parent = SharedHopChannel()
-        child = SharedHopChannel()
+        parent = HopChannelParent()
+        child = HopChannelChild()
         handler = EchoHopHandler(0.0)
         ended: list[bool] = []
 
@@ -109,7 +109,7 @@ class TestSharedHopChannel:
             steps.channel.return_value.m_attach.return_value = ServiceResult.s_Ok(True, "")
             steps.handler.return_value.m_warm_up.return_value = ServiceResult.s_Ok(True, "")
             module = "src.dsp_inference.inworld_child_main.inworld_child_main."
-            monkeypatch.setattr(module + "SharedHopChannel", steps.channel)
+            monkeypatch.setattr(module + "HopChannelChild", steps.channel)
             monkeypatch.setattr(module + "InworldHopHandler", steps.handler)
             monkeypatch.setattr(module + "ProcessHandle", steps.app)
             assert InworldChildMain.s_Serve("hops", 1234) == InworldChildExit.OK

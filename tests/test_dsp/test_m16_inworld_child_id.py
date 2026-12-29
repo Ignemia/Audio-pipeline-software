@@ -6,14 +6,14 @@ from pathlib import Path
 
 import pytest
 
-from src.dsp_inference import InferenceConstants, InworldChildProcess, SharedHopChannel
+from src.dsp_inference import HopChannelParent, InferenceConstants, InworldChildProcess
 from src.dsp_nodes.denoise import InworldEngine
 from tests.support import hop_child_script
 
 HANG: str = "import time\ntime.sleep(20)\n"
 
 
-@pytest.mark.skipif(not SharedHopChannel.s_IsSupported(), reason="named events need Windows")
+@pytest.mark.skipif(not HopChannelParent.s_IsSupported(), reason="named events need Windows")
 class TestInworldChildId:
     """A real small child process instead of the model."""
 

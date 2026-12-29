@@ -10,11 +10,11 @@ import numpy as np
 import pytest
 
 from src.dsp_inference import (
+    HopChannelChild,
     HopChannelStatus,
     InferenceConstants,
     InworldChildExit,
     InworldHopHandler,
-    SharedHopChannel,
 )
 from src.dsp_inference.inworld_child_main import inworld_child_main
 from src.dsp_inference.inworld_child_main.inworld_child_main import InworldChildMain
@@ -148,11 +148,11 @@ class TestInworldChild:
         """The app learns of a failed start at once; both handles are closed in every case."""
         try:
             self.c_Packages(monkeypatch, has_cuda)
-            channel = Mock(spec=SharedHopChannel)
+            channel = Mock(spec=HopChannelChild)
             channel.m_attach.return_value.m_is_err.return_value = False
             channel.m_serve.return_value = served
             parent = Mock()
-            monkeypatch.setattr(inworld_child_main, "SharedHopChannel", lambda _size: channel)
+            monkeypatch.setattr(inworld_child_main, "HopChannelChild", lambda _size: channel)
             monkeypatch.setattr(inworld_child_main, "ProcessHandle", parent)
             assert InworldChildMain.s_Main(["channel", str(os.getpid())]) == code
             assert channel.m_set_status.call_args.args[0] == status

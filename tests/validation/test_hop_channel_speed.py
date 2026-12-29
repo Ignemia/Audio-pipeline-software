@@ -1,4 +1,4 @@
-"""What one hop through SharedHopChannel costs on top of the model.
+"""What one hop through HopChannelParent costs on top of the model.
 
 Opt-in, because a busy computer fails it: set RA_SPEED_CHECK=1.
 """
@@ -12,13 +12,13 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from src.dsp_inference import HopChannelStatus, SharedHopChannel
+from src.dsp_inference import HopChannelParent, HopChannelStatus
 
 SUPPORT = Path(__file__).resolve().parents[1] / "support"
 
 
 @pytest.mark.skipif(
-    not (SharedHopChannel.s_IsSupported() and os.environ.get("RA_SPEED_CHECK") == "1"),
+    not (HopChannelParent.s_IsSupported() and os.environ.get("RA_SPEED_CHECK") == "1"),
     reason="needs Windows named events, an idle computer and RA_SPEED_CHECK=1",
 )
 class TestHopChannelSpeed:
@@ -26,7 +26,7 @@ class TestHopChannelSpeed:
 
     def test_the_usual_round_trip_is_below_2_ms(self) -> None:
         """The median of 300 hops."""
-        channel = SharedHopChannel()
+        channel = HopChannelParent()
         child = None
         try:
             name = channel.m_create().m_get_data()

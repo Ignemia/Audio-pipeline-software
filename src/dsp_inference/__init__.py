@@ -19,6 +19,8 @@ from src.dsp_inference.gpu_adapter_info import GpuAdapterInfo
 from src.dsp_inference.gpu_adapter_probe import GpuAdapterProbe
 from src.dsp_inference.gpu_bus_locator import GpuBusLocator
 from src.dsp_inference.gpu_scheduling_priority import GpuSchedulingPriority
+from src.dsp_inference.hop_channel_child import HopChannelChild
+from src.dsp_inference.hop_channel_parent import HopChannelParent
 from src.dsp_inference.i_hop_handler import IHopHandler
 from src.dsp_inference.i_inworld_runtime_locator import IInworldRuntimeLocator
 from src.dsp_inference.inference_constants import InferenceConstants
@@ -37,7 +39,6 @@ from src.dsp_inference.model_asset_spec import ModelAssetSpec
 from src.dsp_inference.npu_probe import NpuProbe
 from src.dsp_inference.onnx_session_host import OnnxSessionHost
 from src.dsp_inference.pinned_model_fetcher import PinnedModelFetcher
-from src.dsp_inference.shared_hop_channel import SharedHopChannel
 from src.dsp_inference.windows_ml_catalog import WindowsMlCatalog
 
 __all__ = [
@@ -48,6 +49,8 @@ __all__ = [
     "GpuSchedulingLevel",
     "GpuSchedulingPriority",
     "GpuVendor",
+    "HopChannelChild",
+    "HopChannelParent",
     "HopChannelStatus",
     "HopChannelWord",
     "IHopHandler",
@@ -72,6 +75,5 @@ __all__ = [
     "NpuProbe",
     "OnnxSessionHost",
     "PinnedModelFetcher",
-    "SharedHopChannel",
     "WindowsMlCatalog",
 ]

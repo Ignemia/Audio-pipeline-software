@@ -4,7 +4,7 @@ from unittest.mock import Mock
 
 import pytest
 
-from src.dsp_inference import SharedHopChannel
+from src.dsp_inference import HopChannelChild, HopChannelParent
 from src.dsp_nodes.denoise import (
     DenoiseEngineChoice,
     DenoiseEngineId,
@@ -47,11 +47,11 @@ class TestFreshStream:
         finally:
             pass
 
-    @pytest.mark.skipif(not SharedHopChannel.s_IsSupported(), reason="named events need Windows")
+    @pytest.mark.skipif(not HopChannelParent.s_IsSupported(), reason="named events need Windows")
     def test_attach_fails_when_the_memory_does_not_fit(self) -> None:
         """A block that is too small for the hops is an error, not a silent success."""
-        parent = SharedHopChannel()
-        child = SharedHopChannel(100_000)
+        parent = HopChannelParent()
+        child = HopChannelChild(100_000)
         try:
             name = str(parent.m_create().m_get_data())
             assert child.m_attach(name).m_is_err()

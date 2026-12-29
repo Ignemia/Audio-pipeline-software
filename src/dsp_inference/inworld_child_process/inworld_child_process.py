@@ -13,10 +13,10 @@ import numpy as np
 
 from src.dsp_core import DspLog, ServiceResult, StatusCode
 from src.dsp_inference.enums import HopChannelStatus
+from src.dsp_inference.hop_channel_parent import HopChannelParent
 from src.dsp_inference.inference_constants import InferenceConstants
 from src.dsp_inference.inworld_runtime_locator import InworldRuntimeLocator
 from src.dsp_inference.inworld_runtime_state import InworldRuntimeState
-from src.dsp_inference.shared_hop_channel import SharedHopChannel
 from src.win32 import ProcessHandle
 
 
@@ -41,7 +41,7 @@ class InworldChildProcess:
             self.__m_python: str | None = python_path
             self.__m_cuda_index: int = cuda_index
             self.__m_start_timeout_s: float = start_timeout_s
-            self.__m_channel: SharedHopChannel = SharedHopChannel(
+            self.__m_channel: HopChannelParent = HopChannelParent(
                 InferenceConstants.INWORLD_BLOCK_SAMPLES
             )
             self.__m_process: subprocess.Popen | None = None

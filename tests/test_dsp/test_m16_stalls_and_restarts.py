@@ -10,10 +10,11 @@ import pytest
 from src.dsp_inference import (
     GpuSchedulingLevel,
     GpuSchedulingPriority,
+    HopChannelChild,
+    HopChannelParent,
     HopChannelStatus,
     InferenceConstants,
     MlxHopHandler,
-    SharedHopChannel,
 )
 from src.dsp_nodes.denoise import (
     DenoiseConstants,
@@ -67,13 +68,13 @@ class TestStallsAndRestarts:
         finally:
             worker.m_close_engine()
 
-    @pytest.mark.skipif(not SharedHopChannel.s_IsSupported(), reason="named events need Windows")
+    @pytest.mark.skipif(not HopChannelParent.s_IsSupported(), reason="named events need Windows")
     def test_child_keeps_its_delay_after_a_stall(self) -> None:
         """Blocks lost in a stall do not shift the voice: it is on time once they have passed."""
         model = FakeMlxModel()
         handler = MlxHopHandler(StubMlxRuntimeLocator(), lambda _: model.m_as_module())
         size = InferenceConstants.INWORLD_BLOCK_SAMPLES
-        parent, child = SharedHopChannel(size), SharedHopChannel(size)
+        parent, child = HopChannelParent(size), HopChannelChild(size)
         server: threading.Thread | None = None
         app = ProcessHandle(os.getpid(), ProcessHandle.ACCESS_SYNCHRONIZE)
         try:

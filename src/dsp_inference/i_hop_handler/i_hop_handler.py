@@ -1,4 +1,4 @@
-"""Child-side callback of a SharedHopChannel."""
+"""Child-side callback of a HopChannelChild."""
 
 from abc import ABC, abstractmethod
 

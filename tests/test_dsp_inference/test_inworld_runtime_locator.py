@@ -14,10 +14,10 @@ import pytest
 from src.common import FileDigest
 from src.dsp_core import ServiceResult
 from src.dsp_inference import (
+    HopChannelParent,
     InferenceConstants,
     InworldChildProcess,
     InworldRuntimeLocator,
-    SharedHopChannel,
 )
 from src.dsp_inference.inworld_child_main import InworldChildMain
 from src.dsp_nodes.denoise import InworldEngine
@@ -185,7 +185,7 @@ class TestInworldRuntimeLocator:
         finally:
             pass
 
-    @pytest.mark.skipif(not SharedHopChannel.s_IsSupported(), reason="named events need Windows")
+    @pytest.mark.skipif(not HopChannelParent.s_IsSupported(), reason="named events need Windows")
     def test_engine_runs_a_child_process(self, monkeypatch: pytest.MonkeyPatch) -> None:
         """Start, pair hops into 20 ms blocks, report the delay, stop (echo child)."""
         monkeypatch.setenv("RA_HOP_SIZE", str(InferenceConstants.INWORLD_BLOCK_SAMPLES))

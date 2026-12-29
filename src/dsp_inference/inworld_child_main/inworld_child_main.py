@@ -4,9 +4,9 @@ import json
 import sys
 
 from src.dsp_inference.enums import HopChannelStatus, InworldChildExit
+from src.dsp_inference.hop_channel_child import HopChannelChild
 from src.dsp_inference.inference_constants import InferenceConstants
 from src.dsp_inference.inworld_hop_handler import InworldHopHandler
-from src.dsp_inference.shared_hop_channel import SharedHopChannel
 from src.win32 import ProcessHandle
 
 
@@ -38,7 +38,7 @@ class InworldChildMain:
     @staticmethod
     def s_Serve(channel_name: str, parent_pid: int) -> InworldChildExit:
         """Attach to the parent's channel, warm up and answer hops until the parent is done."""
-        channel = SharedHopChannel(InferenceConstants.INWORLD_BLOCK_SAMPLES)
+        channel = HopChannelChild(InferenceConstants.INWORLD_BLOCK_SAMPLES)
         parent: ProcessHandle | None = None
         try:
             # Opened before the warm-up of up to two minutes: the app's id may be reused.
