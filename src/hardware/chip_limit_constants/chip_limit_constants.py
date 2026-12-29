@@ -54,13 +54,14 @@ class ChipLimitConstants:
         ),
     )
     GRAPHICS: tuple[ChipLimit, ...] = (
-        # NVIDIA laptops; the last two digits of the number tell the class in a generation
-        ChipLimit(r"RTX 20(?P<number>\d0).*(?:Laptop|Max-Q)", "70"),
-        ChipLimit(r"RTX 30(?P<number>\d0).*(?:Laptop|Max-Q)", "60"),
-        ChipLimit(r"RTX 40(?P<number>\d0).*Laptop", "50", "90"),
-        ChipLimit(r"RTX [5-9]0(?P<number>\d0).*Laptop", m_high_from="80"),
+        # NVIDIA laptops; the last two digits of the number tell the class in a generation.
+        # "00" is no class: professional cards such as "RTX 4000 Ada" are not of these lines.
+        ChipLimit(r"RTX 20(?P<number>[1-9]0).*(?:Laptop|Max-Q)", "70"),
+        ChipLimit(r"RTX 30(?P<number>[1-9]0).*(?:Laptop|Max-Q)", "60"),
+        ChipLimit(r"RTX 40(?P<number>[1-9]0).*Laptop", "50", "90"),
+        ChipLimit(r"RTX [5-9]0(?P<number>[1-9]0).*Laptop", m_high_from="80"),
         # NVIDIA desktops
-        ChipLimit(r"RTX 20(?P<number>\d0)(?P<suffix> SUPER| Ti)?", "60"),
+        ChipLimit(r"RTX 20(?P<number>[1-9]0)(?P<suffix> SUPER| Ti)?", "60"),
         ChipLimit(r"RTX 30(?P<number>[1-9]0)(?P<suffix> Ti)?", "50 Ti", "90"),
         ChipLimit(
             r"RTX [4-9]0(?P<number>[1-9]0)(?P<suffix> Ti SUPER| Ti| SUPER)?", m_high_from="70 Ti"
