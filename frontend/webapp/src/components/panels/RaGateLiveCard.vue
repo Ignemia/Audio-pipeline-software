@@ -4,7 +4,7 @@ import { GATE_STATE_LOOKS } from '../../constants/gateStates';
 import { GateUiConstants } from '../../constants/gateUiConstants';
 import type { NodeBaseState } from '../../types/pipeline';
 import { gateSentence } from '../../workstation/liveSentences';
-import { levelPercent } from '../../workstation/liveTelemetry';
+import { dbText, levelPercent } from '../../workstation/liveTelemetry';
 import { gateReading } from '../../workstation/nodeReadings';
 import { settingsOf } from '../../workstation/nodeSettings';
 import { liveTelemetry } from '../../workstation/telemetryAge';
@@ -58,8 +58,8 @@ const stateText = computed(() => {
   <div class="ra-live-card ra-live-card--gate">
     <div class="ra-live-card__head ra-live-card__head--gate">
       <span>{{ adv ? 'Live Gate Input Envelope' : gateSentence(liveTelemetry) }}</span>
-      <span v-if="adv" id="ra-gate-live-db" class="ra-live-card__pill">{{ live ? `${live.inputEnvDbfs.toFixed(1)} dBFS` : '-- dBFS' }}</span>
-      <span v-if="adv" id="ra-gate-live-gr" class="ra-live-card__pill">{{ live && live.gainReductionDb !== null ? `GR: ${live.gainReductionDb.toFixed(1)} dB` : 'GR: -- dB' }}</span>
+      <span v-if="adv" id="ra-gate-live-db" class="ra-live-card__pill">{{ dbText(live?.inputEnvDbfs ?? null, 'dBFS') }}</span>
+      <span v-if="adv" id="ra-gate-live-gr" class="ra-live-card__pill">GR: {{ dbText(live?.gainReductionDb ?? null, 'dB') }}</span>
       <span v-if="adv" id="ra-gate-live-state-badge" class="ra-gate-meter__state" :class="stateClass">{{ stateText }}</span>
     </div>
     <div class="ra-gate-meter__track">
@@ -89,7 +89,7 @@ const stateText = computed(() => {
       <div id="ra-gate-live-thresh-marker" class="ra-gate-meter__threshold" :style="{ left: `${threshPct}%` }" :title="adv ? 'Nominal Open Threshold' : 'The gate opens above this level'"></div>
     </div>
     <div class="ra-gate-meter__foot">
-      <span v-if="adv">Ambient Room Floor: <strong id="ra-gate-live-floor-db">{{ live && live.ambientFloorDbfs !== null ? `${live.ambientFloorDbfs.toFixed(1)} dBFS` : '-- dBFS' }}</strong></span>
+      <span v-if="adv">Ambient Room Floor: <strong id="ra-gate-live-floor-db">{{ dbText(live?.ambientFloorDbfs ?? null, 'dBFS') }}</strong></span>
       <span class="ra-param-card__name">
         <button id="ra-btn-gate-calibrate" type="button" class="ra-gate-meter__calibrate" :disabled="calibration.calibrating" @click="calibrateGateRoomFloor()">
           {{ calibration.calibrating ? 'Stay silent…' : `Measure room noise (stay silent for ${GateUiConstants.CALIBRATION_SEC} s)` }}

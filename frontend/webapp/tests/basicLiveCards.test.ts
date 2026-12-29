@@ -72,3 +72,13 @@ test('the Basic dialog of the microphone shows no expert settings', () => {
   assert.doesNotMatch(basic, /DC Offset|Polarity|Signal/);
   assert.match(shown('input', true, {}).textContent, /DC Offset Blocker/);
 });
+
+test('the gate cards write negative levels with the minus sign, and dashes without a reading', () => {
+  const gate = shown('gate', true, { ...GATE, gain_reduction_db: -3 });
+  assert.equal(gate.findAll('#ra-gate-live-db')[0].textContent, '−20.0 dBFS');
+  assert.equal(gate.findAll('#ra-gate-live-gr')[0].textContent, 'GR: −3.0 dB');
+  assert.equal(gate.findAll('#ra-gate-live-floor-db')[0].textContent, '−60.0 dBFS');
+  const speech = shown('speech_gate', true, { ...SPEECH, input_level_dbfs: -42 });
+  assert.equal(speech.findAll('#ra-sgate-live-level')[0].textContent, '−42.0 dBFS');
+  assert.equal(shown('speech_gate', true, SPEECH).findAll('#ra-sgate-live-level')[0].textContent, '-- dBFS');
+});

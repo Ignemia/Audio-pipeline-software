@@ -9,7 +9,7 @@ import { runningDetectorName } from '../../workstation/speechDetectorTexts';
 import { isModelMissing } from '../../workstation/speechGateModelStore';
 import { liveTelemetry } from '../../workstation/telemetryAge';
 import { speechGateSentence } from '../../workstation/liveSentences';
-import { levelPercent } from '../../workstation/liveTelemetry';
+import { dbText, levelPercent } from '../../workstation/liveTelemetry';
 import { speechGateReading } from '../../workstation/nodeReadings';
 
 // Live readout of the SpeechGateNode telemetry (SpeechGateTelemetryKeys): probability meter with
@@ -72,7 +72,7 @@ const isFallback = computed(() => Boolean(live.value && live.value.isModelMissin
     </div>
     <div class="ra-live-card__head ra-live-card__head--gate ra-live-card__head--next">
       <span>{{ adv ? 'Live Input Level' : 'Your level' }}</span>
-      <span v-if="adv" id="ra-sgate-live-level" class="ra-live-card__pill">{{ live && live.inputLevelDbfs !== null ? `${live.inputLevelDbfs.toFixed(1)} dBFS` : '-- dBFS' }}</span>
+      <span v-if="adv" id="ra-sgate-live-level" class="ra-live-card__pill">{{ dbText(live?.inputLevelDbfs ?? null, 'dBFS') }}</span>
       <span v-if="adv" class="ra-live-card__pill">{{ levelOn ? `min ${Math.round(minLevel)} dBFS` : 'level check off' }}</span>
       <span id="ra-sgate-live-level-state" class="ra-gate-meter__state" :class="levelState.cls">
         {{ levelState.text }}
@@ -86,7 +86,7 @@ const isFallback = computed(() => Boolean(live.value && live.value.isModelMissin
       </template>
     </div>
     <div v-if="adv || (isFallback && isModelMissing)" class="ra-gate-meter__foot">
-      <span v-if="adv">Decision latency: <strong id="ra-sgate-live-latency">{{ live && live.decisionLatencyMs !== null ? `${live.decisionLatencyMs.toFixed(1)} ms` : '-- ms' }}</strong></span>
+      <span v-if="adv">Decision latency: <strong id="ra-sgate-live-latency">{{ dbText(live?.decisionLatencyMs ?? null, 'ms') }}</strong></span>
       <span v-if="isFallback && isModelMissing" class="ra-text-warn">No model installed: “{{ detector }}” is in use</span>
       <span v-if="adv">Inference: <strong id="ra-sgate-live-infer">{{ live && live.inferenceUs !== null ? `${Math.round(live.inferenceUs)} µs` : '-- µs' }}</strong></span>
     </div>
