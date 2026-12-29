@@ -22,13 +22,13 @@ class TestFillLevelDriftController:
             pass
 
     def test_loop_holds_target_against_200ppm_consumer(self) -> None:
-        """Simulated device draining 200 ppm fast: fill converges to target, drift ~ +200 ppm."""
+        """Simulated device draining 200 ppm fast: fill converges to target, drift ~ -200 ppm."""
         try:
             rate, block, target = 48000, 128, 960.0
             ctrl = FillLevelDriftController(rate, target)
             fill, acc, consumed_acc = target, 0.0, 0.0
             consumer_ratio = 1.0 + 200e-6
-            for _ in range(int(60.0 * rate / block)):
+            for _ in range(int(25.0 * rate / block)):
                 ratio = ctrl.m_update(int(fill), block)
                 acc += block / ratio
                 produced = int(acc)
@@ -37,9 +37,10 @@ class TestFillLevelDriftController:
                 consumed = int(consumed_acc)
                 consumed_acc -= consumed
                 fill += produced - consumed
-            assert abs(fill - target) < 0.1 * target
-            assert -260.0 < ctrl.m_get_drift_ppm() < -140.0
-            assert abs(ctrl.m_get_fill_ms() - 20.0) < 3.0
+            # The simulation has no noise: after 25 s the loop is 0.05 ppm and 0.001 ms off.
+            assert abs(fill - target) <= 1.0
+            assert abs(ctrl.m_get_drift_ppm() + 200.0) < 0.5
+            assert abs(ctrl.m_get_fill_ms() - 20.0) < 0.01
         except Exception:
             raise
         finally:
