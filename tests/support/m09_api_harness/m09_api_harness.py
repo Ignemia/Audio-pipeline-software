@@ -1,6 +1,7 @@
 """In-process HTTP server harness booted in IMPLEMENTED_ONLY mode with M09 loopback."""
 
 import json
+import threading
 import urllib.error
 import urllib.request
 from pathlib import Path
@@ -130,6 +131,7 @@ class M09ApiHarness:
                 self.m_hydrator,
                 graph=self.m_graph,
                 env_policy=self.m_env_policy,
+                write_lock=threading.RLock(),
             ).m_register_routes(self.m_router)
             self.m_recording_ctrl.m_register_routes(self.m_router)
 

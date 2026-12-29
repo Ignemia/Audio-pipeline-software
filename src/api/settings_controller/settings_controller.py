@@ -46,7 +46,8 @@ class SettingsController(BaseApiController):
         graph: AudioGraphService | None = None,
         env_policy: RuntimeEnvironmentPolicy | None = None,
         on_hydrated: Callable[[], bool] | None = None,
-        write_lock: threading.RLock | None = None,
+        *,
+        write_lock: threading.RLock,
     ) -> None:
         """Bind store, hydrator, graph, policy and the post-hydration hook.
 
@@ -56,9 +57,7 @@ class SettingsController(BaseApiController):
         against routing writes, so a replace cannot write back a stale routing snapshot.
         """
         try:
-            self.__m_lock: threading.RLock = (
-                write_lock if write_lock is not None else threading.RLock()
-            )
+            self.__m_lock: threading.RLock = write_lock
             self.__m_on_hydrated: Callable[[], bool] | None = on_hydrated
             self.__m_state_store: PipelineStateStoreService = state_store
             self.__m_layout: SettingsLayoutUpdater = SettingsLayoutUpdater(state_store)

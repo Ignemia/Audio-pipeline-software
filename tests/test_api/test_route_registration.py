@@ -1,5 +1,6 @@
 """A route the router refuses is reported by its controller and fails the start."""
 
+import threading
 from pathlib import Path
 from unittest.mock import MagicMock
 
@@ -33,7 +34,7 @@ class TestRouteRegistration:
         [
             DenoiseController(MagicMock(), MagicMock(), MagicMock()),
             DeviceController(MagicMock()),
-            OutputRoutingController(MagicMock(), MagicMock()),
+            OutputRoutingController(MagicMock(), MagicMock(), write_lock=threading.RLock()),
         ],
     )
     def test_controller_reports_a_refused_route(

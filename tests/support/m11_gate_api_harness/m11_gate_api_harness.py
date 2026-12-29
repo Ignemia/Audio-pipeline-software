@@ -149,6 +149,7 @@ class M11GateApiHarness:
                 self.m_hydrator,
                 graph=self.m_graph,
                 env_policy=self.m_env_policy,
+                write_lock=threading.RLock(),
             ).m_register_routes(self.m_router)
             self.m_model_gate: threading.Event = threading.Event()
             self.m_model_gate.set()

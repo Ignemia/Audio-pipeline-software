@@ -35,17 +35,16 @@ class OutputRoutingController(BaseApiController):
         engine: AudioEngineService,
         discovery: DeviceDiscoveryService,
         state_store: PipelineStateStoreService | None = None,
-        write_lock: threading.RLock | None = None,
+        *,
+        write_lock: threading.RLock,
     ) -> None:
         """Bind engine output bus, device discovery, the settings store and the write gate.
 
         write_lock is shared with SettingsController so routing writes, settings replace/reset/
-        import, device refresh and reconnect never interleave; None makes a private lock.
+        import, device refresh and reconnect never interleave.
         """
         try:
-            self.__m_lock: threading.RLock = (
-                write_lock if write_lock is not None else threading.RLock()
-            )
+            self.__m_lock: threading.RLock = write_lock
             self.__m_engine: AudioEngineService = engine
             self.__m_discovery: DeviceDiscoveryService = discovery
             self.__m_store: PipelineStateStoreService | None = state_store

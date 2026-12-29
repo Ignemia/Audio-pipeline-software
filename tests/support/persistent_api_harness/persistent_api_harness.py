@@ -2,6 +2,7 @@
 
 import json
 import socket
+import threading
 import urllib.error
 import urllib.request
 from pathlib import Path
@@ -121,6 +122,7 @@ class PersistentApiHarness:
                 self.m_state_store,
                 self.m_hydrator,
                 graph=self.m_graph,
+                write_lock=threading.RLock(),
             ).m_register_routes(self.m_router)
             self.m_recording_ctrl.m_register_routes(self.m_router)
 

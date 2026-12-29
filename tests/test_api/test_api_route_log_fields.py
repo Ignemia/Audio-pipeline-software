@@ -1,5 +1,6 @@
 """Every registered route says its log category and whether the page polls it."""
 
+import threading
 from unittest.mock import MagicMock
 
 from src.api import ApiRouter, HttpMethod
@@ -21,9 +22,11 @@ class TestApiRouteLogFields:
             router = ApiRouter()
             DenoiseController(MagicMock(), MagicMock(), MagicMock()).m_register_routes(router)
             DeviceController(MagicMock()).m_register_routes(router)
-            OutputRoutingController(MagicMock(), MagicMock()).m_register_routes(router)
-            EqPresetController(MagicMock()).m_register_routes(router)
-            ProfileController(MagicMock()).m_register_routes(router)
+            OutputRoutingController(
+                MagicMock(), MagicMock(), write_lock=threading.RLock()
+            ).m_register_routes(router)
+            EqPresetController(MagicMock(), threading.RLock()).m_register_routes(router)
+            ProfileController(MagicMock(), threading.RLock()).m_register_routes(router)
             return router
         except Exception:
             raise

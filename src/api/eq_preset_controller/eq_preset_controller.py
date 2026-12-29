@@ -18,14 +18,12 @@ class EqPresetController(BaseApiController):
     """Exposes /api/eq/presets: list, save, rename, hide and delete."""
 
     def __init__(
-        self, service: EqPresetLibraryService, write_lock: threading.RLock | None = None
+        self, service: EqPresetLibraryService, write_lock: threading.RLock
     ) -> None:
         """write_lock is shared with settings replace and import, so they cannot undo a change."""
         try:
             self.__m_service: EqPresetLibraryService = service
-            self.__m_lock: threading.RLock = (
-                write_lock if write_lock is not None else threading.RLock()
-            )
+            self.__m_lock: threading.RLock = write_lock
         except Exception as exc:
             raise RuntimeError("Failed to initialize EqPresetController") from exc
         finally:

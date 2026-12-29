@@ -27,7 +27,7 @@ class ProfileController(BaseApiController):
     def __init__(
         self,
         service: UsageProfileService,
-        write_lock: threading.RLock | None = None,
+        write_lock: threading.RLock,
     ) -> None:
         """Bind the profile service.
 
@@ -36,9 +36,7 @@ class ProfileController(BaseApiController):
         """
         try:
             self.__m_service: UsageProfileService = service
-            self.__m_write_lock: threading.RLock = (
-                write_lock if write_lock is not None else threading.RLock()
-            )
+            self.__m_write_lock: threading.RLock = write_lock
         except Exception as exc:
             raise RuntimeError("Failed to initialize ProfileController") from exc
         finally:
