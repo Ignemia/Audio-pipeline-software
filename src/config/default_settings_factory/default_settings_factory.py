@@ -24,7 +24,7 @@ from src.dsp_nodes.compressor import (
 from src.dsp_nodes.default_node_catalog import DefaultNodeCatalog
 from src.dsp_nodes.denoise import DenoiseParameterConfig
 from src.dsp_nodes.eq import EqConstants, EqParamKeys
-from src.dsp_nodes.gate import GateDetectMode, GateParamKeys
+from src.dsp_nodes.gate import GateConstants, GateDetectMode, GateParamKeys
 from src.dsp_nodes.highpass import HpfParamKeys, HpfSlopeOrder
 from src.dsp_nodes.io_common import IoNodeConstants, IoNodeParamKeys
 from src.dsp_nodes.limiter import LimiterConstants, LimiterParamKeys, LimiterReactionMode
@@ -99,7 +99,7 @@ class DefaultSettingsFactory:
             GateParamKeys.SIDECHAIN_HPF_HZ: 250.0,
             GateParamKeys.SIDECHAIN_LPF_HZ: 4500.0,
             GateParamKeys.AUTO_FLOOR_MARGIN: True,
-            GateParamKeys.LOOKAHEAD_MS: 20.0,
+            GateParamKeys.LOOKAHEAD_MS: GateConstants.CHAIN_DEFAULT_LOOKAHEAD_MS,
         },
         NodeIds.SPEECH_GATE: {
             SpeechGateParamKeys.PRESET: SpeechGatePresetId.CONVERSATION.value,
