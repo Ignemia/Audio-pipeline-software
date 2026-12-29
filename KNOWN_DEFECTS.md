@@ -286,9 +286,11 @@ A listener on a call hears "random bursts of clicking sounds" from the app's vir
 - Set "Extra stability buffer" to 20 ms, or "When the PC can't keep up" to "Mute".
 
 #### Planned Resolution Path
-- Play the raw sound at the level the model used last instead of full level (small, no delay).
 - Default "Extra stability buffer" 20 ms, costs 20 ms of delay. Approved by the maintainer on 2026-12-29.
 - Judge the speed by the hops of one block, not by one hop.
+
+#### Fixed (2026-12-29)
+- The policy "dry" plays the microphone at the level that the output had last, for up to 100 ms, and then rises to the full level within 100 ms (`DryWetMixer`). No delay. Measured on two noisy sample voices with DPDFNet-8, 288 single late blocks of 1024 samples: pieces of 5 ms more than 15 dB louder than the clean output `47` % before, `9` % now; the middle late block in a pause has `-78` dBFS instead of `-25`. What is left are blocks at the end of a word. The price: a word that starts in a late block begins up to 21 ms later (`14` % of the pieces are more than 6 dB too quiet). Cost: about `2` µs per block of 21 ms, `13` µs for a late one.
 
 ---
 

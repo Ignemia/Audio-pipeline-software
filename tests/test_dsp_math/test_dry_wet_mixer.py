@@ -4,6 +4,8 @@ import numpy as np
 
 from src.dsp_math import DryWetMixer
 
+HOLD = 4800  # LEVEL_HOLD_MS and LEVEL_RISE_MS
+RISE = 4800
 RATE = 48000
 BLOCK = 256
 FADE = 480  # DryWetMixer.FADE_MS at 48 kHz
@@ -50,6 +52,31 @@ class TestDryWetMixer:
             assert after[0] == before[-1]
             assert float(np.max(np.abs(np.diff(joined)))) <= 1.0 / FADE + 1e-6
             np.testing.assert_array_equal(after[FADE:], 0.5)
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_a_gap_goes_on_at_the_level_of_the_mix_and_then_rises(self) -> None:
+        """KD-073: a late block between two words must not let the room noise through."""
+        try:
+            mixer = DryWetMixer(RATE, BLOCK)
+            dry = np.full(BLOCK, 0.5, dtype=np.float32)
+            quiet = np.full(BLOCK, 0.005, dtype=np.float32)
+            out = np.zeros(BLOCK, dtype=np.float32)
+            blocks = []
+            for index in range(20 + (HOLD + RISE) // BLOCK + 2):
+                assert mixer.m_mix_into(dry, quiet, BLOCK if index < 20 else 0, out, BLOCK)
+                blocks.append(out.copy())
+            gap = np.concatenate(blocks[20:])
+            np.testing.assert_allclose(gap[:HOLD], 0.005, rtol=0.02)
+            np.testing.assert_allclose(gap[HOLD + RISE // 2], 0.25, rtol=0.02)
+            np.testing.assert_array_equal(gap[HOLD + RISE :], 0.5)
+            assert float(np.max(np.abs(np.diff(gap)))) <= 1.0 / RISE
+
+            assert mixer.m_mix_into(dry, quiet, BLOCK, out, BLOCK) and mixer.m_reset()
+            assert mixer.m_mix_into(dry, quiet, 0, out, BLOCK)
+            np.testing.assert_array_equal(out, 0.5)  # nothing is known of a new stream
         except Exception:
             raise
         finally:

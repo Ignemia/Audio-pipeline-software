@@ -24,7 +24,7 @@ export const DENOISE_CLARIFICATIONS = {
     higherTag: 'Mute',
     higher: 'Nothing is heard until noise removal recovers.',
     lowerTag: 'Let my mic through',
-    lower: 'You stay audible, with the noise.',
+    lower: 'You stay audible: a short gap is as quiet as the sound before it, a longer one has the noise.',
     suggestions: 'Let my mic through (default).'
   },
   denoise_stability: {
