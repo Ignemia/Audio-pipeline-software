@@ -1,5 +1,6 @@
 """CLI runner generating docs/deck_data/ bundles or verifying AST sync."""
 
+import argparse
 import sys
 from pathlib import Path
 
@@ -83,13 +84,21 @@ class DocsExtractorCli:
     def s_Main(argv: list[str] | None = None) -> int:
         """Run generator or --verify check and return POSIX exit status."""
         try:
-            args = list(argv) if argv is not None else sys.argv[1:]
+            parser = argparse.ArgumentParser(
+                prog="docs_extractor", description=__doc__, allow_abbrev=False
+            )
+            parser.add_argument(
+                "--verify", action="store_true", help="only compare the deck data, write nothing"
+            )
+            args = parser.parse_args(argv)
             repo_root = Path(__file__).resolve().parents[3]
             ast_data = PythonAstScanner(repo_root).m_scan()
             plan_data = PlanMarkdownParser(repo_root).m_parse_plan()
-            if "--verify" in args:
+            if args.verify:
                 return DocsExtractorCli.c_Verify(repo_root, ast_data, plan_data)
             return DocsExtractorCli.c_Generate(repo_root, ast_data, plan_data)
+        except SystemExit as exc:
+            return exc.code if isinstance(exc.code, int) else 2
         except Exception as exc:
             print(f"docs_extractor failed: {exc}", file=sys.stderr)
             return 1

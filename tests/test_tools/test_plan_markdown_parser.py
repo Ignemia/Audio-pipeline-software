@@ -2,6 +2,8 @@
 
 from pathlib import Path
 
+import pytest
+
 from tools.docs_extractor import PlanMarkdownParser
 from tools.docs_extractor.plan_markdown_parser.utils import Plan_Plain_Text
 
@@ -106,6 +108,16 @@ class TestPlanMarkdownParser:
             text = r"$5\text{ ms}$ fade, $\le 32$ and $45^\circ$ in `$HOME` $\to$ `$PATH`"
             expected = "5 ms fade, \u2264 32 and 45\u00b0 in `$HOME` \u2192 `$PATH`"
             assert Plan_Plain_Text(text) == expected
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_a_missing_roadmap_is_an_error(self, tmp_path: Path) -> None:
+        """Without the file there is no empty roadmap that would overwrite the deck."""
+        try:
+            with pytest.raises(RuntimeError, match=r"POC_DEVELOPMENT_PLAN\.md is missing"):
+                PlanMarkdownParser(tmp_path).m_parse_plan()
         except Exception:
             raise
         finally:

@@ -39,7 +39,7 @@ class PlanMarkdownParser:
         try:
             plan_path = self.__m_repo_root / ExtractorConstants.PLAN_MD_FILE
             if not plan_path.is_file():
-                return {"phases": [], "milestones": [], "metadata": {}}
+                raise FileNotFoundError(f"{plan_path} is missing")
             lines = plan_path.read_text(encoding="utf-8").splitlines()
             status_map = self.__m_parse_summary_table(lines)
             phases, milestones = self.__m_parse_sections(lines, status_map)
