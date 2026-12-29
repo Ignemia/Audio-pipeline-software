@@ -2,6 +2,7 @@
 // Task 21-002A: stream the master output into an existing virtual input (default None, D5).
 import { OUTPUT_ROUTING_POLL_MS } from '../../constants/pollingConstants';
 import { computed, ref } from 'vue';
+import { withSavedDevice } from '../../workstation/deviceOptions';
 import { usePolling } from '../../workstation/polling';
 import { outputRouting, refreshDevices, refreshOutputRouting, setMasterDestination, unflagVirtualInput } from '../../workstation/wsOutputRouting';
 import { bridge } from '../../workstation/wsState';
@@ -12,9 +13,7 @@ const options = computed(() => {
   for (const d of outputRouting.virtualOutputs) {
     opts.push({ value: d.name, label: d.virtual_source === 'user' ? `${d.name} (added by you)` : d.name });
   }
-  const saved = outputRouting.masterDevice;
-  if (saved && !opts.some((o) => o.value === saved)) opts.push({ value: saved, label: `${saved} (not connected)` });
-  return opts;
+  return withSavedDevice(opts, outputRouting.masterDevice);
 });
 
 const status = computed(() => {

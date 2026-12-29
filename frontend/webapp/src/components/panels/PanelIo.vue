@@ -3,6 +3,7 @@ import { computed } from 'vue';
 import type { NodeBaseState, NodeId } from '../../types/pipeline';
 import { num } from '../../workstation/apiValues';
 import { LOW_QUALITY_MIC_HINT } from '../../constants/micConstants';
+import { withSavedDevice } from '../../workstation/deviceOptions';
 import { isLowQualityMic, micOptionsFor } from '../../workstation/micOptions';
 import { applyPopupToggle, handleInputMicChange } from '../../workstation/wsPopup';
 import { bridge, globalState } from '../../workstation/wsState';
@@ -27,12 +28,8 @@ const selectedMic = computed(() =>
   typeof props.s.dev === 'string' && props.s.dev.trim() ? props.s.dev.trim() : globalState.mic || ''
 );
 const micOptions = computed(() => {
-  const live = bridge.inputDevices;
-  const opts = micOptionsFor(live);
-  if (live.length > 0 && selectedMic.value && !live.some((d) => d.name === selectedMic.value)) {
-    return [{ value: selectedMic.value, label: selectedMic.value }, ...opts];
-  }
-  return opts;
+  const opts = micOptionsFor(bridge.inputDevices);
+  return bridge.inputDevices.length > 0 ? withSavedDevice(opts, selectedMic.value) : opts;
 });
 const isLowQuality = computed(() => isLowQualityMic(bridge.inputDevices.find((dev) => dev.name === selectedMic.value)));
 const micBadge = computed(() => (selectedMic.value ? selectedMic.value.split(' ').slice(0, 3).join(' ') : 'No Device'));
