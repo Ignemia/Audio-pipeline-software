@@ -22,6 +22,7 @@ from tests.support.engine_command_test_constants import EngineCommandTestConstan
 from tests.support.mock_audio_stream_factory import MockAudioStreamFactory
 from tests.support.mock_managed_stream import MockManagedStream
 from tests.support.probe_node import ProbeNode
+from tests.support.tone_generator import ToneGenerator
 
 
 class EngineStack:
@@ -91,12 +92,12 @@ class EngineStack:
     def m_block(self, index: int) -> np.ndarray:
         """Synthesize deterministic mono sine block for block index ``index``."""
         try:
-            t = (
-                np.arange(EngineCommandTestConstants.BLOCK)
-                + index * EngineCommandTestConstants.BLOCK
-            ) / EngineCommandTestConstants.SAMPLE_RATE
-            tone = EngineCommandTestConstants.TONE_AMP * np.sin(
-                2 * np.pi * EngineCommandTestConstants.TONE_HZ * t
+            tone = ToneGenerator.s_Sine(
+                EngineCommandTestConstants.TONE_HZ,
+                EngineCommandTestConstants.BLOCK,
+                EngineCommandTestConstants.SAMPLE_RATE,
+                EngineCommandTestConstants.TONE_AMP,
+                first=index * EngineCommandTestConstants.BLOCK,
             )
             return tone.astype(np.float32).reshape(-1, 1)
         except Exception:

@@ -8,6 +8,7 @@ from scipy import signal
 from src.dsp_math import HighPassSosDesigner
 from tests.support.hpf_click_meter import HpfClickMeter
 from tests.support.m10_review_constants import M10ReviewConstants
+from tests.support.tone_generator import ToneGenerator
 
 
 class HpfResponseProbe:
@@ -17,8 +18,7 @@ class HpfResponseProbe:
     def s_Tone(freq_hz: float, amp: float, count: int, fs: int) -> np.ndarray:
         """Return count float32 samples of amp * sin(2 pi freq_hz t)."""
         try:
-            t = np.arange(count, dtype=np.float64) / fs
-            return (amp * np.sin(2.0 * np.pi * freq_hz * t)).astype(np.float32)
+            return ToneGenerator.s_Sine(freq_hz, count, fs, amp).astype(np.float32)
         except Exception:
             raise
         finally:

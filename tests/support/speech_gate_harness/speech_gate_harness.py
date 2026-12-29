@@ -5,7 +5,9 @@ from typing import Any
 import numpy as np
 
 from src.dsp_nodes.speech_gate import SpeechGateNode, VadExecutionMode
+from tests.support.block_runner import BlockRunner
 from tests.support.speech_gate_test_constants import SpeechGateTestConstants
+from tests.support.tone_generator import ToneGenerator
 
 
 class SpeechGateHarness:
@@ -35,11 +37,7 @@ class SpeechGateHarness:
     ) -> np.ndarray:
         """Process signal block by block and return the concatenated (copied) output."""
         try:
-            out = np.zeros_like(signal)
-            for start in range(0, signal.shape[0], block):
-                chunk = np.ascontiguousarray(signal[start : start + block])
-                out[start : start + chunk.shape[0]] = node.m_process(chunk)
-            return out
+            return BlockRunner.s_Run(node.m_process, signal, block)
         except Exception:
             raise
         finally:
@@ -64,8 +62,7 @@ class SpeechGateHarness:
     ) -> np.ndarray:
         """Constant-amplitude sine used as a gain probe (a scripted runner ignores the content)."""
         try:
-            t = np.arange(int(seconds * rate), dtype=np.float64) / rate
-            return (amp * np.sin(2.0 * np.pi * hz * t)).astype(np.float32)
+            return ToneGenerator.s_Sine(hz, int(seconds * rate), rate, amp).astype(np.float32)
         except Exception:
             raise
         finally:

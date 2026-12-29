@@ -6,7 +6,9 @@ import numpy as np
 
 from src.dsp_inference import GpuSchedulingPriority
 from src.dsp_nodes.denoise import DenoiseNode, DenoiseParamKeys, DenoiseSpeedCheck
+from tests.support.block_runner import BlockRunner
 from tests.support.fake_denoise_engine_factory import FakeDenoiseEngineFactory
+from tests.support.tone_generator import ToneGenerator
 
 
 class DenoiseHarness:
@@ -59,12 +61,9 @@ class DenoiseHarness:
 
     @staticmethod
     def s_Run(node: Any, signal: np.ndarray, block: int) -> np.ndarray:
-        """Process whole blocks and return the concatenated output."""
+        """Process signal block by block and return the concatenated output."""
         try:
-            out = np.zeros_like(signal)
-            for start in range(0, signal.shape[0] - block + 1, block):
-                out[start : start + block] = node.m_process(signal[start : start + block].copy())
-            return out
+            return BlockRunner.s_Run(node.m_process, signal, block)
         except Exception:
             raise
         finally:
@@ -86,8 +85,7 @@ class DenoiseHarness:
     def s_Tone(seconds: float, hz: float = 100.0, amp: float = 0.5, rate: int = RATE) -> np.ndarray:
         """Return a sine whose own steps are far below the click threshold."""
         try:
-            time_s = np.arange(int(seconds * rate), dtype=np.float64) / rate
-            return (amp * np.sin(2.0 * np.pi * hz * time_s)).astype(np.float32)
+            return ToneGenerator.s_Sine(hz, int(seconds * rate), rate, amp).astype(np.float32)
         except Exception:
             raise
         finally:

@@ -7,6 +7,7 @@ from scipy.interpolate import PchipInterpolator
 
 from src.dsp_core import NodeConfigMode
 from src.dsp_nodes.eq import EqNode, EqPresetCatalog, VoicePitch
+from tests.support.block_runner import BlockRunner
 
 
 class EqProbe:
@@ -113,11 +114,7 @@ class EqProbe:
     def c_Run(cls, node: Any, signal: np.ndarray) -> np.ndarray:
         """Process signal block by block and return the whole output."""
         try:
-            out = np.empty_like(signal)
-            for start in range(0, len(signal), cls.BLOCK):
-                block = signal[start : start + cls.BLOCK].copy()
-                out[start : start + len(block)] = node.m_process(block)
-            return out
+            return BlockRunner.s_Run(node.m_process, signal, cls.BLOCK)
         except Exception:
             raise
         finally:
