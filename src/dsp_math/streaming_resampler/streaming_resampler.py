@@ -3,10 +3,10 @@
 import math
 
 import numpy as np
-from scipy.signal import firwin
 
 from src.dsp_core import DspBaseConstants, SampleRateRange, ServiceResult, StatusCode
 from src.dsp_math.dsp_constants import DspConstants
+from src.dsp_math.polyphase_kernel_designer import PolyphaseKernelDesigner
 from src.dsp_math.resampler_constants import ResamplerConstants
 from src.dsp_math.sample_sanitizer import SampleSanitizer
 
@@ -38,7 +38,7 @@ class StreamingResampler:
             pass
 
     def m_configure(self, src_rate: int, dst_rate: int) -> ServiceResult[bool]:
-        """Build polyphase Kaiser-windowed FIR filter bank for src_rate -> dst_rate."""
+        """Prepare the filter phases for src_rate -> dst_rate and clear the history."""
         try:
             whole = SampleRateRange.s_ContainsWhole
             if not (whole(src_rate) and whole(dst_rate)):
@@ -79,7 +79,7 @@ class StreamingResampler:
             pass
 
     def __m_design_filter(self, src_rate: int, dst_rate: int) -> bool:
-        """Build the filter phases and an empty history for two different rates."""
+        """Set up the filter phases and an empty history for two different rates."""
         try:
             divisor = math.gcd(src_rate, dst_rate)
             up_factor = dst_rate // divisor
@@ -87,26 +87,8 @@ class StreamingResampler:
             self.__m_up_factor = up_factor
             self.__m_down_factor = down_factor
             self.__m_is_identity = False
-            max_factor = max(up_factor, down_factor)
-            taps_per_phase = max(
-                ResamplerConstants.MIN_TAPS_PER_PHASE,
-                math.ceil((2 * ResamplerConstants.FIR_HALF_LEN) / up_factor),
-            )
-            total_taps = up_factor * taps_per_phase
-            cutoff = ResamplerConstants.NYQUIST_GUARD / float(max_factor)
-            proto = firwin(
-                numtaps=total_taps,
-                cutoff=cutoff,
-                window=("kaiser", ResamplerConstants.KAISER_BETA),
-            ).astype(np.float32)
-            proto *= float(up_factor)
-            poly = np.zeros((up_factor, taps_per_phase), dtype=np.float32)
-            for phase_index in range(up_factor):
-                branch = proto[phase_index::up_factor]
-                branch_sum = float(np.sum(branch))
-                if abs(branch_sum) > ResamplerConstants.MIN_BRANCH_SUM:
-                    branch = branch / branch_sum
-                poly[phase_index, :] = branch[::-1]
+            poly = PolyphaseKernelDesigner.s_RationalPhases(up_factor, down_factor)
+            taps_per_phase = int(poly.shape[1])
             self.__m_taps_per_phase = taps_per_phase
             self.__m_poly_taps = poly
             self.__m_history = np.zeros(taps_per_phase - 1, dtype=np.float32)

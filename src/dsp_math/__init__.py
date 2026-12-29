@@ -37,6 +37,7 @@ from src.dsp_math.high_pass_slope_crossfader import HighPassSlopeCrossfader
 from src.dsp_math.high_pass_sos_designer import HighPassSosDesigner
 from src.dsp_math.i_curve_interpolator import ICurveInterpolator
 from src.dsp_math.k_weighting_loudness_meter import KWeightingLoudnessMeter
+from src.dsp_math.k_weighting_sos_designer import KWeightingSosDesigner
 from src.dsp_math.late_hop_monitor import LateHopMonitor
 from src.dsp_math.level_meter import LevelMeter
 from src.dsp_math.mel_filterbank import MelFilterbank
@@ -49,6 +50,7 @@ from src.dsp_math.parameter_smoother import ParameterSmoother
 from src.dsp_math.parametric_crossfader import ParametricCrossfader
 from src.dsp_math.parametric_crossfader.enums import FadeCurve
 from src.dsp_math.polyline_interpolator import PolylineInterpolator
+from src.dsp_math.polyphase_kernel_designer import PolyphaseKernelDesigner
 from src.dsp_math.resampled_hop_source import ResampledHopSource
 from src.dsp_math.resampler_constants import ResamplerConstants
 from src.dsp_math.ring_buffer_constants import RingBufferConstants
@@ -123,6 +125,8 @@ __all__ = [
     "ConsumerPhaseFillEstimator",
     "FillLevelDriftController",
     "VariableRateResampler",
+    "PolyphaseKernelDesigner",
+    "KWeightingSosDesigner",
     "HighPassSosDesigner",
     "ParametricCrossfader",
     "SmoothedHighPassCascade",
