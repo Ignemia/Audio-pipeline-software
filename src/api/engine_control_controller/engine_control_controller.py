@@ -18,6 +18,7 @@ from src.api.engine_control_controller.utils import (
     Api_Resolve_Input_Device,
 )
 from src.api.enums import HttpMethod
+from src.api.environment_report import EnvironmentReport
 from src.audio import (
     AudioEngineConfig,
     AudioEngineService,
@@ -135,6 +136,7 @@ class EngineControlController(BaseApiController):
     ) -> ServiceResult[dict[str, object]]:
         """Return unified engine, graph, audition, monitor stream, recorder, and settings state."""
         try:
+            loopback = self.__m_engine.m_get_loopback_service()
             result: dict[str, object] = {
                 ApiResponseKeys.ENGINE_STATUS: self.__m_engine.m_get_status().value,
                 ApiResponseKeys.INSTANCE: os.getpid(),
@@ -142,9 +144,7 @@ class EngineControlController(BaseApiController):
                 ApiResponseKeys.DSP_ERRORS: Api_Describe_Dsp_Errors(self.__m_engine),
                 ApiResponseKeys.MICROPHONE_LOSSES: Api_Count_Microphone_Losses(self.__m_engine),
                 ApiResponseKeys.DSP_HEALTH: self.__m_engine.m_get_dsp_health(),
-                ApiResponseKeys.LOOPBACK: (
-                    self.__m_engine.m_get_loopback_service().m_get_status_dict()
-                ),
+                ApiResponseKeys.LOOPBACK: loopback.m_get_status_dict(),
                 ApiResponseKeys.MONITOR_STREAM_URL: AudioStreamConstants.ROUTE_MONITOR_STREAM,
                 ApiResponseKeys.MONITOR_MUTED_FOR_RECORDING: False,
                 ApiResponseKeys.RECORDER_STATUS: self.__m_recorder.m_get_status().value,
@@ -152,8 +152,8 @@ class EngineControlController(BaseApiController):
                 ApiResponseKeys.RECORDING_SEC: self.__m_recorder.m_get_recorded_sec(),
                 ApiResponseKeys.AUDITION: self.__m_pipeline.m_get_audition_selection().m_to_dict(),
                 ApiResponseKeys.GRAPH: self.__m_pipeline.m_get_graph().m_to_topology_dict(),
-                ApiResponseKeys.ENVIRONMENT: self.__m_env_policy.m_to_dict(
-                    self.__m_pipeline.m_get_graph()
+                ApiResponseKeys.ENVIRONMENT: EnvironmentReport.s_Describe(
+                    self.__m_env_policy, self.__m_pipeline.m_get_graph()
                 ),
             }
             if self.__m_get_voice_delay_ms is not None:

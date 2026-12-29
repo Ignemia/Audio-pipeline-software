@@ -4,6 +4,7 @@ from pathlib import Path
 
 import pytest
 
+from src.api.environment_report import EnvironmentReport
 from src.app import (
     AppLaunchOptions,
     ApplicationLauncher,
@@ -166,7 +167,7 @@ class TestRuntimeEnvironmentPolicy:
                 ("comp", "output"),
             ]
 
-            payload = policy.m_to_dict(graph)
+            payload = EnvironmentReport.s_Describe(policy, graph)
             assert payload[EnvironmentJsonKeys.IMPLEMENTED_ONLY] is True
             assert payload[EnvironmentJsonKeys.IMPLEMENTED_NODES] == [
                 "input",

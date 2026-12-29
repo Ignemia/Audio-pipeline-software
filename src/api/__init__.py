@@ -18,6 +18,7 @@ from src.api.denoise_controller import DenoiseController
 from src.api.device_controller import DeviceController
 from src.api.engine_control_controller import EngineControlController
 from src.api.enums import HttpMethod, HttpServerStatus
+from src.api.environment_report import EnvironmentReport
 from src.api.eq_preset_controller import EqPresetController
 from src.api.event_stream_responder import EventStreamResponder
 from src.api.graph_controller import GraphController
@@ -134,5 +135,6 @@ __all__ = [
     "RequestBodyReader",
     "MonitorStreamResponder",
     "HttpAnswerSender",
+    "EnvironmentReport",
     "EventStreamResponder",
 ]

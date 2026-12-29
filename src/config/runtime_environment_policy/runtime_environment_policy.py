@@ -2,7 +2,6 @@
 
 from src.common import RuntimeEnvironmentMode
 from src.config.environment_constants import EnvironmentConstants
-from src.config.environment_json_keys import EnvironmentJsonKeys
 from src.dsp_core import AudioNode, NodeImplementationStatus, ServiceResult, StatusCode
 from src.dsp_graph import GraphEdge, INodeGraphView, InputPortRole
 
@@ -67,6 +66,24 @@ class RuntimeEnvironmentPolicy:
             return True
         except Exception:
             return False
+        finally:
+            pass
+
+    def m_get_locked_ids(self) -> tuple[str, ...]:
+        """Return the ids of the catalog nodes that are not implemented yet."""
+        try:
+            return tuple(self.__m_locked_nodes)
+        except Exception:
+            return ()
+        finally:
+            pass
+
+    def m_get_catalog_ids(self) -> tuple[str, ...]:
+        """Return every node id of the catalog in its order; empty before it was read."""
+        try:
+            return tuple(self.__m_catalog_nodes)
+        except Exception:
+            return ()
         finally:
             pass
 
@@ -229,35 +246,3 @@ class RuntimeEnvironmentPolicy:
             return []
         finally:
             pass
-
-    def m_to_dict(self, graph: INodeGraphView) -> dict[str, object]:
-        """Serialize environment metadata for REST responses and UI gating."""
-        try:
-            implemented_ids: list[str] = []
-            for node in graph.m_get_all_nodes():
-                if self.m_is_node_usable(node):
-                    implemented_ids.append(node.m_get_node_id())
-
-            locked_ids = sorted(self.__m_locked_nodes.keys())
-            label = (
-                EnvironmentConstants.LABEL_IMPLEMENTED_ONLY
-                if self.m_is_implemented_only()
-                else EnvironmentConstants.LABEL_FULL_WORKSTATION
-            )
-            return {
-                EnvironmentJsonKeys.MODE: self.__m_mode.value,
-                EnvironmentJsonKeys.LABEL: label,
-                EnvironmentJsonKeys.IMPLEMENTED_ONLY: self.m_is_implemented_only(),
-                EnvironmentJsonKeys.IMPLEMENTED_NODES: implemented_ids,
-                EnvironmentJsonKeys.LOCKED_NODES: locked_ids,
-                EnvironmentJsonKeys.ALL_CATALOG_NODES: (
-                    list(self.__m_catalog_nodes)
-                    if self.__m_catalog_nodes
-                    else sorted(set(implemented_ids) | set(locked_ids))
-                ),
-            }
-        except Exception:
-            return {}
-        finally:
-            pass
-

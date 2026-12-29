@@ -7,6 +7,7 @@ from src.api.api_router import ApiRouter
 from src.api.base_api_controller import BaseApiController
 from src.api.controller_constants import ControllerConstants
 from src.api.enums import HttpMethod
+from src.api.environment_report import EnvironmentReport
 from src.api.graph_controller.utils import Api_Parse_Edge_Payload
 from src.api.speaker_capture_switch import SpeakerCaptureSwitch
 from src.audio import INodeCommandExecutor
@@ -76,8 +77,8 @@ class GraphController(BaseApiController):
         """Return full DAG topology, compiled execution order, and environment gate metadata."""
         try:
             topology = self.__m_graph.m_to_topology_dict()
-            topology[ApiResponseKeys.ENVIRONMENT] = self.__m_env_policy.m_to_dict(
-                self.__m_graph
+            topology[ApiResponseKeys.ENVIRONMENT] = EnvironmentReport.s_Describe(
+                self.__m_env_policy, self.__m_graph
             )
             return ServiceResult.s_Ok(topology, ControllerConstants.MSG_GRAPH_RETRIEVED)
         except Exception as exc:

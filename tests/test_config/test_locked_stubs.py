@@ -10,6 +10,7 @@ from src.api import (
     NodeController,
     SpeakerCaptureSwitch,
 )
+from src.api.environment_report import EnvironmentReport
 from src.app import DefaultPipelineCatalog
 from src.audio import WorkerCommandExecutor
 from src.config import (
@@ -84,7 +85,7 @@ class TestLockedStubsInNormalMode:
         """Verify normal mode lists the stubs as locked and keeps its own label."""
         try:
             policy, graph = self.c_Build()
-            payload = policy.m_to_dict(graph)
+            payload = EnvironmentReport.s_Describe(policy, graph)
             assert payload[EnvironmentJsonKeys.LOCKED_NODES] == ["anc_filter", "anc_input"]
             assert payload[EnvironmentJsonKeys.IMPLEMENTED_ONLY] is False
             assert payload[EnvironmentJsonKeys.LABEL] == "Full Workstation"
