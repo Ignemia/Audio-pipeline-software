@@ -55,6 +55,7 @@ class TestWebappDefaults:
                 "activeOverarching": saved["active_overarching"],
                 "gameWarning": saved["game_warning"],
                 "mic": saved["input_device_name"],
+                "micSystem": saved["input_device_host_api"],
                 "phones": saved["monitor_device_name"],
                 "buffer": str(saved["buffer_size"]),
             }
