@@ -212,7 +212,7 @@ class SpectralPostFilterService:
         finally:
             pass
 
-    def __m_analyze_echo(self, echo_hop: np.ndarray, aligned_ref: np.ndarray | None) -> bool:
+    def __m_analyze_echo(self, echo_hop: np.ndarray, aligned_ref: np.ndarray) -> bool:
         """Follow the spectra of echo and speaker, from scratch when the last hop did not."""
         try:
             if not self.__m_tracks_echo:
@@ -226,12 +226,11 @@ class SpectralPostFilterService:
             spec_echo = self.__m_echo_stft.m_analyze_block(echo_hop)
             FftEngine.s_PowerInto(spec_echo, self.__m_spec_work, self.__m_psd_now)
             self.__m_smooth_spectrum_3bin(self.__m_psd_now, self.__m_psd_tmp)
-            psd_ref = None
-            if aligned_ref is not None:
-                spec_ref = self.__m_ref_stft.m_analyze_block(aligned_ref)
-                psd_ref = self.__m_psd_now
-                FftEngine.s_PowerInto(spec_ref, self.__m_spec_work, psd_ref)
-            return self.__m_echo.m_track_spectra(self.__m_psd_mic, self.__m_psd_tmp, psd_ref)
+            spec_ref = self.__m_ref_stft.m_analyze_block(aligned_ref)
+            FftEngine.s_PowerInto(spec_ref, self.__m_spec_work, self.__m_psd_now)
+            return self.__m_echo.m_track_spectra(
+                self.__m_psd_mic, self.__m_psd_tmp, self.__m_psd_now
+            )
         except Exception as exc:
             raise RuntimeError(f"Echo analysis failed: {exc}") from exc
         finally:
@@ -240,7 +239,7 @@ class SpectralPostFilterService:
     def __m_compute_echo_gain(
         self,
         echo_hop: np.ndarray,
-        aligned_ref: np.ndarray | None,
+        aligned_ref: np.ndarray,
         aec_active: bool,
         dtd_active: bool,
         linear_erle_db: float,
@@ -250,13 +249,10 @@ class SpectralPostFilterService:
             if not self.__m_tracks_echo:
                 self.__m_g_total.fill(DspConstants.UNITY)
                 return False
-            ref_energy = DspConstants.ZERO
-            if aligned_ref is not None:
-                ref_energy = LevelMeter.s_MeanSquare(aligned_ref)
             return self.__m_echo.m_compute_gain(
                 psd_mic=self.__m_psd_mic,
                 echo_energy=LevelMeter.s_MeanSquare(echo_hop),
-                ref_energy=ref_energy,
+                ref_energy=LevelMeter.s_MeanSquare(aligned_ref),
                 aec_active=aec_active,
                 dtd_active=dtd_active,
                 linear_erle_db=linear_erle_db,
@@ -314,11 +310,11 @@ class SpectralPostFilterService:
         aec_active: bool,
         out_hop: np.ndarray,
         stft_required: bool,
-        dtd_active: bool = False,
-        aligned_ref: np.ndarray | None = None,
-        linear_erle_db: float = DspConstants.ZERO,
-        keep_path: bool = False,
-    ) -> float:
+        dtd_active: bool,
+        aligned_ref: np.ndarray,
+        linear_erle_db: float,
+        keep_path: bool,
+    ) -> bool:
         """Run 512/128 STFT analysis, RES * MCRA Dereverb * Howl guard, and OLA.
 
         One hop per call; it passes through while neither RES nor dereverb needs the STFT. That
@@ -332,7 +328,7 @@ class SpectralPostFilterService:
             if action == BypassAction.PASSTHROUGH:
                 np.copyto(out_hop, err_hop, casting="unsafe")
                 self.__m_reverb.m_show_no_reduction()
-                return DspConstants.ZERO
+                return True
             if action == BypassAction.RESUME:
                 if not self.__m_clear_spectra():
                     raise RuntimeError("old sound could not be cleared")
@@ -350,7 +346,7 @@ class SpectralPostFilterService:
             np.multiply(spec_err, self.__m_gain_smooth, out=self.__m_spec_work)
             self.__m_err_stft.m_synthesize_block(self.__m_spec_work, out_hop)
             np.copyto(out_hop, self.__m_path_fade.m_finish_block(err_hop, out_hop))
-            return self.__m_reverb.m_get_reduction_db()
+            return True
         except Exception as exc:
             raise RuntimeError(f"SpectralPostFilter 128-hop failed: {exc}") from exc
         finally:

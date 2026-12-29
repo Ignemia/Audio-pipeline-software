@@ -379,6 +379,7 @@ class TestAecRecoveryAndHowl:
                     dtd_active=False,
                     aligned_ref=ref_sig[idx : idx + 128],
                     linear_erle_db=0.0,
+                    keep_path=False,
                 )
                 outs.append(out_blk.copy())
             in_rms = float(np.sqrt(np.mean(np.square(err_sig[sr // 4 :]))))

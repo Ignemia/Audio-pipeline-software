@@ -281,7 +281,7 @@ class EchoHopProcessor:
                 out_hop=out_hop,
                 stft_required=is_cancelling,
                 dtd_active=self.__m_dtd.m_is_double_talk(),
-                aligned_ref=(self.__m_hop_aligned if is_cancelling else None),
+                aligned_ref=self.__m_hop_aligned,  # read only while cancelling
                 linear_erle_db=erle_db,
                 keep_path=keep_path,
             )

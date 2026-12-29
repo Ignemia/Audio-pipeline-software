@@ -95,16 +95,15 @@ class ResidualEchoSuppressor:
             pass
 
     def m_track_spectra(
-        self, psd_mic: np.ndarray, psd_echo_now: np.ndarray, psd_ref_now: np.ndarray | None
+        self, psd_mic: np.ndarray, psd_echo_now: np.ndarray, psd_ref_now: np.ndarray
     ) -> bool:
-        """Take in the spectra of this hop; psd_ref_now is None while no speaker is used."""
+        """Take in the microphone, echo and speaker spectra of this hop."""
         try:
             OnePoleSmoother.s_BlendInto(
                 self.__m_psd_echo, psd_echo_now, AecConstants.RES_POST_PSD_SMOOTH, self.__m_work
             )
             self.__m_psd_ref_hold *= np.float32(AecConstants.RES_FALLBACK_HOLD_DECAY)
-            if psd_ref_now is not None:
-                np.maximum(psd_ref_now, self.__m_psd_ref_hold, out=self.__m_psd_ref_hold)
+            np.maximum(psd_ref_now, self.__m_psd_ref_hold, out=self.__m_psd_ref_hold)
             return self.__m_track_sub_erle(psd_mic)
         except Exception as exc:
             raise RuntimeError(f"Residual echo spectra failed: {exc}") from exc
