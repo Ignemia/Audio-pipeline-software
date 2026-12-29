@@ -119,7 +119,7 @@ A listener on a call hears "random bursts of clicking sounds" from the app's vir
 - Close the web page during calls, or set the priority of the app's `python.exe` to "High" in Task Manager (lasts until the app is restarted).
 
 #### Planned Resolution Path
-- Raise the priority class of the process at start (`SetPriorityClass` with `HIGH_PRIORITY_CLASS`; `ABOVE_NORMAL` may not be enough, because Windows boosts the foreground game). Small: one class in `src/win32` and one call. The user decides, because it also ranks the app's web work above the game.
+- Raise the priority class of the process at start (`SetPriorityClass` with `HIGH_PRIORITY_CLASS`; `ABOVE_NORMAL` may not be enough, because Windows boosts the foreground game). Small: one class in `src/win32` and one call. It also ranks the app's web work above the game until `KD-079` separates the two. Approved by the maintainer on 2026-12-29.
 - Later: move the web server out of the audio process, or run the sound callbacks in C (Rust stage).
 
 ---
@@ -145,6 +145,7 @@ A listener on a call hears "random bursts of clicking sounds" from the app's vir
 
 #### Planned Resolution Path
 - Blend each block from the previous block's filter and scale to the new one, as SpeexDSP does ("Apply a smooth transition so as to not introduce blocking artifacts", `mdf.c`). Tried in a scratch copy: `26` – `82` events become `1` – `13`, the app's output has no more of them than without the canceller (one of eight cases: 3 more), and the level stays the same. Cost: one or two more inverse FFTs per 128 samples (about 30 µs per 2.7 ms, not optimised). Golden vectors with the canceller change, so this needs approval.
+- New golden vectors for the echo canceller: approved by the maintainer on 2026-12-29, for this change only.
 - Then: pause the canceller while it finds no echo. Check `KD-061` again afterwards.
 
 ---
@@ -171,7 +172,7 @@ A listener on a call hears "random bursts of clicking sounds" from the app's vir
 
 #### Planned Resolution Path
 - Fade out over the last 5 ms before the hole and fade in over 5 ms when the sound returns (small, no extra delay; turns clicks into a soft dip).
-- Raise the fill by 20 ms (`TARGET_FILL_MS`), costs 20 ms of delay against the budget of `KD-067`: user decision.
+- Raise the fill by 20 ms (`TARGET_FILL_MS`), costs 20 ms of delay against the budget of `KD-067`. Approved by the maintainer on 2026-12-29.
 
 ---
 
@@ -195,7 +196,7 @@ A listener on a call hears "random bursts of clicking sounds" from the app's vir
 - None in the app.
 
 #### Planned Resolution Path
-- Ask for about 50 ms instead of `"low"` (one constant, costs about 30 ms of delay: user decision), or play from a C callback that needs no interpreter lock.
+- Ask for about 50 ms instead of `"low"` (one constant, costs about 30 ms of delay; approved by the maintainer on 2026-12-29), or play from a C callback that needs no interpreter lock.
 - Count a hole when two callbacks are further apart than the device buffer, and show it with the dropouts. Small, no delay; do this first.
 
 ---
@@ -246,7 +247,7 @@ A listener on a call hears "random bursts of clicking sounds" from the app's vir
 
 #### Planned Resolution Path
 - Play the raw sound at the level the model used last instead of full level (small, no delay).
-- Default "Extra stability buffer" 20 ms: user decision, costs 20 ms of delay.
+- Default "Extra stability buffer" 20 ms, costs 20 ms of delay. Approved by the maintainer on 2026-12-29.
 - Judge the speed by the hops of one block, not by one hop.
 
 ---
@@ -318,7 +319,10 @@ A listener on a call hears "random bursts of clicking sounds" from the app's vir
 - Put the limiter after the compressor in the node graph, or lower the makeup.
 
 #### Planned Resolution Path
-- Swap the two in the default chain and tell existing users (changes golden vectors: approval needed), or let the output cap reduce the gain smoothly instead of clipping.
+- **Investigate first, change nothing yet** (maintainer, 2026-12-29). Review round 7 compares the two options and recommends one:
+  - the limiter after the compressor in the default chain: changes a decided order, the golden vectors and the sound of existing setups;
+  - an output cap that lowers the level smoothly instead of clipping: works for every chain, but needs lookahead or a soft curve.
+- To answer: how each sounds on loud speech, laughing and shouting, what each costs in delay, what happens to saved chains, and how often the clipping happens with the maintainer's own settings.
 
 ---
 
