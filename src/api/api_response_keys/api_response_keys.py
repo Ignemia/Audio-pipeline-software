@@ -35,6 +35,8 @@ class ApiResponseKeys:
     GRAPH: str = "graph"
     SETTINGS: str = "settings"
     PROFILES: str = "profiles"
+    PROFILE: str = "profile"
+    EARBUDS: str = "earbuds"
     PROFILE_CURRENT: str = "current"
     PROFILE_ID: str = "id"
     PROFILE_TITLE: str = "title"

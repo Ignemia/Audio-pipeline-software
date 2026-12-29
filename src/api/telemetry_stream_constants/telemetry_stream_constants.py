@@ -14,3 +14,5 @@ class TelemetryStreamConstants:
     PACKET_VERSION: int = 1
     THREAD_NAME: str = "SimplyVoiceTelemetryStreamPublisher"
     MSG_CAPACITY: str = "Telemetry stream client limit reached"
+    MSG_UNAVAILABLE: str = "Telemetry stream unavailable"
+    MSG_STATUS: str = "Telemetry stream status"

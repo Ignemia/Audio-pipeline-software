@@ -22,11 +22,6 @@ from src.dsp_inference import (
 class ModelDownloadService:
     """Starts only when the user asks, never implicitly; the HTTP thread only reads state."""
 
-    MSG_RUNNING: str = "A model download is already running"
-    MSG_STARTED: str = "Model download started"
-    MSG_NO_FETCHER: str = "This model cannot be downloaded here"
-    MSG_STATUS: str = "Model status"
-
     def __init__(self, sources: dict[str, ModelDownloadSource]) -> None:
         """Bind how each downloadable model is fetched and loaded, by model id."""
         try:
@@ -62,13 +57,17 @@ class ModelDownloadService:
                     found.m_get_message(), StatusCode.INVALID_PARAMETER, False
                 )
             if model_id not in self.__m_sources:
-                return ServiceResult.s_Err(self.MSG_NO_FETCHER, StatusCode.ERROR, False)
+                return ServiceResult.s_Err(
+                    ModelDownloadConstants.MSG_NO_FETCHER, StatusCode.ERROR, False
+                )
             with self.__m_lock:
                 if any(
                     record.m_state == ModelDownloadState.RUNNING
                     for record in self.__m_records.values()
                 ):
-                    return ServiceResult.s_Err(self.MSG_RUNNING, StatusCode.CONFLICT, False)
+                    return ServiceResult.s_Err(
+                        ModelDownloadConstants.MSG_RUNNING, StatusCode.CONFLICT, False
+                    )
                 self.__m_records[model_id] = ModelDownloadRecord(ModelDownloadState.RUNNING)
                 self.__m_thread = WorkerThread(
                     ModelDownloadConstants.THREAD_NAME, partial(self.__m_run, spec)
@@ -76,7 +75,7 @@ class ModelDownloadService:
                 started = self.__m_thread.m_start()
                 if started.m_is_err():
                     raise RuntimeError(started.m_get_message())
-            return ServiceResult.s_Ok(True, self.MSG_STARTED)
+            return ServiceResult.s_Ok(True, ModelDownloadConstants.MSG_STARTED)
         except Exception as exc:
             with self.__m_lock:
                 self.__m_records[model_id] = ModelDownloadRecord(

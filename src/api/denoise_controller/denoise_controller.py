@@ -7,6 +7,7 @@ from src.api.api_route import ApiRoute
 from src.api.api_route_constants import ApiRouteConstants
 from src.api.api_router import ApiRouter
 from src.api.base_api_controller import BaseApiController
+from src.api.controller_constants import ControllerConstants
 from src.api.enums import HttpMethod
 from src.diagnostics import RuntimeEventCategory
 from src.dsp_core import DenoiseStatus, ServiceResult, StatusCode
@@ -30,8 +31,6 @@ from src.dsp_nodes.denoise import (
 
 class DenoiseController(BaseApiController):
     """Exposes GET /api/denoise/status."""
-
-    MSG_STATUS: str = "Denoise status"
 
     def __init__(
         self,
@@ -150,7 +149,7 @@ class DenoiseController(BaseApiController):
                     ApiResponseKeys.NPU: self.c_Npu(devices),
                     ApiResponseKeys.NODE: self.__m_node(),
                 },
-                self.MSG_STATUS,
+                ControllerConstants.MSG_DENOISE_STATUS,
             )
         except Exception as exc:
             return ServiceResult.s_Err(f"Denoise status failed: {exc}", StatusCode.ERROR)

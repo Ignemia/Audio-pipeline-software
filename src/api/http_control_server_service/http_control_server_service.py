@@ -125,7 +125,7 @@ class HttpControlServerService:
         """Bind port, configure handler, and launch server on a background daemon thread."""
         try:
             if self.__m_status == HttpServerStatus.RUNNING:
-                return ServiceResult.s_Ok(True, "Server is already running")
+                return ServiceResult.s_Ok(True, HttpServerConstants.MSG_ALREADY_RUNNING)
 
             self.__m_status = HttpServerStatus.STARTING
             self.__m_shutdown_flag.clear()
@@ -150,8 +150,9 @@ class HttpControlServerService:
             self.__m_status = HttpServerStatus.RUNNING
             return ServiceResult.s_Ok(
                 True,
-                f"HTTP Server successfully started at {self.m_get_server_url()} "
-                f"serving {self.__m_webapp_dir}",
+                HttpServerConstants.MSG_STARTED.format(
+                    url=self.m_get_server_url(), directory=self.__m_webapp_dir
+                ),
             )
         except Exception as exc:  # also OverflowError for a port outside the range
             for stream in self.__m_streams:
@@ -175,7 +176,7 @@ class HttpControlServerService:
         try:
             if self.__m_server is None or self.__m_status != HttpServerStatus.RUNNING:
                 self.__m_status = HttpServerStatus.STOPPED
-                return ServiceResult.s_Ok(True, "Server is not running")
+                return ServiceResult.s_Ok(True, HttpServerConstants.MSG_NOT_RUNNING)
 
             self.__m_status = HttpServerStatus.STOPPING
             # Before the shutdown flag: the speech hook still has to send its release edge.
@@ -192,7 +193,7 @@ class HttpControlServerService:
             self.__m_server = None
             self.__m_thread = None
             self.__m_status = HttpServerStatus.STOPPED
-            return ServiceResult.s_Ok(True, "HTTP Server successfully stopped")
+            return ServiceResult.s_Ok(True, HttpServerConstants.MSG_STOPPED)
         except Exception as exc:
             self.__m_status = HttpServerStatus.ERROR
             return ServiceResult.s_Err(

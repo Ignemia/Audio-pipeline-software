@@ -6,6 +6,7 @@ from src.api.api_route_constants import ApiRouteConstants
 from src.api.api_router import ApiRouter
 from src.api.base_api_controller import BaseApiController
 from src.api.enums import HttpMethod
+from src.api.model_download_constants import ModelDownloadConstants
 from src.api.model_download_service import ModelDownloadService
 from src.diagnostics import RuntimeEventCategory
 from src.dsp_core import ServiceResult, StatusCode
@@ -59,7 +60,7 @@ class ModelController(BaseApiController):
                 for spec in ModelAssetCatalog.s_All()
             ]
             return ServiceResult.s_Ok(
-                {ApiResponseKeys.MODELS: models}, ModelDownloadService.MSG_STATUS
+                {ApiResponseKeys.MODELS: models}, ModelDownloadConstants.MSG_STATUS
             )
         except Exception as exc:
             return ServiceResult.s_Err(f"Model list failed: {exc}", StatusCode.ERROR)
@@ -76,7 +77,7 @@ class ModelController(BaseApiController):
             if found.m_is_err():
                 return ServiceResult.s_Err(found.m_get_message(), StatusCode.INVALID_PARAMETER)
             return ServiceResult.s_Ok(
-                self.__m_downloads.m_get_status_dict(model_id), ModelDownloadService.MSG_STATUS
+                self.__m_downloads.m_get_status_dict(model_id), ModelDownloadConstants.MSG_STATUS
             )
         except Exception as exc:
             return ServiceResult.s_Err(f"Model status failed: {exc}", StatusCode.ERROR)
@@ -93,7 +94,7 @@ class ModelController(BaseApiController):
             if res.m_is_err():
                 return ServiceResult.s_Err(res.m_get_message(), res.m_get_code())
             return ServiceResult.s_Ok(
-                self.__m_downloads.m_get_status_dict(model_id), ModelDownloadService.MSG_STARTED
+                self.__m_downloads.m_get_status_dict(model_id), ModelDownloadConstants.MSG_STARTED
             )
         except Exception as exc:
             return ServiceResult.s_Err(f"Model download failed: {exc}", StatusCode.ERROR)

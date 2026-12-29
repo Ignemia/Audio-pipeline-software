@@ -170,7 +170,7 @@ class DebugController(BaseApiController):
             if raw is not None:
                 if not raw.isdigit():
                     return ServiceResult.s_Err(
-                        "lines must be a positive integer", code=StatusCode.INVALID_PARAMETER
+                        DebugRouteConstants.MSG_LINES_INVALID, code=StatusCode.INVALID_PARAMETER
                     )
                 lines = int(raw)
             RuntimeLog.s_Flush()
@@ -188,7 +188,7 @@ class DebugController(BaseApiController):
                 ApiResponseKeys.ENTRIES: entries,
                 ApiResponseKeys.PATH: str(path),
             }
-            return ServiceResult.s_Ok(found, "Log tail")
+            return ServiceResult.s_Ok(found, DebugRouteConstants.MSG_LOG_TAIL)
         except Exception as exc:
             return ServiceResult.s_Err(f"Log tail failed: {exc}")
         finally:
@@ -211,7 +211,7 @@ class DebugController(BaseApiController):
             logged = RuntimeLog.s_Info(f"mark: {note}", RuntimeEventCategory.PROBE, note=note)
             RuntimeLog.s_Flush()
             marked: dict[str, object] = {ApiResponseKeys.NOTE: note, ApiResponseKeys.LOGGED: logged}
-            return ServiceResult.s_Ok(marked, "Mark written")
+            return ServiceResult.s_Ok(marked, DebugRouteConstants.MSG_MARK_WRITTEN)
         except Exception as exc:
             return ServiceResult.s_Err(f"Mark failed: {exc}")
         finally:
@@ -223,7 +223,7 @@ class DebugController(BaseApiController):
         """Validate and arm a capture of the requested taps; returns the ARMED manifest."""
         try:
             if self.__m_capture is None:
-                return ServiceResult.s_Err("Captures are not enabled")
+                return ServiceResult.s_Err(DebugRouteConstants.MSG_CAPTURES_DISABLED)
             taps = payload.get(DebugRouteConstants.KEY_TAPS)
             if not isinstance(taps, list) or not all(isinstance(tap, str) for tap in taps):
                 return ServiceResult.s_Err(
@@ -268,12 +268,13 @@ class DebugController(BaseApiController):
         """List stored and active captures (summaries, newest first)."""
         try:
             if self.__m_capture is None:
-                return ServiceResult.s_Err("Captures are not enabled")
+                return ServiceResult.s_Err(DebugRouteConstants.MSG_CAPTURES_DISABLED)
             items = [
                 self.c_Summary(manifest.m_to_dict())
                 for manifest in self.__m_capture.m_list_captures()
             ]
-            return ServiceResult.s_Ok({ApiResponseKeys.CAPTURES: items}, "Captures")
+            listed: dict[str, object] = {ApiResponseKeys.CAPTURES: items}
+            return ServiceResult.s_Ok(listed, DebugRouteConstants.MSG_CAPTURES)
         except Exception as exc:
             return ServiceResult.s_Err(f"Capture listing failed: {exc}")
         finally:
@@ -285,13 +286,13 @@ class DebugController(BaseApiController):
         """Return one capture manifest by id."""
         try:
             if self.__m_capture is None:
-                return ServiceResult.s_Err("Captures are not enabled")
+                return ServiceResult.s_Err(DebugRouteConstants.MSG_CAPTURES_DISABLED)
             capture_id = params.get(DebugRouteConstants.PARAM_CAPTURE_ID, "")
             res = self.__m_capture.m_get_capture(capture_id)
             manifest = res.m_get_data()
             if res.m_is_err() or manifest is None:
                 return ServiceResult.s_Err(res.m_get_message(), code=res.m_get_code())
-            return ServiceResult.s_Ok(manifest.m_to_dict(), "Capture")
+            return ServiceResult.s_Ok(manifest.m_to_dict(), DebugRouteConstants.MSG_CAPTURE)
         except Exception as exc:
             return ServiceResult.s_Err(f"Capture lookup failed: {exc}")
         finally:

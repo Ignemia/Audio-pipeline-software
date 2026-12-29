@@ -9,6 +9,7 @@ from src.api.api_route import ApiRoute
 from src.api.api_route_constants import ApiRouteConstants
 from src.api.api_router import ApiRouter
 from src.api.base_api_controller import BaseApiController
+from src.api.controller_constants import ControllerConstants
 from src.api.enums import HttpMethod
 from src.config import (
     SettingsSchemaConstants,
@@ -22,10 +23,6 @@ from src.dsp_core import ServiceResult, StatusCode
 
 class ProfileController(BaseApiController):
     """Exposes GET /api/profiles and POST /api/profiles/apply."""
-
-    KEY_PROFILE: str = "profile"
-    KEY_EARBUDS: str = "earbuds"
-    MSG_APPLIED: str = "Your microphone is set up"
 
     def __init__(
         self,
@@ -103,8 +100,8 @@ class ProfileController(BaseApiController):
     ) -> ServiceResult[dict[str, object]]:
         """Set up the chain of a profile, or remember that the user keeps their settings."""
         try:
-            profile = UsageProfile.s_TryFromStr(payload.get(self.KEY_PROFILE))
-            earbuds = payload.get(self.KEY_EARBUDS, False)
+            profile = UsageProfile.s_TryFromStr(payload.get(ApiResponseKeys.PROFILE))
+            earbuds = payload.get(ApiResponseKeys.EARBUDS, False)
             if profile in (None, UsageProfile.NOT_ASKED) or not isinstance(earbuds, bool):
                 return ServiceResult.s_Err(
                     SettingsSchemaConstants.MSG_INVALID_PROFILE, StatusCode.INVALID_PARAMETER
@@ -113,7 +110,9 @@ class ProfileController(BaseApiController):
                 applied = self.__m_service.m_apply(profile, earbuds)
             if applied.m_is_err():
                 return applied
-            return ServiceResult.s_Ok(applied.m_get_data() or {}, self.MSG_APPLIED)
+            return ServiceResult.s_Ok(
+                applied.m_get_data() or {}, ControllerConstants.MSG_PROFILE_APPLIED
+            )
         except Exception as exc:
             return ServiceResult.s_Err(f"Profile failed: {exc}")
         finally:

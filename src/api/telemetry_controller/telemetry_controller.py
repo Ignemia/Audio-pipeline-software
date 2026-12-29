@@ -86,11 +86,11 @@ class TelemetryController(BaseApiController):
         """Return stream clients, seq, dropped frames, rate and the Host allow-list."""
         try:
             if self.__m_stream is None:
-                return ServiceResult.s_Err("Telemetry stream unavailable")
+                return ServiceResult.s_Err(TelemetryStreamConstants.MSG_UNAVAILABLE)
             status = self.__m_stream.m_get_status_dict()
             if self.__m_guard is not None:
                 status[ApiResponseKeys.ALLOWED_HOSTS] = sorted(self.__m_guard.m_get_allowed_hosts())
-            return ServiceResult.s_Ok(status, "Telemetry stream status")
+            return ServiceResult.s_Ok(status, TelemetryStreamConstants.MSG_STATUS)
         except Exception as exc:
             return ServiceResult.s_Err(f"Telemetry stream status failed: {exc}")
         finally:

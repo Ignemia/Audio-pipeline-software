@@ -104,7 +104,7 @@ class SimplyVoiceHttpRequestHandler(http.server.BaseHTTPRequestHandler):
         try:
             if self.m_dependencies.m_api_router is None:
                 return self.__m_send_error(
-                    HttpServerConstants.HTTP_NOT_FOUND, "API router not initialized"
+                    HttpServerConstants.HTTP_NOT_FOUND, HttpServerConstants.MSG_NO_API_ROUTER
                 )
             route = self.m_dependencies.m_api_router.m_find_route(method, self.path)
             if route is not None:
@@ -138,7 +138,7 @@ class SimplyVoiceHttpRequestHandler(http.server.BaseHTTPRequestHandler):
         stream_svc = self.m_dependencies.m_browser_audio_stream
         if stream_svc is None:
             return self.__m_send_error(
-                HttpServerConstants.HTTP_NOT_FOUND, "Browser monitor audio stream unavailable"
+                HttpServerConstants.HTTP_NOT_FOUND, HttpServerConstants.MSG_NO_MONITOR_STREAM
             )
 
         session_id = stream_svc.m_begin_session()
@@ -245,7 +245,7 @@ class SimplyVoiceHttpRequestHandler(http.server.BaseHTTPRequestHandler):
         try:
             if self.m_dependencies.m_recording_controller is None:
                 return self.__m_send_error(
-                    HttpServerConstants.HTTP_NOT_FOUND, "Recording service unavailable"
+                    HttpServerConstants.HTTP_NOT_FOUND, HttpServerConstants.MSG_NO_RECORDINGS
                 )
             prefix = ApiRouteConstants.ROUTE_RECORDING_AUDIO_PREFIX
             segment = ApiRouteConstants.ROUTE_RECORDING_AUDIO_SEGMENT
@@ -253,7 +253,7 @@ class SimplyVoiceHttpRequestHandler(http.server.BaseHTTPRequestHandler):
             parts = remainder.split(segment)
             if len(parts) != 2:
                 return self.__m_send_error(
-                    HttpServerConstants.HTTP_NOT_FOUND, "Invalid recording audio path"
+                    HttpServerConstants.HTTP_NOT_FOUND, HttpServerConstants.MSG_BAD_AUDIO_PATH
                 )
 
             rec_id, track_name = parts[0], parts[1]
@@ -270,7 +270,7 @@ class SimplyVoiceHttpRequestHandler(http.server.BaseHTTPRequestHandler):
                 wav_bytes = wav_path.read_bytes()
             except OSError:
                 return self.__m_send_error(
-                    HttpServerConstants.HTTP_INTERNAL_ERROR, "Failed to read WAV recording"
+                    HttpServerConstants.HTTP_INTERNAL_ERROR, HttpServerConstants.MSG_WAV_UNREADABLE
                 )
             return self.m_send_bytes_response(
                 status_code=HttpServerConstants.HTTP_OK,
@@ -320,14 +320,16 @@ class SimplyVoiceHttpRequestHandler(http.server.BaseHTTPRequestHandler):
             static_service = self.m_dependencies.m_static_service
             if static_service is None:
                 self.send_error(
-                    HttpServerConstants.HTTP_INTERNAL_ERROR, "Static service uninitialized"
+                    HttpServerConstants.HTTP_INTERNAL_ERROR,
+                    HttpServerConstants.MSG_NO_STATIC_SERVICE,
                 )
                 return False
 
             asset_path = static_service.m_resolve_asset_path(self.path)
             if asset_path is None:
                 self.send_error(
-                    HttpServerConstants.HTTP_NOT_FOUND, f"Resource not found: {self.path}"
+                    HttpServerConstants.HTTP_NOT_FOUND,
+                    HttpServerConstants.MSG_RESOURCE_NOT_FOUND.format(path=self.path),
                 )
                 return False
 
@@ -339,7 +341,7 @@ class SimplyVoiceHttpRequestHandler(http.server.BaseHTTPRequestHandler):
             content_bytes = static_service.m_read_asset_bytes(asset_path)
             if content_bytes is None:
                 self.send_error(
-                    HttpServerConstants.HTTP_INTERNAL_ERROR, "Failed to read file"
+                    HttpServerConstants.HTTP_INTERNAL_ERROR, HttpServerConstants.MSG_FILE_UNREADABLE
                 )
                 return False
             return self.m_send_bytes_response(
