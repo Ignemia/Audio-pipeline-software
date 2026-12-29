@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import { clampNumber } from '../../../../shared/src/types/common';
-import type { NodeBaseState, VoiceActivityState } from '../../types/pipeline';
+import type { NodeBaseState, SpeechGateNodeState, VoiceActivityState } from '../../types/pipeline';
 import { numOrNull } from '../../workstation/apiValues';
 import { isModelMissing } from '../../workstation/speechGateModelStore';
 import { bridge } from '../../workstation/wsState';
@@ -10,6 +10,8 @@ import { levelPercent, nodeCustomMetrics } from '../../workstation/liveTelemetry
 // Live readout of the SpeechGateNode telemetry (SpeechGateTelemetryKeys): probability meter with
 // open/close markers, FSM state pill, backend, decision latency and fault / model-missing banners.
 const props = defineProps<{ nodeState: NodeBaseState }>();
+/** The same settings, with the values of a set typed. */
+const settings = computed(() => props.nodeState as SpeechGateNodeState);
 /** A probability as a place on the bar. */
 const pct = (p: number): number => clampNumber(p * 100, 0, 100);
 const onPct = computed(() => pct(Number(props.nodeState.onThresh ?? 0.5)).toFixed(1));
@@ -64,7 +66,7 @@ const levelState = computed((): { text: string; cls: string } => {
   return reading.levelOpen ? { text: 'LOUD ENOUGH', cls: 'is-open' } : { text: 'TOO QUIET', cls: 'is-closed' };
 });
 /** Another detector stands in for the chosen one. */
-const isFallback = computed(() => Boolean(live.value && !live.value.modelLoaded && props.nodeState.backend !== 'heuristic'));
+const isFallback = computed(() => Boolean(live.value && !live.value.modelLoaded && settings.value.backend !== 'heuristic'));
 </script>
 
 <template>
@@ -101,7 +103,7 @@ const isFallback = computed(() => Boolean(live.value && !live.value.modelLoaded 
       <span>Inference: <strong id="sgate-live-infer">{{ live && live.inferUs !== null ? `${Math.round(live.inferUs)} µs` : '-- µs' }}</strong></span>
     </div>
     <div v-if="live && live.fault" class="ra-aec-loop-warning">
-      <span>Speech detector fault: the gate follows its fail policy ({{ nodeState.failPolicy === 'fail_closed' ? 'muted' : 'passing audio' }}). Reset by toggling bypass or restarting audio.</span>
+      <span>Speech detector fault: the gate follows its fail policy ({{ settings.failPolicy === 'fail_closed' ? 'muted' : 'passing audio' }}). Reset by toggling bypass or restarting audio.</span>
     </div>
     <div v-else-if="live && isFallback && !isModelMissing" class="ra-aec-loop-warning">
       <span>The chosen detector’s model is not loaded, so “{{ live.backend }}” is in use.</span>

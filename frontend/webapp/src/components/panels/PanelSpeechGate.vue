@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import type { NodeBaseState, NodeId } from '../../types/pipeline';
+import { computed } from 'vue';
+import type { NodeBaseState, NodeId, SpeechGateNodeState } from '../../types/pipeline';
 import { clampNumber } from '../../../../shared/src/types/common';
 import { isModelMissing } from '../../workstation/speechGateModelStore';
 import { isCompact } from '../../workstation/windowLayout';
@@ -13,6 +14,8 @@ import SpeechGateSingingHint from './SpeechGateSingingHint.vue';
 // Popup for SpeechGateNode (plan v2.1 §4, Q5): the "Singing opens gate" toggle sits at the top of
 // Basic mode; Advanced exposes every SpeechGateParamKeys value with the backend's ranges.
 const props = defineProps<{ type: NodeId; nodeState: NodeBaseState; adv: boolean }>();
+/** The same settings, with the values of a set typed. */
+const settings = computed(() => props.nodeState as SpeechGateNodeState);
 /** A node value as a number; the fallback without one. */
 const n = (v: unknown, d = 0): number => (v === undefined || v === null ? d : Number(v));
 /** The number of the slider or field an event came from. */
@@ -139,8 +142,8 @@ function onOnThresh(ev: Event): void {
             <span class="ra-param-name-wrap"><span>Gate Output</span><HelpBtn help-key="sgate_output" /></span>
           </div>
           <div class="ra-seg-options">
-            <button class="ra-seg-opt-btn" :class="{ 'is-active': nodeState.gateMode !== 'observe' }" @click="applyPopupToggle('gateMode', 'gate')">Mute Non-Speech</button>
-            <button class="ra-seg-opt-btn" :class="{ 'is-active': nodeState.gateMode === 'observe' }" @click="applyPopupToggle('gateMode', 'observe')">Detect Only (Pass Audio)</button>
+            <button class="ra-seg-opt-btn" :class="{ 'is-active': settings.gateMode !== 'observe' }" @click="applyPopupToggle('gateMode', 'gate')">Mute Non-Speech</button>
+            <button class="ra-seg-opt-btn" :class="{ 'is-active': settings.gateMode === 'observe' }" @click="applyPopupToggle('gateMode', 'observe')">Detect Only (Pass Audio)</button>
           </div>
         </div>
       </template>
@@ -186,9 +189,9 @@ function onOnThresh(ev: Event): void {
             <span class="ra-param-name-wrap"><span>Detector Backend</span><HelpBtn help-key="sgate_backend" /></span>
           </div>
           <div class="ra-seg-options">
-            <button class="ra-seg-opt-btn" :class="{ 'is-active': nodeState.backend !== 'heuristic' && nodeState.backend !== 'resonant_cnn' }" @click="applyPopupToggle('backend', 'silero_onnx')">Silero VAD (Neural)</button>
-            <button id="btn-sgate-backend-cnn" class="ra-seg-opt-btn" :class="{ 'is-active': nodeState.backend === 'resonant_cnn' }" @click="applyPopupToggle('backend', 'resonant_cnn')">ResonantVAD (Own CNN)</button>
-            <button class="ra-seg-opt-btn" :class="{ 'is-active': nodeState.backend === 'heuristic' }" @click="applyPopupToggle('backend', 'heuristic')">Heuristic (Built&#8209;in)</button>
+            <button class="ra-seg-opt-btn" :class="{ 'is-active': settings.backend !== 'heuristic' && settings.backend !== 'resonant_cnn' }" @click="applyPopupToggle('backend', 'silero_onnx')">Silero VAD (Neural)</button>
+            <button id="btn-sgate-backend-cnn" class="ra-seg-opt-btn" :class="{ 'is-active': settings.backend === 'resonant_cnn' }" @click="applyPopupToggle('backend', 'resonant_cnn')">ResonantVAD (Own CNN)</button>
+            <button class="ra-seg-opt-btn" :class="{ 'is-active': settings.backend === 'heuristic' }" @click="applyPopupToggle('backend', 'heuristic')">Heuristic (Built&#8209;in)</button>
           </div>
         </div>
         <div class="ra-param-card">
@@ -280,8 +283,8 @@ function onOnThresh(ev: Event): void {
             <span class="ra-param-name-wrap"><span>Fail Policy</span><HelpBtn help-key="sgate_fail_policy" /></span>
           </div>
           <div class="ra-seg-options">
-            <button class="ra-seg-opt-btn" :class="{ 'is-active': nodeState.failPolicy !== 'fail_closed' }" @click="applyPopupToggle('failPolicy', 'fail_open')">Fail Open (Pass Audio)</button>
-            <button class="ra-seg-opt-btn" :class="{ 'is-active': nodeState.failPolicy === 'fail_closed' }" @click="applyPopupToggle('failPolicy', 'fail_closed')">Fail Closed (Mute)</button>
+            <button class="ra-seg-opt-btn" :class="{ 'is-active': settings.failPolicy !== 'fail_closed' }" @click="applyPopupToggle('failPolicy', 'fail_open')">Fail Open (Pass Audio)</button>
+            <button class="ra-seg-opt-btn" :class="{ 'is-active': settings.failPolicy === 'fail_closed' }" @click="applyPopupToggle('failPolicy', 'fail_closed')">Fail Closed (Mute)</button>
           </div>
         </div>
         <div class="ra-param-card ra-param-card--wide">

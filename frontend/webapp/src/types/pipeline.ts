@@ -112,6 +112,20 @@ export interface FaultedNode {
 
 /** A speech detector; mirrors VadBackendId in src/dsp_nodes/speech_gate/enums.py. */
 export type VadBackendId = 'silero_onnx' | 'resonant_cnn' | 'heuristic';
+/** What the speech gate does with the audio; mirrors GateOutputMode of the same file. */
+export type SpeechGateMode = 'gate' | 'observe';
+/** What the speech gate does without a detector; mirrors FailPolicy of the same file. */
+export type SpeechGateFailPolicy = 'fail_open' | 'fail_closed';
+/** A speech gate preset; mirrors SpeechGatePresetId of the same file. */
+export type SpeechGatePresetId = 'conversation' | 'noisy_desk' | 'whisper_sensitive' | 'fast_ptt' | 'custom';
+
+/** The settings of the speech gate whose values are one of a set. */
+export interface SpeechGateNodeState extends NodeBaseState {
+  preset?: SpeechGatePresetId;
+  gateMode?: SpeechGateMode;
+  failPolicy?: SpeechGateFailPolicy;
+  backend?: VadBackendId;
+}
 
 /** The phase of the noise gate; mirrors GateState in src/dsp_nodes/gate/enums.py. */
 export type GateState = 'CLOSED' | 'ATTACK' | 'OPEN' | 'HOLD' | 'RELEASE';

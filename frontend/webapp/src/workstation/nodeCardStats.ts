@@ -3,7 +3,7 @@
 import { denoiseEngineName, denoiseStrengthText } from '../constants/denoiseConstants';
 import { GATE_STATE_LOOKS } from '../constants/gateStates';
 import { AecUiConstants, AncUiConstants } from '../constants/dspUiConstants';
-import type { GateState, NodeBaseState, NodeId } from '../types/pipeline';
+import type { GateState, NodeBaseState, NodeId, SpeechGateNodeState } from '../types/pipeline';
 import { num, numOrNull, record, text } from './apiValues';
 import { aecWords, detectorName, SAVED_ROW_TEXTS, type SavedValues } from './cardValueTexts';
 import type { DenoiseHealth } from './denoiseApi';
@@ -100,7 +100,7 @@ function denoiseView(nodeState: NodeBaseState): CardView {
 /** The badge of the speech gate as it is set. */
 function speechGateBadge(nodeState: NodeBaseState): string {
   if (nodeState.bypassed) return 'BYPASS';
-  return nodeState.gateMode === 'observe' ? 'OBSERVE' : 'VAD';
+  return (nodeState as SpeechGateNodeState).gateMode === 'observe' ? 'OBSERVE' : 'VAD';
 }
 
 /** Badge and colour of the output: whether the voice reaches a virtual input. */
@@ -310,7 +310,8 @@ function liveDetector(
   isModelMissing: boolean,
 ): Partial<CardRow> {
   const name = detectorName(active);
-  if (nodeState.backend === 'heuristic' || !isModelMissing) return { value: name };
+  const chosen = (nodeState as SpeechGateNodeState).backend;
+  if (chosen === 'heuristic' || !isModelMissing) return { value: name };
   return { value: `${name} (fallback)`, color: 'var(--status-amber)' };
 }
 
