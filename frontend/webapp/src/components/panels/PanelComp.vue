@@ -41,14 +41,14 @@ function outputLevel(reading: Metrics | null, telem: Record<string, unknown>): n
 
 /** A whisper boost in one word. */
 function whisperWord(boostDb: number): string {
-  if (boostDb >= 8) return 'Heavy';
-  return boostDb >= 4 ? 'Moderate' : 'Gentle';
+  if (boostDb >= CompressorUiConstants.HEAVY_WHISPER_BOOST_DB) return 'Heavy';
+  return boostDb >= CompressorUiConstants.MODERATE_WHISPER_BOOST_DB ? 'Moderate' : 'Gentle';
 }
 
 /** A yell clamp in one word. */
 function yellWord(amountPct: number): string {
-  if (amountPct >= 75) return 'Iron Clamp';
-  return amountPct >= 45 ? 'Heavy' : 'Balanced';
+  if (amountPct >= CompressorUiConstants.IRON_CLAMP_YELL_TAME_PCT) return 'Iron Clamp';
+  return amountPct >= CompressorUiConstants.HEAVY_YELL_TAME_PCT ? 'Heavy' : 'Balanced';
 }
 
 /** One frame of the level display: live values, or an example while there are none. */
@@ -67,7 +67,8 @@ function frame(): void {
       if (typeof boost === 'number') liveWhisper.value = `+${boost.toFixed(1)} dB`;
       if (typeof fullReading.gain_reduction_db === 'number') {
         liveScream.value = `${fullReading.gain_reduction_db.toFixed(1)} dB`;
-        livePill.value = fullReading.gain_reduction_db < -0.3 ? '● Compressing' : '● Live Signal';
+        const isCompressing = fullReading.gain_reduction_db < CompressorUiConstants.COMPRESSING_GAIN_REDUCTION_DB;
+        livePill.value = isCompressing ? '● Compressing' : '● Live Signal';
       }
     }
   } else {

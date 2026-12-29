@@ -14,6 +14,8 @@ export class LevelMeterUiConstants {
   static FLOOR_DBFS = -80.0;
   /** Stands for a level that nothing reports. */
   static NO_LEVEL_DBFS = -120.0;
+  /** A peak this close to full scale counts as clipping. */
+  static CLIP_PEAK_DBFS = -0.05;
 }
 
 /** Numbers of the reference microphone and noise cancelling cards. */
@@ -134,6 +136,14 @@ export class CompressorUiConstants {
 
   /** The level display of Basic: its bar starts here, and at or below it the text says silence. */
   static METER_FLOOR_DB = -60.0;
+  /** A smaller reduction is not worth calling "Compressing". */
+  static COMPRESSING_GAIN_REDUCTION_DB = -0.3;
+  /** From these boosts the whisper lift is called "Moderate" and "Heavy". */
+  static MODERATE_WHISPER_BOOST_DB = 4;
+  static HEAVY_WHISPER_BOOST_DB = 8;
+  /** From these amounts the yell limit is called "Heavy" and "Iron Clamp". */
+  static HEAVY_YELL_TAME_PCT = 45;
+  static IRON_CLAMP_YELL_TAME_PCT = 75;
 
   // CompressorTelemetryKeys consumed by the popup readouts
   static TELEM_INPUT_DBFS = 'input_dbfs';
@@ -179,6 +189,10 @@ export class LimiterUiConstants {
   static SMOOTH_RELEASE_MS = 75.0;
   static SMOOTH_LOOKAHEAD_MS = 3.0;
   static SMOOTH_HOLD_MS = 1.0;
+  /** A state without a reaction mode counts as fast up to this much above the fast release. */
+  static REACTION_GUESS_MARGIN_MS = 5.0;
+  /** A peak this close under the ceiling counts as limited. */
+  static LIMITING_MARGIN_DB = 0.1;
 
   // LimiterTelemetryKeys consumed by the popup readouts
   static TELEM_GAIN_REDUCTION_DB = 'gain_reduction_db';

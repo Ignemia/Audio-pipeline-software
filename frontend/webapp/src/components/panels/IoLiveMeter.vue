@@ -17,7 +17,7 @@ const view = computed(() => {
   const clipCount = Number(custom.clipped_samples || 0);
   let led = 'SAFE';
   let cls = 'is-active';
-  if (custom.is_clipping || peakDb >= -0.05) {
+  if (custom.is_clipping || peakDb >= LevelMeterUiConstants.CLIP_PEAK_DBFS) {
     led = clipCount > 0 ? `CLIPPING (${clipCount})` : 'CLIPPING';
     cls = 'is-clip';
   } else if (custom.cap_engaged) {

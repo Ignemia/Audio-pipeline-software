@@ -18,7 +18,7 @@ const val = (ev: Event): string => (ev.target as HTMLInputElement).value;
 const ceil = computed(() => (props.nodeState.ceiling !== undefined ? Number(props.nodeState.ceiling) : LimiterUiConstants.DEFAULT_CEILING_DB));
 const rMode = computed(() => {
   if (props.nodeState.reactionMode) return String(props.nodeState.reactionMode);
-  return Number(props.nodeState.release) <= LimiterUiConstants.FAST_RELEASE_MS + 5 ? 'fast' : 'smooth';
+  return Number(props.nodeState.release) <= LimiterUiConstants.FAST_RELEASE_MS + LimiterUiConstants.REACTION_GUESS_MARGIN_MS ? 'fast' : 'smooth';
 });
 const release = computed(() => num(props.nodeState.release, LimiterUiConstants.DEFAULT_RELEASE_MS));
 const lookahead = computed(() => num(props.nodeState.lookahead, LimiterUiConstants.DEFAULT_LOOKAHEAD_MS));
@@ -51,7 +51,7 @@ function frame(): void {
     const outTp = limiterReading ? limiterReading[LimiterUiConstants.TELEM_OUTPUT_TRUE_PEAK_DBTP] : null;
     if (typeof outTp === 'number') peakDb = outTp;
     else if (typeof telem.output_peak_dbfs === 'number') peakDb = telem.output_peak_dbfs;
-    isLimiting = Boolean(limiterReading && limiterReading[LimiterUiConstants.TELEM_IS_LIMITING]) || peakDb >= ceilingDb - 0.1;
+    isLimiting = Boolean(limiterReading && limiterReading[LimiterUiConstants.TELEM_IS_LIMITING]) || peakDb >= ceilingDb - LimiterUiConstants.LIMITING_MARGIN_DB;
     const reduction = limiterReading ? limiterReading[LimiterUiConstants.TELEM_GAIN_REDUCTION_DB] : null;
     grDb = typeof reduction === 'number' ? Math.abs(reduction) : Math.max(0, peakDb - ceilingDb);
   } else {
