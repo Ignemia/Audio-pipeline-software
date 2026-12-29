@@ -1,6 +1,11 @@
 """GpuAdapterProbe: vendor mapping, copies of a card and safe behaviour off Windows (M16)."""
 
-from src.dsp_inference import GpuAdapterInfo, GpuAdapterProbe, GpuVendor
+from src.dsp_inference import (
+    GpuAdapterInfo,
+    GpuAdapterProbe,
+    GpuVendor,
+    InferenceConstants,
+)
 from src.dsp_inference.gpu_bus_locator import GpuBusLocator
 
 
@@ -8,12 +13,20 @@ class TestGpuAdapterProbe:
     """Hardware detection drives which devices the app offers."""
 
     def test_vendors_and_listing(self) -> None:
-        """Known PCI ids map to their vendor; listing never raises."""
+        """Known PCI ids map to their vendor; every listed card is fully described."""
         try:
             assert GpuAdapterProbe.c_VendorFromPciId(0x10DE) == GpuVendor.NVIDIA
             assert GpuAdapterProbe.c_VendorFromPciId(0x1002) == GpuVendor.AMD
             assert GpuAdapterProbe.c_VendorFromPciId(0x1234) == GpuVendor.OTHER
-            assert isinstance(GpuAdapterProbe().m_list_adapters(), tuple)
+            cards = GpuAdapterProbe().m_list_adapters()  # none without a graphics card
+            assert len({card.m_index for card in cards}) == len(cards)
+            for card in cards:
+                assert 0 <= card.m_index < InferenceConstants.DXGI_MAX_ADAPTERS
+                assert card.m_name and card.m_name == card.m_name.strip()
+                assert isinstance(card.m_vendor, GpuVendor) and card.m_vram_mb >= 0
+                vendor = int(card.m_model_key.split("-")[0], 16)
+                assert GpuAdapterProbe.c_VendorFromPciId(vendor) == card.m_vendor
+                assert vendor != InferenceConstants.PCI_VENDOR_MICROSOFT
         except Exception:
             raise
         finally:

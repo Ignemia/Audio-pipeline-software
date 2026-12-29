@@ -47,4 +47,4 @@ class TestGpuSchedulingPriority:
         except Exception:
             raise
         finally:
-            pass
+            priority.m_apply(False)  # a failed assert must not leave the test run on High
