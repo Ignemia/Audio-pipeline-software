@@ -12,8 +12,6 @@ class SpectrumStreamConstants:
     PACKET_VERSION: int = 1
     STREAM_RATE_HZ: float = 30.0
     LEVEL_DECIMALS: int = 1
-    KEY_V: str = "v"
-    KEY_SEQ: str = "seq"
     KEY_ACTIVE: str = "active"
     KEY_FREQS_HZ: str = "freqs_hz"
     KEY_BEFORE_DB: str = "before_db"

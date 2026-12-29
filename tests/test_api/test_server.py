@@ -1,5 +1,6 @@
 """Integration tests for live HTTP control server startup, delivery, and shutdown."""
 
+import json
 import re
 import socket
 import socketserver
@@ -198,6 +199,23 @@ class TestHttpControlServerLifecycle:
             raise
         finally:
             server.m_stop()
+
+    def test_answers_send_non_finite_numbers_as_null(self) -> None:
+        """A browser cannot parse Infinity or NaN, so no REST answer may carry them."""
+        try:
+            handler = object.__new__(SimplyVoiceHttpRequestHandler)
+            handler.send_response = MagicMock()
+            handler.send_header = MagicMock()
+            handler.end_headers = MagicMock()
+            handler.wfile = MagicMock()
+            payload: dict[str, object] = {"gain": float("inf"), "levels": [float("nan"), 1.5]}
+            assert handler.m_send_json_response(200, payload)
+            sent = handler.wfile.write.call_args.args[0]
+            assert json.loads(sent) == {"gain": None, "levels": [None, 1.5]}
+        except Exception:
+            raise
+        finally:
+            pass
 
     def test_handler_disconnect_and_write_failure_close_connection(self) -> None:
         """ConnectionAbortedError in handle_one_request and write failures close the socket."""

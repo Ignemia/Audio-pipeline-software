@@ -53,6 +53,7 @@ from src.api.vad_health_reporter import VadHealthReporter
 from src.api.vad_hook_broadcaster_service import VadHookBroadcasterService
 from src.api.vad_hook_constants import VadHookConstants
 from src.api.vad_hook_controller import VadHookController
+from src.api.wire_json_encoder import WireJsonEncoder
 from src.common import NodeIdNormalizer
 
 __all__ = [
@@ -113,4 +114,5 @@ __all__ = [
     "VadHookBroadcasterService",
     "VadHookConstants",
     "VadHookController",
+    "WireJsonEncoder",
 ]

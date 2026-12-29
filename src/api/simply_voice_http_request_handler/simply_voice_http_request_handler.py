@@ -2,7 +2,6 @@
 
 import http.server
 import io
-import json
 import socket
 import time
 from typing import Any, ClassVar
@@ -18,6 +17,7 @@ from src.api.mime_type_catalog import MimeTypeCatalog
 from src.api.sse_client_channel import SsePopOutcome
 from src.api.sse_packet_serializer import SsePacketSerializer
 from src.api.sse_stream_constants import SseStreamConstants
+from src.api.wire_json_encoder import WireJsonEncoder
 from src.common import UrlPath
 from src.diagnostics import ApiActionLogger, RuntimeEventCategory
 from src.dsp_core import DspBaseConstants, ServiceResult
@@ -454,7 +454,7 @@ class SimplyVoiceHttpRequestHandler(http.server.BaseHTTPRequestHandler):
     ) -> bool:
         """Send a JSON HTTP response."""
         try:
-            json_bytes = json.dumps(payload, indent=2).encode("utf-8")
+            json_bytes = WireJsonEncoder.s_Encode(payload, indent=2).encode("utf-8")
             return self.m_send_bytes_response(
                 status_code=status_code,
                 content_type=MimeTypeCatalog.MIME_MAP[".json"],
