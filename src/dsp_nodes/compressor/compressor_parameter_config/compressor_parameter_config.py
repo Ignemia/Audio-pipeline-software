@@ -1,6 +1,7 @@
 """Encapsulated parameter store and bounds catalog for CompressorNode."""
 
-from src.dsp_core import FloatParamSpec, NodeConfigMode
+from src.dsp_core import FloatParamSpec, NodeConfigMode, ServiceResult, StatusCode
+from src.dsp_math import DspPrimitiveConstants, DspValueValidator
 from src.dsp_nodes.compressor.compressor_constants import CompressorConstants
 from src.dsp_nodes.compressor.compressor_macro_mapper import CompressorMacroMapper
 from src.dsp_nodes.compressor.compressor_param_keys import CompressorParamKeys
@@ -104,6 +105,61 @@ class CompressorParameterConfig:
             )
         except Exception as exc:
             raise RuntimeError(f"Profile resolution failed: {exc}") from exc
+        finally:
+            pass
+
+    @staticmethod
+    def s_Parse(param_name: str, value: object) -> ServiceResult[object]:
+        """Return the value as it is shown under its key, or the reason of the refusal.
+
+        A name the compressor has no rule for keeps its value.
+        """
+        try:
+            spec = CompressorParameterConfig.s_FloatParamSpecs().get(param_name)
+            if spec is not None:
+                parsed = DspValueValidator.s_ParseFiniteFloat(
+                    value, spec.m_minimum, spec.m_maximum, spec.m_message
+                )
+            elif param_name == CompressorParamKeys.AUTO_RELEASE:
+                parsed = DspValueValidator.s_ParseBool(
+                    value, DspPrimitiveConstants.MSG_INVALID_PARAM_BOOL.format(name=param_name)
+                )
+            elif param_name == CompressorParamKeys.DETECT_MODE:
+                mode = CompressorDetectMode.s_TryFromStr(value)
+                if mode is None:
+                    return ServiceResult.s_Err(
+                        CompressorConstants.MSG_INVALID_DETECT_MODE,
+                        code=StatusCode.INVALID_PARAMETER,
+                    )
+                return ServiceResult.s_Ok(mode.value)
+            else:
+                return ServiceResult.s_Ok(value)
+            if parsed.m_is_err() or parsed.m_get_data() is None:
+                return ServiceResult.s_Err(parsed.m_get_message(), code=parsed.m_get_code())
+            return ServiceResult.s_Ok(parsed.m_get_data())
+        except Exception as exc:
+            return ServiceResult.s_Err(
+                f"Compressor parameter check failed: {exc}", code=StatusCode.INVALID_PARAMETER
+            )
+        finally:
+            pass
+
+    def m_store(self, param_name: str, parsed: object) -> bool:
+        """Keep a value that s_Parse returned; False if the compressor has no such setting."""
+        try:
+            spec = self.s_FloatParamSpecs().get(param_name)
+            if spec is not None:
+                setattr(self, spec.m_field, parsed)
+                return True
+            if param_name == CompressorParamKeys.AUTO_RELEASE:
+                self.m_auto_release = bool(parsed)
+                return True
+            if param_name == CompressorParamKeys.DETECT_MODE:
+                self.m_detect_mode = CompressorDetectMode(parsed)
+                return True
+            return False
+        except Exception:
+            return False
         finally:
             pass
 
