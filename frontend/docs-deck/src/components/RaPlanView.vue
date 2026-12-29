@@ -54,30 +54,30 @@ function resetSelection(): void {
   activeStep.value = undefined;
 }
 
-watch(
-  () => props.milestoneId,
-  async (id) => {
-    /** False once another milestone was chosen while this one loaded. */
-    const isCurrent = (): boolean => props.milestoneId === id;
-    state.value = 'loading';
-    failedFiles.value = [];
-    selected.value = undefined;
-    activeStep.value = undefined;
-    try {
-      const result = await loadPlanDocsLazy(id);
-      if (!isCurrent()) return;
-      docs.value = result.docs;
-      failedFiles.value = result.failed;
-      state.value = loadStateOf(result);
-      resetSelection();
-    } catch {
-      if (!isCurrent()) return;
-      docs.value = [];
-      state.value = 'error';
-    }
-  },
-  { immediate: true }
-);
+/** Load the plans of the chosen milestone; also run again by "Try again". */
+async function loadPlans(): Promise<void> {
+  const id = props.milestoneId;
+  /** False once another milestone was chosen while this one loaded. */
+  const isCurrent = (): boolean => props.milestoneId === id;
+  state.value = 'loading';
+  failedFiles.value = [];
+  selected.value = undefined;
+  activeStep.value = undefined;
+  try {
+    const result = await loadPlanDocsLazy(id);
+    if (!isCurrent()) return;
+    docs.value = result.docs;
+    failedFiles.value = result.failed;
+    state.value = loadStateOf(result);
+    resetSelection();
+  } catch {
+    if (!isCurrent()) return;
+    docs.value = [];
+    state.value = 'error';
+  }
+}
+
+watch(() => props.milestoneId, loadPlans, { immediate: true });
 
 // another plan of the same milestone was chosen: select one of its classes
 watch(() => doc.value?.task_id, resetSelection);
@@ -95,7 +95,10 @@ const statusTone = computed<PillTone>(() => (doc.value ? STATUS_TONE[doc.value.s
 <template>
   <div v-if="state === 'loading'" class="ra-deck-card">Loading plan data…</div>
   <div v-else-if="state === 'none'" class="ra-deck-card">No plan data for this milestone (docs/deck_data/plans/).</div>
-  <div v-else-if="state === 'error' || !doc" class="ra-deck-card">Plan data failed to load.</div>
+  <div v-else-if="state === 'error' || !doc" class="ra-deck-card" role="alert">
+    <span>Plan data failed to load.</span>
+    <button type="button" class="ra-btn ra-btn--sm" @click="loadPlans">Try again</button>
+  </div>
   <div v-else class="ra-ctrl-stack">
     <div v-if="failedFiles.length > 0" class="ra-deck-card ra-text-dim">Some plan files failed to load: {{ failedFiles.join(', ') }}</div>
     <div v-if="docs.length > 1" class="ra-plan-chip-row">
