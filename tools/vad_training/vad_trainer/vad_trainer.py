@@ -5,6 +5,7 @@ from typing import Any
 
 import numpy as np
 
+from src.common import AtomicFileWriter
 from src.dsp_core import ServiceResult, StatusCode
 from tools.vad_training.resonant_vad_cnn import ResonantVadCnn
 from tools.vad_training.torch_module_host import TorchModuleHost
@@ -89,15 +90,10 @@ class VadTrainer:
                 self.m_history.append({"epoch": float(epoch), "train": train_loss, "val": val})
                 score = (0, val) if self.__m_val.m_size() > 0 else (1, train_loss)
                 if np.isfinite(score[1]) and score <= best:
+                    if best[0] == 2:
+                        self.m_keep_previous(path)
                     best = score
-                    torch.save(
-                        {
-                            "state_dict": container.state_dict(),
-                            "config": self.__m_model.m_get_config(),
-                            "val_loss": val,
-                        },
-                        path,
-                    )
+                    self.m_save_checkpoint(path, val)
             if best[0] == 2:
                 return ServiceResult.s_Err("no epoch had a finite loss", StatusCode.ERROR)
             kind = "validation" if best[0] == 0 else "training (validation split is empty)"
@@ -108,6 +104,37 @@ class VadTrainer:
             return ServiceResult.s_Err(f"Training failed: {exc}", StatusCode.ERROR)
         finally:
             pass
+
+    def m_keep_previous(self, path: Path) -> Path | None:
+        """Rename the checkpoint of an earlier run to the next free number; None without one."""
+        try:
+            if not path.exists():
+                return None
+            number = 1
+            while (kept := path.with_name(f"{path.stem}_{number}{path.suffix}")).exists():
+                number += 1
+            AtomicFileWriter.s_Replace(path, kept)
+            return kept
+        except Exception as exc:
+            raise RuntimeError(f"Keeping the earlier checkpoint failed: {exc}") from exc
+        finally:
+            pass
+
+    def m_save_checkpoint(self, path: Path, val_loss: float) -> bool:
+        """Write beside path and then replace it, so a failed save keeps the best model so far."""
+        temp = path.with_name(f".saving-{path.name}")
+        try:
+            content = {
+                "state_dict": self.__m_model.m_get_container().state_dict(),
+                "config": self.__m_model.m_get_config(),
+                "val_loss": val_loss,
+            }
+            self.__m_host.m_require("torch").save(content, temp)
+            return AtomicFileWriter.s_Replace(temp, path)
+        except Exception as exc:
+            raise RuntimeError(f"Saving the checkpoint failed: {exc}") from exc
+        finally:
+            temp.unlink(missing_ok=True)
 
     def __m_run_epoch(self, container: Any, optimizer: Any, rng: np.random.Generator) -> float:
         """One shuffled pass over the training split; returns the mean batch loss (NaN if none)."""
