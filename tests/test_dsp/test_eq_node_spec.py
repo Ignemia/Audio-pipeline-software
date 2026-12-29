@@ -113,6 +113,26 @@ class TestEqNodeSpec:
         finally:
             pass
 
+    def test_r16_running_copy_follows_the_live_curve(self) -> None:
+        """EQ-R16: a later change of the live node reaches the copy, which needs no thread."""
+        try:
+            noise = self.c_Noise()
+            node = EqProbe.c_Configured(list(EqProbe.BANDS_10), [6.0] * 10)
+            clone = node.m_create_audition_clone()
+            assert clone.m_start_async_worker().m_is_ok()
+            assert not clone.m_is_async_worker_running()
+            first = EqProbe.c_Run(node, noise)
+            np.testing.assert_array_equal(EqProbe.c_Run(clone, noise), first)
+            assert node.m_apply_parameter_batch({"gains": [-6.0] * 10}).m_is_ok()
+            changed = EqProbe.c_Run(node, noise)
+            np.testing.assert_array_equal(EqProbe.c_Run(clone, noise), changed)
+            assert np.max(np.abs(changed[-1000:])) < np.max(np.abs(first[-1000:]))
+            assert clone.m_stop_async_worker().m_is_ok()
+        except Exception:
+            raise
+        finally:
+            pass
+
     @pytest.mark.parametrize(
         ("key", "value"),
         [

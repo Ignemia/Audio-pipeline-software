@@ -171,6 +171,60 @@ class TestEqTransitions:
             release.set()
             worker.m_stop()
 
+    def test_stopping_the_worker_designs_what_it_had_not_reached(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """A change still waiting at the stop is heard afterwards."""
+        node = EqProbe.c_Configured(list(EqProbe.BANDS_10), self.c_OneBand(0.0))
+        release = threading.Event()
+        try:
+            busy = threading.Event()
+            original_design = EqDesigner.s_Design
+            original_stop = WorkerThread.m_stop
+
+            def held_design(settings: Any, sample_rate: int) -> Any:
+                """Hold the first design until the stop."""
+                try:
+                    busy.set()
+                    release.wait(5.0)
+                    return original_design(settings, sample_rate)
+                except Exception:
+                    raise
+                finally:
+                    pass
+
+            def release_and_stop(thread: WorkerThread, timeout_s: float) -> ServiceResult[bool]:
+                """Release it only after the queue was dropped."""
+                try:
+                    release.set()
+                    return original_stop(thread, timeout_s)
+                except Exception:
+                    raise
+                finally:
+                    pass
+
+            monkeypatch.setattr(EqDesigner, "s_Design", staticmethod(held_design))
+            monkeypatch.setattr(WorkerThread, "m_stop", release_and_stop)
+            assert node.m_start_async_worker().m_is_ok()
+            assert node.m_apply_parameter_batch({"gains": self.c_OneBand(6.0)}).m_is_ok()
+            assert busy.wait(5.0)
+            assert node.m_apply_parameter_batch({"gains": self.c_OneBand(-12.0)}).m_is_ok()
+            assert node.m_stop_async_worker().m_is_ok()
+            assert not node.m_is_async_worker_running()
+            assert node.m_reset()
+            tone = np.random.default_rng(9).uniform(-0.3, 0.3, 4800).astype(np.float32)
+            EqProbe.c_Run(node, tone)  # take the newest design and finish a fade
+            assert node.m_reset()
+            expected = EqProbe.c_Configured(list(EqProbe.BANDS_10), self.c_OneBand(-12.0))
+            np.testing.assert_allclose(
+                EqProbe.c_Run(node, tone), EqProbe.c_Run(expected, tone), atol=1e-6
+            )
+        except Exception:
+            raise
+        finally:
+            release.set()
+            node.m_stop_async_worker()
+
     def test_an_audition_copy_designs_nothing(self, monkeypatch: pytest.MonkeyPatch) -> None:
         """EQ-R12: the copy is made on the audio thread, so making it must not design."""
         try:
