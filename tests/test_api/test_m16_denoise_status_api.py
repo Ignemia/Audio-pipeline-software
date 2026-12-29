@@ -1,11 +1,15 @@
 """GET /api/denoise/status (M16): what runs, why, and how hard it works."""
 
+import time
 from typing import Any
+
+import numpy as np
 
 from src.api import ApiRouter, DenoiseController, HttpMethod
 from src.app.denoise_api_wiring import DenoiseApiWiring
 from src.dsp_graph import AudioGraphService
 from src.dsp_inference import GpuVendor, InferenceDeviceCatalog, InworldRuntimeState
+from src.dsp_nodes.denoise import DenoiseNode
 from tests.support.denoise_harness import DenoiseHarness
 from tests.support.fake_denoise_engine import FakeDenoiseEngine
 from tests.support.fake_denoise_engine_factory import FakeDenoiseEngineFactory
@@ -103,6 +107,41 @@ class TestDenoiseStatusApi:
             raise
         finally:
             pass
+
+    @staticmethod
+    def c_PlayUntil(node: DenoiseNode, graph: AudioGraphService, health: str) -> bool:
+        """Play blocks until the status route's node report shows this health, at most 20 s."""
+        try:
+            deadline = time.monotonic() + 20.0
+            while time.monotonic() < deadline:
+                node.m_process(np.zeros(DenoiseHarness.HOP, np.float32))
+                if DenoiseApiWiring.s_RetryLoadAndGetNodeStatus(graph)["health"] == health:
+                    return True
+                time.sleep(0.01)
+            return False
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_a_model_downloaded_later_is_loaded_after_a_status_request(self) -> None:
+        """The report of the node in the graph comes back, and its request lets it try again."""
+        factory = FakeDenoiseEngineFactory(None)
+        node = DenoiseNode(engine_factory=factory)
+        try:
+            graph = AudioGraphService()
+            graph.m_register_node(node)
+            assert node.m_start_async_worker().m_is_ok()
+            assert self.c_PlayUntil(node, graph, "missing_model")
+            assert factory.m_created == []
+
+            factory.m_engine = FakeDenoiseEngine()
+            assert self.c_PlayUntil(node, graph, "running")
+            assert len(factory.m_created) == 1
+        except Exception:
+            raise
+        finally:
+            node.m_stop_async_worker()
 
     def test_live_status_from_running_node(self) -> None:
         """Engine, health, timing, late share and delay come from the node, not from guesses."""
