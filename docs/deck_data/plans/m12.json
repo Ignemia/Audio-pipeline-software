@@ -67,7 +67,7 @@
       "methods": [
         {
           "name": "s_ComputeUpwardBoostInto",
-          "signature": "(rms_db: np.ndarray, out_up: np.ndarray, block_length: int, max_boost_db: float, ratio_up: float, thresh_up_db: float, floor_db: float, cutoff_db: float, scratch: np.ndarray, mask: np.ndarray) -> int",
+          "signature": "(rms_db: np.ndarray, out_up: np.ndarray, block_length: int, max_boost_db: float, ratio_up: float, thresh_up_db: float, floor_db: float=CompressorConstants.UPWARD_FLOOR_DB, cutoff_db: float=CompressorConstants.UPWARD_CUTOFF_DB, *, scratch: np.ndarray, mask: np.ndarray) -> int",
           "doc": "Compute 3-zone noise-safe raised-cosine upward boost (>= 0 dB) into out_up[:n]."
         }
       ]
@@ -104,17 +104,17 @@
       "methods": [
         {
           "name": "m_configure",
-          "signature": "(sample_rate: int, mode: CompressorDetectMode, rms_window_ms: float) -> bool",
+          "signature": "(sample_rate: int, mode: LevelDetectMode, rms_window_ms: float) -> bool",
           "doc": "Update downward RMS/Peak and upward 28 ms RMS one-pole filter coefficients."
         },
         {
           "name": "m_detect_downward_db_into",
-          "signature": "(sc: np.ndarray, out_db: np.ndarray, count: int) -> int",
+          "signature": "(sidechain: np.ndarray, out_db: np.ndarray, count: int) -> int",
           "doc": "Compute per-sample downward level (dBFS) into out_db[:count] via RMS or Peak."
         },
         {
           "name": "m_detect_upward_rms_db_into",
-          "signature": "(sc: np.ndarray, out_db: np.ndarray, count: int) -> int",
+          "signature": "(sidechain: np.ndarray, out_db: np.ndarray, count: int) -> int",
           "doc": "Compute independent 28 ms slow-RMS level (dBFS) into out_db[:count]."
         },
         {
@@ -279,7 +279,7 @@
       "methods": [
         {
           "name": "m_configure",
-          "signature": "(sample_rate: int, fade_ms: float) -> bool",
+          "signature": "(sample_rate: int) -> bool",
           "doc": "Rebuild ramp tables for rate or duration and cancel running transition."
         },
         {
@@ -325,7 +325,7 @@
       "change": "existing",
       "layer": "dsp_output_controls",
       "module": "src/dsp_output_controls/limiter_geometry_coordinator/limiter_geometry_coordinator.py",
-      "doc": "Owns window sizing, delay alignment, and fade-out/refill/fade-in transitions.",
+      "doc": "Owns window sizing, delay alignment, and fade-out/refill/fade-in transitions. m_arm_change was replaced by the three m_stage_* methods.",
       "attributes": [],
       "methods": [
         {
@@ -349,13 +349,8 @@
           "doc": "Reconfigure rate-dependent fade, windows, and delay line."
         },
         {
-          "name": "m_arm_change",
-          "signature": "() -> bool",
-          "doc": "Start the fade-out for a staged change; the audio thread rebuilds at the null."
-        },
-        {
           "name": "m_advance_phase",
-          "signature": "(in_tp: TruePeakOversampler, out_tp: TruePeakOversampler) -> bool",
+          "signature": "() -> bool",
           "doc": "Advance fade-out -> refill -> fade-in -> idle phase machine."
         },
         {
@@ -367,6 +362,21 @@
           "name": "m_reset",
           "signature": "() -> bool",
           "doc": "Reset fade, windows, and delay line."
+        },
+        {
+          "name": "m_stage_lookahead_ms",
+          "signature": "(lookahead_ms: float) -> bool",
+          "doc": "Change the look-ahead; False when the change could not be started."
+        },
+        {
+          "name": "m_stage_hold_ms",
+          "signature": "(hold_ms: float) -> bool",
+          "doc": "Change the hold time; False when the change could not be started."
+        },
+        {
+          "name": "m_stage_true_peak",
+          "signature": "(is_true_peak: bool) -> bool",
+          "doc": "Switch true-peak detection; False when the change could not be started."
         }
       ]
     },
@@ -396,7 +406,7 @@
         },
         {
           "name": "m_set_smooth_ms",
-          "signature": "(ms: float) -> bool",
+          "signature": "(smooth_ms: float) -> bool",
           "doc": "Apply validated smoothing time constant."
         },
         {
@@ -453,7 +463,7 @@
       "change": "existing",
       "layer": "dsp_math",
       "module": "src/dsp_math/sliding_window_min/sliding_window_min.py",
-      "doc": "Exact causal sliding minimum over W samples via C block path and O(1) deque.",
+      "doc": "Exact causal sliding minimum over W samples via C block path and O(1) deque. m_push_and_min and m_get_window_len were removed later; blocks go through m_process_block_into.",
       "attributes": [],
       "methods": [
         {
@@ -462,19 +472,9 @@
           "doc": "Configure window length W >= 1, pre-allocate storage, and reset state."
         },
         {
-          "name": "m_push_and_min",
-          "signature": "(value: float) -> float",
-          "doc": "Push one scalar sample and return causal minimum over last W samples."
-        },
-        {
           "name": "m_process_block_into",
           "signature": "(src: np.ndarray, dst: np.ndarray, count: int) -> int",
           "doc": "Compute exact causal sliding minimum of src[:count] into dst[:count]."
-        },
-        {
-          "name": "m_get_window_len",
-          "signature": "() -> int",
-          "doc": "Return configured causal window length W."
         },
         {
           "name": "m_reset",
@@ -489,28 +489,18 @@
       "change": "existing",
       "layer": "dsp_math",
       "module": "src/dsp_math/cascaded_box_smoother/cascaded_box_smoother.py",
-      "doc": "Cascaded K-stage uniform box FIR smoother (C2 quadratic B-spline at K=3).",
+      "doc": "Cascaded K-stage uniform box FIR smoother (C2 quadratic B-spline at K=3). The two getters were removed later.",
       "attributes": [],
       "methods": [
         {
           "name": "m_configure",
-          "signature": "(span_samples: int, stages: int=DEFAULT_STAGES, initial_value: float=DspConstants.ZERO) -> bool",
+          "signature": "(span_samples: int, initial_value: float=DspConstants.ZERO) -> bool",
           "doc": "Partition span S across K box stages (L_i = s_i + 1) and reset history."
         },
         {
           "name": "m_process_block_into",
           "signature": "(src: np.ndarray, dst: np.ndarray, count: int) -> int",
           "doc": "Smooth src[:count] into dst[:count] via drift-free int64 prefix sums."
-        },
-        {
-          "name": "m_get_span_samples",
-          "signature": "() -> int",
-          "doc": "Return smoothing span S = L_sm - 1 in samples."
-        },
-        {
-          "name": "m_get_kernel_length",
-          "signature": "() -> int",
-          "doc": "Return total cascaded FIR kernel length L_sm = S + 1 in samples."
         },
         {
           "name": "m_reset",

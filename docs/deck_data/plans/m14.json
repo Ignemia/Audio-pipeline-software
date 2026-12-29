@@ -46,7 +46,7 @@
       "methods": [
         {
           "name": "m_get_response_curve",
-          "signature": "() -> ServiceResult[dict[str, object]]",
+          "signature": "() -> ServiceResult[ResponseCurve]",
           "doc": "Target and actual response."
         }
       ]
@@ -304,29 +304,14 @@
       "methods": []
     },
     {
-      "name": "EqTelemetryKeys",
-      "stereotype": "constants",
-      "change": "new",
-      "layer": "dsp_nodes",
-      "module": "src/dsp_nodes/eq/eq_telemetry_keys/eq_telemetry_keys.py",
-      "doc": "Telemetry names.",
-      "attributes": [],
-      "methods": []
-    },
-    {
       "name": "EqParameterConfig",
       "stereotype": "class",
       "change": "new",
       "layer": "dsp_nodes",
       "module": "src/dsp_nodes/eq/eq_parameter_config/eq_parameter_config.py",
-      "doc": "Parsed, consistent settings.",
+      "doc": "Parsed, consistent settings. Parsing a value moved later to EqParameterRules.s_Parse.",
       "attributes": [],
       "methods": [
-        {
-          "name": "m_parse",
-          "signature": "(key: str, value: object) -> ServiceResult[object]",
-          "doc": "Validate one value."
-        },
         {
           "name": "m_store",
           "signature": "(key: str, canonical: object) -> bool",
@@ -394,9 +379,9 @@
           "doc": "Shelf or bell."
         },
         {
-          "name": "s_BandEdges",
+          "name": "c_BandEdges",
           "signature": "(frequencies: np.ndarray) -> np.ndarray",
-          "doc": "Edges between bands."
+          "doc": "Return the geometric means of neighbouring bands."
         },
         {
           "name": "s_HandlePositions",
@@ -441,9 +426,9 @@
           "doc": "Section that lets nothing through."
         },
         {
-          "name": "s_Append",
+          "name": "s_AppendOrSilence",
           "signature": "(sos: np.ndarray, kept_hz: np.ndarray, removed: np.ndarray, sample_rate: int) -> np.ndarray",
-          "doc": "Add one filter per removed region."
+          "doc": "Add one elliptic filter per removed region, deeper by whatever the bells boost there."
         }
       ]
     },
@@ -505,12 +490,12 @@
       "change": "new",
       "layer": "dsp_nodes",
       "module": "src/dsp_nodes/eq/eq_response_reporter/eq_response_reporter.py",
-      "doc": "Computes the response report and keeps the newest one.",
+      "doc": "Computes the response report and keeps the newest one. EqTelemetryKeys (the removedRegions telemetry) was removed later; the removed ranges travel with the response curve.",
       "attributes": [],
       "methods": [
         {
           "name": "m_get_report",
-          "signature": "(settings: EqSettings, sample_rate: int) -> ServiceResult[dict[str, object]]",
+          "signature": "(settings: EqSettings, sample_rate: int, published: EqDesign | None=None) -> ServiceResult[ResponseCurve]",
           "doc": "Target and actual response."
         }
       ]
@@ -583,7 +568,7 @@
         },
         {
           "name": "m_get_response_curve",
-          "signature": "() -> ServiceResult[dict[str, object]]",
+          "signature": "() -> ServiceResult[ResponseCurve]",
           "doc": "Report."
         },
         {
