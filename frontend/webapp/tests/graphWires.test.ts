@@ -120,6 +120,15 @@ test('the noise cancelling filter goes into the sound path, past a card that is 
   assert.deepEqual(wires(), ['anc_filter comp pin-in', 'anc_input anc_filter pin-in-anc', 'comp output pin-in', 'input anc_filter pin-in-main']);
 });
 
+test('the noise cancelling pair leaves the voice on its way, past a card that is not wired', () => {
+  addNode('anc_input');
+  addNode('anc_filter');
+  disconnectNode('gate');
+  connectNodes('anc_filter', 'pin-out', 'comp', 'pin-in');
+  removeNode('anc_input');
+  assert.deepEqual(wires(), ['comp output pin-in', 'input comp pin-in']);
+});
+
 test('the noise cancelling filter needs its microphone first', () => {
   const before = wires();
   addNode('anc_filter');

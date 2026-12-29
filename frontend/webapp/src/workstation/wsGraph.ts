@@ -67,11 +67,6 @@ function isUsable(nid: NodeId): boolean {
   return isNodeActive(nid) && !isNodeLocked(nid);
 }
 
-/** The usable node that follows this one in the usual order; the output at the latest. */
-function nextUsableInChain(after: NodeId): NodeId | undefined {
-  return CANONICAL_MAIN_CHAIN.slice(CANONICAL_MAIN_CHAIN.indexOf(after) + 1).find(isUsable);
-}
-
 /** The input of a node that takes the voice. */
 function voiceInputOf(id: NodeId): InputPin {
   return id === 'anc_filter' ? 'pin-in-main' : 'pin-in';
@@ -169,6 +164,15 @@ function wireAcross(type: NodeId): GraphEdge | null {
   return { id: `e_${Date.now()}_${type}_br`, fromNode, fromPin, toNode, toPin };
 }
 
+/** The wires without the ANC filter: what fed it its voice feeds what it fed. */
+function withoutAncFilter(edges: GraphEdge[]): GraphEdge[] {
+  const voice = edges.find((wire) => wire.toNode === 'anc_filter' && wire.toPin === voiceInputOf('anc_filter'));
+  const others = edges.filter((wire) => wire.fromNode !== 'anc_filter' && wire.toNode !== 'anc_filter');
+  if (!voice) return others;
+  const fed = edges.filter((wire) => wire.fromNode === 'anc_filter');
+  return [...others, ...fed.map(({ toNode, toPin }) => edge(`e_${Date.now()}_${toNode}_br`, voice.fromNode, toNode, toPin))];
+}
+
 /** Remove a node and close the gap in the chain. */
 export function removeNode(type: NodeId): void {
   if (type === 'input' || type === 'output') return;
@@ -180,10 +184,7 @@ export function removeNode(type: NodeId): void {
   if (across) next.push(across);
   if (type === 'anc_input' && isNodeActive('anc_filter')) {
     activeNodes.delete('anc_filter');
-    next = next.filter((graphEdge) => graphEdge.fromNode !== 'anc_filter' && graphEdge.toNode !== 'anc_filter');
-    const target = nextUsableInChain('anc_filter');
-    const isInputWired = next.some((graphEdge) => graphEdge.fromNode === 'input');
-    if (target && isNodeActive('input') && !isInputWired) next.push(edge(`e_${Date.now()}_br`, 'input', target, 'pin-in'));
+    next = withoutAncFilter(next);
   }
   graphEdges.value = next;
   void syncGraphEdges(previousEdges, previousActiveNodes);
