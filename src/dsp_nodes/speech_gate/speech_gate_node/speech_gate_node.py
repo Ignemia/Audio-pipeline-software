@@ -374,6 +374,7 @@ class SpeechGateNode(
             is_closed = self.__m_control.m_close_and_empty()
             if not self.__m_publisher.m_is_enabled():
                 return self.__m_control.m_get_start_samples()
+            self.__m_output.m_fade_first_sound()
             if is_closed:
                 self.__m_publisher.m_force_inactive(VoiceActivityReason.BYPASS)
             return 0

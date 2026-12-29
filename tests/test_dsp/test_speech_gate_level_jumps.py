@@ -209,3 +209,47 @@ class TestSpeechGateLevelJumps:
             raise
         finally:
             pass
+
+    @pytest.mark.parametrize("has_run", [True, False])
+    @pytest.mark.parametrize("lookahead_ms", [20, 120])
+    @pytest.mark.parametrize("block", BypassTestConstants.BLOCKS)
+    def test_switching_the_gate_on_during_speech_is_click_free(
+        self, block: int, lookahead_ms: int, has_run: bool
+    ) -> None:
+        """NEW-40: the first sound out of the emptied delay rises over the attack."""
+        try:
+            runner = ScriptedVadRunner(
+                SpeechGateHarness.s_Flat(1, 0.95), SpeechGateTestConstants.HOP_20MS
+            )
+            node = SpeechGateHarness.s_Make(
+                runner, {SpeechGateTestConstants.KEY_LOOKAHEAD: lookahead_ms}
+            )
+            part = int(self.CHANGE_S * SpeechGateTestConstants.RATE) // block
+            sound = HpfClickMeter.s_LowBandSignal(
+                SpeechGateTestConstants.RATE, 3 * part * block, 1, BypassTestConstants.PHASES
+            )
+
+            def Switch(index: int) -> bool:
+                """Off for the second part of the sound (the first too, unless it has run); on."""
+                try:
+                    if index == (part if has_run else 0):
+                        assert node.m_set_enabled(False)
+                    if index == 2 * part:
+                        assert node.m_set_enabled(True)
+                    return True
+                except Exception:
+                    raise
+                finally:
+                    pass
+
+            out = HpfClickMeter.s_RunBlocks(node.m_process, sound, block, Switch)
+            click = HpfClickMeter.s_HfClickDbfs(
+                out, SpeechGateTestConstants.RATE, BypassTestConstants.CLICK_HF_HZ, 2 * part * block
+            )
+            assert click <= BypassTestConstants.MAX_CLICK_DBFS, click
+            delay = node.m_get_latency_samples()
+            np.testing.assert_array_equal(out[-4800:], sound[-4800 - delay : -delay])
+        except Exception:
+            raise
+        finally:
+            pass

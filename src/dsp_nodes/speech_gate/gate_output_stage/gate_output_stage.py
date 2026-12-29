@@ -24,6 +24,10 @@ class GateOutputStage:
             self.__m_pending_geometry: bool = False
             self.__m_silent: bool = False
             self.__m_last_gain: float = 0.0
+            # The first sound after the delay was emptied: how far off it is, and its own fade.
+            self.__m_arrival: GateFadeEnvelope = GateFadeEnvelope(capacity)
+            self.__m_arrival.m_reset(True)
+            self.__m_samples_to_arrival: int = 0
         except Exception as exc:
             raise RuntimeError("Failed to initialize GateOutputStage") from exc
         finally:
@@ -43,7 +47,10 @@ class GateOutputStage:
     ) -> bool:
         """Take over the ramp times and the gain of the closed gate."""
         try:
-            return self.__m_fade.m_configure(sample_rate, attack_ms, release_ms, floor_db)
+            silent_db = SpeechGateConstants.SILENT_FLOOR_DB
+            arrival_ok = self.__m_arrival.m_configure(sample_rate, attack_ms, release_ms, silent_db)
+            fade_ok = self.__m_fade.m_configure(sample_rate, attack_ms, release_ms, floor_db)
+            return arrival_ok and fade_ok
         except Exception:
             return False
         finally:
@@ -72,6 +79,8 @@ class GateOutputStage:
         """Switch the delay tap and output mode (only while the gain rests at the floor)."""
         try:
             self.__m_active_mode = mode
+            moved = self.__m_samples_to_arrival + delay_samples - self.__m_active_delay
+            self.__m_samples_to_arrival = max(0, moved)
             self.__m_active_delay = delay_samples
             self.__m_pending_geometry = False
             return True
@@ -92,9 +101,40 @@ class GateOutputStage:
     def m_clear_delay(self) -> bool:
         """Forget the delayed sound."""
         try:
-            return self.__m_delay.m_reset()
+            self.__m_samples_to_arrival = 0
+            return self.__m_arrival.m_reset(True) and self.__m_delay.m_reset()
         except Exception:
             return False
+        finally:
+            pass
+
+    def m_fade_first_sound(self) -> bool:
+        """The delay was emptied while sound runs: let its first sound rise over the attack.
+
+        The gate can be open by then, and that sound begins in the middle of a wave.
+        """
+        try:
+            self.__m_samples_to_arrival = self.__m_active_delay
+            return self.__m_arrival.m_reset(False)
+        except Exception:
+            return False
+        finally:
+            pass
+
+    def __m_shape_first_sound(self, delayed: np.ndarray, sample_count: int) -> bool:
+        """Audio thread: apply that rise in place; True while there is something to do."""
+        try:
+            if self.__m_arrival.m_is_unity():
+                return False
+            start = min(sample_count, self.__m_samples_to_arrival)  # silence up to there
+            self.__m_samples_to_arrival -= start
+            if start < sample_count:
+                rise = self.__m_scratch.m_get_gain(sample_count - start)
+                self.__m_arrival.m_fill_gain(rise, sample_count - start, target_open=True)
+                np.multiply(delayed[start:], rise, out=delayed[start:])
+            return True
+        except Exception as exc:
+            raise RuntimeError("Fading the first sound in failed") from exc
         finally:
             pass
 
@@ -138,6 +178,7 @@ class GateOutputStage:
         try:
             sample_count = int(audio_buffer.shape[0])
             fade = self.__m_fade
+            self.__m_shape_first_sound(self.__m_scratch.m_get_delayed(sample_count), sample_count)
             gain = self.__m_scratch.m_get_gain(sample_count)
             out = self.__m_scratch.m_get_out(sample_count)
             was_unity, was_closed = fade.m_is_unity(), fade.m_is_closed()

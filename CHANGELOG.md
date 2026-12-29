@@ -70,6 +70,8 @@ Phase 3 baseline of 2026-12-04, which covers everything before it.
 
 ## Clicks on calls (2026-12-29)
 
+- Switching the speech gate on while you talk no longer clicks: your voice fades in. The short silence before it, as
+  long as the look-ahead, stays.
 - The first **Solo** of a filter with a delay (echo canceller, limiter, AI Denoise, speech gate) no longer starts with a short silence
   and a jump to full sound: the microphone plays until the filter has sound, then fades over. Your sent voice is
   not affected.
