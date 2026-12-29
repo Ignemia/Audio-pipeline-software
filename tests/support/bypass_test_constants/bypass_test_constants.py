@@ -43,7 +43,7 @@ class BypassTestConstants:
         (NodeIds.EQ, {"gains": EQ_BOOST_DB}),
         (NodeIds.EQ, {"gains": EQ_REMOVED_DB}),
         (NodeIds.DENOISE, {}),
-        (NodeIds.DENOISE, {DenoiseParamKeys.STABILITY_MS: 20.0}),
+        (NodeIds.DENOISE, {DenoiseParamKeys.STABILITY_MS: 0.0}),
     )
     # The mic input keeps its learned DC offset across a bypass (like the gate keeps its noise
     # floor): a real mic still has that offset after the pause, so silence is not replayed audio.

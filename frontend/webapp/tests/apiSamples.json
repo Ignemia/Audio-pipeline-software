@@ -135,7 +135,7 @@
               "limit": 28.0,
               "preset": "balanced",
               "failPolicy": "dry",
-              "stabilityMs": 0.0,
+              "stabilityMs": 20.0,
               "device": "auto",
               "gpuPriority": "auto"
             }

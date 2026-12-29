@@ -27,7 +27,8 @@ class TestDenoiseDryAlignment:
             out = DenoiseHarness.s_Run(node, noise, block)
             end = noise.size // block * block
             delay = node.m_get_latency_samples()
-            assert delay == 1440 + DenoiseHarness.HOP + max(block, DenoiseHarness.HOP)
+            spare = 960  # the stability buffer: 20 ms unless the user lowers it (KD-073)
+            assert delay == 1440 + DenoiseHarness.HOP + max(block, DenoiseHarness.HOP) + spare
             assert (
                 DenoiseHarness.s_ErrorDb(out[SETTLE:end], noise[SETTLE - delay : end - delay])
                 < -80.0

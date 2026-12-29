@@ -23,7 +23,7 @@ class SettingsUpgradeV4(ISettingsUpgradeStep):
         "limit": 28.0,
         "preset": "balanced",
         "failPolicy": "dry",
-        "stabilityMs": 0.0,
+        "stabilityMs": 20.0,  # new in schema 5, so nobody has chosen another value (KD-073)
         "device": "auto",
         "gpuPriority": "auto",
     }

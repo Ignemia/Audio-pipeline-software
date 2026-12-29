@@ -18,7 +18,7 @@ class DenoiseConstants:
     DEFAULT_LIMIT_DB: float = 28.0
     MIN_STABILITY_MS: float = 0.0
     MAX_STABILITY_MS: float = 40.0
-    DEFAULT_STABILITY_MS: float = 0.0
+    DEFAULT_STABILITY_MS: float = 20.0  # KD-073: a block may be late by this much
     PRESET_LIMITS_DB: ClassVar[dict[DenoisePresetId, float]] = {
         DenoisePresetId.NATURAL: 12.0,
         DenoisePresetId.BALANCED: DEFAULT_LIMIT_DB,

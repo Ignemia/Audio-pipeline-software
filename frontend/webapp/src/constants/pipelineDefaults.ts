@@ -94,7 +94,7 @@ export function createDefaultNodeStates(): NodeStateMap {
       smoothMs: 20, floorDb: -120, minLevelDb: -50, modelPath: '', bypassed: false,
     },
     denoise: {
-      mode: 'basic', model: 'auto', limit: 28, preset: 'balanced', failPolicy: 'dry', stabilityMs: 0,
+      mode: 'basic', model: 'auto', limit: 28, preset: 'balanced', failPolicy: 'dry', stabilityMs: 20,
       device: 'auto', gpuPriority: 'auto', bypassed: false,
     },
     hpf: { mode: 'basic', cutoff: 85, slope: '18 dB/oct', qFactor: HpfUiConstants.NEUTRAL_Q, bypassed: false },

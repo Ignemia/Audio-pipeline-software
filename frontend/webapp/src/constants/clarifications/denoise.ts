@@ -32,7 +32,7 @@ export const DENOISE_CLARIFICATIONS = {
     desc: 'Extra time the noise remover gets before audio is due.',
     higher: 'Less late audio, more delay.',
     lower: 'Less delay.',
-    suggestions: '0 ms unless Advanced shows late audio.'
+    suggestions: '20 ms (default). Lower it for less delay as long as Advanced shows no late audio.'
   },
   denoise_device: {
     title: 'Run noise removal on',

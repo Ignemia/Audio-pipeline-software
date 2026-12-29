@@ -15,7 +15,7 @@ from src.dsp_math import (
 )
 from src.dsp_nodes.aec import EchoCancellationNode
 from src.dsp_nodes.compressor import CompressorNode
-from src.dsp_nodes.denoise import DenoiseParamKeys
+from src.dsp_nodes.denoise import DenoiseConstants, DenoiseParamKeys
 from src.dsp_nodes.eq import EqNode
 from src.dsp_nodes.gate import NoiseGateNode
 from src.dsp_nodes.highpass import HighPassFilterNode
@@ -332,7 +332,10 @@ class GoldenVectorSuite:
             engine = FakeDenoiseEngine(gain=GoldenConstants.DENOISE_ENGINE_GAIN)
             node = DenoiseHarness.s_Make(
                 FakeDenoiseEngineFactory(engine),
-                {DenoiseParamKeys.LIMIT: GoldenConstants.DENOISE_LIMIT_DB},
+                {
+                    DenoiseParamKeys.LIMIT: GoldenConstants.DENOISE_LIMIT_DB,
+                    DenoiseParamKeys.STABILITY_MS: DenoiseConstants.MIN_STABILITY_MS,
+                },
             )
             vocal = GoldenSignalFactory.s_VocalLike(GoldenConstants.NODE_SAMPLES)
             out = GoldenVectorSuite.c_RunNodeBlocks(node, vocal)

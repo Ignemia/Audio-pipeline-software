@@ -140,7 +140,7 @@ All engines take 480-sample hops at 48 kHz. Weights are Apache-2.0 (DPDFNet, Inw
 
 $$y[n] = g \cdot x[n - D] + (1 - g) \cdot \hat{s}[n], \qquad g = 10^{-L/20} \;\; (g = 0 \text{ at } L = 60\text{ dB})$$
 
-**Delay** in samples at 48 kHz: $D = D_{\text{engine}} + 480 + \max(\text{block}, 480) + D_{\text{stability}}$, with $D_{\text{engine}}$ = 2400 (DPDFNet), 992 (FastEnhancer-S), 864 (FastEnhancer-M) or 3424 (Inworld). At a 512-sample block that is about 71, 41, 39 and 92 ms. It is constant while a model runs and 0 without one.
+**Delay** in samples at 48 kHz: $D = D_{\text{engine}} + 480 + \max(\text{block}, 480) + D_{\text{stability}}$, with $D_{\text{engine}}$ = 2400 (DPDFNet), 992 (FastEnhancer-S), 864 (FastEnhancer-M) or 3424 (Inworld). At a 512-sample block and the default 20 ms of stability that is about 91, 61, 59 and 112 ms. It is constant while a model runs and 0 without one.
 
 **Late or failed hops** play the fail policy (delayed microphone or silence) for that moment, with 10 ms fades. The microphone starts at the level that the output had against it over the last 10 ms (`DryWetMixer.LEVEL_MEMORY_MS`), so a late block between two words lets no room noise through (`KD-073`). It stays there for 100 ms (`LEVEL_HOLD_MS`) and rises to the full level in another 100 ms (`LEVEL_RISE_MS`), so that a voice is heard when the model stays away. At the start of a stream it plays in full. A crashed engine restarts with the same model, at most three times a minute; after that, and after three failed starts in a row, the health is `fault` until a restart works. The next attempt comes after a minute.
 
@@ -172,7 +172,7 @@ Active only when a speech gate sits before AI Denoise in the running chain, is o
 | `limit` | 6 to 60 dB (60 = full removal) | 28 |
 | `preset` | `natural` 12, `balanced` 28, `strong` 42, `maximum` 60, `custom` | `balanced` |
 | `failPolicy` | `dry`, `mute` | `dry` |
-| `stabilityMs` | 0 to 40 | 0 |
+| `stabilityMs` | 0 to 40 | 20 (`KD-073`; saved setups keep their value) |
 | `device` | `auto`, `cpu`, `npu`, `apple`, `gpu` (the strongest card) or `gpu-…`, the identity of one card (not its number) | `auto` |
 | `gpuPriority` | `auto`, `on`, `off` (`auto` = on for Inworld and FastEnhancer-M; matters only on a graphics card) | `auto` |
 
