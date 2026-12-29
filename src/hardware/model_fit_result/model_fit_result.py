@@ -3,6 +3,7 @@
 from dataclasses import dataclass
 
 from src.hardware.enums import FigureBasis, ModelFit
+from src.hardware.hardware_report_keys import HardwareReportKeys
 
 
 @dataclass(frozen=True)
@@ -19,11 +20,11 @@ class ModelFitResult:
         """Return the API form."""
         try:
             return {
-                "model": self.m_model,
-                "device": self.m_device,
-                "fit": self.m_fit.value,
-                "p95_ms": self.m_p95_ms,
-                "basis": self.m_basis.value,
+                HardwareReportKeys.MODEL: self.m_model,
+                HardwareReportKeys.DEVICE: self.m_device,
+                HardwareReportKeys.FIT: self.m_fit.value,
+                HardwareReportKeys.P95_MS: self.m_p95_ms,
+                HardwareReportKeys.BASIS: self.m_basis.value,
             }
         except Exception:
             return {}

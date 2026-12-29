@@ -14,7 +14,11 @@ from src.hardware.hardware_constants import HardwareConstants
 from src.hardware.hardware_fact_reader import HardwareFactReader
 from src.hardware.hardware_facts import HardwareFacts
 from src.hardware.hardware_package_info import HardwarePackageInfo
+from src.hardware.hardware_report import HardwareReport
+from src.hardware.hardware_report_builder import HardwareReportBuilder
+from src.hardware.hardware_report_keys import HardwareReportKeys
 from src.hardware.hardware_report_service import HardwareReportService
+from src.hardware.hardware_warning import HardwareWarning
 from src.hardware.model_fit_judge import ModelFitJudge
 from src.hardware.model_fit_result import ModelFitResult
 from src.hardware.pc_tier_judge import PcTierJudge
@@ -28,8 +32,12 @@ __all__ = [
     "HardwareFactReader",
     "HardwareFacts",
     "HardwarePackageInfo",
+    "HardwareReport",
+    "HardwareReportBuilder",
+    "HardwareReportKeys",
     "HardwareReportService",
     "HardwareTier",
+    "HardwareWarning",
     "HardwareWarningId",
     "ModelFit",
     "ModelFitJudge",

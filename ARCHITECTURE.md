@@ -698,9 +698,10 @@ simply-voice/
     │   ring_watcher, runtime_log, runtime_log_buffer, runtime_log_dsp_sink, runtime_log_file_writer,
     │   runtime_log_flush_worker, runtime_log_formatter, runtime_log_record, runtime_log_tail_reader, telemetry_trace_recorder,
     │   unhandled_exception_hooks
-    ├── hardware/               # one class per directory (11): parts of the computer, their tier and models that are too heavy (section 4.2)
+    ├── hardware/               # one class per directory (15): parts of the computer, their tier and models that are too heavy (section 4.2)
     │   chip_limit, chip_limit_constants, hardware_constants, hardware_fact_reader, hardware_facts, hardware_package_info,
-    │   hardware_report_service, model_fit_judge, model_fit_result, pc_tier_judge, processor_facts
+    │   hardware_report, hardware_report_builder, hardware_report_keys, hardware_report_service, hardware_warning,
+    │   model_fit_judge, model_fit_result, pc_tier_judge, processor_facts
     ├── scripting/, mcp/        # placeholders that hold only package information (planned: sandbox API, MCP server):
     │                           #   scripting_package_info/, mcp_package_info/
     ├── app/                    # one class per directory (48): composition root, API wiring, start reports, denoise supervisor, app restart, game warning
