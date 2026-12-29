@@ -262,6 +262,8 @@ classDiagram
 
 ## 4. Signatures
 
+> Plan before the build: names, paths, methods and test names here differ from the code. The tests as built are in `tests/test_dsp/test_m16_*.py`, `tests/test_dsp_inference/`, `tests/test_api/test_m16_*.py`, `tests/test_app/test_denoise_supervisor.py` and `test_game_warning*.py`, `tests/smoke/test_denoise_smoke.py` and `tests/validation/`.
+
 Every method also gets a docstring and the try/except/finally pattern.
 
 **`OnnxSessionHost`**
@@ -543,6 +545,8 @@ Messages, in plain words:
 The full gate also runs after every step: ruff, pyrefly, architecture tests, pytest, docs drift, frontend checks. After Task 16-001 the panel, settings and downloads work, but no noise is removed yet: the panel shows "Noise removal is not built yet" and the node stays a passthrough. Sound is cleaned from S10 on. Tasks 16-001 to 16-003 are merged together, so users never get a panel without an engine. If Inworld runs late in S11 with a real game, it stays an opt-in choice and Automatic starts at DPDFNet-8.
 
 ## 9. Test contract
+
+> Plan before the build: names, paths, methods and test names here differ from the code. The tests as built are in `tests/test_dsp/test_m16_*.py`, `tests/test_dsp_inference/`, `tests/test_api/test_m16_*.py`, `tests/test_app/test_denoise_supervisor.py` and `test_game_warning*.py`, `tests/smoke/test_denoise_smoke.py` and `tests/validation/`.
 
 | Id | File | Test | Verifies | Limit |
 |---|---|---|---|---|
