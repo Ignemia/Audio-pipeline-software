@@ -3,7 +3,11 @@
 import threading
 
 from src.dsp_core import AudioNode, ServiceResult, StatusCode
-from src.dsp_graph.audio_graph_service.utils import Graph_Find_Active_Nodes, Graph_Kahn_Sort
+from src.dsp_graph.audio_graph_service.utils import (
+    Graph_Find_Active_Nodes,
+    Graph_Find_Wiring_Problem,
+    Graph_Kahn_Sort,
+)
 from src.dsp_graph.compiled_execution_plan import CompiledExecutionPlan
 from src.dsp_graph.enums import InputPortRole
 from src.dsp_graph.graph_constants import GraphConstants
@@ -174,7 +178,7 @@ class AudioGraphService:
     def m_replace_edges(
         self, candidate_edges: list[GraphEdge]
     ) -> ServiceResult[CompiledExecutionPlan]:
-        """Validate endpoints, reject cycles via Kahn's sort, and swap active plan."""
+        """Refuse unknown ends, cycles and wires that cannot run as one chain; swap the plan."""
         try:
             with self.__m_lock:
                 if len(candidate_edges) > GraphConstants.MAX_EDGES:
@@ -195,6 +199,9 @@ class AudioGraphService:
                             f"{GraphConstants.MSG_SELF_LOOP}: '{src}'",
                             code=StatusCode.INVALID_PARAMETER,
                         )
+                problem = Graph_Find_Wiring_Problem(self.__m_nodes, unique_edges)
+                if problem:
+                    return ServiceResult.s_Err(problem, code=StatusCode.INVALID_PARAMETER)
                 compile_res = self.__m_compile_locked(unique_edges)
                 if compile_res.m_is_err():
                     return compile_res
@@ -212,6 +219,18 @@ class AudioGraphService:
                 return Graph_Kahn_Sort(self.__m_nodes, candidate_edges) is None
         except Exception as exc:
             raise RuntimeError("Failed to check the edges for a cycle") from exc
+        finally:
+            pass
+
+    def m_find_wiring_problem(self, candidate_edges: list[GraphEdge]) -> str:
+        """Return why m_replace_edges would refuse wires between known nodes, or ""."""
+        try:
+            with self.__m_lock:
+                return Graph_Find_Wiring_Problem(
+                    self.__m_nodes, list(dict.fromkeys(candidate_edges))
+                )
+        except Exception as exc:
+            raise RuntimeError("Failed to check the wires") from exc
         finally:
             pass
 

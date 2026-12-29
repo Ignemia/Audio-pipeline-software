@@ -112,6 +112,9 @@ def Config_Describe_Edge_Rejection(
             return SettingsImportConstants.MSG_EDGE_DUPLICATE
         if len(kept) >= GraphConstants.MAX_EDGES:
             return GraphConstants.MSG_MAX_EDGES
+        port = (edge.m_get_target_id(), edge.m_get_target_port())
+        if any((other.m_get_target_id(), other.m_get_target_port()) == port for other in kept):
+            return f"{GraphConstants.MSG_INPUT_TAKEN} '{edge.m_get_target_id()}'"
         if Config_Creates_Cycle(kept, edge):
             return GraphConstants.MSG_CYCLE_DETECTED
         return None

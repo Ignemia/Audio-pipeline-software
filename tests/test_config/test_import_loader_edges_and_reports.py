@@ -18,7 +18,7 @@ from src.config import (
     UserSettingsDocument,
 )
 from src.dsp_core import NodeIds, ServiceResult, StatusCode
-from src.dsp_graph import GraphConstants, InputPortRole
+from src.dsp_graph import GraphConstants
 from tests.support.damaged_import_cases import DamagedImportCases
 from tests.support.import_loader_constants import ImportLoaderConstants
 from tests.support.loader_probe import LoaderProbe
@@ -390,28 +390,54 @@ class TestTolerantImportEdgeAndReportMatrix:
         finally:
             pass
 
-    def test_edges_over_the_capacity_are_refused(self) -> None:
+    def test_edges_over_the_capacity_are_refused(self, monkeypatch: pytest.MonkeyPatch) -> None:
         """Verify the wiring keeps the first edges up to the graph's limit."""
         try:
+            limit = 4
+            monkeypatch.setattr(GraphConstants, "MAX_EDGES", limit)
             ends = (NodeIds.INPUT, NodeIds.OUTPUT)
             middle = [node_id for node_id in self.m_current.m_get_nodes() if node_id not in ends]
             ordered = [NodeIds.INPUT, *middle, NodeIds.OUTPUT]
             edges = [
-                {"source_id": source, "target_id": target, "target_port": port}
-                for port in (InputPortRole.MAIN.value, InputPortRole.ANC_REF.value)
-                for source, target in itertools.combinations(ordered, 2)
+                {"source_id": source, "target_id": target}
+                for source, target in itertools.pairwise(ordered)
             ]
-            assert len(edges) > GraphConstants.MAX_EDGES
+            assert len(edges) > limit
             result = self.__m_merge(
                 {SettingsJsonKeys.GRAPH: {"active_nodes": ordered, "edges": edges}}
             )
             document = result.m_get_document()
             assert document is not None
-            assert len(document.m_get_edges()) == GraphConstants.MAX_EDGES
+            assert len(document.m_get_edges()) == limit
             rejected = result.m_get_actions(ImportAction.REJECTED)
             assert [entry[ImportReportJsonKeys.REASON] for entry in rejected] == [
                 GraphConstants.MSG_MAX_EDGES
-            ] * (len(edges) - GraphConstants.MAX_EDGES)
+            ] * (len(edges) - limit)
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_a_second_wire_into_an_input_is_refused(self) -> None:
+        """The first wire stays; the graph would refuse the whole wiring otherwise."""
+        try:
+            wires = [("input", "gate"), ("gate", "output"), ("input", "output")]
+            edges = [{"source_id": source, "target_id": target} for source, target in wires]
+            result = self.__m_merge(
+                {
+                    SettingsJsonKeys.GRAPH: {
+                        "active_nodes": ["input", "gate", "output"],
+                        "edges": edges,
+                    }
+                }
+            )
+            document = result.m_get_document()
+            assert document is not None
+            kept = [(e.m_get_source_id(), e.m_get_target_id()) for e in document.m_get_edges()]
+            assert kept == wires[:2]
+            (rejected,) = result.m_get_actions(ImportAction.REJECTED)
+            reason = str(rejected[ImportReportJsonKeys.REASON])
+            assert reason.startswith(GraphConstants.MSG_INPUT_TAKEN)
         except Exception:
             raise
         finally:

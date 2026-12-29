@@ -98,6 +98,10 @@ def Api_Validate_Document_Against_Graph(
                 data=False,
             )
 
+        problem = graph.m_find_wiring_problem(doc.m_get_edges())
+        if problem:
+            return ServiceResult.s_Err(problem, code=StatusCode.INVALID_PARAMETER, data=False)
+
         for nid in doc.m_get_audition().m_get_selected_ids():
             if graph.m_get_node(nid).m_is_err():
                 return ServiceResult.s_Err(

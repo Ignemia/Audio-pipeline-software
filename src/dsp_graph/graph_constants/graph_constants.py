@@ -18,6 +18,8 @@ class GraphConstants:
     MSG_MAX_NODES: str = "Maximum graph node capacity reached"
     MSG_MAX_EDGES: str = "Maximum graph edge capacity reached"
     MSG_SELF_LOOP: str = "Self-loop edge is forbidden in DAG"
+    MSG_INPUT_TAKEN: str = "Each input takes one wire; a second one goes into"
+    MSG_NODE_WITHOUT_INPUT: str = "This node feeds the voice chain but gets no sound itself"
     MSG_CYCLE_DETECTED: str = "The wires would make a loop"
     MSG_PLAN_COMPILED: str = "Audio DAG compiled cleanly"
     MSG_RATE_REFUSED: str = "A node did not take the new sample rate"

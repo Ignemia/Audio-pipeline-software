@@ -1,6 +1,7 @@
 """Topological sort and reachability helpers scoped to AudioGraphService."""
 
 from src.dsp_core import AudioNode
+from src.dsp_graph.enums import InputPortRole
 from src.dsp_graph.graph_constants import GraphConstants
 from src.dsp_graph.graph_edge import GraphEdge
 
@@ -90,3 +91,30 @@ def Graph_Find_Active_Nodes(
     finally:
         pass
 
+
+def Graph_Find_Wiring_Problem(nodes: dict[str, AudioNode], edges: list[GraphEdge]) -> str:
+    """Return why these wires cannot run as one chain, or "" when they can.
+
+    The active nodes run one after another, so a second wire into an input would not mix two
+    sounds but put both nodes in series on the voice; a node without an input would join the
+    same way. A reference microphone may do that: it feeds the ANC_REF input, not the voice.
+    """
+    try:
+        taken: set[tuple[str, InputPortRole]] = set()
+        for edge in edges:
+            port = (edge.m_get_target_id(), edge.m_get_target_port())
+            if port in taken:
+                return f"{GraphConstants.MSG_INPUT_TAKEN} '{port[0]}'"
+            taken.add(port)
+        active, _is_complete = Graph_Find_Active_Nodes(nodes, edges)
+        fed = {edge.m_get_target_id() for edge in edges} | {GraphConstants.INPUT_NODE_ID}
+        for edge in edges:
+            source_id = edge.m_get_source_id()
+            is_on_voice = edge.m_get_target_port() == InputPortRole.MAIN and source_id in active
+            if is_on_voice and source_id not in fed:
+                return f"{GraphConstants.MSG_NODE_WITHOUT_INPUT}: '{source_id}'"
+        return ""
+    except Exception as exc:
+        raise RuntimeError("Graph_Find_Wiring_Problem failed") from exc
+    finally:
+        pass

@@ -155,6 +155,48 @@ class TestAudioGraphService:
         finally:
             pass
 
+    @pytest.mark.parametrize(
+        ("wires", "message"),
+        [
+            (
+                [
+                    GraphEdge("input", "gate"),
+                    GraphEdge("gate", "output"),
+                    GraphEdge("input", "eq"),
+                    GraphEdge("eq", "output"),
+                ],
+                GraphConstants.MSG_INPUT_TAKEN,
+            ),
+            (
+                [
+                    GraphEdge("eq", "gate"),
+                    GraphEdge("input", "gate", InputPortRole.ANC_REF),
+                    GraphEdge("gate", "output"),
+                ],
+                GraphConstants.MSG_NODE_WITHOUT_INPUT,
+            ),
+        ],
+        ids=["two_wires_into_one_input", "node_without_input"],
+    )
+    def test_wires_that_are_no_chain_are_refused(
+        self, wires: list[GraphEdge], message: str
+    ) -> None:
+        """Nodes run one after another, so both kinds would put eq in series on the voice."""
+        try:
+            graph = self.s_BuildGraphWithNodes(("input", "gate", "eq", "output"))
+            before = graph.m_get_active_plan()
+            refused = graph.m_replace_edges(wires)
+            assert refused.m_get_code() == StatusCode.INVALID_PARAMETER
+            assert refused.m_get_message().startswith(message)
+            assert graph.m_get_active_plan() is before and graph.m_get_edges() == []
+            assert graph.m_find_wiring_problem(wires) == refused.m_get_message()
+            loose = [GraphEdge("input", "output"), GraphEdge("eq", "gate")]
+            assert graph.m_replace_edges(loose).m_is_ok()  # not part of the voice chain
+        except Exception:
+            raise
+        finally:
+            pass
+
     @staticmethod
     def c_Refused(graph: AudioGraphService, case: str) -> ServiceResult:
         """Make the one call that the graph has to refuse in this case."""
