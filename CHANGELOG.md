@@ -275,6 +275,12 @@ A review of the whole code base and the fixes it led to. The reference audio of 
 - **Your level** in the compressor and the limiter stays empty while nothing is measured.
 - Every pipeline preset sets the same set of values, so none depends on the one before. A speech gate preset sets its
   own sensitivity, saving a preset keeps what you monitor, and a usage profile sounds the same in **Advanced**.
+- The six application presets sound different: all lift whispers less, and four have a lower limiter ceiling. Saved
+  settings keep their values until a preset is chosen again.
+- A running model download can be cancelled with **Cancel Download**.
+- A change that is in use but cannot be saved stays in use, and the page says that it could not be saved.
+- In the gate dialogs **Muting Style** and **Floor Attenuation** are now **Level when closed**, **Lookahead** is
+  **Look-ahead**, and the speech gate's **Fail Policy** is **If detection fails**.
 - A failed part of an action and a canvas layout that was not saved are told.
 
 ### Recordings and Compare
@@ -286,8 +292,10 @@ A review of the whole code base and the fixes it led to. The reference audio of 
 - A take names what was monitored as the status bar does.
 - 16-bit and 24-bit WAV files are written with the scale they are read with, so samples read from a file and written
   again stay the same.
-- A take that is not complete says why: it reached 5 minutes, the sample rate changed, the disk was too slow or sound
-  could not be written.
+- A take ends and is kept when the microphone is lost or restarted, for example when the device list is refreshed or a
+  microphone setting is changed.
+- A take that is not complete says why: the microphone stopped or was restarted, it reached 5 minutes, the sample rate
+  changed, the disk was too slow or sound could not be written.
 - A recording that reaches 5 minutes, or that the disk takes no more sound of, is ended and saved by the app at once.
   Before, the button went on counting while nothing was recorded.
 - Both tracks of a new recording stand at the same moment, so switching A/B in Compare no longer jumps by the delay of
@@ -338,6 +346,7 @@ A review of the whole code base and the fixes it led to. The reference audio of 
   asked too early.
 - A sound or picture element of a foreign web page can no longer end your headphone monitoring (`Sec-Fetch-Site`).
   Numbers like `1e999` are refused.
+- A page of another web server on your computer can no longer use the app: its address must have the app's own port.
 - A refused `Host` or `Origin` now reads **Host or Origin not allowed**. A monitor stream that carries no sound ends
   about 1 s after its client leaves. Answers and streams carry `null` instead of `Infinity` or `NaN`. `OPTIONS` also
   lists `HEAD`.
