@@ -3,8 +3,11 @@
 import math
 
 import numpy as np
+import pytest
 
 from src.dsp_nodes.speech_gate import GateFadeEnvelope
+from tests.support.scripted_vad_runner import ScriptedVadRunner
+from tests.support.speech_gate_harness import SpeechGateHarness
 from tests.support.speech_gate_test_constants import SpeechGateTestConstants
 
 FLOOR_DB = -120.0
@@ -23,6 +26,41 @@ class TestGateFadeEnvelope:
             assert env.m_configure(SpeechGateTestConstants.RATE, attack, release, floor_db)
             assert env.m_reset(False)
             return env
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_the_node_opens_with_attack_and_closes_with_release(self) -> None:
+        """With 5 and 200 ms set on the node, the output ramps up fast and down slowly."""
+        try:
+            rate = SpeechGateTestConstants.RATE
+            speech = np.zeros(150, dtype=np.float32)  # 20 ms hops: one second of each
+            speech[50:100] = 1.0
+            node = SpeechGateHarness.s_Make(
+                ScriptedVadRunner(speech, SpeechGateTestConstants.HOP_20MS),
+                {
+                    SpeechGateTestConstants.KEY_PRESET: SpeechGateTestConstants.PRESET_CUSTOM,
+                    SpeechGateTestConstants.KEY_ONSET: 0.0,
+                    SpeechGateTestConstants.KEY_HANGOVER: 0.0,
+                    SpeechGateTestConstants.KEY_MIN_HOLD: 0.0,
+                    SpeechGateTestConstants.KEY_SMOOTH: 0.0,
+                    SpeechGateTestConstants.KEY_LOOKAHEAD: 20,
+                    SpeechGateTestConstants.KEY_ATTACK: 5.0,
+                    SpeechGateTestConstants.KEY_RELEASE: 200.0,
+                },
+            )
+            signal = np.full(3 * rate, 0.5, dtype=np.float32)
+            gain = SpeechGateHarness.s_Run(node, signal) / 0.5
+            gain = gain[rate // 2 :]  # the gate has closed after its warm-up
+            ramp = (gain > 0.001) & (gain < 0.999)
+            fully_open = int(np.argmax(gain >= 0.999))
+            assert fully_open > 0
+            # The raised cosine spends 96 % of its time between these two gains.
+            rise_ms = 1000.0 * np.count_nonzero(ramp[:fully_open]) / rate
+            fall_ms = 1000.0 * np.count_nonzero(ramp[fully_open:]) / rate
+            assert rise_ms == pytest.approx(0.96 * 5.0, abs=0.5)
+            assert fall_ms == pytest.approx(0.96 * 200.0, abs=5.0)
         except Exception:
             raise
         finally:
