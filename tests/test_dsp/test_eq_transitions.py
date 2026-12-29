@@ -8,6 +8,7 @@ import pytest
 
 from src.common import WorkerThread
 from src.dsp_core import ServiceResult
+from src.dsp_nodes.eq.eq_constants import EqConstants
 from src.dsp_nodes.eq.eq_design_slot import EqDesignSlot
 from src.dsp_nodes.eq.eq_design_worker import EqDesignWorker
 from src.dsp_nodes.eq.eq_designer import EqDesigner
@@ -60,6 +61,62 @@ class TestEqTransitions:
         try:
             peak, steady = self.c_Peak(first, second, block)
             assert peak <= 1.1 * steady
+        except Exception:
+            raise
+        finally:
+            pass
+
+    @staticmethod
+    def c_OneBand(gain_db: float) -> list[float]:
+        """Flat but for the 1 kHz band."""
+        try:
+            return [gain_db if band == 5 else 0.0 for band in range(len(EqProbe.BANDS_10))]
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_dragging_a_slider_ends_on_the_last_curve(self) -> None:
+        """EQ-R12: a change in every block, also during a switch, neither bangs nor gets lost."""
+        try:
+            noise = np.random.default_rng(5).standard_normal(self.TOTAL + self.CHANGE_AT) * 0.1
+            source = noise.astype(np.float32)
+            node = EqProbe.c_Configured(list(EqProbe.BANDS_10), self.c_OneBand(0.0))
+            blocks: list[np.ndarray] = []
+            last = 0.0
+            for start in range(0, source.shape[0], EqProbe.BLOCK):
+                if start < self.TOTAL:  # one second of dragging, then half a second to settle
+                    last = 18.0 * float(np.sin(start / 5000.0))
+                    batch = {"gains": self.c_OneBand(last)}
+                    assert node.m_apply_parameter_batch(batch).m_is_ok()
+                blocks.append(node.m_process(source[start : start + EqProbe.BLOCK].copy()).copy())
+            out = np.concatenate(blocks)
+            loudest, expected = (
+                EqProbe.c_Run(
+                    EqProbe.c_Configured(list(EqProbe.BANDS_10), self.c_OneBand(gain)), source
+                )
+                for gain in (18.0, last)
+            )
+            assert np.max(np.abs(out)) <= 1.1 * np.max(np.abs(loudest))
+            tail = EqProbe.RATE // 10
+            np.testing.assert_allclose(out[-tail:], expected[-tail:], atol=1e-4)
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_a_reset_during_a_switch_leaves_the_new_curve(self) -> None:
+        """EQ-R12: reset in mid-fade, the next audio is that of a fresh node with the new curve."""
+        try:
+            tone = np.random.default_rng(6).uniform(-0.3, 0.3, 4800).astype(np.float32)
+            node = EqProbe.c_Configured(list(EqProbe.BANDS_10), self.c_OneBand(-12.0))
+            EqProbe.c_Run(node, tone)
+            assert node.m_apply_parameter_batch({"gains": self.c_OneBand(12.0)}).m_is_ok()
+            mid_fade_ms = EqConstants.WARMUP_MS + EqConstants.CROSSFADE_MS / 2.0
+            EqProbe.c_Run(node, tone[: int(mid_fade_ms * EqProbe.RATE / 1000.0)])
+            assert node.m_reset()
+            fresh = EqProbe.c_Configured(list(EqProbe.BANDS_10), self.c_OneBand(12.0))
+            np.testing.assert_array_equal(EqProbe.c_Run(node, tone), EqProbe.c_Run(fresh, tone))
         except Exception:
             raise
         finally:
