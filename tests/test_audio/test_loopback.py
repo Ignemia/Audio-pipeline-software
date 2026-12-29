@@ -10,6 +10,7 @@ from src.audio import (
     LoopbackPacket,
     LoopbackReadState,
     LoopbackReferenceService,
+    LoopbackSyncConstants,
     WasapiMixFormat,
 )
 from src.audio.wasapi_loopback_stream.dsp import Audio_Decode_Loopback_Bytes
@@ -89,12 +90,14 @@ class TestLoopbackReferenceService:
                 level_dbfs = svc.m_get_status_dict()[LoopbackJsonKeys.LEVEL_DBFS]
                 assert float(str(level_dbfs)) > -30.0
 
-                # While playing: more than 4096 queued is skipped to 608 less the block.
+                # While playing: a queue above the limit is skipped to 608 less the block.
+                limit = round(LoopbackSyncConstants.BACKLOG_KEPT_S * 48000)
+                packets = limit // 480 + 2
                 queued = svc.m_get_ring().m_available_read()
-                for _ in range(10):
+                for _ in range(packets):
                     factory.m_stream.m_push_packet(np.full(480, 0.9, dtype=np.float32))
                 deadline = time.monotonic() + 10.0
-                filled = queued + 10 * 480
+                filled = queued + packets * 480
                 while svc.m_get_ring().m_available_read() < filled and time.monotonic() < deadline:
                     time.sleep(0.01)
                 assert svc.m_get_ring().m_available_read() == filled
