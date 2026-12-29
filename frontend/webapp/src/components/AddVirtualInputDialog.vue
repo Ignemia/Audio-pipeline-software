@@ -1,6 +1,7 @@
 <script setup lang="ts">
 // Task 21-002A: list every device not already recognised so the user can flag one as a virtual input.
 import { computed, nextTick, ref, watch } from 'vue';
+import { APP_NAME } from '../constants/appInfo';
 import type { ServerAudioDevice } from '../types/outputRouting';
 import { activeTab } from '../workstation/useAppTab';
 import { showsGraph } from '../workstation/viewRules';
@@ -61,7 +62,7 @@ function close(): void {
         <div class="ra-vout-notice">
           <b>A "virtual input" is really an OUTPUT device.</b>
           Pick the playback side of a virtual cable, the device that forwards everything it plays into a matching
-          virtual microphone (for example "CABLE Input" feeds "CABLE Output"). Simply Voice plays its master output
+          virtual microphone (for example "CABLE Input" feeds "CABLE Output"). {{ APP_NAME }} plays its master output
           into it, and Discord, OBS or Zoom then select the matching virtual microphone. Picking ordinary speakers or
           headphones only plays your processed voice out loud.
         </div>
