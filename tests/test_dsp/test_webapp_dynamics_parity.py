@@ -43,7 +43,7 @@ GAIN_SAMPLES = (
     (-10.0, 8.0, 0.0),
 )
 YELL_TAME_STEPS = (0.0, 25.0, 45.0, 70.0, 100.0)
-ECHO_STRENGTHS = (25.0, 50.0, 75.0, 100.0)
+ECHO_STRENGTHS = (0.0, 25.0, 50.0, 75.0, 100.0)
 
 
 class TestWebappDynamicsParity:
@@ -198,11 +198,13 @@ class TestWebappDynamicsParity:
                 """
                 const { applyAecBasicMacros } = await import('./src/workstation/wsPopup.ts');
                 process.stdout.write(JSON.stringify(__STRENGTHS__.map((aecStrength) => {
-                  const state = { aecStrength };
+                  const state = { ...__DEFAULTS__, aecStrength };
                   applyAecBasicMacros(state);
                   return state;
                 })));
-                """.replace("__STRENGTHS__", json.dumps(ECHO_STRENGTHS)),
+                """.replace("__STRENGTHS__", json.dumps(ECHO_STRENGTHS)).replace(
+                    "__DEFAULTS__", json.dumps(AecParameterConfig().m_snapshot_params())
+                ),
                 preload="./tests/appHarness.ts",
             )
             for strength, shown in zip(ECHO_STRENGTHS, page, strict=True):

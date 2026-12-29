@@ -56,14 +56,13 @@ export function setNodeConfigMode(mode: ConfigMode): void {
   }
 }
 
-/** Set the echo canceller's values from its Basic strength. */
+/** Set the echo canceller's values from its Basic strength; at 0 % the double-talk sensitivity stays, as in the app. */
 export function applyAecBasicMacros(nodeState: NodeBaseState): boolean {
   const pct = clampNumber(Number(nodeState.aecStrength ?? AecMacroUiConstants.DEFAULT_STRENGTH_PCT), 0, 100);
   nodeState.aecStrength = pct;
   if (pct <= 0) {
     nodeState.stepSize = AecMacroUiConstants.STEP_SIZE_BASE;
     nodeState.resDepthDb = 0;
-    nodeState.dtdSensitivity = AecMacroUiConstants.DTD_BASE;
   } else {
     const frac = pct / 100.0;
     nodeState.stepSize = Math.round((AecMacroUiConstants.STEP_SIZE_BASE + AecMacroUiConstants.STEP_SIZE_SPAN * frac) * 10000) / 10000;
