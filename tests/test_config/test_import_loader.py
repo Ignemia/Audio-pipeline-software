@@ -4,7 +4,6 @@ from src.audio import BufferSizePreset
 from src.config import (
     DefaultSettingsFactory,
     ImportAction,
-    ImportReportConstants,
     ImportReportJsonKeys,
     SettingsImportConstants,
     SettingsImportReport,
@@ -128,8 +127,8 @@ class TestTolerantImportMergeMatrix:
         finally:
             pass
 
-    def test_empty_report_serializes_with_a_fallback_note(self) -> None:
-        """Verify empty SettingsImportReport emits zero summary counts and fallback note."""
+    def test_empty_report_serializes_without_a_note_of_its_own(self) -> None:
+        """An empty report has zero counts; only the import service says nothing was imported."""
         try:
             report = SettingsImportReport()
             payload = report.m_to_dict()
@@ -138,7 +137,7 @@ class TestTolerantImportMergeMatrix:
             assert isinstance(summary, dict)
             assert isinstance(notes, list)
             assert summary == {action.value: 0 for action in ImportAction}
-            assert ImportReportConstants.EMPTY_SUMMARY_NOTE in notes
+            assert notes == []
         except Exception:
             raise
         finally:

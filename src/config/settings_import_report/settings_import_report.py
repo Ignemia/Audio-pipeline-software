@@ -152,8 +152,6 @@ class SettingsImportReport:
                         dropped=self.__m_dropped,
                     )
                 )
-            if not self.__m_entries and not notes:
-                notes.append(ImportReportConstants.EMPTY_SUMMARY_NOTE)
             return {
                 ImportReportJsonKeys.SUMMARY: self.m_get_summary(),
                 ImportReportJsonKeys.NOTES: notes,
