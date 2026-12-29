@@ -113,7 +113,7 @@ class TestVoiceDelayReporter:
         stack = MasterOutputEngineStack(tmp_path, MonitorOutputTarget.BROWSER_PAGE)
         try:
             engine = stack.m_engine
-            master = engine.m_output_bus.m_get_master()
+            master = engine.m_get_output_bus().m_get_master()
             microphone = stack.m_factory.m_last_stream
             assert microphone is not None
             fill_ms = float(master.m_get_status_dict()["fill_ms"])
@@ -194,7 +194,7 @@ class TestVoiceDelayReporter:
             engine = stack.m_engine
             config = AudioEngineConfig(m_input_device_index=1, m_input_sample_rate=microphone_rate)
             assert engine.m_reconfigure(config).m_is_ok()
-            master = engine.m_output_bus.m_get_master()
+            master = engine.m_get_output_bus().m_get_master()
             fill_ms = float(master.m_get_status_dict()["fill_ms"])
             block_ms = stack.BLOCK * 1000 / microphone_rate
             assert self.c_Total(stack) == pytest.approx(block_ms + FILTERS_MS + fill_ms, abs=0.2)
@@ -207,7 +207,7 @@ class TestVoiceDelayReporter:
         """The delay the virtual input reports is part of the total."""
         stack = MasterOutputEngineStack(tmp_path, MonitorOutputTarget.BROWSER_PAGE)
         try:
-            master = stack.m_engine.m_output_bus.m_get_master()
+            master = stack.m_engine.m_get_output_bus().m_get_master()
             before = self.c_Total(stack)
             assert master.m_open(7, "Cable", stack.RATE, stack.BLOCK).m_is_ok()
             opened = stack.m_factory.m_last_output_stream

@@ -145,7 +145,7 @@ class OutputRoutingRig:
     def m_close(self) -> bool:
         """Release streams and the store."""
         try:
-            self.m_engine.m_output_bus.m_close_all()
+            self.m_engine.m_get_output_bus().m_close_all()
             self.m_loopback_service.m_stop()
             self.m_store.m_shutdown()
             return True

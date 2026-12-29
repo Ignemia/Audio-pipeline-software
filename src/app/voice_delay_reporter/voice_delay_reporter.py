@@ -161,7 +161,7 @@ class VoiceDelayReporter:
     def __m_get_output_ms(self) -> tuple[float, float]:
         """Return the device's own delay and the waiting sound; 0.0 without a virtual input."""
         try:
-            sink = self.__m_engine.m_output_bus.m_get_master().m_get_status()
+            sink = self.__m_engine.m_get_output_bus().m_get_master().m_get_status()
             output_ms = sink.m_get_delay_ms()
             if not VoiceDelayReporter.c_IsValidMs(output_ms):
                 raise ValueError(

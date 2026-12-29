@@ -55,7 +55,7 @@ class TestOutputRoutingBufferChange:
     def s_AreSinksOpenAt(rig: OutputRoutingRig, block: int) -> bool:
         """Return True when both sinks stream with the fill target of block."""
         try:
-            bus = rig.m_engine.m_output_bus
+            bus = rig.m_engine.m_get_output_bus()
             return bus.m_get_master().m_is_open_on(
                 CABLE_INDEX, RATE, block
             ) and bus.m_get_monitor().m_is_open_on(PHONES_INDEX, RATE, block)
@@ -68,7 +68,7 @@ class TestOutputRoutingBufferChange:
     def s_CountGaps(rig: OutputRoutingRig, block: int, pushes: int) -> int:
         """Feed the cable in blocks, let it play in device periods; return the dropouts."""
         try:
-            sink = rig.m_engine.m_output_bus.m_get_master()
+            sink = rig.m_engine.m_get_output_bus().m_get_master()
             sound = np.full(block, 0.1, dtype=np.float32)
             out = np.zeros((PERIOD, 2), dtype=np.float32)
             owed = 0
@@ -185,7 +185,7 @@ class TestOutputRoutingBufferChange:
             loopback_service=LoopbackReferenceService(factory=MockLoopbackFactory()),
         )
         try:
-            sink = launcher.m_get_audio_engine().m_output_bus.m_get_master()
+            sink = launcher.m_get_audio_engine().m_get_output_bus().m_get_master()
             requests = (
                 (ApiRouteConstants.ROUTE_GLOBAL, b'{"buffer_size": 512}'),
                 (

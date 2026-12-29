@@ -31,7 +31,7 @@ class LoopbackClockSynchronizer:
     def __init__(self, sample_rate: int, block_size: int) -> None:
         """Pre-allocate ring and scratch; both clocks start at sample_rate."""
         try:
-            self.m_ring: SpscRingBuffer = SpscRingBuffer(
+            self.__m_ring: SpscRingBuffer = SpscRingBuffer(
                 capacity=LoopbackSyncConstants.RING_CAPACITY
             )
             self.__m_timing_dll: PacketTimingDll = PacketTimingDll(
@@ -84,7 +84,7 @@ class LoopbackClockSynchronizer:
             self.__m_underruns = 0
             self.__m_hard_skips = 0
             self.__m_discontinuities = 0
-            self.m_ring.m_reset()
+            self.__m_ring.m_reset()
             converter = self.__m_resampler.m_configure(
                 src_rate=self.__m_src_rate, dst_rate=self.__m_dst_rate
             )
@@ -119,7 +119,7 @@ class LoopbackClockSynchronizer:
     def m_reset(self) -> bool:
         """Forget queued sound and learned clocks; the counters stay for the status."""
         try:
-            self.m_ring.m_reset()
+            self.__m_ring.m_reset()
             self.__m_drift_ctrl.m_reset()
             self.__m_timing_dll.m_reset()
             self.__m_resampler.m_reset()
@@ -132,7 +132,7 @@ class LoopbackClockSynchronizer:
     def m_ingest(self, packet: LoopbackPacket) -> bool:
         """Capture thread: queue one packet and publish its timing for the DSP worker."""
         try:
-            self.m_ring.m_write(packet.m_samples)
+            self.__m_ring.m_write(packet.m_samples)
             previous = self.__m_latest  # this thread is the only writer
             is_break = packet.m_is_discontinuity and previous.m_sequence > 0
             self.__m_latest = PacketTimingSnapshot(
@@ -218,7 +218,7 @@ class LoopbackClockSynchronizer:
                 self.__m_unit_frames = count
                 self.__m_configure_drift()
             threshold = self.__m_drift_ctrl.m_get_prime_threshold_src()
-            available = self.m_ring.m_available_read()
+            available = self.__m_ring.m_available_read()
             if not self.__m_timing_dll.m_is_initialized() or available < threshold:
                 return False
             rate_scale = float(self.__m_dst_rate) / float(self.__m_src_rate)
@@ -228,7 +228,7 @@ class LoopbackClockSynchronizer:
                 - self.__m_timing_dll.m_estimate_progress(now_s) * float(packet_frames)
             )
             if available > max(threshold, desired + (packet_frames // 2)):
-                self.m_ring.m_skip(available - max(threshold, desired))
+                self.__m_ring.m_skip(available - max(threshold, desired))
             return self.__m_drift_ctrl.m_mark_primed(now_s)
         except Exception:
             raise
@@ -239,7 +239,7 @@ class LoopbackClockSynchronizer:
         """Convert one block at the ratio of the drift control; False after an underrun."""
         try:
             ratio_correction = self.__m_drift_ctrl.m_update(
-                avail_src=self.m_ring.m_available_read(),
+                avail_src=self.__m_ring.m_available_read(),
                 resampler_queued_src=self.__m_resampler.m_get_queued_src_samples(),
                 out_count=count,
                 now_s=now_s,
@@ -247,7 +247,7 @@ class LoopbackClockSynchronizer:
                 packet_frames=self.__m_timing_dll.m_get_packet_frames(),
             )
             needed = self.__m_resampler.m_needed_source_samples(count, ratio_correction)
-            if self.m_ring.m_available_read() < needed:
+            if self.__m_ring.m_available_read() < needed:
                 self.__m_drift_ctrl.m_clear_primed()
                 self.__m_resampler.m_reset()
                 self.__m_underruns += 1
@@ -255,7 +255,7 @@ class LoopbackClockSynchronizer:
             self.__m_scratch = ScratchBuffer.s_Ensure(self.__m_scratch, needed)
             source = self.__m_scratch[:needed]
             if needed > 0:
-                self.m_ring.m_read_into(source)
+                self.__m_ring.m_read_into(source)
             self.__m_resampler.m_synthesize_into(
                 source, destination[:count], count, ratio_corr=ratio_correction
             )
@@ -273,15 +273,24 @@ class LoopbackClockSynchronizer:
                 ClockDriftConstants.EMERGENCY_MIN_SAMPLES,
                 ClockDriftConstants.EMERGENCY_HIGH_MULT * self.__m_get_measured_packet_frames(),
             )
-            queued = self.m_ring.m_available_read()
+            queued = self.__m_ring.m_available_read()
             if queued <= limit:
                 return False
             kept = min(queued, self.__m_drift_ctrl.m_get_prime_threshold_src())
-            self.m_ring.m_skip(queued - kept)
+            self.__m_ring.m_skip(queued - kept)
             self.__m_hard_skips += 1
             return True
         except Exception:
             raise
+        finally:
+            pass
+
+    def m_get_ring(self) -> SpscRingBuffer:
+        """Return the buffer of captured speaker sound that waits for the engine."""
+        try:
+            return self.__m_ring
+        except Exception as exc:
+            raise RuntimeError(f"Loopback buffer unavailable: {exc}") from exc
         finally:
             pass
 

@@ -141,7 +141,7 @@ class TestCommandExecutorLifecycleLock:
                         time.sleep(C.POLL_S)
                     executor.m_attach_worker(new)
                     submitter.start()
-                    while executor.m_queue.empty() and time.monotonic() < deadline:
+                    while executor.m_get_queue().empty() and time.monotonic() < deadline:
                         time.sleep(C.POLL_S)
                     return True
                 except Exception:

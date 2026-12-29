@@ -29,7 +29,7 @@ class TestSmokeMasterOutput:
                 clip = SmokeSignals.s_Vocal()[: MasterOutputEngineStack.RATE].astype(np.float32)
                 blk = MasterOutputEngineStack.BLOCK
                 energy = 0.0
-                master = stack.m_engine.m_output_bus.m_get_master()
+                master = stack.m_engine.m_get_output_bus().m_get_master()
                 first_fill_underruns = 0
                 for i in range(0, clip.shape[0] - blk + 1, blk):
                     assert stack.m_feed_block(clip[i : i + blk])

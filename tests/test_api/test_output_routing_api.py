@@ -116,7 +116,7 @@ class TestOutputRoutingApi:
                 assert rig.m_engine.m_get_config().m_monitor_target == (
                     MonitorOutputTarget.BROWSER_PAGE
                 )
-                assert not rig.m_engine.m_output_bus.m_get_monitor().m_is_active()
+                assert not rig.m_engine.m_get_output_bus().m_get_monitor().m_is_active()
             finally:
                 rig.m_close()
         except Exception:
@@ -183,7 +183,7 @@ class TestOutputRoutingApi:
                 assert res.m_get_code() == StatusCode.INVALID_PARAMETER
                 assert res.m_get_message() == StateStoreConstants.MSG_MONITOR_NAME_STR
                 assert rig.m_store.m_get_state_dict() == before
-                assert not rig.m_engine.m_output_bus.m_get_monitor().m_is_active()
+                assert not rig.m_engine.m_get_output_bus().m_get_monitor().m_is_active()
             finally:
                 rig.m_close()
         except Exception:
@@ -209,7 +209,7 @@ class TestOutputRoutingApi:
                     {}, {SettingsJsonKeys.MASTER_OUTPUT_DEVICE: CABLE}
                 )
                 assert (res.m_get_code(), res.m_get_message()) == (StatusCode.ERROR, "disk full")
-                assert not rig.m_engine.m_output_bus.m_get_master().m_is_active()
+                assert not rig.m_engine.m_get_output_bus().m_get_master().m_is_active()
                 data: Any = rig.m_ctrl.m_get_routing({}, {}).m_get_data()
                 assert data[SettingsJsonKeys.MASTER_OUTPUT_DEVICE] == ""
             finally:

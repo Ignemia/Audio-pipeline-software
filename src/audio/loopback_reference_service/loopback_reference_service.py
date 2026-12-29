@@ -71,7 +71,7 @@ class LoopbackReferenceService(IReferenceBlockSource):
     def m_get_ring(self) -> SpscRingBuffer:
         """Return the buffer of captured speaker sound that waits for the engine."""
         try:
-            return self.__m_clock.m_ring
+            return self.__m_clock.m_get_ring()
         except Exception as exc:
             raise RuntimeError(f"Loopback buffer unavailable: {exc}") from exc
         finally:

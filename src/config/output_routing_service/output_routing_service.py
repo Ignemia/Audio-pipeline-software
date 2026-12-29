@@ -136,7 +136,7 @@ class OutputRoutingService:
         try:
             if self.__m_shut_down:
                 return False
-            sink = self.__m_engine.m_output_bus.m_get_master()
+            sink = self.__m_engine.m_get_output_bus().m_get_master()
             dest = self.__m_routing.m_get_master_output_device()
             if not dest:
                 return sink.m_close()
@@ -165,7 +165,7 @@ class OutputRoutingService:
                         RuntimeEventCategory.DEVICE,
                         reason=moved.m_get_message(),
                     )
-            sink = self.__m_engine.m_output_bus.m_get_monitor()
+            sink = self.__m_engine.m_get_output_bus().m_get_monitor()
             if target != MonitorOutputTarget.HARDWARE_DEVICE:
                 return sink.m_close() and is_moved
             return self.__m_open_sink(sink, self.__m_monitor_name, allow_default=True) and is_moved
@@ -190,7 +190,7 @@ class OutputRoutingService:
     def m_suspend_for_refresh(self) -> bool:
         """Close both sinks before PortAudio is re-initialised (it would free their streams)."""
         try:
-            return self.__m_engine.m_output_bus.m_close_all()
+            return self.__m_engine.m_get_output_bus().m_close_all()
         except Exception:
             return False
         finally:
@@ -241,7 +241,7 @@ class OutputRoutingService:
             with self.__m_lock:
                 if self.__m_shut_down:
                     return 0
-                bus = self.__m_engine.m_output_bus
+                bus = self.__m_engine.m_get_output_bus()
                 attempted = 0
                 pairs = (
                     (bus.m_get_master(), self.m_apply_master),
@@ -267,7 +267,7 @@ class OutputRoutingService:
         try:
             with self.__m_lock:
                 self.__m_shut_down = True
-                return self.__m_engine.m_output_bus.m_close_all()
+                return self.__m_engine.m_get_output_bus().m_close_all()
         except Exception:
             return False
         finally:
@@ -354,7 +354,7 @@ class OutputRoutingService:
     def m_get_stream_status(self) -> dict[str, object]:
         """Return the live state of both output streams."""
         try:
-            return dict(self.__m_engine.m_output_bus.m_get_status_dict())
+            return dict(self.__m_engine.m_get_output_bus().m_get_status_dict())
         except Exception:
             raise
         finally:

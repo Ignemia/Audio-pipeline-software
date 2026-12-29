@@ -52,7 +52,7 @@ class AudioEngineService:
             factory = stream_factory or SoundDeviceStreamFactory()
             self.__m_browser_stream: BrowserAudioStreamService = browser_stream
             self.__m_config: AudioEngineConfig = config or AudioEngineConfig()
-            self.m_output_bus: HardwareOutputBus = HardwareOutputBus(factory)
+            self.__m_output_bus: HardwareOutputBus = HardwareOutputBus(factory)
             block_size = self.__m_config.m_get_buffer_size_samples()
             self.__m_loopback: LoopbackReferenceService = (
                 loopback_service
@@ -75,7 +75,7 @@ class AudioEngineService:
                 telemetry=telemetry,
                 reference=self.__m_loopback,
                 monitor=browser_stream,
-                outputs=self.m_output_bus,
+                outputs=self.__m_output_bus,
                 recorder=recorder,
             )
             self.__m_command_executor: WorkerCommandExecutor = WorkerCommandExecutor()
@@ -158,6 +158,15 @@ class AudioEngineService:
             return self.__m_command_executor
         except Exception as exc:
             raise RuntimeError(f"Command executor unavailable: {exc}") from exc
+        finally:
+            pass
+
+    def m_get_output_bus(self) -> HardwareOutputBus:
+        """Return the bus that feeds the hardware outputs."""
+        try:
+            return self.__m_output_bus
+        except Exception as exc:
+            raise RuntimeError(f"Output bus unavailable: {exc}") from exc
         finally:
             pass
 

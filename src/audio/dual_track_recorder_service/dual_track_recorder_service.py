@@ -42,7 +42,7 @@ class DualTrackRecorderService(ITakeBlockSink):
             self.__m_restorer: InterruptedTakeRestorer = InterruptedTakeRestorer(
                 storage_dir, self.__m_library, environment_mode
             )
-            self.m_sample_rate: int = sample_rate
+            self.__m_sample_rate: int = sample_rate
             self.__m_take_rate: int = sample_rate  # rate of both files of the running take
             self.__m_take_notice: str = ""  # why the running take accepts no more sound
             self.__m_dropped_frames: int = 0  # did not fit into the rings of the running take
@@ -136,13 +136,13 @@ class DualTrackRecorderService(ITakeBlockSink):
         """
         try:
             with self.__m_lifecycle_lock:
-                self.m_sample_rate = max(DspBaseConstants.MIN_SAMPLE_RATE, sample_rate)
+                self.__m_sample_rate = max(DspBaseConstants.MIN_SAMPLE_RATE, sample_rate)
                 self.__m_ring_frames = max(
                     RecorderConstants.REC_RING_CAPACITY,
                     block_frames * RingBufferConstants.BLOCK_MULTIPLIER,
                 )
                 is_open = self.__m_status == RecorderStatus.RECORDING
-                if is_open and self.m_sample_rate != self.__m_take_rate:
+                if is_open and self.__m_sample_rate != self.__m_take_rate:
                     self.__m_take_notice = RecorderConstants.NOTICE_RATE_CHANGED
             return True
         except Exception:
@@ -173,7 +173,7 @@ class DualTrackRecorderService(ITakeBlockSink):
 
                 rec_id = RecordingLibrary.s_MakeRecordingId(audition)
 
-                self.__m_take_rate = self.m_sample_rate
+                self.__m_take_rate = self.__m_sample_rate
                 self.__m_take_notice = ""
                 open_res = self.__m_wav_writer.m_open_pair(
                     raw_path=self.__m_library.m_get_track_path(rec_id, TrackKind.RAW_INPUT),

@@ -134,7 +134,7 @@ class TestOutputRoutingRobustness:
                 master = self.s_Master(rig)
                 assert master[OutputSinkJsonKeys.STATE] == state
                 assert master[OutputSinkJsonKeys.DEVICE] == name
-                sink = rig.m_engine.m_output_bus.m_get_master()
+                sink = rig.m_engine.m_get_output_bus().m_get_master()
                 assert not sink.m_is_retryable()
             finally:
                 rig.m_close()
@@ -152,7 +152,7 @@ class TestOutputRoutingRobustness:
                 stream = rig.m_factory.m_last_output_stream
                 assert stream is not None
                 stream.m_stop()
-                sink = rig.m_engine.m_output_bus.m_get_master()
+                sink = rig.m_engine.m_get_output_bus().m_get_master()
                 for _ in range(K.STOPPED_CONFIRM_CHECKS - 1):
                     assert not sink.m_close_if_stopped()
                     assert not stream.m_closed and not sink.m_is_retryable()
@@ -244,7 +244,7 @@ class TestOutputRoutingRobustness:
                 finally:
                     pass
 
-            monkeypatch.setattr(rig.m_engine.m_output_bus, "m_get_master", Break_Bus)
+            monkeypatch.setattr(rig.m_engine.m_get_output_bus(), "m_get_master", Break_Bus)
             with pytest.raises(RuntimeError, match="bus gone"):
                 rig.m_routing.m_retry_failed()
         except Exception:

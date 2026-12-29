@@ -80,11 +80,11 @@ class TestOwnershipAwareDetach:
             try:
                 submitter.start()
                 deadline = time.monotonic() + ExecutorTestConstants.JOIN_S
-                while executor.m_queue.qsize() == 0 and time.monotonic() < deadline:
+                while executor.m_get_queue().qsize() == 0 and time.monotonic() < deadline:
                     time.sleep(ExecutorTestConstants.POLL_S)
-                assert executor.m_queue.qsize() == 1
+                assert executor.m_get_queue().qsize() == 1
                 assert executor.m_detach_worker(old.m_get_thread()) is False
-                assert executor.m_queue.qsize() == 1
+                assert executor.m_get_queue().qsize() == 1
                 assert names == []
                 assert executor.m_is_attached() is True
             finally:
@@ -124,7 +124,7 @@ class TestOwnershipAwareDetach:
             try:
                 submitter.start()
                 deadline = time.monotonic() + ExecutorTestConstants.JOIN_S
-                while executor.m_queue.qsize() == 0 and time.monotonic() < deadline:
+                while executor.m_get_queue().qsize() == 0 and time.monotonic() < deadline:
                     time.sleep(ExecutorTestConstants.POLL_S)
                 assert worker.m_is_alive()
                 assert executor.m_detach_worker(worker.m_get_thread()) is True
@@ -157,7 +157,7 @@ class TestOwnershipAwareDetach:
                             names.append(threading.current_thread().name) is None
                         )
                     )
-                    executor.m_queue.put(pending)
+                    executor.m_get_queue().put(pending)
                     results.append(executor.m_detach_worker(me))
                     results.append(pending.m_get_result().m_is_ok())
                     return True

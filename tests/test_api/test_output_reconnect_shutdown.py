@@ -36,7 +36,7 @@ class TestOutputReconnectShutdown:
     def s_MasterStreaming(rig: OutputRoutingRig) -> bool:
         """Return True while the master sink reports the streaming state."""
         try:
-            status = rig.m_engine.m_output_bus.m_get_master().m_get_status_dict()
+            status = rig.m_engine.m_get_output_bus().m_get_master().m_get_status_dict()
             return status[OutputSinkJsonKeys.STATE] == OutputSinkState.STREAMING.value
         except Exception:
             raise
@@ -47,7 +47,7 @@ class TestOutputReconnectShutdown:
     def s_ConfirmStopped(rig: OutputRoutingRig) -> bool:
         """Drive the sink's stop confirmation until it marks the stopped stream retryable."""
         try:
-            sink = rig.m_engine.m_output_bus.m_get_master()
+            sink = rig.m_engine.m_get_output_bus().m_get_master()
             for _ in range(MAX_STOP_CHECKS):
                 if sink.m_close_if_stopped():
                     break

@@ -65,7 +65,7 @@ class MasterOutputEngineStack:
                     m_input_device_index=1, m_monitor_enabled=True, m_monitor_target=target
                 ),
             )
-            bus = self.m_engine.m_output_bus
+            bus = self.m_engine.m_get_output_bus()
             bus.m_get_master().m_open(5, "CABLE Input", self.RATE, self.BLOCK)
             bus.m_get_monitor().m_open(6, "Headphones", self.RATE, self.BLOCK)
             assert self.m_engine.m_start().m_is_ok()
@@ -107,7 +107,7 @@ class MasterOutputEngineStack:
     def m_drain(self, monitor: bool) -> np.ndarray:
         """Run one device callback on the master (or monitor) sink and return its output."""
         try:
-            bus = self.m_engine.m_output_bus
+            bus = self.m_engine.m_get_output_bus()
             sink = bus.m_get_monitor() if monitor else bus.m_get_master()
             out = np.zeros((self.BLOCK, 2), dtype=np.float32)
             sink.m_audio_callback(out, self.BLOCK, None, None)
@@ -123,7 +123,7 @@ class MasterOutputEngineStack:
             if self.m_recorder.m_is_recording():
                 self.m_recorder.m_stop_recording()
             self.m_engine.m_stop()
-            return self.m_engine.m_output_bus.m_close_all()
+            return self.m_engine.m_get_output_bus().m_close_all()
         except Exception:
             raise
         finally:

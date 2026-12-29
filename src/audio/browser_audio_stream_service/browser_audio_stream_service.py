@@ -28,7 +28,7 @@ class BrowserAudioStreamService(IMonitorBlockSink):
     ) -> None:
         """Initialize monitor ring buffer, scratch array, and client synchronization."""
         try:
-            self.m_sample_rate: int = sample_rate
+            self.__m_sample_rate: int = sample_rate
             self.__m_chunk_frames: int = max(BrowserStreamConstants.MIN_CHUNK_FRAMES, chunk_frames)
             self.__m_pcm_ring: SpscRingBuffer = SpscRingBuffer(capacity=ring_capacity)
             self.__m_read_scratch: np.ndarray = np.zeros(self.__m_chunk_frames, dtype=np.float32)
@@ -47,7 +47,7 @@ class BrowserAudioStreamService(IMonitorBlockSink):
     def m_get_sample_rate(self) -> int:
         """Return configured stream sample rate in Hz."""
         try:
-            return self.m_sample_rate
+            return self.__m_sample_rate
         except Exception:
             return DspBaseConstants.DEFAULT_SAMPLE_RATE
         finally:
@@ -56,7 +56,7 @@ class BrowserAudioStreamService(IMonitorBlockSink):
     def m_set_sample_rate(self, sample_rate: int) -> bool:
         """Update advertised sample rate and request a consumer-side flush of queued samples."""
         try:
-            self.m_sample_rate = max(DspBaseConstants.MIN_SAMPLE_RATE, sample_rate)
+            self.__m_sample_rate = max(DspBaseConstants.MIN_SAMPLE_RATE, sample_rate)
             self.__m_request_flush()
             return True
         except Exception:
@@ -185,7 +185,7 @@ class BrowserAudioStreamService(IMonitorBlockSink):
         """Return HTTP headers describing the live f32le PCM audio stream."""
         try:
             return {
-                BrowserStreamConstants.HEADER_SAMPLE_RATE: str(self.m_sample_rate),
+                BrowserStreamConstants.HEADER_SAMPLE_RATE: str(self.__m_sample_rate),
                 BrowserStreamConstants.HEADER_CHANNELS: str(BrowserStreamConstants.CHANNEL_COUNT),
                 BrowserStreamConstants.HEADER_FORMAT: BrowserStreamConstants.SAMPLE_FORMAT,
             }

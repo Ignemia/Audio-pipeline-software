@@ -117,7 +117,7 @@ class ApplicationLauncher:
             report = StartFailureReporter.s_Check
             attached = self.__m_diagnostics.m_attach_engine(
                 self.__m_engine,
-                self.__m_engine.m_output_bus.m_get_statuses,
+                self.__m_engine.m_get_output_bus().m_get_statuses,
                 lambda: self.__m_state_store.m_get_document_snapshot()
                 .m_get_global_settings()
                 .m_get_device_facts(),

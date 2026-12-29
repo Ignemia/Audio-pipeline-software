@@ -1,10 +1,11 @@
 """WorkerCommandExecutor queue, claim, timeout, cancel, and detach tests."""
 
+import queue
 import threading
 import time
 from collections.abc import Callable
 from typing import Any
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 
 from src.audio import CommandExecutorConstants, PendingCommand, WorkerCommandExecutor
 from src.dsp_core import ServiceResult, StatusCode
@@ -73,13 +74,14 @@ class TestWorkerCommandExecutor:
     def test_a_drain_never_asks_an_empty_queue(self) -> None:
         """The DSP worker drains on every pass: asking an empty queue raises an exception."""
         try:
-            executor = WorkerCommandExecutor()
-            with patch.object(executor, "m_queue", wraps=executor.m_queue) as watched_queue:
-                assert executor.m_drain() == 0
-                assert watched_queue.get_nowait.call_count == 0
-                executor.m_queue.put(PendingCommand(lambda: ServiceResult.s_Ok(True)))
-                assert executor.m_drain() == 1
-                assert watched_queue.get_nowait.call_count == 1
+            watched_queue = MagicMock(wraps=queue.SimpleQueue())
+            with patch("queue.SimpleQueue", return_value=watched_queue):
+                executor = WorkerCommandExecutor()
+            assert executor.m_drain() == 0
+            assert watched_queue.get_nowait.call_count == 0
+            executor.m_get_queue().put(PendingCommand(lambda: ServiceResult.s_Ok(True)))
+            assert executor.m_drain() == 1
+            assert watched_queue.get_nowait.call_count == 1
         except Exception:
             raise
         finally:
@@ -307,9 +309,9 @@ class TestWorkerCommandExecutor:
             try:
                 submitter.start()
                 deadline = time.monotonic() + ExecutorTestConstants.JOIN_S
-                while executor.m_queue.qsize() == 0 and time.monotonic() < deadline:
+                while executor.m_get_queue().qsize() == 0 and time.monotonic() < deadline:
                     time.sleep(ExecutorTestConstants.POLL_S)
-                assert executor.m_queue.qsize() == 1
+                assert executor.m_get_queue().qsize() == 1
                 worker.m_halt()
                 assert executor.m_detach_worker(worker.m_get_thread()) is True
                 submitter.join(timeout=ExecutorTestConstants.JOIN_S)
