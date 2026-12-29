@@ -4,7 +4,7 @@ import pytest
 
 from src.app import DefaultPipelineCatalog
 from src.config import RuntimeEnvironmentMode, RuntimeEnvironmentPolicy
-from src.dsp_core import NodeIds
+from src.dsp_core import NodeIds, NodeRegistry, ServiceResult
 from src.dsp_nodes.compressor import CompressorNode
 from src.dsp_nodes.virtual_output import VirtualOutputNode
 
@@ -65,6 +65,21 @@ class TestDefaultPipelineCatalog:
             with pytest.raises(RuntimeError, match="could not be built"):
                 DefaultPipelineCatalog.s_BuildGraph(RuntimeEnvironmentPolicy(mode=mode))
             assert f"'{NodeIds.OUTPUT}'" in capsys.readouterr().err
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_a_refused_catalog_entry_stops_the_start_with_its_reason(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """All nodes after it would be missing from a list that looks complete."""
+        try:
+            monkeypatch.setattr(
+                NodeRegistry, "m_register", lambda *_args: ServiceResult.s_Err("id is taken")
+            )
+            with pytest.raises(RuntimeError, match="id is taken"):
+                DefaultPipelineCatalog.s_BuildPolicy(RuntimeEnvironmentMode.FULL_WORKSTATION)
         except Exception:
             raise
         finally:

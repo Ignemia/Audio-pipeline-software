@@ -20,10 +20,12 @@ class DefaultPipelineCatalog:
         """Create a registry populated with every default node kind."""
         try:
             registry = NodeRegistry()
-            DefaultNodeCatalog.s_RegisterAll(registry)
+            listed = DefaultNodeCatalog.s_RegisterAll(registry)
+            if listed.m_is_err():
+                raise RuntimeError(listed.m_get_message())
             return registry
         except Exception as exc:
-            raise RuntimeError("Failed to list the default nodes") from exc
+            raise RuntimeError(f"Failed to list the default nodes: {exc}") from exc
         finally:
             pass
 
@@ -34,7 +36,9 @@ class DefaultPipelineCatalog:
             registry = DefaultPipelineCatalog.s_BuildRegistry()
             return RuntimeEnvironmentPolicy(mode, DefaultPipelineCatalog.c_OrderedMeta(registry))
         except Exception as exc:
-            raise RuntimeError("Failed to build the runtime environment policy") from exc
+            raise RuntimeError(
+                f"Failed to build the runtime environment policy: {exc}"
+            ) from exc
         finally:
             pass
 
