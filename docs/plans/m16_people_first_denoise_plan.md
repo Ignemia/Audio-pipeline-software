@@ -273,6 +273,11 @@ All steps are implemented and the tests pass.
 | Speed limits 5 ms (DPDFNet-8) and 8 ms (last or hand-picked model) | one limit, 10 ms | decided by the user after DPDFNet-8 took 5.8 ms during startup on a Ryzen 9 9900X and was replaced. On a weak PC, DPDFNet-8 may now be chosen and use a whole core; DPDFNet-2 can be picked by hand |
 | T-16007-01, every model against its processor output on each device | checked once by hand: FastEnhancer S and M sound the same on the RTX 4070 Ti, the AMD built-in graphics and the processor | needs the real devices, so it is not in the test suite |
 | Game warning and GPU priority for DPDFNet-8 | now for FastEnhancer-M and Inworld | DPDFNet no longer uses a graphics card |
+| `InferenceDeviceInfo.is_main_display` | `is_game_card` | it marks the card that games use |
+| `DenoiseSpeedCheck.s_IsFastEnough(p95_ms, is_last)` | `s_IsFastEnough(p95_ms)` | one limit for every model (above), so no `is_last` |
+| `AudioThreadPriority` in `dsp_inference` | in `src/win32` | it is a Windows call, not inference |
+| `DenoiseSleepController`, `DenoiseSleepState` in `dsp_nodes/denoise` | `SilenceSleepController`, `SleepState` in `src/dsp_math` | general; nothing in them is about noise removal |
+| `UsageProfileService.m_apply(profile) -> ServiceResult[bool]` | `m_apply(profile, has_earbuds=False) -> ServiceResult[dict[str, object]]` | earbuds change the calls-and-care chain, and the page gets the result |
 
 **Found by running it (2026-12-22):**
 
