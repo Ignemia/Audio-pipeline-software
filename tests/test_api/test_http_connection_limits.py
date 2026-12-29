@@ -15,15 +15,12 @@ class TestHttpConnectionLimits:
 
     @staticmethod
     def s_Start(folder: Path) -> tuple[HttpControlServerService, int]:
-        """A running server on a free port."""
+        """A running server on a port that the system picks when it takes it."""
         try:
-            with socket.socket() as probe:
-                probe.bind((HttpServerConstants.DEFAULT_HOST, 0))
-                port = probe.getsockname()[1]
-            server = HttpControlServerService(port=port, webapp_dir=folder)
+            server = HttpControlServerService(port=0, webapp_dir=folder)
             started = server.m_start()
             assert started.m_is_ok(), started.m_get_message()
-            return server, port
+            return server, server.m_get_port()
         except Exception:
             raise
         finally:
