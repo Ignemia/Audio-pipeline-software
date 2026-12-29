@@ -44,6 +44,7 @@ class SpectralPostFilterService:
             )
             self.__m_psd_mic: np.ndarray = np.zeros(bins, dtype=np.float32)
             self.__m_psd_tmp: np.ndarray = np.zeros(bins, dtype=np.float32)
+            self.__m_psd_inst: np.ndarray = np.zeros(bins, dtype=np.float32)
             self.__m_g_total: np.ndarray = np.ones(bins, dtype=np.float32)
             self.__m_g_part: np.ndarray = np.ones(bins, dtype=np.float32)
             self.__m_gain_smooth: np.ndarray = np.ones(bins, dtype=np.float32)
@@ -172,6 +173,74 @@ class SpectralPostFilterService:
         finally:
             pass
 
+    def __m_analyze(
+        self, err_hop: np.ndarray, echo_hop: np.ndarray, aligned_ref: np.ndarray | None
+    ) -> np.ndarray:
+        """Follow the spectra of microphone, echo and speaker; return that of the microphone."""
+        try:
+            spec_err = self.__m_err_stft.m_analyze_block(err_hop)
+            self.__m_psd_inst = FftEngine.s_Power(spec_err)
+            self.__m_smooth_spectrum_3bin(self.__m_psd_inst, self.__m_psd_tmp)
+            self.__m_psd_mic = OnePoleSmoother.s_Blend(
+                self.__m_psd_mic, self.__m_psd_tmp, AecConstants.RES_POST_PSD_SMOOTH
+            )
+            spec_echo = self.__m_echo_stft.m_analyze_block(echo_hop)
+            self.__m_smooth_spectrum_3bin(FftEngine.s_Power(spec_echo), self.__m_psd_tmp)
+            psd_ref = None
+            if aligned_ref is not None:
+                psd_ref = FftEngine.s_Power(self.__m_ref_stft.m_analyze_block(aligned_ref))
+            self.__m_echo.m_track_spectra(self.__m_psd_mic, self.__m_psd_tmp, psd_ref)
+            return spec_err
+        except Exception as exc:
+            raise RuntimeError(f"Post-filter analysis failed: {exc}") from exc
+        finally:
+            pass
+
+    def __m_compute_gain(
+        self,
+        echo_energy: float,
+        ref_energy: float,
+        aec_active: bool,
+        dtd_active: bool,
+        linear_erle_db: float,
+    ) -> bool:
+        """Multiply the gains of echo, reverberation and howling, and smooth the product."""
+        try:
+            gain_floor = DspUnitConverter.s_DbToLinear(self.__m_settings.m_gain_floor_db)
+            self.__m_echo.m_compute_gain(
+                psd_mic=self.__m_psd_mic,
+                echo_energy=echo_energy,
+                ref_energy=ref_energy,
+                aec_active=aec_active,
+                dtd_active=dtd_active,
+                linear_erle_db=linear_erle_db,
+                gain_floor=gain_floor,
+                out_gain=self.__m_g_total,
+            )
+            self.__m_reverb.m_compute_gain(self.__m_psd_mic, gain_floor, self.__m_g_part)
+            self.__m_g_total *= self.__m_g_part
+            self.__m_howl_guard.m_compute_gain(
+                psd_raw=self.__m_psd_inst,
+                has_ref=aec_active,
+                dtd_active=dtd_active,
+                gain_floor=gain_floor,
+                out_gain=self.__m_g_part,
+            )
+            self.__m_g_total *= self.__m_g_part
+            np.clip(self.__m_g_total, gain_floor, DspConstants.UNITY, out=self.__m_g_total)
+            self.__m_gain_smooth = OnePoleSmoother.s_BlendRiseFall(
+                self.__m_gain_smooth,
+                self.__m_g_total,
+                rising=np.float32(AecConstants.POST_GAIN_RELEASE),
+                falling=np.float32(AecConstants.POST_GAIN_ATTACK),  # a falling gain attacks
+                tie_rises=True,
+            )
+            return True
+        except Exception as exc:
+            raise RuntimeError(f"Post-filter gain failed: {exc}") from exc
+        finally:
+            pass
+
     def m_process_hop(
         self,
         err_hop: np.ndarray,
@@ -197,51 +266,17 @@ class SpectralPostFilterService:
                 self.__m_reverb.m_show_no_reduction()
                 return DspConstants.ZERO
 
-            hop = DspPrimitiveConstants.DEFAULT_STFT_HOP
-            spec_err = self.__m_err_stft.m_analyze_block(err_hop)
-            psd_inst = FftEngine.s_Power(spec_err)
-            self.__m_smooth_spectrum_3bin(psd_inst, self.__m_psd_tmp)
-            self.__m_psd_mic = OnePoleSmoother.s_Blend(
-                self.__m_psd_mic, self.__m_psd_tmp, AecConstants.RES_POST_PSD_SMOOTH
-            )
-            spec_echo = self.__m_echo_stft.m_analyze_block(echo_hop)
-            self.__m_smooth_spectrum_3bin(FftEngine.s_Power(spec_echo), self.__m_psd_tmp)
-            psd_ref = None
-            ref_energy = DspConstants.ZERO
-            if aligned_ref is not None:
-                spec_ref = self.__m_ref_stft.m_analyze_block(aligned_ref[:hop])
-                psd_ref = FftEngine.s_Power(spec_ref)
-                ref_energy = LevelMeter.s_Power(aligned_ref[:hop], scratch=self.__m_squares)
-            self.__m_echo.m_track_spectra(self.__m_psd_mic, self.__m_psd_tmp, psd_ref)
-
-            gain_floor = DspUnitConverter.s_DbToLinear(self.__m_settings.m_gain_floor_db)
-            self.__m_echo.m_compute_gain(
-                psd_mic=self.__m_psd_mic,
-                echo_energy=LevelMeter.s_Power(echo_hop[:hop], scratch=self.__m_squares),
-                ref_energy=ref_energy,
+            spec_err = self.__m_analyze(err_hop, echo_hop, aligned_ref)
+            self.__m_compute_gain(
+                echo_energy=LevelMeter.s_Power(echo_hop, scratch=self.__m_squares),
+                ref_energy=(
+                    LevelMeter.s_Power(aligned_ref, scratch=self.__m_squares)
+                    if aligned_ref is not None
+                    else DspConstants.ZERO
+                ),
                 aec_active=aec_active,
                 dtd_active=dtd_active,
                 linear_erle_db=linear_erle_db,
-                gain_floor=gain_floor,
-                out_gain=self.__m_g_total,
-            )
-            self.__m_reverb.m_compute_gain(self.__m_psd_mic, gain_floor, self.__m_g_part)
-            self.__m_g_total *= self.__m_g_part
-            self.__m_howl_guard.m_compute_gain(
-                psd_raw=psd_inst,
-                has_ref=aec_active,
-                dtd_active=dtd_active,
-                gain_floor=gain_floor,
-                out_gain=self.__m_g_part,
-            )
-            self.__m_g_total *= self.__m_g_part
-            np.clip(self.__m_g_total, gain_floor, DspConstants.UNITY, out=self.__m_g_total)
-            self.__m_gain_smooth = OnePoleSmoother.s_BlendRiseFall(
-                self.__m_gain_smooth,
-                self.__m_g_total,
-                rising=np.float32(AecConstants.POST_GAIN_RELEASE),
-                falling=np.float32(AecConstants.POST_GAIN_ATTACK),  # a falling gain attacks
-                tie_rises=True,
             )
             self.__m_err_stft.m_synthesize_block(spec_err * self.__m_gain_smooth, out_hop)
             return self.__m_reverb.m_get_reduction_db()

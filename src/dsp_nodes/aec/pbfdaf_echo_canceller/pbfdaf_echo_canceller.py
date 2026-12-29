@@ -161,6 +161,143 @@ class PbfdafEchoCanceller:
         finally:
             pass
 
+    def __m_push_reference(self, ref_block: np.ndarray) -> np.ndarray:
+        """Store the speaker block; return its spectra, the newest partition first."""
+        try:
+            block = AecConstants.PBFDAF_BLOCK_SIZE
+            count = self.__m_partitions
+            self.__m_ref_overlap[:block] = self.__m_ref_overlap[block:]
+            self.__m_ref_overlap[block:] = ref_block
+            self.__m_x_head = (self.__m_x_head + 1) % count
+            self.__m_x_hist[self.__m_x_head] = FftEngine.s_Rfft(
+                self.__m_ref_overlap, n=AecConstants.PBFDAF_FFT_SIZE
+            ).astype(np.complex64, copy=False)
+            return self.__m_x_hist[(self.__m_x_head - np.arange(count)) % count]
+        except Exception as exc:
+            raise RuntimeError(f"PBFDAF reference failed: {exc}") from exc
+        finally:
+            pass
+
+    @staticmethod
+    def c_EstimateEcho(
+        weights: np.ndarray, ref_spectra: np.ndarray
+    ) -> tuple[np.ndarray, np.ndarray]:
+        """Return the echo block that weights predict, and its spectrum."""
+        try:
+            spectrum = np.sum(weights * ref_spectra, axis=0)
+            overlapped = FftEngine.s_Irfft(spectrum, n=AecConstants.PBFDAF_FFT_SIZE)
+            echo = overlapped[AecConstants.PBFDAF_BLOCK_SIZE :].astype(np.float32, copy=False)
+            return echo, spectrum
+        except Exception as exc:
+            raise RuntimeError(f"PBFDAF echo estimate failed: {exc}") from exc
+        finally:
+            pass
+
+    def __m_track_energies(self, mic: float, err_fg: float, err_bg: float) -> bool:
+        """Smooth the power of the microphone and of what both filters leave over."""
+        try:
+            smoothing = AecConstants.ERLE_SMOOTH_DECAY
+            self.__m_mic_energy_erle = OnePoleSmoother.s_Blend(
+                self.__m_mic_energy_erle, mic, smoothing
+            )
+            self.__m_err_energy_erle = OnePoleSmoother.s_Blend(
+                self.__m_err_energy_erle, err_fg, smoothing
+            )
+            self.__m_bg_err_smooth = OnePoleSmoother.s_Blend(
+                self.__m_bg_err_smooth, err_bg, smoothing
+            )
+            return True
+        except Exception as exc:
+            raise RuntimeError(f"PBFDAF energies failed: {exc}") from exc
+        finally:
+            pass
+
+    def __m_guard_shadow(self, is_guarded: bool) -> bool:
+        """Put the shadow back to the foreground after it has added echo for too long."""
+        try:
+            limit = (
+                AecConstants.DIVERGENCE_RATIO * self.__m_mic_energy_erle
+                + AecConstants.DIV_ENERGY_EPS
+            )
+            is_diverging = (
+                is_guarded
+                and self.__m_mic_energy_erle > AecConstants.DIV_MIC_FLOOR
+                and self.__m_bg_err_smooth > limit
+            )
+            if not is_diverging:
+                self.__m_divergence_streak = 0
+                return False
+            self.__m_divergence_streak += 1
+            if self.__m_divergence_streak < AecConstants.DIVERGENCE_PATIENCE_BLOCKS:
+                return False
+            np.copyto(self.__m_w_shadow, self.__m_weights)
+            self.__m_bg_err_smooth = self.__m_err_energy_erle
+            self.__m_divergence_resets += 1
+            self.__m_divergence_streak = 0
+            self.__m_promote_streak = 0
+            return True
+        except Exception as exc:
+            raise RuntimeError(f"PBFDAF shadow guard failed: {exc}") from exc
+        finally:
+            pass
+
+    def __m_guard_foreground(self, e_ref: float, e_err_fg: float, e_mic: float) -> bool:
+        """Shrink the foreground weights while they add echo instead of removing it."""
+        try:
+            if not Aec_Foreground_Diverged(
+                e_ref, e_err_fg, e_mic, self.__m_err_energy_erle, self.__m_mic_energy_erle
+            ):
+                return False
+            self.__m_weights *= np.float32(AecConstants.FG_DIV_DECAY)
+            return True
+        except Exception as exc:
+            raise RuntimeError(f"PBFDAF foreground guard failed: {exc}") from exc
+        finally:
+            pass
+
+    def __m_promote_shadow(self, is_candidate: bool) -> bool:
+        """Copy the shadow into the foreground once it has been better for long enough."""
+        try:
+            is_better = (
+                is_candidate
+                and self.__m_bg_err_smooth
+                < AecConstants.SHADOW_PROMOTE_MIC_RATIO * self.__m_mic_energy_erle
+                and self.__m_bg_err_smooth
+                <= AecConstants.SHADOW_PROMOTE_RATIO * self.__m_err_energy_erle
+                + AecConstants.PROMOTE_ENERGY_EPS
+            )
+            if not is_better:
+                self.__m_promote_streak = 0
+                return False
+            self.__m_promote_streak += 1
+            if self.__m_promote_streak < AecConstants.SHADOW_PROMOTE_STREAK:
+                return False
+            np.copyto(self.__m_weights, self.__m_w_shadow)
+            self.__m_err_energy_erle = self.__m_bg_err_smooth
+            self.__m_promote_streak = 0
+            return True
+        except Exception as exc:
+            raise RuntimeError(f"PBFDAF promotion failed: {exc}") from exc
+        finally:
+            pass
+
+    def __m_measure_erle(self, is_active: bool) -> float:
+        """Return the echo reduction in dB; it fades out while there is no echo to measure."""
+        try:
+            if not is_active:
+                self.__m_erle_db *= AecConstants.ERLE_IDLE_DECAY
+                return self.__m_erle_db
+            left_over = max(self.__m_err_energy_erle, DspPrimitiveConstants.EPSILON)
+            erle_db = DspUnitConverter.s_PowerRatioToDb(
+                self.__m_mic_energy_erle / left_over, DspConstants.UNITY
+            )
+            self.__m_erle_db = min(AecConstants.MAX_ERLE_DB, erle_db)
+            return self.__m_erle_db
+        except Exception as exc:
+            raise RuntimeError(f"PBFDAF echo reduction failed: {exc}") from exc
+        finally:
+            pass
+
     def m_process_hop(
         self,
         mic_hop: np.ndarray,
@@ -175,134 +312,45 @@ class PbfdafEchoCanceller:
         """Process one exact 128-sample frame through dual-filter shadow/foreground MDF AEC."""
         try:
             blk = AecConstants.PBFDAF_BLOCK_SIZE
-            n_fft = AecConstants.PBFDAF_FFT_SIZE
-            p_count = self.__m_partitions
+            mic = mic_hop[:blk]
+            ref = ref_hop[:blk]
+            spectra = self.__m_push_reference(ref)
+            echo_fg, _ = PbfdafEchoCanceller.c_EstimateEcho(self.__m_weights, spectra)
+            echo_bg, echo_bg_spec = PbfdafEchoCanceller.c_EstimateEcho(self.__m_w_shadow, spectra)
+            dtd.m_evaluate(mic_blk=mic, ref_blk=ref, echo_est_blk=echo_fg, has_ref=has_ref)
 
-            self.__m_ref_overlap[:blk] = self.__m_ref_overlap[blk:]
-            self.__m_ref_overlap[blk:] = ref_hop[:blk]
-            x_spec = FftEngine.s_Rfft(self.__m_ref_overlap, n=n_fft).astype(
-                np.complex64, copy=False
-            )
-            self.__m_x_head = (self.__m_x_head + 1) % p_count
-            self.__m_x_hist[self.__m_x_head] = x_spec
-            indices = (self.__m_x_head - np.arange(p_count)) % p_count
-            x_ordered = self.__m_x_hist[indices]
-
-            echo_fg_spec = np.sum(self.__m_weights * x_ordered, axis=0)
-            echo_bg_spec = np.sum(self.__m_w_shadow * x_ordered, axis=0)
-            echo_fg = FftEngine.s_Irfft(echo_fg_spec, n=n_fft)[blk:].astype(
-                np.float32, copy=False
-            )
-            echo_bg = FftEngine.s_Irfft(echo_bg_spec, n=n_fft)[blk:].astype(
-                np.float32, copy=False
-            )
-            dtd.m_evaluate(
-                mic_blk=mic_hop[:blk],
-                ref_blk=ref_hop[:blk],
-                echo_est_blk=echo_fg,
-                has_ref=has_ref,
-            )
-
-            err_fg = mic_hop[:blk] - echo_fg
-            err_bg = mic_hop[:blk] - echo_bg
-            e_mic = LevelMeter.s_Power(mic_hop[:blk], scratch=self.__m_squares)
-            e_ref = LevelMeter.s_Power(ref_hop[:blk], scratch=self.__m_squares)
+            err_fg = mic - echo_fg
+            err_bg = mic - echo_bg
+            e_mic = LevelMeter.s_Power(mic, scratch=self.__m_squares)
+            e_ref = LevelMeter.s_Power(ref, scratch=self.__m_squares)
             e_err_fg = LevelMeter.s_Power(err_fg, scratch=self.__m_squares)
             e_err_bg = LevelMeter.s_Power(err_bg, scratch=self.__m_squares)
+            has_speaker = e_ref > AecConstants.DTD_MIN_REF_ENERGY
+            is_active = has_speaker and e_mic > AecConstants.ENERGY_ACTIVE_FLOOR
+            if is_active:
+                self.__m_track_energies(e_mic, e_err_fg, e_err_bg)
+            if self.__m_guard_shadow(divergence_guard and has_speaker):
+                err_bg, e_err_bg = err_fg, e_err_fg
+            if divergence_guard:
+                self.__m_guard_foreground(e_ref, e_err_fg, e_mic)
 
-            erle_smoothing = AecConstants.ERLE_SMOOTH_DECAY
-            if (
-                e_ref > AecConstants.DTD_MIN_REF_ENERGY
-                and e_mic > AecConstants.ENERGY_ACTIVE_FLOOR
-            ):
-                self.__m_mic_energy_erle = OnePoleSmoother.s_Blend(
-                    self.__m_mic_energy_erle, e_mic, erle_smoothing
-                )
-                self.__m_err_energy_erle = OnePoleSmoother.s_Blend(
-                    self.__m_err_energy_erle, e_err_fg, erle_smoothing
-                )
-                self.__m_bg_err_smooth = OnePoleSmoother.s_Blend(
-                    self.__m_bg_err_smooth, e_err_bg, erle_smoothing
-                )
-
-            if (
-                divergence_guard
-                and e_ref > AecConstants.DTD_MIN_REF_ENERGY
-                and self.__m_mic_energy_erle > AecConstants.DIV_MIC_FLOOR
-                and self.__m_bg_err_smooth
-                > AecConstants.DIVERGENCE_RATIO * self.__m_mic_energy_erle
-                + AecConstants.DIV_ENERGY_EPS
-            ):
-                self.__m_divergence_streak += 1
-                if self.__m_divergence_streak >= AecConstants.DIVERGENCE_PATIENCE_BLOCKS:
-                    np.copyto(self.__m_w_shadow, self.__m_weights)
-                    self.__m_bg_err_smooth = self.__m_err_energy_erle
-                    self.__m_divergence_resets += 1
-                    self.__m_divergence_streak = 0
-                    self.__m_promote_streak = 0
-                    err_bg = err_fg
-                    e_err_bg = e_err_fg
-            else:
-                self.__m_divergence_streak = 0
-
-            if divergence_guard and Aec_Foreground_Diverged(
-                e_ref, e_err_fg, e_mic, self.__m_err_energy_erle, self.__m_mic_energy_erle
-            ):
-                self.__m_weights *= np.float32(AecConstants.FG_DIV_DECAY)
-
-            self.__m_adapter.m_track_reference(x_ordered)
-            if (
-                has_ref
-                and e_ref > AecConstants.DTD_MIN_REF_ENERGY
-                and e_mic > AecConstants.ENERGY_ACTIVE_FLOOR
-            ):
+            self.__m_adapter.m_track_reference(spectra)
+            if has_ref and is_active:
                 self.__m_w_shadow = self.__m_adapter.m_adapt(
                     weights=self.__m_w_shadow,
-                    ref_spectra=x_ordered,
+                    ref_spectra=spectra,
                     error_block=err_bg,
                     echo_spectrum=echo_bg_spec,
                     step_size=step_size,
                     path_gain=dtd.m_get_path_gain_estimate(),
                 )
-
-            if (
-                e_ref > AecConstants.DTD_MIN_REF_ENERGY
-                and e_mic > AecConstants.ENERGY_ACTIVE_FLOOR
-                and e_err_bg < e_mic
-                and self.__m_bg_err_smooth
-                < AecConstants.SHADOW_PROMOTE_MIC_RATIO * self.__m_mic_energy_erle
-                and self.__m_bg_err_smooth
-                <= AecConstants.SHADOW_PROMOTE_RATIO * self.__m_err_energy_erle
-                + AecConstants.PROMOTE_ENERGY_EPS
-            ):
-                self.__m_promote_streak += 1
-                if self.__m_promote_streak >= AecConstants.SHADOW_PROMOTE_STREAK:
-                    np.copyto(self.__m_weights, self.__m_w_shadow)
-                    self.__m_err_energy_erle = self.__m_bg_err_smooth
-                    echo_fg = echo_bg
-                    err_fg = err_bg
-                    e_err_fg = e_err_bg
-                    self.__m_promote_streak = 0
-            else:
-                self.__m_promote_streak = 0
-
+            if self.__m_promote_shadow(is_active and e_err_bg < e_mic):
+                echo_fg, err_fg, e_err_fg = echo_bg, err_bg, e_err_bg
             Aec_Project_Non_Amplifying(
                 mic_hop=mic_hop, echo_fg=echo_fg, err_fg=err_fg, e_err_fg=e_err_fg, e_mic=e_mic,
                 err_out=err_out, echo_out=echo_out, blk=blk,
             )
-
-            if (
-                e_ref > AecConstants.DTD_MIN_REF_ENERGY
-                and e_mic > AecConstants.ENERGY_ACTIVE_FLOOR
-            ):
-                ratio = self.__m_mic_energy_erle / max(
-                    self.__m_err_energy_erle, DspPrimitiveConstants.EPSILON
-                )
-                erle = DspUnitConverter.s_PowerRatioToDb(ratio, DspConstants.UNITY)
-                self.__m_erle_db = min(AecConstants.MAX_ERLE_DB, erle)
-            else:
-                self.__m_erle_db *= AecConstants.ERLE_IDLE_DECAY
-            return self.__m_erle_db
+            return self.__m_measure_erle(is_active)
         except Exception as exc:
             raise RuntimeError(f"PBFDAF 128-frame failed: {exc}") from exc
         finally:
