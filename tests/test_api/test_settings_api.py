@@ -330,3 +330,39 @@ class TestSettingsPersistenceApi:
             raise
         finally:
             harness.m_shutdown()
+
+    def test_a_full_save_keeps_what_it_leaves_out(self, tmp_path: Path) -> None:
+        """The page sends neither the rate nor the host of the microphone, nor new fields."""
+        harness = ApiHarness(tmp_path / "cfg", tmp_path / "rec")
+        try:
+            heard = {"selected_node_ids": ["aec"], "mode": "solo"}
+            assert harness.m_request_json("POST", "/api/audition", heard)[0] == 200
+            patch: dict[str, object] = {
+                SettingsJsonKeys.SAMPLE_RATE: 44100,
+                SettingsJsonKeys.INPUT_DEVICE_HOST_API: "MME",
+                SettingsJsonKeys.MONITOR_DEVICE_NAME: "Phones",
+                SettingsJsonKeys.INPUT_DEVICE_NAME: "Old mic",
+            }
+            assert harness.m_state_store.m_update_global_settings(patch).m_is_ok()
+            saved = harness.m_state_store.m_get_state_dict()
+            graph = saved[SettingsJsonKeys.GRAPH]
+            assert isinstance(graph, dict)
+            document = {
+                **saved,
+                SettingsJsonKeys.GLOBAL: {SettingsJsonKeys.MIC_ALIAS: "New mic"},
+                SettingsJsonKeys.GRAPH: {
+                    key: value for key, value in graph.items() if key != SettingsJsonKeys.AUDITION
+                },
+            }
+            code, answer = harness.m_request_json("PUT", "/api/settings", document)
+            assert code == 200, answer
+            now = harness.m_state_store.m_get_state_dict()
+            old_global = saved[SettingsJsonKeys.GLOBAL]
+            assert isinstance(old_global, dict)
+            expected = {**old_global, SettingsJsonKeys.INPUT_DEVICE_NAME: "New mic"}
+            assert now[SettingsJsonKeys.GLOBAL] == expected
+            assert now[SettingsJsonKeys.GRAPH] == graph
+        except Exception:
+            raise
+        finally:
+            harness.m_shutdown()

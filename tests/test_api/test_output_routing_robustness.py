@@ -5,9 +5,9 @@ import threading
 import numpy as np
 import pytest
 
-from src.api import OutputRoutingConstants
+from src.api import OutputRoutingConstants, OutputRoutingController
 from src.audio import AudioDeviceInfo, MasterOutputConstants, OutputSinkJsonKeys, OutputSinkState
-from src.config import OutputRoutingSettings, SettingsJsonKeys
+from src.config import SettingsJsonKeys
 from src.dsp_core import ServiceResult
 from tests.support.output_routing_rig import OutputRoutingRig
 
@@ -56,7 +56,7 @@ class TestOutputRoutingRobustness:
                 raw_glob = doc[SettingsJsonKeys.GLOBAL]
                 assert isinstance(raw_glob, dict)
                 glob = dict(raw_glob)
-                for key in OutputRoutingSettings.KEYS:
+                for key in OutputRoutingController.WRITABLE:
                     glob.pop(key, None)
                 doc[SettingsJsonKeys.GLOBAL] = glob
                 put_done = threading.Event()

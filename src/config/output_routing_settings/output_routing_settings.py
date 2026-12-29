@@ -13,11 +13,6 @@ class OutputRoutingSettings:
     SAVABLE_MONITOR_TARGETS: tuple[str, ...] = tuple(
         target.value for target in MonitorOutputTarget
     )
-    KEYS: tuple[str, ...] = (
-        SettingsJsonKeys.MASTER_OUTPUT_DEVICE,
-        SettingsJsonKeys.MONITOR_OUTPUT_TARGET,
-        SettingsJsonKeys.USER_VIRTUAL_OUTPUTS,
-    )
 
     def __init__(
         self,

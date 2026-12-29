@@ -1,6 +1,6 @@
 """Output routing stays consistent across settings replace/reset/import and device refresh."""
 
-from src.api import OutputRoutingConstants
+from src.api import OutputRoutingConstants, OutputRoutingController
 from src.audio import (
     MasterOutputConstants,
     MonitorOutputTarget,
@@ -8,7 +8,6 @@ from src.audio import (
     OutputSinkState,
 )
 from src.config import (
-    OutputRoutingSettings,
     SettingsDocumentReader,
     SettingsJsonKeys,
 )
@@ -128,7 +127,7 @@ class TestOutputRoutingSync:
                 raw_glob = doc[SettingsJsonKeys.GLOBAL]
                 assert isinstance(raw_glob, dict)
                 glob = dict(raw_glob)
-                for key in OutputRoutingSettings.KEYS:
+                for key in OutputRoutingController.WRITABLE:
                     glob.pop(key, None)
                 doc[SettingsJsonKeys.GLOBAL] = glob
                 res = rig.m_settings.m_replace_settings({}, {"settings": doc})
@@ -137,6 +136,7 @@ class TestOutputRoutingSync:
                 kept = routing.m_get_output_routing()
                 assert kept.m_get_master_output_device() == CABLE
                 assert kept.m_get_monitor_output_target() == MonitorOutputTarget.HARDWARE_DEVICE
+                assert routing.m_get_monitor_device_name() == PHONES
                 assert rig.m_engine.m_get_config().m_get_monitor_target() == (
                     MonitorOutputTarget.HARDWARE_DEVICE
                 )

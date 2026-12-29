@@ -6,9 +6,7 @@ import threading
 from collections.abc import Callable
 from typing import ClassVar
 
-from src.config.eq_preset_library_model import EqPresetLibraryModel
-from src.config.global_settings_model import GlobalSettingsModel
-from src.config.output_routing_settings import OutputRoutingSettings
+from src.config.global_settings_patch import GlobalSettingsPatch
 from src.config.pipeline_state_store_service import PipelineStateStoreService
 from src.config.runtime_environment_policy import RuntimeEnvironmentPolicy
 from src.config.settings_answer_builder import SettingsAnswerBuilder
@@ -106,8 +104,7 @@ class SettingsApplyService:
                         code=StatusCode.INVALID_PARAMETER,
                     )
                 saved_doc = self.__m_state_store.m_get_document_snapshot()
-                raw_doc = self.c_KeepOmittedGlobal(raw_doc, saved_doc.m_get_global_settings())
-                raw_doc = self.c_KeepOmittedPresets(raw_doc, saved_doc.m_get_eq_presets())
+                raw_doc = self.c_FillOmitted(raw_doc, saved_doc)
                 reading = SettingsDocumentReader.s_ReadComplete(raw_doc)
                 wanted = reading.m_get_data()
                 if reading.m_is_err() or wanted is None:
@@ -195,47 +192,31 @@ class SettingsApplyService:
             pass
 
     @staticmethod
-    def c_KeepOmittedGlobal(
-        raw_doc: dict[str, object],
-        current: GlobalSettingsModel,
+    def c_FillOmitted(
+        raw_doc: dict[str, object], saved_doc: UserSettingsDocument
     ) -> dict[str, object]:
-        """Return raw_doc with the server-kept global keys it omits taken from current.
+        """Return raw_doc with what it leaves out taken from the saved settings.
 
-        These are the output routing (master destination, monitor target, flagged virtual inputs)
-        and the answer to the first-start question. A full PUT /api/settings from a client that
-        does not know them must not silently reset them.
+        That is every global value, what is heard and the preset library. A client that does not
+        know one of them must not put it back to its default without a word.
         """
         try:
-            raw_global = raw_doc.get(SettingsJsonKeys.GLOBAL)
-            if not isinstance(raw_global, dict):
-                return raw_doc
-            saved = current.m_get_output_routing().m_to_dict()
-            merged: dict[str, object] = dict(raw_global)
-            for key in OutputRoutingSettings.KEYS:
-                if key not in merged and key in saved:
-                    merged[key] = saved[key]
-            # A page that does not know the first-start question must not bring it back.
-            merged.setdefault(SettingsJsonKeys.USAGE_PROFILE, current.m_get_usage_profile().value)
-            out: dict[str, object] = dict(raw_doc)
-            out[SettingsJsonKeys.GLOBAL] = merged
-            return out
-        except Exception:
-            return raw_doc
-        finally:
-            pass
-
-    @staticmethod
-    def c_KeepOmittedPresets(
-        raw_doc: dict[str, object],
-        current: EqPresetLibraryModel,
-    ) -> dict[str, object]:
-        """Return raw_doc with the saved preset library when the client sends none."""
-        try:
-            if SettingsJsonKeys.EQ_PRESETS in raw_doc:
-                return raw_doc
-            return {**raw_doc, SettingsJsonKeys.EQ_PRESETS: current.m_to_dict()}
-        except Exception:
-            return raw_doc
+            keys = SettingsJsonKeys
+            filled = {keys.EQ_PRESETS: saved_doc.m_get_eq_presets().m_to_dict(), **raw_doc}
+            raw_global = raw_doc.get(keys.GLOBAL, {})
+            if isinstance(raw_global, dict):
+                saved_global = saved_doc.m_get_global_settings().m_to_dict()
+                for key, aliases, _read, _message in GlobalSettingsPatch.s_Fields():
+                    if any(alias in raw_global for alias in aliases):
+                        saved_global.pop(key, None)  # given under its other name
+                filled[keys.GLOBAL] = {**saved_global, **raw_global}
+            raw_graph = raw_doc.get(keys.GRAPH)
+            if isinstance(raw_graph, dict):
+                heard = saved_doc.m_get_audition().m_to_dict()
+                filled[keys.GRAPH] = {keys.AUDITION: heard, **raw_graph}
+            return filled
+        except Exception as exc:
+            raise RuntimeError("Failed to complete the settings") from exc
         finally:
             pass
 
