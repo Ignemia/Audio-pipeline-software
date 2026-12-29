@@ -118,3 +118,15 @@ class TestEchoCancellationLatency:
             raise
         finally:
             pass
+
+    def test_dereverb_at_zero_strength_adds_no_delay(self) -> None:
+        """It does nothing, so a click is no later than with dereverb switched off."""
+        try:
+            node = self.c_MakeNode(True, 0.0, True)
+            assert node.m_set_parameter("dereverbStrength", 0).m_is_ok()
+            assert self.c_MeasureClick(node, self.FIFO) == 0
+            assert node.m_get_latency_samples() == 0
+        except Exception:
+            raise
+        finally:
+            pass

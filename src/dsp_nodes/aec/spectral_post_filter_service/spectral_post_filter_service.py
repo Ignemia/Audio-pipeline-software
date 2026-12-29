@@ -154,7 +154,8 @@ class SpectralPostFilterService:
         """Return True when dereverb or residual echo suppression needs the STFT."""
         try:
             suppresses = aec_in_use and self.__m_res_depth_db > DspConstants.ZERO
-            return self.__m_dereverb_enabled or suppresses
+            dereverbs = self.__m_dereverb_strength > DspConstants.ZERO
+            return (self.__m_dereverb_enabled and dereverbs) or suppresses
         except Exception:
             return False
         finally:
