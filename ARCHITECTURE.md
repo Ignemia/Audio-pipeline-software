@@ -632,7 +632,7 @@ simply-voice/
     │   │                          vad_runner_factory
     │   ├── mic_input/      # mic_input_node
     │   ├── virtual_output/ # virtual_output_node
-    │   ├── io_common/      # io_node_constants, io_node_param_keys, io_node_telemetry_keys, io_preset_catalog
+    │   ├── io_common/      # io_level_node, io_node_constants, io_node_param_keys, io_node_telemetry_keys, io_preset_catalog
     │   ├── passthrough/    # passthrough_audio_node, passthrough_constants
     │   ├── class_node_factory/, default_node_catalog/, catalog_entry/   # the single list of nodes (NodeRegistry entries)
     │   ├── denoise/        denoise_constants, denoise_engine, denoise_engine_choice, denoise_engine_factory,

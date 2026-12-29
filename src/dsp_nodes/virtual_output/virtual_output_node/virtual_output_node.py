@@ -3,30 +3,23 @@
 import numpy as np
 
 from src.dsp_core import (
-    AudioNode,
-    AudioNodeConstants,
     DspBaseConstants,
     NodeIds,
     NodeImplementationStatus,
     ServiceResult,
     StatusCode,
 )
-from src.dsp_math import BypassCrossfader, DspUnitConverter, SampleSanitizer, ScratchBuffer
+from src.dsp_math import DspUnitConverter, SampleSanitizer, ScratchBuffer
 from src.dsp_nodes.io_common import (
     IoNodeConstants,
     IoNodeParamKeys,
     IoNodeTelemetryKeys,
 )
-from src.dsp_output_controls import (
-    CeilingCap,
-    FaultFallbackStage,
-    GainStage,
-    GainStageConfig,
-    HeadroomMeter,
-)
+from src.dsp_nodes.io_common.io_level_node import IoLevelNode
+from src.dsp_output_controls import CeilingCap, HeadroomMeter
 
 
-class VirtualOutputNode(AudioNode):
+class VirtualOutputNode(IoLevelNode):
     """Post-chain master gain (+-24 dB) with smoothed outputCap and hard [-1, +1] guard."""
 
     def __init__(
@@ -43,48 +36,66 @@ class VirtualOutputNode(AudioNode):
                 name=name,
                 sample_rate=sample_rate,
                 implementation_status=implementation_status,
-            )
-            self.m_install_bypass_transition(BypassCrossfader(sample_rate))
-            self.__m_fallback: FaultFallbackStage = FaultFallbackStage()
-            self.__m_gain: GainStage = GainStage(
-                sample_rate,
-                GainStageConfig(
-                    IoNodeConstants.MIN_GAIN_DB,
-                    IoNodeConstants.MAX_GAIN_DB,
-                    IoNodeConstants.DEFAULT_SMOOTH_MS,
-                    IoNodeConstants.MAX_SMOOTH_MS,
-                    IoNodeConstants.MSG_INVALID_GAIN,
-                    IoNodeConstants.MSG_INVALID_SMOOTH,
-                ),
+                gain_keys=IoNodeParamKeys.OUTPUT_GAIN_ALIASES,
             )
             self.__m_cap: CeilingCap = CeilingCap(
                 sample_rate,
                 IoNodeConstants.DEFAULT_SMOOTH_MS,
                 IoNodeConstants.MSG_INVALID_CAP,
             )
-            self.__m_out_buf: np.ndarray = np.zeros(
-                IoNodeConstants.INITIAL_SCRATCH_CAPACITY, dtype=np.float32
-            )
-            if not self.__m_init_default_parameters():
+            if not self.m_restore_default_parameters():
                 raise RuntimeError("Failed initializing default VirtualOutputNode parameters")
         except Exception as exc:
             raise RuntimeError(f"Failed initializing VirtualOutputNode: {exc}") from exc
         finally:
             pass
 
-    def __m_init_default_parameters(self) -> bool:
-        """Initialize canonical master output parameters."""
+    def m_restore_default_parameters(self) -> bool:
+        """Set and show the gain and output cap defaults and the default device."""
         try:
-            restored = [self.__m_gain.m_restore_defaults(), self.__m_cap.m_restore_defaults()]
-            if not all(restored):
+            results = [super().m_restore_default_parameters(), self.__m_cap.m_restore_defaults()]
+            if not all(results):
                 return False
             self.m_parameters[IoNodeParamKeys.DEST] = IoNodeConstants.DEFAULT_OUTPUT_DEST
-            self.m_parameters[IoNodeParamKeys.GAIN] = self.__m_gain.m_get_gain_db()
             self.m_parameters[IoNodeParamKeys.OUTPUT_CAP] = self.__m_cap.m_get_cap_db()
-            self.m_parameters[IoNodeParamKeys.GAIN_SMOOTH_MS] = self.__m_gain.m_get_smooth_ms()
             return True
         except Exception:
             return False
+        finally:
+            pass
+
+    def m_configure_parts(self) -> bool:
+        """Give the present sample rate to the output cap."""
+        try:
+            return self.__m_cap.m_configure(self.m_sample_rate)
+        except Exception:
+            return False
+        finally:
+            pass
+
+    def m_apply_smooth_ms(self, value: object) -> ServiceResult[float]:
+        """Let the gain and the output cap glide with the same time."""
+        try:
+            applied = super().m_apply_smooth_ms(value)
+            smooth_ms = applied.m_get_data()
+            if applied.m_is_err() or smooth_ms is None:
+                return applied
+            if not self.__m_cap.m_set_smooth_ms(smooth_ms):
+                return ServiceResult.s_Err(
+                    "Output cap refused the smoothing time", StatusCode.ERROR
+                )
+            return applied
+        except Exception as exc:
+            return ServiceResult.s_Err(str(exc), StatusCode.ERROR)
+        finally:
+            pass
+
+    def m_get_fallback_limit(self) -> float:
+        """Return the output cap: it also holds for a faulted block."""
+        try:
+            return DspUnitConverter.s_DbToLinear(self.__m_cap.m_get_cap_db())
+        except Exception as exc:
+            raise RuntimeError(f"No fallback limit: {exc}") from exc
         finally:
             pass
 
@@ -97,54 +108,14 @@ class VirtualOutputNode(AudioNode):
         finally:
             pass
 
-    def m_set_sample_rate(self, sample_rate: int) -> ServiceResult[bool]:
-        """Reconfigure gain and ceiling smoothers on sample rate change."""
-        try:
-            res = super().m_set_sample_rate(sample_rate)
-            if res.m_is_err():
-                return res
-            results = [
-                self.__m_gain.m_configure(self.m_sample_rate),
-                self.__m_cap.m_configure(self.m_sample_rate),
-            ]
-            if not all(results):
-                return ServiceResult.s_Err(
-                    AudioNodeConstants.MSG_SAMPLE_RATE_NOT_TAKEN, code=StatusCode.ERROR, data=False
-                )
-            return res
-        except Exception as exc:
-            return ServiceResult.s_Err(
-                f"Sample rate update failed: {exc}", code=StatusCode.ERROR, data=False
-            )
-        finally:
-            pass
-
-    def m_clear_parameters(self) -> bool:
-        """Restore factory defaults cleanly prior to hydration or rollback."""
-        try:
-            res = super().m_clear_parameters()
-            restored = self.__m_init_default_parameters()
-            return res and restored
-        except Exception:
-            return False
-        finally:
-            pass
-
     def m_validate_parameter(self, param_name: str, value: object) -> ServiceResult[bool]:
         """Side-effect-free check of m_set_parameter: a batch is checked before any is set."""
         try:
-            if param_name in IoNodeParamKeys.OUTPUT_GAIN_ALIASES:
-                parsed = self.__m_gain.m_validate_gain_db(value)
-            elif param_name == IoNodeParamKeys.OUTPUT_CAP:
-                parsed = self.__m_cap.m_validate_cap_db(value)
-            elif param_name == IoNodeParamKeys.GAIN_SMOOTH_MS:
-                parsed = self.__m_gain.m_validate_smooth_ms(value)
-            else:
+            if param_name != IoNodeParamKeys.OUTPUT_CAP:
                 return super().m_validate_parameter(param_name, value)
+            parsed = self.__m_cap.m_validate_cap_db(value)
             if parsed.m_is_err() or parsed.m_get_data() is None:
-                return ServiceResult.s_Err(
-                    parsed.m_get_message(), code=parsed.m_get_code(), data=False
-                )
+                return ServiceResult.s_Err(parsed.m_get_message(), parsed.m_get_code(), False)
             return ServiceResult.s_Ok(True, "")
         except Exception as exc:
             return ServiceResult.s_Err(str(exc), StatusCode.INVALID_PARAMETER, False)
@@ -154,48 +125,16 @@ class VirtualOutputNode(AudioNode):
     def m_set_parameter(self, param_name: str, value: object) -> ServiceResult[bool]:
         """Validate and apply master gain, outputCap ceiling, gainSmoothMs, or dest."""
         try:
-            if param_name in IoNodeParamKeys.OUTPUT_GAIN_ALIASES:
-                gain_res = self.__m_gain.m_set_gain_db(value)
-                numeric = gain_res.m_get_data()
-                if gain_res.m_is_err() or numeric is None:
-                    return ServiceResult.s_Err(
-                        gain_res.m_get_message(), code=gain_res.m_get_code(), data=False
-                    )
-                for alias in IoNodeParamKeys.OUTPUT_GAIN_ALIASES:
-                    if alias != IoNodeParamKeys.GAIN:
-                        self.m_parameters.pop(alias, None)
-                return super().m_set_parameter(IoNodeParamKeys.GAIN, numeric)
-
-            if param_name == IoNodeParamKeys.OUTPUT_CAP:
-                cap_res = self.__m_cap.m_set_cap_db(value)
-                cap_db = cap_res.m_get_data()
-                if cap_res.m_is_err() or cap_db is None:
-                    return ServiceResult.s_Err(
-                        cap_res.m_get_message(), code=cap_res.m_get_code(), data=False
-                    )
-                return super().m_set_parameter(param_name, cap_db)
-
-            if param_name == IoNodeParamKeys.GAIN_SMOOTH_MS:
-                smooth_res = self.__m_gain.m_set_smooth_ms(value)
-                ms_val = smooth_res.m_get_data()
-                if smooth_res.m_is_err() or ms_val is None:
-                    return ServiceResult.s_Err(
-                        smooth_res.m_get_message(), code=smooth_res.m_get_code(), data=False
-                    )
-                if not self.__m_cap.m_set_smooth_ms(ms_val):
-                    return ServiceResult.s_Err(
-                        "Output cap refused the smoothing time",
-                        code=StatusCode.ERROR,
-                        data=False,
-                    )
-                return super().m_set_parameter(param_name, ms_val)
-
-            return super().m_set_parameter(param_name, value)
+            if param_name != IoNodeParamKeys.OUTPUT_CAP:
+                return super().m_set_parameter(param_name, value)
+            cap_res = self.__m_cap.m_set_cap_db(value)
+            cap_db = cap_res.m_get_data()
+            if cap_res.m_is_err() or cap_db is None:
+                return ServiceResult.s_Err(cap_res.m_get_message(), cap_res.m_get_code(), False)
+            return super().m_set_parameter(param_name, cap_db)
         except Exception as exc:
             return ServiceResult.s_Err(
-                f"Failed setting VirtualOutput parameter: {exc}",
-                code=StatusCode.ERROR,
-                data=False,
+                f"Failed setting VirtualOutput parameter: {exc}", StatusCode.ERROR, False
             )
         finally:
             pass
@@ -204,22 +143,9 @@ class VirtualOutputNode(AudioNode):
         """Reset clip counter and snap smoothers cleanly."""
         try:
             base_ok = super().m_reset()
-            gain_ok = self.__m_gain.m_reset()
-            cap_ok = self.__m_cap.m_reset()
-            return base_ok and gain_ok and cap_ok
+            return self.__m_cap.m_reset() and base_ok
         except Exception:
             return False
-        finally:
-            pass
-
-    def m_fault_fallback(self, audio_buffer: np.ndarray) -> np.ndarray:
-        """Fail safe on fault: sanitized, never louder than the gain setting, capped."""
-        try:
-            gain = DspUnitConverter.s_DbToLinear(self.__m_gain.m_get_gain_db())
-            cap = DspUnitConverter.s_DbToLinear(self.__m_cap.m_get_cap_db())
-            return self.__m_fallback.m_apply(audio_buffer, gain, cap)
-        except Exception:
-            return np.zeros_like(audio_buffer)
         finally:
             pass
 
@@ -229,22 +155,22 @@ class VirtualOutputNode(AudioNode):
             block_length = int(audio_buffer.shape[0])
             if block_length <= 0:
                 return audio_buffer
-            self.__m_out_buf = ScratchBuffer.s_Ensure(self.__m_out_buf, block_length)
-            SampleSanitizer.s_SanitizeInto(audio_buffer, self.__m_out_buf)
-            if not self.__m_gain.m_process_inplace(self.__m_out_buf, block_length):
+            self.m_out_buf = ScratchBuffer.s_Ensure(self.m_out_buf, block_length)
+            SampleSanitizer.s_SanitizeInto(audio_buffer, self.m_out_buf)
+            if not self.m_gain.m_process_inplace(self.m_out_buf, block_length):
                 raise RuntimeError("GainStage.m_process_inplace reported failure")
-            if not self.__m_cap.m_process_inplace(self.__m_out_buf, block_length):
+            if not self.__m_cap.m_process_inplace(self.m_out_buf, block_length):
                 raise RuntimeError("CeilingCap.m_process_inplace reported failure")
 
-            headroom_db = HeadroomMeter.s_HeadroomDb(self.__m_out_buf, block_length)
+            headroom_db = HeadroomMeter.s_HeadroomDb(self.m_out_buf, block_length)
             self.m_telemetry.m_set_custom_metric(
-                IoNodeTelemetryKeys.GAIN_DB, self.__m_gain.m_get_gain_db()
+                IoNodeTelemetryKeys.GAIN_DB, self.m_gain.m_get_gain_db()
             )
             self.m_telemetry.m_set_custom_metric(
                 IoNodeTelemetryKeys.OUTPUT_CAP_DBFS, self.__m_cap.m_get_cap_db()
             )
             self.m_telemetry.m_set_custom_metric(
-                IoNodeTelemetryKeys.GAIN_SMOOTH_MS, self.__m_gain.m_get_smooth_ms()
+                IoNodeTelemetryKeys.GAIN_SMOOTH_MS, self.m_gain.m_get_smooth_ms()
             )
             self.m_telemetry.m_set_custom_metric(
                 IoNodeTelemetryKeys.CLIPPED_SAMPLES,
@@ -260,7 +186,7 @@ class VirtualOutputNode(AudioNode):
                 IoNodeTelemetryKeys.HEADROOM_DB,
                 round(headroom_db, DspBaseConstants.TELEMETRY_DECIMALS),
             )
-            return self.__m_out_buf[:block_length]
+            return self.m_out_buf[:block_length]
         except Exception as exc:
             raise RuntimeError(f"VirtualOutputNode processing failed: {exc}") from exc
         finally:
