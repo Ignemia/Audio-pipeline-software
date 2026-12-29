@@ -125,7 +125,7 @@ As built (`AecPresetCatalog`, mirrored in the webapp's `nodePresets.ts`). Every 
 | **`living_room` (Reverberant Speakers)** | `True` | `88` | `200 ms` (`75`) | `True` / `65` | `650 ms` | `0.8184` / `0.714` / `19.4 dB` | Conference room tail **[AEC-7, AEC-11]** |
 | **`dereverb_only` (Headphones + Echoey Room)** | `False` | `0` | not set | `True` / `55` | `500 ms` | cancellation off | Lebart/Habets LRSV **[AEC-6, AEC-7]** |
 
-No preset sets `gainFloorDb` or `earlyReflectMs`, and in Advanced mode no preset sets `stepSize` or `dtdSensitivity`: these keep their current value (defaults `-24 dB`, `32 ms`, `0.7425`, `0.55`). The per-preset values this dossier first proposed for them were not built.
+No preset sets `gainFloorDb` or `earlyReflectMs`, and in Advanced mode no preset sets `stepSize` or `dtdSensitivity`: these keep their current value (defaults `-24 dB`, `32 ms`, `0.721875`, `0.675`). The per-preset values this dossier first proposed for them were not built.
 
 ---
 

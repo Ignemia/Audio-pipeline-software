@@ -15,7 +15,7 @@ from src.config.settings_schema_constants import SettingsSchemaConstants
 from src.config.settings_schema_migrator import SettingsSchemaMigrator
 from src.config.ui_window_settings import UiWindowSettings
 from src.config.user_settings_document import UserSettingsDocument
-from src.dsp_core import ServiceResult, StatusCode
+from src.dsp_core import NodeConfigMode, ServiceResult, StatusCode
 from src.dsp_graph import AuditionMode, AuditionSelection, GraphEdge
 
 
@@ -170,11 +170,28 @@ class SettingsDocumentReader:
                 if parsed.m_is_err() or node is None:
                     refused.append(parsed.m_get_message())
                     continue
-                nodes[node_id] = node
+                nodes[node_id] = SettingsDocumentReader.c_FillAdvanced(node, entry)
                 refused.extend(NodeSettingsModel.s_FindRefused(node_id, entry))
             return nodes
         except Exception as exc:
             raise RuntimeError("Failed to read the node settings") from exc
+        finally:
+            pass
+
+    @staticmethod
+    def c_FillAdvanced(node: NodeSettingsModel, entry: object) -> NodeSettingsModel:
+        """Give an Advanced node the former defaults for the values its saved entry lacks."""
+        try:
+            former = SettingsSchemaConstants.LEGACY_ADVANCED_DEFAULTS.get(node.m_get_node_id())
+            if former is None or node.m_get_mode() != NodeConfigMode.ADVANCED:
+                return node
+            saved = entry.get(SettingsJsonKeys.PARAMS) if isinstance(entry, dict) else None
+            named = saved if isinstance(saved, dict) else {}
+            return node.m_with_updates(
+                params={key: value for key, value in former.items() if key not in named}
+            )
+        except Exception as exc:
+            raise RuntimeError("Failed to complete the values of an Advanced node") from exc
         finally:
             pass
 

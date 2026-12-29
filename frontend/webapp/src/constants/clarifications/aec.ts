@@ -55,21 +55,21 @@ export const AEC_CLARIFICATIONS = {
     desc: 'Controls how quickly the partitioned frequency-domain NLMS weights adapt to speaker movement or room changes.',
     higher: '0.76–0.85 adapts fastest after moving your mic or chair, slightly noisier steady state.',
     lower: '0.20–0.74 gives deep steady-state cancellation and strong robustness to vocal bursts.',
-    suggestions: 'Balanced: 0.7425 (Default)'
+    suggestions: 'Balanced: 0.721875 (Default)'
   },
   aec_dtd: {
     title: 'Double-Talk Detector Sensitivity',
     desc: 'Detects when you speak at the same time your speakers play. While you do, the leftover-echo cut and the howl guard hold back so your own voice is not taken away.',
     higher: 'More eager voice protection (0.70–0.85) — more leftover echo may come through while you speak.',
     lower: 'Balanced (0.45–0.55) allows rapid echo convergence while protecting vocal timbre.',
-    suggestions: 'Default: 0.55'
+    suggestions: 'Default: 0.675'
   },
   aec_res: {
     title: 'Residual Echo Suppression Depth',
     desc: 'Post-filter spectral suppression applied to leftover non-linear speaker harmonics after PBFDAF subtraction.',
     higher: '24–36 dB crushes faint speaker bleed.',
     lower: '12–18 dB keeps speech transparent when speakers and voice overlap.',
-    suggestions: 'Balanced: 18 dB (Default)'
+    suggestions: 'Balanced: 16.5 dB (Default)'
   },
   aec_floor: {
     title: 'Spectral Post-Filter Gain Floor',

@@ -6,6 +6,7 @@ from src import AppMetadata
 from src.audio import BufferSizePreset
 from src.config.enums import HardwareTier
 from src.dsp_core import DspBaseConstants, NodeConfigMode, NodeIds
+from src.dsp_nodes.aec import AecParamKeys
 from src.dsp_nodes.eq import EqConstants
 from src.dsp_nodes.io_common import IoNodeParamKeys
 
@@ -40,6 +41,15 @@ class SettingsSchemaConstants:
         NodeIds.ANC_INPUT: LEGACY_INPUT_NAMES,
         NodeIds.ANC_FILTER: LEGACY_INPUT_NAMES,
         NodeIds.OUTPUT: {"trim": IoNodeParamKeys.GAIN, "gain_db": IoNodeParamKeys.GAIN},
+    }
+    # Former defaults that a saved Advanced node still gets for values its file does not name, so
+    # that it sounds as before. In Basic mode the strength sets these values.
+    LEGACY_ADVANCED_DEFAULTS: ClassVar[dict[str, dict[str, object]]] = {
+        NodeIds.AEC: {
+            AecParamKeys.STEP_SIZE: 0.7425,
+            AecParamKeys.DTD_SENSITIVITY: 0.55,
+            AecParamKeys.RES_DEPTH_DB: 18.0,
+        },
     }
     # Moved bands keep a little more than the eq node requires (EQ-R13), as in the webapp.
     EQ_BAND_GAP_MARGIN_HZ: float = 0.01

@@ -35,26 +35,41 @@ class AecConstants:
     DEFAULT_TAIL_MS: float = 128.0
     MIN_TAIL_MS: float = 32.0
     MAX_TAIL_MS: float = 256.0
-    # User settings, their ranges and defaults (same document, sections 2.2, 2.3 and 3).
+    # What the Basic strength slider sets: value at 0 %, plus the span up to 100 %. The step
+    # size stays at its lowest value up to about 5 %.
+    BASIC_MIN_STEP_SIZE: float = 0.165
+    BASIC_SPAN_STEP_SIZE: float = 0.7425
+    STEP_SIZE_DECIMALS: int = 6
+    BASIC_MAX_RES_DEPTH_DB: float = 22.0
+    BASIC_MIN_DTD_SENS: float = 0.45
+    BASIC_SPAN_DTD_SENS: float = 0.30
+    PERCENT_DIVISOR: float = 100.0  # unit of the strength settings
+    MIN_AEC_STRENGTH: float = 0.0
+    MAX_AEC_STRENGTH: float = 100.0
+    DEFAULT_AEC_STRENGTH: float = 75.0
+    DEFAULT_SHARE: float = DEFAULT_AEC_STRENGTH / PERCENT_DIVISOR
+    # User settings, their ranges and defaults (same document, sections 2.2, 2.3 and 3). A new
+    # node is in Basic mode, so what the strength sets starts at what the default strength gives.
     # The step size is the highest learning rate itself. Larger: it learns faster but less
     # stably, the sensitivity sees double talk sooner,
     # the depth and the strengths cut more, a higher gain floor cuts less, a longer RT60
     # expects more reverberation.
     MIN_STEP_SIZE: float = 0.20
     MAX_STEP_SIZE: float = 0.85
-    DEFAULT_STEP_SIZE: float = 0.7425
+    DEFAULT_STEP_SIZE: float = round(
+        BASIC_MIN_STEP_SIZE + BASIC_SPAN_STEP_SIZE * DEFAULT_SHARE, STEP_SIZE_DECIMALS
+    )
     MIN_DTD_SENS: float = 0.10
     MAX_DTD_SENS: float = 0.90
-    DEFAULT_DTD_SENS: float = 0.55
+    DEFAULT_DTD_SENS: float = round(
+        BASIC_MIN_DTD_SENS + BASIC_SPAN_DTD_SENS * DEFAULT_SHARE, MACRO_DECIMALS
+    )
     MIN_RES_DEPTH_DB: float = 0.0
     MAX_RES_DEPTH_DB: float = 36.0
-    DEFAULT_RES_DEPTH_DB: float = 18.0
+    DEFAULT_RES_DEPTH_DB: float = round(BASIC_MAX_RES_DEPTH_DB * DEFAULT_SHARE, GAIN_DECIMALS)
     MIN_GAIN_FLOOR_DB: float = -60.0
     MAX_GAIN_FLOOR_DB: float = -6.0
     DEFAULT_GAIN_FLOOR_DB: float = -24.0
-    MIN_AEC_STRENGTH: float = 0.0
-    MAX_AEC_STRENGTH: float = 100.0
-    DEFAULT_AEC_STRENGTH: float = 75.0
     MIN_DEREVERB_STRENGTH: float = 0.0
     MAX_DEREVERB_STRENGTH: float = 100.0
     DEFAULT_DEREVERB_STRENGTH: float = 45.0
@@ -225,17 +240,7 @@ class AecConstants:
     HOWL_EMERGENCY_MIN_BIN_POWER: float = 1e-4
     HOWL_EMERGENCY_STREAK_HOPS: int = 18
 
-    # What the Basic strength slider sets: value at 0 %, plus the span up to 100 %. The step
-    # size stays at its lowest value up to about 5 %.
-    BASIC_MIN_STEP_SIZE: float = 0.165
-    BASIC_SPAN_STEP_SIZE: float = 0.7425
-    STEP_SIZE_DECIMALS: int = 6
-    BASIC_MAX_RES_DEPTH_DB: float = 22.0
-    BASIC_MIN_DTD_SENS: float = 0.45
-    BASIC_SPAN_DTD_SENS: float = 0.30
-
-    # Unit of the strength settings and the start size of the work buffers.
-    PERCENT_DIVISOR: float = 100.0
+    # Start size of the work buffers.
     INITIAL_SCRATCH_CAPACITY: int = DspBaseConstants.MAX_BLOCK_SAMPLES
 
     # Error texts.

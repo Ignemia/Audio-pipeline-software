@@ -513,9 +513,9 @@ Grounded in [`docs/dsp_research/acoustic_echo_cancellation.md`](./docs/dsp_resea
 | `tailMs` | ms | `[32, 256]` | `128` | Echo tail covered by the filter partitions |
 | `delayMode` | Enum | `auto` \| `manual` | `auto` | Bulk delay estimate or fixed value |
 | `manualDelayMs` | ms | `[0, 250]` | `0` | Used when `delayMode` is `manual` |
-| `stepSize` | scalar | `[0.20, 0.85]` | `0.7425` | Highest adaptation step $\mu_{\text{cap}}$, used as it is. Settings of schema 9 and older held a value that was multiplied by `1.65` and then limited to this range; they are converted once and sound the same |
-| `dtdSensitivity` | scalar | `[0.10, 0.90]` | `0.55` | Double-talk detector |
-| `resDepthDb` | dB | `[0, 36]` | `18` | Residual echo suppression depth |
+| `stepSize` | scalar | `[0.20, 0.85]` | `0.721875` | Highest adaptation step $\mu_{\text{cap}}$, used as it is. Settings of schema 9 and older held a value that was multiplied by `1.65` and then limited to this range; they are converted once and sound the same |
+| `dtdSensitivity` | scalar | `[0.10, 0.90]` | `0.675` | Double-talk detector |
+| `resDepthDb` | dB | `[0, 36]` | `16.5` | Residual echo suppression depth |
 | `gainFloorDb` | dB | `[-60, -6]` | `-24` | Lowest gain of the spectral post-filter |
 | `dereverbEnabled` | bool | `True` \| `False` | `False` | Room dereverb on or off |
 | `dereverbStrength` | % | `[0, 100]` | `45` | Dereverb amount |
@@ -523,7 +523,7 @@ Grounded in [`docs/dsp_research/acoustic_echo_cancellation.md`](./docs/dsp_resea
 | `earlyReflectMs` | ms | `[20, 60]` | `32` | Early reflections that are kept |
 | `divergenceGuard` | bool | `True` \| `False` | `True` | Resets a diverging shadow filter |
 
-In Basic Mode `aecStrength` derives `stepSize` $= \max(0.20,\ 0.165 + 0.7425\,a)$, `resDepthDb` $= 22\,a$ and `dtdSensitivity` $= 0.45 + 0.30\,a$ with $a = \text{aecStrength}/100$; at $0\%$ adaptation and suppression are off.
+In Basic Mode `aecStrength` derives `stepSize` $= \max(0.20,\ 0.165 + 0.7425\,a)$, `resDepthDb` $= 22\,a$ and `dtdSensitivity` $= 0.45 + 0.30\,a$ with $a = \text{aecStrength}/100$; at $0\%$ adaptation and suppression are off. The defaults of these three are what the default strength gives; a saved Advanced node that does not name one keeps the former default (`0.7425`, `18` and `0.55`).
 
 ---
 

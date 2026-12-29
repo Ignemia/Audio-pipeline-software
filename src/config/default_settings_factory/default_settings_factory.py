@@ -16,7 +16,7 @@ from src.config.user_settings_document import UserSettingsDocument
 from src.dsp_core import DspBaseConstants, NodeConfigMode, NodeIds
 from src.dsp_graph import AuditionSelection, GraphConstants, GraphEdge
 from src.dsp_math import LevelDetectMode
-from src.dsp_nodes.aec import AecDelayMode, AecParamKeys
+from src.dsp_nodes.aec import AecConstants, AecDelayMode, AecParamKeys
 from src.dsp_nodes.compressor import (
     CompressorConstants,
     CompressorParamKeys,
@@ -52,9 +52,9 @@ class DefaultSettingsFactory:
             AecParamKeys.TAIL_MS: 128.0,
             AecParamKeys.DELAY_MODE: AecDelayMode.AUTO.value,
             AecParamKeys.MANUAL_DELAY_MS: 0.0,
-            AecParamKeys.STEP_SIZE: 0.7425,
-            AecParamKeys.DTD_SENSITIVITY: 0.55,
-            AecParamKeys.RES_DEPTH_DB: 18.0,
+            AecParamKeys.STEP_SIZE: AecConstants.DEFAULT_STEP_SIZE,
+            AecParamKeys.DTD_SENSITIVITY: AecConstants.DEFAULT_DTD_SENS,
+            AecParamKeys.RES_DEPTH_DB: AecConstants.DEFAULT_RES_DEPTH_DB,
             AecParamKeys.GAIN_FLOOR_DB: -24.0,
             AecParamKeys.DEREVERB_ENABLED: False,
             AecParamKeys.DEREVERB_STRENGTH: 45,

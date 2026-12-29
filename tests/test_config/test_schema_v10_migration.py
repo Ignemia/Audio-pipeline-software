@@ -13,7 +13,7 @@ from src.config import (
     SettingsSchemaConstants,
     SettingsSchemaMigrator,
 )
-from src.dsp_core import NodeConfigMode
+from src.dsp_core import NodeConfigMode, NodeIds
 from src.dsp_nodes.aec import AecConstants, AecParamKeys
 from src.dsp_nodes.aec.aec_parameter_config import AecParameterConfig
 from src.dsp_nodes.aec.shadow_weight_adapter import ShadowWeightAdapter
@@ -80,10 +80,10 @@ class TestSchemaV10Migration:
             pass
 
     def test_the_default_sounds_as_before(self) -> None:
-        """A file without the value gets the new default."""
+        """The old default and the value for a file without one are the same step."""
         try:
-            default = AecConstants.DEFAULT_STEP_SIZE
-            assert self.s_Upgraded({STEP: 0.45})[STEP] == default
+            former = SettingsSchemaConstants.LEGACY_ADVANCED_DEFAULTS[NodeIds.AEC][STEP]
+            assert self.s_Upgraded({STEP: 0.45})[STEP] == former
             assert STEP not in self.s_Upgraded({})
         except Exception:
             raise
