@@ -9,11 +9,9 @@ import pytest
 
 from src.api import ApiRouter
 from src.api.enums import HttpMethod
-from src.app import SettingsApiWiring
 from src.config import (
     EqPresetLibraryService,
     RuntimeEnvironmentMode,
-    RuntimeEnvironmentPolicy,
     UsageProfileCatalog,
 )
 from src.dsp_core import NodeIds
@@ -26,26 +24,20 @@ WAIT_SEC: float = 5.0
 
 
 class TestProfilesApi:
-    """The profiles are registered next to the harness's own routes."""
+    """The profile routes of the app, as the test server registers them."""
 
     def test_a_profile_never_undoes_a_change_made_meanwhile(self, tmp_path: Path) -> None:
         """A preset saved by the writer before it must still be there after the profile."""
+        write_lock = WaitReportingLock()
+        shared_lock: Any = write_lock
         harness = ApiHarness(
-            tmp_path / "config", tmp_path / "rec", RuntimeEnvironmentMode.FULL_WORKSTATION
+            tmp_path / "config",
+            tmp_path / "rec",
+            RuntimeEnvironmentMode.FULL_WORKSTATION,
+            write_lock=shared_lock,
         )
         try:
-            router = ApiRouter()
-            write_lock = WaitReportingLock()
-            shared_lock: Any = write_lock
-            assert SettingsApiWiring.s_Register(
-                router,
-                harness.m_state_store,
-                harness.m_hydrator,
-                harness.m_graph,
-                RuntimeEnvironmentPolicy(),
-                lambda: True,
-                shared_lock,
-            )
+            router = harness.m_router
             profile = next(iter(UsageProfileCatalog.s_Profiles())).value
             statuses: list[int] = []
 
@@ -61,6 +53,7 @@ class TestProfilesApi:
                     pass
 
             worker = threading.Thread(target=apply_profile)
+            write_lock.m_waiting.clear()
             with write_lock:
                 worker.start()
                 assert write_lock.m_waiting.wait(WAIT_SEC), "the profile did not wait its turn"
@@ -81,16 +74,7 @@ class TestProfilesApi:
             tmp_path / "config", tmp_path / "rec", RuntimeEnvironmentMode.FULL_WORKSTATION
         )
         try:
-            router = ApiRouter()
-            assert SettingsApiWiring.s_Register(
-                router,
-                harness.m_state_store,
-                harness.m_hydrator,
-                harness.m_graph,
-                RuntimeEnvironmentPolicy(),
-                lambda: True,
-                threading.RLock(),
-            )
+            router = harness.m_router
             listed = self.c_Send(router, HttpMethod.GET, "/api/profiles")[1]
             assert "delay_ms" not in listed  # the page reads it from /api/state
             assert listed["current"] == "" and len(listed["profiles"]) == 6
