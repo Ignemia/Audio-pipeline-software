@@ -2,6 +2,7 @@
 
 import sys
 from collections.abc import Callable
+from typing import TextIO
 
 from src.dsp_cli.cli_argument_parser import CliArgumentParser
 from src.dsp_cli.cli_constants import CliConstants
@@ -20,11 +21,25 @@ class NodeCliRunner:
     """Entry point shared by every node package's directly runnable __init__.py."""
 
     @staticmethod
+    def c_WriteLine(stream: TextIO, line: str) -> bool:
+        """Write one line; characters the stream's encoding lacks become replacement marks.
+
+        A redirected Windows console is cp1252, so a file name in the line must not fail the run.
+        """
+        try:
+            encoding = stream.encoding or CliConstants.ENCODING
+            stream.write(line.encode(encoding, errors="replace").decode(encoding) + "\n")
+            return True
+        except Exception:
+            return False
+        finally:
+            pass
+
+    @staticmethod
     def c_Emit(prefix: str, message: str) -> bool:
         """Write one line to stderr."""
         try:
-            sys.stderr.write(f"{prefix}{message}\n")
-            return True
+            return NodeCliRunner.c_WriteLine(sys.stderr, f"{prefix}{message}")
         except Exception:
             return False
         finally:
@@ -96,9 +111,8 @@ class NodeCliRunner:
                 if report_res.m_is_err():
                     NodeCliRunner.c_Emit(CliConstants.ERROR_PREFIX, report_res.m_get_message())
                     return CliExitCode.AUDIO_IO
-            sys.stdout.write(
-                CliReportWriter.s_Summarize(node_id, clip, result, request.m_output_path) + "\n"
-            )
+            summary = CliReportWriter.s_Summarize(node_id, clip, result, request.m_output_path)
+            NodeCliRunner.c_WriteLine(sys.stdout, summary)
             return CliExitCode.OK
         except Exception as exc:
             NodeCliRunner.c_Emit(CliConstants.ERROR_PREFIX, str(exc))

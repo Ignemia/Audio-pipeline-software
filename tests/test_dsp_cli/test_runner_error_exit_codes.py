@@ -1,7 +1,11 @@
 """Unit tests for NodeCliRunner failure exit code mappings."""
 
+import io
 import json
+import sys
 from pathlib import Path
+
+import pytest
 
 from src.dsp_cli import CliExitCode, NodeCliRunner
 from src.dsp_nodes.aec import AecParamKeys, EchoCancellationNode
@@ -77,6 +81,24 @@ class TestRunnerErrorExitCodes:
                 )
                 == CliExitCode.OK.value
             )
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_output_name_outside_the_console_code_page(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """A redirected cp1252 stdout still gets the summary and the run succeeds."""
+        try:
+            captured = io.BytesIO()
+            console = io.TextIOWrapper(captured, encoding="cp1252")
+            monkeypatch.setattr(sys, "stdout", console)
+            args = self.__m_args(tmp_path, [])
+            args[3] = str(tmp_path / "\u0159\u97f3.wav")
+            assert NodeCliRunner.s_Run(NoiseGateNode, args, GateParamKeys) == CliExitCode.OK
+            console.flush()
+            assert b"??.wav" in captured.getvalue()
         except Exception:
             raise
         finally:
