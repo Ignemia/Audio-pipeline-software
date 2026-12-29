@@ -53,7 +53,7 @@ class TelemetryStreamService(BaseSseStreamService):
     def m_publish_once(self) -> bool:
         """Read the newest packet; when its timestamp is new, serialize once and broadcast."""
         try:
-            res = self.__m_source.m_pop_latest()
+            res = self.__m_source.m_get_latest()
             packet = res.m_get_data()
             if res.m_is_err() or packet is None:
                 return False
@@ -132,7 +132,7 @@ class TelemetryStreamService(BaseSseStreamService):
             with self.__m_lock:
                 seed = self.__m_last_frame
             if not seed:
-                packet_res = self.__m_source.m_pop_latest()
+                packet_res = self.__m_source.m_get_latest()
                 packet = packet_res.m_get_data()
                 if packet_res.m_is_ok() and packet is not None:
                     seed = SsePacketSerializer.s_TelemetryFrame(

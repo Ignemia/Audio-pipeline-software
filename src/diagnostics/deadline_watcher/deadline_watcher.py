@@ -22,7 +22,7 @@ class DeadlineWatcher(IProbeWatcher):
     def m_poll(self) -> int:
         """Log DSP blocks that exceeded their deadline since the previous poll."""
         try:
-            res = self.__m_source.m_pop_latest()
+            res = self.__m_source.m_get_latest()
             packet = res.m_get_data()
             if res.m_is_err() or packet is None:
                 return 0

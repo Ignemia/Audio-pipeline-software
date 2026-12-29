@@ -88,12 +88,12 @@ class TestTelemetryStreamService:
         class _SlowSource(FakeTelemetrySource):
             """Hangs until released."""
 
-            def m_pop_latest(self) -> ServiceResult[PipelineTelemetryPacket]:
+            def m_get_latest(self) -> ServiceResult[PipelineTelemetryPacket]:
                 """Block the publisher."""
                 try:
                     entered.set()
                     release.wait(5.0)
-                    return super().m_pop_latest()
+                    return super().m_get_latest()
                 except Exception:
                     raise
                 finally:

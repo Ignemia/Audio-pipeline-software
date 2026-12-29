@@ -113,14 +113,14 @@ class TestVoiceDelayReporter:
         """The newest packet's computing time is added in ms; without a packet it is 0."""
         stack = MasterOutputEngineStack(tmp_path, MonitorOutputTarget.BROWSER_PAGE)
         try:
-            assert stack.m_engine.m_telemetry.m_pop_latest().m_is_err()
+            assert stack.m_engine.m_telemetry.m_get_latest().m_is_err()
             without_packet = self.c_Total(stack.m_engine)
             assert without_packet > 0.0
 
             packet = create_autospec(PipelineTelemetryPacket, instance=True)
             packet.m_get_total_dsp_us.return_value = 4000.0
             telemetry = create_autospec(ITelemetryPacketSource, instance=True)
-            telemetry.m_pop_latest.return_value = ServiceResult.s_Ok(packet)
+            telemetry.m_get_latest.return_value = ServiceResult.s_Ok(packet)
             assert self.c_Total(stack.m_engine, telemetry) == pytest.approx(
                 without_packet + 4.0, abs=0.01
             )
@@ -176,20 +176,20 @@ class TestVoiceDelayReporter:
             chain.m_get_delay_ms.return_value = ServiceResult.s_Ok(FILTERS_MS)
             telemetry = create_autospec(ITelemetryPacketSource, instance=True)
 
-            telemetry.m_pop_latest.return_value = ServiceResult.s_Err(
+            telemetry.m_get_latest.return_value = ServiceResult.s_Err(
                 "No telemetry packet yet", code=StatusCode.WARNING
             )
             warning_res = VoiceDelayReporter(chain, stack.m_engine, telemetry).m_get_total_ms()
             assert warning_res.m_is_ok()
             assert warning_res.m_get_data() is not None
 
-            telemetry.m_pop_latest.return_value = ServiceResult.s_Err(
+            telemetry.m_get_latest.return_value = ServiceResult.s_Err(
                 "Telemetry queue broken", code=StatusCode.ERROR
             )
             error_res = VoiceDelayReporter(chain, stack.m_engine, telemetry).m_get_total_ms()
             assert error_res.m_is_err()
 
-            telemetry.m_pop_latest.return_value = ServiceResult(
+            telemetry.m_get_latest.return_value = ServiceResult(
                 success=True, code=StatusCode.OK, message="", data=None
             )
             none_payload_res = VoiceDelayReporter(
@@ -219,7 +219,7 @@ class TestVoiceDelayReporter:
             packet = create_autospec(PipelineTelemetryPacket, instance=True)
             packet.m_get_total_dsp_us.return_value = bad_value
             telemetry = create_autospec(ITelemetryPacketSource, instance=True)
-            telemetry.m_pop_latest.return_value = ServiceResult.s_Ok(packet)
+            telemetry.m_get_latest.return_value = ServiceResult.s_Ok(packet)
             bad_compute_res = VoiceDelayReporter(
                 chain, stack.m_engine, telemetry
             ).m_get_total_ms()

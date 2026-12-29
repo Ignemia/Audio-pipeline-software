@@ -51,7 +51,7 @@ class FakeTelemetrySource(ITelemetryPacketSource):
         finally:
             pass
 
-    def m_pop_latest(self) -> ServiceResult[PipelineTelemetryPacket]:
+    def m_get_latest(self) -> ServiceResult[PipelineTelemetryPacket]:
         """Return the newest fake packet or a WARNING when none exists."""
         try:
             if self.m_fresh:

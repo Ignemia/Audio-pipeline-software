@@ -57,7 +57,7 @@ class TelemetryTraceRecorder:
     def m_poll_once(self, now_ns: int) -> bool:
         """Record the newest packet when it is new; return True when a packet was recorded."""
         try:
-            res = self.__m_source.m_pop_latest()
+            res = self.__m_source.m_get_latest()
             packet = res.m_get_data()
             if res.m_is_err() or packet is None:
                 return False

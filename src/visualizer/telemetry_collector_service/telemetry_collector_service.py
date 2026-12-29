@@ -156,7 +156,7 @@ class TelemetryCollectorService(ITelemetryPacketSource):
         finally:
             pass
 
-    def m_pop_latest(self) -> ServiceResult[PipelineTelemetryPacket]:
+    def m_get_latest(self) -> ServiceResult[PipelineTelemetryPacket]:
         """Return newest available telemetry packet without blocking."""
         try:
             pkt = self.__m_queue.m_peek_latest() or self.__m_latest_packet
