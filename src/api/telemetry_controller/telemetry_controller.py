@@ -1,5 +1,6 @@
 """Live DSP telemetry snapshot REST controller."""
 
+from src.api.api_response_keys import ApiResponseKeys
 from src.api.api_route import ApiRoute
 from src.api.api_route_constants import ApiRouteConstants
 from src.api.api_router import ApiRouter
@@ -88,7 +89,7 @@ class TelemetryController(BaseApiController):
                 return ServiceResult.s_Err("Telemetry stream unavailable")
             status = self.__m_stream.m_get_status_dict()
             if self.__m_guard is not None:
-                status["allowed_hosts"] = sorted(self.__m_guard.m_get_allowed_hosts())
+                status[ApiResponseKeys.ALLOWED_HOSTS] = sorted(self.__m_guard.m_get_allowed_hosts())
             return ServiceResult.s_Ok(status, "Telemetry stream status")
         except Exception as exc:
             return ServiceResult.s_Err(f"Telemetry stream status failed: {exc}")

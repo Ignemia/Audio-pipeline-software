@@ -1,5 +1,6 @@
 """REST handlers for model status and the explicit model downloads."""
 
+from src.api.api_response_keys import ApiResponseKeys
 from src.api.api_route import ApiRoute
 from src.api.api_route_constants import ApiRouteConstants
 from src.api.api_router import ApiRouter
@@ -57,7 +58,9 @@ class ModelController(BaseApiController):
                 self.__m_downloads.m_get_status_dict(spec.m_model_id)
                 for spec in ModelAssetCatalog.s_All()
             ]
-            return ServiceResult.s_Ok({"models": models}, ModelDownloadService.MSG_STATUS)
+            return ServiceResult.s_Ok(
+                {ApiResponseKeys.MODELS: models}, ModelDownloadService.MSG_STATUS
+            )
         except Exception as exc:
             return ServiceResult.s_Err(f"Model list failed: {exc}", StatusCode.ERROR)
         finally:

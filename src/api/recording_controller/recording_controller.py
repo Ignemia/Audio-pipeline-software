@@ -239,7 +239,7 @@ class RecordingController(BaseApiController):
     ) -> ServiceResult[dict[str, object]]:
         """Delete WAV files and manifest for rec_id."""
         try:
-            rec_id = params.get("rec_id", "")
+            rec_id = params.get(ApiRouteConstants.PARAM_REC_ID, "")
             res = self.__m_recorder.m_delete_recording(rec_id)
             if res.m_is_err():
                 return ServiceResult.s_Err(res.m_get_message(), code=res.m_get_code())

@@ -45,6 +45,7 @@ class ApiRouteConstants:
     ROUTE_EQ_PRESETS: str = "/api/eq/presets"
     ROUTE_EQ_PRESET_ITEM: str = "/api/eq/presets/<preset_id>"
     PARAM_PRESET_ID: str = "preset_id"
+    PARAM_REC_ID: str = "rec_id"
     MSG_PAYLOAD_TOO_LARGE: str = (
         f"JSON payload exceeds maximum {MAX_BODY_BYTES // 1_048_576} MiB limit"
     )

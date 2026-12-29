@@ -10,6 +10,15 @@ class DebugRouteConstants:
     ROUTE_MARK: str = "/api/debug/mark"
     ROUTE_SAMPLES: str = "/api/debug/samples"
     ROUTE_SAMPLE: str = "/api/debug/samples/<capture_id>"
+    PARAM_LINES: str = "lines"
+    PARAM_CAPTURE_ID: str = "capture_id"
+    KEY_NOTE: str = "note"
+    KEY_TAPS: str = "taps"
+    KEY_SECONDS: str = "seconds"
+    KEY_LABEL: str = "label"
+    SUMMARY_KEYS: tuple[str, ...] = (
+        PARAM_CAPTURE_ID, KEY_LABEL, "state", "created_utc", KEY_SECONDS, KEY_TAPS, "error",
+    )
     MARK_MAX_CHARS: int = 500
     DEFAULT_CAPTURE_SECONDS: float = 5.0
     STATUS_CAPTURE_COUNT: int = 5

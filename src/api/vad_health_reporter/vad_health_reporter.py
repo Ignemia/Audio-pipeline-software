@@ -2,6 +2,7 @@
 
 from collections.abc import Callable
 
+from src.api.api_response_keys import ApiResponseKeys
 from src.dsp_core import IVoiceActivitySource, VadStatusKeys
 from src.dsp_inference import ModelAssetCatalog, ModelAssetId, ModelAssetLocator
 
@@ -39,12 +40,18 @@ class VadHealthReporter:
                 status = source.m_get_vad_status().m_to_dict()
                 nodes.append({key: status.get(key) for key in self.HEALTH_NODE_KEYS})
             return {
-                "nodes": nodes,
-                "any_fault": any(bool(node[VadStatusKeys.VAD_FAULT]) for node in nodes),
-                "model_present": self.__m_silero_present(),
+                ApiResponseKeys.NODES: nodes,
+                ApiResponseKeys.ANY_FAULT: any(
+                    bool(node[VadStatusKeys.VAD_FAULT]) for node in nodes
+                ),
+                ApiResponseKeys.MODEL_PRESENT: self.__m_silero_present(),
             }
         except Exception:
-            return {"nodes": [], "any_fault": False, "model_present": False}
+            return {
+                ApiResponseKeys.NODES: [],
+                ApiResponseKeys.ANY_FAULT: False,
+                ApiResponseKeys.MODEL_PRESENT: False,
+            }
         finally:
             pass
 

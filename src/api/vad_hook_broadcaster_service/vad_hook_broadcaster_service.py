@@ -4,6 +4,7 @@ import threading
 import time
 from collections.abc import Callable
 
+from src.api.api_response_keys import ApiResponseKeys
 from src.api.base_sse_stream_service import BaseSseStreamService
 from src.api.sse_client_channel import SseClientChannel
 from src.api.sse_client_registry import SseClientRegistry
@@ -346,16 +347,16 @@ class VadHookBroadcasterService(BaseSseStreamService):
             with self.__m_lock:
                 last = self.__m_last_event_s
             return {
-                "nodes": nodes,
+                ApiResponseKeys.NODES: nodes,
                 VadHookConstants.KEY_CLIENTS: clients,
-                "max_clients": VadHookConstants.MAX_CLIENTS,
-                "dropped": self.__m_registry.m_get_total_dropped(),
-                "last_event_age_ms": (
+                ApiResponseKeys.MAX_CLIENTS: VadHookConstants.MAX_CLIENTS,
+                ApiResponseKeys.DROPPED: self.__m_registry.m_get_total_dropped(),
+                ApiResponseKeys.LAST_EVENT_AGE_MS: (
                     None
                     if last < 0.0
                     else round((time.monotonic() - last) * DspBaseConstants.MS_PER_SEC, 1)
                 ),
-                "running": self.__m_worker.m_is_running(),
+                ApiResponseKeys.RUNNING: self.__m_worker.m_is_running(),
             }
         except Exception:
             return {}

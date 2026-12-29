@@ -5,6 +5,7 @@ from collections.abc import Callable
 from functools import partial
 from pathlib import Path
 
+from src.api.api_response_keys import ApiResponseKeys
 from src.api.model_download_constants import ModelDownloadConstants
 from src.api.model_download_record import ModelDownloadRecord, ModelDownloadState
 from src.api.model_download_source import ModelDownloadSource
@@ -166,13 +167,13 @@ class ModelDownloadService:
                 record = self.__m_records.get(model_id, ModelDownloadRecord())
             return {
                 **spec.m_to_dict(),
-                "state": record.m_state.value,
-                "present": present,
-                "sha256_ok": sha_ok,
-                "size_bytes": path.stat().st_size if present else 0,
-                "error": record.m_error,
-                "loaded": record.m_is_loaded,
-                "path": str(path),
+                ApiResponseKeys.STATE: record.m_state.value,
+                ApiResponseKeys.PRESENT: present,
+                ApiResponseKeys.SHA256_OK: sha_ok,
+                ApiResponseKeys.SIZE_BYTES: path.stat().st_size if present else 0,
+                ApiResponseKeys.ERROR: record.m_error,
+                ApiResponseKeys.LOADED: record.m_is_loaded,
+                ApiResponseKeys.PATH: str(path),
             }
         except Exception:
             return {}

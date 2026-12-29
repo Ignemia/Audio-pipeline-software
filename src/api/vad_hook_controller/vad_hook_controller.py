@@ -1,5 +1,6 @@
 """REST handlers of the VAD hook: connection status and the PTT wiring test edge."""
 
+from src.api.api_response_keys import ApiResponseKeys
 from src.api.api_route import ApiRoute
 from src.api.api_router import ApiRouter
 from src.api.base_api_controller import BaseApiController
@@ -92,7 +93,8 @@ class VadHookController(BaseApiController):
             if res.m_is_err():
                 return ServiceResult.s_Err(res.m_get_message(), StatusCode.ERROR)
             return ServiceResult.s_Ok(
-                {"active": active, "hold_ms": hold}, VadHookConstants.MSG_TEST_SENT
+                {ApiResponseKeys.ACTIVE: active, VadHookConstants.KEY_HOLD_MS: hold},
+                VadHookConstants.MSG_TEST_SENT,
             )
         except Exception as exc:
             return ServiceResult.s_Err(f"VAD hook test failed: {exc}", StatusCode.ERROR)

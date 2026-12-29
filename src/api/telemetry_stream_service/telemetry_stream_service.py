@@ -4,6 +4,7 @@ import threading
 import time
 from collections.abc import Callable
 
+from src.api.api_response_keys import ApiResponseKeys
 from src.api.base_sse_stream_service import BaseSseStreamService
 from src.api.sse_client_channel import SseClientChannel
 from src.api.sse_client_registry import SseClientRegistry
@@ -163,12 +164,12 @@ class TelemetryStreamService(BaseSseStreamService):
             with self.__m_lock:
                 seq = self.__m_seq
             return {
-                "clients": self.__m_registry.m_get_client_count(),
-                "max_clients": TelemetryStreamConstants.MAX_CLIENTS,
-                "seq": seq,
-                "dropped": self.__m_registry.m_get_total_dropped(),
-                "rate_hz": self.__m_rate_hz,
-                "running": self.__m_worker.m_is_running(),
+                ApiResponseKeys.CLIENTS: self.__m_registry.m_get_client_count(),
+                ApiResponseKeys.MAX_CLIENTS: TelemetryStreamConstants.MAX_CLIENTS,
+                ApiResponseKeys.SEQ: seq,
+                ApiResponseKeys.DROPPED: self.__m_registry.m_get_total_dropped(),
+                ApiResponseKeys.RATE_HZ: self.__m_rate_hz,
+                ApiResponseKeys.RUNNING: self.__m_worker.m_is_running(),
             }
         except Exception:
             return {}

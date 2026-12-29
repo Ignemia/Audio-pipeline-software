@@ -3,6 +3,7 @@
 from collections.abc import Callable
 from typing import Any
 
+from src.api.api_response_keys import ApiResponseKeys
 from src.api.api_route import ApiRoute
 from src.api.api_router import ApiRouter
 from src.api.base_api_controller import BaseApiController
@@ -117,8 +118,7 @@ class DebugController(BaseApiController):
     def c_Summary(manifest_dict: dict[str, Any]) -> dict[str, Any]:
         """Reduce a manifest to the listing fields (no telemetry or log excerpt)."""
         try:
-            keys = ("capture_id", "label", "state", "created_utc", "seconds", "taps", "error")
-            return {key: manifest_dict.get(key) for key in keys}
+            return {key: manifest_dict.get(key) for key in DebugRouteConstants.SUMMARY_KEYS}
         except Exception:
             return {}
         finally:
@@ -131,17 +131,17 @@ class DebugController(BaseApiController):
         try:
             trace_path = self.__m_trace.m_get_trace_path() if self.__m_trace is not None else None
             status: dict[str, object] = {
-                "flags": self.__m_options.m_to_status_dict(),
-                "log": RuntimeLog.s_GetStatusDict(),
-                "trace": (
+                ApiResponseKeys.FLAGS: self.__m_options.m_to_status_dict(),
+                ApiResponseKeys.LOG: RuntimeLog.s_GetStatusDict(),
+                ApiResponseKeys.TRACE: (
                     {
-                        "path": str(trace_path) if trace_path is not None else None,
-                        "capped": self.__m_trace.m_is_capped(),
+                        ApiResponseKeys.PATH: str(trace_path) if trace_path is not None else None,
+                        ApiResponseKeys.CAPPED: self.__m_trace.m_is_capped(),
                     }
                     if self.__m_trace is not None
                     else None
                 ),
-                "captures": (
+                ApiResponseKeys.CAPTURES: (
                     [
                         self.c_Summary(manifest.m_to_dict())
                         for manifest in self.__m_capture.m_list_captures()[
@@ -153,7 +153,7 @@ class DebugController(BaseApiController):
                 ),
             }
             if self.__m_guard is not None:
-                status["allowed_hosts"] = sorted(self.__m_guard.m_get_allowed_hosts())
+                status[ApiResponseKeys.ALLOWED_HOSTS] = sorted(self.__m_guard.m_get_allowed_hosts())
             return ServiceResult.s_Ok(status, DebugRouteConstants.MSG_STATUS)
         except Exception as exc:
             return ServiceResult.s_Err(f"Debug status failed: {exc}")
@@ -166,7 +166,7 @@ class DebugController(BaseApiController):
         """Sync the log, then return the newest entries (path parameter: number of entries)."""
         try:
             lines = DiagnosticsConstants.TAIL_DEFAULT_LINES
-            raw = params.get("lines")
+            raw = params.get(DebugRouteConstants.PARAM_LINES)
             if raw is not None:
                 if not raw.isdigit():
                     return ServiceResult.s_Err(
@@ -177,13 +177,18 @@ class DebugController(BaseApiController):
             path = RuntimeLog.s_GetLogPath()
             if path is None:
                 return ServiceResult.s_Ok(
-                    {"entries": [], "path": None}, DebugRouteConstants.MSG_NO_LOG
+                    {ApiResponseKeys.ENTRIES: [], ApiResponseKeys.PATH: None},
+                    DebugRouteConstants.MSG_NO_LOG,
                 )
             res = RuntimeLogTailReader.s_ReadTail(path, lines)
             entries = res.m_get_data()
             if res.m_is_err() or entries is None:
                 return ServiceResult.s_Err(res.m_get_message(), code=res.m_get_code())
-            return ServiceResult.s_Ok({"entries": entries, "path": str(path)}, "Log tail")
+            found: dict[str, object] = {
+                ApiResponseKeys.ENTRIES: entries,
+                ApiResponseKeys.PATH: str(path),
+            }
+            return ServiceResult.s_Ok(found, "Log tail")
         except Exception as exc:
             return ServiceResult.s_Err(f"Log tail failed: {exc}")
         finally:
@@ -194,7 +199,7 @@ class DebugController(BaseApiController):
     ) -> ServiceResult[dict[str, object]]:
         """Write a PROBE mark entry (reproduction boundary) and sync the log."""
         try:
-            note = payload.get("note")
+            note = payload.get(DebugRouteConstants.KEY_NOTE)
             if (
                 not isinstance(note, str)
                 or not note.strip()
@@ -205,7 +210,8 @@ class DebugController(BaseApiController):
                 )
             logged = RuntimeLog.s_Info(f"mark: {note}", RuntimeEventCategory.PROBE, note=note)
             RuntimeLog.s_Flush()
-            return ServiceResult.s_Ok({"note": note, "logged": logged}, "Mark written")
+            marked: dict[str, object] = {ApiResponseKeys.NOTE: note, ApiResponseKeys.LOGGED: logged}
+            return ServiceResult.s_Ok(marked, "Mark written")
         except Exception as exc:
             return ServiceResult.s_Err(f"Mark failed: {exc}")
         finally:
@@ -218,19 +224,21 @@ class DebugController(BaseApiController):
         try:
             if self.__m_capture is None:
                 return ServiceResult.s_Err("Captures are not enabled")
-            taps = payload.get("taps")
+            taps = payload.get(DebugRouteConstants.KEY_TAPS)
             if not isinstance(taps, list) or not all(isinstance(tap, str) for tap in taps):
                 return ServiceResult.s_Err(
                     DebugRouteConstants.MSG_TAPS_REQUIRED, code=StatusCode.INVALID_PARAMETER
                 )
             seconds = JsonNumber.s_Float(
-                payload.get("seconds", DebugRouteConstants.DEFAULT_CAPTURE_SECONDS)
+                payload.get(
+                    DebugRouteConstants.KEY_SECONDS, DebugRouteConstants.DEFAULT_CAPTURE_SECONDS
+                )
             )
             if seconds is None:
                 return ServiceResult.s_Err(
                     DebugRouteConstants.MSG_SECONDS_NUMBER, code=StatusCode.INVALID_PARAMETER
                 )
-            label = payload.get("label", "")
+            label = payload.get(DebugRouteConstants.KEY_LABEL, "")
             res = self.__m_capture.m_request_capture(
                 taps,
                 seconds,
@@ -265,7 +273,7 @@ class DebugController(BaseApiController):
                 self.c_Summary(manifest.m_to_dict())
                 for manifest in self.__m_capture.m_list_captures()
             ]
-            return ServiceResult.s_Ok({"captures": items}, "Captures")
+            return ServiceResult.s_Ok({ApiResponseKeys.CAPTURES: items}, "Captures")
         except Exception as exc:
             return ServiceResult.s_Err(f"Capture listing failed: {exc}")
         finally:
@@ -278,7 +286,8 @@ class DebugController(BaseApiController):
         try:
             if self.__m_capture is None:
                 return ServiceResult.s_Err("Captures are not enabled")
-            res = self.__m_capture.m_get_capture(params.get("capture_id", ""))
+            capture_id = params.get(DebugRouteConstants.PARAM_CAPTURE_ID, "")
+            res = self.__m_capture.m_get_capture(capture_id)
             manifest = res.m_get_data()
             if res.m_is_err() or manifest is None:
                 return ServiceResult.s_Err(res.m_get_message(), code=res.m_get_code())

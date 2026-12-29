@@ -2,6 +2,7 @@
 
 from collections.abc import Callable
 
+from src.api.api_response_keys import ApiResponseKeys
 from src.api.api_route import ApiRoute
 from src.api.api_route_constants import ApiRouteConstants
 from src.api.api_router import ApiRouter
@@ -78,7 +79,7 @@ class DenoiseController(BaseApiController):
             others = [item for item in DenoiseModelMatrix.s_ModelsFor(device) if item not in order]
             return {
                 **device.m_to_dict(),
-                "models": [engine.value for engine in (*order, *others)],
+                ApiResponseKeys.MODELS: [engine.value for engine in (*order, *others)],
             }
         except Exception:
             return {}
@@ -91,12 +92,16 @@ class DenoiseController(BaseApiController):
         try:
             present = any(item.m_kind == InferenceDevice.NPU for item in devices)
             return {
-                "present": present,
-                "installed": present and WindowsMlCatalog.s_IsInstalled(),
-                "install_command": InferenceConstants.NPU_INSTALL_COMMAND,
+                ApiResponseKeys.PRESENT: present,
+                ApiResponseKeys.INSTALLED: present and WindowsMlCatalog.s_IsInstalled(),
+                ApiResponseKeys.INSTALL_COMMAND: InferenceConstants.NPU_INSTALL_COMMAND,
             }
         except Exception:
-            return {"present": False, "installed": False, "install_command": ""}
+            return {
+                ApiResponseKeys.PRESENT: False,
+                ApiResponseKeys.INSTALLED: False,
+                ApiResponseKeys.INSTALL_COMMAND: "",
+            }
         finally:
             pass
 
@@ -109,7 +114,7 @@ class DenoiseController(BaseApiController):
                 if spec.m_model_id not in denoise_ids:  # for example the speech gate's model
                     continue
                 installed = self.__m_locator.m_resolve(spec).m_is_ok()
-                models.append({**spec.m_to_dict(), "installed": installed})
+                models.append({**spec.m_to_dict(), ApiResponseKeys.INSTALLED: installed})
             return models
         except Exception:
             return []
@@ -136,12 +141,14 @@ class DenoiseController(BaseApiController):
             free = DenoiseHardwareAdvisor.s_Recommend(devices)
             return ServiceResult.s_Ok(
                 {
-                    "devices": [self.c_Describe(device, usable) for device in devices],
-                    "recommended_device": free.m_key if free is not None else "",
-                    "models": self.__m_models(),
-                    "inworld": inworld.m_to_dict(),
-                    "npu": self.c_Npu(devices),
-                    "node": self.__m_node(),
+                    ApiResponseKeys.DEVICES: [
+                        self.c_Describe(device, usable) for device in devices
+                    ],
+                    ApiResponseKeys.RECOMMENDED_DEVICE: free.m_key if free is not None else "",
+                    ApiResponseKeys.MODELS: self.__m_models(),
+                    ApiResponseKeys.INWORLD: inworld.m_to_dict(),
+                    ApiResponseKeys.NPU: self.c_Npu(devices),
+                    ApiResponseKeys.NODE: self.__m_node(),
                 },
                 self.MSG_STATUS,
             )
