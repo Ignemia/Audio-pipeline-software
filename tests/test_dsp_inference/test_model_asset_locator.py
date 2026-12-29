@@ -16,7 +16,7 @@ from src.dsp_inference import (
     OnnxSessionHost,
 )
 from src.dsp_nodes.speech_gate import SpeechGateConstants
-from tests.support.speech_gate_test_constants import SpeechGateTestConstants as K
+from tests.support.speech_gate_test_constants import SpeechGateTestConstants
 
 
 class TestModelAssetLocator:
@@ -62,10 +62,11 @@ class TestModelAssetLocator:
     def test_pinned_constants_match_the_audited_model(self) -> None:
         """Locator pins the audited SHA-256 and size from the research dossier."""
         try:
-            assert InferenceConstants.SILERO_SHA256.upper() == K.SILERO_SHA256
-            assert SpeechGateConstants.SILERO_HOP_SAMPLES == K.HOP_SILERO
-            assert SpeechGateConstants.SILERO_CONTEXT_SAMPLES == K.SILERO_CONTEXT
-            assert tuple(SpeechGateConstants.SILERO_STATE_SHAPE) == K.SILERO_STATE_SHAPE
+            assert InferenceConstants.SILERO_SHA256.upper() == SpeechGateTestConstants.SILERO_SHA256
+            audited = SpeechGateTestConstants
+            assert SpeechGateConstants.SILERO_HOP_SAMPLES == audited.HOP_SILERO
+            assert SpeechGateConstants.SILERO_CONTEXT_SAMPLES == audited.SILERO_CONTEXT
+            assert tuple(SpeechGateConstants.SILERO_STATE_SHAPE) == audited.SILERO_STATE_SHAPE
         except Exception:
             raise
         finally:

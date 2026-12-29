@@ -252,7 +252,6 @@
     "tests/test_dsp/test_highpass.py": 1,
     "tests/test_dsp/test_highpass_review.py": 1,
     "tests/test_dsp/test_highpass_transients.py": 1,
-    "tests/test_dsp/test_model_asset_locator.py": 1,
     "tests/test_dsp/test_resonant_cnn_runner.py": 1,
     "tests/test_dsp/test_silero_onset_latency.py": 1,
     "tests/test_dsp/test_silero_vad_runner.py": 1,
