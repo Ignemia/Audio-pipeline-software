@@ -160,7 +160,8 @@ class TestTelemetryStreamApi:
             try:
                 assert stream.m_start()
                 sock = self.__m_open(port, rcvbuf=2048)
-                time.sleep(0.2)
+                assert self.__m_read_until(sock, b"\r\n\r\n").startswith(b"HTTP/1.1 200")
+                assert self.__m_wait_clients(stream, 1, 1.0)  # connected; now it stops reading
                 assert self.__m_wait_clients(stream, 0, 0.3 + 3.0)
                 sock.close()
             finally:
