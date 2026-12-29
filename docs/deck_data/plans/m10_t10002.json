@@ -48,21 +48,9 @@
       "module": "src/dsp_core/enums.py",
       "doc": "What a node does with one block: PASSTHROUGH, PROCESS or RESUME (process after a bypass, clear old audio first).",
       "attributes": [
-        {
-          "name": "PASSTHROUGH",
-          "type": "str",
-          "doc": "Return the input, no processing."
-        },
-        {
-          "name": "PROCESS",
-          "type": "str",
-          "doc": "Run m_process_core, then m_finish_block."
-        },
-        {
-          "name": "RESUME",
-          "type": "str",
-          "doc": "First processed block after a bypass: call m_prepare_resume first."
-        }
+        "PASSTHROUGH: str (Return the input, no processing)",
+        "PROCESS: str (Run m_process_core, then m_finish_block)",
+        "RESUME: str (First processed block after a bypass: call m_prepare_resume first)"
       ],
       "methods": []
     },
@@ -172,11 +160,7 @@
       "module": "src/dsp_math/bypass_crossfader/bypass_crossfader.py",
       "doc": "20 ms equal-gain blend in both directions with warm-up; reuses ParametricCrossfader.",
       "attributes": [
-        {
-          "name": "FADE_MS",
-          "type": "float",
-          "doc": "20.0"
-        }
+        "FADE_MS: float = 20.0"
       ],
       "methods": [
         {

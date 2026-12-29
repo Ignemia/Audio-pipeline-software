@@ -110,26 +110,10 @@
       "module": "src/dsp_inference/model_asset_spec/model_asset_spec.py",
       "doc": "Immutable description of one downloadable model.",
       "attributes": [
-        {
-          "name": "m_model_id",
-          "type": "str",
-          "doc": "silero, dpdfnet8, dpdfnet2, fastenhancer_s, fastenhancer_m"
-        },
-        {
-          "name": "m_url",
-          "type": "str",
-          "doc": "pinned revision URL"
-        },
-        {
-          "name": "m_sha256",
-          "type": "str",
-          "doc": "pinned hash"
-        },
-        {
-          "name": "m_license_url",
-          "type": "str",
-          "doc": "licence text saved next to the model"
-        }
+        "m_model_id: str (silero, dpdfnet8, dpdfnet2, fastenhancer_s, fastenhancer_m)",
+        "m_url: str (pinned revision URL)",
+        "m_sha256: str (pinned hash)",
+        "m_license_url: str (licence text saved next to the model)"
       ],
       "methods": [
         {
@@ -168,26 +152,10 @@
       "module": "src/dsp_inference/gpu_adapter_info/gpu_adapter_info.py",
       "doc": "One graphics adapter as DirectML numbers it.",
       "attributes": [
-        {
-          "name": "m_index",
-          "type": "int",
-          "doc": "DirectML device id"
-        },
-        {
-          "name": "m_name",
-          "type": "str",
-          "doc": "adapter name"
-        },
-        {
-          "name": "m_vendor",
-          "type": "GpuVendor",
-          "doc": ""
-        },
-        {
-          "name": "m_vram_mb",
-          "type": "int",
-          "doc": "dedicated memory"
-        }
+        "m_index: int (DirectML device id)",
+        "m_name: str (adapter name)",
+        "m_vendor: GpuVendor",
+        "m_vram_mb: int (dedicated memory)"
       ],
       "methods": []
     },

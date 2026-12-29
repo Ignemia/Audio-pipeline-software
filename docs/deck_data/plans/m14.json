@@ -793,7 +793,8 @@
         "T-14001-07",
         "T-14001-08",
         "T-14001-09",
-        "T-14001-10"
+        "T-14001-10",
+        "T-14001-11"
       ],
       "gate": "commit hook and the listed tests"
     },
@@ -844,7 +845,8 @@
       ],
       "tests": [
         "T-14001-06",
-        "T-14001-07"
+        "T-14001-07",
+        "T-14001-11"
       ],
       "gate": "commit hook and the listed tests"
     },
@@ -873,14 +875,6 @@
         "T-14001-10"
       ],
       "gate": "commit hook and the listed tests"
-    },
-    {
-      "id": "T-14001-11",
-      "file": "tests/smoke/test_smoke_nodes.py",
-      "name": "Smoke test on the recorded voice",
-      "verifies": "A shaped curve raises the lows and lowers the highs of a real voice",
-      "threshold": "within 1.5 dB",
-      "status": "written"
     }
   ],
   "tests": [
@@ -962,6 +956,14 @@
       "name": "EQ-U1 U2 U3",
       "verifies": "EQ-U1 U2 U3",
       "threshold": "see DSP_SPECIFICATION 8.4",
+      "status": "written"
+    },
+    {
+      "id": "T-14001-11",
+      "file": "tests/smoke/test_smoke_nodes.py",
+      "name": "test_equalizer_shapes_vocal",
+      "verifies": "A shaped curve raises the lows and lowers the highs of a real voice",
+      "threshold": "within 1.5 dB",
       "status": "written"
     }
   ],

@@ -13,6 +13,7 @@ from tools.docs_extractor.enums import (
     PlanTestStatus,
 )
 from tools.docs_extractor.extractor_constants import ExtractorConstants
+from tools.docs_extractor.plan_shape_checker import PlanShapeChecker
 
 
 class PlanDataValidator:
@@ -92,6 +93,8 @@ class PlanDataValidator:
         """Return every schema or cross-reference error in one plan document."""
         try:
             errors = [f"missing key '{key}'" for key in self.REQUIRED_KEYS if key not in doc]
+            if not errors:
+                errors = PlanShapeChecker().m_check(doc)
             if errors:
                 return errors
             if doc["schema"] != self.SCHEMA_VERSION:
@@ -162,8 +165,6 @@ class PlanDataValidator:
                     errors.append(f"class '{name}': unknown stereotype")
                 if cls.get("change") not in frozenset(PlanChange):
                     errors.append(f"class '{name}': unknown change kind")
-                if not isinstance(cls.get("methods", []), list):
-                    errors.append(f"class '{name}': methods must be a list")
             return names
         except Exception:
             raise

@@ -53,7 +53,7 @@ class TestPlanData:
         """Verify a relation to an undeclared class is reported."""
         try:
             doc = copy.deepcopy(self.m_load_m10())
-            doc["relations"].append({"src": "Nope", "dst": "AlsoNope", "kind": "uses"})
+            doc["relations"].append({"src": "Nope", "dst": "AlsoNope", "kind": "uses", "label": ""})
             errors = PlanDataValidator(self.REPO_ROOT).m_validate_doc(doc)
             assert any("undeclared class" in err for err in errors)
         except Exception:
@@ -92,6 +92,22 @@ class TestPlanData:
             doc["source_md"] = "docs/plans/does_not_exist.md"
             errors = PlanDataValidator(self.REPO_ROOT).m_validate_doc(doc)
             assert any("source_md" in err for err in errors)
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_entries_the_page_cannot_show_are_rejected(self) -> None:
+        """Verify a test among the steps, a method as text and an attribute as object fail."""
+        try:
+            doc = copy.deepcopy(self.m_load_m10())
+            doc["steps"].append(copy.deepcopy(doc["tests"][0]))
+            doc["classes"][0]["methods"] = ["m_run"]
+            doc["classes"][1]["attributes"] = [{"name": "m_index", "type": "int", "doc": ""}]
+            errors = "\n".join(PlanDataValidator(self.REPO_ROOT).m_validate_doc(doc))
+            assert "files must be a list of texts" in errors
+            assert "methods[0] must be an object, not 'm_run'" in errors
+            assert "attributes must be a list of texts" in errors
         except Exception:
             raise
         finally:
