@@ -65,6 +65,7 @@ class AudioEngineService:
                 recorder, pipeline, self.__m_loopback
             )
             self.__m_status: AudioEngineStatus = AudioEngineStatus.NOT_INITIATED
+            self.__m_is_start_owed: bool = False
             self.__m_lifecycle_lock: threading.RLock = threading.RLock()
             self.__m_microphone: MicrophoneLink = MicrophoneLink(factory, block_size)
             self.__m_processor: EngineBlockProcessor = EngineBlockProcessor(
@@ -100,6 +101,15 @@ class AudioEngineService:
         """Return True when input stream and DSP worker are actively running."""
         try:
             return self.__m_status == AudioEngineStatus.RUNNING
+        except Exception:
+            return False
+        finally:
+            pass
+
+    def m_is_start_owed(self) -> bool:
+        """Return True after a start that failed, until one works or the engine is stopped."""
+        try:
+            return self.__m_is_start_owed
         except Exception:
             return False
         finally:
@@ -250,6 +260,7 @@ class AudioEngineService:
             with self.__m_lifecycle_lock:
                 if self.__m_status == AudioEngineStatus.RUNNING:
                     return ServiceResult.s_Ok(True, AudioEngineConstants.MSG_ALREADY_RUNNING)
+                self.__m_is_start_owed = True
                 config = self.__m_config
                 if (valid := config.m_validate()).m_is_err():
                     return valid
@@ -271,6 +282,7 @@ class AudioEngineService:
                         raise RuntimeError(AudioEngineConstants.MSG_INPUT_NOT_STARTED)
                     self.__m_loopback_target.m_start_wanted()
                     self.__m_status = AudioEngineStatus.RUNNING
+                    self.__m_is_start_owed = False
                     return ServiceResult.s_Ok(True, AudioEngineConstants.MSG_STARTED)
                 except Exception as exc:
                     self.__m_worker.m_request_stop()
@@ -293,6 +305,7 @@ class AudioEngineService:
         """
         try:
             with self.__m_lifecycle_lock:
+                self.__m_is_start_owed = False
                 if self.__m_status in (AudioEngineStatus.NOT_INITIATED, AudioEngineStatus.STOPPED):
                     self.__m_loopback_target.m_stop()
                     self.__m_status = AudioEngineStatus.STOPPED

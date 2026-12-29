@@ -23,6 +23,9 @@ class InputReconnectPass:
     run_refresh (which closes and reopens the output sinks around the scan), finds the
     microphone again by name and sound system and restarts the engine on its new index. m_run
     returns the number of attempts so the supervisor backs off while the microphone stays away.
+
+    An engine that could not start, because no microphone was plugged in, is started in the same
+    way with the microphone that a start of the app would choose now.
     """
 
     def __init__(
@@ -72,8 +75,13 @@ class InputReconnectPass:
                     return self.__m_watch()
                 self.__m_last_blocks = None
                 self.__m_stall_checks = 0
-                if status == AudioEngineStatus.INPUT_LOST:
+                is_owed = self.__m_engine.m_is_start_owed()
+                if status == AudioEngineStatus.INPUT_LOST or (is_owed and self.__m_lost_name):
                     return self.__m_try_reopen()
+                if is_owed:
+                    self.__m_rescan()
+                    self.__m_start_owed()
+                    return 1
                 self.__m_lost_name = ""  # stopped or reconfigured by the user: nothing to wait for
                 return 0
         except Exception as exc:  # the supervisor backs off on it
@@ -164,7 +172,8 @@ class InputReconnectPass:
         PortAudio frees every open stream when it is re-initialised. Closing the engine's input
         first keeps its status true, and the mic is found again by name in the fresh list, so a
         device refresh from the webapp costs a short gap instead of a silent dead stream
-        (KD-007, KD-011). A mic that was lost before and is plugged in again is reopened too.
+        (KD-007, KD-011). A mic that was lost before and is plugged in again is reopened too,
+        and an engine that could not start before is started.
         """
         try:
             with self.__m_lock:
@@ -179,6 +188,8 @@ class InputReconnectPass:
                 finally:
                     if status in (AudioEngineStatus.RUNNING, AudioEngineStatus.INPUT_LOST):
                         self.__m_reopen_lost()
+                    elif self.__m_engine.m_is_start_owed():
+                        self.__m_start_owed()
         except Exception as exc:
             raise RuntimeError(f"Device refresh failed: {exc}") from exc
         finally:
@@ -200,6 +211,17 @@ class InputReconnectPass:
         try:
             if not self.__m_keep_waiting_for_mic():
                 return 1  # no name to look for; keep waiting with backoff
+            self.__m_rescan()
+            self.__m_reopen_lost()
+            return 1
+        except Exception as exc:  # logged once by the supervisor, which backs off
+            raise RuntimeError(f"Reopening the microphone failed: {exc}") from exc
+        finally:
+            pass
+
+    def __m_rescan(self) -> bool:
+        """Read the devices anew; a scan that fails is logged and the old list stays."""
+        try:
             scanned = self.__m_run_refresh(self.__m_discovery.m_restart_backend_and_scan)
             if scanned.m_is_err():
                 RuntimeLog.s_Warning(
@@ -207,10 +229,35 @@ class InputReconnectPass:
                     RuntimeEventCategory.DEVICE,
                     reason=scanned.m_get_message(),
                 )
-            self.__m_reopen_lost()
-            return 1
-        except Exception as exc:  # logged once by the supervisor, which backs off
-            raise RuntimeError(f"Reopening the microphone failed: {exc}") from exc
+            return scanned.m_is_ok()
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def __m_start_owed(self) -> bool:
+        """Start on the saved microphone, or on the default one when that is not there."""
+        try:
+            if self.__m_engine.m_is_running():  # a request started it during the scan
+                return True
+            saved_name = self.__m_get_saved_mic_name().strip()
+            found = None
+            if saved_name:
+                found = self.__m_discovery.m_find_device_by_name(
+                    saved_name, AudioDeviceDirection.INPUT, self.__m_get_saved_host_api()
+                ).m_get_data()
+            found = found or self.__m_discovery.m_get_default_input().m_get_data()
+            if found is None or not self.__m_reopen_on(found):
+                return False
+            RuntimeLog.s_Info(
+                InputReconnectConstants.MSG_STARTED,
+                RuntimeEventCategory.DEVICE,
+                device=found.m_name,
+                index=found.m_index,
+            )
+            return True
+        except Exception:
+            return False
         finally:
             pass
 
@@ -255,22 +302,29 @@ class InputReconnectPass:
             pass
 
     def __m_reopen_on(self, device: AudioDeviceInfo) -> bool:
-        """Restart the engine on device's new index; back to INPUT_LOST when it fails."""
+        """Restart the engine on device's new index; back to INPUT_LOST when it fails.
+
+        An engine that never started stays failed instead, and its start is still owed.
+        """
         try:
             cfg = self.__m_engine.m_get_config()
             std_rate = cfg.m_sample_rate
             in_rate = device.m_pick_rate(std_rate) or cfg.m_input_sample_rate
             new_cfg = replace(cfg, m_input_device_index=device.m_index, m_input_sample_rate=in_rate)
             res = self.__m_engine.m_reconfigure(new_cfg)
+            reason = res.m_get_message()
+            if res.m_is_ok() and self.__m_engine.m_is_start_owed():  # so far only the config is set
+                reason = self.__m_engine.m_start().m_get_message()
             if res.m_is_ok() and self.__m_engine.m_is_running():
                 return True
-            self.__m_stop_as_lost()
+            if not self.__m_engine.m_is_start_owed():
+                self.__m_stop_as_lost()
             RuntimeLog.s_Warning(
                 InputReconnectConstants.MSG_REOPEN_FAILED,
                 RuntimeEventCategory.DEVICE,
                 device=device.m_name,
                 outcome=res.m_get_data(),
-                reason=res.m_get_message(),
+                reason=reason,
             )
             return False
         except Exception:
