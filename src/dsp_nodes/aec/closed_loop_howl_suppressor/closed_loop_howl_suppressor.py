@@ -115,10 +115,18 @@ class ClosedLoopHowlSuppressor:
         finally:
             pass
 
-    def __m_count_streak(self, streak: np.ndarray, found: np.ndarray | None) -> bool:
-        """Count up where a peak was found, else down to 0; None: found nowhere."""
+    def __m_count_streak(
+        self, streak: np.ndarray, found: np.ndarray | None, needed_hops: int
+    ) -> bool:
+        """Count up to a little above needed_hops where a peak was found, else down to 0.
+
+        None: found nowhere. Without the upper limit a long tone would keep its notch armed for
+        as long as it lasted, and later speech at that frequency would be cut.
+        """
         try:
             np.add(streak, 1, out=self.__m_raised)
+            highest = needed_hops + AecConstants.HOWL_STREAK_MARGIN_HOPS
+            np.minimum(self.__m_raised, highest, out=self.__m_raised)
             np.subtract(streak, 1, out=streak)
             np.maximum(streak, 0, out=streak)
             if found is not None:
@@ -195,11 +203,13 @@ class ClosedLoopHowlSuppressor:
         """Compute per-bin howl notch gain via standard and DTD-independent 5-criteria path."""
         try:
             bin_count = AecConstants.POST_BINS
+            normal_hops = AecConstants.HOWL_STREAK_HOPS
+            emergency_hops = AecConstants.HOWL_EMERGENCY_STREAK_HOPS
             out_gain[:bin_count].fill(DspConstants.UNITY)
             p_view = psd_raw[:bin_count]
             if not has_ref:
-                self.__m_count_streak(self.__m_streak, None)
-                self.__m_count_streak(self.__m_emergency_streak, None)
+                self.__m_count_streak(self.__m_streak, None, normal_hops)
+                self.__m_count_streak(self.__m_emergency_streak, None, emergency_hops)
                 np.copyto(self.__m_prev_psd, p_view, casting="unsafe")
                 self.__m_howl_bins_attenuated = 0
                 return 0
@@ -213,9 +223,9 @@ class ClosedLoopHowlSuppressor:
                     AecConstants.HOWL_PAPR_LINEAR,
                     AecConstants.HOWL_MIN_BIN_POWER,
                 )
-            self.__m_count_streak(self.__m_streak, found)
+            self.__m_count_streak(self.__m_streak, found, normal_hops)
             emergencies = self.__m_find_emergencies(p_view)
-            self.__m_count_streak(self.__m_emergency_streak, emergencies)
+            self.__m_count_streak(self.__m_emergency_streak, emergencies, emergency_hops)
             np.copyto(self.__m_prev_psd, p_view, casting="unsafe")
             self.__m_howl_bins_attenuated = self.__m_notch(gain_floor, out_gain[:bin_count])
             return self.__m_howl_bins_attenuated

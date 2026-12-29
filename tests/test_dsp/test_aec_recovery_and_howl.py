@@ -13,6 +13,7 @@ from src.dsp_nodes.aec import (
     EchoCancellationNode,
     SpectralPostFilterService,
 )
+from src.dsp_nodes.aec.aec_constants import AecConstants
 from src.dsp_nodes.aec.aec_settings import AecSettings
 from tests.support.sample_audio import SampleAudio
 from tests.test_dsp.utils import (
@@ -185,6 +186,48 @@ class TestAecRecoveryAndHowl:
                 )
             assert howl.m_get_howl_bins_attenuated() >= 1
             assert float(out_gain[40]) < 0.2
+        except Exception:
+            raise
+        finally:
+            pass
+
+    @pytest.mark.parametrize(
+        ("is_double_talk", "needed_hops"),
+        [
+            (False, AecConstants.HOWL_STREAK_HOPS),
+            (True, AecConstants.HOWL_EMERGENCY_STREAK_HOPS),
+        ],
+    )
+    def test_a_long_tone_is_notched_but_does_not_leave_the_notch_armed(
+        self, is_double_talk: bool, needed_hops: int
+    ) -> None:
+        """A lasting howl stays cut, also over a click; after a pause its first hop is not."""
+        try:
+            howl = ClosedLoopHowlSuppressor()
+            quiet = np.full(AecConstants.POST_BINS, 1e-6, dtype=np.float32)
+            tone = quiet.copy()
+            tone[40] = 0.05
+            gains = np.ones(AecConstants.POST_BINS, dtype=np.float32)
+
+            def Gain_After(spectrum: np.ndarray) -> float:
+                """Run one hop and return the gain at the frequency of the tone."""
+                try:
+                    howl.m_compute_gain(spectrum, True, is_double_talk, 0.0625, gains)
+                    return float(gains[40])
+                except Exception:
+                    raise
+                finally:
+                    pass
+
+            tone_gains = [Gain_After(tone) for _ in range(3750)]  # 10 s
+            assert tone_gains[: needed_hops - 1] == [1.0] * (needed_hops - 1)
+            assert max(tone_gains[needed_hops - 1 :]) == 0.0625
+            for _ in range(AecConstants.HOWL_STREAK_MARGIN_HOPS):
+                Gain_After(quiet)
+            assert Gain_After(tone) == 0.0625
+            for _ in range(1875):  # 5 s
+                Gain_After(quiet)
+            assert Gain_After(tone) == 1.0
         except Exception:
             raise
         finally:

@@ -239,6 +239,12 @@ class AecConstants:
     HOWL_EMERGENCY_IMS_RATIO: float = 0.70
     HOWL_EMERGENCY_MIN_BIN_POWER: float = 1e-4
     HOWL_EMERGENCY_STREAK_HOPS: int = 18
+    # Both counters stop this far above their limit. A click spoils as many spectra in a row as
+    # overlap; twice that leaves a reserve for a peak that flickers. Higher keeps a notch armed
+    # longer after its tone has gone; of the values tried, 4 and 6 changed the golden data.
+    HOWL_STREAK_MARGIN_HOPS: int = (
+        2 * DspPrimitiveConstants.DEFAULT_STFT_SIZE // DspPrimitiveConstants.DEFAULT_STFT_HOP
+    )
 
     # Start size of the work buffers.
     INITIAL_SCRATCH_CAPACITY: int = DspBaseConstants.MAX_BLOCK_SAMPLES
