@@ -1,6 +1,7 @@
 """XSEC-13: open connections are limited and a request has a total time limit."""
 
 import socket
+import time
 from pathlib import Path
 
 import pytest
@@ -8,6 +9,7 @@ import pytest
 from src.api import DeadlineSocketReader, HttpControlServerService, HttpServerConstants
 
 GUARD_TIMEOUT_S = 10.0  # a server that keeps the connection fails the test instead of hanging it
+RETRY_PAUSE_S = 0.01
 
 
 class TestHttpConnectionLimits:
@@ -51,6 +53,18 @@ class TestHttpConnectionLimits:
         finally:
             pass
 
+    @classmethod
+    def c_AskOnce(cls, port: int) -> bytes:
+        """One request on a new connection; empty when the server refuses it."""
+        try:
+            with cls.s_Connect(port) as client:
+                client.sendall(b"GET / HTTP/1.1\r\nHost: a\r\nConnection: close\r\n\r\n")
+                return cls.s_ReadToEnd(client)
+        except ConnectionError:
+            return b""
+        finally:
+            pass
+
     def test_a_connection_over_the_limit_is_closed(
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
     ) -> None:
@@ -63,6 +77,12 @@ class TestHttpConnectionLimits:
                     assert self.s_ReadToEnd(second) == b""
                     first.sendall(b"GET / HTTP/1.1\r\nHost: a\r\nConnection: close\r\n\r\n")
                     assert self.s_ReadToEnd(first).startswith(b"HTTP/1.1 ")
+                # the server gives the slot back a moment after the answer
+                give_up_at = time.monotonic() + GUARD_TIMEOUT_S
+                while not (answer := self.c_AskOnce(port)):
+                    assert time.monotonic() < give_up_at, "the slot was never given back"
+                    time.sleep(RETRY_PAUSE_S)
+                assert answer.startswith(b"HTTP/1.1 ")
             finally:
                 server.m_stop()
         except Exception:
