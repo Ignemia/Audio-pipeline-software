@@ -3,6 +3,7 @@
 import math
 
 import numpy as np
+import pytest
 from scipy import signal
 
 from src.dsp_core import StatusCode
@@ -172,6 +173,25 @@ class TestDspPrimitives:
             for _ in range(10):
                 biquad.m_process_into(buf, out)
             assert abs(float(out[-1])) < 0.01
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_a_target_too_short_is_an_error_not_old_samples(self) -> None:
+        """Sanitizing and ramping raise instead of leaving the last block in the target."""
+        try:
+            source = np.ones(8, dtype=np.float32)
+            short = np.zeros(4, dtype=np.float32)
+            with pytest.raises(RuntimeError):
+                SampleSanitizer.s_SanitizeInto(source, short)
+            smoother = ParameterSmoother(1.0, 48000, 5.0)
+            with pytest.raises(RuntimeError):
+                smoother.m_fill_ramp(short, 8)
+            assert smoother.m_set_target(0.0)
+            with pytest.raises(RuntimeError):
+                smoother.m_fill_ramp(short, 8)
+            assert smoother.m_fill_ramp(short, 0) is True
         except Exception:
             raise
         finally:

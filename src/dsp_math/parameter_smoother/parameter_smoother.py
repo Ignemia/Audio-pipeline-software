@@ -138,10 +138,15 @@ class ParameterSmoother:
             pass
 
     def m_fill_ramp(self, dst: np.ndarray, count: int) -> bool:
-        """Populate dst[:count] with smoothed per-sample gain/ceiling trajectory."""
+        """Populate dst[:count] with smoothed per-sample gain/ceiling trajectory.
+
+        Raises when it cannot fill all of them, so no caller applies the last block's ramp.
+        """
         try:
-            if dst is None or count <= 0:
-                return count <= 0
+            if count <= 0:
+                return True
+            if dst.shape[0] < count:
+                raise ValueError("ramp buffer shorter than the block")
             if self.__m_smooth_ms <= DspConstants.ZERO or self.m_is_settled():
                 self.__m_current = self.__m_target
                 dst[:count] = np.float32(self.__m_target)
@@ -154,7 +159,7 @@ class ParameterSmoother:
             self.__m_current = float(ramp[count - 1])
             np.copyto(dst[:count], ramp, casting="unsafe")
             return True
-        except Exception:
-            return False
+        except Exception as exc:
+            raise RuntimeError("ParameterSmoother.m_fill_ramp failed") from exc
         finally:
             pass

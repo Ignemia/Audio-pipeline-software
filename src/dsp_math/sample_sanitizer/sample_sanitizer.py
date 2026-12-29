@@ -33,10 +33,12 @@ class SampleSanitizer:
 
     @staticmethod
     def s_SanitizeInto(src: np.ndarray, dst: np.ndarray) -> int:
-        """Copy src into pre-allocated dst while scrubbing NaN/Inf to zero."""
+        """Copy src into pre-allocated dst while scrubbing NaN/Inf to zero.
+
+        Returns how many samples were scrubbed. Raises when it cannot copy, so no caller plays
+        what dst still holds from the last block.
+        """
         try:
-            if src is None or dst is None:
-                return 0
             n = int(src.shape[0])
             if n <= 0:
                 return 0
@@ -48,7 +50,7 @@ class SampleSanitizer:
             if scrubbed:
                 dst_view[~finite_mask] = DspConstants.ZERO
             return scrubbed
-        except Exception:
-            return 0
+        except Exception as exc:
+            raise RuntimeError("SampleSanitizer.s_SanitizeInto failed") from exc
         finally:
             pass
