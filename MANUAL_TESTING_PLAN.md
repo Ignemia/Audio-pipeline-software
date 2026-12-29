@@ -645,7 +645,7 @@ Run the DSP contract test suite:
 - **A**: on Track B the loud sentence is clearly quieter than on Track A and the whisper is a little louder, so the three sentences sound more even. **Loudest Moment** is negative. No pumping or clicks.
 - **B**: Track B's **Peak dBFS** is at or below **-1.0** (at most about -0.9 because of rounding) while Track A is much higher. Zoomed in, the Track B waveform has no flat, squared-off tops (no hard clipping), and it sounds like a level cap, not distortion.
 - **C**: quiet speech shows **● Below the ceiling**. Each shout lights **🛡️ Scream Blocked (-X dB)** with the gain reduction in dB and returns to Below the ceiling afterwards. With the -3.0 chip the badge lights more easily and the ceiling marker moves left. The live card LED shows **LIMITING** during shouts.
-- **D**: **Output True Peak** never reads above the ceiling (-1.0 or -3.0 dBTP). Each timing change can cause a very short dip (about 1 ms fade out and in, at most a tiny tick), but no loud crack or burst. The status bar stays **All OK** and audio never stops. In the optional recording, Track B's Peak stays at or below the ceiling.
+- **D**: **Output True Peak** never reads above the ceiling (-1.0 or -3.0 dBTP). Each timing change can cause a very short dip (about 5 ms fade out and in), but no tick, crack or burst. The status bar stays **All OK** and audio never stops. In the optional recording, Track B's Peak stays at or below the ceiling.
 
 ### Observed Verification Notes
 - **Live Result**: pending (deferred to `BACKLOG.md`, "Finish testing compressor and limiter (M12)").
