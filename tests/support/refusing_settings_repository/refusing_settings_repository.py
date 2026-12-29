@@ -2,7 +2,12 @@
 
 from pathlib import Path
 
-from src.config import DefaultDocumentSource, LocalJsonSettingsRepository, UserSettingsDocument
+from src.config import (
+    DefaultDocumentSource,
+    LocalJsonSettingsRepository,
+    SettingsSaveOutcome,
+    UserSettingsDocument,
+)
 from src.dsp_core import ServiceResult, StatusCode
 
 
@@ -21,7 +26,7 @@ class RefusingSettingsRepository(LocalJsonSettingsRepository):
         finally:
             pass
 
-    def m_save(self, document: UserSettingsDocument) -> ServiceResult[Path | None]:
+    def m_save(self, document: UserSettingsDocument) -> ServiceResult[SettingsSaveOutcome]:
         """Refuse while the disk is full, else save."""
         try:
             if self.m_is_full:

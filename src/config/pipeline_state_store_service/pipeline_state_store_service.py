@@ -14,7 +14,6 @@ from src.config.pipeline_state_store_service.utils import Config_Failed
 from src.config.settings_load_outcome import SettingsLoadOutcome
 from src.config.settings_sync_status import SettingsSyncStatus
 from src.config.state_store_constants import StateStoreConstants
-from src.config.storage_constants import StorageConstants
 from src.config.user_settings_document import UserSettingsDocument
 from src.diagnostics import RuntimeEventCategory, RuntimeLog
 from src.dsp_core import ServiceResult, StatusCode
@@ -327,8 +326,9 @@ class PipelineStateStoreService(ISettingsDocumentStore):
                 self.__m_drop_autosave_warning_locked()
                 self.__m_add_notice_locked(self.__m_notice_after_save)
                 self.__m_notice_after_save = ""
-                note = save_res.m_get_message()
-                if note != StorageConstants.MSG_SAVED_OK:  # another file was in the way
+                outcome = save_res.m_get_data()
+                note = "" if outcome is None else outcome.m_get_notice()
+                if note:  # another file was in the way
                     self.m_add_warning(note)
                     self.__m_add_notice_locked(note)
                 return ServiceResult.s_Ok(True, StateStoreConstants.MSG_FLUSHED)

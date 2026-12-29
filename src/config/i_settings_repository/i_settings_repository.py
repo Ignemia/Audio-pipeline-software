@@ -1,9 +1,9 @@
 """Abstract repository contract decoupling state store from storage medium."""
 
 from abc import ABC, abstractmethod
-from pathlib import Path
 
 from src.config.settings_load_outcome import SettingsLoadOutcome
+from src.config.settings_save_outcome import SettingsSaveOutcome
 from src.config.user_settings_document import UserSettingsDocument
 from src.dsp_core import ServiceResult
 
@@ -17,8 +17,8 @@ class ISettingsRepository(ABC):
         ...
 
     @abstractmethod
-    def m_save(self, document: UserSettingsDocument) -> ServiceResult[Path | None]:
-        """Persist the document atomically; a message other than MSG_SAVED_OK is for the user."""
+    def m_save(self, document: UserSettingsDocument) -> ServiceResult[SettingsSaveOutcome]:
+        """Persist the document atomically; the outcome holds what the user should know."""
         ...
 
     @abstractmethod

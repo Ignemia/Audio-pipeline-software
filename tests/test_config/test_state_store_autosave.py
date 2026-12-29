@@ -6,14 +6,18 @@ from pathlib import Path
 import pytest
 
 from src.config import (
+    InMemorySettingsRepository,
     PipelineStateStoreService,
     SettingsDocumentEditor,
+    SettingsSaveOutcome,
     SettingsSaving,
     SettingsSchemaConstants,
     StateStoreConstants,
+    UserSettingsDocument,
 )
 from src.config.debounced_flush_timer import debounced_flush_timer
 from src.diagnostics import RuntimeLog
+from src.dsp_core import ServiceResult
 from tests.support.manual_timer import ManualTimer
 from tests.support.refusing_settings_repository import RefusingSettingsRepository
 
@@ -22,6 +26,33 @@ FIRST_WAIT: float = StateStoreConstants.AUTOSAVE_RETRY_SEC
 
 class TestStateStoreAutosave:
     """The disk is full for a while; the timers are fired by hand."""
+
+    @pytest.mark.parametrize("notice", ["", "another file was in the way"])
+    def test_only_the_notice_of_a_save_reaches_the_user(
+        self, monkeypatch: pytest.MonkeyPatch, notice: str
+    ) -> None:
+        """How a repository words its success is not a warning."""
+        try:
+            repo = InMemorySettingsRepository()
+            store = PipelineStateStoreService(repository=repo)
+            assert store.m_initialize().m_is_ok()
+
+            def save(_document: UserSettingsDocument) -> ServiceResult[SettingsSaveOutcome]:
+                """Succeed in other words than those of the file repository."""
+                try:
+                    return ServiceResult.s_Ok(SettingsSaveOutcome(notice), "written")
+                except Exception:
+                    raise
+                finally:
+                    pass
+
+            monkeypatch.setattr(repo, "m_save", save)
+            assert store.m_flush_now().m_is_ok()
+            assert store.m_get_sync_status().m_get_warnings() == ((notice,) if notice else ())
+        except Exception:
+            raise
+        finally:
+            pass
 
     @staticmethod
     def c_Resize(store: PipelineStateStoreService, width: int) -> bool:

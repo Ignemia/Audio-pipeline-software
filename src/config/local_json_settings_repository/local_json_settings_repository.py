@@ -18,6 +18,7 @@ from src.config.settings_file_reader import SettingsFileReader
 from src.config.settings_json_keys import SettingsJsonKeys
 from src.config.settings_load_outcome import SettingsLoadOutcome
 from src.config.settings_path_resolver import SettingsPathResolver
+from src.config.settings_save_outcome import SettingsSaveOutcome
 from src.config.settings_version_archive import SettingsVersionArchive
 from src.config.storage_constants import StorageConstants
 from src.config.user_settings_document import UserSettingsDocument
@@ -359,10 +360,10 @@ class LocalJsonSettingsRepository(ISettingsRepository):
         finally:
             pass
 
-    def m_save(self, document: UserSettingsDocument) -> ServiceResult[Path | None]:
+    def m_save(self, document: UserSettingsDocument) -> ServiceResult[SettingsSaveOutcome]:
         """Atomically persist document to settings.json while rotating valid prior to .bak.
 
-        A file that this app cannot use is renamed first. The message says so. One that cannot
+        A file that this app cannot use is renamed first. The notice says so. One that cannot
         be read stays, and the save is an error.
         """
         try:
@@ -378,15 +379,16 @@ class LocalJsonSettingsRepository(ISettingsRepository):
                 if encoding.m_is_err() or serialized is None:
                     return encoding.m_as_error()
 
-                message = StorageConstants.MSG_SAVED_OK
+                notice = ""
                 if SettingsFileProbe.s_IsFile(self.__m_settings_path):
                     kept = self.__m_keep_existing()
                     if kept.m_is_err():
                         return kept.m_as_error()
-                    message = kept.m_get_message()
+                    notice = kept.m_get_message()
                 Config_Write_Atomic_Text(self.__m_settings_path, serialized)
                 self.__m_known_text = serialized
-                return ServiceResult.s_Ok(self.__m_settings_path, message)
+                outcome = SettingsSaveOutcome(notice)
+                return ServiceResult.s_Ok(outcome, StorageConstants.MSG_SAVED_OK)
         except Exception as exc:
             return ServiceResult.s_Err(
                 f"{StorageConstants.MSG_SAVE_FAILED}: {exc}",
@@ -396,7 +398,7 @@ class LocalJsonSettingsRepository(ISettingsRepository):
             pass
 
     def __m_keep_existing(self) -> ServiceResult[bool]:
-        """Keep the settings file before it is replaced; the message is that of the save."""
+        """Keep the settings file before it is replaced; the message is the notice of the save."""
         try:
             parsed = SettingsFileReader.s_Read(self.__m_settings_path)
             content = parsed.m_get_data()
@@ -408,7 +410,7 @@ class LocalJsonSettingsRepository(ISettingsRepository):
             if content is None:
                 return self.__m_move_unusable()
             raw = content.m_get_raw_text()
-            message = StorageConstants.MSG_SAVED_OK
+            message = ""
             # Once per run: two running copies would else leave a file at every save.
             if raw != self.__m_known_text and not self.__m_is_outside_kept:
                 copy = self.__m_archive.m_keep_changed_outside(raw)
@@ -436,7 +438,7 @@ class LocalJsonSettingsRepository(ISettingsRepository):
                     code=StatusCode.ERROR,
                 )
             if version:
-                return ServiceResult.s_Ok(True, StorageConstants.MSG_SAVED_OK)
+                return ServiceResult.s_Ok(True, "")
             return ServiceResult.s_Ok(
                 True, StorageConstants.MSG_REPLACED_UNREADABLE.format(name=aside.m_get_data())
             )

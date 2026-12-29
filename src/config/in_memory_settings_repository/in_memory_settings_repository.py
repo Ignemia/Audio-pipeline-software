@@ -1,12 +1,12 @@
 """Ephemeral thread-safe in-memory repository for unit tests and --no-persist runs."""
 
 import threading
-from pathlib import Path
 
 from src.config.default_document_source import DefaultDocumentSource
 from src.config.enums import StorageOrigin
 from src.config.i_settings_repository import ISettingsRepository
 from src.config.settings_load_outcome import SettingsLoadOutcome
+from src.config.settings_save_outcome import SettingsSaveOutcome
 from src.config.storage_constants import StorageConstants
 from src.config.user_settings_document import UserSettingsDocument
 from src.dsp_core import ServiceResult, StatusCode
@@ -56,12 +56,12 @@ class InMemorySettingsRepository(ISettingsRepository):
         finally:
             pass
 
-    def m_save(self, document: UserSettingsDocument) -> ServiceResult[Path | None]:
+    def m_save(self, document: UserSettingsDocument) -> ServiceResult[SettingsSaveOutcome]:
         """Store the snapshot in memory."""
         try:
             with self.__m_lock:
                 self.__m_document = document
-                return ServiceResult.s_Ok(None, StorageConstants.MSG_SAVED_OK)
+                return ServiceResult.s_Ok(SettingsSaveOutcome(), StorageConstants.MSG_SAVED_OK)
         except Exception as exc:
             return ServiceResult.s_Err(
                 f"{StorageConstants.MSG_SAVE_FAILED}: {exc}", code=StatusCode.ERROR

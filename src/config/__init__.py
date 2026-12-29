@@ -68,6 +68,7 @@ from src.config.settings_json_keys import SettingsJsonKeys
 from src.config.settings_load_outcome import SettingsLoadOutcome
 from src.config.settings_path_resolver import SettingsPathResolver
 from src.config.settings_runtime_hydrator import SettingsRuntimeHydrator
+from src.config.settings_save_outcome import SettingsSaveOutcome
 from src.config.settings_schema_constants import SettingsSchemaConstants
 from src.config.settings_schema_migrator import SettingsSchemaMigrator
 from src.config.settings_sync_status import SettingsSyncStatus
@@ -189,4 +190,5 @@ __all__ = [
     "SettingsSyncStatus",
     "PipelineStateStoreService",
     "SettingsRuntimeHydrator",
+    "SettingsSaveOutcome",
 ]
