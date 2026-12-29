@@ -2,6 +2,7 @@
 
 import math
 
+from src.api import ApiResponseKeys
 from src.app.node_delay_estimate import NodeDelayEstimate
 from src.app.node_delay_estimator import NodeDelayEstimator
 from src.audio import AudioEngineService
@@ -53,19 +54,22 @@ class VoiceDelayReporter:
         finally:
             pass
 
-    def m_get_total_ms(self) -> ServiceResult[float]:
-        """Return the total delay in ms, rounded to one decimal; 0.0 while no sound runs.
+    def m_get_state_fields(self) -> ServiceResult[dict[str, object]]:
+        """Return the total delay and its rows for GET /api/state, both from one reading.
 
         The result is an error when a part cannot be read: a smaller sum would mislead.
         """
         try:
-            if not self.__m_engine.m_is_running():
-                self.__m_has_failed = False
-                return ServiceResult.s_Ok(0.0)
-            rows = self.m_get_rows()
-            if rows.m_is_err():
-                return rows.m_as_error()
-            return ServiceResult.s_Ok(VoiceDelayReporter.s_SumMs(rows.m_get_data() or ()))
+            read = self.m_get_rows()
+            if read.m_is_err():
+                return read.m_as_error()
+            rows = read.m_get_data() or ()
+            return ServiceResult.s_Ok(
+                {
+                    ApiResponseKeys.VOICE_DELAY_MS: VoiceDelayReporter.s_SumMs(rows),
+                    ApiResponseKeys.NODE_DELAYS: [row.m_to_dict() for row in rows],
+                }
+            )
         except Exception as exc:
             return self.__m_fail(str(exc)).m_as_error()
         finally:

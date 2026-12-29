@@ -112,7 +112,7 @@ class CoreApiWiring:
                     browser_stream=sound.m_browser_stream,
                     state_store=self.__m_settings.m_state_store,
                     env_policy=self.__m_env_policy,
-                    get_voice_delay_ms=voice_delay.m_get_total_ms,
+                    get_voice_delays=voice_delay.m_get_state_fields,
                     on_reconfigured=self.__m_routing.m_output_routing.m_apply_saved,
                     write_lock=self.__m_routing.m_write_lock,
                 ).m_register_routes(router),

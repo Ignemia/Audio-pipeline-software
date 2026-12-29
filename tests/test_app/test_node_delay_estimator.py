@@ -135,7 +135,7 @@ class TestNodeDelayEstimator:
             engine.m_is_running.return_value = True
             telemetry = create_autospec(TelemetryCollectorService, instance=True)
             telemetry.m_get_latest.return_value = ServiceResult.s_Err("", StatusCode.NO_DATA)
-            total_result = VoiceDelayReporter(estimator, engine, telemetry).m_get_total_ms()
+            total_result = VoiceDelayReporter(estimator, engine, telemetry).m_get_rows()
             assert total_result.m_is_err()
             assert "plan lock failed" in total_result.m_get_message()
         except Exception:
@@ -152,8 +152,8 @@ class TestNodeDelayEstimator:
             engine.m_is_running.return_value = True
             telemetry = create_autospec(TelemetryCollectorService, instance=True)
             telemetry.m_get_latest.return_value = ServiceResult.s_Err("", StatusCode.NO_DATA)
-            total = VoiceDelayReporter(estimator, engine, telemetry).m_get_total_ms()
-            assert total.m_is_ok() and total.m_get_data() == 0.0
+            total = VoiceDelayReporter(estimator, engine, telemetry).m_get_rows()
+            assert total.m_is_ok() and VoiceDelayReporter.s_SumMs(total.m_get_data() or ()) == 0.0
             engine.m_get_config.assert_not_called()
         except Exception:
             raise

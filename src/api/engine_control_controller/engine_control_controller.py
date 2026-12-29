@@ -64,12 +64,12 @@ class EngineControlController(BaseApiController):
         state_store: ISettingsDocumentStore | None = None,
         env_policy: RuntimeEnvironmentPolicy | None = None,
         command_executor: INodeCommandExecutor | None = None,
-        get_voice_delay_ms: Callable[[], ServiceResult[float]] | None = None,
+        get_voice_delays: Callable[[], ServiceResult[dict[str, object]]] | None = None,
         on_reconfigured: Callable[[], bool] | None = None,
         *,
         write_lock: threading.RLock,
     ) -> None:
-        """Bind the services; get_voice_delay_ms returns the total delay of the voice.
+        """Bind the services; get_voice_delays returns the delay fields of the state.
 
         on_reconfigured runs after every engine reconfigure of this controller, so the output sinks
         (OutputRoutingService.m_apply_saved) follow a new buffer size. write_lock is shared with
@@ -77,8 +77,8 @@ class EngineControlController(BaseApiController):
         """
         try:
             self.__m_on_reconfigured: Callable[[], bool] | None = on_reconfigured
-            self.__m_get_voice_delay_ms: Callable[[], ServiceResult[float]] | None = (
-                get_voice_delay_ms
+            self.__m_get_voice_delays: Callable[[], ServiceResult[dict[str, object]]] | None = (
+                get_voice_delays
             )
             self.__m_write_lock: threading.RLock = write_lock
             self.__m_engine: AudioEngineService = engine
@@ -163,10 +163,10 @@ class EngineControlController(BaseApiController):
                     self.__m_env_policy, graph
                 ),
             }
-            if self.__m_get_voice_delay_ms is not None:
-                delay = self.__m_get_voice_delay_ms()
-                if delay.m_is_ok():  # left out on an error: the page shows a dash
-                    result[ApiResponseKeys.VOICE_DELAY_MS] = delay.m_get_data()
+            if self.__m_get_voice_delays is not None:
+                delays = self.__m_get_voice_delays()
+                if delays.m_is_ok():  # left out on an error: the page shows a dash
+                    result.update(delays.m_get_data() or {})
             if self.__m_state_store is not None:
                 result[ApiResponseKeys.SETTINGS] = self.__m_state_store.m_get_state_dict()
                 result = SettingsAnswerBuilder.s_WithStatus(self.__m_state_store, result)

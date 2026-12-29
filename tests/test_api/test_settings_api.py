@@ -5,6 +5,8 @@ import socket
 import urllib.request
 from pathlib import Path
 
+import pytest
+
 from src.api import ApiResponseKeys, EngineControlController, MimeTypeCatalog
 from src.api.controller_constants import ControllerConstants
 from src.app import (
@@ -238,7 +240,11 @@ class TestSettingsPersistenceApi:
                 state_url = f"http://127.0.0.1:{free_port}/api/state"
                 with urllib.request.urlopen(state_url, timeout=10) as reply:
                     state = json.loads(reply.read())
-                assert state.get("data", state)["voice_delay_ms"] > 0
+                data = state.get("data", state)
+                rows = data["node_delays"]
+                assert (rows[0]["node_id"], rows[-1]["node_id"]) == ("input", "output")
+                total_ms = sum(row["total_ms"] for row in rows)
+                assert data["voice_delay_ms"] == pytest.approx(total_ms, abs=1.0) and total_ms > 0
                 window: dict[str, object] = {"window_width": 720, "window_height": 480}
                 assert (
                     launcher.m_get_state_store()
@@ -266,7 +272,7 @@ class TestSettingsPersistenceApi:
             assert code == 200
             assert ApiResponseKeys.VOICE_DELAY_MS not in state_without_cb["data"]
 
-            def Failing_Delay() -> ServiceResult[float]:
+            def Failing_Delay() -> ServiceResult[dict[str, object]]:
                 """Return an error result simulating an unreadable voice delay."""
                 return ServiceResult.s_Err("delay unavailable")
 
@@ -276,7 +282,7 @@ class TestSettingsPersistenceApi:
                 harness.m_pipeline,
                 harness.m_recorder,
                 harness.m_browser_stream,
-                get_voice_delay_ms=Failing_Delay,
+                get_voice_delays=Failing_Delay,
                 write_lock=harness.m_write_lock,
             )
             state_res = controller.m_get_state({}, {})
@@ -284,6 +290,7 @@ class TestSettingsPersistenceApi:
             payload = state_res.m_get_data()
             assert isinstance(payload, dict)
             assert ApiResponseKeys.VOICE_DELAY_MS not in payload
+            assert ApiResponseKeys.NODE_DELAYS not in payload
         except Exception:
             raise
         finally:

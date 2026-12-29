@@ -53,9 +53,9 @@ class TestVoiceDelayReporter:
             estimator.m_estimate.side_effect = Estimate_Filters
             source = stack.m_telemetry if telemetry is None else telemetry
             reporter = VoiceDelayReporter(estimator, stack.m_engine, source)
-            total_ms = reporter.m_get_total_ms().m_get_data()
-            assert total_ms is not None
-            return total_ms
+            rows = reporter.m_get_rows().m_get_data()
+            assert rows is not None
+            return VoiceDelayReporter.s_SumMs(rows)
         except Exception:
             raise
         finally:
@@ -71,8 +71,8 @@ class TestVoiceDelayReporter:
             telemetry = create_autospec(TelemetryCollectorService, instance=True)
             reporter = VoiceDelayReporter(estimator, engine, telemetry)
             with patch.object(RuntimeLog, "s_Error") as logged:
-                assert not reporter.m_get_total_ms().m_is_ok()
-                assert not reporter.m_get_total_ms().m_is_ok()
+                assert not reporter.m_get_rows().m_is_ok()
+                assert not reporter.m_get_rows().m_is_ok()
             logged.assert_called_once()
         except Exception:
             raise
@@ -89,17 +89,19 @@ class TestVoiceDelayReporter:
             with patch.object(RuntimeLog, "s_Error") as logged:
                 engine.m_is_running.return_value = True
                 estimator.m_estimate.return_value = ServiceResult.s_Err("broken plan")
-                assert reporter.m_get_total_ms().m_is_err()
-                assert reporter.m_get_total_ms().m_is_err()
+                assert reporter.m_get_rows().m_is_err()
+                assert reporter.m_get_rows().m_is_err()
                 assert logged.call_count == 1
 
-                # Recovery (engine stopped -> s_Ok(0.0)) resets the failure latch
+                # A successful read resets the failure latch
+                estimator.m_estimate.return_value = ServiceResult.s_Ok(())
                 engine.m_is_running.return_value = False
-                assert reporter.m_get_total_ms().m_is_ok()
+                assert reporter.m_get_rows().m_is_ok()
 
                 # Subsequent failure logs again
+                estimator.m_estimate.return_value = ServiceResult.s_Err("broken plan")
                 engine.m_is_running.return_value = True
-                assert reporter.m_get_total_ms().m_is_err()
+                assert reporter.m_get_rows().m_is_err()
                 assert logged.call_count == 2
         except Exception:
             raise
@@ -148,7 +150,9 @@ class TestVoiceDelayReporter:
             )
             assert middle.m_get_total_ms() == FILTERS_MS and last.m_waiting_ms > 0.0
             total_ms = round(sum(row.m_get_total_ms() for row in rows), 1)
-            assert reporter.m_get_total_ms().m_get_data() == total_ms
+            fields = reporter.m_get_state_fields().m_get_data()
+            assert fields is not None and fields["voice_delay_ms"] == total_ms
+            assert fields["node_delays"] == [row.m_to_dict() for row in rows]
             assert reporter.s_SumMs(rows) == total_ms
 
             assert stack.m_engine.m_stop().m_is_ok()
@@ -230,14 +234,14 @@ class TestVoiceDelayReporter:
             telemetry.m_get_latest.return_value = ServiceResult.s_Err(
                 "No telemetry packet yet", code=StatusCode.NO_DATA
             )
-            warning_res = VoiceDelayReporter(estimator, stack.m_engine, telemetry).m_get_total_ms()
+            warning_res = VoiceDelayReporter(estimator, stack.m_engine, telemetry).m_get_rows()
             assert warning_res.m_is_ok()
             assert warning_res.m_get_data() is not None
 
             telemetry.m_get_latest.return_value = ServiceResult.s_Err(
                 "Telemetry queue broken", code=StatusCode.ERROR
             )
-            error_res = VoiceDelayReporter(estimator, stack.m_engine, telemetry).m_get_total_ms()
+            error_res = VoiceDelayReporter(estimator, stack.m_engine, telemetry).m_get_rows()
             assert error_res.m_is_err()
 
             telemetry.m_get_latest.return_value = ServiceResult(
@@ -245,7 +249,7 @@ class TestVoiceDelayReporter:
             )
             none_payload_res = VoiceDelayReporter(
                 estimator, stack.m_engine, telemetry
-            ).m_get_total_ms()
+            ).m_get_rows()
             assert none_payload_res.m_is_err()
         except Exception:
             raise
@@ -263,7 +267,7 @@ class TestVoiceDelayReporter:
             estimator.m_estimate.side_effect = partial(Estimate_Filters, own_ms=bad_value)
             bad_estimator_res = VoiceDelayReporter(
                 estimator, stack.m_engine, stack.m_telemetry
-            ).m_get_total_ms()
+            ).m_get_rows()
             assert bad_estimator_res.m_is_err()
 
             estimator.m_estimate.side_effect = Estimate_Filters
@@ -273,7 +277,7 @@ class TestVoiceDelayReporter:
             telemetry.m_get_latest.return_value = ServiceResult.s_Ok(packet)
             bad_compute_res = VoiceDelayReporter(
                 estimator, stack.m_engine, telemetry
-            ).m_get_total_ms()
+            ).m_get_rows()
             assert bad_compute_res.m_is_err()
 
             microphone = stack.m_factory.m_last_stream
@@ -281,7 +285,7 @@ class TestVoiceDelayReporter:
             microphone.m_latency_ms = bad_value
             bad_input_res = VoiceDelayReporter(
                 estimator, stack.m_engine, stack.m_telemetry
-            ).m_get_total_ms()
+            ).m_get_rows()
             assert bad_input_res.m_is_err()
         except Exception:
             raise
