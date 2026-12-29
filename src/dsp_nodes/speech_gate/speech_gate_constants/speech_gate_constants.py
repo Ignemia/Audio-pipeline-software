@@ -37,7 +37,8 @@ class SpeechGateConstants:
     POWER_EPS: float = 1e-20
 
     # Engine geometry.
-    SAMPLE_RING_CAPACITY: int = 16384
+    SAMPLE_RING_CAPACITY: int = 16384  # smallest; m_configure sizes it for the host rate
+    RING_BLOCKS: int = 2  # largest blocks the sample ring holds
     MIN_LOOKAHEAD_MS: int = 20
     MAX_LOOKAHEAD_MS: int = 4000  # user range 20 ms - 4 s
     DEFAULT_LOOKAHEAD_MS: int = 120  # no clipped soft onsets

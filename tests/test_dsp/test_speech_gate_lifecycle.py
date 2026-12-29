@@ -89,6 +89,20 @@ class TestSpeechGateLifecycle:
         finally:
             pass
 
+    def test_ring_holds_two_blocks_of_a_slow_microphone(self) -> None:
+        """An 8 kHz microphone with buffer 8192 gives 49152 samples at 48 kHz: none are lost."""
+        try:
+            worker = VadInferenceWorker()
+            assert worker.m_configure(K.RATE, ScriptedVadRunner(np.zeros(1))).m_is_ok()
+            block = np.zeros(6 * 8192, dtype=np.float32)
+            for _ in range(2):
+                assert worker.m_push(block, block.shape[0]) == block.shape[0]
+            assert worker.m_get_dropped_samples() == 0
+        except Exception:
+            raise
+        finally:
+            pass
+
     def test_shadow_pool_clear_stops_clone_workers(self) -> None:
         """AuditionShadowPool.m_clear / m_reset_all never leave a running clone worker behind."""
         try:

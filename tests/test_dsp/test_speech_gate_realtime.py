@@ -90,7 +90,7 @@ class TestSpeechGateRealtime:
                 execution_mode=VadExecutionMode.ASYNC_WORKER,
             )
             node.m_apply_parameter_batch(BASE)
-            H.s_Run(node, H.s_Tone(2.0))
+            H.s_Run(node, H.s_Tone(3.0))  # more than the ring holds at 48 kHz (131072 samples)
             assert H.s_Metric(node, K.TEL_DROPPED) > 0
         except Exception:
             raise
