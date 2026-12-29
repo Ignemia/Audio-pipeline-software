@@ -4,10 +4,11 @@ import time
 
 import numpy as np
 
-from src.audio import ILoopbackStream, LoopbackPacket
+from src.audio import LoopbackPacket
+from tests.support.base_loopback_stream import BaseLoopbackStream
 
 
-class ToneLoopbackStream(ILoopbackStream):
+class ToneLoopbackStream(BaseLoopbackStream):
     """Polled (not event-driven) loopback emitting one tone packet per device period."""
 
     SAMPLE_RATE: int = 48000
@@ -18,6 +19,7 @@ class ToneLoopbackStream(ILoopbackStream):
     def __init__(self) -> None:
         """Initialize phase and pacing state."""
         try:
+            super().__init__()
             self.__m_next_s: float = time.perf_counter()
             self.__m_pos: int = 0
         except Exception:
@@ -26,27 +28,11 @@ class ToneLoopbackStream(ILoopbackStream):
             pass
 
     def m_start(self) -> bool:
-        """Restart packet pacing."""
+        """Start, and pace the packets from now on."""
         try:
+            if not super().m_start():
+                return False
             self.__m_next_s = time.perf_counter()
-            return True
-        except Exception:
-            raise
-        finally:
-            pass
-
-    def m_stop(self) -> bool:
-        """Stop capture (no-op)."""
-        try:
-            return True
-        except Exception:
-            raise
-        finally:
-            pass
-
-    def m_close(self) -> bool:
-        """Release the stream (no-op)."""
-        try:
             return True
         except Exception:
             raise
@@ -71,7 +57,7 @@ class ToneLoopbackStream(ILoopbackStream):
         finally:
             pass
 
-    def m_read_packet(self, max_frames: int) -> LoopbackPacket:
+    def m_take_packet(self, max_frames: int) -> LoopbackPacket:
         """Return one tone period when it is due, otherwise an empty packet."""
         try:
             now = time.perf_counter()

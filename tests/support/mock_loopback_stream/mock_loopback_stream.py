@@ -4,10 +4,11 @@ import time
 
 import numpy as np
 
-from src.audio import ILoopbackStream, LoopbackPacket
+from src.audio import LoopbackPacket
+from tests.support.base_loopback_stream import BaseLoopbackStream
 
 
-class MockLoopbackStream(ILoopbackStream):
+class MockLoopbackStream(BaseLoopbackStream):
     """Deterministic speaker packet source for loopback thread & drift tests."""
 
     def __init__(
@@ -15,12 +16,10 @@ class MockLoopbackStream(ILoopbackStream):
     ) -> None:
         """Start with an empty packet queue and the period of a real 48 kHz speaker."""
         try:
+            super().__init__(can_start)
             self.m_sample_rate: int = sample_rate
             self.__m_period_frames: int = period_frames
             self.__m_packets: list[tuple[np.ndarray, bool]] = []
-            self.__m_started: bool = False
-            self.__m_closed: bool = False
-            self.__m_can_start: bool = can_start
         except Exception:
             raise
         finally:
@@ -30,39 +29,6 @@ class MockLoopbackStream(ILoopbackStream):
         """Enqueue speaker reference samples packet."""
         try:
             self.__m_packets.append((samples.astype(np.float32), is_silent))
-            return True
-        except Exception:
-            raise
-        finally:
-            pass
-
-    def m_start(self) -> bool:
-        """Start, unless refused, closed or already running, as WASAPI does."""
-        try:
-            if not self.__m_can_start or self.__m_closed or self.__m_started:
-                return False
-            self.__m_started = True
-            return True
-        except Exception:
-            raise
-        finally:
-            pass
-
-    def m_stop(self) -> bool:
-        """Stop; False when it does not run."""
-        try:
-            was_started, self.__m_started = self.__m_started, False
-            return was_started
-        except Exception:
-            raise
-        finally:
-            pass
-
-    def m_close(self) -> bool:
-        """Close; a closed stream cannot be started again."""
-        try:
-            self.__m_started = False
-            self.__m_closed = True
             return True
         except Exception:
             raise
@@ -87,7 +53,7 @@ class MockLoopbackStream(ILoopbackStream):
         finally:
             pass
 
-    def m_read_packet(self, max_frames: int) -> LoopbackPacket:
+    def m_take_packet(self, max_frames: int) -> LoopbackPacket:
         """Pop oldest queued packet truncated to ``max_frames``."""
         try:
             if not self.__m_packets:
