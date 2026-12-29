@@ -26,7 +26,7 @@ const pills = computed(() => {
     { id: 'ra-comp-live-gr', label: 'Gain Reduction', text: dbText(reading?.gainReductionDb ?? null, 'dB') },
     { id: 'ra-comp-live-in', label: 'Detector Input', text: dbText(reading?.inputDbfs ?? null, 'dBFS') },
     { id: 'ra-comp-live-out', label: 'Node Output', text: dbText(reading?.outputDbfs ?? null, 'dBFS') },
-    { id: 'ra-comp-live-eff', label: 'Effective Curve', text: eff.value },
+    { id: 'ra-comp-live-eff', label: 'Threshold / Ratio', text: eff.value },
   ];
 });
 </script>

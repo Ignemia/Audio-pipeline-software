@@ -1,9 +1,9 @@
 // Badge text and class and the parameter rows of each canvas node, derived from the
 // committed node state.
 import { denoiseEngineName, denoiseStrengthText } from '../constants/denoiseConstants';
-import { GATE_STATE_LOOKS } from '../constants/gateStates';
+import { GATE_STATE_LOOKS, SPEECH_GATE_WORDS } from '../constants/gateStates';
 import { AncUiConstants } from '../constants/ancUiConstants.ts';
-import type { GateState, NodeBaseState, NodeId } from '../types/pipeline';
+import type { GateState, NodeBaseState, NodeId, SpeechGateMode } from '../types/pipeline';
 import { num } from './apiValues';
 import { aecWords, detectorName, SAVED_ROW_TEXTS, type SavedValues } from './cardValueTexts';
 import { CompressorMacroUiMapper } from './compressorMacroUiMapper';
@@ -94,7 +94,7 @@ function denoiseView(nodeState: NodeBaseState): CardView {
     badgeClass: denoiseBadgeClass(Boolean(nodeState.bypassed) || !built, troubled),
     badgeId: 'ra-stat-denoise-badge',
     rows: [
-      { label: 'Engine:', value: engine, id: 'ra-stat-denoise-model' },
+      { label: 'Model:', value: engine, id: 'ra-stat-denoise-model' },
       { label: 'Status:', value: liveStatus ?? '--', id: 'ra-stat-denoise-state' },
       { label: 'Strength:', value: denoiseStrengthText(nodeState.limit), id: 'ra-stat-denoise-limit' },
     ],
@@ -126,7 +126,7 @@ function inputView(nodeState: NodeBaseState): CardView {
     badgeClass: '',
     rows: [
       { label: 'Device:', value: shortDeviceName(nodeState.dev), id: 'ra-stat-input-dev' },
-      savedRow('Gain Trim:', 'ra-stat-input-trim', nodeState),
+      savedRow('Microphone gain:', 'ra-stat-input-trim', nodeState),
     ],
     meter: { kind: 'level', percent: 0 },
   };
@@ -232,7 +232,7 @@ function eqView(nodeState: NodeBaseState): CardView {
     badgeId: 'ra-stat-eq-badge',
     rows: [
       { label: 'Bands:', value: `${count} Bands`, id: 'ra-stat-eq-bands' },
-      { label: 'Curve:', value: eqPresetName(nodeState._activePreset) },
+      { label: 'Preset:', value: eqPresetName(nodeState._activePreset) },
     ],
   };
 }
@@ -317,10 +317,10 @@ function liveDetector(
   return { value: `${name} (fallback)`, color: 'var(--status-amber)' };
 }
 
-/** The card that says whether speech is heard. */
-function withSpeech(view: CardView, isSpeaking: boolean): CardView {
+/** The card that says whether the gate is open. */
+function withSpeech(view: CardView, isSpeaking: boolean, gateMode: SpeechGateMode): CardView {
   const meter: CardMeter = { kind: 'gate', open: isSpeaking };
-  return { ...view, badge: isSpeaking ? 'SPEECH' : 'SILENT', meter };
+  return { ...view, badge: SPEECH_GATE_WORDS[gateMode][isSpeaking ? 'ACTIVE' : 'SILENT'], meter };
 }
 
 /** The speech gate card names the running detector and what it hears now. */
@@ -329,7 +329,7 @@ function speechGateLive(view: CardView, nodeState: NodeBaseState, telem: Telemet
   const reading = readSpeechGate(nodeCustomMetrics(telem, 'speech_gate') ?? {});
   const detector = reading.backend ? liveDetector(nodeState, reading.backend, reading.isModelMissing) : null;
   const named = detector ? withRow(view, 'ra-stat-sgate-backend', detector) : view;
-  const heard = reading.isActive === null ? named : withSpeech(named, reading.isActive);
+  const heard = reading.isActive === null ? named : withSpeech(named, reading.isActive, settingsOf('speech_gate', nodeState).gateMode);
   return reading.hasFault ? { ...heard, badge: 'FAULT' } : heard;
 }
 

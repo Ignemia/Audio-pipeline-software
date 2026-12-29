@@ -11,7 +11,7 @@ export const HPF_CLARIFICATIONS = {
   },
   hpf_slope: {
     title: 'Filter Slope Order',
-    desc: 'How steep the low-cut frequency roll-off curve is.',
+    desc: 'How steep the low-cut frequency roll-off is.',
     higher: '24 dB/oct (4th order); brickwall steep attenuation for heavy desk vibrations or cheap boom arms.',
     lower: '6 dB/oct (1st order) is the gentlest; 12 dB/oct (2nd order) is a smooth, natural low-end taper.',
     suggestions: 'Close microphone voice: 18 dB/oct (Default)'

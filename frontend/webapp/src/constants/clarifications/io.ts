@@ -3,7 +3,7 @@ import type { ParamClarification } from '../clarifications.ts';
 
 export const IO_CLARIFICATIONS = {
   io_gain: {
-    title: 'Signal Trim / Master Gain',
+    title: 'Microphone gain / Output Master Gain',
     desc: 'Digital volume adjustment applied at the start or end of the processing chain.',
     higher: 'Lifts a naturally quiet microphone before processing.',
     lower: 'Reduces digital level if the hardware microphone preamp is coming in too hot.',

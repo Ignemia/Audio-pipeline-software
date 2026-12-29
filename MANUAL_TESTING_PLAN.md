@@ -268,7 +268,7 @@ Run the DSP contract test suite:
 1. Launch Simply Voice with `.\.venv\Scripts\python.exe main.py -w 8765 -hl --test-env`.
 2. Turn on **Monitor** (round headphones button) (using headphones).
 3. Click **`Mic Input`** (`input`), verify the **Live Meter Card** (above the tabs, or on the **Live** tab) displays Peak dBFS, RMS dBFS, `SAFE` LED, and live **DC Offset Est**.
-4. On the **Input** tab, drag **Microphone Input Gain** cleanly from `-12 dB` to `+12 dB` and verify smooth click-free volume change; on the **Signal** tab toggle **5 Hz DC Offset Blocker** (`On` ↔ `Off`) and **Polarity (180° Phase Invert)** (`Normal` ↔ `Invert`), then switch to **Advanced** mode inside the modal (tab **Input**) to test **Gain Smoothing Time (`gainSmoothMs`)** (`0.0–30.0 ms`).
+4. On the **Input** tab, drag **Microphone gain** cleanly from `-12 dB` to `+12 dB` and verify smooth click-free volume change; on the **Signal** tab toggle **5 Hz DC Offset Blocker** (`On` ↔ `Off`) and **Polarity (180° Phase Invert)** (`Normal` ↔ `Invert`), then switch to **Advanced** mode inside the modal (tab **Input**) to test **Gain Smoothing Time (`gainSmoothMs`)** (`0.0–30.0 ms`).
 5. Click **`Virtual Output`** (`output`; in Advanced mode open its **Levels** tab) and drag **Output Master Gain** up while lowering **Output Volume Cap (Ceiling)** (e.g. `-12.0 dBFS` or `-18.0 dBFS`), then speak loudly.
 6. Click **Cancel** without saving to confirm settings revert cleanly, or click **OK** and refresh the page to verify persistence.
 
@@ -317,7 +317,7 @@ Run the DSP contract test suite:
 2. Confirm the canvas boots with the **10 nodes** of the default chain ([`DSP_SPECIFICATION.md`](./DSP_SPECIFICATION.md) section 3), starting **`Mic Input → Noise Gate → Echo Cancelling`** and ending **`Virtual Output`**.
 3. Turn on **Monitor** (round headphones button) and click **`Noise Gate`** (`#ra-node-gate`) to open its modal (auto-soloing `input → gate`).
 4. **Basic Mode & Dual-Threshold Live Meter**:
-   - In **Advanced**, stay silent and verify `#ra-gate-live-state-badge` reads **`CLOSED`**, `#ra-stat-gate-badge` on the canvas card reads **`GATED`**, and `#ra-gate-live-gr` reads **`GR: 40.0 dB`** (the default floor of `-40 dB`).
+   - In **Advanced**, stay silent and verify `#ra-gate-live-state-badge` reads **`CLOSED`**, `#ra-stat-gate-badge` on the canvas card reads **`CLOSED`**, and `#ra-gate-live-gr` reads **`GR: 40.0 dB`** (the default floor of `-40 dB`).
    - Drag **Noise Sensitivity (`thresh`)** in Basic mode and confirm both the solid **Open Threshold** marker (`#ra-gate-live-thresh-marker`) and dashed **Close Threshold** marker (`#ra-gate-live-close-marker`) move together with a `6.0 dB` gap.
    - In **Advanced**, speak normally and pause: observe `#ra-gate-live-bar` cross the Open marker (`OPEN`, `0.0 dB` GR), hold briefly after speech ends (`HOLD`), and fade smoothly back to `CLOSED` without chattering.
    - Switch **Level when closed** (`Natural Broadcast -18 dB`, `Clean Room -40 dB`, `Hard Mute -80 dB`) and verify immediate live preview; click **Cancel** to verify rollback or **OK** to persist.
@@ -376,7 +376,7 @@ Run the DSP contract test suite:
 4. **Compressor Advanced controls**: switch to **Advanced** and, on the **Detection** tab, toggle **Level Detector Mode** (`RMS Envelope (Vocal Smooth)` ↔ `Peak Detector (Transient Fast)`), drag **RMS Integration Window (`rmsWindowMs`)** and **Sidechain High-Pass (`sidechainHpfHz`)**, and on the **Timing** tab flip **Adaptive Release (PDR)** (`On (Adaptive)` ↔ `Off (Fixed)`). Click **Cancel** on the last change to confirm the rollback.
 5. **Limiter popup parity**: click the **`Peak Limiter`** card (`#ra-node-limiter`) and verify all **`5`** presets including **`Opus / Discord Safe (-1.5 dBTP · Encoder Headroom)`**, that the ceiling chips under **Maximum Scream Ceiling** read **`Headphones (-3.0 dBFS)` / `Opus / Discord (-1.5 dBFS)` / `Gamer / Broadcast (-1.0 dBFS)` / `Loud Max (-0.3 dBFS)`**, and that both ceiling sliders (Basic, and **Levels** tab in Advanced) span **`-12..0 dBFS`**.
 6. **Limiter timing controls**: switch **Yell Clamp Reaction & Recovery** (`Fast (Gaming / Screams)` ↔ `Smooth (Radio / Podcast)`), then in **Advanced**, on the **Timing** tab, drag **Release Time**, **Look-ahead** and the newly surfaced **Peak Hold Time (`holdMs`)**, and flip **Adaptive Release (PDR)**. Changing `lookahead` / `holdMs` / reaction mode while audio flows is safe since `KD-005` was fixed (Part 3b, `6b12047`); its live re-test is Test Case 26 part D.
-7. **Live telemetry readouts**: with monitoring on, speak normally and then go silent, watching in **Advanced** mode **Live Compressor Telemetry** (**Momentary Loudness (M)** in LUFS, **Gain Reduction**, **Detector Input**, **Node Output**, **Effective Curve**) and **Live Limiter Telemetry** (**Input True Peak** / **Output True Peak** in dBTP, **Headroom to 0 dBFS**, **Gain Reduction**); push the input gain up and confirm output true-peak stays at the ceiling while headroom shrinks.
+7. **Live telemetry readouts**: with monitoring on, speak normally and then go silent, watching in **Advanced** mode **Live Compressor Telemetry** (**Momentary Loudness (M)** in LUFS, **Gain Reduction**, **Detector Input**, **Node Output**, **Threshold / Ratio**) and **Live Limiter Telemetry** (**Input True Peak** / **Output True Peak** in dBTP, **Headroom to 0 dBFS**, **Gain Reduction**); push the input gain up and confirm output true-peak stays at the ceiling while headroom shrinks.
 8. **`dsp_health` UI**: confirm `#ra-dsp-health-pill` in the status bar renders (green **`DSP Healthy`** state) while the engine runs, and that the `AUTO-BYPASS` / `FAULT` / `RECOVERED` badge markup on the node cards stays hidden while no node is degraded. There is **no** live fault-injection endpoint, so the degraded transitions themselves are verified only automatically (`tests/test_api/test_dsp_health_api.py` faulting `comp` and recovering it on the next parameter update, plus `tests/test_dsp_core/test_node_fault_containment.py` and `tests/test_audio/test_engine_fault_containment.py`).
 
 ### Expected Results:
@@ -628,18 +628,18 @@ Run the DSP contract test suite:
 
 **B. Limiter A/B (Raw vs. Limited)**
 5. Open the **Peak Limiter**, pick **Gamer Scream Shield** (ceiling **-1.0 dBFS**), click **OK**.
-6. Open **Mic Input** and raise **Microphone Input Gain** to **+12 dB** so loud speech goes over full scale. Click **OK**.
+6. Open **Mic Input** and raise **Microphone gain** to **+12 dB** so loud speech goes over full scale. Click **OK**.
 7. Open the **Peak Limiter** again, click **Rec Solo A/B**, shout or clap near the mic a few times, then click **Stop** and **Compare ↗**.
 
-**C. `Scream Blocked` badge** (keep Microphone Input Gain at +12 dB)
+**C. `Scream Blocked` badge** (keep Microphone gain at +12 dB)
 8. Open the **Peak Limiter** in **Basic** mode and watch the badge in the **Brickwall Peak & Scream Guard** card (above the tabs, or on the **Live** tab) while you speak quietly, then shout.
 9. Click the **Headphones (-3.0 dBFS)** ceiling chip and shout again.
 
-**D. `KD-005` live re-test** (keep Microphone Input Gain at +12 dB, keep making loud sound: talk loudly, clap, or play loud music near the mic)
+**D. `KD-005` live re-test** (keep Microphone gain at +12 dB, keep making loud sound: talk loudly, clap, or play loud music near the mic)
 10. Switch the Limiter popup to **Advanced**. While the sound keeps going, open the **Timing** tab, drag **Look-ahead** from 0.5 to 5.0 ms and back several times, drag **Peak Hold Time** from 0 to 5 ms and back, then switch to Basic and click **Fast** / **Smooth** back and forth about 10 times.
 11. Watch the **Output True Peak** pill in **Live Limiter Telemetry** and **DSP Healthy** in the status bar the whole time.
 12. Optional: repeat step 10 while a **Rec Solo A/B** take of the limiter is recording, then check Track B in the **Compare** tab.
-13. Set **Mic Input → Microphone Input Gain** back to your normal value and click **OK**.
+13. Set **Mic Input → Microphone gain** back to your normal value and click **OK**.
 
 ### Expected Results:
 - **A**: on Track B the loud sentence is clearly quieter than on Track A and the whisper is a little louder, so the three sentences sound more even. **Loudest Moment** is negative. No pumping or clicks.

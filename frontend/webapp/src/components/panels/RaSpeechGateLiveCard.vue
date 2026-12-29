@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import { clampNumber } from '../../../../shared/src/types/common';
+import { SPEECH_GATE_WORDS } from '../../constants/gateStates';
 import type { NodeBaseState } from '../../types/pipeline';
 import { settingsOf } from '../../workstation/nodeSettings';
 import { runningDetectorName } from '../../workstation/speechDetectorTexts';
@@ -44,7 +45,7 @@ const pillText = computed(() => {
   if (!reading) return 'IDLE';
   if (reading.hasFault) return 'FAULT';
   if (reading.warmupRemaining > 0) return 'WARM-UP';
-  return reading.state === 'ONSET_DEBOUNCE' ? 'ONSET' : reading.state;
+  return SPEECH_GATE_WORDS[settings.value.gateMode][reading.state];
 });
 /** The pill of the level check: its words and its colour. */
 const levelState = computed((): { text: string; cls: string } => {

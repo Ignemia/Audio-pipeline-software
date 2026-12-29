@@ -53,17 +53,19 @@ test('a card shows the settings of its node', () => {
 
 test('the gate badge follows the live state, but not while the gate is bypassed', () => {
   const settings = { thresh: -48, release: 200, lookaheadMs: 20 };
-  for (const [live, badge] of [['open', 'OPEN'], ['ATTACK', 'OPEN'], ['hold', 'HOLD'], ['closed', 'GATED'], ['release', 'GATED'], [7, 'ACTIVE']]) {
+  for (const [live, badge] of [['open', 'OPEN'], ['ATTACK', 'OPEN'], ['hold', 'HOLD'], ['closed', 'CLOSED'], ['release', 'CLOSED'], [7, 'ACTIVE']]) {
     assert.equal(card('gate', settings, metrics('gate', { gate_state: live })).badge, badge, String(live));
   }
   assert.equal(card('gate', { ...settings, bypassed: true }, metrics('gate', { gate_state: 'OPEN' })).badge, 'BYPASS');
 });
 
-test('the speech gate card names speech, silence, a fault and the fallback detector', () => {
+test('the speech gate card says open or closed, a fault and the fallback detector', () => {
   const settings = { backend: 'silero_onnx', lookaheadMs: 120 };
   const live = (custom: Record<string, unknown>) => card('speech_gate', settings, metrics('speech_gate', custom));
-  assert.deepEqual([live({ speech_active: true }).badge, live({ speech_active: true }).meter], ['SPEECH', { kind: 'gate', open: true }]);
-  assert.deepEqual([live({ speech_active: false }).badge, live({ speech_active: false }).meter], ['SILENT', { kind: 'gate', open: false }]);
+  assert.deepEqual([live({ speech_active: true }).badge, live({ speech_active: true }).meter], ['OPEN', { kind: 'gate', open: true }]);
+  assert.deepEqual([live({ speech_active: false }).badge, live({ speech_active: false }).meter], ['CLOSED', { kind: 'gate', open: false }]);
+  // Only watching: nothing is closed, so the badge says what is heard.
+  assert.equal(card('speech_gate', { ...settings, gateMode: 'observe' }, metrics('speech_gate', { speech_active: false })).badge, 'SILENT');
   assert.equal(live({ speech_active: true, vad_fault: true }).badge, 'FAULT');
   assert.equal(live({ vad_backend: 'silero_onnx', model_loaded: true }).rows[0], 'Silero');
   assert.equal(live({ vad_backend: 'heuristic', model_loaded: false }).rows[0], 'Heuristic (fallback)');

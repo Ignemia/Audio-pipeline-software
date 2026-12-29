@@ -29,7 +29,7 @@ const selectedMic = computed(() => settings.value.dev.trim() || globalState.mic)
 const micOptions = computed(() => micOptionsFor(audioDevices.inputDevices, selectedMic.value, outputRouting.devicesRead));
 const isLowQuality = computed(() => isLowQualityMic(audioDevices.inputDevices.find((dev) => dev.name === selectedMic.value)));
 const micBadge = computed(() => (selectedMic.value ? selectedMic.value.split(' ').slice(0, 3).join(' ') : 'No Device'));
-const gain = computed(() => gainSlider('Microphone Input Gain', settings.value.trim));
+const gain = computed(() => gainSlider('Microphone gain', settings.value.trim));
 const smoothing = computed(() => smoothingSlider(settings.value.gainSmoothMs));
 </script>
 
