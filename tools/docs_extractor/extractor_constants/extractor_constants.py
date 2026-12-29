@@ -14,8 +14,6 @@ class ExtractorConstants:
     PLANS_INDEX_FILE: str = "index.json"
     PLAN_SCHEMA_VERSION: int = 1
     PYTHON_SUFFIX: str = ".py"
-    # Finished plans allowed to name old classes, methods or tests. None is left; no plan is added.
-    PLANS_WITH_OLD_NAMES: frozenset[str] = frozenset()
     UML_BUNDLE_FILE: str = "uml.bundle.json"
     MODULES_BUNDLE_FILE: str = "modules.bundle.json"
     PHASES_FILE: str = "phases.json"

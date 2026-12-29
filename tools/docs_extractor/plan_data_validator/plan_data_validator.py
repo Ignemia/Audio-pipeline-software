@@ -67,8 +67,8 @@ class PlanDataValidator:
                     errors.append(f"{rel}: duplicate plan for {task_key[0]} task {task_key[1]}")
                 seen_tasks.add(task_key)
                 doc_errors = documents.m_validate_doc(doc)
-                if not doc_errors:
-                    doc_errors = self.__m_check_names(names, doc, rel)
+                if not doc_errors and doc["status"] == PlanStatus.DONE:
+                    doc_errors = names.m_check(doc)
                 errors.extend(f"{rel}: {err}" for err in doc_errors)
             for path in sorted(index_path.parent.glob("*.json")):
                 rel = path.relative_to(deck_dir).as_posix()
@@ -114,20 +114,6 @@ class PlanDataValidator:
                 }
                 for item in data
             }
-        except Exception:
-            raise
-        finally:
-            pass
-
-    def __m_check_names(self, names: PlanNameChecker, doc: dict[str, Any], rel: str) -> list[str]:
-        """A finished plan names what is in the code, unless it is listed as one that lags."""
-        try:
-            if doc["status"] != PlanStatus.DONE:
-                return []
-            errors = names.m_check(doc)
-            if rel not in ExtractorConstants.PLANS_WITH_OLD_NAMES:
-                return errors
-            return [] if errors else ["its names are right, so take it out of PLANS_WITH_OLD_NAMES"]
         except Exception:
             raise
         finally:

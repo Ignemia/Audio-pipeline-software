@@ -3,8 +3,6 @@
 import json
 from pathlib import Path
 
-import pytest
-
 from tools.docs_extractor import ExtractorConstants, PlanDataValidator, PlanNameChecker
 
 
@@ -109,27 +107,21 @@ class TestPlanNames:
         finally:
             pass
 
-    @pytest.mark.parametrize("is_listed", [False, True])
-    def test_only_a_plan_listed_as_lagging_may_name_old_things(
-        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, is_listed: bool
-    ) -> None:
-        """A listed plan passes with old names, and must leave the list once they are right."""
+    def test_only_a_finished_plan_must_name_what_is_in_the_code(self, tmp_path: Path) -> None:
+        """Old names are an error once the plan is done; before that the code is still to come."""
         try:
             assert self.m_write_code(tmp_path)
-            listed = frozenset({self.PLAN_FILE} if is_listed else ())
-            monkeypatch.setattr(ExtractorConstants, "PLANS_WITH_OLD_NAMES", listed)
             deck = tmp_path / ExtractorConstants.DECK_DATA_REL
             (deck / "plans").mkdir(parents=True)
             index = {"schema": 1, "plans": [{"milestone_id": "m01", "file": self.PLAN_FILE}]}
             (deck / "plans" / "index.json").write_text(json.dumps(index), encoding="utf-8")
             outcomes = []
-            for method in ("m_gone", "m_mix"):
-                text = json.dumps(self.m_plan([method], ["test_mixes"]))
+            for method, status in (("m_gone", "done"), ("m_mix", "done"), ("m_gone", "plan")):
+                text = json.dumps(self.m_plan([method], ["test_mixes"]) | {"status": status})
                 (deck / self.PLAN_FILE).write_text(text, encoding="utf-8")
                 outcomes.append(PlanDataValidator(tmp_path).m_validate_all().m_get_data())
             gone = f"{self.PLAN_FILE}: class 'Mixer' has no method 'm_gone'"
-            leave = f"{self.PLAN_FILE}: its names are right, so take it out of PLANS_WITH_OLD_NAMES"
-            assert outcomes == ([[], [leave]] if is_listed else [[gone], []])
+            assert outcomes == [[gone], [], []]
         except Exception:
             raise
         finally:
