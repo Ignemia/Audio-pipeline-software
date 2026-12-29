@@ -4,34 +4,23 @@ from src.audio.device_json_keys import DeviceJsonKeys
 from src.audio.enums import AudioDeviceDirection, HostApiType
 
 
-def Audio_Normalize_Host_Api(raw_name: str) -> HostApiType:
-    """Map raw PortAudio host API string to HostApiType enum."""
-    try:
-        lowered = raw_name.lower()
-        for member in HostApiType:
-            if member.value.lower() == lowered:
-                return member
-        return HostApiType.OTHER
-    except Exception:
-        return HostApiType.OTHER
-    finally:
-        pass
-
-
 def Audio_Select_Preferred_Host_Api_Index(
     host_apis: list[dict[str, object]],
     preferred_api: HostApiType,
 ) -> tuple[int | None, str]:
-    """Return preferred host API index if present, else fall back to first available."""
+    """Return index and name of the preferred sound system.
+
+    Without it (Linux, Mac) the index is None, which lists the devices of every sound system, and
+    the name holds all of them.
+    """
     try:
         target = preferred_api.value.lower()
         for idx, api in enumerate(host_apis):
             name = str(api.get(DeviceJsonKeys.NAME, ""))
             if name.lower() == target:
                 return (idx, name)
-        if host_apis:
-            return (None, str(host_apis[0].get(DeviceJsonKeys.NAME, HostApiType.OTHER.value)))
-        return (None, HostApiType.OTHER.value)
+        names = [str(api.get(DeviceJsonKeys.NAME, HostApiType.OTHER.value)) for api in host_apis]
+        return (None, ", ".join(names) or HostApiType.OTHER.value)
     except Exception:
         return (None, HostApiType.OTHER.value)
     finally:

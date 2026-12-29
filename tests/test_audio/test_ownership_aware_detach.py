@@ -2,6 +2,7 @@
 
 import threading
 import time
+from unittest.mock import MagicMock
 
 from src.audio import CommandExecutorConstants, PendingCommand, WorkerCommandExecutor
 from src.dsp_core import ServiceResult
@@ -79,11 +80,11 @@ class TestOwnershipAwareDetach:
             try:
                 submitter.start()
                 deadline = time.monotonic() + ExecutorTestConstants.JOIN_S
-                while executor.m_queue.qsize() == 0 and time.monotonic() < deadline:
+                while executor.m_get_queue().qsize() == 0 and time.monotonic() < deadline:
                     time.sleep(ExecutorTestConstants.POLL_S)
-                assert executor.m_queue.qsize() == 1
+                assert executor.m_get_queue().qsize() == 1
                 assert executor.m_detach_worker(old.m_get_thread()) is False
-                assert executor.m_queue.qsize() == 1
+                assert executor.m_get_queue().qsize() == 1
                 assert names == []
                 assert executor.m_is_attached() is True
             finally:
@@ -123,7 +124,7 @@ class TestOwnershipAwareDetach:
             try:
                 submitter.start()
                 deadline = time.monotonic() + ExecutorTestConstants.JOIN_S
-                while executor.m_queue.qsize() == 0 and time.monotonic() < deadline:
+                while executor.m_get_queue().qsize() == 0 and time.monotonic() < deadline:
                     time.sleep(ExecutorTestConstants.POLL_S)
                 assert worker.m_is_alive()
                 assert executor.m_detach_worker(worker.m_get_thread()) is True
@@ -156,7 +157,7 @@ class TestOwnershipAwareDetach:
                             names.append(threading.current_thread().name) is None
                         )
                     )
-                    executor.m_queue.put(pending)
+                    executor.m_get_queue().put(pending)
                     results.append(executor.m_detach_worker(me))
                     results.append(pending.m_get_result().m_is_ok())
                     return True
@@ -239,11 +240,24 @@ class TestOwnershipAwareDetach:
                 target=lambda: results.append(executor.m_resolve_timeout(PendingCommand(command)))
             )
             new_worker = threading.Thread(target=lambda: None)
+            queued = threading.Event()
+            lock = vars(executor)["_WorkerCommandExecutor__m_inline_lock"]
+            watched = MagicMock()
+
+            def enter() -> bool:
+                """Report that the caller has reached the inline lock, then take it."""
+                if threading.current_thread() is caller:
+                    queued.set()
+                return lock.acquire()
+
+            watched.__enter__.side_effect = enter
+            watched.__exit__.side_effect = lambda *_: lock.release()
+            vars(executor)["_WorkerCommandExecutor__m_inline_lock"] = watched
 
             def restart() -> bool:
                 """Let the caller queue for the inline lock, then attach the next worker."""
                 caller.start()
-                time.sleep(0.1)
+                assert queued.wait(ExecutorTestConstants.JOIN_S)
                 return executor.m_attach_worker(new_worker)
 
             assert executor.m_run_exclusive(restart)

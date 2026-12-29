@@ -52,8 +52,7 @@ class TestVirtualCableDetector:
             flags = ("Speakers (Realtek USB2.0 Audio)", "CABLE Input (VB-Audio Virtual Cable)")
             assert det.m_get_source(flags[0], flags) == VirtualOutputSource.USER
             assert det.m_get_source(flags[1], flags) == VirtualOutputSource.AUTO
-            assert det.m_is_virtual(flags[0], flags)
-            assert not det.m_is_virtual("Speakers (Other)", flags)
+            assert det.m_get_source("Speakers (Other)", flags) is None
         except Exception:
             raise
         finally:
@@ -75,7 +74,7 @@ class TestVirtualCableDetector:
             pass
 
     def test_virtual_input_classification_distinguishes_virtual_and_physical_mics(self) -> None:
-        """Virtual capture devices match m_is_virtual_input while physical mics do not."""
+        """Virtual capture devices match m_is_virtual_microphone while physical mics do not."""
         try:
             det = VirtualCableDetector()
             for name in (
@@ -86,7 +85,7 @@ class TestVirtualCableDetector:
                 "Stereo Mix (Realtek High Definition Audio)",
                 "Line 1 (Virtual Audio Cable)",
             ):
-                assert det.m_is_virtual_input(name), name
+                assert det.m_is_virtual_microphone(name), name
             for name in (
                 "Microphone (USB microphone)",
                 "Line 1/2 (M-Audio M-Track Solo and Duo)",
@@ -94,7 +93,7 @@ class TestVirtualCableDetector:
                 "Shure MV7",
                 "",
             ):
-                assert not det.m_is_virtual_input(name), name
+                assert not det.m_is_virtual_microphone(name), name
         except Exception:
             raise
         finally:

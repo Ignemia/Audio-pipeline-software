@@ -5,21 +5,23 @@ from collections.abc import Callable
 from typing import Generic, TypeVar
 
 from src.audio.command_executor_constants import CommandExecutorConstants
+from src.diagnostics import LoggedFailure, RuntimeEventCategory
 from src.dsp_core import ServiceResult, StatusCode
 
-T = TypeVar("T")
+CommandResult = TypeVar("CommandResult")
 
 
-class PendingCommand(Generic[T]):
+class PendingCommand(Generic[CommandResult]):
     """A command that exactly one thread may claim and run cleanly without blocking."""
 
-    def __init__(self, command: Callable[[], ServiceResult[T]]) -> None:
+    def __init__(self, command: Callable[[], ServiceResult[CommandResult]]) -> None:
         """Bind command callback and initialize atomic claim/completion primitives."""
         try:
-            self.__m_command: Callable[[], ServiceResult[T]] = command
+            self.__m_command: Callable[[], ServiceResult[CommandResult]] = command
             self.__m_claim: threading.Lock = threading.Lock()
             self.__m_done: threading.Event = threading.Event()
-            self.__m_result: ServiceResult[T] | None = None
+            self.__m_result: ServiceResult[CommandResult] | None = None
+            self.__m_error: Exception | None = None  # logged by the thread that waits
         except Exception as exc:
             raise RuntimeError(f"Failed initializing PendingCommand: {exc}") from exc
         finally:
@@ -40,13 +42,24 @@ class PendingCommand(Generic[T]):
             self.__m_result = self.__m_command()
             return True
         except Exception as exc:
+            self.__m_error = exc
             self.__m_result = ServiceResult.s_Err(
-                f"{CommandExecutorConstants.MSG_COMMAND_FAILED}: {exc}",
-                code=StatusCode.ERROR,
+                CommandExecutorConstants.MSG_COMMAND_FAILED, code=StatusCode.ERROR
             )
             return False
         finally:
             self.__m_done.set()
+
+    def m_run_now(self) -> ServiceResult[CommandResult]:
+        """Claim and run a command that was never queued, on the calling thread."""
+        try:
+            if self.m_try_claim():
+                self.m_run_claimed()
+            return self.m_get_result()
+        except Exception as exc:
+            return ServiceResult.s_Err(f"PendingCommand failed: {exc}", code=StatusCode.ERROR)
+        finally:
+            pass
 
     def m_fail_claimed(self, message: str) -> bool:
         """Publish an error result without running the command (caller owns claim)."""
@@ -67,9 +80,14 @@ class PendingCommand(Generic[T]):
         finally:
             pass
 
-    def m_get_result(self) -> ServiceResult[T]:
-        """Return published result, or an error if the command produced none."""
+    def m_get_result(self) -> ServiceResult[CommandResult]:
+        """Return published result, or an error; an exception of the command is logged here."""
         try:
+            error, self.__m_error = self.__m_error, None
+            if error is not None:
+                return LoggedFailure.s_Answer(
+                    CommandExecutorConstants.MSG_COMMAND_FAILED, error, RuntimeEventCategory.ENGINE
+                )
             if self.__m_result is None:
                 return ServiceResult.s_Err(
                     CommandExecutorConstants.MSG_NO_RESULT,

@@ -1,4 +1,4 @@
-"""Classifies playback endpoints as auto-detected or user-flagged virtual inputs."""
+"""Classifies playback and microphone endpoints that belong to virtual audio devices."""
 
 import re
 
@@ -12,12 +12,16 @@ class VirtualCableDetector:
     def __init__(self) -> None:
         """Compile the case-insensitive name patterns once."""
         try:
-            self.__m_patterns: tuple[re.Pattern[str], ...] = tuple(
-                re.compile(pat, re.IGNORECASE) for pat in VirtualCableConstants.NAME_PATTERNS
-            )
-            self.__m_input_patterns: tuple[re.Pattern[str], ...] = self.__m_patterns + tuple(
+            self.__m_playback_patterns: tuple[re.Pattern[str], ...] = tuple(
                 re.compile(pat, re.IGNORECASE)
-                for pat in VirtualCableConstants.INPUT_VIRTUAL_PATTERNS
+                for pat in VirtualCableConstants.PLAYBACK_NAME_PATTERNS
+            )
+            microphone_only = tuple(
+                re.compile(pat, re.IGNORECASE)
+                for pat in VirtualCableConstants.MICROPHONE_NAME_PATTERNS
+            )
+            self.__m_microphone_patterns: tuple[re.Pattern[str], ...] = (
+                self.__m_playback_patterns + microphone_only
             )
         except Exception as exc:
             raise RuntimeError(f"Failed initializing VirtualCableDetector: {exc}") from exc
@@ -28,17 +32,17 @@ class VirtualCableDetector:
         """Return True when the device name matches a known virtual-cable pattern."""
         try:
             name = device_name or ""
-            return any(pat.search(name) is not None for pat in self.__m_patterns)
+            return any(pat.search(name) is not None for pat in self.__m_playback_patterns)
         except Exception:
             return False
         finally:
             pass
 
-    def m_is_virtual_input(self, device_name: str) -> bool:
-        """Return True when a capture/input device name matches a known virtual audio device."""
+    def m_is_virtual_microphone(self, device_name: str) -> bool:
+        """Return True when a capture device is a virtual microphone, judged by its name."""
         try:
             name = device_name or ""
-            return any(pat.search(name) is not None for pat in self.__m_input_patterns)
+            return any(pat.search(name) is not None for pat in self.__m_microphone_patterns)
         except Exception:
             return False
         finally:
@@ -56,15 +60,6 @@ class VirtualCableDetector:
             return None
         except Exception:
             return None
-        finally:
-            pass
-
-    def m_is_virtual(self, device_name: str, user_flagged: tuple[str, ...]) -> bool:
-        """Return True when the device is auto-detected or user-flagged as a virtual input."""
-        try:
-            return self.m_get_source(device_name, user_flagged) is not None
-        except Exception:
-            return False
         finally:
             pass
 

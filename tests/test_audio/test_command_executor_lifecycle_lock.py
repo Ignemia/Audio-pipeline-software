@@ -2,16 +2,38 @@
 
 import threading
 import time
+from unittest.mock import Mock
 
-from src.audio import WorkerCommandExecutor
-from src.audio.audio_engine_service.utils import Audio_Retire_Worker
+import pytest
+
+from src.audio import (
+    DspErrorTracker,
+    DspWorkerThread,
+    EngineBlockProcessor,
+    WorkerCommandExecutor,
+)
 from src.dsp_core import ServiceResult
 from src.dsp_graph import AudioGraphService, AudioPipelineService
 from tests.support.review_fix_constants import ReviewFixConstants as C
+from tests.support.wait_reporting_lock import WaitReportingLock
 
 
 class TestCommandExecutorLifecycleLock:
     """With no worker attached, node state still has exactly one writer."""
+
+    @staticmethod
+    def c_WatchedExecutor(
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> tuple[WorkerCommandExecutor, WaitReportingLock]:
+        """An executor whose inline lock tells when a thread has to wait for it."""
+        try:
+            executor, lock = WorkerCommandExecutor(), WaitReportingLock()
+            monkeypatch.setattr(executor, "_WorkerCommandExecutor__m_inline_lock", lock)
+            return executor, lock
+        except Exception:
+            raise
+        finally:
+            pass
 
     @staticmethod
     def c_StartBlockingInline(
@@ -51,10 +73,12 @@ class TestCommandExecutorLifecycleLock:
         finally:
             pass
 
-    def test_attach_waits_for_in_flight_inline_command(self) -> None:
+    def test_attach_waits_for_in_flight_inline_command(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
         """Verify m_attach_worker cannot hand ownership over mid inline command."""
         try:
-            executor = WorkerCommandExecutor()
+            executor, lock = self.c_WatchedExecutor(monkeypatch)
             started, release = threading.Event(), threading.Event()
             results: list[bool] = []
             inline = self.c_StartBlockingInline(executor, started, release, results)
@@ -63,7 +87,7 @@ class TestCommandExecutorLifecycleLock:
                 target=executor.m_attach_worker, args=(worker,), daemon=True
             )
             attacher.start()
-            attacher.join(C.BLOCKED_WAIT_S)
+            assert lock.m_waiting.wait(C.RELEASE_WAIT_S)
             assert attacher.is_alive() and not executor.m_is_attached()
             release.set()
             attacher.join(C.RELEASE_WAIT_S)
@@ -75,10 +99,12 @@ class TestCommandExecutorLifecycleLock:
         finally:
             pass
 
-    def test_run_exclusive_waits_for_in_flight_inline_command(self) -> None:
+    def test_run_exclusive_waits_for_in_flight_inline_command(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
         """Verify a lifecycle reallocation never overlaps an inline node mutation."""
         try:
-            executor = WorkerCommandExecutor()
+            executor, lock = self.c_WatchedExecutor(monkeypatch)
             started, release = threading.Event(), threading.Event()
             results: list[bool] = []
             inline = self.c_StartBlockingInline(executor, started, release, results)
@@ -89,7 +115,7 @@ class TestCommandExecutorLifecycleLock:
                 daemon=True,
             )
             lifecycle.start()
-            lifecycle.join(C.BLOCKED_WAIT_S)
+            assert lock.m_waiting.wait(C.RELEASE_WAIT_S)
             assert lifecycle.is_alive() and order == []
             release.set()
             lifecycle.join(C.RELEASE_WAIT_S)
@@ -136,7 +162,7 @@ class TestCommandExecutorLifecycleLock:
                         time.sleep(C.POLL_S)
                     executor.m_attach_worker(new)
                     submitter.start()
-                    while executor.m_queue.empty() and time.monotonic() < deadline:
+                    while executor.m_get_queue().empty() and time.monotonic() < deadline:
                         time.sleep(C.POLL_S)
                     return True
                 except Exception:
@@ -155,19 +181,22 @@ class TestCommandExecutorLifecycleLock:
         finally:
             pass
 
-    def test_retiring_a_worker_stops_node_workers_under_the_inline_lock(self) -> None:
+    def test_retiring_a_worker_stops_node_workers_under_the_inline_lock(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
         """Verify node worker shutdown never overlaps an in-flight inline command."""
         try:
-            executor = WorkerCommandExecutor()
+            executor, lock = self.c_WatchedExecutor(monkeypatch)
             started, release = threading.Event(), threading.Event()
             results: list[bool] = []
             inline = self.c_StartBlockingInline(executor, started, release, results)
             pipeline = AudioPipelineService(graph_service=AudioGraphService())
-            retire = threading.Thread(
-                target=Audio_Retire_Worker, args=(None, executor, pipeline), daemon=True
+            worker = DspWorkerThread(
+                executor, pipeline, Mock(spec=EngineBlockProcessor), DspErrorTracker(pipeline)
             )
+            retire = threading.Thread(target=worker.m_retire, daemon=True)
             retire.start()
-            retire.join(C.BLOCKED_WAIT_S)
+            assert lock.m_waiting.wait(C.RELEASE_WAIT_S)
             assert retire.is_alive()
             release.set()
             retire.join(C.RELEASE_WAIT_S)

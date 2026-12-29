@@ -9,7 +9,7 @@ class VirtualCableConstants:
     listening outputs: they stay out of this list and stay valid AEC loopback references.
     """
 
-    NAME_PATTERNS: tuple[str, ...] = (
+    PLAYBACK_NAME_PATTERNS: tuple[str, ...] = (
         r"\bCABLE(-[A-D])? Input\b",
         r"\bVoiceMeeter( Aux| VAIO3)? Input\b",
         r"VB-Audio",
@@ -19,7 +19,7 @@ class VirtualCableConstants:
         r"\bSonar - Microphone\b",
         r"\bSteam Streaming Microphone\b",
     )
-    INPUT_VIRTUAL_PATTERNS: tuple[str, ...] = (
+    MICROPHONE_NAME_PATTERNS: tuple[str, ...] = (
         r"\bCABLE(-[A-D])? Output\b",
         r"\bVoiceMeeter( Aux| VAIO3)? Output\b",
         r"\bVirtual Audio Device\b",
@@ -31,5 +31,4 @@ class VirtualCableConstants:
         r"\bOBS Virtual\b",
         r"\bVoicemod Virtual\b",
     )
-    LEGACY_DEFAULT_DEST: str = "VB-Cable In"
     MAX_USER_FLAGGED: int = 16

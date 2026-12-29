@@ -2,6 +2,8 @@
 
 from abc import ABC, abstractmethod
 
+from src.dsp_core import ServiceResult
+
 
 class IAudioBackendProvider(ABC):
     """Abstract PortAudio/WASAPI query provider for Dependency Inversion."""
@@ -17,12 +19,12 @@ class IAudioBackendProvider(ABC):
             pass
 
     @abstractmethod
-    def m_query_devices(self) -> list[dict[str, object]]:
-        """Return raw device descriptors."""
+    def m_query_devices(self) -> ServiceResult[list[dict[str, object]]]:
+        """Return raw device descriptors; an error when they cannot be read."""
         try:
-            return []
-        except Exception:
-            return []
+            return ServiceResult.s_Ok([])
+        except Exception as exc:
+            return ServiceResult.s_Err(str(exc))
         finally:
             pass
 

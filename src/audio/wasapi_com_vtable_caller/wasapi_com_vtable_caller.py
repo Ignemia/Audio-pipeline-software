@@ -5,17 +5,27 @@ import sys
 
 from src.audio.wasapi_loopback_constants import WasapiLoopbackConstants
 from src.dsp_core import ServiceResult, StatusCode
-from src.win32 import ComGuardConstants, ComMethodCaller, GuidStruct
+from src.win32 import ComMethodCaller, GuidStruct
 
 
 class WasapiComVtableCaller(ComMethodCaller):
     """Adds the entry point of the Windows audio devices to the general COM calls."""
 
     @staticmethod
+    def s_FormatHresult(hresult: int) -> str:
+        """Return an HRESULT the way Windows documents it, as 0x followed by eight digits."""
+        try:
+            return f"0x{hresult & 0xFFFFFFFF:08X}"
+        except Exception:
+            return str(hresult)
+        finally:
+            pass
+
+    @staticmethod
     def s_CreateDeviceEnumerator() -> ServiceResult[ctypes.c_void_p]:
         """CoCreateInstance(CLSID_MMDeviceEnumerator, IID_IMMDeviceEnumerator)."""
         try:
-            if sys.platform != ComGuardConstants.PLATFORM_WIN32:
+            if sys.platform != "win32":
                 return ServiceResult.s_Err(
                     WasapiLoopbackConstants.MSG_WINDOWS_ONLY, code=StatusCode.ERROR
                 )
@@ -36,9 +46,8 @@ class WasapiComVtableCaller(ComMethodCaller):
                 )
             )
             if hresult < 0 or not enumerator_pointer.value:
-                return ServiceResult.s_Err(
-                    f"CoCreateInstance failed: HRESULT=0x{hresult & 0xFFFFFFFF:08X}"
-                )
+                code = WasapiComVtableCaller.s_FormatHresult(hresult)
+                return ServiceResult.s_Err(f"CoCreateInstance failed: HRESULT={code}")
             return ServiceResult.s_Ok(enumerator_pointer)
         except Exception as exc:
             return ServiceResult.s_Err(f"CoCreateInstance failed: {exc}")

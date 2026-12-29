@@ -12,7 +12,6 @@ from src.visualizer.spectrum_frame import SpectrumFrame
 from src.visualizer.spectrum_tap import SpectrumTap
 from src.visualizer.telemetry_collector_service import TelemetryCollectorService
 from src.visualizer.telemetry_constants import TelemetryConstants
-from src.visualizer.telemetry_spsc_queue import TelemetrySpscQueue
 from src.visualizer.visualizer_package_info import VisualizerPackageInfo
 
 __all__ = [
@@ -22,7 +21,6 @@ __all__ = [
     "PipelineTelemetryKeys",
     "PipelineTelemetryPacket",
     "MeterBallisticsCalculator",
-    "TelemetrySpscQueue",
     "TelemetryCollectorService",
     "SpectrumConstants",
     "SpectrumFrame",

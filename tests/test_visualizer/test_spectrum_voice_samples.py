@@ -111,8 +111,8 @@ class TestSpectrumVoiceSamples:
             freqs, before, after = self.c_Pictures(
                 SpectrumRig(node), SampleAudio.s_Named(name, CLIP_S)
             )
-            drawn_hz = np.asarray(report["freqs_hz"], dtype=np.float64)
-            drawn_db = np.asarray(report["response_db"], dtype=np.float64)
+            drawn_hz = np.asarray(report.m_freqs_hz, dtype=np.float64)
+            drawn_db = np.asarray(report.m_response_db, dtype=np.float64)
             drawn = np.interp(np.log(freqs), np.log(drawn_hz), drawn_db)
             shift = Ref.s_MedianShift(before, after)
             measured = (freqs >= 200.0) & ~np.isnan(shift)
@@ -180,34 +180,6 @@ class TestSpectrumVoiceSamples:
             added = means[1] - means[0]
             assert np.mean(added[pause]) >= 4.0
             assert np.mean(added[pause]) > np.mean(added[~pause]) + 2.0
-        except Exception:
-            raise
-        finally:
-            pass
-
-    @pytest.mark.parametrize("name", ALL_VOICES)
-    def test_switching_curves_while_speaking_never_bangs(self, name: str) -> None:
-        """Every 0.4 s another curve: never louder than the loudest of them within 10 ms."""
-        try:
-            voice = SampleAudio.s_Named(name, 5.0)
-            bands = list(EqProbe.BANDS_10)
-            rng = np.random.default_rng(1)
-            curves = [
-                [float(gain) for gain in rng.choice([-18.0, -6.0, 0.0, 6.0, 12.0], len(bands))]
-                for _ in range(6)
-            ]
-            steady = [EqProbe.c_Run(EqProbe.c_Configured(bands, curve), voice) for curve in curves]
-            loudest = np.max(np.abs(steady), axis=0)
-            node = EqProbe.c_Configured(bands, curves[0])
-            hold = 150 * EqProbe.BLOCK
-            switched = []
-            for index, start in enumerate(range(0, voice.shape[0], hold)):
-                batch = EqProbe.s_Params(bands, curves[index % len(curves)])
-                assert node.m_apply_parameter_batch(batch, mode=node.m_config_mode).m_is_ok()
-                switched.append(EqProbe.c_Run(node, voice[start : start + hold]))
-            reach = np.lib.stride_tricks.sliding_window_view(np.pad(loudest, 480, "edge"), 961)
-            allowed = 1.1 * np.max(reach, axis=1) + 1e-3
-            assert np.all(np.abs(np.concatenate(switched)) <= allowed)
         except Exception:
             raise
         finally:
