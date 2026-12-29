@@ -557,7 +557,7 @@ simply-voice/
     ├── app_metadata/           # AppMetadata: name and version of the application
     ├── package_info_base/      # PackageInfoBase: base of the package descriptors
     ├── version_constants/      # VersionConstants: the release version
-    ├── api/                    # one class per directory (74): HttpControlServerService, SimplyVoiceHttpRequestHandler, ApiRouter, controllers (also denoise, model and profile), ModelDownloadService, SSE/stream services, HostOriginGuard, DebugController
+    ├── api/                    # one class per directory: HttpControlServerService, SimplyVoiceHttpRequestHandler, ApiRouter, controllers (also denoise, model and profile), ModelDownloadService, SSE/stream services, HostOriginGuard, DebugController
     │   api_package_info, api_response_keys, api_route, api_route_constants, api_router, audio_stream_constants, audition_controller,
     │   base_api_controller, base_sse_stream_service, calibration_saver, calibration_saver_constants, controller_constants, deadline_socket_reader, debug_controller,
     │   debug_route_constants, denoise_controller, device_controller, engine_control_controller, engine_state_report, environment_report, eq_preset_controller, eq_preset_report, event_stream_responder, global_settings_controller, graph_controller,
@@ -570,7 +570,7 @@ simply-voice/
     │   sse_client_channel, sse_client_registry, sse_packet_serializer, sse_stream_constants, static_asset_service, telemetry_controller,
     │   telemetry_stream_constants, telemetry_stream_packet_keys, telemetry_stream_service, vad_health_reporter,
     │   vad_hook_broadcaster_service, vad_hook_constants, vad_hook_controller, wire_json_encoder
-    ├── audio/                  # one class per directory (86): engine, devices, streams, loopback, recorder, hardware output bus, Float32WavFileWriter (debug captures)
+    ├── audio/                  # one class per directory: engine, devices, streams, loopback, recorder, hardware output bus, Float32WavFileWriter (debug captures)
     │   audio_device_info, audio_engine_config, audio_engine_constants, audio_engine_json_keys, audio_engine_service,
     │   audio_package_info, browser_audio_stream_service, browser_stream_constants,
     │   input_reconnect_constants, input_reconnect_pass, interrupted_take_restorer, reconnect_constants, reconnect_supervisor,
@@ -589,7 +589,7 @@ simply-voice/
     │   wasapi_property_key_struct, wasapi_render_endpoint,
     │   wasapi_silent_render_keeper, wav_track_writer, wave_format_ex_struct, wave_format_extensible_struct,
     │   worker_command_executor
-    ├── dsp_core/               # one class per directory (60): contracts (AudioNode, ServiceResult, capability interfaces), NodeRegistry,
+    ├── dsp_core/               # one class per directory: contracts (AudioNode, ServiceResult, capability interfaces), NodeRegistry,
     │                           #   the fault circuit breaker, node bypass and the logging lanes and debug tap of section 6c (depends on nothing)
     │   audio_node, audio_node_constants, calibration_result, decoded_dsp_event, denoise_status, denoise_status_keys, display_decimals_constants, dsp_base_constants, dsp_component_registry, dsp_deferred_log_queue, dsp_error_text, dsp_event,
     │   dsp_event_catalog, dsp_event_ring, dsp_log, dsp_log_entry, float_param_spec, hard_bypass_switch,
@@ -599,7 +599,7 @@ simply-voice/
     │   model_speed_result, node_block_runner, node_fault_constants, node_fault_state, node_ids, node_meta, node_parameter_store, node_registry, node_registry_constants,
     │   node_telemetry, power_of_two, removed_settings_constants, sample_rate_range, service_result, service_result_keys, settings_version_constants, telemetry_keys, time_unit_constants, vad_status, vad_status_keys,
     │   voice_activity_event
-    ├── dsp_math/               # one class per directory (79): the single source of DSP math: constants and conversions, level meter and
+    ├── dsp_math/               # one class per directory: the single source of DSP math: constants and conversions, level meter and
     │                           #   smoothing, filters, FFT/STFT, resampling and drift control, ring buffer, dynamics, bypass fade,
     │                           #   equalizer and spectrum maths (depends on dsp_core)
     │   audio_format_adapter, audio_hop_framer, b_spline_interpolator, band_power_analyzer, biquad_designer,
@@ -616,21 +616,21 @@ simply-voice/
     │   sos_response_evaluator, spsc_ring_buffer, step_declicker, stft_frame_processor, streaming_resampler, sub_window_minimum,
     │   surround_downmix_constants, surround_downmixer,
     │   switchable_sos_filter, true_peak_oversampler, variable_rate_resampler, window_factory
-    ├── dsp_inference/          # one class per directory (28): Model inference shared by nodes (section 10); no dsp_math, loads without SciPy
+    ├── dsp_inference/          # one class per directory: Model inference shared by nodes (section 10); no dsp_math, loads without SciPy
     │   delayed_hop_handler, gpu_adapter_info, gpu_adapter_probe, gpu_bus_locator, gpu_scheduling_priority,
     │   hop_channel_child, hop_channel_memory, hop_channel_parent, i_hop_handler, i_inworld_runtime_locator, inference_constants, inference_device_catalog,
     │   inference_device_info, inworld_child_main, inworld_child_process, inworld_hop_handler, inworld_runtime_locator,
     │   inworld_runtime_probe, inworld_runtime_state, mlx_hop_handler, mlx_runtime_locator, model_asset_catalog,
     │   model_asset_locator, model_asset_spec, npu_probe, onnx_session_host, pinned_model_fetcher,
     │   windows_ml_catalog
-    ├── common/                 # one class per directory (15): General helpers without audio: threads, files, downloads, tool commands
+    ├── common/                 # one class per directory: General helpers without audio: threads, files, downloads, tool commands
     │   atomic_file_writer, file_digest, file_digest_cache, fixed_rate_loop, json_number, node_id_normalizer, periodic_worker, preset_catalog, repository_root,
     │   service_action_cli, url_path, utc_clock, verified_file_fetcher, visible_command_runner, worker_thread
-    ├── win32/                  # one class per directory (18): Windows calls through ctypes; safe to import on every system
+    ├── win32/                  # one class per directory: Windows calls through ctypes; safe to import on every system
     │   audio_thread_priority, com_guard_constants, com_method_caller, com_task_memory, d3dkmt_open_adapter_struct,
     │   d3dkmt_query_adapter_struct, dxgi_adapter_desc_struct, foreground_window, global_hotkey_listener,
     │   computer_facts, graphics_kernel, guid_struct, memory_status_ex_struct, named_event, process_handle, process_power_throttling, process_priority_class, windows_com_apartment_scope
-    ├── dsp_output_controls/    # one class per directory (12): level stages behind ILevelStage: gain, ceiling cap, headroom meter and safety limiter
+    ├── dsp_output_controls/    # one class per directory: level stages behind ILevelStage: gain, ceiling cap, headroom meter and safety limiter
     │   ceiling_cap, fault_fallback_stage, gain_stage, gain_stage_config, geometry_fade_sequencer, headroom_meter, i_level_stage,
     │   level_stage_constants, limiter_geometry_coordinator, limiter_scratch_bank, safety_limiter,
     │   safety_limiter_constants, smoothed_level_target
@@ -684,17 +684,17 @@ simply-voice/
     │   │                          eq_filter_bank, eq_node, eq_param_keys, eq_parameter_config, eq_parameter_rules, eq_preset_catalog,
     │   │                          eq_removal_designer, eq_response_reporter, eq_settings, eq_voice_preset
     │   └── (planned: anc_input/, anc_filter/, custom_node/)
-    ├── dsp_graph/              # one class per directory (22): the DAG (Kahn sort), pipeline execution with audition and crossfade, the
+    ├── dsp_graph/              # one class per directory: the DAG (Kahn sort), pipeline execution with audition and crossfade, the
     │                           #   per-node circuit-breaker roll-up for /api/state and one audio tap for several listeners
     │   audio_graph_service, audio_pipeline_service, audio_tap_fan_out, audition_constants, audition_renderer, audition_selection,
     │   audition_shadow_pool, chain_delay, chain_executor, chain_membership_tracker, compiled_execution_plan, dsp_package_info, execution_plan_compiler, graph_constants, graph_edge, graph_json_keys, i_node_graph_view,
     │   node_worker_supervisor, pipeline_block_output, pipeline_fault_summary, shadow_slot, voice_model_reloader, prepared_voice_model, shadow_clone_table, wiring_change_fader
-    ├── dsp_cli/                # one class per directory (15): offline per-node runner (arguments, settings loader, WAV I/O, block renderer,
+    ├── dsp_cli/                # one class per directory: offline per-node runner (arguments, settings loader, WAV I/O, block renderer,
     │                           #   report writer)
     │   audio_clip, cli_argument_parser, cli_constants, cli_dsp_log_sink, cli_report_keys,
     │   cli_report_writer, cli_request, configured_node_factory, level_summary, node_cli_runner, node_settings, node_settings_loader,
     │   offline_block_renderer, render_result, wav_file_io
-    ├── diagnostics/            # one class per directory (32): runtime log, probes, telemetry trace and debug captures (section 6c;
+    ├── diagnostics/            # one class per directory: runtime log, probes, telemetry trace and debug captures (section 6c;
     │                           #   docs/plans/m04_003_debug_probes_plan.md; --telemetry is use-at-your-own-risk)
     │   api_action_logger, debug_directory_resolver, debug_retention_policy, debug_sample_capture_service,
     │   debug_sample_manifest, debug_sample_store, deadline_watcher, device_facts_watcher, diagnostics_constants, diagnostics_options,
@@ -703,13 +703,13 @@ simply-voice/
     │   ring_watcher, runtime_log, runtime_log_buffer, runtime_log_dsp_sink, runtime_log_file_writer,
     │   runtime_log_flush_worker, runtime_log_formatter, runtime_log_record, runtime_log_tail_reader, telemetry_trace_recorder,
     │   unhandled_exception_hooks
-    ├── hardware/               # one class per directory (15): parts of the computer, their tier and models that are too heavy (section 4.2)
+    ├── hardware/               # one class per directory: parts of the computer, their tier and models that are too heavy (section 4.2)
     │   chip_limit, chip_limit_constants, hardware_constants, hardware_fact_reader, hardware_facts, hardware_package_info,
     │   hardware_report, hardware_report_builder, hardware_report_keys, hardware_report_service, hardware_warning,
     │   model_fit_judge, model_fit_result, pc_tier_judge, processor_facts
     ├── scripting/, mcp/        # placeholders that hold only package information (planned: sandbox API, MCP server):
     │                           #   scripting_package_info/, mcp_package_info/
-    ├── app/                    # one class per directory (48): composition root, API wiring, start reports, denoise supervisor, app restart, game warning
+    ├── app/                    # one class per directory: composition root, API wiring, start reports, denoise supervisor, app restart, game warning
     │   app_launch_options, app_package_info, app_restart_constants, app_restart_service, application_launcher,
     │   cli_argument_parser_service, console_notice, core_api_wiring, default_pipeline_catalog, denoise_api_wiring,
     │   denoise_node_lookup, denoise_status_publisher, denoise_supervisor, device_routing_parts,
@@ -719,7 +719,7 @@ simply-voice/
     │   game_warning_window, graph_api_wiring, hardware_api_wiring, i_game_warning_window, launcher_constants, launch_storage_factory, main_entry_point,
     │   model_change_restarter, node_delay_estimate, node_delay_estimator, part_stopper, process_priority, real_time_preparer, running_game_detector, saved_settings_applier, settings_api_wiring, settings_parts, sound_parts, spectrum_bootstrapper, speech_gate_api_wiring, start_failure_reporter, start_sequence,
     │   stop_signal_listener, voice_delay_reporter
-    ├── config/                 # one class per directory (101):
+    ├── config/                 # one class per directory:
     │   boolean_domain, canvas_layout_arranger, canvas_layout_constants, canvas_layout_upgrader, config_package_info, debounced_flush_timer, default_document_source, default_settings_factory, environment_constants, environment_json_keys,
     │   eq_curve_import_rules, eq_own_preset, eq_preset_library_constants, eq_preset_library_model, eq_preset_library_service,
     │   eq_preset_rules, eq_preset_section_reader,
