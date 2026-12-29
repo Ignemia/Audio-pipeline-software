@@ -275,7 +275,7 @@ This literature audit identified **six critical physical/mathematical defects** 
    - *Fix*: Replace with the **Signalsmith sliding-minimum + hold + pre-smooth dual-release + $C^2$ 3-box FIR smoother**, whose zero-overshoot inequality guarantees $|y_{\text{TP}}[n]| \le C_{\text{lin}}$ smoothly with zero hard clipping.
 4. **Catmull-Rom 4-Point True-Peak Error (`1–2 dBTP` Underestimation)**:
    - *Flaw*: 4-point Catmull-Rom cubic Hermite interpolation underestimates high-frequency ($f_s/4 \dots f_s/2$) inter-sample peaks by `1.0–2.0 dBTP` (`[CL-10]`) and introduces uncompensated fractional phase lag.
-   - *Fix*: Use the normative **ITU-R BS.1770-4 Annex 2 48-tap 4-phase polyphase FIR** (with optional EBU Tech 3341 per-phase DC normalization) and align the audio delay by `6` base samples.
+   - *Fix*: Use the normative **ITU-R BS.1770-4 Annex 2 48-tap 4-phase polyphase FIR** and align the audio delay by `6` base samples.
 5. **Low-Frequency Modulation Ripple THD & Unfiltered Plosive Ducking**:
    - *Flaw*: Full-band sidechain peak detection reacts to sub-`100 Hz` plosives and individual `85–120 Hz` vocal cycles.
    - *Fix*: `100 Hz` 2nd-order Butterworth `SC-HPF` + `10 ms` RMS detector on Compressor; `0.5–1.5 ms` Hold + Dual-Stage Program-Dependent Release on Limiter.
