@@ -1,4 +1,4 @@
-"""Graph constants package."""
+"""Identifiers, limits and messages of the graph topology."""
 
 from .graph_constants import GraphConstants
 

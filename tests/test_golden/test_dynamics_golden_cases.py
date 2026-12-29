@@ -2,6 +2,7 @@
 
 import numpy as np
 
+from src.dsp_core import DspBaseConstants
 from src.dsp_math import DspConstants, DspUnitConverter
 from tests.golden import (
     DynamicsGoldenConstants,
@@ -69,9 +70,9 @@ class TestDynamicsGoldenCases:
             pass
 
     def test_limiter_cases_hold_their_ceiling_on_full_scale_bursts(self) -> None:
-        """Verify frozen limiter outputs clamp below configured True-Peak ceilings."""
+        """The limiter outputs of the current code stay below the configured ceilings."""
         try:
-            stored = GoldenVectorStore.s_Load()
+            fresh = GoldenVectorSuite.s_DynamicsCases()
             bursts = GoldenSignalFactory.s_DynamicsBursts(GoldenConstants.NODE_SAMPLES)
             input_peak = float(np.max(np.abs(bursts)))
             pairs = zip(
@@ -80,12 +81,12 @@ class TestDynamicsGoldenCases:
                 strict=True,
             )
             for case, ceiling_db in pairs:
-                peak = float(np.max(np.abs(self.c_Output(stored, case))))
+                peak = float(np.max(np.abs(self.c_Output(fresh, case))))
                 limit = ceiling_db + DynamicsGoldenConstants.CEILING_TOL_DB
                 assert DspUnitConverter.s_LinearToDb(peak) <= limit, case
                 assert peak < input_peak, case
                 assert (
-                    self.c_Metric(stored, case, DynamicsGoldenConstants.REDUCTION_KEY) <= 0.0
+                    self.c_Metric(fresh, case, DynamicsGoldenConstants.REDUCTION_KEY) <= 0.0
                 )
         except Exception:
             raise
@@ -95,30 +96,30 @@ class TestDynamicsGoldenCases:
     def test_compressor_cases_freeze_mode_dependent_gain_and_latency(self) -> None:
         """Verify Basic vs Advanced compressor gain reduction, lift, and lookahead latency."""
         try:
-            stored = GoldenVectorStore.s_Load()
+            fresh = GoldenVectorSuite.s_DynamicsCases()
             basic = GoldenConstants.COMP_BASIC_CASE
             advanced = GoldenConstants.COMP_ADV_CASE
             keys = DynamicsGoldenConstants
-            assert self.c_Metric(stored, basic, keys.REDUCTION_KEY) < 0.0
-            assert self.c_Metric(stored, advanced, keys.REDUCTION_KEY) < 0.0
-            assert self.c_Metric(stored, basic, keys.BOOST_KEY) > 0.0
-            assert self.c_Metric(stored, advanced, keys.BOOST_KEY) == 0.0
-            assert self.c_Metric(stored, basic, keys.RATIO_KEY) > DspConstants.UNITY
+            assert self.c_Metric(fresh, basic, keys.REDUCTION_KEY) < 0.0
+            assert self.c_Metric(fresh, advanced, keys.REDUCTION_KEY) < 0.0
+            assert self.c_Metric(fresh, basic, keys.BOOST_KEY) > 0.0
+            assert self.c_Metric(fresh, advanced, keys.BOOST_KEY) == 0.0
+            assert self.c_Metric(fresh, basic, keys.RATIO_KEY) > DspConstants.UNITY
             assert (
-                self.c_Metric(stored, advanced, keys.THRESH_KEY)
+                self.c_Metric(fresh, advanced, keys.THRESH_KEY)
                 == GoldenConstants.COMP_ADV_THRESH_DB
             )
             assert (
-                self.c_Metric(stored, advanced, keys.RATIO_KEY)
+                self.c_Metric(fresh, advanced, keys.RATIO_KEY)
                 == GoldenConstants.COMP_ADV_RATIO
             )
             expected_latency = (
                 GoldenConstants.COMP_ADV_LOOKAHEAD_MS
                 * float(GoldenConstants.SAMPLE_RATE)
-                / DspConstants.MS_PER_SEC
+                / DspBaseConstants.MS_PER_SEC
             )
-            assert self.c_Metric(stored, advanced, keys.LATENCY_KEY) == expected_latency
-            assert self.c_Metric(stored, basic, keys.LATENCY_KEY) == 0.0
+            assert self.c_Metric(fresh, advanced, keys.LATENCY_KEY) == expected_latency
+            assert self.c_Metric(fresh, basic, keys.LATENCY_KEY) == 0.0
         except Exception:
             raise
         finally:

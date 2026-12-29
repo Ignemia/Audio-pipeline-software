@@ -2,10 +2,11 @@
 
 import math
 
-from src.dsp_core import DspBaseConstants, ServiceResult, StatusCode
+from src.dsp_core import DspBaseConstants, SampleRateRange, ServiceResult, StatusCode
 from src.dsp_math.clock_drift_constants import ClockDriftConstants
+from src.dsp_math.drift_pi_loop import DriftPiLoop
 from src.dsp_math.dsp_constants import DspConstants
-from src.dsp_math.packet_timing_dll import PacketTimingDll
+from src.dsp_math.dsp_unit_converter import DspUnitConverter
 
 
 class ClockDriftController:
@@ -27,17 +28,20 @@ class ClockDriftController:
             self.__m_jitter_guard_dst: float = DspConstants.ZERO
             self.__m_target_fill_dst: float = float(self.__m_unit_frames)
             self.__m_prime_threshold_src: int = self.__m_unit_frames
-            self.__m_z_int: float = DspConstants.ZERO
-            self.__m_delta_r: float = DspConstants.ZERO
+            self.__m_loop: DriftPiLoop = DriftPiLoop(
+                dst_rate, ClockDriftConstants.PI_INIT_DURATION_S
+            )
             self.__m_last_fill_dst: float = DspConstants.ZERO
             self.__m_primed: bool = False
             self.__m_primed_since_s: float = DspConstants.ZERO
-            self.m_configure(
+            configured = self.m_configure(
                 src_rate=src_rate,
                 dst_rate=dst_rate,
                 unit_frames=unit_frames,
                 packet_frames=packet_frames,
             )
+            if configured.m_is_err():
+                raise ValueError(configured.m_get_message())
         except Exception as exc:
             raise RuntimeError("Failed to initialize ClockDriftController") from exc
         finally:
@@ -52,12 +56,8 @@ class ClockDriftController:
     ) -> ServiceResult[bool]:
         """Configure sample rates, consumer unit size, and causal fill targets."""
         try:
-            if (
-                src_rate < DspBaseConstants.MIN_SAMPLE_RATE
-                or src_rate > DspBaseConstants.MAX_SAMPLE_RATE
-                or dst_rate < DspBaseConstants.MIN_SAMPLE_RATE
-                or dst_rate > DspBaseConstants.MAX_SAMPLE_RATE
-            ):
+            whole = SampleRateRange.s_ContainsWhole
+            if not (whole(src_rate) and whole(dst_rate)):
                 return ServiceResult.s_Err(
                     f"{ClockDriftConstants.MSG_INVALID_RATE}: {src_rate} -> {dst_rate}",
                     code=StatusCode.INVALID_PARAMETER,
@@ -70,7 +70,7 @@ class ClockDriftController:
             rate_scale = float(self.__m_dst_rate) / float(self.__m_src_rate)
             pkt_dst = float(self.__m_packet_frames) * rate_scale
             self.__m_jitter_guard_dst = (
-                ClockDriftConstants.JITTER_GUARD_MS / DspConstants.MS_PER_SEC
+                ClockDriftConstants.JITTER_GUARD_MS / DspBaseConstants.MS_PER_SEC
             ) * float(self.__m_dst_rate)
             self.__m_target_fill_dst = (
                 float(self.__m_unit_frames) + self.__m_jitter_guard_dst + pkt_dst
@@ -78,10 +78,11 @@ class ClockDriftController:
             prime_dst = (
                 float(self.__m_unit_frames)
                 + self.__m_jitter_guard_dst
-                + ClockDriftConstants.HALF_FACTOR * pkt_dst
+                + DspConstants.HALF * pkt_dst
             )
             self.__m_prime_threshold_src = max(1, math.ceil(prime_dst / rate_scale))
-            self.m_reset()
+            if not (self.__m_loop.m_configure(dst_rate) and self.m_reset()):
+                raise RuntimeError("drift loop cannot be set up")
             return ServiceResult.s_Ok(True, ClockDriftConstants.MSG_CONFIGURED)
         except Exception as exc:
             return ServiceResult.s_Err(str(exc), code=StatusCode.ERROR, data=False)
@@ -131,7 +132,6 @@ class ClockDriftController:
         """Leave active control and freeze integrator until re-primed."""
         try:
             self.__m_primed = False
-            self.__m_delta_r = DspConstants.ZERO
             return True
         except Exception:
             return False
@@ -144,36 +144,29 @@ class ClockDriftController:
         resampler_queued_src: float,
         out_count: int,
         now_s: float,
-        dll: PacketTimingDll,
+        packet_progress: float,
+        packet_frames: int,
     ) -> float:
-        """Update critically-damped PI loop and return ratio correction (1 + delta_r)."""
+        """Update critically-damped PI loop and return ratio correction (1 + delta_r).
+
+        packet_progress and packet_frames come from the producer's timing loop: the part of the
+        current packet that has passed, and its size in source frames (0: the configured size).
+        """
         try:
-            if dll is None:
-                return DspConstants.UNITY
             now_val = float(now_s)
             rate_scale = float(self.__m_dst_rate) / float(self.__m_src_rate)
-            frac_pkt = dll.m_estimate_progress(now_val)
-            dll_frames = dll.m_get_packet_frames()
-            pkt_frames = dll_frames if dll_frames > 0 else self.__m_packet_frames
+            pkt_frames = packet_frames if packet_frames > 0 else self.__m_packet_frames
             est_fill_dst = (
-                float(avail_src) + frac_pkt * float(pkt_frames) + float(resampler_queued_src)
+                float(avail_src)
+                + packet_progress * float(pkt_frames)
+                + float(resampler_queued_src)
             ) * rate_scale
             self.__m_last_fill_dst = est_fill_dst
-            err_spl = est_fill_dst - self.__m_target_fill_dst
-            elapsed = max(DspConstants.ZERO, now_val - self.__m_primed_since_s)
-            bw = (
-                ClockDriftConstants.PI_INIT_BANDWIDTH_HZ
-                if elapsed < ClockDriftConstants.PI_INIT_DURATION_S
-                else ClockDriftConstants.PI_STEADY_BANDWIDTH_HZ
+            return self.__m_loop.m_update(
+                error_samples=est_fill_dst - self.__m_target_fill_dst,
+                block_s=float(max(1, out_count)) / float(self.__m_dst_rate),
+                elapsed_s=max(DspConstants.ZERO, now_val - self.__m_primed_since_s),
             )
-            wn = DspConstants.TWO_PI * bw
-            kp = (ClockDriftConstants.SQRT_TWO * wn) / float(self.__m_dst_rate)
-            ki = (wn * wn) / float(self.__m_dst_rate)
-            tb = float(max(1, out_count)) / float(self.__m_dst_rate)
-            max_d = ClockDriftConstants.MAX_DRIFT_RATIO
-            self.__m_z_int = max(-max_d, min(max_d, self.__m_z_int + ki * tb * err_spl))
-            self.__m_delta_r = max(-max_d, min(max_d, kp * err_spl + self.__m_z_int))
-            return DspConstants.UNITY + self.__m_delta_r
         except Exception:
             return DspConstants.UNITY
         finally:
@@ -182,7 +175,7 @@ class ClockDriftController:
     def m_get_drift_ppm(self) -> float:
         """Return tracked clock skew integral state in parts per million."""
         try:
-            return self.__m_z_int * ClockDriftConstants.PPM_SCALE
+            return self.__m_loop.m_get_drift_ppm()
         except Exception:
             return DspConstants.ZERO
         finally:
@@ -191,7 +184,7 @@ class ClockDriftController:
     def m_get_fill_ms(self) -> float:
         """Return latest sawtooth-free buffer fill estimate in milliseconds."""
         try:
-            return (self.__m_last_fill_dst * DspConstants.MS_PER_SEC) / float(self.__m_dst_rate)
+            return DspUnitConverter.s_SamplesToMs(self.__m_last_fill_dst, self.__m_dst_rate)
         except Exception:
             return DspConstants.ZERO
         finally:
@@ -200,7 +193,7 @@ class ClockDriftController:
     def m_get_target_fill_ms(self) -> float:
         """Return target continuous fill level in milliseconds."""
         try:
-            return (self.__m_target_fill_dst * DspConstants.MS_PER_SEC) / float(self.__m_dst_rate)
+            return DspUnitConverter.s_SamplesToMs(self.__m_target_fill_dst, self.__m_dst_rate)
         except Exception:
             return DspConstants.ZERO
         finally:
@@ -209,12 +202,10 @@ class ClockDriftController:
     def m_reset(self) -> bool:
         """Reset PI integrator, ratio delta, and prime state."""
         try:
-            self.__m_z_int = DspConstants.ZERO
-            self.__m_delta_r = DspConstants.ZERO
             self.__m_last_fill_dst = DspConstants.ZERO
             self.__m_primed = False
             self.__m_primed_since_s = DspConstants.ZERO
-            return True
+            return self.__m_loop.m_reset()
         except Exception:
             return False
         finally:

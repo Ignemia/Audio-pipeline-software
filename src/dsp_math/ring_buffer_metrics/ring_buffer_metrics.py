@@ -6,7 +6,7 @@ from src.dsp_math.ring_buffer_keys import RingBufferKeys
 
 
 class RingBufferMetrics:
-    """Immutable telemetry snapshot for a single SpscRingBuffer."""
+    """Holds the fill level and loss counts read from a ring buffer."""
 
     def __init__(
         self,
@@ -46,15 +46,6 @@ class RingBufferMetrics:
             return self.__m_unread_samples
         except Exception:
             return 0
-        finally:
-            pass
-
-    def m_get_fill_ratio(self) -> float:
-        """Return normalized fill ratio in [0.0, 1.0]."""
-        try:
-            return self.__m_fill_ratio
-        except Exception:
-            return DspConstants.ZERO
         finally:
             pass
 

@@ -1,4 +1,4 @@
-"""CLI request model package."""
+"""What one command line asks the offline runner to do."""
 
 from .cli_request import CliRequest
 

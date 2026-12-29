@@ -1,12 +1,20 @@
 """Abstract AudioNode contract."""
 
-import copy
 import time
 from abc import ABC, abstractmethod
+from typing import Final
 
 import numpy as np
 
-from src.dsp_core.audio_node.utils import Params_Prune_Obsolete, Params_Restore_Snapshot
+from src.dsp_core.audio_node.utils import (
+    Node_Delay_Samples,
+    Params_Apply_Batch,
+    Params_Apply_Each,
+    Params_Apply_Exact,
+    Params_Copy_From,
+    Params_Restore_Snapshot,
+)
+from src.dsp_core.audio_node_constants import AudioNodeConstants
 from src.dsp_core.dsp_base_constants import DspBaseConstants
 from src.dsp_core.dsp_log import DspLog
 from src.dsp_core.enums import (
@@ -19,7 +27,9 @@ from src.dsp_core.enums import (
 from src.dsp_core.hard_bypass_switch import HardBypassSwitch
 from src.dsp_core.i_bypass_transition import IBypassTransition
 from src.dsp_core.node_fault_state import NodeFaultState
+from src.dsp_core.node_parameter_store import NodeParameterStore
 from src.dsp_core.node_telemetry import NodeTelemetry
+from src.dsp_core.sample_rate_range import SampleRateRange
 from src.dsp_core.service_result import ServiceResult
 
 
@@ -41,9 +51,9 @@ class AudioNode(ABC):
             self.m_config_mode: NodeConfigMode = NodeConfigMode.BASIC
             self.m_sample_rate: int = sample_rate
             self.m_implementation_status: NodeImplementationStatus = implementation_status
-            self.m_param_version: int = 0
-            self.__m_batch_depth: int = 0
-            self.m_parameters: dict[str, object] = {}
+            self.__m_store: NodeParameterStore = NodeParameterStore()
+            # The table of the store: node classes change it in place and never replace it.
+            self.m_parameters: Final[dict[str, object]] = self.__m_store.m_values
             self.m_telemetry: NodeTelemetry = NodeTelemetry(node_id=node_id)
             self.__m_fault: NodeFaultState = NodeFaultState()
             self.__m_bypass: IBypassTransition = HardBypassSwitch()
@@ -89,23 +99,10 @@ class AudioNode(ABC):
         finally:
             pass
 
-    def m_set_implementation_status(self, status: NodeImplementationStatus) -> bool:
-        """Update node implementation status classification."""
-        try:
-            if status is None:
-                return False
-            self.m_implementation_status = status
-            self.m_bump_param_version()
-            return True
-        except Exception:
-            return False
-        finally:
-            pass
-
     def m_get_param_version(self) -> int:
         """Return monotonic parameter version used for O(1) shadow clone sync."""
         try:
-            return self.m_param_version
+            return self.__m_store.m_get_version()
         except Exception:
             return 0
         finally:
@@ -114,12 +111,20 @@ class AudioNode(ABC):
     def m_bump_param_version(self) -> int:
         """Increment and return parameter version counter after any observable mutation."""
         try:
-            if self.__m_batch_depth > 0:
-                return self.m_param_version
-            self.m_param_version += 1
-            return self.m_param_version
+            if self.__m_store.m_count_change():
+                self.m_on_parameters_changed()
+            return self.__m_store.m_get_version()
         except Exception:
-            return self.m_param_version
+            return self.__m_store.m_get_version()
+        finally:
+            pass
+
+    def m_on_parameters_changed(self) -> bool:
+        """Hook: called once after one change or a whole batch; True if work was started."""
+        try:
+            return False
+        except Exception:
+            return False
         finally:
             pass
 
@@ -129,30 +134,43 @@ class AudioNode(ABC):
         enabled: bool | None = None,
         mode: NodeConfigMode | None = None,
     ) -> ServiceResult[bool]:
-        """Atomically apply enabled, mode, and params with a single final version bump."""
-        entered_batch: bool = False
+        """Apply enabled, mode and params as one change; an error leaves the old settings."""
         try:
             validation = self.m_validate_parameter_batch(params)
             if validation.m_is_err():
                 return validation
-            self.__m_batch_depth += 1
-            entered_batch = True
-            if enabled is not None:
-                self.m_set_enabled(enabled)
-            if mode is not None:
-                self.m_set_config_mode(mode)
-            for key, val in params.items():
-                res = self.m_set_parameter(key, val)
-                if res.m_is_err():
-                    return res
-            return ServiceResult.s_Ok(True, "Parameter batch applied")
+            return Params_Apply_Batch(self, self.__m_store, params, enabled, mode)
         except Exception as exc:
-            return ServiceResult.s_Err(f"Batch apply error: {exc}", StatusCode.ERROR, False)
+            message = AudioNodeConstants.MSG_BATCH_FAILED.format(error=exc)
+            return ServiceResult.s_Err(message, StatusCode.ERROR, False)
         finally:
-            if entered_batch:
-                self.__m_batch_depth = max(0, self.__m_batch_depth - 1)
-                if self.__m_batch_depth == 0:
-                    self.m_bump_param_version()
+            pass
+
+    def m_apply_batch_changes(
+        self,
+        params: dict[str, object],
+        enabled: bool | None,
+        mode: NodeConfigMode | None,
+    ) -> ServiceResult[bool]:
+        """Hook: make the changes of a checked batch; an error takes all of them back."""
+        try:
+            return Params_Apply_Each(self, params, enabled, mode)
+        except Exception as exc:
+            message = AudioNodeConstants.MSG_BATCH_FAILED.format(error=exc)
+            return ServiceResult.s_Err(message, StatusCode.ERROR, False)
+        finally:
+            pass
+
+    def m_apply_saved_batch(
+        self, params: dict[str, object], enabled: bool, mode: NodeConfigMode
+    ) -> ServiceResult[bool]:
+        """Apply saved values as they are; a preset choice among them replaces none."""
+        try:
+            return Params_Apply_Exact(self, params, enabled, mode)
+        except Exception as exc:
+            return ServiceResult.s_Err(str(exc), StatusCode.ERROR, False)
+        finally:
+            pass
 
     def m_restore_parameter(self, param_name: str, value: object) -> ServiceResult[bool]:
         """Apply a saved value; a node may keep a choice that is unavailable on this machine."""
@@ -166,7 +184,7 @@ class AudioNode(ABC):
     def m_validate_parameter(self, param_name: str, value: object) -> ServiceResult[bool]:
         """Side-effect-free check that m_set_parameter would accept this value."""
         try:
-            msg = DspBaseConstants.MSG_NO_SCHEMA.format(
+            msg = AudioNodeConstants.MSG_NO_SCHEMA.format(
                 name=param_name,
                 kind=type(value).__name__,
             )
@@ -180,12 +198,14 @@ class AudioNode(ABC):
         """Validate every key in order without mutating parameters or DSP state."""
         try:
             if params is None:
-                return ServiceResult.s_Err("Params cannot be None", StatusCode.INVALID_PARAMETER)
+                return ServiceResult.s_Err(
+                    AudioNodeConstants.MSG_PARAMS_NONE, StatusCode.INVALID_PARAMETER
+                )
             for key, val in params.items():
                 res = self.m_validate_parameter(key, val)
                 if res.m_is_err():
                     return res
-            return ServiceResult.s_Ok(True, DspBaseConstants.MSG_BATCH_VALIDATED)
+            return ServiceResult.s_Ok(True, AudioNodeConstants.MSG_BATCH_VALIDATED)
         except Exception as exc:
             return ServiceResult.s_Err(str(exc), StatusCode.ERROR, False)
         finally:
@@ -199,7 +219,7 @@ class AudioNode(ABC):
     ) -> ServiceResult[bool]:
         """Restore parameter values from snapshot without clearing DSP state."""
         try:
-            return Params_Restore_Snapshot(self, params, enabled, mode)
+            return Params_Restore_Snapshot(self, self.__m_store, params, enabled, mode)
         except Exception as exc:
             return ServiceResult.s_Err(str(exc), StatusCode.ERROR, False)
         finally:
@@ -289,21 +309,19 @@ class AudioNode(ABC):
     def m_set_sample_rate(self, sample_rate: int) -> ServiceResult[bool]:
         """Update sample rate and reset internal state buffers if valid."""
         try:
-            if (
-                sample_rate < DspBaseConstants.MIN_SAMPLE_RATE
-                or sample_rate > DspBaseConstants.MAX_SAMPLE_RATE
-            ):
+            if not SampleRateRange.s_Contains(sample_rate):
                 return ServiceResult.s_Err(
-                    f"Sample rate {sample_rate} Hz is outside supported range "
-                    f"[{DspBaseConstants.MIN_SAMPLE_RATE}, {DspBaseConstants.MAX_SAMPLE_RATE}]",
+                    AudioNodeConstants.MSG_SAMPLE_RATE_OUT_OF_RANGE.format(rate=sample_rate),
                     code=StatusCode.INVALID_PARAMETER,
                     data=False,
                 )
             self.m_sample_rate = sample_rate
-            self.m_reset()
-            self.__m_bypass.m_configure(sample_rate)
+            cleared = self.m_reset()
+            configured = self.__m_bypass.m_configure(sample_rate)
             self.m_bump_param_version()
-            return ServiceResult.s_Ok(True, "Sample rate successfully updated")
+            if not (cleared and configured):
+                return ServiceResult.s_Err(AudioNodeConstants.MSG_RESET_FAILED, data=False)
+            return ServiceResult.s_Ok(True, AudioNodeConstants.MSG_SAMPLE_RATE_UPDATED)
         except Exception as exc:
             return ServiceResult.s_Err(str(exc), StatusCode.ERROR, False)
         finally:
@@ -315,7 +333,9 @@ class AudioNode(ABC):
             if param_name in self.m_parameters:
                 return ServiceResult.s_Ok(self.m_parameters[param_name])
             return ServiceResult.s_Err(
-                f"Parameter '{param_name}' not found on node '{self.m_node_id}'",
+                AudioNodeConstants.MSG_PARAMETER_NOT_FOUND.format(
+                    name=param_name, node_id=self.m_node_id
+                ),
                 code=StatusCode.INVALID_PARAMETER,
             )
         except Exception as exc:
@@ -328,7 +348,8 @@ class AudioNode(ABC):
         try:
             self.m_parameters[param_name] = value
             self.m_bump_param_version()
-            return ServiceResult.s_Ok(True, f"Parameter '{param_name}' updated")
+            message = AudioNodeConstants.MSG_PARAMETER_UPDATED.format(name=param_name)
+            return ServiceResult.s_Ok(True, message)
         except Exception as exc:
             return ServiceResult.s_Err(str(exc), StatusCode.ERROR, False)
         finally:
@@ -337,7 +358,7 @@ class AudioNode(ABC):
     def m_get_all_parameters(self) -> dict[str, object]:
         """Return a shallow copy of all stored parameters."""
         try:
-            return dict(self.m_parameters)
+            return self.__m_store.m_copy_values()
         except Exception:
             return {}
         finally:
@@ -355,19 +376,7 @@ class AudioNode(ABC):
             pass
 
     def m_create_audition_clone(self) -> "AudioNode":
-        """Create an isolated shadow copy of this node for stateful Solo/Multi audition."""
-        try:
-            clone = copy.deepcopy(self)
-            clone.m_reset()
-            clone.m_param_version = self.m_param_version
-            return clone
-        except Exception as exc:
-            raise RuntimeError(f"Failed to clone node '{self.m_node_id}'") from exc
-        finally:
-            pass
-
-    def m_clone_by_construction(self) -> "AudioNode":
-        """Build a fresh instance of this class and copy configuration from self."""
+        """Build a fresh instance with the settings of this node, for Solo and Multi audition."""
         try:
             clone = type(self)(
                 node_id=self.m_node_id,
@@ -378,26 +387,16 @@ class AudioNode(ABC):
             clone.m_sync_from(self)
             return clone
         except Exception as exc:
-            raise RuntimeError(f"Failed to construct clone for '{self.m_node_id}'") from exc
+            raise RuntimeError(f"Failed to clone node '{self.m_node_id}'") from exc
         finally:
             pass
 
     def m_sync_from(self, source: "AudioNode") -> bool:
         """Copy configuration, enabled state, and parameters without wiping DSP memory."""
         try:
-            if source is None:
+            if source is None or not Params_Copy_From(self, self.__m_store, source):
                 return False
-            if source.m_get_sample_rate() != self.m_sample_rate:
-                self.m_set_sample_rate(source.m_get_sample_rate())
-            source_params = source.m_get_all_parameters()
-            Params_Prune_Obsolete(self.m_parameters, source_params)
-            self.m_apply_parameter_batch(
-                source_params,
-                enabled=source.m_is_enabled(),
-                mode=source.m_get_config_mode(),
-            )
             self.m_implementation_status = source.m_get_implementation_status()
-            self.m_param_version = source.m_get_param_version()
             return True
         except Exception:
             return False
@@ -437,11 +436,12 @@ class AudioNode(ABC):
             if action == BypassAction.PASSTHROUGH:
                 self.m_telemetry.m_set_bypassed(True)
                 self.m_telemetry.m_update_timing(0)
-                return audio_buffer
-            if self.__m_fault.m_is_bypassing(self.m_param_version):
+                return self.__m_bypass.m_pass(audio_buffer)
+            is_rearmed = self.__m_fault.m_rearm_if_changed(self.__m_store.m_get_version())
+            if self.__m_fault.m_is_tripped():
                 return self.m_contain_fault(audio_buffer)
             t_start: int = time.perf_counter_ns()
-            if action == BypassAction.RESUME:
+            if is_rearmed or action == BypassAction.RESUME:
                 self.__m_bypass.m_start_warmup(self.m_prepare_resume())
             wet: np.ndarray = self.m_process_core(audio_buffer)
             processed: np.ndarray = self.__m_bypass.m_finish_block(audio_buffer, wet)
@@ -451,7 +451,8 @@ class AudioNode(ABC):
             self.m_telemetry.m_update_timing(t_elapsed)
             return processed
         except Exception as exc:
-            tripped = self.__m_fault.m_record_failure(exc, self.m_param_version)
+            version = self.__m_store.m_get_version()
+            tripped = self.__m_fault.m_record_failure(exc, version)
             failures = float(self.__m_fault.m_get_total_failures())
             DspLog.s_RtException(self.m_log_slot, exc, failures)
             if tripped:
@@ -473,10 +474,10 @@ class AudioNode(ABC):
     def m_contain_fault(self, audio_buffer: np.ndarray) -> np.ndarray:
         """Report a faulted block as bypassed, end any transition, return the fail-over output."""
         try:
-            self.__m_bypass.m_reset()
             self.m_telemetry.m_set_bypassed(True)
             self.m_telemetry.m_update_timing(0)
-            return self.m_fault_fallback(audio_buffer)
+            delay = Node_Delay_Samples(self)
+            return self.__m_bypass.m_cover_fault(audio_buffer, delay, self.m_fault_fallback)
         except Exception:
             return audio_buffer
         finally:

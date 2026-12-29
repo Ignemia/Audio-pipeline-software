@@ -1,7 +1,6 @@
 """Two circular arcs per segment joined without a corner (biarc, equal tangent lengths)."""
 
 import numpy as np
-from scipy.interpolate import PchipInterpolator
 
 from src.dsp_math.curve_knots import CurveKnots
 from src.dsp_math.i_curve_interpolator import ICurveInterpolator
@@ -14,25 +13,22 @@ class CircularArcInterpolator(ICurveInterpolator):
     SLOPE_HEADROOM: float = 2.0
     PARALLEL_LIMIT: float = 1e-12
 
-    def m_evaluate(self, knots: CurveKnots, query_x: np.ndarray) -> np.ndarray:
-        """Return the gain in dB at query_x, flat beyond the end points."""
+    def m_draw(self, knots: CurveKnots, query_x: np.ndarray) -> np.ndarray:
+        """Return the gain in dB at query_x, which lies between the end points."""
         try:
-            if len(knots.m_x) < 2:
-                return knots.m_flat(query_x)
             x, y = knots.m_x, knots.m_y  # points: log2 Hz, dB
-            query = np.clip(query_x, x[0], x[-1])
-            slopes = PchipInterpolator(x, y).derivative()(x)
-            out = np.full(query.shape, float(y[-1]))
-            segment = np.clip(np.searchsorted(x, query, side="right") - 1, 0, len(x) - 2)
+            slopes = knots.m_monotone_slopes()
+            out = np.full(query_x.shape, float(y[-1]))
+            segment = np.clip(np.searchsorted(x, query_x, side="right") - 1, 0, len(x) - 2)
             for i in range(len(x) - 1):
                 mask = segment == i
                 if np.any(mask):
                     out[mask] = self.__m_segment(
-                        x[i : i + 2], y[i : i + 2], slopes[i : i + 2], query[mask]
+                        x[i : i + 2], y[i : i + 2], slopes[i : i + 2], query_x[mask]
                     )
             return out
         except Exception as exc:
-            raise RuntimeError("CircularArcInterpolator.m_evaluate failed") from exc
+            raise RuntimeError("CircularArcInterpolator.m_draw failed") from exc
         finally:
             pass
 

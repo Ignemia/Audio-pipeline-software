@@ -7,7 +7,7 @@ from src.dsp_core.telemetry_keys import TelemetryKeys
 
 
 class NodeTelemetry:
-    """Thread-safe storage and calculation of per-node micro-benchmarks."""
+    """Lock-free storage and calculation of per-node micro-benchmarks (values may tear)."""
 
     def __init__(self, node_id: str) -> None:
         """Initialize telemetry container for node_id."""
@@ -16,6 +16,8 @@ class NodeTelemetry:
             self.__m_execution_time_ns: int = 0
             self.__m_peak_dbfs: float = DspBaseConstants.SILENCE_DBFS
             self.__m_rms_dbfs: float = DspBaseConstants.SILENCE_DBFS
+            self.__m_loudest_peak_dbfs: float = DspBaseConstants.SILENCE_DBFS
+            self.__m_loudest_rms_dbfs: float = DspBaseConstants.SILENCE_DBFS
             self.__m_is_bypassed: bool = False
             self.__m_custom_metrics: dict[str, float | str | bool] = {}
         except Exception as exc:
@@ -34,10 +36,12 @@ class NodeTelemetry:
             pass
 
     def m_update_levels(self, peak_dbfs: float, rms_dbfs: float) -> bool:
-        """Update signal amplitude levels in dBFS."""
+        """Update signal amplitude levels in dBFS and the loudest ones since the last packet."""
         try:
             self.__m_peak_dbfs = peak_dbfs
             self.__m_rms_dbfs = rms_dbfs
+            self.__m_loudest_peak_dbfs = max(self.__m_loudest_peak_dbfs, peak_dbfs)
+            self.__m_loudest_rms_dbfs = max(self.__m_loudest_rms_dbfs, rms_dbfs)
             return True
         except Exception:
             return False
@@ -84,15 +88,6 @@ class NodeTelemetry:
         finally:
             pass
 
-    def m_get_execution_time_ms(self) -> float:
-        """Return last execution time in milliseconds."""
-        try:
-            return self.__m_execution_time_ns / DspBaseConstants.NS_PER_MS
-        except Exception:
-            return 0.0
-        finally:
-            pass
-
     def m_is_bypassed(self) -> bool:
         """Return True if node was bypassed on the last processing cycle."""
         try:
@@ -102,21 +97,21 @@ class NodeTelemetry:
         finally:
             pass
 
-    def m_get_peak_dbfs(self) -> float:
-        """Return peak level in dBFS."""
-        try:
-            return self.__m_peak_dbfs
-        except Exception:
-            return DspBaseConstants.SILENCE_DBFS
-        finally:
-            pass
+    def m_take_packet(self) -> dict[str, Any]:
+        """Serialize with the loudest levels since the last call; only the telemetry packet asks.
 
-    def m_get_rms_dbfs(self) -> float:
-        """Return RMS level in dBFS."""
+        A packet comes once for many blocks. The level of its last block alone would miss most
+        short peaks.
+        """
         try:
-            return self.__m_rms_dbfs
+            packet = self.m_to_dict()
+            packet[TelemetryKeys.PEAK_DBFS] = self.__m_loudest_peak_dbfs
+            packet[TelemetryKeys.RMS_DBFS] = self.__m_loudest_rms_dbfs
+            self.__m_loudest_peak_dbfs = DspBaseConstants.SILENCE_DBFS
+            self.__m_loudest_rms_dbfs = DspBaseConstants.SILENCE_DBFS
+            return packet
         except Exception:
-            return DspBaseConstants.SILENCE_DBFS
+            return {}
         finally:
             pass
 
@@ -126,9 +121,7 @@ class NodeTelemetry:
         try:
             out = {
                 TelemetryKeys.NODE_ID: self.__m_node_id,
-                TelemetryKeys.EXECUTION_TIME_NS: self.__m_execution_time_ns,
                 TelemetryKeys.EXECUTION_TIME_US: self.m_get_execution_time_us(),
-                TelemetryKeys.EXECUTION_TIME_MS: self.m_get_execution_time_ms(),
                 TelemetryKeys.PEAK_DBFS: self.__m_peak_dbfs,
                 TelemetryKeys.RMS_DBFS: self.__m_rms_dbfs,
                 TelemetryKeys.IS_BYPASSED: self.__m_is_bypassed,

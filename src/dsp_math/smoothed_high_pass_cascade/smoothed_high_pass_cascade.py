@@ -5,7 +5,6 @@ import math
 import numpy as np
 
 from src.dsp_math.biquad_sos_cascade import BiquadSosCascade
-from src.dsp_math.dsp_primitive_constants import DspPrimitiveConstants
 from src.dsp_math.high_pass_sos_designer import HighPassSosDesigner
 from src.dsp_math.parameter_smoother import ParameterSmoother
 
@@ -34,14 +33,14 @@ class SmoothedHighPassCascade:
             self.__m_order: int = order
             self.__m_dirty: bool = True
             self.__m_sos: np.ndarray = np.zeros(
-                (HighPassSosDesigner.FIXED_SOS_SECTIONS, HighPassSosDesigner.SOS_COLUMNS),
+                (HighPassSosDesigner.FIXED_SOS_SECTIONS, BiquadSosCascade.SOS_COLUMNS),
                 dtype=np.float64,
             )
             self.__m_cascade: BiquadSosCascade = BiquadSosCascade()
-            self.__m_fc: ParameterSmoother = ParameterSmoother(
+            self.__m_log2_cutoff: ParameterSmoother = ParameterSmoother(
                 math.log2(float(cutoff_hz)), self.__m_sample_rate, smooth_ms
             )
-            self.__m_q: ParameterSmoother = ParameterSmoother(
+            self.__m_q_smoother: ParameterSmoother = ParameterSmoother(
                 float(q_eff), self.__m_sample_rate, smooth_ms
             )
             if not self.__m_rebuild():
@@ -55,9 +54,9 @@ class SmoothedHighPassCascade:
         """Design the SOS from the current smoothed values and load it in place."""
         try:
             ok = HighPassSosDesigner.s_BuildSosMatrixInto(
-                2.0 ** self.__m_fc.m_get_current(),
+                2.0 ** self.__m_log2_cutoff.m_get_current(),
                 self.__m_order,
-                self.__m_q.m_get_current(),
+                self.__m_q_smoother.m_get_current(),
                 self.__m_sample_rate,
                 self.__m_sos,
             )
@@ -74,9 +73,9 @@ class SmoothedHighPassCascade:
         """Re-target the sample rate, snap smoothers to target and clear filter state."""
         try:
             self.__m_sample_rate = sample_rate
-            self.__m_fc.m_configure(self.__m_sample_rate, smooth_ms)
-            self.__m_q.m_configure(self.__m_sample_rate, smooth_ms)
-            return self.m_reset()
+            cutoff_ok = self.__m_log2_cutoff.m_configure(self.__m_sample_rate, smooth_ms)
+            q_ok = self.__m_q_smoother.m_configure(self.__m_sample_rate, smooth_ms)
+            return self.m_reset() and cutoff_ok and q_ok
         except Exception:
             return False
         finally:
@@ -109,10 +108,15 @@ class SmoothedHighPassCascade:
         try:
             if cutoff_hz <= 0.0 or q_eff <= 0.0:
                 return False
-            self.__m_fc.m_set_target(math.log2(float(cutoff_hz)), immediate)
-            self.__m_q.m_set_target(float(q_eff), immediate)
+            log2_hz = math.log2(float(cutoff_hz))
+            if immediate:
+                cutoff_ok = self.__m_log2_cutoff.m_snap_to(log2_hz)
+                q_ok = self.__m_q_smoother.m_snap_to(float(q_eff))
+            else:
+                cutoff_ok = self.__m_log2_cutoff.m_set_target(log2_hz)
+                q_ok = self.__m_q_smoother.m_set_target(float(q_eff))
             self.__m_dirty = True
-            return True
+            return cutoff_ok and q_ok
         except Exception:
             return False
         finally:
@@ -121,10 +125,11 @@ class SmoothedHighPassCascade:
     def m_copy_smoothed_state_from(self, other: "SmoothedHighPassCascade") -> bool:
         """Start from other's current smoothed cutoff and Q (filter state is not copied)."""
         try:
-            self.__m_fc.m_set_target(math.log2(other.m_get_smoothed_cutoff_hz()), True)
-            self.__m_q.m_set_target(other.m_get_smoothed_q(), True)
+            log2_hz = math.log2(other.m_get_smoothed_cutoff_hz())
+            cutoff_ok = self.__m_log2_cutoff.m_snap_to(log2_hz)
+            q_ok = self.__m_q_smoother.m_snap_to(other.m_get_smoothed_q())
             self.__m_dirty = True
-            return True
+            return cutoff_ok and q_ok
         except Exception:
             return False
         finally:
@@ -133,10 +138,7 @@ class SmoothedHighPassCascade:
     def m_is_ramping(self) -> bool:
         """Return True while cutoff or Q has not reached its target."""
         try:
-            eps = DspPrimitiveConstants.SNAP_EPSILON
-            fc_moving = abs(self.__m_fc.m_get_current() - self.__m_fc.m_get_target()) > eps
-            q_moving = abs(self.__m_q.m_get_current() - self.__m_q.m_get_target()) > eps
-            return fc_moving or q_moving
+            return not (self.__m_log2_cutoff.m_is_settled() and self.__m_q_smoother.m_is_settled())
         except Exception:
             return False
         finally:
@@ -145,7 +147,7 @@ class SmoothedHighPassCascade:
     def m_get_smoothed_cutoff_hz(self) -> float:
         """Return the current smoothed cutoff in Hz."""
         try:
-            return float(2.0 ** self.__m_fc.m_get_current())
+            return float(2.0 ** self.__m_log2_cutoff.m_get_current())
         except Exception:
             return 0.0
         finally:
@@ -154,7 +156,7 @@ class SmoothedHighPassCascade:
     def m_get_smoothed_q(self) -> float:
         """Return the current smoothed effective Q."""
         try:
-            return self.__m_q.m_get_current()
+            return self.__m_q_smoother.m_get_current()
         except Exception:
             return 0.0
         finally:
@@ -180,12 +182,13 @@ class SmoothedHighPassCascade:
                 return self.__m_cascade.m_process_into(src[:count], dst[:count])
             step = self.__m_sub_block
             for off in range(0, count, step):
-                m = min(step, count - off)
-                self.__m_fc.m_advance(m)
-                self.__m_q.m_advance(m)
+                step_len = min(step, count - off)
+                self.__m_log2_cutoff.m_advance(step_len)
+                self.__m_q_smoother.m_advance(step_len)
                 if not self.__m_rebuild():
                     raise RuntimeError("High-pass design failed")
-                self.__m_cascade.m_process_into(src[off : off + m], dst[off : off + m])
+                part = slice(off, off + step_len)
+                self.__m_cascade.m_process_into(src[part], dst[part])
             return count
         except Exception as exc:
             raise RuntimeError("SmoothedHighPassCascade.m_process_into failed") from exc
@@ -195,11 +198,12 @@ class SmoothedHighPassCascade:
     def m_reset(self) -> bool:
         """Zero filter state and snap smoothers to their targets."""
         try:
-            self.__m_fc.m_set_target(self.__m_fc.m_get_target(), True)
-            self.__m_q.m_set_target(self.__m_q.m_get_target(), True)
+            cutoff = self.__m_log2_cutoff
+            cutoff_ok = cutoff.m_snap_to(cutoff.m_get_target())
+            q_ok = self.__m_q_smoother.m_snap_to(self.__m_q_smoother.m_get_target())
             self.__m_dirty = True
-            self.__m_cascade.m_reset()
-            return self.__m_rebuild()
+            cleared = self.__m_cascade.m_reset()
+            return self.__m_rebuild() and cutoff_ok and q_ok and cleared
         except Exception:
             return False
         finally:

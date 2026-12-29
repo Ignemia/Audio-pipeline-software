@@ -17,6 +17,6 @@ class DspErrorText:
             result = text[: NodeFaultConstants.MAX_ERROR_TEXT_CHARS]
             return result
         except Exception:
-            return "Exception: formatting failed"
+            return NodeFaultConstants.MSG_FORMATTING_FAILED
         finally:
             pass

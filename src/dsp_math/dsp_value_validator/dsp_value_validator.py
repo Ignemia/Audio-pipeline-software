@@ -1,9 +1,13 @@
 """Strict parameter value parsing and validation."""
 
 import math
+from enum import Enum
+from typing import TypeVar
 
 from src.dsp_core import ServiceResult, StatusCode
 from src.dsp_math.dsp_primitive_constants import DspPrimitiveConstants
+
+E = TypeVar("E", bound=Enum)
 
 
 class DspValueValidator:
@@ -58,6 +62,26 @@ class DspValueValidator:
             if stripped not in allowed:
                 return ServiceResult.s_Err(err_msg, code=StatusCode.INVALID_PARAMETER)
             return ServiceResult.s_Ok(stripped)
+        except Exception as exc:
+            return ServiceResult.s_Err(f"{err_msg}: {exc}", code=StatusCode.ERROR)
+        finally:
+            pass
+
+    @staticmethod
+    def s_ParseEnum(
+        val: object,
+        enum_type: type[E],
+        err_msg: str = DspPrimitiveConstants.MSG_INVALID_CHOICE,
+    ) -> ServiceResult[E]:
+        """Return the member of enum_type whose text value is val, spaces around it ignored."""
+        try:
+            if not isinstance(val, str):
+                return ServiceResult.s_Err(err_msg, code=StatusCode.INVALID_PARAMETER)
+            stripped = val.strip()
+            for member in enum_type:
+                if member.value == stripped:
+                    return ServiceResult.s_Ok(member)
+            return ServiceResult.s_Err(err_msg, code=StatusCode.INVALID_PARAMETER)
         except Exception as exc:
             return ServiceResult.s_Err(f"{err_msg}: {exc}", code=StatusCode.ERROR)
         finally:

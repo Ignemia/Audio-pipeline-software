@@ -14,9 +14,13 @@ class TestTimesAndLoad:
         try:
             assert DspUnitConverter.s_MsToSamples(10.0, 48000) == 480
             assert DspUnitConverter.s_MsToSamples(2.7, 44100) == 119
+            assert DspUnitConverter.s_MsToSampleSpan(5.0, 44100) == 220.5
+            assert DspUnitConverter.s_PowerToDbArray(np.array([0.01])).tolist() == [-20.0]
+            assert DspUnitConverter.s_ExponentialDecay(np.zeros(1), 4.0).tolist() == [1.0]
             assert DspUnitConverter.s_MsToSamples(0.0, 48000) == 0
             assert DspUnitConverter.s_MsToSamples(-5.0, 48000) == 0
-            assert DspUnitConverter.s_MsToSamples(float("nan"), 48000) == 0
+            with pytest.raises(RuntimeError):
+                DspUnitConverter.s_MsToSamples(float("nan"), 48000)
         except Exception:
             raise
         finally:

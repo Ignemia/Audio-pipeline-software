@@ -4,6 +4,7 @@ import json
 from pathlib import Path
 
 from src.dsp_cli import CliArgumentParser, CliExitCode, NodeCliRunner, NodeSettingsLoader
+from src.dsp_core import NodeConfigMode
 from src.dsp_nodes.eq import EqNode, EqParamKeys
 from src.dsp_nodes.gate import GateParamKeys, NoiseGateNode
 from tests.golden import GoldenSignalFactory
@@ -36,7 +37,7 @@ class TestSettingsAndArguments:
                 assert res.m_is_ok()
                 settings = res.m_get_data()
                 assert settings is not None
-                assert settings.m_mode == "adv"
+                assert settings.m_mode == NodeConfigMode.ADVANCED
                 assert settings.m_params == {"thresh": -40.0}
         except Exception:
             raise

@@ -5,7 +5,7 @@ from pathlib import Path
 
 from src.dsp_cli.cli_constants import CliConstants
 from src.dsp_cli.node_settings import NodeSettings
-from src.dsp_core import AudioNode, NodeConfigMode, ServiceResult, StatusCode
+from src.dsp_core import AudioNode, DspBaseConstants, NodeConfigMode, ServiceResult, StatusCode
 
 
 class NodeSettingsLoader:
@@ -16,9 +16,9 @@ class NodeSettingsLoader:
         """Return ServiceResult[NodeSettings]; None path yields node defaults."""
         try:
             if path is None:
-                return ServiceResult.s_Ok(NodeSettings(enabled=True, mode=None, params={}))
+                return ServiceResult.s_Ok(NodeSettings(m_enabled=True, m_mode=None, m_params={}))
             try:
-                raw = json.loads(path.read_text(encoding=CliConstants.ENCODING))
+                raw = json.loads(path.read_text(encoding=CliConstants.SETTINGS_ENCODING))
             except (OSError, ValueError) as exc:
                 return ServiceResult.s_Err(
                     f"{CliConstants.MSG_SETTINGS_UNREADABLE}: {exc}",
@@ -34,7 +34,12 @@ class NodeSettingsLoader:
                     f"{CliConstants.MSG_SETTINGS_NODE_MISSING}: {node_id}",
                     code=StatusCode.INVALID_PARAMETER,
                 )
-            return NodeSettingsLoader.c_ParseNodeObject(node_obj)
+            parsed = NodeSettingsLoader.c_ParseNodeObject(node_obj)
+            settings = parsed.m_get_data()
+            if settings is not None:
+                for old_name in DspBaseConstants.REMOVED_PARAMS.get(node_id, ()):
+                    settings.m_params.pop(old_name, None)
+            return parsed
         except Exception as exc:
             return ServiceResult.s_Err(str(exc), code=StatusCode.ERROR)
         finally:
@@ -58,36 +63,42 @@ class NodeSettingsLoader:
     def c_ParseNodeObject(obj: dict) -> ServiceResult[NodeSettings]:
         """Split meta keys from parameters."""
         try:
+            switched = obj.get(CliConstants.SETTINGS_ENABLED_KEY)
+            bypassed = obj.get(CliConstants.SETTINGS_BYPASSED_KEY)
+            flags = (switched, bypassed)
+            if any(flag is not None and not isinstance(flag, bool) for flag in flags):
+                return ServiceResult.s_Err(  # 0 or "false" must not leave the node running
+                    CliConstants.MSG_SETTINGS_INVALID_FLAG, code=StatusCode.INVALID_PARAMETER
+                )
             enabled = True
-            if isinstance(obj.get(CliConstants.SETTINGS_ENABLED_KEY), bool):
-                enabled = bool(obj[CliConstants.SETTINGS_ENABLED_KEY])
-            elif isinstance(obj.get(CliConstants.SETTINGS_BYPASSED_KEY), bool):
-                enabled = not bool(obj[CliConstants.SETTINGS_BYPASSED_KEY])
-            mode = obj.get(CliConstants.SETTINGS_MODE_KEY)
-            if mode is not None and mode not in (
-                CliConstants.MODE_BASIC,
-                CliConstants.MODE_ADVANCED,
-            ):
+            if switched is not None:
+                enabled = switched
+            elif bypassed is not None:
+                enabled = not bypassed
+            mode_text = obj.get(CliConstants.SETTINGS_MODE_KEY)
+            try:
+                mode = NodeConfigMode(mode_text) if mode_text is not None else None
+            except ValueError:
                 return ServiceResult.s_Err(
                     CliConstants.MSG_SETTINGS_INVALID_MODE, code=StatusCode.INVALID_PARAMETER
                 )
             nested = obj.get(CliConstants.SETTINGS_PARAMS_KEY)
             if isinstance(nested, dict):
-                params = {str(k): v for k, v in nested.items()}
+                params = {str(key): value for key, value in nested.items()}
             else:
                 params = {
-                    str(k): v
-                    for k, v in obj.items()
-                    if k not in CliConstants.SETTINGS_META_KEYS
+                    str(key): value
+                    for key, value in obj.items()
+                    if key not in CliConstants.SETTINGS_META_KEYS
                 }
-            return ServiceResult.s_Ok(NodeSettings(enabled=enabled, mode=mode, params=params))
+            return ServiceResult.s_Ok(NodeSettings(m_enabled=enabled, m_mode=mode, m_params=params))
         except Exception as exc:
             return ServiceResult.s_Err(str(exc), code=StatusCode.ERROR)
         finally:
             pass
 
     @staticmethod
-    def s_KnownKeys(param_keys: type) -> set[str]:
+    def c_KnownKeys(param_keys: type) -> set[str]:
         """Collect every string value declared on a ParamKeys class."""
         try:
             return {
@@ -104,8 +115,8 @@ class NodeSettingsLoader:
     def s_ValidateKeys(settings: NodeSettings, param_keys: type) -> ServiceResult[bool]:
         """Reject parameter names the node does not define."""
         try:
-            known = NodeSettingsLoader.s_KnownKeys(param_keys)
-            unknown = sorted(k for k in settings.m_params if k not in known)
+            known = NodeSettingsLoader.c_KnownKeys(param_keys)
+            unknown = sorted(key for key in settings.m_params if key not in known)
             if unknown:
                 return ServiceResult.s_Err(
                     f"{CliConstants.MSG_SETTINGS_UNKNOWN_KEY}: {', '.join(unknown)}. "
@@ -123,7 +134,6 @@ class NodeSettingsLoader:
     def s_Apply(node: AudioNode, settings: NodeSettings) -> ServiceResult[bool]:
         """Validate mode, enabled flag, and parameters as a batch, then apply them."""
         try:
-            mode = NodeConfigMode(settings.m_mode) if settings.m_mode is not None else None
             errors: list[str] = []
             for key, value in settings.m_params.items():
                 checked = node.m_validate_parameter(key, value)
@@ -139,7 +149,7 @@ class NodeSettingsLoader:
                     data=False,
                 )
             applied = node.m_apply_parameter_batch(
-                settings.m_params, enabled=settings.m_enabled, mode=mode
+                settings.m_params, enabled=settings.m_enabled, mode=settings.m_mode
             )
             if applied.m_is_err():
                 return ServiceResult.s_Err(

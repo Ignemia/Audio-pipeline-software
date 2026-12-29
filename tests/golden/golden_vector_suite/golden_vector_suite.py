@@ -15,14 +15,14 @@ from src.dsp_math import (
 )
 from src.dsp_nodes.aec import EchoCancellationNode
 from src.dsp_nodes.compressor import CompressorNode
-from src.dsp_nodes.denoise import DenoiseParamKeys
+from src.dsp_nodes.denoise import DenoiseConstants, DenoiseParamKeys
 from src.dsp_nodes.eq import EqNode
 from src.dsp_nodes.gate import NoiseGateNode
 from src.dsp_nodes.highpass import HighPassFilterNode
 from src.dsp_nodes.limiter import PeakLimiterNode
 from src.dsp_nodes.mic_input import MicInputNode
 from src.dsp_nodes.passthrough import PassthroughAudioNode
-from src.dsp_nodes.speech_gate import SpeechGateNode, VadExecutionMode
+from src.dsp_nodes.speech_gate import SpeechGateNode
 from src.dsp_nodes.virtual_output import VirtualOutputNode
 from tests.golden.golden_constants import GoldenConstants
 from tests.golden.golden_signal_factory import GoldenSignalFactory
@@ -212,7 +212,7 @@ class GoldenVectorSuite:
             pass_out = PassthroughAudioNode(
                 node_id="output", name="Virtual Output", sample_rate=sr
             )
-            pass_out.m_set_parameter("gain", GoldenConstants.PASS_OUT_GAIN_DB)
+            pass_out.m_set_parameter("trim", GoldenConstants.PASS_OUT_GAIN_DB)
             pass_out.m_set_parameter("outputCap", GoldenConstants.PASS_OUT_CAP_DB)
             cases[prefix + GoldenConstants.PASS_OUT_CASE] = GoldenVectorSuite.c_RunNodeBlocks(
                 pass_out, noise
@@ -308,15 +308,12 @@ class GoldenVectorSuite:
 
     @staticmethod
     def s_SpeechGateCases() -> dict[str, np.ndarray]:
-        """Golden output of the SYNCHRONOUS speech_gate on the heuristic runner (append-only)."""
+        """Golden output of the inline speech_gate on the heuristic runner (append-only)."""
         try:
             seg = GoldenConstants.SPEECH_GATE_SEGMENT
             vocal = GoldenSignalFactory.s_VocalLike(GoldenConstants.NODE_SAMPLES)[:seg]
             signal = np.concatenate([vocal, np.zeros(seg, dtype=np.float32), vocal])
-            node = SpeechGateNode(
-                sample_rate=GoldenConstants.SAMPLE_RATE,
-                execution_mode=VadExecutionMode.SYNCHRONOUS,
-            )
+            node = SpeechGateNode(sample_rate=GoldenConstants.SAMPLE_RATE)
             backend = {
                 GoldenConstants.SPEECH_GATE_BACKEND_KEY: GoldenConstants.SPEECH_GATE_BACKEND_VALUE
             }
@@ -335,7 +332,10 @@ class GoldenVectorSuite:
             engine = FakeDenoiseEngine(gain=GoldenConstants.DENOISE_ENGINE_GAIN)
             node = DenoiseHarness.s_Make(
                 FakeDenoiseEngineFactory(engine),
-                {DenoiseParamKeys.LIMIT: GoldenConstants.DENOISE_LIMIT_DB},
+                {
+                    DenoiseParamKeys.LIMIT: GoldenConstants.DENOISE_LIMIT_DB,
+                    DenoiseParamKeys.STABILITY_MS: DenoiseConstants.MIN_STABILITY_MS,
+                },
             )
             vocal = GoldenSignalFactory.s_VocalLike(GoldenConstants.NODE_SAMPLES)
             out = GoldenVectorSuite.c_RunNodeBlocks(node, vocal)

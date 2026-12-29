@@ -7,6 +7,7 @@ class NodeFaultConstants:
     CONSECUTIVE_FAILURE_LIMIT: int = 8
     MAX_ERROR_TEXT_CHARS: int = 200
     NO_ERROR_TEXT: str = ""
+    MSG_FORMATTING_FAILED: str = "Exception: formatting failed"
     NEVER_NS: int = 0
     KEY_NODE_ID: str = "node_id"
     KEY_BYPASSED: str = "bypassed"

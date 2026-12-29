@@ -1,5 +1,6 @@
 """Sawtooth-free FIFO fill seen by a block consumer (Adriaensen 2012, research section 3.4)."""
 
+from src.dsp_math.clock_drift_constants import ClockDriftConstants
 from src.dsp_math.dsp_constants import DspConstants
 
 
@@ -15,13 +16,15 @@ class ConsumerPhaseFillEstimator:
     no longer depends on when in the period the producer looks.
     """
 
-    MAX_PHASE: float = 1.5
-    MID_PHASE: float = 0.5
+    MAX_PHASE: float = ClockDriftConstants.DLL_MAX_PROGRESS
+    MID_PHASE: float = DspConstants.HALF  # the middle of the period, not a tuning value
 
     def __init__(self, sample_rate: int = 0) -> None:
         """Bind the consumer sample rate (0 = estimate disabled, raw fill returned)."""
         try:
-            self.__m_rate: float = float(max(0, sample_rate))
+            self.__m_rate: float = DspConstants.ZERO
+            if not self.m_configure(sample_rate):
+                raise ValueError(f"Invalid sample rate {sample_rate}")
         except Exception as exc:
             raise RuntimeError(f"Failed initializing ConsumerPhaseFillEstimator: {exc}") from exc
         finally:

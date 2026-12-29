@@ -2,7 +2,7 @@
 
 
 class VadStatusKeys:
-    """One home for the status dictionary keys shared by node, health block and hook status."""
+    """One home for the status dictionary keys the node answers and the host reads."""
 
     NODE_ID: str = "node_id"
     ACTIVE: str = "active"
@@ -11,5 +11,7 @@ class VadStatusKeys:
     BACKEND: str = "backend"
     MODEL_LOADED: str = "model_loaded"
     VAD_FAULT: str = "vad_fault"
-    CLIENTS: str = "clients"
-    HEALTH_NODE_KEYS: tuple[str, ...] = (NODE_ID, BACKEND, MODEL_LOADED, VAD_FAULT)
+    SEQ: str = "seq"
+    REASON: str = "reason"
+    TIMESTAMP_NS: str = "timestamp_ns"
+    SPEAKER_ID: str = "speaker_id"

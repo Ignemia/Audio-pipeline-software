@@ -7,11 +7,12 @@ import numpy as np
 
 from src.dsp_cli.audio_clip import AudioClip
 from src.dsp_cli.cli_constants import CliConstants
+from src.dsp_cli.cli_report_keys import CliReportKeys
 from src.dsp_cli.level_summary import LevelSummary
 from src.dsp_cli.node_settings import NodeSettings
 from src.dsp_cli.render_result import RenderResult
-from src.dsp_core import ServiceResult, StatusCode
-from src.dsp_math import DspUnitConverter, LevelMeter
+from src.dsp_core import DspBaseConstants, ServiceResult, StatusCode
+from src.dsp_math import LevelMeter
 
 
 class CliReportWriter:
@@ -22,14 +23,14 @@ class CliReportWriter:
         """Peak and RMS across all channels in dBFS."""
         try:
             stacked = np.stack(clip.m_channels, axis=0).astype(np.float64)
-            peak = float(np.max(np.abs(stacked))) if stacked.size else 0.0
-            rms = LevelMeter.s_Rms(stacked, dtype=np.float64) if stacked.size else 0.0
             return LevelSummary(
-                DspUnitConverter.s_LinearToDb(peak),
-                DspUnitConverter.s_LinearToDb(rms),
+                LevelMeter.s_PeakDbfs(stacked),
+                LevelMeter.s_RmsDbfs(stacked, dtype=np.float64),
             )
         except Exception:
-            return LevelSummary(-120.0, -120.0)
+            return LevelSummary(
+                DspBaseConstants.SILENCE_DBFS, DspBaseConstants.SILENCE_DBFS
+            )
         finally:
             pass
 
@@ -71,19 +72,19 @@ class CliReportWriter:
         """Write the JSON report."""
         try:
             payload = {
-                "node": node_id,
-                "sample_rate": source.m_sample_rate,
-                "frames": source.m_get_frames(),
-                "channels": source.m_get_channel_count(),
-                "input": CliReportWriter.s_Measure(source).m_to_dict(),
-                "output": CliReportWriter.s_Measure(result.m_clip).m_to_dict(),
-                "settings": {
-                    "enabled": settings.m_enabled,
-                    "mode": settings.m_mode,
-                    "params": settings.m_params,
+                CliReportKeys.NODE: node_id,
+                CliReportKeys.SAMPLE_RATE: source.m_sample_rate,
+                CliReportKeys.FRAMES: source.m_get_frames(),
+                CliReportKeys.CHANNELS: source.m_get_channel_count(),
+                CliReportKeys.INPUT: CliReportWriter.s_Measure(source).m_to_dict(),
+                CliReportKeys.OUTPUT: CliReportWriter.s_Measure(result.m_clip).m_to_dict(),
+                CliReportKeys.SETTINGS: {
+                    CliReportKeys.ENABLED: settings.m_enabled,
+                    CliReportKeys.MODE: None if settings.m_mode is None else settings.m_mode.value,
+                    CliReportKeys.PARAMS: settings.m_params,
                 },
-                "telemetry": result.m_telemetry,
-                "warnings": result.m_warnings,
+                CliReportKeys.TELEMETRY: result.m_telemetry,
+                CliReportKeys.WARNINGS: result.m_warnings,
             }
             try:
                 path.write_text(
@@ -92,7 +93,7 @@ class CliReportWriter:
                 )
             except OSError as exc:
                 return ServiceResult.s_Err(
-                    f"{CliConstants.MSG_WAV_WRITE}: {path} ({exc})",
+                    f"{CliConstants.MSG_REPORT_WRITE}: {path} ({exc})",
                     code=StatusCode.ERROR,
                     data=False,
                 )

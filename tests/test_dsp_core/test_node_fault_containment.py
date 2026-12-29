@@ -1,6 +1,7 @@
 """AudioNode fault containment: fail-over output, circuit breaker, half-open re-arm."""
 
 import numpy as np
+import pytest
 
 from tests.support.failing_node import FailingNode
 from tests.support.fault_test_constants import FaultTestConstants
@@ -10,6 +11,7 @@ from tests.test_dsp_core.utils import Dsp_Fault_Tone
 class TestAudioNodeContainment:
     """AudioNode.process never raises and degrades per block, then per node."""
 
+    @pytest.mark.expects_node_faults
     def test_failing_block_passes_input_through_instead_of_raising(self) -> None:
         """Verify single block error falls back to passthrough without raising."""
         try:
@@ -24,6 +26,7 @@ class TestAudioNodeContainment:
         finally:
             pass
 
+    @pytest.mark.expects_node_faults
     def test_trips_then_skips_core_until_params_change(self) -> None:
         """Verify tripped node skips core execution until a parameter update rearms it."""
         try:
@@ -51,6 +54,7 @@ class TestAudioNodeContainment:
         finally:
             pass
 
+    @pytest.mark.expects_node_faults
     def test_half_open_trial_failure_retrips_immediately(self) -> None:
         """Verify failing during half-open trial re-trips the breaker immediately."""
         try:
@@ -68,6 +72,7 @@ class TestAudioNodeContainment:
         finally:
             pass
 
+    @pytest.mark.expects_node_faults
     def test_reset_closes_the_breaker(self) -> None:
         """Verify m_reset closes an open fault breaker."""
         try:

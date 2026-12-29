@@ -103,14 +103,22 @@ class HighPassSlopeCrossfader:
         finally:
             pass
 
-    def m_request_order(self, order: int, primed: bool) -> bool:
-        """Change order: immediately when not primed, else by crossfade (latched if busy)."""
+    def m_set_order_now(self, order: int) -> bool:
+        """Change order at once and clear the filter; for a cascade that has played nothing."""
         try:
             active = self.__m_engines[self.__m_active]
-            if not primed:
-                self.__m_fader.m_reset()
-                self.__m_pending = self.NO_PENDING
-                return active.m_set_order(order) and active.m_reset()
+            cancelled = self.__m_fader.m_reset()
+            self.__m_pending = self.NO_PENDING
+            return active.m_set_order(order) and active.m_reset() and cancelled
+        except Exception:
+            return False
+        finally:
+            pass
+
+    def m_fade_to_order(self, order: int) -> bool:
+        """Change order by crossfade; the order is latched while a fade is running."""
+        try:
+            active = self.__m_engines[self.__m_active]
             if self.__m_fader.m_is_active():
                 self.__m_pending = order
                 return True
@@ -132,21 +140,27 @@ class HighPassSlopeCrossfader:
             pass
 
     def m_process_into(self, src: np.ndarray, dst: np.ndarray, count: int) -> int:
-        """Filter src[:count] into dst[:count], blending the outgoing cascade while fading."""
+        """Filter src[:count] into dst[:count], blending the outgoing cascade while fading.
+
+        src and dst may be the same array.
+        """
         try:
             if count <= 0:
                 return 0
-            self.__m_engines[self.__m_active].m_process_into(src, dst, count)
+            active = self.__m_engines[self.__m_active]
             if not self.__m_fader.m_is_active():
+                active.m_process_into(src, dst, count)
                 return count
             self.__m_old_buf = ScratchBuffer.s_Ensure(self.__m_old_buf, count)
             old = self.__m_old_buf[:count]
+            # The outgoing filter reads first: the incoming one may overwrite src.
             self.__m_engines[1 - self.__m_active].m_process_into(src, old, count)
+            active.m_process_into(src, dst, count)
             remaining = self.__m_fader.m_blend_into(old, dst, dst, count)
             if remaining == 0 and self.__m_pending != self.NO_PENDING:
                 pending = self.__m_pending
                 self.__m_pending = self.NO_PENDING
-                self.m_request_order(pending, True)
+                self.m_fade_to_order(pending)
             return count
         except Exception as exc:
             raise RuntimeError("HighPassSlopeCrossfader.m_process_into failed") from exc
@@ -156,9 +170,9 @@ class HighPassSlopeCrossfader:
     def m_reset(self) -> bool:
         """Cancel any fade, apply a latched order, zero both cascades and snap their smoothers."""
         try:
-            self.__m_fader.m_reset()
+            cancelled = self.__m_fader.m_reset()
             ok = self.__m_apply_pending_order()
-            return all(e.m_reset() for e in self.__m_engines) and ok
+            return all(e.m_reset() for e in self.__m_engines) and ok and cancelled
         except Exception:
             return False
         finally:

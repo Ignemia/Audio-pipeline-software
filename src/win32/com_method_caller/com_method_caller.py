@@ -11,7 +11,7 @@ class ComMethodCaller:
     SLOT_RELEASE: int = 2
 
     @staticmethod
-    def s_GetVtableFn(
+    def s_ResolveMethod(
         com_object_pointer: ctypes.c_void_p,
         slot_index: int,
         return_type: Any,
@@ -40,7 +40,7 @@ class ComMethodCaller:
     ) -> int:
         """Invoke a COM slot that returns an HRESULT integer (-1 on any failure)."""
         try:
-            slot_function = ComMethodCaller.s_GetVtableFn(
+            slot_function = ComMethodCaller.s_ResolveMethod(
                 com_object_pointer, slot_index, ctypes.c_long, argument_types
             )
             if not callable(slot_function):
@@ -58,7 +58,7 @@ class ComMethodCaller:
         try:
             if com_object_pointer is None or not getattr(com_object_pointer, "value", None):
                 return False
-            release_function = ComMethodCaller.c_GetReleaseFn(com_object_pointer)
+            release_function = ComMethodCaller.c_ResolveRelease(com_object_pointer)
             if release_function is None or not callable(release_function):
                 return False
             callable_release = cast(Callable[..., int], release_function)
@@ -70,10 +70,10 @@ class ComMethodCaller:
             pass
 
     @staticmethod
-    def c_GetReleaseFn(com_object_pointer: ctypes.c_void_p) -> Any:
+    def c_ResolveRelease(com_object_pointer: ctypes.c_void_p) -> Any:
         """Resolve the IUnknown::Release slot function, or None if it cannot be resolved."""
         try:
-            return ComMethodCaller.s_GetVtableFn(
+            return ComMethodCaller.s_ResolveMethod(
                 com_object_pointer,
                 ComMethodCaller.SLOT_RELEASE,
                 ctypes.c_ulong,

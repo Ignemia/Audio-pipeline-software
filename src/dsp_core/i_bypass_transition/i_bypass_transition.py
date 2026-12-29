@@ -1,6 +1,7 @@
 """Strategy: how an AudioNode moves between its processed and its bypassed output."""
 
 from abc import ABC, abstractmethod
+from collections.abc import Callable
 
 import numpy as np
 
@@ -29,6 +30,35 @@ class IBypassTransition(ABC):
     def m_finish_block(self, dry: np.ndarray, wet: np.ndarray) -> np.ndarray:
         """Return the block to output: dry (node input), wet (node output), or their blend."""
         ...
+
+    def m_pass(self, dry: np.ndarray) -> np.ndarray:
+        """Return the block to output after PASSTHROUGH: the node input."""
+        try:
+            return dry
+        except Exception:
+            return dry
+        finally:
+            pass
+
+    def m_cover_fault(
+        self,
+        dry: np.ndarray,
+        delay_samples: int,
+        fallback: Callable[[np.ndarray], np.ndarray],
+    ) -> np.ndarray:
+        """Return the output of a block in which the node failed, and end any transition.
+
+        fallback makes the node input safe to play. delay_samples is how far the node's output
+        is behind its input; a transition that ignores it, as this one, jumps in time.
+        """
+        try:
+            del delay_samples  # only a transition that stores the input can use it
+            self.m_reset()
+            return fallback(dry)
+        except Exception:
+            return fallback(dry)
+        finally:
+            pass
 
     @abstractmethod
     def m_force_resume(self) -> bool:

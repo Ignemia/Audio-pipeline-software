@@ -62,7 +62,7 @@ class TestResumeAfterGap:
             assert graph.m_replace_edges(through).m_is_ok()
             silence = np.zeros(B.BLOCK, dtype=np.float32)
             peaks = [
-                float(np.max(np.abs(pipe.m_process_block(silence.copy()).m_get_master_buffer())))
+                float(np.max(np.abs(pipe.m_process_block(silence.copy()).m_master_buffer)))
                 for _ in range(SILENT_BLOCKS)
             ]
             assert max(peaks) < PEAK_LIMIT, peaks
@@ -87,11 +87,58 @@ class TestResumeAfterGap:
                 pipe.m_process_block(self.c_Loud(i))
             assert pipe.m_set_audition_selection(solo).m_is_ok()
             heard = np.concatenate(
-                [pipe.m_process_block(silence.copy()).m_get_monitor_buffer().copy()
+                [pipe.m_process_block(silence.copy()).m_monitor_buffer.copy()
                  for _ in range(SILENT_BLOCKS)]
             )
             # the first 5 ms still fade out of the master chain, whose own filter rings on
             assert float(np.max(np.abs(heard[CROSSFADE_SAMPLES:]))) < PEAK_LIMIT
+        except Exception:
+            raise
+        finally:
+            pass
+
+    @pytest.mark.parametrize("node_id", [NodeIds.HPF, NodeIds.LIMITER, NodeIds.AEC])
+    def test_solo_replays_nothing_after_an_audio_restart(self, node_id: str) -> None:
+        """No block passes while audio stands still, so the clone has to be cleared at the start."""
+        try:
+            _, pipe = self.c_Rig(node_id)
+            solo = AuditionSelection.s_FromNodeIds([node_id])
+            assert pipe.m_set_audition_selection(solo).m_is_ok()
+            for i in range(LOUD_BLOCKS):
+                pipe.m_process_block(self.c_Loud(i))
+            assert pipe.m_update_sample_rate(B.FS).m_is_ok()
+            silence = np.zeros(B.BLOCK, dtype=np.float32)
+            peaks = [
+                float(np.max(np.abs(pipe.m_process_block(silence.copy()).m_monitor_buffer)))
+                for _ in range(SILENT_BLOCKS)
+            ]
+            assert max(peaks) < PEAK_LIMIT, peaks
+        except Exception:
+            raise
+        finally:
+            pass
+
+    @pytest.mark.parametrize("node_id", [NodeIds.HPF, NodeIds.LIMITER, NodeIds.AEC])
+    @pytest.mark.parametrize("is_prepared", [True, False])
+    def test_leaving_solo_starts_from_the_sound_heard_before(
+        self, node_id: str, is_prepared: bool
+    ) -> None:
+        """The fade begins with the clone the listener hears, not with one that knows no sound."""
+        try:
+            _, pipe = self.c_Rig(node_id)
+            solo = AuditionSelection.s_FromNodeIds([node_id])
+            assert pipe.m_set_audition_selection(solo).m_is_ok()
+            before = self.c_Loud(0)
+            for i in range(LOUD_BLOCKS):
+                before = pipe.m_process_block(self.c_Loud(i)).m_monitor_buffer.copy()
+            master = AuditionSelection()
+            if is_prepared:
+                assert pipe.m_switch_audition(master, lambda select: select()).m_is_ok()
+            else:
+                assert pipe.m_set_audition_selection(master).m_is_ok()
+            after = pipe.m_process_block(self.c_Loud(LOUD_BLOCKS)).m_monitor_buffer
+            normal_step = float(np.max(np.abs(np.diff(before))))
+            assert abs(float(after[0] - before[-1])) < 2.0 * normal_step
         except Exception:
             raise
         finally:
