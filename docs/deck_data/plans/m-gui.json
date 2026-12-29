@@ -15,13 +15,13 @@
       "change": "new",
       "layer": "config",
       "module": "src/config/settings_folder_migrator/settings_folder_migrator.py",
-      "doc": "Copies the settings of the former name; the old folder is only read.",
+      "doc": "Copies the settings of the former name; the old folder is only read. c_IsFile was removed later.",
       "attributes": [],
       "methods": [
         {
           "name": "s_Migrate",
-          "signature": "(old_dir: Path, new_dir: Path) -> ServiceResult[bool]",
-          "doc": "True when copied, False when nothing was due; on error, data is True only when old_dir has settings to preserve."
+          "signature": "(old_dir: Path, new_dir: Path) -> ServiceResult[FolderMoveOutcome]",
+          "doc": "Copy every settings file once; the data says what happened, an error why it failed."
         },
         {
           "name": "c_OldHasSettings",
@@ -39,18 +39,13 @@
           "doc": "True when a directory entry exists via lstat; OSError when unreadable."
         },
         {
-          "name": "c_IsFile",
-          "signature": "(path: Path) -> bool",
-          "doc": "False when there is no file; OSError when unreadable."
-        },
-        {
           "name": "c_Mark",
           "signature": "(new_dir: Path) -> ServiceResult[bool]",
           "doc": "Note that the copy happened; error result says why it could not."
         },
         {
           "name": "c_Warn",
-          "signature": "(copied: bool, message: str) -> ServiceResult[bool]",
+          "signature": "(outcome: FolderMoveOutcome, message: str) -> ServiceResult[FolderMoveOutcome]",
           "doc": "Build a warning result for the caller to log."
         },
         {
@@ -62,6 +57,21 @@
           "name": "c_FilesInOrder",
           "signature": "(folder: Path) -> list[Path]",
           "doc": "Kept older files, settings, then backup."
+        },
+        {
+          "name": "s_ChooseSource",
+          "signature": "(former_dirs: tuple[Path, ...]) -> Path",
+          "doc": "Return the newest folder an earlier version has used; the oldest when none was."
+        },
+        {
+          "name": "c_Plan",
+          "signature": "(old_dir: Path, new_dir: Path) -> ServiceResult[FolderMovePlan]",
+          "doc": "Decide what to do; for an unreadable folder the message says what went wrong."
+        },
+        {
+          "name": "c_Copy",
+          "signature": "(old_dir: Path, new_dir: Path) -> ServiceResult[FolderMoveOutcome]",
+          "doc": "Copy the files of the old folder into the new one and mark it."
         }
       ]
     },
@@ -75,9 +85,9 @@
       "attributes": [],
       "methods": [
         {
-          "name": "s_ResolveFormerConfigDir",
-          "signature": "() -> Path",
-          "doc": "Folder of the former name."
+          "name": "s_ResolveFormerConfigDirs",
+          "signature": "() -> tuple[Path, ...]",
+          "doc": "Return the folders earlier versions used, the newest first."
         },
         {
           "name": "s_ResolveEnvironmentDir",
@@ -85,9 +95,9 @@
           "doc": "Folder an environment variable names."
         },
         {
-          "name": "c_AppDir",
+          "name": "c_PlatformDir",
           "signature": "(app_dir_name: str) -> Path",
-          "doc": "Per-user folder of the operating system."
+          "doc": "Return the folder the operating system's own convention gives this application name."
         }
       ]
     },
@@ -102,7 +112,7 @@
       "methods": [
         {
           "name": "m_create_settings_repository",
-          "signature": "() -> ISettingsRepository",
+          "signature": "(defaults: DefaultDocumentSource) -> ISettingsRepository",
           "doc": "Repository for this run."
         },
         {
@@ -139,12 +149,12 @@
       "change": "new",
       "layer": "config",
       "module": "src/config/canvas_layout_upgrader/canvas_layout_upgrader.py",
-      "doc": "Moves saved layouts to the larger node cards.",
+      "doc": "Moves saved layouts to the larger node cards. It is one ISettingsUpgradeStep now (s_Upgrade).",
       "attributes": [],
       "methods": [
         {
-          "name": "s_UpgradeV8ToV9",
-          "signature": "(upgraded: dict[str, object]) -> bool",
+          "name": "s_Upgrade",
+          "signature": "(document: dict[str, object]) -> bool",
           "doc": "Spread a saved layout, or arrange it anew."
         },
         {
@@ -175,7 +185,7 @@
       "change": "edit",
       "layer": "config",
       "module": "src/config/settings_schema_migrator/settings_schema_migrator.py",
-      "doc": "Upgrades old settings step by step, now to schema 9.",
+      "doc": "Upgrades old settings step by step. This task added schema 9; the current version is 11 since later tasks.",
       "attributes": [],
       "methods": [
         {
@@ -191,56 +201,64 @@
       "change": "new",
       "layer": "app",
       "module": "src/app/voice_delay_reporter/voice_delay_reporter.py",
-      "doc": "Total delay of the voice in ms: microphone (at least one block at the microphone's rate) + filters + computing time of one block + output fill and device delay. 0.0 while no sound runs or the wires are incomplete.",
-      "attributes": [
-        "US_PER_MS: float = 1000.0"
-      ],
+      "doc": "Changed by Task 21-007 (m21_t21007.json): lists what delays the voice, node by node, and the total is the sum of that list. The microphone is in the first row and the output device in the last; an error when a part cannot be read.",
+      "attributes": [],
       "methods": [
         {
           "name": "__init__",
-          "signature": "(chain: ChainDelayReporter, engine: AudioEngineService, telemetry: ITelemetryPacketSource) -> None",
-          "doc": "Bind the three sources."
+          "signature": "(estimator: NodeDelayEstimator, engine: AudioEngineService, telemetry: ITelemetryPacketSource) -> None",
+          "doc": "estimator knows how long the filters hold the voice back."
         },
         {
           "name": "c_IsValidMs",
           "signature": "(value: float) -> bool",
-          "doc": "True when value is finite and non-negative."
+          "doc": "Return True when value is a finite, non-negative millisecond measurement."
         },
         {
-          "name": "m_get_total_ms",
-          "signature": "() -> ServiceResult[float]",
-          "doc": "The sum, rounded to one decimal, or an error when any part cannot be read or is invalid."
+          "name": "s_SumMs",
+          "signature": "(rows: tuple[NodeDelayEstimate, ...]) -> float",
+          "doc": "Return the total delay of these rows, rounded to one decimal; 0.0 while no sound runs."
+        },
+        {
+          "name": "m_get_state_fields",
+          "signature": "() -> ServiceResult[dict[str, object]]",
+          "doc": "Return the total delay and its rows for GET /api/state, both from one reading."
+        },
+        {
+          "name": "m_get_rows",
+          "signature": "() -> ServiceResult[tuple[NodeDelayEstimate, ...]]",
+          "doc": "Return the delay of every node in chain order, the devices in the first and last row."
         },
         {
           "name": "__m_fail",
-          "signature": "(reason: str) -> ServiceResult[float]",
+          "signature": "(reason: str) -> ServiceResult[tuple[NodeDelayEstimate, ...]]",
           "doc": "Log the first failure and return the error result."
         },
         {
           "name": "__m_get_input_ms",
-          "signature": "() -> float",
-          "doc": "max(block, reported stream delay)."
+          "signature": "() -> tuple[float, float]",
+          "doc": "Return the microphone's own delay beyond one block, and the block that is waited for."
         },
         {
           "name": "__m_get_output_ms",
-          "signature": "() -> float",
-          "doc": "fill_ms + device_latency_ms while the virtual input streams, else 0.0."
+          "signature": "() -> tuple[float, float]",
+          "doc": "Return the device's own delay and the waiting sound; 0.0 without a virtual input."
         }
       ]
     },
     {
-      "name": "ChainDelayReporter",
+      "name": "NodeDelayEstimator",
       "stereotype": "class",
-      "change": "edit",
+      "change": "existing",
       "layer": "app",
-      "module": "src/app/chain_delay_reporter/chain_delay_reporter.py",
-      "doc": "Delay of the nodes in the running plan: enabled ILatencyReportingNode samples / sample rate. A tripped node counts only if it keeps its delay.",
+      "module": "src/app/node_delay_estimator/node_delay_estimator.py",
+      "doc": "Replaced ChainDelayReporter (Task 21-007): counts the nodes of the running plan, a tripped one like any other; sound devices are not included.",
       "attributes": [],
       "methods": [
         {
-          "name": "m_get_delay_ms",
-          "signature": "() -> ServiceResult[float | None]",
-          "doc": "One decimal; None without a complete path; error on plan or store failure."
+          "name": "m_estimate",
+          "signature": "(computing_ms: float | None) -> ServiceResult[tuple[NodeDelayEstimate, ...]]",
+          "doc": "Return one row per node in chain order; none without a complete path."
         }
       ]
     },
@@ -254,7 +272,7 @@
       "attributes": [],
       "methods": [
         {
-          "name": "m_pop_latest",
+          "name": "m_get_latest",
           "signature": "() -> ServiceResult[PipelineTelemetryPacket]",
           "doc": "Newest."
         }
@@ -314,11 +332,15 @@
       "change": "edit",
       "layer": "audio",
       "module": "src/audio/audio_engine_service/audio_engine_service.py",
-      "doc": "The microphone stream is the public attribute m_input_stream, read for its delay.",
-      "attributes": [
-        "m_input_stream: IManagedAudioStream | None"
-      ],
-      "methods": []
+      "doc": "Gives the delay of the open microphone stream (m_get_input_latency_ms). The public attribute m_input_stream of this task was removed later.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_get_input_latency_ms",
+          "signature": "() -> float",
+          "doc": "Return the delay the open microphone stream reports; 0.0 without a stream."
+        }
+      ]
     },
     {
       "name": "EngineControlController",
@@ -326,13 +348,13 @@
       "change": "edit",
       "layer": "api",
       "module": "src/api/engine_control_controller/engine_control_controller.py",
-      "doc": "GET /api/state also answers voice_delay_ms when a delay source is given and returns OK.",
+      "doc": "GET /api/state also answers voice_delay_ms and node_delays (Task 21-007) when a delay source is given and returns OK.",
       "attributes": [],
       "methods": [
         {
           "name": "__init__",
-          "signature": "(engine: AudioEngineService, discovery: DeviceDiscoveryService, pipeline: AudioPipelineService, recorder: DualTrackRecorderService, browser_stream: BrowserAudioStreamService, state_store: PipelineStateStoreService | None = None, env_policy: RuntimeEnvironmentPolicy | None = None, command_executor: INodeCommandExecutor | None = None, get_voice_delay_ms: Callable[[], ServiceResult[float]] | None = None) -> None",
-          "doc": "get_voice_delay_ms returns the total delay as a ServiceResult."
+          "signature": "(engine: AudioEngineService, pipeline: AudioPipelineService, recorder: DualTrackRecorderService, state_store: ISettingsDocumentStore | None=None, env_policy: RuntimeEnvironmentPolicy | None=None, get_voice_delays: Callable[[], ServiceResult[dict[str, object]]] | None=None, *, write_lock: threading.RLock) -> None",
+          "doc": "get_voice_delays returns the delay fields of the state."
         }
       ]
     },
@@ -347,7 +369,7 @@
       "methods": [
         {
           "name": "__init__",
-          "signature": "(service: UsageProfileService, write_lock: threading.RLock | None = None) -> None",
+          "signature": "(service: UsageProfileService, write_lock: threading.RLock) -> None",
           "doc": "Bind the profile service and shared settings write lock."
         }
       ]
@@ -374,7 +396,7 @@
       "change": "edit",
       "layer": "app",
       "module": "src/app/application_launcher/application_launcher.py",
-      "doc": "Builds VoiceDelayReporter and passes m_get_total_ms to the state route.",
+      "doc": "Built VoiceDelayReporter in this task. The wiring moved later into CoreApiWiring, which passes VoiceDelayReporter.m_get_state_fields to EngineControlController as get_voice_delays.",
       "attributes": [],
       "methods": []
     },
@@ -384,7 +406,7 @@
       "change": "edit",
       "layer": "dsp_core",
       "module": "src/dsp_core/i_latency_reporting_node/i_latency_reporting_node.py",
-      "doc": "Capability of nodes that hold the voice back.",
+      "doc": "Capability of nodes that hold the voice back. m_keeps_delay_when_tripped was removed with Task 21-007.",
       "attributes": [],
       "methods": [
         {
@@ -393,9 +415,9 @@
           "doc": "Delay in samples of the audio device."
         },
         {
-          "name": "m_keeps_delay_when_tripped",
-          "signature": "() -> bool",
-          "doc": "Default False; True when a fault leaves the sound delayed."
+          "name": "m_get_waiting_samples",
+          "signature": "() -> int",
+          "doc": "Return the part of that delay in which the node collects sound for its next step."
         }
       ]
     },
@@ -405,15 +427,9 @@
       "change": "edit",
       "layer": "dsp_nodes",
       "module": "src/dsp_nodes/speech_gate/speech_gate_node/speech_gate_node.py",
-      "doc": "Its fault output goes through the lookahead line too.",
+      "doc": "Its fault output goes through the lookahead line too. m_keeps_delay_when_tripped was removed with Task 21-007: a tripped node is counted like any other.",
       "attributes": [],
-      "methods": [
-        {
-          "name": "m_keeps_delay_when_tripped",
-          "signature": "() -> bool",
-          "doc": "True."
-        }
-      ]
+      "methods": []
     },
     {
       "name": "EchoCancellationNode",
@@ -421,7 +437,7 @@
       "change": "edit",
       "layer": "dsp_nodes",
       "module": "src/dsp_nodes/aec/echo_cancellation_node/echo_cancellation_node.py",
-      "doc": "Reports its delay: the 128 sample hop FIFO when the last block used it, plus the STFT overlap; 0 while the sound passes through. utils.py: Aec_Held_Db(pbfdaf, post, aec_on, derev_on) -> tuple[float, float]. __m_init_default_parameters is gone.",
+      "doc": "Reports its delay: the 128 sample hop FIFO when the last block used it, plus the STFT overlap; 0 while the sound passes through. Aec_Held_Db in utils.py was removed later. __m_init_default_parameters is gone.",
       "attributes": [],
       "methods": [
         {
@@ -478,7 +494,7 @@
         },
         {
           "name": "__m_parse_summary_table",
-          "signature": "(lines: list[str]) -> dict[str, dict[str, str]]",
+          "signature": "(lines: list[str]) -> dict[str, tuple[str, MilestoneStatus]]",
           "doc": "Roadmap table by label."
         }
       ]
@@ -501,7 +517,8 @@
       "module": "src/api/api_response_keys/api_response_keys.py",
       "doc": "New payload key.",
       "attributes": [
-        "VOICE_DELAY_MS: str = \"voice_delay_ms\""
+        "VOICE_DELAY_MS: str = \"voice_delay_ms\"",
+        "NODE_DELAYS: str = \"node_delays\""
       ],
       "methods": []
     },
@@ -523,14 +540,9 @@
       "change": "edit",
       "layer": "config",
       "module": "src/config/settings_schema_constants/settings_schema_constants.py",
-      "doc": "Schema 9 and the new and former folder and variable names.",
+      "doc": "Schema 9 came with this task; the current version is 11 since later tasks. The folder and variable names moved later into StorageConstants.",
       "attributes": [
-        "CURRENT_SCHEMA_VERSION: int = 9",
-        "SCHEMA_V9: int = 9",
-        "APP_DIR_NAME: str = \"SimplyVoice\"",
-        "FORMER_APP_DIR_NAME: str = \"ResonantAudio\"",
-        "ENV_CONFIG_DIR: str = \"SIMPLY_VOICE_CONFIG_DIR\"",
-        "FORMER_ENV_CONFIG_DIR: str = \"RESONANT_AUDIO_CONFIG_DIR\""
+        "CURRENT_SCHEMA_VERSION: int = 11"
       ],
       "methods": []
     },
@@ -548,7 +560,11 @@
         "MSG_FOLDER_COPY_FAILED: str",
         "MSG_FOLDER_CHECK_FAILED: str",
         "MSG_FOLDER_FILE_TOO_LARGE: str",
-        "MSG_FOLDER_CLEANUP_FAILED: str"
+        "MSG_FOLDER_CLEANUP_FAILED: str",
+        "APP_DIR_NAME: str = \"SimplyVoice\"",
+        "FORMER_APP_DIR_NAME: str = \"ResonantAudio\"",
+        "ENV_CONFIG_DIR: str = \"SIMPLY_VOICE_CONFIG_DIR\"",
+        "FORMER_ENV_CONFIG_DIR: str = \"RESONANT_AUDIO_CONFIG_DIR\""
       ],
       "methods": []
     },
@@ -605,7 +621,7 @@
       "change": "edit",
       "layer": "app",
       "module": "src/app/game_warning_theme_constants/game_warning_theme_constants.py",
-      "doc": "Colours of sv-0-tokens.styl; a button has no outline colour any more.",
+      "doc": "Colours of tokens.styl; a button has no outline colour any more.",
       "attributes": [
         "BUTTON_COLORS: tuple[tuple[int, int, int, int], ...] (fill, hover, text, dim)"
       ],
@@ -622,6 +638,86 @@
         "\".woff2\": \"font/woff2\"",
         "\".txt\": \"text/plain; charset=utf-8\""
       ],
+      "methods": []
+    },
+    {
+      "name": "RaAppTabs",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "webapp",
+      "module": "frontend/webapp/src/components/RaAppTabs.vue",
+      "doc": "The main tabs: Graph view, Stats, Settings and Compare.",
+      "attributes": [],
+      "methods": []
+    },
+    {
+      "name": "RaStatsPage",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "webapp",
+      "module": "frontend/webapp/src/components/RaStatsPage.vue",
+      "doc": "The Stats tab: tiles with the live numbers, blank when the server stops answering.",
+      "attributes": [],
+      "methods": []
+    },
+    {
+      "name": "RaSettingsPage",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "webapp",
+      "module": "frontend/webapp/src/components/RaSettingsPage.vue",
+      "doc": "The Settings tab; a small window shows one section at a time.",
+      "attributes": [],
+      "methods": []
+    },
+    {
+      "name": "RaAppStatusBar",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "webapp",
+      "module": "frontend/webapp/src/components/RaAppStatusBar.vue",
+      "doc": "The one status bar: health, output peak, filter time and total delay.",
+      "attributes": [],
+      "methods": []
+    },
+    {
+      "name": "RaContextMenu",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "webapp",
+      "module": "frontend/webapp/src/components/RaContextMenu.vue",
+      "doc": "Draws the entries it is given and reports the chosen one.",
+      "attributes": [],
+      "methods": []
+    },
+    {
+      "name": "RaSubTabs",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "webapp",
+      "module": "frontend/webapp/src/components/panels/RaSubTabs.vue",
+      "doc": "The cards of a node in tabs, one slot per tab.",
+      "attributes": [],
+      "methods": []
+    },
+    {
+      "name": "RaComparePage",
+      "stereotype": "class",
+      "change": "new",
+      "layer": "webapp",
+      "module": "frontend/webapp/src/components/RaComparePage.vue",
+      "doc": "The Compare tab: listen to a recording before and after the filters.",
+      "attributes": [],
+      "methods": []
+    },
+    {
+      "name": "CoreApiWiring",
+      "stereotype": "class",
+      "change": "existing",
+      "layer": "app",
+      "module": "src/app/core_api_wiring/core_api_wiring.py",
+      "doc": "Holds what the HTTP server serves; the server itself belongs to the launcher.",
+      "attributes": [],
       "methods": []
     }
   ],
@@ -652,7 +748,7 @@
     },
     {
       "src": "VoiceDelayReporter",
-      "dst": "ChainDelayReporter",
+      "dst": "NodeDelayEstimator",
       "kind": "uses",
       "label": "filter delay"
     },
@@ -669,13 +765,13 @@
       "label": "computing time"
     },
     {
-      "src": "ApplicationLauncher",
+      "src": "CoreApiWiring",
       "dst": "VoiceDelayReporter",
       "kind": "composes",
       "label": "builds"
     },
     {
-      "src": "ChainDelayReporter",
+      "src": "NodeDelayEstimator",
       "dst": "ILatencyReportingNode",
       "kind": "uses",
       "label": "counts samples"
@@ -718,7 +814,7 @@
         {
           "from": "LaunchStorageFactory",
           "to": "SettingsPathResolver",
-          "text": "s_ResolveConfigDir(), s_ResolveFormerConfigDir()",
+          "text": "s_ResolveConfigDir(), s_ResolveFormerConfigDirs()",
           "note": ""
         },
         {
@@ -741,46 +837,46 @@
       "participants": [
         "EngineControlController",
         "VoiceDelayReporter",
-        "ChainDelayReporter",
         "ITelemetryPacketSource",
-        "IManagedAudioStream",
+        "NodeDelayEstimator",
+        "AudioEngineService",
         "HardwareOutputStreamService"
       ],
       "messages": [
         {
           "from": "EngineControlController",
           "to": "VoiceDelayReporter",
-          "text": "m_get_total_ms()",
+          "text": "m_get_state_fields()",
           "note": "GET /api/state"
         },
         {
           "from": "VoiceDelayReporter",
-          "to": "ChainDelayReporter",
-          "text": "m_get_delay_ms()",
-          "note": ""
-        },
-        {
-          "from": "VoiceDelayReporter",
           "to": "ITelemetryPacketSource",
-          "text": "m_pop_latest()",
-          "note": ""
+          "text": "m_get_latest()",
+          "note": "computing time, while sound runs"
         },
         {
           "from": "VoiceDelayReporter",
-          "to": "IManagedAudioStream",
-          "text": "m_get_latency_ms()",
-          "note": "microphone"
+          "to": "NodeDelayEstimator",
+          "text": "m_estimate(computing_ms)",
+          "note": "one row per node"
+        },
+        {
+          "from": "VoiceDelayReporter",
+          "to": "AudioEngineService",
+          "text": "m_get_input_latency_ms()",
+          "note": "microphone, first row"
         },
         {
           "from": "VoiceDelayReporter",
           "to": "HardwareOutputStreamService",
-          "text": "m_get_status_dict()",
-          "note": "fill_ms, device_latency_ms"
+          "text": "m_get_status()",
+          "note": "fill and device delay, last row"
         },
         {
           "from": "VoiceDelayReporter",
           "to": "EngineControlController",
-          "text": "voice_delay_ms",
+          "text": "voice_delay_ms, node_delays",
           "note": ""
         }
       ]
@@ -809,9 +905,10 @@
       "title": "App frame, Stats and Settings",
       "layer": "webapp",
       "files": [
-        "frontend/webapp/src/components/AppTabs.vue",
-        "frontend/webapp/src/components/StatsPage.vue",
-        "frontend/webapp/src/components/SettingsPage.vue"
+        "frontend/webapp/src/components/RaAppTabs.vue",
+        "frontend/webapp/src/components/RaStatsPage.vue",
+        "frontend/webapp/src/components/RaSettingsPage.vue",
+        "frontend/webapp/src/components/RaAppStatusBar.vue"
       ],
       "tests": [
         "T-GUI-06",
@@ -828,8 +925,8 @@
       "files": [
         "src/config/canvas_layout_arranger/canvas_layout_arranger.py",
         "src/config/canvas_layout_upgrader/canvas_layout_upgrader.py",
-        "frontend/webapp/src/components/ContextMenu.vue",
-        "frontend/webapp/src/components/panels/SubTabs.vue"
+        "frontend/webapp/src/components/RaContextMenu.vue",
+        "frontend/webapp/src/components/panels/RaSubTabs.vue"
       ],
       "tests": [
         "T-GUI-04",
@@ -848,7 +945,7 @@
       "title": "Compare as a tab",
       "layer": "webapp",
       "files": [
-        "frontend/webapp/src/components/ComparePage.vue",
+        "frontend/webapp/src/components/RaComparePage.vue",
         "frontend/webapp/src/reviewMain.ts"
       ],
       "tests": [
@@ -876,10 +973,11 @@
       "layer": "app",
       "files": [
         "src/app/voice_delay_reporter/voice_delay_reporter.py",
-        "src/app/chain_delay_reporter/chain_delay_reporter.py",
+        "src/app/node_delay_estimator/node_delay_estimator.py",
+        "src/app/core_api_wiring/core_api_wiring.py",
         "src/api/engine_control_controller/engine_control_controller.py",
         "src/dsp_nodes/aec/echo_cancellation_node/echo_cancellation_node.py",
-        "frontend/webapp/src/components/AppStatusBar.vue"
+        "frontend/webapp/src/components/RaAppStatusBar.vue"
       ],
       "tests": [
         "T-GUI-12",
@@ -1006,9 +1104,9 @@
     },
     {
       "id": "T-GUI-15",
-      "file": "tests/test_app/test_chain_delay_reporter.py",
-      "name": "test_a_tripped_speech_gate_still_counts",
-      "verifies": "A tripped node that keeps its delay is counted.",
+      "file": "tests/test_app/test_node_delay_estimator.py",
+      "name": "test_a_tripped_node_still_counts",
+      "verifies": "A tripped node still counts its delay.",
       "threshold": "exact",
       "status": "written"
     },
@@ -1022,7 +1120,7 @@
     },
     {
       "id": "T-GUI-17",
-      "file": "tests/test_config/test_settings_folder_migration.py",
+      "file": "tests/test_config/test_settings_folder_unreadable.py",
       "name": "test_what_cannot_be_read_is_an_error_and_is_copied_later",
       "verifies": "An unreadable folder is a failed copy.",
       "threshold": "exact",
@@ -1054,8 +1152,8 @@
     },
     {
       "id": "T-GUI-21",
-      "file": "frontend/webapp/tests/settingsNoScroll.test.ts",
-      "name": "the Advanced notice stays low, so the one page fits at 1100 x 800",
+      "file": "frontend/webapp/layout-check/checkLayout.ts",
+      "name": "npm --prefix frontend run check:layout, by hand: every page and dialog at 720 x 480, 960 x 580 and 1600 x 900",
       "verifies": "Settings does not scroll.",
       "threshold": "exact",
       "status": "written"
@@ -1071,7 +1169,7 @@
     {
       "id": "T-GUI-23",
       "file": "frontend/webapp/tests/compactNameValue.test.ts",
-      "name": "small window: every sidechain card has room for its name beside its longest value",
+      "name": "the three sidechain sliders of the gate have their value below",
       "verifies": "Names and values stay apart.",
       "threshold": "exact",
       "status": "written"

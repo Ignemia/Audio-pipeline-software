@@ -10,52 +10,119 @@ class ExtractorConstants:
     SCAN_FILES: tuple[str, ...] = ("main.py",)
     DECK_DATA_REL: str = "docs/deck_data"
     CFG_SUBDIR: str = "cfg"
+    PLANS_SUBDIR: str = "plans"
+    PLANS_INDEX_FILE: str = "index.json"
+    PLAN_SCHEMA_VERSION: int = 1
+    PYTHON_SUFFIX: str = ".py"
     UML_BUNDLE_FILE: str = "uml.bundle.json"
     MODULES_BUNDLE_FILE: str = "modules.bundle.json"
     PHASES_FILE: str = "phases.json"
     MILESTONES_FILE: str = "milestones.json"
     METADATA_FILE: str = "metadata.json"
     PLAN_MD_FILE: str = "POC_DEVELOPMENT_PLAN.md"
-    DECK_COPY_REL: str = "docs/plans/deck_data"
-    STATUS_DONE: str = "done"
-    STATUS_IN_PROGRESS: str = "in_progress"
-    STATUS_PENDING: str = "pending"
+    MAX_REPORTED_DRIFTS: int = 20
     STATUS_PENDING_EMOJI: tuple[str, ...] = ("\u26aa",)
     STATUS_PROGRESS_EMOJI: tuple[str, ...] = ("\U0001f7e1",)
     STATUS_DONE_EMOJI: tuple[str, ...] = ("\U0001f7e2",)
     STATUS_PROGRESS_KEYWORDS: tuple[str, ...] = ("Partial", "Review", "In Progress")
     STATUS_DONE_KEYWORDS: tuple[str, ...] = ("Completed", "Implemented")
 
-    LAYER_MAP: ClassVar[dict[str, str]] = {
-        "src.common": "General Helpers",
-        "src.win32": "Windows Calls",
-        "src.dsp_core": "DSP Contracts",
-        "src.dsp_math": "DSP Math",
-        "src.dsp_output_controls": "DSP Output Controls",
-        "src.dsp_inference": "DSP Inference",
-        "src.dsp_nodes": "DSP Nodes",
-        "src.dsp_graph": "DSP Graph",
-        "src.dsp_cli": "DSP CLI",
-        "src.audio": "Audio Engine & I/O",
-        "src.config": "Configuration",
-        "src.visualizer": "Telemetry & Visualizer",
-        "src.api": "HTTP & Control API",
-        "src.app": "Application Launcher",
-        "main": "Application Entry",
-        "tools": "Developer Tooling",
-    }
+    FORMULA_SYMBOLS: ClassVar[tuple[tuple[str, str], ...]] = (
+        ("\\leftrightarrow", "\u2194"),
+        ("\\rightarrow", "\u2192"),
+        ("\\to", "\u2192"),
+        ("\\le", "\u2264"),
+        ("\\tau", "\u03c4"),
+        ("^\\circ", "\u00b0"),
+        ("^1", "\u00b9"),
+        ("^2", "\u00b2"),
+    )
+
+    # The columns of the module map from left to right, lower layers first, each with its
+    # packages and their layer names. Both diagrams of the deck take their order from here.
+    MODULE_COLUMNS: ClassVar[tuple[tuple[str, tuple[tuple[str, str], ...]], ...]] = (
+        (
+            "Shared / Foundation",
+            (
+                ("src", "Package Facts"),
+                ("src.enums", "Package Facts"),
+                ("src.version_constants", "Package Facts"),
+                ("src.package_info_base", "Package Facts"),
+                ("src.app_metadata", "Package Facts"),
+                ("src.common", "General Helpers"),
+                ("src.win32", "Windows Calls"),
+                ("src.hardware", "Hardware"),
+                ("src.mcp", "MCP Server"),
+                ("src.scripting", "Scripting"),
+            ),
+        ),
+        ("DSP Contracts", (("src.dsp_core", "DSP Contracts"),)),
+        ("DSP Math", (("src.dsp_math", "DSP Math"),)),
+        (
+            "Output Controls & CLI",
+            (("src.dsp_output_controls", "DSP Output Controls"), ("src.dsp_cli", "DSP CLI")),
+        ),
+        ("DSP Inference", (("src.dsp_inference", "DSP Inference"),)),
+        ("DSP Nodes", (("src.dsp_nodes", "DSP Nodes"),)),
+        ("DSP Graph", (("src.dsp_graph", "DSP Graph"),)),
+        ("Configuration", (("src.config", "Configuration"),)),
+        (
+            "Audio, Telemetry & Diagnostics",
+            (
+                ("src.audio", "Audio Engine & I/O"),
+                ("src.visualizer", "Telemetry & Visualizer"),
+                ("src.diagnostics", "Diagnostics"),
+            ),
+        ),
+        ("HTTP & Control API", (("src.api", "HTTP & Control API"),)),
+        (
+            "Launcher & Entry",
+            (("src.app", "Application Launcher"), ("main", "Application Entry")),
+        ),
+        ("Developer Tooling", (("tools", "Developer Tooling"),)),
+    )
+    UNKNOWN_LAYER: str = "Other"
+    # Layers that only plans name; they stand right of the packages in the plan diagram
+    PLAN_ONLY_LAYERS: tuple[str, ...] = (
+        "webapp",
+        "labeling",
+        "model_fetcher",
+        "tools",
+        "architecture",
+        "tests",
+    )
 
     @staticmethod
-    def s_ClassifyLayer(module_name: str) -> str:
-        """Return human-readable architecture layer for a Python module name."""
-        result: str = "Other"
+    def s_ClassifyLayer(module_name: str) -> tuple[str, int]:
+        """Return the layer name and column of a module; an unknown package has column -1."""
+        result: tuple[str, int] = (ExtractorConstants.UNKNOWN_LAYER, -1)
         try:
-            for prefix, layer in ExtractorConstants.LAYER_MAP.items():
-                if module_name == prefix or module_name.startswith(f"{prefix}."):
-                    result = layer
-                    return result
+            parts = module_name.split(".")
+            depth = 1 if parts[0] in ("tools", "main") else 2
+            package = ".".join(parts[:depth])
+            for column, (_title, packages) in enumerate(ExtractorConstants.MODULE_COLUMNS):
+                for prefix, layer in packages:
+                    if package == prefix:
+                        result = (layer, column)
+                        return result
             return result
-        except Exception:
-            return "Other"
+        except Exception as exc:
+            raise RuntimeError(f"No layer for '{module_name}': {exc}") from exc
+        finally:
+            pass
+
+    @staticmethod
+    def s_LayerOrder() -> list[str]:
+        """Return the short layer names of plans from left to right."""
+        try:
+            packages = [
+                prefix.rsplit(".", 1)[-1]
+                for _title, members in ExtractorConstants.MODULE_COLUMNS
+                for prefix, _layer in members
+                if prefix not in ("src", "tools")
+            ]
+            return [*packages, *ExtractorConstants.PLAN_ONLY_LAYERS]
+        except Exception as exc:
+            raise RuntimeError(f"No layer order: {exc}") from exc
         finally:
             pass

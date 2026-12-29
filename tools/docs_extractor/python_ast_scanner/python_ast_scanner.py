@@ -1,86 +1,52 @@
-"""Scans Python source trees via AST to emit interned UML, Module I/O, and CFG data."""
+"""Reads the Python source trees via AST into one record per file."""
 
 import ast
 from pathlib import Path
 
 from tools.docs_extractor.cfg_builder import CfgBuilder
+from tools.docs_extractor.class_record import ClassRecord
 from tools.docs_extractor.extractor_constants import ExtractorConstants
-from tools.docs_extractor.string_interner import StringInterner
+from tools.docs_extractor.file_record import FileRecord
+from tools.docs_extractor.method_record import MethodRecord
 
 
 class PythonAstScanner:
-    """Extracts class graphs, module dependencies/I/O, and function CFGs."""
+    """Finds the Python files of the repository and records their imports and classes."""
 
-    def __init__(self, repo_root: Path | None = None) -> None:
+    def __init__(self, repo_root: Path) -> None:
         """Bind repository root and initialize CFG builder."""
         try:
-            self.__m_repo_root: Path = (
-                repo_root.resolve()
-                if repo_root is not None
-                else Path(__file__).resolve().parents[3]
-            )
+            self.__m_repo_root: Path = repo_root.resolve()
             self.__m_cfg_builder: CfgBuilder = CfgBuilder()
         except Exception:
             raise
         finally:
             pass
 
-    def m_scan(self) -> dict[str, object]:
-        """Scan configured roots and return uml_bundle, modules_bundle, and cfg_by_cls."""
+    def m_scan(self) -> list[FileRecord]:
+        """Return the records of all files under the configured roots, in path order."""
         try:
-            strings = StringInterner()
-            py_files = self.__m_collect_python_files()
-            class_records: list[dict[str, object]] = []
-            cfg_by_cls: dict[int, dict[str, object]] = {}
-            cls_id_by_name: dict[str, int] = {}
-            module_imports: dict[str, set[str]] = {}
-            module_classes: dict[str, list[int]] = {}
-            file_imports_by_cls: dict[int, list[str]] = {}
-
-            for py_path in py_files:
-                self.__m_parse_file(
-                    py_path,
-                    strings,
-                    class_records,
-                    cfg_by_cls,
-                    cls_id_by_name,
-                    module_imports,
-                    module_classes,
-                    file_imports_by_cls,
-                )
-
-            edges = self.__m_build_class_edges(
-                strings, class_records, cls_id_by_name, file_imports_by_cls
-            )
-            mod_bundle = self.__m_build_modules_bundle(
-                strings, module_imports, module_classes, class_records, cls_id_by_name
-            )
-            classes_packed = [
-                [
-                    r["id"],
-                    r["name_idx"],
-                    r["mod_idx"],
-                    r["file_idx"],
-                    r["line"],
-                    r["doc_idx"],
-                    r["bases_idx"],
-                    r["methods"],
-                ]
-                for r in class_records
-            ]
-            uml_bundle: dict[str, object] = {
-                "version": 1,
-                "strings": strings.m_values(),
-                "classes": classes_packed,
-                "edges": edges,
-            }
-            return {
-                "uml_bundle": uml_bundle,
-                "modules_bundle": mod_bundle,
-                "cfg_by_cls": cfg_by_cls,
-            }
+            files = [self.__m_parse_file(path) for path in self.__m_collect_python_files()]
+            self.__m_require_unique_ids(files)
+            return files
         except Exception as exc:
             raise RuntimeError(f"Python AST scan failed: {exc}") from exc
+        finally:
+            pass
+
+    def __m_require_unique_ids(self, files: list[FileRecord]) -> bool:
+        """Raise if two classes would share an address or, whatever the case, a file name."""
+        try:
+            file_by_id: dict[str, str] = {}
+            for record in (record for file in files for record in file.m_classes):
+                key = record.m_class_id.casefold()
+                if key in file_by_id:
+                    places = f"{file_by_id[key]}, {record.m_file}"
+                    raise ValueError(f"two classes are named {record.m_class_id}: {places}")
+                file_by_id[key] = record.m_file
+            return True
+        except Exception:
+            raise
         finally:
             pass
 
@@ -88,16 +54,16 @@ class PythonAstScanner:
         """Return deterministically sorted list of Python files under target roots."""
         files: list[Path] = []
         try:
-            for d in ExtractorConstants.SCAN_DIRS:
-                root = self.__m_repo_root / d
+            for scan_dir in ExtractorConstants.SCAN_DIRS:
+                root = self.__m_repo_root / scan_dir
                 if root.is_dir():
                     files.extend(
-                        p
-                        for p in sorted(root.rglob("*.py"))
-                        if "__pycache__" not in p.parts
+                        path
+                        for path in sorted(root.rglob("*.py"))
+                        if "__pycache__" not in path.parts
                     )
-            for f in ExtractorConstants.SCAN_FILES:
-                candidate = self.__m_repo_root / f
+            for file_name in ExtractorConstants.SCAN_FILES:
+                candidate = self.__m_repo_root / file_name
                 if candidate.is_file():
                     files.append(candidate)
             return sorted(set(files))
@@ -106,75 +72,81 @@ class PythonAstScanner:
         finally:
             pass
 
-    def __m_parse_file(
-        self,
-        py_path: Path,
-        strings: StringInterner,
-        class_records: list[dict[str, object]],
-        cfg_by_cls: dict[int, dict[str, object]],
-        cls_id_by_name: dict[str, int],
-        module_imports: dict[str, set[str]],
-        module_classes: dict[str, list[int]],
-        file_imports_by_cls: dict[int, list[str]],
-    ) -> bool:
-        """Parse one Python file and populate class, module, and CFG tables."""
+    def __m_parse_file(self, py_path: Path) -> FileRecord:
+        """Parse one file; record its imports, its top-level classes and its own functions."""
         try:
             rel = py_path.relative_to(self.__m_repo_root).as_posix()
-            mod_name = self.__m_module_name_from_rel(rel)
-            depth = 3 if mod_name.startswith("src.dsp_nodes.") else 2
-            top_mod = "main" if mod_name == "main" else ".".join(mod_name.split(".")[:depth])
-
+            dotted_name = self.__m_module_name_from_rel(rel)
+            module = self.__m_top_module(dotted_name)
             tree = ast.parse(py_path.read_text(encoding="utf-8"), filename=rel)
-            imported_syms, imported_mods = self.__m_collect_imports(tree)
-            module_imports.setdefault(top_mod, set()).update(imported_mods)
-            module_classes.setdefault(top_mod, [])
-
-            for node in tree.body:
-                if not isinstance(node, ast.ClassDef):
-                    continue
-                cls_id = len(class_records)
-                cls_id_by_name[node.name] = cls_id
-                file_imports_by_cls[cls_id] = imported_syms
-                module_classes[top_mod].append(cls_id)
-
-                bases = [strings.m_intern(ast.unparse(b)) for b in node.bases]
-                doc = ast.get_docstring(node) or ""
-                methods_meta: list[list[object]] = []
-                cfgs: dict[str, object] = {}
-
-                for item in node.body:
-                    if not isinstance(item, (ast.FunctionDef, ast.AsyncFunctionDef)):
-                        continue
-                    sig = self.__m_format_signature(item)
-                    kind = self.__m_method_kind(item)
-                    methods_meta.append(
-                        [strings.m_intern(item.name), strings.m_intern(sig), strings.m_intern(kind)]
-                    )
-                    cfgs[item.name] = self.__m_cfg_builder.m_build_cfg(item)
-
-                class_records.append(
-                    {
-                        "id": cls_id,
-                        "name": node.name,
-                        "name_idx": strings.m_intern(node.name),
-                        "mod_idx": strings.m_intern(top_mod),
-                        "file_idx": strings.m_intern(rel),
-                        "line": node.lineno,
-                        "doc_idx": strings.m_intern(doc.splitlines()[0] if doc else ""),
-                        "bases_raw": [ast.unparse(b) for b in node.bases],
-                        "bases_idx": bases,
-                        "methods": methods_meta,
-                    }
+            imported_names, imported_modules = self.__m_collect_imports(tree)
+            classes = [
+                ClassRecord(
+                    m_class_id=node.name,
+                    m_name=node.name,
+                    m_module=module,
+                    m_file=rel,
+                    m_line=node.lineno,
+                    m_doc=self.__m_first_doc_line(node),
+                    m_bases=tuple(ast.unparse(base) for base in node.bases),
+                    m_methods=self.__m_read_functions(node),
+                    m_imported_names=imported_names,
+                    m_exported_names=(node.name,),
                 )
-                cfg_by_cls[cls_id] = {
-                    "class_id": cls_id,
-                    "class_name": node.name,
-                    "file": rel,
-                    "methods": cfgs,
-                }
-            return True
+                for node in tree.body
+                if isinstance(node, ast.ClassDef)
+            ]
+            functions = self.__m_read_functions(tree)
+            if functions:
+                classes.append(
+                    ClassRecord(
+                        m_class_id=dotted_name,
+                        m_name=f"functions of {dotted_name.removeprefix('src.')}",
+                        m_module=module,
+                        m_file=rel,
+                        m_line=1,
+                        m_doc=self.__m_first_doc_line(tree),
+                        m_bases=(),
+                        m_methods=functions,
+                        m_imported_names=imported_names,
+                        m_exported_names=tuple(item.m_name for item in functions),
+                        m_is_class=False,
+                    )
+                )
+            return FileRecord(module, imported_modules, tuple(classes))
         except Exception as exc:
             raise RuntimeError(f"Failed parsing {py_path}: {exc}") from exc
+        finally:
+            pass
+
+    def __m_read_functions(self, owner: ast.ClassDef | ast.Module) -> tuple[MethodRecord, ...]:
+        """Record every function of a class or file, each followed by the functions inside it."""
+        try:
+            return tuple(
+                MethodRecord(
+                    m_name=name,
+                    m_signature=self.__m_format_signature(function_node),
+                    m_doc=self.__m_first_doc_line(function_node),
+                    m_graph=graph,
+                )
+                for item in owner.body
+                if isinstance(item, (ast.FunctionDef, ast.AsyncFunctionDef))
+                and not self.__m_is_overload(item)
+                for name, function_node, graph in self.__m_cfg_builder.m_build_all(item)
+            )
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def __m_first_doc_line(
+        self, node: ast.Module | ast.ClassDef | ast.FunctionDef | ast.AsyncFunctionDef
+    ) -> str:
+        """Return the first line of a docstring, or an empty text without one."""
+        try:
+            return (ast.get_docstring(node) or "").split("\n", 1)[0]
+        except Exception:
+            raise
         finally:
             pass
 
@@ -187,11 +159,21 @@ class PythonAstScanner:
                 parts = parts[:-1]
             return ".".join(parts)
         except Exception:
-            return rel
+            raise
         finally:
             pass
 
-    def __m_collect_imports(self, tree: ast.Module) -> tuple[list[str], set[str]]:
+    def __m_top_module(self, dotted_name: str) -> str:
+        """Return the module of the deck that a dotted name belongs to (one per DSP node)."""
+        try:
+            depth = 3 if dotted_name.startswith("src.dsp_nodes.") else 2
+            return ".".join(dotted_name.split(".")[:depth])
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def __m_collect_imports(self, tree: ast.Module) -> tuple[tuple[str, ...], frozenset[str]]:
         """Extract imported symbol names and top-level src/tools module targets."""
         symbols: list[str] = []
         mods: set[str] = set()
@@ -199,126 +181,35 @@ class PythonAstScanner:
             for node in ast.walk(tree):
                 if isinstance(node, ast.ImportFrom) and node.module:
                     if node.module.startswith(("src", "tools", "main")):
-                        depth = 3 if node.module.startswith("src.dsp_nodes.") else 2
-                        mods.add(".".join(node.module.split(".")[:depth]))
-                    for alias in node.names:
-                        symbols.append(alias.name)
+                        mods.add(self.__m_top_module(node.module))
+                    symbols.extend(alias.name for alias in node.names)
                 elif isinstance(node, ast.Import):
                     for alias in node.names:
                         if alias.name.startswith(("src", "tools", "main")):
-                            mods.add(".".join(alias.name.split(".")[:2]))
-            return symbols, mods
-        except Exception:
-            return [], set()
-        finally:
-            pass
-
-    def __m_format_signature(self, func_node: ast.FunctionDef | ast.AsyncFunctionDef) -> str:
-        """Render clean typed method signature string."""
-        try:
-            arg_names = [arg.arg for arg in func_node.args.args]
-            return_annotation = (
-                ast.unparse(func_node.returns) if func_node.returns is not None else "Any"
-            )
-            return f"({', '.join(arg_names)}) -> {return_annotation}"
-        except Exception:
-            return "()"
-        finally:
-            pass
-
-    def __m_method_kind(self, func_node: ast.FunctionDef | ast.AsyncFunctionDef) -> str:
-        """Classify method prefix/decorator kind."""
-        try:
-            decorators = {ast.unparse(decorator) for decorator in func_node.decorator_list}
-            if "staticmethod" in decorators:
-                return "static"
-            if "classmethod" in decorators:
-                return "class"
-            if func_node.name.startswith("__") and not func_node.name.endswith("__"):
-                return "private"
-            if func_node.name.startswith("__") and func_node.name.endswith("__"):
-                return "dunder"
-            return "member"
-        except Exception:
-            return "member"
-        finally:
-            pass
-
-    def __m_build_class_edges(
-        self,
-        strings: StringInterner,
-        class_records: list[dict[str, object]],
-        cls_id_by_name: dict[str, int],
-        file_imports_by_cls: dict[int, list[str]],
-    ) -> list[list[int]]:
-        """Build deduplicated inheritance and import-uses class edges."""
-        edges: list[list[int]] = []
-        seen: set[tuple[int, int, int]] = set()
-        inherits_idx = strings.m_intern("inherits")
-        uses_idx = strings.m_intern("uses")
-        try:
-            for rec in class_records:
-                src_id = int(str(rec["id"]))
-                bases_raw = rec.get("bases_raw")
-                if isinstance(bases_raw, list):
-                    for base_name in bases_raw:
-                        target_id = cls_id_by_name.get(str(base_name))
-                        if target_id is not None and target_id != src_id:
-                            key = (src_id, target_id, inherits_idx)
-                            if key not in seen:
-                                seen.add(key)
-                                edges.append([src_id, target_id, inherits_idx])
-                for sym in file_imports_by_cls.get(src_id, []):
-                    target_id = cls_id_by_name.get(sym)
-                    if target_id is not None and target_id != src_id:
-                        key = (src_id, target_id, uses_idx)
-                        if key not in seen:
-                            seen.add(key)
-                            edges.append([src_id, target_id, uses_idx])
-            return edges
+                            mods.add(self.__m_top_module(alias.name))
+            return tuple(symbols), frozenset(mods)
         except Exception:
             raise
         finally:
             pass
 
-    def __m_build_modules_bundle(
-        self,
-        strings: StringInterner,
-        module_imports: dict[str, set[str]],
-        module_classes: dict[str, list[int]],
-        class_records: list[dict[str, object]],
-        cls_id_by_name: dict[str, int],
-    ) -> dict[str, object]:
-        """Build per-module I/O dependency summary and class list."""
-        mod_list: list[dict[str, object]] = []
-        consumers: dict[str, set[str]] = {}
+    def __m_format_signature(self, func_node: ast.FunctionDef | ast.AsyncFunctionDef) -> str:
+        """Render the method signature with every argument, its type and its default."""
         try:
-            for mod, targets in module_imports.items():
-                for t in targets:
-                    if t != mod:
-                        consumers.setdefault(t, set()).add(mod)
+            return_annotation = (
+                ast.unparse(func_node.returns) if func_node.returns is not None else "Any"
+            )
+            return f"({ast.unparse(func_node.args)}) -> {return_annotation}"
+        except Exception:
+            raise
+        finally:
+            pass
 
-            for mod in sorted(module_classes.keys()):
-                cls_ids = module_classes[mod]
-                in_deps = sorted(t for t in module_imports.get(mod, set()) if t != mod)
-                out_deps = sorted(consumers.get(mod, set()))
-                mod_list.append(
-                    {
-                        "module": mod,
-                        "layer": ExtractorConstants.s_ClassifyLayer(mod),
-                        "inputs": in_deps,
-                        "outputs": out_deps,
-                        "class_ids": cls_ids,
-                        "class_names": [
-                            str(class_records[cid]["name"])
-                            for cid in cls_ids
-                            if cid < len(class_records)
-                        ],
-                    }
-                )
-            _ = cls_id_by_name
-            _ = strings
-            return {"version": 1, "modules": mod_list}
+    def __m_is_overload(self, func_node: ast.FunctionDef | ast.AsyncFunctionDef) -> bool:
+        """True for a typing-only @overload line, which is not a method of its own."""
+        try:
+            decorators = {ast.unparse(decorator) for decorator in func_node.decorator_list}
+            return bool(decorators & {"overload", "typing.overload"})
         except Exception:
             raise
         finally:
