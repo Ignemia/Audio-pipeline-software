@@ -81,7 +81,7 @@ async function applyMonitorChoice({ target, device }: MonitorChoice): Promise<bo
   const name = device || (server ? '' : MONITOR_DEFAULT_LABEL);
   if ((server || isServerMonitor()) && !(await setMonitorRoute(target, name))) return false;
   globalState.phones = name;
-  if (!server) await applyMonitorOutput(name);
+  await applyMonitorOutput(name);
   return true;
 }
 

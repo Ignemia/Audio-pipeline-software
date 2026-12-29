@@ -7,7 +7,7 @@ import { readStored, removeStored, sessionStore, writeStored } from './safeStora
 import { showToast } from './toast';
 import { isServerMonitor } from './wsOutputRouting';
 import { globalState } from './wsState';
-import { player } from './wsTransport';
+import { player, stopPlayingInPage } from './wsTransport';
 
 const catalog = new MonitorOutputDeviceCatalog();
 const MISSING_KEY = 'ra.monitorOutput.missingLabel'; // per-tab: a reload must not repeat the same missing-device toast
@@ -49,9 +49,13 @@ export async function grantMonitorOutputLabels(): Promise<boolean> {
   return true;
 }
 
-/** Play the monitor on the output with this name. */
+/** Play the monitor on the output with this name; when the app plays it itself, this page plays nothing. */
 export async function applyMonitorOutput(label: string): Promise<boolean> {
-  if (!monitorOutput.routingSupported || isServerMonitor()) return false; // server monitor: no browser sink
+  if (isServerMonitor()) {
+    await stopPlayingInPage();
+    return false;
+  }
+  if (!monitorOutput.routingSupported) return false;
   await refreshMonitorOutputs();
   const sinkId = catalog.resolveSinkId(label, monitorOutput.devices);
   const found = catalog.isDefaultLabel(label) || sinkId !== MonitorOutputDeviceCatalog.DEFAULT_SINK_ID;

@@ -6,7 +6,6 @@ import { BrowserAudioMonitorPlayer } from '../audio/BrowserAudioMonitorPlayer';
 import { APP_SAMPLE_RATE_LABEL } from '../constants/audioConstants';
 import { MONITOR_BUTTON_LOOKS, type MonitorButtonState } from '../constants/monitorOutput';
 import { APP_NOT_RUNNING_TOAST } from '../constants/toastConstants';
-import { recording } from './abRecording';
 import { text } from './apiValues';
 import { connection } from './connection';
 import { createSpeakerShare, type PausableMonitor } from './speakerShare';
@@ -29,11 +28,17 @@ function syncPlayerFlag(): void {
   liveMonitor.playerPlaying = player.isPlaying();
 }
 
+/** Play nothing in this page and free the sound device. */
+export async function stopPlayingInPage(): Promise<void> {
+  if (player.isPlaying()) await player.stop();
+  syncPlayerFlag();
+}
+
 /** Take over whether the app says that the live monitor is on; when it is off, this page plays nothing either. */
 export async function adoptMonitorState(isOn: boolean): Promise<void> {
   liveMonitor.monitorEnabled = isOn;
-  if (!isOn && player.isPlaying()) await player.stop();
-  syncPlayerFlag();
+  if (isOn) syncPlayerFlag();
+  else await stopPlayingInPage();
 }
 
 /** Take a buffer size over, for the settings and for the monitor player. */
@@ -81,14 +86,12 @@ function monitorButtonState(): MonitorButtonState {
 
 export const monitorButton = computed(() => MONITOR_BUTTON_LOOKS[monitorButtonState()]);
 
-/** The stream ended on its own: say why. */
-export function handleMonitorStreamEnded(reason: string): boolean {
-  if (!recording.isRecording) {
-    liveMonitor.monitorEnabled = false;
-    showToast(`Live monitoring stopped. ${reason || 'The connection ended.'}`, 'error');
-  }
+/** The stream ended on its own: say why, and free the sound device. */
+function handleMonitorStreamEnded(reason: string): void {
+  liveMonitor.monitorEnabled = false;
   syncPlayerFlag();
-  return true;
+  showToast(`Live monitoring stopped. ${reason || 'The connection ended.'}`, 'error');
+  void player.stop();
 }
 
 /** Play the stream of the app in this page and say where it is heard. */
@@ -127,32 +130,44 @@ async function startMonitor(): Promise<boolean> {
   }
 }
 
+/** The app did not switch the monitor off: this page is silent all the same, a monitor of the app still plays. */
+async function tellNotStopped(reason: string): Promise<false> {
+  if (isServerMonitor()) {
+    showToast(`Live monitoring could not be stopped. ${reason}`, 'error');
+    return false;
+  }
+  await adoptMonitorState(false);
+  showToast(`Monitoring is paused in this page, but the app did not confirm it. ${reason}`, 'error');
+  return false;
+}
+
 /** Switch live monitoring off. */
 async function stopMonitor(): Promise<boolean> {
   try {
     const res = await apiCall('POST', API_PATHS.monitor, { enabled: false });
-    liveMonitor.monitorEnabled = false;
-    if (isSuccess(res)) {
-      if (!isServerMonitor()) await player.stop();
-      showToast('Monitoring paused');
-    } else {
-      showToast(`Live monitoring could not be stopped. ${messageOf(res, REFUSED_TEXT)}`, 'error');
-    }
-    syncPlayerFlag();
-    return isSuccess(res);
+    if (!isSuccess(res)) return await tellNotStopped(messageOf(res, REFUSED_TEXT));
+    await adoptMonitorState(false);
+    showToast('Monitoring paused');
+    return true;
   } catch (err) {
-    syncPlayerFlag();
-    showToast(`Live monitoring could not be stopped. ${failureText(err)}`, 'error');
-    return false;
+    return tellNotStopped(failureText(err));
   }
 }
 
-/** Switch live monitoring on or off. */
+let isRequestOpen = false;
+
+/** Switch live monitoring on or off; a click while the app still owes an answer does nothing. */
 export async function toggleMonitor(): Promise<boolean> {
   if (!connection.online) {
     showToast(APP_NOT_RUNNING_TOAST.replace('{action}', 'listen live'), 'error');
     return false;
   }
-  const isHeard = liveMonitor.monitorEnabled && (isServerMonitor() || player.isPlaying());
-  return isHeard ? stopMonitor() : startMonitor();
+  if (isRequestOpen) return false;
+  isRequestOpen = true;
+  try {
+    const isHeard = liveMonitor.monitorEnabled && (isServerMonitor() || player.isPlaying());
+    return await (isHeard ? stopMonitor() : startMonitor());
+  } finally {
+    isRequestOpen = false;
+  }
 }
