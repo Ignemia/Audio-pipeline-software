@@ -1,7 +1,7 @@
 // What the page shows of the settings, by name: read as a copy, and shown again.
-import type { GlobalState, GraphEdge, NodeId } from '../types/pipeline';
+import type { GlobalState, GraphEdge, NodeBaseState, NodeId, NodeStateMap } from '../types/pipeline';
 import { onGraphTopologyChanged } from './wsAudition';
-import { activeNodes, adoptMicrophone, globalState, graphEdges } from './wsState';
+import { activeNodes, adoptMicrophone, deepCopy, globalState, graphEdges, nodeStates } from './wsState';
 import { adoptBufferSize } from './wsTransport';
 
 /** The wires and the cards they run between. */
@@ -11,7 +11,7 @@ export interface Wiring {
 }
 
 /** Everything a change can show before the app has taken it. */
-export interface PageValues extends GlobalState {
+export interface PageValues extends GlobalState, NodeStateMap {
   wiring: Wiring;
 }
 
@@ -28,17 +28,27 @@ function showWiring({ edges, activeNodes: nodeIds }: Wiring): void {
   onGraphTopologyChanged();
 }
 
-/** The values that belong to no node, for every name in `values`. */
-export function readGlobals(values: Partial<GlobalState>): Partial<GlobalState> {
-  const names = Object.keys(values) as Array<keyof GlobalState>;
-  return Object.fromEntries(names.map((name) => [name, globalState[name]]));
+/** A copy of one value the page shows. */
+function readValue(name: keyof PageValues): unknown {
+  if (name === 'wiring') return readWiring();
+  if (name in globalState) return globalState[name as keyof GlobalState];
+  return deepCopy(nodeStates[name as NodeId]);
 }
 
-/** Show these values. */
+/** The values with these names, as the page shows them now. */
+export function readPage(names: Array<keyof PageValues>): Partial<PageValues> {
+  return Object.fromEntries(names.map((name) => [name, readValue(name)]));
+}
+
+/** Show these values. The microphone counts for the Mic Input node too, whatever its own values say. */
 export function showOnPage(values: Partial<PageValues>): void {
-  const { wiring, mic, buffer, ...globals } = values;
-  Object.assign(globalState, globals);
+  const { wiring, mic, buffer, ...others } = values;
   if (mic !== undefined) adoptMicrophone(mic);
   if (buffer !== undefined) adoptBufferSize(parseInt(buffer, 10));
+  for (const [name, value] of Object.entries(others)) {
+    if (name in globalState) Object.assign(globalState, { [name]: value });
+    else nodeStates[name as NodeId] = value as NodeBaseState;
+  }
+  if (others.input) adoptMicrophone(globalState.mic);
   if (wiring) showWiring(wiring);
 }

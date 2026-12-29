@@ -4,9 +4,10 @@ import { beforeEach, test } from 'node:test';
 import { answers, resetPage, settle } from './appHarness.ts';
 
 const { connection } = await import('../src/workstation/connection.ts');
-const { nodeStates, ui } = await import('../src/workstation/wsState.ts');
+const { globalState, nodeStates, ui } = await import('../src/workstation/wsState.ts');
 const { resetAllSettings } = await import('../src/workstation/settingsReset.ts');
-const { syncFullSettingsSnapshot } = await import('../src/workstation/settingsSave.ts');
+const { onSelectGlobalOverarching } = await import('../src/workstation/settingsEdit.ts');
+const { enterSettings, saveSettings } = await import('../src/workstation/settingsSession.ts');
 
 const FACTORY = { nodes: { gate: { params: { thresh: -48 }, mode: 'basic' } } };
 const NOT_LIVE = 'The settings were saved, but the sound does not use all of them yet.';
@@ -34,8 +35,13 @@ test('a reset that saved nothing keeps the values of the page', async () => {
   assert.equal(ui.toast.message, 'The settings were not reset. The disk is full.');
 });
 
-test('a preset that is saved but not heard is not called unsaved', async () => {
+test('a preset that is saved but not heard is not called unsaved, and stays on the page', async () => {
   answers['PUT /api/settings'] = { isRefused: true, message: 'The sound is busy.', data: { settings: {}, hydration: null } };
-  assert.equal(await syncFullSettingsSnapshot(), false);
+  enterSettings();
+  onSelectGlobalOverarching('far_quiet');
+  saveSettings();
+  await settle();
+  assert.equal(nodeStates.gate.thresh, -48);
+  assert.equal(globalState.activeOverarching, 'far_quiet');
   assert.equal(ui.toast.message, `${NOT_LIVE} The sound is busy.`);
 });

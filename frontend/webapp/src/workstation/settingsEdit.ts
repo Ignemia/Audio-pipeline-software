@@ -5,6 +5,7 @@ import { MONITOR_NOT_SET_TOAST, TOAST_LONG_MS } from '../constants/toastConstant
 import { isOverarchingPresetId, OVERARCHING_PRESETS, type OverarchingPreset, type OverarchingValues } from '../constants/overarchingPresets';
 import type { MonitorChoice } from '../types/outputRouting';
 import type { ConfigMode, NodeId, NodeStateMap } from '../types/pipeline';
+import { connection } from './connection';
 import { loadVoicePreset } from './eqPresetStore';
 import { gameWarningEdit, keepEdits, type SettingsDraft } from './settingsDraft';
 import { micDefaultLatencyMs, micDeviceIndex, micRecommendedBufferSize } from './micDevices';
@@ -13,9 +14,10 @@ import { applyMonitorOutput, refreshMonitorOutputs } from './wsMonitorOutput';
 import { adoptInputDevice } from './micInputDialog';
 import { adoptDetailLevel, closeReplacedNodePopup } from './wsPopup';
 import { isServerMonitor, refreshOutputRouting, setMonitorRoute } from './wsOutputRouting';
-import { type GlobalSyncPayload, saveGlobalSettingsAndSay, syncFullSettingsSnapshot, syncGlobalSettings } from './settingsSave';
-import { adoptBufferSize } from './wsTransport';
-import { adoptMicrophone, globalState, nodeStates, ui } from './wsState';
+import { type GlobalSyncPayload, pageValuesOf, saySettingsSaved, sendFullSettings, sendGlobalSettings, syncGlobalSettings } from './settingsSave';
+import { settingsLine } from './requestLine';
+import { type SaveAnswer, saveChange } from './savedChange';
+import { deepCopy, globalState, nodeStates, ui } from './wsState';
 
 export const settingsDraft = reactive<SettingsDraft>({
   mode: 'basic',
@@ -74,14 +76,6 @@ export function monitorChoiceOf(server: boolean, name: string): MonitorChoice {
   return { target: server ? 'hardware' : 'browser', device: name };
 }
 
-/** Send the monitor to the chosen place and device; false when the app refuses, then the old device stays. */
-async function applyMonitorChoice({ target, device }: MonitorChoice): Promise<boolean> {
-  if ((target === 'hardware' || isServerMonitor()) && !(await setMonitorRoute(target, device))) return false;
-  globalState.phones = device;
-  await applyMonitorOutput(device);
-  return true;
-}
-
 /** "Don't warn me again" is undone here; like the other settings it waits for OK. */
 export function setGameWarning(enabled: boolean): void {
   settingsDraft.gameWarning = gameWarningEdit(enabled, globalState.gameWarning);
@@ -135,59 +129,88 @@ export function applyOverarchingValues(states: NodeStateMap, values: Overarching
   for (const [nodeId, nodeValues] of Object.entries(values)) Object.assign(states[nodeId as NodeId], nodeValues);
 }
 
-let globalApplySerial = 0;
-let pendingFullSnapshot = false;
-
-/** Take the level of detail for the page and for every node. */
-function applyDetailLevel(mode: ConfigMode): void {
-  if (mode !== globalState.appMode) adoptDetailLevel(mode);
-  globalState.appMode = mode;
-  for (const key of Object.keys(nodeStates) as NodeId[]) nodeStates[key].mode = mode;
-}
-
-/** Take the microphone and the block size; an open Mic Input dialog must not put the old ones back. */
-function applyMicAndBuffer(mic: string, buffer: string): void {
+/** Let an open node dialog take the values of the page; the result undoes that when the app refuses them. */
+function adoptIntoDialog({ mode, mic, buffer }: SettingsDraft): () => void {
   const isNewMic = mic !== globalState.mic;
-  if (isNewMic || buffer !== globalState.buffer) adoptInputDevice(isNewMic ? mic : null);
-  adoptMicrophone(mic);
-  adoptBufferSize(parseInt(buffer, 10));
+  const undoLevel = mode === globalState.appMode ? () => {} : adoptDetailLevel(mode);
+  const undoMic = isNewMic || buffer !== globalState.buffer ? adoptInputDevice(isNewMic ? mic : null) : () => {};
+  return () => {
+    undoLevel();
+    undoMic();
+  };
 }
 
-/** Put the values of a chosen all-filter preset into the nodes; null without a newly chosen one. */
-function applyChosenPreset(): OverarchingPreset | null {
-  const preset = settingsDraft.presetChanged ? OVERARCHING_PRESETS[settingsDraft.overarching] : null;
-  if (!preset?.values) return null;
-  closeReplacedNodePopup();
-  globalState.activeOverarching = settingsDraft.overarching;
-  applyOverarchingValues(nodeStates, preset.values);
-  // The equalizer keeps its preset name until its new voice preset is in.
-  for (const key of Object.keys(nodeStates) as NodeId[]) if (key !== 'eq') delete nodeStates[key]._activePreset;
-  return preset;
+/** All nodes with the chosen level of detail, and with the values of a newly chosen preset. */
+function chosenNodes(mode: ConfigMode, preset: OverarchingPreset | null): NodeStateMap {
+  const nodes = deepCopy(nodeStates);
+  if (preset?.values) applyOverarchingValues(nodes, preset.values);
+  for (const key of Object.keys(nodes) as NodeId[]) {
+    nodes[key].mode = mode;
+    // The equalizer keeps its preset name until its new voice preset is in.
+    if (preset && key !== 'eq') delete nodes[key]._activePreset;
+  }
+  return nodes;
 }
 
-/** OK: put the chosen values in use. */
+/** OK: show the chosen values and save them after the changes before them; refused ones go back. */
 export function applySettingsDraft(): void {
-  const serial = ++globalApplySerial;
-  applyMicAndBuffer(settingsDraft.mic, settingsDraft.buffer);
-  applyDetailLevel(settingsDraft.mode);
-  const preset = applyChosenPreset();
-  pendingFullSnapshot = pendingFullSnapshot || preset !== null;
+  const draft = { ...settingsDraft };
+  const chosen: OverarchingPreset | null = draft.presetChanged ? OVERARCHING_PRESETS[draft.overarching] : null;
+  const preset = chosen?.values ? chosen : null;
+  if (preset) closeReplacedNodePopup();
+  const undoDialog = adoptIntoDialog(draft);
   applyGameWarning();
-  const equalizer = preset?.eqPreset ? loadChainEqualizer(preset.eqPreset, serial) : Promise.resolve(true);
-  void Promise.allSettled([applyMonitorChoice(settingsDraft.monitorChoice), equalizer]).then(([monitor]) => {
-    if (serial !== globalApplySerial) return;
-    const syncFull = pendingFullSnapshot;
-    pendingFullSnapshot = false;
-    void finishGlobalApply(syncFull, monitor.status === 'fulfilled' && monitor.value);
+  const globals: GlobalSyncPayload = {
+    app_mode: draft.mode,
+    active_overarching: preset ? draft.overarching : globalState.activeOverarching,
+    hardware_tier: globalState.hardwareTier,
+    mic: draft.mic,
+    input_device_index: micDeviceIndex(draft.mic),
+    buffer: parseInt(draft.buffer, 10),
+  };
+  const values = { ...pageValuesOf(globals), ...chosenNodes(draft.mode, preset) };
+  void saveChange(values, () => settingsLine(() => sendSettings(globals, preset, draft.monitorChoice))).then((isTaken) => {
+    if (isTaken || !connection.online) return;
+    undoDialog();
+    if (ui.hasSettingsDraft) refreshSettingsDraft(); // the page was opened again with the refused values
   });
   ui.hasSettingsDraft = false;
 }
 
+/** Send the monitor to the chosen place; false when the app refuses, then the old device stays. */
+async function setMonitorPlace({ target, device }: MonitorChoice): Promise<boolean> {
+  return target === 'hardware' || isServerMonitor() ? setMonitorRoute(target, device) : true;
+}
+
+/** Say that everything is saved except the monitor; the success message must not hide that. */
+function tellMonitorNotSet(): void {
+  showToast(MONITOR_NOT_SET_TOAST, 'error', TOAST_LONG_MS);
+}
+
+/** Send what OK asks for: the monitor's place first, then everything after a preset, else the global values. */
+async function sendSettings(globals: GlobalSyncPayload, preset: OverarchingPreset | null, monitor: MonitorChoice): Promise<SaveAnswer> {
+  const equalizer = preset?.eqPreset ? loadChainEqualizer(preset.eqPreset) : null;
+  const [isMonitorSet] = await Promise.all([setMonitorPlace(monitor), equalizer]);
+  const confirm = isMonitorSet ? undefined : tellMonitorNotSet;
+  /** Save the values with the monitor device the page shows by then. */
+  const send = (): Promise<SaveAnswer> =>
+    preset ? sendFullSettings(confirm) : sendGlobalSettings({ ...globals, phones: globalState.phones }, confirm ?? saySettingsSaved);
+  if (!isMonitorSet) return send();
+  if (monitor.target === 'hardware') globalState.phones = monitor.device; // the app has saved it with the place
+  let answer: SaveAnswer = false;
+  await saveChange({ phones: monitor.device }, async () => {
+    await applyMonitorOutput(monitor.device).catch(() => false); // a page without sound still saves
+    answer = await send();
+    return answer;
+  });
+  if (globalState.phones !== monitor.device) void applyMonitorOutput(globalState.phones);
+  return answer;
+}
+
 /** The equalizer curve of an all-filter preset; says so when it could not be loaded. */
-async function loadChainEqualizer(presetId: string, serial: number): Promise<boolean> {
+async function loadChainEqualizer(presetId: string): Promise<boolean> {
   const draft = { ...nodeStates.eq };
   const loaded = await loadVoicePreset(draft, presetId);
-  if (serial !== globalApplySerial) return false;
   if (loaded) {
     Object.assign(nodeStates.eq, {
       bandCount: draft.bandCount,
@@ -202,26 +225,6 @@ async function loadChainEqualizer(presetId: string, serial: number): Promise<boo
     showToast(PRESET_TEXT.chainLoadFailed, 'error');
   }
   return loaded;
-}
-
-/** The global values as the app saves them. */
-function globalPayload(): GlobalSyncPayload {
-  return {
-    app_mode: globalState.appMode,
-    active_overarching: globalState.activeOverarching,
-    hardware_tier: globalState.hardwareTier,
-    mic: globalState.mic,
-    phones: globalState.phones,
-    input_device_index: micDeviceIndex(globalState.mic),
-    buffer: parseInt(globalState.buffer, 10),
-  };
-}
-
-/** Save the values, everything after a preset; the success message must not hide a refused monitor. */
-async function finishGlobalApply(shouldApplyPreset: boolean, isMonitorSet: boolean): Promise<boolean> {
-  const isSaved = await (shouldApplyPreset ? syncFullSettingsSnapshot() : saveGlobalSettingsAndSay(globalPayload()));
-  if (isSaved && !isMonitorSet) showToast(MONITOR_NOT_SET_TOAST, 'error', TOAST_LONG_MS);
-  return isSaved && isMonitorSet;
 }
 
 /** Drop the changes. */

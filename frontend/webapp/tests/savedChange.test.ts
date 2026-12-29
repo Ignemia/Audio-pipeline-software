@@ -1,26 +1,25 @@
-// The graph shows a change only as far as the server has it.
+// The page shows a change only as far as the app has it.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { settle } from './appHarness.ts';
+import { answers, resetPage, settle } from './appHarness.ts';
 
-const { applyWhenSaved, forgetOpenChanges, keepWhenSaved } = await import('../src/workstation/savedChange.ts');
+const { forgetOpenChanges, keepWhenSaved } = await import('../src/workstation/savedChange.ts');
 const { connection } = await import('../src/workstation/connection.ts');
 const { readWiring } = await import('../src/workstation/pageValues.ts');
 const { createRequestLine } = await import('../src/workstation/requestLine.ts');
-const { graphEdges } = await import('../src/workstation/wsState.ts');
+const { setNodeBypassed } = await import('../src/workstation/wsGraph.ts');
+const { globalState, graphEdges, nodeStates } = await import('../src/workstation/wsState.ts');
 
-/** Run applyWhenSaved and say whether the change was made. */
-async function isApplied(isSaved: boolean, isOnline: boolean): Promise<boolean> {
-  let applied = false;
-  connection.online = isOnline;
-  await applyWhenSaved(async () => isSaved, () => (applied = true));
-  return applied;
-}
-
-test('a node is switched only when the server took it, or when there is no server', async () => {
-  assert.equal(await isApplied(true, true), true);
-  assert.equal(await isApplied(false, true), false);
-  assert.equal(await isApplied(false, false), true);
+test('a node keeps a change that was taken, or that no app could take, and drops a refused one', async () => {
+  for (const [isRefused, isOnline, isKept] of [[false, true, true], [true, true, false], [true, false, true]]) {
+    resetPage();
+    connection.online = isOnline;
+    answers['PUT /api/nodes/gate'] = { isRefused };
+    Object.assign(globalState, { activeOverarching: 'close_balanced' });
+    nodeStates.gate.bypassed = false;
+    await setNodeBypassed('gate', true);
+    assert.deepEqual([nodeStates.gate.bypassed, globalState.activeOverarching], isKept ? [true, 'custom'] : [false, 'close_balanced']);
+  }
 });
 
 /** Change the wires now; the result ends the request with the app's answer. */

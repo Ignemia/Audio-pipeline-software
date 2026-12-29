@@ -4,11 +4,10 @@ import { createDefaultNodePositions } from '../constants/pipelineDefaults';
 import { LOCKED_NODE_TEXT } from '../constants/testEnvironment';
 import type { GraphEdge, InputPin, NodeId, PinId } from '../types/pipeline';
 import { isNodeLocked } from './appFacts';
-import { applyWhenSaved } from './savedChange';
+import { saveNodeByHand } from './nodeSave';
 import { showToast } from './toast';
 import { syncGraphEdges } from './graphSave';
-import { syncNodeParams } from './nodeParamQueue';
-import { markPresetCustom, saveCardPlaces } from './settingsSave';
+import { saveCardPlaces } from './settingsSave';
 import { activeNodes, CANONICAL_MAIN_CHAIN, graphEdges, isNodeActive, nodePositions, nodeStates } from './wsState';
 
 /** A copy of the wires, to go back to. */
@@ -53,13 +52,7 @@ export function disconnectNode(id: NodeId): void {
 
 /** Turn a node off or on, saved like the switch in its settings: the application preset becomes "custom". */
 export async function setNodeBypassed(id: NodeId, bypassed: boolean): Promise<void> {
-  await applyWhenSaved(
-    () => syncNodeParams(id, { ...nodeStates[id], bypassed }),
-    () => {
-      nodeStates[id].bypassed = bypassed;
-      markPresetCustom();
-    }
-  );
+  await saveNodeByHand(id, { ...nodeStates[id], bypassed });
 }
 
 /** Put the cards back to their first places. */

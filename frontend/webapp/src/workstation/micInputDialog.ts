@@ -20,16 +20,28 @@ export function forgetBuffer(): void {
   priorBuffer = null;
 }
 
-/** Settings saved another microphone or buffer: the Mic Input dialog must not put the old ones back. */
-export function adoptInputDevice(newMic: string | null): boolean {
-  if (popup.nodeType !== 'input' || !popup.tempState || !popup.snapshot) return false;
+/**
+ * Settings changed the microphone or the buffer: the Mic Input dialog must not put the old ones back. The
+ * result undoes that when the app refuses them; call it once the page shows the old microphone again.
+ */
+export function adoptInputDevice(newMic: string | null): () => void {
+  const { tempState, snapshot } = popup;
+  if (popup.nodeType !== 'input' || !tempState || !snapshot) return () => {};
+  const before = { dev: snapshot.dev, buffer: priorBuffer, wasSwitched: wasMicSwitched };
   priorBuffer = null;
   wasMicSwitched = false;
   if (newMic !== null) {
-    popup.tempState.dev = newMic;
-    popup.snapshot.dev = newMic;
+    tempState.dev = newMic;
+    snapshot.dev = newMic;
   }
-  return true;
+  return () => {
+    if (popup.snapshot !== snapshot) return; // closed, or filled again
+    priorBuffer = before.buffer;
+    wasMicSwitched ||= before.wasSwitched;
+    snapshot.dev = before.dev;
+    tempState.dev = globalState.mic;
+    redrawPopup();
+  };
 }
 
 /** Choose a microphone in the Mic Input dialog. */

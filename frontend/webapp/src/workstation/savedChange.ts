@@ -1,6 +1,6 @@
 // A change shows at once. When the app does not take it, the page goes back to what the app took last.
 import { connection } from './connection';
-import { type PageValues, showOnPage } from './pageValues';
+import { type PageValues, readPage, showOnPage } from './pageValues';
 
 /** One value while changes of it wait for their answer. */
 interface OpenValue {
@@ -59,15 +59,23 @@ export async function keepWhenSaved(
   return isTaken;
 }
 
+/** Show these values and save them; a refused one goes back as above. */
+export async function saveChange(values: Partial<PageValues>, save: () => Promise<SaveAnswer>): Promise<boolean> {
+  const before = readPage(Object.keys(values) as PageKey[]);
+  showOnPage(values);
+  return keepWhenSaved(values, before, save);
+}
+
+/**
+ * Note what the page shows while everything is sent at once. The result tells, when the app took it, the
+ * values of changes that still wait: a refused one of them goes back to what was sent here.
+ */
+export function noteWholePage(): () => Partial<PageValues> {
+  const sent = readPage([...openValues.keys()]);
+  return () => Object.fromEntries(Object.entries(sent).filter(([name]) => openValues.has(name as PageKey)));
+}
+
 /** The app replaced the page's settings: no answer to an older change may bring back what was before. */
 export function forgetOpenChanges(): void {
   openValues.clear();
-}
-
-/** Make the change only once the server took it. Without a server the page holds the only copy. */
-export async function applyWhenSaved(save: () => Promise<boolean>, apply: () => void): Promise<boolean> {
-  const isSaved = await save();
-  if (!isSaved && connection.online) return false;
-  apply();
-  return true;
 }

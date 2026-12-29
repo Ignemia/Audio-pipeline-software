@@ -1,16 +1,16 @@
 // Saving what belongs to no single node: the global settings, the card places, and everything at once.
 import { API_PATHS } from '../constants/apiPaths';
-import { CUSTOM_PRESET_ID, type OverarchingPresetId } from '../constants/overarchingPresets';
+import type { OverarchingPresetId } from '../constants/overarchingPresets';
 import { TOAST_BRIEF_MS, TOAST_LONG_MS } from '../constants/toastConstants';
-import type { ConfigMode, GlobalState, HardwareTier, InputPortRole } from '../types/pipeline';
+import type { ConfigMode, HardwareTier, InputPortRole } from '../types/pipeline';
 import { numOrNull, record } from './apiValues';
 import { appFacts, isNodeLocked } from './appFacts';
 import { tellChangeWarning } from './changeWarning';
 import { connection } from './connection';
 import { micDeviceIndex } from './micDevices';
-import { readGlobals, showOnPage } from './pageValues';
+import type { PageValues } from './pageValues';
 import { settingsLine } from './requestLine';
-import { keepWhenSaved, type SaveAnswer } from './savedChange';
+import { noteWholePage, type SaveAnswer, saveChange } from './savedChange';
 import { savedNotLiveText } from './savedNotLive';
 import { tellChangeLost } from './saveFailure';
 import { showToast } from './toast';
@@ -31,7 +31,7 @@ export interface GlobalSyncPayload {
 }
 
 /** The values of a request under the names the page has for them. */
-function pageValuesOf(payload: GlobalSyncPayload): Partial<GlobalState> {
+export function pageValuesOf(payload: GlobalSyncPayload): Partial<PageValues> {
   const values = {
     buffer: payload.buffer === undefined ? undefined : String(payload.buffer),
     mic: payload.mic,
@@ -47,8 +47,8 @@ function pageValuesOf(payload: GlobalSyncPayload): Partial<GlobalState> {
 /** Says that a change worked; gets the block size the app runs with now. */
 type Confirm = (samples: number | null) => void;
 
-/** Send global settings once, and say what went wrong. */
-async function sendGlobalSettings(payload: GlobalSyncPayload, confirm: Confirm): Promise<SaveAnswer> {
+/** Send global settings once, when it is their turn, and say what went wrong. */
+export async function sendGlobalSettings(payload: GlobalSyncPayload, confirm: Confirm = () => {}): Promise<SaveAnswer> {
   if (!connection.online) return false;
   try {
     const { input_device_index: deviceIndex, ...body }: GlobalSyncPayload = payload;
@@ -66,27 +66,31 @@ async function sendGlobalSettings(payload: GlobalSyncPayload, confirm: Confirm):
   }
 }
 
+/** Say that the global settings are saved. */
+export function saySettingsSaved(): void {
+  showToast('Settings saved', 'success', TOAST_BRIEF_MS);
+}
+
+/** Say what was saved, or which block size a new microphone brought. */
+function sayGlobalSaved(payload: GlobalSyncPayload, previousBuffer: string, samples: number | null): void {
+  if (payload.buffer !== undefined || samples === null || String(samples) === previousBuffer) saySettingsSaved();
+  else showToast(`Microphone switched. The buffer size is now ${samples} samples.`, 'success', TOAST_BRIEF_MS);
+}
+
+/** Say that a preset and everything else is saved. */
+function sayPresetSaved(): void {
+  showToast('Preset and settings saved', 'success', TOAST_BRIEF_MS);
+}
+
 /** Show global settings and save them after the changes before them; false when the app does not use them. */
 export async function syncGlobalSettings(payload: GlobalSyncPayload, confirm: Confirm = () => {}): Promise<boolean> {
-  const values = pageValuesOf(payload);
-  const before = readGlobals(values);
-  showOnPage(values);
-  return keepWhenSaved(values, before, () => settingsLine(() => sendGlobalSettings(payload, confirm)));
+  return saveChange(pageValuesOf(payload), () => settingsLine(() => sendGlobalSettings(payload, confirm)));
 }
 
 /** Save global settings and say what was saved, or which block size a new microphone brought. */
 export async function saveGlobalSettingsAndSay(payload: GlobalSyncPayload): Promise<boolean> {
   const previousBuffer = globalState.buffer;
-  return syncGlobalSettings(payload, (samples) => {
-    const isNewBuffer = payload.buffer === undefined && samples !== null && String(samples) !== previousBuffer;
-    const text = isNewBuffer ? `Microphone switched. The buffer size is now ${samples} samples.` : 'Settings saved';
-    showToast(text, 'success', TOAST_BRIEF_MS);
-  });
-}
-
-/** A node was changed by hand: no application preset is in use any more. */
-export function markPresetCustom(alsoSave: GlobalSyncPayload = {}): void {
-  void syncGlobalSettings({ ...alsoSave, active_overarching: CUSTOM_PRESET_ID });
+  return syncGlobalSettings(payload, (samples) => sayGlobalSaved(payload, previousBuffer, samples));
 }
 
 /** The card places as the app saves them. */
@@ -114,13 +118,8 @@ export async function saveCardPlaces(): Promise<boolean> {
   return syncLayout({ node_positions: layoutPositionsPayload() }, 'card places were');
 }
 
-/** Save the whole page's settings at once, after the changes before them. */
-export function syncFullSettingsSnapshot(): Promise<boolean> {
-  return settingsLine(sendFullSettings);
-}
-
-/** Send the settings the page shows when it is their turn. */
-async function sendFullSettings(): Promise<boolean> {
+/** Send everything the page shows at once; `confirm` says that all of it is saved and in use. */
+export async function sendFullSettings(confirm: () => void = sayPresetSaved): Promise<SaveAnswer> {
   if (!connection.online) return false;
   try {
     const nodesPayload: Record<string, unknown> = {};
@@ -160,13 +159,15 @@ async function sendFullSettings(): Promise<boolean> {
       layout: { node_positions: layoutPositionsPayload() },
       ui: { window_width: windowSize.width, window_height: windowSize.height },
     };
+    const takenChanges = noteWholePage();
     const res = await apiCall('PUT', API_PATHS.settings, { settings: docPayload });
+    const notLive = savedNotLiveText(res);
     if (!isSuccess(res)) {
-      showToast(savedNotLiveText(res) ?? `The settings were not saved. ${messageOf(res, REFUSED_TEXT)}`, 'error', TOAST_LONG_MS);
-      return false;
+      showToast(notLive ?? `The settings were not saved. ${messageOf(res, REFUSED_TEXT)}`, 'error', TOAST_LONG_MS);
+      return notLive !== null && takenChanges();
     }
-    showToast('Preset and settings saved', 'success', TOAST_BRIEF_MS);
-    return true;
+    confirm();
+    return takenChanges();
   } catch {
     return tellChangeLost();
   }

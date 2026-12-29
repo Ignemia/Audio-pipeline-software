@@ -9,7 +9,7 @@ import { closeHelp } from './helpBox';
 import { dialogHooks } from './nodeDialogHooks';
 import { dropChangedPreset } from './nodePresetGuard';
 import { cancelNodePreview, scheduleNodePreview, syncNodeParams } from './nodeParamQueue';
-import { markPresetCustom } from './settingsSave';
+import { saveNodeByHand } from './nodeSave';
 import { showToast } from './toast';
 import { cancelToggles, queueToggle, whenTogglesSettled } from './toggleQueue';
 import { enterPopupAudition, restoreGeneralMonitor } from './wsAudition';
@@ -133,13 +133,25 @@ export function refillNodePopup(): boolean {
   return true;
 }
 
-/** Settings saved another detail level for every node: the dialog and what Cancel restores take it too. */
-export function adoptDetailLevel(mode: ConfigMode): boolean {
-  if (!popup.tempState || !popup.snapshot) return false;
+/**
+ * Settings changed the detail level of every node: the dialog and what Cancel restores take it too. The
+ * result undoes that when the app refuses the new level.
+ */
+export function adoptDetailLevel(mode: ConfigMode): () => void {
+  const { tempState, snapshot, configMode } = popup;
+  if (!tempState || !snapshot) return () => {};
+  const snapshotMode = snapshot.mode;
   popup.configMode = mode;
-  popup.tempState.mode = mode;
-  popup.snapshot.mode = mode;
-  return true;
+  tempState.mode = mode;
+  snapshot.mode = mode;
+  return () => {
+    if (popup.snapshot !== snapshot) return; // closed, or filled again
+    snapshot.mode = snapshotMode;
+    if (popup.configMode !== mode) return; // the user went to the other tab meanwhile
+    popup.configMode = configMode;
+    tempState.mode = configMode;
+    redrawPopup();
+  };
 }
 
 /** OK in the dialog. */
@@ -158,9 +170,7 @@ function commitNodePopup(): void {
   const nodeState = popup.tempState;
   if (!type || !nodeState) return;
   cancelNodePreview();
-  nodeStates[type] = deepCopy(nodeState);
-  void syncNodeParams(type, nodeState, false);
-  markPresetCustom(dialogHooks(type).onSaved?.(nodeState));
+  void saveNodeByHand(type, nodeState, dialogHooks(type).onSaved?.(nodeState));
   closeNodeModal();
 }
 

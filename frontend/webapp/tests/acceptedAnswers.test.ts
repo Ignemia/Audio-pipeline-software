@@ -20,7 +20,7 @@ const CHANGES: Array<[string, () => Promise<boolean>]> = [
   ['a global setting', () => sync.syncGlobalSettings({ buffer: 256 })],
   ['the card places', () => sync.saveCardPlaces()],
   ['the wiring', () => sync.syncGraphEdges([...graphEdges.value])],
-  ['all settings', () => sync.syncFullSettingsSnapshot()],
+  ['all settings', async () => (await sync.sendFullSettings()) !== false],
   ['the output', () => putOutputRouting({ master_output_device: '' })],
   ['what is heard', () => syncAudition(['gate'])],
   ['a deleted take', () => deleteTake('rec_1')],

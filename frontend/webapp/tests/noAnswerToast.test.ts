@@ -21,7 +21,7 @@ const changes: Array<[string, () => Promise<boolean>]> = [
   ['a wire', () => sync.syncGraphEdges([...graphEdges.value])],
   ['a node switched off', () => sync.syncNodeParams('gate', { ...nodeStates.gate, bypassed: true })],
   ['an audio setting', () => sync.syncGlobalSettings({ buffer: '256' })],
-  ['a saved preset', () => sync.syncFullSettingsSnapshot()],
+  ['a saved preset', async () => (await sync.sendFullSettings()) !== false],
 ];
 
 for (const [name, change] of changes) {
