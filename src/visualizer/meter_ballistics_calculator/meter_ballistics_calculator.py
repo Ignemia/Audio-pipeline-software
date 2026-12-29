@@ -3,7 +3,7 @@
 import numpy as np
 
 from src.dsp_core import DspBaseConstants
-from src.dsp_math import LevelMeter
+from src.dsp_math import DecayBallistics, LevelMeter
 from src.visualizer.telemetry_constants import TelemetryConstants
 
 
@@ -40,14 +40,19 @@ class MeterBallisticsCalculator:
         """Update ballistic peak/RMS levels over dt_sec and return smoothed tuple."""
         try:
             inst_peak, inst_rms = MeterBallisticsCalculator.s_ComputeInstantDbfs(samples)
-            decay_drop = TelemetryConstants.DECAY_RATE_DB_PER_SEC * max(0.0, dt_sec)
-            self.__m_smoothed_peak_db = max(
+            self.__m_smoothed_peak_db = DecayBallistics.s_StepLevel(
+                self.__m_smoothed_peak_db,
+                inst_peak,
+                TelemetryConstants.DECAY_RATE_DB_PER_SEC,
+                dt_sec,
                 DspBaseConstants.SILENCE_DBFS,
-                max(inst_peak, self.__m_smoothed_peak_db - decay_drop),
             )
-            self.__m_smoothed_rms_db = max(
+            self.__m_smoothed_rms_db = DecayBallistics.s_StepLevel(
+                self.__m_smoothed_rms_db,
+                inst_rms,
+                TelemetryConstants.DECAY_RATE_DB_PER_SEC,
+                dt_sec,
                 DspBaseConstants.SILENCE_DBFS,
-                max(inst_rms, self.__m_smoothed_rms_db - decay_drop),
             )
             return (self.__m_smoothed_peak_db, self.__m_smoothed_rms_db)
         except Exception:

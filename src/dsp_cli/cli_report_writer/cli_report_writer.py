@@ -12,7 +12,7 @@ from src.dsp_cli.level_summary import LevelSummary
 from src.dsp_cli.node_settings import NodeSettings
 from src.dsp_cli.render_result import RenderResult
 from src.dsp_core import DspBaseConstants, ServiceResult, StatusCode
-from src.dsp_math import DspUnitConverter, LevelMeter
+from src.dsp_math import LevelMeter
 
 
 class CliReportWriter:
@@ -23,11 +23,9 @@ class CliReportWriter:
         """Peak and RMS across all channels in dBFS."""
         try:
             stacked = np.stack(clip.m_channels, axis=0).astype(np.float64)
-            peak = float(np.max(np.abs(stacked))) if stacked.size else 0.0
-            rms = LevelMeter.s_Rms(stacked, dtype=np.float64) if stacked.size else 0.0
             return LevelSummary(
-                DspUnitConverter.s_LinearToDb(peak),
-                DspUnitConverter.s_LinearToDb(rms),
+                LevelMeter.s_PeakDbfs(stacked),
+                LevelMeter.s_RmsDbfs(stacked, dtype=np.float64),
             )
         except Exception:
             return LevelSummary(

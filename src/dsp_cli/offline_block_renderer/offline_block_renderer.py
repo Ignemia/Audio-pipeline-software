@@ -15,6 +15,7 @@ from src.dsp_core import (
     ServiceResult,
     StatusCode,
 )
+from src.dsp_math import AudioFormatAdapter
 
 
 class OfflineBlockRenderer:
@@ -89,7 +90,7 @@ class OfflineBlockRenderer:
     def c_FitReference(reference: AudioClip, frames: int) -> np.ndarray:
         """Downmix reference to mono and trim or zero-pad to input length."""
         try:
-            mono = np.mean(np.stack(reference.m_channels, axis=0), axis=0).astype(np.float32)
+            mono = AudioFormatAdapter.s_ToFloat32Mono(np.stack(reference.m_channels, axis=1))
             fitted = np.zeros(frames, dtype=np.float32)
             count = min(frames, mono.shape[0])
             fitted[:count] = mono[:count]
