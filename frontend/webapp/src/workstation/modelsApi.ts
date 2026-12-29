@@ -14,6 +14,8 @@ export interface ModelFileStatus {
   present: boolean;
   sha256Ok: boolean;
   sizeBytes: number;
+  /** What a download of the model loads. */
+  downloadBytes: number;
   error: string;
   loaded: boolean;
 }
@@ -35,6 +37,7 @@ function parseModelFile(data: Record<string, unknown>): ModelFileStatus {
     present: Boolean(data.present),
     sha256Ok: Boolean(data.sha256_ok),
     sizeBytes: num(data.size_bytes),
+    downloadBytes: num(data.download_bytes),
     error: text(data.error),
     loaded: Boolean(data.loaded),
   };

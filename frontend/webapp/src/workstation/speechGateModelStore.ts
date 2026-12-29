@@ -6,7 +6,7 @@ import { requestHookClientCount } from './speechGateModelApi';
 const SILERO_MODEL_ID = 'silero';
 
 export const speechGateModel = reactive({
-  status: { state: 'idle', present: false, sha256Ok: false, sizeBytes: 0, error: '', loaded: false } as ModelFileStatus,
+  status: { state: 'idle', present: false, sha256Ok: false, sizeBytes: 0, downloadBytes: 0, error: '', loaded: false } as ModelFileStatus,
   known: false,
   hookClients: 0,
   hookKnown: false,

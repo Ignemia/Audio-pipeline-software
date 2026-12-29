@@ -14,8 +14,8 @@ function serverIsGone(): void {
 beforeEach(resetPage);
 
 test('a model file is read with safe values', async () => {
-  answers['GET /api/models/silero'] = { data: { state: 'failed', present: true, sha256_ok: false, size_bytes: 2097152, error: 'No network' } };
-  assert.deepEqual(await fetchModelFile('silero'), { state: 'failed', present: true, sha256Ok: false, sizeBytes: 2097152, error: 'No network', loaded: false });
+  answers['GET /api/models/silero'] = { data: { state: 'failed', present: true, sha256_ok: false, size_bytes: 2097152, download_bytes: 2204103, error: 'No network' } };
+  assert.deepEqual(await fetchModelFile('silero'), { state: 'failed', present: true, sha256Ok: false, sizeBytes: 2097152, downloadBytes: 2204103, error: 'No network', loaded: false });
   assert.deepEqual([downloadStateOf('paused'), downloadStateOf(3), modelSize(2097152)], ['idle', 'idle', '2.0 MB']);
   answers['GET /api/models'] = { data: { models: [{ id: 'silero', state: 'running' }, 'broken'] } };
   assert.equal((await fetchModelFiles()).get('silero')?.state, 'running');

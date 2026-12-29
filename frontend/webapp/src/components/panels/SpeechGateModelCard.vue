@@ -17,6 +17,7 @@ const status = computed(() => speechGateModel.status);
 const running = computed(() => status.value.state === 'running');
 const ready = computed(() => status.value.present && status.value.sha256Ok);
 const sizeText = computed(() => modelSize(status.value.sizeBytes));
+const downloadText = computed(() => modelSize(status.value.downloadBytes));
 
 /** What the card says about the model file. */
 const modelStateText = computed((): string => {
@@ -46,7 +47,7 @@ usePolling(refreshModel, MODEL_POLL_MS);
       </span>
     </div>
     <div v-if="speechGateModel.known && !ready" class="ra-aec-loop-warning ra-sgate-model__block">
-      <span>The built-in heuristic detector is in use. The neural Silero model (MIT licence, about 2 MB) is downloaded from its official repository only when you press the button, and its SHA-256 is verified before it is saved.</span>
+      <span>The built-in heuristic detector is in use. The neural Silero model (MIT licence, about {{ downloadText }}) is downloaded from its official repository only when you press the button, and its SHA-256 is verified before it is saved.</span>
     </div>
     <div v-if="speechGateModel.known && (!ready || status.state === 'failed')" class="ra-seg-options ra-sgate-model__block">
       <ModelDownloadButton id="btn-sgate-model-download" :state="status.state" label="Download Silero Model" retry-label="Retry Download" @start="startModelDownload" />
