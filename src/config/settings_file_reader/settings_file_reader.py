@@ -6,8 +6,10 @@ from pathlib import Path
 
 from src.config.settings_document_reader import SettingsDocumentReader
 from src.config.settings_file_content import SettingsFileContent
+from src.config.settings_node_rules import SettingsNodeRules
 from src.config.storage_constants import StorageConstants
-from src.dsp_core import ServiceResult, StatusCode
+from src.config.user_settings_document import UserSettingsDocument
+from src.dsp_core import NodeIds, ServiceResult, StatusCode
 
 
 class SettingsFileReader:
@@ -53,6 +55,20 @@ class SettingsFileReader:
                 f"{StorageConstants.MSG_READ_ERR} '{file_path}': {exc}",
                 code=StatusCode.ERROR,
             )
+        finally:
+            pass
+
+    @staticmethod
+    def s_IsEqUsable(document: UserSettingsDocument) -> bool:
+        """Return False when the eq node would refuse the saved equalizer values."""
+        try:
+            equalizer = document.m_get_nodes().get(NodeIds.EQ)
+            if equalizer is None:
+                return True
+            checked = SettingsNodeRules.s_CheckTogether(NodeIds.EQ, equalizer.m_get_params())
+            return checked.m_is_ok()
+        except Exception:
+            return False
         finally:
             pass
 

@@ -9,7 +9,6 @@ from src.config.i_settings_repository import ISettingsRepository
 from src.config.local_json_settings_repository.utils import (
     Config_Describe_Copy,
     Config_Encode_Document,
-    Config_Is_Eq_Usable,
     Config_Join_Notes,
     Config_Write_Atomic_Text,
 )
@@ -251,7 +250,7 @@ class LocalJsonSettingsRepository(ISettingsRepository):
                         StorageConstants.MSG_PRESETS_NOT_KEPT,
                     )
                 )
-            if not Config_Is_Eq_Usable(document):
+            if not SettingsFileReader.s_IsEqUsable(document):
                 warnings.append(
                     Config_Describe_Copy(
                         self.__m_archive.m_keep_damaged_curve(raw_text),
