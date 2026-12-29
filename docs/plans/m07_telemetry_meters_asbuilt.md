@@ -27,11 +27,13 @@ classDiagram
   class TelemetryConstants
   class MeterBallisticsCalculator
   class LevelMeter
+  class AudioPipelineService
   class TelemetryController
   TelemetryCollectorService *-- TelemetrySpscQueue
   TelemetryCollectorService ..> PipelineTelemetryPacket
   TelemetryCollectorService ..> MeterBallisticsCalculator
-  TelemetryCollectorService ..> LevelMeter
+  AudioPipelineService ..> LevelMeter
+  MeterBallisticsCalculator ..> LevelMeter
   TelemetryController ..> TelemetryCollectorService
 ```
 
@@ -102,12 +104,13 @@ Exposes GET /api/telemetry/snapshot for live browser meter and latency polling.
 ## 4. Sequence
 ```mermaid
 sequenceDiagram
-  participant TelemetryCollectorService
+  participant AudioPipelineService
   participant LevelMeter
+  participant TelemetryCollectorService
   participant TelemetrySpscQueue
   participant TelemetryController
-  TelemetryCollectorService->>LevelMeter: peak/rms of block
-  TelemetryCollectorService->>TelemetrySpscQueue: m_push(packet)
+  AudioPipelineService->>LevelMeter: peak/rms of each node output
+  TelemetryCollectorService->>TelemetrySpscQueue: m_push_drop_oldest(packet)
   TelemetryController->>TelemetryCollectorService: m_get_snapshot_dict()
 ```
 

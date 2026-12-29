@@ -37,6 +37,7 @@ classDiagram
   class HealthController
   class EngineControlController
   class ApplicationLauncher
+  class MainEntryPoint
   class CliArgumentParserService
   BaseApiController <|-- HealthController
   BaseApiController <|-- EngineControlController
@@ -45,9 +46,10 @@ classDiagram
   ApiRouter *-- ApiRoute
   SimplyVoiceHttpRequestHandler ..> StaticAssetService
   StaticAssetService ..> MimeTypeCatalog
-  SimplyVoiceHttpRequestHandler ..> HttpStatusMapper
+  ApiRouter ..> HttpStatusMapper
   ApplicationLauncher ..> HttpControlServerService
-  ApplicationLauncher ..> CliArgumentParserService
+  MainEntryPoint ..> CliArgumentParserService
+  MainEntryPoint ..> ApplicationLauncher
 ```
 
 ## 3. Public Surface (first methods per class)
@@ -156,7 +158,7 @@ sequenceDiagram
   SimplyVoiceHttpRequestHandler->>ApiRouter: match(method, path)
   ApiRouter->>HealthController: handle(request)
   SimplyVoiceHttpRequestHandler->>StaticAssetService: resolve(path)
-  SimplyVoiceHttpRequestHandler->>HttpStatusMapper: map(ServiceResult)
+  ApiRouter->>HttpStatusMapper: s_MapStatus(ServiceResult)
 ```
 
 ## 5. Implementation Steps (bottom-up, as built)

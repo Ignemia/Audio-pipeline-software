@@ -15,7 +15,7 @@ Tasks covered: `6-001..6-003`.
 | `AudioFormatAdapter` | dsp_math | `src/dsp_math/audio_format_adapter/audio_format_adapter.py` |
 | `AudioEngineService` | audio | `src/audio/audio_engine_service/audio_engine_service.py` |
 | `SoundDeviceStreamFactory` | audio | `src/audio/sound_device_stream_factory/sound_device_stream_factory.py` |
-| `BrowserAudioStreamService` | api | `src/api/browser_audio_stream_service/browser_audio_stream_service.py` |
+| `BrowserAudioStreamService` | audio | `src/audio/browser_audio_stream_service/browser_audio_stream_service.py` |
 
 ## 2. Class Diagram
 ```mermaid
@@ -31,6 +31,7 @@ classDiagram
   AudioEngineService ..> AudioFormatAdapter
   AudioEngineService ..> SoundDeviceStreamFactory
   BrowserAudioStreamService ..> SpscRingBuffer
+  AudioEngineService ..> BrowserAudioStreamService
 ```
 
 ## 3. Public Surface (first methods per class)
@@ -83,14 +84,13 @@ Concrete sounddevice stream factory producing float32 PortAudio input streams.
 - `m_open_input_stream(device_index: int | None, sample_rate: int, block_size: int, callback: Callable[[np.ndarray, int, object, object], bool]) -> ServiceResult[IManagedAudioStream]` — Instantiate sounddevice.InputStream with mono/stereo and host-blocksize fallbacks.
 - `m_open_output_stream(device_index: int, sample_rate: int, block_size: int, channels: int, callback: Callable[[np.ndarray, int, object, object], bool]) -> ServiceResult[IManagedAudioStream]` — Open sounddevice.OutputStream, falling back from the requested channels to mono.
 
-### `BrowserAudioStreamService` (api)
+### `BrowserAudioStreamService` (audio)
 Feeds monitor audio from the DSP worker to the browser page over chunked f32le HTTP.
 
 - `m_get_sample_rate() -> int` — Return configured stream sample rate in Hz.
 - `m_set_sample_rate(sample_rate: int) -> bool` — Update advertised sample rate and flush ring buffer.
 - `m_get_chunk_frames() -> int` — Return default frame count per HTTP PCM chunk.
-- `m_set_recording_mute(muted: bool) -> bool` — Suppress live monitor playback while A/B recording is active.
-- `m_is_muted_for_recording() -> bool` — Return True when live browser monitor playback is muted for recording.
+- `m_push_monitor_block(samples: np.ndarray) -> int` — Queue one monitor block without blocking the DSP worker.
 - `m_begin_session() -> int` — Start a new single-consumer HTTP stream session, superseding any stale listener.
 - `m_is_session_current(session_id: int) -> bool` — Return True if session_id is still the active monitor listener.
 - `m_invalidate_sessions() -> int` — Invalidate any active HTTP stream listeners so idle threads terminate promptly.
@@ -104,9 +104,11 @@ sequenceDiagram
   participant StreamingResampler
   participant BrowserAudioStreamService
   SoundDeviceStreamFactory->>AudioEngineService: callback(block)
-  AudioEngineService->>SpscRingBuffer: m_push(block)
-  AudioEngineService->>StreamingResampler: resample to 48 kHz
-  BrowserAudioStreamService->>SpscRingBuffer: m_pop(...)
+  AudioEngineService->>SpscRingBuffer: m_write(mono)
+  AudioEngineService->>SpscRingBuffer: m_read_into(scratch)
+  AudioEngineService->>StreamingResampler: m_process to the DSP rate
+  AudioEngineService->>BrowserAudioStreamService: m_push_monitor_block
+  BrowserAudioStreamService->>SpscRingBuffer: m_read_into(buf)
 ```
 
 ## 5. Implementation Steps (bottom-up, as built)

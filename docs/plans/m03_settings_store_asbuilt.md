@@ -50,7 +50,7 @@ classDiagram
   UserSettingsDocument *-- NodeSettingsModel
   LocalJsonSettingsRepository ..> SettingsPathResolver
   LocalJsonSettingsRepository ..> SettingsSchemaMigrator
-  SettingsRuntimeHydrator ..> PipelineStateStoreService
+  SettingsController ..> SettingsRuntimeHydrator
   SettingsController ..> PipelineStateStoreService
 ```
 
@@ -187,11 +187,12 @@ sequenceDiagram
   participant LocalJsonSettingsRepository
   participant SettingsSchemaMigrator
   participant PipelineStateStoreService
+  participant SettingsController
   participant SettingsRuntimeHydrator
   LocalJsonSettingsRepository->>SettingsPathResolver: resolve path
   LocalJsonSettingsRepository->>SettingsSchemaMigrator: migrate(document)
   PipelineStateStoreService->>LocalJsonSettingsRepository: load()
-  SettingsRuntimeHydrator->>PipelineStateStoreService: snapshot()
+  SettingsController->>SettingsRuntimeHydrator: m_hydrate_runtime(document)
 ```
 
 ## 5. Implementation Steps (bottom-up, as built)

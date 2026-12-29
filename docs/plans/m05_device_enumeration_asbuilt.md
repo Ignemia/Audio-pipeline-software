@@ -26,10 +26,12 @@ classDiagram
   class DeviceConstants
   class LoopbackDeviceInfo
   class DeviceController
+  class LoopbackReferenceService
   DeviceDiscoveryService ..> SoundDeviceBackendProvider
   DeviceDiscoveryService *-- AudioDeviceInfo
   DeviceController ..> DeviceDiscoveryService
-  DeviceDiscoveryService ..> LoopbackDeviceInfo
+  DeviceController ..> LoopbackReferenceService
+  LoopbackReferenceService ..> LoopbackDeviceInfo
 ```
 
 ## 3. Public Surface (first methods per class)
@@ -95,8 +97,8 @@ sequenceDiagram
   participant DeviceController
   participant DeviceDiscoveryService
   participant SoundDeviceBackendProvider
-  DeviceController->>DeviceDiscoveryService: m_list_devices()
-  DeviceDiscoveryService->>SoundDeviceBackendProvider: query_devices()
+  DeviceController->>DeviceDiscoveryService: m_scan_devices() if the cache is empty
+  DeviceDiscoveryService->>SoundDeviceBackendProvider: m_query_devices()
   DeviceDiscoveryService->>DeviceController: list[AudioDeviceInfo]
 ```
 
