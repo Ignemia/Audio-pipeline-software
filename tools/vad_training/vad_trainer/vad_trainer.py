@@ -68,7 +68,7 @@ class VadTrainer:
             rng = np.random.default_rng(self.__m_seed)
             self.__m_out.mkdir(parents=True, exist_ok=True)
             best: tuple[int, float] = (2, float("inf"))
-            path = self.__m_out / "ckpt_best.pt"
+            path = self.__m_out / VadTrainingConstants.CHECKPOINT_FILE_NAME
             skipped = 0
             for epoch in range(max(1, epochs)):
                 self.__m_train.m_set_epoch(epoch)
@@ -125,9 +125,10 @@ class VadTrainer:
         """Write beside path and then replace it, so a failed save keeps the best model so far."""
         temp = path.with_name(f".saving-{path.name}")
         try:
+            weights = self.__m_model.m_get_container().state_dict()
             content = {
-                "state_dict": self.__m_model.m_get_container().state_dict(),
-                "config": self.__m_model.m_get_config(),
+                VadTrainingConstants.CHECKPOINT_STATE_KEY: weights,
+                VadTrainingConstants.CHECKPOINT_CONFIG_KEY: self.__m_model.m_get_config(),
                 "val_loss": val_loss,
             }
             self.__m_host.m_require("torch").save(content, temp)

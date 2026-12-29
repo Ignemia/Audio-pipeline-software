@@ -68,10 +68,10 @@ class ResonantVadCnn:
         """Return the architecture so a checkpoint can rebuild the identical model."""
         try:
             return {
-                "channels": self.__m_channels,
-                "kernel": self.__m_kernel,
-                "dilations": list(self.__m_dilations),
-                "dropout": self.__m_dropout,
+                VadTrainingConstants.CONFIG_CHANNELS_KEY: self.__m_channels,
+                VadTrainingConstants.CONFIG_KERNEL_KEY: self.__m_kernel,
+                VadTrainingConstants.CONFIG_DILATIONS_KEY: list(self.__m_dilations),
+                VadTrainingConstants.CONFIG_DROPOUT_KEY: self.__m_dropout,
             }
         except Exception:
             return {}

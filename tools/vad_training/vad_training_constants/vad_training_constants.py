@@ -123,6 +123,16 @@ class VadTrainingConstants:
     SYNTH_NOISE_CLICK_GAIN: float = 0.3
     SYNTH_NOISE_FLOOR: float = 1e-9
     MANIFEST_KEY: str = "entries"
+    # Names shared by the writer and the reader of a file or report.
+    CHECKPOINT_FILE_NAME: str = "ckpt_best.pt"
+    CHECKPOINT_STATE_KEY: str = "state_dict"
+    CHECKPOINT_CONFIG_KEY: str = "config"
+    CONFIG_CHANNELS_KEY: str = "channels"
+    CONFIG_KERNEL_KEY: str = "kernel"
+    CONFIG_DILATIONS_KEY: str = "dilations"
+    CONFIG_DROPOUT_KEY: str = "dropout"
+    REPORT_F1_KEY: str = "f1"
+    REPORT_STYLE_PREFIX: str = "style_"
     # Below the repository, so a run started elsewhere writes to the same place.
     CHECKPOINT_DIR: str = str(Path(__file__).resolve().parents[3] / "data/vad/checkpoints")
     SMOKE_DIR_PREFIX: str = "vad_smoke_"

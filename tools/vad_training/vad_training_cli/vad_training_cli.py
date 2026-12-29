@@ -5,7 +5,7 @@ import json
 import tempfile
 from pathlib import Path
 
-from src.dsp_nodes.speech_gate import ResonantCnnRunner
+from src.dsp_nodes.speech_gate import ResonantCnnConstants, ResonantCnnRunner
 from tools.vad_training.dataset_manifest import DatasetManifest
 from tools.vad_training.onnx_exporter import OnnxExporter
 from tools.vad_training.resonant_vad_cnn import ResonantVadCnn
@@ -153,7 +153,7 @@ class VadTrainingCli:
             print(trained.m_get_message(), trained.m_get_data())
             if trained.m_is_err() or not smoke:
                 return settings.EXIT_OK if trained.m_is_ok() else settings.EXIT_FAILED
-            onnx_path = work / "resonant_vad_cnn.onnx"
+            onnx_path = work / ResonantCnnConstants.MODEL_FILE_NAME
             exported = OnnxExporter(host).m_export(Path(str(trained.m_get_data())), onnx_path)
             print(exported.m_get_message())
             bench = VadBenchmark().m_run(onnx_path, VadDataset(entries, "test", labeler))

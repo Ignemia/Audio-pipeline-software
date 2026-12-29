@@ -98,7 +98,9 @@ class VadBenchmark:
                 for style in {s for s in styles if s != VocalStyle.UNSPECIFIED}:
                     rows = np.array([s == style for s in styles])
                     part = self.m_compute_metrics(scores[rows], labels[rows])
-                    report[f"{prefix}style_{style.value}.f1"] = part["f1"]
+                    f1_key = VadTrainingConstants.REPORT_F1_KEY
+                    style_key = f"{VadTrainingConstants.REPORT_STYLE_PREFIX}{style.value}.{f1_key}"
+                    report[prefix + style_key] = part[f1_key]
             return True
         except Exception as exc:
             raise RuntimeError(f"Scoring failed: {exc}") from exc
@@ -156,11 +158,12 @@ class VadBenchmark:
         """Gate T-13002-09: F1 within 2 points of Silero, better on whisper and yell."""
         try:
             model, reference = f"{self.MODEL_KEY}.", f"{self.REFERENCE_KEY}."
-            gap = report[f"{reference}f1"] - report[f"{model}f1"]
+            f1_key = VadTrainingConstants.REPORT_F1_KEY
+            gap = report[reference + f1_key] - report[model + f1_key]
             if gap > self.ACCEPT_F1_DELTA:
                 return ServiceResult.s_Err(f"F1 is {gap:.3f} below Silero", StatusCode.ERROR, False)
             for style in (VocalStyle.WHISPER, VocalStyle.YELL):
-                key = f"style_{style.value}.f1"
+                key = f"{VadTrainingConstants.REPORT_STYLE_PREFIX}{style.value}.{f1_key}"
                 if report[model + key] <= report[reference + key]:
                     failed = f"not better than Silero on {style.value}"
                     return ServiceResult.s_Err(failed, StatusCode.ERROR, False)
@@ -196,7 +199,7 @@ class VadBenchmark:
                     latencies.append(delay * self.FRAME_MS)
                     clipped += int(delay > self.CLIP_FRAMES)
             return {
-                "f1": 2.0 * true_positives / max(
+                VadTrainingConstants.REPORT_F1_KEY: 2.0 * true_positives / max(
                     2.0 * true_positives + false_positives + false_negatives, 1.0
                 ),
                 "far_at_target_frr": float(np.mean(silence >= threshold)) if silence.size else 0.0,

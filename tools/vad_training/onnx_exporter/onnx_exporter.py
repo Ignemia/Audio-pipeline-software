@@ -36,18 +36,19 @@ class OnnxExporter:
             if torch is None:
                 return ServiceResult.s_Err("torch is not installed", StatusCode.ERROR)
             blob = torch.load(Path(ckpt), map_location="cpu", weights_only=True)
-            cfg = blob["config"]
+            settings = VadTrainingConstants
+            cfg = blob[settings.CHECKPOINT_CONFIG_KEY]
             model = ResonantVadCnn(
                 self.__m_host,
-                int(cfg["channels"]),
-                int(cfg["kernel"]),
-                tuple(int(d) for d in cfg["dilations"]),
-                float(cfg["dropout"]),
+                int(cfg[settings.CONFIG_CHANNELS_KEY]),
+                int(cfg[settings.CONFIG_KERNEL_KEY]),
+                tuple(int(d) for d in cfg[settings.CONFIG_DILATIONS_KEY]),
+                float(cfg[settings.CONFIG_DROPOUT_KEY]),
             )
             built = model.m_build()
             if built.m_is_err():
                 return ServiceResult.s_Err(built.m_get_message(), StatusCode.ERROR)
-            model.m_get_container().load_state_dict(blob["state_dict"])
+            model.m_get_container().load_state_dict(blob[settings.CHECKPOINT_STATE_KEY])
             model.m_get_container().eval()
             return ServiceResult.s_Ok(model, "model loaded")
         except Exception as exc:
