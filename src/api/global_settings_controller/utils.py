@@ -1,12 +1,13 @@
-"""Device lookup and request values for GlobalSettingsController."""
+"""Device lookup and engine settings for GlobalSettingsController."""
+
+from dataclasses import replace
 
 from src.api.controller_constants import ControllerConstants
 from src.api.present_microphone import PresentMicrophone
 from src.api.resolved_input_device import ResolvedInputDevice
 from src.audio import AudioDeviceDirection, AudioEngineConfig, DeviceDiscoveryService
-from src.common import JsonNumber
-from src.config import ISettingsReader, SettingsJsonKeys, SettingsSchemaConstants
-from src.dsp_core import DspBaseConstants, NodeConfigMode, ServiceResult, StatusCode
+from src.config import GlobalUpdateRequest, ISettingsReader
+from src.dsp_core import DspBaseConstants, ServiceResult, StatusCode
 from src.dsp_graph import GraphConstants, INodeGraphView
 from src.dsp_nodes.io_common import IoNodeParamKeys
 
@@ -35,10 +36,10 @@ def Api_Get_Present_Mic(
 def Api_Resolve_Input_Device(
     discovery: DeviceDiscoveryService,
     current_cfg: AudioEngineConfig,
-    payload: dict[str, object],
+    request: GlobalUpdateRequest,
     present: PresentMicrophone = PresentMicrophone(),  # noqa: B008 - it cannot change
 ) -> ServiceResult[ResolvedInputDevice]:
-    """Return the microphone the payload asks for, else the present one; an error on a failure.
+    """Return the microphone the request asks for, else the present one; an error on a failure.
 
     The name decides; the index counts without a name or to tell equal names apart. A microphone
     that is not there is refused, unless it is the present one sent again. Where a microphone is
@@ -50,12 +51,8 @@ def Api_Resolve_Input_Device(
         dev_idx = current_cfg.m_input_device_index
         in_rate = current_cfg.m_input_sample_rate
         std_rate = current_cfg.m_sample_rate or DspBaseConstants.DEFAULT_SAMPLE_RATE
-        raw_idx = JsonNumber.s_Int(payload.get(SettingsJsonKeys.INPUT_DEVICE_INDEX))
-        raw_mic_name = payload.get(SettingsJsonKeys.MIC_ALIAS) or payload.get(
-            SettingsJsonKeys.INPUT_DEVICE_NAME
-        )
-
-        mic_name = raw_mic_name.strip() if isinstance(raw_mic_name, str) else ""
+        raw_idx = request.m_mic_index
+        mic_name = request.m_mic_name
         found = (
             discovery.m_find_device_by_index(raw_idx).m_get_data()
             if raw_idx is not None
@@ -96,19 +93,28 @@ def Api_Resolve_Input_Device(
         pass
 
 
-def Api_Parse_App_Mode(payload: dict[str, object]) -> ServiceResult[NodeConfigMode | None]:
-    """Return the sent app mode, None when none was sent."""
+def Api_Build_Engine_Config(
+    current_cfg: AudioEngineConfig, request: GlobalUpdateRequest, device: ResolvedInputDevice
+) -> AudioEngineConfig:
+    """Return the engine settings with the microphone and the values the request asks for.
+
+    Another microphone brings its recommended buffer size along when the request has none.
+    """
     try:
-        if SettingsJsonKeys.APP_MODE not in payload:
-            return ServiceResult.s_Ok(None)
-        mode = NodeConfigMode.s_TryFromStr(payload[SettingsJsonKeys.APP_MODE])
-        if mode is None:
-            return ServiceResult.s_Err(
-                SettingsSchemaConstants.MSG_INVALID_APP_MODE,
-                code=StatusCode.INVALID_PARAMETER,
-            )
-        return ServiceResult.s_Ok(mode)
-    except Exception:
-        raise
+        buffer_size = request.m_buffer_size
+        if buffer_size is None and device.m_device_index != current_cfg.m_input_device_index:
+            buffer_size = device.m_recommended_buffer
+        monitor_enabled = request.m_monitor_enabled
+        return replace(
+            current_cfg,
+            m_input_device_index=device.m_device_index,
+            m_input_sample_rate=device.m_sample_rate,
+            m_buffer_size=buffer_size or current_cfg.m_buffer_size,
+            m_monitor_enabled=(
+                current_cfg.m_monitor_enabled if monitor_enabled is None else monitor_enabled
+            ),
+        )
+    except Exception as exc:
+        raise RuntimeError(f"New engine settings unknown: {exc}") from exc
     finally:
         pass

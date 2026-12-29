@@ -21,6 +21,7 @@ from src.config.eq_preset_rules import EqPresetRules
 from src.config.eq_preset_section_reader import EqPresetSectionReader
 from src.config.global_settings_model import GlobalSettingsModel
 from src.config.global_settings_patch import GlobalSettingsPatch
+from src.config.global_update_request import GlobalUpdateRequest
 from src.config.graph_edge_parser import GraphEdgeParser
 from src.config.graph_edge_parser_constants import GraphEdgeParserConstants
 from src.config.i_import_field_domain import IImportFieldDomain
@@ -127,6 +128,7 @@ __all__ = [
     "UiWindowSettings",
     "GlobalSettingsModel",
     "GlobalSettingsPatch",
+    "GlobalUpdateRequest",
     "OutputRoutingService",
     "OutputRoutingSettings",
     "NodeSettingsModel",

@@ -90,6 +90,7 @@ class SettingsSchemaConstants:
         " or ".join(f"'{mode.value}'" for mode in NodeConfigMode)
     )
     MSG_INVALID_GAME_WARNING: str = "game_warning must be true or false"
+    MSG_FLAG_NOT_BOOL: str = "Field '{field}' must be true or false"
     MSG_INVALID_PROFILE: str = "Unknown usage profile"
     MSG_PROFILE_FAILED: str = "The usage profile could not be built"
     MSG_INVALID_OVERARCHING: str = "Unsupported active_overarching preset identifier"

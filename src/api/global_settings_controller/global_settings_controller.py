@@ -2,7 +2,6 @@
 
 import threading
 from collections.abc import Callable
-from dataclasses import replace
 
 from src.api.api_response_keys import ApiResponseKeys
 from src.api.api_route import ApiRoute
@@ -12,29 +11,27 @@ from src.api.base_api_controller import BaseApiController
 from src.api.controller_constants import ControllerConstants
 from src.api.enums import HttpMethod
 from src.api.global_settings_controller.utils import (
+    Api_Build_Engine_Config,
     Api_Get_Present_Mic,
-    Api_Parse_App_Mode,
     Api_Resolve_Input_Device,
 )
 from src.api.speaker_capture_switch import SpeakerCaptureSwitch
 from src.audio import (
     AudioEngineConfig,
     AudioEngineService,
-    BufferSizePreset,
     DeviceDiscoveryService,
     INodeCommandExecutor,
 )
 from src.config import (
+    GlobalUpdateRequest,
     ISettingsDocumentStore,
-    NumericClampHelper,
     SettingsAnswerBuilder,
     SettingsDocumentEditor,
     SettingsJsonKeys,
     SettingsSaving,
-    SettingsSchemaConstants,
 )
 from src.diagnostics import RuntimeEventCategory
-from src.dsp_core import AudioNode, NodeConfigMode, ServiceResult, StatusCode
+from src.dsp_core import AudioNode, NodeConfigMode, ServiceResult
 from src.dsp_graph import AudioPipelineService, GraphConstants
 from src.dsp_nodes.io_common import IoNodeParamKeys
 
@@ -211,30 +208,6 @@ class GlobalSettingsController(BaseApiController):
         finally:
             pass
 
-    def __m_parse_buffer_preset(
-        self, payload: dict[str, object]
-    ) -> ServiceResult[BufferSizePreset | None]:
-        """Return the sent buffer size preset, None when none was sent."""
-        try:
-            sent = (SettingsJsonKeys.BUFFER_ALIAS, SettingsJsonKeys.BUFFER_SIZE)
-            if not any(key in payload for key in sent):
-                return ServiceResult.s_Ok(None)
-            raw_buf = payload.get(
-                SettingsJsonKeys.BUFFER_ALIAS, payload.get(SettingsJsonKeys.BUFFER_SIZE)
-            )
-            parsed_buf = NumericClampHelper.s_ParseInt(raw_buf)
-            preset = BufferSizePreset.s_FromInt(parsed_buf) if parsed_buf is not None else None
-            if preset is None:
-                return ServiceResult.s_Err(
-                    SettingsSchemaConstants.MSG_INVALID_BUFFER,
-                    code=StatusCode.INVALID_PARAMETER,
-                )
-            return ServiceResult.s_Ok(preset)
-        except Exception:
-            raise
-        finally:
-            pass
-
     def __m_apply_config(
         self,
         cur: AudioEngineConfig,
@@ -316,55 +289,31 @@ class GlobalSettingsController(BaseApiController):
     ) -> ServiceResult[dict[str, object]]:
         """Update global settings and reconfigure audio engine if stream settings changed."""
         try:
+            parsed = GlobalUpdateRequest.s_Parse(payload)
+            request = parsed.m_get_data()
+            if request is None:
+                return parsed.m_as_error()
             with self.__m_write_lock:
                 cur = self.__m_engine.m_get_config()
-                buffer_res = self.__m_parse_buffer_preset(payload)
-                if buffer_res.m_is_err():
-                    return buffer_res.m_as_error()
-                mode_res = Api_Parse_App_Mode(payload)
-                if mode_res.m_is_err():
-                    return mode_res.m_as_error()
-                raw_monitor = payload.get(ApiResponseKeys.MONITOR_ENABLED, cur.m_monitor_enabled)
-                if not isinstance(raw_monitor, bool):
-                    return ServiceResult.s_Err(
-                        ControllerConstants.MSG_FLAG_NOT_BOOL.format(
-                            field=ApiResponseKeys.MONITOR_ENABLED
-                        ),
-                        code=StatusCode.INVALID_PARAMETER,
-                    )
-                sent_preset = buffer_res.m_get_data()
-                target_mode = mode_res.m_get_data()
-
                 present = Api_Get_Present_Mic(self.__m_pipeline.m_get_graph(), self.__m_state_store)
-                device_res = Api_Resolve_Input_Device(self.__m_discovery, cur, payload, present)
+                device_res = Api_Resolve_Input_Device(self.__m_discovery, cur, request, present)
                 device = device_res.m_get_data()
                 if device is None:
                     return device_res.m_as_error()
-                buffer_preset = sent_preset or cur.m_buffer_size
-                device_changed = device.m_device_index != cur.m_input_device_index
-                recommended_buf = device.m_recommended_buffer
-                if sent_preset is None and device_changed and recommended_buf is not None:
-                    buffer_preset = recommended_buf
-                new_cfg = replace(
-                    cur,
-                    m_input_device_index=device.m_device_index,
-                    m_input_sample_rate=device.m_sample_rate,
-                    m_buffer_size=buffer_preset,
-                    m_monitor_enabled=raw_monitor,
-                )
+                new_cfg = Api_Build_Engine_Config(cur, request, device)
 
                 with self.m_hold_changes(self.__m_state_store):
-                    applied = self.__m_apply_config(cur, new_cfg, device.m_name, target_mode)
+                    applied = self.__m_apply_config(cur, new_cfg, device.m_name, request.m_app_mode)
                     outputs = applied.m_get_data()
                     if applied.m_is_err() or outputs is None:
                         return applied.m_as_error()
                     # the level decides whether the echo canceller works at a strength of 0 %
                     captured = ServiceResult.s_Ok(False)
-                    if target_mode is not None:
+                    if request.m_app_mode is not None:
                         captured = self.__m_speaker_capture.m_sync()
 
-                    store_patch: dict[str, object] = dict(payload)
-                    store_patch[SettingsJsonKeys.BUFFER_SIZE] = buffer_preset.value
+                    store_patch: dict[str, object] = dict(request.m_sent)
+                    store_patch[SettingsJsonKeys.BUFFER_SIZE] = new_cfg.m_buffer_size.value
                     store_patch[SettingsJsonKeys.INPUT_DEVICE_INDEX] = device.m_device_index
                     if device.m_name is not None:
                         store_patch[SettingsJsonKeys.INPUT_DEVICE_NAME] = device.m_name

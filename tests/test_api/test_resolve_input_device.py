@@ -5,7 +5,7 @@ from unittest.mock import MagicMock
 from src.api.global_settings_controller.utils import Api_Resolve_Input_Device
 from src.api.present_microphone import PresentMicrophone
 from src.audio import AudioEngineConfig, DeviceDiscoveryService
-from src.config import SettingsJsonKeys
+from src.config import GlobalUpdateRequest
 from src.dsp_core import StatusCode
 from tests.support.mock_audio_backend_provider import MockAudioBackendProvider
 
@@ -23,9 +23,9 @@ class TestResolveInputDevice:
                 for system in (0, 1)
             ]
             present = PresentMicrophone(("Desk mic",), "Windows DirectSound")
-            payload: dict[str, object] = {SettingsJsonKeys.INPUT_DEVICE_NAME: "Desk mic"}
+            request = GlobalUpdateRequest(m_mic_name="Desk mic")
             found = Api_Resolve_Input_Device(
-                DeviceDiscoveryService(backend=backend), AudioEngineConfig(), payload, present
+                DeviceDiscoveryService(backend=backend), AudioEngineConfig(), request, present
             ).m_get_data()
             assert found is not None
             assert (found.m_device_index, found.m_host_api) == (1, "Windows DirectSound")
@@ -43,12 +43,12 @@ class TestResolveInputDevice:
                 {"name": "Headset", "hostapi": 1, "max_input_channels": 1},
             ]
             discovery = DeviceDiscoveryService(backend=backend)
-            payload: dict[str, object] = {SettingsJsonKeys.INPUT_DEVICE_INDEX: 0}
+            by_index = GlobalUpdateRequest(m_mic_index=0)
             config = AudioEngineConfig(m_input_device_index=1)
-            refused = Api_Resolve_Input_Device(discovery, config, payload)
+            refused = Api_Resolve_Input_Device(discovery, config, by_index)
             assert refused.m_get_code() == StatusCode.NOT_FOUND
-            payload[SettingsJsonKeys.INPUT_DEVICE_NAME] = "Headset"
-            found = Api_Resolve_Input_Device(discovery, config, payload).m_get_data()
+            by_name = GlobalUpdateRequest(m_mic_name="Headset", m_mic_index=0)
+            found = Api_Resolve_Input_Device(discovery, config, by_name).m_get_data()
             assert found is not None and found.m_device_index == 1
         except Exception:
             raise
@@ -60,8 +60,8 @@ class TestResolveInputDevice:
         try:
             discovery = MagicMock()
             discovery.m_find_device_by_name.side_effect = RuntimeError("backend gone")
-            payload: dict[str, object] = {SettingsJsonKeys.INPUT_DEVICE_NAME: "Desk mic"}
-            result = Api_Resolve_Input_Device(discovery, AudioEngineConfig(), payload)
+            request = GlobalUpdateRequest(m_mic_name="Desk mic")
+            result = Api_Resolve_Input_Device(discovery, AudioEngineConfig(), request)
             assert result.m_is_err() and "backend gone" in result.m_get_message()
         except Exception:
             raise
