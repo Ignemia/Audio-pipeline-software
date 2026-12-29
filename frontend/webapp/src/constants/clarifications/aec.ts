@@ -12,7 +12,7 @@ export const AEC_CLARIFICATIONS = {
     suggestions: 'Enable whenever using desk speakers, soundbars, or open-back headphones.'
   },
   aec_ref_device: {
-    title: 'Speaker Loopback Reference Endpoint',
+    title: 'Speakers to Listen To',
     desc: 'Which speakers the canceller listens to: the ones you hear sound from.',
     higherTag: 'A chosen speaker',
     higher: 'Pick the speaker you really use when you have several.',

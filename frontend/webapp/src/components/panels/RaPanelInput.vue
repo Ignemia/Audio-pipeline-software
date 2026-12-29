@@ -54,12 +54,15 @@ const smoothing = computed(() => smoothingSlider(settings.value.gainSmoothMs));
         <RaParamSlider v-if="adv" class="ra-param-card--wide" :slider="smoothing" @change="nodeState.gainSmoothMs = $event" />
       </template>
       <template #signal>
-        <RaParamChoice label="5 Hz DC Offset Blocker" help="io_dc_block" :text="dcOn ? 'Active' : 'Off'"
-          :options="[{ value: true, label: 'On (5 Hz)' }, { value: false, label: 'Off' }]" :value="dcOn"
-          @change="applyPopupToggle('dcBlock', $event)" />
-        <RaParamChoice label="Polarity (180° Phase Invert)" help="io_polarity" :text="phaseInv ? 'Inverted' : 'Normal (0°)'"
-          :options="[{ value: false, label: 'Normal (0°)' }, { value: true, label: 'Invert (180°)' }]" :value="phaseInv"
-          @change="applyPopupToggle('phaseInvert', $event)" />
+        <!-- Expert settings: only in Advanced. -->
+        <template v-if="adv">
+          <RaParamChoice label="5 Hz DC Offset Blocker" help="io_dc_block" :text="dcOn ? 'Active' : 'Off'"
+            :options="[{ value: true, label: 'On (5 Hz)' }, { value: false, label: 'Off' }]" :value="dcOn"
+            @change="applyPopupToggle('dcBlock', $event)" />
+          <RaParamChoice label="Polarity (180° Phase Invert)" help="io_polarity" :text="phaseInv ? 'Inverted' : 'Normal (0°)'"
+            :options="[{ value: false, label: 'Normal (0°)' }, { value: true, label: 'Invert (180°)' }]" :value="phaseInv"
+            @change="applyPopupToggle('phaseInvert', $event)" />
+        </template>
       </template>
     </RaSubTabs>
   </div>

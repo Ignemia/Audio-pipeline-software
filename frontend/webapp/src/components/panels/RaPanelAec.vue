@@ -134,7 +134,7 @@ const suppressionSliders = computed(() => [
           :text="cancelLoop ? 'On' : 'Off'"
           :options="[{ value: true, label: 'ON — Cancel Speaker Echo' }, { value: false, label: 'OFF — Headphones Only' }]"
           :value="cancelLoop" @change="applyPopupToggle('cancelSpeakerLoop', $event)" />
-        <RaAecReferenceCard class="ra-param-card--wide" label="Speaker Loopback Reference Device" :device="refDev" @change="nodeState.refDevice = $event" />
+        <RaAecReferenceCard class="ra-param-card--wide" label="Speakers to listen to" :device="refDev" @change="nodeState.refDevice = $event" />
         <RaParamSlider class="ra-param-card--wide" :slider="strengthSlider" @change="handleAecStrengthInput($event)" />
       </template>
       <template #reverb>

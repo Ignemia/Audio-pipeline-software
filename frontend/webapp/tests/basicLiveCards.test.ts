@@ -66,3 +66,9 @@ test('both views warn while the monitor could play into the microphone', () => {
   for (const adv of [false, true]) assert.equal(shown('aec', adv, ECHO).findAll('#ra-aec-loop-warning').length, 1);
   liveMonitor.monitorEnabled = false;
 });
+
+test('the Basic dialog of the microphone shows no expert settings', () => {
+  const basic = shown('input', false, {}).textContent;
+  assert.doesNotMatch(basic, /DC Offset|Polarity|Signal/);
+  assert.match(shown('input', true, {}).textContent, /DC Offset Blocker/);
+});
