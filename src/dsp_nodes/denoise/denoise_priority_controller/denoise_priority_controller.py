@@ -62,13 +62,14 @@ class DenoisePriorityController:
     def m_apply(self, setting: str) -> bool:
         """Apply "auto", "on" or "off"; True when denoise now goes before games.
 
-        On any device but the card of the game nobody competes, so nothing is changed.
+        On any device but the card of the game nobody competes, so an earlier priority goes back.
         """
         try:
             self.__m_setting = setting
             engine = self.__m_worker.m_get_engine()
             choice = self.__m_choice_source()
             if engine is None or choice is None or not choice.m_device.m_is_game_card:
+                self.__m_give_back()
                 return False
             wanted = self.s_IsPriorityOn(setting, choice.m_engine_id.value)
             applied = self.__m_set_level(wanted, engine)
@@ -79,6 +80,21 @@ class DenoisePriorityController:
             return self.__m_on
         except Exception:
             return False
+        finally:
+            pass
+
+    def __m_give_back(self) -> bool:
+        """Set the app itself back to Normal; an engine's own process took its level with it."""
+        try:
+            if self.__m_on:
+                normal = self.__m_priority.m_apply(False)
+                if normal.m_is_err():
+                    DspLog.s_Warning(normal.m_get_message(), DenoiseConstants.LOG_COMPONENT)
+                self.__m_on = normal.m_is_err()  # still first; the next change tries again
+            self.__m_message = ""
+            return True
+        except Exception as exc:
+            raise RuntimeError(f"Graphics priority not given back: {exc}") from exc
         finally:
             pass
 
