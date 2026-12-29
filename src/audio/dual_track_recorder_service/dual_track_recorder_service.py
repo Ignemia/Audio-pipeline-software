@@ -296,8 +296,12 @@ class DualTrackRecorderService:
         self,
         aec_avg_erle_db: float | None = None,
         loopback_device_name: str = "",
+        notice: str = "",
     ) -> ServiceResult[RecordingManifest]:
-        """Flush rings, finalize WAV headers, write manifest JSON, and return manifest."""
+        """Flush rings, finalize WAV headers, write manifest JSON, and return manifest.
+
+        A notice says why the take ends without the user; one it has already stays.
+        """
         try:
             with self.__m_lifecycle_lock:
                 if self.__m_status != RecorderStatus.RECORDING:
@@ -307,6 +311,7 @@ class DualTrackRecorderService:
                     )
 
                 self.__m_status = RecorderStatus.FINALIZING
+                self.__m_take_notice = self.__m_take_notice or notice
                 self.__m_stop_event.set()
                 if self.__m_writer_thread is not None and self.__m_writer_thread.is_alive():
                     self.__m_writer_thread.join(timeout=RecorderConstants.WRITER_JOIN_TIMEOUT_SEC)

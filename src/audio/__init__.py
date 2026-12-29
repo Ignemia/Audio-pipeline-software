@@ -13,6 +13,7 @@ from src.audio.device_constants import DeviceConstants
 from src.audio.device_discovery_service import DeviceDiscoveryService
 from src.audio.device_json_keys import DeviceJsonKeys
 from src.audio.drift_corrected_output_feed import DriftCorrectedOutputFeed
+from src.audio.dsp_error_tracker import DspErrorTracker
 from src.audio.dual_track_recorder_service import DualTrackRecorderService
 from src.audio.enums import (
     AudioDeviceDirection,
@@ -66,6 +67,7 @@ from src.audio.recording_manifest_keys import RecordingManifestKeys
 from src.audio.sound_device_backend_provider import SoundDeviceBackendProvider
 from src.audio.sound_device_managed_stream import SoundDeviceManagedStream
 from src.audio.sound_device_stream_factory import SoundDeviceStreamFactory
+from src.audio.take_finisher import TakeFinisher
 from src.audio.track_level_accumulator import TrackLevelAccumulator
 from src.audio.track_levels import TrackLevels
 from src.audio.virtual_cable_constants import VirtualCableConstants
@@ -98,6 +100,7 @@ __all__ = [
     "LoopbackClientHandles",
     "OutputSinkState",
     "OutputSinkStatus",
+    "TakeFinisher",
     "TrackLevelAccumulator",
     "TrackLevels",
     "AudioEngineJsonKeys",
@@ -120,6 +123,7 @@ __all__ = [
     "DeviceDiscoveryService",
     "DeviceJsonKeys",
     "DriftCorrectedOutputFeed",
+    "DspErrorTracker",
     "DualTrackRecorderService",
     "HardwareOutputBus",
     "HardwareOutputStreamService",

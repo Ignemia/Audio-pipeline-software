@@ -16,11 +16,12 @@ from src.audio import (
     RecordingLibrary,
     RecordingManifest,
     RecordingManifestKeys,
+    TakeFinisher,
     TrackKind,
 )
 from src.config import SettingsJsonKeys
 from src.diagnostics import RuntimeEventCategory
-from src.dsp_core import IEchoReductionSource, NodeIds, ServiceResult, StatusCode
+from src.dsp_core import ServiceResult, StatusCode
 from src.dsp_graph import AudioPipelineService, GraphConstants
 from src.dsp_nodes.io_common import IoNodeParamKeys
 
@@ -42,6 +43,9 @@ class RecordingController(BaseApiController):
             self.__m_engine: AudioEngineService = engine
             self.__m_pipeline: AudioPipelineService = pipeline
             self.__m_discovery: DeviceDiscoveryService | None = discovery
+            self.__m_take_finisher: TakeFinisher = TakeFinisher(
+                recorder, pipeline, engine.m_get_loopback_service()
+            )
         except Exception:
             raise
         finally:
@@ -194,24 +198,7 @@ class RecordingController(BaseApiController):
     ) -> ServiceResult[dict[str, object]]:
         """Stop dual-track capture and finalize the WAV files."""
         try:
-            aec_erle: float | None = None
-            loopback_name = ""
-            aec_res = self.__m_pipeline.m_get_graph().m_get_node(NodeIds.AEC)
-            aec_node = aec_res.m_get_data()
-            if (
-                aec_res.m_is_ok()
-                and isinstance(aec_node, IEchoReductionSource)
-                and aec_node.m_is_enabled()
-            ):
-                aec_erle = aec_node.m_get_echo_reduction_db()
-                loopback_name = (
-                    self.__m_engine.m_get_loopback_service().m_get_active_device_name()
-                )
-
-            res = self.__m_recorder.m_stop_recording(
-                aec_avg_erle_db=aec_erle,
-                loopback_device_name=loopback_name,
-            )
+            res = self.__m_take_finisher.m_finish()
             manifest = res.m_get_data()
             if res.m_is_err() or manifest is None:
                 return res.m_as_error()

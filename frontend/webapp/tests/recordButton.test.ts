@@ -113,6 +113,34 @@ test('a recording started or stopped in another tab shows here with the next pol
   assert.deepEqual([recordLabel.value, timers.size], ['Rec A/B', 0]);
 });
 
+const ENDED = { recording_id: 'rec_1', duration_sec: 3.2, audition_label: 'Master Output', notice: 'It ends where the microphone stopped.' };
+const TAKES = `GET ${API_PATHS.recordings}`;
+
+/** The app has ended the recording by itself and saved it. */
+function appEndsRecording(): void {
+  appRecords(false);
+  answers[TAKES] = { data: { count: recording.recCount + 1, recordings: [ENDED] } };
+}
+
+test('a recording that the app ended says why and offers the take', async () => {
+  await toggleRecord();
+  appEndsRecording();
+  await pollServerState();
+  await settle();
+  assert.equal(recordLabel.value, 'Rec A/B');
+  assert.match(ui.toast.message, /^✓ Saved .* \(3\.2s\)\. It ends where the microphone stopped\.$/);
+  assert.equal(ui.toast.link?.href, '#compare?id=rec_1');
+});
+
+test('a stop that comes just after the app ended the recording is no failure', async () => {
+  await toggleRecord();
+  appEndsRecording();
+  answers[STOP] = { isRefused: true, message: 'No active recording to stop' };
+  assert.equal(await toggleRecord(), true);
+  assert.equal(ui.toast.variant, 'success');
+  assert.match(ui.toast.message, /microphone stopped/);
+});
+
 test('a poll asked before the click does not switch the button back', async () => {
   const release = holdNext(STATE);
   const poll = pollServerState();

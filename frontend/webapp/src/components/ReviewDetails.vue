@@ -60,6 +60,7 @@ const snapshot = computed(() => {
   </section>
 
   <section id="review-panel-snapshot" class="ra-snapshot-card" v-bind="panel">
+    <p v-if="take.notice" class="ra-take-notice" role="note">{{ take.notice }}</p>
     <div class="ra-snapshot-title">Settings Used for This Recording</div>
     <div id="snapshot-grid" class="ra-snapshot-grid">
       <div v-if="snapshot.length === 0" class="ra-snap-params">No settings were saved with this recording.</div>

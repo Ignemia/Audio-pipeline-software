@@ -22,6 +22,7 @@ from src.audio.audio_engine_service.utils import (
     Audio_Run_At_Audio_Priority,
 )
 from src.audio.browser_audio_stream_service import BrowserAudioStreamService
+from src.audio.dsp_error_tracker import DspErrorTracker
 from src.audio.dual_track_recorder_service import DualTrackRecorderService
 from src.audio.enums import AudioEngineStatus, ReconfigureOutcome
 from src.audio.hardware_output_bus import HardwareOutputBus
@@ -31,8 +32,9 @@ from src.audio.i_node_command_executor import INodeCommandExecutor
 from src.audio.loopback_reference_service import LoopbackReferenceService
 from src.audio.loopback_target import LoopbackTarget
 from src.audio.sound_device_stream_factory import SoundDeviceStreamFactory
+from src.audio.take_finisher import TakeFinisher
 from src.audio.worker_command_executor import WorkerCommandExecutor
-from src.dsp_core import DspErrorText, DspLog, NodeFaultConstants, ServiceResult
+from src.dsp_core import DspLog, ServiceResult
 from src.dsp_graph import AudioPipelineService, PipelineFaultSummary
 from src.dsp_math import (
     AudioFormatAdapter,
@@ -76,6 +78,9 @@ class AudioEngineService:
             self.__m_loopback_target: LoopbackTarget = LoopbackTarget(
                 self.__m_loopback.m_get_active_endpoint_id(), self.__m_loopback.m_is_enabled()
             )
+            self.__m_take_finisher: TakeFinisher = TakeFinisher(
+                recorder, pipeline, self.__m_loopback
+            )
             self.__m_status: AudioEngineStatus = AudioEngineStatus.NOT_INITIATED
             self.__m_lifecycle_lock: threading.RLock = threading.RLock()
             self.__m_in_ring: SpscRingBuffer = Audio_Ensure_Input_Ring(None, block_size)
@@ -91,10 +96,7 @@ class AudioEngineService:
             self.__m_stop_event: threading.Event = threading.Event()
             self.__m_blocks_processed: int = 0
             self.__m_command_executor: WorkerCommandExecutor = WorkerCommandExecutor()
-            self.__m_dsp_error_count: int = 0
-            self.__m_dsp_consecutive_errors: int = 0
-            self.__m_last_dsp_error: str = NodeFaultConstants.NO_ERROR_TEXT
-            self.__m_last_dsp_error_ns: int = NodeFaultConstants.NEVER_NS
+            self.__m_errors: DspErrorTracker = DspErrorTracker(pipeline)
         except Exception as exc:
             raise RuntimeError(f"Failed initializing AudioEngineService: {exc}") from exc
         finally:
@@ -158,11 +160,8 @@ class AudioEngineService:
     def m_get_dsp_error_count(self) -> int:
         """Return contained node failures plus whole blocks dropped by escaped exceptions."""
         try:
-            return (
-                self.__m_dsp_error_count
-                + self.__m_pipeline.m_build_fault_summary().m_get_total_failures()
-            )
-        except Exception as exc:  # the own count alone would hide the failed nodes
+            return self.__m_errors.m_get_count()
+        except Exception as exc:
             raise RuntimeError(f"DSP error count unavailable: {exc}") from exc
         finally:
             pass
@@ -170,12 +169,9 @@ class AudioEngineService:
     def m_get_last_dsp_error(self) -> str:
         """Return most recent DSP error (node or worker) as one bounded line."""
         try:
-            summary = self.__m_pipeline.m_build_fault_summary()
-            if summary.m_get_last_error_ns() > self.__m_last_dsp_error_ns:
-                return summary.m_get_last_error()
-            return self.__m_last_dsp_error
-        except Exception:
-            return self.__m_last_dsp_error
+            return self.__m_errors.m_get_last()
+        except Exception as exc:
+            raise RuntimeError(f"Last DSP error unavailable: {exc}") from exc
         finally:
             pass
 
@@ -183,11 +179,11 @@ class AudioEngineService:
         """Return GET /api/state dsp_health payload."""
         try:
             return Audio_Build_Dsp_Health_Dict(
-                self.__m_pipeline.m_build_fault_summary(), self.__m_dsp_consecutive_errors
+                self.__m_pipeline.m_build_fault_summary(), self.__m_errors.m_get_dropped_in_a_row()
             )
         except Exception:
             return Audio_Build_Dsp_Health_Dict(
-                PipelineFaultSummary([]), self.__m_dsp_consecutive_errors
+                PipelineFaultSummary([]), self.__m_errors.m_get_dropped_in_a_row()
             )
         finally:
             pass
@@ -356,7 +352,10 @@ class AudioEngineService:
     def m_stop(
         self, end_status: AudioEngineStatus = AudioEngineStatus.STOPPED
     ) -> ServiceResult[bool]:
-        """Stop callbacks and the DSP worker; end in end_status (INPUT_LOST: mic died, KD-017)."""
+        """Stop callbacks and the DSP worker; end in end_status (INPUT_LOST: mic died, KD-017).
+
+        A running recording ends here and is saved: it cannot go on across the break.
+        """
         try:
             with self.__m_lifecycle_lock:
                 if self.__m_status in (AudioEngineStatus.NOT_INITIATED, AudioEngineStatus.STOPPED):
@@ -371,6 +370,7 @@ class AudioEngineService:
                 retired = Audio_Retire_Worker(
                     self.m_worker_thread, self.__m_command_executor, self.__m_pipeline
                 )
+                self.__m_take_finisher.m_end_with_microphone(end_status)
                 self.__m_loopback.m_stop()
                 if not retired:
                     self.__m_status = end_status.m_after_stuck_stop()
@@ -455,11 +455,7 @@ class AudioEngineService:
     def m_record_dsp_error(self, exc: Exception) -> bool:
         """Count a block dropped by an exception no node contained."""
         try:
-            self.__m_dsp_error_count += 1
-            self.__m_dsp_consecutive_errors += 1
-            self.__m_last_dsp_error = DspErrorText.s_Format(exc)
-            self.__m_last_dsp_error_ns = time.monotonic_ns()
-            return True
+            return self.__m_errors.m_record(exc)
         except Exception:
             return False
         finally:
@@ -487,7 +483,7 @@ class AudioEngineService:
                         self.m_output_bus, self.__m_telemetry, self.m_get_ring_metrics,
                     )
                     self.__m_blocks_processed += 1
-                    self.__m_dsp_consecutive_errors = 0
+                    self.__m_errors.m_note_good_block()
                 except Exception as exc:
                     self.m_record_dsp_error(exc)
                     time.sleep(AudioEngineConstants.WORKER_IDLE_SLEEP_S)

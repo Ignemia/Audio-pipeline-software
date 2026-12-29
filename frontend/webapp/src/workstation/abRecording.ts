@@ -4,7 +4,7 @@ import { API_PATHS } from '../constants/apiPaths';
 import { compareHash } from '../constants/appTabs';
 import { REC_TIMER_MS } from '../constants/pollingConstants';
 import { APP_NOT_RUNNING_TOAST, TOAST_RECORDING_LINK_MS } from '../constants/toastConstants';
-import { record } from './apiValues';
+import { record, recordOrNull } from './apiValues';
 import { heardNameOf } from './auditionLabel';
 import { connection } from './connection';
 import { readServerState, type ServerState } from './serverState';
@@ -43,7 +43,9 @@ export function recordingMark(): number {
 /** Take over what the app says about the recording, unless the button was pressed since the question. */
 export function adoptRecordingState(state: ServerState, mark: number): boolean {
   if (isRequestOpen || mark !== requestChanges) return false;
+  const hasEnded = recording.isRecording && !state.isRecording;
   showRecording(state.isRecording, state.recordedSec);
+  if (hasEnded) void showEndedTake();
   return true;
 }
 
@@ -123,6 +125,18 @@ function showSavedTake(take: Record<string, unknown>): void {
   });
 }
 
+/** Offer the take that the app ended and saved by itself, with its reason; false when there is none. */
+async function showEndedTake(): Promise<boolean> {
+  const known = recording.recCount;
+  const data = await fetchData(API_PATHS.recordings);
+  if (!data) return false;
+  showRecordingCount(Number(data.count || 0));
+  const newest = Array.isArray(data.recordings) ? recordOrNull(data.recordings[0]) : null;
+  if (recording.recCount <= known || typeof newest?.notice !== 'string') return false;
+  showSavedTake(newest);
+  return true;
+}
+
 /** Stop the recording and offer the take. */
 async function stopRecording(): Promise<boolean> {
   try {
@@ -134,9 +148,9 @@ async function stopRecording(): Promise<boolean> {
       showSavedTake(take);
       return true;
     }
-    showToast(`The recording was not saved properly. ${messageOf(res, REFUSED_TEXT)}`, 'error');
     await reviewRecording();
-    await refreshRecordingCount();
+    if (!recording.isRecording && (await showEndedTake())) return true; // it ended just before the click
+    showToast(`The recording was not saved properly. ${messageOf(res, REFUSED_TEXT)}`, 'error');
     return false;
   } catch (err) {
     showToast(`The recording could not be stopped. ${failureText(err)}`, 'error');

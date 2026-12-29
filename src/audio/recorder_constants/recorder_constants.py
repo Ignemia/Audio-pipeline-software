@@ -33,6 +33,12 @@ class RecorderConstants:
     NOTICE_RATE_CHANGED: str = (
         "It ends where the sample rate was changed; start a new recording for the new rate."
     )
+    NOTICE_MIC_LOST: str = (
+        "It ends where the microphone stopped: it was lost, or the device list was refreshed."
+    )
+    NOTICE_MIC_CHANGED: str = (
+        "It ends where the microphone was restarted, because its settings were changed."
+    )
     NOTICE_LONGEST_TAKE: str = (
         f"It ends after {MAX_DURATION_SEC / 60:.0f} minutes, the longest a recording can be."
     )
