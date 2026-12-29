@@ -4,9 +4,17 @@ import threading
 import time
 
 from src.diagnostics.diagnostics_constants import DiagnosticsConstants
-from src.diagnostics.enums import RuntimeEventCategory, RuntimeLogSeverity
+from src.diagnostics.enums import RuntimeEventCategory
 from src.diagnostics.runtime_log import RuntimeLog
-from src.dsp_core import DspBaseConstants, DspEvent, DspEventCatalog, DspEventCode, DspLog
+from src.dsp_core import (
+    DecodedDspEvent,
+    DspBaseConstants,
+    DspEvent,
+    DspEventCatalog,
+    DspEventCode,
+    DspLog,
+    DspLogSeverity,
+)
 
 
 class DspEventDrain:
@@ -42,12 +50,17 @@ class DspEventDrain:
             pass
 
     def __m_emit(
-        self, severity: int, message: str, name: str, exc: BaseException | None, event_ns: int = 0
+        self,
+        severity: DspLogSeverity,
+        message: str,
+        name: str,
+        exc: BaseException | None,
+        event_ns: int = 0,
     ) -> bool:
         """Write one DSP-category entry without a call stack (the audio thread is gone by now)."""
         try:
             return RuntimeLog.s_Write(
-                RuntimeLogSeverity(severity),
+                severity,
                 message,
                 RuntimeEventCategory.DSP,
                 {"component": name},
@@ -72,7 +85,7 @@ class DspEventDrain:
             text = self.SUMMARY_TEMPLATE.format(
                 name=name, count=suppressed_count, code=self.c_CodeName(code)
             )
-            return self.__m_emit(int(severity), text, name, None)
+            return self.__m_emit(severity, text, name, None)
         except Exception:
             return False
         finally:
@@ -100,9 +113,9 @@ class DspEventDrain:
                 if not batch:
                     break
                 events.extend(batch)
-            for code, slot, first_value, second_value, t_ns, payload in events:
-                exc = payload if isinstance(payload, BaseException) else None
-                key = (code, slot)
+            for event in events:
+                key = (event.m_code, event.m_slot)
+                t_ns = event.m_timestamp_ns
                 window = self.__m_windows.get(key)
                 window_ns = DspBaseConstants.NS_PER_SEC
                 if window is None or t_ns - window[self.WINDOW_START_IDX] >= window_ns:
@@ -114,12 +127,10 @@ class DspEventDrain:
                     window[self.WINDOW_SUPPRESSED_IDX] += 1
                     continue
                 window[self.WINDOW_EMITTED_IDX] += 1
-                severity, template = DspEventCatalog.s_Get(code)
-                name = DspLog.s_GetComponents().m_get_name(slot)
-                text = template.format(
-                    first_value=first_value, second_value=second_value, code=code
-                )
-                if self.__m_emit(int(severity), f"{name}: {text}", name, exc, t_ns):
+                shown = DecodedDspEvent.s_Decode(event, DspLog.s_GetComponents())
+                name = shown.m_component
+                text = f"{name}: {shown.m_text}"
+                if self.__m_emit(shown.m_severity, text, name, shown.m_exception, t_ns):
                     written += 1
             for key, window in list(self.__m_windows.items()):
                 if now - window[self.WINDOW_START_IDX] >= DspBaseConstants.NS_PER_SEC:

@@ -6,8 +6,9 @@ from collections.abc import Callable
 from typing import Any
 
 from src.diagnostics.diagnostics_constants import DiagnosticsConstants
-from src.diagnostics.enums import RuntimeEventCategory, RuntimeLogSeverity
+from src.diagnostics.enums import RuntimeEventCategory
 from src.diagnostics.runtime_log_record import RuntimeLogRecord
+from src.dsp_core import DspLogSeverity
 
 
 class RuntimeLogBuffer:
@@ -19,8 +20,8 @@ class RuntimeLogBuffer:
     sorted by time added.
     """
 
-    __KEEP_AT_CAPACITY: frozenset[RuntimeLogSeverity] = frozenset(
-        {RuntimeLogSeverity.ERROR, RuntimeLogSeverity.CRITICAL}
+    __KEEP_AT_CAPACITY: frozenset[DspLogSeverity] = frozenset(
+        {DspLogSeverity.ERROR, DspLogSeverity.CRITICAL}
     )
 
     def __init__(
@@ -50,7 +51,7 @@ class RuntimeLogBuffer:
 
     def m_append(
         self,
-        severity: RuntimeLogSeverity,
+        severity: DspLogSeverity,
         category: RuntimeEventCategory,
         thread_name: str,
         location: str,

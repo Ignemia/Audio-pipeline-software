@@ -1,6 +1,6 @@
 """Enumerations of the diagnostics subsystem (data structures, shared by related classes)."""
 
-from enum import Enum, IntEnum, StrEnum, auto
+from enum import Enum, StrEnum, auto
 
 
 class RuntimeEventCategory(StrEnum):
@@ -35,13 +35,3 @@ class SampleCaptureState(StrEnum):
     WRITING = "WRITING"
     DONE = "DONE"
     FAILED = "FAILED"
-
-
-class RuntimeLogSeverity(IntEnum):
-    """Severity of a runtime log entry (same numeric values as stdlib logging)."""
-
-    DEBUG = 10
-    INFO = 20
-    WARNING = 30
-    ERROR = 40
-    CRITICAL = 50

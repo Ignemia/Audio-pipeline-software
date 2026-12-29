@@ -6,9 +6,10 @@ from collections.abc import Callable, Sequence
 from src.common import PeriodicWorker
 from src.diagnostics.diagnostics_constants import DiagnosticsConstants
 from src.diagnostics.dsp_event_drain import DspEventDrain
-from src.diagnostics.enums import RuntimeEventCategory, RuntimeLogSeverity
+from src.diagnostics.enums import RuntimeEventCategory
 from src.diagnostics.i_probe_watcher import IProbeWatcher
 from src.diagnostics.runtime_log import RuntimeLog
+from src.dsp_core import DspLogSeverity
 
 
 class EngineStatusProbe:
@@ -66,7 +67,7 @@ class EngineStatusProbe:
             next_s = now_s + DiagnosticsConstants.PROBE_REPEAT_INTERVAL_S
             self.__m_failures[watcher] = (next_s, 0)
             return RuntimeLog.s_Write(
-                RuntimeLogSeverity.ERROR,
+                DspLogSeverity.ERROR,
                 "Engine status probe poll failed",
                 RuntimeEventCategory.PROBE,
                 {"unreported_since_last": unreported},

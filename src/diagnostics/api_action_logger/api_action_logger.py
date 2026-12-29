@@ -5,8 +5,9 @@ from collections.abc import Mapping
 from http import HTTPStatus
 
 from src.common import UrlPath
-from src.diagnostics.enums import RuntimeEventCategory, RuntimeLogSeverity
+from src.diagnostics.enums import RuntimeEventCategory
 from src.diagnostics.runtime_log import RuntimeLog
+from src.dsp_core import DspLogSeverity
 
 
 class ApiActionLogger:
@@ -56,18 +57,18 @@ class ApiActionLogger:
                 fields["response_message"] = response.get("message")
                 fields["body"] = ApiActionLogger.c_DecodeBody(body)
                 return RuntimeLog.s_Write(
-                    RuntimeLogSeverity.ERROR, message, category, fields, None, 1
+                    DspLogSeverity.ERROR, message, category, fields, None, 1
                 )
-            if not RuntimeLog.s_IsEnabled(RuntimeLogSeverity.INFO):
+            if not RuntimeLog.s_IsEnabled(DspLogSeverity.INFO):
                 return False
             if is_polled and method.upper() == "GET":
                 return False
             decoded = ApiActionLogger.c_DecodeBody(body)
             if decoded is not None:
                 fields["body"] = decoded
-            severity = RuntimeLogSeverity.INFO
+            severity = DspLogSeverity.INFO
             if status >= ApiActionLogger.HTTP_CLIENT_ERROR:
-                severity = RuntimeLogSeverity.WARNING
+                severity = DspLogSeverity.WARNING
                 fields["response_message"] = response.get("message")
             return RuntimeLog.s_Write(severity, message, category, fields, None, 1)
         except Exception:
@@ -86,7 +87,7 @@ class ApiActionLogger:
         try:
             clean = UrlPath.s_Clean(path)
             return RuntimeLog.s_Write(
-                RuntimeLogSeverity.ERROR,
+                DspLogSeverity.ERROR,
                 f"{method} {clean} dispatch failed",
                 category,
                 {},

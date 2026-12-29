@@ -12,11 +12,11 @@ from types import FrameType, TracebackType
 from typing import Any
 
 from src.diagnostics.diagnostics_constants import DiagnosticsConstants
-from src.diagnostics.enums import RuntimeEventCategory, RuntimeLogSeverity
+from src.diagnostics.enums import RuntimeEventCategory
 from src.diagnostics.runtime_log_buffer import RuntimeLogBuffer
 from src.diagnostics.runtime_log_file_writer import RuntimeLogFileWriter
 from src.diagnostics.runtime_log_formatter import RuntimeLogFormatter
-from src.dsp_core import DspLog, ServiceResult, StatusCode
+from src.dsp_core import DspLog, DspLogSeverity, ServiceResult, StatusCode
 
 
 class RuntimeLog:
@@ -27,8 +27,8 @@ class RuntimeLog:
     format every FLUSH_INTERVAL_S seconds; the final write happens in s_Shutdown at graceful exit.
     """
 
-    ALWAYS_ON: frozenset[RuntimeLogSeverity] = frozenset(
-        {RuntimeLogSeverity.DEBUG, RuntimeLogSeverity.ERROR, RuntimeLogSeverity.CRITICAL}
+    ALWAYS_ON: frozenset[DspLogSeverity] = frozenset(
+        {DspLogSeverity.DEBUG, DspLogSeverity.ERROR, DspLogSeverity.CRITICAL}
     )
     THREAD_NAME: str = "RuntimeLogFlush"
     JOIN_TIMEOUT_S: float = 2.0
@@ -92,7 +92,7 @@ class RuntimeLog:
             pass
 
     @staticmethod
-    def s_IsEnabled(severity: RuntimeLogSeverity) -> bool:
+    def s_IsEnabled(severity: DspLogSeverity) -> bool:
         """Return True when an entry of this severity would be kept right now."""
         try:
             if RuntimeLog.__c_buffer is None:
@@ -134,7 +134,7 @@ class RuntimeLog:
 
     @staticmethod
     def s_Write(
-        severity: RuntimeLogSeverity,
+        severity: DspLogSeverity,
         message: str,
         category: RuntimeEventCategory = RuntimeEventCategory.GENERAL,
         fields: Mapping[str, object] | None = None,
@@ -177,7 +177,7 @@ class RuntimeLog:
                 stack,
                 event_mono_ns,
             )
-            if accepted and (severity == RuntimeLogSeverity.CRITICAL or buffer.m_is_flush_due()):
+            if accepted and (severity == DspLogSeverity.CRITICAL or buffer.m_is_flush_due()):
                 RuntimeLog.__c_wake.set()
             return accepted
         except Exception:
@@ -194,7 +194,7 @@ class RuntimeLog:
     ) -> bool:
         """Log DEBUG (always kept, with call stack)."""
         try:
-            return RuntimeLog.s_Write(RuntimeLogSeverity.DEBUG, message, category, fields, None, 1)
+            return RuntimeLog.s_Write(DspLogSeverity.DEBUG, message, category, fields, None, 1)
         except Exception:
             return False
         finally:
@@ -209,7 +209,7 @@ class RuntimeLog:
     ) -> bool:
         """Log INFO (kept only with --dev)."""
         try:
-            return RuntimeLog.s_Write(RuntimeLogSeverity.INFO, message, category, fields, None, 1)
+            return RuntimeLog.s_Write(DspLogSeverity.INFO, message, category, fields, None, 1)
         except Exception:
             return False
         finally:
@@ -225,7 +225,7 @@ class RuntimeLog:
         """Log WARNING (kept only with --dev)."""
         try:
             return RuntimeLog.s_Write(
-                RuntimeLogSeverity.WARNING, message, category, fields, None, 1
+                DspLogSeverity.WARNING, message, category, fields, None, 1
             )
         except Exception:
             return False
@@ -242,7 +242,7 @@ class RuntimeLog:
     ) -> bool:
         """Log ERROR (always kept; traceback of exc, else the call stack)."""
         try:
-            return RuntimeLog.s_Write(RuntimeLogSeverity.ERROR, message, category, fields, exc, 1)
+            return RuntimeLog.s_Write(DspLogSeverity.ERROR, message, category, fields, exc, 1)
         except Exception:
             return False
         finally:
@@ -259,7 +259,7 @@ class RuntimeLog:
         """Log CRITICAL (always kept; wakes the writer at once)."""
         try:
             return RuntimeLog.s_Write(
-                RuntimeLogSeverity.CRITICAL, message, category, fields, exc, 1
+                DspLogSeverity.CRITICAL, message, category, fields, exc, 1
             )
         except Exception:
             return False
@@ -339,7 +339,7 @@ class RuntimeLog:
         """sys.excepthook replacement: log CRITICAL, write immediately, then chain."""
         try:
             RuntimeLog.s_Write(
-                RuntimeLogSeverity.CRITICAL,
+                DspLogSeverity.CRITICAL,
                 "Unhandled exception in main thread",
                 RuntimeEventCategory.LIFECYCLE,
                 None,
@@ -363,7 +363,7 @@ class RuntimeLog:
             thread_name = args.thread.name if args.thread is not None else "?"
             if args.exc_value is not None:
                 RuntimeLog.s_Write(
-                    RuntimeLogSeverity.CRITICAL,
+                    DspLogSeverity.CRITICAL,
                     f"Unhandled exception in thread {thread_name}",
                     RuntimeEventCategory.LIFECYCLE,
                     {"thread": thread_name},

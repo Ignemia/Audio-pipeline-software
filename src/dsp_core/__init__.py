@@ -3,6 +3,7 @@
 from src.dsp_core.audio_node import AudioNode
 from src.dsp_core.audio_node_constants import AudioNodeConstants
 from src.dsp_core.calibration_result import CalibrationResult
+from src.dsp_core.decoded_dsp_event import DecodedDspEvent
 from src.dsp_core.denoise_status import DenoiseStatus
 from src.dsp_core.denoise_status_keys import DenoiseStatusKeys
 from src.dsp_core.dsp_base_constants import DspBaseConstants
@@ -115,6 +116,7 @@ __all__ = [
     "VoiceActivityEvent",
     "VoiceActivityReason",
     "VoiceActivityState",
+    "DecodedDspEvent",
     "DenoiseStatus",
     "DenoiseStatusKeys",
     "VadStatus",

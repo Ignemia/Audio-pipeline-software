@@ -5,7 +5,7 @@ import traceback
 from collections.abc import Mapping
 
 from src.dsp_core import (
-    DspEventCatalog,
+    DecodedDspEvent,
     DspEventRing,
     DspLog,
     DspLogSeverity,
@@ -39,6 +39,18 @@ class CliDspLogSink(IDspLogSink):
         finally:
             pass
 
+    @staticmethod
+    def c_EmitException(exc: BaseException | None) -> bool:
+        """Write the type and text of an exception, if there is one."""
+        try:
+            if exc is None:
+                return False
+            return CliDspLogSink.c_Emit("".join(traceback.format_exception_only(exc)).strip())
+        except Exception:
+            return False
+        finally:
+            pass
+
     def m_is_enabled(self, severity: DspLogSeverity) -> bool:
         """Verbose keeps everything; otherwise only ERROR and above."""
         try:
@@ -63,9 +75,7 @@ class CliDspLogSink(IDspLogSink):
             who = f" {component}:" if component else ""
             extra = "".join(f" {k}={v!r}" for k, v in fields.items())
             self.c_Emit(f"{severity.name}{who} {message}{extra}")
-            if exc is not None:
-                tail = traceback.format_exception_only(type(exc), exc)
-                self.c_Emit("".join(tail).strip())
+            self.c_EmitException(exc)
             return True
         except Exception:
             return False
@@ -77,18 +87,12 @@ class CliDspLogSink(IDspLogSink):
         try:
             printed = 0
             names = DspLog.s_GetComponents()
-            drained = DspLog.s_GetEventRing().m_drain(self.DRAIN_BATCH)
-            for code, slot, first_value, second_value, _t_ns, payload in drained:
-                severity, template = DspEventCatalog.s_Get(code)
-                if not self.m_is_enabled(severity):
+            for event in DspLog.s_GetEventRing().m_drain(self.DRAIN_BATCH):
+                shown = DecodedDspEvent.s_Decode(event, names)
+                if not self.m_is_enabled(shown.m_severity):
                     continue
-                text = template.format(
-                    first_value=first_value, second_value=second_value, code=code
-                )
-                self.c_Emit(f"{severity.name} {names.m_get_name(slot)}: {text}")
-                if isinstance(payload, BaseException):
-                    tail = traceback.format_exception_only(type(payload), payload)
-                    self.c_Emit("".join(tail).strip())
+                self.c_Emit(f"{shown.m_severity.name} {shown.m_component}: {shown.m_text}")
+                self.c_EmitException(shown.m_exception)
                 printed += 1
             return printed
         except Exception:

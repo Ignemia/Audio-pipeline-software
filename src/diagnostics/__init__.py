@@ -13,7 +13,7 @@ from src.diagnostics.diagnostics_package_info import DiagnosticsPackageInfo
 from src.diagnostics.dsp_event_drain import DspEventDrain
 from src.diagnostics.engine_state_watcher import EngineStateWatcher
 from src.diagnostics.engine_status_probe import EngineStatusProbe
-from src.diagnostics.enums import RuntimeEventCategory, RuntimeLogSeverity, SampleCaptureState
+from src.diagnostics.enums import RuntimeEventCategory, SampleCaptureState
 from src.diagnostics.i_engine_status_view import IEngineStatusView
 from src.diagnostics.i_probe_watcher import IProbeWatcher
 from src.diagnostics.output_sink_watcher import OutputSinkWatcher
@@ -58,7 +58,6 @@ __all__ = [
     "RuntimeLogFileWriter",
     "RuntimeLogFormatter",
     "RuntimeLogRecord",
-    "RuntimeLogSeverity",
     "RuntimeLogTailReader",
     "SampleCaptureState",
     "TelemetryTraceRecorder",

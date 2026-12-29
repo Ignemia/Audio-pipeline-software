@@ -7,8 +7,8 @@ from src.diagnostics import (
     RuntimeEventCategory,
     RuntimeLogBuffer,
     RuntimeLogFormatter,
-    RuntimeLogSeverity,
 )
+from src.dsp_core import DspLogSeverity
 
 LINE = re.compile(
     r"^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}\.\d{3}[+-]\d{4} (DEBUG|INFO|WARNING|ERROR|CRITICAL) *"
@@ -24,7 +24,7 @@ class TestRuntimeLogFormatter:
         try:
             buf = RuntimeLogBuffer()
             buf.m_append(
-                RuntimeLogSeverity.ERROR,
+                DspLogSeverity.ERROR,
                 RuntimeEventCategory.NODE,
                 "http-7",
                 "src.api.x:12 do_it",
@@ -52,7 +52,7 @@ class TestRuntimeLogFormatter:
             unprintable.__repr__ = MagicMock(side_effect=RuntimeError("no text form"))
             buf = RuntimeLogBuffer()
             buf.m_append(
-                RuntimeLogSeverity.ERROR,
+                DspLogSeverity.ERROR,
                 RuntimeEventCategory.NODE,
                 "t",
                 "m:1 f",
@@ -72,7 +72,7 @@ class TestRuntimeLogFormatter:
         try:
             buf = RuntimeLogBuffer()
             buf.m_append(
-                RuntimeLogSeverity.INFO,
+                DspLogSeverity.INFO,
                 RuntimeEventCategory.API,
                 "t",
                 "m:1 f",

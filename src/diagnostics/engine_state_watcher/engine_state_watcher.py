@@ -7,10 +7,11 @@ from collections.abc import Callable
 from typing import Any
 
 from src.diagnostics.diagnostics_constants import DiagnosticsConstants
-from src.diagnostics.enums import RuntimeEventCategory, RuntimeLogSeverity
+from src.diagnostics.enums import RuntimeEventCategory
 from src.diagnostics.i_engine_status_view import IEngineStatusView
 from src.diagnostics.i_probe_watcher import IProbeWatcher
 from src.diagnostics.runtime_log import RuntimeLog
+from src.dsp_core import DspLogSeverity
 
 
 class EngineStateWatcher(IProbeWatcher):
@@ -47,7 +48,7 @@ class EngineStateWatcher(IProbeWatcher):
             if now_s < self.__m_next_error_s:
                 return 0
             RuntimeLog.s_Write(
-                RuntimeLogSeverity.ERROR,
+                DspLogSeverity.ERROR,
                 "New DSP error(s) in the audio engine",
                 RuntimeEventCategory.ENGINE,
                 {

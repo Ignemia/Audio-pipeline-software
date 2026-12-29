@@ -3,7 +3,8 @@
 from dataclasses import dataclass
 from typing import Any
 
-from src.diagnostics.enums import RuntimeEventCategory, RuntimeLogSeverity
+from src.diagnostics.enums import RuntimeEventCategory
+from src.dsp_core import DspLogSeverity
 
 
 @dataclass(frozen=True, slots=True)
@@ -13,7 +14,7 @@ class RuntimeLogRecord:
     m_seq: int
     m_wall_ns: int  # wall-clock time in nanoseconds since the epoch
     m_mono_ns: int
-    m_severity: RuntimeLogSeverity
+    m_severity: DspLogSeverity
     m_category: RuntimeEventCategory
     m_thread_name: str  # the logging thread
     m_location: str  # 'module:line function' of the caller

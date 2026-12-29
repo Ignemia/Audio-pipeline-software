@@ -8,7 +8,8 @@ from pathlib import Path
 
 import pytest
 
-from src.diagnostics import RuntimeEventCategory, RuntimeLog, RuntimeLogSeverity
+from src.diagnostics import RuntimeEventCategory, RuntimeLog
+from src.dsp_core import DspLogSeverity
 
 
 class TestRuntimeLog:
@@ -75,7 +76,7 @@ class TestRuntimeLog:
                 "ERROR",
                 "CRITICAL",
             ]
-            assert RuntimeLog.s_IsEnabled(RuntimeLogSeverity.INFO)
+            assert RuntimeLog.s_IsEnabled(DspLogSeverity.INFO)
         except Exception:
             raise
         finally:
