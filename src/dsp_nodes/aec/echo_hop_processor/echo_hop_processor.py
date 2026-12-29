@@ -8,6 +8,7 @@ from src.dsp_math import (
     BypassCrossfader,
     DspConstants,
     FadeCurve,
+    LevelMeter,
     ParametricCrossfader,
 )
 from src.dsp_nodes.aec.aec_constants import AecConstants
@@ -50,6 +51,7 @@ class EchoHopProcessor:
                 FadeCurve.RAISED_COSINE,
                 np.float32,
             )
+            self.__m_is_ref_new: bool = False  # the next hop is the first after a pause
             self.__m_silent_ref: np.ndarray = np.zeros(hop, dtype=np.float32)
             self.__m_faded_ref: np.ndarray = np.zeros(hop, dtype=np.float32)
             self.__m_is_framed: bool = True  # last block went through the hop queue
@@ -134,11 +136,7 @@ class EchoHopProcessor:
             pass
 
     def m_clear_reference_history(self) -> bool:
-        """Forget speaker sound from before a pause; keep the learned echo path and delay.
-
-        With a learned path the new speaker sound fades in, and with it the echo estimate: a
-        hard start would be heard as one click per reflection of the room.
-        """
+        """Forget speaker sound from before a pause; keep the learned echo path and delay."""
         try:
             cleared = (
                 self.__m_delay_est.m_clear_history(),
@@ -147,8 +145,7 @@ class EchoHopProcessor:
                 self.__m_post.m_clear_reference_history(),
                 self.__m_ref_fade.m_reset(),
             )
-            if self.__m_pbfdaf.m_has_learned_path():
-                self.__m_ref_fade.m_start()
+            self.__m_is_ref_new = True
             return all(cleared)
         except Exception:
             return False
@@ -256,7 +253,7 @@ class EchoHopProcessor:
         """Run one 128-sample hop through delay search, adaptive filter and post filter.
 
         Cancelling stops with a blend: it goes on until the blend has ended. It starts at once,
-        with an estimate that is silent at first (m_clear_reference_history).
+        with an estimate that is silent at first (__m_start_reference).
         """
         try:
             erle_db = DspConstants.ZERO
@@ -296,12 +293,31 @@ class EchoHopProcessor:
         finally:
             pass
 
+    def __m_start_reference(self, mic_hop: np.ndarray) -> bool:
+        """Fade in the first speaker sound after a pause, and with it the echo estimate.
+
+        The microphone still hears older speaker sound: a hard start would be one click per
+        reflection of the room. A silent microphone hears none, so the sound is taken as it is.
+        """
+        try:
+            self.__m_is_ref_new = False
+            is_heard = LevelMeter.s_MeanSquare(mic_hop) > AecConstants.ENERGY_ACTIVE_FLOOR
+            if not is_heard or not self.__m_pbfdaf.m_has_learned_path():
+                return False
+            return self.__m_ref_fade.m_start()
+        except Exception as exc:
+            raise RuntimeError(f"Speaker sound did not start: {exc}") from exc
+        finally:
+            pass
+
     def __m_align_reference(
         self, mic_hop: np.ndarray, ref_hop: np.ndarray, ref_active: bool
     ) -> bool:
         """Delay the speaker hop to its echo; after a jump the adaptive filter starts over."""
         try:
             settings = self.__m_settings
+            if self.__m_is_ref_new:
+                self.__m_start_reference(mic_hop)
             if self.__m_ref_fade.m_is_active():
                 self.__m_ref_fade.m_blend_into(
                     self.__m_silent_ref, ref_hop, self.__m_faded_ref, ref_hop.shape[0]
