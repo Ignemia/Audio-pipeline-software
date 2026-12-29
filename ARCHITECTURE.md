@@ -658,10 +658,10 @@ simply-voice/
     │   │                          eq_removal_designer, eq_response_reporter, eq_settings, eq_telemetry_keys,
     │   │                          eq_voice_preset
     │   └── (planned: anc_input/, anc_filter/, custom_node/)
-    ├── dsp_graph/              # one class per directory (16): the DAG (Kahn sort), pipeline execution with audition and crossfade, the
+    ├── dsp_graph/              # one class per directory (18): the DAG (Kahn sort), pipeline execution with audition and crossfade, the
     │                           #   per-node circuit-breaker roll-up for /api/state and one audio tap for several listeners
     │   audio_graph_service, audio_pipeline_service, audio_tap_fan_out, audition_constants, audition_selection,
-    │   audition_shadow_pool, compiled_execution_plan, dsp_package_info, graph_constants, graph_edge, graph_json_keys, i_node_graph_view,
+    │   audition_shadow_pool, chain_executor, compiled_execution_plan, dsp_package_info, execution_plan_compiler, graph_constants, graph_edge, graph_json_keys, i_node_graph_view,
     │   node_worker_supervisor, pipeline_block_output, pipeline_fault_summary, shadow_slot
     ├── dsp_cli/                # one class per directory (15): offline per-node runner (arguments, settings loader, WAV I/O, block renderer,
     │                           #   report writer)

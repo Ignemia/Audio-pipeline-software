@@ -18,15 +18,12 @@ from src.dsp_core import (
     VoiceActivityReason,
 )
 from src.dsp_graph.audio_graph_service import AudioGraphService
-from src.dsp_graph.audio_pipeline_service.utils import (
-    Pipeline_Evaluate_Chain,
-    Pipeline_Inject_Reference,
-    Pipeline_Set_Node_Rate,
-)
+from src.dsp_graph.audio_pipeline_service.utils import Pipeline_Set_Node_Rate
 from src.dsp_graph.audio_tap_fan_out import AudioTapFanOut
 from src.dsp_graph.audition_constants import AuditionConstants
 from src.dsp_graph.audition_selection import AuditionSelection
 from src.dsp_graph.audition_shadow_pool import AuditionShadowPool
+from src.dsp_graph.chain_executor import ChainExecutor
 from src.dsp_graph.compiled_execution_plan import CompiledExecutionPlan
 from src.dsp_graph.enums import AuditionMode
 from src.dsp_graph.graph_constants import GraphConstants
@@ -420,10 +417,10 @@ class AudioPipelineService:
             shadow_chain = self.__m_shadow_pool.m_resolve_chain(primaries, is_previous)
             if shadow_chain is None:
                 return master_output, None
-            Pipeline_Inject_Reference(
+            ChainExecutor.s_BindReference(
                 shadow_chain, far_end_reference, ref_has_signal, self.__m_scratch_silence, n
             )
-            return Pipeline_Evaluate_Chain(raw_input, shadow_chain), shadow_chain
+            return ChainExecutor.s_Run(raw_input, shadow_chain), shadow_chain
         except Exception as exc:
             DspLog.s_RtException(GraphConstants.LOG_SLOT, exc)
             return master_output, None
@@ -451,14 +448,14 @@ class AudioPipelineService:
             active_sel = self.__m_active_selection
             ordered_nodes = plan.m_get_ordered_nodes()
             if plan.m_has_complete_path() and ordered_nodes:
-                Pipeline_Inject_Reference(
+                ChainExecutor.s_BindReference(
                     ordered_nodes,
                     far_end_reference,
                     ref_has_signal,
                     self.__m_scratch_silence,
                     n,
                 )
-                master = Pipeline_Evaluate_Chain(raw_input, ordered_nodes, active_tap)
+                master = ChainExecutor.s_Run(raw_input, ordered_nodes, active_tap)
             else:
                 master = self.__m_scratch_silence[:n]
             next_mon, heard_clones = self.__m_render_selection(

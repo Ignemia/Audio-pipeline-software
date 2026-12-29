@@ -4,7 +4,7 @@ import json
 from typing import cast
 
 from src.dsp_core import AudioNode
-from src.dsp_graph.audio_graph_service.utils import Graph_Find_Active_Nodes, Graph_Kahn_Sort
+from src.dsp_graph.execution_plan_compiler import ExecutionPlanCompiler
 from src.dsp_graph.graph_edge import GraphEdge
 from tests.support.webapp_module_runner import WebappModuleRunner
 
@@ -42,8 +42,8 @@ class TestWebappGraphOrderParity:
             nodes = dict.fromkeys(ids, cast(AudioNode, None))
             for wiring, (order, wired) in zip(WIRINGS, answers, strict=True):
                 edges = [GraphEdge(source, target) for source, target in wiring]
-                active, _ = Graph_Find_Active_Nodes(nodes, edges)
-                expected = Graph_Kahn_Sort(nodes, edges)
+                active, _ = ExecutionPlanCompiler.s_FindActiveNodes(nodes, edges)
+                expected = ExecutionPlanCompiler.s_Sort(nodes, edges)
                 assert expected == order, wiring
                 assert [node_id for node_id in order if node_id in active] == wired, wiring
         except Exception:

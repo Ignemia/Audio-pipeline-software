@@ -8,9 +8,8 @@ import pytest
 from src.dsp_cli import ConfiguredNodeFactory, NodeSettings
 from src.dsp_core import AudioNode, DspLog, IReferenceAwareNode, IVoiceActivitySource
 from src.dsp_graph import AudioGraphService, AudioPipelineService, GraphEdge
-from src.dsp_graph.audio_graph_service import audio_graph_service
-from src.dsp_graph.audio_graph_service.utils import Graph_Find_Active_Nodes, Graph_Kahn_Sort
-from src.dsp_graph.audio_pipeline_service.utils import Pipeline_Inject_Reference
+from src.dsp_graph.chain_executor import ChainExecutor
+from src.dsp_graph.execution_plan_compiler import ExecutionPlanCompiler
 from src.dsp_nodes.gate import GateParamKeys, NoiseGateNode
 from src.dsp_nodes.passthrough import PassthroughAudioNode
 
@@ -28,7 +27,7 @@ class TestGraphFailureResults:
                 graph.m_register_node(PassthroughAudioNode(node_id, node_id))
             graph.m_replace_edges([GraphEdge("input", "output")])
             before = graph.m_to_topology_dict()
-            monkeypatch.setattr(audio_graph_service, "Graph_Kahn_Sort", Mock(return_value=None))
+            monkeypatch.setattr(ExecutionPlanCompiler, "s_Sort", Mock(return_value=None))
             assert graph.m_register_node(PassthroughAudioNode("extra", "Extra")).m_is_err()
             assert graph.m_remove_node("output").m_is_err()
             assert graph.m_to_topology_dict() == before
@@ -57,7 +56,7 @@ class TestGraphFailureResults:
             refusing = Mock(spec=IReferenceAwareNode)
             refusing.m_set_reference_buffer.side_effect = RuntimeError("reference")
             silence = np.zeros(128, dtype=np.float32)
-            assert not Pipeline_Inject_Reference((refusing,), None, False, silence, 128)
+            assert not ChainExecutor.s_BindReference((refusing,), None, False, silence, 128)
 
             graph = AudioGraphService()
             source = Mock(spec=IVoiceActivitySource)
@@ -81,10 +80,10 @@ class TestGraphFailureResults:
             nodes: dict[str, AudioNode] = {name: PassthroughAudioNode(name, name) for name in ids}
             broken = Mock()
             broken.m_get_source_id.side_effect = AttributeError("broken edge")
-            with pytest.raises(RuntimeError, match="Graph_Kahn_Sort"):
-                Graph_Kahn_Sort(nodes, [broken])
-            with pytest.raises(RuntimeError, match="Graph_Find_Active_Nodes"):
-                Graph_Find_Active_Nodes(nodes, [broken])
+            with pytest.raises(RuntimeError, match="s_Sort"):
+                ExecutionPlanCompiler.s_Sort(nodes, [broken])
+            with pytest.raises(RuntimeError, match="s_FindActiveNodes"):
+                ExecutionPlanCompiler.s_FindActiveNodes(nodes, [broken])
             graph = AudioGraphService()
             with pytest.raises(RuntimeError, match="cycle"):
                 graph.m_has_cycle([broken])

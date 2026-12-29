@@ -1,15 +1,11 @@
-"""Node topology of the audio graph and its compilation into an execution order."""
+"""Node topology of the audio graph; every change publishes a new execution plan."""
 
 import threading
 
 from src.dsp_core import AudioNode, ServiceResult, StatusCode
-from src.dsp_graph.audio_graph_service.utils import (
-    Graph_Find_Active_Nodes,
-    Graph_Find_Wiring_Problem,
-    Graph_Kahn_Sort,
-)
 from src.dsp_graph.compiled_execution_plan import CompiledExecutionPlan
 from src.dsp_graph.enums import InputPortRole
+from src.dsp_graph.execution_plan_compiler import ExecutionPlanCompiler
 from src.dsp_graph.graph_constants import GraphConstants
 from src.dsp_graph.graph_edge import GraphEdge
 from src.dsp_graph.graph_json_keys import GraphJsonKeys
@@ -17,7 +13,7 @@ from src.dsp_graph.i_node_graph_view import INodeGraphView
 
 
 class AudioGraphService(INodeGraphView):
-    """Manages audio node topology, cycle rejection, and Kahn's compilation."""
+    """Keeps nodes and edges; ExecutionPlanCompiler sorts them and checks the wires."""
 
     def __init__(self) -> None:
         """Initialize empty audio graph topology and compiled plan."""
@@ -196,7 +192,7 @@ class AudioGraphService(INodeGraphView):
                             f"{GraphConstants.MSG_SELF_LOOP}: '{src}'",
                             code=StatusCode.INVALID_PARAMETER,
                         )
-                problem = Graph_Find_Wiring_Problem(self.__m_nodes, unique_edges)
+                problem = ExecutionPlanCompiler.s_FindWiringProblem(self.__m_nodes, unique_edges)
                 if problem:
                     return ServiceResult.s_Err(problem, code=StatusCode.INVALID_PARAMETER)
                 compile_res = self.__m_compile_locked(unique_edges)
@@ -213,7 +209,7 @@ class AudioGraphService(INodeGraphView):
         """Return True if candidate_edges would introduce any directed cycle."""
         try:
             with self.__m_lock:
-                return Graph_Kahn_Sort(self.__m_nodes, candidate_edges) is None
+                return ExecutionPlanCompiler.s_Sort(self.__m_nodes, candidate_edges) is None
         except Exception as exc:
             raise RuntimeError("Failed to check the edges for a cycle") from exc
         finally:
@@ -223,7 +219,7 @@ class AudioGraphService(INodeGraphView):
         """Return why m_replace_edges would refuse wires between known nodes, or ""."""
         try:
             with self.__m_lock:
-                return Graph_Find_Wiring_Problem(
+                return ExecutionPlanCompiler.s_FindWiringProblem(
                     self.__m_nodes, list(dict.fromkeys(candidate_edges))
                 )
         except Exception as exc:
@@ -244,36 +240,14 @@ class AudioGraphService(INodeGraphView):
     def __m_compile_locked(
         self, edges: list[GraphEdge]
     ) -> ServiceResult[CompiledExecutionPlan]:
-        """Run Kahn's sort + active path pruning and publish new plan snapshot."""
+        """Compile the nodes with these edges and publish the new plan snapshot."""
         try:
-            ordered_all = Graph_Kahn_Sort(self.__m_nodes, edges)
-            if ordered_all is None:
-                return ServiceResult.s_Err(
-                    GraphConstants.MSG_CYCLE_DETECTED, code=StatusCode.INVALID_PARAMETER
-                )
-            reachable, has_complete = Graph_Find_Active_Nodes(self.__m_nodes, edges)
-            active_ids = tuple(nid for nid in ordered_all if nid in reachable)
-            active_nodes = tuple(self.__m_nodes[nid] for nid in active_ids)
-            inputs_by_node: dict[str, list[GraphEdge]] = {}
-            for edge in edges:
-                if (
-                    edge.m_get_source_id() in reachable
-                    and edge.m_get_target_id() in reachable
-                ):
-                    inputs_by_node.setdefault(edge.m_get_target_id(), []).append(edge)
-            frozen_inputs = {k: tuple(v) for k, v in inputs_by_node.items()}
-            self.__m_revision += 1
-            plan = CompiledExecutionPlan(
-                version=self.__m_revision,
-                ordered_nodes=active_nodes,
-                ordered_ids=active_ids,
-                inputs_by_node=frozen_inputs,
-                reachable_ids=reachable,
-                has_complete_path=has_complete,
-                nodes_by_id=dict(self.__m_nodes),
-            )
-            self.__m_compiled_plan = plan
-            return ServiceResult.s_Ok(plan, GraphConstants.MSG_PLAN_COMPILED)
+            compiled = ExecutionPlanCompiler.s_Compile(self.__m_nodes, edges, self.__m_revision + 1)
+            plan = compiled.m_get_data()
+            if compiled.m_is_ok() and plan is not None:
+                self.__m_revision += 1
+                self.__m_compiled_plan = plan
+            return compiled
         except Exception as exc:
             return ServiceResult.s_Err(str(exc), code=StatusCode.ERROR)
         finally:

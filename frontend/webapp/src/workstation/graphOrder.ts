@@ -1,5 +1,5 @@
-// The order the sound runs through the nodes, by the rules of Graph_Kahn_Sort and Graph_Find_Active_Nodes
-// in src/dsp_graph/audio_graph_service/utils.py.
+// The order the sound runs through the nodes, by the rules of s_Sort and s_FindActiveNodes
+// in src/dsp_graph/execution_plan_compiler/execution_plan_compiler.py.
 
 /** One wire, by the nodes at its ends. */
 export interface Wire {
