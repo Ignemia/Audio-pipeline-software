@@ -2,7 +2,6 @@
 
 /** The rate the app runs at; what the browser's players and old saved takes assume. */
 export const APP_SAMPLE_RATE = 48000;
-export const APP_SAMPLE_RATE_LABEL = `${APP_SAMPLE_RATE / 1000} kHz`;
 /** A rate outside these limits is not one of a sound device. */
 export const MIN_SAMPLE_RATE = 8000;
 export const MAX_SAMPLE_RATE = 192000;

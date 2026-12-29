@@ -489,7 +489,7 @@ Run the DSP contract test suite:
 3. **MT-6004-02 Live switch**: switch monitoring on with the headphones button (plays on the OS default). Open Settings, choose the INZONE H9, press **OK**. The audio must move to the headset without toggling Monitor. Choose the Scarlett, OK: audio moves to the Scarlett headphone out. Choose the OS default option, OK: audio returns to the Windows default device.
 4. **MT-6004-03 Persistence**: choose the INZONE, OK. Press the headphones button twice (off, then on): the start toast reads `… → <INZONE name>` and audio is on the headset. Reload the page and start Monitor again: still on the headset.
 5. **MT-6004-04 Unplug fallback**: with Monitor on the INZONE, unplug its USB dongle. Audio continues on the OS default and one toast says the device was not found. Plug it back in: audio returns to the INZONE without touching Settings. Settings shows the INZONE selected again (while unplugged it shows `(not connected)`).
-6. **MT-6004-05 Unsupported browser**: open the webapp in Firefox. The dropdown is disabled with the note "Choosing a monitor device needs Chrome or Edge…", and Monitor plays on the OS default.
+6. **MT-6004-05 Unsupported browser**: open the webapp in Firefox. The dropdown is disabled with the note "Choosing another device needs Chrome or Edge…", and Monitor plays on the OS default.
 7. **MT-6004-06 Monitor during recording**: in Chrome with Monitor on the INZONE, click the round record button, record a few seconds, stop. Monitor keeps playing on the INZONE.
 
 ### Expected Results:

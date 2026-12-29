@@ -8,7 +8,7 @@ import type { ConfigMode, NodeId, NodeStateMap } from '../types/pipeline';
 import { connection } from './connection';
 import { loadVoicePreset } from './eqPresetStore';
 import { gameWarningEdit, keepEdits, type SettingsDraft } from './settingsDraft';
-import { micDefaultLatencyMs, micDeviceIndex, micRecommendedBufferSize } from './micDevices';
+import { micDeviceIndex, micRecommendedBufferSize } from './micDevices';
 import { micOfListValue } from './micOptions';
 import { showToast } from './toast';
 import { applyMonitorOutput, refreshMonitorOutputs } from './wsMonitorOutput';
@@ -110,12 +110,8 @@ export function onSelectGlobalMic(value: string): void {
   const rec = micRecommendedBufferSize(name, system);
   if (rec !== null) {
     settingsDraft.buffer = String(rec);
-    const latMs = micDefaultLatencyMs(name, system);
     settingsDraft.bufferAutoMatched = true;
-    settingsDraft.bufferAutoNote =
-      latMs !== null
-        ? `Auto-matched to microphone (${latMs.toFixed(1)} ms native period) — adjust slider anytime`
-        : 'Auto-matched to microphone — adjust slider anytime';
+    settingsDraft.bufferAutoNote = 'Auto-matched to microphone — adjust slider anytime';
   } else {
     settingsDraft.bufferAutoMatched = false;
     settingsDraft.bufferAutoNote = '';

@@ -1,4 +1,5 @@
 // Monitor output device selection (KD-006): lists browser audiooutput devices and routes the live monitor.
+import { SYSTEM_SPEAKERS_TEXT } from '../constants/monitorOutput';
 import { TOAST_LONG_MS } from '../constants/toastConstants';
 import { reactive } from 'vue';
 import { MonitorOutputDeviceCatalog } from '../audio/MonitorOutputDeviceCatalog';
@@ -61,8 +62,8 @@ export async function applyMonitorOutput(label: string): Promise<boolean> {
   const found = !label || sinkId !== MonitorOutputDeviceCatalog.DEFAULT_SINK_ID;
   if (!found && monitorOutput.missingLabel !== label) {
     const msg = monitorOutput.labelsHidden
-      ? `Monitor plays on the OS default. If "${label}" is connected, open Settings → Show device names to route to it.`
-      : `Monitor device "${label}" not found; playing on the OS default.`;
+      ? `You hear yourself through ${SYSTEM_SPEAKERS_TEXT}. If "${label}" is connected, open Settings → Show device names to choose it.`
+      : `"${label}" not found. You hear yourself through ${SYSTEM_SPEAKERS_TEXT}.`;
     showToast(msg, 'error', TOAST_LONG_MS);
   }
   monitorOutput.missingLabel = found ? '' : label;
@@ -73,7 +74,7 @@ export async function applyMonitorOutput(label: string): Promise<boolean> {
 /** Follow outputs that come and go; returns the function that stops it. */
 export function initMonitorOutputWatcher(): () => void {
   player.setSinkFallbackHandler(() => {
-    showToast('Could not open the selected monitor device; playing on the OS default.', 'error', TOAST_LONG_MS);
+    showToast(`Could not open the chosen device. You hear yourself through ${SYSTEM_SPEAKERS_TEXT}.`, 'error', TOAST_LONG_MS);
   });
   return catalog.onDeviceChange(() => void applyMonitorOutput(globalState.phones));
 }

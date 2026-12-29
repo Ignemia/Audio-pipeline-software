@@ -3,8 +3,7 @@ import { API_PATHS } from '../constants/apiPaths';
 import { computed, reactive } from 'vue';
 import { AecEchoTestBurstPlayer } from '../audio/AecEchoTestBurstPlayer';
 import { BrowserAudioMonitorPlayer } from '../audio/BrowserAudioMonitorPlayer';
-import { APP_SAMPLE_RATE_LABEL } from '../constants/audioConstants';
-import { MONITOR_BUTTON_LOOKS, type MonitorButtonState } from '../constants/monitorOutput';
+import { SYSTEM_SPEAKERS_TEXT, MONITOR_BUTTON_LOOKS, type MonitorButtonState } from '../constants/monitorOutput';
 import { APP_NOT_RUNNING_TOAST } from '../constants/toastConstants';
 import { text } from './apiValues';
 import { connection } from './connection';
@@ -97,8 +96,8 @@ function handleMonitorStreamEnded(reason: string): void {
 /** Play the stream of the app in this page and say where it is heard. */
 async function playInPage(streamUrl: string): Promise<void> {
   await player.start(streamUrl, (reason) => handleMonitorStreamEnded(reason));
-  const target = player.getOutputDevice() ? globalState.phones : 'active browser output';
-  showToast(`🎧 Live browser monitoring active (${APP_SAMPLE_RATE_LABEL} mono → ${target})`, 'success');
+  const target = player.getOutputDevice() ? globalState.phones : SYSTEM_SPEAKERS_TEXT;
+  showToast(`🎧 You now hear yourself through ${target}`, 'success');
 }
 
 /** Switch live monitoring on; in this page unless the app plays it itself. */

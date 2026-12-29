@@ -81,7 +81,7 @@ test('the monitor plays on the output with the chosen name', async () => {
 test('a missing device plays on the default output and is told once', async () => {
   await applyMonitorOutput('Old headphones');
   assert.deepEqual(playerCalls, ['sink default']);
-  assert.equal(ui.toast.message, 'Monitor device "Old headphones" not found; playing on the OS default.');
+  assert.equal(ui.toast.message, '"Old headphones" not found. You hear yourself through the speakers Windows is using.');
   assert.equal(ui.toast.variant, 'error');
   assert.equal(monitorOutput.missingLabel, 'Old headphones');
   clearToast();

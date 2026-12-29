@@ -27,9 +27,3 @@ export function micRecommendedBufferSize(name: string, system = ''): number | nu
   const rec = num(listedMic(name, system)?.recommended_buffer_size);
   return rec > 0 ? rec : null;
 }
-
-/** The delay of a microphone itself; null when the app names none. */
-export function micDefaultLatencyMs(name: string, system = ''): number | null {
-  const lat = num(listedMic(name, system)?.default_input_latency_ms);
-  return lat > 0 ? lat : null;
-}

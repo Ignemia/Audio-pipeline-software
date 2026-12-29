@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue';
+import { SYSTEM_SPEAKERS_TEXT } from '../constants/monitorOutput';
 import { audioDevices } from '../workstation/audioDevices';
 import { connection } from '../workstation/connection';
 import { unlistedReason, withSavedDevice } from '../workstation/deviceOptions';
@@ -11,7 +12,7 @@ import { outputRouting } from '../workstation/wsOutputRouting';
 const micOptions = computed(() => micOptionsFor(audioDevices.inputDevices, settingsDraft.mic, outputRouting.devicesRead, settingsDraft.micSystem));
 const selectedMic = computed(() => micListValue(audioDevices.inputDevices, settingsDraft.mic, settingsDraft.micSystem));
 const browserMonitorOptions = computed(() => {
-  const opts = [{ value: monitorChoiceOf(false, ''), label: 'This page (the speakers Windows is using)' }];
+  const opts = [{ value: monitorChoiceOf(false, ''), label: `This page (${SYSTEM_SPEAKERS_TEXT})` }];
   if (monitorOutput.routingSupported) for (const d of monitorOutput.devices) opts.push({ value: monitorChoiceOf(false, d.label), label: d.label });
   const saved = settingsDraft.monitorChoice;
   if (saved.target !== 'browser') return opts;
@@ -53,7 +54,7 @@ function onMicChange(ev: Event): void {
       The headphones button in the graph view still switches it on and off.
     </div>
     <div v-else-if="!monitorOutput.routingSupported" class="ra-hint">
-      Choosing a monitor device needs Chrome or Edge. This browser plays the monitor on the OS default output.
+      Choosing another device needs Chrome or Edge. This browser plays on {{ SYSTEM_SPEAKERS_TEXT }}.
     </div>
     <div v-else-if="monitorOutput.labelsHidden" class="ra-hint">
       The browser hides device names until this page has microphone permission. The app still captures your mic;

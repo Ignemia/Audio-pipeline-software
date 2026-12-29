@@ -48,7 +48,7 @@ test('on tells the app, plays the stream it names and lights the button', async 
   assert.deepEqual(sentTo(MONITOR), [{ enabled: true }]);
   assert.deepEqual(playerCalls, ['buffer 256', 'prepare', 'start /api/audio/other']);
   assert.equal(monitorButton.value, MONITOR_BUTTON_LOOKS.on);
-  assert.match(ui.toast.message, /monitoring active/);
+  assert.match(ui.toast.message, /hear yourself through/);
 });
 
 test('the second click switches it off again', async () => {

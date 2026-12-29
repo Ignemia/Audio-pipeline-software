@@ -1,3 +1,6 @@
+/** The words of the list for the browser's own output, used wherever a message names it. */
+export const SYSTEM_SPEAKERS_TEXT = 'the speakers Windows is using';
+
 /** What the Monitor button stands for. */
 export type MonitorButtonState = 'off' | 'on' | 'server' | 'waiting';
 
