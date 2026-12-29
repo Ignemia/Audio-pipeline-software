@@ -16,6 +16,7 @@ import { isEchoIdle, levelPercent, nodeCustomMetrics, peakDbfs, type LevelSide }
 import { numberText } from './minusSign';
 import { settingsOf } from './nodeSettings';
 import { outputRouting } from './wsOutputRouting';
+import { bridge } from './wsState';
 
 /** One line of values on a card. */
 export interface CardRow {
@@ -82,7 +83,7 @@ function denoiseBadgeClass(isInactive: boolean, isTroubled: boolean): string {
 
 /** The denoise card: badge, engine, state and strength. */
 function denoiseView(nodeState: NodeBaseState): CardView {
-  const node = denoiseStore.status?.node;
+  const node = bridge.isOffline ? null : denoiseStore.status?.node;
   const built = Boolean(node && node.health !== 'not_built');
   const engine = denoiseEngineName(node?.engine || String(nodeState.model ?? 'auto'));
   const troubled = node?.health === 'dry' || node?.health === 'fault';
@@ -109,7 +110,7 @@ function speechGateBadge(nodeState: NodeBaseState): string {
 
 /** Badge and colour of the output: whether the voice reaches a virtual input. */
 function outputBadge(destination?: string | null): Pick<CardView, 'badge' | 'badgeClass'> {
-  const isStreaming = outputRouting.master?.state === 'streaming';
+  const isStreaming = !bridge.isOffline && outputRouting.master?.state === 'streaming';
   if (destination && isStreaming) return { badge: 'VIRTUAL IN', badgeClass: 'ra-badge-active' };
   return { badge: destination ? 'NOT CONNECTED' : 'NO STREAM', badgeClass: '' };
 }

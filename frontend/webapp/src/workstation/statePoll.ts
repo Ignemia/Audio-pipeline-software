@@ -121,13 +121,20 @@ export function noteServerGone(): boolean {
   return false;
 }
 
-/** The regular poll of the app's state: health, microphone, delay, game warning and restarts. */
+/** The denoise and output cards tell what runs now, also while their dialogs are closed. */
+function refreshRunningNodes(): void {
+  void refreshDenoiseStatus();
+  void loadOutputRouting();
+}
+
+/** The regular poll of the app's state: health, microphone, delay, game warning, running nodes and restarts. */
 export async function pollServerState(): Promise<boolean> {
   if (!bridge.online) return false;
   try {
     const data = await fetchData(API_PATHS.state);
     if (!data) return noteServerGone();
     bridge.isOffline = false;
+    refreshRunningNodes();
     await applyHealthPoll(data);
     return applyDspHealth(data[DspHealthUiConstants.HEALTH_KEY], data[DspHealthUiConstants.ERRORS_KEY]);
   } catch {

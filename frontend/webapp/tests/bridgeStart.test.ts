@@ -25,6 +25,8 @@ const { STREAM_RETRY_MS } = await import('../src/workstation/telemetryStreamClie
 const { pollServerState } = await import('../src/workstation/statePoll.ts');
 const { checkTelemetryAge, liveTelemetry } = await import('../src/workstation/telemetryAge.ts');
 const { disposeBridge, initBridge } = await import('../src/workstation/wsBridge.ts');
+const { denoiseStore } = await import('../src/workstation/denoiseStore.ts');
+const { outputRouting } = await import('../src/workstation/wsOutputRouting.ts');
 
 const START_READS = ['health', 'devices', 'output-routing', 'state', 'recordings'].map((name) => `GET /api/${name}`);
 const SNAPSHOT = 'GET /api/telemetry/snapshot';
@@ -185,6 +187,21 @@ test('an app that stops answering leaves nothing it said last, until it answers 
     assert.deepEqual([bridge.voiceDelayMs, bridge.isOffline], [0, true]);
     assert.deepEqual([bridge.latestDspHealth, bridge.latestDspErrors, liveTelemetry.value], [null, null, null]);
     assert.equal(bridge.online, true, 'changes are still sent and say themselves when they are lost');
+  }
+});
+
+test('each poll also asks what noise removal and the virtual input do', async () => {
+  await initBridge();
+  await settle();
+  const denoise = samples['GET /api/denoise/status'].data;
+  const routing = samples['GET /api/output-routing'].data;
+  for (const [health, state] of [['running', 'streaming'], ['fault', 'failed']]) {
+    answers['GET /api/denoise/status'] = { data: { ...denoise, node: { health } } };
+    answers['GET /api/output-routing'] = { data: { ...routing, status: { master: { state } } } };
+    await pollServerState();
+    await settle();
+    assert.equal(denoiseStore.status?.node.health, health);
+    assert.equal(outputRouting.master?.state, state);
   }
 });
 
