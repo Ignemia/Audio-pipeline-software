@@ -76,3 +76,15 @@ test('a lock button keeps its name', () => {
   assert.match(eq, />\s*Lock gain\s*</);
   assert.doesNotMatch(eq, /Gain Free|Free Freq/);
 });
+
+test('"Lock gain" also locks the faders and number boxes of the bands', async () => {
+  const { default: RaPanelEq } = await import('../src/components/panels/RaPanelEq.vue');
+  for (const lockVertical of [false, true]) {
+    const nodeState = { ...createDefaultNodeStates().eq, lockVertical };
+    const { page } = mountComponent(RaPanelEq, { type: 'eq', nodeState, adv: false });
+    const bands = [...page.findAll('.ra-fader__slider'), ...page.findAll('.ra-fader__gain')];
+    assert.ok(bands.length > 1);
+    assert.deepEqual(bands.map((input) => input.disabled), bands.map(() => lockVertical));
+    assert.equal(page.find('.ra-eq__output').disabled, false);
+  }
+});

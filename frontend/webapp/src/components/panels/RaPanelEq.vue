@@ -19,6 +19,7 @@ const settings = computed(() => settingsOf('eq', props.nodeState));
 
 const BAND_COUNT_TITLE = `Type number of EQ bands (${MIN_BANDS} to ${MAX_BANDS})`;
 const GAIN_TITLE = `Click to type exact dB value (-${EQ_MAX_DB} to +${EQ_MAX_DB})`;
+const GAIN_LOCKED_TITLE = 'The gain is locked. Click "Lock gain" to change it.';
 const H_LOCKED_TITLE = 'Horizontal frequency dragging is LOCKED (Hz positions protected). Click to unlock horizontal movement.';
 const H_FREE_TITLE = 'Horizontal frequency dragging is UNLOCKED (free dragging between neighbors). Click to lock.';
 const V_LOCKED_TITLE = 'Vertical gain dragging is LOCKED. Click to unlock gain adjustment.';
@@ -201,10 +202,10 @@ function toggleV(): void {
           :class="{ 'ra-fader__filter--shown': gainTag(gains, i) }" :title="gainTagTitle(gains, i)">{{ gainTag(gains, i) ?? '' }}</span>
         <input :id="`ra-eq-slider-${i}`" type="range" class="ra-fader__slider"
           :class="{ 'is-extreme-low': gainTag(gains, i) }"
-          :min="-EQ_MAX_DB" :max="EQ_MAX_DB" step="0.1" :value="gainAt(i)"
+          :min="-EQ_MAX_DB" :max="EQ_MAX_DB" step="0.1" :value="gainAt(i)" :disabled="vLocked"
           :aria-label="`${spokenHz(frequency)} gain`" :aria-valuetext="`${signedText(gainAt(i))} dB`" @input="onFaderInput(i, target($event).value)">
         <input :id="`ra-eq-val-${i}`" type="text" class="ra-fader__gain" :class="{ 'is-val-extreme': gainTag(gains, i) }"
-          :value="signedText(gainAt(i))" :aria-label="`${spokenHz(frequency)} gain in dB`" :title="GAIN_TITLE"
+          :value="signedText(gainAt(i))" :aria-label="`${spokenHz(frequency)} gain in dB`" :title="vLocked ? GAIN_LOCKED_TITLE : GAIN_TITLE" :disabled="vLocked"
           @focus="selectLater" @blur="onValBlur($event, i)" @keydown="onValKeydown($event, i)">
         <input v-if="adv" type="text" class="ra-fader__freq" :class="{ 'is-lbl-extreme': gainTag(gains, i) }" :value="formatHz(frequency)" :aria-label="`Frequency of the ${spokenHz(frequency)} band`"
           title="Advanced Mode: Click to type exact frequency in Hz or kHz (e.g. 80Hz, 1.2k)"
