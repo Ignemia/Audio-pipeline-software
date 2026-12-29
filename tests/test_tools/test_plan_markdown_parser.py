@@ -4,7 +4,7 @@ from pathlib import Path
 
 import pytest
 
-from tools.docs_extractor import PlanMarkdownParser
+from tools.docs_extractor import PlanMarkdownParser, RoadmapBundleBuilder
 from tools.docs_extractor.plan_markdown_parser.utils import Plan_Plain_Text
 
 YELLOW = "\U0001f7e1"
@@ -49,8 +49,7 @@ class TestPlanMarkdownParser:
         try:
             assert self.c_WritePlan(tmp_path, 1)
             data = PlanMarkdownParser(tmp_path).m_parse_plan()
-            milestones = data["milestones"]
-            assert isinstance(milestones, list)
+            milestones = RoadmapBundleBuilder().m_build_milestones(data)
             statuses = {str(m["id"]): m["status"] for m in milestones}
             assert statuses == {
                 "m01": "done",
@@ -72,13 +71,14 @@ class TestPlanMarkdownParser:
             section = "\n## MILESTONE M-GUI: G\n### Task GUI-001: Look\n- [x] Done"
             plan.write_text(row + plan.read_text(encoding="utf-8") + section, encoding="utf-8")
             data = PlanMarkdownParser(tmp_path).m_parse_plan()
-            milestones, phases = data["milestones"], data["phases"]
-            assert isinstance(milestones, list) and isinstance(phases, list)
-            assert [m["label"] for m in milestones] == ["M01", "M02", "M03", "M04", "M-GUI"]
-            named = milestones[-1]
+            milestones = data.m_phases[0].m_milestones
+            assert [m.m_label for m in milestones] == ["M01", "M02", "M03", "M04", "M-GUI"]
+            assert milestones[-1].m_tasks[0].m_id == "GUI-001"
+            named = RoadmapBundleBuilder().m_build_milestones(data)[-1]
             assert (named["id"], named["status"], named["focus"]) == ("m-gui", "in_progress", "fg")
-            assert (named["tasks"][0]["id"], named["done_tasks"]) == ("GUI-001", 1)
-            assert phases[0]["milestone_ids"][-1] == "m-gui"
+            assert named["done_tasks"] == 1
+            phase = RoadmapBundleBuilder().m_build_phases(data)[0]
+            assert phase["milestone_ids"] == ["m01", "m02", "m03", "m04", "m-gui"]
         except Exception:
             raise
         finally:
@@ -90,13 +90,11 @@ class TestPlanMarkdownParser:
             assert self.c_WritePlan(tmp_path, 1)
             plan = tmp_path / "POC_DEVELOPMENT_PLAN.md"
             text = plan.read_text(encoding="utf-8")
-            without_goal = PlanMarkdownParser(tmp_path).m_parse_plan()["phases"]
-            assert isinstance(without_goal, list) and without_goal[0]["goal"] == ""
+            assert PlanMarkdownParser(tmp_path).m_parse_plan().m_phases[0].m_goal == ""
             goal_line = "# PHASE 1: P\n\nGoal: A clear voice."
             plan.write_text(text.replace("# PHASE 1: P", goal_line), encoding="utf-8")
-            phases = PlanMarkdownParser(tmp_path).m_parse_plan()["phases"]
-            assert isinstance(phases, list)
-            assert (phases[0]["title"], phases[0]["goal"]) == ("P", "A clear voice.")
+            phase = PlanMarkdownParser(tmp_path).m_parse_plan().m_phases[0]
+            assert (phase.m_title, phase.m_goal) == ("P", "A clear voice.")
         except Exception:
             raise
         finally:
@@ -142,11 +140,9 @@ class TestPlanMarkdownParser:
         try:
             assert self.c_WritePlan(tmp_path, 20)
             data = PlanMarkdownParser(tmp_path).m_parse_plan()
-            milestones = data["milestones"]
-            assert isinstance(milestones, list)
-            task = milestones[0]["tasks"][0]
-            assert task["total"] == 20
-            assert len(task["deliverables"]) == 20
+            assert len(data.m_phases[0].m_milestones[0].m_tasks[0].m_deliverables) == 20
+            tasks = RoadmapBundleBuilder().m_build_milestones(data)[0]["tasks"]
+            assert isinstance(tasks, list) and tasks[0]["total"] == 20
         except Exception:
             raise
         finally:

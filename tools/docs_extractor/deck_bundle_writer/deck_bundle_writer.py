@@ -8,6 +8,8 @@ from tools.docs_extractor.class_record import ClassRecord
 from tools.docs_extractor.extractor_constants import ExtractorConstants
 from tools.docs_extractor.file_record import FileRecord
 from tools.docs_extractor.module_bundle_builder import ModuleBundleBuilder
+from tools.docs_extractor.plan_data import PlanData
+from tools.docs_extractor.roadmap_bundle_builder import RoadmapBundleBuilder
 from tools.docs_extractor.uml_bundle_packer import UmlBundlePacker
 
 
@@ -28,7 +30,7 @@ class DeckBundleWriter:
     def m_write_all(
         self,
         files: list[FileRecord],
-        plan_data: dict[str, object],
+        plan_data: PlanData,
     ) -> bool:
         """Write uml, modules, lazy cfg chunks, phases, milestones, and metadata JSON."""
         try:
@@ -77,7 +79,7 @@ class DeckBundleWriter:
 
     def m_verify_plan_sync(
         self,
-        plan_data: dict[str, object],
+        plan_data: PlanData,
         files: list[FileRecord],
     ) -> list[str]:
         """Return drift entries when phases, milestones or metadata JSON differ from live data."""
@@ -139,39 +141,28 @@ class DeckBundleWriter:
 
     def __m_plan_files(
         self,
-        plan_data: dict[str, object],
+        plan_data: PlanData,
         files: list[FileRecord],
     ) -> dict[Path, str]:
         """Return every file that is made from the roadmap, with its text."""
         try:
             out_dir = self.__m_out_dir
+            roadmap = RoadmapBundleBuilder()
+            phases = roadmap.m_build_phases(plan_data)
+            milestones = roadmap.m_build_milestones(plan_data)
+            classes = self.__m_classes(files)
             payloads = {
-                out_dir / ExtractorConstants.PHASES_FILE: plan_data["phases"],
-                out_dir / ExtractorConstants.MILESTONES_FILE: plan_data["milestones"],
-                out_dir / ExtractorConstants.METADATA_FILE: self.__m_build_metadata(
-                    files, plan_data
-                ),
+                out_dir / ExtractorConstants.PHASES_FILE: phases,
+                out_dir / ExtractorConstants.MILESTONES_FILE: milestones,
+                out_dir / ExtractorConstants.METADATA_FILE: {
+                    "phase_count": len(phases),
+                    "milestone_count": len(milestones),
+                    "class_count": len(classes),
+                    "edge_count": len(ClassEdgeBuilder().m_build(classes)),
+                    "module_count": len({file.m_module for file in files}),
+                },
             }
             return {target: self.__m_serialize(payload) for target, payload in payloads.items()}
-        except Exception:
-            raise
-        finally:
-            pass
-
-    def __m_build_metadata(
-        self,
-        files: list[FileRecord],
-        plan_data: dict[str, object],
-    ) -> dict[str, object]:
-        """Merge plan metadata with class/edge/module counts from the scanned files."""
-        try:
-            raw_meta = plan_data["metadata"]
-            meta = dict(raw_meta) if isinstance(raw_meta, dict) else {}
-            classes = self.__m_classes(files)
-            meta["class_count"] = len(classes)
-            meta["edge_count"] = len(ClassEdgeBuilder().m_build(classes))
-            meta["module_count"] = len({file.m_module for file in files})
-            return meta
         except Exception:
             raise
         finally:

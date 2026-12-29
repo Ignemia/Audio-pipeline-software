@@ -8,6 +8,7 @@ from tools.docs_extractor.deck_bundle_writer import DeckBundleWriter
 from tools.docs_extractor.deck_data_mirror import DeckDataMirror
 from tools.docs_extractor.extractor_constants import ExtractorConstants
 from tools.docs_extractor.file_record import FileRecord
+from tools.docs_extractor.plan_data import PlanData
 from tools.docs_extractor.plan_data_validator import PlanDataValidator
 from tools.docs_extractor.plan_markdown_parser import PlanMarkdownParser
 from tools.docs_extractor.python_ast_scanner import PythonAstScanner
@@ -32,7 +33,7 @@ class DocsExtractorCli:
 
     @staticmethod
     def c_Verify(
-        repo_root: Path, files: list[FileRecord], plan_data: dict[str, object]
+        repo_root: Path, files: list[FileRecord], plan_data: PlanData
     ) -> int:
         """Compare the deck data with the sources and plans; 1 and a report when they differ."""
         try:
@@ -57,7 +58,7 @@ class DocsExtractorCli:
 
     @staticmethod
     def c_Generate(
-        repo_root: Path, files: list[FileRecord], plan_data: dict[str, object]
+        repo_root: Path, files: list[FileRecord], plan_data: PlanData
     ) -> int:
         """Write the deck data, drop the flowcharts of gone classes and refresh the deck copy."""
         try:

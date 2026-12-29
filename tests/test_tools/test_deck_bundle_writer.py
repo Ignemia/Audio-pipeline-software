@@ -2,7 +2,7 @@
 
 from pathlib import Path
 
-from tools.docs_extractor import DeckBundleWriter, PythonAstScanner
+from tools.docs_extractor import DeckBundleWriter, PlanData, PythonAstScanner
 
 
 class TestDeckBundleWriter:
@@ -15,7 +15,7 @@ class TestDeckBundleWriter:
             (tmp_path / "src").mkdir()
             (tmp_path / "src" / "meter.py").write_text("class Meter:\n    pass\n", encoding="utf-8")
             files = PythonAstScanner(tmp_path).m_scan()
-            plan_data: dict[str, object] = {"phases": [], "milestones": [], "metadata": {}}
+            plan_data = PlanData(())
             stale = tmp_path / "docs" / "deck_data" / "cfg" / "7.json"
             stale.parent.mkdir(parents=True)
             stale.write_text("{}", encoding="utf-8")
