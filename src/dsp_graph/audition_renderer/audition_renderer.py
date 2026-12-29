@@ -28,7 +28,11 @@ class AuditionRenderer:
         try:
             self.__m_graph: AudioGraphService = graph_service
             self.__m_crossfader: ParametricCrossfader = ParametricCrossfader(
-                sample_rate, AuditionConstants.CROSSFADE_MS, buffer_size, FadeCurve.RAISED_COSINE
+                sample_rate,
+                AuditionConstants.CROSSFADE_MS,
+                buffer_size,
+                FadeCurve.RAISED_COSINE,
+                sample_type=np.float32,  # as both sounds: no conversion buffer per block
             )
             self.__m_shadow_pool: AuditionShadowPool = AuditionShadowPool()
             self.__m_active_selection: AuditionSelection = AuditionSelection()
