@@ -50,6 +50,7 @@ class LoopbackReferenceService(IReferenceBlockSource):
             self.__m_lost_reason: str = ""  # why the state is LOST
             self.__m_thread: threading.Thread | None = None
             self.__m_held_threads: tuple[threading.Thread, ...] = ()  # outlived their stop
+            self.__m_held_until_s: float = 0.0  # when the next capture stops waiting for them
             self.__m_stop_event: threading.Event = threading.Event()
             self.__m_enabled: bool = False
             self.__m_active_endpoint: str = WasapiLoopbackConstants.DEFAULT_ENDPOINT_ID
@@ -143,7 +144,8 @@ class LoopbackReferenceService(IReferenceBlockSource):
     ) -> ServiceResult[bool]:
         """Capture this speaker; one that cannot be opened is retried until m_stop.
 
-        While Windows still holds the thread of an earlier capture, the new one waits for its end.
+        While Windows still holds the thread of an earlier capture, the new one waits for its end,
+        at most HELD_WAIT_MAX_S after its stop. Until the speaker answers the state is LOST.
         """
         try:
             clean_id = (endpoint_id or "").strip() or WasapiLoopbackConstants.DEFAULT_ENDPOINT_ID
@@ -176,12 +178,12 @@ class LoopbackReferenceService(IReferenceBlockSource):
                     name=WasapiLoopbackConstants.THREAD_NAME,
                     daemon=True,
                 )
-                if self.__m_held_threads:
-                    self.__m_lost_reason = WasapiLoopbackConstants.MSG_OPEN_SLOW
-                    self.__m_capture_state = LoopbackCaptureState.LOST
-                    self.__m_thread.start()
-                    return ServiceResult.s_Err(self.__m_lost_reason, data=False)
-                self.__m_thread.start()
+                slow = WasapiLoopbackConstants.MSG_OPEN_SLOW
+                self.__m_lost_reason = slow
+                self.__m_capture_state = LoopbackCaptureState.LOST
+                self.__m_thread.start()  # from here on it writes the state
+                if self.__m_held_threads and time.monotonic() < self.__m_held_until_s:
+                    return ServiceResult.s_Err(slow, data=False)
                 opened = self.__m_link.m_wait_for_first_open(
                     WasapiLoopbackConstants.OPEN_WAIT_TIMEOUT_S
                 )
@@ -200,9 +202,18 @@ class LoopbackReferenceService(IReferenceBlockSource):
         stop_event: threading.Event,
         held_threads: tuple[threading.Thread, ...],
     ) -> int:
-        """Capture thread: run the link after the held threads; 0 when stopped before that."""
+        """Capture thread: run the link after the held threads; 0 when stopped before that.
+
+        A thread held for too long is left behind. That is safe: it has its own stop event, which
+        is set, its own stream and its own COM apartment, so it only closes what it opened.
+        """
         try:
             while any(held.is_alive() for held in held_threads):
+                if time.monotonic() >= self.__m_held_until_s:
+                    RuntimeLog.s_Warning(
+                        WasapiLoopbackConstants.MSG_FORMER_HELD, RuntimeEventCategory.DEVICE
+                    )
+                    break
                 if stop_event.wait(WasapiLoopbackConstants.REOPEN_WAIT_FIRST_S):
                     return 0
             return link.m_run()
@@ -270,7 +281,7 @@ class LoopbackReferenceService(IReferenceBlockSource):
                 return False
             self.__m_enabled = False
             self.__m_publish_silence(LoopbackReadState.OFF)
-            if self.__m_capture_state == LoopbackCaptureState.OFF:  # it never ran: name unknown
+            if self.__m_capture_state != LoopbackCaptureState.RUNNING:  # never ran: name unknown
                 self.__m_refresh_device_name()
                 if stop_event.is_set():  # stopped while Windows was asked for the name
                     return False
@@ -348,6 +359,9 @@ class LoopbackReferenceService(IReferenceBlockSource):
                     thread.join(timeout=WasapiLoopbackConstants.STOP_JOIN_TIMEOUT_S)
                 if thread.is_alive():
                     self.__m_held_threads += (thread,)
+                    self.__m_held_until_s = (
+                        time.monotonic() + WasapiLoopbackConstants.HELD_WAIT_MAX_S
+                    )
                 self.__m_thread = None
                 self.__m_link = None
                 self.__m_enabled = False  # again: a reopen may have finished during the join

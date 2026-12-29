@@ -50,6 +50,7 @@ class WasapiLoopbackConstants:
     CAPTURE_POLL_SLEEP_S: float = 0.002
     STOP_JOIN_TIMEOUT_S: float = 1.5
     OPEN_WAIT_TIMEOUT_S: float = 10.0  # Windows can take seconds to wake a wireless speaker
+    HELD_WAIT_MAX_S: float = 10.0  # then a capture that Windows never ends no longer blocks others
     READ_ERROR_LIMIT: int = 3  # failed reads in a row before the capture counts as lost
     REOPEN_WAIT_FIRST_S: float = 0.5
     REOPEN_WAIT_MAX_S: float = 5.0
@@ -95,6 +96,7 @@ class WasapiLoopbackConstants:
     MSG_FORMAT_UNKNOWN: str = "The speaker's sample format is not supported ({bits} bits, {kind})"
     MSG_GET_CAPTURE_SVC_FAIL: str = "Failed to get IAudioCaptureClient service"
     MSG_OPEN_SLOW: str = "The speaker does not answer yet; its capture starts when it does"
+    MSG_FORMER_HELD: str = "Windows does not end the former speaker capture; the next one starts"
     MSG_THREAD_ENDED: str = "The speaker capture ended by an error"
     MSG_START_FAIL: str = "Failed to start the speaker capture"
     MSG_CLOCK_FAIL: str = "Failed to match the speaker's clock"

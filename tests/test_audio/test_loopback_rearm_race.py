@@ -20,6 +20,7 @@ from src.audio import (
     WasapiLoopbackConstants,
 )
 from src.audio.loopback_reference_service.enums import LoopbackCaptureState
+from src.diagnostics import RuntimeLog
 from src.dsp_core import ServiceResult
 from tests.support.reconfigure_race_constants import ReconfigureRaceConstants as C
 from tests.support.tone_loopback_factory import ToneLoopbackFactory
@@ -211,6 +212,106 @@ class TestLoopbackRearmRace:
             assert opened[1:] == [ToneLoopbackFactory.ENDPOINT_A]
             assert svc.m_stop()
             assert svc.m_start_capture(ToneLoopbackFactory.ENDPOINT_B).m_is_ok()
+        except Exception:
+            raise
+        finally:
+            may_answer.set()
+            svc.m_stop()
+
+    @staticmethod
+    def c_WaitForState(svc: LoopbackReferenceService, state: LoopbackCaptureState) -> bool:
+        """Wait until the status reports state; False when it does not within 30 s."""
+        try:
+            deadline = time.monotonic() + 30.0
+            while time.monotonic() < deadline:
+                if svc.m_get_status_dict()["state"] == state.value:
+                    return True
+                time.sleep(0.01)
+            return False
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_a_capture_that_windows_never_ends_does_not_block_the_others(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """NEW-42: another speaker is captured after a while; the late thread changes nothing."""
+        is_held, may_answer = threading.Event(), threading.Event()
+        factory = ToneLoopbackFactory()
+        lines: list[str] = []
+
+        def answer_late() -> str:
+            """Hold the capture thread while it asks for the default speaker."""
+            try:
+                is_held.set()
+                assert may_answer.wait(60.0)
+                return ToneLoopbackFactory.ENDPOINT_B
+            except Exception:
+                raise
+            finally:
+                pass
+
+        svc = LoopbackReferenceService(factory, C.SAMPLE_RATE, C.BLOCK)
+        try:
+            monkeypatch.setattr(
+                RuntimeLog, "s_Warning", lambda message, *_args, **_fields: lines.append(message)
+            )
+            monkeypatch.setattr(WasapiLoopbackConstants, "STOP_JOIN_TIMEOUT_S", 0.05)
+            monkeypatch.setattr(WasapiLoopbackConstants, "HELD_WAIT_MAX_S", 0.05)
+            monkeypatch.setattr(WasapiLoopbackConstants, "DEFAULT_CHECK_INTERVAL_S", 0.0)
+            monkeypatch.setattr(WasapiLoopbackConstants, "REOPEN_WAIT_FIRST_S", 0.01)
+            assert svc.m_start_capture().m_is_ok()
+            held = svc.m_get_thread()
+            assert held is not None
+            monkeypatch.setattr(factory, "m_get_default_endpoint_id", answer_late)
+            assert is_held.wait(30.0)
+            svc.m_start_capture(ToneLoopbackFactory.ENDPOINT_A)
+            assert self.c_WaitForState(svc, LoopbackCaptureState.RUNNING)
+            assert held.is_alive()
+            assert WasapiLoopbackConstants.MSG_FORMER_HELD in lines
+
+            may_answer.set()
+            held.join(timeout=30.0)
+            assert not held.is_alive()
+            assert svc.m_is_enabled()
+            assert svc.m_get_status_dict()["state"] == LoopbackCaptureState.RUNNING.value
+        except Exception:
+            raise
+        finally:
+            may_answer.set()
+            svc.m_stop()
+
+    def test_a_speaker_slow_to_open_says_why_it_is_silent(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """The start gave up waiting: the status names the reason until the speaker answers."""
+        may_answer = threading.Event()
+        factory = ToneLoopbackFactory()
+        open_stream = factory.m_open_loopback
+
+        def open_late(endpoint_id: str) -> ServiceResult[ILoopbackStream]:
+            """Hold the capture thread while it opens the speaker."""
+            try:
+                assert may_answer.wait(60.0)
+                return open_stream(endpoint_id)
+            except Exception:
+                raise
+            finally:
+                pass
+
+        svc = LoopbackReferenceService(factory, C.SAMPLE_RATE, C.BLOCK)
+        try:
+            monkeypatch.setattr(WasapiLoopbackConstants, "OPEN_WAIT_TIMEOUT_S", 0.05)
+            monkeypatch.setattr(factory, "m_open_loopback", open_late)
+            assert svc.m_start_capture(ToneLoopbackFactory.ENDPOINT_A).m_is_err()
+            status = svc.m_get_status_dict()
+            assert status["state"] == LoopbackCaptureState.LOST.value
+            assert status["reason"] == WasapiLoopbackConstants.MSG_OPEN_SLOW
+
+            may_answer.set()
+            assert self.c_WaitForState(svc, LoopbackCaptureState.RUNNING)
+            assert svc.m_get_status_dict()["reason"] == ""
         except Exception:
             raise
         finally:
