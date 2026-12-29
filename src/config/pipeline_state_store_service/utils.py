@@ -35,13 +35,10 @@ def Config_Create_Environment_Default_Document(
             GraphConstants.INPUT_NODE_ID,
             GraphConstants.OUTPUT_NODE_ID,
         )
-        raw = base_doc.m_to_dict()
-        raw_graph = raw.get(SettingsJsonKeys.GRAPH)
-        if isinstance(raw_graph, dict):
-            raw_graph[SettingsJsonKeys.ACTIVE_NODES] = list(usable_ids)
-            raw_graph[SettingsJsonKeys.EDGES] = [e.m_to_dict() for e in edges]
-        parsed = UserSettingsDocument.s_FromDict(raw).m_get_data()
-        return parsed if parsed is not None else base_doc
+        return base_doc.m_with_updates(
+            active_nodes=UserSettingsDocument.s_NormalizeActiveNodes(list(usable_ids)),
+            edges=edges,
+        )
     except Exception:
         return DefaultSettingsFactory.s_CreateDefaultDocument()
     finally:
