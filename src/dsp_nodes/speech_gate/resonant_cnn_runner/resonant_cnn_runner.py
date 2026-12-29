@@ -8,10 +8,9 @@ import numpy as np
 
 from src.dsp_core import ServiceResult, StatusCode
 from src.dsp_inference import InferenceConstants, ModelAssetLocator, OnnxSessionHost
-from src.dsp_math import MelFilterbank
+from src.dsp_nodes.speech_gate.cnn_feature_front_end import CnnFeatureFrontEnd
 from src.dsp_nodes.speech_gate.enums import VadBackendId, VadOutputColumn
 from src.dsp_nodes.speech_gate.resonant_cnn_constants import ResonantCnnConstants
-from src.dsp_nodes.speech_gate.streaming_cmvn import StreamingCmvn
 from src.dsp_nodes.speech_gate.vad_model_runner import VadModelRunner
 
 
@@ -28,19 +27,10 @@ class ResonantCnnRunner(VadModelRunner):
     HAS_SINGING_HEAD: ClassVar[bool] = True  # out[1] is P(singing)
 
     def __init__(self, host: OnnxSessionHost | None = None) -> None:
-        """Pre-allocate the frame ring, feature vectors and the (injectable) session host."""
+        """Pre-allocate the front end, the feature vector and the (injectable) session host."""
         try:
             self.__m_host: OnnxSessionHost = host if host is not None else OnnxSessionHost()
-            self.__m_mel: MelFilterbank = MelFilterbank(
-                sample_rate=ResonantCnnConstants.SAMPLE_RATE,
-                n_fft=ResonantCnnConstants.FRAME_SAMPLES,
-                n_mels=ResonantCnnConstants.N_MELS,
-            )
-            self.__m_cmvn: StreamingCmvn = StreamingCmvn(ResonantCnnConstants.N_MELS)
-            self.__m_frame: np.ndarray = np.zeros(
-                ResonantCnnConstants.FRAME_SAMPLES, dtype=np.float32
-            )
-            self.__m_mel_vec: np.ndarray = np.zeros(ResonantCnnConstants.N_MELS, dtype=np.float32)
+            self.__m_front_end: CnnFeatureFrontEnd = CnnFeatureFrontEnd()
             self.__m_features: np.ndarray = np.zeros(
                 (1, ResonantCnnConstants.N_MELS), dtype=np.float32
             )
@@ -124,14 +114,7 @@ class ResonantCnnRunner(VadModelRunner):
     def m_infer_into(self, hop: np.ndarray, out: np.ndarray) -> bool:
         """Advance the 512-sample window by one hop and run the causal CNN once."""
         try:
-            keep = ResonantCnnConstants.FRAME_SAMPLES - ResonantCnnConstants.HOP_SAMPLES
-            frame = self.__m_frame
-            frame[:keep] = frame[ResonantCnnConstants.HOP_SAMPLES :]
-            np.copyto(frame[keep:], hop[: ResonantCnnConstants.HOP_SAMPLES], casting="unsafe")
-            if not self.__m_mel.m_process_into(frame, self.__m_mel_vec):
-                raise RuntimeError("the mel spectrum failed")
-            if not self.__m_cmvn.m_normalize_into(self.__m_mel_vec, self.__m_features[0]):
-                raise RuntimeError("the feature normalisation failed")
+            self.__m_front_end.m_push_into(hop, self.__m_features[0])
             result = self.__m_host.m_run(self.__m_feeds)
             probs = np.asarray(result[self.__m_probs_index]).reshape(-1)
             state = np.asarray(result[self.__m_state_index]).reshape(self.__m_state.shape)
@@ -151,10 +134,9 @@ class ResonantCnnRunner(VadModelRunner):
     def m_reset(self) -> bool:
         """Clear the window, the CMVN statistics and the recurrent state."""
         try:
-            self.__m_frame.fill(0.0)
+            self.__m_front_end.m_reset()
             self.__m_features.fill(0.0)
             self.__m_state.fill(0.0)
-            self.__m_cmvn.m_reset()
             return True
         except Exception:
             return False

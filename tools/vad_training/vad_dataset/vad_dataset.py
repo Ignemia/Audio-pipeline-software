@@ -5,8 +5,7 @@ from collections.abc import Callable
 import numpy as np
 
 from src.dsp_core import ServiceResult, StatusCode
-from src.dsp_math import MelFilterbank
-from src.dsp_nodes.speech_gate import StreamingCmvn, VadOutputColumn
+from src.dsp_nodes.speech_gate import CnnFeatureFrontEnd, VadOutputColumn
 from tools.vad_training.enums import ManifestRole
 from tools.vad_training.labelled_clip import LabelledClip
 from tools.vad_training.labelled_features import LabelledFeatures
@@ -43,11 +42,6 @@ class VadDataset:
             self.__m_loader: Callable[[str], np.ndarray] = loader
             self.__m_seed: int = seed
             self.__m_per_entry: int = max(1, items_per_entry)
-            self.__m_mel: MelFilterbank = MelFilterbank(
-                sample_rate=VadTrainingConstants.SAMPLE_RATE,
-                n_fft=VadTrainingConstants.FRAME_SAMPLES,
-                n_mels=VadTrainingConstants.N_MELS,
-            )
             self.__m_epoch: int = 0
             self.__m_is_train: bool = split == "train"
             self.__m_items: list[ManifestEntry] = [
@@ -195,20 +189,14 @@ class VadDataset:
             pass
 
     def m_compute_features(self, audio: np.ndarray) -> np.ndarray:
-        """Causal log-mel + streaming CMVN exactly as ResonantCnnRunner computes them."""
+        """The features ResonantCnnRunner computes, hop by hop through the same front end."""
         try:
-            keep = VadTrainingConstants.FRAME_SAMPLES - VadTrainingConstants.HOP_SAMPLES
-            padded = np.concatenate([np.zeros(keep, dtype=np.float32), audio])
-            cmvn = StreamingCmvn(VadTrainingConstants.N_MELS)
-            mel = np.zeros(VadTrainingConstants.N_MELS, dtype=np.float32)
+            front_end = CnnFeatureFrontEnd()
+            hop = VadTrainingConstants.HOP_SAMPLES
             shape = (VadTrainingConstants.SEGMENT_FRAMES, VadTrainingConstants.N_MELS)
             feats = np.zeros(shape, dtype=np.float32)
             for t in range(VadTrainingConstants.SEGMENT_FRAMES):
-                start = t * VadTrainingConstants.HOP_SAMPLES
-                frame = padded[start : start + VadTrainingConstants.FRAME_SAMPLES]
-                is_done = self.__m_mel.m_process_into(frame, mel)
-                if not is_done or not cmvn.m_normalize_into(mel, feats[t]):
-                    raise RuntimeError(f"no features for frame {t}")
+                front_end.m_push_into(audio[t * hop : (t + 1) * hop], feats[t])
             return feats
         except Exception as exc:
             raise RuntimeError(f"Computing the features failed: {exc}") from exc

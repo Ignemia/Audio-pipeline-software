@@ -23,6 +23,7 @@ if __name__ == "__main__":
         ),
     )
 
+from src.dsp_nodes.speech_gate.cnn_feature_front_end import CnnFeatureFrontEnd
 from src.dsp_nodes.speech_gate.detector_runner_host import DetectorRunnerHost
 from src.dsp_nodes.speech_gate.enums import (
     FailPolicy,
@@ -72,6 +73,7 @@ __all__ = [
     "SpeechProbabilitySmoother",
     "SpeechLevelGate",
     "StreamingCmvn",
+    "CnnFeatureFrontEnd",
     "GateFadeEnvelope",
     "SpeechGateEventRing",
     "VadEdgePublisher",
