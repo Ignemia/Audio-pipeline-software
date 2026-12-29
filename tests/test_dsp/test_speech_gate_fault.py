@@ -82,13 +82,22 @@ class TestSpeechGateFault:
     ) -> None:
         """FAIL_CLOSED belongs to the gate; OBSERVE only listens and passes the sound."""
         try:
-            node = self.c_CrashedNode(
-                monkeypatch, {K.KEY_GATE_MODE: mode, K.KEY_FAIL_POLICY: K.POLICY_CLOSED}
-            )
             tone = H.s_Tone(0.2)
-            out = H.s_Run(node, tone)
-            expected = tone if mode == K.MODE_OBSERVE else np.zeros_like(tone)
-            np.testing.assert_array_equal(out, expected[: out.shape[0]])
+            outputs: list[np.ndarray] = []
+            for heard in (tone, 0.5 - tone):
+                with monkeypatch.context() as patched:
+                    node = self.c_CrashedNode(
+                        patched, {K.KEY_GATE_MODE: mode, K.KEY_FAIL_POLICY: K.POLICY_CLOSED}
+                    )
+                    outputs.append(H.s_Run(node, heard))
+            out = outputs[0]
+            if mode == K.MODE_OBSERVE:
+                np.testing.assert_array_equal(out, tone[: out.shape[0]])
+                return
+            np.testing.assert_array_equal(out, outputs[1])  # whatever the microphone hears
+            tail = K.RATE // 100  # 10 ms, in which only the last value from before decays
+            assert not np.any(out[tail:])
+            assert np.all(np.diff(np.abs(out[:tail])) <= 0.0)
         except Exception:
             raise
         finally:

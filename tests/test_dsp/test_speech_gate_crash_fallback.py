@@ -22,6 +22,7 @@ BASE: dict[str, object] = {
 WARM_UP = 100 * Names.BLOCK
 LARGEST_OFFERED = DspBaseConstants.MAX_BLOCK_SAMPLES
 ABOVE_SCRATCH = 2 * LARGEST_OFFERED
+TAIL = Names.RATE // 100  # 10 ms: the longest decay of the last value
 
 
 @pytest.mark.expects_node_faults
@@ -106,31 +107,63 @@ class TestSpeechGateCrashFallback:
         finally:
             pass
 
-    def test_fail_closed_is_silent_from_the_first_block(
+    @staticmethod
+    def c_OtherSound(sound: np.ndarray) -> np.ndarray:
+        """The same sound up to what was played before the crash, and a louder one from there."""
+        try:
+            waiting = int(0.001 * float(str(BASE[Names.KEY_LOOKAHEAD])) * Names.RATE)
+            other = sound.copy()
+            other[WARM_UP - waiting :] = -3.0 * sound[WARM_UP - waiting :] + 0.1
+            return other
+        except Exception:
+            raise
+        finally:
+            pass
+
+    @staticmethod
+    def c_CheckMuted(out: np.ndarray, other_out: np.ndarray) -> bool:
+        """The microphone changes nothing in the output, and that is silent after the decay."""
+        try:
+            np.testing.assert_array_equal(out, other_out)
+            assert out.size > TAIL and not np.any(out[TAIL:])
+            assert np.all(np.diff(np.abs(out[:TAIL])) <= 0.0), "more than one value that decays"
+            return True
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_fail_closed_lets_no_sound_out_from_the_first_block(
         self, monkeypatch: pytest.MonkeyPatch
     ) -> None:
         """Nothing of the sound that still waits in the delay gets out either."""
         try:
-            sound = self.c_Sound()
-            node = self.c_Crashed(monkeypatch, Names.POLICY_CLOSED, sound)
-            out = Harness.s_Run(node, sound[WARM_UP:])
-            assert out.size and not np.any(out)
+            outputs: list[np.ndarray] = []
+            for sound in (self.c_Sound(), self.c_OtherSound(self.c_Sound())):
+                with monkeypatch.context() as patched:
+                    node = self.c_Crashed(patched, Names.POLICY_CLOSED, sound)
+                    outputs.append(Harness.s_Run(node, sound[WARM_UP:]))
+            self.c_CheckMuted(outputs[0], outputs[1])
+            assert outputs[0][0] != 0.0, "the silence begins with a step"
         except Exception:
             raise
         finally:
             pass
 
     @pytest.mark.parametrize("block", [LARGEST_OFFERED, ABOVE_SCRATCH])
-    def test_fail_closed_is_silent_for_a_large_block(
+    def test_fail_closed_lets_no_sound_out_of_a_large_block(
         self, monkeypatch: pytest.MonkeyPatch, block: int
     ) -> None:
         """No block size lets the microphone through a gate that must fail closed."""
         try:
-            sound = self.c_Sound()
-            node = self.c_Crashed(monkeypatch, Names.POLICY_CLOSED, sound)
-            for _ in range(2):
-                out = node.m_process(np.resize(sound, block))
-                assert out.size == block and not np.any(out)
+            outputs: list[np.ndarray] = []
+            for sound in (self.c_Sound(), self.c_OtherSound(self.c_Sound())):
+                with monkeypatch.context() as patched:
+                    node = self.c_Crashed(patched, Names.POLICY_CLOSED, sound)
+                    crashed = np.resize(sound[WARM_UP:], 2 * block)
+                    outputs.append(Harness.s_Run(node, crashed, block))
+            assert outputs[0].size == 2 * block
+            self.c_CheckMuted(outputs[0], outputs[1])
         except Exception:
             raise
         finally:

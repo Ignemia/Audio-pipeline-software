@@ -1842,7 +1842,7 @@ The speech gate had the same problem after rewiring; it is fixed (`KD-036`).
 #### Resolution
 - `FaultCoverCrossfader` (`src/dsp_math`) stores the input of every node that blends its bypass. A failed block is the input at the node's own delay; the step to it decays in 10 ms, and the node comes back like after a bypass. The largest step is now `-41 dBFS`.
 - A node that stays broken keeps its delay, so the delay of the chain does not change. The output keeps its cap.
-- The speech gate has its own delayed fault output. Since 2026-12-29 a shut gate that fails with **Let my mic through** opens with its attack instead of at once, and the next good block goes on from the gain it reached. With **Mute** the silence still comes at once, also when the gate was open (a step of up to `-9 dBFS`). A gate that was switched off by 8 failures in a row and tries again goes on with its own delay and gain; before, it played 20 ms of the undelayed microphone, also with **Mute** (`-11 dBFS`).
+- The speech gate has its own delayed fault output. Since 2026-12-29 a shut gate that fails with **Let my mic through** opens with its attack instead of at once, and the next good block goes on from the gain it reached. With **Mute** no sound of the microphone gets out from the first failed block on; the last value played decays to zero in 10 ms, so an open gate falls silent at `-43 dBFS` instead of `-9 dBFS`. A gate that was switched off by 8 failures in a row and tries again goes on with its own delay and gain; before, it played 20 ms of the undelayed microphone, also with **Mute** (`-11 dBFS`).
 - An exception outside the nodes still drops the whole block: see `KD-070`.
 - Tests: `tests/test_dsp/test_fault_cover.py`, `tests/test_dsp_math/test_fault_cover_crossfader.py`.
 

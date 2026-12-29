@@ -1,7 +1,10 @@
 """Audio side of the speech gate: lookahead delay, click-free fade and gated output."""
 
+import math
+
 import numpy as np
 
+from src.dsp_math import DspUnitConverter, StepDeclicker
 from src.dsp_nodes.speech_gate.enums import GateOutputMode
 from src.dsp_nodes.speech_gate.gate_fade_envelope import GateFadeEnvelope
 from src.dsp_nodes.speech_gate.gate_scratch_buffers import GateScratchBuffers
@@ -28,6 +31,11 @@ class GateOutputStage:
             self.__m_arrival: GateFadeEnvelope = GateFadeEnvelope(capacity)
             self.__m_arrival.m_reset(True)
             self.__m_samples_to_arrival: int = 0
+            self.__m_mute_tail: StepDeclicker = StepDeclicker()
+            self.__m_tail_samples: int = 0
+            self.__m_tail_left: int = 0
+            self.__m_last_output: float = 0.0
+            self.__m_is_muted: bool = False
         except Exception as exc:
             raise RuntimeError("Failed to initialize GateOutputStage") from exc
         finally:
@@ -50,7 +58,21 @@ class GateOutputStage:
             silent_db = SpeechGateConstants.SILENT_FLOOR_DB
             arrival_ok = self.__m_arrival.m_configure(sample_rate, attack_ms, release_ms, silent_db)
             fade_ok = self.__m_fade.m_configure(sample_rate, attack_ms, release_ms, floor_db)
-            return arrival_ok and fade_ok
+            return self.__m_configure_tail(sample_rate) and arrival_ok and fade_ok
+        except Exception:
+            return False
+        finally:
+            pass
+
+    def __m_configure_tail(self, sample_rate: int) -> bool:
+        """Set how long the last value decays, unless it is that long already."""
+        try:
+            tail = DspUnitConverter.s_MsToSamples(SpeechGateConstants.MUTE_TAIL_MS, sample_rate)
+            if tail == self.__m_tail_samples:
+                return True
+            self.__m_tail_samples = tail
+            self.__m_tail_left = 0
+            return self.__m_mute_tail.m_configure(tail) and self.__m_mute_tail.m_ensure(tail)
         except Exception:
             return False
         finally:
@@ -102,6 +124,8 @@ class GateOutputStage:
         """Forget the delayed sound."""
         try:
             self.__m_samples_to_arrival = 0
+            self.__m_tail_left = 0
+            self.__m_last_output = 0.0
             return self.__m_arrival.m_reset(True) and self.__m_delay.m_reset()
         except Exception:
             return False
@@ -178,6 +202,7 @@ class GateOutputStage:
         try:
             sample_count = int(audio_buffer.shape[0])
             fade = self.__m_fade
+            self.__m_is_muted = False
             self.__m_shape_first_sound(self.__m_scratch.m_get_delayed(sample_count), sample_count)
             gain = self.__m_scratch.m_get_gain(sample_count)
             out = self.__m_scratch.m_get_out(sample_count)
@@ -195,9 +220,37 @@ class GateOutputStage:
             else:
                 np.multiply(audio_buffer, gain, out=out)
             self.__m_last_gain = float(gain[sample_count - 1])
-            return out
+            return self.__m_finish_output(out)
         except Exception as exc:
             raise RuntimeError("Gating a block failed") from exc
+        finally:
+            pass
+
+    def __m_finish_output(self, block: np.ndarray) -> np.ndarray:
+        """Audio thread: add what is left of the decaying value; keep the last value played."""
+        try:
+            sample_count = int(block.shape[0])
+            if self.__m_tail_left > 0:
+                self.__m_mute_tail.m_apply(block, 0, sample_count)
+                self.__m_tail_left -= sample_count
+            last = float(block[sample_count - 1])
+            self.__m_last_output = last if math.isfinite(last) else 0.0
+            return block
+        except Exception as exc:
+            raise RuntimeError("Finishing the output of the gate failed") from exc
+        finally:
+            pass
+
+    def __m_mute(self) -> bool:
+        """Audio thread: go on from gain 0; the first silent block starts the decay."""
+        try:
+            if not self.__m_is_muted:
+                self.__m_is_muted = True
+                self.__m_tail_left = self.__m_tail_samples
+                self.__m_mute_tail.m_hold(self.__m_last_output)
+            return self.__m_fade.m_mute()
+        except Exception as exc:
+            raise RuntimeError("Muting the gate failed") from exc
         finally:
             pass
 
@@ -205,27 +258,30 @@ class GateOutputStage:
         """Block the node could not process: the delayed sound, or silence when gain is 0.
 
         A gate that was not open opens with its attack; the next good block goes on from the
-        gain that was reached. Silence comes at once: a gate that fails closed lets nothing out.
+        gain that was reached. A gate that fails closed lets no sound out at once: only the last
+        value played before decays over MUTE_TAIL_MS, so that the silence begins without a click.
         """
         try:
             self.__m_silent = False
             sample_count = int(audio_buffer.shape[0])
             fits = sample_count <= self.__m_scratch.m_get_capacity()
-            if not fits and (gain > 0.0 or not self.__m_scratch.m_ensure(sample_count)):
+            if not fits and gain > 0.0:
                 return audio_buffer
+            if not fits and not self.__m_scratch.m_ensure(sample_count):
+                raise RuntimeError("no room for the silent block")
             delayed = self.__m_scratch.m_get_delayed(sample_count)
             self.__m_delay.m_recover_block(
                 audio_buffer, delayed, self.__m_active_delay, gain == 0.0
             )
             if gain == 0.0:
-                self.__m_fade.m_mute()
+                self.__m_mute()
             elif not self.__m_fade.m_is_unity():
                 ramp = self.__m_scratch.m_get_gain(sample_count)
                 self.__m_fade.m_fill_gain(ramp, sample_count, target_open=True)
                 np.multiply(delayed, ramp, out=delayed)
-            return delayed
+            return self.__m_finish_output(delayed)
         except Exception:
-            return audio_buffer
+            return audio_buffer if gain > 0.0 else np.zeros_like(audio_buffer)
         finally:
             pass
 

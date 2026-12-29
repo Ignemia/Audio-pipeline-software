@@ -90,6 +90,7 @@ class SpeechGateConstants:
     MAX_LEVEL_DB: float = -10.0
     DEFAULT_MIN_LEVEL_DB: float = -50.0
     LEVEL_HYSTERESIS_DB: float = 6.0
+    MUTE_TAIL_MS: float = 10.0  # the last value of a gate that failed closed decays to zero
     LEVEL_ATTACK_MS: float = 5.0
     LEVEL_RELEASE_MS: float = 120.0
     LEVEL_FLOOR_POWER: float = 1e-12

@@ -22,6 +22,8 @@ class TestSpeechGateLevelJumps:
     """A loud tone below 200 Hz runs through a shut gate; anything above 1 kHz is a click."""
 
     CHANGE_S: float = 0.5
+    # A decaying value cannot follow the slope of the voice; the hard cut had -9 dBFS.
+    MAX_MUTE_CLICK_DBFS: float = -40.0
 
     @pytest.mark.parametrize("block", BypassTestConstants.BLOCKS)
     @pytest.mark.parametrize(
@@ -142,6 +144,60 @@ class TestSpeechGateLevelJumps:
                 out, SpeechGateTestConstants.RATE, BypassTestConstants.CLICK_HF_HZ, first * block
             )
             assert click <= BypassTestConstants.MAX_CLICK_DBFS, click
+        except Exception:
+            raise
+        finally:
+            pass
+
+    @pytest.mark.expects_node_faults
+    @pytest.mark.parametrize("failures", [1, 3, 20])
+    @pytest.mark.parametrize("block", [64, 512])
+    def test_an_open_gate_that_fails_closed_goes_silent_without_a_step(
+        self, monkeypatch: pytest.MonkeyPatch, block: int, failures: int
+    ) -> None:
+        """NEW-28: the last value decays, also through good blocks that follow at once."""
+        try:
+            runner = ScriptedVadRunner(
+                SpeechGateHarness.s_Flat(1, 0.95), SpeechGateTestConstants.HOP_20MS
+            )
+            closed = SpeechGateTestConstants.POLICY_CLOSED
+            params = {**SHUT, SpeechGateTestConstants.KEY_FAIL_POLICY: closed}
+            node = SpeechGateHarness.s_Make(runner, params)
+            first = int(self.CHANGE_S * SpeechGateTestConstants.RATE) // block
+            sound = HpfClickMeter.s_LowBandSignal(
+                SpeechGateTestConstants.RATE, 2 * first * block, 1, BypassTestConstants.PHASES
+            )
+
+            def fail(*_args: object) -> int:
+                """Break the block outside the detector."""
+                try:
+                    raise RuntimeError("node bug")
+                except Exception:
+                    raise
+                finally:
+                    pass
+
+            def Break_And_Repair(index: int) -> bool:
+                """Fail for some blocks from the middle of the sound on."""
+                try:
+                    if index == first:
+                        patched.setattr(SpeechDecisionEngine, "m_run", fail)
+                    if index == first + failures:
+                        patched.undo()
+                    return True
+                except Exception:
+                    raise
+                finally:
+                    pass
+
+            with monkeypatch.context() as patched:
+                out = HpfClickMeter.s_RunBlocks(node.m_process, sound, block, Break_And_Repair)
+            start = first * block
+            assert abs(float(out[start - 1])) > 0.1, "the gate was not open on a loud value"
+            click = HpfClickMeter.s_HfClickDbfs(
+                out, SpeechGateTestConstants.RATE, BypassTestConstants.CLICK_HF_HZ, start
+            )
+            assert click <= self.MAX_MUTE_CLICK_DBFS, click
         except Exception:
             raise
         finally:
