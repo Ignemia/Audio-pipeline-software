@@ -20,11 +20,12 @@ from src.dsp_core import (
     VoiceActivityEvent,
     VoiceActivityReason,
 )
-from src.dsp_math import BypassCrossfader, CircularDelayLine, DspUnitConverter
+from src.dsp_math import BypassCrossfader, DspUnitConverter
 from src.dsp_nodes.speech_gate.enums import GateOutputMode, VadExecutionMode
 from src.dsp_nodes.speech_gate.gate_fade_envelope import GateFadeEnvelope
 from src.dsp_nodes.speech_gate.gate_scratch_buffers import GateScratchBuffers
 from src.dsp_nodes.speech_gate.speech_decision_engine import SpeechDecisionEngine
+from src.dsp_nodes.speech_gate.speech_delay_line import SpeechDelayLine
 from src.dsp_nodes.speech_gate.speech_gate_constants import SpeechGateConstants as C
 from src.dsp_nodes.speech_gate.speech_gate_node.utils import (
     Sgate_Build_Vad_Status,
@@ -66,7 +67,7 @@ class SpeechGateNode(
             )
             self.__m_lazy_async: bool = False
             self.__m_bypass_released: bool = False
-            self.__m_delay: CircularDelayLine = CircularDelayLine(1)
+            self.__m_delay: SpeechDelayLine = SpeechDelayLine(1)
             self.__m_fade: GateFadeEnvelope = GateFadeEnvelope(C.INITIAL_SCRATCH_CAPACITY)
             self.__m_publisher: VadEdgePublisher = VadEdgePublisher(node_id)
             self.__m_scratch: GateScratchBuffers = GateScratchBuffers(C.INITIAL_SCRATCH_CAPACITY)
@@ -402,6 +403,7 @@ class SpeechGateNode(
     def m_process(self, audio_buffer: np.ndarray) -> np.ndarray:
         """Start a lazy shadow worker once, then run the AudioNode template."""
         try:
+            self.__m_delay.m_begin_block()
             if self.__m_lazy_async and not self.__m_engine.m_is_running():
                 self.__m_lazy_async = False
                 self.m_start_async_worker()
@@ -438,9 +440,8 @@ class SpeechGateNode(
             if not fits and (gain > 0.0 or not self.__m_scratch.m_ensure(n)):
                 return audio_buffer
             delayed = self.__m_scratch.m_get_delayed(n)
-            self.__m_delay.m_write_and_read(audio_buffer, delayed, self.__m_active_delay)
-            if gain == 0.0:
-                delayed.fill(0.0)
+            lag, is_muted = self.__m_active_delay, gain == 0.0
+            self.__m_delay.m_recover_block(audio_buffer, delayed, lag, is_muted)
             return delayed
         except Exception:
             return audio_buffer

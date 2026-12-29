@@ -6,7 +6,7 @@ import numpy as np
 import pytest
 
 from src.dsp_core import DspBaseConstants, VoiceActivityEvent, VoiceActivityReason
-from src.dsp_nodes.speech_gate import SpeechGateNode
+from src.dsp_nodes.speech_gate import SpeechDecisionEngine, SpeechGateNode
 from tests.support.scripted_vad_runner import ScriptedVadRunner
 from tests.support.speech_gate_harness import SpeechGateHarness as Harness
 from tests.support.speech_gate_test_constants import SpeechGateTestConstants as Names
@@ -70,6 +70,37 @@ class TestSpeechGateCrashFallback:
             assert delay > Names.BLOCK
             out = Harness.s_Run(node, sound[WARM_UP:])
             np.testing.assert_array_equal(out, sound[WARM_UP - delay : -delay])
+        except Exception:
+            raise
+        finally:
+            pass
+
+    @pytest.mark.parametrize("failures", [1, 10_000])
+    @pytest.mark.parametrize("block", [Names.BLOCK, 1024, 4096])
+    def test_a_crash_late_in_a_block_moves_no_sound(
+        self, monkeypatch: pytest.MonkeyPatch, block: int, failures: int
+    ) -> None:
+        """The block is in the delay already when the detector fails; it is not stored again."""
+        try:
+            sound = self.c_Sound()
+            runner = ScriptedVadRunner(Harness.s_Flat(400, 0.95), Names.HOP_20MS)
+            node = Harness.s_Make(runner, {**BASE, Names.KEY_FAIL_POLICY: Names.POLICY_OPEN})
+            Harness.s_Run(node, sound[:WARM_UP])
+            detect = SpeechDecisionEngine.m_run
+            calls = [0]
+
+            def fail(engine: SpeechDecisionEngine, audio: np.ndarray, count: int) -> object:
+                """Fail for the given number of blocks, then work again."""
+                calls[0] += 1
+                if calls[0] <= failures:
+                    raise RuntimeError("node bug")
+                return detect(engine, audio, count)
+
+            monkeypatch.setattr(SpeechDecisionEngine, "m_run", fail)
+            out = Harness.s_Run(node, sound[WARM_UP:], block)
+            assert calls[0] > 1
+            start = WARM_UP - node.m_get_latency_samples()
+            np.testing.assert_array_equal(out, sound[start : start + out.size])
         except Exception:
             raise
         finally:
