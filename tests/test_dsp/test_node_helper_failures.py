@@ -79,8 +79,9 @@ class TestNodeHelperFailures:
         finally:
             pass
 
+    @pytest.mark.parametrize("refusing_step", ["m_set_sos", "m_reset"])
     def test_eq_bank_reports_refused_coefficients_as_an_error(
-        self, monkeypatch: pytest.MonkeyPatch
+        self, monkeypatch: pytest.MonkeyPatch, refusing_step: str
     ) -> None:
         """A design that the filter refuses is an error, not a wish to be asked again."""
         try:
@@ -91,7 +92,7 @@ class TestNodeHelperFailures:
             bank = EqFilterBank(48000)
             assert EqFilterBank(44100).m_can_take(design) is False
             assert EqFilterBank(44100).m_apply(design) is False
-            monkeypatch.setattr(BiquadSosCascade, "m_set_sos", lambda *_args: False)
+            monkeypatch.setattr(BiquadSosCascade, refusing_step, lambda *_args: False)
             assert bank.m_can_take(design) is True
             with pytest.raises(RuntimeError):
                 bank.m_apply(design)

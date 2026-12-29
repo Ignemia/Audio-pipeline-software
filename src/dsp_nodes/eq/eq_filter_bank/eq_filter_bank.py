@@ -64,14 +64,10 @@ class EqFilterBank:
                 return False
             gain = DspUnitConverter.s_DbToLinear(design.m_output_gain_db)
             if not self.__m_primed:
-                if not self.__m_current.m_set_sos(design.m_sos):
-                    raise RuntimeError("the filters refused the coefficients")
-                self.__m_current.m_reset()
+                self.__m_load(self.__m_current, design.m_sos)
                 self.__m_current_gain = gain
             else:
-                if not self.__m_next.m_set_sos(design.m_sos):
-                    raise RuntimeError("the filters refused the coefficients")
-                self.__m_next.m_reset()
+                self.__m_load(self.__m_next, design.m_sos)
                 self.__m_next_gain = gain
                 self.__m_warmup_left = DspUnitConverter.s_MsToSamples(
                     EqConstants.WARMUP_MS, self.__m_sample_rate
@@ -80,6 +76,17 @@ class EqFilterBank:
             return True
         except Exception as exc:
             raise RuntimeError(f"EqFilterBank.m_apply failed: {exc}") from exc
+        finally:
+            pass
+
+    def __m_load(self, cascade: BiquadSosCascade, sos: np.ndarray) -> bool:
+        """Give cascade new coefficients and an empty memory; raises when it refuses."""
+        try:
+            if not (cascade.m_set_sos(sos) and cascade.m_reset()):
+                raise RuntimeError("the filters refused the coefficients")
+            return True
+        except Exception as exc:
+            raise RuntimeError("EqFilterBank coefficients were not loaded") from exc
         finally:
             pass
 
@@ -103,8 +110,8 @@ class EqFilterBank:
                 self.__m_run(self.__m_current, self.__m_current_gain, src, dst, warmed)
                 self.__m_run(self.__m_next, self.__m_next_gain, src, self.__m_new, warmed)
                 self.__m_warmup_left -= warmed
-                if self.__m_warmup_left == 0:
-                    self.__m_fader.m_start()
+                if self.__m_warmup_left == 0 and not self.__m_fader.m_start():
+                    raise RuntimeError("the fade did not start")
             if warmed < count:
                 self.__m_process_faded(src[warmed:], dst[warmed:], count - warmed)
             return count
@@ -157,9 +164,9 @@ class EqFilterBank:
                 self.__m_current, self.__m_next = self.__m_next, self.__m_current
                 self.__m_current_gain = self.__m_next_gain
             self.__m_warmup_left = 0
-            self.__m_fader.m_reset()
             self.__m_primed = False
-            return self.__m_current.m_reset()
+            is_fade_idle = self.__m_fader.m_reset()
+            return self.__m_current.m_reset() and is_fade_idle
         except Exception:
             return False
         finally:
@@ -177,9 +184,8 @@ class EqFilterBank:
                 return False
             self.__m_current_gain = 1.0
             self.__m_warmup_left = 0
-            self.__m_fader.m_configure(sample_rate, EqConstants.CROSSFADE_MS)
             self.__m_primed = False
-            return True
+            return self.__m_fader.m_configure(sample_rate, EqConstants.CROSSFADE_MS)
         except Exception:
             return False
         finally:
