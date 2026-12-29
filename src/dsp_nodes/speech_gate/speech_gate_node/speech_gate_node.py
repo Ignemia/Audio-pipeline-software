@@ -311,10 +311,10 @@ class SpeechGateNode(
             pass
 
     def m_release_vad(self, reason: VoiceActivityReason) -> bool:
-        """Bypassed or unwired: close and empty the node (m_close_and_empty), release the hook."""
+        """Bypassed or unwired: close and empty the node, release the hook even if that failed."""
         try:
             is_closed = self.__m_control.m_close_and_empty()
-            return is_closed and self.__m_publisher.m_force_inactive(reason)
+            return self.__m_publisher.m_force_inactive(reason) and is_closed
         except Exception:
             return False
         finally:
@@ -372,12 +372,11 @@ class SpeechGateNode(
         was switched on must not let the room through meanwhile.
         """
         try:
-            is_closed = self.__m_control.m_close_and_empty()
+            self.__m_control.m_close_and_empty()
             if not self.__m_publisher.m_is_enabled():
                 return self.__m_control.m_get_start_samples()
             self.__m_output.m_fade_first_sound()
-            if is_closed:
-                self.__m_publisher.m_force_inactive(VoiceActivityReason.BYPASS)
+            self.__m_publisher.m_force_inactive(VoiceActivityReason.BYPASS)
             return 0
         except Exception:
             return 0

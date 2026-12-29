@@ -165,11 +165,10 @@ class SpeechGateControl:
     def m_close_and_empty(self) -> bool:
         """Forget the decision, drop the delayed sound and rest closed (open in OBSERVE, KD-036)."""
         try:
-            self.__m_engine.m_forget_decision()
-            self.__m_output.m_clear_delay()
-            self.m_apply_geometry()
+            done = [self.__m_engine.m_forget_decision(), self.__m_output.m_clear_delay()]
+            done.append(self.m_apply_geometry())
             is_observing = self.__m_config.m_gate_mode == GateOutputMode.OBSERVE
-            return self.__m_output.m_jump_to(is_observing)
+            return self.__m_output.m_jump_to(is_observing) and all(done)
         except Exception:
             return False
         finally:
