@@ -169,6 +169,37 @@ class TestDenoiseFixedModel:
         finally:
             pass
 
+    @pytest.mark.parametrize("starts", [True, False])
+    def test_a_download_of_the_asked_model_restarts_the_app(
+        self, monkeypatch: pytest.MonkeyPatch, starts: bool
+    ) -> None:
+        """A substitute gives way once the chosen model is here, unless that was refused before."""
+        try:
+            processor = FakeDenoiseEngineFactory.PROCESSOR
+            small, large = (
+                DenoiseEngineChoice(engine, processor)
+                for engine in (DenoiseEngineId.DPDFNET_2, DenoiseEngineId.DPDFNET_8)
+            )
+            choices = [small] if starts else [large, small]
+            engine, broken = FakeDenoiseEngine(), FakeDenoiseEngine()
+            broken.m_can_start = False
+            factory = FakeDenoiseEngineFactory(engine)
+            monkeypatch.setattr(factory, "m_plan", lambda *_: ServiceResult.s_Ok(tuple(choices)))
+            monkeypatch.setattr(
+                factory,
+                "m_create",
+                lambda choice: ServiceResult.s_Ok(broken if choice is large else engine),
+            )
+            node = DenoiseHarness.s_Make(factory, {DenoiseParamKeys.MODEL: "dpdfnet8"})
+            assert node.m_publish_denoise_status().m_engine == "dpdfnet2"
+            assert node.m_is_restart_required() is False
+            choices[:] = [large, small]  # downloaded
+            assert node.m_is_restart_required() is starts
+        except Exception:
+            raise
+        finally:
+            pass
+
     def test_choosing_what_already_runs_needs_no_restart(self) -> None:
         """Automatic running DPDFNet-8, then DPDFNet-8 picked by hand: nothing changes."""
         try:

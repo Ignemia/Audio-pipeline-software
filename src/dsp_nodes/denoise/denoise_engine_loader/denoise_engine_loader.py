@@ -34,6 +34,7 @@ class DenoiseEngineLoader:
             )
             self.__m_lock: threading.Lock = threading.Lock()
             self.__m_choice: DenoiseEngineChoice | None = None
+            self.__m_refused: list[DenoiseEngineChoice] = []  # did not start or was too slow
             self.__m_is_timed: bool = True
             self.__m_request: tuple[str, str] = ("", "")
             self.__m_state: DenoiseLoadState = DenoiseLoadState.WAITING
@@ -133,10 +134,12 @@ class DenoiseEngineLoader:
                     DenoiseConstants.MSG_STILL_RUNNING, StatusCode.ERROR, False
                 )
             problems: list[str] = []
+            self.__m_refused = []
             for choice in choices:
                 started = self.__m_qualifier.m_start(choice, self.__m_is_timed)
                 engine = started.m_get_data()
                 if started.m_is_err() or engine is None:
+                    self.__m_refused.append(choice)
                     reason = started.m_get_message()
                     DspLog.s_Warning(
                         reason, DenoiseConstants.LOG_COMPONENT, refused=choice.m_describe()
@@ -304,10 +307,30 @@ class DenoiseEngineLoader:
     def m_is_restart_required(self, model: str, device: str) -> bool:
         """Return True when these settings would start with something else than what runs now."""
         try:
-            if self.__m_choice is None or (model, device) == self.__m_request:
+            if self.__m_choice is None:
                 return False
+            if (model, device) == self.__m_request:
+                return self.__m_can_now_run(model, device)
             choices = self.__m_planner.m_plan(model, device).m_get_data() or ()
             return bool(choices) and not choices[0].m_is_same(self.__m_choice)
+        except Exception:
+            return False
+        finally:
+            pass
+
+    def __m_can_now_run(self, model: str, device: str) -> bool:
+        """A substitute runs: return True once the model that was asked for has been downloaded.
+
+        Automatic never asks for one, and a model refused at the start would be refused again.
+        """
+        try:
+            running = self.m_get_engine_id()
+            if model == DenoiseEngineId.AUTO.value or running == model:
+                return False
+            choices = self.__m_planner.m_plan(model, device).m_get_data() or ()
+            if not choices or choices[0].m_engine_id.value != model:
+                return False
+            return not any(choices[0].m_is_same(refused) for refused in self.__m_refused)
         except Exception:
             return False
         finally:
