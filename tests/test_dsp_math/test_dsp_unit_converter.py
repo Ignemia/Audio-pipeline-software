@@ -68,3 +68,14 @@ class TestUnitConverterAdditions:
             raise
         finally:
             pass
+
+    def test_step_to_coeff_is_the_share_of_the_previous_value(self) -> None:
+        """exp(-step / time); no smoothing without a positive time."""
+        try:
+            assert DspUnitConverter.s_StepToCoeff(0.01, 0.2) == math.exp(-0.01 / 0.2)
+            assert DspUnitConverter.s_StepToCoeff(0.01, 0.0) == 0.0
+            assert DspUnitConverter.s_StepToCoeff(0.01, -1.0) == 0.0
+        except Exception:
+            raise
+        finally:
+            pass

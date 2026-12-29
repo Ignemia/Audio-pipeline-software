@@ -3,7 +3,7 @@
 import numpy as np
 
 from src.dsp_core import DspBaseConstants
-from src.dsp_math import DspConstants, DspUnitConverter
+from src.dsp_math import DspConstants, DspUnitConverter, OnePoleSmoother
 from src.dsp_nodes.gate.gate_constants import GateConstants
 
 
@@ -198,13 +198,11 @@ class AmbientNoiseFloorTracker:
                     if target < self.__m_floor_dbfs
                     else GateConstants.FLOOR_UP_SMOOTH
                 )
-                self.__m_floor_dbfs = (
-                    alpha * self.__m_floor_dbfs + (DspConstants.UNITY - alpha) * target
-                )
+                self.__m_floor_dbfs = OnePoleSmoother.s_Blend(self.__m_floor_dbfs, target, alpha)
             elif sub_mean < self.__m_floor_dbfs:
                 alpha_v = GateConstants.FLOOR_VALLEY_SMOOTH
-                self.__m_floor_dbfs = (
-                    alpha_v * self.__m_floor_dbfs + (DspConstants.UNITY - alpha_v) * sub_mean
+                self.__m_floor_dbfs = OnePoleSmoother.s_Blend(
+                    self.__m_floor_dbfs, sub_mean, alpha_v
                 )
 
             self.__m_sub_cnt = 0

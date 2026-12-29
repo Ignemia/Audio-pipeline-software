@@ -156,6 +156,22 @@ class DspUnitConverter:
             pass
 
     @staticmethod
+    def s_StepToCoeff(step_s: float, time_s: float) -> float:
+        """One-pole coefficient exp(-step / time) for code that steps per block or per hop.
+
+        It is the share of the previous value, as OnePoleSmoother.s_Blend takes it. Both
+        arguments use the same unit; 0.0 (no smoothing) without a positive time.
+        """
+        try:
+            if time_s <= DspConstants.ZERO:
+                return DspConstants.ZERO
+            return math.exp(-step_s / time_s)
+        except Exception:
+            return DspConstants.ZERO
+        finally:
+            pass
+
+    @staticmethod
     def s_SanitizeInto(src: np.ndarray, dst: np.ndarray) -> int:
         """Copy src into pre-allocated dst while scrubbing NaN/Inf to zero."""
         try:

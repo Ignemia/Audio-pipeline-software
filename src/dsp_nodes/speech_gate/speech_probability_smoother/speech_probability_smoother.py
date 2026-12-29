@@ -2,6 +2,8 @@
 
 import math
 
+from src.dsp_math import DspUnitConverter
+
 
 class SpeechProbabilitySmoother:
     """Exponential smoothing of the detector output at the hop rate; NaN never poisons it."""
@@ -22,7 +24,7 @@ class SpeechProbabilitySmoother:
             if smooth_ms <= 0.0 or hop_ms <= 0.0:
                 self.__m_alpha = 1.0
             else:
-                self.__m_alpha = 1.0 - math.exp(-hop_ms / smooth_ms)
+                self.__m_alpha = 1.0 - DspUnitConverter.s_StepToCoeff(hop_ms, smooth_ms)
             return True
         except Exception:
             return False

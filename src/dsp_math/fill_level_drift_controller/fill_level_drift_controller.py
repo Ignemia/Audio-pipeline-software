@@ -1,7 +1,5 @@
 """Second-order PI loop holding a consumer-clocked FIFO at a target fill (producer-side ASRC)."""
 
-import math
-
 from src.dsp_core import DspBaseConstants
 from src.dsp_math.clock_drift_constants import ClockDriftConstants
 from src.dsp_math.dsp_constants import DspConstants
@@ -48,7 +46,9 @@ class FillLevelDriftController:
         """Return the step ratio for the next producer block given the current ring fill."""
         try:
             block_s = float(max(1, block_frames)) / self.__m_rate
-            alpha = DspConstants.UNITY - math.exp(-block_s / ClockDriftConstants.FILL_SMOOTH_S)
+            alpha = DspConstants.UNITY - DspUnitConverter.s_StepToCoeff(
+                block_s, ClockDriftConstants.FILL_SMOOTH_S
+            )
             self.__m_fill_ema += alpha * (float(fill_samples) - self.__m_fill_ema)
             self.__m_elapsed_s += block_s
             bandwidth_hz = (

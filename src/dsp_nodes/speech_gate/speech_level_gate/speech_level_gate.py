@@ -2,7 +2,7 @@
 
 import numpy as np
 
-from src.dsp_math import DspUnitConverter, LevelMeter
+from src.dsp_math import DspUnitConverter, LevelMeter, OnePoleSmoother
 from src.dsp_nodes.speech_gate.speech_gate_constants import SpeechGateConstants as C
 
 
@@ -70,7 +70,7 @@ class SpeechLevelGate:
                 self.__m_attack_coeff if power > self.__m_env_power else self.__m_release_coeff
             )
             coeff = per_sample**n
-            self.__m_env_power = coeff * self.__m_env_power + (1.0 - coeff) * power
+            self.__m_env_power = OnePoleSmoother.s_Blend(self.__m_env_power, power, coeff)
             self.__m_level_db = DspUnitConverter.s_PowerRatioToDb(
                 self.__m_env_power, C.LEVEL_FLOOR_POWER
             )
