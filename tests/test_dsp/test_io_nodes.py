@@ -94,6 +94,8 @@ class TestIoNodes:
 
             clone = out_node.m_create_audition_clone()
             assert isinstance(clone, VirtualOutputNode)
+            assert clone.m_get_all_parameters() == out_node.m_get_all_parameters()
+            assert clone.m_get_parameter("outputCap").m_get_data() == -12.0412
             assert clone.m_set_parameter("gainSmoothMs", 0.0).m_is_ok()
             assert clone.m_set_parameter("outputCap", 0.0).m_is_ok()
             assert out_node.m_get_parameter("outputCap").m_get_data() == -12.0412
@@ -140,7 +142,8 @@ class TestIoNodes:
             assert abs(dc_before) > 0.05
 
             primary_in.m_set_parameter("trim", 6.0)
-            clone_in.m_sync_from(primary_in)
+            assert clone_in.m_sync_from(primary_in)
+            assert clone_in.m_get_all_parameters()["trim"] == 6.0
             after = clone_in.m_process(tone)
             twin_in.m_process(tone)
             assert abs(self.c_DcEstimate(clone_in) - self.c_DcEstimate(twin_in)) < 1e-6
@@ -152,7 +155,8 @@ class TestIoNodes:
             assert isinstance(clone_out, VirtualOutputNode)
             clone_out.m_process((0.2 * np.sin(2.0 * math.pi * 440.0 * t)).astype(np.float32))
             primary_out.m_set_parameter("gain", -6.0)
-            clone_out.m_sync_from(primary_out)
+            assert clone_out.m_sync_from(primary_out)
+            assert clone_out.m_get_all_parameters()["gain"] == -6.0
             synced = (0.2 * np.sin(2.0 * math.pi * 440.0 * t)).astype(np.float32)
             faded = clone_out.m_process(synced)
             assert abs(float(faded[8])) > 0.75 * abs(float(synced[8]))  # ramps, never jumps

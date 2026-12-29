@@ -322,9 +322,11 @@ class TestPeakLimiterNode:
             node.m_process(plain)
             np.testing.assert_array_equal(plain, np.full(128, 0.9, dtype=np.float32))
 
+            assert node.m_set_parameter(LimiterParamKeys.RELEASE, 40.0).m_is_ok()
             clone = node.m_create_audition_clone()
             assert isinstance(clone, PeakLimiterNode)
             assert clone.m_get_all_parameters() == node.m_get_all_parameters()
+            assert clone.m_get_all_parameters()[LimiterParamKeys.RELEASE] == 40.0
             assert clone.m_clear_parameters() is True
 
             in_wav = tmp_path / "in.wav"

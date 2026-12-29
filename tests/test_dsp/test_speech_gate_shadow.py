@@ -17,7 +17,9 @@ class TestSpeechGateShadow:
         """The clone has the same class/params, is not broadcast-enabled, primary is."""
         try:
             node = H.s_Make(ScriptedVadRunner(H.s_Flat(400, 0.95), K.HOP_20MS))
+            assert node.m_set_parameter(K.KEY_LOOKAHEAD, 100).m_is_ok()
             clone = node.m_create_audition_clone()
+            assert clone.m_get_parameter(K.KEY_LOOKAHEAD).m_get_data() == 100
             assert type(clone) is type(node) and clone is not node
             assert node.m_is_vad_broadcast_enabled() is True
             assert clone.m_is_vad_broadcast_enabled() is False
