@@ -8,7 +8,6 @@ import { fetchData } from './wsHttp';
 
 /** One graphics card. */
 export interface GraphicsCard {
-  key: string;
   name: string;
   /** 0 when it is not known. */
   memoryMb: number;
@@ -49,7 +48,7 @@ export function readHardwareReport(data: Record<string, unknown>): HardwareRepor
     tier: HARDWARE_TIERS.find((tier) => tier === data.tier) ?? null,
     processorName: text(processor.name),
     cores: num(processor.cores),
-    graphics: list(data.graphics).map((card) => ({ key: text(card.key), name: text(card.name), memoryMb: num(card.memory_mb) })),
+    graphics: list(data.graphics).map((card) => ({ name: text(card.name), memoryMb: num(card.memory_mb) })),
     graphicsKnown: data.graphics !== null,
     memoryMb: num(data.memory_mb),
     warnings: list(data.warnings).map(readWarning),

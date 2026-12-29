@@ -96,7 +96,6 @@ export interface AudioDeviceItem {
   sample_rate?: number;
   host_api?: string;
   rates?: number[];
-  default_input_latency_ms?: number | null;
   recommended_buffer_size?: number | null;
 }
 
@@ -104,7 +103,6 @@ export interface AudioDeviceItem {
 export interface FaultedNode {
   node_id?: string;
   bypassed?: boolean;
-  consecutive_failures?: number;
   total_failures?: number;
   last_error?: string;
   active?: boolean;
