@@ -245,7 +245,7 @@ class AuditionRenderer:
                 return ()
             selected_ids = selection.m_get_selected_ids()
             targets: tuple[AudioNode, ...] = ()
-            if mode != AuditionMode.RAW_INPUT:
+            if mode != AuditionMode.MIC_INPUT:
                 targets = self.__m_resolve_ordered_subchain(plan, selected_ids)
                 if (
                     mode != AuditionMode.SOLO_NODE

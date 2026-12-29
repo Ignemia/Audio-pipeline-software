@@ -32,7 +32,7 @@ class TestResetAllNodes:
                 sample_rate=48000,
                 buffer_size=128,
             )
-            pipe.m_set_audition_selection(AuditionSelection(AuditionMode.RAW_INPUT))
+            pipe.m_set_audition_selection(AuditionSelection(AuditionMode.MIC_INPUT))
             signal = np.full(128, 0.5, dtype=np.float32)
             pipe.m_process_block(signal)
             peak_db = nodes[0].m_get_telemetry().m_to_dict()[TelemetryKeys.PEAK_DBFS]

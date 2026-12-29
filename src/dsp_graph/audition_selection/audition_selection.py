@@ -43,7 +43,7 @@ class AuditionSelection:
                 )
             if cleaned == (GraphConstants.INPUT_NODE_ID,):
                 return AuditionSelection(
-                    mode=AuditionMode.RAW_INPUT,
+                    mode=AuditionMode.MIC_INPUT,
                     selected_node_ids=(GraphConstants.INPUT_NODE_ID,),
                 )
             if len(cleaned) == 1:
@@ -77,7 +77,7 @@ class AuditionSelection:
         try:
             if self.__m_mode == AuditionMode.MASTER_OUTPUT:
                 return AuditionConstants.LABEL_MASTER
-            if self.__m_mode == AuditionMode.RAW_INPUT:
+            if self.__m_mode == AuditionMode.MIC_INPUT:
                 return AuditionConstants.LABEL_INPUT_NODE
             if self.__m_mode == AuditionMode.SOLO_NODE:
                 return f"Solo ({GraphConstants.INPUT_NODE_ID} -> {self.__m_selected_ids[0]})"

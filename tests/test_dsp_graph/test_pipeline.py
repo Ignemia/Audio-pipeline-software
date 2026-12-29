@@ -46,7 +46,7 @@ class TestAudioPipelineService:
             pass
 
     def test_four_audition_modes_and_master_independence(self) -> None:
-        """Verify MASTER, RAW_INPUT, SOLO_NODE, and MULTI_SUBCHAIN isolation & crossfade."""
+        """Verify MASTER, MIC_INPUT, SOLO_NODE, and MULTI_SUBCHAIN isolation & crossfade."""
         try:
             pipe = self.s_MakePipeline()
             raw = np.full(128, 0.8, dtype=np.float32)
@@ -56,7 +56,7 @@ class TestAudioPipelineService:
             np.testing.assert_allclose(out_master.m_get_monitor_buffer(), 0.2, atol=1e-5)
 
             sel_raw = AuditionSelection.s_FromNodeIds(["input"])
-            assert sel_raw.m_get_mode() == AuditionMode.RAW_INPUT
+            assert sel_raw.m_get_mode() == AuditionMode.MIC_INPUT
             pipe.m_set_audition_selection(sel_raw)
 
             b1 = pipe.m_process_block(raw)
@@ -202,7 +202,7 @@ class TestAudioPipelineService:
             pipe = AudioPipelineService(graph_service=graph, sample_rate=48000, buffer_size=128)
             raw = np.full(128, 0.8, dtype=np.float32)
             selected = AuditionSelection.s_FromNodeIds(["input"])
-            assert selected.m_get_mode() == AuditionMode.RAW_INPUT
+            assert selected.m_get_mode() == AuditionMode.MIC_INPUT
             assert pipe.m_set_audition_selection(selected).m_is_ok()
             for _ in range(3):
                 block = pipe.m_process_block(raw)
