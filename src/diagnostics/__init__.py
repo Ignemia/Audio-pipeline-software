@@ -6,6 +6,7 @@ from src.diagnostics.debug_directory_resolver import DebugDirectoryResolver
 from src.diagnostics.debug_retention_policy import DebugRetentionPolicy
 from src.diagnostics.debug_sample_capture_service import DebugSampleCaptureService
 from src.diagnostics.debug_sample_manifest import DebugSampleManifest
+from src.diagnostics.debug_sample_manifest_keys import DebugSampleManifestKeys
 from src.diagnostics.debug_sample_store import DebugSampleStore
 from src.diagnostics.device_facts_watcher import DeviceFactsWatcher
 from src.diagnostics.diagnostics_constants import DiagnosticsConstants
@@ -52,6 +53,7 @@ __all__ = [
     "DebugRetentionPolicy",
     "DebugSampleCaptureService",
     "DebugSampleManifest",
+    "DebugSampleManifestKeys",
     "DebugSampleStore",
     "DiagnosticsConstants",
     "DiagnosticsOptions",

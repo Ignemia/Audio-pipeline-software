@@ -1,6 +1,6 @@
 """Routes and messages of the /api/debug endpoints (only present with --dev / --telemetry)."""
 
-from src.api.api_response_keys import ApiResponseKeys
+from src.diagnostics import DebugSampleManifestKeys
 
 
 class DebugRouteConstants:
@@ -18,10 +18,14 @@ class DebugRouteConstants:
     KEY_TAPS: str = "taps"
     KEY_SECONDS: str = "seconds"
     KEY_LABEL: str = "label"
-    KEY_CREATED_UTC: str = "created_utc"
     SUMMARY_KEYS: tuple[str, ...] = (
-        PARAM_CAPTURE_ID, KEY_LABEL, ApiResponseKeys.STATE, KEY_CREATED_UTC, KEY_SECONDS, KEY_TAPS,
-        ApiResponseKeys.ERROR,
+        DebugSampleManifestKeys.CAPTURE_ID,
+        DebugSampleManifestKeys.LABEL,
+        DebugSampleManifestKeys.STATE,
+        DebugSampleManifestKeys.CREATED_UTC,
+        DebugSampleManifestKeys.SECONDS,
+        DebugSampleManifestKeys.TAPS,
+        DebugSampleManifestKeys.ERROR,
     )
     MARK_MAX_CHARS: int = 500
     DEFAULT_CAPTURE_SECONDS: float = 5.0
