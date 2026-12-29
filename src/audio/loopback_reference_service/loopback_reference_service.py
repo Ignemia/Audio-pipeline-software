@@ -2,6 +2,7 @@
 
 import threading
 import time
+from functools import partial
 
 import numpy as np
 
@@ -153,8 +154,8 @@ class LoopbackReferenceService(IReferenceBlockSource):
                     clean_id,
                     self.__m_stop_event,
                     self.__m_clock.m_ingest,
-                    self.__m_go_live,
-                    self.__m_go_lost,
+                    partial(self.__m_go_live, self.__m_stop_event),
+                    partial(self.__m_go_lost, self.__m_stop_event),
                 )
                 self.__m_thread = threading.Thread(
                     target=self.__m_link.m_run,
@@ -187,10 +188,18 @@ class LoopbackReferenceService(IReferenceBlockSource):
         finally:
             pass
 
-    def __m_go_live(self, stream: ILoopbackStream) -> ServiceResult[bool]:
-        """Start the clock matching afresh, then the stream; the error says why it cannot run."""
+    def __m_go_live(
+        self, stop_event: threading.Event, stream: ILoopbackStream
+    ) -> ServiceResult[bool]:
+        """Start the clock matching afresh, then the stream; the error says why it cannot run.
+
+        A thread that Windows held longer than m_stop waits finds its own stop_event set: it
+        must not touch what the next capture uses, nor report itself as running.
+        """
         try:
             self.__m_refresh_device_name()
+            if stop_event.is_set():
+                return ServiceResult.s_Err(WasapiLoopbackConstants.MSG_START_FAIL, data=False)
             matched = self.__m_clock.m_configure(
                 src_rate=stream.m_get_native_sample_rate(),
                 dst_rate=self.__m_target_sample_rate,
@@ -200,7 +209,7 @@ class LoopbackReferenceService(IReferenceBlockSource):
             if matched.m_is_err():
                 return matched
             self.__m_publish_silence(LoopbackReadState.OFF)
-            if not stream.m_start():
+            if not stream.m_start() or stop_event.is_set():
                 return ServiceResult.s_Err(WasapiLoopbackConstants.MSG_START_FAIL, data=False)
             self.__m_capture_state = LoopbackCaptureState.RUNNING
             self.__m_enabled = True
@@ -217,13 +226,15 @@ class LoopbackReferenceService(IReferenceBlockSource):
         finally:
             pass
 
-    def __m_go_lost(self, reason: str) -> bool:
+    def __m_go_lost(self, stop_event: threading.Event, reason: str) -> bool:
         """Give the DSP worker silence from now on and report the lost speaker once."""
         try:
             self.__m_enabled = False
             self.__m_publish_silence(LoopbackReadState.OFF)
             if self.__m_capture_state == LoopbackCaptureState.OFF:  # it never ran: name unknown
                 self.__m_refresh_device_name()
+                if stop_event.is_set():  # stopped while Windows was asked for the name
+                    return False
             self.__m_capture_state = LoopbackCaptureState.LOST
             return RuntimeLog.s_Warning(
                 WasapiLoopbackConstants.MSG_CAPTURE_LOST,

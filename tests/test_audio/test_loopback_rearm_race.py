@@ -12,7 +12,13 @@ import time
 import numpy as np
 import pytest
 
-from src.audio import LoopbackClockSynchronizer, LoopbackReferenceService
+from src.audio import (
+    LoopbackClockSynchronizer,
+    LoopbackDeviceInfo,
+    LoopbackReferenceService,
+    WasapiLoopbackConstants,
+)
+from src.dsp_core import ServiceResult
 from tests.support.reconfigure_race_constants import ReconfigureRaceConstants as C
 from tests.support.tone_loopback_factory import ToneLoopbackFactory
 
@@ -113,4 +119,36 @@ class TestLoopbackRearmRace:
             raise
         finally:
             stop.set()
+            svc.m_stop()
+
+    def test_a_thread_that_windows_held_does_not_come_back_after_the_stop(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """The stop gave up waiting; the late thread must not report a running capture."""
+        may_answer = threading.Event()
+        factory = ToneLoopbackFactory()
+        list_devices = factory.m_list_render_devices
+
+        def answer_late() -> ServiceResult[list[LoopbackDeviceInfo]]:
+            """Hold the capture thread while it asks for the name of the speaker."""
+            assert may_answer.wait(30.0)
+            return list_devices()
+
+        svc = LoopbackReferenceService(factory, C.SAMPLE_RATE, C.BLOCK)
+        try:
+            monkeypatch.setattr(WasapiLoopbackConstants, "OPEN_WAIT_TIMEOUT_S", 0.05)
+            monkeypatch.setattr(WasapiLoopbackConstants, "STOP_JOIN_TIMEOUT_S", 0.05)
+            monkeypatch.setattr(factory, "m_list_render_devices", answer_late)
+            assert svc.m_start_capture(ToneLoopbackFactory.ENDPOINT_A).m_is_err()
+            held = svc.m_get_thread()
+            assert held is not None
+            assert svc.m_stop()
+            may_answer.set()
+            held.join(timeout=30.0)
+            assert not held.is_alive()
+            assert not svc.m_is_enabled()
+        except Exception:
+            raise
+        finally:
+            may_answer.set()
             svc.m_stop()
