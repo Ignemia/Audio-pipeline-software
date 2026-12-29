@@ -1,5 +1,6 @@
 """Immutable description of one accepted value space with parse, bound, and clamp."""
 
+import math
 from enum import Enum
 
 from src.config.import_domain_messages import ImportDomainMessages
@@ -305,14 +306,16 @@ class ImportFieldDomain:
         try:
             if value is None:
                 return self.__m_allows_none
-            bounds = self.m_get_bounds()
             if (
-                bounds is not None
-                and isinstance(value, (int, float))
-                and not isinstance(value, bool)
+                not self.m_is_numeric()
+                or not isinstance(value, (int, float))
+                or isinstance(value, bool)
             ):
-                return bounds[0] <= float(value) <= bounds[1]
-            return True
+                return True
+            # A limit left as None is no limit on that side only.
+            if self.__m_minimum is not None and float(value) < self.__m_minimum:
+                return False
+            return self.__m_maximum is None or float(value) <= self.__m_maximum
         except Exception:
             return False
         finally:
@@ -321,12 +324,15 @@ class ImportFieldDomain:
     def m_clamp(self, value: object) -> object:
         """Snap a parsed numeric value into the inclusive interval; pass others through."""
         try:
-            bounds = self.m_get_bounds()
-            if bounds is None or not isinstance(value, (int, float)) or isinstance(value, bool):
+            unlimited = self.__m_minimum is None and self.__m_maximum is None
+            if unlimited or not self.m_is_numeric():
                 return value
-            if self.__m_kind == ImportFieldKind.INT_RANGE:
-                return NumericClampHelper.s_ClampInt(int(value), int(bounds[0]), int(bounds[1]))
-            return NumericClampHelper.s_ClampFloat(float(value), bounds[0], bounds[1])
+            if not isinstance(value, (int, float)) or isinstance(value, bool):
+                return value
+            lower = -math.inf if self.__m_minimum is None else self.__m_minimum
+            upper = math.inf if self.__m_maximum is None else self.__m_maximum
+            clamped = NumericClampHelper.s_ClampFloat(float(value), lower, upper)
+            return int(clamped) if self.__m_kind == ImportFieldKind.INT_RANGE else clamped
         except Exception:
             return value
         finally:
