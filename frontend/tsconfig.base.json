@@ -14,6 +14,15 @@
     "strict": true,
     "noUnusedLocals": true,
     "noUnusedParameters": true,
-    "noFallthroughCasesInSwitch": true
-  }
+    "noFallthroughCasesInSwitch": true,
+    "paths": {
+      "@shared/*": ["${configDir}/../shared/src/*"],
+      "@/*": ["${configDir}/src/*"]
+    },
+    "types": ["vite/client"]
+  },
+  "include": [
+    "${configDir}/src/**/*.ts", "${configDir}/src/**/*.d.ts", "${configDir}/src/**/*.vue",
+    "${configDir}/../shared/src/**/*.ts", "${configDir}/../shared/src/**/*.vue"
+  ]
 }

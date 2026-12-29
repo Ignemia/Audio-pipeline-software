@@ -1,15 +1,78 @@
 # syntax=docker/dockerfile:1
-# Multi-stage image: `base` (runtime deps) -> `test` (pytest env) / `runtime` (headless app).
+# Multi-stage image: `webapp` (Node.js, builds the web interface) and `base` (runtime deps) ->
+# `test` (pytest env) / `runtime` (headless app). Beside them `docs-deck`: the documentation deck
+# with a small web server and nothing of the app.
 #
-# All dependencies are installed into a virtual environment at /opt/venv (put first on PATH).
-# onnxruntime (Silero speech detection) is installed by default to match requirements.txt;
-# build with --build-arg INSTALL_AI=false for a lean image without it (heuristic detector only).
+# The app's dependencies are installed into a virtual environment at /opt/venv (put first on PATH).
 
 ARG PYTHON_VERSION=3.12
+ARG NODE_VERSION=22
+ARG NGINX_VERSION=stable
+
+# ---------------------------------------------------------------------------
+# The npm packages of both pages.
+# ---------------------------------------------------------------------------
+FROM node:${NODE_VERSION}-slim AS frontend-packages
+
+WORKDIR /build/frontend
+
+# The packages first, so a changed page does not download them again.
+COPY frontend/package.json frontend/package-lock.json ./
+COPY frontend/shared/package.json ./shared/
+COPY frontend/webapp/package.json ./webapp/
+COPY frontend/docs-deck/package.json ./docs-deck/
+RUN npm ci --include=dev --no-audit --no-fund
+
+COPY frontend/tsconfig.base.json ./
+COPY frontend/shared ./shared
+
+# ---------------------------------------------------------------------------
+# The web interface. Only its dist folder goes into the app image.
+# ---------------------------------------------------------------------------
+FROM frontend-packages AS webapp
+
+COPY frontend/webapp ./webapp
+RUN npm --workspace=webapp run build
+
+# ---------------------------------------------------------------------------
+# The documentation deck: its page, its data from the Python sources, and the web server.
+# ---------------------------------------------------------------------------
+FROM frontend-packages AS docs-deck-page
+
+COPY frontend/docs-deck ./docs-deck
+RUN npm --workspace=docs-deck run build -- --outDir /build/site --emptyOutDir
+
+FROM python:${PYTHON_VERSION}-slim AS docs-deck-data
+
+WORKDIR /build
+
+# The generator reads the sources without running them; of the packages it needs only NumPy.
+# NumPy's line of the lock file and the checksum lines below it.
+COPY requirements.lock ./
+RUN awk '/^[^ \t]/{keep=/^numpy==/} keep' requirements.lock > numpy.lock \
+    && pip install --no-cache-dir --disable-pip-version-check --root-user-action=ignore \
+        --require-hashes -r numpy.lock
+
+COPY main.py POC_DEVELOPMENT_PLAN.md ./
+COPY docs/deck_data ./docs/deck_data
+COPY tools ./tools
+COPY src ./src
+RUN python tools/docs_extractor/__init__.py --bundles
+
+FROM nginx:${NGINX_VERSION}-alpine-slim AS docs-deck
+
+COPY docker/docs-deck.conf /etc/nginx/nginx.conf
+COPY --from=docs-deck-page /build/site /srv/docs-deck
+COPY --from=docs-deck-data /build/docs/deck_data /srv/docs-deck/deck_data
+
+USER nginx
+EXPOSE 8080
+
+# docker-compose.yml passes the address on the host, which the container cannot know.
+ENTRYPOINT ["/bin/sh", "-c"]
+CMD ["echo \"Documentation deck: ${DECK_ADDRESS:-port 8080 of this container}\"; exec nginx -g 'daemon off;'"]
 
 FROM python:${PYTHON_VERSION}-slim AS base
-
-ARG INSTALL_AI=true
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
@@ -18,29 +81,27 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     VIRTUAL_ENV=/opt/venv \
     PATH="/opt/venv/bin:$PATH"
 
-# PortAudio is required by the `sounddevice` wheel; libsndfile for audio file helpers.
+# PortAudio is required by the `sounddevice` wheel.
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends libportaudio2 libsndfile1 \
+    && apt-get install -y --no-install-recommends libportaudio2 \
     && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /app
 
-COPY requirements.txt requirements-dev.txt ./
+# Exact versions; pip refuses a download whose checksum the lock file does not name.
+COPY requirements-pip.lock requirements.lock ./
 RUN python -m venv "$VIRTUAL_ENV" \
-    && pip install --upgrade pip \
-    && if [ "$INSTALL_AI" = "true" ]; then \
-        pip install -r requirements.txt; \
-    else \
-        grep -v -E '^onnxruntime' requirements.txt > /tmp/requirements.lean.txt \
-        && pip install -r /tmp/requirements.lean.txt; \
-    fi
+    && pip install --require-hashes -r requirements-pip.lock \
+    && pip install --require-hashes -r requirements.lock
 
 # ---------------------------------------------------------------------------
 # Test environment: dev tooling + sources + tests. Default command runs the suite.
 # ---------------------------------------------------------------------------
 FROM base AS test
 
-RUN pip install -r requirements-dev.txt
+# Copied here, so a changed development package does not rebuild the app image.
+COPY requirements-dev.lock ./
+RUN pip install --require-hashes -r requirements-dev.lock
 
 COPY . .
 
@@ -56,28 +117,34 @@ FROM base AS runtime
 # so containers without a pulse server keep plain ALSA and no libpulse connect errors.
 RUN apt-get update \
     && apt-get install -y --no-install-recommends libasound2-plugins \
-    && rm -rf /var/lib/apt/lists/* \
-    && mkdir -p /etc/simply-voice \
-    && printf 'pcm.!default {\n  type pulse\n  fallback "sysdefault"\n}\nctl.!default {\n  type pulse\n  fallback "sysdefault"\n}\npcm.pulse {\n  type pulse\n}\nctl.pulse {\n  type pulse\n}\n' > /etc/simply-voice/asound-pulse.conf
+    && rm -rf /var/lib/apt/lists/*
+COPY docker/asound-pulse.conf docker/pulse-client.conf /etc/simply-voice/
 
-COPY pyproject.toml main.py ./
+COPY docker/entrypoint.sh /usr/local/bin/simply-voice-entrypoint
+COPY docker/healthcheck.py /usr/local/bin/simply-voice-healthcheck.py
+COPY pyproject.toml main.py docker/store_devices.py ./
 COPY src ./src
-# The app imports the explicit Silero model fetcher (src/app/speech_gate_api_wiring).
-COPY tools/__init__.py ./tools/__init__.py
-COPY tools/model_fetcher ./tools/model_fetcher
-COPY frontend/webapp/dist ./frontend/webapp/dist
+COPY --from=webapp /build/frontend/webapp/dist ./frontend/webapp/dist
 
 # Recordings are written to <repo root>/recordings (/app/recordings); compose mounts the
-# resonant-recordings volume there so takes survive container rebuilds.
-RUN useradd --create-home --shell /usr/sbin/nologin simplyvoice \
-    && mkdir -p /data/config /app/recordings \
+# resonant-recordings volume there so takes survive container rebuilds, and simply-voice-models at
+# assets/models. A new volume takes the owner of the folder in the image. The user number counts
+# for the host's debug_probes folder (docker-compose.yml) and for its sound server, which answers
+# only its own user ("setup.sh --docker" passes that number).
+ARG SIMPLY_VOICE_UID=1000
+RUN useradd --uid "$SIMPLY_VOICE_UID" --create-home --shell /usr/sbin/nologin simplyvoice \
+    && mkdir -p /data/config /app/recordings /app/assets/models \
     && chown -R simplyvoice:simplyvoice /data /app
 USER simplyvoice
 
-EXPOSE 8765
+# The port the app listens on inside the container; the entrypoint and the health check read it.
+ENV SIMPLY_VOICE_CONTAINER_PORT=8765
+
+EXPOSE ${SIMPLY_VOICE_CONTAINER_PORT}
 
 HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
-    CMD python -c "import socket,sys; s=socket.create_connection(('127.0.0.1',8765),3); s.close()" || exit 1
+    CMD ["python", "/usr/local/bin/simply-voice-healthcheck.py"]
 
-ENTRYPOINT ["/bin/sh", "-c", "if [ -n \"${PULSE_SERVER:-}\" ]; then cp /etc/simply-voice/asound-pulse.conf \"$HOME/.asoundrc\"; fi; exec python main.py \"$@\"", "simply-voice"]
-CMD ["--headless", "--http", "8765", "--http-host", "0.0.0.0", "--config-dir", "/data/config"]
+# The fixed start options stand in the entrypoint script; a "command" adds further main.py flags.
+ENTRYPOINT ["/bin/sh", "/usr/local/bin/simply-voice-entrypoint"]
+CMD []
