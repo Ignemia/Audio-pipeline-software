@@ -14,7 +14,6 @@ export interface RecordingTake {
   created_iso?: string;
   duration_sec?: number;
   sample_rate?: number;
-  frame_count?: number;
   /** Why the take is not complete or ended without the user. */
   notice?: string;
   input_device_name?: string;
