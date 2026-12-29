@@ -41,7 +41,7 @@ class InMemorySettingsRepository(ISettingsRepository):
                     )
                 return ServiceResult.s_Ok(
                     SettingsLoadOutcome(
-                        document=self.__m_document.m_clone(),
+                        document=self.__m_document,
                         origin=StorageOrigin.MEMORY,
                         migrated=False,
                         warnings=(),
@@ -56,10 +56,10 @@ class InMemorySettingsRepository(ISettingsRepository):
             pass
 
     def m_save(self, document: UserSettingsDocument) -> ServiceResult[Path | None]:
-        """Store a cloned snapshot in memory."""
+        """Store the snapshot in memory."""
         try:
             with self.__m_lock:
-                self.__m_document = document.m_clone()
+                self.__m_document = document
                 return ServiceResult.s_Ok(None, StorageConstants.MSG_SAVED_OK)
         except Exception as exc:
             return ServiceResult.s_Err(

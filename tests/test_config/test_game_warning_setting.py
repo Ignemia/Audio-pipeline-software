@@ -19,14 +19,13 @@ class TestGameWarningSetting:
     """ "Don't warn me again" must survive a restart and be reversible."""
 
     def test_round_trip(self) -> None:
-        """Default on, off survives cloning and saving, unrelated updates keep it."""
+        """Default on, off survives saving, unrelated updates keep it."""
         try:
             key = SettingsJsonKeys.GAME_WARNING
             settings = GlobalSettingsModel()
             assert settings.m_is_game_warning_enabled() and settings.m_to_dict()[key] is True
             off = settings.m_with_updates({key: False}).m_get_data()
             assert off is not None and not off.m_is_game_warning_enabled()
-            assert not off.m_clone().m_is_game_warning_enabled()
             loaded = GlobalSettingsModel.s_FromDict(off.m_to_dict()).m_get_data()
             assert loaded is not None and not loaded.m_is_game_warning_enabled()
             other = off.m_with_updates({SettingsJsonKeys.APP_MODE: "adv"}).m_get_data()

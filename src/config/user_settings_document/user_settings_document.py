@@ -44,17 +44,12 @@ class UserSettingsDocument:
             self.__m_app_version: str = app_version
             self.__m_saved_at_iso: str = saved_at_iso
             self.__m_global_settings: GlobalSettingsModel = global_settings
-            self.__m_nodes: dict[str, NodeSettingsModel] = {
-                node_id: model.m_clone() for node_id, model in nodes.items()
-            }
+            self.__m_nodes: dict[str, NodeSettingsModel] = dict(nodes)
             self.__m_active_nodes: list[str] = list(dict.fromkeys(active_nodes))
             self.__m_edges: list[GraphEdge] = list(edges)
-            self.__m_node_positions: dict[str, NodePosition2D] = {
-                dom_id: NodePosition2D(place.m_get_x(), place.m_get_y())
-                for dom_id, place in node_positions.items()
-            }
+            self.__m_node_positions: dict[str, NodePosition2D] = dict(node_positions)
             self.__m_audition: AuditionSelection = audition
-            self.__m_ui: UiWindowSettings = UiWindowSettings(ui.m_get_width(), ui.m_get_height())
+            self.__m_ui: UiWindowSettings = ui
             self.__m_eq_presets: EqPresetLibraryModel = eq_presets or EqPresetLibraryModel()
         except Exception as exc:
             raise ValueError("Failed to initialize UserSettingsDocument") from exc
@@ -98,9 +93,9 @@ class UserSettingsDocument:
             pass
 
     def m_get_nodes(self) -> dict[str, NodeSettingsModel]:
-        """Return cloned map of node_id -> NodeSettingsModel."""
+        """Return the map of node_id -> NodeSettingsModel; the models cannot be changed."""
         try:
-            return {node_id: model.m_clone() for node_id, model in self.__m_nodes.items()}
+            return dict(self.__m_nodes)
         except Exception:
             return {}
         finally:
@@ -127,10 +122,7 @@ class UserSettingsDocument:
     def m_get_node_positions(self) -> dict[str, NodePosition2D]:
         """Return copy of 2D canvas positions keyed by DOM node ID."""
         try:
-            return {
-                dom_id: NodePosition2D(place.m_get_x(), place.m_get_y())
-                for dom_id, place in self.__m_node_positions.items()
-            }
+            return dict(self.__m_node_positions)
         except Exception:
             return {}
         finally:
@@ -176,7 +168,7 @@ class UserSettingsDocument:
         eq_presets: EqPresetLibraryModel | None = None,
         app_version: str | None = None,
     ) -> "UserSettingsDocument":
-        """Return cloned UserSettingsDocument with supplied sections replaced."""
+        """Return a UserSettingsDocument with the supplied sections replaced."""
         try:
             return UserSettingsDocument(
                 schema_version=self.__m_schema_version,
@@ -187,7 +179,7 @@ class UserSettingsDocument:
                 global_settings=(
                     global_settings
                     if global_settings is not None
-                    else self.__m_global_settings.m_clone()
+                    else self.__m_global_settings
                 ),
                 nodes=nodes if nodes is not None else self.__m_nodes,
                 active_nodes=(
@@ -202,39 +194,18 @@ class UserSettingsDocument:
                 eq_presets=eq_presets if eq_presets is not None else self.__m_eq_presets,
             )
         except Exception:
-            return self.m_clone()
+            return self
         finally:
             pass
 
     def m_with_saved_timestamp(self, saved_at_iso: str) -> "UserSettingsDocument":
-        """Return a clone stamped with the save time and the version of the app that saves."""
+        """Return a document stamped with the save time and the version of the app that saves."""
         try:
             return self.m_with_updates(
                 saved_at_iso=saved_at_iso, app_version=AppMetadata.VERSION
             )
         except Exception:
-            return self.m_clone()
-        finally:
-            pass
-
-    def m_clone(self) -> "UserSettingsDocument":
-        """Return a deep copy of the entire settings document."""
-        try:
-            return UserSettingsDocument(
-                schema_version=self.__m_schema_version,
-                app_version=self.__m_app_version,
-                saved_at_iso=self.__m_saved_at_iso,
-                global_settings=self.__m_global_settings.m_clone(),
-                nodes=self.__m_nodes,
-                active_nodes=self.__m_active_nodes,
-                edges=self.__m_edges,
-                node_positions=self.__m_node_positions,
-                audition=self.__m_audition,
-                ui=self.__m_ui,
-                eq_presets=self.__m_eq_presets,
-            )
-        except Exception as exc:
-            raise RuntimeError("Failed to clone UserSettingsDocument") from exc
+            return self
         finally:
             pass
 

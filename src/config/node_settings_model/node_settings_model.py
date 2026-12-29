@@ -20,13 +20,13 @@ class NodeSettingsModel:
         active_preset: str | None = None,
         params: dict[str, object] | None = None,
     ) -> None:
-        """Initialize per-node configuration snapshot."""
+        """params is taken over: the caller does not change its values afterwards."""
         try:
             self.__m_node_id: str = node_id
             self.__m_enabled: bool = enabled
             self.__m_mode: NodeConfigMode = mode
             self.__m_active_preset: str | None = active_preset
-            self.__m_params: dict[str, object] = deepcopy(params) if params is not None else {}
+            self.__m_params: dict[str, object] = dict(params) if params is not None else {}
         except Exception as exc:
             raise ValueError("Failed to initialize NodeSettingsModel") from exc
         finally:
@@ -77,21 +77,6 @@ class NodeSettingsModel:
         finally:
             pass
 
-    def m_clone(self) -> "NodeSettingsModel":
-        """Return an independent copy of this NodeSettingsModel."""
-        try:
-            return NodeSettingsModel(
-                node_id=self.__m_node_id,
-                enabled=self.__m_enabled,
-                mode=self.__m_mode,
-                active_preset=self.__m_active_preset,
-                params=self.__m_params,
-            )
-        except Exception:
-            return NodeSettingsModel(node_id=self.__m_node_id)
-        finally:
-            pass
-
     def m_with_updates(
         self,
         enabled: bool | None = None,
@@ -106,7 +91,7 @@ class NodeSettingsModel:
             next_preset: str | None = (
                 self.__m_active_preset if active_preset is PresetChange.KEEP else active_preset
             )
-            next_params = deepcopy(self.__m_params)
+            next_params = dict(self.__m_params)
             if params is not None:
                 for key_str, param_value in params.items():
                     if key_str in (
@@ -126,7 +111,7 @@ class NodeSettingsModel:
                 params=next_params,
             )
         except Exception:
-            return self.m_clone()
+            return self
         finally:
             pass
 
@@ -158,7 +143,7 @@ class NodeSettingsModel:
                     f"{SettingsSchemaConstants.MSG_INVALID_NODE_ENTRY}: '{node_id}'",
                     code=StatusCode.INVALID_PARAMETER,
                 )
-            seed = base.m_clone() if base is not None else NodeSettingsModel(node_id=node_id)
+            seed = base if base is not None else NodeSettingsModel(node_id=node_id)
 
             next_enabled: bool | None = None
             if isinstance(data.get(SettingsJsonKeys.ENABLED), bool):

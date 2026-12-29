@@ -156,28 +156,6 @@ class GlobalSettingsModel:
         finally:
             pass
 
-    def m_clone(self) -> "GlobalSettingsModel":
-        """Return an independent copy of this GlobalSettingsModel."""
-        try:
-            return GlobalSettingsModel(
-                app_mode=self.__m_app_mode,
-                active_overarching=self.__m_active_overarching,
-                hardware_tier=self.__m_hardware_tier,
-                input_device_name=self.__m_input_device_name,
-                input_device_host_api=self.__m_input_device_host_api,
-                input_device_index=self.__m_input_device_index,
-                monitor_device_name=self.__m_monitor_device_name,
-                buffer_size=self.__m_buffer_size,
-                sample_rate=self.__m_sample_rate,
-                output_routing=self.__m_routing,
-                game_warning=self.__m_game_warning,
-                usage_profile=self.__m_usage_profile,
-            )
-        except Exception:
-            return GlobalSettingsModel()
-        finally:
-            pass
-
     @staticmethod
     def s_TryParseMode(raw: object) -> NodeConfigMode | None:
         """Parse 'basic' or 'adv' strictly, returning None if unrecognized."""

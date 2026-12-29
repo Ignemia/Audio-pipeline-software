@@ -135,7 +135,7 @@ class TolerantSettingsLoader:
     ) -> GlobalSettingsModel:
         """Apply every in-domain global field onto the current model, one field at a time."""
         try:
-            merged = base.m_clone()
+            merged = base
             if section is None:
                 return merged
             if not isinstance(section, dict):
@@ -177,7 +177,7 @@ class TolerantSettingsLoader:
                 merged = updated
             return merged
         except Exception:
-            return base.m_clone()
+            return base
         finally:
             pass
 
@@ -191,7 +191,7 @@ class TolerantSettingsLoader:
         try:
             from src.api import NodeIdNormalizer
 
-            merged = {nid: model.m_clone() for nid, model in base_map.items()}
+            merged = dict(base_map)
             if section is None:
                 return merged
             if not isinstance(section, dict):
@@ -245,7 +245,7 @@ class TolerantSettingsLoader:
                 merged[nid] = parsed_node
             return merged
         except Exception:
-            return {nid: model.m_clone() for nid, model in base_map.items()}
+            return dict(base_map)
         finally:
             pass
 

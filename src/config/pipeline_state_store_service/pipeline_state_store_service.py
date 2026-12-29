@@ -84,7 +84,7 @@ class PipelineStateStoreService:
                     )
                 else:
                     self.__m_document = Config_Drop_Locked_Nodes(
-                        outcome.m_get_document().m_clone(), self.__m_env_policy
+                        outcome.m_get_document(), self.__m_env_policy
                     )
                 self.__m_origin = outcome.m_get_origin()
                 dropped = self.__m_document.m_get_eq_presets().m_get_problems()
@@ -118,10 +118,10 @@ class PipelineStateStoreService:
             pass
 
     def m_get_document_snapshot(self) -> UserSettingsDocument:
-        """Return an isolated deep copy of the active UserSettingsDocument."""
+        """Return the active UserSettingsDocument; it cannot be changed."""
         try:
             with self.__m_lock:
-                return self.__m_document.m_clone()
+                return self.__m_document
         except Exception:
             return DefaultSettingsFactory.s_CreateDefaultDocument()
         finally:
@@ -198,7 +198,7 @@ class PipelineStateStoreService:
             with self.__m_lock:
                 previous = self.__m_document
                 prev_dirty, prev_revision = self.__m_dirty, self.__m_revision
-                changed = change(previous.m_clone())
+                changed = change(previous)
                 next_doc = changed.m_get_data()
                 if changed.m_is_err() or next_doc is None:
                     return changed
@@ -208,7 +208,7 @@ class PipelineStateStoreService:
                     self.__m_document = previous
                     self.__m_dirty, self.__m_revision = prev_dirty, prev_revision
                     return ServiceResult.s_Err(flushed.m_get_message(), code=flushed.m_get_code())
-                return ServiceResult.s_Ok(self.__m_document.m_clone(), changed.m_get_message())
+                return ServiceResult.s_Ok(self.__m_document, changed.m_get_message())
         except Exception as exc:
             return Config_Failed(StateStoreConstants.MSG_UPDATE_FAILED, exc)
         finally:
@@ -234,7 +234,7 @@ class PipelineStateStoreService:
                         flush_res.m_get_message(), code=flush_res.m_get_code()
                     )
                 return ServiceResult.s_Ok(
-                    next_global.m_clone(), StateStoreConstants.MSG_GLOBAL_UPDATED
+                    next_global, StateStoreConstants.MSG_GLOBAL_UPDATED
                 )
         except Exception as exc:
             return Config_Failed(StateStoreConstants.MSG_GLOBAL_FAILED, exc)
@@ -276,7 +276,7 @@ class PipelineStateStoreService:
                     return ServiceResult.s_Err(
                         flush_res.m_get_message(), code=flush_res.m_get_code()
                     )
-                return ServiceResult.s_Ok(updated.m_clone(), StateStoreConstants.MSG_NODE_UPDATED)
+                return ServiceResult.s_Ok(updated, StateStoreConstants.MSG_NODE_UPDATED)
         except Exception as exc:
             return Config_Failed(StateStoreConstants.MSG_NODE_FAILED, exc)
         finally:
@@ -426,7 +426,7 @@ class PipelineStateStoreService:
                         flush_res.m_get_message(), code=flush_res.m_get_code()
                     )
                 return ServiceResult.s_Ok(
-                    self.__m_document.m_clone(), StateStoreConstants.MSG_REPLACED
+                    self.__m_document, StateStoreConstants.MSG_REPLACED
                 )
         except Exception as exc:
             return Config_Failed(StateStoreConstants.MSG_REPLACE_FAILED, exc)
@@ -449,7 +449,7 @@ class PipelineStateStoreService:
                         flush_res.m_get_message(), code=flush_res.m_get_code()
                     )
                 return ServiceResult.s_Ok(
-                    self.__m_document.m_clone(), StateStoreConstants.MSG_RESET_OK
+                    self.__m_document, StateStoreConstants.MSG_RESET_OK
                 )
         except Exception as exc:
             return Config_Failed(StateStoreConstants.MSG_RESET_FAILED, exc)
