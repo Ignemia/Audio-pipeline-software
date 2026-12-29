@@ -124,8 +124,9 @@
   font-weight: 600;
   box-shadow: var(--shadow-live-toast);
   opacity: 0;
+  visibility: hidden; // else its link could still be reached with Tab
   pointer-events: none;
-  transition: opacity 0.2s ease, transform 0.2s ease;
+  transition: opacity 0.2s ease, transform 0.2s ease, visibility 0.2s;
   z-index: var(--z-toast);
   ra-flex-row(10px)
   border-radius: var(--radius-pill);
@@ -133,7 +134,13 @@
 
 .ra-toast.is-visible {
   opacity: 1;
+  visibility: visible;
   transform: translateX(-50%) translateY(0);
+}
+
+// The other place for messages has the next one: this one makes room at once
+.ra-toast:empty {
+  transition: none;
 }
 
 .ra-toast.is-error {

@@ -64,3 +64,8 @@ test('a message lies over the title bar, where nothing is operated', () => {
   const app = readFileSync(new URL('../src/RaAppWorkstation.vue', import.meta.url), 'utf8');
   assert.ok(app.indexOf('<RaAppToast />') < app.indexOf('id="ra-app-inner-frame"'));
 });
+
+test('the link of a message that is gone cannot be reached', () => {
+  assert.equal(valueOf('.ra-toast', 'visibility'), 'hidden');
+  assert.equal(valueOf('.ra-toast.is-visible', 'visibility'), 'visible');
+});

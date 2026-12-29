@@ -159,3 +159,19 @@ test('a new message stays for its own time, not for the rest of the old one', (c
   for (const run of waiting.values()) run();
   assert.equal(ui.toast.visible, false);
 });
+
+test('a screen reader is told an error at once and every other message in its turn', async (context) => {
+  const page = await openApp(context);
+  const [alert, status] = ['[role="alert"]', '[role="status"]'].map((role) => page.find('#ra-live-toast').find(role));
+  const told = (): string[] => [alert, status].map((region) => region.textContent);
+  assert.deepEqual(told(), ['', ''], 'both are there before the first message');
+  showToast('It failed', 'error');
+  await nextTick();
+  assert.deepEqual(told(), ['It failed', '']);
+  assert.ok(alert.find('.ra-toast').matches('.is-error.is-visible'));
+  showToast('Saved', 'success', 1000, { href: '#compare', text: 'Open' });
+  await nextTick();
+  assert.deepEqual(told(), ['', 'Saved — Open']);
+  assert.ok(status.find('.ra-toast').matches('.is-success.is-visible'));
+  assert.ok(!alert.find('.ra-toast').matches('.is-visible'));
+});
