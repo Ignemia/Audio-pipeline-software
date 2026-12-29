@@ -6,7 +6,8 @@ import { AecUiConstants, AncUiConstants, LevelMeterUiConstants } from '../consta
 import type { NodeBaseState, NodeId } from '../types/pipeline';
 import { num, numOrNull, record, text } from './apiValues';
 import { aecWords, detectorName, SAVED_ROW_TEXTS, type SavedValues } from './cardValueTexts';
-import { denoiseStore, type DenoiseHealth } from './denoiseApi';
+import type { DenoiseHealth } from './denoiseApi';
+import { denoiseStore } from './denoiseStore';
 import { eqPresetName } from './eqPresets';
 import { isEchoIdle } from './liveTelemetry';
 import { numberText } from './minusSign';

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue';
-import { denoiseStore } from '../../workstation/denoiseApi';
+import { denoiseStore } from '../../workstation/denoiseStore';
 import { deviceLine, restLine, statusHeadline } from './denoiseCopy';
 
 // What actually runs, on which device, and how hard it works. Values come only from the server.

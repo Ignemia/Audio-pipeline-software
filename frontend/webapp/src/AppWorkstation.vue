@@ -18,7 +18,7 @@ import StatsPage from './components/StatsPage.vue';
 import TestEnvironmentBar from './components/TestEnvironmentBar.vue';
 import { WIN_BOUNDS } from './constants/pipelineDefaults';
 import { RESIZE_HANDLES } from './constants/windowLayout';
-import { askOnFirstStart, closeProfiles, profileStore } from './workstation/profilesApi';
+import { askOnFirstStart, closeProfiles, profileStore } from './workstation/profilesStore';
 import { discardSettings, enterSettings } from './workstation/settingsSession';
 import { showSettingsNotice } from './workstation/settingsNotice';
 import { activeTab, followAddress } from './workstation/useAppTab';

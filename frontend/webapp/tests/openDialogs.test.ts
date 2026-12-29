@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import './appHarness.ts';
 
 const { isDialogOpen } = await import('../src/workstation/openDialogs.ts');
-const { profileStore } = await import('../src/workstation/profilesApi.ts');
+const { profileStore } = await import('../src/workstation/profilesStore.ts');
 const { ui } = await import('../src/workstation/wsState.ts');
 
 test('each dialog and the help popover count as open', () => {

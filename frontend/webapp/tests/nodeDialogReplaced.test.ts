@@ -15,7 +15,7 @@ const { PREVIEW_DEBOUNCE_MS, resetAllSettings, syncNodeParams } = await import('
 const { eqPresetState } = await import('../src/workstation/eqPresetStore.ts');
 const { EQ_PRESETS_PATH } = await import('../src/constants/eqPresetConstants.ts');
 const { importSettingsFile } = await import('../src/workstation/wsSettingsTransfer.ts');
-const { applyProfile } = await import('../src/workstation/profilesApi.ts');
+const { applyProfile } = await import('../src/workstation/profilesStore.ts');
 
 const MICS = [{ name: 'Old mic', index: 1 }, { name: 'New mic', index: 2 }];
 const OLD_THRESH = -40;

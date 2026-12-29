@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue';
-import { denoiseStore, startDenoiseDownload } from '../../workstation/denoiseApi';
+import { denoiseStore, startDenoiseDownload } from '../../workstation/denoiseStore';
 import { modelSize } from '../../workstation/modelsApi';
 import { isTightDialog } from '../../workstation/windowLayout';
 import { failedDownloads, inworldLine, NPU_HINT_RUN_COMMAND } from './denoiseCopy';

@@ -1,5 +1,5 @@
 // Changes on the settings page wait for OK. Looking at another view keeps them.
-import { openProfiles } from './profilesApi';
+import { openProfiles } from './profilesStore';
 import { openAppTab } from './useAppTab';
 import { applySettingsDraft, cancelSettingsDraft, openSettingsDraft, refreshSettingsDraft } from './settingsEdit';
 import { ui } from './wsState';

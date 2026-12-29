@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, watch } from 'vue';
-import { buildReportChips, buildReportGroups, buildReportNotes, SettingsTransferConstants } from '../workstation/wsSettingsTransfer';
+import { SettingsTransferConstants } from '../constants/settingsTransfer';
+import { buildReportChips, buildReportGroups, buildReportNotes } from '../workstation/importReportView';
 import { ui } from '../workstation/wsState';
 import DialogCloseButton from './DialogCloseButton.vue';
 

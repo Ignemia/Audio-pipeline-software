@@ -6,7 +6,7 @@ import type { NodeBaseState, NodeId } from '../src/types/pipeline';
 
 const { applyTelemetryToCard, buildCardView } = await import('../src/workstation/nodeCardStats.ts');
 const { healthPillView, nodeFaultBadgeText, nodeFaultState, nodeFaultTooltip, summarizeDspHealth } = await import('../src/workstation/dspHealthSummary.ts');
-const { denoiseStore } = await import('../src/workstation/denoiseApi.ts');
+const { denoiseStore } = await import('../src/workstation/denoiseStore.ts');
 const { outputRouting } = await import('../src/workstation/wsOutputRouting.ts');
 
 const state = (values: Record<string, unknown>): NodeBaseState => values as unknown as NodeBaseState;

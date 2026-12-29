@@ -1,5 +1,5 @@
 // Whether something lies over the page and takes the keys.
-import { profileStore } from './profilesApi';
+import { profileStore } from './profilesStore';
 import { ui } from './wsState';
 
 /** True while the profiles dialog, the import report or a help popover is open. */

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { beforeEach, test } from 'node:test';
 import { answers, resetPage, settle } from './appHarness.ts';
 
-const { denoiseStore, fetchDenoiseStatus, startDenoiseDownload } = await import('../src/workstation/denoiseApi.ts');
+const { denoiseStore, fetchDenoiseStatus, startDenoiseDownload } = await import('../src/workstation/denoiseStore.ts');
 const { loadOutputRouting, outputRouting, putOutputRouting } = await import('../src/workstation/wsOutputRouting.ts');
 
 /** Keeps the next read of a path back, with the answer of the moment it was sent; call the result to deliver it. */

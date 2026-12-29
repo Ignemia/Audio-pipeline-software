@@ -2,7 +2,7 @@
 import { computed } from 'vue';
 import type { NodeBaseState, VoiceActivityState } from '../../types/pipeline';
 import { numOrNull } from '../../workstation/apiValues';
-import { isModelMissing } from '../../workstation/speechGateModelApi';
+import { isModelMissing } from '../../workstation/speechGateModelStore';
 import { bridge } from '../../workstation/wsState';
 import { nodeCustomMetrics } from '../../workstation/liveTelemetry';
 

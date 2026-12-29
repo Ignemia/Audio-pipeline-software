@@ -4,7 +4,8 @@ import { afterEach, beforeEach, test } from 'node:test';
 import { resetPage } from './appHarness.ts';
 
 const { bridge, ui } = await import('../src/workstation/wsState.ts');
-const { exportSettings, importSettingsFile, buildReportChips, buildReportGroups, buildReportNotes } = await import('../src/workstation/wsSettingsTransfer.ts');
+const { exportSettings, importSettingsFile } = await import('../src/workstation/wsSettingsTransfer.ts');
+const { buildReportChips, buildReportGroups, buildReportNotes } = await import('../src/workstation/importReportView.ts');
 const realDocument = globalThis.document;
 
 /** A chosen file with this content; size is its length unless a test says otherwise. */

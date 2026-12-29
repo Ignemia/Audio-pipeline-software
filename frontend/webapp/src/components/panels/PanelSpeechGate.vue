@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { NodeBaseState, NodeId } from '../../types/pipeline';
-import { isModelMissing } from '../../workstation/speechGateModelApi';
+import { isModelMissing } from '../../workstation/speechGateModelStore';
 import { isCompact } from '../../workstation/windowLayout';
 import { applyPopupToggle, clearPresetSelection } from '../../workstation/wsPopup';
 import HelpBtn from './HelpBtn.vue';

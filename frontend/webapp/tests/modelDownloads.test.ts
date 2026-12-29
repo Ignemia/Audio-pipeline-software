@@ -4,8 +4,8 @@ import { beforeEach, test } from 'node:test';
 import { answers, requests, resetPage } from './appHarness.ts';
 
 const { downloadStateOf, fetchModelFile, fetchModelFiles, modelSize, requestModelDownload } = await import('../src/workstation/modelsApi.ts');
-const { denoiseStore, fetchDenoiseStatus, startDenoiseDownload } = await import('../src/workstation/denoiseApi.ts');
-const { fetchModelStatus, isModelMissing, speechGateModel, startModelDownload } = await import('../src/workstation/speechGateModelApi.ts');
+const { denoiseStore, fetchDenoiseStatus, startDenoiseDownload } = await import('../src/workstation/denoiseStore.ts');
+const { fetchModelStatus, isModelMissing, speechGateModel, startModelDownload } = await import('../src/workstation/speechGateModelStore.ts');
 
 function serverIsGone(): void {
   globalThis.fetch = (async () => Promise.reject(new TypeError('Failed to fetch'))) as typeof fetch;

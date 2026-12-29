@@ -8,7 +8,7 @@ const { loadInitialState, pollServerState } = await import('../src/workstation/w
 const { askForUsage, discardSettings, enterSettings, saveSettings } = await import('../src/workstation/settingsSession.ts');
 const { voiceDelayText } = await import('../src/workstation/statusBarTexts.ts');
 const { onSelectGlobalMic, onSelectGlobalOverarching, setGameWarning } = await import('../src/workstation/settingsEdit.ts');
-const { applyProfile } = await import('../src/workstation/profilesApi.ts');
+const { applyProfile } = await import('../src/workstation/profilesStore.ts');
 const { importSettingsFile } = await import('../src/workstation/wsSettingsTransfer.ts');
 
 const MICS = [{ name: 'Old mic', index: 1 }, { name: 'New mic', index: 2 }];

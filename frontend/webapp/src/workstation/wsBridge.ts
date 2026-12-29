@@ -8,7 +8,7 @@ import { HARDWARE_TIERS } from '../types/pipeline';
 import type { AudioDeviceItem, ConfigMode, EnvironmentState, GraphEdge, HardwareTier, NodeId } from '../types/pipeline';
 import { pickDefaultInputDevice } from './micOptions';
 import { list, num, numOrNull, record, recordOrNull, text } from './apiValues';
-import { fetchDenoiseStatus } from './denoiseApi';
+import { fetchDenoiseStatus } from './denoiseStore';
 import { syncAuditionStateFromServer } from './wsAudition';
 import { refillSettings } from './settingsSession';
 import { TelemetryStreamClient } from './telemetryStreamClient';

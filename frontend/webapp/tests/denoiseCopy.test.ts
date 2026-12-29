@@ -5,7 +5,7 @@ import type { DenoiseModel, DenoiseStatus } from '../src/workstation/denoiseApi.
 import { answers } from './appHarness.ts';
 
 const { failedDownloads } = await import('../src/components/panels/denoiseCopy.ts');
-const { denoiseStore, fetchDenoiseStatus } = await import('../src/workstation/denoiseApi.ts');
+const { denoiseStore, fetchDenoiseStatus } = await import('../src/workstation/denoiseStore.ts');
 const { findDevice, needsNpuInstall } = await import('../src/components/panels/denoiseDevices.ts');
 
 const model = (title: string, error: string, state = 'failed'): DenoiseModel => ({ title, error, state }) as DenoiseModel;

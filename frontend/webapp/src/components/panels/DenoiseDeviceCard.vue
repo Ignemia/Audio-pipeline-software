@@ -2,7 +2,7 @@
 import { computed } from 'vue';
 import type { NodeBaseState } from '../../types/pipeline';
 import { DENOISE_ENGINES } from '../../constants/denoiseConstants';
-import { denoiseStore } from '../../workstation/denoiseApi';
+import { denoiseStore } from '../../workstation/denoiseStore';
 import { isTightDialog } from '../../workstation/windowLayout';
 import { applyPopupToggle } from '../../workstation/wsPopup';
 import { NPU_HINT_ON_MODELS_TAB, NPU_HINT_RUN_COMMAND, recommendation, restartHint } from './denoiseCopy';

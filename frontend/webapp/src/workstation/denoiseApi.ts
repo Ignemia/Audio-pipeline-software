@@ -1,7 +1,6 @@
-// AI Denoise: its devices, models and state.
-import { reactive } from 'vue';
+// AI Denoise: what the app says about its devices, models and state.
 import { list, num, record, text } from './apiValues';
-import { downloadStateOf, fetchModelFiles, requestModelDownload, type DownloadState } from './modelsApi';
+import { downloadStateOf, fetchModelFiles, type DownloadState } from './modelsApi';
 import { apiCall, dataOf, isSuccess } from './wsHttp';
 
 export const DENOISE_STATUS_URL = '/api/denoise/status';
@@ -76,14 +75,6 @@ export interface DenoiseStatus {
   node: DenoiseNodeStatus;
 }
 
-export const denoiseStore = reactive({
-  status: null as DenoiseStatus | null,
-  message: '',
-  offline: false,
-});
-
-let downloadChanges = 0; // counts downloads when asked for and when answered, so that older reads are dropped
-
 /** Turn the server answer into a status, with safe values for anything missing. */
 function parseStatus(data: Record<string, unknown>): DenoiseStatus {
   const npu = record(data.npu);
@@ -133,28 +124,9 @@ async function withDownloadState(status: DenoiseStatus): Promise<DenoiseStatus> 
   return status;
 }
 
-/** Read the status into the store; false when the server does not answer. */
-export async function fetchDenoiseStatus(): Promise<boolean> {
-  const sentAt = downloadChanges;
-  try {
-    const res = await apiCall('GET', DENOISE_STATUS_URL);
-    const data = isSuccess(res) ? dataOf(res) : null;
-    denoiseStore.offline = !data;
-    if (!data) return false;
-    const status = await withDownloadState(parseStatus(data));
-    if (sentAt === downloadChanges) denoiseStore.status = status;
-    return true;
-  } catch {
-    denoiseStore.offline = true;
-    return false;
-  }
-}
-
-/** Start a model download and keep what went wrong in the store. */
-export async function startDenoiseDownload(modelId: string): Promise<boolean> {
-  downloadChanges += 1;
-  denoiseStore.message = await requestModelDownload(modelId);
-  downloadChanges += 1;
-  await fetchDenoiseStatus();
-  return denoiseStore.message === '';
+/** Ask for the status; null when the app refuses. Throws when it does not answer. */
+export async function requestDenoiseStatus(): Promise<DenoiseStatus | null> {
+  const res = await apiCall('GET', DENOISE_STATUS_URL);
+  const data = isSuccess(res) ? dataOf(res) : null;
+  return data ? withDownloadState(parseStatus(data)) : null;
 }

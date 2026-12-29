@@ -2,7 +2,8 @@
 import { computed, ref } from 'vue';
 import { TOAST_NORMAL_MS } from '../constants/toastConstants';
 import { showToast } from '../workstation/wsBridge';
-import { exportSettings, importSettingsFile, SettingsTransferConstants } from '../workstation/wsSettingsTransfer';
+import { SettingsTransferConstants } from '../constants/settingsTransfer';
+import { exportSettings, importSettingsFile } from '../workstation/wsSettingsTransfer';
 import { bridge, ui } from '../workstation/wsState';
 import { resetAllSettings } from '../workstation/wsSync';
 

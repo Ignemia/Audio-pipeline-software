@@ -7,7 +7,7 @@ import {
   fetchModelStatus,
   speechGateModel,
   startModelDownload,
-} from '../../workstation/speechGateModelApi';
+} from '../../workstation/speechGateModelStore';
 import { modelSize } from '../../workstation/modelsApi';
 import ModelDownloadButton from './ModelDownloadButton.vue';
 

@@ -2,7 +2,7 @@
 import { computed, nextTick, ref, watch } from 'vue';
 import { LOW_QUALITY_MIC_HINT } from '../constants/micConstants';
 import { isLowQualityMic } from '../workstation/micOptions';
-import { applyProfile, closeProfiles, profileStore } from '../workstation/profilesApi';
+import { applyProfile, closeProfiles, profileStore } from '../workstation/profilesStore';
 import { NO_STREAM_HINT, OBS_DELAY_HINT } from '../workstation/statsView';
 import { voiceDelayText } from '../workstation/statusBarTexts';
 import { outputRouting } from '../workstation/wsOutputRouting';

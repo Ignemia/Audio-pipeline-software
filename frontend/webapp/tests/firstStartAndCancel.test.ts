@@ -4,7 +4,7 @@ import { afterEach, beforeEach, test } from 'node:test';
 import { answers, requests, resetPage, settle, writes } from './appHarness.ts';
 
 const { bridge, globalState, nodeStates, popup, ui } = await import('../src/workstation/wsState.ts');
-const { askOnFirstStart, closeProfiles, profileStore } = await import('../src/workstation/profilesApi.ts');
+const { askOnFirstStart, closeProfiles, profileStore } = await import('../src/workstation/profilesStore.ts');
 const { showSettingsNotice } = await import('../src/workstation/settingsNotice.ts');
 const { cancelNodePopup, handleInputMicChange, openNodePopup } = await import('../src/workstation/wsPopup.ts');
 const { calibrateGateRoomFloor } = await import('../src/workstation/wsSync.ts');

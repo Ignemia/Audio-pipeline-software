@@ -6,7 +6,7 @@ import {
   DENOISE_DEMANDING, DENOISE_LIMIT_MAX_DB, DENOISE_LIMIT_MIN_DB, DENOISE_PRESETS, DENOISE_STABILITY_MAX_MS,
   DENOISE_DEFAULT_LIMIT_DB, DENOISE_FALLBACK_ENGINE, denoisePresetFor, denoiseStrengthText,
 } from '../../constants/denoiseConstants';
-import { denoiseStore, fetchDenoiseStatus } from '../../workstation/denoiseApi';
+import { denoiseStore, fetchDenoiseStatus } from '../../workstation/denoiseStore';
 import { usePolling } from '../../workstation/polling';
 import { applyPopupToggle, clearPresetSelection } from '../../workstation/wsPopup';
 import { priorityEffect, priorityWhy } from './denoiseCopy';
