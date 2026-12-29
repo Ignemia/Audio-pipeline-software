@@ -72,7 +72,8 @@ class DeckBundleWriter:
     def m_check_bundles(self, files: list[FileRecord], plan_data: PlanData) -> list[str]:
         """Generate every bundle without writing; return what the deck could not show."""
         try:
-            if not self.__m_bundle_files(files, plan_data):
+            self.__m_bundle_files(files, plan_data)
+            if not files:
                 return ["The scan found no source file"]
             return self.__m_unlayered_modules(files)
         except Exception as exc:
