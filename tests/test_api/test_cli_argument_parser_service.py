@@ -85,11 +85,12 @@ class TestCliArgumentParserService:
             pass
 
     def test_help_flag_returns_clean_exit(self) -> None:
-        """Verify that --help returns a successful result with None payload for clean exit."""
+        """Verify that --help returns a successful result that says so, for a clean exit."""
         try:
             res = CliArgumentParserService.s_ParseArguments(["--help"])
             assert res.m_is_ok()
-            assert res.m_get_data() is None
+            options = res.m_get_data()
+            assert options is not None and options.m_is_help_shown()
             assert res.m_get_message() == "Help requested and displayed"
         except Exception:
             raise

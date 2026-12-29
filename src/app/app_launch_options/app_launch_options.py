@@ -21,6 +21,7 @@ class AppLaunchOptions:
         dev_mode: bool = False,
         telemetry_trace: bool = False,
         debug_dir: Path | None = None,
+        is_help_shown: bool = False,
     ) -> None:
         """Store immutable CLI launch flags and runtime persistence options."""
         try:
@@ -34,6 +35,7 @@ class AppLaunchOptions:
             self.__m_dev_mode: bool = dev_mode
             self.__m_telemetry_trace: bool = telemetry_trace
             self.__m_debug_dir: Path | None = debug_dir
+            self.__m_is_help_shown: bool = is_help_shown
         except Exception:
             raise
         finally:
@@ -135,5 +137,14 @@ class AppLaunchOptions:
             return self.__m_debug_dir
         except Exception:
             return None
+        finally:
+            pass
+
+    def m_is_help_shown(self) -> bool:
+        """Return True when --help was answered, so there is nothing to launch."""
+        try:
+            return self.__m_is_help_shown
+        except Exception:
+            return False
         finally:
             pass
