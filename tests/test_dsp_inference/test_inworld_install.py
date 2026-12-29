@@ -28,11 +28,11 @@ class TestInworldInstall:
             free = SimpleNamespace(free=InferenceConstants.INWORLD_REQUIRED_FREE_BYTES)
             monkeypatch.setattr(shutil, "disk_usage", lambda _: free)
             runtime = tmp_path / InferenceConstants.INWORLD_RUNTIME_DIR
-            downloads = runtime / InferenceConstants.INWORLD_HF_DIR
-            downloads.mkdir(parents=True)
-            (downloads / InferenceConstants.INWORLD_WEIGHTS_FILE).write_bytes(b"weights")
+            locator = InworldRuntimeLocator(str(runtime))
+            locator.m_weights_path().parent.mkdir(parents=True)
+            locator.m_weights_path().write_bytes(b"weights")
             (runtime / InferenceConstants.INWORLD_STAMP_FILE).write_text("{}", encoding="utf-8")
-            return InworldRuntimeLocator(str(runtime))
+            return locator
         except Exception:
             raise
         finally:
@@ -83,6 +83,28 @@ class TestInworldInstall:
         finally:
             pass
 
+    def test_old_weights_do_not_stand_for_the_new_ones(
+        self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+    ) -> None:
+        """The snapshot of an earlier revision stays in the folder and is not the one checked."""
+        try:
+            locator = self.c_Prepare(monkeypatch, tmp_path)
+            weights = locator.m_weights_path()
+            old = weights.parents[1] / "0000" / weights.name
+            old.parent.mkdir()
+            old.write_bytes(b"old weights")
+            digest = FileDigest.s_OfBytes(b"weights")
+            monkeypatch.setattr(InferenceConstants, "INWORLD_WEIGHTS_SHA256", digest)
+            installer = InworldRuntimeInstaller(locator, lambda *_: 0, lambda _: b"text")
+            assert installer.m_install().m_is_ok()
+            digest = FileDigest.s_OfBytes(b"old weights")
+            monkeypatch.setattr(InferenceConstants, "INWORLD_WEIGHTS_SHA256", digest)
+            assert installer.m_install().m_get_message() == installer.MSG_WEIGHTS
+        except Exception:
+            raise
+        finally:
+            pass
+
     def test_a_failed_step_stops_the_install(
         self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
     ) -> None:
@@ -115,9 +137,8 @@ class TestInworldInstall:
         try:
             locator = self.c_Prepare(monkeypatch, tmp_path)
             runtime = locator.m_get_dir()
-            downloads = runtime / InferenceConstants.INWORLD_HF_DIR
             if damage == "no_weights":
-                (downloads / InferenceConstants.INWORLD_WEIGHTS_FILE).unlink()
+                locator.m_weights_path().unlink()
             if damage == "no_licence":
                 self.c_PinWeights(monkeypatch)
 

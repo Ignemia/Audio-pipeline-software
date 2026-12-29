@@ -13,7 +13,6 @@ import numpy as np
 import pytest
 
 from src.common import FileDigest
-from src.dsp_core import ServiceResult
 from src.dsp_inference import (
     HopChannelParent,
     InferenceConstants,
@@ -43,7 +42,22 @@ class TestInworldRuntimeLocator:
         finally:
             pass
 
-    def test_runtime_states(self, tmp_path: Path) -> None:
+    @staticmethod
+    def c_AddWeights(monkeypatch: pytest.MonkeyPatch, runtime: Path) -> Path:
+        """Put a small weights file where the pinned one belongs and let it count as that."""
+        try:
+            digest = FileDigest.s_OfBytes(b"weights")
+            monkeypatch.setattr(InferenceConstants, "INWORLD_WEIGHTS_SHA256", digest)
+            weights = InworldRuntimeLocator(str(runtime)).m_weights_path()
+            weights.parent.mkdir(parents=True)
+            weights.write_bytes(b"weights")
+            return weights
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_runtime_states(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
         """Missing, broken, outdated and ready give the right reason."""
         try:
             runtime = tmp_path / InferenceConstants.INWORLD_RUNTIME_DIR
@@ -56,8 +70,12 @@ class TestInworldRuntimeLocator:
             stamp.write_text(json.dumps({"torch": "1.0"}), encoding="utf-8")
             assert self.c_Report(runtime)["reason"] == InferenceConstants.MSG_INWORLD_OUTDATED
             stamp.write_text(json.dumps(InworldRuntimeLocator.s_ExpectedStamp()), encoding="utf-8")
+            assert self.c_Report(runtime)["reason"] == InferenceConstants.MSG_INWORLD_BROKEN
+            weights = self.c_AddWeights(monkeypatch, runtime)
             report = self.c_Report(runtime)
             assert report["installed"] is True and report["reason"] == ""
+            weights.write_bytes(b"damaged weights")
+            assert self.c_Report(runtime)["reason"] == InferenceConstants.MSG_INWORLD_BROKEN
             environment = InworldRuntimeLocator(str(runtime)).m_child_environment()
             assert environment["HF_HUB_OFFLINE"] == "1" and "PYTHONPATH" not in environment
             absent = InworldRuntimeLocator(str(tmp_path / "none"))
@@ -100,6 +118,7 @@ class TestInworldRuntimeLocator:
             assert installer.m_install().m_get_message() == installer.MSG_NO_SPACE
             stamp = runtime / InferenceConstants.INWORLD_STAMP_FILE
             stamp.write_text(json.dumps(InworldRuntimeLocator.s_ExpectedStamp()), encoding="utf-8")
+            self.c_AddWeights(monkeypatch, runtime)
             message = installer.m_install().m_get_message()
             assert message.startswith(RuntimeInstallSteps.MSG_STEP_FAILED)
         except Exception:
@@ -116,12 +135,8 @@ class TestInworldRuntimeLocator:
             monkeypatch.setattr(shutil, "which", lambda _: "nvidia-smi")
             free = SimpleNamespace(free=InferenceConstants.INWORLD_REQUIRED_FREE_BYTES)
             monkeypatch.setattr(shutil, "disk_usage", lambda _: free)
-            pinned = ServiceResult.s_Ok(InferenceConstants.INWORLD_WEIGHTS_SHA256, "")
-            monkeypatch.setattr(FileDigest, "s_OfFile", lambda _: pinned)
             runtime = tmp_path / InferenceConstants.INWORLD_RUNTIME_DIR
-            downloads = runtime / InferenceConstants.INWORLD_HF_DIR
-            downloads.mkdir(parents=True)
-            (downloads / InferenceConstants.INWORLD_WEIGHTS_FILE).write_bytes(b"")
+            self.c_AddWeights(monkeypatch, runtime)
 
             def c_Run(command: list[str], _: dict[str, str]) -> int:
                 """Only the last check of the runtime fails."""
@@ -150,6 +165,7 @@ class TestInworldRuntimeLocator:
             (runtime / InferenceConstants.VENV_CONFIG_FILE).write_bytes(b"")
             stamp = runtime / InferenceConstants.INWORLD_STAMP_FILE
             stamp.write_text(json.dumps(InworldRuntimeLocator.s_ExpectedStamp()), encoding="utf-8")
+            self.c_AddWeights(monkeypatch, runtime)
             assert self.c_Report(runtime)["installed"]
             monkeypatch.setattr(shutil, "rmtree", Mock(side_effect=PermissionError("torch.dll")))
             installer = InworldRuntimeInstaller(locator)

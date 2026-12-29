@@ -145,6 +145,7 @@ class InferenceConstants:
     INWORLD_LOG_FILE: str = "inworld-child.log"
     INWORLD_INSTALL_COMMAND: str = "run.ps1 install-inworld"
     INWORLD_HF_DIR: str = "hf"  # downloaded weights, inside the runtime folder
+    HF_MODEL_FOLDER: str = "hub/models--{repo}/snapshots/{revision}"  # as huggingface_hub names it
     HF_OFFLINE_VARIABLE: str = "HF_HUB_OFFLINE"
     INWORLD_TRITON_CACHE_DIR: str = "triton-cache"
     INWORLD_COMPILER_PATH: tuple[str, ...] = (  # the C compiler that comes with triton

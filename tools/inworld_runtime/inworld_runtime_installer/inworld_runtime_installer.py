@@ -7,7 +7,6 @@ from collections.abc import Callable
 
 from src.common import (
     AtomicFileWriter,
-    FileDigest,
     RepositoryRoot,
     VerifiedFileFetcher,
     VisibleCommandRunner,
@@ -121,14 +120,7 @@ class InworldRuntimeInstaller(IRuntimeInstaller):
                     return ServiceResult.s_Err(
                         f"{RuntimeInstallSteps.MSG_STEP_FAILED}: {shown}", StatusCode.ERROR, False
                     )
-            downloads = runtime / InferenceConstants.INWORLD_HF_DIR
-            weights = list(downloads.rglob(InferenceConstants.INWORLD_WEIGHTS_FILE))
-            if not weights:
-                return ServiceResult.s_Err(self.MSG_WEIGHTS, StatusCode.ERROR, False)
-            fingerprint = FileDigest.s_OfFile(str(weights[0]))
-            if fingerprint.m_is_err():
-                return ServiceResult.s_Err(fingerprint.m_get_message(), StatusCode.ERROR, False)
-            if fingerprint.m_get_data() != InferenceConstants.INWORLD_WEIGHTS_SHA256:
+            if self.__m_locator.m_check_weights().m_is_err():
                 return ServiceResult.s_Err(self.MSG_WEIGHTS, StatusCode.ERROR, False)
             licences = self.m_save_licences()
             if licences.m_is_err():

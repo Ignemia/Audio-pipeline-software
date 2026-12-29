@@ -5,7 +5,7 @@ import os
 import sys
 from pathlib import Path
 
-from src.common import RepositoryRoot
+from src.common import FileDigestCache, RepositoryRoot
 from src.dsp_core import ServiceResult, StatusCode
 from src.dsp_inference.i_inworld_runtime_locator import IInworldRuntimeLocator
 from src.dsp_inference.inference_constants import InferenceConstants
@@ -13,7 +13,7 @@ from src.dsp_inference.inworld_runtime_state import InworldRuntimeState
 
 
 class InworldRuntimeLocator(IInworldRuntimeLocator):
-    """Reads the installer's version stamp; never installs or downloads."""
+    """Reads the installer's version stamp and checks the weights; never installs or downloads."""
 
     def __init__(self, runtime_dir: str | None = None) -> None:
         """Default to <repo>/.venv-inworld."""
@@ -56,6 +56,34 @@ class InworldRuntimeLocator(IInworldRuntimeLocator):
         finally:
             pass
 
+    def m_weights_path(self) -> Path:
+        """Return the weights of the pinned revision; older ones may lie beside them."""
+        try:
+            folder = InferenceConstants.HF_MODEL_FOLDER.format(
+                repo=InferenceConstants.INWORLD_REPO_ID.replace("/", "--"),
+                revision=InferenceConstants.INWORLD_WEIGHTS_REVISION,
+            )
+            downloads = self.__m_dir / InferenceConstants.INWORLD_HF_DIR
+            return downloads / folder / InferenceConstants.INWORLD_WEIGHTS_FILE
+        except Exception:
+            return Path()
+        finally:
+            pass
+
+    def m_check_weights(self) -> ServiceResult[bool]:
+        """Return Ok when the pinned weights are there and unchanged."""
+        try:
+            fingerprint = FileDigestCache.s_OfFile(str(self.m_weights_path()))
+            if fingerprint.m_get_data() != InferenceConstants.INWORLD_WEIGHTS_SHA256:
+                return ServiceResult.s_Err(
+                    InferenceConstants.MSG_INWORLD_BROKEN, StatusCode.ERROR, False
+                )
+            return ServiceResult.s_Ok(True, "")
+        except Exception as exc:
+            return ServiceResult.s_Err(str(exc), StatusCode.ERROR, False)
+        finally:
+            pass
+
     @staticmethod
     def s_ExpectedStamp() -> dict[str, str]:
         """Return the versions this build of the app needs."""
@@ -91,6 +119,10 @@ class InworldRuntimeLocator(IInworldRuntimeLocator):
             expected = InworldRuntimeLocator.s_ExpectedStamp()
             if any(stamp.get(key) != value for key, value in expected.items()):
                 report.m_reason = InferenceConstants.MSG_INWORLD_OUTDATED
+                return ServiceResult.s_Ok(report, "")
+            weights = self.m_check_weights()
+            if weights.m_is_err():
+                report.m_reason = weights.m_get_message()
                 return ServiceResult.s_Ok(report, "")
             report.m_installed = True
             report.m_reason = ""
