@@ -197,7 +197,7 @@ To avoid audio dropouts (glitches, pops, xruns), data moving between threads use
 
 ## 4. Visual Node Graph Canvas, HTTP Control API & DAG Architecture
 
-The pipeline interface uses the interactive **Node Graph Canvas** of the Vue 3 workstation in [`frontend/webapp/`](./frontend/webapp) (legacy HTML mockup archived in `design/mockup_legacy/`) connected directly to the Python **HTTP Control API Server** (`src/api/`), visually reminiscent of Blender Geometry Nodes and DaVinci Resolve color trees. Complete UI/UX interactions, socket shapes, docking algorithms, and cable routing physics are specified in [`GUI_SPECIFICATION.md`](./GUI_SPECIFICATION.md).
+The pipeline interface uses the interactive **Node Graph Canvas** of the Vue 3 workstation in [`frontend/webapp/`](./frontend/webapp) connected directly to the Python **HTTP Control API Server** (`src/api/`), visually reminiscent of Blender Geometry Nodes and DaVinci Resolve color trees. Complete UI/UX interactions, socket shapes, docking algorithms, and cable routing physics are specified in [`GUI_SPECIFICATION.md`](./GUI_SPECIFICATION.md).
 
 ```
  [Mic Input] ─► [ANC Filter] ─► [Noise Gate] ─► [Echo Canc.] ─► [High Pass] ─► [Speech Gate] ─► [AI Denoise] ─► [Graphic EQ] ─► [Limiter] ─► [Compressor] ─► [Output]
@@ -495,8 +495,6 @@ simply-voice/
 │   ├── webapp/                 # Vue 3 + Vite + TS + Stylus workstation UI + A/B review -> dist/ (HTTP static root)
 │   └── docs-deck/              # 6-page Vue 3 architecture/UML/CFG/module deck -> docs/plans/; the Milestone page has
 │                               #   a Plan tab rendering docs/deck_data/plans/<milestone>.json
-├── design/
-│   └── mockup_legacy/          # Archived original HTML/JS mockup (reference only, not served)
 ├── docs/
 │   ├── plans/                  # Plan documents (*.md), built docs deck (index.html, assets/), _legacy/ HTML decks
 │   ├── deck_data/              # Generated UML/module bundles, per-method CFGs, phases/milestones JSON, plans/<id>.json

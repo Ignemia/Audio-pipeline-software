@@ -3,7 +3,7 @@
 > **Note**: *Simply Voice* is the name of the application; until December 2026 it used the placeholder name *ResonantAudio*. The codebase is built via **agentic coding** (primarily Google Gemini, with occasional help from Claude and Qwen); this plan and the interactive UML/plan-review gates anchor hands-on developer oversight so the architecture stays structured and clean.
 
 This document is the single source of truth for tracking implementation progress across sessions.
-Work is structured into **5 Phases (22 incremental vertical-slice Milestones)**, starting by building an **HTTP Server Controlled API** in Python serving the Vue 3 + Vite + TypeScript + Stylus workstation frontend (`frontend/webapp/dist/`, migrated from the archived `design/mockup_legacy/`), turning it into a live GUI backed by a functional real-time Python audio and DSP implementation.
+Work is structured into **5 Phases (22 incremental vertical-slice Milestones)**, starting by building an **HTTP Server Controlled API** in Python serving the Vue 3 + Vite + TypeScript + Stylus workstation frontend (`frontend/webapp/dist/`), turning it into a live GUI backed by a functional real-time Python audio and DSP implementation.
 
 Hierarchy:
 1. **Phases (`Phase 1` – `Phase 5`) & Milestones (`Milestone 01` – `Milestone 21`)**: Incremental, testable product stages.
@@ -115,7 +115,7 @@ Everything below is **not** covered by automated tests and has no dated verified
 
 Goal: Reliable start on the own computer, saved audio settings, and controls in the desktop interface that act on the audio engine at once.
 
-> **Names in finished tasks** are the names as of that time (for example `src/dsp`, `StateController`, `NodeController`, `PresetController`, `keys.py`, `modes.py`; `design/mockup/` is now `design/mockup_legacy/`).
+> **Names in finished tasks** are the names as of that time (for example `src/dsp`, `StateController`, `NodeController`, `PresetController`, `keys.py`, `modes.py`; `design/mockup/`, the first HTML interface, was removed on 2026-12-29).
 
 ## MILESTONE 01: Project Scaffolding, Dev Toolchain & Base Contracts
 

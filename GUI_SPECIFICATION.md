@@ -1,6 +1,6 @@
 # Simply Voice GUI Specification & Interaction Guide
 
-This document defines the comprehensive user interface architecture, visual grammar, interactive design choices, and user experience paradigms for **Simply Voice**, establishing the reference specification for the **HTTP API-backed Vue 3 workstation GUI** (`frontend/webapp/`, ported from the archived `design/mockup_legacy/`) in the Python Proof of Concept and the production Rust implementation (`egui` / `egui_node_graph`).
+This document defines the comprehensive user interface architecture, visual grammar, interactive design choices, and user experience paradigms for **Simply Voice**, establishing the reference specification for the **HTTP API-backed Vue 3 workstation GUI** (`frontend/webapp/`) in the Python Proof of Concept and the production Rust implementation (`egui` / `egui_node_graph`).
 
 ---
 
@@ -455,7 +455,7 @@ Deck: [`docs/plans/settings_export_import_plan.html`](./docs/plans/_legacy/setti
 
 ## 10. GUI to Backend Contract
 
-The Vue 3 workstation (`frontend/webapp/`, built to `frontend/webapp/dist/`; the legacy HTML mockup is archived in `design/mockup_legacy/`) is a live GUI served by the embedded HTTP server and talks to the backend only through the REST paths below. The Server-Sent-Events path `/api/telemetry/stream` exists since M04 (Task 4-001/4-002), the speech gate hook stream `/api/hooks/vad/stream` since Task 13-003. The DSP library refactor (`src/dsp_core`, `src/dsp_math`, `src/dsp_output_controls`, `src/dsp_nodes`, `src/dsp_graph`) did **not** change any path, payload key or node id, so no GUI code change was required.
+The Vue 3 workstation (`frontend/webapp/`, built to `frontend/webapp/dist/`) is a live GUI served by the embedded HTTP server and talks to the backend only through the REST paths below. The Server-Sent-Events path `/api/telemetry/stream` exists since M04 (Task 4-001/4-002), the speech gate hook stream `/api/hooks/vad/stream` since Task 13-003. The DSP library refactor (`src/dsp_core`, `src/dsp_math`, `src/dsp_output_controls`, `src/dsp_nodes`, `src/dsp_graph`) did **not** change any path, payload key or node id, so no GUI code change was required.
 
 | GUI feature | Endpoint(s) |
 | :--- | :--- |
@@ -493,7 +493,7 @@ Node ids used on the canvas (`input`, `aec`, `gate`, `denoise`, `hpf`, `comp`, `
 
 | GUI Element | Python POC (Vue 3 + HTTP API) | Rust Production (`egui` / `egui_node_graph`) |
 | :--- | :--- | :--- |
-| **Canvas** | `frontend/webapp` Vue 3 2D DOM/SVG node canvas (legacy: `design/mockup_legacy/`) | `egui_node_graph::NodeGraphViewer` |
+| **Canvas** | `frontend/webapp` Vue 3 2D DOM/SVG node canvas | `egui_node_graph::NodeGraphViewer` |
 | **Node Cards** | `.ra-audio-node` cards (including optional `#node-aec` + `#mon-btn-*`) synced via `PUT /api/nodes/<id>` | `egui_node_graph::NodeSpec` & custom frame painter |
 | **Pin Sockets** | `.ra-pin-in` (Square) / `.ra-pin-out` (Circle) synced via `POST /api/graph/edges` | `egui_node_graph::InputParam` / `OutputParam` with custom shape renderers (`Rect` vs `Circle`) |
 | **Wires & Cables** | `#wires-svg` cubic Bezier `<path>` with dynamic tangents | `egui::Painter::cubic_bezier()` with dynamic tangents |
