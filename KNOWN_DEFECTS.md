@@ -692,6 +692,8 @@ The maintainer keeps the rounding: a value that is slightly off is taken over, n
 
 ## Resolved Defects
 
+> Names of classes, methods and files in the entries below are those of the time of the fix; some have moved or been renamed since.
+
 ### `KD-001` — Ambient Room Noise Acoustic Feedback Loop Above Stable Input Gain Ceiling (`input -> aec`)
 
 - **Status**: `Resolved` (code complete and automatically verified 2026-12-12 in M11.2 Steps 1–4; live `-6.0 dB` verified; the live `0.0 dB` / `+10 dB` speaker check is in `BACKLOG.md`, as `KD-005` did with TC26)
