@@ -538,8 +538,9 @@ Run the DSP contract test suite:
 4. Speak from far away or quietly: with **Minimum Voice Level** (**Detection** tab) at −50 dBFS the gate stays closed; lower the value and confirm it then opens (Live Input Level meter).
 5. **T-LAT-1**: record a take with **Rec Solo A/B** in the popup and open it with **Compare ↗** (**Compare** tab); confirm the first onset is not cut (target: 0-5 ms cut) at look-ahead 120 ms.
 6. Rename `assets/models/silero_vad.onnx` and restart: the panel shows the heuristic runner / fault banner and audio keeps flowing ("Let my mic through"); `GET /api/health` shows `vad.model_present: false` and `vad.nodes[].model_loaded: false`.
-7. Press **Download Silero Model** in the panel (on the **Model** tab while the model is missing; Task 13-001d): the row shows `Downloading…`, then `Installed (2.1 MB)`; the card backend switches from `heuristic` to `silero_onnx` **without restarting** audio; `assets/models/LICENSE-silero-vad` exists. Press it again while a download runs (e.g. a second tab): HTTP 409, no second download.
-8. `curl -sS http://127.0.0.1:8765/api/health` contains the additive `vad` block (`nodes`, `any_fault`, `model_present`); existing keys are unchanged.
+7. Press **Download Silero Model** in the panel (on the **Model** tab while the model is missing; Task 13-001d) and, while the row shows `Downloading…`, **Cancel Download**: the row shows `Not installed` again and no model file stays. The file is small; a download that is complete already is still used, then rename the file again.
+8. Press **Download Silero Model** and, while it runs, send `curl -sS -i -X POST http://127.0.0.1:8765/api/models/silero/download` from a terminal: HTTP 409, no second download (a second tab shows **Cancel Download**, which would end the download). Then the row shows `Installed (2.1 MB)`, the card backend switches from `heuristic` to `silero_onnx` **without restarting** audio and `assets/models/LICENSE-silero-vad` exists.
+9. `curl -sS http://127.0.0.1:8765/api/health` contains the additive `vad` block (`nodes`, `any_fault`, `model_present`); existing keys are unchanged.
 
 ### Expected Results
 - No audible clipping of speech onsets, no clicks at gate edges, downstream nodes see silence when closed (GATE mode).
