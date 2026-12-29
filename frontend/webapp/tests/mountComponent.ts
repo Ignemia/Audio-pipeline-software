@@ -26,6 +26,8 @@ export class PageNode {
   tag: string;
   text = '';
   attrs: Record<string, unknown> = {};
+  /** What addEventListener added, apart from the handlers of the template. */
+  listeners: Record<string, Handler[]> = {};
   children: PageNode[] = [];
   parent: PageNode | null = null;
   style: Record<string, string> = {};
@@ -43,14 +45,21 @@ export class PageNode {
   }
 
   addEventListener(type: string, handler: Handler): void {
-    this.attrs[`on${type[0].toUpperCase()}${type.slice(1)}`] = handler;
+    this.removeEventListener(type, handler);
+    this.listeners[type] = [...(this.listeners[type] ?? []), handler];
   }
 
-  removeEventListener(): void {}
+  removeEventListener(type: string, handler: Handler): void {
+    this.listeners[type] = (this.listeners[type] ?? []).filter((one) => one !== handler);
+  }
 
-  /** Everything on this page is visible. */
+  /** False when v-show has switched off the element or one around it. */
+  get isShown(): boolean {
+    return this.style.display !== 'none' && (this.parent?.isShown ?? true);
+  }
+
   getClientRects(): object[] {
-    return [{}];
+    return this.isShown ? [{}] : [];
   }
 
   get tabIndex(): number {
@@ -138,7 +147,7 @@ export class PageNode {
   }
 
   get offsetParent(): PageNode | null {
-    return this.parent;
+    return this.isShown ? this.parent : null;
   }
 
   /** Send an event to the element and up through its parents; false when something prevented its default. */
@@ -154,8 +163,8 @@ export class PageNode {
     const name = `on${type[0].toUpperCase()}${type.slice(1)}`;
     for (let node: PageNode | null = this; node && !isStopped; node = node.parent) {
       event.currentTarget = node;
-      const handlers = node.attrs[name];
-      for (const handler of (Array.isArray(handlers) ? handlers : [handlers]) as Handler[]) handler?.(event);
+      const handlers = [node.attrs[name], ...(node.listeners[type] ?? [])].flat() as Handler[];
+      for (const handler of handlers) handler?.(event);
     }
     return !isPrevented;
   }
@@ -181,14 +190,41 @@ for (const place of [window, document]) {
 }
 Object.assign(window, { innerWidth: 1200, innerHeight: 800 });
 Object.assign(document, { activeElement: body, body });
-Object.assign(globalThis, {
-  /** Nothing on this page has a size that could change. */
-  ResizeObserver: class {
-    observe(): void {}
 
-    disconnect(): void {}
-  },
-});
+/** The observers that watch something now. */
+const resizeWatchers = new Set<PageResizeObserver>();
+
+/** Reports only when a test says so, with fireResize. */
+class PageResizeObserver {
+  targets = new Set<PageNode>();
+  report: () => void;
+
+  constructor(report: () => void) {
+    this.report = report;
+  }
+
+  observe(target: PageNode): void {
+    this.targets.add(target);
+    resizeWatchers.add(this);
+  }
+
+  unobserve(target: PageNode): void {
+    this.targets.delete(target);
+  }
+
+  disconnect(): void {
+    this.targets.clear();
+    resizeWatchers.delete(this);
+  }
+}
+Object.assign(globalThis, { ResizeObserver: PageResizeObserver });
+
+/** Tell whoever watches the element that its size changed; returns how many were told. */
+export function fireResize(node: PageNode): number {
+  const told = [...resizeWatchers].filter((watcher) => watcher.targets.has(node));
+  for (const watcher of told) watcher.report();
+  return told.length;
+}
 
 /** Send an event to the window or the document. */
 export function firePage(place: Window | Document, type: string, fields: Record<string, unknown> = {}): boolean {
