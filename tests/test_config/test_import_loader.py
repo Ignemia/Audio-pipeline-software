@@ -6,6 +6,7 @@ from src.config import (
     DefaultSettingsFactory,
     ImportAction,
     ImportReportJsonKeys,
+    ReportValueFormatter,
     SettingsImportConstants,
     SettingsImportReport,
     SettingsJsonKeys,
@@ -378,6 +379,16 @@ class TestTolerantImportMergeMatrix:
                 self.__m_gate_params_path("thresh"),
                 self.__m_gate_params_path("hold"),
             ]
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_the_report_names_a_list_or_a_group_in_words(self) -> None:
+        """The from and to columns of the report show these words."""
+        try:
+            assert ReportValueFormatter.s_DescribeValue([1, 2]) == "a list of values"
+            assert ReportValueFormatter.s_DescribeValue({"a": 1}) == "a group of settings"
         except Exception:
             raise
         finally:

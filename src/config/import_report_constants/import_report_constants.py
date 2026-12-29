@@ -8,8 +8,8 @@ class ImportReportConstants:
     MAX_REPORT_VALUE_CHARS: int = 48
     ROOT_PATH: str = "$"
     NULL_LABEL: str = "null"
-    OBJECT_LABEL: str = "object"
-    ARRAY_LABEL: str = "array"
+    OBJECT_LABEL: str = "a group of settings"  # the report shows these two as values
+    ARRAY_LABEL: str = "a list of values"
     BOOLEAN_LABEL: str = "boolean"
     BELOW_LABEL: str = "below"
     ABOVE_LABEL: str = "above"

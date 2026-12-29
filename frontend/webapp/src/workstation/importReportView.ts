@@ -52,10 +52,11 @@ export interface ImportReportGroup {
   rows: ImportReportRow[];
 }
 
-/** A value as the report shows it. */
+/** A value as the report shows it; the app names a list or a group itself, in the same words. */
 function formatValue(value: unknown): string {
   if (value === null || value === undefined) return '—';
-  if (typeof value === 'object') return Array.isArray(value) ? 'array' : 'object';
+  if (Array.isArray(value)) return `${value.length} ${value.length === 1 ? 'value' : 'values'}`;
+  if (typeof value === 'object') return 'a group of settings';
   return String(value);
 }
 
