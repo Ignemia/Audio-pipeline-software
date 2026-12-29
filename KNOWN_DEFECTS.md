@@ -13,7 +13,6 @@ kept as history; there is nothing left to check for them.
 | :--- | :--- | :--- | :--- |
 | `KD-068` | Critical | Mitigated | A Preempted Web or Telemetry Thread Stops All Audio Threads for up to 100 ms (Interpreter Lock) |
 | `KD-069` | Critical | Open | The Echo Canceller Makes Steps Every 2.7 ms While the Headset Plays Sound |
-| `KD-070` | Critical | In Progress | One Block Later Than About 15 ms Empties the Output Buffer, With Hard Edges |
 | `KD-071` | Critical | In Progress | The Windows Output Buffer Holds Only 20 ms and Its Holes Are Never Counted |
 | `KD-072` | High | Open | A Late Microphone Callback or a Full Input Buffer Cuts Samples Out of the Voice |
 | `KD-073` | High | Open | A Late Denoise Block Lets the Raw Microphone Through for About 21 ms |
@@ -197,34 +196,6 @@ A listener on a call hears "random bursts of clicking sounds" from the app's vir
 
 ---
 
-### `KD-070` — One Block Later Than About 15 ms Empties the Output Buffer, With Hard Edges
-
-- **Status**: `In Progress` (2026-12-28; the hard edges are gone since 2026-12-29, the larger reserve is left)
-- **Severity**: `Critical` (seen in real logs of this machine)
-- **Component**: `src/audio/drift_corrected_output_feed/drift_corrected_output_feed.py` (`m_audio_callback`, `s_TargetFill`), `src/audio/master_output_constants/master_output_constants.py`
-- **Reported During**: diagnosis of `KD-068`, 2026-12-28
-
-#### Observed Behavior
-- Heard: a click, 5 – 50 ms of silence, a click; several in a row look like a burst.
-- Trigger: any single block more than about 15 ms late: processor load, a pure-Python job of 20 ms on another thread, a slow model.
-- Measured, real logs of December on this machine (buffer `256`): `318` empty rings in 74 min, `274` of them beside a missed DSP deadline.
-- Measured, simulation at buffer `1024`: a block 15 ms late empties the ring in `9 %` of cases, 20 ms in `42 %`, 25 ms in `93 %`. With 20 ms more fill: 30 ms late `0 %`, 40 ms `48 %`. Bench: a 20 ms Python job every 200 ms gives `17` empty rings in 45 s on an otherwise idle machine.
-
-#### Technical Root Cause
-- `TARGET_FILL_MS` is 20 ms and `s_TargetFill` returns the larger of that and one block, so about one block is in reserve.
-- On a short read the callback plays what is left and fills up with zeros, then stays silent until the ring is full to the start level again. The sound stops and starts in the middle of the waveform, without a fade.
-
-#### Workaround
-- Buffer `2048`: blocks up to 30 ms late pass, at about 45 ms more delay.
-
-#### Planned Resolution Path
-- Raise the fill by 20 ms (`TARGET_FILL_MS`), costs 20 ms of delay against the budget of `KD-067`. Approved by the maintainer on 2026-12-29.
-
-#### Fixed (2026-12-29)
-- An empty ring gives a soft dip instead of two clicks, at no extra delay: `OutputCutFader` lets the sound fade out over 5 ms (the last samples played backwards, because nothing else is left to play) and fades it in over 5 ms when it returns. Measured with a 440 Hz tone at level `0.5` in 12 simulated stalls: the largest step from sample to sample was `0.50` and is `0.029` now, as in the tone itself. Test: `tests/test_audio/test_output_cuts.py`.
-
----
-
 ### `KD-071` — The Windows Output Buffer Holds Only 20 ms and Its Holes Are Never Counted
 
 - **Status**: `In Progress` (2026-12-28; the holes are counted since 2026-12-29, the longer buffer is left)
@@ -395,12 +366,12 @@ A listener on a call hears "random bursts of clicking sounds" from the app's vir
 
 #### Observed Behavior
 - A 16 kHz or 8 kHz mic is upsampled to the engine rate, so 384–1536 samples reach the output sink per engine block. In simulation, 768–1536-sample blocks start with a 1.5–5k ppm drift excursion that settles in 10–20 s. With 384-sample blocks, the live run started at −3000 ppm and settled within 10 s.
-- The loop holds the pre-push fill at 20 ms, so the average latency grows by about half a block (up to +16 ms with 1536-sample blocks).
+- The loop holds the pre-push fill at its target (20 ms then, 40 ms since `KD-070`), so the average latency grows by about half a block (up to +16 ms with 1536-sample blocks).
 - No live test with a real Bluetooth Hands-Free or other low-rate mic yet.
 
 #### Technical Root-Cause Hypotheses
 1. Priming cannot know the producer phase, so the loop starts up to half a block off target and the 0.25 Hz acquisition bandwidth turns that into an integrator excursion.
-2. The 20 ms target does not scale with the block length.
+2. The target does not scale with the block length.
 
 #### Workaround
 - Use a 48 kHz / 44.1 kHz mic, or a 64/128-sample buffer with a 16 kHz mic.
@@ -420,18 +391,18 @@ A listener on a call hears "random bursts of clicking sounds" from the app's vir
 #### Observed Behavior
 - Live (WASAPI shared, Steam Streaming Speakers → Steam Streaming Microphone): the start-up drift excursion is −850 ppm with 128-sample pushes and −3000 ppm with 384-sample pushes, settling within ~10 s.
 - Simulation: a 150 ms device stall winds the integrator by ~350 ppm, which decays over ~10 s.
-- With the 20 ms target, a DSP-worker stall longer than ~15 ms (GIL, scheduling) causes a 10–20 ms dropout that recovers in one device period.
+- With the 20 ms target, a DSP-worker stall longer than ~15 ms (GIL, scheduling) causes a 10–20 ms dropout that recovers in one device period. Since 2026-12-29 the target is 40 ms and about 35 ms pass (`KD-070`).
 
 #### Technical Root-Cause Hypotheses
 1. The 0.25 Hz acquisition bandwidth turns any priming offset into an integrator excursion that the 0.05 Hz loop then unwinds slowly.
 2. The integrator keeps integrating while the device is stalled (no conditional integration).
-3. The 20 ms target (plan decision A5) leaves ~15 ms of stall tolerance; more costs latency.
+3. The 20 ms target (plan decision A5) left ~15 ms of stall tolerance; more costs latency (decided with `KD-070`).
 
 #### Workaround
 - None needed for speech. Avoid heavy CPU load on the server while streaming.
 
 #### Planned Resolution Path
-- After Phase 5: P-only acquisition or conditional integration, a target calibrated per device period and push length, and a latency/tolerance decision on the 20 ms target. Re-measure with the fill estimator of `KD-010` (resolved 2026-12-09).
+- After Phase 5: P-only acquisition or conditional integration, and a target calibrated per device period and push length. Re-measure with the fill estimator of `KD-010` (resolved 2026-12-09).
 
 ---
 
@@ -517,7 +488,7 @@ A listener on a call hears "random bursts of clicking sounds" from the app's vir
 
 #### Observed Behavior
 - The status bar showed about `226 ms` with the default chain (48 kHz, buffer 512). It did not count the `10.7 ms` of Echo Cancellation then, so the total of that run is about `237 ms`.
-- That was a test copy with silent stand-ins for the audio devices. Real devices come on top. A microphone counts with what its driver reports if that is more than one block (about `22 ms` measured for a WASAPI microphone, `DSP_SPECIFICATION.md` section 13). A virtual cable adds its output buffer (target `20 ms`) and the delay of the device.
+- That was a test copy with silent stand-ins for the audio devices. Real devices come on top. A microphone counts with what its driver reports if that is more than one block (about `22 ms` measured for a WASAPI microphone, `DSP_SPECIFICATION.md` section 13). A virtual cable adds its output buffer (target `20 ms`, since `KD-070` `40 ms`) and the delay of the device.
 - The speech gate still warns that word starts may be clipped, although it holds the voice back for `120 ms`.
 
 #### Expected Behavior
@@ -2116,6 +2087,37 @@ The speech gate had the same problem after rewiring; it is fixed (`KD-036`).
 - Left as it was: the speech gate, which has its own delayed fault output. If it fails while it is shut, "fail open" lets the sound in at once.
 - An exception outside the nodes still drops the whole block: see `KD-070`.
 - Tests: `tests/test_dsp/test_fault_cover.py`, `tests/test_dsp_math/test_fault_cover_crossfader.py`.
+
+---
+
+### `KD-070` — One Block Later Than About 15 ms Empties the Output Buffer, With Hard Edges
+
+- **Status**: `Resolved` (2026-12-29, automated tests; the check on a real call is left)
+- **Severity**: `Critical` (seen in real logs of this machine)
+- **Component**: `src/audio/drift_corrected_output_feed/drift_corrected_output_feed.py` (`m_audio_callback`, `s_TargetFill`), `src/audio/master_output_constants/master_output_constants.py`
+- **Reported During**: diagnosis of `KD-068`, 2026-12-28
+
+#### Observed Behavior
+- Heard: a click, 5 – 50 ms of silence, a click; several in a row look like a burst.
+- Trigger: any single block more than about 15 ms late: processor load, a pure-Python job of 20 ms on another thread, a slow model.
+- Measured, real logs of December on this machine (buffer `256`): `318` empty rings in 74 min, `274` of them beside a missed DSP deadline.
+- Measured, simulation at buffer `1024`: a block 15 ms late empties the ring in `9 %` of cases, 20 ms in `42 %`, 25 ms in `93 %`. With 20 ms more fill: 30 ms late `0 %`, 40 ms `48 %`. Bench: a 20 ms Python job every 200 ms gives `17` empty rings in 45 s on an otherwise idle machine.
+
+#### Technical Root Cause
+- `TARGET_FILL_MS` was 20 ms and `s_TargetFill` returns the larger of that and one block, so about one block was in reserve.
+- On a short read the callback played what was left and filled up with zeros, then stayed silent until the ring was full to the start level again. The sound stopped and started in the middle of the waveform, without a fade.
+
+#### Resolution
+- `TARGET_FILL_MS` is 40 ms instead of 20 (approved by the maintainer), so the queue holds 40 ms or one block, whichever is longer. Costs 20 ms of delay up to buffer `512` (48 kHz), 19 ms at `1024`, nothing from `2048` on; **Total delay** includes it. Test: `tests/test_audio/test_output_reserve.py`. Simulated, how often one late block empties the ring:
+
+  | Buffer | Reserve | 20 ms late | 30 ms late | 40 ms late |
+  | ---: | :--- | ---: | ---: | ---: |
+  | `256` | before / now | `50 %` / `0 %` | `66 %` / `0 %` | `100 %` / `0 %` |
+  | `512` | before / now | `41 %` / `0 %` | `100 %` / `0 %` | `100 %` / `41 %` |
+  | `1024` | before / now | `50 %` / `0 %` | `100 %` / `0 %` | `100 %` / `50 %` |
+  | `2048` | the same | `0 %` | `41 %` | `100 %` |
+
+- An empty ring gives a soft dip instead of two clicks, at no extra delay: `OutputCutFader` lets the sound fade out over 5 ms (the last samples played backwards, because nothing else is left to play) and fades it in over 5 ms when it returns. Measured with a 440 Hz tone at level `0.5` in 12 simulated stalls: the largest step from sample to sample was `0.50` and is `0.029` now, as in the tone itself. Test: `tests/test_audio/test_output_cuts.py`.
 
 ---
 

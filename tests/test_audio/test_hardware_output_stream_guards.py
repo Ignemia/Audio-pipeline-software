@@ -23,6 +23,7 @@ RATE = 48000
 BLOCK = 128
 DEV = 480
 K = MasterOutputConstants
+START_BLOCKS = round(RATE * K.TARGET_FILL_MS / 1000.0) // BLOCK + 4  # enough to start
 
 
 class TestHardwareOutputStreamGuards:
@@ -250,7 +251,7 @@ class TestHardwareOutputStreamGuards:
             svc = HardwareOutputStreamService(MockAudioStreamFactory(), clock=clock)
             assert svc.m_open(3, "Dev", RATE, BLOCK).m_is_ok()
             blk = np.full(BLOCK, 0.1, dtype=np.float32)
-            for _ in range(12):
+            for _ in range(START_BLOCKS):
                 svc.m_push_block(blk)
             feed = vars(svc)["_HardwareOutputStreamService__m_feed"]
             ring = vars(feed)["_DriftCorrectedOutputFeed__m_ring"]
@@ -287,7 +288,7 @@ class TestHardwareOutputStreamGuards:
         """An oversized device request gives silence and leaves the queued audio alone."""
         try:
             svc = self.s_Open()
-            for _ in range(12):
+            for _ in range(START_BLOCKS):
                 svc.m_push_block(np.full(BLOCK, 0.5, dtype=np.float32))
             frames = K.CALLBACK_SCRATCH_FRAMES + 1
             out = np.ones((frames, 2), dtype=np.float32)
@@ -308,7 +309,7 @@ class TestHardwareOutputStreamGuards:
             svc = HardwareOutputStreamService(MockAudioStreamFactory(), clock=clock)
             assert svc.m_open(3, "Dev", RATE, BLOCK).m_is_ok()
             blk = np.full(BLOCK, 0.5, dtype=np.float32)
-            for _ in range(12):
+            for _ in range(START_BLOCKS):
                 svc.m_push_block(blk)
             out = np.ones((BLOCK, 2), dtype=np.float32)
             assert svc.m_audio_callback(out, BLOCK, None, None) is False

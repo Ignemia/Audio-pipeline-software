@@ -19,6 +19,8 @@ from tests.support.virtual_clock import VirtualClock
 CLOCK = VirtualClock()
 RATE = 48000
 BLOCK = 128
+# enough to start playing
+START_BLOCKS = round(RATE * MasterOutputConstants.TARGET_FILL_MS / 1000.0) // BLOCK + 4
 
 
 class TestHardwareOutputStreamService:
@@ -63,7 +65,7 @@ class TestHardwareOutputStreamService:
             out = np.ones((BLOCK, 2), dtype=np.float32)
             assert svc.m_audio_callback(out, BLOCK, None, None) is False
             assert not out.any()
-            self.s_Push(svc, 12, 0.5)
+            self.s_Push(svc, START_BLOCKS, 0.5)
             assert svc.m_audio_callback(out, BLOCK, None, None) is True
             assert out[0, 0] == pytest.approx(0.0, abs=1e-3)
             np.testing.assert_array_equal(out[:, 0], out[:, 1])
@@ -80,9 +82,9 @@ class TestHardwareOutputStreamService:
         try:
             svc = HardwareOutputStreamService(MockAudioStreamFactory(), clock=CLOCK.m_now)
             svc.m_open(3, "Dev", RATE, BLOCK)
-            self.s_Push(svc, 9, 0.25)
+            self.s_Push(svc, START_BLOCKS, 0.25)
             out = np.zeros((BLOCK, 2), dtype=np.float32)
-            for _ in range(12):
+            for _ in range(START_BLOCKS + 1):
                 svc.m_audio_callback(out, BLOCK, None, None)
             assert svc.m_get_status_dict()[OutputSinkJsonKeys.UNDERRUNS] >= 1
             assert svc.m_audio_callback(out, BLOCK, None, None) is False

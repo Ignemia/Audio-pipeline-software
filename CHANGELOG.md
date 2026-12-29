@@ -18,6 +18,9 @@ Phase 3 baseline of 2026-12-04, which covers everything before it.
   number stayed at 0 while a listener heard clicks (`KD-071`).
 - When the sound for the virtual input runs out, it fades out over 5 ms and fades in again when it returns, and a skip of
   queued sound after a stall is a 5 ms blend. Both were hard cuts, heard as clicks (`KD-070`, `KD-074`).
+- The app keeps 40 ms of sound ready for the virtual input instead of 20 ms, so a block that is 30 ms late is no longer
+  heard. Your voice arrives up to 20 ms later, less at buffer `1024` and not at all from `2048` on; **Total delay**
+  shows it. The headphone monitor of the app has the same reserve (`KD-070`).
 
 ## A lost microphone is never replaced by another one (2026-12-29)
 

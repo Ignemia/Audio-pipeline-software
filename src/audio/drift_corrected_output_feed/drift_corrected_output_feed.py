@@ -94,7 +94,7 @@ class DriftCorrectedOutputFeed:
             self.__m_read_frames = 0
             self.__m_resampler.m_configure(sample_rate, sample_rate)
             self.__m_cuts = OutputCutFader(sample_rate)
-            frames = block_size * RingBufferConstants.BLOCK_MULTIPLIER
+            frames = self.__m_target * RingBufferConstants.BLOCK_MULTIPLIER  # never below a block
             self.__m_ring = SpscRingBuffer.s_Ensure(
                 self.__m_ring, max(MasterOutputConstants.RING_CAPACITY, frames)
             )

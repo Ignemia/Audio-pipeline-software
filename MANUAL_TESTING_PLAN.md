@@ -510,14 +510,14 @@ Run the DSP contract test suite:
 ### Steps
 1. Start `python main.py -w 8765 -hl --test-env` and open the workstation. Open the **Virtual Output** node (in Advanced mode: its **Routing** tab).
 2. **Stream Into Virtual Input** shows `None` by default. The list contains only virtual-mic feeds (for example `CABLE Input`, `VoiceMeeter Input`, `SteelSeries Sonar - Microphone`, `Speakers (Steam Streaming Microphone)`), not Sonar Chat/Gaming/Media or Steam Streaming Speakers.
-3. Select the cable. The status turns `Streaming · buffer ≈20 ms · drift … · dropouts 0`. In Discord, OBS or Zoom (or Windows Sound → Recording → the cable's virtual microphone → Listen), select the matching virtual microphone and speak: the processed voice arrives.
+3. Select the cable. The status turns `Streaming · buffer ≈40 ms · drift … · dropouts 0`. In Discord, OBS or Zoom (or Windows Sound → Recording → the cable's virtual microphone → Listen), select the matching virtual microphone and speak: the processed voice arrives.
 4. Speak for 5 minutes. `dropouts` stays at 0 or near 0 and the drift settles to a small constant.
 5. Click **＋ Add a new virtual input…**. The large yellow notice is shown. Click a recording device: the red explanation and confirm button appear. Cancel. Click a playback device: it is flagged, selected, and shown as a chip with ✕. Click ✕: it disappears and the destination returns to None if it was selected.
 6. **Settings → Where You Hear Yourself → Directly from the app**: pick your headphones, press **OK**, and then the headphones button. `ON (APP)` appears above the button and you hear yourself on the headphones. Close the browser tab: the monitor keeps playing.
 7. With the browser monitor on and the cable streaming, press the record button. The monitor keeps playing, the cable keeps streaming, and the take saves normally.
 8. While streaming, disable the cable device in Windows (Sound → Playback → Disable). Within about 2 s the status turns red (`The device stopped the stream…`). Re-enable it and wait without pressing anything: streaming resumes on its own within about 30 s (automatic reconnect; **↻ Reconnect**, shown while the stream is stopped, does it at once). Disable it again and restart the server: the status shows `Device not found` with the hint to press **↻ Refresh devices** and no **↻ Reconnect** button. Re-enable it and press **↻ Refresh devices**: streaming resumes without a restart.
 9. AEC → reference device list: virtual inputs are not offered.
-10. Low-rate microphone: select a 16 kHz input (for example a Bluetooth headset's Hands-Free mic) and stream into the cable for 2 minutes. `dropouts` stays at 0 and the buffer at about 20 ms.
+10. Low-rate microphone: select a 16 kHz input (for example a Bluetooth headset's Hands-Free mic) and stream into the cable for 2 minutes. `dropouts` stays at 0 and the buffer at about 40 ms.
 11. Save any global setting (for example toggle a node and press OK in Settings), then reload the page: the destination is unchanged and still streaming. Press **Reset Defaults** on the **Settings** tab twice: the destination returns to None and streaming stops.
 
 ### Observed Verification Notes

@@ -2,11 +2,13 @@
 
 import numpy as np
 
-from src.audio import HardwareOutputBus, OutputSinkJsonKeys
+from src.audio import HardwareOutputBus, MasterOutputConstants, OutputSinkJsonKeys
 from tests.support.mock_audio_stream_factory import MockAudioStreamFactory
 
 RATE = 48000
 BLOCK = 128
+# enough to start playing
+START_BLOCKS = round(RATE * MasterOutputConstants.TARGET_FILL_MS / 1000.0) // BLOCK + 4
 
 
 class TestHardwareOutputBus:
@@ -18,7 +20,7 @@ class TestHardwareOutputBus:
             bus = HardwareOutputBus(MockAudioStreamFactory())
             bus.m_get_master().m_open(1, "CABLE Input", RATE, BLOCK)
             block = np.full(BLOCK, 0.1, dtype=np.float32)
-            for _ in range(12):
+            for _ in range(START_BLOCKS):
                 assert bus.m_push(block, block)
             out = np.zeros((BLOCK, 2), dtype=np.float32)
             assert bus.m_get_master().m_audio_callback(out, BLOCK, None, None) is True
