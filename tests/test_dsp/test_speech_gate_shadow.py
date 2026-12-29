@@ -1,5 +1,10 @@
 """Audition shadow clones: lazy worker, no broadcast, warm-up, sync (decision D10)."""
 
+import time
+
+import pytest
+
+from src.dsp_nodes.speech_gate.vad_runner_factory import VadRunnerFactory
 from tests.support.scripted_vad_runner import ScriptedVadRunner
 from tests.support.speech_gate_harness import SpeechGateHarness as H
 from tests.support.speech_gate_test_constants import SpeechGateTestConstants as K
@@ -22,13 +27,27 @@ class TestSpeechGateShadow:
         finally:
             pass
 
-    def test_clone_edges_are_not_published_and_worker_is_lazy(self) -> None:
-        """Processing audio on a clone produces no consumable VAD events and starts no thread."""
+    @staticmethod
+    def c_SpeechRunner(*_request: object) -> ScriptedVadRunner:
+        """A detector that hears speech all the time."""
         try:
-            node = H.s_Make(ScriptedVadRunner(H.s_Flat(400, 0.95), K.HOP_20MS))
+            return ScriptedVadRunner(H.s_Flat(400, 0.95), K.HOP_20MS)
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_clone_edges_are_not_published_and_worker_is_lazy(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """A clone that hears speech queues no PTT event; without a primary thread, no thread."""
+        try:
+            monkeypatch.setattr(VadRunnerFactory, "s_CreateWithFallback", self.c_SpeechRunner)
+            node = H.s_Make(self.c_SpeechRunner())
             clone = node.m_create_audition_clone()
             assert clone.m_is_async_worker_running() is False
             H.s_Run(clone, H.s_Tone(1.0))
+            assert clone.m_get_vad_snapshot().m_active is True
             sink: list = []
             assert clone.m_consume_vad_events(sink, 64) == 0 and sink == []
             assert clone.m_is_async_worker_running() is False
@@ -36,6 +55,33 @@ class TestSpeechGateShadow:
             raise
         finally:
             pass
+
+    def test_clone_of_a_running_node_starts_its_own_worker_silently(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """The thread starts with the first block, not with the copy, and publishes nothing."""
+        monkeypatch.setattr(VadRunnerFactory, "s_CreateWithFallback", self.c_SpeechRunner)
+        node = H.s_Make(self.c_SpeechRunner())
+        clone = None
+        try:
+            assert node.m_start_async_worker().m_is_ok()
+            clone = node.m_create_audition_clone()
+            assert clone.m_is_async_worker_running() is False
+            tone = H.s_Tone(0.02)
+            deadline = time.monotonic() + 10.0
+            while not clone.m_get_vad_snapshot().m_active and time.monotonic() < deadline:
+                H.s_Run(clone, tone)
+                time.sleep(0.005)
+            assert clone.m_get_vad_snapshot().m_active is True
+            assert clone.m_is_async_worker_running() is True
+            sink: list = []
+            assert clone.m_consume_vad_events(sink, 64) == 0 and sink == []
+        except Exception:
+            raise
+        finally:
+            node.m_stop_async_worker()
+            if clone is not None:
+                clone.m_stop_async_worker()
 
     def test_sync_from_copies_params_but_restarts_warmup(self) -> None:
         """m_sync_from copies parameters; detector state is NOT copied: warm-up restarts at 10."""
