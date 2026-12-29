@@ -36,6 +36,7 @@ from src.dsp_core.i_echo_reduction_source import IEchoReductionSource
 from src.dsp_core.i_fixed_model_node import IFixedModelNode
 from src.dsp_core.i_gate_state_source import IGateStateSource
 from src.dsp_core.i_latency_reporting_node import ILatencyReportingNode
+from src.dsp_core.i_linked_parameter_node import ILinkedParameterNode
 from src.dsp_core.i_loopback_consumer import ILoopbackConsumer
 from src.dsp_core.i_node_factory import INodeFactory
 from src.dsp_core.i_reference_aware_node import IReferenceAwareNode
@@ -106,6 +107,7 @@ __all__ = [
     "IDenoiseStatusSource",
     "IFixedModelNode",
     "ILatencyReportingNode",
+    "ILinkedParameterNode",
     "IGateStateSource",
     "IUpstreamGateAware",
     "IVoiceActivitySource",

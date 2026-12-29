@@ -16,13 +16,7 @@ class EqPresetLibraryConstants:
     OWN_ID_PATTERN: str = rf"[a-z0-9-]{{1,{MAX_ID_CHARS}}}"
     ACTIVE_OWN_PREFIX: str = "own:"
     # These describe one curve together: all of them fit, or none can be used.
-    BAND_KEYS: tuple[str, ...] = (
-        EqParamKeys.BAND_COUNT,
-        EqParamKeys.FREQUENCIES,
-        EqParamKeys.GAINS,
-        EqParamKeys.SLOPES,
-        EqParamKeys.SLOPE_MANUAL,
-    )
+    BAND_KEYS: tuple[str, ...] = EqParamKeys.BAND_KEYS
     CURVE_KEYS: tuple[str, ...] = (*BAND_KEYS, EqParamKeys.CURVE_TYPE)
 
     KEY_FREQUENCIES: str = "frequencies"

@@ -1,12 +1,11 @@
 """Device lookup and saved parameter helpers for SettingsRuntimeHydrator."""
 
 from src.audio import AudioDeviceDirection, DeviceDiscoveryService
-from src.config.eq_preset_library_constants import EqPresetLibraryConstants
 from src.config.global_settings_model import GlobalSettingsModel
 from src.config.node_settings_model import NodeSettingsModel
 from src.config.state_store_constants import StateStoreConstants
 from src.config.user_settings_document import UserSettingsDocument
-from src.dsp_core import AudioNode, NodeIds
+from src.dsp_core import AudioNode, ILinkedParameterNode
 from src.dsp_graph import AudioGraphService
 
 
@@ -68,14 +67,26 @@ def Config_Resolve_Saved_Input_Device(
         pass
 
 
+def Config_Linked_Keys(live_node: AudioNode) -> tuple[str, ...]:
+    """Return the keys the node can only take together; none for most nodes."""
+    try:
+        if not isinstance(live_node, ILinkedParameterNode):
+            return ()
+        return live_node.m_get_linked_parameter_keys()
+    except Exception as exc:
+        raise RuntimeError(f"Failed reading linked parameter keys: {exc}") from exc
+    finally:
+        pass
+
+
 def Config_Split_Saved_Params(
     live_node: AudioNode,
     params: dict[str, object],
 ) -> tuple[dict[str, object], list[str]]:
     """Return the saved values the node accepts and one "<node>...: <reason>" per refusal.
 
-    Equalizer values that are fine alone but do not fit together are refused as a group, so
-    the node keeps its own flat curve instead of lists it can never use.
+    Linked values that are fine alone but do not fit together are refused as a group, so the
+    node keeps its own (the equalizer its flat curve) instead of lists it can never use.
     """
     try:
         nid = live_node.m_get_node_id()
@@ -89,11 +100,12 @@ def Config_Split_Saved_Params(
             else:
                 rejected_keys.add(key)
                 rejected.append(f"{nid}.{key}: {checked.m_get_message()}")
-        if nid == NodeIds.EQ:
-            band_key_rejected = bool(rejected_keys & set(EqPresetLibraryConstants.BAND_KEYS))
+        linked_keys = Config_Linked_Keys(live_node)
+        if linked_keys:
+            linked_key_rejected = bool(rejected_keys & set(linked_keys))
             together = live_node.m_validate_parameter_batch(valid)
-            if band_key_rejected or together.m_is_err():
-                for key in EqPresetLibraryConstants.BAND_KEYS:
+            if linked_key_rejected or together.m_is_err():
+                for key in linked_keys:
                     valid.pop(key, None)
                 reason = (
                     together.m_get_message()
@@ -133,8 +145,8 @@ def Config_Strip_Invalid_Node_Params(
             if len(valid) == len(params):
                 continue
             removed += len(params) - len(valid)
-            curve_lost = nid == NodeIds.EQ and any(
-                key in params and key not in valid for key in EqPresetLibraryConstants.BAND_KEYS
+            curve_lost = any(
+                key in params and key not in valid for key in Config_Linked_Keys(live_node)
             )
             nodes[nid] = NodeSettingsModel(
                 node_id=nid,

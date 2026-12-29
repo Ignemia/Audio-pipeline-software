@@ -9,6 +9,7 @@ from src.dsp_core import (
     DspBaseConstants,
     DspLog,
     IAsyncWorkerNode,
+    ILinkedParameterNode,
     IResponseCurveNode,
     NodeIds,
     NodeImplementationStatus,
@@ -30,7 +31,7 @@ from src.dsp_nodes.eq.eq_response_reporter import EqResponseReporter
 from src.dsp_nodes.eq.eq_settings import EqSettings
 
 
-class EqNode(AudioNode, IAsyncWorkerNode, IResponseCurveNode):
+class EqNode(AudioNode, IAsyncWorkerNode, IResponseCurveNode, ILinkedParameterNode):
     """Orchestrates parameters, design and filtering; DSP lives in src/dsp_math."""
 
     def __init__(
@@ -141,6 +142,15 @@ class EqNode(AudioNode, IAsyncWorkerNode, IResponseCurveNode):
             return ServiceResult.s_Err(
                 f"Failed setting EQ parameter: {exc}", StatusCode.ERROR, False
             )
+        finally:
+            pass
+
+    def m_get_linked_parameter_keys(self) -> tuple[str, ...]:
+        """Return the keys of the bands, which only fit together."""
+        try:
+            return EqParamKeys.BAND_KEYS
+        except Exception:
+            return ()
         finally:
             pass
 
