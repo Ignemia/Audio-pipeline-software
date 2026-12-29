@@ -47,6 +47,10 @@ class TestGraphAndEngineRefusalsApi:
                 "POST", AUDITION, {"selected_node_ids": ["gate"], "mode": "loud"}, 400,
                 AuditionConstants.MSG_INVALID_AUDITION_MODE,
             ),
+            (
+                "POST", AUDITION, {"selected_node_ids": ["gate"], "mode": "output"}, 400,
+                AuditionConstants.MSG_AUDITION_MODE_MISMATCH,
+            ),
             ("POST", MONITOR, {}, 400, ControllerConstants.MSG_MONITOR_FLAG_REQ),
             ("POST", MONITOR, {"enabled": "yes"}, 400, ControllerConstants.MSG_MONITOR_FLAG_REQ),
             ("POST", LOOPBACK, {"enabled": 1}, 400, ControllerConstants.MSG_MONITOR_FLAG_REQ),

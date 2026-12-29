@@ -14,6 +14,7 @@ class AuditionConstants:
     KEY_SELECTED_IDS: str = "selected_node_ids"
     KEY_LABEL: str = "label"
     MSG_AUDITION_UPDATED: str = "Audition selection updated"
+    MSG_AUDITION_MODE_MISMATCH: str = "The audition mode does not fit the selected nodes"
     MSG_AUDITION_NOT_READY: str = (
         "The preview could not be prepared; the monitor still plays the previous selection"
     )

@@ -292,6 +292,11 @@ class GraphController(BaseApiController):
 
             canonical_ids = Api_Order_Audition_Ids(self.__m_graph, normalized)
             selection = AuditionSelection.s_FromNodeIds(canonical_ids, explicit_mode=parsed_mode)
+            if parsed_mode is not None and selection.m_get_mode() != parsed_mode:
+                return ServiceResult.s_Err(  # never play something else than was asked for
+                    AuditionConstants.MSG_AUDITION_MODE_MISMATCH,
+                    code=StatusCode.INVALID_PARAMETER,
+                )
             select_res = self.__m_pipeline.m_switch_audition(
                 selection, self.__m_executor.m_execute
             )
