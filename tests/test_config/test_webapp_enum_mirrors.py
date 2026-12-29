@@ -4,6 +4,7 @@ import re
 from pathlib import Path
 
 from src.api.model_download_record.enums import ModelDownloadState
+from src.audio.dual_track_recorder_service.enums import RecorderStatus
 from src.audio.enums import (
     AudioEngineStatus,
     HostApiType,
@@ -11,9 +12,12 @@ from src.audio.enums import (
     OutputSinkState,
     VirtualOutputSource,
 )
+from src.common.enums import RuntimeEnvironmentMode
+from src.config.enums import UsageProfile
 from src.config.import_report_constants.enums import ImportAction
 from src.dsp_core import NodeConfigMode, NodeIds, VoiceActivityState
 from src.dsp_graph.enums import AuditionMode, InputPortRole
+from src.dsp_nodes.aec.enums import AecDelayMode, AecOperatingState
 from src.dsp_nodes.eq.eq_voice_preset.enums import VoicePitch
 from src.dsp_nodes.gate.enums import GateState
 from src.dsp_nodes.speech_gate.enums import VadBackendId
@@ -90,12 +94,40 @@ class TestWebappEnumMirrors:
                 ),
                 ("constants/settingsTransfer.ts", r"IMPORT_ACTIONS = \[(.*?)\]", ImportAction),
                 ("constants/eqPresetConstants.ts", r"type VoicePitch =([^;]+);", VoicePitch),
+                ("types/nodeChoices.ts", r"type EchoDelayMode =([^;]+);", AecDelayMode),
             ):
                 text = (SOURCE / source).read_text(encoding="utf-8")
                 listed = re.search(pattern, text, re.S)
                 assert listed is not None, pattern
                 expected = {entry.value for entry in values}
                 assert set(re.findall(r"'(\w+)'", listed.group(1))) == expected, pattern
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_single_words_match_the_backend(self) -> None:
+        """A saved answer, state or mode that the page compares with is the word of the app."""
+        try:
+            for source, words in (
+                (
+                    "workstation/profileList.ts",
+                    f"PROFILE_SKIPPED = '{UsageProfile.SKIPPED.value}';",
+                ),
+                (
+                    "workstation/serverState.ts",
+                    f"data.recorder_status === '{RecorderStatus.FINALIZING.value}'",
+                ),
+                (
+                    "constants/aecUiConstants.ts",
+                    f"STATE_IDLE = '{AecOperatingState.IDLE_NO_REF.value}';",
+                ),
+                (
+                    "review/reviewFormat.ts",
+                    f"take.environment_mode === '{RuntimeEnvironmentMode.IMPLEMENTED_ONLY.value}'",
+                ),
+            ):
+                assert words in (SOURCE / source).read_text(encoding="utf-8"), words
         except Exception:
             raise
         finally:
