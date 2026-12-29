@@ -10,7 +10,7 @@ import { syncLoopbackDevice } from '../../workstation/wsSync';
 import AecDiagCard from './AecDiagCard.vue';
 import HelpBtn from './HelpBtn.vue';
 import ParamSlider from './ParamSlider.vue';
-import type { SliderSpec } from './sliderSpec';
+import { nodeSlider } from './sliderSpec';
 import SubTabs from './SubTabs.vue';
 
 const props = defineProps<{ type: NodeId; s: NodeBaseState; adv: boolean }>();
@@ -37,21 +37,15 @@ function onRefDevice(ev: Event): void {
   void syncLoopbackDevice(v, Boolean(props.s.cancelSpeakerLoop));
 }
 
-type AecSlider = SliderSpec & { key: string };
-/** A slider of this node: `key` names the value it writes, `formatValue` how the value reads. */
-function aecSlider(spec: Omit<AecSlider, 'value' | 'text'>, fallback: number, formatValue: (value: number) => string): AecSlider {
-  const value = num(props.s[spec.key], fallback);
-  return { ...spec, value, text: formatValue(value) };
-}
 const formatMs = (value: number): string => `${value} ms`;
 
-const tailSlider = computed(() => aecSlider({ id: 'val-aec-tail', label: 'Adaptive Tail Length', help: 'aec_tail', key: 'tailMs', min: 32, max: 256, step: 8 }, 128, formatMs));
-const manualDelaySlider = computed(() => aecSlider({ id: 'val-aec-manual-delay', label: 'Manual Delay Offset', help: 'aec_delay', key: 'manualDelayMs', min: 0, max: 250, step: 1 }, 45, formatMs));
+const tailSlider = computed(() => nodeSlider(props.s, { id: 'val-aec-tail', label: 'Adaptive Tail Length', help: 'aec_tail', key: 'tailMs', min: 32, max: 256, step: 8 }, 128, formatMs));
+const manualDelaySlider = computed(() => nodeSlider(props.s, { id: 'val-aec-manual-delay', label: 'Manual Delay Offset', help: 'aec_delay', key: 'manualDelayMs', min: 0, max: 250, step: 1 }, 45, formatMs));
 const suppressionSliders = computed(() => [
-  aecSlider({ id: 'val-aec-step', label: 'PBFDAF Step Size (μ)', help: 'aec_step', key: 'stepSize', min: 0.05, max: 0.85, step: 0.05 }, 0.45, (value) => value.toFixed(2)),
-  aecSlider({ id: 'val-aec-dtd', label: 'Double-Talk Sensitivity', help: 'aec_dtd', key: 'dtdSensitivity', min: 0.1, max: 0.9, step: 0.05 }, 0.55, (value) => value.toFixed(2)),
-  aecSlider({ id: 'val-aec-res', label: 'Residual Echo Suppression', help: 'aec_res', key: 'resDepthDb', min: 0, max: 36, step: 1 }, 18, (value) => `${value} dB`),
-  aecSlider({ id: 'val-aec-floor', label: 'Spectral Gain Floor', help: 'aec_floor', key: 'gainFloorDb', min: -60, max: -6, step: 1 }, -24, (value) => `${value} dBFS`),
+  nodeSlider(props.s, { id: 'val-aec-step', label: 'PBFDAF Step Size (μ)', help: 'aec_step', key: 'stepSize', min: 0.05, max: 0.85, step: 0.05 }, 0.45, (value) => value.toFixed(2)),
+  nodeSlider(props.s, { id: 'val-aec-dtd', label: 'Double-Talk Sensitivity', help: 'aec_dtd', key: 'dtdSensitivity', min: 0.1, max: 0.9, step: 0.05 }, 0.55, (value) => value.toFixed(2)),
+  nodeSlider(props.s, { id: 'val-aec-res', label: 'Residual Echo Suppression', help: 'aec_res', key: 'resDepthDb', min: 0, max: 36, step: 1 }, 18, (value) => `${value} dB`),
+  nodeSlider(props.s, { id: 'val-aec-floor', label: 'Spectral Gain Floor', help: 'aec_floor', key: 'gainFloorDb', min: -60, max: -6, step: 1 }, -24, (value) => `${value} dBFS`),
 ]);
 </script>
 

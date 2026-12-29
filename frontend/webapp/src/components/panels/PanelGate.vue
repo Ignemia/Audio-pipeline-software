@@ -8,7 +8,7 @@ import GateLiveCard from './GateLiveCard.vue';
 import ChipLabel from './ChipLabel.vue';
 import HelpBtn from './HelpBtn.vue';
 import ParamSlider from './ParamSlider.vue';
-import type { SliderSpec } from './sliderSpec';
+import { nodeSlider } from './sliderSpec';
 import SubTabs from './SubTabs.vue';
 
 const props = defineProps<{ type: NodeId; s: NodeBaseState; adv: boolean }>();
@@ -18,18 +18,12 @@ const val = (ev: Event): string => (ev.target as HTMLInputElement).value;
 const LOOKAHEAD_BASIC_MS = [0, 5, 10, 20, 40];
 const lookaheadLabel = (ms: number): string => (ms <= 0 ? 'Off' : `${ms} ms`);
 
-type GateSlider = SliderSpec & { key: string };
-/** A slider of this node: `key` names the value it writes, `formatValue` how the value reads. */
-function gateSlider(spec: Omit<GateSlider, 'value' | 'text'>, fallback: number, formatValue: (value: number) => string): GateSlider {
-  const value = n(props.s[spec.key], fallback);
-  return { ...spec, value, text: formatValue(value) };
-}
 const formatWholeHz = (value: number): string => `${Math.round(value)} Hz`;
 
 const sidechainSliders = computed(() => [
-  gateSlider({ id: 'val-gate-rms-win', label: 'RMS Integration Window', key: 'rmsWindowMs', min: 2, max: 50, step: 0.5 }, 15, (value) => `${value.toFixed(1)} ms`),
-  gateSlider({ id: 'val-gate-sc-hpf', label: 'Sidechain High-Pass', key: 'sidechainHpfHz', min: 20, max: 500, step: 10 }, 250, formatWholeHz),
-  gateSlider({ id: 'val-gate-sc-lpf', label: 'Sidechain Low-Pass', key: 'sidechainLpfHz', min: 1500, max: 20000, step: 100 }, 4500, formatWholeHz),
+  nodeSlider(props.s, { id: 'val-gate-rms-win', label: 'RMS Integration Window', key: 'rmsWindowMs', min: 2, max: 50, step: 0.5 }, 15, (value) => `${value.toFixed(1)} ms`),
+  nodeSlider(props.s, { id: 'val-gate-sc-hpf', label: 'Sidechain High-Pass', key: 'sidechainHpfHz', min: 20, max: 500, step: 10 }, 250, formatWholeHz),
+  nodeSlider(props.s, { id: 'val-gate-sc-lpf', label: 'Sidechain Low-Pass', key: 'sidechainLpfHz', min: 1500, max: 20000, step: 100 }, 4500, formatWholeHz),
 ]);
 
 function onBasicThresh(ev: Event): void {

@@ -1,3 +1,6 @@
+import type { NodeBaseState } from '../../types/pipeline';
+import { num } from '../../workstation/apiValues';
+
 /** What a ParamSlider shows. */
 export interface SliderSpec {
   /** Element id of the value readout. */
@@ -11,4 +14,18 @@ export interface SliderSpec {
   step: number;
   /** The value in words. */
   text: string;
+}
+
+/** A slider that writes one value of a node. */
+export type NodeSliderSpec = SliderSpec & { key: string };
+
+/** The slider of a node's value: `key` names the value it writes, `formatValue` how the value reads. */
+export function nodeSlider(
+  state: NodeBaseState,
+  spec: Omit<NodeSliderSpec, 'value' | 'text'>,
+  fallback: number,
+  formatValue: (value: number) => string,
+): NodeSliderSpec {
+  const value = num(state[spec.key], fallback);
+  return { ...spec, value, text: formatValue(value) };
 }
