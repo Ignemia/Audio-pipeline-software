@@ -77,8 +77,8 @@ function pinClasses(pin: PinId): Record<string, boolean> {
 const monitorTitle = computed(() => {
   if (props.locked) return LOCKED_NODE_TEXT.card;
   return props.monitored
-    ? 'Applied to monitor — Click to exclude from general monitor'
-    : 'Not applied to monitor — Click to include in general monitor';
+    ? 'Applied to monitor — Click to exclude from the monitor'
+    : 'Not applied to monitor — Click to include in the monitor';
 });
 
 // The level bar is uncovered from the left as the sound gets louder.
@@ -151,7 +151,7 @@ function onCardClick(ev: MouseEvent): void {
             <path class="ra-hp-cups" d="M1.4 6.7h2v4h-.6A1.4 1.4 0 0 1 1.4 9.3ZM10.6 6.7h-2v4h.6a1.4 1.4 0 0 0 1.4-1.4Z"></path>
           </svg>
         </button>
-        <span class="ra-node-title">{{ meta.cardTitle }}</span>
+        <span class="ra-node-title">{{ meta.title }}</span>
       </div>
       <span v-if="locked" class="ra-node-locked-badge">LOCKED</span>
       <span v-else-if="faultState !== 'ok'" class="ra-node-fault-badge" :class="[`is-${faultState}`, { 'is-wide': faultBadge.length > WIDE_BADGE }]" :title="faultTooltip">{{ faultBadge }}</span>

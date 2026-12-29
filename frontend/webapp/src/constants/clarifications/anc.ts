@@ -33,9 +33,9 @@ export const ANC_CLARIFICATIONS = {
   anc_filter_phase: {
     title: 'Fine Phase Alignment',
     desc: 'Fine-tunes phase offset to achieve exact 180° inverted destructive wave cancellation at the subtraction junction.',
-    higher: 'Adjust until ambient noise nulls out completely on the audition monitor.',
+    higher: 'Adjust until ambient noise nulls out completely on the monitor.',
     lower: 'Misalignment causes comb filtering or incomplete cancellation.',
-    suggestions: 'Listen via Audition monitor while adjusting to find the acoustic null point.'
+    suggestions: 'Listen on the monitor while adjusting to find the acoustic null point.'
   },
   anc_filter_leak: {
     title: 'Voice Bleed Protection',

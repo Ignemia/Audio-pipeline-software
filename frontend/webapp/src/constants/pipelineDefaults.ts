@@ -53,18 +53,18 @@ export const CANONICAL_MAIN_CHAIN: readonly NodeId[] = [
 export const DEFAULT_CHAIN: readonly NodeId[] = CANONICAL_MAIN_CHAIN.filter((id) => id !== 'anc_filter');
 
 export const NODE_CATALOG_META: Record<NodeId, NodeMeta> = {
-  input: { id: 'input', title: 'Mic Input', cardTitle: 'Mic Input', category: 'io', pins: 'out', removable: false },
-  anc_input: { id: 'anc_input', title: 'ANC Mic Input', cardTitle: 'ANC Mic Input', category: 'io', pins: 'out', removable: true },
-  anc_filter: { id: 'anc_filter', title: 'ANC Filter', cardTitle: 'ANC Filter', category: 'filter', pins: 'two-in', removable: true },
-  aec: { id: 'aec', title: 'Echo Cancellation', cardTitle: 'Echo Cancellation', category: 'echo', pins: 'in-out', removable: true },
-  gate: { id: 'gate', title: 'Noise Gate', cardTitle: 'Noise Gate', category: 'dynamics', pins: 'in-out', removable: true },
-  speech_gate: { id: 'speech_gate', title: 'Speech Gate (VAD)', cardTitle: 'Speech Gate', category: 'ai', pins: 'in-out', removable: true },
-  denoise: { id: 'denoise', title: 'AI Denoise', cardTitle: 'AI Denoise', category: 'ai', pins: 'in-out', removable: true },
-  hpf: { id: 'hpf', title: 'High-Pass Filter', cardTitle: 'High-Pass', category: 'filter', pins: 'in-out', removable: true },
-  comp: { id: 'comp', title: 'Compressor', cardTitle: 'Compressor', category: 'dynamics', pins: 'in-out', removable: true },
-  eq: { id: 'eq', title: 'Graphic EQ', cardTitle: 'Graphic EQ', category: 'filter', pins: 'in-out', removable: true },
-  limiter: { id: 'limiter', title: 'Peak Limiter', cardTitle: 'Limiter', category: 'dynamics', pins: 'in-out', removable: true },
-  output: { id: 'output', title: 'Virtual Output', cardTitle: 'Virtual Cable', category: 'io', pins: 'in', removable: false },
+  input: { id: 'input', title: 'Mic Input', category: 'io', pins: 'out', removable: false },
+  anc_input: { id: 'anc_input', title: 'ANC Mic Input', category: 'io', pins: 'out', removable: true },
+  anc_filter: { id: 'anc_filter', title: 'ANC Filter', category: 'filter', pins: 'two-in', removable: true },
+  aec: { id: 'aec', title: 'Echo Cancellation', category: 'echo', pins: 'in-out', removable: true },
+  gate: { id: 'gate', title: 'Noise Gate', category: 'dynamics', pins: 'in-out', removable: true },
+  speech_gate: { id: 'speech_gate', title: 'Speech Gate (VAD)', category: 'ai', pins: 'in-out', removable: true },
+  denoise: { id: 'denoise', title: 'AI Denoise', category: 'ai', pins: 'in-out', removable: true },
+  hpf: { id: 'hpf', title: 'High-Pass Filter', category: 'filter', pins: 'in-out', removable: true },
+  comp: { id: 'comp', title: 'Compressor', category: 'dynamics', pins: 'in-out', removable: true },
+  eq: { id: 'eq', title: 'Graphic EQ', category: 'filter', pins: 'in-out', removable: true },
+  limiter: { id: 'limiter', title: 'Peak Limiter', category: 'dynamics', pins: 'in-out', removable: true },
+  output: { id: 'output', title: 'Virtual Output', category: 'io', pins: 'in', removable: false },
 };
 
 /** The settings every node starts with. */

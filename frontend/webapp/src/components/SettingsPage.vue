@@ -61,7 +61,7 @@ const panelOf = (id: SettingsSection): Record<string, string> => tabPanelAttrs(h
           <b>Listening and recording</b>
           <p>In the graph view, the headphones button plays the sound live. The record button captures the raw
             microphone and the filtered sound side by side while you keep listening. To feed Discord, OBS or Zoom, open the
-            <b>Virtual Cable</b> node and pick a virtual input under <b>Stream Into Virtual Input</b>.</p>
+            <b>Virtual Output</b> node and pick a virtual input under <b>Stream Into Virtual Input</b>.</p>
         </div>
       </div>
       <div v-show="isShown('devices') || isShown('buffer')" class="ra-settings-column">

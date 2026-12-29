@@ -142,7 +142,6 @@ export type NodeCategory = 'io' | 'dynamics' | 'echo' | 'filter' | 'ai';
 export interface NodeMeta {
   id: NodeId;
   title: string;
-  cardTitle: string;
   category: NodeCategory;
   pins: NodePinLayout;
   removable: boolean;

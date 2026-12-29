@@ -26,8 +26,8 @@ const missing = computed(() => missingTakeReason());
 const isA = computed(() => review.activeTrack === ReviewConstants.TRACK_A);
 /** What was heard while the take was recorded, named as in the status bar. */
 const heard = computed(() => heardNameOf(take.value?.audition_mode, take.value?.selected_node_ids, take.value?.audition_label));
-const target = computed(() => heard.value || 'Selected Filter');
-const trackBName = computed(() => `${heard.value || 'Selected Monitor Output'}${take.value && isTestTake(take.value) ? ` · [${TEST_ENVIRONMENT_TAG}]` : ''}`);
+const target = computed(() => heard.value || 'Monitored Sound');
+const trackBName = computed(() => `${heard.value || 'Monitored Sound'}${take.value && isTestTake(take.value) ? ` · [${TEST_ENVIRONMENT_TAG}]` : ''}`);
 /** True while the part is on the page. */
 const shows = (id: ReviewPart): boolean => !isSplitCompare.value || part.value === id;
 /** The attributes of a part that is shown as a tab panel. */

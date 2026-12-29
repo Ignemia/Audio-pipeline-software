@@ -37,8 +37,8 @@ function settingName(key: string): string {
 
 /** The name of a part of the settings: a node by its card title, anything else by its key. */
 function partName(key: string): string {
-  const node = (NODE_CATALOG_META as Record<string, { cardTitle: string } | undefined>)[key];
-  return node?.cardTitle ?? settingName(key);
+  const node = (NODE_CATALOG_META as Record<string, { title: string } | undefined>)[key];
+  return node?.title ?? settingName(key);
 }
 
 /** How many fields had each result. */
