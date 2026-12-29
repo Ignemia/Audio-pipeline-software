@@ -347,16 +347,21 @@ class RuntimeLog:
 
     @staticmethod
     def s_Shutdown() -> ServiceResult[int]:
-        """Final push: stop the thread, write everything, restore hooks, disable the log."""
+        """Final push: stop the thread, write everything, restore hooks, disable the log.
+
+        An error when the write failed or the thread did not end in time.
+        """
         try:
             with RuntimeLog.__c_state_lock:
                 if RuntimeLog.__c_buffer is None:
                     return ServiceResult.s_Ok(0, "Runtime log not configured")
-                RuntimeLog.__c_worker.m_stop(RuntimeLog.JOIN_TIMEOUT_S)
+                has_ended = RuntimeLog.__c_worker.m_stop(RuntimeLog.JOIN_TIMEOUT_S)
                 result = RuntimeLog.s_Flush()
                 RuntimeLog.__c_hooks.m_remove()
                 RuntimeLog.__c_buffer = None
                 RuntimeLog.__c_writer = None
+                if result.m_is_ok() and not has_ended:
+                    return ServiceResult.s_Err(DiagnosticsConstants.MSG_LOG_THREAD_STUCK)
                 return result
         except Exception as exc:
             return ServiceResult.s_Err(f"Runtime log shutdown failed: {exc}")

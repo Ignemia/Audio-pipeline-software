@@ -9,8 +9,9 @@ from pathlib import Path
 
 import pytest
 
-from src.diagnostics import RuntimeEventCategory, RuntimeLog, RuntimeLogBuffer
+from src.diagnostics import DiagnosticsConstants, RuntimeEventCategory, RuntimeLog, RuntimeLogBuffer
 from src.diagnostics.runtime_log import runtime_log
+from src.diagnostics.runtime_log_flush_worker import RuntimeLogFlushWorker
 from src.dsp_core import DspLogSeverity
 
 
@@ -118,6 +119,24 @@ class TestRuntimeLog:
         except Exception:
             raise
         finally:
+            RuntimeLog.s_Shutdown()
+
+    def test_a_log_thread_that_does_not_end_is_an_error(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """NEW-67: the last lines are written, but the close is not called clean."""
+        try:
+            RuntimeLog.s_Configure(True, tmp_path / "logs", flush_interval_s=300.0)
+            RuntimeLog.s_Info("buffered until exit")
+            monkeypatch.setattr(RuntimeLogFlushWorker, "m_stop", lambda *_args: False)
+            closed = RuntimeLog.s_Shutdown()
+            assert closed.m_get_message() == DiagnosticsConstants.MSG_LOG_THREAD_STUCK
+            assert closed.m_is_err()
+            assert "buffered until exit" in self.c_ReadAll(tmp_path / "logs")
+        except Exception:
+            raise
+        finally:
+            monkeypatch.undo()
             RuntimeLog.s_Shutdown()
 
     def test_unhandled_thread_exception_logged_as_critical(
