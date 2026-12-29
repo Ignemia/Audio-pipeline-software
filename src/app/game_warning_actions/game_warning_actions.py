@@ -1,8 +1,9 @@
 """What the game warning reads from the running app, and what its buttons change."""
 
 from src.app.application_launcher import ApplicationLauncher
+from src.app.denoise_node_lookup import DenoiseNodeLookup
 from src.config import SettingsJsonKeys
-from src.dsp_core import IFixedModelNode, NodeIds
+from src.dsp_core import NodeIds
 from src.dsp_inference import (
     InferenceDeviceKey,
     ModelAssetCatalog,
@@ -22,6 +23,7 @@ class GameWarningActions:
         try:
             self.__m_launcher: ApplicationLauncher = launcher
             self.__m_models: ModelAssetLocator = models or ModelAssetLocator()
+            self.__m_nodes: DenoiseNodeLookup = DenoiseNodeLookup(launcher.m_get_graph())
         except Exception as exc:
             raise RuntimeError("Failed to initialize GameWarningActions") from exc
         finally:
@@ -30,8 +32,8 @@ class GameWarningActions:
     def m_is_demanding_beside_games(self) -> bool:
         """Return True while a demanding model shares the graphics card with games."""
         try:
-            node = self.__m_launcher.m_get_graph().m_get_node(NodeIds.DENOISE).m_get_data()
-            if not isinstance(node, IFixedModelNode) or not node.m_is_on_game_card():
+            node = self.__m_nodes.m_get_fixed_model_node()
+            if node is None or not node.m_is_on_game_card():
                 return False
             return node.m_is_demanding()
         except Exception:

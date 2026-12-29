@@ -10,6 +10,7 @@ from src.app.cli_argument_parser_service import CliArgumentParserService
 from src.app.console_notice import ConsoleNotice
 from src.app.default_pipeline_catalog import DefaultPipelineCatalog
 from src.app.denoise_api_wiring import DenoiseApiWiring
+from src.app.denoise_node_lookup import DenoiseNodeLookup
 from src.app.denoise_supervisor import DenoiseSupervisor
 from src.app.diagnostics_bootstrapper import DiagnosticsBootstrapper
 from src.app.enums import AppExitCode, GameSessionState, GameWarningAction
@@ -51,6 +52,7 @@ __all__ = [
     "LauncherConstants",
     "MainEntryPoint",
     "DenoiseApiWiring",
+    "DenoiseNodeLookup",
     "SettingsApiWiring",
     "SpectrumBootstrapper",
     "SpeechGateApiWiring",

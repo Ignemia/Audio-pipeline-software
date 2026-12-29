@@ -1,7 +1,8 @@
 """Composition helper registering the denoise status route."""
 
 from src.api import ApiRouter, DenoiseController
-from src.dsp_core import DenoiseStatus, IDenoiseStatusSource, NodeIds
+from src.app.denoise_node_lookup import DenoiseNodeLookup
+from src.dsp_core import DenoiseStatus
 from src.dsp_graph import AudioGraphService
 from src.dsp_inference import InferenceDeviceCatalog, InworldRuntimeProbe
 from src.dsp_nodes.denoise import DenoiseConstants, DenoiseHealth
@@ -14,8 +15,8 @@ class DenoiseApiWiring:
     def s_RetryLoadAndGetNodeStatus(graph: AudioGraphService) -> dict[str, object]:
         """Let the live node retry a missing model, then return its report or "not built"."""
         try:
-            node = graph.m_get_node(NodeIds.DENOISE).m_get_data()
-            if not isinstance(node, IDenoiseStatusSource):
+            node = DenoiseNodeLookup(graph).m_get_status_source()
+            if node is None:
                 return DenoiseStatus(
                     DenoiseHealth.NOT_BUILT.value, DenoiseConstants.MSG_NOT_BUILT
                 ).m_to_dict()

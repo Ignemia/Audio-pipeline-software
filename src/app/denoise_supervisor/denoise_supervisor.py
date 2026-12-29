@@ -5,6 +5,7 @@ import time
 from src.app.app_restart_constants import AppRestartConstants
 from src.app.app_restart_service import AppRestartService
 from src.app.application_launcher import ApplicationLauncher
+from src.app.denoise_node_lookup import DenoiseNodeLookup
 from src.app.game_warning_actions import GameWarningActions
 from src.app.game_warning_constants import GameWarningConstants
 from src.app.game_warning_policy import GameWarningPolicy
@@ -13,7 +14,7 @@ from src.app.game_warning_window import GameWarningWindow
 from src.app.running_game_detector import RunningGameDetector
 from src.common import PeriodicWorker
 from src.diagnostics import RuntimeLog
-from src.dsp_core import AudioNode, IDenoiseStatusSource, IFixedModelNode, NodeIds
+from src.dsp_core import AudioNode, NodeIds
 from src.dsp_nodes.denoise import DenoiseParamKeys
 
 
@@ -39,6 +40,7 @@ class DenoiseSupervisor:
         try:
             self.__m_launcher: ApplicationLauncher = launcher
             self.__m_can_restart: bool = can_restart
+            self.__m_nodes: DenoiseNodeLookup = DenoiseNodeLookup(launcher.m_get_graph())
             self.__m_restart: AppRestartService = restart or AppRestartService(
                 save=self.__m_save,
                 stop=lambda: launcher.m_stop().m_is_ok(),
@@ -110,7 +112,7 @@ class DenoiseSupervisor:
     def __m_watch_game(self) -> bool:
         """Look for a game once a model runs; True when a warning opened."""
         try:
-            if not self.__m_has_model():
+            if self.__m_nodes.m_get_engine_id() is None:
                 return False  # looking now would miss the game start later
             return self.__m_warning.m_tick()
         except Exception:
@@ -150,29 +152,10 @@ class DenoiseSupervisor:
     def __m_report_problem(self, message: str) -> bool:
         """Put the reason into the node status, where the panel reads it."""
         try:
-            node = self.__m_get_node()
-            if not isinstance(node, IDenoiseStatusSource):
+            node = self.__m_nodes.m_get_status_source()
+            if node is None:
                 return False
             return node.m_set_restart_problem(message)
-        except Exception:
-            return False
-        finally:
-            pass
-
-    def __m_get_node(self) -> AudioNode | None:
-        """Return the live denoise node."""
-        try:
-            return self.__m_launcher.m_get_graph().m_get_node(self.NODE_ID).m_get_data()
-        except Exception:
-            return None
-        finally:
-            pass
-
-    def __m_has_model(self) -> bool:
-        """Return True while a model runs."""
-        try:
-            node = self.__m_get_node()
-            return isinstance(node, IFixedModelNode) and node.m_get_engine_id() is not None
         except Exception:
             return False
         finally:
@@ -184,8 +167,8 @@ class DenoiseSupervisor:
         An open settings popup previews its choice on the live node; only a saved one counts.
         """
         try:
-            node = self.__m_get_node()
-            if not isinstance(node, IFixedModelNode):
+            node = self.__m_nodes.m_get_fixed_model_node()
+            if node is None:
                 return None
             document = self.__m_launcher.m_get_state_store().m_get_document_snapshot()
             settings = document.m_get_nodes().get(self.NODE_ID)
