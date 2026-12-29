@@ -14,6 +14,7 @@ from src.dsp_nodes.denoise import DenoiseConstants
 from src.hardware import HardwareFactReader, HardwareReportService
 from src.win32 import ComputerFacts
 from tests.support.stub_device_catalog import StubDeviceCatalog
+from tests.support.stub_gpu_adapter_probe import StubGpuAdapterProbe
 
 
 class TestHardwareReport:
@@ -222,6 +223,31 @@ class TestHardwareReport:
         try:
             assert ComputerFacts.s_GetMemoryMb() > 0
             assert ComputerFacts.s_GetCoreClasses() and ComputerFacts.s_GetProcessorName()
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_a_failed_look_at_the_cards_is_not_no_card(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """Nobody could look: the rating is unknown, where an empty computer is rated low."""
+        try:
+            monkeypatch.setattr(ComputerFacts, "s_GetCoreClasses", lambda: (0,) * 8)
+            monkeypatch.setattr(ComputerFacts, "s_GetMemoryMb", lambda: 16000)
+            monkeypatch.setattr(ComputerFacts, "s_GetProcessorName", lambda: "Ryzen 5 3600")
+            ratings: list[object] = []
+            for is_broken in (False, True):
+                devices = StubDeviceCatalog(())
+                monkeypatch.setattr(
+                    StubGpuAdapterProbe, "m_has_failed", lambda _probe, broken=is_broken: broken
+                )
+                service = HardwareReportService(
+                    HardwareFactReader(devices, is_windows=True), lambda: ()
+                )
+                assert service.m_check()
+                ratings.append(service.m_get_report()["graphics_rating"])
+            assert ratings == ["low", "unknown"]
         except Exception:
             raise
         finally:

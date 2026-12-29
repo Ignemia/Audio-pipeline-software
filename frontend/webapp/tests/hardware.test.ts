@@ -50,6 +50,15 @@ test('what is not known says so', () => {
   assert.deepEqual([7990, 15800, 32450].map(memoryText), ['8 GB', '16 GB', '32 GB']);
 });
 
+test('a look that failed is not "no graphics card"', async () => {
+  for (const [rating, words] of [['unknown', /Graphics\s*Unknown/], ['low', /Graphics\s*None found/]] as const) {
+    hardwareStore.report = readHardwareReport({ ...REPORT, graphics: [], graphics_rating: rating });
+    const { page, unmount } = mountComponent(RaSettingsComputer);
+    assert.match(page.textContent, words);
+    unmount();
+  }
+});
+
 test('the hint is only for the chosen model on its device', () => {
   denoiseStore.status = { devices: DEVICES, models: [], inworld: {}, npu: {}, node: {} } as unknown as typeof denoiseStore.status;
   hardwareStore.report = readHardwareReport(REPORT);

@@ -17,7 +17,7 @@ const lowMemory = computed(() => report.value?.warnings.find((warning) => warnin
     <div v-else-if="report?.state === 'ready'" class="ra-computer">
       <div class="ra-computer__row"><span>Class</span><b id="ra-computer-tier">{{ report.tier ? TIER_NAMES[report.tier] : UNKNOWN_PART }}</b></div>
       <div class="ra-computer__row"><span>Processor</span><b>{{ processorText(report.processorName, report.cores) }}</b></div>
-      <div class="ra-computer__row"><span>Graphics</span><b><span v-for="(card, index) in cards" :key="index" class="ra-computer__card">{{ card }}</span><template v-if="cards.length === 0">None found</template></b></div>
+      <div class="ra-computer__row"><span>Graphics</span><b><span v-for="(card, index) in cards" :key="index" class="ra-computer__card">{{ card }}</span><template v-if="cards.length === 0">{{ report.graphicsKnown ? 'None found' : UNKNOWN_PART }}</template></b></div>
       <div class="ra-computer__row"><span>Memory</span><b>{{ memoryText(report.memoryMb) }}</b></div>
     </div>
     <div v-else class="ra-computer">The app could not read the parts of this PC. Everything else works as usual.</div>

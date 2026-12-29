@@ -19,3 +19,5 @@ class HardwareConstants:
 
     THREAD_NAME: str = "hardware-report"
     MSG_READ_FAILED: str = "The parts of this computer cannot be read"
+    MSG_JUDGE_FAILED: str = "The models cannot be judged for this computer"
+    MSG_WARNINGS_FAILED: str = "The hardware warnings cannot be listed"

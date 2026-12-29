@@ -3,7 +3,7 @@
 from collections.abc import Callable
 
 from src.common import WorkerThread
-from src.diagnostics import RuntimeLog
+from src.diagnostics import FirstErrorLog, RuntimeEventCategory, RuntimeLog
 from src.dsp_core import ModelSpeedResult, NodeIds, ServiceResult
 from src.dsp_inference import InferenceDeviceInfo
 from src.dsp_nodes.denoise import DenoiseConstants, DenoiseEngineId, DenoiseModelMatrix
@@ -39,6 +39,8 @@ class HardwareReportService:
             self.__m_read_speeds: Callable[[], tuple[ModelSpeedResult, ...]] = read_speeds
             self.__m_facts: HardwareFacts = HardwareFacts()
             self.__m_state: ReportState = ReportState.CHECKING
+            # a page asks again and again: each kind of error is logged once
+            self.__m_errors: FirstErrorLog = FirstErrorLog(RuntimeEventCategory.LIFECYCLE)
             self.__m_thread: WorkerThread = WorkerThread(
                 HardwareConstants.THREAD_NAME, self.m_check
             )
@@ -79,7 +81,8 @@ class HardwareReportService:
                 for device in (InferenceDeviceInfo.s_Processor(), *(facts.m_graphics or ()))
                 for model in DenoiseModelMatrix.s_ModelsFor(device)
             ]
-        except Exception:
+        except Exception as exc:
+            self.__m_errors.m_report(HardwareConstants.MSG_JUDGE_FAILED, exc)
             return []
         finally:
             pass
@@ -114,7 +117,8 @@ class HardwareReportService:
                     )
                 )
             return warnings
-        except Exception:
+        except Exception as exc:
+            RuntimeLog.s_Error(HardwareConstants.MSG_WARNINGS_FAILED, exc=exc)
             return []
         finally:
             pass

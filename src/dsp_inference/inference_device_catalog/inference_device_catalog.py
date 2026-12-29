@@ -25,6 +25,7 @@ class InferenceDeviceCatalog:
         try:
             self.__m_adapters: GpuAdapterProbe = adapter_probe or GpuAdapterProbe()
             self.__m_npu: NpuProbe = npu_probe or NpuProbe()
+            self.__m_has_failed: bool = False  # the last listing of the cards broke off
             self.__m_is_apple: bool = (
                 InferenceDeviceCatalog.s_IsApple() if is_apple is None else is_apple
             )
@@ -93,6 +94,7 @@ class InferenceDeviceCatalog:
     def __m_cards(self) -> list[InferenceDeviceInfo]:
         """Return every graphics card; equal cards are numbered in bus order."""
         try:
+            self.__m_has_failed = False
             adapters = self.__m_adapters.m_list_adapters()
             game_card = InferenceDeviceCatalog.c_GameCard(adapters)
             cards: list[InferenceDeviceInfo] = []
@@ -116,6 +118,7 @@ class InferenceDeviceCatalog:
                 )
             return cards
         except Exception as exc:
+            self.__m_has_failed = True
             DspLog.s_Warning(
                 InferenceConstants.MSG_DEVICES_FAILED,
                 InferenceConstants.LOG_COMPONENT,
@@ -157,6 +160,23 @@ class InferenceDeviceCatalog:
                 error=str(exc),
             )
             return (InferenceDeviceInfo.s_Processor(),)
+        finally:
+            pass
+
+    def m_list_graphics(self) -> tuple[InferenceDeviceInfo, ...] | None:
+        """Return the graphics cards, or None when nobody could look: that is not "no card"."""
+        try:
+            cards = tuple(item for item in self.m_list() if item.m_is_graphics())
+            if not cards and (self.__m_has_failed or self.__m_adapters.m_has_failed()):
+                return None
+            return cards
+        except Exception as exc:
+            DspLog.s_Warning(
+                InferenceConstants.MSG_DEVICES_FAILED,
+                InferenceConstants.LOG_COMPONENT,
+                error=str(exc),
+            )
+            return None
         finally:
             pass
 

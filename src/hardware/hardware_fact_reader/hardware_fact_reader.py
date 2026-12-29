@@ -40,7 +40,7 @@ class HardwareFactReader:
             classes = self.__m_computer.s_GetCoreClasses()
             fast_cores = classes.count(max(classes)) if classes else 0
             name = self.__m_computer.s_GetProcessorName()
-            cards = tuple(card for card in self.__m_devices.m_list() if card.m_is_graphics())
+            cards = self.__m_devices.m_list_graphics()  # None: nobody could look
             return HardwareFacts(
                 ProcessorFacts(name, len(classes), fast_cores, threads),
                 cards,

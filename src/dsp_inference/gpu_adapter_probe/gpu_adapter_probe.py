@@ -18,6 +18,25 @@ class GpuAdapterProbe:
     SLOT_ENUM_ADAPTERS1: int = 12
     SLOT_GET_DESC1: int = 10
 
+    def __init__(self) -> None:
+        """Nothing has been listed yet."""
+        try:
+            self.__m_has_failed: bool = False
+        except Exception as exc:
+            raise RuntimeError("Failed to initialize GpuAdapterProbe") from exc
+        finally:
+            pass
+
+    def m_has_failed(self) -> bool:
+        """Return True when the last listing could not look, so its empty answer says nothing.
+        """
+        try:
+            return self.__m_has_failed
+        except Exception:
+            return True
+        finally:
+            pass
+
     @staticmethod
     def c_VendorFromPciId(vendor_id: int) -> GpuVendor:
         """Map a PCI vendor id."""
@@ -100,11 +119,16 @@ class GpuAdapterProbe:
         factory = ctypes.c_void_p()
         found: list[GpuAdapterInfo] = []
         try:
+            self.__m_has_failed = False
             if sys.platform != "win32":
                 return ()
             dxgi = ctypes.windll.dxgi
             guid = GuidStruct.s_FromUuidStr(InferenceConstants.DXGI_IID_FACTORY1)
             if dxgi.CreateDXGIFactory1(ctypes.byref(guid), ctypes.byref(factory)) != 0:
+                self.__m_has_failed = True
+                DspLog.s_Warning(
+                    InferenceConstants.MSG_ADAPTERS_FAILED, InferenceConstants.LOG_COMPONENT
+                )
                 return ()
             for index in range(InferenceConstants.DXGI_MAX_ADAPTERS):
                 adapter = ctypes.c_void_p()
@@ -127,6 +151,7 @@ class GpuAdapterProbe:
                 InferenceConstants.LOG_COMPONENT,
                 error=str(exc),
             )
+            self.__m_has_failed = not found
             return GpuAdapterProbe.c_WithoutCopies(found)
         finally:
             ComMethodCaller.s_ReleaseCom(factory)

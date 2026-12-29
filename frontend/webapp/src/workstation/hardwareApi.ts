@@ -43,6 +43,8 @@ export interface HardwareReport {
   processorName: string;
   cores: number;
   graphics: GraphicsCard[];
+  /** False when the app could not look for graphics cards: an empty list says nothing then. */
+  graphicsKnown: boolean;
   memoryMb: number;
   warnings: HardwareWarning[];
 }
@@ -70,6 +72,7 @@ export function readHardwareReport(data: Record<string, unknown>): HardwareRepor
     processorName: text(processor.name),
     cores: num(processor.cores),
     graphics: list(data.graphics).map((card) => ({ key: text(card.key), name: text(card.name), memoryMb: num(card.memory_mb) })),
+    graphicsKnown: data.graphics_rating !== 'unknown',
     memoryMb: num(data.memory_mb),
     warnings: list(data.warnings).map(readWarning),
   };
