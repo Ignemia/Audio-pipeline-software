@@ -105,5 +105,6 @@ class WasapiLoopbackConstants:
         "so the echo canceller does not listen to it"
     )
     MSG_SCAN_FAIL: str = "Windows could not list the speakers: {code}"
+    MSG_SCAN_ERROR: str = "WASAPI render scan error: {error}"
     MSG_CAPTURE_RUNNING: str = "Speaker capture for echo cancelling is running"
 

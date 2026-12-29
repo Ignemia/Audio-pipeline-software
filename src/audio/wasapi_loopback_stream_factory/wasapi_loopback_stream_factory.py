@@ -26,7 +26,9 @@ class WasapiLoopbackStreamFactory(ILoopbackStreamFactory):
         try:
             return self.__m_enumerator.m_enumerate_render_devices()
         except Exception as exc:
-            return ServiceResult.s_Err(f"WASAPI render scan error: {exc}", data=[])
+            return ServiceResult.s_Err(
+                WasapiLoopbackConstants.MSG_SCAN_ERROR.format(error=exc), data=[]
+            )
         finally:
             pass
 

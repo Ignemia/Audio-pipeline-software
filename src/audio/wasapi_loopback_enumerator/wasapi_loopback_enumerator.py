@@ -80,7 +80,9 @@ class WasapiLoopbackEnumerator:
                     WasapiComVtableCaller.s_ReleaseCom(coll_ptr)
                     WasapiComVtableCaller.s_ReleaseCom(enum_ptr)
         except Exception as exc:
-            return ServiceResult.s_Err(f"WASAPI render scan error: {exc}", data=[])
+            return ServiceResult.s_Err(
+                WasapiLoopbackConstants.MSG_SCAN_ERROR.format(error=exc), data=[]
+            )
         finally:
             pass
 
@@ -93,7 +95,9 @@ class WasapiLoopbackEnumerator:
                 WasapiLoopbackConstants.MSG_SCAN_FAIL.format(code=code), data=[]
             )
         except Exception as exc:
-            return ServiceResult.s_Err(f"WASAPI render scan error: {exc}", data=[])
+            return ServiceResult.s_Err(
+                WasapiLoopbackConstants.MSG_SCAN_ERROR.format(error=exc), data=[]
+            )
         finally:
             pass
 

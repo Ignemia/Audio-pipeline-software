@@ -1,6 +1,7 @@
 """Encapsulated controller error messages and status labels."""
 
 from src.config import SettingsSchemaConstants, StateStoreConstants
+from src.dsp_graph import AuditionConstants
 
 
 class ControllerConstants:
@@ -24,12 +25,12 @@ class ControllerConstants:
     MSG_FLAG_NOT_BOOL: str = SettingsSchemaConstants.MSG_FLAG_NOT_BOOL
     MSG_DEVICE_ID_STR_REQ: str = "Field 'device_id' must be a string"
     MSG_GRAPH_RETRIEVED: str = "Graph retrieved"
-    MSG_EDGES_LIST_REQ: str = "Field 'edges' must be a list of edge objects"
+    MSG_EDGES_LIST_REQ: str = SettingsSchemaConstants.MSG_INVALID_EDGES_LIST
     MSG_EDGE_OBJ_REQ: str = "Each edge entry must be a JSON object"
     MSG_PARAMS_OBJ_REQ: str = "Field 'params' must be a JSON object"
     MSG_AUDITION_STATE: str = "Audition state"
     MSG_AUDITION_ARG_REQ: str = "Provide 'selected_node_ids' (list) or 'node_id' (str)"
-    MSG_AUDITION_UPDATED: str = "Audition selection updated"
+    MSG_AUDITION_UPDATED: str = AuditionConstants.MSG_AUDITION_UPDATED
     MSG_NODE_RETRIEVED: str = "Node retrieved"
     MSG_TELEMETRY_SNAPSHOT: str = "Telemetry snapshot"
     MSG_RECORDINGS_LISTED: str = "Recordings listed"
@@ -37,7 +38,7 @@ class ControllerConstants:
     MSG_LAYOUT_UPDATED: str = "Layout updated"
     MSG_LAYOUT_EMPTY: str = "Provide at least one of 'node_positions', 'active_nodes', or 'ui'"
     MSG_INVALID_POSITIONS: str = SettingsSchemaConstants.MSG_INVALID_POSITION_MAP
-    MSG_INVALID_ACTIVE_NODES: str = "Field 'active_nodes' must be a list of node IDs"
+    MSG_INVALID_ACTIVE_NODES: str = SettingsSchemaConstants.MSG_INVALID_ACTIVE_NODES
     MSG_INVALID_UI_OBJ: str = "Field 'ui' must be an object"
     MSG_CAL_DURATION_NOT_NUMBER: str = "Room calibration duration_ms must be a number"
     MSG_CAL_ENGINE_STOPPED: str = "The audio is stopped. Start it, then calibrate the room."
