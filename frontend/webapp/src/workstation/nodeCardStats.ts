@@ -6,7 +6,7 @@ import { GATE_TELEMETRY, SPEECH_GATE_TELEMETRY } from '../constants/telemetryKey
 import { AecUiConstants } from '../constants/aecUiConstants.ts';
 import { AncUiConstants } from '../constants/ancUiConstants.ts';
 import type { GateState, NodeBaseState, NodeId } from '../types/pipeline';
-import { num, numOrNull, record, text } from './apiValues';
+import { num, numOrNull, text } from './apiValues';
 import { aecWords, detectorName, SAVED_ROW_TEXTS, type SavedValues } from './cardValueTexts';
 import { CompressorMacroUiMapper } from './compressorMacroUiMapper';
 import type { DenoiseHealth } from './denoiseApi';
@@ -15,6 +15,7 @@ import { eqPresetName } from './eqPresets';
 import { isEchoIdle, levelPercent, nodeCustomMetrics, peakDbfs, type LevelSide } from './liveTelemetry';
 import { numberText } from './minusSign';
 import { settingsOf } from './nodeSettings';
+import type { TelemetryPacket } from './telemetryPacket';
 import { outputRouting } from './wsOutputRouting';
 import { bridge } from './wsState';
 
@@ -46,10 +47,9 @@ function savedRow(label: string, id: string, nodeState: NodeBaseState): CardRow 
   return { label, id, value: SAVED_ROW_TEXTS[id](nodeState as unknown as SavedValues) };
 }
 
-type Telemetry = Record<string, unknown>;
 type CardBuilder = (nodeState: NodeBaseState) => CardView;
 /** Lays the latest telemetry over a card and returns the new card. */
-type CardOverlay = (view: CardView, nodeState: NodeBaseState, telem: Telemetry) => CardView;
+type CardOverlay = (view: CardView, nodeState: NodeBaseState, telem: TelemetryPacket) => CardView;
 
 /** The card of the echo canceller. */
 function aecView(nodeState: NodeBaseState): CardView {
@@ -289,7 +289,7 @@ function withRow(view: CardView, id: string, change: Partial<CardRow>): CardView
 }
 
 /** The echo card shows how much echo is cancelled now. */
-function aecLive(view: CardView, _nodeState: NodeBaseState, telem: Telemetry): CardView {
+function aecLive(view: CardView, _nodeState: NodeBaseState, telem: TelemetryPacket): CardView {
   const custom = nodeCustomMetrics(telem, 'aec') ?? {};
   if (isEchoIdle(custom)) return withRow(view, 'stat-aec-erle', { value: 'Idle' });
   const erleDb = numOrNull(custom[AecUiConstants.TELEM_ERLE_DB]);
@@ -298,8 +298,8 @@ function aecLive(view: CardView, _nodeState: NodeBaseState, telem: Telemetry): C
 }
 
 /** The badge of the noise gate follows the gate. */
-function gateLive(view: CardView, nodeState: NodeBaseState, telem: Telemetry): CardView {
-  if (!record(telem.node_metrics).gate) return view;
+function gateLive(view: CardView, nodeState: NodeBaseState, telem: TelemetryPacket): CardView {
+  if (!telem.node_metrics?.gate) return view;
   if (nodeState.bypassed) return { ...view, badge: 'BYPASS' };
   const gateState = text(nodeCustomMetrics(telem, 'gate')?.[GATE_TELEMETRY.state]).toUpperCase() as GateState;
   return { ...view, badge: GATE_STATE_LOOKS[gateState]?.badge ?? view.badge };
@@ -324,8 +324,8 @@ function withSpeech(view: CardView, isSpeaking: boolean): CardView {
 }
 
 /** The speech gate card names the running detector and what it hears now. */
-function speechGateLive(view: CardView, nodeState: NodeBaseState, telem: Telemetry): CardView {
-  if (!record(telem.node_metrics).speech_gate || nodeState.bypassed) return view;
+function speechGateLive(view: CardView, nodeState: NodeBaseState, telem: TelemetryPacket): CardView {
+  if (!telem.node_metrics?.speech_gate || nodeState.bypassed) return view;
   const custom = nodeCustomMetrics(telem, 'speech_gate') ?? {};
   const active = text(custom[SPEECH_GATE_TELEMETRY.backend]);
   const detector = active ? liveDetector(nodeState, active, custom[SPEECH_GATE_TELEMETRY.isModelLoaded] === false) : null;
@@ -357,7 +357,7 @@ export function applyTelemetryToCard(
   type: NodeId,
   view: CardView,
   nodeState: NodeBaseState,
-  telem: Telemetry | null,
+  telem: TelemetryPacket | null,
 ): CardView {
   const overlay = LIVE_CARDS[type];
   return telem && overlay ? overlay(view, nodeState, telem) : view;

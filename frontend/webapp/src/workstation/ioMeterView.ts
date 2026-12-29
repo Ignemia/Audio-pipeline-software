@@ -1,7 +1,8 @@
 // What the live level meter of the input and output dialogs shows.
 import { LevelMeterUiConstants } from '../constants/levelMeterUiConstants.ts';
 import { IO_TELEMETRY } from '../constants/telemetryKeys.ts';
-import { dbText, ioReadings, levelPercent, nodeCustomMetrics, peakDbfs, rmsDbfs, type LevelSide, type Metrics } from './liveTelemetry.ts';
+import { dbText, ioReadings, levelPercent, nodeCustomMetrics, peakDbfs, rmsDbfs, type LevelSide } from './liveTelemetry.ts';
+import type { Metrics, TelemetryPacket } from './telemetryPacket.ts';
 
 /** The readings of the meter as text, and the look of its lamp. */
 export interface IoMeterView {
@@ -24,7 +25,7 @@ function lampOf(custom: Metrics, peakDb: number): { led: string; ledClass: strin
 }
 
 /** The meter for this packet; dashes and an unlit lamp without one. */
-export function ioMeterView(telem: Record<string, unknown> | null, side: LevelSide): IoMeterView {
+export function ioMeterView(telem: TelemetryPacket | null, side: LevelSide): IoMeterView {
   if (!telem) {
     const noLevel = dbText(null, 'dBFS');
     return { peak: noLevel, rms: noLevel, width: '', led: 'NO READING', ledClass: '', ...ioReadings({}) };

@@ -79,7 +79,7 @@ test('without an app the page says so and asks for nothing more', async () => {
     assert.equal(await initBridge(), false);
     assert.equal(bridge.online, false);
     assert.equal(bridge.isOffline, true);
-    assert.equal(bridge.latestDspHealth, null);
+    assert.equal(bridge.dspHealth, null);
     assert.equal(bridge.isHydrating, false);
   }
   assert.equal(sentTo('GET /api/state').length, 0);
@@ -180,12 +180,12 @@ test('an app that stops answering leaves nothing it said last, until it answers 
   for (const answer of [{ isLost: true }, { isRefused: true }]) {
     await pollFinds(health);
     assert.deepEqual([bridge.voiceDelayMs, bridge.isOffline], [42, false]);
-    assert.notEqual(bridge.latestDspHealth, null);
+    assert.notEqual(bridge.dspHealth, null);
     assert.equal(liveTelemetry.value?.total_dsp_us, 100);
     answers['GET /api/state'] = answer;
     assert.equal(await pollServerState(), false);
     assert.deepEqual([bridge.voiceDelayMs, bridge.isOffline], [0, true]);
-    assert.deepEqual([bridge.latestDspHealth, bridge.latestDspErrors, liveTelemetry.value], [null, null, null]);
+    assert.deepEqual([bridge.dspHealth, liveTelemetry.value], [null, null]);
     assert.equal(bridge.online, true, 'changes are still sent and say themselves when they are lost');
   }
 });

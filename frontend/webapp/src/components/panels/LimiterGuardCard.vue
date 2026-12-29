@@ -36,7 +36,7 @@ function frame(): void {
     const limiterReading = limiterMetrics(telem);
     const outTp = limiterReading ? limiterReading[LimiterUiConstants.TELEM_OUTPUT_TRUE_PEAK_DBTP] : null;
     if (typeof outTp === 'number') peakDb = outTp;
-    else if (typeof telem.output_peak_dbfs === 'number') peakDb = telem.output_peak_dbfs;
+    else if (telem.output_peak_dbfs !== undefined) peakDb = telem.output_peak_dbfs;
     isLimiting = !props.isBypassed && (Boolean(limiterReading && limiterReading[LimiterUiConstants.TELEM_IS_LIMITING]) || peakDb >= ceilingDb - LimiterUiConstants.LIMITING_MARGIN_DB);
     const reduction = limiterReading ? limiterReading[LimiterUiConstants.TELEM_GAIN_REDUCTION_DB] : null;
     grDb = typeof reduction === 'number' ? Math.abs(reduction) : Math.max(0, peakDb - ceilingDb);

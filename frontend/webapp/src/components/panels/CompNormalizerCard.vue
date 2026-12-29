@@ -4,7 +4,8 @@ import { computed, ref } from 'vue';
 import { clampNumber } from '../../../../shared/src/types/common';
 import { CompressorUiConstants } from '../../constants/compressorUiConstants';
 import { SILENCE_TEXT } from '../../constants/levelMeterUiConstants';
-import { compMetrics, dbText, levelPercent, lufsText, type Metrics } from '../../workstation/liveTelemetry';
+import { compMetrics, dbText, levelPercent, lufsText } from '../../workstation/liveTelemetry';
+import type { Metrics, TelemetryPacket } from '../../workstation/telemetryPacket';
 import { numOrNull } from '../../workstation/apiValues';
 import { signedText } from '../../workstation/minusSign';
 import { liveTelemetry } from '../../workstation/telemetryAge';
@@ -23,10 +24,10 @@ const screamText = ref(NO_VALUE);
 let animTime = 0;
 
 /** The level the display shows: the compressor's own, else the output's, else silence. */
-function outputLevel(reading: Metrics | null, telem: Record<string, unknown>): number {
+function outputLevel(reading: Metrics | null, telem: TelemetryPacket): number {
   const own = reading?.[CompressorUiConstants.TELEM_OUTPUT_DBFS];
   if (typeof own === 'number') return own;
-  return typeof telem.output_rms_dbfs === 'number' ? telem.output_rms_dbfs : CompressorUiConstants.METER_FLOOR_DB;
+  return telem.output_rms_dbfs ?? CompressorUiConstants.METER_FLOOR_DB;
 }
 
 /** Show what the compressor measured; dashes while it reports nothing. */

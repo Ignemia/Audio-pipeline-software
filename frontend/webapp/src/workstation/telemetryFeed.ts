@@ -2,36 +2,35 @@
 import { API_PATHS } from '../constants/apiPaths';
 import { LevelMeterUiConstants } from '../constants/levelMeterUiConstants.ts';
 import { TELEMETRY_POLL_MS } from '../constants/pollingConstants';
-import { num, numOrNull } from './apiValues';
 import { createPoller } from './polling';
+import { readTelemetryPacket, type TelemetryPacket } from './telemetryPacket';
 import { TelemetryStreamClient } from './telemetryStreamClient';
 import { fetchData } from './wsHttp';
 import { bridge } from './wsState';
 
 const telemetryStream = new TelemetryStreamClient();
 let isPolling = false;
-let pendingPacket: Record<string, unknown> | null = null;
+let pendingPacket: TelemetryPacket | null = null;
 let packetFrameId: number | null = null;
 
 /**
  * Show one packet of live values. The app answers with its last packet again when no sound runs, so
  * only one with a new time stamp counts as measured now.
  */
-function applyTelemetryPacket(packet: Record<string, unknown>): boolean {
-  const measuredAt = numOrNull(packet.timestamp_ns);
-  const isRepeated = measuredAt !== null && measuredAt === numOrNull(bridge.latestTelemetry?.timestamp_ns);
+function applyTelemetryPacket(packet: TelemetryPacket): boolean {
+  const isRepeated = packet.timestamp_ns !== undefined && packet.timestamp_ns === bridge.latestTelemetry?.timestamp_ns;
   bridge.latestTelemetry = packet;
   if (!isRepeated) bridge.telemetryAtMs = performance.now();
   bridge.isOffline = false;
-  bridge.outputPeakDb = num(packet.output_peak_dbfs, LevelMeterUiConstants.NO_LEVEL_DBFS);
-  bridge.dspTimeUs = num(packet.total_dsp_us);
+  bridge.outputPeakDb = packet.output_peak_dbfs ?? LevelMeterUiConstants.NO_LEVEL_DBFS;
+  bridge.dspTimeUs = packet.total_dsp_us ?? 0;
   return true;
 }
 
 /** Ask once for the live values. */
 async function pollTelemetry(): Promise<boolean> {
-  const packet = await fetchData(API_PATHS.telemetrySnapshot);
-  return packet ? applyTelemetryPacket(packet) : false;
+  const data = await fetchData(API_PATHS.telemetrySnapshot);
+  return data ? applyTelemetryPacket(readTelemetryPacket(data)) : false;
 }
 
 const telemetryPoller = createPoller(pollTelemetry, TELEMETRY_POLL_MS);
@@ -56,9 +55,9 @@ function stopTelemetryPolling(): boolean {
  * Stream packets arrive at 30 Hz; render at most once per animation frame so Vue never queues stale
  * frames.
  */
-function onStreamPacket(packet: Record<string, unknown>): boolean {
+function onStreamPacket(data: Record<string, unknown>): boolean {
   stopTelemetryPolling();
-  pendingPacket = packet;
+  pendingPacket = readTelemetryPacket(data);
   if (packetFrameId !== null) return true;
   packetFrameId = window.requestAnimationFrame(() => {
     packetFrameId = null;

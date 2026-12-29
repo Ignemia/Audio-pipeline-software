@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue';
-import { healthPillView, summarizeDspHealth } from '../workstation/dspHealthSummary';
+import { healthPillView } from '../workstation/dspHealthSummary';
 import { delayHelp } from '../workstation/statsView';
 import { filterTimeText, outputPeakText, voiceDelayText } from '../workstation/statusBarTexts';
 import { liveTelemetry } from '../workstation/telemetryAge';
@@ -8,7 +8,7 @@ import { auditionPillText, resetAuditionToMaster } from '../workstation/wsAuditi
 import { outputRouting } from '../workstation/wsOutputRouting';
 import { bridge } from '../workstation/wsState';
 
-const health = computed(() => healthPillView(summarizeDspHealth(bridge.latestDspHealth, bridge.latestDspErrors)));
+const health = computed(() => healthPillView(bridge.dspHealth));
 const outputHelp = 'Peak level of the sound you are monitoring';
 const filterHelp = 'How long your PC needs to calculate the filters for one block of audio. This is not the delay of your voice.';
 const totalHelp = computed(() => delayHelp(outputRouting.master?.state === 'streaming'));

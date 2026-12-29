@@ -6,9 +6,10 @@ import { STATS_HELP } from '../constants/statsHelp.ts';
 import { GATE_TELEMETRY, IO_TELEMETRY } from '../constants/telemetryKeys.ts';
 import type { SinkStatus } from '../types/outputRouting.ts';
 import type { NodeId } from '../types/pipeline.ts';
-import { num, numOrNull, record } from './apiValues.ts';
+import { num, numOrNull } from './apiValues.ts';
 import { isEchoIdle, lufsText, nodeCustomMetrics } from './liveTelemetry.ts';
 import { numberText, withMinusSign } from './minusSign.ts';
+import type { Metrics, NodeReading, TelemetryPacket } from './telemetryPacket.ts';
 
 export const NO_VALUE = '—';
 const DC_OFFSET_DIGITS = 6;
@@ -37,16 +38,13 @@ export interface StatsTile {
 
 /** What the Stats page is made from. */
 export interface StatsInput {
-  telemetry: Record<string, unknown> | null;
+  telemetry: TelemetryPacket | null;
   /** The stream into the virtual input. */
   stream: SinkStatus | null;
   isRunning: (id: NodeId) => boolean;
   /** False while the app gives no live numbers. */
   isAnswering?: boolean;
 }
-
-/** The values one node reports. */
-type Values = Record<string, unknown>;
 
 /** A number with its unit, or a dash. */
 function shown(value: unknown, unit = '', digits = 1, sign = ''): string {
@@ -77,14 +75,14 @@ export const OBS_DELAY_HINT = 'In OBS, enter this number as the delay of your ca
 export const NO_STREAM_HINT = 'Choose a virtual input first, then the number is complete.';
 
 /** What the howl guard does: unknown without a measurement, else at work or not needed. */
-function howlText(metrics: Values): string {
+function howlText(metrics: Metrics): string {
   if (numOrNull(metrics[AecUiConstants.TELEM_LOOPBACK_DBFS]) === null) return NO_VALUE;
   const notched = num(metrics[AecUiConstants.TELEM_HOWL_BINS]);
   return notched > 0 ? `Notching (${notched})` : 'Clear';
 }
 
 /** The tile of the echo canceller. */
-function echoTile(metrics: Values): StatsTile {
+function echoTile(metrics: Metrics): StatsTile {
   const measured = numOrNull(metrics[AecUiConstants.TELEM_LOOPBACK_DBFS]) !== null;
   const isIdle = measured && isEchoIdle(metrics);
   return {
@@ -121,11 +119,10 @@ function explainGaps(tiles: StatsTile[], input: StatsInput): StatsTile[] {
 
 /** All tiles of the Stats page for the newest packet. */
 export function buildStatsTiles({ telemetry, stream, isRunning, isAnswering = true }: StatsInput): StatsTile[] {
-  const nodes = record(telemetry?.node_metrics);
   /** What the app reports about a running node; nothing for one that is not running. */
-  const node = (id: NodeId): Values => (isRunning(id) ? record(nodes[id]) : {});
+  const node = (id: NodeId): NodeReading => (isRunning(id) ? telemetry?.node_metrics?.[id] ?? {} : {});
   /** The own values of a running node. */
-  const custom = (id: NodeId): Values => (isRunning(id) ? nodeCustomMetrics(telemetry, id) ?? {} : {});
+  const custom = (id: NodeId): Metrics => (isRunning(id) ? nodeCustomMetrics(telemetry, id) ?? {} : {});
   const input = node('input');
   const output = node('output');
   const comp = custom('comp');

@@ -23,6 +23,8 @@ import type {
   NodeId,
   NodePositionMap,
 } from '../types/pipeline';
+import type { DspHealthSummary } from './dspHealthSummary';
+import type { TelemetryPacket } from './telemetryPacket';
 
 /** How a toast looks; 'plain' has no colour of its own. */
 export type ToastVariant = 'plain' | 'success' | 'error';
@@ -75,10 +77,9 @@ export const bridge = reactive({
   outputPeakDb: null as number | null,
   dspTimeUs: null as number | null, // what the filters need for one block
   voiceDelayMs: 0, // total delay; 0 while it is not known
-  latestTelemetry: null as Record<string, unknown> | null,
+  latestTelemetry: null as TelemetryPacket | null,
   telemetryAtMs: 0, // performance.now() of the newest packet
-  latestDspHealth: null as Record<string, unknown> | null,
-  latestDspErrors: null as Record<string, unknown> | null,
+  dspHealth: null as DspHealthSummary | null,
   inputDevices: [] as AudioDeviceItem[],
   playbackOutputs: [] as AudioDeviceItem[],
   settingsSchemaVersion: SETTINGS_SCHEMA_FALLBACK_VERSION as number,

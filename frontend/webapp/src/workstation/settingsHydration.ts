@@ -1,10 +1,7 @@
 // Filling the page with the settings the app has saved.
-import { isOverarchingPresetId } from '../constants/overarchingPresets';
-import type { MonitorTarget } from '../types/outputRouting';
-import { HARDWARE_TIERS } from '../types/pipeline';
-import type { AudioDeviceItem, EnvironmentState, GraphEdge, HardwareTier, InputPortRole, NodeId } from '../types/pipeline';
-import { list, numOrNull, record, recordOrNull, text } from './apiValues';
+import type { AudioDeviceItem, EnvironmentState, GraphEdge, NodeId } from '../types/pipeline';
 import { pickDefaultInputDevice } from './micOptions';
+import type { SavedEdge, SavedGlobals, SavedNode, SettingsDocument } from './settingsDocument';
 import { showWindowSize } from './windowLayout';
 import { syncAuditionStateFromServer } from './wsAudition';
 import {
@@ -35,113 +32,94 @@ export function applyEnvironmentState(env: EnvironmentState | null | undefined):
 }
 
 /** Take the saved microphone, also while it is not connected; without a saved name the one that is in use. */
-function resolveHydratedMic(savedGlobal: Record<string, unknown>, engineInputIndex: number | null = null): void {
+function resolveHydratedMic(saved: SavedGlobals, engineMicIndex: number | null): void {
   const devices = bridge.inputDevices;
-  const savedName = text(savedGlobal.input_device_name).trim();
-  if (savedName) {
-    const listed = devices.find((device) => device.name.toLowerCase() === savedName.toLowerCase());
-    adoptMicrophone(listed?.name ?? savedName);
+  if (saved.micName) {
+    const listed = devices.find((device) => device.name.toLowerCase() === saved.micName.toLowerCase());
+    adoptMicrophone(listed?.name ?? saved.micName);
     return;
   }
   /** The microphone with this number; undefined when it is not listed. */
   const byIndex = (index: number | null): AudioDeviceItem | undefined => devices.find((device) => device.index === index);
-  const used = byIndex(numOrNull(savedGlobal.input_device_index)) ?? byIndex(engineInputIndex) ?? pickDefaultInputDevice(devices);
+  const used = byIndex(saved.micIndex) ?? byIndex(engineMicIndex) ?? pickDefaultInputDevice(devices);
   if (used) adoptMicrophone(used.name);
 }
 
 /** Take the values that belong to no node. */
-function takeGlobals(saved: Record<string, unknown>): void {
-  if (saved.app_mode === 'adv' || saved.app_mode === 'basic') {
-    globalState.appMode = saved.app_mode;
-    if (popup.nodeType === null) popup.configMode = saved.app_mode; // an open dialog stays on its tab
+function takeGlobals(saved: SavedGlobals): void {
+  if (saved.appMode) {
+    globalState.appMode = saved.appMode;
+    if (popup.nodeType === null) popup.configMode = saved.appMode; // an open dialog stays on its tab
   }
-  if (isOverarchingPresetId(saved.active_overarching)) globalState.activeOverarching = saved.active_overarching;
-  if ((HARDWARE_TIERS as readonly unknown[]).includes(saved.hardware_tier)) {
-    globalState.hardwareTier = saved.hardware_tier as HardwareTier;
-  }
-  if (typeof saved.game_warning === 'boolean') globalState.gameWarning = saved.game_warning;
-  if (saved.buffer_size) adoptBufferSize(Number(saved.buffer_size));
+  if (saved.activeOverarching) globalState.activeOverarching = saved.activeOverarching;
+  if (saved.hardwareTier) globalState.hardwareTier = saved.hardwareTier;
+  if (saved.gameWarning !== null) globalState.gameWarning = saved.gameWarning;
+  if (saved.bufferSize !== null) adoptBufferSize(saved.bufferSize);
   // For a monitor of the app an empty name is a choice: its default device.
-  const isServerMonitor = saved.monitor_output_target === ('hardware' satisfies MonitorTarget);
-  const monitorName = saved.monitor_device_name;
-  if (typeof monitorName === 'string' && (monitorName || isServerMonitor)) globalState.phones = monitorName;
+  if (saved.monitorName || (saved.monitorName !== null && saved.isServerMonitor)) globalState.phones = saved.monitorName;
 }
 
 /** Take the values, the detail level and the preset name of every node. */
-function takeNodes(nodes: Record<string, unknown>): void {
-  for (const [nid, raw] of Object.entries(nodes)) {
-    const saved = recordOrNull(raw);
-    if (!saved) continue;
+function takeNodes(nodes: Record<string, SavedNode>): void {
+  for (const [nid, saved] of Object.entries(nodes)) {
     const key = nid as NodeId;
     if (!nodeStates[key]) nodeStates[key] = { bypassed: false };
-    Object.assign(nodeStates[key], deepCopy(record(saved.params)));
-    nodeStates[key].mode = saved.mode === 'adv' ? 'adv' : 'basic';
-    nodeStates[key].bypassed = Boolean(saved.bypassed);
-    if (saved.active_preset) nodeStates[key]._activePreset = String(saved.active_preset);
+    Object.assign(nodeStates[key], deepCopy(saved.params));
+    nodeStates[key].mode = saved.mode;
+    nodeStates[key].bypassed = saved.isBypassed;
+    if (saved.activePreset) nodeStates[key]._activePreset = saved.activePreset;
     else delete nodeStates[key]._activePreset;
   }
 }
 
 /** Take the cards on the canvas and the wires between them. */
-function takeGraph(graph: Record<string, unknown>): void {
-  if (Array.isArray(graph.active_nodes) && graph.active_nodes.length > 0) {
+function takeGraph(nodeIds: string[], edges: SavedEdge[] | null): void {
+  if (nodeIds.length > 0) {
     activeNodes.clear();
-    for (const nid of graph.active_nodes as NodeId[]) activeNodes.add(nid);
+    for (const nid of nodeIds) activeNodes.add(nid as NodeId);
   }
-  if (!Array.isArray(graph.edges)) return;
-  graphEdges.value = list(graph.edges).map((edge, idx): GraphEdge => {
-    const toNode = fromDomNodeId(text(edge.target_id));
+  if (!edges) return;
+  graphEdges.value = edges.map((edge, idx): GraphEdge => {
+    const toNode = fromDomNodeId(edge.targetId);
     let toPin: GraphEdge['toPin'] = 'pin-in';
-    if (toNode === 'anc_filter') toPin = edge.target_port === ('anc' satisfies InputPortRole) ? 'pin-in-anc' : 'pin-in-main';
-    return { id: `hydrated_e_${idx + 1}`, fromNode: fromDomNodeId(text(edge.source_id)), fromPin: 'pin-out', toNode, toPin };
+    if (toNode === 'anc_filter') toPin = edge.isIntoAncPin ? 'pin-in-anc' : 'pin-in-main';
+    return { id: `hydrated_e_${idx + 1}`, fromNode: fromDomNodeId(edge.sourceId), fromPin: 'pin-out', toNode, toPin };
   });
 }
 
 /** Take the places of the cards. */
-function takeLayout(layout: Record<string, unknown>): void {
-  for (const [domId, raw] of Object.entries(record(layout.node_positions))) {
-    const x = numOrNull(record(raw).x);
-    const y = numOrNull(record(raw).y);
+function takePositions(positions: SettingsDocument['positions']): void {
+  for (const [domId, position] of Object.entries(positions)) {
     const nid = fromDomNodeId(domId);
-    if (x !== null && y !== null && ALL_CANVAS_NODES.includes(nid)) nodePositions[nid] = { x, y };
+    if (ALL_CANVAS_NODES.includes(nid)) nodePositions[nid] = position;
   }
-}
-
-/** Take the size of the window. */
-function takeWindow(saved: Record<string, unknown>): void {
-  const width = numOrNull(saved.window_width);
-  const height = numOrNull(saved.window_height);
-  if (width !== null && height !== null) showWindowSize(width, height);
 }
 
 /** What the app says besides the saved document. */
 export interface HydrationExtras {
-  status: Record<string, unknown> | null;
-  engineInputIndex?: number | null;
+  storagePath?: string | null;
+  engineMicIndex?: number | null;
   /** What is heard now; without it the saved selection counts. */
-  audition?: Record<string, unknown>;
+  audition?: Record<string, unknown> | null;
 }
 
 /**
  * Take the saved settings over into the page. The caller sends the browser monitor to its device
  * afterwards, once the output routing is known too: a monitor of the app needs no device here.
  */
-export function applyHydratedSettings(settings: Record<string, unknown> | null, extras: HydrationExtras): boolean {
-  if (!settings || typeof settings !== 'object') return false;
-  if (Number.isInteger(settings.schema_version) && Number(settings.schema_version) > 0) {
-    bridge.settingsSchemaVersion = Number(settings.schema_version);
-  }
+export function applyHydratedSettings(settings: SettingsDocument | null, extras: HydrationExtras = {}): boolean {
+  if (!settings) return false;
+  if (settings.schemaVersion !== null) bridge.settingsSchemaVersion = settings.schemaVersion;
   bridge.isHydrating = true;
   try {
-    const graph = record(settings.graph);
-    takeGlobals(record(settings.global));
-    takeNodes(record(settings.nodes));
-    resolveHydratedMic(record(settings.global), extras.engineInputIndex);
-    takeGraph(graph);
-    takeLayout(record(settings.layout));
-    takeWindow(record(settings.ui));
-    syncAuditionStateFromServer(extras.audition ?? record(graph.audition));
-    ui.storagePath = text(extras.status?.storage_location, ui.storagePath);
+    takeGlobals(settings.globals);
+    takeNodes(settings.nodes);
+    resolveHydratedMic(settings.globals, extras.engineMicIndex ?? null);
+    takeGraph(settings.activeNodes, settings.edges);
+    takePositions(settings.positions);
+    if (settings.windowSize) showWindowSize(settings.windowSize.width, settings.windowSize.height);
+    syncAuditionStateFromServer(extras.audition ?? settings.audition);
+    ui.storagePath = extras.storagePath ?? ui.storagePath;
     return true;
   } finally {
     bridge.isHydrating = false;

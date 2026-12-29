@@ -4,9 +4,10 @@ import { detectorName } from './cardValueTexts.ts';
 import { APP_SILENT_TEXT } from './deviceOptions.ts';
 import { nodeCustomMetrics } from './liveTelemetry.ts';
 import { modelSize, type ModelFileStatus } from './modelsApi.ts';
+import type { TelemetryPacket } from './telemetryPacket.ts';
 
 /** The detector that runs now by its name; empty while the node reports none. */
-export function runningDetectorName(telem: Record<string, unknown> | null): string {
+export function runningDetectorName(telem: TelemetryPacket | null): string {
   const id = nodeCustomMetrics(telem, 'speech_gate')?.[SPEECH_GATE_TELEMETRY.backend];
   return typeof id === 'string' ? detectorName(id) : '';
 }

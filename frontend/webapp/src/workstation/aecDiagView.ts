@@ -1,7 +1,8 @@
 // What the live card of the echo cancellation shows.
 import { AecUiConstants } from '../constants/aecUiConstants.ts';
 import { num } from './apiValues.ts';
-import { aecMetrics, dbText, isEchoIdle, type Metrics } from './liveTelemetry.ts';
+import { aecMetrics, dbText, isEchoIdle } from './liveTelemetry.ts';
+import type { Metrics, TelemetryPacket } from './telemetryPacket.ts';
 
 const NO_READING = '--';
 /** The looks of a lamp: working, and warning. */
@@ -48,7 +49,7 @@ function cancellerView(metrics: Metrics): Pick<AecDiagView, 'delay' | 'erle' | '
 }
 
 /** The card for this packet; dashes and unlit lamps when the echo cancellation measured nothing. */
-export function aecDiagView(telem: Record<string, unknown> | null): AecDiagView {
+export function aecDiagView(telem: TelemetryPacket | null): AecDiagView {
   const metrics = aecMetrics(telem);
   if (!metrics) return UNMEASURED;
   const isLoopActive = Boolean(metrics[AecUiConstants.TELEM_LOOPBACK_ACTIVE]);

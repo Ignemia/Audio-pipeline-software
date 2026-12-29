@@ -6,7 +6,7 @@ import { LOCKED_NODE_TEXT } from '../constants/testEnvironment';
 import type { InputPin, NodeId, NodePosition, PinId } from '../types/pipeline';
 import { getAppliedMonitorNodeIds, toggleGeneralMonitorNode } from '../workstation/wsAudition';
 import { showToast } from '../workstation/toast';
-import { nodeFaultBadgeText, nodeFaultState, nodeFaultTooltip, summarizeDspHealth } from '../workstation/dspHealthSummary';
+import { nodeFaultBadgeText, nodeFaultState, nodeFaultTooltip } from '../workstation/dspHealthSummary';
 import { closeContextMenu, contextMenu, openContextMenu, runMenuAction } from '../workstation/contextMenu';
 import { useListener } from '../workstation/listener';
 import { startPointerDrag } from '../workstation/pointerDrag';
@@ -69,7 +69,7 @@ const nodePinMap = computed(() => {
   return out;
 });
 const wiredInputs = computed(() => wiredInputPins(nodePinMap.value, graphEdges.value));
-const healthSummary = computed(() => summarizeDspHealth(bridge.latestDspHealth, bridge.latestDspErrors));
+const healthSummary = computed(() => bridge.dspHealth);
 const appliedMonitor = computed(() => getAppliedMonitorNodeIds());
 const cards = computed(() =>
   ALL_CANVAS_NODES.map((id) => {
