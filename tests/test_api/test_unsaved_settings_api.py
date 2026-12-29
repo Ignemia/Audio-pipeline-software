@@ -63,6 +63,30 @@ class TestUnsavedSettingsApi:
         finally:
             pass
 
+    def test_unsaved_echo_canceller_changes_still_switch_the_speaker_capture(self) -> None:
+        """The change is live, so the echo canceller needs its reference signal, or no longer."""
+        try:
+            h = self.m_harness
+            h.m_repo.m_is_full = False
+            assert h.m_request_json("POST", "/api/graph/edges", GATE_CHAIN)[0] == 200
+            assert h.m_loopback_service.m_is_enabled() is False
+            h.m_repo.m_is_full = True
+
+            echo_chain = {
+                "edges": [
+                    {"source_id": "input", "target_id": "aec"},
+                    {"source_id": "aec", "target_id": "output"},
+                ]
+            }
+            assert h.m_request_json("POST", "/api/graph/edges", echo_chain)[0] == 500
+            assert h.m_loopback_service.m_is_enabled() is True
+            assert h.m_request_json("PUT", "/api/nodes/aec", {"bypassed": True})[0] == 500
+            assert h.m_loopback_service.m_is_enabled() is False
+        except Exception:
+            raise
+        finally:
+            pass
+
     @pytest.mark.parametrize("action", ["save", "reset", "replace"])
     def test_settings_action_that_is_not_saved_is_reported(self, action: str) -> None:
         """Save, reset and a full replacement answer with the reason; the file stays."""

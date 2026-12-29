@@ -197,6 +197,7 @@ class GraphController(BaseApiController):
                     replace_res.m_get_message(), code=replace_res.m_get_code()
                 )
 
+            self.__m_sync_aec_loopback()  # before saving: a change that is not saved stays live
             if self.__m_state_store is not None:
                 raw_active = payload.get(SettingsJsonKeys.ACTIVE_NODES)
                 active_list: list[str] | None = (
@@ -210,7 +211,6 @@ class GraphController(BaseApiController):
                         store_res.m_get_message(), code=store_res.m_get_code()
                     )
 
-            self.__m_sync_aec_loopback()
             return ServiceResult.s_Ok(plan.m_to_dict(), replace_res.m_get_message())
         except Exception as exc:
             return ServiceResult.s_Err(f"Edge update failed: {exc}")
@@ -405,6 +405,9 @@ class GraphController(BaseApiController):
                     apply_res.m_get_message(), code=apply_res.m_get_code()
                 )
 
+            if node_id == NodeIds.AEC:  # before saving: a change that is not saved stays live
+                self.__m_sync_aec_loopback()
+
             is_preview = payload.get(ApiResponseKeys.PREVIEW, False) is True
             if self.__m_state_store is not None and not is_preview:
                 store_res = self.__m_state_store.m_update_node_settings(
@@ -419,9 +422,6 @@ class GraphController(BaseApiController):
                     return ServiceResult.s_Err(
                         store_res.m_get_message(), code=store_res.m_get_code()
                     )
-
-            if node_id == NodeIds.AEC:
-                self.__m_sync_aec_loopback()
 
             return self.m_get_node(params, {})
         except Exception as exc:
