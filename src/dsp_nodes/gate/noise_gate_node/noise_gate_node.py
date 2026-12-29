@@ -353,22 +353,27 @@ class NoiseGateNode(AudioNode, ICalibratable, ILatencyReportingNode):
                 return ServiceResult.s_Err(
                     parsed.m_get_message(), code=parsed.m_get_code(), data=False
                 )
+            needs_set_up = False
             if param_name == GateParamKeys.DETECT_MODE:
                 self.__m_cfg.m_detect_mode = GateDetectMode(canonical)
-                self.__m_reconfigure_engines()
+                needs_set_up = True
             elif param_name == GateParamKeys.SIDECHAIN_ENABLED:
                 self.__m_cfg.m_sidechain_enabled = canonical is True
-                self.__m_reconfigure_engines()
+                needs_set_up = True
             elif param_name == GateParamKeys.AUTO_FLOOR_MARGIN:
                 self.__m_cfg.m_auto_floor_margin = canonical is True
-            elif isinstance(canonical, float) and self.__m_cfg.m_apply_float_param(
-                param_name,
-                canonical,
-                self.m_config_mode,
-                self.__m_batch_preserves_close_thresh,
-                self.m_parameters,
-            ):
-                self.__m_reconfigure_engines()
+            elif isinstance(canonical, float):
+                needs_set_up = self.__m_cfg.m_apply_float_param(
+                    param_name,
+                    canonical,
+                    self.m_config_mode,
+                    self.__m_batch_preserves_close_thresh,
+                    self.m_parameters,
+                )
+            if needs_set_up and not self.__m_reconfigure_engines():
+                return ServiceResult.s_Err(
+                    GateConstants.MSG_SETUP_FAILED, code=StatusCode.ERROR, data=False
+                )
             return super().m_set_parameter(param_name, canonical)
         except Exception as exc:
             return ServiceResult.s_Err(

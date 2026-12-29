@@ -226,7 +226,7 @@ class EchoCancellationNode(
             pass
 
     def m_apply_basic_macros(self) -> bool:
-        """Derive effective stepSize, resDepthDb, and dtdSensitivity from Basic strength."""
+        """Derive the Advanced values from strength; False outside Basic, raises on failure."""
         try:
             if self.m_config_mode != NodeConfigMode.BASIC:
                 return False
@@ -235,9 +235,11 @@ class EchoCancellationNode(
                 self.__m_dtd.m_set_sensitivity(self.__m_cfg.m_dtd_sensitivity),
                 Aec_Configure_Post_Filter(self.__m_post, self.__m_cfg),
             )
-            return all(done)
-        except Exception:
-            return False
+            if not all(done):
+                raise RuntimeError(AecConstants.MSG_SETUP_FAILED)
+            return True
+        except Exception as exc:
+            raise RuntimeError(f"AEC Basic strength was not applied: {exc}") from exc
         finally:
             pass
 
@@ -264,10 +266,8 @@ class EchoCancellationNode(
             res = super().m_apply_parameter_batch(params, enabled=enabled, mode=mode)
             should_derive = bool(params) or mode is not None
             derives = self.m_config_mode == NodeConfigMode.BASIC and should_derive
-            if res.m_is_ok() and derives and not self.m_apply_basic_macros():
-                return ServiceResult.s_Err(
-                    AecConstants.MSG_SETUP_FAILED, code=StatusCode.ERROR, data=False
-                )
+            if res.m_is_ok() and derives:
+                self.m_apply_basic_macros()
             return res
         except Exception as exc:
             return ServiceResult.s_Err(

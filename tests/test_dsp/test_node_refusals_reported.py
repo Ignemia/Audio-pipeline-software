@@ -4,9 +4,14 @@ import pytest
 
 from src.dsp_core import NodeConfigMode
 from src.dsp_math import BypassCrossfader
-from src.dsp_nodes.aec import EchoCancellationNode, PbfdafEchoCanceller
-from src.dsp_nodes.gate import NoiseGateNode
-from src.dsp_nodes.highpass import HighPassFilterNode
+from src.dsp_nodes.aec import (
+    AecParamKeys,
+    EchoCancellationNode,
+    PbfdafEchoCanceller,
+    SpectralPostFilterService,
+)
+from src.dsp_nodes.gate import GateParamKeys, NoiseGateNode
+from src.dsp_nodes.highpass import HighPassFilterNode, HpfParamKeys, HpfSlopeOrder
 
 
 class TestNodeRefusalsReported:
@@ -52,6 +57,45 @@ class TestNodeRefusalsReported:
             assert node.m_set_config_mode(NodeConfigMode.ADVANCED) is False
             assert node.m_clear_parameters() is False
             assert node.m_start_calibration(1000.0).m_is_err()
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_a_parameter_the_engines_refuse_answers_with_a_failure(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """A stored value the DSP never got is not reported as success."""
+        try:
+            gate = NoiseGateNode()
+            monkeypatch.setattr(gate.m_get_detector(), "m_configure", lambda **_: False)
+            assert gate.m_set_parameter(GateParamKeys.ATTACK, 5.0).m_is_err()
+            assert gate.m_set_parameter(GateParamKeys.SIDECHAIN_ENABLED, False).m_is_err()
+            assert gate.m_set_parameter(GateParamKeys.DETECT_MODE, "Peak").m_is_err()
+
+            echo = EchoCancellationNode()
+            monkeypatch.setattr(PbfdafEchoCanceller, "m_configure", lambda *_: False)
+            assert echo.m_set_parameter(AecParamKeys.TAIL_MS, 64.0).m_is_err()
+            monkeypatch.setattr(
+                SpectralPostFilterService, "m_configure_post_params", lambda *_, **__: False
+            )
+            assert echo.m_set_parameter(AecParamKeys.DEREVERB_ENABLED, True).m_is_err()
+            assert echo.m_set_parameter(AecParamKeys.AEC_STRENGTH, 60).m_is_err()
+            assert echo.m_set_config_mode(NodeConfigMode.BASIC) is False
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_a_slope_that_cannot_be_stored_answers_with_a_failure(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """The high-pass does not keep quiet about a value it could not store."""
+        try:
+            node = HighPassFilterNode()
+            found = iter([HpfSlopeOrder.ORDER_2, None])
+            monkeypatch.setattr(HpfSlopeOrder, "c_TryFromInput", lambda _: next(found))
+            assert node.m_set_parameter(HpfParamKeys.SLOPE, "12 dB/oct").m_is_err()
         except Exception:
             raise
         finally:

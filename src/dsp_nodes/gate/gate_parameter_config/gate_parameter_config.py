@@ -126,9 +126,9 @@ class GateParameterConfig:
             attr = attr_map.get(param_name)
             if attr is not None:
                 setattr(self, attr, numeric)
-            return param_name != GateParamKeys.CLOSE_THRESH
-        except Exception:
-            return False
+            return attr is not None and param_name != GateParamKeys.CLOSE_THRESH
+        except Exception as exc:
+            raise RuntimeError(f"GateParameterConfig could not store {param_name}: {exc}") from exc
         finally:
             pass
 

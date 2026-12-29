@@ -89,6 +89,7 @@ def Aec_Apply_Validated_Param(
             )
         float_specs = AecParameterConfig.s_FloatParamSpecs()
         bool_attrs = AecParameterConfig.s_BoolParamAttrs()
+        done = True
         if param_name in float_specs and isinstance(norm, float):
             setattr(cfg, float_specs[param_name].m_field, norm)
             if (
@@ -98,19 +99,26 @@ def Aec_Apply_Validated_Param(
             ):
                 apply_basic_cb()
             elif param_name == AecParamKeys.TAIL_MS:
-                pbfdaf.m_configure(sample_rate, norm)
+                done = pbfdaf.m_configure(sample_rate, norm)
             elif param_name == AecParamKeys.DTD_SENSITIVITY:
-                dtd.m_set_sensitivity(norm)
+                done = dtd.m_set_sensitivity(norm)
             elif param_name in AecParameterConfig.s_PostFilterKeys() and callable(sync_post_cb):
-                sync_post_cb()
+                done = sync_post_cb() is True
         elif param_name in bool_attrs:
             setattr(cfg, bool_attrs[param_name], norm is True)
             if param_name == AecParamKeys.DEREVERB_ENABLED and callable(sync_post_cb):
-                sync_post_cb()
+                done = sync_post_cb() is True
         elif param_name == AecParamKeys.REF_DEVICE and isinstance(norm, str):
             cfg.m_ref_device = norm
         elif param_name == AecParamKeys.DELAY_MODE and isinstance(norm, str):
             cfg.m_delay_mode = AecDelayMode(norm)
+        if not done:
+            return (
+                ServiceResult.s_Err(
+                    AecConstants.MSG_SETUP_FAILED, code=StatusCode.ERROR, data=False
+                ),
+                value,
+            )
         return (ServiceResult.s_Ok(True), norm)
     except Exception as exc:
         return (

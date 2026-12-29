@@ -67,7 +67,7 @@ class HpfParameterConfig:
             pass
 
     def m_store(self, key: str, canonical: object) -> bool:
-        """Store an already-parsed canonical value; returns False for non-HPF keys."""
+        """Store an already-parsed canonical value; False only for a key that is not HPF's."""
         try:
             if key == HpfParamKeys.CUTOFF and isinstance(canonical, float):
                 self.__m_cutoff_hz = canonical
@@ -78,12 +78,12 @@ class HpfParameterConfig:
             if key == HpfParamKeys.SLOPE:
                 slope = HpfSlopeOrder.c_TryFromInput(canonical)
                 if slope is None:
-                    return False
+                    raise ValueError(f"no slope for {canonical!r}")
                 self.__m_slope = slope
                 return True
             return False
-        except Exception:
-            return False
+        except Exception as exc:
+            raise RuntimeError(f"HpfParameterConfig could not store {key}: {exc}") from exc
         finally:
             pass
 
