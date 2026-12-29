@@ -45,9 +45,7 @@ class DefaultPipelineCatalog:
             ordered = (*chain, *(m for m in all_meta if m.m_default_order is None))
             default_order_ids: list[str] = []
             for meta in ordered:
-                policy.m_register_catalog_node(
-                    meta.m_node_id, meta.m_display_name, meta.m_implementation_status
-                )
+                policy.m_register_catalog_node(meta.m_node_id, meta.m_implementation_status)
                 if meta.m_implementation_status != NodeImplementationStatus.IMPLEMENTED:
                     continue  # locked: listed for the interface, never part of the graph
                 node = registry.m_create(

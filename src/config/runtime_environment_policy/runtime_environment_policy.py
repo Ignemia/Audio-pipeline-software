@@ -17,7 +17,7 @@ class RuntimeEnvironmentPolicy:
         """Initialize runtime environment usability policy."""
         try:
             self.__m_mode: RuntimeEnvironmentMode = mode
-            self.__m_locked_nodes: dict[str, dict[str, str]] = {}
+            self.__m_locked_nodes: dict[str, None] = {}  # ids, in catalog order
             self.__m_catalog_nodes: list[str] = []
         except Exception as exc:
             raise ValueError("Failed to initialize RuntimeEnvironmentPolicy") from exc
@@ -54,21 +54,14 @@ class RuntimeEnvironmentPolicy:
             pass
 
     def m_register_catalog_node(
-        self,
-        node_id: str,
-        name: str,
-        implementation_status: NodeImplementationStatus,
+        self, node_id: str, implementation_status: NodeImplementationStatus
     ) -> bool:
         """Record a workstation catalog entry and lock it when it is not implemented."""
         try:
             if node_id not in self.__m_catalog_nodes:
                 self.__m_catalog_nodes.append(node_id)
             if implementation_status != NodeImplementationStatus.IMPLEMENTED:
-                self.__m_locked_nodes[node_id] = {
-                    EnvironmentJsonKeys.NODE_ID: node_id,
-                    EnvironmentJsonKeys.NAME: name,
-                    EnvironmentJsonKeys.IMPLEMENTATION_STATUS: implementation_status.value,
-                }
+                self.__m_locked_nodes[node_id] = None
             else:
                 self.__m_locked_nodes.pop(node_id, None)
             return True

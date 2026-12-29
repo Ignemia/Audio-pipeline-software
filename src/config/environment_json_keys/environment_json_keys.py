@@ -10,7 +10,4 @@ class EnvironmentJsonKeys:
     IMPLEMENTED_NODES: str = "implemented_nodes"
     LOCKED_NODES: str = "locked_nodes"
     ALL_CATALOG_NODES: str = "all_catalog_nodes"
-    NODE_ID: str = "node_id"
-    NAME: str = "name"
-    IMPLEMENTATION_STATUS: str = "implementation_status"
 
