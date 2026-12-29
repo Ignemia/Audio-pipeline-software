@@ -221,14 +221,17 @@ class TestVadHookBroadcasterService:
             channel = H.s_Open(svc)
             H.s_Drain(channel)
             svc.m_start()
-            delays: list[float] = []
-            for i in range(50):
-                start = time.perf_counter()
-                src.m_push_edge(i % 2 == 0)
-                assert channel.m_pop(1.0).m_is_ok()
-                delays.append(time.perf_counter() - start)
-            svc.m_stop()
-            assert sorted(delays)[len(delays) // 2] < 0.020
+            try:
+                delays: list[float] = []
+                for i in range(50):
+                    start = time.perf_counter()
+                    src.m_push_edge(i % 2 == 0)
+                    assert channel.m_pop(1.0).m_is_ok()
+                    delays.append(time.perf_counter() - start)
+                svc.m_stop()
+                assert sorted(delays)[len(delays) // 2] < 0.020
+            finally:
+                svc.m_stop()
         except Exception:
             raise
         finally:

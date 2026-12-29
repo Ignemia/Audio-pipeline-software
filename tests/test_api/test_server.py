@@ -55,59 +55,62 @@ class TestHttpControlServerLifecycle:
 
             start_res = server.m_start()
             assert start_res.m_is_ok(), f"Server start failed: {start_res.m_get_message()}"
-            assert server.m_get_status() == HttpServerStatus.RUNNING
-            assert server.m_is_running()
+            try:
+                assert server.m_get_status() == HttpServerStatus.RUNNING
+                assert server.m_is_running()
 
-            port = server.m_get_port()
-            assert port > 0
-            base_url = server.m_get_server_url()
-            assert base_url.endswith(f":{port}")
+                port = server.m_get_port()
+                assert port > 0
+                base_url = server.m_get_server_url()
+                assert base_url.endswith(f":{port}")
 
-            req = urllib.request.Request(f"{base_url}/")
-            with urllib.request.urlopen(req, timeout=3.0) as resp:
-                assert resp.status == 200
-                assert "text/html" in resp.headers.get("Content-Type", "")
-                body = resp.read().decode("utf-8")
-                assert "Simply Voice — Clean Node Pipeline" in body
-                assert 'id="ra-workstation-root"' in body
+                req = urllib.request.Request(f"{base_url}/")
+                with urllib.request.urlopen(req, timeout=3.0) as resp:
+                    assert resp.status == 200
+                    assert "text/html" in resp.headers.get("Content-Type", "")
+                    body = resp.read().decode("utf-8")
+                    assert "Simply Voice — Clean Node Pipeline" in body
+                    assert 'id="ra-workstation-root"' in body
 
-            js_match = re.search(r'src="(/assets/[^"]+\.js)"', body)
-            assert js_match is not None, f"Missing Vite JS asset in index.html: {body}"
-            req_js = urllib.request.Request(f"{base_url}{js_match.group(1)}")
-            with urllib.request.urlopen(req_js, timeout=3.0) as resp:
-                assert resp.status == 200
-                assert "javascript" in resp.headers.get("Content-Type", "")
-                body_js = resp.read().decode("utf-8")
-                assert len(body_js) > 1000
+                js_match = re.search(r'src="(/assets/[^"]+\.js)"', body)
+                assert js_match is not None, f"Missing Vite JS asset in index.html: {body}"
+                req_js = urllib.request.Request(f"{base_url}{js_match.group(1)}")
+                with urllib.request.urlopen(req_js, timeout=3.0) as resp:
+                    assert resp.status == 200
+                    assert "javascript" in resp.headers.get("Content-Type", "")
+                    body_js = resp.read().decode("utf-8")
+                    assert len(body_js) > 1000
 
-            css_match = re.search(r'href="(/assets/[^"]+\.css)"', body)
-            assert css_match is not None, f"Missing Vite CSS asset in index.html: {body}"
-            req_css = urllib.request.Request(f"{base_url}{css_match.group(1)}")
-            with urllib.request.urlopen(req_css, timeout=3.0) as resp:
-                assert resp.status == 200
-                assert "text/css" in resp.headers.get("Content-Type", "")
-                body_css = resp.read().decode("utf-8")
-                assert ".ra-workstation" in body_css
+                css_match = re.search(r'href="(/assets/[^"]+\.css)"', body)
+                assert css_match is not None, f"Missing Vite CSS asset in index.html: {body}"
+                req_css = urllib.request.Request(f"{base_url}{css_match.group(1)}")
+                with urllib.request.urlopen(req_css, timeout=3.0) as resp:
+                    assert resp.status == 200
+                    assert "text/css" in resp.headers.get("Content-Type", "")
+                    body_css = resp.read().decode("utf-8")
+                    assert ".ra-workstation" in body_css
 
-            req_review = urllib.request.Request(f"{base_url}/review.html")
-            with urllib.request.urlopen(req_review, timeout=3.0) as resp:
-                assert resp.status == 200
-                assert "text/html" in resp.headers.get("Content-Type", "")
+                req_review = urllib.request.Request(f"{base_url}/review.html")
+                with urllib.request.urlopen(req_review, timeout=3.0) as resp:
+                    assert resp.status == 200
+                    assert "text/html" in resp.headers.get("Content-Type", "")
 
-            req_head = urllib.request.Request(f"{base_url}/", method="HEAD")
-            with urllib.request.urlopen(req_head, timeout=3.0) as resp:
-                assert resp.status == 200
-                assert "no-store" in resp.headers.get("Cache-Control", "")
+                req_head = urllib.request.Request(f"{base_url}/", method="HEAD")
+                with urllib.request.urlopen(req_head, timeout=3.0) as resp:
+                    assert resp.status == 200
+                    assert "no-store" in resp.headers.get("Cache-Control", "")
 
-            req_404 = urllib.request.Request(f"{base_url}/missing_nonexistent_file.xyz")
-            with pytest.raises(urllib.error.HTTPError) as exc_info:
-                urllib.request.urlopen(req_404, timeout=3.0)
-            assert exc_info.value.code == 404
+                req_404 = urllib.request.Request(f"{base_url}/missing_nonexistent_file.xyz")
+                with pytest.raises(urllib.error.HTTPError) as exc_info:
+                    urllib.request.urlopen(req_404, timeout=3.0)
+                assert exc_info.value.code == 404
 
-            stop_res = server.m_stop()
-            assert stop_res.m_is_ok(), f"Server stop failed: {stop_res.m_get_message()}"
-            assert server.m_get_status() == HttpServerStatus.STOPPED
-            assert not server.m_is_running()
+                stop_res = server.m_stop()
+                assert stop_res.m_is_ok(), f"Server stop failed: {stop_res.m_get_message()}"
+                assert server.m_get_status() == HttpServerStatus.STOPPED
+                assert not server.m_is_running()
+            finally:
+                server.m_stop()
         except Exception:
             raise
         finally:

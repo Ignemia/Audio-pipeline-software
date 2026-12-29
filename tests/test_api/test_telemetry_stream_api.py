@@ -240,23 +240,26 @@ class TestTelemetryStreamApi:
         """m_stop with an open stream returns within 1 s and the client reads EOF."""
         try:
             server, stream, port = self.__m_start(FakeTelemetrySource(fresh=False, start_stamp=3))
-            assert stream.m_start()
-            sock = self.__m_open(port)
-            self.__m_read_until(sock, b"event: telemetry")
-            t0 = time.perf_counter()
-            assert server.m_stop().m_is_ok()
-            assert time.perf_counter() - t0 < 1.0
-            sock.settimeout(2.0)
-            tail = b""
-            end = time.monotonic() + 2.0
-            while time.monotonic() < end:
-                chunk = sock.recv(65536)
-                if not chunk:
-                    break
-                tail += chunk
-            else:
-                raise AssertionError("stream did not reach EOF")
-            sock.close()
+            try:
+                assert stream.m_start()
+                sock = self.__m_open(port)
+                self.__m_read_until(sock, b"event: telemetry")
+                t0 = time.perf_counter()
+                assert server.m_stop().m_is_ok()
+                assert time.perf_counter() - t0 < 1.0
+                sock.settimeout(2.0)
+                tail = b""
+                end = time.monotonic() + 2.0
+                while time.monotonic() < end:
+                    chunk = sock.recv(65536)
+                    if not chunk:
+                        break
+                    tail += chunk
+                else:
+                    raise AssertionError("stream did not reach EOF")
+                sock.close()
+            finally:
+                server.m_stop()
         except Exception:
             raise
         finally:

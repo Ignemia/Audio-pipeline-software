@@ -20,11 +20,12 @@ class TestOutputReconnectShutdown:
     """Review fixes for ce19043: shutdown ordering and supervisor thread lifecycle."""
 
     @staticmethod
-    def s_CountReconnectThreads() -> int:
-        """Return how many live threads carry the reconnect thread name."""
+    def s_CountReconnectThreads(before: set[threading.Thread]) -> int:
+        """Return how many threads that are not in ``before`` carry the reconnect name."""
         try:
             name = ReconnectConstants.OUTPUT_THREAD_NAME
-            return sum(1 for t in threading.enumerate() if t.name == name and t.is_alive())
+            started = set(threading.enumerate()) - before
+            return sum(1 for t in started if t.name == name and t.is_alive())
         except Exception:
             raise
         finally:
@@ -122,6 +123,7 @@ class TestOutputReconnectShutdown:
     def test_start_after_timed_out_stop_keeps_one_thread(self) -> None:
         """T-ORR-08: a start lets the busy thread go on; after a full stop it starts a new one."""
         try:
+            before = set(threading.enumerate())
             release = threading.Event()
             entered = threading.Event()
 
@@ -138,14 +140,14 @@ class TestOutputReconnectShutdown:
                 assert not sup.m_stop(BLOCKED_STOP_TIMEOUT_S)
                 assert sup.m_is_running()
                 assert sup.m_start()
-                assert self.s_CountReconnectThreads() == 1
+                assert self.s_CountReconnectThreads(before) == 1
                 release.set()
                 assert sup.m_stop(JOIN_TIMEOUT_S)
                 assert not sup.m_is_running()
-                assert self.s_CountReconnectThreads() == 0
+                assert self.s_CountReconnectThreads(before) == 0
                 assert sup.m_start()
                 assert sup.m_is_running()
-                assert self.s_CountReconnectThreads() == 1
+                assert self.s_CountReconnectThreads(before) == 1
             finally:
                 release.set()
                 sup.m_stop(JOIN_TIMEOUT_S)

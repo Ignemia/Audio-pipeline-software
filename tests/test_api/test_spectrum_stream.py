@@ -23,13 +23,23 @@ from tests.support.sse_test_client import SseTestClient
 class TestSpectrumStream:
     """M15 step S3: GET /api/spectrum/stream."""
 
-    @staticmethod
-    def c_Publishers() -> int:
-        """Return the number of live publisher threads."""
+    @pytest.fixture(autouse=True)
+    def m_note_threads(self) -> bool:
+        """Remember the threads that already run, so only the test's own are counted."""
+        try:
+            self.m_before: frozenset[threading.Thread] = frozenset(threading.enumerate())
+            return True
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def m_publishers(self) -> int:
+        """Return the number of live publisher threads started since the test began."""
         try:
             return sum(
                 thread.name == SpectrumStreamConstants.THREAD_NAME
-                for thread in threading.enumerate()
+                for thread in set(threading.enumerate()) - self.m_before
             )
         except Exception:
             raise
@@ -70,17 +80,17 @@ class TestSpectrumStream:
         service = SpectrumStreamService(source)
         try:
             assert service.m_start()
-            assert source.m_starts == 0 and self.c_Publishers() == 0
+            assert source.m_starts == 0 and self.m_publishers() == 0
             first = service.m_open_client().m_get_data()
             second = service.m_open_client().m_get_data()
             assert first is not None and second is not None
-            assert source.m_starts == 1 and self.c_Publishers() == 1
+            assert source.m_starts == 1 and self.m_publishers() == 1
             assert service.m_close_client(first)
-            assert source.m_stops == 0 and self.c_Publishers() == 1
+            assert source.m_stops == 0 and self.m_publishers() == 1
             assert service.m_close_client(first)
             assert source.m_stops == 0
             assert service.m_close_client(second)
-            assert source.m_stops == 1 and self.c_Publishers() == 0
+            assert source.m_stops == 1 and self.m_publishers() == 0
             assert service.m_close_client(second)
             assert source.m_stops == 1 and source.m_unbalanced == 0
         except Exception:
@@ -151,7 +161,7 @@ class TestSpectrumStream:
             assert channel is not None
             assert service.m_stop()
             assert not channel.m_push(b"x")
-            assert source.m_stops == 1 and self.c_Publishers() == 0
+            assert source.m_stops == 1 and self.m_publishers() == 0
             assert service.m_open_client().m_is_err()
             assert service.m_close_client(channel)
             assert service.m_stop()
@@ -192,7 +202,7 @@ class TestSpectrumStream:
             assert service.m_open_client().m_is_err()
             source.m_start_ok, source.m_start_raises = True, True
             assert service.m_open_client().m_is_err()
-            assert registry.m_get_client_count() == 0 and self.c_Publishers() == 0
+            assert registry.m_get_client_count() == 0 and self.m_publishers() == 0
             source.m_start_raises = False
             assert service.m_open_client().m_is_ok()
             assert source.m_starts == 1 and source.m_unbalanced == 0
@@ -246,7 +256,7 @@ class TestSpectrumStream:
             assert channel.m_get_pending_count() == 0
             source.m_frame_raises = source.m_frame_missing = False
             assert self.c_NextMessage(channel)["seq"] == 1
-            assert self.c_Publishers() == 1
+            assert self.m_publishers() == 1
         except Exception:
             raise
         finally:
@@ -266,11 +276,11 @@ class TestSpectrumStream:
             refused = service.m_open_client()
             assert refused.m_is_err()
             assert refused.m_get_message() == SpectrumStreamConstants.MSG_BUSY
-            assert source.m_starts == 1 and self.c_Publishers() == 1
+            assert source.m_starts == 1 and self.m_publishers() == 1
             source.m_hold.set()
-            assert self.c_Until(lambda: self.c_Publishers() == 0)
+            assert self.c_Until(lambda: self.m_publishers() == 0)
             assert service.m_open_client().m_is_ok()
-            assert source.m_starts == 2 and self.c_Publishers() == 1
+            assert source.m_starts == 2 and self.m_publishers() == 1
             assert source.m_unbalanced == 0
         except Exception:
             raise
@@ -312,7 +322,7 @@ class TestSpectrumStream:
             assert failures == []
             assert source.m_starts == source.m_stops >= 1
             assert source.m_unbalanced == 0 and not source.m_running
-            assert self.c_Publishers() == 0
+            assert self.m_publishers() == 0
         except Exception:
             raise
         finally:
@@ -339,7 +349,7 @@ class TestSpectrumStream:
                 client.m_close()
                 client.m_response.close()
             assert self.c_Until(lambda: source.m_stops == 1, 5.0)
-            assert self.c_Until(lambda: self.c_Publishers() == 0)
+            assert self.c_Until(lambda: self.m_publishers() == 0)
         except Exception:
             raise
         finally:

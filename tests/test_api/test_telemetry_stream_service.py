@@ -58,19 +58,23 @@ class TestTelemetryStreamService:
     def test_stop_joins_thread_and_closes_clients(self) -> None:
         """m_stop returns True, the thread is gone within 1 s and every channel is closed."""
         try:
+            before = set(threading.enumerate())
             source = FakeTelemetrySource(fresh=True)
             svc = TelemetryStreamService(source, SseClientRegistry())
             assert svc.m_start()
-            assert svc.m_start()
-            channel = svc.m_open_client().m_get_data()
-            assert channel is not None
-            t0 = time.perf_counter()
-            assert svc.m_stop()
-            assert time.perf_counter() - t0 < 1.0
-            assert not channel.m_push(b"x")
-            names = [t.name for t in threading.enumerate()]
-            assert TelemetryStreamConstants.THREAD_NAME not in names
-            assert svc.m_get_status_dict()["clients"] == 0
+            try:
+                assert svc.m_start()
+                channel = svc.m_open_client().m_get_data()
+                assert channel is not None
+                t0 = time.perf_counter()
+                assert svc.m_stop()
+                assert time.perf_counter() - t0 < 1.0
+                assert not channel.m_push(b"x")
+                names = [t.name for t in set(threading.enumerate()) - before]
+                assert TelemetryStreamConstants.THREAD_NAME not in names
+                assert svc.m_get_status_dict()["clients"] == 0
+            finally:
+                svc.m_stop()
         except Exception:
             raise
         finally:
@@ -95,13 +99,14 @@ class TestTelemetryStreamService:
                 finally:
                     pass
 
+        before = set(threading.enumerate())
         svc = TelemetryStreamService(_SlowSource(fresh=True), SseClientRegistry())
         try:
             assert svc.m_start() and entered.wait(5.0)
             assert not svc.m_stop() and svc.m_start()
             release.set()
             time.sleep(0.1)
-            names = [thread.name for thread in threading.enumerate()]
+            names = [thread.name for thread in set(threading.enumerate()) - before]
             assert names.count(TelemetryStreamConstants.THREAD_NAME) == 1
             assert svc.m_get_status_dict()["running"] is True
         except Exception:
