@@ -14,12 +14,14 @@ from src.audio import (
     AudioEngineService,
     BrowserAudioStreamService,
     DualTrackRecorderService,
+    LoopbackReferenceService,
 )
 from src.dsp_graph import AudioGraphService, AudioPipelineService, GraphEdge
 from src.dsp_nodes.passthrough import PassthroughAudioNode
 from src.visualizer import TelemetryCollectorService
 from tests.support.engine_command_test_constants import EngineCommandTestConstants
 from tests.support.mock_audio_stream_factory import MockAudioStreamFactory
+from tests.support.mock_loopback_factory import MockLoopbackFactory
 from tests.support.mock_managed_stream import MockManagedStream
 from tests.support.probe_node import ProbeNode
 from tests.support.tone_generator import ToneGenerator
@@ -48,6 +50,7 @@ class EngineStack:
                 telemetry=TelemetryCollectorService(),
                 browser_stream=BrowserAudioStreamService(chunk_frames=256),
                 recorder=DualTrackRecorderService(storage_dir=tmp_path, environment_mode=None),
+                loopback_service=LoopbackReferenceService(factory=MockLoopbackFactory()),
                 stream_factory=self.m_factory,
                 config=AudioEngineConfig(input_device_index=1),
             )

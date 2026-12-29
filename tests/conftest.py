@@ -1,4 +1,4 @@
-"""Session-wide pytest fixtures: keep debug probe output out of the repository."""
+"""Session-wide pytest fixtures: keep test runs off the repository files and the speakers."""
 
 import os
 from collections.abc import Iterator
@@ -6,8 +6,10 @@ from pathlib import Path
 
 import pytest
 
+from src.audio.loopback_reference_service import loopback_reference_service
 from src.diagnostics import DiagnosticsConstants
 from src.dsp_inference import ModelAssetCatalog, ModelAssetLocator
+from tests.support.mock_loopback_factory import MockLoopbackFactory
 
 
 @pytest.fixture(scope="session", autouse=True)
@@ -25,6 +27,21 @@ def Isolate_Debug_Directory(tmp_path_factory: pytest.TempPathFactory) -> Iterato
             os.environ.pop(DiagnosticsConstants.ENV_DEBUG_DIR, None)
         else:
             os.environ[DiagnosticsConstants.ENV_DEBUG_DIR] = previous
+
+
+@pytest.fixture(scope="session", autouse=True)
+def Mute_Real_Speaker_Capture() -> Iterator[None]:
+    """An app or engine that a test builds without a speaker capture gets a fake one."""
+    patch = pytest.MonkeyPatch()
+    try:
+        patch.setattr(
+            loopback_reference_service, "WasapiLoopbackStreamFactory", MockLoopbackFactory
+        )
+        yield
+    except Exception:
+        raise
+    finally:
+        patch.undo()
 
 
 @pytest.fixture(scope="session", autouse=True)

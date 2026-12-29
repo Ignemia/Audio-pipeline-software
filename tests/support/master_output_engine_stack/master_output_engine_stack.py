@@ -10,12 +10,14 @@ from src.audio import (
     AudioEngineService,
     BrowserAudioStreamService,
     DualTrackRecorderService,
+    LoopbackReferenceService,
     MonitorOutputTarget,
 )
 from src.dsp_graph import AudioGraphService, AudioPipelineService, GraphEdge
 from src.dsp_nodes.passthrough import PassthroughAudioNode
 from src.visualizer import TelemetryCollectorService
 from tests.support.mock_audio_stream_factory import MockAudioStreamFactory
+from tests.support.mock_loopback_factory import MockLoopbackFactory
 
 
 class MasterOutputEngineStack:
@@ -41,6 +43,7 @@ class MasterOutputEngineStack:
                 telemetry=TelemetryCollectorService(),
                 browser_stream=self.m_browser,
                 recorder=self.m_recorder,
+                loopback_service=LoopbackReferenceService(factory=MockLoopbackFactory()),
                 stream_factory=self.m_factory,
                 config=AudioEngineConfig(
                     input_device_index=1, monitor_enabled=True, monitor_target=target
