@@ -226,10 +226,10 @@ class TestSchemaV3ToV4Migration:
         try:
             for version in (
                 SettingsSchemaConstants.SCHEMA_V0,
-                SettingsSchemaConstants.SCHEMA_V1,
-                SettingsSchemaConstants.SCHEMA_V2,
-                SettingsSchemaConstants.SCHEMA_V3,
-                SettingsSchemaConstants.SCHEMA_V4,
+                1,
+                2,
+                3,
+                4,
             ):
                 migrated = V4MigrationTestData.c_MigrateOk(
                     {SettingsJsonKeys.SCHEMA_VERSION: version}

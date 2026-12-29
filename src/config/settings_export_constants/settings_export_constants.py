@@ -2,29 +2,46 @@
 
 from typing import ClassVar
 
-from src.config.enums import SettingsExportSections
+from src.config.settings_json_keys import SettingsJsonKeys
+from src.dsp_core import NodeIds
+from src.dsp_nodes.aec import AecParamKeys
+from src.dsp_nodes.io_common import IoNodeParamKeys
 
 
 class SettingsExportConstants:
     """Envelope keys, filename templates, and export diagnostics."""
 
+    FILE_STEM: str = "simplyvoice-settings"  # also the fallback name the page uses
     DOCUMENT_KIND: str = "document_kind"
-    DOCUMENT_KIND_VALUE: str = "simplyvoice-settings"
+    DOCUMENT_KIND_VALUE: str = FILE_STEM
     EXPORTED_AT_ISO: str = "exported_at_iso"
     SECTIONS: str = "sections"
-    FILENAME_TEMPLATE: str = "simplyvoice-settings-v{version}-{date}.json"
-    FALLBACK_FILENAME: str = "simplyvoice-settings.json"  # when no dated name can be built
+    FILENAME_TEMPLATE: str = FILE_STEM + "-v{version}-{date}.json"
+    FALLBACK_FILENAME: str = f"{FILE_STEM}.json"  # when no dated name can be built
     EXPORT_DATE_FORMAT: str = "%Y%m%d"
-    HEADER_CONTENT_DISPOSITION: str = "Content-Disposition"
-    CONTENT_DISPOSITION_TEMPLATE: str = 'attachment; filename="{filename}"'
-    JSON_SUFFIX: str = ".json"
-    SLUG_SEPARATOR: str = "-"
-    SUFFIX_ALLOWED_CHARS: str = "_."
-    MAX_FILENAME_SUFFIX_CHARS: int = 12
-    ALL_SECTIONS: ClassVar[frozenset[SettingsExportSections]] = frozenset(SettingsExportSections)
+    # What an export holds, as the key `sections` of the file and of the answer lists it.
+    SECTION_NAMES: tuple[str, ...] = ("global", "nodes", "edges", "positions", "eq_presets")
+    # Parameters that name something on this computer only; never exported and never imported.
+    LOCAL_PARAMS: ClassVar[dict[str, frozenset[str]]] = {
+        NodeIds.INPUT: frozenset({IoNodeParamKeys.DEV}),
+        NodeIds.ANC_INPUT: frozenset({IoNodeParamKeys.DEV}),
+        NodeIds.AEC: frozenset({AecParamKeys.REF_DEVICE}),
+    }
+    # The global settings that name a sound device; never exported and never imported, since
+    # such a name can hold a person's name and means nothing on another computer.
+    LOCAL_GLOBAL_FIELDS: ClassVar[frozenset[str]] = frozenset(
+        {
+            SettingsJsonKeys.INPUT_DEVICE_NAME,
+            SettingsJsonKeys.INPUT_DEVICE_HOST_API,
+            SettingsJsonKeys.INPUT_DEVICE_INDEX,
+            SettingsJsonKeys.MONITOR_DEVICE_NAME,
+            SettingsJsonKeys.MASTER_OUTPUT_DEVICE,
+            SettingsJsonKeys.USER_VIRTUAL_OUTPUTS,
+            SettingsJsonKeys.MIC_ALIAS,
+            SettingsJsonKeys.PHONES_ALIAS,
+        }
+    )
 
-    MSG_EXPORT_OK: str = "Settings document exported"
-    MSG_EMPTY_SECTION: str = "Settings export requested no recognised section"
-    MSG_MISSING_SECTION: str = "Requested export section is absent from the settings document"
-    MSG_UNKNOWN_SECTION: str = "Unrecognised export section ignored"
+    MSG_EXPORT_OK: str = "The settings were exported"
+    MSG_MISSING_SECTION: str = "A part of the settings could not be exported"
 

@@ -3,6 +3,7 @@
 from src.config.numeric_clamp_helper import NumericClampHelper
 from src.config.settings_json_keys import SettingsJsonKeys
 from src.config.settings_schema_constants import SettingsSchemaConstants
+from src.diagnostics import LoggedFailure, RuntimeEventCategory
 from src.dsp_core import ServiceResult, StatusCode
 
 
@@ -56,58 +57,64 @@ class UiWindowSettings:
                 SettingsJsonKeys.WINDOW_WIDTH: self.__m_window_width,
                 SettingsJsonKeys.WINDOW_HEIGHT: self.__m_window_height,
             }
-        except Exception:
-            return {
-                SettingsJsonKeys.WINDOW_WIDTH: SettingsSchemaConstants.DEFAULT_WINDOW_WIDTH,
-                SettingsJsonKeys.WINDOW_HEIGHT: SettingsSchemaConstants.DEFAULT_WINDOW_HEIGHT,
-            }
+        except Exception as exc:
+            raise RuntimeError("Failed to serialize the window size") from exc
+        finally:
+            pass
+
+    def m_with_updates(self, patch: dict[str, object]) -> ServiceResult["UiWindowSettings"]:
+        """Return a clamped copy with the sizes named in patch."""
+        try:
+            sizes: list[int] = []
+            for key, current in (
+                (SettingsJsonKeys.WINDOW_WIDTH, self.__m_window_width),
+                (SettingsJsonKeys.WINDOW_HEIGHT, self.__m_window_height),
+            ):
+                if key not in patch:
+                    sizes.append(current)
+                    continue
+                parsed = NumericClampHelper.s_ParseInt(patch[key])
+                if parsed is None:
+                    return ServiceResult.s_Err(
+                        SettingsSchemaConstants.MSG_INVALID_UI_DIMENSIONS,
+                        code=StatusCode.INVALID_PARAMETER,
+                    )
+                sizes.append(parsed)
+            width, height = sizes
+            return ServiceResult.s_Ok(UiWindowSettings(window_width=width, window_height=height))
+        except Exception as exc:
+            return LoggedFailure.s_Answer(
+                SettingsSchemaConstants.MSG_INVALID_UI_PAYLOAD,
+                exc,
+                RuntimeEventCategory.SETTINGS,
+                code=StatusCode.INVALID_PARAMETER,
+            )
         finally:
             pass
 
     @staticmethod
     def s_FromDict(data: object) -> ServiceResult["UiWindowSettings"]:
-        """Parse and clamp UI window dimensions, accepting canonical or alias keys."""
+        """Parse and clamp UI window dimensions; a missing or null size is the default."""
         try:
             if not isinstance(data, dict):
                 return ServiceResult.s_Err(
                     SettingsSchemaConstants.MSG_INVALID_UI_PAYLOAD,
                     code=StatusCode.INVALID_PARAMETER,
                 )
-            raw_w = (
-                data[SettingsJsonKeys.WINDOW_WIDTH]
-                if SettingsJsonKeys.WINDOW_WIDTH in data
-                else data.get(SettingsJsonKeys.WIDTH_ALIAS)
-            )
-            raw_h = (
-                data[SettingsJsonKeys.WINDOW_HEIGHT]
-                if SettingsJsonKeys.WINDOW_HEIGHT in data
-                else data.get(SettingsJsonKeys.HEIGHT_ALIAS)
-            )
-
-            parsed_w = NumericClampHelper.s_ParseInt(raw_w)
-            parsed_h = NumericClampHelper.s_ParseInt(raw_h)
-            if (raw_w is not None and parsed_w is None) or (
-                raw_h is not None and parsed_h is None
+            given = {str(key): value for key, value in data.items() if value is not None}
+            # Old files may name a size "width" or "height".
+            for legacy_key, key in (
+                (SettingsJsonKeys.WIDTH_LEGACY, SettingsJsonKeys.WINDOW_WIDTH),
+                (SettingsJsonKeys.HEIGHT_LEGACY, SettingsJsonKeys.WINDOW_HEIGHT),
             ):
-                return ServiceResult.s_Err(
-                    SettingsSchemaConstants.MSG_INVALID_UI_DIMENSIONS,
-                    code=StatusCode.INVALID_PARAMETER,
-                )
-
-            width = (
-                parsed_w
-                if parsed_w is not None
-                else SettingsSchemaConstants.DEFAULT_WINDOW_WIDTH
-            )
-            height = (
-                parsed_h
-                if parsed_h is not None
-                else SettingsSchemaConstants.DEFAULT_WINDOW_HEIGHT
-            )
-            return ServiceResult.s_Ok(UiWindowSettings(window_width=width, window_height=height))
+                if legacy_key in given:
+                    given.setdefault(key, given[legacy_key])
+            return UiWindowSettings().m_with_updates(given)
         except Exception as exc:
-            return ServiceResult.s_Err(
-                f"{SettingsSchemaConstants.MSG_INVALID_UI_PAYLOAD}: {exc}",
+            return LoggedFailure.s_Answer(
+                SettingsSchemaConstants.MSG_INVALID_UI_PAYLOAD,
+                exc,
+                RuntimeEventCategory.SETTINGS,
                 code=StatusCode.INVALID_PARAMETER,
             )
         finally:
