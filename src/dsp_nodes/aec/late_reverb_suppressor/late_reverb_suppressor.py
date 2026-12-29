@@ -49,7 +49,7 @@ class LateReverbSuppressor:
             self.__m_early_frames = DspUnitConverter.s_Clamp(
                 round(early_hops), 1, AecConstants.POST_PSD_RING_FRAMES - 1
             )
-            self.__m_decay = DspUnitConverter.s_Rt60ToCoeff(
+            self.__m_decay = DspUnitConverter.s_Rt60ToPowerCoeff(
                 settings.m_room_rt60_ms, hop, sample_rate
             )
             self.__m_settings = settings

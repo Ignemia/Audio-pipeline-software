@@ -222,7 +222,10 @@ class DspUnitConverter:
 
     @staticmethod
     def s_Rt60ToCoeff(rt60_ms: float, hop_samples: int, sample_rate: int) -> float:
-        """Share of the reverberant power left after one hop, for a 60 dB decay in rt60_ms."""
+        """Share of the reverberant AMPLITUDE left after one hop, for a 60 dB decay in rt60_ms.
+
+        A power or a power spectrum needs s_Rt60ToPowerCoeff.
+        """
         try:
             rt60_sec = rt60_ms / TimeUnitConstants.MS_PER_SEC
             return DspUnitConverter.s_StepToCoeff(
@@ -230,6 +233,17 @@ class DspUnitConverter:
             )
         except Exception as exc:
             raise RuntimeError("DspUnitConverter.s_Rt60ToCoeff failed") from exc
+        finally:
+            pass
+
+    @staticmethod
+    def s_Rt60ToPowerCoeff(rt60_ms: float, hop_samples: int, sample_rate: int) -> float:
+        """Share of the reverberant POWER left after one hop, for a 60 dB decay in rt60_ms."""
+        try:
+            amplitude_share = DspUnitConverter.s_Rt60ToCoeff(rt60_ms, hop_samples, sample_rate)
+            return amplitude_share * amplitude_share
+        except Exception as exc:
+            raise RuntimeError("DspUnitConverter.s_Rt60ToPowerCoeff failed") from exc
         finally:
             pass
 

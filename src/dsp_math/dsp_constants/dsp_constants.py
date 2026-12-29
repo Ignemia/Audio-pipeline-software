@@ -15,7 +15,7 @@ class DspConstants:
     DB_POWER_FACTOR: float = 10.0
     # Each filter order adds this much slope, as slope names give it (nominal: 20*log10(2)).
     DB_PER_OCTAVE_PER_ORDER: int = 6
-    # ln(1000): the decay over RT60 is 60 dB.
+    # ln(1000): over RT60 the amplitude falls by 60 dB; the power falls twice as fast.
     RT60_LN1000: float = 6.907755278982137
     DB_BASE: float = 10.0
     # Highest corner or centre frequency of a designed filter, as a part of the SAMPLE RATE.

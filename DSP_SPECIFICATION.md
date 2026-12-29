@@ -521,7 +521,7 @@ Grounded in [`docs/dsp_research/acoustic_echo_cancellation.md`](./docs/dsp_resea
 | `gainFloorDb` | dB | `[-60, -6]` | `-24` | Lowest gain of the spectral post-filter |
 | `dereverbEnabled` | bool | `True` \| `False` | `False` | Room dereverb on or off |
 | `dereverbStrength` | % | `[0, 100]` | `45` | Dereverb amount |
-| `roomRt60Ms` | ms | `[150, 1200]` | `450` | Assumed reverberation time |
+| `roomRt60Ms` | ms | `[150, 1200]` | `450` | Assumed reverberation time: the estimated tail falls by 60 dB in power within it |
 | `earlyReflectMs` | ms | `[20, 60]` | `32` | Early reflections that are kept |
 | `divergenceGuard` | bool | `True` \| `False` | `True` | Resets a diverging shadow filter |
 

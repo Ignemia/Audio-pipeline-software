@@ -37,9 +37,11 @@ class TestDspPrimitives:
             assert 0.0 < DspUnitConverter.s_TimeMsToCoeff(5.0, 48000) < 1.0
             assert DspUnitConverter.s_MsToHops(8.0, 48000, 128) == 3.0
             assert DspUnitConverter.s_MsToHops(8.0, 0, 128) == 0.0
-            # After RT60 the reverberant power is down by 60 dB.
+            # After RT60 the reverberation is down by 60 dB: 1/1000 in amplitude, 1e-6 in power.
             per_hop = DspUnitConverter.s_Rt60ToCoeff(400.0, 128, 48000)
             assert math.isclose(per_hop ** (0.4 * 48000 / 128), 1e-3, rel_tol=1e-9)
+            power_per_hop = DspUnitConverter.s_Rt60ToPowerCoeff(400.0, 128, 48000)
+            assert math.isclose(power_per_hop ** (0.4 * 48000 / 128), 1e-6, rel_tol=1e-9)
 
             src = np.array(
                 [0.25, float("nan"), float("inf"), -float("inf"), -0.5], dtype=np.float32

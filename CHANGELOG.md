@@ -8,6 +8,13 @@ Phase 3 baseline of 2026-12-04, which covers everything before it.
 
 # Unreleased
 
+## Room echo removal follows the room time that is set (2026-12-29)
+
+- **Room RT60 Decay** of Echo Cancelling now means what it says: the estimated room echo falls by 60 dB in the time that
+  is set. It used to take twice as long, so 450 ms acted like 900 ms.
+- At the default of 450 ms the difference is small: with test voices in rooms of 300 and 450 ms the echo in pauses is
+  lowered as before (within 0.1 dB), in a room of 700 ms by 0.5 dB less. For a long echo set the time of your room.
+
 ## Plain words on the main view (2026-12-29)
 
 - The status bar says **The app does not answer** instead of **Offline**, with a hint what to do, and **Connecting…**
