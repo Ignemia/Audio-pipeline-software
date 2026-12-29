@@ -26,7 +26,7 @@ class LiveAudioFeeder:
             self.__m_interval_s: float = interval_s
             self.__m_sent: int = 0
             self.__m_processed_at_start: int = 0
-            self.__m_has_failed: bool = False
+            self.__m_failure: Exception | None = None
             self.__m_stop: threading.Event = threading.Event()
             self.__m_thread: threading.Thread = threading.Thread(target=self.__m_run, daemon=True)
         except Exception:
@@ -35,11 +35,16 @@ class LiveAudioFeeder:
             pass
 
     def m_start(self) -> bool:
-        """Start feeder thread and wait warmup duration."""
+        """Start the feeder thread and return once the engine has processed a first block."""
         try:
-            self.__m_processed_at_start = self.__m_harness.m_engine.m_get_blocks_processed()
+            engine = self.__m_harness.m_engine
+            self.__m_processed_at_start = engine.m_get_blocks_processed()
             self.__m_thread.start()
-            time.sleep(LiveUpdateTestConstants.WARMUP_S)
+            deadline = time.monotonic() + LiveUpdateTestConstants.BLOCK_WAIT_S
+            while engine.m_get_blocks_processed() <= self.__m_processed_at_start:
+                assert self.__m_thread.is_alive(), f"the feeder thread failed: {self.__m_failure}"
+                assert time.monotonic() < deadline, "the engine processed no block"
+                time.sleep(LiveUpdateTestConstants.FEED_SLEEP_S)
             return True
         except Exception:
             raise
@@ -47,11 +52,15 @@ class LiveAudioFeeder:
             pass
 
     def m_stop(self) -> bool:
-        """Stop and join the feeder thread; False when it hangs or ended with an error."""
+        """Stop and join the feeder thread; raises when it hangs or ended with an error."""
         try:
             self.__m_stop.set()
-            self.__m_thread.join(timeout=LiveUpdateTestConstants.JOIN_S)
-            return not self.__m_thread.is_alive() and not self.__m_has_failed
+            if self.__m_thread.ident is not None:
+                self.__m_thread.join(timeout=LiveUpdateTestConstants.JOIN_S)
+            if self.__m_failure is not None:
+                raise RuntimeError("the feeder thread failed") from self.__m_failure
+            assert not self.__m_thread.is_alive(), "the feeder thread hangs"
+            return True
         except Exception:
             raise
         finally:
@@ -81,12 +90,12 @@ class LiveAudioFeeder:
             pass
 
     def __m_run(self) -> bool:
-        """Inject alternating low/high amplitude blocks into active mock input stream."""
+        """Inject low and high blocks into the newest input stream, also after a restart."""
         try:
-            stream = self.__m_harness.m_stream_factory.m_last_stream
-            assert stream is not None
             idx = 0
             while not self.__m_stop.is_set():
+                stream = self.__m_harness.m_stream_factory.m_last_stream
+                assert stream is not None
                 phrase = (idx // LiveUpdateTestConstants.PHRASE_BLOCKS) % 2
                 amp = (
                     LiveUpdateTestConstants.WHISPER_AMP
@@ -102,8 +111,8 @@ class LiveAudioFeeder:
                 self.__m_sent = idx
                 time.sleep(self.__m_interval_s)
             return True
-        except Exception:
-            self.__m_has_failed = True
-            raise
+        except Exception as exc:
+            self.__m_failure = exc  # m_stop raises it in the test's own thread
+            return False
         finally:
             pass

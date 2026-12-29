@@ -13,7 +13,6 @@ class LiveUpdateTestConstants:
     FEED_SLEEP_S: float = 0.0005
     # One block per block time, as a sound device delivers them.
     REAL_TIME_BLOCK_S: float = BLOCK / SAMPLE_RATE
-    WARMUP_S: float = 0.25
     # Fixed numbers of rounds, so that a slow PC tests as much as a fast one.
     LIMITER_ROUNDS: int = 20
     AEC_ROUNDS: int = 20
