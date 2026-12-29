@@ -3,7 +3,7 @@
 import numpy as np
 import pytest
 
-from src.dsp_math import ParameterSmoother
+from src.dsp_math import ParameterSmoother, SoftStartGlide
 from src.dsp_output_controls import ILevelStage, SafetyLimiter
 from tests.test_dsp_output_controls.utils import Stage_Make_Cap, Stage_Make_Gain
 
@@ -47,6 +47,7 @@ class TestLevelStageErrors:
                     pass
 
             monkeypatch.setattr(ParameterSmoother, "m_fill_ramp", Refused)
+            monkeypatch.setattr(SoftStartGlide, "m_fill_ramp", Refused)
             with pytest.raises(RuntimeError):
                 stage.m_process_inplace(np.full(BLOCK, 0.5, dtype=np.float32), BLOCK)
         except Exception:
