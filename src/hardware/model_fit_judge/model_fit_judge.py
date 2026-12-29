@@ -29,10 +29,12 @@ class ModelFitJudge:
         try:
             for speed in reversed(speeds):
                 if (speed.m_model, speed.m_device) == (model, device.m_key):
-                    p95_ms = speed.m_p95_ms if math.isfinite(speed.m_p95_ms) else None
+                    if not math.isfinite(speed.m_p95_ms):
+                        # the check failed, so the speed is unknown: no warning about the parts
+                        return ModelFitResult(model, device.m_key)
                     fit = ModelFitJudge.c_FitOf(speed.m_p95_ms)
                     return ModelFitResult(
-                        model, device.m_key, fit, FigureBasis.MEASURED, p95_ms
+                        model, device.m_key, fit, FigureBasis.MEASURED, speed.m_p95_ms
                     )
             guess = ModelFitJudge.c_Guess(model, device, fast_cores)
             basis = FigureBasis.NONE if guess == ModelFit.UNKNOWN else FigureBasis.GUESSED
@@ -44,7 +46,7 @@ class ModelFitJudge:
 
     @staticmethod
     def c_FitOf(p95_ms: float) -> ModelFit:
-        """Compare a time per hop with the time there is; a failed model is too slow."""
+        """Compare a time per hop with the time there is."""
         try:
             if p95_ms <= HardwareConstants.COMFORT_P95_MS:
                 return ModelFit.GOOD

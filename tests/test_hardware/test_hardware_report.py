@@ -112,7 +112,6 @@ class TestHardwareReport:
             (7.1, "tight"),
             (10.0, "tight"),
             (10.1, "too_slow"),
-            (math.inf, "too_slow"),
         ],
     )
     def test_a_measured_speed_beats_the_guess(
@@ -129,8 +128,26 @@ class TestHardwareReport:
             report: dict[str, Any] = service.m_get_report()
             found = report["fits"][0]
             assert (found["model"], found["fit"], found["basis"]) == ("dpdfnet8", fit, "measured")
-            assert found["p95_ms"] == (None if math.isinf(p95_ms) else p95_ms)
+            assert found["p95_ms"] == p95_ms
             assert report["basis"] == "measured"
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_a_failed_speed_check_does_not_blame_the_parts(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """An infinite time says that the check failed: the speed stays unknown."""
+        try:
+            speeds = (ModelSpeedResult("dpdfnet8", "cpu", math.inf),)
+            service = self.c_Service(monkeypatch, (0,) * 3, 16000, speeds)
+            service.m_check()
+            report: dict[str, Any] = service.m_get_report()
+            found = report["fits"][0]
+            assert (found["fit"], found["basis"], found["p95_ms"]) == ("unknown", "none", None)
+            warned = {(item["model"], item["device"]) for item in report["warnings"]}
+            assert ("dpdfnet8", "cpu") not in warned
         except Exception:
             raise
         finally:
