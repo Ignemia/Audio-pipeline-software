@@ -9,7 +9,7 @@ import { HARDWARE_TIERS } from '../types/pipeline';
 import type { AudioDeviceItem, ConfigMode, EnvironmentState, GraphEdge, HardwareTier, NodeId } from '../types/pipeline';
 import { pickDefaultInputDevice } from './micOptions';
 import { list, num, numOrNull, record, recordOrNull, text } from './apiValues';
-import { fetchDenoiseStatus } from './denoiseStore';
+import { refreshDenoiseStatus } from './denoiseStore';
 import { syncAuditionStateFromServer } from './wsAudition';
 import { refillSettings } from './settingsSession';
 import { TelemetryStreamClient } from './telemetryStreamClient';
@@ -283,7 +283,7 @@ async function reloadAfterRestart(): Promise<boolean> {
     await loadOutputRouting();
     if (await loadInitialState()) refillNodePopup();
     refillSettings(true); // after a restart the user's unsaved changes still wait
-    void fetchDenoiseStatus();
+    void refreshDenoiseStatus();
     showToast('The app restarted', 'success');
     return true;
   } finally {
@@ -390,7 +390,7 @@ export async function initBridge(): Promise<boolean> {
     await loadDevices();
     await loadOutputRouting(); // before state: a server monitor skips browser sink routing
     await loadInitialState();
-    void fetchDenoiseStatus(); // the node card shows what really runs
+    void refreshDenoiseStatus(); // the node card shows what really runs
     await refreshRecordingCount();
     startTelemetryTransport();
     if (healthTimerId) window.clearInterval(healthTimerId);

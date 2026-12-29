@@ -2,7 +2,7 @@
 import { computed, nextTick, ref, watch } from 'vue';
 import { LOW_QUALITY_MIC_HINT } from '../constants/micConstants';
 import { isLowQualityMic } from '../workstation/micOptions';
-import { applyProfile, closeProfiles, profileStore } from '../workstation/profilesStore';
+import { applyProfile, skipProfiles, profileStore } from '../workstation/profilesStore';
 import { NO_STREAM_HINT, OBS_DELAY_HINT } from '../workstation/statsView';
 import { voiceDelayText } from '../workstation/statusBarTexts';
 import { outputRouting } from '../workstation/wsOutputRouting';
@@ -29,7 +29,7 @@ watch(() => profileStore.open, (open) => {
     <div ref="dialog" class="ra-modal-window" role="dialog" aria-modal="true" aria-labelledby="ra-profile-title" tabindex="-1">
       <div class="ra-modal-header">
         <div id="ra-profile-title" class="ra-modal-title">What do you mostly do?</div>
-        <DialogCloseButton title="Keep my settings" @click="closeProfiles()" />
+        <DialogCloseButton title="Keep my settings" @click="skipProfiles()" />
       </div>
       <div class="ra-modal-body ra-profile-body">
         <div class="ra-form-hint">Your answer sets up the whole chain. It replaces the nodes and their settings; your sound devices and noise removal model stay. You can change everything later.</div>
@@ -65,7 +65,7 @@ watch(() => profileStore.open, (open) => {
         </div>
       </div>
       <div class="ra-modal-footer">
-        <button id="btn-profile-keep" class="ra-btn-secondary" @click="closeProfiles()">{{ isDone ? 'Close' : 'Keep my settings' }}</button>
+        <button id="btn-profile-keep" class="ra-btn-secondary" @click="skipProfiles()">{{ isDone ? 'Close' : 'Keep my settings' }}</button>
         <button id="btn-profile-apply" class="ra-btn-primary" :disabled="!profile || profileStore.busy" @click="applyProfile(chosen, earbuds)">Set up my microphone</button>
       </div>
     </div>

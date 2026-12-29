@@ -12,7 +12,7 @@ export const denoiseStore = reactive({
 let downloadChanges = 0; // counts downloads when asked for and when answered, so that older reads are dropped
 
 /** Read the status into the store; false when the server does not answer. */
-export async function fetchDenoiseStatus(): Promise<boolean> {
+export async function refreshDenoiseStatus(): Promise<boolean> {
   const sentAt = downloadChanges;
   try {
     const status = await requestDenoiseStatus();
@@ -29,8 +29,9 @@ export async function fetchDenoiseStatus(): Promise<boolean> {
 /** Start a model download and keep what went wrong in the store. */
 export async function startDenoiseDownload(modelId: string): Promise<boolean> {
   downloadChanges += 1;
-  denoiseStore.message = await requestModelDownload(modelId);
+  const reply = await requestModelDownload(modelId);
+  denoiseStore.message = reply.ok ? '' : reply.error;
   downloadChanges += 1;
-  await fetchDenoiseStatus();
-  return denoiseStore.message === '';
+  await refreshDenoiseStatus();
+  return reply.ok;
 }

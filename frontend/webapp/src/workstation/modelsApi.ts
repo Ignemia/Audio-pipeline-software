@@ -62,12 +62,16 @@ export async function fetchModelFiles(): Promise<Map<string, ModelFileStatus>> {
   }
 }
 
-/** Returns what went wrong, or an empty text. */
-export async function requestModelDownload(modelId: string): Promise<string> {
+/** Whether a download started, or why not. */
+export type DownloadReply = { ok: true } | { ok: false; error: string };
+
+/** Ask the server to start the download of one model file. */
+export async function requestModelDownload(modelId: string): Promise<DownloadReply> {
   try {
     const res = await apiCall('POST', `${API_PATHS.models}/${modelId}/download`);
-    return isSuccess(res) ? '' : messageOf(res, 'The download could not start');
+    if (isSuccess(res)) return { ok: true };
+    return { ok: false, error: messageOf(res, 'The download could not start') };
   } catch {
-    return 'The download could not start (server unreachable)';
+    return { ok: false, error: 'The download could not start (server unreachable)' };
   }
 }

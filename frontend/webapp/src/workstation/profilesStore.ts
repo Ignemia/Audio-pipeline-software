@@ -1,7 +1,7 @@
 // First-start question "What do you mostly do?": the dialog, the saved answer and applying one.
 import { APP_NOT_RUNNING_TOAST, TOAST_LONG_MS, TOAST_NORMAL_MS } from '../constants/toastConstants';
 import { reactive } from 'vue';
-import { fetchDenoiseStatus } from './denoiseStore';
+import { refreshDenoiseStatus } from './denoiseStore';
 import { postProfileChoice, requestProfiles, type UsageProfile } from './profilesApi';
 import { refillSettings } from './settingsSession';
 import { applyHydratedSettings, pollServerState, showToast } from './wsBridge';
@@ -45,7 +45,7 @@ export async function askOnFirstStart(): Promise<boolean> {
 }
 
 /** Closing without a choice counts as "keep my settings", so the question does not come back. */
-export async function closeProfiles(): Promise<boolean> {
+export async function skipProfiles(): Promise<boolean> {
   profileStore.open = false;
   if (profileStore.current !== '') return true;
   try {
@@ -72,7 +72,7 @@ export async function applyProfile(id: string, earbuds: boolean): Promise<boolea
     applyHydratedSettings(data.settings as Record<string, unknown>, (data.settings_status as Record<string, unknown>) || null);
     await refreshOutputRouting();
     refillSettings(); // an open Settings page shows the profile's values from now on
-    void fetchDenoiseStatus();
+    void refreshDenoiseStatus();
     void pollServerState(); // the new chain has another total delay
     await loadProfiles();
     showToast('Your microphone is set up. You can change everything later.', 'success', TOAST_NORMAL_MS);

@@ -7,7 +7,7 @@ import {
   DENOISE_DEMANDING, DENOISE_LIMIT_MAX_DB, DENOISE_LIMIT_MIN_DB, DENOISE_PRESETS, DENOISE_STABILITY_MAX_MS,
   DENOISE_DEFAULT_LIMIT_DB, DENOISE_FALLBACK_ENGINE, denoisePresetFor, denoiseStrengthText,
 } from '../../constants/denoiseConstants';
-import { denoiseStore, fetchDenoiseStatus } from '../../workstation/denoiseStore';
+import { denoiseStore, refreshDenoiseStatus } from '../../workstation/denoiseStore';
 import { usePolling } from '../../workstation/polling';
 import { applyPopupToggle, clearPresetSelection } from '../../workstation/wsPopup';
 import { priorityEffect, priorityWhy } from './denoiseCopy';
@@ -35,7 +35,7 @@ const onGameCard = computed(() => Boolean(findDevice(denoiseStore.status, device
 const demanding = computed(() => DENOISE_DEMANDING.includes(engine.value));
 const priorityOn = computed(() => (props.s.gpuPriority === 'on' || (props.s.gpuPriority !== 'off' && demanding.value)));
 const priorityRefused = computed(() => (priorityOn.value ? denoiseStore.status?.node.gpu_priority_message ?? '' : ''));
-usePolling(fetchDenoiseStatus, DENOISE_POLL_MS);
+usePolling(refreshDenoiseStatus, DENOISE_POLL_MS);
 
 /** Store the strength and name the preset it matches. */
 function setLimit(value: string): void {

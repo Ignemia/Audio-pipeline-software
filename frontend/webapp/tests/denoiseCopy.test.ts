@@ -5,7 +5,7 @@ import type { DenoiseModel, DenoiseStatus } from '../src/workstation/denoiseApi.
 import { answers } from './appHarness.ts';
 
 const { failedDownloads } = await import('../src/components/panels/denoiseCopy.ts');
-const { denoiseStore, fetchDenoiseStatus } = await import('../src/workstation/denoiseStore.ts');
+const { denoiseStore, refreshDenoiseStatus } = await import('../src/workstation/denoiseStore.ts');
 const { findDevice, needsNpuInstall } = await import('../src/components/panels/denoiseDevices.ts');
 
 const model = (title: string, error: string, state = 'failed'): DenoiseModel => ({ title, error, state }) as DenoiseModel;
@@ -13,7 +13,7 @@ const model = (title: string, error: string, state = 'failed'): DenoiseModel => 
 /** The state the page builds from a server answer. */
 async function statusFrom(data: Record<string, unknown>): Promise<DenoiseStatus> {
   answers['GET /api/denoise/status'] = { data };
-  assert.equal(await fetchDenoiseStatus(), true);
+  assert.equal(await refreshDenoiseStatus(), true);
   return denoiseStore.status as DenoiseStatus;
 }
 

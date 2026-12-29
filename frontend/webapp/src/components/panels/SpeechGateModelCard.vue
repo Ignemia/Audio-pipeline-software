@@ -3,8 +3,8 @@ import { HOOK_POLL_MS, MODEL_POLL_MS } from '../../constants/pollingConstants';
 import { computed } from 'vue';
 import { usePolling } from '../../workstation/polling';
 import {
-  fetchHookClients,
-  fetchModelStatus,
+  refreshHookClients,
+  refreshModelStatus,
   speechGateModel,
   startModelDownload,
 } from '../../workstation/speechGateModelStore';
@@ -24,10 +24,10 @@ let isFirst = true;
 async function refreshModel(): Promise<void> {
   if (!isFirst && !running.value && speechGateModel.known) return;
   isFirst = false;
-  await fetchModelStatus();
+  await refreshModelStatus();
 }
 usePolling(refreshModel, MODEL_POLL_MS);
-usePolling(fetchHookClients, HOOK_POLL_MS);
+usePolling(refreshHookClients, HOOK_POLL_MS);
 </script>
 
 <template>

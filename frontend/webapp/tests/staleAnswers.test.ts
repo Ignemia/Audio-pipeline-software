@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { beforeEach, test } from 'node:test';
 import { answers, resetPage, settle } from './appHarness.ts';
 
-const { denoiseStore, fetchDenoiseStatus, startDenoiseDownload } = await import('../src/workstation/denoiseStore.ts');
+const { denoiseStore, refreshDenoiseStatus, startDenoiseDownload } = await import('../src/workstation/denoiseStore.ts');
 const { loadOutputRouting, outputRouting, putOutputRouting } = await import('../src/workstation/wsOutputRouting.ts');
 
 /** Keeps the next read of a path back, with the answer of the moment it was sent; call the result to deliver it. */
@@ -39,7 +39,7 @@ test('an old routing read does not undo a newer choice', async () => {
 test('an old status read does not undo a started download', async () => {
   answers['GET /api/denoise/status'] = { data: { models: [{ id: 'dpdfnet2', state: 'idle' }] } };
   const deliver = holdBack('/api/denoise/status');
-  const read = fetchDenoiseStatus();
+  const read = refreshDenoiseStatus();
   await settle();
   answers['GET /api/denoise/status'] = { data: { models: [{ id: 'dpdfnet2', state: 'running' }] } };
   assert.equal(await startDenoiseDownload('dpdfnet2'), true);

@@ -4,7 +4,7 @@ import { afterEach, beforeEach, test } from 'node:test';
 import { answers, requests, resetPage, settle, writes } from './appHarness.ts';
 
 const { bridge, globalState, nodeStates, popup, ui } = await import('../src/workstation/wsState.ts');
-const { askOnFirstStart, closeProfiles, profileStore } = await import('../src/workstation/profilesStore.ts');
+const { askOnFirstStart, skipProfiles, profileStore } = await import('../src/workstation/profilesStore.ts');
 const { showSettingsNotice } = await import('../src/workstation/settingsNotice.ts');
 const { cancelNodePopup, handleInputMicChange, openNodePopup } = await import('../src/workstation/wsPopup.ts');
 const { calibrateGateRoomFloor } = await import('../src/workstation/wsSync.ts');
@@ -26,13 +26,13 @@ test('the first-start question is asked until it is answered, and closing it cou
   answers['GET /api/profiles'] = { data: { profiles: [], current: '' } };
   assert.equal(await askOnFirstStart(), true);
   assert.equal(profileStore.open, true);
-  assert.equal(await closeProfiles(), true);
+  assert.equal(await skipProfiles(), true);
   assert.deepEqual(writes().map((request) => [request.path, request.body]), [['/api/profiles/apply', { profile: 'skipped' }]]);
   answers['GET /api/profiles'] = { data: { profiles: [], current: 'skipped' } };
   requests.length = 0;
   assert.equal(await askOnFirstStart(), false);
   assert.equal(profileStore.open, false);
-  assert.equal(await closeProfiles(), true);
+  assert.equal(await skipProfiles(), true);
   assert.deepEqual(writes(), [], 'an answered question is not answered again');
 });
 

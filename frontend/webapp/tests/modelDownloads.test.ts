@@ -4,8 +4,8 @@ import { beforeEach, test } from 'node:test';
 import { answers, requests, resetPage } from './appHarness.ts';
 
 const { downloadStateOf, fetchModelFile, fetchModelFiles, modelSize, requestModelDownload } = await import('../src/workstation/modelsApi.ts');
-const { denoiseStore, fetchDenoiseStatus, startDenoiseDownload } = await import('../src/workstation/denoiseStore.ts');
-const { fetchModelStatus, isModelMissing, speechGateModel, startModelDownload } = await import('../src/workstation/speechGateModelStore.ts');
+const { denoiseStore, refreshDenoiseStatus, startDenoiseDownload } = await import('../src/workstation/denoiseStore.ts');
+const { refreshModelStatus, isModelMissing, speechGateModel, startModelDownload } = await import('../src/workstation/speechGateModelStore.ts');
 
 function serverIsGone(): void {
   globalThis.fetch = (async () => Promise.reject(new TypeError('Failed to fetch'))) as typeof fetch;
@@ -27,16 +27,17 @@ test('a refused or unanswered request gives no state and says why a download did
   answers['POST /api/models/silero/download'] = { isRefused: true };
   assert.equal(await fetchModelFile('silero'), null);
   assert.equal((await fetchModelFiles()).size, 0);
-  assert.equal(await requestModelDownload('silero'), 'The download could not start');
+  assert.deepEqual(await requestModelDownload('silero'), { ok: false, error: 'The download could not start' });
   serverIsGone();
   assert.equal(await fetchModelFile('silero'), null);
   assert.equal((await fetchModelFiles()).size, 0);
-  assert.equal(await requestModelDownload('silero'), 'The download could not start (server unreachable)');
+  const unreachable = 'The download could not start (server unreachable)';
+  assert.deepEqual(await requestModelDownload('silero'), { ok: false, error: unreachable });
 });
 
 test('the Silero model counts as missing only after the server has said so', async () => {
   answers['GET /api/models/silero'] = { isRefused: true };
-  assert.equal(await fetchModelStatus(), false);
+  assert.equal(await refreshModelStatus(), false);
   assert.equal(isModelMissing.value, false);
   answers['GET /api/models/silero'] = { data: { present: true, sha256_ok: false } };
   answers['POST /api/models/silero/download'] = { isRefused: true };
@@ -52,7 +53,7 @@ test('the Silero model counts as missing only after the server has said so', asy
 test('the denoise models carry the state of their files, and a lost server is marked', async () => {
   answers['GET /api/denoise/status'] = { data: { models: [{ id: 'dpdfnet2', state: 'idle' }], node: { health: 'missing_model' } } };
   answers['GET /api/models'] = { data: { models: [{ id: 'dpdfnet2', state: 'failed', error: 'Disk full' }] } };
-  assert.equal(await fetchDenoiseStatus(), true);
+  assert.equal(await refreshDenoiseStatus(), true);
   assert.deepEqual([denoiseStore.status?.models[0].state, denoiseStore.status?.models[0].error], ['failed', 'Disk full']);
   answers['POST /api/models/dpdfnet2/download'] = { isRefused: true };
   requests.length = 0; // only what the download sends
@@ -60,7 +61,7 @@ test('the denoise models carry the state of their files, and a lost server is ma
   assert.equal(denoiseStore.message, 'The download could not start');
   assert.equal(requests[0].path, '/api/models/dpdfnet2/download');
   serverIsGone();
-  assert.equal(await fetchDenoiseStatus(), false);
+  assert.equal(await refreshDenoiseStatus(), false);
   assert.equal(denoiseStore.offline, true);
   assert.equal(denoiseStore.status?.node.health, 'missing_model', 'the last known state stays');
 });

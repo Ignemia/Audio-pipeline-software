@@ -17,7 +17,7 @@ export const speechGateModel = reactive({
 export const isModelMissing = computed(() => speechGateModel.known && !(speechGateModel.status.present && speechGateModel.status.sha256Ok));
 
 /** Read whether the speech model file is there. */
-export async function fetchModelStatus(): Promise<boolean> {
+export async function refreshModelStatus(): Promise<boolean> {
   const status = await fetchModelFile(SILERO_MODEL_ID);
   if (!status) return false;
   speechGateModel.status = status;
@@ -27,13 +27,14 @@ export async function fetchModelStatus(): Promise<boolean> {
 
 /** Ask the app to fetch the speech model; false when it cannot start. */
 export async function startModelDownload(): Promise<boolean> {
-  speechGateModel.message = await requestModelDownload(SILERO_MODEL_ID);
-  await fetchModelStatus();
-  return speechGateModel.message === '';
+  const reply = await requestModelDownload(SILERO_MODEL_ID);
+  speechGateModel.message = reply.ok ? '' : reply.error;
+  await refreshModelStatus();
+  return reply.ok;
 }
 
 /** Read the programs that follow the push-to-talk signal. */
-export async function fetchHookClients(): Promise<boolean> {
+export async function refreshHookClients(): Promise<boolean> {
   const clients = await requestHookClientCount();
   if (clients === null) return false;
   speechGateModel.hookClients = clients;
