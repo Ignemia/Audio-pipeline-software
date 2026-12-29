@@ -1,4 +1,4 @@
-"""Shared constants, parameter keys, telemetry names and presets of the I/O nodes."""
+"""Shared constants, parameter keys and telemetry names of the I/O nodes."""
 
 from src.dsp_nodes.io_common.io_node_constants import IoNodeConstants
 from src.dsp_nodes.io_common.io_node_param_keys import IoNodeParamKeys

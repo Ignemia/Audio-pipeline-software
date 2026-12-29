@@ -1,10 +1,10 @@
-"""Encapsulated probing rates, channel limits, and host API priority constants."""
+"""Probing rates and channel count, the invalid device index and device messages."""
 
 from typing import ClassVar
 
 
 class DeviceConstants:
-    """Encapsulated probing rates, channel limits, and host API priority constants."""
+    """Probing rates and channel count, the invalid device index and device messages."""
 
     PROBE_RATES_HZ: ClassVar[tuple[int, ...]] = (48000, 44100, 16000)
     PROBE_CHANNELS: int = 1

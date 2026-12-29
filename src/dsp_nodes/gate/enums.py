@@ -1,4 +1,4 @@
-"""Noise Gate enumerations: phases, calibration outcomes and presets."""
+"""Noise Gate enumerations: phases and calibration outcomes."""
 
 from enum import Enum
 

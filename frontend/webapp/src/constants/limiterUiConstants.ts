@@ -1,7 +1,7 @@
 // The ranges, defaults and keys below mirror the Python source and are changed there first:
 //   src/dsp_nodes/limiter/: limiter_constants (LimiterConstants),
 //     limiter_param_keys, limiter_telemetry_keys,
-//     enums.py (LimiterReactionMode / LimiterPresetId)
+//     enums.py (LimiterReactionMode)
 //   src/dsp_output_controls/level_stage_constants (LevelStageConstants)
 //   src/config/default_settings_factory (DefaultSettingsFactory.DEFAULT_NODE_PARAMS)
 import type { LimiterReactionMode } from '../types/nodeChoices.ts';

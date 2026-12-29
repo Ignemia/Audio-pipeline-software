@@ -1,4 +1,4 @@
-"""Peak limiter reaction mode and preset identifier enumerations."""
+"""Peak limiter reaction mode enumeration."""
 
 from src.dsp_core import TextEnum
 

@@ -1,7 +1,6 @@
-// Also mirrors src/audio/audio_engine_service (AudioEngineService.m_get_dsp_health) and
-// src/dsp_core/node_fault_state (NodeFaultState.m_to_dict).
-// GET /api/state dsp_health + dsp_errors payload keys (AudioEngineService.get_dsp_health,
-// AudioEngineConstants KEY_*, ApiResponseKeys, NodeFaultConstants KEY_*).
+// Keys of dsp_health and dsp_errors in GET /api/state (ApiResponseKeys). They mirror
+// src/audio/audio_engine_service (AudioEngineService.m_get_dsp_health, AudioEngineConstants KEY_*)
+// and src/dsp_core/node_fault_state (NodeFaultState.m_to_dict, NodeFaultConstants KEY_*).
 export class DspHealthUiConstants {
   static HEALTH_KEY = 'dsp_health';
   static ERRORS_KEY = 'dsp_errors';

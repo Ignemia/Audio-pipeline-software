@@ -1,8 +1,8 @@
-"""Default audio settings and conversion factors."""
+"""Default audio settings, their limits and shared signal levels and ids."""
 
 
 class DspBaseConstants:
-    """Centralized repository of default DSP audio settings and conversion factors."""
+    """Default audio settings, their limits and the signal levels and ids all layers share."""
 
     DEFAULT_SAMPLE_RATE: int = 48000
     MIN_SAMPLE_RATE: int = 8000
