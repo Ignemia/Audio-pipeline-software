@@ -5,6 +5,8 @@ from typing import ClassVar
 
 from src.config.canvas_layout_arranger import CanvasLayoutArranger
 from src.config.enums import OverarchingPresetId, UsageProfile
+from src.config.node_position2_d import NodePosition2D
+from src.config.node_settings_model import NodeSettingsModel
 from src.config.pipeline_state_store_service import PipelineStateStoreService
 from src.config.settings_json_keys import SettingsJsonKeys
 from src.config.settings_schema_constants import SettingsSchemaConstants
@@ -32,6 +34,7 @@ class UsageProfileService:
             DenoiseParamKeys.FAIL_POLICY,
         ),
     }
+
     def __init__(
         self,
         state_store: PipelineStateStoreService,
@@ -51,19 +54,6 @@ class UsageProfileService:
         finally:
             pass
 
-    @staticmethod
-    def c_Section(parent: dict[str, object], key: str) -> dict[str, object]:
-        """Return a nested object of a settings document."""
-        try:
-            found = parent.setdefault(key, {})
-            if not isinstance(found, dict):
-                raise TypeError(key)
-            return found
-        except Exception as exc:
-            raise ValueError(f"Settings section missing: {key}") from exc
-        finally:
-            pass
-
     def m_build(
         self, profile: UsageProfile, has_earbuds: bool = False
     ) -> ServiceResult[UserSettingsDocument]:
@@ -76,61 +66,58 @@ class UsageProfileService:
                 )
             if has_earbuds and UsageProfileCatalog.s_AsksForEarbuds(profile):
                 nodes.pop(NodeIds.AEC, None)
-            open_section = UsageProfileService.c_Section
-            raw = self.__m_store.m_get_state_dict()
-            UsageProfileService.c_WriteNodes(raw, nodes)
-            UsageProfileService.c_WriteGraph(raw, list(nodes))
-            shared = open_section(raw, SettingsJsonKeys.GLOBAL)
-            shared[SettingsJsonKeys.USAGE_PROFILE] = profile.value
-            shared[SettingsJsonKeys.ACTIVE_OVERARCHING] = OverarchingPresetId.CUSTOM.value
-            return UserSettingsDocument.s_FromDict(raw, strict=True)
+            document = self.__m_store.m_get_document_snapshot()
+            changed = document.m_get_global_settings().m_with_updates(
+                {
+                    SettingsJsonKeys.USAGE_PROFILE: profile.value,
+                    SettingsJsonKeys.ACTIVE_OVERARCHING: OverarchingPresetId.CUSTOM.value,
+                }
+            )
+            shared = changed.m_get_data()
+            if changed.m_is_err() or shared is None:
+                return ServiceResult.s_Err(changed.m_get_message(), changed.m_get_code())
+            chain = [GraphConstants.INPUT_NODE_ID, *nodes, GraphConstants.OUTPUT_NODE_ID]
+            places = {
+                dom_id: NodePosition2D(spot[SettingsJsonKeys.X], spot[SettingsJsonKeys.Y])
+                for dom_id, spot in CanvasLayoutArranger.s_Arrange(chain).items()
+            }
+            return ServiceResult.s_Ok(
+                document.m_with_updates(
+                    global_settings=shared,
+                    nodes=UsageProfileService.c_SwitchOn(document.m_get_nodes(), nodes),
+                    active_nodes=chain,
+                    edges=GraphEdge.s_Chain(chain),
+                    audition=AuditionSelection.s_FromNodeIds([GraphConstants.OUTPUT_NODE_ID]),
+                    node_positions={**document.m_get_node_positions(), **places},
+                )
+            )
         except Exception as exc:
             return ServiceResult.s_Err(str(exc), StatusCode.ERROR)
         finally:
             pass
 
     @staticmethod
-    def c_WriteNodes(raw: dict[str, object], nodes: dict[str, dict[str, object]]) -> bool:
-        """Switch the profile's nodes on with its parameters, keeping the KEPT ones."""
+    def c_SwitchOn(
+        saved: dict[str, NodeSettingsModel], profile_nodes: dict[str, dict[str, object]]
+    ) -> dict[str, NodeSettingsModel]:
+        """Return saved with the profile's nodes on with its parameters, keeping the KEPT ones."""
         try:
-            open_section = UsageProfileService.c_Section
-            saved = open_section(raw, SettingsJsonKeys.NODES)
-            for node_id, params in nodes.items():
-                entry = open_section(saved, node_id)
-                before = open_section(entry, SettingsJsonKeys.PARAMS)
+            switched = dict(saved)
+            for node_id, params in profile_nodes.items():
+                before = saved.get(node_id, NodeSettingsModel(node_id))
+                old_params = before.m_get_params()
                 for key in UsageProfileService.KEPT.get(node_id, ()):
-                    params[key] = before.get(key, params.get(key))
-                entry.update(
-                    {
-                        SettingsJsonKeys.ENABLED: True,
-                        SettingsJsonKeys.BYPASSED: False,
-                        SettingsJsonKeys.ACTIVE_PRESET: None,
-                        SettingsJsonKeys.PARAMS: params,
-                    }
+                    params[key] = old_params.get(key, params.get(key))
+                switched[node_id] = NodeSettingsModel(
+                    node_id=node_id,
+                    enabled=True,
+                    mode=before.m_get_mode(),
+                    active_preset=None,
+                    params=params,
                 )
-            return True
+            return switched
         except Exception as exc:
             raise ValueError(f"Profile nodes failed: {exc}") from exc
-        finally:
-            pass
-
-    @staticmethod
-    def c_WriteGraph(raw: dict[str, object], node_ids: list[str]) -> bool:
-        """Wire the nodes in a row, listen at the output and lay them out."""
-        try:
-            open_section = UsageProfileService.c_Section
-            chain = [GraphConstants.INPUT_NODE_ID, *node_ids, GraphConstants.OUTPUT_NODE_ID]
-            graph = open_section(raw, SettingsJsonKeys.GRAPH)
-            graph[SettingsJsonKeys.ACTIVE_NODES] = chain
-            graph[SettingsJsonKeys.EDGES] = [edge.m_to_dict() for edge in GraphEdge.s_Chain(chain)]
-            output = AuditionSelection.s_FromNodeIds([GraphConstants.OUTPUT_NODE_ID])
-            graph[SettingsJsonKeys.AUDITION] = output.m_to_dict()
-            places = CanvasLayoutArranger.s_Arrange(chain)
-            layout = open_section(raw, SettingsJsonKeys.LAYOUT)
-            open_section(layout, SettingsJsonKeys.NODE_POSITIONS).update(places)
-            return True
-        except Exception as exc:
-            raise ValueError(f"Profile wiring failed: {exc}") from exc
         finally:
             pass
 
