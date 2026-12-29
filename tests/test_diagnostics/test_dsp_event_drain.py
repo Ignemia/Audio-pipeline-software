@@ -7,7 +7,7 @@ from pathlib import Path
 import numpy as np
 
 from src.diagnostics import DspEventDrain, RuntimeLog, RuntimeLogTailReader
-from src.dsp_core import DspEventCode, DspLog, DspLogSeverity
+from src.dsp_core import DspEventCode, DspEventRing, DspLog
 from tests.support.raising_node import RaisingNode
 from tests.support.recording_dsp_log_sink import RecordingDspLogSink
 
@@ -52,7 +52,7 @@ class TestDspEventDrain:
             RuntimeLog.s_Shutdown()
 
     def test_rate_limit_and_suppressed_summary(self, tmp_path: Path) -> None:
-        """10 000 identical events in one second give at most 10 entries plus one summary."""
+        """10 000 identical events in one second give 10 entries plus one summary, then one more."""
         try:
             ring = DspLog.s_GetEventRing()
             ring.m_drain(100_000)
@@ -77,8 +77,7 @@ class TestDspEventDrain:
             summaries = [ln for ln in lines if "suppressed" in ln]
             plain = [ln for ln in lines if "suppressed" not in ln]
             assert len(summaries) == 1 and "9990" in summaries[0]
-            assert len(plain) <= 11
-            assert DspLogSeverity.WARNING.value == 30
+            assert len(plain) == 11
         except Exception:
             raise
         finally:
@@ -136,6 +135,31 @@ class TestDspEventDrain:
         finally:
             DspLog.s_InstallSink(None)
             RuntimeLog.s_Shutdown()
+
+    def test_events_lost_in_a_full_ring_are_reported_once(self, tmp_path: Path) -> None:
+        """More events than the ring holds: the loss is named once, with its size."""
+        try:
+            ring = DspLog.s_GetEventRing()
+            ring.m_drain(100_000)
+            RuntimeLog.s_Configure(True, tmp_path / "logs", flush_interval_s=300.0)
+            drain = DspEventDrain()
+            drain.m_drain_once()
+            RuntimeLog.s_Flush()
+            earlier = len(self.c_Text(tmp_path / "logs"))
+            slot = DspLog.s_RegisterComponent("full")
+            for index in range(DspEventRing.DEFAULT_CAPACITY + 5):
+                ring.m_push(int(DspEventCode.SCRATCH_REALLOCATED), slot, 1.0, 2.0, 1_000 + index)
+            drain.m_drain_once(now_ns=1_000_000)
+            drain.m_drain_once(now_ns=2_000_000)
+            RuntimeLog.s_Flush()
+            text = self.c_Text(tmp_path / "logs")[earlier:]
+            assert text.count("DSP logging dropped") == 1
+            assert "DSP logging dropped 5 event(s)" in text
+        except Exception:
+            raise
+        finally:
+            RuntimeLog.s_Shutdown()
+            DspLog.s_GetEventRing().m_drain(100_000)
 
     def test_concurrent_drains_never_duplicate_events(self, tmp_path: Path) -> None:
         """Several threads draining at once write every event exactly once."""
