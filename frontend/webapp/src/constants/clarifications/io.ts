@@ -1,5 +1,6 @@
 // The help texts of the settings of the microphone and the output.
 import type { ParamClarification } from '../clarifications.ts';
+import { IoUiConstants } from '../ioUiConstants.ts';
 
 export const IO_CLARIFICATIONS = {
   io_gain: {
@@ -33,7 +34,7 @@ export const IO_CLARIFICATIONS = {
     suggestions: 'The microphone closest to your mouth'
   },
   io_dc_block: {
-    title: '5 Hz DC Offset Blocker',
+    title: `${IoUiConstants.DC_CUTOFF_HZ} Hz DC Offset Blocker`,
     desc: 'Removes a constant offset that some microphones add to the signal.',
     higherTag: 'On',
     higher: 'On: the signal stays centred, which leaves the full level range free.',

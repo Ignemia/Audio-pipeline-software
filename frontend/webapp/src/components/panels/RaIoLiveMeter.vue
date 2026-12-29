@@ -1,6 +1,7 @@
 <script setup lang="ts">
 // Live level meter of the input and output nodes.
 import { computed } from 'vue';
+import { IoUiConstants } from '../../constants/ioUiConstants';
 import { ioMeterView } from '../../workstation/ioMeterView';
 import { levelSentence } from '../../workstation/liveSentences';
 import type { LevelSide } from '../../workstation/liveTelemetry';
@@ -30,7 +31,7 @@ const view = computed(() => ioMeterView(liveTelemetry.value, props.nodeId));
         <span>Headroom: <strong id="ra-io-live-headroom">{{ view.headroom }}</strong></span><span>Hardware Guard: [-1.0, +1.0]</span>
       </template>
       <template v-else>
-        <span>DC Offset Est: <strong id="ra-io-live-dc">{{ view.dc }}</strong></span><span>{{ isDcBlocked ? '5 Hz High-Pass Conditioning' : 'DC blocker is off' }}</span>
+        <span>DC Offset Est: <strong id="ra-io-live-dc">{{ view.dc }}</strong></span><span>{{ isDcBlocked ? `${IoUiConstants.DC_CUTOFF_HZ} Hz High-Pass Conditioning` : 'DC blocker is off' }}</span>
       </template>
     </div>
   </div>

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 // The dialog of the microphone: which one records, its gain and its conditioning.
 import { computed } from 'vue';
+import { IoUiConstants } from '../../constants/ioUiConstants';
 import { LOW_QUALITY_MIC_HINT } from '../../constants/micConstants';
 import type { NodeBaseState, NodeId } from '../../types/pipeline';
 import { audioDevices } from '../../workstation/audioDevices';
@@ -56,8 +57,8 @@ const smoothing = computed(() => smoothingSlider(settings.value.gainSmoothMs));
       <template #signal>
         <!-- Expert settings: only in Advanced. -->
         <template v-if="adv">
-          <RaParamChoice label="5 Hz DC Offset Blocker" help="io_dc_block" :text="dcOn ? 'Active' : 'Off'"
-            :options="[{ value: true, label: 'On (5 Hz)' }, { value: false, label: 'Off' }]" :value="dcOn"
+          <RaParamChoice :label="`${IoUiConstants.DC_CUTOFF_HZ} Hz DC Offset Blocker`" help="io_dc_block" :text="dcOn ? 'Active' : 'Off'"
+            :options="[{ value: true, label: `On (${IoUiConstants.DC_CUTOFF_HZ} Hz)` }, { value: false, label: 'Off' }]" :value="dcOn"
             @change="applyPopupToggle('dcBlock', $event)" />
           <RaParamChoice label="Polarity (180° Phase Invert)" help="io_polarity" :text="phaseInv ? 'Inverted' : 'Normal (0°)'"
             :options="[{ value: false, label: 'Normal (0°)' }, { value: true, label: 'Invert (180°)' }]" :value="phaseInv"
