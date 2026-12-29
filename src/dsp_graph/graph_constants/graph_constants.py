@@ -22,6 +22,8 @@ class GraphConstants:
     MSG_NODE_WITHOUT_INPUT: str = "This node feeds the voice chain but gets no sound itself"
     MSG_CYCLE_DETECTED: str = "The wires would make a loop"
     MSG_PLAN_COMPILED: str = "Audio DAG compiled cleanly"
+    MSG_INVALID_SAMPLE_RATE: str = "Invalid sample rate: {rate}"
+    MSG_RATE_UPDATED: str = "Pipeline sample rate updated"
     MSG_RATE_REFUSED: str = "A node did not take the new sample rate"
     MSG_RATE_REFUSED_BY: str = "Without the new sample rate: {names}"
     PART_SOLO_CLONES: str = "solo clones"

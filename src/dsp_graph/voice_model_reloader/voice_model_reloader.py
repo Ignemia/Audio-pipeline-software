@@ -5,7 +5,12 @@ from typing import Any
 from src.dsp_core import IVoiceActivitySource, ServiceResult, StatusCode
 from src.dsp_graph.audio_graph_service import AudioGraphService
 from src.dsp_graph.audition_shadow_pool import AuditionShadowPool
-from src.dsp_graph.voice_model_reloader.constants import MSG_FALLBACK, MSG_LOADED, MSG_UNUSED
+from src.dsp_graph.voice_model_reloader.constants import (
+    MSG_FALLBACK,
+    MSG_LOADED,
+    MSG_RELOAD_FAILED,
+    MSG_UNUSED,
+)
 
 
 class VoiceModelReloader:
@@ -79,7 +84,7 @@ class VoiceModelReloader:
                 MSG_FALLBACK, StatusCode.ERROR, False
             )
         except Exception as exc:
-            failure = f"Detector reload failed: {exc}"
+            failure = MSG_RELOAD_FAILED.format(reason=exc)
             return ServiceResult.s_Err(failure, StatusCode.ERROR, data=False)
         finally:
             pass

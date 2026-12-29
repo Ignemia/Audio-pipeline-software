@@ -132,7 +132,7 @@ class AudioPipelineService:
         try:
             if not SampleRateRange.s_Contains(sample_rate):
                 return ServiceResult.s_Err(
-                    f"Invalid sample rate: {sample_rate}",
+                    GraphConstants.MSG_INVALID_SAMPLE_RATE.format(rate=sample_rate),
                     code=StatusCode.INVALID_PARAMETER,
                     data=False,
                 )
@@ -146,7 +146,7 @@ class AudioPipelineService:
             if refused:
                 message = GraphConstants.MSG_RATE_REFUSED_BY.format(names=", ".join(refused))
                 return ServiceResult.s_Err(message, data=False)
-            return ServiceResult.s_Ok(True, "Pipeline sample rate updated")
+            return ServiceResult.s_Ok(True, GraphConstants.MSG_RATE_UPDATED)
         except Exception as exc:
             return ServiceResult.s_Err(str(exc), code=StatusCode.ERROR, data=False)
         finally:

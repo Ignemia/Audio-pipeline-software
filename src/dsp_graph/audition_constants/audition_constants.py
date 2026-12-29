@@ -11,6 +11,9 @@ class AuditionConstants:
     LABEL_MASTER: str = "Master Output"
     LABEL_INPUT_NODE: str = DspBaseConstants.INPUT_NODE_NAME
     LABEL_RAW_BYPASS: str = "Raw Bypass (No Nodes)"
+    LABEL_SOLO: str = "Solo ({input_id} -> {node_id})"
+    LABEL_CHAIN: str = "Chain ({node_ids})"
+    CHAIN_SEPARATOR: str = " -> "
     KEY_MODE: str = "mode"
     KEY_SELECTED_IDS: str = "selected_node_ids"
     KEY_LABEL: str = "label"

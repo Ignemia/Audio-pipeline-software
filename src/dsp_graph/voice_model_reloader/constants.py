@@ -6,3 +6,4 @@ MSG_FALLBACK: str = (
     "The model file is installed, but the speech gate still runs a fallback detector "
     "(is onnxruntime installed?)"
 )
+MSG_RELOAD_FAILED: str = "Detector reload failed: {reason}"

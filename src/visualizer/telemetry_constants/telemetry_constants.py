@@ -14,5 +14,7 @@ class TelemetryConstants:
     MAX_WINDOW_NS: int = DspBaseConstants.NS_PER_SEC
     PERCENT_MAX: float = 100.0
     LOG_SLOT: int = DspLog.s_RegisterComponent("telemetry")  # real-time failure events
+    ROUND_DIGITS: int = 2  # decimals of the times and levels in a packet
     MSG_NO_PACKET: str = "No telemetry packets available yet"
+    MSG_READ_FAILED: str = "Failed reading telemetry packet: {reason}"
 

@@ -80,11 +80,13 @@ class AuditionSelection:
             if self.__m_mode == AuditionMode.MIC_INPUT:
                 return AuditionConstants.LABEL_INPUT_NODE
             if self.__m_mode == AuditionMode.SOLO_NODE:
-                return f"Solo ({GraphConstants.INPUT_NODE_ID} -> {self.__m_selected_ids[0]})"
+                return AuditionConstants.LABEL_SOLO.format(
+                    input_id=GraphConstants.INPUT_NODE_ID, node_id=self.__m_selected_ids[0]
+                )
             if not self.__m_selected_ids:
                 return AuditionConstants.LABEL_RAW_BYPASS
-            joined = " -> ".join(self.__m_selected_ids)
-            return f"Chain ({joined})"
+            joined = AuditionConstants.CHAIN_SEPARATOR.join(self.__m_selected_ids)
+            return AuditionConstants.LABEL_CHAIN.format(node_ids=joined)
         except Exception:
             return AuditionConstants.LABEL_MASTER
         finally:

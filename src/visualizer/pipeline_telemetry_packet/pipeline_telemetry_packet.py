@@ -3,6 +3,7 @@
 from typing import Any
 
 from src.visualizer.pipeline_telemetry_keys import PipelineTelemetryKeys
+from src.visualizer.telemetry_constants import TelemetryConstants
 
 
 class PipelineTelemetryPacket:
@@ -103,21 +104,22 @@ class PipelineTelemetryPacket:
     def m_to_dict(self) -> dict[str, Any]:
         """Serialize packet to a JSON-safe dictionary."""
         try:
+            digits = TelemetryConstants.ROUND_DIGITS
             return {
                 PipelineTelemetryKeys.TIMESTAMP_NS: self.__m_timestamp_ns,
-                PipelineTelemetryKeys.TOTAL_DSP_US: round(self.__m_total_dsp_us, 2),
-                PipelineTelemetryKeys.DEADLINE_US: round(self.__m_deadline_us, 2),
-                PipelineTelemetryKeys.HEADROOM_PCT: round(self.__m_headroom_pct, 2),
-                PipelineTelemetryKeys.INPUT_PEAK_DBFS: round(self.__m_input_peak_dbfs, 2),
-                PipelineTelemetryKeys.INPUT_RMS_DBFS: round(self.__m_input_rms_dbfs, 2),
-                PipelineTelemetryKeys.OUTPUT_PEAK_DBFS: round(self.__m_output_peak_dbfs, 2),
-                PipelineTelemetryKeys.OUTPUT_RMS_DBFS: round(self.__m_output_rms_dbfs, 2),
+                PipelineTelemetryKeys.TOTAL_DSP_US: round(self.__m_total_dsp_us, digits),
+                PipelineTelemetryKeys.DEADLINE_US: round(self.__m_deadline_us, digits),
+                PipelineTelemetryKeys.HEADROOM_PCT: round(self.__m_headroom_pct, digits),
+                PipelineTelemetryKeys.INPUT_PEAK_DBFS: round(self.__m_input_peak_dbfs, digits),
+                PipelineTelemetryKeys.INPUT_RMS_DBFS: round(self.__m_input_rms_dbfs, digits),
+                PipelineTelemetryKeys.OUTPUT_PEAK_DBFS: round(self.__m_output_peak_dbfs, digits),
+                PipelineTelemetryKeys.OUTPUT_RMS_DBFS: round(self.__m_output_rms_dbfs, digits),
                 PipelineTelemetryKeys.NODE_METRICS: dict(self.__m_node_metrics),
                 PipelineTelemetryKeys.OVERRUN_COUNT: self.__m_overrun_count,
                 PipelineTelemetryKeys.UNDERRUN_COUNT: self.__m_underrun_count,
                 PipelineTelemetryKeys.AUDITION_LABEL: self.__m_audition_label,
                 PipelineTelemetryKeys.DEADLINE_MISS_COUNT: self.__m_deadline_miss_count,
-                PipelineTelemetryKeys.MAX_DSP_US: round(self.__m_max_dsp_us, 2),
+                PipelineTelemetryKeys.MAX_DSP_US: round(self.__m_max_dsp_us, digits),
             }
         except Exception:
             return {}

@@ -163,7 +163,7 @@ class TelemetryCollectorService(ITelemetryPacketSource):
             return ServiceResult.s_Ok(pkt)
         except Exception as exc:
             return ServiceResult.s_Err(
-                f"Failed reading telemetry packet: {exc}", code=StatusCode.ERROR
+                TelemetryConstants.MSG_READ_FAILED.format(reason=exc), code=StatusCode.ERROR
             )
         finally:
             pass
