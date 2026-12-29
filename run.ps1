@@ -84,6 +84,14 @@ function Read-State {
     try { return Get-Content $StateFile -Raw | ConvertFrom-Json } catch { return $null }
 }
 
+function Clear-ServerPid {
+    # The rest of the file stays: the next restart needs the flags.
+    $state = Read-State
+    if (-not $state) { return }
+    $state.pid = $null
+    $state | ConvertTo-Json | Set-Content $StateFile
+}
+
 function Get-ServerProcesses {
     # Every python process running this folder's main.py (launcher and real interpreter).
     $pattern = [regex]::Escape($MainPy)
@@ -169,7 +177,7 @@ function Stop-Server {
     $procs = Get-ServerProcesses
     if ($procs.Count -eq 0) {
         Write-Info 'Server is not running.'
-        Remove-Item $StateFile -ErrorAction SilentlyContinue
+        Clear-ServerPid
         return
     }
     foreach ($process in $procs) {
@@ -179,7 +187,7 @@ function Stop-Server {
     }
     $deadline = (Get-Date).AddSeconds($StopTimeoutS)
     while ((Get-ServerProcesses).Count -gt 0 -and (Get-Date) -lt $deadline) { Start-Sleep -Milliseconds $PollIntervalMs }
-    Remove-Item $StateFile -ErrorAction SilentlyContinue
+    Clear-ServerPid
     Write-Info "Server stopped ($($procs.Count) process(es))."
 }
 
@@ -243,8 +251,9 @@ function Show-Status {
         Write-Host 'Status : stopped'
         return
     }
+    if ($state -and -not $state.pid) { $state = $null }   # the flags of an earlier start
     $portNumber = $DefaultPort
-    if ($state -and $state.port) { $portNumber = [int]$state.port }
+    if ($state) { $portNumber = [int]$state.port }
     elseif ($Port -gt 0) { $portNumber = $Port }
     Write-Host "Status : running (pid $(($procs | ForEach-Object { $_.ProcessId }) -join ', '))"
     if ($state) {

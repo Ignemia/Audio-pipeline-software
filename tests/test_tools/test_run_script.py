@@ -191,3 +191,25 @@ class TestRunScript:
             raise
         finally:
             pass
+
+    def test_restart_keeps_the_flags_after_a_stop_or_a_failure(self, m_checkout: Path) -> None:
+        """Losing them would start the normal settings instead of the isolated ones."""
+        try:
+            port = self.c_FreePort()
+            flags = ["--test-env", "--no-persist"]
+            assert self.c_Call(m_checkout, "start", "--port", port, *flags).returncode == 0
+            assert self.c_Call(m_checkout, "stop").returncode == 0
+            record = m_checkout / ".run" / "setup.hash"
+            kept = record.read_bytes()
+            record.unlink()
+            assert self.c_Call(m_checkout, "restart").returncode == 1, "setup fails here"
+            record.write_bytes(kept)
+            (m_checkout / "arguments.json").unlink()
+            done = self.c_Call(m_checkout, "restart")
+            assert done.returncode == 0, done.stdout + done.stderr
+            assert self.c_Arguments(m_checkout) == ["-w", port, "-hl", *flags]
+            assert "--test-env --no-persist" in self.c_Call(m_checkout, "status").stdout
+        except Exception:
+            raise
+        finally:
+            pass

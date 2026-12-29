@@ -169,10 +169,12 @@ stop_server() {
 show_status() {
     pids=$(server_pids)
     if [ -z "$pids" ]; then echo "Status : stopped"; return; fi
-    port=$DEFAULT_PORT
-    if [ -f "$ARGS_FILE" ]; then port=$(sed -n 's/^port=//p' "$ARGS_FILE"); fi
+    port=${PORT:-$DEFAULT_PORT}
+    # Without a recorded process the file holds the flags of an earlier start.
+    recorded=0; [ -f "$PID_FILE" ] && [ -f "$ARGS_FILE" ] && recorded=1
+    [ "$recorded" -eq 1 ] && port=$(sed -n 's/^port=//p' "$ARGS_FILE")
     echo "Status : running (pid $(echo $pids | tr '\n' ' '))"
-    if [ -f "$ARGS_FILE" ]; then
+    if [ "$recorded" -eq 1 ]; then
         test_flag=$(sed -n 's/^test_env=1$/ --test-env/p' "$ARGS_FILE")
         more=$(sed -n 's/^arg=/ /p' "$ARGS_FILE" | tr -d '\n')
         echo "Flags  : main.py -w $port -hl$test_flag$more"
