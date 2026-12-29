@@ -8,6 +8,7 @@ const SILERO_MODEL_ID = 'silero';
 export const speechGateModel = reactive({
   status: { state: 'idle', present: false, sha256Ok: false, sizeBytes: 0, downloadBytes: 0, error: '', loaded: false } as ModelFileStatus,
   known: false,
+  offline: false,
   hookClients: 0,
   hookKnown: false,
   message: '',
@@ -19,6 +20,7 @@ export const isModelMissing = computed(() => speechGateModel.known && !(speechGa
 /** Read whether the speech model file is there. */
 export async function refreshModelStatus(): Promise<boolean> {
   const status = await fetchModelFile(SILERO_MODEL_ID);
+  speechGateModel.offline = !status;
   if (!status) return false;
   speechGateModel.status = status;
   speechGateModel.known = true;

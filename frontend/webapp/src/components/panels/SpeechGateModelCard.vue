@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { MODEL_POLL_MS } from '../../constants/pollingConstants';
 import { computed } from 'vue';
+import { APP_SILENT_TEXT } from '../../workstation/deviceOptions';
 import { usePolling } from '../../workstation/polling';
 import {
   refreshModelStatus,
@@ -21,7 +22,7 @@ const downloadText = computed(() => modelSize(status.value.downloadBytes));
 
 /** What the card says about the model file. */
 const modelStateText = computed((): string => {
-  if (!speechGateModel.known) return '--';
+  if (!speechGateModel.known) return speechGateModel.offline ? APP_SILENT_TEXT : 'Checking…';
   if (running.value) return 'Downloading…';
   if (ready.value) return `Installed (${sizeText.value})`;
   return status.value.present ? 'Hash mismatch' : 'Not installed';

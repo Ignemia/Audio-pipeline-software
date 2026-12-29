@@ -3,6 +3,7 @@ import { computed } from 'vue';
 import type { NodeBaseState } from '../../types/pipeline';
 import { DENOISE_ENGINES } from '../../constants/denoiseConstants';
 import { denoiseStore } from '../../workstation/denoiseStore';
+import type { ReadOutcome } from '../../workstation/deviceOptions';
 import { isTightDialog } from '../../workstation/windowLayout';
 import { applyPopupToggle } from '../../workstation/wsPopup';
 import { NPU_HINT_ON_MODELS_TAB, NPU_HINT_RUN_COMMAND, recommendation, restartHint } from './denoiseCopy';
@@ -13,6 +14,11 @@ import HelpBtn from './HelpBtn.vue';
 const props = defineProps<{ nodeState: NodeBaseState }>();
 const status = computed(() => denoiseStore.status);
 const device = computed(() => String(props.nodeState.device ?? 'auto'));
+/** The devices stay known when the app stops answering later. */
+const devicesRead = computed((): ReadOutcome => {
+  if (status.value) return true;
+  return denoiseStore.offline ? false : null;
+});
 const listed = computed(() => device.value === 'auto' || (status.value?.devices ?? []).some((item) => item.key === device.value));
 const engines = computed(() => {
   const models = modelsFor(status.value, device.value);
@@ -41,7 +47,7 @@ function setDevice(key: string): void {
     </div>
     <select v-select-face id="denoise-device-select" class="ra-form-select" aria-label="Run noise removal on" :value="device" @change="setDevice(selectedValue($event))">
       <option value="auto">Automatic (recommended)</option>
-      <option v-if="!listed" :value="device">{{ missingDeviceLabel(device) }}</option>
+      <option v-if="!listed" :value="device">{{ missingDeviceLabel(device, devicesRead) }}</option>
       <option v-for="item in status?.devices ?? []" :key="item.key" :value="item.key">{{ deviceLabel(item) }}</option>
     </select>
     <div v-if="suggested" id="denoise-device-tip" class="ra-form-hint ra-denoise-device-card__tip">

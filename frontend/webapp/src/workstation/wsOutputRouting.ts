@@ -3,6 +3,7 @@ import { API_PATHS } from '../constants/apiPaths';
 import { TOAST_BRIEF_MS, TOAST_LONG_MS } from '../constants/toastConstants';
 import { reactive } from 'vue';
 import type { MonitorTarget, OutputRoutingPayload, ServerAudioDevice, SinkStatus } from '../types/outputRouting';
+import { unreadText, type ReadOutcome } from './deviceOptions';
 import { showToast } from './wsBridge';
 import { record, recordOrNull, text } from './apiValues';
 import { apiCall, dataOf, errorText, fetchData, isSuccess, messageOf } from './wsHttp';
@@ -16,7 +17,8 @@ export const outputRouting = reactive({
   userFlags: [] as string[],
   virtualOutputs: [] as ServerAudioDevice[],
   serverOutputs: [] as ServerAudioDevice[],
-  devicesRead: null as boolean | null, // the outcome of the last read of the devices; null before one
+  devicesRead: null as ReadOutcome,
+  routingRead: null as ReadOutcome,
   master: null as SinkStatus | null,
   monitor: null as SinkStatus | null,
   addOpen: false,
@@ -58,6 +60,7 @@ function applyRouting(data: Record<string, unknown>): boolean {
 export async function loadOutputRouting(): Promise<boolean> {
   const sentAt = routingChanges;
   const data = await fetchData(API_PATHS.outputRouting);
+  outputRouting.routingRead = data !== null;
   if (!data) return false;
   return sentAt === routingChanges ? applyRouting(data) : true;
 }
@@ -70,11 +73,16 @@ export async function loadServerDevices(): Promise<boolean> {
   return data !== null;
 }
 
+/** What the output dialog says while it lists no virtual input. */
+export function noCableText(): string {
+  return unreadText(outputRouting.routingRead)
+    || 'No virtual cable found. Install one, for example VB-Cable, then press “↻ Refresh devices”.';
+}
+
 /** What the add dialog says when it has no playback device to offer. */
 export function noPlaybackText(): string {
-  if (outputRouting.devicesRead === null) return 'Looking for devices…';
-  if (!outputRouting.devicesRead) return 'The devices could not be read. Check that the app is running, then open this again.';
-  return 'Every playback device is already listed as a virtual input.';
+  if (outputRouting.devicesRead === false) return 'The devices could not be read. Check that the app is running, then open this again.';
+  return unreadText(outputRouting.devicesRead) || 'Every playback device is already listed as a virtual input.';
 }
 
 /** Change the output routing. */

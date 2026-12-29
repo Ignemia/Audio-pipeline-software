@@ -1,5 +1,6 @@
 // Which models a device may run, as the server reports it, and the names shown in the AI Denoise popup.
 import { DENOISE_PROCESSOR_MODELS } from '../../constants/denoiseConstants';
+import { unreadText, type ReadOutcome } from '../../workstation/deviceOptions';
 import type { DenoiseDevice, DenoiseStatus, DeviceKind, InferenceDeviceKey } from '../../workstation/denoiseApi';
 
 const ANY_CARD: InferenceDeviceKey = 'gpu';
@@ -19,9 +20,13 @@ export function deviceLabel(device: DenoiseDevice): string {
   return `${kind}${device.name}${notes.length ? ` (${notes.join(', ')})` : ''}`;
 }
 
-/** A saved device that is not in this computer. "gpu" comes from the settings of an older version. */
-export function missingDeviceLabel(key: string): string {
-  return key === ANY_CARD ? 'The strongest graphics card' : 'A device that is not connected';
+/**
+ * A saved device that is not in the list, which says nothing before it was read. "gpu" comes from the
+ * settings of an older version.
+ */
+export function missingDeviceLabel(key: string, read: ReadOutcome): string {
+  if (key === ANY_CARD) return 'The strongest graphics card';
+  return unreadText(read) || 'A device that is not connected';
 }
 
 /** The device saved under this key; the old key "gpu" means the graphics card with the most memory. */

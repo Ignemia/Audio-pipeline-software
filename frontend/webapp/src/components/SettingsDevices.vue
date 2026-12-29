@@ -1,17 +1,14 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import { MONITOR_DEFAULT_LABEL } from '../constants/monitorOutput';
-import { withSavedDevice } from '../workstation/deviceOptions';
+import { unlistedReason, withSavedDevice } from '../workstation/deviceOptions';
 import { micOptionsFor } from '../workstation/micOptions';
 import { settingsDraft, monitorChoiceOf, onSelectGlobalMic } from '../workstation/settingsEdit';
 import { grantMonitorOutputLabels, monitorOutput } from '../workstation/wsMonitorOutput';
 import { outputRouting } from '../workstation/wsOutputRouting';
 import { bridge } from '../workstation/wsState';
 
-const micOptions = computed(() => {
-  const opts = micOptionsFor(bridge.inputDevices);
-  return bridge.inputDevices.length > 0 ? withSavedDevice(opts, settingsDraft.mic) : opts;
-});
+const micOptions = computed(() => micOptionsFor(bridge.inputDevices, settingsDraft.mic, outputRouting.devicesRead));
 const browserMonitorOptions = computed(() => {
   const opts = [{ value: monitorChoiceOf(false, MONITOR_DEFAULT_LABEL), label: 'This page (the speakers Windows is using)' }];
   if (monitorOutput.routingSupported) for (const d of monitorOutput.devices) opts.push({ value: monitorChoiceOf(false, d.label), label: d.label });
@@ -23,7 +20,7 @@ const serverMonitorOptions = computed(() => {
   const opts = [{ value: monitorChoiceOf(true, ''), label: 'Default output device' }];
   for (const d of outputRouting.serverOutputs) if (!d.is_virtual) opts.push({ value: monitorChoiceOf(true, d.name), label: d.name });
   const saved = settingsDraft.monitorChoice;
-  return saved.target === 'hardware' ? withSavedDevice(opts, saved) : opts;
+  return saved.target === 'hardware' ? withSavedDevice(opts, saved, unlistedReason(outputRouting.devicesRead)) : opts;
 });
 const isServerChoice = computed(() => settingsDraft.monitorChoice.target === 'hardware');
 

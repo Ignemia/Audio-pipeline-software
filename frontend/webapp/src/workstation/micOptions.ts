@@ -1,15 +1,11 @@
 // Microphone <option> labels shared by the Settings tab (#cfg-mic) and the Mic Input popup.
 import { LOW_QUALITY_MAX_HZ } from '../constants/micConstants';
 import type { AudioDeviceItem } from '../types/pipeline';
+import { unlistedReason, unreadText, withSavedDevice, type ReadOutcome } from './deviceOptions';
 import { deviceText } from './deviceText';
 
 /** One entry of the microphone list. */
 export interface MicOption { value: string; label: string }
-
-// Fallback #cfg-mic option used while the backend has not reported any input devices.
-export const STATIC_MICS: MicOption[] = [
-  { value: '', label: 'No input devices detected' },
-];
 
 /** The microphone to start with; a real one before a virtual one. */
 export function pickDefaultInputDevice(devices: AudioDeviceItem[]): AudioDeviceItem | undefined {
@@ -25,9 +21,11 @@ export function micDeviceLabel(dev: AudioDeviceItem): string {
   return `[${dev.host_api}] ${deviceText(dev.name, rates[0], dev.is_default)}`;
 }
 
-/** The entries of the microphone list; examples while the app lists none. */
-export function micOptionsFor(devices: AudioDeviceItem[]): MicOption[] {
-  return devices.length > 0 ? devices.map((d) => ({ value: d.name, label: micDeviceLabel(d) })) : STATIC_MICS;
+/** The entries of the microphone list with the saved one; one that says why while there is none. */
+export function micOptionsFor(devices: AudioDeviceItem[], saved: string, read: ReadOutcome): MicOption[] {
+  const listed = devices.map((d) => ({ value: d.name, label: micDeviceLabel(d) }));
+  const empty = [{ value: '', label: unreadText(read) || 'No microphone found' }];
+  return withSavedDevice(listed.length > 0 ? listed : empty, saved, unlistedReason(read));
 }
 
 /** True when the microphone offers only telephone sample rates. */

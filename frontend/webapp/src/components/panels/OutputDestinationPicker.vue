@@ -2,9 +2,9 @@
 // Task 21-002A: stream the master output into an existing virtual input (default None, D5).
 import { OUTPUT_ROUTING_POLL_MS } from '../../constants/pollingConstants';
 import { computed, ref } from 'vue';
-import { withSavedDevice } from '../../workstation/deviceOptions';
+import { unlistedReason, withSavedDevice } from '../../workstation/deviceOptions';
 import { usePolling } from '../../workstation/polling';
-import { outputRouting, refreshDevices, refreshOutputRouting, setMasterDestination, unflagVirtualInput } from '../../workstation/wsOutputRouting';
+import { noCableText, outputRouting, refreshDevices, refreshOutputRouting, setMasterDestination, unflagVirtualInput } from '../../workstation/wsOutputRouting';
 import { bridge } from '../../workstation/wsState';
 import HelpBtn from './HelpBtn.vue';
 
@@ -14,7 +14,7 @@ const options = computed(() => {
   for (const d of outputRouting.virtualOutputs) {
     opts.push({ value: d.name, label: d.virtual_source === 'user' ? `${d.name} (added by you)` : d.name });
   }
-  return withSavedDevice(opts, outputRouting.masterDevice);
+  return withSavedDevice(opts, outputRouting.masterDevice, unlistedReason(outputRouting.routingRead));
 });
 
 const status = computed(() => {
@@ -71,7 +71,7 @@ usePolling(refreshOutputRouting, OUTPUT_ROUTING_POLL_MS, () => bridge.online);
       <button type="button" class="ra-btn-secondary ra-vout-add-btn" :disabled="!bridge.online" @click="outputRouting.addOpen = true">＋ Add a new virtual input…</button>
       <button id="output-dest-refresh" type="button" class="ra-btn-secondary ra-vout-add-btn" title="Look for devices that were connected after the app started. Audio pauses for a moment." :disabled="!bridge.online || refreshing" @click="refresh">{{ refreshing ? 'Refreshing…' : '↻ Refresh devices' }}</button>
       <button v-if="canReconnect" id="output-dest-reconnect" type="button" class="ra-btn-secondary ra-vout-add-btn" :disabled="!bridge.online" @click="reconnect">↻ Reconnect</button>
-      <span v-if="outputRouting.virtualOutputs.length === 0 && !isMissing" class="ra-vout-hint">No virtual cable detected (VB-Cable, VoiceMeeter, Sonar Microphone, Steam Streaming Microphone…).</span>
+      <span v-if="outputRouting.virtualOutputs.length === 0 && !isMissing" class="ra-vout-hint">{{ noCableText() }}</span>
     </div>
     <div v-if="isMissing" class="ra-vout-hint">Nothing is being sent. Connect the device, then press “↻ Refresh devices”.</div>
     <div v-if="userFlags.length > 0" class="ra-vout-flags">
