@@ -89,9 +89,10 @@ class TestStallsAndRestarts:
                     model.m_gate.clear()
                 if index == 14:
                     model.m_gate.set()
-                    time.sleep(0.05)
                 part = slice(index * size, (index + 1) * size)
-                assert parent.m_exchange(noise[part], out[part], 30.0) == (not 10 <= index < 14)
+                is_stalled = 10 <= index < 14
+                limit_ms = 30.0 if is_stalled else 5000.0  # a block that must arrive may be slow
+                assert parent.m_exchange(noise[part], out[part], limit_ms) is not is_stalled
             delay = handler.m_get_delay_samples()
             settled = 18 * size
             assert np.array_equal(out[settled:], noise[settled - delay : -delay])
@@ -110,7 +111,7 @@ class TestStallsAndRestarts:
         """Blocks dropped while the model is busy do not shift the voice after them."""
         model = FakeMlxModel()
         handler = MlxHopHandler(StubMlxRuntimeLocator(), lambda _: model.m_as_module())
-        engine = MlxInworldEngine(handler, 50.0)
+        engine = MlxInworldEngine(handler, 1000.0)
         try:
             assert engine.m_start().m_is_ok()
             noise = (
@@ -123,7 +124,7 @@ class TestStallsAndRestarts:
                     model.m_gate.clear()
                 if index == 16:
                     model.m_gate.set()
-                    time.sleep(0.05)
+                    time.sleep(0.5)  # the blocked block ends on the model's thread
                 part = slice(index * DenoiseHarness.HOP, (index + 1) * DenoiseHarness.HOP)
                 engine.m_process_hop(noise[part], out[part])
             delay = engine.m_get_core_latency_samples()

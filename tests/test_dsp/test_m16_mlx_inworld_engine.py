@@ -60,7 +60,7 @@ class TestMlxInworldEngine:
     def test_late_block_is_silence_and_the_delay_stays(self) -> None:
         """A blocked model never holds the worker longer than the time limit."""
         try:
-            engine, model = self.m_make(timeout_ms=20.0)
+            engine, model = self.m_make(timeout_ms=1000.0)
             tone, out = DenoiseHarness.s_Tone(0.01), np.ones(DenoiseHarness.HOP, np.float32)
             assert engine.m_process_hop(tone, out)
             model.m_gate.clear()

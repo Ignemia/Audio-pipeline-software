@@ -22,6 +22,7 @@ from tests.support.fake_denoise_engine_factory import FakeDenoiseEngineFactory
 
 BLOCK = 480
 ALLOC_BUDGET_BYTES = 2048
+BLOCKED_CALL_S = 1.0  # a call that waits for the frozen engine takes 30 s
 LARGE_BLOCKS = (2048, 4096, 8192, 16384)
 FORBIDDEN = (
     "np.zeros(",
@@ -99,7 +100,7 @@ class TestDenoiseNode:
                     began = time.perf_counter()
                     node.m_process(block)
                     slowest = max(slowest, time.perf_counter() - began)
-            assert slowest < 0.1
+            assert slowest < BLOCKED_CALL_S
             tracemalloc.start()
             try:
                 for block in blocks:

@@ -9,6 +9,7 @@ import pytest
 
 from src.app import DefaultPipelineCatalog
 from src.dsp_graph import AudioPipelineService, AuditionShadowPool
+from src.dsp_nodes.denoise import DenoiseConstants
 from src.dsp_nodes.speech_gate import SpeechGateConstants, SpeechGateNode, VadExecutionMode
 from src.dsp_nodes.speech_gate.vad_inference_worker import VadInferenceWorker
 from tests.support.blocking_vad_runner import BlockingVadRunner
@@ -43,20 +44,35 @@ class TestSpeechGateLifecycle:
         finally:
             pass
 
+    @staticmethod
+    def c_Workers() -> set[threading.Thread]:
+        """The live worker threads of the app, found by name; other threads do not count."""
+        try:
+            names = (
+                SpeechGateConstants.WORKER_THREAD_NAME,
+                DenoiseConstants.WORKER_THREAD_NAME,
+                DenoiseConstants.LOADER_THREAD_NAME,
+            )
+            return {thread for thread in threading.enumerate() if thread.name in names}
+        except Exception:
+            raise
+        finally:
+            pass
+
     def test_pipeline_starts_and_stops_workers_without_thread_leak(self) -> None:
         """m_start_async_workers starts every IAsyncWorkerNode; m_stop_async_workers joins them."""
         try:
             pipe, node = self.c_Pipeline()
-            baseline = threading.active_count()
+            baseline = self.c_Workers()
             assert pipe.m_start_async_workers() >= 1
             assert node.m_is_async_worker_running() is True
-            assert threading.active_count() > baseline
+            started = self.c_Workers() - baseline
+            assert SpeechGateConstants.WORKER_THREAD_NAME in {thread.name for thread in started}
             assert pipe.m_stop_async_workers() >= 1
-            deadline = time.time() + 2.0
-            while threading.active_count() > baseline and time.time() < deadline:
-                time.sleep(0.01)
+            for thread in started:
+                thread.join(10.0)
             assert node.m_is_async_worker_running() is False
-            assert threading.active_count() == baseline
+            assert self.c_Workers() - baseline == set()
         except Exception:
             raise
         finally:
