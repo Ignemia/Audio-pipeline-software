@@ -6,7 +6,7 @@ import numpy as np
 
 from src.dsp_math.dsp_constants import DspConstants
 from src.dsp_math.dsp_primitive_constants import DspPrimitiveConstants
-from src.dsp_math.dsp_unit_converter import DspUnitConverter
+from src.dsp_math.sample_sanitizer import SampleSanitizer
 from src.dsp_math.scratch_buffer import ScratchBuffer
 
 
@@ -110,7 +110,7 @@ class CascadedBoxSmoother:
             f64_view = self.__m_f64_work[:count]
             work = self.__m_work_i64[:count]
             scale = float(self.FIXED_SCALE)
-            DspUnitConverter.s_SanitizeInto(src[:count], f64_view)
+            SampleSanitizer.s_SanitizeInto(src[:count], f64_view)
             np.clip(f64_view, self.MIN_INPUT_VAL, self.MAX_INPUT_VAL, out=f64_view)
             np.multiply(f64_view, scale, out=f64_view)
             np.rint(f64_view, out=f64_view)

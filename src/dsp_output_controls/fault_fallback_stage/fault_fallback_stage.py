@@ -2,7 +2,7 @@
 
 import numpy as np
 
-from src.dsp_math import DspConstants, DspUnitConverter, ScratchBuffer
+from src.dsp_math import DspConstants, SampleSanitizer, ScratchBuffer
 from src.dsp_output_controls.level_stage_constants import LevelStageConstants
 
 
@@ -28,7 +28,7 @@ class FaultFallbackStage:
             block_length = int(audio_buffer.shape[0])
             self.__m_out_buf = ScratchBuffer.s_Ensure(self.__m_out_buf, block_length)
             safe = self.__m_out_buf[:block_length]
-            DspUnitConverter.s_SanitizeInto(audio_buffer, safe)
+            SampleSanitizer.s_SanitizeInto(audio_buffer, safe)
             np.multiply(safe, min(DspConstants.UNITY, gain), out=safe)
             held = min(LevelStageConstants.SAFETY_LIMIT, limit)
             np.clip(safe, -held, held, out=safe)

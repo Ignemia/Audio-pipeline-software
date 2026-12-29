@@ -3,34 +3,12 @@
 import numpy as np
 
 from src.dsp_math.audio_format_adapter.enums import InputSampleType
-from src.dsp_math.dsp_constants import DspConstants
 from src.dsp_math.resampler_constants import ResamplerConstants
+from src.dsp_math.sample_sanitizer import SampleSanitizer
 
 
 class AudioFormatAdapter:
     """Converts hardware int16/int24/stereo audio into sanitized mono float32."""
-
-    @staticmethod
-    def s_SanitizeNonFinite(samples: np.ndarray) -> np.ndarray:
-        """Replace any NaN or +/-Inf values with 0.0 and clamp within [-1.0, +1.0]."""
-        try:
-            if samples is None or samples.size == 0:
-                return np.zeros(0, dtype=np.float32)
-            cleaned = np.nan_to_num(
-                samples.astype(np.float32, copy=False),
-                nan=DspConstants.ZERO,
-                posinf=ResamplerConstants.MAX_CLIP,
-                neginf=ResamplerConstants.MIN_CLIP,
-            )
-            return np.clip(
-                cleaned,
-                ResamplerConstants.MIN_CLIP,
-                ResamplerConstants.MAX_CLIP,
-            ).astype(np.float32, copy=False)
-        except Exception as exc:
-            raise RuntimeError("AudioFormatAdapter.s_SanitizeNonFinite failed") from exc
-        finally:
-            pass
 
     @staticmethod
     def c_DownmixToMono(samples: np.ndarray) -> np.ndarray:
@@ -73,7 +51,7 @@ class AudioFormatAdapter:
                 raw_i32,
             )
             scaled = signed.astype(np.float32) / ResamplerConstants.INT24_SCALE
-            return AudioFormatAdapter.s_SanitizeNonFinite(scaled)
+            return SampleSanitizer.s_SanitizeNonFinite(scaled)
         except Exception as exc:
             raise RuntimeError("AudioFormatAdapter.s_Int24BytesToFloat32 failed") from exc
         finally:
@@ -95,7 +73,7 @@ class AudioFormatAdapter:
             else:
                 converted = raw_samples.astype(np.float32, copy=False)
             mono = AudioFormatAdapter.c_DownmixToMono(converted)
-            return AudioFormatAdapter.s_SanitizeNonFinite(mono)
+            return SampleSanitizer.s_SanitizeNonFinite(mono)
         except Exception as exc:
             raise RuntimeError("AudioFormatAdapter.s_ToFloat32Mono failed") from exc
         finally:

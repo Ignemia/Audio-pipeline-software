@@ -14,9 +14,9 @@ from src.dsp_core import (
 from src.dsp_math import (
     BypassCrossfader,
     DspConstants,
-    DspUnitConverter,
     HighPassSlopeCrossfader,
     HighPassSosDesigner,
+    SampleSanitizer,
     ScratchBuffer,
     SosResponseEvaluator,
 )
@@ -264,7 +264,7 @@ class HighPassFilterNode(AudioNode):
             self.__m_out_buf = ScratchBuffer.s_Ensure(self.__m_out_buf, cap)
             src = self.__m_in_buf[:n]
             out = self.__m_out_buf[:n]
-            DspUnitConverter.s_SanitizeInto(audio_buffer, src)
+            SampleSanitizer.s_SanitizeInto(audio_buffer, src)
             self.__m_fader.m_process_into(src, out, n)
             self.__m_primed = True
             Hpf_Publish_Telemetry(

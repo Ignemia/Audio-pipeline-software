@@ -18,12 +18,7 @@ from src.dsp_core import (
     StatusCode,
     TelemetryKeys,
 )
-from src.dsp_math import (
-    AudioHopFramer,
-    BypassCrossfader,
-    DspConstants,
-    DspUnitConverter,
-)
+from src.dsp_math import AudioHopFramer, BypassCrossfader, DspConstants, SampleSanitizer
 from src.dsp_nodes.aec.aec_constants import AecConstants
 from src.dsp_nodes.aec.aec_parameter_config import AecParameterConfig
 from src.dsp_nodes.aec.aec_scratch_bank import AecScratchBank
@@ -119,7 +114,7 @@ class EchoCancellationNode(
             n = int(ref_buffer.shape[0])
             if not self.__m_bank.m_ensure(n):
                 return False
-            DspUnitConverter.s_SanitizeInto(ref_buffer, self.__m_bank.m_ref_buf)
+            SampleSanitizer.s_SanitizeInto(ref_buffer, self.__m_bank.m_ref_buf)
             self.__m_ref_len = n
             self.__m_ref_active = has_signal
             return True
@@ -438,7 +433,7 @@ class EchoCancellationNode(
 
             if not self.__m_bank.m_ensure(n):
                 return audio_buffer
-            DspUnitConverter.s_SanitizeInto(audio_buffer, self.__m_bank.m_mic_clean)
+            SampleSanitizer.s_SanitizeInto(audio_buffer, self.__m_bank.m_mic_clean)
             if self.__m_ref_len < n:
                 self.__m_bank.m_ref_buf[:n].fill(DspConstants.ZERO)
             ref_slice = self.__m_bank.m_ref_buf[:n]

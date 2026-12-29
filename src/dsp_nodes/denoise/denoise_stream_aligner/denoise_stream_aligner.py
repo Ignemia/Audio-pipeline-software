@@ -3,7 +3,7 @@
 import numpy as np
 
 from src.dsp_core import DspLog
-from src.dsp_math import CircularDelayLine, DryWetMixer, DspUnitConverter
+from src.dsp_math import CircularDelayLine, DryWetMixer, SampleSanitizer
 from src.dsp_nodes.denoise.denoise_constants import DenoiseConstants
 from src.dsp_nodes.denoise.denoise_inference_worker import DenoiseInferenceWorker
 from src.dsp_nodes.denoise.denoise_param_keys import DenoiseParamKeys
@@ -229,7 +229,7 @@ class DenoiseStreamAligner:
         """Queue the block, take what is clean, mix it with the equally delayed microphone."""
         try:
             source, dry, wet, out = self.__m_scratch[:, :sample_count]
-            DspUnitConverter.s_SanitizeInto(audio_buffer, source)
+            SampleSanitizer.s_SanitizeInto(audio_buffer, source)
             self.__m_delay_line.m_write_and_read(source, dry, self.__m_delay)
             if run_async:
                 self.__m_worker.m_push(source, sample_count)

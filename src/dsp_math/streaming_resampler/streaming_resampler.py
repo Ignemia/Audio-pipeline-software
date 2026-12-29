@@ -6,9 +6,9 @@ import numpy as np
 from scipy.signal import firwin
 
 from src.dsp_core import DspBaseConstants, ServiceResult, StatusCode
-from src.dsp_math.audio_format_adapter import AudioFormatAdapter
 from src.dsp_math.dsp_constants import DspConstants
 from src.dsp_math.resampler_constants import ResamplerConstants
+from src.dsp_math.sample_sanitizer import SampleSanitizer
 
 
 class StreamingResampler:
@@ -140,7 +140,7 @@ class StreamingResampler:
         try:
             if chunk is None:
                 return np.zeros(0, dtype=np.float32)
-            sanitized = AudioFormatAdapter.s_SanitizeNonFinite(chunk)
+            sanitized = SampleSanitizer.s_SanitizeNonFinite(chunk)
             chunk_len = int(sanitized.shape[0])
             if chunk_len == 0 or self.__m_is_identity:
                 return sanitized
@@ -165,7 +165,7 @@ class StreamingResampler:
             self.__m_phase = phase
             self.__m_skip = pos - chunk_len
             self.__m_history[:] = padded[chunk_len : chunk_len + hist_len]
-            return AudioFormatAdapter.s_SanitizeNonFinite(out[:out_count])
+            return SampleSanitizer.s_SanitizeNonFinite(out[:out_count])
         except Exception as exc:
             raise RuntimeError("StreamingResampler.m_process failed") from exc
         finally:

@@ -15,7 +15,7 @@ from src.dsp_core import (
     ServiceResult,
     StatusCode,
 )
-from src.dsp_math import BypassCrossfader, DspConstants, DspUnitConverter, ScratchBuffer
+from src.dsp_math import BypassCrossfader, DspConstants, SampleSanitizer, ScratchBuffer
 from src.dsp_nodes.limiter.enums import LimiterReactionMode
 from src.dsp_nodes.limiter.limiter_constants import LimiterConstants
 from src.dsp_nodes.limiter.limiter_param_keys import LimiterParamKeys
@@ -321,7 +321,7 @@ class PeakLimiterNode(AudioNode, ILatencyReportingNode):
                 fill=0.0,
             )
             out_view = self.__m_out_buf[:block_length]
-            DspUnitConverter.s_SanitizeInto(audio_buffer, out_view)
+            SampleSanitizer.s_SanitizeInto(audio_buffer, out_view)
             if not self.__m_safety_limiter.m_process_inplace(out_view, block_length):
                 raise RuntimeError("SafetyLimiter.m_process_inplace reported failure")
             headroom = HeadroomMeter.s_HeadroomDb(out_view, block_length)

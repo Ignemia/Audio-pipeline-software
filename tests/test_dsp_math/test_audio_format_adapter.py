@@ -2,7 +2,7 @@
 
 import numpy as np
 
-from src.dsp_math import AudioFormatAdapter, InputSampleType
+from src.dsp_math import AudioFormatAdapter, InputSampleType, SampleSanitizer
 
 
 class TestAudioFormatAdapter:
@@ -41,7 +41,7 @@ class TestAudioFormatAdapter:
         """Verify non-finite values zero out and out-of-range samples clip to [-1, 1]."""
         try:
             dirty = np.array([np.nan, np.inf, -np.inf, 2.5, -3.0, 0.25], dtype=np.float32)
-            clean = AudioFormatAdapter.s_SanitizeNonFinite(dirty)
+            clean = SampleSanitizer.s_SanitizeNonFinite(dirty)
             assert np.all(np.isfinite(clean))
             np.testing.assert_array_equal(
                 clean,

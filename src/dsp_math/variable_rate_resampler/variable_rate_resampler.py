@@ -8,7 +8,7 @@ from src.dsp_core import DspBaseConstants, ServiceResult, StatusCode
 from src.dsp_math.clock_drift_constants import ClockDriftConstants
 from src.dsp_math.dsp_constants import DspConstants
 from src.dsp_math.dsp_primitive_constants import DspPrimitiveConstants
-from src.dsp_math.dsp_unit_converter import DspUnitConverter
+from src.dsp_math.sample_sanitizer import SampleSanitizer
 from src.dsp_math.scratch_buffer import ScratchBuffer
 
 
@@ -164,7 +164,7 @@ class VariableRateResampler:
                 self.__m_work_buf = ScratchBuffer.s_Ensure(
                     self.__m_work_buf, max(needed_cap, self.__m_work_buf.shape[0] * 2)
                 )
-            DspUnitConverter.s_SanitizeInto(
+            SampleSanitizer.s_SanitizeInto(
                 new_src, self.__m_work_buf[self.__m_work_len : needed_cap]
             )
             self.__m_work_len = needed_cap
@@ -184,7 +184,7 @@ class VariableRateResampler:
             req = min(out_count, int(new_src.shape[0]), int(out_dst.shape[0]))
             if req <= 0:
                 return 0
-            DspUnitConverter.s_SanitizeInto(new_src[:req], out_dst[:req])
+            SampleSanitizer.s_SanitizeInto(new_src[:req], out_dst[:req])
             self.__m_append_sanitized_history(out_dst[:req])
             if self.__m_work_len > self.__m_taps:
                 drop = self.__m_work_len - self.__m_taps
@@ -225,7 +225,7 @@ class VariableRateResampler:
             lower_out = np.einsum("ij,ij->i", win_x, self.__m_poly_table[phase_index])
             upper_out = np.einsum("ij,ij->i", win_x, self.__m_poly_table[phase_index + 1])
             rendered = lower_out + alpha * (upper_out - lower_out)
-            DspUnitConverter.s_SanitizeInto(rendered, out_dst[:req])
+            SampleSanitizer.s_SanitizeInto(rendered, out_dst[:req])
             next_phase = self.__m_phase + float(req) * step
             max_drop = max(0, total_len - self.__m_taps)
             drop = max(0, min(max_drop, math.floor(next_phase) - (self.__m_half - 1)))

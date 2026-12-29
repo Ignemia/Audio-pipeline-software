@@ -3,7 +3,7 @@
 import numpy as np
 
 from src.dsp_core import NodeTelemetry
-from src.dsp_math import CircularDelayLine, DspUnitConverter
+from src.dsp_math import CircularDelayLine, SampleSanitizer
 from src.dsp_nodes.gate.ambient_noise_floor_tracker import AmbientNoiseFloorTracker
 from src.dsp_nodes.gate.enums import GateDetectMode
 from src.dsp_nodes.gate.gate_level_detector import GateLevelDetector
@@ -85,7 +85,7 @@ def Gate_Run_Block(
     """
     try:
         n = int(audio_buffer.shape[0])
-        DspUnitConverter.s_SanitizeInto(audio_buffer, sanitized_buf)
+        SampleSanitizer.s_SanitizeInto(audio_buffer, sanitized_buf)
         sidechain_filter.m_process_into(sanitized_buf, sc_buf, n)
         peak_env_db = detector.m_detect_dbfs_into(sc_buf, env_db_buf, n)
         amb_floor_db = floor_tracker.m_update_block(env_db_buf, n)

@@ -9,6 +9,7 @@ from src.dsp_math import (
     DspConstants,
     DspPrimitiveConstants,
     DspUnitConverter,
+    SampleSanitizer,
     SlidingWindowMin,
     TruePeakOversampler,
 )
@@ -85,7 +86,7 @@ def Limiter_Run_Block(
     """Execute 4-stage brickwall limiting on audio_buf[:num_samples] and return state/metrics."""
     try:
         sanitized = bank.m_sanitized_buf[:num_samples]
-        DspUnitConverter.s_SanitizeInto(audio_buf[:num_samples], sanitized)
+        SampleSanitizer.s_SanitizeInto(audio_buf[:num_samples], sanitized)
         if active_true_peak:
             in_peak = in_tp.m_detect_peaks_into(sanitized, bank.m_peak_buf, num_samples)
         else:

@@ -17,6 +17,7 @@ from src.dsp_math import (
     DspPrimitiveConstants,
     DspUnitConverter,
     DspValueValidator,
+    SampleSanitizer,
     ScratchBuffer,
 )
 from src.dsp_nodes.io_common import (
@@ -251,7 +252,7 @@ class MicInputNode(AudioNode):
                 return audio_buffer
             if not self.__m_ensure_scratch_capacity(block_length):
                 return audio_buffer
-            DspUnitConverter.s_SanitizeInto(audio_buffer, self.__m_scratch)
+            SampleSanitizer.s_SanitizeInto(audio_buffer, self.__m_scratch)
             if self.__m_dc_block:
                 self.__m_dc_filter.m_process_into(self.__m_scratch[:block_length], self.__m_out_buf)
             else:

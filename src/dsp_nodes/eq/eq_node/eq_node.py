@@ -16,7 +16,7 @@ from src.dsp_core import (
     ServiceResult,
     StatusCode,
 )
-from src.dsp_math import BypassCrossfader, DspUnitConverter, ScratchBuffer
+from src.dsp_math import BypassCrossfader, SampleSanitizer, ScratchBuffer
 from src.dsp_nodes.eq.eq_constants import EqConstants
 from src.dsp_nodes.eq.eq_design import EqDesign
 from src.dsp_nodes.eq.eq_design_slot import EqDesignSlot
@@ -271,7 +271,7 @@ class EqNode(AudioNode, IAsyncWorkerNode, IResponseCurveNode):
             self.__m_in_buf = ScratchBuffer.s_Ensure(self.__m_in_buf, count)
             self.__m_out_buf = ScratchBuffer.s_Ensure(self.__m_out_buf, count)
             src, out = self.__m_in_buf[:count], self.__m_out_buf[:count]
-            DspUnitConverter.s_SanitizeInto(audio_buffer, src)
+            SampleSanitizer.s_SanitizeInto(audio_buffer, src)
             design = self.__m_slot.m_read()
             if (
                 design is not None

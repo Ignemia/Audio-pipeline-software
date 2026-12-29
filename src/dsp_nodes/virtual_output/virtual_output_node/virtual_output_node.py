@@ -10,11 +10,7 @@ from src.dsp_core import (
     ServiceResult,
     StatusCode,
 )
-from src.dsp_math import (
-    BypassCrossfader,
-    DspUnitConverter,
-    ScratchBuffer,
-)
+from src.dsp_math import BypassCrossfader, DspUnitConverter, SampleSanitizer, ScratchBuffer
 from src.dsp_nodes.io_common import (
     IoNodeConstants,
     IoNodeParamKeys,
@@ -237,7 +233,7 @@ class VirtualOutputNode(AudioNode):
                 return audio_buffer
             if not self.__m_ensure_scratch_capacity(block_length):
                 return audio_buffer
-            DspUnitConverter.s_SanitizeInto(audio_buffer, self.__m_out_buf)
+            SampleSanitizer.s_SanitizeInto(audio_buffer, self.__m_out_buf)
             if not self.__m_gain.m_process_inplace(self.__m_out_buf, block_length):
                 raise RuntimeError("GainStage.m_process_inplace reported failure")
             if not self.__m_cap.m_process_inplace(self.__m_out_buf, block_length):

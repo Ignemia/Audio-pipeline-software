@@ -1,4 +1,4 @@
-"""dB/linear conversion, time-constant conversion, and NaN/Inf sanitizing."""
+"""dB/linear and time-constant conversion."""
 
 import math
 
@@ -10,7 +10,7 @@ from src.dsp_math.dsp_primitive_constants import DspPrimitiveConstants
 
 
 class DspUnitConverter:
-    """Pure class-encapsulated dB/linear math, time-constant conversion, and sanitizing."""
+    """Pure class-encapsulated dB/linear math and time-constant conversion."""
 
     @staticmethod
     def s_DbToLinear(db: float) -> float:
@@ -171,27 +171,5 @@ class DspUnitConverter:
             return math.exp(-step_s / time_s)
         except Exception:
             return DspConstants.ZERO
-        finally:
-            pass
-
-    @staticmethod
-    def s_SanitizeInto(src: np.ndarray, dst: np.ndarray) -> int:
-        """Copy src into pre-allocated dst while scrubbing NaN/Inf to zero."""
-        try:
-            if src is None or dst is None:
-                return 0
-            n = int(src.shape[0])
-            if n <= 0:
-                return 0
-            src_view = src[:n]
-            dst_view = dst[:n]
-            finite_mask = np.isfinite(src_view)
-            scrubbed = n - int(np.count_nonzero(finite_mask))
-            np.copyto(dst_view, src_view, casting="unsafe")
-            if scrubbed:
-                dst_view[~finite_mask] = DspConstants.ZERO
-            return scrubbed
-        except Exception:
-            return 0
         finally:
             pass

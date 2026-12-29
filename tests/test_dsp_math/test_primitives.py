@@ -14,6 +14,7 @@ from src.dsp_math import (
     DspUnitConverter,
     DspValueValidator,
     ParameterSmoother,
+    SampleSanitizer,
     StftFrameProcessor,
 )
 
@@ -35,7 +36,7 @@ class TestDspPrimitives:
                 [0.25, float("nan"), float("inf"), -float("inf"), -0.5], dtype=np.float32
             )
             dst = np.zeros_like(src)
-            scrubbed = DspUnitConverter.s_SanitizeInto(src, dst)
+            scrubbed = SampleSanitizer.s_SanitizeInto(src, dst)
             assert scrubbed == 3
             np.testing.assert_allclose(dst, np.array([0.25, 0.0, 0.0, 0.0, -0.5], dtype=np.float32))
         except Exception:

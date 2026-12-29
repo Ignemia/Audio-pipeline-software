@@ -52,6 +52,7 @@ from src.dsp_math.resampler_constants import ResamplerConstants
 from src.dsp_math.ring_buffer_constants import RingBufferConstants
 from src.dsp_math.ring_buffer_keys import RingBufferKeys
 from src.dsp_math.ring_buffer_metrics import RingBufferMetrics
+from src.dsp_math.sample_sanitizer import SampleSanitizer
 from src.dsp_math.scratch_buffer import ScratchBuffer
 from src.dsp_math.scratch_buffer_set import ScratchBufferSet
 from src.dsp_math.silence_sleep_controller import SilenceSleepController
@@ -97,6 +98,7 @@ __all__ = [
     "CircularDelayLine",
     "SubWindowMinimum",
     "SwitchableSosFilter",
+    "SampleSanitizer",
     "ScratchBuffer",
     "ScratchBufferSet",
     "SlidingWindowMin",

@@ -23,6 +23,7 @@ from src.dsp_math import (
     LevelMeter,
     ParameterSmoother,
     ParametricCrossfader,
+    SampleSanitizer,
     SoftKneeCurve,
 )
 from src.dsp_nodes.compressor.compressor_ballistics_smoother import CompressorBallisticsSmoother
@@ -372,7 +373,7 @@ class CompressorNode(AudioNode, ILatencyReportingNode):
             if block_length <= 0 or not bank.m_ensure(block_length):
                 return audio_buffer
             sanitized = bank.m_sanitized_buf[:block_length]
-            DspUnitConverter.s_SanitizeInto(audio_buffer, sanitized)
+            SampleSanitizer.s_SanitizeInto(audio_buffer, sanitized)
             profile = self.__m_resolve_active_profile()
             self.__m_delay_sound(sanitized, block_length)
             self.__m_sc_filter.m_process_into(sanitized, bank.m_sc_buf, block_length)
