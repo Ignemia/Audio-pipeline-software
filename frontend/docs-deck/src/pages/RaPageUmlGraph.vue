@@ -26,17 +26,20 @@ const emit = defineEmits<{
 const search = ref('');
 const moduleFilter = ref('all');
 
-const allModules = computed(() => uniq(props.classes.map((c) => c.module)).sort());
+const allModules = computed(() => uniq(props.classes.map((cls) => cls.module)).sort());
 
 const filteredClasses = computed(() =>
   props.classes.filter(
-    (c) => (moduleFilter.value === 'all' || c.module === moduleFilter.value) && matchesClass(c, search.value)
+    (cls) =>
+      (moduleFilter.value === 'all' || cls.module === moduleFilter.value) && matchesClass(cls, search.value)
   )
 );
 const classGroups = computed(() => groupByLayer(filteredClasses.value, props.modules));
 
 /** The class of the address; without one the page shows the whole application. */
-const activeClass = computed(() => props.classes.find((c) => c.id === props.selectedClassId) ?? null);
+const activeClass = computed(
+  () => props.classes.find((cls) => cls.id === props.selectedClassId) ?? null
+);
 
 const { cfgBundle, cfgLoading, cfgError, refreshCfg } = useClassCfg(() => activeClass.value?.id);
 
@@ -59,7 +62,7 @@ function classTarget(cls: DecodedClass): { page: DeckPageId; cls: string; fn?: s
 
 /** Show a class that was clicked in the graph of the whole application. */
 function openClass(classId: string): void {
-  const cls = props.classes.find((c) => c.id === classId);
+  const cls = props.classes.find((entry) => entry.id === classId);
   if (cls) emit('navigate', classTarget(cls));
 }
 

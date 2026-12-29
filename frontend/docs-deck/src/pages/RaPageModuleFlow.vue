@@ -32,7 +32,7 @@ const hovered = ref<string | null>(null);
 const search = ref('');
 const missedSearch = ref('');
 
-const visibleModules = computed(() => props.modules.filter((m) => !isHiddenModule(m)));
+const visibleModules = computed(() => props.modules.filter((mod) => !isHiddenModule(mod)));
 const layout = computed(() =>
   buildModuleCanvasLayout(props.columns, props.modules, props.classes, props.edges, expanded.value)
 );
@@ -74,10 +74,10 @@ function wasDrag(): boolean {
 
 /** Open a module and move the view to it. */
 async function focusModule(name: string): Promise<void> {
-  if (!visibleModules.value.some((m) => m.module === name)) return;
+  if (!visibleModules.value.some((mod) => mod.module === name)) return;
   expanded.value = new Set([...expanded.value, name]);
   await nextTick();
-  const box = layout.value.boxes.find((b) => b.mod.module === name);
+  const box = layout.value.boxes.find((entry) => entry.mod.module === name);
   if (!box) return;
   const origin = { x: box.x - FOCUS_MARGIN_X, y: box.y - FOCUS_MARGIN_Y };
   const size = { w: box.w + FOCUS_MARGIN_X * 2, h: box.h + FOCUS_MARGIN_Y * 2 };
@@ -101,7 +101,7 @@ function openClass(classId: string): void {
 
 /** Open or close every module and show the whole map. */
 function setAllExpanded(open: boolean): void {
-  expanded.value = open ? new Set(visibleModules.value.map((m) => m.module)) : new Set();
+  expanded.value = open ? new Set(visibleModules.value.map((mod) => mod.module)) : new Set();
   void nextTick(fitAll);
 }
 
@@ -112,12 +112,12 @@ function onSearchInput(): void {
 
 /** Go to the module whose name is, or else holds, the searched text. */
 function onSearch(): void {
-  const q = search.value.trim().toLowerCase();
+  const query = search.value.trim().toLowerCase();
   missedSearch.value = '';
-  if (!q) return;
+  if (!query) return;
   const hit =
-    visibleModules.value.find((m) => m.module.toLowerCase() === q) ??
-    visibleModules.value.find((m) => m.module.toLowerCase().includes(q));
+    visibleModules.value.find((mod) => mod.module.toLowerCase() === query) ??
+    visibleModules.value.find((mod) => mod.module.toLowerCase().includes(query));
   if (!hit) {
     missedSearch.value = search.value.trim();
     return;
@@ -128,7 +128,8 @@ function onSearch(): void {
 }
 
 const unknownMod = computed(
-  () => Boolean(props.selectedMod) && !visibleModules.value.some((m) => m.module === props.selectedMod)
+  () =>
+    Boolean(props.selectedMod) && !visibleModules.value.some((mod) => mod.module === props.selectedMod)
 );
 
 watch(

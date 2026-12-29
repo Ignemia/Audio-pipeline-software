@@ -14,13 +14,13 @@ const emit = defineEmits<{
 }>();
 
 const visible = computed(() => {
-  const step = props.steps.find((s) => s.id === props.activeStep);
+  const step = props.steps.find((entry) => entry.id === props.activeStep);
   if (!step) return props.tests;
   const ids = new Set(step.tests);
-  return props.tests.filter((t) => ids.has(t.id));
+  return props.tests.filter((test) => ids.has(test.id));
 });
 
-const writtenCount = computed(() => props.tests.filter((t) => t.status === 'written').length);
+const writtenCount = computed(() => props.tests.filter((test) => test.status === 'written').length);
 </script>
 
 <template>

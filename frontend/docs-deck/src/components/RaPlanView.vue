@@ -25,7 +25,7 @@ const emit = defineEmits<{
 const docs = ref<PlanDoc[]>([]);
 const failedFiles = ref<string[]>([]);
 const doc = computed<PlanDoc | null>(
-  () => docs.value.find((d) => d.task_id === props.task) ?? docs.value[0] ?? null
+  () => docs.value.find((plan) => plan.task_id === props.task) ?? docs.value[0] ?? null
 );
 const state = ref<LoadState>('loading');
 const selected = ref<string | undefined>(undefined);
@@ -49,7 +49,8 @@ function loadStateOf(result: PlanLoadResult): LoadState {
 
 /** Choose the first new class of the shown plan and no step. */
 function resetSelection(): void {
-  selected.value = doc.value?.classes.find((c) => c.change === 'new')?.name ?? doc.value?.classes[0]?.name;
+  const added = doc.value?.classes.find((cls) => cls.change === 'new');
+  selected.value = added?.name ?? doc.value?.classes[0]?.name;
   activeStep.value = undefined;
 }
 
@@ -83,11 +84,11 @@ watch(() => doc.value?.task_id, resetSelection);
 
 const codeIdByName = computed(() => {
   const map = new Map<string, string>();
-  for (const c of props.codeClasses) if (!map.has(c.name)) map.set(c.name, c.id);
+  for (const cls of props.codeClasses) if (!map.has(cls.name)) map.set(cls.name, cls.id);
   return map;
 });
 const inCode = computed<ReadonlySet<string>>(() => new Set(codeIdByName.value.keys()));
-const selectedClass = computed(() => doc.value?.classes.find((c) => c.name === selected.value));
+const selectedClass = computed(() => doc.value?.classes.find((cls) => cls.name === selected.value));
 const statusTone = computed<PillTone>(() => (doc.value ? STATUS_TONE[doc.value.status] : 'accent'));
 </script>
 

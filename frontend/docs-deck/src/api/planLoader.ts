@@ -10,7 +10,7 @@ export function loadPlanIndex(): Promise<PlanIndex> {
   if (!indexPromise) {
     indexPromise = getDeckJson<PlanIndex>(
       DECK_DATA_PATHS.planIndex,
-      (b) => isRecord(b) && Array.isArray(b.plans)
+      (body) => isRecord(body) && Array.isArray(body.plans)
     ).catch((err: unknown) => {
       indexPromise = null;
       throw err;
@@ -25,7 +25,7 @@ async function loadPlanFile(file: string): Promise<PlanDoc> {
   if (hit) return hit;
   const doc = await getDeckJson<PlanDoc>(
     deckDataPath(file),
-    (b) => isRecord(b) && Array.isArray(b.classes)
+    (body) => isRecord(body) && Array.isArray(body.classes)
   );
   docCache.set(file, doc);
   return doc;
@@ -39,13 +39,13 @@ export interface PlanLoadResult {
 /** Every plan document of a milestone, in index order (several task-level plans per milestone are allowed). Files that fail to load are reported, not fatal. */
 export async function loadPlanDocsLazy(milestoneId: string): Promise<PlanLoadResult> {
   const index = await loadPlanIndex();
-  const entries = index.plans.filter((p) => p.milestone_id === milestoneId);
-  const settled = await Promise.allSettled(entries.map((e) => loadPlanFile(e.file)));
+  const entries = index.plans.filter((plan) => plan.milestone_id === milestoneId);
+  const settled = await Promise.allSettled(entries.map((entry) => loadPlanFile(entry.file)));
   const docs: PlanDoc[] = [];
   const failed: string[] = [];
-  settled.forEach((r, i) => {
-    if (r.status === 'fulfilled') docs.push(r.value);
-    else failed.push(entries[i].file);
+  settled.forEach((result, position) => {
+    if (result.status === 'fulfilled') docs.push(result.value);
+    else failed.push(entries[position].file);
   });
   return { docs, failed };
 }

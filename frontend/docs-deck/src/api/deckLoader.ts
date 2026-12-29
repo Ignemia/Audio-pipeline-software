@@ -40,7 +40,7 @@ function decodeUmlBundle(raw: RawUmlBundle): { classes: DecodedClass[]; edges: D
     file: strings[fileIdx] ?? '',
     line,
     doc: strings[docIdx] ?? '',
-    bases: basesIdx.map((bi) => strings[bi] ?? ''),
+    bases: basesIdx.map((baseIdx) => strings[baseIdx] ?? ''),
     methods: methods.map(([fnIdx, sigIdx, methodDocIdx]) => ({
       name: strings[fnIdx] ?? '',
       signature: strings[sigIdx] ?? '()',
@@ -63,11 +63,16 @@ export async function loadDeckEnvelope(): Promise<StandardizedDeckEnvelope> {
     getDeckJson<MilestoneDetail[]>(DECK_DATA_PATHS.milestones, Array.isArray),
     getDeckJson<RawUmlBundle>(
       DECK_DATA_PATHS.umlBundle,
-      (b) => isRecord(b) && Array.isArray(b.strings) && Array.isArray(b.classes) && Array.isArray(b.edges),
+      (body) =>
+        isRecord(body) && Array.isArray(body.strings) && Array.isArray(body.classes) && Array.isArray(body.edges),
     ),
     getDeckJson<ModulesBundle>(
       DECK_DATA_PATHS.modulesBundle,
-      (b) => isRecord(b) && Array.isArray(b.modules) && Array.isArray(b.columns) && Array.isArray(b.layer_order),
+      (body) =>
+        isRecord(body) &&
+        Array.isArray(body.modules) &&
+        Array.isArray(body.columns) &&
+        Array.isArray(body.layer_order),
     ),
   ]);
   const decoded = decodeUmlBundle(rawUml);
@@ -89,7 +94,7 @@ export async function loadClassCfgLazy(classId: string): Promise<ClassCfgBundle>
   if (hit) return hit;
   const loaded = await getDeckJson<ClassCfgBundle>(
     classCfgPath(classId),
-    (b) => isRecord(b) && isRecord(b.methods)
+    (body) => isRecord(body) && isRecord(body.methods)
   );
   cfgCache.set(classId, loaded);
   return loaded;

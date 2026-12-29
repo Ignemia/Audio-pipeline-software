@@ -12,7 +12,9 @@ const STEP = 46;
 
 const laneX = computed(() => {
   const map = new Map<string, number>();
-  props.sequence.participants.forEach((p, i) => map.set(p, 30 + i * LANE_W + LANE_W / 2));
+  props.sequence.participants.forEach((participant, lane) => {
+    map.set(participant, 30 + lane * LANE_W + LANE_W / 2);
+  });
   return map;
 });
 

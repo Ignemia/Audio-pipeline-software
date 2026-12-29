@@ -18,10 +18,12 @@ const emit = defineEmits<{
 
 /** The named phase, the first one when none is named, nothing for an unknown name. */
 const phase = computed(() =>
-  props.selectedPhaseId ? props.phases.find((x) => x.id === props.selectedPhaseId) : props.phases[0]
+  props.selectedPhaseId
+    ? props.phases.find((entry) => entry.id === props.selectedPhaseId)
+    : props.phases[0]
 );
 const phaseMilestones = computed(() =>
-  phase.value ? props.milestones.filter((m) => m.phase_id === phase.value?.id) : []
+  phase.value ? props.milestones.filter((milestone) => milestone.phase_id === phase.value?.id) : []
 );
 </script>
 
