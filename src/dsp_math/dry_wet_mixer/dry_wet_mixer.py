@@ -129,7 +129,7 @@ class DryWetMixer:
     def __m_measure_level(self, dry: np.ndarray, mix: np.ndarray, sample_count: int) -> bool:
         """Follow the power of the input and of the mix, both over LEVEL_MEMORY_MS."""
         try:
-            kept = math.exp(-sample_count / self.__m_memory)
+            kept = DspUnitConverter.s_StepToCoeff(sample_count, self.__m_memory)
             self.__m_dry_power = OnePoleSmoother.s_Blend(
                 self.__m_dry_power, LevelMeter.s_MeanSquare(dry, sample_count), kept
             )
