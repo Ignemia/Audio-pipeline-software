@@ -2,8 +2,8 @@
 
 ``LoopbackReferenceService.m_read_aligned_block`` runs on the DSP worker without a lock while
 HTTP threads retarget, disarm and re-rate the service under its RLock. The probe also wraps the
-pull helpers, because the service contains their exceptions: a contained exception is still a
-race and must not happen.
+pull steps, because the clock synchronizer contains their exceptions: a contained exception is
+still a race and must not happen.
 """
 
 import threading
@@ -12,8 +12,7 @@ import time
 import numpy as np
 import pytest
 
-import src.audio.loopback_reference_service.loopback_reference_service as loopback_module
-from src.audio import LoopbackReferenceService
+from src.audio import LoopbackClockSynchronizer, LoopbackReferenceService
 from tests.support.reconfigure_race_constants import ReconfigureRaceConstants as C
 from tests.support.tone_loopback_factory import ToneLoopbackFactory
 
@@ -22,16 +21,16 @@ class TestLoopbackRearmRace:
     """Control-path changes never disturb the worker-side loopback pull."""
 
     HELPERS: tuple[str, ...] = (
-        "Audio_Pull_Periodic_Resampled",
-        "Audio_Prime_Drift_If_Ready",
+        "_LoopbackClockSynchronizer__m_convert_block",
+        "_LoopbackClockSynchronizer__m_prime",
     )
 
     @classmethod
     def c_WrapHelpers(cls, monkeypatch: pytest.MonkeyPatch, hidden: list[str]) -> bool:
-        """Record any exception raised inside the pull helpers before the service contains it."""
+        """Record any exception raised inside the pull steps before it is contained."""
         try:
             for name in cls.HELPERS:
-                original = getattr(loopback_module, name)
+                original = getattr(LoopbackClockSynchronizer, name)
 
                 def recording(*args: object, _orig: object = original, **kwargs: object) -> object:
                     """Forward to the helper and record a raised exception."""
@@ -44,7 +43,7 @@ class TestLoopbackRearmRace:
                     finally:
                         pass
 
-                monkeypatch.setattr(loopback_module, name, recording)
+                monkeypatch.setattr(LoopbackClockSynchronizer, name, recording)
             return True
         except Exception:
             raise

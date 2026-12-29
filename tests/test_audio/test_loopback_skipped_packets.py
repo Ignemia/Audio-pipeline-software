@@ -37,8 +37,7 @@ class TestLoopbackSkippedPackets:
                 is_discontinuity=broken,
                 arrival_s=1.0 + index * PERIOD_S,
             )
-            publish = vars(LoopbackReferenceService)["_LoopbackReferenceService__m_publish_packet"]
-            return publish(svc, packet)
+            return vars(svc)["_LoopbackReferenceService__m_clock"].m_ingest(packet)
         except Exception:
             raise
         finally:
@@ -55,7 +54,8 @@ class TestLoopbackSkippedPackets:
                     assert self.s_Publish(svc, sent)
                     sent += 1
                 svc.m_read_aligned_block(out, BLOCK, now_s=1.0 + sent * PERIOD_S)
-            dll = vars(svc)["_LoopbackReferenceService__m_timing_dll"]
+            clock = vars(svc)["_LoopbackReferenceService__m_clock"]
+            dll = vars(clock)["_LoopbackClockSynchronizer__m_timing_dll"]
             assert abs(dll.m_get_period_estimate_s() - PERIOD_S) < 1e-5
             assert dll.m_get_packet_frames() == PERIOD
         except Exception:

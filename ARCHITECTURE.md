@@ -540,7 +540,7 @@ simply-voice/
     │   sse_client_channel, sse_client_registry, sse_packet_serializer, sse_stream_constants, static_asset_service, telemetry_controller,
     │   telemetry_stream_constants, telemetry_stream_packet_keys, telemetry_stream_service, vad_health_reporter,
     │   vad_hook_broadcaster_service, vad_hook_constants, vad_hook_controller, wire_json_encoder
-    ├── audio/                  # one class per directory (68): engine, devices, streams, loopback, recorder, hardware output bus, Float32WavFileWriter (debug captures)
+    ├── audio/                  # one class per directory (69): engine, devices, streams, loopback, recorder, hardware output bus, Float32WavFileWriter (debug captures)
     │   audio_device_info, audio_engine_config, audio_engine_constants, audio_engine_json_keys, audio_engine_service,
     │   audio_package_info, browser_audio_stream_service, browser_stream_constants,
     │   input_reconnect_constants, input_reconnect_pass, reconnect_constants, reconnect_supervisor,
@@ -548,7 +548,7 @@ simply-voice/
     │   dual_track_recorder_service, float32_wav_file_writer, hardware_output_bus, hardware_output_stream_service,
     │   i_audio_backend_provider, i_audio_stream_factory, i_loopback_stream, i_loopback_stream_factory,
     │   i_managed_audio_stream, i_node_command_executor, loopback_device_info,
-    │   loopback_capture_link, loopback_client_handles, loopback_diagnostics, loopback_json_keys, loopback_packet,
+    │   loopback_capture_link, loopback_client_handles, loopback_clock_synchronizer, loopback_diagnostics, loopback_json_keys, loopback_packet,
     │   loopback_reference_service, loopback_sync_constants, loopback_target, loopback_target_resolver,
     │   master_output_constants, output_sink_json_keys, output_sink_status, packet_timing_snapshot, pending_command,
     │   port_audio_library, recorder_constants, recording_library, recording_manifest, recording_manifest_keys,

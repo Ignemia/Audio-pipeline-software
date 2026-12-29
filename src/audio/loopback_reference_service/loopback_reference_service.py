@@ -1,4 +1,4 @@
-"""Manages event-driven WASAPI loopback capture and lock-free ASRC synchronization."""
+"""Runs the speaker capture and hands its clock-matched sound to the DSP worker."""
 
 import threading
 import time
@@ -9,34 +9,21 @@ from src.audio.enums import LoopbackCaptureState
 from src.audio.i_loopback_stream import ILoopbackStream
 from src.audio.i_loopback_stream_factory import ILoopbackStreamFactory
 from src.audio.loopback_capture_link import LoopbackCaptureLink
+from src.audio.loopback_clock_synchronizer import LoopbackClockSynchronizer
 from src.audio.loopback_device_info import LoopbackDeviceInfo
 from src.audio.loopback_diagnostics import LoopbackDiagnostics
 from src.audio.loopback_json_keys import LoopbackJsonKeys
-from src.audio.loopback_packet import LoopbackPacket
-from src.audio.loopback_reference_service.utils import (
-    Audio_Prime_Drift_If_Ready,
-    Audio_Pull_Periodic_Resampled,
-    Audio_Resolve_Friendly_Name,
-    Audio_Resolve_Qpc_Timestamp,
-)
+from src.audio.loopback_reference_service.utils import Audio_Resolve_Friendly_Name
 from src.audio.loopback_sync_constants import LoopbackSyncConstants
-from src.audio.packet_timing_snapshot import PacketTimingSnapshot
 from src.audio.wasapi_loopback_constants import WasapiLoopbackConstants
 from src.audio.wasapi_loopback_stream_factory import WasapiLoopbackStreamFactory
 from src.diagnostics import RuntimeEventCategory, RuntimeLog
 from src.dsp_core import DspBaseConstants, ServiceResult
-from src.dsp_math import (
-    ClockDriftController,
-    DspConstants,
-    LevelMeter,
-    PacketTimingDll,
-    SpscRingBuffer,
-    VariableRateResampler,
-)
+from src.dsp_math import DspConstants, LevelMeter, SpscRingBuffer
 
 
 class LoopbackReferenceService:
-    """Manages event-driven WASAPI loopback capture and lock-free consumer-pull ASRC sync."""
+    """Starts, retargets and stops the speaker capture; LoopbackClockSynchronizer fits its clock."""
 
     def __init__(
         self,
@@ -44,48 +31,23 @@ class LoopbackReferenceService:
         sample_rate: int = DspBaseConstants.DEFAULT_SAMPLE_RATE,
         block_size: int = DspBaseConstants.DEFAULT_BUFFER_SIZE,
     ) -> None:
-        """Initialize loopback factory, ring buffer, DLL, drift PI, and scratch buffers."""
+        """Prepare a stopped capture for the engine rate and block size."""
         try:
             self.__m_factory: ILoopbackStreamFactory = (
                 factory if factory is not None else WasapiLoopbackStreamFactory()
             )
             self.__m_target_sample_rate: int = sample_rate
             self.__m_block_size: int = block_size
-            self.__m_src_sample_rate: int = sample_rate
-            self.m_ring: SpscRingBuffer = SpscRingBuffer(
-                capacity=LoopbackSyncConstants.RING_CAPACITY
+            self.__m_clock: LoopbackClockSynchronizer = LoopbackClockSynchronizer(
+                sample_rate=sample_rate, block_size=block_size
             )
-            self.__m_timing_dll: PacketTimingDll = PacketTimingDll(
-                sample_rate=sample_rate, packet_frames=block_size
-            )
-            self.__m_drift_ctrl: ClockDriftController = ClockDriftController(
-                src_rate=sample_rate,
-                dst_rate=sample_rate,
-                unit_frames=block_size,
-                packet_frames=block_size,
-            )
-            self.__m_var_resampler: VariableRateResampler = VariableRateResampler(
-                src_rate=sample_rate, dst_rate=sample_rate
-            )
-            self.__m_src_scratch: np.ndarray = np.zeros(
-                LoopbackSyncConstants.SRC_SCRATCH_INIT_CAPACITY, dtype=np.float32
-            )
+            self.m_ring: SpscRingBuffer = self.__m_clock.m_ring
             self.__m_lock: threading.RLock = threading.RLock()
             self.__m_link: LoopbackCaptureLink | None = None
             self.__m_capture_state: LoopbackCaptureState = LoopbackCaptureState.OFF
             self.m_thread: threading.Thread | None = None
             self.m_stop_event: threading.Event = threading.Event()
             self.__m_enabled: bool = False
-            self.__m_packet_frames: int = block_size
-            self.__m_drift_unit_frames: int = block_size
-            self.m_pkt_seq: int = 0
-            self.__m_consumed_pkt: PacketTimingSnapshot = PacketTimingSnapshot()
-            self.m_latest_pkt_snap: PacketTimingSnapshot = PacketTimingSnapshot()
-            self.__m_qpc_offset_anchored: bool = False
-            self.__m_qpc_to_local_offset_s: float = DspConstants.ZERO
-            self.__m_underrun_count: int = 0
-            self.__m_hard_skip_count: int = 0
-            self.__m_discontinuity_count: int = 0
             self.__m_active_endpoint: str = WasapiLoopbackConstants.DEFAULT_ENDPOINT_ID
             self.__m_active_device_name: str = WasapiLoopbackConstants.DEFAULT_FRIENDLY_NAME
             self.__m_has_signal: bool = False
@@ -131,46 +93,6 @@ class LoopbackReferenceService:
         finally:
             pass
 
-    def __m_reset_sync_state(self, src_rate: int, period_frames: int) -> ServiceResult[bool]:
-        """Configure DLL, PI drift controller, and Smith-Gossett ASRC for rate/period.
-
-        A rate they cannot convert is an error: the reference would run at a wrong speed.
-        """
-        try:
-            self.__m_src_sample_rate = max(DspBaseConstants.MIN_SAMPLE_RATE, src_rate)
-            self.__m_packet_frames = period_frames if period_frames > 0 else self.__m_block_size
-            self.__m_drift_unit_frames = self.__m_block_size
-            self.m_pkt_seq = 0
-            self.__m_consumed_pkt = PacketTimingSnapshot()
-            self.m_latest_pkt_snap = PacketTimingSnapshot()
-            self.__m_qpc_offset_anchored = False
-            self.__m_qpc_to_local_offset_s = DspConstants.ZERO
-            self.__m_underrun_count = 0
-            self.__m_hard_skip_count = 0
-            self.__m_discontinuity_count = 0
-            self.m_ring.m_reset()
-            converter = self.__m_var_resampler.m_configure(
-                src_rate=self.__m_src_sample_rate, dst_rate=self.__m_target_sample_rate
-            )
-            if converter.m_is_err():
-                return converter
-            if not self.__m_timing_dll.m_configure(
-                sample_rate=self.__m_src_sample_rate, packet_frames=self.__m_packet_frames
-            ):
-                return ServiceResult.s_Err(WasapiLoopbackConstants.MSG_CLOCK_FAIL, data=False)
-            return self.__m_drift_ctrl.m_configure(
-                src_rate=self.__m_src_sample_rate,
-                dst_rate=self.__m_target_sample_rate,
-                unit_frames=self.__m_drift_unit_frames,
-                packet_frames=self.__m_packet_frames,
-            )
-        except Exception as exc:
-            return ServiceResult.s_Err(
-                f"{WasapiLoopbackConstants.MSG_CLOCK_FAIL}: {exc}", data=False
-            )
-        finally:
-            pass
-
     def m_update_sample_rate(self, sample_rate: int, block_size: int) -> bool:
         """Update DSP sample rate and block size cleanly without racing capture thread."""
         try:
@@ -178,8 +100,11 @@ class LoopbackReferenceService:
                 self.__m_target_sample_rate = max(DspBaseConstants.MIN_SAMPLE_RATE, sample_rate)
                 self.__m_block_size = max(LoopbackSyncConstants.MIN_BLOCK_SIZE, block_size)
                 if self.__m_capture_state == LoopbackCaptureState.OFF:
-                    return self.__m_reset_sync_state(
-                        self.__m_target_sample_rate, period_frames=0
+                    return self.__m_clock.m_configure(
+                        self.__m_target_sample_rate,
+                        self.__m_target_sample_rate,
+                        self.__m_block_size,
+                        packet_frames=0,
                     ).m_is_ok()
                 self.m_stop()
                 self.m_set_target_device(endpoint_id=self.__m_active_endpoint, enabled=True)
@@ -213,7 +138,7 @@ class LoopbackReferenceService:
                     self.__m_factory,
                     clean_id,
                     self.m_stop_event,
-                    self.__m_publish_packet,
+                    self.__m_clock.m_ingest,
                     self.__m_go_live,
                     self.__m_go_lost,
                 )
@@ -250,9 +175,11 @@ class LoopbackReferenceService:
         """Start the clock matching afresh, then the stream; the error says why it cannot run."""
         try:
             self.__m_refresh_device_name()
-            matched = self.__m_reset_sync_state(
+            matched = self.__m_clock.m_configure(
                 src_rate=stream.m_get_native_sample_rate(),
-                period_frames=stream.m_get_device_period_frames(),
+                dst_rate=self.__m_target_sample_rate,
+                block_size=self.__m_block_size,
+                packet_frames=stream.m_get_device_period_frames(),
             )
             if matched.m_is_err():
                 return matched
@@ -307,95 +234,6 @@ class LoopbackReferenceService:
         finally:
             pass
 
-    def __m_publish_packet(self, packet: LoopbackPacket) -> bool:
-        """Write one packet into the ring and publish its timing for the DSP worker."""
-        try:
-            self.m_ring.m_write(packet.m_samples)
-            (
-                ts_s,
-                self.__m_qpc_offset_anchored,
-                self.__m_qpc_to_local_offset_s,
-            ) = Audio_Resolve_Qpc_Timestamp(
-                packet, self.__m_qpc_offset_anchored, self.__m_qpc_to_local_offset_s
-            )
-            self.m_pkt_seq += 1
-            is_disc = packet.m_is_discontinuity and self.m_pkt_seq > 1
-            previous = self.m_latest_pkt_snap  # this thread is the only writer
-            self.m_latest_pkt_snap = PacketTimingSnapshot(
-                m_sequence=self.m_pkt_seq,
-                # Running totals: the worker may skip packets.
-                m_frames=previous.m_frames + packet.m_frame_count(),
-                m_timestamp_s=ts_s,
-                m_break_count=previous.m_break_count + int(is_disc),
-            )
-            return True
-        except Exception:
-            return False
-        finally:
-            pass
-
-    def __m_ingest_producer_timing(self) -> int:
-        """Consume any new producer timing snapshot safely on the DSP worker thread."""
-        try:
-            latest = self.m_latest_pkt_snap  # one frozen object: never torn
-            last = self.__m_consumed_pkt
-            if latest.m_sequence > last.m_sequence and latest.m_frames > last.m_frames:
-                self.__m_consumed_pkt = latest
-                self.__m_discontinuity_count += latest.m_break_count - last.m_break_count
-                self.__m_timing_dll.m_update(
-                    latest.m_timestamp_s,
-                    latest.m_frames - last.m_frames,
-                    latest.m_break_count > last.m_break_count,
-                    packets=latest.m_sequence - last.m_sequence,
-                )
-                return 1
-            return 0
-        except Exception:
-            return 0
-        finally:
-            pass
-
-    def __m_read_periodic_asrc(self, dst: np.ndarray, count: int, now_s: float) -> bool:
-        """Pull clock-drift-compensated loopback block via Adriaensen DLL/PI + ASRC."""
-        try:
-            if not self.__m_drift_ctrl.m_is_primed():
-                primed, self.__m_drift_unit_frames = Audio_Prime_Drift_If_Ready(
-                    self.m_ring,
-                    self.__m_drift_ctrl,
-                    self.__m_timing_dll,
-                    self.__m_src_sample_rate,
-                    self.__m_target_sample_rate,
-                    self.__m_drift_unit_frames,
-                    self.__m_packet_frames,
-                    count,
-                    now_s,
-                )
-                if not primed:
-                    dst[:count] = DspConstants.ZERO
-                    return self.__m_publish_level(None)
-
-            ok, underrun, hard_skip, self.__m_src_scratch = Audio_Pull_Periodic_Resampled(
-                self.m_ring,
-                self.__m_var_resampler,
-                self.__m_drift_ctrl,
-                self.__m_timing_dll,
-                self.__m_src_scratch,
-                dst,
-                count,
-                now_s,
-                self.__m_packet_frames,
-            )
-            if underrun:
-                self.__m_underrun_count += 1
-            if hard_skip:
-                self.__m_hard_skip_count += 1
-            return self.__m_publish_level(dst[:count] if ok else None)
-        except Exception:
-            dst[:count] = DspConstants.ZERO
-            return self.__m_publish_level(None)
-        finally:
-            pass
-
     def m_read_aligned_block(
         self, dst: np.ndarray, count: int, now_s: float | None = None
     ) -> bool:
@@ -407,9 +245,9 @@ class LoopbackReferenceService:
                 dst[:count] = DspConstants.ZERO
                 return self.__m_publish_level(None)
 
-            self.__m_ingest_producer_timing()
             t_now = time.perf_counter() if now_s is None else float(now_s)
-            return self.__m_read_periodic_asrc(dst=dst, count=count, now_s=t_now)
+            is_filled = self.__m_clock.m_read_block(dst, count, t_now)
+            return self.__m_publish_level(dst[:count] if is_filled else None)
         except Exception:
             return False
         finally:
@@ -431,11 +269,7 @@ class LoopbackReferenceService:
                 self.__m_enabled = False  # again: a reopen may have finished during the join
                 self.__m_publish_level(None)
                 self.__m_capture_state = LoopbackCaptureState.OFF
-                self.m_ring.m_reset()
-                self.__m_drift_ctrl.m_reset()
-                self.__m_timing_dll.m_reset()
-                self.__m_var_resampler.m_reset()
-                return True
+                return self.__m_clock.m_reset()
         except Exception:
             return False
         finally:
@@ -446,16 +280,9 @@ class LoopbackReferenceService:
         try:
             link = self.__m_link
             stream = link.m_get_stream() if link is not None else None
-            return LoopbackDiagnostics(
-                drift_ppm=self.__m_drift_ctrl.m_get_drift_ppm(),
-                fill_ms=self.__m_drift_ctrl.m_get_fill_ms(),
-                target_fill_ms=self.__m_drift_ctrl.m_get_target_fill_ms(),
-                underrun_count=self.__m_underrun_count,
-                hard_skip_count=self.__m_hard_skip_count,
-                discontinuity_count=self.__m_discontinuity_count,
+            return self.__m_clock.m_get_diagnostics(
                 event_driven=stream is not None and stream.m_is_event_driven(),
                 silent_keeper_active=stream is not None and stream.m_is_silent_keeper_active(),
-                primed=self.__m_drift_ctrl.m_is_primed(),
             )
         except Exception:
             return LoopbackDiagnostics()

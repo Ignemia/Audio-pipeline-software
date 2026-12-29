@@ -38,6 +38,7 @@ from src.audio.input_reconnect_constants import InputReconnectConstants
 from src.audio.input_reconnect_pass import InputReconnectPass
 from src.audio.loopback_capture_link import LoopbackCaptureLink
 from src.audio.loopback_client_handles import LoopbackClientHandles
+from src.audio.loopback_clock_synchronizer import LoopbackClockSynchronizer
 from src.audio.loopback_device_info import LoopbackDeviceInfo
 from src.audio.loopback_diagnostics import LoopbackDiagnostics
 from src.audio.loopback_json_keys import LoopbackJsonKeys
@@ -128,6 +129,7 @@ __all__ = [
     "InputReconnectPass",
     "LoopbackCaptureLink",
     "LoopbackCaptureState",
+    "LoopbackClockSynchronizer",
     "LoopbackDeviceInfo",
     "LoopbackDiagnostics",
     "LoopbackPacket",
