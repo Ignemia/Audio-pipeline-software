@@ -29,8 +29,8 @@ class HighPassSosDesigner:
         try:
             upper = min(float(max_hz), HighPassSosDesigner.c_UpperCutoffHz(sample_rate))
             return max(float(min_hz), min(upper, float(cutoff_hz)))
-        except Exception:
-            return float(min_hz)
+        except Exception as exc:
+            raise RuntimeError("HighPassSosDesigner.s_ClampCutoffHz failed") from exc
         finally:
             pass
 
@@ -39,8 +39,8 @@ class HighPassSosDesigner:
         """Return the highest cutoff this sample rate allows."""
         try:
             return DspConstants.MAX_CORNER_TO_SAMPLE_RATE * float(sample_rate)
-        except Exception:
-            return DspConstants.ZERO
+        except Exception as exc:
+            raise RuntimeError("HighPassSosDesigner.c_UpperCutoffHz failed") from exc
         finally:
             pass
 

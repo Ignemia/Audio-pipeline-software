@@ -83,7 +83,7 @@ class SoftKneeCurve:
                 * ((delta + half_w) ** 2)
                 / (2.0 * float(knee_db)),
             )
-        except Exception:
-            return DspConstants.ZERO
+        except Exception as exc:  # 0 dB would read as "nothing to reduce"
+            raise RuntimeError("SoftKneeCurve.s_ReductionDb failed") from exc
         finally:
             pass

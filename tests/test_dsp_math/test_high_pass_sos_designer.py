@@ -1,10 +1,12 @@
 """M10 S4: HighPassSosDesigner closed-form Butterworth / dominant-stage-Q SOS builder."""
 
+from typing import Any
+
 import numpy as np
 import pytest
 from scipy import signal
 
-from src.dsp_math import HighPassSosDesigner, SosResponseEvaluator
+from src.dsp_math import HighPassSosDesigner, SoftKneeCurve, SosResponseEvaluator
 from tests.support.m10_hpf_test_constants import M10HpfTestConstants as K
 
 
@@ -149,6 +151,21 @@ class TestHighPassSosDesigner:
                 HighPassSosDesigner.s_ClampCutoffHz(1.0, K.FS, K.MIN_CUTOFF_HZ, K.MAX_CUTOFF_HZ)
                 == K.MIN_CUTOFF_HZ
             )
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_a_clamp_or_knee_that_fails_raises(self) -> None:
+        """Neither the lowest cutoff nor 0 dB of reduction stands in for a fault."""
+        try:
+            wrong: Any = "x"
+            with pytest.raises(RuntimeError):
+                HighPassSosDesigner.s_ClampCutoffHz(wrong, K.FS, 20.0, 400.0)
+            with pytest.raises(RuntimeError):
+                HighPassSosDesigner.s_ClampCutoffHz(80.0, wrong, 20.0, 400.0)
+            with pytest.raises(RuntimeError):
+                SoftKneeCurve.s_ReductionDb(-20.0, 4.0, 6.0, wrong)
         except Exception:
             raise
         finally:
