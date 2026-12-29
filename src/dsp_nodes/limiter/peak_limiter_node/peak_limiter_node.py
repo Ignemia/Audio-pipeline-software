@@ -48,7 +48,8 @@ class PeakLimiterNode(AudioNode, ILatencyReportingNode):
                 sample_rate=sample_rate,
                 implementation_status=implementation_status,
             )
-            self.m_install_bypass_transition(FaultCoverCrossfader(sample_rate))
+            if not self.m_install_bypass_transition(FaultCoverCrossfader(sample_rate)):
+                raise RuntimeError(AudioNodeConstants.MSG_BYPASS_REFUSED)
             self.__m_fallback: FaultFallbackStage = FaultFallbackStage()
             self.__m_reaction_mode: LimiterReactionMode = LimiterReactionMode.FAST
             self.__m_safety_limiter: SafetyLimiter = SafetyLimiter(

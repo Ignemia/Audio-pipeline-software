@@ -6,6 +6,7 @@ import numpy as np
 
 from src.dsp_core import (
     AudioNode,
+    AudioNodeConstants,
     DspBaseConstants,
     DspLog,
     IAsyncWorkerNode,
@@ -63,7 +64,8 @@ class EqNode(
                 sample_rate=sample_rate,
                 implementation_status=implementation_status,
             )
-            self.m_install_bypass_transition(FaultCoverCrossfader(sample_rate))
+            if not self.m_install_bypass_transition(FaultCoverCrossfader(sample_rate)):
+                raise RuntimeError(AudioNodeConstants.MSG_BYPASS_REFUSED)
             self.m_parameters.update(self.__m_config.m_snapshot_params())
             self.__m_request_design()
         except Exception as exc:

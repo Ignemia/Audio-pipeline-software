@@ -6,6 +6,7 @@ import numpy as np
 
 from src.dsp_core import (
     AudioNode,
+    AudioNodeConstants,
     DenoiseStatus,
     DspBaseConstants,
     DspLog,
@@ -69,7 +70,8 @@ class DenoiseNode(
         try:
             super().__init__(node_id, name, sample_rate, implementation_status)
             largest = DenoiseConstants.MAX_BLOCK_SAMPLES
-            self.m_install_bypass_transition(FaultCoverCrossfader(sample_rate, largest))
+            if not self.m_install_bypass_transition(FaultCoverCrossfader(sample_rate, largest)):
+                raise RuntimeError(AudioNodeConstants.MSG_BYPASS_REFUSED)
             self.__m_config: DenoiseParameterConfig = DenoiseParameterConfig()
             self.m_parameters.update(self.__m_config.m_get_defaults())
             planner = engine_planner or DenoiseEnginePlanner()

@@ -39,7 +39,8 @@ class CompressorNode(AudioNode, ILatencyReportingNode):
                 node_id=node_id, name=name, sample_rate=sample_rate,
                 implementation_status=implementation_status,
             )
-            self.m_install_bypass_transition(FaultCoverCrossfader(sample_rate))
+            if not self.m_install_bypass_transition(FaultCoverCrossfader(sample_rate)):
+                raise RuntimeError(AudioNodeConstants.MSG_BYPASS_REFUSED)
             self.__m_cfg: CompressorParameterConfig = CompressorParameterConfig()
             self.__m_publisher: CompressorTelemetryPublisher = CompressorTelemetryPublisher(
                 self.m_telemetry, self.__m_cfg

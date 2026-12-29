@@ -6,6 +6,7 @@ import numpy as np
 
 from src.dsp_core import (
     AudioNode,
+    AudioNodeConstants,
     DspBaseConstants,
     IAsyncWorkerNode,
     IGateStateSource,
@@ -63,7 +64,8 @@ class SpeechGateNode(
         """Build the decision engine, output stage, publisher and default parameters."""
         try:
             super().__init__(node_id, name, sample_rate, implementation_status)
-            self.m_install_bypass_transition(BypassCrossfader(sample_rate))
+            if not self.m_install_bypass_transition(BypassCrossfader(sample_rate)):
+                raise RuntimeError(AudioNodeConstants.MSG_BYPASS_REFUSED)
             self.__m_cfg: SpeechGateParameterConfig = SpeechGateParameterConfig()
             self.__m_cfg.m_restore_defaults(self.m_parameters)
             self.__m_engine: SpeechDecisionEngine = SpeechDecisionEngine(runner, self.__m_cfg)

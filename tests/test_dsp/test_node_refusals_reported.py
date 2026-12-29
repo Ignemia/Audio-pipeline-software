@@ -12,6 +12,9 @@ from src.dsp_nodes.aec import (
     PbfdafEchoCanceller,
     SpectralPostFilterService,
 )
+from src.dsp_nodes.compressor import CompressorNode
+from src.dsp_nodes.denoise import DenoiseNode
+from src.dsp_nodes.eq import EqNode
 from src.dsp_nodes.gate import (
     GateLevelDetector,
     GateParamKeys,
@@ -20,13 +23,29 @@ from src.dsp_nodes.gate import (
     RoomNoiseCalibrator,
 )
 from src.dsp_nodes.highpass import HighPassFilterNode, HpfParamKeys, HpfSlopeOrder
+from src.dsp_nodes.limiter import PeakLimiterNode
+from src.dsp_nodes.mic_input import MicInputNode
+from src.dsp_nodes.speech_gate import SpeechGateNode
+from src.dsp_nodes.virtual_output import VirtualOutputNode
 
 
 class TestNodeRefusalsReported:
     """One part of a node refuses; the node's own answer must be a failure."""
 
     @pytest.mark.parametrize(
-        "node_class", [EchoCancellationNode, NoiseGateNode, HighPassFilterNode]
+        "node_class",
+        [
+            EchoCancellationNode,
+            NoiseGateNode,
+            HighPassFilterNode,
+            CompressorNode,
+            PeakLimiterNode,
+            EqNode,
+            MicInputNode,
+            VirtualOutputNode,
+            DenoiseNode,
+            SpeechGateNode,
+        ],
     )
     def test_a_refused_bypass_fade_stops_the_constructor(
         self, monkeypatch: pytest.MonkeyPatch, node_class: type

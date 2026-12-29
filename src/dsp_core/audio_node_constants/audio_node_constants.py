@@ -7,6 +7,7 @@ class AudioNodeConstants:
     """Authoritative result messages of AudioNode and its parameter helpers."""
 
     MSG_BATCH_APPLIED: str = "Parameter batch applied"
+    MSG_BYPASS_REFUSED: str = "The node could not set up its bypass transition"
     MSG_BATCH_FAILED: str = "Batch apply error: {error}"
     MSG_BATCH_NOT_TAKEN: str = "A part of the node refused the settings; the old ones stay"
     MSG_COPY_FAILED: str = "Node settings could not be copied"

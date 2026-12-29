@@ -18,6 +18,7 @@ class IoNodeConstants:
     INITIAL_SCRATCH_CAPACITY: int = DspBaseConstants.MAX_BLOCK_SAMPLES
     DEFAULT_INPUT_DEV: str = ""
     DEFAULT_OUTPUT_DEST: str = ""
+    MSG_DC_RESUME_FAILED: str = "The DC blocker could not be started again"
     MSG_INVALID_GAIN: str = (
         f"Gain/trim must be a finite number in [{MIN_GAIN_DB}, +{MAX_GAIN_DB}] dB"
     )

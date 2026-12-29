@@ -166,8 +166,9 @@ class MicInputNode(IoLevelNode):
                 np.copyto(out, raw)
                 return True
             if action == BypassAction.RESUME:
-                self.__m_dc_filter.m_reset()
-                self.__m_dc_switch.m_start_warmup(0)
+                is_cleared = self.__m_dc_filter.m_reset()
+                if not (self.__m_dc_switch.m_start_warmup(0) and is_cleared):
+                    raise RuntimeError(IoNodeConstants.MSG_DC_RESUME_FAILED)
             self.__m_dc_filter.m_process_into(raw, out)
             blended = self.__m_dc_switch.m_finish_block(raw, out)
             if blended is not out:

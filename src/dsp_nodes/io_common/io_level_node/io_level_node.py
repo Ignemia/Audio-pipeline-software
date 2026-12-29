@@ -43,7 +43,8 @@ class IoLevelNode(AudioNode):
                 sample_rate=sample_rate,
                 implementation_status=implementation_status,
             )
-            self.m_install_bypass_transition(FaultCoverCrossfader(sample_rate))
+            if not self.m_install_bypass_transition(FaultCoverCrossfader(sample_rate)):
+                raise RuntimeError(AudioNodeConstants.MSG_BYPASS_REFUSED)
             self.__m_gain_key: str = gain_key
             self.__m_fallback: FaultFallbackStage = FaultFallbackStage()
             self.m_gain: GainStage = GainStage(
