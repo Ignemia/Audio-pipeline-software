@@ -45,7 +45,9 @@ class TestModelApi:
 
             service = ModelDownloadService(
                 {
-                    spec.m_model_id: ModelDownloadSource(partial(record_spec_fetch, spec))
+                    spec.m_model_id: ModelDownloadSource(
+                        partial(record_spec_fetch, spec), str(tmp_path / spec.m_file_name)
+                    )
                     for spec in ModelAssetCatalog.s_All()
                 }
             )
@@ -60,6 +62,7 @@ class TestModelApi:
                 "fastenhancer_m",
                 "silero",
             ]
+            assert [(item["present"], item["sha256_ok"]) for item in listed] == [(False, False)] * 5
             status, body = router.m_dispatch(HttpMethod.GET, "/api/models/dpdfnet2")
             assert status == 200
             assert cast(dict[str, Any], body["data"])["license"] == "Apache-2.0"

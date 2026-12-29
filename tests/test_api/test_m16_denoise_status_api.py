@@ -21,6 +21,7 @@ from tests.support.fake_denoise_engine import FakeDenoiseEngine
 from tests.support.fake_denoise_engine_factory import FakeDenoiseEngineFactory
 from tests.support.fake_gpu_priority_api import FakeGpuPriorityApi
 from tests.support.stub_device_catalog import StubDeviceCatalog
+from tests.support.stub_model_asset_locator import StubModelAssetLocator
 
 
 class TestDenoiseStatusApi:
@@ -48,6 +49,7 @@ class TestDenoiseStatusApi:
                 probe,
                 lambda: state,
                 lambda: DenoiseApiWiring.s_RetryLoadAndGetNodeStatus(AudioGraphService()),
+                StubModelAssetLocator(("dpdfnet2",)),
             )
             assert controller.m_register_routes(router)
             status, body = router.m_dispatch(HttpMethod.GET, "/api/denoise/status")
@@ -78,6 +80,7 @@ class TestDenoiseStatusApi:
                 "fastenhancer_s",
                 "fastenhancer_m",
             ]
+            assert [item["installed"] for item in data["models"]] == [False, True, False, False]
         except Exception:
             raise
         finally:
@@ -125,7 +128,8 @@ class TestDenoiseStatusApi:
 
             router = ApiRouter()
             probe = self.c_Probe("x", GpuVendor.OTHER, 8000)
-            controller = DenoiseController(probe, InworldRuntimeState, broken)
+            locator = StubModelAssetLocator(())
+            controller = DenoiseController(probe, InworldRuntimeState, broken, locator)
             assert controller.m_register_routes(router)
             status, body = router.m_dispatch(HttpMethod.GET, "/api/denoise/status")
             data = body["data"]
@@ -185,7 +189,10 @@ class TestDenoiseStatusApi:
             router = ApiRouter()
             probe = self.c_Probe("NVIDIA GeForce RTX 5070", GpuVendor.NVIDIA, 12000)
             controller = DenoiseController(
-                probe, InworldRuntimeState, lambda: node.m_publish_denoise_status().m_to_dict()
+                probe,
+                InworldRuntimeState,
+                lambda: node.m_publish_denoise_status().m_to_dict(),
+                StubModelAssetLocator(()),
             )
             assert controller.m_register_routes(router)
             DenoiseHarness.s_Run(node, DenoiseHarness.s_Tone(3.0), 480)
