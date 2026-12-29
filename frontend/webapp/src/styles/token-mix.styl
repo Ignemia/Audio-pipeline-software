@@ -19,6 +19,40 @@ card-frame(is-wide = false) {
   }
 }
 
+// The round button on the graph, also the one that opens the add-node menu.
+round-button() {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  border: 1px solid transparent;
+  border-radius: 50%;
+  background: var(--bg-control);
+  box-shadow: var(--shadow-button);
+  color: var(--icon-default);
+  cursor: pointer;
+
+  &:hover {
+    border-color: var(--border-strong);
+    background: var(--bg-chip);
+  }
+}
+
+// One pill button for the tester's bar and for every row of choices (RaChoiceRow.vue).
+pill-button() {
+  height: 24px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: var(--bg-control);
+  color: var(--text-secondary);
+  font: 600 var(--size-base) var(--font-ui);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
 // The three shares a status colour is mixed with: behind the text, on the edge and as the glow around it.
 $tint-fill = 18%
 $tint-edge = 55%

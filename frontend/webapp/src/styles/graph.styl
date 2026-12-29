@@ -44,24 +44,8 @@ $record-label-room = 84px // wide enough for "Stop 00:00"
   gap: 12px;
 }
 
-.ra-round-btn, .ra-add-node__open {
-  position: relative;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 44px;
-  height: 44px;
-  border: 1px solid transparent;
-  border-radius: 50%;
-  background: var(--bg-control);
-  box-shadow: var(--shadow-button);
-  color: var(--icon-default);
-  cursor: pointer;
-}
-
-.ra-round-btn:hover, .ra-add-node__open:hover {
-  border-color: var(--border-strong);
-  background: var(--bg-chip);
+.ra-round-btn {
+  round-button()
 }
 
 .ra-round-btn.is-muted-note, .ra-round-btn.is-recording {

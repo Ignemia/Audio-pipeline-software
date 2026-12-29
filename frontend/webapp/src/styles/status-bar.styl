@@ -173,17 +173,8 @@
   color: var(--text-success);
 }
 
-// One pill button for the tester's bar and for every row of choices (RaChoiceRow.vue)
-.ra-test-bar__btn, .ra-choice-row__btn {
-  height: 24px;
-  padding: 0 12px;
-  border: 0;
-  border-radius: var(--radius-pill);
-  background: var(--bg-control);
-  color: var(--text-secondary);
-  font: 600 var(--size-base) var(--font-ui);
-  white-space: nowrap;
-  cursor: pointer;
+.ra-test-bar__btn {
+  pill-button()
 }
 
 .ra-test-bar__btn:hover {
