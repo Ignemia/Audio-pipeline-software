@@ -17,7 +17,6 @@ from src.dsp_graph import (
 from src.dsp_nodes.passthrough import PassthroughAudioNode
 from src.visualizer import TelemetryCollectorService
 from tests.support.dummy_gain_node import DummyGainNode
-from tests.support.scaling_probe_node import ScalingProbeNode
 from tests.support.stateful_accumulator_probe_node import StatefulAccumulatorProbeNode
 
 
@@ -135,8 +134,8 @@ class TestAuditionShadowPoolAndValidation:
                 "Mic Input",
                 implementation_status=NodeImplementationStatus.IMPLEMENTED,
             )
-            anc_echo = ScalingProbeNode("anc_filter", 0.5)
-            mid_skip = ScalingProbeNode("mid_skip", 0.25)
+            anc_echo = DummyGainNode("anc_filter", default_gain=0.5)
+            mid_skip = DummyGainNode("mid_skip", default_gain=0.25)
             out_node = PassthroughAudioNode(
                 "output",
                 "Virtual Output",
@@ -255,7 +254,7 @@ class TestAuditionShadowPoolAndValidation:
                 "Mic Input",
                 implementation_status=NodeImplementationStatus.IMPLEMENTED,
             )
-            anc_echo = ScalingProbeNode("anc_filter", 0.5)
+            anc_echo = DummyGainNode("anc_filter", default_gain=0.5)
             out_node = PassthroughAudioNode(
                 "output",
                 "Virtual Output",

@@ -9,10 +9,10 @@ import pytest
 from src.api import ApiResponseKeys
 from src.audio import CommandExecutorConstants, WorkerCommandExecutor
 from src.config import StateStoreConstants, StateStoreJsonKeys
+from tests.support.failing_command_executor import FailingCommandExecutor
 from tests.support.hydration_failure_test_constants import HydrationFailureTestConstants
 from tests.support.m11_gate_api_harness import M11GateApiHarness
-from tests.support.recording_failing_executor import RecordingFailingExecutor
-from tests.support.timeout_spy_executor import TimeoutSpyExecutor
+from tests.support.spy_node_command_executor import SpyNodeCommandExecutor
 
 
 class TestSettingsHydrationFailure:
@@ -48,7 +48,7 @@ class TestSettingsHydrationFailure:
         """Verify healthy hydration succeeds and passes dedicated hydration timeout."""
         h = M11GateApiHarness(tmp_path / "cfg", tmp_path / "rec")
         try:
-            spy = TimeoutSpyExecutor(h.m_hydrator.m_executor)
+            spy = SpyNodeCommandExecutor(h.m_hydrator.m_executor)
             h.m_hydrator.m_executor = spy
             res = h.m_hydrator.m_hydrate_runtime(h.m_state_store.m_get_document_snapshot())
             data = res.m_get_data()
@@ -68,7 +68,7 @@ class TestSettingsHydrationFailure:
         """Verify failing command executor surfaces error and warnings inside hydration data."""
         h = M11GateApiHarness(tmp_path / "cfg", tmp_path / "rec")
         try:
-            stub = RecordingFailingExecutor()
+            stub = FailingCommandExecutor(HydrationFailureTestConstants.STUB_FAILURE, False)
             h.m_hydrator.m_executor = stub
             res = h.m_hydrator.m_hydrate_runtime(h.m_state_store.m_get_document_snapshot())
             data = res.m_get_data()
@@ -131,7 +131,9 @@ class TestSettingsHydrationFailure:
         h = M11GateApiHarness(tmp_path / "cfg", tmp_path / "rec")
         try:
             doc = self.c_CurrentSettings(h)
-            h.m_hydrator.m_executor = RecordingFailingExecutor()
+            h.m_hydrator.m_executor = FailingCommandExecutor(
+                HydrationFailureTestConstants.STUB_FAILURE, False
+            )
             code, body = h.m_request_json("PUT", "/api/settings", {"settings": doc})
             assert code == HTTPStatus.INTERNAL_SERVER_ERROR
             assert body["success"] is False
@@ -149,7 +151,9 @@ class TestSettingsHydrationFailure:
         """Verify POST /api/settings/reset returns 500 when executor fails live apply."""
         h = M11GateApiHarness(tmp_path / "cfg", tmp_path / "rec")
         try:
-            h.m_hydrator.m_executor = RecordingFailingExecutor()
+            h.m_hydrator.m_executor = FailingCommandExecutor(
+                HydrationFailureTestConstants.STUB_FAILURE, False
+            )
             code, body = h.m_request_json("POST", "/api/settings/reset", {})
             assert code == HTTPStatus.INTERNAL_SERVER_ERROR
             assert body["success"] is False

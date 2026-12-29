@@ -10,7 +10,7 @@ from src.dsp_graph import (
     GraphEdge,
 )
 from src.dsp_nodes.passthrough import PassthroughAudioNode
-from tests.support.scaling_probe_node import ScalingProbeNode
+from tests.support.dummy_gain_node import DummyGainNode
 
 
 class TestAudioPipelineService:
@@ -22,8 +22,8 @@ class TestAudioPipelineService:
         try:
             graph = AudioGraphService()
             graph.m_register_node(PassthroughAudioNode("input", "Mic Input"))
-            graph.m_register_node(ScalingProbeNode("node_a", 0.5))
-            graph.m_register_node(ScalingProbeNode("node_b", 0.5))
+            graph.m_register_node(DummyGainNode("node_a", default_gain=0.5))
+            graph.m_register_node(DummyGainNode("node_b", default_gain=0.5))
             graph.m_register_node(PassthroughAudioNode("output", "Virtual Output"))
             graph.m_replace_edges(
                 [

@@ -9,13 +9,15 @@ from tests.support.fault_test_constants import FaultTestConstants
 class FailingNode(PassthroughAudioNode):
     """Passthrough node that raises while `broken` is set and counts real executions."""
 
-    def __init__(self) -> None:
+    def __init__(
+        self,
+        node_id: str = FaultTestConstants.PROBE_ID,
+        message: str = FaultTestConstants.ERROR_TEXT,
+    ) -> None:
         """Initialize broken probe node with zero execution count."""
         try:
-            super().__init__(
-                node_id=FaultTestConstants.PROBE_ID,
-                name=FaultTestConstants.PROBE_NAME,
-            )
+            super().__init__(node_id=node_id, name=FaultTestConstants.PROBE_NAME)
+            self.__m_message: str = message
             self.m_broken: bool = True
             self.m_calls: int = 0
         except Exception:
@@ -28,7 +30,7 @@ class FailingNode(PassthroughAudioNode):
         try:
             self.m_calls += 1
             if self.m_broken:
-                raise RuntimeError(FaultTestConstants.ERROR_TEXT)
+                raise RuntimeError(self.__m_message)
             return super().m_process_core(audio_buffer)
         except Exception:
             raise

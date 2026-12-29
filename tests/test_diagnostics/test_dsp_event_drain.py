@@ -8,7 +8,7 @@ import numpy as np
 
 from src.diagnostics import DspEventDrain, RuntimeLog, RuntimeLogTailReader
 from src.dsp_core import DspEventCode, DspEventRing, DspLog
-from tests.support.raising_node import RaisingNode
+from tests.support.failing_node import FailingNode
 from tests.support.recording_dsp_log_sink import RecordingDspLogSink
 
 
@@ -31,7 +31,7 @@ class TestDspEventDrain:
             DspLog.s_GetEventRing().m_drain(100_000)
             RuntimeLog.s_Configure(False, tmp_path / "logs", flush_interval_s=300.0)
             drain = DspEventDrain()
-            node = RaisingNode("gate")
+            node = FailingNode("gate", "node exploded")
             block = np.zeros(32, dtype=np.float32)
             node.m_process(block)
             assert drain.m_drain_once() >= 1
@@ -40,7 +40,7 @@ class TestDspEventDrain:
             assert "ERROR" in text and "gate" in text
             assert "exception in m_process" in text
             assert "RuntimeError: node exploded" in text
-            assert "m_process_core" in text and "raising_node.py" in text
+            assert "m_process_core" in text and "failing_node.py" in text
             for _ in range(10):
                 node.m_process(block)
             drain.m_drain_once()

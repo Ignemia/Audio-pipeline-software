@@ -14,8 +14,9 @@ from src.config import (
 )
 from src.dsp_core import NodeIds
 from src.dsp_nodes.gate import GateConstants
+from tests.support.failing_command_executor import FailingCommandExecutor
+from tests.support.hydration_failure_test_constants import HydrationFailureTestConstants
 from tests.support.m11_gate_api_harness import M11GateApiHarness
-from tests.support.recording_failing_executor import RecordingFailingExecutor
 from tests.support.transfer_api_constants import TransferApiConstants
 from tests.support.transfer_api_probe import TransferApiProbe
 
@@ -253,7 +254,9 @@ class TestSettingsTransferGuardsApi:
             before_doc = harness.m_request_json("GET", ApiRouteConstants.ROUTE_SETTINGS)[1]
             before_status = harness.m_state_store.m_get_sync_status()
             before_disk = TransferApiProbe.s_DiskSettings(harness)
-            harness.m_hydrator.m_executor = RecordingFailingExecutor()
+            harness.m_hydrator.m_executor = FailingCommandExecutor(
+                HydrationFailureTestConstants.STUB_FAILURE, False
+            )
             code, body = harness.m_request_json(
                 "POST",
                 ApiRouteConstants.ROUTE_SETTINGS_IMPORT,
