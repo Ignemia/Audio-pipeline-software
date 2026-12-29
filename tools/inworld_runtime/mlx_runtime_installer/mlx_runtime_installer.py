@@ -3,7 +3,7 @@
 import sys
 from collections.abc import Callable
 
-from src.common import VerifiedFileFetcher, VisibleCommandRunner
+from src.common import RepositoryRoot, VerifiedFileFetcher, VisibleCommandRunner
 from src.dsp_core import ServiceResult, StatusCode
 from src.dsp_inference import InferenceConstants, MlxRuntimeLocator
 from tools.inworld_runtime.i_runtime_installer import IRuntimeInstaller
@@ -32,10 +32,13 @@ class MlxRuntimeInstaller(IRuntimeInstaller):
     def m_install(self) -> ServiceResult[bool]:
         """Install MLX, then the licence, the program file and the weights."""
         try:
-            package = f"mlx=={InferenceConstants.MLX_VERSION}"
-            install = RuntimeInstallSteps.s_Pip(sys.executable, "install", package)
+            lock = InferenceConstants.MLX_LOCK_FILE
+            path = str(RepositoryRoot.s_Find() / lock)
+            install = RuntimeInstallSteps.s_Pip(
+                sys.executable, "install", "--require-hashes", "-r", path
+            )
             if self.__m_run(install) != 0:
-                message = f"{RuntimeInstallSteps.MSG_STEP_FAILED}: {package}"
+                message = f"{RuntimeInstallSteps.MSG_STEP_FAILED}: {lock}"
                 return ServiceResult.s_Err(message, StatusCode.ERROR, False)
             folder = self.__m_locator.m_get_dir()
             base = f"{InferenceConstants.MLX_URL_PREFIX}{InferenceConstants.MLX_REVISION}"

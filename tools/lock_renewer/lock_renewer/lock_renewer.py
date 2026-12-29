@@ -6,6 +6,7 @@ from collections.abc import Callable
 from pathlib import Path
 
 from src.common import RepositoryRoot, VisibleCommandRunner
+from src.dsp_inference import InferenceConstants
 
 
 class LockRenewer:
@@ -22,7 +23,18 @@ class LockRenewer:
         ("requirements.lock", "requirements.txt", ""),
         ("requirements-dev.lock", "requirements-dev.txt", "requirements.lock"),
         ("requirements-npu.lock", "requirements-npu.txt", "requirements.lock"),
+        ("requirements-mlx.lock", "requirements-mlx.txt", "requirements.lock"),
+        (InferenceConstants.INWORLD_LOCK_FILE, "requirements-inworld.txt", ""),
     )
+    # torch with CUDA exists only in PyTorch's own index; the other packages come from PyPI.
+    INDEX_OPTIONS: dict[str, tuple[str, ...]] = {
+        InferenceConstants.INWORLD_LOCK_FILE: (
+            "--extra-index-url",
+            InferenceConstants.INWORLD_TORCH_INDEX,
+            "--index-strategy",
+            "unsafe-best-match",
+        )
+    }
 
     def __init__(
         self, run_command: Callable[[list[str]], int] | None = None, root: Path | None = None
@@ -64,6 +76,7 @@ class LockRenewer:
                     self.RENEW_COMMAND,
                     "--quiet",
                 ]
+                command += self.INDEX_OPTIONS.get(lock, ())
                 if shared:
                     command += ["--constraint", str(self.__m_root / shared)]
                 if upgrade:

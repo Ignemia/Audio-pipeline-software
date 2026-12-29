@@ -1,4 +1,4 @@
-"""Build .venv-inworld with pinned packages and weights (user command only, several GB)."""
+"""Build .venv-inworld from locked packages and pinned weights (user command only, several GB)."""
 
 import json
 import shutil
@@ -19,7 +19,7 @@ from tools.runtime_install.runtime_install_steps import RuntimeInstallSteps
 
 
 class InworldRuntimeInstaller(IRuntimeInstaller):
-    """The named packages and weights are pinned, their dependencies are not; removable."""
+    """Every package and the weights are pinned and checked by checksum; removable."""
 
     SHOWN_COMMAND_WORDS: int = 5  # how much of a failed command the message repeats
     WEIGHTS_SCRIPT: str = "tools/inworld_runtime/inworld_weights_downloader/__init__.py"
@@ -78,24 +78,30 @@ class InworldRuntimeInstaller(IRuntimeInstaller):
             runtime = self.__m_locator.m_get_dir()
             python = str(self.__m_locator.m_python_path())
             pip = RuntimeInstallSteps.s_Pip(python, "install", "--disable-pip-version-check")
-            torch = [
-                f"torch=={InferenceConstants.INWORLD_TORCH}",
-                f"torchaudio=={InferenceConstants.INWORLD_TORCH}",
-            ]
+            root = RepositoryRoot.s_Find()
+            checked = [*pip, "--require-hashes", "-r"]
+            package = (
+                f"{InferenceConstants.INWORLD_PACKAGE_URL}"
+                f"#sha256={InferenceConstants.INWORLD_PACKAGE_SHA256}"
+            )
             download_weights = [
                 python,
-                str(RepositoryRoot.s_Find() / self.WEIGHTS_SCRIPT),
+                str(root / self.WEIGHTS_SCRIPT),
                 InferenceConstants.INWORLD_REPO_ID,
                 InferenceConstants.INWORLD_WEIGHTS_FILE,
                 InferenceConstants.INWORLD_WEIGHTS_REVISION,
             ]
             return [
                 [sys.executable, "-m", "venv", str(runtime)],
-                [*pip, "--upgrade", "pip"],
-                [*pip, *torch, "--index-url", InferenceConstants.INWORLD_TORCH_INDEX],
-                [*pip, *InferenceConstants.INWORLD_PACKAGES],
-                [*pip, f"triton-windows=={InferenceConstants.INWORLD_TRITON_WINDOWS}"],
-                [*pip, "--no-deps", InferenceConstants.INWORLD_PACKAGE_URL],
+                [*checked, str(root / InferenceConstants.PIP_LOCK_FILE)],
+                [
+                    *checked,
+                    str(root / InferenceConstants.INWORLD_LOCK_FILE),
+                    "--extra-index-url",
+                    InferenceConstants.INWORLD_TORCH_INDEX,
+                ],
+                # Built with the locked build tools, so nothing unchecked is downloaded.
+                [*pip, "--no-deps", "--no-build-isolation", package],
                 download_weights,
             ]
         except Exception:

@@ -5,7 +5,7 @@ import os
 import sys
 from pathlib import Path
 
-from src.common import FileDigestCache, RepositoryRoot
+from src.common import FileDigest, FileDigestCache, RepositoryRoot
 from src.dsp_core import ServiceResult, StatusCode
 from src.dsp_inference.i_inworld_runtime_locator import IInworldRuntimeLocator
 from src.dsp_inference.inference_constants import InferenceConstants
@@ -85,12 +85,27 @@ class InworldRuntimeLocator(IInworldRuntimeLocator):
             pass
 
     @staticmethod
+    def s_PackageDigest() -> str:
+        """Return the checksum of the versions the lock file pins; "" when it cannot be read."""
+        try:
+            lock = RepositoryRoot.s_Find() / InferenceConstants.INWORLD_LOCK_FILE
+            lines = lock.read_text(encoding="utf-8").splitlines()
+            # A package line starts with its name; comments and checksum lines do not count.
+            pins = [line.split(";")[0].rstrip(" \\") for line in lines if line[:1].isalnum()]
+            return FileDigest.s_OfBytes("\n".join(pins).encode("utf-8"))
+        except Exception:
+            return ""
+        finally:
+            pass
+
+    @staticmethod
     def s_ExpectedStamp() -> dict[str, str]:
         """Return the versions this build of the app needs."""
         try:
             return {
                 "inworld_commit": InferenceConstants.INWORLD_COMMIT,
                 "torch": InferenceConstants.INWORLD_TORCH,
+                "packages": InworldRuntimeLocator.s_PackageDigest(),
                 "triton_windows": InferenceConstants.INWORLD_TRITON_WINDOWS,
                 "weights_revision": InferenceConstants.INWORLD_WEIGHTS_REVISION,
             }
@@ -115,7 +130,8 @@ class InworldRuntimeLocator(IInworldRuntimeLocator):
             if not stamp_path.is_file():
                 report.m_reason = InferenceConstants.MSG_INWORLD_BROKEN
                 return ServiceResult.s_Ok(report, "")
-            stamp = json.loads(stamp_path.read_text(encoding="utf-8"))
+            unrecorded = {"packages": InferenceConstants.INWORLD_UNRECORDED_PACKAGES}
+            stamp = {**unrecorded, **json.loads(stamp_path.read_text(encoding="utf-8"))}
             expected = InworldRuntimeLocator.s_ExpectedStamp()
             if any(stamp.get(key) != value for key, value in expected.items()):
                 report.m_reason = InferenceConstants.MSG_INWORLD_OUTDATED

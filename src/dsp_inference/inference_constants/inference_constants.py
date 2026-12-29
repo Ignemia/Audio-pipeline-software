@@ -165,13 +165,16 @@ class InferenceConstants:
     INWORLD_TORCH: str = "2.11.0+cu128"
     INWORLD_TORCH_INDEX: str = "https://download.pytorch.org/whl/cu128"
     INWORLD_TRITON_WINDOWS: str = "3.9.0.post30"
-    # The rest of the environment, at the versions the installed app was tried with.
-    INWORLD_PACKAGES: tuple[str, ...] = (
-        "numpy==2.5.5",
-        "safetensors==0.8.0",
-        "soundfile==0.14.0",
-        "huggingface_hub==2.8.0",
-        "setuptools==78.1.0",
+    # SHA-256 of the archive at INWORLD_PACKAGE_URL.
+    INWORLD_PACKAGE_SHA256: str = "c96f4c6ee9d853fe9f07df2cbf360fb0f1609e76d43452e23be830014fd5ef2a"
+    # The whole environment with versions and checksums, written from requirements-inworld.txt.
+    INWORLD_LOCK_FILE: str = "requirements-inworld.lock"
+    PIP_LOCK_FILE: str = "requirements-pip.lock"
+    MLX_LOCK_FILE: str = "requirements-mlx.lock"
+    # The pins of the first lock file, for installs whose stamp does not name theirs yet: they stay
+    # valid until a pin changes. Never update it.
+    INWORLD_UNRECORDED_PACKAGES: str = (
+        "B8B6292BA9528C28D68616B134D5282FC6DB85AE542AEE82248AD6D8ACF1C94D"
     )
     INWORLD_LICENSE_URL_PREFIX: str = (
         "https://raw.githubusercontent.com/inworld-ai/voice-isolator/"
@@ -199,7 +202,6 @@ class InferenceConstants:
     INWORLD_LOG_TAIL_BYTES: int = 400  # end of the child's log shown in a start error
     INWORLD_REQUIRED_FREE_BYTES: int = 10 * 1024 * 1024 * 1024
     # Inworld for Apple chips (Apache-2.0): a port with its own program file, "bf16" build
-    MLX_VERSION: str = "0.33.0"
     MLX_DIR: str = "inworld-mlx"
     MLX_BUILD: str = "bf16/"
     MLX_MODULE_NAME: str = "simply_voice_inworld_mlx"

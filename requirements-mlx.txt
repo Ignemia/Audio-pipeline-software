@@ -1,0 +1,2 @@
+# Inworld on a Mac with an Apple chip ("tools/inworld_runtime install"), into the app .venv.
+mlx==0.33.0; sys_platform == "darwin"

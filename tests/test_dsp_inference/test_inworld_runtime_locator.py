@@ -12,7 +12,7 @@ from unittest.mock import Mock
 import numpy as np
 import pytest
 
-from src.common import FileDigest
+from src.common import FileDigest, RepositoryRoot
 from src.dsp_inference import (
     HopChannelParent,
     InferenceConstants,
@@ -198,7 +198,7 @@ class TestInworldRuntimeLocator:
             pass
 
     def test_install_pins_packages_and_keeps_licences(self, tmp_path: Path) -> None:
-        """Every extra package has a version; LICENSE and NOTICE come from the pinned commit."""
+        """Every package is locked by checksum; LICENSE and NOTICE come from the pinned commit."""
         try:
             asked: list[str] = []
 
@@ -213,9 +213,14 @@ class TestInworldRuntimeLocator:
                 InworldRuntimeLocator(str(runtime)), opener=c_Open
             )
             steps = installer.m_get_steps()
-            packages = next(step for step in steps if "numpy==" in " ".join(step))
-            assert set(InferenceConstants.INWORLD_PACKAGES) <= set(packages)
-            assert all("==" in name for name in InferenceConstants.INWORLD_PACKAGES)
+            installs = [step for step in steps if "install" in step]
+            assert all("--require-hashes" in step for step in installs[:-1])
+            assert installs[-1][-1].endswith(f"#sha256={InferenceConstants.INWORLD_PACKAGE_SHA256}")
+            lock = RepositoryRoot.s_Find() / InferenceConstants.INWORLD_LOCK_FILE
+            assert any(str(lock) in step for step in installs)
+            pins = lock.read_text(encoding="utf-8")
+            assert f"\ntorch=={InferenceConstants.INWORLD_TORCH} " in pins
+            assert f"\ntriton-windows=={InferenceConstants.INWORLD_TRITON_WINDOWS} " in pins
             assert installer.m_save_licences().m_is_ok()
             for name in InferenceConstants.INWORLD_LICENSE_FILES:
                 assert (runtime / name).read_bytes() == b"text"
