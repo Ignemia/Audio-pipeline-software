@@ -5,7 +5,7 @@ from unittest.mock import MagicMock
 import pytest
 
 from src.app import DefaultPipelineCatalog
-from src.audio import DeviceDiscoveryService
+from src.audio import AudioEngineConfig, DeviceDiscoveryService
 from src.config import (
     DefaultSettingsFactory,
     GlobalSettingsModel,
@@ -16,12 +16,13 @@ from src.config import (
     UsageProfileCatalog,
 )
 from src.config.saved_input_device_resolver import SavedInputDeviceResolver
-from src.dsp_core import NodeIds, StatusCode
+from src.config.state_store_json_keys import StateStoreJsonKeys
+from src.dsp_core import NodeIds, ServiceResult, StatusCode
 from src.dsp_nodes.eq.eq_design_worker import EqDesignWorker
 from src.dsp_nodes.eq.eq_param_keys import EqParamKeys
 from src.dsp_nodes.eq.eq_settings import EqSettings
 from src.dsp_nodes.limiter import LimiterConstants, LimiterParamKeys
-from src.dsp_nodes.speech_gate import SpeechGatePresetCatalog
+from src.dsp_nodes.speech_gate import SpeechGateNode, SpeechGatePresetCatalog
 from tests.support.mock_audio_backend_provider import MockAudioBackendProvider
 
 
@@ -127,6 +128,36 @@ class TestHydrationFailures:
             assert result.m_is_ok()
             assert node.m_get_all_parameters() == saved
             assert node.m_create_audition_clone().m_get_all_parameters() == saved
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_a_detector_that_is_not_loaded_is_named(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """The answer of the hydration says so, beside its other warnings."""
+        try:
+            monkeypatch.setattr(SpeechGateNode, "m_prepare_vad_change", lambda *_, **__: False)
+            pipeline, engine, executor = MagicMock(), MagicMock(), MagicMock()
+            engine.m_get_config.return_value = AudioEngineConfig()
+            pipeline.m_switch_audition.return_value = ServiceResult.s_Ok(True)
+            executor.m_execute.return_value = ServiceResult.s_Ok([])
+            hydrator = SettingsRuntimeHydrator(
+                DeviceDiscoveryService(backend=MockAudioBackendProvider()),
+                DefaultPipelineCatalog.s_BuildGraph(),
+                pipeline,
+                engine,
+                command_executor=executor,
+            )
+
+            result = hydrator.m_hydrate_runtime(DefaultSettingsFactory.s_CreateDefaultDocument())
+
+            hydration = result.m_get_data()
+            assert hydration is not None, result.m_get_message()
+            warnings = hydration[StateStoreJsonKeys.WARNINGS]
+            assert isinstance(warnings, list)
+            assert StateStoreConstants.MSG_DETECTOR_NOT_PREPARED in warnings
         except Exception:
             raise
         finally:

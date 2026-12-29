@@ -34,6 +34,7 @@ class StateStoreConstants:
     MSG_AUDITION_UPDATED: str = "Audition selection persisted"
     MSG_REPLACED: str = "Settings document replaced and persisted"
     MSG_RESET_OK: str = "Settings reset to factory defaults"
+    MSG_DETECTOR_NOT_PREPARED: str = "The speech detector could not be loaded"
     MSG_NODE_PARAMS_NOT_APPLIED: str = "Node settings could not be applied on the DSP worker"
     MSG_SAVED_PARAMS_REJECTED: str = (
         "Saved node parameters rejected (defaults kept for these keys, the rest applied)"

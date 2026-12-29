@@ -196,7 +196,8 @@ class SettingsRuntimeHydrator:
         try:
             doc_nodes = document.m_get_nodes()
             app_mode = document.m_get_global_settings().m_get_app_mode()
-            self.__m_nodes.m_prepare(doc_nodes)
+            if not self.__m_nodes.m_prepare(doc_nodes):
+                warnings.append(StateStoreConstants.MSG_DETECTOR_NOT_PREPARED)
             nodes_res = self.__m_executor.m_execute(
                 lambda: self.m_apply_node_settings(doc_nodes, app_mode),
                 timeout_s=StateStoreConstants.NODE_APPLY_TIMEOUT_S,
