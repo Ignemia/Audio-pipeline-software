@@ -4,7 +4,7 @@ import numpy as np
 import pytest
 
 from src.app import DefaultPipelineCatalog
-from src.config import DefaultSettingsFactory, RuntimeEnvironmentMode
+from src.config import DefaultSettingsFactory, RuntimeEnvironmentMode, RuntimeEnvironmentPolicy
 from src.dsp_graph import AudioGraphService, AudioPipelineService, GraphEdge
 from src.dsp_nodes.denoise import DenoiseNode
 from src.dsp_nodes.speech_gate import FailPolicy, SpeechGateNode
@@ -50,7 +50,7 @@ class TestDenoiseIntegration:
         """Build the default chain around a scripted speech gate and a loaded denoise node."""
         try:
             graph = DefaultPipelineCatalog.s_BuildGraph(
-                env_mode=RuntimeEnvironmentMode.FULL_WORKSTATION
+                RuntimeEnvironmentPolicy(mode=RuntimeEnvironmentMode.FULL_WORKSTATION)
             )
             gate = SpeechGateNode(
                 runner=ScriptedVadRunner(

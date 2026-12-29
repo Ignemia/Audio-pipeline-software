@@ -5,7 +5,7 @@ import pytest
 
 from src.app import DefaultPipelineCatalog
 from src.audio import LoopbackTargetResolver
-from src.config import RuntimeEnvironmentMode
+from src.config import RuntimeEnvironmentMode, RuntimeEnvironmentPolicy
 from src.dsp_core import NodeIds, NodeRegistry
 from src.dsp_graph import AudioPipelineService, AuditionMode, AuditionSelection
 from src.dsp_nodes.aec import AecParamKeys, EchoCancellationNode
@@ -39,7 +39,7 @@ class TestSmokeCoreAndGraph:
         """Verify the --test-env V4 chain (SmokeConstants.V4_CHAIN) stays bounded."""
         try:
             graph = DefaultPipelineCatalog.s_BuildGraph(
-                env_mode=RuntimeEnvironmentMode.IMPLEMENTED_ONLY
+                RuntimeEnvironmentPolicy(mode=RuntimeEnvironmentMode.IMPLEMENTED_ONLY)
             )
             assert graph.m_get_active_plan().m_get_ordered_ids() == SmokeConstants.V4_CHAIN
             for node_id in SmokeConstants.V4_CHAIN:

@@ -9,7 +9,7 @@ import pytest
 
 from src.app import DefaultPipelineCatalog
 from src.audio import AudioEngineConstants
-from src.config import RuntimeEnvironmentMode
+from src.config import RuntimeEnvironmentMode, RuntimeEnvironmentPolicy
 from src.dsp_core import NodeConfigMode, NodeIds
 from src.dsp_graph import AudioPipelineService
 from tests.support.bypass_probe import BypassProbe
@@ -60,7 +60,7 @@ class TestBypassIntegration:
         """T-BYP-21: switching one node in the default chain keeps the master output clean."""
         try:
             graph = DefaultPipelineCatalog.s_BuildGraph(
-                env_mode=RuntimeEnvironmentMode.IMPLEMENTED_ONLY
+                RuntimeEnvironmentPolicy(mode=RuntimeEnvironmentMode.IMPLEMENTED_ONLY)
             )
             nodes = {node.m_get_node_id(): node for node in graph.m_get_all_nodes()}
             for other, node in nodes.items():

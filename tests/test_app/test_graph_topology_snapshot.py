@@ -1,7 +1,8 @@
 """Graph topology snapshot tests for DefaultPipelineCatalog (refactor stage S3.3)."""
 
 from src.app import DefaultPipelineCatalog
-from src.config import RuntimeEnvironmentMode
+from src.config import RuntimeEnvironmentMode, RuntimeEnvironmentPolicy
+from src.dsp_core import NodeImplementationStatus
 from tests.support.registry_test_constants import RegistryTestConstants
 
 
@@ -26,11 +27,27 @@ class TestGraphTopologySnapshot:
         """Verify implemented-only graph omits passthrough stubs."""
         try:
             graph = DefaultPipelineCatalog.s_BuildGraph(
-                env_mode=RuntimeEnvironmentMode.IMPLEMENTED_ONLY
+                RuntimeEnvironmentPolicy(mode=RuntimeEnvironmentMode.IMPLEMENTED_ONLY)
             )
             ids = {n.m_get_node_id() for n in graph.m_get_all_nodes()}
             assert ids == RegistryTestConstants.IMPLEMENTED
             assert all(n.m_is_implemented() for n in graph.m_get_all_nodes())
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_the_policy_alone_decides_the_chain_and_stays_as_it_was(self) -> None:
+        """A test-environment policy gives the test chain; building reads it and changes nothing."""
+        try:
+            policy = RuntimeEnvironmentPolicy(mode=RuntimeEnvironmentMode.IMPLEMENTED_ONLY)
+            stub = NodeImplementationStatus.PASSTHROUGH_STUB
+            assert policy.m_register_catalog_node("later", stub)
+            graph = DefaultPipelineCatalog.s_BuildGraph(policy)
+            edges = graph.m_get_edges()
+            links = {(edge.m_get_source_id(), edge.m_get_target_id()) for edge in edges}
+            assert ("speech_gate", "eq") in links
+            assert policy.m_is_node_locked("later")
         except Exception:
             raise
         finally:

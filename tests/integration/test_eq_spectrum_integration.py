@@ -7,7 +7,7 @@ import numpy as np
 import pytest
 
 from src.app import DefaultPipelineCatalog
-from src.config import RuntimeEnvironmentMode
+from src.config import RuntimeEnvironmentMode, RuntimeEnvironmentPolicy
 from src.dsp_core import AudioNode, IResponseCurveNode, NodeConfigMode, NodeIds
 from src.dsp_graph import AudioPipelineService
 from tests.support.eq_probe import EqProbe
@@ -35,7 +35,7 @@ class TestEqSpectrumIntegration:
         """The default chain with the shaped curve, and its equalizer."""
         try:
             graph = DefaultPipelineCatalog.s_BuildGraph(
-                env_mode=RuntimeEnvironmentMode.IMPLEMENTED_ONLY
+                RuntimeEnvironmentPolicy(mode=RuntimeEnvironmentMode.IMPLEMENTED_ONLY)
             )
             nodes = {node.m_get_node_id(): node for node in graph.m_get_all_nodes()}
             equalizer = nodes[NodeIds.EQ]

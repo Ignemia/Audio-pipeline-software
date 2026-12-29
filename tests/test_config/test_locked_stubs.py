@@ -33,7 +33,8 @@ class TestLockedStubsInNormalMode:
         """Build the normal-mode policy and graph as the application does."""
         try:
             policy = RuntimeEnvironmentPolicy(mode=RuntimeEnvironmentMode.FULL_WORKSTATION)
-            graph = DefaultPipelineCatalog.s_BuildGraph(env_policy=policy)
+            assert DefaultPipelineCatalog.s_RegisterCatalog(policy)
+            graph = DefaultPipelineCatalog.s_BuildGraph(policy)
             return policy, graph
         except Exception:
             raise

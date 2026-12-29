@@ -87,9 +87,9 @@ class ApplicationLauncher:
             self.__m_env_policy: RuntimeEnvironmentPolicy = RuntimeEnvironmentPolicy(
                 mode=options.m_environment_mode
             )
+            DefaultPipelineCatalog.s_RegisterCatalog(self.__m_env_policy)
             self.__m_graph: AudioGraphService = DefaultPipelineCatalog.s_BuildGraph(
-                env_mode=options.m_environment_mode,
-                env_policy=self.__m_env_policy,
+                self.__m_env_policy
             )
             self.__m_pipeline: AudioPipelineService = AudioPipelineService(
                 graph_service=self.__m_graph

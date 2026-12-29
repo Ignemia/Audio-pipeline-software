@@ -52,9 +52,9 @@ class ImplementedEnvApiHarness:
             self.m_discovery: DeviceDiscoveryService = DeviceDiscoveryService(
                 backend=MockAudioBackendProvider()
             )
+            DefaultPipelineCatalog.s_RegisterCatalog(self.m_env_policy)
             self.m_graph: AudioGraphService = DefaultPipelineCatalog.s_BuildGraph(
-                env_mode=RuntimeEnvironmentMode.IMPLEMENTED_ONLY,
-                env_policy=self.m_env_policy,
+                self.m_env_policy
             )
             self.m_pipeline: AudioPipelineService = AudioPipelineService(
                 graph_service=self.m_graph

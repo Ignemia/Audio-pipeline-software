@@ -5,7 +5,7 @@ from typing import Any
 import numpy as np
 
 from src.app import DefaultPipelineCatalog
-from src.config import RuntimeEnvironmentMode
+from src.config import RuntimeEnvironmentMode, RuntimeEnvironmentPolicy
 from src.dsp_graph import AudioGraphService, AudioPipelineService
 from tests.integration.integration_constants import IntegrationConstants
 
@@ -42,7 +42,7 @@ def Integration_Run_Pipeline(
     settings maps a node id to the parameters it gets before the first block.
     """
     try:
-        graph = DefaultPipelineCatalog.s_BuildGraph(env_mode=mode)
+        graph = DefaultPipelineCatalog.s_BuildGraph(RuntimeEnvironmentPolicy(mode=mode))
         for node_id, params in (settings or {}).items():
             node = graph.m_get_node(node_id).m_get_data()
             assert node is not None and node.m_apply_parameter_batch(params).m_is_ok(), node_id

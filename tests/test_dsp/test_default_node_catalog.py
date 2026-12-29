@@ -72,7 +72,7 @@ class TestDefaultNodeCatalog:
                 assert isinstance(node, node_class) and node.m_is_implemented()
 
             graph = DefaultPipelineCatalog.s_BuildGraph(
-                env_mode=RuntimeEnvironmentMode.IMPLEMENTED_ONLY
+                RuntimeEnvironmentPolicy(mode=RuntimeEnvironmentMode.IMPLEMENTED_ONLY)
             )
             policy = RuntimeEnvironmentPolicy(mode=RuntimeEnvironmentMode.IMPLEMENTED_ONLY)
             for node_id in (NodeIds.COMP, NodeIds.LIMITER):
