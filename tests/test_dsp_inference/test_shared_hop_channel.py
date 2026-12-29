@@ -152,6 +152,26 @@ class TestHopChannel:
         finally:
             pass
 
+    def test_the_parent_script_gives_up_on_a_dead_child(self, tmp_path: Path) -> None:
+        """The test below then fails at once; a script that waits for ever would hang the run."""
+        try:
+            broken = tmp_path / "broken_child.py"
+            broken.write_text("raise SystemExit(3)\n", encoding="utf-8")
+            script = str(SUPPORT / "orphan_parent_script" / "__init__.py")
+            ended = subprocess.run(
+                [sys.executable, script, str(broken)],
+                capture_output=True,
+                text=True,
+                timeout=60.0,
+                check=False,
+            )
+            assert ended.returncode == 1 and ended.stdout == ""
+            assert "did not get ready" in ended.stderr and "exit code 3" in ended.stderr
+        except Exception:
+            raise
+        finally:
+            pass
+
     def test_child_exits_with_parent(self) -> None:
         """Killing the parent ends the child."""
         script = str(SUPPORT / "orphan_parent_script" / "__init__.py")
