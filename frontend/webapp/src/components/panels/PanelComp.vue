@@ -33,7 +33,7 @@ const detMode = computed(() => (props.nodeState.detectMode === CompressorUiConst
   <div v-if="!adv" class="ra-param-grid">
     <SubTabs :type="type" :adv="adv">
       <template #live>
-        <CompNormalizerCard :whisper-boost="whisperBoost" :yell-tame="yellTame" :target-volume="targetVolume" />
+        <CompNormalizerCard :target-volume="targetVolume" />
       </template>
       <template #main>
         <div class="ra-param-card">
