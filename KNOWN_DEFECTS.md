@@ -577,6 +577,50 @@ Rejected: opening at once on any sound and closing when Silero disagrees. It nee
 
 ---
 
+## Potential Defects
+
+A potential defect (PD) is behaviour that is decided for now and is looked at again after review round 7.
+
+| Potential Defect | Severity | Status | Problem |
+| :--- | :--- | :--- | :--- |
+| `PD-001` | Low | Decided | The Application Presets Use the Researched Ceiling and Whisper Boost |
+
+### `PD-001` — The Application Presets Use the Researched Ceiling and Whisper Boost
+
+- **Status**: `Decided` (2026-12-29), look again after review round 7
+- **Severity**: `Low`
+- **Component**: `frontend/webapp/src/constants/overarchingPresets.ts`
+- **Reported During**: full-tree review round 1 (`DOCS-RESEARCH-01`)
+
+#### What Is So Today
+The six presets take `limiter.ceiling` and `comp.whisperBoost` from [`docs/dsp_research/compressor_and_limiter.md`](./docs/dsp_research/compressor_and_limiter.md), section 7.5.
+
+| Preset | Ceiling before | Ceiling now | Whisper boost before | Whisper boost now |
+| :--- | :---: | :---: | :---: | :---: |
+| `close_balanced` | -1.0 dB | -1.0 dB | 5.0 dB | 4.0 dB |
+| `close_noisy` | -1.0 dB | -1.0 dB | 5.5 dB | 2.0 dB |
+| `close_construction` | -1.0 dB | -1.5 dB | 6.0 dB | 0.0 dB (off) |
+| `far_quiet` | -0.5 dB | -1.0 dB | 8.0 dB | 5.5 dB |
+| `far_noisy` | -0.5 dB | -1.5 dB | 7.5 dB | 1.5 dB |
+| `broadcast_pro` | -0.5 dB | -1.0 dB | 6.5 dB | 4.0 dB |
+
+The other values of the presets (threshold, ratio, makeup, times) were not changed, also where the table has other ones (`far_quiet` makeup 6.5 dB against 3.5 dB, `far_noisy` 5.5 dB against 3.0 dB). Saved settings keep their values until a preset is chosen again.
+
+#### Why It Was Decided So
+The maintainer chose the researched values over marking the table as not used: the old ones lifted whispers and room noise more than the research allows and left less than 1 dB of headroom.
+
+#### What Could Turn Out Wrong
+- Quiet speech is heard less well, most in `close_construction` (no lift at all) and `far_noisy` (1.5 dB).
+- The table comes from gain arithmetic; no listening test of these presets is recorded.
+- With the old makeup and the new boost, a preset is a mix that neither the research nor the old application had.
+- In the default chain the limiter stands before the compressor (`KD-076`), so the lower ceiling does not guard the peaks that the compressor adds.
+
+#### What to Check After Round 7
+- Speak softly and loudly with every preset, in a quiet and in a noisy room.
+- Whether the other compressor values of the table are adopted too, and the outcome of `KD-076`.
+
+---
+
 ## Resolved Defects
 
 ### `KD-001` — Ambient Room Noise Acoustic Feedback Loop Above Stable Input Gain Ceiling (`input -> aec`)
