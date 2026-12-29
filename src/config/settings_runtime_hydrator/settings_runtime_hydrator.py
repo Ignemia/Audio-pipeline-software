@@ -12,17 +12,17 @@ from src.audio import (
 from src.config.default_settings_factory import DefaultSettingsFactory
 from src.config.node_settings_model import NodeSettingsModel
 from src.config.runtime_environment_policy import RuntimeEnvironmentPolicy
+from src.config.saved_input_device_resolver import SavedInputDeviceResolver
+from src.config.saved_node_settings_applier import SavedNodeSettingsApplier
+from src.config.saved_parameter_cleaner import SavedParameterCleaner
 from src.config.settings_runtime_hydrator.utils import (
-    Config_Resolve_Saved_Input_Device,
-    Config_Split_Saved_Params,
-    Config_Strip_Invalid_Node_Params,
     Config_Take_Live_Node_Params,
     Config_Take_Live_Wiring,
 )
 from src.config.state_store_constants import StateStoreConstants
 from src.config.state_store_json_keys import StateStoreJsonKeys
 from src.config.user_settings_document import UserSettingsDocument
-from src.dsp_core import AudioNode, NodeConfigMode, ServiceResult, StatusCode
+from src.dsp_core import NodeConfigMode, ServiceResult, StatusCode
 from src.dsp_graph import (
     AudioGraphService,
     AudioPipelineService,
@@ -52,6 +52,9 @@ class SettingsRuntimeHydrator:
             self.__m_pipeline: AudioPipelineService = pipeline
             self.__m_engine: AudioEngineService = engine
             self.__m_env_policy: RuntimeEnvironmentPolicy | None = env_policy
+            self.__m_devices: SavedInputDeviceResolver = SavedInputDeviceResolver(discovery)
+            self.__m_nodes: SavedNodeSettingsApplier = SavedNodeSettingsApplier(graph)
+            self.__m_cleaner: SavedParameterCleaner = SavedParameterCleaner(graph)
             self.m_executor: INodeCommandExecutor = (
                 command_executor
                 if command_executor is not None
@@ -63,77 +66,13 @@ class SettingsRuntimeHydrator:
             pass
 
     def m_apply_node_settings(
-        self,
-        doc_nodes: dict[str, NodeSettingsModel],
-        app_mode: NodeConfigMode,
+        self, doc_nodes: dict[str, NodeSettingsModel], app_mode: NodeConfigMode
     ) -> ServiceResult[list[str]]:
-        """Reset and re-apply every live node from the document (runs on the DSP worker).
-
-        Returns the rejected "<node>.<key>: <reason>" entries. A bad value or a failing
-        node never discards the rest of that node's, or any other node's, saved config.
-        """
+        """Reset and re-apply every live node from the document (runs on the DSP worker)."""
         try:
-            rejected: list[str] = []
-            failed = False
-            for live_node in self.__m_graph.m_get_all_nodes():
-                nid = live_node.m_get_node_id()
-                try:
-                    node_cfg = doc_nodes.get(nid)
-                    cleared = live_node.m_clear_parameters()
-                    was_reset = live_node.m_reset()
-                    if not cleared or not was_reset:
-                        rejected.append(f"{nid}: {StateStoreConstants.MSG_NODE_NOT_RESET}")
-                    if node_cfg is None:
-                        switched = live_node.m_set_enabled(True)
-                        mode_set = live_node.m_set_config_mode(app_mode)
-                        if not switched or not mode_set:
-                            rejected.append(f"{nid}: {StateStoreConstants.MSG_NODE_NOT_SWITCHED}")
-                        continue
-                    rejected.extend(self.__m_apply_saved_node(live_node, node_cfg))
-                except Exception as exc:
-                    failed = True
-                    rejected.append(f"{nid}: {exc}")
-            if failed:
-                return ServiceResult.s_Err(
-                    StateStoreConstants.MSG_NODE_PARAMS_NOT_APPLIED,
-                    code=StatusCode.ERROR,
-                    data=rejected,
-                )
-            return ServiceResult.s_Ok(rejected)
+            return self.__m_nodes.m_apply(doc_nodes, app_mode)
         except Exception as exc:
             return ServiceResult.s_Err(f"{exc}", code=StatusCode.ERROR, data=[])
-        finally:
-            pass
-
-    def __m_apply_saved_node(self, live_node: AudioNode, node_cfg: NodeSettingsModel) -> list[str]:
-        """Apply one saved node: valid keys as one batch, single keys only if that fails too.
-
-        The batch keeps rules that link keys (gate thresholds, AEC Basic strength, KD-028).
-        """
-        try:
-            params = dict(node_cfg.m_get_params())
-            enabled = node_cfg.m_is_enabled()
-            mode = node_cfg.m_get_mode()
-            if live_node.m_apply_saved_batch(params, enabled=enabled, mode=mode).m_is_ok():
-                return []
-            nid = live_node.m_get_node_id()
-            valid, rejected = Config_Split_Saved_Params(live_node, params)
-            if rejected and (
-                live_node.m_apply_saved_batch(valid, enabled=enabled, mode=mode).m_is_ok()
-            ):
-                return rejected
-            switched = live_node.m_set_enabled(enabled)
-            mode_set = live_node.m_set_config_mode(mode)
-            if not switched or not mode_set:
-                rejected.append(f"{nid}: {StateStoreConstants.MSG_NODE_NOT_SWITCHED}")
-            for key, value in valid.items():
-                res = live_node.m_set_parameter(key, value)
-                if res.m_is_err():
-                    live_node.m_restore_parameter(key, value)  # may keep it with a fallback
-                    rejected.append(f"{nid}.{key}: {res.m_get_message()}")
-            return rejected
-        except Exception as exc:
-            raise RuntimeError(f"Failed applying saved node settings: {exc}") from exc
         finally:
             pass
 
@@ -147,7 +86,7 @@ class SettingsRuntimeHydrator:
         missing optional model, are kept so the user's preference survives.
         """
         try:
-            return Config_Strip_Invalid_Node_Params(self.__m_graph, document)
+            return self.__m_cleaner.m_clean(document)
         except Exception:
             return (document, 0)
         finally:
@@ -304,9 +243,7 @@ class SettingsRuntimeHydrator:
                 warnings.append(StateStoreConstants.MSG_SOLO_NOT_RESET)
 
             global_cfg = document.m_get_global_settings()
-            dev_idx, in_rate, dev_warning = Config_Resolve_Saved_Input_Device(
-                self.__m_discovery, global_cfg
-            )
+            dev_idx, in_rate, dev_warning = self.__m_devices.m_resolve(global_cfg)
             if dev_warning is not None:
                 warnings.append(dev_warning)
 

@@ -690,7 +690,7 @@ simply-voice/
     │   game_warning_window, graph_api_wiring, i_game_warning_window, launcher_constants, launch_storage_factory, main_entry_point,
     │   model_change_restarter, part_stopper, running_game_detector, saved_settings_applier, settings_api_wiring, settings_parts, sound_parts, spectrum_bootstrapper, speech_gate_api_wiring, start_failure_reporter,
     │   stop_signal_listener, voice_delay_reporter
-    ├── config/                 # one class per directory (89):
+    ├── config/                 # one class per directory (92):
     │   boolean_domain, canvas_layout_arranger, canvas_layout_constants, canvas_layout_upgrader, config_package_info, debounced_flush_timer, default_document_source, default_settings_factory, environment_constants, environment_json_keys,
     │   eq_curve_import_rules, eq_own_preset, eq_preset_library_constants, eq_preset_library_model, eq_preset_library_service,
     │   eq_preset_rules, eq_preset_section_reader,
@@ -698,7 +698,7 @@ simply-voice/
     │   import_field_domain, import_report_constants, import_report_json_keys, import_report_paths, list_domain, member_domain, number_range_domain, text_domain,
     │   in_memory_settings_repository, local_json_settings_repository, node_position2_d, node_settings_model,
     │   numeric_clamp_helper, output_routing_service, output_routing_settings, parsed_settings, pipeline_state_store_service, report_value_formatter,
-    │   runtime_environment_policy, settings_answer_builder, settings_apply_service, settings_document_editor, settings_document_reader, settings_export_constants, settings_export_service, settings_file_content, settings_file_probe, settings_file_reader, settings_folder_migrator, settings_graph_checker, settings_graph_merger,
+    │   runtime_environment_policy, saved_input_device_resolver, saved_node_settings_applier, saved_parameter_cleaner, settings_answer_builder, settings_apply_service, settings_document_editor, settings_document_reader, settings_export_constants, settings_export_service, settings_file_content, settings_file_probe, settings_file_reader, settings_folder_migrator, settings_graph_checker, settings_graph_merger,
     │   settings_import_constants, settings_import_entry, settings_import_report, settings_import_service,
     │   settings_json_keys, settings_load_outcome, settings_path_resolver, settings_runtime_hydrator,
     │   settings_schema_constants, settings_schema_migrator, settings_sync_status, settings_upgrade_helper, settings_upgrade_v0, settings_upgrade_v1, settings_upgrade_v2, settings_upgrade_v3, settings_upgrade_v4, settings_upgrade_v5, settings_upgrade_v6, settings_upgrade_v7, settings_value_domain_constants,

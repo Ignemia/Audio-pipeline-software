@@ -15,7 +15,7 @@ from src.config import (
     UsageProfile,
     UsageProfileCatalog,
 )
-from src.config.settings_runtime_hydrator.utils import Config_Resolve_Saved_Input_Device
+from src.config.saved_input_device_resolver import SavedInputDeviceResolver
 from src.dsp_core import NodeIds, StatusCode
 from src.dsp_nodes.limiter import LimiterConstants, LimiterParamKeys
 from src.dsp_nodes.speech_gate import SpeechGatePresetCatalog
@@ -97,9 +97,8 @@ class TestHydrationFailures:
             backend = MockAudioBackendProvider()
             backend.m_host_apis = []
 
-            found, _rate, warning = Config_Resolve_Saved_Input_Device(
-                DeviceDiscoveryService(backend=backend), GlobalSettingsModel()
-            )
+            resolver = SavedInputDeviceResolver(DeviceDiscoveryService(backend=backend))
+            found, _rate, warning = resolver.m_resolve(GlobalSettingsModel())
 
             assert found is None
             assert warning is not None
@@ -115,9 +114,8 @@ class TestHydrationFailures:
             discovery = MagicMock()
             discovery.m_get_input_devices.side_effect = RuntimeError("driver gone")
 
-            found, _rate, warning = Config_Resolve_Saved_Input_Device(
-                discovery, GlobalSettingsModel()
-            )
+            resolver = SavedInputDeviceResolver(discovery)
+            found, _rate, warning = resolver.m_resolve(GlobalSettingsModel())
 
             assert found is None
             assert warning is not None

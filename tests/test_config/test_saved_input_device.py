@@ -4,7 +4,7 @@ import pytest
 
 from src.audio import DeviceDiscoveryService
 from src.config import GlobalSettingsModel, StateStoreConstants
-from src.config.settings_runtime_hydrator.utils import Config_Resolve_Saved_Input_Device
+from src.config.saved_input_device_resolver import SavedInputDeviceResolver
 from tests.support.mock_audio_backend_provider import MockAudioBackendProvider
 
 NAME = "Shure MV7"
@@ -31,9 +31,8 @@ class TestSavedInputDevice:
             ]
             saved = GlobalSettingsModel(input_device_name=NAME, input_device_host_api=saved_api)
 
-            found, _rate, warning = Config_Resolve_Saved_Input_Device(
-                DeviceDiscoveryService(backend=backend), saved
-            )
+            resolver = SavedInputDeviceResolver(DeviceDiscoveryService(backend=backend))
+            found, _rate, warning = resolver.m_resolve(saved)
 
             assert found == index
             assert warning is None
@@ -47,9 +46,9 @@ class TestSavedInputDevice:
         try:
             saved = GlobalSettingsModel(input_device_name=NAME, input_device_host_api="MME")
 
-            found, _rate, warning = Config_Resolve_Saved_Input_Device(
-                DeviceDiscoveryService(backend=MockAudioBackendProvider()), saved
-            )
+            devices = DeviceDiscoveryService(backend=MockAudioBackendProvider())
+            resolver = SavedInputDeviceResolver(devices)
+            found, _rate, warning = resolver.m_resolve(saved)
 
             assert found == 1
             assert warning is None
@@ -70,9 +69,8 @@ class TestSavedInputDevice:
                 input_device_name=saved_name, input_device_index=saved_index
             )
 
-            found, rate, warning = Config_Resolve_Saved_Input_Device(
-                DeviceDiscoveryService(backend=backend), saved
-            )
+            resolver = SavedInputDeviceResolver(DeviceDiscoveryService(backend=backend))
+            found, rate, warning = resolver.m_resolve(saved)
 
             assert found is None
             assert rate == saved.m_get_sample_rate()
