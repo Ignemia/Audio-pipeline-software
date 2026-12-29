@@ -26,6 +26,8 @@ export interface SpectrumFrame {
 /** What has to hold for the spectrum to be streamed. */
 export interface SpectrumConditions {
   eqPopupOpen: boolean;
+  /** The dialog is only on screen while the graph is. */
+  graphShown: boolean;
   showSpectrum: boolean;
   online: boolean;
   hidden: boolean;
@@ -53,7 +55,7 @@ export function parseSpectrumMessage(raw: string): SpectrumFrame | null {
 
 /** Open only while somebody can see the picture and the application answers. */
 export function wantsSpectrumStream(now: SpectrumConditions): boolean {
-  return now.eqPopupOpen && now.showSpectrum && now.online && !now.hidden;
+  return now.eqPopupOpen && now.graphShown && now.showSpectrum && now.online && !now.hidden;
 }
 
 /** True when the backend says that no audio reaches the equalizer; unknown without a frame. */

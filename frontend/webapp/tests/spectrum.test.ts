@@ -156,9 +156,12 @@ test('broken or missing storage leaves the choices usable', () => {
 });
 
 test('the stream is wanted only for a visible equalizer popup with Spectrum on and a backend', () => {
-  const open = { eqPopupOpen: true, showSpectrum: true, online: true, hidden: false };
+  const open = { eqPopupOpen: true, graphShown: true, showSpectrum: true, online: true, hidden: false };
   assert.equal(wantsSpectrumStream(open), true);
-  for (const change of [{ eqPopupOpen: false }, { showSpectrum: false }, { online: false }, { hidden: true }]) {
+  const changes = [
+    { eqPopupOpen: false }, { graphShown: false }, { showSpectrum: false }, { online: false }, { hidden: true },
+  ];
+  for (const change of changes) {
     assert.equal(wantsSpectrumStream({ ...open, ...change }), false, JSON.stringify(change));
   }
 });

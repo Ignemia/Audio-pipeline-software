@@ -5,6 +5,8 @@ import { BROWSER_EVENT_STREAM_DEPS } from './reconnectingEventSource';
 import { outputGainInSpectrum, seriesToDraw } from './spectrumLayer';
 import { spectrumPrefs } from './spectrumPrefs';
 import { isWithoutAudio, SpectrumStream, wantsSpectrumStream } from './spectrumStream';
+import { activeTab } from './useAppTab';
+import { showsGraph } from './viewRules';
 import { bridge, popup } from './wsState';
 
 export const spectrumStream = new SpectrumStream(BROWSER_EVENT_STREAM_DEPS);
@@ -31,6 +33,7 @@ document.addEventListener('visibilitychange', () => {
 watch(
   () => wantsSpectrumStream({
     eqPopupOpen: popup.nodeType === 'eq',
+    graphShown: showsGraph(activeTab.value),
     showSpectrum: spectrumPrefs.showSpectrum,
     online: bridge.online,
     hidden: hidden.value,
