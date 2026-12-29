@@ -28,12 +28,12 @@ class LoopbackCaptureLink:
         endpoint_id: str,
         stop_event: threading.Event,
         publish_packet: Callable[[LoopbackPacket], bool],
-        go_live: Callable[[ILoopbackStream], bool],
+        go_live: Callable[[ILoopbackStream], ServiceResult[bool]],
         go_lost: Callable[[str], bool],
     ) -> None:
         """Bind the link to a speaker ('default' follows the Windows default speaker).
 
-        go_live gets an opened stream, starts it and returns False when it does not start;
+        go_live gets an opened stream, starts it and returns the reason when it cannot run;
         go_lost gets the reason. Neither is called any more once stop_event is set.
         """
         try:
@@ -44,7 +44,7 @@ class LoopbackCaptureLink:
             )
             self.__m_stop_event: threading.Event = stop_event
             self.__m_publish_packet: Callable[[LoopbackPacket], bool] = publish_packet
-            self.__m_go_live: Callable[[ILoopbackStream], bool] = go_live
+            self.__m_go_live: Callable[[ILoopbackStream], ServiceResult[bool]] = go_live
             self.__m_go_lost: Callable[[str], bool] = go_lost
             self.__m_cable_detector: VirtualCableDetector = VirtualCableDetector()
             self.__m_stream: ILoopbackStream | None = None
@@ -79,9 +79,13 @@ class LoopbackCaptureLink:
             if open_res.m_is_err() or stream is None:
                 return ServiceResult.s_Err(open_res.m_get_message(), data=False)
             self.__m_stream = stream
-            if self.__m_stop_event.is_set() or not self.__m_go_live(stream):
+            if self.__m_stop_event.is_set():
                 self.m_close()
                 return ServiceResult.s_Err(WasapiLoopbackConstants.MSG_START_FAIL, data=False)
+            live = self.__m_go_live(stream)
+            if live.m_is_err():
+                self.m_close()
+                return live
             self.__m_captured_default_id = default_id
             self.__m_next_default_check_s = (
                 time.monotonic() + WasapiLoopbackConstants.DEFAULT_CHECK_INTERVAL_S

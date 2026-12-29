@@ -22,6 +22,7 @@ class ScriptedLoopbackFactory(ILoopbackStreamFactory):
         try:
             self.m_is_plugged_in: bool = True
             self.m_can_start: bool = True
+            self.m_sample_rate: int = 48000
             self.m_default_id: str = ScriptedLoopbackFactory.HEADSET
             self.m_streams: list[ScriptedLoopbackStream] = []
             self.__m_period_frames: int = period_frames
@@ -57,7 +58,9 @@ class ScriptedLoopbackFactory(ILoopbackStreamFactory):
             _ = endpoint_id
             if not self.m_is_plugged_in:
                 return ServiceResult.s_Err("speaker is unplugged")
-            stream = ScriptedLoopbackStream(self.__m_period_frames, self.m_can_start)
+            stream = ScriptedLoopbackStream(
+                self.__m_period_frames, self.m_can_start, self.m_sample_rate
+            )
             self.m_streams.append(stream)
             return ServiceResult.s_Ok(stream)
         except Exception:

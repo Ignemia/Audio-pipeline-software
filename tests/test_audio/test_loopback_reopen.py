@@ -159,6 +159,24 @@ class TestLoopbackReopen:
         finally:
             pass
 
+    def test_a_speaker_rate_that_cannot_be_converted_is_refused(
+        self, m_service: LoopbackReferenceService, m_speakers: Speakers
+    ) -> None:
+        """384 kHz gives an error with the rate, not an echo reference at the wrong speed."""
+        try:
+            m_speakers.m_sample_rate = 384000
+            result = m_service.m_set_target_device(Speakers.HEADSET)
+            assert result.m_is_err() and "384000" in result.m_get_message()
+            assert m_service.m_is_enabled() is False
+            assert self.c_State(m_service) == LoopbackCaptureState.LOST.value
+
+            m_speakers.m_sample_rate = 192000
+            assert self.c_WaitFor(lambda: self.c_IsRunning(m_service))
+        except Exception:
+            raise
+        finally:
+            pass
+
     def test_stop_ends_the_retries(
         self, m_service: LoopbackReferenceService, m_speakers: Speakers
     ) -> None:

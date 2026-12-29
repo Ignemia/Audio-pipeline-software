@@ -133,8 +133,11 @@ class LoopbackReferenceService:
         finally:
             pass
 
-    def __m_reset_sync_state(self, src_rate: int, period_frames: int) -> bool:
-        """Configure DLL, PI drift controller, and Smith-Gossett ASRC for rate/period."""
+    def __m_reset_sync_state(self, src_rate: int, period_frames: int) -> ServiceResult[bool]:
+        """Configure DLL, PI drift controller, and Smith-Gossett ASRC for rate/period.
+
+        A rate they cannot convert is an error: the reference would run at a wrong speed.
+        """
         try:
             self.__m_src_sample_rate = max(DspBaseConstants.MIN_SAMPLE_RATE, src_rate)
             self.__m_periodic_mode = period_frames > 0
@@ -149,21 +152,25 @@ class LoopbackReferenceService:
             self.__m_hard_skip_count = 0
             self.__m_discontinuity_count = 0
             self.m_ring.m_reset()
-            self.__m_var_resampler.m_configure(
+            converter = self.__m_var_resampler.m_configure(
                 src_rate=self.__m_src_sample_rate, dst_rate=self.__m_target_sample_rate
             )
-            self.__m_timing_dll.m_configure(
+            if converter.m_is_err():
+                return converter
+            if not self.__m_timing_dll.m_configure(
                 sample_rate=self.__m_src_sample_rate, packet_frames=self.__m_packet_frames
-            )
-            self.__m_drift_ctrl.m_configure(
+            ):
+                return ServiceResult.s_Err(WasapiLoopbackConstants.MSG_CLOCK_FAIL, data=False)
+            return self.__m_drift_ctrl.m_configure(
                 src_rate=self.__m_src_sample_rate,
                 dst_rate=self.__m_target_sample_rate,
                 unit_frames=self.__m_drift_unit_frames,
                 packet_frames=self.__m_packet_frames,
             )
-            return True
-        except Exception:
-            return False
+        except Exception as exc:
+            return ServiceResult.s_Err(
+                f"{WasapiLoopbackConstants.MSG_CLOCK_FAIL}: {exc}", data=False
+            )
         finally:
             pass
 
@@ -174,7 +181,9 @@ class LoopbackReferenceService:
                 self.__m_target_sample_rate = max(DspBaseConstants.MIN_SAMPLE_RATE, sample_rate)
                 self.__m_block_size = max(LoopbackSyncConstants.MIN_BLOCK_SIZE, block_size)
                 if self.__m_capture_state == LoopbackCaptureState.OFF:
-                    return self.__m_reset_sync_state(self.__m_target_sample_rate, period_frames=0)
+                    return self.__m_reset_sync_state(
+                        self.__m_target_sample_rate, period_frames=0
+                    ).m_is_ok()
                 self.m_stop()
                 self.m_set_target_device(endpoint_id=self.__m_active_endpoint, enabled=True)
                 return True
@@ -240,17 +249,19 @@ class LoopbackReferenceService:
         finally:
             pass
 
-    def __m_go_live(self, stream: ILoopbackStream) -> bool:
-        """Start the clock matching afresh, then the stream; False when it does not start."""
+    def __m_go_live(self, stream: ILoopbackStream) -> ServiceResult[bool]:
+        """Start the clock matching afresh, then the stream; the error says why it cannot run."""
         try:
             self.__m_refresh_device_name()
-            self.__m_reset_sync_state(
+            matched = self.__m_reset_sync_state(
                 src_rate=stream.m_get_native_sample_rate(),
                 period_frames=stream.m_get_device_period_frames(),
             )
+            if matched.m_is_err():
+                return matched
             self.__m_publish_level(None)
             if not stream.m_start():
-                return False
+                return ServiceResult.s_Err(WasapiLoopbackConstants.MSG_START_FAIL, data=False)
             self.__m_capture_state = LoopbackCaptureState.RUNNING
             self.__m_enabled = True
             RuntimeLog.s_Info(
@@ -258,9 +269,11 @@ class LoopbackReferenceService:
                 RuntimeEventCategory.DEVICE,
                 device=self.__m_active_device_name,
             )
-            return True
-        except Exception:
-            return False
+            return ServiceResult.s_Ok(True)
+        except Exception as exc:
+            return ServiceResult.s_Err(
+                f"{WasapiLoopbackConstants.MSG_START_FAIL}: {exc}", data=False
+            )
         finally:
             pass
 

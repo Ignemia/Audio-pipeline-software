@@ -10,7 +10,9 @@ from src.audio import ILoopbackStream, LoopbackPacket
 class ScriptedLoopbackStream(ILoopbackStream):
     """Hands out queued packets; once dead, every read is an error, as in WASAPI."""
 
-    def __init__(self, period_frames: int = 0, can_start: bool = True) -> None:
+    def __init__(
+        self, period_frames: int = 0, can_start: bool = True, sample_rate: int = 48000
+    ) -> None:
         """Create a living stream; period_frames > 0 selects the clock-matched path."""
         try:
             self.m_packets: deque[LoopbackPacket] = deque()
@@ -19,6 +21,7 @@ class ScriptedLoopbackStream(ILoopbackStream):
             self.m_awake_calls: int = 0
             self.__m_period_frames: int = period_frames
             self.__m_can_start: bool = can_start
+            self.__m_sample_rate: int = sample_rate
         except Exception:
             raise
         finally:
@@ -65,7 +68,7 @@ class ScriptedLoopbackStream(ILoopbackStream):
     def m_get_native_sample_rate(self) -> int:
         """Return the speaker's sample rate."""
         try:
-            return 48000
+            return self.__m_sample_rate
         except Exception:
             raise
         finally:
