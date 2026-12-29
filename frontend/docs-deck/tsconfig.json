@@ -1,12 +1,3 @@
 {
-  "extends": "../tsconfig.base.json",
-  "compilerOptions": {
-    "baseUrl": ".",
-    "paths": {
-      "@shared/*": ["../shared/src/*"],
-      "@/*": ["src/*"]
-    },
-    "types": ["vite/client"]
-  },
-  "include": ["src/**/*.ts", "src/**/*.d.ts", "src/**/*.vue", "../shared/src/**/*.ts", "../shared/src/**/*.vue"]
+  "extends": "../tsconfig.base.json"
 }

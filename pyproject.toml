@@ -1,7 +1,4 @@
-[build-system]
-requires = ["setuptools>=61.0"]
-build-backend = "setuptools.build_meta"
-
+# Not installed as a package: the package lists live only in requirements*.txt.
 [project]
 name = "simply-voice"
 version = "0.1.0"
@@ -10,37 +7,16 @@ readme = "README.md"
 requires-python = ">=3.12"
 license = { text = "AGPL-3.0-or-later" }
 authors = [{ name = "Ignemia" }]
-dependencies = [
-    "sounddevice>=0.4.6",
-    "numpy>=1.24.0",
-    "scipy>=1.10.0",
-    "onnxruntime-directml>=1.24.0; sys_platform == 'win32' and python_version < '3.15'",
-    "onnxruntime>=1.15.0; sys_platform != 'win32' and python_version < '3.15'",
-    "psutil>=5.9.0",
-]
-
-[project.optional-dependencies]
-dev = [
-    "pytest>=7.0.0",
-    "pytest-cov>=4.0.0",
-    "ruff>=0.3.0",
-    "black>=24.0.0",
-    "mypy>=1.9.0",
-    "pyrefly>=1.5.2",
-    "scipy-stubs>=1.14.0",
-]
 
 [tool.pytest.ini_options]
-minversion = "7.0"
+minversion = "7.4"
 testpaths = ["tests"]
-python_files = ["test_*.py"]
-python_classes = ["Test*"]
-python_functions = ["test_*"]
-addopts = "-v --strict-markers"
+addopts = "--strict-markers"
 markers = [
     "smoke: fast per-module checks on the real vocal sample",
     "integration: multi-module end-to-end checks on the real vocal sample",
-    "validation: gate open/close timing vs labelled speech segments (needs labelled recordings or M13)",
+    "validation: gate open/close timing vs labelled speech segments",
+    "expects_node_faults: the test makes a node fail; every other test fails when one does",
 ]
 
 [tool.ruff]
@@ -66,22 +42,10 @@ select = [
 # Capital_Snake_Case) is enforced by tests/architecture/standards_validator/.
 ignore = []
 
-[tool.black]
-line-length = 100
-target-version = ["py312", "py313", "py314"]
-
-[tool.mypy]
-python_version = "3.12"
-strict = true
-disallow_untyped_defs = true
-disallow_incomplete_defs = true
-check_untyped_defs = true
-warn_return_any = true
-warn_unused_ignores = true
-no_implicit_optional = true
-show_error_codes = true
-
 [tool.pyrefly]
 python-version = "3.12"
 python-platform = "win32"
 search-path = ["."]
+# The gate (0 errors, 0 warnings): with these, "pyrefly check ." fails on warnings by itself.
+enabled-ignores = ["pyre"]
+min-severity = "warn"
