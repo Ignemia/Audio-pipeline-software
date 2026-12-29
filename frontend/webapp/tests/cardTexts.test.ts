@@ -106,6 +106,8 @@ test('the denoise card says in its own words what the node does', () => {
     const shown = card('denoise', settings);
     assert.deepEqual([shown.badge, shown.rows], [badge, rows], JSON.stringify(node));
   }
+  denoiseStore.status = { node: { health: 'missing_model' } } as never;
+  assert.equal(buildCardView('denoise', state(settings)).badgeClass, 'ra-badge--warning', 'a missing model is no working node');
   connection.isOffline = true;
   assert.deepEqual(card('denoise', settings).rows, ['DPDFNet-2', '--', '28 dB'], 'an app that is gone has no problem to tell');
   connection.isOffline = false;

@@ -85,7 +85,7 @@ function denoiseView(nodeState: NodeBaseState): CardView {
   const node = connection.isOffline ? null : denoiseStore.status?.node;
   const built = Boolean(node && node.health !== 'not_built');
   const engine = denoiseEngineName(node?.engine || String(nodeState.model ?? 'auto'));
-  const troubled = node?.health === 'dry' || node?.health === 'fault';
+  const troubled = node?.health === 'dry' || node?.health === 'fault' || node?.health === 'missing_model';
   const resting = node?.health === 'running' && node.asleep;
   const words = node?.health ? DENOISE_CARD_WORDS[node.health] : null;
   const liveStatus = resting ? 'Resting' : words?.status;
