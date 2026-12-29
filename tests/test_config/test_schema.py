@@ -198,15 +198,17 @@ class TestSettingsSchema:
             assert future_res.m_is_err()
             assert future_res.m_get_code() == StatusCode.INVALID_PARAMETER
 
-            node = NodeSettingsModel(node_id="eq").m_with_updates(
-                params={"_activePreset": "clarity", "active_preset": "ignored", "outGain": 1.5}
-            )
+            node = NodeSettingsModel.s_FromDict(
+                "eq",
+                {"params": {"_activePreset": "clarity", "active_preset": "no", "outGain": 1.5}},
+            ).m_get_data()
+            assert node is not None
             assert node.m_get_active_preset() == "clarity"
             assert "_activePreset" not in node.m_get_params()
             assert SettingsJsonKeys.ACTIVE_PRESET not in node.m_get_params()
             assert node.m_get_params()["outGain"] == 1.5
 
-            cleared = node.m_with_updates(clear_active_preset=True)
+            cleared = node.m_with_updates(active_preset=None)
             assert cleared.m_get_active_preset() is None
         except Exception:
             raise

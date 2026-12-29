@@ -9,6 +9,7 @@ from src.config.enums import StorageOrigin
 from src.config.global_settings_model import GlobalSettingsModel
 from src.config.i_settings_repository import ISettingsRepository
 from src.config.node_settings_model import NodeSettingsModel
+from src.config.node_settings_model.enums import PresetChange
 from src.config.pipeline_state_store_service.utils import (
     Config_Apply_Global_Patch,
     Config_Create_Environment_Default_Document,
@@ -264,12 +265,11 @@ class PipelineStateStoreService:
                 if existing is None:
                     existing = NodeSettingsModel(node_id=norm_id)
 
+                preset: str | None | PresetChange = PresetChange.KEEP
+                if clear_active_preset or active_preset is not None:
+                    preset = None if clear_active_preset else active_preset
                 updated = existing.m_with_updates(
-                    enabled=enabled,
-                    mode=mode,
-                    params=params,
-                    active_preset=active_preset,
-                    clear_active_preset=clear_active_preset,
+                    enabled=enabled, mode=mode, params=params, active_preset=preset
                 )
                 nodes[norm_id] = updated
 

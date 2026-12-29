@@ -3,6 +3,7 @@
 from copy import deepcopy
 
 from src.config.global_settings_model import GlobalSettingsModel
+from src.config.node_settings_model.enums import PresetChange
 from src.config.settings_json_keys import SettingsJsonKeys
 from src.config.settings_schema_constants import SettingsSchemaConstants
 from src.dsp_core import NodeConfigMode, ServiceResult, StatusCode
@@ -105,32 +106,20 @@ class NodeSettingsModel:
         enabled: bool | None = None,
         mode: NodeConfigMode | None = None,
         params: dict[str, object] | None = None,
-        active_preset: str | None = None,
-        clear_active_preset: bool = False,
+        active_preset: str | None | PresetChange = PresetChange.KEEP,
     ) -> "NodeSettingsModel":
-        """Return updated NodeSettingsModel merging supplied fields."""
+        """Return updated NodeSettingsModel merging supplied fields; a preset of None clears."""
         try:
             next_enabled = self.m_enabled if enabled is None else enabled
             next_mode = self.__m_mode if mode is None else mode
-            next_preset: str | None
-            if clear_active_preset:
-                next_preset = None
-            elif active_preset is not None:
-                next_preset = active_preset
-            else:
-                next_preset = self.__m_active_preset
+            next_preset: str | None = (
+                self.__m_active_preset if active_preset is PresetChange.KEEP else active_preset
+            )
             next_params = deepcopy(self.__m_params)
             if params is not None:
-                for param_key, param_value in params.items():
-                    key_str = param_key
-                    if key_str == SettingsJsonKeys.ACTIVE_PRESET_LEGACY:
-                        next_preset = (
-                            param_value
-                            if isinstance(param_value, str) and param_value.strip()
-                            else None
-                        )
-                        continue
+                for key_str, param_value in params.items():
                     if key_str in (
+                        SettingsJsonKeys.ACTIVE_PRESET_LEGACY,
                         SettingsJsonKeys.BYPASSED,
                         SettingsJsonKeys.ENABLED,
                         SettingsJsonKeys.MODE,
@@ -188,14 +177,11 @@ class NodeSettingsModel:
 
             next_mode = GlobalSettingsModel.s_TryParseMode(data.get(SettingsJsonKeys.MODE))
 
-            next_preset: str | None = None
-            clear_preset = False
+            next_preset: str | None | PresetChange = PresetChange.KEEP
             if SettingsJsonKeys.ACTIVE_PRESET in data:
                 raw_p = data[SettingsJsonKeys.ACTIVE_PRESET]
-                if isinstance(raw_p, str) and raw_p.strip():
-                    next_preset = raw_p.strip()
-                else:
-                    clear_preset = True
+                named = isinstance(raw_p, str) and raw_p.strip()
+                next_preset = raw_p.strip() if named else None
 
             raw_params = data.get(SettingsJsonKeys.PARAMS)
             parsed_params: dict[str, object] | None = (
@@ -203,13 +189,17 @@ class NodeSettingsModel:
                 if isinstance(raw_params, dict)
                 else None
             )
+            legacy_key = SettingsJsonKeys.ACTIVE_PRESET_LEGACY
+            if parsed_params is not None and legacy_key in parsed_params:
+                # Old files keep the preset among the parameters; it wins over the field.
+                legacy = parsed_params[legacy_key]
+                next_preset = legacy if isinstance(legacy, str) and legacy.strip() else None
             return ServiceResult.s_Ok(
                 seed.m_with_updates(
                     enabled=next_enabled,
                     mode=next_mode,
                     params=parsed_params,
                     active_preset=next_preset,
-                    clear_active_preset=clear_preset,
                 )
             )
         except Exception as exc:

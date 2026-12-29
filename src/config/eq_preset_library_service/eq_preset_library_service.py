@@ -202,7 +202,7 @@ class EqPresetLibraryService:
                     equalizer = nodes.get(NodeIds.EQ)
                     reference = f"{EqPresetLibraryConstants.ACTIVE_OWN_PREFIX}{preset_id}"
                     if equalizer is not None and equalizer.m_get_active_preset() == reference:
-                        nodes[NodeIds.EQ] = equalizer.m_with_updates(clear_active_preset=True)
+                        nodes[NodeIds.EQ] = equalizer.m_with_updates(active_preset=None)
                     next_document = document.m_with_updates(
                         nodes=nodes, eq_presets=library.m_without_own(preset_id)
                     )
