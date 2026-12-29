@@ -76,7 +76,10 @@ class SettingsFolderMigrator:
             preserve_old = True
             sources = SettingsFolderMigrator.c_FilesInOrder(old_dir)
             for source in sources:
-                if source.lstat().st_size > StorageConstants.MAX_SETTINGS_FILE_BYTES:
+                info = source.lstat()
+                if stat.S_ISLNK(info.st_mode):
+                    info = source.stat()  # a linked settings file: what it points to is copied
+                if info.st_size > StorageConstants.MAX_SETTINGS_FILE_BYTES:
                     raise ValueError(
                         StorageConstants.MSG_FOLDER_FILE_TOO_LARGE.format(name=source.name)
                     )
@@ -133,9 +136,9 @@ class SettingsFolderMigrator:
         try:
             name = StorageConstants.SETTINGS_FILENAME
             backup = StorageConstants.BACKUP_FILENAME
-            return SettingsFolderMigrator.c_IsFile(
+            return SettingsFolderMigrator.c_IsSettingsFile(
                 folder / name
-            ) or SettingsFolderMigrator.c_IsFile(folder / backup)
+            ) or SettingsFolderMigrator.c_IsSettingsFile(folder / backup)
         except OSError:
             raise
         finally:
@@ -160,6 +163,22 @@ class SettingsFolderMigrator:
         """
         try:
             return stat.S_ISREG(path.lstat().st_mode)
+        except (FileNotFoundError, NotADirectoryError):
+            return False
+        finally:
+            pass
+
+    @staticmethod
+    def c_IsSettingsFile(path: Path) -> bool:
+        """Return True for a regular file or a link to one; raise OSError if unreadable.
+
+        For settings.json and its backup only: the app reads them through a link too.
+        """
+        try:
+            mode = path.lstat().st_mode
+            if stat.S_ISLNK(mode):
+                mode = path.stat().st_mode
+            return stat.S_ISREG(mode)
         except (FileNotFoundError, NotADirectoryError):
             return False
         finally:
@@ -216,7 +235,11 @@ class SettingsFolderMigrator:
                 # s_Migrate writes its own marker last; a copied one would end a halted copy
                 and path.name != StorageConstants.FOLDER_COPIED_MARKER
                 and not path.name.startswith(AtomicFileWriter.TEMP_PREFIX)
-                and SettingsFolderMigrator.c_IsFile(path)
+                and (
+                    SettingsFolderMigrator.c_IsSettingsFile(path)
+                    if path.name in last
+                    else SettingsFolderMigrator.c_IsFile(path)
+                )
             ]
             return sorted(
                 files, key=lambda path: last.index(path.name) if path.name in last else -1

@@ -214,6 +214,25 @@ class TestSettingsFolderMigrator:
         finally:
             pass
 
+    def test_a_linked_settings_file_is_copied_with_its_content(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """A settings.json that is a link (kept by a dotfile manager) is not lost."""
+        try:
+            old = FolderMigrationHarness.s_WriteFiles(tmp_path / "old", {SETTINGS: b'{"a": 1}'})
+            new = tmp_path / "new"
+            with monkeypatch.context() as patch:
+                FolderMigrationHarness.s_FakeLstat(
+                    patch, old / SETTINGS, FolderMigrationConstants.SYMLINK_MODE, 6
+                )
+                result = SettingsFolderMigrator.s_Migrate(old, new)
+            assert result.m_is_ok() and result.m_get_data() is True
+            assert FolderMigrationHarness.s_ReadFiles(new) == {SETTINGS: b'{"a": 1}', **MARKER}
+        except Exception:
+            raise
+        finally:
+            pass
+
     def test_oversized_file_aborts_without_creating_new_dir(
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
     ) -> None:
