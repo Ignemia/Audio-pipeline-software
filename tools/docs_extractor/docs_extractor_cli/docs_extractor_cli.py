@@ -4,6 +4,7 @@ import argparse
 import sys
 from pathlib import Path
 
+from src.common import RepositoryRoot
 from tools.docs_extractor.deck_bundle_writer import DeckBundleWriter
 from tools.docs_extractor.extractor_constants import ExtractorConstants
 from tools.docs_extractor.file_record import FileRecord
@@ -97,7 +98,7 @@ class DocsExtractorCli:
                 "--bundles", action="store_true", help="write only the files that git does not hold"
             )
             args = parser.parse_args(argv)
-            repo_root = Path(__file__).resolve().parents[3]
+            repo_root = RepositoryRoot.s_Find()
             files = PythonAstScanner(repo_root).m_scan()
             plan_data = PlanMarkdownParser(repo_root).m_parse_plan()
             if args.verify:

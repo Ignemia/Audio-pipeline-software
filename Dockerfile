@@ -54,7 +54,7 @@ RUN awk '/^[^ \t]/{keep=/^numpy==/} keep' requirements.lock > numpy.lock \
     && pip install --no-cache-dir --disable-pip-version-check --root-user-action=ignore \
         --require-hashes -r numpy.lock
 
-COPY main.py POC_DEVELOPMENT_PLAN.md ./
+COPY main.py pyproject.toml POC_DEVELOPMENT_PLAN.md ./
 COPY docs/deck_data ./docs/deck_data
 COPY tools ./tools
 COPY src ./src

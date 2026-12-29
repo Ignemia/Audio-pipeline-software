@@ -13,7 +13,7 @@ from src.audio.recorder_constants import RecorderConstants
 from src.audio.recording_library import RecordingLibrary
 from src.audio.recording_manifest import RecordingManifest
 from src.audio.running_take import RunningTake
-from src.common import RuntimeEnvironmentMode
+from src.common import RepositoryRoot, RuntimeEnvironmentMode
 from src.diagnostics import RuntimeEventCategory, RuntimeLog
 from src.dsp_core import DspBaseConstants, ServiceResult, StatusCode
 from src.dsp_graph import AuditionSelection
@@ -33,8 +33,7 @@ class DualTrackRecorderService(ITakeBlockSink):
         """Bind the folder of the takes and the rate of the next one."""
         try:
             if storage_dir is None:
-                repo_root = Path(__file__).resolve().parent.parent.parent.parent
-                storage_dir = repo_root / RecorderConstants.RECORDINGS_REL_DIR
+                storage_dir = RepositoryRoot.s_Find() / RecorderConstants.RECORDINGS_REL_DIR
             self.__m_library: RecordingLibrary = RecordingLibrary(storage_dir)
             self.__m_restorer: InterruptedTakeRestorer = InterruptedTakeRestorer(
                 storage_dir, self.__m_library, environment_mode
