@@ -3,6 +3,7 @@
 from collections.abc import Callable
 
 import numpy as np
+import pytest
 
 from src.dsp_output_controls import GeometryFadePhase, SafetyLimiter
 from tests.support.live_geometry_constants import LiveGeometryConstants
@@ -383,6 +384,29 @@ class TestSafetyLimiterLiveGeometry:
                 )
                 is True
             )
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_a_fade_that_does_not_advance_ends_the_block(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """The limiter reports the failure instead of waiting for the next phase for ever."""
+        try:
+            limiter = self.c_LoudLimiter()
+            sig = Limiter_Make_Tone(1000.0)
+            assert self.c_WarmUp(limiter, sig)
+            assert limiter.m_set_lookahead_ms(3.0).m_is_ok()
+            geometry = limiter.m_get_geometry_coordinator()
+            advance = geometry.m_advance_phase
+            refusals = [False, False, False]  # few, so that a limiter that repeats comes back
+            monkeypatch.setattr(
+                geometry,
+                "m_advance_phase",
+                lambda *parts: refusals.pop() if refusals else advance(*parts),
+            )
+            assert limiter.m_process_inplace(sig[:4096].copy(), 4096) is False
         except Exception:
             raise
         finally:

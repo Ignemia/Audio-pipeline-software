@@ -93,3 +93,16 @@ class TestLimiterGeometryCoordinator:
             raise
         finally:
             pass
+
+    def test_a_failed_rebuild_is_reported(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        """Old windows with a new delay would let peaks through."""
+        try:
+            geometry = self.c_Coordinator()
+            geometry.m_lookahead_ms = 2.0
+            assert geometry.m_arm_change()
+            monkeypatch.setattr(geometry, "m_reconfigure_windows", lambda: False)
+            assert not geometry.m_advance_phase(TruePeakOversampler(), TruePeakOversampler())
+        except Exception:
+            raise
+        finally:
+            pass

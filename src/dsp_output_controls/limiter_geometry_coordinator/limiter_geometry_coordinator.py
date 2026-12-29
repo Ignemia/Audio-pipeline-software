@@ -150,24 +150,24 @@ class LimiterGeometryCoordinator:
     def m_advance_phase(
         self, in_tp: TruePeakOversampler, out_tp: TruePeakOversampler
     ) -> bool:
-        """Advance fade-out -> refill -> fade-in -> idle phase machine."""
+        """Advance fade-out -> refill -> fade-in -> idle; False when a part of it failed."""
         try:
             phase = self.m_fade.m_get_phase()
             if phase is GeometryFadePhase.FADE_OUT:
                 self.m_geometry_pending = False
-                self.m_reconfigure_windows()
-                in_tp.m_reset()
-                out_tp.m_reset()
-                self.m_min_win.m_reset()
-                self.m_box_smooth.m_reset(initial_value=DspConstants.ZERO)
-                self.m_delay.m_reset()
-                self.m_fade.m_begin_refill(self.m_get_latency_samples())
-                return True
+                results = (
+                    self.m_reconfigure_windows(),
+                    in_tp.m_reset(),
+                    out_tp.m_reset(),
+                    self.m_min_win.m_reset(),
+                    self.m_box_smooth.m_reset(initial_value=DspConstants.ZERO),
+                    self.m_delay.m_reset(),
+                )
+                refill = self.m_fade.m_begin_refill(self.m_get_latency_samples())
+                return all(results) and refill is GeometryFadePhase.REFILL
             if phase is GeometryFadePhase.REFILL:
-                self.m_fade.m_begin_restore()
-                return True
-            self.m_fade.m_finish()
-            return True
+                return self.m_fade.m_begin_restore() is GeometryFadePhase.FADE_IN
+            return self.m_fade.m_finish() is GeometryFadePhase.IDLE
         except Exception:
             return False
         finally:

@@ -303,7 +303,9 @@ class SafetyLimiter(ILevelStage):
                     if self.__m_geom.m_fade.m_get_phase() is GeometryFadePhase.FADE_OUT:
                         self.__m_fast_env_db = DspConstants.ZERO
                         self.__m_slow_env_db = DspConstants.ZERO
-                    self.__m_geom.m_advance_phase(self.__m_in_tp, self.__m_out_tp)
+                    # Without a new phase count stays 0 and this loop would never end.
+                    if not self.__m_geom.m_advance_phase(self.__m_in_tp, self.__m_out_tp):
+                        return False
             return True
         except Exception:
             return False
