@@ -34,7 +34,7 @@
 - **Dual-Filter Safety**: Ochiai et al. **[AEC-2]** and WebRTC AEC3 **[AEC-10]** run an aggressive **shadow (background)** filter alongside a guarded **foreground (main)** filter. Shadow weights are promoted only when shadow error consistently outperforms foreground error and raw mic energy; if double-talk or acoustic shock corrupts the shadow filter, it resets to foreground weights without ever injecting divergence into the output.
 - **Leakage & ERLE Health Metric**: WebRTC `EchoCanceller3Config` uses small weight leakage (`leakage_converged ≈ 5e-5` to `1e-4`) to prevent drift and tracks Echo Return Loss Enhancement:
   $$\text{ERLE} = 10 \log_{10}\!\left(\frac{E[y_{\text{mic}}^2]}{E[e_{\text{res}}^2]}\right) \in [0, 45]\text{ dB}$$
-  **Crucial Scope Boundary**: When no speaker audio is playing (`ref_active == False`), linear AEC has zero reference correlation and **must** output `ERLE = 0.0 dB` (`IDLE_NO_REF`). Uncorrelated room noise reduction belongs to Noise Gate (M11) and AI Denoise (M15).
+  **Crucial Scope Boundary**: When no speaker audio is playing (`ref_active == False`), linear AEC has zero reference correlation and **must** output `ERLE = 0.0 dB` (`IDLE_NO_REF`). Uncorrelated room noise reduction belongs to Noise Gate (M11) and AI Denoise (M16).
 
 ### 2.2 Non-Linear Residual Echo Suppression (RES) & Suppression Floor — **[AEC-3, AEC-10, AEC-11]**
 - Linear filters achieve `20–40 dB` ERLE on linear paths, but loudspeaker harmonic distortion, clipping, and late room tails require a Wiener spectral post-filter (`RES`).

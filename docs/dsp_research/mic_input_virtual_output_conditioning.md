@@ -18,12 +18,12 @@
 | Stage | Value in code | Basis |
 | :--- | :--- | :--- |
 | DC blocker | 1st-order, 5 Hz (`DC_BLOCK_DEFAULT_HZ = 5.0`), float64 state | [IO-1]. Pole radius R ≈ 1 − 2π·fc/fs ≈ 0.99935 at 48 kHz (derived approximation, not quoted from the source) |
-| Gain/trim smoothing | one-pole smoother, default 5 ms, range 0-50 ms (`DEFAULT_SMOOTH_MS = 5.0`) | design choice against zipper noise; no standard prescribes it |
+| Gain/trim smoothing | one-pole smoother, default 5 ms, range 0-30 ms (`IoNodeConstants`, `DEFAULT_SMOOTH_MS = 5.0`) | design choice against zipper noise; no standard prescribes it |
 | Output cap | `outputCap` safety ceiling in `VirtualOutputNode` | design choice; see [IO-3] for the −1 dBTP convention |
 
 ## 3. Failure modes & guards
 - DC offset accumulates in downstream dynamics detectors → blocker sits first in the chain.
-- Zipper noise on gain steps → smoother with 0-50 ms range; 0 ms = immediate.
+- Zipper noise on gain steps → smoother with 0-30 ms range; 0 ms = immediate.
 - Cap clipping: telemetry exposes Clip/Cap counters; the cap is a safety net, not a limiter (M12 handles dynamics).
 
 ## 4. Limitations

@@ -250,7 +250,7 @@ Discrete sample-peak checking ($|x[n]| \le C_{\text{lin}}$) **cannot prevent DAC
    - Normalizing conversational speech RMS toward `-18` to `-14 dBFS` (`-16` to `-14 LUFS` K-weighted) with a compressed vocal crest factor of `8–12 dB` places normal vocal peaks at `-6` to `-2 dBTP`. This leaves `1–5 dB` of clean dynamic headroom beneath a `-1.0 dBTP` limiter ceiling, preventing constant limiting distortion during normal speech.
 3. **Combined Algorithmic Latency (`48 kHz`)**:
    - Compressor defaults to **`0.0 ms` lookahead** when paired with the downstream Limiter (configurable `0–5 ms` if used standalone).
-   - Limiter runs at **`1.5 ms` (`72` samples)** for ultra-low-latency gaming (`0.75 ms` attack smooth + `0.75 ms` hold, absorbing the `6`-sample `0.125 ms` BS.1770 true-peak FIR delay inside the `72`-sample budget!) or **`3.0 ms` (`144` samples)** for ultra-transparent broadcast mastering.
+   - Limiter runs at **`1.5 ms` lookahead (`72` samples; `78` samples total delay with the `6`-sample `0.125 ms` BS.1770 true-peak FIR delay)** with a `0.5 ms` hold for ultra-low-latency gaming or **`3.0 ms` (`144` samples)** for ultra-transparent broadcast mastering.
 4. **Canonical Pipeline Topology**:
    $$\text{Mic Input} \rightarrow [\text{HPF}] \rightarrow [\text{AEC}] \rightarrow [\text{Noise Gate}] \rightarrow [\text{AI Denoise}] \rightarrow \mathbf{[\text{Compressor}]} \rightarrow [\text{Graphic EQ}] \rightarrow \mathbf{[\text{Peak Limiter}]} \rightarrow \text{Virtual Output}$$
    - **Why Noise Gate & AI Denoise Precede Compressor**: Upward whisper boost (`+6 to +12 dB`) and makeup gain amplify everything below threshold; removing room hum and steady fan noise *before* compression ensures the compressor levels pure speech rather than pumping background noise.
@@ -340,7 +340,7 @@ Auditing Simply Voice's pre-research preset dictionary (`design/mockup/mockup.js
      - `whisperBoost` ($wb \in [0, 12]\text{ dB}$) governs **pure noise-safe upward compression** below $T_{\text{up}} = -24.0\text{ dBFS}$:
        $$G_{\text{up,max}} = wb\text{ dB}, \qquad R_{\text{up}} = 1.0 + 0.20\,wb \in [1.0, 3.4]$$
        paired with the `-60` to `-50 dBFS` raised-cosine silence taper (Section 3.6).
-     - `targetVol` ($tv \in [-12, +6]\text{ dB}$) offsets auto-calibrated nominal makeup:
+     - `targetVol` ($tv \in [-12, +12]\text{ dB}$) offsets auto-calibrated nominal makeup:
        $$G_{\text{makeup}} = \operatorname{clamp}\!\left(0.75 \cdot \text{GR}_{\text{down}}(-18.0) + 1.5 + tv, \; 0.0, \; 18.0\right)\text{ dB}$$
        keeping `-18 dBFS` normal speech centered near `-16.5 dBFS` (`~-16 LUFS`) regardless of `whisperBoost`.
 3. **Non-Compliant Limiter Ceilings (`-0.5 dBFS` & `0.0 dBFS`)**:

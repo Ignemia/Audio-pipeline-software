@@ -68,7 +68,7 @@ With the canonical §7.2 Basic macro formula (`T_down = -16.0 - 0.06·yt`, `R_do
 2. Static monotonicity across `-70..+6 dBFS` for all `6` presets, whisper at `-36 dBFS` stays `7–12 dB` below speech at `-18 dBFS`, silence at `-60 dBFS` receives `≤ +1 dB` lift.
 3. THD of a `150 Hz`, `-30 dBFS` tone under `uniform` stays below `-50 dB` (prototype: `-58.3 dB`).
 4. PDR program dependence: GR@`+300 ms` (`500 ms` burst) `>` GR@`+300 ms` (`3 ms` burst).
-5. Basic macro `balanced` @ `yt=45` settles speech at `-17.4 ± 0.2 dBFS`.
+5. Basic macro `balanced` @ `yt=45` settles speech at `-16.71 ± 0.2 dBFS`.
 
 ---
 
