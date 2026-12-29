@@ -116,7 +116,8 @@ class DebugSampleStore:
     def s_IsSafeId(capture_id: str) -> bool:
         """Return True for an id that cannot lead out of the folder."""
         try:
-            return DebugSampleStore.__RE_SAFE_ID.match(capture_id) is not None
+            is_dots = not capture_id.strip(".")  # "." and ".." name folders
+            return not is_dots and DebugSampleStore.__RE_SAFE_ID.match(capture_id) is not None
         except Exception:
             return False
         finally:

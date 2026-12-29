@@ -370,7 +370,7 @@ class TestDebugSampleCaptureService:
             document = json.dumps({"capture_id": "outside", "state": "DONE"})
             (tmp_path / "outside" / "manifest.json").write_text(document, encoding="utf-8")
             svc = DebugSampleCaptureService(tmp_path / "samples", Float32WavFileWriter.s_Write)
-            for capture_id in ("../outside", "..\\outside", "a/b", "a b", ""):
+            for capture_id in ("../outside", "..\\outside", "a/b", "a b", "", ".", "..", "..."):
                 res = svc.m_get_capture(capture_id)
                 assert res.m_is_err(), capture_id
                 assert res.m_get_code() == StatusCode.INVALID_PARAMETER, capture_id
