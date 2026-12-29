@@ -22,7 +22,7 @@ class FakeCanvas {
     let from = { x: 0, y: 0 };
     const nothing = (): void => {};
     return {
-      save: nothing, restore: nothing, scale: nothing, clearRect: nothing, beginPath: nothing, stroke: nothing,
+      save: nothing, restore: nothing, setTransform: nothing, clearRect: nothing, beginPath: nothing, stroke: nothing,
       moveTo: (x: number, y: number) => { from = { x, y }; },
       lineTo: (x: number, y: number) => { if (x === from.x) columns.push({ x, top: from.y, bottom: y }); },
     };
@@ -41,7 +41,7 @@ const draw = (canvas: FakeCanvas, track: AudioBuffer, ratio: number): boolean =>
   WaveformRenderer.draw(canvas as unknown as HTMLCanvasElement, track, ratio, '#fff');
 
 beforeEach(() => {
-  Object.assign(globalThis, { window: { devicePixelRatio: 1.25 } });
+  Object.assign(globalThis, { devicePixelRatio: 1.25 });
   columns = [];
   resizes = 0;
 });

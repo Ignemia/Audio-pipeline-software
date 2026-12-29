@@ -86,7 +86,9 @@ test('nothing is drawn without a frame or with every level under the scale', () 
   assert.deepEqual(seriesToDraw({ ...frame, after: [-120, -120] }, true).map((one) => one.side), ['before']);
 });
 
-test('the layer is sized for the screen density and only resized when needed', () => {
+test('the layer is sized for the screen density and only resized when needed', (run) => {
+  Object.assign(globalThis, { devicePixelRatio: 1.5 });
+  run.after(() => Object.assign(globalThis, { devicePixelRatio: 1 }));
   let resizes = 0;
   const size = { width: 0, height: 0 };
   const calls: string[] = [];
@@ -104,13 +106,13 @@ test('the layer is sized for the screen density and only resized when needed', (
     set height(value: number) { size.height = value; },
     getContext: () => context,
   } as unknown as HTMLCanvasElement;
-  assert.equal(paintSpectrumLayer(canvas, frame, true, 1.5), true);
-  assert.equal(paintSpectrumLayer(canvas, frame, true, 1.5), true);
+  assert.equal(paintSpectrumLayer(canvas, frame, true), true);
+  assert.equal(paintSpectrumLayer(canvas, frame, true), true);
   assert.deepEqual([size.width, size.height, resizes], [900, 225, 1]);
   assert.ok(calls.includes('setTransform 1.5 0 0 1.5 0 0'));
   assert.equal(calls.filter((call) => call.startsWith('fillText')).length, 4);
   calls.length = 0;
-  paintSpectrumLayer(canvas, null, true, 1.5);
+  paintSpectrumLayer(canvas, null, true);
   assert.deepEqual(calls.map((call) => call.split(' ')[0]), ['setTransform', 'clearRect']);
 });
 

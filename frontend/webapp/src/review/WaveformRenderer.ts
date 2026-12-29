@@ -1,6 +1,7 @@
 // Draws a take: mono peak envelope, middle line and playhead on a HiDPI canvas.
 import { ReviewConstants } from './ReviewConstants.ts';
 import { clampNumber } from '../../../shared/src/types/common.ts';
+import { scaleCanvas } from '../workstation/canvasScale.ts';
 
 /** The lowest and highest sample behind each pixel of a width. */
 interface Envelope {
@@ -41,19 +42,12 @@ export class WaveformRenderer {
   /** Draw the track, the played part in its colour; false without a canvas. */
   static draw(canvas: HTMLCanvasElement | null, audioBuffer: AudioBuffer | null, progressRatio: number, strokeColor: string): boolean {
     if (!canvas) return false;
-    const dpr = window.devicePixelRatio || 1;
     const width = Math.max(1, Math.floor(canvas.clientWidth));
     const height = Math.max(1, Math.floor(canvas.clientHeight));
-    const pixelWidth = Math.round(width * dpr); // a canvas has whole pixels, also at a scale such as 125 %
-    const pixelHeight = Math.round(height * dpr);
-    if (canvas.width !== pixelWidth || canvas.height !== pixelHeight) {
-      canvas.width = pixelWidth;
-      canvas.height = pixelHeight;
-    }
     const ctx = canvas.getContext('2d');
     if (!ctx) return false;
+    scaleCanvas(canvas, ctx, width, height);
     ctx.save();
-    ctx.scale(dpr, dpr);
     ctx.clearRect(0, 0, width, height);
     ctx.strokeStyle = ReviewConstants.COLOR_GRID;
     ctx.lineWidth = 1;

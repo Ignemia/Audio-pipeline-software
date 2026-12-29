@@ -40,8 +40,7 @@ function requestSpectrumDraw(): void {
   if (spectrumDraw !== null) return;
   spectrumDraw = window.requestAnimationFrame(() => {
     spectrumDraw = null;
-    const ratio = window.devicePixelRatio || 1;
-    paintSpectrumLayer(spectrumCanvas.value, spectrum, spectrumPrefs.viewAb, ratio, outputGainInSpectrum(props.nodeState));
+    paintSpectrumLayer(spectrumCanvas.value, spectrum, spectrumPrefs.viewAb, outputGainInSpectrum(props.nodeState));
   });
 }
 

@@ -2,6 +2,7 @@
 import type { NodeBaseState } from '../types/pipeline.ts';
 import { clampNumber } from '../../../shared/src/types/common.ts';
 import { EQ_THEME, PLOT_SMALL_FONT } from '../constants/eqTheme.ts';
+import { scaleCanvas } from './canvasScale.ts';
 import { PLOT_SPAN_DB, xOfHz } from './eqView.ts';
 import type { SpectrumFrame } from './spectrumStream.ts';
 
@@ -101,18 +102,13 @@ export function drawSpectrum(
 
 /** Redraw the layer canvas at the screen's pixel density; its size is set only when it changed. */
 export function paintSpectrumLayer(
-  canvas: HTMLCanvasElement | null, frame: SpectrumFrame | null, viewAb: boolean, pixelRatio: number,
-  outGainDb = 0
+  canvas: HTMLCanvasElement | null, frame: SpectrumFrame | null, viewAb: boolean, outGainDb = 0
 ): boolean {
   const ctx = canvas ? canvas.getContext('2d') : null;
   if (!canvas || !ctx || !canvas.clientWidth || !canvas.clientHeight) return false;
   const width = canvas.clientWidth;
   const height = canvas.clientHeight;
-  const deviceWidth = Math.round(width * pixelRatio);
-  const deviceHeight = Math.round(height * pixelRatio);
-  if (canvas.width !== deviceWidth) canvas.width = deviceWidth;
-  if (canvas.height !== deviceHeight) canvas.height = deviceHeight;
-  ctx.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0);
+  scaleCanvas(canvas, ctx, width, height);
   ctx.clearRect(0, 0, width, height);
   drawSpectrum(ctx, frame, viewAb, width, height, outGainDb);
   return true;
