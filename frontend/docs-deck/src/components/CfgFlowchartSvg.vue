@@ -52,14 +52,7 @@ const layout = computed(() => layoutCfg(props.cfg));
     </template>
 
     <g v-for="(arrow, idx) in layout.arrows" :key="idx">
-      <line
-        :x1="arrow.x1"
-        :y1="arrow.y1"
-        :x2="arrow.x2"
-        :y2="arrow.y2"
-        class="ra-cfg-edge"
-        marker-end="url(#ra-cfg-arrow)"
-      />
+      <path :d="arrow.d" class="ra-cfg-edge" marker-end="url(#ra-cfg-arrow)" />
       <text :x="arrow.labelX" :y="arrow.labelY" class="ra-cfg-edge__label">{{ arrow.label }}</text>
     </g>
 
