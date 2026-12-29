@@ -3,7 +3,7 @@
 import { computed } from 'vue';
 import { AecUiConstants } from '../../constants/dspUiConstants';
 import { num } from '../../workstation/apiValues';
-import { isEchoIdle } from '../../workstation/liveTelemetry';
+import { isEchoIdle, nodeCustomMetrics } from '../../workstation/liveTelemetry';
 import { burstPlayer } from '../../workstation/wsTransport';
 import { bridge } from '../../workstation/wsState';
 
@@ -17,8 +17,7 @@ const view = computed(() => {
       derev: '-0.0 dB',
     };
   }
-  const map = (telem.node_metrics as Record<string, Record<string, unknown>>) || {};
-  const c = ((map.aec || {}).custom_metrics as Record<string, unknown>) || {};
+  const c = nodeCustomMetrics(telem, 'aec') ?? {};
   const idle = isEchoIdle(c);
   const loopActive = Boolean(c[AecUiConstants.TELEM_LOOPBACK_ACTIVE]);
   const dtdOn = Boolean(c.dtd_active);

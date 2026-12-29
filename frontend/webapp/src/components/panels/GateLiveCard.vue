@@ -4,6 +4,7 @@ import { GateUiConstants } from '../../constants/dspUiConstants';
 import { GATE_STATE_LOOKS } from '../../constants/gateStates';
 import type { GateState, NodeBaseState } from '../../types/pipeline';
 import { numOrNull } from '../../workstation/apiValues';
+import { nodeCustomMetrics } from '../../workstation/liveTelemetry';
 import { bridge } from '../../workstation/wsState';
 import { calibrateGateRoomFloor } from '../../workstation/wsSync';
 
@@ -21,8 +22,7 @@ const closePct = computed(() => pct(closeEffDb.value).toFixed(1));
 const live = computed(() => {
   const t = bridge.latestTelemetry;
   if (!t) return null;
-  const metrics = (t.node_metrics as Record<string, Record<string, unknown>>) || {};
-  const custom = ((metrics.gate || {}).custom_metrics as Record<string, unknown>) || {};
+  const custom = nodeCustomMetrics(t, 'gate') ?? {};
   const envDb = numOrNull(custom.input_env_dbfs) ?? numOrNull(t.input_rms_dbfs) ?? -80.0;
   const state = typeof custom.gate_state === 'string'
     ? custom.gate_state.toUpperCase()

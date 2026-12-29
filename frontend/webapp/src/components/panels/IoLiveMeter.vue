@@ -40,8 +40,7 @@ watch(
   () => bridge.latestTelemetry,
   (telem) => {
     if (!telem) return;
-    const map = (telem.node_metrics as Record<string, Record<string, unknown>>) || {};
-    const custom = ((map[props.isOut ? 'output' : 'input'] || {}).custom_metrics as Record<string, unknown>) || {};
+    const custom = nodeCustomMetrics(telem, props.isOut ? 'output' : 'input') ?? {};
     if (typeof custom.dc_offset_est === 'number') dcText.value = custom.dc_offset_est.toFixed(6);
     if (typeof custom.headroom_db === 'number') headText.value = `${custom.headroom_db.toFixed(1)} dB`;
   },
