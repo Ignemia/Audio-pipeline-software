@@ -585,6 +585,7 @@ A potential defect (PD) is behaviour that is decided for now and is looked at ag
 | :--- | :--- | :--- | :--- |
 | `PD-001` | Low | Decided | The Application Presets Use the Researched Ceiling and Whisper Boost |
 | `PD-002` | Low | Decided | Debug Files Are Kept: 20 Runs, 500 MB of Captures |
+| `PD-003` | Low | Decided | Fractions Are Rounded Where a Whole Number Is Expected |
 
 ### `PD-001` — The Application Presets Use the Researched Ceiling and Whisper Boost
 
@@ -667,6 +668,29 @@ The maintainer keeps the files and these limits: a rare fault can still be looke
 #### What to Check After Round 7
 - How large `debug_probes/` really is, and whether 20 runs and 500 MB were enough or too much to find faults.
 - Whether captures need an age limit or a way to mark one as kept.
+
+---
+
+### `PD-003` — Fractions Are Rounded Where a Whole Number Is Expected
+
+- **Status**: `Decided` (2026-12-29), look again after review round 7
+- **Severity**: `Low`
+- **Component**: `src/config/numeric_clamp_helper/numeric_clamp_helper.py`
+- **Reported During**: full-tree review round 1 (`FUNC-SETTINGS-A-09`)
+
+#### What Is So Today
+`NumericClampHelper.s_ParseInt` reads a whole number, also as text, and rounds a fraction with Python's `round` (halves go to the even number: 1.5 and 2.5 both give 2). It reads schema versions, device indexes, buffer sizes, sample rates, window sizes and whole-numbered settings, from files and from the API. So a `schema_version` of 8.6 counts as 9 and is not upgraded from 8, a buffer size of 127.6 is taken as 128 and a device index of 1.5 opens device 2.
+
+#### Why It Was Decided So
+The maintainer keeps the rounding: a value that is slightly off is taken over, not refused.
+
+#### What Could Turn Out Wrong
+- A client with a calculation error gets no error, and another device or size than it meant.
+- A settings file with a fraction as version skips an upgrade step and is then read in the wrong layout.
+
+#### What to Check After Round 7
+- Whether a client or a settings file ever sends a fraction.
+- If it matters: take only whole numbers for versions, indexes, buffer size and sample rate, and round window sizes in a method that says so in its name.
 
 ---
 
