@@ -18,6 +18,7 @@ from src.win32 import ComputerFacts
 from tests.support.api_harness import ApiHarness
 from tests.support.gui_contract_constants import GuiContractConstants
 from tests.support.live_topology_payloads import LiveTopologyPayloads
+from tests.support.mock_audio_backend_provider import MockAudioBackendProvider
 from tests.support.stub_device_catalog import StubDeviceCatalog
 from tests.support.stub_model_asset_locator import StubModelAssetLocator
 
@@ -41,7 +42,11 @@ IMPORT_BODY = {
 def Sample_Server(tmp_path_factory: pytest.TempPathFactory) -> Iterator[ApiHarness]:
     """One server for all samples; its settings and takes are temporary."""
     folder = tmp_path_factory.mktemp("samples")
-    harness = ApiHarness(folder / "settings", folder / "takes")
+    backend = MockAudioBackendProvider()
+    # a virtual cable, so that the list of virtual outputs has an entry
+    cable = dict(backend.m_devices[3], name="CABLE Input (VB-Audio Virtual Cable)")
+    backend.m_devices = [*backend.m_devices, cable]
+    harness = ApiHarness(folder / "settings", folder / "takes", backend=backend)
     try:
         yield harness
     except Exception:
@@ -71,8 +76,10 @@ class TestWebappSamples:
             if isinstance(sample, list):
                 if not isinstance(real, list):
                     return [f"{place} is no list"]
-                if not sample or not real:
+                if not sample:
                     return []
+                if not real:
+                    return [f"{place} is empty, so the fields of its entries are not compared"]
                 return TestWebappSamples.c_Differences(sample[0], real[0], f"{place}[0]")
             is_number = all(
                 isinstance(value, (int, float)) and not isinstance(value, bool)
@@ -89,6 +96,12 @@ class TestWebappSamples:
         """Send the request of a sample; {gate} in its path stands for gate."""
         try:
             method, path = key.split(" ", 1)
+            if key == "GET /api/recordings":  # a list of takes needs one
+                server.m_request_json("POST", "/api/recordings/start", {})
+                server.m_request_json("POST", "/api/recordings/stop", {})
+            if key == "GET /api/eq/presets":  # and the user's own presets too
+                preset = {"title": "Warm", "curve": SAMPLES[key]["data"]["own"][0]["curve"]}
+                assert server.m_request_json("POST", path, preset)[0] == 200
             if key == "POST /api/recordings/stop":
                 server.m_request_json("POST", "/api/recordings/start", {})
             if key == "POST /api/nodes/gate/calibrate":
@@ -203,13 +216,17 @@ class TestWebappSamples:
             pass
 
     def test_differences_are_noticed(self) -> None:
-        """A missing field and another type are reported; a value and an empty list are not."""
+        """Missing field, other type, emptied list are reported; a value or empty sample not."""
         try:
             sample = {"gone": 1, "text": "a", "items": [{"id": "x"}], "none": None, "value": 1.5}
             real = {"text": 3, "items": [{"id": "y"}], "none": "b", "value": 2, "more": 0}
             assert sorted(self.c_Differences(sample, real, "data")) == [
                 "data.gone is missing",
                 "data.text has another type",
+            ]
+            assert self.c_Differences({"any": []}, {"any": [1]}, "data") == []
+            assert self.c_Differences({"rows": [{"id": "x"}]}, {"rows": []}, "data") == [
+                "data.rows is empty, so the fields of its entries are not compared"
             ]
         except Exception:
             raise

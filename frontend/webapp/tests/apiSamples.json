@@ -283,7 +283,7 @@
       "monitor_output_target": "browser",
       "monitor_device_name": "",
       "user_virtual_outputs": [],
-      "virtual_outputs": [],
+      "virtual_outputs": [{"index": 5, "name": "CABLE Input (VB-Audio Virtual Cable)", "virtual_source": "auto"}],
       "status": {
         "master": {"device": "", "state": "none", "message": ""},
         "monitor": {"device": "", "state": "none", "message": ""}
@@ -291,7 +291,33 @@
     }
   },
   "GET /api/nodes/{gate}": {"data": {"node_id": "gate", "params": {"thresh": -52.0, "closeThresh": -58.0}}},
-  "GET /api/recordings": {"data": {"count": 0, "recordings": []}},
+  "GET /api/recordings": {
+    "data": {
+      "count": 1,
+      "recordings": [
+        {
+          "recording_id": "rec_1",
+          "created_iso": "2026-12-29T18:00:00+00:00",
+          "duration_sec": 2.5,
+          "sample_rate": 48000,
+          "input_device_name": "Shure MV7",
+          "audition_mode": "output",
+          "audition_label": "Master Output",
+          "selected_node_ids": ["output"],
+          "environment_mode": "implemented_only",
+          "raw_peak_dbfs": -8.0,
+          "raw_rms_dbfs": -11.0,
+          "proc_peak_dbfs": -14.0,
+          "proc_rms_dbfs": -17.0,
+          "peak_delta_db": -6.0,
+          "rms_delta_db": -6.0,
+          "raw_audio_url": "/api/recordings/rec_1/audio/raw",
+          "processed_audio_url": "/api/recordings/rec_1/audio/processed",
+          "node_params_snapshot": {"input": {"enabled": true, "params": {"trim": 0.0}}}
+        }
+      ]
+    }
+  },
   "GET /api/settings": {"data": {"settings_status": {"notice": "", "warnings": []}}},
   "GET /api/settings/export": {
     "data": {"document": {"document_kind": "simplyvoice-settings"}, "filename": "simplyvoice-settings-v9-20261229.json"}
@@ -302,7 +328,35 @@
       "current": ""
     }
   },
-  "GET /api/eq/presets": {"data": {"frequencies": [25.0], "presets": [], "own": []}},
+  "GET /api/eq/presets": {
+    "data": {
+      "frequencies": [25.0, 40.0, 63.0, 100.0, 160.0, 250.0, 400.0, 630.0, 1000.0, 1600.0, 2500.0, 4000.0, 6300.0, 10000.0, 16000.0],
+      "presets": [
+        {
+          "id": "flat",
+          "title": "Flat",
+          "note": "",
+          "hidden": false,
+          "curves": {"general": [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]}
+        }
+      ],
+      "own": [
+        {
+          "id": "warm",
+          "title": "Warm",
+          "hidden": false,
+          "curve": {
+            "bandCount": 10,
+            "frequencies": [31.25, 62.5, 125.0, 250.0, 500.0, 1000.0, 2000.0, 4000.0, 8000.0, 16000.0],
+            "gains": [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0],
+            "slopes": [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0],
+            "slopeManual": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+            "curveType": "pchip"
+          }
+        }
+      ]
+    }
+  },
   "GET /api/models": {"data": {"models": [{"id": "silero", "state": "idle", "present": false, "size_bytes": 0, "error": ""}]}},
   "GET /api/models/{silero}": {
     "data": {
@@ -318,7 +372,17 @@
   },
   "GET /api/denoise/status": {
     "data": {
-      "devices": [],
+      "devices": [
+        {
+          "key": "cpu",
+          "kind": "cpu",
+          "name": "Processor",
+          "memory_mb": 0,
+          "used_by_games": false,
+          "untried": false,
+          "models": ["dpdfnet2"]
+        }
+      ],
       "models": [{"id": "dpdfnet2", "title": "DPDFNet-2", "installed": false}],
       "node": {"health": "missing_model"}
     }
@@ -420,7 +484,7 @@
       "monitor_output_target": "browser",
       "monitor_device_name": "",
       "user_virtual_outputs": [],
-      "virtual_outputs": [],
+      "virtual_outputs": [{"index": 5, "name": "CABLE Input (VB-Audio Virtual Cable)", "virtual_source": "auto"}],
       "status": {
         "master": {"device": "", "state": "none", "message": ""},
         "monitor": {"device": "", "state": "none", "message": ""}
