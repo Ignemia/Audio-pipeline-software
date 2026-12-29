@@ -174,7 +174,7 @@ class VadBenchmark:
             pass
 
     def m_compute_metrics(self, scores: np.ndarray, labels: np.ndarray) -> dict[str, float]:
-        """F1, false-alarm rate at 2 % false rejection, onset latency and clipped-onset rate."""
+        """F1, false-alarm rate at TARGET_FRR, onset latency and clipped-onset rate."""
         try:
             if scores.size == 0:
                 return {}
@@ -199,7 +199,7 @@ class VadBenchmark:
                 "f1": 2.0 * true_positives / max(
                     2.0 * true_positives + false_positives + false_negatives, 1.0
                 ),
-                "far_at_2pct_frr": float(np.mean(silence >= threshold)) if silence.size else 0.0,
+                "far_at_target_frr": float(np.mean(silence >= threshold)) if silence.size else 0.0,
                 "onset_latency_ms": float(np.mean(latencies)) if latencies else 0.0,
                 "clipped_onset_rate": clipped / len(latencies) if latencies else 0.0,
             }

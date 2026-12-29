@@ -56,7 +56,7 @@ class OnnxExporter:
             pass
 
     def m_export(self, ckpt: Path, out: Path) -> ServiceResult[float]:
-        """Export, check parity (<= 1e-4) and only then replace the output file atomically."""
+        """Export, check parity and only then replace the output file atomically."""
         temp = Path(out).with_name(f".export-{Path(out).name}")
         try:
             loaded = self.m_load_model(ckpt)
@@ -81,7 +81,8 @@ class OnnxExporter:
             )
             error = self.m_check_parity(model, temp)
             if error > VadTrainingConstants.PARITY_TOLERANCE:
-                msg = f"ONNX parity {error:.2e} exceeds 1e-4"
+                limit = VadTrainingConstants.PARITY_TOLERANCE
+                msg = f"ONNX parity {error:.2e} exceeds {limit:g}"
                 return ServiceResult.s_Err(msg, StatusCode.ERROR, error)
             AtomicFileWriter.s_Replace(temp, out)
             return ServiceResult.s_Ok(error, f"exported, parity {error:.2e}")

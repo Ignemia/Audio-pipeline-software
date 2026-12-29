@@ -116,7 +116,10 @@ class SpeechGateConstants:
     MSG_INVALID_FLOAT: str = "Speech gate parameter out of range"
     MSG_INVALID_BOOL: str = "Speech gate flag must be a boolean"
     MSG_INVALID_CHOICE: str = "Speech gate option not recognised"
-    MSG_INVALID_LOOKAHEAD: str = "lookaheadMs must be a whole number of ms in [20, 4000]"
+    MSG_INVALID_LOOKAHEAD: str = (
+        "lookaheadMs must be a whole number of ms in "
+        f"[{MIN_LOOKAHEAD_MS}, {MAX_LOOKAHEAD_MS}]"
+    )
     MSG_INVALID_PATH: str = "modelPath must be a string"
     MSG_UNKNOWN_PARAM: str = "Unknown speech gate parameter"
     MSG_MODEL_UNKNOWN: str = "The Silero model is missing from the catalog"

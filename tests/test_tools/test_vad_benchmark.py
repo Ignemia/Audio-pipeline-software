@@ -18,7 +18,7 @@ from tools.vad_training.vad_training_constants import VadTrainingConstants
 
 
 class TestVadBenchmark:
-    """F1, FAR at 2 % FRR, onset latency and clipped-onset rate."""
+    """F1, FAR at the target FRR, onset latency and clipped-onset rate."""
 
     def test_perfect_detector_scores_one(self) -> None:
         """Scores equal to the labels give F1 = 1, no false alarms and zero onset latency."""
@@ -26,7 +26,7 @@ class TestVadBenchmark:
             labels = np.zeros((2, 100))
             labels[:, 20:60] = 1.0
             metrics = VadBenchmark().m_compute_metrics(labels.copy(), labels)
-            assert metrics["f1"] == 1.0 and metrics["far_at_2pct_frr"] == 0.0
+            assert metrics["f1"] == 1.0 and metrics["far_at_target_frr"] == 0.0
             assert metrics["onset_latency_ms"] == 0.0 and metrics["clipped_onset_rate"] == 0.0
         except Exception:
             raise
