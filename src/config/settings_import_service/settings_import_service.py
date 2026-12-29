@@ -68,17 +68,8 @@ class SettingsImportService:
                 if reason.startswith(StateStoreConstants.MSG_RUNTIME_NOT_APPLIED):
                     # That text speaks of a save, which an import has not made at this point.
                     reason = self.__m_describe_hydration(callback_data)
-                report.m_record(
-                    (
-                        ImportReportPaths.PERSIST
-                        if is_live
-                        else ImportReportPaths.LIVE
-                    ),
-                    ImportAction.REJECTED,
-                    None,
-                    None,
-                    reason,
-                )
+                part = ImportReportPaths.PERSIST if is_live else ImportReportPaths.LIVE
+                report.m_reject(part, None, reason)
                 return ServiceResult.s_Err(
                     headline,
                     code=apply_res.m_get_code(),

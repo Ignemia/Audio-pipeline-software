@@ -61,36 +61,34 @@ class SettingsGraphMerger:
             edges = list(current.m_get_edges())
             if section is None:
                 return active_nodes, edges
-            if not isinstance(section, dict):
-                report.m_record(
-                    ImportReportPaths.GRAPH,
-                    ImportAction.REJECTED,
-                    ReportValueFormatter.s_DescribeShape(section),
-                    None,
-                    SettingsImportConstants.MSG_INVALID_GRAPH_SECTION,
-                )
+            fields = report.m_take_object(
+                ImportReportPaths.GRAPH,
+                section,
+                SettingsImportConstants.MSG_INVALID_GRAPH_SECTION,
+            )
+            if fields is None:
                 return active_nodes, edges
 
             known_ids = set(known_nodes.keys())
-            if SettingsJsonKeys.ACTIVE_NODES in section:
+            if SettingsJsonKeys.ACTIVE_NODES in fields:
                 active_nodes = self.__m_merge_active_nodes(
-                    section.get(SettingsJsonKeys.ACTIVE_NODES),
+                    fields.get(SettingsJsonKeys.ACTIVE_NODES),
                     current,
                     known_ids,
                     report,
                 )
-            if SettingsJsonKeys.EDGES in section:
+            if SettingsJsonKeys.EDGES in fields:
                 edges = self.__m_merge_edges(
-                    section.get(SettingsJsonKeys.EDGES),
+                    fields.get(SettingsJsonKeys.EDGES),
                     active_nodes,
                     known_ids,
                     edges,
                     report,
                 )
-            if not isinstance(section.get(SettingsJsonKeys.EDGES), list):
+            if not isinstance(fields.get(SettingsJsonKeys.EDGES), list):
                 return self.__m_fit_kept_edges(active_nodes, current, report)
             for key in (SettingsJsonKeys.ACTIVE_NODES, SettingsJsonKeys.EDGES):
-                if isinstance(section.get(key), list):
+                if isinstance(fields.get(key), list):
                     self.__m_record_taken_list(key, report)
             return active_nodes, edges
         except Exception as exc:
@@ -165,45 +163,27 @@ class SettingsGraphMerger:
             from src.api import NodeIdNormalizer
 
             path = ImportReportPaths.s_Join(ImportReportPaths.GRAPH, SettingsJsonKeys.ACTIVE_NODES)
-            if not isinstance(raw_active, list):
-                report.m_record(
-                    path,
-                    ImportAction.REJECTED,
-                    ReportValueFormatter.s_DescribeShape(raw_active),
-                    None,
-                    SettingsImportConstants.MSG_INVALID_ACTIVE_NODES,
-                )
+            items = report.m_take_list(
+                path, raw_active, SettingsImportConstants.MSG_INVALID_ACTIVE_NODES
+            )
+            if items is None:
                 return list(current.m_get_active_nodes())
             cleaned: list[object] = []
-            for index, item in enumerate(raw_active):
+            for index, item in enumerate(items):
                 entry_path = ImportReportPaths.s_Index(path, index)
                 if not isinstance(item, str) or not item.strip():
-                    report.m_record(
-                        entry_path,
-                        ImportAction.REJECTED,
-                        ReportValueFormatter.s_DescribeValue(item),
-                        None,
-                        SettingsImportConstants.MSG_INVALID_ACTIVE_NODES,
+                    report.m_reject(
+                        entry_path, item, SettingsImportConstants.MSG_INVALID_ACTIVE_NODES
                     )
                     continue
                 nid = NodeIdNormalizer.s_Normalize(item)
                 if nid not in known_ids:
-                    report.m_record(
-                        entry_path,
-                        ImportAction.REJECTED,
-                        item,
-                        None,
-                        SettingsImportConstants.MSG_NODE_UNRECOGNISED,
+                    report.m_reject(
+                        entry_path, item, SettingsImportConstants.MSG_NODE_UNRECOGNISED
                     )
                     continue
                 if not self.m_is_node_usable(nid):
-                    report.m_record(
-                        entry_path,
-                        ImportAction.REJECTED,
-                        item,
-                        None,
-                        SettingsImportConstants.MSG_NODE_LOCKED,
-                    )
+                    report.m_reject(entry_path, item, SettingsImportConstants.MSG_NODE_LOCKED)
                     continue
                 cleaned.append(nid)
             return UserSettingsDocument.s_NormalizeActiveNodes(cleaned)
@@ -230,40 +210,26 @@ class SettingsGraphMerger:
             from src.api import GraphEdgeParser
 
             path = ImportReportPaths.s_Join(ImportReportPaths.GRAPH, SettingsJsonKeys.EDGES)
-            if not isinstance(raw_edges, list):
-                report.m_record(
-                    path,
-                    ImportAction.REJECTED,
-                    ReportValueFormatter.s_DescribeShape(raw_edges),
-                    None,
-                    SettingsImportConstants.MSG_INVALID_EDGES_LIST,
-                )
+            items = report.m_take_list(
+                path, raw_edges, SettingsImportConstants.MSG_INVALID_EDGES_LIST
+            )
+            if items is None:
                 return fallback
             active_ids = set(active_nodes)
             kept: list[GraphEdge] = []
             seen: set[tuple[str, str, str]] = set()
             requested: list[GraphEdge] = []
-            for index, item in enumerate(raw_edges):
+            for index, item in enumerate(items):
                 entry_path = ImportReportPaths.s_Index(path, index)
-                if not isinstance(item, dict):
-                    report.m_record(
-                        entry_path,
-                        ImportAction.REJECTED,
-                        ReportValueFormatter.s_DescribeShape(item),
-                        None,
-                        SettingsImportConstants.MSG_INVALID_EDGE_ENTRY,
-                    )
+                entry = report.m_take_object(
+                    entry_path, item, SettingsImportConstants.MSG_INVALID_EDGE_ENTRY
+                )
+                if entry is None:
                     continue
-                parse_res = GraphEdgeParser.s_Parse(item)
+                parse_res = GraphEdgeParser.s_Parse(entry)
                 edge = parse_res.m_get_data()
                 if parse_res.m_is_err() or edge is None:
-                    report.m_record(
-                        entry_path,
-                        ImportAction.REJECTED,
-                        ReportValueFormatter.s_DescribeShape(item),
-                        None,
-                        parse_res.m_get_message(),
-                    )
+                    report.m_reject(entry_path, entry, parse_res.m_get_message())
                     continue
                 requested.append(edge)
                 label = Config_Describe_Edge(edge)
@@ -271,7 +237,7 @@ class SettingsGraphMerger:
                     edge, active_ids, known_ids, seen, kept, self.m_is_node_usable
                 )
                 if rejection is not None:
-                    report.m_record(entry_path, ImportAction.REJECTED, label, None, rejection)
+                    report.m_reject(entry_path, label, rejection)
                     continue
                 seen.add(Config_Edge_Signature(edge))
                 kept.append(edge)

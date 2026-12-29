@@ -75,6 +75,19 @@ class SettingsImportReport:
         finally:
             pass
 
+    def m_take_list(self, path: str, raw: object, reason: str) -> list | None:
+        """Return raw when it is a list; otherwise refuse it by its shape and return None."""
+        try:
+            if isinstance(raw, list):
+                return raw
+            shape = ReportValueFormatter.s_DescribeShape(raw)
+            self.m_record(path, ImportAction.REJECTED, shape, None, reason)
+            return None
+        except Exception:
+            return None
+        finally:
+            pass
+
     def m_add_note(self, note: str) -> bool:
         """Append a report-level note, ignoring blank or duplicated text."""
         try:

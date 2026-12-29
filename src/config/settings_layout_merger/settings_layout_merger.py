@@ -3,12 +3,10 @@
 from typing import cast
 
 from src.common import NodeIdNormalizer
-from src.config.import_report_constants.enums import ImportAction
 from src.config.import_report_paths import ImportReportPaths
 from src.config.import_value_classifier import ImportValueClassifier
 from src.config.node_position2_d import NodePosition2D
 from src.config.node_settings_model import NodeSettingsModel
-from src.config.report_value_formatter import ReportValueFormatter
 from src.config.settings_import_constants import SettingsImportConstants
 from src.config.settings_import_report import SettingsImportReport
 from src.config.settings_json_keys import SettingsJsonKeys
@@ -33,50 +31,36 @@ class SettingsLayoutMerger:
             }
             if section is None:
                 return merged
-            if not isinstance(section, dict):
-                report.m_record(
-                    ImportReportPaths.LAYOUT,
-                    ImportAction.REJECTED,
-                    ReportValueFormatter.s_DescribeShape(section),
-                    None,
-                    SettingsImportConstants.MSG_INVALID_LAYOUT_SECTION,
-                )
+            fields = report.m_take_object(
+                ImportReportPaths.LAYOUT,
+                section,
+                SettingsImportConstants.MSG_INVALID_LAYOUT_SECTION,
+            )
+            if fields is None:
                 return merged
-            raw_positions = section.get(SettingsJsonKeys.NODE_POSITIONS)
+            raw_positions = fields.get(SettingsJsonKeys.NODE_POSITIONS)
             if raw_positions is None:
                 return merged
-            if not isinstance(raw_positions, dict):
-                report.m_record(
-                    ImportReportPaths.POSITIONS,
-                    ImportAction.REJECTED,
-                    ReportValueFormatter.s_DescribeShape(raw_positions),
-                    None,
-                    SettingsImportConstants.MSG_INVALID_POSITION_MAP,
-                )
+            positions = report.m_take_object(
+                ImportReportPaths.POSITIONS,
+                raw_positions,
+                SettingsImportConstants.MSG_INVALID_POSITION_MAP,
+            )
+            if positions is None:
                 return merged
-            for raw_key, entry in raw_positions.items():
+            for raw_key, entry in positions.items():
                 nid = NodeIdNormalizer.s_Normalize(str(raw_key))
                 dom_key = NodeIdNormalizer.s_ToDomNodeId(nid)
                 path = ImportReportPaths.s_Join(ImportReportPaths.POSITIONS, str(raw_key))
                 if nid not in known_nodes:
-                    report.m_record(
-                        path,
-                        ImportAction.REJECTED,
-                        ReportValueFormatter.s_DescribeShape(entry),
-                        None,
-                        SettingsImportConstants.MSG_NODE_UNRECOGNISED,
-                    )
+                    report.m_reject(path, entry, SettingsImportConstants.MSG_NODE_UNRECOGNISED)
                     continue
-                if not isinstance(entry, dict):
-                    report.m_record(
-                        path,
-                        ImportAction.REJECTED,
-                        ReportValueFormatter.s_DescribeShape(entry),
-                        None,
-                        SettingsImportConstants.MSG_INVALID_POSITION_ENTRY,
-                    )
+                place = report.m_take_object(
+                    path, entry, SettingsImportConstants.MSG_INVALID_POSITION_ENTRY
+                )
+                if place is None:
                     continue
-                coords = self.__m_clean_position_coords(entry, path, report)
+                coords = self.__m_clean_position_coords(place, path, report)
                 if coords is None:
                     continue
                 pos_x, pos_y = coords
@@ -109,13 +93,7 @@ class SettingsLayoutMerger:
                 for axis in (SettingsJsonKeys.X, SettingsJsonKeys.Y)
             ]
             if not all(outcome.m_is_accepted() for _axis, _raw, outcome in checked):
-                report.m_record(
-                    path,
-                    ImportAction.REJECTED,
-                    ReportValueFormatter.s_DescribeShape(entry),
-                    None,
-                    SettingsImportConstants.MSG_INVALID_POSITION_COORDS,
-                )
+                report.m_reject(path, entry, SettingsImportConstants.MSG_INVALID_POSITION_COORDS)
                 return None
             for axis, raw_value, outcome in checked:
                 ImportValueClassifier.s_Record(

@@ -2,11 +2,9 @@
 
 from src.common import NodeIdNormalizer
 from src.config.eq_curve_import_rules import EqCurveImportRules
-from src.config.import_report_constants.enums import ImportAction
 from src.config.import_report_paths import ImportReportPaths
 from src.config.import_value_classifier import ImportValueClassifier
 from src.config.node_settings_model import NodeSettingsModel
-from src.config.report_value_formatter import ReportValueFormatter
 from src.config.settings_import_constants import SettingsImportConstants
 from src.config.settings_import_report import SettingsImportReport
 from src.config.settings_json_keys import SettingsJsonKeys
@@ -49,13 +47,7 @@ class SettingsNodeMerger:
                 path = ImportReportPaths.s_Join(ImportReportPaths.NODES, nid)
                 anchor = merged.get(nid)
                 if anchor is None:
-                    report.m_record(
-                        path,
-                        ImportAction.REJECTED,
-                        ReportValueFormatter.s_DescribeShape(raw_entry),
-                        None,
-                        SettingsImportConstants.MSG_NODE_UNRECOGNISED,
-                    )
+                    report.m_reject(path, raw_entry, SettingsImportConstants.MSG_NODE_UNRECOGNISED)
                     continue
                 entry = report.m_take_object(
                     path, raw_entry, SettingsImportConstants.MSG_INVALID_NODE_ENTRY

@@ -19,7 +19,7 @@ from src.config import (
 )
 from src.config.import_report_paths import ImportReportPaths
 from src.dsp_core import NodeIds, ServiceResult, StatusCode
-from src.dsp_graph import GraphConstants
+from src.dsp_graph import GraphConstants, GraphJsonKeys
 from tests.support.damaged_import_cases import DamagedImportCases
 from tests.support.import_loader_constants import ImportLoaderConstants
 from tests.support.loader_probe import LoaderProbe
@@ -353,6 +353,28 @@ class TestTolerantImportEdgeAndReportMatrix:
                 long_text[: ImportReportConstants.MAX_REPORT_VALUE_CHARS]
             ]
             assert long_text not in json.dumps(result.m_report.m_to_dict())
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_a_long_node_id_of_the_file_is_cut_in_the_report(self) -> None:
+        """A node or wire of the file that is refused never puts a huge id into the answer."""
+        try:
+            long_id = "x" * (ImportReportConstants.MAX_REPORT_VALUE_CHARS * 100)
+            wire = {GraphJsonKeys.SOURCE_ID: long_id, GraphJsonKeys.TARGET_ID: NodeIds.OUTPUT}
+            result = self.__m_merge(
+                {
+                    SettingsJsonKeys.GRAPH: {
+                        SettingsJsonKeys.ACTIVE_NODES: [long_id],
+                        SettingsJsonKeys.EDGES: [wire],
+                    }
+                }
+            )
+            assert len(result.m_get_actions(ImportAction.REJECTED)) == 2
+            for entry in result.m_get_actions(ImportAction.REJECTED):
+                shown = str(entry[ImportReportJsonKeys.FROM])
+                assert len(shown) <= ImportReportConstants.MAX_REPORT_VALUE_CHARS
         except Exception:
             raise
         finally:
