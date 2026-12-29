@@ -11,8 +11,7 @@ from src.api.base_api_controller import BaseApiController
 from src.api.controller_constants import ControllerConstants
 from src.api.enums import HttpMethod
 from src.api.vad_health_reporter import VadHealthReporter
-from src.audio import AudioEngineService
-from src.diagnostics import RuntimeEventCategory
+from src.diagnostics import IEngineStatusView, RuntimeEventCategory
 from src.dsp_core import ServiceResult
 
 
@@ -20,11 +19,11 @@ class HealthController(BaseApiController):
     """Exposes GET /api/health: app version, uptime, engine status and the speech gate vad block."""
 
     def __init__(
-        self, engine: AudioEngineService, vad_reporter: VadHealthReporter | None = None
+        self, engine: IEngineStatusView, vad_reporter: VadHealthReporter | None = None
     ) -> None:
         """Bind engine, optional speech gate health reporter and the boot monotonic timestamp."""
         try:
-            self.__m_engine: AudioEngineService = engine
+            self.__m_engine: IEngineStatusView = engine
             self.__m_vad_reporter: VadHealthReporter | None = vad_reporter
             self.__m_boot_monotonic: float = time.monotonic()
         except Exception:
