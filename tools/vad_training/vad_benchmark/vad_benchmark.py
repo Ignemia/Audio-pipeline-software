@@ -194,16 +194,17 @@ class VadBenchmark:
             latencies: list[float] = []
             clipped = 0
             for score_row, truth_row in zip(scores, truth, strict=True):
-                starts = np.flatnonzero(truth_row & ~np.concatenate(([False], truth_row[:-1])))
+                was_speech = np.concatenate(([False], truth_row[:-1]))
+                starts = np.flatnonzero(truth_row & ~was_speech)
                 for start in starts:
                     hits = np.flatnonzero(score_row[start:] >= self.THRESHOLD)
                     delay = int(hits[0]) if hits.size else VadTrainingConstants.SEGMENT_FRAMES
                     latencies.append(delay * self.FRAME_MS)
                     clipped += int(delay > self.CLIP_FRAMES)
+            errors = false_positives + false_negatives
+            f1_score = 2.0 * true_positives / max(2.0 * true_positives + errors, 1.0)
             return {
-                VadTrainingConstants.REPORT_F1_KEY: 2.0 * true_positives / max(
-                    2.0 * true_positives + false_positives + false_negatives, 1.0
-                ),
+                VadTrainingConstants.REPORT_F1_KEY: f1_score,
                 "far_at_target_frr": float(np.mean(silence >= threshold)) if silence.size else 0.0,
                 "onset_latency_ms": float(np.mean(latencies)) if latencies else 0.0,
                 "clipped_onset_rate": clipped / len(latencies) if latencies else 0.0,

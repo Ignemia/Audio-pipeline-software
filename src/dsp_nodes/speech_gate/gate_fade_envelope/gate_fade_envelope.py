@@ -60,7 +60,8 @@ class GateFadeEnvelope:
             if self.__m_is_forced_closed:
                 target_open = False
             start_phase = self.__m_phase
-            if target_open and start_phase >= 1.0 or not target_open and start_phase <= 0.0:
+            is_target_reached = start_phase >= 1.0 if target_open else start_phase <= 0.0
+            if is_target_reached:
                 gain[:sample_count] = self.m_get_gain()
                 self.__m_clear_force_if_closed()
                 return sample_count
