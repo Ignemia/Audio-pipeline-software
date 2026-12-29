@@ -26,18 +26,13 @@
       "change": "existing",
       "layer": "dsp_graph",
       "module": "src/dsp_graph/audio_graph_service/audio_graph_service.py",
-      "doc": "Manages audio node topology, cycle rejection, and Kahn's compilation.",
+      "doc": "Manages audio node topology, cycle rejection, and Kahn's compilation. m_remove_node, m_add_edge and m_remove_edge were removed later; m_replace_edges sets the whole wiring.",
       "attributes": [],
       "methods": [
         {
           "name": "m_register_node",
           "signature": "(node: AudioNode) -> ServiceResult[bool]",
           "doc": "Register a unique AudioNode instance in the graph."
-        },
-        {
-          "name": "m_remove_node",
-          "signature": "(node_id: str) -> ServiceResult[bool]",
-          "doc": "Remove a node and attached edges, recompiling the active plan."
         },
         {
           "name": "m_get_node",
@@ -60,14 +55,9 @@
           "doc": "Lock-free atomic read of the current frozen execution plan."
         },
         {
-          "name": "m_add_edge",
-          "signature": "(edge: GraphEdge) -> ServiceResult[CompiledExecutionPlan]",
-          "doc": "Add one edge transactionally; rolls back if it introduces a cycle."
-        },
-        {
-          "name": "m_remove_edge",
-          "signature": "(source_id: str, target_id: str, target_port: InputPortRole=InputPortRole.MAIN) -> ServiceResult[CompiledExecutionPlan]",
-          "doc": "Remove matching edge and recompile topology."
+          "name": "m_replace_edges",
+          "signature": "(candidate_edges: list[GraphEdge]) -> ServiceResult[CompiledExecutionPlan]",
+          "doc": "Refuse unknown ends, cycles and wires that cannot run as one chain; swap the plan."
         }
       ]
     },
@@ -77,39 +67,14 @@
       "change": "existing",
       "layer": "dsp_graph",
       "module": "src/dsp_graph/compiled_execution_plan/compiled_execution_plan.py",
-      "doc": "Frozen immutable topological execution plan safe for lock-free DSP reads.",
-      "attributes": [],
+      "doc": "Frozen immutable topological execution plan safe for lock-free DSP reads. Its values are public attributes; the getters and the input and reach queries were removed later.",
+      "attributes": [
+        "m_version: int",
+        "m_ordered_nodes: tuple[AudioNode, ...]",
+        "m_ordered_ids: tuple[str, ...]",
+        "m_has_complete_path: bool"
+      ],
       "methods": [
-        {
-          "name": "m_get_version",
-          "signature": "() -> int",
-          "doc": "Return monotonic compilation revision number."
-        },
-        {
-          "name": "m_get_ordered_nodes",
-          "signature": "() -> tuple[AudioNode, ...]",
-          "doc": "Return active AudioNode instances in topological execution order."
-        },
-        {
-          "name": "m_get_ordered_ids",
-          "signature": "() -> tuple[str, ...]",
-          "doc": "Return active node IDs in topological execution order."
-        },
-        {
-          "name": "m_get_inputs_for_node",
-          "signature": "(node_id: str) -> tuple[GraphEdge, ...]",
-          "doc": "Return incoming edges targeting node_id."
-        },
-        {
-          "name": "m_is_reachable",
-          "signature": "(node_id: str) -> bool",
-          "doc": "Return True if node_id participates in an active input -> output path."
-        },
-        {
-          "name": "m_has_complete_path",
-          "signature": "() -> bool",
-          "doc": "Return True when input connects to output along a valid path."
-        },
         {
           "name": "m_get_subchain",
           "signature": "(selected_ids: tuple[str, ...]) -> tuple[AudioNode, ...]",
@@ -128,12 +93,12 @@
       "change": "existing",
       "layer": "dsp_graph",
       "module": "src/dsp_graph/audio_pipeline_service/audio_pipeline_service.py",
-      "doc": "Evaluates Master DAG chain and dynamic 4-mode Audition monitor output.",
+      "doc": "Evaluates Master DAG chain and dynamic 4-mode Audition monitor output. m_reset_all_nodes and m_set_audition_selection were removed later.",
       "attributes": [],
       "methods": [
         {
           "name": "m_get_graph",
-          "signature": "() -> AudioGraphService",
+          "signature": "() -> INodeGraphView",
           "doc": "Return underlying AudioGraphService."
         },
         {
@@ -147,19 +112,14 @@
           "doc": "Return currently active AuditionSelection."
         },
         {
-          "name": "m_set_audition_selection",
-          "signature": "(selection: AuditionSelection) -> ServiceResult[bool]",
-          "doc": "Switch audition target and arm a 5 ms crossfade if target changed."
+          "name": "m_switch_audition",
+          "signature": "(selection: AuditionSelection, run_on_dsp_thread: Callable[[Callable[[], ServiceResult[bool]]], ServiceResult[bool]]) -> ServiceResult[bool]",
+          "doc": "Prepare the clones of the new selection, then switch on the DSP thread with a 5 ms crossfade."
         },
         {
           "name": "m_update_sample_rate",
           "signature": "(sample_rate: int) -> ServiceResult[bool]",
           "doc": "Propagate new sample rate to crossfader and every registered node."
-        },
-        {
-          "name": "m_reset_all_nodes",
-          "signature": "() -> bool",
-          "doc": "Reset all registered nodes, audition shadow clones, and crossfade state."
         },
         {
           "name": "m_start_async_workers",
@@ -179,14 +139,9 @@
       "change": "existing",
       "layer": "dsp_graph",
       "module": "src/dsp_graph/audition_shadow_pool/audition_shadow_pool.py",
-      "doc": "Maintains isolated stateful shadow clones for active and crossfade audition slots.",
+      "doc": "Maintains isolated stateful shadow clones for active and crossfade audition slots. The clones are kept in ShadowCloneTable now; m_clear was removed later.",
       "attributes": [],
       "methods": [
-        {
-          "name": "m_resolve_shadow_node",
-          "signature": "(primary: AudioNode, is_previous: bool=False) -> AudioNode",
-          "doc": "Return an isolated shadow clone synced via O(1) param_version check."
-        },
         {
           "name": "m_reset_all",
           "signature": "() -> bool",
@@ -196,11 +151,6 @@
           "name": "m_stop_async_workers",
           "signature": "() -> int",
           "doc": "Join every clone's background worker thread; returns how many were stopped."
-        },
-        {
-          "name": "m_clear",
-          "signature": "() -> bool",
-          "doc": "Stop clone workers (no thread leak, G4) and discard all cached shadow clones."
         }
       ]
     },
@@ -210,18 +160,13 @@
       "change": "existing",
       "layer": "dsp_math",
       "module": "src/dsp_math/parametric_crossfader/parametric_crossfader.py",
-      "doc": "Equal-gain crossfade; the monitor uses a 5 ms raised cosine (it replaced CrossfadeMixer on 2026-12-22).",
+      "doc": "Equal-gain crossfade; the monitor uses a 5 ms raised cosine (it replaced CrossfadeMixer on 2026-12-22). m_get_fade_length was removed later.",
       "attributes": [],
       "methods": [
         {
           "name": "m_configure",
           "signature": "(sample_rate: int, fade_ms: float) -> bool",
           "doc": "Rebuild the ramp for sample_rate and fade_ms; cancels any running fade."
-        },
-        {
-          "name": "m_get_fade_length",
-          "signature": "() -> int",
-          "doc": "Return the fade length in samples."
         },
         {
           "name": "m_start",
@@ -251,28 +196,16 @@
       "change": "existing",
       "layer": "dsp_graph",
       "module": "src/dsp_graph/audition_selection/audition_selection.py",
-      "doc": "Immutable descriptor of the user's currently selected audition target(s).",
-      "attributes": [],
+      "doc": "Immutable descriptor of the user's currently selected audition target(s). Its values are the public attributes m_mode and m_selected_ids; the getters and s_TryParseMode were removed later.",
+      "attributes": [
+        "m_mode: AuditionMode",
+        "m_selected_ids: tuple[str, ...]"
+      ],
       "methods": [
-        {
-          "name": "s_TryParseMode",
-          "signature": "(raw: object) -> AuditionMode | None",
-          "doc": "Parse an optional explicit audition mode string into AuditionMode."
-        },
         {
           "name": "s_FromNodeIds",
           "signature": "(node_ids: list[str] | tuple[str, ...], explicit_mode: AuditionMode | None=None) -> 'AuditionSelection'",
           "doc": "Construct canonical AuditionSelection from node IDs."
-        },
-        {
-          "name": "m_get_mode",
-          "signature": "() -> AuditionMode",
-          "doc": "Return active audition mode enum."
-        },
-        {
-          "name": "m_get_selected_ids",
-          "signature": "() -> tuple[str, ...]",
-          "doc": "Return tuple of selected node IDs."
         },
         {
           "name": "m_get_display_label",
@@ -292,24 +225,13 @@
       "change": "existing",
       "layer": "dsp_graph",
       "module": "src/dsp_graph/graph_edge/graph_edge.py",
-      "doc": "Immutable directed edge connecting a source node output to a target port.",
-      "attributes": [],
+      "doc": "Immutable directed edge connecting a source node output to a target port. Its values are public attributes; the getters were removed later.",
+      "attributes": [
+        "m_source_id: str",
+        "m_target_id: str",
+        "m_target_port: InputPortRole"
+      ],
       "methods": [
-        {
-          "name": "m_get_source_id",
-          "signature": "() -> str",
-          "doc": "Return upstream source node ID."
-        },
-        {
-          "name": "m_get_target_id",
-          "signature": "() -> str",
-          "doc": "Return downstream target node ID."
-        },
-        {
-          "name": "m_get_target_port",
-          "signature": "() -> InputPortRole",
-          "doc": "Return input port role (MAIN or ANC_REF)."
-        },
         {
           "name": "m_to_dict",
           "signature": "() -> dict[str, str]",
@@ -323,14 +245,9 @@
       "change": "existing",
       "layer": "audio",
       "module": "src/audio/dual_track_recorder_service/dual_track_recorder_service.py",
-      "doc": "Lock-free dual SPSC recorder capturing Raw Mic and Selected Monitor tracks.",
+      "doc": "Lock-free dual SPSC recorder capturing Raw Mic and Selected Monitor tracks. The storage folder and test mode are given to the constructor and m_set_stream_format replaced m_set_sample_rate; the getters and setter were removed later.",
       "attributes": [],
       "methods": [
-        {
-          "name": "m_get_storage_dir",
-          "signature": "() -> Path",
-          "doc": "Return resolved directory where recordings are saved."
-        },
         {
           "name": "m_get_status",
           "signature": "() -> RecorderStatus",
@@ -342,29 +259,29 @@
           "doc": "Return True when dual-track capture is actively accepting frames."
         },
         {
-          "name": "m_get_environment_mode",
-          "signature": "() -> str",
-          "doc": "Return runtime environment mode recorded into new manifests."
-        },
-        {
-          "name": "m_set_environment_mode",
-          "signature": "(mode: str) -> bool",
-          "doc": "Set runtime environment mode label stored in recording manifests."
-        },
-        {
-          "name": "m_set_sample_rate",
-          "signature": "(sample_rate: int) -> bool",
-          "doc": "Update sample rate used for future recordings."
-        },
-        {
           "name": "m_start_recording",
-          "signature": "(audition: AuditionSelection, node_params_snapshot: dict[str, object] | None=None, input_device_name: str='', input_device_index: int | None=None) -> ServiceResult[str]",
+          "signature": "(audition: AuditionSelection, node_params_snapshot: dict[str, object] | None=None, input_device_name: str='', input_device_index: int | None=None, end_full_take: Callable[[str], object] | None=None) -> ServiceResult[str]",
           "doc": "Open dual WAV files and start background writer thread; returns recording_id."
         },
         {
           "name": "m_push_aligned_pair",
-          "signature": "(raw_samples: np.ndarray, processed_samples: np.ndarray) -> int",
+          "signature": "(raw_samples: np.ndarray, processed_samples: np.ndarray, delay_samples: int=0) -> int",
           "doc": "Lock-free real-time push of identical-length (raw, processed) sample blocks."
+        },
+        {
+          "name": "m_set_stream_format",
+          "signature": "(sample_rate: int, block_frames: int) -> bool",
+          "doc": "Set rate and block length of the next takes; a take of another rate gets no more sound."
+        },
+        {
+          "name": "m_get_library",
+          "signature": "() -> RecordingLibrary",
+          "doc": "Return the finished takes."
+        },
+        {
+          "name": "m_stop_recording",
+          "signature": "(aec_avg_erle_db: float | None=None, loopback_device_name: str='', notice: str='', take_id: str='') -> ServiceResult[RecordingManifest]",
+          "doc": "End the take once all its sound is on the disk, and return its manifest."
         }
       ]
     },
@@ -405,7 +322,7 @@
       "change": "existing",
       "layer": "api",
       "module": "src/api/recording_controller/recording_controller.py",
-      "doc": "Exposes dual-track A/B recording controls with automatic live-monitor mute interlock.",
+      "doc": "Exposes dual-track A/B recording controls with automatic live-monitor mute interlock. The mute interlock was removed: the monitor keeps playing since Task 21-002A (D3).",
       "attributes": [],
       "methods": [
         {
@@ -415,7 +332,7 @@
         },
         {
           "name": "m_start_recording",
-          "signature": "(_params: dict[str, str], payload: dict[str, object]) -> ServiceResult[dict[str, object]]",
+          "signature": "(_params: dict[str, str], _payload: dict[str, object]) -> ServiceResult[dict[str, object]]",
           "doc": "Suppress live page monitoring, ensure mic engine runs, and capture Raw+Selected."
         },
         {
@@ -446,14 +363,9 @@
       "change": "existing",
       "layer": "api",
       "module": "src/api/graph_controller/graph_controller.py",
-      "doc": "Exposes DAG rewiring, node parameter updates, and 4-mode Click-to-Audition endpoints.",
+      "doc": "Exposes the graph and its rewiring. The audition routes moved later to AuditionController and the node routes to NodeController; a node takes a refused batch back by itself, in AudioNode.m_apply_parameter_batch.",
       "attributes": [],
       "methods": [
-        {
-          "name": "s_RestoreNodeSnapshot",
-          "signature": "(node: AudioNode, enabled: bool, mode: NodeConfigMode, params: dict[str, object]) -> bool",
-          "doc": "Restore prior parameter values after a rejected mutation without resetting DSP state."
-        },
         {
           "name": "m_register_routes",
           "signature": "(router: ApiRouter) -> bool",
@@ -468,7 +380,39 @@
           "name": "m_update_edges",
           "signature": "(_params: dict[str, str], payload: dict[str, object]) -> ServiceResult[dict[str, object]]",
           "doc": "Parse edge list from browser canvas, reject cycles, and compile execution plan."
+        }
+      ]
+    },
+    {
+      "name": "ShadowCloneTable",
+      "stereotype": "class",
+      "change": "existing",
+      "layer": "dsp_graph",
+      "module": "src/dsp_graph/shadow_clone_table/shadow_clone_table.py",
+      "doc": "One clone per node, kept in step with the settings of its original.",
+      "attributes": [],
+      "methods": [
+        {
+          "name": "m_resolve_shadow_node",
+          "signature": "(primary: AudioNode) -> AudioNode",
+          "doc": "DSP thread: return an isolated shadow clone synced via O(1) param_version check."
         },
+        {
+          "name": "m_resolve_chain",
+          "signature": "(primaries: tuple[AudioNode, ...]) -> tuple[AudioNode, ...] | None",
+          "doc": "DSP thread: return the clones of these nodes, or None when one cannot be built."
+        }
+      ]
+    },
+    {
+      "name": "AuditionController",
+      "stereotype": "class",
+      "change": "existing",
+      "layer": "api",
+      "module": "src/api/audition_controller/audition_controller.py",
+      "doc": "Exposes GET and POST /api/audition with the four audition modes.",
+      "attributes": [],
+      "methods": [
         {
           "name": "m_get_audition",
           "signature": "(_params: dict[str, str], _payload: dict[str, object]) -> ServiceResult[dict[str, object]]",
@@ -478,16 +422,32 @@
           "name": "m_set_audition",
           "signature": "(_params: dict[str, str], payload: dict[str, object]) -> ServiceResult[dict[str, object]]",
           "doc": "Switch audition selection and trigger 5 ms raised-cosine crossfade."
-        },
-        {
-          "name": "m_apply_node_update",
-          "signature": "(node: AudioNode, enabled: bool | None, mode: NodeConfigMode | None, filtered_params: dict[str, object]) -> ServiceResult[dict[str, object]]",
-          "doc": "Snapshot, apply, and on failure roll back one node update (runs on DSP worker)."
-        },
+        }
+      ]
+    },
+    {
+      "name": "NodeController",
+      "stereotype": "class",
+      "change": "existing",
+      "layer": "api",
+      "module": "src/api/node_controller/node_controller.py",
+      "doc": "Exposes GET and PUT /api/nodes/<id> and the room calibration of the noise gate.",
+      "attributes": [],
+      "methods": [
         {
           "name": "m_get_node",
           "signature": "(params: dict[str, str], _payload: dict[str, object]) -> ServiceResult[dict[str, object]]",
           "doc": "Return single AudioNode parameters, enabled state, readiness, and telemetry."
+        },
+        {
+          "name": "m_update_node",
+          "signature": "(params: dict[str, str], payload: dict[str, object]) -> ServiceResult[dict[str, object]]",
+          "doc": "Validate and update AudioNode state, supporting atomic rollback and preview mode."
+        },
+        {
+          "name": "m_apply_node_update",
+          "signature": "(node: AudioNode, request: NodeUpdateRequest) -> ServiceResult[dict[str, object]]",
+          "doc": "Apply one node update; the node takes a refused one back (runs on DSP worker)."
         }
       ]
     }
@@ -546,6 +506,24 @@
       "dst": "AudioPipelineService",
       "kind": "uses",
       "label": ""
+    },
+    {
+      "src": "AuditionShadowPool",
+      "dst": "ShadowCloneTable",
+      "kind": "uses",
+      "label": "one clone per node"
+    },
+    {
+      "src": "AuditionController",
+      "dst": "AudioPipelineService",
+      "kind": "uses",
+      "label": ""
+    },
+    {
+      "src": "NodeController",
+      "dst": "AudioGraphService",
+      "kind": "uses",
+      "label": ""
     }
   ],
   "sequences": [
@@ -553,14 +531,14 @@
       "id": "audition",
       "title": "Solo audition with crossfade",
       "participants": [
-        "GraphController",
+        "AuditionController",
         "AudioPipelineService",
         "AuditionShadowPool",
         "ParametricCrossfader"
       ],
       "messages": [
         {
-          "from": "GraphController",
+          "from": "AuditionController",
           "to": "AudioPipelineService",
           "text": "set audition selection",
           "note": "API thread, queued command"
@@ -593,7 +571,7 @@
       "tests": [
         "T-M08-01"
       ],
-      "gate": "pytest tests/test_dsp/test_graph.py -q"
+      "gate": "pytest tests/test_dsp_graph/test_graph.py -q"
     },
     {
       "id": "S2",
@@ -608,7 +586,7 @@
         "T-M08-02",
         "T-M08-03"
       ],
-      "gate": "pytest tests/test_dsp/test_audition_shadow_pool.py tests/test_dsp/test_crossfade_mixer.py -q"
+      "gate": "pytest tests/test_dsp_graph/test_audition_shadow_pool.py tests/test_dsp_math/test_crossfade_mixer.py -q"
     },
     {
       "id": "S3",
@@ -629,7 +607,9 @@
       "layer": "api",
       "files": [
         "src/api/graph_controller/graph_controller.py",
-        "src/api/recording_controller/recording_controller.py"
+        "src/api/recording_controller/recording_controller.py",
+        "src/api/audition_controller/audition_controller.py",
+        "src/api/node_controller/node_controller.py"
       ],
       "tests": [
         "T-M08-05",
@@ -641,24 +621,24 @@
   "tests": [
     {
       "id": "T-M08-01",
-      "file": "tests/test_dsp/test_graph.py",
-      "name": "test_graph",
+      "file": "tests/test_dsp_graph/test_graph.py",
+      "name": "test_cycle_and_self_loop_rejected_with_transactional_rollback",
       "verifies": "Graph ordering and cycle guard",
       "threshold": "",
       "status": "written"
     },
     {
       "id": "T-M08-02",
-      "file": "tests/test_dsp/test_audition_shadow_pool.py",
-      "name": "test_audition_shadow_pool",
+      "file": "tests/test_dsp_graph/test_audition_shadow_pool.py",
+      "name": "test_stateful_master_is_isolated_during_solo_audition",
       "verifies": "Shadow pool",
       "threshold": "",
       "status": "written"
     },
     {
       "id": "T-M08-03",
-      "file": "tests/test_dsp/test_crossfade_mixer.py",
-      "name": "test_crossfade_mixer",
+      "file": "tests/test_dsp_math/test_crossfade_mixer.py",
+      "name": "test_raised_cosine_multi_block_continuity_zero_click",
       "verifies": "Crossfade mixer",
       "threshold": "",
       "status": "written"
@@ -666,7 +646,7 @@
     {
       "id": "T-M08-04",
       "file": "tests/test_audio/test_recorder.py",
-      "name": "test_recorder",
+      "name": "test_sample_aligned_dual_wav_capture_and_metrics",
       "verifies": "Dual-track recorder",
       "threshold": "",
       "status": "written"
@@ -674,7 +654,7 @@
     {
       "id": "T-M08-05",
       "file": "tests/test_api/test_live_graph_commands_api.py",
-      "name": "test_live_graph_commands_api",
+      "name": "test_graph_audition_calibration_and_hydration_run_on_the_worker",
       "verifies": "Live graph commands",
       "threshold": "",
       "status": "written"
@@ -682,7 +662,7 @@
     {
       "id": "T-M08-06",
       "file": "tests/test_api/test_phase3_audition_and_ui_api.py",
-      "name": "test_phase3_audition_and_ui_api",
+      "name": "test_live_input_gain_output_cap_and_multi_order_audition_via_http",
       "verifies": "Audition API",
       "threshold": "",
       "status": "written"

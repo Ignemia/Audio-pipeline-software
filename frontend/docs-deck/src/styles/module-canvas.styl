@@ -31,13 +31,8 @@
   flex 1
   width 100%
   background-color var(--ra-bg-canvas)
-  background-image radial-gradient(rgba(138, 150, 168, 0.14) 1px, transparent 1px)
+  background-image radial-gradient(rgba(ra-text-muted, 0.14) 1px, transparent 1px)
   background-size 22px 22px
-  cursor grab
-  user-select none
-  touch-action none
-  &:active
-    cursor grabbing
 
 .ra-modcanvas__legend
   padding 6px 14px
@@ -45,8 +40,8 @@
   border-top 1px solid var(--ra-border)
 
 .ra-modcanvas__group
-  fill rgba(94, 114, 228, 0.05)
-  stroke rgba(94, 114, 228, 0.35)
+  fill rgba(ra-accent, 0.05)
+  stroke rgba(ra-accent, 0.35)
   stroke-dasharray 6 5
 
 .ra-modcanvas__col-label
@@ -58,7 +53,7 @@
 
 .ra-modcanvas__link
   fill none
-  stroke rgba(138, 150, 168, 0.32)
+  stroke rgba(ra-text-muted, 0.32)
   stroke-width 1.3
   transition stroke 0.12s ease, opacity 0.12s ease
   &.is-out
@@ -71,13 +66,13 @@
     opacity 0.08
 
 .ra-modcanvas__arrow
-  fill rgba(138, 150, 168, 0.7)
+  fill rgba(ra-text-muted, 0.7)
 
 .ra-modcanvas__arrow-uses
-  fill rgba(138, 150, 168, 0.8)
+  fill rgba(ra-text-muted, 0.8)
 
 .ra-modcanvas__arrow-inherit
-  fill var(--ra-cyan)
+  fill var(--ra-success)
 
 .ra-modcanvas-node
   transition opacity 0.12s ease
@@ -89,7 +84,7 @@
   stroke var(--ra-border)
   stroke-width 1.2
   .ra-modcanvas-node.is-expanded &
-    fill rgba(22, 26, 35, 0.94)
+    fill rgba(ra-bg-node, 0.94)
     stroke var(--ra-success)
   .ra-modcanvas-node.is-hot &
     stroke var(--ra-accent-light)
@@ -104,7 +99,7 @@
 .ra-modcanvas-node__hit
   fill transparent
   .ra-modcanvas-node__header:hover &
-    fill rgba(94, 114, 228, 0.1)
+    fill rgba(ra-accent, 0.1)
 
 .ra-modcanvas-node__name
   fill var(--ra-text-main)
@@ -125,10 +120,10 @@
 
 .ra-modcanvas-uml__link
   fill none
-  stroke rgba(138, 150, 168, 0.45)
+  stroke rgba(ra-text-muted, 0.45)
   stroke-width 1.1
   &.is-inherits
-    stroke var(--ra-cyan)
+    stroke var(--ra-success)
     stroke-width 1.6
 
 .ra-modcanvas-uml__class
@@ -142,7 +137,7 @@
   stroke-width 1.1
 
 .ra-modcanvas-uml__head
-  fill rgba(45, 206, 137, 0.14)
+  fill rgba(ra-success, 0.14)
 
 .ra-modcanvas-uml__name
   fill var(--ra-text-main)
@@ -161,3 +156,23 @@
   font-size 10px
   font-style italic
   pointer-events none
+
+// The whole application on page 5: the same boxes, seen from further away
+
+.ra-appgraph
+  .ra-modcanvas__col-label
+    font-size 40px
+    letter-spacing 0
+  .ra-modcanvas-node.is-expanded .ra-modcanvas-node__name
+    font-size 18px
+  // the lines run behind the classes and have to be seen between them
+  .ra-modcanvas-node.is-expanded .ra-modcanvas-node__frame
+    fill rgba(ra-bg-node, 0.35)
+  .ra-modcanvas__link.is-inherits
+    stroke var(--ra-success)
+    stroke-opacity 0.5
+
+.ra-appgraph__hot
+  pointer-events none
+  .ra-modcanvas__link
+    vector-effect non-scaling-stroke

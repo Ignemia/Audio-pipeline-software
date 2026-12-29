@@ -3,10 +3,16 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Simply Voice — Interactive Architecture & Planning Deck</title>
+    <title>%DECK_TITLE%</title>
   </head>
   <body>
-    <div id="ra-deck-root"></div>
+    <div id="ra-deck-root">
+      <p>
+        If this text stays, the browser did not run the page: it blocks scripts in a file that was
+        opened directly. Serve the folder instead, for example with
+        "py -m http.server -d docs/plans", and open http://localhost:8000.
+      </p>
+    </div>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>
