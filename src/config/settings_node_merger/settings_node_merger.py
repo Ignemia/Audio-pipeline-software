@@ -108,7 +108,7 @@ class SettingsNodeMerger:
                 if domain is None:
                     continue
                 control_path = ImportReportPaths.s_Join(path, control_key)
-                outcome = ImportValueClassifier.s_Classify(
+                outcome = ImportValueClassifier.s_ClassifyAndRecord(
                     domain, entry[control_key], control_path, report, refusals.get(control_key, "")
                 )
                 if outcome.m_is_accepted():
@@ -131,7 +131,7 @@ class SettingsNodeMerger:
                 if domain is None:
                     report.m_reject(field_path, raw_value, SettingsImportConstants.MSG_UNKNOWN_KEY)
                     continue
-                outcome = ImportValueClassifier.s_Classify(
+                outcome = ImportValueClassifier.s_ClassifyAndRecord(
                     domain, raw_value, field_path, report, refusals.get(key, "")
                 )
                 if outcome.m_is_accepted():

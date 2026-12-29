@@ -12,7 +12,7 @@ class ImportValueClassifier:
     """The same answer and the same report line for a value of any section."""
 
     @staticmethod
-    def s_Classify(
+    def s_ClassifyAndRecord(
         domain: IImportFieldDomain,
         raw: object,
         path: str,

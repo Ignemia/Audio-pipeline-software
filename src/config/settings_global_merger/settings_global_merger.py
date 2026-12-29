@@ -45,7 +45,7 @@ class SettingsGlobalMerger:
                 if domain is None:
                     report.m_reject(path, raw_value, SettingsImportConstants.MSG_UNKNOWN_KEY)
                     continue
-                outcome = ImportValueClassifier.s_Classify(domain, raw_value, path, report)
+                outcome = ImportValueClassifier.s_ClassifyAndRecord(domain, raw_value, path, report)
                 if not outcome.m_is_accepted():
                     continue
                 upd_res = merged.m_with_updates({key: outcome.m_get_value()})
