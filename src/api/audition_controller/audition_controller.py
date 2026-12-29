@@ -24,6 +24,7 @@ from src.dsp_graph import (
     AuditionConstants,
     AuditionMode,
     AuditionSelection,
+    GraphConstants,
     INodeGraphView,
 )
 
@@ -115,7 +116,7 @@ class AuditionController(BaseApiController):
             for node_id in normalized:
                 if self.__m_graph.m_get_node(node_id).m_is_err():
                     return ServiceResult.s_Err(
-                        f"Node '{node_id}' not found in graph",
+                        GraphConstants.MSG_NODE_NOT_FOUND,
                         code=StatusCode.NOT_FOUND,
                     )
 

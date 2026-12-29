@@ -29,7 +29,7 @@ from src.dsp_core import (
     ServiceResult,
     StatusCode,
 )
-from src.dsp_graph import INodeGraphView
+from src.dsp_graph import GraphConstants, INodeGraphView
 
 
 class NodeController(BaseApiController):
@@ -99,7 +99,7 @@ class NodeController(BaseApiController):
             node = res.m_get_data()
             if res.m_is_err() or node is None:
                 return ServiceResult.s_Err(
-                    f"Node '{node_id}' not found", code=StatusCode.NOT_FOUND
+                    GraphConstants.MSG_NODE_NOT_FOUND, code=StatusCode.NOT_FOUND
                 )
             return ServiceResult.s_Ok(
                 Api_Serialize_Node_State(node), ControllerConstants.MSG_NODE_RETRIEVED
@@ -125,7 +125,7 @@ class NodeController(BaseApiController):
             node = res.m_get_data()
             if res.m_is_err() or node is None:
                 return ServiceResult.s_Err(
-                    f"Node '{node_id}' not found", code=StatusCode.NOT_FOUND
+                    GraphConstants.MSG_NODE_NOT_FOUND, code=StatusCode.NOT_FOUND
                 )
 
             request_res = NodeUpdateRequest.s_Parse(payload)

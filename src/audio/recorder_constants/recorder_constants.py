@@ -72,6 +72,7 @@ class RecorderConstants:
     )
     MSG_NOT_RECORDING: str = "Nothing is being recorded"
     MSG_NOT_FOUND: str = "This recording does not exist any more"
+    MSG_TRACK_NOT_FOUND: str = "This recording has no such track"
     MSG_INVALID_ID: str = "This recording does not exist"
     MSG_STARTED: str = "The recording has started"
     MSG_STOPPED: str = "The recording is saved"

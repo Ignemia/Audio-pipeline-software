@@ -14,6 +14,7 @@ from src.audio import (
     AudioEngineService,
     DeviceDiscoveryService,
     DualTrackRecorderService,
+    RecorderConstants,
     RecordingLibrary,
     RecordingManifest,
     RecordingManifestKeys,
@@ -260,7 +261,7 @@ class RecordingController(BaseApiController):
             track = TrackKind.s_TryFromStr(track_name)
             if track is None:
                 return ServiceResult.s_Err(
-                    f"Track '{track_name}' not found",
+                    RecorderConstants.MSG_TRACK_NOT_FOUND,
                     code=StatusCode.NOT_FOUND,
                 )
             return self.__m_library.m_get_audio_file_path(recording_id=rec_id, track=track)

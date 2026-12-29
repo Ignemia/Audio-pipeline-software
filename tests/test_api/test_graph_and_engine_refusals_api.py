@@ -7,9 +7,11 @@ import pytest
 
 from src.api.api_response_keys import ApiResponseKeys
 from src.api.controller_constants import ControllerConstants
+from src.audio import RecorderConstants
+from src.common import RuntimeEnvironmentMode
 from src.config import SettingsSchemaConstants
 from src.config.graph_edge_parser_constants import GraphEdgeParserConstants
-from src.dsp_graph.audition_constants import AuditionConstants
+from src.dsp_graph import AuditionConstants, GraphConstants
 from tests.support.api_harness import ApiHarness
 
 EDGES = "/api/graph/edges"
@@ -40,7 +42,11 @@ class TestGraphAndEngineRefusalsApi:
     @pytest.mark.parametrize(
         ("method", "path", "body", "status", "message"),
         [
-            ("GET", "/api/nodes/ghost", None, 404, "Node 'ghost' not found"),
+            ("GET", "/api/nodes/ghost", None, 404, GraphConstants.MSG_NODE_NOT_FOUND),
+            (
+                "GET", "/api/recordings/rec_1/audio/side", None, 404,
+                RecorderConstants.MSG_TRACK_NOT_FOUND,
+            ),
             ("POST", EDGES, {}, 400, ControllerConstants.MSG_EDGES_LIST_REQ),
             ("POST", EDGES, {"edges": "gate"}, 400, ControllerConstants.MSG_EDGES_LIST_REQ),
             ("POST", EDGES, {"edges": ["gate"]}, 400, ControllerConstants.MSG_EDGE_OBJ_REQ),
@@ -88,6 +94,23 @@ class TestGraphAndEngineRefusalsApi:
             raise
         finally:
             pass
+
+    def test_unknown_filter_is_refused_without_its_id(self, tmp_path: Path) -> None:
+        """Without --test-env a change or a Solo of an unknown filter names no internal id."""
+        harness = ApiHarness(
+            tmp_path / "full_cfg", tmp_path / "full_rec", RuntimeEnvironmentMode.FULL_WORKSTATION
+        )
+        try:
+            for method, path, body in (
+                ("PUT", "/api/nodes/ghost", {}),
+                ("POST", AUDITION, {"selected_node_ids": ["ghost"]}),
+            ):
+                code, reply = harness.m_request_json(method, path, body)
+                assert (code, reply["message"]) == (404, GraphConstants.MSG_NODE_NOT_FOUND)
+        except Exception:
+            raise
+        finally:
+            harness.m_shutdown()
 
     def test_audition_query_returns_the_selection_in_force(self) -> None:
         """GET returns what the last POST selected."""
