@@ -12,6 +12,7 @@ from typing import Any
 from src.common import PeriodicWorker
 from src.diagnostics.diagnostics_constants import DiagnosticsConstants
 from src.diagnostics.enums import RuntimeEventCategory
+from src.diagnostics.first_error_log import FirstErrorLog
 from src.diagnostics.process_load_sample import ProcessLoadSample
 from src.diagnostics.runtime_log import RuntimeLog
 from src.visualizer import ITelemetryPacketSource
@@ -45,6 +46,7 @@ class TelemetryTraceRecorder:
             self.__m_size: int = 0
             self.__m_capped: bool = False
             self.__m_last_stamp: int = -1
+            self.__m_errors: FirstErrorLog = FirstErrorLog(RuntimeEventCategory.PROBE)
             self.__m_worker: PeriodicWorker = PeriodicWorker(
                 self.THREAD_NAME, 1.0 / max(0.1, rate_hz), self.__m_record_latest
             )
@@ -77,7 +79,8 @@ class TelemetryTraceRecorder:
                 self.__m_recent.append(record)
             self.__m_write_line(record)
             return True
-        except Exception:
+        except Exception as exc:
+            self.__m_errors.m_report("The telemetry trace could not record a packet", exc)
             return False
         finally:
             pass

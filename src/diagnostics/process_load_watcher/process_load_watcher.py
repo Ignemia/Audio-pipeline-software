@@ -49,7 +49,7 @@ class ProcessLoadWatcher(IProbeWatcher):
                 log(f"{text}: {sample.m_cpu_pct} % of one core", engine, threads=sample.m_threads)
                 logged += 1
             return logged
-        except Exception:
-            return 0
+        except Exception as exc:
+            raise RuntimeError(f"Process load could not be watched: {exc}") from exc
         finally:
             pass

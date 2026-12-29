@@ -41,7 +41,7 @@ class DeviceFactsWatcher(IProbeWatcher):
             self.__m_facts = facts
             RuntimeLog.s_Info("audio devices changed", category, changed=changed)
             return 1
-        except Exception:
-            return 0
+        except Exception as exc:
+            raise RuntimeError(f"Audio devices could not be watched: {exc}") from exc
         finally:
             pass

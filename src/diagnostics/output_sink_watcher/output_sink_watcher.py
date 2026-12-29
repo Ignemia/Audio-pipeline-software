@@ -130,7 +130,7 @@ class OutputSinkWatcher(IProbeWatcher):
                     logged += 1
             self.__m_outputs = outputs
             return logged
-        except Exception:
-            return 0
+        except Exception as exc:
+            raise RuntimeError(f"Output sinks could not be watched: {exc}") from exc
         finally:
             pass

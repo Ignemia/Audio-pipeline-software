@@ -40,7 +40,7 @@ class DeadlineWatcher(IProbeWatcher):
                 headroom_pct=packet.m_headroom_pct,
             )
             return 1
-        except Exception:
-            return 0
+        except Exception as exc:
+            raise RuntimeError(f"Deadline misses could not be read: {exc}") from exc
         finally:
             pass
