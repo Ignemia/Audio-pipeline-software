@@ -4,10 +4,11 @@ import io
 import json
 import sys
 from pathlib import Path
+from unittest.mock import Mock
 
 import pytest
 
-from src.dsp_cli import CliExitCode, NodeCliRunner
+from src.dsp_cli import CliConstants, CliExitCode, NodeCliRunner
 from src.dsp_nodes.aec import AecParamKeys, EchoCancellationNode
 from src.dsp_nodes.gate import GateParamKeys, NoiseGateNode
 from tests.support import SampleAudio
@@ -99,6 +100,22 @@ class TestRunnerErrorExitCodes:
             assert NodeCliRunner.s_Run(NoiseGateNode, args, GateParamKeys) == CliExitCode.OK
             console.flush()
             assert b"??.wav" in captured.getvalue()
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_node_that_crashes_is_a_processing_error(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+    ) -> None:
+        """A node whose blocks come back dry after an exception writes no file and exits 5."""
+        try:
+            crash = Mock(side_effect=ValueError("boom"))
+            monkeypatch.setattr(NoiseGateNode, "m_process_core", crash)
+            code = NodeCliRunner.s_Run(NoiseGateNode, self.__m_args(tmp_path, []), GateParamKeys)
+            assert code == CliExitCode.PROCESSING
+            assert CliConstants.MSG_NODE_FAILED in capsys.readouterr().err
+            assert not (tmp_path / "out.wav").exists()
         except Exception:
             raise
         finally:

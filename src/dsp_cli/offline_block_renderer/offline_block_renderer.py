@@ -58,6 +58,13 @@ class OfflineBlockRenderer:
                 data = res.m_get_data()
                 if res.m_is_err() or data is None:
                     return ServiceResult.s_Err(res.m_get_message(), code=res.m_get_code())
+                fault = node.m_get_fault_state()
+                if fault.m_get_total_failures() > 0:  # m_process gave those blocks back dry
+                    return ServiceResult.s_Err(
+                        f"{CliConstants.MSG_NODE_FAILED}: {fault.m_get_total_failures()} blocks, "
+                        f"last: {fault.m_get_last_error()}",
+                        code=StatusCode.ERROR,
+                    )
                 out_channels.append(data)
                 telemetry.append(node.m_get_telemetry().m_to_dict())
             return ServiceResult.s_Ok(

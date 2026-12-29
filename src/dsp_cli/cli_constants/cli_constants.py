@@ -71,6 +71,7 @@ class CliConstants:
     MSG_RATE_UNSUPPORTED: str = "Sample rate is outside the node-supported range"
     MSG_REF_RATE_MISMATCH: str = "Reference sample rate differs from input"
     MSG_NON_FINITE: str = "Node produced non-finite samples"
+    MSG_NODE_FAILED: str = "Node failed while processing"
     MSG_REF_MISSING_WARNING: str = (
         "Node expects a reference signal (-r) but none was given; audio passes through unprocessed"
     )
