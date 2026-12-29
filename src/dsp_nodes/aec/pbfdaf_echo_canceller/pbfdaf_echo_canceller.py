@@ -275,7 +275,7 @@ class PbfdafEchoCanceller:
         finally:
             pass
 
-    def __m_process_hop(
+    def m_process_hop(
         self,
         mic_hop: np.ndarray,
         ref_hop: np.ndarray,
@@ -413,56 +413,5 @@ class PbfdafEchoCanceller:
             return self.__m_erle_db
         except Exception as exc:
             raise RuntimeError(f"PBFDAF 128-frame failed: {exc}") from exc
-        finally:
-            pass
-
-    def m_process_block(
-        self,
-        mic_blk: np.ndarray,
-        aligned_ref: np.ndarray,
-        step_size: float,
-        divergence_guard: bool,
-        err_out: np.ndarray,
-        echo_out: np.ndarray,
-        dtd: DoubleTalkDetector,
-        has_ref: bool,
-    ) -> float:
-        """Run PBFDAF across arbitrary multiples/sub-multiples of 128 samples."""
-        try:
-            block_length = int(mic_blk.shape[0])
-            blk = AecConstants.PBFDAF_BLOCK_SIZE
-            if block_length == blk:
-                return self.__m_process_hop(
-                    mic_blk,
-                    aligned_ref,
-                    step_size,
-                    divergence_guard,
-                    err_out,
-                    echo_out,
-                    dtd=dtd,
-                    has_ref=has_ref,
-                )
-
-            offset = 0
-            last_erle = self.__m_erle_db
-            while offset + blk <= block_length:
-                last_erle = self.__m_process_hop(
-                    mic_blk[offset : offset + blk],
-                    aligned_ref[offset : offset + blk],
-                    step_size,
-                    divergence_guard,
-                    err_out[offset : offset + blk],
-                    echo_out[offset : offset + blk],
-                    dtd=dtd,
-                    has_ref=has_ref,
-                )
-                offset += blk
-            if offset < block_length:
-                rest = slice(offset, block_length)
-                np.copyto(err_out[rest], mic_blk[rest], casting="unsafe")
-                echo_out[rest] = DspConstants.ZERO
-            return last_erle
-        except Exception as exc:
-            raise RuntimeError(f"PBFDAF block failed: {exc}") from exc
         finally:
             pass

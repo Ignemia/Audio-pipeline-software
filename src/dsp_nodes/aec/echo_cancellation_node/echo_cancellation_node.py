@@ -382,9 +382,9 @@ class EchoCancellationNode(
                     self.__m_dtd.m_reset()
                     self.__m_post.m_notify_linear_reset()
                     echo_hop.fill(DspConstants.ZERO)
-                erle_db = self.__m_pbfdaf.m_process_block(
-                    mic_blk=mic_hop,
-                    aligned_ref=aligned_hop,
+                erle_db = self.__m_pbfdaf.m_process_hop(
+                    mic_hop=mic_hop,
+                    ref_hop=aligned_hop,
                     step_size=self.__m_cfg.m_step_size,
                     divergence_guard=self.__m_cfg.m_divergence_guard,
                     err_out=error_hop,
@@ -396,11 +396,11 @@ class EchoCancellationNode(
                 np.copyto(error_hop, mic_hop, casting="unsafe")
                 echo_hop.fill(DspConstants.ZERO)
 
-            derev_db = self.__m_post.m_process_block(
-                err_blk=error_hop,
-                echo_est=echo_hop,
+            derev_db = self.__m_post.m_process_hop(
+                err_hop=error_hop,
+                echo_hop=echo_hop,
                 aec_active=(aec_on and self.__m_ref_active),
-                out_blk=out_hop,
+                out_hop=out_hop,
                 stft_required=aec_on,
                 dtd_active=self.__m_dtd.m_is_double_talk(),
                 aligned_ref=(aligned_hop if aec_on else None),

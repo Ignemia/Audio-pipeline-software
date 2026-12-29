@@ -328,11 +328,11 @@ class TestAecRecoveryAndHowl:
             out_blk = np.zeros(128, dtype=np.float32)
             outs: list[np.ndarray] = []
             for idx in range(0, len(ref_sig), 128):
-                post.m_process_block(
-                    err_blk=err_sig[idx : idx + 128],
-                    echo_est=zero_echo,
+                post.m_process_hop(
+                    err_hop=err_sig[idx : idx + 128],
+                    echo_hop=zero_echo,
                     aec_active=True,
-                    out_blk=out_blk,
+                    out_hop=out_blk,
                     stft_required=True,
                     dtd_active=False,
                     aligned_ref=ref_sig[idx : idx + 128],
