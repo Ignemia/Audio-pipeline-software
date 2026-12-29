@@ -6,7 +6,7 @@ import type { MonitorTarget, OutputRoutingPayload, ServerAudioDevice, SinkStatus
 import { unreadText, type ReadOutcome } from './deviceOptions';
 import { showToast } from './toast';
 import { record, recordOrNull, text } from './apiValues';
-import { apiCall, dataOf, failureText, fetchData, isSuccess, messageOf, REFUSED_TEXT } from './wsHttp';
+import { acceptedData, apiCall, failureText, fetchData, messageOf, REFUSED_TEXT } from './wsHttp';
 import { bridge } from './wsState';
 
 
@@ -91,8 +91,8 @@ export async function putOutputRouting(patch: OutputRoutingPayload): Promise<boo
   routingChanges += 1;
   try {
     const res = await apiCall('PUT', API_PATHS.outputRouting, patch);
-    const data = dataOf(res);
-    if (!res.ok || !isSuccess(res) || !data) {
+    const data = acceptedData(res);
+    if (!data) {
       showToast(`The output was not changed. ${messageOf(res, REFUSED_TEXT)}`, 'error', TOAST_LONG_MS);
       return false;
     }
@@ -166,8 +166,8 @@ export async function refreshOutputRouting(): Promise<boolean> {
 export async function refreshDevices(): Promise<boolean> {
   try {
     const res = await apiCall('POST', API_PATHS.devicesRefresh, {});
-    const data = dataOf(res);
-    if (!res.ok || !isSuccess(res) || !data) {
+    const data = acceptedData(res);
+    if (!data) {
       showToast(`The device list was not refreshed. ${messageOf(res, REFUSED_TEXT)}`, 'error', TOAST_LONG_MS);
       return false;
     }

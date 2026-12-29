@@ -16,7 +16,7 @@ export async function initBridge(): Promise<boolean> {
   bridge.isHydrating = true;
   try {
     const res = await apiCall('GET', API_PATHS.health);
-    if (!res.ok || !isSuccess(res)) throw new Error('Backend unhealthy');
+    if (!isSuccess(res)) throw new Error('Backend unhealthy');
     bridge.online = true;
     if (!stopDeviceWatch) stopDeviceWatch = initMonitorOutputWatcher();
     await loadServerDevices();

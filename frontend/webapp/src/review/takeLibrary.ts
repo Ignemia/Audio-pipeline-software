@@ -1,7 +1,7 @@
 // The recorded takes of Compare: read the list, open one of them, delete one, and leave.
 import { API_PATHS } from '../constants/apiPaths.ts';
 import type { RecordingTake } from '../types/review';
-import { apiCall, fetchData } from '../workstation/wsHttp.ts';
+import { apiCall, fetchData, isSuccess } from '../workstation/wsHttp.ts';
 import { comparePlayer } from './comparePlayer.ts';
 import { review } from './reviewState.ts';
 
@@ -75,12 +75,12 @@ export async function deleteTake(recId: string): Promise<boolean> {
   const ownVisit = visit;
   try {
     const res = await apiCall('DELETE', `${API_PATHS.recordings}/${encodeURIComponent(recId)}`);
-    if (res.ok) {
+    if (isSuccess(res)) {
       if (review.selectedTake?.recording_id === recId) closeTake();
       const isListed = await loadTakeList();
       if (isListed && !review.selectedTake && ownVisit === visit) await chooseTake(null);
     }
-    return res.ok;
+    return isSuccess(res);
   } catch {
     return false;
   }

@@ -18,7 +18,7 @@ export async function exportSettings(): Promise<boolean> {
   try {
     const res = await apiCall('GET', API_PATHS.settingsExport);
     const data = dataOf(res);
-    if (!res.ok || !isSuccess(res) || !data || !data.document) {
+    if (!isSuccess(res) || !data || !data.document) {
       showToast(SettingsTransferConstants.TOASTS.exportFailed.replace('{reason}', messageOf(res, 'the app refused the export')), 'error', TOAST_NORMAL_MS);
       return false;
     }
@@ -63,7 +63,7 @@ export async function importSettingsFile(file: File | null): Promise<boolean> {
     }
     ui.importReport = record(data.report);
     ui.importReportOpen = true;
-    if (!res.ok || !isSuccess(res)) {
+    if (!isSuccess(res)) {
       const reason = messageOf(res, 'the settings file was refused');
       if (data.live_applied === true) {
         await applyReplacedSettings(data);

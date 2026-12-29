@@ -7,7 +7,7 @@ import { postProfileChoice, requestProfiles, type UsageProfile } from './profile
 import { pollServerState } from './statePoll';
 import { showToast } from './toast';
 import { openAppTab } from './useAppTab';
-import { dataOf, isSuccess, messageOf } from './wsHttp';
+import { acceptedData, isSuccess, messageOf } from './wsHttp';
 
 export const PROFILE_SKIPPED = 'skipped';
 
@@ -69,7 +69,7 @@ export async function applyProfile(id: string, earbuds: boolean): Promise<boolea
   profileStore.busy = true;
   try {
     const res = await postProfileChoice({ profile: id, earbuds });
-    const data = isSuccess(res) ? dataOf(res) : null;
+    const data = acceptedData(res);
     if (!data) {
       showToast(messageOf(res, 'The profile could not be applied'), 'error', TOAST_LONG_MS);
       return false;

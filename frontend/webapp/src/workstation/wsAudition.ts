@@ -110,7 +110,7 @@ async function sendAudition(request: number, payload: Record<string, unknown>, w
   try {
     const res = await apiCall('POST', API_PATHS.audition, payload);
     const isNewest = request === newestRequest;
-    if (!res.ok || !isSuccess(res)) return isNewest && takeBack(messageOf(res, REFUSED_TEXT));
+    if (!isSuccess(res)) return isNewest && takeBack(messageOf(res, REFUSED_TEXT));
     const data = dataOf(res);
     const audition = data ? {
       mode: auditionModeOf(data.mode, wanted.audition.mode ?? 'output'),

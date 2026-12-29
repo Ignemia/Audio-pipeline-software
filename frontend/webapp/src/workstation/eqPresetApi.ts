@@ -73,7 +73,7 @@ export function parseLibrary(data: unknown): EqPresetLibrary | null {
 async function requestLibrary(method: string, path: string, body?: unknown): Promise<LibraryReply> {
   try {
     const res = await apiCall(method, path, body);
-    if (!res.ok || !isSuccess(res)) return { ok: false, error: messageOf(res, PRESET_TEXT.requestFailed) };
+    if (!isSuccess(res)) return { ok: false, error: messageOf(res, PRESET_TEXT.requestFailed) };
     const data = dataOf(res);
     const library = parseLibrary(data);
     if (!library) return { ok: false, error: PRESET_TEXT.badReply };

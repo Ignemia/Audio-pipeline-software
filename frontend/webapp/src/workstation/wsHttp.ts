@@ -31,11 +31,20 @@ export function dataOf(result: ApiResult): Record<string, unknown> | null {
   return d && typeof d === 'object' ? (d as Record<string, unknown>) : null;
 }
 
+/** True when the app did what the request asked for: the one rule for every answer. */
+export function isSuccess(result: ApiResult): boolean {
+  return result.ok && Boolean(result.json?.success);
+}
+
+/** The data of an answer that says yes; null for a refusal and for a yes without data. */
+export function acceptedData(result: ApiResult): Record<string, unknown> | null {
+  return isSuccess(result) ? dataOf(result) : null;
+}
+
 /** The data of one read; null when the app refuses, sends none or does not answer. */
 export async function fetchData(path: string): Promise<Record<string, unknown> | null> {
   try {
-    const res = await apiCall('GET', path);
-    return res.ok && isSuccess(res) ? dataOf(res) : null;
+    return acceptedData(await apiCall('GET', path));
   } catch {
     return null;
   }
@@ -49,11 +58,6 @@ export function errorText(err: unknown): string {
 /** Why an action failed, in words for the user: a request that nothing answers throws a TypeError. */
 export function failureText(err: unknown): string {
   return err instanceof TypeError ? NO_ANSWER_PREVIEW_TOAST : errorText(err);
-}
-
-/** True when the app says the request worked. */
-export function isSuccess(result: ApiResult): boolean {
-  return Boolean(result.json && result.json.success);
 }
 
 /** Stands in for the reason when the app gives none. */

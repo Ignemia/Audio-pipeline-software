@@ -96,7 +96,7 @@ export async function toggleMonitor(): Promise<boolean> {
       await player.prepareAudioContext();
     }
     const res = await apiCall('POST', API_PATHS.monitor, { enabled: nextEnabled });
-    if (!res.ok || !isSuccess(res)) {
+    if (!isSuccess(res)) {
       if (nextEnabled) await player.stop();
       bridge.monitorEnabled = false;
       syncPlayerFlag();
@@ -155,7 +155,7 @@ export async function toggleRecord(): Promise<boolean> {
   if (!bridge.isRecording) {
     try {
       const res = await apiCall('POST', `${API_PATHS.recordings}/start`, {});
-      if (!res.ok || !isSuccess(res)) {
+      if (!isSuccess(res)) {
         showToast(`The recording did not start. ${messageOf(res, REFUSED_TEXT)}`, 'error');
         return false;
       }
@@ -179,7 +179,7 @@ export async function toggleRecord(): Promise<boolean> {
     await refreshRecordingCount();
     syncPlayerFlag();
     const d = dataOf(res);
-    if (res.ok && isSuccess(res) && d) {
+    if (isSuccess(res) && d) {
       const href = compareHash(String(d.recording_id));
       reviewHref.value = href;
       const saved = heardNameOf(d.audition_mode, d.selected_node_ids, d.audition_label);

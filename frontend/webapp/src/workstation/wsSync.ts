@@ -16,7 +16,7 @@ import { onGraphTopologyChanged } from './wsAudition';
 import { micDeviceIndex } from './micDevices';
 import { showToast } from './toast';
 import { isAncEdge } from './wireGeometry';
-import { apiCall, dataOf, isSuccess, messageOf, REFUSED_TEXT } from './wsHttp';
+import { apiCall, dataOf, fetchData, isSuccess, messageOf, REFUSED_TEXT } from './wsHttp';
 import {
   activeNodes,
   bridge,
@@ -71,13 +71,7 @@ export async function refreshEqResponse(): Promise<void> {
   eqResponse.value = null;
   eqResponseFailed.value = false;
   if (!bridge.online) return;
-  let data: Record<string, unknown> | null = null;
-  try {
-    const res = await apiCall('GET', `${API_PATHS.nodes}/eq`);
-    if (res.ok) data = dataOf(res);
-  } catch {
-    data = null; // the plot then shows the points and says that the curve is missing
-  }
+  const data = await fetchData(`${API_PATHS.nodes}/eq`); // without it the plot shows the points and says so
   if (serial !== eqResponseSerial) return;
   if (!eqResponse.value) takeEqResponse(data);
 }
@@ -101,7 +95,7 @@ export async function syncGlobalSettings(payload: GlobalSyncPayload): Promise<bo
     const { input_device_index: deviceIndex, ...body }: GlobalSyncPayload = payload;
     if (typeof deviceIndex === 'number' && !Number.isNaN(deviceIndex)) Object.assign(body, { input_device_index: deviceIndex });
     const res = await apiCall('PUT', API_PATHS.global, body);
-    if (!res.ok || !isSuccess(res)) {
+    if (!isSuccess(res)) {
       showToast(`The setting was not saved. ${messageOf(res, REFUSED_TEXT)}`, 'error');
       return false;
     }
@@ -143,7 +137,7 @@ export async function syncLayout(payload: Record<string, unknown>): Promise<bool
   if (!bridge.online || bridge.isHydrating) return false;
   try {
     const res = await apiCall('PUT', API_PATHS.layout, payload);
-    return res.ok;
+    return isSuccess(res);
   } catch {
     return false;
   }
@@ -203,7 +197,7 @@ export async function syncFullSettingsSnapshot(): Promise<boolean> {
       ui: { window_width: windowSize.width, window_height: windowSize.height },
     };
     const res = await apiCall('PUT', API_PATHS.settings, { settings: docPayload });
-    if (!res.ok || !isSuccess(res)) {
+    if (!isSuccess(res)) {
       showToast(`The settings were not saved. ${messageOf(res, REFUSED_TEXT)}`, 'error');
       return false;
     }
@@ -228,7 +222,7 @@ export async function syncGraphEdges(
         edges: edgesPayload(graphEdges.value),
         active_nodes: Array.from(activeNodes),
       });
-      if (res.ok && isSuccess(res)) return true;
+      if (isSuccess(res)) return true;
       showToast(`The wiring was not changed. ${messageOf(res, REFUSED_TEXT)}`, 'error');
       return false;
     } catch {
@@ -249,7 +243,7 @@ export async function syncGraphEdges(
 async function putNodeParams(nodeId: NodeId, body: Record<string, unknown>): Promise<boolean> {
   try {
     const res = await apiCall('PUT', `${API_PATHS.nodes}/${encodeURIComponent(nodeId)}`, body);
-    if (!res.ok) {
+    if (!isSuccess(res)) {
       showToast(`${NODE_CATALOG_META[nodeId].title} was not changed. ${messageOf(res, REFUSED_TEXT)}`, 'error');
       return false;
     }
@@ -343,7 +337,7 @@ export async function syncLoopbackDevice(deviceId: string, enabled = true): Prom
   if (!bridge.online) return false;
   try {
     const res = await apiCall('POST', API_PATHS.audioLoopback, { device_id: deviceId || DEFAULT_SPEAKER_ID, enabled: Boolean(enabled) });
-    if (!res.ok) {
+    if (!isSuccess(res)) {
       showToast(`The speaker for the echo cancellation was not changed. ${messageOf(res, REFUSED_TEXT)}`, 'error');
       return false;
     }
@@ -375,7 +369,7 @@ export async function calibrateGateRoomFloor(): Promise<boolean> {
   bridge.calibrating = true;
   try {
     const res = await apiCall('POST', `${API_PATHS.nodes}/gate/calibrate`, {});
-    if (!res.ok) {
+    if (!isSuccess(res)) {
       showToast(`The room was not calibrated. ${messageOf(res, REFUSED_TEXT)}`, 'error');
       return false;
     }

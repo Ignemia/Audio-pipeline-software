@@ -16,7 +16,7 @@ export async function resetAllSettings(): Promise<boolean> {
   try {
     const res = await apiCall('POST', API_PATHS.settingsReset, {});
     const data = dataOf(res);
-    if (!res.ok || !isSuccess(res) || !data) {
+    if (!isSuccess(res) || !data) {
       showToast(`The settings were not reset. ${messageOf(res, REFUSED_TEXT)}`, 'error');
       return false;
     }
