@@ -10,6 +10,8 @@ Object.assign(page, { hidden: false, getElementById: () => null, querySelector: 
 let repeats = new FakeTimers();
 let waits = new FakeTimers();
 let frames: (() => void)[] = [];
+let nowMs = 1000; // the page's clock: with the real one a slow start would age the values
+performance.now = () => nowMs;
 Object.assign(globalThis, { document: page, EventSource: FakeEventSource });
 Object.assign(window, {
   setTimeout: (run: () => void, delayMs: number) => waits.set(run, delayMs),
@@ -128,9 +130,7 @@ test('a lost stream is replaced by asking until packets come again', async () =>
   assert.deepEqual(repeats.delays(), [DSP_HEALTH_POLL_MS]);
 });
 
-test('the last packet of a stopped engine, sent again and again, grows old', async (context) => {
-  let now = 1000;
-  context.mock.method(performance, 'now', () => now);
+test('the last packet of a stopped engine, sent again and again, grows old', async () => {
   const packet = { timestamp_ns: 5_000_000, total_dsp_us: 321, node_metrics: {} };
   answers[SNAPSHOT] = { data: packet };
   await initBridge();
@@ -139,7 +139,7 @@ test('the last packet of a stopped engine, sent again and again, grows old', asy
   assert.equal(liveTelemetry.value?.total_dsp_us, 321);
   for (const timestamp_ns of [packet.timestamp_ns, packet.timestamp_ns + 1]) {
     answers[SNAPSHOT] = { data: { ...packet, timestamp_ns } };
-    now += TELEMETRY_STALE_MS + 1;
+    nowMs += TELEMETRY_STALE_MS + 1;
     repeats.elapse(TELEMETRY_POLL_MS, false);
     await settle();
     checkTelemetryAge();
@@ -205,15 +205,13 @@ test('each poll also asks what noise removal and the virtual input do', async ()
   }
 });
 
-test('values are live only while packets keep coming', async (context) => {
-  let now = 1000;
-  context.mock.method(performance, 'now', () => now);
+test('values are live only while packets keep coming', async () => {
   await initBridge();
   sendPacket({ total_dsp_us: 100 });
   draw();
   checkTelemetryAge();
   assert.equal(liveTelemetry.value?.total_dsp_us, 100);
-  now += TELEMETRY_STALE_MS + 1;
+  nowMs += TELEMETRY_STALE_MS + 1;
   checkTelemetryAge();
   assert.equal(liveTelemetry.value, null);
   sendPacket({ total_dsp_us: 200 });
