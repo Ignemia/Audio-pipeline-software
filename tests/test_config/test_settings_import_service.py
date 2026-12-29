@@ -1,5 +1,7 @@
 """The report of an import that the live audio refuses or that cannot merge a section."""
 
+import json
+
 import pytest
 
 from src.config import (
@@ -116,6 +118,24 @@ class TestSettingsImportService:
             assert result.m_get_message().startswith(
                 SettingsImportConstants.MSG_VERSION_CHECK_FAILED
             )
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_a_number_json_cannot_hold_is_reported_as_text(self) -> None:
+        """1e999 is read as infinity; the answer must still be valid JSON."""
+        try:
+            report = SettingsImportReport()
+
+            TolerantSettingsLoader().m_load(
+                json.loads('{"nodes": {"gate": {"params": {"thresh": 1e999}}}}'),
+                DefaultSettingsFactory.s_CreateDefaultDocument(),
+                report,
+            )
+
+            answer = json.dumps(report.m_to_dict(), allow_nan=False)
+            assert '"inf"' in answer
         except Exception:
             raise
         finally:

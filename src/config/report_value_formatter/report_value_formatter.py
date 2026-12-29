@@ -1,5 +1,7 @@
 """Renders raw and merged values into report columns without leaking whole blobs."""
 
+import math
+
 from src.config.import_report_constants import ImportReportConstants
 from src.config.numeric_clamp_helper import NumericClampHelper
 
@@ -11,6 +13,8 @@ class ReportValueFormatter:
     def s_DescribeValue(raw: object) -> object:
         """Return a JSON-safe representation of one value for the report's from/to columns."""
         try:
+            if isinstance(raw, float) and not math.isfinite(raw):
+                return str(raw)  # Infinity and NaN are not JSON
             if raw is None or isinstance(raw, (bool, int, float)):
                 return raw
             return ReportValueFormatter.s_DescribeShape(raw)
