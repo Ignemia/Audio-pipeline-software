@@ -10,6 +10,7 @@ import ChoiceRow from '../ChoiceRow.vue';
 import HelpBtn from './HelpBtn.vue';
 import ParamChoice from './ParamChoice.vue';
 import ParamSlider from './ParamSlider.vue';
+import type { SliderSpec } from './sliderSpec';
 import SubTabs from './SubTabs.vue';
 import LimiterGuardCard from './LimiterGuardCard.vue';
 import LimiterLiveCard from './LimiterLiveCard.vue';
@@ -30,6 +31,10 @@ const reactionMode = computed(() => {
   if (props.nodeState.reactionMode) return settings.value.reactionMode;
   return settings.value.release <= LimiterUiConstants.FAST_RELEASE_MS + LimiterUiConstants.REACTION_GUESS_MARGIN_MS ? LimiterUiConstants.REACTION_FAST : LimiterUiConstants.REACTION_SMOOTH;
 });
+const ceilingSlider = computed((): SliderSpec => ({
+  id: 'val-lim-ceil', inputId: 'slider-lim-ceil', label: 'Maximum Scream Ceiling', help: 'lim_ceiling', value: ceil.value,
+  min: LimiterUiConstants.MIN_CEILING_DB, max: LimiterUiConstants.MAX_CEILING_DB, step: 0.1, text: `${ceil.value.toFixed(1)} dBFS`,
+}));
 const release = computed(() => settings.value.release);
 const lookahead = computed(() => settings.value.lookahead);
 const holdMs = computed(() => settings.value.holdMs);
@@ -45,11 +50,7 @@ const reactionLabel = computed(() => reactionText(reactionMode.value, release.va
         <LimiterGuardCard :ceiling="ceil" :lookahead="lookahead" :is-bypassed="settings.bypassed" />
       </template>
       <template #main>
-        <ParamSlider :slider="{
-          id: 'val-lim-ceil', inputId: 'slider-lim-ceil', label: 'Maximum Scream Ceiling', help: 'lim_ceiling',
-          value: ceil, min: LimiterUiConstants.MIN_CEILING_DB, max: LimiterUiConstants.MAX_CEILING_DB, step: 0.1,
-          text: `${ceil.toFixed(1)} dBFS`
-        }" @change="handleLimiterCeiling($event)">
+        <ParamSlider :slider="ceilingSlider" @change="handleLimiterCeiling($event)">
           <ChoiceRow class="ra-target-vol-pills ra-target-vol-pills--grid" button-class="ra-seg-opt-btn ra-seg-opt-btn--tinted" is-two-line
             aria-label="Maximum Scream Ceiling" :options="LimiterPresetUiCatalog.CEILING_CHIPS" :value="ceil" @change="handleLimiterCeiling($event)" />
         </ParamSlider>
@@ -72,11 +73,7 @@ const reactionLabel = computed(() => reactionText(reactionMode.value, release.va
     <SubTabs :type="type" :adv="adv">
       <template #live><LimiterLiveCard /></template>
       <template #levels>
-        <ParamSlider :slider="{
-          id: 'val-lim-ceil', label: 'Ceiling', help: 'lim_ceiling', value: ceil,
-          min: LimiterUiConstants.MIN_CEILING_DB, max: LimiterUiConstants.MAX_CEILING_DB, step: 0.1,
-          text: `${ceil.toFixed(1)} dBFS`
-        }" @change="nodeState.ceiling = $event" />
+        <ParamSlider :slider="{ ...ceilingSlider, label: 'Ceiling' }" @change="nodeState.ceiling = $event" />
         <ParamChoice label="True-Peak 4× ISP Guard" help="lim_true_peak" :text="truePeak ? 'Enabled' : 'Sample Only'"
           :options="[{ value: true, label: 'True-Peak On' }, { value: false, label: 'Off' }]" :value="truePeak"
           @change="applyPopupToggle('truePeak', $event)" />

@@ -3,18 +3,15 @@ import { computed } from 'vue';
 import { AecUiConstants } from '../../constants/aecUiConstants';
 import { DEFAULT_SPEAKER_ID } from '../../constants/pipelineDefaults';
 import type { NodeBaseState, NodeId } from '../../types/pipeline';
-import { audioDevices } from '../../workstation/audioDevices';
-import { deviceText } from '../../workstation/deviceText';
 import { settingsOf } from '../../workstation/nodeSettings';
 import { handleAecStrengthInput } from '../../workstation/aecDialog';
 import { applyPopupToggle } from '../../workstation/wsPopup';
 import AecDiagCard from './AecDiagCard.vue';
-import HelpBtn from './HelpBtn.vue';
+import AecReferenceCard from './AecReferenceCard.vue';
 import ParamChoice from './ParamChoice.vue';
 import ParamSlider from './ParamSlider.vue';
 import { nodeSlider } from './sliderSpec';
 import SubTabs from './SubTabs.vue';
-import { inputValue } from '../../workstation/inputEvents';
 import { liveMonitor } from '../../workstation/wsTransport';
 
 const props = defineProps<{ type: NodeId; nodeState: NodeBaseState; adv: boolean }>();
@@ -27,16 +24,34 @@ const delayMode = computed(() => (settings.value.delayMode === 'manual' ? 'manua
 const divGuard = computed(() => settings.value.divergenceGuard);
 const refDev = computed(() => settings.value.refDevice || DEFAULT_SPEAKER_ID);
 
-const refOptions = computed(() =>
-  audioDevices.playbackOutputs.map((dev) => {
-    const id = String(dev.endpoint_id || '');
-    return { id, label: deviceText(String(dev.name || id), Number(dev.sample_rate), dev.is_default) };
-  })
-);
-
 /** A time in milliseconds with its unit. */
 const formatMs = (value: number): string => `${value} ms`;
 
+/** A share in percent. */
+const formatPercent = (value: number): string => `${value}%`;
+
+const strengthSlider = computed(() => nodeSlider(
+  settings.value,
+  {
+    id: 'val-aec-strength',
+    label: 'AEC Cancellation Strength',
+    help: 'aec_strength',
+    key: 'aecStrength',
+    ...AecUiConstants.STRENGTH_SLIDER,
+  },
+  formatPercent,
+));
+const dereverbSlider = computed(() => nodeSlider(
+  settings.value,
+  {
+    id: 'val-aec-dereverb-str',
+    label: 'Dereverb Strength',
+    help: 'aec_dereverb',
+    key: 'dereverbStrength',
+    ...AecUiConstants.STRENGTH_SLIDER,
+  },
+  formatPercent,
+));
 const tailSlider = computed(() => nodeSlider(
   settings.value,
   {
@@ -108,68 +123,35 @@ const suppressionSliders = computed(() => [
 </script>
 
 <template>
-  <div v-if="!adv" class="ra-param-grid">
+  <div class="ra-param-grid">
     <div v-if="cancelLoop && liveMonitor.monitorEnabled" id="aec-loop-warning" class="ra-aec-loop-warning">
       <span><strong>Heads up:</strong> The monitor plays your voice. Through speakers it comes back as echo, so use headphones, or record and listen in Compare.</span>
     </div>
-    <SubTabs :type="type" :adv="adv">
+    <SubTabs v-if="!adv" :type="type" :adv="adv">
       <template #live><AecDiagCard :adv="adv" /></template>
       <template #echo>
         <ParamChoice class="ra-param-card--wide" label="Cancel Speakers Feedback Loop" help="aec_loop"
           :text="cancelLoop ? 'Loopback AEC Active' : 'Speaker Loop Off'"
           :options="[{ value: true, label: 'ON — Cancel Speaker Echo' }, { value: false, label: 'OFF — Headphones Only' }]"
           :value="cancelLoop" @change="applyPopupToggle('cancelSpeakerLoop', $event)" />
-        <div class="ra-param-card ra-param-card--wide">
-          <div class="ra-param-label-row">
-            <span class="ra-param-name-wrap"><span>Speaker Loopback Reference Device</span><HelpBtn help-key="aec_ref_device" /></span>
-          </div>
-          <select v-select-face aria-label="Speaker Loopback Reference Device" id="aec-ref-device-select" class="ra-form-select ra-aec-ref-select" @change="nodeState.refDevice = inputValue($event)">
-            <option :value="DEFAULT_SPEAKER_ID" :selected="refDev === DEFAULT_SPEAKER_ID">Windows Default Playback Speakers (Auto)</option>
-            <option v-for="o in refOptions" :key="o.id" :value="o.id" :selected="refDev === o.id">{{ o.label }}</option>
-            <option v-if="audioDevices.playbackProblem" disabled>{{ audioDevices.playbackProblem }}</option>
-          </select>
-        </div>
-        <ParamSlider class="ra-param-card--wide" :slider="{
-          id: 'val-aec-strength', label: 'AEC Cancellation Strength', help: 'aec_strength',
-          value: settings.aecStrength, ...AecUiConstants.STRENGTH_SLIDER, text: `${settings.aecStrength}%`
-        }" @change="handleAecStrengthInput($event)" />
+        <AecReferenceCard class="ra-param-card--wide" label="Speaker Loopback Reference Device" :device="refDev" @change="nodeState.refDevice = $event" />
+        <ParamSlider class="ra-param-card--wide" :slider="strengthSlider" @change="handleAecStrengthInput($event)" />
       </template>
       <template #reverb>
         <ParamChoice label="Room Echo / Dereverb" help="aec_dereverb" :text="dereverbOn ? 'On' : 'Off'"
           :options="[{ value: true, label: 'On (Dry Room)' }, { value: false, label: 'Off' }]" :value="dereverbOn"
           @change="applyPopupToggle('dereverbEnabled', $event)" />
-        <ParamSlider :slider="{
-          id: 'val-aec-dereverb-str', label: 'Dereverb Strength', help: 'aec_dereverb',
-          value: settings.dereverbStrength, ...AecUiConstants.STRENGTH_SLIDER, text: `${settings.dereverbStrength}%`
-        }" @change="nodeState.dereverbStrength = $event" />
+        <ParamSlider :slider="dereverbSlider" @change="nodeState[dereverbSlider.key] = $event" />
       </template>
     </SubTabs>
-  </div>
-
-  <div v-else class="ra-param-grid">
-    <div v-if="cancelLoop && liveMonitor.monitorEnabled" id="aec-loop-warning" class="ra-aec-loop-warning">
-      <span><strong>Heads up:</strong> The monitor plays your voice. Through speakers it comes back as echo, so use headphones, or record and listen in Compare.</span>
-    </div>
-    <SubTabs :type="type" :adv="adv">
+    <SubTabs v-else :type="type" :adv="adv">
       <template #live><AecDiagCard :adv="adv" /></template>
       <template #echo>
         <ParamChoice label="Cancel Speakers Feedback Loop" help="aec_loop" :text="cancelLoop ? 'On' : 'Off'"
           :options="[{ value: true, label: 'On' }, { value: false, label: 'Off' }]" :value="cancelLoop"
           @change="applyPopupToggle('cancelSpeakerLoop', $event)" />
-        <div class="ra-param-card">
-          <div class="ra-param-label-row">
-            <span class="ra-param-name-wrap"><span>Speaker Loopback Endpoint</span><HelpBtn help-key="aec_ref_device" /></span>
-          </div>
-          <select v-select-face aria-label="Speaker Loopback Endpoint" id="aec-ref-device-select" class="ra-form-select ra-aec-ref-select" @change="nodeState.refDevice = inputValue($event)">
-            <option :value="DEFAULT_SPEAKER_ID" :selected="refDev === DEFAULT_SPEAKER_ID">Windows Default Playback Speakers (Auto)</option>
-            <option v-for="o in refOptions" :key="o.id" :value="o.id" :selected="refDev === o.id">{{ o.label }}</option>
-            <option v-if="audioDevices.playbackProblem" disabled>{{ audioDevices.playbackProblem }}</option>
-          </select>
-        </div>
-        <ParamSlider :slider="{
-          id: 'val-aec-strength', label: 'AEC Cancellation Strength', help: 'aec_strength',
-          value: settings.aecStrength, ...AecUiConstants.STRENGTH_SLIDER, text: `${settings.aecStrength}%`
-        }" @change="nodeState.aecStrength = $event" />
+        <AecReferenceCard label="Speaker Loopback Endpoint" :device="refDev" @change="nodeState.refDevice = $event" />
+        <ParamSlider :slider="strengthSlider" @change="handleAecStrengthInput($event)" />
         <ParamSlider :slider="tailSlider" @change="nodeState[tailSlider.key] = $event" />
         <ParamChoice label="Delay Alignment Mode" help="aec_delay" :text="delayMode === 'auto' ? 'Auto (GCC-PHAT)' : 'Manual'"
           :options="[{ value: 'auto', label: 'Auto' }, { value: 'manual', label: 'Manual' }]" :value="delayMode"
@@ -186,10 +168,7 @@ const suppressionSliders = computed(() => [
         <ParamChoice label="Room Echo / Dereverb" help="aec_dereverb" :text="dereverbOn ? 'On' : 'Off'"
           :options="[{ value: true, label: 'On' }, { value: false, label: 'Off' }]" :value="dereverbOn"
           @change="applyPopupToggle('dereverbEnabled', $event)" />
-        <ParamSlider :slider="{
-          id: 'val-aec-dereverb-str', label: 'Dereverb Strength', help: 'aec_dereverb',
-          value: settings.dereverbStrength, ...AecUiConstants.STRENGTH_SLIDER, text: `${settings.dereverbStrength}%`
-        }" @change="nodeState.dereverbStrength = $event" />
+        <ParamSlider :slider="dereverbSlider" @change="nodeState[dereverbSlider.key] = $event" />
         <ParamSlider class="ra-param-card--wide" :slider="{
           id: 'val-aec-rt60', label: 'Room RT60 Decay', help: 'aec_rt60', value: settings.roomRt60Ms,
           ...AecUiConstants.ROOM_RT60_SLIDER, text: `${settings.roomRt60Ms} ms`

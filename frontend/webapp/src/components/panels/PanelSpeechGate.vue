@@ -17,6 +17,7 @@ import {
 import SliderScale from './SliderScale.vue';
 import ParamChoice from './ParamChoice.vue';
 import ParamSlider from './ParamSlider.vue';
+import type { SliderSpec } from './sliderSpec';
 import SubTabs from './SubTabs.vue';
 import SpeechGateLiveCard from './SpeechGateLiveCard.vue';
 import SpeechGateModelCard from './SpeechGateModelCard.vue';
@@ -33,6 +34,27 @@ const sensitivity = computed(() => sensitivityOf(settings.value.onThresh));
 
 /** The look-ahead as its slider shows it while dragged. */
 const lookahead = releaseSlider(() => settings.value.lookaheadMs, lookaheadToPlace, placeToLookahead);
+
+// The settings that Basic and Advanced both show.
+const minLevelSlider = computed((): SliderSpec => {
+  const { minLevelDb } = settings.value;
+  return {
+    id: 'val-sgate-min-level', inputId: 'slider-sgate-min-level', label: 'Minimum Voice Level', help: 'sgate_min_level',
+    value: minLevelDb, ...SpeechGateUiConstants.MIN_LEVEL_SLIDER, text: minLevelDb <= -80 ? 'Off' : `${Math.round(minLevelDb)} dBFS`,
+  };
+});
+const minSpeechSlider = computed((): SliderSpec => ({
+  id: 'val-sgate-min-speech', inputId: 'slider-sgate-min-speech', label: 'Minimum Speech Time', help: 'sgate_min_speech',
+  value: onsetToPlace(settings.value.onsetMs), min: 0, max: LOG_SLIDER_STEPS, step: 1, text: durationText(settings.value.onsetMs),
+}));
+const closeDelaySlider = computed((): SliderSpec => ({
+  id: 'val-sgate-close-delay', inputId: 'slider-sgate-close-delay', label: 'Close Delay', help: 'sgate_hangover',
+  value: settings.value.hangoverMs, ...SpeechGateUiConstants.BASIC_CLOSE_DELAY_SLIDER, text: `${Math.round(settings.value.hangoverMs)} ms`,
+}));
+const lookaheadSlider = computed((): SliderSpec => ({
+  id: 'val-sgate-lookahead', inputId: 'slider-sgate-lookahead', label: 'Lookahead (Pre-Roll)', help: 'sgate_lookahead',
+  value: lookahead.place, min: 0, max: LOG_SLIDER_STEPS, step: 1, text: durationText(lookahead.value),
+}));
 
 /** A value set by hand leaves the preset. */
 function markCustom(): void {
@@ -91,11 +113,7 @@ function setOpenThreshold(value: number): void {
         }" @change="onSensitivity($event)">
           <SliderScale :marks="SENSITIVITY_MARKS" />
         </ParamSlider>
-        <ParamSlider :slider="{
-          id: 'val-sgate-min-level', inputId: 'slider-sgate-min-level', label: 'Minimum Voice Level',
-          help: 'sgate_min_level', value: settings.minLevelDb, ...SpeechGateUiConstants.MIN_LEVEL_SLIDER,
-          text: settings.minLevelDb <= -80 ? 'Off' : `${Math.round(settings.minLevelDb)} dBFS`
-        }" @change="nodeState.minLevelDb = $event">
+        <ParamSlider :slider="minLevelSlider" @change="nodeState.minLevelDb = $event">
           <SliderScale :marks="MIN_LEVEL_MARKS" />
         </ParamSlider>
         <ParamChoice label="Gate Output" help="sgate_output"
@@ -103,25 +121,13 @@ function setOpenThreshold(value: number): void {
           :value="settings.gateMode === 'observe' ? 'observe' : 'gate'" @change="applyPopupToggle('gateMode', $event)" />
       </template>
       <template #timing>
-        <ParamSlider :slider="{
-          id: 'val-sgate-min-speech', inputId: 'slider-sgate-min-speech', label: 'Minimum Speech Time',
-          help: 'sgate_min_speech', value: onsetToPlace(settings.onsetMs), min: 0, max: LOG_SLIDER_STEPS, step: 1,
-          text: durationText(settings.onsetMs)
-        }" @change="setMinimumSpeech($event)">
+        <ParamSlider :slider="minSpeechSlider" @change="setMinimumSpeech($event)">
           <SliderScale :marks="MIN_SPEECH_MARKS" />
         </ParamSlider>
-        <ParamSlider :slider="{
-          id: 'val-sgate-close-delay', inputId: 'slider-sgate-close-delay', label: 'Close Delay',
-          help: 'sgate_hangover', value: settings.hangoverMs, ...SpeechGateUiConstants.BASIC_CLOSE_DELAY_SLIDER,
-          text: `${Math.round(settings.hangoverMs)} ms`
-        }" @change="setOwned('hangoverMs', $event)">
+        <ParamSlider :slider="closeDelaySlider" @change="setOwned('hangoverMs', $event)">
           <SliderScale :marks="CLOSE_DELAY_MARKS" />
         </ParamSlider>
-        <ParamSlider class="ra-param-card--wide" :slider="{
-          id: 'val-sgate-lookahead', inputId: 'slider-sgate-lookahead', label: 'Lookahead (Pre-Roll)',
-          help: 'sgate_lookahead', value: lookahead.place, min: 0, max: LOG_SLIDER_STEPS, step: 1,
-          text: durationText(lookahead.value)
-        }" @change="lookahead.drag($event)" @release="onLookahead($event)">
+        <ParamSlider class="ra-param-card--wide" :slider="lookaheadSlider" @change="lookahead.drag($event)" @release="onLookahead($event)">
           <SliderScale :marks="LOOKAHEAD_MARKS" />
         </ParamSlider>
       </template>
@@ -143,36 +149,23 @@ function setOpenThreshold(value: number): void {
           ...SpeechGateUiConstants.OFF_THRESH_SLIDER, max: closeThresholdLimit(settings.onThresh),
           text: settings.offThresh.toFixed(2)
         }" @change="setOwned('offThresh', $event)" />
-        <ParamSlider :slider="{
-          label: 'Minimum Voice Level', help: 'sgate_min_level', value: settings.minLevelDb,
-          ...SpeechGateUiConstants.MIN_LEVEL_SLIDER,
-          text: settings.minLevelDb <= -80 ? 'Off' : `${Math.round(settings.minLevelDb)} dBFS`
-        }" @change="nodeState.minLevelDb = $event" />
+        <ParamSlider :slider="minLevelSlider" @change="nodeState.minLevelDb = $event" />
         <ParamSlider :slider="{
           label: 'Probability Smoothing', help: 'sgate_smoothing', value: settings.smoothMs,
           ...SpeechGateUiConstants.SMOOTH_SLIDER, text: `${Math.round(settings.smoothMs)} ms`
         }" @change="nodeState.smoothMs = $event" />
       </template>
       <template #timing>
-        <ParamSlider :slider="{
-          id: 'val-sgate-lookahead-adv', inputId: 'slider-sgate-lookahead-adv', label: 'Lookahead (Pre-Roll)',
-          help: 'sgate_lookahead', value: lookahead.place, min: 0, max: LOG_SLIDER_STEPS, step: 1,
-          text: durationText(lookahead.value)
-        }" @change="lookahead.drag($event)" @release="onLookahead($event)">
+        <ParamSlider :slider="lookaheadSlider" @change="lookahead.drag($event)" @release="onLookahead($event)">
           <SliderScale :marks="LOOKAHEAD_SHORT_MARKS" />
         </ParamSlider>
-        <ParamSlider :slider="{
-          label: 'Close Delay (Hangover)', help: 'sgate_hangover', value: settings.hangoverMs,
-          ...SpeechGateUiConstants.HANGOVER_SLIDER, text: `${Math.round(settings.hangoverMs)} ms`
-        }" @change="setOwned('hangoverMs', $event)" />
+        <ParamSlider :slider="{ ...closeDelaySlider, label: 'Close Delay (Hangover)', ...SpeechGateUiConstants.HANGOVER_SLIDER }"
+          @change="setOwned('hangoverMs', $event)" />
         <ParamSlider :slider="{
           label: 'Minimum Open Hold', help: 'sgate_min_hold', value: settings.minHoldMs,
           ...SpeechGateUiConstants.MIN_HOLD_SLIDER, text: `${Math.round(settings.minHoldMs)} ms`
         }" @change="setOwned('minHoldMs', $event)" />
-        <ParamSlider :slider="{
-          label: 'Minimum Speech Time', help: 'sgate_min_speech', value: onsetToPlace(settings.onsetMs), min: 0,
-          max: LOG_SLIDER_STEPS, step: 1, text: durationText(settings.onsetMs)
-        }" @change="setMinimumSpeech($event)" />
+        <ParamSlider :slider="minSpeechSlider" @change="setMinimumSpeech($event)" />
         <ParamSlider :slider="{
           label: 'Fade In (Attack)', help: 'sgate_attack', value: settings.attackMs,
           ...SpeechGateUiConstants.ATTACK_SLIDER, text: `${settings.attackMs.toFixed(1)} ms`
