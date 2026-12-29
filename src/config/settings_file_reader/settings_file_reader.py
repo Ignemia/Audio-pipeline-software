@@ -1,11 +1,10 @@
 """Reads, checks and upgrades one settings file."""
 
 import json
-import math
 import time
 from pathlib import Path
 
-from src.common import AtomicFileWriter
+from src.common import AtomicFileWriter, JsonNumber
 from src.config.settings_document_reader import SettingsDocumentReader
 from src.config.settings_file_content import SettingsFileContent
 from src.config.settings_node_rules import SettingsNodeRules
@@ -40,11 +39,7 @@ class SettingsFileReader:
                 )
 
             try:
-                decoded = json.loads(
-                    raw_text,
-                    parse_constant=SettingsFileReader.s_RejectNonFinite,
-                    parse_float=SettingsFileReader.s_ReadFloat,
-                )
+                decoded = JsonNumber.s_Decode(raw_text, StorageConstants.MSG_NON_FINITE_JSON)
             except (json.JSONDecodeError, ValueError, OverflowError, RecursionError) as exc:
                 return ServiceResult.s_Err(
                     f"{StorageConstants.MSG_INVALID_JSON}: {exc}",
@@ -96,28 +91,5 @@ class SettingsFileReader:
             return checked.m_is_ok()
         except Exception:
             return False
-        finally:
-            pass
-
-    @staticmethod
-    def s_RejectNonFinite(raw_token: str) -> object:
-        """Reject NaN/Infinity JSON tokens cleanly during file parsing."""
-        try:
-            raise ValueError(f"{StorageConstants.MSG_NON_FINITE_JSON}: {raw_token}")
-        except Exception:
-            raise
-        finally:
-            pass
-
-    @staticmethod
-    def s_ReadFloat(raw_token: str) -> float:
-        """Read a number; one like 1e999 is too large and would become infinite."""
-        try:
-            value = float(raw_token)
-            if not math.isfinite(value):
-                raise ValueError(f"{StorageConstants.MSG_NON_FINITE_JSON}: {raw_token}")
-            return value
-        except Exception:
-            raise
         finally:
             pass

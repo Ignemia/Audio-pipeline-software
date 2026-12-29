@@ -1,13 +1,12 @@
 """Central REST route registry and dispatcher returning (http_status, response_dict)."""
 
 import json
-import math
 
 from src.api.api_route import ApiRoute
 from src.api.api_route_constants import ApiRouteConstants
 from src.api.enums import HttpMethod
 from src.api.http_status_mapper import HttpStatusMapper
-from src.common import UrlPath
+from src.common import JsonNumber, UrlPath
 from src.dsp_core import ServiceResult, StatusCode
 
 
@@ -55,29 +54,6 @@ class ApiRouter:
         finally:
             pass
 
-    @staticmethod
-    def c_RejectNonFiniteConstant(raw_token: str) -> object:
-        """Reject non-standard NaN/Infinity JSON constants cleanly."""
-        try:
-            raise ValueError(f"{ApiRouteConstants.MSG_NON_FINITE_JSON}: {raw_token}")
-        except ValueError:
-            raise
-        finally:
-            pass
-
-    @staticmethod
-    def c_ParseFiniteFloat(raw_token: str) -> float:
-        """Read a JSON number; one too large for a float (1e999) is refused like Infinity."""
-        try:
-            number = float(raw_token)
-            if not math.isfinite(number):
-                raise ValueError(f"{ApiRouteConstants.MSG_NON_FINITE_JSON}: {raw_token}")
-            return number
-        except ValueError:
-            raise
-        finally:
-            pass
-
     def __m_decode_json_body(
         self,
         method: HttpMethod,
@@ -93,10 +69,8 @@ class ApiRouter:
                     code=StatusCode.INVALID_PARAMETER,
                 )
             try:
-                decoded = json.loads(
-                    body_bytes.decode("utf-8"),
-                    parse_constant=self.c_RejectNonFiniteConstant,
-                    parse_float=self.c_ParseFiniteFloat,
+                decoded = JsonNumber.s_Decode(
+                    body_bytes.decode("utf-8"), ApiRouteConstants.MSG_NON_FINITE_JSON
                 )
             except (UnicodeDecodeError, json.JSONDecodeError, ValueError):
                 return ServiceResult.s_Err(
