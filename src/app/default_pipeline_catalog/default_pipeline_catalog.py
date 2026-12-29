@@ -1,7 +1,5 @@
 """Builds the default audio graph from the node registry and runtime environment policy."""
 
-from itertools import pairwise
-
 from src.config import RuntimeEnvironmentMode, RuntimeEnvironmentPolicy
 from src.dsp_core import DspBaseConstants, NodeImplementationStatus, NodeMeta, NodeRegistry
 from src.dsp_graph import AudioGraphService, GraphEdge
@@ -81,7 +79,7 @@ class DefaultPipelineCatalog:
                     tuple(default_order_ids), chain[0], chain[-1]
                 )
             else:
-                edges = [GraphEdge(source, target) for source, target in pairwise(chain)]
+                edges = GraphEdge.s_Chain(chain)
             graph.m_replace_edges(edges)
             return graph
         except Exception:

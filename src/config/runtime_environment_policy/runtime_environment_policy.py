@@ -223,10 +223,7 @@ class RuntimeEnvironmentPolicy:
                 if input_id in implemented_order and output_id in implemented_order
                 else list(implemented_order)
             )
-            edges: list[GraphEdge] = []
-            for idx in range(len(ordered) - 1):
-                edges.append(GraphEdge(ordered[idx], ordered[idx + 1]))
-            return edges
+            return GraphEdge.s_Chain(ordered)
         except Exception:
             return []
         finally:

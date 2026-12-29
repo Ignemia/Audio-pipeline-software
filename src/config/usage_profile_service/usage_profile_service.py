@@ -122,10 +122,7 @@ class UsageProfileService:
             chain = [GraphConstants.INPUT_NODE_ID, *node_ids, GraphConstants.OUTPUT_NODE_ID]
             graph = open_section(raw, SettingsJsonKeys.GRAPH)
             graph[SettingsJsonKeys.ACTIVE_NODES] = chain
-            graph[SettingsJsonKeys.EDGES] = [
-                GraphEdge(source, target).m_to_dict()
-                for source, target in zip(chain, chain[1:], strict=False)
-            ]
+            graph[SettingsJsonKeys.EDGES] = [edge.m_to_dict() for edge in GraphEdge.s_Chain(chain)]
             output = AuditionSelection.s_FromNodeIds([GraphConstants.OUTPUT_NODE_ID])
             graph[SettingsJsonKeys.AUDITION] = output.m_to_dict()
             places = CanvasLayoutArranger.s_Arrange(chain)

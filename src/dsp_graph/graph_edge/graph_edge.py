@@ -1,5 +1,8 @@
 """One wire from a node's output to an input port of another node."""
 
+from collections.abc import Sequence
+from itertools import pairwise
+
 from src.dsp_graph.enums import InputPortRole
 from src.dsp_graph.graph_json_keys import GraphJsonKeys
 
@@ -20,6 +23,16 @@ class GraphEdge:
             self.__m_target_port: InputPortRole = target_port
         except Exception as exc:
             raise ValueError("Failed to initialize GraphEdge") from exc
+        finally:
+            pass
+
+    @staticmethod
+    def s_Chain(node_ids: Sequence[str]) -> list["GraphEdge"]:
+        """Return the wires that connect the nodes one after the other on their main input."""
+        try:
+            return [GraphEdge(source, target) for source, target in pairwise(node_ids)]
+        except Exception as exc:
+            raise ValueError("Failed to wire a chain of nodes") from exc
         finally:
             pass
 
