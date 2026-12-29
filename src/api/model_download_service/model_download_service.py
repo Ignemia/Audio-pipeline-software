@@ -2,9 +2,15 @@
 
 import threading
 from collections.abc import Callable
+from functools import partial
 from pathlib import Path
 
-from src.api.model_download_service.enums import ModelDownloadState
+from src.api.api_response_keys import ApiResponseKeys
+from src.api.http_server_constants import HttpServerConstants
+from src.api.model_download_constants import ModelDownloadConstants
+from src.api.model_download_record import ModelDownloadRecord, ModelDownloadState
+from src.api.model_download_source import ModelDownloadSource
+from src.common import AtomicFileWriter, WorkerThread
 from src.dsp_core import ServiceResult, StatusCode
 from src.dsp_inference import (
     ModelAssetCatalog,
@@ -15,45 +21,36 @@ from src.dsp_inference import (
 
 
 class ModelDownloadService:
-    """Never starts implicitly (user decision 20261206-015); the HTTP thread only reads state."""
-
-    MSG_RUNNING: str = "A model download is already running"
-    MSG_STARTED: str = "Model download started"
-    MSG_NOT_LOADED: str = "Model downloaded; it loads at the next start"
-    MSG_NO_FETCHER: str = "This model cannot be downloaded here"
-    MSG_STATUS: str = "Model status"
+    """Starts only when the user asks, never implicitly; the HTTP thread only reads state."""
 
     def __init__(
         self,
-        fetch_fn: Callable[[Path], ServiceResult[str]],
-        model_path: str | None = None,
-        on_complete: Callable[[], ServiceResult[bool]] | None = None,
-        fetch_spec_file: Callable[[ModelAssetSpec, Path], ServiceResult[str]] | None = None,
+        sources: dict[str, ModelDownloadSource],
+        stop_flag: threading.Event | None = None,
     ) -> None:
-        """Bind the Silero fetcher, its path and reload hook, and the fetcher for other models."""
+        """Bind how each downloadable model is fetched and loaded, by model id.
+
+        stop_flag is what the fetchers look at to give up a running download.
+        """
         try:
-            self.__m_on_complete: Callable[[], ServiceResult[bool]] | None = on_complete
-            self.__m_fetch: Callable[[Path], ServiceResult[str]] = fetch_fn
-            self.__m_fetch_spec_file: (
-                Callable[[ModelAssetSpec, Path], ServiceResult[str]] | None
-            ) = fetch_spec_file
-            self.__m_silero_path: str = model_path or ""
+            self.__m_sources: dict[str, ModelDownloadSource] = dict(sources)
             self.__m_locator: ModelAssetLocator = ModelAssetLocator()
             self.__m_lock: threading.Lock = threading.Lock()
-            self.__m_thread: threading.Thread | None = None
-            self.__m_states: dict[str, ModelDownloadState] = {}
-            self.__m_errors: dict[str, str] = {}
-            self.__m_loaded: set[str] = set()
+            self.__m_stop_flag: threading.Event = stop_flag or threading.Event()
+            self.__m_is_closing: bool = False
+            self.__m_thread: WorkerThread | None = None
+            self.__m_records: dict[str, ModelDownloadRecord] = {}
         except Exception:
             raise
         finally:
             pass
 
     def __m_path_for(self, spec: ModelAssetSpec) -> str:
-        """Return the file location of a model (Silero may be overridden)."""
+        """Return the file location of a model (its source may override it)."""
         try:
-            if spec.m_model_id == ModelAssetId.SILERO.value and self.__m_silero_path:
-                return self.__m_silero_path
+            source = self.__m_sources.get(spec.m_model_id)
+            if source is not None and source.m_path:
+                return source.m_path
             return ModelAssetLocator.s_PathFor(spec)
         except Exception:
             return ""
@@ -66,26 +63,34 @@ class ModelDownloadService:
             found = ModelAssetCatalog.s_Get(model_id)
             spec = found.m_get_data()
             if spec is None:
+                return found.m_as_error(False)
+            if model_id not in self.__m_sources:
                 return ServiceResult.s_Err(
-                    found.m_get_message(), StatusCode.INVALID_PARAMETER, False
+                    ModelDownloadConstants.MSG_NO_FETCHER, StatusCode.ERROR, False
                 )
-            if model_id != ModelAssetId.SILERO.value and self.__m_fetch_spec_file is None:
-                return ServiceResult.s_Err(self.MSG_NO_FETCHER, StatusCode.ERROR, False)
             with self.__m_lock:
-                if ModelDownloadState.RUNNING in self.__m_states.values():
-                    return ServiceResult.s_Err(self.MSG_RUNNING, StatusCode.CONFLICT, False)
-                self.__m_states[model_id] = ModelDownloadState.RUNNING
-                self.__m_errors[model_id] = ""
-                self.__m_loaded.discard(model_id)
-                self.__m_thread = threading.Thread(
-                    target=self.__m_run, args=(spec,), name="SimplyVoiceModelDownload", daemon=True
+                if self.__m_is_closing:
+                    return ServiceResult.s_Err(
+                        HttpServerConstants.MSG_STOPPING, StatusCode.CONFLICT, False
+                    )
+                if any(record.m_state.m_is_active() for record in self.__m_records.values()):
+                    return ServiceResult.s_Err(
+                        ModelDownloadConstants.MSG_RUNNING, StatusCode.CONFLICT, False
+                    )
+                self.__m_stop_flag.clear()  # a cancelled download has ended by now
+                self.__m_records[model_id] = ModelDownloadRecord(ModelDownloadState.RUNNING)
+                self.__m_thread = WorkerThread(
+                    ModelDownloadConstants.THREAD_NAME, partial(self.__m_run, spec)
                 )
-                self.__m_thread.start()
-            return ServiceResult.s_Ok(True, self.MSG_STARTED)
+                started = self.__m_thread.m_start()
+                if started.m_is_err():
+                    raise RuntimeError(started.m_get_message())
+            return ServiceResult.s_Ok(True, ModelDownloadConstants.MSG_STARTED)
         except Exception as exc:
             with self.__m_lock:
-                self.__m_states[model_id] = ModelDownloadState.FAILED
-                self.__m_errors[model_id] = str(exc)
+                self.__m_records[model_id] = ModelDownloadRecord(
+                    ModelDownloadState.FAILED, str(exc)
+                )
             return ServiceResult.s_Err(
                 f"Model download start failed: {exc}", StatusCode.ERROR, False
             )
@@ -96,41 +101,51 @@ class ModelDownloadService:
         """Worker: fetch into the model directory and record DONE or FAILED."""
         model_id = spec.m_model_id
         try:
-            directory = Path(self.__m_path_for(spec)).parent
-            if model_id == ModelAssetId.SILERO.value:
-                res = self.__m_fetch(directory)
-            elif self.__m_fetch_spec_file is not None:
-                res = self.__m_fetch_spec_file(spec, directory)
-            else:
-                res = ServiceResult.s_Err(self.MSG_NO_FETCHER, StatusCode.ERROR, "")
+            source = self.__m_sources[model_id]
+            folder = Path(self.__m_path_for(spec)).parent
+            AtomicFileWriter.s_RemoveLeftovers(folder)
+            res = source.m_fetch(folder)
             reload_res = None
-            if res.m_is_ok() and model_id == ModelAssetId.SILERO.value:
-                reload_res = self.__m_reload()
+            if res.m_is_ok() and source.m_on_complete is not None:
+                reload_res = self.__m_reload(source.m_on_complete)
+            if res.m_is_err():
+                record = self.__m_describe_end(res.m_get_message())
+            elif reload_res is None:
+                record = ModelDownloadRecord(ModelDownloadState.DONE)
+            else:
+                record = ModelDownloadRecord(
+                    ModelDownloadState.DONE,
+                    "" if reload_res.m_is_ok() else reload_res.m_get_message(),
+                    reload_res.m_is_ok(),
+                )
             with self.__m_lock:
-                if res.m_is_err():
-                    self.__m_states[model_id] = ModelDownloadState.FAILED
-                    self.__m_errors[model_id] = res.m_get_message()
-                else:
-                    self.__m_states[model_id] = ModelDownloadState.DONE
-                    if reload_res is not None and reload_res.m_is_ok():
-                        self.__m_loaded.add(model_id)
-                    elif reload_res is not None:
-                        self.__m_errors[model_id] = reload_res.m_get_message()
+                self.__m_records[model_id] = record
             return res.m_is_ok()
         except Exception as exc:
+            record = self.__m_describe_end(str(exc))
             with self.__m_lock:
-                self.__m_states[model_id] = ModelDownloadState.FAILED
-                self.__m_errors[model_id] = str(exc)
+                self.__m_records[model_id] = record
             return False
         finally:
             pass
 
-    def __m_reload(self) -> ServiceResult[bool]:
+    def __m_describe_end(self, error: str) -> ModelDownloadRecord:
+        """Return the record of a download without a file: cancelled as asked, or failed."""
+        try:
+            if self.__m_stop_flag.is_set() and not self.__m_is_closing:
+                return ModelDownloadRecord()
+            return ModelDownloadRecord(ModelDownloadState.FAILED, error)
+        except Exception:
+            return ModelDownloadRecord(ModelDownloadState.FAILED, error)
+        finally:
+            pass
+
+    def __m_reload(
+        self, reload_model: Callable[[], ServiceResult[bool]]
+    ) -> ServiceResult[bool]:
         """Run the reload hook; a failure never turns a finished download into a failed one."""
         try:
-            if self.__m_on_complete is None:
-                return ServiceResult.s_Err(self.MSG_NOT_LOADED, StatusCode.WARNING, False)
-            return self.__m_on_complete()
+            return reload_model()
         except Exception as exc:
             return ServiceResult.s_Err(f"Detector reload failed: {exc}", StatusCode.ERROR, False)
         finally:
@@ -140,19 +155,56 @@ class ModelDownloadService:
         """Return True while the worker thread is alive."""
         try:
             thread = self.__m_thread
-            return thread is not None and thread.is_alive()
+            return thread is not None and thread.m_is_running()
         except Exception:
             return False
         finally:
             pass
 
     def m_join(self, timeout_s: float) -> bool:
-        """Wait for the worker to finish (tests and shutdown); True when it has ended."""
+        """Wait for the worker to finish by itself; True when it has ended."""
         try:
             thread = self.__m_thread
             if thread is not None:
-                thread.join(max(0.0, timeout_s))
+                thread.m_stop(max(0.0, timeout_s))  # the download never looks at the request
             return not self.m_is_running()
+        except Exception:
+            return False
+        finally:
+            pass
+
+    def m_cancel(self, model_id: str) -> ServiceResult[bool]:
+        """Ask a running download to end; the model is idle again as soon as its thread did.
+
+        A file that is complete already is still saved and used.
+        """
+        try:
+            with self.__m_lock:
+                record = self.__m_records.get(model_id, ModelDownloadRecord())
+                if not record.m_state.m_is_active():
+                    return ServiceResult.s_Err(
+                        ModelDownloadConstants.MSG_NOT_RUNNING, StatusCode.CONFLICT, False
+                    )
+                self.__m_records[model_id] = ModelDownloadRecord(ModelDownloadState.CANCELLING)
+                self.__m_stop_flag.set()
+            return ServiceResult.s_Ok(True, ModelDownloadConstants.MSG_CANCELLING)
+        except Exception as exc:
+            return ServiceResult.s_Err(
+                f"Model download cancel failed: {exc}", StatusCode.ERROR, False
+            )
+        finally:
+            pass
+
+    def m_stop(self) -> bool:
+        """Give up a running download for good (the app closes); True when it has ended.
+
+        A file that is being written is still finished, so no half of it stays behind.
+        """
+        try:
+            with self.__m_lock:  # a start either sees the flag or its thread is known here
+                self.__m_is_closing = True
+                self.__m_stop_flag.set()
+            return self.m_join(ModelDownloadConstants.STOP_TIMEOUT_S)
         except Exception:
             return False
         finally:
@@ -170,20 +222,18 @@ class ModelDownloadService:
             present = path.is_file()
             sha_ok = present and self.__m_locator.m_resolve(spec, str(path)).m_is_ok()
             with self.__m_lock:
-                state = self.__m_states.get(model_id, ModelDownloadState.IDLE)
-                error = self.__m_errors.get(model_id, "")
-                loaded = model_id in self.__m_loaded
+                record = self.__m_records.get(model_id, ModelDownloadRecord())
             return {
                 **spec.m_to_dict(),
-                "state": state.value,
-                "present": present,
-                "sha256_ok": sha_ok,
-                "size_bytes": path.stat().st_size if present else 0,
-                "error": error,
-                "loaded": loaded,
-                "path": str(path),
+                ApiResponseKeys.STATE: record.m_state.value,
+                ApiResponseKeys.PRESENT: present,
+                ApiResponseKeys.SHA256_OK: sha_ok,
+                ApiResponseKeys.SIZE_BYTES: path.stat().st_size if present else 0,
+                ApiResponseKeys.ERROR: record.m_error,
+                ApiResponseKeys.LOADED: record.m_is_loaded,
+                ApiResponseKeys.PATH: str(path),
             }
-        except Exception:
-            return {}
+        except Exception as exc:
+            raise RuntimeError(f"Model status unavailable: {exc}") from exc
         finally:
             pass

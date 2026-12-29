@@ -8,4 +8,3 @@ class TelemetryStreamPacketKeys:
     SEQ: str = "seq"
     T_NS: str = "t_ns"
     DATA: str = "data"
-    RTA: str = "rta"

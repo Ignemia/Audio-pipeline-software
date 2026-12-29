@@ -11,13 +11,15 @@ from src.api.controller_constants import ControllerConstants
 from src.api.enums import HttpMethod
 from src.api.output_routing_constants import OutputRoutingConstants
 from src.audio import (
+    AudioDeviceInfo,
     DeviceDiscoveryService,
     DeviceJsonKeys,
+    LoopbackJsonKeys,
     LoopbackReferenceService,
     VirtualCableDetector,
     VirtualOutputSource,
-    WasapiLoopbackConstants,
 )
+from src.diagnostics import RuntimeEventCategory
 from src.dsp_core import ServiceResult
 
 
@@ -29,7 +31,11 @@ class DeviceController(BaseApiController):
         discovery: DeviceDiscoveryService,
         loopback_service: LoopbackReferenceService | None = None,
         virtual_classifier: Callable[[str], VirtualOutputSource | None] | None = None,
-        refresh_guard: Callable[[Callable[[], object]], object] | None = None,
+        refresh_guard: Callable[
+            [Callable[[], ServiceResult[list[AudioDeviceInfo]]]],
+            ServiceResult[list[AudioDeviceInfo]],
+        ]
+        | None = None,
     ) -> None:
         """Store discovery, loopback service, virtual-input classifier and refresh guard.
 
@@ -42,9 +48,7 @@ class DeviceController(BaseApiController):
             self.__m_classify: Callable[[str], VirtualOutputSource | None] | None = (
                 virtual_classifier
             )
-            self.__m_refresh_guard: Callable[[Callable[[], object]], object] | None = (
-                refresh_guard
-            )
+            self.__m_refresh_guard = refresh_guard
             self.__m_virtual_detector: VirtualCableDetector = VirtualCableDetector()
         except Exception:
             raise
@@ -54,17 +58,24 @@ class DeviceController(BaseApiController):
     def m_register_routes(self, router: ApiRouter) -> bool:
         """Register hardware device endpoints."""
         try:
-            router.m_register_route(
-                ApiRoute(HttpMethod.GET, ApiRouteConstants.ROUTE_DEVICES, self.m_get_devices)
+            return self.m_register_all(
+                router,
+                (
+                    ApiRoute(
+                        HttpMethod.GET,
+                        ApiRouteConstants.ROUTE_DEVICES,
+                        self.m_get_devices,
+                        RuntimeEventCategory.DEVICE,
+                        is_polled=True,
+                    ),
+                    ApiRoute(
+                        HttpMethod.POST,
+                        ApiRouteConstants.ROUTE_DEVICES_REFRESH,
+                        self.m_refresh_devices,
+                        RuntimeEventCategory.DEVICE,
+                    ),
+                ),
             )
-            router.m_register_route(
-                ApiRoute(
-                    HttpMethod.POST,
-                    ApiRouteConstants.ROUTE_DEVICES_REFRESH,
-                    self.m_refresh_devices,
-                )
-            )
-            return True
         except Exception:
             return False
         finally:
@@ -79,15 +90,19 @@ class DeviceController(BaseApiController):
             if self.__m_classify is not None:
                 virtual_names = self.__m_annotate_outputs(payload)
             if self.__m_loopback is not None:
+                listed = self.__m_loopback.m_list_devices()
+                if listed.m_is_err():  # without the list: the page keeps the one it has
+                    payload[ApiResponseKeys.PLAYBACK_PROBLEM] = listed.m_get_message()
+                    return payload
                 # Task 21-002A: a virtual input never carries far-end audio, so AEC skips it.
                 payload[ApiResponseKeys.PLAYBACK_OUTPUTS] = [
                     dev.m_to_dict()
-                    for dev in self.__m_loopback.m_list_devices()
-                    if dev.m_to_dict().get(WasapiLoopbackConstants.KEY_NAME) not in virtual_names
+                    for dev in listed.m_get_data() or []
+                    if dev.m_to_dict().get(LoopbackJsonKeys.NAME) not in virtual_names
                 ]
             return payload
-        except Exception:
-            return {}
+        except Exception as exc:
+            raise RuntimeError(f"Device list unavailable: {exc}") from exc
         finally:
             pass
 
@@ -102,7 +117,7 @@ class DeviceController(BaseApiController):
                     continue
                 name = str(dev.get(DeviceJsonKeys.NAME, ""))
                 dev[OutputRoutingConstants.KEY_IS_VIRTUAL] = (
-                    self.__m_virtual_detector.m_is_virtual_input(name)
+                    self.__m_virtual_detector.m_is_virtual_microphone(name)
                 )
             return True
         except Exception:
@@ -142,8 +157,7 @@ class DeviceController(BaseApiController):
     ) -> ServiceResult[dict[str, object]]:
         """Scan devices if cache is empty and return API payload."""
         try:
-            if not self.__m_discovery.m_get_cached_devices():
-                self.__m_discovery.m_scan_devices(force_refresh=False)
+            self.__m_discovery.m_ensure_scanned()
             return ServiceResult.s_Ok(
                 self.__m_build_device_payload(),
                 ControllerConstants.MSG_DEVICES_LISTED,
@@ -160,16 +174,11 @@ class DeviceController(BaseApiController):
     ) -> ServiceResult[dict[str, object]]:
         """Force PortAudio refresh and return updated endpoint list."""
         try:
-            discovery = self.__m_discovery
-
-            def scan_devices() -> object:
-                """Force a PortAudio device rescan."""
-                return discovery.m_scan_devices(force_refresh=True)
-
-            if self.__m_refresh_guard is not None:
-                self.__m_refresh_guard(scan_devices)
-            else:
-                scan_devices()
+            scan_devices = self.__m_discovery.m_restart_backend_and_scan
+            guard = self.__m_refresh_guard
+            scan_res = guard(scan_devices) if guard is not None else scan_devices()
+            if scan_res.m_is_err():
+                return scan_res.m_as_error()
             return ServiceResult.s_Ok(
                 self.__m_build_device_payload(),
                 ControllerConstants.MSG_DEVICES_REFRESHED,
