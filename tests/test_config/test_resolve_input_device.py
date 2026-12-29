@@ -2,10 +2,10 @@
 
 from unittest.mock import MagicMock
 
-from src.api.global_settings_controller.utils import Api_Resolve_Input_Device
-from src.api.present_microphone import PresentMicrophone
 from src.audio import AudioEngineConfig, DeviceDiscoveryService
 from src.config import GlobalUpdateRequest
+from src.config.global_settings_apply_service.utils import Config_Resolve_Input_Device
+from src.config.present_microphone import PresentMicrophone
 from src.dsp_core import StatusCode
 from tests.support.mock_audio_backend_provider import MockAudioBackendProvider
 
@@ -24,7 +24,7 @@ class TestResolveInputDevice:
             ]
             present = PresentMicrophone(("Desk mic",), "Windows DirectSound")
             request = GlobalUpdateRequest(m_mic_name="Desk mic")
-            found = Api_Resolve_Input_Device(
+            found = Config_Resolve_Input_Device(
                 DeviceDiscoveryService(backend=backend), AudioEngineConfig(), request, present
             ).m_get_data()
             assert found is not None
@@ -45,10 +45,10 @@ class TestResolveInputDevice:
             discovery = DeviceDiscoveryService(backend=backend)
             by_index = GlobalUpdateRequest(m_mic_index=0)
             config = AudioEngineConfig(m_input_device_index=1)
-            refused = Api_Resolve_Input_Device(discovery, config, by_index)
+            refused = Config_Resolve_Input_Device(discovery, config, by_index)
             assert refused.m_get_code() == StatusCode.NOT_FOUND
             by_name = GlobalUpdateRequest(m_mic_name="Headset", m_mic_index=0)
-            found = Api_Resolve_Input_Device(discovery, config, by_name).m_get_data()
+            found = Config_Resolve_Input_Device(discovery, config, by_name).m_get_data()
             assert found is not None and found.m_device_index == 1
         except Exception:
             raise
@@ -61,7 +61,7 @@ class TestResolveInputDevice:
             discovery = MagicMock()
             discovery.m_find_device_by_name.side_effect = RuntimeError("backend gone")
             request = GlobalUpdateRequest(m_mic_name="Desk mic")
-            result = Api_Resolve_Input_Device(discovery, AudioEngineConfig(), request)
+            result = Config_Resolve_Input_Device(discovery, AudioEngineConfig(), request)
             assert result.m_is_err() and "backend gone" in result.m_get_message()
         except Exception:
             raise

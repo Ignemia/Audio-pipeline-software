@@ -1,39 +1,37 @@
-"""Device lookup and engine settings for GlobalSettingsController."""
+"""Device lookup and engine settings for GlobalSettingsApplyService."""
 
 from dataclasses import replace
 
-from src.api.controller_constants import ControllerConstants
-from src.api.present_microphone import PresentMicrophone
-from src.api.resolved_input_device import ResolvedInputDevice
 from src.audio import AudioDeviceDirection, AudioEngineConfig, DeviceDiscoveryService
-from src.config import GlobalUpdateRequest, ISettingsReader
+from src.config.global_update_request import GlobalUpdateRequest
+from src.config.i_settings_reader import ISettingsReader
+from src.config.present_microphone import PresentMicrophone
+from src.config.resolved_input_device import ResolvedInputDevice
+from src.config.state_store_constants import StateStoreConstants
 from src.dsp_core import DspBaseConstants, ServiceResult, StatusCode
 from src.dsp_graph import GraphConstants, INodeGraphView
 from src.dsp_nodes.io_common import IoNodeParamKeys
 
 
-def Api_Get_Present_Mic(
-    graph: INodeGraphView, state_store: ISettingsReader | None
+def Config_Get_Present_Mic(
+    graph: INodeGraphView, state_store: ISettingsReader
 ) -> PresentMicrophone:
     """Return the names and the sound system the input node and the settings hold."""
     try:
         names: list[str] = []
-        host_api = ""
         in_node = graph.m_get_node(GraphConstants.INPUT_NODE_ID).m_get_data()
         if in_node is not None:
             names.append(str(in_node.m_get_all_parameters().get(IoNodeParamKeys.DEV, "")))
-        if state_store is not None:
-            saved = state_store.m_get_document_snapshot().m_get_global_settings()
-            names.append(saved.m_get_input_device_name())
-            host_api = saved.m_get_input_device_host_api()
-        return PresentMicrophone(tuple(names), host_api)
+        saved = state_store.m_get_document_snapshot().m_get_global_settings()
+        names.append(saved.m_get_input_device_name())
+        return PresentMicrophone(tuple(names), saved.m_get_input_device_host_api())
     except Exception as exc:
         raise RuntimeError(f"Present microphone unknown: {exc}") from exc
     finally:
         pass
 
 
-def Api_Resolve_Input_Device(
+def Config_Resolve_Input_Device(
     discovery: DeviceDiscoveryService,
     current_cfg: AudioEngineConfig,
     request: GlobalUpdateRequest,
@@ -83,7 +81,7 @@ def Api_Resolve_Input_Device(
         )
         if not is_kept:
             return ServiceResult.s_Err(
-                ControllerConstants.MSG_MIC_NOT_FOUND.format(mic=mic_name or raw_idx),
+                StateStoreConstants.MSG_MIC_NOT_FOUND.format(mic=mic_name or raw_idx),
                 code=StatusCode.NOT_FOUND,
             )
         return ServiceResult.s_Ok(ResolvedInputDevice(dev_idx, in_rate, mic_name or None))
@@ -93,7 +91,7 @@ def Api_Resolve_Input_Device(
         pass
 
 
-def Api_Build_Engine_Config(
+def Config_Build_Engine_Config(
     current_cfg: AudioEngineConfig, request: GlobalUpdateRequest, device: ResolvedInputDevice
 ) -> AudioEngineConfig:
     """Return the engine settings with the microphone and the values the request asks for.

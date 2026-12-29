@@ -12,7 +12,6 @@ class ControllerConstants:
     WARN_OUTPUTS: str = StateStoreConstants.MSG_OUTPUTS_NOT_SET_UP
     WARN_SPEAKER_CAPTURE: str = "Speaker capture for echo cancelling could not be switched: {}"
     WARN_NOT_SAVED: str = "The change is in use, but it could not be saved: {}"
-    WARN_NOT_REVERTED: str = "The former audio settings could not be restored: {}"
     MSG_HEALTHY: str = "Healthy"
     MSG_PROFILE_APPLIED: str = "Your microphone is set up"
     MSG_DENOISE_STATUS: str = "Denoise status"
@@ -20,10 +19,6 @@ class ControllerConstants:
     MSG_DEVICES_LISTED: str = "Devices listed"
     MSG_DEVICES_REFRESHED: str = "Devices refreshed"
     MSG_STATE_RETRIEVED: str = "State retrieved"
-    MSG_MIC_NOT_FOUND: str = "Microphone '{mic}' was not found"
-    MSG_GLOBAL_UPDATED: str = "Global settings updated"
-    MSG_MODE_REFUSED: str = "{} refused the app mode, so it was not changed"
-    WARN_NODES_NOT_REVERTED: str = "These nodes could not be put back: {}"
     MSG_MONITOR_UPDATED: str = "Browser monitoring updated"
     MSG_MONITOR_FLAG_REQ: str = "Boolean field 'enabled' is required"
     MSG_FLAG_NOT_BOOL: str = SettingsSchemaConstants.MSG_FLAG_NOT_BOOL

@@ -21,6 +21,7 @@ from src.audio import (
     LoopbackReferenceService,
 )
 from src.config import (
+    GlobalSettingsApplyService,
     InMemorySettingsRepository,
     OutputRoutingService,
     PipelineStateStoreService,
@@ -118,13 +119,18 @@ class OutputRoutingRig:
         """Return a global settings controller wired like the launcher does it."""
         try:
             return GlobalSettingsController(
+                GlobalSettingsApplyService(
+                    self.m_engine,
+                    self.m_discovery,
+                    self.m_pipeline,
+                    self.m_store,
+                    SpeakerCaptureSwitch(self.m_engine, self.m_pipeline).m_sync,
+                    command_executor=executor,
+                    on_reconfigured=self.m_routing.m_apply_saved,
+                    write_lock=self.m_lock,
+                ),
                 self.m_engine,
-                self.m_discovery,
-                self.m_pipeline,
-                SpeakerCaptureSwitch(self.m_engine, self.m_pipeline),
-                state_store=self.m_store,
-                command_executor=executor,
-                on_reconfigured=self.m_routing.m_apply_saved,
+                self.m_store,
                 write_lock=self.m_lock,
             )
         except Exception:

@@ -5,9 +5,8 @@ from typing import cast
 
 import pytest
 
-from src.api import ControllerConstants
 from src.audio import AudioEngineConfig, BufferSizePreset, CommandExecutorConstants
-from src.config import SettingsJsonKeys
+from src.config import SettingsJsonKeys, StateStoreConstants
 from src.dsp_core import NodeConfigMode, ServiceResult, StatusCode
 from src.dsp_graph import GraphConstants
 from tests.support.failing_command_executor import FailingCommandExecutor
@@ -127,7 +126,7 @@ class TestGlobalUpdateConsistency:
             )
 
             assert res.m_is_err()
-            warning = ControllerConstants.WARN_NOT_REVERTED.format("device gone")
+            warning = StateStoreConstants.MSG_ENGINE_NOT_REVERTED.format("device gone")
             assert CommandExecutorConstants.MSG_TIMEOUT in res.m_get_message()
             assert warning in res.m_get_message()
             assert asked == [GlobalConsistencyConstants.NEW_BUFFER, buffer_before]
@@ -204,7 +203,7 @@ class TestGlobalUpdateConsistency:
 
             assert res.m_is_err()
             assert res.m_get_message().startswith(
-                ControllerConstants.MSG_MODE_REFUSED.format(refusing.m_get_name())
+                StateStoreConstants.MSG_MODE_REFUSED.format(refusing.m_get_name())
             )
             assert g.m_live_modes() == live_before
             assert g.m_persisted_mode() == mode_before
@@ -252,7 +251,7 @@ class TestGlobalUpdateConsistency:
 
             assert res.m_is_err()
             assert len(asked) == 2
-            warning = ControllerConstants.WARN_NODES_NOT_REVERTED.format(in_node.m_get_name())
+            warning = StateStoreConstants.MSG_NODES_NOT_REVERTED.format(in_node.m_get_name())
             assert warning in res.m_get_message()
         except Exception:
             raise

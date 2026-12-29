@@ -18,6 +18,7 @@ class StateStoreConstants:
     )
     MSG_UPDATE_FAILED: str = "The settings change failed"
     MSG_GLOBAL_FAILED: str = "Updating the global settings failed"
+    MSG_GLOBAL_NOT_APPLIED: str = "Global settings update failed"
     MSG_NODE_FAILED: str = "Updating the node settings failed"
     MSG_GRAPH_FAILED: str = "Saving the graph failed"
     MSG_POSITIONS_FAILED: str = "Saving the canvas layout failed"
@@ -74,5 +75,9 @@ class StateStoreConstants:
     MSG_OUTPUTS_NOT_SET_UP: str = "The output devices could not be set up again"
     MSG_MONITOR_NOT_MOVED: str = "The monitor could not be moved to another output"
     MSG_MONITOR_NAME_STR: str = "Field 'monitor_device_name' must be a string"
+    MSG_MIC_NOT_FOUND: str = "Microphone '{mic}' was not found"
+    MSG_MODE_REFUSED: str = "{} refused the app mode, so it was not changed"
+    MSG_NODES_NOT_REVERTED: str = "These nodes could not be put back: {}"
+    MSG_ENGINE_NOT_REVERTED: str = "The former audio settings could not be restored: {}"
     MSG_ENGINE_RECONF_WARN_PREFIX: str = "Engine reconfigure warning"
 

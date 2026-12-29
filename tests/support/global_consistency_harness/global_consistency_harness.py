@@ -4,6 +4,7 @@ from pathlib import Path
 
 from src.api import GlobalSettingsController, SpeakerCaptureSwitch
 from src.audio import INodeCommandExecutor
+from src.config import GlobalSettingsApplyService
 from src.dsp_core import NodeConfigMode, ServiceResult
 from src.dsp_graph import GraphConstants
 from tests.support.api_harness import ApiHarness
@@ -18,13 +19,19 @@ class GlobalConsistencyHarness:
             self.m_harness: ApiHarness = ApiHarness(
                 tmp_path / "cfg", tmp_path / "rec"
             )
-            self.m_controller: GlobalSettingsController = GlobalSettingsController(
+            self.m_apply: GlobalSettingsApplyService = GlobalSettingsApplyService(
                 self.m_harness.m_engine,
                 self.m_harness.m_discovery,
                 self.m_harness.m_pipeline,
-                SpeakerCaptureSwitch(self.m_harness.m_engine, self.m_harness.m_pipeline),
-                state_store=self.m_harness.m_state_store,
+                self.m_harness.m_state_store,
+                SpeakerCaptureSwitch(self.m_harness.m_engine, self.m_harness.m_pipeline).m_sync,
                 command_executor=executor,
+                write_lock=self.m_harness.m_write_lock,
+            )
+            self.m_controller: GlobalSettingsController = GlobalSettingsController(
+                self.m_apply,
+                self.m_harness.m_engine,
+                self.m_harness.m_state_store,
                 write_lock=self.m_harness.m_write_lock,
             )
         except Exception:

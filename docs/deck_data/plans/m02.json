@@ -333,14 +333,9 @@
       "change": "existing",
       "layer": "api",
       "module": "src/api/global_settings_controller/global_settings_controller.py",
-      "doc": "Exposes PUT /api/global; took this route over from EngineControlController.",
+      "doc": "Exposes PUT /api/global; took this route over from EngineControlController. The change itself is made by GlobalSettingsApplyService (src/config).",
       "attributes": [],
       "methods": [
-        {
-          "name": "m_apply_global_node_settings",
-          "signature": "(dev_name: str | None, target_mode: NodeConfigMode | None) -> ServiceResult[bool]",
-          "doc": "Apply input device name and app mode onto live nodes (runs on the DSP worker)."
-        },
         {
           "name": "m_update_global",
           "signature": "(_params: dict[str, str], payload: dict[str, object]) -> ServiceResult[dict[str, object]]",

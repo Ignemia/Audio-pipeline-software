@@ -29,7 +29,7 @@ from src.app.sound_parts import SoundParts
 from src.app.spectrum_bootstrapper import SpectrumBootstrapper
 from src.app.speech_gate_api_wiring import SpeechGateApiWiring
 from src.app.voice_delay_reporter import VoiceDelayReporter
-from src.config import RuntimeEnvironmentPolicy
+from src.config import GlobalSettingsApplyService, RuntimeEnvironmentPolicy
 from src.diagnostics import RuntimeLog
 from src.hardware import HardwareFactReader, HardwareReportService
 
@@ -103,6 +103,7 @@ class CoreApiWiring:
             voice_delay = VoiceDelayReporter(
                 NodeDelayEstimator(sound.m_graph), sound.m_engine, sound.m_telemetry
             )
+            capture = SpeakerCaptureSwitch(sound.m_engine, sound.m_pipeline)
             registered = [
                 HealthController(
                     engine=sound.m_engine,
@@ -121,12 +122,17 @@ class CoreApiWiring:
                     write_lock=self.__m_routing.m_write_lock,
                 ).m_register_routes(router),
                 GlobalSettingsController(
+                    apply_service=GlobalSettingsApplyService(
+                        engine=sound.m_engine,
+                        discovery=sound.m_discovery,
+                        pipeline=sound.m_pipeline,
+                        state_store=self.__m_settings.m_state_store,
+                        sync_speaker_capture=capture.m_sync,
+                        on_reconfigured=self.__m_routing.m_output_routing.m_apply_saved,
+                        write_lock=self.__m_routing.m_write_lock,
+                    ),
                     engine=sound.m_engine,
-                    discovery=sound.m_discovery,
-                    pipeline=sound.m_pipeline,
-                    speaker_capture=SpeakerCaptureSwitch(sound.m_engine, sound.m_pipeline),
                     state_store=self.__m_settings.m_state_store,
-                    on_reconfigured=self.__m_routing.m_output_routing.m_apply_saved,
                     write_lock=self.__m_routing.m_write_lock,
                 ).m_register_routes(router),
                 GraphApiWiring.s_Register(
