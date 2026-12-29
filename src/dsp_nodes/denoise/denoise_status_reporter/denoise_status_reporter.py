@@ -92,15 +92,3 @@ class DenoiseStatusReporter:
             raise RuntimeError(f"Denoise status failed: {exc}") from exc
         finally:
             pass
-
-    def m_publish(self, telemetry: NodeTelemetry, status: DenoiseStatus) -> DenoiseStatus:
-        """Copy the simple values into the telemetry and return the status unchanged."""
-        try:
-            for key, value in status.m_to_dict().items():
-                if isinstance(value, (float, str, bool)):
-                    telemetry.m_set_custom_metric(f"{DenoiseTelemetryKeys.PREFIX}{key}", value)
-            return status
-        except Exception:
-            return status
-        finally:
-            pass

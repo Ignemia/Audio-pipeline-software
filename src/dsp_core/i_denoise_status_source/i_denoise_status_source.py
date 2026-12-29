@@ -14,8 +14,8 @@ class IDenoiseStatusSource(ABC):
         ...
 
     @abstractmethod
-    def m_publish_denoise_status(self) -> DenoiseStatus:
-        """Return what runs and whether a restart is needed; copy it into the telemetry."""
+    def m_get_denoise_status(self) -> DenoiseStatus:
+        """Return what runs and whether a restart is needed; asking changes nothing."""
         ...
 
     @abstractmethod

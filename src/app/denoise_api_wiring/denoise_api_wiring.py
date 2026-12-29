@@ -38,7 +38,7 @@ class DenoiseApiWiring:
                 return DenoiseStatus(
                     DenoiseHealth.NOT_BUILT.value, DenoiseConstants.MSG_NOT_BUILT
                 )
-            return node.m_publish_denoise_status()
+            return node.m_get_denoise_status()
         except Exception:
             return DenoiseStatus(DenoiseHealth.FAULT.value)
         finally:

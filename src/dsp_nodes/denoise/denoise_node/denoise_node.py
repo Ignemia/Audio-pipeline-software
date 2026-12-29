@@ -478,11 +478,8 @@ class DenoiseNode(
         finally:
             pass
 
-    def m_publish_denoise_status(self) -> DenoiseStatus:
-        """Return what runs, how hard it works and whether a restart is needed.
-
-        The simple values are also copied into the telemetry.
-        """
+    def m_get_denoise_status(self) -> DenoiseStatus:
+        """Return what runs, how hard it works and whether a restart is needed."""
         try:
             status = self.__m_reporter.m_build(
                 self.__m_reporter.m_get_health(self.m_enabled, self.__m_ready),
@@ -493,7 +490,7 @@ class DenoiseNode(
             self.__m_rest.m_describe(status)
             if not self.m_enabled:  # the loader's message is about a node in use
                 status.m_message = DenoiseConstants.MSG_OFF
-            return self.__m_reporter.m_publish(self.m_telemetry, status)
+            return status
         except Exception:
             return DenoiseStatus(DenoiseHealth.FAULT.value)
         finally:

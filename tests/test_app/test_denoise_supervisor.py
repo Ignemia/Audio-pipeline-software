@@ -131,14 +131,14 @@ class TestDenoiseSupervisor:
             assert not supervisor.m_tick() and not supervisor.m_tick()
             assert self.m_launches == 1
             assert capsys.readouterr().err.count(AppRestartConstants.MSG_NOT_LAUNCHED) == 1
-            problem = self.m_node.m_publish_denoise_status().m_restart_problem
+            problem = self.m_node.m_get_denoise_status().m_restart_problem
             assert problem == AppRestartConstants.MSG_NOT_LAUNCHED
             self.m_choose(DenoiseEngineId.DPDFNET_8, saved=True)
             assert not supervisor.m_tick()
-            assert self.m_node.m_publish_denoise_status().m_restart_problem == ""
+            assert self.m_node.m_get_denoise_status().m_restart_problem == ""
             self.m_choose(DenoiseEngineId.DPDFNET_2, saved=True)  # the refused choice again
             assert not supervisor.m_tick() and self.m_launches == 1
-            problem = self.m_node.m_publish_denoise_status().m_restart_problem
+            problem = self.m_node.m_get_denoise_status().m_restart_problem
             assert problem == AppRestartConstants.MSG_NOT_LAUNCHED
         except Exception:
             raise
@@ -150,7 +150,7 @@ class TestDenoiseSupervisor:
         try:
             self.m_choose(DenoiseEngineId.DPDFNET_2, saved=True)
             assert not self.m_make(can_restart=False).m_tick() and self.m_launches == 0
-            problem = self.m_node.m_publish_denoise_status().m_restart_problem
+            problem = self.m_node.m_get_denoise_status().m_restart_problem
             assert problem == AppRestartConstants.MSG_NOT_SAVING
         except Exception:
             raise
@@ -269,10 +269,10 @@ class TestDenoiseSupervisor:
         """T-16004-04: only a model beside the game counts for warning and priority."""
         try:
             assert not self.m_node.m_is_on_game_card()
-            assert self.m_node.m_publish_denoise_status().m_on_game_card is False
+            assert self.m_node.m_get_denoise_status().m_on_game_card is False
             self.m_use_game_card()
             assert self.m_node.m_is_on_game_card()
-            assert self.m_node.m_publish_denoise_status().m_device == "gpu-game"
+            assert self.m_node.m_get_denoise_status().m_device == "gpu-game"
         except Exception:
             raise
         finally:

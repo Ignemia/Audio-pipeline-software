@@ -87,6 +87,7 @@ The rules of the codebase (one class per directory and file, where module-level 
 | **Model download** | `ModelDownloadService` | a download request | with the download or the app | yes | Fetches and checks a model |
 | **Settings flush timer** | `PipelineStateStoreService` (`DebouncedFlushTimer`) | a settings change | fires once, or `m_shutdown`; again after a longer wait when the save failed | yes | Saves the settings file |
 | **Log writer and probes** | `DiagnosticsBootstrapper` (`RuntimeLog`, engine status, telemetry trace, debug capture) | app start (the trace and capture threads only with `--telemetry`) | app stop, the log writer last | yes | Section 6c |
+| **Denoise figures** | `DenoiseStatusPublisher` | app start | app stop | yes | Once a second: what the noise removal does goes into its telemetry. `GET /api/denoise/status` only reads |
 | **Denoise supervisor** | `DenoiseSupervisor` | `main.py` | exit or restart | **no** | One denoise model per session (section 10) |
 | **Game warning window and its hotkeys** | `GameWarningWindow`, `GlobalHotkeyListener` | a warning is shown | the warning is closed | yes | Native window and global keys |
 
@@ -679,10 +680,10 @@ simply-voice/
     ├── hardware/, scripting/, mcp/  # placeholders that hold only package information (planned: profiler,
     │                           #   sandbox API, MCP server): hardware_package_info/, scripting_package_info/,
     │                           #   mcp_package_info/
-    ├── app/                    # one class per directory (42): composition root, API wiring, start reports, denoise supervisor, app restart, game warning
+    ├── app/                    # one class per directory (43): composition root, API wiring, start reports, denoise supervisor, app restart, game warning
     │   app_launch_options, app_package_info, app_restart_constants, app_restart_service, application_launcher, chain_delay_reporter,
     │   cli_argument_parser_service, console_notice, core_api_wiring, default_pipeline_catalog, denoise_api_wiring,
-    │   denoise_node_lookup, denoise_supervisor, device_routing_parts,
+    │   denoise_node_lookup, denoise_status_publisher, denoise_supervisor, device_routing_parts,
     │   diagnostics_bootstrapper, game_activity_probe, game_warning_actions, game_warning_button, game_warning_constants,
     │   game_warning_message_handler, game_warning_painter, game_warning_policy, game_warning_service,
     │   game_warning_theme_constants,

@@ -9,6 +9,8 @@ from src.app.app_restart_constants import AppRestartConstants
 from src.app.application_launcher.utils import App_Freeze_Startup_Heap
 from src.app.console_notice import ConsoleNotice
 from src.app.core_api_wiring import CoreApiWiring
+from src.app.denoise_node_lookup import DenoiseNodeLookup
+from src.app.denoise_status_publisher import DenoiseStatusPublisher
 from src.app.device_routing_parts import DeviceRoutingParts
 from src.app.diagnostics_bootstrapper import DiagnosticsBootstrapper
 from src.app.enums import AppExitCode
@@ -79,6 +81,9 @@ class ApplicationLauncher:
                 self.__m_sound,
                 self.__m_settings,
                 self.__m_routing,
+            )
+            self.__m_denoise_status: DenoiseStatusPublisher = DenoiseStatusPublisher(
+                DenoiseNodeLookup(self.__m_sound.m_graph)
             )
             self.__m_routes_wired: bool = self.__m_api.m_register()
             self.__m_attach_diagnostics()
@@ -255,6 +260,8 @@ class ApplicationLauncher:
             self.__m_start_engine()  # without a microphone the app still starts
             is_watching = routing.m_input_reconnect.m_start()
             report(is_watching, LauncherConstants.PART_INPUT_RECONNECT)
+            is_published = self.__m_denoise_status.m_start().m_is_ok()
+            report(is_published, LauncherConstants.PART_DENOISE_STATUS)
             return ServiceResult.s_Ok(True)
         except Exception as exc:
             return ServiceResult.s_Err(f"{LauncherConstants.MSG_STARTUP_FAILED}: {exc}", data=False)
@@ -387,6 +394,7 @@ class ApplicationLauncher:
             stop_part(LauncherConstants.PART_INPUT_RECONNECT, routing.m_input_reconnect.m_stop)
             stop_part(LauncherConstants.PART_OUTPUT_RECONNECT, routing.m_output_reconnect.m_stop)
             stop_part(LauncherConstants.PART_HTTP_SERVER, self.__m_stop_http)
+            stop_part(LauncherConstants.PART_DENOISE_STATUS, self.__m_denoise_status.m_stop)
             stop_part(LauncherConstants.PART_DOWNLOADS, self.__m_api.m_downloads.m_stop)
             if self.m_recorder.m_is_recording():
                 stop_part(LauncherConstants.PART_RECORDING, self.m_recorder.m_stop_recording)

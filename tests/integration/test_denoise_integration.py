@@ -110,17 +110,17 @@ class TestDenoiseIntegration:
             denoise = graph.m_get_node("denoise").m_get_data()
             assert isinstance(denoise, DenoiseNode)
             _, position = self.c_Run(pipeline, self.SPEECH_S, 0)
-            status = denoise.m_publish_denoise_status()
+            status = denoise.m_get_denoise_status()
             assert status.m_speech_gate_first is True and status.m_asleep is False
             assert engine.m_hops > 0
             _, position = self.c_Run(pipeline, self.SETTLE_S, position)
-            assert denoise.m_publish_denoise_status().m_asleep is True
+            assert denoise.m_get_denoise_status().m_asleep is True
             hops_asleep = engine.m_hops
             quiet, position = self.c_Run(pipeline, self.SILENCE_S - self.SETTLE_S - 0.1, position)
             assert engine.m_hops == hops_asleep
             assert np.max(np.abs(quiet)) < 1e-4
             voice, _ = self.c_Run(pipeline, self.RESUME_S, position)
-            assert denoise.m_publish_denoise_status().m_asleep is False
+            assert denoise.m_get_denoise_status().m_asleep is False
             assert engine.m_hops > hops_asleep
             assert np.isfinite(voice).all() and np.max(np.abs(voice)) > 0.01
         except Exception:
@@ -140,7 +140,7 @@ class TestDenoiseIntegration:
             _, position = self.c_Run(pipeline, self.SPEECH_S + self.SETTLE_S, 0)
             hops = engine.m_hops
             self.c_Run(pipeline, self.SETTLE_S, position)
-            assert denoise.m_publish_denoise_status().m_asleep is False
+            assert denoise.m_get_denoise_status().m_asleep is False
             assert engine.m_hops > hops
         except Exception:
             raise

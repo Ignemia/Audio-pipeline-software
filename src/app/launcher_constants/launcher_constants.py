@@ -68,6 +68,7 @@ class LauncherConstants:
     PART_API_ROUTES: str = "the control API routes"
     PART_DEBUG_PROBES: str = "the debug probes and their routes"
     PART_DENOISE_SUPERVISOR: str = "the restart after a model change"
+    PART_DENOISE_STATUS: str = "the figures of the noise removal"
     PART_DIAGNOSTICS: str = "the runtime log and probes"
     PART_DEVICE_SCAN: str = "the audio device scan"
     PART_OUTPUT_ROUTING: str = "the saved output routing"

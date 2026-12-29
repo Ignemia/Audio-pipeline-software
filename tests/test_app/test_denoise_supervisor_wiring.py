@@ -171,7 +171,7 @@ class TestDenoiseSupervisorWiring:
             self.m_app.m_busy_reason = "The app restarts when the recording has ended"
             assert not supervisor.m_tick() and not supervisor.m_tick()
             assert self.m_steps == []
-            problem = self.m_node.m_publish_denoise_status().m_restart_problem
+            problem = self.m_node.m_get_denoise_status().m_restart_problem
             assert problem == self.m_app.m_busy_reason
             self.m_app.m_busy_reason = ""
             assert supervisor.m_tick()
@@ -189,7 +189,7 @@ class TestDenoiseSupervisorWiring:
             self.m_save_choice(DenoiseEngineId.DPDFNET_2)
             assert not supervisor.m_tick()
             assert self.m_steps == [] and self.m_app.m_is_running()
-            problem = self.m_node.m_publish_denoise_status().m_restart_problem
+            problem = self.m_node.m_get_denoise_status().m_restart_problem
             assert problem == AppRestartConstants.MSG_CANNOT_LAUNCH
         except Exception:
             raise

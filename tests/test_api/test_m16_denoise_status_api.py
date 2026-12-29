@@ -217,7 +217,7 @@ class TestDenoiseStatusApi:
             controller = DenoiseController(
                 probe,
                 InworldRuntimeState,
-                node.m_publish_denoise_status,
+                node.m_get_denoise_status,
                 StubModelAssetLocator(()),
             )
             assert controller.m_register_routes(router)
@@ -237,6 +237,9 @@ class TestDenoiseStatusApi:
             assert live["gpu_priority"] is True and live["gpu_priority_message"] == ""
             assert windows.m_requested == [GpuSchedulingLevel.HIGH]
             assert live["message"] == ""
+            metrics = node.m_get_telemetry().m_to_dict()["custom_metrics"]
+            assert isinstance(metrics, dict)
+            assert "denoise_infer_ms" not in metrics, "asking changes nothing"
         except Exception:
             raise
         finally:
