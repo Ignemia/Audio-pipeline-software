@@ -3,6 +3,7 @@ import { API_PATHS } from '../constants/apiPaths';
 import { computed } from 'vue';
 import { MASTER_AUDITION, MASTER_AUDITION_LABEL } from '../constants/auditionConstants';
 import { NODE_CATALOG_META } from '../constants/pipelineDefaults';
+import { LOCKED_NODE_TEXT } from '../constants/testEnvironment';
 import { AUDITION_MODES } from '../types/pipeline';
 import type { AuditionMode, AuditionState, NodeId } from '../types/pipeline';
 import { showToast } from './wsBridge';
@@ -205,7 +206,7 @@ function setMaster(): void {
 /** Add a node to what is monitored, or take it out. */
 export function toggleGeneralMonitorNode(nodeType: NodeId): boolean {
   if (isNodeLocked(nodeType)) {
-    showToast(`'${nodeType}' is locked: it is not implemented yet.`, 'error');
+    showToast(LOCKED_NODE_TEXT.refusal(nodeType), 'error');
     return false;
   }
   if (!activeNodes.has(nodeType)) return false;

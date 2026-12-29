@@ -2,6 +2,7 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { NODE_CATALOG_META } from '../constants/pipelineDefaults';
 import { CANVAS_MARGIN_PX, DRAG_CLICK_GUARD_MS, DRAG_THRESHOLD_PX } from '../constants/canvasConstants';
+import { LOCKED_NODE_TEXT } from '../constants/testEnvironment';
 import type { InputPin, NodeId, NodePosition, PinId } from '../types/pipeline';
 import { getAppliedMonitorNodeIds, toggleGeneralMonitorNode } from '../workstation/wsAudition';
 import { showToast } from '../workstation/wsBridge';
@@ -180,7 +181,7 @@ function onPinDown(nodeId: NodeId, pin: PinId, ev: PointerEvent): void {
   if (ev.button !== 0) return;
   ev.stopPropagation();
   if (isNodeLocked(nodeId)) {
-    showToast('Cannot wire a filter that is not implemented yet.', 'error');
+    showToast(LOCKED_NODE_TEXT.wire, 'error');
     return;
   }
   if (pin === 'pin-out') {

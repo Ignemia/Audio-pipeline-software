@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue';
+import { LOCKED_NODE_TEXT } from '../constants/testEnvironment';
 import type { NodeId, NodeMeta, NodePosition } from '../types/pipeline';
 import type { CardRow, CardView } from '../workstation/nodeCardStats';
 import type { NodeFaultState } from '../workstation/dspHealthSummary';
@@ -74,7 +75,7 @@ function pinClasses(pin: PinId): Record<string, boolean> {
 }
 
 const monitorTitle = computed(() => {
-  if (props.locked) return 'Locked: not implemented yet';
+  if (props.locked) return LOCKED_NODE_TEXT.card;
   return props.monitored
     ? 'Applied to monitor — Click to exclude from general monitor'
     : 'Not applied to monitor — Click to include in general monitor';

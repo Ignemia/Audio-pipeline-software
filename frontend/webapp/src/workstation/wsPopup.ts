@@ -3,6 +3,7 @@
 import { DEFAULT_SPEAKER_ID, NODE_CATALOG_META } from '../constants/pipelineDefaults';
 import { clampNumber } from '../../../shared/src/types/common.ts';
 import { NODE_PRESETS } from '../constants/nodePresets';
+import { LOCKED_NODE_TEXT } from '../constants/testEnvironment';
 import { AecMacroUiConstants, CompressorMacroUiMapper, CompressorUiConstants, LimiterUiConstants } from '../constants/dspUiConstants';
 import type { ConfigMode, NodeBaseState, NodeId } from '../types/pipeline';
 import { enterPopupAudition, restoreGeneralMonitor } from './wsAudition';
@@ -238,7 +239,7 @@ export function setLimiterReaction(mode: string): boolean {
 export function openNodePopup(type: NodeId): void {
   if (ui.justDraggedNode) return;
   if (isNodeLocked(type)) {
-    showToast(`'${type}' is locked: it is not implemented yet.`, 'error');
+    showToast(LOCKED_NODE_TEXT.refusal(type), 'error');
     return;
   }
   closeHelp();

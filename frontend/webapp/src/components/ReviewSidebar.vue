@@ -1,5 +1,6 @@
 <script setup lang="ts">
 // The saved takes of Compare.
+import { TEST_ENVIRONMENT_TAG } from '../constants/testEnvironment';
 import { deleteTake, refreshTakes, review, selectTake } from '../review/reviewController';
 import { formatCreated, formatSampleRate, formatTime, isTestTake, micNameOf } from '../review/reviewFormat';
 </script>
@@ -35,7 +36,7 @@ import { formatCreated, formatSampleRate, formatTime, isTestTake, micNameOf } fr
               <span>{{ formatSampleRate(t.sample_rate) }}</span>
             </span>
             <span class="ra-take-time">{{ formatCreated(t.created_iso) || t.recording_id }}</span>
-            <span v-if="isTestTake(t)" class="ra-take-env-badge">Test Env</span>
+            <span v-if="isTestTake(t)" class="ra-take-env-badge">{{ TEST_ENVIRONMENT_TAG }}</span>
           </button>
           <button type="button" class="ra-take-delete-btn" title="Delete recording" aria-label="Delete recording" @click="deleteTake(t.recording_id)">×</button>
         </div>

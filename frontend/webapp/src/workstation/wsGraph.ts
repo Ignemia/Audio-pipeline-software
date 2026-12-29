@@ -1,6 +1,7 @@
 // Canvas graph editing: connect and remove edges, add, remove and toggle nodes,
 // auto-arrange, default wiring.
 import { createDefaultNodePositions } from '../constants/pipelineDefaults';
+import { LOCKED_NODE_TEXT } from '../constants/testEnvironment';
 import type { GraphEdge, InputPin, NodeId, PinId } from '../types/pipeline';
 import { applyWhenSaved } from './savedChange';
 import { showToast } from './wsBridge';
@@ -30,7 +31,7 @@ function edge(id: string, fromNode: NodeId, toNode: NodeId, toPin: InputPin): Gr
 export function connectNodes(fromNode: NodeId, fromPin: PinId, toNode: NodeId, toPin: InputPin): boolean {
   if (fromNode === toNode) return false;
   if (isNodeLocked(fromNode) || isNodeLocked(toNode)) {
-    showToast('Cannot wire a filter that is not implemented yet.', 'error');
+    showToast(LOCKED_NODE_TEXT.wire, 'error');
     return false;
   }
   const previousEdges = cloneEdges();
@@ -154,7 +155,7 @@ export interface AddBlock {
 
 /** The one rule which node may be added; null when it may. */
 export function addBlockedReason(id: NodeId): AddBlock | null {
-  if (isNodeLocked(id)) return { menu: 'Not yet implemented.', toast: `'${id}' is locked: it is not implemented yet.` };
+  if (isNodeLocked(id)) return { menu: LOCKED_NODE_TEXT.menu, toast: LOCKED_NODE_TEXT.refusal(id) };
   if (id === 'anc_filter' && !isNodeActive('anc_input')) {
     return {
       menu: 'Locked: Requires ANC Mic Input first as reference stream.',
@@ -214,7 +215,7 @@ export function removeNode(type: NodeId): void {
 /** Add the node, or remove it if it is there. */
 export function toggleNode(type: NodeId): void {
   if (isNodeLocked(type)) {
-    showToast(`'${type}' is locked: it is not implemented yet.`, 'error');
+    showToast(LOCKED_NODE_TEXT.refusal(type), 'error');
     return;
   }
   if (isNodeActive(type)) removeNode(type);
