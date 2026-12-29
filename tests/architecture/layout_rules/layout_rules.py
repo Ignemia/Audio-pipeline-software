@@ -88,7 +88,6 @@ class LayoutRules:
             {
                 "EqConstants",
                 "EqParamKeys",
-                "EqTelemetryKeys",
                 "EqSettings",
                 "EqDesign",
                 "EqParameterConfig",

@@ -164,15 +164,6 @@ class VirtualOutputNode(IoLevelNode):
 
             headroom_db = HeadroomMeter.s_HeadroomDb(self.m_out_buf, block_length)
             self.m_telemetry.m_set_custom_metric(
-                IoNodeTelemetryKeys.GAIN_DB, self.m_gain.m_get_gain_db()
-            )
-            self.m_telemetry.m_set_custom_metric(
-                IoNodeTelemetryKeys.OUTPUT_CAP_DBFS, self.__m_cap.m_get_cap_db()
-            )
-            self.m_telemetry.m_set_custom_metric(
-                IoNodeTelemetryKeys.GAIN_SMOOTH_MS, self.m_gain.m_get_smooth_ms()
-            )
-            self.m_telemetry.m_set_custom_metric(
                 IoNodeTelemetryKeys.CLIPPED_SAMPLES,
                 float(self.__m_cap.m_get_total_clipped()),
             )

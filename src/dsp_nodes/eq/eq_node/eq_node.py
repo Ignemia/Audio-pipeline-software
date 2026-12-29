@@ -19,12 +19,10 @@ from src.dsp_core import (
 )
 from src.dsp_math import FaultCoverCrossfader, SampleSanitizer, ScratchBuffer
 from src.dsp_nodes.eq.eq_constants import EqConstants
-from src.dsp_nodes.eq.eq_design import EqDesign
 from src.dsp_nodes.eq.eq_design_slot import EqDesignSlot
 from src.dsp_nodes.eq.eq_design_worker import EqDesignWorker
 from src.dsp_nodes.eq.eq_filter_bank import EqFilterBank
 from src.dsp_nodes.eq.eq_node.enums import EqRequestOutcome
-from src.dsp_nodes.eq.eq_node.utils import Eq_Publish_Telemetry
 from src.dsp_nodes.eq.eq_param_keys import EqParamKeys
 from src.dsp_nodes.eq.eq_parameter_config import EqParameterConfig
 from src.dsp_nodes.eq.eq_parameter_rules import EqParameterRules
@@ -52,7 +50,6 @@ class EqNode(AudioNode, IAsyncWorkerNode, IResponseCurveNode, ILinkedParameterNo
             self.__m_bank: EqFilterBank = EqFilterBank(sample_rate)
             self.__m_requested: tuple[EqSettings, int] | None = None
             self.__m_request_lock: threading.Lock = threading.Lock()
-            self.__m_published_design: EqDesign | None = None
             self.__m_follower: bool = followed_slot is not None
             self.__m_in_buf: np.ndarray = np.zeros(EqConstants.SCRATCH_CAPACITY, dtype=np.float32)
             self.__m_out_buf: np.ndarray = np.zeros(EqConstants.SCRATCH_CAPACITY, dtype=np.float32)
@@ -286,14 +283,8 @@ class EqNode(AudioNode, IAsyncWorkerNode, IResponseCurveNode, ILinkedParameterNo
             src, out = self.__m_in_buf[:count], self.__m_out_buf[:count]
             SampleSanitizer.s_SanitizeInto(audio_buffer, src)
             design = self.__m_slot.m_read()
-            if (
-                design is not None
-                and self.__m_bank.m_can_take(design)
-                and self.__m_bank.m_apply(design)
-                and design is not self.__m_published_design
-            ):
-                self.__m_published_design = design
-                Eq_Publish_Telemetry(self.m_telemetry, design)
+            if design is not None and self.__m_bank.m_can_take(design):
+                self.__m_bank.m_apply(design)
             self.__m_bank.m_process_into(src, out, count)
             return out
         except Exception as exc:

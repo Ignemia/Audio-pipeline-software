@@ -191,12 +191,6 @@ class MicInputNode(IoLevelNode):
             if not self.m_gain.m_process_inplace(self.m_out_buf, block_length):
                 raise RuntimeError("GainStage.m_process_inplace reported failure")
 
-            self.m_telemetry.m_set_custom_metric(
-                IoNodeTelemetryKeys.TRIM_DB, self.m_gain.m_get_gain_db()
-            )
-            self.m_telemetry.m_set_custom_metric(
-                IoNodeTelemetryKeys.GAIN_SMOOTH_MS, self.m_gain.m_get_smooth_ms()
-            )
             dc_est = (
                 round(
                     self.__m_dc_filter.m_get_dc_estimate(),

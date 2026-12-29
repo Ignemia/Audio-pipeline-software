@@ -672,8 +672,7 @@ simply-voice/
     │   │                          paired_hop_engine
     │   ├── eq/             # eq_band_layout, eq_constants, eq_design, eq_design_slot, eq_design_worker, eq_designer,
     │   │                          eq_filter_bank, eq_node, eq_param_keys, eq_parameter_config, eq_parameter_rules, eq_preset_catalog,
-    │   │                          eq_removal_designer, eq_response_reporter, eq_settings, eq_telemetry_keys,
-    │   │                          eq_voice_preset
+    │   │                          eq_removal_designer, eq_response_reporter, eq_settings, eq_voice_preset
     │   └── (planned: anc_input/, anc_filter/, custom_node/)
     ├── dsp_graph/              # one class per directory (21): the DAG (Kahn sort), pipeline execution with audition and crossfade, the
     │                           #   per-node circuit-breaker roll-up for /api/state and one audio tap for several listeners
