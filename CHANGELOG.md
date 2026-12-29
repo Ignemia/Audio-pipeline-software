@@ -76,6 +76,10 @@ Phase 3 baseline of 2026-12-04, which covers everything before it.
 - The list of microphones shows the names alone. The sound system stands before a name only when that name is listed more
   than once.
 - When the room cannot be measured for the Noise Gate because no sound runs, the message says what to do.
+- When a filter refuses a value or a wire, the message says why in plain words.
+- Compare calls the two levels of a track **Loudest Moment** and **Average Loudness** everywhere, and its first steps say
+  how to choose the filters that are recorded.
+- Small texts are larger, for example the names on the cards in a small window.
 
 ## Your PC and the delay of each filter, first version (2026-12-29)
 
