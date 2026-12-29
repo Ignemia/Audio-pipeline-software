@@ -11,6 +11,7 @@ from src.audio import (
     DeviceJsonKeys,
     HostApiType,
 )
+from src.diagnostics import RuntimeLog
 from src.dsp_core import StatusCode
 from tests.support.mock_audio_backend_provider import MockAudioBackendProvider
 
@@ -172,6 +173,44 @@ class TestDeviceDiscoveryService:
             assert def_in is not None
             assert def_in.m_get_index() == 2
             assert def_in.m_get_name() == "Microphone (USB microphone)"
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_one_unreadable_entry_does_not_empty_the_list(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """FUNC-AUDIO-07: the odd driver is left out and logged; the default moves on."""
+        try:
+            logged: list[object] = []
+            monkeypatch.setattr(
+                RuntimeLog, "s_Warning", lambda *_args, **fields: logged.append(fields["index"])
+            )
+            backend = MockAudioBackendProvider()
+            backend.m_devices[1]["max_input_channels"] = "many"
+            svc = DeviceDiscoveryService(backend=backend)
+            assert svc.m_scan_devices().m_is_ok()
+            assert [d.m_get_index() for d in svc.m_get_cached_devices()] == [2, 3, 4]
+            assert logged == [1]
+            found = svc.m_get_default_input().m_get_data()
+            assert found is not None and found.m_get_index() == 2
+            assert svc.m_build_api_payload()[DeviceJsonKeys.DEFAULT_INPUT_INDEX] == 2
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_default_speakers_with_a_microphone_are_not_the_default_microphone(self) -> None:
+        """A device that records and plays, listed first, is the default for playing only."""
+        try:
+            backend = MockAudioBackendProvider()
+            backend.m_devices[1], backend.m_devices[4] = backend.m_devices[4], backend.m_devices[1]
+            backend.m_default_indices = (4, 1)
+            svc = DeviceDiscoveryService(backend=backend)
+            assert svc.m_scan_devices().m_is_ok()
+            found = svc.m_get_default_input().m_get_data()
+            assert found is not None and found.m_get_index() == 4
         except Exception:
             raise
         finally:

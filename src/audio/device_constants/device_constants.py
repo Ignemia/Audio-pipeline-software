@@ -12,5 +12,6 @@ class DeviceConstants:
     MSG_SCAN_OK: str = "Hardware audio device scan completed"
     MSG_NO_BACKEND: str = "Audio backend sounddevice is unavailable"
     MSG_REFRESH_FAILED: str = "Audio devices could not be refreshed; the device list is unchanged"
+    MSG_ENTRY_SKIPPED: str = "A device that cannot be read is left out of the list"
     MSG_NOT_FOUND: str = "Audio device not found"
     MSG_NO_DEFAULT_INPUT: str = "No default input device available"

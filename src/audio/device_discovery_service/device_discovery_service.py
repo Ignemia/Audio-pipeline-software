@@ -12,6 +12,7 @@ from src.audio.i_audio_backend_provider import IAudioBackendProvider
 from src.audio.sound_device_backend_provider import SoundDeviceBackendProvider
 from src.audio.virtual_cable_detector import VirtualCableDetector
 from src.common import JsonNumber
+from src.diagnostics import RuntimeEventCategory, RuntimeLog
 from src.dsp_core import DspBaseConstants, ServiceResult, StatusCode
 
 
@@ -94,99 +95,111 @@ class DeviceDiscoveryService:
             if not host_apis:
                 return ServiceResult.s_Err(DeviceConstants.MSG_NO_BACKEND)
             raw_devices = self.__m_backend.m_query_devices()
-            def_in, def_out = self.__m_backend.m_get_default_indices()
-
-            target_api_idx, api_label = Audio_Select_Preferred_Host_Api_Index(
+            api_index, api_label = Audio_Select_Preferred_Host_Api_Index(
                 host_apis, HostApiType.WASAPI
             )
             self.__m_active_host_api_name = api_label
-            if target_api_idx is not None and 0 <= target_api_idx < len(host_apis):
-                host_info = host_apis[target_api_idx]
-                raw_host_in = JsonNumber.s_Int(
-                    host_info.get(DeviceJsonKeys.HOST_DEFAULT_INPUT_DEVICE)
-                )
-                raw_host_out = JsonNumber.s_Int(
-                    host_info.get(DeviceJsonKeys.HOST_DEFAULT_OUTPUT_DEVICE)
-                )
-                if raw_host_in is not None and raw_host_in >= 0:
-                    def_in = raw_host_in
-                if raw_host_out is not None and raw_host_out >= 0:
-                    def_out = raw_host_out
-
-            self.__m_default_input_index = def_in
-            self.__m_default_output_index = def_out
-
-            discovered: list[AudioDeviceInfo] = []
-            for idx, raw in enumerate(raw_devices):
-                raw_api_idx = int(str(raw.get(DeviceJsonKeys.HOST_API_RAW, -1)))
-                if target_api_idx is not None and raw_api_idx != target_api_idx:
-                    continue
-
-                max_in = int(str(raw.get(DeviceJsonKeys.MAX_INPUT_CHANNELS, 0)))
-                max_out = int(str(raw.get(DeviceJsonKeys.MAX_OUTPUT_CHANNELS, 0)))
-                if max_in <= 0 and max_out <= 0:
-                    continue
-
-                api_name = (
-                    str(host_apis[raw_api_idx].get(DeviceJsonKeys.NAME, HostApiType.OTHER.value))
-                    if 0 <= raw_api_idx < len(host_apis)
-                    else HostApiType.OTHER.value
-                )
-                host_enum = HostApiType.s_FromName(api_name)
-                direction = Audio_Classify_Direction(max_in, max_out)
-                default_sr = int(
-                    float(
-                        str(
-                            raw.get(
-                                DeviceJsonKeys.DEFAULT_SAMPLERATE,
-                                DspBaseConstants.DEFAULT_SAMPLE_RATE,
-                            )
-                        )
-                    )
-                )
-                rates = self.__m_probe_supported_rates(idx, direction, default_sr)
-                is_def = (max_in > 0 and idx == def_in) or (max_out > 0 and idx == def_out)
-
-                low_lat = DeviceDiscoveryService.c_ParseLatencySeconds(
-                    raw, DeviceJsonKeys.DEFAULT_LOW_INPUT_LATENCY
-                )
-                high_lat = DeviceDiscoveryService.c_ParseLatencySeconds(
-                    raw, DeviceJsonKeys.DEFAULT_HIGH_INPUT_LATENCY
-                )
-
-                discovered.append(
-                    AudioDeviceInfo(
-                        index=idx,
-                        name=str(raw.get(DeviceJsonKeys.NAME, f"Device {idx}")),
-                        host_api=host_enum,
-                        direction=direction,
-                        max_in_channels=max_in,
-                        max_out_channels=max_out,
-                        supported_rates=rates,
-                        is_default=is_def,
-                        default_low_input_latency_s=low_lat,
-                        default_high_input_latency_s=high_lat,
-                    )
-                )
-
-            in_devs = [device for device in discovered if device.m_is_input_capable()]
-            has_def_in = any(
-                device.m_get_index() == self.__m_default_input_index for device in in_devs
+            self.__m_default_input_index, self.__m_default_output_index = self.__m_resolve_defaults(
+                host_apis[api_index] if api_index is not None else {}
             )
-            if in_devs and not has_def_in:
-                physical_in = [
-                    device
-                    for device in in_devs
-                    if not self.__m_virtual_detector.m_is_virtual_microphone(device.m_get_name())
-                ]
-                self.__m_default_input_index = (
-                    physical_in[0].m_get_index() if physical_in else in_devs[0].m_get_index()
-                )
-
-            self.__m_cached_devices = discovered
-            return ServiceResult.s_Ok(list(discovered), DeviceConstants.MSG_SCAN_OK)
+            built = (
+                self.__m_build_device(index, raw, host_apis, api_index)
+                for index, raw in enumerate(raw_devices)
+            )
+            self.__m_cached_devices = [device for device in built if device is not None]
+            microphones = self.m_get_input_devices()
+            listed = [device.m_get_index() for device in microphones]
+            if microphones and self.__m_default_input_index not in listed:
+                self.__m_default_input_index = self.__m_pick_microphone(microphones).m_get_index()
+            return ServiceResult.s_Ok(list(self.__m_cached_devices), DeviceConstants.MSG_SCAN_OK)
         except Exception as exc:
             return ServiceResult.s_Err(f"Audio device scan failed: {exc}")
+        finally:
+            pass
+
+    def __m_resolve_defaults(self, host_api: dict[str, object]) -> tuple[int, int]:
+        """Return the default input and output: of this sound system where it has one."""
+        try:
+            system_input, system_output = self.__m_backend.m_get_default_indices()
+            own_input = JsonNumber.s_Int(host_api.get(DeviceJsonKeys.HOST_DEFAULT_INPUT_DEVICE))
+            own_output = JsonNumber.s_Int(host_api.get(DeviceJsonKeys.HOST_DEFAULT_OUTPUT_DEVICE))
+            return (
+                own_input if own_input is not None and own_input >= 0 else system_input,
+                own_output if own_output is not None and own_output >= 0 else system_output,
+            )
+        except Exception as exc:
+            raise RuntimeError(f"Default devices unavailable: {exc}") from exc
+        finally:
+            pass
+
+    def __m_build_device(
+        self,
+        index: int,
+        raw: dict[str, object],
+        host_apis: list[dict[str, object]],
+        wanted_api: int | None,
+    ) -> AudioDeviceInfo | None:
+        """Turn PortAudio's dictionary into a device, or None when it is not listed.
+
+        Not listed are other sound systems, devices without channels, and entries that cannot be
+        read: one odd driver must not empty the list, so it is logged and left out.
+        """
+        try:
+            api = int(str(raw.get(DeviceJsonKeys.HOST_API_RAW, -1)))
+            inputs = int(str(raw.get(DeviceJsonKeys.MAX_INPUT_CHANNELS, 0)))
+            outputs = int(str(raw.get(DeviceJsonKeys.MAX_OUTPUT_CHANNELS, 0)))
+            if wanted_api not in (None, api) or (inputs <= 0 and outputs <= 0):
+                return None
+            host = host_apis[api] if 0 <= api < len(host_apis) else {}
+            direction = Audio_Classify_Direction(inputs, outputs)
+            own_rate = raw.get(
+                DeviceJsonKeys.DEFAULT_SAMPLERATE, DspBaseConstants.DEFAULT_SAMPLE_RATE
+            )
+            return AudioDeviceInfo(
+                index=index,
+                name=str(raw.get(DeviceJsonKeys.NAME, f"Device {index}")),
+                host_api=HostApiType.s_FromName(str(host.get(DeviceJsonKeys.NAME, ""))),
+                direction=direction,
+                max_in_channels=inputs,
+                max_out_channels=outputs,
+                supported_rates=self.__m_probe_supported_rates(
+                    index, direction, int(float(str(own_rate)))
+                ),
+                is_default=(inputs > 0 and index == self.__m_default_input_index)
+                or (outputs > 0 and index == self.__m_default_output_index),
+                default_low_input_latency_s=self.c_ParseLatencySeconds(
+                    raw, DeviceJsonKeys.DEFAULT_LOW_INPUT_LATENCY
+                ),
+                default_high_input_latency_s=self.c_ParseLatencySeconds(
+                    raw, DeviceJsonKeys.DEFAULT_HIGH_INPUT_LATENCY
+                ),
+            )
+        except Exception as exc:
+            RuntimeLog.s_Warning(
+                DeviceConstants.MSG_ENTRY_SKIPPED,
+                RuntimeEventCategory.DEVICE,
+                index=index,
+                reason=str(exc),
+            )
+            return None
+        finally:
+            pass
+
+    def __m_pick_microphone(self, microphones: list[AudioDeviceInfo]) -> AudioDeviceInfo:
+        """Return the default microphone, or the first; a virtual cable only without real ones."""
+        try:
+            real = [
+                device
+                for device in microphones
+                if not self.__m_virtual_detector.m_is_virtual_microphone(device.m_get_name())
+            ]
+            candidates = real or microphones
+            for device in candidates:
+                if device.m_get_index() == self.__m_default_input_index:
+                    return device
+            return candidates[0]
+        except Exception as exc:
+            raise RuntimeError(f"No microphone to pick: {exc}") from exc
         finally:
             pass
 
@@ -279,16 +292,7 @@ class DeviceDiscoveryService:
                 return ServiceResult.s_Err(
                     DeviceConstants.MSG_NO_DEFAULT_INPUT, code=StatusCode.NO_DATA
                 )
-            physical = [
-                device
-                for device in in_devs
-                if not self.__m_virtual_detector.m_is_virtual_microphone(device.m_get_name())
-            ]
-            candidates = physical if physical else in_devs
-            for dev in candidates:
-                if dev.m_get_index() == self.__m_default_input_index or dev.m_is_default():
-                    return ServiceResult.s_Ok(dev)
-            return ServiceResult.s_Ok(candidates[0])
+            return ServiceResult.s_Ok(self.__m_pick_microphone(in_devs))
         except Exception as exc:
             return ServiceResult.s_Err(f"Default input lookup error: {exc}")
         finally:
