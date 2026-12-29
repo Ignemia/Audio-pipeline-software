@@ -8,6 +8,11 @@ Phase 3 baseline of 2026-12-04, which covers everything before it.
 
 # Unreleased
 
+## Starting the app a second time (2026-12-29)
+
+- A second app on the same port ends at once and says that the port is in use, before it opens the microphone or
+  touches a file. On Windows both ran side by side until now and wrote the same settings.
+
 ## The ResonantVAD detector is removed (2026-12-29)
 
 - The own speech detector, which never got a trained model, is gone with its training tools (`tools/vad_training/`),

@@ -35,9 +35,10 @@ class TestStartupHeapFreeze:
             return ServiceResult.s_Ok(True, "")
 
         monkeypatch.setattr(AudioEngineService, "m_start", Record_Engine_Start)
-        monkeypatch.setattr(  # no network port is opened
-            HttpControlServerService, "m_start", lambda _server: ServiceResult.s_Ok(True, "")
-        )
+        for step in ("m_bind", "m_start"):  # no network port is opened
+            monkeypatch.setattr(
+                HttpControlServerService, step, lambda _server: ServiceResult.s_Ok(True, "")
+            )
         launcher = ApplicationLauncher(
             AppLaunchOptions(
                 m_config_dir=tmp_path,

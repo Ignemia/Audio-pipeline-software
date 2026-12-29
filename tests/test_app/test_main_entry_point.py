@@ -8,6 +8,7 @@ from types import SimpleNamespace
 
 import pytest
 
+from src.api import HttpControlServerService
 from src.app import AppRestartService, MainEntryPoint, StopSignalListener
 from src.app.application_launcher import application_launcher
 from src.app.enums import AppExitCode
@@ -232,7 +233,8 @@ class TestMainEntryPoint:
         try:
             monkeypatch.setattr(DeviceDiscoveryService, "m_scan_devices", press_and_scan)
             assert rig.m_launcher.m_run_blocking() == AppExitCode.OK
-            assert rig.m_streams.m_open_count == 0 and rig.m_server is None
+            assert rig.m_streams.m_open_count == 0
+            assert rig.m_server is not None and not rig.m_server.m_is_running()
         except Exception:
             raise
         finally:
@@ -272,9 +274,9 @@ class TestMainEntryPoint:
         rig = LauncherRig(tmp_path, monkeypatch)
         try:
             before = signal.getsignal(signal.SIGINT)
-            monkeypatch.setattr(application_launcher, "HttpControlServerService", self.c_Fail)
+            monkeypatch.setattr(HttpControlServerService, "m_start", self.c_Fail)
             assert rig.m_launcher.m_run_blocking() == 1
-            assert rig.m_streams.m_open_count > 0  # the engine starts before the server
+            assert rig.m_streams.m_open_count > 0  # the engine starts before it answers
             assert rig.m_launcher.m_get_audio_engine().m_is_running() is False
             printed = capsys.readouterr()
             assert "no such device" in printed.out + printed.err

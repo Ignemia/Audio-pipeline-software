@@ -31,6 +31,24 @@ class HttpServerCapture:
         finally:
             pass
 
+    def m_bind(self) -> ServiceResult[bool]:
+        """The launcher takes the port first; none is taken here."""
+        try:
+            return ServiceResult.s_Ok(True)
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def m_stop(self) -> ServiceResult[bool]:
+        """Nothing to free."""
+        try:
+            return ServiceResult.s_Ok(True)
+        except Exception:
+            raise
+        finally:
+            pass
+
     def m_start(self) -> ServiceResult[bool]:
         """Report a failed start, so the launcher stops here."""
         try:

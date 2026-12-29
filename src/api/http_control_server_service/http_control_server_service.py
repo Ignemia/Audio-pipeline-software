@@ -197,19 +197,38 @@ class HttpControlServerService:
         finally:
             pass
 
-    def m_start(self) -> ServiceResult[bool]:
-        """Bind port, configure handler, and launch server on a background daemon thread."""
-        try:
-            if self.__m_status == HttpServerStatus.RUNNING:
-                return ServiceResult.s_Ok(True, HttpServerConstants.MSG_ALREADY_RUNNING)
+    def m_bind(self) -> ServiceResult[bool]:
+        """Take the port without answering yet; callers wait until m_start.
 
+        A second app fails here, before it opens a sound device or touches a file.
+        """
+        try:
+            if self.__m_server is not None:
+                return ServiceResult.s_Ok(True)
             self.__m_status = HttpServerStatus.STARTING
             self.__m_shutdown_flag.clear()
-
             self.__m_dependencies = self.__m_bind_dependencies()
             self.__m_server = self.__m_open_port(self.__m_dependencies)
             self.__m_port = self.__m_server.server_address[1]
             self.__m_server.daemon_threads = True
+            return ServiceResult.s_Ok(True)
+        except Exception as exc:  # also OverflowError for a port outside the range
+            self.__m_status = HttpServerStatus.ERROR
+            return ServiceResult.s_Err(
+                self.__m_describe_failure(exc), code=StatusCode.ERROR, data=False
+            )
+        finally:
+            pass
+
+    def m_start(self) -> ServiceResult[bool]:
+        """Take the port unless m_bind has, then answer requests on a background daemon thread."""
+        try:
+            if self.__m_status == HttpServerStatus.RUNNING:
+                return ServiceResult.s_Ok(True, HttpServerConstants.MSG_ALREADY_RUNNING)
+
+            bound = self.m_bind()
+            if self.__m_server is None:
+                return bound
             # Before serving, so no early viewer is refused.
             missing = self.__m_start_streams()
 
@@ -225,7 +244,7 @@ class HttpControlServerService:
                 url=self.m_get_server_url(), directory=self.__m_webapp_dir
             )
             return ServiceResult.s_Ok(True, ". ".join((started_text, *missing)))
-        except Exception as exc:  # also OverflowError for a port outside the range
+        except Exception as exc:
             self.__m_stop_streams()
             if self.__m_server is not None:
                 if self.__m_thread is not None and self.__m_thread.m_is_running():
@@ -246,6 +265,9 @@ class HttpControlServerService:
         """
         try:
             if self.__m_server is None or self.__m_status != HttpServerStatus.RUNNING:
+                if self.__m_server is not None and self.__m_status == HttpServerStatus.STARTING:
+                    self.__m_server.server_close()  # the port was taken, but nothing served
+                    self.__m_server = None
                 self.__m_status = HttpServerStatus.STOPPED
                 return ServiceResult.s_Ok(True, HttpServerConstants.MSG_NOT_RUNNING)
 

@@ -186,16 +186,19 @@ class TestApplicationLauncher:
             assert "no such graph" in started.m_get_message()
             assert launcher.m_is_running() is False
             assert self.m_rig.m_streams.m_open_count == 0
-            assert self.m_rig.m_server is None
+            assert self.m_rig.m_server is not None
+            assert self.m_rig.m_server.m_is_running() is False
+            assert launcher.m_stop().m_is_ok()
+            socket.create_server((LauncherRig.HOST, self.m_rig.m_server.m_get_port())).close()
         except Exception:
             raise
         finally:
             pass
 
-    def test_taken_port_fails_the_start_and_the_stop_closes_the_microphone(
+    def test_taken_port_fails_the_start_before_anything_is_opened(
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        """The engine starts before the server, so the stop has to end it."""
+        """A second app must not touch the microphone, the takes or the settings of the first."""
         other_program = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
         try:
             exclusive = getattr(socket, "SO_EXCLUSIVEADDRUSE", None)  # Windows only
@@ -204,6 +207,8 @@ class TestApplicationLauncher:
             other_program.bind((LauncherRig.HOST, 0))
             other_program.listen()
             port = other_program.getsockname()[1]
+            restore = MagicMock(return_value=0)
+            monkeypatch.setattr(DualTrackRecorderService, "m_restore_interrupted_takes", restore)
             rig = LauncherRig(tmp_path / "second", monkeypatch, port)
             started = rig.m_launcher.m_start()
             assert started.m_is_err() and str(port) in started.m_get_message()
@@ -211,8 +216,9 @@ class TestApplicationLauncher:
 
             assert rig.m_launcher.m_stop().m_is_ok()
             assert rig.m_launcher.m_get_audio_engine().m_is_running() is False
-            stream = rig.m_streams.m_last_stream
-            assert stream is None or stream.m_closed
+            assert rig.m_streams.m_open_count == 0
+            restore.assert_not_called()
+            assert not (rig.m_config_dir / "settings.json").exists()
         except Exception:
             raise
         finally:
