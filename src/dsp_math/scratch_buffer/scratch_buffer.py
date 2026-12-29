@@ -41,6 +41,19 @@ class ScratchBuffer:
             pass
 
     @staticmethod
+    def s_EnsureSteps(array: np.ndarray, length: int) -> np.ndarray:
+        """Like s_Ensure for an array that counts 1, 2, 3 and so on; start with an empty one."""
+        try:
+            steps = ScratchBuffer.s_Ensure(array, length)
+            if steps is not array:
+                steps[:] = np.arange(1, length + 1, dtype=steps.dtype)
+            return steps
+        except Exception as exc:
+            raise RuntimeError("ScratchBuffer.s_EnsureSteps failed") from exc
+        finally:
+            pass
+
+    @staticmethod
     def s_GrowKeeping(array: np.ndarray, length: int, used: int) -> np.ndarray:
         """Like s_Ensure, but a new array starts with array[:used]; the rest is zero.
 

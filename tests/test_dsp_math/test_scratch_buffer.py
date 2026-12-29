@@ -74,6 +74,19 @@ class TestScratchBuffer:
         finally:
             pass
 
+    def test_steps_count_from_one_after_growth(self) -> None:
+        """A grown array of steps counts through to its end; a large enough one stays itself."""
+        try:
+            steps = ScratchBuffer.s_EnsureSteps(np.zeros(0, dtype=np.float32), 3)
+            assert ScratchBuffer.s_EnsureSteps(steps, 2) is steps
+            grown = ScratchBuffer.s_EnsureSteps(steps, 5)
+            assert grown.dtype == np.float32
+            np.testing.assert_array_equal(grown, [1, 2, 3, 4, 5])
+        except Exception:
+            raise
+        finally:
+            pass
+
     def test_no_allocation_in_steady_state(self) -> None:
         """Verify a large enough array is handed back without a new one, not even for a moment."""
         try:

@@ -25,7 +25,9 @@ class GateFadeEnvelope:
             self.__m_has_run: bool = False
             self.__m_phase: float = 0.0
             self.__m_is_forced_closed: bool = False
-            self.__m_ramp: np.ndarray = np.arange(1, capacity + 1, dtype=np.float32)
+            self.__m_ramp: np.ndarray = ScratchBuffer.s_EnsureSteps(
+                np.zeros(0, dtype=np.float32), capacity
+            )
             self.__m_floor_line: np.ndarray = np.zeros(capacity, dtype=np.float32)
         except Exception as exc:
             raise RuntimeError("Failed to initialize GateFadeEnvelope") from exc
@@ -57,11 +59,8 @@ class GateFadeEnvelope:
     def m_ensure_capacity(self, sample_count: int) -> bool:
         """Grow the ramp index; runs every block and allocates only for a larger block."""
         try:
-            if self.__m_ramp.shape[0] < sample_count:
-                grown = ScratchBuffer.s_Ensure(self.__m_ramp, sample_count)
-                grown[:] = np.arange(1, grown.shape[0] + 1, dtype=np.float32)
-                self.__m_ramp = grown
-                self.__m_floor_line = ScratchBuffer.s_Ensure(self.__m_floor_line, sample_count)
+            self.__m_ramp = ScratchBuffer.s_EnsureSteps(self.__m_ramp, sample_count)
+            self.__m_floor_line = ScratchBuffer.s_Ensure(self.__m_floor_line, sample_count)
             return True
         except Exception:
             return False

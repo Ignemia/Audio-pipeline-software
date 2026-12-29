@@ -40,8 +40,7 @@ class StepDeclicker:
     def m_ensure(self, sample_count: int) -> bool:
         """Grow the scratch arrays only when a block is larger than ever before."""
         try:
-            if self.__m_steps.shape[0] < sample_count:
-                self.__m_steps = np.arange(1, sample_count + 1, dtype=np.float32)
+            self.__m_steps = ScratchBuffer.s_EnsureSteps(self.__m_steps, sample_count)
             self.__m_ramp = ScratchBuffer.s_Ensure(self.__m_ramp, sample_count)
             return True
         except Exception:
