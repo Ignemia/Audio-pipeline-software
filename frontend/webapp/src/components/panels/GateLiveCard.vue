@@ -4,19 +4,18 @@ import { GateUiConstants } from '../../constants/dspUiConstants';
 import { GATE_STATE_LOOKS } from '../../constants/gateStates';
 import type { GateState, NodeBaseState } from '../../types/pipeline';
 import { numOrNull } from '../../workstation/apiValues';
-import { nodeCustomMetrics } from '../../workstation/liveTelemetry';
+import { levelPercent, nodeCustomMetrics } from '../../workstation/liveTelemetry';
 import { bridge } from '../../workstation/wsState';
 import { calibrateGateRoomFloor } from '../../workstation/wsSync';
 
 const props = defineProps<{ s: NodeBaseState; adv: boolean }>();
-const pct = (db: number): number => Math.max(2, Math.min(98, ((db + 80) / 80) * 100));
 
 const openDb = computed(() => Number(props.s.thresh ?? -48.0));
 const closeEffDb = computed(() =>
   props.adv ? Math.min(openDb.value, Number(props.s.closeThresh ?? -54.0)) : Math.max(GateUiConstants.MIN_THRESH_DB, openDb.value - GateUiConstants.BASIC_HYSTERESIS_DB)
 );
-const threshPct = computed(() => pct(openDb.value).toFixed(1));
-const closePct = computed(() => pct(closeEffDb.value).toFixed(1));
+const threshPct = computed(() => levelPercent(openDb.value).toFixed(1));
+const closePct = computed(() => levelPercent(closeEffDb.value).toFixed(1));
 
 // Updates the gate readings from the telemetry poll.
 const live = computed(() => {
@@ -55,10 +54,10 @@ const stateClass = computed(() => {
       <span id="gate-live-state-badge" class="ra-gate-state-pill" :class="stateClass">{{ live ? (live.calibrating ? 'CALIBRATING' : live.state) : 'IDLE' }}</span>
     </div>
     <div class="ra-gate-live-track">
-      <div id="gate-live-bar" class="ra-gate-live-fill" :style="live ? { width: `${Math.max(0, Math.min(100, ((live.envDb + 80) / 80) * 100)).toFixed(1)}%` } : undefined"></div>
-      <div id="gate-live-floor-marker" class="ra-gate-floor-marker" :style="{ left: live && live.floorDb !== null ? `${pct(live.floorDb).toFixed(1)}%` : '18.8%' }" title="Estimated Room Noise Floor"></div>
-      <div id="gate-live-eff-close-marker" class="ra-gate-eff-marker is-close" :style="{ left: live && live.effClose !== null ? `${pct(live.effClose).toFixed(1)}%` : `${closePct}%` }" title="Effective Guarded Close Threshold"></div>
-      <div id="gate-live-eff-open-marker" class="ra-gate-eff-marker" :style="{ left: live && live.effOpen !== null ? `${pct(live.effOpen).toFixed(1)}%` : `${threshPct}%` }" title="Effective Guarded Open Threshold"></div>
+      <div id="gate-live-bar" class="ra-gate-live-fill" :style="live ? { width: `${levelPercent(live.envDb).toFixed(1)}%` } : undefined"></div>
+      <div id="gate-live-floor-marker" class="ra-gate-floor-marker" :style="{ left: live && live.floorDb !== null ? `${levelPercent(live.floorDb).toFixed(1)}%` : '18.8%' }" title="Estimated Room Noise Floor"></div>
+      <div id="gate-live-eff-close-marker" class="ra-gate-eff-marker is-close" :style="{ left: live && live.effClose !== null ? `${levelPercent(live.effClose).toFixed(1)}%` : `${closePct}%` }" title="Effective Guarded Close Threshold"></div>
+      <div id="gate-live-eff-open-marker" class="ra-gate-eff-marker" :style="{ left: live && live.effOpen !== null ? `${levelPercent(live.effOpen).toFixed(1)}%` : `${threshPct}%` }" title="Effective Guarded Open Threshold"></div>
       <div id="gate-live-close-marker" class="ra-gate-close-marker" :style="{ left: `${closePct}%` }" title="Nominal Close Threshold"></div>
       <div id="gate-live-thresh-marker" class="ra-gate-thresh-marker" :style="{ left: `${threshPct}%` }" title="Nominal Open Threshold"></div>
     </div>

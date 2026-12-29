@@ -1,20 +1,20 @@
 <script setup lang="ts">
 import { computed } from 'vue';
+import { clampNumber } from '../../../../shared/src/types/common';
 import type { NodeBaseState, VoiceActivityState } from '../../types/pipeline';
 import { numOrNull } from '../../workstation/apiValues';
 import { isModelMissing } from '../../workstation/speechGateModelStore';
 import { bridge } from '../../workstation/wsState';
-import { nodeCustomMetrics } from '../../workstation/liveTelemetry';
+import { levelPercent, nodeCustomMetrics } from '../../workstation/liveTelemetry';
 
 // Live readout of the SpeechGateNode telemetry (SpeechGateTelemetryKeys): probability meter with
 // open/close markers, FSM state pill, backend, decision latency and fault / model-missing banners.
 const props = defineProps<{ s: NodeBaseState }>();
-const pct = (p: number): number => Math.max(0, Math.min(100, p * 100));
+const pct = (p: number): number => clampNumber(p * 100, 0, 100);
 const onPct = computed(() => pct(Number(props.s.onThresh ?? 0.5)).toFixed(1));
 const offPct = computed(() => pct(Number(props.s.offThresh ?? 0.35)).toFixed(1));
-// Input level meter spans -80 .. 0 dBFS; the hysteresis mirrors SpeechGateConstants.LEVEL_HYSTERESIS_DB.
+// Input level meter spans -80 .. 0 dBFS (levelPercent); the hysteresis mirrors SpeechGateConstants.LEVEL_HYSTERESIS_DB.
 const LEVEL_HYSTERESIS_DB = 6;
-const dbPct = (db: number): number => Math.max(0, Math.min(100, ((db + 80) / 80) * 100));
 const minLevel = computed(() => Number(props.s.minLevelDb ?? -50));
 const levelOn = computed(() => minLevel.value > -80);
 
@@ -81,10 +81,10 @@ const isFallback = computed(() => Boolean(live.value && !live.value.modelLoaded 
       </span>
     </div>
     <div class="ra-gate-live-track">
-      <div id="sgate-live-level-bar" class="ra-gate-live-fill" :style="live && live.levelDb !== null ? { width: `${dbPct(live.levelDb).toFixed(1)}%` } : undefined"></div>
+      <div id="sgate-live-level-bar" class="ra-gate-live-fill" :style="live && live.levelDb !== null ? { width: `${levelPercent(live.levelDb).toFixed(1)}%` } : undefined"></div>
       <template v-if="levelOn">
-        <div class="ra-gate-close-marker" :style="{ left: `${dbPct(minLevel - LEVEL_HYSTERESIS_DB).toFixed(1)}%` }" title="Stays open down to this level"></div>
-        <div class="ra-gate-thresh-marker" :style="{ left: `${dbPct(minLevel).toFixed(1)}%` }" title="Minimum Voice Level (opens above)"></div>
+        <div class="ra-gate-close-marker" :style="{ left: `${levelPercent(minLevel - LEVEL_HYSTERESIS_DB).toFixed(1)}%` }" title="Stays open down to this level"></div>
+        <div class="ra-gate-thresh-marker" :style="{ left: `${levelPercent(minLevel).toFixed(1)}%` }" title="Minimum Voice Level (opens above)"></div>
       </template>
     </div>
     <div class="ra-gate-live-foot">

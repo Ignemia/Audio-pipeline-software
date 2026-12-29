@@ -1,4 +1,5 @@
 // Discrete power-of-two buffer size presets matching backend BufferSizePreset (src/audio/enums.py).
+import { clampNumber } from '../../../shared/src/types/common.ts';
 
 export interface BufferSizeOption {
   samples: number;
@@ -103,7 +104,7 @@ export function bufferSizeToIndex(value: string | number): number {
 }
 
 export function indexToBufferSize(index: number): string {
-  const clamped = Math.max(0, Math.min(BUFFER_SIZE_OPTIONS.length - 1, Math.round(index)));
+  const clamped = clampNumber(Math.round(index), 0, BUFFER_SIZE_OPTIONS.length - 1);
   return String(BUFFER_SIZE_OPTIONS[clamped].samples);
 }
 

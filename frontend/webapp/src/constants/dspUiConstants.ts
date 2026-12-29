@@ -1,4 +1,5 @@
 // Constants, preset lists and texts of the DSP panels, aligned with the backend.
+import { clampNumber } from '../../../shared/src/types/common.ts';
 
 export interface PresetOption {
   label: string;
@@ -194,7 +195,7 @@ export class LimiterUiConstants {
   static dbToMeterPct(db: number): number {
     const span = LimiterUiConstants.METER_MAX_DB - LimiterUiConstants.METER_MIN_DB;
     const raw = ((db - LimiterUiConstants.METER_MIN_DB) / span) * 100.0;
-    return Math.max(LimiterUiConstants.METER_MIN_PCT, Math.min(LimiterUiConstants.METER_MAX_PCT, raw));
+    return clampNumber(raw, LimiterUiConstants.METER_MIN_PCT, LimiterUiConstants.METER_MAX_PCT);
   }
 
   static reactionTiming(mode: string): { release: number; lookahead: number; holdMs: number } {
@@ -241,7 +242,7 @@ export class CompressorMacroUiMapper {
   static DISPLAY_DECIMALS = 10.0;
 
   static clamp(value: number, min: number, max: number): number {
-    return Math.max(min, Math.min(max, value));
+    return clampNumber(value, min, max);
   }
 
   static round1(value: number): number {

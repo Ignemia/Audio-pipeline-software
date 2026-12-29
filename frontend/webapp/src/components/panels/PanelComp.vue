@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
+import { clampNumber } from '../../../../shared/src/types/common';
 import { CompressorUiConstants, SILENCE_TEXT } from '../../constants/dspUiConstants';
 import type { NodeBaseState, NodeId } from '../../types/pipeline';
 import { num } from '../../workstation/apiValues';
@@ -9,7 +10,7 @@ import CompLiveCard from './CompLiveCard.vue';
 import ChipLabel from './ChipLabel.vue';
 import HelpBtn from './HelpBtn.vue';
 import SubTabs from './SubTabs.vue';
-import { compMetrics, lufsText } from '../../workstation/liveTelemetry';
+import { compMetrics, levelPercent, lufsText } from '../../workstation/liveTelemetry';
 import { signedText } from '../../workstation/minusSign';
 
 const props = defineProps<{ type: NodeId; s: NodeBaseState; adv: boolean }>();
@@ -47,7 +48,7 @@ function frame(): void {
       ? hasCm.output_dbfs
       : typeof telem.output_rms_dbfs === 'number' ? telem.output_rms_dbfs : -60.0;
     levelText.value = outDb <= SILENCE_DB ? SILENCE_TEXT : `${outDb.toFixed(1)} dB`;
-    barWidth.value = `${Math.round(Math.max(4, Math.min(98, ((outDb + 60.0) / 60.0) * 100)))}%`;
+    barWidth.value = `${Math.round(levelPercent(outDb, SILENCE_DB))}%`;
     if (hasCm) {
       const boost = hasCm[CompressorUiConstants.TELEM_WHISPER_BOOST_DB];
       if (typeof boost === 'number') liveWhisper.value = `+${boost.toFixed(1)} dB`;
@@ -59,7 +60,7 @@ function frame(): void {
   } else {
     const cycle = Math.sin(animTime * 1.8);
     const subCycle = Math.sin(animTime * 0.7);
-    const raw = Math.max(0.08, Math.min(0.96, 0.5 + 0.35 * cycle + 0.15 * subCycle));
+    const raw = clampNumber(0.5 + 0.35 * cycle + 0.15 * subCycle, 0.08, 0.96);
     let out = raw;
     if (raw < 0.35) out += (wb.value / 12) * (0.42 - raw);
     else if (raw > 0.68) out -= (yt.value / 100) * (raw - 0.65);

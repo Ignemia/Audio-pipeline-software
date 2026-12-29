@@ -39,9 +39,8 @@ export function rmsDbfs(telem: Record<string, unknown> | null, side: LevelSide):
   return sideDbfs(telem, side, 'rms');
 }
 
-/** How much of a level bar a level fills, from 0 to 100. */
-export function levelPercent(db: number): number {
-  const floorDb = LevelMeterUiConstants.FLOOR_DBFS;
+/** How much of a level bar that starts at `floorDb` a level fills, from 0 to 100. */
+export function levelPercent(db: number, floorDb = LevelMeterUiConstants.FLOOR_DBFS): number {
   return clampNumber(((db - floorDb) / -floorDb) * 100, 0, 100);
 }
 

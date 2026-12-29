@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { NodeBaseState, NodeId } from '../../types/pipeline';
+import { clampNumber } from '../../../../shared/src/types/common';
 import { isModelMissing } from '../../workstation/speechGateModelStore';
 import { isCompact } from '../../workstation/windowLayout';
 import { applyPopupToggle, clearPresetSelection } from '../../workstation/wsPopup';
@@ -32,14 +33,14 @@ const onsetToPos = (ms: number): number =>
   Math.round((Math.log(Math.max(ONSET_MIN_MS, ms) / ONSET_MIN_MS) / Math.log(ONSET_MAX_MS / ONSET_MIN_MS)) * ONSET_STEPS);
 const posToOnset = (pos: number): number => {
   const ms = ONSET_MIN_MS * Math.pow(ONSET_MAX_MS / ONSET_MIN_MS, pos / ONSET_STEPS);
-  return Math.min(ONSET_MAX_MS, Math.max(ONSET_MIN_MS, ms < 200 ? Math.round(ms / 5) * 5 : Math.round(ms / 10) * 10));
+  return clampNumber(ms < 200 ? Math.round(ms / 5) * 5 : Math.round(ms / 10) * 10, ONSET_MIN_MS, ONSET_MAX_MS);
 };
 const lookaheadToPos = (ms: number): number =>
   Math.round((Math.log(Math.max(LOOKAHEAD_MIN_MS, ms) / LOOKAHEAD_MIN_MS) / Math.log(LOOKAHEAD_MAX_MS / LOOKAHEAD_MIN_MS)) * ONSET_STEPS);
 const posToLookahead = (pos: number): number => {
   const ms = LOOKAHEAD_MIN_MS * Math.pow(LOOKAHEAD_MAX_MS / LOOKAHEAD_MIN_MS, pos / ONSET_STEPS);
   const step = ms < 200 ? 5 : ms < 1000 ? 10 : 50;
-  return Math.min(LOOKAHEAD_MAX_MS, Math.max(LOOKAHEAD_MIN_MS, Math.round(ms / step) * step));
+  return clampNumber(Math.round(ms / step) * step, LOOKAHEAD_MIN_MS, LOOKAHEAD_MAX_MS);
 };
 const onsetText = (ms: number): string => (ms >= 1000 ? `${(ms / 1000).toFixed(2)} s` : `${Math.round(ms)} ms`);
 
@@ -55,7 +56,7 @@ function setOwned(key: string, value: number): void {
 
 function onSensitivity(ev: Event): void {
   const sens = val(ev);
-  const on = Math.min(0.95, Math.max(0.06, SENS_ON_AT_ZERO - (SENS_ON_SPAN * sens) / 100));
+  const on = clampNumber(SENS_ON_AT_ZERO - (SENS_ON_SPAN * sens) / 100, 0.06, 0.95);
   props.s.sensitivity = sens;
   props.s.onThresh = Math.round(on * 1000) / 1000;
   props.s.offThresh = Math.round(Math.max(0.01, on - SENS_OFF_GAP) * 1000) / 1000;

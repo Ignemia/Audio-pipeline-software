@@ -1,6 +1,7 @@
 <script setup lang="ts">
 // One of the two recorded tracks: its waveform, levels and WAV file. A click on the waveform moves both tracks.
 import { onBeforeUnmount, onMounted, ref } from 'vue';
+import { clampNumber } from '../../../shared/src/types/common';
 import { LevelMeterUiConstants } from '../constants/dspUiConstants';
 import { ReviewConstants } from '../review/ReviewConstants';
 import { getDurationSec, renderWaveforms, review, reviewCanvases, seekTo } from '../review/reviewController';
@@ -20,7 +21,7 @@ const watcher = new ResizeObserver(() => renderWaveforms());
 
 function onSeek(ev: MouseEvent): void {
   const rect = (ev.currentTarget as HTMLCanvasElement).getBoundingClientRect();
-  if (rect.width > 0) seekTo(Math.max(0, Math.min(1, (ev.clientX - rect.left) / rect.width)) * getDurationSec());
+  if (rect.width > 0) seekTo(clampNumber((ev.clientX - rect.left) / rect.width, 0, 1) * getDurationSec());
 }
 
 onMounted(() => {
