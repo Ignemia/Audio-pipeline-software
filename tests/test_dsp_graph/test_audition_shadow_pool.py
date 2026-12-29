@@ -5,13 +5,14 @@ from unittest.mock import Mock
 import numpy as np
 import pytest
 
-from src.dsp_core import NodeImplementationStatus, ServiceResult, StatusCode
+from src.dsp_core import DspLog, NodeImplementationStatus, ServiceResult, StatusCode
 from src.dsp_graph import (
     AudioGraphService,
     AudioPipelineService,
     AuditionMode,
     AuditionSelection,
     AuditionShadowPool,
+    GraphConstants,
     GraphEdge,
 )
 from src.dsp_nodes.passthrough import PassthroughAudioNode
@@ -314,7 +315,7 @@ class TestAuditionShadowPoolAndValidation:
             pass
 
     def test_a_refused_copy_is_tried_again(self, monkeypatch: pytest.MonkeyPatch) -> None:
-        """The clone stays out of date; the control thread repeats the copy, the DSP thread not."""
+        """The clone stays out of date: the control thread repeats the copy, the DSP thread not."""
         try:
             pool = AuditionShadowPool()
             primary = DummyGainNode()
@@ -322,11 +323,19 @@ class TestAuditionShadowPoolAndValidation:
             old_version = clone.m_get_param_version()
             primary.m_set_parameter("gain", 3.0)
             refusal = Mock(return_value=ServiceResult.s_Err("refused"))
+            logged = Mock(return_value=True)
             with monkeypatch.context() as patch:
                 patch.setattr(clone, "m_set_parameter", refusal)
+                patch.setattr(DspLog, "s_Error", logged)
                 for _ in range(3):
                     assert pool.m_get_current().m_resolve_shadow_node(primary) is clone
-            assert refusal.call_count == 1
+                assert refusal.call_count == 1
+                logged.reset_mock()
+                assert not pool.m_get_current().m_prepare_clones((primary,), ())
+                assert refusal.call_count == 2
+                logged.assert_called_once_with(
+                    GraphConstants.MSG_PREVIEW_COPY_REFUSED, primary.m_get_node_id()
+                )
             assert clone.m_get_param_version() == old_version
             assert clone.m_parameters["gain"] == 2.0
             assert pool.m_get_current().m_prepare_clones((primary,), ())

@@ -32,6 +32,7 @@ class GraphConstants:
     PART_SOLO_CLONES: str = "solo clones"
     PART_WIRING_FADE: str = "fade of a changed wiring"
     MSG_PREVIEW_NOT_PREPARED: str = "A node copy for the preview could not be prepared"
+    MSG_PREVIEW_COPY_REFUSED: str = "The node copy for the preview refused the new settings"
     MSG_NO_FAULT_SUMMARY: str = "The failures of the nodes could not be summed up"
     MSG_WORKER_NOT_STARTED: str = "The background worker of a node did not start"
     MSG_WORKER_NOT_STOPPED: str = "The background worker of a node did not stop"

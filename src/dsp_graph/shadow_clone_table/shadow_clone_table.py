@@ -150,6 +150,11 @@ class ShadowCloneTable:
                         continue
                     node_id = primary.m_get_node_id()
                     slot = self.__m_ensure_slot(primary, retry_failed=True)
+                    version = primary.m_get_param_version()
+                    is_refused = slot.m_get_failed_version() == version
+                    if is_refused and slot.m_get_synced_version() != version:
+                        DspLog.s_Error(GraphConstants.MSG_PREVIEW_COPY_REFUSED, node_id)
+                        return False
                     clone = slot.m_get_node()
                     if (
                         isinstance(primary, IAsyncWorkerNode)
