@@ -1,0 +1,50 @@
+#!/bin/sh
+# The commit gate of this repository (AGENTS.md, "CI & Pre-Commit SCA Gate").
+# "setup.ps1 --dev" and "./setup.sh --dev" switch it on: git config core.hooksPath .githooks
+set -e
+
+if [ -x ".venv/Scripts/python.exe" ]; then
+    PYTHON_BIN=".venv/Scripts/python.exe"
+elif [ -x ".venv/bin/python" ]; then
+    PYTHON_BIN=".venv/bin/python"
+else
+    PYTHON_BIN="$(command -v python3 || command -v python)"
+fi
+
+# The tool of .venv, else one on PATH, else uvx.
+run_tool() {
+    tool=$1
+    shift
+    if "$PYTHON_BIN" -m "$tool" --version >/dev/null 2>&1; then
+        "$PYTHON_BIN" -m "$tool" "$@"
+    elif command -v "$tool" >/dev/null 2>&1; then
+        "$tool" "$@"
+    elif command -v uvx >/dev/null 2>&1; then
+        uvx "$tool" "$@"
+    else
+        echo "[pre-commit] ERROR: $tool (or uvx) not found." >&2
+        return 1
+    fi
+}
+
+echo "[pre-commit] Running Ruff (must pass with 0 errors and 0 warnings)..."
+run_tool ruff check .
+
+echo "[pre-commit] Running Pyrefly (must pass with 0 errors and 0 warnings)..."
+# pyproject.toml makes warnings fail too.
+run_tool pyrefly check --python-interpreter-path "$PYTHON_BIN" --output-format min-text .
+
+echo "[pre-commit] Running architecture & coding standards checks..."
+"$PYTHON_BIN" -m pytest tests/architecture/ -q
+
+echo "[pre-commit] Verifying AST/CFG docs deck synchronization..."
+"$PYTHON_BIN" tools/docs_extractor/__init__.py --verify
+
+if [ -f "frontend/package.json" ] && command -v npm >/dev/null 2>&1; then
+    echo "[pre-commit] Running frontend standards, typecheck & tests..."
+    npm --prefix frontend run check:standards
+    npm --prefix frontend run typecheck
+    npm --prefix frontend test
+fi
+
+echo "[pre-commit] Ruff, Pyrefly, standards checks and webapp tests passed."
