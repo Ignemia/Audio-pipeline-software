@@ -4,6 +4,7 @@ import numpy as np
 
 from src.dsp_core import (
     AudioNode,
+    BypassAction,
     DspBaseConstants,
     NodeIds,
     NodeImplementationStatus,
@@ -54,6 +55,7 @@ class MicInputNode(AudioNode):
             self.m_install_bypass_transition(BypassCrossfader(sample_rate))
             self.__m_fallback: FaultFallbackStage = FaultFallbackStage()
             self.__m_dc_block: bool = True
+            self.__m_dc_switch: BypassCrossfader = BypassCrossfader(sample_rate)
             self.__m_dc_filter: DcBlockerFilter = DcBlockerFilter(
                 sample_rate=sample_rate,
                 cutoff_hz=IoNodeConstants.DC_CUTOFF_HZ,
@@ -115,6 +117,7 @@ class MicInputNode(AudioNode):
         try:
             res = super().m_set_sample_rate(sample_rate)
             if res.m_is_ok():
+                self.__m_dc_switch.m_configure(self.m_sample_rate)
                 self.__m_dc_filter.m_configure(
                     sample_rate=self.m_sample_rate,
                     cutoff_hz=IoNodeConstants.DC_CUTOFF_HZ,
@@ -226,7 +229,7 @@ class MicInputNode(AudioNode):
         """Reset DC blocker state and snap gain smoother cleanly to target."""
         try:
             base_ok = super().m_reset()
-            filter_ok = self.__m_dc_filter.m_reset()
+            filter_ok = self.__m_dc_filter.m_reset() and self.__m_dc_switch.m_reset()
             gain_ok = self.__m_gain.m_reset()
             return base_ok and filter_ok and gain_ok
         except Exception:
@@ -244,6 +247,28 @@ class MicInputNode(AudioNode):
         finally:
             pass
 
+    def __m_block_dc(self, block_length: int) -> bool:
+        """Write the sound with or without its DC offset; a switch blends the two."""
+        try:
+            raw = self.__m_scratch[:block_length]
+            out = self.__m_out_buf[:block_length]
+            action = self.__m_dc_switch.m_begin_block(self.__m_dc_block)
+            if action == BypassAction.PASSTHROUGH:
+                np.copyto(out, raw)
+                return True
+            if action == BypassAction.RESUME:
+                self.__m_dc_filter.m_reset()
+                self.__m_dc_switch.m_start_warmup(0)
+            self.__m_dc_filter.m_process_into(raw, out)
+            blended = self.__m_dc_switch.m_finish_block(raw, out)
+            if blended is not out:
+                np.copyto(out, blended)
+            return True
+        except Exception as exc:
+            raise RuntimeError(f"DC blocker failed: {exc}") from exc
+        finally:
+            pass
+
     def m_process_core(self, audio_buffer: np.ndarray) -> np.ndarray:
         """Scrub NaN/Inf, apply 5 Hz DC blocker, multiply by smoothed signed gain ramp."""
         try:
@@ -253,15 +278,7 @@ class MicInputNode(AudioNode):
             if not self.__m_ensure_scratch_capacity(block_length):
                 return audio_buffer
             SampleSanitizer.s_SanitizeInto(audio_buffer, self.__m_scratch)
-            if self.__m_dc_block:
-                self.__m_dc_filter.m_process_into(self.__m_scratch[:block_length], self.__m_out_buf)
-            else:
-                np.copyto(
-                    self.__m_out_buf[:block_length],
-                    self.__m_scratch[:block_length],
-                    casting="unsafe",
-                )
-
+            self.__m_block_dc(block_length)
             if not self.__m_gain.m_process_inplace(self.__m_out_buf, block_length):
                 raise RuntimeError("GainStage.m_process_inplace reported failure")
 

@@ -483,7 +483,7 @@ $$\xi[n] = \frac{|\langle x_{\text{main}}, x_{\text{anc}} \rangle|}{\|x_{\text{m
 
 ### 11.2 Mic Input & Virtual Output Nodes (`src/dsp_nodes/{mic_input,virtual_output}/<node>/<node>.py`)
 > Research: [`docs/dsp_research/mic_input_virtual_output_conditioning.md`](./docs/dsp_research/mic_input_virtual_output_conditioning.md) (DC blocker, gain smoothing, output cap; added 2026-12-09).
-- **`MicInputNode` (`input`)**: `NaN/Inf` sanitize $\rightarrow$ toggleable `5 Hz` DC blocker (`dcBlock`) $\rightarrow$ smoothed `[-24.0, +24.0]` dB `trim` with `180°` `phaseInvert`. Emits `dc_offset_est` telemetry.
+- **`MicInputNode` (`input`)**: `NaN/Inf` sanitize $\rightarrow$ toggleable `5 Hz` DC blocker (`dcBlock`; switching it blends over `BypassCrossfader.FADE_MS` = 20 ms and starts the filter with empty memory) $\rightarrow$ smoothed `[-24.0, +24.0]` dB `trim` with `180°` `phaseInvert`. Emits `dc_offset_est` telemetry.
 - **`VirtualOutputNode` (`output`)**: Pre-allocated smoothed master `gain` (`[-24.0, +24.0]` dB) $\rightarrow$ smoothed `outputCap` ceiling (`[-36.0, 0.0]` dBFS) $\rightarrow$ hard hardware safety guard `[-1.0, +1.0]`. Emits `cap_engaged`, `is_clipping`, `clipped_samples`, and `headroom_db`.
 
 ### 11.3 Optional Echo Cancellation Node (`aec`, `src/dsp_nodes/aec/echo_cancellation_node/echo_cancellation_node.py` + `src/audio/loopback_reference_service/loopback_reference_service.py`)
