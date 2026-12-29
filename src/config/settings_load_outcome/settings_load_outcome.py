@@ -14,14 +14,19 @@ class SettingsLoadOutcome:
         migrated: bool = False,
         warnings: tuple[str, ...] = (),
         notice: str = "",
+        notice_needs_save: bool = False,
     ) -> None:
-        """notice is shown to the user once (upgraded settings, or a newer app's file)."""
+        """notice is shown to the user once (upgraded settings, or a newer app's file).
+
+        notice_needs_save: the notice is only true once the document is saved.
+        """
         try:
             self.__m_document: UserSettingsDocument = document
             self.__m_origin: StorageOrigin = origin
             self.__m_migrated: bool = migrated
             self.__m_warnings: tuple[str, ...] = warnings
             self.__m_notice: str = notice
+            self.__m_notice_needs_save: bool = notice_needs_save
         except Exception as exc:
             raise ValueError("Failed to initialize SettingsLoadOutcome") from exc
         finally:
@@ -60,6 +65,15 @@ class SettingsLoadOutcome:
             return self.__m_warnings
         except Exception:
             return ()
+        finally:
+            pass
+
+    def m_is_notice_for_save(self) -> bool:
+        """Return True when the notice must not be shown unless the document was saved."""
+        try:
+            return self.__m_notice_needs_save
+        except Exception:
+            return False
         finally:
             pass
 

@@ -110,6 +110,7 @@ class LocalJsonSettingsRepository(ISettingsRepository):
                         migrated=migrated,
                         warnings=tuple(warnings),
                         notice=self.__m_keep_before_upgrade(raw, migrated),
+                        notice_needs_save=migrated,
                     ),
                     StorageConstants.MSG_LOADED_PRIMARY,
                 )
@@ -166,6 +167,7 @@ class LocalJsonSettingsRepository(ISettingsRepository):
                     migrated=migrated,
                     warnings=tuple(warnings),
                     notice=self.__m_keep_before_upgrade(raw, migrated),
+                    notice_needs_save=migrated,
                 ),
                 recovery_msg,
             )

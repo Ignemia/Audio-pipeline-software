@@ -93,8 +93,9 @@ class PipelineStateStoreService:
                 self.__m_last_saved_iso = self.__m_document.m_get_saved_at_iso()
                 self.__m_dirty = False
 
-                if outcome.m_was_migrated() or outcome.m_get_origin() == StorageOrigin.DISK_BACKUP:
-                    self.m_flush_now()
+                stale = outcome.m_was_migrated() or self.__m_origin == StorageOrigin.DISK_BACKUP
+                if stale and self.m_flush_now().m_is_err() and outcome.m_is_notice_for_save():
+                    self.__m_notice = ""
 
                 return ServiceResult.s_Ok(outcome, StateStoreConstants.MSG_INITIALIZED)
         except Exception as exc:

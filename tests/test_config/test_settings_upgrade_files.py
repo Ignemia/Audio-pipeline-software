@@ -63,6 +63,28 @@ class TestSettingsUpgradeFiles:
         finally:
             pass
 
+    def test_upgrade_that_cannot_be_saved_keeps_one_copy_and_says_nothing(
+        self, tmp_path: Path
+    ) -> None:
+        """Every start upgrades again; it must not pile up copies or repeat the notice."""
+        try:
+            repo = LocalJsonSettingsRepository(config_dir=tmp_path)
+            old = self.c_Write(repo.m_get_settings_path(), 4, 256)
+            # A folder in the place of the temporary file makes every save fail.
+            Path(f"{repo.m_get_settings_path()}{StorageConstants.TEMP_SUFFIX}").mkdir()
+            for _ in range(3):
+                store = PipelineStateStoreService(repository=repo)
+                assert store.m_initialize().m_is_ok()
+                assert store.m_get_sync_status().m_to_dict()["notice"] == ""
+            assert repo.m_get_settings_path().read_text(encoding="utf-8") == old
+            assert [item.name for item in tmp_path.glob("settings.v4*.json")] == [
+                "settings.v4.json"
+            ]
+        except Exception:
+            raise
+        finally:
+            pass
+
     def test_second_upgrade_keeps_both_copies(self, tmp_path: Path) -> None:
         """An older app may have written defaults in between; the first copy is not replaced."""
         try:

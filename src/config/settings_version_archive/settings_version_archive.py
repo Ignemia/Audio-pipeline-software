@@ -46,14 +46,12 @@ class SettingsVersionArchive:
         """Copy the file as it was before the upgrade; data is the name of the copy.
 
         The rotating backup is upgraded too from the second save on; this copy is never touched.
+        The same content is kept once, also when the upgrade runs at every start.
         """
         try:
             version = json.loads(raw_text).get(SettingsJsonKeys.SCHEMA_VERSION, 0)
-            target = self.m_free_path(version)
-            temp = Path(f"{target}{StorageConstants.TEMP_SUFFIX}")
-            payload = raw_text.encode(StorageConstants.UTF8_ENCODING)
-            AtomicFileWriter.s_Write(target, payload, temp)
-            return ServiceResult.s_Ok(target.name, "")
+            mark = f"{StorageConstants.VERSION_COPY_MARK.removeprefix('.')}{version}"
+            return ServiceResult.s_Ok(self.__m_copy_once(raw_text, mark), "")
         except Exception as exc:
             return ServiceResult.s_Err(str(exc), code=StatusCode.ERROR)
         finally:
@@ -80,7 +78,7 @@ class SettingsVersionArchive:
             pass
 
     def __m_copy_once(self, raw_text: str, mark: str) -> str:
-        """Copy a file whose next save leaves something out; return the name of the copy.
+        """Copy the file before a save changes it; return the name of the copy.
 
         The same content is copied only once per mark.
         """
