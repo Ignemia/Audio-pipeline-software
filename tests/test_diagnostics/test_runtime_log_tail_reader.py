@@ -99,3 +99,45 @@ class TestRuntimeLogTailReader:
             raise
         finally:
             pass
+
+    def test_lines_cut_at_a_block_border_stay_whole(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """Read in blocks of 100 bytes, every entry comes back exactly as it was written."""
+        try:
+            monkeypatch.setattr(RuntimeLogTailReader, "BLOCK_BYTES", 100)
+            text = self.c_Entries(40).replace("entry 7\n", "entry 7 " + "ä€" * 120 + "\n")
+            path = tmp_path / "run.log"
+            path.write_bytes(text.encode("utf-8"))
+            entries = RuntimeLogTailReader.s_ReadTail(path, 100).m_get_data()
+            assert entries is not None and len(entries) == 40
+            assert "".join(entry + "\n" for entry in entries) == text
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_rotated_parts_are_read_for_tail_and_window(self, tmp_path: Path) -> None:
+        """Entries that moved to run.log.1 are still found, in their order."""
+        try:
+            path = tmp_path / "run.log"
+            older = self.c_Entries(30)
+            newer = older[older.index("2026-12-10 12:00:20") :]
+            (tmp_path / "run.log.1").write_bytes(older[: -len(newer)].encode("utf-8"))
+            path.write_bytes(newer.encode("utf-8"))
+            tail = RuntimeLogTailReader.s_ReadTail(path, 15).m_get_data()
+            assert tail is not None
+            assert [e.split("\n")[0].split(" - ")[1] for e in tail] == [
+                f"entry {i}" for i in range(15, 30)
+            ]
+            start = RuntimeLogTailReader.c_ParseTimestampNs("2026-12-10 12:00:18.000+0100")
+            end = RuntimeLogTailReader.c_ParseTimestampNs("2026-12-10 12:00:21.999+0100")
+            window = RuntimeLogTailReader.s_ReadWindow(path, start, end, 100).m_get_data()
+            assert window is not None
+            assert [e.split("\n")[0].split(" - ")[1] for e in window] == [
+                f"entry {i}" for i in range(18, 22)
+            ]
+        except Exception:
+            raise
+        finally:
+            pass
