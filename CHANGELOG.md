@@ -195,6 +195,8 @@ unchanged; later work above recorded the echo canceller's anew.
   cannot be built is reported once, and you hear the master output meanwhile.
 - The noise gate's auto floor follows a room that gets louder, for example a fan that starts, also with the Peak
   detector. A change of the gate lookahead blends instead of leaving a hole.
+- The echo canceller that is switched on again removes the echo as soon as before, now without clicks from the
+  reflections of the room.
 - The echo canceller learns anew after a change of the manual delay, and learns again after **Basic** at zero strength.
 - Resampling to a second clock keeps its filter history at large buffer sizes. One damaged sample no longer shuts the
   gate. Blocks that all fail to process no longer stop the engine as if the microphone was lost.

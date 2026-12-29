@@ -233,3 +233,62 @@ class TestEchoCancellationSwitchFade:
             raise
         finally:
             pass
+
+    @pytest.mark.parametrize("block", BypassTestConstants.BLOCKS)
+    @pytest.mark.parametrize("key", [None, AecParamKeys.CANCEL_SPEAKER_LOOP])
+    def test_start_in_a_room_with_reflections_is_soft_and_soon(
+        self, key: str | None, block: int
+    ) -> None:
+        """No reflection clicks when the node (key None) or its cancelling starts again.
+
+        And nothing waits for the last one: most of the echo is gone after 75 ms.
+        """
+        try:
+            node = self.c_AdvancedNode(
+                {
+                    AecParamKeys.DEREVERB_ENABLED: key is not None,  # the node itself stays on
+                    AecParamKeys.DELAY_MODE: "manual",
+                    AecParamKeys.MANUAL_DELAY_MS: 0.0,
+                }
+            )
+            off = BypassProbe.s_Blocks(3.0, block)  # the echo is learned by then
+            on = off + BypassProbe.s_Blocks(BypassTestConstants.BYPASS_S, block)
+            total = (on + BypassProbe.s_Blocks(1.0, block)) * block
+            speaker = 0.5 * HpfClickMeter.s_LowBandSignal(
+                BypassTestConstants.FS, total, 1, BypassTestConstants.PHASES
+            )
+            echo = np.zeros(total, dtype=np.float32)
+            for delay_ms, gain in ((5, 0.6), (25, 0.5), (45, 0.4)):
+                delay = BypassTestConstants.FS * delay_ms // 1000
+                echo[delay:] += gain * speaker[:-delay]
+
+            def Switch_Before_Block(index: int) -> bool:
+                """Stop and start the node or its cancelling at the planned blocks."""
+                try:
+                    if index in (off, on):
+                        if key is None:
+                            assert node.m_set_enabled(index == on)
+                        else:
+                            assert node.m_set_parameter(key, index == on).m_is_ok()
+                    part = slice(index * block, (index + 1) * block)
+                    return node.m_set_reference_buffer(speaker[part], True)
+                except Exception:
+                    raise
+                finally:
+                    pass
+
+            out = HpfClickMeter.s_RunBlocks(node.m_process, echo, block, Switch_Before_Block)
+            assert node.m_get_fault_state().m_get_total_failures() == 0
+            assert (
+                BypassProbe.s_ClickDbfs(out, on * block, total)
+                <= BypassTestConstants.MAX_CLICK_DBFS
+            )
+            settled = on * block + round(
+                BypassTestConstants.ECHO_SETTLED_FROM_S * BypassTestConstants.FS
+            )
+            cycle = slice(settled, settled + BypassTestConstants.FS // 40)
+            assert float(np.std(out[cycle])) < 0.3 * float(np.std(echo[cycle]))
+        except Exception:
+            raise
+        finally:
+            pass

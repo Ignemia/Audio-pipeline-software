@@ -26,6 +26,8 @@ class AecConstants:
     HOP_QUEUE_CAPACITY: int = 2048
     # STFT overlap (up to one frame) plus one hop of the FIFO: output is complete after this.
     RESUME_WARMUP_SAMPLES: int = DspPrimitiveConstants.DEFAULT_STFT_SIZE + PBFDAF_BLOCK_SIZE
+    # Fade-in of the speaker sound after a pause: longer starts softer but cancels later.
+    REFERENCE_FADE_MS: float = 6.0
     # Room tail the filter covers, and the delay range. A longer tail cancels later
     # reflections, costs more CPU and learns more slowly.
     MIN_PARTITIONS: int = 12
