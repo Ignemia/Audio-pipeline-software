@@ -6,6 +6,7 @@ from pathlib import Path
 
 import pytest
 
+from src import AppMetadata
 from src.config import (
     LocalJsonSettingsRepository,
     PipelineStateStoreService,
@@ -80,6 +81,24 @@ class TestSettingsUpgradeFiles:
             assert [item.name for item in tmp_path.glob("settings.v4*.json")] == [
                 "settings.v4.json"
             ]
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_a_save_names_the_app_version_that_wrote_the_file(self, tmp_path: Path) -> None:
+        """After an app update the file must not keep the version that created it."""
+        try:
+            repo = LocalJsonSettingsRepository(config_dir=tmp_path)
+            path = repo.m_get_settings_path()
+            path.write_text(
+                json.dumps({"schema_version": CURRENT, "app_version": "0.0.1"}), encoding="utf-8"
+            )
+            store = PipelineStateStoreService(repository=repo)
+            assert store.m_initialize().m_is_ok()
+            assert store.m_flush_now().m_is_ok()
+            saved = json.loads(path.read_text(encoding="utf-8"))
+            assert saved["app_version"] == AppMetadata.VERSION
         except Exception:
             raise
         finally:

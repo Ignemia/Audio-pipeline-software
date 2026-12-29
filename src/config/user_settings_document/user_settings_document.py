@@ -174,12 +174,13 @@ class UserSettingsDocument:
         audition: AuditionSelection | None = None,
         ui: UiWindowSettings | None = None,
         eq_presets: EqPresetLibraryModel | None = None,
+        app_version: str | None = None,
     ) -> "UserSettingsDocument":
         """Return cloned UserSettingsDocument with supplied sections replaced."""
         try:
             return UserSettingsDocument(
                 schema_version=self.__m_schema_version,
-                app_version=self.__m_app_version,
+                app_version=self.__m_app_version if app_version is None else app_version,
                 saved_at_iso=(
                     saved_at_iso if saved_at_iso is not None else self.__m_saved_at_iso
                 ),
@@ -206,9 +207,11 @@ class UserSettingsDocument:
             pass
 
     def m_with_saved_timestamp(self, saved_at_iso: str) -> "UserSettingsDocument":
-        """Return a clone stamped with saved_at_iso."""
+        """Return a clone stamped with the save time and the version of the app that saves."""
         try:
-            return self.m_with_updates(saved_at_iso=saved_at_iso)
+            return self.m_with_updates(
+                saved_at_iso=saved_at_iso, app_version=AppMetadata.VERSION
+            )
         except Exception:
             return self.m_clone()
         finally:
