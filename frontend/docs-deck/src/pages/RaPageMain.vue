@@ -28,7 +28,7 @@ function phaseTone(phase: PhaseSummary): PillTone {
       <div>
         <h2>{{ DECK_TITLE }}</h2>
         <p class="ra-text-dim">
-          Documentation of the app as of the last commit: {{ metadata.phase_count }} phases,
+          Documentation of the app as of the last build: {{ metadata.phase_count }} phases,
           {{ metadata.milestone_count }} milestones, the classes, a flowchart for every function
           and the data flow between modules.
         </p>
