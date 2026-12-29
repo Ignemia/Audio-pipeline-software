@@ -7,6 +7,7 @@ import time
 import numpy as np
 import pytest
 
+from src.dsp_core import ServiceResult
 from src.dsp_inference import (
     GpuSchedulingLevel,
     GpuSchedulingPriority,
@@ -359,6 +360,36 @@ class TestStallsAndRestarts:
             assert not boost.m_apply("on")
             assert api.m_levels == {GpuSchedulingPriority.THIS_PROCESS: GpuSchedulingLevel.NORMAL}
             assert not boost.m_is_on() and boost.m_get_message() == ""
+        except Exception:
+            raise
+        finally:
+            pass
+
+    @pytest.mark.parametrize("child", [ServiceResult.s_Ok(4711, ""), ServiceResult.s_Err("away")])
+    def test_an_engine_with_its_own_process_gives_the_priority_of_the_app_back(
+        self, monkeypatch: pytest.MonkeyPatch, child: ServiceResult[int]
+    ) -> None:
+        """NEW-84: on the same card only the new engine's process stays first."""
+        try:
+            engine = FakeDenoiseEngine()
+            factory = FakeDenoiseEngineFactory(engine, place=FakeDenoiseEngineFactory.GAME_CARD)
+            worker = DenoiseInferenceWorker()
+            api = FakeGpuPriorityApi()
+            loader = DenoiseEngineLoader(
+                factory, factory, worker, DenoiseSpeedCheck(is_paced=False)
+            )
+            boost = DenoisePriorityController(
+                worker, GpuSchedulingPriority(api.m_set, api.m_get), loader.m_get_choice
+            )
+            assert loader.m_load("dpdfnet8", "auto", DenoiseHarness.RATE).m_is_ok()
+            assert boost.m_apply("on")
+            monkeypatch.setattr(engine, "m_get_process_handle", lambda: child)
+            assert loader.m_load("inworld", "auto", DenoiseHarness.RATE).m_is_ok()
+            assert boost.m_apply("on") == child.m_is_ok()
+            app = api.m_levels.pop(GpuSchedulingPriority.THIS_PROCESS)
+            assert app == GpuSchedulingLevel.NORMAL
+            wanted = {4711: GpuSchedulingLevel.HIGH} if child.m_is_ok() else {}
+            assert api.m_levels == wanted
         except Exception:
             raise
         finally:

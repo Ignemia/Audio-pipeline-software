@@ -29,6 +29,7 @@ class DenoisePriorityController:
             self.__m_choice_source: Callable[[], DenoiseEngineChoice | None] = choice_source
             self.__m_setting: str = ""
             self.__m_on: bool = False
+            self.__m_is_app_first: bool = False  # the level of the app itself, not of a child
             self.__m_message: str = ""
             worker.m_set_on_restart(self.__m_renew)
         except Exception as exc:
@@ -70,6 +71,8 @@ class DenoisePriorityController:
             choice = self.__m_choice_source()
             if engine is None or choice is None or not choice.m_device.m_is_game_card:
                 self.__m_give_back()
+                self.__m_on = self.__m_is_app_first
+                self.__m_message = ""
                 return False
             wanted = self.s_IsPriorityOn(setting, choice.m_engine_id.value)
             applied = self.__m_set_level(wanted, engine)
@@ -86,12 +89,11 @@ class DenoisePriorityController:
     def __m_give_back(self) -> bool:
         """Set the app itself back to Normal; an engine's own process took its level with it."""
         try:
-            if self.__m_on:
+            if self.__m_is_app_first:
                 normal = self.__m_priority.m_apply(False)
                 if normal.m_is_err():
                     DspLog.s_Warning(normal.m_get_message(), DenoiseConstants.LOG_COMPONENT)
-                self.__m_on = normal.m_is_err()  # still first; the next change tries again
-            self.__m_message = ""
+                self.__m_is_app_first = normal.m_is_err()  # the next change tries again
             return True
         except Exception as exc:
             raise RuntimeError(f"Graphics priority not given back: {exc}") from exc
@@ -99,13 +101,22 @@ class DenoisePriorityController:
             pass
 
     def __m_set_level(self, wanted: bool, engine: DenoiseEngine) -> ServiceResult[bool]:
-        """Change the process that does the work, never the app in place of a missing one."""
+        """Change the process that does the work, never the app in place of a missing one.
+
+        An engine with its own process also ends the priority that the app had for the one before.
+        """
         try:
             handle = engine.m_get_process_handle()
             process = handle.m_get_data()
+            is_app = process == GpuSchedulingPriority.THIS_PROCESS
+            if not is_app:
+                self.__m_give_back()
             if handle.m_is_err() or process is None:
                 return handle.m_as_error(False)
-            return self.__m_priority.m_apply(wanted, process)
+            applied = self.__m_priority.m_apply(wanted, process)
+            if is_app and applied.m_is_ok():
+                self.__m_is_app_first = wanted
+            return applied
         except Exception as exc:
             return ServiceResult.s_Err(str(exc), StatusCode.ERROR, False)
         finally:
