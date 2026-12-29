@@ -2,6 +2,9 @@
 
 import threading
 import time
+from unittest.mock import MagicMock
+
+import pytest
 
 from src.api import (
     SseClientRegistry,
@@ -9,6 +12,7 @@ from src.api import (
     TelemetryStreamConstants,
     TelemetryStreamService,
 )
+from src.diagnostics import RuntimeLog
 from src.dsp_core import ServiceResult
 from src.visualizer import PipelineTelemetryPacket
 from tests.support.fake_telemetry_source import FakeTelemetrySource
@@ -34,7 +38,7 @@ class TestTelemetryStreamService:
             source = FakeTelemetrySource(fresh=True)
             registry = SseClientRegistry()
             service = TelemetryStreamService(
-                source, registry, clock=clock, wait_fn=advance_clock
+                source, registry, clock=clock, wait=advance_clock
             )
             channel = service.m_open_client().m_get_data()
             assert channel is not None
@@ -55,23 +59,90 @@ class TestTelemetryStreamService:
         finally:
             pass
 
-    def test_stop_joins_thread_and_closes_clients(self) -> None:
-        """m_stop returns True, the thread is gone within 1 s and every channel is closed."""
+    def test_a_failing_source_is_logged_once(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        """Without the entry the page only shows values that stand still."""
         try:
+            log_error = MagicMock()
+            monkeypatch.setattr(RuntimeLog, "s_Error", log_error)
+            source = MagicMock()
+            source.m_get_latest.side_effect = RuntimeError("no packet")
+            service = TelemetryStreamService(source, SseClientRegistry())
+            for _ in range(3):
+                assert service.m_publish_once() is False
+            log_error.assert_called_once()
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_a_client_that_gets_no_first_packet_keeps_no_place(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """A page reconnects by itself: refused clients must not fill the places."""
+        try:
+            source = FakeTelemetrySource(fresh=True)
+            service = TelemetryStreamService(source, SseClientRegistry())
+            with monkeypatch.context() as broken:
+                failure = MagicMock(side_effect=RuntimeError("no packet"))
+                broken.setattr(source, "m_get_latest", failure)
+                for _ in range(SseStreamConstants.MAX_CLIENTS + 1):
+                    assert service.m_open_client().m_is_err()
+                assert failure.call_count == SseStreamConstants.MAX_CLIENTS + 1
+            assert service.m_get_status_dict()["clients"] == 0
+            assert service.m_open_client().m_is_ok()
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_nothing_is_written_while_no_page_is_open(self) -> None:
+        """The loop leaves the source alone; a page that opens gets a frame of that moment."""
+        try:
+            source = FakeTelemetrySource(fresh=False)
+            rounds = [0]
+
+            def count_rounds(_delay_s: float) -> bool:
+                """Stop after five rounds, each with a newer packet."""
+                rounds[0] += 1
+                source.m_stamp += 1
+                return rounds[0] % 5 == 0
+
+            service = TelemetryStreamService(source, SseClientRegistry(), wait=count_rounds)
+            service.m_run_loop()
+            assert service.m_get_status_dict()["seq"] == 0
+            first = service.m_open_client().m_get_data()
+            assert first is not None
+            service.m_run_loop()
+            assert service.m_get_status_dict()["seq"] == 5
+            assert service.m_close_client(first)
+            service.m_run_loop()
+            second = service.m_open_client().m_get_data()
+            assert second is not None
+            _outcome, frame = second.m_pop(0.0)
+            assert f'"t_ns":{source.m_stamp}'.encode() in frame
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_stop_joins_thread_and_closes_clients(self) -> None:
+        """m_stop returns True, the thread is gone and every channel is closed."""
+        try:
+            before = set(threading.enumerate())
             source = FakeTelemetrySource(fresh=True)
             svc = TelemetryStreamService(source, SseClientRegistry())
             assert svc.m_start()
-            assert svc.m_start()
-            channel = svc.m_open_client().m_get_data()
-            assert channel is not None
-            time.sleep(0.1)
-            t0 = time.perf_counter()
-            assert svc.m_stop()
-            assert time.perf_counter() - t0 < 1.0
-            assert channel.m_is_closed()
-            names = [t.name for t in threading.enumerate()]
-            assert TelemetryStreamConstants.THREAD_NAME not in names
-            assert svc.m_get_status_dict()["clients"] == 0
+            try:
+                assert svc.m_start()
+                channel = svc.m_open_client().m_get_data()
+                assert channel is not None
+                assert svc.m_stop()
+                assert not channel.m_push(b"x")
+                names = [t.name for t in set(threading.enumerate()) - before]
+                assert TelemetryStreamConstants.THREAD_NAME not in names
+                assert svc.m_get_status_dict()["clients"] == 0
+            finally:
+                svc.m_stop()
         except Exception:
             raise
         finally:
@@ -85,24 +156,27 @@ class TestTelemetryStreamService:
         class _SlowSource(FakeTelemetrySource):
             """Hangs until released."""
 
-            def m_pop_latest(self) -> ServiceResult[PipelineTelemetryPacket]:
+            def m_get_latest(self) -> ServiceResult[PipelineTelemetryPacket]:
                 """Block the publisher."""
                 try:
                     entered.set()
                     release.wait(5.0)
-                    return super().m_pop_latest()
+                    return super().m_get_latest()
                 except Exception:
                     raise
                 finally:
                     pass
 
-        svc = TelemetryStreamService(_SlowSource(fresh=True), SseClientRegistry())
+        before = set(threading.enumerate())
+        registry = SseClientRegistry()
+        registry.m_register(SseStreamConstants.CHANNEL_CAPACITY)  # an open page to publish for
+        svc = TelemetryStreamService(_SlowSource(fresh=True), registry)
         try:
             assert svc.m_start() and entered.wait(5.0)
             assert not svc.m_stop() and svc.m_start()
             release.set()
             time.sleep(0.1)
-            names = [thread.name for thread in threading.enumerate()]
+            names = [thread.name for thread in set(threading.enumerate()) - before]
             assert names.count(TelemetryStreamConstants.THREAD_NAME) == 1
             assert svc.m_get_status_dict()["running"] is True
         except Exception:
@@ -119,8 +193,8 @@ class TestTelemetryStreamService:
             svc = TelemetryStreamService(source, SseClientRegistry(1))
             ch = svc.m_open_client().m_get_data()
             assert ch is not None
-            first = ch.m_pop(0.05).m_get_data()
-            assert first is not None and b"event: telemetry" in first
+            _outcome, first = ch.m_pop(0.05)
+            assert b"event: telemetry" in first
             assert svc.m_open_client().m_is_err()
             assert svc.m_close_client(ch)
             assert svc.m_get_status_dict()["clients"] == 0

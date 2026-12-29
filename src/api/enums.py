@@ -7,6 +7,7 @@ class HttpMethod(Enum):
     """Supported HTTP verbs for REST API routing."""
 
     GET = "GET"
+    HEAD = "HEAD"
     POST = "POST"
     PUT = "PUT"
     DELETE = "DELETE"

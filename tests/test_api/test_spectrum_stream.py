@@ -14,23 +14,33 @@ from src.api import (
     SpectrumStreamService,
     SseClientChannel,
     SseClientRegistry,
+    SsePopOutcome,
 )
 from src.diagnostics import RuntimeLog
 from tests.support.fake_spectrum_source import FakeSpectrumSource
-from tests.support.live_api_harness import LiveApiHarness
 from tests.support.sse_test_client import SseTestClient
 
 
 class TestSpectrumStream:
     """M15 step S3: GET /api/spectrum/stream."""
 
-    @staticmethod
-    def c_Publishers() -> int:
-        """Return the number of live publisher threads."""
+    @pytest.fixture(autouse=True)
+    def m_note_threads(self) -> bool:
+        """Remember the threads that already run, so only the test's own are counted."""
+        try:
+            self.m_before: frozenset[threading.Thread] = frozenset(threading.enumerate())
+            return True
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def m_publishers(self) -> int:
+        """Return the number of live publisher threads started since the test began."""
         try:
             return sum(
                 thread.name == SpectrumStreamConstants.THREAD_NAME
-                for thread in threading.enumerate()
+                for thread in set(threading.enumerate()) - self.m_before
             )
         except Exception:
             raise
@@ -56,8 +66,8 @@ class TestSpectrumStream:
     def c_NextMessage(channel: SseClientChannel) -> dict:
         """Return the JSON body of the next frame on the channel."""
         try:
-            frame = channel.m_pop(3.0).m_get_data()
-            assert frame is not None
+            outcome, frame = channel.m_pop(3.0)
+            assert outcome == SsePopOutcome.FRAME
             assert b"event: spectrum\n" in frame
             return json.loads(frame.decode("utf-8").split("data: ", 1)[1])
         except Exception:
@@ -71,17 +81,17 @@ class TestSpectrumStream:
         service = SpectrumStreamService(source)
         try:
             assert service.m_start()
-            assert source.m_starts == 0 and self.c_Publishers() == 0
+            assert source.m_starts == 0 and self.m_publishers() == 0
             first = service.m_open_client().m_get_data()
             second = service.m_open_client().m_get_data()
             assert first is not None and second is not None
-            assert source.m_starts == 1 and self.c_Publishers() == 1
+            assert source.m_starts == 1 and self.m_publishers() == 1
             assert service.m_close_client(first)
-            assert source.m_stops == 0 and self.c_Publishers() == 1
+            assert source.m_stops == 0 and self.m_publishers() == 1
             assert service.m_close_client(first)
             assert source.m_stops == 0
             assert service.m_close_client(second)
-            assert source.m_stops == 1 and self.c_Publishers() == 0
+            assert source.m_stops == 1 and self.m_publishers() == 0
             assert service.m_close_client(second)
             assert source.m_stops == 1 and source.m_unbalanced == 0
         except Exception:
@@ -151,8 +161,8 @@ class TestSpectrumStream:
             channel = service.m_open_client().m_get_data()
             assert channel is not None
             assert service.m_stop()
-            assert channel.m_is_closed()
-            assert source.m_stops == 1 and self.c_Publishers() == 0
+            assert not channel.m_push(b"x")
+            assert source.m_stops == 1 and self.m_publishers() == 0
             assert service.m_open_client().m_is_err()
             assert service.m_close_client(channel)
             assert service.m_stop()
@@ -193,7 +203,7 @@ class TestSpectrumStream:
             assert service.m_open_client().m_is_err()
             source.m_start_ok, source.m_start_raises = True, True
             assert service.m_open_client().m_is_err()
-            assert registry.m_get_client_count() == 0 and self.c_Publishers() == 0
+            assert registry.m_get_client_count() == 0 and self.m_publishers() == 0
             source.m_start_raises = False
             assert service.m_open_client().m_is_ok()
             assert source.m_starts == 1 and source.m_unbalanced == 0
@@ -217,9 +227,14 @@ class TestSpectrumStream:
         service = SpectrumStreamService(source)
         monkeypatch.setattr(RuntimeLog, "s_Error", note_error)
         try:
-            for _ in range(3):
-                assert not service.m_publish_once()
-            assert logged == [SpectrumStreamConstants.MSG_NOT_MEASURED]
+            service.m_start()
+            for run in (1, 2):
+                channel = service.m_open_client().m_get_data()
+                assert channel is not None
+                wanted = source.m_reads + 3
+                assert self.c_Until(lambda wanted=wanted: source.m_reads >= wanted, 10.0)
+                assert service.m_close_client(channel)
+                assert logged == [SpectrumStreamConstants.MSG_NOT_MEASURED] * run
         except Exception:
             raise
         finally:
@@ -242,7 +257,7 @@ class TestSpectrumStream:
             assert channel.m_get_pending_count() == 0
             source.m_frame_raises = source.m_frame_missing = False
             assert self.c_NextMessage(channel)["seq"] == 1
-            assert self.c_Publishers() == 1
+            assert self.m_publishers() == 1
         except Exception:
             raise
         finally:
@@ -262,11 +277,11 @@ class TestSpectrumStream:
             refused = service.m_open_client()
             assert refused.m_is_err()
             assert refused.m_get_message() == SpectrumStreamConstants.MSG_BUSY
-            assert source.m_starts == 1 and self.c_Publishers() == 1
+            assert source.m_starts == 1 and self.m_publishers() == 1
             source.m_hold.set()
-            assert self.c_Until(lambda: self.c_Publishers() == 0)
+            assert self.c_Until(lambda: self.m_publishers() == 0)
             assert service.m_open_client().m_is_ok()
-            assert source.m_starts == 2 and self.c_Publishers() == 1
+            assert source.m_starts == 2 and self.m_publishers() == 1
             assert source.m_unbalanced == 0
         except Exception:
             raise
@@ -308,7 +323,7 @@ class TestSpectrumStream:
             assert failures == []
             assert source.m_starts == source.m_stops >= 1
             assert source.m_unbalanced == 0 and not source.m_running
-            assert self.c_Publishers() == 0
+            assert self.m_publishers() == 0
         except Exception:
             raise
         finally:
@@ -318,11 +333,11 @@ class TestSpectrumStream:
         """Real server on a free loopback port: frames arrive; disconnecting stops the source."""
         source = FakeSpectrumSource()
         service = SpectrumStreamService(source)
-        port = LiveApiHarness.s_FreePort()
-        server = HttpControlServerService(host="127.0.0.1", port=port, spectrum_stream=service)
+        server = HttpControlServerService(host="127.0.0.1", port=0, streams=(service,))
         clients: list[SseTestClient] = []
         try:
             assert server.m_start().m_is_ok()
+            port = server.m_get_port()
             route = SpectrumStreamConstants.ROUTE_SPECTRUM_STREAM
             clients = [SseTestClient(port, route), SseTestClient(port, route)]
             for client in clients:
@@ -335,7 +350,7 @@ class TestSpectrumStream:
                 client.m_close()
                 client.m_response.close()
             assert self.c_Until(lambda: source.m_stops == 1, 5.0)
-            assert self.c_Until(lambda: self.c_Publishers() == 0)
+            assert self.c_Until(lambda: self.m_publishers() == 0)
         except Exception:
             raise
         finally:
@@ -346,11 +361,10 @@ class TestSpectrumStream:
 
     def test_route_without_service_is_not_found(self) -> None:
         """A server built without the spectrum stream answers 404."""
-        port = LiveApiHarness.s_FreePort()
-        server = HttpControlServerService(host="127.0.0.1", port=port)
-        connection = http.client.HTTPConnection("127.0.0.1", port, timeout=5.0)
+        server = HttpControlServerService(host="127.0.0.1", port=0)
+        assert server.m_start().m_is_ok()
+        connection = http.client.HTTPConnection("127.0.0.1", server.m_get_port(), timeout=5.0)
         try:
-            assert server.m_start().m_is_ok()
             connection.request("GET", SpectrumStreamConstants.ROUTE_SPECTRUM_STREAM)
             assert connection.getresponse().status == 404
         except Exception:

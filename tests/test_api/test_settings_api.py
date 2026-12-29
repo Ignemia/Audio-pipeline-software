@@ -1,21 +1,21 @@
 """End-to-end HTTP restart persistence, non-dropout updates, CLI flags, and Launcher tests."""
 
-import json
-import urllib.request
 from pathlib import Path
 
-from main import (
-    AppLaunchOptions,
-    ApplicationLauncher,
-    CliArgumentParserService,
-)
+import pytest
+
 from src.api import ApiResponseKeys, EngineControlController, MimeTypeCatalog
-from src.audio import DeviceDiscoveryService
-from src.config import SettingsJsonKeys
+from src.api.controller_constants import ControllerConstants
+from src.app import CliArgumentParserService
+from src.config import (
+    RuntimeEnvironmentMode,
+    SettingsDocumentEditor,
+    SettingsJsonKeys,
+    SettingsSaving,
+)
 from src.dsp_core import ServiceResult
-from tests.support.mock_audio_backend_provider import MockAudioBackendProvider
-from tests.support.mock_audio_stream_factory import MockAudioStreamFactory
-from tests.support.persistent_api_harness import PersistentApiHarness
+from tests.support.api_harness import ApiHarness
+from tests.support.launcher_rig import LauncherRig
 
 
 class TestSettingsPersistenceApi:
@@ -25,15 +25,13 @@ class TestSettingsPersistenceApi:
         """Verify HTTP mutations persist across server restart and validate invalid payloads."""
         cfg_dir = tmp_path / "cfg"
         rec_dir = tmp_path / "rec"
-        h1 = PersistentApiHarness(cfg_dir, rec_dir)
+        h1 = ApiHarness(cfg_dir, rec_dir, RuntimeEnvironmentMode.FULL_WORKSTATION)
         try:
             code, _ = h1.m_request_json(
                 "PUT",
                 "/api/global",
                 {
                     "app_mode": "adv",
-                    "active_overarching": "broadcast_pro",
-                    "hardware_tier": "mid",
                     "mic": "Legacy Headset Mic",
                     "buffer": 256,
                 },
@@ -42,7 +40,7 @@ class TestSettingsPersistenceApi:
 
             assert h1.m_request_json("POST", "/api/monitor", {"enabled": True})[0] == 200
             open_count_before = h1.m_stream_factory.m_open_count
-            code, _ = h1.m_request_json("PUT", "/api/global", {"hardware_tier": "budget"})
+            code, _ = h1.m_request_json("PUT", "/api/global", {"game_warning": False})
             assert code == 200
             assert h1.m_stream_factory.m_open_count == open_count_before
             assert h1.m_engine.m_is_running() is True
@@ -89,7 +87,7 @@ class TestSettingsPersistenceApi:
                 {
                     "node_positions": {"node-gate": {"x": 420, "y": 190}},
                     "active_nodes": ["input", "gate", "output"],
-                    "ui": {"width": 1600, "height": 900},
+                    "ui": {"window_width": 1600, "window_height": 900},
                 },
             )
             assert code == 200
@@ -98,7 +96,7 @@ class TestSettingsPersistenceApi:
         finally:
             h1.m_shutdown()
 
-        h2 = PersistentApiHarness(cfg_dir, rec_dir)
+        h2 = ApiHarness(cfg_dir, rec_dir, RuntimeEnvironmentMode.FULL_WORKSTATION)
         try:
             code, state = h2.m_request_json("GET", "/api/state")
             assert code == 200
@@ -116,7 +114,7 @@ class TestSettingsPersistenceApi:
             nodes_sec = saved[SettingsJsonKeys.NODES]
             layout_sec = saved[SettingsJsonKeys.LAYOUT]
             ui_sec = saved[SettingsJsonKeys.UI]
-            assert glob_sec[SettingsJsonKeys.HARDWARE_TIER] == "budget"
+            assert glob_sec[SettingsJsonKeys.GAME_WARNING] is False
             assert nodes_sec["hpf"][SettingsJsonKeys.BYPASSED] is True
             hpf_node = nodes_sec["hpf"]
             assert hpf_node[SettingsJsonKeys.ACTIVE_PRESET] == "heavy_desk"
@@ -158,7 +156,15 @@ class TestSettingsPersistenceApi:
             assert h2.m_request_json("PUT", "/api/global", {"app_mode": "invalid"})[0] == 400
             assert h2.m_request_json("PUT", "/api/global", '{"buffer": NaN}')[0] == 400
             assert h2.m_request_json("PUT", "/api/layout", {})[0] == 400
-            assert h2.m_request_json("PUT", "/api/layout", {"ui": {"width": "bad"}})[0] == 400
+            bad_ui: dict[str, object] = {"ui": {"window_width": "bad"}}
+            assert h2.m_request_json("PUT", "/api/layout", bad_ui)[0] == 400
+            wrong_layouts: tuple[tuple[dict[str, object], str], ...] = (
+                ({"node_positions": []}, ControllerConstants.MSG_INVALID_POSITIONS),
+                ({"active_nodes": "gate"}, ControllerConstants.MSG_INVALID_ACTIVE_NODES),
+            )
+            for wrong, message in wrong_layouts:
+                code, refused = h2.m_request_json("PUT", "/api/layout", wrong)
+                assert (code, refused["message"]) == (400, message)
             assert h2.m_request_json("PUT", "/api/settings", {"schema_version": 99})[0] == 400
             assert (
                 h2.m_request_json(
@@ -188,43 +194,44 @@ class TestSettingsPersistenceApi:
         finally:
             h2.m_shutdown()
 
-    def test_cli_flags_and_application_launcher_no_persist(self, tmp_path: Path) -> None:
+    def test_cli_flags_and_application_launcher_no_persist(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
         """Verify CLI config flags and ApplicationLauncher --no-persist isolation."""
         try:
-            cfg_dir = tmp_path / "cli_cfg"
+            cfg_dir = tmp_path / "cfg"
             parsed = CliArgumentParserService.s_ParseArguments(
                 ["--config-dir", str(cfg_dir), "--no-persist", "-hl"]
             )
             assert parsed.m_is_ok()
             opts = parsed.m_get_data()
             assert opts is not None
-            assert opts.m_get_config_dir() == cfg_dir
-            assert opts.m_is_no_persist() is True
-            assert opts.m_is_headless() is True
+            assert opts.m_config_dir == cfg_dir
+            assert opts.m_is_no_persist is True
 
-            free_port = PersistentApiHarness.s_FreePort()
-            launcher = ApplicationLauncher(
-                AppLaunchOptions(
-                    enable_http=True,
-                    http_port=free_port,
-                    http_host="127.0.0.1",
-                    no_gui=True,
-                    config_dir=cfg_dir,
-                    no_persist=True,
-                ),
-                discovery=DeviceDiscoveryService(backend=MockAudioBackendProvider()),
-                stream_factory=MockAudioStreamFactory(),
-            )
+            rig = LauncherRig(tmp_path, monkeypatch, is_no_persist=opts.m_is_no_persist)
+            launcher = rig.m_launcher
             try:
                 assert launcher.m_start().m_is_ok()
-                assert launcher.m_is_engine_running(), "engine must run from startup"
-                state_url = f"http://127.0.0.1:{free_port}/api/state"
-                with urllib.request.urlopen(state_url, timeout=10) as reply:
-                    state = json.loads(reply.read())
-                assert state.get("data", state)["voice_delay_ms"] > 0
-                assert launcher.m_get_state_store().m_update_ui_window(720, 480).m_is_ok()
+                assert rig.m_loopback.m_is_enabled(), "the echo canceller hears the mock speakers"
+                assert launcher.m_get_audio_engine().m_is_running(), "engine must run from startup"
+                data = rig.m_request("GET", "/api/state")
+                rows = data["node_delays"]
+                assert (rows[0]["node_id"], rows[-1]["node_id"]) == ("input", "output")
+                total_ms = sum(row["total_ms"] for row in rows)
+                assert data["voice_delay_ms"] == pytest.approx(total_ms, abs=1.0) and total_ms > 0
+                window: dict[str, object] = {"window_width": 720, "window_height": 480}
+                assert (
+                    launcher.m_get_state_store()
+                    .m_update_document(
+                        lambda document: SettingsDocumentEditor.s_ChangeLayout(document, ui=window),
+                        SettingsSaving.SOON,
+                    )
+                    .m_is_ok()
+                )
             finally:
                 assert launcher.m_stop().m_is_ok()
+            assert rig.m_config_dir == cfg_dir
             assert (cfg_dir / "settings.json").exists() is False
         except Exception:
             raise
@@ -233,29 +240,31 @@ class TestSettingsPersistenceApi:
 
     def test_voice_delay_ms_omitted_when_callback_missing_or_errors(self, tmp_path: Path) -> None:
         """GET /api/state omits voice_delay_ms when the delay callback is None or returns error."""
-        harness = PersistentApiHarness(tmp_path / "cfg", tmp_path / "rec")
+        harness = ApiHarness(
+            tmp_path / "cfg", tmp_path / "rec", RuntimeEnvironmentMode.FULL_WORKSTATION
+        )
         try:
             code, state_without_cb = harness.m_request_json("GET", "/api/state")
             assert code == 200
             assert ApiResponseKeys.VOICE_DELAY_MS not in state_without_cb["data"]
 
-            def Failing_Delay() -> ServiceResult[float]:
+            def Failing_Delay() -> ServiceResult[dict[str, object]]:
                 """Return an error result simulating an unreadable voice delay."""
                 return ServiceResult.s_Err("delay unavailable")
 
             controller = EngineControlController(
                 harness.m_engine,
-                DeviceDiscoveryService(backend=MockAudioBackendProvider()),
                 harness.m_pipeline,
                 harness.m_recorder,
-                harness.m_browser_stream,
-                get_voice_delay_ms=Failing_Delay,
+                get_voice_delays=Failing_Delay,
+                write_lock=harness.m_write_lock,
             )
             state_res = controller.m_get_state({}, {})
             assert state_res.m_is_ok()
             payload = state_res.m_get_data()
             assert isinstance(payload, dict)
             assert ApiResponseKeys.VOICE_DELAY_MS not in payload
+            assert ApiResponseKeys.NODE_DELAYS not in payload
         except Exception:
             raise
         finally:
@@ -272,3 +281,76 @@ class TestSettingsPersistenceApi:
             raise
         finally:
             pass
+
+    def test_settings_without_a_section_change_nothing(self, tmp_path: Path) -> None:
+        """An empty document is no order to put every setting back to its default."""
+        harness = ApiHarness(tmp_path / "cfg", tmp_path / "rec")
+        try:
+            assert harness.m_request_json("PUT", "/api/global", {"game_warning": False})[0] == 200
+            before = harness.m_state_store.m_get_state_dict()
+            for body in ({}, {"settings": {}}, {"schema_version": 9}):
+                code, answer = harness.m_request_json("PUT", "/api/settings", body)
+                assert code == 400, answer
+            assert harness.m_state_store.m_get_state_dict() == before
+        except Exception:
+            raise
+        finally:
+            harness.m_shutdown()
+
+    def test_a_refused_layout_changes_nothing(self, tmp_path: Path) -> None:
+        """One bad field refuses the whole request, also the fields before it."""
+        harness = ApiHarness(tmp_path / "cfg", tmp_path / "rec")
+        try:
+            before = harness.m_state_store.m_get_state_dict()
+            moved = {"node_positions": {"node-gate": {"x": 1.0, "y": 2.0}}}
+            for bad in (
+                {"active_nodes": "gate"},
+                {"ui": 5},
+                {"ui": {"window_width": "wide"}},
+                {"active_nodes": ["gate"], "ui": {"window_width": "wide"}},
+            ):
+                code, answer = harness.m_request_json("PUT", "/api/layout", {**moved, **bad})
+                assert code == 400, answer
+                assert harness.m_state_store.m_get_state_dict() == before
+        except Exception:
+            raise
+        finally:
+            harness.m_shutdown()
+
+    def test_a_full_save_keeps_what_it_leaves_out(self, tmp_path: Path) -> None:
+        """The page sends neither the host of the microphone, nor new fields."""
+        harness = ApiHarness(tmp_path / "cfg", tmp_path / "rec")
+        try:
+            heard = {"selected_node_ids": ["aec"], "mode": "solo"}
+            assert harness.m_request_json("POST", "/api/audition", heard)[0] == 200
+            patch: dict[str, object] = {
+                SettingsJsonKeys.INPUT_DEVICE_HOST_API: "MME",
+                SettingsJsonKeys.MONITOR_DEVICE_NAME: "Phones",
+                SettingsJsonKeys.INPUT_DEVICE_NAME: "Old mic",
+            }
+            changed = harness.m_state_store.m_update_document(
+                lambda document: SettingsDocumentEditor.s_ChangeGlobal(document, patch)
+            )
+            assert changed.m_is_ok()
+            saved = harness.m_state_store.m_get_state_dict()
+            graph = saved[SettingsJsonKeys.GRAPH]
+            assert isinstance(graph, dict)
+            document = {
+                **saved,
+                SettingsJsonKeys.GLOBAL: {SettingsJsonKeys.MIC_ALIAS: "New mic"},
+                SettingsJsonKeys.GRAPH: {
+                    key: value for key, value in graph.items() if key != SettingsJsonKeys.AUDITION
+                },
+            }
+            code, answer = harness.m_request_json("PUT", "/api/settings", document)
+            assert code == 200, answer
+            now = harness.m_state_store.m_get_state_dict()
+            old_global = saved[SettingsJsonKeys.GLOBAL]
+            assert isinstance(old_global, dict)
+            expected = {**old_global, SettingsJsonKeys.INPUT_DEVICE_NAME: "New mic"}
+            assert now[SettingsJsonKeys.GLOBAL] == expected
+            assert now[SettingsJsonKeys.GRAPH] == graph
+        except Exception:
+            raise
+        finally:
+            harness.m_shutdown()

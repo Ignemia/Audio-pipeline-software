@@ -2,7 +2,7 @@
 
 import http.client
 import json
-import socket
+import threading
 import time
 from pathlib import Path
 
@@ -12,6 +12,7 @@ from src.api import (
     ApiRouter,
     HostOriginGuard,
     HttpControlServerService,
+    ModelDownloadState,
     VadHookBroadcasterService,
 )
 from src.app import SpeechGateApiWiring
@@ -25,13 +26,10 @@ class TestModelDownloadWiringAndSecurity:
     """The download route is guarded, conflicts are 409 and the reload uses the DSP executor."""
 
     def __m_start(
-        self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path, gate_s: float = 0.0
+        self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path, gate: threading.Event | None = None
     ) -> tuple[HttpControlServerService, int, list[int], SpyNodeCommandExecutor]:
         """Server with the model routes wired through SpeechGateApiWiring."""
         try:
-            with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
-                s.bind(("127.0.0.1", 0))
-                port = int(s.getsockname()[1])
             router = ApiRouter()
             pipeline = AudioPipelineService(graph_service=AudioGraphService())
             reloads: list[int] = []
@@ -44,24 +42,27 @@ class TestModelDownloadWiringAndSecurity:
             source = FakeVoiceActivitySource()
 
             def fetch(dest: Path) -> ServiceResult[str]:
-                """Fake fetcher: optional delay, then a stand-in model file."""
-                time.sleep(gate_s)
+                """Fake fetcher: wait for the gate if any, then write a stand-in model file."""
+                if gate is not None:
+                    gate.wait(5.0)
                 dest.mkdir(parents=True, exist_ok=True)
                 (dest / "silero_vad.onnx").write_bytes(b"x")
                 return ServiceResult.s_Ok(str(dest / "silero_vad.onnx"))
 
             hook = VadHookBroadcasterService(lambda: [source])
             model_path = str(tmp_path / "models" / "silero_vad.onnx")
-            assert SpeechGateApiWiring.s_Register(
-                router, pipeline, hook, executor, fetch, model_path
+            downloads = SpeechGateApiWiring.s_BuildDownloads(
+                pipeline, executor, fetch, model_path
             )
+            assert SpeechGateApiWiring.s_Register(router, downloads, hook)
             server = HttpControlServerService(
                 host="127.0.0.1",
-                port=port,
+                port=0,
                 api_router=router,
                 origin_guard=HostOriginGuard.s_Build("127.0.0.1"),
             )
             assert server.m_start().m_is_ok()
+            port = server.m_get_port()
             return server, port, reloads, executor
         except Exception:
             raise
@@ -82,6 +83,19 @@ class TestModelDownloadWiringAndSecurity:
         finally:
             pass
 
+    def __m_model_state(self, port: int) -> str:
+        """Return the download state the server reports for the model."""
+        try:
+            conn = http.client.HTTPConnection("127.0.0.1", port, timeout=3.0)
+            conn.request("GET", "/api/models/silero")
+            body = json.loads(conn.getresponse().read().decode("utf-8"))
+            conn.close()
+            return str(body["data"]["state"])
+        except Exception:
+            raise
+        finally:
+            pass
+
     def test_foreign_host_and_origin_cannot_start_a_download(
         self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
     ) -> None:
@@ -91,7 +105,8 @@ class TestModelDownloadWiringAndSecurity:
             try:
                 assert self.__m_post(port, {"Host": "evil.example"})[0] == 403
                 assert self.__m_post(port, {"Origin": "https://evil.example"})[0] == 403
-                time.sleep(0.2)
+                # a started download is marked running before its request is answered
+                assert self.__m_model_state(port) == ModelDownloadState.IDLE.value
                 assert reloads == [] and executor.m_calls == 0
             finally:
                 server.m_stop()
@@ -105,11 +120,13 @@ class TestModelDownloadWiringAndSecurity:
     ) -> None:
         """409 while running; after success the pipeline reload ran once, via the executor."""
         try:
-            server, port, reloads, executor = self.__m_start(monkeypatch, tmp_path, gate_s=0.4)
+            gate = threading.Event()
+            server, port, reloads, executor = self.__m_start(monkeypatch, tmp_path, gate)
             try:
                 assert self.__m_post(port, {})[0] == 200
                 code, body = self.__m_post(port, {})
                 assert code == 409 and "already running" in body["message"].lower()
+                gate.set()
                 end = time.monotonic() + 3.0
                 while not reloads and time.monotonic() < end:
                     time.sleep(0.02)

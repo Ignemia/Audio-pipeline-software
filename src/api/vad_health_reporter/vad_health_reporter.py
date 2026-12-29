@@ -2,12 +2,20 @@
 
 from collections.abc import Callable
 
+from src.api.api_response_keys import ApiResponseKeys
 from src.dsp_core import IVoiceActivitySource, VadStatusKeys
 from src.dsp_inference import ModelAssetCatalog, ModelAssetId, ModelAssetLocator
 
 
 class VadHealthReporter:
     """Aggregates backend, model_loaded and vad_fault of every primary speech gate node."""
+
+    HEALTH_NODE_KEYS: tuple[str, ...] = (
+        VadStatusKeys.NODE_ID,
+        VadStatusKeys.BACKEND,
+        VadStatusKeys.MODEL_LOADED,
+        VadStatusKeys.VAD_FAULT,
+    )
 
     def __init__(
         self,
@@ -25,19 +33,28 @@ class VadHealthReporter:
             pass
 
     def m_get_vad_dict(self) -> dict[str, object]:
-        """Return nodes, any_fault and model_present (verified against the pinned SHA-256)."""
+        """Return nodes, any_fault and model_present (verified against the pinned SHA-256).
+
+        A detector that cannot be read is a fault, so /api/health still answers.
+        """
         try:
             nodes: list[dict[str, object]] = []
             for source in self.__m_provider():
-                status = source.m_get_vad_status()
-                nodes.append({key: status.get(key) for key in VadStatusKeys.HEALTH_NODE_KEYS})
+                status = source.m_get_vad_status().m_to_dict()
+                nodes.append({key: status.get(key) for key in self.HEALTH_NODE_KEYS})
             return {
-                "nodes": nodes,
-                "any_fault": any(bool(node[VadStatusKeys.VAD_FAULT]) for node in nodes),
-                "model_present": self.__m_silero_present(),
+                ApiResponseKeys.NODES: nodes,
+                ApiResponseKeys.ANY_FAULT: any(
+                    bool(node[VadStatusKeys.VAD_FAULT]) for node in nodes
+                ),
+                ApiResponseKeys.MODEL_PRESENT: self.__m_silero_present(),
             }
         except Exception:
-            return {"nodes": [], "any_fault": False, "model_present": False}
+            return {
+                ApiResponseKeys.NODES: [],
+                ApiResponseKeys.ANY_FAULT: True,
+                ApiResponseKeys.MODEL_PRESENT: False,
+            }
         finally:
             pass
 

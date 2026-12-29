@@ -3,323 +3,91 @@
 from __future__ import annotations
 
 import threading
-from collections.abc import Callable
 
 from src.api.api_route import ApiRoute
 from src.api.api_route_constants import ApiRouteConstants
 from src.api.api_router import ApiRouter
 from src.api.base_api_controller import BaseApiController
+from src.api.controller_constants import ControllerConstants
 from src.api.enums import HttpMethod
 from src.api.output_routing_constants import OutputRoutingConstants
-from src.audio import (
-    AudioEngineService,
-    DeviceDiscoveryService,
-    DeviceJsonKeys,
-    HardwareOutputStreamService,
-    MasterOutputConstants,
-    MonitorOutputTarget,
-    VirtualCableDetector,
-    VirtualOutputSource,
-)
-from src.config import OutputRoutingSettings, PipelineStateStoreService, SettingsJsonKeys
+from src.audio import DeviceJsonKeys
+from src.config import OutputRoutingService, SettingsJsonKeys
+from src.diagnostics import LoggedFailure, RuntimeEventCategory
 from src.dsp_core import ServiceResult, StatusCode
 
 
 class OutputRoutingController(BaseApiController):
-    """Streams the master output into a chosen virtual input and routes the server monitor."""
+    """Reads and changes the output routing over HTTP."""
 
-    def __init__(
-        self,
-        engine: AudioEngineService,
-        discovery: DeviceDiscoveryService,
-        state_store: PipelineStateStoreService | None = None,
-        write_lock: threading.RLock | None = None,
-    ) -> None:
-        """Bind engine output bus, device discovery, the settings store and the write gate.
+    WRITABLE: tuple[str, ...] = (
+        SettingsJsonKeys.MASTER_OUTPUT_DEVICE,
+        SettingsJsonKeys.MONITOR_OUTPUT_TARGET,
+        SettingsJsonKeys.MONITOR_DEVICE_NAME,
+        SettingsJsonKeys.USER_VIRTUAL_OUTPUTS,
+    )
 
-        write_lock is shared with SettingsController so routing writes, settings replace/reset/
-        import, device refresh and reconnect never interleave; None makes a private lock.
-        """
+    def __init__(self, routing: OutputRoutingService, *, write_lock: threading.RLock) -> None:
+        """Bind the routing; write_lock is its gate, so an answer shows its own change."""
         try:
-            self.__m_lock: threading.RLock = (
-                write_lock if write_lock is not None else threading.RLock()
-            )
-            self.__m_engine: AudioEngineService = engine
-            self.__m_discovery: DeviceDiscoveryService = discovery
-            self.__m_store: PipelineStateStoreService | None = state_store
-            self.__m_detector: VirtualCableDetector = VirtualCableDetector()
-            self.__m_routing: OutputRoutingSettings = OutputRoutingSettings()
-            self.__m_monitor_name: str = ""
-            self.__m_shut_down: bool = False
-            self.m_reload_from_store()
+            self.__m_routing: OutputRoutingService = routing
+            self.__m_lock: threading.RLock = write_lock
         except Exception:
             raise
-        finally:
-            pass
-
-    def m_reload_from_store(self) -> bool:
-        """Re-read routing and the monitor device name from the settings store."""
-        try:
-            if self.__m_store is None:
-                return False
-            glob = self.__m_store.m_get_document_snapshot().m_get_global_settings()
-            self.__m_routing = glob.m_get_output_routing()
-            self.__m_monitor_name = glob.m_get_monitor_device_name()
-            return True
-        except Exception:
-            return False
         finally:
             pass
 
     def m_register_routes(self, router: ApiRouter) -> bool:
         """Register GET and PUT /api/output-routing."""
         try:
-            route = ApiRouteConstants.ROUTE_OUTPUT_ROUTING
-            router.m_register_route(ApiRoute(HttpMethod.GET, route, self.m_get_routing))
-            router.m_register_route(ApiRoute(HttpMethod.PUT, route, self.m_put_routing))
-            return True
-        except Exception:
-            return False
-        finally:
-            pass
-
-    def m_classify(self, device_name: str) -> VirtualOutputSource | None:
-        """Return AUTO/USER when device_name is a virtual input, else None."""
-        try:
-            flags = self.__m_routing.m_get_user_virtual_outputs()
-            return self.__m_detector.m_get_source(device_name, flags)
-        except Exception:
-            return None
-        finally:
-            pass
-
-    def __m_output_names(self) -> list[tuple[int, str]]:
-        """Return (index, name) for every discovered output, scanning once if needed."""
-        try:
-            if not self.__m_discovery.m_get_cached_devices():
-                self.__m_discovery.m_scan_devices(force_refresh=False)
-            return [
-                (d.m_get_index(), d.m_get_name()) for d in self.__m_discovery.m_get_output_devices()
-            ]
-        except Exception:
-            return []
-        finally:
-            pass
-
-    def __m_resolve_index(self, name: str, allow_default: bool) -> int | None:
-        """Resolve a device name to its output index; optionally fall back to the default output."""
-        try:
-            for idx, dev_name in self.__m_output_names():
-                if dev_name == name:
-                    return idx
-            if not allow_default:
-                return None
-            for dev in self.__m_discovery.m_get_output_devices():
-                if dev.m_is_default():
-                    return dev.m_get_index()
-            names = self.__m_output_names()
-            return names[0][0] if names else None
-        except Exception:
-            return None
-        finally:
-            pass
-
-    def __m_is_recording_device(self, name: str) -> bool:
-        """Return True when name is a capture-only endpoint (D1: cannot receive audio)."""
-        try:
-            outputs = {d.m_get_name() for d in self.__m_discovery.m_get_output_devices()}
-            inputs = {d.m_get_name() for d in self.__m_discovery.m_get_input_devices()}
-            return bool(name) and name in inputs and name not in outputs
-        except Exception:
-            return False
-        finally:
-            pass
-
-    def __m_open_sink(
-        self, sink: HardwareOutputStreamService, name: str, allow_default: bool
-    ) -> bool:
-        """Open sink on the named device at the engine rate/block; keep it if already open there.
-
-        A capture-only device reports error with the reason (D1); an absent one reports missing.
-        """
-        try:
-            idx = self.__m_resolve_index(name, allow_default)
-            if idx is None:
-                if self.__m_is_recording_device(name):
-                    return sink.m_set_error(name, MasterOutputConstants.MSG_RECORDING_DEVICE)
-                return sink.m_set_missing(name)
-            cfg = self.__m_engine.m_get_config()
-            rate, block = cfg.m_get_sample_rate(), cfg.m_get_buffer_size_samples()
-            if sink.m_is_open_on(idx, rate, block):
-                return True
-            label = next((n for i, n in self.__m_output_names() if i == idx), name)
-            return sink.m_open(idx, label, rate, block).m_is_ok()
-        except Exception:
-            return False
-        finally:
-            pass
-
-    def m_apply_master(self) -> bool:
-        """Open, close or mark missing the master-output stream; a no-op after m_shutdown."""
-        try:
-            if self.__m_shut_down:
-                return False
-            sink = self.__m_engine.m_output_bus.m_get_master()
-            dest = self.__m_routing.m_get_master_output_device()
-            if not dest:
-                return sink.m_close()
-            return self.__m_open_sink(sink, dest, allow_default=False)
-        except Exception:
-            return False
-        finally:
-            pass
-
-    def m_apply_monitor(self) -> bool:
-        """Point the engine monitor at the browser page or a server device; no-op after shutdown."""
-        try:
-            if self.__m_shut_down:
-                return False
-            target = self.__m_routing.m_get_monitor_output_target()
-            cfg = self.__m_engine.m_get_config()
-            if cfg.m_get_monitor_target() != target:
-                self.__m_engine.m_reconfigure(cfg.m_with_monitor_target(target), is_saved=True)
-            sink = self.__m_engine.m_output_bus.m_get_monitor()
-            if target != MonitorOutputTarget.HARDWARE_DEVICE:
-                return sink.m_close()
-            return self.__m_open_sink(sink, self.__m_monitor_name, allow_default=True)
-        except Exception:
-            return False
-        finally:
-            pass
-
-    def m_apply_saved(self) -> bool:
-        """Reload the persisted routing (after settings hydration) and apply it at startup."""
-        try:
-            with self.__m_lock:
-                self.m_reload_from_store()
-                master_ok = self.m_apply_master()
-                monitor_ok = self.m_apply_monitor()
-                return master_ok and monitor_ok
-        except Exception:
-            return False
-        finally:
-            pass
-
-    def m_suspend_for_refresh(self) -> bool:
-        """Close both sinks before PortAudio is re-initialised (it would free their streams)."""
-        try:
-            return self.__m_engine.m_output_bus.m_close_all()
-        except Exception:
-            return False
-        finally:
-            pass
-
-    def m_resume_after_refresh(self) -> bool:
-        """Re-open the saved routing on the refreshed device list (indices may have moved)."""
-        try:
-            master_ok = self.m_apply_master()
-            monitor_ok = self.m_apply_monitor()
-            return master_ok and monitor_ok
-        except Exception:
-            return False
-        finally:
-            pass
-
-    def m_run_refresh(self, scan_devices: Callable[[], object]) -> object:
-        """Close the sinks, run the forced device scan and re-open them as one gated step.
-
-        The sinks re-open even when the scan raises; the exception still reaches the caller.
-        """
-        try:
-            with self.__m_lock:
-                self.m_suspend_for_refresh()
-                try:
-                    return scan_devices()
-                except Exception:
-                    raise
-                finally:
-                    self.m_resume_after_refresh()
-        except Exception:
-            raise
-        finally:
-            pass
-
-    def m_retry_failed(self) -> int:
-        """Reconnect pass: mark stopped sinks, re-open retryable ones; return how many needed it.
-
-        A sink needs it when its open failed or its device stopped the stream. A recording
-        device, a missing device or no destination is never retried. Returns 0 when all is well
-        and after m_shutdown, so a pass that was blocked on the gate never reopens a sink.
-        The count is of attempts, not failures: a successful reopen still counts as 1.
-        """
-        try:
-            with self.__m_lock:
-                if self.__m_shut_down:
-                    return 0
-                bus = self.__m_engine.m_output_bus
-                attempted = 0
-                pairs = (
-                    (bus.m_get_master(), self.m_apply_master),
-                    (bus.m_get_monitor(), self.m_apply_monitor),
-                )
-                for sink, apply_sink in pairs:
-                    sink.m_check_stream()
-                    if sink.m_is_retryable():
-                        attempted += 1
-                        apply_sink()
-                return attempted
-        except Exception:
-            return 0
-        finally:
-            pass
-
-    def m_shutdown(self) -> bool:
-        """Close both sinks under the write gate and refuse every later reopen; idempotent.
-
-        Waits for any routing write, refresh or reconnect pass in flight, so none of them can
-        reopen a sink after the launcher has shut the outputs down.
-        """
-        try:
-            with self.__m_lock:
-                self.__m_shut_down = True
-                return self.__m_engine.m_output_bus.m_close_all()
-        except Exception:
-            return False
-        finally:
-            pass
-
-    def m_is_shut_down(self) -> bool:
-        """Return True once m_shutdown has run."""
-        try:
-            return self.__m_shut_down
-        except Exception:
-            return False
-        finally:
-            pass
-
-    def m_build_routing_dict(self) -> dict[str, object]:
-        """Return saved routing, the virtual-input list and live stream status."""
-        try:
-            virtual: list[dict[str, object]] = []
-            for idx, name in self.__m_output_names():
-                src = self.m_classify(name)
-                if src is not None:
-                    virtual.append(
-                        {
-                            DeviceJsonKeys.INDEX: idx,
-                            DeviceJsonKeys.NAME: name,
-                            OutputRoutingConstants.KEY_VIRTUAL_SOURCE: src.value,
-                        }
-                    )
-            result: dict[str, object] = dict(self.__m_routing.m_to_dict())
-            result[SettingsJsonKeys.MONITOR_DEVICE_NAME] = self.__m_monitor_name
-            result[OutputRoutingConstants.KEY_VIRTUAL_OUTPUTS] = virtual
-            result[OutputRoutingConstants.KEY_STATUS] = (
-                self.__m_engine.m_output_bus.m_get_status_dict()
+            return self.m_register_all(
+                router,
+                (
+                    ApiRoute(
+                        HttpMethod.GET,
+                        ApiRouteConstants.ROUTE_OUTPUT_ROUTING,
+                        self.m_get_routing,
+                        RuntimeEventCategory.DEVICE,
+                        is_polled=True,
+                    ),
+                    ApiRoute(
+                        HttpMethod.PUT,
+                        ApiRouteConstants.ROUTE_OUTPUT_ROUTING,
+                        self.m_put_routing,
+                        RuntimeEventCategory.DEVICE,
+                    ),
+                ),
             )
-            return result
         except Exception:
-            return {}
+            return False
+        finally:
+            pass
+
+    def __m_build_answer(self) -> dict[str, object]:
+        """Return saved routing, the virtual-input list and live stream status.
+
+        Devices that cannot be read: the reason instead of the list, so the page keeps its own.
+        """
+        try:
+            answer = {
+                **self.__m_routing.m_get_saved(),
+                OutputRoutingConstants.KEY_STATUS: self.__m_routing.m_get_stream_status(),
+            }
+            listed = self.__m_routing.m_list_virtual_outputs()
+            if listed.m_is_err():
+                answer[OutputRoutingConstants.KEY_DEVICE_PROBLEM] = listed.m_get_message()
+                return answer
+            answer[OutputRoutingConstants.KEY_VIRTUAL_OUTPUTS] = [
+                {
+                    DeviceJsonKeys.INDEX: device.m_index,
+                    DeviceJsonKeys.NAME: device.m_name,
+                    OutputRoutingConstants.KEY_VIRTUAL_SOURCE: source.value,
+                }
+                for device, source in listed.m_get_data() or []
+            ]
+            return answer
+        except Exception as exc:
+            raise RuntimeError(f"Output routing unavailable: {exc}") from exc
         finally:
             pass
 
@@ -328,70 +96,33 @@ class OutputRoutingController(BaseApiController):
     ) -> ServiceResult[dict[str, object]]:
         """GET /api/output-routing."""
         try:
-            return ServiceResult.s_Ok(
-                self.m_build_routing_dict(), OutputRoutingConstants.MSG_RETRIEVED
-            )
+            return ServiceResult.s_Ok(self.__m_build_answer(), OutputRoutingConstants.MSG_RETRIEVED)
         except Exception as exc:
-            return ServiceResult.s_Err(f"Failed to read output routing: {exc}")
+            return LoggedFailure.s_Unexpected(exc, RuntimeEventCategory.DEVICE)
         finally:
             pass
 
     def m_put_routing(
         self, _params: dict[str, str], payload: dict[str, object]
     ) -> ServiceResult[dict[str, object]]:
-        """PUT /api/output-routing under the write gate."""
+        """PUT /api/output-routing: validate, save, then (re)open what changed."""
         try:
-            with self.__m_lock:
-                return self.__m_put_routing_locked(payload)
-        except Exception as exc:
-            return ServiceResult.s_Err(f"Output routing update failed: {exc}")
-        finally:
-            pass
-
-    def __m_put_routing_locked(
-        self, payload: dict[str, object]
-    ) -> ServiceResult[dict[str, object]]:
-        """Validate, persist, then (re)open only what changed (caller holds the gate)."""
-        try:
-            keys = (
-                SettingsJsonKeys.MASTER_OUTPUT_DEVICE,
-                SettingsJsonKeys.MONITOR_OUTPUT_TARGET,
-                SettingsJsonKeys.MONITOR_DEVICE_NAME,
-                SettingsJsonKeys.USER_VIRTUAL_OUTPUTS,
-            )
-            patch = {k: payload[k] for k in keys if k in payload}
+            patch = {key: payload[key] for key in self.WRITABLE if key in payload}
             if not patch:
                 return ServiceResult.s_Err(
                     OutputRoutingConstants.MSG_EMPTY_PATCH, code=StatusCode.INVALID_PARAMETER
                 )
-            raw_mon = patch.get(SettingsJsonKeys.MONITOR_DEVICE_NAME, self.__m_monitor_name)
-            if not isinstance(raw_mon, str):
-                return ServiceResult.s_Err(
-                    OutputRoutingConstants.MSG_MONITOR_NAME_STR, code=StatusCode.INVALID_PARAMETER
+            with self.__m_lock:
+                updated = self.__m_routing.m_update(patch)
+                if updated.m_is_err():
+                    return updated.m_as_error()
+                opened = ServiceResult.s_Ok(True)
+                if not updated.m_get_data():
+                    opened = ServiceResult.s_Err(ControllerConstants.WARN_OUTPUTS, data=False)
+                return self.m_answer_live(
+                    self.__m_build_answer(), OutputRoutingConstants.MSG_UPDATED, opened
                 )
-            res = self.__m_routing.m_with_updates(patch)
-            routing = res.m_get_data()
-            if res.m_is_err() or routing is None:
-                return ServiceResult.s_Err(res.m_get_message(), code=StatusCode.INVALID_PARAMETER)
-            if self.__m_store is not None:
-                store_res = self.__m_store.m_update_global_settings(patch, propagate_mode=False)
-                if store_res.m_is_err():
-                    return ServiceResult.s_Err(
-                        store_res.m_get_message(), code=store_res.m_get_code()
-                    )
-            self.__m_routing = routing
-            self.__m_monitor_name = raw_mon.strip()
-            if SettingsJsonKeys.MASTER_OUTPUT_DEVICE in patch:
-                self.m_apply_master()
-            if (
-                SettingsJsonKeys.MONITOR_OUTPUT_TARGET in patch
-                or SettingsJsonKeys.MONITOR_DEVICE_NAME in patch
-            ):
-                self.m_apply_monitor()
-            return ServiceResult.s_Ok(
-                self.m_build_routing_dict(), OutputRoutingConstants.MSG_UPDATED
-            )
         except Exception as exc:
-            return ServiceResult.s_Err(f"Output routing update failed: {exc}")
+            return LoggedFailure.s_Unexpected(exc, RuntimeEventCategory.DEVICE)
         finally:
             pass

@@ -1,5 +1,6 @@
 """Live DSP telemetry snapshot REST controller."""
 
+from src.api.api_response_keys import ApiResponseKeys
 from src.api.api_route import ApiRoute
 from src.api.api_route_constants import ApiRouteConstants
 from src.api.api_router import ApiRouter
@@ -9,6 +10,7 @@ from src.api.enums import HttpMethod
 from src.api.host_origin_guard import HostOriginGuard
 from src.api.telemetry_stream_constants import TelemetryStreamConstants
 from src.api.telemetry_stream_service import TelemetryStreamService
+from src.diagnostics import RuntimeEventCategory
 from src.dsp_core import ServiceResult
 from src.visualizer import TelemetryCollectorService
 
@@ -35,22 +37,26 @@ class TelemetryController(BaseApiController):
     def m_register_routes(self, router: ApiRouter) -> bool:
         """Register the telemetry snapshot route and, when a stream is bound, its status route."""
         try:
-            ok = router.m_register_route(
+            routes = [
                 ApiRoute(
                     HttpMethod.GET,
                     ApiRouteConstants.ROUTE_TELEMETRY_SNAPSHOT,
                     self.m_get_snapshot,
-                )
-            )
+                    RuntimeEventCategory.API,
+                    is_polled=True,
+                ),
+            ]
             if self.__m_stream is not None:
-                ok = ok and router.m_register_route(
+                routes.append(
                     ApiRoute(
                         HttpMethod.GET,
                         TelemetryStreamConstants.ROUTE_TELEMETRY_STREAM_STATUS,
                         self.m_get_stream_status,
+                        RuntimeEventCategory.API,
+                        is_polled=True,
                     )
                 )
-            return ok
+            return self.m_register_all(router, routes)
         except Exception:
             return False
         finally:
@@ -80,11 +86,11 @@ class TelemetryController(BaseApiController):
         """Return stream clients, seq, dropped frames, rate and the Host allow-list."""
         try:
             if self.__m_stream is None:
-                return ServiceResult.s_Err("Telemetry stream unavailable")
+                return ServiceResult.s_Err(TelemetryStreamConstants.MSG_UNAVAILABLE)
             status = self.__m_stream.m_get_status_dict()
             if self.__m_guard is not None:
-                status["allowed_hosts"] = sorted(self.__m_guard.m_get_allowed_hosts())
-            return ServiceResult.s_Ok(status, "Telemetry stream status")
+                status[ApiResponseKeys.ALLOWED_HOSTS] = sorted(self.__m_guard.m_get_allowed_hosts())
+            return ServiceResult.s_Ok(status, TelemetryStreamConstants.MSG_STATUS)
         except Exception as exc:
             return ServiceResult.s_Err(f"Telemetry stream status failed: {exc}")
         finally:

@@ -1,17 +1,22 @@
 """Live node updates over HTTP never race the DSP worker (Task 12-002B Part 3a regression)."""
 
-import time
+from http import HTTPStatus
 from pathlib import Path
 
 import pytest
 
-from src.api import ApiResponseKeys, EngineControlController, GraphController
+from src.api import ApiResponseKeys, NodeController
 from src.audio import AudioEngineConstants
-from src.config import SettingsRuntimeHydrator
+from src.config import (
+    GlobalSettingsApplyService,
+    SettingsRuntimeHydrator,
+    StateStoreConstants,
+)
+from src.dsp_core import AudioNode, DspLog, ServiceResult
 from src.dsp_graph import GraphConstants
+from tests.support.api_harness import ApiHarness
 from tests.support.live_audio_feeder import LiveAudioFeeder
 from tests.support.live_update_test_constants import LiveUpdateTestConstants
-from tests.support.m11_gate_api_harness import M11GateApiHarness
 from tests.support.thread_spy import ThreadSpy
 
 
@@ -21,16 +26,15 @@ class TestLiveNodeUpdatesApi:
     @classmethod
     def c_Hammer(
         cls,
-        h: M11GateApiHarness,
+        h: ApiHarness,
         node_id: str,
         sequence: tuple[dict[str, object], ...],
-        seconds: float,
+        rounds: int,
     ) -> set[int]:
-        """Repeatedly PUT preview parameter updates to ``node_id`` for ``seconds``."""
+        """PUT the preview parameter updates of ``sequence`` to ``node_id``, ``rounds`` times."""
         try:
             codes: set[int] = set()
-            deadline = time.monotonic() + seconds
-            while time.monotonic() < deadline:
+            for _ in range(rounds):
                 for params in sequence:
                     code, _ = h.m_request_json(
                         "PUT", f"/api/nodes/{node_id}", {"params": params, "preview": True}
@@ -42,33 +46,56 @@ class TestLiveNodeUpdatesApi:
         finally:
             pass
 
-    def test_structural_limiter_and_aec_changes_never_cost_dsp_blocks(
-        self, tmp_path: Path
+    def test_an_inner_failure_of_a_filter_is_told_in_plain_words(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        """Verify live structural parameter updates never throw exceptions or stall DSP blocks."""
-        h = M11GateApiHarness(tmp_path / "cfg", tmp_path / "rec")
-        feeder = LiveAudioFeeder(h)
+        """NEW-74: the page gets a sentence, the log the cause; the status stays 400."""
+        h = ApiHarness(tmp_path / "cfg", tmp_path / "rec")
+        logged: list[object] = []
+        refusal: ServiceResult[bool] = ServiceResult.s_Err("KeyError: 'coeffs'")
+        try:
+            monkeypatch.setattr(
+                AudioNode, "m_apply_parameter_batch", lambda *_args, **_named: refusal
+            )
+            monkeypatch.setattr(
+                DspLog, "s_Error", lambda *_args, **fields: logged.append(fields.get("reason"))
+            )
+            code, reply = h.m_request_json(
+                "PUT", f"/api/nodes/{LiveUpdateTestConstants.GATE_ID}", {"enabled": True}
+            )
+            assert code == HTTPStatus.BAD_REQUEST
+            assert reply["message"] == StateStoreConstants.MSG_NODE_FAILED
+            assert logged == ["KeyError: 'coeffs'"]
+        except Exception:
+            raise
+        finally:
+            h.m_shutdown()
+
+    def test_structural_limiter_and_aec_changes_never_cost_dsp_blocks(self, tmp_path: Path) -> None:
+        """Live structural updates raise nothing and every fed block is processed."""
+        h = ApiHarness(tmp_path / "cfg", tmp_path / "rec")
+        feeder = LiveAudioFeeder(h, LiveUpdateTestConstants.REAL_TIME_BLOCK_S)
         try:
             assert h.m_engine.m_start().m_is_ok()
             feeder.m_start()
-            blocks_before = h.m_engine.m_get_blocks_processed()
 
             limiter_codes = self.c_Hammer(
                 h,
                 LiveUpdateTestConstants.LIMITER_ID,
                 LiveUpdateTestConstants.LIMITER_SEQUENCE,
-                LiveUpdateTestConstants.LIMITER_STRESS_S,
+                LiveUpdateTestConstants.LIMITER_ROUNDS,
             )
             aec_codes = self.c_Hammer(
                 h,
                 LiveUpdateTestConstants.AEC_ID,
                 LiveUpdateTestConstants.AEC_SEQUENCE,
-                LiveUpdateTestConstants.AEC_STRESS_S,
+                LiveUpdateTestConstants.AEC_ROUNDS,
             )
 
-            assert limiter_codes == {LiveUpdateTestConstants.HTTP_OK}
-            assert aec_codes == {LiveUpdateTestConstants.HTTP_OK}
-            assert h.m_engine.m_get_blocks_processed() > blocks_before
+            assert limiter_codes == {HTTPStatus.OK}
+            assert aec_codes == {HTTPStatus.OK}
+            assert feeder.m_stop()
+            assert feeder.m_wait_until_processed() == feeder.m_get_blocks_sent() > 0
             worker = h.m_engine.m_worker_thread
             assert worker is not None and worker.is_alive()
             assert h.m_engine.m_get_dsp_error_count() == 0, h.m_engine.m_get_last_dsp_error()
@@ -85,8 +112,8 @@ class TestLiveNodeUpdatesApi:
     ) -> None:
         """Verify node updates run on worker thread and rejected batches leave params intact."""
         spy = ThreadSpy()
-        spy.m_install(monkeypatch, GraphController, "m_apply_node_update")
-        h = M11GateApiHarness(tmp_path / "cfg", tmp_path / "rec")
+        spy.m_install(monkeypatch, NodeController, "m_apply_node_update")
+        h = ApiHarness(tmp_path / "cfg", tmp_path / "rec")
         try:
             assert h.m_engine.m_start().m_is_ok()
             code, _ = h.m_request_json(
@@ -94,10 +121,8 @@ class TestLiveNodeUpdatesApi:
                 f"/api/nodes/{LiveUpdateTestConstants.LIMITER_ID}",
                 {"params": {"ceiling": LiveUpdateTestConstants.VALID_CEILING_DB}},
             )
-            assert code == LiveUpdateTestConstants.HTTP_OK
-            _, before = h.m_request_json(
-                "GET", f"/api/nodes/{LiveUpdateTestConstants.LIMITER_ID}"
-            )
+            assert code == HTTPStatus.OK
+            _, before = h.m_request_json("GET", f"/api/nodes/{LiveUpdateTestConstants.LIMITER_ID}")
 
             code, _ = h.m_request_json(
                 "PUT",
@@ -109,14 +134,10 @@ class TestLiveNodeUpdatesApi:
                     }
                 },
             )
-            assert code == LiveUpdateTestConstants.HTTP_BAD_REQUEST
-            _, after = h.m_request_json(
-                "GET", f"/api/nodes/{LiveUpdateTestConstants.LIMITER_ID}"
-            )
+            assert code == HTTPStatus.BAD_REQUEST
+            _, after = h.m_request_json("GET", f"/api/nodes/{LiveUpdateTestConstants.LIMITER_ID}")
             assert after["data"]["params"] == before["data"]["params"]
-            assert (
-                after["data"]["params"]["ceiling"] == LiveUpdateTestConstants.VALID_CEILING_DB
-            )
+            assert after["data"]["params"]["ceiling"] == LiveUpdateTestConstants.VALID_CEILING_DB
         except Exception:
             raise
         finally:
@@ -132,9 +153,9 @@ class TestLiveNodeUpdatesApi:
         """Verify global mode switch and settings hydration execute on worker thread."""
         mode_spy = ThreadSpy()
         hydrate_spy = ThreadSpy()
-        mode_spy.m_install(monkeypatch, EngineControlController, "m_apply_global_node_settings")
+        mode_spy.m_install(monkeypatch, GlobalSettingsApplyService, "m_apply_global_node_settings")
         hydrate_spy.m_install(monkeypatch, SettingsRuntimeHydrator, "m_apply_node_settings")
-        h = M11GateApiHarness(tmp_path / "cfg", tmp_path / "rec")
+        h = ApiHarness(tmp_path / "cfg", tmp_path / "rec")
         try:
             assert h.m_engine.m_start().m_is_ok()
             hydrate_spy.m_thread_names.clear()
@@ -142,14 +163,14 @@ class TestLiveNodeUpdatesApi:
             code, _ = h.m_request_json(
                 "PUT", "/api/global", {"app_mode": LiveUpdateTestConstants.APP_MODE_ADV}
             )
-            assert code == LiveUpdateTestConstants.HTTP_OK
+            assert code == HTTPStatus.OK
             assert mode_spy.m_thread_names == [AudioEngineConstants.WORKER_THREAD_NAME]
 
             code, resp = h.m_request_json("GET", "/api/settings")
-            assert code == LiveUpdateTestConstants.HTTP_OK
+            assert code == HTTPStatus.OK
             doc = resp["data"][ApiResponseKeys.SETTINGS]
             code, _ = h.m_request_json("PUT", "/api/settings", {"settings": doc})
-            assert code == LiveUpdateTestConstants.HTTP_OK
+            assert code == HTTPStatus.OK
             assert hydrate_spy.m_thread_names == [AudioEngineConstants.WORKER_THREAD_NAME]
             assert h.m_engine.m_get_dsp_error_count() == 0
             assert h.m_graph.m_get_node(GraphConstants.OUTPUT_NODE_ID).m_is_ok()
@@ -160,10 +181,10 @@ class TestLiveNodeUpdatesApi:
 
     def test_state_endpoint_reports_dsp_error_counters(self, tmp_path: Path) -> None:
         """Verify /api/state publishes incremented DSP error count and last error text."""
-        h = M11GateApiHarness(tmp_path / "cfg", tmp_path / "rec")
+        h = ApiHarness(tmp_path / "cfg", tmp_path / "rec")
         try:
             code, state = h.m_request_json("GET", "/api/state")
-            assert code == LiveUpdateTestConstants.HTTP_OK
+            assert code == HTTPStatus.OK
             assert state["data"][ApiResponseKeys.DSP_ERRORS] == {
                 ApiResponseKeys.COUNT: 0,
                 ApiResponseKeys.LAST_ERROR: "",

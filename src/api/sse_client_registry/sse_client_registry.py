@@ -1,17 +1,18 @@
-"""Thread-safe set of SSE client channels with a hard cap (shared by telemetry and VAD hook)."""
+"""Thread-safe set of SSE client channels with a hard cap (used by every SSE stream)."""
 
 import threading
 import time
 
 from src.api.sse_client_channel import SseClientChannel
-from src.api.telemetry_stream_constants import TelemetryStreamConstants
+from src.api.sse_stream_constants import SseStreamConstants
+from src.diagnostics import LoggedFailure, RuntimeEventCategory
 from src.dsp_core import ServiceResult, StatusCode
 
 
 class SseClientRegistry:
     """Registers, broadcasts to and closes client channels; never blocks the publisher."""
 
-    def __init__(self, max_clients: int = TelemetryStreamConstants.MAX_CLIENTS) -> None:
+    def __init__(self, max_clients: int = SseStreamConstants.MAX_CLIENTS) -> None:
         """Create an empty registry with the given client cap."""
         try:
             self.__m_max_clients: int = max(1, max_clients)
@@ -28,13 +29,13 @@ class SseClientRegistry:
             with self.__m_lock:
                 if len(self.__m_channels) >= self.__m_max_clients:
                     return ServiceResult.s_Err(
-                        TelemetryStreamConstants.MSG_CAPACITY, code=StatusCode.ERROR
+                        SseStreamConstants.MSG_CAPACITY, code=StatusCode.ERROR
                     )
                 channel = SseClientChannel(capacity)
                 self.__m_channels.append(channel)
                 return ServiceResult.s_Ok(channel)
         except Exception as exc:
-            return ServiceResult.s_Err(f"SSE register failed: {exc}", code=StatusCode.ERROR)
+            return LoggedFailure.s_Unexpected(exc, RuntimeEventCategory.API)
         finally:
             pass
 
@@ -112,7 +113,7 @@ class SseClientRegistry:
                     return True
                 if time.monotonic() >= deadline:
                     return False
-                time.sleep(0.005)
+                time.sleep(SseStreamConstants.DRAIN_POLL_S)
         except Exception:
             return False
         finally:

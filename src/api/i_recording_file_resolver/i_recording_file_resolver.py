@@ -3,6 +3,7 @@
 from pathlib import Path
 from typing import Protocol
 
+from src.diagnostics import LoggedFailure, RuntimeEventCategory
 from src.dsp_core import ServiceResult
 
 
@@ -15,6 +16,6 @@ class IRecordingFileResolver(Protocol):
             _ = (rec_id, track_name)
             return ServiceResult.s_Err("Not implemented")
         except Exception as exc:
-            return ServiceResult.s_Err(str(exc))
+            return LoggedFailure.s_Unexpected(exc, RuntimeEventCategory.RECORDING)
         finally:
             pass
