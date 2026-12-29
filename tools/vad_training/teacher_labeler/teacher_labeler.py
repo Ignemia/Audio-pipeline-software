@@ -6,7 +6,7 @@ import numpy as np
 
 from src.dsp_core import ServiceResult, StatusCode
 from src.dsp_nodes.speech_gate import IVadRunnerFactory, VadBackendId, VadRunnerFactory
-from tools.vad_training.vad_training_constants import VadTrainingConstants as K
+from tools.vad_training.vad_training_constants import VadTrainingConstants
 
 
 class TeacherLabeler:
@@ -15,8 +15,8 @@ class TeacherLabeler:
     def __init__(
         self,
         runner: Any = None,
-        on_threshold: float = K.TEACHER_ON,
-        off_threshold: float = K.TEACHER_OFF,
+        on_threshold: float = VadTrainingConstants.TEACHER_ON,
+        off_threshold: float = VadTrainingConstants.TEACHER_OFF,
         factory: IVadRunnerFactory | None = None,
     ) -> None:
         """Bind a runner (default: Silero via the factory) and the hysteresis thresholds."""
@@ -51,8 +51,8 @@ class TeacherLabeler:
                 p = float(out[0])
                 active = (p >= self.__m_on) if not active else (p > self.__m_off)
                 decisions[i] = 1.0 if active else 0.0
-            frames = clean.shape[0] // K.HOP_SAMPLES
-            centers = (np.arange(frames) + 0.5) * K.HOP_SAMPLES
+            frames = clean.shape[0] // VadTrainingConstants.HOP_SAMPLES
+            centers = (np.arange(frames) + 0.5) * VadTrainingConstants.HOP_SAMPLES
             index = np.clip((centers // hop).astype(np.int64), 0, decisions.shape[0] - 1)
             return ServiceResult.s_Ok(decisions[index], "teacher labels")
         except Exception as exc:

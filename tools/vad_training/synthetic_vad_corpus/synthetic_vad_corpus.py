@@ -9,7 +9,7 @@ from tools.vad_training.dataset_manifest import DatasetManifest
 from tools.vad_training.enums import ManifestRole
 from tools.vad_training.manifest_entry import ManifestEntry
 from tools.vad_training.vad_dataset.utils import Vad_Split_Of
-from tools.vad_training.vad_training_constants import VadTrainingConstants as K
+from tools.vad_training.vad_training_constants import VadTrainingConstants
 
 
 class SyntheticVadCorpus:
@@ -82,7 +82,7 @@ class SyntheticVadCorpus:
         """Write one WAV file and register it."""
         try:
             path = out / f"{name}.wav"
-            wavfile.write(path, K.SAMPLE_RATE, (clip * 32000.0).astype(np.int16))
+            wavfile.write(path, VadTrainingConstants.SAMPLE_RATE, (clip * 32000.0).astype(np.int16))
             return manifest.m_add(
                 ManifestEntry(str(path), self.SOURCE, self.LICENCE, role, speaker, "synthetic")
             )
@@ -94,12 +94,12 @@ class SyntheticVadCorpus:
     def __m_voice(self, role: ManifestRole, rng: np.random.Generator) -> np.ndarray:
         """One clip: syllable-gated harmonics (speech) or a steady vibrato tone (singing)."""
         try:
-            n = int(self.CLIP_SECONDS * K.SAMPLE_RATE)
-            t = np.arange(n) / K.SAMPLE_RATE
+            n = int(self.CLIP_SECONDS * VadTrainingConstants.SAMPLE_RATE)
+            t = np.arange(n) / VadTrainingConstants.SAMPLE_RATE
             singing = role == ManifestRole.SINGING
             f0 = rng.uniform(200.0, 450.0) if singing else rng.uniform(95.0, 220.0)
             vibrato = 6.0 * np.sin(2 * np.pi * 5.5 * t) if singing else 0.0
-            phase = 2 * np.pi * np.cumsum(f0 + vibrato) / K.SAMPLE_RATE
+            phase = 2 * np.pi * np.cumsum(f0 + vibrato) / VadTrainingConstants.SAMPLE_RATE
             sig = sum(np.sin(h * phase) / h for h in range(1, 12))
             if singing:
                 gate = np.ones(n)
@@ -109,14 +109,15 @@ class SyntheticVadCorpus:
             clip = 0.35 * sig / 3.0 * gate + 0.003 * rng.standard_normal(n)
             return np.clip(clip, -1.0, 1.0).astype(np.float32)
         except Exception:
-            return np.zeros(int(self.CLIP_SECONDS * K.SAMPLE_RATE), dtype=np.float32)
+            silent_samples = int(self.CLIP_SECONDS * VadTrainingConstants.SAMPLE_RATE)
+            return np.zeros(silent_samples, dtype=np.float32)
         finally:
             pass
 
     def __m_noise(self, rng: np.random.Generator) -> np.ndarray:
         """Brown-ish noise with a few clicks (hard negatives for a speech detector)."""
         try:
-            n = int(self.CLIP_SECONDS * K.SAMPLE_RATE)
+            n = int(self.CLIP_SECONDS * VadTrainingConstants.SAMPLE_RATE)
             noise = np.cumsum(rng.standard_normal(n))
             noise -= np.convolve(noise, np.ones(800) / 800, mode="same")
             noise = 0.2 * noise / (np.max(np.abs(noise)) + 1e-9)
@@ -124,6 +125,7 @@ class SyntheticVadCorpus:
                 noise[at : at + 120] += rng.standard_normal(120) * 0.3
             return np.clip(noise, -1.0, 1.0).astype(np.float32)
         except Exception:
-            return np.zeros(int(self.CLIP_SECONDS * K.SAMPLE_RATE), dtype=np.float32)
+            silent_samples = int(self.CLIP_SECONDS * VadTrainingConstants.SAMPLE_RATE)
+            return np.zeros(silent_samples, dtype=np.float32)
         finally:
             pass

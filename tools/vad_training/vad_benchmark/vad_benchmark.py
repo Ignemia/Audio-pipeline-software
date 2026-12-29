@@ -10,7 +10,7 @@ from src.dsp_math import DspUnitConverter
 from src.dsp_nodes.speech_gate import HeuristicVadRunner, ResonantCnnRunner, SileroVadRunner
 from tools.vad_training.enums import VocalStyle
 from tools.vad_training.vad_dataset import VadDataset
-from tools.vad_training.vad_training_constants import VadTrainingConstants as K
+from tools.vad_training.vad_training_constants import VadTrainingConstants
 from tools.vad_training.webrtc_vad_runner import WebrtcVadRunner
 
 
@@ -24,7 +24,9 @@ class VadBenchmark:
     THRESHOLD: float = 0.5
     TARGET_FRR: float = 0.02
     CLIP_FRAMES: int = 2
-    FRAME_MS: float = DspUnitConverter.s_SamplesToMs(K.HOP_SAMPLES, K.SAMPLE_RATE)
+    FRAME_MS: float = DspUnitConverter.s_SamplesToMs(
+        VadTrainingConstants.HOP_SAMPLES, VadTrainingConstants.SAMPLE_RATE
+    )
     MODEL_KEY: str = "resonant_cnn"
     REFERENCE_KEY: str = "silero"
     ACCEPT_F1_DELTA: float = 0.02
@@ -48,7 +50,7 @@ class VadBenchmark:
                 runners["webrtc"] = webrtc
             report: dict[str, float] = {}
             message = "benchmark done"
-            for snr in (None, *K.BENCHMARK_SNR_DB):
+            for snr in (None, *VadTrainingConstants.BENCHMARK_SNR_DB):
                 items, last_error = self.m_collect_items(test_set, snr)
                 skipped = test_set.m_size() - len(items)
                 speech_frames = float(sum(item[1].sum() for item in items))
@@ -60,7 +62,7 @@ class VadBenchmark:
                     return ServiceResult.s_Err(
                         f"no readable test item: {last_error}", StatusCode.ERROR
                     )
-                if skipped > K.MAX_SKIPPED_FRACTION * test_set.m_size():
+                if skipped > VadTrainingConstants.MAX_SKIPPED_FRACTION * test_set.m_size():
                     unusable = f"{skipped} of {test_set.m_size()} {suffix}items were not usable"
                     return ServiceResult.s_Err(f"{unusable}: {last_error}", StatusCode.ERROR)
                 if snr is None:
@@ -133,7 +135,8 @@ class VadBenchmark:
         """Speech scores [N, T]; frame t uses the last hop finished by its end (causal)."""
         try:
             hop = int(runner.m_get_hop_samples())
-            ends = (np.arange(K.SEGMENT_FRAMES) + 1) * K.HOP_SAMPLES // hop
+            frame_ends = np.arange(VadTrainingConstants.SEGMENT_FRAMES) + 1
+            ends = frame_ends * VadTrainingConstants.HOP_SAMPLES // hop
             out = np.zeros(2, dtype=np.float32)
             rows = []
             for audio, _, _ in items:
@@ -189,7 +192,7 @@ class VadBenchmark:
                 starts = np.flatnonzero(truth_row & ~np.concatenate(([False], truth_row[:-1])))
                 for start in starts:
                     hits = np.flatnonzero(score_row[start:] >= self.THRESHOLD)
-                    delay = int(hits[0]) if hits.size else K.SEGMENT_FRAMES
+                    delay = int(hits[0]) if hits.size else VadTrainingConstants.SEGMENT_FRAMES
                     latencies.append(delay * self.FRAME_MS)
                     clipped += int(delay > self.CLIP_FRAMES)
             return {

@@ -8,10 +8,10 @@ import numpy as np
 from src.common import AtomicFileWriter
 from src.dsp_core import ServiceResult, StatusCode
 from src.dsp_inference import OnnxSessionHost
-from src.dsp_nodes.speech_gate import ResonantCnnConstants as R
+from src.dsp_nodes.speech_gate import ResonantCnnConstants
 from tools.vad_training.resonant_vad_cnn import ResonantVadCnn
 from tools.vad_training.torch_module_host import TorchModuleHost
-from tools.vad_training.vad_training_constants import VadTrainingConstants as K
+from tools.vad_training.vad_training_constants import VadTrainingConstants
 
 
 class OnnxExporter:
@@ -67,20 +67,20 @@ class OnnxExporter:
             size = model.m_get_state_size()
 
             wrapper = self.c_StepModule(torch, model)
-            example = (torch.zeros(1, K.N_MELS), torch.zeros(1, size))
+            example = (torch.zeros(1, VadTrainingConstants.N_MELS), torch.zeros(1, size))
             Path(out).parent.mkdir(parents=True, exist_ok=True)
             torch.onnx.export(
                 wrapper,
                 example,
                 str(temp),
-                input_names=[R.INPUT_FEATURES, R.INPUT_STATE],
-                output_names=[R.OUTPUT_PROBS, R.OUTPUT_STATE],
+                input_names=[ResonantCnnConstants.INPUT_FEATURES, ResonantCnnConstants.INPUT_STATE],
+                output_names=[ResonantCnnConstants.OUTPUT_PROBS, ResonantCnnConstants.OUTPUT_STATE],
                 opset_version=self.OPSET,
                 dynamo=True,
                 external_data=False,
             )
             error = self.m_check_parity(model, temp)
-            if error > K.PARITY_TOLERANCE:
+            if error > VadTrainingConstants.PARITY_TOLERANCE:
                 msg = f"ONNX parity {error:.2e} exceeds 1e-4"
                 return ServiceResult.s_Err(msg, StatusCode.ERROR, error)
             AtomicFileWriter.s_Replace(temp, out)
@@ -128,10 +128,13 @@ class OnnxExporter:
             worst = 0.0
             with torch.no_grad():
                 for _ in range(self.PARITY_FRAMES):
-                    feat = rng.standard_normal((1, K.N_MELS)).astype(np.float32)
+                    feat = rng.standard_normal((1, VadTrainingConstants.N_MELS)).astype(np.float32)
                     probs, t_state = model.m_forward_step(torch.from_numpy(feat), t_state)
                     o_probs, o_state = host.m_run(
-                        {R.INPUT_FEATURES: feat, R.INPUT_STATE: o_state}
+                        {
+                            ResonantCnnConstants.INPUT_FEATURES: feat,
+                            ResonantCnnConstants.INPUT_STATE: o_state,
+                        }
                     )
                     for ours, theirs in ((probs, o_probs), (t_state, o_state)):
                         diff = float(np.max(np.abs(ours.numpy() - theirs), initial=0.0))

@@ -286,21 +286,7 @@
     "tests/test_tools/test_vad_training_cli.py": 1,
     "tests/validation/test_gate_labeled_corpus.py": 1,
     "tests/validation/test_gate_oracle_validation.py": 1,
-    "tests/validation/test_gate_segment_validator.py": 1,
-    "tools/vad_training/dataset_manifest/dataset_manifest.py": 1,
-    "tools/vad_training/manifest_entry/manifest_entry.py": 1,
-    "tools/vad_training/onnx_exporter/onnx_exporter.py": 1,
-    "tools/vad_training/resonant_vad_cnn/resonant_vad_cnn.py": 1,
-    "tools/vad_training/synthetic_energy_runner/synthetic_energy_runner.py": 1,
-    "tools/vad_training/synthetic_vad_corpus/synthetic_vad_corpus.py": 1,
-    "tools/vad_training/teacher_labeler/teacher_labeler.py": 1,
-    "tools/vad_training/vad_augmenter/vad_augmenter.py": 1,
-    "tools/vad_training/vad_benchmark/vad_benchmark.py": 1,
-    "tools/vad_training/vad_dataset/utils.py": 1,
-    "tools/vad_training/vad_dataset/vad_dataset.py": 1,
-    "tools/vad_training/vad_trainer/vad_trainer.py": 1,
-    "tools/vad_training/vad_training_cli/vad_training_cli.py": 1,
-    "tools/vad_training/webrtc_vad_runner/webrtc_vad_runner.py": 1
+    "tests/validation/test_gate_segment_validator.py": 1
   },
   "Import alias 'L' must be a readable name": {
     "tests/integration/test_bypass_integration.py": 1,
@@ -317,8 +303,7 @@
     "tests/integration/test_highpass_integration.py": 1,
     "tests/test_dsp/test_highpass_review.py": 1,
     "tests/test_dsp_math/test_high_pass_slope_crossfader.py": 1,
-    "tests/test_dsp_math/test_smoothed_high_pass_cascade.py": 1,
-    "tools/vad_training/onnx_exporter/onnx_exporter.py": 1
+    "tests/test_dsp_math/test_smoothed_high_pass_cascade.py": 1
   },
   "Import alias 'T' must be a readable name": {
     "src/dsp_nodes/speech_gate/speech_gate_node/utils.py": 1

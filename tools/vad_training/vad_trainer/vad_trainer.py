@@ -10,7 +10,7 @@ from src.dsp_core import ServiceResult, StatusCode
 from tools.vad_training.resonant_vad_cnn import ResonantVadCnn
 from tools.vad_training.torch_module_host import TorchModuleHost
 from tools.vad_training.vad_dataset import VadDataset
-from tools.vad_training.vad_training_constants import VadTrainingConstants as K
+from tools.vad_training.vad_training_constants import VadTrainingConstants
 
 
 class VadTrainer:
@@ -23,8 +23,8 @@ class VadTrainer:
         train_set: VadDataset,
         val_set: VadDataset,
         out_dir: Path,
-        learning_rate: float = K.DEFAULT_LEARNING_RATE,
-        batch_size: int = K.DEFAULT_BATCH_SIZE,
+        learning_rate: float = VadTrainingConstants.DEFAULT_LEARNING_RATE,
+        batch_size: int = VadTrainingConstants.DEFAULT_BATCH_SIZE,
         focal_gamma: float = 0.0,
         device: str = "cpu",
         seed: int = 20261217,
@@ -75,7 +75,8 @@ class VadTrainer:
                 self.m_skipped = 0
                 self.m_speech_frames = 0
                 train_loss = self.__m_run_epoch(container, optimizer, rng)
-                if self.m_skipped > K.MAX_SKIPPED_FRACTION * self.__m_train.m_size():
+                allowed = VadTrainingConstants.MAX_SKIPPED_FRACTION * self.__m_train.m_size()
+                if self.m_skipped > allowed:
                     return ServiceResult.s_Err(
                         f"{self.m_skipped} of {self.__m_train.m_size()} training items could not "
                         f"be used, last error: {self.m_last_error}",
@@ -176,7 +177,7 @@ class VadTrainer:
                         logits = self.__m_model.m_forward(batch[0], False)
                         losses.append(float(self.__m_loss(logits, batch[1]).item()))
             skipped = self.m_skipped - skipped_before
-            if skipped > K.MAX_SKIPPED_FRACTION * self.__m_val.m_size():
+            if skipped > VadTrainingConstants.MAX_SKIPPED_FRACTION * self.__m_val.m_size():
                 raise ValueError(f"{skipped} items could not be used: {self.m_last_error}")
             return float(np.mean(losses)) if losses else float("nan")
         except Exception as exc:

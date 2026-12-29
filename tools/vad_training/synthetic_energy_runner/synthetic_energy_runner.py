@@ -3,7 +3,7 @@
 import numpy as np
 
 from src.dsp_math import LevelMeter
-from tools.vad_training.vad_training_constants import VadTrainingConstants as K
+from tools.vad_training.vad_training_constants import VadTrainingConstants
 
 
 class SyntheticEnergyRunner:
@@ -18,7 +18,7 @@ class SyntheticEnergyRunner:
     def m_get_hop_samples(self) -> int:
         """Return 320 (20 ms at 16 kHz)."""
         try:
-            return K.HOP_SAMPLES
+            return VadTrainingConstants.HOP_SAMPLES
         except Exception:
             return 0
         finally:

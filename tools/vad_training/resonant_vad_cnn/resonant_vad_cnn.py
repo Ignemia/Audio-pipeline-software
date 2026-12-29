@@ -5,7 +5,7 @@ from typing import Any
 from src.dsp_core import ServiceResult, StatusCode
 from tools.vad_training.separable_conv_block import SeparableConvBlock
 from tools.vad_training.torch_module_host import TorchModuleHost
-from tools.vad_training.vad_training_constants import VadTrainingConstants as K
+from tools.vad_training.vad_training_constants import VadTrainingConstants
 
 
 class ResonantVadCnn:
@@ -19,10 +19,10 @@ class ResonantVadCnn:
     def __init__(
         self,
         host: TorchModuleHost,
-        channels: int = K.DEFAULT_CHANNELS,
-        kernel: int = K.DEFAULT_KERNEL,
-        dilations: tuple[int, ...] = K.DEFAULT_DILATIONS,
-        dropout: float = K.DEFAULT_DROPOUT,
+        channels: int = VadTrainingConstants.DEFAULT_CHANNELS,
+        kernel: int = VadTrainingConstants.DEFAULT_KERNEL,
+        dilations: tuple[int, ...] = VadTrainingConstants.DEFAULT_DILATIONS,
+        dropout: float = VadTrainingConstants.DEFAULT_DROPOUT,
     ) -> None:
         """Store the architecture; m_build creates the torch layers."""
         try:
@@ -49,7 +49,7 @@ class ResonantVadCnn:
                 return ServiceResult.s_Err(res.m_get_message(), StatusCode.ERROR, False)
             nn = torch.nn
             parts: dict[str, Any] = {
-                "inp": nn.Conv1d(K.N_MELS, self.__m_channels, 1),
+                "inp": nn.Conv1d(VadTrainingConstants.N_MELS, self.__m_channels, 1),
                 "head": nn.Conv1d(self.__m_channels, 2, 1),
             }
             for i, block in enumerate(self.__m_blocks):

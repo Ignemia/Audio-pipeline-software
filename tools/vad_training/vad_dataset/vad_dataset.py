@@ -16,7 +16,7 @@ from tools.vad_training.vad_dataset.utils import (
     Vad_Singing_Labels,
     Vad_Split_Of,
 )
-from tools.vad_training.vad_training_constants import VadTrainingConstants as K
+from tools.vad_training.vad_training_constants import VadTrainingConstants
 
 
 class VadDataset:
@@ -76,7 +76,8 @@ class VadDataset:
         try:
             if not any(e.m_role == ManifestRole.SPEECH for e in self.__m_items):
                 return ServiceResult.s_Err("the split has no speech clips", StatusCode.ERROR)
-            probe = np.zeros(K.SEGMENT_FRAMES * K.HOP_SAMPLES, dtype=np.float32)
+            probe_samples = VadTrainingConstants.SEGMENT_FRAMES * VadTrainingConstants.HOP_SAMPLES
+            probe = np.zeros(probe_samples, dtype=np.float32)
             res = self.__m_labeler.m_label(probe)
             if res.m_is_err():
                 return ServiceResult.s_Err(f"teacher: {res.m_get_message()}", StatusCode.ERROR)
@@ -125,19 +126,20 @@ class VadDataset:
                 return ServiceResult.s_Err("index out of range", StatusCode.INVALID_PARAMETER)
             rng = np.random.default_rng([self.__m_seed, self.__m_epoch, index])
             entry = self.m_get_entry(index)
-            seg_samples = K.SEGMENT_FRAMES * K.HOP_SAMPLES
+            seg_samples = VadTrainingConstants.SEGMENT_FRAMES * VadTrainingConstants.HOP_SAMPLES
             is_noise = entry.m_role in (ManifestRole.NOISE, ManifestRole.MUSIC)
             source = self.__m_loader(entry.m_path)
             if self.__m_is_train and not is_noise and rng.random() < self.PITCH_PROBABILITY:
                 limit = self.__m_aug.SEMITONE_MAX
                 source = self.__m_aug.m_pitch_shift(source, rng.uniform(-limit, limit))
             clean = self.c_Segment(source, seg_samples, rng)
-            labels = np.zeros((K.SEGMENT_FRAMES, 2), dtype=np.float32)
+            labels = np.zeros((VadTrainingConstants.SEGMENT_FRAMES, 2), dtype=np.float32)
             if entry.m_role == ManifestRole.SPEECH:
                 teacher = self.__m_labeler.m_label(clean)
                 if teacher.m_is_err() or teacher.m_get_data() is None:
                     return ServiceResult.s_Err(teacher.m_get_message(), StatusCode.ERROR)
-                labels[:, 0] = np.asarray(teacher.m_get_data())[: K.SEGMENT_FRAMES]
+                speech = np.asarray(teacher.m_get_data())
+                labels[:, 0] = speech[: VadTrainingConstants.SEGMENT_FRAMES]
                 if self.__m_is_train and rng.random() < self.WHISPER_PROBABILITY:
                     clean = self.__m_aug.m_make_whisper(clean, rng)
             elif entry.m_role == ManifestRole.SINGING:
@@ -199,13 +201,15 @@ class VadDataset:
     def m_compute_features(self, audio: np.ndarray) -> np.ndarray:
         """Causal log-mel + streaming CMVN exactly as ResonantCnnRunner computes them."""
         try:
-            keep = K.FRAME_SAMPLES - K.HOP_SAMPLES
+            keep = VadTrainingConstants.FRAME_SAMPLES - VadTrainingConstants.HOP_SAMPLES
             padded = np.concatenate([np.zeros(keep, dtype=np.float32), audio])
-            cmvn = StreamingCmvn(K.N_MELS)
-            mel = np.zeros(K.N_MELS, dtype=np.float32)
-            feats = np.zeros((K.SEGMENT_FRAMES, K.N_MELS), dtype=np.float32)
-            for t in range(K.SEGMENT_FRAMES):
-                frame = padded[t * K.HOP_SAMPLES : t * K.HOP_SAMPLES + K.FRAME_SAMPLES]
+            cmvn = StreamingCmvn(VadTrainingConstants.N_MELS)
+            mel = np.zeros(VadTrainingConstants.N_MELS, dtype=np.float32)
+            shape = (VadTrainingConstants.SEGMENT_FRAMES, VadTrainingConstants.N_MELS)
+            feats = np.zeros(shape, dtype=np.float32)
+            for t in range(VadTrainingConstants.SEGMENT_FRAMES):
+                start = t * VadTrainingConstants.HOP_SAMPLES
+                frame = padded[start : start + VadTrainingConstants.FRAME_SAMPLES]
                 is_done = self.__m_mel.m_process_into(frame, mel)
                 if not is_done or not cmvn.m_normalize_into(mel, feats[t]):
                     raise RuntimeError(f"no features for frame {t}")

@@ -16,7 +16,7 @@ from tools.vad_training.torch_module_host import TorchModuleHost
 from tools.vad_training.vad_benchmark import VadBenchmark
 from tools.vad_training.vad_dataset import VadDataset
 from tools.vad_training.vad_trainer import VadTrainer
-from tools.vad_training.vad_training_constants import VadTrainingConstants as K
+from tools.vad_training.vad_training_constants import VadTrainingConstants
 
 
 class VadTrainingCli:
@@ -36,7 +36,8 @@ class VadTrainingCli:
             for name in ("train", "smoke"):
                 cmd = sub.add_parser(name)
                 cmd.add_argument("--epochs", type=int, default=2 if name == "smoke" else 30)
-                folder = None if name == "smoke" else K.CHECKPOINT_DIR  # None: temporary
+                # None: a temporary folder
+                folder = None if name == "smoke" else VadTrainingConstants.CHECKPOINT_DIR
                 cmd.add_argument("--out-dir", default=folder)
                 cmd.add_argument("--device", default="cpu")
                 if name == "train":
@@ -104,7 +105,7 @@ class VadTrainingCli:
             if args.out_dir:
                 return VadTrainingCli.c_TrainInto(args, Path(args.out_dir))
             with tempfile.TemporaryDirectory(
-                prefix=K.SMOKE_DIR_PREFIX, ignore_cleanup_errors=True
+                prefix=VadTrainingConstants.SMOKE_DIR_PREFIX, ignore_cleanup_errors=True
             ) as temporary:
                 return VadTrainingCli.c_TrainInto(args, Path(temporary))
         except Exception as exc:
@@ -140,7 +141,7 @@ class VadTrainingCli:
                 VadDataset(entries, "val", labeler),
                 work,
                 device=args.device,
-                batch_size=4 if smoke else K.DEFAULT_BATCH_SIZE,
+                batch_size=4 if smoke else VadTrainingConstants.DEFAULT_BATCH_SIZE,
             )
             trained = trainer.m_train(args.epochs)
             print(trained.m_get_message(), trained.m_get_data())

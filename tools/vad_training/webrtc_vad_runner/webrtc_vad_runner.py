@@ -6,7 +6,7 @@ from typing import Any
 import numpy as np
 
 from src.dsp_core import ServiceResult, StatusCode
-from tools.vad_training.vad_training_constants import VadTrainingConstants as K
+from tools.vad_training.vad_training_constants import VadTrainingConstants
 
 
 class WebrtcVadRunner:
@@ -39,7 +39,7 @@ class WebrtcVadRunner:
     def m_get_hop_samples(self) -> int:
         """Return 320 (20 ms at 16 kHz)."""
         try:
-            return K.HOP_SAMPLES
+            return VadTrainingConstants.HOP_SAMPLES
         except Exception:
             return 0
         finally:
@@ -49,7 +49,7 @@ class WebrtcVadRunner:
         """Write 1.0 or 0.0 into out[0] and NaN into out[1]."""
         try:
             pcm = (np.clip(hop, -1.0, 1.0) * self.INT16_SCALE).astype(np.int16).tobytes()
-            out[0] = 1.0 if self.__m_vad.is_speech(pcm, K.SAMPLE_RATE) else 0.0
+            out[0] = 1.0 if self.__m_vad.is_speech(pcm, VadTrainingConstants.SAMPLE_RATE) else 0.0
             out[1] = np.nan
             return True
         except Exception as exc:

@@ -3,7 +3,7 @@
 import numpy as np
 
 from src.dsp_math import DspUnitConverter, FftEngine, LevelMeter
-from tools.vad_training.vad_training_constants import VadTrainingConstants as K
+from tools.vad_training.vad_training_constants import VadTrainingConstants
 
 
 class VadAugmenter:
@@ -38,17 +38,20 @@ class VadAugmenter:
             if rng.random() < 0.3:
                 x = self.m_apply_rir(x, rng)
             x = x / (float(np.max(np.abs(x))) + self.POWER_FLOOR) * self.REFERENCE_PEAK
-            gain_db = rng.uniform(-K.GAIN_DB_MAX, self.GAIN_DB_UP_MAX)
+            gain_db = rng.uniform(-VadTrainingConstants.GAIN_DB_MAX, self.GAIN_DB_UP_MAX)
             x = x * DspUnitConverter.s_DbToLinear(gain_db)
             if noise is not None and noise.shape[0] > 0:
-                drawn = rng.uniform(K.SNR_DB_MIN, K.SNR_DB_MAX)
+                low, high = VadTrainingConstants.SNR_DB_MIN, VadTrainingConstants.SNR_DB_MAX
+                drawn = rng.uniform(low, high)
                 x = self.m_mix_noise(x, noise, drawn if snr_db is None else snr_db, rng)
             if rng.random() < 0.2:
-                x = self.m_band_limit(x, rng.uniform(self.BAND_LIMIT_MIN_HZ, K.SAMPLE_RATE / 2.0))
+                nyquist_hz = VadTrainingConstants.SAMPLE_RATE / 2.0
+                x = self.m_band_limit(x, rng.uniform(self.BAND_LIMIT_MIN_HZ, nyquist_hz))
             if rng.random() < 0.3:
                 x = self.m_add_clicks(x, rng)
             if rng.random() < 0.2:
-                drive = DspUnitConverter.s_DbToLinear(rng.uniform(0.0, K.CLIP_DB_MAX))
+                drive_db = rng.uniform(0.0, VadTrainingConstants.CLIP_DB_MAX)
+                drive = DspUnitConverter.s_DbToLinear(drive_db)
                 x = np.clip(x * drive, -1.0, 1.0)
             return np.clip(x, -1.0, 1.0).astype(np.float32)
         except Exception:
@@ -84,8 +87,8 @@ class VadAugmenter:
         """Convolve with a direct path at t = 0 plus a decaying noise tail at a random DRR."""
         try:
             rt60 = rng.uniform(self.RT60_MIN_S, self.RT60_MAX_S)
-            n = int(rt60 * K.SAMPLE_RATE)
-            t = np.arange(n) / K.SAMPLE_RATE
+            n = int(rt60 * VadTrainingConstants.SAMPLE_RATE)
+            t = np.arange(n) / VadTrainingConstants.SAMPLE_RATE
             tail = DspUnitConverter.s_ExponentialDecay(t, rt60 / self.T60_NEPERS)
             rir = rng.standard_normal(n) * tail
             rir[0] = 0.0
@@ -108,7 +111,7 @@ class VadAugmenter:
         """Brick-wall low-pass (telephone-like bandwidth) in the FFT domain."""
         try:
             spec = FftEngine.s_Rfft(x)
-            freqs = np.arange(spec.shape[0]) * K.SAMPLE_RATE / x.shape[0]
+            freqs = np.arange(spec.shape[0]) * VadTrainingConstants.SAMPLE_RATE / x.shape[0]
             spec[freqs > cutoff_hz] = 0.0
             return FftEngine.s_Irfft(spec, x.shape[0])
         except Exception:
@@ -122,7 +125,8 @@ class VadAugmenter:
             out = x.copy()
             peak = float(np.max(np.abs(x))) + self.POWER_FLOOR
             for _ in range(int(rng.integers(1, 5))):
-                length = int(rng.uniform(self.CLICK_MIN_S, self.CLICK_MAX_S) * K.SAMPLE_RATE)
+                duration_s = rng.uniform(self.CLICK_MIN_S, self.CLICK_MAX_S)
+                length = int(duration_s * VadTrainingConstants.SAMPLE_RATE)
                 if length >= out.shape[0]:
                     continue
                 at = int(rng.integers(0, out.shape[0] - length))
@@ -154,7 +158,7 @@ class VadAugmenter:
             spec = FftEngine.s_Rfft(x)
             phase = np.exp(2j * np.pi * rng.random(spec.shape[0]))
             noise = FftEngine.s_Irfft(np.abs(spec) * phase, x.shape[0])
-            win = max(1, int(self.ENVELOPE_WINDOW_S * K.SAMPLE_RATE))
+            win = max(1, int(self.ENVELOPE_WINDOW_S * VadTrainingConstants.SAMPLE_RATE))
             kernel = np.ones(win) / win
             env = np.convolve(np.abs(x), kernel, mode="same")
             shaped = noise / (np.max(np.abs(noise)) + self.POWER_FLOOR) * env

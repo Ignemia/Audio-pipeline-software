@@ -1,7 +1,7 @@
 """One licensed audio clip of the training manifest."""
 
 from tools.vad_training.enums import ManifestRole, VocalStyle
-from tools.vad_training.vad_training_constants import VadTrainingConstants as K
+from tools.vad_training.vad_training_constants import VadTrainingConstants
 
 
 class ManifestEntry:
@@ -44,7 +44,7 @@ class ManifestEntry:
     def m_is_shippable(self) -> bool:
         """Return True when weights trained on this clip may be released."""
         try:
-            return self.m_licence in K.SHIPPABLE_LICENSES
+            return self.m_licence in VadTrainingConstants.SHIPPABLE_LICENSES
         except Exception:
             return False
         finally:

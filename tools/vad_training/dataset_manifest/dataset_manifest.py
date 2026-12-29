@@ -6,7 +6,7 @@ from pathlib import Path
 from src.dsp_core import ServiceResult, StatusCode
 from tools.vad_training.enums import ManifestRole
 from tools.vad_training.manifest_entry import ManifestEntry
-from tools.vad_training.vad_training_constants import VadTrainingConstants as K
+from tools.vad_training.vad_training_constants import VadTrainingConstants
 
 
 class DatasetManifest:
@@ -26,9 +26,9 @@ class DatasetManifest:
         """SINGING for singing classes, None (drop) for any other human voice, else NOISE."""
         try:
             names = set(labels)
-            if names & K.FSD50K_SINGING_CLASSES:
+            if names & VadTrainingConstants.FSD50K_SINGING_CLASSES:
                 return ManifestRole.SINGING
-            if names & K.FSD50K_VOICE_CLASSES:
+            if names & VadTrainingConstants.FSD50K_VOICE_CLASSES:
                 return None
             return ManifestRole.NOISE
         except Exception:
@@ -52,9 +52,10 @@ class DatasetManifest:
         """Add an FSD50K clip when its licence allows release and it is not a speech negative."""
         try:
             role = DatasetManifest.s_RoleForFsd50kLabels(labels)
-            if role is None or licence not in K.SHIPPABLE_LICENSES:
+            if role is None or licence not in VadTrainingConstants.SHIPPABLE_LICENSES:
                 return False
-            return self.m_add(ManifestEntry(path, K.FSD50K_SOURCE, licence, role, "", attribution))
+            source = VadTrainingConstants.FSD50K_SOURCE
+            return self.m_add(ManifestEntry(path, source, licence, role, "", attribution))
         except Exception:
             return False
         finally:
@@ -64,7 +65,7 @@ class DatasetManifest:
         """Read a manifest JSON file; an error leaves the current entries untouched."""
         try:
             raw = json.loads(Path(path).read_text(encoding="utf-8"))
-            rows = raw.get(K.MANIFEST_KEY) if isinstance(raw, dict) else None
+            rows = raw.get(VadTrainingConstants.MANIFEST_KEY) if isinstance(raw, dict) else None
             if not isinstance(rows, list):
                 missing = "Manifest needs an 'entries' list"
                 return ServiceResult.s_Err(missing, StatusCode.ERROR, False)
@@ -79,7 +80,7 @@ class DatasetManifest:
     def m_save(self, path: Path) -> bool:
         """Write the manifest JSON file."""
         try:
-            body = {K.MANIFEST_KEY: [e.m_to_dict() for e in self.__m_entries]}
+            body = {VadTrainingConstants.MANIFEST_KEY: [e.m_to_dict() for e in self.__m_entries]}
             Path(path).write_text(json.dumps(body, indent=2), encoding="utf-8")
             return True
         except Exception:
@@ -115,7 +116,7 @@ class DatasetManifest:
                 counts[key] = counts.get(key, 0) + 1
                 if entry.m_attribution:  # CC-BY asks for every author, not one per source
                     authors.setdefault(key, set()).add(entry.m_attribution)
-            lines = [K.ATTRIBUTION_TITLE, ""]
+            lines = [VadTrainingConstants.ATTRIBUTION_TITLE, ""]
             for (source, licence), count in sorted(counts.items()):
                 lines.append(f"- {source}: {count} clips, licence {licence}")
                 lines.extend(f"  - {text}" for text in sorted(authors.get((source, licence), ())))
