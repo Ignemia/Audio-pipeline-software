@@ -129,7 +129,7 @@ class DenoiseEngineLoader:
             choices = planned.m_get_data() or ()
             if planned.m_is_err() or not choices:
                 self.__m_state = DenoiseLoadState.NO_MODEL
-                return ServiceResult.s_Err(planned.m_get_message(), StatusCode.ERROR, False)
+                return planned.m_as_error(False)
             if self.__m_worker.m_is_running():
                 return ServiceResult.s_Err(
                     DenoiseConstants.MSG_STILL_RUNNING, StatusCode.ERROR, False

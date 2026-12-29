@@ -108,7 +108,7 @@ class WindowsMlCatalog:
             if found.m_is_ok():
                 found = self.__m_make_ready(found.m_get_data())
             if found.m_is_err():
-                return ServiceResult.s_Err(found.m_get_message(), StatusCode.ERROR, False)
+                return found.m_as_error(False)
             return ServiceResult.s_Ok(True, InferenceConstants.MSG_WINML_READY)
         except Exception as exc:
             return ServiceResult.s_Err(str(exc), StatusCode.ERROR, False)
@@ -124,7 +124,7 @@ class WindowsMlCatalog:
             if found.m_is_ok():
                 found = self.__m_make_ready(found.m_get_data())
             if found.m_is_err():
-                return ServiceResult.s_Err(found.m_get_message(), StatusCode.ERROR, False)
+                return found.m_as_error(False)
             ort.register_execution_provider_library(name, str(found.m_get_data()))
             WindowsMlCatalog.__m_registered.add(name)
             return ServiceResult.s_Ok(True, "")

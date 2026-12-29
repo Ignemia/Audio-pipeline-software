@@ -126,9 +126,7 @@ class DetectorRunnerHost:
             runner = runner_result.m_get_data()
             if runner_result.m_is_err() or runner is None:
                 if (backend, path) not in self.__m_used_choices:
-                    return ServiceResult.s_Err(
-                        runner_result.m_get_message(), StatusCode.ERROR, False
-                    )
+                    return runner_result.m_as_error(False)
                 runner = self.__m_factory.m_create_with_fallback(backend, path)
             if not self.__m_pinned and not self.m_install_runner(runner, config):
                 return ServiceResult.s_Err(

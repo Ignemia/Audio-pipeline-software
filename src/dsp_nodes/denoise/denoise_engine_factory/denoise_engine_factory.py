@@ -45,7 +45,7 @@ class DenoiseEngineFactory(IDenoiseEngineFactory):
                 )
             path = self.__m_planner.m_model_path(engine_id.value)
             if path.m_is_err():
-                return ServiceResult.s_Err(path.m_get_message(), StatusCode.ERROR)
+                return path.m_as_error()
             file = str(path.m_get_data())
             if facts.m_is_processor_only:
                 return ServiceResult.s_Ok(DpdfNetEngine(file))

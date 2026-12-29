@@ -45,9 +45,7 @@ class MlxRuntimeLocator(IInworldRuntimeLocator):
                     )
                 fingerprint = FileDigestCache.s_OfFile(str(path))
                 if fingerprint.m_is_err():
-                    return ServiceResult.s_Err(
-                        fingerprint.m_get_message(), StatusCode.ERROR, False
-                    )
+                    return fingerprint.m_as_error(False)
                 if fingerprint.m_get_data() != digest.upper():
                     return ServiceResult.s_Err(
                         InferenceConstants.MSG_INWORLD_BROKEN, StatusCode.ERROR, False

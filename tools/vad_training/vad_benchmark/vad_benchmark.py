@@ -48,7 +48,7 @@ class VadBenchmark:
             cnn = ResonantCnnRunner()
             loaded = cnn.m_load(str(model))
             if loaded.m_is_err():
-                return ServiceResult.s_Err(loaded.m_get_message(), StatusCode.ERROR)
+                return loaded.m_as_error()
             runners: dict[str, Any] = {self.MODEL_KEY: cnn, "heuristic": HeuristicVadRunner()}
             silero, webrtc = SileroVadRunner(), WebrtcVadRunner()
             if silero.m_load("").m_is_ok():

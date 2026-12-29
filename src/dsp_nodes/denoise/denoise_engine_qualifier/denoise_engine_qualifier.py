@@ -39,7 +39,7 @@ class DenoiseEngineQualifier:
             created = self.__m_factory.m_create(choice)
             engine = created.m_get_data()
             if created.m_is_err() or engine is None:
-                return ServiceResult.s_Err(created.m_get_message(), StatusCode.ERROR)
+                return created.m_as_error()
             checked = engine.m_start()
             if checked.m_is_ok() and is_timed:
                 checked = self.__m_check_speed(engine)
@@ -90,7 +90,7 @@ class DenoiseEngineQualifier:
             created = self.__m_factory.m_create(DenoiseEngineChoice(choice.m_engine_id, processor))
             reference = created.m_get_data()
             if created.m_is_err() or reference is None:
-                return ServiceResult.s_Err(created.m_get_message(), StatusCode.ERROR, False)
+                return created.m_as_error(False)
             started = reference.m_start()
             if started.m_is_err():
                 return started

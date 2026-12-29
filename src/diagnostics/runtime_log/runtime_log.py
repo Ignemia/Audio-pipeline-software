@@ -17,7 +17,7 @@ from src.diagnostics.runtime_log_file_writer import RuntimeLogFileWriter
 from src.diagnostics.runtime_log_flush_worker import RuntimeLogFlushWorker
 from src.diagnostics.runtime_log_formatter import RuntimeLogFormatter
 from src.diagnostics.unhandled_exception_hooks import UnhandledExceptionHooks
-from src.dsp_core import DspLog, DspLogSeverity, ServiceResult, StatusCode
+from src.dsp_core import DspLog, DspLogSeverity, ServiceResult
 
 
 class RuntimeLog:
@@ -310,7 +310,7 @@ class RuntimeLog:
                 res = writer.m_write_batch(RuntimeLogFormatter.s_FormatBatch(batch))
                 buffer.m_end_drain(res.m_is_ok(), res.m_get_data() or 0)
                 if res.m_is_err():
-                    return ServiceResult.s_Err(res.m_get_message(), code=StatusCode.ERROR)
+                    return res.m_as_error()
                 drops = buffer.m_take_unreported_drops()
                 if drops:
                     RuntimeLog.s_Write(

@@ -38,7 +38,7 @@ from src.diagnostics import (
     RuntimeLogTailReader,
     TelemetryTraceRecorder,
 )
-from src.dsp_core import DspLog, ServiceResult, StatusCode
+from src.dsp_core import DspLog, ServiceResult
 from src.dsp_graph import AudioPipelineService
 from src.visualizer import ITelemetryPacketSource
 
@@ -84,7 +84,7 @@ class DiagnosticsBootstrapper:
                 self.__m_diag.m_is_dev_enabled, logs_dir, run_stamp=self.__m_run_stamp
             )
             if res.m_is_err():
-                return ServiceResult.s_Err(res.m_get_message(), code=StatusCode.ERROR)
+                return res.m_as_error()
             DspLog.s_InstallSink(RuntimeLogDspSink())
             RuntimeLog.s_SetPreFlushHook(self.__m_drain.m_drain_once)
             self.__m_generation = RuntimeLog.s_GetGeneration()

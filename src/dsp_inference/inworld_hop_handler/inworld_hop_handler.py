@@ -80,7 +80,7 @@ class InworldHopHandler(DelayedHopHandler):
             measured = self.m_measure(InferenceConstants.INWORLD_WARMUP_BLOCKS)
             times = measured.m_get_data()
             if measured.m_is_err() or times is None:
-                return ServiceResult.s_Err(measured.m_get_message(), StatusCode.ERROR, False)
+                return measured.m_as_error(False)
             self.__m_p99_ms = float(
                 np.percentile(
                     times[InferenceConstants.INWORLD_WARMUP_SKIP :],

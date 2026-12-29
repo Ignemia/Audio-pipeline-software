@@ -90,10 +90,10 @@ class InworldChildProcess:
         try:
             found = self.__m_python_path()
             if found.m_is_err():
-                return ServiceResult.s_Err(found.m_get_message(), StatusCode.ERROR, False)
+                return found.m_as_error(False)
             created = self.__m_channel.m_create()
             if created.m_is_err():
-                return ServiceResult.s_Err(created.m_get_message(), StatusCode.ERROR, False)
+                return created.m_as_error(False)
             log_dir = self.__m_locator.m_get_dir()
             log_dir = log_dir if log_dir.is_dir() else Path(tempfile.gettempdir())
             # Held open for the child's lifetime and closed in m_close.

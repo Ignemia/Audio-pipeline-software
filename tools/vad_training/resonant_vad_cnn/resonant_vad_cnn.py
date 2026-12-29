@@ -47,7 +47,7 @@ class ResonantVadCnn:
             res = self.__m_host.m_get_module("torch")
             torch = res.m_get_data()
             if res.m_is_err() or torch is None:
-                return ServiceResult.s_Err(res.m_get_message(), StatusCode.ERROR, False)
+                return res.m_as_error(False)
             nn = torch.nn
             parts: dict[str, Any] = {
                 "inp": nn.Conv1d(VadTrainingConstants.N_MELS, self.__m_channels, 1),
@@ -56,7 +56,7 @@ class ResonantVadCnn:
             for i, block in enumerate(self.__m_blocks):
                 built = block.m_build(self.__m_dropout)
                 if built.m_is_err():
-                    return ServiceResult.s_Err(built.m_get_message(), StatusCode.ERROR, False)
+                    return built.m_as_error(False)
                 parts[f"b{i}"] = built.m_get_data()
             self.__m_container = nn.ModuleDict(parts)
             return ServiceResult.s_Ok(True, "model built")

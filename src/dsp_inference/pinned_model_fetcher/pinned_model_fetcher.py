@@ -54,7 +54,7 @@ class PinnedModelFetcher:
             text = PinnedModelFetcher.c_LicensePath(spec, dest_dir)
             licence = self.__m_fetcher.m_fetch_unpinned(spec.m_license_url, text)
             if licence.m_is_err():
-                return ServiceResult.s_Err(licence.m_get_message(), StatusCode.ERROR, "")
+                return licence.m_as_error("")
             model = Path(dest_dir) / spec.m_file_name
             fetched = self.__m_fetcher.m_fetch(
                 spec.m_url, spec.m_sha256, model, spec.m_size_bytes

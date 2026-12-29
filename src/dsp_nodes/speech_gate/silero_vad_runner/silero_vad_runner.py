@@ -57,7 +57,7 @@ class SileroVadRunner(VadModelRunner):
             resolved = ModelAssetLocator().m_resolve(spec, model_path)
             path = resolved.m_get_data()
             if resolved.m_is_err() or not path:
-                return ServiceResult.s_Err(resolved.m_get_message(), StatusCode.ERROR, False)
+                return resolved.m_as_error(False)
             loaded = self.__m_host.m_load_checked(
                 path,
                 lambda: set(self.__m_host.m_get_input_names())

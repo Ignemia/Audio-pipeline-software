@@ -39,7 +39,7 @@ class TeacherLabeler:
                 created = self.__m_factory.m_create(VadBackendId.SILERO_ONNX, "")
                 runner = created.m_get_data()
                 if created.m_is_err() or runner is None:
-                    return ServiceResult.s_Err(created.m_get_message(), StatusCode.ERROR)
+                    return created.m_as_error()
                 self.__m_runner = runner
             speech = ClipScorer.s_SpeechPerHop(runner, clean)
             hop = int(runner.m_get_hop_samples())

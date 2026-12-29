@@ -47,7 +47,7 @@ class OnnxExporter:
             )
             built = model.m_build()
             if built.m_is_err():
-                return ServiceResult.s_Err(built.m_get_message(), StatusCode.ERROR)
+                return built.m_as_error()
             model.m_get_container().load_state_dict(blob[settings.CHECKPOINT_STATE_KEY])
             model.m_get_container().eval()
             return ServiceResult.s_Ok(model, "model loaded")
@@ -63,7 +63,7 @@ class OnnxExporter:
             loaded = self.m_load_model(ckpt)
             model = loaded.m_get_data()
             if loaded.m_is_err() or model is None:
-                return ServiceResult.s_Err(loaded.m_get_message(), StatusCode.ERROR)
+                return loaded.m_as_error()
             torch = self.__m_host.m_require("torch")
             size = model.m_get_state_size()
 

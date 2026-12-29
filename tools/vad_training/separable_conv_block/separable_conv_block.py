@@ -42,7 +42,7 @@ class SeparableConvBlock:
             res = self.__m_host.m_get_module("torch")
             torch = res.m_get_data()
             if res.m_is_err() or torch is None:
-                return ServiceResult.s_Err(res.m_get_message(), StatusCode.ERROR)
+                return res.m_as_error()
             nn = torch.nn
             c = self.m_channels
             self.__m_dropout = dropout

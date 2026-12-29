@@ -178,7 +178,7 @@ class DeviceController(BaseApiController):
             guard = self.__m_refresh_guard
             scan_res = guard(scan_devices) if guard is not None else scan_devices()
             if scan_res.m_is_err():
-                return ServiceResult.s_Err(scan_res.m_get_message())
+                return scan_res.m_as_error()
             return ServiceResult.s_Ok(
                 self.__m_build_device_payload(),
                 ControllerConstants.MSG_DEVICES_REFRESHED,

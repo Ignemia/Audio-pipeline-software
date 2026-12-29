@@ -132,7 +132,7 @@ class VadDataset:
             if entry.m_role == ManifestRole.SPEECH:
                 teacher = self.__m_labeler.m_label(clean)
                 if teacher.m_is_err() or teacher.m_get_data() is None:
-                    return ServiceResult.s_Err(teacher.m_get_message(), StatusCode.ERROR)
+                    return teacher.m_as_error()
                 speech = np.asarray(teacher.m_get_data())
                 labels[:, VadOutputColumn.SPEECH] = speech[: VadTrainingConstants.SEGMENT_FRAMES]
                 if self.__m_is_train and rng.random() < VadTrainingConstants.WHISPER_PROBABILITY:
@@ -156,7 +156,7 @@ class VadDataset:
             res = self.m_get_audio_item(index)
             item = res.m_get_data()
             if res.m_is_err() or item is None:
-                return ServiceResult.s_Err(res.m_get_message(), StatusCode.ERROR)
+                return res.m_as_error()
             features = self.m_compute_features(item.m_audio)
             return ServiceResult.s_Ok(LabelledFeatures(features, item.m_labels), "item")
         except Exception as exc:
