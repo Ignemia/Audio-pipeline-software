@@ -41,6 +41,17 @@ test('every class of a template has a rule', () => {
   assert.deepEqual([...used].filter((name) => !styled.has(name)), []);
 });
 
+test('no line of the maps has the colour of another meaning', () => {
+  /** The line colour of the rule that ends with these classes. */
+  const strokeOf = (classes: string): string | undefined =>
+    css.split('}').find((rule) => rule.split('{')[0]!.trimEnd().endsWith(classes))?.match(/stroke: ([^;]+);/)?.[1];
+  const builtOn = strokeOf('.ra-modcanvas-uml__link.is-inherits');
+  assert.ok(builtOn);
+  assert.equal(strokeOf('.ra-appgraph .ra-modcanvas__link.is-inherits'), builtOn);
+  const meanings = [builtOn, strokeOf('.ra-modcanvas__link.is-out'), strokeOf('.ra-modcanvas__link.is-in')];
+  assert.equal(new Set(meanings).size, 3, meanings.join());
+});
+
 test('each place that uses a shared mixin gets its rules', () => {
   /** The rules of one class. */
   const rulesOf = (name: string): string => css.match(new RegExp(`(?:^|\\n)\\.${name} \\{([^}]*)\\}`))?.[1] ?? '';

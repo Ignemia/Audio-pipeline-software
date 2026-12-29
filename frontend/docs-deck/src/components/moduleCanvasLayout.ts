@@ -20,7 +20,7 @@ const GROUP_PAD = 16;
 
 /** What the two maps say about their colours, in the same words. */
 export const MAP_COLOUR_LEGEND =
-  'Grey line = uses, blue line = builds on (inherits) · orange = what it uses, blue = what uses it';
+  'Grey line = uses, green line = builds on (inherits) · orange = what it uses, blue = what uses it';
 
 /** Room around a module that the view is moved to, and the largest zoom there. */
 export const FOCUS_MARGIN_X = 160;
