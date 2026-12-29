@@ -75,7 +75,6 @@ class LayoutRules:
                 "DenoiseStatusReporter",
                 "DenoiseStreamAligner",
                 "DenoiseTelemetryKeys",
-                "DenoiseYardstick",
                 "DpdfNetEngine",
                 "FastEnhancerEngine",
                 "IDenoiseEngineFactory",
