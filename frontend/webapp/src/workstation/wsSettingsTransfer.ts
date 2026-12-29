@@ -5,6 +5,7 @@ import { SettingsTransferConstants } from '../constants/settingsTransfer';
 import { TOAST_BRIEF_MS, TOAST_LONG_MS, TOAST_NORMAL_MS } from '../constants/toastConstants';
 import { triggerBrowserDownload } from './browserDownload';
 import { connection } from './connection';
+import { tellNotLive } from './savedNotLive';
 import { showToast } from './toast';
 import { text } from './apiValues';
 import { readImportReport } from './importReportView';
@@ -92,6 +93,7 @@ export async function importSettingsFile(file: File | null): Promise<boolean> {
       );
       return false;
     }
+    if (tellNotLive(res)) return true; // the report counts what was imported
     showToast(
       SettingsTransferConstants.TOASTS.imported
         .replace('{applied}', String(report.counts.applied))

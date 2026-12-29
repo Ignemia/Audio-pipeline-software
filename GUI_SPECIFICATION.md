@@ -430,7 +430,8 @@ the settings-file surface. It shows the resolved `settings.json` path in `#ra-se
   (`MAX_FILE_BYTES = 1048576`, parseable JSON, non-array object root — an error toast says which guard refused it, one text for the last two), POSTs the
   parsed file to `/api/settings/import`, **always** opens the report dialog when a `data.report` came back, and on
   success re-renders through the existing `applyHydratedSettings(data.settings, data.settings_status)` path —
-  the same one reset-to-defaults uses, so no second state model was introduced.
+  the same one reset-to-defaults uses, so no second state model was introduced. What did not work beside it (a warning of the
+  answer) is told in place of the success message.
 - **`↺ Reset Defaults`** (`resetAllSettings()`, `workstation/settingsReset.ts`) — unchanged M03 behaviour
   (`POST /api/settings/reset`).
 

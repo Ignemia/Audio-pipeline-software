@@ -10,6 +10,7 @@ const { applyProfile } = await import('../src/workstation/profilesStore.ts');
 const { resetAllSettings } = await import('../src/workstation/settingsReset.ts');
 const { onSelectGlobalOverarching } = await import('../src/workstation/settingsEdit.ts');
 const { enterSettings, saveSettings } = await import('../src/workstation/settingsSession.ts');
+const { importSettingsFile } = await import('../src/workstation/wsSettingsTransfer.ts');
 
 const FACTORY = { nodes: { gate: { params: { thresh: -48 }, mode: 'basic' } } };
 const NOT_LIVE = 'The settings were saved, but the sound does not use all of them yet.';
@@ -51,6 +52,7 @@ const HYDRATION = { buffer_size: 128, warnings: ['The new microphone could not b
 const SAVES: Record<string, () => Promise<unknown>> = {
   'POST /api/settings/reset': () => resetAllSettings(),
   'POST /api/profiles/apply': () => applyProfile('streaming', false),
+  'POST /api/settings/import': () => importSettingsFile({ size: 2, text: async () => '{}' } as unknown as File),
   'PUT /api/settings': async () => {
     enterSettings();
     onSelectGlobalOverarching('far_quiet');
