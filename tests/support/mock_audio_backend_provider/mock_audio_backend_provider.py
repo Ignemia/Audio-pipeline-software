@@ -1,6 +1,7 @@
 """Deterministic hardware-free IAudioBackendProvider test stub."""
 
 from src.audio import IAudioBackendProvider
+from src.dsp_core import ServiceResult
 
 
 class MockAudioBackendProvider(IAudioBackendProvider):
@@ -75,10 +76,10 @@ class MockAudioBackendProvider(IAudioBackendProvider):
         finally:
             pass
 
-    def m_query_devices(self) -> list[dict[str, object]]:
+    def m_query_devices(self) -> ServiceResult[list[dict[str, object]]]:
         """Return shallow copy of configured device descriptors."""
         try:
-            return list(self.m_devices)
+            return ServiceResult.s_Ok(list(self.m_devices))
         except Exception:
             raise
         finally:

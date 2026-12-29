@@ -293,7 +293,7 @@ class TestSoundDeviceStreamFactory:
             backend = SoundDeviceBackendProvider()
             names = [api["name"] for api in backend.m_query_host_apis()]
             assert names == ["MME", "Windows WASAPI"]
-            assert backend.m_query_devices() == library.m_query_devices()
+            assert backend.m_query_devices().m_get_data() == library.m_query_devices()
             missing = DeviceConstants.INVALID_DEVICE_INDEX
             assert backend.m_get_default_indices() == (Library.MONO_MIC, missing)
             library.m_package.default.device = [None, Library.WASAPI_SPEAKERS]

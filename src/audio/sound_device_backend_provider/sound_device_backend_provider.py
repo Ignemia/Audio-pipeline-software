@@ -7,6 +7,7 @@ from src.audio.i_audio_backend_provider import IAudioBackendProvider
 from src.audio.port_audio_library import PortAudioLibrary
 from src.audio.sound_device_managed_stream import SoundDeviceManagedStream
 from src.diagnostics import RuntimeEventCategory, RuntimeLog
+from src.dsp_core import ServiceResult
 from src.win32 import WindowsComApartmentScope
 
 
@@ -39,18 +40,18 @@ class SoundDeviceBackendProvider(IAudioBackendProvider):
         finally:
             pass
 
-    def m_query_devices(self) -> list[dict[str, object]]:
-        """Return PortAudio device records."""
+    def m_query_devices(self) -> ServiceResult[list[dict[str, object]]]:
+        """Return PortAudio device records; an error when they cannot be read."""
         try:
             sd = self.__m_library.m_load()
             with PortAudioLibrary.LOCK, WindowsComApartmentScope():
                 raw_devs = sd.query_devices()
-                return [dict(item) for item in raw_devs]
+                return ServiceResult.s_Ok([dict(item) for item in raw_devs])
         except Exception as exc:
             RuntimeLog.s_Error(
                 DeviceConstants.MSG_NO_DEVICE_RECORDS, RuntimeEventCategory.DEVICE, exc=exc
             )
-            return []
+            return ServiceResult.s_Err(DeviceConstants.MSG_NO_DEVICE_RECORDS)
         finally:
             pass
 

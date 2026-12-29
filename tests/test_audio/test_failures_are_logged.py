@@ -78,7 +78,7 @@ class TestFailuresAreLogged:
         try:
             monkeypatch.setitem(sys.modules, "sounddevice", None)
             backend = SoundDeviceBackendProvider()
-            assert backend.m_query_host_apis() == [] and backend.m_query_devices() == []
+            assert backend.m_query_host_apis() == [] and backend.m_query_devices().m_is_err()
             assert backend.m_refresh_backend() is False
             backend.m_get_default_indices()
             for message in (

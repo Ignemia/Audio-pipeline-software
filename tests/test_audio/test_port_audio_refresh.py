@@ -15,6 +15,7 @@ from src.audio import (
     SoundDeviceManagedStream,
     SoundDeviceStreamFactory,
 )
+from src.dsp_core import ServiceResult
 from tests.support.fake_port_audio_stream import FakePortAudioStream
 from tests.support.fake_sound_device_module import FakeSoundDeviceModule
 from tests.support.mock_audio_backend_provider import MockAudioBackendProvider
@@ -58,9 +59,16 @@ class TestPortAudioRefresh:
         finally:
             pass
 
-    @pytest.mark.parametrize("broken_call", ["m_refresh_backend", "m_query_host_apis"])
+    @pytest.mark.parametrize(
+        ("broken_call", "answer"),
+        [
+            ("m_refresh_backend", False),
+            ("m_query_host_apis", []),
+            ("m_query_devices", ServiceResult.s_Err("no records")),
+        ],
+    )
     def test_failed_scan_keeps_the_device_list(
-        self, monkeypatch: pytest.MonkeyPatch, broken_call: str
+        self, monkeypatch: pytest.MonkeyPatch, broken_call: str, answer: object
     ) -> None:
         """A failed refresh and a backend without an answer are errors, not an empty list."""
         try:
@@ -68,7 +76,7 @@ class TestPortAudioRefresh:
             discovery = DeviceDiscoveryService(backend=backend)
             assert discovery.m_scan_devices().m_is_ok()
             names = [device.m_name for device in discovery.m_get_cached_devices()]
-            monkeypatch.setattr(backend, broken_call, list)
+            monkeypatch.setattr(backend, broken_call, lambda: answer)
             assert discovery.m_restart_backend_and_scan().m_is_err()
             assert [device.m_name for device in discovery.m_get_cached_devices()] == names
         except Exception:

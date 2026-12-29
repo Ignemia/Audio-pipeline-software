@@ -89,12 +89,16 @@ class DeviceDiscoveryService:
         """Query backend, filter to preferred host API, probe sample rates, and cache.
 
         The cached list stays as it is when the backend does not answer.
+        No device at all is a result; devices that cannot be read are not.
         """
         try:
             host_apis = self.__m_backend.m_query_host_apis()
             if not host_apis:
                 return ServiceResult.s_Err(DeviceConstants.MSG_NO_BACKEND)
-            raw_devices = self.__m_backend.m_query_devices()
+            queried = self.__m_backend.m_query_devices()
+            raw_devices = queried.m_get_data()
+            if queried.m_is_err() or raw_devices is None:
+                return ServiceResult.s_Err(queried.m_get_message())
             api_index, api_label = Audio_Select_Preferred_Host_Api_Index(
                 host_apis, HostApiType.WASAPI
             )
