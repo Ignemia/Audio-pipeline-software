@@ -93,6 +93,11 @@
   display: block;
 }
 
+// The box around the canvas cuts off what leaves it, so the focus ring lies inside.
+.ra-track__wave canvas:focus-visible {
+  outline-offset: -2px;
+}
+
 // In place of the waveform
 .ra-track__wave-problem {
   position: absolute;

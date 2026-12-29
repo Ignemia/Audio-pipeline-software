@@ -29,6 +29,10 @@ test('the install commands and the path of the settings can be selected', () => 
   }
 });
 
+test('the focus ring of the waveform lies inside the box that would cut it off', () => {
+  assert.equal(valueOf('.ra-track__wave canvas:focus-visible', 'outline-offset'), '-2px');
+});
+
 test('the focus ring of a row in a scrolling list lies inside the row', () => {
   for (const selector of ['.ra-take__select:focus-visible', '.ra-vout__item:focus-visible']) {
     assert.equal(valueOf(selector, 'outline-offset'), '-3px', selector);
