@@ -215,7 +215,9 @@ class AudioEngineService:
             with self.__m_lifecycle_lock:
                 return self.__m_loopback_target.m_set_target(target, self.m_is_running())
         except Exception as exc:
-            return ServiceResult.s_Err(f"Set loopback target failed: {exc}", data=False)
+            return ServiceResult.s_Err(
+                AudioEngineConstants.MSG_LOOPBACK_TARGET_FAILED.format(error=exc), data=False
+            )
         finally:
             pass
 
@@ -239,7 +241,9 @@ class AudioEngineService:
                     self.__m_browser_stream.m_reset()
                 return ServiceResult.s_Ok(enabled, AudioEngineConstants.MSG_MONITORING_UPDATED)
         except Exception as exc:
-            return ServiceResult.s_Err(f"Toggle monitoring failed: {exc}", data=False)
+            return ServiceResult.s_Err(
+                AudioEngineConstants.MSG_MONITORING_FAILED.format(error=exc), data=False
+            )
         finally:
             pass
 
@@ -296,9 +300,13 @@ class AudioEngineService:
                     self.__m_worker.m_retire()
                     self.__m_microphone.m_close()
                     self.__m_status = AudioEngineStatus.ERROR
-                    return ServiceResult.s_Err(f"Audio stream start failed: {exc}", data=False)
+                    return ServiceResult.s_Err(
+                        AudioEngineConstants.MSG_STREAM_START_FAILED.format(error=exc), data=False
+                    )
         except Exception as exc:
-            return ServiceResult.s_Err(f"Audio engine start failed: {exc}", data=False)
+            return ServiceResult.s_Err(
+                AudioEngineConstants.MSG_START_FAILED.format(error=exc), data=False
+            )
         finally:
             pass
 
@@ -331,7 +339,9 @@ class AudioEngineService:
                 return ServiceResult.s_Ok(True, AudioEngineConstants.MSG_STOPPED)
         except Exception as exc:
             self.__m_status = AudioEngineStatus.ERROR
-            return ServiceResult.s_Err(f"Audio engine stop failed: {exc}", data=False)
+            return ServiceResult.s_Err(
+                AudioEngineConstants.MSG_STOP_FAILED.format(error=exc), data=False
+            )
         finally:
             pass
 
@@ -428,7 +438,7 @@ class AudioEngineService:
                 self.__m_status = AudioEngineStatus.INPUT_LOST  # still owed (KD-027)
             return ServiceResult.s_Err(f"{reason}: {started.m_get_message()}", data=outcome)
         except Exception as exc:
-            message = f"Reconfigure failed: {exc}"
+            message = AudioEngineConstants.MSG_RECONFIGURE_FAILED.format(error=exc)
             return ServiceResult.s_Err(message, data=ReconfigureOutcome.STOPPED)
         finally:
             pass

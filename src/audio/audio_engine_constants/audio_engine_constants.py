@@ -26,6 +26,12 @@ class AudioEngineConstants:
     KEY_BROWSER_RING: str = "browser_monitor_ring"
     MSG_STARTED: str = "Real-time audio engine started"
     MSG_ACTION_FAILED: str = "Audio engine: {action} failed"
+    MSG_LOOPBACK_TARGET_FAILED: str = "Set loopback target failed: {error}"
+    MSG_MONITORING_FAILED: str = "Toggle monitoring failed: {error}"
+    MSG_STREAM_START_FAILED: str = "Audio stream start failed: {error}"
+    MSG_START_FAILED: str = "Audio engine start failed: {error}"
+    MSG_STOP_FAILED: str = "Audio engine stop failed: {error}"
+    MSG_RECONFIGURE_FAILED: str = "Reconfigure failed: {error}"
     MSG_ALREADY_RUNNING: str = "Audio engine is already running"
     MSG_STOPPED: str = "Real-time audio engine stopped"
     MSG_NOT_PREPARED: str = (

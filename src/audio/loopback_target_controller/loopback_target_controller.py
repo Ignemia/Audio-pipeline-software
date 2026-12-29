@@ -47,7 +47,9 @@ class LoopbackTargetController:
                 return ServiceResult.s_Ok(True, AudioEngineConstants.MSG_LOOPBACK_ARMED)
             return ServiceResult.s_Ok(True, AudioEngineConstants.MSG_LOOPBACK_OFF)
         except Exception as exc:
-            return ServiceResult.s_Err(f"Set loopback target failed: {exc}", data=False)
+            return ServiceResult.s_Err(
+                AudioEngineConstants.MSG_LOOPBACK_TARGET_FAILED.format(error=exc), data=False
+            )
         finally:
             pass
 
