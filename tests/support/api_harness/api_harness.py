@@ -78,6 +78,7 @@ class ApiHarness:
         rec_dir: Path,
         mode: RuntimeEnvironmentMode = RuntimeEnvironmentMode.IMPLEMENTED_ONLY,
         backend: MockAudioBackendProvider | None = None,
+        write_lock: "threading.RLock | None" = None,
     ) -> None:
         """Load the settings of config_dir and serve them; recordings go to rec_dir."""
         try:
@@ -147,7 +148,7 @@ class ApiHarness:
             self.m_vad_hook: VadHookBroadcasterService = SpeechGateApiWiring.s_BuildHook(
                 self.m_pipeline, self.m_engine
             )
-            self.m_write_lock: threading.RLock = threading.RLock()
+            self.m_write_lock: threading.RLock = write_lock or threading.RLock()
             self.m_output_routing: OutputRoutingService
             self.m_router: ApiRouter = ApiRouter()
             self.m_server: HttpControlServerService = self.__m_wire_server()
@@ -174,6 +175,7 @@ class ApiHarness:
                 engine=self.m_engine,
                 pipeline=self.m_pipeline,
                 discovery=self.m_discovery,
+                write_lock=self.m_write_lock,
             )
             controllers = (
                 HealthController(
@@ -198,6 +200,7 @@ class ApiHarness:
                     state_store=self.m_state_store,
                     env_policy=self.m_env_policy,
                     on_reconfigured=self.m_output_routing.m_apply_saved,
+                    write_lock=self.m_write_lock,
                 ),
                 TelemetryController(self.m_telemetry, telemetry_stream, guard),
                 ModelController(

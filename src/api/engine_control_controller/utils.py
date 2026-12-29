@@ -1,4 +1,4 @@
-"""Device lookup and counters of the engine for EngineControlController."""
+"""Device lookup, counters of the engine and request values for EngineControlController."""
 
 from src.api.api_response_keys import ApiResponseKeys
 from src.api.controller_constants import ControllerConstants
@@ -11,9 +11,9 @@ from src.audio import (
     DeviceDiscoveryService,
 )
 from src.common import JsonNumber
-from src.config import ISettingsReader, SettingsJsonKeys
+from src.config import ISettingsReader, SettingsJsonKeys, SettingsSchemaConstants
 from src.diagnostics import IEngineStatusView
-from src.dsp_core import DspBaseConstants, ServiceResult, StatusCode
+from src.dsp_core import DspBaseConstants, NodeConfigMode, ServiceResult, StatusCode
 from src.dsp_graph import GraphConstants, INodeGraphView
 from src.dsp_nodes.io_common import IoNodeParamKeys
 
@@ -128,5 +128,23 @@ def Api_Resolve_Input_Device(
         return ServiceResult.s_Ok(ResolvedInputDevice(dev_idx, in_rate, mic_name or None))
     except Exception as exc:
         return ServiceResult.s_Err(f"Input device lookup failed: {exc}")
+    finally:
+        pass
+
+
+def Api_Parse_App_Mode(payload: dict[str, object]) -> ServiceResult[NodeConfigMode | None]:
+    """Return the sent app mode, None when none was sent."""
+    try:
+        if SettingsJsonKeys.APP_MODE not in payload:
+            return ServiceResult.s_Ok(None)
+        mode = NodeConfigMode.s_TryFromStr(payload[SettingsJsonKeys.APP_MODE])
+        if mode is None:
+            return ServiceResult.s_Err(
+                SettingsSchemaConstants.MSG_INVALID_APP_MODE,
+                code=StatusCode.INVALID_PARAMETER,
+            )
+        return ServiceResult.s_Ok(mode)
+    except Exception:
+        raise
     finally:
         pass

@@ -10,8 +10,9 @@ from src.config import OutputRoutingService, PipelineStateStoreService
 class DeviceRoutingParts:
     """Shares one write gate between everything that opens or closes a sound device.
 
-    Routing writes, settings replace/reset/import, device refresh and reconnect take it, so they
-    never interleave across HTTP request threads.
+    Engine starts and changes, routing writes, settings replace/reset/import, device refresh and
+    reconnect take it, so they never interleave across HTTP request threads. ARCHITECTURE.md,
+    "Who changes what", lists every writer and the order of the locks.
     """
 
     def __init__(self, sound: SoundParts, state_store: PipelineStateStoreService) -> None:

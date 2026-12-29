@@ -1,5 +1,6 @@
 """Dual-track A/B recording REST controller; the live monitor keeps playing."""
 
+import threading
 from pathlib import Path
 
 from src.api.api_response_keys import ApiResponseKeys
@@ -35,12 +36,19 @@ class RecordingController(BaseApiController):
         engine: AudioEngineService,
         pipeline: AudioPipelineService,
         discovery: DeviceDiscoveryService | None = None,
+        *,
+        write_lock: threading.RLock,
     ) -> None:
-        """Bind dual-track recorder, engine, pipeline, and device discovery."""
+        """Bind recorder, engine, pipeline, device discovery and the write gate.
+
+        write_lock is shared with everything that opens or renumbers sound devices: Record may
+        start the engine, which must not happen in the middle of a device scan.
+        """
         try:
             self.__m_recorder: DualTrackRecorderService = recorder
             self.__m_library: RecordingLibrary = recorder.m_get_library()
             self.__m_engine: AudioEngineService = engine
+            self.__m_write_lock: threading.RLock = write_lock
             self.__m_pipeline: AudioPipelineService = pipeline
             self.__m_discovery: DeviceDiscoveryService | None = discovery
             self.__m_take_finisher: TakeFinisher = TakeFinisher(
@@ -157,35 +165,36 @@ class RecordingController(BaseApiController):
     ) -> ServiceResult[dict[str, object]]:
         """Ensure the mic engine runs and capture Raw+Selected; the live monitor keeps playing."""
         try:
-            if not self.__m_engine.m_is_running():
-                start_eng = self.__m_engine.m_start()
-                if start_eng.m_is_err():
-                    return start_eng.m_as_error()
+            with self.__m_write_lock:
+                if not self.__m_engine.m_is_running():
+                    start_eng = self.__m_engine.m_start()
+                    if start_eng.m_is_err():
+                        return start_eng.m_as_error()
 
-            mic_name, mic_idx = self.__m_resolve_active_input_device()
-            params_snapshot = self.__m_build_params_snapshot(mic_name)
-            if isinstance(payload.get(ApiResponseKeys.NOTE), str):
-                params_snapshot[ApiResponseKeys.USER_NOTE] = payload[ApiResponseKeys.NOTE]
+                mic_name, mic_idx = self.__m_resolve_active_input_device()
+                params_snapshot = self.__m_build_params_snapshot(mic_name)
+                if isinstance(payload.get(ApiResponseKeys.NOTE), str):
+                    params_snapshot[ApiResponseKeys.USER_NOTE] = payload[ApiResponseKeys.NOTE]
 
-            audition = self.__m_pipeline.m_get_audition_selection()
-            res = self.__m_recorder.m_start_recording(
-                audition=audition,
-                node_params_snapshot=params_snapshot,
-                input_device_name=mic_name,
-                input_device_index=mic_idx,
-                end_full_take=self.__m_take_finisher.m_end_full_take,
-            )
-            rec_id = res.m_get_data()
-            if res.m_is_err() or rec_id is None:
-                return res.m_as_error()
+                audition = self.__m_pipeline.m_get_audition_selection()
+                res = self.__m_recorder.m_start_recording(
+                    audition=audition,
+                    node_params_snapshot=params_snapshot,
+                    input_device_name=mic_name,
+                    input_device_index=mic_idx,
+                    end_full_take=self.__m_take_finisher.m_end_full_take,
+                )
+                rec_id = res.m_get_data()
+                if res.m_is_err() or rec_id is None:
+                    return res.m_as_error()
 
-            return ServiceResult.s_Ok(
-                {
-                    ApiResponseKeys.RECORDING_ID: rec_id,
-                    ApiResponseKeys.AUDITION: audition.m_to_dict(),
-                },
-                res.m_get_message(),
-            )
+                return ServiceResult.s_Ok(
+                    {
+                        ApiResponseKeys.RECORDING_ID: rec_id,
+                        ApiResponseKeys.AUDITION: audition.m_to_dict(),
+                    },
+                    res.m_get_message(),
+                )
         except Exception as exc:
             return ServiceResult.s_Err(f"Failed to start recording: {exc}")
         finally:

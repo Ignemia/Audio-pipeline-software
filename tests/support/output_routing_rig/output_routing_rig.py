@@ -124,6 +124,7 @@ class OutputRoutingRig:
                 state_store=self.m_store,
                 command_executor=executor,
                 on_reconfigured=self.m_routing.m_apply_saved,
+                write_lock=self.m_lock,
             )
         except Exception:
             raise

@@ -1,6 +1,7 @@
 """Global engine state, device/buffer reconfiguration, monitor, and loopback controller."""
 
 import os
+import threading
 from collections.abc import Callable
 from dataclasses import replace
 
@@ -15,6 +16,7 @@ from src.api.engine_control_controller.utils import (
     Api_Count_Microphone_Losses,
     Api_Describe_Dsp_Errors,
     Api_Get_Present_Mic,
+    Api_Parse_App_Mode,
     Api_Resolve_Input_Device,
 )
 from src.api.enums import HttpMethod
@@ -62,17 +64,21 @@ class EngineControlController(BaseApiController):
         command_executor: INodeCommandExecutor | None = None,
         get_voice_delay_ms: Callable[[], ServiceResult[float]] | None = None,
         on_reconfigured: Callable[[], bool] | None = None,
+        *,
+        write_lock: threading.RLock,
     ) -> None:
         """Bind the services; get_voice_delay_ms returns the total delay of the voice.
 
         on_reconfigured runs after every engine reconfigure of this controller, so the output sinks
-        (OutputRoutingService.m_apply_saved) follow a new buffer size.
+        (OutputRoutingService.m_apply_saved) follow a new buffer size. write_lock is shared with
+        everything that opens or renumbers sound devices, so no start meets a device scan.
         """
         try:
             self.__m_on_reconfigured: Callable[[], bool] | None = on_reconfigured
             self.__m_get_voice_delay_ms: Callable[[], ServiceResult[float]] | None = (
                 get_voice_delay_ms
             )
+            self.__m_write_lock: threading.RLock = write_lock
             self.__m_engine: AudioEngineService = engine
             self.__m_executor: INodeCommandExecutor = (
                 command_executor
@@ -259,25 +265,6 @@ class EngineControlController(BaseApiController):
         finally:
             pass
 
-    def __m_parse_app_mode(
-        self, payload: dict[str, object]
-    ) -> ServiceResult[NodeConfigMode | None]:
-        """Return the sent app mode, None when none was sent."""
-        try:
-            if SettingsJsonKeys.APP_MODE not in payload:
-                return ServiceResult.s_Ok(None)
-            mode = NodeConfigMode.s_TryFromStr(payload[SettingsJsonKeys.APP_MODE])
-            if mode is None:
-                return ServiceResult.s_Err(
-                    SettingsSchemaConstants.MSG_INVALID_APP_MODE,
-                    code=StatusCode.INVALID_PARAMETER,
-                )
-            return ServiceResult.s_Ok(mode)
-        except Exception:
-            raise
-        finally:
-            pass
-
     def __m_apply_config(
         self,
         cur: AudioEngineConfig,
@@ -359,57 +346,59 @@ class EngineControlController(BaseApiController):
     ) -> ServiceResult[dict[str, object]]:
         """Update global settings and reconfigure audio engine if stream settings changed."""
         try:
-            cur = self.__m_engine.m_get_config()
-            buffer_res = self.__m_parse_buffer_preset(payload)
-            if buffer_res.m_is_err():
-                return buffer_res.m_as_error()
-            mode_res = self.__m_parse_app_mode(payload)
-            if mode_res.m_is_err():
-                return mode_res.m_as_error()
-            raw_monitor = payload.get(ApiResponseKeys.MONITOR_ENABLED, cur.m_monitor_enabled)
-            if not isinstance(raw_monitor, bool):
-                return ServiceResult.s_Err(
-                    ControllerConstants.MSG_FLAG_NOT_BOOL.format(
-                        field=ApiResponseKeys.MONITOR_ENABLED
-                    ),
-                    code=StatusCode.INVALID_PARAMETER,
+            with self.__m_write_lock:
+                cur = self.__m_engine.m_get_config()
+                buffer_res = self.__m_parse_buffer_preset(payload)
+                if buffer_res.m_is_err():
+                    return buffer_res.m_as_error()
+                mode_res = Api_Parse_App_Mode(payload)
+                if mode_res.m_is_err():
+                    return mode_res.m_as_error()
+                raw_monitor = payload.get(ApiResponseKeys.MONITOR_ENABLED, cur.m_monitor_enabled)
+                if not isinstance(raw_monitor, bool):
+                    return ServiceResult.s_Err(
+                        ControllerConstants.MSG_FLAG_NOT_BOOL.format(
+                            field=ApiResponseKeys.MONITOR_ENABLED
+                        ),
+                        code=StatusCode.INVALID_PARAMETER,
+                    )
+                sent_preset = buffer_res.m_get_data()
+                target_mode = mode_res.m_get_data()
+
+                present = Api_Get_Present_Mic(self.__m_pipeline.m_get_graph(), self.__m_state_store)
+                device_res = Api_Resolve_Input_Device(self.__m_discovery, cur, payload, present)
+                device = device_res.m_get_data()
+                if device is None:
+                    return device_res.m_as_error()
+                buffer_preset = sent_preset or cur.m_buffer_size
+                device_changed = device.m_device_index != cur.m_input_device_index
+                recommended_buf = device.m_recommended_buffer
+                if sent_preset is None and device_changed and recommended_buf is not None:
+                    buffer_preset = recommended_buf
+                new_cfg = replace(
+                    cur,
+                    m_input_device_index=device.m_device_index,
+                    m_input_sample_rate=device.m_sample_rate,
+                    m_buffer_size=buffer_preset,
+                    m_monitor_enabled=raw_monitor,
                 )
-            sent_preset = buffer_res.m_get_data()
-            target_mode = mode_res.m_get_data()
 
-            present = Api_Get_Present_Mic(self.__m_pipeline.m_get_graph(), self.__m_state_store)
-            device_res = Api_Resolve_Input_Device(self.__m_discovery, cur, payload, present)
-            device = device_res.m_get_data()
-            if device is None:
-                return device_res.m_as_error()
-            buffer_preset = sent_preset or cur.m_buffer_size
-            device_changed = device.m_device_index != cur.m_input_device_index
-            recommended_buf = device.m_recommended_buffer
-            if sent_preset is None and device_changed and recommended_buf is not None:
-                buffer_preset = recommended_buf
-            new_cfg = replace(
-                cur,
-                m_input_device_index=device.m_device_index,
-                m_input_sample_rate=device.m_sample_rate,
-                m_buffer_size=buffer_preset,
-                m_monitor_enabled=raw_monitor,
-            )
+                with self.m_hold_changes(self.__m_state_store):
+                    applied = self.__m_apply_config(cur, new_cfg, device.m_name, target_mode)
+                    if applied.m_is_err():
+                        return applied.m_as_error()
 
-            applied = self.__m_apply_config(cur, new_cfg, device.m_name, target_mode)
-            if applied.m_is_err():
-                return applied.m_as_error()
-
-            store_patch: dict[str, object] = dict(payload)
-            store_patch[SettingsJsonKeys.BUFFER_SIZE] = buffer_preset.value
-            store_patch[SettingsJsonKeys.INPUT_DEVICE_INDEX] = device.m_device_index
-            if device.m_name is not None:
-                store_patch[SettingsJsonKeys.INPUT_DEVICE_NAME] = device.m_name
-            if device.m_host_api is not None:
-                store_patch[SettingsJsonKeys.INPUT_DEVICE_HOST_API] = device.m_host_api
-            saved = self.__m_save_global(store_patch)
-            return self.m_answer_live(
-                self.__m_describe_global(), applied.m_get_data() or "", saved
-            )
+                    store_patch: dict[str, object] = dict(payload)
+                    store_patch[SettingsJsonKeys.BUFFER_SIZE] = buffer_preset.value
+                    store_patch[SettingsJsonKeys.INPUT_DEVICE_INDEX] = device.m_device_index
+                    if device.m_name is not None:
+                        store_patch[SettingsJsonKeys.INPUT_DEVICE_NAME] = device.m_name
+                    if device.m_host_api is not None:
+                        store_patch[SettingsJsonKeys.INPUT_DEVICE_HOST_API] = device.m_host_api
+                    saved = self.__m_save_global(store_patch)
+                return self.m_answer_live(
+                    self.__m_describe_global(), applied.m_get_data() or "", saved
+                )
         except Exception as exc:
             return ServiceResult.s_Err(f"Global settings update failed: {exc}")
         finally:
@@ -430,29 +419,30 @@ class EngineControlController(BaseApiController):
                     code=StatusCode.INVALID_PARAMETER,
                 )
             enabled = bool(payload[SettingsJsonKeys.ENABLED])
-            switched = self.__m_engine.m_set_monitoring_enabled(enabled)
-            if switched.m_is_err():
-                return switched.m_as_error()
+            with self.__m_write_lock:
+                switched = self.__m_engine.m_set_monitoring_enabled(enabled)
+                if switched.m_is_err():
+                    return switched.m_as_error()
 
-            if enabled and not self.__m_engine.m_is_running():
-                start_res = self.__m_engine.m_start()
-                if start_res.m_is_err():
-                    undone = self.__m_engine.m_set_monitoring_enabled(False)
-                    return ServiceResult.s_Err(
-                        self.m_add_warnings(start_res.m_get_message(), undone),
-                        code=start_res.m_get_code(),
-                    )
+                if enabled and not self.__m_engine.m_is_running():
+                    start_res = self.__m_engine.m_start()
+                    if start_res.m_is_err():
+                        undone = self.__m_engine.m_set_monitoring_enabled(False)
+                        return ServiceResult.s_Err(
+                            self.m_add_warnings(start_res.m_get_message(), undone),
+                            code=start_res.m_get_code(),
+                        )
 
-            return ServiceResult.s_Ok(
-                {
-                    ApiResponseKeys.MONITOR_ENABLED: (
-                        self.__m_engine.m_get_config().m_monitor_enabled
-                    ),
-                    ApiResponseKeys.ENGINE_STATUS: self.__m_engine.m_get_status().value,
-                    ApiResponseKeys.STREAM_URL: AudioStreamConstants.ROUTE_MONITOR_STREAM,
-                },
-                ControllerConstants.MSG_MONITOR_UPDATED,
-            )
+                return ServiceResult.s_Ok(
+                    {
+                        ApiResponseKeys.MONITOR_ENABLED: (
+                            self.__m_engine.m_get_config().m_monitor_enabled
+                        ),
+                        ApiResponseKeys.ENGINE_STATUS: self.__m_engine.m_get_status().value,
+                        ApiResponseKeys.STREAM_URL: AudioStreamConstants.ROUTE_MONITOR_STREAM,
+                    },
+                    ControllerConstants.MSG_MONITOR_UPDATED,
+                )
         except Exception as exc:
             return ServiceResult.s_Err(f"Monitor update failed: {exc}")
         finally:

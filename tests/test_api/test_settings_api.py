@@ -274,6 +274,7 @@ class TestSettingsPersistenceApi:
                 harness.m_recorder,
                 harness.m_browser_stream,
                 get_voice_delay_ms=Failing_Delay,
+                write_lock=harness.m_write_lock,
             )
             state_res = controller.m_get_state({}, {})
             assert state_res.m_is_ok()

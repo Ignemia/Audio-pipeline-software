@@ -27,6 +27,7 @@ class GlobalConsistencyHarness:
                 state_store=self.m_harness.m_state_store,
                 env_policy=self.m_harness.m_env_policy,
                 command_executor=executor,
+                write_lock=self.m_harness.m_write_lock,
             )
         except Exception:
             raise

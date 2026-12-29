@@ -282,7 +282,8 @@ class ApplicationLauncher:
             is_watching = routing.m_output_reconnect.m_start()
             report(is_watching, LauncherConstants.PART_OUTPUT_RECONNECT)
             App_Freeze_Startup_Heap()  # before the microphone starts
-            self.__m_start_engine()  # without a microphone the app still starts
+            with routing.m_write_lock:  # the output reconnect may be at work already
+                self.__m_start_engine()  # without a microphone the app still starts
             is_watching = routing.m_input_reconnect.m_start()
             report(is_watching, LauncherConstants.PART_INPUT_RECONNECT)
             is_published = self.__m_denoise_status.m_start().m_is_ok()
