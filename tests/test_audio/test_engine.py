@@ -1,8 +1,10 @@
 """Unit tests for AudioEngineService with mock IAudioStreamFactory (hardware-free)."""
 
 import time
+from dataclasses import replace
 from pathlib import Path
 from types import SimpleNamespace
+from typing import Any
 
 import numpy as np
 import pytest
@@ -57,7 +59,7 @@ class TestAudioEngineService:
                 browser_stream=browser_stream,
                 recorder=recorder,
                 stream_factory=factory,
-                config=AudioEngineConfig(input_device_index=1, monitor_enabled=True),
+                config=AudioEngineConfig(m_input_device_index=1, m_monitor_enabled=True),
             )
             return (engine, factory, browser_stream, recorder, telemetry)
         except Exception:
@@ -129,29 +131,29 @@ class TestAudioEngineService:
             engine, factory, _, _, _ = self.s_CreateStack(tmp_path)
             try:
                 assert engine.m_start().m_is_ok()
-                preset = engine.m_get_config().m_get_buffer_size_preset()
+                preset = engine.m_get_config().m_buffer_size
                 assert preset == BufferSizePreset.LOW_LATENCY
 
                 ok_cfg = AudioEngineConfig(
-                    input_device_index=1, buffer_size=BufferSizePreset.ULTRA_LOW
+                    m_input_device_index=1, m_buffer_size=BufferSizePreset.ULTRA_LOW
                 )
                 assert engine.m_reconfigure(ok_cfg).m_get_data() == ReconfigureOutcome.APPLIED
                 assert engine.m_is_running() is True
-                preset = engine.m_get_config().m_get_buffer_size_preset()
+                preset = engine.m_get_config().m_buffer_size
                 assert preset == BufferSizePreset.ULTRA_LOW
 
                 factory.m_fail_device_indices.add(99)
                 bad_cfg = AudioEngineConfig(
-                    input_device_index=99, buffer_size=BufferSizePreset.BALANCED
+                    m_input_device_index=99, m_buffer_size=BufferSizePreset.BALANCED
                 )
-                unusable = AudioEngineConfig(input_device_index=1, sample_rate=1)
+                unusable = AudioEngineConfig(m_input_device_index=1, m_sample_rate=1)
                 assert engine.m_reconfigure(unusable).m_get_data() == ReconfigureOutcome.REFUSED
                 res = engine.m_reconfigure(bad_cfg)
                 assert res.m_is_err()
                 assert res.m_get_data() == ReconfigureOutcome.ROLLED_BACK
                 assert engine.m_is_running() is True
-                assert engine.m_get_config().m_get_input_device_index() == 1
-                preset = engine.m_get_config().m_get_buffer_size_preset()
+                assert engine.m_get_config().m_input_device_index == 1
+                preset = engine.m_get_config().m_buffer_size
                 assert preset == BufferSizePreset.ULTRA_LOW
 
                 assert engine.m_stop().m_is_ok()
@@ -206,18 +208,18 @@ class TestAudioEngineService:
                 lambda **timing: blocks.append(timing["buffer_size"]),
             )
             try:
-                staged = AudioEngineConfig(1, buffer_size=BufferSizePreset.STABLE)
+                staged = AudioEngineConfig(1, m_buffer_size=BufferSizePreset.STABLE)
                 assert engine.m_reconfigure(staged).m_get_data() == ReconfigureOutcome.STAGED
                 assert blocks == [512]
                 assert engine.m_start().m_is_ok()
                 blocks.clear()
 
-                assert engine.m_reconfigure(AudioEngineConfig(input_device_index=1)).m_is_ok()
+                assert engine.m_reconfigure(AudioEngineConfig(m_input_device_index=1)).m_is_ok()
                 assert blocks == [128]
                 blocks.clear()
 
                 factory.m_fail_device_indices.add(99)
-                assert engine.m_reconfigure(AudioEngineConfig(input_device_index=99)).m_is_err()
+                assert engine.m_reconfigure(AudioEngineConfig(m_input_device_index=99)).m_is_err()
                 assert blocks == [128, 128]  # the refused start and the way back
             finally:
                 engine.m_stop()
@@ -246,7 +248,7 @@ class TestAudioEngineService:
                 browser_stream=browser_stream,
                 recorder=recorder,
                 stream_factory=factory,
-                config=AudioEngineConfig(input_device_index=1, monitor_enabled=True),
+                config=AudioEngineConfig(m_input_device_index=1, m_monitor_enabled=True),
             )
             try:
                 result = engine.m_start()
@@ -290,23 +292,24 @@ class TestAudioEngineService:
             pass
 
     def test_config_copy_keeps_every_value_that_is_not_changed(self) -> None:
-        """m_with replaces the named values only and refuses a name that does not exist."""
+        """replace changes the named values only and refuses a name that does not exist."""
         try:
             config = AudioEngineConfig(
-                input_device_index=3,
-                sample_rate=48000,
-                input_sample_rate=44100,
-                buffer_size=BufferSizePreset.STABLE,
-                monitor_enabled=True,
+                m_input_device_index=3,
+                m_sample_rate=48000,
+                m_input_sample_rate=44100,
+                m_buffer_size=BufferSizePreset.STABLE,
+                m_monitor_enabled=True,
             )
-            moved = config.m_with(input_device_index=None)
+            moved = replace(config, m_input_device_index=None)
 
-            assert moved.m_get_input_device_index() is None
-            assert moved.m_get_input_sample_rate() == 44100
-            assert moved.m_get_buffer_size_preset() == BufferSizePreset.STABLE
-            assert moved.m_is_monitor_enabled() is True
-            with pytest.raises(RuntimeError):
-                config.m_with(buffer_sise=BufferSizePreset.STABLE)
+            assert moved.m_input_device_index is None
+            assert moved.m_input_sample_rate == 44100
+            assert moved.m_buffer_size == BufferSizePreset.STABLE
+            assert moved.m_monitor_enabled is True
+            mistyped: dict[str, Any] = {"m_buffer_sise": BufferSizePreset.STABLE}
+            with pytest.raises(TypeError):
+                replace(config, **mistyped)
         except Exception:
             raise
         finally:

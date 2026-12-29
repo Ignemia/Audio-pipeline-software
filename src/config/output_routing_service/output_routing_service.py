@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import threading
 from collections.abc import Callable
+from dataclasses import replace
 
 from src.audio import (
     AudioDeviceInfo,
@@ -120,7 +121,7 @@ class OutputRoutingService:
                     return sink.m_set_error(name, MasterOutputConstants.MSG_RECORDING_DEVICE)
                 return sink.m_set_missing(name)
             cfg = self.__m_engine.m_get_config()
-            rate, block = cfg.m_get_sample_rate(), cfg.m_get_buffer_size_samples()
+            rate, block = cfg.m_sample_rate, cfg.m_get_buffer_size_samples()
             if sink.m_is_open_on(device.m_index, rate, block):
                 return True
             opened = sink.m_open(device.m_index, device.m_name, rate, block)
@@ -153,9 +154,9 @@ class OutputRoutingService:
             target = self.__m_routing.m_get_monitor_output_target()
             cfg = self.__m_engine.m_get_config()
             is_moved = True
-            if cfg.m_get_monitor_target() != target:
+            if cfg.m_monitor_target != target:
                 moved = self.__m_engine.m_reconfigure_saved(
-                    cfg.m_with_monitor_target(target)
+                    replace(cfg, m_monitor_target=target)
                 )
                 is_moved = moved.m_is_ok()
                 if not is_moved:

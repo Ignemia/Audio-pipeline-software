@@ -2,6 +2,7 @@
 
 import os
 from collections.abc import Callable
+from dataclasses import replace
 
 from src.api.api_response_keys import ApiResponseKeys
 from src.api.api_route import ApiRoute
@@ -292,7 +293,7 @@ class EngineControlController(BaseApiController):
         try:
             message = ControllerConstants.MSG_GLOBAL_UPDATED
             reconfigured = False
-            if not new_cfg.m_equals_engine_settings(cur):
+            if new_cfg != cur:
                 reconf_res = self.__m_reconfigure_engine(new_cfg)
                 if reconf_res.m_is_err():
                     return reconf_res.m_as_error()
@@ -368,7 +369,7 @@ class EngineControlController(BaseApiController):
             mode_res = self.__m_parse_app_mode(payload)
             if mode_res.m_is_err():
                 return mode_res.m_as_error()
-            raw_monitor = payload.get(ApiResponseKeys.MONITOR_ENABLED, cur.m_is_monitor_enabled())
+            raw_monitor = payload.get(ApiResponseKeys.MONITOR_ENABLED, cur.m_monitor_enabled)
             if not isinstance(raw_monitor, bool):
                 return ServiceResult.s_Err(
                     ControllerConstants.MSG_FLAG_NOT_BOOL.format(
@@ -386,16 +387,17 @@ class EngineControlController(BaseApiController):
             device = device_res.m_get_data()
             if device is None:
                 return device_res.m_as_error()
-            buffer_preset = sent_preset or cur.m_get_buffer_size_preset()
-            device_changed = device.m_device_index != cur.m_get_input_device_index()
+            buffer_preset = sent_preset or cur.m_buffer_size
+            device_changed = device.m_device_index != cur.m_input_device_index
             recommended_buf = device.m_recommended_buffer
             if sent_preset is None and device_changed and recommended_buf is not None:
                 buffer_preset = recommended_buf
-            new_cfg = cur.m_with(
-                input_device_index=device.m_device_index,
-                input_sample_rate=device.m_sample_rate,
-                buffer_size=buffer_preset,
-                monitor_enabled=raw_monitor,
+            new_cfg = replace(
+                cur,
+                m_input_device_index=device.m_device_index,
+                m_input_sample_rate=device.m_sample_rate,
+                m_buffer_size=buffer_preset,
+                m_monitor_enabled=raw_monitor,
             )
 
             applied = self.__m_apply_config(cur, new_cfg, device.m_name, target_mode)
@@ -450,7 +452,7 @@ class EngineControlController(BaseApiController):
             return ServiceResult.s_Ok(
                 {
                     ApiResponseKeys.MONITOR_ENABLED: (
-                        self.__m_engine.m_get_config().m_is_monitor_enabled()
+                        self.__m_engine.m_get_config().m_monitor_enabled
                     ),
                     ApiResponseKeys.ENGINE_STATUS: self.__m_engine.m_get_status().value,
                     ApiResponseKeys.STREAM_URL: AudioStreamConstants.ROUTE_MONITOR_STREAM,

@@ -138,7 +138,7 @@ class TestVoiceDelayReporter:
         stack = MasterOutputEngineStack(tmp_path, MonitorOutputTarget.BROWSER_PAGE)
         try:
             engine = stack.m_engine
-            config = AudioEngineConfig(input_device_index=1, input_sample_rate=microphone_rate)
+            config = AudioEngineConfig(m_input_device_index=1, m_input_sample_rate=microphone_rate)
             assert engine.m_reconfigure(config).m_is_ok()
             master = engine.m_output_bus.m_get_master()
             fill_ms = float(master.m_get_status_dict()["fill_ms"])

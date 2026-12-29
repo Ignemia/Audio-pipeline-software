@@ -175,7 +175,7 @@ class TestFailuresAreLogged:
         """Each refused engine action writes its reason."""
         stack = EngineStack(tmp_path)
         try:
-            refused = AudioEngineConfig(1, sample_rate=1)
+            refused = AudioEngineConfig(1, m_sample_rate=1)
             reason = refused.m_validate().m_get_message()
             assert stack.m_engine.m_reconfigure(refused).m_is_err()
             failed = AudioEngineConstants.MSG_ACTION_FAILED

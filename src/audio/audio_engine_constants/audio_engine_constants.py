@@ -9,6 +9,7 @@ class AudioEngineConstants:
     CHANNEL_COUNT: int = 1
     FALLBACK_STEREO_CHANNELS: int = 2
     FALLBACK_AUTO_BLOCKSIZE: int = 0
+    INPUT_RATE_OF_THE_ENGINE: int = 0  # no microphone rate named: it is the DSP rate
     FLOAT32_DTYPE: str = InputSampleType.FLOAT32.value  # the format the sound card delivers
     WORKER_IDLE_SLEEP_S: float = 0.0005
     STOP_JOIN_TIMEOUT_S: float = 2.0

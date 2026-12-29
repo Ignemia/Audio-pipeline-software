@@ -81,9 +81,9 @@ def Api_Resolve_Input_Device(
     try:
         discovery.m_ensure_scanned()
 
-        dev_idx = current_cfg.m_get_input_device_index()
-        in_rate = current_cfg.m_get_input_sample_rate()
-        std_rate = current_cfg.m_get_sample_rate() or DspBaseConstants.DEFAULT_SAMPLE_RATE
+        dev_idx = current_cfg.m_input_device_index
+        in_rate = current_cfg.m_input_sample_rate
+        std_rate = current_cfg.m_sample_rate or DspBaseConstants.DEFAULT_SAMPLE_RATE
         raw_idx = JsonNumber.s_Int(payload.get(SettingsJsonKeys.INPUT_DEVICE_INDEX))
         raw_mic_name = payload.get(SettingsJsonKeys.MIC_ALIAS) or payload.get(
             SettingsJsonKeys.INPUT_DEVICE_NAME

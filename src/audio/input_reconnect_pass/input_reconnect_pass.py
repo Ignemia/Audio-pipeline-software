@@ -2,6 +2,7 @@
 
 import threading
 from collections.abc import Callable
+from dataclasses import replace
 
 from src.audio.audio_device_info import AudioDeviceInfo
 from src.audio.audio_engine_service import AudioEngineService
@@ -128,7 +129,7 @@ class InputReconnectPass:
     def __m_current_choice(self) -> tuple[int | None, str]:
         """Return the configured microphone index and the saved microphone name."""
         try:
-            idx = self.__m_engine.m_get_config().m_get_input_device_index()
+            idx = self.__m_engine.m_get_config().m_input_device_index
             return (idx, self.__m_get_saved_mic_name().strip())
         except Exception:
             return (None, "")
@@ -250,9 +251,9 @@ class InputReconnectPass:
         """Restart the engine on device's new index; back to INPUT_LOST when it fails."""
         try:
             cfg = self.__m_engine.m_get_config()
-            std_rate = cfg.m_get_sample_rate()
-            in_rate = device.m_pick_rate(std_rate) or cfg.m_get_input_sample_rate()
-            new_cfg = cfg.m_with(input_device_index=device.m_index, input_sample_rate=in_rate)
+            std_rate = cfg.m_sample_rate
+            in_rate = device.m_pick_rate(std_rate) or cfg.m_input_sample_rate
+            new_cfg = replace(cfg, m_input_device_index=device.m_index, m_input_sample_rate=in_rate)
             res = self.__m_engine.m_reconfigure(new_cfg)
             if res.m_is_ok() and self.__m_engine.m_is_running():
                 return True

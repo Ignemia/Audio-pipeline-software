@@ -104,7 +104,7 @@ class TestOutputRoutingApi:
                         SettingsJsonKeys.MONITOR_DEVICE_NAME: PHONES,
                     }
                 )
-                assert rig.m_engine.m_get_config().m_get_monitor_target() == (
+                assert rig.m_engine.m_get_config().m_monitor_target == (
                     MonitorOutputTarget.HARDWARE_DEVICE
                 )
                 status = data[OutputRoutingConstants.KEY_STATUS]
@@ -113,7 +113,7 @@ class TestOutputRoutingApi:
                 assert mon[OutputSinkJsonKeys.DEVICE] == PHONES
                 assert mon[OutputSinkJsonKeys.STATE] == "streaming"
                 rig.m_put({SettingsJsonKeys.MONITOR_OUTPUT_TARGET: "browser"})
-                assert rig.m_engine.m_get_config().m_get_monitor_target() == (
+                assert rig.m_engine.m_get_config().m_monitor_target == (
                     MonitorOutputTarget.BROWSER_PAGE
                 )
                 assert not rig.m_engine.m_output_bus.m_get_monitor().m_is_active()

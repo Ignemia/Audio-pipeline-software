@@ -112,8 +112,8 @@ class TestBufferSizeAutoMatchIntegration:
             assert store1.m_initialize().m_is_ok()
             hyd1 = hydrator1.m_hydrate_runtime(store1.m_get_document_snapshot())
             assert hyd1.m_is_ok()
-            assert engine1.m_get_config().m_get_input_device_index() == 1
-            assert engine1.m_get_config().m_get_buffer_size_preset() == BufferSizePreset.STABLE
+            assert engine1.m_get_config().m_input_device_index == 1
+            assert engine1.m_get_config().m_buffer_size == BufferSizePreset.STABLE
 
             # User explicitly overrides buffer size to 256 and saves it with the resolved mic
             upd = store1.m_update_document(
@@ -140,8 +140,8 @@ class TestBufferSizeAutoMatchIntegration:
             assert store2.m_initialize().m_is_ok()
             hyd2 = hydrator2.m_hydrate_runtime(store2.m_get_document_snapshot())
             assert hyd2.m_is_ok()
-            assert engine2.m_get_config().m_get_input_device_index() == 1
-            assert engine2.m_get_config().m_get_buffer_size_preset() == BufferSizePreset.BALANCED
+            assert engine2.m_get_config().m_input_device_index == 1
+            assert engine2.m_get_config().m_buffer_size == BufferSizePreset.BALANCED
         except Exception:
             raise
         finally:
@@ -166,9 +166,9 @@ class TestBufferSizeAutoMatchIntegration:
             ):
                 reconf = engine.m_reconfigure(
                     AudioEngineConfig(
-                        input_device_index=1,
-                        buffer_size=preset,
-                        monitor_enabled=True,
+                        m_input_device_index=1,
+                        m_buffer_size=preset,
+                        m_monitor_enabled=True,
                     )
                 )
                 assert reconf.m_is_ok()

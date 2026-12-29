@@ -113,7 +113,7 @@ class ApiHarness:
                 recorder=self.m_recorder,
                 loopback_service=self.m_loopback_service,
                 stream_factory=self.m_stream_factory,
-                config=AudioEngineConfig(input_device_index=self.MIC_INDEX),
+                config=AudioEngineConfig(m_input_device_index=self.MIC_INDEX),
             )
             defaults = DefaultDocumentSource(self.m_env_policy, self.m_graph)
             self.m_repo: RefusingSettingsRepository = RefusingSettingsRepository(

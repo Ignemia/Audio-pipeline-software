@@ -93,11 +93,12 @@ class TestEngineInputStartFailure:
             with monkeypatch.context() as patch:
                 patch.setattr(StreamingResampler, "m_configure", lambda *_args: refusal)
                 res = stack.m_engine.m_start()
-                staged = stack.m_engine.m_reconfigure(AudioEngineConfig(2, input_sample_rate=16000))
+                slower = AudioEngineConfig(2, m_input_sample_rate=16000)
+                staged = stack.m_engine.m_reconfigure(slower)
             assert res.m_is_err() and "no filter for this rate" in res.m_get_message()
             assert stack.m_factory.m_last_stream is None  # the microphone was not even opened
             assert staged.m_is_err()
-            assert stack.m_engine.m_get_config().m_get_input_device_index() == 1
+            assert stack.m_engine.m_get_config().m_input_device_index == 1
             assert stack.m_engine.m_start().m_is_ok()
         except Exception:
             raise

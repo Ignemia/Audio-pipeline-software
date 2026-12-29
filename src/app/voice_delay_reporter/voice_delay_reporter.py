@@ -103,7 +103,7 @@ class VoiceDelayReporter:
             config = self.__m_engine.m_get_config()
             block_ms = DspUnitConverter.s_SamplesToMs(
                 config.m_get_buffer_size_samples(),
-                config.m_get_input_sample_rate(),  # the microphone's own rate
+                config.m_input_sample_rate,  # the microphone's own rate
             )
             stream_ms = self.__m_engine.m_get_input_latency_ms()
             if not VoiceDelayReporter.c_IsValidMs(block_ms):

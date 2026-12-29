@@ -49,7 +49,7 @@ class RecordingController(BaseApiController):
 
     def __m_resolve_active_input_device(self) -> tuple[str, int | None]:
         """Resolve the actual active hardware microphone name and index for manifest metadata."""
-        dev_idx = self.__m_engine.m_get_config().m_get_input_device_index()
+        dev_idx = self.__m_engine.m_get_config().m_input_device_index
         try:
             if self.__m_discovery is not None:
                 self.__m_discovery.m_ensure_scanned()

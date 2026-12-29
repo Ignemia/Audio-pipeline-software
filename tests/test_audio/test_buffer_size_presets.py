@@ -58,9 +58,9 @@ class TestBufferSizePresets:
         """A 16 kHz microphone block of 512 samples lasts 32 ms, whatever the engine rate is."""
         try:
             config = AudioEngineConfig(
-                sample_rate=48000,
-                input_sample_rate=16000,
-                buffer_size=BufferSizePreset.STABLE,
+                m_sample_rate=48000,
+                m_input_sample_rate=16000,
+                m_buffer_size=BufferSizePreset.STABLE,
             )
             assert config.m_get_buffer_size_samples() == 512
             assert config.m_get_deadline_us() == pytest.approx(32000.0)
@@ -89,9 +89,9 @@ class TestBufferSizePresets:
                 browser_stream=browser_stream,
                 stream_factory=factory,
                 config=AudioEngineConfig(
-                    input_device_index=1,
-                    buffer_size=BufferSizePreset.EXTREME,
-                    monitor_enabled=True,
+                    m_input_device_index=1,
+                    m_buffer_size=BufferSizePreset.EXTREME,
+                    m_monitor_enabled=True,
                 ),
             )
             try:
@@ -115,9 +115,9 @@ class TestBufferSizePresets:
 
                 reconf = engine.m_reconfigure(
                     AudioEngineConfig(
-                        input_device_index=1,
-                        buffer_size=BufferSizePreset.MAX_STABILITY,
-                        monitor_enabled=True,
+                        m_input_device_index=1,
+                        m_buffer_size=BufferSizePreset.MAX_STABILITY,
+                        m_monitor_enabled=True,
                     )
                 )
                 assert reconf.m_is_ok()

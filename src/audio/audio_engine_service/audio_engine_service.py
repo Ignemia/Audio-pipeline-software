@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import threading
 import time
+from dataclasses import replace
 
 import numpy as np
 
@@ -70,7 +71,7 @@ class AudioEngineService:
             block_size = self.__m_config.m_get_buffer_size_samples()
             self.__m_loopback: LoopbackReferenceService = (
                 loopback_service
-                or LoopbackReferenceService(None, self.__m_config.m_get_sample_rate(), block_size)
+                or LoopbackReferenceService(None, self.__m_config.m_sample_rate, block_size)
             )
             self.__m_loopback_target: LoopbackTarget = LoopbackTarget(
                 self.__m_loopback.m_get_active_endpoint_id(), self.__m_loopback.m_is_enabled()
@@ -80,8 +81,8 @@ class AudioEngineService:
             self.__m_in_ring: SpscRingBuffer = Audio_Ensure_Input_Ring(None, block_size)
             self.__m_input_overflows: int = 0
             self.__m_resampler: StreamingResampler = StreamingResampler(
-                src_rate=self.__m_config.m_get_input_sample_rate(),
-                dst_rate=self.__m_config.m_get_sample_rate(),
+                src_rate=self.__m_config.m_input_sample_rate,
+                dst_rate=self.__m_config.m_sample_rate,
             )
             self.__m_scratch_in: np.ndarray = np.zeros(block_size, dtype=np.float32)
             self.__m_scratch_ref: np.ndarray = np.zeros(block_size * 2, dtype=np.float32)
@@ -247,7 +248,7 @@ class AudioEngineService:
         """Toggle live browser page monitoring without restarting mic stream."""
         try:
             with self.__m_lifecycle_lock:
-                self.__m_config = self.__m_config.m_with_monitoring(enabled)
+                self.__m_config = replace(self.__m_config, m_monitor_enabled=enabled)
                 if enabled:
                     self.__m_browser_stream.m_flush_ring()
                 else:
@@ -307,8 +308,8 @@ class AudioEngineService:
                     self.__m_status = AudioEngineStatus.ERROR
                     return prepared
                 open_res = self.__m_stream_factory.m_open_input_stream(
-                    device_index=config.m_get_input_device_index(),
-                    sample_rate=config.m_get_input_sample_rate(),
+                    device_index=config.m_input_device_index,
+                    sample_rate=config.m_input_sample_rate,
                     block_size=config.m_get_buffer_size_samples(),
                     callback=self.__m_on_input_callback,
                 )

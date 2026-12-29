@@ -95,7 +95,7 @@ class TestEngineFailedStarts:
                 AudioEngineConstants.MSG_SAMPLE_RATE_BOUNDS,
             ),
             (
-                AudioEngineConfig(MIC_INDEX, input_sample_rate=BAD_RATE),
+                AudioEngineConfig(MIC_INDEX, m_input_sample_rate=BAD_RATE),
                 AudioEngineConstants.MSG_INPUT_RATE_BOUNDS,
             ),
         ],
@@ -131,7 +131,7 @@ class TestEngineFailedStarts:
 
             stack.m_factory.m_fail_device_indices.clear()
             assert stack.m_engine.m_start().m_is_ok()
-            assert stack.m_engine.m_get_config().m_get_input_device_index() == MIC_INDEX
+            assert stack.m_engine.m_get_config().m_input_device_index == MIC_INDEX
             assert stack.m_stream().m_is_active()
         except Exception:
             raise

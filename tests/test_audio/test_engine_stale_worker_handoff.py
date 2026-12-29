@@ -39,7 +39,7 @@ class TestEngineStaleWorkerHandoff:
                 assert executor.m_is_attached_worker(old_worker)
 
                 assert engine.m_start().m_is_err()
-                assert engine.m_reconfigure(AudioEngineConfig(input_device_index=1)).m_is_err()
+                assert engine.m_reconfigure(AudioEngineConfig(m_input_device_index=1)).m_is_err()
                 assert engine.m_get_status() == AudioEngineStatus.ERROR
                 assert engine.m_worker_thread is old_worker
 
@@ -129,7 +129,7 @@ class TestEngineStaleWorkerHandoff:
             engine = stack.m_engine
             worker = engine.m_worker_thread
             assert worker is not None
-            new_cfg = AudioEngineConfig(input_device_index=2)
+            new_cfg = AudioEngineConfig(m_input_device_index=2)
             try:
                 assert engine.m_reconfigure(new_cfg).m_is_err()
                 assert engine.m_reconfigure(new_cfg).m_is_err()
@@ -138,7 +138,7 @@ class TestEngineStaleWorkerHandoff:
                 worker.join(timeout=EngineCommandTestConstants.WAIT_S)
                 assert engine.m_reconfigure(new_cfg).m_is_ok()
                 assert engine.m_is_running()
-                assert engine.m_get_config().m_get_input_device_index() == 2
+                assert engine.m_get_config().m_input_device_index == 2
             finally:
                 gate.set()
                 assert engine.m_stop().m_is_ok()
@@ -158,11 +158,11 @@ class TestEngineStaleWorkerHandoff:
             worker = engine.m_worker_thread
             assert worker is not None
             try:
-                assert engine.m_reconfigure(AudioEngineConfig(input_device_index=2)).m_is_err()
+                assert engine.m_reconfigure(AudioEngineConfig(m_input_device_index=2)).m_is_err()
                 gate.set()
                 worker.join(timeout=EngineCommandTestConstants.WAIT_S)
                 assert engine.m_stop().m_is_ok()
-                assert engine.m_reconfigure(AudioEngineConfig(input_device_index=2)).m_is_ok()
+                assert engine.m_reconfigure(AudioEngineConfig(m_input_device_index=2)).m_is_ok()
                 assert engine.m_get_status() == AudioEngineStatus.STOPPED
             finally:
                 gate.set()

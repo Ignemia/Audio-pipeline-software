@@ -43,7 +43,7 @@ class TestMicrophoneOpenFailureApi:
             assert code == 500
             assert OPEN_ERROR.format(index=OTHER_MIC_INDEX) in reply["message"]
             assert h.m_engine.m_is_running()
-            assert h.m_engine.m_get_config().m_get_input_device_index() == h.MIC_INDEX
+            assert h.m_engine.m_get_config().m_input_device_index == h.MIC_INDEX
             stream = h.m_stream_factory.m_last_stream
             assert stream is not None and stream.m_is_active()
             assert h.m_request_json("GET", "/api/settings")[1]["data"]["settings"] == saved_before
@@ -69,7 +69,7 @@ class TestMicrophoneOpenFailureApi:
             code, reply = h.m_request_json("PUT", "/api/global", choice)
 
             assert code == 404 and str(next(iter(choice.values()))) in reply["message"]
-            assert h.m_engine.m_get_config().m_equals_engine_settings(config)
+            assert h.m_engine.m_get_config() == config
             assert h.m_request_json("GET", "/api/settings")[1]["data"]["settings"] == saved_before
         except Exception:
             raise
@@ -128,7 +128,7 @@ class TestMicrophoneOpenFailureApi:
             code, reply = h.m_request_json("POST", "/api/recordings/start", {})
             assert (code, reply["message"]) == (REFUSED, RecorderConstants.MSG_ALREADY_RECORDING)
             assert h.m_recorder.m_is_recording()
-            assert h.m_engine.m_get_config().m_is_monitor_enabled()
+            assert h.m_engine.m_get_config().m_monitor_enabled
 
             code, stopped = h.m_request_json("POST", "/api/recordings/stop", {})
             assert code == 200
@@ -148,7 +148,7 @@ class TestMicrophoneOpenFailureApi:
 
             assert code == 500
             assert OPEN_ERROR.format(index=h.MIC_INDEX) in reply["message"]
-            assert h.m_engine.m_get_config().m_is_monitor_enabled() is False
+            assert h.m_engine.m_get_config().m_monitor_enabled is False
             assert h.m_engine.m_is_running() is False
         except Exception:
             raise

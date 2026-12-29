@@ -110,7 +110,7 @@ class ApplicationLauncher:
                     "engine": self.__m_engine.m_get_config().m_to_dict(),
                     "test_env": self.__m_options.m_is_test_env(),
                 },
-                lambda: self.__m_engine.m_get_config().m_get_sample_rate(),
+                lambda: self.__m_engine.m_get_config().m_sample_rate,
                 self.__m_api.m_router,
                 self.__m_api.m_origin_guard,
             )

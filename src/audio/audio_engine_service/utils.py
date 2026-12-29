@@ -69,8 +69,8 @@ def Audio_Process_Engine_Block(
         total_ns = time.perf_counter_ns() - t_start
         monitor_buf = block_out.m_get_monitor_buffer()
 
-        monitor_on = cfg.m_is_monitor_enabled()
-        target = cfg.m_get_monitor_target()
+        monitor_on = cfg.m_monitor_enabled
+        target = cfg.m_monitor_target
         # D6 (Task 21-002A): recording, browser monitor and hardware outputs run concurrently.
         if recorder is not None and recorder.m_is_recording():
             recorder.m_push_aligned_pair(raw_norm, monitor_buf)
@@ -172,9 +172,9 @@ def Audio_Reset_Engine_Buffers(
     is logged and stops nothing: a dead microphone would be worse than one bad filter.
     """
     block_size = cfg.m_get_buffer_size_samples()
-    sample_rate = cfg.m_get_sample_rate()
+    sample_rate = cfg.m_sample_rate
     try:
-        converted = resampler.m_configure(cfg.m_get_input_sample_rate(), sample_rate)
+        converted = resampler.m_configure(cfg.m_input_sample_rate, sample_rate)
         if converted.m_is_err():
             raise RuntimeError(converted.m_get_message())
         sized_ring = Audio_Ensure_Input_Ring(in_ring, block_size)
@@ -191,13 +191,13 @@ def Audio_Reset_Engine_Buffers(
         telemetry.m_update_stream_timing(sample_rate=sample_rate, buffer_size=block_size)
         if recorder is not None:
             # A block of a slow microphone grows on its way to the engine rate.
-            block_frames = math.ceil(block_size * sample_rate / cfg.m_get_input_sample_rate())
+            block_frames = math.ceil(block_size * sample_rate / cfg.m_input_sample_rate)
             recorder.m_set_stream_format(sample_rate, block_frames)
         return (sized_ring, scratch_in, scratch_ref)
     except Exception as exc:
         raise RuntimeError(
             AudioEngineConstants.MSG_NOT_PREPARED.format(
-                input_rate=cfg.m_get_input_sample_rate(), rate=sample_rate, reason=exc
+                input_rate=cfg.m_input_sample_rate, rate=sample_rate, reason=exc
             )
         ) from exc
     finally:

@@ -87,7 +87,7 @@ class TestEngineMicrophoneLifecycle:
             assert first.m_closed and refused.m_closed
             assert again.m_is_active()
             assert stack.m_engine.m_get_status() == AudioEngineStatus.RUNNING
-            assert stack.m_engine.m_get_config().m_get_input_device_index() == 1
+            assert stack.m_engine.m_get_config().m_input_device_index == 1
             assert self.c_IsHeard(stack)
         except Exception:
             raise

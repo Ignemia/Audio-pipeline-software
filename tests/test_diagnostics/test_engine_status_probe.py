@@ -214,7 +214,7 @@ class TestEngineStatusProbe:
             ("m_status", AudioEngineStatus.ERROR, "engine status RUNNING -> ERROR", True),
             (
                 "m_config",
-                AudioEngineConfig(monitor_enabled=True),
+                AudioEngineConfig(m_monitor_enabled=True),
                 "engine configuration changed",
                 False,
             ),

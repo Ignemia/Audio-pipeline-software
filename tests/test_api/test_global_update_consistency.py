@@ -68,7 +68,7 @@ class TestGlobalUpdateConsistency:
         """Verify buffer-size engine config rolls back cleanly on downstream node apply timeout."""
         g = GlobalConsistencyHarness(tmp_path, FailingCommandExecutor())
         try:
-            buffer_before = g.m_harness.m_engine.m_get_config().m_get_buffer_size_preset()
+            buffer_before = g.m_harness.m_engine.m_get_config().m_buffer_size
             assert buffer_before != GlobalConsistencyConstants.NEW_BUFFER
             mode_before = g.m_persisted_mode()
 
@@ -81,7 +81,7 @@ class TestGlobalUpdateConsistency:
 
             assert res.m_is_err()
             assert (
-                g.m_harness.m_engine.m_get_config().m_get_buffer_size_preset() == buffer_before
+                g.m_harness.m_engine.m_get_config().m_buffer_size == buffer_before
             )
             assert g.m_persisted_mode() == mode_before
         except Exception:
@@ -129,7 +129,7 @@ class TestGlobalUpdateConsistency:
                     )
 
                     assert res.m_is_ok(), res.m_get_message()
-                    opened = g.m_harness.m_engine.m_get_config().m_get_input_device_index()
+                    opened = g.m_harness.m_engine.m_get_config().m_input_device_index
                     assert opened is not None
                     assert by_index[opened] == by_index[picked]
                     assert g.m_persisted_device_name() == by_index[picked]

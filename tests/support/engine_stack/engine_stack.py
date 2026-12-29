@@ -53,7 +53,7 @@ class EngineStack:
                 recorder=DualTrackRecorderService(storage_dir=tmp_path, environment_mode=None),
                 loopback_service=LoopbackReferenceService(factory=MockLoopbackFactory()),
                 stream_factory=self.m_factory,
-                config=AudioEngineConfig(input_device_index=1),
+                config=AudioEngineConfig(m_input_device_index=1),
             )
         except Exception:
             raise

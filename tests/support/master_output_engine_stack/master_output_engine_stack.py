@@ -62,7 +62,7 @@ class MasterOutputEngineStack:
                 loopback_service=LoopbackReferenceService(factory=MockLoopbackFactory()),
                 stream_factory=self.m_factory,
                 config=AudioEngineConfig(
-                    input_device_index=1, monitor_enabled=True, monitor_target=target
+                    m_input_device_index=1, m_monitor_enabled=True, m_monitor_target=target
                 ),
             )
             bus = self.m_engine.m_output_bus

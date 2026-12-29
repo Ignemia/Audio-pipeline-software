@@ -137,7 +137,7 @@ class TestOutputRoutingSync:
                 assert kept.m_get_master_output_device() == CABLE
                 assert kept.m_get_monitor_output_target() == MonitorOutputTarget.HARDWARE_DEVICE
                 assert routing.m_get_monitor_device_name() == PHONES
-                assert rig.m_engine.m_get_config().m_get_monitor_target() == (
+                assert rig.m_engine.m_get_config().m_monitor_target == (
                     MonitorOutputTarget.HARDWARE_DEVICE
                 )
                 assert len(rig.m_factory.m_output_opens) == opens
@@ -165,7 +165,7 @@ class TestOutputRoutingSync:
                 assert state == OutputSinkState.NONE.value
                 state = self.s_Sink(rig, OutputSinkJsonKeys.MONITOR)[OutputSinkJsonKeys.STATE]
                 assert state == OutputSinkState.NONE.value
-                assert rig.m_engine.m_get_config().m_get_monitor_target() == (
+                assert rig.m_engine.m_get_config().m_monitor_target == (
                     MonitorOutputTarget.BROWSER_PAGE
                 )
             finally:
@@ -196,7 +196,7 @@ class TestOutputRoutingSync:
                 assert master[OutputSinkJsonKeys.DEVICE] == CABLE
                 device = self.s_Sink(rig, OutputSinkJsonKeys.MONITOR)[OutputSinkJsonKeys.DEVICE]
                 assert device == PHONES
-                assert rig.m_engine.m_get_config().m_get_monitor_target() == (
+                assert rig.m_engine.m_get_config().m_monitor_target == (
                     MonitorOutputTarget.HARDWARE_DEVICE
                 )
             finally:

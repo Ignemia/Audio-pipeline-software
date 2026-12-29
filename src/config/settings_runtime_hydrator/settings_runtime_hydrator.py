@@ -1,6 +1,7 @@
 """Applies a UserSettingsDocument onto live discovery, graph, pipeline, and engine services."""
 
 from collections.abc import Callable
+from dataclasses import replace
 
 from src.audio import (
     AudioEngineService,
@@ -335,17 +336,18 @@ class SettingsRuntimeHydrator:
                         )
 
             cur_engine_cfg = self.__m_engine.m_get_config()
-            target_monitor = cur_engine_cfg.m_is_monitor_enabled() if preserve_monitor else False
-            engine_cfg = cur_engine_cfg.m_with(
-                input_device_index=dev_idx,
-                sample_rate=global_cfg.m_get_sample_rate(),
-                input_sample_rate=in_rate,
-                buffer_size=effective_buffer,
-                monitor_target=global_cfg.m_get_output_routing().m_get_monitor_output_target(),
-                monitor_enabled=target_monitor,
+            target_monitor = cur_engine_cfg.m_monitor_enabled if preserve_monitor else False
+            engine_cfg = replace(
+                cur_engine_cfg,
+                m_input_device_index=dev_idx,
+                m_sample_rate=global_cfg.m_get_sample_rate(),
+                m_input_sample_rate=in_rate,
+                m_buffer_size=effective_buffer,
+                m_monitor_target=global_cfg.m_get_output_routing().m_get_monitor_output_target(),
+                m_monitor_enabled=target_monitor,
             )
             engine_applied = True
-            if not engine_cfg.m_equals_engine_settings(cur_engine_cfg):
+            if engine_cfg != cur_engine_cfg:
                 reconf_res = self.__m_engine.m_reconfigure_saved(engine_cfg)
                 engine_applied = reconf_res.m_is_ok()
                 if reconf_res.m_is_err():

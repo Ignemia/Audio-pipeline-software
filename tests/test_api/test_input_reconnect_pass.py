@@ -73,7 +73,7 @@ class TestInputReconnectPass:
             assert self.s_LoseMic(rig)
             assert rig.m_engine.m_get_status() == AudioEngineStatus.INPUT_LOST
             assert rig.m_pass.m_run() == 1  # reopens the microphone it remembered
-            index = rig.m_engine.m_get_config().m_get_input_device_index()
+            index = rig.m_engine.m_get_config().m_input_device_index
             assert index is not None
             device = rig.m_discovery.m_find_device_by_index(index).m_get_data()
             assert device is not None and device.m_name == MicReconnectRig.MIC_NAME
@@ -108,7 +108,7 @@ class TestInputReconnectPass:
             new_idx = rig.m_replug_shifted()
             assert rig.m_pass.m_run() == 1
             assert rig.m_engine.m_get_status() == AudioEngineStatus.RUNNING
-            assert rig.m_engine.m_get_config().m_get_input_device_index() == new_idx
+            assert rig.m_engine.m_get_config().m_input_device_index == new_idx
             assert rig.m_feed_block()
             assert rig.m_pass.m_run() == 0
         except Exception:
@@ -162,14 +162,14 @@ class TestInputReconnectPass:
                 for d in rig.m_discovery.m_get_input_devices()
                 if d.m_name != MicReconnectRig.MIC_NAME
             )
-            cfg = AudioEngineConfig(input_device_index=other.m_index)
+            cfg = AudioEngineConfig(m_input_device_index=other.m_index)
             assert rig.m_engine.m_reconfigure(cfg).m_is_ok()
             assert rig.m_feed_block()
             assert rig.m_pass.m_run() == 0
             rig.m_engine.m_stop(AudioEngineStatus.INPUT_LOST)
             assert rig.m_pass.m_run() == 1
             assert rig.m_engine.m_is_running()
-            current = rig.m_engine.m_get_config().m_get_input_device_index()
+            current = rig.m_engine.m_get_config().m_input_device_index
             assert current is not None
             found = rig.m_discovery.m_find_device_by_index(current).m_get_data()
             assert found is not None and found.m_name == other.m_name
@@ -204,7 +204,7 @@ class TestInputReconnectPass:
                 for d in rig.m_discovery.m_get_input_devices()
                 if d.m_name != MicReconnectRig.MIC_NAME
             )
-            cfg = AudioEngineConfig(input_device_index=other.m_index)
+            cfg = AudioEngineConfig(m_input_device_index=other.m_index)
             engine = rig.m_engine
             change = engine.m_reconfigure_saved if is_saved else engine.m_reconfigure
             assert change(cfg).m_get_data() == ReconfigureOutcome.DEFERRED
@@ -213,7 +213,7 @@ class TestInputReconnectPass:
             worker.join(timeout=EngineCommandTestConstants.WAIT_S)
             assert rig.m_pass.m_run() == 1
             assert rig.m_engine.m_is_running()
-            index = rig.m_engine.m_get_config().m_get_input_device_index()
+            index = rig.m_engine.m_get_config().m_input_device_index
             assert index is not None
             device = rig.m_discovery.m_find_device_by_index(index).m_get_data()
             assert device is not None
@@ -254,10 +254,10 @@ class TestInputReconnectPass:
         rig = MicReconnectRig(tmp_path)
         try:
             assert rig.m_engine.m_start().m_is_ok() and rig.m_feed_block()
-            old_index = rig.m_engine.m_get_config().m_get_input_device_index()
+            old_index = rig.m_engine.m_get_config().m_input_device_index
             rig.m_pass.m_run_refresh(self.c_Scan(rig, "shift" if change == "shift" else "same"))
             assert rig.m_engine.m_get_status() == AudioEngineStatus.RUNNING
-            index = rig.m_engine.m_get_config().m_get_input_device_index()
+            index = rig.m_engine.m_get_config().m_input_device_index
             assert index is not None and (index != old_index) is (change == "shift")
             found = rig.m_discovery.m_find_device_by_index(index).m_get_data()
             assert found is not None and found.m_name == MicReconnectRig.MIC_NAME
@@ -286,7 +286,7 @@ class TestInputReconnectPass:
                 """Open and save the other microphone while the devices are scanned."""
                 try:
                     found = rig.m_discovery.m_restart_backend_and_scan()
-                    cfg = AudioEngineConfig(input_device_index=other.m_index)
+                    cfg = AudioEngineConfig(m_input_device_index=other.m_index)
                     assert rig.m_engine.m_reconfigure(cfg).m_is_ok()
                     patch: dict[str, object] = {"input_device_name": other.m_name}
                     assert rig.m_store.m_update_document(
@@ -300,7 +300,7 @@ class TestInputReconnectPass:
 
             rig.m_pass.m_run_refresh(Choose_During_Scan)
             assert rig.m_engine.m_is_running()
-            index = rig.m_engine.m_get_config().m_get_input_device_index()
+            index = rig.m_engine.m_get_config().m_input_device_index
             assert index is not None
             device = rig.m_discovery.m_find_device_by_index(index).m_get_data()
             assert device is not None and device.m_name == other.m_name
@@ -333,7 +333,7 @@ class TestInputReconnectPass:
             assert rig.m_pass.m_run() == 1 and not rig.m_engine.m_is_running()
             rig.m_pass.m_run_refresh(self.c_Scan(rig, "shift"))
             assert rig.m_engine.m_is_running() and rig.m_feed_block()
-            index = rig.m_engine.m_get_config().m_get_input_device_index()
+            index = rig.m_engine.m_get_config().m_input_device_index
             assert index is not None
             found = rig.m_discovery.m_find_device_by_index(index).m_get_data()
             assert found is not None and found.m_name == MicReconnectRig.MIC_NAME
@@ -373,25 +373,25 @@ class TestInputReconnectPass:
         try:
             assert rig.m_engine.m_start().m_is_ok()
             old_config = rig.m_engine.m_get_config()
-            old_index = old_config.m_get_input_device_index()
+            old_index = old_config.m_input_device_index
             assert old_index is not None
             refused = rig.m_stack.m_factory.m_fail_device_indices
             refused.update((old_index, 2))
 
-            res = rig.m_engine.m_reconfigure(AudioEngineConfig(input_device_index=2))
+            res = rig.m_engine.m_reconfigure(AudioEngineConfig(m_input_device_index=2))
 
             assert res.m_is_err()
             assert res.m_get_data() == ReconfigureOutcome.STOPPED
             assert res.m_get_message().startswith(AudioEngineConstants.MSG_ROLLBACK_FAILED)
             assert rig.m_engine.m_get_status() == AudioEngineStatus.INPUT_LOST
-            assert rig.m_engine.m_get_config().m_equals_engine_settings(old_config)
+            assert rig.m_engine.m_get_config() == old_config
             assert rig.m_pass.m_run() == 1
             assert rig.m_engine.m_get_status() == AudioEngineStatus.INPUT_LOST
 
             refused.clear()
             assert rig.m_pass.m_run() == 1
             assert rig.m_engine.m_is_running()
-            assert rig.m_engine.m_get_config().m_get_input_device_index() == old_index
+            assert rig.m_engine.m_get_config().m_input_device_index == old_index
         except Exception:
             raise
         finally:

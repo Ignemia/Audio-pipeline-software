@@ -73,7 +73,7 @@ class OutputRoutingRig:
                 browser_stream=self.m_browser_stream,
                 loopback_service=self.m_loopback_service,
                 stream_factory=self.m_factory,
-                config=AudioEngineConfig(input_device_index=1),
+                config=AudioEngineConfig(m_input_device_index=1),
             )
             self.m_store: PipelineStateStoreService = PipelineStateStoreService(
                 repository=InMemorySettingsRepository(), debounce_sec=0.01
