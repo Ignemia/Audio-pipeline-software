@@ -14,6 +14,7 @@ from src.dsp_nodes.denoise import (
     DenoiseParamKeys,
 )
 from src.dsp_nodes.denoise.denoise_engine_switch import DenoiseEngineSwitch
+from src.dsp_nodes.denoise.denoise_stream_aligner import DenoiseStreamAligner
 from tests.support.denoise_harness import DenoiseHarness
 from tests.support.fake_denoise_engine import FakeDenoiseEngine
 from tests.support.fake_denoise_engine_factory import FakeDenoiseEngineFactory
@@ -54,6 +55,37 @@ class TestAudioRestart:
             raise
         finally:
             pass
+
+    def test_a_load_that_ends_during_a_rate_change_stays_switched_in(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """A device change can fall into the last moment of a load."""
+        node = self.m_make()
+        racers: list[threading.Thread] = []
+        set_rate = DenoiseStreamAligner.m_set_sample_rate
+
+        def Racing_Rate(stream: DenoiseStreamAligner, *args: Any) -> bool:
+            """Let the load end while the node takes the new rate."""
+            try:
+                if not racers:
+                    racers.append(threading.Thread(target=node.m_load_engine))
+                    racers[0].start()
+                    racers[0].join(0.5)
+                return set_rate(stream, *args)
+            except Exception:
+                raise
+            finally:
+                pass
+
+        try:
+            monkeypatch.setattr(DenoiseStreamAligner, "m_set_sample_rate", Racing_Rate)
+            assert node.m_set_sample_rate(44100).m_is_ok()
+            racers[0].join(TIMEOUT_S)
+            assert node.m_get_latency_samples() > 0  # 0: loaded, but left switched off for good
+        except Exception:
+            raise
+        finally:
+            node.m_stop_async_worker()
 
     def test_preview_works_again_after_audio_restarts(self) -> None:
         """The graph keeps its preview copy, so the node has to start it again."""

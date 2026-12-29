@@ -32,7 +32,8 @@ class DenoiseEngineSwitch:
             self.__m_preview_model: str = ""  # set: the node is a preview copy
             self.__m_ready: bool = False
             self.__m_async: bool = False
-            self.__m_lock: threading.Lock = threading.Lock()  # guards ready against async
+            # guards ready against audio starting and against a rate change
+            self.__m_lock: threading.Lock = threading.Lock()
         except Exception as exc:
             raise RuntimeError("Failed to initialize DenoiseEngineSwitch") from exc
         finally:
@@ -131,12 +132,24 @@ class DenoiseEngineSwitch:
         finally:
             pass
 
-    def m_switch_in(self) -> bool:
-        """An engine is loaded: size the node, start the worker when audio runs, switch it in."""
+    def m_get_lock(self) -> threading.Lock:
+        """While it is held no engine is switched in. Never taken on the audio thread."""
         try:
-            if not self.__m_prepare():
-                return False
+            return self.__m_lock
+        except Exception as exc:
+            raise RuntimeError("The switch lock is unavailable") from exc
+        finally:
+            pass
+
+    def m_switch_in(self) -> bool:
+        """An engine is loaded: size the node, start the worker when audio runs, switch it in.
+
+        All of it under the lock, so a rate change comes before or after, never in between.
+        """
+        try:
             with self.__m_lock:
+                if not self.__m_prepare():
+                    return False
                 if self.__m_async:
                     started = self.__m_worker.m_start()
                     if started.m_is_err():

@@ -99,7 +99,7 @@ class DenoiseNode(
                 self.__m_worker, self.__m_loader, self.m_parameters, self.__m_size_for_engine
             )
             self.__m_rate_change: DenoiseRateChange = DenoiseRateChange(
-                self.__m_worker, self.__m_loader, self.__m_take_rate, self.__m_switch.m_switch_in
+                self.__m_worker, self.__m_loader, self.__m_take_rate, self.__m_switch
             )
             self.__m_previews: DenoisePreviewCopies = DenoisePreviewCopies(self.__m_build_preview)
             self.__m_stream.m_apply_mix(self.m_parameters)
@@ -158,7 +158,7 @@ class DenoiseNode(
     def m_set_sample_rate(self, sample_rate: int) -> ServiceResult[bool]:
         """Rebuild the resamplers and fades; the engine stays loaded."""
         try:
-            return self.__m_rate_change.m_change(sample_rate, self.__m_switch.m_is_ready())
+            return self.__m_rate_change.m_change(sample_rate)
         except Exception as exc:
             return ServiceResult.s_Err(str(exc), StatusCode.ERROR, False)
         finally:
