@@ -4,9 +4,11 @@
 import { computed, ref } from 'vue';
 import { TEST_ENVIRONMENT_TAG } from '../constants/testEnvironment';
 import { NO_RECORDINGS_TEXT } from '../constants/toastConstants';
+import { comparePlayer } from '../review/comparePlayer';
 import { ReviewConstants } from '../review/ReviewConstants';
-import { missingTakeReason, review, setActiveTrack, setVolume, stopPlayback, toggleLoop, togglePlay } from '../review/reviewController';
 import { isTestTake } from '../review/reviewFormat';
+import { review } from '../review/reviewState';
+import { missingTakeReason } from '../review/takeLibrary';
 import { heardNameOf } from '../workstation/auditionLabel';
 import { tabPanelAttrs } from '../workstation/tabStep';
 import { isNarrowCompare, isSplitCompare } from '../workstation/windowLayout';
@@ -58,25 +60,25 @@ const panelOf = (id: ReviewPart): Record<string, string> => tabPanelAttrs(isSpli
 
       <section v-show="shows('sound')" id="review-panel-transport" class="ra-transport-bar" v-bind="panelOf('sound')">
         <div class="ra-transport-controls">
-          <button id="btn-play" type="button" class="ra-t-btn ra-t-btn--primary" @click="togglePlay()">
+          <button id="btn-play" type="button" class="ra-t-btn ra-t-btn--primary" @click="comparePlayer.togglePlay()">
             <svg aria-hidden="true" width="10" height="10" viewBox="0 0 10 10" fill="currentColor"><path :d="review.isPlaying ? 'M2 1h2v8H2zM6 1h2v8H6z' : 'M2 1l7 4-7 4z'"></path></svg><span>{{ review.isPlaying ? 'Pause' : 'Play' }}</span>
           </button>
-          <button id="btn-stop" type="button" class="ra-t-btn" @click="stopPlayback(true)">
+          <button id="btn-stop" type="button" class="ra-t-btn" @click="comparePlayer.stop(true)">
             <svg aria-hidden="true" width="10" height="10" viewBox="0 0 10 10" fill="currentColor"><path d="M1.5 1.5h7v7h-7z"></path></svg><span>Stop</span>
           </button>
-          <button id="btn-loop" type="button" class="ra-t-btn" :class="{ 'is-on': review.isLooping }" :aria-pressed="review.isLooping" @click="toggleLoop()">
+          <button id="btn-loop" type="button" class="ra-t-btn" :class="{ 'is-on': review.isLooping }" :aria-pressed="review.isLooping" @click="comparePlayer.toggleLoop()">
             <svg aria-hidden="true" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M17 3l4 4-4 4M3 11V9a2 2 0 0 1 2-2h16M7 21l-4-4 4-4M21 13v2a2 2 0 0 1-2 2H3"></path></svg><span>Loop: {{ review.isLooping ? 'ON' : 'OFF' }}</span>
           </button>
         </div>
 
         <div class="ra-ab-switcher">
-          <button id="btn-listen-a" type="button" class="ra-ab-btn" :class="{ 'is-active-a': isA }" :aria-pressed="isA" @click="setActiveTrack(ReviewConstants.TRACK_A)">A · Raw Mic Input</button>
-          <button id="btn-listen-b" type="button" class="ra-ab-btn" :class="{ 'is-active-b': !isA }" :aria-pressed="!isA" :title="target" @click="setActiveTrack(ReviewConstants.TRACK_B)">B · {{ target }}</button>
+          <button id="btn-listen-a" type="button" class="ra-ab-btn" :class="{ 'is-active-a': isA }" :aria-pressed="isA" @click="comparePlayer.setActiveTrack(ReviewConstants.TRACK_A)">A · Raw Mic Input</button>
+          <button id="btn-listen-b" type="button" class="ra-ab-btn" :class="{ 'is-active-b': !isA }" :aria-pressed="!isA" :title="target" @click="comparePlayer.setActiveTrack(ReviewConstants.TRACK_B)">B · {{ target }}</button>
         </div>
 
         <label class="ra-vol-wrap">
           <span>Volume</span>
-          <input id="vol-slider" type="range" min="0" max="1.5" step="0.02" :value="review.volume" title="Volume of the playback" aria-label="Volume of the playback" @input="setVolume(($event.target as HTMLInputElement).value)">
+          <input id="vol-slider" type="range" min="0" max="1.5" step="0.02" :value="review.volume" title="Volume of the playback" aria-label="Volume of the playback" @input="comparePlayer.setVolume(($event.target as HTMLInputElement).value)">
         </label>
       </section>
 

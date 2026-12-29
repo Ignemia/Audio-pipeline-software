@@ -1,8 +1,9 @@
 <script setup lang="ts">
 // The saved takes of Compare.
 import { TEST_ENVIRONMENT_TAG } from '../constants/testEnvironment';
-import { deleteTake, refreshTakes, review, selectTake } from '../review/reviewController';
 import { formatCreated, formatTime, isTestTake, micNameOf } from '../review/reviewFormat';
+import { review } from '../review/reviewState';
+import { deleteTake, refreshTakes, selectTake } from '../review/takeLibrary';
 import { heardNameOf } from '../workstation/auditionLabel';
 import { formatSampleRate } from '../workstation/deviceText';
 import { NO_RECORDINGS_TEXT } from '../constants/toastConstants';

@@ -3,21 +3,10 @@ import assert from 'node:assert/strict';
 import { API_PATHS } from '../src/constants/apiPaths.ts';
 import { beforeEach, test } from 'node:test';
 import { ReviewConstants as RC } from '../src/review/ReviewConstants.ts';
-import {
-  deleteTake,
-  getDurationSec,
-  missingTakeReason,
-  onReviewKeydown,
-  refreshTakes,
-  releaseAudio,
-  review,
-  seekTo,
-  selectTake,
-  setActiveTrack,
-  setVolume,
-  toggleLoop,
-  togglePlay,
-} from '../src/review/reviewController.ts';
+import { comparePlayer } from '../src/review/comparePlayer.ts';
+import { onReviewKeydown } from '../src/review/reviewKeys.ts';
+import { review } from '../src/review/reviewState.ts';
+import { deleteTake, leaveCompare, missingTakeReason, refreshTakes, selectTake } from '../src/review/takeLibrary.ts';
 
 const calls: string[] = [];
 /** A gain stage that keeps the value it was last set to and where it leads. */
@@ -102,10 +91,10 @@ const emptyTakes = globalThis.fetch;
 
 // Every test starts as the first one does: nothing loaded, a sound device that runs, nothing recorded.
 beforeEach(() => {
-  releaseAudio();
+  leaveCompare();
   if (context) context.state = 'running';
   globalThis.fetch = emptyTakes;
-  setVolume('1.0');
+  comparePlayer.setVolume('1.0');
   Object.assign(review, { isLooping: false, activeTrack: RC.TRACK_A, takes: [], loadError: false, isListed: false });
   calls.length = 0;
   activeSources.length = 0;
@@ -113,17 +102,17 @@ beforeEach(() => {
 
 test('leaving Compare frees both tracks and suspends the sound device', async () => {
   await selectTake(TAKE);
-  assert.equal(getDurationSec(), 2);
-  releaseAudio();
-  assert.equal(getDurationSec(), 0);
+  assert.equal(comparePlayer.getDurationSec(), 2);
+  leaveCompare();
+  assert.equal(comparePlayer.getDurationSec(), 0);
   assert.deepEqual(calls, ['suspend']);
 });
 
 test('a take still loading when Compare is left is dropped', async () => {
   const loading = selectTake(TAKE);
-  releaseAudio();
+  leaveCompare();
   assert.equal(await loading, false);
-  assert.equal(getDurationSec(), 0);
+  assert.equal(comparePlayer.getDurationSec(), 0);
 });
 
 test('the late answer of a take does not replace the one chosen after it', async () => {
@@ -136,13 +125,13 @@ test('the late answer of a take does not replace the one chosen after it', async
   await selectTake({ recording_id: 'b', raw_audio_url: '/raw', processed_audio_url: '/proc' });
   for (const answer of held) answer();
   assert.equal(await first, false);
-  assert.equal(getDurationSec(), 3);
+  assert.equal(comparePlayer.getDurationSec(), 3);
 });
 
 test('deleting the last take clears buffers and prevents playing deleted audio', async () => {
   globalThis.fetch = async () => okResponse(5);
   assert.equal(await selectTake(TAKE), true);
-  assert.equal(getDurationSec(), 5);
+  assert.equal(comparePlayer.getDurationSec(), 5);
 
   globalThis.fetch = async (url, init) => {
     if (init && init.method === 'DELETE') return { ok: true, status: 200 } as Response;
@@ -154,15 +143,15 @@ test('deleting the last take clears buffers and prevents playing deleted audio',
 
   assert.equal(await deleteTake(TAKE.recording_id), true);
   assert.equal(review.selectedTake, null);
-  assert.equal(getDurationSec(), 0);
+  assert.equal(comparePlayer.getDurationSec(), 0);
   assert.equal(review.durationSec, 0);
-  assert.equal(togglePlay(), false);
+  assert.equal(comparePlayer.togglePlay(), false);
 });
 
 test('deleting another take leaves the open one loaded and playing', async () => {
   globalThis.fetch = async () => okResponse(5);
   assert.equal(await selectTake(TAKE), true);
-  assert.equal(togglePlay(), true);
+  assert.equal(comparePlayer.togglePlay(), true);
 
   const fetched: string[] = [];
   globalThis.fetch = async (url, init) => {
@@ -173,7 +162,7 @@ test('deleting another take leaves the open one loaded and playing', async () =>
 
   assert.equal(await deleteTake('another'), true);
   assert.equal(review.isPlaying, true);
-  assert.equal(getDurationSec(), 5);
+  assert.equal(comparePlayer.getDurationSec(), 5);
   assert.deepEqual(fetched, [`${API_PATHS.recordings}/another`, API_PATHS.recordings]);
 });
 
@@ -181,17 +170,17 @@ test('switching takes clears prior buffers immediately before new buffers finish
   const pending: (() => void)[] = [];
   globalThis.fetch = async () => okResponse(4);
   assert.equal(await selectTake({ recording_id: 'first', raw_audio_url: '/a-raw', processed_audio_url: '/a-proc' }), true);
-  assert.equal(getDurationSec(), 4);
+  assert.equal(comparePlayer.getDurationSec(), 4);
 
   globalThis.fetch = async () => new Promise((resolve) => pending.push(() => resolve(okResponse(6))));
   const switching = selectTake({ recording_id: 'second', raw_audio_url: '/b-raw', processed_audio_url: '/b-proc' });
-  assert.equal(getDurationSec(), 0);
+  assert.equal(comparePlayer.getDurationSec(), 0);
   assert.equal(review.durationSec, 0);
-  assert.equal(togglePlay(), false);
+  assert.equal(comparePlayer.togglePlay(), false);
 
   for (const resolve of pending) resolve();
   assert.equal(await switching, true);
-  assert.equal(getDurationSec(), 6);
+  assert.equal(comparePlayer.getDurationSec(), 6);
 });
 
 test('rejected stale load from before leaving Compare does not wipe reloaded same take', async () => {
@@ -205,35 +194,35 @@ test('rejected stale load from before leaving Compare does not wipe reloaded sam
   };
 
   const firstLoad = selectTake(TAKE);
-  releaseAudio();
+  leaveCompare();
   attempt = 1;
   assert.equal(await selectTake(TAKE), true);
-  assert.equal(getDurationSec(), 9);
+  assert.equal(comparePlayer.getDurationSec(), 9);
 
   for (const reject of rejectFirst) reject(new Error('stale network failure'));
   assert.equal(await firstLoad, false);
-  assert.equal(getDurationSec(), 9);
+  assert.equal(comparePlayer.getDurationSec(), 9);
   assert.equal(review.durationSec, 9);
 });
 
 test('non-OK HTTP response fails take load and leaves buffers cleared', async () => {
   globalThis.fetch = async () => okResponse(4);
   assert.equal(await selectTake(TAKE), true);
-  assert.equal(getDurationSec(), 4);
+  assert.equal(comparePlayer.getDurationSec(), 4);
 
   globalThis.fetch = async (url) => {
     if (String(url).includes('/raw')) return { ok: false, status: 404, arrayBuffer: async () => new ArrayBuffer(0) } as Response;
     return okResponse(4);
   };
   assert.equal(await selectTake(TAKE), false);
-  assert.equal(getDurationSec(), 0);
+  assert.equal(comparePlayer.getDurationSec(), 0);
 
   globalThis.fetch = async (url) => {
     if (String(url).includes('/proc')) return { ok: false, status: 500, arrayBuffer: async () => new ArrayBuffer(0) } as Response;
     return okResponse(4);
   };
   assert.equal(await selectTake(TAKE), false);
-  assert.equal(getDurationSec(), 0);
+  assert.equal(comparePlayer.getDurationSec(), 0);
 });
 
 test('the A key chooses the raw track and is left to the browser', () => {
@@ -289,28 +278,28 @@ test('T toggles between Track A and Track B', () => {
 test('playback, seeking with clamping, and loop toggling stay synchronized', async () => {
   globalThis.fetch = async () => okResponse(10);
   assert.equal(await selectTake(TAKE), true);
-  assert.equal(getDurationSec(), 10);
+  assert.equal(comparePlayer.getDurationSec(), 10);
 
-  assert.equal(seekTo(3.5), true);
+  comparePlayer.seekTo(3.5);
   assert.equal(review.positionSec, 3.5);
-  assert.equal(seekTo(-2), true);
+  comparePlayer.seekTo(-2);
   assert.equal(review.positionSec, 0);
-  assert.equal(seekTo(99), true);
+  comparePlayer.seekTo(99);
   assert.equal(review.positionSec, 10);
 
-  assert.equal(seekTo(2.5), true);
-  assert.equal(togglePlay(), true);
+  comparePlayer.seekTo(2.5);
+  assert.equal(comparePlayer.togglePlay(), true);
   assert.equal(review.isPlaying, true);
   assert.equal(activeSources.length, 2);
   assert.equal(activeSources[0].startOffset, 2.5);
   assert.equal(activeSources[1].startOffset, 2.5);
 
-  assert.equal(toggleLoop(), true);
+  assert.equal(comparePlayer.toggleLoop(), true);
   assert.equal(review.isLooping, true);
   assert.equal(activeSources[0].loop, true);
   assert.equal(activeSources[1].loop, true);
 
-  assert.equal(togglePlay(), false);
+  assert.equal(comparePlayer.togglePlay(), false);
   assert.equal(review.isPlaying, false);
   assert.equal(activeSources[0].stopped, true);
   assert.equal(activeSources[1].stopped, true);
@@ -343,7 +332,7 @@ test('exactly the chosen track of the two is heard', async () => {
   review.activeTrack = RC.TRACK_B;
   globalThis.fetch = twoTracks;
   assert.equal(await selectTake(TAKE), true);
-  assert.equal(togglePlay(), true);
+  assert.equal(comparePlayer.togglePlay(), true);
   assert.equal(playing().length, 2);
   assert.deepEqual(audible(), [PROC_SEC]);
   press('a');
@@ -352,25 +341,25 @@ test('exactly the chosen track of the two is heard', async () => {
   assert.deepEqual(audible(), [PROC_SEC]);
   press('t');
   assert.deepEqual(audible(), [RAW_SEC]);
-  togglePlay();
-  setActiveTrack(RC.TRACK_B); // chosen while paused
-  togglePlay();
+  comparePlayer.togglePlay();
+  comparePlayer.setActiveTrack(RC.TRACK_B); // chosen while paused
+  comparePlayer.togglePlay();
   assert.deepEqual(audible(), [PROC_SEC]);
 });
 
 test('the position follows the sound clock, goes round with Loop and ends without it', async () => {
   globalThis.fetch = twoTracks;
   assert.equal(await selectTake(TAKE), true);
-  assert.equal(getDurationSec(), RAW_SEC, 'the shorter track sets the length');
-  seekTo(2);
+  assert.equal(comparePlayer.getDurationSec(), RAW_SEC, 'the shorter track sets the length');
+  comparePlayer.seekTo(2);
   let startedAt = context!.currentTime;
-  togglePlay();
+  comparePlayer.togglePlay();
   playFor(3, startedAt);
   near(review.positionSec, 5);
-  togglePlay();
+  comparePlayer.togglePlay();
   near(review.positionSec, 5);
   startedAt = context!.currentTime;
-  togglePlay();
+  comparePlayer.togglePlay();
   assert.deepEqual(playing().map((source) => source.startOffset.toFixed(3)), ['5.000', '5.000']);
   playFor(20, startedAt);
   near(review.positionSec, RAW_SEC);
@@ -378,9 +367,9 @@ test('the position follows the sound clock, goes round with Loop and ends withou
   assert.equal(review.isPlaying, false);
   assert.equal(review.positionSec, 0);
 
-  toggleLoop();
+  comparePlayer.toggleLoop();
   startedAt = context!.currentTime;
-  togglePlay();
+  comparePlayer.togglePlay();
   playFor(RAW_SEC + 4, startedAt);
   near(review.positionSec, 4);
 });
@@ -388,12 +377,12 @@ test('the position follows the sound clock, goes round with Loop and ends withou
 test('switching Loop off after a round leaves the play line where the sound is', async () => {
   globalThis.fetch = twoTracks;
   assert.equal(await selectTake(TAKE), true);
-  toggleLoop();
+  comparePlayer.toggleLoop();
   const startedAt = context!.currentTime;
-  togglePlay();
+  comparePlayer.togglePlay();
   playFor(RAW_SEC + 4, startedAt);
   near(review.positionSec, 4);
-  toggleLoop();
+  comparePlayer.toggleLoop();
   playFor(RAW_SEC + 4, startedAt);
   near(review.positionSec, 4);
   playFor(RAW_SEC + 5, startedAt);
@@ -403,10 +392,10 @@ test('switching Loop off after a round leaves the play line where the sound is',
 test('the volume reaches the sound output', async () => {
   globalThis.fetch = twoTracks;
   await selectTake(TAKE);
-  togglePlay();
+  comparePlayer.togglePlay();
   const master = playing()[0].target?.next;
   assert.equal(master?.gain.value, 1);
-  setVolume('0.25');
+  comparePlayer.setVolume('0.25');
   assert.equal(review.volume, '0.25');
   assert.equal(master?.gain.value, 0.25);
 });
@@ -420,7 +409,7 @@ test('a refresh that gets no answer says so and keeps the takes', async () => {
   assert.equal(review.loadError, true);
   assert.equal(review.takes.length, 1);
   assert.equal(review.selectedTake?.recording_id, TAKE.recording_id);
-  assert.equal(getDurationSec(), RAW_SEC);
+  assert.equal(comparePlayer.getDurationSec(), RAW_SEC);
 });
 
 const OTHER = { recording_id: 'two', raw_audio_url: '/raw', processed_audio_url: '/proc' };
@@ -436,7 +425,7 @@ test('a refresh leaves the open take loaded and playing while it is still there'
     return String(url) === API_PATHS.recordings ? listOf(...takes) : okResponse(RAW_SEC);
   };
   await selectTake(TAKE);
-  togglePlay();
+  comparePlayer.togglePlay();
   fetched.length = 0;
   assert.equal(await refreshTakes(), true);
   assert.deepEqual([review.isPlaying, review.selectedTake?.recording_id, fetched], [true, 'one', [API_PATHS.recordings]]);
@@ -452,7 +441,7 @@ test('a take whose sound did not load is tried again by a refresh', async () => 
   assert.equal(await selectTake(TAKE), false);
   globalThis.fetch = async (url) => (String(url) === API_PATHS.recordings ? listOf(TAKE) : okResponse(RAW_SEC));
   await refreshTakes();
-  assert.equal(getDurationSec(), RAW_SEC);
+  assert.equal(comparePlayer.getDurationSec(), RAW_SEC);
 });
 
 test('an older list that arrives late neither shows nor opens its takes', async () => {

@@ -2,7 +2,9 @@
 // Compare: listen to a recording before and after the filters. Its keys work only while it is open, and leaving stops the sound.
 import { onBeforeUnmount, onMounted, watch } from 'vue';
 import { parseAppHash, takeIdOf } from '../constants/appTabs';
-import { onReviewKeydown, refreshTakes, releaseAudio, review } from '../review/reviewController';
+import { onReviewKeydown } from '../review/reviewKeys';
+import { review } from '../review/reviewState';
+import { leaveCompare, refreshTakes } from '../review/takeLibrary';
 import { useListener } from '../workstation/listener';
 import { isDialogOpen } from '../workstation/openDialogs';
 import { bridge } from '../workstation/wsState';
@@ -31,7 +33,7 @@ watch(() => review.takes, (takes) => (bridge.recCount = takes.length));
 useListener(window, 'keydown', onKeydown);
 useListener(window, 'hashchange', openTakeOfAddress);
 onMounted(openTakeOfAddress);
-onBeforeUnmount(releaseAudio);
+onBeforeUnmount(leaveCompare);
 </script>
 
 <template>
