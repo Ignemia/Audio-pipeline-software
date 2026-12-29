@@ -13,6 +13,7 @@ from src.app.diagnostics_bootstrapper import DiagnosticsBootstrapper
 from src.app.enums import AppExitCode
 from src.app.launch_storage_factory import LaunchStorageFactory
 from src.app.launcher_constants import LauncherConstants
+from src.app.part_stopper import PartStopper
 from src.app.saved_settings_applier import SavedSettingsApplier
 from src.app.settings_parts import SettingsParts
 from src.app.sound_parts import SoundParts
@@ -313,6 +314,20 @@ class ApplicationLauncher:
         finally:
             pass
 
+    def __m_stop_http(self) -> ServiceResult[bool]:
+        """Stop the HTTP server when there is one and say so."""
+        try:
+            if self.__m_http_server is None or not self.__m_http_server.m_is_running():
+                return ServiceResult.s_Ok(True)
+            stop_res = self.__m_http_server.m_stop()
+            if stop_res.m_is_ok():
+                ConsoleNotice.s_Info(stop_res.m_get_message())
+            return stop_res
+        except Exception as exc:
+            return ServiceResult.s_Err(str(exc), data=False)
+        finally:
+            pass
+
     def m_stop(self) -> ServiceResult[bool]:
         """Stop the app; a second stop waits for the first and finds nothing left to do."""
         try:
@@ -326,25 +341,26 @@ class ApplicationLauncher:
     def __m_stop_parts(self) -> ServiceResult[bool]:
         """Stop the HTTP server, the recording and the engine, then write the settings.
 
-        The server goes first: a request in between would start the engine again.
+        The server goes first: a request in between would start the engine again. The result
+        names the parts that did not end well.
         """
         try:
             self.__m_running = False
-            self.__m_routing.m_input_reconnect.m_stop()
-            self.__m_routing.m_output_reconnect.m_stop()
-            stop_res: ServiceResult[bool] | None = None
-            if self.__m_http_server is not None and self.__m_http_server.m_is_running():
-                stop_res = self.__m_http_server.m_stop()
-                ConsoleNotice.s_Info(stop_res.m_get_message())
-            self.__m_api.m_downloads.m_stop()
+            stopper, routing = PartStopper(), self.__m_routing
+            stop_part = stopper.m_stop_part
+            stop_part(LauncherConstants.PART_INPUT_RECONNECT, routing.m_input_reconnect.m_stop)
+            stop_part(LauncherConstants.PART_OUTPUT_RECONNECT, routing.m_output_reconnect.m_stop)
+            stop_part(LauncherConstants.PART_HTTP_SERVER, self.__m_stop_http)
+            stop_part(LauncherConstants.PART_DOWNLOADS, self.__m_api.m_downloads.m_stop)
             if self.m_recorder.m_is_recording():
-                self.m_recorder.m_stop_recording()
-            self.__m_engine.m_stop()  # whatever its state: it may be starting just now
+                stop_part(LauncherConstants.PART_RECORDING, self.m_recorder.m_stop_recording)
+            # whatever its state: it may be starting just now
+            stop_part(LauncherConstants.PART_ENGINE, self.__m_engine.m_stop)
             # Under the write gate: waits for a reconnect pass still in flight (a timed-out
             # supervisor stop) and makes every later reopen a no-op.
-            self.__m_routing.m_output_routing.m_shutdown()
-            self.__m_state_store.m_shutdown()
-            return stop_res or ServiceResult.s_Ok(True, LauncherConstants.MSG_STOPPED)
+            stop_part(LauncherConstants.PART_OUTPUTS, routing.m_output_routing.m_shutdown)
+            stop_part(LauncherConstants.PART_SETTINGS_SAVING, self.__m_state_store.m_shutdown)
+            return stopper.m_get_result()
         except Exception as exc:
             return ServiceResult.s_Err(f"{LauncherConstants.MSG_STOP_ERR}: {exc}", data=False)
         finally:

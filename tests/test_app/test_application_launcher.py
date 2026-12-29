@@ -226,6 +226,29 @@ class TestApplicationLauncher:
         finally:
             pass
 
+    def test_stop_names_what_did_not_end_and_still_stops_the_rest(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """Lost settings and a stuck engine were thrown away without a word before."""
+        try:
+            launcher = self.m_rig.m_launcher
+            assert launcher.m_start().m_is_ok()
+            engine, store = launcher.m_get_audio_engine(), launcher.m_get_state_store()
+            stop_engine, saved = engine.m_stop, MagicMock()
+            with monkeypatch.context() as patch:
+                patch.setattr(engine, "m_stop", MagicMock(side_effect=OSError("driver hangs")))
+                saved.return_value = ServiceResult.s_Err("the disk is full", data=False)
+                patch.setattr(store, "m_shutdown", saved)
+                stopped = launcher.m_stop()
+            assert stop_engine().m_is_ok()
+            assert stopped.m_is_err() and saved.call_count == 1
+            assert "driver hangs" in stopped.m_get_message()
+            assert "the disk is full" in stopped.m_get_message()
+        except Exception:
+            raise
+        finally:
+            pass
+
     def test_stop_during_a_recording_keeps_the_take(self) -> None:
         """Both tracks and the entry of the list are on the disk afterwards."""
         try:
