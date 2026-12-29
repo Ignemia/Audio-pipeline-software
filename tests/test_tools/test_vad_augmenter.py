@@ -3,6 +3,7 @@
 import numpy as np
 
 from tools.vad_training.vad_augmenter import VadAugmenter
+from tools.vad_training.vad_training_constants import VadTrainingConstants
 
 
 class TestVadAugmenter:
@@ -57,8 +58,9 @@ class TestVadAugmenter:
             for seed in range(50):
                 wet = aug.m_apply_rir(impulse, np.random.default_rng(seed))
                 ratios.append(10 * np.log10(wet[0] ** 2 / np.sum(wet[1:] ** 2)))
-            assert min(ratios) >= aug.DRR_MIN_DB - 0.1 and max(ratios) <= aug.DRR_MAX_DB + 0.1
-            assert max(ratios) - min(ratios) > 0.5 * (aug.DRR_MAX_DB - aug.DRR_MIN_DB)
+            low, high = VadTrainingConstants.DRR_MIN_DB, VadTrainingConstants.DRR_MAX_DB
+            assert min(ratios) >= low - 0.1 and max(ratios) <= high + 0.1
+            assert max(ratios) - min(ratios) > 0.5 * (high - low)
         except Exception:
             raise
         finally:

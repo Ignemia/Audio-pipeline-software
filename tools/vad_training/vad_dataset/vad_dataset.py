@@ -25,9 +25,6 @@ class VadDataset:
     items of their own (all labels 0), because the gate must stay shut on them.
     """
 
-    PITCH_PROBABILITY: float = 0.3
-    WHISPER_PROBABILITY: float = 0.2
-
     def __init__(
         self,
         entries: list[ManifestEntry],
@@ -127,8 +124,9 @@ class VadDataset:
             seg_samples = VadTrainingConstants.SEGMENT_FRAMES * VadTrainingConstants.HOP_SAMPLES
             is_noise = entry.m_role in (ManifestRole.NOISE, ManifestRole.MUSIC)
             source = self.__m_loader(entry.m_path)
-            if self.__m_is_train and not is_noise and rng.random() < self.PITCH_PROBABILITY:
-                limit = self.__m_aug.SEMITONE_MAX
+            drawn_shift = self.__m_is_train and not is_noise
+            if drawn_shift and rng.random() < VadTrainingConstants.PITCH_PROBABILITY:
+                limit = VadTrainingConstants.SEMITONE_MAX
                 source = self.__m_aug.m_pitch_shift(source, rng.uniform(-limit, limit))
             clean = self.c_Segment(source, seg_samples, rng)
             labels = np.zeros((VadTrainingConstants.SEGMENT_FRAMES, 2), dtype=np.float32)
@@ -138,7 +136,7 @@ class VadDataset:
                     return ServiceResult.s_Err(teacher.m_get_message(), StatusCode.ERROR)
                 speech = np.asarray(teacher.m_get_data())
                 labels[:, 0] = speech[: VadTrainingConstants.SEGMENT_FRAMES]
-                if self.__m_is_train and rng.random() < self.WHISPER_PROBABILITY:
+                if self.__m_is_train and rng.random() < VadTrainingConstants.WHISPER_PROBABILITY:
                     clean = self.__m_aug.m_make_whisper(clean, rng)
             elif entry.m_role == ManifestRole.SINGING:
                 labels[:, 1] = SingingLabeler.s_Label(source, clean)
@@ -190,7 +188,7 @@ class VadDataset:
                 return None
             entry = self.__m_noise[int(rng.integers(0, len(self.__m_noise)))]
             clip = self.__m_loader(entry.m_path)
-            return clip if np.max(np.abs(clip)) >= self.__m_aug.MIN_NOISE_PEAK else None
+            return clip if np.max(np.abs(clip)) >= VadTrainingConstants.MIN_NOISE_PEAK else None
         except Exception as exc:
             raise RuntimeError(f"Loading a noise clip failed: {exc}") from exc
         finally:
