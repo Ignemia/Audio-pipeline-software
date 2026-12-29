@@ -141,7 +141,7 @@ class TestRtLoggingRule:
             index, reached = scanner.m_find_reachable(src_root)
             names = {f"{owner}.{name}" for owner, name, _ in reached}
             assert {
-                "AudioEngineService.__m_on_input_callback",
+                "MicrophoneLink.__m_on_input_callback",
                 "DriftCorrectedOutputFeed.m_audio_callback",
                 "AudioPipelineService.m_process_block",
                 "SafetyLimiter.m_process_inplace",

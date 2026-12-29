@@ -1,7 +1,4 @@
 {
-  "'__m_dsp_worker_loop': only assignments and definitions may stand before the try block": {
-    "src/audio/audio_engine_service/audio_engine_service.py": 1
-  },
   "'__m_run': only assignments and definitions may stand before the try block": {
     "src/app/game_warning_window/game_warning_window.py": 1,
     "src/win32/global_hotkey_listener/global_hotkey_listener.py": 1

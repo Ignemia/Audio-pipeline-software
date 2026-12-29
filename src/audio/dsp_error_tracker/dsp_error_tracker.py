@@ -2,8 +2,9 @@
 
 import time
 
+from src.audio.audio_engine_constants import AudioEngineConstants
 from src.dsp_core import DspErrorText, NodeFaultConstants
-from src.dsp_graph import AudioPipelineService
+from src.dsp_graph import AudioPipelineService, PipelineFaultSummary
 
 
 class DspErrorTracker:
@@ -45,12 +46,39 @@ class DspErrorTracker:
         finally:
             pass
 
-    def m_get_dropped_in_a_row(self) -> int:
-        """Return how many blocks were dropped since the last good one."""
+    def m_get_health(self) -> dict[str, object]:
+        """Return the dsp_health part of GET /api/state."""
         try:
-            return self.__m_dropped_in_a_row
+            return self.__m_describe_health(self.__m_pipeline.m_build_fault_summary())
         except Exception:
-            return 0
+            return self.__m_describe_health(PipelineFaultSummary([]))
+        finally:
+            pass
+
+    def __m_describe_health(self, summary: PipelineFaultSummary) -> dict[str, object]:
+        """Join the dropped blocks with the failures of the nodes."""
+        dropped_in_a_row = self.__m_dropped_in_a_row
+        try:
+            degraded = (
+                dropped_in_a_row > 0
+                or len(summary.m_get_bypassed_ids()) > 0
+                or len(summary.m_get_failing_ids()) > 0
+            )
+            return {
+                AudioEngineConstants.KEY_DEGRADED: degraded,
+                AudioEngineConstants.KEY_CONSECUTIVE: dropped_in_a_row,
+                AudioEngineConstants.KEY_BYPASSED_NODES: list(summary.m_get_bypassed_ids()),
+                AudioEngineConstants.KEY_FAILING_NODES: list(summary.m_get_failing_ids()),
+                AudioEngineConstants.KEY_FAULTED_NODES: list(summary.m_get_faulted_nodes()),
+            }
+        except Exception:
+            return {
+                AudioEngineConstants.KEY_DEGRADED: True,
+                AudioEngineConstants.KEY_CONSECUTIVE: dropped_in_a_row,
+                AudioEngineConstants.KEY_BYPASSED_NODES: [],
+                AudioEngineConstants.KEY_FAILING_NODES: [],
+                AudioEngineConstants.KEY_FAULTED_NODES: [],
+            }
         finally:
             pass
 

@@ -8,6 +8,7 @@ from pathlib import Path
 import numpy as np
 
 from src.audio.enums import RecorderStatus, TrackKind
+from src.audio.i_take_block_sink import ITakeBlockSink
 from src.audio.interrupted_take_restorer import InterruptedTakeRestorer
 from src.audio.recorder_constants import RecorderConstants
 from src.audio.recording_library import RecordingLibrary
@@ -21,7 +22,7 @@ from src.dsp_graph import AuditionSelection
 from src.dsp_math import RingBufferConstants, SpscRingBuffer
 
 
-class DualTrackRecorderService:
+class DualTrackRecorderService(ITakeBlockSink):
     """Lock-free dual SPSC recorder capturing Raw Mic and Selected Monitor tracks."""
 
     def __init__(

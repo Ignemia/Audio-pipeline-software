@@ -143,7 +143,7 @@ A listener on a call hears "random bursts of clicking sounds" from the app's vir
 - Measured, bench with the page open and full load, six runs: `25` – `230` holes of 10 ms in the device stream per minute and both sound callbacks `35` – `105 ms` late at worst (once `170 ms`). Same load without the page: `0` holes (one run). Same load, but the busy threads at a lower priority than the app: `0` holes (two runs).
 
 #### Technical Root Cause
-- The microphone, output, DSP and denoise threads run in Windows' "Pro Audio" class (`Audio_Run_At_Audio_Priority`, `src/audio/audio_engine_service/utils.py:94`), but every one of them needs Python's interpreter lock. The web server and the two 30 Hz page streams run at normal priority. When Windows takes the processor from such a thread while it holds the lock, all audio threads wait until it runs again. Windows does not lend priority through this lock. A foreground program's time slice is about 94 ms, which fits the measured stalls.
+- The microphone, output, DSP and denoise threads run in Windows' "Pro Audio" class (`AudioThreadPriority`, `src/win32/audio_thread_priority/`), but every one of them needs Python's interpreter lock. The web server and the two 30 Hz page streams run at normal priority. When Windows takes the processor from such a thread while it holds the lock, all audio threads wait until it runs again. Windows does not lend priority through this lock. A foreground program's time slice is about 94 ms, which fits the measured stalls.
 - The build before `a9fd094d` was worse: the DSP thread itself ran at normal priority (`28` – `242` empty rings per minute under the same load).
 
 #### Workaround
@@ -236,7 +236,7 @@ A listener on a call hears "random bursts of clicking sounds" from the app's vir
 
 - **Status**: `Open` (2026-12-28)
 - **Severity**: `High`
-- **Component**: `src/audio/audio_engine_service/audio_engine_service.py` (`__m_on_input_callback`), `src/dsp_math/spsc_ring_buffer/spsc_ring_buffer.py` (`m_write`)
+- **Component**: `src/audio/microphone_link/microphone_link.py` (`__m_on_input_callback`), `src/dsp_math/spsc_ring_buffer/spsc_ring_buffer.py` (`m_write`)
 - **Reported During**: diagnosis of `KD-068`, 2026-12-28
 
 #### Observed Behavior
@@ -361,7 +361,7 @@ A listener on a call hears "random bursts of clicking sounds" from the app's vir
 
 - **Status**: `Open` (2026-12-28; no failure seen in the logs that exist, so this is a possible cause only)
 - **Severity**: `Medium`
-- **Component**: `src/dsp_core/audio_node/audio_node.py` (`m_process`, `m_fault_fallback`), `src/audio/audio_engine_service/audio_engine_service.py` (`__m_dsp_worker_loop`)
+- **Component**: `src/dsp_core/audio_node/audio_node.py` (`m_process`, `m_fault_fallback`), `src/audio/dsp_worker_thread/dsp_worker_thread.py` (`__m_dsp_worker_loop`)
 - **Reported During**: sweep for `KD-068`, 2026-12-28
 
 #### Observed Behavior

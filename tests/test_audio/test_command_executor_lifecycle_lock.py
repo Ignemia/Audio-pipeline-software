@@ -2,9 +2,14 @@
 
 import threading
 import time
+from unittest.mock import Mock
 
-from src.audio import WorkerCommandExecutor
-from src.audio.audio_engine_service.utils import Audio_Retire_Worker
+from src.audio import (
+    DspErrorTracker,
+    DspWorkerThread,
+    EngineBlockProcessor,
+    WorkerCommandExecutor,
+)
 from src.dsp_core import ServiceResult
 from src.dsp_graph import AudioGraphService, AudioPipelineService
 from tests.support.review_fix_constants import ReviewFixConstants as C
@@ -163,9 +168,10 @@ class TestCommandExecutorLifecycleLock:
             results: list[bool] = []
             inline = self.c_StartBlockingInline(executor, started, release, results)
             pipeline = AudioPipelineService(graph_service=AudioGraphService())
-            retire = threading.Thread(
-                target=Audio_Retire_Worker, args=(None, executor, pipeline), daemon=True
+            worker = DspWorkerThread(
+                executor, pipeline, Mock(spec=EngineBlockProcessor), DspErrorTracker(pipeline)
             )
+            retire = threading.Thread(target=worker.m_retire, daemon=True)
             retire.start()
             retire.join(C.BLOCKED_WAIT_S)
             assert retire.is_alive()

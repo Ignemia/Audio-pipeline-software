@@ -8,14 +8,14 @@ from src.audio import (
     AudioEngineConfig,
     AudioEngineConstants,
     AudioEngineStatus,
+    MicrophoneLink,
     WorkerCommandExecutor,
 )
-from src.audio.audio_engine_service.utils import Audio_Close_Input
 from src.diagnostics import RuntimeLog
 from src.dsp_core import ServiceResult
 from src.dsp_math import StreamingResampler
 from tests.support.engine_stack import EngineStack
-from tests.support.mock_managed_stream import MockManagedStream
+from tests.support.mock_audio_stream_factory import MockAudioStreamFactory
 
 
 class TestEngineInputStartFailure:
@@ -72,11 +72,16 @@ class TestEngineInputStartFailure:
     ) -> None:
         """A failed stop does not keep the close from being tried, and neither reads as done."""
         try:
-            stream = MockManagedStream(lambda *_args: True)
-            assert Audio_Close_Input(stream) is True
-            stream.m_closed = False
+            factory = MockAudioStreamFactory()
+            config = AudioEngineConfig(m_input_device_index=1)
+            microphone = MicrophoneLink(factory, config.m_get_buffer_size_samples())
+            assert microphone.m_open(config).m_is_ok()
+            assert microphone.m_close() is True
+            assert microphone.m_open(config).m_is_ok()
+            stream = factory.m_last_stream
+            assert stream is not None
             monkeypatch.setattr(stream, step, lambda: False)
-            assert Audio_Close_Input(stream) is False
+            assert microphone.m_close() is False
             assert stream.m_closed is (step == "m_stop")
         except Exception:
             raise

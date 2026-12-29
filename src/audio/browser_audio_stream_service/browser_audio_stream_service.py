@@ -12,11 +12,12 @@ import threading
 import numpy as np
 
 from src.audio.browser_stream_constants import BrowserStreamConstants
+from src.audio.i_monitor_block_sink import IMonitorBlockSink
 from src.dsp_core import DspBaseConstants
 from src.dsp_math import RingBufferMetrics, SpscRingBuffer
 
 
-class BrowserAudioStreamService:
+class BrowserAudioStreamService(IMonitorBlockSink):
     """Feeds monitor audio from the DSP worker to the browser page over chunked f32le HTTP."""
 
     def __init__(

@@ -6,11 +6,12 @@ import numpy as np
 
 from src.audio.hardware_output_stream_service import HardwareOutputStreamService
 from src.audio.i_audio_stream_factory import IAudioStreamFactory
+from src.audio.i_output_block_sink import IOutputBlockSink
 from src.audio.output_sink_json_keys import OutputSinkJsonKeys
 from src.audio.output_sink_status import OutputSinkStatus
 
 
-class HardwareOutputBus:
+class HardwareOutputBus(IOutputBlockSink):
     """Owns the master destination and server-side monitor output streams (D6: both concurrent)."""
 
     def __init__(self, stream_factory: IAudioStreamFactory) -> None:

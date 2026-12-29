@@ -14,7 +14,9 @@ from src.audio.device_discovery_service import DeviceDiscoveryService
 from src.audio.device_json_keys import DeviceJsonKeys
 from src.audio.drift_corrected_output_feed import DriftCorrectedOutputFeed
 from src.audio.dsp_error_tracker import DspErrorTracker
+from src.audio.dsp_worker_thread import DspWorkerThread
 from src.audio.dual_track_recorder_service import DualTrackRecorderService
+from src.audio.engine_block_processor import EngineBlockProcessor
 from src.audio.enums import (
     AudioDeviceDirection,
     AudioEngineStatus,
@@ -37,7 +39,11 @@ from src.audio.i_audio_stream_factory import IAudioStreamFactory
 from src.audio.i_loopback_stream import ILoopbackStream
 from src.audio.i_loopback_stream_factory import ILoopbackStreamFactory
 from src.audio.i_managed_audio_stream import IManagedAudioStream
+from src.audio.i_monitor_block_sink import IMonitorBlockSink
 from src.audio.i_node_command_executor import INodeCommandExecutor
+from src.audio.i_output_block_sink import IOutputBlockSink
+from src.audio.i_reference_block_source import IReferenceBlockSource
+from src.audio.i_take_block_sink import ITakeBlockSink
 from src.audio.input_reconnect_constants import InputReconnectConstants
 from src.audio.input_reconnect_pass import InputReconnectPass
 from src.audio.interrupted_take_restorer import InterruptedTakeRestorer
@@ -51,8 +57,10 @@ from src.audio.loopback_packet import LoopbackPacket
 from src.audio.loopback_reference_service import LoopbackReferenceService
 from src.audio.loopback_sync_constants import LoopbackSyncConstants
 from src.audio.loopback_target import LoopbackTarget
+from src.audio.loopback_target_controller import LoopbackTargetController
 from src.audio.loopback_target_resolver import LoopbackTargetResolver
 from src.audio.master_output_constants import MasterOutputConstants
+from src.audio.microphone_link import MicrophoneLink
 from src.audio.output_sink_json_keys import OutputSinkJsonKeys
 from src.audio.output_sink_status import OutputSinkStatus
 from src.audio.packet_timing_snapshot import PacketTimingSnapshot
@@ -124,7 +132,9 @@ __all__ = [
     "DeviceJsonKeys",
     "DriftCorrectedOutputFeed",
     "DspErrorTracker",
+    "DspWorkerThread",
     "DualTrackRecorderService",
+    "EngineBlockProcessor",
     "HardwareOutputBus",
     "HardwareOutputStreamService",
     "HostApiType",
@@ -133,7 +143,11 @@ __all__ = [
     "ILoopbackStream",
     "ILoopbackStreamFactory",
     "IManagedAudioStream",
+    "IMonitorBlockSink",
     "INodeCommandExecutor",
+    "IOutputBlockSink",
+    "IReferenceBlockSource",
+    "ITakeBlockSink",
     "InputReconnectConstants",
     "InputReconnectPass",
     "LoopbackCaptureLink",
@@ -146,8 +160,10 @@ __all__ = [
     "PacketTimingSnapshot",
     "LoopbackReferenceService",
     "LoopbackTarget",
+    "LoopbackTargetController",
     "LoopbackTargetResolver",
     "MasterOutputConstants",
+    "MicrophoneLink",
     "MonitorOutputTarget",
     "PendingCommand",
     "PortAudioLibrary",

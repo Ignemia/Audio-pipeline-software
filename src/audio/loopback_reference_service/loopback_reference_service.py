@@ -8,6 +8,7 @@ import numpy as np
 from src.audio.enums import LoopbackCaptureState, LoopbackReadState
 from src.audio.i_loopback_stream import ILoopbackStream
 from src.audio.i_loopback_stream_factory import ILoopbackStreamFactory
+from src.audio.i_reference_block_source import IReferenceBlockSource
 from src.audio.loopback_capture_link import LoopbackCaptureLink
 from src.audio.loopback_clock_synchronizer import LoopbackClockSynchronizer
 from src.audio.loopback_device_info import LoopbackDeviceInfo
@@ -22,7 +23,7 @@ from src.dsp_core import DspBaseConstants, ServiceResult
 from src.dsp_math import DspConstants, LevelMeter, SpscRingBuffer
 
 
-class LoopbackReferenceService:
+class LoopbackReferenceService(IReferenceBlockSource):
     """Starts, retargets and stops the speaker capture; LoopbackClockSynchronizer fits its clock."""
 
     def __init__(
