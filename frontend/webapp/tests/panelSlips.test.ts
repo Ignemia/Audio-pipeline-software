@@ -43,3 +43,13 @@ test('the close threshold of the gate cannot be set above the open one', async (
   assert.equal(slider.attr('value'), '-40');
   assert.equal(page.find('#ra-val-close-thresh').textContent, '-40.0 dB');
 });
+
+test('the help of an echo canceller setting has the name of the setting', async () => {
+  for (const adv of [false, true]) {
+    const names = (await openPanel('aec', adv)).page.findAll('.ra-param-card__name').filter((name) => name.findAll('.ra-help-btn').length > 0);
+    assert.ok(names.length >= 5);
+    for (const name of names) {
+      assert.equal(name.find('.ra-help-btn').attr('aria-label'), `Help: ${name.find('span').textContent}`);
+    }
+  }
+});

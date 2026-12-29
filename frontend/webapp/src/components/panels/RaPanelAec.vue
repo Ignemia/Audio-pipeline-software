@@ -46,7 +46,7 @@ const dereverbSlider = computed(() => nodeSlider(
   {
     id: 'ra-val-aec-dereverb-str',
     label: 'Dereverb Strength',
-    help: 'aec_dereverb',
+    help: 'aec_dereverb_strength',
     key: 'dereverbStrength',
     ...AecUiConstants.STRENGTH_SLIDER,
   },
@@ -68,7 +68,7 @@ const manualDelaySlider = computed(() => nodeSlider(
   {
     id: 'ra-val-aec-manual-delay',
     label: 'Manual Delay Offset',
-    help: 'aec_delay',
+    help: 'aec_manual_delay',
     key: 'manualDelayMs',
     ...AecUiConstants.MANUAL_DELAY_SLIDER,
   },
@@ -79,7 +79,7 @@ const suppressionSliders = computed(() => [
     settings.value,
     {
       id: 'ra-val-aec-step',
-      label: 'PBFDAF Step Size (μ)',
+      label: 'Adaptation Step Size',
       help: 'aec_step',
       key: 'stepSize',
       ...AecUiConstants.STEP_SIZE_SLIDER,
@@ -150,10 +150,10 @@ const suppressionSliders = computed(() => [
         <RaParamChoice label="Echo Cancelling" help="aec_loop" :text="cancelLoop ? 'On' : 'Off'"
           :options="[{ value: true, label: 'On' }, { value: false, label: 'Off' }]" :value="cancelLoop"
           @change="applyPopupToggle('cancelSpeakerLoop', $event)" />
-        <RaAecReferenceCard label="Speaker Loopback Endpoint" :device="refDev" @change="nodeState.refDevice = $event" />
+        <RaAecReferenceCard label="Speakers to listen to" :device="refDev" @change="nodeState.refDevice = $event" />
         <RaParamSlider :slider="strengthSlider" @change="handleAecStrengthInput($event)" />
         <RaParamSlider :slider="tailSlider" @change="nodeState[tailSlider.key] = $event" />
-        <RaParamChoice label="Delay Alignment Mode" help="aec_delay" :text="delayMode === 'auto' ? 'Auto (GCC-PHAT)' : 'Manual'"
+        <RaParamChoice label="Delay Alignment Mode" help="aec_delay" :text="delayMode === 'auto' ? 'Auto' : 'Manual'"
           :options="[{ value: 'auto', label: 'Auto' }, { value: 'manual', label: 'Manual' }]" :value="delayMode"
           @change="applyPopupToggle('delayMode', $event)" />
         <RaParamSlider :slider="manualDelaySlider" @change="nodeState[manualDelaySlider.key] = $event" />
