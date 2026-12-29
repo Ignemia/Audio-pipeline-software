@@ -53,46 +53,47 @@ class TestLoopbackReferenceService:
         try:
             factory = MockLoopbackFactory(sample_rate=48000, period_frames=480)
             svc = LoopbackReferenceService(factory=factory, sample_rate=48000, block_size=128)
-            dst = np.ones(128, dtype=np.float32)
+            try:
+                dst = np.ones(128, dtype=np.float32)
 
-            assert svc.m_read_aligned_block(dst, 128) is False
-            np.testing.assert_allclose(dst, 0.0)
+                assert svc.m_read_aligned_block(dst, 128) is False
+                np.testing.assert_allclose(dst, 0.0)
 
-            assert svc.m_set_target_device("default", enabled=True).m_is_ok()
-            for idx in range(8):
-                factory.m_stream.m_push_packet(
-                    np.full(480, 0.1 * (idx + 1), dtype=np.float32), is_silent=False
-                )
+                assert svc.m_set_target_device("default", enabled=True).m_is_ok()
+                for idx in range(8):
+                    factory.m_stream.m_push_packet(
+                        np.full(480, 0.1 * (idx + 1), dtype=np.float32), is_silent=False
+                    )
 
-            deadline = time.monotonic() + 10.0
-            while svc.m_ring.m_available_read() < 8 * 480 and time.monotonic() < deadline:
-                time.sleep(0.01)
-            assert svc.m_ring.m_available_read() == 8 * 480
+                deadline = time.monotonic() + 10.0
+                while svc.m_ring.m_available_read() < 8 * 480 and time.monotonic() < deadline:
+                    time.sleep(0.01)
+                assert svc.m_ring.m_available_read() == 8 * 480
 
-            # First read: the backlog is cut to the start fill (at most 848) before playing.
-            assert svc.m_read_aligned_block(dst, 128) is True
-            assert svc.m_ring.m_available_read() <= 848
-            assert float(np.mean(dst)) > 0.5
-            assert svc.m_get_diagnostics().m_primed is True
-            assert svc.m_get_diagnostics().m_hard_skip_count == 0
-            level_dbfs = svc.m_get_status_dict()[LoopbackJsonKeys.LEVEL_DBFS]
-            assert float(str(level_dbfs)) > -30.0
+                # First read: the backlog is cut to the start fill (at most 848) before playing.
+                assert svc.m_read_aligned_block(dst, 128) is True
+                assert svc.m_ring.m_available_read() <= 848
+                assert float(np.mean(dst)) > 0.5
+                assert svc.m_get_diagnostics().m_primed is True
+                assert svc.m_get_diagnostics().m_hard_skip_count == 0
+                level_dbfs = svc.m_get_status_dict()[LoopbackJsonKeys.LEVEL_DBFS]
+                assert float(str(level_dbfs)) > -30.0
 
-            # While playing: more than 4096 queued is skipped down to the prime fill of 608.
-            queued = svc.m_ring.m_available_read()
-            for _ in range(10):
-                factory.m_stream.m_push_packet(np.full(480, 0.9, dtype=np.float32))
-            deadline = time.monotonic() + 10.0
-            while (
-                svc.m_ring.m_available_read() < queued + 10 * 480 and time.monotonic() < deadline
-            ):
-                time.sleep(0.01)
-            assert svc.m_ring.m_available_read() == queued + 10 * 480
+                # While playing: more than 4096 queued is skipped down to the prime fill of 608.
+                queued = svc.m_ring.m_available_read()
+                for _ in range(10):
+                    factory.m_stream.m_push_packet(np.full(480, 0.9, dtype=np.float32))
+                deadline = time.monotonic() + 10.0
+                filled = queued + 10 * 480
+                while svc.m_ring.m_available_read() < filled and time.monotonic() < deadline:
+                    time.sleep(0.01)
+                assert svc.m_ring.m_available_read() == filled
 
-            assert svc.m_read_aligned_block(dst, 128) is True
-            assert svc.m_get_diagnostics().m_hard_skip_count == 1
-            assert svc.m_ring.m_available_read() == 608
-            svc.m_stop()
+                assert svc.m_read_aligned_block(dst, 128) is True
+                assert svc.m_get_diagnostics().m_hard_skip_count == 1
+                assert svc.m_ring.m_available_read() == 608
+            finally:
+                svc.m_stop()
         except Exception:
             raise
         finally:
@@ -160,22 +161,24 @@ class TestLoopbackReferenceService:
         try:
             factory = MockLoopbackFactory(sample_rate=48000)
             svc = LoopbackReferenceService(factory=factory, sample_rate=48000, block_size=128)
-            assert svc.m_set_target_device("{mock-spk-1}", enabled=True).m_is_ok()
-            assert svc.m_is_enabled() is True
+            try:
+                assert svc.m_set_target_device("{mock-spk-1}", enabled=True).m_is_ok()
+                assert svc.m_is_enabled() is True
 
-            assert svc.m_update_sample_rate(sample_rate=48000, block_size=256) is True
-            assert svc.m_is_enabled() is True
-            assert svc.m_get_active_endpoint_id() == "{mock-spk-1}"
+                assert svc.m_update_sample_rate(sample_rate=48000, block_size=256) is True
+                assert svc.m_is_enabled() is True
+                assert svc.m_get_active_endpoint_id() == "{mock-spk-1}"
 
-            factory.m_stream.m_push_packet(np.full(256, 0.3, dtype=np.float32), is_silent=False)
-            deadline = time.monotonic() + 1.5
-            while svc.m_ring.m_available_read() < 256 and time.monotonic() < deadline:
-                time.sleep(0.01)
+                factory.m_stream.m_push_packet(np.full(256, 0.3, dtype=np.float32), is_silent=False)
+                deadline = time.monotonic() + 1.5
+                while svc.m_ring.m_available_read() < 256 and time.monotonic() < deadline:
+                    time.sleep(0.01)
 
-            dst = np.zeros(256, dtype=np.float32)
-            assert svc.m_read_aligned_block(dst, 256) is True
-            np.testing.assert_allclose(dst, 0.3, atol=1e-5)
-            svc.m_stop()
+                dst = np.zeros(256, dtype=np.float32)
+                assert svc.m_read_aligned_block(dst, 256) is True
+                np.testing.assert_allclose(dst, 0.3, atol=1e-5)
+            finally:
+                svc.m_stop()
         except Exception:
             raise
         finally:

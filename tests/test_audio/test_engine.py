@@ -67,50 +67,53 @@ class TestAudioEngineService:
         """Start, monitor, record beside the monitor, stop."""
         try:
             engine, factory, browser_stream, recorder, telemetry = self.s_CreateStack(tmp_path)
+            try:
+                assert engine.m_start().m_is_ok()
+                assert engine.m_get_status() == AudioEngineStatus.RUNNING
+                assert factory.m_last_stream is not None
 
-            assert engine.m_start().m_is_ok()
-            assert engine.m_get_status() == AudioEngineStatus.RUNNING
-            assert factory.m_last_stream is not None
+                block = np.full((128, 1), 0.25, dtype=np.float32)
+                for _ in range(4):
+                    factory.m_last_stream.m_inject_samples(block)
 
-            block = np.full((128, 1), 0.25, dtype=np.float32)
-            for _ in range(4):
-                factory.m_last_stream.m_inject_samples(block)
+                deadline = time.monotonic() + 2.0
+                while time.monotonic() < deadline:
+                    if browser_stream.m_drop_stale_and_check_chunk(256):
+                        break
+                    time.sleep(0.005)
 
-            deadline = time.monotonic() + 2.0
-            while time.monotonic() < deadline:
-                if browser_stream.m_drop_stale_and_check_chunk(256):
-                    break
-                time.sleep(0.005)
+                assert browser_stream.m_drop_stale_and_check_chunk(256)
+                pcm = np.frombuffer(browser_stream.m_read_pcm_chunk(256), dtype="<f4")
+                np.testing.assert_allclose(pcm, 0.25, atol=1e-5)
 
-            assert browser_stream.m_drop_stale_and_check_chunk(256)
-            pcm = np.frombuffer(browser_stream.m_read_pcm_chunk(256), dtype="<f4")
-            np.testing.assert_allclose(pcm, 0.25, atol=1e-5)
+                assert recorder.m_start_recording(AuditionSelection()).m_is_ok()
+                before_blocks = engine.m_get_blocks_processed()
+                for _ in range(4):
+                    factory.m_last_stream.m_inject_samples(np.full((128, 1), 0.5, dtype=np.float32))
 
-            assert recorder.m_start_recording(AuditionSelection()).m_is_ok()
-            before_blocks = engine.m_get_blocks_processed()
-            for _ in range(4):
-                factory.m_last_stream.m_inject_samples(np.full((128, 1), 0.5, dtype=np.float32))
+                deadline = time.monotonic() + 2.0
+                while (
+                    engine.m_get_blocks_processed() < before_blocks + 4
+                    or not browser_stream.m_drop_stale_and_check_chunk(768)
+                ) and time.monotonic() < deadline:
+                    time.sleep(0.005)
 
-            deadline = time.monotonic() + 2.0
-            while (
-                engine.m_get_blocks_processed() < before_blocks + 4
-                or not browser_stream.m_drop_stale_and_check_chunk(768)
-            ) and time.monotonic() < deadline:
-                time.sleep(0.005)
+                # The monitor keeps playing while a take is recorded (256 samples were left).
+                live_pcm = np.frombuffer(browser_stream.m_read_pcm_chunk(768), dtype="<f4")
+                np.testing.assert_allclose(live_pcm[256:], 0.5, atol=1e-5)
 
-            # The monitor keeps playing while a take is recorded (256 samples were left).
-            live_pcm = np.frombuffer(browser_stream.m_read_pcm_chunk(768), dtype="<f4")
-            np.testing.assert_allclose(live_pcm[256:], 0.5, atol=1e-5)
+                manifest = recorder.m_stop_recording().m_get_data()
+                assert manifest is not None
+                assert manifest.m_to_dict()[RecordingManifestKeys.FRAME_COUNT] == 512
 
-            manifest = recorder.m_stop_recording().m_get_data()
-            assert manifest is not None
-            assert manifest.m_to_dict()[RecordingManifestKeys.FRAME_COUNT] == 512
+                snap = telemetry.m_get_snapshot_dict()
+                assert snap["audition_label"] == "Master Output"
 
-            snap = telemetry.m_get_snapshot_dict()
-            assert snap["audition_label"] == "Master Output"
-
-            assert engine.m_stop().m_is_ok()
-            assert engine.m_get_status() == AudioEngineStatus.STOPPED
+                assert engine.m_stop().m_is_ok()
+                assert engine.m_get_status() == AudioEngineStatus.STOPPED
+            finally:
+                recorder.m_stop_recording()
+                engine.m_stop()
         except Exception:
             raise
         finally:
@@ -120,27 +123,33 @@ class TestAudioEngineService:
         """Verify failed reconfigure rolls back cleanly to prior working stream config."""
         try:
             engine, factory, _, _, _ = self.s_CreateStack(tmp_path)
-            assert engine.m_start().m_is_ok()
-            assert engine.m_get_config().m_get_buffer_size_preset() == BufferSizePreset.LOW_LATENCY
+            try:
+                assert engine.m_start().m_is_ok()
+                preset = engine.m_get_config().m_get_buffer_size_preset()
+                assert preset == BufferSizePreset.LOW_LATENCY
 
-            ok_cfg = AudioEngineConfig(
-                input_device_index=1, buffer_size=BufferSizePreset.ULTRA_LOW
-            )
-            assert engine.m_reconfigure(ok_cfg).m_is_ok()
-            assert engine.m_is_running() is True
-            assert engine.m_get_config().m_get_buffer_size_preset() == BufferSizePreset.ULTRA_LOW
+                ok_cfg = AudioEngineConfig(
+                    input_device_index=1, buffer_size=BufferSizePreset.ULTRA_LOW
+                )
+                assert engine.m_reconfigure(ok_cfg).m_is_ok()
+                assert engine.m_is_running() is True
+                preset = engine.m_get_config().m_get_buffer_size_preset()
+                assert preset == BufferSizePreset.ULTRA_LOW
 
-            factory.m_fail_device_indices.add(99)
-            bad_cfg = AudioEngineConfig(
-                input_device_index=99, buffer_size=BufferSizePreset.BALANCED
-            )
-            res = engine.m_reconfigure(bad_cfg)
-            assert res.m_is_err()
-            assert engine.m_is_running() is True
-            assert engine.m_get_config().m_get_input_device_index() == 1
-            assert engine.m_get_config().m_get_buffer_size_preset() == BufferSizePreset.ULTRA_LOW
+                factory.m_fail_device_indices.add(99)
+                bad_cfg = AudioEngineConfig(
+                    input_device_index=99, buffer_size=BufferSizePreset.BALANCED
+                )
+                res = engine.m_reconfigure(bad_cfg)
+                assert res.m_is_err()
+                assert engine.m_is_running() is True
+                assert engine.m_get_config().m_get_input_device_index() == 1
+                preset = engine.m_get_config().m_get_buffer_size_preset()
+                assert preset == BufferSizePreset.ULTRA_LOW
 
-            assert engine.m_stop().m_is_ok()
+                assert engine.m_stop().m_is_ok()
+            finally:
+                engine.m_stop()
         except Exception:
             raise
         finally:
@@ -167,12 +176,15 @@ class TestAudioEngineService:
                 stream_factory=factory,
                 config=AudioEngineConfig(input_device_index=1, monitor_enabled=True),
             )
-            result = engine.m_start()
-            assert result.m_is_err()
-            assert "sample-rate mismatch" in result.m_get_message().lower()
-            assert "requested 48000" in result.m_get_message()
-            assert "negotiated 96000" in result.m_get_message()
-            assert engine.m_get_status() == AudioEngineStatus.ERROR
+            try:
+                result = engine.m_start()
+                assert result.m_is_err()
+                assert "sample-rate mismatch" in result.m_get_message().lower()
+                assert "requested 48000" in result.m_get_message()
+                assert "negotiated 96000" in result.m_get_message()
+                assert engine.m_get_status() == AudioEngineStatus.ERROR
+            finally:
+                engine.m_stop()
         except Exception:
             raise
         finally:
@@ -184,18 +196,21 @@ class TestAudioEngineService:
         """Oversized callback frames are processed without stopping the engine."""
         try:
             engine, factory, _, _, _ = self.s_CreateStack(tmp_path)
-            assert engine.m_start().m_is_ok()
+            try:
+                assert engine.m_start().m_is_ok()
 
-            assert factory.m_last_stream is not None
-            oversized = np.zeros((1024, 1), dtype=np.float32)
-            assert factory.m_last_stream.m_inject_samples(oversized) is True
-            deadline = time.monotonic() + 20.0
-            while engine.m_get_blocks_processed() == 0 and time.monotonic() < deadline:
-                time.sleep(0.01)
-            assert engine.m_get_blocks_processed() > 0
-            assert engine.m_is_running() is True
+                assert factory.m_last_stream is not None
+                oversized = np.zeros((1024, 1), dtype=np.float32)
+                assert factory.m_last_stream.m_inject_samples(oversized) is True
+                deadline = time.monotonic() + 20.0
+                while engine.m_get_blocks_processed() == 0 and time.monotonic() < deadline:
+                    time.sleep(0.01)
+                assert engine.m_get_blocks_processed() > 0
+                assert engine.m_is_running() is True
 
-            assert engine.m_stop().m_is_ok()
+                assert engine.m_stop().m_is_ok()
+            finally:
+                engine.m_stop()
         except Exception:
             raise
         finally:

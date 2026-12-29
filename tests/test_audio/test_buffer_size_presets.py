@@ -94,34 +94,37 @@ class TestBufferSizePresets:
                     monitor_enabled=True,
                 ),
             )
-            assert engine.m_start().m_is_ok()
-            metrics = engine.m_get_ring_metrics()
-            assert metrics["input_ring"].m_get_capacity() == 32768
-            assert factory.m_last_stream is not None
+            try:
+                assert engine.m_start().m_is_ok()
+                metrics = engine.m_get_ring_metrics()
+                assert metrics["input_ring"].m_get_capacity() == 32768
+                assert factory.m_last_stream is not None
 
-            chunk = np.full((1024, 1), 0.25, dtype=np.float32)
-            for _ in range(16):
-                factory.m_last_stream.m_inject_samples(chunk)
+                chunk = np.full((1024, 1), 0.25, dtype=np.float32)
+                for _ in range(16):
+                    factory.m_last_stream.m_inject_samples(chunk)
 
-            deadline = time.monotonic() + 2.0
-            while engine.m_get_blocks_processed() < 2 and time.monotonic() < deadline:
-                time.sleep(0.005)
+                deadline = time.monotonic() + 2.0
+                while engine.m_get_blocks_processed() < 2 and time.monotonic() < deadline:
+                    time.sleep(0.005)
 
-            assert engine.m_get_blocks_processed() >= 2
-            end_metrics = engine.m_get_ring_metrics()
-            assert end_metrics["input_ring"].m_get_overrun_count() == 0
-            assert end_metrics["browser_monitor_ring"].m_get_overrun_count() == 0
+                assert engine.m_get_blocks_processed() >= 2
+                end_metrics = engine.m_get_ring_metrics()
+                assert end_metrics["input_ring"].m_get_overrun_count() == 0
+                assert end_metrics["browser_monitor_ring"].m_get_overrun_count() == 0
 
-            reconf = engine.m_reconfigure(
-                AudioEngineConfig(
-                    input_device_index=1,
-                    buffer_size=BufferSizePreset.MAX_STABILITY,
-                    monitor_enabled=True,
+                reconf = engine.m_reconfigure(
+                    AudioEngineConfig(
+                        input_device_index=1,
+                        buffer_size=BufferSizePreset.MAX_STABILITY,
+                        monitor_enabled=True,
+                    )
                 )
-            )
-            assert reconf.m_is_ok()
-            assert engine.m_get_ring_metrics()["input_ring"].m_get_capacity() == 16384
-            assert engine.m_stop().m_is_ok()
+                assert reconf.m_is_ok()
+                assert engine.m_get_ring_metrics()["input_ring"].m_get_capacity() == 16384
+                assert engine.m_stop().m_is_ok()
+            finally:
+                engine.m_stop()
         except Exception:
             raise
         finally:
