@@ -445,6 +445,8 @@ class DenoiseNode(
             if self.__m_stream.m_needs_geometry(sample_count):
                 stability_ms = DenoiseParameterConfig.s_StabilityMs(self.m_parameters)
                 self.__m_stream.m_set_geometry(sample_count, stability_ms)
+            if self.__m_stream.m_take_over_from_input() and self.m_resume_after_gap():
+                return audio_buffer  # from the next block on: hidden until the voice is through
             before = self.__m_rest.m_get_state()
             if self.__m_rest.m_update(sample_count, self.m_sample_rate) == SleepState.ASLEEP:
                 if before != SleepState.ASLEEP:  # clear everything once, on falling asleep

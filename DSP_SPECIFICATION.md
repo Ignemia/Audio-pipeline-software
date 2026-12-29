@@ -148,7 +148,7 @@ $$y[n] = g \cdot x[n - D] + (1 - g) \cdot \hat{s}[n], \qquad g = 10^{-L/20} \;\;
 
 **Preview copies** (audition) run DPDFNet on the processor and never start Inworld.
 
-**Without a model** (not downloaded, still loading, unsupported) the microphone passes through unchanged and the status says why. When another model runs in place of the chosen one, the app restarts once the chosen one has been downloaded; not when that one was tried at the start and refused, and never under Automatic. After a change of the device's sample rate while the model is too busy to stop, the microphone also passes through until the model runs at the new rate.
+**Without a model** (not downloaded, still loading, unsupported) the microphone passes through unchanged and the status says why. When the model is ready it takes over like after a bypass: the microphone plays until the delay of the node is filled, then the two are blended over $20\text{ ms}$; with "mute" as fail policy it stays silent instead. When another model runs in place of the chosen one, the app restarts once the chosen one has been downloaded; not when that one was tried at the start and refused, and never under Automatic. After a change of the device's sample rate while the model is too busy to stop, the microphone also passes through until the model runs at the new rate.
 
 ### Sleep while the speech gate is closed
 

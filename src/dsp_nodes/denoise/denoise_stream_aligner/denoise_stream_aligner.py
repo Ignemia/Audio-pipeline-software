@@ -33,6 +33,7 @@ class DenoiseStreamAligner:
             self.__m_delay: int = 0
             self.__m_new_geometry: bool = True
             self.__m_reduction_db: float = 0.0
+            self.__m_has_played_input: bool = False
         except Exception as exc:
             raise RuntimeError("Failed to initialize DenoiseStreamAligner") from exc
         finally:
@@ -187,6 +188,7 @@ class DenoiseStreamAligner:
     ) -> np.ndarray:
         """Pass the microphone, or silence; the mixer joins the next block to what played here."""
         try:
+            self.__m_has_played_input = not silent
             if silent:
                 silence = self.m_get_silence(sample_count)
                 self.__m_mixer.m_hold(0.0)
@@ -195,6 +197,17 @@ class DenoiseStreamAligner:
             return audio_buffer
         except Exception:
             return audio_buffer
+        finally:
+            pass
+
+    def m_take_over_from_input(self) -> bool:
+        """True once, before an engine's first block, when the microphone played until now."""
+        try:
+            was_input = self.__m_has_played_input
+            self.__m_has_played_input = False
+            return was_input
+        except Exception:
+            return False
         finally:
             pass
 
