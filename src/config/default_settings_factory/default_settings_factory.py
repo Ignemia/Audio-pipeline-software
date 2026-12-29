@@ -23,7 +23,7 @@ from src.dsp_nodes.compressor import (
 )
 from src.dsp_nodes.default_node_catalog import DefaultNodeCatalog
 from src.dsp_nodes.gate import GateConstants, GateParamKeys
-from src.dsp_nodes.highpass import HpfParamKeys, HpfSlopeOrder
+from src.dsp_nodes.highpass import HpfConstants, HpfParamKeys, HpfSlopeOrder
 from src.dsp_nodes.io_common import IoNodeConstants, IoNodeParamKeys
 from src.dsp_nodes.limiter import LimiterConstants, LimiterParamKeys, LimiterReactionMode
 
@@ -37,29 +37,30 @@ class DefaultSettingsFactory:
         zip(DEFAULT_ACTIVE_NODE_IDS, DEFAULT_ACTIVE_NODE_IDS[1:], strict=False)
     )
 
+    # int() keeps the whole numbers of a new settings file whole.
     DEFAULT_NODE_PARAMS: ClassVar[dict[str, dict[str, object]]] = {
         NodeIds.INPUT: {
             IoNodeParamKeys.DEV: "",
             IoNodeParamKeys.TRIM: 0.0,
             IoNodeParamKeys.DC_BLOCK: True,
             IoNodeParamKeys.PHASE_INVERT: False,
-            IoNodeParamKeys.GAIN_SMOOTH_MS: 5.0,
+            IoNodeParamKeys.GAIN_SMOOTH_MS: IoNodeConstants.DEFAULT_SMOOTH_MS,
         },
         NodeIds.AEC: {
             AecParamKeys.CANCEL_SPEAKER_LOOP: True,
             AecParamKeys.REF_DEVICE: DspBaseConstants.DEFAULT_SPEAKER_ID,
-            AecParamKeys.AEC_STRENGTH: 75,
-            AecParamKeys.TAIL_MS: 128.0,
+            AecParamKeys.AEC_STRENGTH: int(AecConstants.DEFAULT_AEC_STRENGTH),
+            AecParamKeys.TAIL_MS: AecConstants.DEFAULT_TAIL_MS,
             AecParamKeys.DELAY_MODE: AecDelayMode.AUTO.value,
             AecParamKeys.MANUAL_DELAY_MS: 0.0,
             AecParamKeys.STEP_SIZE: AecConstants.DEFAULT_STEP_SIZE,
             AecParamKeys.DTD_SENSITIVITY: AecConstants.DEFAULT_DTD_SENS,
             AecParamKeys.RES_DEPTH_DB: AecConstants.DEFAULT_RES_DEPTH_DB,
-            AecParamKeys.GAIN_FLOOR_DB: -24.0,
+            AecParamKeys.GAIN_FLOOR_DB: AecConstants.DEFAULT_GAIN_FLOOR_DB,
             AecParamKeys.DEREVERB_ENABLED: False,
-            AecParamKeys.DEREVERB_STRENGTH: 45,
-            AecParamKeys.ROOM_RT60_MS: 450.0,
-            AecParamKeys.EARLY_REFLECT_MS: 32.0,
+            AecParamKeys.DEREVERB_STRENGTH: int(AecConstants.DEFAULT_DEREVERB_STRENGTH),
+            AecParamKeys.ROOM_RT60_MS: AecConstants.DEFAULT_RT60_MS,
+            AecParamKeys.EARLY_REFLECT_MS: AecConstants.DEFAULT_EARLY_REFLECT_MS,
             AecParamKeys.DIVERGENCE_GUARD: True,
         },
         NodeIds.ANC_INPUT: {
@@ -78,26 +79,26 @@ class DefaultSettingsFactory:
             "muStep": 0.015,
         },
         NodeIds.GATE: {
-            GateParamKeys.THRESH: -48.0,
-            GateParamKeys.CLOSE_THRESH: -54.0,
-            GateParamKeys.ATTACK: 2.0,
-            GateParamKeys.HOLD: 150,
-            GateParamKeys.RELEASE: 200,
-            GateParamKeys.FLOOR: -40,
+            GateParamKeys.THRESH: GateConstants.DEFAULT_THRESH_DB,
+            GateParamKeys.CLOSE_THRESH: GateConstants.DEFAULT_CLOSE_THRESH_DB,
+            GateParamKeys.ATTACK: GateConstants.DEFAULT_ATTACK_MS,
+            GateParamKeys.HOLD: int(GateConstants.DEFAULT_HOLD_MS),
+            GateParamKeys.RELEASE: int(GateConstants.DEFAULT_RELEASE_MS),
+            GateParamKeys.FLOOR: int(GateConstants.DEFAULT_FLOOR_DB),
             GateParamKeys.DETECT_MODE: LevelDetectMode.RMS.value,
-            GateParamKeys.RMS_WINDOW_MS: 15.0,
+            GateParamKeys.RMS_WINDOW_MS: GateConstants.DEFAULT_RMS_WINDOW_MS,
             GateParamKeys.SIDECHAIN_ENABLED: True,
-            GateParamKeys.SIDECHAIN_HPF_HZ: 250.0,
-            GateParamKeys.SIDECHAIN_LPF_HZ: 4500.0,
+            GateParamKeys.SIDECHAIN_HPF_HZ: GateConstants.DEFAULT_SIDECHAIN_HPF_HZ,
+            GateParamKeys.SIDECHAIN_LPF_HZ: GateConstants.DEFAULT_SIDECHAIN_LPF_HZ,
             GateParamKeys.AUTO_FLOOR_MARGIN: True,
             GateParamKeys.LOOKAHEAD_MS: GateConstants.CHAIN_DEFAULT_LOOKAHEAD_MS,
         },
         NodeIds.SPEECH_GATE: SettingsNodeRules.s_GetDefaults(NodeIds.SPEECH_GATE),
         NodeIds.DENOISE: SettingsNodeRules.s_GetDefaults(NodeIds.DENOISE),
         NodeIds.HPF: {
-            HpfParamKeys.CUTOFF: 85,
+            HpfParamKeys.CUTOFF: int(HpfConstants.DEFAULT_CUTOFF_HZ),
             HpfParamKeys.SLOPE: HpfSlopeOrder.ORDER_3.value,
-            HpfParamKeys.Q_FACTOR: 0.707,
+            HpfParamKeys.Q_FACTOR: HpfConstants.DEFAULT_Q_FACTOR,
         },
         NodeIds.COMP: {
             CompressorParamKeys.THRESH: CompressorConstants.DEFAULT_THRESH_DB,
@@ -129,7 +130,7 @@ class DefaultSettingsFactory:
             IoNodeParamKeys.DEST: IoNodeConstants.DEFAULT_OUTPUT_DEST,
             IoNodeParamKeys.GAIN: 0.0,
             IoNodeParamKeys.OUTPUT_CAP: 0.0,
-            IoNodeParamKeys.GAIN_SMOOTH_MS: 5.0,
+            IoNodeParamKeys.GAIN_SMOOTH_MS: IoNodeConstants.DEFAULT_SMOOTH_MS,
         },
     }
 
