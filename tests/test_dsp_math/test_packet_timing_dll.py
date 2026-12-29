@@ -59,6 +59,21 @@ class TestPacketTimingDll:
         finally:
             pass
 
+    @pytest.mark.parametrize("period_error", [0.005, -0.005])
+    def test_learns_a_period_that_is_off_the_nominal_one(self, period_error: float) -> None:
+        """Packets 0.5 % too far apart or too close, without jitter: the loop finds the period."""
+        try:
+            dll = PacketTimingDll(sample_rate=48000, packet_frames=480)
+            true_period = 0.010 * (1.0 + period_error)
+            period = 0.0
+            for idx in range(1500):
+                period = dll.m_update(timestamp_s=idx * true_period, packet_frames=480)
+            assert abs(period - true_period) < 2e-6, period
+        except Exception:
+            raise
+        finally:
+            pass
+
     def test_discontinuity_resets_phase_cleanly_without_corrupting_period(self) -> None:
         """Verify DATA_DISCONTINUITY re-anchors phase without distorting estimated period."""
         try:
