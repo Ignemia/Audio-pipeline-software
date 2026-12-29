@@ -42,6 +42,8 @@ export interface StatsInput {
   /** How often sound was lost before the filters got it; null when unknown. */
   microphoneLosses?: number | null;
   isRunning: (id: NodeId) => boolean;
+  /** False while the echo canceller runs without cancelling echo; it then reports the same as with quiet speakers. */
+  isCancellingEcho?: boolean;
   /** False while the app gives no live numbers. */
   isAnswering?: boolean;
 }
@@ -96,14 +98,15 @@ function echoTile(reading: AecReading): StatsTile {
 }
 
 /** Why the big number of a tile is missing, in a few words; empty when nothing is known. */
-function gapReason(tile: StatsTile, { stream, isRunning, isAnswering }: StatsInput): string {
+function gapReason(tile: StatsTile, { stream, isRunning, isCancellingEcho, isAnswering }: StatsInput): string {
   if (isAnswering === false) return 'App not answering';
   if (tile.id === 'stream') {
     if (stream?.state === 'streaming') return '';
     return stream?.device ? 'Virtual input not working' : 'No virtual input chosen';
   }
   if (!isRunning(tile.id as NodeId)) return 'Not in use';
-  return tile.value === 'Idle' ? 'No sound from your speakers' : '';
+  if (tile.value !== 'Idle') return '';
+  return isCancellingEcho === false ? 'Echo cancelling is off' : 'No sound from your speakers';
 }
 
 /** A tile without a number shows the reason where the name of the number was. */
@@ -116,7 +119,7 @@ function explainGaps(tiles: StatsTile[], input: StatsInput): StatsTile[] {
 }
 
 /** All tiles of the Stats page for the newest packet. */
-export function buildStatsTiles({ telemetry, stream, microphoneLosses, isRunning, isAnswering = true }: StatsInput): StatsTile[] {
+export function buildStatsTiles({ telemetry, stream, microphoneLosses, isRunning, isCancellingEcho, isAnswering = true }: StatsInput): StatsTile[] {
   /** What the app reports about a running node; nothing for one that is not running. */
   const node = (id: NodeId): NodeReading => (isRunning(id) ? telemetry?.node_metrics?.[id] ?? {} : {});
   /** The own values of a running node. */
@@ -175,5 +178,5 @@ export function buildStatsTiles({ telemetry, stream, microphoneLosses, isRunning
         { name: 'Output true peak', help: STATS_HELP.OUTPUT_TRUE_PEAK, value: shown(limiter.outputTruePeakDbtp, 'dBTP') },
       ],
     },
-  ], { telemetry, stream, isRunning, isAnswering });
+  ], { telemetry, stream, isRunning, isCancellingEcho, isAnswering });
 }

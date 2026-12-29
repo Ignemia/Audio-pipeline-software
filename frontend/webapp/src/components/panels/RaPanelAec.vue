@@ -4,7 +4,7 @@ import { AecUiConstants } from '../../constants/aecUiConstants';
 import { DEFAULT_SPEAKER_ID } from '../../constants/pipelineDefaults';
 import type { NodeBaseState, NodeId } from '../../types/pipeline';
 import { settingsOf } from '../../workstation/nodeSettings';
-import { handleAecStrengthInput } from '../../workstation/aecDialog';
+import { handleAecStrengthInput, isCancellingEcho } from '../../workstation/aecDialog';
 import { applyPopupToggle } from '../../workstation/wsPopup';
 import RaAecDiagCard from './RaAecDiagCard.vue';
 import RaAecReferenceCard from './RaAecReferenceCard.vue';
@@ -19,6 +19,7 @@ const props = defineProps<{ type: NodeId; nodeState: NodeBaseState; adv: boolean
 const settings = computed(() => settingsOf('aec', props.nodeState));
 
 const cancelLoop = computed(() => settings.value.cancelSpeakerLoop);
+const isCancelling = computed(() => isCancellingEcho(props.nodeState));
 const dereverbOn = computed(() => settings.value.dereverbEnabled);
 const delayMode = computed(() => (settings.value.delayMode === 'manual' ? 'manual' : 'auto'));
 const divGuard = computed(() => settings.value.divergenceGuard);
@@ -128,7 +129,7 @@ const suppressionSliders = computed(() => [
       <span><strong>Heads up:</strong> The monitor plays your voice. Through speakers it comes back as echo, so use headphones, or record and listen in Compare.</span>
     </div>
     <RaSubTabs v-if="!adv" :type="type" :adv="adv">
-      <template #live><RaAecDiagCard :adv="adv" /></template>
+      <template #live><RaAecDiagCard :adv="adv" :is-cancelling="isCancelling" /></template>
       <template #echo>
         <RaParamChoice class="ra-param-card--wide" label="Echo Cancelling" help="aec_loop"
           :text="cancelLoop ? 'On' : 'Off'"
@@ -145,7 +146,7 @@ const suppressionSliders = computed(() => [
       </template>
     </RaSubTabs>
     <RaSubTabs v-else :type="type" :adv="adv">
-      <template #live><RaAecDiagCard :adv="adv" /></template>
+      <template #live><RaAecDiagCard :adv="adv" :is-cancelling="isCancelling" /></template>
       <template #echo>
         <RaParamChoice label="Echo Cancelling" help="aec_loop" :text="cancelLoop ? 'On' : 'Off'"
           :options="[{ value: true, label: 'On' }, { value: false, label: 'Off' }]" :value="cancelLoop"

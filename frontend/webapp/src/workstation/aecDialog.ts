@@ -1,10 +1,16 @@
-// What the Basic strength of the echo canceller sets.
+// What the Basic strength of the echo canceller sets, and whether it cancels at all.
 import { clampNumber } from '../../../shared/src/types/common.ts';
 import { AecMacroUiConstants } from '../constants/aecMacroUiConstants.ts';
 import { AecUiConstants } from '../constants/aecUiConstants.ts';
 import type { NodeBaseState } from '../types/pipeline';
 import { settingsOf } from './nodeSettings';
 import { popup } from './wsState';
+
+/** Whether echo is cancelled with these settings, as in the app: a strength of 0 % counts only in Basic. */
+export function isCancellingEcho(nodeState: NodeBaseState): boolean {
+  const { cancelSpeakerLoop, aecStrength, mode } = settingsOf('aec', nodeState);
+  return cancelSpeakerLoop && (mode !== 'basic' || aecStrength > 0);
+}
 
 /** Set the echo canceller's values from its Basic strength; at 0 % the double-talk sensitivity stays, as in the app. */
 export function applyAecBasicMacros(nodeState: NodeBaseState): boolean {

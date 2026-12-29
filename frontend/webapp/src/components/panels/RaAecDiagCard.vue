@@ -9,14 +9,14 @@ import { missingSpeakerText } from '../../workstation/speakerCapture';
 import { engineHealth } from '../../workstation/statePoll';
 import { liveTelemetry } from '../../workstation/telemetryAge';
 
-defineProps<{ adv: boolean }>();
+defineProps<{ adv: boolean; isCancelling: boolean }>();
 const view = computed(() => aecDiagView(liveTelemetry.value));
 const missingSpeaker = computed(() => missingSpeakerText(engineHealth.speakerCapture));
 </script>
 
 <template>
   <div class="ra-live-card ra-live-card--aec">
-    <div v-if="!adv" class="ra-live-card__head"><span id="ra-aec-live-sentence">{{ echoSentence(liveTelemetry, missingSpeaker) }}</span></div>
+    <div v-if="!adv" class="ra-live-card__head"><span id="ra-aec-live-sentence">{{ echoSentence(liveTelemetry, missingSpeaker, isCancelling) }}</span></div>
     <div v-else class="ra-live-card__head">
       <span>Live Speaker Loopback &amp; Echo Telemetry</span>
       <span id="ra-aec-diag-loop-led" class="ra-led" :class="view.loopClass">{{ view.loopLed }}</span>

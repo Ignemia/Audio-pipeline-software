@@ -10,7 +10,8 @@ const { liveValues } = await import('../src/workstation/telemetryFeed.ts');
 const { engineHealth } = await import('../src/workstation/statePoll.ts');
 const { readServerState } = await import('../src/workstation/serverState.ts');
 const { openNodePopup } = await import('../src/workstation/wsPopup.ts');
-const { popup } = await import('../src/workstation/wsState.ts');
+const { nodeStates, popup } = await import('../src/workstation/wsState.ts');
+const { isCancellingEcho } = await import('../src/workstation/aecDialog.ts');
 const load = async (name: string): Promise<object> => (await import(`../src/components/panels/${name}.vue`)).default;
 const PANELS = {
   input: await load('RaPanelInput'), output: await load('RaPanelOutput'), aec: await load('RaPanelAec'), gate: await load('RaPanelGate'),
@@ -56,6 +57,19 @@ test('the echo card says why the sound of the speakers is missing', () => {
     assert.doesNotMatch(missing(adv, { state: 'running', reason: '' }), /cannot hear|about to listen/);
   }
   assert.match(missing(false, { state: 'running', reason: '' }), /Your speakers are quiet/);
+});
+
+test('the echo card says when no echo is cancelled, not that the speakers are quiet', () => {
+  const before = { ...nodeStates.aec };
+  const said = (settings: object): string => {
+    Object.assign(nodeStates.aec, before, settings);
+    return live(shown('aec', false, { loopback_active: false }));
+  };
+  assert.match(said({ cancelSpeakerLoop: false, dereverbEnabled: true }), /^Echo cancelling is off\./);
+  assert.match(said({ mode: 'basic', aecStrength: 0 }), /^Echo cancelling is off\./);
+  assert.match(said({ mode: 'basic', aecStrength: 1 }), /Your speakers are quiet/);
+  assert.equal(isCancellingEcho({ ...before, mode: 'adv', aecStrength: 0 }), true, 'Advanced has its own values');
+  Object.assign(nodeStates.aec, before);
 });
 
 test('a microphone that gives no level is not called fine', () => {

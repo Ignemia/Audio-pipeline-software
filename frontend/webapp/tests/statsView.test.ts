@@ -61,6 +61,8 @@ test('the microphone and the output show dashes when off, not the level of the p
 test('echo cancellation without speaker sound is idle', () => {
   const telemetry = { node_metrics: { aec: { custom_metrics: { loopback_dbfs: -120, loopback_active: false } } } };
   assert.equal(tilesOf({ telemetry }).get('aec')?.value, 'Idle');
+  assert.equal(tilesOf({ telemetry }).get('aec')?.label, 'No sound from your speakers');
+  assert.equal(tilesOf({ telemetry, isCancellingEcho: false }).get('aec')?.label, 'Echo cancelling is off');
 });
 
 test('dropouts are every loss on the way into the virtual input', () => {

@@ -28,10 +28,11 @@ export function speechGateSentence(telem: TelemetryPacket | null): string {
   return SPEECH_PHASES.includes(reading.state) ? 'It hears you speak.' : 'It hears no speech.';
 }
 
-/** What the echo cancellation does; missingSpeaker says why it gets no speaker sound, else empty. */
-export function echoSentence(telem: TelemetryPacket | null, missingSpeaker: string): string {
+/** What the echo cancellation does; missingSpeaker says why it gets no speaker sound, else empty. Switched off, it reports the same as with quiet speakers. */
+export function echoSentence(telem: TelemetryPacket | null, missingSpeaker: string, isCancelling: boolean): string {
   const reading = aecReading(telem);
   if (!reading) return NOTHING_MEASURED;
+  if (!isCancelling) return 'Echo cancelling is off.';
   if (reading.howlBins > 0) return 'Whistling between speakers and microphone is held down.';
   if (reading.isIdle) return missingSpeaker || 'Your speakers are quiet, so there is no echo to remove.';
   return reading.isDoubleTalk

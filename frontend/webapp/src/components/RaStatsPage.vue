@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import { OUTPUT_ROUTING_POLL_MS } from '../constants/pollingConstants';
+import { isCancellingEcho } from '../workstation/aecDialog';
 import { connection } from '../workstation/connection';
 import { liveTelemetry } from '../workstation/telemetryAge';
 import type { NodeId } from '../types/pipeline';
@@ -20,6 +21,7 @@ const tiles = computed(() =>
     stream: liveTelemetry.value ? outputRouting.master : null,
     microphoneLosses: liveTelemetry.value ? engineHealth.microphoneLosses : null,
     isRunning,
+    isCancellingEcho: isCancellingEcho(nodeStates.aec),
     isAnswering: liveTelemetry.value !== null,
   })
 );
