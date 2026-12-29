@@ -14,7 +14,7 @@ from src.dsp_nodes.mic_input import MicInputNode
 from src.dsp_nodes.virtual_output import VirtualOutputNode
 from src.dsp_output_controls import GainStage, SafetyLimiter
 from tests.support.fault_test_constants import FaultTestConstants
-from tests.support.review_fix_constants import ReviewFixConstants as C
+from tests.support.review_fix_constants import ReviewFixConstants
 
 
 class TestOutputFailSafe:
@@ -24,7 +24,7 @@ class TestOutputFailSafe:
     def c_LoudBlock(size: int) -> np.ndarray:
         """Return an over-full-scale block containing non-finite samples."""
         try:
-            block = np.full(size, C.LOUD, dtype=np.float32)
+            block = np.full(size, ReviewFixConstants.LOUD, dtype=np.float32)
             block[0] = np.nan
             block[1] = -np.inf
             return block
@@ -48,7 +48,7 @@ class TestOutputFailSafe:
     def c_AssertFailSafe(cls, node: AudioNode, limit: float) -> bool:
         """Process a loud block and require a finite, limited, counted fail-over output."""
         try:
-            out = node.m_process(cls.c_LoudBlock(C.BLOCK))
+            out = node.m_process(cls.c_LoudBlock(ReviewFixConstants.BLOCK))
             assert bool(np.all(np.isfinite(out)))
             assert float(np.max(np.abs(out))) <= limit
             assert node.m_get_fault_state().m_get_total_failures() == 1
@@ -63,9 +63,9 @@ class TestOutputFailSafe:
         """Verify a failing gain stage still leaves the outputCap enforced."""
         try:
             node = VirtualOutputNode()
-            assert node.m_set_parameter("outputCap", C.CAP_DB).m_is_ok()
+            assert node.m_set_parameter("outputCap", ReviewFixConstants.CAP_DB).m_is_ok()
             self.c_BreakGain(monkeypatch)
-            self.c_AssertFailSafe(node, C.CAP_LINEAR)
+            self.c_AssertFailSafe(node, ReviewFixConstants.CAP_LINEAR)
         except Exception:
             raise
         finally:
@@ -80,9 +80,9 @@ class TestOutputFailSafe:
         try:
             node = factory()
             name = "trim" if isinstance(node, MicInputNode) else "gain"
-            assert node.m_set_parameter(name, C.ATTENUATE_DB).m_is_ok()
+            assert node.m_set_parameter(name, ReviewFixConstants.ATTENUATE_DB).m_is_ok()
             self.c_BreakGain(monkeypatch)
-            self.c_AssertFailSafe(node, C.ATTENUATED_PEAK)
+            self.c_AssertFailSafe(node, ReviewFixConstants.ATTENUATED_PEAK)
         except Exception:
             raise
         finally:
@@ -119,7 +119,7 @@ class TestOutputFailSafe:
         try:
             node = CompressorNode()
             monkeypatch.setattr(CompressorScratchBank, "m_ensure", lambda _bank, _count: False)
-            node.m_process(np.zeros(C.BLOCK, dtype=np.float32))
+            node.m_process(np.zeros(ReviewFixConstants.BLOCK, dtype=np.float32))
             assert node.m_get_fault_state().m_get_total_failures() == 1
         except Exception:
             raise
@@ -136,8 +136,8 @@ class TestOutputFailSafe:
             monkeypatch.setattr(
                 SafetyLimiter, "m_process_inplace", lambda _s, _b, _n: False
             )
-            out = node.m_process(self.c_LoudBlock(C.BIG_BLOCK))
-            assert out.shape == (C.BIG_BLOCK,)
+            out = node.m_process(self.c_LoudBlock(ReviewFixConstants.BIG_BLOCK))
+            assert out.shape == (ReviewFixConstants.BIG_BLOCK,)
             assert float(out[-1]) == FaultTestConstants.FULL_SCALE
         except Exception:
             raise

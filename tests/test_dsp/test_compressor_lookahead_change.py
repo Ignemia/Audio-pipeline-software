@@ -6,7 +6,7 @@ import pytest
 from src.dsp_core import NodeIds
 from src.dsp_nodes.compressor import CompressorNode, CompressorParamKeys
 from tests.support.bypass_probe import BypassProbe
-from tests.support.bypass_test_constants import BypassTestConstants as B
+from tests.support.bypass_test_constants import BypassTestConstants
 from tests.support.hpf_click_meter import HpfClickMeter
 
 
@@ -17,7 +17,7 @@ class TestCompressorLookaheadChange:
     LAST_LOOKAHEAD_MS: float = 5.0
     LAST_DELAY: int = 240
 
-    @pytest.mark.parametrize("block", B.BLOCKS)
+    @pytest.mark.parametrize("block", BypassTestConstants.BLOCKS)
     @pytest.mark.parametrize("ratio", [RATIO_OFF, 4.0])
     def test_lookahead_steps_are_click_free(self, block: int, ratio: float) -> None:
         """Large steps, a slider drag with a step in every block, and the final delay."""
@@ -28,14 +28,18 @@ class TestCompressorLookaheadChange:
             }
             node = BypassProbe.s_Node(NodeIds.COMP, settings)
             assert isinstance(node, CompressorNode)
-            start = BypassProbe.s_Blocks(B.WARM_S, block)
-            pause = BypassProbe.s_Blocks(B.BYPASS_S, block)
+            start = BypassProbe.s_Blocks(BypassTestConstants.WARM_S, block)
+            pause = BypassProbe.s_Blocks(BypassTestConstants.BYPASS_S, block)
             steps = [0.0, self.LAST_LOOKAHEAD_MS, 1.0]
             values = {start + index * pause: step for index, step in enumerate(steps)}
             drag = start + len(steps) * pause
             values.update({drag + index: float(index) for index in range(6)})
-            total = (drag + pause + BypassProbe.s_Blocks(B.RESUME_S, block)) * block
-            sound = HpfClickMeter.s_LowBandSignal(B.FS, total, 1, B.PHASES)
+            total = (
+                drag + pause + BypassProbe.s_Blocks(BypassTestConstants.RESUME_S, block)
+            ) * block
+            sound = HpfClickMeter.s_LowBandSignal(
+                BypassTestConstants.FS, total, 1, BypassTestConstants.PHASES
+            )
 
             def Move_Slider(index: int) -> bool:
                 """Set the lookahead planned for this block."""
@@ -44,7 +48,10 @@ class TestCompressorLookaheadChange:
 
             out = HpfClickMeter.s_RunBlocks(node.m_process, sound, block, Move_Slider)
             assert node.m_get_fault_state().m_get_total_failures() == 0
-            assert BypassProbe.s_ClickDbfs(out, start * block, total) <= B.MAX_CLICK_DBFS
+            assert (
+                BypassProbe.s_ClickDbfs(out, start * block, total)
+                <= BypassTestConstants.MAX_CLICK_DBFS
+            )
             if ratio == self.RATIO_OFF:
                 tail = slice(total - block, total)
                 delayed = sound[total - block - self.LAST_DELAY : total - self.LAST_DELAY]

@@ -177,10 +177,6 @@
   },
   "Import alias 'B' must be a readable name": {
     "tests/integration/test_bypass_integration.py": 1,
-    "tests/test_dsp/test_aec_switch_fade.py": 1,
-    "tests/test_dsp/test_bypass_click_contract.py": 1,
-    "tests/test_dsp/test_compressor_lookahead_change.py": 1,
-    "tests/test_dsp/test_mic_input_dc_switch.py": 1,
     "tests/test_dsp_core/test_bypass_transition_contract.py": 1,
     "tests/test_dsp_graph/test_resume_after_gap.py": 1,
     "tests/test_dsp_math/test_bypass_crossfader.py": 1
@@ -190,8 +186,6 @@
     "tests/test_api/test_settings_param_validation_api.py": 1,
     "tests/test_audio/test_command_executor_lifecycle_lock.py": 1,
     "tests/test_audio/test_loopback_rearm_race.py": 1,
-    "tests/test_dsp/test_highpass_transients.py": 1,
-    "tests/test_dsp/test_output_fail_safe.py": 1,
     "tests/test_dsp/test_speech_gate_latency.py": 1,
     "tests/test_dsp/test_speech_gate_level.py": 1,
     "tests/test_dsp/test_speech_level_gate.py": 1
@@ -229,12 +223,7 @@
     "tests/test_api/test_m13_vad_hook_api.py": 1,
     "tests/test_dsp_graph/test_solo_switch_api.py": 1,
     "tests/test_api/test_vad_hook_broadcaster_service.py": 1,
-    "tests/test_dsp/test_aec_switch_fade.py": 1,
-    "tests/test_dsp/test_gate_fade_envelope.py": 1,
     "tests/test_dsp/test_heuristic_vad_runner.py": 1,
-    "tests/test_dsp/test_highpass.py": 1,
-    "tests/test_dsp/test_highpass_review.py": 1,
-    "tests/test_dsp/test_highpass_transients.py": 1,
     "tests/test_dsp/test_silero_onset_latency.py": 1,
     "tests/test_dsp/test_silero_vad_runner.py": 1,
     "tests/test_dsp/test_speech_gate_async_hops.py": 1,
@@ -269,7 +258,6 @@
   },
   "Import alias 'R' must be a readable name": {
     "tests/integration/test_highpass_integration.py": 1,
-    "tests/test_dsp/test_highpass_review.py": 1,
     "tests/test_dsp_math/test_high_pass_slope_crossfader.py": 1,
     "tests/test_dsp_math/test_smoothed_high_pass_cascade.py": 1
   },

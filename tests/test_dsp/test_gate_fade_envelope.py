@@ -5,7 +5,7 @@ import math
 import numpy as np
 
 from src.dsp_nodes.speech_gate import GateFadeEnvelope
-from tests.support.speech_gate_test_constants import SpeechGateTestConstants as K
+from tests.support.speech_gate_test_constants import SpeechGateTestConstants
 
 FLOOR_DB = -120.0
 
@@ -20,7 +20,7 @@ class TestGateFadeEnvelope:
         """Build a closed envelope at 48 kHz."""
         try:
             env = GateFadeEnvelope()
-            assert env.m_configure(K.RATE, attack, release, floor_db)
+            assert env.m_configure(SpeechGateTestConstants.RATE, attack, release, floor_db)
             assert env.m_reset(False)
             return env
         except Exception:
@@ -32,12 +32,12 @@ class TestGateFadeEnvelope:
         """Opening takes attackMs, closing takes releaseMs (+-1 sample)."""
         try:
             env = self.c_Make()
-            g = np.zeros(K.RATE // 4, dtype=np.float32)
+            g = np.zeros(SpeechGateTestConstants.RATE // 4, dtype=np.float32)
             env.m_fill_gain(g, g.shape[0], True)
-            n_attack = int(5.0 * K.RATE / 1000.0)
+            n_attack = int(5.0 * SpeechGateTestConstants.RATE / 1000.0)
             assert g[n_attack - 2] < 1.0 and abs(float(g[n_attack + 1]) - 1.0) < 1e-6
             env.m_fill_gain(g, g.shape[0], False)
-            n_rel = int(40.0 * K.RATE / 1000.0)
+            n_rel = int(40.0 * SpeechGateTestConstants.RATE / 1000.0)
             assert g[n_rel - 2] > 1e-6 and g[n_rel + 2] <= 1e-5
         except Exception:
             raise
@@ -50,7 +50,7 @@ class TestGateFadeEnvelope:
             env = self.c_Make(attack=5.0)
             g = np.zeros(2048, dtype=np.float32)
             env.m_fill_gain(g, g.shape[0], True)
-            n = 5.0 * K.RATE / 1000.0
+            n = 5.0 * SpeechGateTestConstants.RATE / 1000.0
             bound = 1.05 * math.pi / (2.0 * n)
             assert float(np.max(np.abs(np.diff(g)))) <= bound
         except Exception:
@@ -71,7 +71,7 @@ class TestGateFadeEnvelope:
             assert abs(last - 1.0) < 1e-6
             assert env.m_force_closed()
             env.m_fill_gain(g, g.shape[0], True)
-            n_rel = int(40.0 * K.RATE / 1000.0)
+            n_rel = int(40.0 * SpeechGateTestConstants.RATE / 1000.0)
             bound = 1.05 * (1.0 - floor) * math.pi / (2.0 * n_rel)
             assert float(np.max(np.abs(np.diff(g, prepend=last)))) <= bound
             assert g[n_rel - 40] > floor + 1e-4
@@ -93,7 +93,7 @@ class TestGateFadeEnvelope:
                 env.m_fill_gain(g, count, target_open)
                 parts.append(g)
             joined = np.concatenate(parts)
-            bound = 1.05 * math.pi / (2.0 * 5.0 * K.RATE / 1000.0)
+            bound = 1.05 * math.pi / (2.0 * 5.0 * SpeechGateTestConstants.RATE / 1000.0)
             assert float(np.max(np.abs(np.diff(joined)))) <= bound
             assert 0.3 < float(parts[0][-1]) < 0.7  # really halfway through the attack
             assert float(parts[1][-1]) < float(parts[0][-1]) < float(parts[2][-1])

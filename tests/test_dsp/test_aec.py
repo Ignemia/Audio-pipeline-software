@@ -257,7 +257,7 @@ class TestEchoCancellationNode:
             for mode_label, blk_pattern in [("resamp_44100", None), ("ultra_low_64", 64)]:
                 aec = EchoCancellationNode(sample_rate=48000)
                 Dsp_Set_Node_Params(aec, {AecParamKeys.DEREVERB_ENABLED: True})
-                rs = StreamingResampler(44100, 48000)
+                resampler = StreamingResampler(44100, 48000)
                 src_sr = 44100 if blk_pattern is None else 48000
                 n_src = src_sr
                 t = np.arange(n_src, dtype=np.float32) / float(src_sr)
@@ -270,7 +270,7 @@ class TestEchoCancellationNode:
                 outs: list[np.ndarray] = []
                 for idx in range(0, len(tone) - step, step):
                     blk = (
-                        rs.m_process(tone[idx : idx + step])
+                        resampler.m_process(tone[idx : idx + step])
                         if blk_pattern is None
                         else tone[idx : idx + step]
                     )
