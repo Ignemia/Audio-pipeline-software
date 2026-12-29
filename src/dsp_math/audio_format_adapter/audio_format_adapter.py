@@ -8,7 +8,7 @@ from src.dsp_math.sample_sanitizer import SampleSanitizer
 
 
 class AudioFormatAdapter:
-    """Converts hardware int16/int24/stereo audio into sanitized mono float32."""
+    """Converts between PCM and float32, and hardware audio into sanitized mono float32."""
 
     @staticmethod
     def c_DownmixToMono(samples: np.ndarray) -> np.ndarray:
@@ -23,6 +23,50 @@ class AudioFormatAdapter:
             return np.mean(samples, axis=1, dtype=np.float32)
         except Exception as exc:
             raise RuntimeError("AudioFormatAdapter.c_DownmixToMono failed") from exc
+        finally:
+            pass
+
+    @staticmethod
+    def s_PcmToFloat32(data: np.ndarray) -> np.ndarray:
+        """Return float32 samples in [-1, 1] from int16, int32 or uint8 PCM, or from floats.
+
+        Keeps the shape; raises ValueError for any other sample type.
+        """
+        try:
+            if data.dtype == np.int16:
+                return data.astype(np.float32) / ResamplerConstants.INT16_SCALE
+            if data.dtype == np.int32:
+                wide = data.astype(np.float64) / ResamplerConstants.INT32_SCALE
+                return wide.astype(np.float32)
+            if data.dtype == np.uint8:
+                centered = data.astype(np.float32) - ResamplerConstants.UINT8_SCALE
+                return centered / ResamplerConstants.UINT8_SCALE
+            if data.dtype in (np.float32, np.float64):
+                return data.astype(np.float32)
+            raise ValueError(f"Unsupported PCM sample type: {data.dtype}")
+        except ValueError:
+            raise
+        except Exception as exc:
+            raise RuntimeError("AudioFormatAdapter.s_PcmToFloat32 failed") from exc
+        finally:
+            pass
+
+    @staticmethod
+    def s_Float32ToPcm(samples: np.ndarray, sample_type: InputSampleType) -> np.ndarray:
+        """Clip to [-1, 1] and round to int16, or to 24-bit values held in int32."""
+        try:
+            if sample_type == InputSampleType.INT16:
+                scale, pcm_type = ResamplerConstants.INT16_MAX_SCALE, "<i2"
+            elif sample_type == InputSampleType.INT24:
+                scale, pcm_type = ResamplerConstants.INT24_MAX_SCALE, "<i4"
+            else:
+                raise ValueError(f"Not a PCM sample type: {sample_type}")
+            clipped = np.clip(samples, ResamplerConstants.MIN_CLIP, ResamplerConstants.MAX_CLIP)
+            return np.rint(clipped * scale).astype(pcm_type)
+        except ValueError:
+            raise
+        except Exception as exc:
+            raise RuntimeError("AudioFormatAdapter.s_Float32ToPcm failed") from exc
         finally:
             pass
 

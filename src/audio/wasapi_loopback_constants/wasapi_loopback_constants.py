@@ -43,9 +43,6 @@ class WasapiLoopbackConstants:
     BITS_16: int = 16
     BITS_24: int = 24
     BITS_32: int = 32
-    SCALE_INT16: float = 1.0 / 32768.0
-    SCALE_INT24: float = 1.0 / 8388608.0
-    SCALE_INT32: float = 1.0 / 2147483648.0
 
     DEFAULT_ENDPOINT_ID: str = DspBaseConstants.DEFAULT_SPEAKER_ID
     DEFAULT_FRIENDLY_NAME: str = "OS Default Speaker Output"

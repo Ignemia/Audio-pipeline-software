@@ -16,7 +16,6 @@ class RecorderConstants:
     RECORDINGS_REL_DIR: str = "recordings"
     WAV_CHANNELS: int = 1
     WAV_SAMPLE_WIDTH_BYTES: int = 2
-    INT16_MAX_SCALE: float = 32767.0
     TRACK_SUFFIXES: ClassVar[dict[TrackKind, str]] = {
         TrackKind.RAW_INPUT: "_raw.wav",
         TrackKind.PROCESSED_MONITOR: "_processed.wav",

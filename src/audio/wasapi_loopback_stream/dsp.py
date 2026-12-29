@@ -3,7 +3,7 @@
 import numpy as np
 
 from src.audio.wasapi_loopback_constants import WasapiLoopbackConstants
-from src.dsp_math import LevelMeter, ResamplerConstants
+from src.dsp_math import AudioFormatAdapter, LevelMeter, ResamplerConstants
 
 
 def Audio_Decode_Loopback_Bytes(
@@ -21,25 +21,16 @@ def Audio_Decode_Loopback_Bytes(
         if is_float and bits_per_sample == WasapiLoopbackConstants.BITS_32:
             arr = np.frombuffer(raw, dtype="<f4", count=frames * channels).astype(np.float32)
         elif bits_per_sample == WasapiLoopbackConstants.BITS_16:
-            arr = (
-                np.frombuffer(raw, dtype="<i2", count=frames * channels).astype(np.float32)
-                * WasapiLoopbackConstants.SCALE_INT16
+            arr = AudioFormatAdapter.s_PcmToFloat32(
+                np.frombuffer(raw, dtype="<i2", count=frames * channels)
             )
         elif bits_per_sample == WasapiLoopbackConstants.BITS_24:
             byte_count = frames * channels * WasapiLoopbackConstants.BYTES_PER_INT24
-            packed_bytes = np.frombuffer(raw, dtype=np.uint8, count=byte_count).reshape(
-                -1, WasapiLoopbackConstants.BYTES_PER_INT24
-            )
-            signed = (
-                packed_bytes[:, 0].astype(np.int32)
-                | (packed_bytes[:, 1].astype(np.int32) << 8)
-                | (packed_bytes[:, 2].astype(np.int8).astype(np.int32) << 16)
-            )
-            arr = signed.astype(np.float32) * WasapiLoopbackConstants.SCALE_INT24
+            packed_bytes = np.frombuffer(raw, dtype=np.uint8, count=byte_count).tobytes()
+            arr = AudioFormatAdapter.s_Int24BytesToFloat32(packed_bytes)
         elif bits_per_sample == WasapiLoopbackConstants.BITS_32 and not is_float:
-            arr = (
-                np.frombuffer(raw, dtype="<i4", count=frames * channels).astype(np.float32)
-                * WasapiLoopbackConstants.SCALE_INT32
+            arr = AudioFormatAdapter.s_PcmToFloat32(
+                np.frombuffer(raw, dtype="<i4", count=frames * channels)
             )
         else:
             return np.zeros(frames, dtype=np.float32)

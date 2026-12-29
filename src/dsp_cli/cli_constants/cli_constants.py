@@ -40,13 +40,7 @@ class CliConstants:
     SETTINGS_META_KEYS: tuple[str, ...] = ("enabled", "bypassed", "mode", "active_preset")
     MODE_BASIC: str = "basic"
     MODE_ADVANCED: str = "adv"
-    PCM16_SCALE: float = 32767.0
-    PCM16_DIVISOR: float = 32768.0
-    PCM24_SCALE: float = 8388607.0
     PCM24_BYTES: int = 3
-    PCM32_DIVISOR: float = 2147483648.0
-    PCM8_OFFSET: float = 128.0
-    PCM8_DIVISOR: float = 128.0
     JSON_INDENT: int = 2
     ENCODING: str = "utf-8"
     MSG_INPUT_MISSING: str = "Input file not found"
