@@ -6,12 +6,15 @@ import { APP_SAMPLE_RATE } from '../constants/audioConstants';
 import { micNameOf } from '../review/reviewFormat';
 import { isNodeOn, snapshotDetails, snapshotText } from '../review/reviewSnapshot';
 import type { RecordingTake } from '../types/review';
+import { heardNameOf } from '../workstation/auditionLabel';
 import { numberText } from '../workstation/minusSign';
 
 // `panel` holds the tab attributes of both sections while the details are a tab.
 const props = defineProps<{ take: RecordingTake; panel?: Record<string, string> }>();
 /** A difference in dB with its sign. */
 const signed = (value: number | undefined): string => numberText(Number(value ?? 0), { digits: 2, unit: 'dB', signed: true });
+/** What was heard while it was recorded, named as in the status bar. */
+const heard = computed(() => heardNameOf(props.take.audition_mode, props.take.selected_node_ids, props.take.audition_label));
 const micName = computed(() => micNameOf(props.take) || 'Default Microphone');
 /** The name of a node, or its id when it has none. */
 const titleOf = (nodeId: string): string => (NODE_CATALOG_META as Record<string, { cardTitle: string } | undefined>)[nodeId]?.cardTitle ?? nodeId;
@@ -39,7 +42,7 @@ const snapshot = computed(() => {
     </div>
     <div class="ra-kpi-card">
       <div class="ra-kpi-label">Audition Target</div>
-      <div id="kpi-audition" class="ra-kpi-val ra-kpi-val--target" :title="take.audition_label">{{ take.audition_label || 'Master Output' }}</div>
+      <div id="kpi-audition" class="ra-kpi-val ra-kpi-val--target" :title="heard">{{ heard || 'Master Output' }}</div>
     </div>
     <div class="ra-kpi-card" title="Louder or quieter than the microphone at the loudest moment (B minus A)">
       <div class="ra-kpi-label">Loudest Moment</div>

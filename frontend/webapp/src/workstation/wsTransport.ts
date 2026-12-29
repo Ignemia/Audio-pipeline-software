@@ -7,6 +7,7 @@ import { APP_SAMPLE_RATE_LABEL } from '../constants/audioConstants';
 import { MONITOR_BUTTON_LOOKS, type MonitorButtonState } from '../constants/monitorOutput';
 import { compareHash } from '../constants/appTabs';
 import { APP_NOT_RUNNING_TOAST, TOAST_RECORDING_LINK_MS } from '../constants/toastConstants';
+import { heardNameOf } from './auditionLabel';
 import { createSpeakerShare, type PausableMonitor } from './speakerShare';
 import { refreshRecordingCount, showToast } from './wsBridge';
 import { isServerMonitor, monitorTargetLabel } from './wsOutputRouting';
@@ -161,7 +162,7 @@ export async function toggleRecord(): Promise<boolean> {
       startRecTimer();
       const data = dataOf(res);
       const aud = data && (data.audition as Record<string, unknown> | undefined);
-      const label = (aud && typeof aud.label === 'string' && aud.label) || 'Selected Monitor';
+      const label = heardNameOf(aud?.mode, aud?.selected_node_ids, aud?.label) || 'Selected Monitor';
       showToast(`⏺ Recording Raw Mic + ${label} (monitor keeps playing)`, 'success');
       return true;
     } catch (err) {
@@ -179,7 +180,8 @@ export async function toggleRecord(): Promise<boolean> {
     if (res.ok && isSuccess(res) && d) {
       const href = compareHash(String(d.recording_id));
       reviewHref.value = href;
-      showToast(`✓ Saved ${String(d.audition_label)} (${Number(d.duration_sec).toFixed(1)}s)`, 'success', TOAST_RECORDING_LINK_MS, {
+      const saved = heardNameOf(d.audition_mode, d.selected_node_ids, d.audition_label);
+      showToast(`✓ Saved ${saved} (${Number(d.duration_sec).toFixed(1)}s)`, 'success', TOAST_RECORDING_LINK_MS, {
         href,
         text: 'Open in Compare ↗',
       });

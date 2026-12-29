@@ -1,11 +1,11 @@
 // Audition and general monitor logic: master chain, solo, multi, echo canceller guard.
 import { API_PATHS } from '../constants/apiPaths';
 import { computed } from 'vue';
-import { MASTER_AUDITION, MASTER_AUDITION_LABEL } from '../constants/auditionConstants';
-import { NODE_CATALOG_META } from '../constants/pipelineDefaults';
+import { MASTER_AUDITION } from '../constants/auditionConstants';
 import { LOCKED_NODE_TEXT } from '../constants/testEnvironment';
 import { AUDITION_MODES } from '../types/pipeline';
 import type { AuditionMode, AuditionState, NodeId } from '../types/pipeline';
+import { formatAuditionSelectionLabel } from './auditionLabel';
 import { showToast } from './wsBridge';
 import { apiCall, dataOf, isSuccess } from './wsHttp';
 import {
@@ -128,22 +128,6 @@ export function getAppliedMonitorNodeIds(): Set<string> {
   if (mode === 'input') return new Set(isUsable('input') ? ['input'] : []);
   if (mode === 'solo') return new Set(['input', ...ids].filter(isUsable));
   return new Set(ids.filter(isUsable));
-}
-
-/** The title of a node. */
-function displayName(nid: string): string {
-  const meta = NODE_CATALOG_META[nid as NodeId];
-  return meta ? meta.title : nid;
-}
-
-/** What is heard, as text. */
-function formatAuditionSelectionLabel(aud: AuditionState): string {
-  const ids = Array.isArray(aud.selected_node_ids) ? aud.selected_node_ids : [];
-  if (aud.mode === 'output') return MASTER_AUDITION_LABEL;
-  if (aud.mode === 'input') return 'Mic Input';
-  if (aud.mode === 'solo' && ids.length === 1) return `Solo (Mic Input → ${displayName(ids[0])})`;
-  if (ids.length === 0) return aud.mode === 'multi' ? 'Raw Bypass (No Nodes)' : MASTER_AUDITION_LABEL;
-  return `Chain (${ids.map(displayName).join(' → ')})`;
 }
 
 /** What the status bar says is heard. */

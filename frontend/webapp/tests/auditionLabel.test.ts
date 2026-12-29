@@ -43,3 +43,10 @@ test('keeping the echo canceller on decides what an open node dialog plays', asy
   assert.deepEqual(heard, [['input', 'aec', 'gate'], ['gate']]);
   popup.nodeType = null;
 });
+
+test('a recording is named like the status bar, not with node ids', async () => {
+  const { heardNameOf } = await import('../src/workstation/auditionLabel.ts');
+  assert.match(heardNameOf('solo', ['gate'], 'Solo (input -> gate)'), /^Solo \(Mic Input → (?!gate\)).+\)$/);
+  assert.equal(heardNameOf(undefined, ['gate'], 'Solo (input -> gate)'), 'Solo (input -> gate)');
+  assert.equal(heardNameOf('output', ['output'], 'Master Output'), 'Master Output');
+});

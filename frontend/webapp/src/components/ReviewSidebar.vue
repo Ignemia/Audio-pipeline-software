@@ -3,8 +3,12 @@
 import { TEST_ENVIRONMENT_TAG } from '../constants/testEnvironment';
 import { deleteTake, refreshTakes, review, selectTake } from '../review/reviewController';
 import { formatCreated, formatTime, isTestTake, micNameOf } from '../review/reviewFormat';
+import { heardNameOf } from '../workstation/auditionLabel';
 import { formatSampleRate } from '../workstation/deviceText';
 import { NO_RECORDINGS_TEXT } from '../constants/toastConstants';
+import type { RecordingTake } from '../types/review';
+/** What was heard while a take was recorded, named as in the status bar. */
+const heardOf = (t: RecordingTake): string => heardNameOf(t.audition_mode, t.selected_node_ids, t.audition_label);
 </script>
 
 <template>
@@ -32,7 +36,7 @@ import { NO_RECORDINGS_TEXT } from '../constants/toastConstants';
             @click="selectTake(t)"
             @keydown.space.stop
           >
-            <span class="ra-take-label" :title="t.audition_label">{{ t.audition_label || t.recording_id }}</span>
+            <span class="ra-take-label" :title="heardOf(t)">{{ heardOf(t) || t.recording_id }}</span>
             <span class="ra-take-meta">
               <span>{{ formatTime(Number(t.duration_sec ?? 0)) }}</span>
               <span>{{ formatSampleRate(t.sample_rate) }}</span>

@@ -7,6 +7,7 @@ import { NO_RECORDINGS_TEXT } from '../constants/toastConstants';
 import { ReviewConstants } from '../review/ReviewConstants';
 import { missingTakeReason, review, setActiveTrack, setVolume, stopPlayback, toggleLoop, togglePlay } from '../review/reviewController';
 import { isTestTake } from '../review/reviewFormat';
+import { heardNameOf } from '../workstation/auditionLabel';
 import { tabPanelAttrs } from '../workstation/tabStep';
 import { isNarrowCompare, isSplitCompare } from '../workstation/windowLayout';
 import { hashOf } from '../constants/appTabs';
@@ -23,8 +24,10 @@ const part = ref<ReviewPart>('sound');
 const take = computed(() => review.selectedTake);
 const missing = computed(() => missingTakeReason());
 const isA = computed(() => review.activeTrack === ReviewConstants.TRACK_A);
-const target = computed(() => take.value?.audition_label || 'Selected Filter');
-const trackBName = computed(() => `${take.value?.audition_label || 'Selected Monitor Output'}${take.value && isTestTake(take.value) ? ` · [${TEST_ENVIRONMENT_TAG}]` : ''}`);
+/** What was heard while the take was recorded, named as in the status bar. */
+const heard = computed(() => heardNameOf(take.value?.audition_mode, take.value?.selected_node_ids, take.value?.audition_label));
+const target = computed(() => heard.value || 'Selected Filter');
+const trackBName = computed(() => `${heard.value || 'Selected Monitor Output'}${take.value && isTestTake(take.value) ? ` · [${TEST_ENVIRONMENT_TAG}]` : ''}`);
 /** True while the part is on the page. */
 const shows = (id: ReviewPart): boolean => !isSplitCompare.value || part.value === id;
 /** The attributes of a part that is shown as a tab panel. */

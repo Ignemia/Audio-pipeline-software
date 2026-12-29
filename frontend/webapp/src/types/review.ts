@@ -16,6 +16,7 @@ export interface RecordingTake {
   sample_rate?: number;
   frame_count?: number;
   input_device_name?: string;
+  audition_mode?: string;
   audition_label?: string;
   selected_node_ids?: string[];
   environment_mode?: string;
