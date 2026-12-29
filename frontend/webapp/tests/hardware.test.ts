@@ -65,7 +65,7 @@ test('a guess is called one, and a number stands only where there is one', () =>
   const offered = ['dpdfnet8', 'dpdfnet2'];
   assert.match(modelWarningText(tight, 'cpu', offered), /^\*\*DPDFNet-8\*\* is close to the limit of your processor: it needs 8\.2 of 10 ms\..*\*\*DPDFNet-2\*\* is safer\.$/);
   assert.doesNotMatch(modelWarningText(tight, 'cpu', ['dpdfnet8']), /safer/);
-  const guess = { ...tight, id: 'model_too_slow', basis: 'guessed' as const, p95Ms: null };
+  const guess = { ...tight, id: 'model_too_slow' as const, basis: 'guessed' as const, p95Ms: null };
   assert.match(modelWarningText(guess, 'directml', offered), /^Probably: .* is too slow for your graphics card\. The app/);
   assert.match(lowMemoryText(7.8), /only 8 GB of memory/);
 });

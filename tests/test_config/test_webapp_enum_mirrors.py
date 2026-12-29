@@ -6,6 +6,7 @@ from pathlib import Path
 from src.dsp_core import NodeConfigMode, NodeIds, VoiceActivityState
 from src.dsp_nodes.gate.enums import GateState
 from src.dsp_nodes.speech_gate.enums import VadBackendId
+from src.hardware import FigureBasis, HardwareTier, HardwareWarningId, ReportState
 
 SOURCE = Path(__file__).resolve().parents[2] / "frontend" / "webapp" / "src"
 
@@ -37,6 +38,25 @@ class TestWebappEnumMirrors:
             listed = re.search(r"ALL_CANVAS_NODES[^=]*= \[(.*?)\]", defaults, re.S)
             assert listed is not None
             assert set(re.findall(r"'(\w+)'", listed.group(1))) == node_ids
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_hardware_unions_match_the_backend(self) -> None:
+        """A tier, state, basis or warning the page does not know fails here."""
+        try:
+            api = (SOURCE / "workstation" / "hardwareApi.ts").read_text(encoding="utf-8")
+            for pattern, values in (
+                (r"HARDWARE_TIERS = \[(.*?)\]", HardwareTier),
+                (r"type HardwareState =([^;]+);", ReportState),
+                (r"type FigureBasis =([^;]+);", FigureBasis),
+                (r"type HardwareWarningId =([^;]+);", HardwareWarningId),
+            ):
+                listed = re.search(pattern, api)
+                assert listed is not None, pattern
+                expected = {entry.value for entry in values}
+                assert set(re.findall(r"'(\w+)'", listed.group(1))) == expected, pattern
         except Exception:
             raise
         finally:

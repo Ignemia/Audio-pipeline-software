@@ -6,14 +6,17 @@ import { fetchData } from './wsHttp';
 /** How much a computer can do; mirrors HardwareTier of the app. */
 export const HARDWARE_TIERS = ['budget', 'mid', 'high'] as const;
 export type HardwareTier = (typeof HARDWARE_TIERS)[number];
-/** Mirrors ProfileState of the app. */
+/** Mirrors ReportState of the app. */
 export type HardwareState = 'checking' | 'ready' | 'failed';
 /** Where a number comes from; mirrors FigureBasis of the app. */
-export type FigureBasis = 'measured' | 'derived' | 'guessed' | 'none';
+export type FigureBasis = 'measured' | 'guessed' | 'none';
+
+/** Mirrors HardwareWarningId of the app. */
+export type HardwareWarningId = 'model_too_slow' | 'model_tight' | 'low_ram';
 
 /** One hint of the app; the page has the words for its id. */
 export interface HardwareWarning {
-  id: string;
+  id: HardwareWarningId;
   model: string;
   /** Key of the device, as in the status of AI Denoise. */
   device: string;
@@ -46,7 +49,7 @@ export interface HardwareReport {
 function readWarning(raw: Record<string, unknown>): HardwareWarning {
   const numbers = record(raw.numbers);
   return {
-    id: text(raw.id),
+    id: text(raw.id) as HardwareWarningId,
     model: text(raw.model),
     device: text(raw.device),
     basis: text(raw.basis, 'none') as FigureBasis,
