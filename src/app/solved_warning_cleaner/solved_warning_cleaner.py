@@ -9,7 +9,7 @@ from src.config import ISettingsReader, SavedInputDeviceResolver, StateStoreCons
 
 
 class SolvedWarningCleaner:
-    """Removes the warnings about the sound from the settings status, so the page stops too."""
+    """Takes sound warnings out of the settings status, so the page stops showing them."""
 
     # Solved once the sound runs, with any microphone.
     SOUND_WARNINGS: tuple[str, ...] = (LauncherConstants.MSG_ENGINE_START_ERR,)

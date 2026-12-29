@@ -62,7 +62,7 @@ class AudioEngineConfig:
             pass
 
     def m_differs_only_in_monitor(self, other: "AudioEngineConfig") -> bool:
-        """Return True when only where or whether users hear themselves is another."""
+        """Return True when the two differ at most in where or whether users hear themselves."""
         try:
             with_other_monitor = replace(
                 self,
