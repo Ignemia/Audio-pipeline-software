@@ -1,10 +1,14 @@
 """PUT /api/global is apply-then-commit: a failed live-node apply never reaches the document."""
 
 from pathlib import Path
+from typing import cast
 
-from src.audio import CommandExecutorConstants
+import pytest
+
+from src.api import ControllerConstants
+from src.audio import AudioEngineConfig, BufferSizePreset, CommandExecutorConstants
 from src.config import SettingsJsonKeys
-from src.dsp_core import NodeConfigMode
+from src.dsp_core import NodeConfigMode, ServiceResult, StatusCode
 from tests.support.failing_command_executor import FailingCommandExecutor
 from tests.support.global_consistency_constants import GlobalConsistencyConstants
 from tests.support.global_consistency_harness import GlobalConsistencyHarness
@@ -84,6 +88,45 @@ class TestGlobalUpdateConsistency:
                 g.m_harness.m_engine.m_get_config().m_buffer_size == buffer_before
             )
             assert g.m_persisted_mode() == mode_before
+        except Exception:
+            raise
+        finally:
+            g.m_harness.m_shutdown()
+
+    def test_an_engine_that_cannot_go_back_is_reported(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """Nodes refuse and the engine does not return: the answer says so, nothing is saved."""
+        g = GlobalConsistencyHarness(tmp_path, FailingCommandExecutor())
+        try:
+            engine = g.m_harness.m_engine
+            reconfigure = engine.m_reconfigure
+            buffer_before = engine.m_get_config().m_buffer_size
+            saved_before = g.m_harness.m_state_store.m_get_state_dict()
+            asked: list[BufferSizePreset] = []
+
+            def Refuse_The_Way_Back(config: AudioEngineConfig) -> ServiceResult[object]:
+                """Change once; after that the device does not open any more."""
+                asked.append(config.m_buffer_size)
+                if len(asked) == 1:
+                    return cast("ServiceResult[object]", reconfigure(config))
+                return ServiceResult.s_Err("device gone", code=StatusCode.ERROR)
+
+            monkeypatch.setattr(engine, "m_reconfigure", Refuse_The_Way_Back)
+            res = g.m_put_global(
+                {
+                    SettingsJsonKeys.BUFFER_SIZE: GlobalConsistencyConstants.NEW_BUFFER.value,
+                    SettingsJsonKeys.APP_MODE: GlobalConsistencyConstants.NEW_MODE,
+                }
+            )
+
+            assert res.m_is_err()
+            warning = ControllerConstants.WARN_NOT_REVERTED.format("device gone")
+            assert CommandExecutorConstants.MSG_TIMEOUT in res.m_get_message()
+            assert warning in res.m_get_message()
+            assert asked == [GlobalConsistencyConstants.NEW_BUFFER, buffer_before]
+            assert engine.m_get_config().m_buffer_size == GlobalConsistencyConstants.NEW_BUFFER
+            assert g.m_harness.m_state_store.m_get_state_dict() == saved_before
         except Exception:
             raise
         finally:
