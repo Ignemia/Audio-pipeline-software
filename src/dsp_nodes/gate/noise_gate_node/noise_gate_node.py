@@ -364,14 +364,16 @@ class NoiseGateNode(AudioNode, ICalibratable, ILatencyReportingNode):
     def __m_take_over_calibration(self) -> bool:
         """Use the thresholds of a calibration that ended with this block; True if one did."""
         try:
-            thresholds = self.__m_calibrator.m_take_thresholds()
-            if thresholds is None:
+            outcome = self.__m_calibrator.m_take_outcome()
+            if outcome is None:
                 return False
-            self.m_parameters.update(self.__m_cfg.m_store_thresholds(*thresholds))
-            self.m_bump_param_version()
-            self.__m_pending_cal_persist = thresholds
-            self.__m_report_calibration(CalibrationOutcome.DONE)
-            return True
+            thresholds = self.__m_calibrator.m_take_thresholds()
+            if thresholds is not None:
+                self.m_parameters.update(self.__m_cfg.m_store_thresholds(*thresholds))
+                self.m_bump_param_version()
+                self.__m_pending_cal_persist = thresholds
+            self.__m_report_calibration(outcome)
+            return thresholds is not None
         except Exception as exc:
             raise RuntimeError(f"Calibrated thresholds were not taken over: {exc}") from exc
         finally:

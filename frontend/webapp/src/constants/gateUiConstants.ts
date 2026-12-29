@@ -11,6 +11,8 @@ export const CALIBRATION_DONE = 'DONE';
 /** Why a room calibration brought no levels, by its outcome. */
 export const CALIBRATION_FAILURES: Record<string, string> = {
   CANCELLED: 'The gate was switched off or set up anew meanwhile.',
+  SILENT: 'The microphone gave no sound. Check that it is not muted.',
+  UNSTEADY: 'The sound changed as much as speech does. Stay quiet and try again.',
 };
 export const CALIBRATION_UNFINISHED = 'The app did not finish the measurement.';
 

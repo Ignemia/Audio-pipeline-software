@@ -263,6 +263,29 @@ class TestNoiseGateM111Upgrades:
         finally:
             pass
 
+    @pytest.mark.parametrize("outcome", ["SILENT", "UNSTEADY"])
+    def test_a_calibration_refuses_a_muted_microphone_and_talking(self, outcome: str) -> None:
+        """Neither is the room: the old thresholds stay, for the next session as well."""
+        try:
+            node = NoiseGateNode()
+            before = node.m_get_all_parameters()
+            speech = SampleAudio.s_Named("speaker_2_clean", 14.4).astype(np.float32)[48000:]
+            sound = speech if outcome == "UNSTEADY" else np.zeros(48000, dtype=np.float32)
+            assert node.m_start_calibration(900.0).m_is_ok()
+            for idx in range(0, 48000 - 128, 128):
+                node.m_process(sound[idx : idx + 128])
+
+            shown = node.m_get_telemetry().m_to_dict()[TelemetryKeys.CUSTOM_METRICS]
+            assert isinstance(shown, dict)
+            assert shown[GateTelemetryKeys.CALIBRATION_RESULT] == outcome
+            assert node.m_consume_calibration_result() is None
+            for key in (GateParamKeys.THRESH, GateParamKeys.CLOSE_THRESH):
+                assert node.m_get_all_parameters()[key] == before[key]
+        except Exception:
+            raise
+        finally:
+            pass
+
     @pytest.mark.parametrize("is_switched_off", [True, False])
     def test_a_calibration_never_measures_a_later_moment(self, is_switched_off: bool) -> None:
         """Switched off or unwired half way, the gate drops the calibration and says so."""

@@ -95,7 +95,7 @@ test('a room calibration takes the measured thresholds to the gate and to its op
 });
 
 test('a room calibration without a result says so and keeps the old levels', async () => {
-  const wayOut: Array<[string, RegExp]> = [['CANCELLED', /switched off or set up anew/], ['RUNNING', /did not finish/]];
+  const wayOut: Array<[string, RegExp]> = [['CANCELLED', /switched off or set up anew/], ['SILENT', /not muted/], ['UNSTEADY', /Stay quiet/], ['RUNNING', /did not finish/]];
   for (const [result, reason] of wayOut) {
     answers['GET /api/nodes/gate'] = { data: { params: { thresh: -30 }, telemetry: { custom_metrics: { calibration_result: result } } } };
     assert.equal(await calibrateGateRoomFloor(), false);

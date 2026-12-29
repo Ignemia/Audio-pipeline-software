@@ -87,6 +87,12 @@ class GateConstants:
     CAL_PERCENTILE: float = 95.0
     CAL_OPEN_OFFSET_DB: float = 6.0
     CAL_CLOSE_OFFSET_DB: float = 2.0
+    # No room: a level below the range of the thresholds is a muted microphone, and one that
+    # varies more than this (CAL_PERCENTILE to CAL_LOW_PERCENTILE) is talking. Noise varies up
+    # to 12 dB, clean speech mostly above 16 dB.
+    CAL_MIN_ROOM_DBFS: float = MIN_THRESH_DB - CAL_OPEN_OFFSET_DB
+    CAL_LOW_PERCENTILE: float = 10.0
+    CAL_MAX_SPREAD_DB: float = 16.0
 
     # Numerical floor, gain snap limits, buffer start size and error texts.
     POWER_EPSILON: float = 1e-14

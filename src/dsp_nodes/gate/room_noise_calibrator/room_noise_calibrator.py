@@ -4,6 +4,7 @@ import numpy as np
 
 from src.dsp_core import DspBaseConstants
 from src.dsp_math import DspUnitConverter
+from src.dsp_nodes.gate.enums import CalibrationOutcome
 from src.dsp_nodes.gate.gate_constants import GateConstants
 
 
@@ -11,6 +12,7 @@ class RoomNoiseCalibrator:
     """Collects the 95th percentile of each block for a set time, on the audio thread.
 
     The thresholds lie a fixed offset above the 95th percentile of all collected blocks.
+    Silence and a level that varies like speech give an outcome, but no thresholds.
     """
 
     def __init__(self, sample_rate: int = DspBaseConstants.DEFAULT_SAMPLE_RATE) -> None:
@@ -25,6 +27,7 @@ class RoomNoiseCalibrator:
             )
             self.__m_block_count: int = 0
             self.__m_thresholds: tuple[float, float] | None = None
+            self.__m_outcome: CalibrationOutcome | None = None
             if not self.m_configure(sample_rate):
                 raise RuntimeError("Failed configuring RoomNoiseCalibrator")
         except Exception as exc:
@@ -68,6 +71,7 @@ class RoomNoiseCalibrator:
             self.__m_collected_samples = 0
             self.__m_block_count = 0
             self.__m_thresholds = None
+            self.__m_outcome = None
             return True
         except Exception:
             return False
@@ -80,6 +84,17 @@ class RoomNoiseCalibrator:
             return self.__m_is_running
         except Exception:
             return False
+        finally:
+            pass
+
+    def m_take_outcome(self) -> CalibrationOutcome | None:
+        """Return once how the measurement ended, None while there is nothing new."""
+        try:
+            outcome = self.__m_outcome
+            self.__m_outcome = None
+            return outcome
+        except Exception:
+            return None
         finally:
             pass
 
@@ -110,11 +125,30 @@ class RoomNoiseCalibrator:
             ):
                 return False
             self.__m_is_running = False
-            self.__m_thresholds = self.__m_compute_thresholds()
+            self.__m_outcome = self.__m_judge_levels()
+            if self.__m_outcome == CalibrationOutcome.DONE:
+                self.__m_thresholds = self.__m_compute_thresholds()
             return True
         except Exception as exc:
             self.__m_is_running = False
             raise RuntimeError(f"Room calibration failed: {exc}") from exc
+        finally:
+            pass
+
+    def __m_judge_levels(self) -> CalibrationOutcome:
+        """Tell a room from a muted microphone and from someone talking."""
+        try:
+            collected = self.__m_block_levels[: self.__m_block_count]
+            low_db, room_db = np.percentile(
+                collected, (GateConstants.CAL_LOW_PERCENTILE, GateConstants.CAL_PERCENTILE)
+            )
+            if room_db <= GateConstants.CAL_MIN_ROOM_DBFS:
+                return CalibrationOutcome.SILENT
+            if room_db - low_db > GateConstants.CAL_MAX_SPREAD_DB:
+                return CalibrationOutcome.UNSTEADY
+            return CalibrationOutcome.DONE
+        except Exception as exc:
+            raise RuntimeError(f"Room levels were not judged: {exc}") from exc
         finally:
             pass
 

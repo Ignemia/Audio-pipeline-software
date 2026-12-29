@@ -28,6 +28,8 @@ class CalibrationOutcome(TextEnum):
     RUNNING = "RUNNING"
     DONE = "DONE"
     CANCELLED = "CANCELLED"
+    SILENT = "SILENT"
+    UNSTEADY = "UNSTEADY"
 
 
 class GatePresetId(TextEnum):
