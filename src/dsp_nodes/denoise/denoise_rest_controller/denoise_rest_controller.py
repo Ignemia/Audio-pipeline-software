@@ -55,7 +55,8 @@ class DenoiseRestController:
         """Write into status whether the model rests and whether a speech gate comes before it."""
         try:
             status.m_asleep = self.m_get_state() == SleepState.ASLEEP
-            status.m_speech_gate_first = self.__m_upstream[0]
+            is_present, _, _ = self.__m_upstream
+            status.m_speech_gate_first = is_present
             return True
         except Exception:
             return False
