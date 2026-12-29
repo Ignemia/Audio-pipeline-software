@@ -31,12 +31,14 @@ class ClockDriftController:
             self.__m_last_fill_dst: float = DspConstants.ZERO
             self.__m_primed: bool = False
             self.__m_primed_since_s: float = DspConstants.ZERO
-            self.m_configure(
+            configured = self.m_configure(
                 src_rate=src_rate,
                 dst_rate=dst_rate,
                 unit_frames=unit_frames,
                 packet_frames=packet_frames,
             )
+            if configured.m_is_err():
+                raise ValueError(configured.m_get_message())
         except Exception as exc:
             raise RuntimeError("Failed to initialize ClockDriftController") from exc
         finally:

@@ -29,7 +29,9 @@ class StreamingResampler:
             self.__m_history: np.ndarray = np.zeros(0, dtype=np.float32)
             self.__m_phase: int = 0
             self.__m_skip: int = 0
-            self.m_configure(src_rate=src_rate, dst_rate=dst_rate)
+            configured = self.m_configure(src_rate=src_rate, dst_rate=dst_rate)
+            if configured.m_is_err():
+                raise ValueError(configured.m_get_message())
         except Exception as exc:
             raise RuntimeError("Failed to initialize StreamingResampler") from exc
         finally:

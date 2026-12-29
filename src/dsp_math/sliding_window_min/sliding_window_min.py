@@ -28,7 +28,8 @@ class SlidingWindowMin:
             self.__m_hist: np.ndarray = np.empty(0, dtype=np.float64)
             self.__m_work: np.ndarray = np.empty(0, dtype=np.float64)
             self.__m_min_out: np.ndarray = np.empty(0, dtype=np.float64)
-            self.m_configure(self.__m_window_len)
+            if not self.m_configure(self.__m_window_len):
+                raise ValueError(f"Invalid window length {window_len}")
         except Exception as exc:
             raise RuntimeError("Failed to initialize SlidingWindowMin") from exc
         finally:

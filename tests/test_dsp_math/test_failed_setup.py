@@ -5,7 +5,16 @@ from typing import Any
 
 import pytest
 
-from src.dsp_math import CircularDelayLine, DryWetMixer, ParametricCrossfader
+from src.dsp_math import (
+    CascadedBoxSmoother,
+    CircularDelayLine,
+    ClockDriftController,
+    DryWetMixer,
+    KWeightingLoudnessMeter,
+    ParametricCrossfader,
+    StftFrameProcessor,
+    StreamingResampler,
+)
 
 MISSING: Any = None  # a caller that forgot the value
 
@@ -20,6 +29,11 @@ class TestFailedSetup:
             lambda: ParametricCrossfader(48000, float("inf"), 64),
             lambda: CircularDelayLine(MISSING),
             lambda: DryWetMixer(MISSING, 64),
+            lambda: StftFrameProcessor(512, 100),
+            lambda: StreamingResampler(384000, 48000),
+            lambda: ClockDriftController(384000, 48000),
+            lambda: KWeightingLoudnessMeter(384000),
+            lambda: CascadedBoxSmoother(MISSING),
         ],
     )
     def test_constructor_raises(self, build: Callable[[], object]) -> None:

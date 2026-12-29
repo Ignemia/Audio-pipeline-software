@@ -41,7 +41,8 @@ class KWeightingLoudnessMeter:
             self.__m_ring_pos: int = 0
             self.__m_running_sum_i64: int = 0
             self.__m_momentary_lufs: float = self.MIN_LUFS_DB
-            self.m_configure(sample_rate)
+            if not self.m_configure(sample_rate):
+                raise ValueError(f"Unsupported sample rate {sample_rate}")
         except Exception as exc:
             raise RuntimeError("Failed to initialize KWeightingLoudnessMeter") from exc
         finally:

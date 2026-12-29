@@ -26,7 +26,8 @@ class StftFrameProcessor:
             self.__m_frame_buf: np.ndarray = np.zeros(fft_size, dtype=np.float32)
             self.__m_ola_acc: np.ndarray = np.zeros(fft_size, dtype=np.float32)
             self.__m_cola_inv_scale: float = DspPrimitiveConstants.COLA_DEFAULT_SCALE
-            self.m_configure(fft_size=fft_size, hop_size=hop_size)
+            if not self.m_configure(fft_size=fft_size, hop_size=hop_size):
+                raise ValueError(f"Invalid FFT size {fft_size} or hop {hop_size}")
         except Exception as exc:
             raise RuntimeError("Failed to initialize StftFrameProcessor") from exc
         finally:

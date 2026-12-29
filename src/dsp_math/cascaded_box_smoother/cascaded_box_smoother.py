@@ -34,7 +34,8 @@ class CascadedBoxSmoother:
             self.__m_combined_i64: np.ndarray = np.empty(0, dtype=np.int64)
             self.__m_prefix_i64: np.ndarray = np.empty(0, dtype=np.int64)
             self.__m_f64_work: np.ndarray = np.empty(0, dtype=np.float64)
-            self.m_configure(span_samples=span_samples, initial_value=initial_value)
+            if not self.m_configure(span_samples=span_samples, initial_value=initial_value):
+                raise ValueError(f"Invalid span {span_samples} or start value {initial_value}")
         except Exception as exc:
             raise RuntimeError("Failed to initialize CascadedBoxSmoother") from exc
         finally:
