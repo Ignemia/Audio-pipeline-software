@@ -15,9 +15,9 @@ Hierarchy:
 
 ## 📍 Current Session Pointer
 
-*(Rewritten 2026-12-28 after M-GUI was merged, updated 2026-12-29 during round 4 of the full-tree review. Statuses below are derived from the code, `BACKLOG.md` and `MANUAL_TESTING_PLAN.md`.)*
+*(Rewritten 2026-12-28 after M-GUI was merged, updated 2026-12-30 after round 5 of the full-tree review. Statuses below are derived from the code, `BACKLOG.md` and `MANUAL_TESTING_PLAN.md`.)*
 
-- **Full-tree review** (since 2026-12-28): the whole code base is reviewed and fixed in rounds, in `docs/reviews/full_tree_review/` (branch `review/full-tree-review`). Rounds 1 to 3 are done and merged; round 4 is in its fix step. What the rounds left open is marked in the files of that folder, and the maintainer's decisions are in its `DECISIONS.md`.
+- **Full-tree review** (since 2026-12-28): the whole code base is reviewed and fixed in rounds, in `docs/reviews/full_tree_review/` (branch `review/full-tree-review`). Rounds 1 to 5 are done. What the rounds left open is marked in the files of that folder, and the maintainer's decisions are in its `DECISIONS.md`.
 
 - **Active Phase**: `Phase 4 (Graphic EQ + Live RTA & AI / Acoustic Noise Reduction)` — M14 (visual equalizer and voice presets), M15 (live spectrum) and M16 (AI Denoise) are implemented, with their manual tests in [`BACKLOG.md`](./BACKLOG.md); M17 is pending.
 - **M-GUI** (new GUI and the name Simply Voice): implemented, code reviewed and merged (PR #7); manual test TC32 is in the backlog, the final right-click menu (Task GUI-005) is open. Its last review: [`m_gui_final_merge_review.md`](./docs/reviews/m_gui_final_merge_review.md).
