@@ -35,7 +35,7 @@ class TestSchemaV10Migration:
             pass
 
     @staticmethod
-    def s_Upgraded(params: dict[str, Any], version: int = SettingsSchemaConstants.SCHEMA_V9) -> Any:
+    def s_Upgraded(params: dict[str, Any], version: int = 9) -> Any:
         """Return the parameters of the echo canceller after the upgrade."""
         try:
             nodes: dict[str, object] = {"node-aec": {"params": params}}

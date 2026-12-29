@@ -47,8 +47,8 @@ class TestSettingsSchema:
             assert doc.m_get_global_settings().m_get_buffer_size() == BufferSizePreset.LOW_LATENCY
             assert doc.m_get_global_settings().m_get_app_mode() == NodeConfigMode.BASIC
             assert (
-                doc.m_get_global_settings().m_get_active_overarching()
-                == OverarchingPresetId.CLOSE_BALANCED
+                doc.m_get_global_settings().m_to_dict()[SettingsJsonKeys.ACTIVE_OVERARCHING]
+                == OverarchingPresetId.CLOSE_BALANCED.value
             )
             assert doc.m_get_ui().m_get_width() == 1200
             assert doc.m_get_ui().m_get_height() == 800

@@ -46,7 +46,7 @@ class TestSchemaV4Persistence:
             assert comp_disk == DefaultSettingsFactory.DEFAULT_NODE_PARAMS["comp"]
 
             backup = json.loads(repo.m_get_backup_path().read_text(encoding="utf-8"))
-            assert backup[SettingsJsonKeys.SCHEMA_VERSION] == SettingsSchemaConstants.SCHEMA_V3
+            assert backup[SettingsJsonKeys.SCHEMA_VERSION] == 3
             assert store.m_shutdown().m_is_ok()
         except Exception:
             raise

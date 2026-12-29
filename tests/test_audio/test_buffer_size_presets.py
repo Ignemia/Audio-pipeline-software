@@ -40,7 +40,7 @@ class TestBufferSizePresets:
                 preset = BufferSizePreset.s_FromInt(size)
                 assert preset is not None
                 assert preset.value == size
-                res = GlobalSettingsModel.s_FromDict({SettingsJsonKeys.BUFFER_SIZE: size})
+                res = GlobalSettingsModel().m_with_updates({SettingsJsonKeys.BUFFER_SIZE: size})
                 model = res.m_get_data()
                 assert res.m_is_ok()
                 assert model is not None
@@ -48,7 +48,7 @@ class TestBufferSizePresets:
 
             for bad in self.INVALID_PRESETS:
                 assert BufferSizePreset.s_FromInt(bad) is None
-                res = GlobalSettingsModel.s_FromDict({SettingsJsonKeys.BUFFER_SIZE: bad})
+                res = GlobalSettingsModel().m_with_updates({SettingsJsonKeys.BUFFER_SIZE: bad})
                 assert res.m_is_err()
         except Exception:
             raise

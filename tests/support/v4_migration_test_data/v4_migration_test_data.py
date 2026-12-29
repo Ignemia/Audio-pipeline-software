@@ -81,7 +81,7 @@ class V4MigrationTestData:
             if limiter is not None:
                 nodes[cls.LIMITER_ID] = {SettingsJsonKeys.PARAMS: deepcopy(limiter)}
             return {
-                SettingsJsonKeys.SCHEMA_VERSION: SettingsSchemaConstants.SCHEMA_V3,
+                SettingsJsonKeys.SCHEMA_VERSION: 3,
                 SettingsJsonKeys.GRAPH: {
                     SettingsJsonKeys.ACTIVE_NODES: list(active),
                     SettingsJsonKeys.EDGES: [GraphEdge(s, d).m_to_dict() for s, d in edges],

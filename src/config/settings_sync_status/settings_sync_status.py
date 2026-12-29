@@ -51,24 +51,6 @@ class SettingsSyncStatus:
         finally:
             pass
 
-    def m_get_revision(self) -> int:
-        """Return monotonic in-memory mutation counter."""
-        try:
-            return self.__m_revision
-        except Exception:
-            return 0
-        finally:
-            pass
-
-    def m_get_save_count(self) -> int:
-        """Return number of completed repository saves."""
-        try:
-            return self.__m_save_count
-        except Exception:
-            return 0
-        finally:
-            pass
-
     def m_get_warnings(self) -> tuple[str, ...]:
         """Return startup recovery or device fallback warnings."""
         try:

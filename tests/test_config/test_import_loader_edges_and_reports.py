@@ -169,7 +169,7 @@ class TestTolerantImportEdgeAndReportMatrix:
                     "document_kind": "resonantaudio-settings",
                     "exported_at_iso": "2026-11-01T10:00:00Z",
                     "sections": ["nodes"],
-                    SettingsJsonKeys.SCHEMA_VERSION: SettingsSchemaConstants.SCHEMA_V8,
+                    SettingsJsonKeys.SCHEMA_VERSION: 8,
                     SettingsJsonKeys.NODES: {
                         NodeIds.GATE: {SettingsJsonKeys.PARAMS: {"thresh": -33.0}}
                     },

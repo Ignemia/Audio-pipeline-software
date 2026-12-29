@@ -7,7 +7,7 @@ class ImportLoaderConstants:
     """Probe values for the merge matrix, named so no case carries a bare literal."""
 
     FUTURE_SCHEMA_VERSION: int = SettingsSchemaConstants.CURRENT_SCHEMA_VERSION + 1
-    LEGACY_SCHEMA_VERSION: int = SettingsSchemaConstants.SCHEMA_V2
+    LEGACY_SCHEMA_VERSION: int = 2
     UNPARSABLE_SCHEMA_VERSION: str = "four"
     NEGATIVE_SCHEMA_VERSION: int = -2
     TUNED_GATE_THRESH: float = -46.5

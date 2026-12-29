@@ -15,6 +15,7 @@ from src.dsp_graph.audition_renderer import AuditionRenderer
 from tests.support.api_harness import ApiHarness
 from tests.support.failing_command_executor import FailingCommandExecutor
 from tests.support.scripted_command_executor import ScriptedCommandExecutor
+from tests.support.sync_status_probe import SyncStatusProbe
 
 
 class TestSettingsImportLiveApi:
@@ -292,7 +293,7 @@ class TestSettingsImportLiveApi:
         try:
             h = self.m_harness
             h.m_executor.m_inner = FailingCommandExecutor("must not be asked", False)
-            saves = h.m_state_store.m_get_sync_status().m_get_save_count()
+            saves = SyncStatusProbe.s_SaveCount(h.m_state_store.m_get_sync_status())
 
             code, reply = h.m_request_json(
                 "POST", ApiRouteConstants.ROUTE_SETTINGS_IMPORT, settings_file
@@ -302,7 +303,7 @@ class TestSettingsImportLiveApi:
             assert reply["message"] == SettingsImportConstants.MSG_IMPORT_EMPTY
             assert SettingsImportConstants.MSG_IMPORT_EMPTY in reply["data"]["report"]["notes"]
             assert reply["data"]["live_applied"] is False
-            assert h.m_state_store.m_get_sync_status().m_get_save_count() == saves
+            assert SyncStatusProbe.s_SaveCount(h.m_state_store.m_get_sync_status()) == saves
         except Exception:
             raise
         finally:

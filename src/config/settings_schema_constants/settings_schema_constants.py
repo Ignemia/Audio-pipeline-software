@@ -15,17 +15,6 @@ class SettingsSchemaConstants:
     CURRENT_SCHEMA_VERSION: int = 11
     MIN_SCHEMA_VERSION: int = 0
     SCHEMA_V0: int = 0
-    SCHEMA_V1: int = 1
-    SCHEMA_V2: int = 2
-    SCHEMA_V3: int = 3
-    SCHEMA_V4: int = 4
-    SCHEMA_V5: int = 5
-    SCHEMA_V6: int = 6
-    SCHEMA_V7: int = 7
-    SCHEMA_V8: int = 8
-    SCHEMA_V9: int = 9
-    SCHEMA_V10: int = 10
-    SCHEMA_V11: int = 11
     PARAM_MATCH_TOLERANCE: float = 1e-3
     COORD_MATCH_TOLERANCE: float = 1e-3  # places of cards
     # Old default master destination; settings that still hold it read as None.

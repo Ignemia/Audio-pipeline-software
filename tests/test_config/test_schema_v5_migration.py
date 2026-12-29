@@ -9,7 +9,7 @@ class TestSchemaV4ToV5Migration:
 
     @staticmethod
     def c_Migrate(
-        params: dict[str, object], version: int = SettingsSchemaConstants.SCHEMA_V4
+        params: dict[str, object], version: int = 4
     ) -> dict[str, dict[str, object]]:
         """Migrate a document holding these denoise params plus one other node."""
         try:
@@ -97,7 +97,7 @@ class TestSchemaV4ToV5Migration:
         try:
             for model, expected in (("auto", "auto"), ("dpdfnet8", "auto"), ("inworld", "gpu")):
                 old: dict[str, object] = {"model": model, "adapter": "1", "limit": 28.0}
-                nodes = self.c_Migrate(old, SettingsSchemaConstants.SCHEMA_V5)
+                nodes = self.c_Migrate(old, 5)
                 params = nodes["denoise"]["params"]
                 assert params == {"model": model, "limit": 28.0, "device": expected}
         except Exception:

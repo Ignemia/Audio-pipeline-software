@@ -38,6 +38,7 @@ from tests.support.manual_timer import ManualTimer
 from tests.support.mock_audio_backend_provider import MockAudioBackendProvider
 from tests.support.mock_audio_stream_factory import MockAudioStreamFactory
 from tests.support.parsed_document import ParsedDocument
+from tests.support.sync_status_probe import SyncStatusProbe
 
 
 class TestStateStoreAndHydrator:
@@ -123,7 +124,7 @@ class TestStateStoreAndHydrator:
             repo = LocalJsonSettingsRepository(config_dir=tmp_path)
             store = PipelineStateStoreService(repository=repo, debounce_sec=0.12)
             assert store.m_initialize().m_is_ok()
-            initial_saves = store.m_get_sync_status().m_get_save_count()
+            initial_saves = SyncStatusProbe.s_SaveCount(store.m_get_sync_status())
 
             for step in range(20):
                 res = store.m_update_document(
@@ -134,13 +135,13 @@ class TestStateStoreAndHydrator:
                 )
                 assert res.m_is_ok()
             assert store.m_get_sync_status().m_is_dirty() is True
-            assert store.m_get_sync_status().m_get_save_count() == initial_saves
+            assert SyncStatusProbe.s_SaveCount(store.m_get_sync_status()) == initial_saves
 
             assert len(timers) == 20
             assert all(timer.m_cancelled for timer in timers[:-1])
             assert timers[-1].m_fire() is True
             assert store.m_get_sync_status().m_is_dirty() is False
-            assert store.m_get_sync_status().m_get_save_count() == initial_saves + 1
+            assert SyncStatusProbe.s_SaveCount(store.m_get_sync_status()) == initial_saves + 1
 
             coalesced_check = PipelineStateStoreService(
                 repository=LocalJsonSettingsRepository(config_dir=tmp_path)
@@ -153,7 +154,7 @@ class TestStateStoreAndHydrator:
                 == 319.0
             )
 
-            saves_before_reset = store.m_get_sync_status().m_get_save_count()
+            saves_before_reset = SyncStatusProbe.s_SaveCount(store.m_get_sync_status())
             assert store.m_update_document(
                 lambda document: SettingsDocumentEditor.s_ChangeLayout(
                     document, ui={"window_width": 1400, "window_height": 820}
@@ -164,7 +165,7 @@ class TestStateStoreAndHydrator:
             assert store.m_reset_to_defaults().m_is_ok()
             assert pending.m_cancelled
             assert pending.m_fire() is False
-            assert store.m_get_sync_status().m_get_save_count() == saves_before_reset + 1
+            assert SyncStatusProbe.s_SaveCount(store.m_get_sync_status()) == saves_before_reset + 1
 
             assert store.m_update_document(
                 lambda document: SettingsDocumentEditor.s_ChangeLayout(
@@ -225,7 +226,7 @@ class TestStateStoreAndHydrator:
             repository = InMemorySettingsRepository()
             store = PipelineStateStoreService(repository=repository, debounce_sec=60.0)
             assert store.m_initialize().m_is_ok()
-            saves = store.m_get_sync_status().m_get_save_count()
+            saves = SyncStatusProbe.s_SaveCount(store.m_get_sync_status())
             # starts generation 1, then replaces it with 2
             assert store.m_update_document(
                 lambda document: SettingsDocumentEditor.s_ChangeLayout(
@@ -242,10 +243,10 @@ class TestStateStoreAndHydrator:
 
             assert store.m_on_debounce_timer(expected_gen=1) is False
             assert store.m_get_sync_status().m_is_dirty() is True
-            assert store.m_get_sync_status().m_get_save_count() == saves
+            assert SyncStatusProbe.s_SaveCount(store.m_get_sync_status()) == saves
 
             assert store.m_on_debounce_timer(expected_gen=2) is True
-            assert store.m_get_sync_status().m_get_save_count() == saves + 1
+            assert SyncStatusProbe.s_SaveCount(store.m_get_sync_status()) == saves + 1
             assert store.m_shutdown().m_is_ok()
         except Exception:
             raise

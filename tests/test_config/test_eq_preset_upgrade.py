@@ -30,7 +30,7 @@ class TestSchema8Upgrade:
         """A schema 7 document whose equalizer shows active_preset."""
         try:
             document: Any = DefaultSettingsFactory.s_CreateDefaultDocument().m_to_dict()
-            document[SettingsJsonKeys.SCHEMA_VERSION] = SettingsSchemaConstants.SCHEMA_V7
+            document[SettingsJsonKeys.SCHEMA_VERSION] = 7
             del document[SECTION]
             equalizer = document[SettingsJsonKeys.NODES]["eq"]
             equalizer[SettingsJsonKeys.ACTIVE_PRESET] = active_preset

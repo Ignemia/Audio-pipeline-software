@@ -18,6 +18,7 @@ from src.dsp_nodes.gate import GateConstants
 from tests.support.api_harness import ApiHarness
 from tests.support.failing_command_executor import FailingCommandExecutor
 from tests.support.hydration_failure_test_constants import HydrationFailureTestConstants
+from tests.support.sync_status_probe import SyncStatusProbe
 from tests.support.transfer_api_constants import TransferApiConstants
 from tests.support.transfer_api_probe import TransferApiProbe
 
@@ -238,8 +239,12 @@ class TestSettingsTransferGuardsApi:
             assert body["data"][ApiResponseKeys.LIVE_APPLIED] is False
             assert body["data"][ApiResponseKeys.PERSISTED] is False
             after_status = harness.m_state_store.m_get_sync_status()
-            assert after_status.m_get_revision() == before_status.m_get_revision()
-            assert after_status.m_get_save_count() == before_status.m_get_save_count()
+            assert SyncStatusProbe.s_Revision(after_status) == (
+                SyncStatusProbe.s_Revision(before_status)
+            )
+            assert SyncStatusProbe.s_SaveCount(after_status) == (
+                SyncStatusProbe.s_SaveCount(before_status)
+            )
             assert TransferApiProbe.s_AssertDiskUnchanged(harness, before_disk)
             assert harness.m_request_json("GET", ApiRouteConstants.ROUTE_SETTINGS)[1] == before_doc
         except Exception:
@@ -283,8 +288,12 @@ class TestSettingsTransferGuardsApi:
                 report, ImportAction.REJECTED
             )
             after_status = harness.m_state_store.m_get_sync_status()
-            assert after_status.m_get_revision() == before_status.m_get_revision()
-            assert after_status.m_get_save_count() == before_status.m_get_save_count()
+            assert SyncStatusProbe.s_Revision(after_status) == (
+                SyncStatusProbe.s_Revision(before_status)
+            )
+            assert SyncStatusProbe.s_SaveCount(after_status) == (
+                SyncStatusProbe.s_SaveCount(before_status)
+            )
             assert TransferApiProbe.s_AssertDiskUnchanged(harness, before_disk)
             assert harness.m_request_json("GET", ApiRouteConstants.ROUTE_SETTINGS)[1] == before_doc
         except Exception:

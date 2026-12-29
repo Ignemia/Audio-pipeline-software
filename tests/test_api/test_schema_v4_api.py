@@ -62,7 +62,7 @@ class TestSchemaV4ApiStampContract:
             assert kept == list(SchemaV4ApiConstants.TRIMMED_NODES)
 
             upgraded = self.c_PutAndReadActiveNodes(
-                h, self.c_TrimmedDoc(h, SettingsSchemaConstants.SCHEMA_V3)
+                h, self.c_TrimmedDoc(h, 3)
             )
             assert upgraded == SchemaV4ApiConstants.CHAINED_NODES
         except Exception:

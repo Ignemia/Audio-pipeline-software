@@ -55,15 +55,6 @@ class GlobalSettingsModel:
         finally:
             pass
 
-    def m_get_active_overarching(self) -> OverarchingPresetId:
-        """Return active overarching pipeline preset identifier."""
-        try:
-            return self.__m_active_overarching
-        except Exception:
-            return OverarchingPresetId.CLOSE_BALANCED
-        finally:
-            pass
-
     def m_is_game_warning_enabled(self) -> bool:
         """Return whether starting a game warns about a demanding denoise model."""
         try:
@@ -240,24 +231,6 @@ class GlobalSettingsModel:
             return {key: stored.get(key) for key in keys}
         except Exception:
             return {}
-        finally:
-            pass
-
-    @staticmethod
-    def s_FromDict(data: object) -> ServiceResult["GlobalSettingsModel"]:
-        """Parse GlobalSettingsModel strictly from JSON dictionary."""
-        try:
-            if not isinstance(data, dict):
-                return ServiceResult.s_Err(
-                    SettingsSchemaConstants.MSG_INVALID_GLOBAL_SECTION,
-                    code=StatusCode.INVALID_PARAMETER,
-                )
-            return GlobalSettingsModel().m_with_updates(data)
-        except Exception as exc:
-            return ServiceResult.s_Err(
-                f"{SettingsSchemaConstants.MSG_INVALID_GLOBAL_SECTION}: {exc}",
-                code=StatusCode.INVALID_PARAMETER,
-            )
         finally:
             pass
 

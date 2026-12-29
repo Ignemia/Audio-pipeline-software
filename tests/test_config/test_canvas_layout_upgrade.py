@@ -25,7 +25,7 @@ class TestCanvasLayoutUpgrade:
         """The node places of a schema 8 document after the upgrade."""
         try:
             document: Any = DefaultSettingsFactory.s_CreateDefaultDocument().m_to_dict()
-            document[SettingsJsonKeys.SCHEMA_VERSION] = SettingsSchemaConstants.SCHEMA_V8
+            document[SettingsJsonKeys.SCHEMA_VERSION] = 8
             graph = document[SettingsJsonKeys.GRAPH]
             graph[SettingsJsonKeys.ACTIVE_NODES] = sorted(chain)
             graph[SettingsJsonKeys.EDGES] = [
@@ -193,7 +193,7 @@ class TestCanvasLayoutUpgrade:
         """Without a graph section, c_Fits checks every saved card instead of passing vacuously."""
         try:
             document: dict[str, Any] = {
-                SettingsJsonKeys.SCHEMA_VERSION: SettingsSchemaConstants.SCHEMA_V8,
+                SettingsJsonKeys.SCHEMA_VERSION: 8,
                 SettingsJsonKeys.LAYOUT: {
                     SettingsJsonKeys.NODE_POSITIONS: {
                         "node-input": {"x": 50, "y": 80},

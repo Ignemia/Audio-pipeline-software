@@ -14,7 +14,7 @@ class TestGameWarningSetting:
             assert settings.m_is_game_warning_enabled() and settings.m_to_dict()[key] is True
             off = settings.m_with_updates({key: False}).m_get_data()
             assert off is not None and not off.m_is_game_warning_enabled()
-            loaded = GlobalSettingsModel.s_FromDict(off.m_to_dict()).m_get_data()
+            loaded = GlobalSettingsModel().m_with_updates(off.m_to_dict()).m_get_data()
             assert loaded is not None and not loaded.m_is_game_warning_enabled()
             other = off.m_with_updates({SettingsJsonKeys.APP_MODE: "adv"}).m_get_data()
             assert other is not None and not other.m_is_game_warning_enabled()
@@ -28,7 +28,7 @@ class TestGameWarningSetting:
         try:
             old = GlobalSettingsModel().m_to_dict()
             del old[SettingsJsonKeys.GAME_WARNING]
-            loaded = GlobalSettingsModel.s_FromDict(old).m_get_data()
+            loaded = GlobalSettingsModel().m_with_updates(old).m_get_data()
             assert loaded is not None and loaded.m_is_game_warning_enabled()
             assert GlobalSettingsModel().m_with_updates({"game_warning": "no"}).m_is_err()
         except Exception:

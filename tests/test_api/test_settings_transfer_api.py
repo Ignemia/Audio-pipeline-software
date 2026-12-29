@@ -16,6 +16,7 @@ from src.config import (
 )
 from src.dsp_core import NodeIds
 from tests.support.api_harness import ApiHarness
+from tests.support.sync_status_probe import SyncStatusProbe
 from tests.support.transfer_api_constants import TransferApiConstants
 from tests.support.transfer_api_probe import TransferApiProbe
 
@@ -83,8 +84,12 @@ class TestSettingsTransferApi:
             _, settings_after = harness.m_request_json("GET", ApiRouteConstants.ROUTE_SETTINGS)
             assert settings_after == settings_before
             status_after = harness.m_state_store.m_get_sync_status()
-            assert status_after.m_get_revision() == status_before.m_get_revision()
-            assert status_after.m_get_save_count() == status_before.m_get_save_count()
+            assert SyncStatusProbe.s_Revision(status_after) == (
+                SyncStatusProbe.s_Revision(status_before)
+            )
+            assert SyncStatusProbe.s_SaveCount(status_after) == (
+                SyncStatusProbe.s_SaveCount(status_before)
+            )
         except Exception:
             raise
         finally:
