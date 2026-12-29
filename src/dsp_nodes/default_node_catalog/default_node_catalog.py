@@ -24,111 +24,47 @@ class DefaultNodeCatalog:
 
     @staticmethod
     def s_Entries() -> tuple[CatalogEntry, ...]:
-        """Return catalog entries in registration order (default chain first, then optional)."""
+        """Return the entries in the order of the default chain, then the optional ones."""
         entries: tuple[CatalogEntry, ...] = ()
         try:
-            implemented = NodeImplementationStatus.IMPLEMENTED
-            stub = NodeImplementationStatus.PASSTHROUGH_STUB
-            entries = (
-                CatalogEntry(
-                    NodeMeta(
-                        NodeIds.INPUT,
-                        "Mic Input",
-                        implemented,
-                        default_order=0,
-                        param_keys=IoNodeParamKeys,
-                    ),
-                    MicInputNode,
+            chain = (  # this order is the order of the default chain
+                (NodeIds.INPUT, "Mic Input", IoNodeParamKeys, MicInputNode),
+                (NodeIds.GATE, "Noise Gate", GateParamKeys, NoiseGateNode),
+                (NodeIds.AEC, "Echo Cancellation", AecParamKeys, EchoCancellationNode),
+                (NodeIds.HPF, HpfConstants.DEFAULT_NAME, HpfParamKeys, HighPassFilterNode),
+                (
+                    NodeIds.SPEECH_GATE,
+                    SpeechGateConstants.DEFAULT_NAME,
+                    SpeechGateParamKeys,
+                    SpeechGateNode,
                 ),
-                CatalogEntry(
-                    NodeMeta(
-                        NodeIds.AEC,
-                        "Echo Cancellation",
-                        implemented,
-                        default_order=2,
-                        param_keys=AecParamKeys,
-                    ),
-                    EchoCancellationNode,
-                ),
-                CatalogEntry(
-                    NodeMeta(
-                        NodeIds.GATE,
-                        "Noise Gate",
-                        implemented,
-                        default_order=1,
-                        param_keys=GateParamKeys,
-                    ),
-                    NoiseGateNode,
-                ),
-                CatalogEntry(
-                    NodeMeta(
-                        NodeIds.DENOISE,
-                        DenoiseConstants.DEFAULT_NAME,
-                        implemented,
-                        default_order=5,
-                        param_keys=DenoiseParamKeys,
-                    ),
-                    DenoiseNode,
-                ),
-                CatalogEntry(
-                    NodeMeta(
-                        NodeIds.HPF,
-                        HpfConstants.DEFAULT_NAME,
-                        implemented,
-                        default_order=3,
-                        param_keys=HpfParamKeys,
-                    ),
-                    HighPassFilterNode,
-                ),
-                CatalogEntry(
-                    NodeMeta(
-                        NodeIds.COMP,
-                        CompressorConstants.DEFAULT_NAME,
-                        implemented,
-                        default_order=8,
-                        param_keys=CompressorParamKeys,
-                    ),
+                (NodeIds.DENOISE, DenoiseConstants.DEFAULT_NAME, DenoiseParamKeys, DenoiseNode),
+                (NodeIds.EQ, EqConstants.DEFAULT_NAME, EqParamKeys, EqNode),
+                (NodeIds.LIMITER, LimiterConstants.DEFAULT_NAME, LimiterParamKeys, PeakLimiterNode),
+                (
+                    NodeIds.COMP,
+                    CompressorConstants.DEFAULT_NAME,
+                    CompressorParamKeys,
                     CompressorNode,
                 ),
-                CatalogEntry(
-                    NodeMeta(
-                        NodeIds.EQ,
-                        EqConstants.DEFAULT_NAME,
-                        implemented,
-                        default_order=6,
-                        param_keys=EqParamKeys,
-                    ),
-                    EqNode,
-                ),
-                CatalogEntry(
-                    NodeMeta(
-                        NodeIds.LIMITER,
-                        LimiterConstants.DEFAULT_NAME,
-                        implemented,
-                        default_order=7,
-                        param_keys=LimiterParamKeys,
-                    ),
-                    PeakLimiterNode,
-                ),
-                CatalogEntry(
-                    NodeMeta(
-                        NodeIds.OUTPUT,
-                        "Virtual Output",
-                        implemented,
-                        default_order=9,
-                        param_keys=IoNodeParamKeys,
-                    ),
-                    VirtualOutputNode,
-                ),
-                CatalogEntry(
-                    NodeMeta(
-                        NodeIds.SPEECH_GATE,
-                        SpeechGateConstants.DEFAULT_NAME,
-                        implemented,
-                        default_order=4,
-                        param_keys=SpeechGateParamKeys,
-                    ),
-                    SpeechGateNode,
+                (NodeIds.OUTPUT, "Virtual Output", IoNodeParamKeys, VirtualOutputNode),
+            )
+            stub = NodeImplementationStatus.PASSTHROUGH_STUB
+            entries = (
+                *(
+                    CatalogEntry(
+                        NodeMeta(
+                            node_id,
+                            display_name,
+                            NodeImplementationStatus.IMPLEMENTED,
+                            default_order=position,
+                            param_keys=param_keys,
+                        ),
+                        node_class,
+                    )
+                    for position, (node_id, display_name, param_keys, node_class) in enumerate(
+                        chain
+                    )
                 ),
                 CatalogEntry(
                     NodeMeta(NodeIds.ANC_INPUT, "ANC Mic Input", stub, optional=True),
@@ -142,6 +78,20 @@ class DefaultNodeCatalog:
             return entries
         except Exception as exc:
             raise RuntimeError(f"Failed building default catalog entries: {exc}") from exc
+        finally:
+            pass
+
+    @staticmethod
+    def s_DefaultChainIds() -> tuple[str, ...]:
+        """Return the node ids of the default chain, from the microphone to the output."""
+        try:
+            return tuple(
+                entry.m_meta.m_node_id
+                for entry in DefaultNodeCatalog.s_Entries()
+                if entry.m_meta.m_default_order is not None
+            )
+        except Exception as exc:
+            raise RuntimeError(f"Failed listing the default chain: {exc}") from exc
         finally:
             pass
 

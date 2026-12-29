@@ -17,6 +17,7 @@ from src.dsp_core import DspBaseConstants, NodeConfigMode
 from src.dsp_graph import AuditionSelection, GraphConstants, GraphEdge
 from src.dsp_math import CurveType
 from src.dsp_nodes.compressor import CompressorConstants
+from src.dsp_nodes.default_node_catalog import DefaultNodeCatalog
 from src.dsp_nodes.denoise import DenoiseParameterConfig
 from src.dsp_nodes.eq import EqConstants
 from src.dsp_nodes.io_common import IoNodeConstants
@@ -26,29 +27,10 @@ from src.dsp_nodes.limiter import LimiterConstants
 class DefaultSettingsFactory:
     """Single source of truth for factory-default node params, positions, and topology."""
 
-    DEFAULT_ACTIVE_NODE_IDS: ClassVar[tuple[str, ...]] = (
-        "input",
-        "gate",
-        "aec",
-        "hpf",
-        "speech_gate",
-        "denoise",
-        "eq",
-        "limiter",
-        "comp",
-        "output",
-    )
+    DEFAULT_ACTIVE_NODE_IDS: ClassVar[tuple[str, ...]] = DefaultNodeCatalog.s_DefaultChainIds()
 
-    DEFAULT_EDGE_CHAIN: ClassVar[tuple[tuple[str, str], ...]] = (
-        ("input", "gate"),
-        ("gate", "aec"),
-        ("aec", "hpf"),
-        ("hpf", "speech_gate"),
-        ("speech_gate", "denoise"),
-        ("denoise", "eq"),
-        ("eq", "limiter"),
-        ("limiter", "comp"),
-        ("comp", "output"),
+    DEFAULT_EDGE_CHAIN: ClassVar[tuple[tuple[str, str], ...]] = tuple(
+        zip(DEFAULT_ACTIVE_NODE_IDS, DEFAULT_ACTIVE_NODE_IDS[1:], strict=False)
     )
 
     DEFAULT_NODE_PARAMS: ClassVar[dict[str, dict[str, object]]] = {
