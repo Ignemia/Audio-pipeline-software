@@ -22,7 +22,9 @@ class ConsumerPhaseFillEstimator:
     def __init__(self, sample_rate: int = 0) -> None:
         """Bind the consumer sample rate (0 = estimate disabled, raw fill returned)."""
         try:
-            self.__m_rate: float = float(max(0, sample_rate))
+            self.__m_rate: float = DspConstants.ZERO
+            if not self.m_configure(sample_rate):
+                raise ValueError(f"Invalid sample rate {sample_rate}")
         except Exception as exc:
             raise RuntimeError(f"Failed initializing ConsumerPhaseFillEstimator: {exc}") from exc
         finally:

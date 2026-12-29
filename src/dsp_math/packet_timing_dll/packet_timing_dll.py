@@ -15,21 +15,17 @@ class PacketTimingDll:
     ) -> None:
         """Initialize 2nd-order DLL loop coefficients and state."""
         try:
-            self.__m_sample_rate: int = max(DspBaseConstants.MIN_SAMPLE_RATE, sample_rate)
-            self.__m_packet_frames: int = max(1, packet_frames)
-            self.__m_nominal_period_s: float = (
-                float(self.__m_packet_frames) / float(self.__m_sample_rate)
-            )
+            self.__m_sample_rate: int = DspBaseConstants.DEFAULT_SAMPLE_RATE
+            self.__m_packet_frames: int = 1
+            self.__m_nominal_period_s: float = DspConstants.ZERO
             self.__m_b: float = DspConstants.ZERO
             self.__m_c: float = DspConstants.ZERO
             self.__m_t0: float = DspConstants.ZERO
             self.__m_t1: float = DspConstants.ZERO
-            self.__m_e2: float = self.__m_nominal_period_s
+            self.__m_e2: float = DspConstants.ZERO
             self.__m_initialized: bool = False
-            self.m_configure(
-                sample_rate=self.__m_sample_rate,
-                packet_frames=self.__m_packet_frames,
-            )
+            if not self.m_configure(sample_rate=sample_rate, packet_frames=packet_frames):
+                raise ValueError(f"Invalid rate {sample_rate} or packet size {packet_frames}")
         except Exception as exc:
             raise RuntimeError("Failed to initialize PacketTimingDll") from exc
         finally:

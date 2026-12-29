@@ -21,11 +21,13 @@ class FillLevelDriftController:
     ) -> None:
         """Initialize loop state for sample_rate and target_fill_samples."""
         try:
-            self.__m_rate: float = float(max(1, sample_rate))
-            self.__m_target: float = max(DspConstants.UNITY, float(target_fill_samples))
-            self.__m_fill_ema: float = self.__m_target
+            self.__m_rate: float = DspConstants.UNITY
+            self.__m_target: float = DspConstants.UNITY
+            self.__m_fill_ema: float = DspConstants.UNITY
             self.__m_z_int: float = DspConstants.ZERO
             self.__m_elapsed_s: float = DspConstants.ZERO
+            if not self.m_configure(sample_rate, target_fill_samples):
+                raise ValueError(f"Invalid rate {sample_rate} or target {target_fill_samples}")
         except Exception as exc:
             raise RuntimeError(f"Failed initializing FillLevelDriftController: {exc}") from exc
         finally:
