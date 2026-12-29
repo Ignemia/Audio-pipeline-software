@@ -282,3 +282,18 @@ class TestSettingsPersistenceApi:
             raise
         finally:
             pass
+
+    def test_settings_without_a_section_change_nothing(self, tmp_path: Path) -> None:
+        """An empty document is no order to put every setting back to its default."""
+        harness = ApiHarness(tmp_path / "cfg", tmp_path / "rec")
+        try:
+            assert harness.m_request_json("PUT", "/api/global", {"game_warning": False})[0] == 200
+            before = harness.m_state_store.m_get_state_dict()
+            for body in ({}, {"settings": {}}, {"schema_version": 9}):
+                code, answer = harness.m_request_json("PUT", "/api/settings", body)
+                assert code == 400, answer
+            assert harness.m_state_store.m_get_state_dict() == before
+        except Exception:
+            raise
+        finally:
+            harness.m_shutdown()

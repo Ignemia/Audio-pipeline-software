@@ -111,13 +111,17 @@ class SimplyVoiceHttpRequestHandler(http.server.BaseHTTPRequestHandler):
             if route is not None:
                 category = route.m_get_category()
             started = time.perf_counter()
-            body = self.__m_body.m_read()
+            body_status, body = self.__m_body.m_read()
             entered = self.m_dependencies.m_request_gate.m_enter()
             if not entered:
                 return self.__m_answers.m_send_error(
                     HttpServerConstants.HTTP_SERVICE_UNAVAILABLE,
                     HttpServerConstants.MSG_STOPPING,
                     closes=True,
+                )
+            if body_status != HttpServerConstants.HTTP_OK:
+                return self.__m_answers.m_send_error(
+                    body_status, HttpServerConstants.BODY_PROBLEMS[body_status]
                 )
             status_code, payload = self.m_dependencies.m_api_router.m_dispatch(
                 method, self.path, body

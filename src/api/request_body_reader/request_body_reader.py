@@ -18,7 +18,7 @@ class RequestBodyReader:
         try:
             self.__m_request: http.server.BaseHTTPRequestHandler = request
             self.__m_left: int | None = None  # bytes still to come; None: not looked at yet
-            self.__m_is_lost: bool = False  # the end of the body cannot be found any more
+            self.__m_status: int = HttpServerConstants.HTTP_OK  # else: why the body is no use
         except Exception:
             raise
         finally:
@@ -28,40 +28,54 @@ class RequestBodyReader:
         """Return how many bytes of the body are still to come."""
         try:
             if self.__m_left is None:
-                headers = self.__m_request.headers
                 self.__m_left = 0
-                self.__m_is_lost = HttpServerConstants.HEADER_TRANSFER_ENCODING in headers
-                length = headers.get(HttpServerConstants.HEADER_CONTENT_LENGTH, "0")
-                self.__m_left = max(0, int(length))
+                headers = self.__m_request.headers
+                lengths = set(headers.get_all(HttpServerConstants.HEADER_CONTENT_LENGTH, ["0"]))
+                length = lengths.pop().strip()
+                if HttpServerConstants.HEADER_TRANSFER_ENCODING in headers:
+                    self.__m_status = HttpServerConstants.HTTP_LENGTH_REQUIRED
+                elif lengths or not (length.isascii() and length.isdigit()):
+                    self.__m_status = HttpServerConstants.HTTP_BAD_REQUEST
+                else:
+                    self.__m_left = int(length)
             return self.__m_left
-        except ValueError:
-            self.__m_is_lost = True
+        except ValueError:  # a number of thousands of digits
+            self.__m_status = HttpServerConstants.HTTP_BAD_REQUEST
             return 0
         finally:
             pass
 
     def __m_take(self, limit: int) -> bytes:
-        """Read up to limit bytes of the body."""
+        """Read up to limit bytes of the body; nothing after a failure."""
         try:
             wanted = min(self.__m_look_at_headers(), limit)
-            if wanted == 0 or self.__m_is_lost:
+            if wanted == 0 or self.__m_status != HttpServerConstants.HTTP_OK:
                 return b""
-            self.__m_is_lost = True  # unless all of it arrives
+            self.__m_status = HttpServerConstants.HTTP_BAD_REQUEST  # unless all of it arrives
             taken = self.__m_request.rfile.read(wanted)
             self.__m_left = self.__m_look_at_headers() - len(taken)
-            self.__m_is_lost = len(taken) < wanted
+            if len(taken) == wanted:
+                self.__m_status = HttpServerConstants.HTTP_OK
             return taken
-        except Exception:
-            raise
+        except TimeoutError:
+            self.__m_status = HttpServerConstants.HTTP_REQUEST_TIMEOUT
+            return b""
+        except OSError:  # the client is gone
+            return b""
         finally:
             pass
 
-    def m_read(self) -> bytes:
-        """Return the body, cut one byte over the limit so that the router can refuse it."""
+    def m_read(self) -> tuple[int, bytes]:
+        """Return HTTP 200 and the body, or the HTTP status that says why there is none.
+
+        A body over the limit is cut one byte after it, so that the router can refuse it.
+        """
         try:
-            return self.__m_take(ApiRouteConstants.MAX_BODY_BYTES + 1)
+            body = self.__m_take(ApiRouteConstants.MAX_BODY_BYTES + 1)
+            is_whole = self.__m_status == HttpServerConstants.HTTP_OK
+            return (self.__m_status, body if is_whole else b"")
         except Exception:
-            return b""
+            return (HttpServerConstants.HTTP_BAD_REQUEST, b"")
         finally:
             pass
 
@@ -77,8 +91,9 @@ class RequestBodyReader:
                 if not piece:
                     break
                 budget -= len(piece)
-            return self.__m_look_at_headers() == 0 and not self.__m_is_lost
-        except OSError:  # also the time limit of the request
+            is_known = self.__m_status == HttpServerConstants.HTTP_OK
+            return is_known and self.__m_look_at_headers() == 0
+        except Exception:
             return False
         finally:
             pass

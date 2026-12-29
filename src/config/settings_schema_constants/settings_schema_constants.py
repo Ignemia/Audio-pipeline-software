@@ -56,6 +56,7 @@ class SettingsSchemaConstants:
         f"Settings file was created by a newer {AppMetadata.NAME} schema version"
     )
     MSG_INVALID_ROOT: str = "Settings payload root must be a JSON object"
+    MSG_NO_SECTION: str = "The settings hold no section, so nothing was changed"
     MSG_INVALID_BUFFER: str = "Unsupported buffer size; expected {}, or {}".format(
         ", ".join(str(preset.value) for preset in list(BufferSizePreset)[:-1]),
         list(BufferSizePreset)[-1].value,

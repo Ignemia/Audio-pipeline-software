@@ -1,6 +1,7 @@
 """Network, timeout, and static asset constants for the embedded HTTP server."""
 
 from http import HTTPStatus
+from typing import ClassVar
 
 
 class HttpServerConstants:
@@ -22,6 +23,9 @@ class HttpServerConstants:
     WEBAPP_REL_DIR: str = "frontend/webapp/dist"
     DEFAULT_INDEX_FILE: str = "index.html"
     HTTP_OK: int = HTTPStatus.OK
+    HTTP_BAD_REQUEST: int = HTTPStatus.BAD_REQUEST
+    HTTP_REQUEST_TIMEOUT: int = HTTPStatus.REQUEST_TIMEOUT
+    HTTP_LENGTH_REQUIRED: int = HTTPStatus.LENGTH_REQUIRED
     HTTP_FORBIDDEN: int = HTTPStatus.FORBIDDEN
     HTTP_SERVICE_UNAVAILABLE: int = HTTPStatus.SERVICE_UNAVAILABLE
     HTTP_NOT_FOUND: int = HTTPStatus.NOT_FOUND
@@ -40,6 +44,11 @@ class HttpServerConstants:
     CONNECTION_CLOSE: str = "close"
     TRANSFER_CHUNKED: str = "chunked"
     ACCEL_BUFFERING_OFF: str = "no"
+    BODY_PROBLEMS: ClassVar[dict[int, str]] = {  # why a request body cannot be used
+        HTTP_BAD_REQUEST: "The request arrived damaged or incomplete",
+        HTTP_REQUEST_TIMEOUT: "The request did not arrive in time",
+        HTTP_LENGTH_REQUIRED: "The request must state its length (Content-Length)",
+    }
     MSG_STOPPING: str = "The app is closing"
     MSG_REQUEST_STILL_RUNS: str = "A request was still in progress when the HTTP server stopped"
     MSG_FORBIDDEN: str = "Host or Origin not allowed"

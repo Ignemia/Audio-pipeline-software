@@ -27,6 +27,7 @@ from src.config import (
     SettingsExportConstants,
     SettingsExportService,
     SettingsImportService,
+    SettingsJsonKeys,
     SettingsRuntimeHydrator,
     SettingsSchemaConstants,
     StateStoreConstants,
@@ -174,6 +175,11 @@ class SettingsController(BaseApiController):
                 if not isinstance(raw_doc, dict):
                     return ServiceResult.s_Err(
                         SettingsSchemaConstants.MSG_INVALID_ROOT,
+                        code=StatusCode.INVALID_PARAMETER,
+                    )
+                if not any(section in raw_doc for section in SettingsJsonKeys.SECTIONS):
+                    return ServiceResult.s_Err(  # the defaults would replace everything
+                        SettingsSchemaConstants.MSG_NO_SECTION,
                         code=StatusCode.INVALID_PARAMETER,
                     )
                 saved_doc = self.__m_state_store.m_get_document_snapshot()

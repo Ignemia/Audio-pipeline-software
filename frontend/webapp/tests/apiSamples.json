@@ -347,8 +347,8 @@
     "data": {"node_positions": {}}
   },
   "PUT /api/settings": {
-    "needs": [],
-    "body": {"settings": {"schema_version": 9}},
+    "needs": ["settings"],
+    "body": {"settings": {"schema_version": 9, "global": {"app_mode": "basic"}}},
     "data": {"settings": {}, "hydration": {"buffer_size": 128}}
   },
   "POST /api/settings/reset": {

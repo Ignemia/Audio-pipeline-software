@@ -27,7 +27,9 @@ class TestHttpRequestBodies:
     """Raw requests, so that the test decides what is sent and when."""
 
     @staticmethod
-    def c_Start(folder: Path) -> tuple[HttpControlServerService, list[dict[str, object]]]:
+    def c_Start(
+        folder: Path, keep_alive_timeout_s: float = GUARD_TIMEOUT_S
+    ) -> tuple[HttpControlServerService, list[dict[str, object]]]:
         """A running server with one route, and the payloads that reached the route."""
         try:
             (folder / "index.html").write_text("<html></html>", encoding="utf-8")
@@ -51,6 +53,7 @@ class TestHttpRequestBodies:
                 webapp_dir=folder,
                 api_router=router,
                 origin_guard=HostOriginGuard.s_Build(HOST),
+                keep_alive_timeout_s=keep_alive_timeout_s,
             )
             started = server.m_start()
             assert started.m_is_ok(), started.m_get_message()
@@ -134,6 +137,48 @@ class TestHttpRequestBodies:
             answer = self.c_Exchange(server, first.encode())  # returns only when it is closed
             assert answer.count(b"HTTP/1.1 ") == 1
             assert b"\r\nConnection: close\r\n" in answer
+        except Exception:
+            raise
+        finally:
+            server.m_stop()
+
+    @pytest.mark.parametrize(
+        ("headers", "body", "status"),
+        [
+            ("Transfer-Encoding: chunked", b"8\r\n{\"a\": 1}\r\n0\r\n\r\n", 411),
+            ("Content-Length: many", b"{}", 400),
+            ("Content-Length: -2", b"{}", 400),
+            ("Content-Length: 2\r\nContent-Length: 3", b"{}", 400),
+        ],
+    )
+    def test_a_body_of_unknown_length_is_refused(
+        self, tmp_path: Path, headers: str, body: bytes, status: int
+    ) -> None:
+        """It must not count as an empty one: the route would run without its values."""
+        server, seen = self.c_Start(tmp_path)
+        try:
+            head = f"PUT {PATH} HTTP/1.1\r\nHost: {HOST}\r\n{headers}\r\n\r\n"
+            answer = self.c_Exchange(server, head.encode() + body)
+            assert answer.startswith(f"HTTP/1.1 {status} ".encode())
+            assert not seen
+        except Exception:
+            raise
+        finally:
+            server.m_stop()
+
+    def test_a_body_that_does_not_arrive_is_refused(self, tmp_path: Path) -> None:
+        """Half a body and then silence, or then the end of the client."""
+        server, seen = self.c_Start(tmp_path, keep_alive_timeout_s=0.2)
+        try:
+            head = f"PUT {PATH} HTTP/1.1\r\nHost: {HOST}\r\nContent-Length: 50\r\n\r\n{{"
+            answer = self.c_Exchange(server, head.encode())
+            assert answer.startswith(b"HTTP/1.1 408 ")
+            address = (HOST, server.m_get_port())
+            with socket.create_connection(address, GUARD_TIMEOUT_S) as client:
+                client.sendall(head.encode())
+                client.shutdown(socket.SHUT_WR)
+                assert client.recv(4096).startswith(b"HTTP/1.1 400 ")
+            assert not seen
         except Exception:
             raise
         finally:
