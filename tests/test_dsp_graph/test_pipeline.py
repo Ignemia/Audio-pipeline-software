@@ -9,6 +9,7 @@ from src.dsp_core import AudioNode, DspLog, ServiceResult, StatusCode
 from src.dsp_graph import (
     AudioGraphService,
     AudioPipelineService,
+    AuditionConstants,
     AuditionMode,
     AuditionSelection,
     GraphEdge,
@@ -218,10 +219,12 @@ class TestAudioPipelineService:
         try:
             graph = AudioGraphService()
             broken = DummyGainNode("node_a", default_gain=0.5)
+            attempts: list[int] = []
 
             def refuse() -> AudioNode:
                 """A copy that cannot be made."""
                 try:
+                    attempts.append(1)
                     raise RuntimeError("no copy")
                 except Exception:
                     raise
@@ -237,10 +240,21 @@ class TestAudioPipelineService:
             selected = AuditionSelection.s_FromNodeIds(["node_a"])
             assert pipe.m_set_audition_selection(selected).m_is_ok()
             raw = np.full(128, 0.8, dtype=np.float32)
+            ring = DspLog.s_GetEventRing()
+            ring.m_drain(ring.DEFAULT_CAPACITY)
             for _ in range(3):
                 block = pipe.m_process_block(raw)
                 np.testing.assert_allclose(block.m_get_master_buffer(), 0.4, atol=1e-6)
                 np.testing.assert_allclose(block.m_get_monitor_buffer(), 0.4, atol=1e-6)
+                assert block.m_get_audition_label() == AuditionConstants.LABEL_MASTER
+            assert len(attempts) == 1  # not in every block
+            assert len(ring.m_drain(ring.DEFAULT_CAPACITY)) == 1
+
+            monkeypatch.undo()
+            assert broken.m_set_parameter("gain", 0.5).m_is_ok()  # a change allows a new attempt
+            for _ in range(4):
+                block = pipe.m_process_block(raw)
+            assert block.m_get_audition_label() == selected.m_get_display_label()
         except Exception:
             raise
         finally:

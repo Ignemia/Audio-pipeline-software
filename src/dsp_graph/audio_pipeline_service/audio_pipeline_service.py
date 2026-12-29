@@ -343,7 +343,8 @@ class AudioPipelineService:
             return PipelineFaultSummary(
                 self.__m_graph.m_get_all_nodes(), self.__m_audition_nodes, chain
             )
-        except Exception:
+        except Exception as exc:
+            DspLog.s_Error(GraphConstants.MSG_NO_FAULT_SUMMARY, exc=exc)
             return PipelineFaultSummary(())
         finally:
             pass
@@ -405,26 +406,27 @@ class AudioPipelineService:
         is_previous: bool = False,
         far_end_reference: np.ndarray | None = None,
         ref_has_signal: bool = False,
-    ) -> tuple[np.ndarray, tuple[AudioNode, ...]]:
+    ) -> tuple[np.ndarray, tuple[AudioNode, ...] | None]:
         """Return (monitor buffer, shadow chain) for the selected audition mode.
 
-        Output mode returns the master sound and an empty chain; the other modes run
-        on isolated shadow clones.
+        Output mode returns the master sound and an empty chain; the other modes run on
+        isolated shadow clones. Without them it is the master sound and None.
         """
         try:
             if selection.m_get_mode() == AuditionMode.MASTER_OUTPUT:
                 return master_output, ()
             n = int(raw_input.shape[0])
-            shadow_chain = tuple(
-                self.__m_shadow_pool.m_resolve_shadow_node(node, is_previous=is_previous)
-                for node in self.__m_resolve_audition_chain(plan, selection)
-            )
+            primaries = self.__m_resolve_audition_chain(plan, selection)
+            shadow_chain = self.__m_shadow_pool.m_resolve_chain(primaries, is_previous)
+            if shadow_chain is None:
+                return master_output, None
             Pipeline_Inject_Reference(
                 shadow_chain, far_end_reference, ref_has_signal, self.__m_scratch_silence, n
             )
             return Pipeline_Evaluate_Chain(raw_input, shadow_chain), shadow_chain
-        except Exception:
-            return master_output, ()
+        except Exception as exc:
+            DspLog.s_RtException(GraphConstants.LOG_SLOT, exc)
+            return master_output, None
         finally:
             pass
 
@@ -459,7 +461,7 @@ class AudioPipelineService:
                 master = Pipeline_Evaluate_Chain(raw_input, ordered_nodes, active_tap)
             else:
                 master = self.__m_scratch_silence[:n]
-            next_mon, active_audition_nodes = self.__m_render_selection(
+            next_mon, heard_clones = self.__m_render_selection(
                 raw_input,
                 master,
                 plan,
@@ -468,7 +470,8 @@ class AudioPipelineService:
                 far_end_reference=far_end_reference,
                 ref_has_signal=ref_has_signal,
             )
-            self.__m_audition_nodes = active_audition_nodes
+            self.__m_audition_nodes = heard_clones or ()
+            heard = active_sel if heard_clones is not None else AuditionSelection()  # the master
             if self.__m_crossfader.m_is_active():
                 prev_mon, _ = self.__m_render_selection(
                     raw_input,
@@ -486,9 +489,9 @@ class AudioPipelineService:
             return PipelineBlockOutput(
                 master_buffer=master,
                 monitor_buffer=monitor,
-                audition_label=active_sel.m_get_display_label(),
+                audition_label=heard.m_get_display_label(),
                 executed_nodes=ordered_nodes,
-                audition_nodes=active_audition_nodes,
+                audition_nodes=self.__m_audition_nodes,
             )
         except Exception as exc:
             raise RuntimeError("AudioPipelineService.m_process_block failed") from exc

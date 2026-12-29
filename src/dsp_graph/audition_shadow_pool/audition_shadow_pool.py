@@ -16,6 +16,7 @@ class AuditionShadowPool:
         try:
             self.__m_active_clones: dict[str, ShadowSlot] = {}
             self.__m_prev_clones: dict[str, ShadowSlot] = {}
+            self.__m_unbuildable: dict[str, int] = {}  # node id -> version that gave no clone
             self.__m_block: int = 0
             self.__m_build_lock: threading.Lock = threading.Lock()  # not for the DSP thread
         except Exception as exc:
@@ -42,6 +43,32 @@ class AuditionShadowPool:
             return True
         except Exception:
             return False
+        finally:
+            pass
+
+    def m_resolve_chain(
+        self, primaries: tuple[AudioNode, ...], is_previous: bool
+    ) -> tuple[AudioNode, ...] | None:
+        """DSP thread: return the clones of these nodes, or None when one cannot be built.
+
+        The failure is reported once and not repeated before the settings of the node change or
+        the control thread prepares it again: a build in every block would stall the sound.
+        """
+        failing: AudioNode | None = None
+        try:
+            for primary in primaries:
+                failed_version = self.__m_unbuildable.get(primary.m_get_node_id())
+                if failed_version == primary.m_get_param_version():
+                    return None
+            clones: list[AudioNode] = []
+            for failing in primaries:
+                clones.append(self.m_resolve_shadow_node(failing, is_previous))
+            return tuple(clones)
+        except Exception as exc:
+            if failing is not None:
+                self.__m_unbuildable[failing.m_get_node_id()] = failing.m_get_param_version()
+            DspLog.s_RtException(GraphConstants.LOG_SLOT, exc)
+            return None
         finally:
             pass
 
@@ -87,6 +114,7 @@ class AuditionShadowPool:
                     slot.m_set_synced_version(target_version)
                 else:
                     slot.m_set_failed_version(target_version)
+            self.__m_unbuildable.pop(node_id, None)
             return slot
         except Exception as exc:
             raise RuntimeError("Failed to build or sync shadow clone") from exc
