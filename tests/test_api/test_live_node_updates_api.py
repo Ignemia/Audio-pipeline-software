@@ -1,6 +1,5 @@
 """Live node updates over HTTP never race the DSP worker (Task 12-002B Part 3a regression)."""
 
-import time
 from http import HTTPStatus
 from pathlib import Path
 
@@ -25,13 +24,12 @@ class TestLiveNodeUpdatesApi:
         h: M11GateApiHarness,
         node_id: str,
         sequence: tuple[dict[str, object], ...],
-        seconds: float,
+        rounds: int,
     ) -> set[int]:
-        """Repeatedly PUT preview parameter updates to ``node_id`` for ``seconds``."""
+        """PUT the preview parameter updates of ``sequence`` to ``node_id``, ``rounds`` times."""
         try:
             codes: set[int] = set()
-            deadline = time.monotonic() + seconds
-            while time.monotonic() < deadline:
+            for _ in range(rounds):
                 for params in sequence:
                     code, _ = h.m_request_json(
                         "PUT", f"/api/nodes/{node_id}", {"params": params, "preview": True}
@@ -44,30 +42,30 @@ class TestLiveNodeUpdatesApi:
             pass
 
     def test_structural_limiter_and_aec_changes_never_cost_dsp_blocks(self, tmp_path: Path) -> None:
-        """Verify live structural parameter updates never throw exceptions or stall DSP blocks."""
+        """Live structural updates raise nothing and every fed block is processed."""
         h = M11GateApiHarness(tmp_path / "cfg", tmp_path / "rec")
-        feeder = LiveAudioFeeder(h)
+        feeder = LiveAudioFeeder(h, LiveUpdateTestConstants.REAL_TIME_BLOCK_S)
         try:
             assert h.m_engine.m_start().m_is_ok()
             feeder.m_start()
-            blocks_before = h.m_engine.m_get_blocks_processed()
 
             limiter_codes = self.c_Hammer(
                 h,
                 LiveUpdateTestConstants.LIMITER_ID,
                 LiveUpdateTestConstants.LIMITER_SEQUENCE,
-                LiveUpdateTestConstants.LIMITER_STRESS_S,
+                LiveUpdateTestConstants.LIMITER_ROUNDS,
             )
             aec_codes = self.c_Hammer(
                 h,
                 LiveUpdateTestConstants.AEC_ID,
                 LiveUpdateTestConstants.AEC_SEQUENCE,
-                LiveUpdateTestConstants.AEC_STRESS_S,
+                LiveUpdateTestConstants.AEC_ROUNDS,
             )
 
             assert limiter_codes == {HTTPStatus.OK}
             assert aec_codes == {HTTPStatus.OK}
-            assert h.m_engine.m_get_blocks_processed() > blocks_before
+            assert feeder.m_stop()
+            assert feeder.m_wait_until_processed() == feeder.m_get_blocks_sent() > 0
             worker = h.m_engine.m_worker_thread
             assert worker is not None and worker.is_alive()
             assert h.m_engine.m_get_dsp_error_count() == 0, h.m_engine.m_get_last_dsp_error()

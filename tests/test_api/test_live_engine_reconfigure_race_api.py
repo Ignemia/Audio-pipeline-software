@@ -19,7 +19,7 @@ from tests.support.reconfigure_race_constants import ReconfigureRaceConstants as
 
 
 class TestLiveEngineReconfigureRaceApi:
-    """Repeated engine reconfigure while audio flows never costs a DSP block or the worker."""
+    """Repeated engine reconfigure while audio flows raises no DSP error and keeps the worker."""
 
     @staticmethod
     def c_FeedLoop(h: M11GateApiHarness, stop: threading.Event) -> bool:
@@ -55,7 +55,9 @@ class TestLiveEngineReconfigureRaceApi:
         finally:
             pass
 
-    def test_reconfigure_under_live_audio_loses_no_blocks(self, tmp_path: Path) -> None:
+    def test_reconfigure_under_live_audio_keeps_processing_without_errors(
+        self, tmp_path: Path
+    ) -> None:
         """T-M12-003-03: reconfigure + loopback arming + calibration under audio: 0 DSP errors."""
         h = M11GateApiHarness(tmp_path / "cfg", tmp_path / "rec")
         stop = threading.Event()

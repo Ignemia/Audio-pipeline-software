@@ -195,11 +195,10 @@ class TestLiveGraphAndAuditionCommandsApi:
     ) -> None:
         """Verify concurrent graph rewire/audition/hydration under load drops zero blocks."""
         h = M11GateApiHarness(tmp_path / "cfg", tmp_path / "rec")
-        feeder = LiveAudioFeeder(h)
+        feeder = LiveAudioFeeder(h, LiveUpdateTestConstants.REAL_TIME_BLOCK_S)
         try:
             assert h.m_engine.m_start().m_is_ok()
             feeder.m_start()
-            blocks_before = h.m_engine.m_get_blocks_processed()
             _, resp = h.m_request_json("GET", LiveUpdateTestConstants.SETTINGS_PATH)
             doc = resp["data"][ApiResponseKeys.SETTINGS]
 
@@ -210,9 +209,7 @@ class TestLiveGraphAndAuditionCommandsApi:
                 [GraphConstants.OUTPUT_NODE_ID],
             )
             codes: set[int] = set()
-            deadline = time.monotonic() + LiveUpdateTestConstants.GRAPH_STRESS_S
-            step = 0
-            while time.monotonic() < deadline:
+            for step in range(LiveUpdateTestConstants.GRAPH_ROUNDS):
                 code, _ = h.m_request_json(
                     "POST",
                     LiveUpdateTestConstants.GRAPH_EDGES_PATH,
@@ -232,10 +229,10 @@ class TestLiveGraphAndAuditionCommandsApi:
                         {ApiResponseKeys.SETTINGS: doc},
                     )
                     codes.add(code)
-                step += 1
 
             assert codes == {HTTPStatus.OK}
-            assert h.m_engine.m_get_blocks_processed() > blocks_before
+            assert feeder.m_stop()
+            assert feeder.m_wait_until_processed() == feeder.m_get_blocks_sent() > 0
             worker = h.m_engine.m_worker_thread
             assert worker is not None and worker.is_alive()
             assert h.m_engine.m_get_dsp_error_count() == 0, h.m_engine.m_get_last_dsp_error()

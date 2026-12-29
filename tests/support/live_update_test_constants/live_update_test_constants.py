@@ -14,8 +14,9 @@ class LiveUpdateTestConstants:
     # One block per block time, as a sound device delivers them.
     REAL_TIME_BLOCK_S: float = BLOCK / SAMPLE_RATE
     WARMUP_S: float = 0.25
-    LIMITER_STRESS_S: float = 2.5
-    AEC_STRESS_S: float = 1.5
+    # Fixed numbers of rounds, so that a slow PC tests as much as a fast one.
+    LIMITER_ROUNDS: int = 20
+    AEC_ROUNDS: int = 20
     JOIN_S: float = 3.0
     BLOCK_WAIT_S: float = 20.0
     LIMITER_SEQUENCE: tuple[dict[str, object], ...] = (
@@ -49,7 +50,7 @@ class LiveUpdateTestConstants:
     SELECTED_IDS_KEY: str = "selected_node_ids"
     CAL_DURATION_KEY: str = "duration_ms"
     CAL_DURATION_MS: float = 600.0
-    GRAPH_STRESS_S: float = 1.5
+    GRAPH_ROUNDS: int = 24
     GHOST_NODE: str = "ghost_node"
     INPUT_NODE: str = "node-input"
     OUTPUT_NODE: str = "node-output"
