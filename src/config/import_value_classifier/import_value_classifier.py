@@ -12,22 +12,19 @@ class ImportValueClassifier:
     """The same answer and the same report line for a value of any section."""
 
     @staticmethod
-    def s_ClassifyAndRecord(
+    def s_Preview(
         domain: IImportFieldDomain,
         raw: object,
-        path: str,
-        report: SettingsImportReport,
         refusal: str = "",
     ) -> ImportClassification:
-        """Decide one field's disposition and record exactly one report entry for it.
+        """Decide one value's disposition, including its report wording, without recording it.
 
         A refusal is the reason to reject the value even when it is valid by itself.
         """
         try:
-            outcome = ImportValueClassifier.s_Preview(domain, raw)
+            outcome = ImportValueClassifier.s_Classify(domain, raw)
             if refusal and outcome.m_is_accepted():
-                outcome = ImportClassification(False, None, ImportAction.REJECTED, refusal)
-            ImportValueClassifier.s_Record(outcome, path, raw, report)
+                return ImportClassification(False, None, ImportAction.REJECTED, refusal)
             return outcome
         except Exception as exc:
             return ImportClassification(False, None, ImportAction.REJECTED, str(exc))
@@ -35,11 +32,8 @@ class ImportValueClassifier:
             pass
 
     @staticmethod
-    def s_Preview(
-        domain: IImportFieldDomain,
-        raw: object,
-    ) -> ImportClassification:
-        """Decide one value's disposition, including its report wording, without recording it."""
+    def s_Classify(domain: IImportFieldDomain, raw: object) -> ImportClassification:
+        """Decide one value's disposition against its domain alone."""
         try:
             if raw is None:
                 if domain.m_allows_null():

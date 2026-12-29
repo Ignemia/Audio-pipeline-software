@@ -7,6 +7,7 @@ from src.config.import_value_classifier import ImportValueClassifier
 from src.config.report_value_formatter import ReportValueFormatter
 from src.config.settings_import_constants import SettingsImportConstants
 from src.config.settings_import_report import SettingsImportReport
+from src.config.settings_json_keys import SettingsJsonKeys
 from src.config.settings_schema_constants import SettingsSchemaConstants
 from src.config.settings_value_domain_resolver import SettingsValueDomainResolver
 
@@ -56,8 +57,17 @@ class SettingsGlobalMerger:
                 if domain is None:
                     report.m_reject(path, raw_value, SettingsImportConstants.MSG_UNKNOWN_KEY)
                     continue
-                outcome = ImportValueClassifier.s_ClassifyAndRecord(domain, raw_value, path, report)
+                outcome = ImportValueClassifier.s_Preview(domain, raw_value)
                 if not outcome.m_is_accepted():
+                    ImportValueClassifier.s_Record(outcome, path, raw_value, report)
+                    continue
+                if key == SettingsJsonKeys.INPUT_DEVICE_HOST_API and not outcome.m_get_value():
+                    report.m_record(
+                        path,
+                        ImportAction.SKIPPED,
+                        ReportValueFormatter.s_DescribeValue(raw_value),
+                        reason=SettingsImportConstants.MSG_SKIPPED_BLANK,
+                    )
                     continue
                 upd_res = merged.m_with_updates({key: outcome.m_get_value()})
                 updated = upd_res.m_get_data()
@@ -65,6 +75,7 @@ class SettingsGlobalMerger:
                     report.m_reject(path, raw_value, upd_res.m_get_message())
                     continue
                 merged = updated
+                ImportValueClassifier.s_Record(outcome, path, raw_value, report)
             return merged
         except Exception as exc:
             report.m_reject(

@@ -2,11 +2,11 @@
 
 from src.common import NodeIdNormalizer
 from src.config.eq_curve_import_rules import EqCurveImportRules
+from src.config.import_classification import ImportClassification
 from src.config.import_report_constants.enums import ImportAction
 from src.config.import_report_paths import ImportReportPaths
 from src.config.import_value_classifier import ImportValueClassifier
 from src.config.node_settings_model import NodeSettingsModel
-from src.config.report_value_formatter import ReportValueFormatter
 from src.config.settings_export_constants import SettingsExportConstants
 from src.config.settings_import_constants import SettingsImportConstants
 from src.config.settings_import_report import SettingsImportReport
@@ -59,17 +59,20 @@ class SettingsNodeMerger:
                 if entry is None:
                     continue
                 refusals = self.__m_eq_curve_rules.m_find_refusals(nid, entry, anchor)
-                cleaned = self.__m_clean_node_entry(nid, entry, path, report, refusals)
+                lines: list[tuple[str, object, ImportClassification]] = []
+                cleaned = self.__m_clean_node_entry(nid, entry, path, report, refusals, lines)
                 if not cleaned:
+                    self.c_RecordLines(lines, report)
                     continue
                 if self.__m_eq_curve_rules.m_is_preset_outdated(nid, cleaned, anchor):
                     cleaned[SettingsJsonKeys.ACTIVE_PRESET] = None
                 merge_res = NodeSettingsModel.s_FromDict(nid, cleaned, base=anchor)
                 parsed_node = merge_res.m_get_data()
                 if merge_res.m_is_err() or parsed_node is None:
-                    report.m_reject(path, None, merge_res.m_get_message())
+                    self.c_RecordLines(lines, report, merge_res.m_get_message())
                     continue
                 merged[nid] = self.c_PutFileValuesLast(parsed_node, cleaned)
+                self.c_RecordLines(lines, report)
             return merged
         except Exception as exc:
             report.m_reject(
@@ -88,8 +91,12 @@ class SettingsNodeMerger:
         path: str,
         report: SettingsImportReport,
         refusals: dict[str, str],
+        lines: list[tuple[str, object, ImportClassification]],
     ) -> dict[str, object]:
-        """Keep only in-domain control keys and parameters that refusals does not name."""
+        """Keep only in-domain control keys and parameters that refusals does not name.
+
+        The report line of each goes to lines: it is written once the model took the values.
+        """
         try:
             cleaned: dict[str, object] = {}
             for control_key in (
@@ -104,9 +111,10 @@ class SettingsNodeMerger:
                 if domain is None:
                     continue
                 control_path = ImportReportPaths.s_Join(path, control_key)
-                outcome = ImportValueClassifier.s_ClassifyAndRecord(
-                    domain, entry[control_key], control_path, report, refusals.get(control_key, "")
+                outcome = ImportValueClassifier.s_Preview(
+                    domain, entry[control_key], refusals.get(control_key, "")
                 )
+                lines.append((control_path, entry[control_key], outcome))
                 if outcome.m_is_accepted():
                     cleaned[control_key] = outcome.m_get_value()
 
@@ -126,24 +134,23 @@ class SettingsNodeMerger:
                 key = str(raw_key)
                 field_path = ImportReportPaths.s_Join(params_path, key)
                 if key in local_keys or key in removed_keys:
-                    report.m_record(
-                        field_path,
-                        ImportAction.SKIPPED,
-                        ReportValueFormatter.s_DescribeValue(raw_value),
-                        reason=(
-                            SettingsImportConstants.MSG_SKIPPED_REMOVED_PARAM
-                            if key in removed_keys
-                            else SettingsImportConstants.MSG_SKIPPED_LOCAL_PARAM
-                        ),
+                    reason = (
+                        SettingsImportConstants.MSG_SKIPPED_REMOVED_PARAM
+                        if key in removed_keys
+                        else SettingsImportConstants.MSG_SKIPPED_LOCAL_PARAM
                     )
+                    skipped = ImportClassification(False, None, ImportAction.SKIPPED, reason)
+                    lines.append((field_path, raw_value, skipped))
                     continue
                 domain = self.__m_domains.m_resolve_node_field(node_id, key)
                 if domain is None:
-                    report.m_reject(field_path, raw_value, SettingsImportConstants.MSG_UNKNOWN_KEY)
+                    unknown = ImportClassification(
+                        False, reason=SettingsImportConstants.MSG_UNKNOWN_KEY
+                    )
+                    lines.append((field_path, raw_value, unknown))
                     continue
-                outcome = ImportValueClassifier.s_ClassifyAndRecord(
-                    domain, raw_value, field_path, report, refusals.get(key, "")
-                )
+                outcome = ImportValueClassifier.s_Preview(domain, raw_value, refusals.get(key, ""))
+                lines.append((field_path, raw_value, outcome))
                 if outcome.m_is_accepted():
                     accepted[key] = outcome.m_get_value()
             if accepted:
@@ -156,6 +163,24 @@ class SettingsNodeMerger:
                 f"{SettingsImportConstants.MSG_SECTION_FAILED}: {exc}",
             )
             return {}
+        finally:
+            pass
+
+    @staticmethod
+    def c_RecordLines(
+        lines: list[tuple[str, object, ImportClassification]],
+        report: SettingsImportReport,
+        refusal: str = "",
+    ) -> bool:
+        """Write the line of each field; with a refusal, an accepted value is a rejected one."""
+        try:
+            for path, raw, outcome in lines:
+                if refusal and outcome.m_is_accepted():
+                    outcome = ImportClassification(False, None, ImportAction.REJECTED, refusal)
+                ImportValueClassifier.s_Record(outcome, path, raw, report)
+            return True
+        except Exception:
+            return False
         finally:
             pass
 
