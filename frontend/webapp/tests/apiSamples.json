@@ -470,6 +470,71 @@
       "selected_node_ids": ["input"]
     }
   },
+  "DELETE /api/recordings/{rec_1}": {"data": {}},
+  "POST /api/eq/presets": {
+    "needs": ["title", "curve"],
+    "body": {
+      "title": "Mine",
+      "curve": {
+        "bandCount": 3,
+        "frequencies": [100.0, 1000.0, 8000.0],
+        "gains": [1.0, -2.0, 3.0],
+        "slopes": [0.0, 4.0, 0.0],
+        "slopeManual": [0, 1, 0],
+        "curveType": "handles"
+      }
+    },
+    "data": {
+      "frequencies": [100.0, 1000.0, 8000.0],
+      "presets": [{"id": "flat", "title": "Flat", "note": "", "hidden": false, "curves": {"general": [0.0, 0.0, 0.0]}}],
+      "own": [
+        {
+          "id": "mine",
+          "title": "Mine",
+          "hidden": false,
+          "curve": {
+            "bandCount": 3,
+            "frequencies": [100.0, 1000.0, 8000.0],
+            "gains": [1.0, -2.0, 3.0],
+            "slopes": [0.0, 4.0, 0.0],
+            "slopeManual": [0, 1, 0],
+            "curveType": "handles"
+          }
+        }
+      ],
+      "saved_id": "mine"
+    }
+  },
+  "PUT /api/eq/presets/{mine}": {
+    "needs": [],
+    "body": {"title": "Renamed", "hidden": true},
+    "data": {
+      "frequencies": [100.0, 1000.0, 8000.0],
+      "presets": [{"id": "flat", "title": "Flat", "note": "", "hidden": false, "curves": {"general": [0.0, 0.0, 0.0]}}],
+      "own": [
+        {
+          "id": "mine",
+          "title": "Renamed",
+          "hidden": true,
+          "curve": {
+            "bandCount": 3,
+            "frequencies": [100.0, 1000.0, 8000.0],
+            "gains": [1.0, -2.0, 3.0],
+            "slopes": [0.0, 4.0, 0.0],
+            "slopeManual": [0, 1, 0],
+            "curveType": "handles"
+          }
+        }
+      ]
+    }
+  },
+  "DELETE /api/eq/presets/{mine}": {
+    "data": {
+      "frequencies": [100.0, 1000.0, 8000.0],
+      "presets": [{"id": "flat", "title": "Flat", "note": "", "hidden": false, "curves": {"general": [0.0, 0.0, 0.0]}}],
+      "own": []
+    }
+  },
   "PUT /api/output-routing": {
     "needs": [],
     "body": {

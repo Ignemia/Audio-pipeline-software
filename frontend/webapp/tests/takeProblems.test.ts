@@ -1,7 +1,7 @@
 // Compare says why a take cannot be heard and why one is still there after it was to be deleted.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { answers, resetPage, takeMistakes } from './appHarness.ts';
+import { answers, resetPage, sentTo } from './appHarness.ts';
 import { mountComponent } from './mountComponent.ts';
 
 const { default: RaReviewSidebar } = await import('../src/components/RaReviewSidebar.vue');
@@ -34,7 +34,7 @@ test('a take that was not deleted says why, until the next try', async () => {
   delete answers[key];
   assert.equal(await deleteTake('one'), true);
   assert.deepEqual(shown(), []);
-  takeMistakes(); // apiSamples.json has no DELETE: the real server would need a recording for it
+  assert.equal(sentTo(key).length, 3);
 });
 
 test('in a small window every part of a take is named by a tab that is on the page', () => {

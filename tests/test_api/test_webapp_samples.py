@@ -30,6 +30,9 @@ DENOISE_STATUS = "GET /api/denoise/status"
 # It rates the real computer, so a test of its own scripts the parts.
 HARDWARE = "GET /api/hardware"
 IMPORT = "POST /api/settings/import"
+CREATE_PRESET = "POST /api/eq/presets"
+CHANGES_OF_PRESET = ("PUT /api/eq/presets/{mine}", "DELETE /api/eq/presets/{mine}")
+DELETE_TAKE = "DELETE /api/recordings/{rec_1}"
 # The server imports only a document of the current kind with something to take over.
 IMPORT_BODY = {
     "document_kind": "simplyvoice-settings",
@@ -93,9 +96,19 @@ class TestWebappSamples:
 
     @staticmethod
     def c_Send(server: ApiHarness, key: str, body: object) -> tuple[int, dict[str, Any]]:
-        """Send the request of a sample; {gate} in its path stands for gate."""
+        """Send the request of a sample; {gate} in its path is gate, {mine} a new entry."""
         try:
             method, path = key.split(" ", 1)
+            if key == DELETE_TAKE:  # one has to be there
+                server.m_request_json("POST", "/api/recordings/start", {})
+                taken = server.m_request_json("POST", "/api/recordings/stop", {})[1]["data"]
+                path = path.replace("{rec_1}", taken["recording_id"])
+            if key in CHANGES_OF_PRESET:  # and an own preset
+                title = {"title": f"For {method}"}
+                made = server.m_request_json(
+                    "POST", "/api/eq/presets", {**SAMPLES[CREATE_PRESET]["body"], **title}
+                )
+                path = path.replace("{mine}", made[1]["data"]["saved_id"])
             if key == "GET /api/recordings":  # a list of takes needs one
                 server.m_request_json("POST", "/api/recordings/start", {})
                 server.m_request_json("POST", "/api/recordings/stop", {})
