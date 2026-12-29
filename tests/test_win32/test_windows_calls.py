@@ -24,8 +24,10 @@ class TestWindowsCalls:
             with ProcessHandle(child.pid) as handle:
                 assert handle.m_get_value() is not None and handle.m_is_running()
                 assert handle.m_get_program_name() == Path(sys.executable).name.lower()
+                started = handle.m_get_start_time()
+                assert started > 0
                 child.communicate(b"\n", timeout=20)
-                assert not handle.m_is_running()
+                assert not handle.m_is_running() and handle.m_get_start_time() == started
             assert handle.m_get_value() is None and not handle.m_close()
         except Exception:
             raise
@@ -38,7 +40,7 @@ class TestWindowsCalls:
         try:
             with ProcessHandle(pid) as handle:
                 assert handle.m_get_value() is None and not handle.m_is_running()
-                assert handle.m_get_program_name() == ""
+                assert handle.m_get_program_name() == "" and handle.m_get_start_time() == 0
         except Exception:
             raise
         finally:

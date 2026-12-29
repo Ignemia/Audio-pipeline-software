@@ -43,5 +43,14 @@ class GameWarningConstants:
         }
     )
     IGNORED_PROGRAMS: frozenset[str] = frozenset(
-        {"vlc.exe", "mpv.exe", "mpc-hc64.exe", "mpc-be64.exe", "powerpnt.exe", "mstsc.exe"}
+        {
+            "vlc.exe",
+            "mpv.exe",
+            "mpc-hc64.exe",
+            "mpc-be64.exe",
+            "powerpnt.exe",
+            "mstsc.exe",
+            "obs64.exe",  # its full-screen projector
+            "obs32.exe",
+        }
     )

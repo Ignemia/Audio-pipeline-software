@@ -583,9 +583,9 @@
       "attributes": [],
       "methods": [
         {
-          "name": "m_check_for_game",
-          "signature": "() -> bool",
-          "doc": "True while a game runs."
+          "name": "m_find_session",
+          "signature": "() -> int",
+          "doc": "Number of the present game session; 0 while no game runs."
         }
       ]
     },

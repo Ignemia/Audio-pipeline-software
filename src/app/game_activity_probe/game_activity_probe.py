@@ -8,47 +8,64 @@ from src.win32 import ForegroundWindow, ProcessHandle
 
 
 class GameActivityProbe:
-    """Finds a game once, then follows its process, so Alt+Tab does not end the session."""
+    """Finds games and follows their processes, so Alt+Tab does not end a session."""
 
     def __init__(self) -> None:
         """Start without a known game."""
         try:
-            self.__m_game_pid: int = 0
+            self.__m_games: dict[int, int] = {}  # process id of a followed game -> its start time
+            self.__m_session: int = 0
+            self.__m_is_playing: bool = False
         except Exception as exc:
             raise RuntimeError("Failed to initialize GameActivityProbe") from exc
         finally:
             pass
 
-    def m_check_for_game(self) -> bool:
-        """Return True while a game runs; a full-screen one is remembered and followed."""
+    def m_find_session(self) -> int:
+        """Return the number of the present game session; 0 while no game runs.
+
+        Another full-screen program in front starts a new session, so a program wrongly taken for
+        a game does not hide the real one. Going back to a known one does not.
+        """
         try:
             if sys.platform != "win32":
-                return False
-            return self.__m_is_followed_game_alive() or self.__m_find_game()
+                return 0
+            self.__m_forget_ended_games()
+            is_new = self.__m_follow(self.c_FindFullScreenProcess())
+            is_playing = bool(self.__m_games) or self.c_IsSteamGameRunning()
+            if is_playing and (is_new or not self.__m_is_playing):
+                self.__m_session += 1
+            self.__m_is_playing = is_playing
+            return self.__m_session if is_playing else 0
         except Exception:
-            return False
+            return 0
         finally:
             pass
 
-    def __m_is_followed_game_alive(self) -> bool:
-        """Return True while the remembered game process runs."""
+    def __m_forget_ended_games(self) -> bool:
+        """Drop the games that ended; the start time tells a reused process id apart."""
         try:
-            if not self.__m_game_pid:
-                return False
-            with ProcessHandle(self.__m_game_pid) as game:
-                return game.m_is_running()
+            for process_id, started in tuple(self.__m_games.items()):
+                with ProcessHandle(process_id) as game:
+                    if not game.m_is_running() or game.m_get_start_time() != started:
+                        del self.__m_games[process_id]
+            return True
         except Exception as exc:
             raise OSError(f"Game process check failed: {exc}") from exc
         finally:
             pass
 
-    def __m_find_game(self) -> bool:
-        """Search for a game and remember a full-screen one; True when a game runs."""
+    def __m_follow(self, process_id: int) -> bool:
+        """Remember a full-screen game (0 = none); True when it is another game than before."""
         try:
-            self.__m_game_pid = self.c_FindFullScreenProcess()
-            return self.__m_game_pid != 0 or self.c_IsSteamGameRunning()
+            if process_id == 0 or process_id in self.__m_games:
+                return False
+            is_seen_by_steam = self.__m_is_playing and not self.__m_games  # the same game
+            with ProcessHandle(process_id) as game:
+                self.__m_games[process_id] = game.m_get_start_time()
+            return not is_seen_by_steam
         except Exception as exc:
-            raise OSError(f"Game search failed: {exc}") from exc
+            raise OSError(f"Game process check failed: {exc}") from exc
         finally:
             pass
 
