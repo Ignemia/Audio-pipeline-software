@@ -7,6 +7,7 @@ from src.config.canvas_layout_constants import CanvasLayoutConstants
 from src.config.canvas_layout_upgrader import CanvasLayoutUpgrader
 from src.config.default_settings_factory import DefaultSettingsFactory
 from src.config.enums import UsageProfile
+from src.config.node_position2_d import NodePosition2D
 from src.config.numeric_clamp_helper import NumericClampHelper
 from src.config.settings_json_keys import SettingsJsonKeys
 from src.config.settings_schema_constants import SettingsSchemaConstants
@@ -220,11 +221,8 @@ class SettingsSchemaMigrator:
                     raw_positions, cls.LEGACY_V1_NODE_POSITIONS
                 ):
                     raw_layout[SettingsJsonKeys.NODE_POSITIONS] = {
-                        dom_id: {
-                            SettingsJsonKeys.X: place_x,
-                            SettingsJsonKeys.Y: place_y,
-                        }
-                        for dom_id, (place_x, place_y) in cls.V2_NODE_POSITIONS.items()
+                        dom_id: NodePosition2D(*place).m_to_dict()
+                        for dom_id, place in cls.V2_NODE_POSITIONS.items()
                     }
 
             upgraded[SettingsJsonKeys.SCHEMA_VERSION] = SettingsSchemaConstants.SCHEMA_V2
@@ -260,16 +258,12 @@ class SettingsSchemaMigrator:
                 if isinstance(raw_positions, dict) and Config_Matches_V2_Gate_Aec_Coords(
                     raw_positions, cls.V2_NODE_POSITIONS
                 ):
-                    aec_x, aec_y = CanvasLayoutConstants.LEGACY_AEC_PLACE
-                    gate_x, gate_y = CanvasLayoutConstants.LEGACY_GATE_PLACE
-                    raw_positions[DefaultSettingsFactory.s_ToDomNodeId(NodeIds.AEC)] = {
-                        SettingsJsonKeys.X: aec_x,
-                        SettingsJsonKeys.Y: aec_y,
-                    }
-                    raw_positions[DefaultSettingsFactory.s_ToDomNodeId(NodeIds.GATE)] = {
-                        SettingsJsonKeys.X: gate_x,
-                        SettingsJsonKeys.Y: gate_y,
-                    }
+                    for node_id, place in (
+                        (NodeIds.AEC, CanvasLayoutConstants.LEGACY_AEC_PLACE),
+                        (NodeIds.GATE, CanvasLayoutConstants.LEGACY_GATE_PLACE),
+                    ):
+                        dom_id = DefaultSettingsFactory.s_ToDomNodeId(node_id)
+                        raw_positions[dom_id] = NodePosition2D(*place).m_to_dict()
 
             raw_nodes = upgraded.get(SettingsJsonKeys.NODES)
             if isinstance(raw_nodes, dict):

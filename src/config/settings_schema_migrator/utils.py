@@ -160,6 +160,24 @@ def Config_Extract_Edge_Pairs(raw_edges: object) -> tuple[tuple[str, str], ...] 
         pass
 
 
+def Config_Is_Card_At(saved: object, place: tuple[float, float]) -> bool:
+    """Return True when a saved card position is readable and still at place."""
+    try:
+        if not isinstance(saved, dict):
+            return False
+        saved_x = NumericClampHelper.s_ParseFloat(saved.get(SettingsJsonKeys.X))
+        saved_y = NumericClampHelper.s_ParseFloat(saved.get(SettingsJsonKeys.Y))
+        if saved_x is None or saved_y is None:
+            return False
+        place_x, place_y = place
+        limit = SettingsSchemaConstants.COORD_MATCH_TOLERANCE
+        return abs(saved_x - place_x) <= limit and abs(saved_y - place_y) <= limit
+    except Exception:
+        return False
+    finally:
+        pass
+
+
 def Config_Matches_Legacy_V1_Positions(
     raw_positions: dict[str, object],
     expected_positions: dict[str, tuple[float, float]],
@@ -171,15 +189,7 @@ def Config_Matches_Legacy_V1_Positions(
         for raw_key, pos_val in raw_positions.items():
             dom_key = DefaultSettingsFactory.s_ToDomNodeId(raw_key)
             expected = expected_positions.get(dom_key)
-            if expected is None or not isinstance(pos_val, dict):
-                return False
-            px = NumericClampHelper.s_ParseFloat(pos_val.get(SettingsJsonKeys.X))
-            py = NumericClampHelper.s_ParseFloat(pos_val.get(SettingsJsonKeys.Y))
-            if px is None or py is None:
-                return False
-            expected_x, expected_y = expected
-            limit = SettingsSchemaConstants.COORD_MATCH_TOLERANCE
-            if abs(px - expected_x) > limit or abs(py - expected_y) > limit:
+            if expected is None or not Config_Is_Card_At(pos_val, expected):
                 return False
         return True
     except Exception:
@@ -194,26 +204,13 @@ def Config_Matches_V2_Gate_Aec_Coords(
 ) -> bool:
     """Return True when node-gate and node-aec still sit at untouched V2 coordinates."""
     try:
-        gate_dom = DefaultSettingsFactory.s_ToDomNodeId(NodeIds.GATE)
-        aec_dom = DefaultSettingsFactory.s_ToDomNodeId(NodeIds.AEC)
-        pos_gate = raw_positions.get(gate_dom)
-        pos_aec = raw_positions.get(aec_dom)
-        if not isinstance(pos_gate, dict) or not isinstance(pos_aec, dict):
-            return False
-        gx = NumericClampHelper.s_ParseFloat(pos_gate.get(SettingsJsonKeys.X))
-        gy = NumericClampHelper.s_ParseFloat(pos_gate.get(SettingsJsonKeys.Y))
-        ax = NumericClampHelper.s_ParseFloat(pos_aec.get(SettingsJsonKeys.X))
-        ay = NumericClampHelper.s_ParseFloat(pos_aec.get(SettingsJsonKeys.Y))
-        if gx is None or gy is None or ax is None or ay is None:
-            return False
-        gate_x, gate_y = v2_positions[gate_dom]
-        aec_x, aec_y = v2_positions[aec_dom]
-        limit = SettingsSchemaConstants.COORD_MATCH_TOLERANCE
-        return (
-            abs(gx - gate_x) <= limit
-            and abs(gy - gate_y) <= limit
-            and abs(ax - aec_x) <= limit
-            and abs(ay - aec_y) <= limit
+        dom_ids = (
+            DefaultSettingsFactory.s_ToDomNodeId(NodeIds.GATE),
+            DefaultSettingsFactory.s_ToDomNodeId(NodeIds.AEC),
+        )
+        return all(
+            Config_Is_Card_At(raw_positions.get(dom_id), v2_positions[dom_id])
+            for dom_id in dom_ids
         )
     except Exception:
         return False
