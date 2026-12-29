@@ -51,10 +51,11 @@
 ## 4. From probability to boolean gate
 
 1. `P(t)` → one-pole smoothing (`OnePoleSmoother.blend`) → hysteretic threshold (**`on = 0.50`, `off = 0.35`** — Silero's own verified defaults: `threshold = 0.5`, `neg_threshold = max(threshold - 0.15, 0.01)`, from `silero_vad/utils_vad.py` [P]; mirror the 0.01 floor, C-R1).
-2. Reuse the 4-state FSM (`SILENT → ONSET_DEBOUNCE → ACTIVE → HANGOVER`, `onsetMs`, `minHoldMs`, `hangoverMs`) from [`voice_activity_hook.md`](./voice_activity_hook.md) (Sohn et al. 1999 hangover, ITU-T P.340 200 ms tail). Neural presets use **`onsetMs = 0`** (see C3) because Silero's 32 ms hop + probability hysteresis already rejects short clicks and keeps decision latency (~51 ms) inside the 60 ms lookahead; heuristic presets retain `onsetMs = 40 ms`.
-3. **Audio path**: `y[n] = x[n - L] * g[n]`, where `L` = lookahead delay via reused `CircularDelayLine` (default **150 ms**, selectable 20–250 ms; D5 relaxed 2026-12-06) so word onsets are not clipped, and `g` is a raised-cosine fade (attack 5 ms, release 40 ms, `floorDb` default `-120 dB`) → click-free hard gate. `L` is reported via `get_latency_samples()` and telemetry key `latency_samples`. In `GateOutputMode.OBSERVE`, audio passes through at unity (0 added delay) while decisions still publish.
+2. Reuse the 4-state FSM (`SILENT → ONSET_DEBOUNCE → ACTIVE → HANGOVER`, `onsetMs`, `minHoldMs`, `hangoverMs`) from [`voice_activity_hook.md`](./voice_activity_hook.md) (Sohn et al. 1999 hangover, ITU-T P.340 200 ms tail). As built, no preset sets `onsetMs`: every preset and backend uses the default **`40 ms`** (the zero onset of C3 was not built, because loud clicks and finger snaps opened the gate; `onset_clip_risk` adds `onsetMs` to the detection-time estimate).
+3. **Audio path**: `y[n] = x[n - L] * g[n]`, where `L` = lookahead delay via reused `CircularDelayLine` (default **120 ms**, selectable 20 ms–4 s, presets `conversation 120` / `noisy_desk 120` / `whisper_sensitive 200` / `fast_ptt 60 ms`; plan 13-001c, 2026-12-08) so word onsets are not clipped, and `g` is a raised-cosine fade (attack 5 ms, release 40 ms, `floorDb` default `-120 dB`) → click-free hard gate. `L` is reported via `m_get_latency_samples()` and telemetry key `latency_samples`. In `GateOutputMode.OBSERVE`, audio passes through at unity (0 added delay) while decisions still publish.
 4. **Gating of downstream nodes**: when closed in `GATE` mode, downstream nodes (AI denoise, EQ, compressor) receive digital silence (or `floorDb`) and never adapt to non-speech room/keyboard noise.
 5. **Fail policy (D3)**: model missing / worker exception / stall (> 500 ms) → default **`FAIL_OPEN`** (audio passes, `vad_fault = True`, surfaced in `dsp_health`), with `FAIL_CLOSED` selectable.
+6. **Level condition (as built, plan 13-001b)**: `SpeechLevelGate` follows the undelayed input with a mean-square power envelope (`5 ms` attack, `120 ms` release). Below `minLevelDb` (default **`-50 dBFS`**, `-80` switches it off, up to `-10`) the hop probability is set to `0` before smoothing and the state machine; while the gate is open the threshold is `6 dB` lower (hysteresis, as in [`noise_gate.md`](./noise_gate.md)). It rejects real but distant speech, which a speech/non-speech classifier cannot. The level and time values are engineering choices; no literature source is recorded for them.
 
 ## 5. Training data (FOSS only) and labels
 
@@ -107,7 +108,7 @@
 | D2 | Runtime: `onnxruntime` vs pre-allocated numpy forward? | **Approved: `onnxruntime` first** (in `requirements.txt`, lazy-imported for CI); numpy forward documented for Rust parity |
 | D3 | Fail policy default | **Approved: `FAIL_OPEN`** with visible fault state; `FAIL_CLOSED` selectable |
 | D4 | EARS (CC BY-NC 4.0) in shipped weights? | **Approved: research/eval only**; shipped weights trained without NC data |
-| D5 | Lookahead / latency | ~~Approved: 60 ms default, selectable 20/40/60/100 ms~~ → **relaxed 2026-12-06 (Q4): ≤ 250 ms acceptable, default 150 ms**, selectable 20–250 ms |
+| D5 | Lookahead / latency | ~~Approved: 60 ms default, selectable 20/40/60/100 ms~~ → **relaxed 2026-12-06 (Q4): ≤ 250 ms acceptable, default 150 ms**, selectable 20–250 ms → **as built (plan 13-001c, 2026-12-08): default 120 ms, selectable 20 ms–4 s** |
 | D6 | Keep heuristic hook as fallback | **Approved: yes** |
 | D7 | Training environment | **Approved: separate venv** (`requirements-training.txt`), `torch` never imported by `src/` |
 
@@ -117,7 +118,7 @@
 | :-: | :--- | :--- |
 | **C1** | Silero v5 takes raw 16 kHz samples: `input[1,576]` (64 context + 512 hop), `state[2,1,128]`, `sr` int64 [P `utils_vad.py` + ONNX protobuf] | Mel/CMVN live inside `ResonantCnnRunner`, not the node |
 | **C2** | Silero hop = 512 spl = 32 ms; CNN hop = 320 spl = 20 ms | Runner reports `get_hop_samples()`; FSM/smoother take `hop_ms` |
-| **C3** | Silero (32 ms hop) + `onsetMs=40` ⇒ `T_det ≈ 91 ms > 60 ms` lookahead | Neural presets use `onsetMs = 0`; heuristic presets keep `40 ms`; telemetry flags `onset_clip_risk` if `T_det > L` |
+| **C3** | Silero (32 ms hop) + `onsetMs=40` ⇒ `T_det ≈ 91 ms > 60 ms` lookahead | Neural presets use `onsetMs = 0`; heuristic presets keep `40 ms`; telemetry flags `onset_clip_risk` if `T_det > L`. **As built: all presets and backends use `40 ms`; lookahead default `120 ms`** |
 | **C4** | Silero verified defaults are `0.50` / `0.35` (`utils_vad.py` [P]) | Thresholds updated from earlier `0.55 / 0.40` draft |
 | **C5** | Existing `AudioHopFramer` is stereo/pair-oriented (`push_pair`) | New `MonoHopFramer` in `src/dsp_math/` |
 | **C6** | `StreamingResampler.process()` allocates (`np.concatenate` + `np.empty`) | Move `StreamingResampler` + `MonoHopFramer` to `VadInferenceWorker`; audio thread pushes raw host-rate samples into lock-free `SpscSampleRing` (0 allocations) |
