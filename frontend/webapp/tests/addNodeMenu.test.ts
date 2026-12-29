@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { addNodeSections } from '../src/constants/addNodeMenu.ts';
+import { NODE_CATALOG_META } from '../src/constants/pipelineDefaults.ts';
 
 const idsOf = (sections: ReturnType<typeof addNodeSections>): string[] => sections.flatMap((s) => s.entries.map((e) => e.id));
 
@@ -21,4 +22,10 @@ test('a blocked node moves to the end and says why', () => {
 test('a section without nodes is left out', () => {
   const sections = addNodeSections((id) => (id.startsWith('anc') ? '' : null));
   assert.equal(sections[0].entries[0].id, 'aec');
+});
+
+test('the menu names every node as its card and dialog do', () => {
+  for (const entry of addNodeSections(() => null).flatMap((section) => section.entries)) {
+    assert.equal(entry.name, NODE_CATALOG_META[entry.id].title);
+  }
 });

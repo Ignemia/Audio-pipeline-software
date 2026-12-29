@@ -1,10 +1,10 @@
 // The address decides which view opens.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { APP_TABS, compareHash, parseAppHash, takeIdOf } from '../src/constants/appTabs.ts';
+import { APP_TABS, compareHash, hashOf, parseAppHash, takeIdOf } from '../src/constants/appTabs.ts';
 
 test('every tab opens from its own address', () => {
-  for (const tab of APP_TABS) assert.equal(parseAppHash(tab.hash), tab.id);
+  for (const tab of APP_TABS) assert.equal(parseAppHash(hashOf(tab.id)), tab.id);
 });
 
 test('a query after the address does not matter', () => {

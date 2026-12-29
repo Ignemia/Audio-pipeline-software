@@ -1,0 +1,302 @@
+// The frame every dialog shares, and what only the dialog of a node has.
+
+// The layer behind a dialog
+.ra-modal {
+  position: absolute;
+  inset: 0;
+  background: token-mix('bg-inset', 65%);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  display: none;
+  align-items: center;
+  justify-content: center;
+  z-index: var(--z-dialog);
+  padding: 16px;
+  animation: fadeIn 0.15s ease-out;
+}
+
+.ra-modal.is-open {
+  display: flex;
+}
+
+.ra-modal__window {
+  width: unquote("min(680px, calc(100% - 24px))");
+  max-height: calc(100% - 24px);
+  background: var(--bg-panel);
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow-dialog);
+  display: flex;
+  flex-direction: column;
+  animation: popIn 0.18s cubic-bezier(0.16, 1, 0.3, 1);
+  position: relative;
+  border-radius: var(--radius-window);
+  overflow: hidden;
+}
+
+.ra-modal__window--wide {
+  width: unquote("min(800px, calc(100% - 24px))");
+}
+
+.ra-modal__header {
+  height: 48px;
+  padding: 0 18px;
+  background: var(--bg-node-header);
+  border-bottom: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex: none;
+}
+
+// A node has many settings on one page.
+.ra-modal__window--node .ra-modal__header {
+  height: 41px;
+}
+
+.ra-modal__title-group {
+  ra-flex-row(12px)
+}
+
+// The equalizer's header carries one control more: keep it on one line, tighter in a small window.
+.ra-modal__header.has-spectrum-switch .ra-modal__title-group > * {
+  white-space: nowrap;
+}
+
+.ra-modal__title {
+  font-weight: 700;
+  color: var(--text-on-accent);
+  font-size: var(--size-title);
+}
+
+.ra-modal__bypass {
+  background: var(--bg-input);
+  border: 1px solid var(--border);
+  color: var(--text-muted);
+  font-size: var(--size-base);
+  padding: 3px 8px;
+  cursor: pointer;
+  border-radius: var(--radius-pill);
+}
+
+.ra-modal__bypass.is-bypassed {
+  background: token-mix('status-danger', 15%);
+  color: var(--status-danger);
+  border-color: token-mix('status-danger', 40%);
+}
+
+.ra-modal__body {
+  padding: 20px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  position: relative;
+}
+
+// Echo cancellation has the most to show: tighter, so that its live card stays above the tabs
+.ra-modal__window--node:has(.ra-live-card--aec) .ra-modal__body {
+  gap: 8px;
+  padding-top: 8px;
+  padding-bottom: 8px;
+}
+
+// OK and Cancel
+.ra-modal__footer {
+  height: 52px;
+  padding: 0 18px;
+  border-top: 1px solid var(--border);
+  ra-flex-row(10px)
+  justify-content: flex-end;
+  flex: none;
+  background: var(--bg-panel);
+}
+
+// A question beside the buttons, at the other end of the footer
+.ra-modal__question {
+  margin-right: auto;
+  line-height: 1.3;
+}
+
+.ra-modal__window--node .ra-modal__footer {
+  height: 42px;
+}
+
+// As tall as the app window allows
+.ra-modal--node {
+  padding: 8px;
+}
+
+.ra-modal__window--node {
+  max-height: 100%;
+}
+
+.ra-dialog-close {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  margin-right: -8px;
+  border: 0;
+  border-radius: var(--radius-swatch);
+  background: transparent;
+  color: var(--icon-window-controls);
+  cursor: pointer;
+}
+
+.ra-help-popover .ra-dialog-close {
+  margin-right: 0;
+}
+
+.ra-dialog-close:hover {
+  background: var(--bg-control);
+}
+
+// The preset bar of a node
+.ra-preset-bar {
+  ra-flex-row(10px)
+  justify-content: space-between;
+  border: 1px solid transparent;
+  border-radius: var(--radius-pill);
+  flex: none;
+  padding: 6px 6px 6px 16px;
+  background: var(--bg-surface);
+}
+
+.ra-preset-bar__label {
+  ra-flex-row(6px)
+  font-size: var(--size-base);
+  font-weight: 700;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.ra-preset-bar .ra-preset-bar__label {
+  filter: saturate(0.55) brightness(1.15);
+}
+
+.ra-preset-bar__select {
+  flex: 1;
+  cursor: pointer;
+}
+
+.ra-preset-bar__select:focus {
+  border-color: var(--accent);
+}
+
+.ra-preset-bar .ra-preset-bar__select {
+  height: 26px;
+  color: var(--text-on-accent);
+  font-size: var(--size-base);
+}
+
+.ra-voice-presets .ra-preset-bar__select {
+  height: 26px;
+}
+
+@keyframes fadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes popIn {
+  from { transform: scale(0.95); opacity: 0; }
+  to { transform: scale(1); opacity: 1; }
+}
+
+.ra-app-window.is-compact .ra-modal__header.has-spectrum-switch {
+  padding: 0 10px;
+}
+
+.is-compact .ra-modal__window--node .ra-modal__header {
+  height: 36px;
+}
+
+.ra-app-window.is-compact .ra-modal__header.has-spectrum-switch .ra-modal__title-group {
+  gap: 6px;
+}
+
+.ra-app-window.is-compact .ra-modal__header.has-spectrum-switch .ra-modal__title {
+  font-size: var(--size-medium);
+}
+
+.ra-app-window.is-compact .ra-modal__header.has-spectrum-switch .ra-modal__bypass {
+  padding-left: 6px;
+  padding-right: 6px;
+  font-size: var(--size-small);
+}
+
+.is-compact .ra-modal__window--node .ra-modal__body {
+  gap: 6px;
+  padding: 6px 12px;
+}
+
+.is-compact .ra-modal__window--node .ra-modal__footer {
+  height: 38px;
+}
+
+.ra-modal--node.is-compact {
+  letter-spacing: var(--tracking-title);
+}
+
+// `is-compact` comes from the app window, or from the dialog's overlay alone below TIGHT_DIALOG_BELOW.
+// Small window: the live card is a tab of its own, and a value is beside its name
+.is-compact .ra-modal--node, .ra-modal--node.is-compact {
+  padding: 6px;
+}
+
+// The first question: every setup in sight at once
+.is-compact .ra-modal--profile, .ra-modal--profile.is-compact {
+  padding: 6px;
+
+  .ra-modal__window {
+    max-height: 100%;
+  }
+
+  .ra-modal__header {
+    height: 38px;
+  }
+
+  .ra-modal__footer {
+    height: 44px;
+  }
+
+  .ra-modal__footer .ra-btn {
+    white-space: nowrap;
+    flex: none;
+  }
+
+  .ra-modal__body {
+    gap: 6px;
+    padding: 6px 18px;
+  }
+
+  .ra-modal__body > .ra-hint {
+    margin-top: 0;
+  }
+
+  .ra-warning {
+    min-height: 0;
+    padding: 3px 12px 3px 34px;
+    font-size: var(--size-small);
+    line-height: 1.3;
+  }
+
+  .ra-warning::before {
+    top: 6px;
+    left: 8px;
+    width: 18px;
+    height: 18px;
+    font-size: var(--size-base);
+    line-height: 18px;
+  }
+}
+
+.ra-modal__window--node .ra-modal__body {
+  padding: 13px 20px;
+}
+
+.is-compact .ra-modal__window--node .ra-preset-bar {
+  padding: 3px 3px 3px 14px;
+}

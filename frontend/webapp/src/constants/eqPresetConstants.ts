@@ -4,7 +4,6 @@ import { EqCurveTypes, type EqCurveType } from './eqCurveTypes.ts';
 /** How high the voice is that a preset curve is made for. */
 export type VoicePitch = 'low' | 'general' | 'high';
 
-export const EQ_PRESETS_PATH = '/api/eq/presets';
 
 /** Order of the pitch button. */
 export const PITCH_ORDER: readonly VoicePitch[] = ['low', 'general', 'high'];
@@ -44,5 +43,4 @@ export const PRESET_TEXT = {
   hiddenActive: 'Hidden from the list. It stays loaded.',
   hiddenCount: 'Hidden',
   showHidden: 'Show a hidden preset again',
-  chainLoadFailed: 'The equalizer kept its curve: the voice presets could not be loaded.',
 } as const;

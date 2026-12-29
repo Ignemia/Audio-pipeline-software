@@ -1,0 +1,177 @@
+// Compare: the list of takes.
+
+.ra-takes {
+  background: var(--bg-panel);
+  border-right: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  padding: 16px 14px 16px var(--page-pad);
+  gap: 12px;
+  min-height: 0;
+}
+
+.ra-takes__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 4px;
+}
+
+.ra-takes__title {
+  font-size: var(--size-medium);
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.6px;
+  color: var(--text-muted);
+}
+
+// Only this list grows without end, so only it scrolls.
+.ra-takes__list {
+  display: flex;
+  ra-fill-column()
+  gap: 8px;
+  overflow-y: auto;
+  margin: 0 -6px 0 0;
+  padding: 1px 6px 1px 1px;
+}
+
+.ra-takes__error {
+  padding: 10px;
+  color: var(--status-danger);
+  font-size: var(--size-medium);
+}
+
+.ra-take {
+  background: var(--bg-surface);
+  border: 1px solid transparent;
+  border-radius: var(--radius-card);
+  transition: all 0.15s;
+  position: relative;
+  flex: none;
+}
+
+.ra-take:hover {
+  border-color: var(--border-hover);
+}
+
+.ra-take.is-active {
+  border-color: var(--accent);
+  background: token-mix('accent', 12%);
+  box-shadow: 0 0 0 1px token-mix('accent', 35%);
+}
+
+// The whole card selects the take; the delete button lies on top, beside it.
+.ra-take__select {
+  display: block;
+  width: 100%;
+  padding: 11px 12px;
+  background: transparent;
+  border: 0;
+  border-radius: inherit;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+// The list scrolls, so it cuts off whatever stands outside of a card: the focus ring lies inside.
+.ra-take__select:focus-visible {
+  outline-offset: -3px;
+}
+
+.ra-take__label {
+  display: block;
+  margin-bottom: 5px;
+  padding-right: 28px;
+  line-height: 22px;
+  font-size: var(--size-medium);
+  font-weight: 700;
+  color: var(--text-on-accent);
+  ra-ellipsis()
+}
+
+.ra-take__delete {
+  position: absolute;
+  top: 11px;
+  right: 12px;
+  background: transparent;
+  border: 1px solid transparent;
+  color: var(--text-dim);
+  width: 22px;
+  height: 22px;
+  border-radius: var(--radius-pill);
+  cursor: pointer;
+  font-size: var(--size-large);
+  line-height: 1;
+  flex-shrink: 0;
+}
+
+.ra-take__delete:hover {
+  background: token-mix('status-danger', $tint-fill);
+  border-color: token-mix('status-danger', 45%);
+  color: var(--status-danger);
+}
+
+// The question is longer than the ×
+.ra-take__delete.is-confirming {
+  width: auto;
+  padding: 0 8px;
+  font-size: var(--size-base);
+}
+
+.ra-take.is-active .ra-take__delete:not(:hover) {
+  color: var(--text-secondary);
+}
+
+.ra-take__meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: var(--size-small);
+  color: var(--text-muted);
+}
+
+.ra-take__time {
+  display: block;
+  font-size: var(--size-small);
+  color: var(--text-dim);
+  margin-top: 4px;
+  ra-ellipsis()
+}
+
+// --text-dim is too faint on the tint of the selected take
+.ra-take.is-active .ra-take__time {
+  color: var(--text-secondary);
+}
+
+.ra-take__env {
+  display: inline-block;
+  margin-top: 5px;
+  font-size: var(--size-small);
+  font-weight: 700;
+  padding: 2px 7px;
+  border-radius: var(--radius-pill);
+  color: var(--status-warning);
+  background: token-mix('status-warning', 16%);
+  border: 1px solid token-mix('status-warning', 50%);
+}
+
+.is-compact .ra-takes {
+  gap: 8px;
+  padding: 10px 8px 10px var(--page-pad);
+}
+
+.is-compact .ra-takes__title {
+  font-size: var(--size-base);
+  letter-spacing: 0;
+  white-space: nowrap;
+}
+
+.is-compact .ra-take__select {
+  padding: 7px 10px;
+}
+
+.is-compact .ra-take__delete {
+  top: 7px;
+  right: 10px;
+}

@@ -12,7 +12,7 @@ test('a node shows its two main values with units', () => {
   assert.match(snapshotText('comp', { params: { thresh: -20, makeup: 2.5 } }), /^.20\.0 dB · \+2\.5 dB$/);
   assert.match(snapshotText('limiter', { params: { ceiling: -1, release: 75 } }), /^.1\.0 dBFS · 75 ms$/);
   assert.equal(snapshotText('speech_gate', { params: { backend: 'silero_onnx', lookaheadMs: 120 } }), 'Silero · 120 ms');
-  assert.equal(snapshotText('aec', { params: { cancelSpeakerLoop: true, dereverbEnabled: false } }), 'Speaker loop');
+  assert.equal(snapshotText('aec', { params: { cancelSpeakerLoop: true, dereverbEnabled: false } }), 'Echo cancelling');
   assert.equal(snapshotText('eq', { params: { bandCount: 15, gains: [0, 0] } }), '15 bands · Flat');
   assert.equal(snapshotText('eq', { params: { bandCount: 10, gains: [3], outGain: 1 } }), '10 bands · Gain 1.0 dB');
   assert.equal(snapshotText('denoise', { params: { model: 'dpdfnet8', limit: 60 } }), 'DPDFNet-8 · Full');

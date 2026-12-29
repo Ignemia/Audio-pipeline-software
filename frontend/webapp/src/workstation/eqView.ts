@@ -1,14 +1,17 @@
 // Plot mapping, backend response and handle slopes of the equalizer popup. No curve is computed here.
 import { EQ_MAX_DB, EQ_MAX_HZ, EQ_MIN_HZ } from '../constants/eqLimits.ts';
+import { clampNumber } from '../../../shared/src/types/common.ts';
+import { numberList } from './apiValues.ts';
+import { logRatio, logValue } from './logScale.ts';
 
 export const MAX_SLOPE_DB_PER_OCT = 96;
 
-const HZ_SPAN = EQ_MAX_HZ / EQ_MIN_HZ;
 const HALF_HEIGHT_USED = 0.42;
 /** Decibels from the plot's top edge to its bottom edge; the curve and the spectrum share this scale. */
 export const PLOT_SPAN_DB = EQ_MAX_DB / HALF_HEIGHT_USED;
 export const PLOT_MARGIN = 12;
 
+/** The drawn and the actual curve of the equalizer, as the app answers. */
 export interface EqResponse {
   freqs: number[];
   target: number[];
@@ -18,12 +21,12 @@ export interface EqResponse {
 
 /** Place of a frequency on the log axis: 0 at the lowest, 1 at the highest. */
 export function hzToRatio(hz: number): number {
-  return Math.log(hz / EQ_MIN_HZ) / Math.log(HZ_SPAN);
+  return logRatio(hz, EQ_MIN_HZ, EQ_MAX_HZ);
 }
 
 /** The frequency at a place of the log axis. */
 export function ratioToHz(ratio: number): number {
-  return EQ_MIN_HZ * Math.pow(HZ_SPAN, ratio);
+  return logValue(ratio, EQ_MIN_HZ, EQ_MAX_HZ);
 }
 
 /** Horizontal position on the plot's log axis; the curve and the spectrum share it. */
@@ -46,16 +49,15 @@ export function gainLabelY(db: number, height: number, textHeight: number): numb
   return Math.max(textHeight, dbToY(db, height) - 2); // no label stands higher than its own height
 }
 
-/** True for a list of finite numbers only. */
-const isFiniteList = (value: unknown): value is number[] =>
-  Array.isArray(value) && value.every((item) => typeof item === 'number' && Number.isFinite(item));
-
 /** The `response` object of the eq node state, or null when it is absent or inconsistent. */
 export function parseResponse(data: unknown): EqResponse | null {
   const raw = data as Record<string, unknown> | null | undefined;
   if (!raw || typeof raw !== 'object') return null;
-  const { freqs_hz: freqs, target_db: target, response_db: actual, removed } = raw;
-  if (!isFiniteList(freqs) || !isFiniteList(target) || !isFiniteList(actual) || !Array.isArray(removed)) return null;
+  const freqs = numberList(raw.freqs_hz);
+  const target = numberList(raw.target_db);
+  const actual = numberList(raw.response_db);
+  const { removed } = raw;
+  if (!freqs || !target || !actual || !Array.isArray(removed)) return null;
   if (target.length !== freqs.length || actual.length !== freqs.length || freqs.some((hz) => hz <= 0)) return null;
   const ranges: { lowHz: number; highHz: number }[] = [];
   for (const item of removed) {
@@ -75,7 +77,7 @@ function lineAt(freqs: number[], values: number[], hz: number): number {
   const denom = Math.log(freqs[i] / freqs[i - 1]);
   if (!Number.isFinite(denom) || denom === 0) return values[i - 1] ?? 0;
   const position = Math.log(hz / freqs[i - 1]) / denom;
-  return values[i - 1] + Math.max(0, Math.min(1, position)) * (values[i] - values[i - 1]);
+  return values[i - 1] + clampNumber(position, 0, 1) * (values[i] - values[i - 1]);
 }
 
 /** Slope of the drawn line at a point, in dB per octave. */
@@ -92,7 +94,7 @@ export function slopeFromPointer(hz: number, db: number, pointerHz: number, poin
   const minOctaves = 0.05;
   let octaves = Math.log2(pointerHz / hz);
   if (Math.abs(octaves) < minOctaves) octaves = octaves < 0 ? -minOctaves : minOctaves;
-  return Math.max(-MAX_SLOPE_DB_PER_OCT, Math.min(MAX_SLOPE_DB_PER_OCT, (pointerDb - db) / octaves));
+  return clampNumber((pointerDb - db) / octaves, -MAX_SLOPE_DB_PER_OCT, MAX_SLOPE_DB_PER_OCT);
 }
 
 const HANDLE_OCTAVES = 0.3;

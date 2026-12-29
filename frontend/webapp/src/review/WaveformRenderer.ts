@@ -1,20 +1,53 @@
-// Port of legacy review.js WaveformRenderer: mono peak envelope + middle line + playhead on a HiDPI canvas.
+// Draws a take: mono peak envelope, middle line and playhead on a HiDPI canvas.
 import { ReviewConstants } from './ReviewConstants.ts';
+import { clampNumber } from '../../../shared/src/types/common.ts';
+import { scaleCanvas } from '../workstation/canvasScale.ts';
 
+/** The lowest and highest sample behind each pixel of a width. */
+interface Envelope {
+  width: number;
+  lows: Float32Array;
+  highs: Float32Array;
+}
+
+/** Draws the waveform of a track. */
 export class WaveformRenderer {
+  /** The envelope drawn last of each track; it goes with the track. */
+  private static readonly envelopes = new WeakMap<AudioBuffer, Envelope>();
+
+  /** The envelope of a track at this width; the samples are read only when track or width are new. */
+  private static envelopeOf(audioBuffer: AudioBuffer, width: number): Envelope {
+    const known = WaveformRenderer.envelopes.get(audioBuffer);
+    if (known?.width === width) return known;
+    const samples = audioBuffer.getChannelData(0);
+    const step = Math.max(1, Math.floor(samples.length / width));
+    const envelope = { width, lows: new Float32Array(width), highs: new Float32Array(width) };
+    for (let x = 0; x < width; x++) {
+      const end = Math.min(samples.length, (x + 1) * step);
+      let low = 1.0;
+      let high = -1.0;
+      for (let i = x * step; i < end; i++) {
+        const sample = samples[i];
+        if (sample < low) low = sample;
+        if (sample > high) high = sample;
+      }
+      if (low > high) continue; // past the end of a short track: silence
+      envelope.lows[x] = low;
+      envelope.highs[x] = high;
+    }
+    WaveformRenderer.envelopes.set(audioBuffer, envelope);
+    return envelope;
+  }
+
+  /** Draw the track, the played part in its colour; false without a canvas. */
   static draw(canvas: HTMLCanvasElement | null, audioBuffer: AudioBuffer | null, progressRatio: number, strokeColor: string): boolean {
     if (!canvas) return false;
-    const dpr = window.devicePixelRatio || 1;
     const width = Math.max(1, Math.floor(canvas.clientWidth));
     const height = Math.max(1, Math.floor(canvas.clientHeight));
-    if (canvas.width !== width * dpr || canvas.height !== height * dpr) {
-      canvas.width = width * dpr;
-      canvas.height = height * dpr;
-    }
     const ctx = canvas.getContext('2d');
     if (!ctx) return false;
+    scaleCanvas(canvas, ctx, width, height);
     ctx.save();
-    ctx.scale(dpr, dpr);
     ctx.clearRect(0, 0, width, height);
     ctx.strokeStyle = ReviewConstants.COLOR_GRID;
     ctx.lineWidth = 1;
@@ -25,32 +58,18 @@ export class WaveformRenderer {
     ctx.lineTo(width, lineY);
     ctx.stroke();
     if (audioBuffer && audioBuffer.length > 0) {
-      const data = audioBuffer.getChannelData(0);
-      const step = Math.max(1, Math.floor(data.length / width));
+      const { lows, highs } = WaveformRenderer.envelopeOf(audioBuffer, width);
       ctx.beginPath();
       for (let x = 0; x < width; x++) {
-        const start = x * step;
-        const end = Math.min(data.length, start + step);
-        let minVal = 1.0;
-        let maxVal = -1.0;
-        for (let i = start; i < end; i++) {
-          const s = data[i];
-          if (s < minVal) minVal = s;
-          if (s > maxVal) maxVal = s;
-        }
-        if (minVal > maxVal) {
-          minVal = 0;
-          maxVal = 0;
-        }
-        const yTop = midY - maxVal * (height * 0.44);
-        const yBot = midY - minVal * (height * 0.44);
+        const yTop = midY - highs[x] * (height * 0.44);
+        const yBot = midY - lows[x] * (height * 0.44);
         ctx.moveTo(x + 0.5, yTop);
         ctx.lineTo(x + 0.5, Math.max(yTop + 1, yBot));
       }
       ctx.strokeStyle = strokeColor;
       ctx.lineWidth = 1.1;
       ctx.stroke();
-      const playX = Math.max(0, Math.min(width, progressRatio * width));
+      const playX = clampNumber(progressRatio * width, 0, width);
       ctx.strokeStyle = ReviewConstants.COLOR_PLAYHEAD;
       ctx.lineWidth = 2;
       ctx.beginPath();

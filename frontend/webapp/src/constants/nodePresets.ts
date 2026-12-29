@@ -1,18 +1,22 @@
-// Per-node preset library: verbatim port of design/mockup_legacy/mockup.js nodePresets.
+// The preset library of each node: the label and the values each preset sets.
+import type { NodeId } from '../types/pipeline';
 import { denoisePresetValues } from './denoiseConstants';
-import { CompressorPresetUiCatalog, LimiterPresetUiCatalog, type PresetOption } from './dspUiConstants';
+import { CompressorPresetUiCatalog } from './compressorPresetUiCatalog.ts';
+import { HpfUiConstants } from './hpfUiConstants.ts';
+import { LimiterPresetUiCatalog } from './limiterPresetUiCatalog.ts';
+import { type PresetOption } from './presetOption.ts';
 
-export const NODE_PRESETS: Record<string, Record<string, PresetOption>> = {
+export const NODE_PRESETS: Partial<Record<NodeId, Record<string, PresetOption>>> = {
   anc_input: {
-    rear_desk: { label: 'Rear Desk Mic (Facing Fans & Keyboard)', values: { dev: 'Realtek Audio (Rear Ambient Mic)', trim: 0.0, delayComp: 2.5, phaseInvert: false } },
-    headset_back: { label: 'Headset Rear Capsule (Ambient Ear-Cup)', values: { dev: 'Headset Ambient Capsule', trim: -2.0, delayComp: 0.8, phaseInvert: false } },
-    webcam_room: { label: 'Webcam Mic (Room Ambient Sensor)', values: { dev: 'HD Webcam Mic (Room Sensor)', trim: 3.0, delayComp: 4.2, phaseInvert: false } }
+    rear_desk: { label: 'Rear Desk Mic (Facing Fans & Keyboard)', values: { dev: 'realtek', trim: 0.0, delayComp: 2.5, phaseInvert: false } },
+    headset_back: { label: 'Headset Rear Capsule (Ambient Ear-Cup)', values: { dev: 'headset', trim: -2.0, delayComp: 0.8, phaseInvert: false } },
+    webcam_room: { label: 'Webcam Mic (Room Ambient Sensor)', values: { dev: 'webcam', trim: 3.0, delayComp: 4.2, phaseInvert: false } }
   },
   anc_filter: {
-    fans_ac: { label: '🌀 PC Fans & Air Conditioner Hum', values: { strength: 90, depthDb: -22.0, phaseAlign: 0.2, leakProtect: 40, filterBand: 'Low-Mid (Fans/AC: 40 Hz - 2 kHz)' } },
-    keyboard_clatter: { label: '⌨️ Mechanical Keyboard & Mouse Clatter', values: { strength: 75, depthDb: -16.0, phaseAlign: -0.5, leakProtect: 55, filterBand: 'Mid-High (Keyboard/Clicks: 500 Hz - 6 kHz)' } },
-    street_traffic: { label: '🚗 Window Traffic & Street Rumble', values: { strength: 85, depthDb: -20.0, phaseAlign: 1.0, leakProtect: 35, filterBand: 'Low Rumble (Traffic & Sub-bass: 30 Hz - 800 Hz)' } },
-    balanced_office: { label: '🏢 Balanced Room Subtraction', values: { strength: 80, depthDb: -18.0, phaseAlign: 0.0, leakProtect: 50, filterBand: 'Full Band (40 Hz - 8 kHz)' } }
+    fans_ac: { label: 'PC Fans & Air Conditioner Hum', values: { strength: 90, depthDb: -22.0, phaseAlign: 0.2, leakProtect: 40, filterBand: 'low_mid' } },
+    keyboard_clatter: { label: 'Mechanical Keyboard & Mouse Clatter', values: { strength: 75, depthDb: -16.0, phaseAlign: -0.5, leakProtect: 55, filterBand: 'mid_high' } },
+    street_traffic: { label: 'Window Traffic & Street Rumble', values: { strength: 85, depthDb: -20.0, phaseAlign: 1.0, leakProtect: 35, filterBand: 'low_rumble' } },
+    balanced_office: { label: 'Balanced Room Subtraction', values: { strength: 80, depthDb: -18.0, phaseAlign: 0.0, leakProtect: 50, filterBand: 'full' } }
   },
   gate: {
     close_quiet: { label: 'Mic Closer to Face · Quiet Room', values: { thresh: -42, closeThresh: -48, attack: 2.0, hold: 60, release: 140, floor: -18, sidechainEnabled: true, sidechainHpfHz: 120.0, sidechainLpfHz: 6000.0, rmsWindowMs: 15.0, autoFloorMargin: true } },
@@ -30,19 +34,18 @@ export const NODE_PRESETS: Record<string, Record<string, PresetOption>> = {
   },
   // 1:1 mirror of SpeechGatePresetCatalog.PRESETS (src/dsp_nodes/speech_gate/speech_gate_preset_catalog)
   speech_gate: {
-    conversation: { label: '💬 Conversation · Balanced Speech Detection', values: { preset: 'conversation', onThresh: 0.5, offThresh: 0.35, hangoverMs: 300, minHoldMs: 150, lookaheadMs: 120, releaseMs: 40 } },
-    noisy_desk: { label: '⌨️ Noisy Desk · Keyboard & Fans Rejected', values: { preset: 'noisy_desk', onThresh: 0.65, offThresh: 0.45, hangoverMs: 350, minHoldMs: 200, lookaheadMs: 120, releaseMs: 40 } },
-    whisper_sensitive: { label: '🌙 Whisper Sensitive · Quiet Late-Night Speech', values: { preset: 'whisper_sensitive', onThresh: 0.35, offThresh: 0.22, hangoverMs: 450, minHoldMs: 200, lookaheadMs: 200, releaseMs: 60, minLevelDb: -50 } },
-    fast_ptt: { label: '🎮 Fast Push-to-Talk · Low Latency Callouts', values: { preset: 'fast_ptt', onThresh: 0.5, offThresh: 0.35, hangoverMs: 150, minHoldMs: 100, lookaheadMs: 60, releaseMs: 25 } }
+    conversation: { label: 'Conversation · Balanced Speech Detection', values: { preset: 'conversation', sensitivity: 50, onThresh: 0.5, offThresh: 0.35, hangoverMs: 300, minHoldMs: 150, lookaheadMs: 120, releaseMs: 40 } },
+    noisy_desk: { label: 'Noisy Desk · Keyboard & Fans Rejected', values: { preset: 'noisy_desk', sensitivity: 25, onThresh: 0.65, offThresh: 0.45, hangoverMs: 350, minHoldMs: 200, lookaheadMs: 120, releaseMs: 40 } },
+    whisper_sensitive: { label: 'Whisper Sensitive · Quiet Late-Night Speech', values: { preset: 'whisper_sensitive', sensitivity: 75, onThresh: 0.35, offThresh: 0.22, hangoverMs: 450, minHoldMs: 200, lookaheadMs: 200, releaseMs: 60, minLevelDb: -50 } },
+    fast_ptt: { label: 'Fast Push-to-Talk · Low Latency Callouts', values: { preset: 'fast_ptt', sensitivity: 50, onThresh: 0.5, offThresh: 0.35, hangoverMs: 150, minHoldMs: 100, lookaheadMs: 60, releaseMs: 25 } }
   },
   hpf: {
-    close: { label: 'Mic Closer to Face · Rumble & Pop Cleanup (85 Hz, 18 dB/oct)', values: { cutoff: 85, slope: '18 dB/oct', qFactor: 0.707 } },
-    far: { label: 'Mic Further from Face · Natural Body, Singing-Safe (65 Hz, 12 dB/oct)', values: { cutoff: 65, slope: '12 dB/oct', qFactor: 0.707 } },
-    heavy_desk: { label: 'Heavy Desk Vibrations / AC Rumble (110 Hz, 24 dB/oct)', values: { cutoff: 110, slope: '24 dB/oct', qFactor: 0.707 } }
+    close: { label: 'Mic Closer to Face · Rumble & Pop Cleanup (85 Hz, 18 dB/oct)', values: { cutoff: 85, slope: '18 dB/oct', qFactor: HpfUiConstants.NEUTRAL_Q } },
+    far: { label: 'Mic Further from Face · Natural Body, Singing-Safe (65 Hz, 12 dB/oct)', values: { cutoff: 65, slope: '12 dB/oct', qFactor: HpfUiConstants.NEUTRAL_Q } },
+    heavy_desk: { label: 'Heavy Desk Vibrations / AC Rumble (110 Hz, 24 dB/oct)', values: { cutoff: 110, slope: '24 dB/oct', qFactor: HpfUiConstants.NEUTRAL_Q } }
   },
-  // 1:1 mirror of CompressorPresetCatalog.PRESETS (src/dsp_nodes/compressor/presets.py)
+  // 1:1 mirror of CompressorPresetCatalog.PRESETS (src/dsp_nodes/compressor/compressor_preset_catalog)
   comp: CompressorPresetUiCatalog.PRESETS,
-  // 1:1 mirror of LimiterPresetCatalog.PRESETS (src/dsp_nodes/limiter/presets.py)
   limiter: LimiterPresetUiCatalog.PRESETS,
   input: {
     close: { label: 'Mic Closer (0.0 dB Normal Trim)', values: { trim: 0.0, dcBlock: true, phaseInvert: false } },
@@ -54,7 +57,7 @@ export const NODE_PRESETS: Record<string, Record<string, PresetOption>> = {
   },
   aec: {
     desk_speakers: {
-      label: 'Desk Speakers (Balanced 128 ms AEC)',
+      label: 'Desk Speakers (Balanced 128 ms)',
       values: {
         cancelSpeakerLoop: true,
         aecStrength: 75,

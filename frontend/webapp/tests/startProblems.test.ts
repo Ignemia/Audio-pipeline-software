@@ -1,0 +1,133 @@
+// What went wrong at the start of the app reaches the user: a message once, and No Sound for as long as it lasts.
+import assert from 'node:assert/strict';
+import { beforeEach, test } from 'node:test';
+import { nextTick } from 'vue';
+import { answers, resetPage, samples } from './appHarness.ts';
+import { mountComponent } from './mountComponent.ts';
+
+const stored = new Map<string, string>();
+Object.assign(window, {
+  localStorage: { getItem: (key: string) => stored.get(key) ?? null, setItem: (key: string, value: string) => stored.set(key, value) },
+});
+const { default: RaAppStatusBar } = await import('../src/components/RaAppStatusBar.vue');
+const { connection, setOffline } = await import('../src/workstation/connection.ts');
+const { showSettingsNotice } = await import('../src/workstation/settingsNotice.ts');
+const { loadInitialState, noteServerGone, pollServerState } = await import('../src/workstation/statePoll.ts');
+const { showToast } = await import('../src/workstation/toast.ts');
+const { ui } = await import('../src/workstation/wsState.ts');
+
+const NO_MIC = 'Audio engine did not start: no microphone';
+
+/** The app answers its state with these warnings and this engine. */
+function appSays(warnings: string[], engineStatus = 'RUNNING'): void {
+  const state = { ...samples['GET /api/state'].data, dsp_health: { degraded: false }, engine_status: engineStatus };
+  answers['GET /api/state'] = { data: { ...state, settings_status: { warnings } } };
+}
+
+/** The message that the next poll shows; empty for none. */
+async function toldByPoll(...warnings: string[]): Promise<string> {
+  ui.toast.message = '';
+  appSays(warnings);
+  await pollServerState();
+  return ui.toast.message;
+}
+
+beforeEach(() => {
+  resetPage();
+  connection.online = true;
+});
+
+test('the start tells the notice and the warnings in one message, and only once', async () => {
+  const status = { notice: 'Your settings were updated.', warnings: [NO_MIC, 'Your settings were updated.'] };
+  answers['GET /api/settings'] = { data: { settings_status: status } };
+  assert.equal(await showSettingsNotice(), true);
+  assert.deepEqual([ui.toast.message, ui.toast.variant], [`Your settings were updated. ${NO_MIC}.`, 'error']);
+  assert.equal(await showSettingsNotice(), false);
+  assert.deepEqual(JSON.parse(stored.get('ra.settings.warnings') ?? ''), status.warnings, 'a reload does not repeat them');
+});
+
+test('a warning is told when it is new, and again after it was gone', async () => {
+  await toldByPoll();
+  assert.equal(await toldByPoll(NO_MIC), `${NO_MIC}.`);
+  assert.equal(await toldByPoll(NO_MIC), '');
+  assert.equal(await toldByPoll(NO_MIC, 'Another one.'), 'Another one.');
+  assert.equal(await toldByPoll(), '');
+  assert.equal(await toldByPoll(NO_MIC), `${NO_MIC}.`);
+  assert.equal(await toldByPoll('a', 'b', 'c', 'd', 'e'), 'a. b. c. And 2 more.');
+});
+
+test('a plain message waits for a start warning, an error does not', async () => {
+  await toldByPoll();
+  await toldByPoll(NO_MIC);
+  showToast('Settings saved', 'success');
+  assert.deepEqual([ui.toast.message, ui.toast.variant], [`${NO_MIC}.`, 'error'], 'a click does not take it away');
+  appSays([]);
+  await pollServerState();
+  assert.deepEqual([ui.toast.visible, ui.toast.message], [true, 'Settings saved'], 'the microphone is back');
+  await toldByPoll(NO_MIC);
+  showToast('Settings saved', 'success');
+  showToast('It failed', 'error');
+  assert.equal(ui.toast.message, 'It failed');
+  await pollServerState();
+  assert.equal(ui.toast.message, 'It failed', 'what waited is older than the error');
+  await toldByPoll(NO_MIC, 'Another one.');
+  appSays([]);
+  await pollServerState();
+  assert.equal(ui.toast.visible, false, 'nothing waited');
+});
+
+test('a warning stays readable in the status bar until it is no longer true', async () => {
+  const { page, unmount } = mountComponent(RaAppStatusBar);
+  const pill = page.find('#ra-dsp-health-pill');
+  /** The text of the entry after this answer of the app; its explanation has to hold every warning. */
+  const seen = async (warnings: string[], engineStatus?: string): Promise<string> => {
+    appSays(warnings, engineStatus);
+    await pollServerState();
+    showToast('Settings saved', 'success');
+    await nextTick();
+    for (const warning of warnings) assert.ok((pill.attr('aria-description') ?? '').includes(warning), warning);
+    return pill.textContent;
+  };
+  assert.equal(await seen([NO_MIC, 'Another one.']), 'Notice');
+  assert.ok(pill.matches('.is-warn'));
+  assert.equal(await seen([NO_MIC], 'ERROR'), 'No Sound', 'what is worse comes first');
+  assert.equal(await seen([]), 'All OK');
+  assert.doesNotMatch(pill.attr('title') ?? '', /no microphone/);
+  unmount();
+});
+
+test('the status bar says that the page connects, and later that the app does not answer', async () => {
+  Object.assign(connection, { isConnecting: true, isOffline: true });
+  const { page } = mountComponent(RaAppStatusBar);
+  const live = page.find('#ra-live-telemetry-text');
+  assert.equal(live.textContent, 'Connecting…');
+  noteServerGone();
+  await nextTick();
+  assert.equal(live.textContent, 'The app does not answer');
+  assert.match(live.find('span').attr('title') ?? '', /start it again/);
+  setOffline(false);
+  await nextTick();
+  assert.match(live.textContent, /^Output/);
+});
+
+test('an engine that could not start is no healthy one, for as long as that lasts', async () => {
+  const { page } = mountComponent(RaAppStatusBar);
+  /** What the status bar says about the filters. */
+  const label = async (): Promise<string> => {
+    await nextTick();
+    return page.find('#ra-dsp-health-label').textContent;
+  };
+  appSays([], 'ERROR');
+  await loadInitialState();
+  assert.equal(await label(), 'No Sound');
+  assert.match(page.find('#ra-dsp-health-pill').attr('aria-description') ?? '', /nobody hears you.*Settings/);
+  await pollServerState();
+  assert.equal(await label(), 'No Sound');
+  appSays([]);
+  await pollServerState();
+  assert.equal(await label(), 'All OK');
+  appSays([], 'ERROR');
+  await pollServerState();
+  noteServerGone();
+  assert.notEqual(await label(), 'No Sound', 'an app that is gone says nothing about its sound');
+});

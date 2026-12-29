@@ -2,13 +2,14 @@
 import { reactive } from 'vue';
 import { PRESET_TEXT, type VoicePitch } from '../constants/eqPresetConstants';
 import type { NodeBaseState } from '../types/pipeline';
+import { connection } from './connection';
 import { createPreset, fetchLibrary, removePreset, updatePreset, type LibraryReply } from './eqPresetApi';
 import {
   activePreset, curveFromState, guardActivePreset, keyForOption, loadPreset, ownKey, parsePresetKey, pitchKey,
   sameCurve, type EqPresetLibrary,
 } from './eqPresets';
-import { scheduleNodePreview } from './wsSync';
-import { bridge, nodeStates, popup } from './wsState';
+import { scheduleNodePreview } from './nodeParamQueue';
+import { nodeStates, popup } from './wsState';
 
 export const eqPresetState = reactive<{
   library: EqPresetLibrary | null; // null and no error: still loading
@@ -42,7 +43,7 @@ export async function loadEqLibrary(): Promise<boolean> {
   eqPresetState.library = null;
   eqPresetState.error = '';
   eqPresetState.chosenPitch = parsePresetKey(openState()?._activePreset)?.pitch ?? eqPresetState.chosenPitch;
-  if (!bridge.online) {
+  if (!connection.online) {
     eqPresetState.error = PRESET_TEXT.offline;
     return false;
   }
@@ -57,7 +58,6 @@ export async function loadEqLibrary(): Promise<boolean> {
 function apply(state: NodeBaseState, key: string): boolean {
   const library = eqPresetState.library;
   if (!library || !loadPreset(state, library, key)) return false;
-  popup.renderKey += 1;
   scheduleNodePreview('eq', state);
   return true;
 }
@@ -78,16 +78,6 @@ export function choosePitch(pitch: VoicePitch): boolean {
   if (!state || !active || active.own) return false;
   eqPresetState.chosenPitch = pitch;
   return apply(state, pitchKey(active.id, pitch));
-}
-
-/** Load a voice preset outside the popup, in the pitch in use; false when it could not be done. */
-export async function loadVoicePreset(state: NodeBaseState, presetId: string): Promise<boolean> {
-  if (!bridge.online) return false;
-  const pitch = parsePresetKey(state._activePreset)?.pitch ?? eqPresetState.chosenPitch;
-  const reply = await fetchLibrary();
-  if (!reply.ok) return false;
-  const key = keyForOption(reply.library, presetId, pitch);
-  return key !== null && loadPreset(state, reply.library, key);
 }
 
 /** Send one change of the library and take the new list. Only one change runs at a time. */

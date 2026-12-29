@@ -1,16 +1,11 @@
-// AI Denoise: its devices, models and state.
-import { reactive } from 'vue';
+// AI Denoise: what the app says about its devices, models and state.
+import { API_PATHS } from '../constants/apiPaths';
+import type { DenoiseEngineId, DenoiseHealth, DeviceKind } from '../types/denoise';
 import { list, num, record, text } from './apiValues';
-import { downloadStateOf, fetchModelFiles, requestModelDownload, type DownloadState } from './modelsApi';
-import { apiCall, dataOf, isSuccess } from './wsHttp';
+import { downloadStateOf, fetchModelFiles, type DownloadState } from './modelsApi';
+import { fetchData } from './wsHttp';
 
-export const DENOISE_STATUS_URL = '/api/denoise/status';
-
-// Mirrors of the Python enums InferenceDevice, DenoiseEngineId and DenoiseHealth.
-export type DeviceKind = 'cpu' | 'directml' | 'npu' | 'apple_gpu';
-export type DenoiseEngineId = 'auto' | 'inworld' | 'dpdfnet8' | 'dpdfnet2' | 'fastenhancer_s' | 'fastenhancer_m';
-export type DenoiseHealth = 'not_built' | 'off' | 'warming_up' | 'running' | 'dry' | 'missing_model' | 'fault';
-
+/** One noise removal model on offer. */
 export interface DenoiseModel {
   id: string;
   title: string;
@@ -21,7 +16,10 @@ export interface DenoiseModel {
   error: string;
 }
 
-// One thing in this computer that can run a model, with the models it may run (the preselected one first).
+/**
+ * One thing in this computer that can run a model, with the models it may run (the preselected one
+ * first).
+ */
 export interface DenoiseDevice {
   key: string;
   kind: DeviceKind;
@@ -32,20 +30,35 @@ export interface DenoiseDevice {
   models: string[];
 }
 
+/** What the noise removal of the app is doing now. */
+export interface DenoiseNodeStatus {
+  health: DenoiseHealth | '';
+  message: string;
+  engine: DenoiseEngineId | '';
+  device: string;
+  device_name: string;
+  on_game_card: boolean;
+  asleep: boolean;
+  speech_gate_first: boolean;
+  infer_ms: number;
+  late_percent: number;
+  reduction_db: number;
+  gpu_priority_message: string;
+  restart_required: boolean;
+  restart_problem: string;
+}
+
+/** What the app reports about noise removal. */
 export interface DenoiseStatus {
   devices: DenoiseDevice[];
   recommended_device: string;
+  /** The device each choice that names none stands for, such as "auto". */
+  resolved_devices: Record<string, string>;
   npu: { present: boolean; installed: boolean; install_command: string };
   models: DenoiseModel[];
   inworld: { installed: boolean; reason: string; version: string; install_command: string };
-  node: { health: DenoiseHealth | ''; message: string; engine: DenoiseEngineId | ''; device: string; device_name: string; on_game_card: boolean; asleep: boolean; speech_gate_first: boolean; infer_ms: number; late_percent: number; latency_ms: number; reduction_db: number; gpu_priority_message: string; restart_required: boolean; restart_problem: string };
+  node: DenoiseNodeStatus;
 }
-
-export const denoiseStore = reactive({
-  status: null as DenoiseStatus | null,
-  message: '',
-  offline: false,
-});
 
 /** Turn the server answer into a status, with safe values for anything missing. */
 function parseStatus(data: Record<string, unknown>): DenoiseStatus {
@@ -59,6 +72,7 @@ function parseStatus(data: Record<string, unknown>): DenoiseStatus {
       models: Array.isArray(item.models) ? item.models.map((id) => text(id)) : [],
     })),
     recommended_device: text(data.recommended_device),
+    resolved_devices: Object.fromEntries(Object.entries(record(data.resolved_devices)).map(([choice, key]) => [choice, text(key)])),
     npu: { present: Boolean(npu.present), installed: Boolean(npu.installed), install_command: text(npu.install_command) },
     models: list(data.models).map((item) => ({
       id: text(item.id), title: text(item.title), license: text(item.license),
@@ -75,7 +89,7 @@ function parseStatus(data: Record<string, unknown>): DenoiseStatus {
       device: text(node.device), device_name: text(node.device_name), on_game_card: Boolean(node.on_game_card),
       asleep: Boolean(node.asleep), speech_gate_first: Boolean(node.speech_gate_first),
       infer_ms: num(node.infer_ms), late_percent: num(node.late_percent),
-      latency_ms: num(node.latency_ms), reduction_db: num(node.reduction_db),
+      reduction_db: num(node.reduction_db),
       gpu_priority_message: text(node.gpu_priority_message),
       restart_required: Boolean(node.restart_required),
       restart_problem: text(node.restart_problem),
@@ -96,24 +110,8 @@ async function withDownloadState(status: DenoiseStatus): Promise<DenoiseStatus> 
   return status;
 }
 
-/** Read the status into the store; false when the server does not answer. */
-export async function fetchDenoiseStatus(): Promise<boolean> {
-  try {
-    const res = await apiCall('GET', DENOISE_STATUS_URL);
-    const data = isSuccess(res) ? dataOf(res) : null;
-    denoiseStore.offline = !data;
-    if (!data) return false;
-    denoiseStore.status = await withDownloadState(parseStatus(data));
-    return true;
-  } catch {
-    denoiseStore.offline = true;
-    return false;
-  }
-}
-
-/** Start a model download and keep what went wrong in the store. */
-export async function startDenoiseDownload(modelId: string): Promise<boolean> {
-  denoiseStore.message = await requestModelDownload(modelId);
-  await fetchDenoiseStatus();
-  return denoiseStore.message === '';
+/** Ask for the status; null when the app refuses or does not answer. */
+export async function requestDenoiseStatus(): Promise<DenoiseStatus | null> {
+  const data = await fetchData(API_PATHS.denoiseStatus);
+  return data ? withDownloadState(parseStatus(data)) : null;
 }

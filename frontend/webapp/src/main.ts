@@ -1,6 +1,6 @@
 import { createApp } from 'vue';
-import AppWorkstation from './AppWorkstation.vue';
+import RaAppWorkstation from './RaAppWorkstation.vue';
 import { selectFace } from './workstation/selectFace';
 import './styles/workstation.styl';
 
-createApp(AppWorkstation).directive('select-face', selectFace).mount('#ra-workstation-root');
+createApp(RaAppWorkstation).directive('select-face', selectFace).mount('#ra-workstation-root');

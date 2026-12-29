@@ -1,0 +1,57 @@
+// Notices: a round mark beside the text.
+
+.ra-warning {
+  grid-column: span 2;
+}
+
+.ra-live-card--gate .ra-warning {
+  margin-top: 8px;
+}
+
+// A message of one line is still as high as its round sign, with some air above it
+.ra-modal__window--node .ra-param-card > .ra-warning {
+  min-height: 60px;
+  margin-top: 4px;
+}
+
+.ra-vout__notice, .ra-vout__confirm, .ra-warning {
+  position: relative;
+  display: block;
+  padding: 14px 22px 14px 64px;
+  border-radius: var(--radius-card);
+  background: var(--bg-surface);
+  color: var(--text-secondary);
+  font-size: var(--size-medium);
+  line-height: 1.55;
+}
+
+.ra-vout__notice::before, .ra-vout__confirm::before, .ra-warning::before {
+  content: "!";
+  position: absolute;
+  left: 18px;
+  top: 14px;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: var(--tile-yellow);
+  color: var(--text-on-tile);
+  font: 700 var(--size-title)/32px var(--font-ui);
+  text-align: center;
+}
+
+// Messages in the small window: the same shape, smaller
+.is-compact .ra-modal__window--node .ra-warning {
+  min-height: 44px;
+  padding: 7px 12px 7px 46px;
+  font-size: var(--size-base);
+  line-height: 1.4;
+}
+
+.is-compact .ra-modal__window--node .ra-warning::before {
+  left: 10px;
+  top: 9px;
+  width: 26px;
+  height: 26px;
+  font-size: var(--size-large);
+  line-height: 26px;
+}

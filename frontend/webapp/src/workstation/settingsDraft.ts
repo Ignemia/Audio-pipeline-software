@@ -1,14 +1,17 @@
 // The values on the Settings page before OK, and what survives looking at another view.
+import type { MonitorChoice } from '../types/outputRouting.ts';
 import type { ConfigMode } from '../types/pipeline.ts';
 
+/** The values of the Settings page before OK. */
 export interface SettingsDraft {
   mode: ConfigMode;
-  overarching: string;
-  presetChanged: boolean;
+  /** The setup as the user chose it; null while it was not touched. */
+  profile: string | null;
+  /** The answer to the question some setups ask: no echo has to be removed. */
+  earbuds: boolean;
   mic: string;
-  phones: string;
-  /** 'browser|<label>' or 'server|<device name>' (Task 21-002A). */
-  monitorChoice: string;
+  micSystem: string;
+  monitorChoice: MonitorChoice;
   buffer: string;
   bufferAutoMatched: boolean;
   bufferAutoNote: string;
@@ -16,8 +19,8 @@ export interface SettingsDraft {
   gameWarning: boolean | null;
 }
 
-/** Fields the user edits one by one. The preset and the buffer have parts that belong together. */
-const SINGLE_FIELDS = ['mode', 'mic', 'monitorChoice', 'gameWarning'] as const;
+/** Fields the user edits one by one. The microphone and the buffer have parts that belong together. */
+const SINGLE_FIELDS = ['mode', 'profile', 'earbuds', 'monitorChoice', 'gameWarning'] as const;
 
 /**
  * The draft for coming back to the page: what the user changed stays, everything else is read again.
@@ -26,9 +29,11 @@ const SINGLE_FIELDS = ['mode', 'mic', 'monitorChoice', 'gameWarning'] as const;
 export function keepEdits(edited: SettingsDraft, base: SettingsDraft, fresh: SettingsDraft): SettingsDraft {
   const merged: SettingsDraft = { ...fresh };
   for (const field of SINGLE_FIELDS) {
-    if (edited[field] !== base[field]) Object.assign(merged, { [field]: edited[field] });
+    // Compared by content: the monitor choice is an object.
+    if (JSON.stringify(edited[field]) !== JSON.stringify(base[field])) Object.assign(merged, { [field]: edited[field] });
   }
-  if (edited.presetChanged) Object.assign(merged, { overarching: edited.overarching, presetChanged: true });
+  // The name and the sound system name one microphone together.
+  if (edited.mic !== base.mic || edited.micSystem !== base.micSystem) Object.assign(merged, { mic: edited.mic, micSystem: edited.micSystem });
   // A buffer matched to a chosen microphone is part of that choice, even when the number is the old one.
   if (edited.buffer !== base.buffer || edited.bufferAutoMatched) {
     const { buffer, bufferAutoMatched, bufferAutoNote } = edited;

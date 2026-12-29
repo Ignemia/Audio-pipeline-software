@@ -1,4 +1,6 @@
 // The one short line on the equalizer plot that says why a curve or the spectrum is missing.
+import { SPECTRUM_QUIET_MS } from '../constants/pollingConstants.ts';
+
 export const PLOT_NOTICE = {
   curveOffline: 'Curve needs the running app',
   curveFailed: 'Curve could not be loaded',
@@ -7,9 +9,7 @@ export const PLOT_NOTICE = {
   spectrumQuiet: 'Waiting for voice',
 } as const;
 
-/** The spectrum must be empty this long before the plot says so: pauses between words are normal. */
-export const SPECTRUM_QUIET_MS = 2000;
-
+/** What decides which notice the equalizer plot shows. */
 export interface PlotState {
   online: boolean;
   curveFailed: boolean;

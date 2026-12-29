@@ -1,7 +1,6 @@
 // Texts of the Compare view.
 import type { RecordingTake } from '../types/review.ts';
 
-export const DEFAULT_SAMPLE_RATE = 48000;
 const MS_PER_DAY = 86_400_000;
 
 /** Minutes, seconds and hundredths, such as 0:04.84. */
@@ -16,6 +15,7 @@ export function formatTime(sec: number): string {
 export function formatCreated(iso: string | undefined, now: Date = new Date()): string {
   const createdAt = new Date(iso ?? '');
   if (Number.isNaN(createdAt.getTime())) return '';
+  /** The calendar day of a date, without its time. */
   const day = (date: Date): number => Date.UTC(date.getFullYear(), date.getMonth(), date.getDate());
   const age = (day(now) - day(createdAt)) / MS_PER_DAY;
   const time = createdAt.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
@@ -23,14 +23,11 @@ export function formatCreated(iso: string | undefined, now: Date = new Date()): 
   return age === 1 ? `Yesterday ${time}` : `${createdAt.toLocaleDateString()} ${time}`;
 }
 
-/** "48 kHz" or "44.1 kHz"; takes without a saved rate were recorded at 48 kHz. */
-export function formatSampleRate(hz: number | undefined): string {
-  return `${Number(hz || DEFAULT_SAMPLE_RATE) / 1000} kHz`;
-}
-
+/** The microphone a take was made with; empty when it is not known. */
 export function micNameOf(take: RecordingTake): string {
   const dev = take.node_params_snapshot?.input?.params?.dev;
   return take.input_device_name || (typeof dev === 'string' ? dev : '');
 }
 
+/** True for a take made in the test environment. */
 export const isTestTake = (take: RecordingTake): boolean => take.environment_mode === 'implemented_only';

@@ -1,7 +1,8 @@
 // M14, M15: the line on the plot that says why a curve or the spectrum is missing.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { PLOT_NOTICE, plotNotice, QuietWatch, SPECTRUM_QUIET_MS } from '../src/workstation/eqPlotNotice.ts';
+import { SPECTRUM_QUIET_MS } from '../src/constants/pollingConstants.ts';
+import { PLOT_NOTICE, plotNotice, QuietWatch } from '../src/workstation/eqPlotNotice.ts';
 
 const fine = { online: true, curveFailed: false, showSpectrum: true, spectrumFailed: false, spectrumQuiet: false, spectrumNoAudio: false };
 

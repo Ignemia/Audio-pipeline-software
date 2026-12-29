@@ -6,19 +6,23 @@ export function showsGraph(tab: AppTab): boolean {
   return tab === 'graph';
 }
 
-export type EscapeTarget = 'help' | 'profiles' | 'addVirtualInput' | 'importReport' | 'graph' | 'settings' | 'nothing';
+/** What the Escape key closes. */
+export type EscapeTarget = 'help' | 'delayList' | 'profiles' | 'addVirtualInput' | 'importReport' | 'graph' | 'settings' | 'nothing';
 
+/** What is open when Escape is pressed. */
 export interface EscapeFacts {
   tab: AppTab;
   hasHelp: boolean;
+  hasDelayList: boolean;
   hasProfiles: boolean;
   hasAddVirtualInput: boolean;
   hasImportReport: boolean;
 }
 
 /** One press discards one thing: what is on top, never something that waits behind another view. */
-export function escapeTarget({ tab, hasHelp, hasProfiles, hasAddVirtualInput, hasImportReport }: EscapeFacts): EscapeTarget {
+export function escapeTarget({ tab, hasHelp, hasDelayList, hasProfiles, hasAddVirtualInput, hasImportReport }: EscapeFacts): EscapeTarget {
   if (hasHelp) return 'help';
+  if (hasDelayList) return 'delayList';
   if (hasProfiles) return 'profiles';
   if (showsGraph(tab) && hasAddVirtualInput) return 'addVirtualInput';
   if (hasImportReport) return 'importReport';

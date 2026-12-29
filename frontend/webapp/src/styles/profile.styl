@@ -1,0 +1,122 @@
+// The profile question and the profile card in the settings.
+
+.ra-mode-card {
+  background: var(--bg-input);
+  border: 2px solid transparent;
+  padding: 10px 14px;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  transition: all 0.18s ease;
+  position: relative;
+  border-radius: var(--radius-card);
+}
+
+.ra-mode-card:hover {
+  border-color: var(--border-hover);
+}
+
+.ra-mode-card.is-active {
+  border-color: var(--accent);
+  background: var(--accent);
+}
+
+.ra-mode-card__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.ra-mode-card__title {
+  ra-flex-row(7px)
+  font-size: var(--size-large);
+  font-weight: 700;
+  color: var(--text-on-accent);
+}
+
+.ra-mode-card.is-active .ra-mode-card__title {
+  color: var(--text-on-tile);
+}
+
+.ra-mode-card__radio {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  border: 2px solid var(--border-hover);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.ra-mode-card.is-active .ra-mode-card__radio {
+  border-color: var(--text-on-tile);
+}
+
+.ra-mode-card__radio-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: transparent;
+}
+
+.ra-mode-card.is-active .ra-mode-card__radio-dot {
+  background: var(--text-on-tile);
+}
+
+.ra-mode-cards {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
+// The profile card in the settings
+.ra-profile-card {
+  card-frame()
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.ra-profile-card__select {
+  width: 100%;
+  cursor: pointer;
+}
+
+.ra-profile-card__select:focus {
+  border-color: var(--accent);
+}
+
+.ra-profile-card__summary {
+  font-size: var(--size-base);
+  color: var(--text-muted);
+  background: var(--bg-input);
+  position: relative;
+  padding: 10px 14px 10px 28px;
+  line-height: 1.45;
+  border-radius: var(--radius-box);
+}
+
+.ra-profile-card__summary::before {
+  content: '';
+  position: absolute;
+  top: 10px;
+  bottom: 10px;
+  left: 12px;
+  width: 4px;
+  border-radius: var(--radius-pill);
+  background: var(--accent);
+}
+
+.is-compact .ra-mode-card {
+  padding: 2px 12px;
+}
+
+.is-compact .ra-mode-card .ra-mode-card__title {
+  font-size: var(--size-medium);
+}
+
+.is-compact .ra-mode-cards {
+  gap: 6px;
+}

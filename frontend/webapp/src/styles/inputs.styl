@@ -1,0 +1,84 @@
+// Sliders, switches and form fields.
+
+input[type=range] {
+  accent-color: var(--accent-light);
+  cursor: pointer;
+}
+
+input.ra-buffer__range {
+  accent-color: var(--accent-cyan);
+}
+
+input[type=checkbox] {
+  -webkit-appearance: none;
+  appearance: none;
+  position: relative;
+  flex: 0 0 auto;
+  width: 32px;
+  height: 18px;
+  border-radius: var(--radius-pill);
+  background: var(--bg-chip);
+  cursor: pointer;
+  vertical-align: middle;
+}
+
+input[type=checkbox]::before {
+  content: "";
+  position: absolute;
+  left: 2px;
+  top: 2px;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--text-on-accent);
+  transition: left 0.15s ease;
+}
+
+input[type=checkbox]:checked {
+  background: var(--accent);
+}
+
+input[type=checkbox]:checked::before {
+  left: 16px;
+  background: var(--text-on-tile);
+}
+
+// Form fields: group, label and hint
+.ra-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.ra-field__label {
+  font-size: var(--size-base);
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.ra-hint {
+  margin-top: 6px;
+  font-size: var(--size-base);
+  line-height: 1.45;
+  color: var(--text-muted);
+}
+
+.ra-hint.is-warning {
+  color: var(--warning);
+}
+
+.ra-mode-card.is-active .ra-hint {
+  color: var(--text-on-tile);
+}
+
+.ra-field__label.ra-check-row {
+  ra-flex-row(8px)
+  justify-content: flex-start;
+  cursor: pointer;
+}
+
+.is-compact .ra-mode-card .ra-hint {
+  margin-top: 2px;
+  font-size: var(--size-small);
+  line-height: 1.3;
+}

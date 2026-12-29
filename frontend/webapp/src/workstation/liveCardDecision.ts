@@ -4,12 +4,14 @@
 // back and forth without end.
 const ROUNDING = 1;
 
+/** Whether the live card fits above the tabs, with what that was decided from. */
 export interface LiveCardRoom {
   crowded: boolean; // true: the live card is a tab
   needed: number | null; // body height measured with the card above the tabs
   cards: number; // cards of the whole dialog when it was measured
 }
 
+/** What can be measured of the dialog now. */
 export interface DialogSight {
   room: number; // the most the dialog's body can be
   cards: number; // cards of the whole dialog now, wherever the live card is
@@ -26,6 +28,7 @@ export function countDialogCards(body: Pick<ParentNode, 'querySelectorAll'>): nu
   return body.querySelectorAll('.ra-param-card').length;
 }
 
+/** Decide again from the last answer and what is seen now. */
 export function nextLiveCardRoom(last: LiveCardRoom, seen: DialogSight): LiveCardRoom {
   // Other cards than measured: the remembered height is of another dialog, so put the card up and measure.
   if (seen.measured === null && seen.cards !== last.cards) return { crowded: false, needed: null, cards: seen.cards };

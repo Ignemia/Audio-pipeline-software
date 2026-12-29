@@ -1,6 +1,8 @@
 // Live spectrum behind the equalizer curve (M-15): the curve's frequency axis and dB per pixel.
 import type { NodeBaseState } from '../types/pipeline.ts';
-import { EQ_THEME, PLOT_SMALL_FONT } from './eqTheme.ts';
+import { clampNumber } from '../../../shared/src/types/common.ts';
+import { EQ_THEME, PLOT_SMALL_FONT } from '../constants/eqTheme.ts';
+import { scaleCanvas } from './canvasScale.ts';
 import { PLOT_SPAN_DB, xOfHz } from './eqView.ts';
 import type { SpectrumFrame } from './spectrumStream.ts';
 
@@ -12,16 +14,18 @@ const LABEL_Y = 9;
 const LABEL_RIGHT = 6;
 const LABEL_GAP = 8;
 
+/** One measured spectrum and which side of the equalizer it is from. */
 export interface SpectrumSeries {
   side: 'after' | 'before';
   levels: number[];
 }
 
+/** A place on the plot. */
 export interface PlotPoint { x: number; y: number }
 
 /** Height of a level on the spectrum's scale; levels outside it are cut here, only for drawing. */
 export function spectrumY(db: number, height: number): number {
-  const shown = Math.max(SPECTRUM_BOTTOM_DB, Math.min(SPECTRUM_TOP_DB, db));
+  const shown = clampNumber(db, SPECTRUM_BOTTOM_DB, SPECTRUM_TOP_DB);
   return ((SPECTRUM_TOP_DB - shown) / PLOT_SPAN_DB) * height;
 }
 
@@ -65,7 +69,7 @@ function fillUnder(ctx: CanvasRenderingContext2D, points: PlotPoint[], height: n
   ctx.fill();
 }
 
-// Top right corner: the grid's labels are on the left edge and along the bottom.
+/** Top right corner: the grid's labels are on the left edge and along the bottom. */
 function drawNames(ctx: CanvasRenderingContext2D, width: number): void {
   ctx.font = PLOT_SMALL_FONT;
   ctx.textAlign = 'right';
@@ -98,18 +102,13 @@ export function drawSpectrum(
 
 /** Redraw the layer canvas at the screen's pixel density; its size is set only when it changed. */
 export function paintSpectrumLayer(
-  canvas: HTMLCanvasElement | null, frame: SpectrumFrame | null, viewAb: boolean, pixelRatio: number,
-  outGainDb = 0
+  canvas: HTMLCanvasElement | null, frame: SpectrumFrame | null, viewAb: boolean, outGainDb = 0
 ): boolean {
   const ctx = canvas ? canvas.getContext('2d') : null;
   if (!canvas || !ctx || !canvas.clientWidth || !canvas.clientHeight) return false;
   const width = canvas.clientWidth;
   const height = canvas.clientHeight;
-  const deviceWidth = Math.round(width * pixelRatio);
-  const deviceHeight = Math.round(height * pixelRatio);
-  if (canvas.width !== deviceWidth) canvas.width = deviceWidth;
-  if (canvas.height !== deviceHeight) canvas.height = deviceHeight;
-  ctx.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0);
+  scaleCanvas(canvas, ctx, width, height);
   ctx.clearRect(0, 0, width, height);
   drawSpectrum(ctx, frame, viewAb, width, height, outGainDb);
   return true;
