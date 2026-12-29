@@ -451,3 +451,14 @@ class TestSettingsSchema:
             raise
         finally:
             pass
+
+    def test_every_schema_version_has_its_upgrade_step(self) -> None:
+        """A raised version without a step would stamp files that were never upgraded."""
+        try:
+            assert len(SettingsSchemaMigrator.s_UpgradeSteps()) == (
+                SettingsSchemaConstants.CURRENT_SCHEMA_VERSION
+            )
+        except Exception:
+            raise
+        finally:
+            pass

@@ -1,5 +1,6 @@
 """Upgrades older settings dictionaries to CURRENT_SCHEMA_VERSION sequentially."""
 
+from collections.abc import Callable
 from copy import deepcopy
 from itertools import pairwise
 from typing import ClassVar
@@ -348,6 +349,26 @@ class SettingsSchemaMigrator:
             pass
 
     @staticmethod
+    def s_UpgradeSteps() -> tuple[Callable[[dict[str, object]], bool], ...]:
+        """Return the upgrade steps; the one at place n leads from version n to n + 1."""
+        try:
+            return (
+                SettingsSchemaMigrator.c_UpgradeV0ToV1,
+                SettingsSchemaMigrator.c_UpgradeV1ToV2,
+                SettingsSchemaMigrator.c_UpgradeV2ToV3,
+                SettingsSchemaMigrator.c_UpgradeV3ToV4,
+                SettingsSchemaMigrator.c_UpgradeV4ToV5,
+                SettingsSchemaMigrator.c_UpgradeV5ToV6,
+                SettingsSchemaMigrator.c_UpgradeV6ToV7,
+                SettingsSchemaMigrator.c_UpgradeV7ToV8,
+                CanvasLayoutUpgrader.s_UpgradeV8ToV9,
+            )
+        except Exception as exc:
+            raise RuntimeError("Failed to list the upgrade steps") from exc
+        finally:
+            pass
+
+    @staticmethod
     def s_Migrate(raw: dict[str, object]) -> ServiceResult[dict[str, object]]:
         """Upgrade legacy schema payloads sequentially or reject invalid/future versions."""
         try:
@@ -364,18 +385,7 @@ class SettingsSchemaMigrator:
                 return ServiceResult.s_Err(version.m_get_message(), code=version.m_get_code())
 
             upgraded = deepcopy(raw)
-            upgrade_steps = (
-                SettingsSchemaMigrator.c_UpgradeV0ToV1,
-                SettingsSchemaMigrator.c_UpgradeV1ToV2,
-                SettingsSchemaMigrator.c_UpgradeV2ToV3,
-                SettingsSchemaMigrator.c_UpgradeV3ToV4,
-                SettingsSchemaMigrator.c_UpgradeV4ToV5,
-                SettingsSchemaMigrator.c_UpgradeV5ToV6,
-                SettingsSchemaMigrator.c_UpgradeV6ToV7,
-                SettingsSchemaMigrator.c_UpgradeV7ToV8,
-                CanvasLayoutUpgrader.s_UpgradeV8ToV9,
-            )
-            for run_upgrade in upgrade_steps[parsed_ver:]:
+            for run_upgrade in SettingsSchemaMigrator.s_UpgradeSteps()[parsed_ver:]:
                 if not run_upgrade(upgraded):
                     return ServiceResult.s_Err(
                         SettingsSchemaConstants.MSG_MIGRATION_FAILED, code=StatusCode.ERROR
