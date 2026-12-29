@@ -1,0 +1,266 @@
+"""Cleans one 48 kHz hop after the other with one engine and keeps that engine alive."""
+
+import time
+from collections.abc import Callable
+
+import numpy as np
+
+from src.dsp_core import (
+    DspEventCode,
+    DspLog,
+    ServiceResult,
+    StatusCode,
+    TimeUnitConstants,
+)
+from src.dsp_inference import InferenceConstants
+from src.dsp_math import LateHopMonitor, StreamingResampler
+from src.dsp_nodes.denoise.aligned_output_ring import AlignedOutputRing
+from src.dsp_nodes.denoise.denoise_constants import DenoiseConstants
+from src.dsp_nodes.denoise.denoise_engine import DenoiseEngine
+from src.dsp_nodes.denoise.engine_restart_limiter import EngineRestartLimiter
+from src.dsp_nodes.denoise.enums import DenoiseHealth
+
+
+class DenoiseHopRunner:
+    """Holds the engine, its start-up and its failures; knows nothing of threads and input rings.
+
+    m_run_hop belongs to the worker thread, and so does m_begin_stream while that thread runs.
+    """
+
+    HOP: int = InferenceConstants.HOP_SAMPLES
+
+    def __init__(self, output: AlignedOutputRing, clock: Callable[[], float]) -> None:
+        """output takes the cleaned hops. clock times the restart limit."""
+        try:
+            self.__m_output: AlignedOutputRing = output
+            self.__m_limiter: EngineRestartLimiter = EngineRestartLimiter(clock)
+            self.__m_engine: DenoiseEngine | None = None
+            self.__m_on_restart: Callable[[], bool] | None = None
+            self.__m_monitor: LateHopMonitor = LateHopMonitor(
+                DenoiseConstants.LATE_WINDOW_HOPS, DenoiseConstants.BUSY_PERCENTILE
+            )
+            self.__m_to_host: StreamingResampler = StreamingResampler()
+            self.__m_hop_out: np.ndarray = np.zeros(self.HOP, np.float32)
+            self.__m_hop_ok: bool = True
+            self.__m_start_up_samples: float = 0  # still to come from a model that began afresh
+        except Exception as exc:
+            raise RuntimeError("Failed to initialize DenoiseHopRunner") from exc
+        finally:
+            pass
+
+    def m_set_on_restart(self, on_restart: Callable[[], bool]) -> bool:
+        """on_restart runs on the worker thread after a dead engine was started again."""
+        try:
+            self.__m_on_restart = on_restart
+            return True
+        except Exception:
+            return False
+        finally:
+            pass
+
+    def m_set_engine(self, engine: DenoiseEngine) -> bool:
+        """Take over a started engine and forget the failures of the one before."""
+        try:
+            self.__m_engine = engine
+            self.__m_limiter.m_clear()
+            self.__m_hop_ok = True
+            self.__m_monitor.m_reset()
+            return True
+        except Exception as exc:
+            raise RuntimeError(f"Denoise engine not taken over: {exc}") from exc
+        finally:
+            pass
+
+    def m_get_engine(self) -> DenoiseEngine | None:
+        """Return the engine, or None without one."""
+        try:
+            return self.__m_engine
+        except Exception:
+            return None
+        finally:
+            pass
+
+    def m_close_engine(self) -> bool:
+        """Unload the model; False when there is none."""
+        try:
+            if self.__m_engine is None:
+                return False
+            engine, self.__m_engine = self.__m_engine, None
+            return engine.m_close()
+        except Exception:
+            return False
+        finally:
+            pass
+
+    def m_set_host_rate(self, host_rate: int) -> ServiceResult[bool]:
+        """Resample the cleaned hops from 48 kHz to the audio device's rate."""
+        try:
+            return self.__m_to_host.m_configure(InferenceConstants.SAMPLE_RATE, host_rate)
+        except Exception as exc:
+            return ServiceResult.s_Err(str(exc), StatusCode.ERROR, False)
+        finally:
+            pass
+
+    def m_get_monitor(self) -> LateHopMonitor:
+        """Return the compute times and misses."""
+        try:
+            return self.__m_monitor
+        except Exception as exc:
+            raise RuntimeError("The hop monitor is unavailable") from exc
+        finally:
+            pass
+
+    def m_count_start_up(self, engine: DenoiseEngine) -> float:
+        """Return how many 48 kHz samples leave a fresh engine before its first input is through."""
+        try:
+            behind = self.__m_to_host.m_get_group_delay_samples()
+            return engine.m_get_core_latency_samples() + behind
+        except Exception as exc:
+            raise RuntimeError(f"Denoise delay is unknown: {exc}") from exc
+        finally:
+            pass
+
+    def m_begin_stream(self, clear_model: bool) -> bool:
+        """Say where the output of the new stream begins; clear_model: the model starts afresh."""
+        try:
+            self.__m_to_host.m_reset()
+            if clear_model and self.__m_engine is not None and not self.__m_engine.m_reset():
+                # this also runs inline on the audio thread, so an event and no log call
+                DspLog.s_RtEvent(DspEventCode.MODEL_RESET_FAILED, DenoiseConstants.LOG_SLOT)
+            self.__m_output.m_begin_stream()
+            self.__m_hop_ok = True  # a late hop of the old stream says nothing about this one
+            self.__m_start_up_samples = 0  # the output ring skips what a new stream has to skip
+            return True
+        except Exception:
+            return False
+        finally:
+            pass
+
+    def m_run_hop(self, hop_in: np.ndarray) -> bool:
+        """Clean one hop, pass it on, account for it, and restart a dead engine."""
+        try:
+            engine = self.__m_engine
+            if engine is None:
+                return False
+            good, spent_ms = self.__m_infer_hop(engine, hop_in)
+            good = self.__m_pass_start_up(engine) and good
+            self.__m_write_hop(good)
+            self.__m_account_hop(good, spent_ms)
+            if not good and not engine.m_is_alive():
+                self.__m_restart_engine(engine)
+            return good
+        except Exception as exc:
+            raise RuntimeError(f"Denoise hop failed: {exc}") from exc
+        finally:
+            pass
+
+    def __m_pass_start_up(self, engine: DenoiseEngine) -> bool:
+        """Return False for the hops that a model gives out before its first input is through.
+
+        The fail policy plays then: this silence must not replace the voice.
+        """
+        try:
+            is_through = self.__m_start_up_samples <= 0
+            self.__m_start_up_samples = max(0, self.__m_start_up_samples - self.HOP)
+            if engine.m_has_forgotten_stream():  # counts from the next hop on
+                self.__m_start_up_samples = self.m_count_start_up(engine)
+            return is_through
+        except Exception as exc:
+            raise RuntimeError(f"Denoise start-up failed: {exc}") from exc
+        finally:
+            pass
+
+    def __m_infer_hop(self, engine: DenoiseEngine, hop_in: np.ndarray) -> tuple[bool, float]:
+        """Run the model; return whether the hop is usable (silence if not) and its time in ms.
+
+        The silence of a hop that raised keeps its place, so all later ones stay in time. The model
+        may not have heard it: what it still holds from before would come late and is not played.
+        """
+        began = 0.0
+        try:
+            began = time.perf_counter()
+            good = engine.m_process_hop(hop_in, self.__m_hop_out)
+            spent_ms = (time.perf_counter() - began) * TimeUnitConstants.MS_PER_SEC
+            good = good and bool(np.isfinite(self.__m_hop_out).all())
+            if not good:
+                self.__m_hop_out.fill(0.0)
+            return good, spent_ms
+        except Exception as exc:
+            self.__m_hop_out.fill(0.0)
+            self.__m_limiter.m_report_failure(exc)
+            self.__m_start_up_samples = self.HOP + self.m_count_start_up(engine)
+            return False, (time.perf_counter() - began) * TimeUnitConstants.MS_PER_SEC
+        finally:
+            pass
+
+    def __m_write_hop(self, good: bool) -> bool:
+        """Resample the cleaned hop and queue it with its good or bad marks."""
+        try:
+            samples = self.__m_hop_out
+            if not self.__m_to_host.m_is_identity():
+                samples = self.__m_to_host.m_process_shared(samples)
+            if not self.__m_output.m_write(samples, good):
+                raise RuntimeError("the output ring did not take the hop")
+            return True
+        except Exception as exc:
+            raise RuntimeError(f"Denoise output failed: {exc}") from exc
+        finally:
+            pass
+
+    def __m_account_hop(self, good: bool, spent_ms: float) -> bool:
+        """Record the compute time and misses; a good hop clears the fault."""
+        try:
+            is_late = self.__m_output.m_has_new_misses()
+            self.__m_monitor.m_record(spent_ms, is_late or not good)
+            self.__m_hop_ok = good
+            if good:
+                self.__m_limiter.m_note_good_hop()
+            return True
+        except Exception as exc:
+            raise RuntimeError(f"Denoise statistics failed: {exc}") from exc
+        finally:
+            pass
+
+    def __m_restart_engine(self, engine: DenoiseEngine) -> bool:
+        """Start the same model again, a limited number of times per minute."""
+        try:
+            if not self.__m_limiter.m_begin_restart():
+                return False
+            DspLog.s_Warning(DenoiseConstants.MSG_RESTARTING, DenoiseConstants.LOG_COMPONENT)
+            engine.m_close()
+            restarted = engine.m_start()
+            started = restarted.m_is_ok()
+            self.__m_limiter.m_end_restart(started)
+            if not started:
+                DspLog.s_Warning(restarted.m_get_message(), DenoiseConstants.LOG_COMPONENT)
+            if started:
+                self.__m_start_up_samples = self.m_count_start_up(engine)
+            if started and self.__m_on_restart is not None:
+                self.__m_on_restart()
+            return started
+        except Exception:
+            return False
+        finally:
+            pass
+
+    def m_report_failure(self, exc: Exception) -> bool:
+        """Samples were lost around a hop: a fault until the next good one."""
+        try:
+            return self.__m_limiter.m_report_failure(exc)
+        except Exception:
+            return False
+        finally:
+            pass
+
+    def m_get_health(self) -> DenoiseHealth:
+        """Return RUNNING, DRY while the fail policy plays, or FAULT."""
+        try:
+            if self.__m_limiter.m_is_fault():
+                return DenoiseHealth.FAULT
+            if self.__m_output.m_is_missing() or not self.__m_hop_ok:
+                return DenoiseHealth.DRY
+            return DenoiseHealth.RUNNING
+        except Exception:
+            return DenoiseHealth.FAULT
+        finally:
+            pass
