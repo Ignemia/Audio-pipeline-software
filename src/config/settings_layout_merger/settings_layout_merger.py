@@ -25,10 +25,7 @@ class SettingsLayoutMerger:
     ) -> dict[str, NodePosition2D]:
         """Merge canvas coordinates, clamping them into the NodePosition2D bounds."""
         try:
-            merged = {
-                key: NodePosition2D(pos.m_get_x(), pos.m_get_y())
-                for key, pos in base_map.items()
-            }
+            merged = dict(base_map)
             if section is None:
                 return merged
             fields = report.m_take_object(
@@ -72,10 +69,7 @@ class SettingsLayoutMerger:
                 None,
                 f"{SettingsImportConstants.MSG_SECTION_FAILED}: {exc}",
             )
-            return {
-                key: NodePosition2D(pos.m_get_x(), pos.m_get_y())
-                for key, pos in base_map.items()
-            }
+            return dict(base_map)
         finally:
             pass
 
