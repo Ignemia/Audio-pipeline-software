@@ -72,8 +72,8 @@ export function priorityWhy(demanding: boolean): string {
 /** What the current GPU priority choice does. */
 export function priorityEffect(isPrioritized: boolean): string {
   return isPrioritized
-    ? 'Noise removal goes first. Your voice has the best chance of staying clean while you play, but your game and other programs using the graphics card may lose some frame rate or stutter.'
-    : 'Your game goes first. When it keeps the card fully busy, parts of your voice may come through unfiltered, or be muted (see "When the PC can\'t keep up" in Advanced).';
+    ? 'Noise removal goes first on the graphics card. Your voice has the best chance of staying clean while you play, but your game and other programs on that card may lose some frame rate or stutter.'
+    : 'Your game goes first on the graphics card. When that card is fully busy, parts of your voice may come through unfiltered, or be muted (see "When the PC can\'t keep up" in Advanced).';
 }
 
 /** Whether the choice needs a restart, or why the restart was refused. */

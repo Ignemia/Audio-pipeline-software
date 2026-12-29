@@ -283,7 +283,7 @@ A hydration failure (`PUT /api/settings`, `POST /api/settings/reset` answering H
 - The canvas card shows Engine, Status (Running, Resting, Starting, Paused: PC too slow, Not active, Problem, Off) and Strength.
 - While the speech gate is closed the status says **Resting while you are silent**. Without a speech gate before it, a hint explains what that would save.
 - Advanced adds: "When the PC can't keep up" (let the mic through / mute), extra stability buffer, processing time and late audio. Basic and Advanced show the Inworld row (installed, why it is unavailable, the install command) when Inworld can run on the chosen device.
-- **Prioritize denoise on GPU scheduler** (tick box on the Performance tab, Basic and Advanced, only when noise removal runs on the card the game uses): on by default for Inworld and FastEnhancer-M, off for FastEnhancer-S. It explains why it is on or off and what each state means for the voice and the game.
+- **Noise removal goes before my game** (tick box on the Performance tab, Basic and Advanced, only when noise removal runs on the card the game uses): on by default for Inworld and FastEnhancer-M, off for FastEnhancer-S. It explains why it is on or off and what each state means for the voice and the game.
 - The Settings tab has **Warn me when a game starts…** (`game_warning`, on by default).
 - Below the model select a line says that one model stays loaded and that another choice restarts the app once it is saved; it turns amber while such a choice is open. When a needed restart is refused or fails, the line says why instead. The page reloads its settings after the restart ("The app restarted").
 - If Windows refuses the GPU priority the panel says "Windows did not allow this, so your game goes first."

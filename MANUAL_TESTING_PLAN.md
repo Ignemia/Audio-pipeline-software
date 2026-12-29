@@ -660,7 +660,7 @@ Setup already downloads the DPDFNet and FastEnhancer models. For the steps that 
 1. Start with `.venv\Scripts\python.exe main.py -w 8765 -hl`, add or open **AI Denoise**. Without a model the status says noise removal is not active yet. **Run noise removal on** (tab **Processing**) lists your processor and each graphics card by name.
 2. Switch Basic / Advanced, pick each strength button and engine, press **OK**, reload the page: the choices are still there.
 3. Press **Download** on a model (tab **Models**): it shows **Installed** afterwards.
-   **Prioritize denoise on GPU scheduler** appears only when noise removal runs on the card your games use. It is ticked for Inworld and FastEnhancer-M, not for FastEnhancer-S. The **Settings** tab keeps **Warn me when a game starts…** (switch it, press **OK**) after a reload.
+   **Noise removal goes before my game** appears only when noise removal runs on the card your games use. It is ticked for Inworld and FastEnhancer-M, not for FastEnhancer-S. The **Settings** tab keeps **Warn me when a game starts…** (switch it, press **OK**) after a reload.
 4. Optional, NVIDIA only: `.\run.ps1 install-inworld`, then reopen the panel (Advanced): Inworld shows as installed. `.\run.ps1 remove-inworld` removes it.
 
 **Part B (noise removal)**
@@ -674,7 +674,7 @@ Setup already downloads the DPDFNet and FastEnhancer models. For the steps that 
 1. Run FastEnhancer-M or Inworld on the card that drives your main screen and start a game. The warning appears once in the top right corner. The game keeps the focus. **Dismiss** counts down from 30 and the window closes at 0. Alt+Tab out and back: it does not come again.
 2. Try **Ctrl+Shift+F9** (dismiss). Restart the game and try **Ctrl+Shift+F10**: the app comes back with FastEnhancer-S.
 3. Switch back to the larger model, start the game and try **Ctrl+Shift+F11**: no more warnings, and **Warn me when a game starts…** on the **Settings** tab is off, also in a page that was open all along.
-4. In a demanding scene, note the game's frame rate and the **Late** value with **Prioritize denoise on GPU scheduler** on and off. If neither changes, the option gets removed.
+4. In a demanding scene, note the game's frame rate and the **Late** value with **Noise removal goes before my game** on and off. If neither changes, the option gets removed.
 
 ### Observed Verification Notes
 - **Live Result**: pending (deferred to `BACKLOG.md`).
