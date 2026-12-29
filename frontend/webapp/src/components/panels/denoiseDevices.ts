@@ -1,7 +1,7 @@
 // Which models a device may run, as the server reports it, and the names shown in the AI Denoise popup.
+import { DENOISE_PROCESSOR_MODELS } from '../../constants/denoiseConstants';
 import type { DenoiseDevice, DenoiseStatus, DeviceKind, InferenceDeviceKey } from '../../workstation/denoiseApi';
 
-const PROCESSOR_MODELS: string[] = ['dpdfnet8', 'dpdfnet2'];
 const ANY_CARD: InferenceDeviceKey = 'gpu';
 // As in InferenceDeviceInfo.m_is_graphics: a Mac's graphics part counts as a graphics card.
 const GRAPHICS: DeviceKind[] = ['directml', 'apple_gpu'];
@@ -36,9 +36,9 @@ export function findDevice(status: DenoiseStatus | null, key: string): DenoiseDe
  * Inworld is installed.
  */
 export function modelsFor(status: DenoiseStatus | null, key: string): string[] {
-  if (key !== 'auto') return findDevice(status, key)?.models ?? PROCESSOR_MODELS;
+  if (key !== 'auto') return findDevice(status, key)?.models ?? DENOISE_PROCESSOR_MODELS;
   const apple = findDevice(status, 'apple');
-  return apple && status?.inworld.installed ? apple.models : findDevice(status, 'cpu')?.models ?? PROCESSOR_MODELS;
+  return apple && status?.inworld.installed ? apple.models : findDevice(status, 'cpu')?.models ?? DENOISE_PROCESSOR_MODELS;
 }
 
 /** True when the model can run without a download or install; also true while the status is unknown. */

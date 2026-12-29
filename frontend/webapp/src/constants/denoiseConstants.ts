@@ -1,20 +1,39 @@
 // AI Denoise ranges, engines and strength presets. Mirrors DenoiseConstants, DenoiseParameterConfig and
 // DenoisePresetCatalog (src/dsp_nodes/denoise); tests/test_config/test_denoise_gui_defaults.py compares them.
+import type { DenoiseEngineId } from '../workstation/denoiseApi.ts';
+
 export const DENOISE_LIMIT_MIN_DB = 6;
 export const DENOISE_LIMIT_MAX_DB = 60;
 export const DENOISE_STABILITY_MAX_MS = 40;
 
-export const DENOISE_ENGINES: { value: string; label: string }[] = [
-  { value: 'auto', label: 'Automatic (recommended)' },
-  { value: 'inworld', label: 'Inworld Voice Isolator (best quality, heavy)' },
-  { value: 'dpdfnet8', label: 'DPDFNet-8 (best on the processor)' },
-  { value: 'dpdfnet2', label: 'DPDFNet-2 (for slower computers)' },
-  { value: 'fastenhancer_s', label: 'FastEnhancer-S (lightest on a graphics card)' },
-  { value: 'fastenhancer_m', label: 'FastEnhancer-M (cleaner, still light)' },
-];
+/** What the page knows about one noise removal model. */
+export interface DenoiseModelTraits {
+  /** The line in the model list. */
+  label: string;
+  /** The name in running text. */
+  name: string;
+  /** Heavy enough to need priority on the graphics card and a warning when a game starts. */
+  isDemanding: boolean;
+  runsOnCpu: boolean;
+}
 
-// Heavy enough to need priority on the graphics card and a warning when a game starts.
-export const DENOISE_DEMANDING: string[] = ['inworld', 'fastenhancer_m'];
+// The order is the order of the list.
+export const DENOISE_MODELS: Record<DenoiseEngineId, DenoiseModelTraits> = {
+  auto: { label: 'Automatic (recommended)', name: 'Automatic', isDemanding: false, runsOnCpu: false },
+  inworld: { label: 'Inworld Voice Isolator (best quality, heavy)', name: 'Inworld', isDemanding: true, runsOnCpu: false },
+  dpdfnet8: { label: 'DPDFNet-8 (best on the processor)', name: 'DPDFNet-8', isDemanding: false, runsOnCpu: true },
+  dpdfnet2: { label: 'DPDFNet-2 (for slower computers)', name: 'DPDFNet-2', isDemanding: false, runsOnCpu: true },
+  fastenhancer_s: {
+    label: 'FastEnhancer-S (lightest on a graphics card)', name: 'FastEnhancer-S', isDemanding: false, runsOnCpu: false,
+  },
+  fastenhancer_m: { label: 'FastEnhancer-M (cleaner, still light)', name: 'FastEnhancer-M', isDemanding: true, runsOnCpu: false },
+};
+
+const MODEL_IDS = Object.keys(DENOISE_MODELS) as DenoiseEngineId[];
+
+export const DENOISE_ENGINES = MODEL_IDS.map((value) => ({ value, label: DENOISE_MODELS[value].label }));
+export const DENOISE_DEMANDING: string[] = MODEL_IDS.filter((id) => DENOISE_MODELS[id].isDemanding);
+export const DENOISE_PROCESSOR_MODELS: string[] = MODEL_IDS.filter((id) => DENOISE_MODELS[id].runsOnCpu);
 
 export const DENOISE_PRESETS = [
   { id: 'natural', label: 'Natural', limit: 12 },
@@ -46,11 +65,7 @@ export function denoiseStrengthText(limit: unknown): string {
   return Number(limit) >= DENOISE_LIMIT_MAX_DB ? 'Full' : `${limit} dB`;
 }
 
-/** The display name of an engine id. */
+/** The display name of an engine id; an id the page does not know shows as it is. */
 export function denoiseEngineName(engine: string): string {
-  const names: Record<string, string> = {
-    auto: 'Automatic', inworld: 'Inworld', dpdfnet8: 'DPDFNet-8', dpdfnet2: 'DPDFNet-2',
-    fastenhancer_s: 'FastEnhancer-S', fastenhancer_m: 'FastEnhancer-M',
-  };
-  return names[engine] ?? engine;
+  return DENOISE_MODELS[engine as DenoiseEngineId]?.name ?? engine;
 }
