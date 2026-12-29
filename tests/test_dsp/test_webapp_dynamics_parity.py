@@ -6,6 +6,7 @@ from typing import Any
 
 import pytest
 
+from src.dsp_core import NodeConfigMode
 from src.dsp_math import SoftKneeCurve
 from src.dsp_nodes.aec import AecParamKeys
 from src.dsp_nodes.aec.aec_parameter_config import AecParameterConfig
@@ -206,9 +207,9 @@ class TestWebappDynamicsParity:
             )
             for strength, shown in zip(ECHO_STRENGTHS, page, strict=True):
                 config = AecParameterConfig()
-                config.m_aec_strength = strength
-                expected: dict[str, object] = {}
-                assert config.m_apply_basic_macros(expected)
+                key = AecParamKeys.AEC_STRENGTH
+                config.m_store(key, float(strength), NodeConfigMode.BASIC)
+                expected = config.m_snapshot_params()
                 for key in (
                     AecParamKeys.STEP_SIZE,
                     AecParamKeys.RES_DEPTH_DB,

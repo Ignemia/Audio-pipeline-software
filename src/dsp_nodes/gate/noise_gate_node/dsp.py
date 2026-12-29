@@ -8,6 +8,7 @@ from src.dsp_nodes.gate.ambient_noise_floor_tracker import AmbientNoiseFloorTrac
 from src.dsp_nodes.gate.enums import GateDetectMode
 from src.dsp_nodes.gate.gate_level_detector import GateLevelDetector
 from src.dsp_nodes.gate.gate_parameter_config import GateParameterConfig
+from src.dsp_nodes.gate.gate_settings import GateSettings
 from src.dsp_nodes.gate.gate_sidechain_filter import GateSidechainFilter
 from src.dsp_nodes.gate.noise_gate_node.utils import Gate_Publish_Telemetry
 from src.dsp_nodes.gate.noise_gate_state_machine import NoiseGateStateMachine
@@ -20,37 +21,30 @@ def Gate_Reconfigure_Engines(
     floor_tracker: AmbientNoiseFloorTracker,
     detector: GateLevelDetector,
     state_machine: NoiseGateStateMachine,
-    sidechain_enabled: bool,
-    sidechain_hpf_hz: float,
-    sidechain_lpf_hz: float,
+    settings: GateSettings,
     detect_mode: GateDetectMode,
-    rms_window_ms: float,
-    attack_ms: float,
-    hold_ms: float,
-    release_ms: float,
-    floor_db: float,
 ) -> bool:
     """Reconfigure all Noise Gate sub-engines; False if one of them refused."""
     try:
         configured = (
             sidechain_filter.m_configure(
                 sample_rate=sample_rate,
-                enabled=sidechain_enabled,
-                hpf_hz=sidechain_hpf_hz,
-                lpf_hz=sidechain_lpf_hz,
+                enabled=settings.m_sidechain_enabled,
+                hpf_hz=settings.m_sidechain_hpf_hz,
+                lpf_hz=settings.m_sidechain_lpf_hz,
             ),
             floor_tracker.m_configure(sample_rate=sample_rate),
             detector.m_configure(
                 sample_rate=sample_rate,
                 mode=detect_mode,
-                rms_window_ms=rms_window_ms,
+                rms_window_ms=settings.m_rms_window_ms,
             ),
             state_machine.m_configure_ballistics(
                 sample_rate=sample_rate,
-                attack_ms=attack_ms,
-                hold_ms=hold_ms,
-                release_ms=release_ms,
-                floor_db=floor_db,
+                attack_ms=settings.m_attack_ms,
+                hold_ms=settings.m_get_effective_hold_ms(),
+                release_ms=settings.m_release_ms,
+                floor_db=settings.m_floor_db,
             ),
         )
         return all(configured)
@@ -74,10 +68,8 @@ def Gate_Run_Block(
     state_machine: NoiseGateStateMachine,
     telemetry: NodeTelemetry,
     cfg: GateParameterConfig,
-    auto_floor_margin: bool,
     detect_mode: GateDetectMode,
     sample_rate: int,
-    sidechain_enabled: bool,
     delay_line: CircularDelayLine,
     delayed_buf: np.ndarray,
     delay_samples: int,
@@ -97,10 +89,12 @@ def Gate_Run_Block(
         calibrator.m_feed(env_db_buf, block_length)
         calibrated_pair = calibrator.m_take_thresholds()
         if calibrated_pair is not None:
-            cfg.m_thresh_db, cfg.m_close_thresh_db = calibrated_pair
-        active_thresh, active_close = cfg.m_thresh_db, cfg.m_get_effective_close_thresh_db()
+            cfg.m_store_thresholds(*calibrated_pair)
+        settings = cfg.m_get_settings()
+        active_thresh = settings.m_thresh_db
+        active_close = settings.m_get_effective_close_thresh_db()
         open_eff, close_eff = floor_tracker.m_compute_effective_thresholds(
-            active_thresh, active_close, auto_floor_margin
+            active_thresh, active_close, settings.m_auto_floor_margin
         )
         end_state = state_machine.m_compute_gain_envelope(
             env_db_buf, open_eff, close_eff, gain_buf, block_length
@@ -127,7 +121,7 @@ def Gate_Run_Block(
             open_eff=open_eff,
             close_eff=close_eff,
             is_calibrating=calibrator.m_is_running(),
-            sidechain_enabled=sidechain_enabled,
+            sidechain_enabled=settings.m_sidechain_enabled,
         )
         return calibrated_pair
     except Exception as exc:

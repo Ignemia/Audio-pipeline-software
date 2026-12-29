@@ -26,10 +26,8 @@ from src.dsp_nodes.aec.aec_telemetry_keys import AecTelemetryKeys
 from src.dsp_nodes.aec.bulk_delay_estimator import BulkDelayEstimator
 from src.dsp_nodes.aec.double_talk_detector import DoubleTalkDetector
 from src.dsp_nodes.aec.echo_cancellation_node.utils import (
-    Aec_Apply_Validated_Param,
     Aec_Clear_Reference_History,
     Aec_Configure_Post_Filter,
-    Aec_Parse_Param,
     Aec_Publish_Active_Telemetry,
     Aec_Publish_Idle_Telemetry,
 )
@@ -61,13 +59,14 @@ class EchoCancellationNode(
             if not self.m_install_bypass_transition(BypassCrossfader(sample_rate)):
                 raise RuntimeError(AecConstants.MSG_SETUP_FAILED)
             self.__m_cfg: AecParameterConfig = AecParameterConfig()
+            settings = self.__m_cfg.m_get_settings()
             self.__m_delay_est: BulkDelayEstimator = BulkDelayEstimator(sample_rate=sample_rate)
             self.__m_dtd: DoubleTalkDetector = DoubleTalkDetector(
-                sensitivity=self.__m_cfg.m_dtd_sensitivity
+                sensitivity=settings.m_dtd_sensitivity
             )
             self.__m_pbfdaf: PbfdafEchoCanceller = PbfdafEchoCanceller(
                 sample_rate=sample_rate,
-                tail_ms=self.__m_cfg.m_tail_ms,
+                tail_ms=settings.m_tail_ms,
             )
             self.__m_post: SpectralPostFilterService = SpectralPostFilterService(
                 sample_rate=sample_rate
@@ -91,8 +90,8 @@ class EchoCancellationNode(
             self.__m_hop_err: np.ndarray = np.zeros(hop, dtype=np.float32)
             self.__m_hop_echo: np.ndarray = np.zeros(hop, dtype=np.float32)
             self.__m_hop_out: np.ndarray = np.zeros(hop, dtype=np.float32)
-            self.__m_cfg.m_restore_defaults(self.m_parameters)
-            if not Aec_Configure_Post_Filter(self.__m_post, self.__m_cfg):
+            self.m_parameters.update(self.__m_cfg.m_snapshot_params())
+            if not self.__m_apply_settings():
                 raise RuntimeError("Failed initializing EchoCancellationNode default parameters")
         except Exception as exc:
             raise RuntimeError(f"Failed initializing EchoCancellationNode: {exc}") from exc
@@ -131,7 +130,7 @@ class EchoCancellationNode(
                 return res
             configured = (
                 self.__m_delay_est.m_configure(self.m_sample_rate),
-                self.__m_pbfdaf.m_configure(self.m_sample_rate, self.__m_cfg.m_tail_ms),
+                self.__m_apply_settings(),
                 self.__m_post.m_configure_sample_rate(self.m_sample_rate),
                 self.__m_switch_fade.m_configure(self.m_sample_rate),
             )
@@ -150,14 +149,9 @@ class EchoCancellationNode(
     def m_clear_parameters(self) -> bool:
         """Restore the default settings before re-hydration or rollback."""
         try:
-            done = (
-                super().m_clear_parameters(),
-                self.__m_cfg.m_restore_defaults(self.m_parameters),
-                self.__m_dtd.m_set_sensitivity(self.__m_cfg.m_dtd_sensitivity),
-                self.__m_pbfdaf.m_configure(self.m_sample_rate, self.__m_cfg.m_tail_ms),
-                Aec_Configure_Post_Filter(self.__m_post, self.__m_cfg),
-            )
-            return all(done)
+            cleared = super().m_clear_parameters() and self.__m_cfg.m_reset_defaults()
+            self.m_parameters.update(self.__m_cfg.m_snapshot_params())
+            return self.__m_apply_settings() and cleared
         except Exception:
             return False
         finally:
@@ -166,7 +160,7 @@ class EchoCancellationNode(
     def m_is_aec_effective(self) -> bool:
         """Return True when speaker cancellation is enabled and Basic strength > 0%."""
         try:
-            return self.__m_cfg.m_is_aec_effective(self.m_config_mode)
+            return self.__m_cfg.m_get_settings().m_is_aec_effective(self.m_config_mode)
         except Exception:
             return False
         finally:
@@ -175,7 +169,7 @@ class EchoCancellationNode(
     def m_is_dereverb_effective(self) -> bool:
         """Return True when Room Dereverb is enabled with non-zero strength."""
         try:
-            return self.__m_cfg.m_is_dereverb_effective()
+            return self.__m_cfg.m_get_settings().m_is_dereverb_effective()
         except Exception:
             return False
         finally:
@@ -196,7 +190,7 @@ class EchoCancellationNode(
     def m_get_reference_device(self) -> str:
         """Return the loopback endpoint identifier this node wants to capture."""
         try:
-            return self.__m_cfg.m_ref_device
+            return self.__m_cfg.m_get_settings().m_ref_device
         except Exception:
             return AecConstants.DEFAULT_REF_DEVICE
         finally:
@@ -224,17 +218,28 @@ class EchoCancellationNode(
         finally:
             pass
 
+    def __m_apply_settings(self) -> bool:
+        """Hand the stored values to the engines; False if one of them refused."""
+        try:
+            settings = self.__m_cfg.m_get_settings()
+            taken_over = (
+                self.__m_dtd.m_set_sensitivity(settings.m_dtd_sensitivity),
+                self.__m_pbfdaf.m_configure(self.m_sample_rate, settings.m_tail_ms),
+                Aec_Configure_Post_Filter(self.__m_post, settings),
+            )
+            return all(taken_over)
+        except Exception:
+            return False
+        finally:
+            pass
+
     def m_apply_basic_macros(self) -> bool:
         """Derive the Advanced values from strength; False outside Basic, raises on failure."""
         try:
             if self.m_config_mode != NodeConfigMode.BASIC:
                 return False
-            done = (
-                self.__m_cfg.m_apply_basic_macros(self.m_parameters),
-                self.__m_dtd.m_set_sensitivity(self.__m_cfg.m_dtd_sensitivity),
-                Aec_Configure_Post_Filter(self.__m_post, self.__m_cfg),
-            )
-            if not all(done):
+            self.m_parameters.update(self.__m_cfg.m_derive_basic())
+            if not self.__m_apply_settings():
                 raise RuntimeError(AecConstants.MSG_SETUP_FAILED)
             return True
         except Exception as exc:
@@ -300,7 +305,7 @@ class EchoCancellationNode(
     def m_validate_parameter(self, param_name: str, value: object) -> ServiceResult[bool]:
         """Side-effect-free check of m_set_parameter: a batch is checked before any is set."""
         try:
-            parsed = Aec_Parse_Param(param_name, value)
+            parsed = self.__m_cfg.m_parse(param_name, value)
             if parsed.m_is_err():
                 return ServiceResult.s_Err(
                     parsed.m_get_message(), code=parsed.m_get_code(), data=False
@@ -314,20 +319,19 @@ class EchoCancellationNode(
     def m_set_parameter(self, param_name: str, value: object) -> ServiceResult[bool]:
         """Validate and apply all Basic macro and Advanced AEC/Dereverb parameters."""
         try:
-            res, normalized = Aec_Apply_Validated_Param(
-                self.__m_cfg,
-                param_name,
-                value,
-                self.m_config_mode,
-                self.m_sample_rate,
-                self.m_apply_basic_macros,
-                self.__m_pbfdaf,
-                self.__m_dtd,
-                lambda: Aec_Configure_Post_Filter(self.__m_post, self.__m_cfg),
-            )
-            if res.m_is_err():
-                return res
-            return super().m_set_parameter(param_name, normalized)
+            parsed = self.__m_cfg.m_parse(param_name, value)
+            canonical = parsed.m_get_data()
+            if parsed.m_is_err():
+                return ServiceResult.s_Err(
+                    parsed.m_get_message(), code=parsed.m_get_code(), data=False
+                )
+            changed = self.__m_cfg.m_store(param_name, canonical, self.m_config_mode)
+            if changed and not self.__m_apply_settings():
+                return ServiceResult.s_Err(
+                    AecConstants.MSG_SETUP_FAILED, code=StatusCode.ERROR, data=False
+                )
+            self.m_parameters.update(changed)
+            return super().m_set_parameter(param_name, canonical)
         except Exception as exc:
             return ServiceResult.s_Err(
                 f"Failed setting AEC parameter: {exc}", code=StatusCode.ERROR, data=False
@@ -362,14 +366,15 @@ class EchoCancellationNode(
         """Run one 128-sample hop through GCC-PHAT, DTD, PBFDAF, and Wiener post-filter."""
         try:
             erle_db = DspConstants.ZERO
+            settings = self.__m_cfg.m_get_settings()
             if aec_on:
                 tail_spl = self.__m_pbfdaf.m_get_partitions() * AecConstants.PBFDAF_BLOCK_SIZE
                 self.__m_delay_est.m_push_and_align(
                     ref_in=ref_hop,
                     mic_in=mic_hop,
                     aligned_out=aligned_hop,
-                    manual_ms=self.__m_cfg.m_manual_delay_ms,
-                    auto_mode=(self.__m_cfg.m_delay_mode == AecDelayMode.AUTO),
+                    manual_ms=settings.m_manual_delay_ms,
+                    auto_mode=(settings.m_delay_mode == AecDelayMode.AUTO),
                     current_erle_db=self.__m_pbfdaf.m_get_erle_db(),
                     tail_samples=tail_spl,
                     dtd_active=self.__m_dtd.m_is_double_talk(),
@@ -384,8 +389,8 @@ class EchoCancellationNode(
                 erle_db = self.__m_pbfdaf.m_process_hop(
                     mic_hop=mic_hop,
                     ref_hop=aligned_hop,
-                    step_size=self.__m_cfg.m_step_size,
-                    divergence_guard=self.__m_cfg.m_divergence_guard,
+                    step_size=settings.m_step_size,
+                    divergence_guard=settings.m_divergence_guard,
                     err_out=error_hop,
                     echo_out=echo_hop,
                     dtd=self.__m_dtd,

@@ -606,12 +606,12 @@ simply-voice/
     │   safety_limiter_constants, smoothed_level_target
     ├── dsp_nodes/              # One package per node; each __init__.py is directly runnable (offline CLI); one class per sub-directory
     │   ├── aec/            # aec_constants, aec_param_keys, aec_parameter_config, aec_preset_catalog, aec_scratch_bank,
-    │   │                          aec_telemetry_keys, bulk_delay_estimator, closed_loop_howl_suppressor,
+    │   │                          aec_settings, aec_telemetry_keys, bulk_delay_estimator, closed_loop_howl_suppressor,
     │   │                          delay_lock_supervisor, double_talk_detector, echo_cancellation_node,
     │   │                          pbfdaf_echo_canceller, spectral_post_filter_service, stationary_psd_tracker
     │   ├── gate/           # ambient_noise_floor_tracker, gate_constants, gate_level_detector, gate_param_keys,
-    │   │                          gate_parameter_config, gate_preset_catalog, gate_scratch_bank, gate_sidechain_filter,
-    │   │                          gate_telemetry_keys, noise_gate_node, noise_gate_state_machine,
+    │   │                          gate_parameter_config, gate_preset_catalog, gate_scratch_bank, gate_settings,
+    │   │                          gate_sidechain_filter, gate_telemetry_keys, noise_gate_node, noise_gate_state_machine,
     │   │                          room_noise_calibrator
     │   ├── compressor/     # compressor_ballistics_smoother, compressor_constants, compressor_engine,
     │   │                          compressor_level_detector, compressor_macro_mapper, compressor_node, compressor_param_keys,

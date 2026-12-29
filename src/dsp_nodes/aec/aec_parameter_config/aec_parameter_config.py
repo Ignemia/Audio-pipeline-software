@@ -1,235 +1,245 @@
-"""Encapsulated AEC/Dereverb parameter state, validation specs, and macro mapping."""
+"""Validation and storage of the echo and dereverb parameters."""
 
-from src.dsp_core import FloatParamSpec, NodeConfigMode
-from src.dsp_math import DspConstants
+from collections.abc import Mapping
+from dataclasses import replace
+from types import MappingProxyType
+from typing import Any, ClassVar
+
+from src.dsp_core import FloatParamSpec, NodeConfigMode, ServiceResult, StatusCode
+from src.dsp_math import DspConstants, DspValueValidator
 from src.dsp_nodes.aec.aec_constants import AecConstants
 from src.dsp_nodes.aec.aec_param_keys import AecParamKeys
+from src.dsp_nodes.aec.aec_settings import AecSettings
 from src.dsp_nodes.aec.enums import AecDelayMode
 
 
 class AecParameterConfig:
-    """Mutable EchoCancellationNode parameter fields, defaults, specs, and Basic macros."""
+    """Checks parameter values and keeps the accepted ones as one AecSettings."""
 
-    m_cancel_speaker_loop: bool
-    m_ref_device: str
-    m_aec_strength: float
-    m_tail_ms: float
-    m_delay_mode: AecDelayMode
-    m_manual_delay_ms: float
-    m_step_size: float
-    m_dtd_sensitivity: float
-    m_res_depth_db: float
-    m_gain_floor_db: float
-    m_dereverb_enabled: bool
-    m_dereverb_strength: float
-    m_room_rt60_ms: float
-    m_early_reflect_ms: float
-    m_divergence_guard: bool
+    # Range, refusal message and AecSettings field of every number.
+    NUMBERS: ClassVar[Mapping[str, FloatParamSpec]] = MappingProxyType(
+        {
+            AecParamKeys.AEC_STRENGTH: FloatParamSpec(
+                AecConstants.MIN_AEC_STRENGTH,
+                AecConstants.MAX_AEC_STRENGTH,
+                AecConstants.MSG_INVALID_STRENGTH,
+                "m_aec_strength",
+            ),
+            AecParamKeys.TAIL_MS: FloatParamSpec(
+                AecConstants.MIN_TAIL_MS,
+                AecConstants.MAX_TAIL_MS,
+                AecConstants.MSG_INVALID_TAIL,
+                "m_tail_ms",
+            ),
+            AecParamKeys.MANUAL_DELAY_MS: FloatParamSpec(
+                AecConstants.MIN_DELAY_MS,
+                AecConstants.MAX_DELAY_MS,
+                AecConstants.MSG_INVALID_DELAY_MS,
+                "m_manual_delay_ms",
+            ),
+            AecParamKeys.STEP_SIZE: FloatParamSpec(
+                AecConstants.MIN_STEP_SIZE,
+                AecConstants.MAX_STEP_SIZE,
+                AecConstants.MSG_INVALID_STEP,
+                "m_step_size",
+            ),
+            AecParamKeys.DTD_SENSITIVITY: FloatParamSpec(
+                AecConstants.MIN_DTD_SENS,
+                AecConstants.MAX_DTD_SENS,
+                AecConstants.MSG_INVALID_DTD,
+                "m_dtd_sensitivity",
+            ),
+            AecParamKeys.RES_DEPTH_DB: FloatParamSpec(
+                AecConstants.MIN_RES_DEPTH_DB,
+                AecConstants.MAX_RES_DEPTH_DB,
+                AecConstants.MSG_INVALID_RES,
+                "m_res_depth_db",
+            ),
+            AecParamKeys.GAIN_FLOOR_DB: FloatParamSpec(
+                AecConstants.MIN_GAIN_FLOOR_DB,
+                AecConstants.MAX_GAIN_FLOOR_DB,
+                AecConstants.MSG_INVALID_FLOOR,
+                "m_gain_floor_db",
+            ),
+            AecParamKeys.DEREVERB_STRENGTH: FloatParamSpec(
+                AecConstants.MIN_DEREVERB_STRENGTH,
+                AecConstants.MAX_DEREVERB_STRENGTH,
+                AecConstants.MSG_INVALID_DEREVERB_STRENGTH,
+                "m_dereverb_strength",
+            ),
+            AecParamKeys.ROOM_RT60_MS: FloatParamSpec(
+                AecConstants.MIN_RT60_MS,
+                AecConstants.MAX_RT60_MS,
+                AecConstants.MSG_INVALID_RT60,
+                "m_room_rt60_ms",
+            ),
+            AecParamKeys.EARLY_REFLECT_MS: FloatParamSpec(
+                AecConstants.MIN_EARLY_REFLECT_MS,
+                AecConstants.MAX_EARLY_REFLECT_MS,
+                AecConstants.MSG_INVALID_EARLY,
+                "m_early_reflect_ms",
+            ),
+        }
+    )
+    SWITCHES: ClassVar[Mapping[str, str]] = MappingProxyType(
+        {
+            AecParamKeys.CANCEL_SPEAKER_LOOP: "m_cancel_speaker_loop",
+            AecParamKeys.DEREVERB_ENABLED: "m_dereverb_enabled",
+            AecParamKeys.DIVERGENCE_GUARD: "m_divergence_guard",
+        }
+    )
 
     def __init__(self) -> None:
-        """Initialize AEC and Room Dereverberation parameters to factory defaults."""
+        """Start at the factory defaults."""
         try:
-            if not self.m_restore_defaults():
-                raise RuntimeError("Failed restoring AecParameterConfig defaults")
+            self.__m_settings: AecSettings = AecSettings()
         except Exception as exc:
             raise RuntimeError(f"Failed initializing AecParameterConfig: {exc}") from exc
         finally:
             pass
 
-    def m_restore_defaults(self, target_params: dict[str, object] | None = None) -> bool:
-        """Reset all fields to defaults and optionally write them into target_params."""
+    def m_get_settings(self) -> AecSettings:
+        """Return the values in use."""
         try:
-            self.m_cancel_speaker_loop = AecConstants.DEFAULT_CANCEL_SPEAKER_LOOP
-            self.m_ref_device = AecConstants.DEFAULT_REF_DEVICE
-            self.m_aec_strength = AecConstants.DEFAULT_AEC_STRENGTH
-            self.m_tail_ms = AecConstants.DEFAULT_TAIL_MS
-            self.m_delay_mode = AecConstants.DEFAULT_DELAY_MODE
-            self.m_manual_delay_ms = AecConstants.MIN_DELAY_MS
-            self.m_step_size = AecConstants.DEFAULT_STEP_SIZE
-            self.m_dtd_sensitivity = AecConstants.DEFAULT_DTD_SENS
-            self.m_res_depth_db = AecConstants.DEFAULT_RES_DEPTH_DB
-            self.m_gain_floor_db = AecConstants.DEFAULT_GAIN_FLOOR_DB
-            self.m_dereverb_enabled = AecConstants.DEFAULT_DEREVERB_ENABLED
-            self.m_dereverb_strength = AecConstants.DEFAULT_DEREVERB_STRENGTH
-            self.m_room_rt60_ms = AecConstants.DEFAULT_RT60_MS
-            self.m_early_reflect_ms = AecConstants.DEFAULT_EARLY_REFLECT_MS
-            self.m_divergence_guard = AecConstants.DEFAULT_DIVERGENCE_GUARD
-            if target_params is not None:
-                target_params.update(
-                    {
-                        AecParamKeys.CANCEL_SPEAKER_LOOP: self.m_cancel_speaker_loop,
-                        AecParamKeys.REF_DEVICE: self.m_ref_device,
-                        AecParamKeys.AEC_STRENGTH: self.m_aec_strength,
-                        AecParamKeys.TAIL_MS: self.m_tail_ms,
-                        AecParamKeys.DELAY_MODE: self.m_delay_mode.value,
-                        AecParamKeys.MANUAL_DELAY_MS: self.m_manual_delay_ms,
-                        AecParamKeys.STEP_SIZE: self.m_step_size,
-                        AecParamKeys.DTD_SENSITIVITY: self.m_dtd_sensitivity,
-                        AecParamKeys.RES_DEPTH_DB: self.m_res_depth_db,
-                        AecParamKeys.GAIN_FLOOR_DB: self.m_gain_floor_db,
-                        AecParamKeys.DEREVERB_ENABLED: self.m_dereverb_enabled,
-                        AecParamKeys.DEREVERB_STRENGTH: self.m_dereverb_strength,
-                        AecParamKeys.ROOM_RT60_MS: self.m_room_rt60_ms,
-                        AecParamKeys.EARLY_REFLECT_MS: self.m_early_reflect_ms,
-                        AecParamKeys.DIVERGENCE_GUARD: self.m_divergence_guard,
-                    }
-                )
+            return self.__m_settings
+        except Exception as exc:
+            raise RuntimeError(f"Echo canceller settings are missing: {exc}") from exc
+        finally:
+            pass
+
+    def m_reset_defaults(self) -> bool:
+        """Go back to the factory defaults."""
+        try:
+            self.__m_settings = AecSettings()
             return True
         except Exception:
             return False
         finally:
             pass
 
-    def m_is_aec_effective(self, config_mode: NodeConfigMode) -> bool:
-        """Return True when speaker cancellation is enabled and Basic strength > 0%."""
+    def m_parse(self, key: str, value: object) -> ServiceResult[object]:
+        """Return the value as it is stored, or why it is refused; unknown keys pass."""
         try:
-            if not self.m_cancel_speaker_loop:
-                return False
-            return not (
-                config_mode == NodeConfigMode.BASIC
-                and self.m_aec_strength <= DspConstants.ZERO
+            spec = self.NUMBERS.get(key)
+            if spec is not None:
+                number = DspValueValidator.s_ParseFiniteFloat(
+                    value, spec.m_minimum, spec.m_maximum, spec.m_message
+                )
+                if number.m_is_err():
+                    return ServiceResult.s_Err(number.m_get_message(), code=number.m_get_code())
+                return ServiceResult.s_Ok(number.m_get_data())
+            if key in self.SWITCHES:
+                switch = DspValueValidator.s_ParseBool(value, AecConstants.MSG_INVALID_BOOL)
+                if switch.m_is_err():
+                    return ServiceResult.s_Err(switch.m_get_message(), code=switch.m_get_code())
+                return ServiceResult.s_Ok(switch.m_get_data())
+            if key == AecParamKeys.REF_DEVICE:
+                if not isinstance(value, str):
+                    return ServiceResult.s_Err(
+                        AecConstants.MSG_INVALID_REF_DEVICE, code=StatusCode.INVALID_PARAMETER
+                    )
+                return ServiceResult.s_Ok(value.strip() or AecConstants.DEFAULT_REF_DEVICE)
+            if key == AecParamKeys.DELAY_MODE:
+                mode = AecDelayMode.s_TryFromStr(value)
+                if mode is None:
+                    return ServiceResult.s_Err(
+                        AecConstants.MSG_INVALID_DELAY_MODE, code=StatusCode.INVALID_PARAMETER
+                    )
+                return ServiceResult.s_Ok(mode.value)
+            return ServiceResult.s_Ok(value)
+        except Exception as exc:
+            return ServiceResult.s_Err(
+                f"Failed validating AEC parameter: {exc}", code=StatusCode.ERROR
             )
-        except Exception:
-            return False
         finally:
             pass
 
-    def m_is_dereverb_effective(self) -> bool:
-        """Return True when Room Dereverb is enabled with non-zero strength."""
-        try:
-            return self.m_dereverb_enabled and self.m_dereverb_strength > DspConstants.ZERO
-        except Exception:
-            return False
-        finally:
-            pass
+    def m_store(
+        self, key: str, canonical: object, config_mode: NodeConfigMode
+    ) -> dict[str, object]:
+        """Store a parsed value; return every parameter it changed, none for an unknown key.
 
-    def m_apply_basic_macros(self, target_params: dict[str, object]) -> bool:
-        """Derive effective stepSize, resDepthDb, and dtdSensitivity from Basic strength."""
+        In Basic mode the strength takes the values derived from it along.
+        """
         try:
-            if self.m_aec_strength <= DspConstants.ZERO:
-                self.m_step_size = AecConstants.BASIC_MIN_STEP_SIZE
-                self.m_res_depth_db = DspConstants.ZERO
-                target_params[AecParamKeys.STEP_SIZE] = self.m_step_size
-                target_params[AecParamKeys.RES_DEPTH_DB] = self.m_res_depth_db
+            changes: dict[str, Any]
+            spec = self.NUMBERS.get(key)
+            if spec is not None:
+                changes = {spec.m_field: canonical}
+            elif key in self.SWITCHES:
+                changes = {self.SWITCHES[key]: canonical}
+            elif key == AecParamKeys.REF_DEVICE:
+                changes = {"m_ref_device": canonical}
+            elif key == AecParamKeys.DELAY_MODE:
+                changes = {"m_delay_mode": AecDelayMode(canonical)}
             else:
-                frac = self.m_aec_strength / AecConstants.PERCENT_DIVISOR
-                self.m_step_size = round(
-                    AecConstants.BASIC_MIN_STEP_SIZE + AecConstants.BASIC_SPAN_STEP_SIZE * frac,
-                    AecConstants.MACRO_DECIMALS,
-                )
-                self.m_res_depth_db = round(
-                    AecConstants.BASIC_MAX_RES_DEPTH_DB * frac, AecConstants.GAIN_DECIMALS
-                )
-                self.m_dtd_sensitivity = round(
-                    AecConstants.BASIC_MIN_DTD_SENS + AecConstants.BASIC_SPAN_DTD_SENS * frac,
-                    AecConstants.MACRO_DECIMALS,
-                )
-                target_params[AecParamKeys.STEP_SIZE] = self.m_step_size
-                target_params[AecParamKeys.RES_DEPTH_DB] = self.m_res_depth_db
-                target_params[AecParamKeys.DTD_SENSITIVITY] = self.m_dtd_sensitivity
-            return True
-        except Exception:
-            return False
-        finally:
-            pass
-
-    @staticmethod
-    def s_FloatParamSpecs() -> dict[str, FloatParamSpec]:
-        """Return the range, message and field of every bounded AEC float parameter."""
-        try:
-            return {
-                AecParamKeys.AEC_STRENGTH: FloatParamSpec(
-                    AecConstants.MIN_AEC_STRENGTH,
-                    AecConstants.MAX_AEC_STRENGTH,
-                    AecConstants.MSG_INVALID_STRENGTH,
-                    "m_aec_strength",
-                ),
-                AecParamKeys.TAIL_MS: FloatParamSpec(
-                    AecConstants.MIN_TAIL_MS,
-                    AecConstants.MAX_TAIL_MS,
-                    AecConstants.MSG_INVALID_TAIL,
-                    "m_tail_ms",
-                ),
-                AecParamKeys.MANUAL_DELAY_MS: FloatParamSpec(
-                    AecConstants.MIN_DELAY_MS,
-                    AecConstants.MAX_DELAY_MS,
-                    AecConstants.MSG_INVALID_DELAY_MS,
-                    "m_manual_delay_ms",
-                ),
-                AecParamKeys.STEP_SIZE: FloatParamSpec(
-                    AecConstants.MIN_STEP_SIZE,
-                    AecConstants.MAX_STEP_SIZE,
-                    AecConstants.MSG_INVALID_STEP,
-                    "m_step_size",
-                ),
-                AecParamKeys.DTD_SENSITIVITY: FloatParamSpec(
-                    AecConstants.MIN_DTD_SENS,
-                    AecConstants.MAX_DTD_SENS,
-                    AecConstants.MSG_INVALID_DTD,
-                    "m_dtd_sensitivity",
-                ),
-                AecParamKeys.RES_DEPTH_DB: FloatParamSpec(
-                    AecConstants.MIN_RES_DEPTH_DB,
-                    AecConstants.MAX_RES_DEPTH_DB,
-                    AecConstants.MSG_INVALID_RES,
-                    "m_res_depth_db",
-                ),
-                AecParamKeys.GAIN_FLOOR_DB: FloatParamSpec(
-                    AecConstants.MIN_GAIN_FLOOR_DB,
-                    AecConstants.MAX_GAIN_FLOOR_DB,
-                    AecConstants.MSG_INVALID_FLOOR,
-                    "m_gain_floor_db",
-                ),
-                AecParamKeys.DEREVERB_STRENGTH: FloatParamSpec(
-                    AecConstants.MIN_DEREVERB_STRENGTH,
-                    AecConstants.MAX_DEREVERB_STRENGTH,
-                    AecConstants.MSG_INVALID_DEREVERB_STRENGTH,
-                    "m_dereverb_strength",
-                ),
-                AecParamKeys.ROOM_RT60_MS: FloatParamSpec(
-                    AecConstants.MIN_RT60_MS,
-                    AecConstants.MAX_RT60_MS,
-                    AecConstants.MSG_INVALID_RT60,
-                    "m_room_rt60_ms",
-                ),
-                AecParamKeys.EARLY_REFLECT_MS: FloatParamSpec(
-                    AecConstants.MIN_EARLY_REFLECT_MS,
-                    AecConstants.MAX_EARLY_REFLECT_MS,
-                    AecConstants.MSG_INVALID_EARLY,
-                    "m_early_reflect_ms",
-                ),
-            }
+                return {}
+            self.__m_settings = replace(self.__m_settings, **changes)
+            stored = {key: canonical}
+            if key == AecParamKeys.AEC_STRENGTH and config_mode == NodeConfigMode.BASIC:
+                stored.update(self.m_derive_basic())
+            return stored
         except Exception as exc:
-            raise RuntimeError(f"Failed returning AEC float specs: {exc}") from exc
+            raise RuntimeError(f"AecParameterConfig could not store {key}: {exc}") from exc
         finally:
             pass
 
-    @staticmethod
-    def s_BoolParamAttrs() -> dict[str, str]:
-        """Return the attr name for each boolean AEC parameter key."""
-        try:
-            return {
-                AecParamKeys.CANCEL_SPEAKER_LOOP: "m_cancel_speaker_loop",
-                AecParamKeys.DEREVERB_ENABLED: "m_dereverb_enabled",
-                AecParamKeys.DIVERGENCE_GUARD: "m_divergence_guard",
-            }
-        except Exception as exc:
-            raise RuntimeError(f"Failed returning AEC bool attrs: {exc}") from exc
-        finally:
-            pass
+    def m_derive_basic(self) -> dict[str, object]:
+        """Set step size, suppression depth and double-talk sensitivity from the strength.
 
-    @staticmethod
-    def s_PostFilterKeys() -> tuple[str, ...]:
-        """Return the float keys that require a spectral post-filter resync."""
+        Return them under their keys. At 0 % the sensitivity stays as it is.
+        """
         try:
-            return (
-                AecParamKeys.RES_DEPTH_DB,
-                AecParamKeys.GAIN_FLOOR_DB,
-                AecParamKeys.DEREVERB_STRENGTH,
-                AecParamKeys.ROOM_RT60_MS,
-                AecParamKeys.EARLY_REFLECT_MS,
+            strength = self.__m_settings.m_aec_strength
+            if strength <= DspConstants.ZERO:
+                step_size = AecConstants.BASIC_MIN_STEP_SIZE
+                self.__m_settings = replace(
+                    self.__m_settings, m_step_size=step_size, m_res_depth_db=DspConstants.ZERO
+                )
+                return {
+                    AecParamKeys.STEP_SIZE: step_size,
+                    AecParamKeys.RES_DEPTH_DB: DspConstants.ZERO,
+                }
+            share = strength / AecConstants.PERCENT_DIVISOR
+            step_size = round(
+                AecConstants.BASIC_MIN_STEP_SIZE + AecConstants.BASIC_SPAN_STEP_SIZE * share,
+                AecConstants.MACRO_DECIMALS,
             )
+            depth_db = round(
+                AecConstants.BASIC_MAX_RES_DEPTH_DB * share, AecConstants.GAIN_DECIMALS
+            )
+            sensitivity = round(
+                AecConstants.BASIC_MIN_DTD_SENS + AecConstants.BASIC_SPAN_DTD_SENS * share,
+                AecConstants.MACRO_DECIMALS,
+            )
+            self.__m_settings = replace(
+                self.__m_settings,
+                m_step_size=step_size,
+                m_res_depth_db=depth_db,
+                m_dtd_sensitivity=sensitivity,
+            )
+            return {
+                AecParamKeys.STEP_SIZE: step_size,
+                AecParamKeys.RES_DEPTH_DB: depth_db,
+                AecParamKeys.DTD_SENSITIVITY: sensitivity,
+            }
         except Exception as exc:
-            raise RuntimeError(f"Failed returning AEC post-filter keys: {exc}") from exc
+            raise RuntimeError(f"Basic strength could not be applied: {exc}") from exc
+        finally:
+            pass
+
+    def m_snapshot_params(self) -> dict[str, object]:
+        """Return all values under their parameter keys."""
+        try:
+            settings = self.__m_settings
+            params: dict[str, object] = {
+                key: getattr(settings, spec.m_field) for key, spec in self.NUMBERS.items()
+            }
+            params.update({key: getattr(settings, name) for key, name in self.SWITCHES.items()})
+            params[AecParamKeys.REF_DEVICE] = settings.m_ref_device
+            params[AecParamKeys.DELAY_MODE] = settings.m_delay_mode.value
+            return params
+        except Exception as exc:
+            raise RuntimeError(f"Echo canceller snapshot failed: {exc}") from exc
         finally:
             pass
