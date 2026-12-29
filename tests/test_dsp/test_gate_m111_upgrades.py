@@ -176,8 +176,8 @@ class TestNoiseGateM111Upgrades:
                 floor_db = float(str(shown[GateTelemetryKeys.AMBIENT_FLOOR_DBFS]))
                 threshold_db = float(str(shown[GateTelemetryKeys.EFFECTIVE_OPEN_THRESH_DB]))
             assert any(is_open), "the fan was never loud enough to open the gate"
-            # The peak detector reads steady noise 5 dB higher, and so does its threshold.
-            margin_db = 6.5 if detect_mode == LevelDetectMode.RMS else 11.5
+            # The peak detector reads steady noise 8.5 dB higher, and so does its threshold.
+            margin_db = 6.5 if detect_mode == LevelDetectMode.RMS else 15.0
             assert threshold_db == pytest.approx(floor_db + margin_db, abs=0.01)
             assert float(np.mean(is_open[-2 * 48000 // 1024 :])) < 0.05
             assert floor_db > -56.0

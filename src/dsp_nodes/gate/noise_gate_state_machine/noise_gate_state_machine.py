@@ -129,9 +129,11 @@ class NoiseGateStateMachine:
                         else:
                             state = releasing
                 elif state is holding:
-                    if lvl >= open_db:
+                    if lvl >= open_db or (lvl >= close_db and hold_rem >= hold_total - 1):
                         state = opened
                         hold_rem = 0
+                    elif lvl >= close_db:  # the sound goes on: give back the time it was away
+                        hold_rem += 1
                     elif hold_rem > 0:
                         hold_rem -= 1
                     else:

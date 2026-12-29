@@ -1,4 +1,4 @@
-"""Peak and one-pole exponential RMS sidechain level detector."""
+"""Peak-following and one-pole exponential RMS sidechain level detector."""
 
 import numpy as np
 
@@ -9,13 +9,18 @@ from src.dsp_math import (
     DspUnitConverter,
     LevelDetectMode,
     OnePoleRmsFollower,
+    PeakLevelFollower,
     ScratchBuffer,
 )
 from src.dsp_nodes.gate.gate_constants import GateConstants
 
 
 class GateLevelDetector:
-    """Peak and one-pole exponential RMS sidechain level detector."""
+    """Peak-following and one-pole exponential RMS sidechain level detector.
+
+    The peak level falls as slowly as the RMS level does, so that a zero crossing of the wave is
+    not taken for the end of the sound.
+    """
 
     def __init__(
         self,
@@ -23,11 +28,14 @@ class GateLevelDetector:
         mode: LevelDetectMode = LevelDetectMode.RMS,
         rms_window_ms: float = GateConstants.DEFAULT_RMS_WINDOW_MS,
     ) -> None:
-        """Initialize Peak/RMS level detector and scratch buffers."""
+        """Initialize both detectors and the scratch buffer."""
         try:
             self.__m_mode: LevelDetectMode = mode
             self.__m_rms: OnePoleRmsFollower = OnePoleRmsFollower(
                 GateConstants.INITIAL_SCRATCH_CAPACITY
+            )
+            self.__m_peak: PeakLevelFollower = PeakLevelFollower(
+                GateConstants.INITIAL_SCRATCH_CAPACITY, DspBaseConstants.SILENCE_DBFS
             )
             self.__m_work_f32: np.ndarray = np.zeros(
                 GateConstants.INITIAL_SCRATCH_CAPACITY,
@@ -60,21 +68,23 @@ class GateLevelDetector:
         mode: LevelDetectMode,
         rms_window_ms: float = GateConstants.DEFAULT_RMS_WINDOW_MS,
     ) -> bool:
-        """Configure sample rate, detector mode, and one-pole RMS averaging coefficients."""
+        """Configure sample rate, detector mode, RMS averaging and the fall of the peak level."""
         try:
             rate_hz = max(DspBaseConstants.MIN_SAMPLE_RATE, sample_rate)
             win_ms = max(DspConstants.ZERO, float(rms_window_ms))
             self.__m_mode = mode
-            return self.__m_rms.m_configure(win_ms, rate_hz)
+            return self.__m_rms.m_configure(win_ms, rate_hz) and self.__m_peak.m_configure(
+                GateConstants.PEAK_FALL_DB_PER_S, rate_hz
+            )
         except Exception:
             return False
         finally:
             pass
 
     def m_reset(self) -> bool:
-        """Clear RMS power integrator state."""
+        """Forget the levels of earlier blocks."""
         try:
-            return self.__m_rms.m_reset()
+            return self.__m_rms.m_reset() and self.__m_peak.m_reset()
         except Exception:
             return False
         finally:
@@ -106,6 +116,7 @@ class GateLevelDetector:
                     DspBaseConstants.SILENCE_DBFS,
                     DspConstants.ZERO,
                 )
+                self.__m_peak.m_follow(out_view)
                 return float(np.max(out_view))
 
             power = self.__m_rms.m_follow(src_view)
@@ -117,6 +128,7 @@ class GateLevelDetector:
                 DspConstants.ZERO,
             )
             np.copyto(out_view, power, casting="unsafe")
+            self.__m_peak.m_hold_level(float(out_view[count - 1]))  # a switch to Peak goes on here
             return float(np.max(out_view))
         except Exception as exc:
             raise RuntimeError(f"GateLevelDetector detection failed: {exc}") from exc
