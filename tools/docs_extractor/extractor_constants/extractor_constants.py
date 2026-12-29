@@ -107,8 +107,8 @@ class ExtractorConstants:
                         result = (layer, column)
                         return result
             return result
-        except Exception:
-            return (ExtractorConstants.UNKNOWN_LAYER, -1)
+        except Exception as exc:
+            raise RuntimeError(f"No layer for '{module_name}': {exc}") from exc
         finally:
             pass
 

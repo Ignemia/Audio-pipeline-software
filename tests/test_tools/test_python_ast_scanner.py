@@ -1,6 +1,9 @@
 """PythonAstScanner: what the deck gets to know about each method."""
 
+import ast
 from pathlib import Path
+
+import pytest
 
 from tools.docs_extractor import PythonAstScanner
 
@@ -30,6 +33,31 @@ class TestPythonAstScanner:
                 ["m_read", "(self) -> float", "Return the level."],
                 ["m_clear", "(self) -> bool", ""],
             ]
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_an_unreadable_part_names_its_file(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """A failure while reading imports is an error, not a class without arrows."""
+        try:
+            (tmp_path / "src").mkdir()
+            (tmp_path / "src" / "meter.py").write_text("import src.gate\n", encoding="utf-8")
+
+            def fail_to_walk(_tree: ast.AST) -> list[ast.AST]:
+                """Stand in for ast.walk and fail."""
+                try:
+                    raise ValueError("odd node")
+                except Exception:
+                    raise
+                finally:
+                    pass
+
+            monkeypatch.setattr(ast, "walk", fail_to_walk)
+            with pytest.raises(RuntimeError, match=r"meter\.py: odd node"):
+                PythonAstScanner(tmp_path).m_scan()
         except Exception:
             raise
         finally:

@@ -123,6 +123,20 @@ class TestPlanMarkdownParser:
         finally:
             pass
 
+    def test_a_milestone_without_a_table_row_is_an_error(self, tmp_path: Path) -> None:
+        """A heading that the overview table does not name must not become 'pending'."""
+        try:
+            assert self.c_WritePlan(tmp_path, 1)
+            plan = tmp_path / "POC_DEVELOPMENT_PLAN.md"
+            text = plan.read_text(encoding="utf-8") + "\n## MILESTONE 05: E"
+            plan.write_text(text, encoding="utf-8")
+            with pytest.raises(RuntimeError, match="milestone M05 has no row"):
+                PlanMarkdownParser(tmp_path).m_parse_plan()
+        except Exception:
+            raise
+        finally:
+            pass
+
     def test_deliverables_are_not_truncated(self, tmp_path: Path) -> None:
         """A task with 20 checkbox items keeps all 20 deliverables."""
         try:

@@ -186,7 +186,7 @@ class PythonAstScanner:
                 parts = parts[:-1]
             return ".".join(parts)
         except Exception:
-            return rel
+            raise
         finally:
             pass
 
@@ -196,7 +196,7 @@ class PythonAstScanner:
             depth = 3 if dotted_name.startswith("src.dsp_nodes.") else 2
             return ".".join(dotted_name.split(".")[:depth])
         except Exception:
-            return dotted_name
+            raise
         finally:
             pass
 
@@ -217,7 +217,7 @@ class PythonAstScanner:
                             mods.add(self.__m_top_module(alias.name))
             return symbols, mods
         except Exception:
-            return [], set()
+            raise
         finally:
             pass
 
@@ -229,7 +229,7 @@ class PythonAstScanner:
             )
             return f"({ast.unparse(func_node.args)}) -> {return_annotation}"
         except Exception:
-            return "()"
+            raise
         finally:
             pass
 
@@ -239,7 +239,7 @@ class PythonAstScanner:
             decorators = {ast.unparse(decorator) for decorator in func_node.decorator_list}
             return bool(decorators & {"overload", "typing.overload"})
         except Exception:
-            return False
+            raise
         finally:
             pass
 

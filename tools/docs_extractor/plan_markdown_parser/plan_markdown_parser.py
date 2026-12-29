@@ -76,7 +76,7 @@ class PlanMarkdownParser:
                 }
             return status_by_label
         except Exception:
-            return status_by_label
+            raise
         finally:
             pass
 
@@ -108,7 +108,7 @@ class PlanMarkdownParser:
                     return result
             return result
         except Exception:
-            return MilestoneStatus.PENDING
+            raise
         finally:
             pass
 
@@ -180,14 +180,16 @@ class PlanMarkdownParser:
         """Return the record of a milestone heading, with focus and status of the table."""
         try:
             label = PlanMarkdownParser.c_ToLabel(milestone_match.group("mark"))
-            meta = status_map.get(label, {})
+            if label not in status_map:
+                raise ValueError(f"milestone {label} has no row in the overview table")
+            meta = status_map[label]
             return {
                 "id": label.lower(),
                 "label": label,
                 "phase_id": f"phase-{phase_number}",
                 "title": Plan_Plain_Text(milestone_match.group("title")),
-                "focus": meta.get("focus", ""),
-                "status": meta.get("status", MilestoneStatus.PENDING),
+                "focus": meta["focus"],
+                "status": meta["status"],
                 "tasks": [],
                 "done_tasks": 0,
                 "total_tasks": 0,
@@ -251,16 +253,15 @@ class PlanMarkdownParser:
                 )
                 milestone["done_tasks"] = done
                 milestone["total_tasks"] = len(tasks)
-                phase = phase_by_id.get(str(milestone["phase_id"]))
-                if phase is not None:
-                    milestone_ids = phase["milestone_ids"]
-                    if isinstance(milestone_ids, list):
-                        milestone_ids.append(milestone["id"])
-                    phase["total_count"] = int(str(phase["total_count"])) + 1
-                    if milestone.get("status") == MilestoneStatus.DONE:
-                        phase["done_count"] = int(str(phase["done_count"])) + 1
+                phase = phase_by_id[str(milestone["phase_id"])]
+                milestone_ids = phase["milestone_ids"]
+                if isinstance(milestone_ids, list):
+                    milestone_ids.append(milestone["id"])
+                phase["total_count"] = int(str(phase["total_count"])) + 1
+                if milestone.get("status") == MilestoneStatus.DONE:
+                    phase["done_count"] = int(str(phase["done_count"])) + 1
             return True
         except Exception:
-            return False
+            raise
         finally:
             pass
