@@ -52,3 +52,50 @@ class LimiterParameterConfig:
             )
         finally:
             pass
+
+    @staticmethod
+    def s_Defaults() -> dict[str, object]:
+        """Return a new copy of the default parameters."""
+        try:
+            return {
+                LimiterParamKeys.CEILING: LimiterConstants.DEFAULT_CEILING_DB,
+                LimiterParamKeys.RELEASE: LimiterConstants.DEFAULT_RELEASE_MS,
+                LimiterParamKeys.LOOKAHEAD: LimiterConstants.DEFAULT_LOOKAHEAD_MS,
+                LimiterParamKeys.HOLD_MS: LimiterConstants.DEFAULT_HOLD_MS,
+                LimiterParamKeys.REACTION_MODE: LimiterReactionMode.FAST.value,
+                LimiterParamKeys.TRUE_PEAK: LimiterConstants.DEFAULT_TRUE_PEAK,
+                LimiterParamKeys.AUTO_RELEASE: LimiterConstants.DEFAULT_AUTO_RELEASE,
+            }
+        except Exception as exc:
+            raise RuntimeError("Failed to list the default limiter parameters") from exc
+        finally:
+            pass
+
+    @staticmethod
+    def s_ModeValues(mode: LimiterReactionMode) -> dict[str, object]:
+        """Return every parameter that a reaction mode sets, with its value."""
+        try:
+            timing = LimiterConstants.TIMINGS[mode]
+            return {
+                LimiterParamKeys.RELEASE: timing.m_release_ms,
+                LimiterParamKeys.LOOKAHEAD: timing.m_lookahead_ms,
+                LimiterParamKeys.HOLD_MS: timing.m_hold_ms,
+            }
+        except Exception as exc:
+            raise RuntimeError("Failed to list the values of the reaction mode") from exc
+        finally:
+            pass
+
+    @staticmethod
+    def s_ChosenValues(params: dict[str, object]) -> dict[str, object]:
+        """Return the values of the reaction mode in params; empty when it names none.
+
+        The node sets the mode before all other values, so kept times would undo it.
+        """
+        try:
+            mode = LimiterReactionMode.s_TryFromStr(params.get(LimiterParamKeys.REACTION_MODE))
+            return {} if mode is None else LimiterParameterConfig.s_ModeValues(mode)
+        except Exception as exc:
+            raise RuntimeError("Failed to list the values of the chosen mode") from exc
+        finally:
+            pass

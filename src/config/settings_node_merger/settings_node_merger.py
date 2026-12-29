@@ -11,9 +11,9 @@ from src.config.settings_export_constants import SettingsExportConstants
 from src.config.settings_import_constants import SettingsImportConstants
 from src.config.settings_import_report import SettingsImportReport
 from src.config.settings_json_keys import SettingsJsonKeys
+from src.config.settings_node_rules import SettingsNodeRules
 from src.config.settings_value_domain_resolver import SettingsValueDomainResolver
-from src.dsp_core import NodeIds, RemovedSettingsConstants
-from src.dsp_nodes.limiter import LimiterConstants, LimiterParamKeys, LimiterReactionMode
+from src.dsp_core import RemovedSettingsConstants
 
 
 class SettingsNodeMerger:
@@ -69,7 +69,7 @@ class SettingsNodeMerger:
                     continue
                 if self.__m_eq_curve_rules.m_is_preset_outdated(nid, cleaned, anchor):
                     cleaned[SettingsJsonKeys.ACTIVE_PRESET] = None
-                self.c_AddLimiterTimes(nid, cleaned, anchor)
+                self.c_AddChosenValues(nid, cleaned, anchor)
                 merge_res = NodeSettingsModel.s_FromDict(nid, cleaned, base=anchor)
                 parsed_node = merge_res.m_get_data()
                 if merge_res.m_is_err() or parsed_node is None:
@@ -171,30 +171,25 @@ class SettingsNodeMerger:
             pass
 
     @staticmethod
-    def c_AddLimiterTimes(
+    def c_AddChosenValues(
         node_id: str, cleaned: dict[str, object], current: NodeSettingsModel
     ) -> bool:
-        """Add the times of a newly named limiter mode, so that the kept ones do not undo it.
+        """Add what a newly made choice brings along, so that the kept values do not undo it.
 
-        True when some were added; the times that the file names itself stay.
+        True when some were added; the values that the file names itself stay.
         """
         try:
             named = cleaned.get(SettingsJsonKeys.PARAMS)
-            if node_id != NodeIds.LIMITER or not isinstance(named, dict):
+            if not isinstance(named, dict):
                 return False
-            raw_mode = named.get(LimiterParamKeys.REACTION_MODE)
-            mode = LimiterReactionMode.s_TryFromStr(raw_mode)
-            if mode is None or raw_mode == current.m_get_params().get(
-                LimiterParamKeys.REACTION_MODE
-            ):
-                return False
-            timing = LimiterConstants.TIMINGS[mode]
-            named.setdefault(LimiterParamKeys.RELEASE, timing.m_release_ms)
-            named.setdefault(LimiterParamKeys.LOOKAHEAD, timing.m_lookahead_ms)
-            named.setdefault(LimiterParamKeys.HOLD_MS, timing.m_hold_ms)
-            return True
+            kept = current.m_get_params()
+            changed = {key: value for key, value in named.items() if value != kept.get(key)}
+            chosen = SettingsNodeRules.s_GetChosenValues(node_id, changed)
+            for key, value in chosen.items():
+                named.setdefault(key, value)
+            return bool(chosen)
         except Exception as exc:
-            raise ValueError("Failed to add the times of the limiter mode") from exc
+            raise ValueError("Failed to add the values that a choice brings along") from exc
         finally:
             pass
 

@@ -138,6 +138,7 @@ class LayoutRules:
             {
                 "LimiterReactionMode",
                 "LimiterParamKeys",
+                "LimiterParameterConfig",
                 "LimiterTelemetryKeys",
                 "LimiterConstants",
                 "PeakLimiterNode",

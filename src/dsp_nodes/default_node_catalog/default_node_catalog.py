@@ -10,7 +10,7 @@ from src.dsp_nodes.eq import EqConstants, EqNode, EqParameterRules
 from src.dsp_nodes.gate import GateConstants, NoiseGateNode
 from src.dsp_nodes.highpass import HighPassFilterNode, HpfConstants
 from src.dsp_nodes.io_common import IoNodeConstants
-from src.dsp_nodes.limiter import LimiterConstants, PeakLimiterNode
+from src.dsp_nodes.limiter import LimiterConstants, LimiterParameterConfig, PeakLimiterNode
 from src.dsp_nodes.mic_input import MicInputNode
 from src.dsp_nodes.node_parameter_rules import NodeParameterRules
 from src.dsp_nodes.passthrough import PassthroughAudioNode, PassthroughConstants
@@ -49,6 +49,10 @@ class DefaultNodeCatalog:
                 NodeIds.DENOISE: NodeParameterRules(DenoiseParameterConfig().m_get_defaults),
                 NodeIds.EQ: NodeParameterRules(
                     EqParameterRules.s_Defaults, EqParameterRules.s_CheckConsistency
+                ),
+                NodeIds.LIMITER: NodeParameterRules(
+                    LimiterParameterConfig.s_Defaults,
+                    list_chosen_values=LimiterParameterConfig.s_ChosenValues,
                 ),
             }
             stub = NodeImplementationStatus.PASSTHROUGH_STUB

@@ -8,7 +8,9 @@ import numpy as np
 from scipy.io import wavfile
 
 from src.dsp_cli import NodeCliRunner
+from src.dsp_core import NodeIds, NodeRegistry
 from src.dsp_math import DspUnitConverter
+from src.dsp_nodes.default_node_catalog import DefaultNodeCatalog
 from src.dsp_nodes.limiter import (
     LimiterConstants,
     LimiterParamKeys,
@@ -232,6 +234,30 @@ class TestPeakLimiterNode:
                 LimiterConstants.SMOOTH_LOOKAHEAD_MS,
                 LimiterConstants.FAST_HOLD_MS,
             )
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_the_rules_name_every_value_that_a_mode_sets(self) -> None:
+        """An import asks the rules, so they must say what the node itself does."""
+        try:
+            registry = NodeRegistry()
+            assert DefaultNodeCatalog.s_RegisterAll(registry).m_is_ok()
+            rules = registry.m_get_parameter_rules(NodeIds.LIMITER)
+            assert rules is not None
+            assert rules.m_get_defaults() == PeakLimiterNode().m_get_all_parameters()
+            for mode in LimiterReactionMode:
+                node = PeakLimiterNode()
+                other = next(item for item in LimiterReactionMode if item != mode)
+                assert node.m_set_parameter(LimiterParamKeys.REACTION_MODE, other.value).m_is_ok()
+                before = node.m_get_all_parameters()
+                choice: dict[str, object] = {LimiterParamKeys.REACTION_MODE: mode.value}
+                assert node.m_apply_parameter_batch(choice).m_is_ok()
+                after = node.m_get_all_parameters()
+                changed = {key: value for key, value in after.items() if value != before[key]}
+                assert changed == {**choice, **rules.m_get_chosen_values(choice)}
+            assert rules.m_get_chosen_values({LimiterParamKeys.RELEASE: 77.0}) == {}
         except Exception:
             raise
         finally:

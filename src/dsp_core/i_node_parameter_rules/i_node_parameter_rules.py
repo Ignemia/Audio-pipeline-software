@@ -17,3 +17,11 @@ class INodeParameterRules(ABC):
     def m_check_together(self, params: dict[str, object]) -> ServiceResult[bool]:
         """Check values that depend on each other; values left out count as the defaults."""
         ...
+
+    @abstractmethod
+    def m_get_chosen_values(self, params: dict[str, object]) -> dict[str, object]:
+        """Return the values of other parameters that the choices in params bring along.
+
+        Only those that the node does not take by itself when params are applied after older values.
+        """
+        ...

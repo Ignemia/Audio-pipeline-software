@@ -24,12 +24,14 @@ if __name__ == "__main__":
 from src.dsp_nodes.limiter.enums import LimiterReactionMode
 from src.dsp_nodes.limiter.limiter_constants import LimiterConstants
 from src.dsp_nodes.limiter.limiter_param_keys import LimiterParamKeys
+from src.dsp_nodes.limiter.limiter_parameter_config import LimiterParameterConfig
 from src.dsp_nodes.limiter.limiter_telemetry_keys import LimiterTelemetryKeys
 from src.dsp_nodes.limiter.peak_limiter_node import PeakLimiterNode
 
 __all__ = [
     "LimiterReactionMode",
     "LimiterParamKeys",
+    "LimiterParameterConfig",
     "LimiterTelemetryKeys",
     "LimiterConstants",
     "PeakLimiterNode",
