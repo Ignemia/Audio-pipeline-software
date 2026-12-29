@@ -1,15 +1,14 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
-import { LimiterPresetUiCatalog, LimiterUiConstants, SILENCE_TEXT } from '../../constants/dspUiConstants';
+import { computed } from 'vue';
+import { LimiterPresetUiCatalog, LimiterUiConstants } from '../../constants/dspUiConstants';
 import type { NodeBaseState, NodeId } from '../../types/pipeline';
 import { num } from '../../workstation/apiValues';
 import { applyPopupToggle, handleLimiterCeiling, setLimiterReaction } from '../../workstation/wsPopup';
-import { bridge } from '../../workstation/wsState';
 import ChipLabel from './ChipLabel.vue';
 import HelpBtn from './HelpBtn.vue';
 import SubTabs from './SubTabs.vue';
+import LimiterGuardCard from './LimiterGuardCard.vue';
 import LimiterLiveCard from './LimiterLiveCard.vue';
-import { nodeCustomMetrics } from '../../workstation/liveTelemetry';
 import { reactionText } from '../../workstation/limiterReaction';
 
 const props = defineProps<{ type: NodeId; nodeState: NodeBaseState; adv: boolean }>();
@@ -27,85 +26,13 @@ const holdMs = computed(() => num(props.nodeState.holdMs, LimiterUiConstants.DEF
 const truePeak = computed(() => props.nodeState.truePeak !== false);
 const autoRel = computed(() => props.nodeState.autoRelease !== false);
 const reactionLabel = computed(() => reactionText(reactionMode.value, release.value));
-
-// Animation of the Basic mode Scream Guard.
-const barWidth = ref('');
-const levelText = ref('');
-const limiting = ref(false);
-const grText = ref('0.0');
-let animId: number | null = null;
-let animTime = 0;
-
-/** One frame of the level display: live values, or an example while there are none. */
-function frame(): void {
-  animTime += 0.055;
-  const ceilingDb = ceil.value;
-  const ceilPct = LimiterUiConstants.dbToMeterPct(ceilingDb);
-  let peakDb = LimiterUiConstants.METER_MIN_DB;
-  let grDb = 0.0;
-  let isLimiting = false;
-  const telem = bridge.online ? bridge.latestTelemetry : null;
-  if (telem) {
-    const limiterReading = nodeCustomMetrics(telem, 'limiter');
-    const outTp = limiterReading ? limiterReading[LimiterUiConstants.TELEM_OUTPUT_TRUE_PEAK_DBTP] : null;
-    if (typeof outTp === 'number') peakDb = outTp;
-    else if (typeof telem.output_peak_dbfs === 'number') peakDb = telem.output_peak_dbfs;
-    isLimiting = Boolean(limiterReading && limiterReading[LimiterUiConstants.TELEM_IS_LIMITING]) || peakDb >= ceilingDb - LimiterUiConstants.LIMITING_MARGIN_DB;
-    const reduction = limiterReading ? limiterReading[LimiterUiConstants.TELEM_GAIN_REDUCTION_DB] : null;
-    grDb = typeof reduction === 'number' ? Math.abs(reduction) : Math.max(0, peakDb - ceilingDb);
-  } else {
-    const spike = Math.pow(Math.max(0, Math.sin(animTime * 2.2)), 4);
-    const base = 0.45 + 0.25 * Math.sin(animTime * 1.1);
-    const speechPeak = Math.min(1.0, base + spike * 0.45);
-    peakDb = 20.0 * Math.log10(Math.max(0.0001, speechPeak));
-    isLimiting = speechPeak >= Math.pow(10, ceilingDb / 20.0);
-    grDb = Math.max(0, peakDb - ceilingDb);
-  }
-  barWidth.value = `${Math.min(ceilPct, LimiterUiConstants.dbToMeterPct(peakDb)).toFixed(1)}%`;
-  levelText.value = peakDb <= LimiterUiConstants.METER_MIN_DB ? SILENCE_TEXT : `${peakDb.toFixed(1)} dB`;
-  limiting.value = isLimiting;
-  grText.value = grDb.toFixed(1);
-  animId = requestAnimationFrame(frame);
-}
-
-onMounted(() => {
-  if (!props.adv) animId = requestAnimationFrame(frame);
-});
-onBeforeUnmount(() => {
-  if (animId) cancelAnimationFrame(animId);
-});
 </script>
 
 <template>
   <div v-if="!adv" class="ra-param-grid">
     <SubTabs :type="type" :adv="adv">
       <template #live>
-        <div class="ra-scream-guard-card">
-          <div class="ra-normalizer-header">
-            <span class="ra-normalizer-title">
-              <span>Brickwall Peak &amp; Scream Guard</span>
-              <HelpBtn help-key="lim_ceiling" />
-            </span>
-            <span id="scream-blocked-badge" class="ra-scream-blocked-badge" :class="{ 'is-active': limiting }">
-              <span id="scream-blocked-icon">{{ limiting ? '🛡️' : '●' }}</span> <span id="scream-blocked-text">{{ limiting ? `Scream Blocked (-${grText} dB)` : 'Ceiling Protected' }}</span>
-            </span>
-          </div>
-          <div class="ra-level-row">
-            <span>Your level</span>
-            <div class="ra-scream-meter-lane">
-              <div id="scream-live-bar" class="ra-scream-live-bar" :style="barWidth ? { width: barWidth } : undefined"></div>
-              <div id="scream-ceiling-marker" class="ra-scream-ceiling-marker" :style="{ left: `${LimiterUiConstants.dbToMeterPct(ceil).toFixed(1)}%` }">
-                <div class="ra-scream-ceiling-tag">{{ ceil.toFixed(1) }} dBFS</div>
-              </div>
-            </div>
-            <span class="ra-level-row__value">{{ levelText }}</span>
-          </div>
-          <div class="ra-normalizer-telemetry-row">
-            <div class="ra-telem-pill ra-pill-target"><span>Scream Ceiling:</span><strong id="telem-lim-ceil">{{ ceil.toFixed(1) }} dBFS</strong></div>
-            <div class="ra-telem-pill ra-pill-whisper"><span>Lookahead:</span><strong id="telem-lim-la">{{ lookahead.toFixed(1) }} ms (Zero Clip)</strong></div>
-            <div class="ra-telem-pill ra-pill-scream"><span>Ear Protection:</span><strong>100% Guaranteed</strong></div>
-          </div>
-        </div>
+        <LimiterGuardCard :ceiling="ceil" :lookahead="lookahead" />
         <LimiterLiveCard />
       </template>
       <template #main>
