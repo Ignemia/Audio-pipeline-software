@@ -35,23 +35,23 @@ useDialogFocus(boxRef, () => ui.help !== null);
 <template>
   <Teleport to="body">
     <div v-if="ui.help && data" ref="boxRef" class="ra-help-popover" role="dialog" aria-labelledby="ra-help-title" tabindex="-1" :class="{ 'is-compact': isLow }" :style="style">
-      <div class="ra-help-popover-header">
-        <div id="ra-help-title" class="ra-help-popover-title">💡 {{ data.title }}</div>
+      <div class="ra-help-popover__header">
+        <div id="ra-help-title" class="ra-help-popover__title">💡 {{ data.title }}</div>
         <RaDialogCloseButton title="Close" @click="closeHelp()" />
       </div>
-      <div class="ra-help-popover-desc">{{ data.desc }}</div>
-      <div class="ra-help-impact-box">
-        <div class="ra-impact-row">
-          <span class="ra-impact-tag ra-tag-high">{{ data.higherTag ? `${data.higherTag}:` : '▲ Higher:' }}</span>
+      <div class="ra-help-popover__text">{{ data.desc }}</div>
+      <div class="ra-help-popover__impact">
+        <div class="ra-help-popover__impact-row">
+          <span class="ra-help-popover__impact-tag ra-help-popover__impact-tag--high">{{ data.higherTag ? `${data.higherTag}:` : '▲ Higher:' }}</span>
           <span>{{ data.higher }}</span>
         </div>
-        <div class="ra-impact-row">
-          <span class="ra-impact-tag ra-tag-low">{{ data.lowerTag ? `${data.lowerTag}:` : '▼ Lower:' }}</span>
+        <div class="ra-help-popover__impact-row">
+          <span class="ra-help-popover__impact-tag ra-help-popover__impact-tag--low">{{ data.lowerTag ? `${data.lowerTag}:` : '▼ Lower:' }}</span>
           <span>{{ data.lower }}</span>
         </div>
       </div>
-      <div class="ra-help-suggestions">
-        🎯 Suggested: <span class="ra-suggest-val">{{ data.suggestions }}</span>
+      <div class="ra-help-popover__suggestions">
+        🎯 Suggested: <span class="ra-help-popover__suggestion">{{ data.suggestions }}</span>
       </div>
     </div>
   </Teleport>

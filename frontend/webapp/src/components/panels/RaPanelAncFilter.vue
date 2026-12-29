@@ -63,7 +63,7 @@ function onStrength(strength: number): void {
           <div class="ra-param-card__head">
             <span class="ra-param-card__name"><span>Cancellation Frequency Range</span><RaHelpBtn help-key="anc_band" /></span>
           </div>
-          <select v-select-face aria-label="Cancellation Frequency Range" class="ra-form-select" @change="nodeState.filterBand = inputValue($event)">
+          <select v-select-face aria-label="Cancellation Frequency Range" class="ra-select" @change="nodeState.filterBand = inputValue($event)">
             <option v-for="band in ANC_FILTER_BANDS" :key="band.value" :value="band.value" :selected="settings.filterBand.includes(band.match)">{{ band.label }}</option>
           </select>
         </div>
@@ -85,7 +85,7 @@ function onStrength(strength: number): void {
           <div class="ra-param-card__head">
             <span class="ra-param-card__name"><span>Adaptive Algorithm Architecture</span><RaHelpBtn help-key="anc_algorithm" /></span>
           </div>
-          <select v-select-face aria-label="Adaptive Algorithm Architecture" class="ra-form-select" @change="nodeState.algorithm = inputValue($event)">
+          <select v-select-face aria-label="Adaptive Algorithm Architecture" class="ra-select" @change="nodeState.algorithm = inputValue($event)">
             <option value="NLMS" selected>Normalized LMS (NLMS) — Low CPU</option>
             <option value="APF">Affine Projection Filter (APF) — Faster Convergence</option>
             <option value="RLS">Recursive Least Squares (RLS) — Studio Precision</option>
@@ -95,7 +95,7 @@ function onStrength(strength: number): void {
           <div class="ra-param-card__head">
             <span class="ra-param-card__name"><span>Adaptive Filter Order / Taps</span><RaHelpBtn help-key="anc_order" /></span>
           </div>
-          <select v-select-face aria-label="Adaptive Filter Order / Taps" class="ra-form-select" @change="nodeState.filterOrder = inputValue($event)">
+          <select v-select-face aria-label="Adaptive Filter Order / Taps" class="ra-select" @change="nodeState.filterOrder = inputValue($event)">
             <option value="64 Taps">64 Taps (Low Latency / 1.3 ms)</option>
             <option value="128 Taps (NLMS)" :selected="settings.filterOrder.includes('128')">128 Taps (Standard Balance / 2.6 ms)</option>
             <option value="256 Taps">256 Taps (Deep Room Modeling / 5.3 ms)</option>

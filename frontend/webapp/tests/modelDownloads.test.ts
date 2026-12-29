@@ -56,7 +56,7 @@ test('while a download runs its button cancels it', async () => {
   const pressed: string[] = [];
   const captions = (['idle', 'running', 'cancelling'] as const).map((state) => {
     const { page, unmount } = mountComponent(RaModelDownloadButton, { state, onStart: () => pressed.push('start'), onCancel: () => pressed.push('cancel') });
-    const button = page.find('.ra-seg-opt-btn');
+    const button = page.find('.ra-segments__btn');
     const caption = button.textContent.trim();
     if (state !== 'cancelling') button.fire('click');
     else assert.equal(Boolean(button.attrs.disabled), true);

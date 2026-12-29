@@ -24,12 +24,12 @@ test('a moved slider and a switch clear the preset, and it can be chosen again',
   openNodePopup('gate');
   applyNodePreset('close_quiet');
   await nextTick();
-  const select = page.find('.ra-preset-select');
+  const select = page.find('.ra-preset-bar__select');
   assert.equal(select.attr('value'), 'close_quiet');
   page.find('#ra-popup-node-body').find('input[type="range"]').fire('input', { target: { value: '-40' } });
   await nextTick();
   assert.equal(popup.tempState?._activePreset, null);
-  assert.equal(page.find('.ra-preset-select').attr('value'), '');
+  assert.equal(page.find('.ra-preset-bar__select').attr('value'), '');
   applyNodePreset('close_quiet');
   applyPopupToggle('sidechainEnabled', false);
   assert.equal(popup.tempState?._activePreset, null);

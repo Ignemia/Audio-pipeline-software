@@ -91,13 +91,13 @@ const isFallback = computed(() => Boolean(live.value && live.value.isModelMissin
       <span v-if="isFallback && isModelMissing" class="ra-text-warn">No model installed: “{{ detector }}” is in use</span>
       <span v-if="adv">Inference: <strong id="ra-sgate-live-infer">{{ live && live.inferenceUs !== null ? `${Math.round(live.inferenceUs)} µs` : '-- µs' }}</strong></span>
     </div>
-    <div v-if="live && live.hasFault" class="ra-aec-loop-warning">
+    <div v-if="live && live.hasFault" class="ra-warning">
       <span>Speech detector fault: "If detection fails" is set to {{ settings.failPolicy === 'fail_closed' ? 'Mute' : 'Let my mic through' }}. Switch the node off and on again, or restart the app.</span>
     </div>
-    <div v-else-if="live && isFallback && !isModelMissing" class="ra-aec-loop-warning">
+    <div v-else-if="live && isFallback && !isModelMissing" class="ra-warning">
       <span>The chosen detector’s model is not loaded, so “{{ detector }}” is in use.</span>
     </div>
-    <div v-else-if="live && live.isOnsetAtRisk" class="ra-aec-loop-warning">
+    <div v-else-if="live && live.isOnsetAtRisk" class="ra-warning">
       <span>Detector decides later than the look-ahead: word onsets may be clipped. Increase Look-ahead.</span>
     </div>
   </div>

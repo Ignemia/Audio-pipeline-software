@@ -45,10 +45,10 @@ function onFileChange(ev: Event): void {
       <span id="ra-settings-storage-path" class="ra-storage-card__path" :title="ui.storagePath">{{ ui.storagePath }}</span>
     </div>
     <div class="ra-storage-card__actions">
-      <button id="ra-btn-export-settings" type="button" class="ra-btn-secondary" :disabled="!connection.online" :title="transferTitle" @click="exportSettings()">↓ Export Settings</button>
-      <button id="ra-btn-import-settings" type="button" class="ra-btn-secondary" :disabled="!connection.online" :title="transferTitle" @click="openImport">↑ Import Settings</button>
+      <button id="ra-btn-export-settings" type="button" class="ra-btn ra-btn--secondary" :disabled="!connection.online" :title="transferTitle" @click="exportSettings()">↓ Export Settings</button>
+      <button id="ra-btn-import-settings" type="button" class="ra-btn ra-btn--secondary" :disabled="!connection.online" :title="transferTitle" @click="openImport">↑ Import Settings</button>
       <span class="ra-storage-card__line" aria-hidden="true"></span>
-      <RaConfirmButton class="ra-btn-secondary is-danger" label="↺ Reset Defaults" question="Really reset?"
+      <RaConfirmButton class="ra-btn ra-btn--secondary is-danger" label="↺ Reset Defaults" question="Really reset?"
         title="Replaces all settings, nodes and wires. Your own equalizer presets and your recordings stay." @confirm="resetAllSettings()" />
     </div>
     <input id="ra-settings-import-input" ref="fileInputRef" type="file" accept=".json,application/json" hidden @change="onFileChange">

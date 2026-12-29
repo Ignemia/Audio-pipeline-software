@@ -4,7 +4,7 @@
 // and whether the list is wider than the box, and then on which side it sticks out.
 import type { Directive } from 'vue';
 
-const FACE_CLASS = 'ra-select-face';
+const FACE_CLASS = 'ra-select__face';
 const OPENS_UP_CLASS = 'is-open-up';
 const WIDER_CLASS = 'is-list-wider';
 const LEFT_CLASS = 'is-list-left';

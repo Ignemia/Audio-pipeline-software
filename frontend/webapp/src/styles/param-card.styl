@@ -62,7 +62,7 @@
 }
 
 // The name alone needs less room above its control than a name with a value below the control
-.ra-node-dialog .ra-param-card:not(:has(.ra-param-card__value)) > .ra-param-card__head > .ra-param-card__name {
+.ra-modal__window--node .ra-param-card:not(:has(.ra-param-card__value)) > .ra-param-card__head > .ra-param-card__name {
   margin-bottom: 4px;
 }
 
@@ -90,7 +90,7 @@
   width: 100%;
 }
 
-.ra-seg-options + .ra-param-card__slider {
+.ra-segments + .ra-param-card__slider {
   margin-top: 18px;
 }
 
@@ -105,7 +105,7 @@
   gap: 14px;
 }
 
-.ra-node-dialog:has(.ra-live-card--aec) .ra-param-grid {
+.ra-modal__window--node:has(.ra-live-card--aec) .ra-param-grid {
   gap: 10px;
 }
 
@@ -140,7 +140,7 @@
   color: var(--status-amber);
 }
 
-.ra-form-hint.ra-param-note {
+.ra-hint.ra-param-note {
   margin-top: 4px;
   line-height: 1.2;
   color: var(--text-dim);
@@ -169,25 +169,25 @@
   height: 100%;
 }
 
-.is-compact .ra-node-dialog .ra-param-card {
+.is-compact .ra-modal__window--node .ra-param-card {
   padding: 6px 12px;
 }
 
-.is-compact .ra-node-dialog .ra-denoise-device > .ra-param-card__head {
+.is-compact .ra-modal__window--node .ra-denoise-device > .ra-param-card__head {
   grid-column: 1;
 }
 
-.is-compact .ra-node-dialog .ra-denoise-device > .ra-param-card__head:first-child {
+.is-compact .ra-modal__window--node .ra-denoise-device > .ra-param-card__head:first-child {
   grid-row: 1;
 }
 
-.is-compact .ra-node-dialog .ra-param-card > .ra-param-card__head > .ra-param-card__name {
+.is-compact .ra-modal__window--node .ra-param-card > .ra-param-card__head > .ra-param-card__name {
   margin-bottom: 4px;
   font-size: 12px;
   line-height: 15px;
 }
 
-.is-compact .ra-node-dialog .ra-denoise-device > .ra-param-card__head--spaced > .ra-param-card__name {
+.is-compact .ra-modal__window--node .ra-denoise-device > .ra-param-card__head--spaced > .ra-param-card__name {
   margin-top: 0;
 }
 
@@ -196,7 +196,7 @@
   line-height: 15px;
 }
 
-.is-compact .ra-node-dialog .ra-param-card > .ra-param-card__head > .ra-param-card__value:not(.ra-vout__status):not(.ra-param-card__value--below) {
+.is-compact .ra-modal__window--node .ra-param-card > .ra-param-card__head > .ra-param-card__value:not(.ra-vout__status):not(.ra-param-card__value--below) {
   position: absolute;
   top: 6px;
   right: 12px;
@@ -206,16 +206,16 @@
   line-height: 15px;
 }
 
-.is-compact .ra-node-dialog .ra-param-card__select {
+.is-compact .ra-modal__window--node .ra-param-card__select {
   height: 28px;
 }
 
-.is-compact .ra-node-dialog .ra-denoise-device > .ra-param-card__head--spaced {
+.is-compact .ra-modal__window--node .ra-denoise-device > .ra-param-card__head--spaced {
   grid-column: 2;
   grid-row: 1;
 }
 
-.is-compact .ra-node-dialog .ra-param-grid {
+.is-compact .ra-modal__window--node .ra-param-grid {
   gap: 6px;
 }
 

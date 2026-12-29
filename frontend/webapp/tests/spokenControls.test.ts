@@ -50,7 +50,7 @@ test('every choice button reports whether it is chosen, and its group says of wh
   const groups = (await openPanels()).flatMap((page) => page.findAll('[role="group"]'));
   assert.ok(groups.length > 25);
   for (const group of groups) {
-    const buttons = group.findAll('.ra-seg-opt-btn');
+    const buttons = group.findAll('.ra-segments__btn');
     assert.ok(group.attr('aria-label'), buttons.map((button) => button.textContent).join());
     assert.deepEqual(buttons.filter((button) => button.attr('aria-pressed') === null).map((button) => button.textContent), []);
     assert.ok(buttons.filter((button) => button.attr('aria-pressed') === 'true').length <= 1, group.attr('aria-label') ?? '');
@@ -64,7 +64,7 @@ test('a press on a choice is taken and shown', async () => {
     label: 'Mode', help: 'comp_detect_mode', value: false, onChange: (value: unknown) => chosen.push(value),
     options: [{ value: true, label: 'On' }, { value: false, label: 'Off' }],
   });
-  const [on, off] = page.findAll('.ra-seg-opt-btn');
+  const [on, off] = page.findAll('.ra-segments__btn');
   assert.deepEqual([on.attr('aria-pressed'), off.attr('aria-pressed')], ['false', 'true']);
   on.fire('click');
   assert.deepEqual(chosen, [true]);

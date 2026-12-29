@@ -15,7 +15,7 @@ const caption = computed(() => {
 </script>
 
 <template>
-  <button class="ra-seg-opt-btn" :disabled="state === 'cancelling'" @click="state === 'running' ? $emit('cancel') : $emit('start')">
+  <button class="ra-segments__btn" :disabled="state === 'cancelling'" @click="state === 'running' ? $emit('cancel') : $emit('start')">
     {{ caption }}
   </button>
 </template>

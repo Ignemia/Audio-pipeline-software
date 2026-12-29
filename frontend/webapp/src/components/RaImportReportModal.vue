@@ -18,7 +18,7 @@ function close(): void {
 <template>
   <RaAppDialog id="ra-import-report-modal" :open="ui.importReportOpen" title-id="ra-import-report-title" title="📥 Settings Import Report"
     close-title="Close" @close="close">
-    <div class="ra-modal-body">
+    <div class="ra-modal__body">
       <div id="ra-import-report-summary" class="ra-import__summary">
         <span v-for="c in chips" :key="c.action" class="ra-import__chip" :class="`ra-import__chip--${c.action}`">
           <span>{{ c.label }}</span><span class="ra-import__chip-count">{{ c.count }}</span>
@@ -48,8 +48,8 @@ function close(): void {
         <div v-else class="ra-import__note">{{ SettingsTransferConstants.TOASTS.reportEmpty }}</div>
       </div>
     </div>
-    <div class="ra-modal-footer">
-      <button class="ra-btn-primary" @click="close">Done</button>
+    <div class="ra-modal__footer">
+      <button class="ra-btn ra-btn--primary" @click="close">Done</button>
     </div>
   </RaAppDialog>
 </template>

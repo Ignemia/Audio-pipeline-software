@@ -51,8 +51,8 @@ function close(): void {
 
 <template>
   <RaAppDialog id="ra-add-virtual-input-modal" :open="outputRouting.addOpen && showsGraph(activeTab)" title-id="ra-add-virtual-input-title"
-    title="＋ Add a New Virtual Input" window-class="ra-modal-window-wide" close-title="Close" @close="close">
-    <div class="ra-modal-body">
+    title="＋ Add a New Virtual Input" window-class="ra-modal__window--wide" close-title="Close" @close="close">
+    <div class="ra-modal__body">
       <div class="ra-vout__notice">
         <b>A "virtual input" is really an OUTPUT device.</b>
         Pick the playback side of a virtual cable, the device that forwards everything it plays into a matching
@@ -80,13 +80,13 @@ function close(): void {
         "Input" instead of "Output". Add it only if you know your driver exposes a matching playback endpoint
         with this exact name.
         <div class="ra-vout__confirm-actions">
-          <button type="button" class="ra-btn-secondary" @click="pendingInput = null">Cancel</button>
-          <button type="button" class="ra-btn-primary ra-btn-danger" :disabled="busy" @click="pick(pendingInput.name)">I know what I'm doing, add it</button>
+          <button type="button" class="ra-btn ra-btn--secondary" @click="pendingInput = null">Cancel</button>
+          <button type="button" class="ra-btn ra-btn--primary ra-btn--danger" :disabled="busy" @click="pick(pendingInput.name)">I know what I'm doing, add it</button>
         </div>
       </div>
     </div>
-    <div class="ra-modal-footer">
-      <button class="ra-btn-secondary" @click="close">Close</button>
+    <div class="ra-modal__footer">
+      <button class="ra-btn ra-btn--secondary" @click="close">Close</button>
     </div>
   </RaAppDialog>
 </template>

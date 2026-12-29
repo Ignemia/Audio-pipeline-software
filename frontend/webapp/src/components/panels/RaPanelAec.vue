@@ -124,7 +124,7 @@ const suppressionSliders = computed(() => [
 
 <template>
   <div class="ra-param-grid">
-    <div v-if="cancelLoop && liveMonitor.monitorEnabled" id="ra-aec-loop-warning" class="ra-aec-loop-warning">
+    <div v-if="cancelLoop && liveMonitor.monitorEnabled" id="ra-aec-loop-warning" class="ra-warning">
       <span><strong>Heads up:</strong> The monitor plays your voice. Through speakers it comes back as echo, so use headphones, or record and listen in Compare.</span>
     </div>
     <RaSubTabs v-if="!adv" :type="type" :adv="adv">

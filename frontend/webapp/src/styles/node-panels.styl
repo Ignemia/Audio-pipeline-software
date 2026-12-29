@@ -105,19 +105,19 @@
   display: block;
 }
 
-.ra-seg-opt-btn.ra-denoise-model__download {
+.ra-segments__btn.ra-denoise-model__download {
   flex: 0 0 auto;
   align-self: flex-start;
   min-width: 110px;
 }
 
-.ra-seg-opt-btn.ra-denoise-device__use {
+.ra-segments__btn.ra-denoise-device__use {
   flex: 0 0 auto;
   margin-top: 6px;
 }
 
 // Speech Gate model card: its notices and the download button sit a little lower
-.ra-node-dialog .ra-param-card > .ra-sgate-model__block {
+.ra-modal__window--node .ra-param-card > .ra-sgate-model__block {
   margin-top: 6px;
 }
 
@@ -205,14 +205,14 @@
 }
 
 // The "keep echo cancelling" bar takes one line, so that the page below it still fits
-.is-compact .ra-node-dialog .ra-aec-solo-guard {
+.is-compact .ra-modal__window--node .ra-aec-solo-guard {
   height: 19px;
   padding: 0 10px;
   font-size: 10px;
   white-space: nowrap;
 }
 
-.is-compact .ra-node-dialog .ra-aec-solo-guard input[type=checkbox] {
+.is-compact .ra-modal__window--node .ra-aec-solo-guard input[type=checkbox] {
   transform: scale(0.75);
 }
 
@@ -223,30 +223,30 @@
 }
 
 // Device and model side by side, and "Use it" beside its text: the card with a suggestion still fits.
-.is-compact .ra-node-dialog .ra-denoise-device {
+.is-compact .ra-modal__window--node .ra-denoise-device {
   display: grid;
   grid-template-columns: 1fr 1fr;
   grid-auto-flow: row dense;
   column-gap: 12px;
 }
 
-.is-compact .ra-node-dialog .ra-denoise-device > * {
+.is-compact .ra-modal__window--node .ra-denoise-device > * {
   grid-column: 1 / -1;
 }
 
-.is-compact .ra-node-dialog .ra-denoise-device > select {
+.is-compact .ra-modal__window--node .ra-denoise-device > select {
   grid-column: 1;
   grid-row: 2;
 }
 
-.is-compact .ra-node-dialog .ra-denoise-device > .ra-denoise-device__model {
+.is-compact .ra-modal__window--node .ra-denoise-device > .ra-denoise-device__model {
   grid-column: 2;
 }
 
-.is-compact .ra-node-dialog .ra-denoise-device .ra-denoise-device__tip {
+.is-compact .ra-modal__window--node .ra-denoise-device .ra-denoise-device__tip {
   ra-flex-row(8px)
 }
 
-.is-compact .ra-node-dialog .ra-denoise-device .ra-denoise-device__use {
+.is-compact .ra-modal__window--node .ra-denoise-device .ra-denoise-device__use {
   margin-top: 0;
 }

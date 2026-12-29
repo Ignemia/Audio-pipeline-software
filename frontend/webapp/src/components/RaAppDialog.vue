@@ -22,11 +22,11 @@ useDialogFocus(dialog, () => props.open);
 </script>
 
 <template>
-  <div class="ra-modal-overlay" :class="{ 'is-open': open }">
-    <div :id="windowId" ref="dialog" class="ra-modal-window" :class="windowClass" role="dialog" aria-modal="true" :aria-labelledby="titleId" tabindex="-1">
-      <div class="ra-modal-header" :class="headerClass">
+  <div class="ra-modal" :class="{ 'is-open': open }">
+    <div :id="windowId" ref="dialog" class="ra-modal__window" :class="windowClass" role="dialog" aria-modal="true" :aria-labelledby="titleId" tabindex="-1">
+      <div class="ra-modal__header" :class="headerClass">
         <slot name="heading">
-          <div :id="titleId" class="ra-modal-title">{{ title }}</div>
+          <div :id="titleId" class="ra-modal__title">{{ title }}</div>
         </slot>
         <RaDialogCloseButton :title="closeTitle" @click="emit('close')" />
       </div>

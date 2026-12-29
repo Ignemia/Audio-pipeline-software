@@ -16,7 +16,7 @@ function showChosen(select: HTMLSelectElement): void {
 </script>
 
 <template>
-  <select v-if="isTightDialog" v-select-face class="ra-preset-select ra-voice-presets__hidden" value=""
+  <select v-if="isTightDialog" v-select-face class="ra-preset-bar__select ra-voice-presets__hidden" value=""
     :aria-label="PRESET_TEXT.showHidden" :disabled="busy" @input.stop @change.stop="showChosen($event.target as HTMLSelectElement)">
     <option value="">{{ PRESET_TEXT.hiddenCount }}: {{ items.length }}</option>
     <option v-for="item in items" :key="item.id" :value="item.id">{{ item.title }}</option>

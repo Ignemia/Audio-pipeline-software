@@ -31,15 +31,15 @@ function onMicChange(ev: Event): void {
 </script>
 
 <template>
-  <div class="ra-form-group">
-    <label class="ra-form-label" for="ra-cfg-mic">Microphone</label>
-    <select v-select-face id="ra-cfg-mic" class="ra-form-select" :value="settingsDraft.mic" @change="onMicChange">
+  <div class="ra-field">
+    <label class="ra-field__label" for="ra-cfg-mic">Microphone</label>
+    <select v-select-face id="ra-cfg-mic" class="ra-select" :value="settingsDraft.mic" @change="onMicChange">
       <option v-for="o in micOptions" :key="o.value" :value="o.value">{{ o.label }}</option>
     </select>
   </div>
-  <div class="ra-form-group">
-    <label class="ra-form-label" for="ra-cfg-phones">Where You Hear Yourself</label>
-    <select v-select-face id="ra-cfg-phones" v-model="settingsDraft.monitorChoice" class="ra-form-select">
+  <div class="ra-field">
+    <label class="ra-field__label" for="ra-cfg-phones">Where You Hear Yourself</label>
+    <select v-select-face id="ra-cfg-phones" v-model="settingsDraft.monitorChoice" class="ra-select">
       <optgroup label="Through this browser page">
         <option v-for="o in browserMonitorOptions" :key="o.value.device" :value="o.value">{{ o.label }}</option>
       </optgroup>
@@ -47,17 +47,17 @@ function onMicChange(ev: Event): void {
         <option v-for="o in serverMonitorOptions" :key="o.value.device" :value="o.value">{{ o.label }}</option>
       </optgroup>
     </select>
-    <div v-if="isServerChoice" class="ra-form-hint">
+    <div v-if="isServerChoice" class="ra-hint">
       The app plays the monitor straight into this device, with lower latency and no browser tab needed.
       The headphones button in the graph view still switches it on and off.
     </div>
-    <div v-else-if="!monitorOutput.routingSupported" class="ra-form-hint">
+    <div v-else-if="!monitorOutput.routingSupported" class="ra-hint">
       Choosing a monitor device needs Chrome or Edge. This browser plays the monitor on the OS default output.
     </div>
-    <div v-else-if="monitorOutput.labelsHidden" class="ra-form-hint">
+    <div v-else-if="monitorOutput.labelsHidden" class="ra-hint">
       The browser hides device names until this page has microphone permission. The app still captures your mic;
       the page only asks so it can list outputs.
-      <button type="button" class="ra-btn-secondary" @click="grantMonitorOutputLabels()">Show device names</button>
+      <button type="button" class="ra-btn ra-btn--secondary" @click="grantMonitorOutputLabels()">Show device names</button>
     </div>
   </div>
 </template>

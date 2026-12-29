@@ -10,10 +10,6 @@
   letter-spacing: var(--tracking-title);
 }
 
-.ra-node-overlay.is-compact {
-  letter-spacing: var(--tracking-title);
-}
-
 .ra-window-titlebar {
   padding: 0 6px 0 var(--page-pad);
   background: var(--bg-bar);
@@ -359,32 +355,4 @@
 
 .ra-test-bar__btn:hover {
   color: var(--text-primary);
-}
-
-.ra-choice-row__btn:hover {
-  color: var(--text-primary);
-}
-
-.ra-choice-row {
-  display: flex;
-  gap: 4px;
-}
-
-// On a track, as on the Settings page: one pill with equally wide choices in it.
-.ra-choice-row--track {
-  gap: 0;
-  padding: 2px;
-  border: 1px solid transparent;
-  border-radius: var(--radius-pill);
-  background: var(--bg-control);
-}
-
-.ra-choice-row--track .ra-choice-row__btn {
-  width: 104px;
-  background: transparent;
-}
-
-.ra-choice-row__btn.is-active {
-  background: var(--accent);
-  color: var(--text-on-tile);
 }

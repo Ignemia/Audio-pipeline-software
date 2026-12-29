@@ -30,7 +30,7 @@ const emit = defineEmits<{ change: [value: Value] }>();
       <span class="ra-param-card__name"><span>{{ label }}</span><RaHelpBtn :help-key="help" /></span>
       <span v-if="text !== undefined" :id="textId" class="ra-param-card__value" :class="{ 'ra-param-card__value--below': isTextBelow }">{{ text }}</span>
     </div>
-    <RaChoiceRow class="ra-seg-options" :class="layout && `ra-seg-options--${layout}`" button-class="ra-seg-opt-btn" :aria-label="label"
+    <RaChoiceRow class="ra-segments" :class="layout && `ra-segments--${layout}`" button-class="ra-segments__btn" :aria-label="label"
       :options="options" :value="value" :is-two-line="isTwoLine" @change="emit('change', $event)" />
     <slot />
   </div>

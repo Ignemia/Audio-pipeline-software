@@ -75,8 +75,8 @@ async function submitName(title: string): Promise<void> {
 <template>
   <div class="ra-voice-presets">
     <div class="ra-voice-presets__row">
-      <label class="ra-preset-bar-label" for="ra-eq-preset-select">Preset:</label>
-      <select v-select-face id="ra-eq-preset-select" class="ra-preset-select ra-voice-presets__select" :value="selected"
+      <label class="ra-preset-bar__label" for="ra-eq-preset-select">Preset:</label>
+      <select v-select-face id="ra-eq-preset-select" class="ra-preset-bar__select ra-voice-presets__select" :value="selected"
         :title="listTitle" :disabled="!options" @change.stop="choosePreset(($event.target as HTMLSelectElement).value)">
         <option v-if="!active" value="">{{ placeholder }}</option>
         <template v-if="options">
@@ -93,9 +93,9 @@ async function submitName(title: string): Promise<void> {
 
       <div v-if="active && active.pitches.length" class="ra-voice-presets__pitch" role="group"
         aria-labelledby="ra-eq-preset-pitch-label" :title="PRESET_TEXT.pitchHint">
-        <span id="ra-eq-preset-pitch-label" class="ra-preset-bar-label">{{ PRESET_TEXT.pitchLabel }}:</span>
-        <div class="ra-mode-switch-wrap">
-          <button v-for="pitch in active.pitches" :key="pitch" type="button" class="ra-mode-switch-btn"
+        <span id="ra-eq-preset-pitch-label" class="ra-preset-bar__label">{{ PRESET_TEXT.pitchLabel }}:</span>
+        <div class="ra-mode-switch">
+          <button v-for="pitch in active.pitches" :key="pitch" type="button" class="ra-mode-switch__btn"
             :class="{ 'is-active': active.pitch === pitch }" :aria-pressed="active.pitch === pitch" @click="choosePitch(pitch)">
             {{ pitchLabel(active.id, pitch) }}
           </button>

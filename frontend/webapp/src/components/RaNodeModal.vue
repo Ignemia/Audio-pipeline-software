@@ -72,29 +72,29 @@ const MODE_TABS: readonly TabItem<ConfigMode>[] = [
 </script>
 
 <template>
-  <RaAppDialog id="ra-node-modal" class="ra-node-overlay" :class="{ 'is-compact': isTightDialog }" :open="isOpen" title-id="ra-popup-node-title"
-    window-id="ra-node-modal-window" :window-class="{ 'ra-node-dialog': true, 'ra-modal-window-wide': Boolean(entry?.isWide) }"
+  <RaAppDialog id="ra-node-modal" class="ra-modal--node" :class="{ 'is-compact': isTightDialog }" :open="isOpen" title-id="ra-popup-node-title"
+    window-id="ra-node-modal-window" :window-class="{ 'ra-modal__window--node': true, 'ra-modal__window--wide': Boolean(entry?.isWide) }"
     :header-class="{ 'has-spectrum-switch': Boolean(entry?.headerExtras) }" close-title="Cancel changes" @close="cancelNodePopup()">
     <template #heading>
-      <div class="ra-modal-title-left">
-        <span id="ra-popup-node-title" class="ra-modal-title">{{ popupTitle() }}</span>
-        <button id="ra-popup-bypass-btn" class="ra-btn-bypass-badge" :class="{ 'is-bypassed': popup.tempState?.bypassed }"
+      <div class="ra-modal__title-group">
+        <span id="ra-popup-node-title" class="ra-modal__title">{{ popupTitle() }}</span>
+        <button id="ra-popup-bypass-btn" class="ra-modal__bypass" :class="{ 'is-bypassed': popup.tempState?.bypassed }"
           role="switch" aria-label="Node" :aria-checked="!popup.tempState?.bypassed" @click="togglePopupBypass()">
           {{ popup.tempState?.bypassed ? 'Off' : 'On' }}
         </button>
-        <button id="ra-popup-rec-btn" class="ra-live-pill-btn ra-live-rec-btn ra-popup-rec-btn" :class="{ 'is-recording': recording.isRecording }"
+        <button id="ra-popup-rec-btn" class="ra-pill-btn ra-pill-btn--record" :class="{ 'is-recording': recording.isRecording }"
           title="Record Raw Mic vs. this monitored node without leaving the popup" @click="toggleRecord()">
-          <span class="ra-rec-dot"></span>
+          <span class="ra-pill-btn__dot"></span>
           <span id="ra-popup-rec-label">{{ popupRecordLabel }}</span>
         </button>
-        <a id="ra-popup-review-btn" class="ra-live-pill-btn ra-live-review-link ra-popup-review-link" :href="reviewHref" title="Open in Compare: hear before and after the filters">Compare ↗</a>
+        <a id="ra-popup-review-btn" class="ra-pill-btn ra-pill-btn--review" :href="reviewHref" title="Open in Compare: hear before and after the filters">Compare ↗</a>
         <component :is="entry.headerExtras" v-if="entry?.headerExtras" />
       </div>
     </template>
 
     <RaTabRow id="ra-popup-mode-toggle" class="ra-mode-tabs" aria-label="Detail level" :tabs="MODE_TABS" :active="popup.configMode" tab-class="ra-mode-tab" @select="setNodeConfigMode" />
 
-    <div id="ra-popup-node-body" class="ra-modal-body" role="tabpanel" :aria-labelledby="isAdv ? 'ra-btn-mode-adv' : 'ra-btn-mode-basic'" @input="onPopupBodyMutated()" @change="onPopupBodyMutated()">
+    <div id="ra-popup-node-body" class="ra-modal__body" role="tabpanel" :aria-labelledby="isAdv ? 'ra-btn-mode-adv' : 'ra-btn-mode-basic'" @input="onPopupBodyMutated()" @change="onPopupBodyMutated()">
       <template v-if="popup.nodeType && popup.tempState && entry">
         <!-- Not keyed: an open name field stays when a preset or the mode redraws the panel. -->
         <component :is="entry.presetBar" v-if="entry.presetBar" :state="popup.tempState" :adv="isAdv" />
@@ -109,9 +109,9 @@ const MODE_TABS: readonly TabItem<ConfigMode>[] = [
       </template>
     </div>
 
-    <div class="ra-modal-footer">
-      <button type="button" class="ra-btn-secondary" @click="cancelNodePopup()">Cancel</button>
-      <button type="button" class="ra-btn-primary" :disabled="entry?.isBusy?.()" @click="applyNodePopup()">OK</button>
+    <div class="ra-modal__footer">
+      <button type="button" class="ra-btn ra-btn--secondary" @click="cancelNodePopup()">Cancel</button>
+      <button type="button" class="ra-btn ra-btn--primary" :disabled="entry?.isBusy?.()" @click="applyNodePopup()">OK</button>
     </div>
   </RaAppDialog>
 </template>

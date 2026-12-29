@@ -15,7 +15,7 @@ const isCut = computed(() => computeMasterWiredNodeIds().length === 0);
   <div class="ra-voice-cut" role="status">
     <div v-if="isCut" class="ra-voice-cut__note">
       <span>{{ VOICE_CUT_TEXT }}</span>
-      <RaConfirmButton class="ra-btn-secondary" :label="GRAPH_TOOL_LABELS.resetWiring" :question="RESET_WIRING_QUESTION" :title="RESET_WIRING_LOSS" @confirm="resetDefaultWiring()" />
+      <RaConfirmButton class="ra-btn ra-btn--secondary" :label="GRAPH_TOOL_LABELS.resetWiring" :question="RESET_WIRING_QUESTION" :title="RESET_WIRING_LOSS" @confirm="resetDefaultWiring()" />
     </div>
   </div>
 </template>

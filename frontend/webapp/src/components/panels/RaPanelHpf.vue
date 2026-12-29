@@ -74,7 +74,7 @@ watch(() => [settings.value.cutoff, settings.value.slope, settings.value.qFactor
         <div class="ra-param-card__head">
           <span class="ra-param-card__name"><span>Filter Slope</span><RaHelpBtn help-key="hpf_slope" /></span>
         </div>
-        <select v-select-face aria-label="Filter Slope" class="ra-form-select" @change="nodeState.slope = inputValue($event)">
+        <select v-select-face aria-label="Filter Slope" class="ra-select" @change="nodeState.slope = inputValue($event)">
           <option v-for="o in SLOPES" :key="o.value" :value="o.value" :selected="settings.slope === o.value">{{ o.label }}</option>
         </select>
       </div>

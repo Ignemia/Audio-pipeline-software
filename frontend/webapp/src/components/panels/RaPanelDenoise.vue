@@ -71,7 +71,7 @@ function setPreset(id: DenoisePresetId | 'custom'): void {
           step: 1, text: denoiseStrengthText(limit)
         }" @change="setLimit($event)">
           <template #above>
-            <RaChoiceRow class="ra-seg-options" button-class="ra-seg-opt-btn" aria-label="Strength" :options="STRENGTH_CHOICES"
+            <RaChoiceRow class="ra-segments" button-class="ra-segments__btn" aria-label="Strength" :options="STRENGTH_CHOICES"
               :value="settings.preset" @change="setPreset($event)" />
           </template>
         </RaParamSlider>
@@ -85,9 +85,9 @@ function setPreset(id: DenoisePresetId | 'custom'): void {
             <input id="ra-chk-denoise-priority" type="checkbox" :checked="priorityOn" @change="applyPopupToggle('gpuPriority', ($event.target as HTMLInputElement).checked ? 'on' : 'off')">
             <span>Prioritize denoise on GPU scheduler</span>
           </label>
-          <div v-if="settings.gpuPriority === 'auto'" id="ra-denoise-priority-why" class="ra-form-hint">{{ priorityWhy(demanding) }}</div>
-          <div id="ra-denoise-priority-effect" class="ra-form-hint">{{ priorityEffect(priorityOn) }}</div>
-          <div v-if="priorityRefused" id="ra-denoise-priority-refused" class="ra-form-hint" :title="priorityRefused">Windows did not allow this, so your game goes first.</div>
+          <div v-if="settings.gpuPriority === 'auto'" id="ra-denoise-priority-why" class="ra-hint">{{ priorityWhy(demanding) }}</div>
+          <div id="ra-denoise-priority-effect" class="ra-hint">{{ priorityEffect(priorityOn) }}</div>
+          <div v-if="priorityRefused" id="ra-denoise-priority-refused" class="ra-hint" :title="priorityRefused">Windows did not allow this, so your game goes first.</div>
         </div>
         <template v-if="adv">
           <RaParamChoice label="When the PC can't keep up" help="denoise_fail"

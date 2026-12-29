@@ -51,7 +51,7 @@ const reactionLabel = computed(() => reactionText(reactionMode.value, release.va
       </template>
       <template #main>
         <RaParamSlider :slider="ceilingSlider" @change="handleLimiterCeiling($event)">
-          <RaChoiceRow class="ra-target-vol-pills ra-target-vol-pills--grid" button-class="ra-seg-opt-btn ra-seg-opt-btn--tinted" is-two-line
+          <RaChoiceRow class="ra-target-volumes ra-target-volumes--grid" button-class="ra-segments__btn ra-segments__btn--tinted" is-two-line
             aria-label="Maximum Scream Ceiling" :options="LimiterPresetUiCatalog.CEILING_CHIPS" :value="ceil" @change="handleLimiterCeiling($event)" />
         </RaParamSlider>
         <div class="ra-param-card">
@@ -59,9 +59,9 @@ const reactionLabel = computed(() => reactionText(reactionMode.value, release.va
             <span class="ra-param-card__name"><span>Yell Clamp Reaction &amp; Recovery</span><RaHelpBtn help-key="lim_reaction" /></span>
             <span id="ra-val-lim-reaction" class="ra-param-card__value ra-param-card__value--below">{{ reactionLabel }}</span>
           </div>
-          <RaChoiceRow class="ra-lim-reaction-group" button-class="ra-seg-opt-btn ra-seg-opt-btn--tinted" is-two-line
+          <RaChoiceRow class="ra-limiter-reaction" button-class="ra-segments__btn ra-segments__btn--tinted" is-two-line
             aria-label="Yell Clamp Reaction &amp; Recovery" :options="REACTION_CHOICES" :value="reactionMode" @change="setLimiterReaction($event)" />
-          <div class="ra-form-hint ra-param-note">
+          <div class="ra-hint ra-param-note">
             {{ reactionMode === LimiterUiConstants.REACTION_FAST ? 'Instantly resets after a loud yell so following quiet words are not swallowed.' : 'Gently fades out after sustained loud speech for seamless radio tone.' }}
           </div>
         </div>

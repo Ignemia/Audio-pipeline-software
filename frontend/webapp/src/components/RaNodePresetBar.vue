@@ -10,9 +10,9 @@ const active = computed(() => (props.state._activePreset ? String(props.state._a
 </script>
 
 <template>
-  <div v-if="dict" class="ra-node-preset-bar">
-    <span class="ra-preset-bar-label">Preset:</span>
-    <select v-select-face aria-label="Preset" class="ra-preset-select" :value="active" @change="applyNodePreset(($event.target as HTMLSelectElement).value)">
+  <div v-if="dict" class="ra-preset-bar">
+    <span class="ra-preset-bar__label">Preset:</span>
+    <select v-select-face aria-label="Preset" class="ra-preset-bar__select" :value="active" @change="applyNodePreset(($event.target as HTMLSelectElement).value)">
       <option value="" disabled>Custom</option>
       <option v-for="(p, k) in dict" :key="k" :value="k">{{ p.label }}</option>
     </select>

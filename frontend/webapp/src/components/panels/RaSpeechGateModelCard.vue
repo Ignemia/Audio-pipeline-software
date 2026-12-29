@@ -43,19 +43,19 @@ usePolling(refreshModel, MODEL_POLL_MS);
         {{ stateText }}
       </span>
     </div>
-    <div v-if="speechGateModel.known && !ready" class="ra-aec-loop-warning ra-sgate-model__block">
+    <div v-if="speechGateModel.known && !ready" class="ra-warning ra-sgate-model__block">
       <span>{{ missingText }}</span>
     </div>
-    <div v-if="speechGateModel.known && (!ready || status.state === 'failed')" class="ra-seg-options ra-sgate-model__block">
+    <div v-if="speechGateModel.known && (!ready || status.state === 'failed')" class="ra-segments ra-sgate-model__block">
       <RaModelDownloadButton id="ra-btn-sgate-model-download" :state="status.state" label="Download Silero Model" retry-label="Retry Download" @start="startModelDownload" @cancel="cancelModelDownload" />
     </div>
-    <div v-if="status.state === 'failed' && status.error" id="ra-sgate-model-error" class="ra-aec-loop-warning ra-sgate-model__block">
+    <div v-if="status.state === 'failed' && status.error" id="ra-sgate-model-error" class="ra-warning ra-sgate-model__block">
       <span>Download failed: {{ status.error }}</span>
     </div>
-    <div v-else-if="speechGateModel.message" class="ra-aec-loop-warning ra-sgate-model__block">
+    <div v-else-if="speechGateModel.message" class="ra-warning ra-sgate-model__block">
       <span>{{ speechGateModel.message }}</span>
     </div>
-    <div v-else-if="status.state === 'done' && ready && !status.loaded" id="ra-sgate-model-not-loaded" class="ra-aec-loop-warning ra-sgate-model__block">
+    <div v-else-if="status.state === 'done' && ready && !status.loaded" id="ra-sgate-model-not-loaded" class="ra-warning ra-sgate-model__block">
       <span>Downloaded, but not in use yet: {{ status.error || 'restart the app to load it' }}</span>
     </div>
     <div v-else-if="status.state === 'done' && ready" class="ra-sgate-model__done">

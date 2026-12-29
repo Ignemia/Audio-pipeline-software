@@ -43,8 +43,8 @@ const panelOf = (id: SettingsSection): Record<string, string> => tabPanelAttrs(h
         :value="settingsDraft.mode" @change="selectGlobalMode" />
       <div class="ra-settings__top-save">
         <span id="ra-settings-save-hint" class="ra-settings__top-hint">OK saves your settings changes. Cancel discards them.</span>
-        <button type="button" class="ra-btn-secondary" @click="discardSettings()">Cancel</button>
-        <button type="button" class="ra-btn-primary" :disabled="!ui.hasSettingsDraft" @click="saveSettings()">OK</button>
+        <button type="button" class="ra-btn ra-btn--secondary" @click="discardSettings()">Cancel</button>
+        <button type="button" class="ra-btn ra-btn--primary" :disabled="!ui.hasSettingsDraft" @click="saveSettings()">OK</button>
       </div>
     </div>
     <div v-if="isAdvanced" class="ra-vout__notice ra-settings__notice" role="status">

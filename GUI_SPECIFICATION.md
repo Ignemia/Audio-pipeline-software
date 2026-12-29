@@ -380,7 +380,7 @@ Implemented across M08–M09 to turn the interactive mockup into a live hardware
   - Is in the default chain, after the Noise Gate ([`DSP_SPECIFICATION.md`](./DSP_SPECIFICATION.md) section 3), and is unlocked under `--test-env` too. Removing it cleanly re-bridges `src -> dst`; adding it again auto-splices `src -> aec -> dst`.
   - **Basic Mode**: Primary *"Echo Cancelling"* toggle, Speaker Loopback Reference Device picker (`GET /api/devices` `playback_outputs`), *"Echo Cancelling Strength"* (`0–100%`), and toggleable *"Room Echo / Dereverb"* (`dereverbStrength`).
   - **Advanced Mode**: Full parameter grid (`tailMs`, `delayMode` Auto/Manual, `manualDelayMs`, `stepSize`, `dtdSensitivity`, `resDepthDb`, `gainFloorDb`, `divergenceGuard`, `roomRt60Ms`, `earlyReflectMs`).
-  - **Diagnostics, Feedback Safety & Built-In Test Burst**: Live telemetry card (Loopback dBFS + `LOOP ACTIVE` LED, Auto Delay + `LOCKED`, `ERLE dB`, `Double-Talk` protection pill, Room Dereverb dB), amber browser-monitor self-loopback warning banner (`.ra-aec-loop-warning`), and **`AecEchoTestBurstPlayer`** button (`2.5 s` alignment chirp + modulated speech-band speaker burst that temporarily pauses browser headphone monitoring to avoid howl).
+  - **Diagnostics, Feedback Safety & Built-In Test Burst**: Live telemetry card (Loopback dBFS + `LOOP ACTIVE` LED, Auto Delay + `LOCKED`, `ERLE dB`, `Double-Talk` protection pill, Room Dereverb dB), amber browser-monitor self-loopback warning banner (`.ra-warning`), and **`AecEchoTestBurstPlayer`** button (`2.5 s` alignment chirp + modulated speech-band speaker burst that temporarily pauses browser headphone monitoring to avoid howl).
 
 ---
 
@@ -389,7 +389,7 @@ Implemented across M08–M09 to turn the interactive mockup into a live hardware
 The **Where You Hear Yourself** dropdown on the Settings page (`#ra-page-settings`) chooses where the live browser monitor plays.
 
 - **Options**: first `This page (the speakers Windows is using)` (saved as an empty name, the default), then every `audiooutput` device from `navigator.mediaDevices.enumerateDevices()` except Chromium's `default` / `communications` aliases. A saved device that is absent stays listed as `<name> (not connected)` or `<name> (names hidden)`.
-- **Device names**: Chromium hides output names until the page has microphone permission (the server, not the page, captures the mic). A `.ra-form-hint` note with a **Show device names** button then appears; the click calls `getUserMedia({ audio: true })` once and stops the tracks at once. The prompt never appears without that click.
+- **Device names**: Chromium hides output names until the page has microphone permission (the server, not the page, captures the mic). A `.ra-hint` note with a **Show device names** button then appears; the click calls `getUserMedia({ audio: true })` once and stops the tracks at once. The prompt never appears without that click.
 - **Apply**: **OK** stores the device **label**, or an empty text for the default output, in `phones` / `monitor_device_name` (settings that still hold the old text `Browser Page Output (OS Default)` read as the default) and calls `applyMonitorOutput()` (`wsMonitorOutput.ts`), which resolves the label to the browser `deviceId` and calls `BrowserAudioMonitorPlayer.setOutputDevice()` (`AudioContext.setSinkId()`), live if Monitor is on, otherwise on the next start. The label is re-applied on settings load, import, reset and every `devicechange`.
 - **Fallbacks**: a missing device or a rejected `setSinkId` plays on the OS default with one toast. Browsers without `AudioContext.setSinkId` (Firefox, Safari) or non-secure origins disable the dropdown with a note.
 - **Monitor toast**: `🎧 Live browser monitoring active (48 kHz mono → <device>)` names the routed device.
@@ -434,7 +434,7 @@ the settings-file surface. It shows the resolved `settings.json` path in `#ra-se
 before). An offline page therefore never issues a doomed request and never fabricates a file.
 
 **Import report dialog** (`#ra-import-report-modal`, `RaImportReportModal.vue`, in the
-shared `.ra-modal-overlay` / `.ra-modal-window` scaffold — there is no second dialog framework):
+shared `.ra-modal` / `.ra-modal__window` scaffold — there is no second dialog framework):
 
 - **Action chips** (`#ra-import-report-summary`): `Applied` / `Clamped` / `Rejected` / `Skipped` with live counts,
   styled by `.ra-import__chip--<action>` (emerald / amber / crimson / cyan). Order and labels come from

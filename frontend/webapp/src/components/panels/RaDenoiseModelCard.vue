@@ -30,15 +30,15 @@ function buttonLabel(title: string, state: DownloadState): string {
       <span v-if="model.installed" :id="`ra-denoise-model-${model.id}`" class="ra-param-card__value">Installed</span>
       <RaModelDownloadButton v-else :id="`ra-btn-denoise-download-${model.id}`" class="ra-denoise-model__download" :aria-label="buttonLabel(model.title, model.state)" :state="model.state" @start="startDenoiseDownload(model.id)" @cancel="cancelDenoiseDownload(model.id)" />
     </div>
-    <div v-if="failed.length" class="ra-aec-loop-warning">
+    <div v-if="failed.length" class="ra-warning">
       <span><span v-for="line in failed" :key="line" class="ra-denoise-model__failed">{{ line }}</span></span>
     </div>
-    <div v-if="denoiseStore.message" class="ra-aec-loop-warning"><span>{{ denoiseStore.message }}</span></div>
-    <div v-if="showsNpuCommand" id="ra-denoise-npu-install" class="ra-form-hint">
+    <div v-if="denoiseStore.message" class="ra-warning"><span>{{ denoiseStore.message }}</span></div>
+    <div v-if="showsNpuCommand" id="ra-denoise-npu-install" class="ra-hint">
       {{ NPU_HINT_RUN_COMMAND }}
       <div class="ra-command">{{ status?.npu.install_command }}</div>
     </div>
-    <div v-if="status && fitting.includes('inworld')" id="ra-denoise-inworld-row" class="ra-form-hint">
+    <div v-if="status && fitting.includes('inworld')" id="ra-denoise-inworld-row" class="ra-hint">
       <strong>Inworld</strong> · {{ inworldLine(status) }}
       <div v-if="!status.inworld.installed && status.inworld.install_command" class="ra-command">{{ status.inworld.install_command }}</div>
     </div>

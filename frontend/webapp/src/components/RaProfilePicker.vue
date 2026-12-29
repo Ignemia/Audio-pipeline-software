@@ -25,8 +25,8 @@ watch(() => profileStore.open, (open) => {
 <template>
   <RaAppDialog id="ra-profile-modal" :open="profileStore.open" title-id="ra-profile-title" title="What do you mostly do?"
     close-title="Keep my settings" @close="skipProfiles()">
-    <div class="ra-modal-body ra-profile-body">
-      <div class="ra-form-hint">Your answer sets up the whole chain. It replaces the nodes and their settings; your sound devices and noise removal model stay. You can change everything later.</div>
+    <div class="ra-modal__body ra-modal__body--profile">
+      <div class="ra-hint">Your answer sets up the whole chain. It replaces the nodes and their settings; your sound devices and noise removal model stay. You can change everything later.</div>
       <div class="ra-mode-cards">
         <div
           v-for="item in profileStore.profiles"
@@ -45,22 +45,22 @@ watch(() => profileStore.open, (open) => {
             <span class="ra-mode-card__title">{{ item.title }}</span>
             <span class="ra-mode-card__radio"><span class="ra-mode-card__radio-dot"></span></span>
           </div>
-          <div class="ra-form-hint">{{ item.text }}</div>
+          <div class="ra-hint">{{ item.text }}</div>
         </div>
       </div>
-      <label v-if="profile?.asks_for_earbuds" class="ra-form-label ra-check-row">
+      <label v-if="profile?.asks_for_earbuds" class="ra-field__label ra-check-row">
         <input id="ra-chk-profile-earbuds" v-model="earbuds" type="checkbox">
         <span>I use earbuds or headphones, so no echo has to be removed</span>
       </label>
-      <div v-if="micHint" id="ra-profile-mic-hint" class="ra-aec-loop-warning"><span>{{ LOW_QUALITY_MIC_HINT }}</span></div>
-      <div v-if="isDone && engineHealth.voiceDelayMs > 0" id="ra-profile-delay" class="ra-form-hint">
+      <div v-if="micHint" id="ra-profile-mic-hint" class="ra-warning"><span>{{ LOW_QUALITY_MIC_HINT }}</span></div>
+      <div v-if="isDone && engineHealth.voiceDelayMs > 0" id="ra-profile-delay" class="ra-hint">
         Your voice now comes {{ voiceDelayText(engineHealth.voiceDelayMs) }} later. {{ OBS_DELAY_HINT }}
         <template v-if="outputRouting.master?.state !== 'streaming'">{{ NO_STREAM_HINT }}</template>
       </div>
     </div>
-    <div class="ra-modal-footer">
-      <button id="ra-btn-profile-keep" class="ra-btn-secondary" @click="skipProfiles()">{{ isDone ? 'Close' : 'Keep my settings' }}</button>
-      <button id="ra-btn-profile-apply" class="ra-btn-primary" :disabled="!profile || profileStore.busy" @click="applyProfile(chosen, earbuds)">Set up my microphone</button>
+    <div class="ra-modal__footer">
+      <button id="ra-btn-profile-keep" class="ra-btn ra-btn--secondary" @click="skipProfiles()">{{ isDone ? 'Close' : 'Keep my settings' }}</button>
+      <button id="ra-btn-profile-apply" class="ra-btn ra-btn--primary" :disabled="!profile || profileStore.busy" @click="applyProfile(chosen, earbuds)">Set up my microphone</button>
     </div>
   </RaAppDialog>
 </template>

@@ -18,9 +18,9 @@ function selectBufferPreset(samples: number): void {
 </script>
 
 <template>
-  <div class="ra-form-group">
+  <div class="ra-field">
     <div class="ra-buffer__header">
-      <label class="ra-form-label" for="ra-cfg-buffer">Buffer Size (Latency)</label>
+      <label class="ra-field__label" for="ra-cfg-buffer">Buffer Size (Latency)</label>
       <span class="ra-buffer__badge">
         {{ activeBufferOption.samples }} samples · {{ activeBufferOption.latencyMs }} · {{ activeBufferOption.tier }}
       </span>

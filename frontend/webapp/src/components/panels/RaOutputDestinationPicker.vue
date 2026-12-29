@@ -72,9 +72,9 @@ usePolling(refreshOutputRouting, OUTPUT_ROUTING_POLL_MS, () => connection.online
       <option v-for="o in options" :key="o.value" :value="o.value">{{ o.label }}</option>
     </select>
     <div class="ra-vout__row">
-      <button type="button" class="ra-btn-secondary ra-vout__add" :disabled="!connection.online" @click="outputRouting.addOpen = true">＋ Add a new virtual input…</button>
-      <button id="ra-output-dest-refresh" type="button" class="ra-btn-secondary ra-vout__add" title="Look for devices that were connected after the app started. Audio pauses for a moment." :disabled="!connection.online || refreshing" @click="refresh">{{ refreshing ? 'Refreshing…' : '↻ Refresh devices' }}</button>
-      <button v-if="canReconnect" id="ra-output-dest-reconnect" type="button" class="ra-btn-secondary ra-vout__add" :disabled="!connection.online" @click="reconnect">↻ Reconnect</button>
+      <button type="button" class="ra-btn ra-btn--secondary ra-vout__add" :disabled="!connection.online" @click="outputRouting.addOpen = true">＋ Add a new virtual input…</button>
+      <button id="ra-output-dest-refresh" type="button" class="ra-btn ra-btn--secondary ra-vout__add" title="Look for devices that were connected after the app started. Audio pauses for a moment." :disabled="!connection.online || refreshing" @click="refresh">{{ refreshing ? 'Refreshing…' : '↻ Refresh devices' }}</button>
+      <button v-if="canReconnect" id="ra-output-dest-reconnect" type="button" class="ra-btn ra-btn--secondary ra-vout__add" :disabled="!connection.online" @click="reconnect">↻ Reconnect</button>
       <span v-if="outputRouting.virtualOutputs.length === 0 && !isMissing" class="ra-vout__hint">{{ noCableText() }}</span>
     </div>
     <div v-if="isMissing" class="ra-vout__hint">Nothing is being sent. Connect the device, then press “↻ Refresh devices”.</div>

@@ -31,42 +31,6 @@
   animation: recPulse 1s infinite alternate;
 }
 
-.ra-live-pill-btn {
-  border: 1px solid var(--border);
-  font-weight: 600;
-  color: var(--text-main);
-  cursor: pointer;
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  text-decoration: none;
-  transition: all 0.15s ease;
-}
-
-.ra-live-pill-btn:hover {
-  color: var(--text-on-accent);
-  background: token-mix('bg-control', 95%);
-}
-
-.ra-live-rec-btn .ra-rec-dot {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: var(--status-danger);
-  display: inline-block;
-}
-
-.ra-live-rec-btn.is-recording {
-  background: token-mix('status-danger', 22%);
-  border-color: var(--status-danger);
-  color: var(--text-primary);
-  box-shadow: 0 0 14px token-mix('status-danger', 45%);
-}
-
-.ra-live-rec-btn.is-recording .ra-rec-dot {
-  animation: recPulse 0.8s infinite alternate;
-}
-
 @keyframes recPulse {
   from { opacity: 0.45; transform: scale(0.9); }
   to { opacity: 1; transform: scale(1.25); }
@@ -121,16 +85,6 @@
   text-transform: uppercase;
 }
 
-.ra-popup-rec-btn {
-  padding: 3px 9px;
-  font-size: 11px;
-}
-
-.ra-popup-review-link {
-  padding: 3px 9px;
-  font-size: 11px;
-}
-
 // Per-Node Headphones Monitor Toggle
 .ra-node-monitor-btn {
   top: -10px;
@@ -148,10 +102,4 @@
   opacity: var(--opacity-disabled);
   cursor: not-allowed;
   pointer-events: auto;
-}
-
-.ra-aec-loop-warning {
-  grid-column: span 2;
-  align-items: flex-start;
-  gap: 8px;
 }
