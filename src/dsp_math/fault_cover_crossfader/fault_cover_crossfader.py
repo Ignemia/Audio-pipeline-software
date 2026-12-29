@@ -26,13 +26,16 @@ class FaultCoverCrossfader(BypassCrossfader):
     LONGEST_DELAY_BLOCKS: int = 2
     LONGEST_LOOKAHEAD_MS: float = 120.0
 
-    def __init__(self, sample_rate: int) -> None:
-        """Pre-allocate the input history and the output block for sample_rate."""
+    def __init__(
+        self, sample_rate: int, largest_block: int = BypassCrossfader.INITIAL_BLOCK_SAMPLES
+    ) -> None:
+        """Pre-allocate the input history and the output block for blocks up to largest_block."""
         try:
+            self.__m_largest_block: int = largest_block
             self.__m_line: CircularDelayLine = CircularDelayLine(1)
             self.__m_declicker: StepDeclicker = StepDeclicker()
-            self.__m_dry: np.ndarray = np.zeros(self.INITIAL_BLOCK_SAMPLES, dtype=np.float32)
-            self.__m_joined: np.ndarray = np.zeros(self.INITIAL_BLOCK_SAMPLES, dtype=np.float32)
+            self.__m_dry: np.ndarray = np.zeros(largest_block, dtype=np.float32)
+            self.__m_joined: np.ndarray = np.zeros(largest_block, dtype=np.float32)
             self.__m_fallback: Callable[[np.ndarray], np.ndarray] | None = None
             self.__m_delay: int = 0
             self.__m_last: float = 0.0
@@ -53,14 +56,14 @@ class FaultCoverCrossfader(BypassCrossfader):
         """Size the history and the fade of the step for sample_rate."""
         try:
             lookahead = DspUnitConverter.s_MsToSamples(self.LONGEST_LOOKAHEAD_MS, sample_rate)
-            longest = self.LONGEST_DELAY_BLOCKS * self.INITIAL_BLOCK_SAMPLES + lookahead
+            longest = self.LONGEST_DELAY_BLOCKS * self.__m_largest_block + lookahead
             self.__m_join_samples = max(
                 1, DspUnitConverter.s_MsToSamples(self.JOIN_MS, sample_rate)
             )
             return (
-                self.__m_line.m_configure(longest, self.INITIAL_BLOCK_SAMPLES)
+                self.__m_line.m_configure(longest, self.__m_largest_block)
                 and self.__m_declicker.m_configure(self.__m_join_samples)
-                and self.__m_declicker.m_ensure(self.INITIAL_BLOCK_SAMPLES)
+                and self.__m_declicker.m_ensure(self.__m_largest_block)
             )
         except Exception:
             return False
