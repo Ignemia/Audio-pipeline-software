@@ -232,7 +232,7 @@
       "dsp_health": {"degraded": false, "consecutive_errors": 0, "bypassed_nodes": [], "failing_nodes": [], "faulted_nodes": []},
       "dsp_errors": {"count": 0, "last_error": ""},
       "microphone_losses": 0,
-      "settings_status": {"storage_location": "C:/Users/me/settings.json", "warnings": []}
+      "settings_status": {"storage_location": "C:/Users/me/settings.json", "warnings": [], "revision": 1}
     }
   },
   "GET /api/devices": {

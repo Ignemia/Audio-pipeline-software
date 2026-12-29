@@ -8,6 +8,7 @@ import { ENGINE_INPUT_LOST, type EngineStatus } from '../types/engineStatus';
 import { adoptRecordingState, recordingMark } from './abRecording';
 import { connection, setHydrating, setOffline } from './connection';
 import { refreshDenoiseStatus } from './denoiseStore';
+import { noteRevision, takeOverSettings } from './foreignChange';
 import type { NodeDelay } from './nodeDelays';
 import { createPoller } from './polling';
 import { changeMark, isChangedSince } from './savedChange';
@@ -17,7 +18,7 @@ import { tellNewWarnings } from './settingsNotice';
 import { refillSettings } from './settingsSession';
 import { showToast } from './toast';
 import { syncAuditionStateFromServer } from './wsAudition';
-import { fetchData } from './wsHttp';
+import { fetchData, writeMark } from './wsHttp';
 import { applyMonitorOutput } from './wsMonitorOutput';
 import { loadOutputRouting, loadServerDevices } from './wsOutputRouting';
 import { refillNodePopup } from './wsPopup';
@@ -55,8 +56,10 @@ export async function loadInitialState(): Promise<boolean> {
     const isFilled = applyHydratedSettings(state.settings, {
       storagePath: state.storagePath, engineMicIndex: state.micIndex, audition: state.audition,
     });
-    if (isFilled) void applyMonitorOutput(globalState.phones);
-    else if (state.audition) syncAuditionStateFromServer(state.audition);
+    if (isFilled) {
+      noteRevision(state.revision);
+      void applyMonitorOutput(globalState.phones);
+    } else if (state.audition) syncAuditionStateFromServer(state.audition);
     if (state.bufferSize !== null) adoptBufferSize(state.bufferSize); // the engine may run with another one than saved
     applyEnvironmentState(state.environment);
     adoptRecordingState(state, mark);
@@ -110,19 +113,28 @@ async function reloadAfterRestart(): Promise<boolean> {
   }
 }
 
-/** Show what changes by itself. */
-async function applyPolledState(state: ServerState, mark: number, settingsMark: number): Promise<boolean> {
-  adoptRecordingState(state, mark); // started or stopped in another tab, or an answer was lost
+/** The marks of the moment a poll asked: what changed here since is newer than its answer. */
+interface PollMarks {
+  recording: number;
+  settings: number;
+  writes: number;
+}
+
+/** Show what changes by itself, and settings that somebody else changed. */
+async function applyPolledState(state: ServerState, marks: PollMarks): Promise<boolean> {
+  adoptRecordingState(state, marks.recording); // started or stopped in another tab, or an answer was lost
   noteEngineStatus(state.engineStatus);
   // "Don't warn me again" can be pressed in the game-start window; a stale page must not undo it.
   // The state may have been asked for before a change of the tick here.
-  if (!isChangedSince('gameWarning', settingsMark)) {
+  if (!isChangedSince('gameWarning', marks.settings)) {
     globalState.gameWarning = state.settings?.globals.gameWarning ?? globalState.gameWarning;
   }
   engineHealth.voiceDelayMs = state.voiceDelayMs;
   engineHealth.nodeDelays = state.nodeDelays;
   engineHealth.microphoneLosses = state.microphoneLosses;
-  const isRead = !noteServerInstance(state.instance) || (await reloadAfterRestart());
+  const hasRestarted = noteServerInstance(state.instance);
+  const isRead = !hasRestarted || (await reloadAfterRestart());
+  if (!hasRestarted) await takeOverSettings(state, marks.writes);
   engineHealth.dspHealth = state.health;
   engineHealth.hasFailed = state.engineStatus === ENGINE_FAILED;
   if (isRead) tellNewWarnings(state.warnings); // else they wait: the page said that it could not read the settings
@@ -153,13 +165,12 @@ function refreshRunningNodes(): void {
 export async function pollServerState(): Promise<boolean> {
   if (!connection.online) return false;
   try {
-    const mark = recordingMark();
-    const settingsMark = changeMark();
+    const marks = { recording: recordingMark(), settings: changeMark(), writes: writeMark() };
     const state = await requestServerState();
     if (!state) return noteServerGone();
     setOffline(false);
     refreshRunningNodes();
-    return await applyPolledState(state, mark, settingsMark);
+    return await applyPolledState(state, marks);
   } catch {
     return noteServerGone();
   }

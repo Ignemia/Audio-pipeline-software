@@ -30,6 +30,8 @@ export interface ServerState {
   micIndex: number | null;
   settings: SettingsDocument | null;
   storagePath: string | null;
+  /** Goes up with every change of the settings; null when the app does not say. */
+  revision: number | null;
   /** What went wrong with the start or the settings and still holds. */
   warnings: string[];
   /** What is heard now; null when the app does not say. */
@@ -55,6 +57,7 @@ export function readServerState(data: Record<string, unknown>): ServerState {
     micIndex: numOrNull(engine.input_device_index),
     settings: readSettingsDocument(data.settings),
     storagePath: readStoragePath(data.settings_status),
+    revision: numOrNull(record(data.settings_status).revision),
     warnings: readWarnings(data.settings_status),
     audition: readAudition(data.audition),
     environment: recordOrNull(data.environment) as EnvironmentState | null,

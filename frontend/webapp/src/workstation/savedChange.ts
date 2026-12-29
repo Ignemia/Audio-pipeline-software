@@ -24,6 +24,11 @@ function countChange(key: PageKey): void {
   changedAt.set(key, ++changeCount);
 }
 
+/** True while a change waits for its answer. */
+export function hasOpenChanges(): boolean {
+  return openValues.size > 0;
+}
+
 /** A mark for a question about the state that is sent now; isChangedSince wants it with the answer. */
 export function changeMark(): number {
   return changeCount;

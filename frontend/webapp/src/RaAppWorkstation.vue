@@ -28,6 +28,7 @@ import { useTelemetryAge } from './workstation/telemetryAge';
 import { activeTab, followAddress } from './workstation/useAppTab';
 import { escapeTarget, type EscapeTarget } from './workstation/viewRules';
 import { useWindowResize } from './workstation/useWindowResize';
+import { watchPointer } from './workstation/userInput';
 import { isCompact } from './workstation/windowLayout';
 import { disposeBridge, initBridge } from './workstation/wsBridge';
 import { outputRouting } from './workstation/wsOutputRouting';
@@ -39,6 +40,7 @@ const { isResizing, startResize } = useWindowResize();
 useTelemetryAge();
 const isTestEnv = computed(() => Boolean(appFacts.environment.implemented_only));
 let stopTabWatch: WatchStopHandle | null = null;
+let stopPointerWatch: (() => void) | null = null;
 let isUnmounted = false;
 
 const ESCAPE_ACTIONS: Record<EscapeTarget, () => unknown> = {
@@ -84,6 +86,7 @@ function onConnected(): void {
 }
 
 onMounted(() => {
+  stopPointerWatch = watchPointer();
   window.addEventListener('hashchange', followAddress);
   document.addEventListener('keydown', onKeydown);
   document.addEventListener('pointerdown', onPointerDown);
@@ -94,6 +97,7 @@ onBeforeUnmount(() => {
   isUnmounted = true;
   stopTabWatch?.();
   stopTabWatch = null;
+  stopPointerWatch?.();
   window.removeEventListener('hashchange', followAddress);
   document.removeEventListener('keydown', onKeydown);
   document.removeEventListener('pointerdown', onPointerDown);

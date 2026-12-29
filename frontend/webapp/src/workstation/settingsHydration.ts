@@ -8,6 +8,7 @@ import { pickDefaultInputDevice } from './micOptions';
 import { forgetOpenChanges } from './savedChange';
 import type { SavedEdge, SavedGlobals, SavedNode, SettingsDocument } from './settingsDocument';
 import { showWindowSize } from './windowLayout';
+import { hasSameWires } from './wiringChange';
 import { adoptSavedAudition, dropLockedNodes } from './wsAudition';
 import {
   activeNodes,
@@ -81,13 +82,14 @@ function takeGraph(nodeIds: string[], edges: SavedEdge[] | null): void {
     for (const nid of nodeIds) activeNodes.add(nid as NodeId);
   }
   if (!edges) return;
-  noteWiringReplaced();
-  graphEdges.value = edges.map((edge, idx): GraphEdge => {
+  const wires = edges.map((edge, idx): GraphEdge => {
     const toNode = fromStoredNodeId(edge.targetId);
     let toPin: GraphEdge['toPin'] = 'pin-in';
     if (toNode === 'anc_filter') toPin = edge.isIntoAncPin ? 'pin-in-anc' : 'pin-in-main';
     return { id: `hydrated_e_${idx + 1}`, fromNode: fromStoredNodeId(edge.sourceId), fromPin: 'pin-out', toNode, toPin };
   });
+  noteWiringReplaced();
+  if (!hasSameWires(wires, graphEdges.value)) graphEdges.value = wires; // else an open menu keeps its wire
 }
 
 /** Take the places of the cards. */

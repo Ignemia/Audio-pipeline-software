@@ -305,6 +305,18 @@ export function syncAuditionStateFromServer(aud: AuditionState | null): boolean 
   return true;
 }
 
+/** Take over the saved choice for when the open dialog closes; what is heard stays. */
+function adoptOwnSelection(saved: AuditionState): boolean {
+  const { activeAudition, auditionGuarded } = listening;
+  const { selectedNodeId } = ui;
+  const { audition, isGuarded } = accepted;
+  syncAuditionStateFromServer(saved);
+  accepted = { ...accepted, audition, isGuarded };
+  select(activeAudition, auditionGuarded);
+  ui.selectedNodeId = selectedNodeId;
+  return true;
+}
+
 /** True when both are the same choice. */
 function isSameAudition(one: AuditionState, other: AuditionState): boolean {
   return one.mode === other.mode && one.selected_node_ids.join() === other.selected_node_ids.join();
@@ -312,12 +324,13 @@ function isSameAudition(one: AuditionState, other: AuditionState): boolean {
 
 /**
  * Take over the saved choice of the user. The app may still play the node of a dialog that was open when
- * its page went away: without a dialog here it goes back to the saved choice.
+ * its page went away: without a dialog here it goes back to the saved choice. An open dialog stays heard.
  */
 export function adoptSavedAudition(saved: AuditionState | null, heard: AuditionState | null): boolean {
+  if (popup.nodeType && saved) return adoptOwnSelection(saved);
   if (!saved || !heard || isSameAudition(saved, heard)) return syncAuditionStateFromServer(heard ?? saved);
   syncAuditionStateFromServer(saved);
   accepted = { ...accepted, audition: heard };
-  if (!popup.nodeType) void queueAudition({ selected_node_ids: saved.selected_node_ids, mode: saved.mode });
+  void queueAudition({ selected_node_ids: saved.selected_node_ids, mode: saved.mode });
   return true;
 }

@@ -17,6 +17,11 @@ function wiresMissingIn(edges: GraphEdge[], others: GraphEdge[]): GraphEdge[] {
   return edges.filter((wire) => !others.some((other) => isSameWire(wire, other)));
 }
 
+/** True when both lists hold the same wires, in any order. */
+export function hasSameWires(edges: GraphEdge[], others: GraphEdge[]): boolean {
+  return edges.length === others.length && wiresMissingIn(edges, others).length === 0;
+}
+
 /**
  * Make the change from `before` to `after` on another wiring. Null when it makes no sense there: a wire or
  * card it takes away is not there, a card it adds is there already, or a new wire has no card or free input.

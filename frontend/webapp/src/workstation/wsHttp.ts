@@ -10,8 +10,34 @@ export interface ApiResult {
   json: Record<string, unknown> | null;
 }
 
+let openWrites = 0; // requests that may change something and are not answered yet
+let writeCount = 0; // counts them when sent and when answered
+
+/** A mark for a question about the state that is sent now; hasWrittenSince wants it with the answer. */
+export function writeMark(): number {
+  return writeCount;
+}
+
+/** Whether the page changes something now or did after the mark, so that an answer may be older than that. */
+export function hasWrittenSince(mark: number): boolean {
+  return openWrites > 0 || writeCount !== mark;
+}
+
 /** Send one request and read its JSON answer. Throws when nothing answers, or not in time. */
 export async function apiCall(method: string, path: string, body?: unknown): Promise<ApiResult> {
+  if (method === 'GET') return request(method, path, body);
+  writeCount += 1;
+  openWrites += 1;
+  try {
+    return await request(method, path, body);
+  } finally {
+    writeCount += 1;
+    openWrites -= 1;
+  }
+}
+
+/** One request with its time limit. */
+async function request(method: string, path: string, body?: unknown): Promise<ApiResult> {
   const signal = AbortSignal.timeout(method === 'GET' ? READ_TIMEOUT_MS : CHANGE_TIMEOUT_MS);
   const init: RequestInit = { method, cache: 'no-store', signal };
   if (body !== undefined) {
