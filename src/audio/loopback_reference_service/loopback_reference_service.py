@@ -47,6 +47,7 @@ class LoopbackReferenceService(IReferenceBlockSource):
             self.__m_lock: threading.RLock = threading.RLock()
             self.__m_link: LoopbackCaptureLink | None = None
             self.__m_capture_state: LoopbackCaptureState = LoopbackCaptureState.OFF
+            self.__m_is_opening_late: bool = False  # then OPENING is shown as LOST
             self.__m_lost_reason: str = ""  # why the state is LOST
             self.__m_thread: threading.Thread | None = None
             self.__m_held_threads: tuple[threading.Thread, ...] = ()  # outlived their stop
@@ -145,7 +146,8 @@ class LoopbackReferenceService(IReferenceBlockSource):
         """Capture this speaker; one that cannot be opened is retried until m_stop.
 
         While Windows still holds the thread of an earlier capture, the new one waits for its end,
-        at most HELD_WAIT_MAX_S after its stop. Until the speaker answers the state is LOST.
+        at most HELD_WAIT_MAX_S after its stop. The state is OPENING until the speaker answers, and
+        LOST when it is late.
         """
         try:
             clean_id = (endpoint_id or "").strip() or WasapiLoopbackConstants.DEFAULT_ENDPOINT_ID
@@ -178,17 +180,20 @@ class LoopbackReferenceService(IReferenceBlockSource):
                     name=WasapiLoopbackConstants.THREAD_NAME,
                     daemon=True,
                 )
-                slow = WasapiLoopbackConstants.MSG_OPEN_SLOW
-                self.__m_lost_reason = slow
-                self.__m_capture_state = LoopbackCaptureState.LOST
+                self.__m_is_opening_late = bool(self.__m_held_threads) and (
+                    time.monotonic() < self.__m_held_until_s
+                )
+                self.__m_capture_state = LoopbackCaptureState.OPENING
                 self.__m_thread.start()  # from here on it writes the state
-                if self.__m_held_threads and time.monotonic() < self.__m_held_until_s:
-                    return ServiceResult.s_Err(slow, data=False)
+                if self.__m_is_opening_late:
+                    return ServiceResult.s_Err(WasapiLoopbackConstants.MSG_OPEN_SLOW, data=False)
                 opened = self.__m_link.m_wait_for_first_open(
                     WasapiLoopbackConstants.OPEN_WAIT_TIMEOUT_S
                 )
+                self.__m_is_opening_late = True  # says nothing once the thread wrote its state
                 return result if opened.m_is_ok() else opened
         except Exception as exc:
+            self.__m_is_opening_late = True
             RuntimeLog.s_Error(
                 WasapiLoopbackConstants.MSG_START_FAIL, RuntimeEventCategory.DEVICE, exc=exc
             )
@@ -389,13 +394,26 @@ class LoopbackReferenceService(IReferenceBlockSource):
         finally:
             pass
 
+    def __m_get_shown_state(self) -> tuple[LoopbackCaptureState, str]:
+        """Return the state for the status and why the speaker is not heard."""
+        try:
+            state = self.__m_capture_state
+            if state == LoopbackCaptureState.OPENING and self.__m_is_opening_late:
+                return LoopbackCaptureState.LOST, WasapiLoopbackConstants.MSG_OPEN_SLOW
+            return state, self.__m_lost_reason
+        except Exception:
+            raise
+        finally:
+            pass
+
     def m_get_status_dict(self) -> dict[str, object]:
         """Serialize loopback capture state and clock-sync diagnostics for GET /api/state."""
         try:
+            state, reason = self.__m_get_shown_state()
             status: dict[str, object] = {
                 LoopbackJsonKeys.ENABLED: self.__m_enabled,
-                LoopbackJsonKeys.STATE: self.__m_capture_state.value,
-                LoopbackJsonKeys.REASON: self.__m_lost_reason,
+                LoopbackJsonKeys.STATE: state.value,
+                LoopbackJsonKeys.REASON: reason,
                 LoopbackJsonKeys.ID: self.__m_active_endpoint,
                 LoopbackJsonKeys.NAME: self.__m_active_device_name,
                 LoopbackJsonKeys.REFERENCE: self.__m_read_state.value,

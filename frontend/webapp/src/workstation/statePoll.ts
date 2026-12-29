@@ -14,6 +14,7 @@ import { createPoller } from './polling';
 import { changeMark, isChangedSince } from './savedChange';
 import { readServerState, type ServerState } from './serverState';
 import { applyEnvironmentState, applyHydratedSettings } from './settingsHydration';
+import { readSpeakerCapture } from './speakerCapture';
 import { tellNewWarnings } from './settingsNotice';
 import { refillSettings } from './settingsSession';
 import { showToast } from './toast';
@@ -32,6 +33,7 @@ export const engineHealth = reactive({
   microphoneLosses: null as number | null,
   dspHealth: null as DspHealthSummary | null,
   hasFailed: false, // the sound could not start: no microphone, or it could not be opened
+  speakerCapture: readSpeakerCapture(null), // how the app listens to the speakers
 });
 
 const ENGINE_FAILED: EngineStatus = 'ERROR';
@@ -68,6 +70,7 @@ export async function loadInitialState(): Promise<boolean> {
     engineHealth.microphoneLosses = state.microphoneLosses;
     engineHealth.dspHealth = state.health;
     engineHealth.hasFailed = state.engineStatus === ENGINE_FAILED;
+    engineHealth.speakerCapture = state.speakerCapture;
     return true;
   } catch {
     return false;
@@ -132,6 +135,7 @@ async function applyPolledState(state: ServerState, marks: PollMarks): Promise<b
   engineHealth.voiceDelayMs = state.voiceDelayMs;
   engineHealth.nodeDelays = state.nodeDelays;
   engineHealth.microphoneLosses = state.microphoneLosses;
+  engineHealth.speakerCapture = state.speakerCapture;
   const hasRestarted = noteServerInstance(state.instance);
   const isRead = !hasRestarted || (await reloadAfterRestart());
   if (!hasRestarted) await takeOverSettings(state, marks.writes);
@@ -152,6 +156,7 @@ export function noteServerGone(): boolean {
   engineHealth.microphoneLosses = null;
   engineHealth.dspHealth = null;
   engineHealth.hasFailed = false;
+  engineHealth.speakerCapture = readSpeakerCapture(null);
   return false;
 }
 

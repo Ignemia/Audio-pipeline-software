@@ -155,6 +155,8 @@ Phase 3 baseline of 2026-12-04, which covers everything before it.
   Before, it stayed at fault until the app was restarted.
 - A noise removal model that starts again while you talk no longer leaves a short hole in your voice.
 - The echo canceller keeps the sound of your speakers through a stall of the computer of about 100 ms.
+- When the app cannot hear your speakers, the live card of the echo canceller says why. It used to say that your
+  speakers are quiet.
 - The echo canceller no longer listens to a virtual cable that is the default speaker of Windows: it carries your own
   voice, which would then be removed.
 - Changing between **Basic** and **Advanced** also starts or stops listening to the speakers when the echo canceller

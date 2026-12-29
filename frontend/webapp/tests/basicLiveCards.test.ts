@@ -7,6 +7,8 @@ import { mountComponent, type PageNode } from './mountComponent.ts';
 const { connection } = await import('../src/workstation/connection.ts');
 const { liveMonitor } = await import('../src/workstation/wsTransport.ts');
 const { liveValues } = await import('../src/workstation/telemetryFeed.ts');
+const { engineHealth } = await import('../src/workstation/statePoll.ts');
+const { readServerState } = await import('../src/workstation/serverState.ts');
 const { openNodePopup } = await import('../src/workstation/wsPopup.ts');
 const { popup } = await import('../src/workstation/wsState.ts');
 const load = async (name: string): Promise<object> => (await import(`../src/components/panels/${name}.vue`)).default;
@@ -39,6 +41,21 @@ test('Basic says what happens', () => {
   assert.match(live(shown('aec', false, { loopback_active: false })), /no echo to remove/);
   assert.match(live(shown('input', false, {})), /The level is fine/);
   assert.match(live(shown('output', false, { is_clipping: true })), /Too loud/);
+});
+
+test('the echo card says why the sound of the speakers is missing', () => {
+  const missing = (adv: boolean, loopback: object): string => {
+    engineHealth.speakerCapture = readServerState({ loopback }).speakerCapture;
+    return live(shown('aec', adv, { loopback_active: false }));
+  };
+  const gone = { state: 'lost', reason: 'Speaker removed, changed, or no longer the default' };
+  for (const adv of [false, true]) {
+    assert.match(missing(adv, gone), /cannot hear your speakers, so their echo stays\. Speaker removed/);
+    assert.doesNotMatch(missing(adv, gone), /speakers are quiet/);
+    assert.match(missing(adv, { state: 'opening', reason: '' }), /about to listen to your speakers/);
+    assert.doesNotMatch(missing(adv, { state: 'running', reason: '' }), /cannot hear|about to listen/);
+  }
+  assert.match(missing(false, { state: 'running', reason: '' }), /Your speakers are quiet/);
 });
 
 test('a microphone that gives no level is not called fine', () => {

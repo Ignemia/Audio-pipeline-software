@@ -7,6 +7,7 @@ import { readAudition } from './auditionAnswer';
 import { summarizeDspHealth, type DspHealthSummary } from './dspHealthSummary';
 import { readNodeDelays, type NodeDelay } from './nodeDelays';
 import { readSettingsDocument, type SettingsDocument } from './settingsDocument';
+import { readSpeakerCapture, type SpeakerCapture } from './speakerCapture';
 
 /** What the app is and does now. */
 export interface ServerState {
@@ -38,6 +39,8 @@ export interface ServerState {
   audition: AuditionState | null;
   environment: EnvironmentState | null;
   health: DspHealthSummary | null;
+  /** How the app listens to the speakers for the echo canceller. */
+  speakerCapture: SpeakerCapture;
 }
 
 /** Read the state of the app. */
@@ -62,6 +65,7 @@ export function readServerState(data: Record<string, unknown>): ServerState {
     audition: readAudition(data.audition),
     environment: recordOrNull(data.environment) as EnvironmentState | null,
     health: summarizeDspHealth(recordOrNull(data[DspHealthUiConstants.HEALTH_KEY]), recordOrNull(data[DspHealthUiConstants.ERRORS_KEY])),
+    speakerCapture: readSpeakerCapture(data.loopback),
   };
 }
 

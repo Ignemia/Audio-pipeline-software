@@ -285,14 +285,16 @@ class TestLoopbackRearmRace:
     def test_a_speaker_slow_to_open_says_why_it_is_silent(
         self, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        """The start gave up waiting: the status names the reason until the speaker answers."""
+        """Nothing is called lost before the wait is over; then the status names the reason."""
         may_answer = threading.Event()
         factory = ToneLoopbackFactory()
         open_stream = factory.m_open_loopback
+        while_opening: list[dict[str, object]] = []
 
         def open_late(endpoint_id: str) -> ServiceResult[ILoopbackStream]:
             """Hold the capture thread while it opens the speaker."""
             try:
+                while_opening.append(svc.m_get_status_dict())
                 assert may_answer.wait(60.0)
                 return open_stream(endpoint_id)
             except Exception:
@@ -305,6 +307,8 @@ class TestLoopbackRearmRace:
             monkeypatch.setattr(WasapiLoopbackConstants, "OPEN_WAIT_TIMEOUT_S", 0.05)
             monkeypatch.setattr(factory, "m_open_loopback", open_late)
             assert svc.m_start_capture(ToneLoopbackFactory.ENDPOINT_A).m_is_err()
+            assert while_opening[0]["state"] == LoopbackCaptureState.OPENING.value
+            assert while_opening[0]["reason"] == ""
             status = svc.m_get_status_dict()
             assert status["state"] == LoopbackCaptureState.LOST.value
             assert status["reason"] == WasapiLoopbackConstants.MSG_OPEN_SLOW
