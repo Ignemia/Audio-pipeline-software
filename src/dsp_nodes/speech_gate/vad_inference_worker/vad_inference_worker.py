@@ -46,7 +46,7 @@ class VadInferenceWorker:
             self.__m_hop: np.ndarray = np.zeros(
                 SpeechGateConstants.HEURISTIC_HOP_SAMPLES, dtype=np.float32
             )
-            self.__m_out: np.ndarray = np.zeros(2, dtype=np.float32)
+            self.__m_out: np.ndarray = np.zeros(len(VadOutputColumn), dtype=np.float32)
             self.__m_hop_queue: SpscRingBuffer = SpscRingBuffer(
                 SpeechGateConstants.HOP_QUEUE_CAPACITY
             )

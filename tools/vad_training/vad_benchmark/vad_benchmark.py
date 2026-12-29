@@ -145,7 +145,7 @@ class VadBenchmark:
             hop = int(runner.m_get_hop_samples())
             frame_ends = np.arange(VadTrainingConstants.SEGMENT_FRAMES) + 1
             ends = frame_ends * VadTrainingConstants.HOP_SAMPLES // hop
-            out = np.zeros(2, dtype=np.float32)
+            out = np.zeros(len(VadOutputColumn), dtype=np.float32)
             rows = []
             for audio, _, _ in items:
                 runner.m_reset()

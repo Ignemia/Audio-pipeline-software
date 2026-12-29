@@ -129,7 +129,8 @@ class VadDataset:
                 limit = VadTrainingConstants.SEMITONE_MAX
                 source = self.__m_aug.m_pitch_shift(source, rng.uniform(-limit, limit))
             clean = self.c_Segment(source, seg_samples, rng)
-            labels = np.zeros((VadTrainingConstants.SEGMENT_FRAMES, 2), dtype=np.float32)
+            shape = (VadTrainingConstants.SEGMENT_FRAMES, len(VadOutputColumn))
+            labels = np.zeros(shape, dtype=np.float32)
             if entry.m_role == ManifestRole.SPEECH:
                 teacher = self.__m_labeler.m_label(clean)
                 if teacher.m_is_err() or teacher.m_get_data() is None:

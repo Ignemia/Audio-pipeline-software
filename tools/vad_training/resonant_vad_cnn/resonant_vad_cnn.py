@@ -3,6 +3,7 @@
 from typing import Any
 
 from src.dsp_core import ServiceResult, StatusCode
+from src.dsp_nodes.speech_gate import VadOutputColumn
 from tools.vad_training.separable_conv_block import SeparableConvBlock
 from tools.vad_training.torch_module_host import TorchModuleHost
 from tools.vad_training.vad_training_constants import VadTrainingConstants
@@ -50,7 +51,7 @@ class ResonantVadCnn:
             nn = torch.nn
             parts: dict[str, Any] = {
                 "inp": nn.Conv1d(VadTrainingConstants.N_MELS, self.__m_channels, 1),
-                "head": nn.Conv1d(self.__m_channels, 2, 1),
+                "head": nn.Conv1d(self.__m_channels, len(VadOutputColumn), 1),
             }
             for i, block in enumerate(self.__m_blocks):
                 built = block.m_build(self.__m_dropout)

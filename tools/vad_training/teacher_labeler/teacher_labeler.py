@@ -48,7 +48,7 @@ class TeacherLabeler:
             runner.m_reset()
             hop = int(runner.m_get_hop_samples())
             n_hops = clean.shape[0] // hop
-            out = np.zeros(2, dtype=np.float32)
+            out = np.zeros(len(VadOutputColumn), dtype=np.float32)
             decisions = np.zeros(max(n_hops, 1), dtype=np.float32)
             active = False
             for i in range(n_hops):
