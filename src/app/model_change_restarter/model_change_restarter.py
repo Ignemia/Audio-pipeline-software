@@ -15,7 +15,7 @@ from src.dsp_nodes.denoise import DenoiseParamKeys
 
 
 class ModelChangeRestarter:
-    """One restart attempt per saved choice; why it did not happen goes to the node status."""
+    """One restart attempt per pending choice; why it failed goes to the node status."""
 
     NODE_ID: str = NodeIds.DENOISE
     RESTART_PARAM_KEYS: tuple[str, str] = (DenoiseParamKeys.MODEL, DenoiseParamKeys.DEVICE)
@@ -51,6 +51,7 @@ class ModelChangeRestarter:
         try:
             choice = self.__m_get_pending_choice()
             if choice is None:
+                self.__m_refused = None  # choosing the same again is a new attempt
                 self.__m_report_problem("")
                 return False
             if not self.__m_can_restart:

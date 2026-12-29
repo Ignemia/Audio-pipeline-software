@@ -120,7 +120,7 @@ class TestDenoiseSupervisor:
         finally:
             pass
 
-    def test_failed_restart_is_tried_once_per_choice(
+    def test_failed_restart_is_tried_once_until_the_choice_is_dropped(
         self, capsys: pytest.CaptureFixture[str]
     ) -> None:
         """Otherwise the app would try again every two seconds; the console says why it is gone."""
@@ -136,8 +136,8 @@ class TestDenoiseSupervisor:
             self.m_choose(DenoiseEngineId.DPDFNET_8, saved=True)
             assert not supervisor.m_tick()
             assert self.m_node.m_get_denoise_status().m_restart_problem == ""
-            self.m_choose(DenoiseEngineId.DPDFNET_2, saved=True)  # the refused choice again
-            assert not supervisor.m_tick() and self.m_launches == 1
+            self.m_choose(DenoiseEngineId.DPDFNET_2, saved=True)  # chosen anew
+            assert not supervisor.m_tick() and self.m_launches == 2
             problem = self.m_node.m_get_denoise_status().m_restart_problem
             assert problem == AppRestartConstants.MSG_NOT_LAUNCHED
         except Exception:
