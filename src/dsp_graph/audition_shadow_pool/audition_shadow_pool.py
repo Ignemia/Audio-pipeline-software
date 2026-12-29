@@ -33,6 +33,18 @@ class AuditionShadowPool:
         finally:
             pass
 
+    def m_swap_tables(self) -> bool:
+        """DSP thread, at a switch: the clones heard now become the outgoing side of the fade."""
+        try:
+            playing = self.__m_active_clones
+            self.__m_active_clones = self.__m_prev_clones
+            self.__m_prev_clones = playing
+            return True
+        except Exception:
+            return False
+        finally:
+            pass
+
     def m_resolve_shadow_node(self, primary: AudioNode, is_previous: bool = False) -> AudioNode:
         """DSP thread: return an isolated shadow clone synced via O(1) param_version check.
 

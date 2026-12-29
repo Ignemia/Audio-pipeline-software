@@ -117,7 +117,7 @@ class AudioPipelineService:
         selection: AuditionSelection,
         run_on_dsp_thread: Callable[[Callable[[], ServiceResult[bool]]], ServiceResult[bool]],
     ) -> ServiceResult[bool]:
-        """Control thread: get the clones of both sides of the fade ready, then switch.
+        """Control thread: get the clones of the new selection ready, then switch.
 
         Building one can load a model; until then the monitor keeps what it plays and the master
         chain never waits. One request at a time: each prepares for what the last one left.
@@ -135,27 +135,31 @@ class AudioPipelineService:
             pass
 
     def __m_prepare_clones(self, selection: AuditionSelection) -> bool:
-        """Build or sync what the fade to selection needs, except the clones playing now."""
+        """Build or sync what selection needs in the table that plays it after the switch.
+
+        That is the table of the running fade's old side, whose clones the DSP thread plays now.
+        """
         try:
             if selection == self.__m_active_selection:
                 return True
             plan = self.__m_graph.m_get_active_plan()
             incoming = self.__m_resolve_audition_chain(plan, selection)
-            outgoing = self.__m_resolve_audition_chain(plan, self.__m_active_selection)
             fading: tuple[AudioNode, ...] = ()
             if self.__m_crossfader.m_is_active():
                 fading = self.__m_resolve_audition_chain(plan, self.__m_prev_selection)
-            pool = self.__m_shadow_pool
-            return pool.m_prepare_clones(
-                incoming, playing=outgoing, is_previous=False
-            ) and pool.m_prepare_clones(outgoing, playing=fading, is_previous=True)
+            return self.__m_shadow_pool.m_prepare_clones(
+                incoming, playing=fading, is_previous=True
+            )
         except Exception:
             return False
         finally:
             pass
 
     def m_set_audition_selection(self, selection: AuditionSelection) -> ServiceResult[bool]:
-        """DSP thread: switch audition target and arm a CROSSFADE_MS crossfade if target changed."""
+        """DSP thread: switch audition target and arm a CROSSFADE_MS crossfade if target changed.
+
+        The clones heard until now play the fade-out, so the sound goes on without a jump.
+        """
         try:
             if selection is None:
                 return ServiceResult.s_Err(
@@ -167,6 +171,7 @@ class AudioPipelineService:
                 return ServiceResult.s_Ok(True, AuditionConstants.MSG_AUDITION_UPDATED)
             self.__m_prev_selection = self.__m_active_selection
             self.__m_active_selection = selection
+            self.__m_shadow_pool.m_swap_tables()
             self.__m_audition_nodes = ()  # the next block lists the new clones
             self.__m_crossfader.m_start()
             return ServiceResult.s_Ok(True, AuditionConstants.MSG_AUDITION_UPDATED)

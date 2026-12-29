@@ -118,6 +118,32 @@ class TestResumeAfterGap:
         finally:
             pass
 
+    @pytest.mark.parametrize("node_id", [NodeIds.HPF, NodeIds.LIMITER, NodeIds.AEC])
+    @pytest.mark.parametrize("is_prepared", [True, False])
+    def test_leaving_solo_starts_from_the_sound_heard_before(
+        self, node_id: str, is_prepared: bool
+    ) -> None:
+        """The fade begins with the clone the listener hears, not with one that knows no sound."""
+        try:
+            _, pipe = self.c_Rig(node_id)
+            solo = AuditionSelection.s_FromNodeIds([node_id])
+            assert pipe.m_set_audition_selection(solo).m_is_ok()
+            before = self.c_Loud(0)
+            for i in range(LOUD_BLOCKS):
+                before = pipe.m_process_block(self.c_Loud(i)).m_get_monitor_buffer().copy()
+            master = AuditionSelection()
+            if is_prepared:
+                assert pipe.m_switch_audition(master, lambda select: select()).m_is_ok()
+            else:
+                assert pipe.m_set_audition_selection(master).m_is_ok()
+            after = pipe.m_process_block(self.c_Loud(LOUD_BLOCKS)).m_get_monitor_buffer()
+            normal_step = float(np.max(np.abs(np.diff(before))))
+            assert abs(float(after[0] - before[-1])) < 2.0 * normal_step
+        except Exception:
+            raise
+        finally:
+            pass
+
     def test_nodes_that_stay_in_the_chain_are_not_resumed(
         self, monkeypatch: pytest.MonkeyPatch
     ) -> None:
