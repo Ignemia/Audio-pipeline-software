@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { nextTick } from 'vue';
-import { HpfUiConstants } from '../src/constants/hpfUiConstants.ts';
+import { HpfUiConstants, type HpfSlope } from '../src/constants/hpfUiConstants.ts';
 import { drawHpfCurve } from '../src/workstation/hpfCanvas.ts';
 import { hpfGainDb } from '../src/workstation/hpfResponse.ts';
 import './appHarness.ts';
@@ -15,7 +15,7 @@ const HEIGHT = 140;
 const SLOPES = [HpfUiConstants.SLOPE_ORDER_1, HpfUiConstants.SLOPE_ORDER_2, HpfUiConstants.SLOPE_ORDER_3, HpfUiConstants.SLOPE_ORDER_4];
 
 /** The points of the curve that the page draws for these settings. */
-function drawn(cutoff: number, slope: string, q: number): number[] {
+function drawn(cutoff: number, slope: HpfSlope, q: number): number[] {
   const heights: number[] = [];
   const context = {
     fillRect() {}, beginPath() {}, moveTo() {}, stroke() {}, setLineDash() {}, setTransform() {},

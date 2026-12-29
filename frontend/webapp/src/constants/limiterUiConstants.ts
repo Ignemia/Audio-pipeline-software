@@ -4,6 +4,8 @@
 //     enums.py (LimiterReactionMode / LimiterPresetId)
 //   src/dsp_output_controls/level_stage_constants (LevelStageConstants)
 //   src/config/default_settings_factory (DefaultSettingsFactory.DEFAULT_NODE_PARAMS)
+import type { LimiterReactionMode } from '../types/nodeChoices.ts';
+
 export class LimiterUiConstants {
   // Parameter ranges (LevelStageConstants LIMITER_*)
   static MIN_CEILING_DB = -12.0;
@@ -24,8 +26,8 @@ export class LimiterUiConstants {
   static DEFAULT_AUTO_RELEASE = true;
 
   // LimiterReactionMode macro timing profiles (LimiterConstants FAST_*/SMOOTH_*)
-  static REACTION_FAST = 'fast';
-  static REACTION_SMOOTH = 'smooth';
+  static REACTION_FAST: LimiterReactionMode = 'fast';
+  static REACTION_SMOOTH: LimiterReactionMode = 'smooth';
   static FAST_RELEASE_MS = 35.0;
   static FAST_LOOKAHEAD_MS = 1.5;
   static FAST_HOLD_MS = 0.5;

@@ -1,5 +1,5 @@
 // The choices of the limiter's dialog that set more than one value.
-import { LimiterUiConstants } from '../constants/limiterUiConstants.ts';
+import type { LimiterReactionMode } from '../types/nodeChoices.ts';
 import { reactionTiming } from './limiterReaction.ts';
 import { applyPopupChoice, clearPresetSelection } from './wsPopup';
 import { popup } from './wsState';
@@ -14,7 +14,6 @@ export function handleLimiterCeiling(value: number): boolean {
 }
 
 /** Choose how fast the limiter reacts. */
-export function setLimiterReaction(mode: string): boolean {
-  const nextMode = mode === LimiterUiConstants.REACTION_SMOOTH ? LimiterUiConstants.REACTION_SMOOTH : LimiterUiConstants.REACTION_FAST;
-  return applyPopupChoice({ reactionMode: nextMode, ...reactionTiming(nextMode) });
+export function setLimiterReaction(mode: LimiterReactionMode): boolean {
+  return applyPopupChoice({ reactionMode: mode, ...reactionTiming(mode) });
 }

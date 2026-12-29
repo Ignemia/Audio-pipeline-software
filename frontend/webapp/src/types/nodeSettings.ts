@@ -1,7 +1,8 @@
 import type { DenoisePresetId } from '../constants/denoiseConstants';
 import type { EqCurveType } from '../constants/eqCurveTypes';
 import type { HpfSlope } from '../constants/hpfUiConstants';
-import type { DenoiseEngineId } from '../workstation/denoiseApi';
+import type { DenoiseEngineId, DenoiseFailPolicy, DenoiseGpuPriority } from '../workstation/denoiseApi';
+import type { DetectMode, EchoDelayMode, LimiterReactionMode } from './nodeChoices';
 import type { ConfigMode, NodeId, SpeechGateFailPolicy, SpeechGateMode, SpeechGatePresetId, VadBackendId } from './pipeline';
 
 /** What every node has. */
@@ -56,7 +57,7 @@ export interface AecSettings extends NodeSettings {
   refDevice: string;
   aecStrength: number;
   tailMs: number;
-  delayMode: string;
+  delayMode: EchoDelayMode;
   manualDelayMs: number;
   stepSize: number;
   dtdSensitivity: number;
@@ -77,7 +78,7 @@ export interface GateSettings extends NodeSettings {
   hold: number;
   release: number;
   floor: number;
-  detectMode: string;
+  detectMode: DetectMode;
   rmsWindowMs: number;
   sidechainEnabled: boolean;
   sidechainHpfHz: number;
@@ -112,11 +113,11 @@ export interface DenoiseSettings extends NodeSettings {
   model: DenoiseEngineId;
   limit: number;
   preset: DenoisePresetId | 'custom';
-  failPolicy: 'dry' | 'mute';
+  failPolicy: DenoiseFailPolicy;
   stabilityMs: number;
   /** The key of the device it runs on, or 'auto'. */
   device: string;
-  gpuPriority: 'auto' | 'on' | 'off';
+  gpuPriority: DenoiseGpuPriority;
 }
 
 /** The settings of the high-pass filter. */
@@ -138,7 +139,7 @@ export interface CompSettings extends NodeSettings {
   whisperBoost: number;
   yellTame: number;
   targetVol: number;
-  detectMode: string;
+  detectMode: DetectMode;
   rmsWindowMs: number;
   sidechainHpfHz: number;
   autoRelease: boolean;
@@ -164,7 +165,7 @@ export interface LimiterSettings extends NodeSettings {
   release: number;
   lookahead: number;
   holdMs: number;
-  reactionMode: string;
+  reactionMode: LimiterReactionMode;
   truePeak: boolean;
   autoRelease: boolean;
 }

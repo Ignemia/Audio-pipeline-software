@@ -3,6 +3,8 @@
 //     compressor_param_keys, compressor_telemetry_keys,
 //     enums.py (CompressorPresetId); src/dsp_math/enums.py (LevelDetectMode)
 //   src/config/default_settings_factory (DefaultSettingsFactory.DEFAULT_NODE_PARAMS)
+import type { DetectMode } from '../types/nodeChoices.ts';
+
 export class CompressorUiConstants {
   // Parameter ranges (CompressorConstants MIN_*/MAX_*)
   static MIN_THRESH_DB = -60.0;
@@ -46,8 +48,8 @@ export class CompressorUiConstants {
   static DEFAULT_AUTO_RELEASE = true;
 
   // LevelDetectMode members
-  static DETECT_MODE_RMS = 'RMS';
-  static DETECT_MODE_PEAK = 'Peak';
+  static DETECT_MODE_RMS: DetectMode = 'RMS';
+  static DETECT_MODE_PEAK: DetectMode = 'Peak';
 
   /** The level display of Basic: its bar starts here, and at or below it the text says silence. */
   static METER_FLOOR_DB = -60.0;

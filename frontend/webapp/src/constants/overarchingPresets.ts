@@ -1,5 +1,6 @@
 // Presets of the whole pipeline: each one sets several nodes at once.
 import { reactionTiming } from '../workstation/limiterReaction.ts';
+import type { LimiterReactionMode } from '../types/nodeChoices.ts';
 import { CompressorUiConstants } from './compressorUiConstants.ts';
 import type { DenoisePresetId } from './denoiseConstants.ts';
 import { HpfUiConstants, type HpfSlope } from './hpfUiConstants.ts';
@@ -28,7 +29,7 @@ export interface OverarchingValues {
     yellTame: number;
     targetVol: number;
   };
-  limiter: { ceiling: number; reactionMode: string; release: number; lookahead: number; holdMs: number };
+  limiter: { ceiling: number; reactionMode: LimiterReactionMode; release: number; lookahead: number; holdMs: number };
 }
 
 export interface OverarchingPreset {

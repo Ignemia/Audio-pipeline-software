@@ -1,7 +1,7 @@
 // The response of the high-pass, for the curve in its dialog. The analog form of HighPassSosDesigner
 // (src/dsp_math); far below the Nyquist frequency the filter that runs has the same response.
 // tests/test_dsp/test_webapp_hpf_parity.py compares the two.
-import { HpfUiConstants } from '../constants/hpfUiConstants.ts';
+import { HpfUiConstants, type HpfSlope } from '../constants/hpfUiConstants.ts';
 
 /** The stages of one slope: a first-order one or not, and the Q of each second-order one. */
 interface HpfStages {
@@ -15,7 +15,7 @@ const BUTTERWORTH_STAGE_4_LOW_Q = 0.541196;
 const BUTTERWORTH_STAGE_4_HIGH_Q = 1.306563;
 
 /** The stages of a slope with this Q setting. */
-function stagesOf(slope: string, q: number): HpfStages {
+function stagesOf(slope: HpfSlope, q: number): HpfStages {
   const resonance = q * Math.SQRT2;
   switch (slope) {
     case HpfUiConstants.SLOPE_ORDER_1: return { firstOrder: true, qs: [] };
@@ -27,7 +27,7 @@ function stagesOf(slope: string, q: number): HpfStages {
 }
 
 /** The gain in dB of the high-pass at a frequency above 0 Hz. */
-export function hpfGainDb(frequencyHz: number, cutoffHz: number, slope: string, q: number): number {
+export function hpfGainDb(frequencyHz: number, cutoffHz: number, slope: HpfSlope, q: number): number {
   const { firstOrder, qs } = stagesOf(slope, q);
   const square = (frequencyHz / cutoffHz) ** 2;
   let power = firstOrder ? square / (1 + square) : 1;

@@ -1,5 +1,5 @@
 // High-pass popup curve: the response of the filter with the current settings.
-import { HpfUiConstants } from '../constants/hpfUiConstants.ts';
+import { HpfUiConstants, type HpfSlope } from '../constants/hpfUiConstants.ts';
 import { HPF_THEME } from '../constants/eqTheme.ts';
 import { scaleCanvas } from './canvasScale.ts';
 import { hpfGainDb } from './hpfResponse.ts';
@@ -7,7 +7,7 @@ import { hpfGainDb } from './hpfResponse.ts';
 const PLOT_DECADES = Math.log10(HpfUiConstants.PLOT_MAX_HZ / HpfUiConstants.PLOT_MIN_HZ);
 
 /** Draw the response of the high-pass over a logarithmic frequency axis. */
-export function drawHpfCurve(canvas: HTMLCanvasElement | null, cutoff: number, slope: string, q: number): void {
+export function drawHpfCurve(canvas: HTMLCanvasElement | null, cutoff: number, slope: HpfSlope, q: number): void {
   const parent = canvas ? canvas.parentElement : null;
   const ctx = canvas ? canvas.getContext('2d') : null;
   if (!canvas || !parent || !ctx) return;

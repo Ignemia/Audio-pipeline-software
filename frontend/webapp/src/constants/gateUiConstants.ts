@@ -1,9 +1,7 @@
 // The ranges, defaults and keys below mirror the Python source and are changed there first:
 //   src/dsp_nodes/gate/gate_constants (GateConstants)
+import type { DetectMode } from '../types/nodeChoices.ts';
 import type { SliderRange } from './sliderRange.ts';
-
-/** Mirrors LevelDetectMode in src/dsp_math/enums.py. */
-export type GateDetectMode = 'RMS' | 'Peak';
 
 /** Mirrors CalibrationOutcome in src/dsp_nodes/gate/enums.py. */
 export const CALIBRATION_RUNNING = 'RUNNING';
@@ -19,8 +17,8 @@ export const CALIBRATION_UNFINISHED = 'The app did not finish the measurement.';
 /** Noise gate: detector modes, room calibration and the close level of the Basic view. */
 export class GateUiConstants {
   // LevelDetectMode members
-  static DETECT_MODE_RMS: GateDetectMode = 'RMS';
-  static DETECT_MODE_PEAK: GateDetectMode = 'Peak';
+  static DETECT_MODE_RMS: DetectMode = 'RMS';
+  static DETECT_MODE_PEAK: DetectMode = 'Peak';
   /** The page asks this often, this far apart, for the result of a calibration whose time is over. */
   static CALIBRATION_POLLS = 20;
   static CALIBRATION_POLL_MS = 150;
