@@ -5,6 +5,7 @@ import numpy as np
 from src.dsp_core import DspBaseConstants
 from src.dsp_math import DspConstants, DspUnitConverter, OnePoleSmoother
 from src.dsp_nodes.gate.gate_constants import GateConstants
+from src.dsp_nodes.gate.start_noise_floor import StartNoiseFloor
 
 
 class AmbientNoiseFloorTracker:
@@ -27,6 +28,8 @@ class AmbientNoiseFloorTracker:
             self.__m_cur_sub_sum: float = DspConstants.ZERO
             self.__m_floor_dbfs: float = GateConstants.FLOOR_INIT_DBFS
             self.__m_initialized: bool = False
+            self.__m_is_first_window: bool = True
+            self.__m_start: StartNoiseFloor = StartNoiseFloor(sample_rate)
             self.__m_seen_active_samples: int = 0
 
             if not self.m_configure(sample_rate=sample_rate):
@@ -46,7 +49,7 @@ class AmbientNoiseFloorTracker:
             self.__m_prime_samples = max(
                 1, DspUnitConverter.s_MsToSamples(GateConstants.FLOOR_STARTUP_PRIME_MS, rate_hz)
             )
-            return True
+            return self.__m_start.m_configure(rate_hz)
         except Exception:
             return False
         finally:
@@ -63,10 +66,38 @@ class AmbientNoiseFloorTracker:
             self.__m_cur_sub_sum = DspConstants.ZERO
             self.__m_floor_dbfs = GateConstants.FLOOR_INIT_DBFS
             self.__m_initialized = False
+            self.__m_is_first_window = True
             self.__m_seen_active_samples = 0
-            return True
+            return self.__m_start.m_reset()
         except Exception:
             return False
+        finally:
+            pass
+
+    def __m_take_start_floor(self) -> bool:
+        """Use the lowest short level as the floor: what was heard at the start is no noise."""
+        try:
+            self.__m_start.m_set_active(True)
+            self.__m_floor_dbfs = self.__m_start.m_get_floor_dbfs(self.__m_is_first_window)
+            self.__m_sub_ring.fill(self.__m_floor_dbfs)
+            return True
+        except Exception as exc:
+            raise RuntimeError(f"Noise floor at the start failed: {exc}") from exc
+        finally:
+            pass
+
+    def __m_end_window_at_start(self, is_steady: bool) -> bool:
+        """Keep the level heard at the start only when the first window is steady."""
+        try:
+            was_first = self.__m_is_first_window
+            self.__m_is_first_window = False
+            if is_steady:
+                self.__m_start.m_set_active(False)
+            elif was_first and self.__m_floor_dbfs > GateConstants.FLOOR_INIT_DBFS:
+                self.__m_take_start_floor()
+            return True
+        except Exception as exc:
+            raise RuntimeError(f"Noise floor start check failed: {exc}") from exc
         finally:
             pass
 
@@ -79,15 +110,19 @@ class AmbientNoiseFloorTracker:
             self.__m_cur_sub_max = max(self.__m_cur_sub_max, blk_max)
             self.__m_cur_sub_sum += blk_mean * float(count)
             self.__m_sub_cnt += count
+            if self.__m_start.m_add_block(blk_mean, count) and self.__m_start.m_is_active():
+                self.__m_take_start_floor()
             if self.__m_sub_cnt < self.__m_sub_len:
                 return True
 
             sub_mean = self.__m_cur_sub_sum / float(max(1, self.__m_sub_cnt))
             spread = self.__m_cur_sub_max - self.__m_cur_sub_min
-            if (
+            is_steady = (
                 spread < GateConstants.FLOOR_STATIONARY_SPREAD_MAX_DB
                 and sub_mean <= GateConstants.FLOOR_STATIONARY_CEILING_DBFS
-            ):
+            )
+            self.__m_end_window_at_start(is_steady)
+            if is_steady:
                 self.__m_sub_ring[self.__m_sub_idx] = sub_mean
                 self.__m_sub_idx = (self.__m_sub_idx + 1) % GateConstants.FLOOR_SUBWIN_COUNT
                 target = min(
@@ -136,6 +171,8 @@ class AmbientNoiseFloorTracker:
                         )
                         self.__m_sub_ring.fill(self.__m_floor_dbfs)
                         self.__m_initialized = True
+                        if blk_mean > GateConstants.FLOOR_STATIONARY_CEILING_DBFS:
+                            self.__m_take_start_floor()  # too loud for noise: a voice
                     else:
                         self.__m_floor_dbfs = min(
                             GateConstants.FLOOR_STATIONARY_CEILING_DBFS, blk_max

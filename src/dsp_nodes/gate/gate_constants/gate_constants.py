@@ -76,6 +76,10 @@ class GateConstants:
     FLOOR_INIT_DBFS: float = -65.0
     FLOOR_ACTIVE_SIGNAL_DBFS: float = -95.0
     FLOOR_STARTUP_PRIME_MS: float = 30.0
+    # A start while somebody talks: the lowest piece of this length, raised by how far steady
+    # room noise dips below its mean (measured up to 2.8 dB in 3 s).
+    FLOOR_START_PIECE_MS: float = 40.0
+    FLOOR_START_LIFT_DB: float = 3.0
     FLOOR_SUBWIN_MS: float = 200.0
     FLOOR_SUBWIN_COUNT: int = 12
     FLOOR_STATIONARY_SPREAD_MAX_DB: float = 9.0

@@ -646,7 +646,7 @@ simply-voice/
     │   ├── gate/           # ambient_noise_floor_tracker, gate_block_processor, gate_block_reading, gate_constants,
     │   │                          gate_level_detector, gate_param_keys, gate_parameter_config,
     │   │                          gate_scratch_bank, gate_settings, gate_sidechain_filter, gate_telemetry_keys,
-    │   │                          noise_gate_node, noise_gate_state_machine, room_noise_calibrator
+    │   │                          noise_gate_node, noise_gate_state_machine, room_noise_calibrator, start_noise_floor
     │   ├── compressor/     # compressor_ballistics_smoother, compressor_constants, compressor_engine,
     │   │                          compressor_level_detector, compressor_macro_mapper, compressor_node, compressor_param_keys,
     │   │                          compressor_parameter_config, compressor_preset_catalog, compressor_scratch_bank,
