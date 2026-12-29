@@ -168,8 +168,6 @@ A node whose output differs from its input should fade when it is switched off o
 
 Background: [`docs/plans/m10_002_click_free_bypass_plan.md`](./docs/plans/m10_002_click_free_bypass_plan.md).
 
-Rust is documentation only for now: do not add Rust code or FFI; see `RUST_MIGRATION_GUIDE.md` section 6.
-
 ---
 
 ## 🪵 Logging and debugging with probes
@@ -334,9 +332,9 @@ experimental  (standalone: unapproved experiments, not integrated into main)
 
 ## Licence of contributions
 
-The Python version is AGPL-3.0-or-later. The planned Rust version will be closed source and sold (see
+The Python version is AGPL-3.0-or-later. The planned separate Rust version will be closed source and sold (see
 [LICENSING.md](./LICENSING.md)), and it may build on code from this repository. By submitting a contribution you
 confirm that you may do so, you license it under AGPL-3.0-or-later, and you grant Ignemia a perpetual, worldwide,
-royalty-free right to license it under other terms as well, including in the paid Rust version. You keep your copyright.
+royalty-free right to license it under other terms as well, including in the paid separate Rust version. You keep your copyright.
 
 Please do not submit voice recordings or other training data; submissions are not open yet.

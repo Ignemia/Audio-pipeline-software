@@ -10,7 +10,7 @@ Status: research behind the M16 plan, which is implemented (`docs/plans/m16_ai_d
 | Inference delay | lowest | lowest |
 | Inference device | GPU, AMD and NVIDIA | GPU, AMD and NVIDIA |
 | Overhead | minimum, least GPU memory | not a primary constraint |
-| Licence | must be usable free in an open-source project. Non-commercial weights are allowed in the Python POC but must be flagged and removed at the Rust rewrite | same |
+| Licence | must be usable free in an open-source project. Non-commercial weights are allowed in the Python POC but must be flagged and must not go into the separate Rust version | same |
 
 ## 1. Selection (user decision, 2026-12-22)
 
@@ -49,7 +49,7 @@ Conditions on the high tier:
 - **NVIDIA only for now.** The fused kernels switch themselves off on AMD's PyTorch. RX 9070 XT users get DPDFNet-8 until an AMD path is proven.
 - Needs the GitHub version, PyTorch with CUDA, and Triton. On Windows, Triton came from the community package `triton-windows` 3.9.0.post30.
 - Late frames play the raw microphone or silence; the model never switches by itself (user decision, 2026-12-22). A real game has not been tested.
-- No official ONNX export, so the Rust rewrite needs a port or a conversion.
+- No official ONNX export, so another runtime needs a port or a conversion.
 
 ### Runtimes and code added by the optional installers
 
@@ -74,7 +74,7 @@ The installers download these onto the user's computer; the project redistribute
 |---|---|
 | FastEnhancer-M | delay first (21 ms), or a smaller footprint (86 MB) |
 | DPDFNet-2 | nearly DPDFNet-8 quality at a third of the GPU time |
-| HarmoChrono `se_pro` / `se_base` | voice preservation. **Non-commercial: remove at the Rust rewrite** |
+| HarmoChrono `se_pro` / `se_base` | voice preservation. **Non-commercial: not for the separate Rust version** |
 
 ## 2. Measured results
 
@@ -153,7 +153,7 @@ Total delay is measured, worst case within a frame: window, look-ahead and frame
 | GTCRN | MIT | tiny; runs on DirectML | 16 kHz: everything above 8 kHz is lost |
 | UL-UNAS | MIT | small; better than GTCRN | 16 kHz; **hung the DirectML device on the RTX: do not run it there** |
 | Hush | Apache-2.0 | trained to suppress background talkers; 20 ms delay | 16 kHz; weakest SI-SDR; loses 27% of whisper frames |
-| HarmoChrono `se_base` / `se_pro` | weights CC BY-NC-SA 4.0 | best whisper retention among the real-time models; very faithful voice | **non-commercial: remove at the Rust rewrite**; 63 ms delay; leaves more noise; released December 2026 |
+| HarmoChrono `se_base` / `se_pro` | weights CC BY-NC-SA 4.0 | best whisper retention among the real-time models; very faithful voice | **non-commercial: not for the separate Rust version**; 63 ms delay; leaves more noise; released December 2026 |
 | Inworld Voice Isolator realtime | Apache-2.0 | highest SI-SDR and ESTOI measured; removes quieter talkers | real time on Windows only with the fused kernels (section 1); NVIDIA only so far; about 1.3 GB VRAM; PyTorch only; 71 ms delay; reported fp16 NaN bug |
 | GigaEdge Enhance 48 kHz | MIT | low published delay; ONNX | not run here; its own paper places it below DPDFNet-2 on nearly every metric |
 | NVIDIA Real-time RE-USE | NVIDIA non-commercial | also repairs bandwidth and codec damage | non-commercial; needs Mamba on Linux and NVIDIA; full depth takes 25 ms per 20 ms frame on an A100 |

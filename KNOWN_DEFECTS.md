@@ -56,7 +56,7 @@ Because live speaker-to-mic loop stability improves monotonically as we fix cloc
 2. **API.** Connected to the backend's configuration and application settings and to nothing else; a change through this layer changes only those. Two of them:
    - a local API with a message interface, for frontends that do not run in a browser;
    - a web API with FastAPI, for the web page.
-3. **Frontend.** A separate small application that only lets the user send API requests. Today the web page; later also Dear PyGui and Rust frontends.
+3. **Frontend.** A separate small application that only lets the user send API requests. Today the web page; later also a Dear PyGui frontend and that of the separate Rust version.
 
 The one exception for sound: if no hardware device is chosen for the monitor, the frontend may play it (today in the browser window). With a device chosen, the backend plays the monitor there directly and nothing goes through a frontend.
 
@@ -155,7 +155,7 @@ A listener on a call hears "random bursts of clicking sounds" from the app's vir
 - The app's web work now goes before the game too.
 - Inworld runs in a process of its own, which stays at normal priority: under full load its blocks can still come late (`KD-073`).
 - Without the right to raise the priority (most Linux and macOS accounts, Docker) nothing has changed.
-- The cure is a separate process for the sound (`KD-079`), or sound callbacks in C (Rust stage).
+- The cure is a separate process for the sound (`KD-079`), or sound callbacks in C (the separate Rust version).
 
 ---
 
@@ -430,7 +430,7 @@ Found on 2026-12-29. The check itself is right: the learning (shadow) filter rea
 
 ### `KD-063` — Room Noise Gets Past Inworld Behind the Gates
 
-- **Status**: `Deferred` (2026-12-22, maintainer decision: works well enough; fix it in the Rust rewrite, and only if it is still there)
+- **Status**: `Deferred` (2026-12-22, maintainer decision: works well enough; fix it in the separate Rust version, and only if it is still there)
 - **Severity**: `Very Low`
 - **Component**: `src/dsp_nodes/denoise/`, `src/dsp_inference/inworld_hop_handler/`, order of the chain
 - **Reported During**: manual test of M16 with Inworld, 2026-12-22
@@ -460,7 +460,7 @@ Found on 2026-12-29. The check itself is right: the learning (shadow) filter rea
 
 ### `KD-064` — Inworld Answers Late a Few Times After It Starts
 
-- **Status**: `Deferred` (2026-12-22, maintainer decision: keep it in mind for the Rust rewrite)
+- **Status**: `Deferred` (2026-12-22, maintainer decision: keep it in mind for the separate Rust version)
 - **Severity**: `Low`
 - **Component**: `src/dsp_nodes/denoise/inworld_engine/`, `src/dsp_inference/inworld_child_main/`
 - **Reported During**: live Inworld test (`tests/validation/test_m16_inworld_live.py`, run by hand with `RA_LIVE_GPU=1`), 2026-12-22
@@ -476,7 +476,7 @@ Found on 2026-12-29. The check itself is right: the learning (shadow) filter rea
 - None needed: it is over a few seconds after the start.
 
 #### Planned Resolution Path
-- Look for the cause in the Rust port, where the child process and its warm-up are written anew. A longer warm-up is the first thing to try.
+- Look for the cause in the separate Rust version, where the child process and its warm-up are written anew. A longer warm-up is the first thing to try.
 
 ---
 

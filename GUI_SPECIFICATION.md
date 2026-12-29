@@ -1,6 +1,6 @@
 # Simply Voice GUI Specification & Interaction Guide
 
-This document defines the comprehensive user interface architecture, visual grammar, interactive design choices, and user experience paradigms for **Simply Voice**, establishing the reference specification for the **HTTP API-backed Vue 3 workstation GUI** (`frontend/webapp/`) in the Python Proof of Concept and the production Rust implementation (`egui` / `egui_node_graph`).
+This document defines the comprehensive user interface architecture, visual grammar, interactive design choices, and user experience paradigms for **Simply Voice**, establishing the reference specification for the **HTTP API-backed Vue 3 workstation GUI** (`frontend/webapp/`) in the Python Proof of Concept.
 
 ---
 
@@ -500,18 +500,3 @@ Node ids used on the canvas (`input`, `aec`, `gate`, `denoise`, `hpf`, `comp`, `
 **Locked nodes (Settings Schema V10)**: `environment.locked_nodes` from `GET /api/state` drives the canvas locks in every mode (`applyEnvironmentState()` / `isNodeLocked()`); `environment.implemented_only` is true only in the test environment. Under `--test-env` / `--implemented-only` the default chain is the same as without it ([`DSP_SPECIFICATION.md`](./DSP_SPECIFICATION.md) section 3; older V3 documents are migrated onto the V4 chain only when their saved graph still matches the untouched V3 test-env topology).
 
 **Guard**: `tests/test_api/test_gui_contract.py` scans `frontend/webapp/src` TS and Vue files for `/api/...` string literals and fails if any is not served by the backend routes. After editing the webapp, run `npm run check:standards`, `npm run typecheck` and `npm run build` in `frontend/`.
-
----
-
-## 11. Mapping from the Python POC GUI + HTTP API to Production Rust (`egui`)
-
-| GUI Element | Python POC (Vue 3 + HTTP API) | Rust Production (`egui` / `egui_node_graph`) |
-| :--- | :--- | :--- |
-| **Canvas** | `frontend/webapp` Vue 3 2D DOM/SVG node canvas | `egui_node_graph::NodeGraphViewer` |
-| **Node Cards** | `.ra-audio-node` cards (including optional `#ra-node-aec` + `#mon-btn-*`) synced via `PUT /api/nodes/<id>` | `egui_node_graph::NodeSpec` & custom frame painter |
-| **Pin Sockets** | `.ra-pin-in` (Square) / `.ra-pin-out` (Circle) synced via `POST /api/graph/edges` | `egui_node_graph::InputParam` / `OutputParam` with custom shape renderers (`Rect` vs `Circle`) |
-| **Wires & Cables** | `#ra-wires-svg` cubic Bezier `<path>` with dynamic tangents | `egui::Painter::cubic_bezier()` with dynamic tangents |
-| **EQ & Live Spectrum Plot** | HTML5 `<canvas>` (`#ra-eq-canvas`) over a second canvas fed by `GET /api/spectrum/stream` | `egui_plot::Plot` with real-time vertex buffers |
-| **Live Monitor Playback** | `BrowserAudioMonitorPlayer` (`48 kHz` `MonitorRingProcessor` `AudioWorklet`) | Native `cpal` monitor output stream fed from `AuditionShadowPool` SPSC ring |
-| **Sliders & Knobs** | HTML range inputs & interactive canvas drag handles | `egui::Slider` with custom DAW styling |
-| **Glassmorphism** | CSS `backdrop-filter: blur(12px)` & dark DAW palette | `egui::Color32::from_rgba_premultiplied()` with background blur passes |

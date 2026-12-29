@@ -1006,8 +1006,7 @@
         "POC_DEVELOPMENT_PLAN.md",
         "ARCHITECTURE.md",
         "GUI_SPECIFICATION.md",
-        "MANUAL_TESTING_PLAN.md",
-        "RUST_MIGRATION_GUIDE.md"
+        "MANUAL_TESTING_PLAN.md"
       ],
       "tests": [],
       "gate": "full gate"
@@ -1390,7 +1389,7 @@
     },
     {
       "id": "D2",
-      "text": "POC: WASAPI only, de-duplicated. Rust: list devices from all cpal hosts (RUST_MIGRATION_GUIDE.md)."
+      "text": "POC: WASAPI only, de-duplicated."
     },
     {
       "id": "D3",

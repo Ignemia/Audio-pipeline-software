@@ -41,7 +41,7 @@ PortAudio callback ──SpscRingBuffer──▶ AudioEngineService DSP worker t
 | `src/dsp_core/node_ids/node_ids.py` | `SPEECH_GATE = "speech_gate"` | core | edit |
 | `src/dsp_core/__init__.py` | exports | core | edit |
 | `src/dsp_math/mono_hop_framer/` | `MonoHopFramer` (C5) | math | new |
-| `src/dsp_math/latest_value_slot/` | `LatestValueSlot` (p, seq; seqlock-style, Rust → atomics) | math | new |
+| `src/dsp_math/latest_value_slot/` | `LatestValueSlot` (p, seq; seqlock-style) | math | new |
 | `src/dsp_math/spsc_ring_buffer/` | `SpscRingBuffer` **relocated** from `src/audio/spsc_ring_buffer/` (Q1 ✅; `RingBufferConstants` capacity default moves with it or becomes a ctor arg; `src.audio` keeps a re-export so engine/tests are unchanged; drop-newest + overrun counter, G5) | math | move |
 | `src/dsp_nodes/speech_gate/__init__.py` | exports + guarded `__main__` → `NodeCliRunner.s_Run(SpeechGateNode, argv, SpeechGateParamKeys)` | nodes | new |
 | `src/dsp_nodes/speech_gate/enums.py` | `FailPolicy`, `GateOutputMode`, `VadBackendId`, `VadExecutionMode`, `SpeechGatePresetId` (each with `try_from_str` like `GateDetectMode`) | nodes | new |

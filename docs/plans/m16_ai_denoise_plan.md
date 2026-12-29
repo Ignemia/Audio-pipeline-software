@@ -9,7 +9,7 @@
 
 - Models chosen by the user on 2026-12-22: Inworld for high-end NVIDIA cards, DPDFNet-8 for high-end AMD and medium PCs, DPDFNet-2 as the smaller model.
 - Inference on the GPU; best quality first, then lowest delay.
-- Non-commercial weights must be removable at the Rust rewrite. Both chosen models are Apache-2.0, so nothing has to be removed.
+- Non-commercial weights must be removable for the separate Rust version. Both chosen models are Apache-2.0, so nothing has to be removed.
 - Replaces the M16 text that named RNNoise and DeepFilterNet.
 
 ### Answered questions (accepted as recommended, 2026-12-22)
@@ -608,7 +608,7 @@ CI has no GPU and no weights: it uses a synthetic engine. Tests that need weight
 | Python's global lock delays the audio thread while the worker runs | Measured in S10 (longest `m_process` time under load). If it fails, DPDFNet moves into the same child-process design. |
 | The dry and clean voice misalign by a few samples | T-16003-04 fails the build. |
 | DirectML is in maintenance mode | Works today; Windows ML is the successor. Only `OnnxSessionHost` would change. |
-| Inworld has no ONNX version | Rust needs a port or conversion; noted in the migration guide. |
+| Inworld has no ONNX version | Another runtime needs a port or a conversion. |
 
 ## 12. Documentation and docs deck
 
@@ -617,7 +617,6 @@ CI has no GPU and no weights: it uses a synthetic engine. Tests that need weight
 | `DSP_SPECIFICATION.md` section 4 | Rewritten: engines, ladder, delay formula, mixing, parameters |
 | `GUI_SPECIFICATION.md` sections 6 and 8 | New panel, messages, hardware ribbon meaning |
 | `ARCHITECTURE.md` | `dsp_inference` library, child process, V5 schema, default chain unchanged (as planned then; today `denoise` is in the default chain) |
-| `RUST_MIGRATION_GUIDE.md` | `ort` with DirectML for DPDFNet; Inworld open item |
 | `CONTRIBUTING.md`, `README.md` | Model download, `install-inworld`, running the GPU tests |
 | `MANUAL_TESTING_PLAN.md`, `CHANGELOG.md`, `KNOWN_DEFECTS.md` (KD-012, KD-016) | TC27, release note, package notes |
 | `AGENTS.md` | Library list gains `dsp_inference` (needs the user's approval, included in this plan) |

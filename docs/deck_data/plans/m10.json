@@ -1202,7 +1202,6 @@
       "title": "Docs sync + plan data + docs-deck Plan tab",
       "layer": "tools",
       "files": [
-        "RUST_MIGRATION_GUIDE.md",
         "DSP_SPECIFICATION.md",
         "ARCHITECTURE.md",
         "POC_DEVELOPMENT_PLAN.md",

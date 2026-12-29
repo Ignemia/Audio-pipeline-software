@@ -259,7 +259,7 @@ All steps are implemented and the tests pass.
 | Loud keyboard noise opens the gate | noise removal is awake then and removes it |
 | No published run of FastEnhancer on an Intel NPU | output check and speed check at startup; the processor takes over; marked "not tried" until someone runs it. If it fails for good, DeepFilterNet3 is the only model with a public example there |
 | More devices mean more combinations to support | the model table allows only the pairs listed; everything else is hidden |
-| Person 6 has to wait for the Rust version for full Mac support | stated openly in the user stories |
+| Person 6 has to wait for the separate Rust version for full Mac support | stated openly in the user stories |
 
 ## 10. As built
 

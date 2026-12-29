@@ -1,6 +1,6 @@
 # AI Agent Guidelines & Operating Manual
 
-Welcome, Agent. You are assisting in the design, development, and maintenance of **Simply Voice**, a real-time vocal audio processing pipeline engineered as a Python Proof of Concept (POC) leading to a production Rust implementation.
+Welcome, Agent. You are assisting in the design, development, and maintenance of **Simply Voice**, a real-time vocal audio processing pipeline engineered as a Python Proof of Concept (POC).
 
 ---
 
@@ -103,7 +103,7 @@ Welcome, Agent. You are assisting in the design, development, and maintenance of
   - **No co-author taglines in the commit message** (never add `Co-Authored-By`, `Generated with`, or any AI/agent attribution lines).
   - **All commits must be signed!** Every commit must be signed with the user's SSH signing key (`commit.gpgsign=true`, `gpg.format=ssh`); never pass `--no-gpg-sign`, and verify signatures after any amend, rebase, or history rewrite.
   - Commit only when the user asks.
-- **Rust is documentation only.** No Rust code, Cargo files, FFI shims, or Rust CI may be added (`RUST_MIGRATION_GUIDE.md` section 6).
+- **No Rust in this repository.** No Rust code, Cargo files, FFI shims, or Rust CI may be added: the Rust rewrite is a separate project.
 - **Restart the running server after every server change** (user rule, 2026-12-08): the webapp is served by `main.py`, so a browser reload picks up a rebuilt `frontend/webapp/dist` but **never** new Python code. After any change to server-side code (`src/`, `main.py`, settings defaults) or a webapp rebuild, the agent itself stops the running `main.py` process(es) and starts it again **with the same command-line flags** (e.g. `main.py -w 8765 -hl --test-env`), waits until the HTTP port answers, and tells the user to reload the page. Prefer `.\run.ps1 restart` (or `./run.sh restart`): it keeps the saved flags, re-runs setup when requirements changed, and waits for `/api/health`. Do not ask first and do not leave a stale server running; a stale backend shows up as missing telemetry or ignored parameters.
 
 ---
@@ -113,7 +113,7 @@ Welcome, Agent. You are assisting in the design, development, and maintenance of
 1. **Audio Real-Time Safety**: Lock-free, zero-allocation, non-blocking audio callbacks; Python 3.12 zero-cost `try...except` on hot paths must never allocate arrays or call blocking I/O inside `try:` or `finally:`.
 2. **Modular DSP Node Architecture**: Every audio effect adheres strictly to `AudioNode` in `src/dsp_core/`, resolved dynamically via the DAG service.
 3. **Visual-First Priority**: Preserve real-time RTA and telemetry responsiveness with minimal UI latency.
-4. **Rust-Ready Code Structure**: Strict SOLID classes, explicit return types (`bool` / `ServiceResult`), and decoupled microservice boundaries map 1:1 to Rust structs, traits, and enums.
+4. **Clear Code Structure**: Strict SOLID classes, explicit return types (`bool` / `ServiceResult`), and decoupled microservice boundaries.
 5. **Logging & Live Debugging**: Host code logs through `RuntimeLog`, DSP libraries through `DspLog` (control paths) or `DspLog.s_RtEvent` / `s_RtException` (audio path only; enforced by `RtLogCallScanner`); never `print`/`logging` for diagnostics and never log from audio callbacks. To debug a live issue, ask the user to start the app with `--dev` (and `--telemetry` only on a development machine: **EXPERIMENTAL - SAFETY NOT GUARANTEED - USE AT YOUR OWN RISK**), then read `debug_probes/logs/*.log` and use `/api/debug/*` (mark, log tail, samples); see `CONTRIBUTING.md`. `debug_probes/` is untracked: never commit it.
 
 ---

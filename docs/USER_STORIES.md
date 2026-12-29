@@ -76,7 +76,7 @@ They work from home on a Mac Studio, with video calls to clients and insurance c
 - **Needs:** the best voice quality, soft speech and breaths kept, reliability, privacy.
 - **We give them:** Inworld, the strongest model, on the Mac's own graphics, which is idle during calls, or DPDFNet-8 on the processor. **Balanced** strength. The audio is processed on their own computer. A hint when Bluetooth earbuds lower the microphone quality.
 - **Done when:** soft speech stays complete for a 50-minute session, nothing has to be adjusted, and the app never records without being asked.
-- **Watch out:** full Mac support, including the virtual microphone, comes with the Rust version. We make no claim about medical privacy rules.
+- **Watch out:** full Mac support, including the virtual microphone, comes with the separate Rust version. We make no claim about medical privacy rules.
 
 ---
 

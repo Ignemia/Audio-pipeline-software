@@ -1,6 +1,6 @@
 # M21 Plan v1.3: Stream the Main Output Into an Existing Virtual Input (Task 21-002A)
 
-> **Status: implemented 2026-12-08; verified and corrected 2026-12-09 (v1.3, §12: seven defects fixed, automated gates green, live loopback clean; manual Test Case 20 pending). As-built notes and deviations: §11 and §12.** Plan v1.2, approved 2026-12-08 ("everything else seems fine") with the monitor-to-device addition (§10).** v1.1 applies the answers: D1 confirm-on-click for recording devices, D2 Rust lists all host APIs, D4 stereo/directional moved to Task 21-005, D6 monitor + cable + recording run together. Splits Task 21-002: **21-002A** (this plan) uses a virtual cable the user already has; **21-002B** (bundled VB-Cable silent installer) is deferred.
+> **Status: implemented 2026-12-08; verified and corrected 2026-12-09 (v1.3, §12: seven defects fixed, automated gates green, live loopback clean; manual Test Case 20 pending). As-built notes and deviations: §11 and §12.** Plan v1.2, approved 2026-12-08 ("everything else seems fine") with the monitor-to-device addition (§10).** v1.1 applies the answers: D1 confirm-on-click for recording devices, D4 stereo/directional moved to Task 21-005, D6 monitor + cable + recording run together. Splits Task 21-002: **21-002A** (this plan) uses a virtual cable the user already has; **21-002B** (bundled VB-Cable silent installer) is deferred.
 > **Interactive view**: docs deck `docs/plans/index.html#/milestone?m=m21&tab=plan` (data: `docs/deck_data/plans/m21.json`).
 > **User decisions already taken (2026-12-08)**: no installer; auto-detect VB-Audio cables; **＋ Add a new virtual input…** lets the user flag any other device; the list shows everything with a large notice that a "virtual input" is really a playback device that forwards our stream; virtual inputs are excluded from the AEC loopback reference list (Q1); the default destination is **None** (Q2).
 > **References** (audio I/O, not a new DSP stage; drift correction reuses the researched loopback ASRC):
@@ -61,7 +61,6 @@ The server never sends the processed audio to a device. `VirtualOutputNode`'s `d
 | `wsVirtualOutputs.ts` | module | new | `frontend/webapp/src/workstation/wsVirtualOutputs.ts` |
 | `PanelIo.vue`, `wsBridge.ts`, `types/pipeline.ts`, `pipelineDefaults.ts` | edit | webapp wiring, `dest: ''` default |
 | `wsTransport.ts` (`toggleRecord`, `monitorButton`), `WorkstationHeader.vue` | edit | D6: no monitor pause during recording, `MUTED (REC)` state removed, headphones hint |
-| `RUST_MIGRATION_GUIDE.md` | docs | D2: Rust lists devices from all `cpal` hosts (done 2026-12-08) |
 
 ```python
 # src/audio/virtual_cable_constants/virtual_cable_constants.py
@@ -178,7 +177,7 @@ Golden vectors are unaffected (no DSP change).
 ## 9. Decisions (answered 2026-12-08)
 
 - **D1** Recording devices are shown in the Add dialog. Clicking one explains why it cannot work and asks the user to confirm they know what they are doing; if confirmed it is flagged and the stream reports `error`.
-- **D2** The POC lists WASAPI devices only (de-duplicated by name). The Rust build must list devices from **all** host APIs (`cpal::available_hosts()`), recorded in `RUST_MIGRATION_GUIDE.md`.
+- **D2** The POC lists WASAPI devices only (de-duplicated by name).
 - **D3** Approved: the destination plays the **master** output, never the solo audition, and keeps playing during Rec A/B.
 - **D4** POC: mono master duplicated to stereo, engine rate when supported, else device default through the resampler. True stereo output and directional (spatial) input/output are **Task 21-005** in Phase 5.
 - **D5** Agreed: `user_virtual_outputs` is additive (no schema bump); legacy `dest = 'VB-Cable In'` reads as None.

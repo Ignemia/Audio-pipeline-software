@@ -7,9 +7,8 @@
 Simply Voice is designed as a **real-time audio processing pipeline** with a strict separation of concerns:
 1. **Real-Time Safety**: The low-level audio callback must never block on disk I/O, network, lock contention, or heavy UI rendering.
 2. **Modular Node Pipeline**: Every DSP block (Gate, Compressor, EQ, Denoise) implements a uniform interface, allowing nodes to be dynamically reordered, bypassed, or soloed without stopping audio streams.
-3. **Rust Prototyping Parity**: The Python codebase mimics the structural conventions, thread synchronization models, and ownership semantics of modern audio Rust (e.g. `cpal`, `rtrb`, `crossbeam`).
-4. **Visual-First Ergonomics**: Visualizers (RTA spectrum, peak meters, gain reduction) receive downsampled data through lock-free hand-overs (the newest telemetry packet, the spectrum ring buffers) to keep UI rendering completely isolated from audio computation.
-5. **Strict SOLID OOP & Microservices Design**: Every domain responsibility is isolated into a single-responsibility service class with explicit interfaces, named constants instead of raw numbers and strings, and an explicit return value on every method.
+3. **Visual-First Ergonomics**: Visualizers (RTA spectrum, peak meters, gain reduction) receive downsampled data through lock-free hand-overs (the newest telemetry packet, the spectrum ring buffers) to keep UI rendering completely isolated from audio computation.
+4. **Strict SOLID OOP & Microservices Design**: Every domain responsibility is isolated into a single-responsibility service class with explicit interfaces, named constants instead of raw numbers and strings, and an explicit return value on every method.
 
 ---
 
@@ -212,7 +211,6 @@ A misbehaving node costs at most one block of audio, never the worker thread:
 To avoid audio dropouts (glitches, pops, xruns), data moving between threads uses **Single-Producer Single-Consumer (SPSC)** ring buffers.
 
 - In Python: `SpscRingBuffer` (`src/dsp_math/spsc_ring_buffer/`, which `src/audio` uses), a pre-allocated `numpy` array with one read and one write position and no locks.
-- In Rust: Directly mapped to `rtrb::RingBuffer` or `crossbeam-channel`.
 - **Zero-Allocation in Loop**: Buffers are allocated once during audio initialization. No memory allocation occurs in the processing loop.
 
 ---
@@ -442,7 +440,7 @@ Power users can write custom Python DSP nodes directly inside the application:
 
 ## 10. DSP Library Set & Dependency Rules
 
-The DSP code is organised as a layered set of libraries so every formula and contract has exactly one home and the whole set can later be ported as units (see [`RUST_MIGRATION_GUIDE.md`](./RUST_MIGRATION_GUIDE.md) section 6; no Rust is implemented).
+The DSP code is organised as a layered set of libraries so every formula and contract has exactly one home.
 
 | Library | Responsibility | May import |
 | :--- | :--- | :--- |
@@ -493,7 +491,6 @@ simply-voice/
 ├── MANUAL_TESTING_PLAN.md      # Hardware test cases TC1–TC33 + --test-env guide
 ├── KNOWN_DEFECTS.md            # Defect register (KD-001 … KD-078) & deferred improvements
 ├── CHANGELOG.md
-├── RUST_MIGRATION_GUIDE.md     # Rust blueprint (documentation only)
 ├── AGENTS.md                   # Binding agent/architecture rules
 ├── CONTRIBUTING.md
 ├── BACKLOG.md                  # Finished work whose manual tests were deferred
@@ -755,5 +752,4 @@ The check of the web interface needs only Python's standard library and about 0.
 - For development milestones and implementation checklists: see [`POC_DEVELOPMENT_PLAN.md`](./POC_DEVELOPMENT_PLAN.md).
 - For known hardware defects & deferred improvements: see [`KNOWN_DEFECTS.md`](./KNOWN_DEFECTS.md).
 - For the M09 + stabilization review handoff notes: see [`docs/reviews/m09_io_and_aec_review_notes.md`](./docs/reviews/m09_io_and_aec_review_notes.md).
-- For the Rust migration blueprint (documentation only, nothing implemented): see [`RUST_MIGRATION_GUIDE.md`](./RUST_MIGRATION_GUIDE.md).
 - For agent pair-programming rules: see [`AGENTS.md`](./AGENTS.md).

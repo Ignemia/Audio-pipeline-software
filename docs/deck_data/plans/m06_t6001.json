@@ -31,7 +31,7 @@
       "change": "existing",
       "layer": "dsp_math",
       "module": "src/dsp_math/spsc_ring_buffer/spsc_ring_buffer.py",
-      "doc": "Zero-allocation power-of-two float32 circular ring buffer (Rust rtrb parity).",
+      "doc": "Zero-allocation power-of-two float32 circular ring buffer.",
       "attributes": [],
       "methods": [
         {

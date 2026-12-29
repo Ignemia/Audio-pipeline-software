@@ -64,7 +64,7 @@ best produce it, and the popup shows the actual response as a second, thinner li
 
 Rejected: one filter per point (4 to 8 dB off); a parametric EQ showing only the computed response (no longer the
 mockup's draw-the-curve editor). Possible later: a minimum-phase FIR "exact" mode (0.2 dB at 4096 taps, no added
-latency, but more CPU, another crossfade path and a FIR engine in the Rust port).
+latency, but more CPU, another crossfade path and a FIR engine).
 
 ### 4.2 Curve types
 

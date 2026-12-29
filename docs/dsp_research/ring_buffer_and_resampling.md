@@ -22,4 +22,4 @@
 | Browser monitor (`BrowserAudioMonitorPlayer` worklet) | target `max(768, buffer)` frames, cap `max(1536, 2 × buffer + 1024)` frames; `buffer` is the engine block size | render quantum 128 frames [RB-5] |
 
 ## 3. Notes
-Python's SPSC ring relies on the GIL; the Rust port must restate acquire/release ordering (see RUST_MIGRATION_GUIDE). Only design families are literature-backed; numeric tap/β/bandwidth values have no external source.
+Python's SPSC ring relies on the GIL; an implementation without it must state the acquire/release ordering itself. Only design families are literature-backed; numeric tap/β/bandwidth values have no external source.

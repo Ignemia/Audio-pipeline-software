@@ -37,7 +37,7 @@ classDiagram
 ## 3. Public Surface (first methods per class)
 
 ### `SpscRingBuffer` (dsp_math)
-Zero-allocation power-of-two float32 circular ring buffer (Rust rtrb parity).
+Zero-allocation power-of-two float32 circular ring buffer.
 
 - `m_get_capacity() -> int` — Return power-of-two buffer capacity in samples.
 - `m_available_read() -> int` — Return number of unread samples currently available to consumer.

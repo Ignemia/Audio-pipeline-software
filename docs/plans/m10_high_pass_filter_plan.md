@@ -75,7 +75,6 @@ Parameter changes (`cutoff`, `qFactor`, mode) only set smoother targets on both 
 | `tests/test_dsp/test_highpass.py`, `tests/test_dsp/test_highpass_transients.py` | §6.2–6.3 | `tests` | new |
 | `tests/test_api/test_m10_hpf_api.py`, `tests/golden/golden_vector_suite/golden_vector_suite.py`, `tests/smoke/` | §6.4 | `tests` | new / append |
 | `frontend/webapp/src/constants/nodePresets.ts` | `hpf.close` / `hpf.far` label text only (§7 O3); values unchanged | webapp | edit |
-| `RUST_MIGRATION_GUIDE.md` | HPF port note: TPT-SVF target (§5.4) | docs | edit |
 
 ---
 
@@ -368,10 +367,6 @@ With f_c = clamp(cutoff, 20, min(300, 0.45·f_s)):
 
 During the fade both engines process the block and `y = (1−w)·y_old + w·y_new`, with w linear over 960 samples. At the end the roles swap and any latched slope starts the next fade.
 
-### 5.4 Rust Target (documentation only)
-
-A per-sample smoothed TPT-SVF (Zavalishin / Simper) in a fixed three-stage topology: TPT 1st-order, SVF A, SVF B. 18 dB/oct = TPT1 + SVF (Q = 1.0·ρ); 24 dB/oct = SVF (0.5412) + SVF (1.3066·ρ). Slope morphs ramp the stage mix. Wishnick (DAFx-14) proves this structure stays stable under arbitrary modulation and found that audibility follows sideband energy rather than transient peak size. Golden vectors compare static settings only, because DF2T and SVF outputs differ while parameters are changing.
-
 ---
 
 ## 6. Verification & Test Plan
@@ -421,7 +416,7 @@ The metric follows the audit: inputs are band-limited to ≤ 200 Hz, and the cli
 
 ### 6.5 Known limitation (pre-existing, not introduced here)
 
-`scipy.signal.sosfilt` returns new output and `zf` arrays on every call, and the float32 → float64 `asarray` copies. Every existing `BiquadSosCascade` user already has this. While ramping, the 32-sample sub-blocks multiply these short-lived allocations, by 16 calls per 512-sample block. The audit measured about 260 µs per 512-sample block (about 2.4 % of real time) during a ramp and about 23 µs when static. The Rust port removes this. Net heap growth stays zero.
+`scipy.signal.sosfilt` returns new output and `zf` arrays on every call, and the float32 → float64 `asarray` copies. Every existing `BiquadSosCascade` user already has this. While ramping, the 32-sample sub-blocks multiply these short-lived allocations, by 16 calls per 512-sample block. The audit measured about 260 µs per 512-sample block (about 2.4 % of real time) during a ramp and about 23 µs when static. Net heap growth stays zero.
 
 ---
 
@@ -498,7 +493,7 @@ Each step finishes when its listed tests pass (they currently skip; see §10) an
 | S9 | `config` / `api` | `HPF_FIELDS` + `OWNED_NODE_FIELDS`. Update the existing tests that pin the `--test-env` chain or implemented-node list (`test_m09_io_and_aec_api.py`, `test_m11_gate_api.py`, `test_m11_gate_rewire_and_calibrate_api.py`): `hpf` now joins the chain after `gate`. This is an intentional behaviour change | T-API-01..02 + the updated chain tests |
 | S10 | `webapp` | `nodePresets.ts` label text for `close` / `far` (§7 O3); `check:standards`, `typecheck`, `build` | build gates |
 | S11 | `tests` | Golden vectors (append-only: static `close` / `far` / `heavy_desk`, Q = 2 @ 24 dB/oct), smoke test, CLI WAV round-trip | golden + smoke |
-| S12 | docs | `RUST_MIGRATION_GUIDE.md` TPT-SVF note; `py tools/docs_extractor/__init__.py`; `DSP_SPECIFICATION.md`, `ARCHITECTURE.md`, `POC_DEVELOPMENT_PLAN.md`, `MANUAL_TESTING_PLAN.md` (HPF sweep test case), `CHANGELOG.md`; plan data `status: done` | `--verify`, full gate |
+| S12 | docs | `py tools/docs_extractor/__init__.py`; `DSP_SPECIFICATION.md`, `ARCHITECTURE.md`, `POC_DEVELOPMENT_PLAN.md`, `MANUAL_TESTING_PLAN.md` (HPF sweep test case), `CHANGELOG.md`; plan data `status: done` | `--verify`, full gate |
 
 ---
 

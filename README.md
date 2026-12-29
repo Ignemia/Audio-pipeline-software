@@ -1,7 +1,7 @@
 # Simply Voice *(Python POC)*
 
 > **Real-Time Modular Microphone Audio Processing Pipeline**  
-> *Python Prototype & Proof of Concept for a High-Performance Rust Implementation.*
+> *Python Prototype & Proof of Concept.*
 
 > [!NOTE]
 > **About the Name & Development Workflow**  
@@ -57,7 +57,6 @@ They are examples, not a limit. Their full stories, and what is still missing fo
    - Select **Single Node**: Solo audition (hear raw microphone input processed *only* by that specific node).
    - **Shift-Click Multi-Selection**: Chain any arbitrary subset of selected nodes in graph topological order.
 5. **Zero Third-Party Hassle**: All necessary virtual cable drivers and dependencies are packaged and automated out-of-the-box.
-6. **Blueprint for Rust**: Serve as a sandbox to lock down GUI ergonomics, node editor interactions, DSP algorithms, and visualizer pipelines before committing to the production Rust implementation.
 
 ---
 
@@ -136,7 +135,6 @@ Library layering (enforced by `tests/architecture/`): `dsp_core` ← `dsp_math` 
 | [`CHANGELOG.md`](./CHANGELOG.md) | Change history |
 | [`CONTRIBUTING.md`](./CONTRIBUTING.md) | Setup, quality gates, test-writing rules, commit signing |
 | [`AGENTS.md`](./AGENTS.md) | Binding rules for AI coding agents (architecture, naming, plan gate) |
-| [`RUST_MIGRATION_GUIDE.md`](./RUST_MIGRATION_GUIDE.md) | Rust blueprint (documentation only; the port has not started) |
 
 ---
 
@@ -281,9 +279,8 @@ CI: `.github/workflows/tests.yml` (lint with docs drift and architecture tests; 
 | **POC Phase 3** | Core vocal DSP nodes (M09–M13) | ✅ Implemented |
 | **POC Phase 4** | Graphic EQ + RTA, AI denoise, dual-mic ANC, new GUI (M14–M17, M-GUI) | 🟡 EQ with live spectrum (M14/M15), AI denoise (M16) and the new GUI (M-GUI) implemented |
 | **POC Phase 5** | Multi-instance nodes, script node, MCP server, presets, packaging (M18–M21) | 🟡 21-001A and 21-002A landed |
-| **Rust** | `cpal` + `rtrb` native MVP, then cross-platform | ⚪ Documentation only ([`RUST_MIGRATION_GUIDE.md`](./RUST_MIGRATION_GUIDE.md)) |
 
 ---
 
 ## 📄 License
-The Python version is experimental and completely free and open source under [AGPL-3.0-or-later](./LICENSE). The planned Rust version will be a closed-source application, bought once per major version and without DRM. Details, and why: [LICENSING.md](./LICENSING.md). Third-party parts: [THIRD_PARTY_NOTICES.md](./THIRD_PARTY_NOTICES.md).
+The Python version is experimental and completely free and open source under [AGPL-3.0-or-later](./LICENSE). The planned separate Rust version will be a closed-source application, bought once per major version and without DRM. Details, and why: [LICENSING.md](./LICENSING.md). Third-party parts: [THIRD_PARTY_NOTICES.md](./THIRD_PARTY_NOTICES.md).

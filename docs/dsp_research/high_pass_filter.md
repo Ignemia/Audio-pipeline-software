@@ -25,8 +25,8 @@
 | **[HPF-11]** | J. Laroche, "On the Stability of Time-Varying Recursive Filters", *JAES* 55(6):460–471, 2007 | https://www.aes.org/e-lib/browse.cfm?elib=14168 | Paywalled | Core |
 | **[HPF-12]** | V. Välimäki, T. I. Laakso, "Suppression of Transients in Variable Recursive Digital Filters with a Novel and Efficient Cancellation Method", *IEEE Trans. Signal Process.* 46(12):3408–3414, 1998 (conference version: ICASSP 1998, doi:10.1109/ICASSP.1998.679646) | https://doi.org/10.1109/78.735314 | Paywalled | Supporting |
 | **[HPF-13]** | L. H. Zetterberg, Q. Zhang, "Elimination of Transients in Adaptive Filters with Application to Speech Coding", *Signal Processing* 15(4):419–428, 1988 | https://doi.org/10.1016/0165-1684(88)90060-6 | Paywalled | Supporting |
-| **[HPF-14]** | A. Simper, trapezoidal-integration (TPT) SVF technical note `SvfLinearTrapOptimised2.pdf`, Cytomic, 2013 (rev. 2016; exact title not re-verified) | https://cytomic.com/files/dsp/SvfLinearTrapOptimised2.pdf | Free (not peer-reviewed) | Core: Rust target |
-| **[HPF-15]** | V. Zavalishin, *The Art of VA Filter Design*, rev. 2.1.x (TPT / ZDF SVF) | rev. 2.1.2 via https://www.kvraudio.com/forum/viewtopic.php?p=4931534 (the old NI PDF link returns 404) | Free | Core: Rust target |
+| **[HPF-14]** | A. Simper, trapezoidal-integration (TPT) SVF technical note `SvfLinearTrapOptimised2.pdf`, Cytomic, 2013 (rev. 2016; exact title not re-verified) | https://cytomic.com/files/dsp/SvfLinearTrapOptimised2.pdf | Free (not peer-reviewed) | Core: TPT-SVF |
+| **[HPF-15]** | V. Zavalishin, *The Art of VA Filter Design*, rev. 2.1.x (TPT / ZDF SVF) | rev. 2.1.2 via https://www.kvraudio.com/forum/viewtopic.php?p=4931534 (the old NI PDF link returns 404) | Free | Core: TPT-SVF |
 | **[HPF-16]** | V. Lazzarini, J. Timoney, "Improving the Chamberlin Digital State Variable Filter", *JAES* 70(6):446–456, 2022 (Crossref-verified) | https://doi.org/10.17743/jaes.2022.0001 · arXiv:2111.05592 | arXiv open | Supporting (LTI SVF only) |
 | **[HPF-17]** | JUCE `dsp::StateVariableTPTFilter` documentation | https://docs.juce.com/master/classdsp_1_1StateVariableTPTFilter.html | Open | Industry precedent |
 | **[HPF-18]** | N. Redmon, "Cascading filters", EarLevel Engineering, 2016 | https://www.earlevel.com/main/2016/09/29/cascading-filters/ | Open | Practitioner: Butterworth stage Qs |
@@ -95,7 +95,7 @@
    - Magnitude drift from casting float64-designed coefficients to float32 is 0.016 dB at 20 Hz and 0.079 dB at 10 Hz.
    - Runtime error in float32 is about −80 dBFS for DF1/DF2T, against −113 dBFS for a TPT-SVF [HPF-14].
    - The DC zero survives float32 rounding exactly.
-   - **Decision**: float64 coefficients and state in the POC. For Rust, f64 biquads or an f32 TPT-SVF; never f32 DF1/DF2T biquads below about 50 Hz.
+   - **Decision**: float64 coefficients and state in the POC. In float32 only a TPT-SVF; never f32 DF1/DF2T biquads below about 50 Hz.
    - TDF-II places zeros before poles [HPF-3]. Rev. 1 called it "optimal"; that claim is withdrawn.
 
 ---
@@ -108,7 +108,7 @@
 | Residual peak during smoothed sweeps at Q = 2 | Mostly the requested resonance passing over LF content (frozen-time bound 1.65 near 38 Hz), not a state artefact | None needed |
 | Clicks while a parameter moves | Update rate matters more than structure. Peak click level: abrupt −32 dBFS; per 512-sample block −33; per 64 samples −47; per 32 −51; per 16 −59; per sample −66 to −80. Wishnick found audibility tracks sideband energy (r = −0.59), not transient size [HPF-10]; JUCE's TPT filter still recommends smoothing [HPF-17] | Recompute coefficients every ≤ 32 samples while ramping (τ = 10 ms, log2 cutoff); one `sosfilt` per block when static |
 | Slope change (section count / structure change) | `BiquadSosCascade.m_set_sos()` (project code, not scipy) zeroes state when the section count changes, giving about −12 to −14 dBFS clicks, and it allocates (`np.zeros`, `copy()`). **Identity-row padding is not a fix**: reusing rows across slopes gave peaks of 18–24× | 20 ms equal-gain crossfade from the warm outgoing cascade to a cold incoming one (≈ −60 dBFS; 5 ms gives ≈ −48 dBFS), with a pending-slope latch. Keep the `(2, 6)` shape only to avoid allocation |
-| Rust target | A TPT-SVF stays stable under arbitrary modulation [HPF-10, HPF-11, HPF-15] | Per-sample smoothed TPT1 + SVF + SVF chain; slope morph by ramping the stage mix |
+| Alternative structure, not built | A TPT-SVF stays stable under arbitrary modulation [HPF-10, HPF-11, HPF-15] | Per-sample smoothed TPT1 + SVF + SVF chain; slope morph by ramping the stage mix |
 | Classic transient-cancellation literature | State-update and transient-cancellation methods [HPF-12, HPF-13]; Wishnick's listening test rated the "perfect switch" ideal poorly [HPF-10] | Not adopted; smoothing plus fast update is sufficient |
 
 Unverified and therefore not relied on: rev. 1's "+1 to +3.5 dB crest-factor expansion" from HPF phase rotation. The limiter downstream covers any peak change regardless.

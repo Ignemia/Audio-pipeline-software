@@ -20,10 +20,10 @@ Hierarchy:
 - **Active Phase**: `Phase 4 (Graphic EQ + Live RTA & AI / Acoustic Noise Reduction)` — M14 (visual equalizer and voice presets), M15 (live spectrum) and M16 (AI Denoise) are implemented, with their manual tests in [`BACKLOG.md`](./BACKLOG.md); M17 is pending.
 - **M-GUI** (new GUI and the name Simply Voice): implemented, code reviewed and merged (PR #7); manual test TC32 is in the backlog, the final right-click menu (Task GUI-005) is open. Last review: [`m_gui_final_merge_review.md`](./docs/reviews/m_gui_final_merge_review.md).
 - **Phases 1–3**: implemented (M01–M13); their open hardware checks are in [`BACKLOG.md`](./BACKLOG.md) and in the **Phase 1–3 Hardware Verification Checklist** below. Deferred to the late prototype stage: speaker recognition (13-004) and the push-to-talk scanner (13-005). `--telemetry` is **EXPERIMENTAL - SAFETY NOT GUARANTEED - USE AT YOUR OWN RISK**.
-- **Phase 5**: M21 Tasks 21-001A (settings export/import), 21-002A (virtual-input output) and 21-006 (setup paths, built pages out of git) are implemented, 21-006 without its code review; 21-001, 21-002B, 21-003, 21-004, 21-005 and M18–M20 are open.
-- **Parallel Refactor Track (DSP Library Set)**: complete (S0–S4); Rust stages S5/S6 are intentionally documentation only (`RUST_MIGRATION_GUIDE.md` section 6). Legacy plan: [`docs/plans/_legacy/dsp_library_set_plan.html`](./docs/plans/_legacy/dsp_library_set_plan.html).
+- **Phase 5**: M21 Tasks 21-001A (settings export/import), 21-002A (virtual-input output) and 21-006 (setup paths, built pages out of git) are implemented, 21-006 without its code review; 21-001, 21-002B, 21-003, 21-005 and M18–M20 are open.
+- **Parallel Refactor Track (DSP Library Set)**: complete (S0–S4). Legacy plan: [`docs/plans/_legacy/dsp_library_set_plan.html`](./docs/plans/_legacy/dsp_library_set_plan.html).
 - **Manual Verification Guide**: [`MANUAL_TESTING_PLAN.md`](./MANUAL_TESTING_PLAN.md) (Test Cases 1–13, 16, 17 and 19 verified, TC17 without its restart leg; all others in [`BACKLOG.md`](./BACKLOG.md)).
-- **Known Defects Register**: [`KNOWN_DEFECTS.md`](./KNOWN_DEFECTS.md). Clicking bursts heard on calls, first priority: `KD-076`, `KD-078` open; `KD-069`, `KD-073`, `KD-074` in progress (main fix in, a rest left); `KD-068`, `KD-072` mitigated; `KD-070`, `KD-071`, `KD-075`, `KD-077` resolved on 2026-12-29 (none of it listened to on a call yet). Also open: `KD-067` (total delay too long), `KD-061` (echo canceller resets itself in the closed-loop test), `KD-079` (audio, API and web page are not independent), `KD-080` (start and setup scripts written twice). Deferred: `KD-008`, `KD-009` (output sink, until Phase 5 is complete), `KD-063`, `KD-064` (Inworld, Rust rewrite). All other entries are resolved; the hardware checks still due are in [`BACKLOG.md`](./BACKLOG.md).
+- **Known Defects Register**: [`KNOWN_DEFECTS.md`](./KNOWN_DEFECTS.md). Clicking bursts heard on calls, first priority: `KD-076`, `KD-078` open; `KD-069`, `KD-073`, `KD-074` in progress (main fix in, a rest left); `KD-068`, `KD-072` mitigated; `KD-070`, `KD-071`, `KD-075`, `KD-077` resolved on 2026-12-29 (none of it listened to on a call yet). Also open: `KD-067` (total delay too long), `KD-061` (echo canceller resets itself in the closed-loop test), `KD-079` (audio, API and web page are not independent), `KD-080` (start and setup scripts written twice). Deferred: `KD-008`, `KD-009` (output sink, until Phase 5 is complete), `KD-063`, `KD-064` (Inworld, the separate Rust version). All other entries are resolved; the hardware checks still due are in [`BACKLOG.md`](./BACKLOG.md).
 - **Plans**: every milestone M01–M16, M-GUI and M21 has a plan document and a docs-deck **Plan tab** (`docs/deck_data/plans/<id>.json`, `docs/plans/<id>*.md`); original HTML decks are archived in [`docs/plans/_legacy/`](./docs/plans/_legacy/index.html).
 
 > **Session Resume Rule**: start from this pointer, then `agent_memory/memories/current_state.md`. Next steps in order: (1) what is left of the clicking bursts (`KD-068` to `KD-078` in [`KNOWN_DEFECTS.md`](./KNOWN_DEFECTS.md)), (2) the deferred manual tests of finished work in [`BACKLOG.md`](./BACKLOG.md).
@@ -86,7 +86,7 @@ Detailed Markdown Specifications & Living Records:
 | **Phase 5: Extensibility, MCP Agent Control & Packaging** | **18** | Multi-Instance Custom Node Spawning & Reordering | Backend factory for `+` Add Node menu, custom node wizard, cloning, and wire topology | ⚪ Pending |
 | **Phase 5** | **19** | Programmable Python Script Node Sandbox | Safe `UserScriptContext` DSP sandbox with declarative parameters in mockup modal | ⚪ Pending |
 | **Phase 5** | **20** | Embedded MCP Server Connector for AI Agent Control | Live Model Context Protocol server exposing graph, node params, and vocal telemetry | ⚪ Pending |
-| **Phase 5** | **21** | Shareable Preset Libraries, Virtual Cable Provisioning, Packaging & Rust Blueprint | Shareable JSON preset import/export, VB-Cable silent installer, standalone launcher + app-mode window, finalized Rust guide | 🟡 **Partial** — Task 21-001A manual settings export/import landed & live-verified 2026-12-04, Task 21-002A virtual-input output landed 2026-12-08 Task 21-006 setup paths landed 2026-12-29 (21-001, 21-002B and 21-003 to 21-005 open) |
+| **Phase 5** | **21** | Shareable Preset Libraries, Virtual Cable Provisioning, Packaging | Shareable JSON preset import/export, VB-Cable silent installer, standalone launcher + app-mode window | 🟡 **Partial** — Task 21-001A manual settings export/import landed & live-verified 2026-12-04, Task 21-002A virtual-input output landed 2026-12-08 Task 21-006 setup paths landed 2026-12-29 (21-001, 21-002B, 21-003 and 21-005 open) |
 
 ## ✅ Phase 1–3 Hardware Verification Checklist (pending items, 2026-12-09)
 
@@ -961,7 +961,7 @@ Goal: Own order of the processing steps, safe scripting, control by AI agents ov
 
 ---
 
-## MILESTONE 21: Preset Persistence, Virtual Cable Provisioning, Standalone App Packaging & Rust Blueprint
+## MILESTONE 21: Preset Persistence, Virtual Cable Provisioning, Standalone App Packaging
 
 ### Task 21-001A: Manual Settings Export / Import — Tolerant *(pulled forward from Task 21-001; lands the file-transfer half of M21 early)*
 
@@ -1053,17 +1053,6 @@ Goal: Own order of the processing steps, safe scripting, control by AI agents ov
     - [ ] Smoke tests
     - [ ] Black box testing
     - [ ] Manual testing (End-to-end test with Discord and OBS Studio)
-
-### Task 21-004: Finalize `RUST_MIGRATION_GUIDE.md` Blueprint
-- [ ] Document empirical POC latency findings, HTTP/IPC state synchronization lessons, multi-instance graph patterns, scripting ABI design, and MCP server architecture for the production Rust port
-  - [ ] Plan
-  - [ ] Plan review
-  - [ ] Implement
-  - [ ] Implementation code review
-  - [ ] Write unit tests (Documentation cross-link and schema consistency check)
-  - [ ] Testing
-    - [ ] Smoke tests
-    - [ ] Manual testing
 
 ---
 

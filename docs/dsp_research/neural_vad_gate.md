@@ -71,7 +71,7 @@ The app trains no detector, so the list of data sets went with the own network o
 | ID | Question | Decision |
 | :-: | :--- | :--- |
 | D1 | Ship Silero v5 (MIT) as default weights until Track B beats it? | **Approved: yes** as default *backend*; 2026-12-06 (Q2): weights are **not redistributed**, fetched by the user from the pinned upstream commit |
-| D2 | Runtime: `onnxruntime` vs pre-allocated numpy forward? | **Approved: `onnxruntime` first** (in `requirements.txt`, lazy-imported for CI); numpy forward documented for Rust parity |
+| D2 | Runtime: `onnxruntime` vs pre-allocated numpy forward? | **Approved: `onnxruntime` first** (in `requirements.txt`, lazy-imported for CI); numpy forward documented |
 | D3 | Fail policy default | **Approved: `FAIL_OPEN`** with visible fault state; `FAIL_CLOSED` selectable |
 | D4 | EARS (CC BY-NC 4.0) in shipped weights? | No longer applies: the app trains no weights |
 | D5 | Lookahead / latency | ~~Approved: 60 ms default, selectable 20/40/60/100 ms~~ → **relaxed 2026-12-06 (Q4): ≤ 250 ms acceptable, default 150 ms**, selectable 20–250 ms → **as built (plan 13-001c, 2026-12-08): default 120 ms, selectable 20 ms–4 s** |
