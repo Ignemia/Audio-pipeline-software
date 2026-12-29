@@ -5,6 +5,7 @@ import { TOAST_BRIEF_MS, TOAST_LONG_MS } from '../constants/toastConstants';
 import type { InputPortRole } from '../types/pipeline';
 import { numOrNull, record } from './apiValues';
 import { appFacts, isNodeLocked } from './appFacts';
+import { tellChangeWarning } from './changeWarning';
 import { connection } from './connection';
 import { micDeviceIndex } from './micDevices';
 import { savedNotLiveText } from './savedNotLive';
@@ -27,29 +28,39 @@ export interface GlobalSyncPayload {
   input_device_index?: number | null;
 }
 
-/** Save global settings and take over the block size the app answers with. */
-export async function syncGlobalSettings(payload: GlobalSyncPayload): Promise<boolean> {
-  if (!connection.online) return false;
+/** How a change of the global settings ended: in use and saved, in use only, or refused. */
+type GlobalSaveEnd = 'saved' | 'onlyInUse' | 'refused';
+
+/** Send global settings, take over the block size the app answers with, and say what went wrong. */
+async function sendGlobalSettings(payload: GlobalSyncPayload): Promise<GlobalSaveEnd> {
+  if (!connection.online) return 'refused';
   try {
     const { input_device_index: deviceIndex, ...body }: GlobalSyncPayload = payload;
     if (typeof deviceIndex === 'number' && !Number.isNaN(deviceIndex)) Object.assign(body, { input_device_index: deviceIndex });
     const res = await apiCall('PUT', API_PATHS.global, body);
     if (!isSuccess(res)) {
       showToast(`The setting was not saved. ${messageOf(res, REFUSED_TEXT)}`, 'error');
-      return false;
+      return 'refused';
     }
     const serverBuf = numOrNull(record(dataOf(res)?.engine_config).buffer_size);
     if (serverBuf !== null) adoptBufferSize(serverBuf);
-    return true;
+    return tellChangeWarning(res) ? 'onlyInUse' : 'saved';
   } catch {
-    return tellChangeLost();
+    tellChangeLost();
+    return 'refused';
   }
+}
+
+/** Save global settings; false when the app does not use them. */
+export async function syncGlobalSettings(payload: GlobalSyncPayload): Promise<boolean> {
+  return (await sendGlobalSettings(payload)) !== 'refused';
 }
 
 /** Save global settings and say what was saved, or which block size a new microphone brought. */
 export async function saveGlobalSettingsAndSay(payload: GlobalSyncPayload): Promise<boolean> {
   const previousBuffer = globalState.buffer;
-  if (!(await syncGlobalSettings(payload))) return false;
+  const end = await sendGlobalSettings(payload);
+  if (end !== 'saved') return end === 'onlyInUse'; // the reason is shown already
   if (payload.buffer === undefined && globalState.buffer !== previousBuffer) {
     showToast(`Microphone switched. The buffer size is now ${globalState.buffer} samples.`, 'success', TOAST_BRIEF_MS);
   } else {

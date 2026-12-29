@@ -7,6 +7,7 @@ import type { AuditionMode, AuditionState, NodeId } from '../types/pipeline';
 import { isNodeLocked } from './appFacts';
 import { formatAuditionSelectionLabel } from './auditionLabel';
 import { auditionModeOf } from './auditionAnswer';
+import { tellChangeWarning } from './changeWarning';
 import { connection } from './connection';
 import { signalOrder, wiredChain } from './graphOrder';
 import { showToast } from './toast';
@@ -115,7 +116,10 @@ async function sendAudition(request: number, payload: Record<string, unknown>, w
       selected_node_ids: Array.isArray(data.selected_node_ids) ? (data.selected_node_ids as string[]) : [],
     } : wanted.audition;
     accepted = { ...wanted, audition };
-    if (isNewest) listening.activeAudition = audition;
+    if (isNewest) {
+      listening.activeAudition = audition;
+      tellChangeWarning(res);
+    }
     return isNewest;
   } catch (err) {
     return request === newestRequest && takeBack(failureText(err));

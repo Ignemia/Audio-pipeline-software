@@ -317,17 +317,15 @@ class EngineControlController(BaseApiController):
             pass
 
     def __m_save_global(self, store_patch: dict[str, object]) -> ServiceResult[bool]:
-        """Save the global settings; Ok when persistence is not bound."""
+        """Save the live global settings; Ok when persistence is not bound."""
         try:
             if self.__m_state_store is None:
                 return ServiceResult.s_Ok(False)
-            store_res = self.__m_state_store.m_update_document(
+            changed = self.__m_state_store.m_update_document(
                 lambda document: SettingsDocumentEditor.s_ChangeGlobal(document, store_patch),
                 SettingsSaving.NOW_OR_NEXT,
             )
-            if store_res.m_is_err():
-                return store_res.m_as_error()
-            return ServiceResult.s_Ok(True)
+            return self.m_check_saved(changed)
         except Exception:
             raise
         finally:
@@ -412,10 +410,9 @@ class EngineControlController(BaseApiController):
             if device.m_host_api is not None:
                 store_patch[SettingsJsonKeys.INPUT_DEVICE_HOST_API] = device.m_host_api
             saved = self.__m_save_global(store_patch)
-            if saved.m_is_err():
-                return saved.m_as_error()
-
-            return ServiceResult.s_Ok(self.__m_describe_global(), applied.m_get_data() or "")
+            return self.m_answer_live(
+                self.__m_describe_global(), applied.m_get_data() or "", saved
+            )
         except Exception as exc:
             return ServiceResult.s_Err(f"Global settings update failed: {exc}")
         finally:

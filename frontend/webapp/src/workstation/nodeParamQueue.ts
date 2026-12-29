@@ -3,7 +3,7 @@ import { API_PATHS } from '../constants/apiPaths';
 import { NODE_CATALOG_META } from '../constants/pipelineDefaults';
 import { TOAST_LONG_MS } from '../constants/toastConstants';
 import type { NodeBaseState, NodeId } from '../types/pipeline';
-import { text } from './apiValues';
+import { warningOf } from './changeWarning';
 import { connection } from './connection';
 import { takeEqResponse } from './eqResponseStore';
 import { createThrottle } from './eqThrottle';
@@ -34,7 +34,7 @@ async function putNodeParams(nodeId: NodeId, body: Record<string, unknown>): Pro
       return false;
     }
     const data = dataOf(res);
-    tellWarning(nodeId, text(data?.warning));
+    tellWarning(nodeId, warningOf(res));
     if (nodeId === 'eq') takeEqResponse(data);
     return true;
   } catch {

@@ -136,9 +136,10 @@ class NodeController(BaseApiController):
             if node_id == NodeIds.AEC:  # before saving: a change that is not saved stays live
                 captured = self.__m_speaker_capture.m_sync()
 
+            saved: ServiceResult[bool] = ServiceResult.s_Ok(False)
             is_preview = payload.get(ApiResponseKeys.PREVIEW, False) is True
             if self.__m_state_store is not None and not is_preview:
-                store_res = self.__m_state_store.m_update_document(
+                changed = self.__m_state_store.m_update_document(
                     lambda document: SettingsDocumentEditor.s_ChangeNode(
                         document,
                         node_id=node_id,
@@ -150,20 +151,13 @@ class NodeController(BaseApiController):
                     ),
                     SettingsSaving.NOW_OR_NEXT,
                 )
-                if store_res.m_is_err():
-                    return ServiceResult.s_Err(
-                        self.m_add_warnings(store_res.m_get_message(), captured),
-                        code=store_res.m_get_code(),
-                    )
+                saved = self.m_check_saved(changed)
 
             answer = self.m_get_node(params, {})
             data = answer.m_get_data()
-            if data is None or captured.m_is_ok():
+            if data is None:
                 return answer
-            return ServiceResult.s_Ok(
-                {**data, ApiResponseKeys.WARNING: captured.m_get_message()},
-                self.m_add_warnings(answer.m_get_message(), captured),
-            )
+            return self.m_answer_live(data, answer.m_get_message(), captured, saved)
         except Exception as exc:
             return ServiceResult.s_Err(f"Node update failed: {exc}")
         finally:

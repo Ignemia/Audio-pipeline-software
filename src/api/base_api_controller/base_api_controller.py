@@ -3,9 +3,11 @@
 from abc import ABC, abstractmethod
 from collections.abc import Iterable
 
+from src.api.api_response_keys import ApiResponseKeys
 from src.api.api_route import ApiRoute
 from src.api.api_router import ApiRouter
 from src.api.controller_constants import ControllerConstants
+from src.config import UserSettingsDocument
 from src.diagnostics import RuntimeEventCategory, RuntimeLog
 from src.dsp_core import ServiceResult
 
@@ -25,6 +27,34 @@ class BaseApiController(ABC):
             return all(accepted)
         except Exception:
             return False
+        finally:
+            pass
+
+    def m_check_saved(self, saved: ServiceResult[UserSettingsDocument]) -> ServiceResult[bool]:
+        """Return the saving of a change that is live already; a failure in words for the user."""
+        try:
+            if saved.m_is_ok():
+                return ServiceResult.s_Ok(True)
+            return ServiceResult.s_Err(
+                ControllerConstants.WARN_NOT_SAVED.format(saved.m_get_message()), data=False
+            )
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def m_answer_live(
+        self, data: dict[str, object], message: str, *side_results: ServiceResult[bool]
+    ) -> ServiceResult[dict[str, object]]:
+        """Answer a change that is live; what failed beside it is named in data.warning."""
+        try:
+            failed = [side.m_get_message() for side in side_results if side.m_is_err()]
+            if failed:
+                warning = ControllerConstants.WARNING_SEPARATOR.join(failed)
+                data = {**data, ApiResponseKeys.WARNING: warning}
+            return ServiceResult.s_Ok(data, self.m_add_warnings(message, *side_results))
+        except Exception:
+            raise
         finally:
             pass
 

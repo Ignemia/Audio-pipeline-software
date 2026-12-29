@@ -142,19 +142,15 @@ class AuditionController(BaseApiController):
             if select_res.m_is_err():
                 return select_res.m_as_error()
             captured = self.__m_speaker_capture.m_sync()
+            saved: ServiceResult[bool] = ServiceResult.s_Ok(False)
             if self.__m_state_store is not None:
-                store_res = self.__m_state_store.m_update_document(
+                changed = self.__m_state_store.m_update_document(
                     lambda document: SettingsDocumentEditor.s_SetAudition(document, selection),
                     SettingsSaving.NOW_OR_NEXT,
                 )
-                if store_res.m_is_err():
-                    return ServiceResult.s_Err(
-                        self.m_add_warnings(store_res.m_get_message(), captured),
-                        code=store_res.m_get_code(),
-                    )
-            return ServiceResult.s_Ok(
-                selection.m_to_dict(),
-                self.m_add_warnings(ControllerConstants.MSG_AUDITION_UPDATED, captured),
+                saved = self.m_check_saved(changed)
+            return self.m_answer_live(
+                selection.m_to_dict(), ControllerConstants.MSG_AUDITION_UPDATED, captured, saved
             )
         except Exception as exc:
             return ServiceResult.s_Err(f"Audition update failed: {exc}")

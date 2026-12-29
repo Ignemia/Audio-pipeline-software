@@ -5,6 +5,7 @@ from pathlib import Path
 
 import pytest
 
+from src.api import ControllerConstants
 from src.config import SettingsImportConstants
 from src.config.import_report_paths import ImportReportPaths
 from tests.support.api_harness import ApiHarness
@@ -47,18 +48,21 @@ class TestUnsavedSettingsApi:
             ("PUT", "/api/global", {"app_mode": "adv"}),
         ],
     )
-    def test_live_change_that_is_not_saved_is_reported(
+    def test_live_change_that_is_not_saved_stays_with_a_warning(
         self, method: str, path: str, body: dict[str, object]
     ) -> None:
-        """The answer is an error with the reason; the same request works with room again."""
+        """The change was accepted and says that it is not saved; with room again it is saved."""
         try:
             h = self.m_harness
             code, reply = h.m_request_json(method, path, body)
-            assert (code, reply["message"]) == (500, RefusingSettingsRepository.REFUSAL)
+            reason = RefusingSettingsRepository.REFUSAL
+            assert (code, reply["success"]) == (200, True)
+            assert reply["data"]["warning"] == ControllerConstants.WARN_NOT_SAVED.format(reason)
             assert self.m_file.read_bytes() == self.m_saved
 
             h.m_repo.m_is_full = False
-            assert h.m_request_json(method, path, body)[0] == 200
+            code, reply = h.m_request_json(method, path, body)
+            assert code == 200 and "warning" not in reply["data"]
             assert self.m_file.read_bytes() != self.m_saved
         except Exception:
             raise
@@ -81,9 +85,9 @@ class TestUnsavedSettingsApi:
                     {"source_id": "aec", "target_id": "output"},
                 ]
             }
-            assert h.m_request_json("POST", "/api/graph/edges", echo_chain)[0] == 500
+            assert h.m_request_json("POST", "/api/graph/edges", echo_chain)[0] == 200
             assert h.m_loopback_service.m_is_enabled() is True
-            assert h.m_request_json("PUT", "/api/nodes/aec", {"bypassed": True})[0] == 500
+            assert h.m_request_json("PUT", "/api/nodes/aec", {"bypassed": True})[0] == 200
             assert h.m_loopback_service.m_is_enabled() is False
         except Exception:
             raise

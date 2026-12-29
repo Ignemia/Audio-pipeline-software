@@ -11,6 +11,7 @@ class ControllerConstants:
     WARNING_SEPARATOR: str = ". "
     WARN_OUTPUTS: str = StateStoreConstants.MSG_OUTPUTS_NOT_SET_UP
     WARN_SPEAKER_CAPTURE: str = "Speaker capture for echo cancelling could not be switched: {}"
+    WARN_NOT_SAVED: str = "The change is in use, but it could not be saved: {}"
     WARN_NOT_REVERTED: str = "The former audio settings could not be restored: {}"
     MSG_HEALTHY: str = "Healthy"
     MSG_PROFILE_APPLIED: str = "Your microphone is set up"

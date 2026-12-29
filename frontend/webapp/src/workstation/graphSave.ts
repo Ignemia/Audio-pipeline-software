@@ -1,6 +1,7 @@
 // Saving the wiring.
 import { API_PATHS } from '../constants/apiPaths';
 import type { GraphEdge, NodeId } from '../types/pipeline';
+import { tellChangeWarning } from './changeWarning';
 import { connection } from './connection';
 import { restoreUnlessSaved } from './savedChange';
 import { tellChangeLost } from './saveFailure';
@@ -36,7 +37,10 @@ export async function syncGraphEdges(
         edges: edgesPayload(graphEdges.value),
         active_nodes: Array.from(activeNodes),
       });
-      if (isSuccess(res)) return true;
+      if (isSuccess(res)) {
+        tellChangeWarning(res);
+        return true;
+      }
       showToast(`The wiring was not changed. ${messageOf(res, REFUSED_TEXT)}`, 'error');
       return false;
     } catch {
