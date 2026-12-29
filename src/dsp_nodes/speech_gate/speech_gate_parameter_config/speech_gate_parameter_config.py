@@ -224,7 +224,7 @@ class SpeechGateParameterConfig:
         """Store an already-validated value, expanding presets and the sensitivity macro."""
         try:
             if key == SpeechGateParamKeys.PRESET:
-                return self.m_apply_preset(str(value), params)
+                return self.__m_apply_preset(str(value), params)
             if key in SpeechGatePresetCatalog.s_OwnedKeys():
                 if params.get(key) == value:
                     return True
@@ -233,18 +233,19 @@ class SpeechGateParameterConfig:
                 return self.m_apply_sensitivity(SpeechGateParameterConfig.c_ToFloat(value), params)
             if key == SpeechGateParamKeys.OFF_THRESH:
                 self.m_off_raw = SpeechGateParameterConfig.c_ToFloat(value)
-                return self.m_refresh_off(params)
+                return self.__m_refresh_off(params)
             if key in self.FLOAT_RANGES:
                 self.m_values[key] = SpeechGateParameterConfig.c_ToFloat(value)
                 params[key] = value
-                return self.m_refresh_off(params) if key == SpeechGateParamKeys.ON_THRESH else True
-            return self.m_commit_choice(key, value, params)
+                is_on_threshold = key == SpeechGateParamKeys.ON_THRESH
+                return self.__m_refresh_off(params) if is_on_threshold else True
+            return self.__m_commit_choice(key, value, params)
         except Exception:
             return False
         finally:
             pass
 
-    def m_commit_choice(self, key: str, value: object, params: dict[str, object]) -> bool:
+    def __m_commit_choice(self, key: str, value: object, params: dict[str, object]) -> bool:
         """Store a bool / enum / lookahead / path value."""
         try:
             params[key] = value
@@ -268,7 +269,7 @@ class SpeechGateParameterConfig:
         finally:
             pass
 
-    def m_apply_preset(self, preset: str, params: dict[str, object]) -> bool:
+    def __m_apply_preset(self, preset: str, params: dict[str, object]) -> bool:
         """Load the preset's owned keys (custom keeps current values)."""
         try:
             params[SpeechGateParamKeys.PRESET] = preset
@@ -284,7 +285,7 @@ class SpeechGateParameterConfig:
                 else:
                     self.m_values[key] = SpeechGateParameterConfig.c_ToFloat(value)
                     params[key] = value
-            return self.m_refresh_off(params)
+            return self.__m_refresh_off(params)
         except Exception:
             return False
         finally:
@@ -304,13 +305,13 @@ class SpeechGateParameterConfig:
             self.m_off_raw = round(off_threshold, limits.THRESHOLD_DECIMALS)
             params[SpeechGateParamKeys.SENSITIVITY] = sens
             params[SpeechGateParamKeys.ON_THRESH] = on_threshold
-            return self.m_refresh_off(params)
+            return self.__m_refresh_off(params)
         except Exception:
             return False
         finally:
             pass
 
-    def m_refresh_off(self, params: dict[str, object]) -> bool:
+    def __m_refresh_off(self, params: dict[str, object]) -> bool:
         """Effective off = clamp(raw off, 0.01, on - 0.05) so on/off never collapse."""
         try:
             on_threshold = self.m_values[SpeechGateParamKeys.ON_THRESH]
