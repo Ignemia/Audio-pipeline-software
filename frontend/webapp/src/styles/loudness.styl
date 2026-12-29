@@ -173,8 +173,8 @@ $target-zone-width = 40%
 .ra-scream-guard__ceiling {
   meter-line()
   width: 3px;
-  background: var(--status-red);
-  box-shadow: 0 0 10px var(--status-red);
+  background: var(--status-danger);
+  box-shadow: 0 0 10px var(--status-danger);
   z-index: var(--z-meter-marker);
   transition: left 0.1s ease;
 }
@@ -183,7 +183,7 @@ $target-zone-width = 40%
 .ra-scream-guard__ceiling-tag {
   position: absolute;
   top: -1px;
-  background: var(--status-red);
+  background: var(--status-danger);
   font-size: var(--size-tiny);
   font-weight: 700;
   padding: 1px 4px;
@@ -198,9 +198,9 @@ $target-zone-width = 40%
   font-size: var(--size-small);
   font-weight: 700;
   padding: 3px 8px;
-  background: token-mix('status-red', $tint-fill);
+  background: token-mix('status-danger', $tint-fill);
   color: var(--status-danger);
-  border: 1px solid token-mix('status-red', 40%);
+  border: 1px solid token-mix('status-danger', 40%);
   display: inline-flex;
   align-items: center;
   gap: 4px;
@@ -209,8 +209,8 @@ $target-zone-width = 40%
 }
 
 .ra-scream-guard__blocked.is-active {
-  background: var(--status-red);
-  box-shadow: 0 0 14px token-mix('status-red', 70%);
+  background: var(--status-danger);
+  box-shadow: 0 0 14px token-mix('status-danger', 70%);
   animation: screamPulse 0.35s ease;
   color: var(--text-on-tile);
 }

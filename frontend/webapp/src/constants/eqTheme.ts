@@ -4,7 +4,7 @@ export const EQ_THEME = {
   textMuted: '#b7b2cc', // --text-secondary
   accent: '#c3b8ff', // --accent
   accentLight: '#d5ceff', // --accent-light
-  danger: '#ffadb8', // --danger
+  danger: '#ffadb8', // --status-danger
   pointLabel: '#f7f5ff',
   gridZero: '#55516f',
   gridDb: '#2b293c',

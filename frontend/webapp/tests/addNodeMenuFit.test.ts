@@ -23,7 +23,7 @@ test('the menu is no taller than the room above its button, in both window sizes
 });
 
 test('the button of a node on the canvas turns red under the pointer and has no edge', () => {
-  assert.match(rule('.ra-add-node__item.is-in-canvas .ra-add-node__action:hover'), /status-red/);
+  assert.match(rule('.ra-add-node__item.is-in-canvas .ra-add-node__action:hover'), /status-danger/);
   // An edge of its own would make this button larger than "Add".
   assert.doesNotMatch(css, /ra-add-node__action--remove/);
 });
