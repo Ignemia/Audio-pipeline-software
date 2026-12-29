@@ -1,6 +1,7 @@
 // Summarises GET /api/state dsp_health + dsp_errors into the status bar pill view model and
 // per-node fault badge states. Fail-safe on bad payloads.
 import { DspHealthUiConstants } from '../constants/dspUiConstants';
+import type { FaultedNode } from '../types/pipeline';
 
 /** How a filter is doing. */
 export type NodeFaultState = 'ok' | 'recovered' | 'failing' | 'bypassed';
@@ -11,7 +12,7 @@ export interface DspHealthSummary {
   consecutive: number;
   bypassed: string[];
   failing: string[];
-  faulted: Array<Record<string, unknown>>;
+  faulted: FaultedNode[];
   errorCount: number;
   lastError: string;
 }
@@ -38,7 +39,7 @@ export function summarizeDspHealth(
 ): DspHealthSummary | null {
   if (!health || typeof health !== 'object') return null;
   const faultedRaw = Array.isArray(health[DspHealthUiConstants.KEY_FAULTED_NODES]) ? (health[DspHealthUiConstants.KEY_FAULTED_NODES] as unknown[]) : [];
-  const faulted = faultedRaw.filter((e): e is Record<string, unknown> => Boolean(e) && typeof e === 'object');
+  const faulted = faultedRaw.filter((e): e is FaultedNode => Boolean(e) && typeof e === 'object');
   const errorCount = errors && Number.isFinite(Number(errors[DspHealthUiConstants.KEY_ERROR_COUNT])) ? Number(errors[DspHealthUiConstants.KEY_ERROR_COUNT]) : 0;
   const lastError = errors && typeof errors[DspHealthUiConstants.KEY_LAST_ERROR] === 'string' ? (errors[DspHealthUiConstants.KEY_LAST_ERROR] as string) : '';
   return {
@@ -53,8 +54,8 @@ export function summarizeDspHealth(
 }
 
 /** The faulted filters by node. */
-function faultMap(summary: DspHealthSummary | null): Map<string, Record<string, unknown>> {
-  const map = new Map<string, Record<string, unknown>>();
+function faultMap(summary: DspHealthSummary | null): Map<string, FaultedNode> {
+  const map = new Map<string, FaultedNode>();
   if (!summary) return map;
   for (const entry of summary.faulted) {
     const id = entry[DspHealthUiConstants.KEY_NODE_ID];
@@ -77,7 +78,7 @@ export function nodeFaultState(summary: DspHealthSummary | null, nodeId: string)
 }
 
 /** The last error of this node, else the newest one of the engine. */
-function lastErrorOf(summary: DspHealthSummary | null, entry: Record<string, unknown> | undefined): string {
+function lastErrorOf(summary: DspHealthSummary | null, entry: FaultedNode | undefined): string {
   const own = entry?.[DspHealthUiConstants.KEY_LAST_ERROR];
   if (typeof own === 'string') return own;
   return summary ? summary.lastError : '';

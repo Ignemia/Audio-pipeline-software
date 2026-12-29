@@ -435,10 +435,10 @@ export class DspHealthUiConstants {
   static KEY_FAILING_NODES = 'failing_nodes';
   static KEY_FAULTED_NODES = 'faulted_nodes';
   static KEY_ERROR_COUNT = 'count';
-  static KEY_LAST_ERROR = 'last_error';
-  static KEY_NODE_ID = 'node_id';
-  static KEY_TOTAL_FAILURES = 'total_failures';
-  static KEY_ACTIVE = 'active';
+  static readonly KEY_LAST_ERROR = 'last_error';
+  static readonly KEY_NODE_ID = 'node_id';
+  static readonly KEY_TOTAL_FAILURES = 'total_failures';
+  static readonly KEY_ACTIVE = 'active';
 
   static LABEL_HEALTHY = 'DSP Healthy';
   static LABEL_DEGRADED = 'DSP Degraded';

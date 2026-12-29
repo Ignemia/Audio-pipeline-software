@@ -90,7 +90,6 @@ export interface AuditionState {
 export interface AudioDeviceItem {
   index: number;
   name: string;
-  id?: string | number;
   endpoint_id?: string;
   is_default?: boolean;
   is_virtual?: boolean;
@@ -101,14 +100,14 @@ export interface AudioDeviceItem {
   recommended_buffer_size?: number | null;
 }
 
-/** Which filters failed, as the app reports it. */
-export interface DspHealthState {
-  degraded: boolean;
-  consecutive_errors: number;
-  bypassed_nodes: string[];
-  failing_nodes: Record<string, { count?: number; last_error?: string }>;
-  faulted_nodes: string[];
-  total_failures: number;
+/** One filter that has failed, as an entry of `faulted_nodes` in GET /api/state. */
+export interface FaultedNode {
+  node_id?: string;
+  bypassed?: boolean;
+  consecutive_failures?: number;
+  total_failures?: number;
+  last_error?: string;
+  active?: boolean;
 }
 
 /** A speech detector; mirrors VadBackendId in src/dsp_nodes/speech_gate/enums.py. */
@@ -131,11 +130,4 @@ export interface NodeMeta {
   category: NodeCategory;
   pins: NodePinLayout;
   removable: boolean;
-}
-
-/** What an import of settings did. */
-export interface SettingsImportReport {
-  summary: string;
-  notes: string[];
-  groups: Array<{ label: string; items: string[] }>;
 }
