@@ -12,6 +12,10 @@ export class SpeechGateUiConstants {
   static readonly HANGOVER_SLIDER: SliderRange = { min: 0, max: 1500, step: 10 };
   static readonly ON_THRESH_SLIDER: SliderRange = { min: 0.06, max: 0.95, step: 0.01 };
   static readonly OFF_THRESH_SLIDER: SliderRange = { min: 0.01, max: 0.9, step: 0.01 };
+  /** Both probability sliders have these ends, so that their knobs can be compared. */
+  static readonly PROBABILITY_SCALE: SliderRange = {
+    min: SpeechGateUiConstants.OFF_THRESH_SLIDER.min, max: SpeechGateUiConstants.ON_THRESH_SLIDER.max, step: 0.01,
+  };
   static readonly SMOOTH_SLIDER: SliderRange = { min: 0, max: 100, step: 1 };
   static readonly MIN_HOLD_SLIDER: SliderRange = { min: 0, max: 1000, step: 10 };
   static readonly ATTACK_SLIDER: SliderRange = { min: 1, max: 20, step: 0.5 };

@@ -21,9 +21,11 @@ interface Control {
   changes: string;
   /** What a slider stores at its two ends, when that is not the number of the slider itself. */
   ends?: Settings;
+  /** Where the knob stands after a move to each end, when a limit holds it before the end. */
+  heldAt?: number[];
 }
 
-const control = (label: string, changes: string, ends?: Settings): Control => ({ label, changes, ends });
+const control = (label: string, changes: string, ends?: Settings, heldAt?: number[]): Control => ({ label, changes, ends, heldAt });
 
 const EQ_BANDS = ['31 Hz', '63 Hz', '125 Hz', '250 Hz', '500 Hz', '1 kHz', '2 kHz', '4 kHz', '8 kHz', '16 kHz'];
 const EQ_SLIDERS = [
@@ -160,7 +162,7 @@ const CONTROLS: Record<NodeId, Record<ConfigMode, Control[]>> = {
     adv: [
       GATE_PRESET,
       control('Open Threshold', 'thresh'),
-      control('Close Threshold', 'closeThresh'),
+      control('Close Threshold', 'closeThresh', { closeThresh: [-80, -48] }, [-80, -48]),
       control('Level when closed', 'floor'),
       control('Auto Floor Guard (Anti-Latch)', 'autoFloorMargin'),
       control('Attack Time', 'attack'),
@@ -189,8 +191,8 @@ const CONTROLS: Record<NodeId, Record<ConfigMode, Control[]>> = {
     adv: [
       SPEECH_GATE_PRESET,
       control('Detector Backend', 'backend'),
-      control('Open Probability', 'offThresh onThresh preset', { onThresh: [0.06, 0.95] }),
-      control('Close Probability', 'offThresh preset', { offThresh: [0.01, 0.45] }),
+      control('Open Probability', 'offThresh onThresh preset', { onThresh: [0.06, 0.95] }, [0.06, 0.95]),
+      control('Close Probability', 'offThresh preset', { offThresh: [0.01, 0.45] }, [0.01, 0.45]),
       control('Minimum Voice Level', 'minLevelDb'),
       control('Probability Smoothing', 'smoothMs'),
       SPEECH_GATE_LOOKAHEAD,
@@ -320,7 +322,7 @@ async function checkControl(type: NodeId, mode: ConfigMode, index: number, want:
   const first = (await openDialog(type, mode))[index];
   const places = placesOf(first);
   const keys = want.changes.split(' ').filter(Boolean);
-  for (const place of places) {
+  for (const [i, place] of places.entries()) {
     const node = (await openDialog(type, mode))[index];
     const before = settings();
     moveTo(node, place);
@@ -333,7 +335,8 @@ async function checkControl(type: NodeId, mode: ConfigMode, index: number, want:
       assert.equal(typeof after[key], typeof startValues[key], `${name} writes ${key} as another type`);
     }
     stored.push(after);
-    assert.ok(shows(controlsOnPage()[index], place), `${name} does not show ${place} after the move`);
+    const shown = String(want.heldAt?.[i] ?? place);
+    assert.ok(shows(controlsOnPage()[index], shown), `${name} does not show ${shown} after the move`);
   }
   assert.deepEqual([...changed].sort(), [...keys].sort(), `${name} changes other settings`);
   if (first.tag === 'input') {

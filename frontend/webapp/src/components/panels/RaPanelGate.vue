@@ -74,7 +74,7 @@ function onBasicThresh(thresh: number): void {
         }" @change="nodeState.thresh = $event" />
         <RaParamSlider :slider="{
           id: 'ra-val-close-thresh', inputId: 'ra-slider-gate-close-thresh', label: 'Close Threshold',
-          help: 'gate_close_thresh', value: closeThresh, ...GateUiConstants.THRESH_SLIDER, max: settings.thresh,
+          help: 'gate_close_thresh', value: closeThresh, ...GateUiConstants.THRESH_SLIDER, highest: settings.thresh,
           text: `${closeThresh.toFixed(1)} dB`
         }" @change="nodeState.closeThresh = $event" />
         <RaParamSlider :slider="{

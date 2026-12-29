@@ -31,6 +31,10 @@ const settings = computed(() => settingsOf('speech_gate', props.nodeState));
 /** The Basic sensitivity that gives the open probability in use. */
 const sensitivity = computed(() => sensitivityOf(settings.value.onThresh));
 
+/** The highest close probability now, and the close probability the gate uses: never above it. */
+const maxOffThresh = computed(() => closeThresholdLimit(settings.value.onThresh));
+const offThresh = computed(() => Math.min(settings.value.offThresh, maxOffThresh.value));
+
 /** The look-ahead as its slider shows it while dragged. */
 const lookahead = releaseSlider(() => settings.value.lookaheadMs, lookaheadToPlace, placeToLookahead);
 
@@ -89,8 +93,7 @@ function onLookahead(place: number): void {
 /** Set the open threshold and keep the close threshold below it. */
 function setOpenThreshold(value: number): void {
   setOwned('onThresh', value);
-  const maxOff = closeThresholdLimit(settings.value.onThresh);
-  if (settings.value.offThresh > maxOff) props.nodeState.offThresh = Math.round(maxOff * 100) / 100;
+  if (settings.value.offThresh > maxOffThresh.value) props.nodeState.offThresh = maxOffThresh.value;
 }
 </script>
 
@@ -135,12 +138,12 @@ function setOpenThreshold(value: number): void {
           @change="applyPopupToggle('backend', $event)" />
         <RaParamSlider :slider="{
           id: 'ra-val-sgate-on', label: 'Open Probability', help: 'sgate_thresholds', value: settings.onThresh,
-          ...SpeechGateUiConstants.ON_THRESH_SLIDER, text: settings.onThresh.toFixed(2)
+          ...SpeechGateUiConstants.PROBABILITY_SCALE, lowest: SpeechGateUiConstants.ON_THRESH_SLIDER.min, text: settings.onThresh.toFixed(2)
         }" @change="setOpenThreshold($event)" />
         <RaParamSlider :slider="{
-          id: 'ra-val-sgate-off', label: 'Close Probability', help: 'sgate_thresholds', value: settings.offThresh,
-          ...SpeechGateUiConstants.OFF_THRESH_SLIDER, max: closeThresholdLimit(settings.onThresh),
-          text: settings.offThresh.toFixed(2)
+          id: 'ra-val-sgate-off', label: 'Close Probability', help: 'sgate_thresholds', value: offThresh,
+          ...SpeechGateUiConstants.PROBABILITY_SCALE, highest: maxOffThresh,
+          text: offThresh.toFixed(2)
         }" @change="setOwned('offThresh', $event)" />
         <RaParamSlider :slider="minLevelSlider" @change="nodeState.minLevelDb = $event" />
         <RaParamSlider :slider="{

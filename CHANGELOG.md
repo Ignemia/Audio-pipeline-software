@@ -33,6 +33,8 @@ Phase 3 baseline of 2026-12-04, which covers everything before it.
   card, so your game goes first there again.
 - The slider **Residual Echo Suppression** of the echo canceller moves in steps of 0.5 dB, so it can be put on its
   default of 16.5 dB again.
+- In the Advanced dialogs of the Noise Gate and the Speech Gate, the sliders for opening and closing have the same scale,
+  so you see which one is lower. Close stops at the highest value that Open allows.
 - Escape in the **Add filter** menu puts the keyboard focus back on the **+** button.
 - The app also closes when a write to its log file hangs, for example on a disk that does not answer.
 

@@ -43,7 +43,7 @@ export function sensitivityOf(onThresh: number): number {
 
 /** The highest close probability an open probability allows. */
 export function closeThresholdLimit(onThresh: number): number {
-  return Math.max(OFF_FLOOR, onThresh - THRESH_GAP_MIN);
+  return Math.round(Math.max(OFF_FLOOR, onThresh - THRESH_GAP_MIN) * 1000) / 1000;
 }
 
 /** The place of a time on its logarithmic slider. */

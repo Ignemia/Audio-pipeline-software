@@ -13,6 +13,9 @@ export interface SliderSpec {
   min: number;
   max: number;
   step: number;
+  /** The value is held at these when they are narrower than the ends of the slider. */
+  lowest?: number;
+  highest?: number;
   /** The value in words. */
   text: string;
   /** What a screen reader says instead of the label or of the value in words. */
