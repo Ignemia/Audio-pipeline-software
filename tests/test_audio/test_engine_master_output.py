@@ -14,6 +14,7 @@ from tests.support.master_output_engine_stack import MasterOutputEngineStack
 
 LOUD_BLOCKS = 40
 SILENT_BLOCKS = 8
+FADE_IN_BLOCKS = 2  # the output starts with a short fade (MasterOutputConstants.CUT_FADE_MS)
 SOLO_SETTLE_BLOCKS = 64  # the switch to the soloed filter and the output queue are done
 
 
@@ -27,10 +28,13 @@ class TestEngineMasterOutput:
             try:
                 assert stack.m_recorder.m_start_recording(AuditionSelection()).m_is_ok()
                 assert stack.m_feed(16, 0.25)
+                for _ in range(FADE_IN_BLOCKS):
+                    stack.m_drain(monitor=False)
+                    stack.m_drain(monitor=True)
                 master = stack.m_drain(monitor=False)
                 monitor = stack.m_drain(monitor=True)
-                np.testing.assert_allclose(master[64:, 0], 0.25, atol=2e-3)
-                np.testing.assert_allclose(monitor[64:, 1], 0.25, atol=2e-3)
+                np.testing.assert_allclose(master[:, 0], 0.25, atol=2e-3)
+                np.testing.assert_allclose(monitor[:, 1], 0.25, atol=2e-3)
                 assert not stack.m_browser.m_drop_stale_and_check_chunk(256)
                 manifest = stack.m_recorder.m_stop_recording().m_get_data()
                 assert manifest is not None
@@ -50,7 +54,9 @@ class TestEngineMasterOutput:
                 assert stack.m_recorder.m_start_recording(AuditionSelection()).m_is_ok()
                 assert stack.m_feed(16, 0.5)
                 assert stack.m_browser.m_drop_stale_and_check_chunk(256)
-                np.testing.assert_allclose(stack.m_drain(monitor=False)[64:, 0], 0.5, atol=2e-3)
+                for _ in range(FADE_IN_BLOCKS):
+                    stack.m_drain(monitor=False)
+                np.testing.assert_allclose(stack.m_drain(monitor=False)[:, 0], 0.5, atol=2e-3)
                 assert not stack.m_drain(monitor=True).any()
             finally:
                 stack.m_close()
