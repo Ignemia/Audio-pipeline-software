@@ -10,7 +10,7 @@ import pytest
 from src.api import ApiResponseKeys, ApiRouteConstants
 from src.config import SettingsJsonKeys, StateStoreConstants, StateStoreJsonKeys
 from src.config.node_settings_model import NodeSettingsModel
-from src.dsp_core import NodeConfigMode, ServiceResult
+from src.dsp_core import DspLog, NodeConfigMode, ServiceResult
 from tests.support.api_harness import ApiHarness
 from tests.support.parsed_document import ParsedDocument
 from tests.support.review_fix_constants import ReviewFixConstants as C
@@ -255,6 +255,10 @@ class TestSettingsParamValidationApi:
                 finally:
                     pass
 
+            logged: list[str] = []
+            monkeypatch.setattr(
+                DspLog, "s_Error", lambda *_args, exc=None: not logged.append(str(exc))
+            )
             monkeypatch.setattr(aec, "m_reset", explode)
             res = h.m_hydrator.m_apply_node_settings(
                 {
@@ -265,7 +269,8 @@ class TestSettingsParamValidationApi:
                 NodeConfigMode.BASIC,
             )
             assert res.m_is_err()
-            assert res.m_get_data() == [f"{C.AEC_ID}: {C.BOOM}"]
+            assert res.m_get_data() == [f"{C.AEC_ID}: {StateStoreConstants.MSG_NODE_BROKE}"]
+            assert logged == [C.BOOM]
             assert gate.m_get_all_parameters()[C.GOOD_KEY] == C.GOOD_VALUE
         except Exception:
             raise

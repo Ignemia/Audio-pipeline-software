@@ -25,6 +25,7 @@ from src.audio.microphone_link import MicrophoneLink
 from src.audio.sound_device_stream_factory import SoundDeviceStreamFactory
 from src.audio.take_finisher import TakeFinisher
 from src.audio.worker_command_executor import WorkerCommandExecutor
+from src.diagnostics import LoggedFailure, RuntimeEventCategory
 from src.dsp_core import ServiceResult, StatusCode
 from src.dsp_graph import AudioPipelineService
 from src.dsp_math import RingBufferMetrics
@@ -224,10 +225,8 @@ class AudioEngineService:
         try:
             with self.__m_lifecycle_lock:
                 return self.__m_loopback_target.m_set_target(target, self.m_is_running())
-        except Exception as exc:
-            return ServiceResult.s_Err(
-                AudioEngineConstants.MSG_LOOPBACK_TARGET_FAILED.format(error=exc), data=False
-            )
+        except Exception:
+            raise
         finally:
             pass
 
@@ -247,8 +246,9 @@ class AudioEngineService:
                 self.__m_switch_monitor(replace(self.__m_config, m_monitor_enabled=enabled))
                 return ServiceResult.s_Ok(enabled, AudioEngineConstants.MSG_MONITORING_UPDATED)
         except Exception as exc:
-            return ServiceResult.s_Err(
-                AudioEngineConstants.MSG_MONITORING_FAILED.format(error=exc), data=False
+            return LoggedFailure.s_Unexpected(
+                exc, RuntimeEventCategory.ENGINE,
+                AudioEngineConstants.MSG_MONITORING_FAILED, data=False,
             )
         finally:
             pass
@@ -271,7 +271,10 @@ class AudioEngineService:
             self.__m_command_executor.m_run_exclusive(lambda: self.__m_processor.m_prepare(cfg))
             return ServiceResult.s_Ok(True)
         except Exception as exc:
-            return ServiceResult.s_Err(str(exc), data=False)
+            return LoggedFailure.s_Unexpected(
+                exc, RuntimeEventCategory.ENGINE,
+                AudioEngineConstants.MSG_PREPARE_FAILED, data=False,
+            )
         finally:
             pass
 
@@ -318,12 +321,13 @@ class AudioEngineService:
                     self.__m_worker.m_retire()
                     self.__m_microphone.m_close()
                     self.__m_status = AudioEngineStatus.ERROR
-                    return ServiceResult.s_Err(
-                        AudioEngineConstants.MSG_STREAM_START_FAILED.format(error=exc), data=False
+                    return LoggedFailure.s_Unexpected(
+                        exc, RuntimeEventCategory.ENGINE,
+                        AudioEngineConstants.MSG_STREAM_START_FAILED, data=False,
                     )
         except Exception as exc:
-            return ServiceResult.s_Err(
-                AudioEngineConstants.MSG_START_FAILED.format(error=exc), data=False
+            return LoggedFailure.s_Unexpected(
+                exc, RuntimeEventCategory.ENGINE, AudioEngineConstants.MSG_START_FAILED, data=False
             )
         finally:
             pass
@@ -357,8 +361,8 @@ class AudioEngineService:
                 return ServiceResult.s_Ok(True, AudioEngineConstants.MSG_STOPPED)
         except Exception as exc:
             self.__m_status = AudioEngineStatus.ERROR
-            return ServiceResult.s_Err(
-                AudioEngineConstants.MSG_STOP_FAILED.format(error=exc), data=False
+            return LoggedFailure.s_Unexpected(
+                exc, RuntimeEventCategory.ENGINE, AudioEngineConstants.MSG_STOP_FAILED, data=False
             )
         finally:
             pass
@@ -478,8 +482,10 @@ class AudioEngineService:
                 self.__m_status = AudioEngineStatus.INPUT_LOST  # still owed (KD-027)
             return ServiceResult.s_Err(f"{reason}: {started.m_get_message()}", data=outcome)
         except Exception as exc:
-            message = AudioEngineConstants.MSG_RECONFIGURE_FAILED.format(error=exc)
-            return ServiceResult.s_Err(message, data=ReconfigureOutcome.STOPPED)
+            return LoggedFailure.s_Unexpected(
+                exc, RuntimeEventCategory.ENGINE,
+                AudioEngineConstants.MSG_RECONFIGURE_FAILED, data=ReconfigureOutcome.STOPPED,
+            )
         finally:
             pass
 

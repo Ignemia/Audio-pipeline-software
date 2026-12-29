@@ -10,13 +10,12 @@ from src.config.default_document_source import DefaultDocumentSource
 from src.config.enums import SettingsSaving, StorageOrigin
 from src.config.i_settings_document_store import ISettingsDocumentStore
 from src.config.i_settings_repository import ISettingsRepository
-from src.config.pipeline_state_store_service.utils import Config_Failed
 from src.config.settings_load_outcome import SettingsLoadOutcome
 from src.config.settings_sync_status import SettingsSyncStatus
 from src.config.state_store_constants import StateStoreConstants
 from src.config.storage_constants import StorageConstants
 from src.config.user_settings_document import UserSettingsDocument
-from src.diagnostics import RuntimeEventCategory, RuntimeLog
+from src.diagnostics import LoggedFailure, RuntimeEventCategory, RuntimeLog
 from src.dsp_core import ServiceResult, StatusCode
 
 
@@ -90,8 +89,8 @@ class PipelineStateStoreService(ISettingsDocumentStore):
 
                 return ServiceResult.s_Ok(outcome, StateStoreConstants.MSG_INITIALIZED)
         except Exception as exc:
-            return ServiceResult.s_Err(
-                f"{StateStoreConstants.MSG_LOAD_FAILED}: {exc}", code=StatusCode.ERROR
+            return LoggedFailure.s_Unexpected(
+                exc, RuntimeEventCategory.SETTINGS, StateStoreConstants.MSG_LOAD_FAILED
             )
         finally:
             pass
@@ -276,7 +275,9 @@ class PipelineStateStoreService(ISettingsDocumentStore):
                     return flushed.m_as_error()
                 return ServiceResult.s_Ok(self.__m_document, changed.m_get_message())
         except Exception as exc:
-            return Config_Failed(StateStoreConstants.MSG_UPDATE_FAILED, exc)
+            return LoggedFailure.s_Unexpected(
+                exc, RuntimeEventCategory.SETTINGS, StateStoreConstants.MSG_UPDATE_FAILED
+            )
         finally:
             pass
 
@@ -290,7 +291,9 @@ class PipelineStateStoreService(ISettingsDocumentStore):
                 saving,
             )
         except Exception as exc:
-            return Config_Failed(StateStoreConstants.MSG_REPLACE_FAILED, exc)
+            return LoggedFailure.s_Unexpected(
+                exc, RuntimeEventCategory.SETTINGS, StateStoreConstants.MSG_REPLACE_FAILED
+            )
         finally:
             pass
 
@@ -312,7 +315,9 @@ class PipelineStateStoreService(ISettingsDocumentStore):
                     self.__m_warnings = warnings
                 return reset
         except Exception as exc:
-            return Config_Failed(StateStoreConstants.MSG_RESET_FAILED, exc)
+            return LoggedFailure.s_Unexpected(
+                exc, RuntimeEventCategory.SETTINGS, StateStoreConstants.MSG_RESET_FAILED
+            )
         finally:
             pass
 
@@ -350,7 +355,9 @@ class PipelineStateStoreService(ISettingsDocumentStore):
                     self.__m_add_notice_locked(note)
                 return ServiceResult.s_Ok(True, StateStoreConstants.MSG_FLUSHED)
         except Exception as exc:
-            return Config_Failed(StateStoreConstants.MSG_FLUSH_FAILED, exc, data=False)
+            return LoggedFailure.s_Unexpected(
+                exc, RuntimeEventCategory.SETTINGS, StateStoreConstants.MSG_FLUSH_FAILED, data=False
+            )
         finally:
             pass
 
@@ -370,6 +377,11 @@ class PipelineStateStoreService(ISettingsDocumentStore):
                     return flushed
                 return ServiceResult.s_Ok(True, StateStoreConstants.MSG_SHUTDOWN_OK)
         except Exception as exc:
-            return Config_Failed(StateStoreConstants.MSG_SHUTDOWN_FAILED, exc, data=False)
+            return LoggedFailure.s_Unexpected(
+                exc,
+                RuntimeEventCategory.SETTINGS,
+                StateStoreConstants.MSG_SHUTDOWN_FAILED,
+                data=False,
+            )
         finally:
             pass

@@ -21,14 +21,19 @@ class MasterOutputConstants:
     PUSH_CHUNK_FRAMES: int = 256
     WASAPI_LATENCY_S: float = 0.05  # Windows device buffer; "low" gives 20 ms, all of it is delay
     LATENCY_HINT: str = "low"  # every other sound system
-    MSG_OPENED: str = "Hardware output stream opened"
-    MSG_CLOSED: str = "Hardware output stream closed"
-    MSG_OPEN_FAILED: str = "Failed to open hardware output stream: {error}"
+    MSG_OPENED: str = "The output device is in use"
+    MSG_CLOSED: str = "The output device is closed"
+    MSG_OPEN_FAILED: str = (
+        "The output device could not be opened. Check that it is plugged in and that no other "
+        "app uses it"
+    )
     MSG_NOT_CLOSED: str = "The output could not be closed cleanly"
-    MSG_NOT_STARTED: str = "Output stream failed to start"
-    MSG_ERROR: str = "Output stream error"
+    MSG_NOT_STARTED: str = (
+        "The output device did not start. Unplug it and plug it in again, or choose another one"
+    )
+    MSG_ERROR: str = "The output device could not be used"
     MSG_PERIOD_TOO_LONG: str = "The device asks for more samples at once than the app can hand over"
-    MSG_DEVICE_NOT_FOUND: str = "Device '{name}' not found"
+    MSG_DEVICE_NOT_FOUND: str = "The output device '{name}' was not found"
     MSG_DEVICES_UNREADABLE: str = "{problem}. The app tries again by itself"
     MSG_STREAM_STOPPED: str = (
         "The device stopped the stream (unplugged, disabled or in exclusive use by another app)"

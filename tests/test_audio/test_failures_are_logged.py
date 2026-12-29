@@ -45,6 +45,13 @@ class TestFailuresAreLogged:
         try:
             monkeypatch.setattr(RuntimeLog, "s_Error", Record)
             monkeypatch.setattr(RuntimeLog, "s_Warning", Record)
+            monkeypatch.setattr(
+                RuntimeLog,
+                "s_Write",
+                lambda _severity, message, _category, _fields, exc, _skip: Record(
+                    message, exc=exc
+                ),
+            )
             return lines
         except Exception:
             raise
@@ -183,11 +190,15 @@ class TestFailuresAreLogged:
             with monkeypatch.context() as patch:
                 patch.setattr(stack.m_factory, "m_open_input_stream", self.c_Raise)
                 assert stack.m_engine.m_start().m_is_err()
-            assert self.c_Has(m_lines, failed.format(action="m_start"), "broken part")
+            started = AudioEngineConstants.MSG_START_FAILED
+            assert self.c_Has(m_lines, started, "broken part")
+            assert self.c_Has(m_lines, failed.format(action="m_start"), started)
             with monkeypatch.context() as patch:
                 patch.setattr(stack.m_engine.m_get_loopback_service(), "m_stop", self.c_Raise)
                 assert stack.m_engine.m_stop().m_is_err()
-            assert self.c_Has(m_lines, failed.format(action="m_stop"), "broken part")
+            stopped = AudioEngineConstants.MSG_STOP_FAILED
+            assert self.c_Has(m_lines, stopped, "broken part")
+            assert self.c_Has(m_lines, failed.format(action="m_stop"), stopped)
         except Exception:
             raise
         finally:

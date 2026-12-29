@@ -33,7 +33,7 @@ class TestWorkerlessCommandExecutor:
         finally:
             pass
 
-    def test_exception_becomes_error_result(self) -> None:
+    def test_exception_becomes_error_result(self, logged_failures: list[str]) -> None:
         """Verify command exceptions map cleanly into ERROR ServiceResult messages."""
         try:
 
@@ -47,7 +47,7 @@ class TestWorkerlessCommandExecutor:
             res = WorkerCommandExecutor().m_execute(command)
             assert res.m_is_err() and res.m_get_code() == StatusCode.ERROR
             assert CommandExecutorConstants.MSG_COMMAND_FAILED in res.m_get_message()
-            assert ExecutorTestConstants.MSG_BOOM in res.m_get_message()
+            assert any(ExecutorTestConstants.MSG_BOOM in entry for entry in logged_failures)
         except Exception:
             raise
         finally:

@@ -14,7 +14,7 @@ from src.audio import RecorderConstants
 from src.audio.loopback_reference_service import loopback_reference_service
 from src.common import RepositoryRoot
 from src.config import StorageConstants
-from src.diagnostics import DiagnosticsConstants
+from src.diagnostics import DiagnosticsConstants, RuntimeLog
 from src.dsp_inference import (
     GpuAdapterProbe,
     ModelAssetCatalog,
@@ -209,3 +209,28 @@ def Fail_On_Node_Faults(request: pytest.FixtureRequest) -> Iterator[None]:
         raise
     finally:
         patch.undo()
+
+
+@pytest.fixture(name="logged_failures")
+def Collect_Logged_Failures(monkeypatch: pytest.MonkeyPatch) -> list[str]:
+    """Return a list that gets 'message | exception | its cause' of every host log entry."""
+    entries: list[str] = []
+
+    def note(_severity: object, message: str, *details: object, **named: object) -> bool:
+        """Keep one entry as text."""
+        try:
+            exc = details[2] if len(details) > 2 else named.get("exc")
+            entries.append(f"{message} | {exc} | {getattr(exc, '__cause__', None)}")
+            return True
+        except Exception:
+            raise
+        finally:
+            pass
+
+    try:
+        monkeypatch.setattr(RuntimeLog, "s_Write", note)
+        return entries
+    except Exception:
+        raise
+    finally:
+        pass

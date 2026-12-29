@@ -44,10 +44,11 @@ class TestEngineFailedStarts:
         self,
         stack: EngineStack,
         monkeypatch: pytest.MonkeyPatch,
+        logged_failures: list[str],
         owner: type,
         step: str,
     ) -> None:
-        """The reason is in the message; the microphone is free for the next start."""
+        """The reason is only in the log; the microphone is free for the next start."""
         try:
 
             def crash(_self: object) -> bool:
@@ -59,7 +60,9 @@ class TestEngineFailedStarts:
                 patch.setattr(owner, step, crash)
                 started = stack.m_engine.m_start()
 
-            assert started.m_is_err() and "driver crashed" in started.m_get_message()
+            assert started.m_is_err() and "driver crashed" not in started.m_get_message()
+            assert started.m_get_message().startswith(AudioEngineConstants.MSG_STREAM_START_FAILED)
+            assert any("driver crashed" in entry for entry in logged_failures)
             assert stack.m_engine.m_get_status() == AudioEngineStatus.ERROR
             assert stack.m_engine.m_worker_thread is None
             assert set(threading.enumerate()) <= threads_before

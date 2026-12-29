@@ -3,6 +3,7 @@
 from src.audio.audio_engine_constants import AudioEngineConstants
 from src.audio.loopback_reference_service import LoopbackReferenceService
 from src.audio.loopback_target import LoopbackTarget
+from src.diagnostics import LoggedFailure, RuntimeEventCategory
 from src.dsp_core import ServiceResult
 
 
@@ -47,8 +48,11 @@ class LoopbackTargetController:
                 return ServiceResult.s_Ok(True, AudioEngineConstants.MSG_LOOPBACK_ARMED)
             return ServiceResult.s_Ok(True, AudioEngineConstants.MSG_LOOPBACK_OFF)
         except Exception as exc:
-            return ServiceResult.s_Err(
-                AudioEngineConstants.MSG_LOOPBACK_TARGET_FAILED.format(error=exc), data=False
+            return LoggedFailure.s_Unexpected(
+                exc,
+                RuntimeEventCategory.ENGINE,
+                AudioEngineConstants.MSG_LOOPBACK_TARGET_FAILED,
+                data=False,
             )
         finally:
             pass

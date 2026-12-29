@@ -256,9 +256,8 @@ class TestAudioEngineService:
             try:
                 result = engine.m_start()
                 assert result.m_is_err()
-                assert "sample-rate mismatch" in result.m_get_message().lower()
-                assert "requested 48000" in result.m_get_message()
-                assert "negotiated 96000" in result.m_get_message()
+                assert "runs at 96000 Hz" in result.m_get_message()
+                assert "expected 48000 Hz" in result.m_get_message()
                 assert engine.m_get_status() == AudioEngineStatus.ERROR
                 assert [stream.m_closed for stream in library.m_streams] == [True]
             finally:

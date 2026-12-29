@@ -146,7 +146,9 @@ class TestWorkerCommandExecutor:
         finally:
             pass
 
-    def test_command_exception_is_an_error_result_and_the_worker_survives(self) -> None:
+    def test_command_exception_is_an_error_result_and_the_worker_survives(
+        self, logged_failures: list[str]
+    ) -> None:
         """Verify command exceptions return ERROR results without crashing worker thread."""
         try:
             executor = WorkerCommandExecutor()
@@ -165,7 +167,8 @@ class TestWorkerCommandExecutor:
                 good = executor.m_execute(
                     lambda: ServiceResult.s_Ok(True), ExecutorTestConstants.LONG_TIMEOUT_S
                 )
-                assert bad.m_is_err() and ExecutorTestConstants.MSG_BOOM in bad.m_get_message()
+                assert bad.m_is_err()
+                assert any(ExecutorTestConstants.MSG_BOOM in entry for entry in logged_failures)
                 assert good.m_is_ok()
                 assert worker.m_is_alive()
             finally:

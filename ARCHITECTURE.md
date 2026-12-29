@@ -703,7 +703,7 @@ simply-voice/
     │   api_action_logger, debug_directory_resolver, debug_retention_policy, debug_sample_capture_service,
     │   debug_sample_manifest, debug_sample_store, deadline_watcher, device_facts_watcher, diagnostics_constants, diagnostics_options,
     │   diagnostics_package_info, dsp_event_drain, engine_state_watcher, engine_status_probe, first_error_log, i_engine_status_view,
-    │   i_probe_watcher, output_sink_watcher, process_load_probe, process_load_sample, process_load_watcher,
+    │   i_probe_watcher, logged_failure, output_sink_watcher, process_load_probe, process_load_sample, process_load_watcher,
     │   ring_watcher, runtime_log, runtime_log_buffer, runtime_log_dsp_sink, runtime_log_file_writer,
     │   runtime_log_flush_worker, runtime_log_formatter, runtime_log_record, runtime_log_tail_reader, telemetry_trace_recorder,
     │   unhandled_exception_hooks

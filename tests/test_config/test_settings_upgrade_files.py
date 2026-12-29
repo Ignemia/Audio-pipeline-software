@@ -259,7 +259,7 @@ class TestSettingsUpgradeFiles:
             pass
 
     def test_a_load_that_fails_says_so(
-        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, logged_failures: list[str]
     ) -> None:
         """The error names what went wrong, not that the store was initialized."""
         try:
@@ -271,14 +271,16 @@ class TestSettingsUpgradeFiles:
 
             monkeypatch.setattr(repo, "m_load", Broken_Load)
             result = PipelineStateStoreService(repository=repo).m_initialize()
-            assert result.m_get_message() == f"{StateStoreConstants.MSG_LOAD_FAILED}: disk gone"
+            assert result.m_get_message().startswith(StateStoreConstants.MSG_LOAD_FAILED)
+            assert "disk gone" not in result.m_get_message()
+            assert any("disk gone" in entry for entry in logged_failures)
         except Exception:
             raise
         finally:
             pass
 
     def test_a_save_that_fails_unexpectedly_names_the_action(
-        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, logged_failures: list[str]
     ) -> None:
         """A bare "disk gone" would not say what was being tried."""
         try:
@@ -291,7 +293,9 @@ class TestSettingsUpgradeFiles:
 
             monkeypatch.setattr(repo, "m_save", Broken_Save)
             result = store.m_flush_now()
-            assert result.m_get_message() == f"{StateStoreConstants.MSG_FLUSH_FAILED}: disk gone"
+            assert result.m_get_message().startswith(StateStoreConstants.MSG_FLUSH_FAILED)
+            assert "disk gone" not in result.m_get_message()
+            assert any("disk gone" in entry for entry in logged_failures)
         except Exception:
             raise
         finally:

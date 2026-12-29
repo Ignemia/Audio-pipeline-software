@@ -5,6 +5,7 @@ from dataclasses import dataclass, replace
 from src.audio.audio_engine_constants import AudioEngineConstants
 from src.audio.audio_engine_json_keys import AudioEngineJsonKeys
 from src.audio.enums import BufferSizePreset, MonitorOutputTarget
+from src.diagnostics import LoggedFailure, RuntimeEventCategory
 from src.dsp_core import (
     DspBaseConstants,
     SampleRateRange,
@@ -95,7 +96,7 @@ class AudioEngineConfig:
                 )
             return ServiceResult.s_Ok(True, AudioEngineConstants.MSG_CONFIG_VALID)
         except Exception as exc:
-            return ServiceResult.s_Err(f"AudioEngineConfig error: {exc}", data=False)
+            return LoggedFailure.s_Unexpected(exc, RuntimeEventCategory.ENGINE, data=False)
         finally:
             pass
 

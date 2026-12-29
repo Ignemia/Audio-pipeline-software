@@ -13,6 +13,7 @@ from src.audio.i_managed_audio_stream import IManagedAudioStream
 from src.audio.master_output_constants import MasterOutputConstants
 from src.audio.port_audio_library import PortAudioLibrary
 from src.audio.sound_device_managed_stream import SoundDeviceManagedStream
+from src.diagnostics import FirstErrorLog, RuntimeEventCategory
 from src.dsp_core import ServiceResult, StatusCode, TimeUnitConstants
 from src.dsp_math import DspUnitConverter
 from src.win32 import WindowsComApartmentScope
@@ -25,6 +26,8 @@ class SoundDeviceStreamFactory(IAudioStreamFactory):
         """Bind optional sounddevice module override for hardware-free unit tests."""
         try:
             self.__m_library: PortAudioLibrary = PortAudioLibrary(sounddevice_module)
+            # A lost device is tried again every few seconds: each kind of error is logged once.
+            self.__m_failures: FirstErrorLog = FirstErrorLog(RuntimeEventCategory.DEVICE)
         except Exception as exc:
             raise RuntimeError(f"Failed initializing SoundDeviceStreamFactory: {exc}") from exc
         finally:
@@ -123,6 +126,7 @@ class SoundDeviceStreamFactory(IAudioStreamFactory):
                                 ),
                                 code=StatusCode.ERROR,
                             )
+                        self.__m_failures.m_forget()
                         # PortAudio reports its whole buffer: a block and the longer of both
                         block_ms = DspUnitConverter.s_SamplesToMs(blk, sample_rate)
                         reserve_ms = (
@@ -137,12 +141,10 @@ class SoundDeviceStreamFactory(IAudioStreamFactory):
                     except Exception as exc:
                         last_exc = exc
 
-                return ServiceResult.s_Err(
-                    AudioEngineConstants.MSG_INPUT_OPEN_FAILED.format(error=last_exc),
-                    code=StatusCode.ERROR,
-                )
+                raise RuntimeError("No format opened the microphone") from last_exc
         except Exception as exc:
-            return ServiceResult.s_Err(f"Failed opening input stream: {exc}", code=StatusCode.ERROR)
+            self.__m_failures.m_report(AudioEngineConstants.MSG_INPUT_OPEN_FAILED, exc)
+            return ServiceResult.s_Err(AudioEngineConstants.MSG_INPUT_OPEN_FAILED)
         finally:
             pass
 
@@ -193,18 +195,15 @@ class SoundDeviceStreamFactory(IAudioStreamFactory):
                             extra_settings=extra,
                             callback=callback,
                         )
+                        self.__m_failures.m_forget()
                         return ServiceResult.s_Ok(
                             SoundDeviceManagedStream(stream), MasterOutputConstants.MSG_OPENED
                         )
                     except Exception as exc:
                         last_exc = exc
-                return ServiceResult.s_Err(
-                    MasterOutputConstants.MSG_OPEN_FAILED.format(error=last_exc),
-                    code=StatusCode.ERROR,
-                )
+                raise RuntimeError("No channel count opened the output") from last_exc
         except Exception as exc:
-            return ServiceResult.s_Err(
-                f"Failed opening output stream: {exc}", code=StatusCode.ERROR
-            )
+            self.__m_failures.m_report(MasterOutputConstants.MSG_OPEN_FAILED, exc)
+            return ServiceResult.s_Err(MasterOutputConstants.MSG_OPEN_FAILED)
         finally:
             pass

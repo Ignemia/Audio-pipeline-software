@@ -8,7 +8,8 @@ from src.config.node_settings_model.enums import PresetChange
 from src.config.settings_json_keys import SettingsJsonKeys
 from src.config.state_store_constants import StateStoreConstants
 from src.config.user_settings_document import UserSettingsDocument
-from src.dsp_core import NodeConfigMode, ServiceResult, StatusCode
+from src.diagnostics import LoggedFailure, RuntimeEventCategory
+from src.dsp_core import NodeConfigMode, ServiceResult
 from src.dsp_graph import AuditionSelection, GraphEdge
 
 
@@ -34,8 +35,8 @@ class SettingsDocumentEditor:
                 StateStoreConstants.MSG_GLOBAL_UPDATED,
             )
         except Exception as exc:
-            return ServiceResult.s_Err(
-                f"{StateStoreConstants.MSG_GLOBAL_FAILED}: {exc}", code=StatusCode.ERROR
+            return LoggedFailure.s_Unexpected(
+                exc, RuntimeEventCategory.SETTINGS, StateStoreConstants.MSG_GLOBAL_FAILED
             )
         finally:
             pass
@@ -78,8 +79,8 @@ class SettingsDocumentEditor:
                 StateStoreConstants.MSG_NODE_UPDATED,
             )
         except Exception as exc:
-            return ServiceResult.s_Err(
-                f"{StateStoreConstants.MSG_NODE_FAILED}: {exc}", code=StatusCode.ERROR
+            return LoggedFailure.s_Unexpected(
+                exc, RuntimeEventCategory.SETTINGS, StateStoreConstants.MSG_NODE_FAILED
             )
         finally:
             pass
@@ -100,8 +101,8 @@ class SettingsDocumentEditor:
                 StateStoreConstants.MSG_GRAPH_UPDATED,
             )
         except Exception as exc:
-            return ServiceResult.s_Err(
-                f"{StateStoreConstants.MSG_GRAPH_FAILED}: {exc}", code=StatusCode.ERROR
+            return LoggedFailure.s_Unexpected(
+                exc, RuntimeEventCategory.SETTINGS, StateStoreConstants.MSG_GRAPH_FAILED
             )
         finally:
             pass
@@ -134,8 +135,8 @@ class SettingsDocumentEditor:
                 StateStoreConstants.MSG_LAYOUT_UPDATED,
             )
         except Exception as exc:
-            return ServiceResult.s_Err(
-                f"{StateStoreConstants.MSG_POSITIONS_FAILED}: {exc}", code=StatusCode.ERROR
+            return LoggedFailure.s_Unexpected(
+                exc, RuntimeEventCategory.SETTINGS, StateStoreConstants.MSG_POSITIONS_FAILED
             )
         finally:
             pass
@@ -151,8 +152,8 @@ class SettingsDocumentEditor:
                 StateStoreConstants.MSG_AUDITION_UPDATED,
             )
         except Exception as exc:
-            return ServiceResult.s_Err(
-                f"{StateStoreConstants.MSG_AUDITION_FAILED}: {exc}", code=StatusCode.ERROR
+            return LoggedFailure.s_Unexpected(
+                exc, RuntimeEventCategory.SETTINGS, StateStoreConstants.MSG_AUDITION_FAILED
             )
         finally:
             pass

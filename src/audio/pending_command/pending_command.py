@@ -5,6 +5,7 @@ from collections.abc import Callable
 from typing import Generic, TypeVar
 
 from src.audio.command_executor_constants import CommandExecutorConstants
+from src.diagnostics import LoggedFailure, RuntimeEventCategory
 from src.dsp_core import ServiceResult, StatusCode
 
 CommandResult = TypeVar("CommandResult")
@@ -20,6 +21,7 @@ class PendingCommand(Generic[CommandResult]):
             self.__m_claim: threading.Lock = threading.Lock()
             self.__m_done: threading.Event = threading.Event()
             self.__m_result: ServiceResult[CommandResult] | None = None
+            self.__m_error: Exception | None = None  # logged by the thread that waits
         except Exception as exc:
             raise RuntimeError(f"Failed initializing PendingCommand: {exc}") from exc
         finally:
@@ -40,9 +42,9 @@ class PendingCommand(Generic[CommandResult]):
             self.__m_result = self.__m_command()
             return True
         except Exception as exc:
+            self.__m_error = exc
             self.__m_result = ServiceResult.s_Err(
-                f"{CommandExecutorConstants.MSG_COMMAND_FAILED}: {exc}",
-                code=StatusCode.ERROR,
+                CommandExecutorConstants.MSG_COMMAND_FAILED, code=StatusCode.ERROR
             )
             return False
         finally:
@@ -79,8 +81,13 @@ class PendingCommand(Generic[CommandResult]):
             pass
 
     def m_get_result(self) -> ServiceResult[CommandResult]:
-        """Return published result, or an error if the command produced none."""
+        """Return published result, or an error; an exception of the command is logged here."""
         try:
+            error, self.__m_error = self.__m_error, None
+            if error is not None:
+                return LoggedFailure.s_Answer(
+                    CommandExecutorConstants.MSG_COMMAND_FAILED, error, RuntimeEventCategory.ENGINE
+                )
             if self.__m_result is None:
                 return ServiceResult.s_Err(
                     CommandExecutorConstants.MSG_NO_RESULT,

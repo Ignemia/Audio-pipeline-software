@@ -88,8 +88,11 @@ class HardwareOutputStreamService:
                 self.__m_retryable = False
                 return ServiceResult.s_Ok(True, MasterOutputConstants.MSG_OPENED)
         except Exception as exc:
+            RuntimeLog.s_Error(
+                MasterOutputConstants.MSG_ERROR, RuntimeEventCategory.DEVICE, exc=exc
+            )
             with self.__m_lock:  # the old stream is closed by now: an error the pass retries
-                return self.__m_fail_locked(f"Failed opening output: {exc}")
+                return self.__m_fail_locked(MasterOutputConstants.MSG_ERROR)
         finally:
             pass
 

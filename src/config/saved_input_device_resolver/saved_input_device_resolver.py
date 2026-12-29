@@ -4,6 +4,7 @@ from src.audio import AudioDeviceDirection, DeviceDiscoveryService
 from src.config.global_settings_model import GlobalSettingsModel
 from src.config.saved_microphone_match import SavedMicrophoneMatch
 from src.config.state_store_constants import StateStoreConstants
+from src.diagnostics import LoggedFailure, RuntimeEventCategory
 
 
 class SavedInputDeviceResolver:
@@ -62,7 +63,9 @@ class SavedInputDeviceResolver:
             rate = found.m_pick_rate(target_rate) or target_rate
             return SavedMicrophoneMatch(found.m_index, rate, warning)
         except Exception as exc:
-            warning = f"{StateStoreConstants.MSG_DEVICE_LOOKUP_FAILED}: {exc}"
+            warning = LoggedFailure.s_Unexpected(
+                exc, RuntimeEventCategory.DEVICE, StateStoreConstants.MSG_DEVICE_LOOKUP_FAILED
+            ).m_get_message()
             return SavedMicrophoneMatch(None, global_cfg.m_get_sample_rate(), warning, True)
         finally:
             pass

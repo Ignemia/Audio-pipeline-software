@@ -22,7 +22,7 @@ class TestEngineInputStartFailure:
     """A microphone that opens but does not start is an error, not a silent RUNNING engine."""
 
     def test_refused_microphone_start_fails_and_closes_everything(
-        self, tmp_path: Path
+        self, tmp_path: Path, logged_failures: list[str]
     ) -> None:
         """Verify Err, status ERROR, a closed stream and no worker; a later start works."""
         try:
@@ -33,7 +33,9 @@ class TestEngineInputStartFailure:
             stack.m_factory.m_refuse_start_indices.clear()
             try:
                 assert res.m_is_err()
-                assert AudioEngineConstants.MSG_INPUT_NOT_STARTED in res.m_get_message()
+                assert "microphone" in res.m_get_message()
+                reason = AudioEngineConstants.MSG_INPUT_NOT_STARTED
+                assert any(reason in entry for entry in logged_failures)
                 assert stack.m_engine.m_get_status() == AudioEngineStatus.ERROR
                 assert not stack.m_engine.m_is_running()
                 assert refused.m_closed
@@ -50,7 +52,7 @@ class TestEngineInputStartFailure:
             pass
 
     def test_a_worker_that_is_not_attached_fails_the_start(
-        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, logged_failures: list[str]
     ) -> None:
         """ARCH-AUDIO-03: its loop would end at once and leave a silent RUNNING engine."""
         try:
@@ -59,7 +61,8 @@ class TestEngineInputStartFailure:
                 patch.setattr(WorkerCommandExecutor, "m_attach_worker", lambda *_args: False)
                 res = engine.m_start()
             assert res.m_is_err()
-            assert AudioEngineConstants.MSG_WORKER_NOT_ATTACHED in res.m_get_message()
+            reason = AudioEngineConstants.MSG_WORKER_NOT_ATTACHED
+            assert any(reason in entry for entry in logged_failures)
             assert engine.m_get_status() == AudioEngineStatus.ERROR
         except Exception:
             raise
@@ -89,7 +92,7 @@ class TestEngineInputStartFailure:
             pass
 
     def test_a_rate_that_cannot_be_converted_fails_the_start(
-        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, logged_failures: list[str]
     ) -> None:
         """QUALITY-AUDIO-13: an error message instead of a microphone at the wrong pitch."""
         stack = EngineStack(tmp_path)
@@ -100,7 +103,8 @@ class TestEngineInputStartFailure:
                 res = stack.m_engine.m_start()
                 slower = AudioEngineConfig(2, m_input_sample_rate=16000)
                 staged = stack.m_engine.m_reconfigure(slower)
-            assert res.m_is_err() and "no filter for this rate" in res.m_get_message()
+            assert res.m_get_message().startswith(AudioEngineConstants.MSG_PREPARE_FAILED)
+            assert any("no filter for this rate" in entry for entry in logged_failures)
             assert stack.m_factory.m_last_stream is None  # the microphone was not even opened
             assert staged.m_is_err()
             assert stack.m_engine.m_get_config().m_input_device_index == 1

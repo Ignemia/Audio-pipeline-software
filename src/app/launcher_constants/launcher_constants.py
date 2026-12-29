@@ -40,11 +40,11 @@ class LauncherConstants:
         "Launch isolated testing environment with its own settings and recordings"
     )
     COMPARE_PAGE_HASH: str = "#compare"  # the webapp's address of the Compare page
-    MSG_SETTINGS_LOAD_ERR: str = "Settings load warning"
+    MSG_SETTINGS_LOAD_ERR: str = "Your settings could not be loaded"
     MSG_SETTINGS_NOT_REPAIRED: str = "The repaired settings could not be saved"
     MSG_SETTINGS_STORAGE: str = "Settings storage"
     MSG_ENV_MODE: str = "Environment mode"
-    MSG_ENGINE_START_ERR: str = "Audio engine did not start"
+    MSG_ENGINE_START_ERR: str = "Your voice is not sent yet"
     MSG_OPEN_WORKSTATION: str = "Open Workstation"
     MSG_COMPARE_RECORDINGS: str = "Compare recordings"
     MSG_STARTED: str = "Application successfully started"

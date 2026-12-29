@@ -4,6 +4,7 @@ from src.config.node_settings_model import NodeSettingsModel
 from src.config.state_store_constants import StateStoreConstants
 from src.dsp_core import (
     AudioNode,
+    DspLog,
     IDeferrableDesignNode,
     ILinkedParameterNode,
     IPreparedDesignNode,
@@ -92,7 +93,9 @@ class SavedNodeSettingsApplier:
                     )
                 except Exception as exc:
                     failed = True
-                    rejected.append(f"{nid}: {exc}")
+                    reason = StateStoreConstants.MSG_NODE_BROKE
+                    DspLog.s_Error(reason, nid, exc=exc)  # parked while the audio runs
+                    rejected.append(f"{nid}: {reason}")
                 finally:
                     if isinstance(live_node, IDeferrableDesignNode):
                         live_node.m_resume_design()
@@ -103,8 +106,8 @@ class SavedNodeSettingsApplier:
                     data=rejected,
                 )
             return ServiceResult.s_Ok(rejected)
-        except Exception as exc:
-            return ServiceResult.s_Err(f"{exc}", code=StatusCode.ERROR, data=[])
+        except Exception:
+            raise
         finally:
             pass
 

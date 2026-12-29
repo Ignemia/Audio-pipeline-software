@@ -23,7 +23,7 @@ from src.config.output_routing_settings import OutputRoutingSettings
 from src.config.settings_document_editor import SettingsDocumentEditor
 from src.config.settings_json_keys import SettingsJsonKeys
 from src.config.state_store_constants import StateStoreConstants
-from src.diagnostics import RuntimeEventCategory, RuntimeLog
+from src.diagnostics import LoggedFailure, RuntimeEventCategory, RuntimeLog
 from src.dsp_core import ServiceResult, StatusCode
 
 
@@ -364,7 +364,9 @@ class OutputRoutingService:
                     is_applied = self.m_apply_monitor() and is_applied
                 return ServiceResult.s_Ok(is_applied)
         except Exception as exc:
-            return ServiceResult.s_Err(f"{StateStoreConstants.MSG_ROUTING_FAILED}: {exc}")
+            return LoggedFailure.s_Unexpected(
+                exc, RuntimeEventCategory.SETTINGS, StateStoreConstants.MSG_ROUTING_FAILED
+            )
         finally:
             pass
 

@@ -26,6 +26,7 @@ from src.config.settings_runtime_hydrator.utils import (
 from src.config.state_store_constants import StateStoreConstants
 from src.config.state_store_json_keys import StateStoreJsonKeys
 from src.config.user_settings_document import UserSettingsDocument
+from src.diagnostics import LoggedFailure, RuntimeEventCategory
 from src.dsp_core import NodeConfigMode, ServiceResult, StatusCode
 from src.dsp_graph import (
     AudioGraphService,
@@ -79,8 +80,8 @@ class SettingsRuntimeHydrator:
         """Give every live node the settings of the document (runs on the DSP worker)."""
         try:
             return self.__m_nodes.m_apply(doc_nodes, app_mode, in_given_order)
-        except Exception as exc:
-            return ServiceResult.s_Err(f"{exc}", code=StatusCode.ERROR, data=[])
+        except Exception:
+            raise
         finally:
             pass
 
@@ -131,8 +132,8 @@ class SettingsRuntimeHydrator:
             if in_node is None:
                 return ServiceResult.s_Ok(False)
             return in_node.m_set_parameter(IoNodeParamKeys.DEV, device_name)
-        except Exception as exc:
-            return ServiceResult.s_Err(f"{exc}", code=StatusCode.ERROR, data=False)
+        except Exception:
+            raise
         finally:
             pass
 
@@ -144,8 +145,8 @@ class SettingsRuntimeHydrator:
             select_res = select()
             reset_ok = self.__m_pipeline.m_get_shadow_pool().m_reset_all()
             return ServiceResult.s_Ok(reset_ok) if select_res.m_is_ok() else select_res
-        except Exception as exc:
-            return ServiceResult.s_Err(f"{exc}", code=StatusCode.ERROR, data=False)
+        except Exception:
+            raise
         finally:
             pass
 
@@ -163,7 +164,9 @@ class SettingsRuntimeHydrator:
             is_lost = self.__m_engine.m_get_status() == AudioEngineStatus.INPUT_LOST
             return self.__m_devices.m_resolve(global_cfg, is_input_lost=is_lost)
         except Exception as exc:
-            warning = f"{StateStoreConstants.MSG_DEVICE_LOOKUP_FAILED}: {exc}"
+            warning = LoggedFailure.s_Unexpected(
+                exc, RuntimeEventCategory.DEVICE, StateStoreConstants.MSG_DEVICE_LOOKUP_FAILED
+            ).m_get_message()
             return SavedMicrophoneMatch(None, global_cfg.m_get_sample_rate(), warning, True)
         finally:
             pass
@@ -419,9 +422,8 @@ class SettingsRuntimeHydrator:
                 )
             return ServiceResult.s_Ok(hydration, StateStoreConstants.MSG_RUNTIME_HYDRATED)
         except Exception as exc:
-            return ServiceResult.s_Err(
-                f"{StateStoreConstants.MSG_RUNTIME_NOT_APPLIED}: {exc}",
-                code=StatusCode.ERROR,
+            return LoggedFailure.s_Answer(
+                StateStoreConstants.MSG_RUNTIME_NOT_APPLIED, exc, RuntimeEventCategory.SETTINGS
             )
         finally:
             pass

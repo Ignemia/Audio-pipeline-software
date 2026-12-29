@@ -23,7 +23,7 @@ from src.config.state_store_constants import StateStoreConstants
 from src.config.state_store_json_keys import StateStoreJsonKeys
 from src.config.tolerant_settings_loader import TolerantSettingsLoader
 from src.config.user_settings_document import UserSettingsDocument
-from src.diagnostics import RuntimeEventCategory, RuntimeLog
+from src.diagnostics import LoggedFailure, RuntimeEventCategory, RuntimeLog
 from src.dsp_core import ServiceResult, StatusCode
 from src.dsp_graph import INodeGraphView
 
@@ -81,7 +81,9 @@ class SettingsApplyService:
                 return ""
             return StateStoreConstants.MSG_OUTPUTS_NOT_SET_UP
         except Exception as exc:
-            return f"{StateStoreConstants.MSG_OUTPUTS_NOT_SET_UP}: {exc}"
+            return LoggedFailure.s_Unexpected(
+                exc, RuntimeEventCategory.SETTINGS, StateStoreConstants.MSG_OUTPUTS_NOT_SET_UP
+            ).m_get_message()
         finally:
             pass
 
@@ -131,7 +133,9 @@ class SettingsApplyService:
                     self.__m_state_store, document, hydration, message, warning
                 )
         except Exception as exc:
-            return ServiceResult.s_Err(f"{StateStoreConstants.MSG_REPLACE_FAILED}: {exc}")
+            return LoggedFailure.s_Unexpected(
+                exc, RuntimeEventCategory.SETTINGS, StateStoreConstants.MSG_REPLACE_FAILED
+            )
         finally:
             pass
 
@@ -149,7 +153,9 @@ class SettingsApplyService:
                     self.__m_state_store, document, hydration, reset.m_get_message(), warning
                 )
         except Exception as exc:
-            return ServiceResult.s_Err(f"{StateStoreConstants.MSG_RESET_FAILED}: {exc}")
+            return LoggedFailure.s_Unexpected(
+                exc, RuntimeEventCategory.SETTINGS, StateStoreConstants.MSG_RESET_FAILED
+            )
         finally:
             pass
 
@@ -163,7 +169,9 @@ class SettingsApplyService:
                     self.m_apply_imported_document,
                 )
         except Exception as exc:
-            return ServiceResult.s_Err(f"{StateStoreConstants.MSG_IMPORT_FAILED}: {exc}")
+            return LoggedFailure.s_Unexpected(
+                exc, RuntimeEventCategory.SETTINGS, StateStoreConstants.MSG_IMPORT_FAILED
+            )
         finally:
             pass
 
@@ -182,7 +190,9 @@ class SettingsApplyService:
                     return checked.m_as_error()
                 return self.m_apply_imported_document(document)
         except Exception as exc:
-            return ServiceResult.s_Err(f"{StateStoreConstants.MSG_APPLY_FAILED}: {exc}")
+            return LoggedFailure.s_Unexpected(
+                exc, RuntimeEventCategory.SETTINGS, StateStoreConstants.MSG_APPLY_FAILED
+            )
         finally:
             pass
 
@@ -322,6 +332,8 @@ class SettingsApplyService:
                 message,
             )
         except Exception as exc:
-            return ServiceResult.s_Err(f"{StateStoreConstants.MSG_APPLY_IMPORTED_FAILED}: {exc}")
+            return LoggedFailure.s_Unexpected(
+                exc, RuntimeEventCategory.SETTINGS, StateStoreConstants.MSG_APPLY_IMPORTED_FAILED
+            )
         finally:
             pass

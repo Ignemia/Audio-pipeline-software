@@ -8,6 +8,7 @@ from src.config.i_settings_reader import ISettingsReader
 from src.config.present_microphone import PresentMicrophone
 from src.config.resolved_input_device import ResolvedInputDevice
 from src.config.state_store_constants import StateStoreConstants
+from src.diagnostics import LoggedFailure, RuntimeEventCategory
 from src.dsp_core import DspBaseConstants, ServiceResult, StatusCode
 from src.dsp_graph import GraphConstants, INodeGraphView
 from src.dsp_nodes.io_common import IoNodeParamKeys
@@ -88,7 +89,9 @@ def Config_Resolve_Input_Device(
             )
         return ServiceResult.s_Ok(ResolvedInputDevice(dev_idx, in_rate, mic_name or None))
     except Exception as exc:
-        return ServiceResult.s_Err(f"Input device lookup failed: {exc}")
+        return LoggedFailure.s_Unexpected(
+            exc, RuntimeEventCategory.DEVICE, StateStoreConstants.MSG_DEVICE_LOOKUP_FAILED
+        )
     finally:
         pass
 

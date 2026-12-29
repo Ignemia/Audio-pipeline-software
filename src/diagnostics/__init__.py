@@ -18,6 +18,7 @@ from src.diagnostics.enums import RuntimeEventCategory, SampleCaptureState
 from src.diagnostics.first_error_log import FirstErrorLog
 from src.diagnostics.i_engine_status_view import IEngineStatusView
 from src.diagnostics.i_probe_watcher import IProbeWatcher
+from src.diagnostics.logged_failure import LoggedFailure
 from src.diagnostics.output_sink_watcher import OutputSinkWatcher
 from src.diagnostics.process_load_probe import ProcessLoadProbe
 from src.diagnostics.process_load_sample import ProcessLoadSample
@@ -36,6 +37,7 @@ from src.diagnostics.unhandled_exception_hooks import UnhandledExceptionHooks
 
 __all__ = [
     "IProbeWatcher",
+    "LoggedFailure",
     "EngineStateWatcher",
     "RingWatcher",
     "OutputSinkWatcher",

@@ -7,6 +7,7 @@ from collections.abc import Callable
 
 from src.audio import (
     AudioEngineConfig,
+    AudioEngineConstants,
     AudioEngineService,
     DeviceDiscoveryService,
     INodeCommandExecutor,
@@ -26,7 +27,7 @@ from src.config.settings_document_editor import SettingsDocumentEditor
 from src.config.settings_json_keys import SettingsJsonKeys
 from src.config.state_store_constants import StateStoreConstants
 from src.config.user_settings_document import UserSettingsDocument
-from src.diagnostics import RuntimeEventCategory, RuntimeLog
+from src.diagnostics import LoggedFailure, RuntimeEventCategory, RuntimeLog
 from src.dsp_core import AudioNode, NodeConfigMode, ServiceResult
 from src.dsp_graph import AudioPipelineService, GraphConstants
 from src.dsp_nodes.io_common import IoNodeParamKeys
@@ -120,8 +121,8 @@ class GlobalSettingsApplyService:
                     message = self.__m_add_problem(message, self.__m_revert_modes(changed, stuck))
                     return ServiceResult.s_Err(message, data=False)
             return ServiceResult.s_Ok(True)
-        except Exception as exc:
-            return ServiceResult.s_Err(f"Global node settings apply failed: {exc}")
+        except Exception:
+            raise
         finally:
             pass
 
@@ -145,10 +146,8 @@ class GlobalSettingsApplyService:
             return ServiceResult.s_Err(
                 StateStoreConstants.MSG_NODES_NOT_REVERTED.format(", ".join(stuck)), data=False
             )
-        except Exception as exc:
-            return ServiceResult.s_Err(
-                StateStoreConstants.MSG_NODES_NOT_REVERTED.format(exc), data=False
-            )
+        except Exception:
+            raise
         finally:
             pass
 
@@ -159,8 +158,11 @@ class GlobalSettingsApplyService:
                 return ServiceResult.s_Ok(True)
             return ServiceResult.s_Err(StateStoreConstants.MSG_OUTPUTS_NOT_SET_UP, data=False)
         except Exception as exc:
-            return ServiceResult.s_Err(
-                f"{StateStoreConstants.MSG_OUTPUTS_NOT_SET_UP}: {exc}", data=False
+            return LoggedFailure.s_Unexpected(
+                exc,
+                RuntimeEventCategory.SETTINGS,
+                StateStoreConstants.MSG_OUTPUTS_NOT_SET_UP,
+                data=False,
             )
         finally:
             pass
@@ -180,7 +182,9 @@ class GlobalSettingsApplyService:
                 return result.m_as_error()
             return ServiceResult.s_Ok(self.__m_notify_reconfigured(), result.m_get_message())
         except Exception as exc:
-            return ServiceResult.s_Err(f"Engine reconfigure failed: {exc}")
+            return LoggedFailure.s_Unexpected(
+                exc, RuntimeEventCategory.ENGINE, AudioEngineConstants.MSG_RECONFIGURE_FAILED
+            )
         finally:
             pass
 
@@ -194,8 +198,11 @@ class GlobalSettingsApplyService:
             message = StateStoreConstants.MSG_ENGINE_NOT_REVERTED.format(reverted.m_get_message())
             return ServiceResult.s_Err(message, data=False)
         except Exception as exc:
-            return ServiceResult.s_Err(
-                StateStoreConstants.MSG_ENGINE_NOT_REVERTED.format(exc), data=False
+            return LoggedFailure.s_Answer(
+                StateStoreConstants.MSG_ENGINE_NOT_REVERTED.format(LoggedFailure.MSG_UNEXPECTED),
+                exc,
+                RuntimeEventCategory.SETTINGS,
+                data=False,
             )
         finally:
             pass
@@ -288,6 +295,8 @@ class GlobalSettingsApplyService:
                     GlobalUpdateOutcome(applied.m_get_message(), outputs, captured, saved)
                 )
         except Exception as exc:
-            return ServiceResult.s_Err(f"{StateStoreConstants.MSG_GLOBAL_NOT_APPLIED}: {exc}")
+            return LoggedFailure.s_Unexpected(
+                exc, RuntimeEventCategory.SETTINGS, StateStoreConstants.MSG_GLOBAL_NOT_APPLIED
+            )
         finally:
             pass

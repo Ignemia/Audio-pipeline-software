@@ -159,9 +159,9 @@ class TestSoundDeviceStreamFactory:
 
     @pytest.mark.parametrize("default_mic", [Library.MONO_MIC, Library.STEREO_MIC])
     def test_the_default_microphone_is_asked_for_its_channels(
-        self, library: Library, default_mic: int
+        self, library: Library, default_mic: int, logged_failures: list[str]
     ) -> None:
-        """A mono microphone is never opened in stereo; the last reason is reported."""
+        """A mono microphone is never opened in stereo; the last reason is logged."""
         try:
             library.m_package.default.device = [default_mic, None]
             library.m_refused_channels = {1, 2}
@@ -172,7 +172,8 @@ class TestSoundDeviceStreamFactory:
                 {1, 2} if is_stereo else {1}
             )
             last_reason = f"Invalid number of channels: {2 if is_stereo else 1}"
-            assert last_reason in opened.m_get_message()
+            assert opened.m_get_message() == AudioEngineConstants.MSG_INPUT_OPEN_FAILED
+            assert any(last_reason in entry for entry in logged_failures)
             assert library.m_streams == []
         except Exception:
             raise
@@ -221,7 +222,13 @@ class TestSoundDeviceStreamFactory:
         ],
     )
     def test_a_speaker_falls_back_to_mono(
-        self, library: Library, wanted: int, refused: set[int], tried: list[int], is_open: bool
+        self,
+        library: Library,
+        logged_failures: list[str],
+        wanted: int,
+        refused: set[int],
+        tried: list[int],
+        is_open: bool,
     ) -> None:
         """Mono is tried once, after the wanted channels."""
         try:
@@ -229,7 +236,9 @@ class TestSoundDeviceStreamFactory:
             opened = self.c_OpenOutput(Library.WASAPI_SPEAKERS, wanted)
             assert opened.m_is_ok() is is_open
             assert [channels for channels, _ in library.m_attempts] == tried
-            assert is_open or "Invalid number of channels: 1" in opened.m_get_message()
+            assert is_open or opened.m_get_message() == OUTPUTS.MSG_OPEN_FAILED
+            reason = "Invalid number of channels: 1"
+            assert is_open or any(reason in entry for entry in logged_failures)
         except Exception:
             raise
         finally:
