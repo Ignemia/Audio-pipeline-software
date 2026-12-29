@@ -63,7 +63,7 @@
   cursor: help;
 }
 
-// Opens the list of delays; it looks like the readings beside it.
+// Opens a dialog: the list of delays, or what the app reports. It looks like the readings beside it.
 .ra-app-status__more {
   padding: 0;
   border: 0;
@@ -88,6 +88,13 @@
   flex: none; // whole at any length: what is monitored gives way, its tooltip has all of it
   color: var(--text-success);
   font-weight: 700;
+}
+
+// The dialog behind it
+.ra-health-list {
+  color: var(--text-secondary);
+  font-size: var(--size-medium);
+  overflow-wrap: anywhere; // an error may hold a long path
 }
 
 .ra-app-status__health.is-warn {

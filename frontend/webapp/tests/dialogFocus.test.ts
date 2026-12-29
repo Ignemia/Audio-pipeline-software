@@ -8,6 +8,9 @@ import { body, firePage, mountComponent, PageNode } from './mountComponent.ts';
 const { default: RaContextMenu } = await import('../src/components/RaContextMenu.vue');
 const { default: RaHelpPopover } = await import('../src/components/RaHelpPopover.vue');
 const { default: RaImportReportModal } = await import('../src/components/RaImportReportModal.vue');
+const { default: RaAppStatusBar } = await import('../src/components/RaAppStatusBar.vue');
+const { default: RaHealthDialog } = await import('../src/components/RaHealthDialog.vue');
+const { engineHealth } = await import('../src/workstation/statePoll.ts');
 const { ui } = await import('../src/workstation/wsState.ts');
 
 const hasFocus = (node?: PageNode): boolean => (document as unknown as { activeElement: PageNode }).activeElement === node;
@@ -43,6 +46,24 @@ test('Tab goes around in the dialog, and closing it gives the focus back', async
   await drawn();
   assert.ok(hasFocus(opener));
   assert.equal(tab(), false, 'the page has the key again');
+});
+
+test('the health mark of the status bar opens its lines, and closing them gives the focus back', async () => {
+  engineHealth.dspHealth = { degraded: false, consecutive: 0, bypassed: [], failing: [], faulted: [], errorCount: 2, lastError: 'boom' };
+  const mark = mountComponent(RaAppStatusBar).page.find('#ra-dsp-health-pill');
+  const { page: report } = mountComponent(RaHealthDialog);
+  assert.equal(mark.tag, 'button');
+  assert.match(mark.attr('aria-label') ?? '', /^Errors: 2, opens What the app reports$/);
+  mark.focus();
+  mark.fire('click');
+  await drawn();
+  assert.ok(hasFocus(report.find('[role="dialog"]')));
+  assert.deepEqual(report.find('.ra-health-list').findAll('div').map((line) => line.textContent), ['Errors since the start: 2. The sound kept running.', 'Last error: boom']);
+  report.find('.ra-dialog-close').fire('click');
+  await drawn();
+  assert.equal(ui.healthOpen, false);
+  assert.ok(hasFocus(mark));
+  engineHealth.dspHealth = null;
 });
 
 test('a help box over a dialog takes the keys and gives them back to the dialog', async () => {

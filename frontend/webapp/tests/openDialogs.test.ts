@@ -15,6 +15,9 @@ test('each dialog and the help popover count as open', () => {
   ui.importReportOpen = true;
   assert.equal(isDialogOpen(), true);
   ui.importReportOpen = false;
+  ui.healthOpen = true;
+  assert.equal(isDialogOpen(), true);
+  ui.healthOpen = false;
   ui.help = { key: 'comp_ratio', anchor: { left: 0, top: 0, bottom: 0 } };
   assert.equal(isDialogOpen(), true);
   ui.help = null;

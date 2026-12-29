@@ -1,9 +1,9 @@
 <script setup lang="ts">
 import { computed } from 'vue';
+import { DspHealthUiConstants } from '../constants/dspHealthUiConstants';
 import { recording } from '../workstation/abRecording';
 import { connection } from '../workstation/connection';
-import { healthPillView } from '../workstation/dspHealthSummary';
-import { openWarnings } from '../workstation/settingsNotice';
+import { healthPill } from '../workstation/healthPill';
 import { engineHealth } from '../workstation/statePoll';
 import { delayHelp } from '../workstation/statsView';
 import { CONNECTING_TEXT, filterTimeText, NO_ANSWER_HELP, NO_ANSWER_TEXT, outputPeakText, totalDelayText } from '../workstation/statusBarTexts';
@@ -13,7 +13,6 @@ import { auditionPillText, resetAuditionToMaster } from '../workstation/wsAuditi
 import { outputRouting } from '../workstation/wsOutputRouting';
 import { ui } from '../workstation/wsState';
 
-const health = computed(() => healthPillView(engineHealth.dspHealth, engineHealth.hasFailed, openWarnings.value));
 const outputHelp = 'Peak level of the sound you are monitoring';
 const filterHelp = 'How long your PC needs to calculate the filters for one block of audio. This is not the delay of your voice.';
 const totalHelp = computed(() => delayHelp(outputRouting.master?.state === 'streaming'));
@@ -38,9 +37,10 @@ const hasDelayList = computed(() => engineHealth.nodeDelays.length > 0);
         </template>
       </span>
     </div>
-    <div v-show="health.visible" id="ra-dsp-health-pill" class="ra-app-status__health" :class="health.stateClass" tabindex="0" :title="health.title" :aria-description="health.title">
-      <span id="ra-dsp-health-label">{{ health.label }}</span>
-    </div>
+    <button v-show="healthPill.visible" id="ra-dsp-health-pill" type="button" class="ra-app-status__more ra-app-status__health" :class="healthPill.stateClass"
+      aria-haspopup="dialog" :aria-label="`${healthPill.label}, opens ${DspHealthUiConstants.DIALOG_TITLE}`"
+      :title="`${healthPill.title}\nClick to open this text.`" :aria-description="healthPill.title" @click="ui.healthOpen = true"
+    ><span id="ra-dsp-health-label">{{ healthPill.label }}</span></button>
     <button
       id="ra-audition-status"
       type="button"

@@ -37,6 +37,9 @@ const OTHER_LEVEL = '#ra-settings-mode-toggle [aria-pressed=false]';
 /** A list of ten nodes: longer than the window by design. */
 const MAY_SCROLL = '#ra-node-dropup-menu';
 const DIALOG = '#ra-node-modal-window';
+/** The button of the status bar that opens what the app reports, and that dialog. */
+const HEALTH_MARK = '#ra-dsp-health-pill';
+const HEALTH_DIALOG = '#ra-health-modal';
 /** No animations, a count of the requests that wait for their answer, and a way to ask for the state of the app at once. */
 const PREPARE = `window.openRequests = 0;
 const send = window.fetch.bind(window);
@@ -123,6 +126,11 @@ class LayoutCheck {
       else await this.step(`await new Promise((done) => setTimeout(done, ${TELEMETRY_EVERY_MS})); for (const ask of window.stateQuestions) ask(); await tick()`);
       await this.look(`graph with ${name}`, PAGES.graph);
       await this.look(`status bar with ${name}`, STATUS_BAR);
+      const hasReport = await this.step<boolean>(`const mark = document.querySelector('${HEALTH_MARK}');
+        if (!seen(mark)) return false; await press(mark); return true;`);
+      if (!hasReport) continue;
+      await this.look(`report with ${name}`, HEALTH_DIALOG);
+      await this.step(`document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); await tick()`);
     }
     this.served.shown = USUAL_STATE;
     return true;

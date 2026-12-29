@@ -8,6 +8,7 @@ import RaAppTitleBar from './components/RaAppTitleBar.vue';
 import RaAppToast from './components/RaAppToast.vue';
 import RaGraphActions from './components/RaGraphActions.vue';
 import RaComparePage from './components/RaComparePage.vue';
+import RaHealthDialog from './components/RaHealthDialog.vue';
 import RaHelpPopover from './components/RaHelpPopover.vue';
 import RaImportReportModal from './components/RaImportReportModal.vue';
 import RaNodeDelayList from './components/RaNodeDelayList.vue';
@@ -47,6 +48,7 @@ let isUnmounted = false;
 const ESCAPE_ACTIONS: Record<EscapeTarget, () => unknown> = {
   help: closeHelp,
   delayList: () => { ui.delayListOpen = false; },
+  health: () => { ui.healthOpen = false; },
   profiles: skipProfiles,
   addVirtualInput: () => { outputRouting.addOpen = false; },
   importReport: () => { ui.importReportOpen = false; },
@@ -62,6 +64,7 @@ function onKeydown(ev: KeyboardEvent): void {
     tab: activeTab.value,
     hasHelp: Boolean(ui.help),
     hasDelayList: ui.delayListOpen,
+    hasHealth: ui.healthOpen,
     hasProfiles: profileStore.open,
     hasAddVirtualInput: outputRouting.addOpen,
     hasImportReport: ui.importReportOpen,
@@ -135,6 +138,7 @@ onBeforeUnmount(() => {
           <RaAppStatusBar />
           <RaNodeModal />
           <RaNodeDelayList />
+          <RaHealthDialog />
           <RaImportReportModal />
           <RaAddVirtualInputDialog />
           <RaProfilePicker />
