@@ -39,7 +39,7 @@ Every preset in `LimiterPresetCatalog` was executed through the live `SafetyLimi
 ## 3. Implementation Rules for `PeakLimiterNode` (`src/dsp_nodes/limiter/`)
 
 1. **Pure Composition (Zero DSP Duplication)**: `PeakLimiterNode` delegates all limiting to `SafetyLimiter(ILevelStage)` and headroom calculation to `HeadroomMeter.headroom_db()` from `src/dsp_output_controls/`.
-2. **Batch-Safe `reactionMode` Mapping**: Setting `reactionMode` (`"fast"` or `"smooth"`) standalone updates `lookahead`, `hold`, and `release` to the mode's calibrated defaults. Inside `apply_parameter_batch()`, explicit timing keys supplied alongside `reactionMode` (e.g., `loud_max` with `reactionMode="fast"`, `lookahead=1.0`, `release=40.0`) MUST be preserved rather than overwritten by `fast`/`smooth` defaults.
+2. **Batch-Safe `reactionMode` Mapping** *(superseded by section 5; do not implement this rule)*: Setting `reactionMode` (`"fast"` or `"smooth"`) standalone updates `lookahead`, `hold`, and `release` to the mode's calibrated defaults. Inside `apply_parameter_batch()`, explicit timing keys supplied alongside `reactionMode` (e.g., `loud_max` with `reactionMode="fast"`, `lookahead=1.0`, `release=40.0`) MUST be preserved rather than overwritten by `fast`/`smooth` defaults.
 3. **Input Immutability & Non-Finite Safety**: `PeakLimiterNode._process_core()` copies & sanitizes `audio_buffer` into its pre-allocated `_out_buf` before calling `self._safety_limiter.process_inplace(self._out_buf, n)`, so the caller's input buffer is never mutated in place.
 4. **Offline CLI Parity**: `src/dsp_nodes/limiter/__init__.py` exposes the guarded `NodeCliRunner.run(PeakLimiterNode, sys.argv[1:], LimiterParamKeys)` entry point.
 
