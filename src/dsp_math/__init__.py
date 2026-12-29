@@ -62,6 +62,7 @@ from src.dsp_math.smoothed_high_pass_cascade import SmoothedHighPassCascade
 from src.dsp_math.soft_knee_curve import SoftKneeCurve
 from src.dsp_math.sos_response_evaluator import SosResponseEvaluator
 from src.dsp_math.spsc_ring_buffer import SpscRingBuffer
+from src.dsp_math.step_declicker import StepDeclicker
 from src.dsp_math.stft_frame_processor import StftFrameProcessor
 from src.dsp_math.streaming_resampler import StreamingResampler
 from src.dsp_math.sub_window_minimum import SubWindowMinimum
@@ -93,6 +94,7 @@ __all__ = [
     "FftEngine",
     "MelFilterbank",
     "WindowFactory",
+    "StepDeclicker",
     "StftFrameProcessor",
     "AudioHopFramer",
     "CircularDelayLine",
