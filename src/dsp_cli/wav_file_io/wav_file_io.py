@@ -78,11 +78,10 @@ class WavFileIo:
         """Write packed little-endian 24-bit PCM through the standard wave module."""
         try:
             ints = AudioFormatAdapter.s_Float32ToPcm(stacked, InputSampleType.INT24)
-            packed = (
-                ints.reshape(-1)
-                .view(np.uint8)
-                .reshape(-1, 4)[:, : CliConstants.PCM24_BYTES]
-            )
+            bytes_of_samples = ints.reshape(-1).view(np.uint8)
+            per_sample = bytes_of_samples.reshape(-1, CliConstants.PCM32_BYTES)
+            # Little-endian: the dropped fourth byte is the highest, which only repeats the sign.
+            packed = per_sample[:, : CliConstants.PCM24_BYTES]
             with wave.open(str(path), "wb") as handle:
                 handle.setnchannels(stacked.shape[1])
                 handle.setsampwidth(CliConstants.PCM24_BYTES)

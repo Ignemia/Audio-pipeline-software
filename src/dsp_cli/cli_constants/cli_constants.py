@@ -46,6 +46,7 @@ class CliConstants:
         SETTINGS_PRESET_KEY,
     )
     PCM24_BYTES: int = 3
+    PCM32_BYTES: int = 4  # a 24-bit value is held in an int32
     JSON_INDENT: int = 2
     ENCODING: str = "utf-8"
     MSG_INPUT_MISSING: str = "Input file not found"
