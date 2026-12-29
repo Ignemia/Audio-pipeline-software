@@ -1,7 +1,5 @@
 """Builds VadModelRunner backends; errors leave the caller's current runner in place."""
 
-from typing import Any
-
 from src.dsp_core import ServiceResult, StatusCode
 from src.dsp_nodes.speech_gate.enums import VadBackendId
 from src.dsp_nodes.speech_gate.heuristic_vad_runner import HeuristicVadRunner
@@ -39,17 +37,6 @@ class VadRunnerFactory:
         except Exception as exc:
             failed = f"{SpeechGateConstants.MSG_RUNNER_FAILED}: {exc}"
             return ServiceResult.s_Err(failed, StatusCode.ERROR)
-        finally:
-            pass
-
-    @staticmethod
-    def s_BackendName(runner: Any) -> str:
-        """Return the backend id of a runner as a string ('' when unknown)."""
-        try:
-            backend = runner.m_get_backend_id()
-            return str(getattr(backend, "value", backend))
-        except Exception:
-            return ""
         finally:
             pass
 

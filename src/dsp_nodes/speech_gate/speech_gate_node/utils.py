@@ -170,7 +170,7 @@ def Sgate_Publish_Block(
             gain,
             clip_risk,
             worker.m_get_dropped_samples(),
-            engine.m_is_model_loaded(backend, cfg),
+            engine.m_is_model_loaded(cfg),
             warmup,
         )
     except Exception:

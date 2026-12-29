@@ -154,12 +154,13 @@ class SpeechDecisionEngine:
         (KD-042). The result is handed to m_reload_runner by the caller, so no state is shared.
         """
         try:
-            wanted = config.m_backend.value
+            asked = VadBackendId.s_TryFromStr(backend)
+            wanted = config.m_backend
             current = self.__m_runner
-            running = VadRunnerFactory.s_BackendName(current) if current.m_is_ready() else ""
-            if self.__m_pinned or (wanted != backend and running == wanted):
+            running = current.m_get_backend_id() if current.m_is_ready() else None
+            if self.__m_pinned or (wanted != asked and running == wanted):
                 return None
-            if running == backend:
+            if running is not None and running == asked:
                 return (config.m_backend, config.m_model_path, None)
             runner = VadRunnerFactory.s_CreateWithFallback(config.m_backend, config.m_model_path)
             return (config.m_backend, config.m_model_path, runner)
@@ -181,10 +182,9 @@ class SpeechDecisionEngine:
                 return False
             if prepared[2] is not None and not self.m_install_runner(prepared[2], config):
                 return False
-            name = VadRunnerFactory.s_BackendName(self.__m_runner)
-            stands_in = bool(name) and name != VadBackendId.HEURISTIC.value
+            stands_in = self.__m_runner.m_get_backend_id() != VadBackendId.HEURISTIC
             ready = bool(self.__m_runner.m_is_ready())
-            return self.m_is_model_loaded(name, config) or (ready and stands_in)
+            return self.m_is_model_loaded(config) or (ready and stands_in)
         except Exception:
             return False
         finally:
@@ -424,11 +424,13 @@ class SpeechDecisionEngine:
         finally:
             pass
 
-    def m_is_model_loaded(self, backend_name: str, config: SpeechGateParameterConfig) -> bool:
+    def m_is_model_loaded(self, config: SpeechGateParameterConfig) -> bool:
         """Ready runner of the requested backend (or the pinned runner)."""
         try:
             ready = bool(self.__m_runner.m_is_ready())
-            return ready and (self.__m_pinned or backend_name == config.m_backend.value)
+            return ready and (
+                self.__m_pinned or self.__m_runner.m_get_backend_id() == config.m_backend
+            )
         except Exception:
             return False
         finally:
