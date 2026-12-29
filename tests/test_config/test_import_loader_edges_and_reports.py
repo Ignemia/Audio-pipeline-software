@@ -125,6 +125,19 @@ class TestTolerantImportEdgeAndReportMatrix:
         finally:
             pass
 
+    def test_the_upgrade_of_a_first_version_file_adds_no_report_line(self) -> None:
+        """A file without window state is not told that its window state was skipped."""
+        try:
+            result = self.__m_merge(
+                {SettingsJsonKeys.SCHEMA_VERSION: SettingsSchemaConstants.MIN_SCHEMA_VERSION}
+            )
+            assert result.m_result.m_is_ok()
+            assert result.m_report.m_get_entries() == []
+        except Exception:
+            raise
+        finally:
+            pass
+
     def test_legacy_version_is_migrated_before_merging(self) -> None:
         """Verify legacy schema payloads migrate before tolerant merge proceeds."""
         try:

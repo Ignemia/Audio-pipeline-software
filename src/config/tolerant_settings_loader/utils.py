@@ -66,9 +66,10 @@ def Config_Resolve_Version(
 def Config_Drop_Upgrade_Defaults(
     raw: dict[str, object], upgraded: dict[str, object]
 ) -> dict[str, object]:
-    """Return the upgraded file without the defaults an upgrade filled in.
+    """Return the upgraded file without the defaults and empty sections an upgrade filled in.
 
-    A saved settings file needs them; an imported one must not reset what it does not name.
+    A saved settings file needs them; an imported one must not reset what it does not name,
+    nor report as skipped what it never had.
     """
     try:
         kept = dict(upgraded)
@@ -105,7 +106,7 @@ def Config_Drop_Upgrade_Defaults(
                         if NodeIdNormalizer.s_Normalize(str(raw_id)) in named
                     },
                 }
-        return kept
+        return {key: value for key, value in kept.items() if key in raw or value != {}}
     except Exception as exc:
         raise ValueError("Failed to drop the defaults of an upgrade") from exc
     finally:
