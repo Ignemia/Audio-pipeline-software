@@ -60,9 +60,14 @@ class MlxRuntimeInstaller(IRuntimeInstaller):
             pass
 
     def m_verify(self) -> ServiceResult[bool]:
-        """Check the files against their pins."""
+        """Check the files against their pins and that the mlx package is there, as the app does."""
         try:
-            return self.__m_locator.m_check_files()
+            probed = self.__m_locator.m_probe()
+            state = probed.m_get_data()
+            if state is None or not state.m_installed:
+                reason = state.m_reason if state is not None else probed.m_get_message()
+                return ServiceResult.s_Err(reason, StatusCode.ERROR, False)
+            return ServiceResult.s_Ok(True, self.MSG_INSTALLED)
         except Exception as exc:
             return ServiceResult.s_Err(str(exc), StatusCode.ERROR, False)
         finally:

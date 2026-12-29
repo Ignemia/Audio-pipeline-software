@@ -89,6 +89,21 @@ class TestMlxInworldEngine:
         finally:
             pass
 
+    def test_verify_agrees_with_the_app_about_the_mlx_package(self, tmp_path: Path) -> None:
+        """Good files without the package are not an installation, and verify says why."""
+        try:
+            without = StubMlxRuntimeLocator(str(tmp_path), has_mlx=False)
+            refused = MlxRuntimeInstaller(without, lambda _: 0).m_verify()
+            assert refused.m_is_err()
+            assert refused.m_get_message() == InferenceConstants.MSG_INWORLD_NOT_INSTALLED
+            complete = StubMlxRuntimeLocator(str(tmp_path), has_mlx=True)
+            verified = MlxRuntimeInstaller(complete, lambda _: 0).m_verify()
+            assert verified.m_is_ok() and verified.m_get_message()
+        except Exception:
+            raise
+        finally:
+            pass
+
     def test_installer_keeps_only_matching_files(self, tmp_path: Path) -> None:
         """Wrong bytes from the server are refused, and only this folder is ever removed."""
         try:
