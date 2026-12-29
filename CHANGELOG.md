@@ -60,6 +60,25 @@ A review of the whole code base and the fixes it led to. The reference audio of 
 - A speech detector on a low-rate microphone no longer overflows its sample buffer at large buffer sizes.
 - A processing graph without an input or an output node is silent. A graph change that cannot be built is refused
   instead of half applied.
+- Switching the DC blocker blends instead of clicking. Entering, changing and leaving **Solo** no longer clicks, and
+  Solo does not wait while the wiring changes. Audio that starts again in Solo begins clean. A node whose Solo copy
+  cannot be built is reported once, and you hear the master output meanwhile.
+- The noise gate's auto floor follows a room that gets louder, for example a fan that starts, also with the Peak
+  detector. A change of the gate lookahead blends instead of leaving a hole.
+- The echo canceller learns anew after a change of the manual delay, and learns again after **Basic** at zero strength.
+- Resampling to a second clock keeps its filter history at large buffer sizes. One damaged sample no longer shuts the
+  gate. Blocks that all fail to process no longer stop the engine as if the microphone was lost.
+- **Calibrate room noise** is refused while the audio is stopped, the gate is off or not wired. It gives no levels and
+  says why when the microphone is silent (muted) or the sound changes like speech.
+- A speech detector that fails or gives no usable answer shows as a fault on the Speech Gate, not as silence. A model
+  file that does not load is refused.
+- A node that refuses a new value gets its old settings back. A second wire into one input, or a node that feeds the
+  voice chain without getting sound, is refused with the reason. A node that cannot be built is named and the chain
+  stays.
+- Dropouts are counted in more places: failed output blocks and device callbacks are part of the number at
+  **Stream Into Virtual Input**, and sound Windows loses before the app gets it is counted and logged.
+- The speaker is captured for echo cancelling only while the engine runs. A speaker whose sample rate cannot be
+  converted is refused, and one entry that cannot be read no longer empties the device list.
 
 ### AI Denoise
 
@@ -74,6 +93,10 @@ A review of the whole code base and the fixes it led to. The reference audio of 
 - The panel lists only noise removal models.
 - The game warning names only the hotkeys Windows granted and offers **Switch to a smaller model** only when the app
   can restart itself. A restart that fails because the app cannot start itself says so.
+- A model that was asked for is used as soon as it has been downloaded, without a restart.
+- After three failed starts in a row the node shows a fault instead of trying forever. A new sample rate is kept while
+  the model is busy, and an Inworld process that stops answering is restarted.
+- A model is never installed without its licence text, and Inworld only counts as installed with its pinned weights.
 
 ### Web page
 
@@ -99,6 +122,17 @@ A review of the whole code base and the fixes it led to. The reference audio of 
   you drag it. An unreadable EQ band count keeps the current one.
 - The noise gate's **Basic** live view draws the stored close threshold. The speech model download shows the size the
   app reports.
+- While the app does not answer, the status bar reads **Offline**, and values that are no longer live show dashes.
+- A page gives a read 15 s and a change 30 s, then says **The app does not answer**.
+- The **Monitor** and **Rec A/B** buttons show what really runs, also after a failed request, a double click or a
+  change made in another tab. A choice of what to monitor that the app refuses is taken back.
+- The default device stays chosen for the monitor after a reload.
+- **Cancel** keeps the levels of a room calibration.
+- The compressor curve shows what runs in **Basic**, the high-pass curve shows slope and resonance, and slider marks
+  stand at their values. Help texts name the factory defaults.
+- Every pipeline preset sets the same set of values, so none depends on the one before. A speech gate preset sets its
+  own sensitivity, saving a preset keeps what you monitor, and a usage profile sounds the same in **Advanced**.
+- A failed part of an action and a canvas layout that was not saved are told.
 
 ### Recordings and Compare
 
@@ -108,6 +142,9 @@ A review of the whole code base and the fixes it led to. The reference audio of 
 - A take names what was monitored as the status bar does.
 - 16-bit and 24-bit WAV files are written with the scale they are read with, so samples read from a file and written
   again stay the same.
+- A take that is not complete says why when you stop it: it reached 5 minutes, the sample rate changed, the disk was
+  too slow or sound could not be written.
+- Refreshing the list keeps the open take.
 
 ### Settings files
 
@@ -120,6 +157,15 @@ A review of the whole code base and the fixes it led to. The reference audio of 
   version check no longer says the file is from a newer version.
 - Loading the settings now warns when the audio devices cannot be listed, when the saved microphone cannot be looked up
   and when a node cannot be reset or switched.
+- A damaged settings file, or one with parts that cannot be used, is kept under another name, and a notice names it.
+- A save that fails is told and tried again, after 5 s and then less and less often, up to every 5 minutes. A file that
+  could not be loaded again is never written. Changes a second running copy made to the file are kept as a copy.
+- Importing changes only what the file names; an older file no longer resets the rest. A file without a usable value
+  changes nothing, and one that changes the nodes without their wiring keeps the current nodes and wiring.
+- An import or usage profile the audio cannot take over is taken back. An import with audio settings the engine cannot
+  run is refused.
+- An own equalizer preset whose name the app now uses is kept with a number, such as **Name (2)**.
+- A saved microphone that is not connected stays saved. Limiter times set by hand survive a restart.
 
 ### HTTP server, logging and diagnostics
 
@@ -142,6 +188,10 @@ A review of the whole code base and the fixes it led to. The reference audio of 
   lists `HEAD`.
 - `/api/audition` refuses a mode that does not fit the selected nodes instead of playing something else.
 - The telemetry packet no longer has `dropped_packets`; only the newest packet is kept.
+- No other web page can show the app in a frame. A damaged or incomplete request is refused instead of read as empty,
+  and flags, modes and ports of the wrong type are refused.
+- A list or status that cannot be read answers with an error. A running model download ends when the app closes, and
+  downloads are limited in size and time.
 
 ### Start, setup and development
 
@@ -167,6 +217,12 @@ A review of the whole code base and the fixes it led to. The reference audio of 
   temporary folder.
 - Research notes now describe the features as built. The stale `docs/dsp_research/neural_vad_gate.html` is removed; read
   the `.md` file.
+- `run` passes extra arguments to the app unchanged, keeps all output in one log, keeps the saved flags after a stop or
+  a failed start, and `stop` also finds an app started by hand. A server that does not end is reported.
+- `setup` rebuilds a half-made `.venv`, and test tools and NPU packages are kept up to date. A failed NPU install puts
+  the normal packages back or prints the command that does.
+- Training tools never destroy the checkpoint of an earlier run, a failed dataset step is never taken as silent audio,
+  and the benchmark reports the clips it left out.
 
 ### Documentation deck
 
@@ -178,6 +234,8 @@ A review of the whole code base and the fixes it led to. The reference audio of 
 - The decorative knot and its 3D library are gone, which makes the pages much smaller.
 - The class graph shows with arrows who uses a class and what it uses, and says what it leaves out. The class list is
   grouped by area and finds a class by its name, task or function.
+- Saved links name classes, not positions, so they stay right. Flowcharts run from top to bottom with the text of each
+  step, also show functions outside of classes, and draw `finally`, `break`, `with` and inner functions as they run.
 
 Findings and priorities: `docs/reviews/full_tree_review/` (branch `review/full-tree-review`).
 
