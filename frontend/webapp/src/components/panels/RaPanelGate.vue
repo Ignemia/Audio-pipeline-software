@@ -26,10 +26,11 @@ const detMode = computed(() => settings.value.detectMode);
 /** A frequency in whole hertz. */
 const formatWholeHz = (value: number): string => `${Math.round(value)} Hz`;
 
+/** Three cards in one row: a small window has no room for the value beside the name. */
 const sidechainSliders = computed(() => [
-  nodeSlider(settings.value, { id: 'ra-val-gate-rms-win', label: 'RMS Integration Window', help: 'gate_rms_window', key: 'rmsWindowMs', ...GateUiConstants.RMS_WINDOW_SLIDER }, (value) => `${value.toFixed(1)} ms`),
-  nodeSlider(settings.value, { id: 'ra-val-gate-sc-hpf', label: 'Sidechain High-Pass', help: 'gate_sc_hpf', key: 'sidechainHpfHz', ...GateUiConstants.SIDECHAIN_HPF_SLIDER }, formatWholeHz),
-  nodeSlider(settings.value, { id: 'ra-val-gate-sc-lpf', label: 'Sidechain Low-Pass', help: 'gate_sc_lpf', key: 'sidechainLpfHz', ...GateUiConstants.SIDECHAIN_LPF_SLIDER }, formatWholeHz),
+  nodeSlider(settings.value, { id: 'ra-val-gate-rms-win', label: 'RMS Integration Window', help: 'gate_rms_window', key: 'rmsWindowMs', ...GateUiConstants.RMS_WINDOW_SLIDER, isTextBelow: true }, (value) => `${value.toFixed(1)} ms`),
+  nodeSlider(settings.value, { id: 'ra-val-gate-sc-hpf', label: 'Sidechain High-Pass', help: 'gate_sc_hpf', key: 'sidechainHpfHz', ...GateUiConstants.SIDECHAIN_HPF_SLIDER, isTextBelow: true }, formatWholeHz),
+  nodeSlider(settings.value, { id: 'ra-val-gate-sc-lpf', label: 'Sidechain Low-Pass', help: 'gate_sc_lpf', key: 'sidechainLpfHz', ...GateUiConstants.SIDECHAIN_LPF_SLIDER, isTextBelow: true }, formatWholeHz),
 ]);
 
 const lookaheadChoices = GateUiConstants.BASIC_LOOKAHEAD_CHOICES_MS.map((value) => ({ value, label: lookaheadLabel(value) }));
