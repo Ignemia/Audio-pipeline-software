@@ -218,8 +218,8 @@ class DefaultSettingsFactory:
                 )
                 for node_id, params in DefaultSettingsFactory.DEFAULT_NODE_PARAMS.items()
             }
-        except Exception:
-            return {}
+        except Exception as exc:
+            raise RuntimeError("Failed to build the default nodes") from exc
         finally:
             pass
 
@@ -228,8 +228,8 @@ class DefaultSettingsFactory:
         """Return default active canvas node IDs."""
         try:
             return list(DefaultSettingsFactory.DEFAULT_ACTIVE_NODE_IDS)
-        except Exception:
-            return []
+        except Exception as exc:
+            raise RuntimeError("Failed to list the default active nodes") from exc
         finally:
             pass
 
@@ -240,8 +240,8 @@ class DefaultSettingsFactory:
             return [
                 GraphEdge(src, dst) for src, dst in DefaultSettingsFactory.DEFAULT_EDGE_CHAIN
             ]
-        except Exception:
-            return []
+        except Exception as exc:
+            raise RuntimeError("Failed to build the default edges") from exc
         finally:
             pass
 
@@ -255,8 +255,8 @@ class DefaultSettingsFactory:
                     CanvasLayoutConstants.DEFAULT_NODE_POSITIONS.items()
                 )
             }
-        except Exception:
-            return {}
+        except Exception as exc:
+            raise RuntimeError("Failed to build the default card places") from exc
         finally:
             pass
 

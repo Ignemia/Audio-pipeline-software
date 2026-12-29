@@ -56,11 +56,8 @@ class UiWindowSettings:
                 SettingsJsonKeys.WINDOW_WIDTH: self.__m_window_width,
                 SettingsJsonKeys.WINDOW_HEIGHT: self.__m_window_height,
             }
-        except Exception:
-            return {
-                SettingsJsonKeys.WINDOW_WIDTH: SettingsSchemaConstants.DEFAULT_WINDOW_WIDTH,
-                SettingsJsonKeys.WINDOW_HEIGHT: SettingsSchemaConstants.DEFAULT_WINDOW_HEIGHT,
-            }
+        except Exception as exc:
+            raise RuntimeError("Failed to serialize the window size") from exc
         finally:
             pass
 

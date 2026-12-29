@@ -72,8 +72,8 @@ class NodeSettingsModel:
         """Return deep copy of node parameter dictionary."""
         try:
             return deepcopy(self.__m_params)
-        except Exception:
-            return {}
+        except Exception as exc:
+            raise RuntimeError("Failed to copy the node parameters") from exc
         finally:
             pass
 
@@ -110,8 +110,8 @@ class NodeSettingsModel:
                 active_preset=next_preset,
                 params=next_params,
             )
-        except Exception:
-            return self
+        except Exception as exc:
+            raise RuntimeError("Failed to change the node settings") from exc
         finally:
             pass
 
@@ -125,8 +125,8 @@ class NodeSettingsModel:
                 SettingsJsonKeys.ACTIVE_PRESET: self.__m_active_preset,
                 SettingsJsonKeys.PARAMS: deepcopy(self.__m_params),
             }
-        except Exception:
-            return {}
+        except Exception as exc:
+            raise RuntimeError("Failed to serialize the node settings") from exc
         finally:
             pass
 

@@ -24,8 +24,8 @@ def Config_Normalize_Active_Nodes(raw_active: list[object]) -> list[str]:
             if required_id not in cleaned:
                 cleaned.append(required_id)
         return list(dict.fromkeys(cleaned))
-    except Exception:
-        return [GraphConstants.INPUT_NODE_ID, GraphConstants.OUTPUT_NODE_ID]
+    except Exception as exc:
+        raise RuntimeError("Failed to normalize the active nodes") from exc
     finally:
         pass
 

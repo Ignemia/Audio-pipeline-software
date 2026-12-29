@@ -122,8 +122,8 @@ class PipelineStateStoreService(ISettingsDocumentStore):
         try:
             with self.__m_lock:
                 return self.__m_document
-        except Exception:
-            return DefaultSettingsFactory.s_CreateDefaultDocument()
+        except Exception as exc:
+            raise RuntimeError("Failed to read the settings document") from exc
         finally:
             pass
 
@@ -132,8 +132,8 @@ class PipelineStateStoreService(ISettingsDocumentStore):
         try:
             with self.__m_lock:
                 return self.__m_document.m_to_dict()
-        except Exception:
-            return {}
+        except Exception as exc:
+            raise RuntimeError("Failed to serialize the settings") from exc
         finally:
             pass
 

@@ -12,6 +12,7 @@ from src.config import (
     SettingsJsonKeys,
     UserSettingsDocument,
 )
+from src.config.node_settings_model import node_settings_model
 from src.dsp_core import NodeIds, ServiceResult
 from src.dsp_graph import AuditionSelection, GraphEdge
 from tests.support.refusing_settings_repository import RefusingSettingsRepository
@@ -103,6 +104,37 @@ class TestStateStoreFullDisk:
             assert not store.m_get_sync_status().m_is_dirty()
             loaded = LocalJsonSettingsRepository(config_dir=tmp_path).m_load().m_get_data()
             assert loaded is not None and read(loaded.m_get_document())
+        except Exception:
+            raise
+        finally:
+            pass
+
+    @pytest.mark.parametrize("copied", ["m_get_params", "m_to_dict", "m_with_updates"])
+    def test_a_lack_of_memory_never_reaches_the_file(
+        self, copied: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """A half copied document used to look finished, and was saved over the settings."""
+        try:
+            store = PipelineStateStoreService(LocalJsonSettingsRepository(config_dir=tmp_path))
+            assert store.m_initialize().m_is_ok()
+            assert store.m_update_node_settings(NodeIds.GATE, params={"thresh": -35.5}).m_is_ok()
+            old_file = (tmp_path / "settings.json").read_bytes()
+            gate = store.m_get_document_snapshot().m_get_nodes()[NodeIds.GATE]
+
+            def Run_Out_Of_Memory(_value: object) -> bool:
+                """Fail as copying a large curve beside a game does."""
+                raise MemoryError("no room")
+
+            with monkeypatch.context() as full:
+                full.setattr(node_settings_model, "deepcopy", Run_Out_Of_Memory)
+                with pytest.raises(RuntimeError):
+                    arguments = {"params": {"thresh": -20.0}} if copied == "m_with_updates" else {}
+                    getattr(gate, copied)(**arguments)
+                assert store.m_update_node_settings(
+                    NodeIds.GATE, params={"thresh": -20.0}
+                ).m_is_err()
+                assert store.m_flush_now().m_is_err()
+            assert (tmp_path / "settings.json").read_bytes() == old_file
         except Exception:
             raise
         finally:

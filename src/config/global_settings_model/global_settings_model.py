@@ -229,8 +229,8 @@ class GlobalSettingsModel:
                 SettingsJsonKeys.SAMPLE_RATE: self.__m_sample_rate,
                 **self.__m_routing.m_to_dict(),
             }
-        except Exception:
-            return {}
+        except Exception as exc:
+            raise RuntimeError("Failed to serialize the global settings") from exc
         finally:
             pass
 

@@ -129,7 +129,7 @@ class OutputRoutingSettings:
                 SettingsJsonKeys.MONITOR_OUTPUT_TARGET: self.__m_monitor_output_target.value,
                 SettingsJsonKeys.USER_VIRTUAL_OUTPUTS: list(self.__m_user_virtual_outputs),
             }
-        except Exception:
-            return {}
+        except Exception as exc:
+            raise RuntimeError("Failed to serialize the output routing") from exc
         finally:
             pass

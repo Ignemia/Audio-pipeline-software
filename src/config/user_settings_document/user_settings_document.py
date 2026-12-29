@@ -96,8 +96,8 @@ class UserSettingsDocument:
         """Return the map of node_id -> NodeSettingsModel; the models cannot be changed."""
         try:
             return dict(self.__m_nodes)
-        except Exception:
-            return {}
+        except Exception as exc:
+            raise RuntimeError("Failed to read the node settings") from exc
         finally:
             pass
 
@@ -105,8 +105,8 @@ class UserSettingsDocument:
         """Return ordered list of active canvas node IDs."""
         try:
             return list(self.__m_active_nodes)
-        except Exception:
-            return []
+        except Exception as exc:
+            raise RuntimeError("Failed to read the active nodes") from exc
         finally:
             pass
 
@@ -114,8 +114,8 @@ class UserSettingsDocument:
         """Return list of directed graph edges."""
         try:
             return list(self.__m_edges)
-        except Exception:
-            return []
+        except Exception as exc:
+            raise RuntimeError("Failed to read the graph edges") from exc
         finally:
             pass
 
@@ -123,8 +123,8 @@ class UserSettingsDocument:
         """Return copy of 2D canvas positions keyed by DOM node ID."""
         try:
             return dict(self.__m_node_positions)
-        except Exception:
-            return {}
+        except Exception as exc:
+            raise RuntimeError("Failed to read the card places") from exc
         finally:
             pass
 
@@ -193,8 +193,8 @@ class UserSettingsDocument:
                 ui=ui if ui is not None else self.__m_ui,
                 eq_presets=eq_presets if eq_presets is not None else self.__m_eq_presets,
             )
-        except Exception:
-            return self
+        except Exception as exc:
+            raise RuntimeError("Failed to change the settings document") from exc
         finally:
             pass
 
@@ -204,8 +204,8 @@ class UserSettingsDocument:
             return self.m_with_updates(
                 saved_at_iso=saved_at_iso, app_version=AppMetadata.VERSION
             )
-        except Exception:
-            return self
+        except Exception as exc:
+            raise RuntimeError("Failed to stamp the settings document") from exc
         finally:
             pass
 
@@ -234,8 +234,8 @@ class UserSettingsDocument:
                 SettingsJsonKeys.UI: self.__m_ui.m_to_dict(),
                 SettingsJsonKeys.EQ_PRESETS: self.__m_eq_presets.m_to_dict(),
             }
-        except Exception:
-            return {}
+        except Exception as exc:
+            raise RuntimeError("Failed to serialize the settings document") from exc
         finally:
             pass
 
@@ -244,8 +244,8 @@ class UserSettingsDocument:
         """Normalize active node IDs and guarantee mandatory input/output endpoints."""
         try:
             return Config_Normalize_Active_Nodes(raw_active)
-        except Exception:
-            return []
+        except Exception as exc:
+            raise RuntimeError("Failed to normalize the active nodes") from exc
         finally:
             pass
 
