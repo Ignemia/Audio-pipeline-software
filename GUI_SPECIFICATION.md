@@ -475,7 +475,7 @@ The Vue 3 workstation (`frontend/webapp/`, built to `frontend/webapp/dist/`) is 
 | GUI feature | Endpoint(s) |
 | :--- | :--- |
 | Health, full state, global settings, layout | `/api/health`, `/api/state`, `/api/global`, `/api/layout` |
-| Devices and monitor/loopback control | `/api/devices`, `/api/monitor`, `/api/audio/loopback` (not used by the page: the server switches the capture with the echo canceller), `/api/audio/monitor/stream` |
+| Devices, output to the virtual input and monitor/loopback control | `/api/devices`, `/api/devices/refresh`, `/api/output-routing` (section 9.0a), `/api/monitor`, `/api/audio/loopback` (not used by the page: the server switches the capture with the echo canceller), `/api/audio/monitor/stream` |
 | Node parameters and mode | `/api/nodes/<node_id>` |
 | Noise gate room calibration (any node implementing `ICalibratable`) | `/api/nodes/gate/calibrate` |
 | Cabling and audition | `/api/graph/edges`, `/api/audition` |
