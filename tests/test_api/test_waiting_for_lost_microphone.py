@@ -116,6 +116,8 @@ class TestWaitingForLostMicrophone:
                 )
             )
             assert stored.m_is_ok(), stored.m_get_message()
+            not_default = harness.m_backend.m_default_indices[0] + 3
+            assert harness.m_engine.m_reconfigure(AudioEngineConfig(not_default)).m_is_ok()
             assert harness.m_engine.m_start().m_is_ok()
             harness.m_engine.m_stop(AudioEngineStatus.INPUT_LOST)
             opened = harness.m_stream_factory.m_open_count
