@@ -125,7 +125,7 @@ Live DSP state has exactly **one writer**: the DSP worker thread. Control thread
 - **Stuck worker (M12 review, 2026-12-14)**: a worker still alive after the join stays attached and keeps the only write access to DSP state. `m_stop()` returns `MSG_WORKER_STUCK` with status `ERROR` (`INPUT_LOST` is kept, so the mic reconnect watcher retries), and `m_start()` / `m_reconfigure()` refuse until it has exited; it then detaches itself and drains. A worker that never returns from a block needs an app restart (before this change the engine started a second worker beside it). `m_stop()` also stops node worker threads through `m_run_exclusive`, and a detaching worker drains only if no new worker attached while it waited for the lock.
 - **Inline lock (M12 review, 2026-12-13)**: with no worker attached, `m_execute()` runs the command under one re-entrant inline lock (re-checking attachment after acquiring it). `m_attach_worker()`, the detach drain and `m_run_exclusive(command)` take the same lock, and `AudioEngineService` runs its buffer / node sample-rate reallocation through `m_run_exclusive`, so an HTTP command can never overlap a lifecycle reset and a new worker never takes over mid-command. Lock order, outermost first: write gate (the launcher's `RLock` around engine starts and changes, routing, settings, profile, preset, refresh and reconnect writes) → settings changes (`m_hold_changes`, see *Who changes what*) → engine lifecycle `RLock` → inline lock → loopback `RLock`; and settings changes → settings store lock → settings file lock. Stream open and close and PortAudio re-initialisation also take `PortAudioLibrary.LOCK`, inside the gate or the engine lock. Commands must never take the lifecycle lock.
 - **Executor resolution** (`GraphApiWiring`, `SettingsRuntimeHydrator`): the controllers get `engine.m_get_command_executor()`; tests may give a `WorkerCommandExecutor` without a worker, which runs commands in place. Commands run inline automatically while the engine is stopped or when the caller *is* the worker.
-- **Writers routed through the executor**: `NodeController.m_update_node` (apply *and* rollback) and `m_calibrate_gate`, `GraphController.m_update_edges`, `AuditionController.m_set_audition`, `EngineControlController.m_update_global` (`PUT /api/global` device-name / app-mode propagation), and each step of `SettingsRuntimeHydrator.m_hydrate_runtime` (edges, node params/modes/bypass, audition + shadow-pool reset, resolved input-device name).
+- **Writers routed through the executor**: `NodeController.m_update_node` (apply *and* rollback) and `m_calibrate_gate`, `GraphController.m_update_edges`, `AuditionController.m_set_audition`, `GlobalSettingsController.m_update_global` (`PUT /api/global` device-name / app-mode propagation), and each step of `SettingsRuntimeHydrator.m_hydrate_runtime` (edges, node params/modes/bypass, audition + shadow-pool reset, resolved input-device name).
 - **Still done on HTTP threads (audited in Task 12-003, `KD-004`, no change)**: reads (`GET /api/nodes/<id>`, telemetry snapshots), `AudioEngineService.m_reconfigure` (it stops the worker before `AudioPipelineService.m_update_sample_rate` and the buffers change), `m_consume_calibration_result` (thread of `CalibrationSaver`), and loopback arming (`SpeakerCaptureSwitch.m_sync`).
 
 ### Who changes what: two locks, one order
@@ -138,7 +138,7 @@ Two locks keep changes from overwriting each other. Both are taken by control th
 | Writer | Write gate | Settings changes |
 | :--- | :---: | :---: |
 | Import, replace, reset, usage profile (`SettingsApplyService`) | yes | live and save |
-| Microphone, buffer size, app mode (`EngineControlController.m_update_global`) | yes | live and save |
+| Microphone, buffer size, app mode (`GlobalSettingsController.m_update_global`) | yes | live and save |
 | Monitor and Record, which start the engine; the start of the app | yes | no |
 | Output routing, equalizer presets | yes | save |
 | Device refresh, reconnect of microphone and outputs (`InputReconnectPass`, `OutputRoutingService`) | yes | no, they only read |
@@ -552,10 +552,10 @@ simply-voice/
     ├── app_metadata/           # AppMetadata: name and version of the application
     ├── package_info_base/      # PackageInfoBase: base of the package descriptors
     ├── version_constants/      # VersionConstants: the release version
-    ├── api/                    # one class per directory (72): HttpControlServerService, SimplyVoiceHttpRequestHandler, ApiRouter, controllers (also denoise, model and profile), ModelDownloadService, SSE/stream services, HostOriginGuard, DebugController
+    ├── api/                    # one class per directory (74): HttpControlServerService, SimplyVoiceHttpRequestHandler, ApiRouter, controllers (also denoise, model and profile), ModelDownloadService, SSE/stream services, HostOriginGuard, DebugController
     │   api_package_info, api_response_keys, api_route, api_route_constants, api_router, audio_stream_constants, audition_controller,
     │   base_api_controller, base_sse_stream_service, calibration_saver, calibration_saver_constants, controller_constants, deadline_socket_reader, debug_controller,
-    │   debug_route_constants, denoise_controller, device_controller, engine_control_controller, environment_report, eq_preset_controller, eq_preset_report, event_stream_responder, graph_controller,
+    │   debug_route_constants, denoise_controller, device_controller, engine_control_controller, engine_state_report, environment_report, eq_preset_controller, eq_preset_report, event_stream_responder, global_settings_controller, graph_controller,
     │   graph_topology_serializer, hardware_controller, health_controller, host_origin_guard, http_answer_sender,
     │   http_control_server_service, http_handler_dependencies, http_server_constants, http_status_mapper, i_recording_file_resolver,
     │   i_sse_stream_service, mime_type_catalog, model_controller,

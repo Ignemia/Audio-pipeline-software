@@ -2,7 +2,7 @@
 
 from unittest.mock import MagicMock
 
-from src.api.engine_control_controller.utils import Api_Resolve_Input_Device
+from src.api.global_settings_controller.utils import Api_Resolve_Input_Device
 from src.api.present_microphone import PresentMicrophone
 from src.audio import AudioEngineConfig, DeviceDiscoveryService
 from src.config import SettingsJsonKeys

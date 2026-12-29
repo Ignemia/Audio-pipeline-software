@@ -23,6 +23,7 @@ from src.api.environment_report import EnvironmentReport
 from src.api.eq_preset_controller import EqPresetController
 from src.api.eq_preset_report import EqPresetReport
 from src.api.event_stream_responder import EventStreamResponder
+from src.api.global_settings_controller import GlobalSettingsController
 from src.api.graph_controller import GraphController
 from src.api.hardware_controller import HardwareController
 from src.api.health_controller import HealthController
@@ -86,6 +87,7 @@ __all__ = [
     "DebugRouteConstants",
     "DeviceController",
     "EngineControlController",
+    "GlobalSettingsController",
     "EqPresetController",
     "GraphController",
     "HardwareController",

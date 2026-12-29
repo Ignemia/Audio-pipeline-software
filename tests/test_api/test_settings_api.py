@@ -7,7 +7,6 @@ import pytest
 from src.api import ApiResponseKeys, EngineControlController, MimeTypeCatalog
 from src.api.controller_constants import ControllerConstants
 from src.app import CliArgumentParserService
-from src.audio import DeviceDiscoveryService
 from src.config import (
     RuntimeEnvironmentMode,
     SettingsDocumentEditor,
@@ -17,7 +16,6 @@ from src.config import (
 from src.dsp_core import ServiceResult
 from tests.support.api_harness import ApiHarness
 from tests.support.launcher_rig import LauncherRig
-from tests.support.mock_audio_backend_provider import MockAudioBackendProvider
 
 
 class TestSettingsPersistenceApi:
@@ -257,10 +255,8 @@ class TestSettingsPersistenceApi:
 
             controller = EngineControlController(
                 harness.m_engine,
-                DeviceDiscoveryService(backend=MockAudioBackendProvider()),
                 harness.m_pipeline,
                 harness.m_recorder,
-                harness.m_browser_stream,
                 get_voice_delays=Failing_Delay,
                 write_lock=harness.m_write_lock,
             )

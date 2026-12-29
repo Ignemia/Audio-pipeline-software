@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pytest
 
-from src.api import ApiResponseKeys, EngineControlController, NodeController
+from src.api import ApiResponseKeys, GlobalSettingsController, NodeController
 from src.audio import AudioEngineConstants
 from src.config import SettingsRuntimeHydrator
 from src.dsp_graph import GraphConstants
@@ -123,7 +123,7 @@ class TestLiveNodeUpdatesApi:
         """Verify global mode switch and settings hydration execute on worker thread."""
         mode_spy = ThreadSpy()
         hydrate_spy = ThreadSpy()
-        mode_spy.m_install(monkeypatch, EngineControlController, "m_apply_global_node_settings")
+        mode_spy.m_install(monkeypatch, GlobalSettingsController, "m_apply_global_node_settings")
         hydrate_spy.m_install(monkeypatch, SettingsRuntimeHydrator, "m_apply_node_settings")
         h = ApiHarness(tmp_path / "cfg", tmp_path / "rec")
         try:
