@@ -8,7 +8,7 @@ import { usePolling } from '../workstation/polling';
 import { discardSettings, saveSettings } from '../workstation/settingsSession';
 import { settingsDraft, selectGlobalMode } from '../workstation/settingsEdit';
 import { tabPanelAttrs } from '../workstation/tabStep';
-import { ui, windowSize } from '../workstation/wsState';
+import { globalState, ui, windowSize } from '../workstation/wsState';
 import RaChoiceRow from './RaChoiceRow.vue';
 import RaSettingsBuffer from './RaSettingsBuffer.vue';
 import RaSettingsComputer from './RaSettingsComputer.vue';
@@ -22,7 +22,11 @@ const MODE_CHOICES: { value: ConfigMode; label: string; id: string }[] = [
   { value: 'adv', label: 'Advanced', id: 'ra-card-mode-adv' },
 ];
 const section = ref<SettingsSection>('preset');
-const isAdvanced = computed(() => settingsDraft.mode === 'adv');
+/** What OK does with a newly chosen level; null for the saved one, which leaves every filter on its own. */
+const levelChange = computed(() => {
+  if (settingsDraft.mode === globalState.appMode) return null;
+  return settingsDraft.mode === 'adv' ? { chosen: 'Advanced', other: 'Basic' } : { chosen: 'Basic', other: 'Advanced' };
+});
 /** A small window shows one section at a time, so nothing needs scrolling. */
 const hasTabs = computed(() => windowSize.width < SETTINGS_ONE_PAGE.minWidth || windowSize.height < SETTINGS_ONE_PAGE.minHeight);
 /** A large window shows "Your PC" instead of the other sections, which have no room left for it. */
@@ -59,8 +63,8 @@ usePolling(refreshHardware, HARDWARE_POLL_MS);
         <button type="button" class="ra-btn ra-btn--primary" :disabled="!ui.hasSettingsDraft" @click="saveSettings()">OK</button>
       </div>
     </div>
-    <div v-if="isAdvanced" class="ra-vout__notice ra-settings__notice" role="status">
-      <b>Advanced is on:</b> OK sets all filters to Advanced mode. You can switch any of them back to Basic individually.
+    <div v-if="levelChange" class="ra-vout__notice ra-settings__notice" role="status">
+      <b>{{ levelChange.chosen }} is on:</b> OK sets all filters to {{ levelChange.chosen }} mode. You can switch any of them back to {{ levelChange.other }} individually.
     </div>
 
     <RaTabRow v-if="hasTabs" class="ra-mode-tabs ra-settings__tabs" aria-label="Settings" :tabs="sectionTabs" :active="section" tab-class="ra-mode-tabs__tab" @select="section = $event" />

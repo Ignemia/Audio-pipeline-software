@@ -73,7 +73,6 @@ test('each choice waits in the page and is sent with OK', async () => {
   assert.deepEqual(writes(), [], 'nothing is sent before OK');
   assert.deepEqual([globalState.appMode, globalState.mic, globalState.buffer], ['basic', 'Old mic', '128']);
   assert.match(page.find('.ra-buffer__badge').textContent, /^512 samples/);
-  assert.equal(page.findAll('.ra-settings__notice').length, 1, 'what Advanced does is said');
   const sent = await pressOk(page);
   assert.deepEqual(Object.assign({}, ...sent), {
     app_mode: 'adv', active_overarching: globalState.activeOverarching, mic: 'New mic', input_device_index: 2, buffer: 512, phones: '',
@@ -81,6 +80,24 @@ test('each choice waits in the page and is sent with OK', async () => {
   });
   assert.deepEqual([globalState.appMode, globalState.mic, globalState.buffer], ['adv', 'New mic', '512']);
   assert.equal(activeTab.value, 'graph');
+});
+
+test('what OK does with the level of all filters is said only while the level is a new one', async () => {
+  const notices = (): string[] => page.findAll('.ra-settings__notice').map((notice) => notice.textContent.trim());
+  for (const [saved, chosen, savedName, chosenName] of [['basic', 'adv', 'Basic', 'Advanced'], ['adv', 'basic', 'Advanced', 'Basic']] as const) {
+    Object.assign(globalState, { appMode: saved });
+    Object.assign(settingsDraft, { mode: saved });
+    await nextTick();
+    assert.deepEqual(notices(), [], `${savedName} is saved`);
+    button(page, chosenName).fire('click');
+    await nextTick();
+    assert.equal(settingsDraft.mode, chosen);
+    assert.equal(notices().length, 1);
+    assert.match(notices()[0], new RegExp(`sets all filters to ${chosenName} mode.*back to ${savedName}`));
+    button(page, savedName).fire('click');
+    await nextTick();
+    assert.deepEqual(notices(), [], `back to ${savedName}`);
+  }
 });
 
 test('the slider picks the block sizes in their order', async () => {

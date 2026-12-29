@@ -25,6 +25,8 @@ const APP = '#ra-app-window';
 const PAGES = { graph: '#ra-page-graph', stats: '#ra-page-stats', compare: '#ra-review-root', settings: '#ra-page-settings' };
 type PageName = keyof typeof PAGES;
 const PRESETS = '#ra-global-overarching-select';
+/** The level of detail that is not the saved one. */
+const OTHER_LEVEL = '#ra-settings-mode-toggle [aria-pressed=false]';
 /** A list of ten nodes: longer than the window by design. */
 const MAY_SCROLL = '#ra-node-dropup-menu';
 const DIALOG = '#ra-node-modal-window';
@@ -95,9 +97,10 @@ class LayoutCheck {
     return true;
   }
 
-  /** Every preset has a text of its own on the settings page, which is open. */
+  /** Every preset has a text of its own on the settings page, which is open; a new level of detail adds its notice. */
   private async lookAtPresets(): Promise<boolean> {
     await this.step(`await press(tabs('${PAGES.settings}')[0] ?? document.body)`);
+    await this.step(`await press(document.querySelector('${OTHER_LEVEL}'))`);
     const presets = await this.step<string[]>(`return [...document.querySelector('${PRESETS}').options].map(({ value }) => value)`);
     for (const preset of presets) {
       await this.step(`const list = document.querySelector('${PRESETS}'); list.value = '${preset}';
