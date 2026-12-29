@@ -188,8 +188,9 @@ class TestSettingsTransferApi:
                 ]
                 == TransferApiConstants.TUNED_GATE_THRESH
             )
-            for node_id in (NodeIds.INPUT, NodeIds.AEC, NodeIds.COMP, NodeIds.LIMITER):
-                assert merged_nodes[node_id] == current_nodes[node_id]
+            assert set(merged_nodes) == set(current_nodes)
+            for node_id in set(current_nodes) - {NodeIds.GATE}:
+                assert merged_nodes[node_id] == current_nodes[node_id], node_id
             assert merged[SettingsJsonKeys.GRAPH] == current[SettingsJsonKeys.GRAPH]
             assert merged[SettingsJsonKeys.UI] == current[SettingsJsonKeys.UI]
             report = body["data"][ApiResponseKeys.REPORT]
