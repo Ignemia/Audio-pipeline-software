@@ -79,7 +79,8 @@ class TestOutputFailSafe:
         """Verify the fail-over output keeps the user's attenuation."""
         try:
             node = factory()
-            assert node.m_set_parameter("gain", C.ATTENUATE_DB).m_is_ok()
+            name = "trim" if isinstance(node, MicInputNode) else "gain"
+            assert node.m_set_parameter(name, C.ATTENUATE_DB).m_is_ok()
             self.c_BreakGain(monkeypatch)
             self.c_AssertFailSafe(node, C.ATTENUATED_PEAK)
         except Exception:
