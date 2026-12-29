@@ -31,6 +31,14 @@ class IntegrationConstants:
     # A curve on the ten default bands, so a missing equalizer changes the chain output.
     EQ_GAINS: tuple[float, ...] = (6.0, 6.0, 0.0, -6.0, -6.0, 0.0, 3.0, 3.0, -6.0, -6.0)
     PEAK_LIMIT: float = 1.0
+    # Speech gate run: the near-end voice, then room noise; the spans (s) leave room for the
+    # lookahead, the hangover and the release.
+    VOICE_MIX: float = 0.5
+    PAUSE_SECONDS: float = 2.0
+    PAUSE_NOISE_DBFS: float = -50.0
+    NOISE_SEED: int = 0
+    OPEN_SPAN_S: tuple[float, float] = (3.25, 5.9)
+    CLOSED_SPAN_S: tuple[float, float] = (6.75, 8.0)
     MIC_TRIM_DB: float = 3.0
     OUT_GAIN_DB: float = 2.0
     GATE_THRESH: float = -38.0
