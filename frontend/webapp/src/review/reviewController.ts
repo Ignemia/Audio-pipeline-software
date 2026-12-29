@@ -5,7 +5,7 @@ import { API_PATHS } from '../constants/apiPaths.ts';
 import { reactive } from 'vue';
 import { clampNumber } from '../../../shared/src/types/common.ts';
 import type { RecordingTake, ReviewTrack } from '../types/review';
-import { fetchData } from '../workstation/wsHttp.ts';
+import { apiCall, fetchData } from '../workstation/wsHttp.ts';
 import { ReviewConstants } from './ReviewConstants.ts';
 import { WaveformRenderer } from './WaveformRenderer.ts';
 
@@ -100,7 +100,7 @@ export async function refreshTakes(preferredId: string | null = null): Promise<b
 export async function deleteTake(recId: string): Promise<boolean> {
   const visit = releaseCount;
   try {
-    const res = await fetch(`${API_PATHS.recordings}/${encodeURIComponent(recId)}`, { method: 'DELETE' });
+    const res = await apiCall('DELETE', `${API_PATHS.recordings}/${encodeURIComponent(recId)}`);
     if (res.ok) {
       if (review.selectedTake && review.selectedTake.recording_id === recId) {
         stopPlayback(true);

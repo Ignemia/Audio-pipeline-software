@@ -1,14 +1,12 @@
 // Settings export and import.
 import { API_PATHS } from '../constants/apiPaths';
+import { applyReplacedSettings } from './applyReplacedSettings';
 import { SettingsTransferConstants } from '../constants/settingsTransfer';
 import { TOAST_BRIEF_MS, TOAST_LONG_MS, TOAST_NORMAL_MS } from '../constants/toastConstants';
 import { triggerBrowserDownload } from './browserDownload';
-import { applyHydratedSettings, showToast } from './wsBridge';
-import { record, recordOrNull, text } from './apiValues';
+import { showToast } from './wsBridge';
+import { record, text } from './apiValues';
 import { apiCall, dataOf, errorText, isSuccess, messageOf } from './wsHttp';
-import { refillSettings } from './settingsSession';
-import { refreshOutputRouting } from './wsOutputRouting';
-import { closeReplacedNodePopup } from './wsPopup';
 import { bridge, ui } from './wsState';
 
 /** Save the settings of the app as a file. */
@@ -74,10 +72,7 @@ export async function importSettingsFile(file: File | null): Promise<boolean> {
       );
       return false;
     }
-    closeReplacedNodePopup();
-    applyHydratedSettings(record(data.settings), recordOrNull(data.settings_status));
-    await refreshOutputRouting(); // an imported file may carry its own destination / server monitor
-    refillSettings();
+    await applyReplacedSettings(data);
     const summary = record(record(data.report).summary);
     showToast(
       SettingsTransferConstants.TOASTS.imported

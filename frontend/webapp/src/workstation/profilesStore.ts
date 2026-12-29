@@ -1,13 +1,11 @@
 // First-start question "What do you mostly do?": the dialog, the saved answer and applying one.
 import { APP_NOT_RUNNING_TOAST, TOAST_LONG_MS, TOAST_NORMAL_MS } from '../constants/toastConstants';
 import { reactive } from 'vue';
+import { applyReplacedSettings } from './applyReplacedSettings';
 import { refreshDenoiseStatus } from './denoiseStore';
 import { postProfileChoice, requestProfiles, type UsageProfile } from './profilesApi';
-import { refillSettings } from './settingsSession';
-import { applyHydratedSettings, pollServerState, showToast } from './wsBridge';
+import { pollServerState, showToast } from './wsBridge';
 import { dataOf, isSuccess, messageOf } from './wsHttp';
-import { refreshOutputRouting } from './wsOutputRouting';
-import { closeReplacedNodePopup } from './wsPopup';
 
 export const PROFILE_SKIPPED = 'skipped';
 
@@ -68,10 +66,7 @@ export async function applyProfile(id: string, earbuds: boolean): Promise<boolea
       showToast(messageOf(res, 'The profile could not be applied'), 'error', TOAST_LONG_MS);
       return false;
     }
-    closeReplacedNodePopup();
-    applyHydratedSettings(data.settings as Record<string, unknown>, (data.settings_status as Record<string, unknown>) || null);
-    await refreshOutputRouting();
-    refillSettings(); // an open Settings page shows the profile's values from now on
+    await applyReplacedSettings(data);
     void refreshDenoiseStatus();
     void pollServerState(); // the new chain has another total delay
     await loadProfiles();
