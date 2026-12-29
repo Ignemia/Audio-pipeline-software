@@ -1,6 +1,6 @@
 # M15 Task 15-001: Live spectrum behind the equalizer curve
 
-Version 1.1, 2026-12-23. Status: **approved 2026-12-23**. Branch `feature/M-14-M-15-visual_graphic_eq_REBASE_01`.
+Version 1.1, 2026-12-23. Status: **implemented** (approved 2026-12-23). Branch `feature/M-14-M-15-visual_graphic_eq_REBASE_01`.
 Research: [`realtime_spectrum.md`](../dsp_research/realtime_spectrum.md).
 
 ## What you get
@@ -82,7 +82,7 @@ the buttons in `NodeModal.vue`.
   while inactive, so a closed popup is noticed at once.
 - **Stale after** the longer of 0.25 s and two blocks: a block can last 1 s at 8 kHz.
 - **Canvas:** the equalizer clears its background instead of painting it, or it would hide the layer.
-- **Launcher:** it has 497 of 500 lines here and 500 on the M-16 branch. `__m_device_facts` moves to a `utils.py` first.
+- **Launcher (done):** it had 497 of 500 lines (500 on the M-16 branch), so `__m_device_facts` moved to a `utils.py` first.
 
 ## Order of work (test first, as for M14)
 | Step | Work |
@@ -94,8 +94,8 @@ the buttons in `NodeModal.vue`.
 | S4 | Webapp (U1-U4), rebuild, screenshots, also at the smallest window |
 | S5 | Docs, deck, code review, commits (code, docs and deck apart) |
 
-While your training runs I use unit tests only. Integration, smoke, API and audio-device tests for M14 and M15 wait until
-it ends. The webapp tests are run by hand, because CI does not run them.
+While your training ran I used unit tests only. Integration, smoke, API and audio-device tests for M14 and M15 wait until
+it ends. CI runs the webapp tests (`npm --prefix frontend test` in `.github/workflows/tests.yml`).
 
 ## Risks
 - **Audio dropouts:** the analyzer shares Python's lock with the audio thread. It should need at most 4 % of one core, but the
