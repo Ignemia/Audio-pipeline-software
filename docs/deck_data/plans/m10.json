@@ -385,7 +385,7 @@
       "change": "new",
       "layer": "dsp_nodes",
       "module": "src/dsp_nodes/highpass/high_pass_filter_node/high_pass_filter_node.py",
-      "doc": "Orchestrates HPF parameters and telemetry; DSP lives in src/dsp_math. m_apply_preset was removed later: a preset arrives as a parameter batch.",
+      "doc": "Orchestrates HPF parameters and telemetry; DSP lives in src/dsp_math. m_apply_preset was removed later: a preset arrives as a parameter batch, and only the webapp holds the presets.",
       "attributes": [],
       "methods": [
         {
@@ -507,24 +507,6 @@
       ]
     },
     {
-      "name": "HpfPresetCatalog",
-      "stereotype": "class",
-      "change": "new",
-      "layer": "dsp_nodes",
-      "module": "src/dsp_nodes/highpass/hpf_preset_catalog/hpf_preset_catalog.py",
-      "doc": "Three calibrated high-pass presets (values unchanged by the 2026-12-07 audit).",
-      "attributes": [
-        "PRESETS: ClassVar[dict[str, dict[str, object]]] = {HpfPresetId.CLOSE.value: {HpfParamKeys.CUTOF..."
-      ],
-      "methods": [
-        {
-          "name": "s_GetPreset",
-          "signature": "(preset_id: object) -> dict[str, object] | None",
-          "doc": "Return a copy of a preset's values, or None; case and outer spaces do not matter."
-        }
-      ]
-    },
-    {
       "name": "HpfConstants",
       "stereotype": "constants",
       "change": "new",
@@ -605,20 +587,6 @@
           "doc": "Return the filter order 1..4."
         }
       ]
-    },
-    {
-      "name": "HpfPresetId",
-      "stereotype": "enum",
-      "change": "new",
-      "layer": "dsp_nodes",
-      "module": "src/dsp_nodes/highpass/enums.py",
-      "doc": "Built-in high-pass filter preset identifiers. s_TryFromStr comes from its base TextEnum.",
-      "attributes": [
-        "CLOSE = 'close'",
-        "FAR = 'far'",
-        "HEAVY_DESK = 'heavy_desk'"
-      ],
-      "methods": []
     },
     {
       "name": "DefaultNodeCatalog",
@@ -764,12 +732,6 @@
     },
     {
       "src": "HighPassFilterNode",
-      "dst": "HpfPresetCatalog",
-      "kind": "uses",
-      "label": "presets"
-    },
-    {
-      "src": "HighPassFilterNode",
       "dst": "SosResponseEvaluator",
       "kind": "uses",
       "label": "|H(f)|"
@@ -795,12 +757,6 @@
     {
       "src": "HpfParameterConfig",
       "dst": "HpfParamKeys",
-      "kind": "uses",
-      "label": ""
-    },
-    {
-      "src": "HpfPresetCatalog",
-      "dst": "HpfPresetId",
       "kind": "uses",
       "label": ""
     },
@@ -1049,14 +1005,13 @@
     },
     {
       "id": "S5",
-      "title": "highpass enums, constants, keys, preset catalog, parameter config",
+      "title": "highpass enums, constants, keys, parameter config",
       "layer": "dsp_nodes",
       "files": [
         "src/dsp_nodes/highpass/enums.py",
         "src/dsp_nodes/highpass/hpf_constants/hpf_constants.py",
         "src/dsp_nodes/highpass/hpf_param_keys/hpf_param_keys.py",
         "src/dsp_nodes/highpass/hpf_telemetry_keys/hpf_telemetry_keys.py",
-        "src/dsp_nodes/highpass/hpf_preset_catalog/hpf_preset_catalog.py",
         "src/dsp_nodes/highpass/hpf_parameter_config/hpf_parameter_config.py"
       ],
       "tests": [
@@ -1108,7 +1063,6 @@
         "T-NODE-01",
         "T-NODE-02",
         "T-NODE-03",
-        "T-NODE-04",
         "T-NODE-05",
         "T-NODE-06",
         "T-NODE-07",
@@ -1318,7 +1272,7 @@
     {
       "id": "T-CFG-01",
       "file": "tests/test_dsp/test_highpass.py",
-      "name": "test_t_cfg_01_slope_and_preset_enums",
+      "name": "test_t_cfg_01_slope_enum",
       "verifies": "HpfSlopeOrder parses UI strings (any case) and ints 1..4; rejects junk.",
       "threshold": "",
       "status": "written"
@@ -1353,14 +1307,6 @@
       "name": "test_t_node_03_q_semantics_and_basic_lock",
       "verifies": "Advanced Q=2 @24 dB/oct is +6.02 dB at fc; Basic locks Butterworth Q.",
       "threshold": "-3.01 ± 0.15 dB; f_c/2 ± 0.3 dB",
-      "status": "written"
-    },
-    {
-      "id": "T-NODE-04",
-      "file": "tests/test_dsp/test_highpass.py",
-      "name": "test_t_node_04_presets",
-      "verifies": "The node takes over every catalog preset as a parameter batch; the catalog matches the webapp presets.",
-      "threshold": "",
       "status": "written"
     },
     {

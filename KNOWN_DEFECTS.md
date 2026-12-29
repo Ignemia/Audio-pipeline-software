@@ -1217,7 +1217,7 @@ from a block now needs an app restart, where the engine used to start a second w
 - **Status**: `Resolved` (2026-12-19; manual check in TC18 step 11)
 - **Research**: [`hpf_preset_q_completeness.md`](./docs/dsp_research/hpf_preset_q_completeness.md) · **Fix**: [`code_review_fixes_2026-12-19_plan.md`](./docs/plans/code_review_fixes_2026-12-19_plan.md)
 - **Severity**: `Medium`
-- **Component**: `src/dsp_nodes/highpass/hpf_preset_catalog/hpf_preset_catalog.py`, `frontend/webapp/src/constants/nodePresets.ts`, `frontend/webapp/src/constants/overarchingPresets.ts`
+- **Component**: `frontend/webapp/src/constants/nodePresets.ts`, `frontend/webapp/src/constants/overarchingPresets.ts`
 - **Reported During**: M10 code review, 2026-12-19 ([`docs/reviews/m10_code_review_2026-12-19.md`](./docs/reviews/m10_code_review_2026-12-19.md), F3)
 
 #### Observed Behavior
@@ -1228,7 +1228,7 @@ from a block now needs an app restart, where the engine used to start a second w
 
 #### Resolution
 - All three filter presets and all six whole-pipeline presets set `qFactor: 0.707`. The slider step at `0.70` now selects `0.707`.
-- Tests: T-REV-06, T-REV-07, T-REV-10.
+- Tests: T-REV-06, T-REV-10.
 
 ---
 

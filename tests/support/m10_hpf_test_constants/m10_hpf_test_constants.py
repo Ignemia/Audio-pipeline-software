@@ -32,11 +32,6 @@ class M10HpfTestConstants:
     STEADY_TOL_DB: float = 0.15
     HALF_FC_TOL_DB: float = 0.3
     PASSBAND_TOL_DB: float = 0.10
-    PRESETS: dict[str, tuple[float, str]] = {
-        "close": (85.0, "18 dB/oct"),
-        "far": (65.0, "12 dB/oct"),
-        "heavy_desk": (110.0, "24 dB/oct"),
-    }
 
     SMOOTH_TAU_MS: float = 10.0
     SUB_BLOCK: int = 32

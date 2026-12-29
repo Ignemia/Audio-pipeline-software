@@ -1,4 +1,4 @@
-"""High-pass filter slope order and preset identifier enumerations."""
+"""High-pass filter slope order enumeration."""
 
 from src.dsp_core import TextEnum
 from src.dsp_math import DspConstants
@@ -37,11 +37,3 @@ class HpfSlopeOrder(TextEnum):
             raise RuntimeError(f"HpfSlopeOrder without a slope in its text: {self.value}") from exc
         finally:
             pass
-
-
-class HpfPresetId(TextEnum):
-    """Built-in high-pass filter preset identifiers."""
-
-    CLOSE = "close"
-    FAR = "far"
-    HEAVY_DESK = "heavy_desk"

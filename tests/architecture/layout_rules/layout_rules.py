@@ -120,11 +120,9 @@ class LayoutRules:
         "highpass": frozenset(
             {
                 "HpfSlopeOrder",
-                "HpfPresetId",
                 "HpfConstants",
                 "HpfParamKeys",
                 "HpfTelemetryKeys",
-                "HpfPresetCatalog",
                 "HpfParameterConfig",
                 "HighPassFilterNode",
             }

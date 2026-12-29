@@ -317,7 +317,7 @@ Removes sub-fundamental energy (mechanical vibration, desk bumps, HVAC rumble, h
 | **`slope`** | Enum | `6` / `12` / `18` / `24 dB/oct` | `"18 dB/oct"` (3rd Order) | All 4 slopes pass strictly through $-3.0103\text{ dB}$ at $f_c$ when $Q = 1/\sqrt{2}$ |
 | **`qFactor`** ($Q$) | Scalar | $[0.50, 2.00]$ | $0.707$ ($\approx 1/\sqrt{2}$) | Locked to exact $1/\sqrt{2}$ in Basic Mode; scales dominant pole pair in Advanced Mode; linear gain at $f_c$ equals $Q$ for $N \ge 2$, no effect at `6 dB/oct` |
 
-- **Calibrated Presets (`HpfPresetCatalog`)**, each with the neutral `qFactor = 0.707` (`KD-022`): `close` (`85 Hz, 18 dB/oct`, rumble & pop cleanup, default), `far` (`65 Hz, 12 dB/oct`, natural body at `30–50 cm`, singing-safe), `heavy_desk` (`110 Hz, 24 dB/oct`, steep structural/HVAC rumble cut; cuts into low male $F_0$).
+- **Calibrated Presets (`nodePresets.ts` of the webapp)**, each with the neutral `qFactor = 0.707` (`KD-022`): `close` (`85 Hz, 18 dB/oct`, rumble & pop cleanup, default), `far` (`65 Hz, 12 dB/oct`, natural body at `30–50 cm`, singing-safe), `heavy_desk` (`110 Hz, 24 dB/oct`, steep structural/HVAC rumble cut; cuts into low male $F_0$).
 
 ### Prewarped Bilinear & RBJ Cascade Factorization (`float64` Fixed `(2, 6)` SOS)
 

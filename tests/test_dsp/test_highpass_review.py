@@ -12,7 +12,7 @@ import pytest
 
 from src.dsp_core import NodeConfigMode
 from src.dsp_math import HighPassSlopeCrossfader
-from src.dsp_nodes.highpass import HighPassFilterNode, HpfParamKeys, HpfPresetCatalog
+from src.dsp_nodes.highpass import HighPassFilterNode, HpfParamKeys
 from tests.support.hpf_click_meter import HpfClickMeter
 from tests.support.hpf_response_probe import HpfResponseProbe
 from tests.support.m10_hpf_test_constants import M10HpfTestConstants
@@ -59,6 +59,26 @@ class TestHighPassReview:
             assert declared is not None
             text = source.read_text(encoding="utf-8").replace("\r\n", "\n")
             return text.replace(M10ReviewConstants.TS_NEUTRAL_Q_NAME, declared.group(1))
+        except Exception:
+            raise
+        finally:
+            pass
+
+    @classmethod
+    def c_WebappPresets(cls) -> dict[str, dict[str, Any]]:
+        """Return the high-pass presets of nodePresets.ts: preset id to its settings."""
+        try:
+            text = cls.c_ResolvedSource(M10ReviewConstants.PRESETS_TS)
+            block = re.search(M10ReviewConstants.TS_HPF_BLOCK_PATTERN, text, re.DOTALL)
+            assert block is not None
+            presets: dict[str, dict[str, Any]] = {}
+            for name, body in re.findall(M10ReviewConstants.TS_PRESET_PATTERN, block.group(1)):
+                presets[name] = {
+                    key: raw.strip("'") if raw.startswith("'") else float(raw)
+                    for key, raw in re.findall(M10ReviewConstants.TS_VALUE_PATTERN, body)
+                }
+            assert presets and len(presets) == len(block.group(1).splitlines())
+            return presets
         except Exception:
             raise
         finally:
@@ -170,18 +190,24 @@ class TestHighPassReview:
         finally:
             pass
 
-    @pytest.mark.parametrize("preset_id", sorted(M10HpfTestConstants.PRESETS))
-    def test_t_rev_06_preset_is_butterworth_from_advanced_q2(self, preset_id: str) -> None:
-        """T-REV-06: a preset picked in Advanced mode with Q = 2 gives -3.01 dB at its cutoff."""
+    def test_t_rev_06_webapp_preset_is_butterworth_from_advanced_q2(self) -> None:
+        """T-REV-06: a preset picked in Advanced mode with Q = 2 gives -3.01 dB at its cutoff.
+
+        nodePresets.ts is the only place that holds the presets; the node takes over each value.
+        """
         try:
-            node = HighPassFilterNode(sample_rate=M10HpfTestConstants.FS)
-            node.m_set_config_mode(NodeConfigMode.ADVANCED)
-            assert node.m_set_parameter(HpfParamKeys.Q_FACTOR, M10HpfTestConstants.MAX_Q).m_is_ok()
-            assert node.m_apply_parameter_batch(HpfPresetCatalog.PRESETS[preset_id]).m_is_ok()
-            gain = self.c_Gain(node, M10HpfTestConstants.PRESETS[preset_id][0])
-            assert (
-                abs(gain - M10HpfTestConstants.GAIN_AT_FC_DB) < M10HpfTestConstants.STEADY_TOL_DB
-            ), gain
+            presets = self.c_WebappPresets()
+            for preset_id, values in presets.items():
+                node = HighPassFilterNode(sample_rate=M10HpfTestConstants.FS)
+                node.m_set_config_mode(NodeConfigMode.ADVANCED)
+                assert node.m_set_parameter(
+                    HpfParamKeys.Q_FACTOR, M10HpfTestConstants.MAX_Q
+                ).m_is_ok()
+                assert node.m_apply_parameter_batch(values).m_is_ok(), preset_id
+                assert {key: node.m_parameters[key] for key in values} == values
+                gain = self.c_Gain(node, values[HpfParamKeys.CUTOFF])
+                error_db = abs(gain - M10HpfTestConstants.GAIN_AT_FC_DB)
+                assert error_db < M10HpfTestConstants.STEADY_TOL_DB, (preset_id, gain)
         except Exception:
             raise
         finally:
@@ -260,24 +286,6 @@ class TestHighPassReview:
                     y, M10HpfTestConstants.FS, M10HpfTestConstants.CLICK_HF_CUTOFF_HZ, part // 2
                 )
                 assert db <= M10HpfTestConstants.MAX_SLOPE_CLICK_DBFS, (phase, db)
-        except Exception:
-            raise
-        finally:
-            pass
-
-    def test_t_rev_07_webapp_presets_equal_backend_catalog(self) -> None:
-        """T-REV-07: nodePresets.ts hpf entries hold exactly the HpfPresetCatalog values."""
-        try:
-            text = self.c_ResolvedSource(M10ReviewConstants.PRESETS_TS)
-            block = re.search(M10ReviewConstants.TS_HPF_BLOCK_PATTERN, text, re.DOTALL)
-            assert block is not None
-            webapp: dict[str, dict[str, Any]] = {}
-            for name, body in re.findall(M10ReviewConstants.TS_PRESET_PATTERN, block.group(1)):
-                webapp[name] = {
-                    key: raw.strip("'") if raw.startswith("'") else float(raw)
-                    for key, raw in re.findall(M10ReviewConstants.TS_VALUE_PATTERN, body)
-                }
-            assert webapp == HpfPresetCatalog.PRESETS
         except Exception:
             raise
         finally:

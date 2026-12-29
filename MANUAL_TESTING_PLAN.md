@@ -461,7 +461,7 @@ Run the DSP contract test suite:
 
 ### Expected Results:
 - `hpf` is in `implemented_nodes`, absent from `locked_nodes`, and the compiled order matches `input → gate → aec → hpf → speech_gate → denoise → eq → limiter → comp → output`.
-- Presets apply exactly the backend `HpfPresetCatalog` values; the default is 85 Hz / 18 dB/oct.
+- Presets apply exactly the cutoff and slope that their names show; the default is 85 Hz / 18 dB/oct.
 - Rumble below the cutoff is audibly reduced; speech above ~150 Hz is unchanged at the 65 / 85 Hz presets.
 - No audible clicks during cutoff sweeps, Q drags or slope changes (automated bounds: ≤ −45 dBFS HF click energy for sweeps, ≤ −50 dBFS for slope changes).
 - Advanced Q never makes the filter unstable; Basic Mode always sounds like the Q = 0.707 response.

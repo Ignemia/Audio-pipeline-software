@@ -10,8 +10,6 @@ from src.dsp_math import HighPassSosDesigner
 from src.dsp_nodes.highpass import (
     HighPassFilterNode,
     HpfParamKeys,
-    HpfPresetCatalog,
-    HpfPresetId,
     HpfSlopeOrder,
     HpfTelemetryKeys,
 )
@@ -57,7 +55,7 @@ class TestHighPassFilterNode:
         finally:
             pass
 
-    def test_t_cfg_01_slope_and_preset_enums(self) -> None:
+    def test_t_cfg_01_slope_enum(self) -> None:
         """T-CFG-01: HpfSlopeOrder parses UI strings (any case) and ints 1..4; rejects junk."""
         try:
             for order, text in zip(
@@ -71,8 +69,6 @@ class TestHighPassFilterNode:
                 assert number is not None and number.value == text
             for bad in (True, 0, 5, "36 dB/oct", None, 2.5):
                 assert HpfSlopeOrder.c_TryFromInput(bad) is None
-            assert {p.value for p in HpfPresetId} == set(M10HpfTestConstants.PRESETS)
-            assert HpfPresetId.s_TryFromStr("nope") is None
         except Exception:
             raise
         finally:
@@ -182,19 +178,6 @@ class TestHighPassFilterNode:
                 node.m_parameters[HpfParamKeys.Q_FACTOR]
                 == M10HpfTestConstants.MAX_Q
             )
-        except Exception:
-            raise
-        finally:
-            pass
-
-    def test_t_node_04_presets(self) -> None:
-        """T-NODE-04: the node takes over every catalog preset."""
-        try:
-            for preset_id, (fc, slope) in M10HpfTestConstants.PRESETS.items():
-                node = self.c_Node()
-                assert node.m_apply_parameter_batch(HpfPresetCatalog.PRESETS[preset_id]).m_is_ok()
-                assert node.m_parameters[HpfParamKeys.CUTOFF] == fc
-                assert node.m_parameters[HpfParamKeys.SLOPE] == slope
         except Exception:
             raise
         finally:

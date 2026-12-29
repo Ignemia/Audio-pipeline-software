@@ -343,9 +343,9 @@ class GoldenVectorSuite:
             sr = GoldenConstants.SAMPLE_RATE
             vocal = GoldenSignalFactory.s_VocalLike(GoldenConstants.NODE_SAMPLES)
             cases: dict[str, np.ndarray] = {}
-            for preset_id in GoldenConstants.HPF_PRESET_IDS:
+            for preset_id, preset in GoldenConstants.HPF_PRESETS.items():
                 node = GoldenVectorSuite.c_ApplyStaticParams(
-                    HighPassFilterNode(sample_rate=sr), GoldenConstants.HPF_PRESETS[preset_id]
+                    HighPassFilterNode(sample_rate=sr), preset
                 )
                 name = GoldenConstants.HPF_PRESET_CASE_PREFIX + preset_id
                 cases.update(GoldenVectorSuite.c_CaseArrays(name, node, vocal))

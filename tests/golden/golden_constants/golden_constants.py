@@ -3,7 +3,7 @@
 from src.dsp_math import CurveType, LevelDetectMode
 from src.dsp_nodes.compressor import CompressorParamKeys
 from src.dsp_nodes.eq import EqConstants, EqParamKeys
-from src.dsp_nodes.highpass import HpfParamKeys, HpfPresetCatalog, HpfPresetId, HpfSlopeOrder
+from src.dsp_nodes.highpass import HpfConstants, HpfParamKeys, HpfSlopeOrder
 from src.dsp_nodes.limiter import LimiterParamKeys, LimiterReactionMode
 
 
@@ -41,17 +41,29 @@ class GoldenConstants:
     SPEECH_GATE_SEGMENT: int = 8000
     HPF_PRESET_CASE_PREFIX: str = "node_hpf_preset_"
     HPF_RESONANT_CASE: str = "node_hpf_q2_24db"
-    HPF_PRESET_IDS: tuple = (
-        HpfPresetId.CLOSE.value,
-        HpfPresetId.FAR.value,
-        HpfPresetId.HEAVY_DESK.value,
-    )
     HPF_RESONANT_PARAMS: dict = {
         HpfParamKeys.CUTOFF: 120.0,
         HpfParamKeys.SLOPE: HpfSlopeOrder.ORDER_4.value,
         HpfParamKeys.Q_FACTOR: 2.0,
     }
-    HPF_PRESETS: dict = HpfPresetCatalog.PRESETS
+    # The presets as recorded: the outputs belong to exactly these inputs.
+    HPF_PRESETS: dict = {
+        "close": {
+            HpfParamKeys.CUTOFF: 85.0,
+            HpfParamKeys.SLOPE: HpfSlopeOrder.ORDER_3.value,
+            HpfParamKeys.Q_FACTOR: HpfConstants.DEFAULT_Q_FACTOR,
+        },
+        "far": {
+            HpfParamKeys.CUTOFF: 65.0,
+            HpfParamKeys.SLOPE: HpfSlopeOrder.ORDER_2.value,
+            HpfParamKeys.Q_FACTOR: HpfConstants.DEFAULT_Q_FACTOR,
+        },
+        "heavy_desk": {
+            HpfParamKeys.CUTOFF: 110.0,
+            HpfParamKeys.SLOPE: HpfSlopeOrder.ORDER_4.value,
+            HpfParamKeys.Q_FACTOR: HpfConstants.DEFAULT_Q_FACTOR,
+        },
+    }
     DENOISE_CASE: str = "denoise_identity"
     DENOISE_ENGINE_GAIN: float = 0.25
     DENOISE_LIMIT_DB: float = 12.0

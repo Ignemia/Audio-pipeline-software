@@ -657,7 +657,7 @@ simply-voice/
     │   │                          limiter_telemetry_keys, limiter_timing, limiter_parameter_config,
     │   │                          peak_limiter_node
     │   ├── highpass/       # high_pass_filter_node, hpf_constants, hpf_param_keys, hpf_parameter_config,
-    │   │                          hpf_preset_catalog, hpf_telemetry_keys
+    │   │                          hpf_telemetry_keys
     │   ├── speech_gate/    detector_runner_host, detector_supply, gate_detector_settings, gate_fade_envelope, gate_output_stage, gate_scratch_buffers, heuristic_vad_runner, i_vad_runner_factory,
     │   │                          silero_vad_runner, speech_decision_engine, speech_delay_line, speech_gate_block_reading, speech_gate_constants,
     │   │                          speech_gate_event_ring, speech_gate_node, speech_gate_param_keys,
