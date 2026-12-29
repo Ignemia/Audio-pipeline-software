@@ -3,6 +3,7 @@
 import os
 import threading
 import time
+from types import SimpleNamespace
 from unittest.mock import MagicMock
 
 import pytest
@@ -206,17 +207,24 @@ class TestVadHookBroadcasterService:
         finally:
             pass
 
-    def test_test_event_hold_auto_releases(self) -> None:
-        """An active test edge with hold_ms releases itself (never sticks)."""
+    def test_test_event_hold_auto_releases(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        """An active test edge stays for hold_ms, then releases itself (never sticks)."""
         try:
+            now_s = [100.0]
+            monkeypatch.setattr(
+                "src.api.vad_hook_broadcaster_service.vad_hook_broadcaster_service.time",
+                SimpleNamespace(monotonic=lambda: now_s[0], time_ns=time.time_ns),
+            )
             svc = VadHookBroadcasterService(lambda: [])
             ch = H.s_Open(svc)
             H.s_Drain(ch)
-            assert svc.m_inject_test_event(True, 20).m_is_ok()
-            time.sleep(0.05)
+            assert svc.m_inject_test_event(True, 60_000).m_is_ok()
+            now_s[0] += 59.9
             svc.m_poll_once()
-            flags = [p["active"] for p in H.s_Payloads(H.s_Drain(ch))]
-            assert flags == [True, False]
+            assert [p["active"] for p in H.s_Payloads(H.s_Drain(ch))] == [True]
+            now_s[0] += 0.2
+            svc.m_poll_once()
+            assert [p["active"] for p in H.s_Payloads(H.s_Drain(ch))] == [False]
         except Exception:
             raise
         finally:
