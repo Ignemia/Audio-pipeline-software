@@ -8,6 +8,22 @@ export interface PresetOption {
 /** Shown in place of a level that is below what the meters read. */
 export const SILENCE_TEXT = 'Silence';
 
+/** The scale of the level bars of the input and output, on the card and in the dialog. */
+export class LevelMeterUiConstants {
+  static FLOOR_DBFS = -80.0;
+  /** Stands for a level that nothing reports. */
+  static NO_LEVEL_DBFS = -120.0;
+}
+
+/** Numbers of the reference microphone and noise cancelling cards. */
+export class AncUiConstants {
+  /** Sound travels this far in one millisecond. */
+  static SOUND_CM_PER_MS = 34.3;
+  /** "Phase Match" is not measured: the card works it out from the strength setting alone. */
+  static PHASE_MATCH_PCT_PER_STRENGTH = 0.95;
+  static PHASE_MATCH_BASE_PCT = 4;
+}
+
 /** Echo cancellation values of the live telemetry. */
 export class AecUiConstants {
   static TELEM_ERLE_DB = 'erle_db';

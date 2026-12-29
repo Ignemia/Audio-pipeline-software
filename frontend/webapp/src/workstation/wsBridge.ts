@@ -1,6 +1,6 @@
 // Bridge core: boot, hydration, devices, toast, environment, telemetry and DSP health polling.
 import { DSP_HEALTH_POLL_MS, TELEMETRY_POLL_MS } from '../constants/pollingConstants';
-import { DspHealthUiConstants } from '../constants/dspUiConstants';
+import { DspHealthUiConstants, LevelMeterUiConstants } from '../constants/dspUiConstants';
 import { isOverarchingPresetId } from '../constants/overarchingPresets';
 import { TOAST_DEFAULT_MS, TOAST_MIC_LOST_MS } from '../constants/toastConstants';
 import type { EngineStatus } from '../types/engineStatus';
@@ -322,7 +322,7 @@ export function applyTelemetryPacket(packet: Record<string, unknown>): boolean {
   bridge.latestTelemetry = packet;
   bridge.telemetryAtMs = performance.now();
   bridge.isOffline = false;
-  bridge.outputPeakDb = num(packet.output_peak_dbfs, -120.0);
+  bridge.outputPeakDb = num(packet.output_peak_dbfs, LevelMeterUiConstants.NO_LEVEL_DBFS);
   bridge.dspTimeUs = num(packet.total_dsp_us);
   return true;
 }

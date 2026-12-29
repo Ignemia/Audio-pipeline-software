@@ -1,7 +1,7 @@
 // Badge text and class and the parameter rows of each canvas node, derived from the
 // committed node state.
 import { denoiseEngineName, denoiseStrengthText } from '../constants/denoiseConstants';
-import { AecUiConstants } from '../constants/dspUiConstants';
+import { AecUiConstants, AncUiConstants, LevelMeterUiConstants } from '../constants/dspUiConstants';
 import type { NodeBaseState, NodeId } from '../types/pipeline';
 import { num, numOrNull, record, text } from './apiValues';
 import { denoiseStore, type DenoiseHealth } from './denoiseApi';
@@ -32,13 +32,12 @@ export interface CardView {
   meter?: CardMeter;
 }
 
-const LEVEL_FLOOR_DBFS = -80.0;
-
-/** Same peak source and -80..0 dBFS scale as the popup IoLiveMeter. */
+/** Same peak source and scale as the popup IoLiveMeter. */
 function levelPercent(telem: Record<string, unknown>, key: 'input' | 'output'): number {
   const nodeMetrics = record(record(telem.node_metrics)[key]);
-  const peakDb = num(nodeMetrics.peak_dbfs, num(telem[`${key}_peak_dbfs`], -120.0));
-  return Math.max(0, Math.min(100, ((peakDb - LEVEL_FLOOR_DBFS) / -LEVEL_FLOOR_DBFS) * 100));
+  const peakDb = num(nodeMetrics.peak_dbfs, num(telem[`${key}_peak_dbfs`], LevelMeterUiConstants.NO_LEVEL_DBFS));
+  const floorDb = LevelMeterUiConstants.FLOOR_DBFS;
+  return Math.max(0, Math.min(100, ((peakDb - floorDb) / -floorDb) * 100));
 }
 
 /** One decimal place, as shown on a card. */
@@ -125,21 +124,23 @@ export function buildCardView(type: NodeId, nodeState: NodeBaseState): CardView 
         badgeClass: '',
         rows: [
           { label: 'Device:', value: `${dev.split(' ')[0]} ${dev.split(' ')[1] || ''}`, id: 'stat-ancin-dev' },
-          { label: 'Distance Delay:', value: `${fixed(delay)} ms`, extra: ` (~${Math.round(delay * 34.3)}cm)`, id: 'stat-ancin-delay' },
+          { label: 'Distance Delay:', value: `${fixed(delay)} ms`, extra: ` (~${Math.round(delay * AncUiConstants.SOUND_CM_PER_MS)}cm)`, id: 'stat-ancin-delay' },
           { label: 'Trim:', value: `${signed(num(nodeState.trim))} dB`, id: 'stat-ancin-trim' },
         ],
       };
     }
-    case 'anc_filter':
+    case 'anc_filter': {
+      const match = num(nodeState.strength) * AncUiConstants.PHASE_MATCH_PCT_PER_STRENGTH + AncUiConstants.PHASE_MATCH_BASE_PCT;
       return {
         badge: '2-IN · 1-OUT',
         badgeClass: '',
         rows: [
           { label: 'Inputs:', value: 'Main + Ref', color: 'var(--status-amber)' },
           { label: 'Cancellation:', value: `${fixed(num(nodeState.depthDb))} dB`, id: 'stat-anc-depth' },
-          { label: 'Phase Match:', value: `${Math.round(num(nodeState.strength) * 0.95 + 4)}% Aligned`, id: 'stat-anc-match' },
+          { label: 'Phase Match:', value: `${Math.round(match)}% Aligned`, id: 'stat-anc-match' },
         ],
       };
+    }
     case 'aec':
       return aecView(nodeState);
     case 'gate':
