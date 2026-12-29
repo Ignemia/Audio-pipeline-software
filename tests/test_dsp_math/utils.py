@@ -43,7 +43,7 @@ def Clock_Run_Drift_Soak(
         for step in range(int(duration_s / cons_period_s)):
             while next_wake <= t_cons:
                 if not stall_s[0] <= next_wake < stall_s[1]:
-                    clock.m_ingest(LoopbackPacket(packet, arrival_s=next_wake))
+                    clock.m_ingest(LoopbackPacket(packet, m_arrival_s=next_wake))
                 pkt_idx += 1
                 next_pkt_t = float(pkt_idx + 1) * true_pkt_period_s
                 next_wake = max(

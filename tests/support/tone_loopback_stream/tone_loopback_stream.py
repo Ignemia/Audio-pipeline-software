@@ -76,14 +76,14 @@ class ToneLoopbackStream(ILoopbackStream):
         try:
             now = time.perf_counter()
             if now < self.__m_next_s:
-                return LoopbackPacket(np.zeros(0, dtype=np.float32), arrival_s=now)
+                return LoopbackPacket(np.zeros(0, dtype=np.float32), m_arrival_s=now)
             n = min(max_frames, ToneLoopbackStream.PERIOD_FRAMES)
             idx = np.arange(self.__m_pos, self.__m_pos + n, dtype=np.float64)
             self.__m_pos += n
             self.__m_next_s += n / float(ToneLoopbackStream.SAMPLE_RATE)
             tone = np.sin(2.0 * np.pi * ToneLoopbackStream.TONE_HZ * idx / self.SAMPLE_RATE)
             samples = (ToneLoopbackStream.AMP * tone).astype(np.float32)
-            return LoopbackPacket(samples, is_silent=False, arrival_s=time.perf_counter())
+            return LoopbackPacket(samples, m_is_silent=False, m_arrival_s=time.perf_counter())
         except Exception:
             raise
         finally:

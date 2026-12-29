@@ -108,7 +108,7 @@ class TestLoopbackReopen:
             for _ in range(cls.PERIODS):
                 tone = np.full(cls.PERIOD, 0.3, dtype=np.float32)
                 speakers.m_streams[-1].m_deliver(
-                    LoopbackPacket(tone, is_silent=False, arrival_s=time.perf_counter())
+                    LoopbackPacket(tone, m_is_silent=False, m_arrival_s=time.perf_counter())
                 )
             queued = cls.PERIODS * cls.PERIOD
             assert cls.c_WaitFor(lambda: service.m_get_ring().m_available_read() >= queued)

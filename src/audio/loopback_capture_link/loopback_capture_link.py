@@ -194,7 +194,7 @@ class LoopbackCaptureLink:
         try:
             stream = self.__m_stream
             if stream is None:
-                return LoopbackPacket(samples=np.zeros(0, dtype=np.float32), is_error=True)
+                return LoopbackPacket(m_samples=np.zeros(0, dtype=np.float32), m_is_error=True)
             is_event_driven = stream.m_is_event_driven()
             if is_event_driven:
                 stream.m_wait_for_packet(WasapiLoopbackConstants.EVENT_WAIT_TIMEOUT_MS)
@@ -208,7 +208,7 @@ class LoopbackCaptureLink:
             return packet
         except Exception:
             self.__m_read_errors += 1
-            return LoopbackPacket(samples=np.zeros(0, dtype=np.float32), is_error=True)
+            return LoopbackPacket(m_samples=np.zeros(0, dtype=np.float32), m_is_error=True)
         finally:
             pass
 

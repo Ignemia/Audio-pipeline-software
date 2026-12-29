@@ -166,12 +166,12 @@ def Audio_Read_Capture_Packet(
                 samples = Audio_Decode_Loopback_Bytes(raw, n_frames, mix_format)
                 is_silent = False
             return LoopbackPacket(
-                samples=samples,
-                is_silent=is_silent,
-                is_discontinuity=bool(
+                m_samples=samples,
+                m_is_silent=is_silent,
+                m_is_discontinuity=bool(
                     pkt_flags & WasapiLoopbackConstants.AUDCLNT_BUFFERFLAGS_DATA_DISCONTINUITY
                 ),
-                qpc_ns=Audio_Resolve_Packet_Qpc_Ns(pkt_flags, qpc_pos.value),
+                m_qpc_ns=Audio_Resolve_Packet_Qpc_Ns(pkt_flags, qpc_pos.value),
             )
         finally:
             WasapiComVtableCaller.s_CallHr(
@@ -219,11 +219,11 @@ def Audio_Drain_Capture_Packets(
             )
         chunks = [packet.m_samples for packet in sounding]
         return LoopbackPacket(
-            samples=chunks[0] if len(chunks) == 1 else np.concatenate(chunks),
-            is_silent=all(packet.m_is_silent for packet in sounding),
-            is_discontinuity=any_discontinuity,
-            qpc_ns=sounding[0].m_qpc_ns,
-            arrival_s=time.perf_counter(),
+            m_samples=chunks[0] if len(chunks) == 1 else np.concatenate(chunks),
+            m_is_silent=all(packet.m_is_silent for packet in sounding),
+            m_is_discontinuity=any_discontinuity,
+            m_qpc_ns=sounding[0].m_qpc_ns,
+            m_arrival_s=time.perf_counter(),
         )
     except Exception:
         return LoopbackPacket.s_Empty(is_error=True)

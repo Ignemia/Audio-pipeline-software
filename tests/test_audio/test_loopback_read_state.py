@@ -42,7 +42,7 @@ class TestLoopbackReadState:
             clock = vars(svc)["_LoopbackReferenceService__m_clock"]
             samples = np.full(PERIOD, level, dtype=np.float32)
             for index in range(first, first + count):
-                clock.m_ingest(LoopbackPacket(samples, arrival_s=1.0 + index * PERIOD_S))
+                clock.m_ingest(LoopbackPacket(samples, m_arrival_s=1.0 + index * PERIOD_S))
             return 1.0 + (first + count - 1) * PERIOD_S
         except Exception:
             raise

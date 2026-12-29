@@ -34,8 +34,8 @@ class TestLoopbackSkippedPackets:
         try:
             packet = LoopbackPacket(
                 np.zeros(PERIOD, dtype=np.float32),
-                is_discontinuity=broken,
-                arrival_s=1.0 + index * PERIOD_S,
+                m_is_discontinuity=broken,
+                m_arrival_s=1.0 + index * PERIOD_S,
             )
             return vars(svc)["_LoopbackReferenceService__m_clock"].m_ingest(packet)
         except Exception:

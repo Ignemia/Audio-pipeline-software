@@ -36,10 +36,10 @@ class PeriodicDriftMockStream(ILoopbackStream):
         try:
             packet = LoopbackPacket(
                 samples.astype(np.float32),
-                is_silent=False,
-                is_discontinuity=is_discontinuity,
-                qpc_ns=round(hardware_s * 1e9),
-                arrival_s=time_s,
+                m_is_silent=False,
+                m_is_discontinuity=is_discontinuity,
+                m_qpc_ns=round(hardware_s * 1e9),
+                m_arrival_s=time_s,
             )
             with self.__m_lock:
                 self.__m_packets.append(packet)

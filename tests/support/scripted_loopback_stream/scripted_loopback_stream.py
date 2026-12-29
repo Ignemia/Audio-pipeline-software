@@ -134,7 +134,7 @@ class ScriptedLoopbackStream(ILoopbackStream):
             _ = max_frames
             self.m_read_count += 1
             if self.m_is_dead or not self.m_packets:
-                return LoopbackPacket(np.zeros(0, dtype=np.float32), is_error=self.m_is_dead)
+                return LoopbackPacket(np.zeros(0, dtype=np.float32), m_is_error=self.m_is_dead)
             return self.m_packets.popleft()
         except Exception:
             raise

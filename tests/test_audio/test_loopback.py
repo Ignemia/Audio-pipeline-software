@@ -225,21 +225,21 @@ class TestLoopbackReferenceService:
         """Verify LoopbackPacket frame count, discontinuity flag, and timestamp fallback."""
         try:
             pkt = LoopbackPacket(
-                samples=np.full(480, 0.2, dtype=np.float32),
-                is_silent=False,
-                is_discontinuity=True,
-                qpc_ns=123_456_000,
-                arrival_s=0.0,
+                m_samples=np.full(480, 0.2, dtype=np.float32),
+                m_is_silent=False,
+                m_is_discontinuity=True,
+                m_qpc_ns=123_456_000,
+                m_arrival_s=0.0,
             )
             assert pkt.m_frame_count() == 480
             assert pkt.m_is_discontinuity is True
             assert abs(pkt.m_effective_timestamp_s() - 0.123456) < 1e-9
 
             pkt_wall = LoopbackPacket(
-                samples=np.zeros(480, dtype=np.float32),
-                is_silent=True,
-                qpc_ns=999_000_000,
-                arrival_s=5.5,
+                m_samples=np.zeros(480, dtype=np.float32),
+                m_is_silent=True,
+                m_qpc_ns=999_000_000,
+                m_arrival_s=5.5,
             )
             assert pkt_wall.m_effective_timestamp_s() == 5.5
         except Exception:

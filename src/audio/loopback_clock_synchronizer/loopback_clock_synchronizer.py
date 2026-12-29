@@ -294,16 +294,16 @@ class LoopbackClockSynchronizer:
         """Return clocks, fill and counters, together with what the owner knows of the device."""
         try:
             return LoopbackDiagnostics(
-                drift_ppm=self.__m_drift_ctrl.m_get_drift_ppm(),
-                fill_ms=self.__m_drift_ctrl.m_get_fill_ms(),
-                target_fill_ms=self.__m_drift_ctrl.m_get_target_fill_ms(),
-                underrun_count=self.__m_underruns,
-                hard_skip_count=self.__m_hard_skips,
-                discontinuity_count=self.__m_discontinuities,
-                event_driven=event_driven,
-                silent_keeper_active=silent_keeper_active,
-                primed=self.__m_drift_ctrl.m_is_primed(),
-                read_error_count=read_error_count,
+                m_drift_ppm=self.__m_drift_ctrl.m_get_drift_ppm(),
+                m_fill_ms=self.__m_drift_ctrl.m_get_fill_ms(),
+                m_target_fill_ms=self.__m_drift_ctrl.m_get_target_fill_ms(),
+                m_underrun_count=self.__m_underruns,
+                m_hard_skip_count=self.__m_hard_skips,
+                m_discontinuity_count=self.__m_discontinuities,
+                m_event_driven=event_driven,
+                m_silent_keeper_active=silent_keeper_active,
+                m_primed=self.__m_drift_ctrl.m_is_primed(),
+                m_read_error_count=read_error_count,
             )
         except Exception:
             return LoopbackDiagnostics()

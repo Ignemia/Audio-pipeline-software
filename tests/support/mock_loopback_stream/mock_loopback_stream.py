@@ -91,9 +91,11 @@ class MockLoopbackStream(ILoopbackStream):
         """Pop oldest queued packet truncated to ``max_frames``."""
         try:
             if not self.__m_packets:
-                return LoopbackPacket(np.zeros(0, dtype=np.float32), arrival_s=time.perf_counter())
+                empty = np.zeros(0, dtype=np.float32)
+                return LoopbackPacket(empty, m_arrival_s=time.perf_counter())
             pkt, silent = self.__m_packets.pop(0)
-            return LoopbackPacket(pkt[:max_frames], is_silent=silent, arrival_s=time.perf_counter())
+            now = time.perf_counter()
+            return LoopbackPacket(pkt[:max_frames], m_is_silent=silent, m_arrival_s=now)
         except Exception:
             raise
         finally:
