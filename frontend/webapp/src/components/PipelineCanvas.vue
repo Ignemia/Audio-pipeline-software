@@ -195,8 +195,14 @@ function startWire(nodeId: NodeId, ev: PointerEvent): void {
   const isAnc = nodeId === 'anc_input';
   activePin.value = { node: nodeId, pin: 'pin-out' };
   stopActivePointer = startPointerDrag(ev, {
-    /** The dashed wire follows the drag. */
-    onMove: (move) => updateTempWire(nodeId, isAnc, move.clientX, move.clientY),
+    /** The dashed wire follows the drag; a drag ends a connection that was started by a click. */
+    onMove: (move, { hasMoved }) => {
+      if (hasMoved && clickConnect.value) {
+        cancelClickConnect();
+        activePin.value = { node: nodeId, pin: 'pin-out' };
+      }
+      updateTempWire(nodeId, isAnc, move.clientX, move.clientY);
+    },
     /** Connect on a pin; a press that did not move starts or ends a click connection. */
     onDrop: (up, hasMoved) => {
       hoverPin.value = null;
