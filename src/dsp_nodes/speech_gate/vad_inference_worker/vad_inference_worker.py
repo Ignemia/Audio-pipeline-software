@@ -23,7 +23,7 @@ class VadInferenceWorker:
     """Runs a VadModelRunner per hop either inline (m_step_sync) or on its own thread.
 
     The DSP thread only calls m_push (ring write, drop-newest when full) and m_drain_hops.
-    The thread queues the effective probability (speech, or max(speech, singing) when singing
+    Both modes queue the effective probability (speech, or max(speech, singing) when singing
     opens the gate) of every hop in a hop queue, so the DSP thread steps the decision once per
     hop (KD-018 C1). Any runner exception latches a fault until m_reset so the node can apply
     its fail policy.
@@ -46,10 +46,6 @@ class VadInferenceWorker:
                 SpeechGateConstants.HEURISTIC_HOP_SAMPLES, dtype=np.float32
             )
             self.__m_out: np.ndarray = np.zeros(2, dtype=np.float32)
-            self.__m_results: np.ndarray = np.zeros(
-                SpeechGateConstants.SYNC_RESULT_CAPACITY, dtype=np.float32
-            )
-            self.__m_result_count: int = 0
             self.__m_hop_queue: SpscRingBuffer = SpscRingBuffer(
                 SpeechGateConstants.HOP_QUEUE_CAPACITY
             )
@@ -137,26 +133,21 @@ class VadInferenceWorker:
             pass
 
     def m_step_sync(self, audio_buffer: np.ndarray, sample_count: int) -> int:
-        """SYNCHRONOUS mode: run every completed hop inline; returns hops run this call."""
+        """SYNCHRONOUS mode: run every completed hop inline; returns hops run this call.
+
+        The queue then holds the decisions of this call only (m_drain_hops); pass at most
+        MAX_BLOCK_SAMPLES at a time so that it cannot overflow.
+        """
         try:
-            self.__m_result_count = 0
-            return self.__m_consume(audio_buffer[:sample_count], False)
+            self.__m_hop_queue.m_skip(self.__m_hop_queue.m_available_read())
+            return self.__m_consume(audio_buffer[:sample_count])
         except Exception:
             return 0
         finally:
             pass
 
-    def m_get_sync_results(self) -> np.ndarray:
-        """Return the p_eff values produced by the last m_step_sync (view, do not keep)."""
-        try:
-            return self.__m_results[: self.__m_result_count]
-        except Exception:
-            return self.__m_results[:0]
-        finally:
-            pass
-
     def m_drain_hops(self, out: np.ndarray) -> int:
-        """DSP thread (ASYNC_WORKER): move queued hop decisions, oldest first, into out."""
+        """DSP thread: move queued hop decisions, oldest first, into out."""
         try:
             count = min(self.__m_hop_queue.m_available_read(), int(out.shape[0]))
             if count <= 0:
@@ -167,14 +158,14 @@ class VadInferenceWorker:
         finally:
             pass
 
-    def __m_consume(self, samples: np.ndarray, queue_hops: bool) -> int:
+    def __m_consume(self, samples: np.ndarray) -> int:
         """Resample, frame and infer; returns hops processed."""
         try:
             hops = 0
             for _ in self.__m_source.m_hops(samples, self.__m_hop):
                 probability = self.__m_infer_hop()
                 if probability is not None:
-                    self.__m_store_hop(probability, queue_hops)
+                    self.__m_queue_hop(probability)
                 hops += 1
             return hops
         except Exception:
@@ -203,23 +194,8 @@ class VadInferenceWorker:
         finally:
             pass
 
-    def __m_store_hop(self, probability: float, queue_hops: bool) -> bool:
-        """Hand one decision on: to the hop queue (threaded) or the results of this call."""
-        try:
-            if queue_hops:
-                return self.__m_queue_hop(probability)
-            if self.__m_result_count >= self.__m_results.shape[0]:
-                self.__m_results = np.resize(self.__m_results, self.__m_results.shape[0] * 2)
-            self.__m_results[self.__m_result_count] = probability
-            self.__m_result_count += 1
-            return True
-        except Exception:
-            return False
-        finally:
-            pass
-
     def __m_queue_hop(self, probability: float) -> bool:
-        """Worker thread: append one decision; a full queue drops it and counts the drop."""
+        """Append one decision to the hop queue; a full queue drops it and counts the drop."""
         try:
             self.__m_hop_one[0] = probability
             if self.__m_hop_queue.m_write(self.__m_hop_one) < 1:
@@ -258,7 +234,7 @@ class VadInferenceWorker:
                     time.sleep(idle_s)
                     continue
                 self.__m_ring.m_read_into(self.__m_drain[:avail])
-                self.__m_consume(self.__m_drain[:avail], True)
+                self.__m_consume(self.__m_drain[:avail])
             return 0
         except Exception as exc:
             self.__m_fault = True
@@ -324,7 +300,6 @@ class VadInferenceWorker:
             self.__m_framer.m_reset()
             if self.__m_runner is not None:
                 self.__m_runner.m_reset()
-            self.__m_result_count = 0
             self.__m_fault = False
             self.__m_fault_message = ""
             self.__m_last_inference_us = 0.0

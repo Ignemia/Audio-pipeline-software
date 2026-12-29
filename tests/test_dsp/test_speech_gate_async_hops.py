@@ -1,4 +1,4 @@
-"""ASYNC_WORKER decisions step once per VAD hop (KD-018 C1): no skipped hops, no time credit."""
+"""Decisions step once per VAD hop (KD-018 C1): no skipped hops, no time credit."""
 
 import math
 import time
@@ -162,6 +162,23 @@ class TestSpeechGateAsyncHops:
             expected = 1.0 - math.exp(-float(stepped))
             assert stepped >= 6
             assert abs(engine.m_get_probability() - expected) < 1e-4
+        except Exception:
+            raise
+        finally:
+            pass
+
+    def test_one_inline_block_longer_than_the_queue_steps_every_hop(self) -> None:
+        """SYNCHRONOUS shares the hop queue: a long block must not drop decisions."""
+        try:
+            hops = 300  # more than HOP_QUEUE_CAPACITY
+            script = np.ones(hops, dtype=np.float32)
+            engine = SpeechDecisionEngine(
+                ScriptedVadRunner(script, K.HOP_SILERO), self.c_Config(), False
+            )
+            assert engine.m_configure_rate(K.RATE, self.c_Config())
+            block = np.zeros((hops + 1) * HOST_PER_HOP, dtype=np.float32)
+            assert engine.m_run(block, hops * HOST_PER_HOP + K.RATE // 100) == hops
+            assert engine.m_get_worker().m_get_dropped_hops() == 0
         except Exception:
             raise
         finally:

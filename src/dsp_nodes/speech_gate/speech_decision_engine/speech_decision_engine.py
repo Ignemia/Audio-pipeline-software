@@ -4,7 +4,7 @@ from typing import Any
 
 import numpy as np
 
-from src.dsp_core import ServiceResult, StatusCode, VoiceActivityState
+from src.dsp_core import DspBaseConstants, ServiceResult, StatusCode, VoiceActivityState
 from src.dsp_math import DspUnitConverter
 from src.dsp_nodes.speech_gate.enums import VadBackendId
 from src.dsp_nodes.speech_gate.i_vad_runner_factory import IVadRunnerFactory
@@ -309,25 +309,45 @@ class SpeechDecisionEngine:
         try:
             self.__m_level.m_update(audio_buffer, sample_count)
             if not self.__m_async:
-                count = self.__m_worker.m_step_sync(audio_buffer, sample_count)
-                results = self.__m_worker.m_get_sync_results()
-                for hop_index in range(count):
-                    self.__m_on_hop(float(results[hop_index]))
-                return count
+                return self.__m_run_inline(audio_buffer, sample_count)
             if self.__m_drop_stale_hops:  # decisions about audio from before the restart
                 self.__m_worker.m_drain_hops(self.__m_hop_buffer)
                 self.__m_drop_stale_hops = False
             self.__m_worker.m_push(audio_buffer, sample_count)
-            count = self.__m_worker.m_drain_hops(self.__m_hop_buffer)
+            count = self.__m_step_queued_hops()
             if count <= 0:
                 self.__m_since_hop += sample_count
                 return 0
             self.__m_since_hop = 0
-            for hop_index in range(count):
-                self.__m_on_hop(float(self.__m_hop_buffer[hop_index]))
             return count
         except Exception:
             return 0
+        finally:
+            pass
+
+    def __m_run_inline(self, audio_buffer: np.ndarray, sample_count: int) -> int:
+        """SYNCHRONOUS: infer and step in pieces whose decisions fit the hop queue."""
+        try:
+            count = 0
+            for start in range(0, sample_count, DspBaseConstants.MAX_BLOCK_SAMPLES):
+                end = min(start + DspBaseConstants.MAX_BLOCK_SAMPLES, sample_count)
+                self.__m_worker.m_step_sync(audio_buffer[start:end], end - start)
+                count += self.__m_step_queued_hops()
+            return count
+        except Exception as exc:
+            raise RuntimeError("Inline speech detection failed") from exc
+        finally:
+            pass
+
+    def __m_step_queued_hops(self) -> int:
+        """Step smoother and FSM once per queued decision, oldest first."""
+        try:
+            count = self.__m_worker.m_drain_hops(self.__m_hop_buffer)
+            for hop_index in range(count):
+                self.__m_on_hop(float(self.__m_hop_buffer[hop_index]))
+            return count
+        except Exception as exc:
+            raise RuntimeError("Stepping the queued hop decisions failed") from exc
         finally:
             pass
 
