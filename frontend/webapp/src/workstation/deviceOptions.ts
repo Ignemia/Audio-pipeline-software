@@ -31,9 +31,14 @@ function deviceName(value: DeviceValue): string {
   return typeof value === 'string' ? value : value.device;
 }
 
-/** The list with the saved device added at its end when it is not listed, so the field can show it. */
-export function withSavedDevice<V extends DeviceValue>(options: DeviceOption<V>[], saved: V, why = 'not connected'): DeviceOption<V>[] {
+/**
+ * The list with the saved device added at its end when it is not listed, so the field can show it.
+ * `title` names a device that is saved by an id nobody can read.
+ */
+export function withSavedDevice<V extends DeviceValue>(
+  options: DeviceOption<V>[], saved: V, why = 'not connected', title = deviceName(saved),
+): DeviceOption<V>[] {
   const name = deviceName(saved);
   if (!name || options.some((option) => deviceName(option.value) === name)) return options;
-  return [...options, { value: saved, label: `${name} (${why})` }];
+  return [...options, { value: saved, label: `${title} (${why})` }];
 }
